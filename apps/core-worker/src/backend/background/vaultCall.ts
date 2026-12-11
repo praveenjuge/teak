@@ -1,4 +1,4 @@
-import type { Value } from "@teak/shared/wireValue";
+import type { Value } from "@teak/api/appApi/wireValue";
 import { Effect } from "effect";
 import type { WorkflowRpcGuard } from "../../protocol";
 import { ReadError } from "../reads/appApi";

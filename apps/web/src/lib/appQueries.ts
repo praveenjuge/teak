@@ -1,5 +1,5 @@
+import type { PublicApiOperationId } from "@teak/api/contract";
 import type { V1Input, V1QueryParams, V1Result } from "@teak/api/operations";
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { Schema } from "effect";
 import { callV1 } from "./appApi";
 import { APP_QUERY_ROOT, type Invalidates, writeState } from "./appQueryClient";

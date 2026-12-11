@@ -1,3 +1,4 @@
+import type { Doc } from "@teak/api/appApi/model";
 import {
   articleImageObjectKey,
   articlePlainText,
@@ -9,7 +10,6 @@ import {
   filesCardKeyPrefix,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
-import type { Doc } from "@teak/shared/model";
 import {
   stageCompleted,
   stageFailed,

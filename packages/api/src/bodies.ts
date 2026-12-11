@@ -1,6 +1,6 @@
 /**
  * The JSON bodies public API operations read, declared once in Effect Schema
- * beside `PUBLIC_API_OPERATIONS` (`@teak/shared/publicApiContract`). The REST
+ * beside `PUBLIC_API_OPERATIONS` (`@teak/api/contract`). The REST
  * handlers decode with them (`parsePublicApiBody`), and the OpenAPI document
  * and MCP tools are written from them. Descriptions are `description`
  * annotations, so they reach both.
@@ -24,7 +24,6 @@ import {
 } from "@teak/shared/folders";
 import { PAGE_SNAPSHOT_MAX_BYTES } from "@teak/shared/pageArchive";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import {
   explainInvalidTagName,
   explainInvalidTagSource,
@@ -36,6 +35,7 @@ import {
   THUMBNAIL_MIME_TYPES,
 } from "@teak/shared/thumbnails";
 import { Exit, Schema, type SchemaIssue, SchemaTransformation } from "effect";
+import type { PublicApiOperationId } from "./contract";
 import { leafMessage, leaves } from "./issues";
 import { documented } from "./schema";
 

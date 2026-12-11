@@ -1,3 +1,4 @@
+import type { Doc } from "@teak/api/appApi/model";
 import {
   documentTextObjectKey,
   isExtractedTextTruncated,
@@ -11,16 +12,6 @@ import {
 } from "@teak/shared/files/storage";
 import type { FolderColor } from "@teak/shared/folders";
 import { folderNameKey } from "@teak/shared/folders";
-import type { Doc } from "@teak/shared/model";
-import {
-  finishOnboardingCard,
-  ONBOARDING_CARDS,
-  ONBOARDING_FOLDER,
-  ONBOARDING_SMART_FOLDER,
-  ONBOARDING_TAG,
-  type OnboardingStored,
-  planOnboardingFiles,
-} from "@teak/shared/onboarding/cards";
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
 import { codePointLength } from "@teak/shared/utils/codePoints";
 import { Effect, Schema } from "effect";
@@ -40,6 +31,15 @@ import { causeMessage, promised } from "./causeMessage";
 import type { BackgroundContext } from "./context";
 import { callCoreOp, coreOp, isCoreConfigured, storeObject } from "./core";
 import { type DispatchRow, registerDispatchKind } from "./dispatch";
+import {
+  finishOnboardingCard,
+  ONBOARDING_CARDS,
+  ONBOARDING_FOLDER,
+  ONBOARDING_SMART_FOLDER,
+  ONBOARDING_TAG,
+  type OnboardingStored,
+  planOnboardingFiles,
+} from "./onboardingCards";
 
 // A new account's getting-started cards, added by the `addOnboardingCards`
 // outbox row a new vault records (src/backend/account/signup.ts). The vault

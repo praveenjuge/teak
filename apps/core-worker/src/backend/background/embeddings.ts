@@ -1,3 +1,4 @@
+import type { Doc } from "@teak/api/appApi/model";
 import {
   CURRENT_VECTOR_SHARD,
   EMBED_UPSERT_MAX_ITEMS,
@@ -5,7 +6,6 @@ import {
   vectorNamespaceForUser,
 } from "@teak/shared/files/embeddings";
 import { parseFilesKeyPrefix } from "@teak/shared/files/storage";
-import type { Doc } from "@teak/shared/model";
 import { Effect } from "effect";
 import type { Fragment } from "effect/sql/Statement";
 import { cardEmbeddings, cards, cardTextContents } from "../vault/schema";

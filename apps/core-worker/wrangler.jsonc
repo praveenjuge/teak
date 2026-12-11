@@ -4,9 +4,11 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat"],
-  // The vault migrations (migrations/vault) are SQL files Drizzle's migrator
-  // imports as text.
-  "rules": [{ "type": "Text", "globs": ["**/*.sql"], "fallthrough": true }],
+  // Imported as text: the vault migrations (migrations/vault) and the Teak
+  // skill the MCP server serves (plugins/teak/skills, src/backend/mcp/skills.ts).
+  "rules": [
+    { "type": "Text", "globs": ["**/*.sql", "**/*.md"], "fallthrough": true }
+  ],
   // Files the Worker reads through env.ASSETS: the getting-started files
   // new accounts get (src/storage/onboardingFiles.ts) and the MCP card view
   // (src/backend/mcp/server.ts), which `bun run build:mcp-app` builds into

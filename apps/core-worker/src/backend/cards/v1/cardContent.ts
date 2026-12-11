@@ -1,10 +1,10 @@
+import type { Doc } from "@teak/api/appApi/model";
 import {
   articleObjectDigest,
   replaceArticleImageTokens,
 } from "@teak/shared/article";
 import { FILES_EXTRACTED_TEXT_MAX_CHARACTERS } from "@teak/shared/files/limits";
 import { readBodyWithLimit } from "@teak/shared/files/ssrf";
-import type { Doc } from "@teak/shared/model";
 import { codePointLength } from "@teak/shared/utils/codePoints";
 import { Data, Effect } from "effect";
 import { objectIsFrozen } from "../../../deletionGate";

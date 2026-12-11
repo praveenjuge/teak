@@ -5,7 +5,7 @@ Read this index, then follow the matching feature file. Launch, doctor, evidence
 ## Baseline preconditions
 
 - The stack is running and the doctor exits 0; never drive the E2E suite's stack while `bun run --cwd packages/tests e2e` runs.
-- The account is the one in `.agents/.state/stack.json`. Its vault holds the onboarding cards (`packages/shared/onboarding/cards.ts`) and the `sample` pack (`apps/core-worker/src/backend/devSeed/sample.ts`), with the folder "Start here", the smart folder "Moodboard" and favorites. Never assume the grid is empty or a new card comes first.
+- The account is the one in `.agents/.state/stack.json`. Its vault holds the onboarding cards (`apps/core-worker/src/backend/background/onboardingCards.ts`) and the `sample` pack (`apps/core-worker/src/backend/devSeed/sample.ts`), with the folder "Start here", the smart folder "Moodboard" and favorites. Never assume the grid is empty or a new card comes first.
 - The run has a marker, `verify-<run-id>`, and an evidence folder, `.agents/.state/verify/<run-id>/`.
 
 ## Driving conventions

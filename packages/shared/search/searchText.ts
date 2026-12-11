@@ -1,5 +1,4 @@
 import { cardLinkTokensToText } from "../cardLinks";
-import type { Doc } from "../model";
 import { tagKey } from "../tags";
 
 /** The card fields keyword search reads, besides tags and extracted text. */
@@ -13,13 +12,19 @@ export const CARD_SEARCH_TEXT_FIELDS = [
   "metadataDescription",
 ] as const;
 
+/** The fields of a card keyword search reads. */
+interface TaggedCard {
+  aiTags?: readonly string[];
+  tags?: readonly string[];
+}
+
 type SearchTextCard = Partial<
-  Pick<
-    Doc<"cards">,
-    Exclude<(typeof CARD_SEARCH_TEXT_FIELDS)[number], "aiTranscript">
+  Record<
+    Exclude<(typeof CARD_SEARCH_TEXT_FIELDS)[number], "aiTranscript">,
+    string
   >
 > &
-  Pick<Doc<"cards">, "aiTags" | "tags">;
+  TaggedCard;
 
 /** A card's highlights as search text: each quote, then its note. */
 export const highlightSearchText = (
@@ -56,9 +61,7 @@ export const buildCardSearchText = (
     .join("\n");
 };
 
-export const buildCardSearchTags = (
-  card: Pick<Doc<"cards">, "tags" | "aiTags">
-): string[] =>
+export const buildCardSearchTags = (card: TaggedCard): string[] =>
   Array.from(
     new Set(
       [...(card.tags ?? []), ...(card.aiTags ?? [])].map(tagKey).filter(Boolean)

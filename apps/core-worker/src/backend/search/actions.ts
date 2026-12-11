@@ -1,5 +1,5 @@
+import type { Doc } from "@teak/api/appApi/model";
 import { RELEVANCE_MAX_SCORE } from "@teak/shared/files/decisions";
-import type { Doc } from "@teak/shared/model";
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
 import { RELEVANCE_CANDIDATE_LIMIT } from "@teak/shared/search/relevance";
 import {

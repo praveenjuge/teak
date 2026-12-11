@@ -1,5 +1,4 @@
 import { isColorCardType, isVisualStyleCardType } from "../constants";
-import type { Doc } from "../types";
 
 export interface VisualFilters {
   hexFilters?: readonly string[];
@@ -7,10 +6,13 @@ export interface VisualFilters {
   styleFilters?: readonly string[];
 }
 
-type VisualCard = Pick<
-  Doc<"cards">,
-  "colorHexes" | "colorHues" | "type" | "visualStyles"
->;
+/** The fields of a card the visual filters read. */
+interface VisualCard {
+  colorHexes?: readonly string[];
+  colorHues?: readonly string[];
+  type: string;
+  visualStyles?: readonly string[];
+}
 
 const holdsAny = (
   values: readonly string[] | undefined,

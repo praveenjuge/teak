@@ -1,6 +1,6 @@
+import type { Doc } from "@teak/api/appApi/model";
 import { resolveSizeBucket } from "@teak/shared/analytics";
 import { cardTypeStages } from "@teak/shared/files/cardProcessing";
-import type { Doc } from "@teak/shared/model";
 import {
   type PAGE_ARCHIVE_FAILURE_REASONS,
   pageArchiveFailureFor,

@@ -1,10 +1,10 @@
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { Exit, Option, Schema, SchemaAST, type SchemaIssue } from "effect";
 import {
   PUBLIC_API_BODIES,
   type PublicApiBodyOperationId,
   parsePublicApiBody,
 } from "./bodies";
+import type { PublicApiOperationId } from "./contract";
 import { v1Endpoint } from "./httpApi";
 import { decodeRequest, leafMessage, leaves } from "./issues";
 import { API_OPERATIONS } from "./openapi/document";

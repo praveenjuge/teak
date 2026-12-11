@@ -17,6 +17,12 @@ import type { WaitEffectOptions } from "./waitEffect";
 import type { WaitOptions } from "./waitFor";
 
 export {
+  CARD_LIST_PARAMS,
+  type CardListParam,
+  type CardListParamSpec,
+  SEARCH_QUERY_HELP,
+} from "@teak/api/contract";
+export {
   cardLinkTokensToText,
   formatCardLinkToken,
   parseCardLinkIds,
@@ -29,12 +35,6 @@ export {
   doneActionLabel,
   type LinkDoneVerb,
 } from "@teak/shared/linkCategories";
-export {
-  CARD_LIST_PARAMS,
-  type CardListParam,
-  type CardListParamSpec,
-  SEARCH_QUERY_HELP,
-} from "@teak/shared/publicApiContract";
 export {
   /** Tags that keep a card out of lists until a search names one. */
   HIDDEN_TAG_KEYS,

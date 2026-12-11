@@ -1,4 +1,4 @@
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import type { PublicApiOperationId } from "@teak/api/contract";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import { Effect } from "effect";
 import { uuidUnsafe } from "../../../services/crypto";

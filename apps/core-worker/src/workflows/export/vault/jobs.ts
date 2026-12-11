@@ -1,8 +1,8 @@
+import type { Doc } from "@teak/api/appApi/model";
 import {
   filesExportKeyRoot,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
-import type { Doc } from "@teak/shared/model";
 import type { BackgroundContext } from "../../../backend/background/context";
 import { callCoreOp } from "../../../backend/background/core";
 import { registerDispatchKind } from "../../../backend/background/dispatch";

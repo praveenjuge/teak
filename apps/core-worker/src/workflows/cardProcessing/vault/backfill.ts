@@ -1,4 +1,4 @@
-import type { Doc } from "@teak/shared/model";
+import type { Doc } from "@teak/api/appApi/model";
 import { stageFailed } from "@teak/shared/processingStatus";
 import type { BackgroundContext } from "../../../backend/background/context";
 import { patchCard } from "../../../backend/cards/cardWrites";

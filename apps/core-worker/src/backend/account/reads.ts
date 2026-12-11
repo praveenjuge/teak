@@ -1,3 +1,4 @@
+import type { Doc } from "@teak/api/appApi/model";
 import {
   DEFAULT_MINIMUM_APP_VERSIONS,
   parseAppVersion,
@@ -6,7 +7,6 @@ import {
   inboundEmailDomain,
   inboundSaveAddress,
 } from "@teak/shared/inboundEmail";
-import type { Doc } from "@teak/shared/model";
 import { OAUTH_SURFACES } from "@teak/shared/oauthSurfaces";
 import { subscriptionStatusOf } from "@teak/shared/polarPlans";
 import { CONNECT_CONSENT_ID, WORKOS_CLIENT_ID } from "@teak/shared/workosIds";

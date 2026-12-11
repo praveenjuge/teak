@@ -4,7 +4,7 @@ import {
   CARD_LIST_PARAMS,
   type CardListParam,
   type CardListParamSpec,
-} from "@teak/shared/publicApiContract";
+} from "@teak/api/contract";
 import { isObject, TeakApiError } from "./errors";
 import {
   type Card,

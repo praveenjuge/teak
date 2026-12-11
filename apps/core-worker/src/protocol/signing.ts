@@ -46,7 +46,7 @@ export const hmacSha256Hex = (
   message: string
 ): Promise<string> => Effect.runPromise(hmacSha256HexEffect(secret, message));
 
-export { hmacSha256HexEffect };
+export { hmacSha256Hex as hmacSha256HexEffect } from "../services/crypto";
 
 /**
  * Compares two hex digests in time that depends only on their length. Case

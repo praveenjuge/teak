@@ -1,5 +1,6 @@
 import { Data, Duration, Effect, Schema } from "effect";
 import { HttpClient } from "effect/http";
+import { throughHostCircuit } from "../../../http/hostBreaker";
 import { vendorHttpClientLayer } from "../../../http/safeHttpClient";
 import { sanitizeText, sanitizeUrl } from "../../../linkPreview/parsing";
 import { decodeHtmlEntities } from "../../../protocol";
@@ -205,7 +206,13 @@ const xJsonBody = (url: string): Effect.Effect<unknown, XLookupFailed> =>
       orElse: () => Effect.fail("timed out"),
     }),
     Effect.mapError((cause) => new XLookupFailed({ cause })),
-    Effect.provide(vendorHttpClientLayer)
+    Effect.provide(vendorHttpClientLayer),
+    // No answer, or no answer in time, counts against X's host.
+    throughHostCircuit(
+      url,
+      () => true,
+      (cause) => new XLookupFailed({ cause })
+    )
   );
 
 /**

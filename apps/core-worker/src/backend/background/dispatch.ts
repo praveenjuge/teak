@@ -1,5 +1,5 @@
+import type { Doc } from "@teak/api/appApi/model";
 import { WORKFLOW_INSTANCE_MISSING } from "@teak/shared/files/cardProcessing";
-import type { Doc } from "@teak/shared/model";
 import { Effect, Result } from "effect";
 import type { Fragment } from "effect/sql/Statement";
 import { dispatchVaultItems, runEndings } from "../../coreBackground";

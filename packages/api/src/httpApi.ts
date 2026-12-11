@@ -1,8 +1,3 @@
-import {
-  PUBLIC_API_OPERATIONS,
-  type PublicApiOperationId,
-  publicApiPathParams,
-} from "@teak/shared/publicApiContract";
 import { Schema } from "effect";
 import type { HttpMethod } from "effect/http";
 import {
@@ -15,8 +10,13 @@ import {
   OpenApi,
 } from "effect/http-api";
 import { PUBLIC_API_BODIES } from "./bodies";
+import {
+  PUBLIC_API_OPERATIONS,
+  type PublicApiOperationId,
+  publicApiPathParams,
+} from "./contract";
 import { accountOperations } from "./openapi/account";
-import type { ApiOperation } from "./openapi/build";
+import type { ApiOperation, OperationSecurity } from "./openapi/build";
 import { cardHelperOperations } from "./openapi/cardHelpers";
 import { cardOperations } from "./openapi/cards";
 import { exportOperations } from "./openapi/exports";
@@ -336,6 +336,14 @@ export const v1OperationsIn = (area: Area) =>
  */
 export const v1Declaration = (id: PublicApiOperationId): ApiOperation =>
   (AREAS[V1_GROUP_OF[id]] as Record<string, ApiOperation>)[id] as ApiOperation;
+
+/** Who may call an operation, as its area declares it: `key` by default. */
+export const v1Security = (id: PublicApiOperationId): OperationSecurity =>
+  v1Declaration(id).security ?? "key";
+
+/** Whether an operation reads a JSON request body. */
+export const v1ReadsBody = (id: PublicApiOperationId): boolean =>
+  bodyOf(id, v1Declaration(id)) !== undefined;
 
 /** An operation's endpoint, as `TeakApi` declares it. */
 export const v1Endpoint = (id: PublicApiOperationId): HttpApiEndpoint.Top => {

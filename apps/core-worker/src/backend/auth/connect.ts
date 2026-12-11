@@ -1,4 +1,4 @@
-import type { Doc } from "@teak/shared/model";
+import type { Doc } from "@teak/api/appApi/model";
 import { isWorkosIssuer, validateOAuthUrl } from "@teak/shared/oauthUrl";
 import { CONNECT_CONSENT_ID, WORKOS_USER_ID } from "@teak/shared/workosIds";
 import {

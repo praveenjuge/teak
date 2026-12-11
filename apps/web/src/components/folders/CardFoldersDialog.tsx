@@ -1,6 +1,6 @@
+import type { Id } from "@teak/api/appApi/model";
 import { useTranslations } from "@teak/i18n/react";
 import { MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
-import type { Id } from "@teak/shared/model";
 import { useMemo, useRef, useState } from "react";
 import { Check, Plus, Search } from "vadivam-react";
 import {

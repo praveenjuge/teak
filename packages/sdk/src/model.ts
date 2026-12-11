@@ -1,6 +1,3 @@
-import { type CardType, cardTypes } from "@teak/shared/constants";
-import type { FileKind, FilePreviewFacts } from "@teak/shared/fileFormats";
-import type { FOLDER_COLORS } from "@teak/shared/folders";
 import {
   type CARD_CONTENT_KINDS,
   type ArchivedFilter as ContractArchivedFilter,
@@ -9,7 +6,10 @@ import {
   PUBLIC_API_CARD_SORTS,
   PUBLIC_API_DEFAULT_LIMIT,
   PUBLIC_API_MAX_LIMIT,
-} from "@teak/shared/publicApiContract";
+} from "@teak/api/contract";
+import { type CardType, cardTypes } from "@teak/shared/constants";
+import type { FileKind, FilePreviewFacts } from "@teak/shared/fileFormats";
+import type { FOLDER_COLORS } from "@teak/shared/folders";
 
 export const CARD_TYPES = cardTypes;
 /** @deprecated Read `CARD_LIST_PARAMS.sort.values`; this stays for older callers. */

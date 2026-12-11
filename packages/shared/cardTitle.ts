@@ -2,7 +2,6 @@ import type { Token, Tokens } from "marked";
 import { replaceCardLinkTokens } from "./cardLinks";
 import { MAX_CARD_TITLE_LENGTH } from "./constants";
 import { decodeEntities, lexMarkdown, plainText } from "./markdownTokens";
-import type { Doc } from "./types";
 import { urlHostForDisplay } from "./utils/urlHost";
 
 export { MAX_CARD_TITLE_LENGTH } from "./constants";
@@ -57,17 +56,17 @@ export const cardOwnTitle = (card: {
 const CONTENT_PREVIEW_LENGTH = 280;
 const LINE_BREAK = /\r?\n/;
 
-type TitledCard = Pick<
-  Doc<"cards">,
-  | "aiTranscriptPreview"
-  | "content"
-  | "fileMetadata"
-  | "metadata"
-  | "metadataTitle"
-  | "metadataTitleEdited"
-  | "type"
-  | "url"
->;
+/** The fields of a card its title is read from. */
+interface TitledCard {
+  aiTranscriptPreview?: string;
+  content?: string;
+  fileMetadata?: { fileName?: string };
+  metadata?: { linkPreview?: { status?: string; title?: string } };
+  metadataTitle?: string;
+  metadataTitleEdited?: boolean;
+  type: string;
+  url?: string;
+}
 
 export const cardPreviewText = (
   card: TitledCard,

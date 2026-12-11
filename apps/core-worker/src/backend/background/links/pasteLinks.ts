@@ -1,10 +1,10 @@
+import type { Doc } from "@teak/api/appApi/model";
 import {
   CARD_ERROR_CODES,
   LINK_PASTE_ACTIVE_CODE,
   LINK_PASTE_LIMIT,
   LINK_PASTE_MAX_INPUT,
 } from "@teak/shared/constants";
-import type { Doc } from "@teak/shared/model";
 import {
   sanitizeExternalUrl,
   UnsafeUrlError,

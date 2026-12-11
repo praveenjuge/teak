@@ -1,9 +1,9 @@
+import type { Id } from "@teak/api/appApi/model";
 import { ARTICLE_SUMMARY_MIN_WORDS } from "@teak/shared/article";
 import {
   type CardProcessingParams,
   cardTypeStages,
 } from "@teak/shared/files/cardProcessing";
-import type { Id } from "@teak/shared/model";
 import { Effect, Result } from "effect";
 import { errorMessage } from "../../errors";
 import { isSuperseded, supersededReason } from "../errors";

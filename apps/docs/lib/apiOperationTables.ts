@@ -2,7 +2,8 @@
 // never drift from it. `scripts/generate-openapi.ts` writes them into
 // content/docs/(developers)/_generated/, which api.mdx includes.
 
-import { PUBLIC_API_OPERATIONS } from "@teak/shared/publicApiContract";
+import { PUBLIC_API_OPERATIONS } from "@teak/api/contract";
+import { v1Declaration, v1Security } from "@teak/api/httpApi";
 import { operationSlug } from "./referenceRedirects";
 
 interface OpenApiSpec {
@@ -54,12 +55,12 @@ const table = (
 };
 
 const isAppOperation = (id: OperationId): boolean =>
-  "access" in PUBLIC_API_OPERATIONS[id];
+  v1Security(id) === "session" || v1Declaration(id).forApps === true;
 
 /** Operations any API key or OAuth token can call. */
 export const publicOperationsTable = (spec: OpenApiSpec): string =>
   table(spec, (id) => !isAppOperation(id));
 
-/** Operations only Teak's own apps call (`access` set in the contract). */
+/** Operations only Teak's own apps call (`session`, or `forApps`). */
 export const appOperationsTable = (spec: OpenApiSpec): string =>
   table(spec, isAppOperation);

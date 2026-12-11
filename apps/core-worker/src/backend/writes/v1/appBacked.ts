@@ -1,4 +1,4 @@
-import type { AppApiFunctionName } from "@teak/shared/appApiContract";
+import type { AppApiFunctionName } from "@teak/api/appApi/contract";
 import { Effect } from "effect";
 import { ACCOUNT_WRITES } from "../../account/appWrites";
 import { accountWriteRun } from "../../account/context";

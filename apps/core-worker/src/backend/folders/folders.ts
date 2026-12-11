@@ -1,3 +1,4 @@
+import type { Doc } from "@teak/api/appApi/model";
 import {
   explainInvalidFolderName,
   FOLDER_ERROR_MESSAGES,
@@ -7,7 +8,6 @@ import {
   MAX_FOLDERS_PER_USER,
   normalizeFolderName,
 } from "@teak/shared/folders";
-import type { Doc } from "@teak/shared/model";
 import {
   parseSearchQuery,
   renameFolderInSearchQuery,

@@ -1,8 +1,8 @@
+import type { Doc } from "@teak/api/appApi/model";
 import {
   buildCardObjectKey,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
-import type { Doc } from "@teak/shared/model";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { Effect } from "effect";
 import { causeMessage } from "../background/causeMessage";

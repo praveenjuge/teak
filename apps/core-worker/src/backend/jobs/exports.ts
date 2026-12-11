@@ -1,10 +1,10 @@
+import type { Doc } from "@teak/api/appApi/model";
 import {
   buildFileSigningPayload,
   filesExportKeyRoot,
   filesUserKeyRoot,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
-import type { Doc } from "@teak/shared/model";
 import { Effect } from "effect";
 import { hmacSha256HexEffect } from "../../protocol";
 import { readSecret, readText, settings } from "../../services/config";

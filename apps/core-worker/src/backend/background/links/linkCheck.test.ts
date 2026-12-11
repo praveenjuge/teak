@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { toWireJson, type Value } from "@teak/shared/wireValue";
+import { toWireJson, type Value } from "@teak/api/appApi/wireValue";
 import { Effect } from "effect";
 import {
   type FilesLinkCheckResult,

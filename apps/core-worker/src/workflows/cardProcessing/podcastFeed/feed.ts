@@ -1,4 +1,12 @@
+import { Effect } from "effect";
+import type { Xml } from "effect/encoding";
 import { Parser } from "htmlparser2";
+import {
+  childElements,
+  nameOf,
+  textOf,
+  xmlElementsUnder,
+} from "../xmlDocument";
 
 /** A feed of 5,000 episodes is about 2 MiB; anything past that is dropped. */
 export const MAX_FEED_ITEMS = 5000;
@@ -19,8 +27,77 @@ const positiveInteger = (value: string | undefined): number | undefined => {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
 };
 
+/** An Atom link or RSS enclosure's audio, when `item` has none yet. */
+const takeEnclosure = (
+  item: FeedItem,
+  attributes: Readonly<Record<string, string>>,
+  url: string
+) => {
+  item.enclosureUrl ??= url;
+  item.enclosureType ??= attributes.type || undefined;
+  item.enclosureLength ??= positiveInteger(attributes.length);
+};
+
+/** One `<item>` or `<entry>`, read the way `parseFeedLoosely` reads it. */
+const feedItemOf = (element: Xml.Element): FeedItem => {
+  const item: FeedItem = {};
+  for (const child of childElements(element)) {
+    const name = nameOf(child);
+    const { attributes } = child;
+    if (name === "enclosure" && attributes.url) {
+      takeEnclosure(item, attributes, attributes.url);
+    } else if (name === "link" && attributes.href) {
+      const rel = (attributes.rel || "alternate").toLowerCase();
+      if (rel === "enclosure") {
+        takeEnclosure(item, attributes, attributes.href);
+      } else if (rel === "alternate") {
+        item.link ??= attributes.href;
+      }
+    }
+    const value = textOf(child).trim();
+    if (!value) {
+      continue;
+    }
+    if (name === "title") {
+      item.title ??= value;
+    } else if (name === "link") {
+      item.link ??= value;
+    } else if (name === "guid" || name === "id") {
+      item.guid ??= value;
+    }
+  }
+  return item;
+};
+
+/** Where a feed's items are: RSS 2.0 in its channel, Atom and RSS 1.0 at the top. */
+const itemPath = (root: string): readonly string[] => {
+  switch (root.toLowerCase()) {
+    case "rss":
+      return [root, "channel", "item"];
+    case "feed":
+      return [root, "entry"];
+    default:
+      return [root, "item"];
+  }
+};
+
+/**
+ * A feed's items in order, at most `MAX_FEED_ITEMS`. Read as strict XML
+ * first; a feed that isn't well formed (common in the wild) is read again by
+ * htmlparser2, which gives what it could. Never fails.
+ */
+export const feedItems = (xml: string): Effect.Effect<FeedItem[]> =>
+  xmlElementsUnder(xml, itemPath, MAX_FEED_ITEMS).pipe(
+    Effect.map((elements) => elements.map(feedItemOf)),
+    Effect.catch((error) =>
+      Effect.logDebug("[podcastFeed] Feed isn't well formed XML", {
+        kind: error.kind,
+      }).pipe(Effect.as(parseFeedLoosely(xml)))
+    )
+  );
+
 /** A feed's items in order. Never throws; a malformed feed gives what it read. */
-export const parseFeed = (xml: string): FeedItem[] => {
+export const parseFeedLoosely = (xml: string): FeedItem[] => {
   const items: FeedItem[] = [];
   const stack: string[] = [];
   // Each open element's text, nested markup's included (an Atom title can

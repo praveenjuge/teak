@@ -35,70 +35,25 @@ jobs:
           # is several times the size of one checkout.
           fetch-depth: 0
           filter: tree:0
-      - name: Set up Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version-file: package.json
       - name: Set up Bun and the release scripts' packages
         uses: ./.github/actions/setup-bun
         with:
           install: "true"
 
-      - name: Read root version
+      # Reads the root version, checks every release manifest is lockstep,
+      # and whether this push moved it to the next release
+      # (scripts/ci/version-tag.ts).
+      - name: Read, check and compare the root version
         id: version
-        run: |
-          version="$(node -p "require('./package.json').version")"
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
-          echo "tag=v${version}" >> "$GITHUB_OUTPUT"
-
-      - name: Verify every release manifest is lockstep
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          bun --no-env-file scripts/release/release-version.ts lockstep "$VERSION"
-
-      - name: Detect and verify release version change
-        id: version-change
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          previous_version="$(git show HEAD^:package.json | node -e 'let input=""; process.stdin.on("data", chunk => input += chunk); process.stdin.on("end", () => console.log(JSON.parse(input).version));')"
-          if [ "$previous_version" = "$VERSION" ]; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "Root version is unchanged at $VERSION; no release tag is needed."
-            exit 0
-          fi
-          bun --no-env-file scripts/release/release-version.ts next "$previous_version" "$VERSION"
-          echo "changed=true" >> "$GITHUB_OUTPUT"
+        run: bun --no-env-file scripts/ci/version-tag.ts detect
 
       - name: Create version tag
         id: tag
-        if: steps.version-change.outputs.changed == 'true'
+        if: steps.version.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ steps.version.outputs.tag }}
-        run: |
-          if git rev-parse "$TAG_NAME" >/dev/null 2>&1 || gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            tag_commit="$(git rev-list -n 1 "$TAG_NAME")"
-            if [ "$tag_commit" != "$GITHUB_SHA" ]; then
-              echo "$TAG_NAME points to $tag_commit, expected $GITHUB_SHA." >&2
-              exit 1
-            fi
-            echo "$TAG_NAME already exists at the expected commit."
-            {
-              echo "created=false"
-              echo "release_ready=true"
-              echo "tag_commit=$tag_commit"
-            } >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git tag "$TAG_NAME"
-          git push origin "$TAG_NAME"
-          {
-            echo "created=true"
-            echo "release_ready=true"
-            echo "tag_commit=$GITHUB_SHA"
-          } >> "$GITHUB_OUTPUT"
+        run: bun --no-env-file scripts/ci/version-tag.ts tag
 
       # The one place a version's GitHub Release is created; the release
       # workflows only upload their assets to it.
@@ -119,36 +74,20 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Bun and the release scripts' packages
+        uses: ./.github/actions/setup-bun
+        with:
+          install: "true"
+      # The products and their workflows are PRODUCTS in
+      # scripts/ci/version-tag.ts.
       - name: Start each product's release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_COMMIT: ${{ needs.tag-version.outputs.tag_commit }}
           TAG_NAME: ${{ needs.tag-version.outputs.tag }}
           VERSION: ${{ needs.tag-version.outputs.version }}
-        run: |
-          # name|workflow|run title. Apple's runs share one workflow, so its
-          # run is told apart by title. The native Apple app's Mac release
-          # starts from Apple Release Status once iOS is live.
-          products="SDK, CLI and MCP Registry|npm-release.yml|
-          Extension|extension-release.yml|
-          Android|android-release.yml|
-          Apple|apple-release.yml|Apple iOS $VERSION (release)"
-          echo "### Release $TAG_NAME" >> "$GITHUB_STEP_SUMMARY"
-          while IFS='|' read -r name workflow title; do
-            runs="https://github.com/$GITHUB_REPOSITORY/actions/workflows/$workflow"
-            kept="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$TAG_COMMIT&per_page=100" \
-              | jq -r --arg title "$title" '[.workflow_runs[]
-                  | select($title == "" or .display_title == $title)
-                  | select(.status != "completed" or .conclusion == "success")][0].html_url // empty')"
-            if [ -n "$kept" ]; then
-              echo "- $name: already running or done, $kept" >> "$GITHUB_STEP_SUMMARY"
-              continue
-            fi
-            if [ "$workflow" = "apple-release.yml" ]; then
-              gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$TAG_NAME" \
-                -f "version=$VERSION" -f platforms=ios -f dry_run=false
-            else
-              gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$TAG_NAME"
-            fi
-            echo "- $name: started, $runs" >> "$GITHUB_STEP_SUMMARY"
-          done <<< "$products"
+        run: bun --no-env-file scripts/ci/version-tag.ts start

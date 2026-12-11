@@ -287,7 +287,7 @@ describe("OAuth discovery", () => {
         fetch: transport,
         timeoutMs: 1,
       })
-    ).rejects.toThrow("Aborted");
+    ).rejects.toThrow("OAuth discovery timed out");
     state.stalled = false;
     expect(
       await discoverAuthServer("https://teak.example", { fetch: transport })

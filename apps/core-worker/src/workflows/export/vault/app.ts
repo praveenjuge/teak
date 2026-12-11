@@ -1,4 +1,4 @@
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import type { PublicApiOperationId } from "@teak/api/contract";
 import { Schema } from "effect";
 import {
   type AccountWrites,

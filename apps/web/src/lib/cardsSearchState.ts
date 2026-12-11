@@ -1,3 +1,4 @@
+import type { Id } from "@teak/api/appApi/model";
 import {
   classifySearchToken,
   combineSearchQueries,
@@ -17,7 +18,6 @@ import type {
   ColorHueBucket,
   VisualStyle,
 } from "@teak/shared/constants";
-import type { Id } from "@teak/shared/model";
 import { type LibraryView, libraryViewFlags } from "./libraryViews";
 import {
   comparableSearch,

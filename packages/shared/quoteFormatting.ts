@@ -1,5 +1,3 @@
-import type { Doc } from "./types";
-
 const OPENING_QUOTE_TO_CLOSING = new Map<string, string>([
   ['"', '"'],
   ["'", "'"],
@@ -219,7 +217,13 @@ export const normalizeQuoteContent = (
   };
 };
 
-export const applyQuoteDisplayFormatting = <T extends Doc<"cards">>(
+/** The fields of a card quote formatting reads. */
+interface QuotableCard {
+  content?: string;
+  type: string;
+}
+
+export const applyQuoteDisplayFormatting = <T extends QuotableCard>(
   card: T
 ): T => {
   const normalization = normalizeQuoteContent(card.content ?? "");
@@ -232,6 +236,6 @@ export const applyQuoteDisplayFormatting = <T extends Doc<"cards">>(
   return { ...card, content: normalization.text } as T;
 };
 
-export const applyQuoteFormattingToList = <T extends Doc<"cards">>(
+export const applyQuoteFormattingToList = <T extends QuotableCard>(
   cards: T[]
 ): T[] => cards.map(applyQuoteDisplayFormatting);

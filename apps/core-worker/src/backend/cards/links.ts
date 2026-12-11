@@ -1,9 +1,9 @@
+import type { Doc } from "@teak/api/appApi/model";
 import {
   MAX_CARD_LINKS,
   mayHaveCardLinks,
   parseCardLinkIds,
 } from "@teak/shared/cardLinks";
-import type { Doc } from "@teak/shared/model";
 import { isDocumentId } from "../reads/appApi";
 import { cardLinks, cards } from "../vault/schema";
 import type { WriteContext } from "../writes/context";

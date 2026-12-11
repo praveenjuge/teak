@@ -1,3 +1,4 @@
+import { documentSize, type Value } from "@teak/api/appApi/wireValue";
 import type { CardType } from "@teak/shared/constants";
 import {
   explainInvalidSmartFolderQuery,
@@ -23,7 +24,6 @@ import { buildCardSearchText } from "@teak/shared/search/searchText";
 import { tokenizeSearchInput } from "@teak/shared/search/tokenization";
 import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/tags";
 import { cardUrlHost } from "@teak/shared/utils/urlHost";
-import { documentSize, type Value } from "@teak/shared/wireValue";
 import type { CardDoc } from "../cards/finish";
 import { ReadError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";

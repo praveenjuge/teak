@@ -1,5 +1,5 @@
+import type { Doc } from "@teak/api/appApi/model";
 import { MAX_FOLDER_RULES, MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
-import type { Doc } from "@teak/shared/model";
 import { patchCard } from "../cards/cardWrites";
 import {
   autoTagsForJoinedFolders,

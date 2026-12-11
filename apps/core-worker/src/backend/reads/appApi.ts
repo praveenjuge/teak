@@ -1,11 +1,11 @@
-import type { AppApiFunctionName } from "@teak/shared/appApiContract";
-import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
+import type { AppApiFunctionName } from "@teak/api/appApi/contract";
 import {
   fromWireJson,
   type JSONValue,
   toWireJson,
   type Value,
-} from "@teak/shared/wireValue";
+} from "@teak/api/appApi/wireValue";
+import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import { Cause, Effect, Exit, Option, Schema, type SchemaIssue } from "effect";
 import { uuidUnsafe } from "../../services/crypto";
 import { log } from "../../services/logging";

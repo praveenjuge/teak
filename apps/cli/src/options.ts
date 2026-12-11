@@ -3,7 +3,7 @@ import {
   type CardListParam,
   MAX_SHUFFLE_SEED,
   SEARCH_QUERY_HELP,
-} from "@teak/shared/publicApiContract";
+} from "@teak/api/contract";
 import { formatSearchQualifier } from "@teak/shared/search/qualifiers";
 import { parseShuffleSeed } from "@teak/shared/search/shuffle";
 import { parsePaletteHex } from "@teak/shared/utils/colorUtils";

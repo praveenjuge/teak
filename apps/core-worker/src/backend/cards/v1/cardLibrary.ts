@@ -1,8 +1,5 @@
+import { CARD_LIST_INCLUDES, type CardListInclude } from "@teak/api/contract";
 import type { LibrarySearch } from "@teak/api/schemas/cardHelpers";
-import {
-  CARD_LIST_INCLUDES,
-  type CardListInclude,
-} from "@teak/shared/publicApiContract";
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
 import { Effect } from "effect";
 import { contractQuery, decodeInput } from "../../reads/v1/appBacked";

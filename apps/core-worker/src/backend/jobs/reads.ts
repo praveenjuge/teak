@@ -1,4 +1,4 @@
-import type { Doc } from "@teak/shared/model";
+import type { Doc } from "@teak/api/appApi/model";
 import { Schema } from "effect";
 import { readOwnCard } from "../cards/reads";
 import { type AppReads, appRead, DocumentId, ReadError } from "../reads/appApi";

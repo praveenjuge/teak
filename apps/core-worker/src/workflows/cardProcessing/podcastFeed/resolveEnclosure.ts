@@ -12,7 +12,7 @@ import {
   type RemoteFetchDeps,
   remoteText,
 } from "../remote/common";
-import { type FeedItem, parseFeed } from "./feed";
+import { type FeedItem, feedItems } from "./feed";
 
 // Where a podcast episode's audio file is, in order: the page's own
 // `og:audio`, its JSON-LD `PodcastEpisode`, Apple's public iTunes lookup for
@@ -286,7 +286,7 @@ const lookUpFeed = (
       accept: FEED_ACCEPT,
       maxBytes: PODCAST_LOOKUP_MAX_BYTES,
     });
-    return matchFeedItem(parseFeed(text), input);
+    return matchFeedItem(yield* feedItems(text), input);
   }).pipe(orRemoteFallback(null));
 
 /** The first place that has the episode's audio, or null; never fails. */

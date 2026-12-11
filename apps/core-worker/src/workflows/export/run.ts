@@ -1,4 +1,5 @@
 import { Buffer } from "node:buffer";
+import type { Id } from "@teak/api/appApi/model";
 import { exportArtifactObjectKeys } from "@teak/shared/export/artifactKey";
 import { buildBookmarksHtml } from "@teak/shared/export/bookmarks";
 import {
@@ -23,7 +24,6 @@ import {
   FILES_EXPORT_MANIFEST_VERSION,
   type FilesExportManifest,
 } from "@teak/shared/files/storage";
-import type { Id } from "@teak/shared/model";
 import { Effect } from "effect";
 import { failureOf } from "../../boundary/entry";
 import { errorMessage } from "../../errors";

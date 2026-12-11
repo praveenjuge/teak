@@ -1,9 +1,9 @@
-import { FOLDER_COLORS } from "@teak/shared/folders";
-import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import {
   BULK_CARD_OPERATIONS,
   PUBLIC_API_MAX_BULK_ITEMS,
-} from "@teak/shared/publicApiContract";
+} from "@teak/api/contract";
+import { FOLDER_COLORS } from "@teak/shared/folders";
+import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import { THUMBNAIL_MAX_BYTES } from "@teak/shared/thumbnails";
 import { formatBytes } from "@teak/shared/utils/formatBytes";
 import { Effect, Option } from "effect";
@@ -81,11 +81,12 @@ import {
   type GlobalOptions,
   login,
   logout,
+  print,
+  printStatus,
+  printTip,
   VERSION,
   warn,
   write,
-  writeStatus,
-  writeTip,
 } from "./runtime";
 import {
   createCard,
@@ -1052,28 +1053,28 @@ const loginCommand = Command.make(
       "print the sign-in URL instead of opening it"
     ),
   },
-  act("login", async ({ noBrowser, ...options }) => {
-    const message = await login({ ...options, browser: !noBrowser });
-    if (options.json) {
-      write(message, options);
-      return;
-    }
-    writeStatus(message, options);
-    writeTip('Save something with: teak add "<TEXT OR URL>"', options);
-  })
+  act("login", ({ noBrowser, ...options }) =>
+    Effect.gen(function* () {
+      const message = yield* login({ ...options, browser: !noBrowser });
+      if (options.json) {
+        return yield* print(message, options);
+      }
+      yield* printStatus(message, options);
+      yield* printTip('Save something with: teak add "<TEXT OR URL>"', options);
+    })
+  )
 ).pipe(describe("Sign in to Teak in your browser", "login"));
 
 const logoutCommand = Command.make(
   "logout",
   {},
-  act("logout", async (options) => {
-    const message = await logout(options);
-    if (options.json) {
-      write(message, options);
-    } else {
-      writeStatus(message, options);
-    }
-  })
+  act("logout", (options) =>
+    logout(options).pipe(
+      Effect.flatMap((message) =>
+        options.json ? print(message, options) : printStatus(message, options)
+      )
+    )
+  )
 ).pipe(describe("Sign out and disconnect the CLI", "logout"));
 
 const auth = Command.make("auth").pipe(

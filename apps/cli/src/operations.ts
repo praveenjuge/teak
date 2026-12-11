@@ -4,7 +4,7 @@
  * does. The parity table (scripts/repo/public-parity.ts) reads its CLI
  * column from here, and its test checks every listed command is here.
  */
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import type { PublicApiOperationId } from "@teak/api/contract";
 
 export const CLI_OPERATIONS: Record<string, readonly PublicApiOperationId[]> = {
   logout: ["disconnectOAuthConsent"],

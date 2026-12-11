@@ -1,4 +1,4 @@
-import type { Id } from "@teak/shared/model";
+import type { Id } from "@teak/api/appApi/model";
 import { skipToken, useQuery } from "@/lib/appStore";
 import { cardQueries } from "@/lib/queries/cards";
 import type { LibraryView } from "../lib/libraryViews";

@@ -1,3 +1,10 @@
+import {
+  PUBLIC_API_OPERATIONS,
+  type PublicApiOperationCall,
+  type PublicApiOperationId,
+  publicApiPath,
+} from "@teak/api/contract";
+import { v1ReadsBody } from "@teak/api/httpApi";
 import { TEAK_V1_TOOLS } from "@teak/api/mcp/catalog";
 import { isTeakV1Tool, runTeakV1Tool } from "@teak/api/mcp/tools";
 import { TEAK_FILES_ORIGIN } from "@teak/shared/filesOrigins";
@@ -10,13 +17,6 @@ import {
   MCP_SERVER_INFO,
   MCP_SERVER_INSTRUCTIONS,
 } from "@teak/shared/mcp/protocol";
-import {
-  PUBLIC_API_OPERATIONS,
-  type PublicApiOperationCall,
-  type PublicApiOperationId,
-  type PublicApiOperationSpec,
-  publicApiPath,
-} from "@teak/shared/publicApiContract";
 import { Cause, type Context, Effect, Layer, Schema } from "effect";
 import { McpSchema, McpServer } from "effect/ai";
 import { Hono } from "hono";
@@ -37,6 +37,7 @@ import {
   requireResources,
   withMcpCors,
 } from "./discovery";
+import { skillRegistrations } from "./skills";
 import { serveMcpMessages } from "./transport";
 
 // Teak's MCP server at `/mcp`: stateless, served by Effect's `McpServer`
@@ -120,9 +121,7 @@ const executeOperation = (
     if (STANDALONE_OPERATIONS.has(call.operationId)) {
       return apiJson(404, { code: "NOT_FOUND", error: "Route not found" });
     }
-    const spec = PUBLIC_API_OPERATIONS[
-      call.operationId
-    ] as PublicApiOperationSpec;
+    const { method } = PUBLIC_API_OPERATIONS[call.operationId];
     const url = new URL(publicApiPath(call.operationId, call.params), origin);
     for (const [key, value] of Object.entries(call.query ?? {})) {
       if (Array.isArray(value)) {
@@ -141,11 +140,11 @@ const executeOperation = (
     }
     return yield* v1Operation(caller, {
       body:
-        spec.body === true && call.body !== undefined
+        v1ReadsBody(call.operationId) && call.body !== undefined
           ? JSON.stringify(call.body)
           : "",
       idempotencyKey: new Headers(call.headers).get("Idempotency-Key"),
-      method: spec.method,
+      method,
       operationId: call.operationId,
       params: { ...(call.params ?? {}) },
       url: url.href,
@@ -194,6 +193,168 @@ const callTool = (
       )
     : Effect.fail(new Cause.NoSuchElementError(`Unknown tool: ${name}`));
 
+// Destructive tools take `confirm: true`. A client that can ask its person
+// (the 2026-07-28 revision, with form elicitation) sees `confirm` as
+// optional; a call without it answers `input_required` with a yes/no form,
+// and the client's next call carries the answer. Every other client still
+// has to pass `confirm: true` itself.
+
+/** The confirmation form's key in `inputRequests` / `inputResponses`. */
+const CONFIRM_INPUT = "confirm";
+
+interface ListedTool {
+  readonly annotations?: { readonly title?: string };
+  readonly description?: string;
+  readonly inputSchema: {
+    readonly properties?: Readonly<Record<string, unknown>>;
+    readonly required?: readonly string[];
+  };
+  readonly name: string;
+}
+
+const LISTED_TOOLS = TEAK_V1_TOOLS as unknown as readonly ListedTool[];
+
+/** The tools that take `confirm`, by name. */
+const CONFIRMED_TOOLS: ReadonlyMap<string, ListedTool> = new Map(
+  LISTED_TOOLS.filter(
+    (tool) => tool.inputSchema.properties?.confirm !== undefined
+  ).map((tool) => [tool.name, tool])
+);
+
+/** Whether this request's client can be asked to confirm. */
+const canAskToConfirm = Effect.map(
+  Effect.serviceOption(McpSchema.McpRequestContext),
+  (context) =>
+    context._tag === "Some" &&
+    context.value.protocolVersion === "2026-07-28" &&
+    context.value.clientCapabilities.elicitation !== undefined
+);
+
+/** The tool list, with `confirm` optional for a client that can be asked. */
+const listTools = Effect.map(
+  canAskToConfirm,
+  (askable) =>
+    (askable
+      ? LISTED_TOOLS.map((tool) =>
+          CONFIRMED_TOOLS.has(tool.name)
+            ? {
+                ...tool,
+                description: `${tool.description ?? ""} Without \`confirm\`, Teak asks the person to confirm first.`,
+                inputSchema: {
+                  ...tool.inputSchema,
+                  required: (tool.inputSchema.required ?? []).filter(
+                    (key) => key !== "confirm"
+                  ),
+                },
+              }
+            : tool
+        )
+      : LISTED_TOOLS) as unknown as McpSchema.Tool[]
+);
+
+/** Whether a call to `name` with `input` still needs a yes from the person. */
+const needsConfirmation = (
+  name: string,
+  input: Readonly<Record<string, unknown>>
+) =>
+  CONFIRMED_TOOLS.has(name) &&
+  input.confirm !== true &&
+  (name !== "teak_v1_bulk_cards" || input.operation === "delete");
+
+const confirmationMessage = (
+  name: string,
+  input: Readonly<Record<string, unknown>>
+) => {
+  const tool = CONFIRMED_TOOLS.get(name);
+  const items = Array.isArray(input.items) ? input.items.length : 0;
+  return name === "teak_v1_bulk_cards"
+    ? `Move ${items} ${items === 1 ? "card" : "cards"} to Trash?`
+    : `${tool?.annotations?.title ?? name}?`;
+};
+
+const CONFIRMATION_DECLINED = {
+  content: [
+    {
+      type: "text",
+      text: "CANCELLED: The person didn't confirm. Nothing changed.",
+    },
+  ],
+  isError: true,
+  structuredContent: {
+    code: "CANCELLED",
+    error: "The person didn't confirm. Nothing changed.",
+    status: 409,
+  },
+} as unknown as McpSchema.CallToolResult;
+
+/**
+ * The person's answer to the confirmation form, when this call carries one:
+ * true for a yes, false for a no or a dismissal, undefined when not asked.
+ */
+const confirmationAnswer = Effect.map(
+  Effect.serviceOption(McpSchema.McpRequestContext),
+  (context): boolean | undefined => {
+    if (context._tag === "None") {
+      return undefined;
+    }
+    const answer = context.value.inputResponses?.[CONFIRM_INPUT] as
+      | { action?: unknown; content?: Readonly<Record<string, unknown>> }
+      | undefined;
+    if (answer === undefined) {
+      return undefined;
+    }
+    return answer.action === "accept" && answer.content?.confirm === true;
+  }
+);
+
+/**
+ * A destructive call without `confirm`: runs once the person said yes,
+ * asks them when the client can, and otherwise runs as sent (the tool
+ * refuses it for the missing `confirm`).
+ */
+const confirmedCall = (
+  call: McpCall,
+  name: string,
+  input: Readonly<Record<string, unknown>>
+) =>
+  Effect.gen(function* () {
+    if (!needsConfirmation(name, input)) {
+      return yield* callTool(call, name, input);
+    }
+    const answer = yield* confirmationAnswer;
+    if (answer === true) {
+      return yield* callTool(call, name, { ...input, confirm: true });
+    }
+    if (answer === false) {
+      return CONFIRMATION_DECLINED;
+    }
+    if (!(yield* canAskToConfirm)) {
+      return yield* callTool(call, name, input);
+    }
+    return new McpSchema.InputRequired({
+      inputRequests: {
+        [CONFIRM_INPUT]: {
+          method: "elicitation/create",
+          params: {
+            mode: "form",
+            message: confirmationMessage(name, input),
+            requestedSchema: {
+              type: "object",
+              properties: {
+                confirm: {
+                  type: "boolean",
+                  title: "Yes, go ahead",
+                  default: false,
+                },
+              },
+              required: ["confirm"],
+            },
+          },
+        },
+      },
+    });
+  });
+
 /** The card view (MCP Apps); its sandbox origin follows the server's URL. */
 const cardView = (env: Env) =>
   Effect.gen(function* () {
@@ -224,13 +385,14 @@ const cardView = (env: Env) =>
     )
   );
 
-/** The tools and the card view, for one request's server. */
+/** The tools, the card view and the Teak skill, for one request's server. */
 const registrations = (call: McpCall) =>
   Layer.mergeAll(
+    skillRegistrations,
     McpServer.toolSource({
-      list: Effect.succeed(TEAK_V1_TOOLS as unknown as McpSchema.Tool[]),
+      list: listTools,
       call: (name, input) =>
-        callTool(call, name, input).pipe(Effect.provide(call.services)),
+        confirmedCall(call, name, input).pipe(Effect.provide(call.services)),
     }),
     McpServer.resource({
       uri: TEAK_APP_RESOURCE.uri,

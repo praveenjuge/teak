@@ -29,50 +29,72 @@ describe("scoped Effects", () => {
     expect(heard).toBe(1);
   });
 
-  test("a timer that hasn't fired is dropped with its Scope", async () => {
-    let fired = false;
-    const close = runInScope(
-      after(5, () => {
-        fired = true;
+  test("a timer that hasn't fired is dropped with its Scope", () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        let fired = false;
+        const close = runInScope(
+          after(5, () => {
+            fired = true;
+          })
+        );
+        close();
+        yield* Effect.sleep(20);
+        expect(fired).toBe(false);
       })
-    );
-    close();
-    await Bun.sleep(20);
-    expect(fired).toBe(false);
-  });
+    ));
 
-  test("useScoped closes the last run when deps change and on unmount", async () => {
-    const log: string[] = [];
-    function Probe({ value }: { value: number }) {
-      useScoped(
-        () =>
-          Effect.acquireRelease(
-            Effect.sync(() => log.push(`open ${value}`)),
-            () => Effect.sync(() => log.push(`close ${value}`))
-          ),
-        [value]
-      );
-      return null;
-    }
-    const root = createRoot(document.createElement("div"));
-    await act(() => root.render(<Probe value={1} />));
-    await act(() => root.render(<Probe value={2} />));
-    await act(() => root.unmount());
-    expect(log).toEqual(["open 1", "close 1", "open 2", "close 2"]);
-  });
+  test("useScoped closes the last run when deps change and on unmount", () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const log: string[] = [];
+        function Probe({ value }: { value: number }) {
+          useScoped(
+            () =>
+              Effect.acquireRelease(
+                Effect.sync(() => log.push(`open ${value}`)),
+                () => Effect.sync(() => log.push(`close ${value}`))
+              ),
+            [value]
+          );
+          return null;
+        }
+        const root = createRoot(document.createElement("div"));
+        yield* Effect.promise(() =>
+          act(() => root.render(<Probe value={1} />))
+        );
+        yield* Effect.promise(() =>
+          act(() => root.render(<Probe value={2} />))
+        );
+        yield* Effect.promise(() => act(() => root.unmount()));
+        expect(log).toEqual(["open 1", "close 1", "open 2", "close 2"]);
+      })
+    ));
 
-  test("whenIdle ignores a failing preload", async () => {
-    const close = runInScope(whenIdle(Effect.fail("offline")));
-    await Bun.sleep(250);
-    close();
-  });
+  test("whenIdle ignores a failing preload", () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const close = runInScope(whenIdle(Effect.fail("offline")));
+        yield* Effect.sleep(250);
+        close();
+      })
+    ));
 
-  test("attempt keeps what the promise rejected with", async () => {
+  test("attempt keeps what the promise rejected with", () => {
     const cause = new Error("refused");
-    const result = await Effect.runPromise(
-      Effect.flip(attempt(() => Promise.reject(cause)))
+    const failing = {
+      // biome-ignore lint/suspicious/noThenProperty: a thenable that rejects.
+      then: (_ok: unknown, fail: (error: unknown) => void) => fail(cause),
+    } as PromiseLike<never>;
+    return Effect.runPromise(
+      Effect.flip(attempt(() => failing)).pipe(
+        Effect.tap((result) =>
+          Effect.sync(() => {
+            expect(result).toBeInstanceOf(Rejected);
+            expect(result.cause).toBe(cause);
+          })
+        )
+      )
     );
-    expect(result).toBeInstanceOf(Rejected);
-    expect(result.cause).toBe(cause);
   });
 });

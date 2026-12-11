@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { MAX_FEED_ITEMS, parseFeed } from "./feed";
+import { Effect, Result } from "effect";
+import { xmlElementsUnder } from "../xmlDocument";
+import { feedItems, MAX_FEED_ITEMS, parseFeedLoosely } from "./feed";
+
+const parseFeed = (xml: string) => Effect.runSync(feedItems(xml));
 
 const fixture = (name: string) =>
   readFileSync(new URL(`fixtures/${name}`, import.meta.url), "utf8");
@@ -93,5 +97,29 @@ describe("parseFeed", () => {
       )
     ).toEqual([{ title: "Half" }]);
     expect(parseFeed("not xml at all")).toEqual([]);
+  });
+
+  test("strict and loose reading agree on a well-formed feed", () => {
+    for (const name of ["rss.xml", "atom.xml"]) {
+      const strict = Effect.runSync(
+        Effect.result(xmlElementsUnder(fixture(name), () => ["*", "*"]))
+      );
+      expect(Result.isSuccess(strict)).toBe(true);
+      expect(parseFeed(fixture(name))).toEqual(parseFeedLoosely(fixture(name)));
+    }
+  });
+
+  test("an entity a DOCTYPE declares is never expanded", () => {
+    const xml = `<?xml version="1.0"?>
+<!DOCTYPE rss [<!ENTITY secret SYSTEM "file:///etc/passwd">]>
+<rss><channel><item><title>&secret;</title></item></channel></rss>`;
+    expect(JSON.stringify(parseFeed(xml))).not.toContain("root:");
+  });
+
+  test("a feed with an HTML entity is read by the loose reader", () => {
+    const xml =
+      "<rss><channel><item><title>Tea&nbsp;time</title></item></channel></rss>";
+    expect(parseFeed(xml)).toEqual(parseFeedLoosely(xml));
+    expect(parseFeed(xml)).toHaveLength(1);
   });
 });

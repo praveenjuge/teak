@@ -1,6 +1,6 @@
+import type { Id } from "@teak/api/appApi/model";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { FOLDER_COLORS, type FolderColor } from "@teak/shared/folders";
-import type { Id } from "@teak/shared/model";
 import { Effect } from "effect";
 import { useRef, useState } from "react";
 import {

@@ -1,7 +1,14 @@
 import { describe, expect, test } from "bun:test";
+import { Effect, Result } from "effect";
 import { richSiteFixture, xmlResponse } from "../../../test/richSites";
 import { socialFetch } from "../../../test/socialFetch";
-import { arxivApiUrl, fetchArxivDetails } from "./arxiv";
+import { xmlElementsUnder } from "../xmlDocument";
+import {
+  arxivApiUrl,
+  arxivEntry,
+  fetchArxivDetails,
+  parseArxivAtomLoosely,
+} from "./arxiv";
 
 const answer = (id: string, fixture: string) =>
   socialFetch((url) =>
@@ -92,5 +99,30 @@ describe("fetchArxivDetails", () => {
 
     expect(details).toBeNull();
     expect(requests).toEqual([]);
+  });
+
+  test("strict XML reads each answer the way the loose reader does", () => {
+    for (const name of [
+      "arxiv-new.xml",
+      "arxiv-old.xml",
+      "arxiv-withdrawn.xml",
+      "arxiv-many-authors.xml",
+    ]) {
+      const xml = richSiteFixture(name);
+      const strict = Effect.runSync(
+        Effect.result(xmlElementsUnder(xml, (root) => [root, "entry"]))
+      );
+      expect(Result.isSuccess(strict)).toBe(true);
+      expect(Effect.runSync(arxivEntry(xml))).toEqual(
+        parseArxivAtomLoosely(xml)
+      );
+    }
+  });
+
+  test("an answer that isn't XML reads as no entry", () => {
+    expect(Effect.runSync(arxivEntry("<feed><entry>"))).toEqual(
+      parseArxivAtomLoosely("<feed><entry>")
+    );
+    expect(Effect.runSync(arxivEntry("Rate exceeded."))).toBeNull();
   });
 });

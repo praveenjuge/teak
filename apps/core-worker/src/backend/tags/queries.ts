@@ -1,4 +1,4 @@
-import type { Doc } from "@teak/shared/model";
+import type { Doc } from "@teak/api/appApi/model";
 import type { ReadContext } from "../reads/context";
 import { readMeta } from "../vault/meta";
 import { tagOperations } from "../vault/schema";

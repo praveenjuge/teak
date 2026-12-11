@@ -1,4 +1,4 @@
-import type { Doc } from "@teak/shared/model";
+import type { Doc } from "@teak/api/appApi/model";
 import type { ReadContext } from "../reads/context";
 import { documentsOfRows } from "../reads/documents";
 import type { AnyTable } from "../schema/table";

@@ -1,5 +1,5 @@
+import type { Doc } from "@teak/api/appApi/model";
 import { SEARCH_PREFIX_MAX_BYTES } from "@teak/shared/documentText";
-import type { Doc } from "@teak/shared/model";
 import {
   codePointLength,
   truncateCodePoints,

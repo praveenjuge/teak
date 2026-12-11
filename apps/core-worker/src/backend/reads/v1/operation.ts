@@ -1,8 +1,5 @@
-import {
-  PUBLIC_API_OPERATIONS,
-  type PublicApiOperationId,
-  type PublicApiOperationSpec,
-} from "@teak/shared/publicApiContract";
+import type { PublicApiOperationId } from "@teak/api/contract";
+import { v1Security } from "@teak/api/httpApi";
 import { Effect } from "effect";
 import {
   runThrowingCause,
@@ -67,11 +64,7 @@ export const v1Operation = (
   if (!servesV1Operation(call)) {
     return Effect.succeed(v1Answer(501, notServedBody(call.operationId)));
   }
-  if (
-    (PUBLIC_API_OPERATIONS[call.operationId] as PublicApiOperationSpec)
-      .access === "session" &&
-    !caller.session
-  ) {
+  if (v1Security(call.operationId) === "session" && !caller.session) {
     return Effect.succeed(
       v1Answer(403, {
         code: "SESSION_REQUIRED",
