@@ -67,10 +67,8 @@ export const parseEnvFile = (text: string): Record<string, string> => {
 };
 
 const httpsOrigin = (key: string, value: string): string => {
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
+  const url = URL.parse(value);
+  if (!url) {
     throw new Error(`${key} must be an https:// origin, got "${value}"`);
   }
   if (

@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
-import { readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { Console, Effect, FileSystem } from "effect";
+import { Cause, Console, Data, Effect, Exit, FileSystem } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
 import {
@@ -35,32 +35,32 @@ export const resolveBump = (
   return "fresh";
 };
 
+/** What a failed atomic write threw, kept as it was thrown. */
+class AtomicWriteFailed extends Data.TaggedError("AtomicWriteFailed")<{
+  readonly cause: unknown;
+}> {}
+
 export const writeFileAtomically = (
   filePath: string,
   contents: string
 ): void => {
   const temporaryPath = `${filePath}.${process.pid}.tmp`;
-  try {
-    writeFileSync(temporaryPath, contents);
-    renameSync(temporaryPath, filePath);
-  } catch (error) {
-    try {
-      unlinkSync(temporaryPath);
-    } catch (cleanupError) {
-      if (
-        !(
-          cleanupError instanceof Error &&
-          "code" in cleanupError &&
-          cleanupError.code === "ENOENT"
-        )
-      ) {
-        throw new AggregateError(
-          [error, cleanupError],
-          `Failed to write ${filePath} atomically and remove ${temporaryPath}.`
-        );
-      }
-    }
-    throw error;
+  const written = Effect.runSync(
+    Effect.exit(
+      Effect.try({
+        try: () => {
+          writeFileSync(temporaryPath, contents);
+          renameSync(temporaryPath, filePath);
+        },
+        catch: (cause) => new AtomicWriteFailed({ cause }),
+      })
+    )
+  );
+  if (Exit.isFailure(written)) {
+    // A half-written temporary file goes; the write's own error is the one thrown.
+    rmSync(temporaryPath, { force: true });
+    const failure = Cause.squash(written.cause);
+    throw failure instanceof AtomicWriteFailed ? failure.cause : failure;
   }
 };
 

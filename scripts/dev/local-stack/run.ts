@@ -115,7 +115,7 @@ const SIGNAL_CODES = { SIGINT: 130, SIGTERM: 143 } as const;
  * with the exit code. SIGINT or SIGTERM stops the stack first, then resolves
  * with 130 or 143.
  */
-export const runLocalStack = async (
+export const runLocalStack = (
   options: { dev?: boolean; whileUp?: (env: Env) => Promise<number> } = {}
 ): Promise<number> => {
   const { whileUp } = options;
@@ -125,25 +125,39 @@ export const runLocalStack = async (
       ? { whileUp: (env: Env) => Effect.promise(() => whileUp(env)) }
       : {}),
   });
-  const fiber = Effect.runFork(program.pipe(Effect.provide(ScriptServices)));
-  let signalCode: number | undefined;
-  const onSignal = (signal: keyof typeof SIGNAL_CODES) => {
-    signalCode ??= SIGNAL_CODES[signal];
-    Effect.runFork(Fiber.interrupt(fiber));
-  };
-  process.once("SIGINT", onSignal);
-  process.once("SIGTERM", onSignal);
-  const exit = await Effect.runPromise(Fiber.await(fiber));
-  process.off("SIGINT", onSignal);
-  process.off("SIGTERM", onSignal);
-  if (signalCode !== undefined) {
-    return signalCode;
-  }
-  if (Exit.isSuccess(exit)) {
-    return exit.value;
-  }
-  console.error(errorMessage(exit.cause));
-  return 1;
+  return Effect.runPromise(
+    Effect.gen(function* () {
+      const fiber = yield* Effect.forkDetach(
+        program.pipe(Effect.provide(ScriptServices))
+      );
+      const runFork = Effect.runForkWith(yield* Effect.context<never>());
+      let signalCode: number | undefined;
+      const onSignal = (signal: keyof typeof SIGNAL_CODES) => {
+        signalCode ??= SIGNAL_CODES[signal];
+        runFork(Fiber.interrupt(fiber));
+      };
+      const exit = yield* Effect.acquireUseRelease(
+        Effect.sync(() => {
+          process.once("SIGINT", onSignal);
+          process.once("SIGTERM", onSignal);
+        }),
+        () => Fiber.await(fiber),
+        () =>
+          Effect.sync(() => {
+            process.off("SIGINT", onSignal);
+            process.off("SIGTERM", onSignal);
+          })
+      );
+      if (signalCode !== undefined) {
+        return signalCode;
+      }
+      if (Exit.isSuccess(exit)) {
+        return exit.value;
+      }
+      yield* Console.error(errorMessage(exit.cause));
+      return 1;
+    })
+  );
 };
 
 if (import.meta.main) {

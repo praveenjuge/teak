@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { Console, Effect, FileSystem, Option } from "effect";
+import { Console, Effect, Exit, FileSystem, Option } from "effect";
 import { readWorkosWebConfig } from "../../apps/web/src/lib/workos-config";
 import { runScript } from "../lib/runtime.ts";
 
@@ -57,12 +57,8 @@ export const expandEnvReferences = (
 };
 
 const isHttpUrl = (value: string): boolean => {
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
+  const url = URL.parse(value);
+  return url?.protocol === "http:" || url?.protocol === "https:";
 };
 
 export const validateWebEnvContent = (
@@ -111,9 +107,10 @@ export const validateWebEnvContent = (
       expandEnvReferences(lookup(key) ?? "", lookup),
     ])
   );
-  try {
-    readWorkosWebConfig(authEnvironment);
-  } catch {
+  const authConfig = Effect.runSync(
+    Effect.exit(Effect.try(() => readWorkosWebConfig(authEnvironment)))
+  );
+  if (Exit.isFailure(authConfig)) {
     issues.push({
       key: "WORKOS_CLIENT_ID",
       problem: "invalid-auth-config",

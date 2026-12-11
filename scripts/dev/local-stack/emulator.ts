@@ -3,9 +3,16 @@ import {
   type IncomingMessage,
   type RequestListener,
   type Server,
+  type ServerResponse,
 } from "node:http";
 import { createEmulator } from "@workos/emulate";
-import { Data, Effect } from "effect";
+import { Clock, Data, Effect, Option, Schema, type Scope } from "effect";
+import {
+  Cookies,
+  FetchHttpClient,
+  HttpClient,
+  HttpClientRequest,
+} from "effect/http";
 import { emulatorSeed, type StackPorts, stackUrls } from "./config.ts";
 import type { emulatorDevIdentity } from "./devAccount.ts";
 
@@ -23,6 +30,8 @@ interface Forwarded {
   status: number;
 }
 
+const JsonBody = Schema.fromJsonString(Schema.Unknown);
+
 const formFields = (
   body: string,
   contentType: string | undefined
@@ -30,14 +39,12 @@ const formFields = (
   if (!contentType?.includes("json")) {
     return Object.fromEntries(new URLSearchParams(body));
   }
-  try {
-    const parsed: unknown = JSON.parse(body);
-    return typeof parsed === "object" && parsed !== null
-      ? (parsed as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
+  const parsed = Option.getOrUndefined(
+    Schema.decodeUnknownOption(JsonBody)(body)
+  );
+  return typeof parsed === "object" && parsed !== null
+    ? (parsed as Record<string, unknown>)
+    : {};
 };
 
 const refreshTokenOf = (body: string, contentType: string | undefined) => {
@@ -48,141 +55,183 @@ const refreshTokenOf = (body: string, contentType: string | undefined) => {
     : undefined;
 };
 
-const forward = async (
+const forward = Effect.fn("emulator.forward")(function* (
   upstream: string,
   path: string,
   request: IncomingMessage,
   body: string | undefined
-): Promise<Forwarded> => {
-  const headers = new Headers();
+) {
+  const headers: Record<string, string> = {};
   for (const [name, value] of Object.entries(request.headers)) {
     if (typeof value === "string" && name !== "host") {
-      headers.set(name, value);
+      headers[name] = value;
     }
   }
   // Only the path and query come from the request; the origin is fixed.
-  // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
-  const response = await fetch(`${upstream}${path}`, {
-    body,
-    headers,
-    method: request.method,
-    redirect: "manual",
-  });
+  const response = yield* HttpClient.execute(
+    HttpClientRequest.make(request.method as "GET")(`${upstream}${path}`).pipe(
+      HttpClientRequest.setHeaders(headers),
+      body === undefined
+        ? (outgoing) => outgoing
+        : HttpClientRequest.bodyText(
+            body,
+            request.headers["content-type"] ?? "text/plain"
+          )
+    )
+  );
   return {
-    body: await response.text(),
-    // fetch already decoded the body, and node:http sets its length.
-    headers: [...response.headers].filter(
-      ([name]) => !["content-encoding", "content-length"].includes(name)
-    ),
+    body: yield* response.text,
+    // fetch already decoded the body, and node:http sets its length. Each
+    // cookie keeps a Set-Cookie header of its own.
+    headers: [
+      ...Object.entries(response.headers).filter(
+        ([name]) =>
+          !["content-encoding", "content-length", "set-cookie"].includes(name)
+      ),
+      ...Cookies.toSetCookieHeaders(response.cookies).map(
+        (cookie): [string, string] => ["set-cookie", cookie]
+      ),
+    ],
     status: response.status,
-  };
-};
+  } satisfies Forwarded;
+});
+
+/** A request's whole body, or undefined when it has none. */
+const readBody = (request: IncomingMessage) =>
+  Effect.callback<string | undefined, Error>((resume) => {
+    const chunks: Buffer[] = [];
+    request.on("data", (chunk: Buffer) => chunks.push(chunk));
+    request.once("error", (error) => resume(Effect.fail(error)));
+    request.once("end", () =>
+      resume(
+        Effect.succeed(
+          chunks.length ? Buffer.concat(chunks).toString() : undefined
+        )
+      )
+    );
+  });
+
+/** Listens on `host`; undefined where the host has no IPv6. */
+const listen = (
+  handle: RequestListener,
+  port: number,
+  host: string
+): Effect.Effect<Server | undefined, NodeJS.ErrnoException, Scope.Scope> =>
+  Effect.acquireRelease(
+    Effect.callback<Server | undefined, NodeJS.ErrnoException>((resume) => {
+      const server = createServer(handle);
+      server.once("error", (error: NodeJS.ErrnoException) =>
+        resume(
+          host === "::1" && error.code === "EAFNOSUPPORT"
+            ? Effect.succeed(undefined)
+            : Effect.fail(error)
+        )
+      );
+      server.listen(port, host, () => resume(Effect.succeed(server)));
+    }),
+    (server) =>
+      server === undefined
+        ? Effect.void
+        : Effect.callback<void>((resume) => {
+            server.closeAllConnections();
+            server.close(() => resume(Effect.void));
+          })
+  );
 
 export class EmulatorStartFailed extends Data.TaggedError(
   "EmulatorStartFailed"
 )<{ readonly cause: unknown; readonly message: string }> {}
-
-const openEmulator = async (
-  ports: StackPorts,
-  dev?: ReturnType<typeof emulatorDevIdentity>,
-  publicOrigin?: string
-) => {
-  const upstream = `http://localhost:${ports.emulatorUpstream}`;
-  // Hosted AuthKit asks for the password after the email, and its tokens
-  // name api.workos.com as the issuer; the emulator does both when told to.
-  const emulator = await createEmulator({
-    port: ports.emulatorUpstream,
-    seed: { ...emulatorSeed(), ...(dev ? { users: [dev.user] } : {}) },
-    ...(dev ? { signingKey: dev.signingKey } : {}),
-    issuer: "https://api.workos.com",
-    interactiveAuth: { password: true },
-    allowedRedirectHosts: [
-      new URL(APPLE_APP_REDIRECT_URI).host,
-      ...(publicOrigin ? [new URL(publicOrigin).host] : []),
-    ],
-  });
-  const replays = new Map<string, Forwarded & { expiresAt: number }>();
-  // node:http rather than Bun.serve: the emulator's Hono adapter replaces the
-  // global Response, which Bun.serve then rejects.
-  const handle: RequestListener = async (request, response) => {
-    const chunks: Buffer[] = [];
-    for await (const chunk of request) {
-      chunks.push(chunk as Buffer);
-    }
-    const body = chunks.length ? Buffer.concat(chunks).toString() : undefined;
-    // Keep only the path and query, even for an absolute-form request target.
-    const incoming = new URL(request.url ?? "/", upstream);
-    const path = `${incoming.pathname}${incoming.search}`;
-    const refreshToken =
-      incoming.pathname === "/user_management/authenticate" && body
-        ? refreshTokenOf(body, request.headers["content-type"])
-        : undefined;
-    const replay = refreshToken ? replays.get(refreshToken) : undefined;
-    const forwarded =
-      replay && replay.expiresAt > Date.now()
-        ? replay
-        : await forward(upstream, path, request, body);
-    if (refreshToken && !replay && forwarded.status === 200) {
-      replays.set(refreshToken, {
-        ...forwarded,
-        expiresAt: Date.now() + REFRESH_GRACE_MS,
-      });
-    }
-    response.writeHead(forwarded.status, forwarded.headers);
-    response.end(forwarded.body);
-  };
-  // `localhost` resolves to either loopback address depending on the client.
-  // Hosts without IPv6 (cloud VMs) only get the IPv4 listener.
-  const servers = (
-    await Promise.all(
-      ["127.0.0.1", "::1"].map(
-        (host) =>
-          new Promise<Server | null>((resolve, reject) => {
-            const server = createServer(handle);
-            server.once("error", (error: NodeJS.ErrnoException) => {
-              if (host === "::1" && error.code === "EAFNOSUPPORT") {
-                resolve(null);
-                return;
-              }
-              reject(error);
-            });
-            server.listen(ports.emulator, host, () => resolve(server));
-          })
-      )
-    )
-  ).filter((server): server is Server => server !== null);
-  return {
-    url: stackUrls(ports).emulatorOrigin,
-    close: async () => {
-      for (const server of servers) {
-        server.closeAllConnections();
-        await new Promise((resolve) => server.close(resolve));
-      }
-      await emulator.close();
-    },
-  };
-};
 
 /**
  * Runs the emulator behind its refresh-grace proxy until the scope closes.
  * `dev` pins the dev user and the signing key, so both outlive a restart;
  * without it (the E2E stack) every start is a fresh emulator.
  */
-export const startEmulator = Effect.fn("startEmulator")(function* (
-  ports: StackPorts,
-  dev?: ReturnType<typeof emulatorDevIdentity>,
-  publicOrigin?: string
-) {
-  const running = yield* Effect.acquireRelease(
-    Effect.tryPromise({
-      try: () => openEmulator(ports, dev, publicOrigin),
-      catch: (cause) =>
-        new EmulatorStartFailed({
-          cause,
-          message: `The WorkOS emulator didn't start: ${cause instanceof Error ? cause.message : String(cause)}`,
-        }),
-    }),
-    (emulator) => Effect.promise(() => emulator.close())
-  );
-  return { url: running.url };
-});
+export const startEmulator = Effect.fn("startEmulator")(
+  function* (
+    ports: StackPorts,
+    dev?: ReturnType<typeof emulatorDevIdentity>,
+    publicOrigin?: string
+  ) {
+    const upstream = `http://localhost:${ports.emulatorUpstream}`;
+    // Hosted AuthKit asks for the password after the email, and its tokens
+    // name api.workos.com as the issuer; the emulator does both when told to.
+    yield* Effect.acquireRelease(
+      Effect.tryPromise(() =>
+        createEmulator({
+          port: ports.emulatorUpstream,
+          seed: { ...emulatorSeed(), ...(dev ? { users: [dev.user] } : {}) },
+          ...(dev ? { signingKey: dev.signingKey } : {}),
+          issuer: "https://api.workos.com",
+          interactiveAuth: { password: true },
+          allowedRedirectHosts: [
+            new URL(APPLE_APP_REDIRECT_URI).host,
+            ...(publicOrigin ? [new URL(publicOrigin).host] : []),
+          ],
+        })
+      ),
+      (emulator) => Effect.promise(() => emulator.close())
+    );
+    const replays = new Map<string, Forwarded & { expiresAt: number }>();
+    const services = yield* Effect.context<never>();
+    const proxy = Effect.fn("emulator.proxy")(function* (
+      request: IncomingMessage,
+      response: ServerResponse
+    ) {
+      const body = yield* readBody(request);
+      // Keep only the path and query, even for an absolute-form request target.
+      const incoming = new URL(request.url ?? "/", upstream);
+      const path = `${incoming.pathname}${incoming.search}`;
+      const refreshToken =
+        incoming.pathname === "/user_management/authenticate" && body
+          ? refreshTokenOf(body, request.headers["content-type"])
+          : undefined;
+      const replay = refreshToken ? replays.get(refreshToken) : undefined;
+      const now = yield* Clock.currentTimeMillis;
+      const forwarded =
+        replay && replay.expiresAt > now
+          ? replay
+          : yield* forward(upstream, path, request, body);
+      if (refreshToken && !replay && forwarded.status === 200) {
+        replays.set(refreshToken, {
+          ...forwarded,
+          expiresAt: now + REFRESH_GRACE_MS,
+        });
+      }
+      response.writeHead(forwarded.status, forwarded.headers);
+      response.end(forwarded.body);
+    });
+    // node:http rather than Bun.serve: the emulator's Hono adapter replaces
+    // the global Response, which Bun.serve then rejects.
+    const handle: RequestListener = (request, response) => {
+      Effect.runForkWith(services)(
+        proxy(request, response).pipe(
+          Effect.provide(FetchHttpClient.layer),
+          // The browser follows the emulator's redirects itself.
+          Effect.provideService(FetchHttpClient.RequestInit, {
+            redirect: "manual",
+          }),
+          Effect.catchCause(() =>
+            Effect.sync(() => {
+              response.writeHead(502);
+              response.end();
+            })
+          )
+        )
+      );
+    };
+    // `localhost` resolves to either loopback address depending on the
+    // client. Hosts without IPv6 (cloud VMs) only get the IPv4 listener.
+    yield* Effect.forEach(["127.0.0.1", "::1"], (host) =>
+      listen(handle, ports.emulator, host)
+    );
+    return { url: stackUrls(ports).emulatorOrigin };
+  },
+  Effect.mapError(
+    (cause) =>
+      new EmulatorStartFailed({
+        cause,
+        message: `The WorkOS emulator didn't start: ${cause instanceof Error ? cause.message : String(cause)}`,
+      })
+  )
+);

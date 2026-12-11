@@ -13,6 +13,7 @@
 import { randomBytes } from "node:crypto";
 import { sessionEncryption } from "@workos/authkit-session";
 import { type AuthenticationResponse, WorkOS } from "@workos-inc/node";
+import { Data, Effect } from "effect";
 
 /** AuthKit's default; Teak does not set WORKOS_COOKIE_NAME. */
 export const WORKOS_SESSION_COOKIE_NAME = "wos-session";
@@ -85,7 +86,30 @@ export const describeWorkosError = (error: unknown): string => {
   return parts.join(" ");
 };
 
-export const sealSessionCookie = async (
+/** A signed-in existing account is the caller's, so there is nothing to delete. */
+const keepAccount = () => Effect.runPromise(Effect.void);
+
+/** What a WorkOS call threw, as it was thrown. */
+class WorkosCallFailed extends Data.TaggedError("WorkosCallFailed")<{
+  readonly cause: unknown;
+}> {}
+
+/** A WorkOS SDK call as an Effect; its failure keeps what it threw. */
+const workosCall = <A>(call: () => Promise<A>) =>
+  Effect.tryPromise({
+    try: call,
+    catch: (cause) => new WorkosCallFailed({ cause }),
+  });
+
+/** Runs an Effect here for Promise callers, rejecting with what WorkOS threw. */
+const runForCaller = <A>(effect: Effect.Effect<A, WorkosCallFailed>) =>
+  Effect.runPromise(
+    effect.pipe(
+      Effect.catchTag("WorkosCallFailed", (error) => Effect.die(error.cause))
+    )
+  );
+
+const sealCookie = (
   auth: Pick<
     AuthenticationResponse,
     | "accessToken"
@@ -95,32 +119,46 @@ export const sealSessionCookie = async (
     | "user"
   >,
   options: Pick<WorkosTestSessionOptions, "cookiePassword" | "redirectUri">
-): Promise<WorkosTestSessionCookie> => ({
-  name: WORKOS_SESSION_COOKIE_NAME,
-  value: await sessionEncryption.sealData(
-    {
-      accessToken: auth.accessToken,
-      refreshToken: auth.refreshToken,
-      user: auth.user,
-      impersonator: auth.impersonator,
-      authenticationMethod: auth.authenticationMethod,
-    },
-    { password: options.cookiePassword, ttl: 0 }
-  ),
-  options: {
-    httpOnly: true,
-    maxAge: COOKIE_MAX_AGE_SECONDS,
-    path: "/",
-    sameSite: "lax",
-    secure: new URL(options.redirectUri).protocol === "https:",
-  },
-});
+) =>
+  workosCall(() =>
+    sessionEncryption.sealData(
+      {
+        accessToken: auth.accessToken,
+        refreshToken: auth.refreshToken,
+        user: auth.user,
+        impersonator: auth.impersonator,
+        authenticationMethod: auth.authenticationMethod,
+      },
+      { password: options.cookiePassword, ttl: 0 }
+    )
+  ).pipe(
+    Effect.map(
+      (value): WorkosTestSessionCookie => ({
+        name: WORKOS_SESSION_COOKIE_NAME,
+        value,
+        options: {
+          httpOnly: true,
+          maxAge: COOKIE_MAX_AGE_SECONDS,
+          path: "/",
+          sameSite: "lax",
+          secure: new URL(options.redirectUri).protocol === "https:",
+        },
+      })
+    )
+  );
 
-export const createWorkosTestSession = async (
+export const sealSessionCookie = (
+  auth: Parameters<typeof sealCookie>[0],
+  options: Parameters<typeof sealCookie>[1]
+): Promise<WorkosTestSessionCookie> => runForCaller(sealCookie(auth, options));
+
+const workosTestSession = Effect.fn("workosTestSession")(function* (
   options: WorkosTestSessionOptions
-): Promise<WorkosTestSession> => {
+) {
   if (options.cookiePassword.length < 32) {
-    throw new Error("WORKOS_COOKIE_PASSWORD must be at least 32 characters");
+    return yield* Effect.die(
+      new Error("WORKOS_COOKIE_PASSWORD must be at least 32 characters")
+    );
   }
   const api = options.apiOrigin ? new URL(options.apiOrigin) : null;
   const workos = new WorkOS(options.apiKey, {
@@ -132,48 +170,55 @@ export const createWorkosTestSession = async (
     }),
   });
   if (options.account) {
-    const auth = await workos.userManagement.authenticateWithPassword({
-      clientId: options.clientId,
-      ...options.account,
-    });
+    const account = options.account;
+    const auth = yield* workosCall(() =>
+      workos.userManagement.authenticateWithPassword({
+        clientId: options.clientId,
+        ...account,
+      })
+    );
     return {
-      cleanup: async () => undefined,
-      cookie: await sealSessionCookie(auth, options),
-      email: options.account.email,
+      cleanup: keepAccount,
+      cookie: yield* sealCookie(auth, options),
+      email: account.email,
       userId: auth.user.id,
-    };
+    } satisfies WorkosTestSession;
   }
   const email = testSessionEmail(options.label);
   const password = `${randomBytes(24).toString("base64url")}aA1!`;
-  const user = await workos.userManagement.createUser({
-    email,
-    password,
-    emailVerified: true,
-    firstName: "Teak",
-    lastName: "Test",
-  });
-  let deleted = false;
-  const cleanup = async () => {
-    if (deleted) {
-      return;
-    }
-    await workos.userManagement.deleteUser(user.id);
-    deleted = true;
-  };
-  try {
-    const auth = await workos.userManagement.authenticateWithPassword({
-      clientId: options.clientId,
+  const user = yield* workosCall(() =>
+    workos.userManagement.createUser({
       email,
       password,
-    });
+      emailVerified: true,
+      firstName: "Teak",
+      lastName: "Test",
+    })
+  );
+  const deleteUser = yield* Effect.cached(
+    workosCall(() => workos.userManagement.deleteUser(user.id))
+  );
+  return yield* Effect.gen(function* () {
+    const auth = yield* workosCall(() =>
+      workos.userManagement.authenticateWithPassword({
+        clientId: options.clientId,
+        email,
+        password,
+      })
+    );
     return {
-      cleanup,
-      cookie: await sealSessionCookie(auth, options),
+      cleanup: () => runForCaller(deleteUser),
+      cookie: yield* sealCookie(auth, options),
       email,
       userId: user.id,
-    };
-  } catch (error) {
-    await cleanup().catch(() => undefined);
-    throw error;
-  }
-};
+    } satisfies WorkosTestSession;
+  }).pipe(Effect.onError(() => Effect.ignore(deleteUser)));
+});
+
+/**
+ * A signed-in WorkOS session for tests: the given account's, or a new user's
+ * that `cleanup` deletes.
+ */
+export const createWorkosTestSession = (
+  options: WorkosTestSessionOptions
+): Promise<WorkosTestSession> => runForCaller(workosTestSession(options));
