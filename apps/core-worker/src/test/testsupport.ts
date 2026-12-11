@@ -75,7 +75,7 @@ const asBody = (bytes: Uint8Array) => {
       ? bytes
       : bytes.slice();
   return {
-    // A real ReadableStream — client-zip instanceof-checks its inputs.
+    // A real ReadableStream, as R2 gives: export archives stream it into a zip.
     body: new Response(new Uint8Array(copy)).body as ReadableStream,
     arrayBuffer: async () =>
       copy.buffer.slice(

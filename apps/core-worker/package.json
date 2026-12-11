@@ -27,7 +27,6 @@
     "@teak/i18n": "workspace:*",
     "@teak/shared": "workspace:*",
     "@workos-inc/node": "catalog:",
-    "client-zip": "^2.6.0",
     "effect": "catalog:",
     "fflate": "catalog:",
     "hono": "^5.0.1",

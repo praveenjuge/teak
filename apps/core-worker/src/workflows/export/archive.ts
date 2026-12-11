@@ -2,7 +2,8 @@ import {
   FILES_EXPORT_MANIFEST_VERSION,
   type FilesExportManifest,
 } from "@teak/shared/files/storage";
-import { downloadZip } from "client-zip";
+import { Stream } from "effect";
+import { Zip } from "effect/encoding";
 import { OpFailure } from "../../opFailure";
 import { runCrypto, sha256Hex } from "../../services/crypto";
 
@@ -93,11 +94,14 @@ const readWithRetry = async (
   return null;
 };
 
-interface ZipInput {
-  input: ReadableStream | Uint8Array;
-  lastModified: Date;
-  name: string;
-}
+type ZipInput =
+  | { input: Uint8Array; lastModified: Date; name: string }
+  | {
+      input: ReadableStream<Uint8Array>;
+      lastModified: Date;
+      name: string;
+      size: number;
+    };
 
 const collectZipInputs = async function* (
   bucket: R2Bucket,
@@ -135,9 +139,52 @@ const collectZipInputs = async function* (
       throw new ExportTooLarge();
     }
     stats.filesIncluded += 1;
-    yield { name: entry.path, input: object.body, lastModified };
+    yield {
+      name: entry.path,
+      input: object.body,
+      lastModified,
+      size: object.size,
+    };
   }
 };
+
+/** A failure while reading an entry, kept as thrown (ExportTooLarge, say). */
+const asThrown = (error: unknown) => error;
+
+/**
+ * The archive of `inputs`, on effect/encoding's Zip. Every entry is stored,
+ * not compressed: exports are mostly images and PDFs, and stored archives
+ * are byte-identical on every attempt, which resuming a part relies on.
+ */
+const zipArchive = (
+  inputs: AsyncIterable<ZipInput>
+): ReadableStream<Uint8Array> =>
+  Stream.toReadableStream(
+    Stream.fromAsyncIterable(inputs, asThrown).pipe(
+      Stream.map((zipInput) => {
+        if ("size" in zipInput) {
+          const { input } = zipInput;
+          return Zip.fileStream(
+            zipInput.name,
+            Stream.fromReadableStream({
+              evaluate: () => input,
+              onError: asThrown,
+            }),
+            {
+              method: "Store",
+              mtime: zipInput.lastModified,
+              size: zipInput.size,
+            }
+          );
+        }
+        return Zip.file(zipInput.name, zipInput.input, {
+          method: "Store",
+          mtime: zipInput.lastModified,
+        });
+      }),
+      Stream.pipeThroughChannel(Zip.encode())
+    )
+  );
 
 export const buildExportIntoBucket = async (
   bucket: R2Bucket,
@@ -221,12 +268,9 @@ export const buildExportIntoBucket = async (
   };
 
   const lastModified = checkpoint?.lastModified ?? Date.now();
-  const zipStream = downloadZip(
+  const zipStream = zipArchive(
     collectZipInputs(bucket, manifest, new Date(lastModified), stats)
-  ).body;
-  if (!zipStream) {
-    throw new Error("zip_stream_unavailable");
-  }
+  );
 
   const reader = zipStream.getReader();
   const buffer = new Uint8Array(partSize);

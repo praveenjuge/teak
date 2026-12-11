@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { FILES_EXPORT_MANIFEST_VERSION } from "@teak/shared/files/storage";
 import { unzipSync } from "fflate";
+import { readZipDirectory, readZipEntry } from "../../storage/zip";
 import { FakeBucket, makePng } from "../../test/testsupport";
 import {
   buildExportIntoBucket,
@@ -96,6 +97,61 @@ describe("build-export op", () => {
     );
     expect(unzipped["files/a.png"]).toEqual(makeZipPng());
   });
+  test("a large stored file spans several parts and reads back whole", async () => {
+    const bucket = new FakeBucket();
+    const big = new Uint8Array(6 * 1024 * 1024);
+    for (let index = 0; index < big.length; index += 1) {
+      big[index] = (index * 31 + Math.floor(index / 4096)) % 256;
+    }
+    bucket.objects.set("users/a/file/big.bin", { bytes: big });
+    bucket.objects.set("exports/manifest.json", {
+      bytes: new TextEncoder().encode(
+        JSON.stringify({
+          v: FILES_EXPORT_MANIFEST_VERSION,
+          maxBytes: 1024 * 1024 * 1024,
+          entries: [
+            { path: "cards.json", contentBase64: encodeBase64("[]") },
+            { path: "files/big.bin", storageKey: "users/a/file/big.bin" },
+          ],
+        })
+      ),
+    });
+
+    const result = await buildExportIntoBucket(
+      bucket,
+      "exports/manifest.json",
+      "exports/artifact.zip",
+      "teak-export.zip",
+      5 * 1024 * 1024
+    );
+
+    const zip = bucket.multipartCompletions.find(
+      (entry) => entry.key === "exports/artifact.zip"
+    );
+    expect(result.artifactBytes).toBe(zip!.bytes.byteLength);
+    expect(result.artifactBytes).toBeGreaterThan(big.length);
+    expect(unzipSync(zip!.bytes)["files/big.bin"]).toEqual(big);
+
+    // Teak's own import reader reads it back too.
+    bucket.objects.set("imports/export.zip", { bytes: zip!.bytes });
+    const directory = await readZipDirectory(
+      bucket as never,
+      "imports/export.zip"
+    );
+    const entry = directory.entries.find(
+      (candidate) => candidate.name === "files/big.bin"
+    );
+    expect(
+      await readZipEntry(
+        bucket as never,
+        "imports/export.zip",
+        directory,
+        entry!,
+        16 * 1024 * 1024
+      )
+    ).toEqual(big);
+  });
+
   test("fails instead of leaving out a file R2 could not read", async () => {
     const bucket = new FakeBucket();
     const manifest = {
