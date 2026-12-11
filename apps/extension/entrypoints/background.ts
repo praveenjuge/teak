@@ -3,7 +3,7 @@ import { type Browser, browser } from "wxt/browser";
 import { openActionPopup } from "../lib/actionPopup";
 import { APP_URL } from "../lib/appUrl";
 import { Auth } from "../lib/auth";
-import { getCaptureOwner } from "../lib/captureOwner";
+import { getCaptureOwner, teakSite } from "../lib/captureOwner";
 import {
   createDraftKeeper,
   createPatchQueue,
@@ -11,9 +11,16 @@ import {
 } from "../lib/cardDetails";
 import { assetSaveFor, pickSelectedText } from "../lib/contextMenuContent";
 import { createContextMenuBuilder } from "../lib/contextMenus";
+import { getPostHogProjectToken } from "../lib/env";
 import { inlineLabels } from "../lib/inlineLabels";
+import { makeLibraryLive } from "../lib/libraryLive";
 import { createBackgroundLocale } from "../lib/locale";
-import { beginOAuthSignIn, getOAuthState, teakClient } from "../lib/oauthAuth";
+import {
+  beginOAuthSignIn,
+  currentAccessToken,
+  getOAuthState,
+  teakClient,
+} from "../lib/oauthAuth";
 import {
   buildSuggestions,
   cardUrlFrom,
@@ -47,11 +54,13 @@ import {
 import { createSaveShortcut, SAVE_PAGE_COMMAND } from "../lib/saveShortcut";
 import { captureExtensionEvent, reportUncaughtErrors } from "../lib/telemetry";
 import { cardLimitTitle, repaintTitle, setTabBadge } from "../lib/toolbarBadge";
+import { extensionTracing } from "../lib/tracing";
 import type { ContextMenuAction } from "../types/contextMenu";
 import {
   type AuthStateResponse,
   type CardPatchResponse,
   type InlineLabelsResponse,
+  LIBRARY_LIVE_PORT,
   MESSAGE_TYPES,
   type PatchCardPayload,
   SAVE_DETAILS_PORT,
@@ -96,35 +105,46 @@ const snapshotTabPage = (tabId: number, url: string) =>
     Effect.orElseSucceed((): PageSnapshot | null => null)
   );
 
+/** Exports a share of the background's spans, where telemetry is on. */
+const tracingLayer = Layer.suspend(() =>
+  extensionTracing({
+    apiBase: teakSite(),
+    enabled: getPostHogProjectToken() !== undefined,
+    version: browser.runtime.getManifest().version,
+  })
+);
+
 /** Everything the background's Effect code runs on, built once per wake. */
 const makeRuntime = () =>
-  ManagedRuntime.make(
-    Layer.provideMerge(
-      SaveQueue.layer,
-      Layer.mergeAll(
-        PendingSaves.layer,
-        Auth.layer,
-        Layer.succeed(
-          SaveHooks,
-          SaveHooks.of({
-            onContentSaved: (save) =>
-              Effect.gen(function* () {
-                const pages = savedPages;
-                if (pages) {
-                  yield* Effect.tryPromise(() =>
-                    pages.markSaved(save.input.content, save.ownerId)
-                  ).pipe(Effect.ignore);
-                }
-                // The shortcut paints its own "Saved to Teak".
-                if (save.input.source !== "shortcut") {
-                  refreshActiveTabs();
-                }
-              }),
-          })
-        )
+  ManagedRuntime.make(Layer.mergeAll(tracingLayer, backgroundServices));
+
+const backgroundServices = Layer.suspend(() =>
+  Layer.provideMerge(
+    SaveQueue.layer,
+    Layer.mergeAll(
+      PendingSaves.layer,
+      Auth.layer,
+      Layer.succeed(
+        SaveHooks,
+        SaveHooks.of({
+          onContentSaved: (save) =>
+            Effect.gen(function* () {
+              const pages = savedPages;
+              if (pages) {
+                yield* Effect.tryPromise(() =>
+                  pages.markSaved(save.input.content, save.ownerId)
+                ).pipe(Effect.ignore);
+              }
+              // The shortcut paints its own "Saved to Teak".
+              if (save.input.source !== "shortcut") {
+                refreshActiveTabs();
+              }
+            }),
+        })
       )
     )
-  );
+  )
+);
 type BackgroundRuntime = ReturnType<typeof makeRuntime>;
 function refreshActiveTabs() {
   const check = savedPages?.check;
@@ -255,7 +275,7 @@ export default defineBackground(() => {
 
   browser.contextMenus.onClicked.addListener(handleContextMenuClick);
   browser.runtime.onMessage.addListener(handleRuntimeMessage);
-  browser.runtime.onConnect.addListener(handleSaveDetailsPort);
+  browser.runtime.onConnect.addListener(handlePort);
   listenToOmnibox();
   listenToTabs();
 
@@ -420,15 +440,48 @@ export default defineBackground(() => {
     });
   }
 
-  function handleSaveDetailsPort(port: Browser.runtime.Port) {
+  // The live socket stays open only while a popup holds a port for it.
+  const libraryLive = makeLibraryLive({
+    apiBase: teakSite,
+    onChange: (change) =>
+      Effect.promise(async () => {
+        if (change.resync || change.cardIds.length > 0) {
+          // A card saved or trashed elsewhere changes what the badge says.
+          await savedPages?.dropAnswers().catch(() => undefined);
+          refreshActiveTabs();
+        }
+      }),
+    runFork: (effect) => runtime.runFork(effect),
+    token: Effect.promise(currentAccessToken),
+  });
+
+  function handlePort(port: Browser.runtime.Port) {
     if (
-      port.name !== SAVE_DETAILS_PORT ||
       port.sender?.id !== browser.runtime.id ||
       !isPopupPage(port.sender?.url)
     ) {
       port.disconnect();
       return;
     }
+    if (port.name === SAVE_DETAILS_PORT) {
+      handleSaveDetailsPort(port);
+    } else if (port.name === LIBRARY_LIVE_PORT) {
+      const leave = libraryLive.add({
+        post: (change) => {
+          try {
+            port.postMessage(change);
+          } catch {
+            // The popup closed; its disconnect removes it.
+          }
+        },
+      });
+      port.onDisconnect.addListener(leave);
+    } else {
+      port.disconnect();
+    }
+  }
+
+  function handleSaveDetailsPort(port: Browser.runtime.Port) {
     const keeper = createDraftKeeper(patchCard);
     port.onMessage.addListener((message) => keeper.update(message));
     port.onDisconnect.addListener(() => {
@@ -569,7 +622,7 @@ export default defineBackground(() => {
             )
           ),
           Effect.withSpan("background.message", {
-            attributes: { type: request.value.type },
+            attributes: { "teak.message_type": request.value.type },
           })
         )
       )

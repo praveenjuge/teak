@@ -44,6 +44,7 @@ const PatchOutcome = Schema.Literals([
 export const SaveDetailsMessage = UiSchema.TaggedEnum({
   BlurredNotes: {},
   BlurredTags: {},
+  ChangedElsewhere: {},
   ChangedNotes: { notes: Schema.String },
   ChangedTagInput: { value: Schema.String },
   ClickedRemoveTag: { tag: Schema.String },
@@ -251,6 +252,16 @@ const suggestionsOf = (model: Model) =>
       })
     : [];
 
+const sameFields = (a: CardFields, b: CardFields) =>
+  a.notes === b.notes &&
+  a.tags.length === b.tags.length &&
+  a.tags.every((tag, index) => tag === b.tags[index]);
+
+/** Nothing typed that isn't saved, and no save on its way. */
+const settled = (model: Model) =>
+  sameFields(model.current, model.confirmed) &&
+  sameFields(model.sent, model.confirmed);
+
 const withTags = (model: Model, tags: readonly string[]): Model => ({
   ...model,
   current: { ...model.current, tags },
@@ -353,6 +364,14 @@ export const SaveDetailsNoDeps = SaveDetailsDef.make({
         };
         return saved(addTag(blurred, blurred.tagInput) ?? blurred);
       },
+      // Teak changed this card (processing, another app): read it again,
+      // unless the popup has edits of its own not yet saved.
+      ChangedElsewhere: () =>
+        $.model.load === "ready" && settled($.model)
+          ? $.set($.model).run(
+              LoadDetails.make({ alreadySaved: true, cardId: props.cardId })
+            )
+          : $.model,
       ChangedNotes: ({ notes }) =>
         edited({ ...$.model, current: { ...$.model.current, notes } }),
       ChangedTagInput: ({ value }) =>
@@ -408,14 +427,16 @@ export const SaveDetailsNoDeps = SaveDetailsDef.make({
         ),
       HidNoteSaved: () => $.set({ ...$.model, noteSaved: false }),
       LoadedDetails: ({ card, libraryTags }) => {
-        const fields: CardFields = card ?? $.model.current;
+        // Edits typed while the card loaded win over what it held.
+        const fields: CardFields | null =
+          card && ($.model.load !== "ready" || settled($.model)) ? card : null;
         return $.set({
           ...$.model,
-          confirmed: card ?? $.model.confirmed,
-          current: fields,
+          ...(fields
+            ? { confirmed: fields, current: fields, sent: fields }
+            : {}),
           libraryTags,
           load: "ready",
-          sent: card ?? $.model.sent,
         });
       },
       LoadedRecentTags: ({ tags }) => $.set({ ...$.model, recentTags: tags }),
@@ -446,7 +467,18 @@ export const SaveDetailsNoDeps = SaveDetailsDef.make({
       },
     });
   },
-  subscriptions: ({ model }) => [
+  subscriptions: ({ model, props }) => [
+    model.load === "ready" &&
+      Subscription.make("changedElsewhere", props.cardId, (cardId) =>
+        Stream.unwrap(
+          Effect.map(Extension, (extension) => extension.libraryChanges)
+        ).pipe(
+          Stream.filter(
+            (change) => !change.resync && change.cardIds.includes(cardId)
+          ),
+          Stream.map(() => SaveDetailsMessage.ChangedElsewhere())
+        )
+      ),
     model.noteSaved &&
       Subscription.make("noteSaved", model.noteSaves, () =>
         Stream.fromEffect(

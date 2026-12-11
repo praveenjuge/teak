@@ -63,6 +63,18 @@ export interface SavePostRequest {
  */
 export const SAVE_DETAILS_PORT = "teak-save-details";
 
+/**
+ * The port an open popup holds while it wants live library changes; the
+ * background keeps the live socket open only while one is connected.
+ */
+export const LIBRARY_LIVE_PORT = "teak-library-live";
+
+/** What the background tells the popup after cards change elsewhere. */
+export interface LibraryLiveMessage {
+  cardIds: string[];
+  resync: boolean;
+}
+
 export interface SaveDetailsDraftMessage {
   draft: PatchCardPayload | null;
 }

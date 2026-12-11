@@ -96,6 +96,7 @@
       "version": "1.1.1",
       "dependencies": {
         "@effect/platform-browser": "catalog:",
+        "@teak/api": "workspace:*",
         "@teak/i18n": "workspace:*",
         "@teak/shared": "workspace:*",
         "class-variance-authority": "catalog:",

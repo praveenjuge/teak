@@ -247,27 +247,34 @@ export function createSavedPageCheck({
       generations.delete(tabId);
       shownUrls.delete(tabId);
     },
+    /**
+     * Drops every cached answer, so the next check asks Teak again: the
+     * library changed somewhere else.
+     */
+    dropAnswers: () => dropAnswers(),
     clear: async (tabIds: number[]) => {
-      epoch += 1;
-      inFlight.clear();
-      for (const timer of timers.values()) {
-        clock.clearTimeout(timer);
-      }
-      timers.clear();
-      for (const tabId of generations.keys()) {
-        generations.set(tabId, (generations.get(tabId) ?? 0) + 1);
-      }
-      shownUrls.clear();
-      const all = await storage.get(null);
-      const keys = Object.keys(all).filter((key) =>
-        key.startsWith(CACHE_PREFIX)
-      );
-      if (keys.length > 0) {
-        await storage.remove(keys);
-      }
+      await dropAnswers();
       await Promise.all(tabIds.map((tabId) => paint(tabId, false)));
     },
   };
+
+  async function dropAnswers() {
+    epoch += 1;
+    inFlight.clear();
+    for (const timer of timers.values()) {
+      clock.clearTimeout(timer);
+    }
+    timers.clear();
+    for (const tabId of generations.keys()) {
+      generations.set(tabId, (generations.get(tabId) ?? 0) + 1);
+    }
+    shownUrls.clear();
+    const all = await storage.get(null);
+    const keys = Object.keys(all).filter((key) => key.startsWith(CACHE_PREFIX));
+    if (keys.length > 0) {
+      await storage.remove(keys);
+    }
+  }
 }
 
 export type SavedPageCheck = ReturnType<typeof createSavedPageCheck>;

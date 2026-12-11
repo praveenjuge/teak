@@ -94,7 +94,7 @@ describe("SaveDetails", () => {
     );
     expect(lastDraft(s)).toBeNull();
     expect(s.model.noteSaved).toBe(true);
-    expect(s.subscriptions).toEqual(["noteSaved:1"]);
+    expect(s.subscriptions).toContain("noteSaved:1");
     s.subscription("noteSaved:1", SaveDetailsMessage.HidNoteSaved());
     expect(s.model.noteSaved).toBe(false);
   });
@@ -179,5 +179,41 @@ describe("SaveDetails", () => {
     s.send(SaveDetailsMessage.ClickedRetryLoad());
     expect(s.model.load).toBe("loading");
     s.keepPending(LoadDetails).keepPending(LoadRecentTags);
+  });
+
+  test("a card changed elsewhere is read again, while nothing is unsaved", () => {
+    const s = ready();
+    expect(s.subscriptions).toEqual(['changedElsewhere:"card_1"']);
+    s.subscription(
+      'changedElsewhere:"card_1"',
+      SaveDetailsMessage.ChangedElsewhere()
+    );
+    expect(s.pending[0]?.command.args).toEqual({
+      alreadySaved: true,
+      cardId: "card_1",
+    });
+    s.resolve(
+      LoadDetails,
+      SaveDetailsMessage.LoadedDetails({
+        card: { notes: "From the app", tags: ["ai-tag"] },
+        libraryTags: ["design"],
+      })
+    );
+    expect(s.model.current).toEqual({
+      notes: "From the app",
+      tags: ["ai-tag"],
+    });
+    expect(s.model.confirmed).toEqual(s.model.current);
+  });
+
+  test("a change elsewhere never overwrites what the popup is typing", () => {
+    const s = ready().send(SaveDetailsMessage.ChangedNotes({ notes: "Mine" }));
+    lastDraft(s);
+    s.subscription(
+      'changedElsewhere:"card_1"',
+      SaveDetailsMessage.ChangedElsewhere()
+    );
+    expect(s.pending).toEqual([]);
+    expect(s.model.current.notes).toBe("Mine");
   });
 });

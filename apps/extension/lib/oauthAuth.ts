@@ -292,6 +292,16 @@ export const teakClient = (
     userAgent: "teak-extension",
   });
 
+/**
+ * The signed-in user's access token, refreshed when it's about to expire, or
+ * null with no usable sign-in. For the live socket, which can't send headers.
+ */
+export const currentAccessToken = (): Promise<string | null> =>
+  Promise.resolve(oauthSession().tokenProvider({}).getAccessToken()).then(
+    (token) => token || null,
+    () => null
+  );
+
 /** Whether a failure means there is no usable sign-in. */
 export const isSignedOut = (error: unknown) =>
   error instanceof TeakApiError &&
