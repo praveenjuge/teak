@@ -19,7 +19,7 @@ import {
 import type { GlobalDb, SessionCaller } from "../reads/context";
 import { resolveSessionOwner } from "../reads/session";
 import { claimsSessionIssuer } from "../workos/workosApi";
-import { checkConnectToken } from "./connect";
+import { connectCheck } from "./connect";
 import type { WorkosResource } from "./workosConnectTokens";
 import { checkSessionToken } from "./workosSession";
 
@@ -234,9 +234,8 @@ const connectCaller = Effect.fnUntraced(function* (
   token: string,
   resource: WorkosResource
 ) {
-  const checked = yield* GlobalDatabase.use((global) =>
-    global.query((db) => checkConnectToken(env, db, token, { resource }))
-  );
+  const { db } = yield* GlobalDatabase;
+  const checked = yield* connectCheck(env, db, token, { resource });
   if (checked.status === "ok") {
     return {
       cardSource: cardSourceFor(env, checked.clientId, resource),

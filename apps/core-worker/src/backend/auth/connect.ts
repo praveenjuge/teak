@@ -7,13 +7,16 @@ import {
   workosResourcesFor,
 } from "@teak/shared/workosResources";
 import { and, eq, lt } from "drizzle-orm";
+import { Effect } from "effect";
+import type { GlobalDatabaseFailed } from "../../services";
+import { onGlobal } from "../../services/globalDatabase";
 import { users, workosConsents } from "../global/schema";
 import type { GlobalDb } from "../reads/context";
 import { documentsFrom } from "../reads/documents";
 import { checkSessionOwner } from "../reads/session";
 import { newDocumentId } from "../writes/store";
 import {
-  verifyWorkosConnectTokenSignature,
+  connectTokenPrincipal,
   type WorkosConnectPrincipal,
   type WorkosResource,
 } from "./workosConnectTokens";
@@ -68,104 +71,114 @@ type ConsentDoc = Doc<"workosConsents">;
  * `resolveOwner` for a Connect token, which carries no verification of its
  * own: the one owner of the WorkOS user, whose stored address is verified.
  */
-export const resolveConnectOwner = async (
+export const connectOwner = Effect.fnUntraced(function* (
   db: GlobalDb,
   workosUserId: string
-): Promise<ConsentAuthorization> => {
+) {
   const rows = documentsFrom<Doc<"users">>(
     users,
-    await db
-      .select()
-      .from(users)
-      .where(eq(users.workosUserId, workosUserId))
-      .limit(2)
-      .values()
+    yield* onGlobal(db, (global) =>
+      global
+        .select()
+        .from(users)
+        .where(eq(users.workosUserId, workosUserId))
+        .limit(2)
+        .values()
+    )
   );
   const [row] = rows;
   if (rows.length !== 1 || !row) {
     return {
       status: "denied",
       reason: rows.length ? "duplicate_mapping" : "missing_mapping",
-    };
+    } satisfies ConsentAuthorization;
   }
   // A session token's own claim stands in for the stored one there; here
   // only the stored address counts, so an unset one is unverified.
   return checkSessionOwner(row, row.emailVerified === true);
-};
+});
 
 /**
  * `checkConsent` then `authorizeConnectConsent`, without the rate limit: the
  * owner a verified token acts as. It writes the consent's first and latest
  * use.
  */
-export const authorizeConsent = async (
-  db: GlobalDb,
-  principal: WorkosConnectPrincipal,
-  { now }: { now: number }
-): Promise<ConsentAuthorization> => {
-  if (
-    !(
-      CONNECT_CONSENT_ID.test(principal.consentId) &&
-      WORKOS_USER_ID.test(principal.workosUserId) &&
-      principal.clientId
-    ) ||
-    principal.clientId.length > 2048
-  ) {
-    return { status: "denied", reason: "invalid_credential" };
-  }
-  const owner = await resolveConnectOwner(db, principal.workosUserId);
-  if (owner.status !== "ok") {
+export const consentAuthorization = Effect.fn("auth.consentAuthorization")(
+  function* (
+    db: GlobalDb,
+    principal: WorkosConnectPrincipal,
+    { now }: { now: number }
+  ): Effect.fn.Return<ConsentAuthorization, GlobalDatabaseFailed> {
+    if (
+      !(
+        CONNECT_CONSENT_ID.test(principal.consentId) &&
+        WORKOS_USER_ID.test(principal.workosUserId) &&
+        principal.clientId
+      ) ||
+      principal.clientId.length > 2048
+    ) {
+      return { status: "denied", reason: "invalid_credential" };
+    }
+    const owner = yield* connectOwner(db, principal.workosUserId);
+    if (owner.status !== "ok") {
+      return owner;
+    }
+    const matches = documentsFrom<ConsentDoc>(
+      workosConsents,
+      yield* onGlobal(db, (global) =>
+        global
+          .select()
+          .from(workosConsents)
+          .where(eq(workosConsents.consentId, principal.consentId))
+          .limit(2)
+          .values()
+      )
+    );
+    if (matches.length > 1) {
+      return { status: "denied", reason: "duplicate_consent" };
+    }
+    const [existing] = matches;
+    if (existing?.revokedAt !== undefined) {
+      return { status: "denied", reason: "revoked_consent" };
+    }
+    if (
+      existing &&
+      (existing.userId !== owner.teakUserId ||
+        existing.workosUserId !== principal.workosUserId ||
+        existing.clientId !== principal.clientId)
+    ) {
+      return { status: "denied", reason: "consent_binding_conflict" };
+    }
+    if (!existing) {
+      yield* onGlobal(db, (global) =>
+        global.insert(workosConsents).values({
+          id: newDocumentId(),
+          creationTime: now,
+          consentId: principal.consentId,
+          userId: owner.teakUserId,
+          workosUserId: principal.workosUserId,
+          clientId: principal.clientId,
+          firstSeenAt: now,
+          lastSeenAt: now,
+        })
+      );
+    } else if (now - existing.lastSeenAt >= LAST_SEEN_INTERVAL_MS) {
+      // `touchConsent`: a parallel request may have moved it on already.
+      yield* onGlobal(db, (global) =>
+        global
+          .update(workosConsents)
+          .set({ lastSeenAt: now })
+          .where(
+            and(
+              eq(workosConsents.id, existing._id),
+              lt(workosConsents.lastSeenAt, now)
+            )
+          )
+      );
+    }
     return owner;
   }
-  const matches = documentsFrom<ConsentDoc>(
-    workosConsents,
-    await db
-      .select()
-      .from(workosConsents)
-      .where(eq(workosConsents.consentId, principal.consentId))
-      .limit(2)
-      .values()
-  );
-  if (matches.length > 1) {
-    return { status: "denied", reason: "duplicate_consent" };
-  }
-  const [existing] = matches;
-  if (existing?.revokedAt !== undefined) {
-    return { status: "denied", reason: "revoked_consent" };
-  }
-  if (
-    existing &&
-    (existing.userId !== owner.teakUserId ||
-      existing.workosUserId !== principal.workosUserId ||
-      existing.clientId !== principal.clientId)
-  ) {
-    return { status: "denied", reason: "consent_binding_conflict" };
-  }
-  if (!existing) {
-    await db.insert(workosConsents).values({
-      id: newDocumentId(),
-      creationTime: now,
-      consentId: principal.consentId,
-      userId: owner.teakUserId,
-      workosUserId: principal.workosUserId,
-      clientId: principal.clientId,
-      firstSeenAt: now,
-      lastSeenAt: now,
-    });
-  } else if (now - existing.lastSeenAt >= LAST_SEEN_INTERVAL_MS) {
-    // `touchConsent`: a parallel request may have moved it on already.
-    await db
-      .update(workosConsents)
-      .set({ lastSeenAt: now })
-      .where(
-        and(
-          eq(workosConsents.id, existing._id),
-          lt(workosConsents.lastSeenAt, now)
-        )
-      );
-  }
-  return owner;
-};
+);
 
 export type ConnectCheck =
   | { clientId: string; status: "ok"; teakUserId: string }
@@ -176,16 +189,22 @@ export type ConnectCheck =
       unconfigured: boolean;
     };
 
+const TOKEN_REFUSALS = {
+  invalid: "invalid_token",
+  expired: "expired_token",
+  jwks_unavailable: "jwks_unavailable",
+} as const;
+
 /**
  * A bearer that has a Connect token's shape, checked for `resource`: the
  * owner and client it acts as, or why it is refused.
  */
-export const checkConnectToken = async (
+export const connectCheck = Effect.fn("auth.connectCheck")(function* (
   env: ConnectEnv,
   db: GlobalDb,
   token: string,
   { now = Date.now(), resource }: { now?: number; resource: WorkosResource }
-): Promise<ConnectCheck> => {
+): Effect.fn.Return<ConnectCheck, GlobalDatabaseFailed> {
   const issuer = connectIssuer(env);
   if (!issuer) {
     return {
@@ -202,28 +221,19 @@ export const checkConnectToken = async (
       unconfigured: true,
     };
   }
-  let jwksUnavailable = false;
-  let tokenExpired = false;
-  const principal = await verifyWorkosConnectTokenSignature(token, {
+  const verified = yield* connectTokenPrincipal(token, {
     issuer,
     audience: resources[resource],
-    onExpired: () => {
-      tokenExpired = true;
-    },
-    onUnavailable: () => {
-      jwksUnavailable = true;
-    },
   });
-  if (!principal) {
-    let reason = "invalid_token";
-    if (jwksUnavailable) {
-      reason = "jwks_unavailable";
-    } else if (tokenExpired) {
-      reason = "expired_token";
-    }
-    return { status: "refused", reason, unconfigured: false };
+  if (verified.status === "refused") {
+    return {
+      status: "refused",
+      reason: TOKEN_REFUSALS[verified.reason],
+      unconfigured: false,
+    };
   }
-  const owner = await authorizeConsent(db, principal, { now });
+  const { principal } = verified;
+  const owner = yield* consentAuthorization(db, principal, { now });
   if (owner.status !== "ok") {
     return {
       status: "refused",
@@ -236,4 +246,4 @@ export const checkConnectToken = async (
     clientId: principal.clientId,
     teakUserId: owner.teakUserId,
   };
-};
+});
