@@ -221,6 +221,8 @@ const SaveDetailsDef = Html.component({
     recentTags: Schema.Array(Schema.String),
     saveError: Schema.NullOr(Schema.String),
     sent: Fields,
+    /** Teak changed the card while the popup had edits; read it once they save. */
+    staleElsewhere: Schema.Boolean,
     tagError: Schema.NullOr(Schema.String),
     tagFocused: Schema.Boolean,
     tagInput: Schema.String,
@@ -321,6 +323,7 @@ export const SaveDetailsNoDeps = SaveDetailsDef.make({
       recentTags: [],
       saveError: null,
       sent: EMPTY_FIELDS,
+      staleElsewhere: false,
       tagError: null,
       tagFocused: false,
       tagInput: "",
@@ -334,9 +337,21 @@ export const SaveDetailsNoDeps = SaveDetailsDef.make({
       ),
   update: ($, message) => {
     const props = $.props;
-    // Every edit hands the background the new draft.
-    const edited = (model: Model) =>
-      $.set(model).run(PostDraft.make({ draft: draftOf(model, props) }));
+    // Every edit hands the background the new draft. Once the edits have
+    // saved, a change from elsewhere that waited for them is read in.
+    const edited = (model: Model) => {
+      const reread =
+        model.staleElsewhere && model.load === "ready" && settled(model);
+      const next: Model = reread ? { ...model, staleElsewhere: false } : model;
+      const set = $.set(next).run(
+        PostDraft.make({ draft: draftOf(next, props) })
+      );
+      return reread
+        ? set.run(
+            LoadDetails.make({ alreadySaved: true, cardId: props.cardId })
+          )
+        : set;
+    };
     // Sends what changed since the last send.
     const saved = (model: Model) => {
       const change =
@@ -364,14 +379,18 @@ export const SaveDetailsNoDeps = SaveDetailsDef.make({
         };
         return saved(addTag(blurred, blurred.tagInput) ?? blurred);
       },
-      // Teak changed this card (processing, another app): read it again,
-      // unless the popup has edits of its own not yet saved.
-      ChangedElsewhere: () =>
-        $.model.load === "ready" && settled($.model)
+      // Teak changed this card (processing, another app): read it again now,
+      // or once the popup's own edits have saved.
+      ChangedElsewhere: () => {
+        if ($.model.load !== "ready") {
+          return $.model;
+        }
+        return settled($.model)
           ? $.set($.model).run(
               LoadDetails.make({ alreadySaved: true, cardId: props.cardId })
             )
-          : $.model,
+          : $.set({ ...$.model, staleElsewhere: true });
+      },
       ChangedNotes: ({ notes }) =>
         edited({ ...$.model, current: { ...$.model.current, notes } }),
       ChangedTagInput: ({ value }) =>
@@ -427,11 +446,13 @@ export const SaveDetailsNoDeps = SaveDetailsDef.make({
         ),
       HidNoteSaved: () => $.set({ ...$.model, noteSaved: false }),
       LoadedDetails: ({ card, libraryTags }) => {
-        // Edits typed while the card loaded win over what it held.
+        // Edits typed while the card loaded win over what it held; it is
+        // read again once they save.
         const fields: CardFields | null =
           card && ($.model.load !== "ready" || settled($.model)) ? card : null;
         return $.set({
           ...$.model,
+          staleElsewhere: $.model.staleElsewhere || (card !== null && !fields),
           ...(fields
             ? { confirmed: fields, current: fields, sent: fields }
             : {}),

@@ -216,4 +216,49 @@ describe("SaveDetails", () => {
     expect(s.pending).toEqual([]);
     expect(s.model.current.notes).toBe("Mine");
   });
+
+  test("a change skipped while typing is read in once the edit saves", () => {
+    const s = start({ alreadySaved: true }).resolve(
+      LoadDetails,
+      SaveDetailsMessage.LoadedDetails({
+        card: { notes: "", tags: ["to read", "gone"] },
+        libraryTags: [],
+      })
+    );
+    s.send(SaveDetailsMessage.ChangedNotes({ notes: "Mine" }));
+    lastDraft(s);
+    // "gone" is removed in another app while the note is being typed.
+    s.subscription(
+      'changedElsewhere:"card_1"',
+      SaveDetailsMessage.ChangedElsewhere()
+    );
+    expect(s.pending).toEqual([]);
+    s.send(SaveDetailsMessage.BlurredNotes());
+    const change = { cardId: "card_1", notes: "Mine" };
+    expect(patchArgs(s)).toEqual({ change });
+    lastDraft(s);
+    s.resolve(
+      PatchCard,
+      SaveDetailsMessage.FinishedPatch({ change, outcome: "updated" })
+    );
+    lastDraft(s);
+    expect(
+      s.pending.find(({ command }) => command.name === LoadDetails.key)?.command
+        .args
+    ).toEqual({ alreadySaved: true, cardId: "card_1" });
+    s.resolve(
+      LoadDetails,
+      SaveDetailsMessage.LoadedDetails({
+        card: { notes: "Mine", tags: ["to read"] },
+        libraryTags: [],
+      })
+    );
+    expect(s.model.current.tags).toEqual(["to read"]);
+    expect(s.model.staleElsewhere).toBe(false);
+    // The next tag edit sends the list without the removed tag.
+    s.send(SaveDetailsMessage.ClickedRemoveTag({ tag: "to read" }));
+    expect(patchArgs(s)).toEqual({ change: { cardId: "card_1", tags: [] } });
+    lastDraft(s);
+    s.keepPending(PatchCard);
+  });
 });
