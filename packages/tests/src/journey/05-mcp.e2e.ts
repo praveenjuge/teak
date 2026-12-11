@@ -267,12 +267,17 @@ test("MCP offers the card view that MCP Apps clients render", async () => {
       title: "Teak",
     });
     const { resources } = await client.listResources();
-    expect(resources).toEqual([
-      expect.objectContaining({
-        mimeType: "text/html;profile=mcp-app",
-        uri: "ui://teak/cards.html",
-      }),
-    ]);
+    // The card view, plus the Teak skill the plugin ships (skills over MCP).
+    expect(resources).toHaveLength(2);
+    expect(resources).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          mimeType: "text/html;profile=mcp-app",
+          uri: "ui://teak/cards.html",
+        }),
+        expect.objectContaining({ uri: "skill://teak/SKILL.md" }),
+      ])
+    );
     const read = await client.readResource({ uri: "ui://teak/cards.html" });
     const [content] = read.contents as unknown as Array<{
       _meta: { ui: { csp: { resourceDomains: string[] }; domain: string } };
