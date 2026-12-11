@@ -237,3 +237,64 @@ describe("worker import source", () => {
     expect(importIndexFailureClass(message)).toBe(failure);
   });
 });
+
+describe("archive cards.json on JsonArray", () => {
+  const index = (files: Record<string, string>, cursor = 0, level = 0) => {
+    const bucket = new FakeBucket();
+    const bytes = zipSync(
+      Object.fromEntries(
+        Object.entries(files).map(([name, text]) => [name, strToU8(text)])
+      ),
+      { level: level as 0 }
+    );
+    bucket.objects.set(sourceKey, { bytes });
+    return indexImportSource(asBucket(bucket), {
+      sourceKey,
+      mode: "archive",
+      expectedSize: bytes.length,
+      cursor,
+      ...(cursor > 0 ? { sourceEtag: fakeHttpEtag(bytes) } : {}),
+    } as never);
+  };
+
+  test("pages a root array from the cursor on, deflated or stored", async () => {
+    for (const level of [0, 6]) {
+      const result = await index(
+        {
+          "manifest.json": '{"exportVersion":1}',
+          "cards.json": JSON.stringify([{ id: "a" }, { id: "b" }, { id: "c" }]),
+        },
+        1,
+        level
+      );
+      expect(result.total).toBe(3);
+      expect(result.items.map((item) => item.sourceIndex)).toEqual([1, 2]);
+      expect(result.items[0]?.card).toEqual({ id: "b" });
+    }
+  });
+
+  test("reads the version wherever it is, past strings that look like JSON", async () => {
+    const result = await index({
+      "manifest.json": JSON.stringify({
+        note: 'a "quoted", {tricky} [value]',
+        nested: { version: 2 },
+        cards: [{ id: "x", text: "version: 3" }],
+        version: 1,
+      }),
+    });
+    expect(result.total).toBe(1);
+  });
+
+  test("refuses a second cards array, deep nesting and broken JSON", async () => {
+    await expect(
+      index({ "manifest.json": '{"version":1,"cards":[],"cards":[]}' })
+    ).rejects.toThrow("invalid_archive_duplicate_cards");
+    const deep = `${"[".repeat(70)}${"]".repeat(70)}`;
+    await expect(
+      index({ "manifest.json": `{"version":1,"cards":[${deep}]}` })
+    ).rejects.toThrow("invalid_archive_json_depth");
+    await expect(
+      index({ "manifest.json": '{"version":1,"cards":[{"id":}]}' })
+    ).rejects.toThrow("archive_parse_failed");
+  });
+});

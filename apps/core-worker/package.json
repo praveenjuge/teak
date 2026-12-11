@@ -22,7 +22,6 @@
     "@mozilla/readability": "^0.6.0",
     "@polar-sh/sdk": "catalog:",
     "@resvg/resvg-wasm": "catalog:",
-    "@streamparser/json": "^0.0.26",
     "@teak/api": "workspace:*",
     "@teak/i18n": "workspace:*",
     "@teak/shared": "workspace:*",

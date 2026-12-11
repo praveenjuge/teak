@@ -16,7 +16,7 @@
     "fetch": 1
   },
   "apps/core-worker": {
-    "async": 287,
+    "async": 286,
     "newPromise": 12,
     "promiseApi": 105,
     "thenChain": 40,

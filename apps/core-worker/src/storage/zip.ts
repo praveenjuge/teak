@@ -356,6 +356,155 @@ const isInflateError = (error: unknown) =>
   error instanceof Error && "code" in error && typeof error.code === "number";
 
 /**
+ * The entry's expanded bytes as a stream, read from R2 as it is pulled. A
+ * size failure or malformed DEFLATE input fails the stream with an
+ * `OpFailure`; so does a body whose sizes don't match the directory's.
+ */
+export const zipEntryStream = (
+  bucket: R2Bucket,
+  key: string,
+  directory: ZipDirectory,
+  entry: ZipCentralEntry,
+  limit: number,
+  maxRatio = MAX_RATIO
+): Stream.Stream<Uint8Array, ZipError> =>
+  Stream.unwrap(
+    Effect.gen(function* () {
+      if (entry.uncompressedSize > limit) {
+        return yield* new ArchiveEntryTooLargeError();
+      }
+      if (
+        entry.compressedSize > limit + 65_536 ||
+        (entry.compressedSize === 0
+          ? entry.uncompressedSize !== 0
+          : entry.uncompressedSize / entry.compressedSize > maxRatio)
+      ) {
+        return yield* new InvalidOpInput("invalid_archive_compression_ratio");
+      }
+      const header = yield* zipRange(
+        bucket,
+        key,
+        entry.localHeaderOffset,
+        30,
+        directory.sourceEtag
+      );
+      if (
+        u32(header, 0) !== 0x04_03_4b_50 ||
+        u16(header, 8) !== entry.compressionMethod ||
+        u16(header, 6) !== entry.flags
+      ) {
+        return yield* parseFailed();
+      }
+      const nl = u16(header, 26),
+        extra = u16(header, 28),
+        start = entry.localHeaderOffset + 30 + nl + extra;
+      if (start + entry.compressedSize > directory.cdOffset) {
+        return yield* parseFailed();
+      }
+      const name = yield* decodeZipName(
+        yield* zipRange(
+          bucket,
+          key,
+          entry.localHeaderOffset + 30,
+          nl,
+          directory.sourceEtag
+        ),
+        entry.flags ?? 0
+      );
+      if (name !== entry.name) {
+        return yield* parseFailed();
+      }
+      let total = 0;
+      // What the last fed chunk expanded to, handed on before the next.
+      let expanded: Uint8Array[] = [];
+      const accept = (chunk: Uint8Array) => {
+        total += chunk.length;
+        if (total > limit || total > entry.uncompressedSize) {
+          throw new ArchiveEntryTooLargeError();
+        }
+        expanded.push(chunk);
+      };
+      const inflater =
+        entry.compressionMethod === 8 ? new Inflate(accept) : null;
+      // Feeds one chunk on and answers what it expanded to: a size failure
+      // or malformed DEFLATE input fails the read.
+      const feed = (chunk: Uint8Array, final: boolean) =>
+        Effect.suspend(() => {
+          expanded = [];
+          try {
+            if (inflater) {
+              inflater.push(chunk, final);
+            } else {
+              accept(chunk);
+            }
+            return Effect.succeed(expanded);
+          } catch (error) {
+            if (error instanceof OpFailure) {
+              return Effect.fail(error);
+            }
+            return isInflateError(error)
+              ? Effect.fail(
+                  new OpFailure("archive_parse_failed", { cause: error })
+                )
+              : Effect.die(error);
+          }
+        });
+      // Small compressed chunks bound even a malicious DEFLATE expansion
+      // before the size check runs. Never trust the central directory's
+      // declared size.
+      const object = entry.compressedSize
+        ? yield* r2Read(key, () =>
+            bucket.get(key, {
+              range: { offset: start, length: entry.compressedSize },
+            })
+          )
+        : null;
+      if (entry.compressedSize && !object) {
+        return yield* new OpFailure("source_not_found");
+      }
+      if (object && object.httpEtag !== directory.sourceEtag) {
+        yield* cancelBody(object);
+        return yield* new OpFailure("source_changed");
+      }
+      let read = 0;
+      const body: Stream.Stream<Uint8Array, ZipError> = object
+        ? Stream.fromReadableStream({
+            evaluate: () => object.body,
+            onError: (cause) => new R2ReadFailed({ cause, key }),
+          }).pipe(
+            Stream.mapEffect((value: Uint8Array) =>
+              Effect.gen(function* () {
+                read += value.length;
+                if (read > entry.compressedSize) {
+                  return yield* parseFailed();
+                }
+                const out: Uint8Array[] = [];
+                for (let i = 0; i < value.length; i += 1024) {
+                  out.push(
+                    ...(yield* feed(value.subarray(i, i + 1024), false))
+                  );
+                }
+                return out;
+              })
+            ),
+            Stream.flattenIterable
+          )
+        : Stream.empty;
+      const end = Effect.gen(function* () {
+        const out = inflater ? yield* feed(new Uint8Array(), true) : [];
+        if (read !== entry.compressedSize || total !== entry.uncompressedSize) {
+          return yield* parseFailed();
+        }
+        return out;
+      });
+      return Stream.concat(
+        body,
+        Stream.fromEffect(end).pipe(Stream.flattenIterable)
+      );
+    })
+  );
+
+/**
  * Hands the entry's expanded bytes to `consume`, chunk by chunk. What
  * `consume` throws ends the read as a defect, so a Promise caller sees it
  * as thrown.
@@ -369,120 +518,9 @@ export const zipEntryChunks = Effect.fn("zipEntryChunks")(function* (
   consume: (chunk: Uint8Array) => void,
   maxRatio = MAX_RATIO
 ): Effect.fn.Return<void, ZipError> {
-  if (entry.uncompressedSize > limit) {
-    return yield* new ArchiveEntryTooLargeError();
-  }
-  if (
-    entry.compressedSize > limit + 65_536 ||
-    (entry.compressedSize === 0
-      ? entry.uncompressedSize !== 0
-      : entry.uncompressedSize / entry.compressedSize > maxRatio)
-  ) {
-    return yield* new InvalidOpInput("invalid_archive_compression_ratio");
-  }
-  const header = yield* zipRange(
-    bucket,
-    key,
-    entry.localHeaderOffset,
-    30,
-    directory.sourceEtag
+  yield* zipEntryStream(bucket, key, directory, entry, limit, maxRatio).pipe(
+    Stream.runForEach((chunk) => Effect.sync(() => consume(chunk)))
   );
-  if (
-    u32(header, 0) !== 0x04_03_4b_50 ||
-    u16(header, 8) !== entry.compressionMethod ||
-    u16(header, 6) !== entry.flags
-  ) {
-    return yield* parseFailed();
-  }
-  const nl = u16(header, 26),
-    extra = u16(header, 28),
-    start = entry.localHeaderOffset + 30 + nl + extra;
-  if (start + entry.compressedSize > directory.cdOffset) {
-    return yield* parseFailed();
-  }
-  const name = yield* decodeZipName(
-    yield* zipRange(
-      bucket,
-      key,
-      entry.localHeaderOffset + 30,
-      nl,
-      directory.sourceEtag
-    ),
-    entry.flags ?? 0
-  );
-  if (name !== entry.name) {
-    return yield* parseFailed();
-  }
-  let total = 0;
-  const accept = (chunk: Uint8Array) => {
-    total += chunk.length;
-    if (total > limit || total > entry.uncompressedSize) {
-      throw new ArchiveEntryTooLargeError();
-    }
-    consume(chunk);
-  };
-  const inflater = entry.compressionMethod === 8 ? new Inflate(accept) : null;
-  // Feeds one chunk on: a size failure or malformed DEFLATE input fails the
-  // read, and anything `consume` throws stays a defect.
-  const feed = (chunk: Uint8Array, final: boolean) =>
-    Effect.suspend(() => {
-      try {
-        if (inflater) {
-          inflater.push(chunk, final);
-        } else {
-          accept(chunk);
-        }
-        return Effect.void;
-      } catch (error) {
-        if (error instanceof OpFailure) {
-          return Effect.fail(error);
-        }
-        return isInflateError(error)
-          ? Effect.fail(new OpFailure("archive_parse_failed", { cause: error }))
-          : Effect.die(error);
-      }
-    });
-  // Small compressed chunks bound even a malicious DEFLATE expansion before
-  // the size check runs. Never trust the central directory's declared size.
-  const object = entry.compressedSize
-    ? yield* r2Read(key, () =>
-        bucket.get(key, {
-          range: { offset: start, length: entry.compressedSize },
-        })
-      )
-    : null;
-  if (entry.compressedSize && !object) {
-    return yield* new OpFailure("source_not_found");
-  }
-  if (object && object.httpEtag !== directory.sourceEtag) {
-    yield* cancelBody(object);
-    return yield* new OpFailure("source_changed");
-  }
-  let read = 0;
-  if (object) {
-    yield* Stream.fromReadableStream({
-      evaluate: () => object.body,
-      onError: (cause) => new R2ReadFailed({ cause, key }),
-    }).pipe(
-      Stream.runForEach((value: Uint8Array) =>
-        Effect.gen(function* () {
-          read += value.length;
-          if (read > entry.compressedSize) {
-            return yield* parseFailed();
-          }
-          for (let i = 0; i < value.length; i += 1024) {
-            yield* feed(value.subarray(i, i + 1024), false);
-          }
-        })
-      )
-    );
-  }
-  if (inflater) {
-    yield* feed(new Uint8Array(), true);
-  }
-  if (read !== entry.compressedSize || total !== entry.uncompressedSize) {
-    return yield* parseFailed();
-  }
 });
 
 /** The entry's expanded bytes, at most `limit` of them. */
