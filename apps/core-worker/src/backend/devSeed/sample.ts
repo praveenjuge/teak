@@ -147,12 +147,9 @@ export const samplePack: SeedPack = {
     "The dev account's sample cards: notes, links (processed as a save would), quotes and palettes, one note in Trash. Seeded only while every card is a getting-started card.",
   seed: (bg) =>
     bg.writing((ctx) => {
-      const existing = ctx.docs.decode<Doc<"cards">>(
+      const existing = ctx.docs.all<Doc<"cards">>(
         cards,
-        ctx.docs
-          .select(cards)
-          .limit(ONBOARDING_CARDS.length + 1)
-          .values()
+        ctx.docs.sql`LIMIT ${ONBOARDING_CARDS.length + 1}`
       );
       if (existing.some((card) => !isOnboardingCard(card))) {
         return ALREADY_SEEDED;

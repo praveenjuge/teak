@@ -2,12 +2,12 @@ import { cardTypes } from "@teak/shared/constants";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import { clampSearchLimit } from "@teak/shared/search/constants";
 import { isCardHidden } from "@teak/shared/tags";
-import { and, asc, eq, gte, isNotNull } from "drizzle-orm";
 import { Effect, Schema } from "effect";
 import { type AppReads, appRead, DocumentId } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
-import { documentFrom, documentsFrom } from "../reads/documents";
+import { documentFrom } from "../reads/documents";
 import { cards, folderCards, folders } from "../vault/schema";
+import { vaultDocument, vaultDocuments } from "../vault/vaultSql";
 import { type CardDoc, finishedCardDetail, finishedCards } from "./finish";
 import {
   type CardListScope,
@@ -30,9 +30,10 @@ export const readOwnCard = (
   if (!ctx.teakUserId) {
     return null;
   }
-  const card = documentFrom<CardDoc>(
+  const card = vaultDocument<CardDoc>(
+    ctx.vault,
     cards,
-    ctx.vault.select().from(cards).where(eq(cards.id, cardId)).limit(1).values()
+    ctx.vault.sql`WHERE id = ${cardId} LIMIT 1`
   );
   return card;
 };
@@ -91,20 +92,11 @@ export const CARD_READS: AppReads = {
     if (!ctx.teakUserId) {
       return [];
     }
-    const pinned = documentsFrom<CardDoc>(
+    const pinned = vaultDocuments<CardDoc>(
+      ctx.vault,
       cards,
       ctx.vault
-        .select()
-        .from(cards)
-        .where(
-          and(
-            isNotNull(cards.pinPosition),
-            gte(cards.pinPosition, Number.NEGATIVE_INFINITY)
-          )
-        )
-        .orderBy(asc(cards.pinPosition), asc(cards.creationTime), asc(cards.id))
-        .limit(MAX_PINNED_CARDS + 1)
-        .values()
+        .sql`WHERE pin_position IS NOT NULL AND pin_position >= ${Number.NEGATIVE_INFINITY} ORDER BY pin_position, creation_time, id LIMIT ${MAX_PINNED_CARDS + 1}`
     );
     return finishedCards(ctx, keepVisible(pinned));
   }),
@@ -123,14 +115,10 @@ export const CARD_READS: AppReads = {
       // Asked only when the view shows no cards, so the newest card left in
       // the range, if any, is a hidden one.
       if (args.folderId) {
-        const folder = documentFrom<{ userId: string }>(
+        const folder = vaultDocument<{ userId: string }>(
+          ctx.vault,
           folders,
-          ctx.vault
-            .select()
-            .from(folders)
-            .where(eq(folders.id, args.folderId))
-            .limit(1)
-            .values()
+          ctx.vault.sql`WHERE id = ${args.folderId} LIMIT 1`
         );
         if (!folder || folder.userId !== ctx.teakUserId) {
           return false;

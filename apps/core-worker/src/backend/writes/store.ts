@@ -11,7 +11,7 @@ import {
   tableCodec,
 } from "../documents/codec";
 import type { VaultDb } from "../reads/context";
-import { inVault, vaultRows } from "../vault/vaultSql";
+import { vaultRows, vaultRun } from "../vault/vaultSql";
 
 // Document writes on a vault's SQLite: insert, patch, replace and delete whole
 // documents. Rows are encoded with the table codec (src/backend/documents/codec.ts), so a
@@ -164,7 +164,7 @@ export class VaultDocs {
       _creationTime: nextCreationTime(this.now()),
     });
     const { sql } = this.db;
-    inVault(sql`INSERT INTO ${sql(codec.name)} ${sql.insert(row)}`);
+    vaultRun(sql`INSERT INTO ${sql(codec.name)} ${sql.insert(row)}`);
     return id;
   }
 
@@ -206,7 +206,7 @@ export class VaultDocs {
   delete(table: SQLiteTable, id: string): void {
     const codec = codecOf(table);
     const { sql } = this.db;
-    inVault(
+    vaultRun(
       sql`DELETE FROM ${sql(codec.name)} WHERE ${sql(codec.key)} = ${id}`
     );
   }
@@ -230,7 +230,7 @@ export class VaultDocs {
     const set = Object.fromEntries(
       changed.map((name) => [name, after[name] ?? null])
     );
-    inVault(
+    vaultRun(
       sql`UPDATE ${sql(codec.name)} SET ${sql.update(set)} WHERE ${sql(codec.key)} = ${id}`
     );
   }

@@ -28,7 +28,6 @@ import {
 import { extractUrlFromContent } from "@teak/shared/utils/linkDetection";
 import { assertSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlKey } from "@teak/shared/utils/urlKey";
-import { and, desc, eq, isNull } from "drizzle-orm";
 import { cards } from "../vault/schema";
 import { appError, refuse, type WriteContext } from "../writes/context";
 import {
@@ -189,19 +188,10 @@ export const findCardByUrl = (
     return null;
   }
   return (
-    ctx.docs.decode<CardDoc>(
+    ctx.docs.all<CardDoc>(
       cards,
       ctx.docs
-        .select(cards)
-        .where(
-          and(
-            eq(cards.urlKey, key),
-            trashed ? eq(cards.isDeleted, true) : isNull(cards.isDeleted)
-          )
-        )
-        .orderBy(desc(cards.creationTime))
-        .limit(1)
-        .values()
+        .sql`WHERE url_key = ${key} AND ${trashed ? ctx.docs.sql`is_deleted = 1` : ctx.docs.sql`is_deleted IS NULL`} ORDER BY creation_time DESC LIMIT 1`
     )[0] ?? null
   );
 };

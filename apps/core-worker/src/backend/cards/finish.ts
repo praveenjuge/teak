@@ -1,11 +1,10 @@
 import type { FilesImageRendition } from "@teak/shared/files/images";
 import type { Doc } from "@teak/shared/model";
 import { applyQuoteFormattingToList } from "@teak/shared/quoteFormatting";
-import { asc, eq } from "drizzle-orm";
 import { Effect } from "effect";
 import type { ReadContext, ReadEnv } from "../reads/context";
-import { documentsFrom } from "../reads/documents";
 import { cardTextContents } from "../vault/schema";
+import { vaultDocuments } from "../vault/vaultSql";
 import { type FilesNotConfigured, imageUrl, objectUrl } from "./fileUrls";
 
 // The last step of every read that returns cards: sign each card's file links (full, grid or summary
@@ -432,15 +431,11 @@ export const readCardTranscript = (
   if (card.aiTranscriptCharCount === undefined) {
     return;
   }
-  const rows = documentsFrom<Doc<"cardTextContents">>(
+  const rows = vaultDocuments<Doc<"cardTextContents">>(
+    ctx.vault,
     cardTextContents,
     ctx.vault
-      .select()
-      .from(cardTextContents)
-      .where(eq(cardTextContents.cardId, card._id))
-      .orderBy(asc(cardTextContents.creationTime), asc(cardTextContents.id))
-      .limit(MAX_TEXT_ROWS_PER_CARD)
-      .values()
+      .sql`WHERE card_id = ${card._id} ORDER BY creation_time, id LIMIT ${MAX_TEXT_ROWS_PER_CARD}`
   )
     .filter((row) => row.kind === "transcript")
     .sort((left, right) => (left.part ?? 0) - (right.part ?? 0));

@@ -5,14 +5,13 @@ import {
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
-import { desc, eq } from "drizzle-orm";
 import { Effect } from "effect";
 import { hmacSha256Hex } from "../../protocol";
 import { readSecret, readText, settings } from "../../services/config";
 import { runRejectingAsThrown } from "../background/causeMessage";
 import type { ReadContext } from "../reads/context";
-import { documentsFrom } from "../reads/documents";
 import { exportJobs } from "../vault/schema";
+import { vaultDocuments } from "../vault/vaultSql";
 
 // The latest data export and whether another may start, as `dataExport.ts`
 // answers it, and its download link (`readExportDownloadUrl`).
@@ -60,19 +59,11 @@ export const summarizeJob = (job: ExportJobDoc, now: number) => {
 export type ExportSummary = ReturnType<typeof summarizeJob>;
 
 export const newestJobs = (ctx: VaultReader, status?: string) =>
-  documentsFrom<ExportJobDoc>(
+  vaultDocuments<ExportJobDoc>(
+    ctx.vault,
     exportJobs,
     ctx.vault
-      .select()
-      .from(exportJobs)
-      .where(status ? eq(exportJobs.status, status) : undefined)
-      .orderBy(
-        desc(exportJobs.createdAt),
-        desc(exportJobs.creationTime),
-        desc(exportJobs.id)
-      )
-      .limit(RECENT_JOBS_SCAN)
-      .values()
+      .sql`${status ? ctx.vault.sql`WHERE status = ${status}` : ctx.vault.sql``} ORDER BY created_at DESC, creation_time DESC, id DESC LIMIT ${RECENT_JOBS_SCAN}`
   );
 
 /**
@@ -80,15 +71,11 @@ export const newestJobs = (ctx: VaultReader, status?: string) =>
  * jobs and the recent ready ones.
  */
 export const lastSuccessfulAt = (ctx: VaultReader, recent: ExportJobDoc[]) => {
-  const byStatus = documentsFrom<ExportJobDoc>(
+  const byStatus = vaultDocuments<ExportJobDoc>(
+    ctx.vault,
     exportJobs,
     ctx.vault
-      .select()
-      .from(exportJobs)
-      .where(eq(exportJobs.status, "ready"))
-      .orderBy(desc(exportJobs.creationTime), desc(exportJobs.id))
-      .limit(RECENT_JOBS_SCAN)
-      .values()
+      .sql`WHERE status = ${"ready"} ORDER BY creation_time DESC, id DESC LIMIT ${RECENT_JOBS_SCAN}`
   );
   let latest: number | undefined;
   for (const job of [...recent, ...byStatus]) {
@@ -131,14 +118,10 @@ export const exportDownloadLink = Effect.fn("jobs.exportDownloadLink")(
     ctx: Pick<ReadContext, "env" | "now" | "teakUserId" | "vault">,
     jobId: string
   ) {
-    const [job] = documentsFrom<ExportJobDoc>(
+    const [job] = vaultDocuments<ExportJobDoc>(
+      ctx.vault,
       exportJobs,
-      ctx.vault
-        .select()
-        .from(exportJobs)
-        .where(eq(exportJobs.id, jobId))
-        .limit(1)
-        .values()
+      ctx.vault.sql`WHERE id = ${jobId} LIMIT 1`
     );
     if (!job) {
       return yield* Effect.fail(new Error("Export job not found"));

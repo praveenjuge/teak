@@ -1,7 +1,6 @@
 import type { Doc } from "@teak/shared/model";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
-import { eq } from "drizzle-orm";
 import { Effect, Schema } from "effect";
 import type {
   FilesLinkCheckOutcome,
@@ -115,16 +114,12 @@ const isFresh = (row: LinkCheckDoc | null, now: number) => {
 
 /** The card's check row (`by_cardId`, `.unique()`). */
 const readRow = (
-  docs: Pick<VaultDocs, "decode" | "select">,
+  docs: Pick<VaultDocs, "all" | "sql">,
   cardId: string
 ): LinkCheckDoc | null => {
-  const rows = docs.decode<LinkCheckDoc>(
+  const rows = docs.all<LinkCheckDoc>(
     linkChecks,
-    docs
-      .select(linkChecks)
-      .where(eq(linkChecks.cardId, cardId))
-      .limit(2)
-      .values()
+    docs.sql`WHERE card_id = ${cardId} LIMIT 2`
   );
   if (rows.length > 1) {
     throw new Error("unique() query returned more than one result");

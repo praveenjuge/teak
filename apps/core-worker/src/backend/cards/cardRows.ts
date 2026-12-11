@@ -117,14 +117,10 @@ export const deleteLinkedPdfRowsAsDocument = (
 
 /** `deleteCardHighlightRows`. */
 export const deleteCardHighlightRows = (ctx: WriteContext, cardId: string) => {
-  for (const row of ctx.docs.decode<Doc<"highlights">>(
+  for (const row of ctx.docs.all<Doc<"highlights">>(
     highlights,
     ctx.docs
-      .select(highlights)
-      .where(eq(highlights.cardId, cardId))
-      .orderBy(asc(highlights.createdAt), asc(highlights.creationTime))
-      .limit(MAX_HIGHLIGHTS_PER_CARD * 2)
-      .values()
+      .sql`WHERE card_id = ${cardId} ORDER BY created_at, creation_time LIMIT ${MAX_HIGHLIGHTS_PER_CARD * 2}`
   )) {
     ctx.docs.delete(highlights, row._id);
   }

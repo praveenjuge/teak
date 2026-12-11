@@ -1,16 +1,16 @@
 import type { Doc } from "@teak/shared/model";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { Schema } from "effect";
 import { readOwnCard } from "../cards/reads";
 import { type AppReads, appRead, DocumentId, ReadError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
-import { documentFrom, documentsFrom } from "../reads/documents";
 import {
   importJobItems,
   importJobs,
   linkChecks,
   linkPasteJobs,
 } from "../vault/schema";
+import { vaultDocument, vaultDocuments } from "../vault/vaultSql";
 import { readLatestExport } from "./exports";
 
 // Work that runs in the background: the latest export (`dataExport.ts`)
@@ -56,36 +56,19 @@ const importFailureSamples = (ctx: ReadContext, jobId: string) => {
   if (!ctx.teakUserId) {
     throw unauthenticated();
   }
-  const job = documentFrom<ImportJobDoc>(
+  const job = vaultDocument<ImportJobDoc>(
+    ctx.vault,
     importJobs,
-    ctx.vault
-      .select()
-      .from(importJobs)
-      .where(eq(importJobs.id, jobId))
-      .limit(1)
-      .values()
+    ctx.vault.sql`WHERE id = ${jobId} LIMIT 1`
   );
   if (!job) {
     throw new Error("Import job not found");
   }
-  const items = documentsFrom<ImportItemDoc>(
+  const items = vaultDocuments<ImportItemDoc>(
+    ctx.vault,
     importJobItems,
     ctx.vault
-      .select()
-      .from(importJobItems)
-      .where(
-        and(
-          eq(importJobItems.jobId, jobId),
-          eq(importJobItems.status, "failed")
-        )
-      )
-      .orderBy(
-        asc(importJobItems.sourceIndex),
-        asc(importJobItems.creationTime),
-        asc(importJobItems.id)
-      )
-      .limit(IMPORT_FAILURE_SAMPLE_LIMIT)
-      .values()
+      .sql`WHERE job_id = ${jobId} AND status = ${"failed"} ORDER BY source_index, creation_time, id LIMIT ${IMPORT_FAILURE_SAMPLE_LIMIT}`
   );
   return items.map((item) => ({
     sourceIndex: item.sourceIndex,
@@ -115,14 +98,10 @@ const linkCheck = (ctx: ReadContext, cardId: string) => {
 };
 
 const linkPaste = (ctx: ReadContext, jobId: string) => {
-  const job = documentFrom<LinkPasteDoc>(
+  const job = vaultDocument<LinkPasteDoc>(
+    ctx.vault,
     linkPasteJobs,
-    ctx.vault
-      .select()
-      .from(linkPasteJobs)
-      .where(eq(linkPasteJobs.id, jobId))
-      .limit(1)
-      .values()
+    ctx.vault.sql`WHERE id = ${jobId} LIMIT 1`
   );
   if (!job) {
     return null;
@@ -148,18 +127,11 @@ export const JOBS_READS: AppReads = {
     if (!ctx.teakUserId) {
       return null;
     }
-    const job = documentFrom<ImportJobDoc>(
+    const job = vaultDocument<ImportJobDoc>(
+      ctx.vault,
       importJobs,
       ctx.vault
-        .select()
-        .from(importJobs)
-        .orderBy(
-          desc(importJobs.createdAt),
-          desc(importJobs.creationTime),
-          desc(importJobs.id)
-        )
-        .limit(1)
-        .values()
+        .sql`ORDER BY created_at DESC, creation_time DESC, id DESC LIMIT 1`
     );
     return job ? importSummary(job) : null;
   }),

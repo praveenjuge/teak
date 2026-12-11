@@ -1,10 +1,9 @@
 import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/shared/highlights/constants";
 import type { Doc } from "@teak/shared/model";
-import { asc, eq } from "drizzle-orm";
 import { readOwnCard } from "../cards/reads";
 import type { ReadContext } from "../reads/context";
-import { documentsFrom } from "../reads/documents";
 import { highlights } from "../vault/schema";
+import { vaultDocuments } from "../vault/vaultSql";
 
 // A card's highlights, as `highlight/highlights.ts` lists them: in the
 // order they sit in the article, unanchored ones last.
@@ -39,19 +38,11 @@ export const listCardHighlights = (
     return [];
   }
   return inArticleOrder(
-    documentsFrom<HighlightDoc>(
+    vaultDocuments<HighlightDoc>(
+      ctx.vault,
       highlights,
       ctx.vault
-        .select()
-        .from(highlights)
-        .where(eq(highlights.cardId, cardId))
-        .orderBy(
-          asc(highlights.createdAt),
-          asc(highlights.creationTime),
-          asc(highlights.id)
-        )
-        .limit(MAX_HIGHLIGHTS_PER_CARD * 2)
-        .values()
+        .sql`WHERE card_id = ${cardId} ORDER BY created_at, creation_time, id LIMIT ${MAX_HIGHLIGHTS_PER_CARD * 2}`
     )
   );
 };

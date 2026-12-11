@@ -18,7 +18,6 @@ import {
   SEMANTIC_TOP_K,
   type SemanticRequest,
 } from "@teak/shared/search/semantic";
-import { asc, eq } from "drizzle-orm";
 import { Data, Effect } from "effect";
 import {
   readSecret,
@@ -28,12 +27,12 @@ import {
 } from "../../../services/config";
 import { type CoreOps, callCoreOp } from "../../background/core";
 import type { ReadContext, ReadEnv } from "../../reads/context";
-import { documentFrom } from "../../reads/documents";
 import {
   cachedRelevanceScores,
   type SemanticRanking,
 } from "../../search/caches";
 import { cards, semanticSearchResults } from "../../vault/schema";
+import { vaultDocument } from "../../vault/vaultSql";
 import type { CardDoc } from "../finish";
 
 // Search by meaning and best-match scores: a signed op on the Core Worker
@@ -59,9 +58,10 @@ export const isSimilarAnchorAvailable = (
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   cardId: string
 ): boolean => {
-  const card = documentFrom<CardDoc>(
+  const card = vaultDocument<CardDoc>(
+    ctx.vault,
     cards,
-    ctx.vault.select().from(cards).where(eq(cards.id, cardId)).limit(1).values()
+    ctx.vault.sql`WHERE id = ${cardId} LIMIT 1`
   );
   return card !== null && card.isDeleted !== true;
 };
@@ -123,18 +123,10 @@ const callCore = <Result>(
 
 /** A cached meaning ranking for a key (`getCachedRanking`), or null. */
 const cachedRanking = (ctx: Pick<ReadContext, "vault">, key: string) =>
-  documentFrom<Doc<"semanticSearchResults">>(
+  vaultDocument<Doc<"semanticSearchResults">>(
+    ctx.vault,
     semanticSearchResults,
-    ctx.vault
-      .select()
-      .from(semanticSearchResults)
-      .where(eq(semanticSearchResults.key, key))
-      .orderBy(
-        asc(semanticSearchResults.creationTime),
-        asc(semanticSearchResults.id)
-      )
-      .limit(1)
-      .values()
+    ctx.vault.sql`WHERE key = ${key} ORDER BY creation_time, id LIMIT 1`
   );
 
 const askVectorService = (

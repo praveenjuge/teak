@@ -4,7 +4,6 @@ import {
 } from "@teak/shared/folders";
 import type { Doc } from "@teak/shared/model";
 import { MAX_CARD_TAGS, tagKey } from "@teak/shared/tags";
-import { and, asc, eq } from "drizzle-orm";
 import { isDocumentId } from "../reads/appApi";
 import { cards, folderRuleApplications, folders } from "../vault/schema";
 import { refuse, type WriteContext } from "../writes/context";
@@ -57,19 +56,10 @@ export const readApplication = (
   cardId: string,
   folderId: string
 ) => {
-  const rows = ctx.docs.decode<Doc<"folderRuleApplications">>(
+  const rows = ctx.docs.all<Doc<"folderRuleApplications">>(
     folderRuleApplications,
     ctx.docs
-      .select(folderRuleApplications)
-      .where(
-        and(
-          eq(folderRuleApplications.cardId, cardId),
-          eq(folderRuleApplications.folderId, folderId)
-        )
-      )
-      .orderBy(asc(folderRuleApplications.creationTime))
-      .limit(2)
-      .values()
+      .sql`WHERE card_id = ${cardId} AND folder_id = ${folderId} ORDER BY creation_time LIMIT 2`
   );
   if (rows.length > 1) {
     throw new Error("unique() query returned more than one result");

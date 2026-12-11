@@ -23,12 +23,11 @@ import { buildCardSearchText } from "@teak/shared/search/searchText";
 import { tokenizeSearchInput } from "@teak/shared/search/tokenization";
 import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/tags";
 import { cardUrlHost } from "@teak/shared/utils/urlHost";
-import { asc, eq } from "drizzle-orm";
 import type { CardDoc } from "../cards/finish";
 import type { CardListScope } from "../cards/list";
 import type { ReadContext } from "../reads/context";
-import { documentFrom, documentsFrom } from "../reads/documents";
 import { cardSearchDocuments, folders } from "../vault/schema";
+import { vaultDocument, vaultDocuments } from "../vault/vaultSql";
 import type { ArchivedFilter } from "./common";
 
 // What a search asks of each card once its query is parsed and the folders
@@ -86,14 +85,10 @@ export const readSearchDocument = (
   ctx: Pick<ReadContext, "vault">,
   cardId: string
 ): SearchDocument | null =>
-  documentFrom<SearchDocument>(
+  vaultDocument<SearchDocument>(
+    ctx.vault,
     cardSearchDocuments,
-    ctx.vault
-      .select()
-      .from(cardSearchDocuments)
-      .where(eq(cardSearchDocuments.cardId, cardId))
-      .limit(1)
-      .values()
+    ctx.vault.sql`WHERE card_id = ${cardId} LIMIT 1`
   );
 
 export const cardHasTag = (card: CardDoc, key: string) =>
@@ -186,14 +181,10 @@ export const readLiveFolder = (
   ctx: Pick<ReadContext, "vault">,
   folderId: string
 ): FolderDoc | null => {
-  const folder = documentFrom<FolderDoc>(
+  const folder = vaultDocument<FolderDoc>(
+    ctx.vault,
     folders,
-    ctx.vault
-      .select()
-      .from(folders)
-      .where(eq(folders.id, folderId))
-      .limit(1)
-      .values()
+    ctx.vault.sql`WHERE id = ${folderId} LIMIT 1`
   );
   return folder && folder.deletingAt === undefined ? folder : null;
 };
@@ -205,14 +196,10 @@ export const resolveFolderNames = (
 ): string[] | null => {
   const folderIds: string[] = [];
   for (const nameKey of nameKeys) {
-    const live = documentsFrom<FolderDoc>(
+    const live = vaultDocuments<FolderDoc>(
+      ctx.vault,
       folders,
-      ctx.vault
-        .select()
-        .from(folders)
-        .where(eq(folders.nameKey, nameKey))
-        .orderBy(asc(folders.creationTime), asc(folders.id))
-        .values()
+      ctx.vault.sql`WHERE name_key = ${nameKey} ORDER BY creation_time, id`
     ).find((folder) => folder.deletingAt === undefined);
     if (!live || live.kind === "smart") {
       return null;

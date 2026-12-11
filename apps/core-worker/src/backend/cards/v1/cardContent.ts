@@ -7,14 +7,13 @@ import { FILES_EXTRACTED_TEXT_MAX_CHARACTERS } from "@teak/shared/files/limits";
 import { readBodyWithLimit } from "@teak/shared/files/ssrf";
 import type { Doc } from "@teak/shared/model";
 import { codePointLength } from "@teak/shared/utils/codePoints";
-import { asc, eq } from "drizzle-orm";
 import { Data, Effect } from "effect";
 import { objectIsFrozen } from "../../../deletionGate";
 import { assertKeyInNamespace } from "../../background/core";
 import type { ReadContext, ReadEnv } from "../../reads/context";
-import { documentsFrom } from "../../reads/documents";
 import { V1Error } from "../../reads/v1/envelope";
 import { cardTextContents } from "../../vault/schema";
+import { vaultDocuments } from "../../vault/vaultSql";
 import { objectUrl } from "../fileUrls";
 import { type CardDoc, readCardTranscript } from "../finish";
 
@@ -51,15 +50,11 @@ const textRow = (
   cardId: string,
   kind: "article" | "document"
 ) =>
-  documentsFrom<Doc<"cardTextContents">>(
+  vaultDocuments<Doc<"cardTextContents">>(
+    ctx.vault,
     cardTextContents,
     ctx.vault
-      .select()
-      .from(cardTextContents)
-      .where(eq(cardTextContents.cardId, cardId))
-      .orderBy(asc(cardTextContents.creationTime), asc(cardTextContents.id))
-      .limit(MAX_TEXT_ROWS_PER_CARD)
-      .values()
+      .sql`WHERE card_id = ${cardId} ORDER BY creation_time, id LIMIT ${MAX_TEXT_ROWS_PER_CARD}`
   ).find((row) => row.kind === kind) ?? null;
 
 /** `getCardTextSource`: which stored text a card answers with. */

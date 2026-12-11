@@ -24,7 +24,7 @@ import {
 } from "@teak/shared/onboarding/cards";
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
 import { codePointLength } from "@teak/shared/utils/codePoints";
-import { asc, eq } from "drizzle-orm";
+import { asc } from "drizzle-orm";
 import { Effect, Schema } from "effect";
 import { extractDocumentFileText } from "../../protocol";
 import { saveDocumentText } from "../../workflows/cardProcessing/vault/documentText";
@@ -148,13 +148,9 @@ const ensureFolder = (
   folder: { color: FolderColor; name: string; query?: string },
   createdAt: number
 ): string | null => {
-  const [existing] = ctx.docs.decode<Doc<"folders">>(
+  const [existing] = ctx.docs.all<Doc<"folders">>(
     folders,
-    ctx.docs
-      .select(folders)
-      .where(eq(folders.nameKey, folderNameKey(folder.name)))
-      .limit(1)
-      .values()
+    ctx.docs.sql`WHERE name_key = ${folderNameKey(folder.name)} LIMIT 1`
   );
   if (existing) {
     return existing.kind === "manual" && existing.deletingAt === undefined

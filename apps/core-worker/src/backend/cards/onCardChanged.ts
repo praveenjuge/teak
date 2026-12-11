@@ -70,14 +70,9 @@ export const CARD_CHANGE_FIELDS: ReadonlySet<string> = new Set([
 ]);
 
 const searchRowOf = (ctx: WriteContext, cardId: string): SearchDoc | null => {
-  const rows = ctx.docs.decode<SearchDoc>(
+  const rows = ctx.docs.all<SearchDoc>(
     cardSearchDocuments,
-    ctx.docs
-      .select(cardSearchDocuments)
-      .where(eq(cardSearchDocuments.cardId, cardId))
-      .orderBy(asc(cardSearchDocuments.creationTime))
-      .limit(2)
-      .values()
+    ctx.docs.sql`WHERE card_id = ${cardId} ORDER BY creation_time LIMIT 2`
   );
   if (rows.length > 1) {
     throw new Error("unique() query returned more than one result");

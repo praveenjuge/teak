@@ -7,7 +7,7 @@ import {
 } from "@teak/shared/inboundEmail";
 import type { Doc } from "@teak/shared/model";
 import { normalizeIdentityEmail } from "@teak/shared/workosIds";
-import { eq, lt } from "drizzle-orm";
+import { lt } from "drizzle-orm";
 import { Effect } from "effect";
 import { thrownBy } from "../backend/background/causeMessage";
 import type { BackgroundContext } from "../backend/background/context";
@@ -182,13 +182,9 @@ const ingestWrite = (
     plan: EmailCardPlan;
   }
 ): Ingested => {
-  const [existing] = ctx.docs.decode<ReceiptDoc>(
+  const [existing] = ctx.docs.all<ReceiptDoc>(
     inboundEmailReceipts,
-    ctx.docs
-      .select(inboundEmailReceipts)
-      .where(eq(inboundEmailReceipts.messageKey, messageKey))
-      .limit(1)
-      .values()
+    ctx.docs.sql`WHERE message_key = ${messageKey} LIMIT 1`
   );
   if (existing) {
     queueInboundEvent(ctx, { event: "email_received", outcome: "duplicate" });

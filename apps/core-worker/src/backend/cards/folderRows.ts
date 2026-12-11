@@ -1,6 +1,5 @@
 import { MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
 import type { Doc } from "@teak/shared/model";
-import { asc, eq } from "drizzle-orm";
 import { folderCards, folders } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
 
@@ -57,14 +56,10 @@ export const syncCardFolderRows = (
   cardId: string,
   card: CardDoc | null
 ) => {
-  const existingRows = ctx.docs.decode<FolderCardDoc>(
+  const existingRows = ctx.docs.all<FolderCardDoc>(
     folderCards,
     ctx.docs
-      .select(folderCards)
-      .where(eq(folderCards.cardId, cardId))
-      .orderBy(asc(folderCards.folderId), asc(folderCards.creationTime))
-      .limit(MAX_FOLDERS_PER_CARD * 2)
-      .values()
+      .sql`WHERE card_id = ${cardId} ORDER BY folder_id, creation_time LIMIT ${MAX_FOLDERS_PER_CARD * 2}`
   );
   const wanted = new Set<string>(card ? (card.folderIds ?? []) : []);
 

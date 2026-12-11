@@ -1,5 +1,5 @@
 import type { VaultDb } from "../reads/context";
-import { inVault, vaultRow } from "./vaultSql";
+import { vaultRow, vaultRun } from "./vaultSql";
 
 // `vault_meta`: facts about the vault itself, one text value per key
 // (`created_at`, `locale`, `setup_started_at`, …).
@@ -17,7 +17,7 @@ export const readMeta = (vault: Vault, key: string): string | undefined => {
 /** Stores `value` under `key`, replacing what was there. */
 export const writeMeta = (vault: Vault, key: string, value: string) => {
   const { sql } = vault;
-  inVault(
+  vaultRun(
     sql`INSERT INTO vault_meta (key, value) VALUES (${key}, ${value}) ON CONFLICT (key) DO UPDATE SET value = excluded.value`
   );
 };
@@ -25,7 +25,7 @@ export const writeMeta = (vault: Vault, key: string, value: string) => {
 /** Stores `value` under `key` unless something is there already. */
 export const addMeta = (vault: Vault, key: string, value: string) => {
   const { sql } = vault;
-  inVault(
+  vaultRun(
     sql`INSERT INTO vault_meta (key, value) VALUES (${key}, ${value}) ON CONFLICT (key) DO NOTHING`
   );
 };
@@ -34,7 +34,7 @@ export const addMeta = (vault: Vault, key: string, value: string) => {
 export const deleteMeta = (vault: Vault, key: string): boolean => {
   const { sql } = vault;
   return (
-    inVault(
+    vaultRun(
       sql<{
         key: string;
       }>`DELETE FROM vault_meta WHERE key = ${key} RETURNING key`

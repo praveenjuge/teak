@@ -11,7 +11,7 @@ import {
 import { cardUrlHost, hostForDisplay } from "@teak/shared/utils/urlHost";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { documentSize, type Value } from "@teak/shared/wireValue";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { Effect, Schema } from "effect";
 import { downloadUrl } from "../cards/fileUrls";
 import {
@@ -27,8 +27,8 @@ import {
 import { keepVisible, takeCardList } from "../cards/list";
 import { type AppReads, appRead, DocumentId, ReadError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
-import { documentFrom } from "../reads/documents";
 import { cards } from "../vault/schema";
+import { vaultDocument } from "../vault/vaultSql";
 import { CARD_LINK_READS } from "./cardLinks";
 import {
   type CreatedAtRange,
@@ -301,15 +301,11 @@ const findDuplicateCard = appRead(
     if (!(userId && key)) {
       return null;
     }
-    const duplicate = documentFrom<CardDoc>(
+    const duplicate = vaultDocument<CardDoc>(
+      ctx.vault,
       cards,
       ctx.vault
-        .select()
-        .from(cards)
-        .where(and(eq(cards.urlKey, key), isNull(cards.isDeleted)))
-        .orderBy(desc(cards.creationTime), desc(cards.id))
-        .limit(1)
-        .values()
+        .sql`WHERE url_key = ${key} AND is_deleted IS NULL ORDER BY creation_time DESC, id DESC LIMIT 1`
     );
     return duplicate ? finishedCardDetail(ctx, duplicate) : null;
   }

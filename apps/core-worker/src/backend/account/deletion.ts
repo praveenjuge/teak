@@ -284,9 +284,9 @@ const CARD_BATCH = 200;
  * whether any was left.
  */
 const deleteStoredRows = (ctx: WriteContext): boolean => {
-  const cardDocs = ctx.docs.decode<Doc<"cards">>(
+  const cardDocs = ctx.docs.all<Doc<"cards">>(
     cards,
-    ctx.docs.select(cards).limit(CARD_BATCH).values()
+    ctx.docs.sql`LIMIT ${CARD_BATCH}`
   );
   if (cardDocs.length) {
     for (const card of cardDocs) {
@@ -299,10 +299,7 @@ const deleteStoredRows = (ctx: WriteContext): boolean => {
     parseFilesKeyPrefix(ctx.env.R2_KEY_PREFIX),
     ctx.teakUserId
   );
-  const imports = ctx.docs.decode<Doc<"importJobs">>(
-    importJobs,
-    ctx.docs.select(importJobs).values()
-  );
+  const imports = ctx.docs.all<Doc<"importJobs">>(importJobs);
   for (const job of imports) {
     queueObjectDeletion(ctx, [
       job.sourceKey,

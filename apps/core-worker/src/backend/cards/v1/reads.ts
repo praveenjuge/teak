@@ -14,7 +14,7 @@ import { and, asc, desc, eq, gt, gte, isNull, or } from "drizzle-orm";
 import { Effect } from "effect";
 
 import type { ReadContext } from "../../reads/context";
-import { documentFrom, documentsFrom } from "../../reads/documents";
+import { documentsFrom } from "../../reads/documents";
 import { decodePageCursor, encodePageCursor } from "../../reads/pagination";
 import {
   type V1Call,
@@ -24,6 +24,7 @@ import {
 } from "../../reads/v1/envelope";
 import { ORDERED_SORT_CARD_LIMIT, orderCards } from "../../search/ordered";
 import { cards, cardTombstones, folders } from "../../vault/schema";
+import { vaultDocument, vaultDocuments } from "../../vault/vaultSql";
 import { type CardDoc, finishedCardDetail, finishedCards } from "../finish";
 import { readOwnCard } from "../reads";
 import { CARD_TEXT_KINDS, type CardTextKind, cardContent } from "./cardContent";
@@ -440,14 +441,10 @@ const resolveFolder = (
   if (!options.folder) {
     return { options };
   }
-  const folder = documentFrom<Doc<"folders">>(
+  const folder = vaultDocument<Doc<"folders">>(
+    ctx.vault,
     folders,
-    ctx.vault
-      .select()
-      .from(folders)
-      .where(and(eq(folders.id, options.folder), isNull(folders.deletingAt)))
-      .limit(1)
-      .values()
+    ctx.vault.sql`WHERE id = ${options.folder} AND deleting_at IS NULL LIMIT 1`
   );
   if (!folder) {
     throw new V1Error(404, "NOT_FOUND", "Folder not found");
@@ -675,29 +672,11 @@ const listCardChanges = Effect.fn("v1.listCardChanges")(function* (
   const lowerBound = Math.max(since, tombstoneAfter?.deletedAt ?? since);
   // As `listCardTombstonesSince` streams them: past the cursor, and one
   // more than the page needs, so a page reads only what it may return.
-  const tombstones = documentsFrom<Doc<"cardTombstones">>(
+  const tombstones = vaultDocuments<Doc<"cardTombstones">>(
+    ctx.vault,
     cardTombstones,
     ctx.vault
-      .select()
-      .from(cardTombstones)
-      .where(
-        and(
-          gte(cardTombstones.deletedAt, lowerBound),
-          tombstoneAfter
-            ? or(
-                gt(cardTombstones.deletedAt, tombstoneAfter.deletedAt),
-                gt(cardTombstones.creationTime, tombstoneAfter.creationTime)
-              )
-            : undefined
-        )
-      )
-      .orderBy(
-        asc(cardTombstones.deletedAt),
-        asc(cardTombstones.creationTime),
-        asc(cardTombstones.id)
-      )
-      .limit(remaining + 1)
-      .values()
+      .sql`WHERE deleted_at >= ${lowerBound} ${tombstoneAfter ? ctx.vault.sql`AND (deleted_at > ${tombstoneAfter.deletedAt} OR creation_time > ${tombstoneAfter.creationTime})` : ctx.vault.sql``} ORDER BY deleted_at, creation_time, id LIMIT ${remaining + 1}`
   );
   const taken = tombstones.slice(0, remaining);
   deletedIds.push(...taken.map((row) => row.cardId));

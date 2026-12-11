@@ -11,7 +11,7 @@ import { documentsOfRows, tableNameOf } from "../reads/documents";
 // synchronous shape. A failed statement throws its `SqlError`.
 
 /** Runs a vault statement now and answers its result. */
-export const inVault = <A, E>(statement: Effect.Effect<A, E>): A =>
+export const vaultRun = <A, E>(statement: Effect.Effect<A, E>): A =>
   Effect.runSync(statement);
 
 /** The rows a statement reads, keyed by SQL column name or alias. */

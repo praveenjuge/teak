@@ -4,7 +4,6 @@ import {
   codePointLength,
   truncateCodePoints,
 } from "@teak/shared/utils/codePoints";
-import { asc, eq } from "drizzle-orm";
 import { cardTextContents } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";
 
@@ -61,14 +60,10 @@ const transcriptPreview = (text: string): string =>
   truncateCodePoints(text.trim(), TRANSCRIPT_PREVIEW_CHARS);
 
 const cardTextRows = (ctx: WriteContext, cardId: string): TextRow[] =>
-  ctx.docs.decode<TextRow>(
+  ctx.docs.all<TextRow>(
     cardTextContents,
     ctx.docs
-      .select(cardTextContents)
-      .where(eq(cardTextContents.cardId, cardId))
-      .orderBy(asc(cardTextContents.creationTime), asc(cardTextContents.id))
-      .limit(MAX_TEXT_ROWS_PER_CARD)
-      .values()
+      .sql`WHERE card_id = ${cardId} ORDER BY creation_time, id LIMIT ${MAX_TEXT_ROWS_PER_CARD}`
   );
 
 /** `getDocumentTextRow` / `getArticleTextRow`. */

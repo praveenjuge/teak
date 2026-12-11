@@ -1,12 +1,12 @@
 import type { CardType } from "@teak/shared/constants";
 import { savedAtOf } from "@teak/shared/search/sort";
-import { and, eq, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
+import { and, eq, isNull, or, type SQL, sql } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { CardDoc } from "../cards/finish";
 import type { CardListScope } from "../cards/list";
 import type { ReadContext } from "../reads/context";
-import { documentsFrom } from "../reads/documents";
 import { cards } from "../vault/schema";
+import { vaultDocuments } from "../vault/vaultSql";
 
 // What the search reads share: the archive filters search takes, loading
 // cards by ID, date ranges, and the null-aware ordering a keyset cursor
@@ -82,9 +82,10 @@ export const loadCardMap = (
   const byId = new Map<string, CardDoc>();
   for (let start = 0; start < unique.length; start += ID_BATCH) {
     const batch = unique.slice(start, start + ID_BATCH);
-    for (const card of documentsFrom<CardDoc>(
+    for (const card of vaultDocuments<CardDoc>(
+      ctx.vault,
       cards,
-      ctx.vault.select().from(cards).where(inArray(cards.id, batch)).values()
+      ctx.vault.sql`WHERE id IN ${ctx.vault.sql.in(batch)}`
     )) {
       byId.set(card._id, card);
     }

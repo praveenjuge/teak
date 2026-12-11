@@ -541,19 +541,10 @@ export const reconcileStaleRuns = (bg: BackgroundContext): Promise<void> =>
   runRejectingAsThrown(staleRunsReconcile(bg));
 
 export const pruneOutbox = (ctx: WriteContext) => {
-  const sentDeletes = ctx.docs.decode<DispatchRow>(
+  const sentDeletes = ctx.docs.all<DispatchRow>(
     workflowDispatches,
     ctx.docs
-      .select(workflowDispatches)
-      .where(
-        and(
-          eq(workflowDispatches.kind, "deleteObjects"),
-          eq(workflowDispatches.state, "sent"),
-          lt(workflowDispatches.sentAt, ctx.now - 60 * 60 * 1000)
-        )
-      )
-      .limit(200)
-      .values()
+      .sql`WHERE kind = ${"deleteObjects"} AND state = ${"sent"} AND sent_at < ${ctx.now - 60 * 60 * 1000} LIMIT 200`
   );
   markDelivered(
     ctx,

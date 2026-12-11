@@ -16,7 +16,6 @@ import {
 } from "@teak/shared/highlights/constants";
 import type { Doc } from "@teak/shared/model";
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
-import { asc, eq } from "drizzle-orm";
 import { patchCard } from "../cards/cardWrites";
 import { onCardChanged } from "../cards/onCardChanged";
 import { cards, highlights } from "../vault/schema";
@@ -59,14 +58,10 @@ const loadCardHighlights = (
   ctx: WriteContext,
   cardId: string
 ): HighlightDoc[] =>
-  ctx.docs.decode<HighlightDoc>(
+  ctx.docs.all<HighlightDoc>(
     highlights,
     ctx.docs
-      .select(highlights)
-      .where(eq(highlights.cardId, cardId))
-      .orderBy(asc(highlights.createdAt), asc(highlights.creationTime))
-      .limit(MAX_HIGHLIGHTS_PER_CARD * 2)
-      .values()
+      .sql`WHERE card_id = ${cardId} ORDER BY created_at, creation_time LIMIT ${MAX_HIGHLIGHTS_PER_CARD * 2}`
   );
 
 const isAnchored = (

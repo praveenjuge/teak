@@ -1,5 +1,5 @@
 import type { Doc } from "@teak/shared/model";
-import { and, asc, desc, eq, gt, isNotNull, lt, or } from "drizzle-orm";
+import { and, asc, eq, isNotNull, lt } from "drizzle-orm";
 import {
   decodePageCursor,
   lastPage,
@@ -48,13 +48,9 @@ export const importSession = (
   ctx: Pick<WriteContext, "docs">,
   jobId: string
 ): SessionDoc | null =>
-  ctx.docs.decode<SessionDoc>(
+  ctx.docs.all<SessionDoc>(
     fileUploadSessions,
-    ctx.docs
-      .select(fileUploadSessions)
-      .where(eq(fileUploadSessions.importJobId, jobId))
-      .limit(1)
-      .values()
+    ctx.docs.sql`WHERE import_job_id = ${jobId} LIMIT 1`
   )[0] ?? null;
 
 const dropImportSession = (ctx: WriteContext, jobId: string) => {
@@ -70,31 +66,19 @@ export const readImportJob = (
 ): ImportJobDoc | null => ctx.docs.get<ImportJobDoc>(importJobs, jobId);
 
 const newestJob = (ctx: WriteContext): ImportJobDoc | null =>
-  ctx.docs.decode<ImportJobDoc>(
+  ctx.docs.all<ImportJobDoc>(
     importJobs,
-    ctx.docs
-      .select(importJobs)
-      .orderBy(
-        desc(importJobs.createdAt),
-        desc(importJobs.creationTime),
-        desc(importJobs.id)
-      )
-      .limit(1)
-      .values()
+    ctx.docs.sql`ORDER BY created_at DESC, creation_time DESC, id DESC LIMIT 1`
   )[0] ?? null;
 
 const newestWithStatus = (
   ctx: WriteContext,
   status: string
 ): ImportJobDoc | null =>
-  ctx.docs.decode<ImportJobDoc>(
+  ctx.docs.all<ImportJobDoc>(
     importJobs,
     ctx.docs
-      .select(importJobs)
-      .where(eq(importJobs.status, status))
-      .orderBy(desc(importJobs.creationTime), desc(importJobs.id))
-      .limit(1)
-      .values()
+      .sql`WHERE status = ${status} ORDER BY creation_time DESC, id DESC LIMIT 1`
   )[0] ?? null;
 
 const PHASE_BY_END = {
@@ -448,38 +432,10 @@ export const getFailureReportRows = (
     return lastPage<ImportItemDoc>([]);
   }
   const numItems = Math.max(1, Math.floor(limit));
-  const rows = ctx.docs.decode<ImportItemDoc>(
+  const rows = ctx.docs.all<ImportItemDoc>(
     importJobItems,
     ctx.docs
-      .select(importJobItems)
-      .where(
-        and(
-          eq(importJobItems.jobId, jobId),
-          eq(importJobItems.status, "failed"),
-          after
-            ? or(
-                gt(importJobItems.sourceIndex, after.sourceIndex),
-                and(
-                  eq(importJobItems.sourceIndex, after.sourceIndex),
-                  or(
-                    gt(importJobItems.creationTime, after.creationTime),
-                    and(
-                      eq(importJobItems.creationTime, after.creationTime),
-                      gt(importJobItems.id, after.id)
-                    )
-                  )
-                )
-              )
-            : undefined
-        )
-      )
-      .orderBy(
-        asc(importJobItems.sourceIndex),
-        asc(importJobItems.creationTime),
-        asc(importJobItems.id)
-      )
-      .limit(numItems + 1)
-      .values()
+      .sql`WHERE job_id = ${jobId} AND status = ${"failed"} ${after ? ctx.docs.sql`AND (source_index > ${after.sourceIndex} OR (source_index = ${after.sourceIndex} AND (creation_time > ${after.creationTime} OR creation_time = ${after.creationTime} AND id > ${after.id})))` : ctx.docs.sql``} ORDER BY source_index, creation_time, id LIMIT ${numItems + 1}`
   );
   if (rows.length <= numItems) {
     return lastPage(rows);

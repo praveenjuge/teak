@@ -106,14 +106,10 @@ interface Claimed {
 
 /** The card's extracted text and first transcript part (`loadForEmbedding`). */
 const textOf = (ctx: WriteContext, card: CardDoc) => {
-  const texts = ctx.docs.decode<Doc<"cardTextContents">>(
+  const texts = ctx.docs.all<Doc<"cardTextContents">>(
     cardTextContents,
     ctx.docs
-      .select(cardTextContents)
-      .where(eq(cardTextContents.cardId, card._id))
-      .orderBy(asc(cardTextContents.creationTime), asc(cardTextContents.id))
-      .limit(33)
-      .values()
+      .sql`WHERE card_id = ${card._id} ORDER BY creation_time, id LIMIT 33`
   );
   const isArticle = card.article?.status === "ready";
   const extracted = card.hasExtractedText

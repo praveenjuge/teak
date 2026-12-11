@@ -3,7 +3,6 @@ import type {
   ServerEventName,
 } from "@teak/shared/analytics";
 import type { Doc } from "@teak/shared/model";
-import { and, eq } from "drizzle-orm";
 import {
   cardProcessingInstanceId,
   MAX_DISPATCH_DELETE_KEYS,
@@ -167,19 +166,10 @@ const runOf = (ctx: WriteContext, card: CardDoc): DispatchDoc | null => {
   if (!rev) {
     return null;
   }
-  const [row] = ctx.docs.decode<DispatchDoc>(
+  const [row] = ctx.docs.all<DispatchDoc>(
     workflowDispatches,
     ctx.docs
-      .select(workflowDispatches)
-      .where(
-        eq(
-          workflowDispatches.instanceId,
-          cardProcessingInstanceId(card._id, rev)
-        )
-      )
-      .orderBy(workflowDispatches.creationTime)
-      .limit(1)
-      .values()
+      .sql`WHERE instance_id = ${cardProcessingInstanceId(card._id, rev)} ORDER BY creation_time LIMIT 1`
   );
   return row ?? null;
 };
@@ -272,16 +262,8 @@ export const pendingCardRuns = (
   ctx: Pick<WriteContext, "docs">,
   cardId: string
 ) =>
-  ctx.docs.decode<DispatchDoc>(
+  ctx.docs.all<DispatchDoc>(
     workflowDispatches,
     ctx.docs
-      .select(workflowDispatches)
-      .where(
-        and(
-          eq(workflowDispatches.key, `card:${cardId}`),
-          eq(workflowDispatches.state, "pending")
-        )
-      )
-      .orderBy(workflowDispatches.createdAt, workflowDispatches.creationTime)
-      .values()
+      .sql`WHERE key = ${`card:${cardId}`} AND state = ${"pending"} ORDER BY created_at, creation_time`
   );

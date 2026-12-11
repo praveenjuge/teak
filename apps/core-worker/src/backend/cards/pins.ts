@@ -5,7 +5,6 @@ import {
   PIN_ERROR_MESSAGES,
 } from "@teak/shared/pins";
 import { isCardHidden } from "@teak/shared/tags";
-import { asc, gte } from "drizzle-orm";
 import { cards } from "../vault/schema";
 import { appError, refuse, type WriteContext } from "../writes/context";
 
@@ -17,14 +16,10 @@ type CardDoc = Doc<"cards">;
 
 /** `readPinnedCards`: the pins, first to last, at most one past the cap. */
 export const readPinnedCards = (ctx: WriteContext): CardDoc[] =>
-  ctx.docs.decode<CardDoc>(
+  ctx.docs.all<CardDoc>(
     cards,
     ctx.docs
-      .select(cards)
-      .where(gte(cards.pinPosition, Number.NEGATIVE_INFINITY))
-      .orderBy(asc(cards.pinPosition), asc(cards.creationTime))
-      .limit(MAX_PINNED_CARDS + 1)
-      .values()
+      .sql`WHERE pin_position >= ${Number.NEGATIVE_INFINITY} ORDER BY pin_position, creation_time LIMIT ${MAX_PINNED_CARDS + 1}`
   );
 
 /** `setCardPinnedForUser`. */

@@ -5,7 +5,6 @@ import {
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
-import { and, asc, desc, eq, isNull, lt } from "drizzle-orm";
 import { Effect, Schema } from "effect";
 import { type AccountWrites, accountWrite } from "../account/context";
 import { runRejectingAsThrown } from "../background/causeMessage";
@@ -90,22 +89,10 @@ const findActiveSession = (
   ctx: WriteContext,
   file: { fileLastModified: number; fileName: string; fileSize: number }
 ): SessionDoc | null => {
-  const [session] = ctx.docs.decode<SessionDoc>(
+  const [session] = ctx.docs.all<SessionDoc>(
     fileUploadSessions,
     ctx.docs
-      .select(fileUploadSessions)
-      .where(
-        and(
-          eq(fileUploadSessions.teakUserId, ctx.teakUserId),
-          eq(fileUploadSessions.fileName, file.fileName),
-          eq(fileUploadSessions.fileSize, file.fileSize),
-          eq(fileUploadSessions.fileLastModified, file.fileLastModified),
-          isNull(fileUploadSessions.importJobId)
-        )
-      )
-      .orderBy(desc(fileUploadSessions.creationTime))
-      .limit(1)
-      .values()
+      .sql`WHERE teak_user_id = ${ctx.teakUserId} AND file_name = ${file.fileName} AND file_size = ${file.fileSize} AND file_last_modified = ${file.fileLastModified} AND import_job_id IS NULL ORDER BY creation_time DESC LIMIT 1`
   );
   return session &&
     ["uploading", "completed"].includes(session.status) &&
@@ -359,22 +346,10 @@ export const expiredUploadSessionsCleanup = Effect.fn(
   for (let page = 0; page < MAX_PAGES; page += 1) {
     // `findExpiredSessions`.
     const sessions = yield* bg.writing((ctx) =>
-      ctx.docs.decode<SessionDoc>(
+      ctx.docs.all<SessionDoc>(
         fileUploadSessions,
         ctx.docs
-          .select(fileUploadSessions)
-          .where(
-            and(
-              lt(fileUploadSessions.expiresAt, ctx.now),
-              isNull(fileUploadSessions.importJobId)
-            )
-          )
-          .orderBy(
-            asc(fileUploadSessions.expiresAt),
-            asc(fileUploadSessions.creationTime)
-          )
-          .limit(EXPIRED_PAGE)
-          .values()
+          .sql`WHERE expires_at < ${ctx.now} AND import_job_id IS NULL ORDER BY expires_at, creation_time LIMIT ${EXPIRED_PAGE}`
       )
     );
     for (const session of sessions) {

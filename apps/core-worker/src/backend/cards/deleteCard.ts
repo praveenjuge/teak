@@ -1,6 +1,6 @@
 import { TRASH_RETENTION_MS } from "@teak/shared/constants";
 import type { Doc } from "@teak/shared/model";
-import { asc, eq, lt } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { countTrashedCards } from "../search/reads";
 import {
   cards,
@@ -32,16 +32,10 @@ const recordCardTombstone = (ctx: WriteContext, cardId: string) => {
     cardId,
     deletedAt: ctx.now,
   });
-  const expired = ctx.docs.decode<Doc<"cardTombstones">>(
+  const expired = ctx.docs.all<Doc<"cardTombstones">>(
     cardTombstones,
     ctx.docs
-      .select(cardTombstones)
-      .where(
-        lt(cardTombstones.deletedAt, ctx.now - CARD_TOMBSTONE_RETENTION_MS)
-      )
-      .orderBy(asc(cardTombstones.deletedAt), asc(cardTombstones.creationTime))
-      .limit(PRUNE_ON_WRITE_LIMIT)
-      .values()
+      .sql`WHERE deleted_at < ${ctx.now - CARD_TOMBSTONE_RETENTION_MS} ORDER BY deleted_at, creation_time LIMIT ${PRUNE_ON_WRITE_LIMIT}`
   );
   for (const row of expired) {
     ctx.docs.delete(cardTombstones, row._id);
@@ -50,29 +44,18 @@ const recordCardTombstone = (ctx: WriteContext, cardId: string) => {
 
 /** `deleteCardFolderRuleRows`: what folder rules recorded about the card. */
 const deleteCardFolderRuleRows = (ctx: WriteContext, cardId: string) => {
-  const applications = ctx.docs.decode<Doc<"folderRuleApplications">>(
+  const applications = ctx.docs.all<Doc<"folderRuleApplications">>(
     folderRuleApplications,
     ctx.docs
-      .select(folderRuleApplications)
-      .where(eq(folderRuleApplications.cardId, cardId))
-      .orderBy(
-        asc(folderRuleApplications.folderId),
-        asc(folderRuleApplications.creationTime)
-      )
-      .limit(FOLDER_RULE_CLEANUP_BATCH_SIZE + 1)
-      .values()
+      .sql`WHERE card_id = ${cardId} ORDER BY folder_id, creation_time LIMIT ${FOLDER_RULE_CLEANUP_BATCH_SIZE + 1}`
   );
   for (const row of applications.slice(0, FOLDER_RULE_CLEANUP_BATCH_SIZE)) {
     ctx.docs.delete(folderRuleApplications, row._id);
   }
-  const changes = ctx.docs.decode<Doc<"folderRuleRunChanges">>(
+  const changes = ctx.docs.all<Doc<"folderRuleRunChanges">>(
     folderRuleRunChanges,
     ctx.docs
-      .select(folderRuleRunChanges)
-      .where(eq(folderRuleRunChanges.cardId, cardId))
-      .orderBy(asc(folderRuleRunChanges.creationTime))
-      .limit(FOLDER_RULE_CLEANUP_BATCH_SIZE + 1)
-      .values()
+      .sql`WHERE card_id = ${cardId} ORDER BY creation_time LIMIT ${FOLDER_RULE_CLEANUP_BATCH_SIZE + 1}`
   );
   for (const row of changes.slice(0, FOLDER_RULE_CLEANUP_BATCH_SIZE)) {
     ctx.docs.delete(folderRuleRunChanges, row._id);

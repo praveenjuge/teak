@@ -9,10 +9,9 @@ import {
 } from "@teak/shared/search/relevance";
 import { shuffleBySeed, shuffleRank } from "@teak/shared/search/shuffle";
 import { savedAtOf } from "@teak/shared/search/sort";
-import { and, asc, eq, gte, isNull, lte, type SQL } from "drizzle-orm";
+import { and, eq, gte, isNull, lte, type SQL } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { ReadContext } from "../../reads/context";
-import { documentsFrom } from "../../reads/documents";
 import { decodePageCursor } from "../../reads/pagination";
 import { flagEquals, loadCard } from "../../search/common";
 import {
@@ -23,6 +22,7 @@ import {
 } from "../../search/lists";
 import { type KeyedRange, pageKeyed } from "../../search/paging";
 import { cards, folderCards } from "../../vault/schema";
+import { vaultDocuments } from "../../vault/vaultSql";
 import type { CardDoc } from "../finish";
 import {
   type ApiCursor,
@@ -321,15 +321,11 @@ export const scanCards = (
 
 /** `pinnedCardsPageForUser`: pinned cards in pin order, filtered. */
 export const pinnedCards = (ctx: Ctx, options: SearchOptions): CardDoc[] =>
-  documentsFrom<CardDoc>(
+  vaultDocuments<CardDoc>(
+    ctx.vault,
     cards,
     ctx.vault
-      .select()
-      .from(cards)
-      .where(gte(cards.pinPosition, Number.NEGATIVE_INFINITY))
-      .orderBy(asc(cards.pinPosition), asc(cards.creationTime), asc(cards.id))
-      .limit(MAX_PINNED_CARDS + 1)
-      .values()
+      .sql`WHERE pin_position >= ${Number.NEGATIVE_INFINITY} ORDER BY pin_position, creation_time, id LIMIT ${MAX_PINNED_CARDS + 1}`
   ).filter((card) => matchesStructuredFiltersWithText(ctx, card, options));
 
 export interface CardsPage {

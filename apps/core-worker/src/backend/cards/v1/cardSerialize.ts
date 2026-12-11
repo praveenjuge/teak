@@ -5,11 +5,10 @@ import { isLinkPrice } from "@teak/shared/price";
 import type { CardListInclude } from "@teak/shared/publicApiContract";
 import { isCardHidden } from "@teak/shared/tags";
 import { cardAppUrl } from "@teak/shared/webRoutes";
-import { and, desc, eq } from "drizzle-orm";
 import { appBaseUrl } from "../../reads/appUrl";
 import type { ReadContext, ReadEnv } from "../../reads/context";
-import { documentFrom, documentsFrom } from "../../reads/documents";
 import { cardLinks, cards } from "../../vault/schema";
+import { vaultDocument, vaultDocuments } from "../../vault/vaultSql";
 import {
   type CardDoc,
   type CardWithUrls,
@@ -331,9 +330,10 @@ const API_LINK_LIMIT = 100;
 const TITLE_LOOKUP_LIMIT = 100;
 
 const readCard = (ctx: Pick<ReadContext, "vault">, id: string) =>
-  documentFrom<CardDoc>(
+  vaultDocument<CardDoc>(
+    ctx.vault,
     cards,
-    ctx.vault.select().from(cards).where(eq(cards.id, id)).limit(1).values()
+    ctx.vault.sql`WHERE id = ${id} LIMIT 1`
   );
 
 /** `getCardLinksHandler`: a card's `[[…]]` links and the cards linking to it. */
@@ -381,15 +381,11 @@ export const loadCardLinks = (
     }
     return { ...linkedCard(target), missing: false };
   });
-  const rows = documentsFrom<Doc<"cardLinks">>(
+  const rows = vaultDocuments<Doc<"cardLinks">>(
+    ctx.vault,
     cardLinks,
     ctx.vault
-      .select()
-      .from(cardLinks)
-      .where(and(eq(cardLinks.toCardId, card._id)))
-      .orderBy(desc(cardLinks.creationTime), desc(cardLinks.id))
-      .limit(BACKLINK_SCAN_LIMIT)
-      .values()
+      .sql`WHERE to_card_id = ${card._id} ORDER BY creation_time DESC, id DESC LIMIT ${BACKLINK_SCAN_LIMIT}`
   );
   const visible = rows
     .map((row) => readCard(ctx, row.fromCardId))

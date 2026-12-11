@@ -126,13 +126,9 @@ const FOLDER_RULE_CLEANUP_BATCH_SIZE = 100;
  */
 const cleanUpFolderRuleRuns: VaultSweep = (bg) =>
   pages(bg, (ctx) => {
-    const runs = ctx.docs.decode<Doc<"folderRuleRuns">>(
+    const runs = ctx.docs.all<Doc<"folderRuleRuns">>(
       folderRuleRuns,
-      ctx.docs
-        .select(folderRuleRuns)
-        .where(lt(folderRuleRuns.expiresAt, ctx.now))
-        .limit(10)
-        .values()
+      ctx.docs.sql`WHERE expires_at < ${ctx.now} LIMIT 10`
     );
     let rowsLeft = false;
     for (const run of runs) {
@@ -204,9 +200,9 @@ const LOST_EMBED_JOB_MS = 60 * 60 * 1000;
 const sweepVectorLedger: VaultSweep = Effect.fn("sweeps.vectorLedger")(
   function* (bg) {
     const report = yield* bg.writing((ctx) => {
-      const rows = ctx.docs.decode<Doc<"cardEmbeddings">>(
+      const rows = ctx.docs.all<Doc<"cardEmbeddings">>(
         cardEmbeddings,
-        ctx.docs.select(cardEmbeddings).limit(10_000).values()
+        ctx.docs.sql`LIMIT ${10_000}`
       );
       const cardIds = new Set(
         ctx.vault
@@ -265,32 +261,22 @@ const referencedKeys = (ctx: WriteContext, userPrefix: string) => {
       }
     }
   };
-  for (const card of ctx.docs.decode<Doc<"cards">>(
-    cards,
-    ctx.docs.select(cards).values()
-  )) {
+  for (const card of ctx.docs.all<Doc<"cards">>(cards)) {
     add(cardStorageObjectKeys(card));
   }
-  for (const session of ctx.docs.decode<Doc<"fileUploadSessions">>(
-    fileUploadSessions,
-    ctx.docs.select(fileUploadSessions).values()
+  for (const session of ctx.docs.all<Doc<"fileUploadSessions">>(
+    fileUploadSessions
   )) {
     add([session.sourceKey]);
   }
-  for (const job of ctx.docs.decode<Doc<"importJobs">>(
-    importJobs,
-    ctx.docs.select(importJobs).values()
-  )) {
+  for (const job of ctx.docs.all<Doc<"importJobs">>(importJobs)) {
     add([
       job.sourceKey,
       job.reportKey,
       ...importStagedPartKeys(userPrefix, job._id, job.stagedItems),
     ]);
   }
-  for (const job of ctx.docs.decode<Doc<"exportJobs">>(
-    exportJobs,
-    ctx.docs.select(exportJobs).values()
-  )) {
+  for (const job of ctx.docs.all<Doc<"exportJobs">>(exportJobs)) {
     if (job.artifactKey) {
       add([
         job.artifactKey,
@@ -299,10 +285,7 @@ const referencedKeys = (ctx: WriteContext, userPrefix: string) => {
       ]);
     }
   }
-  for (const row of ctx.docs.decode<Doc<"linkedPdfs">>(
-    linkedPdfs,
-    ctx.docs.select(linkedPdfs).values()
-  )) {
+  for (const row of ctx.docs.all<Doc<"linkedPdfs">>(linkedPdfs)) {
     if (
       (row.status === "pending" || row.status === "failed") &&
       row.updatedAt >= ctx.now - LINKED_PDF_CLAIM_LIVE_MS

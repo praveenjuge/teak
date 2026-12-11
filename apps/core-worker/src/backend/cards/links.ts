@@ -4,7 +4,6 @@ import {
   parseCardLinkIds,
 } from "@teak/shared/cardLinks";
 import type { Doc } from "@teak/shared/model";
-import { asc, eq } from "drizzle-orm";
 import { isDocumentId } from "../reads/appApi";
 import { cardLinks, cards } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
@@ -21,25 +20,17 @@ const DELETE_PAGE_SIZE = 500;
 const isCardId = (value: string) => isDocumentId(value);
 
 const outgoing = (ctx: WriteContext, cardId: string, limit: number) =>
-  ctx.docs.decode<LinkDoc>(
+  ctx.docs.all<LinkDoc>(
     cardLinks,
     ctx.docs
-      .select(cardLinks)
-      .where(eq(cardLinks.fromCardId, cardId))
-      .orderBy(asc(cardLinks.toCardId), asc(cardLinks.creationTime))
-      .limit(limit)
-      .values()
+      .sql`WHERE from_card_id = ${cardId} ORDER BY to_card_id, creation_time LIMIT ${limit}`
   );
 
 const incoming = (ctx: WriteContext, cardId: string, limit: number) =>
-  ctx.docs.decode<LinkDoc>(
+  ctx.docs.all<LinkDoc>(
     cardLinks,
     ctx.docs
-      .select(cardLinks)
-      .where(eq(cardLinks.toCardId, cardId))
-      .orderBy(asc(cardLinks.creationTime))
-      .limit(limit)
-      .values()
+      .sql`WHERE to_card_id = ${cardId} ORDER BY creation_time LIMIT ${limit}`
   );
 
 export const cardLinksMayChange = (

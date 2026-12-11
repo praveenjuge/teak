@@ -7,7 +7,6 @@ import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import { isArxivPdfUrl, parseArxivId } from "@teak/shared/utils/arxiv";
 import type { Value } from "@teak/shared/wireValue";
-import { eq } from "drizzle-orm";
 import { Effect, Schema } from "effect";
 import type { FilesLinkedPdfResult } from "../../protocol";
 import { type AccountWrites, accountWrite } from "../account/context";
@@ -89,13 +88,9 @@ const existingDocument = (
 
 /** The link's `linkedPdfs` row (`by_sourceCardId`, unique). */
 const rowForCard = (ctx: WriteContext, cardId: string) => {
-  const rows = ctx.docs.decode<LinkedPdfDoc>(
+  const rows = ctx.docs.all<LinkedPdfDoc>(
     linkedPdfs,
-    ctx.docs
-      .select(linkedPdfs)
-      .where(eq(linkedPdfs.sourceCardId, cardId))
-      .limit(2)
-      .values()
+    ctx.docs.sql`WHERE source_card_id = ${cardId} LIMIT 2`
   );
   if (rows.length > 1) {
     throw new Error("unique() query returned more than one result");

@@ -1,5 +1,4 @@
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
-import { and, asc, eq, isNull } from "drizzle-orm";
 import { rateLimits } from "../vault/schema";
 import type { WriteContext } from "./context";
 
@@ -45,19 +44,10 @@ const bucketOf = (
   name: LimitName,
   key: string | undefined
 ): BucketRow | null =>
-  ctx.docs.decode<BucketRow>(
+  ctx.docs.all<BucketRow>(
     rateLimits,
     ctx.docs
-      .select(rateLimits)
-      .where(
-        and(
-          eq(rateLimits.name, name),
-          key === undefined ? isNull(rateLimits.key) : eq(rateLimits.key, key)
-        )
-      )
-      .orderBy(asc(rateLimits.creationTime))
-      .limit(1)
-      .values()
+      .sql`WHERE name = ${name} AND ${key === undefined ? ctx.docs.sql`limit_key IS NULL` : ctx.docs.sql`limit_key = ${key}`} ORDER BY creation_time LIMIT 1`
   )[0] ?? null;
 
 const evaluate = (

@@ -1,7 +1,6 @@
 import { RpcTarget } from "cloudflare:workers";
 import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/shared/highlights/constants";
 import type { Doc } from "@teak/shared/model";
-import { and, asc, desc, eq, lt, or } from "drizzle-orm";
 import { inVault, type VaultCall } from "../../../backend/background/vaultCall";
 import { readLiveFolders } from "../../../backend/folders/queries";
 import {
@@ -112,33 +111,10 @@ const snapshotPage = (
   const rows =
     from === "end"
       ? []
-      : ctx.docs.decode<CardDoc>(
+      : ctx.docs.all<CardDoc>(
           cards,
           ctx.docs
-            .select(cards)
-            .where(
-              from
-                ? or(
-                    lt(cards.createdAt, from.createdAt),
-                    and(
-                      eq(cards.createdAt, from.createdAt),
-                      lt(cards.creationTime, from.creationTime)
-                    ),
-                    and(
-                      eq(cards.createdAt, from.createdAt),
-                      eq(cards.creationTime, from.creationTime),
-                      lt(cards.id, from.id)
-                    )
-                  )
-                : undefined
-            )
-            .orderBy(
-              desc(cards.createdAt),
-              desc(cards.creationTime),
-              desc(cards.id)
-            )
-            .limit(Math.max(1, Math.floor(numItems)) + 1)
-            .values()
+            .sql`${from ? ctx.docs.sql`WHERE (created_at < ${from.createdAt} OR created_at = ${from.createdAt} AND creation_time < ${from.creationTime} OR created_at = ${from.createdAt} AND creation_time = ${from.creationTime} AND id < ${from.id})` : ctx.docs.sql``} ORDER BY created_at DESC, creation_time DESC, id DESC LIMIT ${Math.max(1, Math.floor(numItems)) + 1}`
         );
   const page = rows.slice(0, Math.max(1, Math.floor(numItems)));
   const isDone = rows.length <= page.length;
@@ -169,14 +145,10 @@ const snapshotPage = (
 
 /** `loadCardHighlights`: a card's highlights, oldest first. */
 const loadCardHighlights = (ctx: WriteContext, cardId: string) =>
-  ctx.docs.decode<HighlightDoc>(
+  ctx.docs.all<HighlightDoc>(
     highlights,
     ctx.docs
-      .select(highlights)
-      .where(eq(highlights.cardId, cardId))
-      .orderBy(asc(highlights.createdAt), asc(highlights.creationTime))
-      .limit(MAX_HIGHLIGHTS_PER_CARD * 2)
-      .values()
+      .sql`WHERE card_id = ${cardId} ORDER BY created_at, creation_time LIMIT ${MAX_HIGHLIGHTS_PER_CARD * 2}`
   );
 
 /**
