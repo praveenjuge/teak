@@ -7,8 +7,8 @@ import {
 } from "@teak/shared/publicApiHeaders";
 import { Effect } from "effect";
 import type { JWTVerifyGetKey } from "jose";
-import { GlobalDatabase, runThrowingCause } from "../../services";
-import { log } from "../../services/logging";
+import { GlobalDatabase, type GlobalDatabaseFailed } from "../../services";
+import { runRejectingAsThrown } from "../background/causeMessage";
 import type { Env } from "../env";
 import {
   API_KEY_ACCESS,
@@ -21,7 +21,7 @@ import { resolveSessionOwner } from "../reads/session";
 import { claimsSessionIssuer } from "../workos/workosApi";
 import { checkConnectToken } from "./connect";
 import type { WorkosResource } from "./workosConnectTokens";
-import { verifyWorkosSessionClaims } from "./workosSession";
+import { checkSessionToken } from "./workosSession";
 
 // Who a `/v1` or `/mcp` request is for (`publicApi/http/auth.ts`). An API
 // key is checked against the hashes in D1 `api_keys` (src/global/apiKeys.ts):
@@ -92,25 +92,15 @@ const keyIsUsable = async (
  * `validateComponentApiKey`: the owner of a live API key, or null for a key
  * D1 doesn't hold or won't accept.
  */
-const keyOwner = (
-  env: Env,
-  token: string
-): Promise<{ keyId?: string; teakUserId: string | null }> =>
-  runThrowingCause(
-    GlobalDatabase.layer(env.GLOBAL_DB),
-    GlobalDatabase.use((global) =>
-      Effect.gen(function* () {
-        const key = yield* global.query((db) =>
-          validateKey(db, token, Date.now())
-        );
-        if (!key) {
-          return { teakUserId: null };
-        }
-        const usable = yield* global.query((db) => keyIsUsable(db, key));
-        return { keyId: key.keyId, teakUserId: usable ? key.ownerId : null };
-      })
-    )
-  );
+const keyOwner = Effect.fnUntraced(function* (token: string) {
+  const global = yield* GlobalDatabase;
+  const key = yield* global.query((db) => validateKey(db, token, Date.now()));
+  if (!key) {
+    return { keyId: undefined, teakUserId: null };
+  }
+  const usable = yield* global.query((db) => keyIsUsable(db, key));
+  return { keyId: key.keyId, teakUserId: usable ? key.ownerId : null };
+});
 
 /** The app a session call names, or `web`. */
 const clientSource = (request: Request): TeakClientSource => {
@@ -125,39 +115,42 @@ const clientSource = (request: Request): TeakClientSource => {
  * out and its WorkOS user maps to a live Teak account. WorkOS keys that
  * can't be read answer 503: not the caller's fault.
  */
-const authorizeSession = async (
+const authorizeSession = Effect.fnUntraced(function* (
   env: Env,
   request: Request,
   token: string,
   keySet: JWTVerifyGetKey
-): Promise<V1Caller | V1Refusal> => {
-  let verified: Awaited<ReturnType<typeof verifyWorkosSessionClaims>>;
-  try {
-    verified = await verifyWorkosSessionClaims(token, {
-      clientId: env.WORKOS_CLIENT_ID,
-      keySet,
-    });
-  } catch (error) {
-    log.error("[auth] AuthKit keys unavailable", error);
+) {
+  const verified = yield* checkSessionToken(token, {
+    clientId: env.WORKOS_CLIENT_ID,
+    keySet,
+  }).pipe(
+    Effect.map((checked) => ({ checked })),
+    Effect.catchTag("SessionCheckUnavailable", (unavailable) =>
+      Effect.as(
+        Effect.logError("[auth] AuthKit keys unavailable", unavailable.cause),
+        null
+      )
+    )
+  );
+  if (!verified) {
     return refusal(
       503,
       "SERVICE_UNAVAILABLE",
       "Sign-in can't be checked right now"
     );
   }
-  if (!verified) {
+  const { checked } = verified;
+  if (!checked) {
     return refusal(401, "UNAUTHORIZED", "Invalid or expired access token");
   }
-  const { emailVerified, workosUserId } = verified.session;
-  const owner = await runThrowingCause(
-    GlobalDatabase.layer(env.GLOBAL_DB),
-    GlobalDatabase.use((global) =>
-      global.query((db) => resolveSessionOwner(db, workosUserId, emailVerified))
-    )
+  const { emailVerified, workosUserId } = checked.session;
+  const owner = yield* GlobalDatabase.use((global) =>
+    global.query((db) => resolveSessionOwner(db, workosUserId, emailVerified))
   );
   const session: SessionCaller = {
-    ...verified.session,
-    claims: verified.claims,
+    ...checked.session,
+    claims: checked.claims,
     owner,
   };
   if (owner.status !== "ok") {
@@ -169,15 +162,15 @@ const authorizeSession = async (
         reason: owner.reason,
       },
       headers: {},
-    };
+    } satisfies V1Refusal;
   }
   return {
     cardSource: clientSource(request),
     rateLimitKey: `session:${owner.teakUserId}`,
     session,
     teakUserId: owner.teakUserId,
-  };
-};
+  } satisfies V1Caller;
+});
 
 export interface AuthorizeOptions {
   /** AuthKit's signing keys, for session tokens; tests pass their own. */
@@ -187,14 +180,14 @@ export interface AuthorizeOptions {
 /**
  * The caller of `request` for `resource` (`withAuthorizedUser`), or its
  * refusal: an API key from D1, a Connect token, or on `api` a Teak app's
- * AuthKit session token.
+ * AuthKit session token. Fails only when D1 does.
  */
-export const authorizeV1 = async (
+export const authorizedCaller = Effect.fn("auth.authorizedCaller")(function* (
   env: Env,
   request: Request,
   resource: WorkosResource = "api",
   { keySet }: AuthorizeOptions = {}
-): Promise<V1Caller | V1Refusal> => {
+): Effect.fn.Return<V1Caller | V1Refusal, GlobalDatabaseFailed> {
   const token = parseBearer(request.headers.get("Authorization"));
   const kind = bearerCredentialKind(token);
   if (!token) {
@@ -207,44 +200,82 @@ export const authorizeV1 = async (
   if (kind === "malformed") {
     return INVALID_API_KEY();
   }
-  if (
-    kind === "workos_connect" &&
-    resource === "api" &&
+  return yield* callerFor(env, request, token, kind, resource, keySet).pipe(
+    Effect.provide(GlobalDatabase.layer(env.GLOBAL_DB))
+  );
+});
+
+/** The credential's caller by its kind, or its refusal. */
+const callerFor = (
+  env: Env,
+  request: Request,
+  token: string,
+  kind: ReturnType<typeof bearerCredentialKind>,
+  resource: WorkosResource,
+  keySet: JWTVerifyGetKey | undefined
+): Effect.Effect<
+  V1Caller | V1Refusal,
+  GlobalDatabaseFailed,
+  GlobalDatabase
+> => {
+  if (kind !== "workos_connect") {
+    return keyCaller(env, token, resource);
+  }
+  return resource === "api" &&
     keySet &&
     claimsSessionIssuer(token, env.WORKOS_CLIENT_ID)
-  ) {
-    return await authorizeSession(env, request, token, keySet);
+    ? authorizeSession(env, request, token, keySet)
+    : connectCaller(env, token, resource);
+};
+
+/** A WorkOS Connect token's caller, or its refusal. */
+const connectCaller = Effect.fnUntraced(function* (
+  env: Env,
+  token: string,
+  resource: WorkosResource
+) {
+  const checked = yield* GlobalDatabase.use((global) =>
+    global.query((db) => checkConnectToken(env, db, token, { resource }))
+  );
+  if (checked.status === "ok") {
+    return {
+      cardSource: cardSourceFor(env, checked.clientId, resource),
+      rateLimitKey: `workos:${checked.clientId}:${checked.teakUserId}`,
+      session: null,
+      teakUserId: checked.teakUserId,
+    } satisfies V1Caller;
   }
-  if (kind === "workos_connect") {
-    const checked = await runThrowingCause(
-      GlobalDatabase.layer(env.GLOBAL_DB),
-      GlobalDatabase.use((global) =>
-        global.query((db) => checkConnectToken(env, db, token, { resource }))
-      )
-    );
-    if (checked.status === "ok") {
-      return {
-        cardSource: cardSourceFor(env, checked.clientId, resource),
-        rateLimitKey: `workos:${checked.clientId}:${checked.teakUserId}`,
-        session: null,
-        teakUserId: checked.teakUserId,
-      };
-    }
-    return checked.unconfigured
-      ? refusal(500, "INTERNAL_ERROR", "Failed to authorize request")
-      : refusal(401, "UNAUTHORIZED", "Invalid or expired access token");
-  }
-  const owner = await keyOwner(env, token);
+  return checked.unconfigured
+    ? refusal(500, "INTERNAL_ERROR", "Failed to authorize request")
+    : refusal(401, "UNAUTHORIZED", "Invalid or expired access token");
+});
+
+/** An API key's caller, or its refusal. */
+const keyCaller = Effect.fnUntraced(function* (
+  env: Env,
+  token: string,
+  resource: WorkosResource
+) {
+  const owner = yield* keyOwner(token);
   if (owner.teakUserId) {
     return {
       cardSource: cardSourceFor(env, undefined, resource),
       rateLimitKey: `component:${owner.keyId}`,
       session: null,
       teakUserId: owner.teakUserId,
-    };
+    } satisfies V1Caller;
   }
   return INVALID_API_KEY();
-};
+});
+
+/** `authorizedCaller` as a Promise that rejects as D1 threw. */
+export const authorizeV1 = (
+  env: Env,
+  request: Request,
+  resource: WorkosResource = "api",
+  options: AuthorizeOptions = {}
+): Promise<V1Caller | V1Refusal> =>
+  runRejectingAsThrown(authorizedCaller(env, request, resource, options));
 
 /**
  * `cardSourceForCaller`: `mcp` on the MCP server, Teak's own OAuth clients by
