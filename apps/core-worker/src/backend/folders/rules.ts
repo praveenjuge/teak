@@ -1,3 +1,4 @@
+import type { Doc } from "@teak/api/appApi/model";
 import {
   FOLDER_ERROR_MESSAGES,
   FOLDER_RULE_RUN_UNDO_MS,
@@ -5,7 +6,6 @@ import {
   MAX_FOLDER_RULES,
   MAX_FOLDERS_PER_CARD,
 } from "@teak/shared/folders";
-import type { Doc } from "@teak/shared/model";
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
 import { buildCardSearchText } from "@teak/shared/search/searchText";
 import {

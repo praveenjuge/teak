@@ -1,6 +1,6 @@
+import type { Doc } from "@teak/api/appApi/model";
 import type { CardRunStage } from "@teak/shared/files/cardProcessing";
 import { parseFilesKeyPrefix } from "@teak/shared/files/storage";
-import type { Doc } from "@teak/shared/model";
 import {
   mergeProcessingStages,
   type ProcessingStatus,

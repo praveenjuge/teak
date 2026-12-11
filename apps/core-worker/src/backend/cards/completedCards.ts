@@ -1,5 +1,4 @@
-import type { Doc } from "@teak/shared/model";
-import type { DefaultCardDef } from "@teak/shared/onboarding/cards";
+import type { Doc } from "@teak/api/appApi/model";
 import {
   buildInitialProcessingStatus,
   type ProcessingStatus,
@@ -7,6 +6,7 @@ import {
 } from "@teak/shared/processingStatus";
 import { buildColorFacets } from "@teak/shared/utils/colorUtils";
 import { storeCardTranscript } from "../../workflows/cardProcessing/vault/textContents";
+import type { DefaultCardDef } from "../background/onboardingCards";
 import type { WriteContext } from "../writes/context";
 import { queueCardProcessing } from "../writes/outbox";
 import { insertCard, type NewCard } from "./cardWrites";

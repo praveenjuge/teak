@@ -1,4 +1,4 @@
-import type { Doc } from "@teak/shared/model";
+import type { Doc } from "@teak/api/appApi/model";
 import {
   decodePageCursor,
   lastPage,

@@ -1,5 +1,5 @@
+import type { Doc } from "@teak/api/appApi/model";
 import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/shared/highlights/constants";
-import type { Doc } from "@teak/shared/model";
 import {
   buildCardSearchText,
   CARD_SEARCH_TEXT_FIELDS,

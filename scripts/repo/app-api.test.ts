@@ -6,9 +6,9 @@ import {
   type AppApiFunctionName,
   appApiFunctionFor,
   appApiPath,
-} from "@teak/shared/appApiContract";
+} from "@teak/api/appApi/contract";
 
-// The app API (packages/shared/appApiContract.ts) serves only what Apple and
+// The app API (packages/api/src/appApi/contract.ts) serves only what Apple and
 // Android builds older than 1.1.0 call; the web and newer native builds call
 // `/v1`, so no app source in the repo may call it.
 

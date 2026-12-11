@@ -1,10 +1,10 @@
 // The text a card is embedded from and its hash (search by meaning): pure,
 // so every caller builds the same text.
 
+import type { Doc } from "@teak/api/appApi/model";
 import { ARTICLE_EMBEDDING_OPENING_CHARS } from "@teak/shared/article";
 import { cardLinkTokensToText } from "@teak/shared/cardLinks";
 import { CARD_EMBEDDING_VERSION } from "@teak/shared/files/embeddings";
-import type { Doc } from "@teak/shared/model";
 import type { WithTranscript } from "@teak/shared/types";
 import { runCrypto, sha256Hex } from "../../services/crypto";
 

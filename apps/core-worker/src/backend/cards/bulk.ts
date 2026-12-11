@@ -1,9 +1,9 @@
+import type { Doc } from "@teak/api/appApi/model";
 import type { CardChangeSource } from "@teak/shared/analytics";
 import {
   type BulkCardAction,
   MAX_BULK_CARD_IDS,
 } from "@teak/shared/bulkCardActions";
-import type { Doc } from "@teak/shared/model";
 import {
   explainInvalidCardTags,
   MAX_BULK_TAGS,

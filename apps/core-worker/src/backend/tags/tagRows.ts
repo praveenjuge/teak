@@ -1,4 +1,4 @@
-import type { Doc } from "@teak/shared/model";
+import type { Doc } from "@teak/api/appApi/model";
 import { tagKey } from "@teak/shared/tags";
 import { writeMeta } from "../vault/meta";
 import { cardSearchTags } from "../vault/schema";

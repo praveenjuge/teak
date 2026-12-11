@@ -1,5 +1,5 @@
+import type { Doc } from "@teak/api/appApi/model";
 import { TRASH_RETENTION_MS } from "@teak/shared/constants";
-import type { Doc } from "@teak/shared/model";
 import { countTrashedCards } from "../search/reads";
 import {
   cards,

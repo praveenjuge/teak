@@ -1,4 +1,4 @@
-import type { AppApiFunctionName } from "@teak/shared/appApiContract";
+import type { AppApiFunctionName } from "@teak/api/appApi/contract";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { backgroundContext } from "../background/context";
 import { dispatchSpecFor, runTask } from "../background/dispatch";

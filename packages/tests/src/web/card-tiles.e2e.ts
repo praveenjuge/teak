@@ -4,7 +4,7 @@ import { describe } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
 // Each card type's tile in the grid, on the cards every new account starts
-// with (packages/shared/onboarding/cards.ts).
+// with (apps/core-worker/src/backend/background/onboardingCards.ts).
 
 /** The tile whose card's accessible name starts with `label`. */
 const tile = (browser: Browser, label: string) =>

@@ -1,4 +1,4 @@
-import type { Id } from "@teak/shared/model";
+import type { Id } from "@teak/api/appApi/model";
 import { Data, Effect, Option, Schema } from "effect";
 import { consumeMessages, QueueVerdict } from "../boundary/queue";
 import { isVaultName, type WorkflowOriginParams } from "../protocol";

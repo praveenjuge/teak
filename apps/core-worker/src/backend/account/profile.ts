@@ -1,5 +1,5 @@
+import type { Doc } from "@teak/api/appApi/model";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
-import type { Doc } from "@teak/shared/model";
 import { isApprovedActiveSubscription } from "@teak/shared/polarPlans";
 import { workosDisplayName } from "@teak/shared/workosIds";
 import { Effect } from "effect";

@@ -17,9 +17,11 @@ const fieldsOf = (codec: TableCodec) =>
   codec.columns.map((column) => column.field).sort();
 
 describe("the table map", () => {
-  test("holds a shape only for a table it maps", () => {
-    const mapped = new Set(DOCUMENT_TABLES.map((spec) => spec.name));
-    expect(shapedTables.filter((table) => !mapped.has(table))).toEqual([]);
+  test("maps only tables with a schema", () => {
+    const mapped = DOCUMENT_TABLES.map((spec) => spec.name).filter(
+      (name) => !name.includes(":")
+    );
+    expect(mapped.filter((table) => !shaped.has(table))).toEqual([]);
   });
 
   test("puts one table in each SQL table", () => {

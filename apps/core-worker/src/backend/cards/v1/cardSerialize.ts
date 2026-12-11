@@ -1,6 +1,6 @@
+import type { Doc } from "@teak/api/appApi/model";
 import { parseCardLinkIds } from "@teak/shared/cardLinks";
 import { cardDisplayTitle, cardPreviewText } from "@teak/shared/cardTitle";
-import type { Doc } from "@teak/shared/model";
 import { isLinkPrice } from "@teak/shared/price";
 import type { CardListInclude } from "@teak/shared/publicApiContract";
 import { isCardHidden } from "@teak/shared/tags";

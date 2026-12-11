@@ -1,3 +1,4 @@
+import type { Doc, Id } from "@teak/api/appApi/model";
 import type { CardRunStage } from "@teak/shared/files/cardProcessing";
 import type { DnsResolver, PinnedFetch } from "@teak/shared/files/ssrf";
 import {
@@ -5,7 +6,6 @@ import {
   FILES_UPLOAD_MAX_BYTES,
   filesUserKeyRoot,
 } from "@teak/shared/files/storage";
-import type { Doc, Id } from "@teak/shared/model";
 import { Data, Effect } from "effect";
 import { type AiGateReader, createAiGateReader } from "../../ai/aiGate";
 import { createDohResolver } from "../../dns";

@@ -1,7 +1,7 @@
+import type { Id } from "@teak/api/appApi/model";
 import { useTranslations } from "@teak/i18n/react";
 import { parseSearchQuery } from "@teak/shared";
 import { captureEvent } from "@teak/shared/analytics";
-import type { Id } from "@teak/shared/model";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader, PageTitle } from "@/components/app-shell/PageHeader";

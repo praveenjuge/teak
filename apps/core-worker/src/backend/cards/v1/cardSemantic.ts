@@ -1,3 +1,4 @@
+import type { Doc } from "@teak/api/appApi/model";
 import { readRelevanceResult } from "@teak/shared/files/decisions";
 import {
   CARD_EMBEDDING_VERSION,
@@ -5,7 +6,6 @@ import {
   vectorNamespaceForUser,
 } from "@teak/shared/files/embeddings";
 import { parseFilesKeyPrefix } from "@teak/shared/files/storage";
-import type { Doc } from "@teak/shared/model";
 import {
   buildRelevanceCardText,
   currentRelevanceScores,

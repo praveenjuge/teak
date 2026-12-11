@@ -1,5 +1,5 @@
+import type { Doc } from "@teak/api/appApi/model";
 import { CARD_EMBEDDING_VERSION } from "@teak/shared/files/embeddings";
-import type { Doc } from "@teak/shared/model";
 import {
   type RelevanceScore,
   relevanceSearchKey,

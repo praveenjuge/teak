@@ -1,5 +1,5 @@
+import type { Doc } from "@teak/api/appApi/model";
 import type { CardType } from "@teak/shared/constants";
-import type { Doc } from "@teak/shared/model";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import { clampPublicApiLimit } from "@teak/shared/publicApiLimits";
 import {

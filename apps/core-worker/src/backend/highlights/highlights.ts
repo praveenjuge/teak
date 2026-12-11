@@ -1,3 +1,4 @@
+import type { Doc } from "@teak/api/appApi/model";
 import {
   type HighlightSpan,
   spansOverlap,
@@ -14,7 +15,6 @@ import {
   NOTE_TOO_LONG_MESSAGE,
   QUOTE_TOO_LONG_MESSAGE,
 } from "@teak/shared/highlights/constants";
-import type { Doc } from "@teak/shared/model";
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import { patchCard } from "../cards/cardWrites";
 import { onCardChanged } from "../cards/onCardChanged";

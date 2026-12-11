@@ -1,10 +1,10 @@
+import type { Doc } from "@teak/api/appApi/model";
 import { MULTIPART_UPLOAD_THRESHOLD } from "@teak/shared/constants";
 import {
   buildCardObjectKey,
   FILES_PENDING_CARD_SEGMENT,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
-import type { Doc } from "@teak/shared/model";
 import { Effect, Schema } from "effect";
 import { randomUuid } from "../../services/crypto";
 import { type AccountWrites, accountWrite } from "../account/context";

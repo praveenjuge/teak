@@ -10,7 +10,7 @@ import { type TableCodec, tableCodec } from "./codec";
 type TableName = string;
 
 // Where each table of a user's documents lives, a vault or D1, and why, and
-// the codec that stores its rows (`codecFor`). test/tableShapes.json holds
+// the codec that stores its rows (`codecFor`). TABLES in @teak/api holds
 // each table's document shape, and `tables.test.ts` checks every one here
 // against it.
 

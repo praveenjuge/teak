@@ -1,14 +1,13 @@
 import { describe, expect, it, test } from "bun:test";
-import type { Doc, TableName } from "../model";
 import {
   applyQuoteDisplayFormatting,
   normalizeQuoteContent,
 } from "../quoteFormatting";
 
-const testDoc = <T extends TableName>(
-  _table: T,
-  fields: Partial<Doc<T>>
-): Doc<T> => fields as Doc<T>;
+const testDoc = (
+  _table: "cards",
+  fields: { content?: string; type: string; [field: string]: unknown }
+) => fields;
 
 describe("applyQuoteDisplayFormatting", () => {
   describe("applyQuoteDisplayFormatting", () => {

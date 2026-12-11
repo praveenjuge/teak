@@ -1,3 +1,4 @@
+import type { Doc } from "@teak/api/appApi/model";
 import {
   type ARTICLE_FAILURE_REASONS,
   ARTICLE_IMAGE_ROLE,
@@ -10,7 +11,6 @@ import {
   readingMinutes,
 } from "@teak/shared/article";
 import { searchPrefix } from "@teak/shared/documentText";
-import type { Doc } from "@teak/shared/model";
 import {
   mergeProcessingStages,
   stageCompleted,

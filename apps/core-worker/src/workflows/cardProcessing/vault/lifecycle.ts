@@ -1,5 +1,5 @@
+import type { Doc } from "@teak/api/appApi/model";
 import { cardTypeStages } from "@teak/shared/files/cardProcessing";
-import type { Doc } from "@teak/shared/model";
 import { pageArchiveSkipReason } from "@teak/shared/pageArchive";
 import {
   buildInitialProcessingStatus,

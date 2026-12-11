@@ -1,6 +1,6 @@
-import type { CardType } from "../constants";
-import type { Doc } from "../model";
-import { AUDIO_TRANSCRIPT, AUDIO_WAVEFORM } from "./processed";
+import type { Doc } from "@teak/api/appApi/model";
+import type { CardType } from "@teak/shared/constants";
+import { AUDIO_TRANSCRIPT, AUDIO_WAVEFORM } from "./onboardingProcessed";
 
 // The getting-started cards a new account gets, and how the files some of
 // them carry are stored. The backend adds them

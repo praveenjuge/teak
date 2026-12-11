@@ -1,4 +1,4 @@
-import type { Doc } from "@teak/shared/model";
+import type { Doc } from "@teak/api/appApi/model";
 import { CARD_CONTENT_KINDS } from "@teak/shared/publicApiContract";
 import { PUBLIC_API_MAX_LIMIT } from "@teak/shared/publicApiLimits";
 import { applyQuoteFormattingToList } from "@teak/shared/quoteFormatting";

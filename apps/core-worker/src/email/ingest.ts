@@ -1,3 +1,4 @@
+import type { Doc } from "@teak/api/appApi/model";
 import type { EmailAttachmentSkipReason } from "@teak/shared/analytics";
 import { CARD_ERROR_CODES } from "@teak/shared/constants";
 import { inferFileFormat } from "@teak/shared/fileFormats";
@@ -5,7 +6,6 @@ import {
   type InboundEmail,
   inboundMessageKey,
 } from "@teak/shared/inboundEmail";
-import type { Doc } from "@teak/shared/model";
 import { normalizeIdentityEmail } from "@teak/shared/workosIds";
 import { Effect } from "effect";
 import { thrownBy } from "../backend/background/causeMessage";

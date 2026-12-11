@@ -1,5 +1,5 @@
+import type { Doc } from "@teak/api/appApi/model";
 import type { FilesImageRendition } from "@teak/shared/files/images";
-import type { Doc } from "@teak/shared/model";
 import { applyQuoteFormattingToList } from "@teak/shared/quoteFormatting";
 import { Effect } from "effect";
 import type { ReadContext, ReadEnv } from "../reads/context";

@@ -1,8 +1,8 @@
+import type { Doc } from "@teak/api/appApi/model";
 import {
   SIGNUP_PLATFORMS,
   signupMethodFromWorkos,
 } from "@teak/shared/analytics";
-import type { Doc } from "@teak/shared/model";
 import {
   isStorableEmail,
   normalizeIdentityEmail,

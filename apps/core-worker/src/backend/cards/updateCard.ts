@@ -1,3 +1,4 @@
+import type { Doc } from "@teak/api/appApi/model";
 import type { CardChangeSource } from "@teak/shared/analytics";
 import { parseCardTitle } from "@teak/shared/cardTitle";
 import { CARD_ERROR_CODES, CARD_ERROR_MESSAGES } from "@teak/shared/constants";
@@ -5,7 +6,6 @@ import {
   MarkdownContentError,
   validateMarkdownContent,
 } from "@teak/shared/markdown";
-import type { Doc } from "@teak/shared/model";
 import {
   buildInitialProcessingStatus,
   type ProcessingStatus,

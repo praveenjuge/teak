@@ -1,3 +1,8 @@
+import {
+  fromWireJson,
+  toWireJson,
+  type Value,
+} from "@teak/api/appApi/wireValue";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import {
   archivedRawSummary,
@@ -5,7 +10,6 @@ import {
   type RawMetadataKind,
   serializeArchivableRaw,
 } from "@teak/shared/storage/rawMetadataJson";
-import { fromWireJson, toWireJson, type Value } from "@teak/shared/wireValue";
 import { Cause, Data, Effect } from "effect";
 import { errorMessage } from "../../errors";
 import { sha256Hex } from "../../services/crypto";

@@ -1,6 +1,6 @@
+import type { Doc } from "@teak/api/appApi/model";
 import type { CardType } from "@teak/shared/constants";
 import { SEARCH_PREFIX_MAX_BYTES } from "@teak/shared/documentText";
-import type { Doc } from "@teak/shared/model";
 import type { SearchQuickCommand } from "@teak/shared/search/constants";
 import {
   expressionFolderNames,

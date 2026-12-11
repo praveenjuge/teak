@@ -1,8 +1,8 @@
-import { buildPublicApiOpenApi } from "@teak/api/openapi/document";
 import {
   APP_API_FUNCTIONS,
   appApiFunctionFor,
-} from "@teak/shared/appApiContract";
+} from "@teak/api/appApi/contract";
+import { buildPublicApiOpenApi } from "@teak/api/openapi/document";
 import { matchPublicApiOperation } from "@teak/shared/publicApiContract";
 import { Effect } from "effect";
 import { Hono } from "hono";

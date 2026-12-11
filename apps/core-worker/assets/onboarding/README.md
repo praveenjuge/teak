@@ -1,6 +1,6 @@
 # Getting-started files
 
-New accounts get one card of each type (`ONBOARDING_CARDS` in `packages/shared/onboarding/cards.ts`). The backend (`apps/core-worker/src/backend/background/onboarding.ts`) asks the Worker's file ops to store every file below in the new account at once (the `store-onboarding-files` op, `apps/core-worker/src/storage/onboardingFiles.ts`), then writes all the cards already processed, so sign-up runs no AI or rendering work and the grid never reflows.
+New accounts get one card of each type (`ONBOARDING_CARDS` in `apps/core-worker/src/backend/background/onboardingCards.ts`). The backend (`apps/core-worker/src/backend/background/onboarding.ts`) asks the Worker's file ops to store every file below in the new account at once (the `store-onboarding-files` op, `apps/core-worker/src/storage/onboardingFiles.ts`), then writes all the cards already processed, so sign-up runs no AI or rendering work and the grid never reflows.
 
 The files ship as Worker [static assets](https://developers.cloudflare.com/workers/static-assets/) (`assets` in `apps/core-worker/wrangler.jsonc`, read through `env.ASSETS`), never served at a public path. `.assetsignore` keeps this README and the cheat sheet's HTML out of the upload. Every file a card names must exist here.
 
@@ -17,7 +17,7 @@ The voice memo's transcript must keep the word "serif", which its card's note as
 
 ## Processed output
 
-The cards carry what Teak's pipeline made of the originals (`packages/shared/onboarding/processed.ts`: dimensions, duration, waveform, transcript, colors, AI summaries and tags) and these derivatives:
+The cards carry what Teak's pipeline made of the originals (`apps/core-worker/src/backend/background/onboardingProcessed.ts`: dimensions, duration, waveform, transcript, colors, AI summaries and tags) and these derivatives:
 
 | File | Card field |
 | --- | --- |
