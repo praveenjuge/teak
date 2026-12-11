@@ -134,7 +134,6 @@ const commands = ():
 };
 
 const STACK_OWNERS = [
-  "scripts/dev/dev-main.ts",
   "scripts/dev/dev.ts",
   "scripts/dev/local-stack/run.ts",
   // The e2e suite runs the stack in its own process.

@@ -27,6 +27,10 @@ Split any insight by `$lib`.
 
 Clients send the release as `$app_version` (web adds `commit_sha`); the backend's events carry neither. Web source maps upload as `teak-web` `<version>+<commit>` (`apps/web/scripts/posthog-sourcemaps.ts`) and are then deleted. Server-side batches send `$geoip_disable: true`, except the extension's.
 
+## Traces
+
+Effect spans go to PostHog tracing (beta, OTLP `https://us.i.posthog.com/i/v1/traces`, `Authorization: Bearer <project token>`). Apps load `traceExport` from `@teak/api/tracing` and post to the Core Worker's `POST /api/otlp/v1/traces` (`apps/core-worker/src/backend/tracing/otlpProxy.ts`), which adds the token, so no client holds it. Their `/v1` calls carry a `traceparent`; a sampled one makes the Core Worker export that request's spans in the same trace (`src/services/clientTraces.ts`), other requests stay on Workers custom spans only. Spans keep only allow-listed attributes (`isExportableAttribute`): never URLs, queries, search text or card content. Resource `service.name` tells surfaces apart (`teak-core-worker` for the Worker).
+
 ## Event catalog
 
 `packages/shared/analytics.ts` holds every event and its typed properties; add events there first. Rules:

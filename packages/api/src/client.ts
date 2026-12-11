@@ -21,6 +21,7 @@ import {
   V1Session,
 } from "./httpApi";
 import { explainFirstIssue } from "./issues";
+import { V1TracePropagation } from "./tracePropagation";
 
 // A typed `/v1` client made from `TeakApi` with `HttpApiClient`: the web
 // app, the SDK and the CLI send every call through it. The contract builds
@@ -261,9 +262,12 @@ export const makeV1Client = (options: {
             : error
         ),
         Effect.flatMap((response) => readAnswer(id, response)),
-        // No trace headers: a browser would have to ask the API's CORS
-        // rules for them first, and the API takes none.
-        Effect.provideService(HttpClient.TracerPropagationEnabled, false)
+        // Trace headers only where the app exports its traces
+        // (`traceExport` in ./tracing.ts); the API's CORS rules take them.
+        Effect.provideServiceEffect(
+          HttpClient.TracerPropagationEnabled,
+          Effect.service(V1TracePropagation)
+        )
       );
     };
     return { call } as unknown as V1Client;

@@ -14,6 +14,11 @@ import { GlobalDatabase, Vaults } from "../../services";
 import { bootstrapAnswer, isBootstrapFunction } from "../auth/bootstrap";
 import type { WorkosSession } from "../auth/workosSession";
 import type { Env } from "../env";
+import {
+  forwardTraces,
+  OTLP_TRACES_PATH,
+  otlpCorsHeaders,
+} from "../tracing/otlpProxy";
 import { servesAppWrite } from "../writes/app";
 import { appAnswer, appApiHeaders } from "./appApi";
 import type { SessionCaller } from "./context";
@@ -67,6 +72,16 @@ export const readRoutes = (keySet: (env: Env) => JWTVerifyGetKey) => {
   routes.options(
     "/v1/*",
     () => new Response(null, { status: 204, headers: gatewayHeaders() })
+  );
+
+  // The apps' trace spans, passed on to PostHog (`tracing/otlpProxy.ts`).
+  routes.options(
+    OTLP_TRACES_PATH,
+    () => new Response(null, { status: 204, headers: otlpCorsHeaders() })
+  );
+  routes.post(
+    OTLP_TRACES_PATH,
+    handle<ReadEnv>((c) => forwardTraces(c.req.raw))
   );
 
   // The public API's OpenAPI document, listing this origin as its

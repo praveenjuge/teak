@@ -2,6 +2,7 @@ import { Data, Effect } from "effect";
 import type { Context, Env as HonoEnv, MiddlewareHandler, Next } from "hono";
 import { routePath } from "hono/route";
 import type { Bindings, BindingsEnv, TeakConfig } from "../services";
+import { inClientTrace } from "../services/clientTraces";
 import { type Invocation, runEntryPoint } from "./entry";
 
 // A Hono route's boundary. A route is an Effect from its context to a
@@ -53,17 +54,26 @@ const invocationCtx = (c: Context): Invocation["ctx"] => {
 const runRoute = <A, E>(
   c: Context,
   effect: Effect.Effect<A, E, Bindings | TeakConfig>
-): Promise<A> =>
-  runEntryPoint(
-    { ctx: invocationCtx(c), env: c.env as BindingsEnv },
+): Promise<A> => {
+  const ctx = invocationCtx(c);
+  return runEntryPoint(
+    { ctx, env: c.env as BindingsEnv },
     effect.pipe(
       Effect.annotateLogs({
         "http.method": c.req.method,
         "http.route": routePath(c),
       }),
-      Effect.withSpan(`${c.req.method} ${routePath(c)}`)
+      Effect.withSpan(`${c.req.method} ${routePath(c)}`, {
+        attributes: {
+          "http.request.method": c.req.method,
+          "http.route": routePath(c),
+        },
+        kind: "server",
+      }),
+      inClientTrace(c.req.raw.headers, (promise) => ctx.waitUntil(promise))
     )
   );
+};
 
 const answered = <E>(
   effect: Effect.Effect<Response, E | HttpAnswer, Bindings | TeakConfig>

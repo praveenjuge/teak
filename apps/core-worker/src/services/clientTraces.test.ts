@@ -1,0 +1,213 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { Effect, Option } from "effect";
+import { Hono } from "hono";
+import {
+  forwardTraces,
+  OTLP_MAX_BODY_BYTES,
+  OTLP_TRACES_PATH,
+} from "../backend/tracing/otlpProxy";
+import { handle, type RouteEnv } from "../boundary/route";
+import { POSTHOG_TRACES_URL, sampledParent } from "./clientTraces";
+
+const TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
+const PARENT_ID = "00f067aa0ba902b7";
+
+const originalFetch = globalThis.fetch;
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
+
+interface Sent {
+  body: string;
+  headers: Headers;
+  url: string;
+}
+
+const captureFetch = (status = 200) => {
+  const sent: Sent[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    sent.push({
+      body: await request.text(),
+      headers: request.headers,
+      url: request.url,
+    });
+    return new Response("{}", {
+      status,
+      headers: { "content-type": "application/json" },
+    });
+  }) as typeof fetch;
+  return sent;
+};
+
+const invocation = () => {
+  const pending: Promise<unknown>[] = [];
+  return {
+    ctx: {
+      waitUntil: (promise: Promise<unknown>) => {
+        pending.push(promise);
+      },
+      passThroughOnException: () => undefined,
+      props: {},
+    },
+    settled: () => Promise.all(pending),
+  };
+};
+
+const app = new Hono<RouteEnv>()
+  .get(
+    "/cards/:id",
+    handle(() =>
+      Effect.succeed(new Response("ok")).pipe(
+        Effect.withSpan("vault.read", {
+          attributes: { "teak.operation": "getCard", "url.full": "secret" },
+        })
+      )
+    )
+  )
+  .post(
+    OTLP_TRACES_PATH,
+    handle((c) => forwardTraces(c.req.raw))
+  );
+
+const env = (token?: string) =>
+  (token ? { POSTHOG_PROJECT_TOKEN: token } : {}) as never;
+
+const traceparent = (flags: "00" | "01") =>
+  `00-${TRACE_ID}-${PARENT_ID}-${flags}`;
+
+const exportedSpans = (sent: Sent[]) =>
+  sent
+    .filter((request) => request.url === POSTHOG_TRACES_URL)
+    .flatMap(
+      (request) =>
+        (
+          JSON.parse(request.body) as {
+            resourceSpans: {
+              scopeSpans: {
+                spans: {
+                  attributes: { key: string }[];
+                  name: string;
+                  parentSpanId: string;
+                  traceId: string;
+                }[];
+              }[];
+            }[];
+          }
+        ).resourceSpans
+    )
+    .flatMap((resource) => resource.scopeSpans)
+    .flatMap((scope) => scope.spans);
+
+describe("sampledParent", () => {
+  test("reads a sampled traceparent and ignores an unsampled one", () => {
+    const sampled = sampledParent(
+      new Headers({ traceparent: traceparent("01") })
+    );
+    expect(Option.getOrThrow(sampled).traceId).toBe(TRACE_ID);
+    expect(
+      Option.isNone(
+        sampledParent(new Headers({ traceparent: traceparent("00") }))
+      )
+    ).toBe(true);
+    expect(Option.isNone(sampledParent(new Headers()))).toBe(true);
+  });
+});
+
+describe("a route in an app's sampled trace", () => {
+  test("exports its spans to PostHog in the app's trace, allow-listed", async () => {
+    const sent = captureFetch();
+    const { ctx, settled } = invocation();
+    const response = await app.request(
+      "/cards/c1",
+      { headers: { traceparent: traceparent("01") } },
+      env("phc_test"),
+      ctx
+    );
+    expect(await response.text()).toBe("ok");
+    await settled();
+    const posted = sent.filter((r) => r.url === POSTHOG_TRACES_URL);
+    expect(posted).toHaveLength(1);
+    expect(posted[0]?.headers.get("authorization")).toBe("Bearer phc_test");
+    const spans = exportedSpans(sent);
+    expect(spans.map((span) => span.name).sort()).toEqual([
+      "GET /cards/:id",
+      "vault.read",
+    ]);
+    expect(spans.every((span) => span.traceId === TRACE_ID)).toBe(true);
+    const route = spans.find((span) => span.name === "GET /cards/:id");
+    expect(route?.parentSpanId).toBe(PARENT_ID);
+    const keys = spans.flatMap((span) => span.attributes.map((a) => a.key));
+    expect(keys).toContain("teak.operation");
+    expect(keys).toContain("http.route");
+    expect(keys).not.toContain("url.full");
+  });
+
+  test("exports nothing when the app didn't sample, or there's no token", async () => {
+    const sent = captureFetch();
+    for (const [headers, token] of [
+      [{ traceparent: traceparent("00") }, "phc_test"],
+      [{}, "phc_test"],
+      [{ traceparent: traceparent("01") }, undefined],
+    ] as const) {
+      const { ctx, settled } = invocation();
+      const response = await app.request(
+        "/cards/c1",
+        { headers },
+        env(token),
+        ctx
+      );
+      expect(response.status).toBe(200);
+      await settled();
+    }
+    expect(sent.filter((r) => r.url === POSTHOG_TRACES_URL)).toHaveLength(0);
+  });
+});
+
+describe("the OTLP proxy", () => {
+  const post = (body: BodyInit, contentType: string, token?: string) => {
+    const { ctx, settled } = invocation();
+    return app
+      .request(
+        OTLP_TRACES_PATH,
+        { method: "POST", body, headers: { "content-type": contentType } },
+        env(token),
+        ctx
+      )
+      .then(async (response) => {
+        await settled();
+        return response;
+      });
+  };
+
+  test("passes OTLP JSON on to PostHog with the token", async () => {
+    const sent = captureFetch();
+    const response = await post(
+      '{"resourceSpans":[]}',
+      "application/json",
+      "phc_test"
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("access-control-allow-origin")).toBe("*");
+    const posted = sent.filter((r) => r.url === POSTHOG_TRACES_URL);
+    expect(posted).toHaveLength(1);
+    expect(posted[0]?.body).toBe('{"resourceSpans":[]}');
+    expect(posted[0]?.headers.get("authorization")).toBe("Bearer phc_test");
+  });
+
+  test("refuses other bodies and big ones, and drops spans without a token", async () => {
+    const sent = captureFetch();
+    expect((await post("x", "text/plain", "phc_test")).status).toBe(415);
+    expect(
+      (
+        await post(
+          new Uint8Array(OTLP_MAX_BODY_BYTES + 1),
+          "application/x-protobuf",
+          "phc_test"
+        )
+      ).status
+    ).toBe(413);
+    expect((await post("{}", "application/json")).status).toBe(204);
+    expect(sent.filter((r) => r.url === POSTHOG_TRACES_URL)).toHaveLength(0);
+  });
+});

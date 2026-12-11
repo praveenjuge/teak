@@ -39,12 +39,12 @@ describe("stack liveness", () => {
     expect(isStackRunning(state(process.pid))).toBe(false);
   });
 
-  test("bun run dev's stack runs as scripts/dev/dev-main.ts", () => {
+  test("bun run dev's stack runs as scripts/dev/dev.ts", () => {
     const owner = Bun.spawn([
       process.execPath,
       "-e",
       "setTimeout(() => {}, 30_000)",
-      "/repo/scripts/dev/dev-main.ts",
+      "/repo/scripts/dev/dev.ts",
     ]);
     try {
       expect(isStackRunning(state(owner.pid))).toBe(true);
@@ -104,7 +104,7 @@ describe("currentStack", () => {
       process.execPath,
       "-e",
       "setTimeout(() => {}, 30_000)",
-      "/repo/scripts/dev/dev-main.ts",
+      "/repo/scripts/dev/dev.ts",
     ]);
     try {
       const starting = { ...state(owner.pid), ready: false };
