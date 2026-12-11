@@ -1,9 +1,17 @@
-import { spawnSync } from "node:child_process";
-import fs from "node:fs";
-import process from "node:process";
-import { fileURLToPath } from "node:url";
-
+import {
+  Console,
+  Context,
+  Data,
+  Effect,
+  FileSystem,
+  Layer,
+  Schema,
+} from "effect";
+import { ChildProcessSpawner } from "effect/process";
+import { runCommand } from "../dev/proc.ts";
+import { runScript, ScriptFailure } from "../lib/runtime.ts";
 import { type AscResource, rejectedStates } from "./apple-release-proof.ts";
+import { attempt, pollUntil } from "./release-cli.ts";
 import { parseVersion } from "./release-version.ts";
 
 /** What `asc ... --output json` prints for the commands this script runs. */
@@ -12,7 +20,72 @@ export interface AscReply {
   state?: string;
 }
 
-export type AscCommand = (args: string[]) => AscReply;
+/** An `asc` run that failed, or a wait on App Store Connect that ran out. */
+export class AscFailed extends Data.TaggedError("AscFailed")<{
+  readonly message: string;
+}> {}
+
+/**
+ * asc prints JSON:API documents; this script reads only the fields
+ * `AscReply` names, so any JSON object is accepted and read through it.
+ */
+const AscJson = Schema.fromJsonString(
+  Schema.Record(Schema.String, Schema.Unknown)
+);
+
+/** The App Store Connect CLI. */
+export class Asc extends Context.Service<
+  Asc,
+  { readonly run: (args: string[]) => Effect.Effect<AscReply, AscFailed> }
+>()("@teak/scripts/release/Asc") {
+  /** `asc` on PATH, asked for JSON. */
+  static readonly layer = Layer.effect(
+    Asc,
+    Effect.gen(function* () {
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const run = Effect.fnUntraced(function* (args: string[]) {
+        const result = yield* runCommand(["asc", ...args, "--output", "json"], {
+          timeoutMs: 5 * 60_000,
+        }).pipe(
+          Effect.provideService(
+            ChildProcessSpawner.ChildProcessSpawner,
+            spawner
+          ),
+          Effect.mapError(
+            (error) =>
+              new AscFailed({
+                message: `asc ${args.join(" ")} failed: ${error.message}`,
+              })
+          )
+        );
+        if (result.exitCode !== 0) {
+          return yield* new AscFailed({
+            message: `asc ${args.join(" ")} failed: ${(result.stderr || result.stdout).trim()}`,
+          });
+        }
+        if (!result.stdout.trim()) {
+          return {};
+        }
+        const reply = yield* Schema.decodeUnknownEffect(AscJson)(
+          result.stdout
+        ).pipe(
+          Effect.mapError(
+            (error) =>
+              new AscFailed({
+                message: `asc ${args.join(" ")} printed unexpected JSON: ${error.message}`,
+              })
+          )
+        );
+        return reply as AscReply;
+      });
+      return { run };
+    })
+  );
+}
+
+const asc = Effect.fnUntraced(function* (args: string[]) {
+  return yield* (yield* Asc).run(args);
+});
 
 interface ReviewVersion {
   id: string;
@@ -177,84 +250,66 @@ export function planLatestReviewVersion(
   };
 }
 
-function runAsc(args: string[]): AscReply {
-  const result = spawnSync("asc", [...args, "--output", "json"], {
-    encoding: "utf8",
-    maxBuffer: 10 * 1024 * 1024,
-  });
-  if (result.error) {
-    throw result.error;
-  }
-  if (result.status !== 0) {
-    throw new Error(
-      `asc ${args.join(" ")} failed: ${(result.stderr || result.stdout).trim()}`
-    );
-  }
-  return result.stdout.trim() ? JSON.parse(result.stdout) : {};
-}
+/** Not there yet; asked again in 15 seconds, for up to 10 minutes. */
+class NotYet extends Data.TaggedError("NotYet") {}
 
-const wait = (milliseconds: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
-
-async function waitForCancellation(
-  versionId: string,
-  runCommand: AscCommand,
-  waitCommand: (milliseconds: number) => Promise<void>
-) {
-  const deadline = Date.now() + 10 * 60 * 1000;
-  while (Date.now() < deadline) {
-    const version = runCommand(["versions", "view", "--version-id", versionId]);
-    if (cancellationReadyStates.has(version.state ?? "")) {
-      return version;
+const waitUntil = <A>(
+  check: Effect.Effect<A | undefined, AscFailed, Asc>,
+  timedOut: string
+) =>
+  pollUntil(
+    () =>
+      Effect.flatMap(check, (value) =>
+        value === undefined ? Effect.fail(new NotYet()) : Effect.succeed(value)
+      ),
+    {
+      interval: "15 seconds",
+      timeout: "10 minutes",
+      retryOn: (error) => error._tag === "NotYet",
     }
-    await waitCommand(15_000);
-  }
-  throw new Error(
+  ).pipe(
+    Effect.catchTag("NotYet", () =>
+      Effect.fail(new AscFailed({ message: timedOut }))
+    )
+  );
+
+const waitForCancellation = (versionId: string) =>
+  waitUntil(
+    asc(["versions", "view", "--version-id", versionId]).pipe(
+      Effect.map((version) =>
+        cancellationReadyStates.has(version.state ?? "") ? version : undefined
+      )
+    ),
     `Timed out waiting for App Store version ${versionId} cancellation.`
   );
-}
 
 function reviewSubmissionState(response: AscReply) {
   return row(response)?.attributes?.state ?? response.state ?? "";
 }
 
-interface AscRun {
-  runCommand: AscCommand;
-  waitCommand: (milliseconds: number) => Promise<void>;
-}
-
-async function waitForReviewSubmissionCompletion({
-  runCommand,
-  submissionId,
-  waitCommand,
-}: AscRun & { submissionId: string }) {
-  const deadline = Date.now() + 10 * 60 * 1000;
-  while (Date.now() < deadline) {
-    const submission = runCommand([
-      "review",
-      "submissions-get",
-      "--id",
-      submissionId,
-    ]);
-    if (reviewSubmissionState(submission) === "COMPLETE") {
-      return;
-    }
-    await waitCommand(15_000);
-  }
-  throw new Error(
+const waitForReviewSubmissionCompletion = (submissionId: string) =>
+  waitUntil(
+    asc(["review", "submissions-get", "--id", submissionId]).pipe(
+      Effect.map((submission) =>
+        reviewSubmissionState(submission) === "COMPLETE" ? true : undefined
+      )
+    ),
     `Timed out waiting for App Review submission ${submissionId} to complete.`
   );
-}
 
-async function removeRejectedVersionFromReview({
+const refuse = (message: string) => Effect.fail(new AscFailed({ message }));
+
+const removeRejectedVersionFromReview = Effect.fnUntraced(function* ({
   appId,
   platform,
-  runCommand,
   versionId,
-  waitCommand,
-}: AscRun & { appId: string; platform: string; versionId: string }) {
+}: {
+  appId: string;
+  platform: string;
+  versionId: string;
+}) {
   const submissions = rows(
-    runCommand([
+    yield* asc([
       "review",
       "submissions-list",
       "--app",
@@ -269,7 +324,7 @@ async function removeRejectedVersionFromReview({
     ])
   );
   if (!submissions) {
-    throw new Error("Expected unresolved App Review submissions data.");
+    return yield* refuse("Expected unresolved App Review submissions data.");
   }
   if (submissions.length === 0) {
     return;
@@ -279,7 +334,7 @@ async function removeRejectedVersionFromReview({
   const matchingSubmissions: string[] = [];
   for (const submission of submissions) {
     if (typeof submission.id !== "string") {
-      throw new Error(
+      return yield* refuse(
         "Every unresolved App Review submission must have an id."
       );
     }
@@ -289,7 +344,7 @@ async function removeRejectedVersionFromReview({
       matchingSubmissions.push(submission.id);
     }
     const items = rows(
-      runCommand([
+      yield* asc([
         "review",
         "items",
         "list",
@@ -303,7 +358,7 @@ async function removeRejectedVersionFromReview({
       ])
     );
     if (!items) {
-      throw new Error("Expected App Review submission items data.");
+      return yield* refuse("Expected App Review submission items data.");
     }
     for (const item of items) {
       if (item.relationships?.appStoreVersion?.data?.id === versionId) {
@@ -315,11 +370,9 @@ async function removeRejectedVersionFromReview({
     matches.length === 0 &&
     (matchingSubmissions.length === 1 || submissions.length === 1)
   ) {
-    await waitForReviewSubmissionCompletion({
-      runCommand,
-      submissionId: matchingSubmissions[0] ?? submissions[0].id ?? "",
-      waitCommand,
-    });
+    yield* waitForReviewSubmissionCompletion(
+      matchingSubmissions[0] ?? submissions[0].id ?? ""
+    );
     return;
   }
   if (
@@ -327,13 +380,13 @@ async function removeRejectedVersionFromReview({
     typeof matches[0].itemId !== "string" ||
     matches[0].itemId === ""
   ) {
-    throw new Error(
+    return yield* refuse(
       `Expected exactly one rejected App Review item for version ${versionId}.`
     );
   }
 
   const match = matches[0];
-  runCommand([
+  yield* asc([
     "review",
     "items",
     "update",
@@ -343,13 +396,8 @@ async function removeRejectedVersionFromReview({
     "true",
     "--confirm",
   ]);
-
-  await waitForReviewSubmissionCompletion({
-    runCommand,
-    submissionId: match.submissionId,
-    waitCommand,
-  });
-}
+  yield* waitForReviewSubmissionCompletion(match.submissionId);
+});
 
 function mutationForState(
   state: string,
@@ -367,143 +415,167 @@ function mutationForState(
   throw new Error(`Refusing to mutate App Store version in state: ${state}`);
 }
 
-export async function applyLatestReviewVersion({
-  appId,
-  dryRun,
-  platform,
-  response,
-  runCommand = runAsc,
-  targetVersion,
-  waitCommand = wait,
-}: Partial<AscRun> & {
-  appId: string;
-  dryRun: boolean;
-  platform: string;
-  response: AscReply;
-  targetVersion: string;
-}) {
-  const plan = planLatestReviewVersion(response, targetVersion);
-  if (plan.targetId) {
-    mutationForState(plan.targetState, plan.removeSuperseded);
-  }
-  if (dryRun) {
-    return { ...plan, mutate: false };
-  }
+const mutation = (state: string, allowCancelledDeveloperRejection: boolean) =>
+  Effect.try({
+    try: () => mutationForState(state, allowCancelledDeveloperRejection),
+    catch: (error) => new AscFailed({ message: (error as Error).message }),
+  });
 
-  if (plan.cancelSuperseded) {
-    runCommand([
-      "submit",
-      "cancel",
-      "--version-id",
-      plan.supersededId,
-      "--app",
-      appId,
-      "--confirm",
-    ]);
-    await waitForCancellation(plan.supersededId, runCommand, waitCommand);
-  }
-  if (plan.removeSuperseded) {
-    await removeRejectedVersionFromReview({
-      appId,
-      platform,
-      runCommand,
-      versionId: plan.supersededId,
-      waitCommand,
-    });
-  }
+const plan = (response: AscReply, targetVersion: string) =>
+  Effect.try({
+    try: () => planLatestReviewVersion(response, targetVersion),
+    catch: (error) => new AscFailed({ message: (error as Error).message }),
+  });
 
-  let targetId = plan.targetId;
-  let targetState = plan.targetState;
-  if (targetId && plan.removeSuperseded) {
-    const target = runCommand(["versions", "view", "--version-id", targetId]);
-    targetState =
-      target.state ?? row(target)?.attributes?.appVersionState ?? targetState;
-  }
-  if (plan.promoteSuperseded) {
-    runCommand([
-      "versions",
-      "update",
-      "--version-id",
-      plan.supersededId,
-      "--version",
-      targetVersion,
-      "--release-type",
-      "AFTER_APPROVAL",
-    ]);
-    const exact = rows(
-      runCommand([
-        "versions",
-        "list",
+/**
+ * Makes `targetVersion` the one App Store version in review: cancels or
+ * removes a superseded one, or promotes it to the target. A dry run only plans.
+ */
+export const applyLatestReviewVersion = Effect.fn("applyLatestReviewVersion")(
+  function* ({
+    appId,
+    dryRun,
+    platform,
+    response,
+    targetVersion,
+  }: {
+    appId: string;
+    dryRun: boolean;
+    platform: string;
+    response: AscReply;
+    targetVersion: string;
+  }) {
+    const planned = yield* plan(response, targetVersion);
+    if (planned.targetId) {
+      yield* mutation(planned.targetState, planned.removeSuperseded);
+    }
+    if (dryRun) {
+      return { ...planned, mutate: false };
+    }
+
+    if (planned.cancelSuperseded) {
+      yield* asc([
+        "submit",
+        "cancel",
+        "--version-id",
+        planned.supersededId,
         "--app",
         appId,
-        "--platform",
+        "--confirm",
+      ]);
+      yield* waitForCancellation(planned.supersededId);
+    }
+    if (planned.removeSuperseded) {
+      yield* removeRejectedVersionFromReview({
+        appId,
         platform,
+        versionId: planned.supersededId,
+      });
+    }
+
+    let targetId = planned.targetId;
+    let targetState = planned.targetState;
+    if (targetId && planned.removeSuperseded) {
+      const target = yield* asc(["versions", "view", "--version-id", targetId]);
+      targetState =
+        target.state ?? row(target)?.attributes?.appVersionState ?? targetState;
+    }
+    if (planned.promoteSuperseded) {
+      yield* asc([
+        "versions",
+        "update",
+        "--version-id",
+        planned.supersededId,
         "--version",
         targetVersion,
-        "--limit",
-        "2",
-      ])
-    );
-    if (exact?.length !== 1 || exact[0].id !== plan.supersededId) {
-      throw new Error(
-        `App Store did not promote exactly one version to ${targetVersion}.`
+        "--release-type",
+        "AFTER_APPROVAL",
+      ]);
+      const exact = rows(
+        yield* asc([
+          "versions",
+          "list",
+          "--app",
+          appId,
+          "--platform",
+          platform,
+          "--version",
+          targetVersion,
+          "--limit",
+          "2",
+        ])
       );
+      if (exact?.length !== 1 || exact[0].id !== planned.supersededId) {
+        return yield* refuse(
+          `App Store did not promote exactly one version to ${targetVersion}.`
+        );
+      }
+      targetId = exact[0].id;
+      targetState =
+        exact[0].attributes?.appVersionState ??
+        exact[0].attributes?.appStoreState ??
+        "";
     }
-    targetId = exact[0].id;
-    targetState =
-      exact[0].attributes?.appVersionState ??
-      exact[0].attributes?.appStoreState ??
-      "";
-  }
 
-  return {
-    ...plan,
-    mutate: mutationForState(
+    return {
+      ...planned,
+      mutate: yield* mutation(
+        targetState,
+        planned.removeSuperseded ||
+          (planned.cancelSuperseded && planned.promoteSuperseded)
+      ),
+      targetId,
       targetState,
-      plan.removeSuperseded || (plan.cancelSuperseded && plan.promoteSuperseded)
-    ),
-    targetId,
-    targetState,
-  };
-}
-
-function usage() {
-  throw new Error(
-    "Usage: bun scripts/release/apple-latest-review.ts plan <versions-json> <target-version> | apply <versions-json> <target-version> <app-id> <platform> <dry-run>"
-  );
-}
-
-async function main() {
-  const [command, inputPath, targetVersion, appId, platform, dryRun] =
-    process.argv.slice(2);
-  if (!(inputPath && targetVersion)) {
-    usage();
+    };
   }
-  const response: AscReply = JSON.parse(fs.readFileSync(inputPath, "utf8"));
+);
+
+const USAGE =
+  "Usage: bun scripts/release/apple-latest-review.ts plan <versions-json> <target-version> | apply <versions-json> <target-version> <app-id> <platform> <dry-run>";
+
+const main = Effect.fn("appleLatestReview")(function* (argv: string[]) {
+  const fs = yield* FileSystem.FileSystem;
+  const [command, inputPath, targetVersion, appId, platform, dryRun] = argv;
+  if (!(inputPath && targetVersion)) {
+    return yield* new ScriptFailure({ message: USAGE });
+  }
+  const response = (yield* fs.readFileString(inputPath).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(AscJson)),
+    Effect.mapError(
+      (error) =>
+        new ScriptFailure({
+          message: `Could not read ${inputPath}: ${error.message}`,
+        })
+    )
+  )) as AscReply;
   if (command === "plan" && !appId) {
-    process.stdout.write(
-      `${JSON.stringify(planLatestReviewVersion(response, targetVersion))}\n`
+    const planned = yield* attempt(() =>
+      planLatestReviewVersion(response, targetVersion)
     );
+    yield* Console.log(JSON.stringify(planned));
     return;
   }
   if (
     command !== "apply" ||
     !appId ||
     !platform ||
-    !["true", "false"].includes(dryRun)
+    !["true", "false"].includes(dryRun ?? "")
   ) {
-    usage();
+    return yield* new ScriptFailure({ message: USAGE });
   }
-  const result = await applyLatestReviewVersion({
+  const result = yield* applyLatestReviewVersion({
     appId,
     dryRun: dryRun === "true",
     platform,
     response,
     targetVersion,
-  });
-  process.stdout.write(`${JSON.stringify(result)}\n`);
-}
+  }).pipe(
+    Effect.provide(Asc.layer),
+    Effect.mapError((error) => new ScriptFailure({ message: error.message }))
+  );
+  yield* Console.log(JSON.stringify(result));
+});
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  await main();
+if (import.meta.main) {
+  runScript(main(process.argv.slice(2)));
 }

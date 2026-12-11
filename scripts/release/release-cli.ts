@@ -1,5 +1,4 @@
-import fs from "node:fs";
-import { Clock, Duration, Effect, Schedule } from "effect";
+import { Clock, Duration, Effect, FileSystem, Schedule, Schema } from "effect";
 import { ScriptFailure } from "../lib/runtime.ts";
 
 /** Helpers the release scripts share. */
@@ -39,18 +38,31 @@ export const attempt = <A>(run: () => A) =>
     catch: (error) => new ScriptFailure({ message: errorMessage(error) }),
   });
 
-export function readJson<T = unknown>(
+const JsonObject = Schema.fromJsonString(
+  Schema.Record(Schema.String, Schema.Unknown)
+);
+
+/**
+ * A JSON object file the workflow wrote and passed by flag. Its fields are
+ * checked by the script that reads it, so it comes back as `T` unchecked.
+ */
+export const readJson = <T = Record<string, unknown>>(
   path: string | undefined,
   label: string
-): T {
-  try {
-    // A file the workflow wrote and passed by flag.
-    // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename
-    return JSON.parse(fs.readFileSync(required(path, label), "utf8")) as T;
-  } catch (error) {
-    throw new Error(`Could not read ${label}: ${errorMessage(error)}`);
-  }
-}
+) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const file = yield* attempt(() => required(path, label));
+    const text = yield* fs.readFileString(file);
+    return (yield* Schema.decodeUnknownEffect(JsonObject)(text)) as T;
+  }).pipe(
+    Effect.mapError(
+      (error) =>
+        new ScriptFailure({
+          message: `Could not read ${label}: ${error.message}`,
+        })
+    )
+  );
 
 /** A GitHub Actions run link, the only URL release issues link to. */
 export function githubWorkflowUrl(value: string | undefined): string {

@@ -1,9 +1,16 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it, TestClock, test } from "@teak/effect-test";
+import { Effect, Fiber, Layer } from "effect";
 
 import {
+  Asc,
+  type AscReply,
   applyLatestReviewVersion,
   planLatestReviewVersion,
 } from "./apple-latest-review.ts";
+
+/** A fake asc that answers with `answer`. */
+const fakeAsc = (answer: (args: string[]) => AscReply) =>
+  Layer.succeed(Asc, { run: (args) => Effect.sync(() => answer(args)) });
 
 const response = (
   versions: Array<{ id: string; state: string; version: string }>
@@ -75,29 +82,37 @@ describe("latest Apple review planning", () => {
     expect(plan.supersededId).toBe("rejected");
   });
 
-  test("fails closed when an already-removed review item is ambiguous", async () => {
-    await expect(
-      applyLatestReviewVersion({
-        appId: "app-id",
-        dryRun: false,
-        platform: "IOS",
-        response: response([
-          { id: "rejected", state: "REJECTED", version: "1.0.61" },
-        ]),
-        runCommand: (command: string[]) => {
-          if (command[1] === "submissions-list") {
-            return { data: [{ id: "one" }, { id: "two" }] };
-          }
-          if (command[1] === "items" && command[2] === "list") {
-            return { data: [] };
-          }
-          return {};
-        },
-        targetVersion: "1.0.61",
-        waitCommand: () => Promise.resolve(),
+  it.effect(
+    "fails closed when an already-removed review item is ambiguous",
+    () =>
+      Effect.gen(function* () {
+        const error = yield* applyLatestReviewVersion({
+          appId: "app-id",
+          dryRun: false,
+          platform: "IOS",
+          response: response([
+            { id: "rejected", state: "REJECTED", version: "1.0.61" },
+          ]),
+          targetVersion: "1.0.61",
+        }).pipe(
+          Effect.provide(
+            fakeAsc((command) => {
+              if (command[1] === "submissions-list") {
+                return { data: [{ id: "one" }, { id: "two" }] };
+              }
+              if (command[1] === "items" && command[2] === "list") {
+                return { data: [] };
+              }
+              return {};
+            })
+          ),
+          Effect.flip
+        );
+        expect(error.message).toContain(
+          "Expected exactly one rejected App Review item"
+        );
       })
-    ).rejects.toThrow("Expected exactly one rejected App Review item");
-  });
+  );
 
   test("leaves the requested version alone when it is already in review", () => {
     const plan = planLatestReviewVersion(
@@ -111,32 +126,39 @@ describe("latest Apple review planning", () => {
     expect(plan.targetState).toBe("WAITING_FOR_REVIEW");
   });
 
-  test("does not cancel another review when the exact target is active", async () => {
-    for (const state of ["WAITING_FOR_REVIEW", "IN_REVIEW"]) {
-      let called = false;
-      const result = await applyLatestReviewVersion({
-        appId: "app-id",
-        dryRun: false,
-        platform: "IOS",
-        response: response([
-          { id: "old", state: "IN_REVIEW", version: "1.0.60" },
-          { id: "target", state, version: "1.0.61" },
-        ]),
-        runCommand: () => {
-          called = true;
-          return {};
-        },
-        targetVersion: "1.0.61",
-      });
-      expect(called).toBe(false);
-      expect(result).toMatchObject({
-        cancelSuperseded: false,
-        mutate: false,
-        supersededId: "",
-        targetState: state,
-      });
-    }
-  });
+  it.effect(
+    "does not cancel another review when the exact target is active",
+    () =>
+      Effect.gen(function* () {
+        for (const state of ["WAITING_FOR_REVIEW", "IN_REVIEW"]) {
+          let called = false;
+          const result = yield* applyLatestReviewVersion({
+            appId: "app-id",
+            dryRun: false,
+            platform: "IOS",
+            response: response([
+              { id: "old", state: "IN_REVIEW", version: "1.0.60" },
+              { id: "target", state, version: "1.0.61" },
+            ]),
+            targetVersion: "1.0.61",
+          }).pipe(
+            Effect.provide(
+              fakeAsc(() => {
+                called = true;
+                return {};
+              })
+            )
+          );
+          expect(called).toBe(false);
+          expect(result).toMatchObject({
+            cancelSuperseded: false,
+            mutate: false,
+            supersededId: "",
+            targetState: state,
+          });
+        }
+      })
+  );
 
   test("fails closed for ambiguous or non-latest requests", () => {
     expect(() =>
@@ -156,26 +178,88 @@ describe("latest Apple review planning", () => {
     ).toThrow("newer than requested");
   });
 
-  test("dry runs report replacement without calling App Store Connect", async () => {
-    let called = false;
-    const result = await applyLatestReviewVersion({
-      appId: "app-id",
-      dryRun: true,
-      platform: "MAC_OS",
-      response: response([
-        { id: "old", state: "IN_REVIEW", version: "1.0.60" },
-      ]),
-      runCommand: () => {
-        called = true;
-        return {};
-      },
-      targetVersion: "1.0.61",
-    });
-    expect(called).toBe(false);
-    expect(result).toMatchObject({
-      cancelSuperseded: true,
-      mutate: false,
-      promoteSuperseded: true,
-    });
-  });
+  it.effect(
+    "dry runs report replacement without calling App Store Connect",
+    () =>
+      Effect.gen(function* () {
+        let called = false;
+        const result = yield* applyLatestReviewVersion({
+          appId: "app-id",
+          dryRun: true,
+          platform: "MAC_OS",
+          response: response([
+            { id: "old", state: "IN_REVIEW", version: "1.0.60" },
+          ]),
+          targetVersion: "1.0.61",
+        }).pipe(
+          Effect.provide(
+            fakeAsc(() => {
+              called = true;
+              return {};
+            })
+          )
+        );
+        expect(called).toBe(false);
+        expect(result).toMatchObject({
+          cancelSuperseded: true,
+          mutate: false,
+          promoteSuperseded: true,
+        });
+      })
+  );
+
+  it.effect(
+    "cancels the older review, waits for it every 15 seconds, then promotes it",
+    () =>
+      Effect.gen(function* () {
+        const calls: string[] = [];
+        let views = 0;
+        const fiber = yield* applyLatestReviewVersion({
+          appId: "app-id",
+          dryRun: false,
+          platform: "IOS",
+          response: response([
+            { id: "old", state: "IN_REVIEW", version: "1.0.60" },
+          ]),
+          targetVersion: "1.0.61",
+        }).pipe(
+          Effect.provide(
+            fakeAsc((command) => {
+              calls.push(command.slice(0, 2).join(" "));
+              if (command[1] === "view") {
+                views += 1;
+                return {
+                  state: views < 3 ? "IN_REVIEW" : "DEVELOPER_REJECTED",
+                };
+              }
+              if (command[1] === "list") {
+                return {
+                  data: [
+                    {
+                      id: "old",
+                      attributes: { appVersionState: "PREPARE_FOR_SUBMISSION" },
+                    },
+                  ],
+                };
+              }
+              return {};
+            })
+          ),
+          Effect.forkChild
+        );
+        yield* TestClock.adjust("29 seconds");
+        expect(views).toBe(2);
+        yield* TestClock.adjust("1 second");
+        const result = yield* Fiber.join(fiber);
+        expect(calls).toEqual([
+          "submit cancel",
+          "versions view",
+          "versions view",
+          "versions view",
+          "versions update",
+          "versions list",
+        ]);
+        expect(result).toMatchObject({ mutate: true, targetId: "old" });
+      })
+  );
 });

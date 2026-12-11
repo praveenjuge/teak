@@ -1,7 +1,6 @@
-import fs from "node:fs";
-import process from "node:process";
-import { fileURLToPath } from "node:url";
-import { parseArguments, readJson, required } from "./release-cli.ts";
+import { Console, Effect, FileSystem } from "effect";
+import { runScript, ScriptFailure } from "../lib/runtime.ts";
+import { attempt, parseArguments, readJson, required } from "./release-cli.ts";
 import { parseVersion } from "./release-version.ts";
 
 const reviewStates = new Set([
@@ -223,31 +222,35 @@ export function verifyReleaseProof({
 
 export type ReleaseProof = ReturnType<typeof verifyReleaseProof>;
 
-function main() {
-  const [command, ...args] = process.argv.slice(2);
+const main = Effect.fn("appleReleaseProof")(function* (argv: string[]) {
+  const fs = yield* FileSystem.FileSystem;
+  const [command, ...args] = argv;
   if (command === "phase") {
-    console.log(releasePhase(args[0] ?? ""));
+    yield* Console.log(releasePhase(args[0] ?? ""));
     return;
   }
   if (command !== "verify") {
-    throw new Error("Expected the verify or phase command.");
+    return yield* new ScriptFailure({
+      message: "Expected the verify or phase command.",
+    });
   }
-  const values = parseArguments(args);
-  const proof = verifyReleaseProof({
+  const values = yield* attempt(() => parseArguments(args));
+  const inputs = yield* Effect.all({
     versionList: readJson<AscDocument>(values["version-list"], "version list"),
     versionView: readJson<AscDocument>(values["version-view"], "version view"),
     build: readJson<AscDocument>(values.build, "exact build"),
     submission: readJson<AscDocument>(values.submission, "exact submission"),
     expected: readJson<ExpectedRelease>(values.expected, "expected release"),
   });
+  const proof = yield* attempt(() => verifyReleaseProof(inputs));
   const output = `${JSON.stringify(proof, null, 2)}\n`;
   if (values.output) {
-    fs.writeFileSync(values.output, output, { mode: 0o600 });
+    yield* fs.writeFileString(values.output, output, { mode: 0o600 });
   } else {
-    process.stdout.write(output);
+    yield* Console.log(output.trimEnd());
   }
-}
+});
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  main();
+if (import.meta.main) {
+  runScript(main(process.argv.slice(2)));
 }

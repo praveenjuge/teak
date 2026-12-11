@@ -1,6 +1,6 @@
-import fs from "node:fs";
-import process from "node:process";
-import { fileURLToPath } from "node:url";
+import { Console, Effect } from "effect";
+import { runScript, ScriptFailure } from "../lib/runtime.ts";
+import { attempt, readJson } from "./release-cli.ts";
 
 const positiveIntegerPattern = /^[1-9]\d*$/;
 
@@ -36,21 +36,20 @@ export function nextAppleBuildNumber(
   return String(maximum + 1n);
 }
 
-function main() {
-  const filePaths = process.argv.slice(2);
+const main = Effect.fn("appleBuildNumber")(function* (filePaths: string[]) {
   if (filePaths.length === 0) {
-    throw new Error(
-      "Usage: bun scripts/release/apple-build-number.ts <builds.json> [more-builds.json...]"
-    );
+    return yield* new ScriptFailure({
+      message:
+        "Usage: bun scripts/release/apple-build-number.ts <builds.json> [more-builds.json...]",
+    });
   }
-  const responses = filePaths.map((filePath) =>
-    // The workflow's own asc output files, passed as arguments.
-    // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename
-    JSON.parse(fs.readFileSync(filePath, "utf8"))
+  // The workflow's own asc output files, passed as arguments.
+  const responses = yield* Effect.forEach(filePaths, (filePath) =>
+    readJson<AppleBuildsResponse>(filePath, filePath)
   );
-  console.log(nextAppleBuildNumber(...responses));
-}
+  yield* Console.log(yield* attempt(() => nextAppleBuildNumber(...responses)));
+});
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  main();
+if (import.meta.main) {
+  runScript(main(process.argv.slice(2)));
 }
