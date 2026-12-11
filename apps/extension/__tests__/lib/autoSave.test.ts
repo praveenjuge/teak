@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { isValidUrl } from "../../hooks/useAutoSaveUrl";
+import { isValidUrl } from "../../lib/autoSave";
 
-describe("useAutoSaveUrl isValidUrl", () => {
+describe("isValidUrl", () => {
   test.each(["http://example.com", "https://example.com/path?q=1#hash"])(
     "auto-saves web page %s",
     (url) => {

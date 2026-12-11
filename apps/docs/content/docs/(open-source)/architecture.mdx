@@ -19,7 +19,7 @@ Teak is a Turborepo monorepo. Every account lives on the [Core Worker](/docs/wor
 | `apps/docs` | teakvault.com: the website, these docs and the changelog | Blume | Cloudflare (Workers static assets) |
 | `apps/apple` | The iPhone, iPad and Mac app, with its share and Safari extensions | SwiftUI | App Store |
 | `apps/android` | The Android app | Kotlin, Jetpack Compose | Google Play |
-| `apps/extension` | The Chrome and Firefox extension | WXT | Chrome Web Store, Firefox Add-ons |
+| `apps/extension` | The Chrome and Firefox extension | WXT, Effect (popup on `effect/ui`) | Chrome Web Store, Firefox Add-ons |
 | `apps/raycast` | The Raycast extension | Raycast API | Raycast Store |
 | `apps/cli` | The `teak` command line, published as `teak-cli` | Bun, TypeScript | npm |
 | `apps/core-worker` | The backend every account is on, with the public API and MCP server, file delivery, uploads, card processing, imports, exports, save by email and the API edge proxy | Cloudflare Workers, Hono, Drizzle, D1, Durable Objects | Cloudflare |
@@ -99,7 +99,7 @@ Teak has eight card types: text, link, image, video, audio, document, palette an
 ## Rules every change keeps
 
 - Nothing is pushed to the apps. A query whose answer changes in the background says so (a card's `processingStatus`, a job's `status`, or `isRefreshing: true`; `holdsWorkInProgress` in `lib/workInProgress.ts`), and the query's `refetchInterval` rereads it every few seconds until it settles, then every query on screen rereads.
-- The web app owns its UI in `apps/web/src`; the extension keeps its own copies of the button and wordmark, and its theme tokens are generated from the web app's (`apps/extension/theme.css`). Pure helpers several surfaces share go in `packages/shared`.
+- The web app owns its UI in `apps/web/src`; the extension keeps its own copies of the button and wordmark (as `effect/ui` view functions in `entrypoints/popup/view.ts`), and its theme tokens are generated from the web app's (`apps/extension/theme.css`). Pure helpers several surfaces share go in `packages/shared`.
 - The Apple and Android apps port the same pure logic (Apple's `TeakCore`, Android's `core:model`: filters, card edits, Markdown blocks, save links, date search, grid rules). Shared test cases live as JSON in `packages/shared/__tests__/fixtures`, read by TypeScript, Swift Testing and JUnit; add cases there. A behavior change on one app is ported to the other.
 - Card processing keeps its workflow retries, the processing-revision guard on every write, and a consistent `processingStatus`.
 - Workflow step names are durable history: never rename a step, and add new ones after the existing ones.

@@ -25,20 +25,14 @@
     "class-variance-authority": "catalog:",
     "clsx": "catalog:",
     "effect": "catalog:",
-    "react": "catalog:",
-    "react-dom": "catalog:",
     "tailwind-merge": "catalog:",
     "teak-sdk": "workspace:*",
-    "vadivam": "catalog:",
-    "vadivam-react": "catalog:"
+    "vadivam": "catalog:"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "catalog:",
     "@tailwindcss/vite": "catalog:",
-    "@types/react": "catalog:",
-    "@types/react-dom": "catalog:",
     "@typescript/native": "catalog:",
-    "@wxt-dev/module-react": "^1.2.2",
     "fake-indexeddb": "^6.2.5",
     "tailwindcss": "catalog:",
     "wxt": "^0.21.5"

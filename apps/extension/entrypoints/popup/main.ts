@@ -3,15 +3,15 @@ import {
   configureAnalytics,
 } from "@teak/shared/analytics";
 import { configureClientTelemetry } from "@teak/shared/clientTelemetry";
-import React from "react";
-import ReactDOM from "react-dom/client";
+import { Effect, Layer } from "effect";
+import { BrowserHost } from "effect/ui/html";
 import {
   captureExtensionEvent,
   captureExtensionException,
   reportUncaughtErrors,
 } from "../../lib/telemetry";
-import App from "./App.tsx";
-import { LocaleRoot, loadPopupLocale } from "./LocaleRoot.tsx";
+import { Extension, UPLOAD_HASH } from "./Extension";
+import { Popup } from "./Popup";
 import "../../style.css";
 
 reportUncaughtErrors(window, "popup");
@@ -35,12 +35,24 @@ const applyTheme = () =>
 applyTheme();
 darkScheme.addEventListener("change", applyTheme);
 
-void loadPopupLocale().then((initial) => {
-  ReactDOM.createRoot(rootElement).render(
-    <React.StrictMode>
-      <LocaleRoot initial={initial}>
-        <App />
-      </LocaleRoot>
-    </React.StrictMode>
+const uploadWindow = window.location.hash === UPLOAD_HASH;
+if (uploadWindow) {
+  document.body.classList.replace("w-90", "w-full");
+}
+
+const main = Effect.gen(function* () {
+  const extension = yield* Extension;
+  const i18n = yield* extension.loadLocale;
+  return BrowserHost.mount(
+    Popup,
+    {
+      dev: Boolean(import.meta.env.DEV),
+      i18n,
+      uploadWindow,
+      uploadsInWindow: import.meta.env.BROWSER === "firefox",
+    },
+    rootElement
   );
-});
+}).pipe(Layer.unwrap, Layer.provide(Extension.layer));
+
+Layer.launch(main).pipe(Effect.runFork);

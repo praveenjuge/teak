@@ -9,7 +9,6 @@ const CHROME_KEY =
   "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAkgJrENYninAOCgkpb9LcU6i5/lDbBjNjWBi0VF8iRg+Ha91Gx/0S9jtL1h36kAGXetcNvxXeJ95UE+HG9Dd8UfyhM9kuBh+o6/zsu8L7vFdVOH1EdVPvO15jVoa2e8DOYz/f0EN/FJ7G6QDm411110NHxVleQc0SEe35FZwTDTX6T1lC9XeYtE+y6eU+fUlLZF1/JJL+lIlXjaLnB4QQTJhK9KQvOi2LVtFUHUYVYV/Jebj3VFdj8gOVS2iTIfYrcb0oInFCwxnBStflQR9604XAqZBUt2KEWgO9V/cUHmdfoHHmXZ7k/1+d498nA7tKg1O9+0eZUUDlxmtv5jOM4QIDAQAB";
 
 export default defineConfig({
-  modules: ["@wxt-dev/module-react"],
   manifestVersion: 3,
   hooks: {
     // WXT has loaded the .env files into process.env by now. CI (where

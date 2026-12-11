@@ -14,6 +14,8 @@
           // Teak deliberately builds on Effect's unstable modules (http,
           // process, cli, ai, ...).
           "unstableApiUsage": "off",
+          // The extension popup is on effect/ui, which is all experimental.
+          "experimentalApiUsage": "off",
           "floatingEffect": "error",
           "missingStarInYieldEffectGen": "error",
           "missingEffectContext": "error",

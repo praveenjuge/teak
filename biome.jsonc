@@ -104,8 +104,6 @@
         "apps/web/src/**/*.ts",
         "apps/web/src/**/*.tsx",
         "apps/extension/entrypoints/**/*.ts",
-        "apps/extension/entrypoints/**/*.tsx",
-        "apps/extension/components/**/*.tsx",
         "apps/core-worker/mcp-app/src/**/*.tsx",
         "!**/__tests__/**",
         "!**/*.test.*",
