@@ -10,7 +10,6 @@ import {
   THUMBNAIL_MAX_BYTES,
   toThumbnailMimeType,
 } from "@teak/shared/thumbnails";
-import { InvalidArgumentError } from "commander";
 import {
   type BulkCardsOperation,
   type CardContentKind,
@@ -26,7 +25,11 @@ import {
   type TeakApiErrorCode,
   type TeakClient,
 } from "teak-sdk";
-import { CliError, ConfirmationRequiredError } from "./errors";
+import {
+  CliError,
+  ConfirmationRequiredError,
+  InvalidArgumentError,
+} from "./errors";
 import {
   fetchBytes,
   mimeFor,

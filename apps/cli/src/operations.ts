@@ -78,5 +78,6 @@ export const CLI_LOCAL_COMMANDS: Record<string, string> = {
   auth: "groups `auth status`",
   cards: "groups the card commands",
   completion: "prints a shell completion script; it makes no request",
+  help: "prints help for a command or finds commands; it makes no request",
   highlights: "groups the highlight commands",
 };

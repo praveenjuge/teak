@@ -17,8 +17,8 @@ import {
   PUBLIC_API_OPERATION_IDS,
   type PublicApiOperationCall,
 } from "@teak/shared/publicApiContract";
-import type { Command } from "commander";
 import { Effect } from "effect";
+import { commandPaths, findCommand } from "../../apps/cli/src/help";
 import { program } from "../../apps/cli/src/index";
 import {
   CLI_LOCAL_COMMANDS,
@@ -236,16 +236,6 @@ const sdkMembers = () => {
 };
 
 // Listed commands only: a renamed command kept for old scripts is hidden.
-const cliCommands = (command: Command, prefix: string[] = []): string[] =>
-  command
-    .createHelp()
-    .visibleCommands(command)
-    .filter((child) => child.name() !== "help")
-    .flatMap((child) => {
-      const path = [...prefix, child.name()];
-      return [path.join(" "), ...cliCommands(child, path)];
-    });
-
 const raycastTools = () => {
   const manifest = JSON.parse(
     readFileSync(
@@ -308,7 +298,7 @@ describe("public surface parity", () => {
   });
 
   test("every CLI command declares its operations or why it calls none", () => {
-    const commands = cliCommands(program);
+    const commands = commandPaths(program);
     const declared = Object.keys(cliOperations());
     expect([...declared, ...Object.keys(CLI_LOCAL_COMMANDS)].sort()).toEqual(
       [...commands].sort()
@@ -367,7 +357,7 @@ describe("public surface parity", () => {
       TEAK_V1_TOOLS.map((tool) => tool.name).filter((name) => setter.test(name))
     ).toEqual([]);
     expect(sdkMembers().filter((member) => setter.test(member))).toEqual([]);
-    expect(cliCommands(program).filter((name) => setter.test(name))).toEqual(
+    expect(commandPaths(program).filter((name) => setter.test(name))).toEqual(
       []
     );
   });
@@ -423,8 +413,8 @@ describe("public surface parity", () => {
     );
     expect([...new Set(sent.keys())].sort()).toEqual([...params].sort());
 
-    const ls = program.commands.find((command) => command.name() === "ls");
-    const flags = new Set(ls?.options.map((option) => option.long));
+    const ls = findCommand(program, ["ls"]).spec;
+    const flags = new Set(ls.flags.map((flag) => `--${flag.name}`));
     expect(params.map(listFlagFor).filter((flag) => !flags.has(flag))).toEqual(
       []
     );

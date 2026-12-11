@@ -1,4 +1,3 @@
-import { CommanderError, InvalidArgumentError } from "commander";
 import {
   type OAuthFailure,
   OAuthSessionError,
@@ -71,6 +70,14 @@ export const ERROR_REASONS = [
 
 export type ErrorReason = (typeof ERROR_REASONS)[number];
 
+/** A flag, argument or value the command can't take: the user's to fix. */
+export class InvalidArgumentError extends Error {
+  override readonly name: string = "InvalidArgumentError";
+}
+
+/** A required argument, flag or flag value that wasn't given. */
+export class MissingInputError extends InvalidArgumentError {}
+
 /** A destructive command ran where no one can answer its (y/N) question. */
 export class ConfirmationRequiredError extends InvalidArgumentError {}
 
@@ -112,8 +119,7 @@ const SIGN_IN_WORDS: Record<OAuthFailure, string> = {
 
 /** A flag or argument the command can't take: the user's to fix. */
 export const isUsage = (error: unknown) =>
-  error instanceof InvalidArgumentError ||
-  (error instanceof CommanderError && error.exitCode !== 0);
+  error instanceof InvalidArgumentError;
 
 const waitText = (retryAt: number, now: number) => {
   const seconds = Math.max(1, Math.ceil((retryAt - now) / 1000));
@@ -204,13 +210,6 @@ const codeFor = (error: unknown) => {
   return isUsage(error) ? "USAGE" : "REQUEST_FAILED";
 };
 
-// Commander's codes for a required argument or value that wasn't given.
-const MISSING_INPUT_CODES = new Set([
-  "commander.missingArgument",
-  "commander.missingMandatoryOptionValue",
-  "commander.optionMissingArgument",
-]);
-
 const REASON_BY_KIND: Record<TeakApiError["kind"], ErrorReason> = {
   auth: "login_required",
   config: "config",
@@ -232,7 +231,7 @@ export const reasonFor = (error: unknown): ErrorReason => {
   if (error instanceof ConfirmationRequiredError) {
     return "confirmation_required";
   }
-  if (error instanceof CommanderError && MISSING_INPUT_CODES.has(error.code)) {
+  if (error instanceof MissingInputError) {
     return "missing_input";
   }
   if (isUsage(error)) {

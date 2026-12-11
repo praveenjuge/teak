@@ -179,12 +179,12 @@ teak cards bulk update --file updates.json --dry-run
 
 ### Getting help
 
-`--help` on any command shows its options and examples; `teak --help` also lists exit codes and environment variables. `teak help --search "move to trash"` finds a command, and `teak help --json` lists every command as data.
+`--help` on any command, or `teak help <command>`, shows its description, usage, flags and examples; `teak --help` also lists exit codes and environment variables. `teak help --search "move to trash"` finds a command, and `teak help --json` lists every command as data.
 
 ### Shell completion
 
 ```bash
-echo 'eval "$(teak completion bash)"' >> ~/.bashrc
+teak completion bash >> ~/.bashrc
 teak completion zsh > "${fpath[1]}/_teak"
 teak completion fish > ~/.config/fish/completions/teak.fish
 ```

@@ -10,15 +10,12 @@ exports[`the command surface stays as published 1`] = `
       "command": "teak login",
       "options": [
         "--no-browser",
-        "-h, --help",
       ],
     },
     {
       "arguments": [],
       "command": "teak logout",
-      "options": [
-        "-h, --help",
-      ],
+      "options": [],
     },
     {
       "arguments": [],
@@ -27,21 +24,15 @@ exports[`the command surface stays as published 1`] = `
         {
           "arguments": [],
           "command": "teak auth status",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
       ],
-      "options": [
-        "-h, --help",
-      ],
+      "options": [],
     },
     {
       "arguments": [],
       "command": "teak whoami",
-      "options": [
-        "-h, --help",
-      ],
+      "options": [],
     },
     {
       "arguments": [],
@@ -76,7 +67,6 @@ exports[`the command surface stays as published 1`] = `
             "--include <groups>",
             "--date <phrase>",
             "-a, --all",
-            "-h, --help",
           ],
         },
         {
@@ -107,7 +97,6 @@ exports[`the command surface stays as published 1`] = `
             "--include <groups>",
             "--date <phrase>",
             "-a, --all",
-            "-h, --help",
           ],
         },
         {
@@ -138,7 +127,6 @@ exports[`the command surface stays as published 1`] = `
             "--include <groups>",
             "--date <phrase>",
             "-a, --all",
-            "-h, --help",
           ],
         },
         {
@@ -167,7 +155,6 @@ exports[`the command surface stays as published 1`] = `
             "--include <groups>",
             "--date <phrase>",
             "-a, --all",
-            "-h, --help",
           ],
         },
         {
@@ -179,9 +166,7 @@ exports[`the command surface stays as published 1`] = `
                 "<ids...>",
               ],
               "command": "teak cards pins order",
-              "options": [
-                "-h, --help",
-              ],
+              "options": [],
             },
           ],
           "options": [
@@ -207,7 +192,6 @@ exports[`the command surface stays as published 1`] = `
             "--include <groups>",
             "--date <phrase>",
             "-a, --all",
-            "-h, --help",
           ],
         },
         {
@@ -236,7 +220,6 @@ exports[`the command surface stays as published 1`] = `
             "--include <groups>",
             "--date <phrase>",
             "-a, --all",
-            "-h, --help",
           ],
         },
         {
@@ -244,9 +227,7 @@ exports[`the command surface stays as published 1`] = `
             "<id>",
           ],
           "command": "teak cards get",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
         {
           "aliases": [
@@ -264,7 +245,6 @@ exports[`the command surface stays as published 1`] = `
             "--source-url <URL>",
             "--source-title <title>",
             "--type <type>",
-            "-h, --help",
           ],
         },
         {
@@ -280,7 +260,6 @@ exports[`the command surface stays as published 1`] = `
             "--tags <tags>",
             "--add-color <hex>",
             "--remove-color <hex>",
-            "-h, --help",
           ],
         },
         {
@@ -294,7 +273,6 @@ exports[`the command surface stays as published 1`] = `
           "options": [
             "--permanent",
             "-y, --yes",
-            "-h, --help",
           ],
         },
         {
@@ -302,18 +280,14 @@ exports[`the command surface stays as published 1`] = `
             "<ids...>",
           ],
           "command": "teak cards restore",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
         {
           "arguments": [
             "<ids...>",
           ],
           "command": "teak cards refresh",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
         {
           "arguments": [
@@ -323,7 +297,6 @@ exports[`the command surface stays as published 1`] = `
           "command": "teak cards thumbnail",
           "options": [
             "--reset",
-            "-h, --help",
           ],
         },
         {
@@ -331,27 +304,21 @@ exports[`the command surface stays as published 1`] = `
             "<ids...>",
           ],
           "command": "teak cards archive",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
         {
           "arguments": [
             "<ids...>",
           ],
           "command": "teak cards unarchive",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
         {
           "arguments": [
             "<url>",
           ],
           "command": "teak cards duplicate",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
         {
           "arguments": [
@@ -360,7 +327,6 @@ exports[`the command surface stays as published 1`] = `
           "command": "teak cards content",
           "options": [
             "--kind <kind>",
-            "-h, --help",
           ],
         },
         {
@@ -368,18 +334,14 @@ exports[`the command surface stays as published 1`] = `
             "<id>",
           ],
           "command": "teak cards links",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
         {
           "arguments": [
             "<id>",
           ],
           "command": "teak cards open",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
         {
           "arguments": [
@@ -389,7 +351,6 @@ exports[`the command surface stays as published 1`] = `
           "options": [
             "-o, --output <PATH>",
             "--force",
-            "-h, --help",
           ],
         },
         {
@@ -400,9 +361,7 @@ exports[`the command surface stays as published 1`] = `
             "<id>",
           ],
           "command": "teak cards favorite",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
         {
           "aliases": [
@@ -412,54 +371,42 @@ exports[`the command surface stays as published 1`] = `
             "<id>",
           ],
           "command": "teak cards unfavorite",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
         {
           "arguments": [
             "<id>",
           ],
           "command": "teak cards pin",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
         {
           "arguments": [
             "<id>",
           ],
           "command": "teak cards unpin",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
         {
           "arguments": [
             "<id>",
           ],
           "command": "teak cards done",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
         {
           "arguments": [
             "<id>",
           ],
           "command": "teak cards todo",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
         {
           "arguments": [
             "<id>",
           ],
           "command": "teak cards save-pdf",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
         {
           "arguments": [
@@ -469,7 +416,6 @@ exports[`the command surface stays as published 1`] = `
           "options": [
             "--file <PATH>",
             "--dry-run",
-            "-h, --help",
           ],
         },
         {
@@ -479,13 +425,10 @@ exports[`the command surface stays as published 1`] = `
             "--since <TIME>",
             "--next <CURSOR>",
             "-n, --limit <NUMBER>",
-            "-h, --help",
           ],
         },
       ],
-      "options": [
-        "-h, --help",
-      ],
+      "options": [],
     },
     {
       "arguments": [],
@@ -494,9 +437,7 @@ exports[`the command surface stays as published 1`] = `
         {
           "arguments": [],
           "command": "teak tags list",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
         {
           "arguments": [
@@ -504,9 +445,7 @@ exports[`the command surface stays as published 1`] = `
             "<tags...>",
           ],
           "command": "teak tags add",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
         {
           "arguments": [
@@ -514,9 +453,7 @@ exports[`the command surface stays as published 1`] = `
             "<tags...>",
           ],
           "command": "teak tags remove",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
         {
           "arguments": [
@@ -528,7 +465,6 @@ exports[`the command surface stays as published 1`] = `
             "--dry-run",
             "--wait",
             "--timeout <DURATION>",
-            "-h, --help",
           ],
         },
         {
@@ -541,7 +477,6 @@ exports[`the command surface stays as published 1`] = `
             "--dry-run",
             "--wait",
             "--timeout <DURATION>",
-            "-h, --help",
           ],
         },
         {
@@ -554,7 +489,6 @@ exports[`the command surface stays as published 1`] = `
             "-y, --yes",
             "--wait",
             "--timeout <DURATION>",
-            "-h, --help",
           ],
         },
         {
@@ -565,13 +499,10 @@ exports[`the command surface stays as published 1`] = `
           "options": [
             "--wait",
             "--timeout <DURATION>",
-            "-h, --help",
           ],
         },
       ],
-      "options": [
-        "-h, --help",
-      ],
+      "options": [],
     },
     {
       "arguments": [],
@@ -583,9 +514,7 @@ exports[`the command surface stays as published 1`] = `
           ],
           "arguments": [],
           "command": "teak folders list",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
         {
           "aliases": [
@@ -595,9 +524,7 @@ exports[`the command surface stays as published 1`] = `
             "<folder>",
           ],
           "command": "teak folders get",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
         {
           "arguments": [
@@ -609,7 +536,6 @@ exports[`the command surface stays as published 1`] = `
             "--query <search>",
             "--auto-tag <tag>",
             "--auto-file <search>",
-            "-h, --help",
           ],
         },
         {
@@ -626,7 +552,6 @@ exports[`the command surface stays as published 1`] = `
             "--resume",
             "--wait",
             "--timeout <DURATION>",
-            "-h, --help",
           ],
         },
         {
@@ -638,7 +563,6 @@ exports[`the command surface stays as published 1`] = `
           "options": [
             "--wait",
             "--timeout <DURATION>",
-            "-h, --help",
           ],
         },
         {
@@ -650,7 +574,6 @@ exports[`the command surface stays as published 1`] = `
           "options": [
             "--wait",
             "--timeout <DURATION>",
-            "-h, --help",
           ],
         },
         {
@@ -662,7 +585,6 @@ exports[`the command surface stays as published 1`] = `
           "options": [
             "--color <color>",
             "--query <search>",
-            "-h, --help",
           ],
         },
         {
@@ -675,7 +597,6 @@ exports[`the command surface stays as published 1`] = `
           "command": "teak folders delete",
           "options": [
             "-y, --yes",
-            "-h, --help",
           ],
         },
         {
@@ -684,9 +605,7 @@ exports[`the command surface stays as published 1`] = `
             "<ids...>",
           ],
           "command": "teak folders add",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
         {
           "arguments": [
@@ -694,14 +613,10 @@ exports[`the command surface stays as published 1`] = `
             "<ids...>",
           ],
           "command": "teak folders remove",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
       ],
-      "options": [
-        "-h, --help",
-      ],
+      "options": [],
     },
     {
       "arguments": [],
@@ -715,9 +630,7 @@ exports[`the command surface stays as published 1`] = `
             "<cardId>",
           ],
           "command": "teak highlights list",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
         {
           "arguments": [
@@ -729,7 +642,6 @@ exports[`the command surface stays as published 1`] = `
             "--note <text>",
             "--prefix <text>",
             "--suffix <text>",
-            "-h, --help",
           ],
         },
         {
@@ -740,7 +652,6 @@ exports[`the command surface stays as published 1`] = `
           "command": "teak highlights note",
           "options": [
             "--clear",
-            "-h, --help",
           ],
         },
         {
@@ -753,13 +664,10 @@ exports[`the command surface stays as published 1`] = `
           "command": "teak highlights delete",
           "options": [
             "-y, --yes",
-            "-h, --help",
           ],
         },
       ],
-      "options": [
-        "-h, --help",
-      ],
+      "options": [],
     },
     {
       "arguments": [],
@@ -768,9 +676,7 @@ exports[`the command surface stays as published 1`] = `
         {
           "arguments": [],
           "command": "teak export status",
-          "options": [
-            "-h, --help",
-          ],
+          "options": [],
         },
         {
           "arguments": [],
@@ -778,7 +684,6 @@ exports[`the command surface stays as published 1`] = `
           "options": [
             "-o, --output <PATH>",
             "--force",
-            "-h, --help",
           ],
         },
       ],
@@ -787,7 +692,6 @@ exports[`the command surface stays as published 1`] = `
         "--force",
         "--wait",
         "--timeout <DURATION>",
-        "-h, --help",
       ],
     },
     {
@@ -795,8 +699,15 @@ exports[`the command surface stays as published 1`] = `
         "<shell>",
       ],
       "command": "teak completion",
+      "options": [],
+    },
+    {
+      "arguments": [
+        "[command...]",
+      ],
+      "command": "teak help",
       "options": [
-        "-h, --help",
+        "--search <words>",
       ],
     },
     {
@@ -825,7 +736,6 @@ exports[`the command surface stays as published 1`] = `
         "--include <groups>",
         "--date <phrase>",
         "-a, --all",
-        "-h, --help",
       ],
     },
     {
@@ -856,7 +766,6 @@ exports[`the command surface stays as published 1`] = `
         "--include <groups>",
         "--date <phrase>",
         "-a, --all",
-        "-h, --help",
       ],
     },
     {
@@ -887,7 +796,6 @@ exports[`the command surface stays as published 1`] = `
         "--include <groups>",
         "--date <phrase>",
         "-a, --all",
-        "-h, --help",
       ],
     },
     {
@@ -916,7 +824,6 @@ exports[`the command surface stays as published 1`] = `
         "--include <groups>",
         "--date <phrase>",
         "-a, --all",
-        "-h, --help",
       ],
     },
     {
@@ -932,7 +839,6 @@ exports[`the command surface stays as published 1`] = `
         "--source-url <URL>",
         "--source-title <title>",
         "--type <type>",
-        "-h, --help",
       ],
     },
     {
@@ -943,7 +849,6 @@ exports[`the command surface stays as published 1`] = `
       "options": [
         "--permanent",
         "-y, --yes",
-        "-h, --help",
       ],
     },
     {
@@ -951,36 +856,28 @@ exports[`the command surface stays as published 1`] = `
         "<ids...>",
       ],
       "command": "teak restore",
-      "options": [
-        "-h, --help",
-      ],
+      "options": [],
     },
     {
       "arguments": [
         "<ids...>",
       ],
       "command": "teak refresh",
-      "options": [
-        "-h, --help",
-      ],
+      "options": [],
     },
     {
       "arguments": [
         "<ids...>",
       ],
       "command": "teak archive",
-      "options": [
-        "-h, --help",
-      ],
+      "options": [],
     },
     {
       "arguments": [
         "<ids...>",
       ],
       "command": "teak unarchive",
-      "options": [
-        "-h, --help",
-      ],
+      "options": [],
     },
     {
       "arguments": [
@@ -989,7 +886,6 @@ exports[`the command surface stays as published 1`] = `
       "command": "teak content",
       "options": [
         "--kind <kind>",
-        "-h, --help",
       ],
     },
     {
@@ -997,18 +893,14 @@ exports[`the command surface stays as published 1`] = `
         "<id>",
       ],
       "command": "teak links",
-      "options": [
-        "-h, --help",
-      ],
+      "options": [],
     },
     {
       "arguments": [
         "<id>",
       ],
       "command": "teak open",
-      "options": [
-        "-h, --help",
-      ],
+      "options": [],
     },
     {
       "arguments": [
@@ -1018,7 +910,6 @@ exports[`the command surface stays as published 1`] = `
       "options": [
         "-o, --output <PATH>",
         "--force",
-        "-h, --help",
       ],
     },
     {
@@ -1026,63 +917,50 @@ exports[`the command surface stays as published 1`] = `
         "<id>",
       ],
       "command": "teak fav",
-      "options": [
-        "-h, --help",
-      ],
+      "options": [],
     },
     {
       "arguments": [
         "<id>",
       ],
       "command": "teak unfav",
-      "options": [
-        "-h, --help",
-      ],
+      "options": [],
     },
     {
       "arguments": [
         "<id>",
       ],
       "command": "teak pin",
-      "options": [
-        "-h, --help",
-      ],
+      "options": [],
     },
     {
       "arguments": [
         "<id>",
       ],
       "command": "teak unpin",
-      "options": [
-        "-h, --help",
-      ],
+      "options": [],
     },
     {
       "arguments": [
         "<id>",
       ],
       "command": "teak done",
-      "options": [
-        "-h, --help",
-      ],
+      "options": [],
     },
     {
       "arguments": [
         "<id>",
       ],
       "command": "teak todo",
-      "options": [
-        "-h, --help",
-      ],
+      "options": [],
     },
   ],
   "options": [
     "-v, --version",
-    "--api-key <key>",
-    "--api-url <URL>",
     "--json",
     "--fields <names>",
-    "-h, --help",
+    "--api-key <key>",
+    "--api-url <URL>",
   ],
 }
 `;

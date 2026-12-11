@@ -12,7 +12,6 @@ import { createServer } from "node:http";
 import { homedir, platform } from "node:os";
 import path from "node:path";
 import { isLocalDevelopmentHostname } from "@teak/shared/localHosts";
-import { InvalidArgumentError } from "commander";
 import {
   createOAuthSession,
   createTeakClient,
@@ -28,6 +27,7 @@ import {
   describeError,
   type ErrorContext,
   formatErrorText,
+  InvalidArgumentError,
   isUsage,
 } from "./errors";
 import { isInteractive, marksStderr } from "./mode";

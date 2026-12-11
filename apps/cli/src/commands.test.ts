@@ -220,12 +220,14 @@ describe("teak parity commands", () => {
 
     const unquoted = await teak("search", "-tag:old");
     expect(unquoted.code).toBe(EXIT.usage);
-    expect(unquoted.stderr).toContain("unknown option '-tag:old'");
+    expect(unquoted.stderr).toContain(
+      "Unrecognized flag: -tag:old in command teak search"
+    );
     expect(unquoted.stderr).toContain('teak search "design -tag:old"');
     expect(unquoted.stderr).toContain("teak search -- -tag:old");
     const other = await teak("ls", "-bogus");
     expect(other.code).toBe(EXIT.usage);
-    expect(other.stderr).toContain("unknown option '-bogus'");
+    expect(other.stderr).toContain("Unrecognized flag: -b in command teak ls");
     expect(other.stderr).not.toContain("leave something out");
     expect((await teak("cards", "search", "-tag:old")).stderr).toContain(
       "teak search -- -tag:old"
@@ -726,7 +728,7 @@ describe("teak design rules", () => {
     expect(JSON.parse(result.stderr)).toEqual({
       error: {
         code: "USAGE",
-        message: "unknown option '--zzz'",
+        message: "Unrecognized flag: --zzz in command teak ls",
         next: "See the options with: teak ls --help",
         reason: "invalid_usage",
       },
@@ -737,7 +739,7 @@ describe("teak design rules", () => {
     const missing = await teak("tags", "rename");
     expect(missing.code).toBe(EXIT.usage);
     expect(missing.stderr).toBe(
-      "missing required argument 'from'\nSee the options with: teak tags rename --help\n"
+      "Missing required argument: from\nSee the options with: teak tags rename --help\n"
     );
     const afterGlobal = await teak("--fields", "id", "folders", "get");
     expect(afterGlobal.stderr).toContain(
@@ -745,13 +747,14 @@ describe("teak design rules", () => {
     );
     const unknown = await teak("cards", "bogus");
     expect(unknown.stderr).toBe(
-      "unknown command 'bogus'\nSee the options with: teak cards --help\n"
+      'Unknown subcommand "bogus" for "teak cards"\nSee the options with: teak cards --help\n'
     );
     expect((await teak("bogus")).stderr).toContain(
       "See the commands and options with: teak --help"
     );
-    expect((await teak("cards", "--", "get")).stderr).toContain(
-      "See the options with: teak cards get --help"
+    // After -- every word is an operand, so `get` isn't a command there.
+    expect((await teak("cards", "--", "get")).stderr).toBe(
+      'Unexpected positional argument: "get"\nSee the options with: teak cards --help\n'
     );
     expect(
       (await teak("cards", "pins", "--tag", "x", "order")).stderr
@@ -1014,11 +1017,12 @@ describe("teak CLI guidelines", () => {
     const { error } = JSON.parse(result.stderr);
     expect(error.reason).toBe("invalid_usage");
     expect(error.problems).toHaveLength(2);
-    expect(error.problems[0]).toBe(
-      "option '-n, --limit <NUMBER>' argument 'zero' is invalid. limit must be a positive number"
+    // In the order the command declares its flags.
+    expect(error.problems[0]).toStartWith(
+      'Invalid value for flag --type: "spaceship". type must be one of:'
     );
-    expect(error.problems[1]).toStartWith(
-      "option '--type <type>' argument 'spaceship' is invalid. type must be one of:"
+    expect(error.problems[1]).toBe(
+      'Invalid value for flag --limit: "zero". limit must be a positive number'
     );
     expect(requests).toHaveLength(0);
     const text = await teak("ls", "--limit", "zero", "--type", "spaceship");

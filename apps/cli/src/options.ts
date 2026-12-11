@@ -8,8 +8,9 @@ import { formatSearchQualifier } from "@teak/shared/search/qualifiers";
 import { parseShuffleSeed } from "@teak/shared/search/shuffle";
 import { parsePaletteHex } from "@teak/shared/utils/colorUtils";
 import { parseTimeSearchQuery } from "@teak/shared/utils/timeSearch";
-import { type Command, InvalidArgumentError, Option } from "commander";
 import type { CardListInput, CardSort, CardType, SearchMode } from "teak-sdk";
+import { parsed, repeated, text, toggle } from "./commandKit";
+import { InvalidArgumentError } from "./errors";
 import { warn } from "./runtime";
 
 const CARD_TYPES = CARD_LIST_PARAMS.type.values;
@@ -120,10 +121,6 @@ export const oneOf =
     return normalized;
   };
 
-const repeatable =
-  <T>(parse: (value: string) => T) =>
-  (value: string, previous: T[] = []) => [...previous, parse(value)];
-
 const parseHex = (value: string) => {
   if (!/^#?(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value.trim())) {
     throw new InvalidArgumentError("hex must be a color such as #112233");
@@ -131,7 +128,7 @@ const parseHex = (value: string) => {
   return value.trim();
 };
 
-const parsePaletteColor = (value: string) => {
+export const parsePaletteColor = (value: string) => {
   const hex = parsePaletteHex(value);
   if (!hex) {
     throw new InvalidArgumentError(
@@ -140,8 +137,6 @@ const parsePaletteColor = (value: string) => {
   }
   return hex;
 };
-
-export const collectPaletteColor = repeatable(parsePaletteColor);
 
 export const parseDateRange = (value: string, now?: Date) => {
   const parsed = parseTimeSearchQuery(value, { now });
@@ -187,10 +182,11 @@ export const parseSeed = (value: string): number => {
 export const MAX_ALL_CARDS = 10_000;
 
 /** `--cursor` is the old name of `--next`; it still works, unlisted. */
-export const hiddenCursorOption = () =>
-  new Option("--cursor <CURSOR>", "old name of --next").hideHelp();
+export const hiddenCursorFlag = () =>
+  text("cursor", "old name of --next", { hidden: true, metavar: "CURSOR" });
 
-export const cursorOption = (options: Record<string, unknown>) => {
+export const cursorOption = (input: object) => {
+  const options = input as Record<string, unknown>;
   if (typeof options.next === "string") {
     return options.next;
   }
@@ -262,159 +258,142 @@ export const queryOptions = (
   };
 };
 
-interface ListFlag {
-  /** Commander's flags, such as `-n, --limit <NUMBER>`. */
-  flags: string;
-  help: string;
-  parse?: (value: string, previous?: never) => unknown;
-}
-
 const LIST_TIME_HELP =
   "a time: 2026-01-01, 3d (3 days ago) or a millisecond timestamp";
 
 /**
- * The flag each card list parameter has, in help order. Every parameter of
- * the public contract needs one, or this doesn't compile.
+ * The flag each card list parameter has, in help order, keyed by the option
+ * name the listing reads. Every parameter of the public contract needs one,
+ * or this doesn't compile.
  */
-export const CARD_LIST_FLAGS: Record<CardListParam, ListFlag> = {
-  q: {
-    flags: "-q, --query <text>",
-    help: `${SEARCH_QUERY_HELP} Quote a search with a -: -q "design -tag:old"`,
-  },
-  similarTo: {
-    flags: "--similar-to <id>",
-    help: "only the cards closest in meaning to a card",
-  },
-  type: {
-    flags: "--type <type>",
-    help: "card type; repeat to match any of several",
-    parse: repeatable(parseType),
-  },
-  tag: {
-    flags: "--tag <tag>",
-    help: "exact tag; repeat to match any of several",
-    parse: repeatable((value: string) => value.trim()),
-  },
-  favorited: { flags: "--favorited", help: "favorites only" },
-  pinned: {
-    flags: "--pinned",
-    help: "pinned cards only, in their pinned order",
-  },
-  trashed: { flags: "--trashed", help: "cards in Trash only" },
-  archived: { flags: "--archived", help: "archived cards only" },
-  folder: {
-    flags: "--folder <folder>",
-    help: "cards in this folder, by name or id",
-  },
-  style: {
-    flags: "--style <style>",
-    help: `visual style, repeatable: ${CARD_LIST_PARAMS.style.values.join(", ")}`,
-    parse: repeatable(oneOf("style", CARD_LIST_PARAMS.style.values)),
-  },
-  hue: {
-    flags: "--hue <hue>",
-    help: `color family, repeatable: ${CARD_LIST_PARAMS.hue.values.join(", ")}`,
-    parse: repeatable(oneOf("hue", CARD_LIST_PARAMS.hue.values)),
-  },
-  hex: {
-    flags: "--hex <color>",
-    help: "exact color, repeatable",
-    parse: repeatable(parseHex),
-  },
-  mode: {
-    flags: "--mode <mode>",
-    help: "how --query finds cards: hybrid (words and meaning, the default), keyword or semantic",
-    parse: parseMode,
-  },
-  limit: {
-    flags: "-n, --limit <NUMBER>",
-    help: "how many cards to list",
-    parse: parseLimit,
-  },
-  cursor: {
-    flags: "--next <CURSOR>",
-    help: "continue a listing from where it stopped",
-  },
-  sort: {
-    flags: "--sort <sort>",
-    help: "newest, oldest, relevance (best match, with --query), shuffle, title (A–Z), site, updated or opened",
-    parse: parseSort,
-  },
-  shuffleSeed: {
-    flags: "--seed <NUMBER>",
-    help: "with --sort shuffle: the same seed gives the same order",
-    parse: parseSeed,
-  },
-  createdAfter: {
-    flags: "--created-after <TIME>",
-    help: `saved at or after ${LIST_TIME_HELP}`,
-    parse: parseTimestamp,
-  },
-  createdBefore: {
-    flags: "--created-before <TIME>",
-    help: `saved at or before ${LIST_TIME_HELP}`,
-    parse: parseTimestamp,
-  },
-  include: {
-    flags: "--include <groups>",
-    help: "content, metadata, processing",
-  },
+const listFlags = () => ({
+  query: text(
+    "query",
+    `${SEARCH_QUERY_HELP} Quote a search with a -: -q "design -tag:old"`,
+    { alias: "q", metavar: "text" }
+  ),
+  similarTo: text("similar-to", "only the cards closest in meaning to a card", {
+    metavar: "id",
+  }),
+  type: repeated(
+    "type",
+    "card type; repeat to match any of several",
+    parseType,
+    {
+      metavar: "type",
+    }
+  ),
+  tag: repeated(
+    "tag",
+    "exact tag; repeat to match any of several",
+    (value) => value.trim(),
+    { metavar: "tag" }
+  ),
+  favorited: toggle("favorited", "favorites only"),
+  pinned: toggle("pinned", "pinned cards only, in their pinned order"),
+  trashed: toggle("trashed", "cards in Trash only"),
+  archived: toggle("archived", "archived cards only"),
+  folder: text("folder", "cards in this folder, by name or id", {
+    metavar: "folder",
+  }),
+  style: repeated(
+    "style",
+    `visual style, repeatable: ${CARD_LIST_PARAMS.style.values.join(", ")}`,
+    oneOf("style", CARD_LIST_PARAMS.style.values),
+    { metavar: "style" }
+  ),
+  hue: repeated(
+    "hue",
+    `color family, repeatable: ${CARD_LIST_PARAMS.hue.values.join(", ")}`,
+    oneOf("hue", CARD_LIST_PARAMS.hue.values),
+    { metavar: "hue" }
+  ),
+  hex: repeated("hex", "exact color, repeatable", parseHex, {
+    metavar: "color",
+  }),
+  mode: parsed(
+    "mode",
+    "how --query finds cards: hybrid (words and meaning, the default), keyword or semantic",
+    parseMode,
+    { metavar: "mode" }
+  ),
+  limit: parsed("limit", "how many cards to list", parseLimit, {
+    alias: "n",
+    metavar: "NUMBER",
+  }),
+  next: text("next", "continue a listing from where it stopped", {
+    metavar: "CURSOR",
+  }),
+  sort: parsed(
+    "sort",
+    "newest, oldest, relevance (best match, with --query), shuffle, title (A–Z), site, updated or opened",
+    parseSort,
+    { metavar: "sort" }
+  ),
+  seed: parsed(
+    "seed",
+    "with --sort shuffle: the same seed gives the same order",
+    parseSeed,
+    { metavar: "NUMBER" }
+  ),
+  createdAfter: parsed(
+    "created-after",
+    `saved at or after ${LIST_TIME_HELP}`,
+    parseTimestamp,
+    { metavar: "TIME" }
+  ),
+  createdBefore: parsed(
+    "created-before",
+    `saved at or before ${LIST_TIME_HELP}`,
+    parseTimestamp,
+    { metavar: "TIME" }
+  ),
+  include: text("include", "content, metadata, processing", {
+    metavar: "groups",
+  }),
+});
+
+/** The long flag of each card list parameter, such as `--next` for `cursor`. */
+export const CARD_LIST_FLAG_NAMES: Record<CardListParam, string> = {
+  q: "--query",
+  similarTo: "--similar-to",
+  type: "--type",
+  tag: "--tag",
+  favorited: "--favorited",
+  pinned: "--pinned",
+  trashed: "--trashed",
+  archived: "--archived",
+  folder: "--folder",
+  style: "--style",
+  hue: "--hue",
+  hex: "--hex",
+  mode: "--mode",
+  limit: "--limit",
+  cursor: "--next",
+  sort: "--sort",
+  shuffleSeed: "--seed",
+  createdAfter: "--created-after",
+  createdBefore: "--created-before",
+  include: "--include",
 };
 
 /** The long flag a card list parameter has, such as `--next` for `cursor`. */
 export const listFlagFor = (param: CardListParam): string =>
-  /--[a-z-]+/.exec(CARD_LIST_FLAGS[param].flags)?.[0] ?? "";
+  CARD_LIST_FLAG_NAMES[param];
 
-export const withListOptions = (command: Command) => {
-  for (const { flags, help, parse } of Object.values(CARD_LIST_FLAGS)) {
-    const option = new Option(flags, help);
-    command.addOption(
-      parse
-        ? option.argParser(
-            parse as (value: string, previous: unknown) => unknown
-          )
-        : option
-    );
-  }
-  return command
-    .option(
-      "--date <phrase>",
-      'created in a range, such as "last week" or "march 2026"',
-      (value) => parseDateRange(value)
-    )
-    .addOption(hiddenCursorOption())
-    .option(
-      "-a, --all",
-      `follow every page, up to ${MAX_ALL_CARDS.toLocaleString("en-US")} cards`
-    );
-};
-
-// Commander stops at the first bad value. Each parser here records its
-// problem and lets parsing go on, and the root preAction hook reports them all
-// before any request.
-export const collectInputProblems = (
-  command: Command,
-  inputProblems: string[]
-) => {
-  for (const option of command.options) {
-    const parse = option.parseArg;
-    if (parse) {
-      option.parseArg = ((value: string, previous: unknown) => {
-        try {
-          return parse(value, previous);
-        } catch (error) {
-          if (!(error instanceof InvalidArgumentError)) {
-            throw error;
-          }
-          inputProblems.push(
-            `option '${option.flags}' argument '${value}' is invalid. ${error.message}`
-          );
-          return previous;
-        }
-      }) as typeof option.parseArg;
-    }
-  }
-  for (const child of command.commands) {
-    collectInputProblems(child, inputProblems);
-  }
-};
+/** Every card listing's flags: the contract's parameters, --date and --all. */
+export const listOptions = () => ({
+  ...listFlags(),
+  date: parsed(
+    "date",
+    'created in a range, such as "last week" or "march 2026"',
+    (value) => parseDateRange(value),
+    { metavar: "phrase" }
+  ),
+  cursor: hiddenCursorFlag(),
+  all: toggle(
+    "all",
+    `follow every page, up to ${MAX_ALL_CARDS.toLocaleString("en-US")} cards`,
+    { alias: "a" }
+  ),
+});

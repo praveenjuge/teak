@@ -2,7 +2,6 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Command } from "commander";
 import {
   bulkItems,
   getUploadFileInfo,
@@ -12,6 +11,7 @@ import {
   queryOptions,
 } from ".";
 import { resolveAddInput } from "./files";
+import { commandPaths, findCommand } from "./help";
 import { collectPages } from "./library";
 import { browserCommand, credentialSourceOrder } from "./runtime";
 
@@ -122,17 +122,13 @@ describe("teak cli formatting", () => {
 });
 
 describe("teak cli help", () => {
-  const commandsWithoutDescription = (command: Command, prefix: string) =>
-    command.commands.flatMap((sub): string[] => {
-      const name = `${prefix} ${sub.name()}`;
-      return [
-        ...(sub.description().trim() ? [] : [name]),
-        ...commandsWithoutDescription(sub, name),
-      ];
-    });
-
   test("every command has a --help description", () => {
-    expect(commandsWithoutDescription(program, "teak")).toEqual([]);
+    expect(
+      commandPaths(program).filter(
+        (path) =>
+          !findCommand(program, path.split(" ")).spec.description?.trim()
+      )
+    ).toEqual([]);
   });
 });
 

@@ -20,8 +20,8 @@ import {
   MARKDOWN_CONTENT_MAX_BYTES,
   MARKDOWN_CONTENT_TOO_LARGE_MESSAGE,
 } from "@teak/shared/markdown";
-import { InvalidArgumentError } from "commander";
 import { type CardType, parseTags, TeakApiError } from "teak-sdk";
+import { InvalidArgumentError } from "./errors";
 import { plainOutput } from "./mode";
 import {
   type ClientOptions,

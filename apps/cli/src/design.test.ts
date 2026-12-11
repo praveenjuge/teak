@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { bulkItemProblem } from "@teak/shared/bulkItems";
-import { type Command, InvalidArgumentError } from "commander";
+import { Effect } from "effect";
 import { TeakApiError } from "teak-sdk";
 import {
   ConfirmationRequiredError,
@@ -8,6 +8,7 @@ import {
   ERROR_REASONS,
   formatErrorText,
   InterruptedError,
+  InvalidArgumentError,
 } from "./errors";
 import {
   displayWidth,
@@ -15,7 +16,7 @@ import {
   formatCardTable,
   formatTagRows,
 } from "./format";
-import { commandPath, completions, EXAMPLES, findCommand } from "./help";
+import { commandPaths, completions, EXAMPLES, findCommand } from "./help";
 import { changesData, program, SHORTCUTS } from "./index";
 import { collectPages } from "./library";
 import { canPrompt, isAgent, isInteractive, type ModeInput } from "./mode";
@@ -164,35 +165,30 @@ const words = (line: string) =>
     (match) => match[1] ?? match[2] ?? match[3] ?? ""
   );
 
-const knownOptions = (command: Command) => {
-  const known = new Set<string>(["--help", "-h"]);
-  for (let scope: Command | null = command; scope; scope = scope.parent) {
-    for (const option of scope.options) {
-      if (option.long) {
-        known.add(option.long);
-      }
-      if (option.short) {
-        known.add(option.short);
-      }
-      if (option.negate && option.long) {
-        known.add(option.long);
-      }
+type Spec = ReturnType<typeof findCommand>["spec"];
+
+const knownOptions = (spec: Spec) => {
+  const known = new Set<string>();
+  for (const flag of spec.flags) {
+    known.add(`--${flag.name}`);
+    if (flag.negation) {
+      known.add(
+        flag.negation.startsWith("-") ? flag.negation : `--${flag.negation}`
+      );
+    }
+    for (const alias of flag.aliases) {
+      known.add(alias.length === 1 ? `-${alias}` : `--${alias}`);
     }
   }
   return known;
 };
 
-const takesValue = (command: Command, flag: string) => {
-  for (let scope: Command | null = command; scope; scope = scope.parent) {
-    const option = scope.options.find(
-      (candidate) => candidate.long === flag || candidate.short === flag
-    );
-    if (option) {
-      return option.required || option.optional;
-    }
-  }
-  return false;
-};
+const takesValue = (spec: Spec, token: string) =>
+  spec.flags.some(
+    (flag) =>
+      flag.type._tag !== "Boolean" &&
+      [flag.name, ...flag.aliases].includes(token.replace(/^--?/, ""))
+  );
 
 describe("help", () => {
   const examples = Object.entries(EXAMPLES).flatMap(([path, lines]) =>
@@ -203,14 +199,13 @@ describe("help", () => {
     const tokens = words(line);
     expect(tokens[0]).toBe("teak");
     const rest = tokens.slice(1);
-    const { command, consumed } = findCommand(program, rest);
+    const { consumed, path: found, spec } = findCommand(program, rest);
     if (path !== "") {
       const depth = path.split(" ").length;
-      expect(
-        commandPath(findCommand(program, rest.slice(0, depth)).command)
-      ).toBe(path);
+      expect(findCommand(program, rest.slice(0, depth)).path).toBe(path);
     }
-    const known = knownOptions(command);
+    expect(consumed).toBe(found === "" ? 0 : found.split(" ").length);
+    const known = knownOptions(spec);
     const positionals: string[] = [];
     const args = rest.slice(consumed);
     for (let index = 0; index < args.length; index += 1) {
@@ -220,14 +215,14 @@ describe("help", () => {
       }
       if (token.startsWith("-") && token !== "-") {
         expect(known).toContain(token);
-        if (takesValue(command, token)) {
+        if (takesValue(spec, token)) {
           index += 1;
         }
       } else {
         positionals.push(token);
       }
     }
-    const declared = command.registeredArguments;
+    const declared = spec.arguments;
     const required = declared.filter((argument) => argument.required).length;
     expect(positionals.length).toBeGreaterThanOrEqual(required);
     if (!declared.at(-1)?.variadic) {
@@ -236,37 +231,26 @@ describe("help", () => {
   });
 
   test("every visible command has examples", () => {
-    const missing: string[] = [];
-    const visit = (command: Command, prefix: string[]) => {
-      for (const child of command.createHelp().visibleCommands(command)) {
-        const path = [...prefix, child.name()];
-        const key = path.join(" ");
-        if (
-          child.name() !== "help" &&
-          !(key in SHORTCUTS) &&
-          !EXAMPLES[key]?.length
-        ) {
-          missing.push(key);
-        }
-        visit(child, path);
-      }
-    };
-    visit(program, []);
+    const missing = commandPaths(program).filter(
+      (path) => !(path in SHORTCUTS || EXAMPLES[path]?.length)
+    );
     expect(missing).toEqual([]);
   });
 
   test("each shortcut takes exactly the arguments and options of its cards command", () => {
-    const shape = (command: Command) => ({
-      arguments: command.registeredArguments.map((argument) => [
-        argument.name(),
+    const shape = (spec: Spec) => ({
+      arguments: spec.arguments.map((argument) => [
+        argument.name,
         argument.required,
-        argument.variadic,
+        argument.variadic !== undefined,
       ]),
-      options: command.options.map((option) => option.flags).sort(),
+      options: spec.flags
+        .map((flag) => `${flag.name} ${flag.aliases.join(",")} ${flag.hidden}`)
+        .sort(),
     });
     for (const [shortcut, name] of Object.entries(SHORTCUTS)) {
-      const top = findCommand(program, [shortcut]).command;
-      const canonical = findCommand(program, ["cards", name]).command;
+      const top = findCommand(program, [shortcut]).spec;
+      const canonical = findCommand(program, ["cards", name]).spec;
       expect({ shortcut, ...shape(top) }).toEqual({
         shortcut,
         ...shape(canonical),
@@ -383,6 +367,8 @@ describe("tag list", () => {
 
 describe("update check", () => {
   const DAY = 24 * 60 * 60 * 1000;
+  const check = (input: Parameters<typeof checkForUpdate>[0]) =>
+    Effect.runPromise(checkForUpdate(input));
 
   test("compares major, minor and patch as numbers", () => {
     expect(isNewer("1.0.10", "1.0.9")).toBe(true);
@@ -393,11 +379,11 @@ describe("update check", () => {
 
   test("asks at most once a day and says so at most once a day", async () => {
     let asked = 0;
-    const fetchLatest = () => {
+    const fetchLatest = Effect.sync(() => {
       asked += 1;
-      return Promise.resolve("1.0.99");
-    };
-    const first = await checkForUpdate({
+      return "1.0.99";
+    });
+    const first = await check({
       current: "1.0.93",
       fetchLatest,
       now: 10 * DAY,
@@ -406,7 +392,7 @@ describe("update check", () => {
     expect(first.notice).toBe(
       "teak-cli 1.0.99 is out (you have 1.0.93). Update with: npm install -g teak-cli@latest"
     );
-    const later = await checkForUpdate({
+    const later = await check({
       current: "1.0.93",
       fetchLatest,
       now: 10 * DAY + 1000,
@@ -414,7 +400,7 @@ describe("update check", () => {
     });
     expect(later.notice).toBeUndefined();
     expect(asked).toBe(1);
-    const tomorrow = await checkForUpdate({
+    const tomorrow = await check({
       current: "1.0.93",
       fetchLatest,
       now: 11 * DAY,
@@ -425,16 +411,16 @@ describe("update check", () => {
   });
 
   test("says nothing when up to date or offline, and doesn't retry offline each run", async () => {
-    const upToDate = await checkForUpdate({
+    const upToDate = await check({
       current: "1.0.99",
-      fetchLatest: () => Promise.resolve("1.0.99"),
+      fetchLatest: Effect.succeed("1.0.99"),
       now: DAY,
       state: {},
     });
     expect(upToDate.notice).toBeUndefined();
-    const offline = await checkForUpdate({
+    const offline = await check({
       current: "1.0.93",
-      fetchLatest: () => Promise.reject(new Error("offline")),
+      fetchLatest: Effect.fail(new Error("offline")),
       now: DAY,
       state: {},
     });

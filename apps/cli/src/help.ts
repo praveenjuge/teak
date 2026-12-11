@@ -1,4 +1,6 @@
-import { type Command, InvalidArgumentError } from "commander";
+import { Option } from "effect";
+import { type Command, CommandSpec, GlobalFlag } from "effect/cli";
+import { InvalidArgumentError } from "./errors";
 import { write } from "./runtime";
 
 // One to three examples per command, keyed by its canonical path. Each one
@@ -128,6 +130,11 @@ export const EXAMPLES: Record<string, string[]> = {
   ],
   "export status": ["teak export status"],
   "export download": ["teak export download -o ./teak-backup.zip"],
+  help: [
+    "teak help cards list",
+    'teak help --search "move to trash"',
+    "teak help --json",
+  ],
   completion: [
     "teak completion bash >> ~/.bashrc",
     "teak completion zsh > ~/.zfunc/_teak",
@@ -167,16 +174,13 @@ const table = (rows: readonly (readonly [string, string])[]) => {
   return rows.map(([key, text]) => `  ${key.padEnd(width)}  ${text}`);
 };
 
+/** Below the root help: what exits mean, the environment, and output modes. */
 export const rootHelpFooter = () =>
   [
-    "",
-    "Examples:",
-    ...ROOT_EXAMPLES.map((line) => `  ${line}`),
-    "",
-    "Exit codes:",
+    "EXIT CODES",
     ...table(EXIT_CODES),
     "",
-    "Environment:",
+    "ENVIRONMENT",
     ...table(ENVIRONMENT),
     "",
     "Add --json to any command for one JSON document on stdout, and --fields to keep only some keys.",
@@ -184,120 +188,98 @@ export const rootHelpFooter = () =>
     'Find a command by what it does: teak help --search "<WORDS>". Help as JSON: teak help --json',
   ].join("\n");
 
-export const commandPath = (command: Command) => {
-  const names: string[] = [];
-  let current: Command | null = command;
-  while (current?.parent) {
-    names.unshift(current.name());
-    current = current.parent;
-  }
-  return names.join(" ");
-};
+/** A command's examples for its help: the canonical command's, by path. */
+export const examplesFor = (path: string) =>
+  (EXAMPLES[path] ?? (path === "" ? ROOT_EXAMPLES : [])).map((command) => ({
+    command,
+  }));
+type AnyCommand = Command.Command.Any;
 
-/** Adds each command's examples below its help, walking the whole tree. */
-export const addExamples = (
-  root: Command,
-  shortcuts: Record<string, string> = {}
-) => {
-  const visit = (command: Command) => {
-    for (const child of command.commands) {
-      const path = commandPath(child);
-      const examples = EXAMPLES[shortcuts[path] ?? path];
-      if (examples?.length) {
-        child.addHelpText(
-          "after",
-          ["", "Examples:", ...examples.map((line) => `  ${line}`)].join("\n")
-        );
-      }
-      visit(child);
-    }
-  };
-  visit(root);
-  root.addHelpText("after", rootHelpFooter());
-};
+/** Built-in flags every command has; help lists them once, at the top. */
+const BUILT_IN_FLAGS = new Set(["help", "old-version"]);
+
+const specAt = (root: AnyCommand, names: readonly string[]) =>
+  Option.getOrUndefined(
+    CommandSpec.resolve(root, [root.name, ...names], {
+      builtIns: [GlobalFlag.Help, GlobalFlag.Version],
+    })
+  );
 
 /** Finds the command a list of words names, following aliases. */
-export const findCommand = (root: Command, words: string[]) => {
-  let command = root;
-  let consumed = 0;
+export const findCommand = (root: AnyCommand, words: readonly string[]) => {
+  const names: string[] = [];
+  let spec = specAt(root, names);
   for (const word of words) {
-    const child = command.commands.find(
-      (candidate) =>
-        candidate.name() === word || candidate.aliases().includes(word)
+    const child = spec?.subcommands.find(
+      (candidate) => candidate.name === word || candidate.alias === word
     );
     if (!child) {
       break;
     }
-    command = child;
-    consumed += 1;
+    names.push(child.name);
+    spec = specAt(root, names);
   }
-  return { command, consumed };
+  if (!spec) {
+    throw new Error(`No command at ${names.join(" ")}`);
+  }
+  return { consumed: names.length, path: names.join(" "), spec };
+};
+
+type Spec = CommandSpec.Spec;
+type FlagSpec = CommandSpec.Flag;
+
+const visibleChildren = (spec: Spec) =>
+  spec.subcommands.filter((child) => !child.unlisted);
+
+/** A command's own flags; the root's are the global ones. */
+const ownFlags = (spec: Spec, root: boolean) =>
+  spec.flags.filter(
+    (flag) =>
+      !(flag.hidden || BUILT_IN_FLAGS.has(flag.name)) &&
+      (root ? flag.scope._tag === "Global" : flag.scope._tag === "Local") &&
+      flag.name !== "completions"
+  );
+
+const shortAlias = (flag: FlagSpec) =>
+  flag.aliases.find((alias) => alias.length === 1);
+
+const flagValue = (flag: FlagSpec) =>
+  flag.type._tag === "Boolean" ? null : `<${flag.metavar ?? flag.typeName}>`;
+
+/** A flag as one usage string, such as `-n, --limit <NUMBER>`. */
+export const flagUsage = (flag: FlagSpec) => {
+  const short = shortAlias(flag);
+  const value = flagValue(flag);
+  return `${short ? `-${short}, ` : ""}--${flag.name}${value ? ` ${value}` : ""}`;
+};
+
+const argumentUsage = (argument: CommandSpec.Argument) => {
+  const variadic = argument.variadic ? "..." : "";
+  return argument.required
+    ? `<${argument.name}${variadic}>`
+    : `[${argument.name}${variadic}]`;
 };
 
 /**
  * What can come next on a command line: subcommands, or with a leading dash
- * the options of the command so far and of the commands above it. `words`
- * ends with the word being completed, which may be empty.
+ * the flags of the command so far and the global ones. `words` ends with the
+ * word being completed, which may be empty.
  */
-export const completions = (root: Command, words: string[]) => {
+export const completions = (root: AnyCommand, words: string[]) => {
   const current = words.at(-1) ?? "";
   const before = words.slice(0, -1).filter((word) => !word.startsWith("-"));
-  const { command } = findCommand(root, before);
-  const help = command.createHelp();
-  let candidates: string[];
-  if (current.startsWith("-")) {
-    candidates = [];
-    for (let scope: Command | null = command; scope; scope = scope.parent) {
-      for (const option of help.visibleOptions(scope)) {
-        if (option.long) {
-          candidates.push(option.long);
-        }
-      }
-    }
-  } else {
-    candidates = help
-      .visibleCommands(command)
-      .map((child) => child.name())
-      .filter((name) => name !== "help");
-  }
+  const { spec } = findCommand(root, before);
+  const candidates = current.startsWith("-")
+    ? spec.flags
+        .filter((flag) => !flag.hidden && flag.name !== "completions")
+        .map((flag) => `--${flag.name}`)
+    : visibleChildren(spec).map((child) => child.name);
   return [...new Set(candidates)]
     .filter((candidate) => candidate.startsWith(current))
     .sort();
 };
 
 export const SHELLS = ["bash", "zsh", "fish"] as const;
-
-/** A script that asks `teak __complete` what comes next; it reads no files. */
-export const completionScript = (shell: (typeof SHELLS)[number]) => {
-  if (shell === "bash") {
-    return [
-      '# teak completion for bash. Add to ~/.bashrc: eval "$(teak completion bash)"',
-      "_teak() {",
-      "  local IFS=$'\\n'",
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: bash syntax, not a template
-      '  COMPREPLY=($(teak __complete "${COMP_WORDS[@]:1:COMP_CWORD}" 2>/dev/null))',
-      "}",
-      "complete -o default -F _teak teak",
-    ].join("\n");
-  }
-  if (shell === "zsh") {
-    return [
-      "#compdef teak",
-      "# teak completion for zsh. Save as _teak in a directory on $fpath.",
-      "_teak() {",
-      "  local -a candidates",
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: zsh syntax, not a template
-      '  candidates=("${(@f)$(teak __complete "${(@)words[2,CURRENT]}" 2>/dev/null)}")',
-      "  compadd -a candidates",
-      "}",
-      'if [ "$funcstack[1]" = "_teak" ]; then _teak "$@"; else compdef _teak teak; fi',
-    ].join("\n");
-  }
-  return [
-    "# teak completion for fish. Save as ~/.config/fish/completions/teak.fish",
-    "complete -c teak -f -a '(teak __complete (commandline -opc)[2..-1] (commandline -ct) 2>/dev/null)'",
-  ].join("\n");
-};
 
 export interface CommandDescription {
   aliases: string[];
@@ -320,55 +302,77 @@ export interface CommandDescription {
   }[];
 }
 
-const visibleChildren = (command: Command) =>
-  command
-    .createHelp()
-    .visibleCommands(command)
-    .filter((child) => child.name() !== "help");
+const describeAt = (
+  root: AnyCommand,
+  names: string[],
+  shortcuts: Record<string, string>
+): CommandDescription => {
+  const spec = specAt(root, names);
+  if (!spec) {
+    throw new Error(`No command at ${names.join(" ")}`);
+  }
+  const path = names.join(" ");
+  return {
+    command: `teak${path ? ` ${path}` : ""}`,
+    description: spec.description ?? "",
+    aliases: spec.alias ? [spec.alias] : [],
+    arguments: spec.arguments.map((argument) => ({
+      description: argument.description ?? "",
+      name: argument.name,
+      required: argument.required,
+      variadic: argument.variadic !== undefined,
+    })),
+    options: ownFlags(spec, names.length === 0).map((flag) => {
+      const short = shortAlias(flag);
+      return {
+        description: flag.description ?? "",
+        flags: flagUsage(flag),
+        long: `--${flag.name}`,
+        short: short ? `-${short}` : null,
+        value: flagValue(flag),
+      };
+    }),
+    examples: EXAMPLES[shortcuts[path] ?? path] ?? [],
+    commands: visibleChildren(spec).map((child) =>
+      describeAt(root, [...names, child.name], shortcuts)
+    ),
+  };
+};
 
 /**
  * A command and everything under it, from the same metadata `--help` prints:
  * what `teak help --json` and `teak <command> --help --json` show.
  */
 export const describeCommand = (
-  command: Command,
+  root: AnyCommand,
+  path: string,
   shortcuts: Record<string, string> = {}
-): CommandDescription => {
-  const help = command.createHelp();
-  const path = commandPath(command);
-  return {
-    command: `teak${path ? ` ${path}` : ""}`,
-    description: command.description(),
-    aliases: command.aliases(),
-    arguments: command.registeredArguments.map((argument) => ({
-      description: argument.description,
-      name: argument.name(),
-      required: argument.required,
-      variadic: argument.variadic,
-    })),
-    options: help.visibleOptions(command).map((option) => ({
-      description: option.description,
-      flags: option.flags,
-      long: option.long ?? null,
-      short: option.short ?? null,
-      value: /<[^>]+>|\[[^\]]+\]/.exec(option.flags)?.[0] ?? null,
-    })),
-    examples: EXAMPLES[shortcuts[path] ?? path] ?? [],
-    commands: visibleChildren(command).map((child) =>
-      describeCommand(child, shortcuts)
-    ),
-  };
-};
+) => describeAt(root, path ? path.split(" ") : [], shortcuts);
 
 /** The whole CLI as data: every command, the exit codes and the environment. */
 export const describeCli = (
-  root: Command,
+  root: AnyCommand,
   shortcuts: Record<string, string> = {}
 ) => ({
-  ...describeCommand(root, shortcuts),
+  ...describeCommand(root, "", shortcuts),
   environment: Object.fromEntries(ENVIRONMENT),
   exitCodes: Object.fromEntries(EXIT_CODES),
 });
+
+/** Every visible command path, such as "cards list", parents first. */
+export const commandPaths = (root: AnyCommand) => {
+  const paths: string[] = [];
+  const visit = (names: string[]) => {
+    const spec = specAt(root, names);
+    for (const child of spec ? visibleChildren(spec) : []) {
+      const path = [...names, child.name];
+      paths.push(path.join(" "));
+      visit(path);
+    }
+  };
+  visit([]);
+  return paths;
+};
 
 export interface CommandMatch {
   command: string;
@@ -384,7 +388,7 @@ export interface CommandMatch {
  * run, not as commands of their own.
  */
 export const searchCommands = (
-  root: Command,
+  root: AnyCommand,
   query: string,
   shortcuts: Record<string, string> = {}
 ): CommandMatch[] => {
@@ -399,46 +403,46 @@ export const searchCommands = (
     ])
   );
   const matches: (CommandMatch & { depth: number; score: number })[] = [];
-  const visit = (command: Command) => {
-    for (const child of visibleChildren(command)) {
-      const path = commandPath(child);
-      if (shortcuts[path]) {
-        continue;
-      }
-      const options = child.createHelp().visibleOptions(child);
-      const text = [
-        path,
-        ...child.aliases(),
-        child.description(),
-        ...(EXAMPLES[path] ?? []),
-        ...options.map((option) => `${option.flags} ${option.description}`),
-      ]
-        .join(" ")
-        .toLowerCase()
-        .split(/[^a-z0-9]+/);
-      // A word in the command's own name counts double.
-      const name = path.split(/[^a-z0-9]+/);
-      const score = words.reduce(
-        (total, word) =>
-          total +
-          (text.some((token) => token.startsWith(word)) ? 1 : 0) +
-          (name.some((token) => token.startsWith(word)) ? 1 : 0),
-        0
-      );
-      if (score > 0) {
-        const shortcut = shortcutFor[path];
-        matches.push({
-          command: `teak ${path}`,
-          depth: path.split(" ").length,
-          description: child.description(),
-          score,
-          ...(shortcut ? { shortcut: `teak ${shortcut}` } : {}),
-        });
-      }
-      visit(child);
+  for (const path of commandPaths(root)) {
+    if (shortcuts[path]) {
+      continue;
     }
-  };
-  visit(root);
+    const spec = specAt(root, path.split(" "));
+    if (!spec) {
+      continue;
+    }
+    const text = [
+      path,
+      ...(spec.alias ? [spec.alias] : []),
+      spec.description ?? "",
+      ...(EXAMPLES[path] ?? []),
+      ...ownFlags(spec, false).map(
+        (flag) => `${flagUsage(flag)} ${flag.description ?? ""}`
+      ),
+    ]
+      .join(" ")
+      .toLowerCase()
+      .split(/[^a-z0-9]+/);
+    // A word in the command's own name counts double.
+    const name = path.split(/[^a-z0-9]+/);
+    const score = words.reduce(
+      (total, word) =>
+        total +
+        (text.some((token) => token.startsWith(word)) ? 1 : 0) +
+        (name.some((token) => token.startsWith(word)) ? 1 : 0),
+      0
+    );
+    if (score > 0) {
+      const shortcut = shortcutFor[path];
+      matches.push({
+        command: `teak ${path}`,
+        depth: path.split(" ").length,
+        description: spec.description ?? "",
+        score,
+        ...(shortcut ? { shortcut: `teak ${shortcut}` } : {}),
+      });
+    }
+  }
   return matches
     .sort(
       (a, b) =>
@@ -450,66 +454,36 @@ export const searchCommands = (
     .map(({ depth: _depth, score: _score, ...match }) => match);
 };
 
-const beforeDoubleDash = (words: string[]) => {
-  const end = words.indexOf("--");
-  return end === -1 ? words : words.slice(0, end);
-};
-
-/**
- * `teak help --json`, `teak <command> --help --json` and `teak help --search
- * <words>`: help as data, and commands found by what they do. Like --help,
- * they read no credentials and make no request. Returns false for anything
- * else, which Commander handles.
- */
-export const answerHelp = (
-  root: Command,
-  argv: string[],
+/** `teak help --search <words>`: commands found by what they do. */
+export const writeCommandSearch = (
+  root: AnyCommand,
+  query: string,
+  json: boolean,
   shortcuts: Record<string, string> = {}
 ) => {
-  const words = beforeDoubleDash(argv.slice(2));
-  const json = words.includes("--json");
-  const asksHelp = words[0] === "help";
-  const positional = (list: string[]) =>
-    list.filter((word) => !word.startsWith("-"));
-  const searchAt = words.indexOf("--search");
-  if (asksHelp && searchAt !== -1) {
-    const query = positional(words.slice(searchAt + 1)).join(" ");
-    if (!query) {
-      throw new InvalidArgumentError(
-        'say what you want to do: teak help --search "move to trash"'
-      );
-    }
-    const matches = searchCommands(root, query, shortcuts);
-    if (json) {
-      write({ query, results: matches }, { json: true });
-    } else if (matches.length === 0) {
-      process.stderr.write(
-        "No commands match. See every command with: teak --help\n"
-      );
-    } else {
-      const label = (match: (typeof matches)[number]) =>
-        match.shortcut ? `${match.command} (${match.shortcut})` : match.command;
-      const width = Math.max(...matches.map((match) => label(match).length));
-      write(
-        matches
-          .map((match) => `${label(match).padEnd(width)}  ${match.description}`)
-          .join("\n"),
-        {}
-      );
-    }
-    return true;
+  if (!query) {
+    throw new InvalidArgumentError(
+      'say what you want to do: teak help --search "move to trash"'
+    );
   }
-  const asksFlag = words.includes("--help") || words.includes("-h");
-  if (!(json && (asksHelp || asksFlag))) {
-    return false;
+  const matches = searchCommands(root, query, shortcuts);
+  if (json) {
+    write({ query, results: matches }, { json: true });
+  } else if (matches.length === 0) {
+    process.stderr.write(
+      "No commands match. See every command with: teak --help\n"
+    );
+  } else {
+    const label = (match: (typeof matches)[number]) =>
+      match.shortcut ? `${match.command} (${match.shortcut})` : match.command;
+    const width = Math.max(...matches.map((match) => label(match).length));
+    write(
+      matches
+        .map((match) => `${label(match).padEnd(width)}  ${match.description}`)
+        .join("\n"),
+      {}
+    );
   }
-  const names = positional(asksHelp ? words.slice(1) : words);
-  const { command } = findCommand(root, names);
-  write(
-    command === root
-      ? describeCli(root, shortcuts)
-      : describeCommand(command, shortcuts),
-    { json: true }
-  );
-  return true;
 };
+
+export { argumentUsage };
