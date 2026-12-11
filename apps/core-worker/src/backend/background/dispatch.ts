@@ -11,6 +11,7 @@ import {
   or,
   type SQL,
 } from "drizzle-orm";
+import { Effect, Result } from "effect";
 import { dispatchVaultItems, runEndings } from "../../coreBackground";
 import {
   type DispatchItem,
@@ -20,6 +21,7 @@ import {
 import { workflowDispatches } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
 import { insertDispatch } from "../writes/outbox";
+import { causeMessage, runRejectingAsThrown } from "./causeMessage";
 import type { BackgroundContext } from "./context";
 
 export type DispatchRow = Doc<"workflowDispatches">;
@@ -290,10 +292,17 @@ const markDelivered = (ctx: WriteContext, ids: string[]) => {
   }
 };
 
-const sendItems = async (
+/** A Promise from code that isn't on Effect yet, failing with what it threw. */
+const attempt = <A>(run: () => PromiseLike<A>) =>
+  Effect.tryPromise({
+    try: () => Promise.resolve().then(run),
+    catch: (e) => e,
+  });
+
+const sendItems = Effect.fnUntraced(function* (
   bg: BackgroundContext,
   claimed: Extract<Claimed, { kind: "item" }>[]
-) => {
+) {
   if (claimed.length === 0) {
     return;
   }
@@ -305,15 +314,18 @@ const sendItems = async (
           item.type !== "analytics-event" && !accepted?.has(index)
       )
       .map(({ id }) => id);
-  let failed: string[];
-  let delivered: string[] = [];
-  let error = "dispatch_rejected";
-  try {
-    const { results } = await dispatchVaultItems(
+  const sent = yield* attempt(() =>
+    dispatchVaultItems(
       bg.env,
       bg.teakUserId,
       claimed.map(({ item }) => item)
-    );
+    )
+  ).pipe(Effect.result);
+  let failed: string[];
+  let delivered: string[] = [];
+  let error = "dispatch_rejected";
+  if (Result.isSuccess(sent)) {
+    const { results } = sent.success;
     const accepted = new Set(
       results.filter((result) => result.ok).map((result) => result.index)
     );
@@ -325,37 +337,39 @@ const sendItems = async (
       )
       .map(({ id }) => id);
     error = results.find((result) => !result.ok)?.error ?? error;
-  } catch (caught) {
+  } else {
     failed = retryable();
-    error = errorText(caught);
+    error = errorText(sent.failure);
   }
-  await bg.write((ctx) => {
+  yield* bg.writing((ctx) => {
     markDelivered(ctx, delivered);
     release(ctx, failed, error);
   });
-};
+});
 
-const runCalls = async (
+const runCalls = Effect.fnUntraced(function* (
   bg: BackgroundContext,
   claimed: Extract<Claimed, { kind: "call" }>[]
-) => {
+) {
   for (const { id, row } of claimed) {
     const spec = dispatchSpecFor(row.kind);
-    try {
+    yield* Effect.gen(function* () {
       if (spec?.delivery !== "call") {
-        throw new Error("not_a_call");
+        return yield* Effect.fail(new Error("not_a_call"));
       }
-      await spec.run(bg, row);
-      await bg.write((ctx) => {
+      yield* attempt(() => spec.run(bg, row));
+      yield* bg.writing((ctx) => {
         markDelivered(ctx, [id]);
       });
-    } catch (error) {
-      await bg.write((ctx) => {
-        release(ctx, [id], errorText(error));
-      });
-    }
+    }).pipe(
+      Effect.catchCause((cause) =>
+        bg.writing((ctx) => {
+          release(ctx, [id], causeMessage(cause));
+        })
+      )
+    );
   }
-};
+});
 
 const reclaimInterruptedCalls = (ctx: WriteContext) => {
   const interrupted = readRows(
@@ -373,22 +387,25 @@ const reclaimInterruptedCalls = (ctx: WriteContext) => {
   );
 };
 
-export const flushOutbox = async (bg: BackgroundContext): Promise<void> => {
-  await bg.write(reclaimInterruptedCalls);
+/** Sends the outbox's due items and runs its due calls, a few rounds. */
+export const outboxFlush = Effect.fn("outboxFlush")(function* (
+  bg: BackgroundContext
+) {
+  yield* bg.writing(reclaimInterruptedCalls);
   const captureEvents = Boolean(bg.env.POSTHOG_PROJECT_TOKEN?.trim());
   for (let round = 0; round < FLUSH_ROUNDS; round += 1) {
-    const claimed = await bg.write((ctx) => claim(ctx, captureEvents));
+    const claimed = yield* bg.writing((ctx) => claim(ctx, captureEvents));
     if (claimed.length === 0) {
       return;
     }
-    await sendItems(
+    yield* sendItems(
       bg,
       claimed.filter(
         (entry): entry is Extract<Claimed, { kind: "item" }> =>
           entry.kind === "item"
       )
     );
-    await runCalls(
+    yield* runCalls(
       bg,
       claimed.filter(
         (entry): entry is Extract<Claimed, { kind: "call" }> =>
@@ -396,7 +413,11 @@ export const flushOutbox = async (bg: BackgroundContext): Promise<void> => {
       )
     );
   }
-};
+});
+
+/** `outboxFlush` as a Promise: it rejects as a write threw. */
+export const flushOutbox = (bg: BackgroundContext): Promise<void> =>
+  runRejectingAsThrown(outboxFlush(bg));
 
 export const completeRun = (
   ctx: WriteContext,
@@ -471,19 +492,24 @@ const staleRuns = (ctx: WriteContext): DispatchRow[] =>
     );
   });
 
-export const reconcileStaleRuns = async (bg: BackgroundContext) => {
-  const stale = (await bg.write(staleRuns)).slice(0, MAX_DISPATCH_ITEMS);
+/** Ends the outbox's runs whose workflow ended without reporting. */
+export const staleRunsReconcile = Effect.fn("staleRunsReconcile")(function* (
+  bg: BackgroundContext
+) {
+  const stale = (yield* bg.writing(staleRuns)).slice(0, MAX_DISPATCH_ITEMS);
   if (stale.length === 0) {
     return;
   }
-  const endings = await runEndings(
-    bg.env,
-    stale.map((row) => ({
-      instanceId: row.instanceId as string,
-      workflow: (workflowSpec(row) as { workflow: string }).workflow,
-    }))
+  const endings = yield* attempt(() =>
+    runEndings(
+      bg.env,
+      stale.map((row) => ({
+        instanceId: row.instanceId as string,
+        workflow: (workflowSpec(row) as { workflow: string }).workflow,
+      }))
+    )
   );
-  await bg.write((ctx) => {
+  yield* bg.writing((ctx) => {
     const open: string[] = [];
     for (const ending of endings) {
       if (ending.status === "running") {
@@ -502,7 +528,11 @@ export const reconcileStaleRuns = async (bg: BackgroundContext) => {
       }
     }
   });
-};
+});
+
+/** `staleRunsReconcile` as a Promise. */
+export const reconcileStaleRuns = (bg: BackgroundContext): Promise<void> =>
+  runRejectingAsThrown(staleRunsReconcile(bg));
 
 export const pruneOutbox = (ctx: WriteContext) => {
   const sentDeletes = ctx.docs.decode<DispatchRow>(

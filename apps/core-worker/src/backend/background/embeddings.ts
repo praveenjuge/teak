@@ -16,9 +16,11 @@ import {
   or,
   type SQL,
 } from "drizzle-orm";
+import { Effect } from "effect";
 import { cardEmbeddings, cards, cardTextContents } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
 import type { AlarmJob, AlarmReadContext } from "./alarm";
+import { causeMessage, runRejectingAsThrown } from "./causeMessage";
 import type { BackgroundContext, BackgroundEnv } from "./context";
 import { callCoreOp, isCoreConfigured } from "./core";
 import { buildEmbeddingText, embeddingHash } from "./embeddingText";
@@ -277,55 +279,64 @@ const recordFailures = (ctx: WriteContext, items: Claimed[], error: string) => {
   }
 };
 
-const errorText = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
+/** A Promise from code that isn't on Effect yet, failing with what it threw. */
+const attempt = <A>(run: () => PromiseLike<A>) =>
+  Effect.tryPromise({
+    try: () => Promise.resolve().then(run),
+    catch: (e) => e,
+  });
 
-const deleteVectorIds = async (
+const deleteVectorIds = Effect.fnUntraced(function* (
   env: BackgroundEnv,
   shard: number,
   ids: string[]
-) => {
+) {
   for (let start = 0; start < ids.length; start += VECTOR_DELETE_MAX_IDS) {
-    const outcome = await callCoreOp(
-      env,
-      (core) =>
-        core.vectorDelete({
-          ids: ids.slice(start, start + VECTOR_DELETE_MAX_IDS),
-          shard,
-        }),
-      { timeoutMs: 30_000 }
+    const outcome = yield* attempt(() =>
+      callCoreOp(
+        env,
+        (core) =>
+          core.vectorDelete({
+            ids: ids.slice(start, start + VECTOR_DELETE_MAX_IDS),
+            shard,
+          }),
+        { timeoutMs: 30_000 }
+      )
     );
     if (outcome.kind !== "ok") {
-      throw new Error(`vector_delete_${outcome.code}`);
+      return yield* Effect.fail(new Error(`vector_delete_${outcome.code}`));
     }
   }
-};
+});
 
 /** `embedDue`: embeds the vault's due cards. */
-export const embedDueCards = async (bg: BackgroundContext): Promise<void> => {
-  const claimed = await bg.write(claimDue);
+export const dueCardsEmbedding = Effect.fn("dueCardsEmbedding")(function* (
+  bg: BackgroundContext
+) {
+  const claimed = yield* bg.writing(claimDue);
   const toEmbed: { hash: string; item: Claimed }[] = [];
   for (const item of claimed) {
-    try {
+    yield* Effect.gen(function* () {
       if (!item.text) {
         // Nothing to embed: drop a vector it had, and settle.
         if (item.embeddedAt !== undefined && item.shard !== undefined) {
-          await deleteVectorIds(bg.env, item.shard, [item.cardId]);
+          yield* deleteVectorIds(bg.env, item.shard, [item.cardId]);
         }
-        await bg.write((ctx) => {
+        yield* bg.writing((ctx) => {
           recordEmbedded(ctx, {
             cardId: item.cardId,
             expectedDueAt: item.dueAt,
           });
         });
-        continue;
+        return;
       }
-      const hash = await embeddingHash(item.text, item.type);
+      const text = item.text;
+      const hash = yield* attempt(() => embeddingHash(text, item.type));
       if (hash !== item.hash) {
         toEmbed.push({ hash, item });
-        continue;
+        return;
       }
-      await bg.write((ctx) => {
+      yield* bg.writing((ctx) => {
         recordEmbedded(ctx, {
           cardId: item.cardId,
           expectedDueAt: item.dueAt,
@@ -334,37 +345,41 @@ export const embedDueCards = async (bg: BackgroundContext): Promise<void> => {
           shard: item.shard,
         });
       });
-    } catch (error) {
-      await bg.write((ctx) => {
-        recordFailures(ctx, [item], errorText(error));
-      });
-    }
+    }).pipe(
+      Effect.catchCause((cause) =>
+        bg.writing((ctx) => {
+          recordFailures(ctx, [item], causeMessage(cause));
+        })
+      )
+    );
   }
   const namespace = namespaceFor(bg.env, bg.teakUserId);
   for (let start = 0; start < toEmbed.length; start += EMBED_UPSERT_MAX_ITEMS) {
     const batch = toEmbed.slice(start, start + EMBED_UPSERT_MAX_ITEMS);
-    try {
+    yield* Effect.gen(function* () {
       if (!namespace) {
-        throw new Error("vector_namespace_invalid");
+        return yield* Effect.fail(new Error("vector_namespace_invalid"));
       }
-      const outcome = await callCoreOp(
-        bg.env,
-        (core) =>
-          core.embedUpsert({
-            items: batch.map(({ item }) => ({
-              id: item.cardId,
-              text: item.text,
-              type: item.type,
-            })),
-            namespace,
-            shard: CURRENT_VECTOR_SHARD,
-          }),
-        { timeoutMs: 60_000 }
+      const outcome = yield* attempt(() =>
+        callCoreOp(
+          bg.env,
+          (core) =>
+            core.embedUpsert({
+              items: batch.map(({ item }) => ({
+                id: item.cardId,
+                text: item.text,
+                type: item.type,
+              })),
+              namespace,
+              shard: CURRENT_VECTOR_SHARD,
+            }),
+          { timeoutMs: 60_000 }
+        )
       );
       if (outcome.kind !== "ok") {
-        throw new Error(`embed_upsert_${outcome.code}`);
+        return yield* Effect.fail(new Error(`embed_upsert_${outcome.code}`));
       }
-      await bg.write((ctx) => {
+      yield* bg.writing((ctx) => {
         for (const { hash, item } of batch) {
           recordEmbedded(ctx, {
             cardId: item.cardId,
@@ -375,76 +390,94 @@ export const embedDueCards = async (bg: BackgroundContext): Promise<void> => {
           });
         }
       });
-    } catch (error) {
-      const message = errorText(error);
-      // Vectorize rate-limiting a write is expected under load.
-      (message.includes(":RATE_LIMITED:") ? console.log : console.warn)(
-        "[embedding] card embed failed",
-        { cards: batch.length, message }
-      );
-      await bg.write((ctx) => {
-        recordFailures(
-          ctx,
-          batch.map(({ item }) => item),
-          message
+    }).pipe(
+      Effect.catchCause((cause) => {
+        const message = causeMessage(cause);
+        // Vectorize rate-limiting a write is expected under load.
+        const logged = message.includes(":RATE_LIMITED:")
+          ? Effect.logInfo("[embedding] card embed failed")
+          : Effect.logWarning("[embedding] card embed failed");
+        return logged.pipe(
+          Effect.annotateLogs({ cards: batch.length, message }),
+          Effect.andThen(
+            bg.writing((ctx) => {
+              recordFailures(
+                ctx,
+                batch.map(({ item }) => item),
+                message
+              );
+            })
+          )
         );
-      });
-    }
+      })
+    );
   }
-};
+});
+
+/** `dueCardsEmbedding` as a Promise. */
+export const embedDueCards = (bg: BackgroundContext): Promise<void> =>
+  runRejectingAsThrown(dueCardsEmbedding(bg));
 
 /** `deleteVectors`: deletes tombstoned vectors, then forgets their rows. */
-export const deleteTombstonedVectors = async (
-  bg: BackgroundContext
-): Promise<void> => {
-  const tombstones = await bg.write((ctx) => dueTombstones(ctx, ctx.now));
-  const byShard = new Map<number, EmbeddingRow[]>();
-  for (const row of tombstones) {
-    if (row.shard === undefined) {
-      continue;
+export const tombstonedVectorsDeletion = Effect.fn("tombstonedVectorsDeletion")(
+  function* (bg: BackgroundContext) {
+    const tombstones = yield* bg.writing((ctx) => dueTombstones(ctx, ctx.now));
+    const byShard = new Map<number, EmbeddingRow[]>();
+    for (const row of tombstones) {
+      if (row.shard === undefined) {
+        continue;
+      }
+      byShard.set(row.shard, [...(byShard.get(row.shard) ?? []), row]);
     }
-    byShard.set(row.shard, [...(byShard.get(row.shard) ?? []), row]);
-  }
-  for (const [shard, group] of byShard) {
-    try {
-      await deleteVectorIds(
+    for (const [shard, group] of byShard) {
+      yield* deleteVectorIds(
         bg.env,
         shard,
         group.map((row) => row.cardId)
+      ).pipe(
+        Effect.andThen(
+          bg.writing((ctx) => {
+            for (const row of group) {
+              ctx.docs.delete(cardEmbeddings, row._id);
+            }
+          })
+        ),
+        Effect.catchCause((cause) =>
+          Effect.logWarning("[embedding] vector delete failed").pipe(
+            Effect.annotateLogs({ message: causeMessage(cause) }),
+            Effect.andThen(
+              bg.writing((ctx) => {
+                for (const row of group) {
+                  const attempts = (row.attempts ?? 0) + 1;
+                  ctx.docs.patch(cardEmbeddings, row._id, {
+                    attempts,
+                    leaseUntil:
+                      ctx.now +
+                      (attempts >= MAX_VECTOR_DELETE_ATTEMPTS
+                        ? PARKED_DELETE_MS
+                        : EMBED_DEBOUNCE_MS * 2 ** attempts),
+                  });
+                }
+              })
+            )
+          )
+        )
       );
-      await bg.write((ctx) => {
-        for (const row of group) {
+    }
+    // A tombstone with no shard holds no vector.
+    yield* bg.writing((ctx) => {
+      for (const row of tombstones) {
+        if (row.shard === undefined) {
           ctx.docs.delete(cardEmbeddings, row._id);
         }
-      });
-    } catch (error) {
-      console.warn("[embedding] vector delete failed", {
-        message: errorText(error),
-      });
-      await bg.write((ctx) => {
-        for (const row of group) {
-          const attempts = (row.attempts ?? 0) + 1;
-          ctx.docs.patch(cardEmbeddings, row._id, {
-            attempts,
-            leaseUntil:
-              ctx.now +
-              (attempts >= MAX_VECTOR_DELETE_ATTEMPTS
-                ? PARKED_DELETE_MS
-                : EMBED_DEBOUNCE_MS * 2 ** attempts),
-          });
-        }
-      });
-    }
-  }
-  // A tombstone with no shard holds no vector.
-  await bg.write((ctx) => {
-    for (const row of tombstones) {
-      if (row.shard === undefined) {
-        ctx.docs.delete(cardEmbeddings, row._id);
       }
-    }
-  });
-};
+    });
+  }
+);
+
+/** `tombstonedVectorsDeletion` as a Promise. */
+export const deleteTombstonedVectors = (bg: BackgroundContext): Promise<void> =>
+  runRejectingAsThrown(tombstonedVectorsDeletion(bg));
 
 /** When the ledger next needs the alarm. */
 const nextEmbeddingAt = (ctx: AlarmReadContext): number | null => {
@@ -477,11 +510,8 @@ const nextEmbeddingAt = (ctx: AlarmReadContext): number | null => {
 export const EMBEDDING_ALARM_JOB: AlarmJob = {
   name: "embeddings",
   nextAt: nextEmbeddingAt,
-  run: async (bg) => {
-    if (!isCoreConfigured(bg.env)) {
-      return;
-    }
-    await embedDueCards(bg);
-    await deleteTombstonedVectors(bg);
-  },
+  run: (bg) =>
+    isCoreConfigured(bg.env)
+      ? Effect.andThen(dueCardsEmbedding(bg), tombstonedVectorsDeletion(bg))
+      : Effect.void,
 };

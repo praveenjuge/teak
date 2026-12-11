@@ -293,7 +293,7 @@ describe("embeddings", () => {
         vault: world.writeStores.vault,
       })
     ).not.toBeNull();
-    await EMBEDDING_ALARM_JOB.run(bg(env));
+    await Effect.runPromise(EMBEDDING_ALARM_JOB.run(bg(env)));
     expect(ops.calls.map((call) => call.op)).toEqual(["embed-upsert"]);
     expect(ops.calls[0]?.params.items[0]).toMatchObject({ id, type: "text" });
     const row = documents(world, vault.cardEmbeddings)[0];
@@ -303,7 +303,7 @@ describe("embeddings", () => {
     await bg().write((ctx) =>
       ctx.docs.patch(vault.cardEmbeddings, row?._id as string, { dueAt: now })
     );
-    await EMBEDDING_ALARM_JOB.run(bg(env));
+    await Effect.runPromise(EMBEDDING_ALARM_JOB.run(bg(env)));
     expect(ops.calls).toHaveLength(1);
   });
 
@@ -325,7 +325,7 @@ describe("embeddings", () => {
         ),
     });
     now += 31_000;
-    await EMBEDDING_ALARM_JOB.run(bg({ CORE: failing }));
+    await Effect.runPromise(EMBEDDING_ALARM_JOB.run(bg({ CORE: failing })));
     const row = documents(world, vault.cardEmbeddings)[0];
     expect(row?.attempts).toBe(1);
     expect(row?.dueAt).toBe(now + 60_000);
@@ -344,7 +344,7 @@ describe("embeddings", () => {
       }
       return { deleted: 1 };
     });
-    await EMBEDDING_ALARM_JOB.run(bg({ CORE: ops.fetcher }));
+    await Effect.runPromise(EMBEDDING_ALARM_JOB.run(bg({ CORE: ops.fetcher })));
     expect(documents(world, vault.cardEmbeddings)).toEqual([]);
     expect(ops.calls.map((call) => call.op)).toEqual([
       "embed-upsert",
@@ -362,7 +362,7 @@ describe("embeddings", () => {
       }),
     ]);
     const ops = fakeOps(() => ({ deleted: 1 }));
-    await EMBEDDING_ALARM_JOB.run(bg({ CORE: ops.fetcher }));
+    await Effect.runPromise(EMBEDDING_ALARM_JOB.run(bg({ CORE: ops.fetcher })));
     expect(ops.calls).toEqual([
       { op: "vector-delete", params: { ids: ["k_gone"], shard: 0 } },
     ]);

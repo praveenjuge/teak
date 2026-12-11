@@ -3,10 +3,10 @@ import type { WriteContext } from "../writes/context";
 import { causeMessage } from "./causeMessage";
 import type { BackgroundContext, BackgroundEnv } from "./context";
 import {
-  flushOutbox,
   nextDispatchAt,
+  outboxFlush,
   pruneOutbox,
-  reconcileStaleRuns,
+  staleRunsReconcile,
 } from "./dispatch";
 import { EMBEDDING_ALARM_JOB } from "./embeddings";
 
@@ -23,17 +23,18 @@ export interface AlarmJob {
   name: string;
   /** When the job next needs the alarm, or null when nothing waits. */
   nextAt: (ctx: AlarmReadContext) => number | null;
-  run: (bg: BackgroundContext) => Promise<void>;
+  run: (bg: BackgroundContext) => Effect.Effect<void, unknown>;
 }
 
 const outbox: AlarmJob = {
   name: "outbox",
   nextAt: nextDispatchAt,
-  run: async (bg) => {
-    await flushOutbox(bg);
-    await reconcileStaleRuns(bg);
-    await bg.write(pruneOutbox);
-  },
+  run: (bg) =>
+    Effect.gen(function* () {
+      yield* outboxFlush(bg);
+      yield* staleRunsReconcile(bg);
+      yield* bg.writing(pruneOutbox);
+    }),
 };
 
 export const ALARM_JOBS: AlarmJob[] = [outbox, EMBEDDING_ALARM_JOB];
@@ -43,7 +44,7 @@ export const alarmJobs = Effect.fn("alarmJobs")(function* (
   bg: BackgroundContext
 ) {
   for (const job of ALARM_JOBS) {
-    yield* Effect.promise(() => job.run(bg)).pipe(
+    yield* job.run(bg).pipe(
       Effect.catchCause((cause) =>
         Effect.logError("[vault] alarm job failed").pipe(
           Effect.annotateLogs({
