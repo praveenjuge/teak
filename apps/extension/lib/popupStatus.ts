@@ -52,10 +52,24 @@ const isCardLimitError = (code?: string) =>
  * The detail line in the popup's language for failures the extension can word
  * itself; anything else keeps the message it came with.
  */
-const DETAIL_BY_CODE: Record<string, "rateLimited" | "unreachable"> = {
+const DETAIL_BY_CODE: Record<
+  string,
+  | "downloadFailed"
+  | "fileTooLarge"
+  | "rateLimited"
+  | "unreachable"
+  | "unsafeAddress"
+  | "unsupportedFile"
+> = {
+  ASSET_DOWNLOAD_FAILED: "downloadFailed",
+  // An image that answers with a page: a login wall or a bot check.
+  ASSET_IS_PAGE: "downloadFailed",
+  FILE_TOO_LARGE: "fileTooLarge",
   NETWORK_ERROR: "unreachable",
   RATE_LIMITED: "rateLimited",
   TIMEOUT: "unreachable",
+  UNSAFE_ASSET_URL: "unsafeAddress",
+  UNSUPPORTED_TYPE: "unsupportedFile",
 };
 
 const errorDetail = (

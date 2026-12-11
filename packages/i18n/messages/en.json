@@ -1579,7 +1579,11 @@
         "cantSavePage": "Can't save this page",
         "cantSavePageDetail": "Open a web page to save it, or upload a file.",
         "unreachable": "Couldn't reach Teak. Check your connection and try again.",
-        "rateLimited": "Too many saves at once. Wait a moment and try again."
+        "rateLimited": "Too many saves at once. Wait a moment and try again.",
+        "fileTooLarge": "This file is empty or over 100 MB.",
+        "unsupportedFile": "Teak can't save this kind of file.",
+        "downloadFailed": "Teak couldn't download this file from the site. Save it to your computer, then upload it here.",
+        "unsafeAddress": "Teak can't download files from this address."
       },
       "details": {
         "loadingTags": "Loading tags",

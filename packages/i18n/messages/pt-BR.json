@@ -1579,7 +1579,11 @@
         "cantSavePage": "Não é possível salvar esta página",
         "cantSavePageDetail": "Abra uma página da web para salvá-la ou envie um arquivo.",
         "unreachable": "Não foi possível conectar ao Teak. Verifique sua conexão e tente novamente.",
-        "rateLimited": "Muitos salvamentos ao mesmo tempo. Aguarde um momento e tente novamente."
+        "rateLimited": "Muitos salvamentos ao mesmo tempo. Aguarde um momento e tente novamente.",
+        "fileTooLarge": "Este arquivo está vazio ou tem mais de 100 MB.",
+        "unsupportedFile": "O Teak não pode salvar este tipo de arquivo.",
+        "downloadFailed": "O Teak não conseguiu baixar este arquivo do site. Salve-o no seu computador e envie-o aqui.",
+        "unsafeAddress": "O Teak não pode baixar arquivos deste endereço."
       },
       "details": {
         "loadingTags": "Carregando tags",
