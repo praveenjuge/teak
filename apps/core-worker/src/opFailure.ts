@@ -1,5 +1,6 @@
 import { Data, Effect } from "effect";
 import type { FilesAiGenerationFacts, FilesErrorCode } from "./protocol";
+import { baseObservabilityLayer } from "./services/observability";
 
 /**
  * Every way an op can fail on purpose, and the code each one gets. An op
@@ -109,7 +110,8 @@ export const runOpEffect = <A>(
     effect.pipe(
       Effect.mapError((error) =>
         error instanceof OpFailure ? error : error.cause
-      )
+      ),
+      Effect.provide(baseObservabilityLayer)
     )
   );
 

@@ -1,0 +1,270 @@
+import { afterEach, describe, expect, mock, test } from "bun:test";
+import { Effect, ErrorReporter, Layer, Option, Redacted, Tracer } from "effect";
+import { readSetting, settings, TeakConfig } from "./config";
+import { reportError, withReportAttributes } from "./errorReporting";
+import { log, loggerLayer } from "./logging";
+import { observabilityLayer } from "./observability";
+import { makeCloudflareTracer } from "./tracing";
+
+const originalConsole = { ...console };
+const originalFetch = globalThis.fetch;
+afterEach(() => {
+  Object.assign(console, originalConsole);
+  globalThis.fetch = originalFetch;
+});
+
+const captureConsole = () => {
+  const lines: { level: string; record: Record<string, unknown> }[] = [];
+  for (const level of ["log", "warn", "error", "debug"] as const) {
+    console[level] = (record: Record<string, unknown>) => {
+      lines.push({ level, record });
+    };
+  }
+  return lines;
+};
+
+describe("TeakConfig", () => {
+  test("reads flags, lists and secrets from env", () => {
+    const env = {
+      AI_PAUSED: " TRUE ",
+      BUCKET: { binding: true },
+      POSTHOG_INTERNAL_ACCOUNTS: "A@x.com, b@x.com,",
+      POSTHOG_PROJECT_TOKEN: "phc_test",
+      SIGNUPS_PAUSED: "no",
+      WORKOS_API_KEY: "",
+    };
+    const config = Effect.runSync(
+      TeakConfig.use(Effect.succeed).pipe(
+        Effect.provide(TeakConfig.layerFromEnv(env))
+      )
+    );
+    expect(config.aiPaused).toBe(true);
+    expect(config.signupsPaused).toBe(false);
+    expect(config.billingDisabled).toBe(false);
+    expect(config.posthogInternalAccounts).toEqual(["a@x.com", "b@x.com"]);
+    expect(Option.map(config.posthogProjectToken, Redacted.value)).toEqual(
+      Option.some("phc_test")
+    );
+    // An empty secret is unset.
+    expect(Option.isNone(config.workosApiKey)).toBe(true);
+    // A secret never prints.
+    expect(String(Option.getOrThrow(config.posthogProjectToken))).toBe(
+      "<redacted>"
+    );
+  });
+
+  test("readSetting reads one setting off Effect", () => {
+    expect(readSetting({ AI_PAUSED: "true" }, settings.aiPaused)).toBe(true);
+    expect(readSetting({}, settings.aiPaused)).toBe(false);
+  });
+});
+
+describe("Workers logger", () => {
+  test("writes one structured record per line at its level", () => {
+    const lines = captureConsole();
+    Effect.runSync(
+      Effect.logWarning("vector delete failed", { cardId: "c1" }).pipe(
+        Effect.annotateLogs({ userId: "u1" }),
+        Effect.provide(loggerLayer)
+      )
+    );
+    expect(lines).toEqual([
+      {
+        level: "warn",
+        record: {
+          cardId: "c1",
+          level: "warn",
+          message: "vector delete failed",
+          userId: "u1",
+        },
+      },
+    ]);
+  });
+
+  test("log.* writes the same records off Effect, errors as fields", () => {
+    const lines = captureConsole();
+    log.error("[backup] failed", { error: new Error("r2 down"), vault: "v" });
+    expect(lines[0]?.level).toBe("error");
+    expect(lines[0]?.record).toMatchObject({
+      error: { message: "r2 down", name: "Error" },
+      level: "error",
+      message: "[backup] failed",
+      vault: "v",
+    });
+  });
+
+  test("a failed Effect's cause is logged", () => {
+    const lines = captureConsole();
+    Effect.runSync(
+      Effect.logError("op failed", { op: "x" }).pipe(
+        Effect.provide(loggerLayer)
+      )
+    );
+    Effect.runSync(
+      Effect.fail(new Error("boom")).pipe(
+        Effect.tapCause((cause) => Effect.logError("failed", cause)),
+        Effect.ignore,
+        Effect.provide(loggerLayer)
+      )
+    );
+    expect(lines[1]?.record.failure).toContain("boom");
+  });
+});
+
+interface FakeSpan {
+  attributes: Record<string, unknown>;
+  ended: boolean;
+  exceptions: unknown[];
+  name: string;
+  parent: FakeSpan | undefined;
+  status: unknown;
+}
+
+const fakeTracing = () => {
+  const spans: FakeSpan[] = [];
+  let active: FakeSpan | undefined;
+  const wrap = (span: FakeSpan) => ({
+    end: () => {
+      span.ended = true;
+    },
+    raw: span,
+    recordException: (exception: unknown) => {
+      span.exceptions.push(exception);
+    },
+    setAttribute(key: string, value: unknown) {
+      span.attributes[key] = value;
+      return this;
+    },
+    setStatus(status: unknown) {
+      span.status = status;
+      return this;
+    },
+    spanContext: () => ({
+      spanId: `span${spans.indexOf(span)}`.padEnd(16, "0"),
+      traceFlags: 1,
+      traceId: "t".repeat(32),
+    }),
+  });
+  const api = {
+    startSpan: (name: string) => {
+      const span: FakeSpan = {
+        attributes: {},
+        ended: false,
+        exceptions: [],
+        name,
+        parent: active,
+        status: undefined,
+      };
+      spans.push(span);
+      return wrap(span) as unknown as Span;
+    },
+    withActiveSpan: <T>(span: Span, run: () => T): T => {
+      const previous = active;
+      active = (span as unknown as { raw: FakeSpan }).raw;
+      try {
+        return run();
+      } finally {
+        active = previous;
+      }
+    },
+  };
+  // What a runtime call (fetch, R2) made inside a step would nest under.
+  const runtimeCall = () =>
+    Effect.sync(() => {
+      spans.push({
+        attributes: {},
+        ended: true,
+        exceptions: [],
+        name: "runtime-call",
+        parent: active,
+        status: undefined,
+      });
+    });
+  return { api, runtimeCall, spans };
+};
+
+describe("Cloudflare tracer", () => {
+  test("Effect spans become nested Workers spans with attributes and status", async () => {
+    const { api, runtimeCall, spans } = fakeTracing();
+    const program = runtimeCall().pipe(
+      Effect.withSpan("child", { attributes: { "card.id": "c1" } }),
+      Effect.andThen(Effect.fail(new Error("nope"))),
+      Effect.withSpan("parent"),
+      Effect.ignore
+    );
+    await Effect.runPromise(
+      program.pipe(
+        Effect.provide(Layer.succeed(Tracer.Tracer, makeCloudflareTracer(api)))
+      )
+    );
+    const byName = Object.fromEntries(spans.map((span) => [span.name, span]));
+    expect(byName.child?.parent?.name).toBe("parent");
+    expect(byName["runtime-call"]?.parent?.name).toBe("child");
+    expect(byName.child?.attributes).toEqual({ "card.id": "c1" });
+    expect(byName.child?.status).toEqual({ code: "ok" });
+    expect(byName.parent?.status).toEqual({ code: "error", message: "nope" });
+    expect(byName.parent?.exceptions).toMatchObject([{ message: "nope" }]);
+    expect(spans.every((span) => span.ended)).toBe(true);
+  });
+});
+
+describe("PostHog error reporter", () => {
+  const capturePostHog = () => {
+    const sent: Record<string, unknown>[] = [];
+    globalThis.fetch = mock((_url: string, init: RequestInit) => {
+      sent.push(...JSON.parse(String(init.body)).batch);
+      return Promise.resolve(Response.json({ status: 1 }));
+    }) as unknown as typeof fetch;
+    return sent;
+  };
+  // A test fixture value, not a real token.
+  // nosemgrep: codacy.yaml.security.hard-coded-tokens
+  const env = { POSTHOG_PROJECT_TOKEN: "phc_test" };
+
+  test("an Effect boundary reports failures with annotations and attributes", async () => {
+    const sent = capturePostHog();
+    const pending: Promise<unknown>[] = [];
+    await Effect.runPromise(
+      Effect.fail(
+        withReportAttributes(new Error("vault down"), { "files.op": "x" })
+      ).pipe(
+        Effect.withErrorReporting,
+        Effect.annotateLogs({ "card.id": "c1" }),
+        Effect.ignore,
+        Effect.provide(
+          observabilityLayer(env, (promise) => pending.push(promise))
+        )
+      )
+    );
+    await Promise.all(pending);
+    expect(sent).toMatchObject([
+      {
+        event: "$exception",
+        properties: {
+          $lib: "teak-files-worker",
+          "card.id": "c1",
+          "files.op": "x",
+          surface: "files-worker",
+        },
+      },
+    ]);
+  });
+
+  test("ignored errors and missing tokens send nothing", async () => {
+    const sent = capturePostHog();
+    const quiet = Object.assign(new Error("expected"), {
+      [ErrorReporter.ignore]: true,
+    });
+    await reportError(env, quiet, {});
+    await reportError({}, new Error("no token"), {});
+    expect(sent).toEqual([]);
+  });
+
+  test("reportError resolves after the send", async () => {
+    const sent = capturePostHog();
+    await reportError(env, "plain string", { task: "sweep" });
+    expect(sent).toMatchObject([
+      { event: "$exception", properties: { task: "sweep" } },
+    ]);
+  });
+});

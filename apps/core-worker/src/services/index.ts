@@ -2,15 +2,24 @@ import { Effect, Layer } from "effect";
 import { WorkersAi } from "../ai/workersAi";
 import type { Env } from "../backend/env";
 import type { GlobalDb } from "../backend/reads/context";
+import type { TeakConfig } from "./config";
 import { FilesBucket } from "./filesBucket";
 import { GlobalDatabase, type GlobalDrizzle } from "./globalDatabase";
+import { baseObservabilityLayer, observabilityLayer } from "./observability";
 import { Queues, type QueuesEnv } from "./queues";
 import { type VaultStub, Vaults } from "./vaults";
 import { VectorIndexes } from "./vectorIndexes";
 
 export { WorkersAi } from "../ai/workersAi";
+export { readSetting, settings, TeakConfig } from "./config";
+export { reportError, withReportAttributes } from "./errorReporting";
 export { FilesBucket, R2ReadFailed } from "./filesBucket";
 export { GlobalDatabase, GlobalDatabaseFailed } from "./globalDatabase";
+export { log } from "./logging";
+export {
+  baseObservabilityLayer,
+  observabilityLayer,
+} from "./observability";
 export { type QueueName, QueueSendFailed, Queues } from "./queues";
 export { VaultCallFailed, type VaultStub, Vaults } from "./vaults";
 export { VectorIndexes } from "./vectorIndexes";
@@ -33,9 +42,15 @@ export type BindingsEnv = Pick<Env, "BUCKET" | "GLOBAL_DB" | "USER_VAULT"> &
   QueuesEnv &
   Parameters<typeof WorkersAi.layer>[0];
 
-/** Every binding service, from one request's `env`. */
-export const bindingsLayer = (env: BindingsEnv): Layer.Layer<Bindings> =>
+/**
+ * Every binding service, from one request's `env`, with the logger, tracer,
+ * config and error reporter (`observabilityLayer`).
+ */
+export const bindingsLayer = (
+  env: BindingsEnv
+): Layer.Layer<Bindings | TeakConfig> =>
   Layer.mergeAll(
+    observabilityLayer(env),
     FilesBucket.layer(env.BUCKET),
     GlobalDatabase.layer(env.GLOBAL_DB),
     Queues.layer(env),
@@ -55,7 +70,7 @@ export const runThrowingCause = <A, E extends { readonly cause: unknown }, R>(
   Effect.runPromise(
     effect.pipe(
       Effect.mapError((failed) => failed.cause),
-      Effect.provide(layer)
+      Effect.provide(Layer.merge(layer, baseObservabilityLayer))
     )
   );
 
@@ -96,5 +111,5 @@ export const globalDb = (env: Pick<Env, "GLOBAL_DB">): GlobalDrizzle =>
 /** Runs `effect` with the binding services from `env`, as a Promise. */
 export const runWithBindings = <A, E>(
   env: BindingsEnv,
-  effect: Effect.Effect<A, E, Bindings>
+  effect: Effect.Effect<A, E, Bindings | TeakConfig>
 ): Promise<A> => Effect.runPromise(Effect.provide(effect, bindingsLayer(env)));

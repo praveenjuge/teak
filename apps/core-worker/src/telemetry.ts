@@ -1,7 +1,7 @@
 import { parseCardObjectKey } from "@teak/shared/files/storage";
 import { BACKEND_POSTHOG_LIB, createPostHogBatch } from "@teak/shared/posthog";
-import packageJson from "../package.json";
 import type { AnalyticsEventItem } from "./protocol";
+import { reportError } from "./services/errorReporting";
 
 export interface TelemetryEnvVars {
   POSTHOG_PROJECT_TOKEN?: string;
@@ -11,51 +11,22 @@ interface WaitUntil {
   waitUntil: (promise: Promise<unknown>) => void;
 }
 
-/**
- * The batch every event the Worker sends about itself goes in: its exceptions
- * and the workflow events (`workflows/telemetry.ts`).
- */
-export const createWorkerBatch = (
-  env: TelemetryEnvVars,
-  options: { fetch?: typeof fetch } = {}
-) =>
-  createPostHogBatch({
-    ...(options.fetch ? { fetch: options.fetch } : {}),
-    lib: "teak-files-worker",
-    libVersion: packageJson.version,
-    platform: "node:javascript",
-    token: env.POSTHOG_PROJECT_TOKEN,
-  });
+export { createWorkerBatch, workerEventProperties } from "./workerBatch";
 
-/** The properties every Worker event carries beside its own. */
-export const workerEventProperties = (
-  properties: object
-): Record<string, unknown> => ({
-  ...properties,
-  $app_version: packageJson.version,
-  surface: "files-worker",
-});
-
-const sendException = async (
+// Exceptions go through Effect's ErrorReporter (services/errorReporting.ts),
+// the same reporter an Effect boundary reports to.
+const sendException = (
   env: TelemetryEnvVars,
   ctx: WaitUntil | undefined,
   error: unknown,
   properties: Record<string, unknown>
-): Promise<void> => {
-  const batch = createWorkerBatch(env);
-  if (!batch.enabled) {
-    return;
-  }
-  batch.captureException(error, {
-    properties: workerEventProperties(properties),
-  });
-  const sent = batch.flush();
-  if (ctx) {
-    ctx.waitUntil(sent);
-    return;
-  }
-  await sent;
-};
+): Promise<void> =>
+  reportError(
+    env,
+    error,
+    properties,
+    ctx ? (promise) => ctx.waitUntil(promise) : undefined
+  );
 
 /**
  * Sends the backend's queued analytics events in one `/batch/` request, as
