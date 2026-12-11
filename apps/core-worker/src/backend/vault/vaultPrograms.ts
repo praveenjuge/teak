@@ -29,6 +29,7 @@ import {
   BackupBucket,
   type BackupBucketError,
   BackupBucketFailed,
+  NO_BACKUP_BUCKET,
   NoBackupBucket,
 } from "./backupBucket";
 import * as schema from "./schema";
@@ -204,7 +205,7 @@ export const backUp = Effect.fn("UserVault.backUp")(function* (
 ) {
   const bucket = yield* BackupBucket;
   if (!bucket.bound) {
-    return yield* new NoBackupBucket();
+    return yield* new NoBackupBucket(NO_BACKUP_BUCKET);
   }
   yield* rememberOwner(teakUserId);
   if ((yield* deleting) || !(options.always || (yield* hasCards))) {
@@ -306,7 +307,7 @@ export const restoreFromBackup = Effect.fn("UserVault.restoreFromBackup")(
   > {
     const bucket = yield* BackupBucket;
     if (!bucket.bound) {
-      return yield* new NoBackupBucket();
+      return yield* new NoBackupBucket(NO_BACKUP_BUCKET);
     }
     if (!key.startsWith(backupPrefix(teakUserId))) {
       return { refused: "That backup isn't this account's" };

@@ -8,11 +8,10 @@ import { Context, Effect, Layer, Schedule, Schema } from "effect";
 export class NoBackupBucket extends Schema.TaggedError<NoBackupBucket>()(
   "NoBackupBucket",
   { message: Schema.String }
-) {
-  constructor() {
-    super({ message: "No backup bucket is bound" });
-  }
-}
+) {}
+
+/** The message `NoBackupBucket` has always carried. */
+export const NO_BACKUP_BUCKET = { message: "No backup bucket is bound" };
 
 /** A call on the backup bucket threw or rejected, after any retries. */
 export class BackupBucketFailed extends Schema.TaggedError<BackupBucketFailed>()(
@@ -73,7 +72,7 @@ export class BackupBucket extends Context.Service<
             try: () => Promise.resolve().then(() => run(bucket)),
             catch: (cause) => new BackupBucketFailed({ cause, key, op }),
           })
-        : Effect.fail(new NoBackupBucket());
+        : Effect.fail(new NoBackupBucket(NO_BACKUP_BUCKET));
     return BackupBucket.of({
       bound: bucket !== undefined,
       list: Effect.fnUntraced(function* (prefix: string) {
