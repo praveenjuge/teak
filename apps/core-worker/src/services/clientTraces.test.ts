@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { Effect, Option } from "effect";
-import { Hono } from "hono";
 import {
   forwardTraces,
   OTLP_MAX_BODY_BYTES,
   OTLP_TRACES_PATH,
 } from "../backend/tracing/otlpProxy";
-import { handle, type RouteEnv } from "../boundary/route";
+import { runEntryPoint } from "../boundary/entry";
+import { makeRouter, route } from "../boundary/router";
 import {
   inVaultTrace,
   POSTHOG_TRACES_URL,
@@ -59,29 +59,40 @@ const invocation = () => {
   };
 };
 
-const app = new Hono<RouteEnv>()
-  .get(
-    "/cards/:id",
-    handle(() =>
-      Effect.succeed(new Response("ok")).pipe(
-        Effect.withSpan("vault.read", {
-          attributes: { "teak.operation": "getCard", "url.full": "secret" },
-        })
-      )
+const router = makeRouter([
+  route("GET", "/cards/:id", () =>
+    Effect.succeed(new Response("ok")).pipe(
+      Effect.withSpan("vault.read", {
+        attributes: { "teak.operation": "getCard", "url.full": "secret" },
+      })
     )
-  )
-  .get(
-    "/vault",
-    handle(() =>
-      Vaults.use((vaults) =>
-        vaults.call("u1", (_vault, trace) => new Response(trace ?? "none"))
-      )
+  ),
+  route("GET", "/vault", () =>
+    Vaults.use((vaults) =>
+      vaults.call("u1", (_vault, trace) => new Response(trace ?? "none"))
     )
-  )
-  .post(
-    OTLP_TRACES_PATH,
-    handle((c) => forwardTraces(c.req.raw))
-  );
+  ),
+  route("POST", OTLP_TRACES_PATH, ({ request }) => forwardTraces(request)),
+]);
+
+/** The routes above, run as the app runs a request. */
+const app = {
+  request: (
+    path: string,
+    init: RequestInit,
+    env: never,
+    ctx: ReturnType<typeof invocation>["ctx"]
+  ) => {
+    const request = new Request(new URL(path, "http://localhost"), init);
+    return runEntryPoint(
+      { ctx, env },
+      Effect.map(
+        router({ ctx, env, request }),
+        (routed) => routed ?? new Response(null, { status: 404 })
+      )
+    );
+  },
+};
 
 const env = (token?: string) =>
   ({

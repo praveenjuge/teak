@@ -5,9 +5,8 @@ import {
 import { matchPublicApiOperation } from "@teak/api/contract";
 import { buildPublicApiOpenApi } from "@teak/api/openapi/document";
 import { Effect } from "effect";
-import { Hono } from "hono";
 import { fromPromise } from "../../boundary/entry";
-import { handle } from "../../boundary/route";
+import { type RouteServices, route } from "../../boundary/router";
 import { IN_WORKER_BACKEND_ORIGIN } from "../../edge/apiProxy";
 import { GlobalDatabase, Vaults } from "../../services";
 import { bootstrapAnswer, isBootstrapFunction } from "../auth/bootstrap";
@@ -36,10 +35,19 @@ import { fromReadResponse, v1Answer } from "./v1/operation";
 // Teak apps' AuthKit session tokens (src/auth/v1Caller.ts). The MCP server
 // (src/mcp) runs its tool calls through `serveV1Operation`, as its caller.
 
-interface ReadEnv {
-  Bindings: Env;
-  Variables: { claims: JwtClaims; session: WorkosSession };
-}
+/** The request's verified AuthKit session and its claims, if it has one. */
+export type SessionCheck = (
+  request: Request,
+  env: Env
+) => Effect.Effect<
+  { claims: JwtClaims; session: WorkosSession } | null,
+  unknown,
+  RouteServices
+>;
+
+/** An empty answer to a CORS preflight. */
+const preflight = (headers: () => HeadersInit) => () =>
+  Effect.sync(() => new Response(null, { status: 204, headers: headers() }));
 
 /** A vault no user owns, for a session with no Teak user: every read is empty. */
 const NO_USER_VAULT = "__no_user__";
@@ -49,143 +57,116 @@ const appJson = (status: number, body: unknown) =>
   fromReadResponse(appAnswer(status, body));
 
 /** The verified session and the Teak owner it resolves to, if any. */
-const sessionCaller = (
-  verified: WorkosSession | undefined,
-  claims: JwtClaims
-) =>
-  verified
-    ? GlobalDatabase.use(({ db }) =>
-        resolveSessionOwner(db, verified.workosUserId, verified.emailVerified)
-      ).pipe(
-        Effect.map((owner): SessionCaller => ({ ...verified, claims, owner }))
-      )
-    : Effect.succeed(null);
+const sessionCaller = (verified: WorkosSession, claims: JwtClaims) =>
+  GlobalDatabase.use(({ db }) =>
+    resolveSessionOwner(db, verified.workosUserId, verified.emailVerified)
+  ).pipe(
+    Effect.map((owner): SessionCaller => ({ ...verified, claims, owner }))
+  );
 
-export const readRoutes = (keySet: (env: Env) => KeySet) => {
-  const routes = new Hono<ReadEnv>();
-
+export const readRoutes = (
+  keySet: (env: Env) => KeySet,
+  checkSession: SessionCheck
+) => [
   // CORS preflights, answered as `appApi/http.ts` and `v1CorsPreflight` do.
-  routes.options(
-    "/app/*",
-    () => new Response(null, { status: 204, headers: appApiHeaders() })
-  );
-  routes.options(
-    "/v1/*",
-    () => new Response(null, { status: 204, headers: gatewayHeaders() })
-  );
+  route("OPTIONS", "/app/*", preflight(appApiHeaders)),
+  route("OPTIONS", "/v1/*", preflight(gatewayHeaders)),
 
   // The apps' trace spans, passed on to PostHog (`tracing/otlpProxy.ts`).
-  routes.options(
-    OTLP_TRACES_PATH,
-    () => new Response(null, { status: 204, headers: otlpCorsHeaders() })
-  );
-  routes.post(
-    OTLP_TRACES_PATH,
-    handle<ReadEnv>((c) => forwardTraces(c.req.raw))
-  );
+  route("OPTIONS", OTLP_TRACES_PATH, preflight(otlpCorsHeaders)),
+  route("POST", OTLP_TRACES_PATH, ({ request }) => forwardTraces(request)),
 
   // The public API's OpenAPI document, listing this origin as its
   // development server. Through the edge (Teak's own API) it
   // lists the public servers alone.
-  routes.get("/openapi.json", (c) => {
-    const origin = new URL(c.req.url).origin;
-    const spec = buildPublicApiOpenApi(origin);
-    return v1Answer(
-      200,
-      origin === IN_WORKER_BACKEND_ORIGIN
-        ? { ...spec, servers: spec.servers.slice(0, 2) }
-        : spec
-    );
-  });
+  route("GET", "/openapi.json", ({ request }) =>
+    Effect.sync(() => {
+      const origin = new URL(request.url).origin;
+      const spec = buildPublicApiOpenApi(origin);
+      return v1Answer(
+        200,
+        origin === IN_WORKER_BACKEND_ORIGIN
+          ? { ...spec, servers: spec.servers.slice(0, 2) }
+          : spec
+      );
+    })
+  ),
 
-  routes.post(
-    "/app/*",
-    handle<ReadEnv>((c) =>
-      Effect.gen(function* () {
-        const fn = appApiFunctionFor(new URL(c.req.url).pathname);
-        if (!fn) {
-          return appJson(404, { code: "NOT_FOUND", error: "Not found" });
-        }
-        const kind = APP_API_FUNCTIONS[fn.name];
-        // Sign-in's bootstrap may run for a WorkOS user with no Teak owner
-        // yet, so it runs here, not in a vault.
-        const { name } = fn;
-        if (isBootstrapFunction(name)) {
-          const verified = c.get("session") as WorkosSession | undefined;
-          const body = yield* fromPromise(() => c.req.text());
-          return fromReadResponse(
-            yield* bootstrapAnswer(
-              c.env,
-              name,
-              verified ? c.get("claims") : null,
-              body
-            )
-          );
-        }
-        if (kind !== "query" && !servesAppWrite(fn.name)) {
-          return appJson(501, notServedBody(fn.name));
-        }
-        // Signed out (no token, or one that doesn't verify), a function
-        // runs as no one.
-        const session = yield* sessionCaller(
-          c.get("session") as WorkosSession | undefined,
-          c.get("claims")
+  route("POST", "/app/*", ({ env, request }) =>
+    Effect.gen(function* () {
+      const fn = appApiFunctionFor(new URL(request.url).pathname);
+      if (!fn) {
+        return appJson(404, { code: "NOT_FOUND", error: "Not found" });
+      }
+      // Signed out (no token, or one that doesn't verify), a function
+      // runs as no one.
+      const verified = yield* checkSession(request, env);
+      const kind = APP_API_FUNCTIONS[fn.name];
+      // Sign-in's bootstrap may run for a WorkOS user with no Teak owner
+      // yet, so it runs here, not in a vault.
+      const { name } = fn;
+      if (isBootstrapFunction(name)) {
+        const body = yield* fromPromise(() => request.text());
+        return fromReadResponse(
+          yield* bootstrapAnswer(env, name, verified?.claims ?? null, body)
         );
-        const teakUserId = sessionTeakUserId(session);
-        const body = yield* fromPromise(() => c.req.text());
-        const answer = yield* Vaults.use((vaults) =>
-          vaults.call(teakUserId ?? NO_USER_VAULT, (vault, trace) =>
-            kind === "query"
-              ? vault.serveRead(
-                  {
-                    kind: "app",
-                    name: fn.name,
-                    body,
-                    requestUrl: c.req.url,
-                    session,
-                  },
-                  trace
-                )
-              : vault.serveWrite(
-                  {
-                    kind: "app",
-                    name: fn.name,
-                    body,
-                    requestUrl: c.req.url,
-                    session,
-                    teakUserId,
-                  },
-                  trace
-                )
-          )
-        );
-        return fromReadResponse(answer);
-      })
-    )
-  );
+      }
+      if (kind !== "query" && !servesAppWrite(fn.name)) {
+        return appJson(501, notServedBody(fn.name));
+      }
+      const session = verified
+        ? yield* sessionCaller(verified.session, verified.claims)
+        : null;
+      const teakUserId = sessionTeakUserId(session);
+      const body = yield* fromPromise(() => request.text());
+      const answer = yield* Vaults.use((vaults) =>
+        vaults.call(teakUserId ?? NO_USER_VAULT, (vault, trace) =>
+          kind === "query"
+            ? vault.serveRead(
+                {
+                  kind: "app",
+                  name: fn.name,
+                  body,
+                  requestUrl: request.url,
+                  session,
+                },
+                trace
+              )
+            : vault.serveWrite(
+                {
+                  kind: "app",
+                  name: fn.name,
+                  body,
+                  requestUrl: request.url,
+                  session,
+                  teakUserId,
+                },
+                trace
+              )
+        )
+      );
+      return fromReadResponse(answer);
+    })
+  ),
 
-  routes.on(
-    ["GET", "POST", "PUT", "PATCH", "DELETE"],
-    "/v1/*",
-    handle<ReadEnv>((c) =>
+  ...(["GET", "POST", "PUT", "PATCH", "DELETE"] as const).map((method) =>
+    route(method, "/v1/*", ({ env, request }) =>
       Effect.gen(function* () {
         const match = matchPublicApiOperation(
-          c.req.method,
-          new URL(c.req.url).pathname
+          request.method,
+          new URL(request.url).pathname
         );
         if (!match) {
           return v1Answer(404, { code: "NOT_FOUND", error: "No such route" });
         }
         return yield* serveV1({
-          env: c.env,
-          keySet: keySet(c.env),
+          env,
+          keySet: keySet(env),
           operationId: match.operationId,
           params: match.params,
-          request: c.req.raw,
+          request,
         });
       })
     )
-  );
-
-  return routes;
-};
+  ),
+];

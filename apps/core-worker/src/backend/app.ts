@@ -1,14 +1,12 @@
 import { Effect } from "effect";
-import { Hono } from "hono";
 import { fromPromise, runEntryPoint } from "../boundary/entry";
-import { answerJson, handleMiddleware } from "../boundary/route";
+import { answerJson } from "../boundary/route";
 import { makeRouter, route } from "../boundary/router";
 import { Vaults } from "../services";
-import type { JwtClaims, KeySet } from "./auth/jwksCache";
+import type { KeySet } from "./auth/jwksCache";
 import {
   bearerToken,
   checkSessionToken,
-  type WorkosSession,
   workosKeySet,
 } from "./auth/workosSession";
 import { polarWebhook } from "./billing/polar";
@@ -20,11 +18,6 @@ import { discoveryRoutes } from "./mcp/discovery";
 import { mcpRoutes } from "./mcp/server";
 import { readRoutes } from "./reads/routes";
 import { handleAppStoreConnectWebhook } from "./releases/appStoreConnect";
-
-interface AppEnv {
-  Bindings: Env;
-  Variables: { claims: JwtClaims; session: WorkosSession };
-}
 
 /** Every error answers `{ code, error }`. */
 const errorBody = (code: string, error: string) => ({ code, error });
@@ -62,27 +55,6 @@ const sessionOf = (
       )
     : Effect.succeed(null);
 };
-
-/**
- * Checks the request's AuthKit session for the app API routes still on
- * Hono: a valid one is kept on the context; without one the request goes
- * on signed out.
- */
-const checkSession = (keySet: NonNullable<AppOptions["keySet"]>) =>
-  handleMiddleware<AppEnv>((c, next) =>
-    Effect.gen(function* () {
-      const verified = yield* sessionOf(
-        c.req.header("Authorization"),
-        c.env,
-        keySet
-      );
-      if (verified) {
-        c.set("session", verified.session);
-        c.set("claims", verified.claims);
-      }
-      yield* next;
-    })
-  );
 
 /** `{ code, error }` as a JSON Response. */
 const jsonError = (code: string, error: string, status: number) =>
@@ -169,30 +141,15 @@ export const createApp = ({
     route("POST", "/app-store-connect/events", ({ env, request }) =>
       fromPromise(() => handleAppStoreConnectWebhook(request, env))
     ),
+
+    // The app API and `/v1` (src/backend/reads), checking the session
+    // themselves.
+    ...readRoutes(keySet, (request, env) =>
+      sessionOf(request.headers.get("Authorization") ?? undefined, env, keySet)
+    ),
   ]);
 
-  // The routes not moved to the router yet.
-  const app = new Hono<AppEnv>();
-  app.use("*", async (c, next) => {
-    await next();
-    if (c.res.status !== 101 && !c.req.path.startsWith("/.well-known/")) {
-      c.header("Cache-Control", "private, no-store");
-    }
-  });
-  app.use("/app/*", checkSession(keySet));
-
-  // Registered last: `/v1/*` would otherwise catch the routes above.
-  app.route("/", readRoutes(keySet));
-
-  app.notFound((c) => c.json(errorBody("NOT_FOUND", "No such route"), 404));
-  // What a route's boundary (`handle`) rejects with: a failure no route
-  // answered, or a defect. The Worker's fetch boundary reports the 500.
-  app.onError((error, c) => {
-    console.error("[backend] unhandled", error);
-    return c.json(errorBody("INTERNAL", "Something went wrong"), 500);
-  });
-
-  /** `request`'s answer: the router's, else the Hono app's. */
+  /** `request`'s answer, from its route: 404 when none takes it. */
   const serve = (
     request: Request,
     env: Env,
@@ -200,21 +157,24 @@ export const createApp = ({
   ): Promise<Response> =>
     runEntryPoint(
       { ctx, env },
-      Effect.flatMap(router({ ctx, env, request }), (routed) =>
-        routed
-          ? Effect.succeed(withNoStore(request, routed))
-          : // Hono answers its own failures (`onError`): never rejects.
-            fromPromise(() => app.fetch(request, env, ctx))
+      Effect.map(router({ ctx, env, request }), (routed) =>
+        withNoStore(
+          request,
+          routed ?? jsonError("NOT_FOUND", "No such route", 404)
+        )
       )
     ).catch((error: unknown) => {
       // The router reported it (`runEntryPoint`); the caller gets a 500.
       console.error("[backend] unhandled", error);
-      return jsonError("INTERNAL", "Something went wrong", 500);
+      return withNoStore(
+        request,
+        jsonError("INTERNAL", "Something went wrong", 500)
+      );
     });
 
   return {
     fetch: serve,
-    /** As Hono's `app.request`: a path or URL, for tests. */
+    /** A path or URL, as Hono's `app.request` took it: for tests. */
     request: (input: string | Request, init?: RequestInit, env?: Env) =>
       serve(
         input instanceof Request

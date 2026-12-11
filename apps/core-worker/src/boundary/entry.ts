@@ -7,7 +7,7 @@ import {
   type TeakConfig,
 } from "../services";
 
-// Every way into the Worker (fetch, queue, scheduled, email, a Hono route,
+// Every way into the Worker (fetch, queue, scheduled, email, a route,
 // a workflow step, a `CORE` op) runs one Effect and leaves Effect here,
 // once. Code under a boundary fails with typed errors and never catches to
 // rethrow; the boundary turns the outcome into the platform's answer.

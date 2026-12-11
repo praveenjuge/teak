@@ -28,7 +28,6 @@
     "@workos-inc/node": "catalog:",
     "effect": "catalog:",
     "fflate": "catalog:",
-    "hono": "^5.0.1",
     "htmlparser2": "catalog:",
     "linkedom": "^0.18.15",
     "postal-mime": "4.2.1",
