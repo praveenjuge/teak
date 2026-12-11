@@ -9,7 +9,8 @@ import {
   WORKOS_CLIENT_ID,
   WORKOS_USER_ID,
 } from "@teak/shared/workosIds";
-import { createRemoteJWKSet, customFetch, errors, jwtVerify } from "jose";
+import { errors, jwtVerify } from "jose";
+import { JwksUnavailable, remoteKeySet } from "./jwksCache";
 
 export type WorkosResource = "api" | "mcp";
 
@@ -30,12 +31,7 @@ interface ConnectTokenConfig {
   onUnavailable?: () => void;
 }
 
-class WorkosJwksUnavailableError extends Error {}
-
 const REQUIRED_SCOPES = ["openid", "profile", "email"];
-let cachedJwks:
-  | { issuer: string; keys: ReturnType<typeof createRemoteJWKSet> }
-  | undefined;
 
 function validClientId(value: unknown): value is string {
   if (typeof value !== "string" || value.length > 2048) {
@@ -103,25 +99,7 @@ async function verifyConnectToken(
     ) {
       return null;
     }
-    if (cachedJwks?.issuer !== config.issuer) {
-      cachedJwks = {
-        issuer: config.issuer,
-        keys: createRemoteJWKSet(new URL("/oauth2/jwks", config.issuer), {
-          [customFetch]: async (url, options) => {
-            let response: Response;
-            try {
-              response = await fetch(url, options);
-            } catch {
-              throw new WorkosJwksUnavailableError();
-            }
-            if (!response.ok) {
-              throw new WorkosJwksUnavailableError();
-            }
-            return response;
-          },
-        }),
-      };
-    }
+    const keys = remoteKeySet(new URL("/oauth2/jwks", config.issuer).href);
     const options = {
       issuer: config.issuer,
       audience: config.audience,
@@ -139,7 +117,7 @@ async function verifyConnectToken(
     };
     let verified: Awaited<ReturnType<typeof jwtVerify>>;
     try {
-      verified = await jwtVerify(token, cachedJwks.keys, options);
+      verified = await jwtVerify(token, keys, options);
     } catch (error) {
       if (!(allowExpired && error instanceof errors.JWTExpired)) {
         throw error;
@@ -148,7 +126,7 @@ async function verifyConnectToken(
       if (typeof expiry !== "number" || !Number.isFinite(expiry)) {
         return null;
       }
-      verified = await jwtVerify(token, cachedJwks.keys, {
+      verified = await jwtVerify(token, keys, {
         ...options,
         currentDate: new Date((expiry - 1) * 1000),
       });
@@ -180,10 +158,7 @@ async function verifyConnectToken(
       clientId: payload.client_id,
     };
   } catch (error) {
-    if (
-      error instanceof errors.JWKSTimeout ||
-      error instanceof WorkosJwksUnavailableError
-    ) {
+    if (error instanceof JwksUnavailable) {
       config.onUnavailable?.();
     } else if (error instanceof errors.JWTExpired) {
       config.onExpired?.();

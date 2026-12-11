@@ -87,14 +87,16 @@ describe("POST /app-store-connect/events", () => {
     const answer = await deliver(stateChange);
     expect(answer.status).toBe(202);
     expect(github).toHaveBeenCalledTimes(1);
-    const [url, init] = github.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe(
+    const [url, init] = github.mock.calls[0] as [URL | string, RequestInit];
+    expect(String(url)).toBe(
       "https://api.github.com/repos/praveenjuge/teak/actions/workflows/apple-release-status.yml/dispatches"
     );
     expect(new Headers(init.headers).get("Authorization")).toBe(
       `Bearer ${TOKEN}`
     );
-    expect(JSON.parse(String(init.body))).toEqual({
+    expect(
+      JSON.parse(new TextDecoder().decode(init.body as Uint8Array))
+    ).toEqual({
       ref: "main",
       inputs: { dry_run: false, source: "app-store-connect" },
     });

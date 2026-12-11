@@ -4,14 +4,9 @@ import {
   WORKOS_USER_ID,
 } from "@teak/shared/workosIds";
 import { Data, Effect } from "effect";
-import {
-  createRemoteJWKSet,
-  errors,
-  type JWTPayload,
-  type JWTVerifyGetKey,
-  jwtVerify,
-} from "jose";
+import { errors, type JWTPayload, type JWTVerifyGetKey, jwtVerify } from "jose";
 import { parseWorkosApiBase, workosIssuer } from "../workos/workosApi";
+import { remoteKeySet } from "./jwksCache";
 
 /** A verified AuthKit session token's caller. */
 export interface WorkosSession {
@@ -26,28 +21,18 @@ export interface VerifiedSession {
   session: WorkosSession;
 }
 
-// One key set per JWKS URL for the isolate's life: jose caches the keys and
-// refetches them when a token names a key it hasn't seen.
-const keySets = new Map<string, JWTVerifyGetKey>();
-
 /**
  * The AuthKit client's signing keys, from WorkOS or, on a local run, the
  * emulator (`parseWorkosApiBase` allows only a loopback origin besides
- * api.workos.com).
+ * api.workos.com). Read through the isolate's JWKS cache (`jwksCache.ts`).
  */
 export const workosKeySet = (
   clientId: string,
   apiBaseUrl: string | undefined
-): JWTVerifyGetKey => {
-  const url = new URL(`/sso/jwks/${clientId}`, parseWorkosApiBase(apiBaseUrl))
-    .href;
-  let keySet = keySets.get(url);
-  if (!keySet) {
-    keySet = createRemoteJWKSet(new URL(url));
-    keySets.set(url, keySet);
-  }
-  return keySet;
-};
+): JWTVerifyGetKey =>
+  remoteKeySet(
+    new URL(`/sso/jwks/${clientId}`, parseWorkosApiBase(apiBaseUrl)).href
+  );
 
 /** WorkOS's signing keys couldn't be read: not the caller's fault. */
 export class KeySetUnavailable extends Error {

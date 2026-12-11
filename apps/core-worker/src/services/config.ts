@@ -53,6 +53,9 @@ export const settings = {
     ),
     Config.withDefault([] as string[])
   ),
+  /** A personal API key with person:write, for deleting a deleted account's person. */
+  posthogPersonDeletionApiKey: secret("POSTHOG_PERSON_DELETION_API_KEY"),
+  posthogProjectId: text("POSTHOG_PROJECT_ID"),
   /** The public project token. Unset (local dev) sends nothing to PostHog. */
   posthogProjectToken: secret("POSTHOG_PROJECT_TOKEN"),
   /** `SIGNUPS_PAUSED`: new accounts are refused. */

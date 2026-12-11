@@ -4,10 +4,11 @@ import { Data, Duration, Effect, Option, Schema, Stream } from "effect";
 import {
   HttpClient,
   type HttpClientError,
-  HttpClientResponse,
+  type HttpClientResponse,
 } from "effect/http";
 import { errorMessage } from "../../../errors";
 import {
+  discardBody,
   type SafeHttpDeps,
   safeHttpClientLayer,
 } from "../../../http/safeHttpClient";
@@ -148,14 +149,6 @@ const isOk = (status: number) => status >= 200 && status < 300;
  * Lets go of an answer we won't read. Closing the scope aborts the request
  * too, but cancelling says so to the body's source straight away.
  */
-const discard = (response: HttpClientResponse.HttpClientResponse) =>
-  Effect.promise(
-    () =>
-      Option.getOrUndefined(HttpClientResponse.toWeb(response))
-        ?.body?.cancel()
-        .catch(() => undefined) ?? Promise.resolve()
-  );
-
 /**
  * A site's answer as text, with why it failed when it did. The request goes
  * through `safeHttpClientLayer`; closing the scope aborts it, so an answer
@@ -174,11 +167,11 @@ export const remoteText = (
       .pipe(Effect.mapError(requestFailure(url)));
     const { status } = response;
     if (!isOk(status)) {
-      yield* discard(response);
+      yield* discardBody(response);
       return yield* new RemoteRefused({ status, url });
     }
     if (Number(response.headers["content-length"]) > maxBytes) {
-      yield* discard(response);
+      yield* discardBody(response);
       return yield* new RemoteTooLarge({
         declared: true,
         maxBytes,

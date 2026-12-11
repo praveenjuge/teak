@@ -1,5 +1,9 @@
 import { VECTOR_DELETE_MAX_IDS } from "@teak/shared/files/embeddings";
 import { POSTHOG_UI_HOST, posthogProjectId } from "@teak/shared/posthog";
+import { Data, Effect, Schema } from "effect";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import { discardBody, vendorHttpClient } from "../../http/safeHttpClient";
+import { readSecret, readText, settings } from "../../services/config";
 import type { BackgroundEnv } from "./context";
 import { callCoreOp } from "./core";
 import { type DispatchRow, registerDispatchKind } from "./dispatch";
@@ -50,46 +54,60 @@ const purgeUserVectors = async (env: BackgroundEnv, row: DispatchRow) => {
   }
 };
 
-/** `deletePostHogPerson`: skipped where analytics aren't captured. */
-export const deleteAnalyticsPerson = async (
-  env: PurgeEnv,
-  row: DispatchRow,
-  fetcher: typeof fetch = fetch
-) => {
-  const { distinctId } = (row.params ?? {}) as { distinctId?: string };
-  if (!(distinctId && env.POSTHOG_PROJECT_TOKEN?.trim())) {
-    return;
+/** PostHog refused or lost a person deletion; the outbox retries it. */
+export class AnalyticsDeletionFailed extends Data.TaggedError(
+  "AnalyticsDeletionFailed"
+)<{ readonly reason: string }> {
+  override get message() {
+    return `deletion_posthog_failed:${this.reason}`;
   }
-  const apiKey = env.POSTHOG_PERSON_DELETION_API_KEY?.trim();
-  if (!apiKey) {
-    throw new Error("deletion_posthog_failed:unconfigured");
-  }
-  const response = await fetcher(
-    `${POSTHOG_UI_HOST}/api/projects/${posthogProjectId(env.POSTHOG_PROJECT_ID)}/persons/bulk_delete/`,
-    {
-      body: JSON.stringify({
-        delete_events: true,
-        delete_recordings: true,
-        distinct_ids: [distinctId],
+}
+
+/** The part of `bulk_delete`'s answer Teak reads. */
+const BulkDeleteAnswer = Schema.Struct({
+  deletion_errors: Schema.optional(
+    Schema.Array(Schema.Struct({ step: Schema.optional(Schema.Unknown) }))
+  ),
+});
+
+/** Deletes one PostHog person with their events and recordings. */
+const deletePostHogPerson = Effect.fn("PostHog.deletePerson")(function* (
+  projectId: string | undefined,
+  apiKey: string,
+  distinctId: string
+) {
+  const client = yield* HttpClient.HttpClient;
+  const fail = (reason: string) => new AnalyticsDeletionFailed({ reason });
+  const response = yield* client
+    .execute(
+      HttpClientRequest.post(
+        `${POSTHOG_UI_HOST}/api/projects/${posthogProjectId(projectId)}/persons/bulk_delete/`
+      ).pipe(
+        HttpClientRequest.bearerToken(apiKey),
+        HttpClientRequest.bodyJsonUnsafe({
+          delete_events: true,
+          delete_recordings: true,
+          distinct_ids: [distinctId],
+        })
+      )
+    )
+    .pipe(
+      Effect.timeoutOrElse({
+        duration: POSTHOG_DELETION_TIMEOUT_MS,
+        orElse: () => Effect.fail(fail("timeout")),
       }),
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      method: "POST",
-      redirect: "manual",
-      signal: AbortSignal.timeout(POSTHOG_DELETION_TIMEOUT_MS),
-    }
+      Effect.mapError((error) =>
+        error instanceof AnalyticsDeletionFailed ? error : fail("unreachable")
+      )
+    );
+  if (response.status < 200 || response.status >= 300) {
+    yield* discardBody(response);
+    return yield* fail(`status_${response.status}`);
+  }
+  const body = yield* response.json.pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(BulkDeleteAnswer)),
+    Effect.mapError(() => fail("invalid_response"))
   );
-  if (!response.ok) {
-    throw new Error(`deletion_posthog_failed:status_${response.status}`);
-  }
-  const body = (await response.json().catch(() => null)) as {
-    deletion_errors?: { step?: unknown }[];
-  } | null;
-  if (!body) {
-    throw new Error("deletion_posthog_failed:invalid_response");
-  }
   if (
     body.deletion_errors?.some(
       (error) =>
@@ -99,8 +117,37 @@ export const deleteAnalyticsPerson = async (
         )
     )
   ) {
-    throw new Error("deletion_posthog_failed:incomplete");
+    return yield* fail("incomplete");
   }
+});
+
+/** `deletePostHogPerson`: skipped where analytics aren't captured. */
+export const deleteAnalyticsPerson = async (
+  env: PurgeEnv,
+  row: DispatchRow,
+  fetcher?: typeof fetch
+) => {
+  const { distinctId } = (row.params ?? {}) as { distinctId?: string };
+  if (!(distinctId && readSecret(env, settings.posthogProjectToken)?.trim())) {
+    return;
+  }
+  const apiKey = readSecret(env, settings.posthogPersonDeletionApiKey)?.trim();
+  if (!apiKey) {
+    throw new AnalyticsDeletionFailed({ reason: "unconfigured" });
+  }
+  await Effect.runPromise(
+    deletePostHogPerson(
+      readText(env, settings.posthogProjectId),
+      apiKey,
+      distinctId
+    ).pipe(
+      // A redirect is an answer to report, never one to follow with the key.
+      Effect.provideService(FetchHttpClient.RequestInit, {
+        redirect: "manual",
+      }),
+      Effect.provide(vendorHttpClient(fetcher))
+    )
+  );
 };
 
 registerDispatchKind("purgeUserVectors", {

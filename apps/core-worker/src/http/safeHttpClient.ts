@@ -9,8 +9,13 @@ import {
   type PinnedFetch,
   safeFetch,
 } from "@teak/shared/files/ssrf";
-import { Effect, Layer } from "effect";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import { Effect, Layer, Option } from "effect";
+import {
+  FetchHttpClient,
+  HttpClient,
+  HttpClientRequest,
+  HttpClientResponse,
+} from "effect/http";
 import { TEAKBOT_USER_AGENT } from "../userAgent";
 
 /** How a request reaches another site: pinned to an address the SSRF rules checked. */
@@ -57,10 +62,37 @@ export const safeHttpClientLayer = (
 
 /**
  * The `HttpClient` for a fixed vendor API Teak chose (X's oEmbed and
- * syndication, WorkOS, App Store Connect): plain fetch, since the host isn't
+ * syndication, DNS over HTTPS, WorkOS, GitHub, PostHog): plain fetch, since the host isn't
  * user input, and no trace headers.
  */
 export const vendorHttpClientLayer: Layer.Layer<HttpClient.HttpClient> =
   FetchHttpClient.layer.pipe(
     Layer.provide(Layer.succeed(HttpClient.TracerPropagationEnabled, false))
+  );
+
+/**
+ * `vendorHttpClientLayer` over a given `fetch` (a test's fake server), or
+ * over whatever `globalThis.fetch` is when each request is sent.
+ */
+export const vendorHttpClient = (
+  fetcher?: typeof globalThis.fetch
+): Layer.Layer<HttpClient.HttpClient> =>
+  vendorHttpClientLayer.pipe(
+    Layer.provide(
+      Layer.succeed(
+        FetchHttpClient.Fetch,
+        fetcher ??
+          ((input: RequestInfo | URL, init?: RequestInit) =>
+            globalThis.fetch(input, init))
+      )
+    )
+  );
+
+/** Cancels an answer's body Teak won't read, so the connection is freed. */
+export const discardBody = (response: HttpClientResponse.HttpClientResponse) =>
+  Effect.promise(
+    () =>
+      Option.getOrUndefined(HttpClientResponse.toWeb(response))
+        ?.body?.cancel()
+        .catch(() => undefined) ?? Promise.resolve()
   );
