@@ -481,6 +481,78 @@ describe("MCP clients", () => {
     }
   );
 
+  test.each([
+    ["yes", "accept", false],
+    ["no", "decline", true],
+  ] as const)(
+    "a 2026-07-28 client that can be asked confirms a delete (%s)",
+    async (_, action, kept) => {
+      const client = new Client({ name: "teak-test", version: "1.0.0" }, {
+        capabilities: { elicitation: { form: {} } },
+        inputRequired: { autoFulfill: true },
+        versionNegotiation: { mode: { pin: "2026-07-28" } },
+      } as never);
+      const asked: string[] = [];
+      client.setRequestHandler("elicitation/create", (request: any) => {
+        asked.push(request.params.message);
+        return Promise.resolve(
+          action === "accept"
+            ? { action, content: { confirm: true } }
+            : { action }
+        );
+      });
+      await client.connect(
+        new StreamableHTTPClientTransport(
+          new URL("https://api.teakvault.com/mcp"),
+          {
+            fetch: (url, init) =>
+              app.fetch(new Request(url, init), env()) as Promise<Response>,
+            requestInit: { headers: { Authorization: `Bearer ${apiKey}` } },
+          }
+        )
+      );
+      try {
+        const { tools } = await client.listTools();
+        const deleteCard = tools.find(
+          (tool) => tool.name === "teak_v1_delete_card"
+        );
+        expect(deleteCard?.inputSchema.required ?? []).not.toContain("confirm");
+        const created: any = await client.callTool({
+          name: "teak_v1_create_card",
+          arguments: { content: "Delete me after asking" },
+        });
+        const cardId = created.structuredContent.cardId as string;
+        const deleted: any = await client.callTool({
+          name: "teak_v1_delete_card",
+          arguments: { cardId },
+        });
+        expect(asked).toEqual(["Move card to Trash?"]);
+        expect(deleted.isError === true).toBe(kept);
+        const card: any = await client.callTool({
+          name: "teak_v1_get_card",
+          arguments: { cardId },
+        });
+        // A trashed card reads as not found.
+        expect(card.isError === true).toBe(!kept);
+      } finally {
+        await client.close();
+      }
+    }
+  );
+
+  test("a client that can't be asked still has to pass confirm", async () => {
+    const listed = await mcp(rpc("tools/list"));
+    const deleteCard = listed.body.result.tools.find(
+      (tool: { name: string }) => tool.name === "teak_v1_delete_card"
+    );
+    expect(deleteCard.inputSchema.required).toContain("confirm");
+    const refused = await mcp(
+      callTool("teak_v1_delete_card", { cardId: "k_missing" })
+    );
+    expect(refused.body.result.isError).toBe(true);
+    expect(refused.body.result.content[0].text).toContain("confirm");
+  });
+
   test("a 2025 session never leaves the request", async () => {
     const opened = await mcp(
       rpc("initialize", {
