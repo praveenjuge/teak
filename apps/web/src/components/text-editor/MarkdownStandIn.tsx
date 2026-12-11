@@ -57,6 +57,7 @@ export function MarkdownStandIn({
   disabled,
   focus,
   onChange,
+  onFocus,
   onLimitExceeded,
   onOpenFullScreen,
   onPasteFiles,
@@ -66,6 +67,7 @@ export function MarkdownStandIn({
   value,
 }: MarkdownTextEditorProps & {
   focus: StandInFocus;
+  onFocus?: () => void;
   ref?: Ref<HTMLTextAreaElement>;
 }) {
   const t = useTranslations("textEditor.note");
@@ -120,6 +122,7 @@ export function MarkdownStandIn({
       }}
       onFocus={() => {
         focus.current = true;
+        onFocus?.();
       }}
       onKeyDown={handleKeyDown}
       onPaste={(event) => {

@@ -1,7 +1,6 @@
 import { useTranslations } from "@teak/i18n/react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { onDemand } from "../../lib/lazyWithPreload";
-import { preloadMarkdownTextEditor } from "../text-editor/MarkdownTextEditor";
 import { CardModalSkeleton } from "./CardModalSkeleton";
 import type { ConnectedCardModalProps } from "./ConnectedCardModal";
 import {
@@ -11,10 +10,7 @@ import {
 
 export const LazyConnectedCardModal = onDemand(
   () =>
-    Promise.all([
-      import("./ConnectedCardModal"),
-      preloadMarkdownTextEditor(),
-    ]).then(([module]) => module.ConnectedCardModal),
+    import("./ConnectedCardModal").then((module) => module.ConnectedCardModal),
   (props: ConnectedCardModalProps) => (
     <CardModalLoading
       card={props.card}

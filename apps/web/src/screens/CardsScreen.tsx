@@ -2,7 +2,6 @@ import type { Id } from "@teak/api/appApi/model";
 import { useTranslations } from "@teak/i18n/react";
 import { parseSearchQuery } from "@teak/shared";
 import { captureEvent } from "@teak/shared/analytics";
-import { Effect } from "effect";
 import type { ReactNode } from "react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { PageHeader, PageTitle } from "@/components/app-shell/PageHeader";
@@ -27,11 +26,8 @@ import type { ClientCard } from "@/lib/cardTypes";
 import { clipFolderName } from "@/lib/clipFolderName";
 import { cardQueries, keepSamePage, libraryCards } from "@/lib/queries/cards";
 import { folderQueries } from "@/lib/queries/folders";
-import { fire, useScoped, whenIdle } from "@/lib/scoped";
-import {
-  LazyConnectedCardModal as ConnectedCardModal,
-  preloadCardModal,
-} from "../components/card-modal/LazyCardModal";
+import { fire } from "@/lib/scoped";
+import { LazyConnectedCardModal as ConnectedCardModal } from "../components/card-modal/LazyCardModal";
 import { EmptyTrashButton } from "../components/cards/EmptyTrashButton";
 import { TrashRetentionNote } from "../components/cards/TrashRetentionNote";
 import type { CardOpenOrigin } from "../components/cards/types";
@@ -39,7 +35,6 @@ import { FolderPageTitle } from "../components/folders/FolderPageTitle";
 import { SmartFolderQuery } from "../components/folders/SmartFolderQuery";
 import {
   FolderNameDialog,
-  preloadLibraryDialogs,
   TagManagementModal,
 } from "../components/lazyDialogs";
 import { PinnedStrip } from "../components/pinned";
@@ -331,23 +326,6 @@ export function CardsScreen({
     seekingFirstMatch: isSeekingFirstMatch,
     semanticPending: semanticSearch.isPending,
   });
-
-  const hasCards = displayCards.length > 0;
-  useScoped(
-    () =>
-      hasCards
-        ? whenIdle(
-            Effect.all(
-              [
-                Effect.tryPromise(() => preloadCardModal()),
-                Effect.tryPromise(() => preloadLibraryDialogs()),
-              ],
-              { concurrency: "unbounded", mode: "result" }
-            )
-          )
-        : Effect.void,
-    [hasCards]
-  );
 
   const selectedCard = useMemo(
     () =>

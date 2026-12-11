@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 /** What the page shows in the click that opens it, then once it settles. */
-function renderEditor(value: string) {
+function renderEditor(value: string, variant?: "compact") {
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -36,12 +36,23 @@ function renderEditor(value: string) {
   act(() => {
     flushSync(() =>
       root?.render(
-        <MarkdownTextEditor onChange={() => undefined} value={value} />
+        <MarkdownTextEditor
+          onChange={() => undefined}
+          value={value}
+          variant={variant}
+        />
       )
     );
     first = shown(container);
   });
-  return { first, settled: shown(container) };
+  return {
+    first,
+    settled: shown(container),
+    focus: () => {
+      act(() => container.querySelector("textarea")?.focus());
+      return shown(container);
+    },
+  };
 }
 
 const shown = (container: HTMLElement) => {
@@ -53,13 +64,22 @@ const shown = (container: HTMLElement) => {
 
 describe("the editor once its code is here", () => {
   test("an empty editor shows the stand-in first, then the editor", () => {
-    expect(renderEditor("")).toEqual({ first: "stand-in", settled: "editor" });
+    expect(renderEditor("")).toMatchObject({
+      first: "stand-in",
+      settled: "editor",
+    });
   });
 
   test("an editor with a note in it opens as the editor at once", () => {
-    expect(renderEditor("A note")).toEqual({
+    expect(renderEditor("A note")).toMatchObject({
       first: "editor",
       settled: "editor",
     });
+  });
+
+  test("the empty inline composer stays light until it receives focus", () => {
+    const composer = renderEditor("", "compact");
+    expect(composer.settled).toBe("stand-in");
+    expect(composer.focus()).toBe("editor");
   });
 });

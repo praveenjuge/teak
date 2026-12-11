@@ -33,17 +33,3 @@ export const TagManagementModal = onDemand(() =>
     (module) => module.TagManagementModal
   )
 );
-
-export function preloadLibraryDialogs(): Promise<unknown> {
-  return Promise.all(
-    [
-      BulkTagsDialog,
-      CardFoldersDialog,
-      EditLinkDialog,
-      FolderNameDialog,
-      FolderPickerDialog,
-      FocusEditor,
-      TagManagementModal,
-    ].map((dialog) => dialog.preload())
-  );
-}
