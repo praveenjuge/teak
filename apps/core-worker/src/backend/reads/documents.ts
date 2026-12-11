@@ -27,6 +27,9 @@ const codecOf = (table: SQLiteTable): TableCodec => {
   return codec;
 };
 
+/** The SQL name of a table that holds documents. */
+export const tableNameOf = (table: SQLiteTable): string => codecOf(table).name;
+
 /** Every column of `table`, in the order `db.select(columnsOf(table))` returns them. */
 export const columnsOf = <T extends SQLiteTable>(table: T) =>
   getTableColumns(table);

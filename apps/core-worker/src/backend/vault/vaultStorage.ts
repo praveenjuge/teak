@@ -130,10 +130,12 @@ export class VaultStorage extends Context.Service<
   ): VaultStorageShape => {
     const { storage } = state;
     const db = drizzle(storage, { schema });
+    const sqlClient = vaultSqlClient(storage);
+    const vault = Object.assign(db, { sql: sqlClient }) as unknown as VaultDb;
     const stores = (): WriteStores => ({
       global: globalHandle(globalDb),
       transactionSync: (fn) => storage.transactionSync(fn),
-      vault: db as unknown as VaultDb,
+      vault,
     });
     return VaultStorage.of({
       alarm: attempt("getAlarm", () => storage.getAlarm()),
@@ -181,7 +183,7 @@ export class VaultStorage extends Context.Service<
         ),
       setAlarm: (at) => attempt("setAlarm", () => storage.setAlarm(at)),
       sql: storage.sql,
-      sqlClient: vaultSqlClient(storage),
+      sqlClient,
       stores,
       transaction: (run) =>
         attemptSync("transactionSync", () => storage.transactionSync(run)),

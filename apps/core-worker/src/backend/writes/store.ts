@@ -1,5 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
+import type { Fragment } from "effect/sql/Statement";
 import {
   decodeRow,
   encodeDocument,
@@ -10,6 +11,7 @@ import {
   tableCodec,
 } from "../documents/codec";
 import type { VaultDb } from "../reads/context";
+import { inVault, vaultRows } from "../vault/vaultSql";
 
 // Document writes on a vault's SQLite: insert, patch, replace and delete whole
 // documents. Rows are encoded with the table codec (src/backend/documents/codec.ts), so a
@@ -85,18 +87,6 @@ const encode = (codec: TableCodec, document: StoredDocument): Row => {
   return encoded.row;
 };
 
-const columnList = (names: string[]) =>
-  sql.join(
-    names.map((name) => sql.identifier(name)),
-    sql`, `
-  );
-
-const valueList = (values: SqlValue[]) =>
-  sql.join(
-    values.map((value) => sql`${value}`),
-    sql`, `
-  );
-
 /** The documents in one vault, read and written whole. */
 export class VaultDocs {
   readonly db: VaultDb;
@@ -137,13 +127,31 @@ export class VaultDocs {
       .from(table);
   }
 
+  /** Effect SQL over the vault, for the fragments `all` and `first` take. */
+  get sql() {
+    return this.db.sql;
+  }
+
+  /** The documents of `table` that `rest` (WHERE, ORDER BY, LIMIT) picks. */
+  all<D = StoredDocument>(table: SQLiteTable, rest?: Fragment): D[] {
+    const { sql } = this.db;
+    return vaultRows<Row>(
+      sql<Row>`SELECT * FROM ${sql(codecOf(table).name)} ${rest ?? sql``}`
+    ).map((row) => decodeRow(codecOf(table), row) as D);
+  }
+
+  /** The first document `rest` picks, or null. */
+  first<D = StoredDocument>(table: SQLiteTable, rest?: Fragment): D | null {
+    return this.all<D>(table, rest)[0] ?? null;
+  }
+
   /** `ctx.db.get`: the document with this ID, or null. */
   get<D = StoredDocument>(table: SQLiteTable, id: string): D | null {
-    const rows = this.select(table)
-      .where(sql`${sql.identifier("id")} = ${id}`)
-      .limit(1)
-      .values();
-    return this.decode<D>(table, rows)[0] ?? null;
+    const { sql } = this.db;
+    return this.first<D>(
+      table,
+      sql`WHERE ${sql(codecOf(table).key)} = ${id} LIMIT 1`
+    );
   }
 
   /** `ctx.db.insert`: stores a new document and returns its ID. */
@@ -155,10 +163,8 @@ export class VaultDocs {
       _id: id,
       _creationTime: nextCreationTime(this.now()),
     });
-    const names = Object.keys(row);
-    this.db.run(
-      sql`INSERT INTO ${sql.identifier(codec.name)} (${columnList(names)}) VALUES (${valueList(names.map((name) => row[name] ?? null))})`
-    );
+    const { sql } = this.db;
+    inVault(sql`INSERT INTO ${sql(codec.name)} ${sql.insert(row)}`);
     return id;
   }
 
@@ -199,8 +205,9 @@ export class VaultDocs {
   /** `ctx.db.delete`. */
   delete(table: SQLiteTable, id: string): void {
     const codec = codecOf(table);
-    this.db.run(
-      sql`DELETE FROM ${sql.identifier(codec.name)} WHERE ${sql.identifier(codec.key)} = ${id}`
+    const { sql } = this.db;
+    inVault(
+      sql`DELETE FROM ${sql(codec.name)} WHERE ${sql(codec.key)} = ${id}`
     );
   }
 
@@ -219,13 +226,12 @@ export class VaultDocs {
     if (changed.length === 0) {
       return;
     }
-    this.db.run(
-      sql`UPDATE ${sql.identifier(codec.name)} SET ${sql.join(
-        changed.map(
-          (name) => sql`${sql.identifier(name)} = ${after[name] ?? null}`
-        ),
-        sql`, `
-      )} WHERE ${sql.identifier(codec.key)} = ${id}`
+    const { sql } = this.db;
+    const set = Object.fromEntries(
+      changed.map((name) => [name, after[name] ?? null])
+    );
+    inVault(
+      sql`UPDATE ${sql(codec.name)} SET ${sql.update(set)} WHERE ${sql(codec.key)} = ${id}`
     );
   }
 }
