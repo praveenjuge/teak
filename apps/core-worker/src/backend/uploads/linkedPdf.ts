@@ -8,12 +8,13 @@ import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import { isArxivPdfUrl, parseArxivId } from "@teak/shared/utils/arxiv";
 import type { Value } from "@teak/shared/wireValue";
 import { eq } from "drizzle-orm";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import type { FilesLinkedPdfResult } from "../../protocol";
 import { type AccountWrites, accountWrite } from "../account/context";
 import { isTeakApp } from "../auth/v1Caller";
+import { thrownBy } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
-import { callCoreOp, isCoreConfigured } from "../background/core";
+import { coreOp, isCoreConfigured } from "../background/core";
 import { loadCard, type V1Write } from "../cards/v1/writes";
 import { DocumentId, isDocumentId, ReadError } from "../reads/appApi";
 import { V1Error } from "../reads/v1/envelope";
@@ -27,7 +28,7 @@ import {
 import { queueBackendEvent, queueObjectDeletion } from "../writes/outbox";
 import { spendLimit } from "../writes/rateLimits";
 import { createUploadedCard } from "./finalize";
-import { ensureCardQuotaAvailable, registerPendingUpload } from "./mint";
+import { ensureCardQuotaAvailable, pendingUploadRegistered } from "./mint";
 import { ownerBackground, v1Background } from "./owner";
 
 // Save PDF: an arXiv link's paper, downloaded by the Core Worker and saved
@@ -253,21 +254,21 @@ const downloadFailure = (
 };
 
 /** `saveLinkedPdfFor`: the paper's card, saved now or before. */
-export const saveLinkedPdf = async (
+export const saveLinkedPdf = Effect.fn("uploads.saveLinkedPdf")(function* (
   bg: BackgroundContext,
   cardId: string,
   source: "api" | "web"
-): Promise<{ cardId: string; created: boolean }> => {
+) {
   if (!isCoreConfigured(bg.env)) {
-    throw downloadFailed("SERVICE_UNAVAILABLE");
+    return yield* Effect.fail(downloadFailed("SERVICE_UNAVAILABLE"));
   }
-  const claim = await bg.write((ctx) => claimLinkedPdf(ctx, cardId));
+  const claim = yield* bg.writing((ctx) => claimLinkedPdf(ctx, cardId));
   if (claim.kind === "existing") {
     return { cardId: claim.cardId, created: false };
   }
-  try {
-    await registerPendingUpload(bg, claim.fileKey);
-    const outcome = await callCoreOp(
+  return yield* Effect.gen(function* () {
+    yield* pendingUploadRegistered(bg, claim.fileKey);
+    const outcome = yield* coreOp(
       bg.env,
       (core) =>
         core.storeLinkedPdf({
@@ -275,17 +276,15 @@ export const saveLinkedPdf = async (
           url: claim.pdfUrl,
         }),
       { timeoutMs: STORE_LINKED_PDF_TIMEOUT_MS }
-    ).catch(() => {
-      throw downloadFailed("SERVICE_UNAVAILABLE");
-    });
+    ).pipe(Effect.mapError(() => downloadFailed("SERVICE_UNAVAILABLE")));
     if (outcome.kind !== "ok") {
-      throw downloadFailed("SERVICE_UNAVAILABLE");
+      return yield* Effect.fail(downloadFailed("SERVICE_UNAVAILABLE"));
     }
     if (!outcome.data.stored) {
-      throw downloadFailure(outcome.data);
+      return yield* Effect.fail(downloadFailure(outcome.data));
     }
     const stored = outcome.data;
-    return await bg.write((ctx) =>
+    return yield* bg.writing((ctx) =>
       completeLinkedPdf(ctx, {
         claimToken: claim.claimToken,
         fileSize: stored.size,
@@ -294,11 +293,12 @@ export const saveLinkedPdf = async (
         storedMimeType: stored.contentType,
       })
     );
-  } catch (error) {
-    await bg.write((ctx) => failLinkedPdf(ctx, claim)).catch(() => undefined);
-    throw error;
-  }
-};
+  }).pipe(
+    Effect.onError(() =>
+      bg.writing((ctx) => failLinkedPdf(ctx, claim)).pipe(Effect.ignoreCause)
+    )
+  );
+});
 
 export const LINKED_PDF_WRITES: AccountWrites = {
   "card/saveLinkedPdf:saveLinkedPdf": accountWrite(
@@ -319,31 +319,36 @@ const SAVE_PDF_ERROR_STATUS: Partial<Record<string, number>> = {
  * POST /v1/cards/{cardId}/save-pdf (`handleSavePdfRequest`). A Teak app's
  * save makes a `web` card and sends its own analytics event.
  */
-const saveCardPdf: V1Write = async (call) => {
+const saveCardPdf: V1Write = Effect.fn("v1.saveCardPdf")(function* (call) {
   const card = loadCard(call, { includeDeleted: true });
   const bg = v1Background(call);
   const fromApp = isTeakApp(call.cardSource);
-  let result: { cardId: string; created: boolean };
-  try {
-    result = await saveLinkedPdf(bg, card._id, fromApp ? "web" : "api");
-  } catch (error) {
-    const code = errorCode(error);
-    const status = code ? SAVE_PDF_ERROR_STATUS[code] : undefined;
-    if (code && status && error instanceof ReadError) {
-      const { message } = error.data as { message?: unknown };
-      throw new V1Error(status, code, String(message));
-    }
-    throw error;
-  }
+  const result = yield* saveLinkedPdf(
+    bg,
+    card._id,
+    fromApp ? "web" : "api"
+  ).pipe(
+    // A refusal thrown inside a vault write is a defect: read the cause.
+    Effect.catchCause((cause) => {
+      const error = thrownBy(cause);
+      const code = errorCode(error);
+      const status = code ? SAVE_PDF_ERROR_STATUS[code] : undefined;
+      if (code && status && error instanceof ReadError) {
+        const { message } = error.data as { message?: unknown };
+        return Effect.fail(new V1Error(status, code, String(message)));
+      }
+      return Effect.failCause(cause);
+    })
+  );
   if (result.created && !fromApp) {
-    await bg.write((ctx) =>
+    yield* bg.writing((ctx) =>
       queueBackendEvent(ctx, "link_pdf_saved", ctx.teakUserId, {
         source: "api",
       })
     );
   }
   return { status: result.created ? 201 : 200, body: result };
-};
+});
 
 export const LINKED_PDF_V1_WRITES: Partial<
   Record<PublicApiOperationId, V1Write>
