@@ -17,6 +17,7 @@ import {
   signUploadUrl,
 } from "../../protocol";
 import type { ReadEnv } from "../reads/context";
+import { runRejectingAsThrown } from "./causeMessage";
 
 // The backend's two ways into the Core Worker's half of this Worker. Ops
 // (R2, Workers AI, Vectorize, Containers) go to its `CoreOps` entrypoint over
@@ -70,37 +71,49 @@ const coreWorker = (env: CoreEnv) => {
   return { base: FILES_BASE, core: CORE, secret: FILES_SIGNING_SECRET };
 };
 
+/** A Core Worker call or signature threw; `cause` is what it threw. */
+export class CoreCallFailed extends Schema.TaggedError<CoreCallFailed>()(
+  "CoreCallFailed",
+  { cause: Schema.Defect() }
+) {}
+
 /**
  * `callCoreWorkerOp`: one call on the `CoreOps` entrypoint, such as
- * `(core) => core.embedUpsert(params)`. A timeout, a lost call and every
- * failure that isn't a decline throw, so the caller's retries apply.
+ * `(core) => core.embedUpsert(params)`. A decline in `declineCodes` answers;
+ * a timeout, a lost call and every other failure fail, so the caller's
+ * retries apply.
  */
-export const callCoreOp = <Result>(
+export const coreOp = <Result>(
   env: CoreEnv,
   call: (core: CoreOps) => Promise<Result>,
   {
     declineCodes,
     timeoutMs = CORE_OP_TIMEOUT_MS,
   }: { declineCodes?: readonly FilesErrorCode[]; timeoutMs?: number } = {}
-): Promise<FilesOpOutcome<Result>> => {
-  const { core } = coreWorker(env);
-  return filesOpOutcome(async () => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      return await Promise.race([
-        call(core),
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(
-            () => reject(new Error("core_op_timeout")),
-            timeoutMs
-          );
-        }),
-      ]);
-    } finally {
-      clearTimeout(timer);
-    }
-  }, declineCodes);
-};
+): Effect.Effect<FilesOpOutcome<Result>, CoreCallFailed> =>
+  Effect.try({
+    try: () => coreWorker(env).core,
+    catch: (cause) => new CoreCallFailed({ cause }),
+  }).pipe(
+    Effect.flatMap((core) =>
+      Effect.tryPromise({
+        try: () => filesOpOutcome(() => call(core), declineCodes),
+        catch: (cause) => new CoreCallFailed({ cause }),
+      })
+    ),
+    Effect.timeoutOrElse({
+      duration: timeoutMs,
+      orElse: () =>
+        Effect.fail(
+          new CoreCallFailed({ cause: new Error("core_op_timeout") })
+        ),
+    })
+  );
+
+/** `coreOp` as a Promise, rejecting with what the call threw. */
+export const callCoreOp = <Result>(
+  ...args: Parameters<typeof coreOp<Result>>
+): Promise<FilesOpOutcome<Result>> => runRejectingAsThrown(coreOp(...args));
 
 /** `signedUploadUrl`: a URL a client PUTs one object to. */
 export const signedUploadUrl = async (
@@ -117,21 +130,6 @@ export const signedUploadUrl = async (
   assertKeyInNamespace(env, args.key);
   return await signUploadUrl({ base, secret, ...args }, nowSeconds);
 };
-
-/** A Core Worker call or signature threw; `cause` is what it threw. */
-export class CoreCallFailed extends Schema.TaggedError<CoreCallFailed>()(
-  "CoreCallFailed",
-  { cause: Schema.Defect() }
-) {}
-
-/** `callCoreOp` as an Effect: a decline answers, a throw fails. */
-export const coreOp = <Result>(
-  ...args: Parameters<typeof callCoreOp<Result>>
-): Effect.Effect<FilesOpOutcome<Result>, CoreCallFailed> =>
-  Effect.tryPromise({
-    try: () => callCoreOp(...args),
-    catch: (cause) => new CoreCallFailed({ cause }),
-  });
 
 /** `signedUploadUrl` as an Effect. */
 export const uploadUrl = (
