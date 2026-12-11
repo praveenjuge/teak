@@ -1,7 +1,14 @@
 import { formatDate } from "@teak/shared/linkCategory/providers/common";
 import { arxivPdfUrl, parseArxivId } from "@teak/shared/utils/arxiv";
 import { Effect } from "effect";
+import type { Xml } from "effect/encoding";
 import { Parser } from "htmlparser2";
+import {
+  childElements,
+  nameOf,
+  textOf,
+  xmlElementsUnder,
+} from "../xmlDocument";
 import {
   buildFacts,
   factValue,
@@ -32,7 +39,63 @@ export interface ArxivEntry {
   title?: string;
 }
 
-export const parseArxivAtom = (xml: string): ArxivEntry | null => {
+/** An `<entry>`'s fields, read the way `parseArxivAtomLoosely` reads them. */
+const arxivEntryOf = (element: Xml.Element): ArxivEntry => {
+  const entry: ArxivEntry = { authors: [] };
+  for (const child of childElements(element)) {
+    const name = nameOf(child);
+    const value = textOf(child).trim();
+    switch (name) {
+      case "arxiv:primary_category":
+        entry.primaryCategory = child.attributes.term;
+        break;
+      case "author":
+        for (const part of childElements(child)) {
+          if (nameOf(part) === "name") {
+            entry.authors.push(textOf(part).trim());
+          }
+        }
+        break;
+      case "id":
+        entry.id = value;
+        break;
+      case "title":
+        entry.title = value;
+        break;
+      case "summary":
+        entry.summary = value;
+        break;
+      case "published":
+        entry.published = value;
+        break;
+      case "arxiv:doi":
+        entry.doi = value;
+        break;
+      case "arxiv:comment":
+        entry.comment = value;
+        break;
+      default:
+        break;
+    }
+  }
+  return entry;
+};
+
+/**
+ * The API answer's first entry, or null. Read as strict XML first, then by
+ * htmlparser2 when the answer isn't well formed. Never fails.
+ */
+export const arxivEntry = (xml: string): Effect.Effect<ArxivEntry | null> =>
+  xmlElementsUnder(xml, (root) => [root, "entry"], 1).pipe(
+    Effect.map(([element]) => (element ? arxivEntryOf(element) : null)),
+    Effect.catch(() =>
+      Effect.try(() => parseArxivAtomLoosely(xml)).pipe(
+        Effect.orElseSucceed(() => null)
+      )
+    )
+  );
+
+export const parseArxivAtomLoosely = (xml: string): ArxivEntry | null => {
   let entry: ArxivEntry | null = null;
   let inEntry = false;
   let done = false;
@@ -155,10 +218,8 @@ export const arxivDetails = (
     if (!text) {
       return null;
     }
-    return yield* Effect.try(() => {
-      const entry = parseArxivAtom(text);
-      return entry ? readArxivEntry(id, entry) : null;
-    }).pipe(Effect.orElseSucceed(() => null));
+    const entry = yield* arxivEntry(text);
+    return entry ? readArxivEntry(id, entry) : null;
   }).pipe(orRemoteFallback(null));
 
 export const fetchArxivDetails = (

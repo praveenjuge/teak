@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildRawSelectorMap } from "@teak/shared/linkCategory/enrichment";
+import { Effect } from "effect";
 import { jsonResponse, socialFetch } from "../../../test/socialFetch";
-import { parseFeed } from "./feed";
+import { feedItems } from "./feed";
 import {
   findFeedUrl,
   findJsonLdAudio,
@@ -188,7 +189,7 @@ describe("the show's feed", () => {
   });
 
   test("matches by link, then guid, then title", () => {
-    const items = parseFeed(fixture("rss.xml"));
+    const items = Effect.runSync(feedItems(fixture("rss.xml")));
 
     expect(
       matchFeedItem(items, {
