@@ -1,11 +1,12 @@
 import { truncateCodePoints } from "@teak/shared/utils/codePoints";
-import { Cause, Effect } from "effect";
+import { Cause, Effect, Option } from "effect";
 import { TeakApiError } from "teak-sdk";
 import type { TeakEffectClient } from "teak-sdk/effect";
 import type { TeakSaveResponse } from "../types/messages";
 import { isSupportedInlineSaveHost } from "../types/social";
 import { inExtensionWords, isSignedOut, teakEffectClient } from "./oauthAuth";
 import { type PageSnapshot, uploadPageSnapshot } from "./pageSnapshot";
+import { parseUrl } from "./restrictedUrl";
 
 export type SaveSource =
   | "context-menu"
@@ -42,15 +43,12 @@ const parseContentAsUrl = (content: string): URL | null => {
     return null;
   }
 
-  try {
-    const parsed = new URL(content);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      return null;
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
+  return Option.getOrNull(
+    Option.filter(
+      parseUrl(content),
+      (parsed) => parsed.protocol === "http:" || parsed.protocol === "https:"
+    )
+  );
 };
 
 const isAllowedInlineHost = (hostname: string): boolean =>

@@ -13,7 +13,7 @@ import { type Browser, browser } from "wxt/browser";
 import { openActionPopup } from "../lib/actionPopup";
 import { APP_URL } from "../lib/appUrl";
 import { Auth } from "../lib/auth";
-import { browserCall } from "../lib/browserCall";
+import { browserCall, postQuietly } from "../lib/browserCall";
 import { captureOwner, teakSite } from "../lib/captureOwner";
 import {
   createDraftKeeper,
@@ -49,7 +49,11 @@ import { toContextMenuStatus } from "../lib/popupStatus";
 import { isPrivateSession } from "../lib/privateSession";
 import { clearRecentTags, rememberTags } from "../lib/recentTags";
 import { apiRequestsInLastMinute } from "../lib/requestBudget";
-import { isRestrictedUrl, restrictedUrlMessage } from "../lib/restrictedUrl";
+import {
+  isRestrictedUrl,
+  parseUrl,
+  restrictedUrlMessage,
+} from "../lib/restrictedUrl";
 import { decodeRuntimeRequest } from "../lib/runtimeRequest";
 import { makeSavedPageCheck, type SavedPageCheck } from "../lib/savedPageCheck";
 import {
@@ -247,13 +251,10 @@ type BackgroundServices =
 const makeRuntime = () =>
   ManagedRuntime.make(Layer.mergeAll(tracingLayer, backgroundServices));
 
-const getNormalizedHost = (urlString: string): string | null => {
-  try {
-    return new URL(urlString).hostname.toLowerCase();
-  } catch {
-    return null;
-  }
-};
+const getNormalizedHost = (urlString: string): string | null =>
+  Option.getOrNull(
+    Option.map(parseUrl(urlString), (url) => url.hostname.toLowerCase())
+  );
 
 const isInlineSaveHostAllowed = (urlString: string): boolean => {
   const host = getNormalizedHost(urlString);
@@ -905,10 +906,8 @@ export default defineBackground(() => {
         port.onDisconnect.addListener(() => run(keeper.flush));
       } else if (port.name === LIBRARY_LIVE_PORT) {
         const leave = libraryLive.add({
-          post: (change) => {
-            // The popup may have closed; its disconnect removes it.
-            port.postMessage(change);
-          },
+          // The popup may have closed; its disconnect removes it.
+          post: (change) => postQuietly(port, change),
         });
         port.onDisconnect.addListener(leave);
       } else {

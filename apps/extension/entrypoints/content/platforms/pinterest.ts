@@ -17,6 +17,7 @@ const isPinterestHost = (hostname: string): boolean => {
 const parsePermalink = (
   href: string
 ): { permalink: string; postKey: string } | null => {
+  // biome-ignore lint/plugin/no-promise-code: content scripts stay Effect-free; they run on every page.
   try {
     const parsed = new URL(href, window.location.origin);
     if (!isPinterestHost(parsed.hostname)) {

@@ -149,9 +149,9 @@ export const ENGLISH_STRINGS = backgroundStrings(
 );
 
 interface LocaleState {
+  readonly loaded: number;
   /** The last load started; `loaded` catches up when it ends. */
   readonly started: number;
-  readonly loaded: number;
   readonly strings: BackgroundStrings;
 }
 

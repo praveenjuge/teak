@@ -1,4 +1,5 @@
 import type { TeakTranslator } from "@teak/i18n";
+import { Option } from "effect";
 
 const RESTRICTED_PREFIXES = [
   "chrome://",
@@ -27,16 +28,13 @@ const EXTENSION_STORES: { host: string; path?: string }[] = [
   { host: "addons.mozilla.org" },
 ];
 
-const parseUrl = (url: string): URL | null => {
-  try {
-    return new URL(url);
-  } catch {
-    return null;
-  }
-};
+/** The URL a string names, if it names one. */
+export const parseUrl = Option.liftThrowable((value: string) => new URL(value));
+
+const urlOf = (url: string): URL | null => Option.getOrNull(parseUrl(url));
 
 const isExtensionStoreUrl = (url: string): boolean => {
-  const parsed = parseUrl(url);
+  const parsed = urlOf(url);
   if (!parsed) {
     return false;
   }
@@ -69,6 +67,6 @@ export function restrictedUrlMessage(
   if (url && isExtensionStoreUrl(url)) {
     return t("storePage");
   }
-  const scheme = url ? parseUrl(url)?.protocol : undefined;
+  const scheme = url ? urlOf(url)?.protocol : undefined;
   return scheme ? t("schemePage", { scheme }) : t("thisPage");
 }

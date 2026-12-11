@@ -1,8 +1,10 @@
 import type { TeakTranslator } from "@teak/i18n";
 import { CARD_ERROR_CODES } from "@teak/shared/constants";
+import { Option } from "effect";
 import type { ContextMenuSaveState } from "../types/contextMenu";
 import type { TeakSaveResponse } from "../types/messages";
 import type { AutoSaveState } from "./autoSave";
+import { parseUrl } from "./restrictedUrl";
 
 export type FileUploadState =
   | "duplicate"
@@ -112,11 +114,9 @@ const hostOf = (url?: string): string | undefined => {
   if (!url) {
     return undefined;
   }
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return undefined;
-  }
+  return Option.getOrUndefined(
+    Option.map(parseUrl(url), (parsed) => parsed.hostname.replace(/^www\./, ""))
+  );
 };
 
 const CONTEXT_MENU_SAVED_TITLES = {

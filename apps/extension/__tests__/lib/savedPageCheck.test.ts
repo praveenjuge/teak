@@ -5,9 +5,9 @@ import { Effect } from "effect";
 import type { Browser } from "wxt/browser";
 import {
   CHECK_DEBOUNCE_MS,
-  makeSavedPageCheck,
   MAX_CHECKS_PER_MINUTE,
   MAX_REQUESTS_PER_MINUTE,
+  makeSavedPageCheck,
   SAVED_CACHE_MS,
 } from "../../lib/savedPageCheck";
 import { memoryArea } from "../helpers/chromeStorage";

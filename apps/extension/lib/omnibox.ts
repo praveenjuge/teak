@@ -1,8 +1,9 @@
 import type { TeakTranslator } from "@teak/i18n";
 import { truncateCodePoints } from "@teak/shared/utils/codePoints";
 import { cardSiteHost, hostForDisplay } from "@teak/shared/utils/urlHost";
-import { Effect, Fiber } from "effect";
+import { Effect, Fiber, Option } from "effect";
 import type { TeakEffectClient } from "teak-sdk/effect";
+import { parseUrl } from "./restrictedUrl";
 
 export const OMNIBOX_KEYWORD = "teak";
 export const OMNIBOX_MIN_CHARS = 2;
@@ -201,12 +202,11 @@ export const searchUrl = (appUrl: string, text: string): string => {
 };
 
 export function cardUrlFrom(text: string, appUrl: string): string | null {
-  let url: URL;
-  try {
-    url = new URL(text.trim());
-  } catch {
+  const parsed = parseUrl(text.trim());
+  if (Option.isNone(parsed)) {
     return null;
   }
+  const url = parsed.value;
   const app = new URL(appUrl);
   const card = url.searchParams.get("card");
   return url.origin === app.origin &&
@@ -299,6 +299,16 @@ export function createInputThrottle(
  * Up to five cards matching `text` by keyword. Interrupting it cancels the
  * request; a failure becomes the outcome the address bar shows.
  */
+const outcomeOfApiError = (kind: string): OmniboxOutcome => {
+  if (kind === "auth") {
+    return { kind: "signedOut" };
+  }
+  if (kind === "rate_limited") {
+    return { kind: "rateLimited" };
+  }
+  return { kind: "error" };
+};
+
 export const searchOmnibox = (
   text: string,
   client: TeakEffectClient
@@ -329,13 +339,7 @@ export const searchOmnibox = (
           : { kind: "empty" };
       }),
       Effect.catchTag("TeakApiError", (error) =>
-        Effect.succeed<OmniboxOutcome>(
-          error.kind === "auth"
-            ? { kind: "signedOut" }
-            : error.kind === "rate_limited"
-              ? { kind: "rateLimited" }
-              : { kind: "error" }
-        )
+        Effect.succeed(outcomeOfApiError(error.kind))
       ),
       Effect.catchCause(() =>
         Effect.succeed<OmniboxOutcome>({ kind: "error" })

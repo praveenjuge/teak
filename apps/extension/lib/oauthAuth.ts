@@ -1,4 +1,5 @@
 import { resolveTeakDevAppUrl } from "@teak/shared/devUrls";
+import { Cause, Clock, Data, Deferred, Effect } from "effect";
 import {
   createOAuthSession,
   type OAuthCredentials,
@@ -8,7 +9,6 @@ import {
   TeakApiError,
 } from "teak-sdk";
 import { makeTeakClient, type TeakEffectClient } from "teak-sdk/effect";
-import { Cause, Clock, Data, Deferred, Effect } from "effect";
 import { type Browser, browser } from "wxt/browser";
 import { type BrowserApiFailed, browserCall, readStored } from "./browserCall";
 import { captureOwnerKey, siteStorageKey, teakSite } from "./captureOwner";
@@ -52,7 +52,10 @@ export class AuthFailed extends Data.TaggedError("AuthFailed")<{
  */
 export const inExtensionWords = (error: unknown): unknown => {
   if (error instanceof OAuthSessionError) {
-    return new AuthFailed({ message: SIGN_IN_WORDS[error.reason], cause: error });
+    return new AuthFailed({
+      message: SIGN_IN_WORDS[error.reason],
+      cause: error,
+    });
   }
   if (
     (error instanceof TeakApiError && error.kind === "network") ||
@@ -150,7 +153,9 @@ const openCredentialDatabase = Effect.acquireRelease(
       request.result.createObjectStore("credentials");
     request.onsuccess = () => resume(Effect.succeed(request.result));
     request.onerror = () =>
-      resume(Effect.fail(new CredentialDatabaseFailed({ cause: request.error })));
+      resume(
+        Effect.fail(new CredentialDatabaseFailed({ cause: request.error }))
+      );
   }),
   (database) => Effect.sync(() => database.close())
 );
@@ -320,7 +325,9 @@ const oauthSession = (): OAuthSession => {
     store: {
       read: () => Effect.runPromise(Effect.map(readCredentials, fromSaved)),
       write: (credentials) =>
-        Effect.runPromise(writeCredentials(credentials && toSaved(credentials))),
+        Effect.runPromise(
+          writeCredentials(credentials && toSaved(credentials))
+        ),
     },
   });
   return session;
@@ -334,6 +341,7 @@ const teakFetch = ((input: RequestInfo | URL, init?: RequestInit) => {
   if (url.href === base || url.href.startsWith(`${base}/`)) {
     recordApiRequest();
   }
+  // biome-ignore lint/plugin/no-promise-code: the SDK's transport takes a fetch function; this one only adds options to it.
   return fetch(input, { ...init, credentials: "omit", redirect: "error" });
 }) as typeof fetch;
 
@@ -496,7 +504,10 @@ export const signOutOAuth: Effect.Effect<string | undefined, AuthFailed> =
     const result = yield* Effect.tryPromise({
       try: () => oauthSession().signOut(),
       catch: (cause) =>
-        new AuthFailed({ message: "Could not sign out. Please try again.", cause }),
+        new AuthFailed({
+          message: "Could not sign out. Please try again.",
+          cause,
+        }),
     });
     yield* browserCall("storage.remove", () =>
       browser.storage.local.remove(captureOwnerKey())

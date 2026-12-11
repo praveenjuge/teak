@@ -49,6 +49,7 @@
       // clean workspace is listed here. Tests may use async freely.
       "path": "./scripts/lint/no-promise-code.grit",
       "includes": [
+        "apps/extension/**",
         "packages/api/**",
         "packages/effect-test/**",
         "!**/__tests__/**",

@@ -1,8 +1,8 @@
-import { Clock, Effect, Fiber, FiberMap } from "effect";
+import { Clock, Effect, Fiber, FiberMap, Option } from "effect";
 import type { TeakEffectClient } from "teak-sdk/effect";
 import type { Browser } from "wxt/browser";
 import { browserCall, readStored } from "./browserCall";
-import { isRestrictedUrl } from "./restrictedUrl";
+import { isRestrictedUrl, parseUrl } from "./restrictedUrl";
 
 export const SAVED_CACHE_MS = 5 * 60_000;
 export const CHECK_DEBOUNCE_MS = 400;
@@ -34,14 +34,15 @@ export function checkableUrl(url?: string): string | null {
   if (!url || isRestrictedUrl(url)) {
     return null;
   }
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "http:" || parsed.protocol === "https:"
-      ? parsed.toString()
-      : null;
-  } catch {
-    return null;
-  }
+  return Option.getOrNull(
+    Option.map(
+      Option.filter(
+        parseUrl(url),
+        (parsed) => parsed.protocol === "http:" || parsed.protocol === "https:"
+      ),
+      String
+    )
+  );
 }
 
 /** The address the badge asks Teak about. A fragment never changes the

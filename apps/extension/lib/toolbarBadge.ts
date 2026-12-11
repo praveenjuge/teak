@@ -2,8 +2,8 @@ import type { TeakTranslator } from "@teak/i18n";
 import { CARD_ERROR_CODES } from "@teak/shared/constants";
 import { Effect } from "effect";
 import { browser } from "wxt/browser";
-import { type BrowserApiFailed, browserCall } from "./browserCall";
 import type { TeakSaveResponse } from "../types/messages";
+import { type BrowserApiFailed, browserCall } from "./browserCall";
 
 export type BadgeState = "error" | "none" | "saved" | "saving";
 

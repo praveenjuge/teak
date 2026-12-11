@@ -1,8 +1,8 @@
 /// <reference types="bun" />
 
 import { describe, expect, it, TestClock } from "@teak/effect-test";
-import { Effect, Fiber } from "effect";
 import { englishMessages } from "@teak/i18n";
+import { Effect, Fiber } from "effect";
 import type { Browser } from "wxt/browser";
 import { backgroundStrings } from "../../lib/locale";
 import { makeSaveShortcut } from "../../lib/saveShortcut";

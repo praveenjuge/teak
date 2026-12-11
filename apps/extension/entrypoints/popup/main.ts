@@ -23,9 +23,7 @@ configureClientTelemetry({
 });
 configureAnalytics({
   capture: (event, properties) =>
-    Effect.runFork(
-      captureExtensionEvent(event as ClientEventName, properties)
-    ),
+    Effect.runFork(captureExtensionEvent(event as ClientEventName, properties)),
 });
 
 const rootElement = document.getElementById("root");

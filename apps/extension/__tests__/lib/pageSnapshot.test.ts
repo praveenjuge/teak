@@ -1,6 +1,7 @@
 /// <reference types="bun" />
-import { Effect } from "effect";
+
 import { describe, expect, mock, test } from "bun:test";
+import { Effect } from "effect";
 import {
   capturePageSnapshot,
   type PageSnapshot,

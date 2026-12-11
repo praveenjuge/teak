@@ -1,7 +1,7 @@
 import { Effect, Semaphore } from "effect";
 import { type Browser, browser } from "wxt/browser";
-import { browserCall } from "./browserCall";
 import type { ContextMenuAction } from "../types/contextMenu";
+import { browserCall } from "./browserCall";
 import type { BackgroundStrings } from "./locale";
 
 type MenuContext = `${Browser.contextMenus.ContextType}`;

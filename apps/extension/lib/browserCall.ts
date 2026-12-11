@@ -37,3 +37,13 @@ export const readStored = (
     browserCall("storage.get", () => area.get(key)),
     (items) => items[key]
   );
+
+/**
+ * Posts to a port that may have closed meanwhile: a closed port throws, and
+ * its disconnect handler already tidies up, so the throw is dropped.
+ */
+export const postQuietly = (
+  port: { postMessage: (message: unknown) => void } | undefined,
+  message: unknown
+): void =>
+  Effect.runSync(Effect.ignore(Effect.try(() => port?.postMessage(message))));

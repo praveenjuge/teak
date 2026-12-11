@@ -105,7 +105,9 @@ export default defineContentScript({
       }
     };
 
+    // biome-ignore lint/plugin/no-promise-code: content scripts stay Effect-free; they run on every page.
     const refreshAuthState = async () => {
+      // biome-ignore lint/plugin/no-promise-code: content scripts stay Effect-free; they run on every page.
       try {
         const response = await sendRuntimeMessage<AuthStateResponse>({
           type: MESSAGE_TYPES.GET_AUTH_STATE,
@@ -239,6 +241,7 @@ const ICONS: Record<Exclude<ButtonState, "idle">, IconNode> = {
 
 let labels: InlineLabels = ENGLISH_INLINE_LABELS;
 
+// biome-ignore lint/plugin/no-promise-code: content scripts stay Effect-free; they run on every page.
 const refreshLabels = async () => {
   const response = await sendRuntimeMessage<InlineLabelsResponse>({
     type: MESSAGE_TYPES.GET_INLINE_LABELS,
@@ -448,10 +451,8 @@ const setButtonState = (
     state === "saving" || state === "saved" || state === "duplicate";
 };
 
-const sendRuntimeMessage = async <TResponse>(
-  message: unknown
-): Promise<TResponse> =>
-  (await browser.runtime.sendMessage(message)) as TResponse;
+const sendRuntimeMessage = <TResponse>(message: unknown): Promise<TResponse> =>
+  browser.runtime.sendMessage(message) as Promise<TResponse>;
 
 const createSaveButton = (
   extractedPost: ExtractedPost,
@@ -486,6 +487,7 @@ const createSaveButton = (
   return button;
 };
 
+// biome-ignore lint/plugin/no-promise-code: content scripts stay Effect-free; they run on every page.
 const handleButtonClick = async (
   button: HTMLButtonElement,
   savedPostKeys: Set<string>
@@ -507,6 +509,7 @@ const handleButtonClick = async (
 
   setButtonState(button, "saving");
 
+  // biome-ignore lint/plugin/no-promise-code: content scripts stay Effect-free; they run on every page.
   try {
     const response = await sendRuntimeMessage<TeakSaveResponse>({
       type: MESSAGE_TYPES.SAVE_POST,

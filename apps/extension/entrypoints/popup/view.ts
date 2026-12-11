@@ -5,7 +5,7 @@ import {
   type TeakTranslator,
 } from "@teak/i18n";
 import { cva, type VariantProps } from "class-variance-authority";
-import { Schema } from "effect";
+import { Option, Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import {
@@ -24,6 +24,7 @@ import {
   X,
 } from "vadivam";
 import type { PopupStatus, PopupTone, SavedItem } from "../../lib/popupStatus";
+import { parseUrl } from "../../lib/restrictedUrl";
 import { cn } from "../../lib/utils";
 import type { PopupLocale } from "./Extension";
 
@@ -256,13 +257,11 @@ export const StatusLine = <M>(h: Html.H<M>, status: PopupStatus) => {
     );
 };
 
-const hostOf = (url: string) => {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
-};
+const hostOf = (url: string) =>
+  Option.match(parseUrl(url), {
+    onNone: () => url,
+    onSome: (parsed) => parsed.hostname.replace(/^www\./, ""),
+  });
 
 const fileIcon = (mimeType: string): IconNode => {
   if (mimeType.startsWith("image/")) {

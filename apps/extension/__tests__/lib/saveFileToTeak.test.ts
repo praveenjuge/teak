@@ -1,6 +1,6 @@
 import { describe, expect, mock, test } from "bun:test";
-import { Effect } from "effect";
 import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
+import { Effect } from "effect";
 import type { TeakEffectClient } from "teak-sdk/effect";
 import {
   isSafeDownloadableAssetUrl,

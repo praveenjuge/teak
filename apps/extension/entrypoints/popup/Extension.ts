@@ -15,6 +15,7 @@ import {
   Stream,
 } from "effect";
 import { type Browser, browser } from "wxt/browser";
+import { postQuietly } from "../../lib/browserCall";
 import {
   localeMessages,
   readUiLocale,
@@ -76,13 +77,8 @@ const openDraftPort = Effect.acquireRelease(
     let port: Browser.runtime.Port | undefined;
     let last: PatchCardPayload | null = null;
     let reconnectsLeft = MAX_PORT_RECONNECTS;
-    const post = () => {
-      try {
-        port?.postMessage({ draft: last });
-      } catch {
-        // A closed port reconnects below and posts the draft again.
-      }
-    };
+    // A closed port reconnects below and posts the draft again.
+    const post = () => postQuietly(port, { draft: last });
     const connect = () => {
       const connection = browser.runtime.connect({ name: SAVE_DETAILS_PORT });
       connection.onDisconnect.addListener(() => {

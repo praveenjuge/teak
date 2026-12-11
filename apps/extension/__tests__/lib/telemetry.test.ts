@@ -1,10 +1,10 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { Effect } from "effect";
 import {
   captureExtensionEvent,
   captureExtensionException,
 } from "../../lib/telemetry";
-import { Effect } from "effect";
 
 const originalFetch = globalThis.fetch;
 const originalChrome = globalThis.chrome;

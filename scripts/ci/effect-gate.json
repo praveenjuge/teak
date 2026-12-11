@@ -31,14 +31,6 @@
     "tryCatch": 4,
     "fetch": 0
   },
-  "apps/extension": {
-    "async": 67,
-    "newPromise": 5,
-    "promiseApi": 18,
-    "thenChain": 17,
-    "tryCatch": 37,
-    "fetch": 1
-  },
   "apps/raycast": {
     "async": 75,
     "newPromise": 1,

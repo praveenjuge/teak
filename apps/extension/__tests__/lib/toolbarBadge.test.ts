@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { Effect } from "effect";
 import { englishMessages, loadMessages, withEnglishFallback } from "@teak/i18n";
+import { Effect } from "effect";
 import { backgroundStrings } from "../../lib/locale";
 import {
   type BadgeState,

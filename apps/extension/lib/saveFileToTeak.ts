@@ -7,6 +7,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import type { UploadedFile } from "teak-sdk";
 import type { TeakSaveResponse } from "../types/messages";
+import { browserCall } from "./browserCall";
 import { teakEffectClient } from "./oauthAuth";
 import {
   type SaveSource,
@@ -55,40 +56,38 @@ const fileTooLargeResponse = (): TeakSaveResponse =>
     "FILE_TOO_LARGE"
   );
 
+const safeUrlStructure = Option.liftThrowable(assertUrlStructureSafe);
+
 export const isSafeDownloadableAssetUrl = (value: string): boolean => {
-  try {
-    const url = assertUrlStructureSafe(value);
-    const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/gu, "");
-    return !(
-      hostname === "localhost" ||
-      hostname === "local" ||
-      hostname.endsWith(".localhost") ||
-      hostname.endsWith(".local")
-    );
-  } catch {
+  const url = safeUrlStructure(value);
+  if (Option.isNone(url)) {
     return false;
   }
+  const hostname = url.value.hostname.toLowerCase().replace(/^\[|\]$/gu, "");
+  return !(
+    hostname === "localhost" ||
+    hostname === "local" ||
+    hostname.endsWith(".localhost") ||
+    hostname.endsWith(".local")
+  );
 };
+
+const decodeComponent = Option.liftThrowable(decodeURIComponent);
+/** The name with its %-escapes read, or as it is when they are broken. */
+const decodedOr = (name: string) =>
+  Option.getOrElse(decodeComponent(name), () => name);
 
 const fileNameFromResponse = (response: Response, assetUrl: string): string => {
   const disposition = response.headers.get("content-disposition") ?? "";
   const dispositionName =
     CONTENT_DISPOSITION_FILENAME_REGEX.exec(disposition)?.[1];
   if (dispositionName) {
-    try {
-      return decodeURIComponent(dispositionName.trim());
-    } catch {
-      return dispositionName.trim();
-    }
+    return decodedOr(dispositionName.trim());
   }
 
   const pathName = new URL(assetUrl).pathname.split("/").filter(Boolean).pop();
   if (pathName) {
-    try {
-      return decodeURIComponent(pathName);
-    } catch {
-      return pathName;
-    }
+    return decodedOr(pathName);
   }
   return "download";
 };
@@ -162,9 +161,11 @@ export const downloadAssetFile = (
         ),
       onSome: Effect.succeed,
     });
-    const drop = Effect.promise(() =>
-      Promise.resolve(response.body?.cancel()).catch(() => undefined)
-    );
+    const drop = response.body
+      ? browserCall("body.cancel", () => response.body?.cancel()).pipe(
+          Effect.ignore
+        )
+      : Effect.void;
     if (
       response.type === "opaqueredirect" ||
       (response.status >= 300 && response.status < 400)
