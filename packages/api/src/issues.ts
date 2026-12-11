@@ -136,7 +136,8 @@ const ownMessage = (leaf: SchemaIssue.Issue): string | undefined => {
 };
 
 /**
- * The first problem in the vault's words: a filter's own message, else the
+ * The first problem in the vault's words: a filter's own message, the
+ * body's `unknownKey` (with `{key}`) for a key it doesn't take, else the
  * `refusal` annotation of the field it is under (or of the body, for the
  * body as a whole), else `` `path`: message ``.
  */
@@ -151,6 +152,15 @@ const explainBodyIssue = (
   const own = ownMessage(first);
   if (own !== undefined) {
     return own;
+  }
+  const inner = first._tag === "Pointer" ? first.issue : first;
+  const unknownKey = SchemaAST.resolveAt<unknown>("unknownKey")(ast);
+  if (
+    inner._tag === "UnexpectedKey" &&
+    first._tag === "Pointer" &&
+    typeof unknownKey === "string"
+  ) {
+    return unknownKey.replace("{key}", String(first.path[0]));
   }
   const path = first._tag === "Pointer" ? first.path : [];
   const field =

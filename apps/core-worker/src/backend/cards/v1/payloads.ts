@@ -1,10 +1,11 @@
+import { decodeRequest } from "@teak/api/issues";
+import { UpdateCardRequest } from "@teak/api/schemas/cards";
 import {
   explainInvalidCardSource,
   normalizeCardSource,
 } from "@teak/shared/cardSource";
 import { parseCardTitle } from "@teak/shared/cardTitle";
 import { type CardType, isCardType } from "@teak/shared/constants";
-import { MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
 import {
   MARKDOWN_CONTENT_MAX_BYTES,
   MARKDOWN_CONTENT_TOO_LARGE_MESSAGE,
@@ -15,10 +16,7 @@ import {
   CARD_TAG_ERROR_MESSAGES,
   MAX_TAG_NAME_LENGTH,
 } from "@teak/shared/tags";
-import {
-  extractPaletteColors,
-  MAX_PALETTE_COLORS,
-} from "@teak/shared/utils/colorUtils";
+import { extractPaletteColors } from "@teak/shared/utils/colorUtils";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 
 // The public API's write bodies: each check returns why an input is
@@ -373,135 +371,57 @@ export interface PatchCardPayload {
   url?: string;
 }
 
-const PATCH_FIELDS =
-  "content, url, metadataTitle, notes, tags, removeAiTags, addColors, removeColors, isArchived, folderIds";
+const parsePaletteColorList = (colors: readonly string[]) =>
+  parseStringArray(colors) ?? [];
 
-const PATCH_KEYS = new Set([
-  "addColors",
-  "content",
-  "folderIds",
-  "isArchived",
-  "metadataTitle",
-  "notes",
-  "removeAiTags",
-  "removeColors",
-  "tags",
-  "url",
-]);
-
-const parsePaletteColorList = (value: unknown): string[] | undefined => {
-  const colors = parseStringArray(value);
-  return colors?.length && colors.length <= MAX_PALETTE_COLORS
-    ? colors
-    : undefined;
-};
-
-const explainPaletteColorList = (field: "addColors" | "removeColors") =>
-  `\`${field}\` must be a list of 1 to ${MAX_PALETTE_COLORS} hex codes`;
-
-/** `parsePatchPayload`: PATCH /v1/cards/{cardId}. */
+/**
+ * `parsePatchPayload`: PATCH /v1/cards/{cardId}, decoded with the `/v1`
+ * contract's `UpdateCardRequest` (which words every refusal as this route
+ * always has), then cleaned: text trimmed, lists trimmed and deduplicated.
+ */
 export const parsePatchPayload = (
   payload: unknown
 ): Parsed<PatchCardPayload> => {
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    return { error: "Body must be a JSON object" };
+  const decoded = decodeRequest(UpdateCardRequest, payload);
+  if ("error" in decoded) {
+    return decoded;
   }
-  const source = payload as Record<string, unknown>;
-  for (const key of Object.keys(source)) {
-    if (!PATCH_KEYS.has(key)) {
-      return {
-        error: `Unknown field \`${key}\`; a card takes ${PATCH_FIELDS}`,
-      };
-    }
-  }
-
+  const source = decoded.value;
   const next: PatchCardPayload = {};
-  if ("content" in source) {
-    if (typeof source.content !== "string") {
-      return { error: "`content` must be a string" };
-    }
+  if (source.content !== undefined) {
     next.content = source.content;
   }
-  if ("url" in source) {
-    if (typeof source.url !== "string" || !source.url.trim()) {
-      return { error: "`url` must be a non-empty string" };
-    }
-    const trimmedUrl = source.url.trim();
-    if (!isSafeExternalUrl(trimmedUrl)) {
-      return { error: "`url` must use the http or https scheme" };
-    }
-    next.url = trimmedUrl;
+  if (source.url !== undefined) {
+    next.url = source.url.trim();
   }
-  if ("metadataTitle" in source) {
+  if (source.metadataTitle !== undefined) {
     const parsed = parseCardTitle(source.metadataTitle);
-    if (parsed.kind === "invalid") {
-      return { error: "`metadataTitle` must be a string or null" };
-    }
     next.metadataTitle = parsed.kind === "title" ? parsed.title : null;
   }
-  if ("notes" in source) {
-    if (!(typeof source.notes === "string" || source.notes === null)) {
-      return { error: "`notes` must be a string or null" };
-    }
-    next.notes =
-      typeof source.notes === "string" ? source.notes.trim() || null : null;
+  if (source.notes !== undefined) {
+    next.notes = source.notes?.trim() || null;
   }
   const oversized = explainOversizedText(next);
   if (oversized) {
     return { code: "CONTENT_TOO_LARGE", error: oversized };
   }
-  if ("tags" in source) {
-    const tags = parseStringArray(source.tags);
-    if (tags === undefined) {
-      return { error: "`tags` must be an array of strings" };
-    }
-    const tagError = explainInvalidTags(tags);
-    if (tagError) {
-      return { error: tagError };
-    }
-    next.tags = tags;
+  if (source.tags !== undefined) {
+    next.tags = parseStringArray(source.tags) ?? [];
   }
-  if ("removeAiTags" in source) {
-    const removeAiTags = parseStringArray(source.removeAiTags);
-    if (!removeAiTags?.length) {
-      return { error: "`removeAiTags` must be a non-empty array of strings" };
-    }
-    next.removeAiTags = removeAiTags;
+  if (source.removeAiTags !== undefined) {
+    next.removeAiTags = parseStringArray(source.removeAiTags) ?? [];
   }
-  if ("addColors" in source) {
-    const colors = parsePaletteColorList(source.addColors);
-    if (!colors) {
-      return { error: explainPaletteColorList("addColors") };
-    }
-    next.addColors = colors;
+  if (source.addColors !== undefined) {
+    next.addColors = parsePaletteColorList(source.addColors);
   }
-  if ("removeColors" in source) {
-    const colors = parsePaletteColorList(source.removeColors);
-    if (!colors) {
-      return { error: explainPaletteColorList("removeColors") };
-    }
-    next.removeColors = colors;
+  if (source.removeColors !== undefined) {
+    next.removeColors = parsePaletteColorList(source.removeColors);
   }
-  if ("isArchived" in source) {
-    if (typeof source.isArchived !== "boolean") {
-      return { error: "`isArchived` must be true or false" };
-    }
+  if (source.isArchived !== undefined) {
     next.isArchived = source.isArchived;
   }
-  if ("folderIds" in source) {
-    const folderIds = parseStringArray(source.folderIds);
-    if (folderIds === undefined || folderIds.some((id) => id.length > 64)) {
-      return { error: "`folderIds` must be an array of folder ids" };
-    }
-    if (folderIds.length > MAX_FOLDERS_PER_CARD) {
-      return {
-        error: `A card can be in at most ${MAX_FOLDERS_PER_CARD} folders`,
-      };
-    }
-    next.folderIds = folderIds;
-  }
-  if (Object.keys(next).length === 0) {
-    return { error: `Body must include at least one of ${PATCH_FIELDS}` };
+  if (source.folderIds !== undefined) {
+    next.folderIds = parseStringArray(source.folderIds) ?? [];
   }
   return { payload: next };
 };

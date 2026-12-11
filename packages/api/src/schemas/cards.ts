@@ -13,8 +13,12 @@ import {
   SEARCH_MODES,
 } from "@teak/shared/publicApiContract";
 import { PUBLIC_API_MAX_BULK_ITEMS } from "@teak/shared/publicApiLimits";
-import { MAX_TAG_NAME_LENGTH } from "@teak/shared/tags";
+import {
+  CARD_TAG_ERROR_MESSAGES,
+  MAX_TAG_NAME_LENGTH,
+} from "@teak/shared/tags";
 import { MAX_PALETTE_COLORS } from "@teak/shared/utils/colorUtils";
+import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { Schema } from "effect";
 import { intersect, looseStruct, strictStruct, Url } from "../schema";
 
@@ -481,8 +485,50 @@ export const CardPageInfo = Schema.Struct({
   }),
 }).annotate({ identifier: "CardPageInfo" });
 
-const tagList = () =>
-  Schema.Array(Schema.String.check(Schema.isMaxLength(MAX_TAG_NAME_LENGTH)));
+/** Text values as the vault reads a list: trimmed, blanks and repeats out. */
+const uniqueTrimmed = (values: readonly string[]) =>
+  Array.from(new Set(values.map((value) => value.trim()).filter(Boolean)));
+
+/** A tag: at most `MAX_TAG_NAME_LENGTH` characters once trimmed. */
+const tag = Schema.String.check(
+  Schema.makeFilter(
+    (name) =>
+      name.trim().length <= MAX_TAG_NAME_LENGTH
+        ? undefined
+        : CARD_TAG_ERROR_MESSAGES.TAG_TOO_LONG,
+    { toJsonSchema: () => ({ maxLength: MAX_TAG_NAME_LENGTH }) }
+  )
+);
+
+const tagList = () => Schema.Array(tag);
+
+const PATCH_FIELDS =
+  "content, url, metadataTitle, notes, tags, removeAiTags, addColors, removeColors, isArchived, folderIds";
+
+/** A list of 1 to `MAX_PALETTE_COLORS` hex codes, counted as the vault reads it. */
+const colorList = (name: string, description: string) => {
+  const refusal = `\`${name}\` must be a list of 1 to ${MAX_PALETTE_COLORS} hex codes`;
+  return Schema.optionalKey(
+    Schema.Array(Schema.String)
+      .annotate({ description, refusal })
+      .check(
+        Schema.makeFilter(
+          (colors) => {
+            const count = uniqueTrimmed(colors).length;
+            return count >= 1 && count <= MAX_PALETTE_COLORS
+              ? undefined
+              : refusal;
+          },
+          {
+            toJsonSchema: () => ({
+              minItems: 1,
+              maxItems: MAX_PALETTE_COLORS,
+            }),
+          }
+        )
+      )
+  );
+};
 
 export const CreateCardRequest = Schema.Struct({
   cardType: Schema.optionalKey(
@@ -695,55 +741,104 @@ export const UpdateCardRequest = Schema.Struct({
       description:
         "Replacement card content. Text-card Markdown is preserved exactly and is limited to 512 KiB measured in UTF-8 bytes.",
       examples: ["---\r\ntitle: Notes\r\n---\r\n\r\n# Heading  \r\n"],
+      refusal: "`content` must be a string",
     })
   ),
   metadataTitle: Schema.optionalKey(
     text().annotate({
       description: `Replacement title. Whitespace is trimmed and a longer title is cut to ${MAX_CARD_TITLE_LENGTH} characters. Null or a blank string clears it.`,
+      refusal: "`metadataTitle` must be a string or null",
     })
   ),
   isArchived: Schema.optionalKey(
     Schema.Boolean.annotate({
       description:
         "True archives the card (hides it from the library without deleting it); false returns it to the library.",
+      refusal: "`isArchived` must be true or false",
     })
   ),
   folderIds: Schema.optionalKey(
     Schema.Array(Schema.String)
-      .check(Schema.isMaxLength(MAX_FOLDERS_PER_CARD))
       .annotate({
         description: `Replaces the card's folders with these folder ids (at most ${MAX_FOLDERS_PER_CARD}). An empty list takes it out of every folder.`,
+        refusal: "`folderIds` must be an array of folder ids",
       })
+      .check(
+        Schema.makeFilter((ids) =>
+          ids.some((id) => id.trim().length > 64)
+            ? "`folderIds` must be an array of folder ids"
+            : undefined
+        ),
+        Schema.makeFilter(
+          (ids) =>
+            uniqueTrimmed(ids).length <= MAX_FOLDERS_PER_CARD
+              ? undefined
+              : `A card can be in at most ${MAX_FOLDERS_PER_CARD} folders`,
+          { toJsonSchema: () => ({ maxItems: MAX_FOLDERS_PER_CARD }) }
+        )
+      )
   ),
-  notes: Schema.optionalKey(text()),
+  notes: Schema.optionalKey(
+    text().annotate({ refusal: "`notes` must be a string or null" })
+  ),
   removeAiTags: Schema.optionalKey(
-    Schema.Array(Schema.String).annotate({
-      description:
-        "AI tags to remove from the card. Tags Teak didn't add are ignored.",
-    })
-  ),
-  addColors: Schema.optionalKey(
     Schema.Array(Schema.String)
-      .check(Schema.isMinLength(1))
-      .check(Schema.isMaxLength(MAX_PALETTE_COLORS))
-      .annotate({
-        description: `Palette cards only. Hex codes to add, such as #FF5500 or f50. A color the palette has is skipped, and a palette holds up to ${MAX_PALETTE_COLORS} colors.`,
-      })
-  ),
-  removeColors: Schema.optionalKey(
-    Schema.Array(Schema.String)
-      .check(Schema.isMinLength(1))
-      .check(Schema.isMaxLength(MAX_PALETTE_COLORS))
       .annotate({
         description:
-          "Palette cards only. Hex codes to remove; every copy of each goes, and colors the palette doesn't have are ignored. A palette keeps at least one color. Removes apply before addColors, so one request can swap a color.",
+          "AI tags to remove from the card. Tags Teak didn't add are ignored.",
+        refusal: "`removeAiTags` must be a non-empty array of strings",
       })
+      .check(
+        Schema.makeFilter(
+          (tags) =>
+            uniqueTrimmed(tags).length > 0
+              ? undefined
+              : "`removeAiTags` must be a non-empty array of strings",
+          { toJsonSchema: () => ({ minItems: 1 }) }
+        )
+      )
+  ),
+  addColors: colorList(
+    "addColors",
+    `Palette cards only. Hex codes to add, such as #FF5500 or f50. A color the palette has is skipped, and a palette holds up to ${MAX_PALETTE_COLORS} colors.`
+  ),
+  removeColors: colorList(
+    "removeColors",
+    "Palette cards only. Hex codes to remove; every copy of each goes, and colors the palette doesn't have are ignored. A palette keeps at least one color. Removes apply before addColors, so one request can swap a color."
   ),
   tags: Schema.optionalKey(
-    tagList().annotate({ description: "Replaces the card's own tags." })
+    tagList().annotate({
+      description: "Replaces the card's own tags.",
+      refusal: "`tags` must be an array of strings",
+    })
   ),
-  url: Schema.optionalKey(Schema.String),
-}).annotate({ identifier: "UpdateCardRequest" });
+  url: Schema.optionalKey(
+    Schema.String.annotate({
+      refusal: "`url` must be a non-empty string",
+    }).check(
+      Schema.makeFilter((url) =>
+        url.trim() ? undefined : "`url` must be a non-empty string"
+      ),
+      Schema.makeFilter((url) =>
+        isSafeExternalUrl(url.trim())
+          ? undefined
+          : "`url` must use the http or https scheme"
+      )
+    )
+  ),
+})
+  .check(
+    Schema.makeFilter((patch) =>
+      Object.keys(patch).length > 0
+        ? undefined
+        : `Body must include at least one of ${PATCH_FIELDS}`
+    )
+  )
+  .annotate({
+    identifier: "UpdateCardRequest",
+    refusal: "Body must be a JSON object",
+    unknownKey: `Unknown field \`{key}\`; a card takes ${PATCH_FIELDS}`,
+  });
 
 export const PinnedCardsResponse = Schema.Struct({
   items: Schema.Array(CardListItem),

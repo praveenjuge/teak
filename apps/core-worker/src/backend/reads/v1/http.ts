@@ -194,6 +194,7 @@ export const CONTRACT_DECODES: ReadonlySet<PublicApiOperationId> = new Set([
   "setEmailSaving",
   "startLinkPaste",
   "undoCardThumbnail",
+  "updateCard",
   "updateFolder",
   "updateHighlight",
   "updateMe",

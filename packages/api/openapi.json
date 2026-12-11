@@ -3274,8 +3274,8 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 50,
-            "description": "Replaces the card's folders with these folder ids (at most 50). An empty list takes it out of every folder."
+            "description": "Replaces the card's folders with these folder ids (at most 50). An empty list takes it out of every folder.",
+            "maxItems": 50
           },
           "notes": {
             "anyOf": [
@@ -3292,25 +3292,26 @@
             "items": {
               "type": "string"
             },
-            "description": "AI tags to remove from the card. Tags Teak didn't add are ignored."
+            "description": "AI tags to remove from the card. Tags Teak didn't add are ignored.",
+            "minItems": 1
           },
           "addColors": {
             "type": "array",
             "items": {
               "type": "string"
             },
+            "description": "Palette cards only. Hex codes to add, such as #FF5500 or f50. A color the palette has is skipped, and a palette holds up to 12 colors.",
             "minItems": 1,
-            "maxItems": 12,
-            "description": "Palette cards only. Hex codes to add, such as #FF5500 or f50. A color the palette has is skipped, and a palette holds up to 12 colors."
+            "maxItems": 12
           },
           "removeColors": {
             "type": "array",
             "items": {
               "type": "string"
             },
+            "description": "Palette cards only. Hex codes to remove; every copy of each goes, and colors the palette doesn't have are ignored. A palette keeps at least one color. Removes apply before addColors, so one request can swap a color.",
             "minItems": 1,
-            "maxItems": 12,
-            "description": "Palette cards only. Hex codes to remove; every copy of each goes, and colors the palette doesn't have are ignored. A palette keeps at least one color. Removes apply before addColors, so one request can swap a color."
+            "maxItems": 12
           },
           "tags": {
             "type": "array",
