@@ -1,51 +1,12 @@
-import { Console, Context, Data, type Duration, Effect, Layer } from "effect";
-import { ChildProcessSpawner } from "effect/process";
-import { runCommand } from "../dev/proc.ts";
+import { Console, Data, type Duration, Effect } from "effect";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
+import { Gh, type GhAnswer } from "./gh.ts";
 import { pollUntil } from "./release-cli.ts";
 
 // Each version has one GitHub Release, named after its tag. Version Tag
 // creates it right after the tag (`create`); the release workflows only
 // upload assets to it, waiting for it first (`wait`) because a tag push can
 // start them a moment before the release exists.
-
-/** What one `gh` run answered. */
-export interface GhAnswer {
-  readonly status: number;
-  readonly stderr: string;
-  readonly stdout: string;
-}
-
-/** The GitHub CLI. */
-export class Gh extends Context.Service<
-  Gh,
-  { readonly run: (args: readonly string[]) => Effect.Effect<GhAnswer> }
->()("@teak/scripts/release/Gh") {
-  /** `gh` on PATH; a `gh` that can't start answers status 127. */
-  static readonly layer = Layer.effect(
-    Gh,
-    Effect.gen(function* () {
-      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-      return {
-        run: (args) =>
-          runCommand(["gh", ...args], { timeoutMs: 60_000 }).pipe(
-            Effect.map(({ exitCode, stderr, stdout }) => ({
-              status: exitCode,
-              stderr,
-              stdout,
-            })),
-            Effect.catch((error) =>
-              Effect.succeed({ status: 127, stderr: error.message, stdout: "" })
-            ),
-            Effect.provideService(
-              ChildProcessSpawner.ChildProcessSpawner,
-              spawner
-            )
-          ),
-      };
-    })
-  );
-}
 
 /** `gh` refused, or the release's identity is unsafe to pass to it. */
 export class GitHubReleaseFailed extends Data.TaggedError(

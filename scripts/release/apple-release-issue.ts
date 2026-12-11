@@ -1,18 +1,15 @@
-import { spawnSync } from "node:child_process";
-import fs from "node:fs";
-import process from "node:process";
-import { fileURLToPath } from "node:url";
-import { githubWorkflowUrl, parseArguments, required } from "./release-cli.ts";
+import { Console, Effect, FileSystem } from "effect";
+import { runScript, ScriptFailure } from "../lib/runtime.ts";
+import { Gh, gh, ghJson, type ReleaseIssue, ReleaseIssues } from "./gh.ts";
+import {
+  attempt,
+  githubWorkflowUrl,
+  parseArguments,
+  required,
+} from "./release-cli.ts";
 import { parseVersion } from "./release-version.ts";
 
-/** A GitHub issue as `gh issue list --json number,title,state,url,body` prints it. */
-export interface ReleaseIssue {
-  body?: string;
-  number?: number;
-  state?: string;
-  title: string;
-  url?: string;
-}
+export type { ReleaseIssue } from "./gh.ts";
 
 type Flags = Record<string, string | undefined>;
 
@@ -26,7 +23,7 @@ export function issueTitle(version: string) {
   return `Apple release v${version}`;
 }
 
-export function exactIssue(issues: ReleaseIssue[], version: string) {
+export function exactIssue(issues: readonly ReleaseIssue[], version: string) {
   const title = issueTitle(version);
   return issues.find((issue) => issue.title === title);
 }
@@ -58,7 +55,7 @@ export function isMacReleaseDue(iosState: unknown, macState: unknown) {
   );
 }
 
-export function openReleaseVersions(issues: ReleaseIssue[]): string[] {
+export function openReleaseVersions(issues: readonly ReleaseIssue[]): string[] {
   return issues
     .filter((issue) => issue.state === "OPEN")
     .map((issue) => /^Apple release v(\d+\.\d+\.\d+)$/.exec(issue.title)?.[1])
@@ -118,44 +115,45 @@ export function sanitizeAscOutput(value: unknown) {
     .trim();
 }
 
-function gh(args: string[], { allowFailure = false } = {}) {
-  const result = spawnSync("gh", args, {
-    encoding: "utf8",
-    env: process.env,
-  });
-  if (!allowFailure && result.status !== 0) {
-    throw new Error(result.stderr.trim() || `gh ${args[0]} failed.`);
-  }
-  return result;
-}
+const listIssues = (version: string) =>
+  ghJson(
+    [
+      "issue",
+      "list",
+      "--state",
+      "all",
+      "--search",
+      `${issueTitle(version)} in:title`,
+      "--limit",
+      "100",
+      "--json",
+      "number,title,state,url,body",
+    ],
+    ReleaseIssues,
+    "[]"
+  );
 
-function listIssues(version: string): ReleaseIssue[] {
-  const result = gh([
-    "issue",
-    "list",
-    "--state",
-    "all",
-    "--search",
-    `${issueTitle(version)} in:title`,
-    "--limit",
-    "100",
-    "--json",
-    "number,title,state,url,body",
-  ]);
-  return JSON.parse(result.stdout || "[]");
-}
-
-function readOptional(filePath: string | undefined) {
-  if (!(filePath && fs.existsSync(filePath))) {
+const readOptional = Effect.fnUntraced(function* (
+  filePath: string | undefined
+) {
+  const fs = yield* FileSystem.FileSystem;
+  if (!(filePath && (yield* fs.exists(filePath)))) {
     return "Unavailable.";
   }
-  return sanitizeAscOutput(fs.readFileSync(filePath, "utf8"));
-}
+  return sanitizeAscOutput(yield* fs.readFileString(filePath));
+});
 
 const releaseWorkflows = new Set(["apple-release.yml"]);
 const applePlatforms = new Set(["ios", "macos", "both"]);
 
-export function failureBody(values: Flags) {
+/** The issue text for a failed run; `status` and `doctor` are the redacted asc output. */
+export function failureBody(
+  values: Flags,
+  {
+    status = "Unavailable.",
+    doctor = "Unavailable.",
+  }: { doctor?: string; status?: string } = {}
+) {
   const platform = values.platform ?? "";
   if (!new Set(["IOS", "MAC_OS"]).has(platform)) {
     throw new Error(`Unsupported platform: ${platform}`);
@@ -170,8 +168,6 @@ export function failureBody(values: Flags) {
     throw new Error(`Unsupported platforms input: ${platforms}`);
   }
   const platformsInput = platforms ? ` -f platforms=${platforms}` : "";
-  const status = readOptional(values["status-file"]);
-  const doctor = readOptional(values["doctor-file"]);
   return `<!-- apple-release:v${values.version} -->
 The ${platform} App Store release for v${values.version} reached a terminal workflow failure.
 
@@ -198,37 +194,44 @@ gh workflow run ${workflowFile} --ref main -f version=${values.version}${platfor
 \`\`\``;
 }
 
-function reportFailure(values: Flags) {
-  const version = required(values.version, "version");
-  parseVersion(version);
-  const body = failureBody(values);
-  const issue = exactIssue(listIssues(version), version);
+const reportFailure = Effect.fnUntraced(function* (values: Flags) {
+  const version = yield* attempt(() => required(values.version, "version"));
+  yield* attempt(() => parseVersion(version));
+  const outputs = yield* Effect.all({
+    status: readOptional(values["status-file"]),
+    doctor: readOptional(values["doctor-file"]),
+  });
+  const body = yield* attempt(() => failureBody(values, outputs));
+  const issue = exactIssue(yield* listIssues(version), version);
   if (!issue) {
-    const created = gh([
-      "issue",
-      "create",
-      "--title",
-      issueTitle(version),
-      "--body",
-      body,
-    ]);
-    process.stdout.write(created.stdout);
+    yield* Console.log(
+      (yield* gh([
+        "issue",
+        "create",
+        "--title",
+        issueTitle(version),
+        "--body",
+        body,
+      ])).trimEnd()
+    );
     return;
   }
   if (issue.state === "CLOSED") {
-    gh(["issue", "reopen", String(issue.number)]);
+    yield* gh(["issue", "reopen", String(issue.number)]);
   }
-  gh(["issue", "comment", String(issue.number), "--body", body]);
-  console.log(issue.url);
-}
+  yield* gh(["issue", "comment", String(issue.number), "--body", body]);
+  yield* Console.log(issue.url);
+});
 
-function reportStatus(values: Flags) {
-  const version = required(values.version, "version");
-  parseVersion(version);
-  const workflowUrl = githubWorkflowUrl(values["workflow-url"]);
-  const issue = exactIssue(listIssues(version), version);
+const reportStatus = Effect.fnUntraced(function* (values: Flags) {
+  const version = yield* attempt(() => required(values.version, "version"));
+  yield* attempt(() => parseVersion(version));
+  const workflowUrl = yield* attempt(() =>
+    githubWorkflowUrl(values["workflow-url"])
+  );
+  const issue = exactIssue(yield* listIssues(version), version);
   if (!issue) {
-    console.log(`No Apple release issue exists for v${version}.`);
+    yield* Console.log(`No Apple release issue exists for v${version}.`);
     return;
   }
 
@@ -250,12 +253,24 @@ function reportStatus(values: Flags) {
   });
   const transition = `Apple release status changed: iOS ${iosState} (storefront ${iosStoreVersion}); Safari macOS ${safariState} (storefront ${safariStoreVersion}). [Workflow](${workflowUrl})`;
   if (issue.state === "OPEN") {
-    gh(["issue", "edit", String(issue.number), "--body", dashboard.body]);
+    yield* gh([
+      "issue",
+      "edit",
+      String(issue.number),
+      "--body",
+      dashboard.body,
+    ]);
     if (dashboard.changed) {
-      gh(["issue", "comment", String(issue.number), "--body", transition]);
+      yield* gh([
+        "issue",
+        "comment",
+        String(issue.number),
+        "--body",
+        transition,
+      ]);
     }
     if (bothLive) {
-      gh([
+      yield* gh([
         "issue",
         "close",
         String(issue.number),
@@ -264,49 +279,61 @@ function reportStatus(values: Flags) {
       ]);
     }
   }
-  console.log(issue.url);
-}
+  yield* Console.log(issue.url);
+});
 
-function listOpenVersions() {
-  const result = gh([
-    "issue",
-    "list",
-    "--state",
-    "open",
-    "--search",
-    '"Apple release v" in:title',
-    "--limit",
-    "100",
-    "--json",
-    "title,state",
-  ]);
-  process.stdout.write(
-    `${JSON.stringify(openReleaseVersions(JSON.parse(result.stdout || "[]")))}\n`
+const listOpenVersions = Effect.fnUntraced(function* () {
+  const issues = yield* ghJson(
+    [
+      "issue",
+      "list",
+      "--state",
+      "open",
+      "--search",
+      '"Apple release v" in:title',
+      "--limit",
+      "100",
+      "--json",
+      "title,state",
+    ],
+    ReleaseIssues,
+    "[]"
   );
-}
+  yield* Console.log(JSON.stringify(openReleaseVersions(issues)));
+});
 
-function main() {
-  const [command, ...args] = process.argv.slice(2);
-  const values = parseArguments(args);
-  if (command === "failure") {
-    reportFailure(values);
-    return;
-  }
-  if (command === "status") {
-    reportStatus(values);
-    return;
-  }
-  if (command === "versions") {
-    listOpenVersions();
-    return;
-  }
-  if (command === "mac-due") {
-    console.log(isMacReleaseDue(values["ios-state"], values["safari-state"]));
-    return;
-  }
-  throw new Error("Expected failure, status, versions, or mac-due command.");
-}
+const main = Effect.fn("appleReleaseIssue")(function* (argv: string[]) {
+  const [command, ...args] = argv;
+  const values = yield* attempt(() => parseArguments(args));
+  const program = Effect.gen(function* () {
+    if (command === "failure") {
+      return yield* reportFailure(values);
+    }
+    if (command === "status") {
+      return yield* reportStatus(values);
+    }
+    if (command === "versions") {
+      return yield* listOpenVersions();
+    }
+    if (command === "mac-due") {
+      return yield* Console.log(
+        isMacReleaseDue(values["ios-state"], values["safari-state"])
+      );
+    }
+    return yield* new ScriptFailure({
+      message: "Expected failure, status, versions, or mac-due command.",
+    });
+  });
+  yield* program.pipe(
+    Effect.provide(Gh.layer),
+    Effect.mapError((error) =>
+      error instanceof ScriptFailure
+        ? error
+        : new ScriptFailure({ message: error.message })
+    )
+  );
+});
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  main();
+if (import.meta.main) {
+  runScript(main(process.argv.slice(2)));
 }

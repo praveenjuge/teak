@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { Clock, Duration, Effect, Schedule } from "effect";
+import { ScriptFailure } from "../lib/runtime.ts";
 
 /** Helpers the release scripts share. */
 
@@ -30,6 +31,13 @@ export function parseArguments(
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
+
+/** Runs one of the throwing helpers here; what it throws is a ScriptFailure. */
+export const attempt = <A>(run: () => A) =>
+  Effect.try({
+    try: run,
+    catch: (error) => new ScriptFailure({ message: errorMessage(error) }),
+  });
 
 export function readJson<T = unknown>(
   path: string | undefined,

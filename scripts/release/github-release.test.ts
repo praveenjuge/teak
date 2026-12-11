@@ -2,12 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, TestClock, test } from "@teak/effect-test";
 import { Effect, Fiber, Layer } from "effect";
-import {
-  createRelease,
-  Gh,
-  type GhAnswer,
-  waitForRelease,
-} from "./github-release.ts";
+import { Gh, type GhAnswer } from "./gh.ts";
+import { createRelease, waitForRelease } from "./github-release.ts";
 
 const WORKFLOWS = join(import.meta.dir, "../../.github/workflows");
 

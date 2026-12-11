@@ -2,12 +2,16 @@
 // android-release.yml.
 //   bun --no-env-file scripts/release/android-release-issue.ts failure --version <x.y.z> --workflow-url <url> [--error-file <path>]
 //   bun --no-env-file scripts/release/android-release-issue.ts resolved --version <x.y.z> --workflow-url <url>
-import { spawnSync } from "node:child_process";
-import fs from "node:fs";
-import process from "node:process";
-import { fileURLToPath } from "node:url";
-import { type ReleaseIssue, sanitizeAscOutput } from "./apple-release-issue.ts";
-import { githubWorkflowUrl, parseArguments, required } from "./release-cli.ts";
+import { Console, Effect, FileSystem } from "effect";
+import { runScript, ScriptFailure } from "../lib/runtime.ts";
+import { sanitizeAscOutput } from "./apple-release-issue.ts";
+import { Gh, gh, ghJson, ReleaseIssues } from "./gh.ts";
+import {
+  attempt,
+  githubWorkflowUrl,
+  parseArguments,
+  required,
+} from "./release-cli.ts";
 import { parseVersion } from "./release-version.ts";
 
 export function issueTitle(version: string) {
@@ -41,18 +45,10 @@ gh workflow run android-release.yml --ref main -f version=${version} -f dry_run=
 \`\`\``;
 }
 
-function gh(args: string[]) {
-  const result = spawnSync("gh", args, { encoding: "utf8", env: process.env });
-  if (result.status !== 0) {
-    throw new Error(result.stderr.trim() || `gh ${args[0]} failed.`);
-  }
-  return result.stdout;
-}
-
-function findIssue(version: string): ReleaseIssue | undefined {
+const findIssue = Effect.fnUntraced(function* (version: string) {
   const title = issueTitle(version);
-  const issues: ReleaseIssue[] = JSON.parse(
-    gh([
+  const issues = yield* ghJson(
+    [
       "issue",
       "list",
       "--state",
@@ -61,55 +57,83 @@ function findIssue(version: string): ReleaseIssue | undefined {
       `"${title}" in:title`,
       "--json",
       "number,title,state,url",
-    ]) || "[]"
+    ],
+    ReleaseIssues,
+    "[]"
   );
   return issues.find((issue) => issue.title === title);
-}
+});
 
-function main() {
-  const [command, ...args] = process.argv.slice(2);
-  const values = parseArguments(args);
-  const version = required(values.version, "version");
-  const issue = findIssue(version);
+const report = Effect.fn("androidReleaseIssue")(function* (
+  command: string | undefined,
+  values: Record<string, string | undefined>
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const version = yield* attempt(() => required(values.version, "version"));
+  yield* attempt(() => parseVersion(version));
+  const issue = yield* findIssue(version);
   if (command === "failure") {
     const errorFile = values["error-file"];
     const error =
-      errorFile && fs.existsSync(errorFile)
-        ? fs.readFileSync(errorFile, "utf8")
+      errorFile && (yield* fs.exists(errorFile))
+        ? yield* fs.readFileString(errorFile)
         : "";
-    const body = failureBody({
-      version,
-      url: values["workflow-url"],
-      error,
-    });
+    const body = yield* attempt(() =>
+      failureBody({ version, url: values["workflow-url"], error })
+    );
     if (!issue) {
-      process.stdout.write(
-        gh(["issue", "create", "--title", issueTitle(version), "--body", body])
+      yield* Console.log(
+        (yield* gh([
+          "issue",
+          "create",
+          "--title",
+          issueTitle(version),
+          "--body",
+          body,
+        ])).trimEnd()
       );
       return;
     }
     if (issue.state === "CLOSED") {
-      gh(["issue", "reopen", String(issue.number)]);
+      yield* gh(["issue", "reopen", String(issue.number)]);
     }
-    gh(["issue", "comment", String(issue.number), "--body", body]);
-    console.log(issue.url);
+    yield* gh(["issue", "comment", String(issue.number), "--body", body]);
+    yield* Console.log(issue.url);
     return;
   }
   if (command === "resolved") {
     if (issue?.state === "OPEN") {
-      gh([
+      const url = yield* attempt(() =>
+        githubWorkflowUrl(values["workflow-url"])
+      );
+      yield* gh([
         "issue",
         "close",
         String(issue.number),
         "--comment",
-        `Submitted to Google Play by ${githubWorkflowUrl(values["workflow-url"])}.`,
+        `Submitted to Google Play by ${url}.`,
       ]);
     }
     return;
   }
-  throw new Error("Expected the failure or resolved command.");
-}
+  return yield* new ScriptFailure({
+    message: "Expected the failure or resolved command.",
+  });
+});
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  main();
+const main = Effect.fn("main")(function* (argv: string[]) {
+  const [command, ...args] = argv;
+  const values = yield* attempt(() => parseArguments(args));
+  yield* report(command, values).pipe(
+    Effect.provide(Gh.layer),
+    Effect.mapError((error) =>
+      error instanceof ScriptFailure
+        ? error
+        : new ScriptFailure({ message: error.message })
+    )
+  );
+});
+
+if (import.meta.main) {
+  runScript(main(process.argv.slice(2)));
 }
