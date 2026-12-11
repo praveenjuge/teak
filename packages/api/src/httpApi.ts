@@ -184,6 +184,8 @@ const bodyOf = (
   (PUBLIC_API_BODIES as Partial<Record<string, Schema.Top>>)[id] ??
   operation.body;
 
+const ENDPOINTS = new Map<PublicApiOperationId, HttpApiEndpoint.Top>();
+
 /** One operation's endpoint. */
 const endpointOf = <Id extends PublicApiOperationId>(
   id: Id,
@@ -214,6 +216,7 @@ const endpointOf = <Id extends PublicApiOperationId>(
       ...(operation.description ? { description: operation.description } : {}),
     })
   );
+  ENDPOINTS.set(id, endpoint as unknown as HttpApiEndpoint.Top);
   const security = operation.security ?? "key";
   return (
     security === "none" || security === "connect"
@@ -266,3 +269,12 @@ export const V1_AREAS = Object.keys(AREAS) as readonly Area[];
 /** The operations in an area. */
 export const v1OperationsIn = (area: Area) =>
   Object.keys(AREAS[area]) as PublicApiOperationId[];
+
+/** An operation's endpoint, as `TeakApi` declares it. */
+export const v1Endpoint = (id: PublicApiOperationId): HttpApiEndpoint.Top => {
+  const endpoint = ENDPOINTS.get(id);
+  if (!endpoint) {
+    throw new Error(`${id} has no endpoint`);
+  }
+  return endpoint;
+};

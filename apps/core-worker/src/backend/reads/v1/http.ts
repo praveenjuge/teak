@@ -1,19 +1,13 @@
-import { PUBLIC_API_BODIES } from "@teak/api/bodies";
 import { TeakApi, V1_AREAS, V1Auth, v1OperationsIn } from "@teak/api/httpApi";
-import { decodeRequest, explainFirstIssue } from "@teak/api/issues";
-import { API_OPERATIONS } from "@teak/api/openapi/document";
+import { decodeRequest } from "@teak/api/issues";
+import {
+  checkV1Body,
+  checkV1Query,
+  type V1Refusal,
+} from "@teak/api/requestCheck";
 import { BootstrapAccountRequest } from "@teak/api/schemas/account";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
-import {
-  Cause,
-  Context,
-  Data,
-  Effect,
-  Layer,
-  Option,
-  type Schema,
-  Scope,
-} from "effect";
+import { Cause, Context, Data, Effect, Layer, Option, Scope } from "effect";
 import {
   HttpRouter,
   HttpServer,
@@ -149,31 +143,47 @@ const V1AuthLive = Layer.succeed(V1Auth, {
     }),
 });
 
-/** The JSON body the contract declares for an operation. */
-const bodySchemaOf = (id: PublicApiOperationId) =>
-  (PUBLIC_API_BODIES as Partial<Record<string, Schema.Top>>)[id] ??
-  (API_OPERATIONS[id] as { body?: Schema.Top }).body;
-
-/** What the contract makes of a body: `null` when it takes it. */
-const contractRefusal = (id: PublicApiOperationId, text: string) => {
-  const schema = bodySchemaOf(id);
-  if (!schema) {
-    return null;
-  }
-  let value: unknown;
-  try {
-    value = text.trim() ? JSON.parse(text) : {};
-  } catch {
-    return "Invalid JSON body";
-  }
-  const decoded = decodeRequest(schema as Schema.Decoder<unknown>, value);
-  return "error" in decoded ? decoded.error : null;
-};
+/**
+ * The operations whose query and body the contract decodes: a request it
+ * refuses is answered here, as the vault would answer it, without reaching
+ * the vault. `contractParity.test.ts` holds each to the vault's answers.
+ * Every other operation's input is still judged by the vault, and the
+ * contract's view is only logged where the two disagree.
+ */
+export const CONTRACT_DECODES: ReadonlySet<PublicApiOperationId> = new Set([
+  "addCardsToFolder",
+  "createApiKey",
+  "createFolder",
+  "createImport",
+  "createPageSnapshotUpload",
+  "createThumbnailUpload",
+  "createUpload",
+  "deleteTag",
+  "listCardLinkTargets",
+  "mergeTags",
+  "prepareMultipartUpload",
+  "recordImportPart",
+  "recordMultipartPart",
+  "refreshCardMediaUrl",
+  "removeCardsFromFolder",
+  "renameTag",
+  "reorderPinnedCards",
+  "requestLibraryMeaning",
+  "requestLibraryRelevance",
+  "resumeImport",
+  "setCardFolders",
+  "setCardThumbnail",
+  "setEmailSaving",
+  "startLinkPaste",
+  "undoCardThumbnail",
+  "updateFolder",
+  "updateMe",
+]);
 
 /** Logs where the contract and the vault judged an input differently. */
 const noteDrift = (
   operationId: PublicApiOperationId,
-  refusal: string | null,
+  refusal: V1Refusal | null,
   response: Response
 ) =>
   Effect.gen(function* () {
@@ -181,7 +191,7 @@ const noteDrift = (
       yield* Effect.logWarning("[v1] contract drift").pipe(
         Effect.annotateLogs({
           operationId,
-          contract: refusal,
+          contract: refusal.error,
           vault: response.status,
         })
       );
@@ -208,10 +218,10 @@ const noteDrift = (
   });
 
 /**
- * One operation, answered by the vault from the raw request. `refusal` is
- * what the contract made of the query, when it refused it.
+ * One operation: refused by the contract where it decodes the operation's
+ * input, otherwise answered by the vault from the raw request.
  */
-const serveOperation = (state: V1RequestState, queryRefusal: string | null) =>
+const serveOperation = (state: V1RequestState) =>
   Effect.gen(function* () {
     const { env, keySet, operationId, request } = state;
     switch (operationId) {
@@ -246,12 +256,14 @@ const serveOperation = (state: V1RequestState, queryRefusal: string | null) =>
     if (caller instanceof Response) {
       return caller;
     }
+    const refusal =
+      checkV1Query(operationId, new URL(request.url)) ??
+      (call.method === "GET" ? null : checkV1Body(operationId, call.body));
+    if (refusal && CONTRACT_DECODES.has(operationId)) {
+      return v1Answer(400, refusal);
+    }
     const response = yield* v1Operation(caller, call);
-    yield* noteDrift(
-      operationId,
-      queryRefusal ?? contractRefusal(operationId, call.body),
-      response
-    );
+    yield* noteDrift(operationId, refusal, response);
     return response;
   });
 
@@ -262,7 +274,7 @@ const serveOperation = (state: V1RequestState, queryRefusal: string | null) =>
 const handler = () =>
   Effect.gen(function* () {
     const state = yield* currentRequest;
-    const exit = yield* Effect.exit(perRequest(serveOperation(state, null)));
+    const exit = yield* Effect.exit(perRequest(serveOperation(state)));
     if (exit._tag === "Failure") {
       state.failure = exit.cause;
       return HttpServerResponse.empty({ status: 500 });
@@ -307,29 +319,20 @@ const v1App = (): V1App => {
   return built;
 };
 
-/** The contract refused the query (or path): what it said. */
-const queryRefusalOf = (cause: Cause.Cause<unknown>) => {
-  for (const reason of cause.reasons) {
-    let error: unknown;
-    if (Cause.isDieReason(reason)) {
-      error = reason.defect;
-    } else if (Cause.isFailReason(reason)) {
-      error = reason.error;
-    }
-    if (HttpApiError.HttpApiSchemaError.is(error)) {
-      const issue = (error.cause as { issue?: unknown } | undefined)?.issue;
-      return issue
-        ? explainFirstIssue(issue as Parameters<typeof explainFirstIssue>[0])
-        : error.message;
-    }
-  }
-  return null;
-};
+/** Whether `HttpApiBuilder` stopped at the contract's decoding. */
+const refusedByContract = (cause: Cause.Cause<unknown>) =>
+  cause.reasons.some(
+    (reason) =>
+      (Cause.isDieReason(reason) &&
+        HttpApiError.HttpApiSchemaError.is(reason.defect)) ||
+      (Cause.isFailReason(reason) &&
+        HttpApiError.HttpApiSchemaError.is(reason.error))
+  );
 
 /**
  * Serves one `/v1` request for an operation the contract lists, through
- * `TeakApi`. A query the contract refuses is still served from the raw
- * request (the vault judges it), and noted as drift.
+ * `TeakApi`. Where `HttpApiBuilder` refuses the query, the
+ * request is judged again as the vault reads it.
  */
 export const serveV1 = (options: {
   env: Env;
@@ -355,11 +358,12 @@ export const serveV1 = (options: {
     if (exit._tag === "Success") {
       return HttpServerResponse.toWeb(exit.value);
     }
-    const refusal = queryRefusalOf(exit.cause);
-    if (refusal === null) {
+    // The builder reads a repeated parameter as a list where the vault
+    // takes its first value: judge the request as the vault reads it.
+    if (!refusedByContract(exit.cause)) {
       return yield* Effect.failCause(exit.cause);
     }
-    return yield* serveOperation(state, refusal);
+    return yield* serveOperation(state);
   });
 
 /** The body isn't JSON. */

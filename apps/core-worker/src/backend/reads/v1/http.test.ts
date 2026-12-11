@@ -12,11 +12,13 @@ import { type ReadCall, serveRead } from "../serve";
 const authKit = await fakeAuthKit();
 let world: Scenario;
 let failRead = false;
+let vaultCalls = 0;
 
 beforeEach(async () => {
   world = await scenario();
   await world.put("users", [userDoc()]);
   failRead = false;
+  vaultCalls = 0;
 });
 
 const env = () =>
@@ -24,16 +26,19 @@ const env = () =>
     WORKOS_CLIENT_ID: CLIENT_ID,
     GLOBAL_DB: world.d1,
     USER_VAULT: {
-      getByName: () => ({
-        serveRead: (call: ReadCall) => {
-          if (failRead) {
-            throw new Error("vault down");
-          }
-          return serveRead(world.stores, world.env, call);
-        },
-        serveWrite: (call: WriteCall) =>
-          serveWrite(world.writeStores, world.env, call),
-      }),
+      getByName: () => {
+        vaultCalls += 1;
+        return {
+          serveRead: (call: ReadCall) => {
+            if (failRead) {
+              throw new Error("vault down");
+            }
+            return serveRead(world.stores, world.env, call);
+          },
+          serveWrite: (call: WriteCall) =>
+            serveWrite(world.writeStores, world.env, call),
+        };
+      },
     },
   }) as unknown as Env;
 
@@ -90,6 +95,22 @@ describe("/v1 through the HttpApi contract", () => {
       headers: { "Content-Type": "text/plain" },
     });
     expect(saved.status).toBe(200);
+  });
+
+  test("refuses a body the contract decodes without the vault", async () => {
+    expect(await call("POST", "/v1/folders", { body: "{}" })).toEqual({
+      status: 400,
+      body: { code: "INVALID_INPUT", error: "Body must include `name`" },
+    });
+    expect(await call("POST", "/v1/folders", { body: "{" })).toEqual({
+      status: 400,
+      body: { code: "BAD_REQUEST", error: "Invalid JSON body" },
+    });
+    expect(vaultCalls).toBe(0);
+    expect(
+      (await call("POST", "/v1/folders", { body: '{"name":"Reading"}' })).status
+    ).toBe(201);
+    expect(vaultCalls).toBe(1);
   });
 
   test("refuses a missing credential before anything else", async () => {
