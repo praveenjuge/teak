@@ -18,13 +18,13 @@ import {
   VECTOR_QUERY_MAX_CHARS,
   VECTOR_QUERY_MAX_TOP_K,
   VECTOR_TYPE_METADATA_KEY,
-  vectorShardBinding,
 } from "@teak/shared/files/embeddings";
 import { Data, Effect } from "effect";
 import { errorMessage } from "../errors";
 import { InvalidOpInput, OpFailure } from "../opFailure";
 import type { FilesOpsEnv } from "../ops";
 import { retrying } from "../retry";
+import { VectorIndexes } from "../services/vectorIndexes";
 import { AiCallFailed, aiCall, runAi } from "./aiEffect";
 import type { WorkersAi } from "./workersAi";
 
@@ -218,16 +218,22 @@ export const parseVectorSimilarParams = (
 };
 
 const indexForShard = (
-  env: FilesOpsEnv,
+  _env: FilesOpsEnv,
   shard: number
-): Effect.Effect<Vectorize, OpFailure> => {
-  const index = (env as unknown as Record<string, Vectorize | undefined>)[
-    vectorShardBinding(shard)
-  ];
-  return index
-    ? Effect.succeed(index)
-    : Effect.fail(new InvalidOpInput("invalid_vector_shard"));
-};
+): Effect.Effect<Vectorize, OpFailure, VectorIndexes> =>
+  VectorIndexes.use((indexes) => {
+    const index = indexes.forShard(shard);
+    return index
+      ? Effect.succeed(index)
+      : Effect.fail(new InvalidOpInput("invalid_vector_shard"));
+  });
+
+/** `effect` with the request's vector indexes (`VectorIndexes`). */
+const withVectorIndexes = <A, E, R>(
+  env: FilesOpsEnv,
+  effect: Effect.Effect<A, E, R>
+): Effect.Effect<A, E, Exclude<R, VectorIndexes>> =>
+  Effect.provide(effect, VectorIndexes.layer(env));
 
 const embed = (
   env: FilesOpsEnv,
@@ -266,7 +272,11 @@ const embed = (
 export const embedUpsertEffect = (
   env: FilesOpsEnv,
   { items, namespace, shard }: FilesEmbedUpsertParams
-): Effect.Effect<FilesEmbedUpsertResult, VectorError, WorkersAi> =>
+): Effect.Effect<
+  FilesEmbedUpsertResult,
+  VectorError,
+  VectorIndexes | WorkersAi
+> =>
   Effect.gen(function* () {
     const index = yield* indexForShard(env, shard);
     const vectors = yield* embed(
@@ -292,12 +302,16 @@ export const embedUpsert = (
   env: FilesOpsEnv,
   params: FilesEmbedUpsertParams
 ): Promise<FilesEmbedUpsertResult> =>
-  runAi(env, embedUpsertEffect(env, params));
+  runAi(env, withVectorIndexes(env, embedUpsertEffect(env, params)));
 
 export const vectorDeleteEffect = (
   env: FilesOpsEnv,
   { ids, shard }: FilesVectorDeleteParams
-): Effect.Effect<FilesVectorDeleteResult, OpFailure | VectorizeFailed> =>
+): Effect.Effect<
+  FilesVectorDeleteResult,
+  OpFailure | VectorizeFailed,
+  VectorIndexes
+> =>
   Effect.gen(function* () {
     const index = yield* indexForShard(env, shard);
     const mutation = yield* vectorizeWrite(() => index.deleteByIds(ids));
@@ -308,12 +322,16 @@ export const vectorDelete = (
   env: FilesOpsEnv,
   params: FilesVectorDeleteParams
 ): Promise<FilesVectorDeleteResult> =>
-  runAi(env, vectorDeleteEffect(env, params));
+  runAi(env, withVectorIndexes(env, vectorDeleteEffect(env, params)));
 
 export const vectorSimilarEffect = (
   env: FilesOpsEnv,
   { id, namespace, shard, topK }: FilesVectorSimilarParams
-): Effect.Effect<FilesVectorSimilarResult, OpFailure | VectorizeFailed> =>
+): Effect.Effect<
+  FilesVectorSimilarResult,
+  OpFailure | VectorizeFailed,
+  VectorIndexes
+> =>
   Effect.gen(function* () {
     const index = yield* indexForShard(env, shard);
     const [stored] = yield* vectorize(() => index.getByIds([id]));
@@ -342,7 +360,7 @@ export const vectorSimilar = (
   env: FilesOpsEnv,
   params: FilesVectorSimilarParams
 ): Promise<FilesVectorSimilarResult> =>
-  runAi(env, vectorSimilarEffect(env, params));
+  runAi(env, withVectorIndexes(env, vectorSimilarEffect(env, params)));
 
 const toMatches = (matches: VectorizeMatch[]) =>
   matches.map((match) => ({ id: match.id, score: match.score }));
@@ -360,7 +378,11 @@ const toMatches = (matches: VectorizeMatch[]) =>
 export const vectorQueryEffect = (
   env: FilesOpsEnv,
   { namespace, shard, text, topK, type }: FilesVectorQueryParams
-): Effect.Effect<FilesVectorQueryResult, VectorError, WorkersAi> =>
+): Effect.Effect<
+  FilesVectorQueryResult,
+  VectorError,
+  VectorIndexes | WorkersAi
+> =>
   Effect.gen(function* () {
     const index = yield* indexForShard(env, shard);
     const [vector] = yield* embed(env, [cardEmbeddingQuery(text)]);
@@ -426,4 +448,4 @@ export const vectorQuery = (
   env: FilesOpsEnv,
   params: FilesVectorQueryParams
 ): Promise<FilesVectorQueryResult> =>
-  runAi(env, vectorQueryEffect(env, params));
+  runAi(env, withVectorIndexes(env, vectorQueryEffect(env, params)));

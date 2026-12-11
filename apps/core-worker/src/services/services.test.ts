@@ -7,11 +7,13 @@ import {
   bindingsLayer,
   FilesBucket,
   GlobalDatabase,
+  Queues,
   R2ReadFailed,
   runThrowingCause,
   runWithBindings,
   VaultCallFailed,
   Vaults,
+  VectorIndexes,
 } from ".";
 
 // The Effect services over the Worker's bindings: each wraps the binding the
@@ -214,5 +216,44 @@ describe("runThrowingCause", () => {
         )
       )
     ).rejects.toBe(gone);
+  });
+});
+
+describe("Queues", () => {
+  test("sends a batch on the named queue", async () => {
+    const sent: unknown[] = [];
+    const queue = {
+      sendBatch: (messages: unknown[]) => {
+        sent.push(...messages);
+        return Promise.resolve();
+      },
+    } as unknown as Queue<unknown>;
+    await Effect.runPromise(
+      Queues.use((queues) =>
+        queues.sendBatch("SWEEPS", [{ body: { n: 1 } }])
+      ).pipe(Effect.provide(Queues.layer({ SWEEPS: queue })))
+    );
+    expect(sent).toEqual([{ body: { n: 1 } }]);
+  });
+
+  test("an unbound queue fails as `<queue>_queue_missing`", async () => {
+    await expect(
+      runThrowingCause(
+        Queues.layer({}),
+        Queues.use((queues) => queues.sendBatch("AI_BACKFILL", []))
+      )
+    ).rejects.toThrow("ai_backfill_queue_missing");
+  });
+});
+
+describe("VectorIndexes", () => {
+  test("finds each shard's binding by name", async () => {
+    const shard0 = {} as Vectorize;
+    const found = await Effect.runPromise(
+      VectorIndexes.use((indexes) =>
+        Effect.succeed([indexes.forShard(0), indexes.forShard(7)])
+      ).pipe(Effect.provide(VectorIndexes.layer({ CARD_VECTORS_0: shard0 })))
+    );
+    expect(found).toEqual([shard0, undefined]);
   });
 });

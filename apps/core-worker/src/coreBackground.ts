@@ -15,6 +15,7 @@ import {
   MAX_DISPATCH_ITEMS,
 } from "./protocol";
 import type { AiBackfillMessage } from "./queues/aiBackfill";
+import { Queues, runThrowingCause } from "./services";
 import { listObjects } from "./storage/objectOps";
 import {
   dispatchItems,
@@ -150,11 +151,17 @@ export const queueAiBackfill = async (
   if (cards.length === 0) {
     return;
   }
-  await queue.sendBatch(
-    cards.map(
-      ({ cardId, rev }): MessageSendRequest<AiBackfillMessage> => ({
-        body: { cardId, rev, vault: name },
-      })
+  await runThrowingCause(
+    Queues.layer(env),
+    Queues.use((queues) =>
+      queues.sendBatch(
+        "AI_BACKFILL",
+        cards.map(
+          ({ cardId, rev }): MessageSendRequest<AiBackfillMessage> => ({
+            body: { cardId, rev, vault: name },
+          })
+        )
+      )
     )
   );
 };

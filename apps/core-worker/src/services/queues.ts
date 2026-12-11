@@ -1,0 +1,54 @@
+import { Context, Data, Effect, Layer } from "effect";
+
+/** The Worker's queue producers, by binding name. */
+export type QueueName =
+  | "AI_BACKFILL"
+  | "OBJECT_DELETIONS"
+  | "R2_EVENTS"
+  | "SWEEPS";
+
+export type QueuesEnv = Partial<Record<QueueName, Queue<unknown>>>;
+
+/**
+ * A send failed, or the queue isn't bound (`cause` is then
+ * `<queue>_queue_missing`, as `ai_backfill_queue_missing`).
+ */
+export class QueueSendFailed extends Data.TaggedError("QueueSendFailed")<{
+  cause: unknown;
+  queue: QueueName;
+}> {}
+
+export interface QueuesShape {
+  /** One `sendBatch` (at most 100 messages and 256 KB, Cloudflare's limits). */
+  readonly sendBatch: (
+    queue: QueueName,
+    messages: readonly MessageSendRequest<unknown>[]
+  ) => Effect.Effect<void, QueueSendFailed>;
+}
+
+/** The Worker's queue producers: `AI_BACKFILL`, `R2_EVENTS` and the rest. */
+export class Queues extends Context.Service<Queues, QueuesShape>()(
+  "teak/Queues"
+) {
+  static readonly make = (env: QueuesEnv): QueuesShape => ({
+    sendBatch: (queue, messages) => {
+      const binding = env[queue];
+      if (!binding) {
+        return Effect.fail(
+          new QueueSendFailed({
+            cause: new Error(`${queue.toLowerCase()}_queue_missing`),
+            queue,
+          })
+        );
+      }
+      return Effect.tryPromise({
+        try: () => Promise.resolve().then(() => binding.sendBatch(messages)),
+        catch: (cause) => new QueueSendFailed({ cause, queue }),
+      });
+    },
+  });
+
+  /** Built per request, from that request's `env`. */
+  static readonly layer = (env: QueuesEnv) =>
+    Layer.succeed(Queues, Queues.make(env));
+}

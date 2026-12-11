@@ -5,6 +5,7 @@ import {
 } from "@teak/shared/files/storage";
 import { errorMessage } from "../errors";
 import type { FilesOpOutcome } from "../protocol";
+import { Queues, runThrowingCause } from "../services";
 import { callFilesOp } from "../workflows/filesOps";
 import type { BackgroundEnv } from "../workflows/runtime";
 
@@ -105,14 +106,17 @@ export const handleR2EventsBatch = async (
   }
   if (later.length > 0) {
     try {
-      if (!env.R2_EVENTS) {
-        throw new Error("r2_events_queue_missing");
-      }
-      await env.R2_EVENTS.sendBatch(
-        later.map(({ body }) => ({
-          body,
-          delaySeconds: recheckDelaySeconds(body.uploadedAt, now),
-        }))
+      await runThrowingCause(
+        Queues.layer(env),
+        Queues.use((queues) =>
+          queues.sendBatch(
+            "R2_EVENTS",
+            later.map(({ body }) => ({
+              body,
+              delaySeconds: recheckDelaySeconds(body.uploadedAt, now),
+            }))
+          )
+        )
       );
       for (const { message } of later) {
         message.ack();

@@ -5,7 +5,7 @@ import { gatedEnv } from "../../deletionGate";
 import { errorMessage } from "../../errors";
 import type { AnalyticsEventItem } from "../../protocol";
 import { sweepStalePendingUploads } from "../../queues/r2Events";
-import { runThrowingCause, Vaults } from "../../services";
+import { Queues, runThrowingCause, Vaults } from "../../services";
 import { reportBackgroundError } from "../../telemetry";
 import type { BackgroundEnv as WorkerBackgroundEnv } from "../../workflows/runtime";
 import type { Env } from "../env";
@@ -144,10 +144,16 @@ export const startVaultSweep = async (
     if (accounts.length === 0) {
       break;
     }
-    await env.SWEEPS.sendBatch(
-      accounts.map(({ teakUserId }) => ({
-        body: { runId, tasks, teakUserId } satisfies SweepMessage,
-      }))
+    await runThrowingCause(
+      Queues.layer(env),
+      Queues.use((queues) =>
+        queues.sendBatch(
+          "SWEEPS",
+          accounts.map(({ teakUserId }) => ({
+            body: { runId, tasks, teakUserId } satisfies SweepMessage,
+          }))
+        )
+      )
     );
     enqueued += accounts.length;
     await db.update(sweepRuns).set({ enqueued }).where(eq(sweepRuns.id, runId));
