@@ -69,6 +69,8 @@ const server = createTestHarness({
       config: {
         name: "teak-files-engine-test",
         main: "src/index.ts",
+        // As wrangler.jsonc: the MCP server imports the Teak skill's SKILL.md.
+        rules: [{ type: "Text", globs: ["**/*.md"], fallthrough: true }],
         compatibility_date: "2026-08-01",
         compatibility_flags: ["nodejs_compat"],
         workflows: [
