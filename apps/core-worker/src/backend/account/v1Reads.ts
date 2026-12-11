@@ -1,5 +1,6 @@
 import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
-import { log } from "../../services/logging";
+import { Effect } from "effect";
+import { causeMessage } from "../background/causeMessage";
 import {
   type ExportSummary,
   exportDownloadUrl,
@@ -11,9 +12,9 @@ import { type V1Reads, v1Json } from "../reads/v1/envelope";
 import { vaultSetupStartedAt } from "../vault/setup";
 import {
   appBaseUrl,
+  cardAllowance,
+  ownerRow,
   readAccountLocale,
-  readCardAllowance,
-  readOwnerRow,
 } from "./profile";
 
 // `/v1/me` and `/v1/exports/latest`, as `publicApi/http/me.ts` and
@@ -23,8 +24,11 @@ const failure = (message: string) =>
   v1Json(500, { code: "INTERNAL_ERROR", error: message });
 
 /** `profileForUser` with usage. */
-const profileFor = async (ctx: ReadContext, teakUserId: string) => {
-  const owner = await readOwnerRow(ctx, teakUserId);
+const profileFor = Effect.fn("v1.profileFor")(function* (
+  ctx: ReadContext,
+  teakUserId: string
+) {
+  const owner = yield* ownerRow(ctx, teakUserId);
   if (
     !owner ||
     owner.deletedAt !== undefined ||
@@ -33,7 +37,7 @@ const profileFor = async (ctx: ReadContext, teakUserId: string) => {
   ) {
     return null;
   }
-  const allowance = await readCardAllowance(ctx, teakUserId);
+  const allowance = yield* cardAllowance(ctx, teakUserId);
   return {
     id: teakUserId,
     email: owner.email,
@@ -45,7 +49,20 @@ const profileFor = async (ctx: ReadContext, teakUserId: string) => {
     locale: readAccountLocale(ctx),
     setupStartedAt: vaultSetupStartedAt(ctx.vault),
   };
-};
+});
+
+/** A failure logged, answered as a 500 with `message`. */
+const loggedFailure =
+  (log: string, message: string) =>
+  <A, E>(effect: Effect.Effect<A, E>) =>
+    effect.pipe(
+      Effect.catchCause((cause) =>
+        Effect.as(
+          Effect.logError(log, { error: causeMessage(cause) }),
+          failure(message)
+        )
+      )
+    );
 
 /** `serializeExport`. */
 export const serializeExport = (
@@ -84,9 +101,9 @@ export const ACCOUNT_V1_READS: V1Reads = {
     output: pageAnswer,
   }),
 
-  getBilling: async (ctx, call) => {
-    const enabled = await appBackedRead("billing:getBillingStatus")(ctx, call);
-    const subscription = await appBackedRead("billing:getSubscriptionStatus")(
+  getBilling: Effect.fn("v1.getBilling")(function* (ctx, call) {
+    const enabled = yield* appBackedRead("billing:getBillingStatus")(ctx, call);
+    const subscription = yield* appBackedRead("billing:getSubscriptionStatus")(
       ctx,
       call
     );
@@ -94,7 +111,7 @@ export const ACCOUNT_V1_READS: V1Reads = {
       enabled: (enabled.body as { enabled: boolean }).enabled,
       subscription: subscription.body,
     });
-  },
+  }),
 
   getEmailSaving: appBackedRead("inbound/settings:getMine", {
     output: (settings) =>
@@ -103,10 +120,10 @@ export const ACCOUNT_V1_READS: V1Reads = {
         : v1Json(404, { code: "NOT_FOUND", error: "No account" }),
   }),
 
-  getMe: async (ctx, call) => {
-    const { teakUserId } = ctx;
-    try {
-      const profile = teakUserId ? await profileFor(ctx, teakUserId) : null;
+  getMe: (ctx, call) =>
+    Effect.gen(function* () {
+      const { teakUserId } = ctx;
+      const profile = teakUserId ? yield* profileFor(ctx, teakUserId) : null;
       if (!profile) {
         return v1Json(401, {
           code: "UNAUTHORIZED",
@@ -120,31 +137,33 @@ export const ACCOUNT_V1_READS: V1Reads = {
       return v1Json(200, {
         data: { ...profile, settingsUrl: settingsUrl.toString() },
       });
-    } catch (error) {
-      log.error("[publicApi] user profile unavailable", {
-        error: error instanceof Error ? error.message : String(error),
-      });
-      return failure("Failed to load user profile");
-    }
-  },
+    }).pipe(
+      loggedFailure(
+        "[publicApi] user profile unavailable",
+        "Failed to load user profile"
+      )
+    ),
 
-  getLatestExport: async (ctx) => {
-    try {
+  getLatestExport: (ctx) =>
+    Effect.gen(function* () {
       const latest = readLatestExport(ctx);
-      const downloadUrl = latest.job?.downloadAvailable
-        ? await exportDownloadUrl(ctx, latest.job.id)
+      const job = latest.job;
+      const downloadUrl = job?.downloadAvailable
+        ? yield* Effect.tryPromise({
+            try: () => exportDownloadUrl(ctx, job.id),
+            catch: (error) => error,
+          })
         : null;
       return v1Json(200, {
-        job: latest.job ? serializeExport(latest.job, downloadUrl) : null,
+        job: job ? serializeExport(job, downloadUrl) : null,
         canStartNew: latest.canStartNew,
         nextAvailableAt:
           latest.quotaResetMs > 0 ? ctx.now + latest.quotaResetMs : null,
       });
-    } catch (error) {
-      log.error("[publicApi] latest export unavailable", {
-        error: error instanceof Error ? error.message : String(error),
-      });
-      return failure("Failed to load export");
-    }
-  },
+    }).pipe(
+      loggedFailure(
+        "[publicApi] latest export unavailable",
+        "Failed to load export"
+      )
+    ),
 };

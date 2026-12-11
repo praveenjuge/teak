@@ -15,6 +15,7 @@ import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { isCardHidden } from "@teak/shared/tags";
 import { cardAppUrl } from "@teak/shared/webRoutes";
 import { eq } from "drizzle-orm";
+import type { Effect } from "effect";
 import { reprocessCardForUser } from "../../../workflows/cardProcessing/vault/reprocess";
 import { type ApiCardSource, changeSourceFor } from "../../auth/v1Caller";
 import { accountStorageObjects } from "../../global/schema";
@@ -76,7 +77,9 @@ export interface V1WriteCall {
   url: string;
 }
 
-export type V1Write = (call: V1WriteCall) => Promise<V1Answer>;
+export type V1Write = (
+  call: V1WriteCall
+) => Promise<V1Answer> | Effect.Effect<V1Answer, unknown>;
 
 const notFound = () => new V1Error(404, "NOT_FOUND", "Card not found");
 const invalid = (message: string, code = "INVALID_INPUT") =>

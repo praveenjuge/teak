@@ -11,7 +11,7 @@ import type {
 } from "./context";
 import { APP_READS } from "./registry";
 import { sessionTeakUserId } from "./session";
-import { respond, runV1Read, v1Json } from "./v1/envelope";
+import { respond, v1Json, v1ReadAnswer } from "./v1/envelope";
 import { V1_READS } from "./v1/reads";
 
 // One read, inside the caller's vault (the UserVault Durable Object): the
@@ -80,13 +80,11 @@ export const readAnswer = Effect.fn("readAnswer")(function* (
     session: call.session,
     teakUserId: call.teakUserId,
   };
-  return yield* Effect.promise(() =>
-    runV1Read(read, ctx, {
-      params: call.params,
-      query: new URL(call.url).searchParams,
-      url: call.url,
-    })
-  );
+  return yield* v1ReadAnswer(read, ctx, {
+    params: call.params,
+    query: new URL(call.url).searchParams,
+    url: call.url,
+  });
 });
 
 /** `readAnswer` as a Promise. */

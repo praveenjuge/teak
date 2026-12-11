@@ -11,8 +11,9 @@ import { OAUTH_SURFACES } from "@teak/shared/oauthSurfaces";
 import { subscriptionStatusOf } from "@teak/shared/polarPlans";
 import { CONNECT_CONSENT_ID, WORKOS_CLIENT_ID } from "@teak/shared/workosIds";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { readSetting, settings } from "../../services/config";
+import { onGlobal } from "../../services/globalDatabase";
 import { listApiKeys } from "../global/apiKeys";
 import { inboundEmailSettings, workosConsents } from "../global/schema";
 import { type AppReads, appRead, paginationOpts } from "../reads/appApi";
@@ -23,13 +24,13 @@ import { vaultSetupStartedAt } from "../vault/setup";
 import {
   accountEnv,
   billingDisabled,
+  cardAllowance,
+  cardEntitlement,
+  currentSubscription,
+  ownerRow,
+  profileOf,
   readAccountLocale,
-  readCardAllowance,
-  readCardEntitlement,
-  readCurrentSubscription,
   readFreeCardAllowance,
-  readOwnerRow,
-  sessionProfile,
 } from "./profile";
 
 // The account's reads: sign-in and plan (`auth.ts`, `billing.ts`), language
@@ -75,16 +76,16 @@ const CONNECTION_NAMES: Record<string, string> = {
 /** Where a page of connections stopped: the last row's index key. */
 type ConsentPosition = [firstSeenAt: number, creationTime: number, id: string];
 
-const listConnections = async (
+const listConnections = Effect.fn("account.listConnections")(function* (
   ctx: ReadContext,
   { numItems, cursor }: { cursor: string | null; numItems: number }
-) => {
+) {
   const { session, teakUserId } = ctx;
   if (!(session && teakUserId)) {
-    throw new Error("WorkOS sign-in required");
+    return yield* Effect.fail(new Error("WorkOS sign-in required"));
   }
   if (!Number.isInteger(numItems) || numItems < 1 || numItems > 100) {
-    throw new Error("Invalid page size");
+    return yield* Effect.fail(new Error("Invalid page size"));
   }
   const labels = new Map(
     connectClients(ctx).map(([surface, clientId]) => [
@@ -98,24 +99,26 @@ const listConnections = async (
   }
   const rows = documentsFrom<ConsentDoc>(
     workosConsents,
-    await ctx.global
-      .select()
-      .from(workosConsents)
-      .where(
-        and(
-          eq(workosConsents.userId, teakUserId),
-          start
-            ? sql`(${workosConsents.firstSeenAt}, ${workosConsents.creationTime}, ${workosConsents.id}) < (${start[0]}, ${start[1]}, ${start[2]})`
-            : undefined
+    yield* onGlobal(ctx.global, (db) =>
+      db
+        .select()
+        .from(workosConsents)
+        .where(
+          and(
+            eq(workosConsents.userId, teakUserId),
+            start
+              ? sql`(${workosConsents.firstSeenAt}, ${workosConsents.creationTime}, ${workosConsents.id}) < (${start[0]}, ${start[1]}, ${start[2]})`
+              : undefined
+          )
         )
-      )
-      .orderBy(
-        desc(workosConsents.firstSeenAt),
-        desc(workosConsents.creationTime),
-        desc(workosConsents.id)
-      )
-      .limit(numItems)
-      .values()
+        .orderBy(
+          desc(workosConsents.firstSeenAt),
+          desc(workosConsents.creationTime),
+          desc(workosConsents.id)
+        )
+        .limit(numItems)
+        .values()
+    )
   );
   const page = rows
     .filter(
@@ -138,11 +141,14 @@ const listConnections = async (
   return last && rows.length >= numItems
     ? nextPage(page, [last.firstSeenAt, last._creationTime, last._id])
     : lastPage(page);
-};
+});
 
 /** `inbound/settings:getMine`, for a signed-in caller. */
-const inboundSettings = async (ctx: ReadContext, userId: string) => {
-  const owner = await readOwnerRow(ctx, userId);
+const inboundSettings = Effect.fn("account.inboundSettings")(function* (
+  ctx: ReadContext,
+  userId: string
+) {
+  const owner = yield* ownerRow(ctx, userId);
   if (
     !owner ||
     owner.deletedAt !== undefined ||
@@ -150,28 +156,32 @@ const inboundSettings = async (ctx: ReadContext, userId: string) => {
   ) {
     return null;
   }
-  const rows = await ctx.global
-    .select({
-      enabled: inboundEmailSettings.enabled,
-      lastReceivedAt: inboundEmailSettings.lastReceivedAt,
-    })
-    .from(inboundEmailSettings)
-    .where(eq(inboundEmailSettings.userId, userId))
-    .limit(2);
+  const rows = yield* onGlobal(ctx.global, (db) =>
+    db
+      .select({
+        enabled: inboundEmailSettings.enabled,
+        lastReceivedAt: inboundEmailSettings.lastReceivedAt,
+      })
+      .from(inboundEmailSettings)
+      .where(eq(inboundEmailSettings.userId, userId))
+      .limit(2)
+  );
   if (rows.length > 1) {
-    throw new Error("unique() query returned more than one result");
+    return yield* Effect.die(
+      new Error("unique() query returned more than one result")
+    );
   }
-  const [settings] = rows;
+  const [inbound] = rows;
   return {
     address: inboundSaveAddress(
       inboundEmailDomain(accountEnv(ctx).INBOUND_EMAIL_DOMAIN)
     ),
-    enabled: settings?.enabled === true,
-    lastReceivedAt: settings?.lastReceivedAt ?? null,
+    enabled: inbound?.enabled === true,
+    lastReceivedAt: inbound?.lastReceivedAt ?? null,
     sender: owner.email,
     senderVerified: owner.emailVerified === true,
   };
-};
+});
 
 /** How the apps sign in, which needs no sign-in (`auth:getAuthMode`). */
 export const authConfig = (ctx: Pick<ReadContext, "env">) => {
@@ -196,47 +206,59 @@ export const authConfig = (ctx: Pick<ReadContext, "env">) => {
 
 export const ACCOUNT_READS: AppReads = {
   // `apiKeys:listUserApiKeys`: the session owner's keys that aren't revoked.
-  "apiKeys:listUserApiKeys": appRead(Schema.Struct({}), (ctx) =>
-    ctx.teakUserId ? listApiKeys(ctx.global, ctx.teakUserId) : []
-  ),
+  "apiKeys:listUserApiKeys": appRead(Schema.Struct({}), (ctx) => {
+    const { teakUserId } = ctx;
+    return teakUserId
+      ? onGlobal(ctx.global, (db) => listApiKeys(db, teakUserId))
+      : Effect.succeed([]);
+  }),
   "auth:getAuthMode": appRead(Schema.Struct({}), (ctx) => authConfig(ctx)),
 
-  "auth:getAuthUser": appRead(Schema.Struct({}), (ctx) => sessionProfile(ctx)),
+  "auth:getAuthUser": appRead(Schema.Struct({}), (ctx) => profileOf(ctx)),
 
-  "auth:getCurrentUser": appRead(Schema.Struct({}), async (ctx) => {
-    const profile = await sessionProfile(ctx);
-    if (!profile) {
-      return null;
-    }
-    const { canCreateCard, cardCount, hasPremium } = await readCardAllowance(
-      ctx,
-      profile._id
-    );
-    return { ...profile, hasPremium, cardCount, canCreateCard };
-  }),
+  "auth:getCurrentUser": appRead(
+    Schema.Struct({}),
+    Effect.fn("account.currentUser")(function* (ctx) {
+      const profile = yield* profileOf(ctx);
+      if (!profile) {
+        return null;
+      }
+      const { canCreateCard, cardCount, hasPremium } = yield* cardAllowance(
+        ctx,
+        profile._id
+      );
+      return { ...profile, hasPremium, cardCount, canCreateCard };
+    })
+  ),
 
-  "auth:getCardCreationStatus": appRead(Schema.Struct({}), async (ctx) => {
-    const profile = await sessionProfile(ctx);
-    if (!profile) {
-      return null;
-    }
-    if (await readCardEntitlement(ctx, profile._id)) {
-      return { hasPremium: true, canCreateCard: true };
-    }
-    return {
-      hasPremium: false,
-      canCreateCard: readFreeCardAllowance(ctx).canCreateCard,
-    };
-  }),
+  "auth:getCardCreationStatus": appRead(
+    Schema.Struct({}),
+    Effect.fn("account.cardCreationStatus")(function* (ctx) {
+      const profile = yield* profileOf(ctx);
+      if (!profile) {
+        return null;
+      }
+      if (yield* cardEntitlement(ctx, profile._id)) {
+        return { hasPremium: true, canCreateCard: true };
+      }
+      return {
+        hasPremium: false,
+        canCreateCard: readFreeCardAllowance(ctx).canCreateCard,
+      };
+    })
+  ),
 
   "billing:getBillingStatus": appRead(Schema.Struct({}), (ctx) => ({
     enabled: !billingDisabled(ctx),
   })),
 
-  "billing:getSubscriptionStatus": appRead(Schema.Struct({}), async (ctx) =>
+  "billing:getSubscriptionStatus": appRead(Schema.Struct({}), (ctx) =>
     ctx.teakUserId && !billingDisabled(ctx)
-      ? subscriptionStatusOf(await readCurrentSubscription(ctx, ctx.teakUserId))
-      : null
+      ? Effect.map(
+          currentSubscription(ctx, ctx.teakUserId),
+          subscriptionStatusOf
+        )
+      : Effect.succeed(null)
   ),
 
   "settings/preferences:getPreferences": appRead(Schema.Struct({}), (ctx) =>
@@ -244,7 +266,7 @@ export const ACCOUNT_READS: AppReads = {
   ),
 
   "inbound/settings:getMine": appRead(Schema.Struct({}), (ctx) =>
-    ctx.teakUserId ? inboundSettings(ctx, ctx.teakUserId) : null
+    ctx.teakUserId ? inboundSettings(ctx, ctx.teakUserId) : Effect.succeed(null)
   ),
 
   "workosConsents:listConnections": appRead(

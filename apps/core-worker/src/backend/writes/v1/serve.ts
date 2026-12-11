@@ -1,4 +1,5 @@
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import { Effect } from "effect";
 import { EXPORT_V1_WRITES } from "../../../workflows/export/vault/app";
 import { ACCOUNT_V1_WRITES } from "../../account/v1Writes";
 import { CARD_HELPER_V1_WRITES } from "../../cards/v1/helperWrites";
@@ -17,8 +18,13 @@ import {
   HIGHLIGHT_V1_WRITES,
 } from "../../highlights/v1Writes";
 import { TRANSFER_V1_WRITES } from "../../jobs/v1Writes";
-import { ReadError, type ReadResponse } from "../../reads/appApi";
-import { gatewayHeaders, respond, V1Error } from "../../reads/v1/envelope";
+import { appOutcome, ReadError, type ReadResponse } from "../../reads/appApi";
+import {
+  gatewayHeaders,
+  respond,
+  type V1Answer,
+  V1Error,
+} from "../../reads/v1/envelope";
 import { TAG_V1_FAILURE_MESSAGES, TAG_V1_WRITES } from "../../tags/v1Writes";
 import {
   UPLOAD_V1_FAILURE_MESSAGES,
@@ -65,7 +71,10 @@ const rateLimitHeaders = (retryAt?: number, limit?: number) => {
   };
 };
 
-const failure = (error: unknown, fallbackMessage: string): ReadResponse => {
+const failure = (
+  error: unknown,
+  fallbackMessage: string
+): ReadResponse | Effect.Effect<ReadResponse> => {
   if (error instanceof V1Error) {
     return respond({
       status: error.status,
@@ -102,13 +111,15 @@ const failure = (error: unknown, fallbackMessage: string): ReadResponse => {
       body: { code, error: message },
     });
   }
-  console.error("[publicApi] operation failed", {
-    error: error instanceof Error ? error.message : String(error),
-  });
-  return respond({
-    status: 500,
-    body: { code: "INTERNAL_ERROR", error: fallbackMessage },
-  });
+  return Effect.as(
+    Effect.logError("[publicApi] operation failed", {
+      error: error instanceof Error ? error.message : String(error),
+    }),
+    respond({
+      status: 500,
+      body: { code: "INTERNAL_ERROR", error: fallbackMessage },
+    })
+  );
 };
 
 const V1_WRITES = new Map(
@@ -138,22 +149,33 @@ export const servesV1Write = (operationId: PublicApiOperationId) =>
   V1_WRITES.has(operationId);
 
 /** Runs one `/v1` write and answers it as the public API does. */
-export const runV1Write = async (
+export const v1WriteAnswer = Effect.fn("v1WriteAnswer")(function* (
   operationId: PublicApiOperationId,
   call: V1WriteCall
-): Promise<ReadResponse> => {
+) {
   const handler = V1_WRITES.get(operationId);
   if (!handler) {
-    throw new Error(`the backend has no write ${operationId}`);
+    return yield* Effect.die(
+      new Error(`the backend has no write ${operationId}`)
+    );
   }
   const fallback = FAILURE_MESSAGES[operationId] ?? "The request failed";
-  try {
-    const answer = await handler(call);
-    if (answer.status === 204) {
-      return { status: 204, body: "", headers: gatewayHeaders() };
-    }
-    return respond(answer);
-  } catch (error) {
-    return failure(error, fallback);
-  }
-};
+  return yield* appOutcome(() => handler(call)).pipe(
+    Effect.map((outcome): ReadResponse => {
+      const answer = outcome as V1Answer;
+      return answer.status === 204
+        ? { status: 204, body: "", headers: gatewayHeaders() }
+        : respond(answer);
+    }),
+    Effect.catch((error) => {
+      const answer = failure(error, fallback);
+      return Effect.isEffect(answer) ? answer : Effect.succeed(answer);
+    })
+  );
+});
+
+/** `v1WriteAnswer` as a Promise. */
+export const runV1Write = (
+  operationId: PublicApiOperationId,
+  call: V1WriteCall
+): Promise<ReadResponse> => Effect.runPromise(v1WriteAnswer(operationId, call));

@@ -8,6 +8,7 @@ import {
 } from "@teak/shared/wireValue";
 import { Cause, Effect, Exit, Option, Schema, type SchemaIssue } from "effect";
 import { log } from "../../services/logging";
+import { thrownBy } from "../background/causeMessage";
 import type { ReadContext } from "./context";
 
 // The app API's envelope in the backend: `POST /app/<module>/<name>` with the
@@ -297,6 +298,25 @@ export const appAttempt = <A>(run: () => A | PromiseLike<A>) =>
     catch: (error): unknown => error,
   });
 
+/**
+ * An app function's handler run as an Effect, whether it answers a value, a
+ * Promise or a program: its result, or what it failed with or threw. A
+ * tagged error that only wraps what a binding or client threw
+ * (`GlobalDatabaseFailed`, ...) stands for that.
+ */
+export const appOutcome = (
+  run: () => unknown
+): Effect.Effect<unknown, unknown> =>
+  Effect.suspend(() => {
+    const outcome = run();
+    return Effect.isEffect(outcome)
+      ? (outcome as Effect.Effect<unknown, unknown>)
+      : appAttempt(() => outcome);
+  }).pipe(
+    Effect.mapError((error) => thrownBy(Cause.fail(error))),
+    Effect.catchDefect((defect) => Effect.fail(defect))
+  );
+
 /** One app read on its request body, answered as the app API answers. */
 export const appReadAnswer = Effect.fn("appReadAnswer")(function* (
   read: AppRead,
@@ -307,7 +327,7 @@ export const appReadAnswer = Effect.fn("appReadAnswer")(function* (
   if ("answer" in parsed) {
     return parsed.answer;
   }
-  return yield* appAttempt(() => read.run(ctx, parsed.args)).pipe(
+  return yield* appOutcome(() => read.run(ctx, parsed.args)).pipe(
     Effect.map((result) =>
       appAnswer(200, toWireJson((result ?? null) as Value))
     ),

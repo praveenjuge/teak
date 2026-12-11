@@ -12,7 +12,7 @@ import type { ReadEnv, SessionCaller } from "../reads/context";
 import { gatewayHeaders, respond } from "../reads/v1/envelope";
 import { accountContext, appWriteAnswer } from "./app";
 import type { WriteStores } from "./run";
-import { runV1Write } from "./v1/serve";
+import { v1WriteAnswer } from "./v1/serve";
 
 // One write, inside the caller's vault (the UserVault Durable Object): an app
 // mutation or a `/v1` write, run in the vault's own transaction
@@ -114,24 +114,22 @@ export const writeAnswer = Effect.fn("writeAnswer")(function* (
     now,
     teakUserId: call.teakUserId,
   };
-  return yield* Effect.promise(() =>
-    runV1Write(call.operationId, {
-      body,
-      cardSource: call.cardSource,
-      idempotencyKey: call.idempotencyKey,
-      params: call.params,
-      prepare,
-      query: new URL(call.url).searchParams,
-      read: {
-        ...prepare,
-        requestUrl: call.url,
-        session: call.session,
-        vault: stores.vault,
-      },
-      stores,
-      url: call.url,
-    })
-  );
+  return yield* v1WriteAnswer(call.operationId, {
+    body,
+    cardSource: call.cardSource,
+    idempotencyKey: call.idempotencyKey,
+    params: call.params,
+    prepare,
+    query: new URL(call.url).searchParams,
+    read: {
+      ...prepare,
+      requestUrl: call.url,
+      session: call.session,
+      vault: stores.vault,
+    },
+    stores,
+    url: call.url,
+  });
 });
 
 /** `writeAnswer` as a Promise. */

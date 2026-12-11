@@ -2,16 +2,11 @@ import { decodeRequest } from "@teak/api/issues";
 import { decodeV1Query } from "@teak/api/requestCheck";
 import type { AppApiFunctionName } from "@teak/shared/appApiContract";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
-import type { Schema } from "effect";
+import { Effect, type Schema } from "effect";
+import { appOutcome } from "../appApi";
 import type { ReadContext } from "../context";
 import { APP_READS } from "../registry";
-import {
-  type V1Answer,
-  type V1Call,
-  V1Error,
-  type V1Read,
-  v1Json,
-} from "./envelope";
+import { type V1Answer, type V1Call, V1Error, v1Json } from "./envelope";
 
 // `/v1` operations answered by the same handler as an app function: one
 // implementation, two routes. The app API keeps its old shapes for the
@@ -76,15 +71,17 @@ export const appBackedRead =
   (
     fn: AppApiFunctionName,
     { input = () => ({}), output = ok }: AppBacked<V1Call> = {}
-  ): V1Read =>
-  async (ctx: ReadContext, call: V1Call) => {
-    const read = APP_READS[fn];
-    if (!read) {
-      throw new Error(`the backend has no read ${fn}`);
-    }
-    const args = decodeInput(read.args, input(call));
-    return output(publicShape(await read.run(ctx, args)), call);
-  };
+  ) =>
+  (ctx: ReadContext, call: V1Call): Effect.Effect<V1Answer, unknown> =>
+    Effect.gen(function* () {
+      const read = APP_READS[fn];
+      if (!read) {
+        return yield* Effect.die(new Error(`the backend has no read ${fn}`));
+      }
+      const args = decodeInput(read.args, input(call));
+      const result = yield* appOutcome(() => read.run(ctx, args));
+      return output(publicShape(result), call);
+    }).pipe(Effect.withSpan("appBackedRead", { attributes: { fn } }));
 
 /**
  * The query as the operation's `@teak/api` schema decodes it, or the API's

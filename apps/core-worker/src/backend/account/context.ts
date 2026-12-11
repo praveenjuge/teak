@@ -1,9 +1,8 @@
 import type { AppApiFunctionName } from "@teak/shared/appApiContract";
-import { Cause, Effect } from "effect";
+import { Effect } from "effect";
 import type { GlobalDatabaseFailed } from "../../services/globalDatabase";
-import { thrownBy } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
-import type { AppArgs, ReadError } from "../reads/appApi";
+import { type AppArgs, appOutcome, type ReadError } from "../reads/appApi";
 import type {
   GlobalDb,
   ReadContext,
@@ -86,18 +85,7 @@ export const accountWriteRun = <A>(
   write: AccountWrite<A>,
   ctx: AccountContext,
   args: A
-): Effect.Effect<unknown, unknown> =>
-  Effect.suspend(() => {
-    const outcome = write.run(ctx, args);
-    return Effect.isEffect(outcome)
-      ? outcome
-      : Effect.tryPromise({ try: () => outcome, catch: (error) => error });
-  }).pipe(
-    // A tagged error that only wraps what a binding or client threw
-    // (`GlobalDatabaseFailed`, `PolarCallFailed`) stands for that.
-    Effect.mapError((error) => thrownBy(Cause.fail(error))),
-    Effect.catchDefect((defect) => Effect.fail(defect))
-  );
+): Effect.Effect<unknown, unknown> => appOutcome(() => write.run(ctx, args));
 
 export type AccountWrites = Partial<Record<AppApiFunctionName, AccountWrite>>;
 

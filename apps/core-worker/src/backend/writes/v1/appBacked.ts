@@ -2,7 +2,7 @@ import type { AppApiFunctionName } from "@teak/shared/appApiContract";
 import { Effect } from "effect";
 import { ACCOUNT_WRITES } from "../../account/appWrites";
 import { accountWriteRun } from "../../account/context";
-import type { V1Write, V1WriteCall } from "../../cards/v1/writes";
+import type { V1WriteCall } from "../../cards/v1/writes";
 import {
   type AppBacked,
   decodeInput,
@@ -10,7 +10,7 @@ import {
 } from "../../reads/v1/appBacked";
 import { type V1Answer, v1Json } from "../../reads/v1/envelope";
 import { accountContext, appWriteFor } from "../app";
-import { runWrite } from "../run";
+import { vaultWrite } from "../run";
 
 // `/v1` writes answered by the same handler as an app function
 // (src/backend/reads/v1/appBacked.ts): a vault write runs in the caller's vault
@@ -24,33 +24,30 @@ export const appBackedWrite =
   (
     fn: AppApiFunctionName,
     { input = () => ({}), output = ok }: AppBacked<V1WriteCall> = {}
-  ): V1Write =>
-  async (call) => {
-    const account = ACCOUNT_WRITES[fn];
-    if (account) {
-      const args = decodeInput(account.args, input(call));
-      const ctx = accountContext(call.stores, {
-        ...call.prepare,
-        requestUrl: call.url,
-        session: call.read.session,
-      });
-      return output(
-        publicShape(
-          await Effect.runPromise(accountWriteRun(account, ctx, args))
-        ),
-        call
+  ) =>
+  (call: V1WriteCall): Effect.Effect<V1Answer, unknown> =>
+    Effect.gen(function* () {
+      const account = ACCOUNT_WRITES[fn];
+      if (account) {
+        const args = decodeInput(account.args, input(call));
+        const ctx = accountContext(call.stores, {
+          ...call.prepare,
+          requestUrl: call.url,
+          session: call.read.session,
+        });
+        const result = yield* accountWriteRun(account, ctx, args);
+        return output(publicShape(result), call);
+      }
+      const write = appWriteFor(fn);
+      if (!write) {
+        return yield* Effect.die(new Error(`the backend has no write ${fn}`));
+      }
+      const args = decodeInput(write.args, input(call));
+      const result = yield* vaultWrite(call.stores, call.prepare, (ctx) =>
+        write.run(ctx, args)
       );
-    }
-    const write = appWriteFor(fn);
-    if (!write) {
-      throw new Error(`the backend has no write ${fn}`);
-    }
-    const args = decodeInput(write.args, input(call));
-    const result = await runWrite(call.stores, call.prepare, (ctx) =>
-      write.run(ctx, args)
-    );
-    return output(publicShape(result), call);
-  };
+      return output(publicShape(result), call);
+    }).pipe(Effect.withSpan("appBackedWrite", { attributes: { fn } }));
 
 /** The JSON body as an object, for spreading into a handler's arguments. */
 export const bodyObject = (call: V1WriteCall): Record<string, unknown> =>

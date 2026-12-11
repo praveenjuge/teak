@@ -5,6 +5,7 @@ import {
   UpdateMeRequest,
 } from "@teak/api/schemas/account";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import { Effect } from "effect";
 import type { V1Write, V1WriteCall } from "../cards/v1/writes";
 import {
   appBackedRead,
@@ -72,12 +73,12 @@ export const ACCOUNT_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> =
     createBillingPortal: appBackedWrite("billing:createCustomerPortal", {
       output: (url) => v1Json(200, { url }),
     }),
-    setEmailSaving: async (call) => {
+    setEmailSaving: Effect.fn("v1.setEmailSaving")(function* (call) {
       const { enabled } = decodeInput(SetEmailSavingRequest, call.body);
-      await appBackedWrite(
+      yield* appBackedWrite(
         enabled ? "inbound/settings:enable" : "inbound/settings:disable"
       )(call);
       // The settings as they now are.
-      return await appBackedRead("inbound/settings:getMine")(call.read, call);
-    },
+      return yield* appBackedRead("inbound/settings:getMine")(call.read, call);
+    }),
   };

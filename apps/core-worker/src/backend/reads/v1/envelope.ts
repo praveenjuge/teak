@@ -1,7 +1,9 @@
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
+import { Effect } from "effect";
 import {
   APP_ERROR_STATUS,
+  appOutcome,
   InvalidCursorError,
   ReadError,
   type ReadResponse,
@@ -32,7 +34,7 @@ export interface V1Answer {
 export type V1Read = (
   ctx: ReadContext,
   call: V1Call
-) => Promise<V1Answer> | V1Answer;
+) => Promise<V1Answer> | V1Answer | Effect.Effect<V1Answer, unknown>;
 
 export type V1Reads = Partial<Record<PublicApiOperationId, V1Read>>;
 
@@ -79,48 +81,67 @@ export const respond = (answer: V1Answer): ReadResponse => ({
   ],
 });
 
-/** Runs one `/v1` read and answers it as the public API does. */
-export const runV1Read = async (
-  read: V1Read,
-  ctx: ReadContext,
-  call: V1Call
-): Promise<ReadResponse> => {
-  try {
-    return respond(await read(ctx, call));
-  } catch (error) {
-    if (error instanceof V1Error) {
-      return respond(
+/** A `/v1` read's failure as the public API answers it. */
+const v1ReadFailure = (error: unknown): Effect.Effect<ReadResponse> => {
+  if (error instanceof V1Error) {
+    return Effect.succeed(
+      respond(
         v1Json(error.status, {
           code: error.code,
           error: error.message,
           ...error.extras,
         })
-      );
-    }
-    if (error instanceof ReadError) {
-      // An AppError: its code and the status `APP_ERROR_STATUS` gives it.
-      const data = (error.data ?? {}) as { code?: unknown };
-      const code = typeof data.code === "string" ? data.code : "BAD_REQUEST";
-      return respond(
+      )
+    );
+  }
+  if (error instanceof ReadError) {
+    // An AppError: its code and the status `APP_ERROR_STATUS` gives it.
+    const data = (error.data ?? {}) as { code?: unknown };
+    const code = typeof data.code === "string" ? data.code : "BAD_REQUEST";
+    return Effect.succeed(
+      respond(
         v1Json(APP_ERROR_STATUS.get(code) ?? 400, {
           code,
           error: error.message,
         })
-      );
-    }
-    if (error instanceof InvalidCursorError) {
-      return respond(
+      )
+    );
+  }
+  if (error instanceof InvalidCursorError) {
+    return Effect.succeed(
+      respond(
         v1Json(400, {
           code: "INVALID_INPUT",
           error: "Query parameter `cursor` is invalid",
         })
-      );
-    }
-    console.error("[publicApi] operation failed", {
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return respond(
-      v1Json(500, { code: "INTERNAL_ERROR", error: "The request failed" })
+      )
     );
   }
+  return Effect.as(
+    Effect.logError("[publicApi] operation failed", {
+      error: error instanceof Error ? error.message : String(error),
+    }),
+    respond(
+      v1Json(500, { code: "INTERNAL_ERROR", error: "The request failed" })
+    )
+  );
 };
+
+/** Runs one `/v1` read and answers it as the public API does. */
+export const v1ReadAnswer = Effect.fn("v1ReadAnswer")(function* (
+  read: V1Read,
+  ctx: ReadContext,
+  call: V1Call
+) {
+  return yield* appOutcome(() => read(ctx, call)).pipe(
+    Effect.map((answer) => respond(answer as V1Answer)),
+    Effect.catch(v1ReadFailure)
+  );
+});
+
+/** `v1ReadAnswer` as a Promise. */
+export const runV1Read = (
+  read: V1Read,
+  ctx: ReadContext,
+  call: V1Call
+): Promise<ReadResponse> => Effect.runPromise(v1ReadAnswer(read, ctx, call));
