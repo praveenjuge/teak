@@ -31,6 +31,7 @@ export interface FirstLoadQuery {
 
 export interface FirstLoadContext {
   folders?: readonly Pick<FolderSummary, "id" | "kind">[];
+  server?: boolean;
 }
 
 /** Whether a first query reads pages, so it's prefetched as one. */
@@ -39,9 +40,15 @@ export const readsPages = (query: FirstLoadQuery): boolean =>
 
 export function firstLoadQueries(
   url: Pick<URL, "pathname" | "searchParams">,
-  { folders }: FirstLoadContext = {}
+  { folders, server }: FirstLoadContext = {}
 ): FirstLoadQuery[] {
-  const queries: FirstLoadQuery[] = [accountQueries.me(), folderQueries.list()];
+  const libraryView = libraryViewForPath(url.pathname);
+  const renderLibrary = server && libraryView !== null;
+  const queries: FirstLoadQuery[] = [accountQueries.me()];
+  // A library view can paint its grid before the sidebar has its folders.
+  if (!renderLibrary) {
+    queries.push(folderQueries.list());
+  }
   if (url.pathname === TAGS_PATH) {
     queries.push(tagQueries.summary());
     return queries;
@@ -64,11 +71,13 @@ export function firstLoadQueries(
     return queries;
   }
   const folderId = folderIdForPath(url.pathname);
-  const view = folderId ? "all" : libraryViewForPath(url.pathname);
+  const view = folderId ? "all" : libraryView;
   if (!view) {
     return queries;
   }
-  queries.push(cardQueries.vaultSetup());
+  if (!renderLibrary || view === "all") {
+    queries.push(cardQueries.vaultSetup());
+  }
   if (folderId) {
     queries.push(folderQueries.folder({ folderId }));
   }

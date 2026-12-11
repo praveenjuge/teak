@@ -41,8 +41,11 @@ export const prefetchPageQueries = (
   url: Pick<URL, "pathname" | "searchParams">
 ): Effect.Effect<void> =>
   Effect.gen(function* () {
+    const server = isServer();
     const folders = client.getQueryData(folderQueries.list().queryKey)?.items;
-    const started = firstLoadQueries(url, { folders }).map(prefetch(client));
+    const started = firstLoadQueries(url, { folders, server }).map(
+      prefetch(client)
+    );
     if (!folderIdForPath(url.pathname) || folders) {
       return yield* all(started);
     }
@@ -54,7 +57,11 @@ export const prefetchPageQueries = (
       // The queries already started are fresh, so prefetching them again is
       // a no-op.
       Effect.flatMap((loaded) =>
-        all(firstLoadQueries(url, { folders: loaded }).map(prefetch(client)))
+        all(
+          firstLoadQueries(url, { folders: loaded, server }).map(
+            prefetch(client)
+          )
+        )
       )
     );
     yield* all([...started, forFolder]);

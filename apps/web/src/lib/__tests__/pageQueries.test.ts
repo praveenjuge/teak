@@ -1,8 +1,14 @@
 import { afterEach, expect, test } from "bun:test";
+import { Effect } from "effect";
 import { setWorkerTransport } from "../appApi";
 import { makeAppStore } from "../appQueryClient";
-import { FIRST_LOAD_BUDGET_MS, loadPageQueries } from "../pageQueries";
+import {
+  FIRST_LOAD_BUDGET_MS,
+  loadPageQueries,
+  pageQueriesLoad,
+} from "../pageQueries";
 import { accountQueries } from "../queries/account";
+import { folderQueries } from "../queries/folders";
 
 // No DOM here: the loader runs as it does in the Worker's server render.
 
@@ -14,6 +20,55 @@ afterEach(() => {
 });
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+test("the library server render leaves sidebar folders for the browser", () => {
+  process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
+  setWorkerTransport({
+    token: () => Promise.resolve("session-token"),
+    fetch: (request) => {
+      const path = new URL(request.url).pathname;
+      if (path.endsWith("/me")) {
+        return Promise.resolve(
+          Response.json({
+            data: { id: "user_1", email: "user@example.org", locale: "en" },
+          })
+        );
+      }
+      if (path.endsWith("/vault-setup")) {
+        return Promise.resolve(
+          Response.json({ status: "ready", startedAt: null })
+        );
+      }
+      return Promise.resolve(
+        Response.json({
+          items: [],
+          pageInfo: { hasMore: false, nextCursor: null },
+        })
+      );
+    },
+  });
+  const store = makeAppStore();
+
+  return Effect.runPromise(
+    pageQueriesLoad(store, { pathname: "/", searchStr: "" }).pipe(
+      Effect.tap(() =>
+        Effect.sync(() => {
+          expect(
+            store.getQueryData(accountQueries.me().queryKey)
+          ).toBeDefined();
+          expect(
+            store.getQueryState(folderQueries.list().queryKey)
+          ).toBeUndefined();
+          expect(
+            store.getQueriesData({
+              queryKey: ["app", "listLibraryCards"],
+            })[0]?.[1]
+          ).toBeDefined();
+        })
+      )
+    )
+  );
+});
 
 test("a read that answers after the server's budget never reaches the page's cache", async () => {
   const LATE_MS = FIRST_LOAD_BUDGET_MS + 100;
