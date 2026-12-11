@@ -29,6 +29,7 @@ export const accountQueries = {
       noAccountYet
     ),
     select: selectMe,
+    staleTimeMs: 5000,
   }),
   billing: (input: Record<string, never> | SkipToken = {}) =>
     v1Query("getBilling", input === skipToken ? skipToken : {}),

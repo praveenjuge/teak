@@ -8,6 +8,7 @@ import {
   pageQueriesLoad,
 } from "../pageQueries";
 import { accountQueries } from "../queries/account";
+import { cardQueries } from "../queries/cards";
 import { folderQueries } from "../queries/folders";
 
 // No DOM here: the loader runs as it does in the Worker's server render.
@@ -21,7 +22,7 @@ afterEach(() => {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-test("the library server render leaves sidebar folders for the browser", () => {
+test("the library server fetches cards and profile without sidebar or setup reads", () => {
   process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
   setWorkerTransport({
     token: () => Promise.resolve("session-token"),
@@ -30,7 +31,12 @@ test("the library server render leaves sidebar folders for the browser", () => {
       if (path.endsWith("/me")) {
         return Promise.resolve(
           Response.json({
-            data: { id: "user_1", email: "user@example.org", locale: "en" },
+            data: {
+              id: "user_1",
+              email: "user@example.org",
+              locale: "en",
+              setupStartedAt: null,
+            },
           })
         );
       }
@@ -58,6 +64,9 @@ test("the library server render leaves sidebar folders for the browser", () => {
           ).toBeDefined();
           expect(
             store.getQueryState(folderQueries.list().queryKey)
+          ).toBeUndefined();
+          expect(
+            store.getQueryState(cardQueries.vaultSetup().queryKey)
           ).toBeUndefined();
           expect(
             store.getQueriesData({

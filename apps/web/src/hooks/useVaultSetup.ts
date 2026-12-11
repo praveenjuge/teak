@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { useState } from "react";
-import { useQuery } from "@/lib/appStore";
+import { skipToken, useQuery } from "@/lib/appStore";
+import { accountQueries } from "@/lib/queries/account";
 import { cardQueries } from "@/lib/queries/cards";
 import { useScoped } from "@/lib/scoped";
 import { useNow } from "./useNow";
@@ -28,7 +29,17 @@ export const vaultSetupState = (
 };
 
 export function useVaultSetup(): VaultSetupState {
-  const setup = useQuery(cardQueries.vaultSetup()).data;
+  const profile = useQuery(accountQueries.me()).data;
+  const startedAt = profile?.setupStartedAt;
+  const polled = useQuery(
+    cardQueries.vaultSetup(startedAt === null ? skipToken : {})
+  ).data;
+  let setup = polled;
+  if (startedAt === null) {
+    setup = null;
+  } else if (polled === undefined && startedAt !== undefined) {
+    setup = { startedAt };
+  }
   const [shownAt, setShownAt] = useState<number | null>(null);
   const now = useNow({
     until: [
