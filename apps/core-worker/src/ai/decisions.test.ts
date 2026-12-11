@@ -23,6 +23,24 @@ interface Call {
   model: string;
 }
 
+/**
+ * A Clef answer as Workers AI gives it: `model`, `answers` and `usage` are
+ * all required (Cloudflare's output schema), and a score carries its legend.
+ */
+export const clefAnswer = (
+  answers: Record<string, Record<string, unknown>>,
+  usage = { input_tokens: 10, output_tokens: 0 }
+) => ({
+  model: "clef",
+  answers: Object.fromEntries(
+    Object.entries(answers).map(([id, answer]) => [
+      id,
+      answer.type === "score" ? { legend: {}, ...answer } : answer,
+    ])
+  ),
+  usage,
+});
+
 const fakeEnv = (
   reply: (args: Record<string, unknown>) => unknown,
   calls: Call[] = []
@@ -58,8 +76,8 @@ describe("relevance", () => {
 
   test("scores each card from Clef's answers", async () => {
     const result = await scoreRelevance(
-      fakeEnv(() => ({
-        answers: {
+      fakeEnv(() =>
+        clefAnswer({
           "card.0": {
             type: "score",
             score: 3,
@@ -72,8 +90,8 @@ describe("relevance", () => {
             confidence: 0.9,
             probabilities: {},
           },
-        },
-      })),
+        })
+      ),
       { query: "soup", cards }
     );
     expect(result.scores).toEqual([
@@ -95,13 +113,13 @@ describe("decision failures", () => {
     expect(error).toMatchObject({ _tag: "OpFailure", code: "ai_capacity" });
   });
 
-  test("a reply with no answers throws malformed_clef_response, as before", async () => {
+  test("a reply that isn't a Clef answer is an invalid response", async () => {
     await expect(
       decideCardType(
         fakeEnv(() => ({})),
         params
       )
-    ).rejects.toThrow("malformed_clef_response");
+    ).rejects.toThrow("Invalid response");
   });
 
   test("Workers AI's own rejection is thrown as it was", async () => {
@@ -162,16 +180,16 @@ describe("decision failures", () => {
       AI: {
         run: (_model: string, _args: unknown, opts: unknown) => {
           options.push(opts);
-          return Promise.resolve({
-            answers: {
+          return Promise.resolve(
+            clefAnswer({
               type: {
                 type: "choice",
                 choice: "text",
                 confidence: 0.9,
                 probabilities: { text: 0.9 },
               },
-            },
-          });
+            })
+          );
         },
       },
       AI_GATEWAY_ID: "teak-files",

@@ -25,7 +25,8 @@ import { InvalidOpInput, OpFailure } from "../opFailure";
 import type { FilesOpsEnv } from "../ops";
 import { retrying } from "../retry";
 import { VectorIndexes } from "../services/vectorIndexes";
-import { AiCallFailed, aiCall, runAi } from "./aiEffect";
+import { AiCallFailed, aiFailure, runAi } from "./aiEffect";
+import { embedMany } from "./models";
 import type { WorkersAi } from "./workersAi";
 
 /** Vectorize failed a read or write; the op answers INTERNAL with `cause`. */
@@ -243,24 +244,15 @@ const embed = (
     if (!env.AI) {
       return yield* new AiCallFailed({ cause: new Error("ai_unavailable") });
     }
-    const response = yield* aiCall({
-      capacityRetries: 0,
-      functionId: "teak.ai.embedding",
-      input: { input: texts },
-      model: CARD_EMBEDDING_MODEL,
-    });
-    const data = (response as { data?: unknown } | null)?.data;
-    const vectors = Array.isArray(data)
-      ? data.map((item) => (item as { embedding?: unknown } | null)?.embedding)
-      : [];
+    const { embeddings } = yield* embedMany(
+      CARD_EMBEDDING_MODEL,
+      { capacityRetries: 0, functionId: "teak.ai.embedding" },
+      texts
+    ).pipe(Effect.mapError((error) => aiFailure(error)));
+    const vectors = embeddings.map((embedding) => embedding.vector);
     if (
       vectors.length !== texts.length ||
-      !vectors.every(
-        (vector) =>
-          Array.isArray(vector) &&
-          vector.length === CARD_EMBEDDING_DIMENSIONS &&
-          vector.every((value) => typeof value === "number")
-      )
+      !vectors.every((vector) => vector.length === CARD_EMBEDDING_DIMENSIONS)
     ) {
       return yield* new AiCallFailed({
         cause: new Error("embedding_output_invalid"),

@@ -16,6 +16,7 @@
   "dependencies": {
     "@cf-wasm/photon": "catalog:",
     "@cloudflare/puppeteer": "2.0.1",
+    "@effect/ai-cloudflare": "4.2.1",
     "@mozilla/readability": "^0.6.0",
     "@polar-sh/sdk": "catalog:",
     "@resvg/resvg-wasm": "catalog:",

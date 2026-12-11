@@ -1,3 +1,4 @@
+import { CloudflareClient } from "@effect/ai-cloudflare/CloudflareClient";
 import {
   VISUAL_STYLE_TAXONOMY,
   type VisualStyle,
@@ -29,8 +30,9 @@ import { loadImageForAi } from "../images/imageMetadata";
 import type { CoreEnv as Env } from "../index";
 import { InvalidOpInput, OpFailure } from "../opFailure";
 import type { FilesOpsEnv } from "../ops";
-import { AiCallFailed, aiCall, runAi } from "./aiEffect";
+import { AiCallFailed, aiFailure, runAi } from "./aiEffect";
 import { isAiPaused } from "./aiGate";
+import { WorkersAiCloudflareClient, withWorkersAiCall } from "./models";
 import type { WorkersAi } from "./workersAi";
 
 /** What a decision fails with: the op's own failure or a failed AI call. */
@@ -262,11 +264,15 @@ export const clef = (request: ClefRequest): Decision<ClefReply> =>
     if (questionCount === 0 || questionCount > MAX_DECISION_QUESTIONS) {
       return yield* new InvalidOpInput("invalid_clef_question_count");
     }
-    const response = yield* aiCall({
-      functionId: "teak.ai.decision",
-      input: { ...request },
-      model: CLEF_MODEL_IDS[request.model],
-    });
+    const response = yield* CloudflareClient.use((client) =>
+      client.createDecisions(
+        request as unknown as Parameters<typeof client.createDecisions>[0]
+      )
+    ).pipe(
+      withWorkersAiCall({ functionId: "teak.ai.decision" }),
+      Effect.provide(WorkersAiCloudflareClient.layer),
+      Effect.mapError((error) => aiFailure(error))
+    );
     return yield* Effect.try({
       try: () => parseClefReply(request, response),
       catch: (error) =>

@@ -239,6 +239,7 @@ describe("card type review by Clef", () => {
             (option) => option !== choice
           );
           return Promise.resolve({
+            model: "clef-flash",
             answers: {
               type: {
                 type: "choice",

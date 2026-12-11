@@ -1,4 +1,5 @@
 import { Data, Effect } from "effect";
+import type { Response } from "effect/ai";
 import { errorMessage } from "../errors";
 import { InvalidOpInput, OpFailure } from "../opFailure";
 import type { FilesOpsEnv } from "../ops";
@@ -15,7 +16,9 @@ import {
   validationRetryPrompt,
 } from "../protocol";
 import { runObserved } from "../services/observability";
-import { workersAi, workersAiThrown } from "./workersAi";
+import { currentAiUsageContext } from "./aiUsage";
+import { generateText, hasText, workersAiFailureOf } from "./models";
+import { WorkersAi, workersAiThrown } from "./workersAi";
 
 /** Provider errors can echo the request, so this one carries none of theirs. */
 export class WorkersAiProviderFailed extends Data.TaggedError(
@@ -35,45 +38,18 @@ const invalidOutput = (aiFacts: FilesAiGenerationFacts): OpFailure =>
 const VALIDATION_ERROR =
   /failed to validate json|failed_generation|no (?:object|output) generated|response did not match schema|type validation failed/iu;
 
-const responseText = (response: unknown): string | null => {
-  if (typeof response === "string") {
-    return response;
-  }
-  if (!response || typeof response !== "object") {
-    return null;
-  }
-  const value = response as {
-    response?: unknown;
-    choices?: Array<{ message?: { content?: unknown } }>;
-  };
-  const content = value.choices?.[0]?.message?.content ?? value.response;
-  return typeof content === "string" ? content : null;
-};
-
-const addUsage = (facts: FilesAiGenerationFacts, response: unknown): void => {
-  if (!(response && typeof response === "object" && "usage" in response)) {
-    return;
-  }
-  const usage = (
-    response as {
-      usage?: { prompt_tokens?: unknown; completion_tokens?: unknown };
-    }
-  ).usage;
-  if (!usage || typeof usage !== "object") {
-    return;
-  }
-  for (const [source, destination] of [
-    ["prompt_tokens", "inputTokens"],
-    ["completion_tokens", "outputTokens"],
+/** The answer's token counts, added to the op's AI facts. */
+const addUsage = (
+  facts: FilesAiGenerationFacts,
+  usage: Response.Usage
+): void => {
+  for (const [count, destination] of [
+    [usage.inputTokens.total, "inputTokens"],
+    [usage.outputTokens.total, "outputTokens"],
   ] as const) {
-    const value = usage[source];
-    if (
-      typeof value === "number" &&
-      Number.isSafeInteger(value) &&
-      value >= 0
-    ) {
+    if (count !== undefined) {
       facts.usage ??= {};
-      facts.usage[destination] = (facts.usage[destination] ?? 0) + value;
+      facts.usage[destination] = (facts.usage[destination] ?? 0) + count;
     }
   }
 };
@@ -94,8 +70,10 @@ export const generateTextMetadata = (
 ): Effect.Effect<
   FilesTextMetadataOpResult,
   OpFailure | WorkersAiProviderFailed
-> =>
-  Effect.gen(function* () {
+> => {
+  // Read now, in the caller's `runWithAiUsage`, before the fiber runs.
+  const usage = currentAiUsageContext();
+  return Effect.gen(function* () {
     const prompt = params.prompt;
     if (
       typeof prompt !== "string" ||
@@ -113,30 +91,32 @@ export const generateTextMetadata = (
     const attempt = (count: number) =>
       Effect.gen(function* () {
         facts.validationRetryCount = count;
-        const response = yield* workersAi(env, {
-          aiFacts: facts,
-          capacityRetries: 0,
-          functionId:
-            op === "generate-text-metadata"
-              ? "teak.ai.metadata.text"
-              : "teak.ai.metadata.link",
-          input: {
-            max_tokens: MAX_AI_METADATA_OUTPUT_TOKENS,
-            messages: [
-              { role: "system", content: system },
-              {
-                role: "user",
-                content: validationRetryPrompt(prompt, count),
-              },
-            ],
-            response_format: { type: "json_object" },
-            // Gemma 4 thinks by default, and its reasoning shares max_tokens.
-            chat_template_kwargs: { enable_thinking: false },
+        const response = yield* generateText(
+          TEXT_METADATA_MODEL_ID,
+          {
+            aiFacts: facts,
+            capacityRetries: 0,
+            functionId:
+              op === "generate-text-metadata"
+                ? "teak.ai.metadata.text"
+                : "teak.ai.metadata.link",
+            input: {
+              max_tokens: MAX_AI_METADATA_OUTPUT_TOKENS,
+              response_format: { type: "json_object" },
+              // Gemma 4 thinks by default, and its reasoning shares max_tokens.
+              chat_template_kwargs: { enable_thinking: false },
+            },
+            ...(usage ? { usage } : {}),
           },
-          model: TEXT_METADATA_MODEL_ID,
-        }).pipe(
+          [
+            { role: "system", content: system },
+            { role: "user", content: validationRetryPrompt(prompt, count) },
+          ]
+        ).pipe(
+          Effect.provide(WorkersAi.layer(env)),
           Effect.mapError((error) => {
-            const thrown = workersAiThrown(error, facts);
+            const failure = workersAiFailureOf(error);
+            const thrown = failure ? workersAiThrown(failure, facts) : error;
             if (thrown instanceof OpFailure) {
               return thrown;
             }
@@ -145,8 +125,8 @@ export const generateTextMetadata = (
               : new WorkersAiProviderFailed();
           })
         );
-        addUsage(facts, response);
-        const raw = responseText(response);
+        addUsage(facts, response.usage);
+        const raw = hasText(response) ? response.text : null;
         const result =
           raw === null || raw.length > 64 * 1024
             ? null
@@ -170,6 +150,7 @@ export const generateTextMetadata = (
       count += 1;
     }
   });
+};
 
 /** `generateTextMetadata` for `runOp`, which throws what the Effect fails with. */
 export const generateTextMetadataForOp = (

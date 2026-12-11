@@ -35,6 +35,7 @@
       "dependencies": {
         "@cf-wasm/photon": "catalog:",
         "@cloudflare/puppeteer": "2.0.1",
+        "@effect/ai-cloudflare": "4.2.1",
         "@mozilla/readability": "^0.6.0",
         "@polar-sh/sdk": "catalog:",
         "@resvg/resvg-wasm": "catalog:",
@@ -603,6 +604,8 @@
     "@e2e-dev/web": ["@e2e-dev/web@0.17.2", "", { "dependencies": { "playwright-core": "1.65.1" }, "peerDependencies": { "@e2e-dev/core": ">=0.25.1 <1", "e2e": ">=0.25.1 <1" }, "optionalPeers": ["e2e"], "bin": { "e2e-web": "./dist/bin.js" } }, "sha512-GmEQ1sSdRbSgmEDvtEVvbVTK3fNouQmPgmRUnBUOLSF0I2uRtzweBPEauzKUiLBGzeg0vQrU2ZBRML659/odNA=="],
 
     "@editorcn/block-editor": ["@editorcn/block-editor@0.6.3", "", { "dependencies": { "@floating-ui/dom": "^1.7.6", "clsx": "^2.1.1", "lucide-react": ">=0.400.0 <2.0.0", "tailwind-merge": "^3.0.0" }, "peerDependencies": { "@base-ui/react": "^1.0.0", "@tiptap/core": ">=3.0.0 <4", "@tiptap/extension-collaboration": ">=3.0.0 <4", "@tiptap/extension-drag-handle": ">=3.0.0 <4", "@tiptap/extension-drag-handle-react": ">=3.0.0 <4", "@tiptap/extension-link": ">=3.0.0 <4", "@tiptap/extension-node-range": ">=3.0.0 <4", "@tiptap/extension-placeholder": ">=3.0.0 <4", "@tiptap/extension-underline": ">=3.0.0 <4", "@tiptap/pm": ">=3.0.0 <4", "@tiptap/react": ">=3.0.1 <4", "@tiptap/starter-kit": ">=3.0.0 <4", "@tiptap/suggestion": ">=3.0.0 <4", "class-variance-authority": "^0.7.1", "react": "^18 || ^19", "react-dom": "^18 || ^19" }, "optionalPeers": ["@tiptap/extension-placeholder"] }, "sha512-pkT9bvrxHqmmmp9qrz6S1+EcikzFuNChTSbhqPWtcYOCzLI34h96yz2bjrZiShVAP3R6LuQVJ46RZkuTiR2A7g=="],
+
+    "@effect/ai-cloudflare": ["@effect/ai-cloudflare@4.2.1", "", { "peerDependencies": { "effect": "^4.2.1" } }, "sha512-D4WTkO9wxzibEiNvRvEQtUqI5Z0SjXjYxD7fmEcsPVtIVO+QWvxCcNqTmF9sgD7+ZF3x0WjuIJhSYYQiS5WjNg=="],
 
     "@effect/platform-browser": ["@effect/platform-browser@4.2.1", "", { "peerDependencies": { "effect": "^4.2.1" } }, "sha512-fb/98o5bprBBYPA1QmsQs8Ce4r/A0Atlz7p7Z2LqtJ8ZRqAMicGQWzgXOuV6y8Rt9hP8pE1NNanHbYhzBNRRbw=="],
 

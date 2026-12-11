@@ -1,5 +1,6 @@
 import { Effect } from "effect";
-import { AiCallFailed, aiCall, runAi } from "../ai/aiEffect";
+import { AiCallFailed, aiFailure, runAi } from "../ai/aiEffect";
+import { generateText, hasText } from "../ai/models";
 import type { WorkersAi } from "../ai/workersAi";
 import { errorMessage } from "../errors";
 import type { CoreEnv as Env } from "../index";
@@ -101,24 +102,9 @@ export const parseImageMetadata = (raw: string): ImageMetadataResult | null => {
   };
 };
 
-const extractMessageText = (response: unknown): string | null => {
-  if (typeof response === "string") {
-    return response;
-  }
-  if (
-    typeof response !== "object" ||
-    response === null ||
-    !Array.isArray((response as { choices?: unknown }).choices)
-  ) {
-    return null;
-  }
-  const message = (
-    response as {
-      choices?: Array<{ message?: { content?: unknown } }>;
-    }
-  ).choices?.[0]?.message;
-  return typeof message?.content === "string" ? message.content : null;
-};
+/** The media type a data URL names; images the AI reads are JPEG or PNG. */
+const imageMediaType = (dataUrl: string): string =>
+  /^data:([^;,]+)/u.exec(dataUrl)?.[1] ?? "image/jpeg";
 
 export const toDataUrl = (bytes: Uint8Array, mediaType: string): string => {
   let binary = "";
@@ -197,40 +183,43 @@ const visionJson = <T>(
 > => {
   const attempt = (validationAttempt: number) =>
     Effect.gen(function* () {
-      const response = yield* aiCall({
-        functionId: request.functionId,
-        input: {
-          max_tokens: MAX_IMAGE_METADATA_OUTPUT_TOKENS,
-          messages: [
-            { content: request.system, role: "system" },
-            {
-              content: [
-                { text: request.prompt(validationAttempt), type: "text" },
-                {
-                  image_url: { url: request.imageDataUrl },
-                  type: "image_url",
-                },
-              ],
-              role: "user",
-            },
-          ],
-          response_format: { type: "json_object" },
-          // Gemma 4 thinks by default, and its reasoning shares
-          // max_tokens: on dense images it spent the whole cap and
-          // answered with empty or cut-off content.
-          chat_template_kwargs: { enable_thinking: false },
-          ...(request.frequencyPenalty === undefined
-            ? {}
-            : { frequency_penalty: request.frequencyPenalty }),
+      const response = yield* generateText(
+        IMAGE_METADATA_MODEL_ID,
+        {
+          functionId: request.functionId,
+          input: {
+            max_tokens: MAX_IMAGE_METADATA_OUTPUT_TOKENS,
+            response_format: { type: "json_object" },
+            // Gemma 4 thinks by default, and its reasoning shares
+            // max_tokens: on dense images it spent the whole cap and
+            // answered with empty or cut-off content.
+            chat_template_kwargs: { enable_thinking: false },
+            ...(request.frequencyPenalty === undefined
+              ? {}
+              : { frequency_penalty: request.frequencyPenalty }),
+          },
         },
-        model: IMAGE_METADATA_MODEL_ID,
-      });
-      const text = extractMessageText(response);
-      if (text === null) {
+        [
+          { content: request.system, role: "system" },
+          {
+            content: [
+              { text: request.prompt(validationAttempt), type: "text" },
+              {
+                data: request.imageDataUrl,
+                mediaType: imageMediaType(request.imageDataUrl),
+                type: "file",
+              },
+            ],
+            role: "user",
+          },
+        ]
+      ).pipe(Effect.mapError((error) => aiFailure(error)));
+      if (!hasText(response)) {
         return yield* new AiCallFailed({
           cause: new Error(MALFORMED_RESPONSE),
         });
       }
+      const text = response.text;
       const value = request.parse(text);
       if (value === null) {
         return yield* new InvalidOpInput(INVALID_IMAGE_OUTPUT);

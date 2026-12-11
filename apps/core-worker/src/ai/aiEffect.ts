@@ -1,7 +1,10 @@
 import { Data, Effect } from "effect";
+import type { AiError } from "effect/ai";
 import { OpFailure } from "../opFailure";
+import type { FilesAiGenerationFacts } from "../protocol";
 import { runObserved } from "../services/observability";
 import { currentAiUsageContext } from "./aiUsage";
+import { workersAiFailureOf } from "./models";
 import {
   WorkersAi,
   type WorkersAiCall,
@@ -34,6 +37,23 @@ export const aiCall = (
         : new AiCallFailed({ cause: thrown });
     })
   );
+
+/**
+ * What an op answers for a failed `effect/ai` model call (`models.ts`), as
+ * `aiCall` does: busy or broken Workers AI is the `ai_capacity` OpFailure
+ * (with `aiFacts`), anything else `AiCallFailed` with what Workers AI threw,
+ * or the `AiError` itself when Workers AI didn't fail (a malformed answer).
+ */
+export const aiFailure = (
+  error: AiError.AiError,
+  aiFacts?: FilesAiGenerationFacts
+): OpFailure | AiCallFailed => {
+  const failure = workersAiFailureOf(error);
+  const thrown = failure ? workersAiThrown(failure, aiFacts) : error;
+  return thrown instanceof OpFailure
+    ? thrown
+    : new AiCallFailed({ cause: thrown });
+};
 
 /**
  * Runs an AI op's Effect from async code, with `WorkersAi` for `env` and the
