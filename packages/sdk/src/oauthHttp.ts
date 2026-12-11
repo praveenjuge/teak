@@ -1,5 +1,5 @@
 import { readResponseTextWithinLimit } from "@teak/shared/boundedResponse";
-import { Cause, Data, Duration, Effect, Exit, Option } from "effect";
+import { Cause, Data, Duration, Effect, Option, Result } from "effect";
 import {
   FetchHttpClient,
   HttpClient,
@@ -41,9 +41,30 @@ export class OAuthInvalid extends Data.TaggedError("OAuthInvalid")<{
 export const foreign = <A>(
   call: () => A | PromiseLike<A>
 ): Effect.Effect<A, OAuthForeignFailure> =>
+  Effect.try({
+    try: call,
+    catch: (cause) => new OAuthForeignFailure({ cause }),
+  }).pipe(
+    Effect.flatMap((value) =>
+      isPromiseLike(value)
+        ? Effect.tryPromise({
+            try: () => value,
+            catch: (cause) => new OAuthForeignFailure({ cause }),
+          })
+        : Effect.succeed(value)
+    )
+  );
+
+const isPromiseLike = <A>(value: A | PromiseLike<A>): value is PromiseLike<A> =>
+  typeof (value as { then?: unknown } | null)?.then === "function";
+
+/** A body's text read within `maxBytes`, or null when it is longer. */
+export const boundedText = (
+  response: Response,
+  maxBytes: number
+): Effect.Effect<string | null, OAuthForeignFailure> =>
   Effect.tryPromise({
-    // Called inside then, so a callback that throws fails the same way.
-    try: () => Promise.resolve().then(call),
+    try: () => readResponseTextWithinLimit(response, maxBytes),
     catch: (cause) => new OAuthForeignFailure({ cause }),
   });
 
@@ -60,11 +81,11 @@ export interface OAuthRequest {
  * Sends `request` and reads its answer with `read`, all within `timeoutMs`.
  * `fetch` defaults to the global one at the time of the call.
  */
-export const oauthFetch = <A>(
+export const oauthFetch = <A, E>(
   request: OAuthRequest,
-  read: (response: Response) => Promise<A>,
+  read: (response: Response) => Effect.Effect<A, E>,
   options: { fetch?: typeof fetch; timeoutMs: number; what: string }
-): Effect.Effect<A, OAuthForeignFailure | OAuthTimedOut> =>
+): Effect.Effect<A, E | OAuthForeignFailure | OAuthTimedOut> =>
   Effect.gen(function* () {
     const client = yield* HttpClient.HttpClient;
     let outgoing = HttpClientRequest.make(request.method ?? "GET")(
@@ -87,17 +108,14 @@ export const oauthFetch = <A>(
       )
     );
     const response = Option.getOrThrow(HttpClientResponse.toWeb(answer));
-    return yield* Effect.tryPromise({
-      try: (signal) => {
-        signal.addEventListener(
-          "abort",
-          () => response.body?.cancel().catch(() => undefined),
-          { once: true }
-        );
-        return read(response);
-      },
-      catch: (cause) => new OAuthForeignFailure({ cause }),
-    });
+    return yield* read(response).pipe(
+      Effect.onInterrupt(() => {
+        const body = response.body;
+        return body
+          ? Effect.ignore(Effect.tryPromise(() => body.cancel()))
+          : Effect.void;
+      })
+    );
   }).pipe(
     Effect.timeoutOrElse({
       duration: Duration.millis(options.timeoutMs),
@@ -121,20 +139,22 @@ export const oauthFetch = <A>(
 /** A JSON object answer read within `maxBytes`, or null for anything else. */
 export const readObject =
   (maxBytes: number) =>
-  async (response: Response): Promise<Record<string, unknown> | null> => {
-    const text = await readResponseTextWithinLimit(response, maxBytes);
-    if (text === null) {
-      return null;
-    }
-    try {
-      const value: unknown = JSON.parse(text);
-      return value && typeof value === "object" && !Array.isArray(value)
-        ? (value as Record<string, unknown>)
-        : null;
-    } catch {
-      return null;
-    }
-  };
+  (
+    response: Response
+  ): Effect.Effect<Record<string, unknown> | null, OAuthForeignFailure> =>
+    boundedText(response, maxBytes).pipe(
+      Effect.map((text) => {
+        const value = text === null ? undefined : parseJson(text);
+        return value && typeof value === "object" && !Array.isArray(value)
+          ? (value as Record<string, unknown>)
+          : null;
+      })
+    );
+
+const parseJson = (text: string): unknown =>
+  Option.getOrUndefined(
+    Result.getSuccess(Result.try(() => JSON.parse(text) as unknown))
+  );
 
 /** The error a Promise caller sees for a failed sign-in Effect. */
 export const promiseError = (cause: Cause.Cause<unknown>): unknown => {
@@ -143,12 +163,7 @@ export const promiseError = (cause: Cause.Cause<unknown>): unknown => {
 };
 
 /** Runs a sign-in Effect for the Promise API. */
-export const runOAuth = async <A>(
-  effect: Effect.Effect<A, unknown>
-): Promise<A> => {
-  const exit = await Effect.runPromiseExit(effect);
-  if (Exit.isSuccess(exit)) {
-    return exit.value;
-  }
-  throw promiseError(exit.cause);
-};
+export const runOAuth = <A>(effect: Effect.Effect<A, unknown>): Promise<A> =>
+  Effect.runPromise(
+    Effect.catchCause(effect, (cause) => Effect.die(promiseError(cause)))
+  );
