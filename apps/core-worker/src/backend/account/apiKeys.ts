@@ -62,14 +62,12 @@ const mintKey = Effect.fn("apiKeys.mint")(function* (
   ) {
     return yield* limited();
   }
-  const created = yield* ctx.d1((db) =>
-    insertKey(db, {
-      name,
-      now: ctx.now,
-      ownerId,
-      scopes: [API_KEY_ACCESS],
-    })
-  );
+  const created = yield* insertKey(ctx.global, {
+    name,
+    now: ctx.now,
+    ownerId,
+    scopes: [API_KEY_ACCESS],
+  });
   return {
     id: created.keyId,
     name,
@@ -84,10 +82,10 @@ const mintKey = Effect.fn("apiKeys.mint")(function* (
 
 /** `revokeComponentKey`: revokes the key; its next request is refused. */
 const revoke = (ctx: AccountContext, ownerId: string, keyId: string) =>
-  ctx.d1((db) => revokeKey(db, { keyId, now: ctx.now, ownerId }));
+  revokeKey(ctx.global, { keyId, now: ctx.now, ownerId });
 
 const activeKeys = (ctx: AccountContext, ownerId: string) =>
-  ctx.d1((db) => listKeysByStatus(db, ownerId, "active"));
+  listKeysByStatus(ctx.global, ownerId, "active");
 
 export const API_KEY_WRITES: AccountWrites = {
   "apiKeys:createUserApiKey": accountWrite(
@@ -140,7 +138,7 @@ export const API_KEY_WRITES: AccountWrites = {
     Schema.Struct({ keyId: Schema.String }),
     Effect.fn("apiKeys.rotate")(function* (ctx, { keyId }) {
       const { teakUserId } = yield* owner(ctx);
-      const existing = (yield* ctx.d1((db) => liveKeys(db, teakUserId))).find(
+      const existing = (yield* liveKeys(ctx.global, teakUserId)).find(
         (key) => key.id === keyId
       );
       if (!existing) {

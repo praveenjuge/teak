@@ -209,7 +209,7 @@ export const ACCOUNT_READS: AppReads = {
   "apiKeys:listUserApiKeys": appRead(Schema.Struct({}), (ctx) => {
     const { teakUserId } = ctx;
     return teakUserId
-      ? onGlobal(ctx.global, (db) => listApiKeys(db, teakUserId))
+      ? listApiKeys(ctx.global, teakUserId)
       : Effect.succeed([]);
   }),
   "auth:getAuthMode": appRead(Schema.Struct({}), (ctx) => authConfig(ctx)),

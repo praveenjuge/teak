@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
+import { Effect } from "effect";
 import { createApp } from "../app";
 import type { Env } from "../env";
 import { insertKey } from "../global/apiKeys";
@@ -83,14 +84,13 @@ describe("POST /app/<mutation>", () => {
 
 describe("/v1 writes", () => {
   test("takes an API key D1 holds", async () => {
-    const { key } = await insertKey(
-      drizzle(world.d1, { schema: globalSchema }),
-      {
+    const { key } = await Effect.runPromise(
+      insertKey(drizzle(world.d1, { schema: globalSchema }), {
         name: "Default API key",
         now: Date.now(),
         ownerId: TEAK_USER,
         scopes: ["full_access"],
-      }
+      })
     );
     const created = await app.request(
       "/v1/cards",
@@ -158,12 +158,14 @@ describe("/v1 writes", () => {
 describe("/v1 with a Teak app's session", () => {
   const keyFor = async () =>
     (
-      await insertKey(drizzle(world.d1, { schema: globalSchema }), {
-        name: "Default API key",
-        now: Date.now(),
-        ownerId: TEAK_USER,
-        scopes: ["full_access"],
-      })
+      await Effect.runPromise(
+        insertKey(drizzle(world.d1, { schema: globalSchema }), {
+          name: "Default API key",
+          now: Date.now(),
+          ownerId: TEAK_USER,
+          scopes: ["full_access"],
+        })
+      )
     ).key;
 
   test("saves a card in the session's vault", async () => {

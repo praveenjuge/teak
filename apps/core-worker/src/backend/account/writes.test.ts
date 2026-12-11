@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { POLAR_PLAN_IDS } from "@teak/shared/polarPlans";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
+import { Effect } from "effect";
 import { validateKey } from "../global/apiKeys";
 import * as globalSchema from "../global/schema";
 import { USER_ID } from "../test/authKit";
@@ -106,7 +107,9 @@ describe("API keys", () => {
       source: "component",
       status: "active",
     });
-    const validated = await validateKey(global(), key, Date.now());
+    const validated = await Effect.runPromise(
+      validateKey(global(), key, Date.now())
+    );
     expect(validated).toMatchObject({ keyId: id, ownerId: TEAK_USER });
 
     const listed = await callApp(world, "apiKeys:listUserApiKeys");
@@ -123,7 +126,9 @@ describe("API keys", () => {
     expect(
       (await writeApp(world, "apiKeys:revokeUserApiKey", { keyId: id })).status
     ).toBe(200);
-    expect(await validateKey(global(), key, Date.now())).toBe(false);
+    expect(
+      await Effect.runPromise(validateKey(global(), key, Date.now()))
+    ).toBe(false);
     expect((await callApp(world, "apiKeys:listUserApiKeys")).body).toEqual([]);
   });
 
@@ -137,9 +142,13 @@ describe("API keys", () => {
     expect(rotated.status).toBe(200);
     expect(rotated.body.name).toBe("CI");
     expect(rotated.body.id).not.toBe(first.body.id);
-    expect(await validateKey(global(), first.body.key, Date.now())).toBe(false);
     expect(
-      await validateKey(global(), rotated.body.key, Date.now())
+      await Effect.runPromise(validateKey(global(), first.body.key, Date.now()))
+    ).toBe(false);
+    expect(
+      await Effect.runPromise(
+        validateKey(global(), rotated.body.key, Date.now())
+      )
     ).toBeTruthy();
     const missing = await writeApp(world, "apiKeys:rotateUserApiKey", {
       keyId: first.body.id,
@@ -445,7 +454,9 @@ describe("Account deletion", () => {
     ]);
 
     expect(calls).toEqual([`DELETE /user_management/users/${USER_ID}`]);
-    expect(await validateKey(global(), key.body.key, Date.now())).toBe(false);
+    expect(
+      await Effect.runPromise(validateKey(global(), key.body.key, Date.now()))
+    ).toBe(false);
     expect(documents(world, vault.cards)).toEqual([]);
     expect(documents(world, vault.folders)).toEqual([]);
     expect(documents(world, vault.cardSearchDocuments)).toEqual([]);

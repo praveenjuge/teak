@@ -230,17 +230,13 @@ const accessAndBilling = Effect.fn("accountDeletion.accessAndBilling")(
   function* (deps: DeletionDeps) {
     const { global, teakUserId } = deps;
     while (true) {
-      const keys = yield* attempt(() =>
-        listKeysByStatus(global, teakUserId, "active")
-      );
+      const keys = yield* listKeysByStatus(global, teakUserId, "active");
       for (const key of keys) {
-        yield* attempt(() =>
-          revokeKey(global, {
-            keyId: key.id,
-            now: deps.now(),
-            ownerId: teakUserId,
-          })
-        );
+        yield* revokeKey(global, {
+          keyId: key.id,
+          now: deps.now(),
+          ownerId: teakUserId,
+        });
       }
       if (!keys.length) {
         break;

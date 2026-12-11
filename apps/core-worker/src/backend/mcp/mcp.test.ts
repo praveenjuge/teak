@@ -9,6 +9,7 @@ import {
 } from "bun:test";
 import { TEAK_APP_RESOURCE_URI } from "@teak/shared/mcp/appResource";
 import { drizzle } from "drizzle-orm/d1";
+import { Effect } from "effect";
 import { createApp } from "../app";
 import type { Env } from "../env";
 import { insertKey } from "../global/apiKeys";
@@ -72,14 +73,13 @@ afterAll(() => {
 beforeEach(async () => {
   world = await scenario();
   await world.put("users", [userDoc()]);
-  ({ key: apiKey } = await insertKey(
-    drizzle(world.d1, { schema: globalSchema }),
-    {
+  ({ key: apiKey } = await Effect.runPromise(
+    insertKey(drizzle(world.d1, { schema: globalSchema }), {
       name: "MCP",
       now: Date.now(),
       ownerId: TEAK_USER,
       scopes: ["full_access"],
-    }
+    })
   ));
 });
 afterEach(() => {

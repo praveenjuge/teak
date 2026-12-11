@@ -79,26 +79,27 @@ const INVALID_API_KEY = () =>
   refusal(401, "INVALID_API_KEY", "Invalid or revoked API key");
 
 /** A key `/v1` accepts: a live secret key with full access, of a live owner. */
-const keyIsUsable = async (
+const keyIsUsable = (
   db: GlobalDb,
   key: Pick<ValidatedKey, "env" | "ownerId" | "scopes" | "type">
-): Promise<boolean> =>
+) =>
   key.type === "secret" &&
   key.env === "live" &&
-  key.scopes.includes(API_KEY_ACCESS) &&
-  (await storedOwnerIsLive(db, key.ownerId));
+  key.scopes.includes(API_KEY_ACCESS)
+    ? storedOwnerIsLive(db, key.ownerId)
+    : Effect.succeed(false);
 
 /**
  * `validateComponentApiKey`: the owner of a live API key, or null for a key
  * D1 doesn't hold or won't accept.
  */
 const keyOwner = Effect.fnUntraced(function* (token: string) {
-  const global = yield* GlobalDatabase;
-  const key = yield* global.query((db) => validateKey(db, token, Date.now()));
+  const { db } = yield* GlobalDatabase;
+  const key = yield* validateKey(db, token, Date.now());
   if (!key) {
     return { keyId: undefined, teakUserId: null };
   }
-  const usable = yield* global.query((db) => keyIsUsable(db, key));
+  const usable = yield* keyIsUsable(db, key);
   return { keyId: key.keyId, teakUserId: usable ? key.ownerId : null };
 });
 

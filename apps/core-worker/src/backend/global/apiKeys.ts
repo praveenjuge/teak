@@ -1,6 +1,8 @@
 import { API_KEY_TOKEN_PREFIX } from "@teak/shared/apiKeyFormat";
 import { sha256Hex } from "@teak/shared/files/hash";
 import { and, eq } from "drizzle-orm";
+import { Data, Effect } from "effect";
+import { onGlobal } from "../../services/globalDatabase";
 import type { GlobalDb } from "../reads/context";
 import { newDocumentId } from "../writes/store";
 import { apiKeys, users } from "./schema";
@@ -31,6 +33,13 @@ const randomHex = (length: number) => {
   );
 };
 
+/** The component's refusal to revoke a missing or another owner's key. */
+export class ApiKeyRevokeRefused extends Data.TaggedError(
+  "ApiKeyRevokeRefused"
+)<{ readonly message: string }> {}
+
+const hashOf = (key: string) => Effect.promise(() => sha256Hex(key));
+
 /** `timingSafeEqual` from the component. */
 const sameHash = (a: string, b: string) => {
   if (a.length !== b.length) {
@@ -52,22 +61,24 @@ export const listKeysByStatus = (
   db: GlobalDb,
   ownerId: string,
   status: ApiKeyStatus
-): Promise<ApiKeyRow[]> =>
-  db
-    .select()
-    .from(apiKeys)
-    .where(and(eq(apiKeys.ownerId, ownerId), eq(apiKeys.status, status)))
-    .orderBy(apiKeys.creationTime)
-    .limit(API_KEY_LIST_LIMIT);
+) =>
+  onGlobal(db, (global) =>
+    global
+      .select()
+      .from(apiKeys)
+      .where(and(eq(apiKeys.ownerId, ownerId), eq(apiKeys.status, status)))
+      .orderBy(apiKeys.creationTime)
+      .limit(API_KEY_LIST_LIMIT)
+  );
 
 /**
  * The component's `create` for a live secret key with Teak's one scope:
  * stores its hash and answers the key, which is never stored.
  */
-export const insertKey = async (
+export const insertKey = Effect.fn("apiKeys.insert")(function* (
   db: GlobalDb,
   args: { name: string; now: number; ownerId: string; scopes: string[] }
-): Promise<{ key: string; keyId: string; lookupPrefix: string }> => {
+) {
   const lookupPrefix = randomHex(8);
   const key = [
     API_KEY_TOKEN_PREFIX,
@@ -77,52 +88,57 @@ export const insertKey = async (
     randomHex(64),
   ].join("_");
   const keyId = newDocumentId();
-  await db.insert(apiKeys).values({
-    id: keyId,
-    creationTime: args.now,
-    hash: await sha256Hex(key),
-    lookupPrefix,
-    keyPrefix: API_KEY_TOKEN_PREFIX,
-    type: "secret",
-    env: "live",
-    ownerId: args.ownerId,
-    name: args.name,
-    scopes: args.scopes,
-    tags: [],
-    status: "active",
-  });
+  const hash = yield* hashOf(key);
+  yield* onGlobal(db, (global) =>
+    global.insert(apiKeys).values({
+      id: keyId,
+      creationTime: args.now,
+      hash,
+      lookupPrefix,
+      keyPrefix: API_KEY_TOKEN_PREFIX,
+      type: "secret",
+      env: "live",
+      ownerId: args.ownerId,
+      name: args.name,
+      scopes: args.scopes,
+      tags: [],
+      status: "active",
+    })
+  );
   return { key, keyId, lookupPrefix };
-};
+});
 
 /**
  * The component's `revoke`: the owner's key becomes revoked (a no-op when it
  * already is). Throws as the component does for another owner's or a
  * missing key. Answers the revoked key's hash, or null when nothing changed.
  */
-export const revokeKey = async (
+export const revokeKey = Effect.fn("apiKeys.revoke")(function* (
   db: GlobalDb,
   args: { keyId: string; now: number; ownerId: string }
-): Promise<string | null> => {
-  const [key] = await db
-    .select()
-    .from(apiKeys)
-    .where(eq(apiKeys.id, args.keyId))
-    .limit(1);
+) {
+  const [key] = yield* onGlobal(db, (global) =>
+    global.select().from(apiKeys).where(eq(apiKeys.id, args.keyId)).limit(1)
+  );
   if (!key) {
-    throw new Error("key not found");
+    return yield* new ApiKeyRevokeRefused({ message: "key not found" });
   }
   if (key.ownerId !== args.ownerId) {
-    throw new Error("unauthorized: key does not belong to owner");
+    return yield* new ApiKeyRevokeRefused({
+      message: "unauthorized: key does not belong to owner",
+    });
   }
   if (key.status === "revoked") {
     return null;
   }
-  await db
-    .update(apiKeys)
-    .set({ status: "revoked", revokedAt: args.now })
-    .where(eq(apiKeys.id, key.id));
+  yield* onGlobal(db, (global) =>
+    global
+      .update(apiKeys)
+      .set({ status: "revoked", revokedAt: args.now })
+      .where(eq(apiKeys.id, key.id))
+  );
   return key.hash;
-};
+});
 
 export interface ValidatedKey {
   env: string;
@@ -136,22 +152,21 @@ export interface ValidatedKey {
  * The stored key a token names, read-only: false for a token that isn't
  * shaped like a key, null for one D1 holds no key for.
  */
-export const findKey = async (
+export const findKey = Effect.fnUntraced(function* (
   db: GlobalDb,
   token: string
-): Promise<ApiKeyRow | false | null> => {
+) {
   const parts = token.split("_");
   const lookupPrefix = parts[3];
   if (parts.length !== 5 || lookupPrefix?.length !== 8) {
-    return false;
+    return false as const;
   }
-  const candidates = await db
-    .select()
-    .from(apiKeys)
-    .where(eq(apiKeys.lookupPrefix, lookupPrefix));
-  const hash = await sha256Hex(token);
+  const candidates = yield* onGlobal(db, (global) =>
+    global.select().from(apiKeys).where(eq(apiKeys.lookupPrefix, lookupPrefix))
+  );
+  const hash = yield* hashOf(token);
   return candidates.find((candidate) => sameHash(candidate.hash, hash)) ?? null;
-};
+});
 
 /**
  * Why the component's `validate` refuses a stored key at `now`, or null when
@@ -192,24 +207,26 @@ export const keyRefusal = (
  * once a minute. Its usage counter has no home here. Answers null for a
  * token D1 holds no key for, and false for a key it won't accept.
  */
-export const validateKey = async (
+export const validateKey = Effect.fn("apiKeys.validate")(function* (
   db: GlobalDb,
   token: string,
   now: number
-): Promise<ValidatedKey | false | null> => {
-  const key = await findKey(db, token);
+) {
+  const key = yield* findKey(db, token);
   if (!key) {
     return key;
   }
   const refusal = keyRefusal(key, now);
   if (refusal) {
     if (refusal !== "inactive") {
-      await db
-        .update(apiKeys)
-        .set({ status: refusal })
-        .where(eq(apiKeys.id, key.id));
+      yield* onGlobal(db, (global) =>
+        global
+          .update(apiKeys)
+          .set({ status: refusal })
+          .where(eq(apiKeys.id, key.id))
+      );
     }
-    return false;
+    return false as const;
   }
   const patch: Partial<ApiKeyRow> = {};
   if (key.remaining !== null) {
@@ -222,7 +239,9 @@ export const validateKey = async (
     patch.lastUsedAt = now;
   }
   if (Object.keys(patch).length) {
-    await db.update(apiKeys).set(patch).where(eq(apiKeys.id, key.id));
+    yield* onGlobal(db, (global) =>
+      global.update(apiKeys).set(patch).where(eq(apiKeys.id, key.id))
+    );
   }
   return {
     keyId: key.id,
@@ -230,28 +249,30 @@ export const validateKey = async (
     type: key.type,
     env: key.env,
     scopes: key.scopes,
-  };
-};
+  } satisfies ValidatedKey;
+});
 
 /**
  * `resolveStoredOwner` for an owner ID a credential names: the user row it
  * names, live, not being deleted, with a verified address.
  */
-export const storedOwnerIsLive = async (
+export const storedOwnerIsLive = Effect.fnUntraced(function* (
   db: GlobalDb,
   teakUserId: string
-): Promise<boolean> => {
-  const [row] = await db
-    .select({
-      workosUserId: users.workosUserId,
-      deletedAt: users.deletedAt,
-      workosDeletedAt: users.workosDeletedAt,
-      deletionStartedAt: users.deletionStartedAt,
-      emailVerified: users.emailVerified,
-    })
-    .from(users)
-    .where(eq(users.teakUserId, teakUserId))
-    .limit(2);
+) {
+  const [row] = yield* onGlobal(db, (global) =>
+    global
+      .select({
+        workosUserId: users.workosUserId,
+        deletedAt: users.deletedAt,
+        workosDeletedAt: users.workosDeletedAt,
+        deletionStartedAt: users.deletionStartedAt,
+        emailVerified: users.emailVerified,
+      })
+      .from(users)
+      .where(eq(users.teakUserId, teakUserId))
+      .limit(2)
+  );
   return Boolean(
     row?.workosUserId &&
       row.deletedAt === null &&
@@ -259,7 +280,7 @@ export const storedOwnerIsLive = async (
       row.deletionStartedAt === null &&
       row.emailVerified !== false
   );
-};
+});
 
 /** Teak's one key scope. */
 export const API_KEY_ACCESS = "full_access";
@@ -273,12 +294,12 @@ const LIVE_KEY_STATUSES = [
 ] as const;
 
 /** `getComponentKeysForOwner`: every key that isn't revoked. */
-export const liveKeys = async (db: GlobalDb, ownerId: string) =>
-  (
-    await Promise.all(
-      LIVE_KEY_STATUSES.map((status) => listKeysByStatus(db, ownerId, status))
-    )
-  ).flat();
+export const liveKeys = (db: GlobalDb, ownerId: string) =>
+  Effect.forEach(
+    LIVE_KEY_STATUSES,
+    (status) => listKeysByStatus(db, ownerId, status),
+    { concurrency: "unbounded" }
+  ).pipe(Effect.map((pages) => pages.flat()));
 
 /** `mapComponentKey`: a key as Settings lists it. */
 export const listedApiKey = (key: ApiKeyRow) => ({
@@ -294,7 +315,11 @@ export const listedApiKey = (key: ApiKeyRow) => ({
 });
 
 /** `listUserApiKeys`: newest first. */
-export const listApiKeys = async (db: GlobalDb, ownerId: string) =>
-  (await liveKeys(db, ownerId))
-    .map(listedApiKey)
-    .sort((left, right) => right.createdAt - left.createdAt);
+export const listApiKeys = (db: GlobalDb, ownerId: string) =>
+  liveKeys(db, ownerId).pipe(
+    Effect.map((keys) =>
+      keys
+        .map(listedApiKey)
+        .sort((left, right) => right.createdAt - left.createdAt)
+    )
+  );
