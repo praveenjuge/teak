@@ -35,7 +35,7 @@ import {
   vaultMeta,
 } from "../vault/schema";
 import { claimVaultSetup } from "../vault/setup";
-import { ignoreNotFound, workosClient } from "../workos/client";
+import { ignoreNotFound, workosCall } from "../workos/client";
 import { appError, refuse, type WriteContext } from "../writes/context";
 import { insertDispatch, queueObjectDeletion } from "../writes/outbox";
 import { vaultWrite, type WriteStores } from "../writes/run";
@@ -458,8 +458,8 @@ const workosUser = Effect.fn("accountDeletion.workosUser")(function* (
       message: "deletion_workos_unavailable",
     });
   }
-  yield* attempt(() =>
-    ignoreNotFound(workosClient(deps.env).userManagement.deleteUser(id))
+  yield* ignoreNotFound(
+    workosCall(deps.env, (client) => client.userManagement.deleteUser(id))
   );
 });
 

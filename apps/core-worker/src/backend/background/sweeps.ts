@@ -11,11 +11,10 @@ import { GlobalDatabase, Queues, Vaults } from "../../services";
 import { readSecret, settings } from "../../services/config";
 import { reportBackgroundError } from "../../telemetry";
 import type { BackgroundEnv as WorkerBackgroundEnv } from "../../workflows/runtime";
-import { WorkosCallFailed } from "../account/workos";
 import type { Env } from "../env";
 import { apiIdempotencyKeys, sweepRuns, users } from "../global/schema";
 import { BACKUP_TASK } from "../vault/backup";
-import { workosClient } from "../workos/client";
+import { workosCall } from "../workos/client";
 import {
   type AuthFailure,
   parseWorkosAuthFailure,
@@ -306,29 +305,26 @@ const listAuthFailures = Effect.fnUntraced(function* (
   rangeEnd: Date
 ) {
   const failures: AuthFailure[] = [];
-  const workos = workosClient(env);
   let after: string | undefined;
   for (let page = 0; page < WORKOS_EVENTS_MAX_PAGES; page += 1) {
     // Raw events: the SDK's event types leave out an OAuth failure's
     // `provider`. WorkOS takes either `range_start` or `after`, not both.
     const from = after;
-    const { data: payload } = yield* Effect.tryPromise({
-      try: () =>
-        workos.get<{
-          data?: unknown;
-          list_metadata?: { after?: unknown };
-        } | null>("/events", {
-          query: {
-            events: WORKOS_FAILED_EVENTS,
-            limit: WORKOS_EVENTS_PAGE_LIMIT,
-            range_end: rangeEnd.toISOString(),
-            ...(from
-              ? { after: from }
-              : { range_start: rangeStart.toISOString() }),
-          },
-        }),
-      catch: (cause) => new WorkosCallFailed({ cause }),
-    });
+    const { data: payload } = yield* workosCall(env, (workos) =>
+      workos.get<{
+        data?: unknown;
+        list_metadata?: { after?: unknown };
+      } | null>("/events", {
+        query: {
+          events: WORKOS_FAILED_EVENTS,
+          limit: WORKOS_EVENTS_PAGE_LIMIT,
+          range_end: rangeEnd.toISOString(),
+          ...(from
+            ? { after: from }
+            : { range_start: rangeStart.toISOString() }),
+        },
+      })
+    );
     if (!Array.isArray(payload?.data)) {
       return yield* Effect.fail(new Error("workos_events_invalid"));
     }

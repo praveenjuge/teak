@@ -10,11 +10,12 @@ import { runRejectingAsThrown } from "../background/causeMessage";
 import { users, workosConsents } from "../global/schema";
 import { paginationOpts } from "../reads/appApi";
 import {
+  authorizedAppFor,
   ignoreNotFound,
   isWorkosApiConfigured,
-  listWorkosSessions,
   type WorkosSession,
-  workosClient,
+  workosCall,
+  workosSessions,
 } from "../workos/client";
 import { refuse } from "../writes/context";
 import { spendLimit } from "../writes/rateLimits";
@@ -121,17 +122,6 @@ const isLiveSession = (session: WorkosSession, now: number) =>
   session.status === "active" && session.expiresAt > now;
 
 /** A WorkOS API call threw or rejected. */
-export class WorkosCallFailed extends Schema.TaggedError<WorkosCallFailed>()(
-  "WorkosCallFailed",
-  { cause: Schema.Defect() }
-) {}
-
-/** One WorkOS call, failing with what it threw. */
-const workos = <T>(run: () => PromiseLike<T>) =>
-  Effect.tryPromise({
-    try: () => Promise.resolve().then(run),
-    catch: (cause) => new WorkosCallFailed({ cause }),
-  });
 
 /** `requireDeviceUser`: the signed-in owner the device actions act for. */
 const deviceUser = (ctx: AccountContext) => {
@@ -169,9 +159,9 @@ const chargeWorkos = Effect.fn("workos.charge")(function* (
 
 /** `revokeWorkosSession`: a session WorkOS no longer has counts as revoked. */
 const revokeWorkosSession = (env: AccountContext["env"], sessionId: string) =>
-  workos(() =>
-    ignoreNotFound(
-      workosClient(env).userManagement.revokeSession({ sessionId })
+  ignoreNotFound(
+    workosCall(env, (client) =>
+      client.userManagement.revokeSession({ sessionId })
     )
   );
 
@@ -179,7 +169,7 @@ const sessionsPage = (
   ctx: AccountContext,
   workosUserId: string,
   page: { after?: string; limit: number }
-) => workos(() => listWorkosSessions(ctx.env, workosUserId, page));
+) => workosSessions(ctx.env, workosUserId, page);
 
 const MAX_SESSION_PAGES = 20;
 // Leaves room in the per-minute WorkOS budget for the list pages.
@@ -276,8 +266,6 @@ const revokeOthers = Effect.fn("workos.revokeOthers")(function* (
 
 // Connected apps -------------------------------------------------------------
 
-const MAX_APP_PAGES = 20;
-
 const consentRows = (ctx: Pick<AccountContext, "global">, consentId: string) =>
   onGlobal(ctx.global, (db) =>
     db
@@ -286,40 +274,6 @@ const consentRows = (ctx: Pick<AccountContext, "global">, consentId: string) =>
       .where(eq(workosConsents.consentId, consentId))
       .limit(2)
   );
-
-/** `findApp`: the WorkOS app the user authorized for a client. */
-const findApp = async (
-  ctx: AccountContext,
-  workosUserId: string,
-  clientId: string
-) => {
-  const client = workosClient(ctx.env);
-  let after: string | undefined;
-  let found: string | undefined;
-  for (let page = 0; page < MAX_APP_PAGES; page++) {
-    const result = await client.userManagement.listAuthorizedApplications(
-      workosUserId,
-      { after, limit: 100 }
-    );
-    for (const { application } of result.data) {
-      if (application.clientId === clientId) {
-        if (found && found !== application.id) {
-          throw new Error("Ambiguous provider application");
-        }
-        found = application.id;
-      }
-    }
-    const next = result.listMetadata.after;
-    if (!next) {
-      return found;
-    }
-    if (next === after) {
-      throw new Error("workos_authorized_apps_cursor_invalid");
-    }
-    after = next;
-  }
-  throw new Error("Provider application pagination limit");
-};
 
 type ConsentCheck =
   | { status: "denied" }
@@ -458,17 +412,19 @@ export const applicationDisconnect = Effect.fn("workos.disconnectApplication")(
       return 204 as const;
     }
     const startedAt = Date.now();
-    const unavailable = yield* workos(async () => {
-      const appId = await findApp(
-        ctx,
+    const unavailable = yield* Effect.gen(function* () {
+      const appId = yield* authorizedAppFor(
+        ctx.env,
         principal.workosUserId,
         principal.clientId
       );
       if (appId) {
-        await ignoreNotFound(
-          workosClient(ctx.env).userManagement.deleteAuthorizedApplication(
-            principal.workosUserId,
-            appId
+        yield* ignoreNotFound(
+          workosCall(ctx.env, (client) =>
+            client.userManagement.deleteAuthorizedApplication(
+              principal.workosUserId,
+              appId
+            )
           )
         );
       }
