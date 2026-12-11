@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { toWireJson, type Value } from "@teak/shared/wireValue";
+import { Effect } from "effect";
 import {
   type FilesLinkCheckResult,
   filesErrorEnvelope,
   filesSuccessEnvelope,
 } from "../../../protocol";
-import type { AccountContext } from "../../account/context";
+import { type AccountContext, accountWriteRun } from "../../account/context";
 import { appAnswer, appFailure, parseAppArgs } from "../../reads/appApi";
 import type { ReadEnv } from "../../reads/context";
 import { coreOps } from "../../test/coreOps";
@@ -19,7 +20,8 @@ import {
 import { documents, testSession } from "../../test/writeCalls";
 import * as vault from "../../vault/schema";
 import { refuse } from "../../writes/context";
-import { runWrite } from "../../writes/run";
+import { runWrite, vaultWrite } from "../../writes/run";
+import { runRejectingAsThrown } from "../causeMessage";
 import {
   LINK_CHECK_ALIVE_TTL_MS,
   LINK_CHECK_DEAD_TTL_MS,
@@ -93,6 +95,14 @@ const accountContext = (env: ReadEnv, signedIn: boolean): AccountContext => {
         work
       );
     },
+    writing: (work) =>
+      teakUserId
+        ? vaultWrite(
+            world.writeStores,
+            { env, global: world.writeStores.global, now: clock, teakUserId },
+            work
+          )
+        : Effect.fail(refuse("UNAUTHENTICATED", "User must be authenticated")),
   };
 };
 
@@ -111,9 +121,8 @@ const open = async (
     response = parsed.answer;
   } else {
     try {
-      const result = await write.run(
-        accountContext(env, signedIn),
-        parsed.args
+      const result = await runRejectingAsThrown(
+        accountWriteRun(write, accountContext(env, signedIn), parsed.args)
       );
       response = appAnswer(200, toWireJson((result ?? null) as Value));
     } catch (error) {

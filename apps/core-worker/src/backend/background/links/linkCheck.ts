@@ -2,7 +2,7 @@ import type { Doc } from "@teak/shared/model";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import { eq } from "drizzle-orm";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import type {
   FilesLinkCheckOutcome,
   FilesLinkCheckResult,
@@ -13,13 +13,13 @@ import {
   accountWrite,
   requireOwner,
 } from "../../account/context";
-import { tryResolveObjectUrl } from "../../cards/fileUrls";
+import { objectUrl } from "../../cards/fileUrls";
 import type { ReadEnv } from "../../reads/context";
 import { cards, linkChecks } from "../../vault/schema";
 import type { WriteContext } from "../../writes/context";
 import { spendLimit } from "../../writes/rateLimits";
 import { VaultDocs } from "../../writes/store";
-import { callCoreOp, isCoreConfigured } from "../core";
+import { coreOp, isCoreConfigured } from "../core";
 
 // The dead-link fallback (`card/linkCheck.ts`). Opening a link card that has
 // an archived copy asks `checkCardLinkForOpen` whether the original page is
@@ -281,68 +281,71 @@ const readLinkCheck = (docs: VaultDocs, cardId: string, now: number) => {
 };
 
 /** `waitForCheckInFlight`: another open's answer, if it lands in time. */
-const waitForCheckInFlight = async (
+const waitForCheckInFlight = Effect.fnUntraced(function* (
   docs: VaultDocs,
   cardId: string,
   deps: LinkCheckDeps
-): Promise<CachedAnswer | null> => {
+) {
   const deadline = deps.now() + LINK_CHECK_WAIT_MS;
   while (deps.now() < deadline) {
-    await deps.sleep(LINK_CHECK_POLL_INTERVAL_MS);
+    yield* Effect.promise(() => deps.sleep(LINK_CHECK_POLL_INTERVAL_MS));
     const row = readLinkCheck(docs, cardId, deps.now());
     if (row?.outcome && row.fresh) {
-      return {
+      const answer: CachedAnswer = {
         outcome: row.outcome,
         ...(row.reason === undefined ? {} : { reason: row.reason }),
       };
+      return answer;
     }
     if (row?.checkingUntil === undefined || row.checkingUntil <= deps.now()) {
       return null;
     }
   }
   return null;
-};
+});
 
 const OUTCOMES = new Set<FilesLinkCheckOutcome>(["alive", "dead", "unsure"]);
 
 type CheckAnswer = Omit<FilesLinkCheckResult, "reason"> & { reason: string };
 
-/** `askWorker`: the Core Worker's look at the page; never throws. */
-const askWorker = async (env: ReadEnv, url: string): Promise<CheckAnswer> => {
-  try {
-    const answer = await callCoreOp(env, (core) => core.checkLink({ url }), {
-      timeoutMs: LINK_CHECK_WORKER_TIMEOUT_MS,
-    });
-    if (answer.kind === "ok" && OUTCOMES.has(answer.data.outcome)) {
-      return answer.data;
-    }
-    return { outcome: "unsure", reason: "worker_declined" };
-  } catch {
+/** `askWorker`: the Core Worker's look at the page; never fails. */
+const askWorker = (env: ReadEnv, url: string): Effect.Effect<CheckAnswer> =>
+  coreOp(env, (core) => core.checkLink({ url }), {
+    timeoutMs: LINK_CHECK_WORKER_TIMEOUT_MS,
+  }).pipe(
+    Effect.map(
+      (answer): CheckAnswer =>
+        answer.kind === "ok" && OUTCOMES.has(answer.data.outcome)
+          ? answer.data
+          : { outcome: "unsure", reason: "worker_declined" }
+    ),
     // Unreachable, slow, or a Worker deployed before `check-link`.
-    return { outcome: "unsure", reason: "worker_error" };
-  }
-};
+    Effect.catchCause(() =>
+      Effect.succeed<CheckAnswer>({ outcome: "unsure", reason: "worker_error" })
+    )
+  );
 
 /** `getR2Url` for the archived copy, or nothing when it can't be signed. */
 const signedArchiveUrl = (env: ReadEnv, key: string) =>
-  tryResolveObjectUrl(env, key)
-    .then((url) => url ?? undefined)
-    .catch(() => undefined);
+  objectUrl(env, key).pipe(
+    Effect.map((url) => url ?? undefined),
+    Effect.orElseSucceed(() => undefined)
+  );
 
 /** `checkCardLinkFor`: where opening the card should go. */
-export const checkCardLinkFor = async (
+export const checkCardLinkFor = Effect.fn("links.checkCardLink")(function* (
   ctx: AccountContext,
   userId: string,
   cardId: string,
   deps: LinkCheckDeps = defaultDeps
-): Promise<LinkOpenTarget> => {
+) {
   const docs = new VaultDocs(ctx.read.vault);
   const state = readLinkCheckState(docs, { cardId }, deps.now());
   if (state.kind === "unavailable") {
-    return { target: "unavailable" };
+    return { target: "unavailable" } as LinkOpenTarget;
   }
   if (state.kind === "original") {
-    return { target: "original", url: state.url };
+    return { target: "original", url: state.url } as LinkOpenTarget;
   }
   const { archive, url } = state;
   const original = (outcome: OpenOutcome, reason?: string): LinkOpenTarget => ({
@@ -351,56 +354,51 @@ export const checkCardLinkFor = async (
     outcome,
     ...(reason ? { reason } : {}),
   });
-  const archived = async (
-    outcome: OpenOutcome,
-    reason?: string
-  ): Promise<LinkOpenTarget> => {
-    const archiveUrl = await signedArchiveUrl(ctx.env, archive.storageKey);
-    return {
-      target: "archive",
-      url,
-      ...(archiveUrl ? { archiveUrl } : {}),
-      capturedAt: archive.capturedAt,
-      kind: archive.kind,
-      ...(archive.sourceHost ? { sourceHost: archive.sourceHost } : {}),
-      outcome,
-      ...(reason ? { reason } : {}),
-    };
-  };
+  const archived = (outcome: OpenOutcome, reason?: string) =>
+    signedArchiveUrl(ctx.env, archive.storageKey).pipe(
+      Effect.map(
+        (archiveUrl): LinkOpenTarget => ({
+          target: "archive",
+          url,
+          ...(archiveUrl ? { archiveUrl } : {}),
+          capturedAt: archive.capturedAt,
+          kind: archive.kind,
+          ...(archive.sourceHost ? { sourceHost: archive.sourceHost } : {}),
+          outcome,
+          ...(reason ? { reason } : {}),
+        })
+      )
+    );
   const cached = (answer: CachedAnswer) =>
     answer.outcome === "dead"
       ? archived("cached_dead", answer.reason)
-      : Promise.resolve(original("cached_alive", answer.reason));
+      : Effect.succeed(original("cached_alive", answer.reason));
 
   if (state.cached) {
-    return await cached(state.cached);
+    return yield* cached(state.cached);
   }
   if (!isCoreConfigured(ctx.env)) {
     return original("unsure", "unconfigured");
   }
-  const claim = await ctx.vault((write) =>
+  const claim = yield* ctx.writing((write) =>
     claimLinkCheck(write, { cardId: state.cardId, userId })
   );
   switch (claim.kind) {
     case "unavailable":
-      return { target: "unavailable" };
+      return { target: "unavailable" } as LinkOpenTarget;
     case "cached":
-      return await cached(claim);
+      return yield* cached(claim);
     case "rate_limited":
       return original("unsure", "rate_limited");
     case "busy": {
-      const answer = await waitForCheckInFlight(docs, state.cardId, deps);
-      return answer ? await cached(answer) : original("unsure", "in_flight");
+      const answer = yield* waitForCheckInFlight(docs, state.cardId, deps);
+      return answer ? yield* cached(answer) : original("unsure", "in_flight");
     }
     default:
       break;
   }
-  let result: CheckAnswer = { outcome: "unsure", reason: "aborted" };
-  try {
-    result = await askWorker(ctx.env, url);
-  } finally {
-    const finishedAt = deps.now();
-    await ctx.vault((write) =>
+  const finish = (result: CheckAnswer) =>
+    ctx.writing((write) =>
       finishLinkCheck(
         write,
         {
@@ -413,14 +411,20 @@ export const checkCardLinkFor = async (
             : { httpStatus: result.httpStatus }),
           reason: result.reason,
         },
-        finishedAt
+        deps.now()
       )
     );
-  }
+  // An interrupted check still ends its claim, as `aborted`.
+  const result = yield* askWorker(ctx.env, url).pipe(
+    Effect.onInterrupt(() =>
+      finish({ outcome: "unsure", reason: "aborted" }).pipe(Effect.ignoreCause)
+    )
+  );
+  yield* finish(result);
   return result.outcome === "dead"
-    ? await archived("dead", result.reason)
+    ? yield* archived("dead", result.reason)
     : original(result.outcome, result.reason);
-};
+});
 
 /** The app API's link check, with the clock and wait it runs on. */
 export const linkCheckWrites = (
@@ -428,10 +432,10 @@ export const linkCheckWrites = (
 ): AccountWrites => ({
   "card/linkCheck:checkCardLinkForOpen": accountWrite(
     Schema.Struct({ cardId: Schema.String }),
-    async (ctx, { cardId }) => {
-      const { teakUserId } = requireOwner(ctx);
-      return await checkCardLinkFor(ctx, teakUserId, cardId, deps);
-    }
+    (ctx, { cardId }) =>
+      Effect.suspend(() =>
+        checkCardLinkFor(ctx, requireOwner(ctx).teakUserId, cardId, deps)
+      )
   ),
 });
 
