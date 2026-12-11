@@ -85,7 +85,7 @@ describe("authorizeV1 with a session token", () => {
     await world.put("users", [userDoc()]);
     const other = await fakeAuthKit();
     for (const token of [
-      await authKit.sign({}, { expiresIn: "-1s" }),
+      await authKit.sign({}, { expiresIn: -1 }),
       await other.sign(),
     ]) {
       expect(await authorize(token)).toMatchObject({

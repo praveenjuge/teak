@@ -4,9 +4,14 @@ import {
   WORKOS_USER_ID,
 } from "@teak/shared/workosIds";
 import { Data, Effect } from "effect";
-import { errors, type JWTPayload, type JWTVerifyGetKey, jwtVerify } from "jose";
 import { parseWorkosApiBase, workosIssuer } from "../workos/workosApi";
-import { remoteKeySet } from "./jwksCache";
+import {
+  isKeySetUnavailable,
+  type JwtClaims,
+  type KeySet,
+  remoteKeySet,
+  verifyJwt,
+} from "./jwksCache";
 
 /** A verified AuthKit session token's caller. */
 export interface WorkosSession {
@@ -17,7 +22,7 @@ export interface WorkosSession {
 
 /** A verified session and every claim of its token. */
 export interface VerifiedSession {
-  claims: JWTPayload;
+  claims: JwtClaims;
   session: WorkosSession;
 }
 
@@ -29,7 +34,7 @@ export interface VerifiedSession {
 export const workosKeySet = (
   clientId: string,
   apiBaseUrl: string | undefined
-): JWTVerifyGetKey =>
+): KeySet =>
   remoteKeySet(
     new URL(`/sso/jwks/${clientId}`, parseWorkosApiBase(apiBaseUrl)).href
   );
@@ -42,31 +47,6 @@ export class KeySetUnavailable extends Error {
   }
 }
 
-// What the key set throws when it was read and the token names no key in it.
-const TOKEN_KEY_FAILURES = new Set([
-  "ERR_JWKS_NO_MATCHING_KEY",
-  "ERR_JWKS_MULTIPLE_MATCHING_KEYS",
-]);
-
-// Tells the two apart by the step that failed: anything else the key set
-// throws (a timeout, a non-200 or non-JSON answer, a network error) means the
-// keys couldn't be read, whatever its code.
-const readingKeys =
-  (keySet: JWTVerifyGetKey): JWTVerifyGetKey =>
-  async (...args) => {
-    try {
-      return await keySet(...args);
-    } catch (error) {
-      if (
-        error instanceof errors.JOSEError &&
-        TOKEN_KEY_FAILURES.has(error.code)
-      ) {
-        throw error;
-      }
-      throw new KeySetUnavailable(error);
-    }
-  };
-
 /** AuthKit's signing keys couldn't be read, so no session can be checked. */
 export class SessionCheckUnavailable extends Data.TaggedError(
   "SessionCheckUnavailable"
@@ -74,7 +54,7 @@ export class SessionCheckUnavailable extends Data.TaggedError(
 
 interface SessionCheckOptions {
   clientId: string;
-  keySet: JWTVerifyGetKey;
+  keySet: KeySet;
 }
 
 /**
@@ -95,28 +75,26 @@ export const checkSessionToken = Effect.fn("auth.checkSessionToken")(function* (
       cause: new Error("WORKOS_CLIENT_ID must be a WorkOS client ID."),
     });
   }
-  const verified = yield* Effect.tryPromise({
-    try: () =>
-      jwtVerify(token, readingKeys(keySet), {
-        algorithms: ["RS256"],
-        issuer: workosIssuer(clientId),
-        // jose checks expiry only when the claim is there.
-        requiredClaims: ["exp"],
-      }),
-    catch: (cause) =>
-      cause instanceof errors.JOSEError
-        ? null
-        : new SessionCheckUnavailable({ cause }),
+  const claims = yield* verifyJwt(token, keySet, {
+    algorithms: ["RS256"],
+    issuer: workosIssuer(clientId),
+    // Expiry is checked only when the claim is there.
+    requiredClaims: ["exp"],
   }).pipe(
-    Effect.catch((failed) =>
-      failed === null ? Effect.succeed(null) : Effect.fail(failed)
+    Effect.catch((error) =>
+      isKeySetUnavailable(error)
+        ? Effect.fail(
+            new SessionCheckUnavailable({
+              cause: new KeySetUnavailable(error.cause ?? error),
+            })
+          )
+        : Effect.succeed(null)
     )
   );
-  if (!verified) {
+  if (!claims) {
     return null;
   }
-  const { payload } = verified;
-  const { sid, sub } = payload;
+  const { sid, sub } = claims;
   if (
     typeof sub !== "string" ||
     !WORKOS_USER_ID.test(sub) ||
@@ -126,12 +104,12 @@ export const checkSessionToken = Effect.fn("auth.checkSessionToken")(function* (
     return null;
   }
   return {
-    claims: payload,
+    claims,
     session: {
       workosUserId: sub,
       sessionId: sid,
       // AuthKit's JWT template names it `email_verified`.
-      emailVerified: payload.email_verified === true,
+      emailVerified: claims.email_verified === true,
     },
   };
 });

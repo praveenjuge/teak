@@ -23,13 +23,13 @@ import {
   HttpServerResponse,
 } from "effect/http";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
-import type { JWTVerifyGetKey } from "jose";
 import { failureOf, fromPromise } from "../../../boundary/entry";
 import { errorMessage } from "../../../errors";
 import type { Bindings, TeakConfig } from "../../../services";
 import { authConfig } from "../../account/reads";
 import { bootstrap } from "../../auth/bootstrap";
 import { edgeHandoffFor, handedOffCaller } from "../../auth/edgeHandoff";
+import type { KeySet } from "../../auth/jwksCache";
 import { oauthDisconnect } from "../../auth/oauthDisconnect";
 import { apiRequestLimit, invalidAuthLimit } from "../../auth/rateLimits";
 import { authorizedCaller, type V1Caller } from "../../auth/v1Caller";
@@ -58,7 +58,7 @@ interface V1RequestState {
   readonly env: Env;
   /** A failure a handler raised, handed back to the route as it was. */
   failure?: Cause.Cause<unknown>;
-  readonly keySet: JWTVerifyGetKey;
+  readonly keySet: KeySet;
   readonly operationId: PublicApiOperationId;
   readonly params: Readonly<Record<string, string>>;
   /** The Worker's own `Request`: the edge's handoff is keyed by it. */
@@ -417,7 +417,7 @@ const refusedByContract = (cause: Cause.Cause<unknown>) =>
  */
 export const serveV1 = (options: {
   env: Env;
-  keySet: JWTVerifyGetKey;
+  keySet: KeySet;
   operationId: PublicApiOperationId;
   params: Readonly<Record<string, string>>;
   request: Request;
@@ -456,7 +456,7 @@ class BootstrapFailed extends Data.TaggedError("BootstrapFailed")<{
 }> {}
 
 /** `bootstrapAccount`: the session checks out, with or without an account. */
-const v1Bootstrap = (env: Env, request: Request, keys: JWTVerifyGetKey) =>
+const v1Bootstrap = (env: Env, request: Request, keys: KeySet) =>
   Effect.gen(function* () {
     const token = bearerToken(
       request.headers.get("Authorization") ?? undefined

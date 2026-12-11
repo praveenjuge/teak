@@ -9,9 +9,17 @@ import {
   WORKOS_CLIENT_ID,
   WORKOS_USER_ID,
 } from "@teak/shared/workosIds";
-import { Effect } from "effect";
-import { errors, type JWTVerifyOptions, jwtVerify } from "jose";
-import { JwksUnavailable, remoteKeySet } from "./jwksCache";
+import { Duration, Effect } from "effect";
+import type { JoseError, Jwt } from "effect/jose";
+import {
+  isKeySetUnavailable,
+  isTokenExpired,
+  type JwtClaims,
+  type KeySet,
+  remoteKeySet,
+  unverifiedClaims,
+  verifyJwt,
+} from "./jwksCache";
 
 export type WorkosResource = "api" | "mcp";
 
@@ -86,23 +94,31 @@ export const revocableConnectTokenPrincipal = (
 ): Effect.Effect<ConnectTokenCheck<WorkosRevocationPrincipal>> =>
   connectTokenCheck(token, config, true);
 
-type Payload = Awaited<ReturnType<typeof jwtVerify>>["payload"];
-
-const verifyWith = (
-  token: string,
-  keys: ReturnType<typeof remoteKeySet>,
-  options: JWTVerifyOptions
-) =>
-  Effect.tryPromise({
-    try: () => jwtVerify(token, keys, options),
-    catch: (error): unknown => error,
-  });
-
 const refusalOf = (error: unknown): ConnectTokenRefusal => {
-  if (error instanceof JwksUnavailable) {
+  if (isKeySetUnavailable(error)) {
     return "jwks_unavailable";
   }
-  return error instanceof errors.JWTExpired ? "expired" : "invalid";
+  return isTokenExpired(error) ? "expired" : "invalid";
+};
+
+/**
+ * Verifies an expired token with just enough clock tolerance to cover how
+ * late it is, so every other check still applies.
+ */
+const verifyExpired = (
+  token: string,
+  keys: KeySet,
+  options: Jwt.VerifyWithKeySetOptions
+): Effect.Effect<JwtClaims, JoseError.JoseError | "expired_without_expiry"> => {
+  const expiry = unverifiedClaims(token)?.exp;
+  if (!(typeof expiry === "number" && Number.isFinite(expiry))) {
+    return Effect.fail("expired_without_expiry");
+  }
+  const late = Math.max(0, Math.floor(Date.now() / 1000) - expiry + 1);
+  return verifyJwt(token, keys, {
+    ...options,
+    clockTolerance: Duration.seconds(late),
+  });
 };
 
 function connectTokenCheck(
@@ -133,33 +149,17 @@ function connectTokenCheck(
       return null;
     }
     const keys = remoteKeySet(new URL("/oauth2/jwks", config.issuer).href);
-    const options: JWTVerifyOptions = {
+    const options: Jwt.VerifyWithKeySetOptions = {
       issuer: config.issuer,
       audience: config.audience,
       algorithms: ["RS256"],
-      requiredClaims: [
-        "sub",
-        "aud",
-        "iss",
-        "exp",
-        "iat",
-        "sid",
-        "client_id",
-        "scope",
-      ],
+      // sid, client_id and scope are checked in `principalOf`.
+      requiredClaims: ["sub", "aud", "iss", "exp", "iat"],
     };
-    const { payload } = yield* verifyWith(token, keys, options).pipe(
+    const payload = yield* verifyJwt(token, keys, options).pipe(
       Effect.catchIf(
-        (error) => allowExpired && error instanceof errors.JWTExpired,
-        (error) => {
-          const expiry = (error as errors.JWTExpired).payload.exp;
-          return typeof expiry === "number" && Number.isFinite(expiry)
-            ? verifyWith(token, keys, {
-                ...options,
-                currentDate: new Date((expiry - 1) * 1000),
-              })
-            : Effect.fail(new errors.JWTInvalid("expired_without_expiry"));
-        }
+        (error) => allowExpired && isTokenExpired(error),
+        () => verifyExpired(token, keys, options)
       )
     );
     return principalOf(payload, config.audience, allowExpired);
@@ -189,7 +189,7 @@ function connectTokenCheck(
 
 /** The principal of verified claims, or null when a claim isn't Connect's. */
 const principalOf = (
-  payload: Payload,
+  payload: JwtClaims,
   audience: string,
   allowExpired: boolean
 ): WorkosConnectPrincipal | WorkosRevocationPrincipal | null => {

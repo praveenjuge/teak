@@ -1,6 +1,6 @@
 import type { D1Client } from "@effect/sql-d1";
 import type { SqliteClient } from "@effect/sql-sqlite-do";
-import type { JWTPayload } from "jose";
+import type { JwtClaims } from "../auth/jwksCache";
 import type { CoreOps } from "../background/core";
 
 // What every read runs with: the caller's vault (its SQLite, through Effect
@@ -81,7 +81,7 @@ export type ResolvedOwner =
 /** A verified AuthKit session and the Teak owner it resolves to. */
 export interface SessionCaller {
   /** The token's verified claims. */
-  claims: JWTPayload;
+  claims: JwtClaims;
   emailVerified: boolean;
   owner: ResolvedOwner;
   sessionId: string;

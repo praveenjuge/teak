@@ -1,6 +1,6 @@
 import type { AppApiFunctionName } from "@teak/shared/appApiContract";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
-import type { JWTPayload } from "jose";
+import type { JwtClaims } from "../auth/jwksCache";
 import type { ReadEnv, SessionCaller } from "../reads/context";
 import { serveRead } from "../reads/serve";
 import { SESSION_ID, USER_ID } from "./authKit";
@@ -10,7 +10,7 @@ import { type Scenario, TEAK_USER } from "./vaultScenario";
 // query for a signed-in session (or no one), and a `/v1` GET for the vault's
 // owner. Shared by the library, account and jobs tests.
 
-export const session = (claims: JWTPayload = {}): SessionCaller => ({
+export const session = (claims: JwtClaims = {}): SessionCaller => ({
   claims: { email: "reader@example.com", name: "Reader", ...claims },
   emailVerified: true,
   owner: { status: "ok", teakUserId: TEAK_USER },

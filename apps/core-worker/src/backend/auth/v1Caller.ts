@@ -6,7 +6,6 @@ import {
   type TeakClientSource,
 } from "@teak/shared/publicApiHeaders";
 import { Effect } from "effect";
-import type { JWTVerifyGetKey } from "jose";
 import { GlobalDatabase, type GlobalDatabaseFailed } from "../../services";
 import type { Env } from "../env";
 import {
@@ -19,6 +18,7 @@ import type { GlobalDb, SessionCaller } from "../reads/context";
 import { resolveSessionOwner } from "../reads/session";
 import { claimsSessionIssuer } from "../workos/workosApi";
 import { connectCheck } from "./connect";
+import type { KeySet } from "./jwksCache";
 import type { WorkosResource } from "./workosConnectTokens";
 import { checkSessionToken } from "./workosSession";
 
@@ -119,7 +119,7 @@ const authorizeSession = Effect.fnUntraced(function* (
   env: Env,
   request: Request,
   token: string,
-  keySet: JWTVerifyGetKey
+  keySet: KeySet
 ) {
   const verified = yield* checkSessionToken(token, {
     clientId: env.WORKOS_CLIENT_ID,
@@ -173,7 +173,7 @@ const authorizeSession = Effect.fnUntraced(function* (
 
 export interface AuthorizeOptions {
   /** AuthKit's signing keys, for session tokens; tests pass their own. */
-  keySet?: JWTVerifyGetKey;
+  keySet?: KeySet;
 }
 
 /**
@@ -211,7 +211,7 @@ const callerFor = (
   token: string,
   kind: ReturnType<typeof bearerCredentialKind>,
   resource: WorkosResource,
-  keySet: JWTVerifyGetKey | undefined
+  keySet: KeySet | undefined
 ): Effect.Effect<
   V1Caller | V1Refusal,
   GlobalDatabaseFailed,

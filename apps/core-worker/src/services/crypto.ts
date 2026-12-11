@@ -1,5 +1,5 @@
 import { Context, Effect, Layer, Option, Scope } from "effect";
-import { Digest, Mac, SecureRandom } from "effect/crypto";
+import { Digest, Mac, SecureRandom, Signature } from "effect/crypto";
 import { Hex } from "effect/encoding";
 
 // Teak's hashing, HMAC signing and randomness, on effect/crypto.
@@ -14,14 +14,17 @@ import { Hex } from "effect/encoding";
 export type CryptoServices =
   | Digest.Digest
   | Mac.Mac
-  | SecureRandom.SecureRandom;
+  | SecureRandom.SecureRandom
+  | Signature.Signature;
 
 export const cryptoLayer: Layer.Layer<CryptoServices> = Layer.mergeAll(
   Digest.layerWebCrypto,
-  Mac.layerWebCrypto
+  Mac.layerWebCrypto,
+  Signature.layerWebCrypto
 ).pipe(Layer.provideMerge(SecureRandom.layerWebCrypto));
 
-const cryptoContext = Effect.runSync(
+/** The WebCrypto-backed services, built once for the isolate. */
+export const cryptoContext = Effect.runSync(
   Layer.buildWithScope(cryptoLayer, Scope.makeUnsafe())
 );
 
@@ -38,12 +41,12 @@ export const runCryptoSync = <A>(
 
 const encoder = new TextEncoder();
 
-const bytesOf = (value: string | ArrayBuffer | Uint8Array): Uint8Array =>
-  typeof value === "string"
-    ? encoder.encode(value)
-    : value instanceof Uint8Array
-      ? value
-      : new Uint8Array(value);
+const bytesOf = (value: string | ArrayBuffer | Uint8Array): Uint8Array => {
+  if (typeof value === "string") {
+    return encoder.encode(value);
+  }
+  return value instanceof Uint8Array ? value : new Uint8Array(value);
+};
 
 /** The lowercase hex SHA-256 of a string (UTF-8) or bytes. */
 export const sha256Hex = (

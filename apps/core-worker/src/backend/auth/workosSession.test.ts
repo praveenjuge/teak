@@ -1,7 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { errors, generateKeyPair, SignJWT } from "jose";
+import { Effect } from "effect";
+import { JoseError, Jwks } from "effect/jose";
 import { runRejectingAsThrown } from "../background/causeMessage";
 import { CLIENT_ID, fakeAuthKit, SESSION_ID, USER_ID } from "../test/authKit";
+import {
+  rsaKeyPair,
+  secondsFromNow,
+  signHs256Jwt,
+  signJwt,
+} from "../test/jwtKit";
+import { JwksUnavailable } from "./jwksCache";
 import {
   bearerToken,
   checkSessionToken,
@@ -63,27 +71,26 @@ describe("verifyWorkosSession", () => {
   });
 
   test("refuses an expired token, or one that never expires", async () => {
-    expect(
-      await verify(await authKit.sign({}, { expiresIn: "-1s" }))
-    ).toBeNull();
+    expect(await verify(await authKit.sign({}, { expiresIn: -1 }))).toBeNull();
     expect(
       await verify(await authKit.sign({}, { expiresIn: null }))
     ).toBeNull();
   });
 
   test("refuses a token signed with another key", async () => {
-    const { privateKey } = await generateKeyPair("RS256");
+    const { privateKey } = await rsaKeyPair("test");
     expect(
       await verify(await authKit.sign({}, { key: privateKey }))
     ).toBeNull();
   });
 
   test("refuses a token signed with a shared secret", async () => {
-    const token = await new SignJWT({ sub: USER_ID, sid: SESSION_ID })
-      .setProtectedHeader({ alg: "HS256", kid: "test" })
-      .setIssuer(`https://api.workos.com/user_management/${CLIENT_ID}`)
-      .setExpirationTime("5m")
-      .sign(new TextEncoder().encode("a shared secret of enough length"));
+    const token = await signHs256Jwt("a shared secret of enough length", {
+      sub: USER_ID,
+      sid: SESSION_ID,
+      iss: `https://api.workos.com/user_management/${CLIENT_ID}`,
+      exp: secondsFromNow(300),
+    });
     expect(await verify(token)).toBeNull();
   });
 
@@ -106,30 +113,37 @@ describe("verifyWorkosSession", () => {
 
   test("throws when WorkOS's keys can't be read", async () => {
     const token = await authKit.sign();
-    // A timeout, and jose's generic error for a non-200 or non-JSON answer.
-    for (const failure of [
-      new errors.JWKSTimeout("request timed out"),
-      new errors.JOSEError(
-        "Expected 200 OK from the JSON Web Key Set HTTP response"
-      ),
-      new TypeError("fetch failed"),
-    ]) {
-      const keySet = () => Promise.reject(failure);
-      const thrown = await verifyWorkosSession(token, {
-        clientId: CLIENT_ID,
-        keySet,
-      }).catch((error: unknown) => error);
-      expect(thrown).toBeInstanceOf(KeySetUnavailable);
-      expect((thrown as Error).cause).toBe(failure);
-    }
+    const failure = new JwksUnavailable({
+      cause: "status_503",
+      url: "https://api.workos.com/sso/jwks/x",
+    });
+    const keySet = Jwks.Jwks.of({
+      resolve: () =>
+        Effect.fail(
+          new JoseError.JoseError({
+            reason: new JoseError.KeySetUnavailable({
+              description: failure.message,
+              cause: failure,
+            }),
+          })
+        ),
+    });
+    const thrown = await verifyWorkosSession(token, {
+      clientId: CLIENT_ID,
+      keySet,
+    }).catch((error: unknown) => error);
+    expect(thrown).toBeInstanceOf(KeySetUnavailable);
+    expect((thrown as Error).cause).toBe(failure);
   });
 
   test("refuses a token that names a key WorkOS doesn't have", async () => {
-    const token = await new SignJWT({ sub: USER_ID, sid: SESSION_ID })
-      .setProtectedHeader({ alg: "RS256", kid: "retired" })
-      .setIssuer(`https://api.workos.com/user_management/${CLIENT_ID}`)
-      .setExpirationTime("5m")
-      .sign((await generateKeyPair("RS256")).privateKey);
+    const retired = await rsaKeyPair("retired");
+    const token = await signJwt(retired.privateKey, {
+      sub: USER_ID,
+      sid: SESSION_ID,
+      iss: `https://api.workos.com/user_management/${CLIENT_ID}`,
+      exp: secondsFromNow(300),
+    });
     expect(await verify(token)).toBeNull();
   });
 });

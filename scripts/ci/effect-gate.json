@@ -16,11 +16,11 @@
     "fetch": 1
   },
   "apps/core-worker": {
-    "async": 289,
+    "async": 287,
     "newPromise": 12,
     "promiseApi": 105,
     "thenChain": 40,
-    "tryCatch": 195,
+    "tryCatch": 193,
     "fetch": 7
   },
   "apps/extension": {
