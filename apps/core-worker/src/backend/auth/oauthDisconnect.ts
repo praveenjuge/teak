@@ -1,10 +1,12 @@
 import { MAX_BEARER_LENGTH, parseBearer } from "@teak/shared/bearer";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
-import { callVault, queryGlobal } from "../../services";
-import { checkConsent } from "../account/workos";
+import { Effect, Layer } from "effect";
+import { GlobalDatabase, Vaults } from "../../services";
+import { consentCheck } from "../account/workos";
+import { runRejectingAsThrown } from "../background/causeMessage";
 import type { Env } from "../env";
 import { connectIssuer, connectResources } from "./connect";
-import { verifyWorkosConnectTokenSignatureForRevocation } from "./workosConnectTokens";
+import { revocableConnectTokenPrincipal } from "./workosConnectTokens";
 
 // `POST /v1/oauth/disconnect`: a CLI, extension or Raycast Connect grant
 // disconnects itself with its own token, expired or not. 204 done, 401 refused, 503 WorkOS unavailable. The
@@ -17,10 +19,10 @@ const answer = (status: number) =>
     headers: { ...PUBLIC_API_CORS_HEADERS, "Cache-Control": "no-store" },
   });
 
-export const serveOAuthDisconnect = async (
+export const oauthDisconnect = Effect.fn("auth.oauthDisconnect")(function* (
   env: Env,
   request: Request
-): Promise<Response> => {
+) {
   const token = parseBearer(request.headers.get("authorization"));
   if (!token || token.length > MAX_BEARER_LENGTH) {
     return answer(401);
@@ -30,32 +32,28 @@ export const serveOAuthDisconnect = async (
   if (!(issuer && resources)) {
     return answer(503);
   }
-  let unavailable = false;
-  const verified = await verifyWorkosConnectTokenSignatureForRevocation(token, {
+  const verified = yield* revocableConnectTokenPrincipal(token, {
     issuer,
     audience: resources.api,
-    onUnavailable: () => {
-      unavailable = true;
-    },
   });
-  if (!verified) {
-    return answer(unavailable ? 503 : 401);
+  if (verified.status === "refused") {
+    return answer(verified.reason === "jwks_unavailable" ? 503 : 401);
   }
   const principal = {
-    clientId: verified.clientId,
-    consentId: verified.consentId,
-    workosUserId: verified.workosUserId,
+    clientId: verified.principal.clientId,
+    consentId: verified.principal.consentId,
+    workosUserId: verified.principal.workosUserId,
   };
-  const checked = await queryGlobal(env, (global) =>
-    checkConsent({ global }, principal)
-  );
+  const global = yield* GlobalDatabase;
+  const checked = yield* consentCheck({ global: global.db }, principal);
   if (checked.status === "denied") {
     return answer(401);
   }
   if (checked.status === "revoked") {
     return answer(204);
   }
-  const done = await callVault(env, checked.userId, (vault) =>
+  const vaults = yield* Vaults;
+  const done = yield* vaults.call(checked.userId, (vault) =>
     vault.serveWrite({
       kind: "oauthDisconnect",
       principal,
@@ -64,4 +62,20 @@ export const serveOAuthDisconnect = async (
     })
   );
   return answer(done.status);
-};
+});
+
+/** `oauthDisconnect` as a Promise that rejects as D1 or the vault threw. */
+export const serveOAuthDisconnect = (
+  env: Env,
+  request: Request
+): Promise<Response> =>
+  runRejectingAsThrown(
+    oauthDisconnect(env, request).pipe(
+      Effect.provide(
+        Layer.merge(
+          GlobalDatabase.layer(env.GLOBAL_DB),
+          Vaults.layer(env.USER_VAULT)
+        )
+      )
+    )
+  );

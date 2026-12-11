@@ -371,12 +371,6 @@ export const consentCheck = Effect.fn("workos.consentCheck")(function* (
     : denied;
 });
 
-/** `consentCheck` as a Promise. */
-export const checkConsent = (
-  ctx: Pick<AccountContext, "global">,
-  principal: { clientId: string; consentId: string; workosUserId: string }
-): Promise<ConsentCheck> => runRejectingAsThrown(consentCheck(ctx, principal));
-
 /**
  * `applicationDisconnect.revoke`: the consent (and every earlier one for the
  * same app) is revoked and its disconnect done.

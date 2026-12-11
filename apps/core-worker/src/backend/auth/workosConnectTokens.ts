@@ -30,11 +30,6 @@ interface ConnectTokenConfig {
   issuer: string;
 }
 
-interface ConnectTokenCallbacks extends ConnectTokenConfig {
-  onExpired?: () => void;
-  onUnavailable?: () => void;
-}
-
 const REQUIRED_SCOPES = ["openid", "profile", "email"];
 
 function validClientId(value: unknown): value is string {
@@ -90,40 +85,6 @@ export const revocableConnectTokenPrincipal = (
   config: ConnectTokenConfig
 ): Effect.Effect<ConnectTokenCheck<WorkosRevocationPrincipal>> =>
   connectTokenCheck(token, config, true);
-
-/** `connectTokenPrincipal` as a Promise, calling back on why it refused. */
-export const verifyWorkosConnectTokenSignature = (
-  token: string,
-  config: ConnectTokenCallbacks
-): Promise<WorkosConnectPrincipal | null> =>
-  Effect.runPromise(
-    withCallbacks(connectTokenPrincipal(token, config), config)
-  );
-
-/** `revocableConnectTokenPrincipal` as a Promise, calling back on refusal. */
-export const verifyWorkosConnectTokenSignatureForRevocation = (
-  token: string,
-  config: ConnectTokenCallbacks
-): Promise<WorkosRevocationPrincipal | null> =>
-  Effect.runPromise(
-    withCallbacks(revocableConnectTokenPrincipal(token, config), config)
-  );
-
-const withCallbacks = <P>(
-  check: Effect.Effect<ConnectTokenCheck<P>>,
-  config: ConnectTokenCallbacks
-): Effect.Effect<P | null> =>
-  Effect.map(check, (checked) => {
-    if (checked.status === "ok") {
-      return checked.principal;
-    }
-    if (checked.reason === "jwks_unavailable") {
-      config.onUnavailable?.();
-    } else if (checked.reason === "expired") {
-      config.onExpired?.();
-    }
-    return null;
-  });
 
 type Payload = Awaited<ReturnType<typeof jwtVerify>>["payload"];
 
