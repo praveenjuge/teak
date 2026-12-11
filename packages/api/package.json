@@ -8,7 +8,7 @@
   "scripts": {
     "generate": "bun scripts/generate-openapi.ts",
     "test": "bun test __tests__ --dots",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "effect-tsgo tsc --noEmit"
   },
   "dependencies": {
     "@teak/shared": "workspace:*",

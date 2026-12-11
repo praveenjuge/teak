@@ -1,4 +1,5 @@
 {
+  "extends": "../../tsconfig.effect.json",
   // The SDK's response types against the backend's serializers
   // (src/responseTypes.check.ts), with the Workers runtime's types from
   // apps/core-worker/worker-configuration.d.ts rather than Bun's.

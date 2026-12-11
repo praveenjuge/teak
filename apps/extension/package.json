@@ -14,7 +14,7 @@
     "generate": "bun --no-env-file run ../../scripts/repo/generated-copies.ts extension",
     "postinstall": "wxt prepare",
     "test": "bun test __tests__ --dots",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "effect-tsgo tsc --noEmit",
     "zip": "wxt zip",
     "zip:firefox": "wxt zip -b firefox"
   },

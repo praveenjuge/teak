@@ -35,7 +35,7 @@
     },
     "typecheck": {
       "dependsOn": ["transit"],
-      "inputs": ["$TURBO_DEFAULT$"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.effect.json"],
       "outputs": []
     }
   }

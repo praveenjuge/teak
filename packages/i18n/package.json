@@ -10,7 +10,7 @@
   },
   "scripts": {
     "test": "bun test src",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "effect-tsgo tsc --noEmit"
   },
   "dependencies": {
     "@formatjs/icu-messageformat-parser": "3.5.23",

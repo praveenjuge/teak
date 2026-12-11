@@ -11,7 +11,7 @@
     "dev:local": "wrangler dev --var POSTHOG_PROJECT_TOKEN:",
     "generate": "wrangler types",
     "test": "bun test src container/src fetcher/src mcp-app/src",
-    "typecheck": "tsc --noEmit && tsc -p container --noEmit && tsc -p fetcher --noEmit && tsc -p mcp-app --noEmit"
+    "typecheck": "effect-tsgo tsc --noEmit && effect-tsgo tsc -p container --noEmit && effect-tsgo tsc -p fetcher --noEmit && effect-tsgo tsc -p mcp-app --noEmit"
   },
   "dependencies": {
     "@cf-wasm/photon": "catalog:",

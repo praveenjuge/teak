@@ -14,7 +14,7 @@
     "generate": "bun run scripts/generate-routes.ts",
     "preview": "vite preview",
     "test": "bun test --parallel --conditions development src --dots",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "effect-tsgo tsc --noEmit"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

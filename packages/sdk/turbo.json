@@ -8,6 +8,7 @@
       "dependsOn": ["transit", "@teak/core-worker#generate"],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tsconfig.effect.json",
         "$TURBO_ROOT$/packages/shared/**",
         "$TURBO_ROOT$/apps/core-worker/src/**",
         "$TURBO_ROOT$/apps/core-worker/migrations/**",

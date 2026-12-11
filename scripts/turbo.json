@@ -67,6 +67,7 @@
     "typecheck": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tsconfig.effect.json",
         "$TURBO_ROOT$/apps/apple/scripts/*.ts",
         "$TURBO_ROOT$/apps/apple/tests/*.ts",
         "$TURBO_ROOT$/apps/android/scripts/*.ts",
