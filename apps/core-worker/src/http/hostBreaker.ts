@@ -35,13 +35,8 @@ const hostBreaker = Context.get(
 );
 
 /** The circuit key for `url`: its host name, or the URL when it has none. */
-export const hostKey = (url: string): string => {
-  try {
-    return new URL(url).hostname.toLowerCase();
-  } catch {
-    return url;
-  }
-};
+export const hostKey = (url: string): string =>
+  URL.parse(url)?.hostname.toLowerCase() ?? url;
 
 /** Whether a call's failure says the host is down, as opposed to the request. */
 export type HostDown<E> = (error: E) => boolean;
