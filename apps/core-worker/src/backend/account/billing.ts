@@ -3,12 +3,11 @@ import {
   isApprovedPolarProductId,
 } from "@teak/shared/polarPlans";
 import { normalizeErrorClass } from "@teak/shared/telemetry";
-import { eq } from "drizzle-orm";
 import { Cause, Effect, Schema } from "effect";
 import { readSetting, settings } from "../../services/config";
+import { asGlobalFailure } from "../../services/globalDatabase";
 import { causeMessage, thrownBy } from "../background/causeMessage";
 import { polarCall } from "../billing/polar";
-import { billingCustomers } from "../global/schema";
 import { appBaseUrl } from "../reads/appUrl";
 import { appError, refuse } from "../writes/context";
 import { queueBackendEvent } from "../writes/outbox";
@@ -81,12 +80,11 @@ const customerRow = Effect.fn("billing.customerRow")(function* (
   ctx: AccountContext,
   teakUserId: string
 ) {
-  const rows = yield* ctx.d1((db) =>
-    db
-      .select()
-      .from(billingCustomers)
-      .where(eq(billingCustomers.userId, teakUserId))
-      .limit(2)
+  const { sql } = ctx.global;
+  const rows = yield* asGlobalFailure(
+    sql<{
+      id: string;
+    }>`SELECT id FROM billing_customers WHERE user_id = ${teakUserId} LIMIT 2`
   );
   if (rows.length > 1) {
     return yield* Effect.die(
@@ -115,11 +113,9 @@ const ensurePolarCustomer = Effect.fn("billing.ensureCustomer")(function* (
   if (!created.id) {
     return yield* Effect.die(new Error("Customer not created"));
   }
-  yield* ctx.d1((db) =>
-    db
-      .insert(billingCustomers)
-      .values({ id: created.id, userId: user.teakUserId })
-      .onConflictDoNothing()
+  const { sql } = ctx.global;
+  yield* asGlobalFailure(
+    sql`INSERT INTO billing_customers ${sql.insert({ id: created.id, user_id: user.teakUserId })} ON CONFLICT DO NOTHING`
   );
   const stored = yield* customerRow(ctx, user.teakUserId);
   if (!stored) {

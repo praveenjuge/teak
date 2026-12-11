@@ -1,13 +1,10 @@
-import { eq } from "drizzle-orm";
+import { Effect, Schema } from "effect";
+import { runRejectingAsThrown } from "../../../backend/background/causeMessage";
 import type { BackgroundContext } from "../../../backend/background/context";
 import { assertKeyInNamespace } from "../../../backend/background/core";
 import { inVault, type VaultCall } from "../../../backend/background/vaultCall";
-import {
-  accountDeletionStates,
-  accountStorageObjects,
-  users,
-} from "../../../backend/global/schema";
 import { newDocumentId } from "../../../backend/writes/store";
+import { asGlobalFailure } from "../../../services/globalDatabase";
 
 // The stored objects an account owns (`storage/ownership.ts`): a run
 // registers each key before it uploads, so an account being deleted refuses
@@ -15,68 +12,82 @@ import { newDocumentId } from "../../../backend/writes/store";
 // (`account_storage_objects`), so it is registered before the vault's
 // transaction opens (`prepare`); the transaction answers.
 
+/** A key another account owns, or a registration for someone else. */
+export class StorageOwnerConflict extends Schema.TaggedError<StorageOwnerConflict>()(
+  "StorageOwnerConflict",
+  { message: Schema.String }
+) {}
+
+const ownerConflict = () =>
+  Effect.fail(new StorageOwnerConflict({ message: "storage_owner_conflict" }));
+
 /** `accountClosedOrClosing`. */
-const accountClosedOrClosing = async (
+const accountClosedOrClosing = Effect.fnUntraced(function* (
   bg: BackgroundContext
-): Promise<boolean> => {
-  const { global } = bg.stores;
-  const [deletion] = await global
-    .select({ id: accountDeletionStates.id })
-    .from(accountDeletionStates)
-    .where(eq(accountDeletionStates.userId, bg.teakUserId))
-    .limit(1);
+) {
+  const { sql } = bg.stores.global;
+  const [deletion] = yield* asGlobalFailure(
+    sql`SELECT id FROM account_deletion_states WHERE user_id = ${bg.teakUserId} LIMIT 1`
+  );
   if (deletion) {
     return true;
   }
-  const [owner] = await global
-    .select({ deletedAt: users.deletedAt })
-    .from(users)
-    .where(eq(users.teakUserId, bg.teakUserId))
-    .limit(1);
+  const [owner] = yield* asGlobalFailure(
+    sql<{
+      deletedAt: number | null;
+    }>`SELECT deleted_at AS "deletedAt" FROM users WHERE teak_user_id = ${bg.teakUserId} LIMIT 1`
+  );
   return (owner?.deletedAt ?? null) !== null;
-};
+});
 
 /**
  * `registerOwnedObject`: records that the vault's owner owns `key`, unless
  * the account is closed or closing (false). A key another account owns is
  * refused.
  */
-export const registerOwnedObject = async (
-  bg: BackgroundContext,
-  {
-    exportJobId,
-    key,
-    userId,
-  }: { exportJobId?: string; key: string; userId: string }
-): Promise<boolean> => {
-  assertKeyInNamespace(bg.env, key);
-  // A vault registers keys for its own owner only.
-  if (userId !== bg.teakUserId) {
-    throw new Error("storage_owner_conflict");
-  }
-  if (await accountClosedOrClosing(bg)) {
-    return false;
-  }
-  const { global } = bg.stores;
-  const matches = await global
-    .select({ userId: accountStorageObjects.userId })
-    .from(accountStorageObjects)
-    .where(eq(accountStorageObjects.key, key))
-    .limit(2);
-  if (matches.some((row) => row.userId !== userId) || matches.length > 1) {
-    throw new Error("storage_owner_conflict");
-  }
-  if (matches.length === 0) {
-    await global.insert(accountStorageObjects).values({
-      id: newDocumentId(),
-      creationTime: bg.now(),
-      userId,
+export const registerOwnedObject = Effect.fn("storage.registerOwnedObject")(
+  function* (
+    bg: BackgroundContext,
+    {
+      exportJobId,
       key,
-      ...(exportJobId ? { exportJobId } : {}),
+      userId,
+    }: { exportJobId?: string; key: string; userId: string }
+  ) {
+    yield* Effect.try({
+      try: () => assertKeyInNamespace(bg.env, key),
+      catch: (error): unknown => error,
     });
+    // A vault registers keys for its own owner only.
+    if (userId !== bg.teakUserId) {
+      return yield* ownerConflict();
+    }
+    if (yield* accountClosedOrClosing(bg)) {
+      return false;
+    }
+    const { sql } = bg.stores.global;
+    const matches = yield* asGlobalFailure(
+      sql<{
+        userId: string;
+      }>`SELECT user_id AS "userId" FROM account_storage_objects WHERE key = ${key} LIMIT 2`
+    );
+    if (matches.some((row) => row.userId !== userId) || matches.length > 1) {
+      return yield* ownerConflict();
+    }
+    if (matches.length === 0) {
+      yield* asGlobalFailure(
+        sql`INSERT INTO account_storage_objects ${sql.insert({
+          id: newDocumentId(),
+          creation_time: bg.now(),
+          user_id: userId,
+          key,
+          export_job_id: exportJobId ?? null,
+        })}`
+      );
+    }
+    return true;
   }
-  return true;
-};
+);
 
 /**
  * A run's registration of a key it is about to upload: false when the
@@ -91,6 +102,6 @@ export const registerObjectInVault = (
     call,
     (ctx, registered: boolean) => registered && !ctx.account.closed,
     {
-      prepare: (bg) => registerOwnedObject(bg, args),
+      prepare: (bg) => runRejectingAsThrown(registerOwnedObject(bg, args)),
     }
   );

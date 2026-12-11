@@ -1,6 +1,5 @@
-import { eq } from "drizzle-orm";
 import { Effect, Schema } from "effect";
-import { inboundEmailSettings, users } from "../global/schema";
+import { asGlobalFailure } from "../../services/globalDatabase";
 import { refuse } from "../writes/context";
 import { queueBackendEvent } from "../writes/outbox";
 import { checkLimit, spendLimit } from "../writes/rateLimits";
@@ -22,16 +21,13 @@ const senderVerified = Effect.fn("inbound.senderVerified")(function* (
   ctx: AccountContext,
   teakUserId: string
 ) {
-  const rows = yield* ctx.d1((db) =>
-    db
-      .select({
-        emailVerified: users.emailVerified,
-        deletedAt: users.deletedAt,
-        workosDeletedAt: users.workosDeletedAt,
-      })
-      .from(users)
-      .where(eq(users.teakUserId, teakUserId))
-      .limit(2)
+  const { sql } = ctx.global;
+  const rows = yield* asGlobalFailure(
+    sql<{
+      deletedAt: number | null;
+      emailVerified: number;
+      workosDeletedAt: number | null;
+    }>`SELECT email_verified AS "emailVerified", deleted_at AS "deletedAt", workos_deleted_at AS "workosDeletedAt" FROM users WHERE teak_user_id = ${teakUserId} LIMIT 2`
   );
   if (rows.length > 1) {
     return yield* Effect.die(
@@ -43,7 +39,7 @@ const senderVerified = Effect.fn("inbound.senderVerified")(function* (
     user &&
       user.deletedAt === null &&
       user.workosDeletedAt === null &&
-      user.emailVerified === true
+      user.emailVerified === 1
   );
 });
 
@@ -71,12 +67,12 @@ const setEnabled = Effect.fn("inbound.setEnabled")(function* (
   ) {
     return yield* limited();
   }
-  const rows = yield* ctx.d1((db) =>
-    db
-      .select()
-      .from(inboundEmailSettings)
-      .where(eq(inboundEmailSettings.userId, teakUserId))
-      .limit(2)
+  const { sql } = ctx.global;
+  const rows = yield* asGlobalFailure(
+    sql<{
+      enabled: number;
+      id: string;
+    }>`SELECT id, enabled FROM inbound_email_settings WHERE user_id = ${teakUserId} LIMIT 2`
   );
   if (rows.length > 1) {
     return yield* Effect.die(
@@ -84,7 +80,7 @@ const setEnabled = Effect.fn("inbound.setEnabled")(function* (
     );
   }
   const [existing] = rows;
-  if (existing ? existing.enabled === enabled : !enabled) {
+  if (existing ? (existing.enabled === 1) === enabled : !enabled) {
     // The token is spent even when nothing changes.
     yield* ctx.writing((w) =>
       spendLimit(w, "inboundEmailSettings", { key: teakUserId })
@@ -102,20 +98,17 @@ const setEnabled = Effect.fn("inbound.setEnabled")(function* (
   if (!spent) {
     return yield* limited();
   }
-  yield* ctx.d1((db) =>
+  yield* asGlobalFailure(
     existing
-      ? db
-          .update(inboundEmailSettings)
-          .set({ enabled, updatedAt: ctx.now })
-          .where(eq(inboundEmailSettings.id, existing.id))
-      : db.insert(inboundEmailSettings).values({
+      ? sql`UPDATE inbound_email_settings SET enabled = ${enabled ? 1 : 0}, updated_at = ${ctx.now} WHERE id = ${existing.id}`
+      : sql`INSERT INTO inbound_email_settings ${sql.insert({
           id: newDocumentId(),
-          creationTime: ctx.now,
-          userId: teakUserId,
-          enabled,
-          createdAt: ctx.now,
-          updatedAt: ctx.now,
-        })
+          creation_time: ctx.now,
+          user_id: teakUserId,
+          enabled: enabled ? 1 : 0,
+          created_at: ctx.now,
+          updated_at: ctx.now,
+        })}`
   );
   return null;
 });

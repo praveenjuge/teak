@@ -34,7 +34,6 @@ import {
   SCENARIO_MARKER,
   type SeedPack,
   type SeedResult,
-  seedCall,
   seededCardByUrl,
   seedObjectKey,
   storeSeedObjects,
@@ -378,11 +377,7 @@ const storeOwned = Effect.fn("devSeed.storeOwned")(function* (
   body: string,
   contentType: string
 ) {
-  if (
-    !(yield* seedCall(() =>
-      registerOwnedObject(bg, { key, userId: bg.teakUserId })
-    ))
-  ) {
+  if (!(yield* registerOwnedObject(bg, { key, userId: bg.teakUserId }))) {
     return false;
   }
   yield* storeObject(bg.env, { body: encoder.encode(body), contentType, key });

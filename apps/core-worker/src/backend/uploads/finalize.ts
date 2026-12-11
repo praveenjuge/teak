@@ -32,7 +32,7 @@ import {
 } from "../../email/claims";
 import type { FilesFinalizeImageResult } from "../../protocol";
 import { registerOwnedObject } from "../../workflows/cardProcessing/vault/ownership";
-import { promised, thrownBy } from "../background/causeMessage";
+import { thrownBy } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
 import { coreOp, isCoreConfigured } from "../background/core";
 import { insertCard, type NewCard } from "../cards/cardWrites";
@@ -379,9 +379,7 @@ export const finalizeUpload = Effect.fn("uploads.finalize")(function* (
     fileName: validated.fileName,
     objectId: args.destinationObjectId,
   });
-  const owned = yield* promised(() =>
-    registerOwnedObject(bg, { key: destinationKey, userId })
-  );
+  const owned = yield* registerOwnedObject(bg, { key: destinationKey, userId });
   if (!owned) {
     return yield* Effect.fail(new Error("account_storage_write_denied"));
   }

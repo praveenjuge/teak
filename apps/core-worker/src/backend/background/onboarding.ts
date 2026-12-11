@@ -78,9 +78,10 @@ const storeOnboardingFiles = Effect.fn("onboarding.storeFiles")(function* (
   let called = false;
   return yield* Effect.gen(function* () {
     for (const key of keys) {
-      const owned = yield* promised(() =>
-        registerOwnedObject(bg, { key, userId: bg.teakUserId })
-      );
+      const owned = yield* registerOwnedObject(bg, {
+        key,
+        userId: bg.teakUserId,
+      });
       if (!owned) {
         return yield* Effect.fail(new Error("account_storage_write_denied"));
       }

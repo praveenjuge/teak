@@ -1,6 +1,7 @@
 import { RpcTarget } from "cloudflare:workers";
 import type { CardRunStage } from "@teak/shared/files/cardProcessing";
 import { stageCompleted } from "@teak/shared/processingStatus";
+import { runRejectingAsThrown } from "../../../backend/background/causeMessage";
 import {
   guarded,
   inVault,
@@ -280,7 +281,9 @@ const registerKeys = async (
   userId: string
 ): Promise<boolean> => {
   for (const key of new Set(keys)) {
-    if (!(await registerOwnedObject(bg, { key, userId }))) {
+    if (
+      !(await runRejectingAsThrown(registerOwnedObject(bg, { key, userId })))
+    ) {
       return false;
     }
   }

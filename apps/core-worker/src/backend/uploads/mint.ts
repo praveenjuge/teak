@@ -17,7 +17,6 @@ import {
 import { Effect } from "effect";
 import { registerOwnedObject } from "../../workflows/cardProcessing/vault/ownership";
 import { readFreeCardAllowance } from "../account/profile";
-import { promised } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
 import { type CoreEnv, uploadUrl } from "../background/core";
 import { appError, refuse, type WriteContext } from "../writes/context";
@@ -126,9 +125,10 @@ export const signPendingUpload = (
 /** `ensureObjectOwnership` for a pending key a write planned. */
 export const pendingUploadRegistered = Effect.fn("uploads.registerPending")(
   function* (bg: BackgroundContext, key: string) {
-    const registered = yield* promised(() =>
-      registerOwnedObject(bg, { key, userId: bg.teakUserId })
-    );
+    const registered = yield* registerOwnedObject(bg, {
+      key,
+      userId: bg.teakUserId,
+    });
     if (!registered) {
       return yield* Effect.fail(new Error("account_storage_write_denied"));
     }

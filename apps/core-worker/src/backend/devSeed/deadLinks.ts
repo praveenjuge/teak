@@ -11,7 +11,6 @@ import {
   ALREADY_SEEDED,
   type SeedPack,
   type SeedResult,
-  seedCall,
   seededCardByUrl,
   seedObjectKey,
   storeSeedObjects,
@@ -192,9 +191,10 @@ const writeStubPageArchives = (
       archives,
       (archive) =>
         Effect.gen(function* () {
-          const owned = yield* seedCall(() =>
-            registerOwnedObject(bg, { key: archive.key, userId: bg.teakUserId })
-          );
+          const owned = yield* registerOwnedObject(bg, {
+            key: archive.key,
+            userId: bg.teakUserId,
+          });
           if (owned) {
             yield* storeObject(bg.env, {
               body: encoder.encode(stubArchiveHtml(archive)),

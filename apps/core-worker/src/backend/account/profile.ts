@@ -2,23 +2,18 @@ import { FREE_TIER_LIMIT } from "@teak/shared/constants";
 import type { Doc } from "@teak/shared/model";
 import { isApprovedActiveSubscription } from "@teak/shared/polarPlans";
 import { workosDisplayName } from "@teak/shared/workosIds";
-import { and, count, eq, isNull } from "drizzle-orm";
+import { count, isNull } from "drizzle-orm";
 import { Effect } from "effect";
 import { readSetting, settings } from "../../services/config";
 import {
+  asGlobalFailure,
   type GlobalDatabaseFailed,
-  onGlobal,
 } from "../../services/globalDatabase";
 import { runRejectingAsThrown } from "../background/causeMessage";
-import {
-  billingCustomers,
-  billingProducts,
-  billingSubscriptions,
-  users,
-} from "../global/schema";
+import { billingSubscriptions, users } from "../global/schema";
 import { appBaseUrl as appBaseUrlFor } from "../reads/appUrl";
 import type { ReadContext, ReadEnv } from "../reads/context";
-import { documentsFrom } from "../reads/documents";
+import { documentsOfRows } from "../reads/documents";
 import { readLocale } from "../vault/locale";
 import { cards } from "../vault/schema";
 
@@ -53,15 +48,11 @@ export const ownerRow = Effect.fn("profile.ownerRow")(function* (
   ctx: Pick<ReadContext, "global">,
   teakUserId: string
 ) {
-  const rows = documentsFrom<UserDoc>(
+  const { sql } = ctx.global;
+  const rows = documentsOfRows<UserDoc>(
     users,
-    yield* onGlobal(ctx.global, (db) =>
-      db
-        .select()
-        .from(users)
-        .where(eq(users.teakUserId, teakUserId))
-        .limit(2)
-        .values()
+    yield* asGlobalFailure(
+      sql`SELECT * FROM users WHERE teak_user_id = ${teakUserId} LIMIT 2`
     )
   );
   if (rows.length > 1) {
@@ -130,31 +121,20 @@ export const sessionProfile = (
  */
 export const currentSubscription = Effect.fn("profile.currentSubscription")(
   function* (ctx: Pick<ReadContext, "global" | "now">, userId: string) {
-    const customers = yield* onGlobal(ctx.global, (db) =>
-      db
-        .select({ id: billingCustomers.id })
-        .from(billingCustomers)
-        .where(eq(billingCustomers.userId, userId))
-        .limit(2)
+    const { sql } = ctx.global;
+    const customers = yield* asGlobalFailure(
+      sql<{
+        id: string;
+      }>`SELECT id FROM billing_customers WHERE user_id = ${userId} LIMIT 2`
     );
     const [customer] = customers;
     if (customers.length !== 1 || !customer) {
       return null;
     }
-    const subscriptions = documentsFrom<SubscriptionDoc>(
+    const subscriptions = documentsOfRows<SubscriptionDoc>(
       billingSubscriptions,
-      yield* onGlobal(ctx.global, (db) =>
-        db
-          .select()
-          .from(billingSubscriptions)
-          .where(
-            and(
-              eq(billingSubscriptions.customerId, customer.id),
-              isNull(billingSubscriptions.endedAt)
-            )
-          )
-          .limit(2)
-          .values()
+      yield* asGlobalFailure(
+        sql`SELECT * FROM billing_subscriptions WHERE customer_id = ${customer.id} AND ended_at IS NULL LIMIT 2`
       )
     );
     const [subscription] = subscriptions;
@@ -168,12 +148,8 @@ export const currentSubscription = Effect.fn("profile.currentSubscription")(
     ) {
       return null;
     }
-    const [product] = yield* onGlobal(ctx.global, (db) =>
-      db
-        .select({ id: billingProducts.id })
-        .from(billingProducts)
-        .where(eq(billingProducts.id, subscription.productId))
-        .limit(1)
+    const [product] = yield* asGlobalFailure(
+      sql`SELECT id FROM billing_products WHERE id = ${subscription.productId} LIMIT 1`
     );
     return product ? subscription : null;
   }
