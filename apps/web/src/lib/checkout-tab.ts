@@ -1,4 +1,5 @@
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
+import { Data, Effect } from "effect";
 
 export interface CheckoutTab {
   close: () => void;
@@ -6,10 +7,15 @@ export interface CheckoutTab {
   opener: unknown;
 }
 
+/** Polar answered with a URL that isn't http(s). */
+export class InvalidCheckoutUrl extends Data.TaggedError("InvalidCheckoutUrl")<{
+  readonly message: string;
+}> {}
+
 export interface ReservedCheckoutTab {
-  navigate: (
-    createCheckoutUrl: () => Promise<string>
-  ) => Promise<"new-tab" | "same-tab">;
+  navigate: <E>(
+    checkoutUrl: Effect.Effect<string, E>
+  ) => Effect.Effect<"new-tab" | "same-tab", E | InvalidCheckoutUrl>;
 }
 
 /**
@@ -33,25 +39,25 @@ export function reserveCheckoutTab({
   }
 
   return {
-    navigate: async (createCheckoutUrl) => {
-      let checkoutUrl: string;
-      try {
-        const safeUrl = sanitizeExternalUrl(await createCheckoutUrl());
-        if (!safeUrl) {
-          throw new Error("Invalid checkout URL");
-        }
-        checkoutUrl = safeUrl;
-      } catch (error) {
-        tab?.close();
-        throw error;
-      }
-
-      if (!tab) {
-        assign(checkoutUrl);
-        return "same-tab";
-      }
-      tab.location.href = checkoutUrl;
-      return "new-tab";
-    },
+    navigate: (checkoutUrl) =>
+      checkoutUrl.pipe(
+        Effect.flatMap((url) => {
+          const safeUrl = sanitizeExternalUrl(url);
+          return safeUrl
+            ? Effect.succeed(safeUrl)
+            : Effect.fail(
+                new InvalidCheckoutUrl({ message: "Invalid checkout URL" })
+              );
+        }),
+        Effect.tapError(() => Effect.sync(() => tab?.close())),
+        Effect.map((safeUrl) => {
+          if (!tab) {
+            assign(safeUrl);
+            return "same-tab" as const;
+          }
+          tab.location.href = safeUrl;
+          return "new-tab" as const;
+        })
+      ),
   };
 }

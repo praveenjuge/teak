@@ -8,6 +8,7 @@ import type {
   UploadFileResult,
   UploadMultipleFilesResultItem,
 } from "@teak/shared/types";
+import { Effect } from "effect";
 import { useCallback, useRef, useState } from "react";
 import { resource, useScoped } from "@/lib/scoped";
 import {
@@ -19,6 +20,7 @@ import type { AdditionalFileMetadata } from "@/lib/upload/mediaMetadata";
 import type {
   FileUploadDependencies,
   FileUploadError,
+  FileUploadOutcome,
 } from "@/lib/upload/uploadFile";
 import { refusalOf } from "@/lib/v1Errors";
 
@@ -86,6 +88,18 @@ const toFileUploadError = (
   }
   return { message: error instanceof Error ? error.message : t("failed") };
 };
+
+/** Ends as cancelled once `signal` aborts. */
+const cancelledBy = (signal: AbortSignal) =>
+  Effect.callback<FileUploadOutcome>((resume) => {
+    const onAbort = () => resume(Effect.succeed({ outcome: "cancelled" }));
+    if (signal.aborted) {
+      onAbort();
+      return;
+    }
+    signal.addEventListener("abort", onAbort, { once: true });
+    return Effect.sync(() => signal.removeEventListener("abort", onAbort));
+  });
 
 const fileBucket = (mimeType?: string): string => {
   const bucket = mimeType?.split("/", 1)[0] ?? "unknown";
@@ -155,143 +169,144 @@ export function useFileUploadCore(
   }, []);
 
   const uploadFile = useCallback(
-    async (
+    (
       file: File,
       options: {
         content?: string;
         additionalMetadata?: AdditionalFileMetadata;
       } = {}
-    ): Promise<UploadFileResult> => {
-      const abortController = beginUpload();
-      setIsUploading(true);
-      setProgress(0);
-      setError(null);
-      const bucket = fileBucket(file.type);
-      const report = (next: number) => {
-        config.onProgress?.(next);
-        setProgress(next);
-      };
-
-      try {
+    ): Effect.Effect<UploadFileResult> =>
+      Effect.suspend(() => {
+        const abortController = beginUpload();
+        setIsUploading(true);
+        setProgress(0);
+        setError(null);
+        const bucket = fileBucket(file.type);
+        const report = (next: number) => {
+          config.onProgress?.(next);
+          setProgress(next);
+        };
+        const failed = (error: unknown): UploadFileResult => {
+          captureEvent("file_upload_failed", {
+            bucket,
+            error_class: normalizeErrorClass(error),
+            size_bucket: resolveSizeBucket(file.size),
+          });
+          const fileError = toFileUploadError(error, t, errors);
+          if (shouldCaptureUploadError(fileError.code)) {
+            captureClientException(error, {
+              "error.code": fileError.code,
+              "file.bucket": bucket,
+              operation: "storage.upload",
+            });
+          }
+          setError(fileError);
+          config.onError?.(fileError);
+          return {
+            success: false,
+            error: fileError.message,
+            errorCode: fileError.code,
+          };
+        };
         // The upload's code loads on first use. Cancelling (a new upload,
         // unmounting) interrupts it, which aborts every request still in
         // flight; nothing after it runs.
-        const ended = await import("@/lib/upload/uploadFile").then(
-          ({ runFileUpload }) =>
-            runFileUpload(
-              {
-                dependencies,
-                file,
-                messages: {
-                  createFailed: t("createFailed"),
-                  prepareFailed: t("prepareFailed"),
-                  serverMessage: (message) =>
-                    translateServerMessage(errors, message),
-                  tooLarge: translateErrorKey(errors, "cards.FILE_TOO_LARGE"),
-                  unsupportedType: t("unsupportedType"),
-                },
-                options,
-                report,
+        return Effect.tryPromise({
+          try: () => import("@/lib/upload/uploadFile"),
+          catch: (error) => error,
+        }).pipe(
+          Effect.flatMap(({ fileUploadOutcome }) =>
+            fileUploadOutcome({
+              dependencies,
+              file,
+              messages: {
+                createFailed: t("createFailed"),
+                prepareFailed: t("prepareFailed"),
+                serverMessage: (message) =>
+                  translateServerMessage(errors, message),
+                tooLarge: translateErrorKey(errors, "cards.FILE_TOO_LARGE"),
+                unsupportedType: t("unsupportedType"),
               },
-              abortController.signal
-            ),
-          (error: unknown) => ({ error, outcome: "failed" as const })
+              options,
+              report,
+            })
+          ),
+          Effect.catch((error) =>
+            Effect.succeed<FileUploadOutcome>({ error, outcome: "failed" })
+          ),
+          Effect.raceFirst(cancelledBy(abortController.signal)),
+          Effect.map((ended): UploadFileResult => {
+            if (ended.outcome === "uploaded") {
+              report(100);
+              config.onSuccess?.(ended.cardId);
+              captureEvent("file_upload_completed", {
+                bucket,
+                size_bucket: resolveSizeBucket(file.size),
+              });
+              return { success: true, cardId: ended.cardId };
+            }
+            if (ended.outcome === "cancelled") {
+              return { success: false, error: t("cancelled") };
+            }
+            return failed(ended.error);
+          }),
+          Effect.ensuring(Effect.sync(() => finishUpload(abortController)))
         );
-        if (ended.outcome === "uploaded") {
-          report(100);
-          config.onSuccess?.(ended.cardId);
-          captureEvent("file_upload_completed", {
-            bucket,
-            size_bucket: resolveSizeBucket(file.size),
-          });
-          return { success: true, cardId: ended.cardId };
-        }
-        if (ended.outcome === "cancelled") {
-          return { success: false, error: t("cancelled") };
-        }
-        const { error } = ended;
-
-        captureEvent("file_upload_failed", {
-          bucket,
-          error_class: normalizeErrorClass(error),
-          size_bucket: resolveSizeBucket(file.size),
-        });
-
-        const fileError = toFileUploadError(error, t, errors);
-
-        if (shouldCaptureUploadError(fileError.code)) {
-          captureClientException(error, {
-            "error.code": fileError.code,
-            "file.bucket": bucket,
-            operation: "storage.upload",
-          });
-        }
-
-        setError(fileError);
-        config.onError?.(fileError);
-        return {
-          success: false,
-          error: fileError.message,
-          errorCode: fileError.code,
-        };
-      } finally {
-        finishUpload(abortController);
-      }
-    },
+      }),
     [dependencies, config, beginUpload, finishUpload, t, errors]
   );
 
   const uploadMultipleFiles = useCallback(
-    async (
+    (
       files: File[],
       options: {
         content?: string;
         additionalMetadata?: AdditionalFileMetadata;
       } = {}
-    ): Promise<UploadMultipleFilesResultItem[]> => {
-      if (files.length > MAX_FILES_PER_UPLOAD) {
-        const errorInfo: FileUploadError = {
-          message: translateErrorKey(errors, "cards.TOO_MANY_FILES"),
-          code: CARD_ERROR_CODES.TOO_MANY_FILES,
-        };
-        setError(errorInfo);
-        config.onError?.(errorInfo);
-        return files.map((file) => ({
-          file: file.name,
-          success: false as const,
-          error: errorInfo.message,
-          errorCode: errorInfo.code,
-        }));
-      }
-
-      const results: UploadMultipleFilesResultItem[] = [];
-      // Once the account is out of cards or rate limited, every later file
-      // would upload in full only to be refused, so the rest are reported
-      // with the same reason instead. Unmounting cancels the rest too.
-      let stopped: UploadFileResult | null = null;
-
-      for (const file of files) {
-        if (!stopped && isUnmountedRef.current) {
-          stopped = { success: false, error: t("cancelled") };
+    ): Effect.Effect<UploadMultipleFilesResultItem[]> =>
+      Effect.gen(function* () {
+        if (files.length > MAX_FILES_PER_UPLOAD) {
+          const errorInfo: FileUploadError = {
+            message: translateErrorKey(errors, "cards.TOO_MANY_FILES"),
+            code: CARD_ERROR_CODES.TOO_MANY_FILES,
+          };
+          setError(errorInfo);
+          config.onError?.(errorInfo);
+          return files.map((file) => ({
+            file: file.name,
+            success: false as const,
+            error: errorInfo.message,
+            errorCode: errorInfo.code,
+          }));
         }
-        if (stopped) {
-          results.push({ file: file.name, ...stopped });
-          continue;
-        }
-        // react-doctor-disable-next-line react-doctor/async-await-in-loop
-        const result = await uploadFile(file, options);
-        results.push({ file: file.name, ...result });
-        if (
-          !result.success &&
-          (result.errorCode === CARD_ERROR_CODES.CARD_LIMIT_REACHED ||
-            result.errorCode === CARD_ERROR_CODES.RATE_LIMITED)
-        ) {
-          stopped = result;
-        }
-      }
 
-      return results;
-    },
+        const results: UploadMultipleFilesResultItem[] = [];
+        // Once the account is out of cards or rate limited, every later file
+        // would upload in full only to be refused, so the rest are reported
+        // with the same reason instead. Unmounting cancels the rest too.
+        let stopped: UploadFileResult | null = null;
+
+        for (const file of files) {
+          if (!stopped && isUnmountedRef.current) {
+            stopped = { success: false, error: t("cancelled") };
+          }
+          if (stopped) {
+            results.push({ file: file.name, ...stopped });
+            continue;
+          }
+          const result = yield* uploadFile(file, options);
+          results.push({ file: file.name, ...result });
+          if (
+            !result.success &&
+            (result.errorCode === CARD_ERROR_CODES.CARD_LIMIT_REACHED ||
+              result.errorCode === CARD_ERROR_CODES.RATE_LIMITED)
+          ) {
+            stopped = result;
+          }
+        }
+
+        return results;
+      }),
     [uploadFile, config.onError, errors, t]
   );
 

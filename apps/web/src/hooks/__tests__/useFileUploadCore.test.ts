@@ -6,6 +6,7 @@ import {
   MAX_FILE_SIZE,
   MAX_FILES_PER_UPLOAD,
 } from "@teak/shared/constants";
+import { Effect } from "effect";
 import {
   type FileUploadDependencies,
   useFileUploadCore,
@@ -15,6 +16,7 @@ import {
   mockFetch,
   mockSetState,
   mockUseEffectCleanups,
+  viaPromises,
 } from "./useFileUploadCore.testSupport";
 
 describe("useFileUploadCore", () => {
@@ -25,10 +27,10 @@ describe("useFileUploadCore", () => {
   const mockOnProgress = mock();
   const mockCaptureException = mock();
 
-  const dependencies: FileUploadDependencies = {
+  const dependencies: FileUploadDependencies = viaPromises({
     uploadAndCreateCard: mockUploadAndCreateCard,
     finalizeUploadedCard: mockFinalizeUploadedCard,
-  };
+  });
   const config = {
     onSuccess: mockOnSuccess,
     onError: mockOnError,
@@ -61,7 +63,7 @@ describe("useFileUploadCore", () => {
         name: "large.png",
         type: "image/png",
       } as any;
-      const result = await hook.uploadFile(file);
+      const result = await Effect.runPromise(hook.uploadFile(file));
       expect(result.success).toBe(false);
       expect((result as any).errorCode).toBe(CARD_ERROR_CODES.FILE_TOO_LARGE);
       expect((result as any).error).toBe(CARD_ERROR_MESSAGES.FILE_TOO_LARGE);
@@ -74,14 +76,14 @@ describe("useFileUploadCore", () => {
         name: "unknown.xyz",
         type: "application/unknown",
       } as any;
-      const result = await hook.uploadFile(file);
+      const result = await Effect.runPromise(hook.uploadFile(file));
       expect(result.success).toBe(false);
       expect((result as any).errorCode).toBe(CARD_ERROR_CODES.UNSUPPORTED_TYPE);
     });
 
     test("rejects files without mime type", async () => {
       const file = { size: 100, name: "notype", type: undefined } as any;
-      const result = await hook.uploadFile(file);
+      const result = await Effect.runPromise(hook.uploadFile(file));
       expect(result.success).toBe(false);
     });
   });
@@ -105,7 +107,7 @@ describe("useFileUploadCore", () => {
         cardId: "card_1",
       });
 
-      const result = await hook.uploadFile(file);
+      const result = await Effect.runPromise(hook.uploadFile(file));
 
       expect(mockUploadAndCreateCard).toHaveBeenCalled();
       const [url, init] = mockFetch.mock.calls[0] ?? [];
@@ -139,7 +141,7 @@ describe("useFileUploadCore", () => {
         cardId: "card_1",
       });
 
-      const result = await hook.uploadFile(file);
+      const result = await Effect.runPromise(hook.uploadFile(file));
 
       expect(result.success).toBe(true);
       expect(mockFetch).toHaveBeenCalledTimes(2);
@@ -164,7 +166,7 @@ describe("useFileUploadCore", () => {
       });
       mockFetch.mockResolvedValue({ ok: false, status: 503 });
 
-      const resultPromise = localHook.uploadFile(file);
+      const resultPromise = Effect.runPromise(localHook.uploadFile(file));
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(mockFetch).toHaveBeenCalledTimes(1);
 
@@ -194,7 +196,7 @@ describe("useFileUploadCore", () => {
         .mockResolvedValueOnce({ ok: false, status: 503 })
         .mockRejectedValueOnce({ name: "AbortError" });
 
-      const result = await hook.uploadFile(file);
+      const result = await Effect.runPromise(hook.uploadFile(file));
 
       expect(result.success).toBe(false);
       expect((result as any).error).toBe("Upload cancelled");
@@ -229,7 +231,7 @@ describe("useFileUploadCore", () => {
           })
       );
 
-      const resultPromise = localHook.uploadFile(file);
+      const resultPromise = Effect.runPromise(localHook.uploadFile(file));
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(mockFinalizeUploadedCard).toHaveBeenCalled();
 
@@ -254,7 +256,7 @@ describe("useFileUploadCore", () => {
       });
       mockFetch.mockResolvedValue({ ok: false, status: 403 });
 
-      const result = await hook.uploadFile(file);
+      const result = await Effect.runPromise(hook.uploadFile(file));
 
       expect(result.success).toBe(false);
       expect((result as any).error).toContain("Upload failed with status 403");
@@ -269,7 +271,7 @@ describe("useFileUploadCore", () => {
         name: "test.png",
         type: "image/png",
       }) as any;
-      const results = await hook.uploadMultipleFiles(files);
+      const results = await Effect.runPromise(hook.uploadMultipleFiles(files));
       expect(results[0]).toMatchObject({
         success: false,
         errorCode: CARD_ERROR_CODES.TOO_MANY_FILES,
@@ -288,7 +290,7 @@ describe("useFileUploadCore", () => {
         errorCode: CARD_ERROR_CODES.CARD_LIMIT_REACHED,
       });
 
-      const results = await hook.uploadMultipleFiles(files);
+      const results = await Effect.runPromise(hook.uploadMultipleFiles(files));
 
       expect(mockUploadAndCreateCard).toHaveBeenCalledTimes(1);
       expect(mockFetch).not.toHaveBeenCalled();
@@ -329,7 +331,9 @@ describe("useFileUploadCore", () => {
           })
       );
 
-      const resultsPromise = localHook.uploadMultipleFiles(files);
+      const resultsPromise = Effect.runPromise(
+        localHook.uploadMultipleFiles(files)
+      );
       await new Promise((resolve) => setTimeout(resolve, 50));
       mockUseEffectCleanups.at(-1)?.();
       const results = await resultsPromise;
@@ -363,7 +367,7 @@ describe("useFileUploadCore", () => {
         cardId: "card_1",
       });
 
-      const results = await hook.uploadMultipleFiles(files);
+      const results = await Effect.runPromise(hook.uploadMultipleFiles(files));
 
       expect(results[0].success).toBe(true);
       expect(results[1].success).toBe(false);

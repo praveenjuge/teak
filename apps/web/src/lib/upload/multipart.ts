@@ -4,19 +4,22 @@ import { putParts, uploadStep } from "./pipeline";
 export interface MultipartUploadDependencies {
   completeMultipartUpload: (args: {
     sessionId: string;
-  }) => Promise<{ etag: string; size: number; uploadKey: string }>;
+  }) => Effect.Effect<
+    { etag: string; size: number; uploadKey: string },
+    unknown
+  >;
   prepareMultipartUpload: (args: {
     fileLastModified: number;
     fileName: string;
     fileSize: number;
     fileType: string;
-  }) => Promise<MultipartUploadSession>;
+  }) => Effect.Effect<MultipartUploadSession, unknown>;
   recordMultipartPart: (args: {
     etag: string;
     partNumber: number;
     sessionId: string;
     size: number;
-  }) => Promise<unknown>;
+  }) => Effect.Effect<unknown, unknown>;
 }
 
 interface MultipartUploadSession {

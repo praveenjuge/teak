@@ -1,4 +1,5 @@
 import { captureClientException } from "@teak/shared/clientTelemetry";
+import { Effect } from "effect";
 import { signInPath } from "./authUrls";
 
 /**
@@ -13,23 +14,29 @@ export const LEAVE_AFTER_DELETION_URL = signInPath({ reauth: true });
  * failed sign-out mustn't read as a failed deletion (inviting a retry of
  * something already done), so it leaves through the sign-in page instead.
  */
-export async function deleteAccountAndLeave({
+export const deleteAccountAndLeave = <E>({
   deleteAccount,
   leave,
   onDeleted,
   signOut: signOutNow,
 }: {
-  deleteAccount: () => Promise<unknown>;
+  deleteAccount: Effect.Effect<unknown, E>;
   leave: () => void;
   onDeleted: () => void;
-  signOut: () => Promise<void>;
-}): Promise<void> {
-  await deleteAccount();
-  onDeleted();
-  try {
-    await signOutNow();
-  } catch (error) {
-    captureClientException(error, { operation: "account.delete.sign_out" });
-    leave();
-  }
-}
+  signOut: Effect.Effect<void, unknown>;
+}): Effect.Effect<void, E> =>
+  deleteAccount.pipe(
+    Effect.tap(() => Effect.sync(onDeleted)),
+    Effect.andThen(
+      signOutNow.pipe(
+        Effect.catch((error) =>
+          Effect.sync(() => {
+            captureClientException(error, {
+              operation: "account.delete.sign_out",
+            });
+            leave();
+          })
+        )
+      )
+    )
+  );

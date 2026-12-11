@@ -1,12 +1,14 @@
 import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
+import { Effect } from "effect";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { useUpgradeAction } from "@/hooks/useUpgradeAction";
 import { v1Mutation } from "@/lib/appQueries";
 import { useMutation } from "@/lib/appStore";
 import { isCardLimitError } from "@/lib/cardErrors";
+import { fire } from "@/lib/scoped";
 import { type ErrorsTranslator, translateErrorKey } from "@/lib/serverErrors";
 import { refusalOf } from "@/lib/v1Errors";
 
@@ -44,7 +46,7 @@ export function useSaveLinkedPdf(onOpenCard?: (cardId: string) => void) {
   // order.
   const savePdf = useMutation(
     v1Mutation("saveCardPdf", { ordered: false })
-  ).mutateAsync;
+  ).run;
   const { showUpgradeToast } = useUpgradeAction();
   const inFlight = useRef(new Set<string>());
   const [savingCardIds, setSavingCardIds] = useState<ReadonlySet<string>>(
@@ -52,37 +54,46 @@ export function useSaveLinkedPdf(onOpenCard?: (cardId: string) => void) {
   );
 
   const save = useCallback(
-    async (cardId: string) => {
+    (cardId: string) => {
       if (inFlight.current.has(cardId)) {
         return;
       }
       inFlight.current.add(cardId);
       setSavingCardIds((current) => new Set(current).add(cardId));
-      try {
-        const saved = await savePdf({ params: { cardId } });
-        if (saved.created) {
-          captureEvent("link_pdf_saved", { source: "panel" });
-        }
-        toast.success(saved.created ? t("saved") : t("alreadySaved"), {
-          ...(onOpenCard
-            ? {
-                action: {
-                  label: t("open"),
-                  onClick: () => onOpenCard(saved.cardId),
-                },
+      fire(
+        savePdf({ params: { cardId } }).pipe(
+          Effect.match({
+            onFailure: (error) => {
+              if (isCardLimitError(error)) {
+                showUpgradeToast();
+              } else {
+                toast.error(savePdfErrorMessage(error, t, errors));
               }
-            : {}),
-        });
-      } catch (error) {
-        if (isCardLimitError(error)) {
-          showUpgradeToast();
-        } else {
-          toast.error(savePdfErrorMessage(error, t, errors));
-        }
-      } finally {
-        inFlight.current.delete(cardId);
-        setSavingCardIds((current) => withoutCard(current, cardId));
-      }
+            },
+            onSuccess: (saved) => {
+              if (saved.created) {
+                captureEvent("link_pdf_saved", { source: "panel" });
+              }
+              toast.success(saved.created ? t("saved") : t("alreadySaved"), {
+                ...(onOpenCard
+                  ? {
+                      action: {
+                        label: t("open"),
+                        onClick: () => onOpenCard(saved.cardId),
+                      },
+                    }
+                  : {}),
+              });
+            },
+          }),
+          Effect.ensuring(
+            Effect.sync(() => {
+              inFlight.current.delete(cardId);
+              setSavingCardIds((current) => withoutCard(current, cardId));
+            })
+          )
+        )
+      );
     },
     [errors, onOpenCard, savePdf, showUpgradeToast, t]
   );

@@ -1,5 +1,6 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { UploadMultipleFilesResultItem } from "@teak/shared";
+import { Effect } from "effect";
 import { createUploadQueue, type UploadQueueHandlers } from "../queue";
 
 const file = (name: string) => new File([name], name);
@@ -13,10 +14,10 @@ function setup(maxFiles = 5) {
     onSkipped: mock<UploadQueueHandlers["onSkipped"]>(),
     onStart: mock<UploadQueueHandlers["onStart"]>(),
     upload: (files: File[]) =>
-      new Promise<UploadMultipleFilesResultItem[]>((resolve) => {
+      Effect.callback<UploadMultipleFilesResultItem[]>((resume) => {
         batches.push({
           files: files.map((item) => item.name),
-          finish: () => resolve(uploaded(files)),
+          finish: () => resume(Effect.succeed(uploaded(files))),
         });
       }),
   };
@@ -91,7 +92,7 @@ describe("createUploadQueue", () => {
       onSkipped: mock<UploadQueueHandlers["onSkipped"]>(),
       onStart: mock<UploadQueueHandlers["onStart"]>(),
       upload: mock<UploadQueueHandlers["upload"]>(() =>
-        Promise.reject(new Error("offline"))
+        Effect.die(new Error("offline"))
       ),
     };
     const queue = createUploadQueue(5, () => handlers);
@@ -100,7 +101,7 @@ describe("createUploadQueue", () => {
     ).rejects.toThrow("offline");
     expect(queue.getSnapshot()).toEqual({ isUploading: false, queueSize: 0 });
     handlers.upload.mockImplementation((files) =>
-      Promise.resolve(uploaded(files))
+      Effect.succeed(uploaded(files))
     );
     await queue.enqueue([file("b")]);
     expect(handlers.onStart).toHaveBeenCalledTimes(2);

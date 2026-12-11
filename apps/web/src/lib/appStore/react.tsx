@@ -25,7 +25,6 @@ import {
   type Query,
   type QueryKey,
   type QueryOptions,
-  runRejecting,
   skipToken,
 } from "./store";
 
@@ -34,7 +33,7 @@ import {
  * read's state is an Atom, read with `@effect/atom-react`'s `useAtomValue`
  * from the store's registry, so a screen re-renders only when what it reads
  * changes. Their options and answers keep the shape screens already use:
- * `data`, `status`, `error`, pages and `mutateAsync`.
+ * `data`, `status`, `error`, pages and `run`.
  */
 
 const AppStoreContext = createContext<AppStore | null>(null);
@@ -301,11 +300,6 @@ export interface MutationResult<Result, Variables>
   isSuccess: boolean;
   /** Sends the write and forgets it: its state shows how it went. */
   mutate: (variables: Variables) => void;
-  /**
-   * `run` for Promise code, rejecting with what the call failed with.
-   * @deprecated Use `run`; this goes once the last caller has moved.
-   */
-  mutateAsync: (variables: Variables) => Promise<Result>;
   reset: () => void;
   /** The write as an Effect, for handlers that act on its answer. */
   run: (variables: Variables) => Effect.Effect<Result, unknown>;
@@ -372,10 +366,6 @@ export function useMutation<Result, Variables, OnMutate = unknown>(
     },
     [run]
   );
-  const mutateAsync = useCallback(
-    (variables: Variables) => runRejecting(run(variables)),
-    [run]
-  );
   const reset = useCallback(() => {
     latest.current += 1;
     setState(IDLE);
@@ -388,7 +378,6 @@ export function useMutation<Result, Variables, OnMutate = unknown>(
     isPending: state.status === "pending",
     isSuccess: state.status === "success",
     mutate,
-    mutateAsync,
     reset,
     run,
   };

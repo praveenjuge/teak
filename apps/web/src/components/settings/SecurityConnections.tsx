@@ -1,11 +1,13 @@
 import type { V1Result } from "@teak/api/operations";
 import type { TeakTranslator } from "@teak/i18n";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
+import { Effect } from "effect";
 import { useState } from "react";
 import { AppWindow, Laptop, Smartphone, type VadivamIcon } from "vadivam-react";
 import { v1PageItems } from "@/lib/appQueries";
 import { type InfiniteQueryResult, useInfiniteQuery } from "@/lib/appStore";
 import { accountQueries } from "@/lib/queries/account";
+import { fire } from "@/lib/scoped";
 import type { ConnectionTarget, DeviceSession } from "@/lib/securitySessions";
 import { RetryableQueryBoundary } from "../feedback/RetryableQueryBoundary";
 import { Button } from "../ui/button";
@@ -79,12 +81,20 @@ export interface SecurityConnectionsProps {
   connectionIdentity?: ConnectionIdentity;
   onLoadMoreSessions: () => void;
   onRetrySessions?: () => void;
-  onRevokeConnection: (target: ConnectionTarget) => Promise<void>;
-  onRevokeOtherSessions?: () => Promise<{
-    hasMore: boolean;
-    revokedCount: number;
-  }>;
-  onRevokeSession: (sessionId: string, current: boolean) => Promise<void>;
+  onRevokeConnection: (
+    target: ConnectionTarget
+  ) => Effect.Effect<void, unknown>;
+  onRevokeOtherSessions?: () => Effect.Effect<
+    {
+      hasMore: boolean;
+      revokedCount: number;
+    },
+    unknown
+  >;
+  onRevokeSession: (
+    sessionId: string,
+    current: boolean
+  ) => Effect.Effect<void, unknown>;
   sessions: DeviceSession[] | undefined;
   sessionsError?: string | null;
   sessionsHasMore: boolean;
@@ -108,7 +118,7 @@ interface ConnectionConfirm {
 }
 
 interface ConnectionRow {
-  action: () => Promise<void>;
+  action: () => Effect.Effect<void, unknown>;
   actionLabel: string;
   confirm: ConnectionConfirm;
   current?: boolean;
@@ -174,16 +184,15 @@ function ConnectionList({
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<ConnectionRow | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const revoke = async (row: ConnectionRow) => {
+  const revoke = (row: ConnectionRow) => {
     setBusy(row.id);
     setError(null);
-    try {
-      await row.action();
-    } catch {
-      setError(t("updateFailed"));
-    } finally {
-      setBusy(null);
-    }
+    fire(
+      Effect.suspend(row.action).pipe(
+        Effect.catch(() => Effect.sync(() => setError(t("updateFailed")))),
+        Effect.ensuring(Effect.sync(() => setBusy(null)))
+      )
+    );
   };
   if (rows.length === 0) {
     return null;
@@ -244,7 +253,7 @@ function ConnectionList({
       {pending ? (
         <ConfirmDialog
           {...pending.confirm}
-          onConfirm={() => void revoke(pending)}
+          onConfirm={() => revoke(pending)}
           onOpenChange={setConfirmOpen}
           open={confirmOpen}
         />
@@ -294,22 +303,25 @@ function SignOutOtherDevices({
     error: boolean;
     message: string;
   } | null>(null);
-  const run = async () => {
+  const run = () => {
     setBusy(true);
     setFeedback(null);
-    try {
-      const result = await onRevokeOtherSessions();
-      setFeedback({
-        error: false,
-        message: result.hasMore
-          ? t("otherDevicesRemaining", { count: result.revokedCount })
-          : t("otherDevicesSignedOut", { count: result.revokedCount }),
-      });
-    } catch {
-      setFeedback({ error: true, message: t("updateFailed") });
-    } finally {
-      setBusy(false);
-    }
+    fire(
+      Effect.suspend(onRevokeOtherSessions).pipe(
+        Effect.match({
+          onFailure: () =>
+            setFeedback({ error: true, message: t("updateFailed") }),
+          onSuccess: (result) =>
+            setFeedback({
+              error: false,
+              message: result.hasMore
+                ? t("otherDevicesRemaining", { count: result.revokedCount })
+                : t("otherDevicesSignedOut", { count: result.revokedCount }),
+            }),
+        }),
+        Effect.ensuring(Effect.sync(() => setBusy(false)))
+      )
+    );
   };
   return (
     <div className="flex flex-col items-end gap-1 px-2 py-1.5">
@@ -338,7 +350,7 @@ function SignOutOtherDevices({
       <ConfirmDialog
         confirmLabel={t("signOutOthersConfirm")}
         description={t("signOutOthersDescription")}
-        onConfirm={() => void run()}
+        onConfirm={run}
         onOpenChange={setConfirmOpen}
         open={confirmOpen}
         title={t("signOutOthersTitle")}

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { Deferred, Effect, Fiber } from "effect";
 import { refused } from "@/__tests__/helpers/v1Refusal";
 import {
   type CardHighlight,
@@ -152,32 +153,36 @@ describe("undoRemovalInput", () => {
 describe("createPendingHighlightIds", () => {
   test("a highlight still being saved gets its real id once the save returns", async () => {
     const ids = createPendingHighlightIds();
-    let finish: (value: { id: string }) => void = () => {
-      // replaced below
-    };
-    const saving = new Promise<{ id: string }>((resolve) => {
-      finish = resolve;
-    });
     const tempId = optimisticHighlightId({ start: 2, end: 5 });
-    ids.track(tempId, saving);
+    const saved = Effect.runSync(Deferred.make<{ id: string }>());
+    const saving = Effect.runFork(ids.track(tempId, Deferred.await(saved)));
 
-    const resolved = ids.resolve(tempId);
-    finish({ id: "real_1" });
+    const resolved = Effect.runPromise(ids.resolve(tempId));
+    Deferred.doneUnsafe(saved, Effect.succeed({ id: "real_1" }));
     expect(await resolved).toBe("real_1");
-    expect(await ids.resolve("real_2")).toBe("real_2");
+    await Effect.runPromise(Fiber.join(saving));
+    expect(await Effect.runPromise(ids.resolve("real_2"))).toBe("real_2");
   });
 
   test("a save that failed, or an unknown temporary id, resolves to nothing", async () => {
     const ids = createPendingHighlightIds();
-    ids.track(
-      optimisticHighlightId({ start: 2, end: 5 }),
-      Promise.reject(new Error("refused"))
+    await Effect.runPromise(
+      Effect.exit(
+        ids.track(
+          optimisticHighlightId({ start: 2, end: 5 }),
+          Effect.fail(new Error("refused"))
+        )
+      )
     );
     expect(
-      await ids.resolve(optimisticHighlightId({ start: 2, end: 5 }))
+      await Effect.runPromise(
+        ids.resolve(optimisticHighlightId({ start: 2, end: 5 }))
+      )
     ).toBeNull();
     expect(
-      await ids.resolve(optimisticHighlightId({ start: 7, end: 9 }))
+      await Effect.runPromise(
+        ids.resolve(optimisticHighlightId({ start: 7, end: 9 }))
+      )
     ).toBeNull();
   });
 });

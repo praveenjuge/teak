@@ -125,7 +125,7 @@ export function OpenLinkScreen({ cardId }: { cardId: string }) {
   // A check changes nothing on screen and may be slow: it runs at once.
   const checkLink = useMutation(
     v1Mutation("checkCardLink", { ordered: false })
-  ).mutateAsync;
+  ).run;
   const card = useQuery(cardQueries.byUrlId({ id: cardId })).data;
   const original = sanitizeExternalUrl(card?.url);
   const host = urlHostForDisplay(card?.url);
@@ -160,7 +160,7 @@ export function OpenLinkScreen({ cardId }: { cardId: string }) {
       return Effect.void;
     }
     started.current = true;
-    const follow = (target: Awaited<ReturnType<typeof checkLink>>) => {
+    const follow = (target: Effect.Success<ReturnType<typeof checkLink>>) => {
       if (leaving.current) {
         return;
       }
@@ -184,7 +184,7 @@ export function OpenLinkScreen({ cardId }: { cardId: string }) {
       }
     };
     // Checked once, whatever the screen does meanwhile.
-    return Effect.tryPromise(() => checkLink({ params: { cardId } })).pipe(
+    return checkLink({ params: { cardId } }).pipe(
       Effect.matchEffect({
         onSuccess: (target) => Effect.sync(() => follow(target)),
         // A check that fails is never shown as dead: open the original.

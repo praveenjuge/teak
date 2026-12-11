@@ -1,5 +1,6 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 
 if (!GlobalRegistrator.isRegistered) {
@@ -9,13 +10,13 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 let release: () => void = () => undefined;
 let fail: (error: Error) => void = () => undefined;
-const signOut = mock(
-  () =>
-    new Promise<void>((resolve, reject) => {
-      release = resolve;
-      fail = reject;
-    })
-);
+const started = mock();
+// Each run waits until the test releases or fails it.
+const signOut = Effect.callback<void, Error>((resume) => {
+  started();
+  release = () => resume(Effect.void);
+  fail = (error) => resume(Effect.fail(error));
+});
 mock.module("@/lib/sign-out-client", () => ({ signOut }));
 const toastError = mock();
 mock.module("@/components/ui/toast", () => ({ toast: { error: toastError } }));
@@ -42,18 +43,17 @@ test("a failed sign-out says so, and a second press while one runs does nothing"
   root = createRoot(document.createElement("div"));
   await act(() => root?.render(<Harness />));
 
-  let first: Promise<void> | undefined;
   await act(() => {
-    first = api?.signOut();
+    api?.signOut();
     // A second press while the first is still running.
-    void api?.signOut();
+    api?.signOut();
   });
-  expect(signOut).toHaveBeenCalledTimes(1);
+  expect(started).toHaveBeenCalledTimes(1);
   expect(api?.signingOut).toBe(true);
 
   await act(async () => {
     fail(new Error("network"));
-    await first;
+    await new Promise((resolve) => setTimeout(resolve, 0));
   });
   expect(toastError).toHaveBeenCalledWith(
     "Failed to sign out. Please try again."
@@ -62,9 +62,10 @@ test("a failed sign-out says so, and a second press while one runs does nothing"
 
   // It can be tried again.
   await act(async () => {
-    const again = api?.signOut();
+    api?.signOut();
     release();
-    await again;
+    await new Promise((resolve) => setTimeout(resolve, 0));
   });
-  expect(signOut).toHaveBeenCalledTimes(2);
+  expect(started).toHaveBeenCalledTimes(2);
+  expect(api?.signingOut).toBe(false);
 });

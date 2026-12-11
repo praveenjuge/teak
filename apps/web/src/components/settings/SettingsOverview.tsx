@@ -54,7 +54,7 @@ export interface SettingsOverviewProps {
   inboundEmailEnabled?: boolean | null;
   locale?: string;
   name?: string | null;
-  onSignOut: () => Promise<void> | void;
+  onSignOut: () => void;
   signOutLoading: boolean;
 }
 
@@ -122,7 +122,7 @@ function ProfileSection({
             <Button
               disabled={signOutLoading}
               onClick={() => {
-                void onSignOut();
+                onSignOut();
               }}
               size="sm"
               variant="outline"

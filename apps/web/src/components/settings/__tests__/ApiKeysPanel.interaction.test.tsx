@@ -1,5 +1,6 @@
 import { afterAll, afterEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 
 if (!GlobalRegistrator.isRegistered) {
@@ -49,17 +50,17 @@ function Fixture({
           { ...listed(id, `p${n}`), name: name ?? "Default API key" },
           ...current,
         ]);
-        return Promise.resolve({ id, key: `teakapi_secret_live_p${n}_secret` });
+        return Effect.succeed({ id, key: `teakapi_secret_live_p${n}_secret` });
       }}
       onRevokeAllKeys={() => {
         onRevokeAll();
         setKeys([]);
-        return Promise.resolve({ hasMore: false, revokedCount: keys.length });
+        return Effect.succeed({ hasMore: false, revokedCount: keys.length });
       }}
       onRevokeKey={(id) => {
         onRevoke(id);
         setKeys((current) => current.filter((key) => key.id !== id));
-        return Promise.resolve();
+        return Effect.void;
       }}
       onRotateKey={(id) => {
         const newId = `${id}_rotated`;
@@ -67,7 +68,7 @@ function Fixture({
           listed(newId, "rot"),
           ...current.filter((key) => key.id !== id),
         ]);
-        return Promise.resolve({
+        return Effect.succeed({
           id: newId,
           key: "teakapi_secret_live_rot_secret",
         });

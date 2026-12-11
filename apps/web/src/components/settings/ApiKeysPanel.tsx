@@ -1,10 +1,11 @@
 import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
 import { API_KEY_NAME_MAX_LENGTH } from "@teak/shared/apiKeyName";
-import { Effect } from "effect";
+import { Data, Effect } from "effect";
 import { useRef, useState } from "react";
 import { Copy, KeyRound, RotateCw, Trash } from "vadivam-react";
-import { useScoped } from "@/lib/scoped";
+import { writeClipboardText } from "@/lib/clipboard";
+import { fire, useScoped } from "@/lib/scoped";
 import { useLocalDateFormat } from "../../hooks/useLocalDateFormat";
 import { Button } from "../ui/button";
 import { ConfirmDialog } from "../ui/confirm-dialog";
@@ -100,13 +101,19 @@ export function focusIndexAfterRemoval(
   return Math.min(removedIndex, remaining - 1);
 }
 
+/** The API answered without the new key. */
+class NoKeyReturned extends Data.TaggedError("NoKeyReturned") {}
+
 interface ApiKeysPanelProps {
   isLoading: boolean;
   keys: ApiKeyListItem[] | undefined;
-  onCreateKey: (name?: string) => Promise<CreatedApiKey | null>;
-  onRevokeAllKeys?: () => Promise<{ hasMore: boolean; revokedCount: number }>;
-  onRevokeKey: (keyId: string) => Promise<void>;
-  onRotateKey: (keyId: string) => Promise<CreatedApiKey | null>;
+  onCreateKey: (name?: string) => Effect.Effect<CreatedApiKey | null, unknown>;
+  onRevokeAllKeys?: () => Effect.Effect<
+    { hasMore: boolean; revokedCount: number },
+    unknown
+  >;
+  onRevokeKey: (keyId: string) => Effect.Effect<void, unknown>;
+  onRotateKey: (keyId: string) => Effect.Effect<CreatedApiKey | null, unknown>;
 }
 
 const visibleKeyName = (name: string) => {
@@ -260,78 +267,99 @@ export function ApiKeysPanel({
     [keys, busy]
   );
 
-  const perform = async (id: string, action: () => Promise<string>) => {
+  const perform = (id: string, action: Effect.Effect<string, unknown>) => {
     if (actionInFlight.current) {
       return;
     }
     actionInFlight.current = true;
     setBusy(id);
     setFeedback(null);
-    try {
-      setFeedback({ message: await action(), error: false });
-    } catch {
-      setFeedback({
-        message: t("updateFailed"),
-        error: true,
-      });
-    } finally {
-      actionInFlight.current = false;
-      setBusy(null);
-    }
+    fire(
+      action.pipe(
+        Effect.match({
+          onFailure: () =>
+            setFeedback({
+              message: t("updateFailed"),
+              error: true,
+            }),
+          onSuccess: (message) => setFeedback({ message, error: false }),
+        }),
+        Effect.ensuring(
+          Effect.sync(() => {
+            actionInFlight.current = false;
+            setBusy(null);
+          })
+        )
+      )
+    );
   };
 
   const create = () =>
-    perform("create", async () => {
-      const name = newKeyName.trim();
-      const key = await onCreateKey(name || undefined);
-      if (!key) {
-        throw new Error("No API key returned");
-      }
-      setNewKeyName("");
-      setRevealedKeys((current) =>
-        nextRevealedKeys(current, { kind: "created", key })
-      );
-      return t("keyCreated");
-    });
+    perform(
+      "create",
+      Effect.suspend(() => onCreateKey(newKeyName.trim() || undefined)).pipe(
+        Effect.flatMap((key) =>
+          key ? Effect.succeed(key) : Effect.fail(new NoKeyReturned())
+        ),
+        Effect.map((key) => {
+          setNewKeyName("");
+          setRevealedKeys((current) =>
+            nextRevealedKeys(current, { kind: "created", key })
+          );
+          return t("keyCreated");
+        })
+      )
+    );
   const revokeAll = () =>
-    perform("all", async () => {
-      if (!onRevokeAllKeys) {
-        return "";
-      }
-      const result = await onRevokeAllKeys();
-      setRevealedKeys((current) =>
-        nextRevealedKeys(current, { kind: "revokedAll" })
-      );
-      return result.hasMore ? t("revokingRemaining") : t("allRevoked");
-    });
+    perform(
+      "all",
+      onRevokeAllKeys
+        ? Effect.map(Effect.suspend(onRevokeAllKeys), (result) => {
+            setRevealedKeys((current) =>
+              nextRevealedKeys(current, { kind: "revokedAll" })
+            );
+            return result.hasMore ? t("revokingRemaining") : t("allRevoked");
+          })
+        : Effect.succeed("")
+    );
   const revoke = (item: ApiKeyListItem) =>
-    perform(item.id, async () => {
-      revokedFocus.current = {
-        id: item.id,
-        index: keys?.findIndex((key) => key.id === item.id) ?? 0,
-      };
-      try {
-        await onRevokeKey(item.id);
-      } catch (error) {
-        revokedFocus.current = null;
-        throw error;
-      }
-      setRevealedKeys((current) =>
-        nextRevealedKeys(current, { kind: "revoked", keyId: item.id })
-      );
-      return t("keyRevoked");
-    });
+    perform(
+      item.id,
+      Effect.suspend(() => {
+        revokedFocus.current = {
+          id: item.id,
+          index: keys?.findIndex((key) => key.id === item.id) ?? 0,
+        };
+        return onRevokeKey(item.id);
+      }).pipe(
+        Effect.tapError(() =>
+          Effect.sync(() => {
+            revokedFocus.current = null;
+          })
+        ),
+        Effect.map(() => {
+          setRevealedKeys((current) =>
+            nextRevealedKeys(current, { kind: "revoked", keyId: item.id })
+          );
+          return t("keyRevoked");
+        })
+      )
+    );
   const rotate = (item: ApiKeyListItem) =>
-    perform(item.id, async () => {
-      const key = await onRotateKey(item.id);
-      if (!key) {
-        throw new Error("No API key returned");
-      }
-      setRevealedKeys((current) =>
-        nextRevealedKeys(current, { kind: "rotated", keyId: item.id, key })
-      );
-      return t("keyRegenerated");
-    });
+    perform(
+      item.id,
+      Effect.suspend(() => onRotateKey(item.id)).pipe(
+        Effect.flatMap((key) =>
+          key ? Effect.succeed(key) : Effect.fail(new NoKeyReturned())
+        ),
+        Effect.map((key) => {
+          setRevealedKeys((current) =>
+            nextRevealedKeys(current, { kind: "rotated", keyId: item.id, key })
+          );
+          return t("keyRegenerated");
+        })
+      )
+    );
   const confirm = (pending: PendingConfirm) => {
     setPendingConfirm(pending);
     setConfirmOpen(true);
@@ -341,24 +369,27 @@ export function ApiKeysPanel({
       return;
     }
     if (pendingConfirm.kind === "revokeAll") {
-      void revokeAll();
+      revokeAll();
     } else if (pendingConfirm.kind === "revoke") {
-      void revoke(pendingConfirm.item);
+      revoke(pendingConfirm.item);
     } else {
-      void rotate(pendingConfirm.item);
+      rotate(pendingConfirm.item);
     }
   };
-  const copy = async (revealedKey: CreatedApiKey) => {
-    try {
-      await navigator.clipboard.writeText(revealedKey.key);
-      setFeedback({ message: t("keyCopied"), error: false });
-    } catch {
-      setFeedback({
-        message: t("copyFailed"),
-        error: true,
-      });
-    }
-  };
+  const copy = (revealedKey: CreatedApiKey) =>
+    fire(
+      writeClipboardText(revealedKey.key).pipe(
+        Effect.match({
+          onFailure: () =>
+            setFeedback({
+              message: t("copyFailed"),
+              error: true,
+            }),
+          onSuccess: () =>
+            setFeedback({ message: t("keyCopied"), error: false }),
+        })
+      )
+    );
 
   return (
     <SettingsSection
@@ -366,7 +397,7 @@ export function ApiKeysPanel({
         <Button
           className="shrink-0"
           disabled={isLoading || busy !== null}
-          onClick={() => void create()}
+          onClick={create}
           ref={createButtonRef}
           size="sm"
         >
@@ -405,7 +436,7 @@ export function ApiKeysPanel({
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.nativeEvent.isComposing) {
                 event.preventDefault();
-                void create();
+                create();
               }
             }}
             placeholder={t("namePlaceholder")}
@@ -427,7 +458,7 @@ export function ApiKeysPanel({
         {revealedKeys.map((revealedKey) => (
           <RevealedKey
             key={revealedKey.id ?? revealedKey.key}
-            onCopy={() => void copy(revealedKey)}
+            onCopy={() => copy(revealedKey)}
             value={revealedKey.key}
           />
         ))}

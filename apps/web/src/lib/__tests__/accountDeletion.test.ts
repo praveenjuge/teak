@@ -1,4 +1,5 @@
 import { expect, mock, test } from "bun:test";
+import { Effect } from "effect";
 
 mock.module("@teak/shared/clientTelemetry", () => ({
   captureClientException: mock(),
@@ -12,27 +13,31 @@ test("a sign-out that fails after the deletion leaves anyway, without reporting 
   const leave = mock();
   const onDeleted = mock();
   await expect(
-    deleteAccountAndLeave({
-      deleteAccount: () => Promise.resolve(null),
-      leave,
-      onDeleted,
-      signOut: () => Promise.reject(new Error("network")),
-    })
+    Effect.runPromise(
+      deleteAccountAndLeave({
+        deleteAccount: Effect.succeed(null),
+        leave,
+        onDeleted,
+        signOut: Effect.fail(new Error("network")),
+      })
+    )
   ).resolves.toBeUndefined();
   expect(onDeleted).toHaveBeenCalledTimes(1);
   expect(leave).toHaveBeenCalledTimes(1);
 });
 
 test("a deletion that fails is reported, and nothing signs out", async () => {
-  const signOut = mock(() => Promise.resolve());
+  const signOut = mock();
   const onDeleted = mock();
   await expect(
-    deleteAccountAndLeave({
-      deleteAccount: () => Promise.reject(new Error("Server Error")),
-      leave: mock(),
-      onDeleted,
-      signOut,
-    })
+    Effect.runPromise(
+      deleteAccountAndLeave({
+        deleteAccount: Effect.fail(new Error("Server Error")),
+        leave: mock(),
+        onDeleted,
+        signOut: Effect.sync(signOut),
+      })
+    )
   ).rejects.toThrow("Server Error");
   expect(onDeleted).not.toHaveBeenCalled();
   expect(signOut).not.toHaveBeenCalled();

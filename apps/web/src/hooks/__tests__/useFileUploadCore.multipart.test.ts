@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { Effect } from "effect";
 import { asFetch } from "@/__tests__/helpers/testDoubles";
 import { refused } from "@/__tests__/helpers/v1Refusal";
 import { useFileUploadCore as useFileUploadCoreIn } from "../useFileUploadCore";
@@ -8,11 +9,11 @@ import {
   mockFetch,
   mockSetState,
   mockUseEffectCleanups,
+  viaPromises,
 } from "./useFileUploadCore.testSupport";
 
-const useFileUploadCore = (
-  dependencies: Parameters<typeof useFileUploadCoreIn>[0]
-) => useFileUploadCoreIn(dependencies, {}, englishUploadTranslators);
+const useFileUploadCore = (dependencies: object) =>
+  useFileUploadCoreIn(viaPromises(dependencies), {}, englishUploadTranslators);
 
 describe("file upload initialization and multipart flow", () => {
   const uploadAndCreateCard = mock();
@@ -71,7 +72,7 @@ describe("file upload initialization and multipart flow", () => {
       success: true,
     });
 
-    expect(await hook.uploadFile(file)).toEqual({
+    expect(await Effect.runPromise(hook.uploadFile(file))).toEqual({
       cardId: "card-large",
       success: true,
     });
@@ -123,7 +124,7 @@ describe("file upload initialization and multipart flow", () => {
       success: true,
     });
 
-    expect(await hook.uploadFile(file)).toEqual({
+    expect(await Effect.runPromise(hook.uploadFile(file))).toEqual({
       cardId: "card-resumed",
       success: true,
     });
@@ -154,7 +155,7 @@ describe("file upload initialization and multipart flow", () => {
       type: "image/png",
     });
 
-    const result = await hook.uploadFile(file);
+    const result = await Effect.runPromise(hook.uploadFile(file));
 
     expect(result).toEqual({
       success: false,

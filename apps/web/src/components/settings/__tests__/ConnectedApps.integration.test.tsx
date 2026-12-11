@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 
 GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -75,9 +76,9 @@ async function mount() {
   root = createRoot(container);
   function Fixture() {
     latest = useSettingsController({
-      onDeleteAccount: async () => undefined,
+      onDeleteAccount: Effect.void,
       onOpenExternal: () => undefined,
-      onSignOut: () => undefined,
+      onSignOut: Effect.void,
     });
     return (
       <SecurityConnections
@@ -264,9 +265,9 @@ test("an account switch discards pending disconnect UI and rejects a stale callb
   );
   expect(buttons("Disconnect B fixture app")[0].disabled).toBe(false);
   const before = transport.calls.length;
-  await expect(oldRevoke({ consentId: "app_consent_A" })).rejects.toThrow(
-    "account changed"
-  );
+  await expect(
+    Effect.runPromise(oldRevoke({ consentId: "app_consent_A" }))
+  ).rejects.toThrow("account changed");
   expect(transport.calls).toHaveLength(before);
   transport.onCall(async (call) =>
     call.path === "listSessions" ? page([]) : null
@@ -275,9 +276,9 @@ test("an account switch discards pending disconnect UI and rejects a stale callb
     transport.reply("getMe", { data: { id: "A", email: "a@example.test" } })
   );
   const returnedAccountCalls = transport.calls.length;
-  await expect(oldRevoke({ consentId: "app_consent_A" })).rejects.toThrow(
-    "account changed"
-  );
+  await expect(
+    Effect.runPromise(oldRevoke({ consentId: "app_consent_A" }))
+  ).rejects.toThrow("account changed");
   expect(transport.calls).toHaveLength(returnedAccountCalls);
 });
 

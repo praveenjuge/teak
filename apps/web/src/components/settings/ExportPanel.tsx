@@ -5,7 +5,7 @@ import { Effect } from "effect";
 import { type ReactNode, useRef, useState } from "react";
 import { Archive, CircleCheck } from "vadivam-react";
 import { toast } from "@/components/ui/toast";
-import { every, useScoped } from "@/lib/scoped";
+import { every, fire, useScoped } from "@/lib/scoped";
 import { useHydratedNow } from "../../hooks/useHydratedNow";
 import { useLocalDateFormat } from "../../hooks/useLocalDateFormat";
 import { Button } from "../ui/button";
@@ -20,9 +20,9 @@ type ExportJobStatus = NonNullable<ExportState["job"]>["status"];
 interface ExportPanelProps {
   exportState: ExportState | null | undefined;
   isLoading: boolean;
-  onCancelExport: (exportId: string) => Promise<void>;
-  onDownloadExport: (exportId: string) => Promise<void>;
-  onStartExport: () => Promise<void>;
+  onCancelExport: (exportId: string) => Effect.Effect<void, unknown>;
+  onDownloadExport: (exportId: string) => Effect.Effect<void, unknown>;
+  onStartExport: () => Effect.Effect<void, unknown>;
 }
 
 const ACTIVE_STATUSES: ExportJobStatus[] = ["pending", "running"];
@@ -71,8 +71,8 @@ export function ExportPanel({
     [quotaBlocked]
   );
 
-  const runAction = async (
-    action: () => Promise<void>,
+  const runAction = (
+    action: () => Effect.Effect<void, unknown>,
     loadingMessage: string,
     successMessage: string,
     errorMessage: string
@@ -83,25 +83,25 @@ export function ExportPanel({
     busyRef.current = true;
     setIsBusy(true);
     const toastId = toast.loading(loadingMessage);
-    try {
-      await action();
-      toast.success(successMessage, { id: toastId });
-    } catch {
-      toast.error(errorMessage, { id: toastId });
-    } finally {
-      busyRef.current = false;
-      setIsBusy(false);
-    }
+    fire(
+      action().pipe(
+        Effect.match({
+          onFailure: () => toast.error(errorMessage, { id: toastId }),
+          onSuccess: () => toast.success(successMessage, { id: toastId }),
+        }),
+        Effect.ensuring(
+          Effect.sync(() => {
+            busyRef.current = false;
+            setIsBusy(false);
+          })
+        )
+      )
+    );
   };
 
   const handleStart = () => {
     startedAtRef.current = Date.now();
-    return runAction(
-      onStartExport,
-      t("starting"),
-      t("started"),
-      t("startFailed")
-    );
+    runAction(onStartExport, t("starting"), t("started"), t("startFailed"));
   };
 
   const handleCancel = () => {
@@ -111,7 +111,7 @@ export function ExportPanel({
     ) {
       return;
     }
-    return runAction(
+    runAction(
       () => onCancelExport(job.id),
       t("canceling"),
       t("canceled"),
@@ -123,7 +123,7 @@ export function ExportPanel({
     if (!job) {
       return;
     }
-    return runAction(
+    runAction(
       () => onDownloadExport(job.id),
       t("preparingDownload"),
       t("downloadReady"),

@@ -5,6 +5,7 @@ import {
   MAX_HIGHLIGHT_QUOTE_CHARS,
   MAX_HIGHLIGHTS_PER_CARD,
 } from "@teak/shared/highlights/constants";
+import { Effect } from "effect";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { v1Mutation } from "@/lib/appQueries";
@@ -16,6 +17,7 @@ import {
   useQuery,
 } from "@/lib/appStore";
 import { cardQueries } from "@/lib/queries/cards";
+import { fire } from "@/lib/scoped";
 import {
   type CardHighlight,
   createPendingHighlightIds,
@@ -29,13 +31,13 @@ import {
 export type { CardHighlight, NewHighlight } from "./cardHighlights";
 
 export interface CardHighlightsControl {
-  /** Highlights the passage; resolves true when it was saved. */
-  create: (input: NewHighlight) => Promise<boolean>;
+  /** Highlights the passage; true when it was saved. */
+  create: (input: NewHighlight) => Effect.Effect<boolean>;
   highlights: CardHighlight[] | undefined;
   /** The card has `MAX_HIGHLIGHTS_PER_CARD` highlights and takes no more. */
   isFull: boolean;
-  remove: (highlight: CardHighlight) => Promise<void>;
-  updateNote: (highlight: CardHighlight, note: string) => Promise<void>;
+  remove: (highlight: CardHighlight) => Effect.Effect<void>;
+  updateNote: (highlight: CardHighlight, note: string) => Effect.Effect<void>;
 }
 
 const HIGHLIGHT_TOAST_ID = "card-highlight";
@@ -118,9 +120,9 @@ export function useCardHighlights(
   );
   const [pendingIds] = useState(createPendingHighlightIds);
 
-  const createHighlight = useMutation(createHighlightMutation).mutateAsync;
-  const updateHighlightNote = useMutation(updateNoteMutation).mutateAsync;
-  const removeHighlight = useMutation(removeHighlightMutation).mutateAsync;
+  const createHighlight = useMutation(createHighlightMutation).run;
+  const updateHighlightNote = useMutation(updateNoteMutation).run;
+  const removeHighlight = useMutation(removeHighlightMutation).run;
 
   const showProblem = useCallback(
     (error: unknown) => {
@@ -138,91 +140,98 @@ export function useCardHighlights(
   );
 
   const create = useCallback(
-    async (input: NewHighlight): Promise<boolean> => {
+    (input: NewHighlight): Effect.Effect<boolean> => {
       if (!args) {
-        return false;
+        return Effect.succeed(false);
       }
       if (highlightLength(input.quote) > MAX_HIGHLIGHT_QUOTE_CHARS) {
         toast.error(t("tooLong", { max: MAX_HIGHLIGHT_QUOTE_CHARS }), {
           id: HIGHLIGHT_TOAST_ID,
         });
-        return false;
+        return Effect.succeed(false);
       }
-      try {
-        const tempId = optimisticHighlightId(input);
-        const saving = createHighlight({
-          params: { cardId: args.cardId },
-          body: {
-            articleKey: input.articleKey,
-            quote: input.quote,
-            start: input.start,
-            end: input.end,
-            ...(input.prefix === undefined ? {} : { prefix: input.prefix }),
-            ...(input.suffix === undefined ? {} : { suffix: input.suffix }),
-            ...(input.note ? { note: input.note } : {}),
-          },
-        });
-        pendingIds.track(tempId, saving);
-        const result = await saving;
-        if (result.merged) {
-          toast(t("merged"), { id: HIGHLIGHT_TOAST_ID });
-        }
-        return true;
-      } catch (error) {
-        showProblem(error);
-        return false;
-      }
+      return pendingIds
+        .track(
+          optimisticHighlightId(input),
+          createHighlight({
+            params: { cardId: args.cardId },
+            body: {
+              articleKey: input.articleKey,
+              quote: input.quote,
+              start: input.start,
+              end: input.end,
+              ...(input.prefix === undefined ? {} : { prefix: input.prefix }),
+              ...(input.suffix === undefined ? {} : { suffix: input.suffix }),
+              ...(input.note ? { note: input.note } : {}),
+            },
+          })
+        )
+        .pipe(
+          Effect.match({
+            onFailure: (error) => {
+              showProblem(error);
+              return false;
+            },
+            onSuccess: (result) => {
+              if (result.merged) {
+                toast(t("merged"), { id: HIGHLIGHT_TOAST_ID });
+              }
+              return true;
+            },
+          })
+        );
     },
     [args, createHighlight, pendingIds, showProblem, t]
   );
 
   const updateNote = useCallback(
-    async (highlight: CardHighlight, note: string) => {
+    (highlight: CardHighlight, note: string): Effect.Effect<void> => {
       const next = note.trim();
       if (next === (highlight.note ?? "")) {
-        return;
+        return Effect.void;
       }
-      const highlightId = await pendingIds.resolve(highlight.id);
-      if (!highlightId) {
-        return;
-      }
-      try {
-        await updateHighlightNote({
-          params: { highlightId },
-          body: { note: next ? next : null },
-        });
-      } catch (error) {
-        showProblem(error);
-      }
+      return pendingIds.resolve(highlight.id).pipe(
+        Effect.flatMap((highlightId) =>
+          highlightId
+            ? updateHighlightNote({
+                params: { highlightId },
+                body: { note: next ? next : null },
+              }).pipe(
+                Effect.catch((error) => Effect.sync(() => showProblem(error))),
+                Effect.asVoid
+              )
+            : Effect.void
+        )
+      );
     },
     [pendingIds, showProblem, updateHighlightNote]
   );
 
   const remove = useCallback(
-    async (highlight: CardHighlight) => {
-      const highlightId = await pendingIds.resolve(highlight.id);
-      if (!highlightId) {
-        return;
-      }
-      try {
-        await removeHighlight({ params: { highlightId } });
-      } catch (error) {
-        showProblem(error);
-        return;
-      }
-      const input = undoRemovalInput(highlight);
-      // Through `create`, so a note typed on the restored highlight while it
-      // saves waits for its real id too.
-      const undo = input
-        ? () => {
-            create(input);
-          }
-        : undefined;
-      toast(t("removed"), {
-        id: HIGHLIGHT_TOAST_ID,
-        ...(undo ? { action: { label: tc("undo"), onClick: undo } } : {}),
-      });
-    },
+    (highlight: CardHighlight): Effect.Effect<void> =>
+      pendingIds.resolve(highlight.id).pipe(
+        Effect.flatMap((highlightId) =>
+          highlightId
+            ? removeHighlight({ params: { highlightId } }).pipe(
+                Effect.match({
+                  onFailure: showProblem,
+                  onSuccess: () => {
+                    const input = undoRemovalInput(highlight);
+                    // Through `create`, so a note typed on the restored
+                    // highlight while it saves waits for its real id too.
+                    const undo = input ? () => fire(create(input)) : undefined;
+                    toast(t("removed"), {
+                      id: HIGHLIGHT_TOAST_ID,
+                      ...(undo
+                        ? { action: { label: tc("undo"), onClick: undo } }
+                        : {}),
+                    });
+                  },
+                })
+              )
+            : Effect.void
+        )
+      ),
     [create, pendingIds, removeHighlight, showProblem, t, tc]
   );
 

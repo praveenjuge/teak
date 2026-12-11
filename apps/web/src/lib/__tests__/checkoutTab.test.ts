@@ -1,4 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
+import { Effect } from "effect";
 import { type CheckoutTab, reserveCheckoutTab } from "@/lib/checkout-tab";
 
 const CHECKOUT_URL = "https://sandbox.polar.sh/checkout/polar_c_123";
@@ -29,10 +30,14 @@ describe("reserveCheckoutTab", () => {
     expect(events).toEqual(["open blank _blank"]);
     expect(tab.opener).toBeNull();
 
-    const result = await reserved.navigate(() => {
-      events.push("create");
-      return Promise.resolve(CHECKOUT_URL);
-    });
+    const result = await Effect.runPromise(
+      reserved.navigate(
+        Effect.sync(() => {
+          events.push("create");
+          return CHECKOUT_URL;
+        })
+      )
+    );
 
     expect(result).toBe("new-tab");
     expect(events).toEqual(["open blank _blank", "create"]);
@@ -44,8 +49,10 @@ describe("reserveCheckoutTab", () => {
   test("closes the tab when checkout can't start", async () => {
     const tab = fakeTab();
     await expect(
-      reserveCheckoutTab({ assign: mock(), openWindow: () => tab }).navigate(
-        () => Promise.reject(new Error("Invalid product"))
+      Effect.runPromise(
+        reserveCheckoutTab({ assign: mock(), openWindow: () => tab }).navigate(
+          Effect.fail(new Error("Invalid product"))
+        )
       )
     ).rejects.toThrow("Invalid product");
     expect(tab.closed).toBe(true);
@@ -55,8 +62,10 @@ describe("reserveCheckoutTab", () => {
   test("refuses a checkout URL that isn't http(s)", async () => {
     const tab = fakeTab();
     await expect(
-      reserveCheckoutTab({ assign: mock(), openWindow: () => tab }).navigate(
-        () => Promise.resolve("javascript:alert(1)")
+      Effect.runPromise(
+        reserveCheckoutTab({ assign: mock(), openWindow: () => tab }).navigate(
+          Effect.succeed("javascript:alert(1)")
+        )
       )
     ).rejects.toThrow("Invalid checkout URL");
     expect(tab.closed).toBe(true);
@@ -65,10 +74,12 @@ describe("reserveCheckoutTab", () => {
 
   test("opens checkout in this tab when the browser blocks the new one", async () => {
     const assign = mock();
-    const result = await reserveCheckoutTab({
-      assign,
-      openWindow: () => null,
-    }).navigate(() => Promise.resolve(CHECKOUT_URL));
+    const result = await Effect.runPromise(
+      reserveCheckoutTab({
+        assign,
+        openWindow: () => null,
+      }).navigate(Effect.succeed(CHECKOUT_URL))
+    );
 
     expect(result).toBe("same-tab");
     expect(assign).toHaveBeenCalledWith(CHECKOUT_URL);

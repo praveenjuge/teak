@@ -29,7 +29,7 @@ import { v1Mutation } from "@/lib/appQueries";
 import { skipToken, useMutation, useQuery } from "@/lib/appStore";
 import { reserveCheckoutTab } from "@/lib/checkout-tab";
 import { accountQueries } from "@/lib/queries/account";
-import { useScoped } from "@/lib/scoped";
+import { fire, useScoped } from "@/lib/scoped";
 import {
   NO_SETTINGS_DATA,
   type SettingsData,
@@ -60,7 +60,7 @@ function useCheckout(hasPremium: boolean | undefined): PlanCheckout {
   const checkoutOpenedRef = useRef(false);
   const createCheckoutLink = useMutation(
     v1Mutation("createCheckout", { invalidates: "none" })
-  ).mutateAsync;
+  ).run;
 
   useScoped(
     () =>
@@ -74,7 +74,7 @@ function useCheckout(hasPremium: boolean | undefined): PlanCheckout {
     [hasPremium, t]
   );
 
-  const onCheckout = async (planId: string) => {
+  const onCheckout = (planId: string) => {
     const checkoutTab = reserveCheckoutTab({
       assign: (url) => {
         window.location.assign(url);
@@ -86,29 +86,35 @@ function useCheckout(hasPremium: boolean | undefined): PlanCheckout {
     const toastId = toast.loading(t("openingCheckout"), {
       id: TOAST_IDS.checkoutOpen,
     });
-
-    try {
-      const openedIn = await checkoutTab.navigate(() =>
-        createCheckoutLink({ body: { productId: planId } }).then(
+    return checkoutTab
+      .navigate(
+        Effect.map(
+          createCheckoutLink({ body: { productId: planId } }),
           ({ url }) => url
         )
+      )
+      .pipe(
+        Effect.match({
+          onFailure: (error) => {
+            captureClientException(error, {
+              operation: "billing.create_checkout_link",
+            });
+            toast.error(t("checkoutFailed"), {
+              id: toastId,
+            });
+          },
+          onSuccess: (openedIn) => {
+            captureEvent("checkout_opened");
+            checkoutOpenedRef.current = true;
+            if (openedIn === "new-tab") {
+              toast.success(t("checkoutNewTab"), { id: toastId });
+            } else {
+              toast.dismiss(toastId);
+            }
+          },
+        }),
+        Effect.ensuring(Effect.sync(() => setLoadingPlanId(null)))
       );
-      captureEvent("checkout_opened");
-      checkoutOpenedRef.current = true;
-      if (openedIn === "new-tab") {
-        toast.success(t("checkoutNewTab"), { id: toastId });
-      } else {
-        toast.dismiss(toastId);
-      }
-    } catch (error) {
-      captureClientException(error, {
-        operation: "billing.create_checkout_link",
-      });
-      toast.error(t("checkoutFailed"), {
-        id: toastId,
-      });
-    }
-    setLoadingPlanId(null);
   };
 
   const planIds = getPolarPlanIds(
@@ -118,9 +124,7 @@ function useCheckout(hasPremium: boolean | undefined): PlanCheckout {
   return {
     loadingPlanId,
     monthlyPlanId: planIds.monthly,
-    onCheckout: (planId) => {
-      void onCheckout(planId);
-    },
+    onCheckout: (planId) => fire(onCheckout(planId)),
     yearlyPlanId: planIds.yearly,
   };
 }
@@ -148,23 +152,24 @@ function useSettingsDataToLoad(): SettingsData {
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const t = useTranslations("app.settings");
-  const deleteMyAccount = useMutation(v1Mutation("deleteMe")).mutateAsync;
+  const deleteMyAccount = useMutation(v1Mutation("deleteMe")).run;
   const load = useSettingsDataToLoad();
   const inboundEmail = useQuery(
     accountQueries.emailSaving(load.inboundEmail ? {} : skipToken)
   ).data;
-  const setEmailSaving = useMutation(v1Mutation("setEmailSaving")).mutateAsync;
+  const setEmailSaving = useMutation(v1Mutation("setEmailSaving")).run;
   const language = useLanguageSetting();
 
   const settings = useSettingsController({
     load,
-    onDeleteAccount: () =>
+    onDeleteAccount: Effect.suspend(() =>
       deleteAccountAndLeave({
-        deleteAccount: () => deleteMyAccount({}),
+        deleteAccount: deleteMyAccount({}),
         leave: () => window.location.assign(LEAVE_AFTER_DELETION_URL),
         onDeleted: () => toast.success(t("deletionRequested")),
         signOut,
-      }),
+      })
+    ),
     onOpenExternal: (url) => {
       const safeUrl = sanitizeExternalUrl(url);
       if (!safeUrl) {

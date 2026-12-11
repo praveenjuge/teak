@@ -1,5 +1,6 @@
+import { Effect } from "effect";
 import { type ReactNode, useState } from "react";
-import { triggerCustomerPortal } from "../../lib/customerPortal";
+import { fire } from "../../lib/scoped";
 import { cn } from "../../lib/utils";
 import { buttonVariants } from "../ui/button";
 import { Spinner } from "../ui/spinner";
@@ -8,7 +9,7 @@ interface CustomerPortalButtonProps {
   "aria-label"?: string;
   children: ReactNode;
   className?: string;
-  onCreatePortal: () => Promise<void>;
+  onCreatePortal: () => Effect.Effect<void>;
 }
 
 export function CustomerPortalButton({
@@ -19,13 +20,13 @@ export function CustomerPortalButton({
 }: CustomerPortalButtonProps) {
   const [isLoading, setIsLoading] = useState(false);
 
-  const handlePortal = async () => {
+  const handlePortal = () => {
     setIsLoading(true);
-    try {
-      await triggerCustomerPortal(onCreatePortal);
-    } finally {
-      setIsLoading(false);
-    }
+    fire(
+      onCreatePortal().pipe(
+        Effect.ensuring(Effect.sync(() => setIsLoading(false)))
+      )
+    );
   };
 
   const label = isLoading ? <Spinner /> : children;

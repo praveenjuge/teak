@@ -1,5 +1,6 @@
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
+import type { Effect } from "effect";
 import type { ReactNode } from "react";
 import { ArrowUpRight, Sparkles } from "vadivam-react";
 import { cn } from "../../lib/utils";
@@ -105,7 +106,7 @@ interface PlanSettingsProps {
   /** Back from checkout, waiting for the account to turn Pro. */
   finishingUpgrade?: boolean;
   hasPremium?: boolean;
-  onCreateCustomerPortal: () => Promise<void>;
+  onCreateCustomerPortal: () => Effect.Effect<void>;
 }
 
 export function PlanSettings({

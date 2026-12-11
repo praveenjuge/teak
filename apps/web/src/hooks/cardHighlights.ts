@@ -5,6 +5,7 @@ import {
   unionSpans,
 } from "@teak/shared/highlights/anchor";
 import { cleanHighlightNote } from "@teak/shared/highlights/constants";
+import { Deferred, Effect, Exit } from "effect";
 import { appErrorData } from "@/lib/serverErrors";
 
 export type CardHighlight = V1Schema<"Highlight">;
@@ -198,22 +199,27 @@ export const optimisticHighlightId = (span: {
  * refuses.
  */
 export const createPendingHighlightIds = () => {
-  const pending = new Map<string, Promise<string | null>>();
+  const pending = new Map<string, Deferred.Deferred<string | null>>();
   return {
-    track(tempId: string, saved: Promise<{ id: string }>) {
-      pending.set(
-        tempId,
-        saved.then(
-          (result) => result.id,
-          () => null
+    /** `saving`, with its id kept for `tempId` once it's saved. */
+    track<A extends { id: string }, E, R>(
+      tempId: string,
+      saving: Effect.Effect<A, E, R>
+    ): Effect.Effect<A, E, R> {
+      const saved = Deferred.makeUnsafe<string | null>();
+      pending.set(tempId, saved);
+      return saving.pipe(
+        Effect.onExit((exit) =>
+          Deferred.succeed(saved, Exit.isSuccess(exit) ? exit.value.id : null)
         )
       );
     },
-    resolve(id: string): Promise<string | null> {
+    resolve(id: string): Effect.Effect<string | null> {
       if (!id.startsWith(OPTIMISTIC_ID_PREFIX)) {
-        return Promise.resolve(id);
+        return Effect.succeed(id);
       }
-      return pending.get(id) ?? Promise.resolve(null);
+      const saved = pending.get(id);
+      return saved ? Deferred.await(saved) : Effect.succeed(null);
     },
   };
 };

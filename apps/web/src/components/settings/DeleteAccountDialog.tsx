@@ -1,6 +1,8 @@
 import { useTranslations } from "@teak/i18n/react";
+import type { Effect } from "effect";
 import { type ChangeEvent, type FormEvent, useState } from "react";
 import { Trash } from "vadivam-react";
+import { fire } from "../../lib/scoped";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
@@ -11,7 +13,7 @@ import { SettingsDialog, SettingsDialogBody } from "./SettingsDialog";
 interface DeleteAccountDialogProps {
   error: string | null;
   loading: boolean;
-  onDelete: () => Promise<void>;
+  onDelete: () => Effect.Effect<void>;
   onOpenChange: (open: boolean) => void;
   open: boolean;
 }
@@ -40,12 +42,12 @@ export function DeleteAccountDialog({
   const confirmationMatches =
     confirmation.trim().toLowerCase() === confirmPhrase.toLowerCase();
 
-  const handleDelete = async (event: FormEvent<HTMLFormElement>) => {
+  const handleDelete = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!confirmationMatches || loading) {
       return;
     }
-    await onDelete();
+    fire(onDelete());
   };
 
   const handleConfirmationChange = (event: ChangeEvent<HTMLInputElement>) =>

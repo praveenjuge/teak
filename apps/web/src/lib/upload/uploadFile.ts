@@ -82,10 +82,10 @@ export interface FileUploadDependencies
   extends Partial<MultipartUploadDependencies> {
   finalizeUploadedCard: (
     args: FinalizeUploadedCardArgs
-  ) => Promise<FinalizeUploadedCardResult>;
+  ) => Effect.Effect<FinalizeUploadedCardResult, unknown>;
   uploadAndCreateCard: (
     args: UploadAndCreateCardArgs
-  ) => Promise<UploadAndCreateCardResult>;
+  ) => Effect.Effect<UploadAndCreateCardResult, unknown>;
 }
 
 /** The words a refusal shows, already translated. */
@@ -113,32 +113,30 @@ export type FileUploadOutcome =
 
 /**
  * Uploads one file and makes its card: checks it, reads its metadata, sends
- * it (in parts when it's large), then creates the card. Aborting `signal`
- * interrupts it and every request still in flight. A failure answers what
- * it stands for: a step's own error (an `AppError` refusal), an
- * `UploadRejected`, or one of the pipeline's tagged errors.
+ * it (in parts when it's large), then creates the card. Interrupting it
+ * stops every request still in flight. A failure answers what it stands
+ * for: a step's own error (a `/v1` refusal), an `UploadRejected`, or one of
+ * the pipeline's tagged errors.
  */
-export const runFileUpload = async (
-  input: FileUploadInput,
-  signal: AbortSignal
-): Promise<FileUploadOutcome> => {
-  const exit = await Effect.runPromiseExit(
-    fileUpload(input).pipe(Effect.provide(FetchHttpClient.layer)),
-    { signal }
+export const fileUploadOutcome = (
+  input: FileUploadInput
+): Effect.Effect<FileUploadOutcome> =>
+  fileUpload(input).pipe(
+    Effect.provide(FetchHttpClient.layer),
+    Effect.exit,
+    Effect.map((exit): FileUploadOutcome => {
+      if (Exit.isSuccess(exit)) {
+        return { cardId: exit.value, outcome: "uploaded" };
+      }
+      const failure = Cause.findErrorOption(exit.cause);
+      const error = Option.isSome(failure)
+        ? uploadFailureOf(failure.value)
+        : Cause.squash(exit.cause);
+      return Cause.hasInterruptsOnly(exit.cause) || isAbortError(error)
+        ? { outcome: "cancelled" }
+        : { error, outcome: "failed" };
+    })
   );
-  if (Exit.isSuccess(exit)) {
-    return { cardId: exit.value, outcome: "uploaded" };
-  }
-  const failure = Cause.findErrorOption(exit.cause);
-  const error = Option.isSome(failure)
-    ? uploadFailureOf(failure.value)
-    : Cause.squash(exit.cause);
-  return signal.aborted ||
-    Cause.hasInterruptsOnly(exit.cause) ||
-    isAbortError(error)
-    ? { outcome: "cancelled" }
-    : { error, outcome: "failed" };
-};
 
 const fileUpload = Effect.fn("upload.file")(function* ({
   dependencies: {

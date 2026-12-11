@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 
 GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -51,8 +52,8 @@ afterEach(async () => {
 
 const render = async (props: Partial<PanelProps>) => {
   const handlers = {
-    onDisable: mock(() => Promise.resolve()),
-    onEnable: mock(() => Promise.resolve()),
+    onDisable: mock(() => Effect.void),
+    onEnable: mock(() => Effect.void),
   };
   const container = document.createElement("div");
   document.body.append(container);
@@ -80,11 +81,10 @@ const click = (element: HTMLElement) =>
 describe("InboundEmailPanel", () => {
   test("off: the switch turns it on once, however often it's clicked", async () => {
     let resolve: () => void = () => undefined;
-    const onEnable = mock(
-      () =>
-        new Promise<void>((done) => {
-          resolve = done;
-        })
+    const onEnable = mock(() =>
+      Effect.callback<void>((resume) => {
+        resolve = () => resume(Effect.void);
+      })
     );
     const { container } = await render({
       onEnable,
@@ -108,7 +108,7 @@ describe("InboundEmailPanel", () => {
   });
 
   test("off with an unverified sign-in email: says to verify it, and the switch is disabled", async () => {
-    const onEnable = mock(() => Promise.resolve());
+    const onEnable = mock(() => Effect.void);
     const { container } = await render({
       onEnable,
       state: { ...on, enabled: false, senderVerified: false },

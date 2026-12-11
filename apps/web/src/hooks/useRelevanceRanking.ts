@@ -19,7 +19,7 @@ export function useRelevanceRanking(
 ): { holding: boolean; useRelevanceScores: boolean } {
   const requestRelevanceScores = useMutation(
     v1Mutation("requestLibraryRelevance", SEARCH_RESULTS)
-  ).mutateAsync;
+  ).run;
   const { enabled = true, ...searchArgs } = args;
   const active =
     enabled &&
@@ -35,11 +35,9 @@ export function useRelevanceRanking(
   useScoped(
     () =>
       requestKey
-        ? Effect.tryPromise(() =>
-            requestRelevanceScores({
-              body: libraryQuery(JSON.parse(requestKey) as LibraryArgs),
-            })
-          ).pipe(
+        ? requestRelevanceScores({
+            body: libraryQuery(JSON.parse(requestKey) as LibraryArgs),
+          }).pipe(
             Effect.map(({ outcome }) => outcome === "ok"),
             Effect.orElseSucceed(() => false),
             // Held no longer than this: then the plain order shows.

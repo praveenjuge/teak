@@ -1,6 +1,7 @@
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
 import { captureClientException } from "@teak/shared/clientTelemetry";
+import { Effect } from "effect";
 import {
   createContext,
   type ReactNode,
@@ -34,7 +35,7 @@ import { useFileUpload } from "@/hooks/useFileUpload";
 import { useUpgradeAction } from "@/hooks/useUpgradeAction";
 import { formatClockTime } from "@/lib/clockTime";
 import { runMenuItemShortcut } from "@/lib/menuShortcuts";
-import { resource, useScoped } from "@/lib/scoped";
+import { fire, resource, useScoped } from "@/lib/scoped";
 import { uploadAcceptAttribute } from "@/lib/upload/fileDrop";
 import { cn } from "@/lib/utils";
 import { useRunAfterClose } from "../../hooks/useRunAfterClose";
@@ -176,7 +177,7 @@ export function AddCardProvider({
   );
 
   const autoSaveAudio = useCallback(
-    async (blob: Blob, extension: string) => {
+    (blob: Blob, extension: string) => {
       const toastId = toast.loading(t("savingRecording"));
       // A failed save shows again even if the dialog was closed meanwhile.
       const keep = (error: string) => {
@@ -184,59 +185,66 @@ export function AddCardProvider({
         setIsRecordingDialogOpen(true);
       };
 
-      try {
-        setIsSubmitting(true);
-        setUnsaved({ blob, error: null, extension });
+      setIsSubmitting(true);
+      setUnsaved({ blob, error: null, extension });
+      const file = new File([blob], `recording_${Date.now()}.${extension}`, {
+        type: blob.type,
+      });
+      captureEvent("card_create_submitted", {
+        card_type: "audio",
+        source: "web",
+        via: "recording",
+      });
 
-        const file = new File([blob], `recording_${Date.now()}.${extension}`, {
-          type: blob.type,
-        });
-
-        captureEvent("card_create_submitted", {
-          card_type: "audio",
-          source: "web",
-          via: "recording",
-        });
-
-        const result = await uploadFile(file, {
+      fire(
+        uploadFile(file, {
           content: "",
           additionalMetadata: {
             recordingTimestamp: Date.now(),
           },
-        });
+        }).pipe(
+          Effect.tap((result) =>
+            Effect.sync(() => {
+              if (result.success) {
+                setUnsaved(null);
+                setRecordingTime(0);
+                setIsRecordingDialogOpen(false);
+                onSuccess?.();
+                toast.success(t("recordingSaved"), { id: toastId });
+                return;
+              }
 
-        if (result.success) {
-          setUnsaved(null);
-          setRecordingTime(0);
-          setIsRecordingDialogOpen(false);
-          onSuccess?.();
-          toast.success(t("recordingSaved"), { id: toastId });
-          return;
-        }
+              const limit = showCreateFailure(result, { id: toastId });
+              if (limit) {
+                keep(
+                  tLimits(
+                    limit === "cardLimit" ? "cardLimitReached" : "rateLimited"
+                  )
+                );
+                return;
+              }
 
-        const limit = showCreateFailure(result, { id: toastId });
-        if (limit) {
-          keep(
-            tLimits(limit === "cardLimit" ? "cardLimitReached" : "rateLimited")
-          );
-          return;
-        }
-
-        // The dialog stays open with the recording and says it wasn't saved.
-        toast.dismiss(toastId);
-        keep(t("recordingNotSaved"));
-      } catch (error) {
-        toast.dismiss(toastId);
-        keep(t("recordingNotSaved"));
-        captureClientException(error, { "ui.action": "save-recording" });
-      } finally {
-        setIsSubmitting(false);
-      }
+              // The dialog stays open with the recording and says it wasn't
+              // saved.
+              toast.dismiss(toastId);
+              keep(t("recordingNotSaved"));
+            })
+          ),
+          Effect.catchDefect((error) =>
+            Effect.sync(() => {
+              toast.dismiss(toastId);
+              keep(t("recordingNotSaved"));
+              captureClientException(error, { "ui.action": "save-recording" });
+            })
+          ),
+          Effect.ensuring(Effect.sync(() => setIsSubmitting(false)))
+        )
+      );
     },
     [onSuccess, showCreateFailure, t, tLimits, uploadFile]
   );
 
-  const startRecording = useCallback(async () => {
+  const startRecording = useCallback(() => {
     if (!canCreateCard) {
       showUpgradeToast();
       return;
@@ -246,67 +254,83 @@ export function AddCardProvider({
     const attempt = startAttemptRef.current;
     setIsRecordingDialogOpen(true);
 
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) {
-        toast.error(t("microphoneUnsupported"));
-        setIsRecordingDialogOpen(false);
-        return;
-      }
-
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (attempt !== startAttemptRef.current) {
-        for (const track of stream.getTracks()) {
-          track.stop();
-        }
-        return;
-      }
-      streamRef.current = stream;
-      const recordingFormat = selectAudioRecordingFormat();
-      const mediaRecorder = new MediaRecorder(stream, {
-        mimeType: recordingFormat.mimeType,
-      });
-      const chunks: Blob[] = [];
-
-      mediaRecorderRef.current = mediaRecorder;
-      mediaRecorder.ondataavailable = (event) => {
-        if (event.data.size > 0) {
-          chunks.push(event.data);
-        }
-      };
-      mediaRecorder.onstop = () => {
-        const blob = new Blob(chunks, {
-          type: mediaRecorder.mimeType || recordingFormat.mimeType,
-        });
-        clearRecordingResources();
-        void autoSaveAudio(blob, recordingFormat.extension);
-      };
-
-      mediaRecorder.start();
-      setIsRecording(true);
-      setRecordingTime(0);
-      timerRef.current = setInterval(() => {
-        setRecordingTime((prev) => prev + 1);
-      }, 1000);
-    } catch (error) {
-      if (attempt !== startAttemptRef.current) {
-        return;
-      }
-      clearRecordingResources();
-      setIsRecording(false);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      toast.error(t("microphoneUnsupported"));
       setIsRecordingDialogOpen(false);
-
-      if (error instanceof DOMException && error.name === "NotAllowedError") {
-        toast.error(t("microphoneDenied"));
-        return;
-      }
-
-      if (error instanceof DOMException && error.name === "NotFoundError") {
-        toast.error(t("microphoneMissing"));
-        return;
-      }
-
-      toast.error(t("recordingStartFailed"));
+      return;
     }
+
+    const started = Effect.tryPromise({
+      try: () => navigator.mediaDevices.getUserMedia({ audio: true }),
+      catch: (error) => error,
+    }).pipe(
+      Effect.flatMap((stream) =>
+        Effect.try({
+          try: () => {
+            if (attempt !== startAttemptRef.current) {
+              for (const track of stream.getTracks()) {
+                track.stop();
+              }
+              return;
+            }
+            streamRef.current = stream;
+            const recordingFormat = selectAudioRecordingFormat();
+            const mediaRecorder = new MediaRecorder(stream, {
+              mimeType: recordingFormat.mimeType,
+            });
+            const chunks: Blob[] = [];
+
+            mediaRecorderRef.current = mediaRecorder;
+            mediaRecorder.ondataavailable = (event) => {
+              if (event.data.size > 0) {
+                chunks.push(event.data);
+              }
+            };
+            mediaRecorder.onstop = () => {
+              const blob = new Blob(chunks, {
+                type: mediaRecorder.mimeType || recordingFormat.mimeType,
+              });
+              clearRecordingResources();
+              autoSaveAudio(blob, recordingFormat.extension);
+            };
+
+            mediaRecorder.start();
+            setIsRecording(true);
+            setRecordingTime(0);
+            timerRef.current = setInterval(() => {
+              setRecordingTime((prev) => prev + 1);
+            }, 1000);
+          },
+          catch: (error) => error,
+        })
+      ),
+      Effect.catch((error) =>
+        Effect.sync(() => {
+          if (attempt !== startAttemptRef.current) {
+            return;
+          }
+          clearRecordingResources();
+          setIsRecording(false);
+          setIsRecordingDialogOpen(false);
+
+          if (
+            error instanceof DOMException &&
+            error.name === "NotAllowedError"
+          ) {
+            toast.error(t("microphoneDenied"));
+            return;
+          }
+
+          if (error instanceof DOMException && error.name === "NotFoundError") {
+            toast.error(t("microphoneMissing"));
+            return;
+          }
+
+          toast.error(t("recordingStartFailed"));
+        })
+      )
+    );
+    fire(started);
   }, [
     autoSaveAudio,
     canCreateCard,
@@ -320,11 +344,14 @@ export function AddCardProvider({
       return;
     }
 
-    mediaRecorderRef.current.stop();
-    mediaRecorderRef.current = null;
-    setIsRecording(false);
     // The dialog stays open, saying "Saving recording…", until it's saved.
+    // Set before stopping: the recorder can hand over the recording, and
+    // its save can end, before `stop` returns.
     setIsSubmitting(true);
+    setIsRecording(false);
+    const recorder = mediaRecorderRef.current;
+    mediaRecorderRef.current = null;
+    recorder.stop();
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
@@ -450,7 +477,7 @@ export function AddCardProvider({
       setIsRecordingDialogOpen(true);
       return;
     }
-    recordRef.current().catch(() => undefined);
+    recordRef.current();
   }, []);
   useLibraryCommand("recordAudio", () => {
     if (!canStartRecording) {
@@ -508,9 +535,7 @@ export function AddCardProvider({
                 </Button>
                 <Button
                   disabled={isSubmitting}
-                  onClick={() =>
-                    void autoSaveAudio(unsaved.blob, unsaved.extension)
-                  }
+                  onClick={() => autoSaveAudio(unsaved.blob, unsaved.extension)}
                   type="button"
                 >
                   {tc("tryAgain")}

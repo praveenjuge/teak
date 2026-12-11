@@ -46,7 +46,7 @@ export function useSemanticSearch(args: {
 } {
   const requestSemanticResults = useMutation(
     v1Mutation("requestLibraryMeaning", SEARCH_RESULTS)
-  ).mutateAsync;
+  ).run;
   const { enabled = true, folderId, folderQuery } = args;
   const searchQuery = args.searchQuery ?? "";
   const text = enabled ? semanticSearchText(searchQuery, folderQuery) : "";
@@ -76,15 +76,13 @@ export function useSemanticSearch(args: {
     const settle = Effect.sync(() =>
       setPendingFor((current) => (current === request.key ? null : current))
     );
-    const answered = Effect.tryPromise(() =>
-      requestSemanticResults({
-        body: {
-          q: searchQuery,
-          ...(folderId ? { folder: folderId } : {}),
-          ...(folderQuery === undefined ? {} : { folderQuery }),
-        },
-      })
-    ).pipe(
+    const answered = requestSemanticResults({
+      body: {
+        q: searchQuery,
+        ...(folderId ? { folder: folderId } : {}),
+        ...(folderQuery === undefined ? {} : { folderQuery }),
+      },
+    }).pipe(
       Effect.map(({ outcome }): SemanticSearchOutcome => outcome),
       Effect.orElseSucceed((): SemanticSearchOutcome => "unavailable")
     );

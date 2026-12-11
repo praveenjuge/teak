@@ -14,7 +14,7 @@ export interface UploadQueueHandlers {
   ) => void;
   onSkipped: (skippedCount: number) => void;
   onStart: () => void;
-  upload: (files: File[]) => Promise<UploadMultipleFilesResultItem[]>;
+  upload: (files: File[]) => Effect.Effect<UploadMultipleFilesResultItem[]>;
 }
 
 interface QueueState extends UploadQueueSnapshot {
@@ -52,7 +52,7 @@ export function createUploadQueue(
       if (batch.length === 0) {
         return done;
       }
-      const results = yield* Effect.promise(() => handlers().upload(batch));
+      const results = yield* Effect.suspend(() => handlers().upload(batch));
       yield* SubscriptionRef.update(state, (current) => ({
         ...current,
         queueSize: current.queueSize - batch.length,

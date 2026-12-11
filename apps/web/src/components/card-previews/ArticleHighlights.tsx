@@ -44,6 +44,7 @@ import type {
 import { useIsMobile } from "@/hooks/useIsMobile";
 import {
   after,
+  fire,
   inNextFrame,
   listen,
   resource,
@@ -420,17 +421,23 @@ export function ArticleHighlights({
     const span = selected;
     window.getSelection()?.removeAllRanges();
     setSelected(null);
-    control
-      .create({
-        articleKey,
-        quote: span.quote,
-        start: span.start,
-        end: span.end,
-        ...anchorContext(index.map.text, span.start, span.end),
-      })
-      .finally(() => {
-        creating.current = false;
-      });
+    fire(
+      control
+        .create({
+          articleKey,
+          quote: span.quote,
+          start: span.start,
+          end: span.end,
+          ...anchorContext(index.map.text, span.start, span.end),
+        })
+        .pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              creating.current = false;
+            })
+          )
+        )
+    );
     return true;
   }, [articleKey, control, selected]);
 
@@ -493,10 +500,10 @@ export function ArticleHighlights({
       key={`${opened?.start}-${opened?.end}`}
       onRemove={() => {
         close();
-        void control.remove(open);
+        fire(control.remove(open));
       }}
       onSave={(note) => {
-        void control.updateNote(open, note);
+        fire(control.updateNote(open, note));
       }}
     />
   ) : null;

@@ -213,11 +213,13 @@ export const putParts = Effect.fn("upload.parts")(function* <E, R>(options: {
 });
 
 /** A Promise step (a `/v1` mutation) as an Effect that fails typed. */
-export const uploadStep = <A>(step: string, run: () => Promise<A>) =>
-  Effect.tryPromise({
-    try: run,
-    catch: (cause) => new UploadStepFailed({ cause, step }),
-  });
+export const uploadStep = <A, E>(
+  step: string,
+  run: () => Effect.Effect<A, E>
+) =>
+  Effect.suspend(run).pipe(
+    Effect.mapError((cause) => new UploadStepFailed({ cause, step }))
+  );
 
 /** What a failed upload stands for: the step's own error, or the failure. */
 export const uploadFailureOf = (error: unknown): unknown =>

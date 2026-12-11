@@ -1,4 +1,5 @@
 import { useTranslations } from "@teak/i18n/react";
+import type { Effect } from "effect";
 import { ExportPanel, type ExportState } from "./ExportPanel";
 import { ImportPanel } from "./ImportPanel";
 import { SettingsPageIntro, SettingsStack } from "./SettingsSection";
@@ -6,9 +7,9 @@ import { SettingsPageIntro, SettingsStack } from "./SettingsSection";
 interface DataSettingsProps {
   exportLoading: boolean;
   exportState: ExportState | null | undefined;
-  onCancelExport: (exportId: string) => Promise<void>;
-  onDownloadExport: (exportId: string) => Promise<void>;
-  onStartExport: () => Promise<void>;
+  onCancelExport: (exportId: string) => Effect.Effect<void, unknown>;
+  onDownloadExport: (exportId: string) => Effect.Effect<void, unknown>;
+  onStartExport: () => Effect.Effect<void, unknown>;
 }
 
 export function DataSettings({

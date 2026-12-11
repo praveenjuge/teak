@@ -21,9 +21,7 @@ export function useSearchSuggestionSources(
   const { data: tagSummary } = useQuery(tagQueries.summary(skip));
   // Someone who never opened Tags has no summary yet: ask for it, as Tags
   // does, and the reads that follow a write pick it up once it's built.
-  const requestSummary = useMutation(
-    v1Mutation("requestTagSummary")
-  ).mutateAsync;
+  const requestSummary = useMutation(v1Mutation("requestTagSummary")).run;
   // A failed request is asked again a little later, a few times at most.
   const [request, setRequest] = useState<{
     sent: number;
@@ -40,7 +38,7 @@ export function useSearchSuggestionSources(
           ).pipe(
             Effect.andThen(
               // The request outlives this step: "sent" ends it at once.
-              Effect.tryPromise(() => requestSummary({})).pipe(
+              requestSummary({}).pipe(
                 Effect.catch(() =>
                   Effect.sync(() =>
                     setRequest(({ sent }) => ({ sent, status: "failed" }))

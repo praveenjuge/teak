@@ -1,4 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
+import { Effect } from "effect";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TestRouter, testRouter } from "@/__tests__/helpers/router";
@@ -26,7 +27,7 @@ describe("PlanSettings", () => {
         cardCount={150}
         checkout={checkout}
         hasPremium={false}
-        onCreateCustomerPortal={mock(() => Promise.resolve())}
+        onCreateCustomerPortal={mock(() => Effect.void)}
       />
     );
 
@@ -48,7 +49,7 @@ describe("PlanSettings", () => {
         cardCount={200}
         checkout={checkout}
         hasPremium={false}
-        onCreateCustomerPortal={mock(() => Promise.resolve())}
+        onCreateCustomerPortal={mock(() => Effect.void)}
       />
     );
 
@@ -63,7 +64,7 @@ describe("PlanSettings", () => {
         cardCount={1234}
         checkout={checkout}
         hasPremium
-        onCreateCustomerPortal={mock(() => Promise.resolve())}
+        onCreateCustomerPortal={mock(() => Effect.void)}
       />
     );
 
@@ -84,7 +85,7 @@ describe("PlanSettings", () => {
         checkout={checkout}
         endsAt="2027-01-05T12:00:00.000Z"
         hasPremium
-        onCreateCustomerPortal={mock(() => Promise.resolve())}
+        onCreateCustomerPortal={mock(() => Effect.void)}
       />
     );
 
@@ -101,7 +102,7 @@ describe("PlanSettings", () => {
         checkout={checkout}
         finishingUpgrade
         hasPremium={false}
-        onCreateCustomerPortal={mock(() => Promise.resolve())}
+        onCreateCustomerPortal={mock(() => Effect.void)}
       />
     );
 
@@ -115,7 +116,7 @@ describe("PlanSettings", () => {
         accountLoading
         cardCount={0}
         checkout={checkout}
-        onCreateCustomerPortal={mock(() => Promise.resolve())}
+        onCreateCustomerPortal={mock(() => Effect.void)}
       />
     );
 

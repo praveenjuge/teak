@@ -248,9 +248,7 @@ export function TagsScreen({
   const tCards = useTranslations("screens.cards");
   const intlLocale = useIntlLocale();
   const summary = useQuery(tagQueries.summary({})).data;
-  const requestSummary = useMutation(
-    v1Mutation("requestTagSummary")
-  ).mutateAsync;
+  const requestSummary = useMutation(v1Mutation("requestTagSummary")).run;
   const { latest, start } = useTagOperations();
   const [query, setQuery] = useState(initialQuery);
   const findRef = useRef<HTMLInputElement>(null);
@@ -300,7 +298,7 @@ export function TagsScreen({
           }).pipe(
             Effect.andThen(
               // The request outlives this step: "pending" ends it at once.
-              Effect.tryPromise(() => requestSummary({})).pipe(
+              requestSummary({}).pipe(
                 Effect.catch(() => Effect.sync(() => setRequest("failed"))),
                 Effect.forkDetach
               )

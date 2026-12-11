@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, mock } from "bun:test";
+import { Effect } from "effect";
 import { asFetch } from "@/__tests__/helpers/testDoubles";
 import { englishErrors, englishTranslator } from "@/lib/englishTranslators";
 
@@ -105,3 +106,17 @@ afterAll(() => {
   global.Image = originalImage;
   global.URL = originalURL;
 });
+
+/** Upload steps over Promise mocks, as the Effects the hook takes. */
+export const viaPromises = <D extends object>(dependencies: D): any =>
+  Object.fromEntries(
+    Object.entries(dependencies).map(([name, step]) => [
+      name,
+      (...args: unknown[]) =>
+        Effect.tryPromise({
+          try: async () =>
+            await (step as (...a: unknown[]) => unknown)(...args),
+          catch: (error) => error,
+        }),
+    ])
+  );

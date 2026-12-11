@@ -837,14 +837,3 @@ const stopWaiting = (result: AsyncResult.AsyncResult<unknown, unknown>) => {
 /** Waits for `read`, if there is one. */
 const joined = (read: Fiber.Fiber<void, unknown> | undefined) =>
   read ? Fiber.join(read) : Effect.void;
-
-/**
- * Runs a store Effect for Promise code, rejecting with the error it failed
- * with (not a wrapper), as the Promise API it replaces did.
- */
-export const runRejecting = <A>(
-  effect: Effect.Effect<A, unknown>
-): Promise<A> =>
-  Effect.runPromise(
-    Effect.catchCause(effect, (cause) => Effect.die(Cause.squash(cause)))
-  );

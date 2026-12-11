@@ -2,6 +2,7 @@ import { afterEach, describe, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { normalizeReaderText } from "@teak/shared/highlights/anchor";
 import { markdownToReaderText } from "@teak/shared/highlights/readerText";
+import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -186,7 +187,7 @@ describe("selecting in the reader", () => {
     document.body.innerHTML = "";
   });
 
-  const mount = async (create = mock(async () => true)) => {
+  const mount = async (create = mock(() => Effect.succeed(true))) => {
     const key = keyOf("select");
     const host = document.createElement("div");
     document.body.append(host);
@@ -200,8 +201,8 @@ describe("selecting in the reader", () => {
               create,
               highlights: [],
               isFull: false,
-              remove: mock(async () => undefined),
-              updateNote: mock(async () => undefined),
+              remove: mock(() => Effect.void),
+              updateNote: mock(() => Effect.void),
             }}
           />
         </transport.Provider>
@@ -267,8 +268,8 @@ describe("a highlight's open note across the save", () => {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    const updateNote = mock((_highlight: unknown, _note: string) =>
-      Promise.resolve()
+    const updateNote = mock(
+      (_highlight: unknown, _note: string) => Effect.void
     );
     const render = async (highlights: never[]) => {
       await act(async () => {
@@ -277,10 +278,10 @@ describe("a highlight's open note across the save", () => {
             <ArticleReader
               card={card(keyOf("select"))}
               highlights={{
-                create: mock(async () => true),
+                create: mock(() => Effect.succeed(true)),
                 highlights,
                 isFull: false,
-                remove: mock(async () => undefined),
+                remove: mock(() => Effect.void),
                 updateNote,
               }}
             />

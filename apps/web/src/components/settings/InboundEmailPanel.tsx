@@ -1,10 +1,12 @@
 import type { V1Result } from "@teak/api/operations";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
+import { Effect } from "effect";
 import { type ReactNode, useRef, useState } from "react";
 import { Copy, Mail } from "vadivam-react";
 import { useHydratedNow } from "../../hooks/useHydratedNow";
 import { isRateLimitError } from "../../lib/cardErrors";
 import { copyText } from "../../lib/clipboard";
+import { fire } from "../../lib/scoped";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { formatRelativeTime } from "./importExportFormat";
@@ -14,8 +16,8 @@ import { SettingsSwitch } from "./SettingsSwitch";
 export type InboundEmailState = V1Result<"getEmailSaving">;
 
 export interface InboundEmailPanelProps {
-  onDisable: () => Promise<unknown>;
-  onEnable: () => Promise<unknown>;
+  onDisable: () => Effect.Effect<unknown, unknown>;
+  onEnable: () => Effect.Effect<unknown, unknown>;
   state: InboundEmailState | null | undefined;
 }
 
@@ -53,9 +55,9 @@ export function InboundEmailSection({
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef<boolean>(false);
 
-  const run = async (
+  const run = (
     action: "enable" | "disable",
-    change: () => Promise<unknown>
+    change: () => Effect.Effect<unknown, unknown>
   ) => {
     if (inFlight.current) {
       return;
@@ -63,18 +65,32 @@ export function InboundEmailSection({
     inFlight.current = true;
     setBusy(action);
     setError(null);
-    try {
-      await change();
-    } catch (caught) {
-      setError(t(isRateLimitError(caught) ? "rateLimited" : "genericError"));
-    } finally {
-      inFlight.current = false;
-      setBusy(null);
-    }
+    fire(
+      change().pipe(
+        Effect.catch((caught) =>
+          Effect.sync(() =>
+            setError(
+              t(isRateLimitError(caught) ? "rateLimited" : "genericError")
+            )
+          )
+        ),
+        Effect.ensuring(
+          Effect.sync(() => {
+            inFlight.current = false;
+            setBusy(null);
+          })
+        )
+      )
+    );
   };
 
   const copy = (address: string) =>
-    copyText(address, { copied: t("addressCopied"), failed: t("copyFailed") });
+    fire(
+      copyText(address, {
+        copied: t("addressCopied"),
+        failed: t("copyFailed"),
+      })
+    );
 
   const intro = t("intro");
   const title = tIntegrations("saveByEmailTitle");
@@ -125,7 +141,7 @@ export function InboundEmailSection({
             checked={false}
             disabled={state === null || unverified || busy !== null}
             label={title}
-            onCheckedChange={() => void run("enable", onEnable)}
+            onCheckedChange={() => run("enable", onEnable)}
           />
         </>
       ),
@@ -154,7 +170,7 @@ export function InboundEmailSection({
           checked
           disabled={busy !== null}
           label={title}
-          onCheckedChange={() => void run("disable", onDisable)}
+          onCheckedChange={() => run("disable", onDisable)}
         />
       </>
     ),
@@ -164,7 +180,7 @@ export function InboundEmailSection({
           <MiddleTruncatedAddress address={state.address} />
           <Button
             aria-label={t("copyAddress")}
-            onClick={() => void copy(state.address)}
+            onClick={() => copy(state.address)}
             size="sm"
             variant="outline"
           >

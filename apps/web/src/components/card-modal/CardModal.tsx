@@ -20,7 +20,7 @@ import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
 import type { PaletteColorsControl } from "@/hooks/usePaletteColors";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
 import { US_ENGLISH_LOCALE } from "@/lib/englishTranslators";
-import { after, listen, resource, useScoped } from "@/lib/scoped";
+import { after, fire, listen, resource, useScoped } from "@/lib/scoped";
 import type { RunnableCardActionId } from "../../hooks/useCardActions";
 import type { CardSaveState } from "../../hooks/useCardModal";
 import { useIsMobile } from "../../hooks/useIsMobile";
@@ -635,7 +635,7 @@ export function CardModal({
                                 ? jumpToHighlight
                                 : undefined,
                               onRemove: (highlight) => {
-                                void highlights.remove(highlight);
+                                fire(highlights.remove(highlight));
                               },
                             }
                           : undefined

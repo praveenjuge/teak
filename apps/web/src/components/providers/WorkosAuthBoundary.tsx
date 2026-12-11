@@ -243,11 +243,7 @@ export function WorkosAuthBoundary({
 function BlockedSignOutButton({ label }: { label: string }) {
   const { signOut, signingOut } = useSignOut();
   return (
-    <Button
-      disabled={signingOut}
-      onClick={() => void signOut()}
-      variant="ghost"
-    >
+    <Button disabled={signingOut} onClick={signOut} variant="ghost">
       {label}
     </Button>
   );

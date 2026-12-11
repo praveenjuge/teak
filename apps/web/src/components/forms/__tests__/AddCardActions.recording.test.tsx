@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import type { ReactNode } from "react";
 import type { Root } from "react-dom/client";
 
@@ -20,7 +21,9 @@ mock.module("@/hooks", () => ({
     queueSize: 0,
   }),
 }));
-const uploadFile = mock(() => Promise.resolve({ success: true }));
+const uploadFile = mock(
+  (): Effect.Effect<unknown> => Effect.succeed({ success: true })
+);
 mock.module("@/hooks/useFileUploadCore", () => ({
   useFileUploadCore: () => ({ uploadFile }),
 }));
@@ -147,7 +150,10 @@ test("closing the dialog while the microphone prompt is open never starts a reco
     pressRecordAudio();
   });
   await act(async () => button("Dismiss").click());
-  await act(async () => grantMicrophone?.());
+  await act(async () => {
+    grantMicrophone?.();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
 
   expect(recorderStarts).not.toHaveBeenCalled();
   expect(stopTrack).toHaveBeenCalledTimes(1);
@@ -165,7 +171,10 @@ test("a closed start that fails later leaves the next recording running", async 
   await act(() => {
     pressRecordAudio();
   });
-  await act(async () => grantMicrophone?.());
+  await act(async () => {
+    grantMicrophone?.();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
   await act(async () => denyFirst?.());
 
   expect(recorderStarts).toHaveBeenCalledTimes(1);
@@ -177,7 +186,10 @@ test("dismissing the dialog while recording discards the recording", async () =>
   await act(() => {
     pressRecordAudio();
   });
-  await act(async () => grantMicrophone?.());
+  await act(async () => {
+    grantMicrophone?.();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
   await act(async () => button("Dismiss").click());
 
   expect(uploadFile).not.toHaveBeenCalled();
@@ -187,13 +199,19 @@ test("dismissing the dialog while recording discards the recording", async () =>
 
 test("a recording that fails to save stays in the dialog, to save again or download", async () => {
   uploadFile.mockImplementationOnce(() =>
-    Promise.resolve({ error: "Upload failed", success: false })
+    Effect.succeed({ error: "Upload failed", success: false })
   );
   await act(() => {
     pressRecordAudio();
   });
-  await act(async () => grantMicrophone?.());
-  await act(async () => button("Stop and Save").click());
+  await act(async () => {
+    grantMicrophone?.();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  await act(async () => {
+    button("Stop and Save").click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
 
   const dialog = () => document.querySelector("[data-dialog]");
   expect(dialog()).not.toBeNull();
@@ -223,17 +241,22 @@ test("a recording that fails to save stays in the dialog, to save again or downl
 
 test("while a recording saves it can be downloaded, and closing the dialog doesn't lose it", async () => {
   let finishSave: (result: unknown) => void = () => undefined;
-  uploadFile.mockImplementationOnce(
-    () =>
-      new Promise((resolve) => {
-        finishSave = resolve;
-      })
+  uploadFile.mockImplementationOnce(() =>
+    Effect.callback<unknown>((resume) => {
+      finishSave = (result) => resume(Effect.succeed(result));
+    })
   );
   await act(() => {
     pressRecordAudio();
   });
-  await act(async () => grantMicrophone?.());
-  await act(async () => button("Stop and Save").click());
+  await act(async () => {
+    grantMicrophone?.();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  await act(async () => {
+    button("Stop and Save").click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
 
   const dialog = () => document.querySelector("[data-dialog]");
   expect(dialog()?.querySelector("p")?.textContent).toBe("Saving recording…");

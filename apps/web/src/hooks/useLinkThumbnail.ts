@@ -2,12 +2,14 @@ import type { V1Body } from "@teak/api/operations";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
 import { toThumbnailMimeType } from "@teak/shared/thumbnails";
+import { Effect } from "effect";
+import { FetchHttpClient } from "effect/http";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { v1Mutation } from "@/lib/appQueries";
 import { useMutation } from "@/lib/appStore";
-import { resource, useScoped } from "@/lib/scoped";
-import { putUpload, runUpload } from "@/lib/upload/pipeline";
+import { fire, resource, useScoped } from "@/lib/scoped";
+import { putUpload } from "@/lib/upload/pipeline";
 import {
   linkThumbnailErrorMessage,
   linkThumbnailFileProblem,
@@ -29,19 +31,13 @@ export function useLinkThumbnail(
   const tl = useTranslations("lib.linkThumbnail");
   const tc = useTranslations("common");
   const errors = useTranslations("errors");
-  const createUploadUrl = useMutation(
-    v1Mutation("createThumbnailUpload")
-  ).mutateAsync;
+  const createUploadUrl = useMutation(v1Mutation("createThumbnailUpload")).run;
   // Checking the new image can be slow: it runs at once, not in write order.
   const setLinkThumbnail = useMutation(
     v1Mutation("setCardThumbnail", { ordered: false })
-  ).mutateAsync;
-  const resetLinkThumbnail = useMutation(
-    v1Mutation("resetCardThumbnail")
-  ).mutateAsync;
-  const undoThumbnailChange = useMutation(
-    v1Mutation("undoCardThumbnail")
-  ).mutateAsync;
+  ).run;
+  const resetLinkThumbnail = useMutation(v1Mutation("resetCardThumbnail")).run;
+  const undoThumbnailChange = useMutation(v1Mutation("undoCardThumbnail")).run;
   const [active, setActive] = useState<{
     cardId: string;
     previewUrl?: string;
@@ -73,20 +69,25 @@ export function useLinkThumbnail(
         action: changeId
           ? {
               label: tc("undo"),
-              onClick: () => {
-                undoThumbnailChange({
-                  params: { cardId: id },
-                  body: { changeId },
-                })
-                  .then((result) => {
-                    if (result.status === "expired") {
-                      toast.error(t("undoExpired"));
-                    }
-                  })
-                  .catch((error: unknown) =>
-                    toast.error(linkThumbnailErrorMessage(error, errors, tl))
-                  );
-              },
+              onClick: () =>
+                fire(
+                  undoThumbnailChange({
+                    params: { cardId: id },
+                    body: { changeId },
+                  }).pipe(
+                    Effect.match({
+                      onFailure: (error) =>
+                        toast.error(
+                          linkThumbnailErrorMessage(error, errors, tl)
+                        ),
+                      onSuccess: (result) => {
+                        if (result.status === "expired") {
+                          toast.error(t("undoExpired"));
+                        }
+                      },
+                    })
+                  )
+                ),
             }
           : undefined,
       });
@@ -95,7 +96,7 @@ export function useLinkThumbnail(
   );
 
   const run = useCallback(
-    async (id: string, work: () => Promise<void>, preview?: File) => {
+    (id: string, work: Effect.Effect<void, unknown>, preview?: File) => {
       if (busy.current) {
         return;
       }
@@ -104,14 +105,21 @@ export function useLinkThumbnail(
         cardId: id,
         previewUrl: preview ? URL.createObjectURL(preview) : undefined,
       });
-      try {
-        await work();
-      } catch (error) {
-        toast.error(linkThumbnailErrorMessage(error, errors, tl));
-      } finally {
-        busy.current = false;
-        setActive(null);
-      }
+      fire(
+        work.pipe(
+          Effect.catch((error) =>
+            Effect.sync(() =>
+              toast.error(linkThumbnailErrorMessage(error, errors, tl))
+            )
+          ),
+          Effect.ensuring(
+            Effect.sync(() => {
+              busy.current = false;
+              setActive(null);
+            })
+          )
+        )
+      );
     },
     [errors, tl]
   );
@@ -130,24 +138,26 @@ export function useLinkThumbnail(
       const mimeType = toThumbnailMimeType(file.type) ?? file.type;
       run(
         id,
-        async () => {
-          const upload = await createUploadUrl({
+        Effect.gen(function* () {
+          const upload = yield* createUploadUrl({
             params: { cardId: id },
             body: {
               fileSize: file.size,
               mimeType: mimeType as V1Body<"createThumbnailUpload">["mimeType"],
             },
           });
-          await runUpload(putUpload(upload.uploadUrl, file, mimeType));
-          const changed = await setLinkThumbnail({
+          yield* putUpload(upload.uploadUrl, file, mimeType).pipe(
+            Effect.provide(FetchHttpClient.layer)
+          );
+          const changed = yield* setLinkThumbnail({
             params: { cardId: id },
             body: { fileKey: upload.fileKey },
           });
           captureEvent("card_thumbnail_replaced", { source });
           offerUndo(id, t("replaced"), changed.thumbnailChange);
-        },
+        }),
         file
-      ).catch(() => undefined);
+      );
     },
     [cardId, createUploadUrl, errors, offerUndo, run, setLinkThumbnail, t]
   );
@@ -157,15 +167,18 @@ export function useLinkThumbnail(
       return;
     }
     const id = cardId;
-    run(id, async () => {
-      const { thumbnailChange } = await resetLinkThumbnail({
-        params: { cardId: id },
-      });
-      if (thumbnailChange) {
-        captureEvent("card_thumbnail_reset");
-      }
-      offerUndo(id, t("reset"), thumbnailChange);
-    }).catch(() => undefined);
+    run(
+      id,
+      Effect.map(
+        resetLinkThumbnail({ params: { cardId: id } }),
+        ({ thumbnailChange }) => {
+          if (thumbnailChange) {
+            captureEvent("card_thumbnail_reset");
+          }
+          offerUndo(id, t("reset"), thumbnailChange);
+        }
+      )
+    );
   }, [cardId, offerUndo, resetLinkThumbnail, run, t]);
 
   const isActiveCard = Boolean(active && active.cardId === cardId);

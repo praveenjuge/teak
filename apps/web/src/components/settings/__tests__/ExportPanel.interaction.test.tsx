@@ -1,5 +1,6 @@
 import { afterAll, afterEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 
 if (!GlobalRegistrator.isRegistered) {
@@ -53,12 +54,12 @@ function Fixture({ onCancel }: { onCancel: (id: string) => void }) {
       isLoading={false}
       onCancelExport={(id) => {
         onCancel(id);
-        return Promise.resolve();
+        return Effect.void;
       }}
-      onDownloadExport={() => Promise.resolve()}
+      onDownloadExport={() => Effect.void}
       onStartExport={() => {
         setState(running);
-        return Promise.resolve();
+        return Effect.void;
       }}
     />
   );
@@ -119,9 +120,9 @@ test("a ready export still says when the next export can start", async () => {
           nextAvailableAt: Date.now() + 3 * 24 * 60 * 60 * 1000,
         }}
         isLoading={false}
-        onCancelExport={() => Promise.resolve()}
-        onDownloadExport={() => Promise.resolve()}
-        onStartExport={() => Promise.resolve()}
+        onCancelExport={() => Effect.void}
+        onDownloadExport={() => Effect.void}
+        onStartExport={() => Effect.void}
       />
     )
   );

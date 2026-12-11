@@ -54,10 +54,7 @@ export function AppShell({
     [pathname, navigate]
   );
 
-  const { signOut } = useSignOut();
-  const handleSignOut = useCallback(() => {
-    signOut().catch(() => undefined);
-  }, [signOut]);
+  const { signOut: handleSignOut } = useSignOut();
 
   return (
     <LibraryCommandsProvider>

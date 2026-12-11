@@ -1,5 +1,6 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 
 if (!GlobalRegistrator.isRegistered) {
@@ -25,9 +26,9 @@ const { useSettingsController } = await import("../useSettingsController");
 let controller: ReturnType<typeof useSettingsController> | undefined;
 function Harness() {
   controller = useSettingsController({
-    onDeleteAccount: () => Promise.reject(new Error("offline")),
+    onDeleteAccount: Effect.fail(new Error("offline")),
     onOpenExternal: () => undefined,
-    onSignOut: () => undefined,
+    onSignOut: Effect.void,
   });
   return null;
 }
@@ -48,7 +49,7 @@ test("reopening Delete account starts without the last attempt's error", async (
   );
   await act(() => controller?.setDeleteDialogOpen(true));
   await act(async () => {
-    await controller?.handleDeleteAccount();
+    await Effect.runPromise(controller?.handleDeleteAccount() ?? Effect.void);
   });
   expect(controller?.deleteDialogError).toBe(
     "Something went wrong while deleting your account."

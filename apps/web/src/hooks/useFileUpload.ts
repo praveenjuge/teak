@@ -1,4 +1,5 @@
 import { useTranslations } from "@teak/i18n/react";
+import { Effect } from "effect";
 import { useMemo } from "react";
 import { v1Mutation } from "@/lib/appQueries";
 import { useMutation } from "@/lib/appStore";
@@ -13,14 +14,13 @@ import {
 /** A refused `/v1` call as the upload steps report it. */
 const refusal = (error: unknown) => {
   const refused = refusalOf(error);
-  if (!refused) {
-    throw error;
-  }
-  return {
-    success: false as const,
-    error: refused.message,
-    errorCode: refused.code,
-  };
+  return refused
+    ? Effect.succeed({
+        success: false as const,
+        error: refused.message,
+        errorCode: refused.code,
+      })
+    : Effect.fail(error);
 };
 
 export function useFileUpload(config: UnifiedFileUploadConfig = {}) {
@@ -30,8 +30,8 @@ export function useFileUpload(config: UnifiedFileUploadConfig = {}) {
   // Signing the upload changes nothing on screen; the card it ends in does.
   const createUpload = useMutation(
     v1Mutation("createUpload", { invalidates: "none", ordered: false })
-  ).mutateAsync;
-  const createCard = useMutation(v1Mutation("createCard")).mutateAsync;
+  ).run;
+  const createCard = useMutation(v1Mutation("createCard")).run;
   // A large file goes up in parts; the bookkeeping around them changes
   // nothing on screen, so it doesn't set queries reading again. The card
   // the upload ends in does (`finalizeUploadedCard`). Starting and joining
@@ -41,29 +41,29 @@ export function useFileUpload(config: UnifiedFileUploadConfig = {}) {
       invalidates: "none",
       ordered: false,
     })
-  ).mutateAsync;
+  ).run;
   const completeMultipart = useMutation(
     v1Mutation("completeMultipartUpload", {
       invalidates: "none",
       ordered: false,
     })
-  ).mutateAsync;
+  ).run;
   const recordPart = useMutation(
     v1Mutation("recordMultipartPart", { invalidates: "none" })
-  ).mutateAsync;
+  ).run;
 
   const uploadAndCreateCard = ({
     fileName,
     fileSize,
     fileType,
   }: UploadAndCreateCardArgs) =>
-    createUpload({ body: { fileName, fileSize, mimeType: fileType } }).then(
-      ({ fileKey, uploadUrl }) => ({
+    createUpload({ body: { fileName, fileSize, mimeType: fileType } }).pipe(
+      Effect.map(({ fileKey, uploadUrl }) => ({
         success: true as const,
         uploadKey: fileKey,
         uploadUrl,
-      }),
-      refusal
+      })),
+      Effect.catch(refusal)
     );
 
   const finalizeUploadedCard = ({
@@ -87,7 +87,10 @@ export function useFileUpload(config: UnifiedFileUploadConfig = {}) {
         ...(fileSize === undefined ? {} : { fileSize }),
         mimeType: fileType || "application/octet-stream",
       },
-    }).then(({ cardId }) => ({ success: true as const, cardId }), refusal);
+    }).pipe(
+      Effect.map(({ cardId }) => ({ success: true as const, cardId })),
+      Effect.catch(refusal)
+    );
 
   return useFileUploadCore(
     {
