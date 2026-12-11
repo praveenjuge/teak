@@ -8,6 +8,8 @@ import {
 import type { Doc } from "@teak/shared/model";
 import { normalizeIdentityEmail } from "@teak/shared/workosIds";
 import { desc, eq, lt } from "drizzle-orm";
+import { Effect } from "effect";
+import { thrownBy } from "../backend/background/causeMessage";
 import type { BackgroundContext } from "../backend/background/context";
 import {
   type DispatchRow,
@@ -17,15 +19,19 @@ import { createCardForUser } from "../backend/cards/createCard";
 import { inboundEmailSettings, users } from "../backend/global/schema";
 import type { GlobalDb } from "../backend/reads/context";
 import { documentsFrom } from "../backend/reads/documents";
-import { finalizeForUser } from "../backend/uploads/finalize";
+import { finalizeUpload } from "../backend/uploads/finalize";
 import {
+  pendingUploadRegistered,
   planPendingUpload,
-  registerPendingUpload,
 } from "../backend/uploads/mint";
 import { inboundEmailReceipts } from "../backend/vault/schema";
 import { errorCode, type WriteContext } from "../backend/writes/context";
 import { insertDispatch, queueBackendEvent } from "../backend/writes/outbox";
 import { spendLimit } from "../backend/writes/rateLimits";
+import {
+  type GlobalDatabaseFailed,
+  onGlobal,
+} from "../services/globalDatabase";
 import {
   ATTACHMENT_CLAIM_TTL_MS,
   claimEmailAttachment,
@@ -72,48 +78,57 @@ export const parseReceiptKey = (
     : null;
 };
 
-const readSettings = async (global: GlobalDb, userId: string) => {
-  const rows = documentsFrom<Doc<"inboundEmailSettings">>(
-    inboundEmailSettings,
-    await global
-      .select()
-      .from(inboundEmailSettings)
-      .where(eq(inboundEmailSettings.userId, userId))
-      .limit(2)
-      .values()
-  );
-  if (rows.length > 1) {
-    throw new Error("unique() query returned more than one result");
-  }
-  return rows[0] ?? null;
-};
+const readSettings = (global: GlobalDb, userId: string) =>
+  onGlobal(global, async (db) => {
+    const rows = documentsFrom<Doc<"inboundEmailSettings">>(
+      inboundEmailSettings,
+      await db
+        .select()
+        .from(inboundEmailSettings)
+        .where(eq(inboundEmailSettings.userId, userId))
+        .limit(2)
+        .values()
+    );
+    if (rows.length > 1) {
+      throw new Error("unique() query returned more than one result");
+    }
+    return rows[0] ?? null;
+  });
 
-export const findSender = async (
+/** The live, verified account an address belongs to, with Save by email on. */
+export const findSender = Effect.fn("email.findSender")(function* (
   global: GlobalDb,
   email: string
-): Promise<string | null> => {
+): Effect.fn.Return<string | null, GlobalDatabaseFailed> {
   // A deleted account keeps its row and its email; only the live one counts,
   // and two live ones are ambiguous. Newest first.
-  const live = documentsFrom<Doc<"users">>(
-    users,
-    await global
+  const rows = yield* onGlobal(global, (db) =>
+    db
       .select()
       .from(users)
       .where(eq(users.email, normalizeIdentityEmail(email)))
       .orderBy(desc(users.creationTime))
       .limit(MAX_SENDER_ROWS)
       .values()
-  ).filter(
+  );
+  const live = documentsFrom<Doc<"users">>(users, rows).filter(
     (row) => row.deletedAt === undefined && row.workosDeletedAt === undefined
   );
   const user = live.length === 1 ? live[0] : undefined;
   if (!user?.emailVerified) {
     return null;
   }
-  return (await readSettings(global, user.teakUserId))?.enabled
+  return (yield* readSettings(global, user.teakUserId))?.enabled
     ? user.teakUserId
     : null;
-};
+});
+
+/** A failure's error code, and a name for the log when it has none. */
+const failureCode = (error: unknown) =>
+  errorCode(error) ?? (error instanceof Error ? error.name : "unknown");
+
+const retryAtOf = (error: unknown) =>
+  (error as { data?: { retryAt?: number } }).data?.retryAt;
 
 // What upload validation says about a file Teak won't take. Any other error
 // fails the email, so the sender retries.
@@ -295,34 +310,41 @@ const ingestWrite = (
   };
 };
 
-export const ingestEmail = async (
+/** One email into the sender's vault: its cards, its pending attachments. */
+export const ingestEmail = Effect.fn("email.ingest")(function* (
   bg: BackgroundContext,
   email: InboundEmail
-): Promise<InboundAnswer> => {
+) {
   const userId = bg.teakUserId;
-  const settings = await readSettings(bg.stores.global, userId);
+  const settings = yield* readSettings(bg.stores.global, userId).pipe(
+    Effect.orDie
+  );
   if (!settings?.enabled) {
     return answer(404, { error: "unknown_sender" });
   }
-  const messageKey = await inboundMessageKey(userId, email);
+  const messageKey = yield* Effect.promise(() =>
+    inboundMessageKey(userId, email)
+  );
   const plan = planEmailCards({
     html: email.html,
     subject: email.subjectLine,
     text: email.text,
   });
-  try {
-    const ingested = await bg.write((ctx) =>
+  return yield* Effect.gen(function* () {
+    const ingested = yield* bg.writing((ctx) =>
       ingestWrite(ctx, { attachments: email.attachments, messageKey, plan })
     );
     if (ingested.status !== "duplicate") {
-      await bg.stores.global
-        .update(inboundEmailSettings)
-        .set({ lastReceivedAt: bg.now() })
-        .where(eq(inboundEmailSettings.id, settings._id));
+      yield* onGlobal(bg.stores.global, (db) =>
+        db
+          .update(inboundEmailSettings)
+          .set({ lastReceivedAt: bg.now() })
+          .where(eq(inboundEmailSettings.id, settings._id))
+      );
     }
     if (ingested.fresh) {
       for (const upload of ingested.uploads) {
-        await registerPendingUpload(bg, upload.fileKey);
+        yield* pendingUploadRegistered(bg, upload.fileKey);
       }
     }
     const uploads = ingested.uploads.map((upload) => ({
@@ -336,32 +358,36 @@ export const ingestEmail = async (
       status: ingested.status,
       uploads,
     });
-  } catch (error) {
-    const code = errorCode(error);
-    if (code === CARD_ERROR_CODES.RATE_LIMITED) {
-      await bg.write((ctx) =>
-        queueInboundEvent(ctx, {
-          event: "email_received",
-          outcome: "deferred_rate",
-        })
+  }).pipe(
+    // A refusal thrown in a write is a defect; both answer the same.
+    Effect.catchCause((cause) => {
+      const error = thrownBy(cause);
+      if (errorCode(error) === CARD_ERROR_CODES.RATE_LIMITED) {
+        return Effect.gen(function* () {
+          yield* bg.writing((ctx) =>
+            queueInboundEvent(ctx, {
+              event: "email_received",
+              outcome: "deferred_rate",
+            })
+          );
+          const retryAfter = Math.max(
+            1,
+            Math.ceil(((retryAtOf(error) ?? bg.now()) - bg.now()) / 1000)
+          );
+          return answer(
+            503,
+            { error: "rate_limited" },
+            { "retry-after": String(retryAfter) }
+          );
+        }).pipe(Effect.orDie);
+      }
+      return Effect.as(
+        Effect.logError("inbound_email_failed", { code: failureCode(error) }),
+        answer(500, { error: "failed" })
       );
-      const retryAt = (error as { data?: { retryAt?: number } }).data?.retryAt;
-      const retryAfter = Math.max(
-        1,
-        Math.ceil(((retryAt ?? bg.now()) - bg.now()) / 1000)
-      );
-      return answer(
-        503,
-        { error: "rate_limited" },
-        { "retry-after": String(retryAfter) }
-      );
-    }
-    console.error("inbound_email_failed", {
-      code: code ?? (error instanceof Error ? error.name : "unknown"),
-    });
-    return answer(500, { error: "failed" });
-  }
-};
+    })
+  );
+});
 
 export interface FinalizeAttachmentArgs {
   attempt?: number;
@@ -394,7 +420,7 @@ const scheduleRetry = (
   delayMs: number,
   args: FinalizeAttachmentArgs
 ) =>
-  bg.write((ctx) =>
+  bg.writing((ctx) =>
     insertDispatch(ctx, {
       delayMs: Math.max(0, delayMs),
       key: `${RETRY_KIND}:${args.receiptId}:${args.index}`,
@@ -403,142 +429,166 @@ const scheduleRetry = (
     })
   );
 
-const followUp = async (
+const followUp = Effect.fnUntraced(function* (
   bg: BackgroundContext,
   args: FinalizeAttachmentArgs
-): Promise<FinalizeOutcome> => {
+) {
   const attempt = (args.attempt ?? 0) + 1;
   const retries = (args.retries ?? 0) + 1;
   if (attempt <= MAX_FOLLOW_UPS && retries <= MAX_SCHEDULED_RETRIES) {
     const { claimToken: _held, ...rest } = args;
-    await scheduleRetry(bg, ATTACHMENT_CLAIM_TTL_MS + 1000, {
+    yield* scheduleRetry(bg, ATTACHMENT_CLAIM_TTL_MS + 1000, {
       ...rest,
       attempt,
       retries,
     });
   }
-  return { status: "in_progress" };
-};
+  return { status: "in_progress" } as FinalizeOutcome;
+});
 
-export const finalizeAttachment = async (
-  bg: BackgroundContext,
-  args: FinalizeAttachmentArgs
-): Promise<FinalizeOutcome> => {
-  const claim = await bg.write((ctx) =>
-    claimEmailAttachment(ctx, {
-      ...(args.claimToken ? { claimToken: args.claimToken } : {}),
-      fileKey: args.fileKey,
-      index: args.index,
-      receiptKey: args.receiptId,
-    })
-  );
-  if (claim.status === "in_progress") {
-    return await followUp(bg, args);
-  }
-  if (claim.status !== "claimed") {
-    return claim;
-  }
-  const held = {
-    claimToken: claim.claimToken,
-    index: args.index,
-    receiptId: claim.receiptId,
-  };
-  const format = inferFileFormat({ fileName: claim.fileName });
-  try {
-    const { cardId } = await finalizeForUser(bg, {
-      cardType: format?.cardType,
-      destinationObjectId: `email-${claim.receiptId}-${args.index}`,
-      emailAttachment: held,
-      fileKey: args.fileKey,
-      fileName: claim.fileName,
-      fileSize: args.size ?? claim.size,
-      fileType: claim.mimeType,
-      source: "email",
-      tags: [EMAIL_TAG],
-    });
-    await bg.write((ctx) =>
-      queueInboundEvent(ctx, {
-        event: "email_attachment_saved",
-        kind: format?.kind ?? "other",
-        sizeBytes: args.size ?? claim.size,
+/**
+ * Finalizes one stored attachment as a card, under the receipt's claim. Its
+ * failure is what was thrown (`thrownBy`), the claim released first.
+ */
+export const finalizeAttachment = Effect.fn("email.finalizeAttachment")(
+  function* (
+    bg: BackgroundContext,
+    args: FinalizeAttachmentArgs
+  ): Effect.fn.Return<FinalizeOutcome, unknown> {
+    const claim = yield* bg.writing((ctx) =>
+      claimEmailAttachment(ctx, {
+        ...(args.claimToken ? { claimToken: args.claimToken } : {}),
+        fileKey: args.fileKey,
+        index: args.index,
+        receiptKey: args.receiptId,
       })
     );
-    return { cardId, status: "saved" };
-  } catch (error) {
-    const code = errorCode(error);
-    if (code === "IN_PROGRESS") {
-      return await followUp(bg, args);
+    if (claim.status === "in_progress") {
+      return yield* followUp(bg, args);
     }
-    if (code === CARD_ERROR_CODES.RATE_LIMITED) {
-      const retries = (args.retries ?? 0) + 1;
-      if (retries > MAX_SCHEDULED_RETRIES) {
-        // Out of retries; a redelivery of the email can still take it over.
-        await bg.write((ctx) => releaseEmailAttachment(ctx, held));
-        return { status: "in_progress" };
-      }
-      // The card bucket refills within a minute; the object stays pending.
-      const retryAt = (error as { data?: { retryAt?: number } }).data?.retryAt;
-      await scheduleRetry(bg, (retryAt ?? bg.now() + 60_000) - bg.now(), {
-        ...args,
-        attempt: 0,
-        claimToken: claim.claimToken,
-        retries,
+    if (claim.status !== "claimed") {
+      return claim;
+    }
+    const held = {
+      claimToken: claim.claimToken,
+      index: args.index,
+      receiptId: claim.receiptId,
+    };
+    const format = inferFileFormat({ fileName: claim.fileName });
+    return yield* Effect.gen(function* () {
+      const { cardId } = yield* finalizeUpload(bg, {
+        cardType: format?.cardType,
+        destinationObjectId: `email-${claim.receiptId}-${args.index}`,
+        emailAttachment: held,
+        fileKey: args.fileKey,
+        fileName: claim.fileName,
+        fileSize: args.size ?? claim.size,
+        fileType: claim.mimeType,
+        source: "email",
+        tags: [EMAIL_TAG],
       });
-      return { status: "scheduled" };
-    }
-    const dropReason = dropReasonFor(code);
-    if (dropReason) {
-      await bg.write((ctx) =>
-        dropEmailAttachment(ctx, { ...held, reason: dropReason })
+      yield* bg.writing((ctx) =>
+        queueInboundEvent(ctx, {
+          event: "email_attachment_saved",
+          kind: format?.kind ?? "other",
+          sizeBytes: args.size ?? claim.size,
+        })
       );
-      return { status: dropReason === "limit" ? "dropped" : "skipped" };
-    }
-    await bg.write((ctx) => releaseEmailAttachment(ctx, held));
-    throw error;
+      return { cardId, status: "saved" } as FinalizeOutcome;
+    }).pipe(
+      Effect.catchCause(
+        (cause): Effect.Effect<FinalizeOutcome, unknown> =>
+          failedFinalize(bg, args, claim.claimToken, held, thrownBy(cause))
+      )
+    );
   }
-};
+);
 
-export const finalizeAttachmentAnswer = async (
+/** What a failed finalize does: follow up, reschedule, drop, or release. */
+const failedFinalize = Effect.fnUntraced(function* (
+  bg: BackgroundContext,
+  args: FinalizeAttachmentArgs,
+  claimToken: string,
+  held: { claimToken: string; index: number; receiptId: string },
+  error: unknown
+) {
+  const code = errorCode(error);
+  if (code === "IN_PROGRESS") {
+    return yield* followUp(bg, args);
+  }
+  if (code === CARD_ERROR_CODES.RATE_LIMITED) {
+    const retries = (args.retries ?? 0) + 1;
+    if (retries > MAX_SCHEDULED_RETRIES) {
+      // Out of retries; a redelivery of the email can still take it over.
+      yield* bg.writing((ctx) => releaseEmailAttachment(ctx, held));
+      return { status: "in_progress" } as FinalizeOutcome;
+    }
+    // The card bucket refills within a minute; the object stays pending.
+    yield* scheduleRetry(
+      bg,
+      (retryAtOf(error) ?? bg.now() + 60_000) - bg.now(),
+      { ...args, attempt: 0, claimToken, retries }
+    );
+    return { status: "scheduled" } as FinalizeOutcome;
+  }
+  const dropReason = dropReasonFor(code);
+  if (dropReason) {
+    yield* bg.writing((ctx) =>
+      dropEmailAttachment(ctx, { ...held, reason: dropReason })
+    );
+    return {
+      status: dropReason === "limit" ? "dropped" : "skipped",
+    } as FinalizeOutcome;
+  }
+  yield* bg.writing((ctx) => releaseEmailAttachment(ctx, held));
+  return yield* Effect.fail(error);
+});
+
+/** `finalizeAttachment` as the email handler's answer. */
+export const finalizeAttachmentAnswer = (
   bg: BackgroundContext,
   args: FinalizeAttachmentArgs
-): Promise<InboundAnswer> => {
-  try {
-    const outcome = await finalizeAttachment(bg, args);
-    return answer(
-      outcome.status === "in_progress" || outcome.status === "scheduled"
-        ? 202
-        : 200,
-      outcome
-    );
-  } catch (error) {
-    const code = errorCode(error);
-    if (code === "NOT_FOUND") {
-      return answer(404, { error: "unknown_attachment" });
-    }
-    console.error("inbound_attachment_failed", {
-      code: code ?? (error instanceof Error ? error.name : "unknown"),
-    });
-    return answer(500, { error: "failed" });
-  }
-};
+): Effect.Effect<InboundAnswer> =>
+  finalizeAttachment(bg, args).pipe(
+    Effect.map((outcome) =>
+      answer(
+        outcome.status === "in_progress" || outcome.status === "scheduled"
+          ? 202
+          : 200,
+        outcome
+      )
+    ),
+    Effect.catchCause((cause) => {
+      const error = thrownBy(cause);
+      const code = errorCode(error);
+      if (code === "NOT_FOUND") {
+        return Effect.succeed(answer(404, { error: "unknown_attachment" }));
+      }
+      return Effect.as(
+        Effect.logError("inbound_attachment_failed", {
+          code: failureCode(error),
+        }),
+        answer(500, { error: "failed" })
+      );
+    })
+  );
 
 // `retryEmailAttachment`: a scheduled finalize, as an outbox call the vault
 // makes when it is due. A failure gets the same bounded follow-ups; the row
 // itself is never retried.
 registerDispatchKind(RETRY_KIND, {
   delivery: "call",
-  run: async (bg: BackgroundContext, row: Pick<DispatchRow, "params">) => {
+  run: (bg: BackgroundContext, row: Pick<DispatchRow, "params">) => {
     const args = row.params as unknown as FinalizeAttachmentArgs;
-    try {
-      await finalizeAttachment(bg, args);
-    } catch (error) {
-      console.error("inbound_attachment_retry_failed", {
-        attempt: args.attempt ?? 0,
-        code:
-          errorCode(error) ?? (error instanceof Error ? error.name : "unknown"),
-      });
-      await followUp(bg, args);
-    }
+    return finalizeAttachment(bg, args).pipe(
+      Effect.asVoid,
+      Effect.catchCause((cause) =>
+        Effect.logError("inbound_attachment_retry_failed", {
+          attempt: args.attempt ?? 0,
+          code: failureCode(thrownBy(cause)),
+        }).pipe(Effect.andThen(followUp(bg, args)), Effect.asVoid)
+      )
+    );
   },
 });
 

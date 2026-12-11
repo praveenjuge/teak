@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import { Effect } from "effect";
 import { backgroundContext } from "../backend/background/context";
 import type { Env } from "../backend/env";
 import { coreOps } from "../backend/test/coreOps";
@@ -58,9 +59,11 @@ const env = (extra: Partial<Env> = {}) => {
     USER_VAULT: {
       getByName: (teakUserId: string) => ({
         serveInbound: (call: InboundCall) =>
-          serveInboundInVault(
-            backgroundContext(world.writeStores, value, teakUserId),
-            call
+          Effect.runPromise(
+            serveInboundInVault(
+              backgroundContext(world.writeStores, value, teakUserId),
+              call
+            )
           ),
       }),
     },

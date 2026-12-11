@@ -310,10 +310,15 @@ export class UserVault extends DurableObject<Env> {
   /** `run` with the account's background context. */
   private inBackground<A>(
     teakUserId: string,
-    run: (bg: BackgroundContext) => A | PromiseLike<A>
+    run: (bg: BackgroundContext) => A | PromiseLike<A> | Effect.Effect<A>
   ) {
     return Effect.flatMap(vault.background(teakUserId), (bg) =>
-      vault.legacy(() => run(bg))
+      Effect.suspend(() => {
+        const ran = run(bg);
+        return Effect.isEffect(ran)
+          ? (ran as Effect.Effect<A>)
+          : vault.legacy(() => ran as A | PromiseLike<A>);
+      })
     );
   }
 
