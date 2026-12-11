@@ -1,8 +1,10 @@
 import { useTranslations } from "@teak/i18n/react";
 import { captureClientException } from "@teak/shared/clientTelemetry";
+import { Effect } from "effect";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import type { ClientCard } from "@/lib/cardTypes";
+import { fire } from "@/lib/scoped";
 import { UNDO_TOAST_DURATION_MS } from "../constants/toast";
 import { addTagToCard, findTag, tagsWithout } from "../lib/cardTags";
 import { useUpdateCardField } from "./useCardMutations";
@@ -52,16 +54,16 @@ export function useCardTagEditor(card: TagCard | null) {
   );
 
   const write = useCallback(
-    async (
+    (
       targetId: string,
       edit: { field: "tags"; value: string[] } | { tagToRemove: string },
       tracked: boolean
-    ) => {
-      if (tracked && "value" in edit) {
-        writes.current.pending = edit.value;
-      }
-      try {
-        await updateCardField(
+    ) =>
+      Effect.suspend(() => {
+        if (tracked && "value" in edit) {
+          writes.current.pending = edit.value;
+        }
+        return updateCardField(
           "value" in edit
             ? { cardId: targetId, field: "tags", value: edit.value }
             : {
@@ -70,31 +72,36 @@ export function useCardTagEditor(card: TagCard | null) {
                 tagToRemove: edit.tagToRemove,
               }
         );
-        return true;
-      } catch (caught) {
-        captureClientException(caught, { operation: "card.tags" });
-        toast.error(
-          serverErrors.message(
-            caught,
-            t("value" in edit ? "failed.tags" : "failed.removeTag")
-          )
-        );
-        if (
-          tracked &&
-          "value" in edit &&
-          writes.current.pending === edit.value
-        ) {
-          writes.current.pending = undefined;
-        }
-        return false;
-      }
-    },
+      }).pipe(
+        Effect.match({
+          onFailure: (caught) => {
+            captureClientException(caught, { operation: "card.tags" });
+            toast.error(
+              serverErrors.message(
+                caught,
+                t("value" in edit ? "failed.tags" : "failed.removeTag")
+              )
+            );
+            if (
+              tracked &&
+              "value" in edit &&
+              writes.current.pending === edit.value
+            ) {
+              writes.current.pending = undefined;
+            }
+            return false;
+          },
+          onSuccess: () => true,
+        })
+      ),
     [serverErrors, t, updateCardField]
   );
 
   const writeTags = useCallback(
     (tags: string[]) =>
-      cardId ? write(cardId, { field: "tags", value: tags }, true) : false,
+      cardId
+        ? write(cardId, { field: "tags", value: tags }, true)
+        : Effect.succeed(false),
     [cardId, write]
   );
 
@@ -118,29 +125,33 @@ export function useCardTagEditor(card: TagCard | null) {
     setInput("");
     const addedTo = card.id;
     const { tag, tags } = result;
-    void Promise.resolve(writeTags(tags)).then((didUpdate) => {
-      if (!(didUpdate && result.hides)) {
-        return;
-      }
-      toast(t("hiddenByTag", { tag }), {
-        duration: UNDO_TOAST_DURATION_MS,
-        action: {
-          label: tc("undo"),
-          onClick: () => {
-            if (writes.current.cardId === addedTo) {
-              void writeTags(tagsWithout(currentTags(), [tag]));
-            } else {
-              // Another card is open now; this one's tags aren't tracked.
-              void write(
-                addedTo,
-                { field: "tags", value: tagsWithout(tags, [tag]) },
-                false
-              );
-            }
+    fire(
+      Effect.map(writeTags(tags), (didUpdate) => {
+        if (!(didUpdate && result.hides)) {
+          return;
+        }
+        toast(t("hiddenByTag", { tag }), {
+          duration: UNDO_TOAST_DURATION_MS,
+          action: {
+            label: tc("undo"),
+            onClick: () => {
+              if (writes.current.cardId === addedTo) {
+                fire(writeTags(tagsWithout(currentTags(), [tag])));
+              } else {
+                // Another card is open now; this one's tags aren't tracked.
+                fire(
+                  write(
+                    addedTo,
+                    { field: "tags", value: tagsWithout(tags, [tag]) },
+                    false
+                  )
+                );
+              }
+            },
           },
-        },
-      });
-    });
+        });
+      })
+    );
   }, [
     card,
     currentTags,
@@ -157,7 +168,7 @@ export function useCardTagEditor(card: TagCard | null) {
     (tag: string) => {
       const tags = currentTags();
       if (!findTag(tags, tag)) {
-        void writeTags([...tags, tag]);
+        fire(writeTags([...tags, tag]));
       }
     },
     [currentTags, writeTags]
@@ -168,7 +179,7 @@ export function useCardTagEditor(card: TagCard | null) {
       // A full card has room again, so the reason the typed tag wasn't added
       // no longer holds; Enter says so again if it still applies.
       setError(null);
-      void writeTags(tagsWithout(currentTags(), [tag]));
+      fire(writeTags(tagsWithout(currentTags(), [tag])));
     },
     [currentTags, writeTags]
   );
@@ -176,7 +187,7 @@ export function useCardTagEditor(card: TagCard | null) {
   const removeAiTag = useCallback(
     (tag: string) => {
       if (cardId) {
-        void write(cardId, { tagToRemove: tag }, false);
+        fire(write(cardId, { tagToRemove: tag }, false));
       }
     },
     [cardId, write]

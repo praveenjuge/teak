@@ -59,9 +59,7 @@ export function WorkosAuthBoundary({
   const { user, sessionId, loading } = useAuth();
   const { error: tokenError, refresh } = useAccessToken();
   const auth = useAppAuth();
-  const ensureWithSignup = useMutation(
-    v1Mutation("bootstrapAccount")
-  ).mutateAsync;
+  const ensureWithSignup = useMutation(v1Mutation("bootstrapAccount")).run;
   const identity = user ? `${user.id}:${sessionId ?? ""}` : null;
   const established = useRef(identity);
   if (established.current === null && identity) {
@@ -125,11 +123,9 @@ export function WorkosAuthBoundary({
   const bootstrapFor = useCallback(
     (forIdentity: string) => {
       const authMethod = readAuthMethod(document.cookie);
-      return Effect.tryPromise(() =>
-        ensureWithSignup({
-          body: { platform: "web", ...(authMethod ? { authMethod } : {}) },
-        })
-      ).pipe(
+      return ensureWithSignup({
+        body: { platform: "web", ...(authMethod ? { authMethod } : {}) },
+      }).pipe(
         Effect.matchEffect({
           onFailure: () => Effect.sync(() => setFailed(true)),
           onSuccess: (result) =>

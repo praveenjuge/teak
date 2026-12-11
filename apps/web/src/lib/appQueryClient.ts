@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { AppStore, type Query, type QueryKey } from "./appStore/store";
 import { refusalOf } from "./v1Errors";
 import { holdsWorkInProgress, refreshWhenWorkSettles } from "./workInProgress";
@@ -86,13 +87,11 @@ const refreshAfter = (store: AppStore, meta: unknown) => {
     writesRunning -= 1;
     writeEndedAt = Date.now();
     // Every read on screen reads again; the rest when next shown.
-    store
-      .invalidateQueries({ queryKey: [APP_QUERY_ROOT] })
-      .catch(() => undefined);
+    Effect.runFork(store.invalidateQueries({ queryKey: [APP_QUERY_ROOT] }));
     return;
   }
   for (const queryKey of invalidates) {
-    store.invalidateQueries({ queryKey }).catch(() => undefined);
+    Effect.runFork(store.invalidateQueries({ queryKey }));
   }
 };
 

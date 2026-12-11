@@ -1,11 +1,13 @@
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
+import { Effect } from "effect";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { MANUAL_CLOSE_TOAST_OPTIONS } from "@/constants/toast";
 import { useCreateNote } from "@/hooks/useCardMutations";
 import { useServerErrors } from "@/hooks/useServerErrors";
 import { useUpgradeAction } from "@/hooks/useUpgradeAction";
+import { fire } from "@/lib/scoped";
 import {
   noteCaptureSavedMessage,
   prepareNoteCapture,
@@ -59,87 +61,95 @@ export function useSaveNote({ onOpenCard, onSuccess }: SaveNoteOptions = {}) {
   );
 
   const restoreFromTrash = useCallback(
-    async (text: string, toastId: string, onRestored?: () => void) => {
-      toast.loading(t("restoring"), { id: toastId });
-      try {
+    (text: string, toastId: string, onRestored?: () => void) =>
+      Effect.suspend(() => {
+        toast.loading(t("restoring"), { id: toastId });
         const capture = prepareNoteCapture(text);
-        const saved = await createCard({
-          ...capture,
-          trashedDuplicate: "restore",
-        });
-        onRestored?.();
-        onSuccess?.();
-        // The card may have left Trash (or been deleted) since the first save.
-        let message = noteCaptureSavedMessage(capture, tEditor);
-        if (saved.wasTrashed) {
-          message = t("restoredFromTrash");
-        } else if (saved.outcome === "resaved") {
-          message = t("resaved");
-        }
-        toast.success(message, { id: toastId, ...openAction(saved.cardId) });
-      } catch (error) {
-        console.error("Failed to restore card:", error);
-        failed(error, toastId, t("restoreFailed"));
-      }
-    },
+        return createCard({ ...capture, trashedDuplicate: "restore" }).pipe(
+          Effect.match({
+            onFailure: (error) => {
+              console.error("Failed to restore card:", error);
+              failed(error, toastId, t("restoreFailed"));
+            },
+            onSuccess: (saved) => {
+              onRestored?.();
+              onSuccess?.();
+              // The card may have left Trash (or been deleted) since the
+              // first save.
+              let message = noteCaptureSavedMessage(capture, tEditor);
+              if (saved.wasTrashed) {
+                message = t("restoredFromTrash");
+              } else if (saved.outcome === "resaved") {
+                message = t("resaved");
+              }
+              toast.success(message, {
+                id: toastId,
+                ...openAction(saved.cardId),
+              });
+            },
+          })
+        );
+      }),
     [createCard, failed, onSuccess, openAction, t, tEditor]
   );
 
+  /** Saves `text`; true once it is saved. A failure shows in its toast. */
   const saveNote = useCallback(
-    async (
+    (
       text: string,
       { onNotSaved, onRestored, via = "text_form" }: SaveNoteCallbacks = {}
-    ): Promise<boolean> => {
-      // Offline, the note still shows at once and saves on reconnecting.
-      const toastId = toast.loading(
-        navigator.onLine ? tc("saving") : t("savingOffline")
-      );
-      captureEvent("card_create_submitted", {
-        card_type: "text",
-        source: "web",
-        via,
-      });
-      try {
-        const capture = prepareNoteCapture(text);
-        const saved = await createCard({
-          ...capture,
-          trashedDuplicate: "report",
+    ): Effect.Effect<boolean> =>
+      Effect.suspend(() => {
+        // Offline, the note still shows at once and saves on reconnecting.
+        const toastId = toast.loading(
+          navigator.onLine ? tc("saving") : t("savingOffline")
+        );
+        captureEvent("card_create_submitted", {
+          card_type: "text",
+          source: "web",
+          via,
         });
-        if (saved.outcome === "inTrash") {
-          // Nothing was saved: the toast offers the card in Trash instead of
-          // a second copy.
-          onNotSaved?.();
-          toast.info(t("inTrash"), {
-            ...MANUAL_CLOSE_TOAST_OPTIONS,
-            action: {
-              label: t("restore"),
-              onClick: () => {
-                void restoreFromTrash(text, toastId, onRestored);
-              },
+        const capture = prepareNoteCapture(text);
+        return createCard({ ...capture, trashedDuplicate: "report" }).pipe(
+          Effect.match({
+            onFailure: (error) => {
+              console.error("Failed to create card:", error);
+              onNotSaved?.();
+              failed(error, toastId, t("saveFailed"));
+              return false;
             },
-            id: toastId,
-          });
-          return false;
-        }
-        onSuccess?.();
-        if (saved.outcome === "resaved") {
-          toast.success(
-            saved.wasArchived ? t("resavedFromArchive") : t("resaved"),
-            { id: toastId, ...openAction(saved.cardId) }
-          );
-        } else {
-          toast.success(noteCaptureSavedMessage(capture, tEditor), {
-            id: toastId,
-          });
-        }
-        return true;
-      } catch (error) {
-        console.error("Failed to create card:", error);
-        onNotSaved?.();
-        failed(error, toastId, t("saveFailed"));
-        return false;
-      }
-    },
+            onSuccess: (saved) => {
+              if (saved.outcome === "inTrash") {
+                // Nothing was saved: the toast offers the card in Trash
+                // instead of a second copy.
+                onNotSaved?.();
+                toast.info(t("inTrash"), {
+                  ...MANUAL_CLOSE_TOAST_OPTIONS,
+                  action: {
+                    label: t("restore"),
+                    onClick: () =>
+                      fire(restoreFromTrash(text, toastId, onRestored)),
+                  },
+                  id: toastId,
+                });
+                return false;
+              }
+              onSuccess?.();
+              if (saved.outcome === "resaved") {
+                toast.success(
+                  saved.wasArchived ? t("resavedFromArchive") : t("resaved"),
+                  { id: toastId, ...openAction(saved.cardId) }
+                );
+              } else {
+                toast.success(noteCaptureSavedMessage(capture, tEditor), {
+                  id: toastId,
+                });
+              }
+              return true;
+            },
+          })
+        );
+      }),
     [
       createCard,
       failed,
@@ -175,10 +185,16 @@ export function useSaveSearchAsNote({
         }
         inFlight.current = true;
         setSaving(true);
-        void saveNote(noteText, { via: "empty_search" }).finally(() => {
-          inFlight.current = false;
-          setSaving(false);
-        });
+        fire(
+          saveNote(noteText, { via: "empty_search" }).pipe(
+            Effect.ensuring(
+              Effect.sync(() => {
+                inFlight.current = false;
+                setSaving(false);
+              })
+            )
+          )
+        );
       }
     : undefined;
   return { save, saving };

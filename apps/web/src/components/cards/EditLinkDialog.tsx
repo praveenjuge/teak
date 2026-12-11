@@ -1,5 +1,6 @@
 import { useTranslations } from "@teak/i18n/react";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
+import { Effect } from "effect";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -72,27 +73,30 @@ function EditLinkForm({
   const [value, setValue] = useState(card.url);
   const [error, setError] = useState<string | null>(null);
 
-  const [save, isSaving] = useSingleFlight(async () => {
+  const [save, isSaving] = useSingleFlight(() => {
     const url = editedLinkUrl(value);
     if (!url) {
       setError(t("invalid"));
-      return;
+      return Effect.void;
     }
     if (url === card.url) {
       onDone();
-      return;
+      return Effect.void;
     }
-    try {
-      await updateCardField({
-        cardId: card.id as string,
-        field: "url",
-        value: url,
-      });
-      toast.success(t("saved"));
-      onDone();
-    } catch (saveError) {
-      setError(errors.message(saveError, t("failed")));
-    }
+    return updateCardField({
+      cardId: card.id as string,
+      field: "url",
+      value: url,
+    }).pipe(
+      Effect.match({
+        onFailure: (saveError) =>
+          setError(errors.message(saveError, t("failed"))),
+        onSuccess: () => {
+          toast.success(t("saved"));
+          onDone();
+        },
+      })
+    );
   });
 
   return (
@@ -106,7 +110,7 @@ function EditLinkForm({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          void save();
+          save();
         }}
       >
         <div className="space-y-2">

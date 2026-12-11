@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { ResilientMediaImage, useMediaUrlRecovery } from "@/components/media";
 import type { ClientCard } from "@/lib/cardTypes";
 import { isGifCard } from "@/lib/cardTypes";
+import { fire } from "@/lib/scoped";
 
 interface VideoPreviewProps {
   card: ClientCard;
@@ -43,14 +44,14 @@ export function VideoPreview({ card }: VideoPreviewProps) {
       // A new URL needs a new element: a <source> change doesn't reload.
       key={fileUrl}
       // A link that expires mid-playback fails here, not on <source>.
-      onError={(event) => void media.onError(event.currentTarget)}
+      onError={(event) => fire(media.onError(event.currentTarget))}
       // A refreshed link carries on from where the old one stopped.
       onLoadedMetadata={(event) => media.resume(event.currentTarget)}
       preload="metadata"
       ref={videoRef}
     >
       <source
-        onError={() => void media.onError(videoRef.current)}
+        onError={() => fire(media.onError(videoRef.current))}
         src={fileUrl}
         type={card.mimeType ?? undefined}
       />

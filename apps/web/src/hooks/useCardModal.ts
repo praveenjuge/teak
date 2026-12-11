@@ -4,10 +4,10 @@ import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { Effect } from "effect";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
-import { callV1 } from "@/lib/appApi";
+import { appCall } from "@/lib/appApi";
 import { type ClientCard, isFileCardType } from "@/lib/cardTypes";
 import { openCardLink } from "@/lib/openCardLink";
-import { attempt, resource, useScoped } from "@/lib/scoped";
+import { fire, resource, useScoped } from "@/lib/scoped";
 import { useRecordCardOpened, useUpdateCardField } from "./useCardMutations";
 import { useWarnBeforeUnload } from "./useWarnBeforeUnload";
 
@@ -148,11 +148,9 @@ export function useCardModal(
           ({ field, value }) =>
             Effect.sync(() => setSavesInFlight((count) => count + 1)).pipe(
               Effect.andThen(
-                attempt(() =>
-                  updateCardField({ cardId: leftCardId, field, value })
-                )
+                updateCardField({ cardId: leftCardId, field, value })
               ),
-              Effect.catch(({ cause: error }) =>
+              Effect.catch((error) =>
                 Effect.sync(() => notifySaveFailed(error))
               ),
               Effect.ensuring(
@@ -200,26 +198,15 @@ export function useCardModal(
     [card, savedValues]
   );
 
-  const saveChanges = useCallback(
-    async ({ silent = false }: { silent?: boolean } = {}): Promise<boolean> => {
+  /** Sends the edits not saved yet; true once they are (or none were). */
+  const saveEdits = useCallback(
+    ({ silent = false }: { silent?: boolean } = {}): Effect.Effect<boolean> => {
       if (!(cardId && unsavedUpdates.length > 0)) {
-        return true;
+        return Effect.succeed(true);
       }
       const updates = unsavedUpdates;
       const isStillOpen = () => openCardIdRef.current === cardId;
-      setSavesInFlight((count) => count + 1);
-      setSaveFailed(false);
-      try {
-        for (const { field, value } of updates) {
-          await updateCardField({
-            cardId: cardId as string,
-            field,
-            value,
-          });
-          if (isStillOpen()) {
-            setSavedValues((prev) => ({ ...prev, [field]: value }));
-          }
-        }
+      const saved = () => {
         if (!isStillOpen()) {
           return true;
         }
@@ -233,15 +220,41 @@ export function useCardModal(
           setIsSaved(false);
         }, SAVED_CONFIRMATION_MS);
         return true;
-      } catch (error) {
-        if (isStillOpen()) {
-          setSaveFailed(true);
-        }
-        notifySaveFailed(error);
-        return false;
-      } finally {
-        setSavesInFlight((count) => count - 1);
-      }
+      };
+      return Effect.sync(() => {
+        setSavesInFlight((count) => count + 1);
+        setSaveFailed(false);
+      }).pipe(
+        Effect.andThen(
+          Effect.forEach(
+            updates,
+            ({ field, value }) =>
+              updateCardField({ cardId: cardId as string, field, value }).pipe(
+                Effect.tap(() =>
+                  Effect.sync(() => {
+                    if (isStillOpen()) {
+                      setSavedValues((prev) => ({ ...prev, [field]: value }));
+                    }
+                  })
+                )
+              ),
+            { discard: true }
+          )
+        ),
+        Effect.match({
+          onFailure: (error) => {
+            if (isStillOpen()) {
+              setSaveFailed(true);
+            }
+            notifySaveFailed(error);
+            return false;
+          },
+          onSuccess: saved,
+        }),
+        Effect.ensuring(
+          Effect.sync(() => setSavesInFlight((count) => count - 1))
+        )
+      );
     },
     [
       cardId,
@@ -252,10 +265,15 @@ export function useCardModal(
       t,
     ]
   );
+  // For the dialog's handlers, which wait for it.
+  const saveChanges = useCallback(
+    (options?: { silent?: boolean }) => Effect.runPromise(saveEdits(options)),
+    [saveEdits]
+  );
 
   const saveBeforeLeaving = useCallback(() => {
-    void saveChanges({ silent: true });
-  }, [saveChanges]);
+    fire(saveEdits({ silent: true }));
+  }, [saveEdits]);
   useWarnBeforeUnload(hasUnsavedChanges || isSaving, saveBeforeLeaving);
 
   const updateContent = useCallback((content: string) => {
@@ -288,34 +306,38 @@ export function useCardModal(
     card && isFileCardType(card.type) && card.fileName
   );
 
-  const downloadFile = useCallback(async () => {
+  const downloadFile = useCallback(() => {
     if (!(hasFileObject && card?.fileName && cardId)) {
       return;
     }
-
     setIsDownloading(true);
-    try {
+    fire(
       // The signed URL asks the files host for `attachment` under the file's
       // name, so the browser streams it to disk instead of this page holding
       // the whole file in memory first.
-      const { url: downloadUrl } = await callV1("getCardFileUrl", {
-        params: { cardId },
-      });
-      if (!downloadUrl) {
-        throw new Error("This file isn't available to download");
-      }
-      const link = document.createElement("a");
-      link.href = downloadUrl;
-      link.rel = "noopener";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-    } catch (error) {
-      captureClientException(error, { operation: "card.download" });
-      toast.error(t("failed.downloadFile"));
-    } finally {
-      setIsDownloading(false);
-    }
+      appCall("getCardFileUrl", { params: { cardId } }).pipe(
+        Effect.flatMap(({ url }) =>
+          url
+            ? Effect.succeed(url)
+            : Effect.fail(new Error("This file isn't available to download"))
+        ),
+        Effect.match({
+          onFailure: (error) => {
+            captureClientException(error, { operation: "card.download" });
+            toast.error(t("failed.downloadFile"));
+          },
+          onSuccess: (downloadUrl) => {
+            const link = document.createElement("a");
+            link.href = downloadUrl;
+            link.rel = "noopener";
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+          },
+        }),
+        Effect.ensuring(Effect.sync(() => setIsDownloading(false)))
+      )
+    );
   }, [hasFileObject, card?.fileName, cardId, t]);
 
   let saveState: CardSaveState = "idle";

@@ -28,6 +28,7 @@ import { isAnchored } from "@/hooks/cardHighlights";
 import type { CardHighlight } from "@/hooks/useCardHighlights";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
 import { US_ENGLISH_LOCALE } from "@/lib/englishTranslators";
+import { fire } from "@/lib/scoped";
 import type { CardTagEditor } from "../../hooks/useCardTagEditor";
 import { useFolders } from "../../hooks/useFolders";
 import { useStoredFlag } from "../../hooks/useStoredFlag";
@@ -636,7 +637,7 @@ export function CardMetadataPanel({
                 aria-label={t("copyColor", { hex })}
                 className="group/swatch focus-visible:ring-ring focus-visible:ring-offset-background relative size-6 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.12)] transition-transform outline-none hover:scale-110 focus-visible:ring-2 focus-visible:ring-offset-2"
                 key={hex}
-                onClick={() => void copyColorHexToClipboard(hex, clipboard)}
+                onClick={() => fire(copyColorHexToClipboard(hex, clipboard))}
                 style={{ backgroundColor: hex }}
                 title={t("copyColor", { hex })}
                 type="button"

@@ -385,6 +385,19 @@ export const runV1 = async <A, E>(
   throw Cause.squash(exit.cause);
 };
 
+/**
+ * One `/v1` operation as the signed-in person, as an Effect on the app's
+ * runtime (its `AppApi` and tracing): what the app store's reads and writes
+ * run.
+ */
+export const appCall = <Id extends PublicApiOperationId>(
+  operationId: Id,
+  input: V1Input<Id>
+): Effect.Effect<V1Result<Id>, V1Failure> =>
+  appRuntime.contextEffect.pipe(
+    Effect.flatMap((context) => Effect.provide(v1(operationId, input), context))
+  );
+
 /** Runs one `/v1` operation as the signed-in person and returns its answer. */
 export const callV1 = <Id extends PublicApiOperationId>(
   operationId: Id,

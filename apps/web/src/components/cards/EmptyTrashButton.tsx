@@ -1,4 +1,5 @@
 import { useTranslations } from "@teak/i18n/react";
+import { Effect } from "effect";
 import { useState } from "react";
 import { Trash } from "vadivam-react";
 import { useLibraryCommand } from "@/components/providers/LibraryCommandsProvider";
@@ -9,6 +10,7 @@ import { v1Mutation } from "@/lib/appQueries";
 import { useMutation, useQuery } from "@/lib/appStore";
 import { isRateLimitError } from "@/lib/cardErrors";
 import { cardQueries } from "@/lib/queries/cards";
+import { fire } from "@/lib/scoped";
 
 interface EmptyTrashControlProps {
   count: number | undefined;
@@ -68,24 +70,23 @@ export function EmptyTrashControl({
 export function EmptyTrashButton() {
   const t = useTranslations("cards.emptyTrash");
   const trash = useQuery(cardQueries.trashCount({})).data;
-  const emptyTrash = useMutation(v1Mutation("emptyTrash")).mutateAsync;
+  const emptyTrash = useMutation(v1Mutation("emptyTrash")).run;
 
-  const empty = async () => {
-    try {
-      const { count, more } = await emptyTrash({});
-      toast.success(more ? t("emptyingAll") : t("emptying", { count }));
-    } catch (error) {
-      toast.error(isRateLimitError(error) ? t("rateLimited") : t("failed"));
-    }
-  };
+  const empty = () =>
+    emptyTrash({}).pipe(
+      Effect.match({
+        onFailure: (error) =>
+          toast.error(isRateLimitError(error) ? t("rateLimited") : t("failed")),
+        onSuccess: ({ count, more }) =>
+          toast.success(more ? t("emptyingAll") : t("emptying", { count })),
+      })
+    );
 
   return (
     <EmptyTrashControl
       count={trash?.count}
       more={trash?.more}
-      onEmpty={() => {
-        void empty();
-      }}
+      onEmpty={() => fire(empty())}
     />
   );
 }

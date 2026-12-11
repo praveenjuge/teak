@@ -1,4 +1,5 @@
 import { cardLinkTokensToText } from "@teak/shared/cardLinks";
+import { Effect } from "effect";
 import { hasEditableText } from "./cardTypes";
 
 /**
@@ -61,7 +62,7 @@ export function cardCopyText(
  * smaller preview is never what's copied, or `fallbackUrl` for a card not
  * saved yet.
  */
-export async function resolveImageCopyUrl({
+export const resolveImageCopyUrl = <E>({
   cardId,
   fallbackUrl,
   fileUrl,
@@ -69,11 +70,9 @@ export async function resolveImageCopyUrl({
 }: {
   cardId: string;
   fallbackUrl: string;
-  fileUrl: (cardId: string) => Promise<string | null>;
+  fileUrl: (cardId: string) => Effect.Effect<string | null, E>;
   saved: boolean;
-}): Promise<string> {
-  if (!saved) {
-    return fallbackUrl;
-  }
-  return (await fileUrl(cardId)) ?? fallbackUrl;
-}
+}): Effect.Effect<string, E> =>
+  saved
+    ? Effect.map(fileUrl(cardId), (url) => url ?? fallbackUrl)
+    : Effect.succeed(fallbackUrl);

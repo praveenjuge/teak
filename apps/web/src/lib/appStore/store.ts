@@ -1,4 +1,4 @@
-import { Cause, Effect, Option, Schedule, Semaphore } from "effect";
+import { Cause, Effect, Fiber, Option, Schedule, Semaphore } from "effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
@@ -42,7 +42,7 @@ export interface QueryFunctionContext<Param = unknown> {
 
 export type QueryFunction<Data, Param = unknown> = (
   context: QueryFunctionContext<Param>
-) => Promise<Data>;
+) => Effect.Effect<Data, unknown>;
 
 /** One read: its key and how to fetch it (or `skipToken`). */
 export interface QueryOptions<Data> {
@@ -82,7 +82,7 @@ export interface MutationOptions<Result, Variables, OnMutate> {
   mutationFn: (
     variables: Variables,
     context: MutationContext
-  ) => Promise<Result>;
+  ) => Effect.Effect<Result, unknown>;
   mutationKey?: QueryKey;
   onError?: (
     error: unknown,
@@ -90,10 +90,7 @@ export interface MutationOptions<Result, Variables, OnMutate> {
     onMutateResult: OnMutate | undefined,
     context: MutationContext
   ) => unknown;
-  onMutate?: (
-    variables: Variables,
-    context: MutationContext
-  ) => OnMutate | Promise<OnMutate>;
+  onMutate?: (variables: Variables, context: MutationContext) => OnMutate;
   onSettled?: (
     data: Result | undefined,
     error: unknown,
@@ -251,7 +248,7 @@ class Entry {
   observers = 0;
   /** Bumped by each read and cancel; an older read's answer is dropped. */
   generation = 0;
-  reading: Promise<void> | undefined;
+  reading: Fiber.Fiber<void, unknown> | undefined;
   pollTimer: ReturnType<typeof setTimeout> | undefined;
   gcTimer: ReturnType<typeof setTimeout> | undefined;
   updatedAt = 0;
@@ -440,7 +437,7 @@ export class AppStore {
     entry.observers += 1;
     clearTimeout(entry.gcTimer);
     if (entry.options && entry.options.queryFn !== skipToken) {
-      this.fetch(entry).catch(() => undefined);
+      this.start(entry);
     }
     this.schedulePoll(entry);
     return () => {
@@ -473,19 +470,17 @@ export class AppStore {
     if (interval === false) {
       return;
     }
-    entry.pollTimer = setTimeout(() => {
-      this.fetch(entry).catch(() => undefined);
-    }, interval);
+    entry.pollTimer = setTimeout(() => this.start(entry), interval);
   }
 
-  /** Reads `entry` again (all its pages); joins a read already out. */
-  fetch(entry: Entry): Promise<void> {
+  /** Starts reading `entry` again (all its pages), or the read already out. */
+  private start(entry: Entry): Fiber.Fiber<void, unknown> | undefined {
     if (entry.reading) {
       return entry.reading;
     }
     const options = entry.options;
     if (!options || options.queryFn === skipToken) {
-      return Promise.resolve();
+      return;
     }
     const read = isInfinite(options)
       ? this.readPages(entry, options)
@@ -493,34 +488,41 @@ export class AppStore {
     return this.run(entry, read);
   }
 
+  /** Reads `entry` again (all its pages); joins a read already out. */
+  fetch(entry: Entry): Effect.Effect<void, unknown> {
+    return Effect.suspend(() => joined(this.start(entry)));
+  }
+
   /** Reads the page after the last one of a paginated entry. */
-  fetchNextPage(entry: Entry): Promise<void> {
-    const options = entry.options;
-    const data = dataOf(entry.state.result) as
-      | InfiniteData<unknown>
-      | undefined;
-    if (
-      !(options && isInfinite(options) && data) ||
-      options.queryFn === skipToken ||
-      entry.reading
-    ) {
-      return entry.reading ?? Promise.resolve();
-    }
-    const next = nextParamOf(options, data);
-    if (next === undefined) {
-      return Promise.resolve();
-    }
-    const queryFn = options.queryFn;
-    entry.state = { ...entry.state, fetchingNextPage: true };
-    const read = this.readOnce(entry, queryFn, next).pipe(
-      Effect.map(
-        (page): InfiniteData<unknown> => ({
-          pageParams: [...data.pageParams, next],
-          pages: [...data.pages, page],
-        })
-      )
-    );
-    return this.run(entry, read);
+  fetchNextPage(entry: Entry): Effect.Effect<void, unknown> {
+    return Effect.suspend(() => {
+      const options = entry.options;
+      const data = dataOf(entry.state.result) as
+        | InfiniteData<unknown>
+        | undefined;
+      if (
+        !(options && isInfinite(options) && data) ||
+        options.queryFn === skipToken ||
+        entry.reading
+      ) {
+        return joined(entry.reading);
+      }
+      const next = nextParamOf(options, data);
+      if (next === undefined) {
+        return Effect.void;
+      }
+      const queryFn = options.queryFn;
+      entry.state = { ...entry.state, fetchingNextPage: true };
+      const read = this.readOnce(entry, queryFn, next).pipe(
+        Effect.map(
+          (page): InfiniteData<unknown> => ({
+            pageParams: [...data.pageParams, next],
+            pages: [...data.pages, page],
+          })
+        )
+      );
+      return joined(this.run(entry, read));
+    });
   }
 
   /** Whether a paginated entry has a page after its last. */
@@ -534,10 +536,9 @@ export class AppStore {
     pageParam: Param
   ): Effect.Effect<unknown, unknown> {
     let failures = 0;
-    return Effect.tryPromise({
-      try: () => queryFn({ client: this, pageParam, queryKey: entry.queryKey }),
-      catch: (error) => error,
-    }).pipe(
+    return Effect.suspend(() =>
+      queryFn({ client: this, pageParam, queryKey: entry.queryKey })
+    ).pipe(
       Effect.retry({
         // 1 s, then 2 s, as long as `retry` allows.
         schedule: Schedule.exponential("1 second"),
@@ -593,17 +594,19 @@ export class AppStore {
       entry.reading = undefined;
       this.schedulePoll(entry);
     };
-    const reading = Effect.runPromise(
+    // Detached from whoever asked: a read outlives the screen that started
+    // it, and fills the store for the next one.
+    const reading = Effect.runFork(
       read.pipe(
         Effect.flatMap((value) =>
           generation === entry.generation
             ? Effect.succeed(value)
             : Effect.fail(new ReadDropped())
         ),
-        Effect.match({
+        Effect.matchEffect({
           onFailure: (error) => {
             if (error instanceof ReadDropped) {
-              return;
+              return Effect.void;
             }
             settle({
               fetchingNextPage: false,
@@ -611,72 +614,89 @@ export class AppStore {
                 previous: Option.some(entry.state.result),
               }),
             });
-            throw error;
+            return Effect.fail(error);
           },
-          onSuccess: (value) => {
-            entry.updatedAt = Date.now();
-            settle({
-              fetchingNextPage: false,
-              // An answer that didn't change keeps its objects.
-              result: AsyncResult.success(
-                replaceEqualDeep(dataOf(entry.state.result), value)
-              ),
-            });
-            this.emit({ query: entry.query, type: "success" });
-          },
+          onSuccess: (value) =>
+            Effect.sync(() => {
+              entry.updatedAt = Date.now();
+              settle({
+                fetchingNextPage: false,
+                // An answer that didn't change keeps its objects.
+                result: AsyncResult.success(
+                  replaceEqualDeep(dataOf(entry.state.result), value)
+                ),
+              });
+              this.emit({ query: entry.query, type: "success" });
+            }),
         })
       )
     );
-    entry.reading = reading.finally(() => {
-      if (generation === entry.generation) {
+    entry.reading = reading;
+    reading.addObserver(() => {
+      if (entry.reading === reading) {
         entry.reading = undefined;
       }
     });
-    return entry.reading;
+    return reading;
   }
 
   /** Reads `options` unless it was read within `staleTimeMs`. */
-  prefetch(options: AnyQueryOptions, staleTimeMs = 0): Promise<void> {
-    const entry = this.entry(options.queryKey, options);
-    if (
-      AsyncResult.isSuccess(entry.state.result) &&
-      Date.now() - entry.updatedAt < staleTimeMs
-    ) {
-      return Promise.resolve();
-    }
-    return this.fetch(entry).catch(() => undefined);
+  prefetch(options: AnyQueryOptions, staleTimeMs = 0): Effect.Effect<void> {
+    return Effect.suspend(() => {
+      const entry = this.entry(options.queryKey, options);
+      if (
+        AsyncResult.isSuccess(entry.state.result) &&
+        Date.now() - entry.updatedAt < staleTimeMs
+      ) {
+        return Effect.void;
+      }
+      return Effect.ignore(this.fetch(entry));
+    });
   }
 
   /** What `options` holds, read first if nothing is there yet. */
-  async ensureQueryData<Data>(options: QueryOptions<Data>): Promise<Data> {
-    const entry = this.entry(options.queryKey, options as AnyQueryOptions);
-    if (AsyncResult.isSuccess(entry.state.result)) {
-      return entry.state.result.value as Data;
-    }
-    await this.fetch(entry);
-    return dataOf(entry.state.result) as Data;
+  ensureQueryData<Data>(
+    options: QueryOptions<Data>
+  ): Effect.Effect<Data, unknown> {
+    return Effect.suspend(() => {
+      const entry = this.entry(options.queryKey, options as AnyQueryOptions);
+      if (AsyncResult.isSuccess(entry.state.result)) {
+        return Effect.succeed(entry.state.result.value as Data);
+      }
+      return this.fetch(entry).pipe(
+        Effect.map(() => dataOf(entry.state.result) as Data)
+      );
+    });
   }
 
-  /** Reads again every matching entry on screen; the rest when next shown. */
-  invalidateQueries(filter: QueryFilter = {}): Promise<void> {
-    const shown = this.findAll(filter).filter((entry) => {
-      entry.updatedAt = 0;
-      return entry.observers > 0;
-    });
-    return Promise.all(
-      shown.map((entry) => {
+  /**
+   * Reads again every matching entry on screen; the rest when next shown.
+   * Its reads start when it runs, and it waits for them, failed or not.
+   */
+  invalidateQueries(filter: QueryFilter = {}): Effect.Effect<void> {
+    return Effect.suspend(() => {
+      const shown = this.findAll(filter).filter((entry) => {
+        entry.updatedAt = 0;
+        return entry.observers > 0;
+      });
+      const reads = shown.flatMap((entry) => {
         // A newer read replaces one already out, as its answer may predate
         // what was invalidated.
         entry.reading = undefined;
-        return this.fetch(entry).catch(() => undefined);
-      })
-    ).then(() => undefined);
+        const read = this.start(entry);
+        return read ? [read] : [];
+      });
+      return Effect.forEach(reads, (read) => Effect.ignore(Fiber.join(read)), {
+        concurrency: "unbounded",
+        discard: true,
+      });
+    });
   }
 
   private refetchObserved() {
     for (const entry of this.entries.values()) {
       if (entry.observers > 0) {
-        this.fetch(entry).catch(() => undefined);
+        this.start(entry);
       }
     }
   }
@@ -685,19 +705,20 @@ export class AppStore {
    * Stops waiting for the matching reads still out: each goes back to what
    * it held before, and a late answer is dropped.
    */
-  cancelQueries(filter: QueryFilter = {}): Promise<void> {
-    for (const entry of this.findAll(filter)) {
-      if (!entry.reading) {
-        continue;
+  cancelQueries(filter: QueryFilter = {}): Effect.Effect<void> {
+    return Effect.sync(() => {
+      for (const entry of this.findAll(filter)) {
+        if (!entry.reading) {
+          continue;
+        }
+        entry.generation += 1;
+        entry.reading = undefined;
+        entry.state = {
+          fetchingNextPage: false,
+          result: stopWaiting(entry.state.result),
+        };
       }
-      entry.generation += 1;
-      entry.reading = undefined;
-      entry.state = {
-        fetchingNextPage: false,
-        result: stopWaiting(entry.state.result),
-      };
-    }
-    return Promise.resolve();
+    });
   }
 
   /** Drops every entry. */
@@ -725,17 +746,21 @@ export class AppStore {
    * Sends a write once every earlier write of its scope has settled, so
    * writes reach the server in call order; without a scope, at once.
    */
-  inScope<A>(scope: string | undefined, write: () => Promise<A>): Promise<A> {
-    const send = Effect.tryPromise({ try: write, catch: (error) => error });
+  inScope<A, E>(
+    scope: string | undefined,
+    write: Effect.Effect<A, E>
+  ): Effect.Effect<A, E> {
     if (!scope) {
-      return runRejecting(send);
+      return write;
     }
-    let semaphore = this.scopes.get(scope);
-    if (!semaphore) {
-      semaphore = Semaphore.makeUnsafe(1);
-      this.scopes.set(scope, semaphore);
-    }
-    return runRejecting(Semaphore.withPermit(semaphore)(send));
+    return Effect.suspend(() => {
+      let semaphore = this.scopes.get(scope);
+      if (!semaphore) {
+        semaphore = Semaphore.makeUnsafe(1);
+        this.scopes.set(scope, semaphore);
+      }
+      return Semaphore.withPermit(semaphore)(write);
+    });
   }
 
   /** What every entry with an answer holds, for the page's HTML. */
@@ -809,8 +834,17 @@ const stopWaiting = (result: AsyncResult.AsyncResult<unknown, unknown>) => {
   return AsyncResult.initial();
 };
 
-/** Runs a write, rejecting with the error it failed with. */
-const runRejecting = <A>(effect: Effect.Effect<A, unknown>): Promise<A> =>
+/** Waits for `read`, if there is one. */
+const joined = (read: Fiber.Fiber<void, unknown> | undefined) =>
+  read ? Fiber.join(read) : Effect.void;
+
+/**
+ * Runs a store Effect for Promise code, rejecting with the error it failed
+ * with (not a wrapper), as the Promise API it replaces did.
+ */
+export const runRejecting = <A>(
+  effect: Effect.Effect<A, unknown>
+): Promise<A> =>
   Effect.runPromise(
     Effect.catchCause(effect, (cause) => Effect.die(Cause.squash(cause)))
   );

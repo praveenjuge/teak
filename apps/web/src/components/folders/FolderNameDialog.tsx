@@ -127,42 +127,51 @@ export function FolderNameDialog({
     !rules.problem &&
     !unchanged;
 
-  const [submit, isSaving] = useSingleFlight(async () => {
+  const [submit, isSaving] = useSingleFlight(() => {
     if (!canSubmit) {
-      return;
+      return Effect.void;
     }
     setServerError(null);
-    try {
-      const saved = folder
-        ? await updateFolder({
-            folderId: folder.id,
-            name: trimmed,
-            color: color ?? null,
-            ...(isSmart ? { query: canonicalQuery } : {}),
-            ...rules.patch(),
-          })
-        : await createFolder({
-            name: trimmed,
-            ...(color ? { color } : {}),
-            ...(isSmart
-              ? { kind: "smart" as const, query: canonicalQuery }
-              : {}),
-          });
-      onOpenChange(false);
-      onSaved?.(saved);
-      if (folder && saved.ruleRunId && saved.ruleRunId !== folder.ruleRunId) {
-        followRuleRun({
+    const saving = folder
+      ? updateFolder({
           folderId: folder.id,
-          name: saved.name,
-          runId: saved.ruleRunId,
+          name: trimmed,
+          color: color ?? null,
+          ...(isSmart ? { query: canonicalQuery } : {}),
+          ...rules.patch(),
+        })
+      : createFolder({
+          name: trimmed,
+          ...(color ? { color } : {}),
+          ...(isSmart ? { kind: "smart" as const, query: canonicalQuery } : {}),
         });
-      }
-    } catch (caught) {
-      setServerError(
-        appErrorData(caught).message ??
-          (isRename ? t("saveFailed") : t("createFailed"))
-      );
-    }
+    return saving.pipe(
+      Effect.matchEffect({
+        onFailure: (caught) =>
+          Effect.sync(() =>
+            setServerError(
+              appErrorData(caught).message ??
+                (isRename ? t("saveFailed") : t("createFailed"))
+            )
+          ),
+        onSuccess: (saved) =>
+          Effect.sync(() => {
+            onOpenChange(false);
+            onSaved?.(saved);
+            if (
+              folder &&
+              saved.ruleRunId &&
+              saved.ruleRunId !== folder.ruleRunId
+            ) {
+              followRuleRun({
+                folderId: folder.id,
+                name: saved.name,
+                runId: saved.ruleRunId,
+              });
+            }
+          }),
+      })
+    );
   });
 
   return (
@@ -180,7 +189,7 @@ export function FolderNameDialog({
           className="space-y-5"
           onSubmit={(event) => {
             event.preventDefault();
-            submit().catch(() => undefined);
+            submit();
           }}
         >
           <div className="space-y-2">

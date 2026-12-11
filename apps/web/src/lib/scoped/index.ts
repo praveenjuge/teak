@@ -1,4 +1,4 @@
-import { Data, Effect, Exit, Scope } from "effect";
+import { Cause, Data, Effect, Exit, Scope } from "effect";
 import {
   type DependencyList,
   type RefCallback,
@@ -74,6 +74,22 @@ export const runInScope = (effect: Scoped): (() => void) => {
   return () => {
     Effect.runFork(Scope.close(scope, Exit.void));
   };
+};
+
+/**
+ * Runs `effect` from an event handler or callback, on its own: it carries
+ * on after the component that started it unmounts, as a click's save
+ * should. Handle the failures the person should hear about inside `effect`;
+ * one left over is logged.
+ */
+export const fire = <A, E>(effect: Effect.Effect<A, E>): void => {
+  Effect.runFork(
+    effect.pipe(
+      Effect.catchCause((cause) =>
+        Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logWarning(cause)
+      )
+    )
+  );
 };
 
 /** Listens to `type` on `target` until the Scope closes. */

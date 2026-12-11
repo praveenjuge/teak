@@ -49,7 +49,7 @@ import {
 import { useServerErrors } from "@/hooks/useServerErrors";
 import { bulkActionCopy } from "@/lib/bulkCardActions";
 import { clipFolderName } from "@/lib/clipFolderName";
-import { useScoped } from "@/lib/scoped";
+import { fire, useScoped } from "@/lib/scoped";
 import { useFolders } from "../../hooks/useFolders";
 import {
   CARD_DRAG_TYPE,
@@ -114,27 +114,29 @@ export function SidebarFolders({
   const restoreFolder = useRestoreFolder();
   const addCardsToFolder = useAddCardsToFolder();
 
-  const dropCard = async (folder: FolderSummary, cardId: string) => {
-    try {
-      const result = await addCardsToFolder({
-        folderId: folder.id as Id<"folders">,
-        cardIds: [cardId as string],
-      });
-      if (result.folderLimitIds.length > 0) {
-        toast.error(errors.byKey("folders.TOO_MANY_FOLDERS_ON_CARD"));
-      } else if (result.failedIds.length > 0) {
-        toast.error(bulkActionCopy.failed("addToFolder", tBulk));
-      } else {
-        toast.success(
-          bulkActionCopy.done("addToFolder", 1, folder.name, tBulk)
-        );
-      }
-    } catch (error) {
-      toast.error(
-        errors.message(error, bulkActionCopy.failed("addToFolder", tBulk))
-      );
-    }
-  };
+  const dropCard = (folder: FolderSummary, cardId: string) =>
+    addCardsToFolder({
+      folderId: folder.id as Id<"folders">,
+      cardIds: [cardId as string],
+    }).pipe(
+      Effect.match({
+        onFailure: (error) =>
+          toast.error(
+            errors.message(error, bulkActionCopy.failed("addToFolder", tBulk))
+          ),
+        onSuccess: (result) => {
+          if (result.folderLimitIds.length > 0) {
+            toast.error(errors.byKey("folders.TOO_MANY_FOLDERS_ON_CARD"));
+          } else if (result.failedIds.length > 0) {
+            toast.error(bulkActionCopy.failed("addToFolder", tBulk));
+          } else {
+            toast.success(
+              bulkActionCopy.done("addToFolder", 1, folder.name, tBulk)
+            );
+          }
+        },
+      })
+    );
 
   const navigate = () => {
     onNavigate?.();
@@ -144,31 +146,43 @@ export function SidebarFolders({
   };
 
   const setColor = (folder: FolderSummary, color: FolderColor | null) => {
-    updateFolder({ folderId: folder.id, color }).catch((error) =>
-      toast.error(errors.message(error, t("colorFailed")))
+    fire(
+      updateFolder({ folderId: folder.id, color }).pipe(
+        Effect.catch((error) =>
+          Effect.sync(() =>
+            toast.error(errors.message(error, t("colorFailed")))
+          )
+        )
+      )
     );
   };
 
   const restore = (folder: FolderSummary) => {
-    restoreFolder({ folderId: folder.id as Id<"folders"> }).catch((error) =>
-      toast.error(errors.message(error, t("restoreFailed")))
+    fire(
+      restoreFolder({ folderId: folder.id as Id<"folders"> }).pipe(
+        Effect.catch((error) =>
+          Effect.sync(() =>
+            toast.error(errors.message(error, t("restoreFailed")))
+          )
+        )
+      )
     );
   };
 
-  const deleteNow = async (folder: FolderSummary) => {
-    try {
-      await deleteFolder({ folderId: folder.id });
-    } catch (error) {
-      toast.error(errors.message(error, t("deleteFailed")));
-      return;
-    }
-    toast.success(t("deleted", { name: clipFolderName(folder.name) }), {
-      description: t("deletedDescription"),
-      duration: UNDO_TOAST_DURATION_MS,
-      id: `folder-delete-${folder.id}`,
-      action: { label: tc("undo"), onClick: () => restore(folder) },
-    });
-  };
+  const deleteNow = (folder: FolderSummary) =>
+    deleteFolder({ folderId: folder.id }).pipe(
+      Effect.match({
+        onFailure: (error) =>
+          toast.error(errors.message(error, t("deleteFailed"))),
+        onSuccess: () =>
+          toast.success(t("deleted", { name: clipFolderName(folder.name) }), {
+            description: t("deletedDescription"),
+            duration: UNDO_TOAST_DURATION_MS,
+            id: `folder-delete-${folder.id}`,
+            action: { label: tc("undo"), onClick: () => restore(folder) },
+          }),
+      })
+    );
 
   // The folder open on screen is deleted only once the page has left it, so
   // it never shows "Folder not found" on the way out.
@@ -178,18 +192,18 @@ export function SidebarFolders({
       const leftFolder = leftFolderRef.current;
       if (leftFolder && leftFolder.id !== activeFolderId) {
         leftFolderRef.current = null;
-        void deleteNow(leftFolder);
+        fire(deleteNow(leftFolder));
       }
     })
   );
 
-  const remove = async (folder: FolderSummary) => {
+  const remove = (folder: FolderSummary) => {
     if (folder.id === activeFolderId && onActiveFolderDeleted) {
       leftFolderRef.current = folder;
       onActiveFolderDeleted();
       return;
     }
-    await deleteNow(folder);
+    fire(deleteNow(folder));
   };
 
   const openCreate = () => {
@@ -275,7 +289,7 @@ export function SidebarFolders({
                   return;
                 }
                 event.preventDefault();
-                void dropCard(folder, cardId);
+                fire(dropCard(folder, cardId));
               }}
             >
               <SidebarMenuButton
@@ -396,7 +410,7 @@ export function SidebarFolders({
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onClick={() => {
-                      remove(folder).catch(() => undefined);
+                      remove(folder);
                     }}
                     variant="destructive"
                   >

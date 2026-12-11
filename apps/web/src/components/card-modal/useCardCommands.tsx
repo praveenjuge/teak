@@ -6,7 +6,7 @@ import { useRef } from "react";
 import { Circle, CircleCheck, Copy, FolderPlus, Heart } from "vadivam-react";
 import type { ReaderHighlightControls } from "@/components/card-previews/ArticleHighlights";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
-import { useScoped } from "@/lib/scoped";
+import { fire, useScoped } from "@/lib/scoped";
 import type { RunnableCardActionId } from "../../hooks/useCardActions";
 import { useRunAfterClose } from "../../hooks/useRunAfterClose";
 import {
@@ -44,7 +44,7 @@ interface CardCommandsOptions {
   openFolders: () => void;
   openLink: () => void;
   readerControls: RefObject<ReaderHighlightControls | null>;
-  runAction: (action: RunnableCardActionId) => Promise<boolean>;
+  runAction: (action: RunnableCardActionId) => Effect.Effect<boolean>;
   savePdf?: SavePdfControl;
   stage: Pick<ReturnType<typeof useStageView>, "available" | "toggle" | "view">;
   step: ReturnType<typeof useCardSteps>;
@@ -101,6 +101,7 @@ export function useCardCommands({
     const actedOn = cardId;
     const done = runAction(action);
     if (action === "archive") {
+      fire(done);
       void closeAfterAction({ keepsCard: true });
       return;
     }
@@ -109,12 +110,18 @@ export function useCardCommands({
       action === "restore" ||
       action === "deleteForever"
     ) {
-      void done.then((happened) => {
-        if (happened && openCardRef.current === actedOn) {
-          void closeAfterAction();
-        }
-      });
+      fire(
+        Effect.tap(done, (happened) =>
+          Effect.sync(() => {
+            if (happened && openCardRef.current === actedOn) {
+              void closeAfterAction();
+            }
+          })
+        )
+      );
+      return;
     }
+    fire(done);
   };
   const canDownload = Boolean(card?.fileName && isFileCardType(card.type));
   // What C and "Copy" copy: the same as the card in a grid (cardCopyKind),
@@ -149,11 +156,13 @@ export function useCardCommands({
       copyImage?.();
       return;
     }
-    void copyText(copyableText, {
-      copied:
-        copyKind === "link" ? t("toasts.copiedLink") : t("toasts.copiedText"),
-      failed: copyFailed,
-    });
+    fire(
+      copyText(copyableText, {
+        copied:
+          copyKind === "link" ? t("toasts.copiedLink") : t("toasts.copiedText"),
+        failed: copyFailed,
+      })
+    );
   };
 
   const focusPanelField = (field: "notes" | "tags") => {

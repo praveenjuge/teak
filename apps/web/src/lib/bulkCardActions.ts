@@ -3,6 +3,7 @@ import {
   type BulkCardAction,
   MAX_BULK_CARD_IDS,
 } from "@teak/shared/bulkCardActions";
+import { Effect } from "effect";
 import type { ClientCard } from "@/lib/cardTypes";
 import { clipFolderName } from "./clipFolderName";
 
@@ -141,9 +142,13 @@ export interface BulkRunResult {
   updatedIds: string[];
 }
 
-export const runBulkInChunks = async (
+/**
+ * Sends `cardIds` a chunk at a time, in order. A chunk that fails outright
+ * counts its cards as failed (`onError` hears why) and the rest still go.
+ */
+export const runBulkInChunks = <R>(
   cardIds: readonly string[],
-  send: (chunk: string[]) => Promise<BulkRunResult>,
+  send: (chunk: string[]) => Effect.Effect<BulkRunResult, unknown, R>,
   {
     chunkSize = BULK_CHUNK_SIZE,
     onError,
@@ -153,25 +158,27 @@ export const runBulkInChunks = async (
     onError?: (error: unknown) => void;
     onProgress?: (done: number, total: number) => void;
   } = {}
-): Promise<BulkRunResult> => {
-  const ids = Array.from(new Set(cardIds));
-  const updatedIds: string[] = [];
-  const failedIds: string[] = [];
-  for (let start = 0; start < ids.length; start += chunkSize) {
-    const chunk = ids.slice(start, start + chunkSize);
-    try {
-      // react-doctor-disable-next-line react-doctor/async-await-in-loop
-      const result = await send(chunk);
+): Effect.Effect<BulkRunResult, never, R> =>
+  Effect.gen(function* () {
+    const ids = Array.from(new Set(cardIds));
+    const updatedIds: string[] = [];
+    const failedIds: string[] = [];
+    for (let start = 0; start < ids.length; start += chunkSize) {
+      const chunk = ids.slice(start, start + chunkSize);
+      const result = yield* send(chunk).pipe(
+        Effect.catch((error) =>
+          Effect.sync(() => {
+            onError?.(error);
+            return { failedIds: chunk, updatedIds: [] };
+          })
+        )
+      );
       updatedIds.push(...result.updatedIds);
       failedIds.push(...result.failedIds);
-    } catch (error) {
-      onError?.(error);
-      failedIds.push(...chunk);
+      onProgress?.(Math.min(start + chunk.length, ids.length), ids.length);
     }
-    onProgress?.(Math.min(start + chunk.length, ids.length), ids.length);
-  }
-  return { updatedIds, failedIds };
-};
+    return { updatedIds, failedIds };
+  });
 
 export const collectCardLinks = (cards: readonly ClientCard[]): string[] =>
   Array.from(

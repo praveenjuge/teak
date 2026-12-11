@@ -1,6 +1,7 @@
 import type { Id } from "@teak/api/appApi/model";
 import { useTranslations } from "@teak/i18n/react";
 import { MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
+import { Effect } from "effect";
 import { useMemo, useRef, useState } from "react";
 import { Check, Plus, Search } from "vadivam-react";
 import {
@@ -14,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { useSetCardFolders } from "@/hooks/useCardMutations";
 import { useCreateFolder } from "@/hooks/useFolderMutations";
 import { useServerErrors } from "@/hooks/useServerErrors";
+import { fire } from "@/lib/scoped";
 import { useFolders } from "../../hooks/useFolders";
 import { useSingleFlight } from "../../hooks/useSingleFlight";
 import {
@@ -78,53 +80,61 @@ function CardFoldersChecklist({
   const newFolder = newFolderOption(folders, trimmed);
   const canCreate = newFolder === "create";
 
-  const save = async (next: string[]) => {
-    if (!cardId) {
-      return;
-    }
-    const previous = checkedRef.current;
-    setChecked(next);
-    setError(null);
-    try {
-      await setCardFolders({
+  const save = (next: string[]) =>
+    Effect.suspend(() => {
+      if (!cardId) {
+        return Effect.void;
+      }
+      const previous = checkedRef.current;
+      setChecked(next);
+      setError(null);
+      return setCardFolders({
         cardId: cardId as string,
         folderIds: next as Id<"folders">[],
-      });
-    } catch (caught) {
-      setChecked(previous);
-      setError(errors.message(caught, t("changeFailed")));
-    }
-  };
+      }).pipe(
+        Effect.asVoid,
+        Effect.catch((caught) =>
+          Effect.sync(() => {
+            setChecked(previous);
+            setError(errors.message(caught, t("changeFailed")));
+          })
+        )
+      );
+    });
 
   const toggle = (folderId: string) => {
     const current = checkedRef.current;
     if (current.includes(folderId)) {
-      void save(current.filter((id) => id !== folderId));
+      fire(save(current.filter((id) => id !== folderId)));
       return;
     }
     if (current.length >= MAX_FOLDERS_PER_CARD) {
       setError(errors.byKey("folders.TOO_MANY_FOLDERS_ON_CARD"));
       return;
     }
-    void save([...current, folderId]);
+    fire(save([...current, folderId]));
   };
 
-  const [create] = useSingleFlight(async () => {
-    if (!canCreate) {
-      return;
-    }
-    if (checkedRef.current.length >= MAX_FOLDERS_PER_CARD) {
-      setError(errors.byKey("folders.TOO_MANY_FOLDERS_ON_CARD"));
-      return;
-    }
-    try {
-      const folder = await createFolder({ name: trimmed });
+  const [create] = useSingleFlight(() =>
+    Effect.gen(function* () {
+      if (!canCreate) {
+        return;
+      }
+      if (checkedRef.current.length >= MAX_FOLDERS_PER_CARD) {
+        setError(errors.byKey("folders.TOO_MANY_FOLDERS_ON_CARD"));
+        return;
+      }
+      const folder = yield* createFolder({ name: trimmed }).pipe(
+        Effect.tapError((caught) =>
+          Effect.sync(() =>
+            setError(errors.message(caught, tList("createFailed")))
+          )
+        )
+      );
       setQuery("");
-      await save([...checkedRef.current, folder.id]);
-    } catch (caught) {
-      setError(errors.message(caught, tList("createFailed")));
-    }
-  });
+      yield* save([...checkedRef.current, folder.id]);
+    }).pipe(Effect.ignore)
+  );
 
   return (
     <>

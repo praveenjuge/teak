@@ -181,17 +181,20 @@ export function FolderRulesFields({
   const [focusTags, setFocusTags] = useState(false);
   const { folder, lastRun, preview } = form;
 
-  const [undo, isUndoing] = useSingleFlight(async () => {
+  const [undo, isUndoing] = useSingleFlight(() => {
     if (!(folder && lastRun)) {
-      return;
+      return Effect.void;
     }
     setUndoError(null);
-    try {
-      await undoRun({ folderId: folder.id, runId: lastRun.id });
-      onUndone(lastRun.id);
-    } catch (caught) {
-      setUndoError(appErrorData(caught).message ?? t("undoFailed"));
-    }
+    return undoRun({ folderId: folder.id, runId: lastRun.id }).pipe(
+      Effect.matchEffect({
+        onFailure: (caught) =>
+          Effect.sync(() =>
+            setUndoError(appErrorData(caught).message ?? t("undoFailed"))
+          ),
+        onSuccess: () => Effect.sync(() => onUndone(lastRun.id)),
+      })
+    );
   });
 
   let queryHelp: string | null = null;
@@ -373,7 +376,7 @@ export function FolderRulesFields({
               className="text-muted-foreground hover:text-foreground h-auto px-0 underline-offset-4 hover:underline"
               disabled={isUndoing}
               onClick={() => {
-                undo().catch(() => undefined);
+                undo();
               }}
               size="sm"
               type="button"

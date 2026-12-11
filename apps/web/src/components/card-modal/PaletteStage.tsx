@@ -1,6 +1,7 @@
 import type { PaletteColorsControl } from "@/hooks/usePaletteColors";
 import type { ClientCard } from "@/lib/cardTypes";
 import { paletteEditing } from "@/lib/paletteColors";
+import { fire } from "@/lib/scoped";
 import { PalettePreview } from "../card-previews/PalettePreview";
 
 export function PaletteStage({
@@ -17,7 +18,7 @@ export function PaletteStage({
       isFull={!canAdd}
       onAddColor={colors && canEdit ? colors.addColor : undefined}
       onRemoveColor={
-        colors && canRemove ? (hex) => void colors.removeColor(hex) : undefined
+        colors && canRemove ? (hex) => fire(colors.removeColor(hex)) : undefined
       }
     />
   );

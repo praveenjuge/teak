@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import type {
   CSSProperties,
   ImgHTMLAttributes,
@@ -5,6 +6,7 @@ import type {
   SyntheticEvent,
 } from "react";
 import { useState } from "react";
+import { fire } from "@/lib/scoped";
 import { useMediaUrlRecovery } from "./useMediaUrlRecovery";
 
 interface ResilientMediaImageProps
@@ -37,13 +39,19 @@ export function ResilientMediaImage({
   const [failedSource, setFailedSource] = useState<string | null>(null);
   const failed = failedSource === source;
 
-  const handleError = async (event: SyntheticEvent<HTMLImageElement>) => {
-    // Read the element now: React clears currentTarget once this awaits.
+  const handleError = (event: SyntheticEvent<HTMLImageElement>) => {
+    // Read the element now: React clears currentTarget once this returns.
     const attemptedUrl = event.currentTarget.currentSrc || media.src || "";
-    if (!(await media.retry(attemptedUrl))) {
-      setFailedSource(source);
-      onPermanentError?.(attemptedUrl);
-    }
+    fire(
+      Effect.tap(media.retry(attemptedUrl), (retrying) =>
+        Effect.sync(() => {
+          if (!retrying) {
+            setFailedSource(source);
+            onPermanentError?.(attemptedUrl);
+          }
+        })
+      )
+    );
   };
 
   if (failed) {

@@ -1,5 +1,6 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 import type { ClientCard } from "@/lib/cardTypes";
 import { englishTranslator } from "@/lib/englishTranslators";
@@ -77,7 +78,7 @@ async function render(
         hasUnsavedChanges={false}
         open
         openLink={() => undefined}
-        runAction={async () => true}
+        runAction={() => Effect.succeed(true)}
         saveChanges={async () => true}
         saveState="idle"
         tags={{
@@ -120,7 +121,7 @@ test("a quote in Trash can be read but not edited", async () => {
 test("archiving an emptied note says it keeps its last text", async () => {
   toasts.length = 0;
   const onCancel = mock();
-  const runAction = mock(async (_action: string) => true);
+  const runAction = mock((_action: string) => Effect.succeed(true));
   await render(card(), () => undefined, {
     getCurrentValue: (field) => (field === "content" ? "" : undefined),
     onCancel,

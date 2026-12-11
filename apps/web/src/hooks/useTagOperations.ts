@@ -6,7 +6,7 @@ import { toast } from "@/components/ui/toast";
 import { v1Mutation } from "@/lib/appQueries";
 import { skipToken, useMutation, useQuery } from "@/lib/appStore";
 import { tagQueries } from "@/lib/queries/tags";
-import { attempt, useScoped } from "@/lib/scoped";
+import { fire, useScoped } from "@/lib/scoped";
 import { appErrorData } from "../lib/serverErrors";
 import {
   isTagOperationStalled,
@@ -27,7 +27,9 @@ export interface StartTagOperationInput {
 export interface UseTagOperationsResult {
   latest: TagOperationView | null | undefined;
   operation: TagOperationView | null | undefined;
-  start: (input: StartTagOperationInput) => Promise<TagOperationView>;
+  start: (
+    input: StartTagOperationInput
+  ) => Effect.Effect<TagOperationView, unknown>;
 }
 
 const toastId = (operationId: string) => `tag-operation-${operationId}`;
@@ -49,9 +51,9 @@ export function useTagOperations(): UseTagOperationsResult {
   const tl = useTranslations("lib.tags");
   const tc = useTranslations("common");
   const errors = useServerErrors();
-  const rename = useMutation(renameTag).mutateAsync;
-  const merge = useMutation(mergeTags).mutateAsync;
-  const remove = useMutation(deleteTag).mutateAsync;
+  const rename = useMutation(renameTag).run;
+  const merge = useMutation(mergeTags).run;
+  const remove = useMutation(deleteTag).run;
   const latest: TagOperationView | null | undefined = useQuery(
     tagQueries.latestOperation()
   ).data;
@@ -72,37 +74,35 @@ export function useTagOperations(): UseTagOperationsResult {
   const settledRef = useRef(new Set<string>());
 
   const start = useCallback(
-    async ({ from, kind, to = "" }: StartTagOperationInput) => {
+    ({ from, kind, to = "" }: StartTagOperationInput) => {
       const run = {
         rename: () => rename({ body: { from, to } }),
         merge: () => merge({ body: { from, into: to } }),
         delete: () => remove({ body: { tag: from } }),
       }[kind];
-      const started = await run();
-      setFollowedId(started.id);
-      return started;
+      return Effect.tap(run(), (started: TagOperationView) =>
+        Effect.sync(() => setFollowedId(started.id))
+      );
     },
     [merge, remove, rename]
   );
 
   const retry = useCallback(
-    async (operation: TagOperationView) => {
+    (operation: TagOperationView) => {
       const input = {
         kind: operation.kind,
         from: operation.from,
         ...(operation.to === null ? {} : { to: operation.to }),
       };
-      try {
-        return await start(input);
-      } catch (error) {
-        if (
-          operation.kind === "rename" &&
-          appErrorData(error).code === "TAG_EXISTS"
-        ) {
-          return await start({ ...input, kind: "merge" });
-        }
-        throw error;
-      }
+      // A rename onto a tag that exists now merges into it.
+      return start(input).pipe(
+        Effect.catchIf(
+          (error) =>
+            operation.kind === "rename" &&
+            appErrorData(error).code === "TAG_EXISTS",
+          () => start({ ...input, kind: "merge" })
+        )
+      );
     },
     [start]
   );
@@ -152,9 +152,9 @@ export function useTagOperations(): UseTagOperationsResult {
           action: {
             label: tc("retry"),
             onClick: () => {
-              Effect.runFork(
-                attempt(() => retry(operation)).pipe(
-                  Effect.catch(({ cause: error }) =>
+              fire(
+                retry(operation).pipe(
+                  Effect.catch((error) =>
                     Effect.sync(() =>
                       toast.error(errors.message(error, t("startFailed")))
                     )

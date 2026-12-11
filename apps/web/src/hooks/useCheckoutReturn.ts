@@ -45,7 +45,9 @@ export function useCheckoutReturn(hasPremium: boolean | undefined): boolean {
     // Until the plan shows up, or the wait runs out.
     return Effect.all([
       every(POLL_MS, () => {
-        client.invalidateQueries({ queryKey: CURRENT_USER_KEY });
+        Effect.runFork(
+          client.invalidateQueries({ queryKey: CURRENT_USER_KEY })
+        );
       }),
       after(GIVE_UP_MS, () => {
         toast.info(t("upgradeSlow"));

@@ -108,7 +108,7 @@ export const followLibrary = (
 ) =>
   libraryChanges({ apiBase, token }).pipe(
     Stream.runForEach((change) =>
-      Effect.promise(() => {
+      Effect.suspend(() => {
         // Each connection opens with a resync: the socket is up.
         if (change.resync) {
           onLive(true);

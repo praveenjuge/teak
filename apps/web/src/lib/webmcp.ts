@@ -7,6 +7,7 @@ import {
   toolInputSchema,
 } from "@teak/api/mcp/catalog";
 import { parseToolInput } from "@teak/api/mcp/tools";
+import { Effect } from "effect";
 
 /**
  * Minimal structural view of the WebMCP `ModelContext` API surface Teak uses.
@@ -134,44 +135,41 @@ const TAGS_INPUT_SCHEMA: WebMcpToolInputSchema = {
   additionalProperties: false,
 };
 
-const throwIfAborted = (toolName: string, signal: AbortSignal): void => {
-  if (signal.aborted) {
-    throw new DOMException(
-      `${toolName}: tool execution was cancelled`,
-      "AbortError"
-    );
-  }
-};
+/** What an agent hears when it stops a tool's call. */
+const cancelled = (toolName: string) =>
+  new DOMException(`${toolName}: tool execution was cancelled`, "AbortError");
 
-const withAbort = <T>(
+/** Fails with `cancelled` once `signal` aborts. */
+const abortedBy = (toolName: string, signal: AbortSignal) =>
+  Effect.callback<never, DOMException>((resume) => {
+    const onAbort = () => resume(Effect.fail(cancelled(toolName)));
+    signal.addEventListener("abort", onAbort, { once: true });
+    return Effect.sync(() => signal.removeEventListener("abort", onAbort));
+  });
+
+/**
+ * Runs one tool call for the page's `execute`, which answers a Promise: it
+ * refuses to start once `signal` has aborted, and a read stops waiting (and
+ * is interrupted) when it aborts.
+ */
+const runTool = <A>(
   toolName: string,
   signal: AbortSignal,
-  work: () => Promise<T>
-): Promise<T> => {
-  throwIfAborted(toolName, signal);
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = (): void => {
-      signal.removeEventListener("abort", onAbort);
-      reject(
-        new DOMException(
-          `${toolName}: tool execution was cancelled`,
-          "AbortError"
-        )
-      );
-    };
-    signal.addEventListener("abort", onAbort, { once: true });
-    work().then(
-      (value) => {
-        signal.removeEventListener("abort", onAbort);
-        resolve(value);
-      },
-      (error) => {
-        signal.removeEventListener("abort", onAbort);
-        reject(error);
-      }
-    );
-  });
-};
+  work: Effect.Effect<A, unknown>
+): Promise<A> =>
+  Effect.runPromise(
+    Effect.suspend(() =>
+      signal.aborted ? Effect.fail(cancelled(toolName)) : work
+    )
+  );
+
+/** `work`, stopped by `signal`. */
+const withAbort = <A>(
+  toolName: string,
+  signal: AbortSignal,
+  work: Effect.Effect<A, unknown>
+): Effect.Effect<A, unknown> =>
+  Effect.raceFirst(work, abortedBy(toolName, signal));
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -226,11 +224,11 @@ export interface WebMcpDeps {
     action: "addTags" | "removeTags";
     cardId: string;
     tags: string[];
-  }) => Promise<{ failedIds: string[] }>;
-  /** Runs a read-only `/v1` operation. */
-  read: (call: PublicApiOperationCall, signal: AbortSignal) => Promise<unknown>;
+  }) => Effect.Effect<{ failedIds: string[] }, unknown>;
+  /** Runs a read-only `/v1` operation; interrupting it stops the request. */
+  read: (call: PublicApiOperationCall) => Effect.Effect<unknown, unknown>;
   /** Runs a `/v1` write in order with the app's others; the app reads again. */
-  write: (call: PublicApiOperationCall) => Promise<unknown>;
+  write: (call: PublicApiOperationCall) => Effect.Effect<unknown, unknown>;
 }
 
 export interface RegisterWebMcpToolsOptions {
@@ -275,20 +273,24 @@ const fromCatalog = (
       tool.schema
     ) as unknown as WebMcpToolInputSchema,
     annotations: webMcpAnnotations(readOnly),
-    execute: async (input, { signal }) => {
-      throwIfAborted(name, signal);
-      const parsed = parseToolInput(tool, input ?? {});
-      if (!parsed.ok) {
-        throw new Error(`${name}: ${parsed.error}`);
-      }
-      const call = tool.call(parsed.value);
-      const payload = toObjectPayload(
-        readOnly
-          ? await withAbort(name, signal, () => deps.read(call, signal))
-          : await deps.write(call)
-      );
-      return tool.transform?.(payload, parsed.value) ?? payload;
-    },
+    execute: (input, { signal }) =>
+      runTool(
+        name,
+        signal,
+        Effect.gen(function* () {
+          const parsed = parseToolInput(tool, input ?? {});
+          if (!parsed.ok) {
+            return yield* Effect.fail(new Error(`${name}: ${parsed.error}`));
+          }
+          const call = tool.call(parsed.value);
+          const payload = toObjectPayload(
+            readOnly
+              ? yield* withAbort(name, signal, deps.read(call))
+              : yield* deps.write(call)
+          );
+          return tool.transform?.(payload, parsed.value) ?? payload;
+        })
+      ),
   };
 };
 
@@ -298,59 +300,75 @@ const tagsTool = (deps: WebMcpDeps): WebMcpToolDefinition => ({
   description: TAGS_TOOL_DESCRIPTION,
   inputSchema: TAGS_INPUT_SCHEMA,
   annotations: webMcpAnnotations(false),
-  execute: async (input, { signal }) => {
-    throwIfAborted(WEBMCP_TAGS_TOOL_NAME, signal);
-    const args = normalizeTagsToolInput(input);
-    const edits = [
-      { action: "addTags", tags: args.add },
-      { action: "removeTags", tags: args.remove },
-    ] as const;
-    for (const { action, tags } of edits) {
-      if (tags.length === 0) {
-        continue;
-      }
-      const { failedIds } = await deps.editCardTags({
-        action,
-        cardId: args.cardId,
-        tags,
-      });
-      if (failedIds.length > 0) {
-        throw new Error(`${WEBMCP_TAGS_TOOL_NAME}: card not found`);
-      }
-    }
-    const card = toObjectPayload(
-      await deps.read(
-        {
-          operationId: "getCard",
-          params: { cardId: args.cardId },
-          query: { includeTrashed: true },
-        },
-        signal
-      )
-    );
-    return {
-      id: args.cardId,
-      tags: Array.isArray(card.tags) ? card.tags : [],
-    };
-  },
+  execute: (input, { signal }) =>
+    runTool(
+      WEBMCP_TAGS_TOOL_NAME,
+      signal,
+      Effect.gen(function* () {
+        const args = yield* Effect.try({
+          try: () => normalizeTagsToolInput(input),
+          catch: (error) => error,
+        });
+        const edits = [
+          { action: "addTags", tags: args.add },
+          { action: "removeTags", tags: args.remove },
+        ] as const;
+        for (const { action, tags } of edits) {
+          if (tags.length === 0) {
+            continue;
+          }
+          const { failedIds } = yield* deps.editCardTags({
+            action,
+            cardId: args.cardId,
+            tags,
+          });
+          if (failedIds.length > 0) {
+            return yield* Effect.fail(
+              new Error(`${WEBMCP_TAGS_TOOL_NAME}: card not found`)
+            );
+          }
+        }
+        const card = toObjectPayload(
+          yield* withAbort(
+            WEBMCP_TAGS_TOOL_NAME,
+            signal,
+            deps.read({
+              operationId: "getCard",
+              params: { cardId: args.cardId },
+              query: { includeTrashed: true },
+            })
+          )
+        );
+        return {
+          id: args.cardId,
+          tags: Array.isArray(card.tags) ? card.tags : [],
+        };
+      })
+    ),
 });
 
-export const registerTeakWebMcpTools = async (
+/** Registers Teak's tools on the page's `modelContext`, one after another. */
+export const registerTeakWebMcpTools = (
   modelContext: WebMcpModelContext,
   deps: WebMcpDeps,
   options: RegisterWebMcpToolsOptions = {}
-): Promise<readonly string[]> => {
-  const logger = options.logger ?? defaultLogger;
-  const tools = [
-    ...WEBMCP_CATALOG_TOOL_NAMES.map((name) => fromCatalog(name, deps)),
-    tagsTool(deps),
-  ];
-  for (const tool of tools) {
-    await modelContext.registerTool(
-      tool,
-      options.signal ? { signal: options.signal } : undefined
-    );
-  }
-  logger(`[webmcp] registered tools: ${WEBMCP_TOOL_NAMES.join(", ")}`);
-  return WEBMCP_TOOL_NAMES;
-};
+): Effect.Effect<readonly string[], unknown> =>
+  Effect.gen(function* () {
+    const logger = options.logger ?? defaultLogger;
+    const tools = [
+      ...WEBMCP_CATALOG_TOOL_NAMES.map((name) => fromCatalog(name, deps)),
+      tagsTool(deps),
+    ];
+    for (const tool of tools) {
+      yield* Effect.tryPromise({
+        try: () =>
+          modelContext.registerTool(
+            tool,
+            options.signal ? { signal: options.signal } : undefined
+          ),
+        catch: (error) => error,
+      });
+    }
+    logger(`[webmcp] registered tools: ${WEBMCP_TOOL_NAMES.join(", ")}`);
+    return WEBMCP_TOOL_NAMES;
+  });

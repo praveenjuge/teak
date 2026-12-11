@@ -14,7 +14,8 @@ import {
 } from "@teak/shared/importSources";
 import { normalizeErrorClass } from "@teak/shared/telemetry";
 import { formatBytes } from "@teak/shared/utils/formatBytes";
-import { Effect } from "effect";
+import { Effect, Fiber } from "effect";
+import { FetchHttpClient, HttpClient } from "effect/http";
 import { type ChangeEvent, type DragEvent, useRef, useState } from "react";
 import {
   ChevronRight,
@@ -27,8 +28,9 @@ import {
 import { toast } from "@/components/ui/toast";
 import { v1Mutation } from "@/lib/appQueries";
 import { skipToken, useMutation, useQuery } from "@/lib/appStore";
+import { writeClipboardText } from "@/lib/clipboard";
 import { dataQueries } from "@/lib/queries/data";
-import { useScoped } from "@/lib/scoped";
+import { fire, useScoped } from "@/lib/scoped";
 import { isAbortError } from "@/lib/upload/pipeline";
 import { useHydratedNow } from "../../hooks/useHydratedNow";
 import { useServerErrors } from "../../hooks/useServerErrors";
@@ -52,7 +54,7 @@ import {
   type FormatTranslator,
   formatRelativeTime,
 } from "./importExportFormat";
-import { putParts } from "./importUpload";
+import { sendImportParts } from "./importUpload";
 import { SettingsRow, SettingsSection, SettingsTile } from "./SettingsSection";
 
 type ImportJob = NonNullable<V1Result<"getLatestImport">["import"]>;
@@ -373,18 +375,18 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
       error,
       error instanceof Error ? error.message : fallback
     );
-  const createUpload = useMutation(createImport).mutateAsync;
-  const resumeUpload = useMutation(resumeImport).mutateAsync;
-  const completeUpload = useMutation(completeImport).mutateAsync;
-  const recordPart = useMutation(recordImportPart).mutateAsync;
-  const cancelImport = useMutation(cancelImportJob).mutateAsync;
-  const getReportUrl = useMutation(getImportReportUrl).mutateAsync;
+  const createUpload = useMutation(createImport).run;
+  const resumeUpload = useMutation(resumeImport).run;
+  const completeUpload = useMutation(completeImport).run;
+  const recordPart = useMutation(recordImportPart).run;
+  const cancelImport = useMutation(cancelImportJob).run;
+  const getReportUrl = useMutation(getImportReportUrl).run;
   const latest = useQuery(dataQueries.latestImport()).data;
   const [source, setSource] = useState<ImportMode>("bookmarks");
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const resumeInput = useRef<HTMLInputElement>(null);
-  const uploadRef = useRef<AbortController | null>(null);
+  const uploadRef = useRef<Fiber.Fiber<void> | null>(null);
   const observedImportIdRef = useRef<string | null>(null);
   const [uploadPercent, setUploadPercent] = useState<number>();
   const [transporting, setTransporting] = useState(false);
@@ -422,58 +424,59 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
     [latest]
   );
 
-  const performUpload = async (file: File, mode: ImportMode) => {
-    const upload = new AbortController();
-    uploadRef.current = upload;
-    captureEvent("import_started");
-    setTransporting(true);
-    setUploadPercent(0);
-    onActiveChange?.(true);
-    try {
-      const plan =
-        job?.status === "uploading"
-          ? await resumeUpload({
-              body: {
-                fileName: file.name,
-                fileSize: file.size,
-                fileLastModified: file.lastModified,
-              },
-            })
-          : await createUpload({
-              body: {
-                mode,
-                fileName: file.name,
-                fileSize: file.size,
-                fileLastModified: file.lastModified,
-              },
-            });
+  const performUpload = (file: File, mode: ImportMode) =>
+    Effect.gen(function* () {
+      captureEvent("import_started");
+      setTransporting(true);
+      setUploadPercent(0);
+      onActiveChange?.(true);
+      const fileFields = {
+        fileName: file.name,
+        fileSize: file.size,
+        fileLastModified: file.lastModified,
+      };
+      const plan = yield* job?.status === "uploading"
+        ? resumeUpload({ body: fileFields })
+        : createUpload({ body: { mode, ...fileFields } });
       observedImportIdRef.current = plan.id;
-      await putParts(file, plan, setUploadPercent, upload.signal, (part) =>
+      yield* sendImportParts(file, plan, setUploadPercent, (part) =>
         recordPart({ params: { importId: plan.id }, body: part })
       );
-      await completeUpload({ params: { importId: plan.id } });
+      yield* completeUpload({ params: { importId: plan.id } });
       captureEvent("file_upload_completed", {
         bucket: "import",
         size_bucket: resolveSizeBucket(file.size),
       });
-    } catch (error) {
-      if (!isAbortError(error)) {
-        const errorClass = normalizeErrorClass(error);
-        captureEvent("file_upload_failed", {
-          bucket: "import",
-          error_class: errorClass,
-          size_bucket: resolveSizeBucket(file.size),
-        });
-        captureEvent("import_failed", { error_class: errorClass });
-        captureClientException(error, { mode, operation: "import.upload" });
-        toast.error(errorMessage(error));
-      }
-      observedImportIdRef.current = null;
-    } finally {
-      setTransporting(false);
-      onActiveChange?.(false);
-    }
-  };
+    }).pipe(
+      Effect.catch((error) =>
+        Effect.sync(() => {
+          if (!isAbortError(error)) {
+            const errorClass = normalizeErrorClass(error);
+            captureEvent("file_upload_failed", {
+              bucket: "import",
+              error_class: errorClass,
+              size_bucket: resolveSizeBucket(file.size),
+            });
+            captureEvent("import_failed", { error_class: errorClass });
+            captureClientException(error, { mode, operation: "import.upload" });
+            toast.error(errorMessage(error));
+          }
+          observedImportIdRef.current = null;
+        })
+      ),
+      // Cancelled: the import is called off on the server too (`cancel`).
+      Effect.onInterrupt(() =>
+        Effect.sync(() => {
+          observedImportIdRef.current = null;
+        })
+      ),
+      Effect.ensuring(
+        Effect.sync(() => {
+          setTransporting(false);
+          onActiveChange?.(false);
+        })
+      )
+    );
 
   const stageFile = (file: File, mode: ImportMode) => {
     const error = validateFile(file, mode, t, locale);
@@ -509,54 +512,82 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
     }
     const { file, mode } = pending;
     setPending(null);
-    void performUpload(file, mode);
+    uploadRef.current = Effect.runFork(performUpload(file, mode));
   };
 
-  const cancel = async () => {
-    uploadRef.current?.abort();
+  const cancel = () => {
+    const upload = uploadRef.current;
     uploadRef.current = null;
-    try {
-      if (job) {
-        await cancelImport({ params: { importId: job.id } });
-      }
-    } catch (error) {
-      toast.error(errorMessage(error, t("cancelFailed")));
-    } finally {
-      setTransporting(false);
-      onActiveChange?.(false);
-    }
+    fire(
+      Effect.gen(function* () {
+        if (upload) {
+          yield* Fiber.interrupt(upload);
+        }
+        if (job) {
+          yield* cancelImport({ params: { importId: job.id } });
+        }
+      }).pipe(
+        Effect.catch((error) =>
+          Effect.sync(() => toast.error(errorMessage(error, t("cancelFailed"))))
+        ),
+        Effect.ensuring(
+          Effect.sync(() => {
+            setTransporting(false);
+            onActiveChange?.(false);
+          })
+        )
+      )
+    );
   };
 
-  const copyReport = async () => {
+  /** The report's text, read from where the server signed it. */
+  const reportText = (importId: string) =>
+    getReportUrl({ params: { importId } }).pipe(
+      Effect.flatMap(({ url }) => HttpClient.get(url)),
+      Effect.flatMap((response) =>
+        response.status >= 200 && response.status < 300
+          ? response.text
+          : Effect.fail(new Error(t("reportLoadFailed")))
+      ),
+      Effect.provide(FetchHttpClient.layer),
+      // A plain GET to the files host: no `traceparent` to preflight.
+      Effect.provideService(HttpClient.TracerPropagationEnabled, false)
+    );
+
+  const copyReport = () => {
     if (!job) {
       return;
     }
-    try {
-      const { url } = await getReportUrl({ params: { importId: job.id } });
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error(t("reportLoadFailed"));
-      }
-      await navigator.clipboard.writeText(await response.text());
-      toast.success(t("reportCopied"));
-    } catch (error) {
-      toast.error(errorMessage(error, t("reportCopyFailed")));
-    }
+    fire(
+      reportText(job.id).pipe(
+        Effect.flatMap((text) => writeClipboardText(text)),
+        Effect.match({
+          onFailure: (error) =>
+            toast.error(errorMessage(error, t("reportCopyFailed"))),
+          onSuccess: () => toast.success(t("reportCopied")),
+        })
+      )
+    );
   };
 
-  const downloadReport = async () => {
+  const downloadReport = () => {
     if (!job) {
       return;
     }
-    try {
-      const { url } = await getReportUrl({ params: { importId: job.id } });
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = "teak-import-report.txt";
-      anchor.click();
-    } catch (error) {
-      toast.error(errorMessage(error, t("reportDownloadFailed")));
-    }
+    fire(
+      getReportUrl({ params: { importId: job.id } }).pipe(
+        Effect.match({
+          onFailure: (error) =>
+            toast.error(errorMessage(error, t("reportDownloadFailed"))),
+          onSuccess: ({ url }) => {
+            const anchor = document.createElement("a");
+            anchor.href = url;
+            anchor.download = "teak-import-report.txt";
+            anchor.click();
+          },
+        })
+      )
+    );
   };
 
   const lastLoading = latest === undefined;

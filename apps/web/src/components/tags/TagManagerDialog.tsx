@@ -37,7 +37,7 @@ interface TagManagerDialogProps {
   mode: TagManagerMode | null;
   onModeChange: (mode: TagManagerMode, target?: string) => void;
   onOpenChange: (open: boolean) => void;
-  onStart: (input: StartTagOperationInput) => Promise<unknown>;
+  onStart: (input: StartTagOperationInput) => Effect.Effect<unknown, unknown>;
   open: boolean;
   tag: TagSummaryItem | null;
   tags: readonly TagSummaryItem[];
@@ -113,17 +113,20 @@ function TagManagerForm({
   } | null>(null);
 
   const [startChange, isSaving] = useSingleFlight(
-    async (input: StartTagOperationInput) => {
+    (input: StartTagOperationInput) => {
       setServerError(null);
-      try {
-        await onStart(input);
-        onOpenChange(false);
-      } catch (caught) {
-        setServerError({
-          code: appErrorData(caught).code,
-          message: errors.message(caught, t("startFailed")),
-        });
-      }
+      return onStart(input).pipe(
+        Effect.matchEffect({
+          onFailure: (caught) =>
+            Effect.sync(() =>
+              setServerError({
+                code: appErrorData(caught).code,
+                message: errors.message(caught, t("startFailed")),
+              })
+            ),
+          onSuccess: () => Effect.sync(() => onOpenChange(false)),
+        })
+      );
     }
   );
 
@@ -220,7 +223,7 @@ function TagManagerForm({
                     from: tag.name,
                     to: mode === "merge" ? mergeTo : trimmed,
                   }
-            ).catch(() => undefined);
+            );
           }
         }}
       >

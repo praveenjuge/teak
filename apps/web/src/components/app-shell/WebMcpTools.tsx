@@ -1,13 +1,13 @@
 import type { PublicApiOperationCall } from "@teak/api/contract";
 import { Effect } from "effect";
 import { useBulkUpdateCards } from "@/hooks/useCardMutations";
-import { callV1 } from "@/lib/appApi";
+import { appCall } from "@/lib/appApi";
 import { sendV1Write, v1Write } from "@/lib/appQueries";
 import { useMutation } from "@/lib/appStore";
 import { useScoped } from "@/lib/scoped";
 import { getModelContext } from "@/lib/webmcpContext";
 
-/** A catalog tool's call as `callV1` takes it; it sends no extra headers. */
+/** A catalog tool's call as `appCall` takes it; it sends no extra headers. */
 const v1InputOf = ({ body, params, query }: PublicApiOperationCall) =>
   ({
     ...(params ? { params } : {}),
@@ -24,7 +24,7 @@ export function WebMcpTools() {
   // The app's own tag edit, so a tag an agent adds shows at once, as the
   // same change made by hand does.
   const bulkUpdateCards = useBulkUpdateCards();
-  const write = useMutation(webMcpWrite).mutateAsync;
+  const write = useMutation(webMcpWrite).run;
 
   useScoped(() => {
     const modelContext = getModelContext();
@@ -40,18 +40,15 @@ export function WebMcpTools() {
       // Only a browser with WebMCP downloads the tools.
       yield* Effect.tryPromise(() => import("@/lib/webmcp")).pipe(
         Effect.flatMap(({ registerTeakWebMcpTools }) =>
-          Effect.tryPromise(() =>
-            registerTeakWebMcpTools(
-              modelContext,
-              {
-                read: (call, signal) =>
-                  callV1(call.operationId, v1InputOf(call), { signal }),
-                write,
-                editCardTags: ({ action, cardId, tags }) =>
-                  bulkUpdateCards({ action, cardIds: [cardId], tags }),
-              },
-              { signal: controller.signal }
-            )
+          registerTeakWebMcpTools(
+            modelContext,
+            {
+              read: (call) => appCall(call.operationId, v1InputOf(call)),
+              write,
+              editCardTags: ({ action, cardId, tags }) =>
+                bulkUpdateCards({ action, cardIds: [cardId], tags }),
+            },
+            { signal: controller.signal }
           )
         ),
         Effect.catch(() => Effect.sync(() => controller.abort())),

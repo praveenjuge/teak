@@ -32,12 +32,12 @@
     "fetch": 2
   },
   "apps/web": {
-    "async": 148,
-    "newPromise": 8,
-    "promiseApi": 24,
-    "thenChain": 33,
-    "tryCatch": 88,
-    "fetch": 3
+    "async": 74,
+    "newPromise": 5,
+    "promiseApi": 11,
+    "thenChain": 24,
+    "tryCatch": 48,
+    "fetch": 1
   },
   "packages/sdk": {
     "async": 7,

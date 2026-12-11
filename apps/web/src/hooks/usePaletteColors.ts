@@ -3,15 +3,17 @@ import {
   normalizeHexColor,
   paletteColorFromHex,
 } from "@teak/shared/utils/colorUtils";
+import { Effect } from "effect";
 import { useCallback } from "react";
 import { toast } from "@/components/ui/toast";
+import { fire } from "@/lib/scoped";
 import { UNDO_TOAST_DURATION_MS } from "../constants/toast";
 import type { PaletteField } from "../lib/paletteColors";
 import { useUpdateCardField } from "./useCardMutations";
 
 export interface PaletteColorsControl {
-  addColor: (hex: string) => Promise<boolean>;
-  removeColor: (hex: string) => Promise<void>;
+  addColor: (hex: string) => Effect.Effect<boolean>;
+  removeColor: (hex: string) => Effect.Effect<void>;
 }
 
 export function usePaletteColors(
@@ -22,7 +24,7 @@ export function usePaletteColors(
   const updateCardField = useUpdateCardField();
 
   const write = useCallback(
-    async (field: PaletteField, value: string) => {
+    (field: PaletteField, value: string) => {
       // An added color is saved as the server saves it (alpha kept, so Undo
       // restores a removed color exactly); a removed one goes by its RGB.
       const hex =
@@ -30,15 +32,17 @@ export function usePaletteColors(
           ? paletteColorFromHex(value)?.hex
           : normalizeHexColor(value);
       if (!(cardId && hex)) {
-        return false;
+        return Effect.succeed(false);
       }
-      try {
-        await updateCardField({ cardId, field, value: hex });
-        return true;
-      } catch {
-        toast.error(t("saveFailed"));
-        return false;
-      }
+      return updateCardField({ cardId, field, value: hex }).pipe(
+        Effect.match({
+          onFailure: () => {
+            toast.error(t("saveFailed"));
+            return false;
+          },
+          onSuccess: () => true,
+        })
+      );
     },
     [cardId, t, updateCardField]
   );
@@ -49,20 +53,25 @@ export function usePaletteColors(
   );
 
   const removeColor = useCallback(
-    async (value: string) => {
+    (value: string) => {
       // A stored swatch, which can carry alpha (`#FF000080` saved from text):
       // the server takes its `#RRGGBB` and removes it by that.
       const hex = normalizeHexColor(value);
-      if (!(hex && (await write("removeColor", hex)))) {
-        return;
+      if (!hex) {
+        return Effect.void;
       }
-      toast.success(t("removed", { hex }), {
-        duration: UNDO_TOAST_DURATION_MS,
-        id: `palette-remove-${cardId ?? ""}-${hex}`,
-        action: {
-          label: tc("undo"),
-          onClick: () => void write("addColor", value),
-        },
+      return Effect.map(write("removeColor", hex), (removed) => {
+        if (!removed) {
+          return;
+        }
+        toast.success(t("removed", { hex }), {
+          duration: UNDO_TOAST_DURATION_MS,
+          id: `palette-remove-${cardId ?? ""}-${hex}`,
+          action: {
+            label: tc("undo"),
+            onClick: () => fire(write("addColor", value)),
+          },
+        });
       });
     },
     [cardId, t, tc, write]

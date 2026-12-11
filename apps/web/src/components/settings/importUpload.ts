@@ -1,6 +1,7 @@
 import type { V1Result } from "@teak/api/operations";
 import { Effect } from "effect";
-import { runUpload, putParts as sendParts } from "@/lib/upload/pipeline";
+import { FetchHttpClient } from "effect/http";
+import { putParts as sendParts, uploadFailureOf } from "@/lib/upload/pipeline";
 
 const UPLOAD_CONCURRENCY = 3;
 
@@ -15,16 +16,15 @@ export interface UploadedPart {
 
 /**
  * Sends an import file's remaining parts, three at a time, and records each
- * one as it lands. The first failure stops the rest; aborting `signal`
- * stops every part in flight and rejects with an `AbortError`.
+ * one as it lands. The first failure stops the rest; interrupting it stops
+ * every part in flight.
  */
-export function putParts(
+export const sendImportParts = (
   file: File,
   plan: UploadPlan,
   onProgress: (percent: number) => void,
-  signal: AbortSignal,
-  recordPart: (part: UploadedPart) => Promise<unknown>
-): Promise<void> {
+  recordPart: (part: UploadedPart) => Effect.Effect<unknown, unknown>
+): Effect.Effect<void, unknown> => {
   const totalBytes = Math.max(file.size, 1);
   const alreadySent = plan.uploadedParts.reduce((total, partNumber) => {
     const start = (partNumber - 1) * plan.partSize;
@@ -32,20 +32,19 @@ export function putParts(
   }, 0);
   const percent = (bytes: number) =>
     Math.min(100, Math.round((bytes / totalBytes) * 100));
-  return runUpload(
-    Effect.sync(() => onProgress(percent(alreadySent))).pipe(
-      Effect.andThen(
-        sendParts({
-          concurrency: UPLOAD_CONCURRENCY,
-          file,
-          onBytes: (sent) => onProgress(percent(alreadySent + sent)),
-          parts: plan.parts,
-          partSize: plan.partSize,
-          record: (part) => Effect.promise(() => recordPart(part)),
-        })
-      ),
-      Effect.withSpan("import.upload")
+  return Effect.sync(() => onProgress(percent(alreadySent))).pipe(
+    Effect.andThen(
+      sendParts({
+        concurrency: UPLOAD_CONCURRENCY,
+        file,
+        onBytes: (sent) => onProgress(percent(alreadySent + sent)),
+        parts: plan.parts,
+        partSize: plan.partSize,
+        record: recordPart,
+      })
     ),
-    signal
+    Effect.withSpan("import.upload"),
+    Effect.provide(FetchHttpClient.layer),
+    Effect.mapError(uploadFailureOf)
   );
-}
+};

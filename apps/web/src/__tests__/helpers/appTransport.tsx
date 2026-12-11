@@ -1,5 +1,6 @@
 import { jest, mock } from "bun:test";
 import { PUBLIC_API_OPERATIONS } from "@teak/api/contract";
+import { Effect } from "effect";
 import type { ReactNode } from "react";
 
 interface Request {
@@ -69,7 +70,13 @@ export async function createAppTransport() {
       pending.push({ path, args, reject, resolve });
     });
   };
-  mock.module("@/lib/appApi", () => ({ ...realAppApi, callV1 }));
+  // The store's reads and writes run `appCall`; other code calls `callV1`.
+  const appCall = (path: string, args: Record<string, unknown> = {}) =>
+    Effect.tryPromise({
+      try: () => callV1(path, args),
+      catch: (error) => error,
+    });
+  mock.module("@/lib/appApi", () => ({ ...realAppApi, appCall, callV1 }));
 
   // Resolves once the cache has told its readers, so `await act(() =>
   // reply(...))` renders the answer.

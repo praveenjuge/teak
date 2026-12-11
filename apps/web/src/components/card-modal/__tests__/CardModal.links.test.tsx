@@ -1,5 +1,6 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 import type { ClientCard } from "@/lib/cardTypes";
 
@@ -64,7 +65,7 @@ async function renderModal({
           onOpenCard={onOpenCard}
           open
           openLink={() => undefined}
-          runAction={async () => true}
+          runAction={() => Effect.succeed(true)}
           saveChanges={saveChanges}
           saveState="idle"
           tags={{
