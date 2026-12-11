@@ -7,7 +7,7 @@ import { WORKOS_USER_ID } from "@teak/shared/workosIds";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { Effect, Schema } from "effect";
 import { causeMessage, runRejectingAsThrown } from "../background/causeMessage";
-import { requirePolarApi } from "../billing/polar";
+import { polarCall } from "../billing/polar";
 import { cardStorageObjectKeys } from "../cards/deleteCard";
 import { DOCUMENT_TABLES } from "../documents/tables";
 import { listKeysByStatus, revokeKey } from "../global/apiKeys";
@@ -261,14 +261,13 @@ const accessAndBilling = Effect.fn("accountDeletion.accessAndBilling")(
         .limit(1)
     );
     if (customer) {
-      yield* attempt(() =>
-        requirePolarApi(deps.env).customers.delete(customer.id, {
-          anonymize: true,
-        })
+      yield* polarCall(deps.env, (api) =>
+        api.customers.delete(customer.id, { anonymize: true })
       ).pipe(
         // Already gone is done.
         Effect.catchIf(
-          (error) => (error as { statusCode?: number }).statusCode === 404,
+          (failed) =>
+            (failed.cause as { statusCode?: number }).statusCode === 404,
           () => Effect.void
         )
       );

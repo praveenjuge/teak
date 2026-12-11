@@ -1,6 +1,8 @@
 import { createPolar, type models, webhooks } from "@polar-sh/sdk/2026-10";
+import { Data, Effect, Schema } from "effect";
 import { readSecret, settings } from "../../services/config";
-import { log } from "../../services/logging";
+import { GlobalDatabaseFailed } from "../../services/globalDatabase";
+import { promised, runRejectingAsThrown } from "../background/causeMessage";
 import { decodeRow, encodeDocument, type Row } from "../documents/codec";
 import { globalStore } from "../documents/store";
 import { codecFor, documentTable } from "../documents/tables";
@@ -22,8 +24,19 @@ export interface PolarEnv {
   POLAR_WEBHOOK_SECRET?: string;
 }
 
+/** A Polar API call threw, or no access token is configured. */
+export class PolarCallFailed extends Schema.TaggedError<PolarCallFailed>()(
+  "PolarCallFailed",
+  { cause: Schema.Defect() }
+) {}
+
+/** Polar's webhook couldn't be mirrored into D1. */
+export class PolarMirrorFailed extends Data.TaggedError("PolarMirrorFailed")<{
+  readonly message: string;
+}> {}
+
 /** `polarApi`: the Polar API, or null without an access token. */
-export const polarApi = (env: PolarEnv): Polar | null => {
+const polarApi = (env: PolarEnv): Polar | null => {
   const accessToken = readSecret(env, settings.polarAccessToken);
   return accessToken
     ? createPolar({
@@ -37,14 +50,25 @@ export const polarApi = (env: PolarEnv): Polar | null => {
     : null;
 };
 
-/** `requirePolarApi`. */
-export const requirePolarApi = (env: PolarEnv): Polar => {
-  const client = polarApi(env);
-  if (!client) {
-    throw new Error("polar_not_configured");
-  }
-  return client;
-};
+/**
+ * One call on the Polar API (`requirePolarApi`), failing with
+ * `PolarCallFailed` for what it threw or a missing access token.
+ */
+export const polarCall = <T>(
+  env: PolarEnv,
+  call: (api: Polar) => PromiseLike<T>
+): Effect.Effect<T, PolarCallFailed> =>
+  Effect.tryPromise({
+    try: () =>
+      Promise.resolve().then(() => {
+        const api = polarApi(env);
+        if (!api) {
+          throw new Error("polar_not_configured");
+        }
+        return call(api);
+      }),
+    catch: (cause) => new PolarCallFailed({ cause }),
+  }).pipe(Effect.withSpan("Polar.call"));
 
 // Polar's API is snake_case with date-times as strings; the D1 mirror keeps
 // the camelCase fields and `toISOString` dates the 0.x SDK stored.
@@ -195,20 +219,24 @@ type PolarTable = "polar:subscriptions" | "polar:products";
  * unless it is newer (by `modifiedAt`), so a late webhook can't undo a
  * later one.
  */
-export const upsertPolarRow = async (
+export const upsertPolarRow = Effect.fn("polar.upsertRow")(function* (
   db: D1Database,
   table: PolarTable,
   document: Record<string, unknown>
-): Promise<void> => {
+): Effect.fn.Return<void, GlobalDatabaseFailed | PolarMirrorFailed> {
   const spec = documentTable(table);
   if (spec?.home !== "global") {
-    throw new Error(`not a D1 table: ${table}`);
+    return yield* new PolarMirrorFailed({
+      message: `not a D1 table: ${table}`,
+    });
   }
   const codec = codecFor(spec);
-  const stored = await db
-    .prepare(`SELECT * FROM "${codec.name}" WHERE "id" = ?`)
-    .bind(document.id)
-    .first<Row>();
+  const stored = yield* d1(() =>
+    db
+      .prepare(`SELECT * FROM "${codec.name}" WHERE "id" = ?`)
+      .bind(document.id)
+      .first<Row>()
+  );
   if (stored) {
     const existing = decodeRow(codec, stored);
     const incoming = (document.modifiedAt as string | null) ?? "";
@@ -218,14 +246,24 @@ export const upsertPolarRow = async (
   }
   const encoded = encodeDocument(codec, plain(document));
   if ("error" in encoded) {
-    throw new Error(`${table}: ${encoded.error}`);
+    return yield* new PolarMirrorFailed({
+      message: `${table}: ${encoded.error}`,
+    });
   }
-  const result = await globalStore.write(db, codec, [encoded.row]);
+  const result = yield* d1(() => globalStore.write(db, codec, [encoded.row]));
   const [failed] = result.failed;
   if (failed) {
-    throw new Error(`${table}: ${failed.error}`);
+    return yield* new PolarMirrorFailed({
+      message: `${table}: ${failed.error}`,
+    });
   }
-};
+});
+
+const d1 = <T>(run: () => PromiseLike<T>) =>
+  Effect.tryPromise({
+    try: () => Promise.resolve().then(run),
+    catch: (cause) => new GlobalDatabaseFailed({ cause }),
+  });
 
 /** What a verified webhook asks of the account its customer belongs to. */
 export interface PolarAccountEvent {
@@ -248,46 +286,65 @@ const customerOwnerId = (customer: {
     : (customer.external_id ?? undefined);
 };
 
+type WebhookEvent = Awaited<ReturnType<typeof webhooks.validateEvent>>;
+
+/** The signature check's answer: the event, or the response that ends it. */
+const verifiedEvent = (
+  body: string,
+  headers: Record<string, string>,
+  secret: string
+): Effect.Effect<WebhookEvent | Response> =>
+  Effect.tryPromise({
+    try: () => webhooks.validateEvent(body, headers, secret),
+    catch: (error): unknown => error,
+  }).pipe(
+    Effect.catch((error) => {
+      if (error instanceof webhooks.PolarWebhookVerificationError) {
+        return Effect.as(
+          Effect.logError("[polar] webhook verification failed", error.message),
+          new Response("Forbidden", { status: 403 })
+        );
+      }
+      if (error instanceof webhooks.PolarWebhookUnknownTypeError) {
+        // Signed, but newer than this SDK's API version: acknowledge it so
+        // Polar doesn't retry, as for any event Teak doesn't mirror.
+        return Effect.as(
+          Effect.logWarning("[polar] unknown webhook type", error.eventType),
+          new Response("Accepted", { status: 202 })
+        );
+      }
+      return Effect.die(error);
+    })
+  );
+
 /**
  * `POST /polar/events`, as the component's `registerRoutes` answers it: a
  * webhook signed with `POLAR_WEBHOOK_SECRET` is mirrored into D1 and
  * answered 202; a bad signature 403. `onAccountEvent` gets the analytics
  * events Teak's own handlers (`polarWebhookEvents`) send.
  */
-export const handlePolarWebhook = async (
+export const polarWebhook = Effect.fn("polar.webhook")(function* <E>(
   request: Request,
   env: PolarEnv & { GLOBAL_DB: D1Database },
-  onAccountEvent: (event: PolarAccountEvent) => Promise<void>
-): Promise<Response> => {
+  onAccountEvent: (event: PolarAccountEvent) => Effect.Effect<void, E>
+): Effect.fn.Return<Response, E | GlobalDatabaseFailed | PolarMirrorFailed> {
   const webhookSecret = readSecret(env, settings.polarWebhookSecret);
   if (!webhookSecret) {
     return new Response("Not found", { status: 404 });
   }
-  const body = await request.text();
-  let event: Awaited<ReturnType<typeof webhooks.validateEvent>>;
-  try {
-    event = await webhooks.validateEvent(
-      body,
-      Object.fromEntries(request.headers.entries()),
-      webhookSecret
-    );
-  } catch (error) {
-    if (error instanceof webhooks.PolarWebhookVerificationError) {
-      log.error("[polar] webhook verification failed", error.message);
-      return new Response("Forbidden", { status: 403 });
-    }
-    if (error instanceof webhooks.PolarWebhookUnknownTypeError) {
-      // Signed, but newer than this SDK's API version: acknowledge it so
-      // Polar doesn't retry, as for any event Teak doesn't mirror.
-      log.warn("[polar] unknown webhook type", error.eventType);
-      return new Response("Accepted", { status: 202 });
-    }
-    throw error;
+  const body = yield* Effect.promise(() => request.text());
+  const event = yield* verifiedEvent(
+    body,
+    Object.fromEntries(request.headers.entries()),
+    webhookSecret
+  );
+  if (event instanceof Response) {
+    return event;
   }
   switch (event.type) {
     case "subscription.created":
     case "subscription.updated":
-      await upsertPolarRow(
+      yield* upsertPolarRow(
         env.GLOBAL_DB,
         "polar:subscriptions",
         subscriptionRow(event.data)
@@ -295,7 +352,7 @@ export const handlePolarWebhook = async (
       break;
     case "product.created":
     case "product.updated":
-      await upsertPolarRow(
+      yield* upsertPolarRow(
         env.GLOBAL_DB,
         "polar:products",
         productRow(event.data)
@@ -310,7 +367,7 @@ export const handlePolarWebhook = async (
   ) {
     const teakUserId = customerOwnerId(event.data.customer);
     if (teakUserId) {
-      await onAccountEvent(
+      yield* onAccountEvent(
         event.type === "subscription.created"
           ? { event: "checkout_completed", plan: "pro", teakUserId }
           : { event: "subscription_ended", plan: "free", teakUserId }
@@ -318,4 +375,14 @@ export const handlePolarWebhook = async (
     }
   }
   return new Response("Accepted", { status: 202 });
-};
+});
+
+/** `polarWebhook` as a Promise that rejects as D1 or `onAccountEvent` did. */
+export const handlePolarWebhook = (
+  request: Request,
+  env: PolarEnv & { GLOBAL_DB: D1Database },
+  onAccountEvent: (event: PolarAccountEvent) => Promise<void>
+): Promise<Response> =>
+  runRejectingAsThrown(
+    polarWebhook(request, env, (event) => promised(() => onAccountEvent(event)))
+  );

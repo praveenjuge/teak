@@ -7,7 +7,7 @@ import { eq } from "drizzle-orm";
 import { Cause, Effect, Schema } from "effect";
 import { readSetting, settings } from "../../services/config";
 import { causeMessage, thrownBy } from "../background/causeMessage";
-import { requirePolarApi } from "../billing/polar";
+import { polarCall } from "../billing/polar";
 import { billingCustomers } from "../global/schema";
 import { appBaseUrl } from "../reads/appUrl";
 import { appError, refuse } from "../writes/context";
@@ -55,21 +55,11 @@ const planReturnUrls = (ctx: AccountContext) => {
   return { return_url: returnUrl, success_url: successUrl };
 };
 
-/** A Polar API call threw or rejected. */
-export class PolarCallFailed extends Schema.TaggedError<PolarCallFailed>()(
-  "PolarCallFailed",
-  { cause: Schema.Defect() }
-) {}
-
 /** One call on the Polar client, failing with what it threw. */
 const polar = <T>(
   ctx: AccountContext,
-  call: (api: ReturnType<typeof requirePolarApi>) => PromiseLike<T>
-): Effect.Effect<T, PolarCallFailed> =>
-  Effect.tryPromise({
-    try: () => Promise.resolve().then(() => call(requirePolarApi(ctx.env))),
-    catch: (cause) => new PolarCallFailed({ cause }),
-  });
+  call: Parameters<typeof polarCall<T>>[1]
+) => polarCall(ctx.env, call);
 
 const billingEnabled = (ctx: AccountContext) =>
   billingDisabled(ctx)
