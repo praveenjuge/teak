@@ -23,7 +23,7 @@ import {
   Option,
   Predicate,
 } from "effect";
-import { FetchHttpClient } from "effect/http";
+import { FetchHttpClient, type HttpClient } from "effect/http";
 import { appApiBase } from "./public-env";
 import { V1Failed, type V1Failure, V1Refusal } from "./v1Errors";
 
@@ -310,8 +310,30 @@ export const v1 = <Id extends PublicApiOperationId>(
 ): Effect.Effect<V1Result<Id>, V1Failure, AppApi> =>
   AppApi.use((api) => api.call(operationId, input));
 
+/** What exports the app's spans, when the browser traces (see `traceAppApi`). */
+type TracingLayer = Layer.Layer<never, never, HttpClient.HttpClient>;
+
+let tracing: Promise<TracingLayer> | undefined;
+
+/**
+ * Exports the runtime's spans (`v1 <operation>` and anything run in it) and
+ * carries each sampled trace on to the API in `traceparent`. Called once by
+ * the browser's telemetry entry before the first call, with the exporter
+ * loaded on its own (`lib/clientTracing.ts`); a load that fails traces
+ * nothing.
+ */
+export const traceAppApi = (load: () => Promise<TracingLayer>) => {
+  tracing ??= load().catch(() => Layer.empty);
+};
+
+const tracingLayer = Layer.unwrap(
+  Effect.promise(() => tracing ?? Promise.resolve(Layer.empty as TracingLayer))
+).pipe(Layer.provide(FetchHttpClient.layer));
+
 /** The app's runtime for `/v1` calls, built on first use. */
-export const appRuntime = ManagedRuntime.make(AppApi.layer);
+export const appRuntime = ManagedRuntime.make(
+  Layer.mergeAll(AppApi.layer, tracingLayer)
+);
 
 /** How a call can be stopped, such as a write that waited too long. */
 export interface CallOptions {
