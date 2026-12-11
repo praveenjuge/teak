@@ -53,6 +53,9 @@ const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { TestRouter, testRouter } = await import("@/__tests__/helpers/router");
 const { MAX_FILES_PER_UPLOAD } = await import("@teak/shared");
+// The upload's own code loads on first use; load it now so a slow first
+// import doesn't outlast the fake-timer loop below.
+await import("@/lib/upload/uploadFile");
 const { GlobalFileDropProvider, useGlobalFileDrop } = await import(
   "../GlobalFileDropProvider"
 );
