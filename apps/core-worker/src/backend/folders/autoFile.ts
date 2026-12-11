@@ -1,6 +1,5 @@
 import { MAX_FOLDER_RULES, MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
 import type { Doc } from "@teak/shared/model";
-import { asc, eq } from "drizzle-orm";
 import { patchCard } from "../cards/cardWrites";
 import {
   autoTagsForJoinedFolders,
@@ -21,13 +20,9 @@ type FolderDoc = Doc<"folders">;
 /** `activeFilingFolders`: folders whose search files cards now, oldest first. */
 const activeFilingFolders = (ctx: WriteContext): FolderDoc[] => {
   const found: FolderDoc[] = [];
-  const rows = ctx.docs.decode<FolderDoc>(
+  const rows = ctx.docs.all<FolderDoc>(
     folders,
-    ctx.docs
-      .select(folders)
-      .where(eq(folders.hasRules, true))
-      .orderBy(asc(folders.creationTime), asc(folders.id))
-      .values()
+    ctx.docs.sql`WHERE has_rules = 1 ORDER BY creation_time, id`
   );
   for (const folder of rows) {
     if (

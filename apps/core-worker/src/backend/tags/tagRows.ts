@@ -1,7 +1,7 @@
 import type { Doc } from "@teak/shared/model";
 import { tagKey } from "@teak/shared/tags";
-import { asc, eq } from "drizzle-orm";
-import { cardSearchTags, vaultMeta } from "../vault/schema";
+import { writeMeta } from "../vault/meta";
+import { cardSearchTags } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
 
 // A card's tag rows (`cardSearchTags`): one per tag on the card, its own or
@@ -46,14 +46,7 @@ const rowFieldsOf = (card: CardDoc) => ({
 
 /** Records that the tag list changed, for its `computedAt`. */
 export const markTagsChanged = (ctx: WriteContext) => {
-  ctx.vault
-    .insert(vaultMeta)
-    .values({ key: TAGS_CHANGED_KEY, value: String(ctx.now) })
-    .onConflictDoUpdate({
-      set: { value: String(ctx.now) },
-      target: vaultMeta.key,
-    })
-    .run();
+  writeMeta(ctx.vault, TAGS_CHANGED_KEY, String(ctx.now));
 };
 
 /**
@@ -65,13 +58,10 @@ export const syncCardTagRows = (
   cardId: string,
   card: CardDoc | null
 ) => {
-  const existing = ctx.docs.decode<TagDoc>(
+  const { sql } = ctx.docs;
+  const existing = ctx.docs.all<TagDoc>(
     cardSearchTags,
-    ctx.docs
-      .select(cardSearchTags)
-      .where(eq(cardSearchTags.cardId, cardId))
-      .orderBy(asc(cardSearchTags.creationTime))
-      .values()
+    sql`WHERE card_id = ${cardId} ORDER BY creation_time`
   );
   const wanted = card ? wantedTags(card) : new Map<string, undefined>();
   const fields = card ? rowFieldsOf(card) : null;

@@ -12,7 +12,6 @@ import {
   parseSearchQuery,
   renameFolderInSearchQuery,
 } from "@teak/shared/search/qualifiers";
-import { asc, eq } from "drizzle-orm";
 import { patchCard } from "../cards/cardWrites";
 import {
   folderNotFound,
@@ -51,13 +50,9 @@ const assertValidName = (name: string) => {
 
 /** Every folder with this name key (`by_userId_and_nameKey`). */
 const foldersNamed = (ctx: WriteContext, nameKey: string): FolderDoc[] =>
-  ctx.docs.decode<FolderDoc>(
+  ctx.docs.all<FolderDoc>(
     folders,
-    ctx.docs
-      .select(folders)
-      .where(eq(folders.nameKey, nameKey))
-      .orderBy(asc(folders.creationTime), asc(folders.id))
-      .values()
+    ctx.docs.sql`WHERE name_key = ${nameKey} ORDER BY creation_time, id`
   );
 
 const assertNameAvailable = (
@@ -284,19 +279,10 @@ export const deleteFolderBatch = (
   if (!folder || folder.deletingAt !== deletingAt || ctx.account.deleting) {
     return;
   }
-  const rows = ctx.docs.decode<Doc<"folderCards">>(
+  const rows = ctx.docs.all<Doc<"folderCards">>(
     folderCards,
     ctx.docs
-      .select(folderCards)
-      .where(eq(folderCards.folderId, folderId))
-      .orderBy(
-        asc(folderCards.isDeleted),
-        asc(folderCards.isArchived),
-        asc(folderCards.cardSavedAt),
-        asc(folderCards.creationTime)
-      )
-      .limit(FOLDER_DELETE_BATCH_SIZE)
-      .values()
+      .sql`WHERE folder_id = ${folderId} ORDER BY is_deleted, is_archived, card_saved_at, creation_time LIMIT ${FOLDER_DELETE_BATCH_SIZE}`
   );
   for (const row of rows) {
     const card = ctx.docs.get<Doc<"cards">>(cards, row.cardId);

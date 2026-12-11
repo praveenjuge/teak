@@ -24,12 +24,11 @@ import { tokenizeSearchInput } from "@teak/shared/search/tokenization";
 import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/tags";
 import { cardUrlHost } from "@teak/shared/utils/urlHost";
 import { documentSize, type Value } from "@teak/shared/wireValue";
-import { asc, desc, eq, isNull } from "drizzle-orm";
 import type { CardDoc } from "../cards/finish";
 import { ReadError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
-import { documentsFrom } from "../reads/documents";
 import { cards, folders } from "../vault/schema";
+import { vaultDocuments } from "../vault/vaultSql";
 import type { FolderDoc } from "./queries";
 
 // `folders:previewFolderRule`: how many of the newest cards an auto-file
@@ -55,14 +54,10 @@ const folderNamed = (
   ctx: VaultReader,
   nameKey: string
 ): FolderDoc | undefined =>
-  documentsFrom<FolderDoc>(
+  vaultDocuments<FolderDoc>(
+    ctx.vault,
     folders,
-    ctx.vault
-      .select()
-      .from(folders)
-      .where(eq(folders.nameKey, nameKey))
-      .orderBy(asc(folders.creationTime), asc(folders.id))
-      .values()
+    ctx.vault.sql`WHERE name_key = ${nameKey} ORDER BY creation_time, id`
   ).find((folder) => folder.deletingAt === undefined);
 
 /** `normalizeSmartFolderQuery`. */
@@ -315,16 +310,11 @@ const newestCards = (
   // A batch at a time, so the budget ends the read.
   while (page.length < PREVIEW_LIMIT) {
     const want = Math.min(PREVIEW_READ_BATCH, PREVIEW_LIMIT - page.length);
-    const batch = documentsFrom<CardDoc>(
+    const batch = vaultDocuments<CardDoc>(
+      ctx.vault,
       cards,
       ctx.vault
-        .select()
-        .from(cards)
-        .where(isNull(cards.isDeleted))
-        .orderBy(desc(cards.savedAt), desc(cards.creationTime), desc(cards.id))
-        .limit(want)
-        .offset(page.length)
-        .values()
+        .sql`WHERE is_deleted IS NULL ORDER BY saved_at DESC, creation_time DESC, id DESC LIMIT ${want} OFFSET ${page.length}`
     );
     for (const card of batch) {
       page.push(card);

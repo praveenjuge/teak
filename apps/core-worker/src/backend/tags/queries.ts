@@ -1,8 +1,8 @@
 import type { Doc } from "@teak/shared/model";
-import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
 import type { ReadContext } from "../reads/context";
-import { documentFrom } from "../reads/documents";
-import { cardSearchTags, tagOperations, vaultMeta } from "../vault/schema";
+import { readMeta } from "../vault/meta";
+import { tagOperations } from "../vault/schema";
+import { vaultDocument, vaultDocumentById, vaultRows } from "../vault/vaultSql";
 import { TAGS_CHANGED_KEY } from "./tagRows";
 
 // Tags: each tag's cards out of Archive and Trash, counted from their tag
@@ -26,23 +26,12 @@ export interface TagCountItem {
  * it was last typed in where that differs from its key.
  */
 const countTags = (ctx: VaultReader) => {
-  const active = and(
-    isNull(cardSearchTags.isDeleted),
-    isNull(cardSearchTags.isArchived)
+  const { sql } = ctx.vault;
+  // Each row's label is that of the tag's most recently changed row that
+  // has one.
+  const rows = vaultRows<{ count: number; label: string | null; name: string }>(
+    sql`SELECT tag AS name, count(*) AS count, (SELECT l.label FROM card_search_tags l WHERE l.tag = card_search_tags.tag AND l.label IS NOT NULL AND l.is_deleted IS NULL AND l.is_archived IS NULL ORDER BY l.source_updated_at DESC, l.creation_time DESC LIMIT 1) AS label FROM card_search_tags WHERE is_deleted IS NULL AND is_archived IS NULL GROUP BY tag`
   );
-  const rows = ctx.vault
-    .select({
-      name: cardSearchTags.tag,
-      count: count(),
-      // The label of the tag's most recently changed row that has one.
-      label: sql<
-        string | null
-      >`(SELECT l.label FROM card_search_tags l WHERE l.tag = card_search_tags.tag AND l.label IS NOT NULL AND l.is_deleted IS NULL AND l.is_archived IS NULL ORDER BY l.source_updated_at DESC, l.creation_time DESC LIMIT 1)`,
-    })
-    .from(cardSearchTags)
-    .where(active)
-    .groupBy(cardSearchTags.tag)
-    .all();
   const items: TagCountItem[] = rows
     .map(({ name, count: n, label }) =>
       label === null || label === name
@@ -62,12 +51,8 @@ const countTags = (ctx: VaultReader) => {
 
 /** When a tag row last changed: the list's `computedAt`. */
 const tagsChangedAt = (ctx: VaultReader): number => {
-  const row = ctx.vault
-    .select({ value: vaultMeta.value })
-    .from(vaultMeta)
-    .where(eq(vaultMeta.key, TAGS_CHANGED_KEY))
-    .get();
-  return row ? Number(row.value) : 0;
+  const value = readMeta(ctx.vault, TAGS_CHANGED_KEY);
+  return value === undefined ? 0 : Number(value);
 };
 
 /** `tags:listTagSummary`: the tag list, counted now. */
@@ -127,14 +112,10 @@ export const getTagOperation = (
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   operationId: string
 ): TagOperationSummary | null => {
-  const operation = documentFrom<TagOperationDoc>(
+  const operation = vaultDocumentById<TagOperationDoc>(
+    ctx.vault,
     tagOperations,
-    ctx.vault
-      .select()
-      .from(tagOperations)
-      .where(eq(tagOperations.id, operationId))
-      .limit(1)
-      .values()
+    operationId
   );
   return operation ? tagOperationSummary(operation) : null;
 };
@@ -143,18 +124,11 @@ export const getTagOperation = (
 export const getLatestTagOperation = (
   ctx: VaultReader
 ): TagOperationSummary | null => {
-  const latest = documentFrom<TagOperationDoc>(
+  const { sql } = ctx.vault;
+  const latest = vaultDocument<TagOperationDoc>(
+    ctx.vault,
     tagOperations,
-    ctx.vault
-      .select()
-      .from(tagOperations)
-      .orderBy(
-        desc(tagOperations.createdAt),
-        desc(tagOperations.creationTime),
-        desc(tagOperations.id)
-      )
-      .limit(1)
-      .values()
+    sql`ORDER BY created_at DESC, creation_time DESC, id DESC LIMIT 1`
   );
   return latest ? tagOperationSummary(latest) : null;
 };

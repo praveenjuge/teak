@@ -13,8 +13,6 @@ import {
   normalizeTagList,
   tagKey,
 } from "@teak/shared/tags";
-import { and, asc, eq, gt, type SQL } from "drizzle-orm";
-import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { patchCard } from "../cards/cardWrites";
 import {
   autoTagsForJoinedFolders,
@@ -73,13 +71,9 @@ const normalizeAutoTags = (tags: readonly string[]): string[] => {
 };
 
 const ruleFolders = (ctx: WriteContext): FolderDoc[] =>
-  ctx.docs.decode<FolderDoc>(
+  ctx.docs.all<FolderDoc>(
     folders,
-    ctx.docs
-      .select(folders)
-      .where(eq(folders.hasRules, true))
-      .orderBy(asc(folders.creationTime), asc(folders.id))
-      .values()
+    ctx.docs.sql`WHERE has_rules = 1 ORDER BY creation_time, id`
   );
 
 export const assertRuleFolderAvailable = (ctx: WriteContext): void => {
@@ -179,14 +173,10 @@ export const ruleTextFor = (
   card: CardDoc,
   transcript?: string
 ): string => {
-  const rows = ctx.docs.decode<Doc<"cardTextContents">>(
+  const rows = ctx.docs.all<Doc<"cardTextContents">>(
     cardTextContents,
     ctx.docs
-      .select(cardTextContents)
-      .where(eq(cardTextContents.cardId, card._id))
-      .orderBy(asc(cardTextContents.creationTime), asc(cardTextContents.id))
-      .limit(MAX_TEXT_ROWS_PER_CARD)
-      .values()
+      .sql`WHERE card_id = ${card._id} ORDER BY creation_time, id LIMIT ${MAX_TEXT_ROWS_PER_CARD}`
   );
   const extracted = rows
     .filter((row) => row.kind === "document" || row.kind === "article")
@@ -207,17 +197,17 @@ export const ruleTextFor = (
 const readBatch = <D extends { _id: string }>(
   ctx: WriteContext,
   table: typeof cards | typeof folderCards,
-  where: SQL | undefined,
+  folderId: string | undefined,
   cursor: string | undefined
 ): { continueCursor: string; isDone: boolean; page: D[] } => {
-  const rows = ctx.docs.decode<D>(
-    table as SQLiteTable,
-    ctx.docs
-      .select(table)
-      .where(and(where, cursor ? gt(table.id, cursor) : undefined))
-      .orderBy(asc(table.id))
-      .limit(FOLDER_RULE_BATCH_SIZE + 1)
-      .values()
+  const { sql } = ctx.docs;
+  const clauses = [
+    ...(folderId === undefined ? [] : [sql`folder_id = ${folderId}`]),
+    ...(cursor ? [sql`id > ${cursor}`] : []),
+  ];
+  const rows = ctx.docs.all<D>(
+    table,
+    sql`${clauses.length > 0 ? sql`WHERE ${sql.and(clauses)}` : sql``} ORDER BY id LIMIT ${FOLDER_RULE_BATCH_SIZE + 1}`
   );
   const page = rows.slice(0, FOLDER_RULE_BATCH_SIZE);
   return {
@@ -321,7 +311,7 @@ const tagFolderCards = (
   const batch = readBatch<Doc<"folderCards">>(
     ctx,
     folderCards,
-    eq(folderCards.folderId, folder._id),
+    folder._id,
     run.cursor
   );
   for (const row of batch.page) {
@@ -481,17 +471,10 @@ export const undoFolderRuleBatch = (ctx: WriteContext, runId: string): void => {
   if (run?.status !== "undoing" || ctx.account.deleting) {
     return;
   }
-  const changes = ctx.docs.decode<Doc<"folderRuleRunChanges">>(
+  const changes = ctx.docs.all<Doc<"folderRuleRunChanges">>(
     folderRuleRunChanges,
     ctx.docs
-      .select(folderRuleRunChanges)
-      .where(eq(folderRuleRunChanges.runId, runId))
-      .orderBy(
-        asc(folderRuleRunChanges.creationTime),
-        asc(folderRuleRunChanges.id)
-      )
-      .limit(FOLDER_RULE_BATCH_SIZE)
-      .values()
+      .sql`WHERE run_id = ${runId} ORDER BY creation_time, id LIMIT ${FOLDER_RULE_BATCH_SIZE}`
   );
   for (const change of changes) {
     ctx.docs.delete(folderRuleRunChanges, change._id);
@@ -535,17 +518,10 @@ export const deleteFolderRuleRows = (
   ctx: WriteContext,
   folderId: string
 ): boolean => {
-  const applications = ctx.docs.decode<Doc<"folderRuleApplications">>(
+  const applications = ctx.docs.all<Doc<"folderRuleApplications">>(
     folderRuleApplications,
     ctx.docs
-      .select(folderRuleApplications)
-      .where(eq(folderRuleApplications.folderId, folderId))
-      .orderBy(
-        asc(folderRuleApplications.creationTime),
-        asc(folderRuleApplications.id)
-      )
-      .limit(FOLDER_RULE_CLEANUP_BATCH_SIZE)
-      .values()
+      .sql`WHERE folder_id = ${folderId} ORDER BY creation_time, id LIMIT ${FOLDER_RULE_CLEANUP_BATCH_SIZE}`
   );
   for (const row of applications) {
     ctx.docs.delete(folderRuleApplications, row._id);
@@ -553,31 +529,16 @@ export const deleteFolderRuleRows = (
   if (applications.length === FOLDER_RULE_CLEANUP_BATCH_SIZE) {
     return false;
   }
-  const runs = ctx.docs.decode<RunDoc>(
+  const runs = ctx.docs.all<RunDoc>(
     folderRuleRuns,
     ctx.docs
-      .select(folderRuleRuns)
-      .where(eq(folderRuleRuns.folderId, folderId))
-      .orderBy(
-        asc(folderRuleRuns.createdAt),
-        asc(folderRuleRuns.creationTime),
-        asc(folderRuleRuns.id)
-      )
-      .limit(FOLDER_RULE_CLEANUP_RUNS)
-      .values()
+      .sql`WHERE folder_id = ${folderId} ORDER BY created_at, creation_time, id LIMIT ${FOLDER_RULE_CLEANUP_RUNS}`
   );
   for (const run of runs) {
-    const changes = ctx.docs.decode<Doc<"folderRuleRunChanges">>(
+    const changes = ctx.docs.all<Doc<"folderRuleRunChanges">>(
       folderRuleRunChanges,
       ctx.docs
-        .select(folderRuleRunChanges)
-        .where(eq(folderRuleRunChanges.runId, run._id))
-        .orderBy(
-          asc(folderRuleRunChanges.creationTime),
-          asc(folderRuleRunChanges.id)
-        )
-        .limit(FOLDER_RULE_CLEANUP_BATCH_SIZE)
-        .values()
+        .sql`WHERE run_id = ${run._id} ORDER BY creation_time, id LIMIT ${FOLDER_RULE_CLEANUP_BATCH_SIZE}`
     );
     for (const change of changes) {
       ctx.docs.delete(folderRuleRunChanges, change._id);

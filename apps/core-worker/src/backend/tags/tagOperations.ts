@@ -12,10 +12,10 @@ import {
   tagExistsMessage,
   tagKey,
 } from "@teak/shared/tags";
-import { and, asc, eq, sql } from "drizzle-orm";
 import { patchCard } from "../cards/cardWrites";
 import { readLiveFolders } from "../folders/queries";
 import { cardSearchTags, cards, folders, tagOperations } from "../vault/schema";
+import { vaultRow, vaultRows } from "../vault/vaultSql";
 import { refuse, type WriteContext } from "../writes/context";
 import type { Fields } from "../writes/store";
 import { getTagOperation, type TagOperationSummary } from "./queries";
@@ -44,26 +44,20 @@ export interface StartTagOperationArgs {
   to?: string;
 }
 
-const tagRowsOf = (tag: string) => eq(cardSearchTags.tag, tag);
-
-const hasTagRow = (ctx: WriteContext, tag: string) =>
-  ctx.vault
-    .select({ id: cardSearchTags.id })
-    .from(cardSearchTags)
-    .where(tagRowsOf(tag))
-    .limit(1)
-    .get() !== undefined;
+const hasTagRow = (ctx: WriteContext, tag: string) => {
+  const { sql } = ctx.vault;
+  return (
+    vaultRow(
+      sql`SELECT id FROM card_search_tags WHERE tag = ${tag} LIMIT 1`
+    ) !== undefined
+  );
+};
 
 const runningOperation = (ctx: WriteContext): OperationDoc | null =>
-  ctx.docs.decode<OperationDoc>(
+  ctx.docs.first<OperationDoc>(
     tagOperations,
-    ctx.docs
-      .select(tagOperations)
-      .where(eq(tagOperations.status, "running"))
-      .orderBy(asc(tagOperations.creationTime))
-      .limit(1)
-      .values()
-  )[0] ?? null;
+    ctx.docs.sql`WHERE status = 'running' ORDER BY creation_time LIMIT 1`
+  );
 
 /**
  * `rewriteFolderTagRules`: points folders at the tag's new name, as a
@@ -167,12 +161,10 @@ export const startTagOperation = (
     throw refuse("TAG_EXISTS", tagExistsMessage(to));
   }
 
-  const total = ctx.vault
-    .select({ id: cardSearchTags.id })
-    .from(cardSearchTags)
-    .where(tagRowsOf(from))
-    .limit(TAG_OPERATION_COUNT_LIMIT)
-    .all().length;
+  const total = vaultRows(
+    ctx.vault
+      .sql`SELECT id FROM card_search_tags WHERE tag = ${from} LIMIT ${TAG_OPERATION_COUNT_LIMIT}`
+  ).length;
 
   const operationId = ctx.docs.insert(tagOperations, {
     kind: args.kind,
@@ -204,7 +196,6 @@ export const startTagOperation = (
 // `isDeleted` first, then `cardSavedAt`, then creation). The cursor is the last
 // row's place in that order, so rows that leave the tag as their cards change
 // don't shift it.
-const rowOrder = sql`(ifnull(${cardSearchTags.isDeleted}, -1), ${cardSearchTags.cardSavedAt}, ${cardSearchTags.creationTime})`;
 
 type Position = [number, number, number];
 
@@ -237,25 +228,14 @@ const tagRowsPage = (
   operation: OperationDoc
 ): { continueCursor?: string; isDone: boolean; page: TagDoc[] } => {
   const after = parseCursor(operation.cursor);
-  const rows = ctx.docs.decode<TagDoc>(
+  const { sql } = ctx.docs;
+  const rows = ctx.docs.all<TagDoc>(
     cardSearchTags,
-    ctx.docs
-      .select(cardSearchTags)
-      .where(
-        and(
-          tagRowsOf(operation.from),
-          after
-            ? sql`${rowOrder} > (${after[0]}, ${after[1]}, ${after[2]})`
-            : undefined
-        )
-      )
-      .orderBy(
-        sql`ifnull(${cardSearchTags.isDeleted}, -1)`,
-        asc(cardSearchTags.cardSavedAt),
-        asc(cardSearchTags.creationTime)
-      )
-      .limit(TAG_OPERATION_BATCH_SIZE + 1)
-      .values()
+    sql`WHERE tag = ${operation.from} ${
+      after
+        ? sql`AND (ifnull(is_deleted, -1), card_saved_at, creation_time) > (${after[0]}, ${after[1]}, ${after[2]})`
+        : sql``
+    } ORDER BY ifnull(is_deleted, -1), card_saved_at, creation_time LIMIT ${TAG_OPERATION_BATCH_SIZE + 1}`
   );
   const page = rows.slice(0, TAG_OPERATION_BATCH_SIZE);
   const last = page.at(-1);

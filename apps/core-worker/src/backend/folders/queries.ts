@@ -3,11 +3,10 @@ import {
   MAX_FOLDERS_PER_USER,
 } from "@teak/shared/folders";
 import type { Doc } from "@teak/shared/model";
-import { and, asc, count, eq, isNull } from "drizzle-orm";
 import { ReadError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
-import { documentFrom, documentsFrom } from "../reads/documents";
-import { folderCards, folderRuleRuns, folders } from "../vault/schema";
+import { folderRuleRuns, folders } from "../vault/schema";
+import { vaultDocumentById, vaultDocuments, vaultRow } from "../vault/vaultSql";
 
 // Folders and their rule runs.
 
@@ -39,11 +38,7 @@ const vaultDoc = <D>(
   ctx: VaultReader,
   table: typeof folders | typeof folderRuleRuns,
   id: string
-): D | null =>
-  documentFrom<D>(
-    table,
-    ctx.vault.select().from(table).where(eq(table.id, id)).limit(1).values()
-  );
+): D | null => vaultDocumentById<D>(ctx.vault, table, id);
 
 const folderRulesOf = (folder: FolderDoc): FolderRules => ({
   autoTags: folder.autoTags ?? [],
@@ -60,18 +55,14 @@ const folderRulesOf = (folder: FolderDoc): FolderRules => ({
  * A folder's cards out of Archive and Trash, counted from its rows
  * (`folder_cards_folder_deleted_archived_saved`).
  */
-const readFolderCardCount = (ctx: VaultReader, folderId: string): number =>
-  ctx.vault
-    .select({ n: count() })
-    .from(folderCards)
-    .where(
-      and(
-        eq(folderCards.folderId, folderId),
-        isNull(folderCards.isDeleted),
-        isNull(folderCards.isArchived)
-      )
-    )
-    .get()?.n ?? 0;
+const readFolderCardCount = (ctx: VaultReader, folderId: string): number => {
+  const { sql } = ctx.vault;
+  return (
+    vaultRow<{ n: number }>(
+      sql`SELECT count(*) AS n FROM folder_cards WHERE folder_id = ${folderId} AND is_deleted IS NULL AND is_archived IS NULL`
+    )?.n ?? 0
+  );
+};
 
 /** `loadFolderSummary`. */
 export const folderSummary = (
@@ -95,21 +86,14 @@ export const folderSummary = (
  * `readLiveFolders`: folders not being deleted, oldest first, one past the
  * limit at most.
  */
-export const readLiveFolders = (ctx: VaultReader): FolderDoc[] =>
-  documentsFrom<FolderDoc>(
+export const readLiveFolders = (ctx: VaultReader): FolderDoc[] => {
+  const { sql } = ctx.vault;
+  return vaultDocuments<FolderDoc>(
+    ctx.vault,
     folders,
-    ctx.vault
-      .select()
-      .from(folders)
-      .where(isNull(folders.deletingAt))
-      .orderBy(
-        asc(folders.createdAt),
-        asc(folders.creationTime),
-        asc(folders.id)
-      )
-      .limit(MAX_FOLDERS_PER_USER + 1)
-      .values()
+    sql`WHERE deleting_at IS NULL ORDER BY created_at, creation_time, id LIMIT ${MAX_FOLDERS_PER_USER + 1}`
   );
+};
 
 /** `listFoldersForUser`: by name, ignoring case and accents, then age. */
 export const listFolders = (ctx: VaultReader): FolderSummary[] =>
