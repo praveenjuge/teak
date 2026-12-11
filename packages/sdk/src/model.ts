@@ -730,6 +730,13 @@ export interface TeakClientOptions {
   retries?: number;
   timeoutMs?: number;
   tokenProvider: TokenProvider;
+  /**
+   * Promise client only: export each call's spans as OTLP/JSON traces to
+   * this URL, such as `https://teakvault.com/api/otlp/v1/traces`. Defaults
+   * to the `TEAK_OTLP_URL` environment variable; unset, nothing is sent.
+   * Spans keep only methods, statuses, hosts and `teak.*` names.
+   */
+  traceUrl?: string;
   userAgent?: string;
 }
 

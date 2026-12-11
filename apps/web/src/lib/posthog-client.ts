@@ -1,3 +1,5 @@
+import { Option } from "effect";
+import { readNow, removeNow, storedKey, Text, writeNow } from "@/lib/storage";
 import { buildPostHogOptions } from "./posthog-config";
 
 type PostHog = typeof import("posthog-js")["default"];
@@ -81,15 +83,7 @@ export const startPostHog = (
   });
 };
 
-const IDENTITY_KEY = "teak_posthog_identity";
-
-const readSentIdentity = (): string | null => {
-  try {
-    return localStorage.getItem(IDENTITY_KEY);
-  } catch {
-    return null;
-  }
-};
+const sentIdentity = storedKey("local", "teak_posthog_identity", Text);
 
 export const identifyPostHogUser = (
   userId: string,
@@ -98,14 +92,14 @@ export const identifyPostHogUser = (
   withPostHog((posthog) => {
     const identity = `${userId}|${email ?? ""}`;
     const sameUser = posthog.get_distinct_id() === userId;
-    if (sameUser && readSentIdentity() === identity) {
+    if (sameUser && Option.contains(readNow(sentIdentity), identity)) {
       return;
     }
     posthog.identify(userId, email ? { email } : undefined);
     if (!sameUser) {
       posthog.capture("signed_in");
     }
-    localStorage.setItem(IDENTITY_KEY, identity);
+    writeNow(sentIdentity, identity);
   });
 
 export const setPostHogPersonProperties = (
@@ -118,5 +112,5 @@ export const setPostHogPersonProperties = (
 export const resetPostHogUser = (): void =>
   withPostHog((posthog) => {
     posthog.reset();
-    localStorage.removeItem(IDENTITY_KEY);
+    removeNow(sentIdentity);
   });

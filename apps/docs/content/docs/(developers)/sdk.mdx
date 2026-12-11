@@ -80,7 +80,11 @@ const program = Effect.gen(function* () {
 );
 ```
 
-`makeTeakClient(options)` returns the same client without the service, and `waitForEffect` polls anything else.
+`makeTeakClient(options)` returns the same client without the service, and `waitForEffect` polls anything else. Sign-in is there as Effects too: `makeOAuthSession` (the session below, with `accessToken`, `signIn` and `signOut` as Effects), `authServer` for discovery, and `connectTokens`, `connectOwnerId` and `disconnectGrant`.
+
+## Tracing
+
+The Promise client can send each call's trace over OTLP/JSON: pass `traceUrl`, or set `TEAK_OTLP_URL` where the SDK runs in Node, Bun or Deno. Requests then carry a `traceparent` header, so Teak's own spans join the trace, and spans keep only methods, statuses, hosts and `teak.*` names, never URLs or what was saved. Teak's own endpoint is `https://teakvault.com/api/otlp/v1/traces`. From Effect, provide your own tracer instead.
 
 ## Token providers
 

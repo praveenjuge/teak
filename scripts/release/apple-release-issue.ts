@@ -115,7 +115,7 @@ export function sanitizeAscOutput(value: unknown) {
     .trim();
 }
 
-const listIssues = (version: string) =>
+export const listIssues = (version: string) =>
   ghJson(
     [
       "issue",
@@ -223,7 +223,7 @@ const reportFailure = Effect.fnUntraced(function* (values: Flags) {
   yield* Console.log(issue.url);
 });
 
-const reportStatus = Effect.fnUntraced(function* (values: Flags) {
+export const reportStatus = Effect.fnUntraced(function* (values: Flags) {
   const version = yield* attempt(() => required(values.version, "version"));
   yield* attempt(() => parseVersion(version));
   const workflowUrl = yield* attempt(() =>

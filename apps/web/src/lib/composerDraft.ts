@@ -1,3 +1,6 @@
+import { Option } from "effect";
+import { readNow, removeNow, storedKey, Text, writeNow } from "@/lib/storage";
+
 /**
  * The composer's unsaved note, kept in this browser per account so a reload
  * or a closed tab doesn't lose it. Storage can be missing or full (a private
@@ -7,47 +10,22 @@
 
 const KEY_PREFIX = "teak:composer-draft:";
 
-type DraftStorage = Pick<Storage, "getItem" | "removeItem" | "setItem">;
-
 export const composerDraftKey = (accountId: string) =>
   `${KEY_PREFIX}${accountId}`;
 
-const browserStorage = (): DraftStorage | null => {
-  try {
-    return typeof window === "undefined" ? null : window.localStorage;
-  } catch {
-    return null;
-  }
-};
+const draftOf = (accountId: string) =>
+  storedKey("local", composerDraftKey(accountId), Text);
 
-export function readComposerDraft(
-  accountId: string,
-  storage: DraftStorage | null = browserStorage()
-): string {
-  try {
-    return storage?.getItem(composerDraftKey(accountId)) ?? "";
-  } catch {
-    return "";
-  }
+export function readComposerDraft(accountId: string): string {
+  return Option.getOrElse(readNow(draftOf(accountId)), () => "");
 }
 
 /** Stores the draft, or clears it once it holds no text. True when kept. */
 export function storeComposerDraft(
   accountId: string,
-  content: string,
-  storage: DraftStorage | null = browserStorage()
+  content: string
 ): boolean {
-  if (!storage) {
-    return false;
-  }
-  try {
-    if (content.trim()) {
-      storage.setItem(composerDraftKey(accountId), content);
-    } else {
-      storage.removeItem(composerDraftKey(accountId));
-    }
-    return true;
-  } catch {
-    return false;
-  }
+  return content.trim()
+    ? writeNow(draftOf(accountId), content)
+    : removeNow(draftOf(accountId));
 }

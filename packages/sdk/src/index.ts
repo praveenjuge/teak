@@ -1,4 +1,6 @@
-import { Effect } from "effect";
+import { traceExport } from "@teak/api/tracing";
+import { Effect, Layer } from "effect";
+import { FetchHttpClient } from "effect/http";
 import { type CreateCardFromFileEffectInput, makeTeakClient } from "./client";
 import type { TeakApiError } from "./errors";
 import type {
@@ -106,16 +108,45 @@ const signalIn = (args: readonly unknown[]) => {
 };
 
 /**
+ * Where the Promise client exports its spans: `traceUrl`, else the
+ * `TEAK_OTLP_URL` environment variable where there is one. Off by default.
+ */
+const traceUrlFor = (options: TeakClientOptions): string | undefined =>
+  options.traceUrl ??
+  (globalThis as { process?: { env?: Record<string, string | undefined> } })
+    .process?.env?.TEAK_OTLP_URL;
+
+/**
+ * Runs each call with its spans exported (`traceExport`: exportable
+ * attributes only, and `/v1` calls carry `traceparent`), flushed when the
+ * call ends; without a URL, calls run as they are.
+ */
+const tracingFor = (options: TeakClientOptions) => {
+  const url = traceUrlFor(options);
+  if (!url) {
+    return <A, E>(effect: Effect.Effect<A, E>) => effect;
+  }
+  const layer = traceExport({
+    sampleRate: 1,
+    serviceName: "teak-sdk",
+    url,
+  }).pipe(Layer.provide(FetchHttpClient.layer));
+  return <A, E>(effect: Effect.Effect<A, E>) =>
+    effect.pipe(Effect.provide(layer));
+};
+
+/**
  * One Effect method as a Promise one: same arguments, and a `signal` in
  * its options cancels it. Its type names no Effect, so the Promise client's
  * declarations need no `effect` installed.
  */
-const promise =
+const promiseWith =
+  (traced: ReturnType<typeof tracingFor>) =>
   <Args extends unknown[], A>(
     method: (...args: Args) => Effect.Effect<A, TeakApiError>
   ) =>
   (...args: Args): Promise<A> =>
-    runTeak(method(...args), signalIn(args));
+    runTeak(traced(method(...args)), signalIn(args));
 
 /** A wait run for a Promise caller: its signal rejects with the signal's reason. */
 const waiting = <T>(
@@ -156,6 +187,8 @@ export const createTeakClient = (options: TeakClientOptions) => {
     tags,
     uploads,
   } = makeTeakClient(options);
+  const traced = tracingFor(options);
+  const promise = promiseWith(traced);
   const listCards = promise(cards.list);
   /**
    * Every page of a listing, first to last, following `nextCursor`. Stop
@@ -199,7 +232,7 @@ export const createTeakClient = (options: TeakClientOptions) => {
             }
           : rest;
         return runTeak(
-          cards.createFromFile(effectInput, requestOptions),
+          traced(cards.createFromFile(effectInput, requestOptions)),
           requestOptions?.signal
         );
       },
@@ -276,7 +309,7 @@ export const createTeakClient = (options: TeakClientOptions) => {
       latest: promise(exports.latest),
       /** Waits for a running export to finish; returns the latest export. */
       waitFor: (options: WaitOptions<LatestExport> = {}) =>
-        waiting(exports.waitFor(waitOptions(options)), options.signal),
+        waiting(traced(exports.waitFor(waitOptions(options))), options.signal),
       start: promise(exports.start),
     },
     folders: {
@@ -302,7 +335,7 @@ export const createTeakClient = (options: TeakClientOptions) => {
         waitFor: WaitOptions<FolderRuleRun> = {}
       ) =>
         waiting(
-          folders.waitForRuleRun(id, run, waitOptions(waitFor)),
+          traced(folders.waitForRuleRun(id, run, waitOptions(waitFor))),
           waitFor.signal
         ),
       /** Every folder, sorted by name. */
@@ -357,7 +390,10 @@ export const createTeakClient = (options: TeakClientOptions) => {
         operation: TagOperation,
         options: WaitOptions<TagOperation> = {}
       ) =>
-        waiting(tags.waitFor(operation, waitOptions(options)), options.signal),
+        waiting(
+          traced(tags.waitFor(operation, waitOptions(options))),
+          options.signal
+        ),
       /** Renames a tag on every card; it finishes in the background. */
       rename: promise(tags.rename),
     },

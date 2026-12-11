@@ -175,6 +175,7 @@ teak cards bulk update --file updates.json --dry-run
 | `--fields <names>` | With `--json`, keep only these keys, such as `--fields id,url,tags` (per card in a listing) |
 | `--api-key <key>` | An API key for this command, or `-` for standard input. Prefer `TEAK_API_KEY` or `-`: a flag stays in your shell history |
 | `--api-url <url>` | Another API, such as a self-hosted or development deployment (same as `TEAK_API_URL`) |
+| `--trace` | Send this command's trace to Teak and print its id on standard error, for a bug report. Spans keep only methods, statuses, hosts and Teak's own names, never what you saved or searched for; `TEAK_OTLP_URL` sends every command's trace to your own OTLP/JSON endpoint instead |
 | `-v, --version` | Print the version |
 
 ### Getting help

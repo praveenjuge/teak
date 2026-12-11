@@ -16,8 +16,10 @@ import {
 } from "node:http";
 import { homedir, platform } from "node:os";
 import path from "node:path";
+import { traceExport } from "@teak/api/tracing";
 import { isLocalDevelopmentHostname } from "@teak/shared/localHosts";
 import { Data, Duration, Effect, FileSystem, Layer, Result } from "effect";
+import { FetchHttpClient } from "effect/http";
 import {
   createOAuthSession,
   createTeakClient,
@@ -79,6 +81,8 @@ export interface GlobalOptions {
   apiUrl?: string;
   fields?: string[];
   json?: boolean;
+  /** Send this command's trace to Teak and print its id (`--trace`). */
+  trace?: boolean;
 }
 
 export interface ClientOptions extends GlobalOptions {
@@ -376,6 +380,50 @@ const clientOptions = (options: ClientOptions) => ({
 
 export const client = (options: ClientOptions): TeakClient =>
   createTeakClient(clientOptions(options));
+
+/**
+ * Where a command's spans go: `TEAK_OTLP_URL`, or with `--trace` the
+ * API's own OTLP proxy. Neither set, nothing is exported.
+ */
+export const traceUrl = (options: ClientOptions): string | undefined =>
+  process.env.TEAK_OTLP_URL ||
+  (options.trace ? `${apiBaseUrl(options)}/otlp/v1/traces` : undefined);
+
+/**
+ * Runs a command in a `teak <command>` span and, when tracing is on,
+ * exports every span of it (the SDK's `/v1` calls carry the trace on to
+ * the Core Worker) before the command ends. `--trace` prints the trace id
+ * on stderr. Only exportable attributes leave the device
+ * (`isExportableAttribute` in `@teak/api/tracing`).
+ */
+export const traced =
+  (command: string, options: ClientOptions) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> => {
+    const url = traceUrl(options);
+    if (!url) {
+      return effect;
+    }
+    return Effect.gen(function* () {
+      const span = yield* Effect.orDie(Effect.currentSpan);
+      return yield* effect.pipe(
+        Effect.ensuring(
+          options.trace ? stderr(`Trace: ${span.traceId}\n`) : Effect.void
+        )
+      );
+    }).pipe(
+      Effect.withSpan(`teak ${command}`, {
+        attributes: { "teak.command": command },
+      }),
+      Effect.provide(
+        traceExport({
+          sampleRate: 1,
+          serviceName: "teak-cli",
+          serviceVersion: VERSION,
+          url,
+        }).pipe(Layer.provide(FetchHttpClient.layer))
+      )
+    );
+  };
 
 /**
  * The SDK's Effect client for a command's options. Built when a command

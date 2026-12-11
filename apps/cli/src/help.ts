@@ -162,6 +162,10 @@ const ENVIRONMENT = [
     "TEAK_API_REQUEST_TIMEOUT_MS",
     "how long one request may take (default 10000)",
   ],
+  [
+    "TEAK_OTLP_URL",
+    "send each command's trace (OTLP/JSON) here; --trace uses Teak's own",
+  ],
   ["CI, CLAUDECODE, AI_AGENT…", "never prompt or open a browser"],
   [
     "TEAK_NO_UPDATE_CHECK",
