@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery } from "@/lib/appStore";
 import { accountQueries } from "@/lib/queries/account";
 
 /**

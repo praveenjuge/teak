@@ -1,9 +1,3 @@
-import {
-  type QueryClient,
-  skipToken,
-  useMutation,
-  useQuery,
-} from "@tanstack/react-query";
 import type { V1Result } from "@teak/api/operations";
 import { useTranslations } from "@teak/i18n/react";
 import {
@@ -15,6 +9,12 @@ import { useCallback, useMemo, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { v1Mutation } from "@/lib/appQueries";
 import { APP_QUERY_ROOT } from "@/lib/appQueryClient";
+import {
+  type AppStore,
+  skipToken,
+  useMutation,
+  useQuery,
+} from "@/lib/appStore";
 import { cardQueries } from "@/lib/queries/cards";
 import {
   type CardHighlight,
@@ -44,7 +44,7 @@ type HighlightList = V1Result<"listHighlights">;
 
 /** Changes every cached highlight list that holds the highlight. */
 const updateListsWith = (
-  client: QueryClient,
+  client: AppStore,
   highlightId: string,
   update: (list: CardHighlight[]) => CardHighlight[]
 ) => {

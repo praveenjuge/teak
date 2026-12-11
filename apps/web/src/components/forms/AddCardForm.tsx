@@ -1,4 +1,3 @@
-import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
 import {
@@ -15,6 +14,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "@/components/ui/toast";
 import { useUpgradeAction } from "@/hooks/useUpgradeAction";
 import { v1Mutation } from "@/lib/appQueries";
+import { useMutation } from "@/lib/appStore";
 import { NEW_NOTE_COMPOSER_ATTRIBUTE } from "@/lib/keyboardShortcuts";
 import { cn } from "@/lib/utils";
 import { isRefusedWith } from "@/lib/v1Errors";

@@ -1,4 +1,3 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { tagKey } from "@teak/shared/tags";
 import {
@@ -35,6 +34,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { v1Mutation } from "@/lib/appQueries";
+import { useMutation, useQuery } from "@/lib/appStore";
 import { LIBRARY_SEARCH_ATTRIBUTE } from "@/lib/keyboardShortcuts";
 import { tagQueries } from "@/lib/queries/tags";
 import { cn } from "@/lib/utils";

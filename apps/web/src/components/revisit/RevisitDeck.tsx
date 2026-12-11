@@ -1,4 +1,3 @@
-import { skipToken, useQuery } from "@tanstack/react-query";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -20,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/kbd";
 import { keyName } from "@/lib/appCommands";
+import { skipToken, useQuery } from "@/lib/appStore";
 import { isTypingTarget, REVISIT_KEYS } from "@/lib/keyboardShortcuts";
 import { cardQueries } from "@/lib/queries/cards";
 import {

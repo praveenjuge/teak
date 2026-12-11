@@ -1,11 +1,11 @@
+import type { V1Result } from "@teak/api/operations";
+import { SEARCH_DEFAULT_CARD_LIMIT } from "@teak/shared";
 import {
   type InfiniteData,
   type QueryKey,
   type SkipToken,
   skipToken,
-} from "@tanstack/react-query";
-import type { V1Result } from "@teak/api/operations";
-import { SEARCH_DEFAULT_CARD_LIMIT } from "@teak/shared";
+} from "@/lib/appStore";
 import { inputOf, v1Pages, v1Query, v1QueryOrNull } from "../appQueries";
 import type { ClientCard } from "../cardTypes";
 import {

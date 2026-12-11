@@ -1,4 +1,3 @@
-import { skipToken, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { parseSearchQuery } from "@teak/shared";
 import { captureEvent } from "@teak/shared/analytics";
@@ -22,6 +21,7 @@ import {
   useCardsSearchController,
 } from "@/hooks/useCardsSearchController";
 import { useVaultSetup } from "@/hooks/useVaultSetup";
+import { skipToken, useInfiniteQuery, useQuery } from "@/lib/appStore";
 import type { ClientCard } from "@/lib/cardTypes";
 import { clipFolderName } from "@/lib/clipFolderName";
 import { cardQueries, keepSamePage, libraryCards } from "@/lib/queries/cards";

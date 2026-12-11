@@ -1,7 +1,7 @@
-import { useMutation } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { v1Mutation } from "@/lib/appQueries";
 import { APP_QUERY_ROOT } from "@/lib/appQueryClient";
+import { useMutation } from "@/lib/appStore";
 import { semanticSearchText } from "../lib/cardsSearchState";
 
 // What it stores reaches the screen through the card search it ranks.

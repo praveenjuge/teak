@@ -1,10 +1,10 @@
-import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 import { combineSearchQueries, filterLocalCards } from "@teak/shared";
 import type { BulkCardAction } from "@teak/shared/bulkCardActions";
 import type { ColorHueBucket, VisualStyle } from "@teak/shared/constants";
 import { isHiddenTagList, normalizeTagList } from "@teak/shared/tags";
 import { extractUrlFromContent } from "@teak/shared/utils/linkDetection";
 import { urlKey } from "@teak/shared/utils/urlKey";
+import type { AppStore, InfiniteData } from "@/lib/appStore";
 import type { PageParam, V1Page } from "./appQueries";
 import { APP_QUERY_ROOT } from "./appQueryClient";
 import { findTag, tagsWithAdded, tagsWithout } from "./cardTags";
@@ -63,7 +63,7 @@ type CardPages = InfiniteData<V1Page<ClientCard>, PageParam>;
 
 const SEARCH = [APP_QUERY_ROOT, "listLibraryCards"] as const;
 
-const searchesIn = (client: QueryClient) =>
+const searchesIn = (client: AppStore) =>
   client
     .getQueriesData<CardPages>({ queryKey: SEARCH })
     .flatMap(([queryKey, data]) =>
@@ -80,7 +80,7 @@ const searchesIn = (client: QueryClient) =>
     );
 
 export function cachedCard(
-  client: QueryClient,
+  client: AppStore,
   cardId: string
 ): ClientCard | null {
   for (const { data } of searchesIn(client)) {
@@ -95,7 +95,7 @@ export function cachedCard(
 }
 
 export function updateCardInSearchQueries(
-  client: QueryClient,
+  client: AppStore,
   cardId: string,
   updater: (card: ClientCard) => ClientCard | null
 ) {
@@ -109,7 +109,7 @@ export function updateCardInSearchQueries(
 }
 
 export function updateCardsInSearchQueries(
-  client: QueryClient,
+  client: AppStore,
   cardIds: ReadonlySet<string>,
   updater: (card: ClientCard) => ClientCard | null
 ) {
@@ -136,7 +136,7 @@ export function updateCardsInSearchQueries(
 }
 
 function updateCardsInDetailQueries(
-  client: QueryClient,
+  client: AppStore,
   cardIds: ReadonlySet<string>,
   updater: (card: ClientCard) => ClientCard | null
 ) {
@@ -382,7 +382,7 @@ export function applyBulkActionToCard(
 }
 
 export function applyCardFieldUpdate(
-  client: QueryClient,
+  client: AppStore,
   update: CardFieldUpdate,
   now = Date.now()
 ) {
@@ -402,7 +402,7 @@ export interface BulkUpdate {
 }
 
 export function applyBulkUpdate(
-  client: QueryClient,
+  client: AppStore,
   { action, cardIds, folderId, fromFolderId, tags }: BulkUpdate,
   now = Date.now()
 ) {
@@ -420,10 +420,7 @@ export function applyBulkUpdate(
 const listsNewestFirst = (sort: LibraryQuery["sort"]) =>
   sort === undefined || sort === "newest";
 
-export function addCardToSearchQueries(
-  client: QueryClient,
-  newCard: ClientCard
-) {
+export function addCardToSearchQueries(client: AppStore, newCard: ClientCard) {
   // The grid reads pages; a new card belongs on the first page of a list
   // ordered newest first, not inside a ranked search.
   for (const { query, data, queryKey } of searchesIn(client)) {
@@ -450,10 +447,7 @@ const bareLinkKey = (content: string): string | undefined => {
 const linkKeyOf = (card: ClientCard) =>
   card.url ? (urlKey(card.url) ?? card.url) : undefined;
 
-function findSavedLink(
-  client: QueryClient,
-  key: string
-): ClientCard | undefined {
+function findSavedLink(client: AppStore, key: string): ClientCard | undefined {
   const matches = (card: ClientCard) =>
     card.type === "link" && !card.isDeleted && linkKeyOf(card) === key;
   for (const { data } of searchesIn(client)) {
@@ -488,7 +482,7 @@ const placeholderNote = (
 });
 
 export function addCaptureToSearchQueries(
-  client: QueryClient,
+  client: AppStore,
   capture: { content: string; id: string; now: number }
 ) {
   const { content, id, now } = capture;

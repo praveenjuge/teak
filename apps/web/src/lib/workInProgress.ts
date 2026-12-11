@@ -1,4 +1,4 @@
-import type { Query, QueryClient } from "@tanstack/react-query";
+import { type AppStore, hashKey, type Query } from "./appStore/store";
 
 // The statuses of a job still running: a tag operation, a folder rule run,
 // an import or export, a link check or paste.
@@ -58,26 +58,27 @@ export const holdsWorkInProgress = (value: unknown, depth = 0): boolean => {
 /**
  * When an answer that showed work in progress settles, everything else on
  * screen reads again too: the work may have changed it (vault setup adds the
- * first cards; a finished import adds many), and those queries had nothing
+ * first cards; a finished import adds many), and those reads had nothing
  * of their own to poll for.
  */
 export function refreshWhenWorkSettles(
-  client: QueryClient,
+  store: AppStore,
   isAppQuery: (query: Query) => boolean
 ) {
-  const working = new WeakMap<Query, boolean>();
+  const working = new Map<string, boolean>();
   let scheduled = false;
-  return client.getQueryCache().subscribe((event) => {
-    if (event.type !== "updated" || event.action.type !== "success") {
+  return store.subscribe((event) => {
+    if (event.type !== "success") {
       return;
     }
     const { query } = event;
     if (!isAppQuery(query)) {
       return;
     }
+    const hash = hashKey(query.queryKey);
     const now = holdsWorkInProgress(query.state.data);
-    const before = working.get(query) ?? false;
-    working.set(query, now);
+    const before = working.get(hash) ?? false;
+    working.set(hash, now);
     if (!before || now || scheduled) {
       return;
     }
@@ -85,9 +86,7 @@ export function refreshWhenWorkSettles(
     scheduled = true;
     queueMicrotask(() => {
       scheduled = false;
-      client
-        .invalidateQueries({ predicate: isAppQuery })
-        .catch(() => undefined);
+      store.invalidateQueries({ predicate: isAppQuery }).catch(() => undefined);
     });
   });
 }

@@ -1,4 +1,3 @@
-import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import {
   createTeakTranslator,
@@ -15,6 +14,7 @@ import { useLocaleSwitch } from "@/components/providers/LocaleProvider";
 import { toast } from "@/components/ui/toast";
 import { TOAST_IDS, UNDO_TOAST_DURATION_MS } from "@/constants/toast";
 import { v1Mutation } from "@/lib/appQueries";
+import { useMutation } from "@/lib/appStore";
 import { setPostHogPersonProperties } from "@/lib/posthog-client";
 
 const languageToastId = (count: number) => `${TOAST_IDS.language}-${count}`;

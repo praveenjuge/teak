@@ -1,5 +1,4 @@
 import { jest, mock } from "bun:test";
-import { hashKey, QueryClientProvider } from "@tanstack/react-query";
 import { PUBLIC_API_OPERATIONS } from "@teak/shared/publicApiContract";
 import type { ReactNode } from "react";
 
@@ -29,14 +28,10 @@ const realSetTimeout = globalThis.setTimeout.bind(globalThis);
  */
 export async function createAppTransport() {
   const realAppApi = await import("@/lib/appApi");
-  const { makeQueryClient } = await import("@/lib/appQueryClient");
-  // The app's own cache and policies, without retries.
-  const client = makeQueryClient();
-  const defaults = client.getDefaultOptions();
-  client.setDefaultOptions({
-    ...defaults,
-    queries: { ...defaults.queries, retry: false },
-  });
+  const { makeAppStore } = await import("@/lib/appQueryClient");
+  const { AppStoreProvider, hashKey } = await import("@/lib/appStore");
+  // The app's own store and policies, without retries.
+  const client = makeAppStore({ retry: false });
   const seeds = new Map<string, unknown>();
   // A reply is the server's answer from then on (see `reply`): the newest
   // that matches a read wins. An error only fails the reads waiting for it.
@@ -97,9 +92,7 @@ export async function createAppTransport() {
       }
     }
     // A plain query on screen takes the new answer. A page list only changes when it reads its pages again.
-    for (const query of client
-      .getQueryCache()
-      .findAll({ queryKey: ["app", path] })) {
+    for (const query of client.findAll({ queryKey: ["app", path] })) {
       const [, , args, pages] = query.queryKey as [
         string,
         string,
@@ -109,7 +102,7 @@ export async function createAppTransport() {
       if (
         pages ||
         result instanceof Error ||
-        query.state.data === undefined ||
+        query.query.state.data === undefined ||
         !match(args)
       ) {
         continue;
@@ -141,7 +134,7 @@ export async function createAppTransport() {
     requests,
     calls,
     Provider: ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      <AppStoreProvider store={client}>{children}</AppStoreProvider>
     ),
     onCall: (handler: typeof invoke) => {
       invoke = handler;

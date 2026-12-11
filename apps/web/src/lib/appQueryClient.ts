@@ -1,23 +1,18 @@
-import {
-  type Mutation,
-  MutationCache,
-  type Query,
-  QueryClient,
-  type QueryKey,
-} from "@tanstack/react-query";
+import { AppStore, type Query, type QueryKey } from "./appStore/store";
 import { refusalOf } from "./v1Errors";
 import { holdsWorkInProgress, refreshWhenWorkSettles } from "./workInProgress";
 
 /**
- * The cache every screen reads the app API through (`lib/appQueries.ts`
- * builds the options; `lib/queries/` names them per module). Every key
- * starts with `APP_QUERY_ROOT`.
+ * The store every screen reads the app API through (`lib/appStore/`, on
+ * Effect Atoms; `lib/appQueries.ts` builds the options; `lib/queries/`
+ * names them per module), and its policies. Every key starts with
+ * `APP_QUERY_ROOT`.
  */
 export const APP_QUERY_ROOT = "app";
 
 /**
- * What a mutation changes on screen, read by the one `MutationCache`
- * handler below once it settles:
+ * What a write changes on screen, read by the store's one listener below
+ * once it settles:
  * - `"all"` (the default): every query on screen reads again, and reads
  *   that raced it can't overwrite its optimistic update.
  * - `"none"`: nothing reads again (a signed link, an upload's parts).
@@ -25,18 +20,13 @@ export const APP_QUERY_ROOT = "app";
  */
 export type Invalidates = "all" | "none" | readonly QueryKey[];
 
-declare module "@tanstack/react-query" {
-  interface Register {
-    mutationMeta: { invalidates?: Invalidates };
-  }
+/** What a write tells the store: what it changes on screen. */
+export interface WriteMeta {
+  invalidates?: Invalidates;
 }
 
-const invalidatesOf = (mutation: Mutation<unknown, unknown, unknown>) =>
-  mutation.meta?.invalidates ?? "all";
-
-/** A mutation that changes what screens show. */
-export const isWrite = (mutation: Mutation<unknown, unknown, unknown>) =>
-  invalidatesOf(mutation) === "all";
+const invalidatesOf = (meta: unknown): Invalidates =>
+  (meta as WriteMeta | undefined)?.invalidates ?? "all";
 
 /** How often a query showing work still running reads again. */
 export const PROCESSING_POLL_MS = 2500;
@@ -66,13 +56,10 @@ const pollWhileWorking = (query: Query) =>
     : false;
 
 const shouldRetry = (failures: number, error: unknown) =>
-  refusalOf(error) === undefined && failures < 2;
+  refusalOf(error) === undefined && failures <= 2;
 
-const refreshAfter = (
-  client: QueryClient,
-  mutation: Mutation<unknown, unknown, unknown>
-) => {
-  const invalidates = invalidatesOf(mutation);
+const refreshAfter = (store: AppStore, meta: unknown) => {
+  const invalidates = invalidatesOf(meta);
   if (invalidates === "none") {
     return;
   }
@@ -80,69 +67,62 @@ const refreshAfter = (
     writeEpoch += 1;
     writesRunning -= 1;
     writeEndedAt = Date.now();
-    // Every query on screen reads again; the rest when next shown.
-    client
+    // Every read on screen reads again; the rest when next shown.
+    store
       .invalidateQueries({ queryKey: [APP_QUERY_ROOT] })
       .catch(() => undefined);
     return;
   }
   for (const queryKey of invalidates) {
-    client.invalidateQueries({ queryKey }).catch(() => undefined);
+    store.invalidateQueries({ queryKey }).catch(() => undefined);
   }
 };
 
-export const makeQueryClient = () => {
-  const mutationCache = new MutationCache({
-    onMutate: (_variables, mutation) => {
-      if (isWrite(mutation)) {
+/** The app's store with its policies, for one page (or one server render). */
+export const makeAppStore = (policies: { retry?: false } = {}): AppStore => {
+  const store = new AppStore({
+    // A screen that comes back within five minutes shows what it had while
+    // it reads again.
+    gcTimeMs: 5 * 60_000,
+    refetchInterval: pollWhileWorking,
+    // A server render doesn't wait for retries: the browser reads again.
+    retry:
+      policies.retry === false || typeof window === "undefined"
+        ? () => false
+        : shouldRetry,
+  });
+  store.subscribe((event) => {
+    if (event.type === "mutationStarted") {
+      if (invalidatesOf(event.meta) === "all") {
         writeEpoch += 1;
         writesRunning += 1;
       }
-    },
-    // Failed or not, what's on screen reads again: a failed write may have
-    // changed part of it, and its optimistic update was rolled back.
-    onSettled: (_data, _error, _variables, _result, mutation) =>
-      refreshAfter(client, mutation),
+    } else if (event.type === "mutationSettled") {
+      // Failed or not, what's on screen reads again: a failed write may
+      // have changed part of it, and its optimistic update was rolled back.
+      refreshAfter(store, event.meta);
+    }
   });
-  const client: QueryClient = new QueryClient({
-    mutationCache,
-    defaultOptions: {
-      queries: {
-        // Nothing is pushed: a screen reads again whenever it mounts or the
-        // window regains focus, so a card saved elsewhere (the extension,
-        // the API) shows on the way back.
-        staleTime: 0,
-        refetchOnWindowFocus: true,
-        refetchInterval: pollWhileWorking,
-        retry: shouldRetry,
-        // A failed read throws to the screen's error boundary only when
-        // there is nothing to show; otherwise the last answer stays.
-        throwOnError: (_error, query) => query.state.data === undefined,
-      },
-      // A write fails at once when offline, as a plain request would,
-      // instead of waiting unseen for the network.
-      mutations: { retry: false, networkMode: "always" },
-    },
-  });
-  return client;
+  return store;
 };
 
-let browserClient: QueryClient | undefined;
+let browserStore: AppStore | undefined;
 
 /**
- * The browser keeps one cache for the page's life. The server makes one per
+ * The browser keeps one store for the page's life. The server makes one per
  * render, so one person's answers never reach another's page.
  */
-export const getQueryClient = (): QueryClient => {
+export const getAppStore = (): AppStore => {
   if (typeof window === "undefined") {
-    return makeQueryClient();
+    return makeAppStore();
   }
-  if (!browserClient) {
-    browserClient = makeQueryClient();
+  if (!browserStore) {
+    browserStore = makeAppStore();
+    browserStore.watchWindowFocus();
     refreshWhenWorkSettles(
-      browserClient,
+      browserStore,
       (query) => query.queryKey[0] === APP_QUERY_ROOT
     );
   }
-  return browserClient;
+  return browserStore;
 };

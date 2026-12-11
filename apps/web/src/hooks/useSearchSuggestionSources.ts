@@ -1,6 +1,6 @@
-import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { v1Mutation } from "@/lib/appQueries";
+import { skipToken, useMutation, useQuery } from "@/lib/appStore";
 import { cardQueries } from "@/lib/queries/cards";
 import { folderQueries } from "@/lib/queries/folders";
 import { tagQueries } from "@/lib/queries/tags";

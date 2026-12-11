@@ -1,7 +1,7 @@
-import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { v1Mutation } from "@/lib/appQueries";
+import { useMutation } from "@/lib/appStore";
 import type { DeviceSession } from "../lib/securitySessions";
 
 // Actions do not subscribe: pages stay local, and a response for a

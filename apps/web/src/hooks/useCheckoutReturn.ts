@@ -1,10 +1,10 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useTranslations } from "@teak/i18n/react";
 import { CHECKOUT_DONE_PARAM } from "@teak/shared/polarPlans";
 import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
 import { useEffect } from "react";
 import { toast } from "@/components/ui/toast";
+import { useAppStore } from "@/lib/appStore";
 import { accountQueries } from "@/lib/queries/account";
 
 /** How often Plan reads the account again while it waits for Pro. */
@@ -22,7 +22,7 @@ const CURRENT_USER_KEY = accountQueries.me().queryKey;
  */
 export function useCheckoutReturn(hasPremium: boolean | undefined): boolean {
   const t = useTranslations("app.settings");
-  const client = useQueryClient();
+  const client = useAppStore();
   const navigate = useNavigate();
   const returned = useLocation({
     select: (location) =>

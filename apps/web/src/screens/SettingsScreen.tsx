@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
 import { useEffect } from "react";
@@ -14,6 +13,7 @@ import {
 import { useSettings } from "@/components/settings/SettingsProvider";
 import { useBillingEnabled } from "@/hooks/useBillingEnabled";
 import { useCheckoutReturn } from "@/hooks/useCheckoutReturn";
+import { useQuery } from "@/lib/appStore";
 import { accountQueries } from "@/lib/queries/account";
 
 export function SettingsPage() {

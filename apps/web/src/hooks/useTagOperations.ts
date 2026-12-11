@@ -1,9 +1,9 @@
-import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import type { TagOperationKind } from "@teak/shared/tags";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { v1Mutation } from "@/lib/appQueries";
+import { skipToken, useMutation, useQuery } from "@/lib/appStore";
 import { tagQueries } from "@/lib/queries/tags";
 import { appErrorData } from "../lib/serverErrors";
 import {

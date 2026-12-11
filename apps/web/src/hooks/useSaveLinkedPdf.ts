@@ -1,4 +1,3 @@
-import { useMutation } from "@tanstack/react-query";
 import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
@@ -6,6 +5,7 @@ import { useCallback, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { useUpgradeAction } from "@/hooks/useUpgradeAction";
 import { v1Mutation } from "@/lib/appQueries";
+import { useMutation } from "@/lib/appStore";
 import { isCardLimitError } from "@/lib/cardErrors";
 import { type ErrorsTranslator, translateErrorKey } from "@/lib/serverErrors";
 import { refusalOf } from "@/lib/v1Errors";

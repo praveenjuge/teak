@@ -1,9 +1,9 @@
-import { skipToken, useQuery } from "@tanstack/react-query";
 import { captureEvent } from "@teak/shared/analytics";
 import { useCallback, useEffect, useRef } from "react";
 import { useAppAuth } from "@/components/providers/AppDataProvider";
 import { useCopyCard } from "@/hooks/useCardClipboard";
 import { useCardHighlights } from "@/hooks/useCardHighlights";
+import { skipToken, useQuery } from "@/lib/appStore";
 import type { ClientCard } from "@/lib/cardTypes";
 import { cardQueries } from "@/lib/queries/cards";
 import {

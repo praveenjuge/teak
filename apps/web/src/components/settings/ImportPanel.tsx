@@ -1,4 +1,3 @@
-import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import type { V1Result } from "@teak/api/operations";
 import type { englishMessages, TeakTranslator } from "@teak/i18n";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
@@ -32,6 +31,7 @@ import {
 } from "vadivam-react";
 import { toast } from "@/components/ui/toast";
 import { v1Mutation } from "@/lib/appQueries";
+import { skipToken, useMutation, useQuery } from "@/lib/appStore";
 import { dataQueries } from "@/lib/queries/data";
 import { isAbortError } from "@/lib/upload/pipeline";
 import { useHydratedNow } from "../../hooks/useHydratedNow";

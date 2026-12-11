@@ -1,4 +1,3 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
 import type { V1Result } from "@teak/api/operations";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
@@ -15,6 +14,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Wordmark } from "@/components/Wordmark";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { v1Mutation } from "@/lib/appQueries";
+import { useMutation, useQuery } from "@/lib/appStore";
 import { cardQueries } from "@/lib/queries/cards";
 import { cn } from "@/lib/utils";
 

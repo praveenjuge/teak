@@ -1,4 +1,3 @@
-import { skipToken, useQuery } from "@tanstack/react-query";
 import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
 import { parseSearchQuery } from "@teak/shared";
@@ -21,6 +20,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useUndoFolderRuleRun } from "@/hooks/useFolderMutations";
 import { useServerErrors } from "@/hooks/useServerErrors";
 import { useSingleFlight } from "@/hooks/useSingleFlight";
+import { skipToken, useQuery } from "@/lib/appStore";
 import type { FolderSummary } from "@/lib/folders";
 import { isImeComposing } from "@/lib/keyboardShortcuts";
 import { folderQueries } from "@/lib/queries/folders";

@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
 import { LinkPreview } from "@/components/card-previews";
+import { useQuery } from "@/lib/appStore";
 import { cardQueries } from "@/lib/queries/cards";
 
 export function CheckedLinkPreview(

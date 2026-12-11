@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { type CardPinSource, captureEvent } from "@teak/shared/analytics";
 import type { BulkCardAction } from "@teak/shared/bulkCardActions";
@@ -7,6 +6,7 @@ import { doneActionLabel } from "@teak/shared/linkCategories";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { toast } from "@/components/ui/toast";
+import { useAppStore } from "@/lib/appStore";
 import { UNDO_TOAST_DURATION_MS } from "../constants/toast";
 import {
   allFavorited,
@@ -77,7 +77,7 @@ const nextToastId = () => {
  * the analytics event the action has.
  */
 export function useCardActions() {
-  const client = useQueryClient();
+  const client = useAppStore();
   const bulkUpdate = useBulkUpdateCards();
   const updateCardField = useUpdateCardField();
   const permanentDeleteCard = usePermanentDeleteCard();

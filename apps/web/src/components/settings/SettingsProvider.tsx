@@ -1,4 +1,3 @@
-import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
@@ -27,6 +26,7 @@ import {
   LEAVE_AFTER_DELETION_URL,
 } from "@/lib/accountDeletion";
 import { v1Mutation } from "@/lib/appQueries";
+import { skipToken, useMutation, useQuery } from "@/lib/appStore";
 import { reserveCheckoutTab } from "@/lib/checkout-tab";
 import { accountQueries } from "@/lib/queries/account";
 import {

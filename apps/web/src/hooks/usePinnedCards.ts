@@ -1,9 +1,9 @@
-import { skipToken, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
 import { captureClientException } from "@teak/shared/clientTelemetry";
 import { useCallback } from "react";
 import { toast } from "@/components/ui/toast";
+import { skipToken, useQuery } from "@/lib/appStore";
 import type { ClientCard } from "@/lib/cardTypes";
 import { cardQueries } from "@/lib/queries/cards";
 import type { LibraryView } from "../lib/libraryViews";

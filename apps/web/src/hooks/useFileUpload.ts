@@ -1,7 +1,7 @@
-import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { useMemo } from "react";
 import { v1Mutation } from "@/lib/appQueries";
+import { useMutation } from "@/lib/appStore";
 import { refusalOf } from "@/lib/v1Errors";
 import {
   type FinalizeUploadedCardArgs,

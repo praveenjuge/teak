@@ -1,8 +1,8 @@
-import { skipToken, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { UNDO_TOAST_DURATION_MS } from "@/constants/toast";
+import { skipToken, useQuery } from "@/lib/appStore";
 import { clipFolderName } from "@/lib/clipFolderName";
 import { folderQueries } from "@/lib/queries/folders";
 import { useUndoFolderRuleRun } from "./useFolderMutations";

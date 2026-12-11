@@ -1,16 +1,16 @@
-import {
-  type InfiniteData,
-  type QueryClient,
-  skipToken,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
 import { useIntlLocale, useTranslations, useUiLocale } from "@teak/i18n/react";
 import { useCallback, useMemo } from "react";
 import type { RemovableSearchChip } from "@/components/search/NoSearchResults";
 import { describeKeywordChip } from "@/components/search/searchSuggestions";
 import type { V1Page } from "@/lib/appQueries";
 import { APP_QUERY_ROOT } from "@/lib/appQueryClient";
+import {
+  type AppStore,
+  type InfiniteData,
+  skipToken,
+  useAppStore,
+  useQuery,
+} from "@/lib/appStore";
 import type { ClientCard } from "@/lib/cardTypes";
 import { tagQueries } from "@/lib/queries/tags";
 import {
@@ -66,7 +66,7 @@ export const searchNoteText = (
 };
 
 // The cards earlier library reads answered with, still in the cache.
-const seenCards = (client: QueryClient): ClientCard[] =>
+const seenCards = (client: AppStore): ClientCard[] =>
   client
     .getQueriesData<InfiniteData<V1Page<ClientCard>>>({
       queryKey: [APP_QUERY_ROOT, "listLibraryCards"],
@@ -110,7 +110,7 @@ export function useNoResultsHelp({
     tagFilter,
     timeFilter,
   } = controller;
-  const queryClient = useQueryClient();
+  const queryClient = useAppStore();
   const wantsSuggestion = foundNothing && searchTerms !== "";
   const tagSummary = useQuery(
     tagQueries.summary(wantsSuggestion ? {} : skipToken)

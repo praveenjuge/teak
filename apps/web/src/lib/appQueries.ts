@@ -1,24 +1,24 @@
-import {
-  hashKey,
-  type InfiniteData,
-  infiniteQueryOptions,
-  mutationOptions,
-  type QueryClient,
-  type QueryKey,
-  queryOptions,
-  type SkipToken,
-  skipToken,
-} from "@tanstack/react-query";
 import type { V1Input, V1QueryParams, V1Result } from "@teak/api/operations";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { Schema } from "effect";
 import { callV1 } from "./appApi";
 import { APP_QUERY_ROOT, type Invalidates, writeState } from "./appQueryClient";
+import {
+  type AppStore,
+  hashKey,
+  type InfiniteData,
+  infiniteQueryOptions,
+  mutationOptions,
+  type QueryKey,
+  queryOptions,
+  type SkipToken,
+  skipToken,
+} from "./appStore/store";
 import { refusalOf, type V1Refusal } from "./v1Errors";
 
 /**
- * Query and mutation options over the public API (`lib/appApi.ts`), for
- * TanStack Query's own hooks. `lib/queries/` names a factory for each read;
+ * Read and write options over the public API (`lib/appApi.ts`), for the
+ * app store's hooks (`lib/appStore/`, on Effect Atoms). `lib/queries/` names a factory for each read;
  * this module is the one place that knows the transport, so swapping it
  * changes nothing on a screen.
  *
@@ -86,7 +86,7 @@ export const fetchKey = (
  * optimistic update. Without it, the read finishes and fills the cache.
  */
 async function readKey(
-  client: QueryClient,
+  client: AppStore,
   queryKey: QueryKey,
   pageParam: unknown,
   load: () => Promise<unknown> = () => fetchKey(queryKey, pageParam)
@@ -129,7 +129,7 @@ export const WRITES_SCOPE = { id: "app-writes" };
 
 /** What a write predicts it will change, applied to the cache at once. */
 export type OptimisticUpdate<Variables> = (
-  client: QueryClient,
+  client: AppStore,
   args: Variables
 ) => void;
 
@@ -138,7 +138,7 @@ export type OptimisticUpdate<Variables> = (
  * changed goes back, unless something changed it since (another write's
  * update or a fresh answer), which the refresh after the write corrects.
  */
-const applyOptimistically = (client: QueryClient, update: () => void) => {
+const applyOptimistically = (client: AppStore, update: () => void) => {
   const root = { queryKey: [APP_QUERY_ROOT] };
   const before = new Map(
     client.getQueriesData(root).map(([key, data]) => [hashKey(key), data])
@@ -285,7 +285,7 @@ export const v1Write = <Variables, Result>(
     optimistic?: OptimisticUpdate<Variables>;
   } = {}
 ) =>
-  mutationOptions<Result, Error, Variables, (() => void) | undefined>({
+  mutationOptions<Result, Variables, (() => void) | undefined>({
     mutationKey: [APP_QUERY_ROOT, name],
     mutationFn: send,
     scope: WRITES_SCOPE,
@@ -317,7 +317,7 @@ export const v1Mutation = <Id extends PublicApiOperationId>(
     ordered?: boolean;
   } = {}
 ) =>
-  mutationOptions<V1Result<Id>, Error, V1Input<Id>, (() => void) | undefined>({
+  mutationOptions<V1Result<Id>, V1Input<Id>, (() => void) | undefined>({
     mutationKey: [APP_QUERY_ROOT, operationId],
     mutationFn: (input) =>
       ordered ? sendV1Write(operationId, input) : callV1(operationId, input),

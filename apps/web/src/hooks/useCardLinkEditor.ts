@@ -1,7 +1,7 @@
-import { skipToken, useQuery } from "@tanstack/react-query";
 import { parseCardLinkIds } from "@teak/shared/cardLinks";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { callV1 } from "@/lib/appApi";
+import { skipToken, useQuery } from "@/lib/appStore";
 import { cardQueries } from "@/lib/queries/cards";
 import type {
   CardLinkOptions,

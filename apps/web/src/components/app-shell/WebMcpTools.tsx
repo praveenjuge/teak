@@ -1,9 +1,9 @@
-import { useMutation } from "@tanstack/react-query";
 import type { PublicApiOperationCall } from "@teak/shared/publicApiContract";
 import { useEffect } from "react";
 import { useBulkUpdateCards } from "@/hooks/useCardMutations";
 import { callV1 } from "@/lib/appApi";
 import { sendV1Write, v1Write } from "@/lib/appQueries";
+import { useMutation } from "@/lib/appStore";
 import { getModelContext } from "@/lib/webmcpContext";
 
 /** A catalog tool's call as `callV1` takes it; it sends no extra headers. */

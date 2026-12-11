@@ -1,4 +1,3 @@
-import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
 import { captureClientException } from "@teak/shared/clientTelemetry";
@@ -6,6 +5,7 @@ import { normalizeErrorClass } from "@teak/shared/telemetry";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { v1Mutation } from "@/lib/appQueries";
+import { skipToken, useMutation, useQuery } from "@/lib/appStore";
 import { accountQueries } from "@/lib/queries/account";
 import { dataQueries } from "@/lib/queries/data";
 import { TOAST_IDS } from "../constants/toast";

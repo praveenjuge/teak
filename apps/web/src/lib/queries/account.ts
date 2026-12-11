@@ -1,5 +1,5 @@
-import { type SkipToken, skipToken } from "@tanstack/react-query";
 import type { V1Result } from "@teak/api/operations";
+import { type SkipToken, skipToken } from "@/lib/appStore";
 import { v1Pages, v1Query, v1QueryOrNull } from "../appQueries";
 import type { V1Refusal } from "../v1Errors";
 

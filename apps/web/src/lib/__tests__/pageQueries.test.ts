@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { setWorkerTransport } from "../appApi";
-import { makeQueryClient } from "../appQueryClient";
+import { makeAppStore } from "../appQueryClient";
 import { FIRST_LOAD_BUDGET_MS, loadPageQueries } from "../pageQueries";
 import { accountQueries } from "../queries/account";
 
@@ -33,10 +33,10 @@ test("a read that answers after the server's budget never reaches the page's cac
       });
     },
   });
-  const queryClient = makeQueryClient();
+  const queryClient = makeAppStore();
 
   await loadPageQueries({
-    context: { queryClient },
+    context: { store: queryClient },
     location: { pathname: "/settings/integrations", searchStr: "" },
   });
   // Long enough for the late answer to have come back.

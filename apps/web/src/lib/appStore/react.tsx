@@ -1,0 +1,327 @@
+import { useAtomValue } from "@effect/atom-react";
+import { RegistryContext } from "@effect/atom-react/RegistryContext";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { replaceEqualDeep } from "./replaceEqualDeep";
+import {
+  type AppStore,
+  dataOf,
+  errorOf,
+  type InfiniteData,
+  type InfiniteQueryOptions,
+  type MutationContext,
+  type MutationOptions,
+  type Query,
+  type QueryKey,
+  type QueryOptions,
+  skipToken,
+} from "./store";
+
+/**
+ * Screens read the app's data store (`store.ts`) through these hooks. Each
+ * read's state is an Atom, read with `@effect/atom-react`'s `useAtomValue`
+ * from the store's registry, so a screen re-renders only when what it reads
+ * changes. Their options and answers keep the shape screens already use:
+ * `data`, `status`, `error`, pages and `mutateAsync`.
+ */
+
+const AppStoreContext = createContext<AppStore | null>(null);
+
+/** Gives the screens below `store`, and its Atom registry. */
+export function AppStoreProvider({
+  children,
+  store,
+}: {
+  children: ReactNode;
+  store: AppStore;
+}) {
+  return (
+    <AppStoreContext.Provider value={store}>
+      <RegistryContext.Provider value={store.registry}>
+        {children}
+      </RegistryContext.Provider>
+    </AppStoreContext.Provider>
+  );
+}
+
+/** The app's data store. */
+export function useAppStore(): AppStore {
+  const store = useContext(AppStoreContext);
+  if (!store) {
+    throw new Error("useAppStore needs an AppStoreProvider above it");
+  }
+  return store;
+}
+
+type ThrowOnError = boolean | ((error: unknown, query: Query) => boolean);
+
+// A failed read throws to the screen's error boundary only when there is
+// nothing to show; otherwise the last answer stays.
+const throwsWhenEmpty: ThrowOnError = (_error, query) =>
+  query.state.data === undefined;
+
+type Placeholder<Data> = (
+  previous: Data | undefined,
+  previousQuery: { queryKey: QueryKey } | undefined
+) => Data | undefined;
+
+interface ReadOptions<Data, Selected> {
+  placeholderData?: Placeholder<Data>;
+  select?: (data: Data) => Selected;
+  throwOnError?: ThrowOnError;
+}
+
+export interface QueryResult<Selected> {
+  data: Selected | undefined;
+  error: Error | null;
+  isFetching: boolean;
+  isLoading: boolean;
+  isPending: boolean;
+  isPlaceholderData: boolean;
+  isSuccess: boolean;
+  status: "error" | "pending" | "success";
+}
+
+export interface InfiniteQueryResult<Selected> extends QueryResult<Selected> {
+  fetchNextPage: () => Promise<void>;
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+}
+
+/** Reads one entry: its state, the screen counted as showing it. */
+function useEntry<Data, Selected>(
+  options: (QueryOptions<Data> | InfiniteQueryOptions<unknown, unknown>) &
+    ReadOptions<Data, Selected>
+) {
+  const store = useAppStore();
+  const skipped = options.queryFn === skipToken;
+  const entry = store.entry(options.queryKey, options as never);
+  const state = useAtomValue(entry.atom);
+
+  useEffect(
+    () => (skipped ? undefined : store.observe(entry)),
+    [store, entry, skipped]
+  );
+
+  const raw = dataOf(state.result) as Data | undefined;
+  // The last answer this screen showed, for `placeholderData`.
+  const last = useRef<{ data: Data; queryKey: QueryKey } | undefined>(
+    undefined
+  );
+  useEffect(() => {
+    if (raw !== undefined) {
+      last.current = { data: raw, queryKey: options.queryKey };
+    }
+  });
+
+  const pending = AsyncResult.isInitial(state.result);
+  const placeholder =
+    pending && options.placeholderData
+      ? options.placeholderData(last.current?.data, last.current)
+      : undefined;
+  const shown = raw === undefined ? placeholder : raw;
+
+  const { select } = options;
+  const selectedRef = useRef<Selected | undefined>(undefined);
+  const selected = useMemo(() => {
+    if (shown === undefined) {
+      return;
+    }
+    const next = select ? select(shown) : (shown as unknown as Selected);
+    return replaceEqualDeep(selectedRef.current, next);
+  }, [shown, select]);
+  useEffect(() => {
+    selectedRef.current = selected;
+  });
+
+  const fetching = AsyncResult.isWaiting(state.result);
+  const failed = AsyncResult.isFailure(state.result);
+  const error = errorOf(state.result);
+  const isPlaceholderData = raw === undefined && placeholder !== undefined;
+  let status: QueryResult<Selected>["status"] = "pending";
+  if (failed) {
+    status = "error";
+  } else if (!pending || isPlaceholderData) {
+    status = "success";
+  }
+
+  const throwOnError = options.throwOnError ?? throwsWhenEmpty;
+  if (failed && !fetching) {
+    const query: Query = {
+      queryKey: options.queryKey,
+      state: { data: raw, error, status: "error" },
+    };
+    if (
+      typeof throwOnError === "function"
+        ? throwOnError(error, query)
+        : throwOnError
+    ) {
+      throw error;
+    }
+  }
+
+  const result: QueryResult<Selected> = {
+    data: selected,
+    error: error as Error | null,
+    isFetching: fetching,
+    isLoading: status === "pending" && fetching,
+    isPending: status === "pending",
+    isPlaceholderData,
+    isSuccess: status === "success",
+    status,
+  };
+  return { entry, result, state, store };
+}
+
+/** One read, re-rendering as its answer changes. */
+export function useQuery<Data, Selected = Data>(
+  options: QueryOptions<Data> & ReadOptions<Data, Selected>
+): QueryResult<Selected> {
+  return useEntry(options).result;
+}
+
+/** A read answered a page at a time. */
+export function useInfiniteQuery<
+  Page,
+  Param,
+  Selected = InfiniteData<Page, Param>,
+>(
+  options: InfiniteQueryOptions<Page, Param> &
+    ReadOptions<InfiniteData<Page, Param>, Selected>
+): InfiniteQueryResult<Selected> {
+  const { entry, result, state, store } = useEntry(
+    options as unknown as InfiniteQueryOptions<unknown, unknown> &
+      ReadOptions<InfiniteData<Page, Param>, Selected>
+  );
+  const fetchNextPage = useCallback(
+    () => store.fetchNextPage(entry).catch(() => undefined),
+    [store, entry]
+  );
+  return {
+    ...result,
+    fetchNextPage,
+    hasNextPage: !result.isPlaceholderData && store.hasNextPage(entry),
+    isFetchingNextPage: state.fetchingNextPage,
+  };
+}
+
+/** Runs one write through `store`, its hooks around it. */
+export async function runMutation<Result, Variables, OnMutate>(
+  store: AppStore,
+  options: MutationOptions<Result, Variables, OnMutate>,
+  variables: Variables
+): Promise<Result> {
+  const context: MutationContext = { client: store };
+  store.mutationStarted(options.meta);
+  let onMutateResult: OnMutate | undefined;
+  try {
+    onMutateResult = await options.onMutate?.(variables, context);
+    const data = await store.inScope(options.scope?.id, () =>
+      options.mutationFn(variables, context)
+    );
+    await options.onSuccess?.(data, variables, onMutateResult, context);
+    store.mutationSettled(options.meta);
+    await options.onSettled?.(data, null, variables, onMutateResult, context);
+    return data;
+  } catch (error) {
+    await options.onError?.(error, variables, onMutateResult, context);
+    store.mutationSettled(options.meta);
+    await options.onSettled?.(
+      undefined,
+      error,
+      variables,
+      onMutateResult,
+      context
+    );
+    throw error;
+  }
+}
+
+interface MutationState<Result, Variables> {
+  data: Result | undefined;
+  error: unknown;
+  status: "error" | "idle" | "pending" | "success";
+  variables: Variables | undefined;
+}
+
+const IDLE: MutationState<never, never> = {
+  data: undefined,
+  error: null,
+  status: "idle",
+  variables: undefined,
+};
+
+export interface MutationResult<Result, Variables>
+  extends MutationState<Result, Variables> {
+  isError: boolean;
+  isIdle: boolean;
+  isPending: boolean;
+  isSuccess: boolean;
+  mutate: (variables: Variables) => void;
+  mutateAsync: (variables: Variables) => Promise<Result>;
+  reset: () => void;
+}
+
+/** A write, for event handlers: `mutateAsync` runs it and answers its result. */
+export function useMutation<Result, Variables, OnMutate = unknown>(
+  options: MutationOptions<Result, Variables, OnMutate>
+): MutationResult<Result, Variables> {
+  const store = useAppStore();
+  const [state, setState] = useState<MutationState<Result, Variables>>(IDLE);
+  const optionsRef = useRef(options);
+  useEffect(() => {
+    optionsRef.current = options;
+  });
+  // Only the latest call's outcome shows.
+  const latest = useRef(0);
+
+  const mutateAsync = useCallback(
+    async (variables: Variables) => {
+      const call = ++latest.current;
+      setState({ data: undefined, error: null, status: "pending", variables });
+      try {
+        const data = await runMutation(store, optionsRef.current, variables);
+        if (call === latest.current) {
+          setState({ data, error: null, status: "success", variables });
+        }
+        return data;
+      } catch (error) {
+        if (call === latest.current) {
+          setState({ data: undefined, error, status: "error", variables });
+        }
+        throw error;
+      }
+    },
+    [store]
+  );
+  const mutate = useCallback(
+    (variables: Variables) => {
+      mutateAsync(variables).catch(() => undefined);
+    },
+    [mutateAsync]
+  );
+  const reset = useCallback(() => {
+    latest.current += 1;
+    setState(IDLE);
+  }, []);
+
+  return {
+    ...state,
+    isError: state.status === "error",
+    isIdle: state.status === "idle",
+    isPending: state.status === "pending",
+    isSuccess: state.status === "success",
+    mutate,
+    mutateAsync,
+    reset,
+  };
+}

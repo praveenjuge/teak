@@ -1,9 +1,5 @@
-import type { QueryClient } from "@tanstack/react-query";
-import {
-  type FirstLoadQuery,
-  firstLoadQueries,
-  readsPages,
-} from "./firstLoadQueries";
+import type { AppStore } from "./appStore";
+import { type FirstLoadQuery, firstLoadQueries } from "./firstLoadQueries";
 import { folderIdForPath } from "./folders";
 import { folderQueries } from "./queries/folders";
 
@@ -28,22 +24,18 @@ const readsDates = ({ queryKey }: FirstLoadQuery): boolean => {
   );
 };
 
-/** Starts one query (or a paginated one's first page) in the cache. */
-const prefetch = (client: QueryClient) => (query: FirstLoadQuery) => {
+/** Starts one read (or a paginated one's first page) in the store. */
+const prefetch = (client: AppStore) => (query: FirstLoadQuery) => {
   if (isServer() && readsDates(query)) {
     return Promise.resolve();
   }
-  return readsPages(query)
-    ? client.prefetchInfiniteQuery({
-        ...query,
-        staleTime: PREFETCH_FRESH_MS,
-      } as never)
-    : client.prefetchQuery({ ...query, staleTime: PREFETCH_FRESH_MS } as never);
+  // A paginated read's prefetch reads its first page.
+  return client.prefetch(query as never, PREFETCH_FRESH_MS);
 };
 
 /** Starts a page's first queries (`firstLoadQueries`) in `client`. */
 export async function prefetchPageQueries(
-  client: QueryClient,
+  client: AppStore,
   url: Pick<URL, "pathname" | "searchParams">
 ): Promise<void> {
   const folders = client.getQueryData(folderQueries.list().queryKey)?.items;
@@ -74,10 +66,10 @@ export async function prefetchPageQueries(
  * first paint shows real content.
  */
 export async function loadPageQueries({
-  context: { queryClient },
+  context: { store: queryClient },
   location,
 }: {
-  context: { queryClient: QueryClient };
+  context: { store: AppStore };
   location: { pathname: string; searchStr: string };
 }): Promise<void> {
   const started = prefetchPageQueries(queryClient, {

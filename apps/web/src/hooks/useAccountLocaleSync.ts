@@ -1,8 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { isSupportedLocale, PSEUDO_LOCALE } from "@teak/i18n";
 import { useEffect, useRef } from "react";
 import { useLocaleSwitch } from "@/components/providers/LocaleProvider";
+import { useQuery } from "@/lib/appStore";
 import { setPostHogPersonProperties } from "@/lib/posthog-client";
 import { accountQueries } from "@/lib/queries/account";
 

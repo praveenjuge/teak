@@ -1,4 +1,3 @@
-import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import type { V1Result } from "@teak/api/operations";
 import { useTranslations } from "@teak/i18n/react";
 import {
@@ -17,6 +16,7 @@ import { AppLoading } from "@/components/app-shell/AppLoading";
 import { Button } from "@/components/ui/button";
 import { useSignOut } from "@/hooks/useSignOut";
 import { v1Mutation } from "@/lib/appQueries";
+import { skipToken, useMutation, useQuery } from "@/lib/appStore";
 import { readAuthMethod } from "@/lib/auth-method";
 import { signInPath } from "@/lib/authUrls";
 import { accountQueries } from "@/lib/queries/account";

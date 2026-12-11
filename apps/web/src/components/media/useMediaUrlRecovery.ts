@@ -1,6 +1,6 @@
-import { useMutation } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { v1Mutation } from "@/lib/appQueries";
+import { useMutation } from "@/lib/appStore";
 import {
   appendMediaRetryParam,
   canRetryMedia,

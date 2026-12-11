@@ -1,4 +1,3 @@
-import type { QueryClient } from "@tanstack/react-query";
 import {
   createRootRouteWithContext,
   HeadContent,
@@ -14,6 +13,7 @@ import { ShareWorkerRegistration } from "@/components/providers/ShareWorkerRegis
 import { RouteAnnouncer } from "@/components/RouteAnnouncer";
 import { ScrollRestoreAfterLoad } from "@/components/ScrollRestoreAfterLoad";
 import { Toaster } from "@/components/ui/toast";
+import type { AppStore } from "@/lib/appStore";
 import { APP_BACKGROUND_COLOR } from "@/lib/appTheme";
 import { pageTitle } from "@/lib/pageTitle";
 import { filesOrigin } from "@/lib/public-env";
@@ -45,8 +45,8 @@ const HTML_LANG_FROM_COOKIE = `try{var m=document.cookie.match(/(?:^|; )${LOCALE
 const SIDEBAR_FROM_COOKIE = `try{var d=document.documentElement,c=document.cookie;if(/(?:^|; )${SIDEBAR_COOKIE_NAME}=false(?:;|$)/.test(c))d.setAttribute("data-sidebar-collapsed","");var w=c.match(/(?:^|; )${SIDEBAR_WIDTH_COOKIE_NAME}=(\\d+)/);d.style.setProperty("--app-loading-sidebar-width",Math.min(${SIDEBAR_MAX_WIDTH},Math.max(${SIDEBAR_MIN_WIDTH},w?+w[1]:${SIDEBAR_DEFAULT_WIDTH}))+"px")}catch(e){}`;
 
 export interface RouterContext {
-  /** The app API's cache (`lib/appQueryClient.ts`), which loaders fill. */
-  queryClient: QueryClient;
+  /** The app's data store (`lib/appQueryClient.ts`), which loaders fill. */
+  store: AppStore;
 }
 
 export const Route = createRootRouteWithContext<RouterContext>()({

@@ -1,13 +1,10 @@
-import {
-  type UseInfiniteQueryResult,
-  useInfiniteQuery,
-} from "@tanstack/react-query";
 import type { V1Result } from "@teak/api/operations";
 import type { TeakTranslator } from "@teak/i18n";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { useState } from "react";
 import { AppWindow, Laptop, Smartphone, type VadivamIcon } from "vadivam-react";
 import { v1PageItems } from "@/lib/appQueries";
+import { type InfiniteQueryResult, useInfiniteQuery } from "@/lib/appStore";
 import { accountQueries } from "@/lib/queries/account";
 import type { ConnectionTarget, DeviceSession } from "@/lib/securitySessions";
 import { RetryableQueryBoundary } from "../feedback/RetryableQueryBoundary";
@@ -436,7 +433,7 @@ function WorkosApps({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  }: UseInfiniteQueryResult<
+  }: InfiniteQueryResult<
     V1Result<"listConnections">["items"]
   > = useInfiniteQuery({
     ...accountQueries.connections(retryKey ? { retryKey } : {}),

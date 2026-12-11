@@ -1,11 +1,11 @@
-import {
-  skipToken,
-  type UseInfiniteQueryResult,
-  useInfiniteQuery,
-} from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { FolderSearch, Search } from "vadivam-react";
+import {
+  type InfiniteQueryResult,
+  skipToken,
+  useInfiniteQuery,
+} from "@/lib/appStore";
 import { useBillingEnabled } from "../../hooks/useBillingEnabled";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useFolders } from "../../hooks/useFolders";
@@ -481,7 +481,7 @@ function usePaletteCards(query: string, pathname: string | null) {
   const {
     data: firstPage,
     error,
-  }: UseInfiniteQueryResult<PaletteCard[] | undefined> = useInfiniteQuery({
+  }: InfiniteQueryResult<PaletteCard[] | undefined> = useInfiniteQuery({
     ...cardQueries.search(args, PALETTE_CARD_LIMIT),
     select: (data) => data.pages[0]?.items as PaletteCard[] | undefined,
     throwOnError: false,

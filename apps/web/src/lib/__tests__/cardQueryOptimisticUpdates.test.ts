@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { QueryClient } from "@tanstack/react-query";
 import { cardQueries } from "@/lib/queries/cards";
+import { makeAppStore } from "../appQueryClient";
 import {
   addCaptureToSearchQueries,
   addCardToSearchQueries,
@@ -34,7 +34,7 @@ const cacheWith = (
   grids: { args: GridArgs; pages: ClientCard[][] }[],
   { cards = [] as ClientCard[], urlCards = [] as unknown[] } = {}
 ) => {
-  const client = new QueryClient();
+  const client = makeAppStore();
   for (const { args, pages } of grids) {
     client.setQueryData(cardQueries.search(args).queryKey, {
       pageParams: pages.map((_page, index) => ({

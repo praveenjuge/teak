@@ -1,8 +1,8 @@
-import { useMutation } from "@tanstack/react-query";
 import { RELEVANCE_HOLD_MS } from "@teak/shared/search/relevance";
 import { useEffect, useState } from "react";
 import { v1Mutation } from "@/lib/appQueries";
 import { APP_QUERY_ROOT } from "@/lib/appQueryClient";
+import { useMutation } from "@/lib/appStore";
 import { semanticSearchText } from "../lib/cardsSearchState";
 import { type LibraryArgs, libraryQuery } from "../lib/librarySearch";
 

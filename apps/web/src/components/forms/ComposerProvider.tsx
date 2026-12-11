@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
 import {
@@ -15,6 +14,7 @@ import { toast } from "@/components/ui/toast";
 import { MANUAL_CLOSE_TOAST_OPTIONS } from "@/constants/toast";
 import { useCanCreateCard } from "@/hooks/useCanCreateCard";
 import { useUpgradeAction } from "@/hooks/useUpgradeAction";
+import { useQuery } from "@/lib/appStore";
 import { readComposerDraft, storeComposerDraft } from "@/lib/composerDraft";
 import { focusNewNoteComposer } from "@/lib/keyboardShortcuts";
 import { accountQueries } from "@/lib/queries/account";

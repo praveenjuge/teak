@@ -1,5 +1,5 @@
-import { type SkipToken, skipToken } from "@tanstack/react-query";
 import type { V1Result } from "@teak/api/operations";
+import { type SkipToken, skipToken } from "@/lib/appStore";
 import { v1Query, v1QueryOrNull } from "../appQueries";
 
 /** Reads of tags and the jobs that rename, merge or delete them. */

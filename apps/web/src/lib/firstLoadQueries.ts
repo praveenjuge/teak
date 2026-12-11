@@ -1,6 +1,6 @@
-import type { QueryKey } from "@tanstack/react-query";
 import type { Id } from "@teak/shared/model";
 import { TAGS_PATH } from "@teak/shared/webRoutes";
+import type { QueryKey } from "@/lib/appStore";
 import { initialCardsSearchQueryArgs } from "./cardsSearchState";
 import { type FolderSummary, folderIdForPath } from "./folders";
 import { ADD_TO_FOLDER_PARAM } from "./libraryUrl";
