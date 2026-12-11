@@ -35,10 +35,44 @@ const samplesOf = (schema: Schema.Top, seed: string): unknown[] => {
       }
     )
   );
-  const encode = Schema.encodeUnknownSync(
-    Schema.toCodecJson(schema as Schema.Codec<unknown, unknown>)
-  );
-  return values.map((value) => wellFormed(encode(value)));
+  const codec = Schema.toCodecJson(schema as Schema.Codec<unknown, unknown>);
+  const encode = Schema.encodeUnknownSync(codec);
+  const fits = Schema.is(Schema.toType(codec));
+  const decode = Schema.decodeUnknownExit(codec);
+  return values.map((value) => {
+    const sent = wellFormed(encode(value));
+    const portable = portableNumbers(sent);
+    return fits(value) && decode(portable)._tag === "Success" ? portable : sent;
+  });
+};
+
+/**
+ * Doubles that every JSON reader reads back the same: 15 significant digits,
+ * and no subnormals. Swift's JSONSerialization and Kotlin round the last
+ * digits of 17-digit and subnormal values differently.
+ */
+const portableNumbers = (value: unknown): unknown => {
+  if (typeof value === "number") {
+    if (Number.isSafeInteger(value) || !Number.isFinite(value)) {
+      return value;
+    }
+    if (Math.abs(value) < 1e-300) {
+      return 0;
+    }
+    const rounded = Number(value.toPrecision(15));
+    return Number.isFinite(rounded) ? rounded : Math.sign(value) * 1e308;
+  }
+  if (Array.isArray(value)) {
+    return value.map(portableNumbers);
+  }
+  return value && typeof value === "object"
+    ? Object.fromEntries(
+        Object.entries(value).map(([key, entry]) => [
+          key,
+          portableNumbers(entry),
+        ])
+      )
+    : value;
 };
 
 /** Lone surrogates as U+FFFD: JSON parsers on Apple platforms refuse them. */

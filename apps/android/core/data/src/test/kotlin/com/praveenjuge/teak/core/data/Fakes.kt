@@ -9,18 +9,23 @@ import com.praveenjuge.teak.core.data.api.TeakApi
 import com.praveenjuge.teak.core.data.api.TeakException
 import com.praveenjuge.teak.core.data.api.V1Request
 import com.praveenjuge.teak.core.data.api.offlineException
+import com.praveenjuge.teak.core.data.api.teakJson
 import com.praveenjuge.teak.core.data.offline.OfflineCopies
 import com.praveenjuge.teak.core.data.offline.Outbox
 import com.praveenjuge.teak.core.data.offline.OutboxItem
 import com.praveenjuge.teak.core.model.Card
 import com.praveenjuge.teak.core.model.CardFieldChange
+import com.praveenjuge.teak.core.model.V1Wire
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.yield
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import java.io.File
 import java.util.Base64
 
@@ -175,4 +180,91 @@ class FakeOfflineCopies : OfflineCopies {
         cards.clear()
         kept.value = emptySet()
     }
+}
+
+/**
+ * `/v1` answers as Teak writes them, built from the generated `V1Wire` models so each carries every field the
+ * contract requires. [fields] go over the required ones, for what a test is about.
+ */
+object V1Answers {
+    fun <A> json(serializer: KSerializer<A>, value: A): JsonElement = teakJson.encodeToJsonElement(serializer, value)
+
+    fun card(id: String, type: String = "text", fields: JsonObject = JsonObject(emptyMap())) = JsonObject(
+        json(
+            V1Wire.Card.serializer(),
+            V1Wire.Card(
+                aiTags = emptyList(),
+                appUrl = "https://app.teakvault.com/cards/$id",
+                content = "",
+                createdAt = 1.0,
+                id = id,
+                isArchived = false,
+                isFavorited = false,
+                tags = emptyList(),
+                title = id,
+                type = type,
+                updatedAt = 1.0,
+            ),
+        ).jsonObject + fields,
+    )
+
+    fun page(vararg cards: JsonObject, nextCursor: String? = null) = json(
+        V1Wire.CardsPageResponse.serializer(),
+        V1Wire.CardsPageResponse(
+            items = emptyList(),
+            pageInfo = V1Wire.CardPageInfo(hasMore = nextCursor != null, nextCursor = nextCursor),
+        ),
+    ).jsonObject.let { JsonObject(it + ("items" to JsonArray(cards.toList()))) }
+
+    fun created(cardId: String) = json(
+        V1Wire.CreateCardResponse.serializer(),
+        V1Wire.CreateCardResponse(
+            appUrl = "https://app.teakvault.com/cards/$cardId",
+            cardId = cardId,
+            status = V1Wire.CreateCardResponse.Status.Created,
+        ),
+    )
+
+    fun upload(fileKey: String, uploadUrl: String) = json(
+        V1Wire.CreateUploadResponse.serializer(),
+        V1Wire.CreateUploadResponse(expiresIn = 900.0, fileKey = fileKey, maxFileSize = 100.0 * 1024 * 1024, method = "PUT", uploadUrl = uploadUrl),
+    )
+
+    fun authConfig(android: String) = json(
+        V1Wire.GetAuthConfigAnswer.serializer(),
+        V1Wire.GetAuthConfigAnswer(
+            primary = "workos",
+            signupsDisabled = false,
+            accountChangesPaused = false,
+            minimumAppVersions = V1Wire.GetAuthConfigAnswer.MinimumAppVersions(android = android, apple = "0.0.0"),
+        ),
+    )
+
+    fun trashCount(count: Long, more: Boolean = false) =
+        json(V1Wire.GetTrashCountAnswer.serializer(), V1Wire.GetTrashCountAnswer(count = count, more = more))
+
+    fun me(id: String, email: String, locale: String) =
+        json(V1Wire.GetMeAnswer.serializer(), V1Wire.GetMeAnswer(V1Wire.GetMeAnswer.Data(id = id, email = email, locale = locale)))
+
+    fun bulk(operation: V1Wire.BulkCardOperation, results: List<JsonElement> = emptyList(), failedIds: List<String> = emptyList()) = json(
+        V1Wire.BulkCardsResponse.serializer(),
+        V1Wire.BulkCardsResponse(
+            operation = operation,
+            results = results,
+            failedIds = failedIds,
+            summary = V1Wire.BulkCardsResponse.Summary(
+                failed = failedIds.size.toDouble(),
+                succeeded = (results.size - failedIds.size).toDouble(),
+                total = results.size.toDouble(),
+            ),
+        ),
+    )
+
+    fun folderCards(updatedIds: List<String>) = json(
+        V1Wire.FolderCardsResult.serializer(),
+        V1Wire.FolderCardsResult(updatedIds = updatedIds, failedIds = emptyList(), folderLimitIds = emptyList()),
+    )
+
+    fun refreshQueued(cardId: String) =
+        json(V1Wire.RefreshCardAnswer.serializer(), V1Wire.RefreshCardAnswer(cardId = cardId, requestedAt = 1.0, status = "queued"))
 }

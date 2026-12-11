@@ -4087,37 +4087,6 @@ extension V1Wire {
 }
 
 extension V1Wire {
-    public enum Status: RawRepresentable, Codable, Sendable, Hashable {
-        case running
-        case completed
-        case failed
-        /// A value this version of the app doesn't know yet.
-        case unknown(String)
-
-        /// Every value this version of the app knows, in the schema's order.
-        public static let known: [Self] = [.running, .completed, .failed]
-
-        public init(rawValue: String) {
-            switch rawValue {
-            case "running": self = .running
-            case "completed": self = .completed
-            case "failed": self = .failed
-            default: self = .unknown(rawValue)
-            }
-        }
-
-        public var rawValue: String {
-            switch self {
-            case .running: "running"
-            case .completed: "completed"
-            case .failed: "failed"
-            case let .unknown(value): value
-            }
-        }
-    }
-}
-
-extension V1Wire {
     /// A library-wide tag change. It rewrites user and AI tags on every card, including cards in Trash and Archive, matching the tag ignoring case.
     public struct TagOperation: Codable, Sendable, Hashable {
         public var id: String
@@ -4126,7 +4095,7 @@ extension V1Wire {
         public var from: String
         /// The new name (rename) or the tag merged into (merge).
         public var to: String?
-        public var status: V1Wire.Status
+        public var status: V1Wire.TagOperationStatus
         public var total: Double
         public var processed: Double
         public var changed: Double
@@ -4135,7 +4104,7 @@ extension V1Wire {
         public var updatedAt: Double
         public var completedAt: Double?
 
-        public init(id: String, kind: V1Wire.TagOperationKind, from: String, to: String? = nil, status: V1Wire.Status, total: Double, processed: Double, changed: Double, error: String? = nil, createdAt: Double, updatedAt: Double, completedAt: Double? = nil) {
+        public init(id: String, kind: V1Wire.TagOperationKind, from: String, to: String? = nil, status: V1Wire.TagOperationStatus, total: Double, processed: Double, changed: Double, error: String? = nil, createdAt: Double, updatedAt: Double, completedAt: Double? = nil) {
             self.id = id
             self.kind = kind
             self.from = from
@@ -4191,7 +4160,7 @@ extension V1Wire {
         public var from: String
         /// The new name (rename) or the tag merged into (merge).
         public var to: String?
-        public var status: V1Wire.Status
+        public var status: V1Wire.TagOperationStatus
         public var total: Double
         public var processed: Double
         public var changed: Double
@@ -4202,7 +4171,7 @@ extension V1Wire {
         /// Poll GET /v1/tags/operations/{operationId}.
         public var operationId: String
 
-        public init(id: String, kind: V1Wire.TagOperationKind, from: String, to: String? = nil, status: V1Wire.Status, total: Double, processed: Double, changed: Double, error: String? = nil, createdAt: Double, updatedAt: Double, completedAt: Double? = nil, operationId: String) {
+        public init(id: String, kind: V1Wire.TagOperationKind, from: String, to: String? = nil, status: V1Wire.TagOperationStatus, total: Double, processed: Double, changed: Double, error: String? = nil, createdAt: Double, updatedAt: Double, completedAt: Double? = nil, operationId: String) {
             self.id = id
             self.kind = kind
             self.from = from
@@ -4216,6 +4185,37 @@ extension V1Wire {
             self.updatedAt = updatedAt
             self.completedAt = completedAt
             self.operationId = operationId
+        }
+    }
+}
+
+extension V1Wire {
+    public enum TagOperationStatus: RawRepresentable, Codable, Sendable, Hashable {
+        case running
+        case completed
+        case failed
+        /// A value this version of the app doesn't know yet.
+        case unknown(String)
+
+        /// Every value this version of the app knows, in the schema's order.
+        public static let known: [Self] = [.running, .completed, .failed]
+
+        public init(rawValue: String) {
+            switch rawValue {
+            case "running": self = .running
+            case "completed": self = .completed
+            case "failed": self = .failed
+            default: self = .unknown(rawValue)
+            }
+        }
+
+        public var rawValue: String {
+            switch self {
+            case .running: "running"
+            case .completed: "completed"
+            case .failed: "failed"
+            case let .unknown(value): value
+            }
         }
     }
 }

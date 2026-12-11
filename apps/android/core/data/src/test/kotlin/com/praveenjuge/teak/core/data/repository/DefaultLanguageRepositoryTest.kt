@@ -1,5 +1,6 @@
 package com.praveenjuge.teak.core.data.repository
 
+import com.praveenjuge.teak.core.data.V1Answers
 import android.app.LocaleManager
 import android.content.Context
 import android.os.LocaleList
@@ -27,7 +28,7 @@ class DefaultLanguageRepositoryTest {
     @Test
     fun `a system language that can't be saved yet stays pending and wins over the account`() = runTest {
         AppLanguage.apply(context, "en")
-        api.responses["getMe"] = { buildJsonObject { put("data", buildJsonObject { put("id", "u1"); put("email", "a@b.c"); put("locale", "en") }) } }
+        api.responses["getMe"] = { V1Answers.me("u1", "a@b.c", "en") }
         // Settings → Apps → Teak → Language → Français.
         context.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags("fr")
         api.responses["updateMe"] = { throw TeakException(null, "offline") }

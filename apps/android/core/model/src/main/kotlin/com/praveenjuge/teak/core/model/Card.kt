@@ -187,7 +187,7 @@ data class LinkPreviewMedia(
 )
 
 /**
- * A card as the app shows it, read from `/v1` (`core.data.api.V1Card`). The `_id` and `_creationTime` names are only
+ * A card as the app shows it, read from `/v1` (`V1Wire.Card`, mapped in `core.data.api.V1Models`). The `_id` and `_creationTime` names are only
  * how cards kept offline are written on this device, so copies saved by earlier versions still read.
  */
 @Serializable

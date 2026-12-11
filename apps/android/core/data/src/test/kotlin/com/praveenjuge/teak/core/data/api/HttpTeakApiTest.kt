@@ -4,6 +4,7 @@ import com.praveenjuge.teak.core.data.DeviceState
 import com.praveenjuge.teak.core.data.TeakConfig
 import com.praveenjuge.teak.core.model.CardFieldChange
 import com.praveenjuge.teak.core.model.UiText
+import com.praveenjuge.teak.core.model.V1Wire
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,9 +18,7 @@ import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.put
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
@@ -78,9 +77,9 @@ class HttpTeakApiTest {
 
     @Test
     fun `a write sends its JSON to its v1 path, signed in and naming the app`() = runBlocking {
-        answering { _, _ -> json("""{"cardId":"card_1","status":"created"}""") }
+        answering { _, _ -> json(CREATED) }
 
-        val id = api().send(V1.createCard(buildJsonObject { put("content", "Hi"); put("source", "android") }))
+        val id = api().send(V1.createCard(V1Wire.CreateCardRequest(content = "Hi", source = "android")))
 
         assertEquals("card_1", id)
         val request = server.takeRequest()
@@ -93,9 +92,9 @@ class HttpTeakApiTest {
 
     @Test
     fun `the share target names itself`() = runBlocking {
-        answering { _, _ -> json("""{"cardId":"card_1"}""") }
+        answering { _, _ -> json(CREATED) }
 
-        api().send(V1.createCard(buildJsonObject { put("content", "Hi") }, SHARE_INTENT_CLIENT))
+        api().send(V1.createCard(V1Wire.CreateCardRequest(content = "Hi"), SHARE_INTENT_CLIENT))
 
         assertEquals("share_intent", server.takeRequest().getHeader("Teak-Client"))
     }
@@ -211,9 +210,9 @@ class HttpTeakApiTest {
         val opened = AtomicInteger()
         answering { route, _ ->
             when (route) {
-                "GET /v1/trash/count" -> json("""{"count":${reads.getAndIncrement()}}""")
+                "GET /v1/trash/count" -> json("""{"count":${reads.getAndIncrement()},"more":false}""")
                 "POST /v1/cards/c1/opened" -> MockResponse().setResponseCode(204).also { opened.incrementAndGet() }
-                else -> json("""{"count":0}""")
+                else -> json("""{"count":0,"more":false}""")
             }
         }
         val api = api(pollIntervalMs = 60_000)
@@ -267,7 +266,7 @@ class HttpTeakApiTest {
     @Test
     fun `a live view reads again when asked and passes on only changes`() = runBlocking {
         val reads = AtomicInteger()
-        answering { _, _ -> json("""{"count":${listOf(1, 1, 2)[minOf(reads.getAndIncrement(), 2)]}}""") }
+        answering { _, _ -> json("""{"count":${listOf(1, 1, 2)[minOf(reads.getAndIncrement(), 2)]},"more":false}""") }
         val api = api()
         val view = api.subscribe(V1.getTrashCount().request).produceIn(scope)
 
@@ -283,7 +282,7 @@ class HttpTeakApiTest {
 
     @Test
     fun `the same answer signed out and then signed in is passed on both times`() = runBlocking {
-        answering { _, _ -> json("""{"count":0}""") }
+        answering { _, _ -> json("""{"count":0,"more":false}""") }
         var signedIn = false
         val api = HttpTeakApi(server.url("/api").toString(), OkHttpClient(), device, { null }, { signedIn }, emptyFlow(), scope)
         val view = api.subscribe(V1.getTrashCount().request).produceIn(scope)
@@ -292,7 +291,7 @@ class HttpTeakApiTest {
         signedIn = true
         api.refresh()
 
-        assertEquals("""{"count":0}""", withTimeout(5_000) { view.receive() }.getOrThrow().toString())
+        assertEquals("""{"count":0,"more":false}""", withTimeout(5_000) { view.receive() }.getOrThrow().toString())
         view.cancel()
     }
 
@@ -360,15 +359,15 @@ class HttpTeakApiTest {
         answering { _, request ->
             val name = request.body.readUtf8().let { teakJson.parseToJsonElement(it).jsonObject["name"].toString() }
             order += name
-            json("""{"id":"f1","name":$name,"kind":"manual"}""").apply {
+            json("""{"id":"f1","name":$name,"kind":"manual","createdAt":1,"updatedAt":1}""").apply {
                 if (name == "\"first\"") setBodyDelay(300, java.util.concurrent.TimeUnit.MILLISECONDS)
             }
         }
         val api = api()
 
-        val first = async(Dispatchers.Default) { api.send(V1.updateFolder("f1", buildJsonObject { put("name", "first") })) }
+        val first = async(Dispatchers.Default) { api.send(V1.updateFolder("f1", V1Wire.FolderUpdateRequest(name = "first"))) }
         waitFor { server.requestCount == 1 }
-        val second = async(Dispatchers.Default) { api.send(V1.updateFolder("f1", buildJsonObject { put("name", "second") })) }
+        val second = async(Dispatchers.Default) { api.send(V1.updateFolder("f1", V1Wire.FolderUpdateRequest(name = "second"))) }
         delay(100)
         assertEquals(1, server.requestCount, "the second waits for the first's answer")
 
@@ -380,7 +379,7 @@ class HttpTeakApiTest {
     @Test
     fun `a write makes live views read again`() = runBlocking {
         val reads = AtomicInteger()
-        answering { route, _ -> if (route == "GET /v1/trash/count") json("""{"count":${reads.getAndIncrement()}}""") else json("""{"count":0}""") }
+        answering { route, _ -> if (route == "GET /v1/trash/count") json("""{"count":${reads.getAndIncrement()},"more":false}""") else json("""{"count":0,"more":false}""") }
         val api = api(pollIntervalMs = 60_000)
         val view = api.subscribe(V1.getTrashCount().request).produceIn(scope)
 
@@ -413,3 +412,5 @@ class HttpTeakApiTest {
         while (!condition()) delay(10)
     }
 }
+
+private const val CREATED = """{"appUrl":"https://app.teakvault.com/cards/card_1","cardId":"card_1","status":"created"}"""

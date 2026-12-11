@@ -43,6 +43,7 @@ const SHARED_NAMES: Record<string, string> = {
   Operation: "BulkCardOperation",
   OperationKind: "TagOperationKind",
   OperationStatus: "TagOperationStatus",
+  Status: "TagOperationStatus",
   Outcome: "LibraryRankOutcome",
   Mode: "ImportMode",
   Part: "ImportPart",

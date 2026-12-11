@@ -2541,18 +2541,6 @@ object V1Wire {
         val urls: List<String>,
     )
 
-    @Serializable(with = V1Wire.Status.Serializer::class)
-    enum class Status(val value: String) {
-        Running("running"),
-        Completed("completed"),
-        Failed("failed"),
-        /** A value this version of the app doesn't know yet. */
-        Unknown(""),
-        ;
-
-        object Serializer : V1Wire.EnumSerializer<Status>("V1Wire.Status", Status.entries, Status.Unknown, Status::value)
-    }
-
     /**
      * A library-wide tag change. It rewrites user and AI tags on every card, including cards in Trash and Archive, matching the tag ignoring case.
      */
@@ -2568,7 +2556,7 @@ object V1Wire {
          * The new name (rename) or the tag merged into (merge).
          */
         val to: String? = null,
-        val status: V1Wire.Status,
+        val status: V1Wire.TagOperationStatus,
         val total: Double,
         val processed: Double,
         val changed: Double,
@@ -2602,7 +2590,7 @@ object V1Wire {
          * The new name (rename) or the tag merged into (merge).
          */
         val to: String? = null,
-        val status: V1Wire.Status,
+        val status: V1Wire.TagOperationStatus,
         val total: Double,
         val processed: Double,
         val changed: Double,
@@ -2615,6 +2603,18 @@ object V1Wire {
          */
         val operationId: String,
     )
+
+    @Serializable(with = V1Wire.TagOperationStatus.Serializer::class)
+    enum class TagOperationStatus(val value: String) {
+        Running("running"),
+        Completed("completed"),
+        Failed("failed"),
+        /** A value this version of the app doesn't know yet. */
+        Unknown(""),
+        ;
+
+        object Serializer : V1Wire.EnumSerializer<TagOperationStatus>("V1Wire.TagOperationStatus", TagOperationStatus.entries, TagOperationStatus.Unknown, TagOperationStatus::value)
+    }
 
     @Serializable
     data class TagSummary(

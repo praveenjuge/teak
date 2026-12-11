@@ -1,203 +1,209 @@
 package com.praveenjuge.teak.core.data.api
 
-import com.praveenjuge.teak.core.model.AuthMode
-import com.praveenjuge.teak.core.model.BulkResult
-import com.praveenjuge.teak.core.model.Card
 import com.praveenjuge.teak.core.model.CardBacklinks
 import com.praveenjuge.teak.core.model.CardFieldChange
-import com.praveenjuge.teak.core.model.CardLinkTarget
-import com.praveenjuge.teak.core.model.CardSummaryPage
-import com.praveenjuge.teak.core.model.CurrentUser
-import com.praveenjuge.teak.core.model.Folder
-import com.praveenjuge.teak.core.model.LinkedCard
 import com.praveenjuge.teak.core.model.SimilarAnchor
 import com.praveenjuge.teak.core.model.TagOperation
 import com.praveenjuge.teak.core.model.TagOperationKind
-import com.praveenjuge.teak.core.model.TagSummary
-import com.praveenjuge.teak.core.model.TrashCount
+import com.praveenjuge.teak.core.model.V1Wire
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.serialization.DeserializationStrategy
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 /** A `/v1` request and how to read its answer. */
 class V1Call<T>(val request: V1Request, val decode: (JsonElement) -> T)
 
 /**
- * The `/v1` operations the app calls, by their OpenAPI `operationId` (`packages/shared/publicApiContract.ts`), with
- * answers read into the app's own models. The wire shapes are in `V1Models.kt`.
+ * The `/v1` operations the app calls, from `V1Wire.Operations` (generated from the Effect Schemas in packages/api):
+ * each request's body is written by its generated model, and its answer read by one and turned into the app's own
+ * models (`V1Models.kt`).
  */
 object V1 {
+    private val Ops = V1Wire.Operations
+
     // Cards
 
     /** One page of cards, with what a grid tile shows (`include=metadata`) and whether each is still being worked on. */
     fun listCards(query: List<Pair<String, String>>) =
-        get("listCards", "/v1/cards", query + ("include" to "metadata,processing")) { decode(V1CardPage.serializer(), it).toSummaryPage() }
+        read(Ops.listCards, query = query + ("include" to "metadata,processing")) { it.toSummaryPage() }
 
     /** A card, also from Trash. */
-    fun getCard(id: String) = get("getCard", "/v1/cards/$id", listOf("includeTrashed" to "true")) { decode(V1Card.serializer(), it).toCard() }
+    fun getCard(id: String) = read(Ops.getCard, "cardId" to id, query = listOf("includeTrashed" to "true")) { it.toCard() }
 
     /** Makes a card; answers its id. [client] is the `Teak-Client` it's saved from. */
-    fun createCard(body: JsonObject, client: String = ANDROID_CLIENT) =
-        V1Call(V1Request("createCard", "POST", "/v1/cards", body = body, client = client)) { (it as JsonObject).string("cardId").orEmpty() }
+    fun createCard(body: V1Wire.CreateCardRequest, client: String = ANDROID_CLIENT) =
+        call(Ops.createCard, body = body, client = client) { it.cardId }
 
-    fun updateCard(id: String, body: JsonObject) = unit("updateCard", "PATCH", "/v1/cards/$id", body)
+    fun updateCard(id: String, body: V1Wire.UpdateCardRequest) = write(Ops.updateCard, "cardId" to id, body = body)
 
     fun setCardFavorite(id: String, favorite: Boolean) =
-        unit("setCardFavorite", "PATCH", "/v1/cards/$id/favorite", buildJsonObject { put("isFavorited", favorite) })
+        write(Ops.setCardFavorite, "cardId" to id, body = V1Wire.FavoriteRequest(isFavorited = favorite))
 
     /** Pins a card to the top of the library, or unpins it. Over the limit it fails with `PIN_LIMIT_REACHED`. */
-    fun setCardPinned(id: String, pinned: Boolean) =
-        unit("setCardPinned", "PATCH", "/v1/cards/$id/pin", buildJsonObject { put("isPinned", pinned) })
+    fun setCardPinned(id: String, pinned: Boolean) = write(Ops.setCardPinned, "cardId" to id, body = V1Wire.PinRequest(isPinned = pinned))
 
     /** Notes that the card was opened, for the Recently opened sort. Nothing else changes, so no view reads again. */
-    fun recordCardOpened(id: String) =
-        V1Call(V1Request("recordCardOpened", "POST", "/v1/cards/$id/opened", refreshesViews = false)) { }
+    fun recordCardOpened(id: String) = write(Ops.recordCardOpened, "cardId" to id, refreshesViews = false)
 
     fun setCardDone(id: String, done: Boolean) =
-        if (done) unit("markCardDone", "POST", "/v1/cards/$id/done") else unit("unmarkCardDone", "DELETE", "/v1/cards/$id/done")
+        if (done) write(Ops.markCardDone, "cardId" to id) else write(Ops.unmarkCardDone, "cardId" to id)
 
     /** Moves a card to Trash, or with [permanent] deletes one already there for good. */
     fun deleteCard(id: String, permanent: Boolean = false) =
-        unit("deleteCard", "DELETE", "/v1/cards/$id", query = if (permanent) listOf("permanent" to "true") else emptyList())
+        write(Ops.deleteCard, "cardId" to id, query = if (permanent) listOf("permanent" to "true") else emptyList())
 
-    fun restoreCard(id: String) = unit("restoreCard", "POST", "/v1/cards/$id/restore")
+    fun restoreCard(id: String) = write(Ops.restoreCard, "cardId" to id)
 
     /** One edit to a card. Each is safe to send again: it leaves the card the same, so a lost reply can be retried. */
     fun editCard(id: String, change: CardFieldChange): V1Call<Unit> = when (change) {
-        is CardFieldChange.Content -> updateCard(id, buildJsonObject { put("content", change.value) })
-        is CardFieldChange.Notes -> updateCard(id, buildJsonObject { put("notes", change.value) })
-        is CardFieldChange.Tags -> updateCard(id, buildJsonObject { put("tags", strings(change.value)) })
-        is CardFieldChange.RemoveAiTag -> updateCard(id, buildJsonObject { put("removeAiTags", strings(listOf(change.tag))) })
-        is CardFieldChange.MetadataTitle -> updateCard(id, buildJsonObject { put("metadataTitle", change.value) })
-        is CardFieldChange.Url -> updateCard(id, buildJsonObject { put("url", change.value) })
-        is CardFieldChange.AddColor -> updateCard(id, buildJsonObject { put("addColors", strings(listOf(change.hex))) })
-        is CardFieldChange.RemoveColor -> updateCard(id, buildJsonObject { put("removeColors", strings(listOf(change.hex))) })
-        is CardFieldChange.Archive -> updateCard(id, buildJsonObject { put("isArchived", change.value) })
+        is CardFieldChange.Content -> updateCard(id, V1Wire.UpdateCardRequest(content = change.value))
+        is CardFieldChange.Notes -> updateCard(id, V1Wire.UpdateCardRequest(notes = V1Wire.Clearable.of(change.value)))
+        is CardFieldChange.Tags -> updateCard(id, V1Wire.UpdateCardRequest(tags = change.value))
+        is CardFieldChange.RemoveAiTag -> updateCard(id, V1Wire.UpdateCardRequest(removeAiTags = listOf(change.tag)))
+        is CardFieldChange.MetadataTitle -> updateCard(id, V1Wire.UpdateCardRequest(metadataTitle = V1Wire.Clearable.Value(change.value)))
+        is CardFieldChange.Url -> updateCard(id, V1Wire.UpdateCardRequest(url = change.value))
+        is CardFieldChange.AddColor -> updateCard(id, V1Wire.UpdateCardRequest(addColors = listOf(change.hex)))
+        is CardFieldChange.RemoveColor -> updateCard(id, V1Wire.UpdateCardRequest(removeColors = listOf(change.hex)))
+        is CardFieldChange.Archive -> updateCard(id, V1Wire.UpdateCardRequest(isArchived = change.value))
         is CardFieldChange.Favorite -> setCardFavorite(id, change.value)
         is CardFieldChange.Done -> setCardDone(id, change.value)
         CardFieldChange.MoveToTrash -> deleteCard(id)
         CardFieldChange.Restore -> restoreCard(id)
     }
 
-    fun refreshCard(id: String) = V1Call(V1Request("refreshCard", "POST", "/v1/cards/$id/refresh")) { it as? JsonObject ?: JsonObject(emptyMap()) }
+    /** Asks Teak to read the card again; answers whether it was queued (`status`). */
+    fun refreshCard(id: String) = call(Ops.refreshCard, "cardId" to id) { it.status }
 
     /** One operation on up to 100 cards; each item is `{ cardId, ... }`. */
-    fun bulkCards(operation: String, items: List<JsonObject>) = V1Call(
-        V1Request("bulkCards", "POST", "/v1/cards/bulk", body = buildJsonObject { put("operation", operation); put("items", JsonArray(items)) }),
-    ) { decode(V1BulkResult.serializer(), it).toBulkResult() }
+    fun bulkCards(operation: V1Wire.BulkCardOperation, items: List<JsonObject>) =
+        call(Ops.bulkCards, body = V1Wire.BulkCardsRequest(items = items, operation = operation)) { it.toBulkResult() }
 
-    fun addCardsToFolder(folderId: String, cardIds: List<String>) = V1Call(
-        V1Request("addCardsToFolder", "POST", "/v1/folders/$folderId/cards", body = buildJsonObject { put("cardIds", strings(cardIds)) }),
-    ) { decode(BulkResult.serializer(), it) }
+    fun addCardsToFolder(folderId: String, cardIds: List<String>) =
+        call(Ops.addCardsToFolder, "folderId" to folderId, body = V1Wire.FolderCardsRequest(cardIds)) { it.toBulkResult() }
 
     fun listCardLinkTargets(ids: List<String>) =
-        get("listCardLinkTargets", "/v1/cards/link-targets", ids.map { "id" to it }) { decode(V1Items.serializer(CardLinkTarget.serializer()), it).items }
+        read(Ops.listCardLinkTargets, query = ids.map { "id" to it }) { answer -> answer.items.map { it.toTarget() } }
 
-    fun listCardBacklinks(id: String) =
-        get("listCardBacklinks", "/v1/cards/$id/backlinks") { decode(V1Backlinks.serializer(), it).let { page -> CardBacklinks(page.items, page.hasMore) } }
+    fun listCardBacklinks(id: String) = read(Ops.listCardBacklinks, "cardId" to id) { page ->
+        CardBacklinks(page.items.mapNotNull { linkedCard(it.id, it.title, it.type.value) }, page.hasMore)
+    }
 
     fun listCardLinkSuggestions(query: String, excludeCardId: String) =
-        get("listCardLinkSuggestions", "/v1/cards/link-suggestions", listOf("q" to query, "exclude" to excludeCardId)) {
-            decode(V1Items.serializer(LinkedCard.serializer()), it).items
+        read(Ops.listCardLinkSuggestions, query = listOf("q" to query, "exclude" to excludeCardId)) { answer ->
+            answer.items.mapNotNull { linkedCard(it.id, it.title, it.type.value) }
         }
 
-    fun getCardSimilarSummary(id: String) = get("getCardSimilarSummary", "/v1/cards/$id/similar-summary") { decode(SimilarAnchor.serializer(), it) }
+    fun getCardSimilarSummary(id: String) =
+        read(Ops.getCardSimilarSummary, "cardId" to id) { SimilarAnchor(it.status.value, it.title) }
 
     /** Whether an empty library view (`all`, `favorites`, `archive`, `trash`) or folder hides cards. */
-    fun getHiddenCards(view: String?, folderId: String?) = get(
-        "getHiddenCards",
-        "/v1/cards/hidden",
-        listOfNotNull(view?.let { "view" to it }, folderId?.let { "folder" to it }),
-    ) { (it as JsonObject).boolean("hidden") }
+    fun getHiddenCards(view: String?, folderId: String?) =
+        read(Ops.getHiddenCards, query = listOfNotNull(view?.let { "view" to it }, folderId?.let { "folder" to it })) { it.hidden }
 
-    fun getTrashCount() = get("getTrashCount", "/v1/trash/count") { decode(TrashCount.serializer(), it) }
+    fun getTrashCount() = read(Ops.getTrashCount) { it.toTrashCount() }
 
-    fun emptyTrash() = V1Call(V1Request("emptyTrash", "DELETE", "/v1/trash")) { decode(TrashCount.serializer(), it) }
+    fun emptyTrash() = call(Ops.emptyTrash) { it.toTrashCount() }
 
     /** Where to `PUT` a file, and the `fileKey` that makes it a card. */
-    fun createUpload(fileName: String, fileSize: Long, mimeType: String, client: String) = V1Call(
-        V1Request(
-            "createUpload",
-            "POST",
-            "/v1/uploads",
-            body = buildJsonObject {
-                put("fileName", fileName)
-                put("fileSize", fileSize)
-                put("mimeType", mimeType)
-            },
-            client = client,
-        ),
-    ) { decode(V1Upload.serializer(), it) }
+    fun createUpload(fileName: String, fileSize: Long, mimeType: String, client: String) = call(
+        Ops.createUpload,
+        body = V1Wire.CreateUploadRequest(fileName = fileName, fileSize = fileSize.toDouble(), mimeType = mimeType),
+        client = client,
+    ) { it }
 
     // Folders
 
-    fun listFolders() = get("listFolders", "/v1/folders") { decode(V1Items.serializer(V1Folder.serializer()), it).items.map(V1Folder::toFolder) }
+    fun listFolders() = read(Ops.listFolders) { answer -> answer.items.map { it.toFolder() } }
 
-    fun getFolder(id: String) = get("getFolder", "/v1/folders/$id") { decode(V1Folder.serializer(), it).toFolder() }
+    fun getFolder(id: String) = read(Ops.getFolder, "folderId" to id) { it.toFolder() }
 
-    fun createFolder(body: JsonObject) = folderWrite("createFolder", "POST", "/v1/folders", body)
+    fun createFolder(body: V1Wire.FolderCreateRequest) = call(Ops.createFolder, body = body) { it.toFolder() }
 
-    fun updateFolder(id: String, body: JsonObject) = folderWrite("updateFolder", "PATCH", "/v1/folders/$id", body)
+    fun updateFolder(id: String, body: V1Wire.FolderUpdateRequest) = call(Ops.updateFolder, "folderId" to id, body = body) { it.toFolder() }
 
-    fun deleteFolder(id: String) = unit("deleteFolder", "DELETE", "/v1/folders/$id")
+    fun deleteFolder(id: String) = write(Ops.deleteFolder, "folderId" to id)
 
-    fun restoreFolder(id: String) = folderWrite("restoreFolder", "POST", "/v1/folders/$id/restore", null)
+    fun restoreFolder(id: String) = call(Ops.restoreFolder, "folderId" to id) { it.toFolder() }
 
     fun setCardFolders(cardId: String, folderIds: List<String>) =
-        unit("setCardFolders", "PUT", "/v1/cards/$cardId/folders", buildJsonObject { put("folderIds", strings(folderIds)) })
+        write(Ops.setCardFolders, "cardId" to cardId, body = V1Wire.SetCardFoldersBody(folderIds))
 
     // Tags
 
     /** Every tag with its count; null until Teak has counted them once. */
-    fun getTagSummary() = get("getTagSummary", "/v1/tags/summary") { decode(V1TagSummary.serializer(), it).summary }
+    fun getTagSummary() = read(Ops.getTagSummary) { it.summary?.toTagSummary() }
 
-    fun requestTagSummary() = unit("requestTagSummary", "POST", "/v1/tags/summary")
+    fun requestTagSummary() = write(Ops.requestTagSummary)
 
     /** Starts renaming, merging or deleting a tag on every card. */
-    fun startTagOperation(kind: TagOperationKind, from: String, to: String?): V1Call<TagOperation> {
-        val (operation, body) = when (kind) {
-            TagOperationKind.Rename -> "renameTag" to buildJsonObject { put("from", from); put("to", to.orEmpty()) }
-            TagOperationKind.Merge -> "mergeTags" to buildJsonObject { put("from", from); put("into", to.orEmpty()) }
-            TagOperationKind.Delete -> "deleteTag" to buildJsonObject { put("tag", from) }
-        }
-        return V1Call(V1Request(operation, "POST", "/v1/tags/${kind.wireName}", body = body)) { decode(V1TagOperation.serializer(), it).toTagOperation() }
+    fun startTagOperation(kind: TagOperationKind, from: String, to: String?): V1Call<TagOperation> = when (kind) {
+        TagOperationKind.Rename -> call(Ops.renameTag, body = V1Wire.RenameTagBody(from = from, to = to.orEmpty())) { it.toTagOperation() }
+        TagOperationKind.Merge -> call(Ops.mergeTags, body = V1Wire.MergeTagsBody(from = from, into = to.orEmpty())) { it.toTagOperation() }
+        TagOperationKind.Delete -> call(Ops.deleteTag, body = V1Wire.DeleteTagBody(tag = from)) { it.toTagOperation() }
     }
 
-    fun getTagOperation(id: String) = get("getTagOperation", "/v1/tags/operations/$id") { decode(V1TagOperation.serializer(), it).toTagOperation() }
+    fun getTagOperation(id: String) = read(Ops.getTagOperation, "operationId" to id) { it.toTagOperation() }
 
     // Account
 
-    fun getMe() = get("getMe", "/v1/me") { decode(V1MeEnvelope.serializer(), it).data }
+    fun getMe() = read(Ops.getMe) { it.data }
 
     /** Sign-in settings and the oldest app versions Teak serves; needs no sign-in. */
-    fun getAuthConfig() = get("getAuthConfig", "/v1/auth/config") { decode(AuthMode.serializer(), it) }
+    fun getAuthConfig() = read(Ops.getAuthConfig) { it.toAuthMode() }
 
-    fun updateMe(locale: String) = unit("updateMe", "PATCH", "/v1/me", buildJsonObject { put("locale", locale) })
+    fun updateMe(locale: String) = write(Ops.updateMe, body = V1Wire.UpdateMeBody(locale))
 
-    fun deleteMe() = unit("deleteMe", "DELETE", "/v1/me")
+    fun deleteMe() = write(Ops.deleteMe)
 
-    fun revokeSession(sessionId: String) = unit("revokeSession", "DELETE", "/v1/sessions/$sessionId")
+    fun revokeSession(sessionId: String) = write(Ops.revokeSession, "sessionId" to sessionId)
 
-    private fun <T> get(operation: String, path: String, query: List<Pair<String, String>> = emptyList(), decode: (JsonElement) -> T) =
-        V1Call(V1Request(operation, "GET", path, query), decode)
+    /** A read: a `GET`, which a live view repeats. */
+    private fun <A, T> read(
+        operation: V1Wire.Operation<Unit, A>,
+        vararg parameters: Pair<String, String>,
+        query: List<Pair<String, String>> = emptyList(),
+        decode: (A) -> T,
+    ) = call(operation, *parameters, query = query, decode = decode)
 
-    private fun unit(operation: String, method: String, path: String, body: JsonObject? = null, query: List<Pair<String, String>> = emptyList()) =
-        V1Call(V1Request(operation, method, path, query, body)) { }
+    /** A request whose answer is read into its generated model, then by [decode]. */
+    private fun <B, A, T> call(
+        operation: V1Wire.Operation<B, A>,
+        vararg parameters: Pair<String, String>,
+        query: List<Pair<String, String>> = emptyList(),
+        body: B? = null,
+        client: String = ANDROID_CLIENT,
+        decode: (A) -> T,
+    ) = V1Call(request(operation, parameters, query, body, client, refreshesViews = true)) {
+        decode(teakJson.decodeFromJsonElement(operation.answer, it))
+    }
 
-    private fun folderWrite(operation: String, method: String, path: String, body: JsonObject?) =
-        V1Call(V1Request(operation, method, path, body = body)) { decode(V1Folder.serializer(), it).toFolder() }
+    /** A write whose answer the app doesn't read. */
+    private fun <B, A> write(
+        operation: V1Wire.Operation<B, A>,
+        vararg parameters: Pair<String, String>,
+        query: List<Pair<String, String>> = emptyList(),
+        body: B? = null,
+        refreshesViews: Boolean = true,
+    ) = V1Call(request(operation, parameters, query, body, ANDROID_CLIENT, refreshesViews)) { }
 
-    private fun strings(values: List<String>) = JsonArray(values.map(::JsonPrimitive))
-
-    private fun <T> decode(strategy: DeserializationStrategy<T>, value: JsonElement): T = teakJson.decodeFromJsonElement(strategy, value)
-
-    private fun JsonObject.boolean(key: String) = (get(key) as? JsonPrimitive)?.content == "true"
+    private fun <B, A> request(
+        operation: V1Wire.Operation<B, A>,
+        parameters: Array<out Pair<String, String>>,
+        query: List<Pair<String, String>>,
+        body: B?,
+        client: String,
+        refreshesViews: Boolean,
+    ) = V1Request(
+        operation = operation.id,
+        method = operation.method,
+        // Filled in as they are: HttpTeakApi encodes each path segment.
+        path = parameters.fold(operation.path) { path, (name, value) -> path.replace("{$name}", value) },
+        query = query,
+        body = body?.let { teakJson.encodeToJsonElement(operation.body, it) },
+        client = client,
+        refreshesViews = refreshesViews,
+    )
 }
 
 fun <T> TeakApi.subscribe(call: V1Call<T>): Flow<Result<T>> =
@@ -209,7 +215,3 @@ suspend fun <T> TeakApi.send(call: V1Call<T>): T = call.decode(write(call.reques
 fun <T : Any> Flow<Result<T>>.notFoundAsNull(): Flow<Result<T?>> = map { result ->
     result.fold({ Result.success(it) }, { error -> if ((error as? TeakException)?.isNotFound == true) Result.success(null) else Result.failure(error) })
 }
-
-/** `/v1/me`'s account, as the app shows it. */
-val V1Me.currentUser: CurrentUser
-    get() = CurrentUser(id = id, email = email, name = name, hasPremium = plan == "pro", cardCount = cardCount, canCreateCard = canCreateCard)
