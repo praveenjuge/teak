@@ -134,7 +134,12 @@ const makeTester = <R>(
       fn(name, () => runTest(provide(Effect.suspend(self))), timeout);
 
   const tester = register(test as BunTestFn) as Tester<R>;
-  tester.only = register(test.only as BunTestFn) as Tester<R>;
+  // Bun throws on reading `test.only` in CI, so it's looked up on use.
+  Object.defineProperty(tester, "only", {
+    configurable: true,
+    enumerable: true,
+    get: () => register(test.only as BunTestFn) as Tester<R>,
+  });
   tester.skip = register(test.skip as BunTestFn) as Tester<R>;
   tester.todo = register(test.todo as BunTestFn) as Tester<R>;
   tester.if = (condition) =>
