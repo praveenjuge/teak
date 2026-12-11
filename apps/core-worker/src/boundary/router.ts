@@ -38,6 +38,15 @@ export type RouteHandler = (
   request: WorkerRequest["Service"]
 ) => Effect.Effect<Response, unknown, RouteServices>;
 
+/**
+ * Each route's own web Response, handed back as it is: rebuilding one
+ * (`toWeb`) would drop a WebSocket upgrade's socket and refuse its 101.
+ */
+const rawResponses = new WeakMap<
+  HttpServerResponse.HttpServerResponse,
+  Response
+>();
+
 /** The route's answer, `HttpAnswer` included, as the router serves it. */
 const served = (
   method: string,
@@ -63,7 +72,11 @@ const served = (
       inClientTrace(request.request.headers, (promise) =>
         request.ctx.waitUntil(promise)
       ),
-      Effect.map(HttpServerResponse.fromWeb)
+      Effect.map((response) => {
+        const served = HttpServerResponse.fromWeb(response);
+        rawResponses.set(served, response);
+        return served;
+      })
     );
   });
 
@@ -159,7 +172,8 @@ export const makeRouter = (routes: readonly WebRoute[]) => {
   ): Effect.Effect<Response | null, unknown, Bindings | TeakConfig> =>
     httpEffect.pipe(
       Effect.map((response) => {
-        const answered = HttpServerResponse.toWeb(response);
+        const answered =
+          rawResponses.get(response) ?? HttpServerResponse.toWeb(response);
         // HEAD runs the GET route (HttpRouter), without its body.
         return request.request.method === "HEAD"
           ? withoutBody(answered)
