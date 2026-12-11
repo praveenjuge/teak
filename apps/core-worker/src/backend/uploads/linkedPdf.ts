@@ -1,10 +1,10 @@
 import type { Doc } from "@teak/api/appApi/model";
 import type { Value } from "@teak/api/appApi/wireValue";
+import type { PublicApiOperationId } from "@teak/api/contract";
 import {
   buildCardObjectKey,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import { isArxivPdfUrl, parseArxivId } from "@teak/shared/utils/arxiv";
 import { Effect, Schema } from "effect";

@@ -7,11 +7,9 @@ import {
   type V1Client,
   V1Headers,
 } from "@teak/api/client";
+import type { PublicApiOperationId } from "@teak/api/contract";
+import { v1ReadsBody } from "@teak/api/httpApi";
 import type { V1Input, V1Result } from "@teak/api/operations";
-import {
-  type PublicApiOperationId,
-  publicApiOperationSpec,
-} from "@teak/shared/publicApiContract";
 import { TEAK_CLIENT_HEADER } from "@teak/shared/publicApiHeaders";
 import {
   Cause,
@@ -241,7 +239,7 @@ export class AppApi extends Context.Service<
             params?: Record<string, string>;
             query?: object;
           };
-          const { body: readsBody } = publicApiOperationSpec(operationId);
+          const readsBody = v1ReadsBody(operationId);
           const answer = yield* (yield* clientOf)
             .call(operationId, {
               ...(params ? { params } : {}),

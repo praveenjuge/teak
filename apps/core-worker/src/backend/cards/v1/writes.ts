@@ -1,5 +1,6 @@
 import type { Doc } from "@teak/api/appApi/model";
 import { parsePublicApiBody } from "@teak/api/bodies";
+import type { PublicApiOperationId } from "@teak/api/contract";
 import { BulkCardsRequest } from "@teak/api/schemas/cards";
 import {
   explainInvalidCardSource,
@@ -11,7 +12,6 @@ import {
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
 import { PAGE_SNAPSHOT_ROLE } from "@teak/shared/pageArchive";
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { isCardHidden } from "@teak/shared/tags";
 import { cardAppUrl } from "@teak/shared/webRoutes";
 import { Effect } from "effect";

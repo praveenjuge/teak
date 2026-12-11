@@ -39,6 +39,7 @@
   },
   "devDependencies": {
     "@effect/platform-node": "4.2.1",
+    "@teak/api": "workspace:*",
     "@teak/i18n": "workspace:*",
     "@teak/shared": "workspace:*",
     "@types/node": "^26.6.12",

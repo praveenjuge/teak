@@ -1,5 +1,5 @@
+import type { SearchMode } from "@teak/api/contract";
 import type { CardType } from "@teak/shared/constants";
-import type { SearchMode } from "@teak/shared/publicApiContract";
 import { clampPublicApiLimit } from "@teak/shared/publicApiLimits";
 import {
   expressionFolderNames,

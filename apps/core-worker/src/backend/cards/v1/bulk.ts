@@ -1,4 +1,5 @@
 import type { Doc } from "@teak/api/appApi/model";
+import type { BulkCardOperation } from "@teak/api/contract";
 import type { BulkCardAction } from "@teak/shared/bulkCardActions";
 import { bulkItemProblem } from "@teak/shared/bulkItems";
 import {
@@ -10,7 +11,6 @@ import {
   type CardType,
   cardTypes,
 } from "@teak/shared/constants";
-import type { BulkCardOperation } from "@teak/shared/publicApiContract";
 import { isSafeExternalUrl, UnsafeUrlError } from "@teak/shared/utils/safeUrl";
 import { type ApiCardSource, changeSourceFor } from "../../auth/v1Caller";
 import { isDocumentId, ReadError } from "../../reads/appApi";

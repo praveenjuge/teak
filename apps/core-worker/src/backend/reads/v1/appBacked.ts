@@ -1,7 +1,7 @@
 import type { AppApiFunctionName } from "@teak/api/appApi/contract";
+import type { PublicApiOperationId } from "@teak/api/contract";
 import { decodeRequest } from "@teak/api/issues";
 import { decodeV1Query } from "@teak/api/requestCheck";
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { Effect, type Schema } from "effect";
 import { appOutcome } from "../appApi";
 import type { ReadContext } from "../context";

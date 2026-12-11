@@ -1,3 +1,4 @@
+import type { PublicApiOperationCall } from "@teak/api/contract";
 import {
   findTeakTool,
   type TeakTool,
@@ -6,7 +7,6 @@ import {
   toolInputSchema,
 } from "@teak/api/mcp/catalog";
 import { parseToolInput } from "@teak/api/mcp/tools";
-import type { PublicApiOperationCall } from "@teak/shared/publicApiContract";
 
 /**
  * Minimal structural view of the WebMCP `ModelContext` API surface Teak uses.

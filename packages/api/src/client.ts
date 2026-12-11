@@ -1,4 +1,3 @@
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { Context, Data, Effect, Layer, Schema } from "effect";
 import {
   HttpClient,
@@ -12,6 +11,7 @@ import {
   type HttpApiEndpoint,
   HttpApiMiddleware,
 } from "effect/http-api";
+import type { PublicApiOperationId } from "./contract";
 import {
   TeakApi,
   V1_GROUP_OF,

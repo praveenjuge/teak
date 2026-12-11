@@ -1,3 +1,10 @@
+import {
+  PUBLIC_API_OPERATIONS,
+  type PublicApiOperationCall,
+  type PublicApiOperationId,
+  publicApiPath,
+} from "@teak/api/contract";
+import { v1ReadsBody } from "@teak/api/httpApi";
 import { TEAK_V1_TOOLS } from "@teak/api/mcp/catalog";
 import { isTeakV1Tool, runTeakV1Tool } from "@teak/api/mcp/tools";
 import { TEAK_FILES_ORIGIN } from "@teak/shared/filesOrigins";
@@ -10,13 +17,6 @@ import {
   MCP_SERVER_INFO,
   MCP_SERVER_INSTRUCTIONS,
 } from "@teak/shared/mcp/protocol";
-import {
-  PUBLIC_API_OPERATIONS,
-  type PublicApiOperationCall,
-  type PublicApiOperationId,
-  type PublicApiOperationSpec,
-  publicApiPath,
-} from "@teak/shared/publicApiContract";
 import { Cause, type Context, Effect, Layer, Schema } from "effect";
 import { McpSchema, McpServer } from "effect/ai";
 import { Hono } from "hono";
@@ -121,9 +121,7 @@ const executeOperation = (
     if (STANDALONE_OPERATIONS.has(call.operationId)) {
       return apiJson(404, { code: "NOT_FOUND", error: "Route not found" });
     }
-    const spec = PUBLIC_API_OPERATIONS[
-      call.operationId
-    ] as PublicApiOperationSpec;
+    const { method } = PUBLIC_API_OPERATIONS[call.operationId];
     const url = new URL(publicApiPath(call.operationId, call.params), origin);
     for (const [key, value] of Object.entries(call.query ?? {})) {
       if (Array.isArray(value)) {
@@ -142,11 +140,11 @@ const executeOperation = (
     }
     return yield* v1Operation(caller, {
       body:
-        spec.body === true && call.body !== undefined
+        v1ReadsBody(call.operationId) && call.body !== undefined
           ? JSON.stringify(call.body)
           : "",
       idempotencyKey: new Headers(call.headers).get("Idempotency-Key"),
-      method: spec.method,
+      method,
       operationId: call.operationId,
       params: { ...(call.params ?? {}) },
       url: url.href,

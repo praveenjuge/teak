@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { createInterface } from "node:readline";
+import { PUBLIC_API_MAX_BULK_ITEMS } from "@teak/api/contract";
 import { isSupportedLocale, LOCALE_NAMES } from "@teak/i18n/locales";
 import { MAX_FOLDER_CARD_IDS } from "@teak/shared/folders";
-import { PUBLIC_API_MAX_BULK_ITEMS } from "@teak/shared/publicApiContract";
 import {
   THUMBNAIL_ERROR_MESSAGES,
   THUMBNAIL_MAX_BYTES,

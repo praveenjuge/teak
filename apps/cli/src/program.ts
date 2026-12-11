@@ -1,9 +1,9 @@
-import { FOLDER_COLORS } from "@teak/shared/folders";
-import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import {
   BULK_CARD_OPERATIONS,
   PUBLIC_API_MAX_BULK_ITEMS,
-} from "@teak/shared/publicApiContract";
+} from "@teak/api/contract";
+import { FOLDER_COLORS } from "@teak/shared/folders";
+import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import { THUMBNAIL_MAX_BYTES } from "@teak/shared/thumbnails";
 import { formatBytes } from "@teak/shared/utils/formatBytes";
 import { Effect, Option } from "effect";

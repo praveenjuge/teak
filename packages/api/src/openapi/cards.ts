@@ -1,4 +1,8 @@
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
+import { PUBLIC_API_MAX_LIMIT } from "@teak/shared/publicApiLimits";
+import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
+import { Schema } from "effect";
+import { THUMBNAIL_TYPES_DESCRIPTION } from "../bodies";
 import {
   ARCHIVED_FILTERS,
   CARD_CONTENT_KINDS,
@@ -6,11 +10,7 @@ import {
   PUBLIC_API_CARD_TYPES,
   SEARCH_MODES,
   SEARCH_QUERY_HELP,
-} from "@teak/shared/publicApiContract";
-import { PUBLIC_API_MAX_LIMIT } from "@teak/shared/publicApiLimits";
-import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
-import { Schema } from "effect";
-import { THUMBNAIL_TYPES_DESCRIPTION } from "../bodies";
+} from "../contract";
 import { documented, Url } from "../schema";
 import {
   BulkCardsRequest,

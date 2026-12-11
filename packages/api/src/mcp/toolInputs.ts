@@ -8,6 +8,9 @@ import {
   COLOR_HUE_BUCKETS,
   VISUAL_STYLE_TAXONOMY,
 } from "@teak/shared/constants";
+import { MAX_PALETTE_COLORS } from "@teak/shared/utils/colorUtils";
+import { Exit, Schema, SchemaTransformation } from "effect";
+import { PUBLIC_API_BODIES, type PublicApiBodyOperationId } from "../bodies";
 import {
   ARCHIVED_FILTERS,
   BULK_CARD_OPERATIONS,
@@ -21,10 +24,7 @@ import {
   PUBLIC_API_MAX_LIMIT,
   SEARCH_MODES,
   SEARCH_QUERY_HELP,
-} from "@teak/shared/publicApiContract";
-import { MAX_PALETTE_COLORS } from "@teak/shared/utils/colorUtils";
-import { Exit, Schema, SchemaTransformation } from "effect";
-import { PUBLIC_API_BODIES, type PublicApiBodyOperationId } from "../bodies";
+} from "../contract";
 import { leafMessage, leaves } from "../issues";
 import { documented } from "../schema";
 

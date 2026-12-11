@@ -13,17 +13,17 @@ import {
 import { TEAK_APP_TOOL_META } from "@teak/shared/mcp/appResource";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import {
-  CARD_CONTENT_KINDS,
-  PUBLIC_API_MAX_BULK_ITEMS,
-  type PublicApiOperationCall,
-  type PublicApiQueryValue,
-} from "@teak/shared/publicApiContract";
-import {
   THUMBNAIL_MAX_BYTES,
   THUMBNAIL_MIME_TYPES,
 } from "@teak/shared/thumbnails";
 import { formatBytes } from "@teak/shared/utils/formatBytes";
 import { Schema } from "effect";
+import {
+  CARD_CONTENT_KINDS,
+  PUBLIC_API_MAX_BULK_ITEMS,
+  type PublicApiOperationCall,
+  type PublicApiQueryValue,
+} from "../contract";
 import {
   bodyOf,
   bodyToolSchema,

@@ -1,5 +1,5 @@
 import type { Doc } from "@teak/api/appApi/model";
-import { CARD_CONTENT_KINDS } from "@teak/shared/publicApiContract";
+import { CARD_CONTENT_KINDS } from "@teak/api/contract";
 import { PUBLIC_API_MAX_LIMIT } from "@teak/shared/publicApiLimits";
 import { applyQuoteFormattingToList } from "@teak/shared/quoteFormatting";
 import { combineSearchQueries } from "@teak/shared/search/qualifiers";

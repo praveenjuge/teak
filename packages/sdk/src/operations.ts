@@ -4,7 +4,7 @@
  * test checks every member reaches exactly these. A member missing from the
  * list doesn't compile.
  */
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import type { PublicApiOperationId } from "@teak/api/contract";
 import type { TeakClient } from "./index";
 
 type Members<T> = {

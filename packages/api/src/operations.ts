@@ -1,9 +1,6 @@
-import type {
-  PUBLIC_API_OPERATIONS,
-  PublicApiOperationId,
-} from "@teak/shared/publicApiContract";
 import type { Schema } from "effect";
 import type { PUBLIC_API_BODIES } from "./bodies";
+import type { PUBLIC_API_OPERATIONS, PublicApiOperationId } from "./contract";
 import type { COMPONENT_SCHEMAS } from "./openapi/components";
 import type { API_OPERATIONS } from "./openapi/document";
 

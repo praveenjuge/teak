@@ -10,7 +10,7 @@ import {
   type PublicApiOperationId,
   publicApiOperationSpec,
   publicApiPathParams,
-} from "@teak/shared/publicApiContract";
+} from "@teak/api/contract";
 import { Duration, Effect, Option } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { errorFromResponse, TeakApiError } from "./errors";

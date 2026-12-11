@@ -60,7 +60,7 @@
     "newPromise": 0,
     "promiseApi": 0,
     "thenChain": 0,
-    "tryCatch": 29,
+    "tryCatch": 28,
     "fetch": 2
   },
   "packages/tests": {

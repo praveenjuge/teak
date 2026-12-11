@@ -1,5 +1,5 @@
 import type { AppApiFunctionName } from "@teak/api/appApi/contract";
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import type { PublicApiOperationId } from "@teak/api/contract";
 import { Clock, Effect } from "effect";
 import { appAnswer, appReadAnswer, type ReadResponse } from "./appApi";
 import type {

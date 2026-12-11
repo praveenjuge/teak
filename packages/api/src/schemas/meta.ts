@@ -1,5 +1,5 @@
-import { PUBLIC_API_ERROR_CODES } from "@teak/shared/publicApiContract";
 import { Schema } from "effect";
+import { PUBLIC_API_ERROR_CODES } from "../contract";
 import { documented, Url } from "../schema";
 
 // The API's error body, its health and discovery answers, and the caller's

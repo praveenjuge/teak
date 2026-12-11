@@ -1,4 +1,5 @@
 import { checkV1Answer } from "@teak/api/answerCheck";
+import type { PublicApiOperationId } from "@teak/api/contract";
 import {
   TeakApi,
   V1_AREAS,
@@ -14,7 +15,6 @@ import {
   type V1Refusal,
 } from "@teak/api/requestCheck";
 import { BootstrapAccountRequest } from "@teak/api/schemas/account";
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { Cause, Context, Data, Effect, Layer, Option, Scope } from "effect";
 import {
   HttpRouter,

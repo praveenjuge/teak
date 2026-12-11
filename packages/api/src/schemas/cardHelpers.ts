@@ -1,7 +1,7 @@
 import { cardTypes } from "@teak/shared/constants";
-import { SEARCH_MODES } from "@teak/shared/publicApiContract";
 import { CARD_LIST_SORTS } from "@teak/shared/search/sort";
 import { Schema } from "effect";
+import { SEARCH_MODES } from "../contract";
 import { looseStruct, strictStruct } from "../schema";
 
 // What the card helpers Teak's apps call take and answer: a new vault's

@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { bulkItemProblem } from "@teak/shared/bulkItems";
 import {
   BULK_CARD_OPERATIONS,
   PUBLIC_API_MAX_BULK_ITEMS,
-} from "@teak/shared/publicApiContract";
+} from "@teak/api/contract";
+import { bulkItemProblem } from "@teak/shared/bulkItems";
 import { randomShuffleSeed } from "@teak/shared/search/shuffle";
 import { Effect, FileSystem } from "effect";
 import {

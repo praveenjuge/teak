@@ -1,4 +1,4 @@
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import type { PublicApiOperationId } from "@teak/api/contract";
 import type { ReadResponse } from "../appApi";
 
 // Every `/v1` answer the vault gives passes here on its way out. Nothing

@@ -1,5 +1,5 @@
 import { parsePublicApiBody } from "@teak/api/bodies";
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import type { PublicApiOperationId } from "@teak/api/contract";
 import type { TagOperationKind } from "@teak/shared/tags";
 import { Effect } from "effect";
 import type { V1Write } from "../cards/v1/writes";

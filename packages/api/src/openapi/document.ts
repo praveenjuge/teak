@@ -1,11 +1,11 @@
+import { SchemaAST } from "effect";
+import { OpenApi } from "effect/http-api";
+import { PUBLIC_API_BODIES } from "../bodies";
 import {
   PUBLIC_API_OPERATION_IDS,
   PUBLIC_API_OPERATIONS,
   type PublicApiOperationId,
-} from "@teak/shared/publicApiContract";
-import { SchemaAST } from "effect";
-import { OpenApi } from "effect/http-api";
-import { PUBLIC_API_BODIES } from "../bodies";
+} from "../contract";
 import { TeakApi } from "../httpApi";
 import { accountOperations } from "./account";
 import {

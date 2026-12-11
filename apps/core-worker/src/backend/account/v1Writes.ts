@@ -1,10 +1,10 @@
+import type { PublicApiOperationId } from "@teak/api/contract";
 import {
   CheckoutRequest,
   CreateApiKeyRequest,
   SetEmailSavingRequest,
   UpdateMeRequest,
 } from "@teak/api/schemas/account";
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { Effect } from "effect";
 import type { V1Write, V1WriteCall } from "../cards/v1/writes";
 import {

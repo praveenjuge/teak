@@ -2,13 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { APP_API_FUNCTIONS } from "@teak/api/appApi/contract";
 import {
-  TEAK_TOOLS,
-  TEAK_V1_TOOLS,
-  toolInputSchema,
-} from "@teak/api/mcp/catalog";
-import { runTeakV1Tool } from "@teak/api/mcp/tools";
-import { CARD_ERROR_CODES } from "@teak/shared/constants";
-import {
   APP_ONLY_CARD_ERROR_CODES,
   CARD_LIST_PARAMS,
   type CardListParam,
@@ -16,7 +9,14 @@ import {
   PUBLIC_API_ERROR_CODES,
   PUBLIC_API_OPERATION_IDS,
   type PublicApiOperationCall,
-} from "@teak/shared/publicApiContract";
+} from "@teak/api/contract";
+import {
+  TEAK_TOOLS,
+  TEAK_V1_TOOLS,
+  toolInputSchema,
+} from "@teak/api/mcp/catalog";
+import { runTeakV1Tool } from "@teak/api/mcp/tools";
+import { CARD_ERROR_CODES } from "@teak/shared/constants";
 import { Effect } from "effect";
 import { commandPaths, findCommand } from "../../apps/cli/src/help";
 import { program } from "../../apps/cli/src/index";

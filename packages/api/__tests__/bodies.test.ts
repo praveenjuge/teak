@@ -1,20 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import {
-  PUBLIC_API_OPERATION_IDS,
-  publicApiOperationSpec,
-} from "@teak/shared/publicApiContract";
-import {
   PUBLIC_API_BODIES,
   type PublicApiBodyOperationId,
   parsePublicApiBody,
 } from "../src/bodies";
+import { PUBLIC_API_OPERATION_IDS } from "../src/contract";
+import { v1ReadsBody } from "../src/httpApi";
 
 describe("public API request bodies", () => {
   test("every declared body belongs to an operation that reads one", () => {
     const ids = Object.keys(PUBLIC_API_BODIES) as PublicApiBodyOperationId[];
     for (const id of ids) {
       expect(PUBLIC_API_OPERATION_IDS).toContain(id);
-      expect(publicApiOperationSpec(id).body).toBe(true);
+      expect(v1ReadsBody(id)).toBe(true);
     }
   });
 

@@ -1,10 +1,7 @@
-import {
-  PUBLIC_API_CARD_TYPES,
-  SEARCH_MODES,
-} from "@teak/shared/publicApiContract";
 import { PUBLIC_API_MAX_LIMIT } from "@teak/shared/publicApiLimits";
 import { CARD_LIST_SORTS } from "@teak/shared/search/sort";
 import { Schema } from "effect";
+import { PUBLIC_API_CARD_TYPES, SEARCH_MODES } from "../contract";
 import type { QueryReading } from "../requestCheck";
 import {
   CardBacklinks,
