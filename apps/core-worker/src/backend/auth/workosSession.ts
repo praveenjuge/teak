@@ -5,6 +5,7 @@ import {
 } from "@teak/shared/workosIds";
 import { Data, Effect } from "effect";
 import { errors, type JWTPayload, type JWTVerifyGetKey, jwtVerify } from "jose";
+import { runRejectingAsThrown } from "../background/causeMessage";
 import { parseWorkosApiBase, workosIssuer } from "../workos/workosApi";
 import { remoteKeySet } from "./jwksCache";
 
@@ -67,43 +68,55 @@ const readingKeys =
     }
   };
 
+/** AuthKit's signing keys couldn't be read, so no session can be checked. */
+export class SessionCheckUnavailable extends Data.TaggedError(
+  "SessionCheckUnavailable"
+)<{ cause: unknown }> {}
+
+interface SessionCheckOptions {
+  clientId: string;
+  keySet: JWTVerifyGetKey;
+}
+
 /**
- * The caller of an AuthKit session token, or null when the token isn't one:
- * a bad signature, another issuer, expired or without an expiry, or without
- * a WorkOS user and session. The rules:
+ * The caller of an AuthKit session token and every claim of it, or null
+ * when the token isn't one: a bad signature, another issuer, expired or
+ * without an expiry, or without a WorkOS user and session. The rules:
  * RS256 signed by the client's keys, issued by
  * `https://api.workos.com/user_management/<client>`, and no audience check.
- * Throws when WorkOS's keys can't be read, which is not the caller's fault.
+ * Fails with `SessionCheckUnavailable` when WorkOS's keys can't be read
+ * (its cause a `KeySetUnavailable`), which is not the caller's fault.
  */
-export const verifyWorkosSession = async (
+export const checkSessionToken = Effect.fn("auth.checkSessionToken")(function* (
   token: string,
-  { clientId, keySet }: { clientId: string; keySet: JWTVerifyGetKey }
-): Promise<WorkosSession | null> =>
-  (await verifyWorkosSessionClaims(token, { clientId, keySet }))?.session ??
-  null;
-
-/** `verifyWorkosSession`, with the token's claims. */
-export const verifyWorkosSessionClaims = async (
-  token: string,
-  { clientId, keySet }: { clientId: string; keySet: JWTVerifyGetKey }
-): Promise<VerifiedSession | null> => {
+  { clientId, keySet }: SessionCheckOptions
+): Effect.fn.Return<VerifiedSession | null, SessionCheckUnavailable> {
   if (!WORKOS_CLIENT_ID.test(clientId)) {
-    throw new Error("WORKOS_CLIENT_ID must be a WorkOS client ID.");
+    return yield* new SessionCheckUnavailable({
+      cause: new Error("WORKOS_CLIENT_ID must be a WorkOS client ID."),
+    });
   }
-  let payload: Awaited<ReturnType<typeof jwtVerify>>["payload"];
-  try {
-    ({ payload } = await jwtVerify(token, readingKeys(keySet), {
-      algorithms: ["RS256"],
-      issuer: workosIssuer(clientId),
-      // jose checks expiry only when the claim is there.
-      requiredClaims: ["exp"],
-    }));
-  } catch (error) {
-    if (error instanceof errors.JOSEError) {
-      return null;
-    }
-    throw error;
+  const verified = yield* Effect.tryPromise({
+    try: () =>
+      jwtVerify(token, readingKeys(keySet), {
+        algorithms: ["RS256"],
+        issuer: workosIssuer(clientId),
+        // jose checks expiry only when the claim is there.
+        requiredClaims: ["exp"],
+      }),
+    catch: (cause) =>
+      cause instanceof errors.JOSEError
+        ? null
+        : new SessionCheckUnavailable({ cause }),
+  }).pipe(
+    Effect.catch((failed) =>
+      failed === null ? Effect.succeed(null) : Effect.fail(failed)
+    )
+  );
+  if (!verified) {
+    return null;
   }
+  const { payload } = verified;
   const { sid, sub } = payload;
   if (
     typeof sub !== "string" ||
@@ -122,28 +135,27 @@ export const verifyWorkosSessionClaims = async (
       emailVerified: payload.email_verified === true,
     },
   };
-};
+});
+
+/**
+ * `checkSessionToken` as a Promise: null for a token that doesn't verify,
+ * and rejects with `KeySetUnavailable` when the keys can't be read.
+ */
+export const verifyWorkosSessionClaims = (
+  token: string,
+  options: SessionCheckOptions
+): Promise<VerifiedSession | null> =>
+  runRejectingAsThrown(checkSessionToken(token, options));
+
+/** `verifyWorkosSessionClaims`'s session alone. */
+export const verifyWorkosSession = async (
+  token: string,
+  options: SessionCheckOptions
+): Promise<WorkosSession | null> =>
+  (await verifyWorkosSessionClaims(token, options))?.session ?? null;
 
 /** The bearer token of an `Authorization` header, if it has one. */
 export const bearerToken = (header: string | undefined): string | null => {
   const match = header?.match(/^Bearer\s+(\S+)\s*$/i);
   return match?.[1] ?? null;
 };
-
-/** AuthKit's signing keys couldn't be read, so no session can be checked. */
-export class SessionCheckUnavailable extends Data.TaggedError(
-  "SessionCheckUnavailable"
-)<{ cause: unknown }> {}
-
-/**
- * `verifyWorkosSessionClaims` as an Effect: null for a token that doesn't
- * verify, `SessionCheckUnavailable` when the keys can't be read.
- */
-export const checkSessionToken = (
-  token: string,
-  options: { clientId: string; keySet: JWTVerifyGetKey }
-): Effect.Effect<VerifiedSession | null, SessionCheckUnavailable> =>
-  Effect.tryPromise({
-    try: () => verifyWorkosSessionClaims(token, options),
-    catch: (cause) => new SessionCheckUnavailable({ cause }),
-  });
