@@ -438,7 +438,7 @@ struct ShareView: View {
             }
             .background(.fill.quaternary, in: .rect(cornerRadius: 20, style: .continuous))
             if let error = model.detailsError {
-                Label(error, systemImage: "exclamationmark.circle.fill")
+                Label(error, icon: "circle-exclamation-point")
                     .font(.allo(.footnote))
                     .foregroundStyle(.red)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -450,7 +450,7 @@ struct ShareView: View {
     }
 
     @ViewBuilder private var cardFields: some View {
-        row(symbol: "number") {
+        row(symbol: "hash") {
             TextField(tr("native.actions.addTags"), text: $tags)
                 .focused($focus, equals: .tags)
                 .submitLabel(.next)
@@ -463,7 +463,7 @@ struct ShareView: View {
         }
         .reveal(order: 0)
         Divider().padding(.leading, 48)
-        row(symbol: "text.alignleft") {
+        row(symbol: "text-align-start") {
             TextField(tr("native.share.addNote"), text: $note, axis: .vertical)
                 .focused($focus, equals: .note)
                 .lineLimit(1...4)
@@ -476,7 +476,7 @@ struct ShareView: View {
 
     private func row(symbol: String, @ViewBuilder content: () -> some View) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol)
+            Image(icon: symbol)
                 .font(.allo(.body).weight(.medium))
                 .foregroundStyle(.secondary)
                 .frame(width: 24)
@@ -492,14 +492,14 @@ struct ShareView: View {
         let names = model.folderNames
         let summary = names.formatted(.list(type: .and).locale(AppLanguage.locale))
         return Button { isPickingFolders = true } label: {
-            row(symbol: names.isEmpty ? "folder" : "folder.fill") {
+            row(symbol: names.isEmpty ? "folder" : "folder-solid") {
                 HStack {
                     Text(names.isEmpty ? tr("native.share.addToFolders") : summary)
                         .foregroundStyle(names.isEmpty ? .secondary : .primary)
                         .lineLimit(1)
                         .contentTransition(.opacity)
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
+                    Image(icon: "chevron-right")
                         .font(.allo(.footnote).weight(.semibold))
                         .foregroundStyle(.tertiary)
                 }

@@ -65,6 +65,7 @@ targets:
         excludes:
           - "Resources/Info-*.plist"
           - "Resources/*.entitlements"
+      - path: Shared/Vadivam.xcassets
     settings:
       base:
         PRODUCT_NAME: Teak
@@ -98,6 +99,7 @@ targets:
         excludes:
           - "Info.plist"
           - "*.entitlements"
+      - path: Shared/Vadivam.xcassets
     settings:
       base:
         PRODUCT_NAME: ShareExtension
@@ -159,6 +161,7 @@ targets:
       - path: Teak/Intents/OpenAppIntents.swift
       - path: Teak/Intents/IntentSession.swift
       - path: Teak/Resources/AppIntents.xcstrings
+      - path: Shared/Vadivam.xcassets
     settings:
       base:
         PRODUCT_NAME: TeakWidgets

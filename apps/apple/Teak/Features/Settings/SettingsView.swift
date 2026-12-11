@@ -119,7 +119,7 @@ struct AccountHeader: View {
                 if let initial {
                     Text(initial).font(.allo(.title2).weight(.semibold))
                 } else {
-                    Image(systemName: "person.fill").font(.allo(.title2))
+                    Image(icon: "user").font(.allo(.title2))
                 }
             }
             .foregroundStyle(.white)

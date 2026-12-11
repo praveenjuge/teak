@@ -40,6 +40,8 @@
 		50A9E6A40C46EC6BD15ED9E4 /* SafariWebExtensionHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 068CE95962841A9057B5472B /* SafariWebExtensionHandler.swift */; };
 		531C9DE90DBE1F6A758D1F5E /* TeakCore in Frameworks */ = {isa = PBXBuildFile; productRef = FFDC83C6E603B2D30AD15EB1 /* TeakCore */; };
 		5BF2BE72834C1F430546D85D /* TeakUI in Frameworks */ = {isa = PBXBuildFile; productRef = 6F6A3A42782815CB35DFE813 /* TeakUI */; };
+		5CCFECC3BF41320F6D3612CE /* Vadivam.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AB0DEF2E64786B3156F5F968 /* Vadivam.xcassets */; };
+		61233B0AA7AC17A05D728D80 /* Vadivam.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AB0DEF2E64786B3156F5F968 /* Vadivam.xcassets */; };
 		6129572D0B477BD1CDA57006 /* popup.css in Resources */ = {isa = PBXBuildFile; fileRef = 005BE33C57BE4A949C714E10 /* popup.css */; };
 		67B048B512A2AE943F41C947 /* OpenCardIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9E4A7C7369968E741E441F8 /* OpenCardIntent.swift */; };
 		68B5196CE99A1E0CFAA9FCA0 /* CardDetailModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 023C0132FA1156ABEEBF08E6 /* CardDetailModel.swift */; };
@@ -74,6 +76,7 @@
 		AF55BC39EBC04C40378BB4FD /* CardPreviews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D536980FFE491122D6407C /* CardPreviews.swift */; };
 		B33C43CAFF9E6D3A752F0878 /* SpotlightIndexer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73398FFB255AE0403EB2DDE3 /* SpotlightIndexer.swift */; };
 		BABE0E920FA931BDF96D06B5 /* AppIntents.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = D606D982DC768AADB4134838 /* AppIntents.xcstrings */; };
+		BEADC330D0134A15E5933C42 /* Vadivam.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AB0DEF2E64786B3156F5F968 /* Vadivam.xcassets */; };
 		C122C1D02C0878AF7F8FC1CE /* Allo-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 83CF07DB5AA88936684946E9 /* Allo-OFL.txt */; };
 		C83C290350B432DEC81C2DA8 /* CardDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13C31EB7F1B7572867D99BCC /* CardDetailView.swift */; };
 		CA936634E82AC028BE4DD6AE /* LanguageModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FB394A36A18ACECFC01E2CA /* LanguageModel.swift */; };
@@ -193,6 +196,7 @@
 		A70994655951C2A6A64F37A2 /* PostHogReporting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostHogReporting.swift; sourceTree = "<group>"; };
 		A764AEAD9FFF717F9C2A68C8 /* TeakShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeakShortcuts.swift; sourceTree = "<group>"; };
 		AA3D8FEA2B3FA68FFC3BE32D /* CardEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardEntity.swift; sourceTree = "<group>"; };
+		AB0DEF2E64786B3156F5F968 /* Vadivam.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Vadivam.xcassets; sourceTree = "<group>"; };
 		B195766D8684A763BB1AB093 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		B7FAA81DD73D5F9027B68CD8 /* CardFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardFiles.swift; sourceTree = "<group>"; };
 		B8FC22D12BEDFA49700BBF69 /* Teak.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Teak.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -414,6 +418,7 @@
 			children = (
 				DC5AAB7621451403981BC16A /* Packages */,
 				59E28222DC011B338D20C1BD /* SafariExtension */,
+				F183676FE62C9A664D69718D /* Shared */,
 				C8F17355375D522385ADF462 /* ShareExtension */,
 				B8FA874A61E0305BA400A7B2 /* Teak */,
 				CECF329C69A9F8E4FB7CD77D /* TeakUITests */,
@@ -518,6 +523,14 @@
 			path = Features;
 			sourceTree = "<group>";
 		};
+		F183676FE62C9A664D69718D /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				AB0DEF2E64786B3156F5F968 /* Vadivam.xcassets */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -611,6 +624,7 @@
 			buildConfigurationList = E1904BCD4A38A7B4977396E3 /* Build configuration list for PBXNativeTarget "ShareExtension" */;
 			buildPhases = (
 				2137EEED6E9D6A61F1526D34 /* Sources */,
+				BD1DB6F246DFBAFF8BA112CA /* Resources */,
 				AFAABE3C5DDF0224F24DD2B5 /* Frameworks */,
 			);
 			buildRules = (
@@ -703,6 +717,7 @@
 				8889D78B04C7F809F8908321 /* InfoPlist.xcstrings in Resources */,
 				69554D700DCBF5E4F7A831CD /* Localizable.xcstrings in Resources */,
 				A0FCE52D7211226DD596F7B0 /* ServicesMenu.xcstrings in Resources */,
+				BEADC330D0134A15E5933C42 /* Vadivam.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -722,12 +737,21 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		BD1DB6F246DFBAFF8BA112CA /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				61233B0AA7AC17A05D728D80 /* Vadivam.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		CE2F0F53573E6636A855FEA2 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				4BEF04DA93BAA35F146DDFA8 /* AppIntents.xcstrings in Resources */,
 				EF9B49989FA5EB27E60A8CE0 /* Assets.xcassets in Resources */,
+				5CCFECC3BF41320F6D3612CE /* Vadivam.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

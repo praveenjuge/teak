@@ -1,5 +1,6 @@
 import SwiftUI
 import TeakCore
+import TeakUI
 
 struct LoadingView: View {
     var body: some View {
@@ -15,7 +16,7 @@ struct OfflineView: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label(tr("native.app.offline.title"), systemImage: "wifi.slash")
+            Label(tr("native.app.offline.title"), image: "wifi-off")
         } description: {
             Text(tr("native.app.offline.message"))
         } actions: {
@@ -32,7 +33,7 @@ struct FailedView: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label(tr("native.app.failed.title"), systemImage: "exclamationmark.triangle")
+            Label(tr("native.app.failed.title"), image: "triangle-exclamation-point")
         } description: {
             Text(message)
         } actions: {
@@ -50,7 +51,7 @@ struct UpdateRequiredView: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label(tr("native.app.updateRequired.title"), systemImage: "arrow.down.app")
+            Label(tr("native.app.updateRequired.title"), image: "download")
         } description: {
             Text(tr("native.app.updateRequired.message"))
         } actions: {

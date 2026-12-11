@@ -29,10 +29,10 @@ struct CardPreview: View {
 
 private struct Unavailable: View {
     let label: String
-    var symbol = "photo"
+    var symbol = "image"
 
     var body: some View {
-        Label(label, systemImage: symbol)
+        Label(label, icon: symbol)
             .font(.allo(.subheadline))
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, minHeight: 160)
@@ -170,7 +170,7 @@ struct VideoPreview: View {
                     .aspectRatio(ratio, contentMode: .fit)
                     .clipShape(.rect(cornerRadius: 16))
             } else {
-                Unavailable(label: tr("native.card.preview.videoUnavailable"), symbol: "play.rectangle")
+                Unavailable(label: tr("native.card.preview.videoUnavailable"), symbol: "video")
             }
         }
     }
@@ -279,13 +279,13 @@ struct AudioPreview: View {
 
     var body: some View {
         if CardSheet.isUnplayableAudio(card) {
-            Unavailable(label: unplayableLabel, symbol: "waveform")
+            Unavailable(label: unplayableLabel, symbol: "volume-2")
         } else if let url = SafeURL.sanitize(card.fileUrl), !playback.failed {
             HStack(spacing: 14) {
                 Button {
                     playback.toggle(url: url)
                 } label: {
-                    Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
+                    Image(icon: playback.isPlaying ? "pause" : "play")
                         .font(.allo(.title2))
                         .frame(width: 52, height: 52)
                         .contentTransition(.symbolEffect(.replace))
@@ -303,7 +303,7 @@ struct AudioPreview: View {
             .background(.fill.quaternary, in: .rect(cornerRadius: 20))
             .onDisappear { playback.stop() }
         } else {
-            Unavailable(label: tr("native.card.preview.audioUnavailable"), symbol: "waveform")
+            Unavailable(label: tr("native.card.preview.audioUnavailable"), symbol: "volume-2")
         }
     }
 
@@ -379,7 +379,7 @@ struct DocumentPreview: View {
                     .clipShape(.rect(cornerRadius: 16))
             }
             HStack(spacing: 10) {
-                Image(systemName: "doc.text").font(.allo(.title2)).foregroundStyle(.secondary)
+                Image("file-text").font(.allo(.title2)).foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(card.fileMetadata?.fileName ?? card.metadataTitle ?? tr("native.card.preview.attachment")).font(.allo(.headline))
                     if let summary = CardSheet.documentSummary(card) {
@@ -399,7 +399,7 @@ struct DocumentPreview: View {
                 }
             }
             if let url = SafeURL.sanitize(card.fileUrl) {
-                Button(tr("native.card.preview.viewDocument"), systemImage: "doc.viewfinder") { openURL(url) }
+                Button(tr("native.card.preview.viewDocument"), icon: "file-search") { openURL(url) }
                     .buttonStyle(.glass)
             }
         }
@@ -457,7 +457,7 @@ struct PalettePreview: View {
         let colors = card.colors ?? []
         let canAdd = actions != nil && PaletteEdit.canAdd(card)
         if colors.isEmpty && !canAdd {
-            Unavailable(label: tr("native.card.preview.noColors"), symbol: "paintpalette")
+            Unavailable(label: tr("native.card.preview.noColors"), symbol: "palette")
         } else {
             let canRemove = actions != nil && PaletteEdit.canRemove(card)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 12)], spacing: 16) {
@@ -488,7 +488,7 @@ struct PalettePreview: View {
         .accessibilityLabel(tr("native.card.copyColor", color.name ?? color.hex))
         .contextMenu {
             if canRemove, let hex {
-                Button(tr("native.card.palette.removeColor"), systemImage: "trash", role: .destructive) { remove(color.hex) }
+                Button(tr("native.card.palette.removeColor"), icon: "trash", role: .destructive) { remove(color.hex) }
             }
         }
         .accessibilityActions {
@@ -504,7 +504,7 @@ struct PalettePreview: View {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .strokeBorder(.secondary, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
                     .aspectRatio(1, contentMode: .fit)
-                    .overlay { Image(systemName: "plus").font(.allo(.title2).weight(.medium)).foregroundStyle(.secondary) }
+                    .overlay { Image("plus").font(.allo(.title2).weight(.medium)).foregroundStyle(.secondary) }
                     .contentShape(.rect(cornerRadius: 16))
                 Text(tr("native.card.palette.addColor")).font(.allo(.caption)).foregroundStyle(.secondary).lineLimit(1)
             }
@@ -684,12 +684,12 @@ struct QuotePreview: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: "quote.opening").font(.allo(.title3)).foregroundStyle(.tertiary).accessibilityHidden(true)
+            Image("quote").rotationEffect(.degrees(180)).font(.allo(.title3)).foregroundStyle(.tertiary).accessibilityHidden(true)
             Text(card.content.isEmpty ? tr("native.card.noContent") : card.content)
                 .font(.allo(.title2).weight(.medium))
                 .multilineTextAlignment(.center)
                 .textSelection(.enabled)
-            Image(systemName: "quote.closing").font(.allo(.title3)).foregroundStyle(.tertiary).accessibilityHidden(true)
+            Image("quote").font(.allo(.title3)).foregroundStyle(.tertiary).accessibilityHidden(true)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 24)

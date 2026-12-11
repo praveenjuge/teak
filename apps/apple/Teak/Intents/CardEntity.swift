@@ -28,7 +28,7 @@ struct CardEntity: IndexedEntity {
 
     var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(title: "\(card.title)", subtitle: "\(card.subtitle)",
-                              image: card.thumbnailURL.map { .init(url: $0) } ?? .init(systemName: card.type.symbol))
+                              image: card.thumbnailURL.map { .init(url: $0) } ?? .init(named: card.type.symbol))
     }
 
     var attributeSet: CSSearchableItemAttributeSet {

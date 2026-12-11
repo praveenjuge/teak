@@ -24,26 +24,26 @@ struct SharePreview: Equatable {
                 symbol = "link"
             } else {
                 name = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? text
-                symbol = "text.quote"
+                symbol = "text-quote"
             }
         case let .file(file):
             name = file.fileName
             symbol = Self.symbol(for: file)
         case nil:
             name = ""
-            symbol = "tray"
+            symbol = "inbox"
         }
         title = items.count > 1 ? tr("native.common.cardCount", count: items.count) : name
     }
 
     private static func symbol(for file: UploadItem) -> String {
         let type = file.mimeType.flatMap { UTType(mimeType: $0) } ?? UTType(filenameExtension: file.fileURL.pathExtension)
-        guard let type else { return "doc" }
-        if type.conforms(to: .image) { return "photo" }
-        if type.conforms(to: .audio) { return "waveform" }
-        if type.conforms(to: .audiovisualContent) { return "play.rectangle" }
-        if type.conforms(to: .pdf) { return "doc.richtext" }
-        return "doc"
+        guard let type else { return "file" }
+        if type.conforms(to: .image) { return "image" }
+        if type.conforms(to: .audio) { return "volume-2" }
+        if type.conforms(to: .audiovisualContent) { return "video" }
+        if type.conforms(to: .pdf) { return "file-text" }
+        return "file"
     }
 
     nonisolated static func thumbnail(of file: URL, size: CGFloat, scale: CGFloat) async -> CGImage? {
@@ -97,7 +97,7 @@ struct SharePreviewTile: View {
                         .scaledToFill()
                         .transition(.opacity)
                 } else if let preview {
-                    Image(systemName: preview.symbol)
+                    Image(preview.symbol)
                         .font(.allo(fixedSize: size * 0.36, weight: .medium))
                         .foregroundStyle(.secondary)
                         .transition(.opacity)
@@ -123,11 +123,14 @@ struct ShareStatusBadge: View {
             if status == .saving {
                 Spinner(lineWidth: size * 0.08).padding(size * 0.24)
             } else {
-                Image(systemName: symbol)
-                    .font(.allo(fixedSize: size * 0.46, weight: .black))
-                    .foregroundStyle(.white)
-                    .id(status)
-                    .transition(.symbolEffect(.drawOn))
+                // Vadivam has no bare exclamation point, so a partial save writes one.
+                Group {
+                    if let symbol { Image(symbol) } else { Text(verbatim: "!") }
+                }
+                .font(.allo(fixedSize: size * 0.46, weight: .black))
+                .foregroundStyle(.white)
+                .id(status)
+                .transition(.symbolEffect(.drawOn))
             }
         }
         .frame(width: size, height: size)
@@ -146,11 +149,11 @@ struct ShareStatusBadge: View {
         }
     }
 
-    private var symbol: String {
+    private var symbol: String? {
         switch status {
-        case .saving, .saved: "checkmark"
-        case .partial, .attention: "exclamationmark"
-        case .failed: "xmark"
+        case .saving, .saved: "check"
+        case .partial, .attention: nil
+        case .failed: "x"
         }
     }
 }

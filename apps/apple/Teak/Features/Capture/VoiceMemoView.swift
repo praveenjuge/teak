@@ -104,7 +104,7 @@ struct VoiceMemoView: View {
                 Button {
                     if recording != nil { upload() } else if recorder.isRecording { stop() } else { start() }
                 } label: {
-                    Image(systemName: symbol)
+                    Image(symbol)
                         .font(.allo(.largeTitle))
                         .frame(width: 88, height: 88)
                         .symbolEffect(.pulse, isActive: recorder.isRecording)
@@ -190,8 +190,8 @@ struct VoiceMemoView: View {
     }
 
     private var symbol: String {
-        if recording != nil { return "arrow.clockwise" }
-        return recorder.isRecording ? "stop.fill" : "mic.fill"
+        if recording != nil { return "refresh-cw" }
+        return recorder.isRecording ? "square" : "mic"
     }
 
     private var buttonLabel: String {

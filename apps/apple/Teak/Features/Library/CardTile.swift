@@ -28,16 +28,15 @@ struct CardTile: View {
 
     @ViewBuilder private var badge: some View {
         if let isSelected {
-            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+            Image(icon: isSelected ? "circle-check-solid" : "circle")
                 .font(.allo(.title3))
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(isSelected ? .white : .secondary, isSelected ? Color.accentColor : .clear)
+                .foregroundStyle(isSelected ? Color.accentColor : .secondary)
                 .background(.background, in: .circle)
                 .padding(8)
                 .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
                 .contentTransition(.symbolEffect(.replace))
         } else if card.favorited {
-            Image(systemName: "heart.fill")
+            Image(icon: "heart-solid")
                 .font(.allo(.footnote))
                 .foregroundStyle(.red)
                 .padding(badgeOnMedia ? 6 : 0)
@@ -98,7 +97,7 @@ struct CardTile: View {
                     RemoteImage(imageURL, placeholder: placeholderURL)
                         .frame(width: width, height: mediaHeight)
                 }
-                TileFooter(title: card.title.isEmpty ? (card.fileName ?? tr("native.card.preview.attachment")) : card.title, symbol: "doc")
+                TileFooter(title: card.title.isEmpty ? (card.fileName ?? tr("native.card.preview.attachment")) : card.title, symbol: "file")
             }
         case .audio:
             WaveformView(seed: card.id)
@@ -117,13 +116,13 @@ struct CardTile: View {
             }
         case .quote:
             VStack(spacing: 0) {
-                Image(systemName: "quote.opening").font(.allo(.footnote)).foregroundStyle(.tertiary).padding(.vertical, 8)
+                Image("quote").rotationEffect(.degrees(180)).font(.allo(.footnote)).foregroundStyle(.tertiary).padding(.vertical, 8)
                 Text(card.previewText ?? tr("cards.types.quote"))
                     .font(.allo(.subheadline).weight(.medium))
                     .multilineTextAlignment(.center)
                     .lineLimit(4)
                     .padding(.horizontal, 14)
-                Image(systemName: "quote.closing").font(.allo(.footnote)).foregroundStyle(.tertiary).padding(.vertical, 8)
+                Image("quote").font(.allo(.footnote)).foregroundStyle(.tertiary).padding(.vertical, 8)
             }
             .frame(maxWidth: .infinity)
         case .text:
@@ -165,7 +164,7 @@ private struct DoneBadge: View {
     let label: String
 
     var body: some View {
-        Image(systemName: "checkmark.circle.fill")
+        Image(icon: "circle-check-solid")
             .font(.allo(.footnote))
             .foregroundStyle(.green)
             .accessibilityLabel(label)
@@ -194,7 +193,7 @@ private struct HighlightExcerpt: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: match.isNote ? "text.bubble" : "highlighter")
+            Image(icon: match.isNote ? "message-square-text" : "highlighter")
                 .font(.allo(.caption))
                 .foregroundStyle(.secondary)
             Text(excerpt)
@@ -227,7 +226,7 @@ private struct TileFooter: View {
     var body: some View {
         HStack(spacing: 8) {
             if isDone { DoneBadge(label: doneLabel) }
-            if let symbol { Image(systemName: symbol).font(.allo(.footnote)).foregroundStyle(.secondary) }
+            if let symbol { Image(icon: symbol).font(.allo(.footnote)).foregroundStyle(.secondary) }
             Text(title).font(.allo(.footnote).weight(.medium)).lineLimit(1)
             Spacer(minLength: 0)
         }
@@ -250,7 +249,7 @@ private struct VideoTileMedia: View {
             if isHovering, let videoURL {
                 LoopingVideo(url: videoURL).transition(.opacity)
             }
-            Image(systemName: "play.fill")
+            Image(icon: "play")
                 .font(.allo(.footnote))
                 .foregroundStyle(.white)
                 .padding(10)

@@ -22,7 +22,7 @@ public struct Folder: Sendable, Identifiable, Hashable {
     }
 
     public var isSmart: Bool { kind == .smart }
-    public var symbol: String { isSmart ? "folder.badge.gearshape" : "folder" }
+    public var symbol: String { isSmart ? "folder-search" : "folder" }
 }
 
 /// `POST /v1/cards/bulk`: the cards each item changed, and the ones that failed.

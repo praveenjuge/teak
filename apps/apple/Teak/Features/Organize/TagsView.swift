@@ -131,15 +131,15 @@ struct TagsView: View {
                 }
             }
             if let notice = model.notice {
-                Label(notice, systemImage: "checkmark.circle").foregroundStyle(.green)
+                Label(notice, icon: "circle-check").foregroundStyle(.green)
             }
             if let error = model.error {
-                Label(error, systemImage: "exclamationmark.circle").foregroundStyle(.red)
+                Label(error, icon: "circle-exclamation-point").foregroundStyle(.red)
             }
             ForEach(visible) { item in
                 Button { openTag(item.name) } label: {
                     HStack {
-                        Label(item.name, systemImage: HiddenTags.isHidden(item.name) ? "eye.slash" : "number")
+                        Label(item.name, icon: HiddenTags.isHidden(item.name) ? "eye-off" : "hash")
                         Spacer()
                         Text(Int(item.count), format: .number.locale(AppLanguage.locale))
                             .foregroundStyle(.secondary).monospacedDigit()
@@ -148,8 +148,8 @@ struct TagsView: View {
                 .accessibilityLabel(tr("native.tags.rowLabel", count: Int(item.count), item.name))
                 .contextMenu { menu(item) }
                 .swipeActions {
-                    Button(tr("native.tags.deleteMenu"), systemImage: "trash", role: .destructive) { deleting = item }
-                    Button(tr("native.folders.renameMenu"), systemImage: "pencil") { rename(item) }
+                    Button(tr("native.tags.deleteMenu"), icon: "trash", role: .destructive) { deleting = item }
+                    Button(tr("native.folders.renameMenu"), icon: "pencil") { rename(item) }
                 }
                 .disabled(model.operation != nil)
             }
@@ -159,7 +159,7 @@ struct TagsView: View {
             if !model.isLoaded {
                 ProgressView().accessibilityLabel(tr("native.tags.loading"))
             } else if model.items.isEmpty {
-                ContentUnavailableView(tr("native.tags.emptyTitle"), systemImage: "number",
+                ContentUnavailableView(tr("native.tags.emptyTitle"), icon: "hash",
                                        description: Text(tr("native.tags.emptyMessage")))
             } else if visible.isEmpty {
                 ContentUnavailableView.search(text: query)
@@ -199,9 +199,9 @@ struct TagsView: View {
     }
 
     @ViewBuilder private func menu(_ item: TagSummary.Item) -> some View {
-        Button(tr("native.folders.renameMenu"), systemImage: "pencil") { rename(item) }
-        Button(tr("native.tags.mergeMenu"), systemImage: "arrow.triangle.merge") { merging = item }
-        Button(tr("native.tags.deleteMenu"), systemImage: "trash", role: .destructive) { deleting = item }
+        Button(tr("native.folders.renameMenu"), icon: "pencil") { rename(item) }
+        Button(tr("native.tags.mergeMenu"), icon: "combine") { merging = item }
+        Button(tr("native.tags.deleteMenu"), icon: "trash", role: .destructive) { deleting = item }
     }
 }
 

@@ -30,7 +30,7 @@ struct NewNoteControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.praveenjuge.teak.widgets.new-note") {
             ControlWidgetButton(action: NewNoteIntent()) {
-                Label(tr("apple.controls.newNote"), systemImage: "square.and.pencil")
+                Label(tr("apple.controls.newNote"), image: "square-pen")
             }
             .tint(Color("AccentColor"))
         }
@@ -43,7 +43,7 @@ struct VoiceMemoControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.praveenjuge.teak.widgets.voice-memo") {
             ControlWidgetButton(action: RecordVoiceMemoIntent()) {
-                Label(tr("apple.controls.voiceMemo"), systemImage: "mic")
+                Label(tr("apple.controls.voiceMemo"), image: "mic")
             }
             .tint(Color("AccentColor"))
         }
@@ -56,7 +56,7 @@ struct ChoosePhotosControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.praveenjuge.teak.widgets.photos") {
             ControlWidgetButton(action: ChoosePhotosIntent()) {
-                Label(tr("apple.controls.photos"), systemImage: "photo.on.rectangle")
+                Label(tr("apple.controls.photos"), image: "images")
             }
             .tint(Color("AccentColor"))
         }
@@ -70,7 +70,7 @@ struct TakePhotoControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.praveenjuge.teak.widgets.camera") {
             ControlWidgetButton(action: TakePhotoIntent()) {
-                Label(tr("apple.controls.camera"), systemImage: "camera")
+                Label(tr("apple.controls.camera"), image: "camera")
             }
             .tint(Color("AccentColor"))
         }
@@ -84,7 +84,7 @@ struct UploadFilesControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.praveenjuge.teak.widgets.files") {
             ControlWidgetButton(action: UploadFilesIntent()) {
-                Label(tr("apple.controls.files"), systemImage: "folder")
+                Label(tr("apple.controls.files"), image: "folder")
             }
             .tint(Color("AccentColor"))
         }

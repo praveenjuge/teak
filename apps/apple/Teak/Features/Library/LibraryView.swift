@@ -41,7 +41,7 @@ struct LibraryView: View {
             #endif
             .searchable(text: $library.text, tokens: $library.tokens,
                         placement: searchPlacement, prompt: tr("native.library.search")) { token in
-                Label(token.label, systemImage: token.symbol)
+                Label(token.label, icon: token.symbol)
             }
             #if os(iOS)
             // Searches are mostly lowercase qualifiers and tags: `is:todo`, not `Is:todo`.
@@ -50,7 +50,7 @@ struct LibraryView: View {
             // Suggestions, not suggested tokens: iOS shows those only while the field is empty.
             .searchSuggestions {
                 ForEach(suggestions) { token in
-                    Label(token.label, systemImage: token.symbol).searchCompletion(token)
+                    Label(token.label, icon: token.symbol).searchCompletion(token)
                 }
             }
             .onSubmit(of: .search) { library.commitText() }
@@ -191,7 +191,7 @@ struct LibraryView: View {
             // keeps tracking it when the first page arrives.
             ScrollView {
                 if library.query.revealsHiddenCards {
-                    Label(HiddenTags.searchHint, systemImage: "eye.slash")
+                    Label(HiddenTags.searchHint, icon: "eye-off")
                         .font(.allo(.footnote))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -252,7 +252,7 @@ struct LibraryView: View {
     /// The pinned cards above the grid, in pin order, scrolling sideways, as on the web.
     private var pinnedRow: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(tr("native.library.pinned"), systemImage: "pin")
+            Label(tr("native.library.pinned"), icon: "pin")
                 .font(.allo(.footnote).weight(.semibold))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, CardGrid.edge + 4)
@@ -358,7 +358,7 @@ struct LibraryView: View {
 
     private var loadFailed: some View {
         ContentUnavailableView {
-            Label(tr("native.library.loadFailed.title"), systemImage: "exclamationmark.triangle")
+            Label(tr("native.library.loadFailed.title"), image: "triangle-exclamation-point")
         } description: {
             Text(tr("native.errors.offline"))
         } actions: {
@@ -368,7 +368,7 @@ struct LibraryView: View {
 
     private var refreshFailed: some View {
         HStack {
-            Label(tr("native.library.loadFailed.title"), systemImage: "exclamationmark.triangle")
+            Label(tr("native.library.loadFailed.title"), icon: "triangle-exclamation-point")
                 .font(.allo(.footnote))
                 .foregroundStyle(.secondary)
             Spacer(minLength: 8)
@@ -395,7 +395,7 @@ struct LibraryView: View {
         } else {
             let state = query.emptyState()
             ContentUnavailableView {
-                Label(state.title, systemImage: state.symbol)
+                Label(state.title, image: state.symbol)
             } description: {
                 VStack(spacing: 8) {
                     if let message = semanticMessage ?? (state.message.isEmpty ? nil : state.message) { Text(message) }
@@ -439,17 +439,17 @@ struct LibraryView: View {
         } else {
             #if os(macOS)
             ToolbarItem {
-                Menu(tr("native.app.nav.add"), systemImage: "plus") {
-                    Button(tr("native.capture.newNote"), systemImage: "square.and.pencil") { router.compose() }
-                    Button(tr("native.capture.voiceMemo"), systemImage: "mic") { router.record() }
-                    Button(tr("apple.library.uploadFiles"), systemImage: "arrow.up.doc") { router.isImportingFiles = true }
+                Menu(tr("native.app.nav.add"), icon: "plus") {
+                    Button(tr("native.capture.newNote"), icon: "square-pen") { router.compose() }
+                    Button(tr("native.capture.voiceMemo"), icon: "mic") { router.record() }
+                    Button(tr("apple.library.uploadFiles"), icon: "file-up") { router.isImportingFiles = true }
                 }
                 .accessibilityIdentifier("library.add")
             }
             #endif
             if library.isTrash {
                 ToolbarItem {
-                    Button(tr("native.trash.empty"), systemImage: "xmark.bin", role: .destructive) { confirmingEmptyTrash = true }
+                    Button(tr("native.trash.empty"), icon: "trash", role: .destructive) { confirmingEmptyTrash = true }
                         .disabled(!library.canEmptyTrash)
                         .accessibilityIdentifier("library.emptyTrash")
                 }
@@ -497,16 +497,16 @@ struct LibraryMenu: View {
     var body: some View {
         Menu {
             Section {
-                Button(tr("native.actions.select"), systemImage: "checkmark.circle") { library.beginSelection() }
+                Button(tr("native.actions.select"), icon: "circle-check") { library.beginSelection() }
                     .accessibilityIdentifier("library.select")
-                Button(tr("native.revisit.title"), systemImage: "rectangle.stack", action: revisit)
+                Button(tr("native.revisit.title"), icon: "layers", action: revisit)
                     .disabled(library.isTrash || library.isArchive || library.cards.isEmpty)
                     .accessibilityIdentifier("library.revisit")
             }
             Section(tr("native.library.menu.show")) {
-                Toggle(isOn: $library.filters.favoritesOnly) { Label(tr("native.filters.favorites"), systemImage: "heart") }
-                Toggle(isOn: $library.filters.archivedOnly) { Label(tr("native.filters.archive"), systemImage: "archivebox") }
-                Toggle(isOn: $library.filters.trashOnly) { Label(tr("native.filters.trash"), systemImage: "trash") }
+                Toggle(isOn: $library.filters.favoritesOnly) { Label(tr("native.filters.favorites"), icon: "heart") }
+                Toggle(isOn: $library.filters.archivedOnly) { Label(tr("native.filters.archive"), icon: "archive") }
+                Toggle(isOn: $library.filters.trashOnly) { Label(tr("native.filters.trash"), icon: "trash") }
                 Menu {
                     ForEach(CardType.allCases) { type in
                         Toggle(type.plural, isOn: Binding(
@@ -514,7 +514,7 @@ struct LibraryMenu: View {
                             set: { _ in library.filters = library.filters.togglingType(type) }))
                     }
                 } label: {
-                    Label(tr("native.library.menu.type"), systemImage: "square.grid.2x2")
+                    Label(tr("native.library.menu.type"), icon: "layout-grid")
                 }
                 Menu {
                     ForEach(ColorHue.all) { hue in
@@ -529,7 +529,7 @@ struct LibraryMenu: View {
                         }
                     }
                 } label: {
-                    Label(tr("native.library.menu.color"), systemImage: "paintpalette")
+                    Label(tr("native.library.menu.color"), icon: "palette")
                 }
             }
             Picker(tr("native.library.menu.sort"), selection: Binding(get: { sortKind }, set: { chooseSort($0) })) {
@@ -540,31 +540,30 @@ struct LibraryMenu: View {
             .pickerStyle(.inline)
             if library.sort.isShuffle {
                 Section {
-                    Button(tr("native.library.menu.reshuffle"), systemImage: "shuffle") { library.shuffle() }
+                    Button(tr("native.library.menu.reshuffle"), icon: "shuffle") { library.shuffle() }
                 }
             }
             if let emptyTrash {
                 Section {
-                    Button(tr("native.trash.empty"), systemImage: "xmark.bin", role: .destructive, action: emptyTrash)
+                    Button(tr("native.trash.empty"), icon: "trash", role: .destructive, action: emptyTrash)
                         .disabled(!library.canEmptyTrash)
                 }
             }
             if saveSmartFolder != nil || narrowed {
                 Section {
                     if let saveSmartFolder {
-                        Button(tr("native.library.menu.saveSmartFolder"), systemImage: "folder.badge.gearshape", action: saveSmartFolder)
+                        Button(tr("native.library.menu.saveSmartFolder"), icon: "folder-search", action: saveSmartFolder)
                     }
                     if narrowed {
-                        Button(tr("native.library.clearFilters"), systemImage: "xmark.circle", role: .destructive) {
+                        Button(tr("native.library.clearFilters"), icon: "circle-x", role: .destructive) {
                             library.filters = LibraryFilters(folder: library.filters.folder)
                         }
                     }
                 }
             }
         } label: {
-            Label(tr("common.more"), systemImage: narrowed || library.sort != .newest
-                ? "ellipsis.circle.fill" : "ellipsis.circle")
-                .labelStyle(.iconOnly)
+            // A toolbar shows a custom symbol's Label as its title, so the icon stands alone.
+            Image(icon: narrowed || library.sort != .newest ? "circle-ellipsis-solid" : "circle-ellipsis")
         }
         .accessibilityLabel(tr("common.more"))
         .accessibilityIdentifier("library.more")
@@ -600,29 +599,29 @@ struct SelectionBar: View {
         GlassEffectContainer(spacing: 12) {
             HStack(spacing: 12) {
                 if library.isTrash {
-                    Button(tr("native.actions.restore"), systemImage: "arrow.uturn.backward") { Task { await library.run(.restore) } }
+                    Button(tr("native.actions.restore"), icon: "rotate-ccw") { Task { await library.run(.restore) } }
                         .glassEffectID("restore", in: glass)
-                    Button(tr("native.actions.deleteForever"), systemImage: "trash", role: .destructive, action: confirmDeleteForever)
+                    Button(tr("native.actions.deleteForever"), icon: "trash", role: .destructive, action: confirmDeleteForever)
                         .glassEffectID("forever", in: glass)
                 } else {
                     if library.isArchive {
-                        Button(tr("native.actions.unarchive"), systemImage: "tray.and.arrow.up") { Task { await library.run(.unarchive) } }
+                        Button(tr("native.actions.unarchive"), icon: "archive-arrow-up") { Task { await library.run(.unarchive) } }
                             .glassEffectID("unarchive", in: glass)
                     } else {
-                        Button(tr("native.actions.archive"), systemImage: "archivebox") { Task { await library.run(.archive) } }
+                        Button(tr("native.actions.archive"), icon: "archive") { Task { await library.run(.archive) } }
                             .glassEffectID("archive", in: glass)
                     }
-                    Button(tr("native.bulk.addTagsEllipsis"), systemImage: "tag", action: addTags)
+                    Button(tr("native.bulk.addTagsEllipsis"), icon: "tag", action: addTags)
                         .glassEffectID("tags", in: glass)
-                    Button(tr("native.bulk.addToFolderEllipsis"), systemImage: "folder.badge.plus", action: addToFolder)
+                    Button(tr("native.bulk.addToFolderEllipsis"), icon: "folder-plus", action: addToFolder)
                         .glassEffectID("folder", in: glass)
                     let unfavorite = !library.selectedCards.isEmpty && library.selectedCards.allSatisfy(\.favorited)
                     Button(unfavorite ? tr("native.bulk.removeFromFavorites") : tr("native.bulk.addToFavorites"),
-                           systemImage: unfavorite ? "heart.slash" : "heart") {
+                           icon: unfavorite ? "heart-off" : "heart") {
                         Task { await library.run(unfavorite ? .unfavorite : .favorite) }
                     }
                     .glassEffectID("favorite", in: glass)
-                    Button(tr("native.actions.moveToTrash"), systemImage: "trash", role: .destructive) { Task { await library.run(.delete) } }
+                    Button(tr("native.actions.moveToTrash"), icon: "trash", role: .destructive) { Task { await library.run(.delete) } }
                         .glassEffectID("delete", in: glass)
                 }
             }
@@ -641,7 +640,7 @@ struct StatusToast: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: status.isError ? "exclamationmark.circle" : "checkmark.circle")
+            Image(icon: status.isError ? "circle-exclamation-point" : "circle-check")
                 .foregroundStyle(status.isError ? .red : .green)
             Text(status.text).font(.allo(.subheadline).weight(.medium))
             if let undo = status.undo {
@@ -684,7 +683,7 @@ struct FirstCardView: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
-            Button(tr("native.library.firstCard.writeNote"), systemImage: "square.and.pencil") { router.compose() }
+            Button(tr("native.library.firstCard.writeNote"), icon: "square-pen") { router.compose() }
                 .buttonStyle(.glassProminent)
                 .controlSize(.large)
         }
@@ -704,9 +703,9 @@ func colorDot(_ color: Color) -> Image {
         return Image(nsImage: image)
     }
     #else
-    if let image = UIImage(systemName: "circle.fill")?.withTintColor(UIColor(color), renderingMode: .alwaysOriginal) {
+    if let image = UIImage(named: "circle-solid")?.withTintColor(UIColor(color), renderingMode: .alwaysOriginal) {
         return Image(uiImage: image)
     }
     #endif
-    return Image(systemName: "circle.fill")
+    return Image(icon: "circle-solid")
 }

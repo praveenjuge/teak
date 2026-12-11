@@ -75,7 +75,7 @@ struct MarkdownView: View {
             } label: {
                 // The box alone is a small target, so the button takes the gap up to the text, and on iOS a little
                 // above and below too (macOS hit-tests a button within its frame).
-                Image(systemName: checked ? "checkmark.square.fill" : "square")
+                Image(icon: checked ? "square-check-solid" : "square")
                     .foregroundStyle(checked ? Color.accentColor : .secondary)
                     .contentTransition(.symbolEffect(.replace))
                     .padding(.trailing, 8)

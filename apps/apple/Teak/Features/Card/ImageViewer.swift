@@ -25,7 +25,7 @@ private struct FullImage: View {
         ZStack {
             Color.clear
             if failed {
-                Label(tr("native.card.preview.imageUnavailable"), systemImage: "photo")
+                Label(tr("native.card.preview.imageUnavailable"), icon: "image")
                     .foregroundStyle(.secondary)
             } else if image == nil {
                 ProgressView()
@@ -61,7 +61,7 @@ struct ImageViewer: View {
             FullImage(item: item, image: $image)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .environment(\.colorScheme, .dark)
-            Button(tr("common.close"), systemImage: "xmark") { dismiss() }
+            Button(tr("common.close"), icon: "x") { dismiss() }
                 .labelStyle(.iconOnly)
                 .font(.allo(.title3))
                 .frame(width: 44, height: 44)
@@ -221,15 +221,15 @@ struct ImageWindow: View {
         .navigationTitle(item.title)
         .toolbar {
             ToolbarItemGroup {
-                Button(tr("apple.media.zoomOut"), systemImage: "minus.magnifyingglass") { step(by: 1 / 1.5) }
+                Button(tr("apple.media.zoomOut"), icon: "zoom-out") { step(by: 1 / 1.5) }
                     .keyboardShortcut("-")
                     .disabled(zoom <= Self.zoomRange.lowerBound)
-                Button(tr("apple.media.zoomToFit"), systemImage: "arrow.down.right.and.arrow.up.left") {
+                Button(tr("apple.media.zoomToFit"), icon: "minimize-2") {
                     withAnimation(.snappy) { zoom = 1 }
                 }
                 .keyboardShortcut("0")
                 .disabled(zoom == 1)
-                Button(tr("apple.media.zoomIn"), systemImage: "plus.magnifyingglass") { step(by: 1.5) }
+                Button(tr("apple.media.zoomIn"), icon: "zoom-in") { step(by: 1.5) }
                     .keyboardShortcut("=")
                     .disabled(zoom >= Self.zoomRange.upperBound)
             }

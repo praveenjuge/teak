@@ -24,7 +24,7 @@ public struct FolderChecklist: View {
         NavigationStack {
             List {
                 if let loadError {
-                    Label(loadError, systemImage: "exclamationmark.circle").foregroundStyle(.red)
+                    Label(loadError, icon: "circle-exclamation-point").foregroundStyle(.red)
                     Button(tr("common.tryAgain"), action: retry)
                 }
                 ForEach(visible) { folder in
@@ -56,13 +56,13 @@ public struct FolderChecklist: View {
             selection = FolderChoice.toggling(folder.id, in: selection)
         } label: {
             HStack {
-                Label(folder.name, systemImage: folder.symbol).lineLimit(1)
+                Label(folder.name, icon: folder.symbol).lineLimit(1)
                 Spacer(minLength: 8)
                 Text(Int(folder.activeCardCount), format: .number.locale(AppLanguage.locale))
                     .font(.allo(.footnote))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
-                Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
+                Image(icon: isChecked ? "circle-check-solid" : "circle")
                     .foregroundStyle(isChecked ? Color.accentColor : .secondary)
             }
             .contentShape(.rect)
@@ -77,7 +77,7 @@ public struct FolderChecklist: View {
         if let folders, loadError == nil, visible.isEmpty {
             let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
             if FolderChoice.choosable(folders).isEmpty {
-                ContentUnavailableView(tr("native.folders.emptyTitle"), systemImage: "folder",
+                ContentUnavailableView(tr("native.folders.emptyTitle"), icon: "folder",
                                        description: Text(tr("native.share.foldersEmpty")))
             } else if !trimmed.isEmpty {
                 Text(tr("native.filters.empty.noResults", trimmed)).foregroundStyle(.secondary)

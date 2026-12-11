@@ -74,7 +74,7 @@ struct CardDetailView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     hero(card, model)
                     if let message = model.message {
-                        Label(message, systemImage: "exclamationmark.circle").foregroundStyle(.red)
+                        Label(message, icon: "circle-exclamation-point").foregroundStyle(.red)
                     }
                     if !isWide { sections(card, model) }
                 }
@@ -124,7 +124,7 @@ struct CardDetailView: View {
         } else if model.isLoading {
             ProgressView()
         } else {
-            ContentUnavailableView(tr("native.card.unavailable.title"), systemImage: "exclamationmark.triangle",
+            ContentUnavailableView(tr("native.card.unavailable.title"), icon: "triangle-exclamation-point",
                                    description: Text(tr("native.card.unavailable.movedMessage")))
         }
     }
@@ -191,10 +191,10 @@ struct CardDetailView: View {
     private func toolbar(_ card: Card, _ model: CardDetailModel) -> some ToolbarContent {
         if card.deleted {
             ToolbarItem {
-                Button(tr("native.actions.restore"), systemImage: "arrow.uturn.backward") { run { await model.restore() } }
+                Button(tr("native.actions.restore"), icon: "rotate-ccw") { run { await model.restore() } }
             }
             ToolbarItem {
-                Button(tr("native.actions.deleteForever"), systemImage: "trash", role: .destructive) { confirmDeleteForever = true }
+                Button(tr("native.actions.deleteForever"), icon: "trash", role: .destructive) { confirmDeleteForever = true }
                     .tint(.red)
             }
         } else {
@@ -204,14 +204,14 @@ struct CardDetailView: View {
             }
             ToolbarItemGroup {
                 Button(model.isFavorited ? tr("native.actions.unfavorite") : tr("native.actions.favorite"),
-                       systemImage: model.isFavorited ? "heart.fill" : "heart") {
+                       icon: model.isFavorited ? "heart-solid" : "heart") {
                     Task { if await model.toggleFavorite() { feedback += 1 } }
                 }
                 .tint(model.isFavorited ? .red : nil)
                 .symbolEffect(.bounce, value: model.isFavorited)
                 if card.type == .link {
                     Button(model.isDone ? LinkDone.doneLabel(card.linkCategoryName) : LinkDone.markLabel(card.linkCategoryName),
-                           systemImage: model.isDone ? "checkmark.circle.fill" : "circle") {
+                           icon: model.isDone ? "circle-check-solid" : "circle") {
                         Task { if await model.toggleDone() { feedback += 1 } }
                     }
                     .tint(model.isDone ? .green : nil)
@@ -220,15 +220,15 @@ struct CardDetailView: View {
                     .accessibilityIdentifier("detail.done")
                 }
                 if !linkActionsInMenu(card) {
-                    Button(tr("common.edit"), systemImage: "pencil") { showEditSheet = true }
+                    Button(tr("common.edit"), icon: "pencil") { showEditSheet = true }
                         .keyboardShortcut("e", modifiers: .command)
                 }
-                Menu(tr("common.more"), systemImage: "ellipsis") { moreMenu(card, model) }
+                Menu(tr("common.more"), icon: "ellipsis") { moreMenu(card, model) }
                     .accessibilityIdentifier("detail.more")
             }
             if isWide {
                 ToolbarItem {
-                    Button(tr("native.card.sections.info"), systemImage: "sidebar.trailing") { showsInspector.toggle() }
+                    Button(tr("native.card.sections.info"), icon: "panel-right") { showsInspector.toggle() }
                         .keyboardShortcut("i", modifiers: [.command, .option])
                 }
             }
@@ -243,49 +243,49 @@ struct CardDetailView: View {
 
     @ViewBuilder private func moreMenu(_ card: Card, _ model: CardDetailModel) -> some View {
         if linkActionsInMenu(card) {
-            Button(tr("common.edit"), systemImage: "pencil") { showEditSheet = true }
+            Button(tr("common.edit"), icon: "pencil") { showEditSheet = true }
             shareButton(card)
         }
         Section {
             if let copy = CardSheet.copyText(card) {
-                Button(CardSheet.copyLabel(card), systemImage: "doc.on.doc") {
+                Button(CardSheet.copyLabel(card), icon: "copy") {
                     Pasteboard.copy(copy)
                     model.show(tr("native.card.copied"))
                 }
             }
             if card.type == .link {
                 if let url = SafeURL.sanitize(card.url) {
-                    Button(tr("native.actions.openLink"), systemImage: "safari") { open(url) }
+                    Button(tr("native.actions.openLink"), icon: "compass") { open(url) }
                 } else if card.url != nil {
-                    Button(tr("native.actions.openLink"), systemImage: "safari") { model.message = tr("native.card.unsafeLink") }
+                    Button(tr("native.actions.openLink"), icon: "compass") { model.message = tr("native.card.unsafeLink") }
                 }
-                Button(tr("native.card.editLink.menu"), systemImage: "square.and.pencil") { editingLink = true }
+                Button(tr("native.card.editLink.menu"), icon: "square-pen") { editingLink = true }
                     .accessibilityIdentifier("detail.editLink")
             }
             if case let .file(url, name, _) = CardSheet.shareTarget(card) {
-                Button(downloadLabel, systemImage: "arrow.down.circle") {
+                Button(downloadLabel, icon: "circle-arrow-down") {
                     exporting = CardFile(fileName: name) { url }
                 }
             }
         }
         Section {
             Button(card.archived ? tr("native.actions.unarchive") : tr("native.actions.archive"),
-                   systemImage: card.archived ? "tray.and.arrow.up" : "archivebox") {
+                   icon: card.archived ? "archive-arrow-up" : "archive") {
                 toggleArchive(card, model)
             }
-            Button(tr("native.card.folders"), systemImage: "folder") { pickingFolders = true }
-            Button(tr("native.actions.moreLikeThis"), systemImage: "sparkles") { moreLikeThis(card) }
-            Button(tr("native.actions.refreshDetails"), systemImage: "arrow.clockwise") { Task { await model.refreshDetails() } }
+            Button(tr("native.card.folders"), icon: "folder") { pickingFolders = true }
+            Button(tr("native.actions.moreLikeThis"), icon: "sparkles") { moreLikeThis(card) }
+            Button(tr("native.actions.refreshDetails"), icon: "refresh-cw") { Task { await model.refreshDetails() } }
                 .disabled(model.isRefreshing)
         }
         Section {
-            Button(tr("native.actions.copyLinkToCard"), systemImage: "link") {
+            Button(tr("native.actions.copyLinkToCard"), icon: "link") {
                 Pasteboard.copy(webURL(card).absoluteString)
                 model.show(tr("native.actions.linkCopied"))
             }
-            Button(tr("native.actions.openOnWeb"), systemImage: "globe") { open(webURL(card)) }
+            Button(tr("native.actions.openOnWeb"), icon: "globe") { open(webURL(card)) }
         }
-        Button(tr("native.actions.moveToTrash"), systemImage: "trash", role: .destructive) { moveToTrash(card, model) }
+        Button(tr("native.actions.moveToTrash"), icon: "trash", role: .destructive) { moveToTrash(card, model) }
     }
 
     private func moveToTrash(_ card: Card, _ model: CardDetailModel) {
@@ -308,16 +308,16 @@ struct CardDetailView: View {
         switch CardSheet.shareTarget(card) {
         case let .text(text, subject):
             if let url = SafeURL.sanitize(text), card.type == .link {
-                ShareLink(item: url, subject: subject.map(Text.init)) { Label(tr("native.actions.share"), systemImage: "square.and.arrow.up") }
+                ShareLink(item: url, subject: subject.map(Text.init)) { Label(tr("native.actions.share"), icon: "share") }
             } else {
-                ShareLink(item: text) { Label(tr("native.actions.share"), systemImage: "square.and.arrow.up") }
+                ShareLink(item: text) { Label(tr("native.actions.share"), icon: "share") }
             }
         case let .file(url, name, _):
             ShareLink(item: CardFile(fileName: name) { url }, preview: SharePreview(name)) {
-                Label(tr("native.actions.share"), systemImage: "square.and.arrow.up")
+                Label(tr("native.actions.share"), icon: "share")
             }
         case .none:
-            Button(tr("native.actions.share"), systemImage: "square.and.arrow.up") {}.disabled(true)
+            Button(tr("native.actions.share"), icon: "share") {}.disabled(true)
         }
     }
 

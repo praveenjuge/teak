@@ -122,7 +122,7 @@ struct CardLinkPicker: View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(Array(model.cards.enumerated()), id: \.element.id) { index, card in
                 Button { onPick(card) } label: {
-                    Label(card.title, systemImage: card.type.symbol)
+                    Label(card.title, icon: card.type.symbol)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, 6)

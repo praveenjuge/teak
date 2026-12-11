@@ -9,11 +9,14 @@
     // .claude/skills links to .agents/skills. Biome follows the link but not
     // the .gitignore entries for the upstream skills under .agents/skills.
     // packages/api/openapi.json is written by `bun run generate` there, and
-    // v1Samples.json by packages/api/scripts/generate-native.ts.
+    // v1Samples.json by packages/api/scripts/generate-native.ts. The Vadivam
+    // symbols are Xcode's custom symbol template, written by
+    // apps/apple/scripts/vadivam-symbols.ts and checked against it.
     "includes": [
       "!!.claude/skills",
       "!!packages/api/openapi.json",
-      "!!packages/shared/__tests__/fixtures/v1Samples.json"
+      "!!packages/shared/__tests__/fixtures/v1Samples.json",
+      "!!apps/apple/Shared/Vadivam.xcassets"
     ]
   },
   "plugins": [

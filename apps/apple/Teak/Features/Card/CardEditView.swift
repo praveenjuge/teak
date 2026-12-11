@@ -22,7 +22,7 @@ struct CardEditView: View {
                 if let card = model?.card, let draft {
                     form(card, Binding(get: { draft }, set: { self.draft = $0 }))
                 } else if model?.isLoading == false {
-                    ContentUnavailableView(tr("native.card.unavailable.title"), systemImage: "exclamationmark.triangle",
+                    ContentUnavailableView(tr("native.card.unavailable.title"), icon: "triangle-exclamation-point",
                                            description: Text(tr("native.card.unavailable.deletedMessage")))
                 } else {
                     ProgressView()
@@ -105,7 +105,7 @@ struct CardEditView: View {
                     HStack {
                         Text(tag)
                         Spacer()
-                        Button(tr("native.card.edit.removeTag", tag), systemImage: "xmark.circle.fill") {
+                        Button(tr("native.card.edit.removeTag", tag), icon: "circle-x") {
                             draft.wrappedValue.tags.removeAll { $0 == tag }
                         }
                         .labelStyle(.iconOnly)
@@ -129,7 +129,7 @@ struct CardEditView: View {
                 Text(tr("native.card.sections.tags"))
             } footer: {
                 if let hint = HiddenTags.addedHint(before: card.tags, after: draft.wrappedValue.tags) {
-                    Label(hint, systemImage: "eye.slash")
+                    Label(hint, icon: "eye-off")
                         .font(.allo(.footnote))
                         .accessibilityIdentifier("edit.hiddenHint")
                 }
@@ -141,10 +141,10 @@ struct CardEditView: View {
                             Label {
                                 Text(tag)
                             } icon: {
-                                Image(systemName: "sparkles").foregroundStyle(.secondary)
+                                Image(icon: "sparkles").foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Button(tr("native.card.edit.removeTag", tag), systemImage: "xmark.circle.fill") {
+                            Button(tr("native.card.edit.removeTag", tag), icon: "circle-x") {
                                 draft.wrappedValue.aiTags.removeAll { $0 == tag }
                             }
                             .labelStyle(.iconOnly)

@@ -162,7 +162,7 @@ struct FolderLabel: View {
                 }
             }
         } icon: {
-            Image(systemName: folder.symbol)
+            Image(icon: folder.symbol)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(folder.isSmart ? tr("native.folders.smartLabel", folder.name) : folder.name)
@@ -176,7 +176,7 @@ struct FolderMenu: View {
 
     var body: some View {
         FolderEditButton(folder: folder, prompt: $prompt)
-        Button(tr("common.delete"), systemImage: "trash", role: .destructive) { Task { await actions.delete(folder) } }
+        Button(tr("common.delete"), icon: "trash", role: .destructive) { Task { await actions.delete(folder) } }
     }
 }
 
@@ -186,9 +186,9 @@ struct FolderEditButton: View {
 
     var body: some View {
         if folder.isSmart {
-            Button(tr("native.folders.editSearchMenu"), systemImage: "magnifyingglass") { prompt = .editSearch(folder) }
+            Button(tr("native.folders.editSearchMenu"), icon: "search") { prompt = .editSearch(folder) }
         } else {
-            Button(tr("native.folders.renameMenu"), systemImage: "pencil") { prompt = .rename(folder) }
+            Button(tr("native.folders.renameMenu"), icon: "pencil") { prompt = .rename(folder) }
         }
     }
 }
@@ -249,7 +249,7 @@ struct FoldersPage: View {
                 .accessibilityIdentifier("folder.\(folder.id)")
                 .contextMenu { FolderMenu(folder: folder, prompt: $prompt, actions: actions) }
                 .swipeActions {
-                    Button(tr("common.delete"), systemImage: "trash", role: .destructive) {
+                    Button(tr("common.delete"), icon: "trash", role: .destructive) {
                         Task { await actions.delete(folder) }
                     }
                     FolderEditButton(folder: folder, prompt: $prompt)
@@ -262,7 +262,7 @@ struct FoldersPage: View {
                 ProgressView()
             } else if folders.folders.isEmpty {
                 ContentUnavailableView {
-                    Label(tr("native.folders.emptyTitle"), systemImage: "folder")
+                    Label(tr("native.folders.emptyTitle"), image: "folder")
                 } description: {
                     Text(tr("native.folders.emptyMessage"))
                 } actions: {
@@ -281,7 +281,7 @@ struct FoldersPage: View {
         .navigationTitle(tr("native.folders.title"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button(tr("native.folders.newFolder"), systemImage: "folder.badge.plus") { prompt = .create }
+                Button(tr("native.folders.newFolder"), icon: "folder-plus") { prompt = .create }
                     .accessibilityIdentifier("folders.new")
             }
         }
@@ -310,11 +310,11 @@ struct FolderPickerView: View {
         NavigationStack {
             List {
                 if let error {
-                    Label(error, systemImage: "exclamationmark.circle").foregroundStyle(.red)
+                    Label(error, icon: "circle-exclamation-point").foregroundStyle(.red)
                 }
                 let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !trimmed.isEmpty, !folders.folders.contains(where: { $0.name.caseInsensitiveCompare(trimmed) == .orderedSame }) {
-                    Button(tr("native.folders.createNamed", trimmed), systemImage: "folder.badge.plus") {
+                    Button(tr("native.folders.createNamed", trimmed), icon: "folder-plus") {
                         Task { await create(trimmed) }
                     }
                 }
@@ -323,7 +323,7 @@ struct FolderPickerView: View {
                         HStack {
                             FolderLabel(folder: folder)
                             if case .card = mode {
-                                Image(systemName: checked.contains(folder.id) ? "checkmark.circle.fill" : "circle")
+                                Image(icon: checked.contains(folder.id) ? "circle-check-solid" : "circle")
                                     .foregroundStyle(checked.contains(folder.id) ? Color.accentColor : .secondary)
                             }
                         }

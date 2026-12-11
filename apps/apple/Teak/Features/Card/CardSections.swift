@@ -110,7 +110,7 @@ struct CardSections: View {
                         if index > 0 { Divider().padding(.leading, 16) }
                         Button { openCard(linked.id) } label: {
                             HStack {
-                                Label(linked.title, systemImage: linked.type.symbol)
+                                Label(linked.title, icon: linked.type.symbol)
                                 Spacer(minLength: 8)
                                 Chevron()
                             }
@@ -149,7 +149,7 @@ struct CardSections: View {
                     dismiss()
                 } label: {
                     InfoRow(label: tr("native.details.type"), opens: true) {
-                        Label(card.type.label, systemImage: card.type.symbol)
+                        Label(card.type.label, icon: card.type.symbol)
                     }
                 }
                 .buttonStyle(.plain)
@@ -167,7 +167,7 @@ struct CardSections: View {
                     Divider().padding(.leading, 16)
                     InfoRow(label: row.label) { Text(row.value) }
                         .contextMenu {
-                            Button(tr("native.card.copyRow", row.label), systemImage: "doc.on.doc") { Pasteboard.copy(row.value) }
+                            Button(tr("native.card.copyRow", row.label), icon: "copy") { Pasteboard.copy(row.value) }
                         }
                 }
             }
@@ -189,7 +189,7 @@ struct CardSections: View {
                         }
                     }
                     Spacer(minLength: 8)
-                    Image(systemName: "arrow.up.right")
+                    Image(icon: "arrow-up-right")
                         .font(.allo(.footnote).weight(.semibold))
                         .foregroundStyle(.tertiary)
                 }
@@ -222,7 +222,7 @@ struct CardSections: View {
 
 private struct Chevron: View {
     var body: some View {
-        Image(systemName: "chevron.forward")
+        Image(icon: "chevron-right")
             .font(.allo(.footnote).weight(.semibold))
             .foregroundStyle(.tertiary)
             .accessibilityHidden(true)
@@ -300,10 +300,10 @@ private struct TagRow: View {
     @ViewBuilder private func chip(_ tag: String) -> some View {
         if let actions {
             Menu {
-                Button(tr("native.tags.keep"), systemImage: "plus") { actions.keep(tag) }
+                Button(tr("native.tags.keep"), icon: "plus") { actions.keep(tag) }
                     .accessibilityIdentifier("detail.keepTag.\(tag)")
-                Button(tr("native.card.searchForTag", tag), systemImage: "magnifyingglass") { onTag(tag) }
-                Button(tr("common.remove"), systemImage: "xmark", role: .destructive) { actions.remove(tag) }
+                Button(tr("native.card.searchForTag", tag), icon: "search") { onTag(tag) }
+                Button(tr("common.remove"), icon: "x", role: .destructive) { actions.remove(tag) }
             } label: {
                 label(tag, symbol: "plus")
             }
@@ -322,7 +322,7 @@ private struct TagRow: View {
     private func label(_ tag: String, symbol: String?) -> some View {
         HStack(spacing: 4) {
             Text(tag)
-            if let symbol { Image(systemName: symbol).imageScale(.small).accessibilityHidden(true) }
+            if let symbol { Image(icon: symbol).imageScale(.small).accessibilityHidden(true) }
         }
         .font(.allo(.footnote).weight(.medium))
         .foregroundStyle(.secondary)

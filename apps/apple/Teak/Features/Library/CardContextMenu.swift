@@ -1,6 +1,7 @@
 import CoreTransferable
 import SwiftUI
 import TeakCore
+import TeakUI
 import UniformTypeIdentifiers
 
 struct CardText: Transferable, Sendable {
@@ -32,47 +33,47 @@ struct CardContextMenu: View {
 
     var body: some View {
         if library.isTrash {
-            Button(tr("native.actions.restore"), systemImage: "arrow.uturn.backward") {
+            Button(tr("native.actions.restore"), icon: "rotate-ccw") {
                 Task { await library.restore(card.id) }
             }
-            Button(tr("native.actions.deleteForever"), systemImage: "trash", role: .destructive) {
+            Button(tr("native.actions.deleteForever"), icon: "trash", role: .destructive) {
                 actions.confirmDeleteForever(card)
             }
         } else {
             Section {
                 if card.type == .link, let url = SafeURL.sanitize(card.url) {
-                    Button(tr("native.actions.openLink"), systemImage: "safari") { openURL(url) }
+                    Button(tr("native.actions.openLink"), icon: "compass") { openURL(url) }
                 }
                 copyButton
                 shareButton
                 if isFile {
-                    Button(saveLabel, systemImage: "arrow.down.circle") { actions.export(card) }
+                    Button(saveLabel, icon: "circle-arrow-down") { actions.export(card) }
                 }
             }
             Section {
-                Button(tr("native.actions.addTags"), systemImage: "tag") { actions.edit(card) }
+                Button(tr("native.actions.addTags"), icon: "tag") { actions.edit(card) }
                 // Archived cards can't be pinned, as on the web.
                 if card.pinned || !card.archived {
-                    Button(card.pinned ? tr("native.actions.unpin") : tr("native.actions.pin"), systemImage: card.pinned ? "pin.slash" : "pin") {
+                    Button(card.pinned ? tr("native.actions.unpin") : tr("native.actions.pin"), icon: card.pinned ? "pin-off" : "pin") {
                         Task { await library.setPinned(card, !card.pinned) }
                     }
                 }
-                Button(card.favorited ? tr("native.actions.unfavorite") : tr("native.actions.favorite"), systemImage: card.favorited ? "heart.slash" : "heart") {
+                Button(card.favorited ? tr("native.actions.unfavorite") : tr("native.actions.favorite"), icon: card.favorited ? "heart-off" : "heart") {
                     Task { await library.setFavorite(card, !card.favorited) }
                 }
-                Button(card.archived ? tr("native.actions.unarchive") : tr("native.actions.archive"), systemImage: card.archived ? "tray.and.arrow.up" : "archivebox") {
+                Button(card.archived ? tr("native.actions.unarchive") : tr("native.actions.archive"), icon: card.archived ? "archive-arrow-up" : "archive") {
                     Task { await library.setArchived(card.id, !card.archived) }
                 }
-                Button(tr("native.actions.moreLikeThis"), systemImage: "sparkles") { actions.moreLikeThis(card) }
-                Button(tr("native.actions.refreshDetails"), systemImage: "arrow.clockwise") { Task { await library.refreshDetails(card.id) } }
-                Button(tr("native.actions.copyLinkToCard"), systemImage: "link") {
+                Button(tr("native.actions.moreLikeThis"), icon: "sparkles") { actions.moreLikeThis(card) }
+                Button(tr("native.actions.refreshDetails"), icon: "refresh-cw") { Task { await library.refreshDetails(card.id) } }
+                Button(tr("native.actions.copyLinkToCard"), icon: "link") {
                     Pasteboard.copy(webURL.absoluteString)
                     library.show(tr("native.actions.linkCopied"))
                 }
-                Button(tr("native.actions.openOnWeb"), systemImage: "globe") { openURL(webURL) }
-                Button(tr("native.actions.select"), systemImage: "checkmark.circle") { library.beginSelection(with: card.id) }
+                Button(tr("native.actions.openOnWeb"), icon: "globe") { openURL(webURL) }
+                Button(tr("native.actions.select"), icon: "circle-check") { library.beginSelection(with: card.id) }
             }
-            Button(tr("native.actions.moveToTrash"), systemImage: "trash", role: .destructive) { actions.moveToTrash(card) }
+            Button(tr("native.actions.moveToTrash"), icon: "trash", role: .destructive) { actions.moveToTrash(card) }
         }
     }
 
@@ -92,21 +93,21 @@ struct CardContextMenu: View {
         switch card.type {
         case .link:
             if let url = card.url {
-                Button(tr("native.actions.copyLink"), systemImage: "doc.on.doc") { Pasteboard.copy(url) }
+                Button(tr("native.actions.copyLink"), icon: "copy") { Pasteboard.copy(url) }
             }
         case .palette:
             if let colors = card.colors, !colors.isEmpty {
-                Button(tr("native.actions.copyPalette"), systemImage: "doc.on.doc") { Pasteboard.copy(colors.joined(separator: ", ")) }
+                Button(tr("native.actions.copyPalette"), icon: "copy") { Pasteboard.copy(colors.joined(separator: ", ")) }
             }
         case .text, .quote:
-            Button(card.type == .quote ? tr("native.actions.copyQuote") : tr("native.actions.copyText"), systemImage: "doc.on.doc") {
+            Button(card.type == .quote ? tr("native.actions.copyQuote") : tr("native.actions.copyText"), icon: "copy") {
                 Task {
                     let text = (try? await loadCard())?.content ?? card.previewText ?? card.title
                     Pasteboard.copy(text)
                 }
             }
         case .image:
-            Button(tr("native.actions.copyImage"), systemImage: "doc.on.doc") {
+            Button(tr("native.actions.copyImage"), icon: "copy") {
                 Task {
                     guard let card = try? await loadCard(), let url = CardSheet.imageURLs(card).first,
                           let data = try? await ImagePipeline.shared.data(for: url), Pasteboard.copyImage(data)
@@ -122,17 +123,17 @@ struct CardContextMenu: View {
         switch card.type {
         case .link:
             if let url = SafeURL.sanitize(card.url) {
-                ShareLink(item: url, subject: Text(card.title)) { Label(tr("native.actions.share"), systemImage: "square.and.arrow.up") }
+                ShareLink(item: url, subject: Text(card.title)) { Label(tr("native.actions.share"), icon: "share") }
             }
         case .palette:
             if let colors = card.colors, !colors.isEmpty {
-                ShareLink(item: colors.joined(separator: ", ")) { Label(tr("native.actions.share"), systemImage: "square.and.arrow.up") }
+                ShareLink(item: colors.joined(separator: ", ")) { Label(tr("native.actions.share"), icon: "share") }
             }
         case .text, .quote:
             let text = CardText(preview: card.previewText ?? card.title) { [self] in
                 try await loadCard()?.content ?? card.previewText ?? card.title
             }
-            ShareLink(item: text, preview: SharePreview(card.title)) { Label(tr("native.actions.share"), systemImage: "square.and.arrow.up") }
+            ShareLink(item: text, preview: SharePreview(card.title)) { Label(tr("native.actions.share"), icon: "share") }
         case .image, .video, .audio, .document:
             let file = CardFile(fileName: card.fileName ?? card.title, kind: CardFiles.contentType(card.type)) { [self] in
                 guard let full = try await loadCard(), case let .file(url, _, _) = CardSheet.shareTarget(full) else {
@@ -140,7 +141,7 @@ struct CardContextMenu: View {
                 }
                 return url
             }
-            ShareLink(item: file, preview: SharePreview(card.title)) { Label(tr("native.actions.share"), systemImage: "square.and.arrow.up") }
+            ShareLink(item: file, preview: SharePreview(card.title)) { Label(tr("native.actions.share"), icon: "share") }
         }
     }
 
@@ -161,12 +162,12 @@ struct CardSwipeActions: ViewModifier {
                 .swipeActions(edge: .leading) {
                     if !library.isTrash, !library.isSelecting {
                         Button(card.favorited ? tr("native.actions.unfavorite") : tr("native.actions.favorite"),
-                               systemImage: card.favorited ? "heart.slash" : "heart") {
+                               icon: card.favorited ? "heart-off" : "heart") {
                             Task { await library.setFavorite(card, !card.favorited) }
                         }
                         .tint(.pink)
                         Button(card.archived ? tr("native.actions.unarchive") : tr("native.actions.archive"),
-                               systemImage: card.archived ? "tray.and.arrow.up" : "archivebox") {
+                               icon: card.archived ? "archive-arrow-up" : "archive") {
                             Task { await library.setArchived(card.id, !card.archived) }
                         }
                         .tint(.indigo)
@@ -174,14 +175,14 @@ struct CardSwipeActions: ViewModifier {
                 }
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     if library.isTrash, !library.isSelecting {
-                        Button(tr("native.actions.deleteForever"), systemImage: "trash", role: .destructive) {
+                        Button(tr("native.actions.deleteForever"), icon: "trash", role: .destructive) {
                             actions.confirmDeleteForever(card)
                         }
-                        Button(tr("native.actions.restore"), systemImage: "arrow.uturn.backward") {
+                        Button(tr("native.actions.restore"), icon: "rotate-ccw") {
                             Task { await library.restore(card.id) }
                         }
                     } else if !library.isSelecting {
-                        Button(tr("native.actions.moveToTrash"), systemImage: "trash", role: .destructive) { actions.moveToTrash(card) }
+                        Button(tr("native.actions.moveToTrash"), icon: "trash", role: .destructive) { actions.moveToTrash(card) }
                     }
                 }
         } else {

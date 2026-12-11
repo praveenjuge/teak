@@ -88,13 +88,13 @@ struct FavoritesView: View {
                 Label {
                     Text(first.title).lineLimit(3)
                 } icon: {
-                    Image(systemName: "heart.fill").widgetAccentable()
+                    Image("heart-solid").widgetAccentable()
                 }
                 .font(.allo(.headline))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .widgetURL(first.link)
             case .accessoryInline:
-                Label(first.title, systemImage: "heart.fill")
+                Label(first.title, image: "heart-solid")
                     .widgetURL(first.link)
             #endif
             default:
@@ -133,11 +133,11 @@ struct FavoritesView: View {
         switch family {
         #if os(iOS)
         case .accessoryRectangular, .accessoryInline:
-            Label(tr("native.widgets.favoritesEmpty"), systemImage: "heart")
+            Label(tr("native.widgets.favoritesEmpty"), image: "heart")
         #endif
         default:
             VStack(spacing: 8) {
-                Image(systemName: "heart")
+                Image("heart")
                     .font(.allo(.title2).weight(.medium))
                     .widgetAccentable()
                 Text(tr("native.widgets.favoritesEmpty"))
@@ -192,7 +192,7 @@ private struct FavoriteTile: View {
             VStack(alignment: .leading, spacing: 8) {
                 // Only the small widget has room for the type's symbol; a tile gives it to the words.
                 if fillsWidget {
-                    Image(systemName: card.type.symbol)
+                    Image(card.type.symbol)
                         .font(.allo(.body).weight(.semibold))
                         .foregroundStyle(.secondary)
                         .widgetAccentable()

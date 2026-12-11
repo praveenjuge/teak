@@ -54,9 +54,9 @@ private struct CaptureAction: Identifiable {
 
     static var all: [CaptureAction] {
         var actions = [
-            CaptureAction(link: .newNote, title: tr("native.capture.newNote"), symbol: "square.and.pencil"),
+            CaptureAction(link: .newNote, title: tr("native.capture.newNote"), symbol: "square-pen"),
             CaptureAction(link: .voiceMemo, title: tr("native.capture.voiceMemo"), symbol: "mic"),
-            CaptureAction(link: .photos, title: tr("native.capture.photosAndVideos"), symbol: "photo.on.rectangle"),
+            CaptureAction(link: .photos, title: tr("native.capture.photosAndVideos"), symbol: "images"),
         ]
         #if os(iOS)
         actions.append(CaptureAction(link: .camera, title: tr("native.capture.camera"), symbol: "camera"))
@@ -96,7 +96,7 @@ struct QuickCaptureView: View {
             // A Lock Screen widget has one tap target: a new note.
             ZStack {
                 AccessoryWidgetBackground()
-                Image(systemName: "square.and.pencil")
+                Image("square-pen")
                     .font(.allo(.title3).weight(.medium))
             }
             .widgetURL(TeakLink.newNote.url)
@@ -134,7 +134,7 @@ private struct CaptureTile: View {
 
     var body: some View {
         Link(destination: action.link.url) {
-            Image(systemName: action.symbol)
+            Image(action.symbol)
                 .font(Font.allo(large ? .title : .title3).weight(.medium))
                 .foregroundStyle(.primary)
                 .widgetAccentable()

@@ -169,7 +169,7 @@ struct RevisitView: View {
                 #endif
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(tr("native.revisit.close"), systemImage: "xmark") { dismiss() }
+                        Button(tr("native.revisit.close"), icon: "x") { dismiss() }
                     }
                     #if os(iOS)
                     if model.current != nil {
@@ -207,7 +207,7 @@ struct RevisitView: View {
             ProgressView().accessibilityLabel(tr("native.library.loadingCards"))
         } else if model.failed {
             ContentUnavailableView {
-                Label(tr("native.library.loadFailed.title"), systemImage: "exclamationmark.triangle")
+                Label(tr("native.library.loadFailed.title"), image: "triangle-exclamation-point")
             } description: {
                 Text(tr("native.errors.offline"))
             } actions: {
@@ -215,7 +215,7 @@ struct RevisitView: View {
             }
         } else if model.cards.isEmpty {
             ContentUnavailableView {
-                Label(tr("native.revisit.emptyTitle"), systemImage: "rectangle.stack")
+                Label(tr("native.revisit.emptyTitle"), image: "layers")
             } description: {
                 Text(tr("native.revisit.emptyMessage"))
             } actions: {
@@ -262,11 +262,11 @@ struct RevisitView: View {
             }
             HStack(spacing: 16) {
                 Button { Task { await model.archive() } } label: {
-                    Label(tr("native.actions.archive"), systemImage: "archivebox").frame(maxWidth: .infinity)
+                    Label(tr("native.actions.archive"), icon: "archive").frame(maxWidth: .infinity)
                 }
                 .accessibilityIdentifier("revisit.archive")
                 Button { model.keep() } label: {
-                    Label(tr("native.revisit.keep"), systemImage: "hand.thumbsup").frame(maxWidth: .infinity)
+                    Label(tr("native.revisit.keep"), icon: "thumbs-up").frame(maxWidth: .infinity)
                 }
                 .accessibilityIdentifier("revisit.keep")
             }
@@ -310,7 +310,7 @@ struct RevisitView: View {
     private func caption(_ card: CardSummary) -> some View {
         let saved = Date(timeIntervalSince1970: card.createdAt / 1000)
             .formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(AppLanguage.locale))
-        return Label(tr("native.revisit.caption", card.type.label, saved), systemImage: card.type.symbol)
+        return Label(tr("native.revisit.caption", card.type.label, saved), icon: card.type.symbol)
             .font(.allo(.footnote))
             .foregroundStyle(.secondary)
     }
@@ -331,7 +331,7 @@ struct RevisitView: View {
 
     private var finished: some View {
         ContentUnavailableView {
-            Label(tr("native.revisit.finishedTitle"), systemImage: "checkmark.circle")
+            Label(tr("native.revisit.finishedTitle"), image: "circle-check")
         } description: {
             Text(tr("native.revisit.summary", localizedNumber(model.archived), localizedNumber(model.kept)))
         } actions: {

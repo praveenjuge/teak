@@ -128,7 +128,7 @@ struct RemoteImage: View {
                         .frame(width: proxy.size.width, height: proxy.size.height)
                         .blur(radius: 8)
                 } else if failed || urls.isEmpty {
-                    Image(systemName: "photo")
+                    Image(icon: "image")
                         .font(.allo(.title3))
                         .foregroundStyle(.secondary)
                 }

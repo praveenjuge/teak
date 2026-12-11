@@ -14,7 +14,7 @@ enum SafariExtension {
     static var hint: Text {
         let marker = "\u{FFFC}"
         let parts = tr("native.settings.safariHint", marker).components(separatedBy: marker)
-        let icon = Text(Image(systemName: "puzzlepiece.extension"))
+        let icon = Text(Image(icon: "puzzle"))
         guard parts.count == 2 else { return Text(parts.joined()) }
         return Text("\(Text(parts[0]))\(icon)\(Text(parts[1]))")
     }
@@ -30,7 +30,7 @@ struct SafariExtensionSection: View {
         Section(tr("native.settings.safariExtension")) {
             LabeledContent(tr("native.settings.status")) {
                 switch isEnabled {
-                case true?: Label(tr("native.settings.on"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                case true?: Label(tr("native.settings.on"), icon: "circle-check-solid").foregroundStyle(.green)
                 case false?: Text(tr("native.settings.off"))
                 case nil: ProgressView().controlSize(.small)
                 }

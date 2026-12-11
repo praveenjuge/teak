@@ -48,14 +48,14 @@ public enum CardType: String, CaseIterable, Codable, Sendable, Identifiable, Has
 
     public var symbol: String {
         switch self {
-        case .text: "text.alignleft"
+        case .text: "text-align-start"
         case .link: "link"
-        case .image: "photo"
-        case .video: "play.rectangle"
-        case .audio: "waveform"
-        case .document: "doc.text"
-        case .palette: "paintpalette"
-        case .quote: "quote.bubble"
+        case .image: "image"
+        case .video: "video"
+        case .audio: "volume-2"
+        case .document: "file-text"
+        case .palette: "palette"
+        case .quote: "quote"
         }
     }
 }

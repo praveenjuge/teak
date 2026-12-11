@@ -100,20 +100,25 @@ struct MainView: View {
         @Bindable var router = router
         let services = AppServices.shared
         TabView(selection: $router.tab) {
-            Tab(tr("native.filters.home"), systemImage: "house", value: AppTab.home) {
+            // The selected tab shows its icon's solid twin, at the small icons' size.
+            Tab(value: AppTab.home) {
                 LibraryTab(library: services.home, path: $router.homePath, namespace: namespace)
-            }
-            Tab(tr("native.folders.title"), systemImage: "folder", value: AppTab.folders) {
+            } label: { tabLabel(tr("native.filters.home"), "house", .home) }
+            Tab(value: AppTab.folders) {
                 FoldersTab(namespace: namespace)
-            }
-            Tab(tr("native.app.nav.add"), systemImage: "plus.circle", value: AppTab.add, role: addRole) {
+            } label: { tabLabel(tr("native.folders.title"), "folder", .folders) }
+            Tab(value: AppTab.add, role: addRole) {
                 NavigationStack { AddView() }
-            }
-            Tab(tr("native.settings.title"), systemImage: "gearshape", value: AppTab.settings) {
+            } label: { tabLabel(tr("native.app.nav.add"), "circle-plus", .add) }
+            Tab(value: AppTab.settings) {
                 NavigationStack { SettingsView() }
-            }
+            } label: { tabLabel(tr("native.settings.title"), "settings", .settings) }
         }
         .tabViewStyle(.sidebarAdaptable)
+    }
+
+    private func tabLabel(_ title: String, _ icon: String, _ tab: AppTab) -> Label<Text, Image> {
+        Label(title, icon: router.tab == tab ? "\(icon)-solid" : icon)
     }
     #endif
 
@@ -153,11 +158,11 @@ struct MainView: View {
         .overlay(alignment: .top) {
             VStack(spacing: 8) {
                 if !app.isOnline {
-                    banner(tr("native.app.offline.title"), systemImage: "wifi.slash")
+                    banner(tr("native.app.offline.title"), image: "wifi-off")
                 }
                 if let upload = capture.upload {
                     banner(tr("native.app.uploadProgress", localizedNumber(min(upload.done + 1, upload.total)), localizedNumber(upload.total)),
-                           systemImage: "arrow.up.circle")
+                           image: "circle-arrow-up")
                 }
             }
             .padding(.top, 8)
@@ -166,8 +171,8 @@ struct MainView: View {
         .animation(.smooth, value: app.isOnline)
     }
 
-    private func banner(_ title: String, systemImage: String) -> some View {
-        Label(title, systemImage: systemImage)
+    private func banner(_ title: String, image: String) -> some View {
+        Label(title, icon: image)
             .font(.allo(.subheadline).weight(.medium))
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
@@ -212,7 +217,7 @@ struct LibraryTab: View {
             if isDropTargeted {
                 ZStack {
                     Rectangle().fill(.tint.opacity(0.08))
-                    Label(tr("native.app.dropFiles"), systemImage: "arrow.down.doc")
+                    Label(tr("native.app.dropFiles"), icon: "file-down")
                         .font(.allo(.title3).weight(.semibold))
                         .padding(.horizontal, 20)
                         .padding(.vertical, 14)
@@ -243,14 +248,14 @@ struct SaveRequestView: View {
     var body: some View {
         VStack(spacing: 20) {
             switch status {
-            case .saving: state(tr("native.app.saveRequest.savingTitle"), tr("native.app.saveRequest.savingMessage"), "arrow.down.circle")
-            case .saved: state(tr("native.capture.saved"), tr("native.share.savedMessage"), "checkmark.circle.fill")
-            case .empty: state(tr("native.share.nothingToSave"), tr("native.app.saveRequest.emptyMessage"), "tray")
+            case .saving: state(tr("native.app.saveRequest.savingTitle"), tr("native.app.saveRequest.savingMessage"), "circle-arrow-down")
+            case .saved: state(tr("native.capture.saved"), tr("native.share.savedMessage"), "circle-check-solid")
+            case .empty: state(tr("native.share.nothingToSave"), tr("native.app.saveRequest.emptyMessage"), "inbox")
             case .signedOut: state(tr("native.share.signInRequired"), tr("native.app.saveRequest.signedOutMessage"),
                                    "person.crop.circle.badge.exclamationmark")
             case .updateRequired: state(tr("native.app.updateRequired.title"), tr("native.app.updateRequired.message"),
-                                        "arrow.down.app")
-            case .failed: state(tr("native.app.saveRequest.failedTitle"), tr("native.errors.offline"), "xmark.circle")
+                                        "download")
+            case .failed: state(tr("native.app.saveRequest.failedTitle"), tr("native.errors.offline"), "circle-x")
             }
             if status != .saving && status != .saved {
                 Button(tr("common.close")) { dismiss() }
@@ -285,7 +290,7 @@ struct SaveRequestView: View {
     }
 
     private func state(_ title: String, _ message: String, _ symbol: String) -> some View {
-        ContentUnavailableView(title, systemImage: symbol, description: Text(message))
+        ContentUnavailableView(title, icon: symbol, description: Text(message))
     }
 
     private func save() async {

@@ -1,5 +1,6 @@
 import SwiftUI
 import TeakCore
+import TeakUI
 
 enum SidebarItem: Hashable {
     case home, add, favorites, archive, trash, tags, settings, type(CardType), folder(String)
@@ -46,15 +47,15 @@ struct SidebarMainView: View {
         let actions = FolderActions(folders: services.folders, library: library)
         NavigationSplitView {
             List(selection: selection(library)) {
-                Label(tr("native.filters.home"), systemImage: "house").tag(SidebarItem.home)
-                Label(tr("native.app.nav.add"), systemImage: "plus.circle").tag(SidebarItem.add)
-                Label(tr("native.filters.favorites"), systemImage: "heart").tag(SidebarItem.favorites)
-                Label(tr("native.filters.archive"), systemImage: "archivebox").tag(SidebarItem.archive)
-                Label(tr("native.tags.title"), systemImage: "number").tag(SidebarItem.tags)
-                Label(tr("native.filters.trash"), systemImage: "trash").tag(SidebarItem.trash)
+                Label(tr("native.filters.home"), icon: "house").tag(SidebarItem.home)
+                Label(tr("native.app.nav.add"), icon: "circle-plus").tag(SidebarItem.add)
+                Label(tr("native.filters.favorites"), icon: "heart").tag(SidebarItem.favorites)
+                Label(tr("native.filters.archive"), icon: "archive").tag(SidebarItem.archive)
+                Label(tr("native.tags.title"), icon: "hash").tag(SidebarItem.tags)
+                Label(tr("native.filters.trash"), icon: "trash").tag(SidebarItem.trash)
                 #if os(iOS)
                 // The Mac keeps Settings in its own window, from the app menu and ⌘,.
-                Label(tr("native.settings.title"), systemImage: "gearshape").tag(SidebarItem.settings)
+                Label(tr("native.settings.title"), icon: "settings").tag(SidebarItem.settings)
                 #endif
                 Section {
                     ForEach(services.folders.folders) { folder in
@@ -64,13 +65,13 @@ struct SidebarMainView: View {
                     }
                     #if os(macOS)
                     // A row in Folders: pinned to the sidebar's foot, the Types rows scrolled under it.
-                    Button(tr("native.folders.newFolder"), systemImage: "folder.badge.plus") { prompt = .create }
+                    Button(tr("native.folders.newFolder"), icon: "folder-plus") { prompt = .create }
                         .buttonStyle(.borderless)
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("sidebar.newFolder")
                     #else
                     if services.folders.folders.isEmpty, services.folders.isLoaded {
-                        Button(tr("native.folders.newFolder"), systemImage: "folder.badge.plus") { prompt = .create }
+                        Button(tr("native.folders.newFolder"), icon: "folder-plus") { prompt = .create }
                             .buttonStyle(.borderless)
                             .foregroundStyle(.secondary)
                     }
@@ -82,7 +83,7 @@ struct SidebarMainView: View {
                     HStack {
                         Text(tr("native.folders.title"))
                         Spacer()
-                        Button(tr("native.folders.newFolder"), systemImage: "plus") { prompt = .create }
+                        Button(tr("native.folders.newFolder"), icon: "plus") { prompt = .create }
                             .labelStyle(.iconOnly)
                             .buttonStyle(.borderless)
                             .accessibilityIdentifier("sidebar.newFolder")
@@ -91,7 +92,7 @@ struct SidebarMainView: View {
                 }
                 Section(tr("native.app.nav.types")) {
                     ForEach(CardType.allCases) { type in
-                        Label(type.plural, systemImage: type.symbol).tag(SidebarItem.type(type))
+                        Label(type.plural, icon: type.symbol).tag(SidebarItem.type(type))
                     }
                 }
             }

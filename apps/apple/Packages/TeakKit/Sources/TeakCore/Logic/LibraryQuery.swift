@@ -120,39 +120,39 @@ public struct SearchToken: Identifiable, Hashable, Sendable {
 
     public var symbol: String {
         switch kind {
-        case .keyword: "magnifyingglass"
+        case .keyword: "search"
         case .date: "calendar"
-        case .type: CardType(rawValue: value)?.symbol ?? "square.grid.2x2"
-        case .tag: "number"
+        case .type: CardType(rawValue: value)?.symbol ?? "layout-grid"
+        case .tag: "hash"
         case .style: "sparkles"
-        case .hue: "paintpalette"
-        case .hex: "eyedropper"
+        case .hue: "palette"
+        case .hex: "pipette"
         case .favorites: "heart"
         case .trash: "trash"
         case .qualifier: qualifierSymbol
-        case .hint: value.hasPrefix("-") ? "minus.circle" : value.hasPrefix("OR") ? "arrow.triangle.branch" : "line.3.horizontal.decrease"
+        case .hint: value.hasPrefix("-") ? "circle-minus" : value.hasPrefix("OR") ? "split" : "list-filter"
         }
     }
 
     private var qualifierSymbol: String {
-        guard let qualifier else { return "line.3.horizontal.decrease" }
+        guard let qualifier else { return "list-filter" }
         switch qualifier.key {
         case .is:
             switch SearchIsValue(rawValue: qualifier.value) {
-            case .archived: return "archivebox"
-            case .done: return "checkmark.circle"
+            case .archived: return "archive"
+            case .done: return "circle-check"
             case .todo: return "circle"
             case .pinned: return "pin"
             default: return "heart"
             }
         case .like: return "sparkles"
         case .site: return "globe"
-        case .mood: return "camera.aperture"
+        case .mood: return "aperture"
         case .price: return "banknote"
-        case .text: return "text.viewfinder"
+        case .text: return "scan-text"
         case .folder: return "folder"
-        case .tag: return "number"
-        case .type: return CardType(rawValue: qualifier.value)?.symbol ?? "square.grid.2x2"
+        case .tag: return "hash"
+        case .type: return CardType(rawValue: qualifier.value)?.symbol ?? "layout-grid"
         }
     }
 }
@@ -542,26 +542,26 @@ public struct LibraryQuery: Hashable, Sendable {
         }
         if let folder = filters.folder, typed.isEmpty, tokens.isEmpty {
             return folder.isSmart
-                ? (tr("native.filters.empty.noMatches"), tr("native.filters.empty.smartFolderMessage"), "folder.badge.gearshape")
+                ? (tr("native.filters.empty.noMatches"), tr("native.filters.empty.smartFolderMessage"), "folder-search")
                 : (tr("native.filters.empty.folderTitle"), tr("native.filters.empty.folderMessage"), "folder")
         }
         if typed.isEmpty, tokens.isEmpty, filters.archivedOnly {
-            return (tr("native.filters.empty.archiveTitle"), tr("native.filters.empty.archiveMessage"), "archivebox")
+            return (tr("native.filters.empty.archiveTitle"), tr("native.filters.empty.archiveMessage"), "archive")
         }
         if parsed.likeCardId != nil {
             return (tr("native.filters.empty.similarTitle"), "", "sparkles")
         }
         if parsed.has(.todo) {
-            return (tr("native.filters.empty.todoTitle"), "", "checkmark.circle")
+            return (tr("native.filters.empty.todoTitle"), "", "circle-check")
         }
         if typed.isEmpty, tokens.isEmpty, filters.isActive {
             return (tr("native.filters.empty.noMatches"), tr("native.filters.empty.filtersMessage"),
-                    "line.3.horizontal.decrease.circle")
+                    "list-filter")
         }
         let title = typed.isEmpty ? tr("native.filters.empty.noMatches") : tr("native.filters.empty.noResults", typed)
         if timeFilter(now: now, timeZone: timeZone) != nil, tokens.isEmpty {
-            return (title, tr("native.filters.empty.noCardsFrom"), "magnifyingglass")
+            return (title, tr("native.filters.empty.noCardsFrom"), "search")
         }
-        return (title, tr("native.filters.empty.checkSpelling"), "magnifyingglass")
+        return (title, tr("native.filters.empty.checkSpelling"), "search")
     }
 }

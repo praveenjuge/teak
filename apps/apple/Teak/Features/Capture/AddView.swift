@@ -27,7 +27,7 @@ struct AddView: View {
         Form {
             Section(tr("native.capture.write")) {
                 AddAction(tr("native.capture.noteOrLink"), detail: tr("native.capture.noteOrLinkDetail"),
-                          symbol: "square.and.pencil") {
+                          symbol: "square-pen") {
                     Button(tr("native.capture.newNote")) { router.compose() }
                 }
                 AddAction(tr("native.capture.voiceMemo"), detail: tr("native.capture.voiceMemoDetail"),
@@ -37,7 +37,7 @@ struct AddView: View {
             }
             Section {
                 AddAction(tr("native.capture.photosAndVideos"), detail: tr("native.capture.photosDetail"),
-                          symbol: "photo.on.rectangle") {
+                          symbol: "images") {
                     PhotosPicker(tr("native.capture.chooseEllipsis"), selection: $photos,
                                  maxSelectionCount: TeakLimits.maxFilesPerUpload,
                                  selectionBehavior: .ordered, matching: .any(of: [.images, .videos]))
@@ -76,20 +76,20 @@ struct AddView: View {
         @Bindable var router = router
         return List {
             Section(tr("native.capture.write")) {
-                row(tr("native.capture.noteOrLink"), symbol: "doc.text.fill", color: .blue) { router.compose() }
-                row(tr("native.capture.voiceMemo"), symbol: "mic.fill", color: .orange) { router.record() }
+                row(tr("native.capture.noteOrLink"), symbol: "file-text", color: .blue) { router.compose() }
+                row(tr("native.capture.voiceMemo"), symbol: "mic", color: .orange) { router.record() }
             }
             Section(tr("native.capture.upload")) {
                 PhotosPicker(selection: $photos, maxSelectionCount: TeakLimits.maxFilesPerUpload,
                              selectionBehavior: .ordered, matching: .any(of: [.images, .videos])) {
-                    AddRowLabel(title: tr("native.capture.photosAndVideos"), symbol: "photo.on.rectangle", color: .green)
+                    AddRowLabel(title: tr("native.capture.photosAndVideos"), symbol: "images", color: .green)
                 }
                 #if os(iOS)
                 if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                    row(tr("native.capture.camera"), symbol: "camera.fill", color: .gray) { router.isUsingCamera = true }
+                    row(tr("native.capture.camera"), symbol: "camera", color: .gray) { router.isUsingCamera = true }
                 }
                 #endif
-                row(tr("native.capture.files"), symbol: "folder.fill", color: .cyan) { router.isImportingFiles = true }
+                row(tr("native.capture.files"), symbol: "folder-solid", color: .cyan) { router.isImportingFiles = true }
             }
             if let upload = capture.upload {
                 Section {
@@ -136,7 +136,7 @@ private struct AddAction<Control: View>: View {
                 Text(title)
                 Text(detail)
             } icon: {
-                Image(systemName: symbol)
+                Image(icon: symbol)
             }
         }
     }
@@ -152,7 +152,7 @@ private struct AddRowLabel: View {
         Label {
             Text(title).foregroundStyle(.primary)
         } icon: {
-            Image(systemName: symbol)
+            Image(icon: symbol)
                 .font(.allo(.footnote).weight(.semibold))
                 .foregroundStyle(.white)
                 .frame(width: 28, height: 28)

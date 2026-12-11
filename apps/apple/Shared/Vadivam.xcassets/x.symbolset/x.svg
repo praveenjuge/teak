@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="3300" height="2200">
+ <g id="Notes">
+  <text id="template-version" x="3036" y="2001" style="font-family:'LucidaGrande','Lucida Grande',sans-serif;font-size:13px;text-anchor:end">Template v.3.0</text>
+ </g>
+ <g id="Guides">
+  <line id="Baseline-S" x1="263" x2="3036" y1="696" y2="696" style="fill:none;stroke:#27aae1;opacity:1;stroke-width:0.5;"/>
+  <line id="Capline-S" x1="263" x2="3036" y1="625.541" y2="625.541" style="fill:none;stroke:#27aae1;opacity:1;stroke-width:0.5;"/>
+  <line id="Baseline-M" x1="263" x2="3036" y1="1126" y2="1126" style="fill:none;stroke:#27aae1;opacity:1;stroke-width:0.5;"/>
+  <line id="Capline-M" x1="263" x2="3036" y1="1055.54" y2="1055.54" style="fill:none;stroke:#27aae1;opacity:1;stroke-width:0.5;"/>
+  <line id="Baseline-L" x1="263" x2="3036" y1="1556" y2="1556" style="fill:none;stroke:#27aae1;opacity:1;stroke-width:0.5;"/>
+  <line id="Capline-L" x1="263" x2="3036" y1="1485.54" y2="1485.54" style="fill:none;stroke:#27aae1;opacity:1;stroke-width:0.5;"/>
+  <line id="left-margin-Regular-M" x1="1346" x2="1346" y1="1030.79" y2="1150.12" style="fill:none;stroke:#00ac8b;opacity:1;stroke-width:0.5;"/>
+  <line id="right-margin-Regular-M" x1="1440" x2="1440" y1="1030.79" y2="1150.12" style="fill:none;stroke:#00ac8b;opacity:1;stroke-width:0.5;"/>
+ </g>
+ <g id="Symbols">
+  <g id="Regular-M">
+   <path d="M1366.586 1061.536Q1365.27 1061.818 1364.424 1062.993Q1363.578 1064.168 1363.672 1065.578L1363.672 1065.766Q1363.672 1066.518 1364.142 1067.082Q1364.706 1067.928 1366.868 1070.184L1387.454 1090.77L1375.892 1102.332Q1367.996 1110.134 1366.116 1112.108Q1364.236 1114.082 1364.048 1114.552Q1363.296 1116.15 1363.954 1117.654Q1364.612 1119.158 1366.116 1119.816Q1367.62 1120.474 1369.218 1119.722Q1369.688 1119.534 1371.662 1117.654Q1373.636 1115.774 1381.438 1107.878L1393 1096.316L1404.562 1107.878Q1412.364 1115.774 1414.338 1117.654Q1416.312 1119.534 1416.782 1119.722Q1418.38 1120.474 1419.884 1119.816Q1421.388 1119.158 1422.046 1117.654Q1422.704 1116.15 1421.952 1114.552Q1421.764 1114.082 1419.884 1112.108Q1418.004 1110.134 1410.108 1102.332L1398.546 1090.77L1410.108 1079.208Q1418.004 1071.406 1419.884 1069.432Q1421.764 1067.458 1421.952 1066.988Q1422.704 1065.39 1422.14 1063.933Q1421.576 1062.476 1419.978 1061.724Q1419.414 1061.442 1418.474 1061.442L1418.098 1061.442Q1417.346 1061.442 1416.782 1061.818Q1416.03 1062.288 1413.868 1064.356Q1412.27 1065.86 1406.724 1071.5L1393 1085.224L1381.438 1073.662Q1373.824 1066.048 1371.756 1064.027Q1369.688 1062.006 1369.171 1061.771Q1368.654 1061.536 1367.902 1061.442Q1367.15 1061.348 1366.586 1061.536Z"/>
+  </g>
+ </g>
+</svg>

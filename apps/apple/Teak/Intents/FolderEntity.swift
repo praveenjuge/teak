@@ -20,7 +20,7 @@ struct FolderEntity: AppEntity {
 
     var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(title: "\(name)", subtitle: "\(tr("native.common.cardCount", count: cardCount))",
-                              image: .init(systemName: isSmart ? "folder.badge.gearshape" : "folder"))
+                              image: .init(named: isSmart ? "folder-search" : "folder"))
     }
 }
 
