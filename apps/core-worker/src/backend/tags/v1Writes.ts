@@ -1,9 +1,10 @@
 import { parsePublicApiBody } from "@teak/api/bodies";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import type { TagOperationKind } from "@teak/shared/tags";
+import { Effect } from "effect";
 import type { V1Write } from "../cards/v1/writes";
 import { V1Error } from "../reads/v1/envelope";
-import { runWrite } from "../writes/run";
+import { vaultWrite } from "../writes/run";
 import { requestTagSummary, startTagOperation } from "./tagOperations";
 import { serializeTagOperation } from "./v1Reads";
 
@@ -35,19 +36,20 @@ const tagChangeOf = (
   }
 };
 
-const startOperation =
-  (kind: TagOperationKind): V1Write =>
-  async (call) => {
+const startOperation = (kind: TagOperationKind): V1Write =>
+  Effect.fn("v1.tagOperation")(function* (call) {
     const change = tagChangeOf(kind, call.body);
     if ("error" in change) {
-      throw new V1Error(400, "INVALID_INPUT", change.error);
+      return yield* Effect.fail(
+        new V1Error(400, "INVALID_INPUT", change.error)
+      );
     }
-    const operation = await runWrite(call.stores, call.prepare, (ctx) =>
+    const operation = yield* vaultWrite(call.stores, call.prepare, (ctx) =>
       startTagOperation(ctx, { kind, ...change })
     );
     const serialized = serializeTagOperation(operation);
     return { status: 202, body: { operationId: serialized.id, ...serialized } };
-  };
+  });
 
 // The `/v1` tags writes in the backend.
 export const TAG_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> = {
@@ -55,10 +57,11 @@ export const TAG_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> = {
   mergeTags: startOperation("merge"),
   deleteTag: startOperation("delete"),
   // A Teak app's session only.
-  requestTagSummary: async (call) => {
-    await runWrite(call.stores, call.prepare, (ctx) => requestTagSummary(ctx));
-    return { status: 204, body: null };
-  },
+  requestTagSummary: (call) =>
+    Effect.as(
+      vaultWrite(call.stores, call.prepare, (ctx) => requestTagSummary(ctx)),
+      { status: 204, body: null }
+    ),
 };
 
 /**

@@ -5,6 +5,7 @@ import {
 import { anchorQuote } from "@teak/shared/highlights/anchor";
 import { markdownToReaderText } from "@teak/shared/highlights/readerText";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import { Effect } from "effect";
 import { isTeakApp } from "../auth/v1Caller";
 import { readOwnCard } from "../cards/reads";
 import { readStoredText } from "../cards/v1/cardContent";
@@ -12,7 +13,7 @@ import type { V1Write, V1WriteCall } from "../cards/v1/writes";
 import { decodeInput } from "../reads/v1/appBacked";
 import { V1Error } from "../reads/v1/envelope";
 import { refuse } from "../writes/context";
-import { runWrite } from "../writes/run";
+import { vaultWrite } from "../writes/run";
 import {
   type CreateHighlightResult,
   createHighlight,
@@ -68,101 +69,117 @@ const highlightArticle = (call: V1WriteCall, cardId: string) => {
  * name. 201 for a new highlight; 200 when the passage was highlighted
  * already, or the new one merged into one it overlapped.
  */
-const createCardHighlight: V1Write = async (call) => {
-  const { articleKey, end, note, prefix, quote, start, suffix } = decodeInput(
-    HighlightCreateRequest,
-    call.body
-  );
-  const span =
-    articleKey === undefined || start === undefined || end === undefined
-      ? null
-      : { articleKey, end, start };
-  if (span) {
-    return createdAnswer(
-      await runWrite(call.stores, call.prepare, (ctx) =>
-        createHighlight(
-          ctx,
-          {
-            cardId: call.params.cardId ?? "",
-            ...span,
-            quote,
-            ...(prefix === undefined ? {} : { prefix }),
-            ...(suffix === undefined ? {} : { suffix }),
-            ...(note?.trim() ? { note } : {}),
-          },
-          sourceOf(call)
+const createCardHighlight: V1Write = Effect.fn("v1.createHighlight")(
+  function* (call) {
+    const { articleKey, end, note, prefix, quote, start, suffix } = decodeInput(
+      HighlightCreateRequest,
+      call.body
+    );
+    const span =
+      articleKey === undefined || start === undefined || end === undefined
+        ? null
+        : { articleKey, end, start };
+    if (span) {
+      return createdAnswer(
+        yield* vaultWrite(call.stores, call.prepare, (ctx) =>
+          createHighlight(
+            ctx,
+            {
+              cardId: call.params.cardId ?? "",
+              ...span,
+              quote,
+              ...(prefix === undefined ? {} : { prefix }),
+              ...(suffix === undefined ? {} : { suffix }),
+              ...(note?.trim() ? { note } : {}),
+            },
+            sourceOf(call)
+          )
+        )
+      );
+    }
+    const source = highlightArticle(call, call.params.cardId ?? "");
+    const text = yield* Effect.tryPromise({
+      try: async () =>
+        markdownToReaderText(
+          await readStoredText(call.read.env, source.textKey),
+          { imageCount: source.imageCount, title: source.title }
+        ),
+      catch: (error) => error,
+    }).pipe(
+      Effect.catch((error) =>
+        Effect.logWarning("[publicApi] article text unreadable", {
+          cardId: source.cardId,
+          message: error instanceof Error ? error.message : String(error),
+        }).pipe(
+          Effect.andThen(
+            Effect.fail(
+              new V1Error(
+                503,
+                "SERVICE_UNAVAILABLE",
+                "The saved article couldn't be read. Try again."
+              )
+            )
+          )
         )
       )
     );
-  }
-  const source = highlightArticle(call, call.params.cardId ?? "");
-  let text: string;
-  try {
-    text = markdownToReaderText(
-      await readStoredText(call.read.env, source.textKey),
-      { imageCount: source.imageCount, title: source.title }
+    const anchor = anchorQuote(text, { quote, prefix, suffix });
+    if (!anchor) {
+      return yield* Effect.fail(
+        new V1Error(
+          422,
+          "QUOTE_NOT_FOUND",
+          HIGHLIGHT_ERROR_MESSAGES.QUOTE_NOT_FOUND
+        )
+      );
+    }
+    const result = yield* vaultWrite(call.stores, call.prepare, (ctx) =>
+      createHighlight(
+        ctx,
+        {
+          cardId: source.cardId,
+          // The text the quote was found in: a card whose article changed
+          // since refuses the offsets.
+          articleKey: source.textKey,
+          quote: text.slice(anchor.start, anchor.end),
+          prefix: anchor.prefix,
+          suffix: anchor.suffix,
+          start: anchor.start,
+          end: anchor.end,
+          ...(note?.trim() ? { note } : {}),
+        },
+        sourceOf(call)
+      )
     );
-  } catch (error) {
-    console.warn("[publicApi] article text unreadable", {
-      cardId: source.cardId,
-      message: error instanceof Error ? error.message : String(error),
-    });
-    throw new V1Error(
-      503,
-      "SERVICE_UNAVAILABLE",
-      "The saved article couldn't be read. Try again."
-    );
+    return createdAnswer(result);
   }
-  const anchor = anchorQuote(text, { quote, prefix, suffix });
-  if (!anchor) {
-    throw new V1Error(
-      422,
-      "QUOTE_NOT_FOUND",
-      HIGHLIGHT_ERROR_MESSAGES.QUOTE_NOT_FOUND
-    );
-  }
-  const result = await runWrite(call.stores, call.prepare, (ctx) =>
-    createHighlight(
-      ctx,
-      {
-        cardId: source.cardId,
-        // The text the quote was found in: a card whose article changed
-        // since refuses the offsets.
-        articleKey: source.textKey,
-        quote: text.slice(anchor.start, anchor.end),
-        prefix: anchor.prefix,
-        suffix: anchor.suffix,
-        start: anchor.start,
-        end: anchor.end,
-        ...(note?.trim() ? { note } : {}),
-      },
-      sourceOf(call)
-    )
-  );
-  return createdAnswer(result);
-};
+);
 
 /** PATCH /v1/highlights/{highlightId}: a note, or null to clear it. */
-const updateHighlight: V1Write = async (call) => {
-  const { note } = decodeInput(HighlightUpdateRequest, call.body);
-  const highlight = await runWrite(call.stores, call.prepare, (ctx) =>
-    updateHighlightNote(
-      ctx,
-      call.params.highlightId ?? "",
-      note,
-      sourceOf(call)
-    )
-  );
-  return { status: 200, body: serializeHighlight(highlight) };
-};
+const updateHighlight: V1Write = Effect.fn("v1.updateHighlight")(
+  function* (call) {
+    const { note } = decodeInput(HighlightUpdateRequest, call.body);
+    const highlight = yield* vaultWrite(call.stores, call.prepare, (ctx) =>
+      updateHighlightNote(
+        ctx,
+        call.params.highlightId ?? "",
+        note,
+        sourceOf(call)
+      )
+    );
+    return { status: 200, body: serializeHighlight(highlight) };
+  }
+);
 
 /** DELETE /v1/highlights/{highlightId}. */
-const deleteHighlight: V1Write = async (call) => {
-  await runWrite(call.stores, call.prepare, (ctx) =>
-    removeHighlight(ctx, call.params.highlightId ?? "", sourceOf(call))
-  );
-  return { status: 204, body: null };
-};
+const deleteHighlight: V1Write = Effect.fn("v1.deleteHighlight")(
+  function* (call) {
+    yield* vaultWrite(call.stores, call.prepare, (ctx) =>
+      removeHighlight(ctx, call.params.highlightId ?? "", sourceOf(call))
+    );
+    return { status: 204, body: null };
+  }
+);
 
 // The `/v1` highlights writes in the backend.
 export const HIGHLIGHT_V1_WRITES: Partial<
