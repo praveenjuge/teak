@@ -1,6 +1,8 @@
 import { FILES_PDF_TEXT_MAX_PAGES } from "@teak/shared/files/limits";
-import { OpFailure } from "../opFailure";
+import { Effect } from "effect";
+import { OpFailure, type OpInternal, opError, runOpEffect } from "../opFailure";
 import { FILES_EXTRACTED_TEXT_MAX_BYTES } from "../protocol";
+import { FilesBucket, R2ReadFailed } from "../services";
 import { rangeRead, readZipDirectory, readZipEntry } from "./zip";
 
 export {
@@ -63,22 +65,35 @@ export const extractRtfText = (value: string): string =>
     .replace(/\s+/gu, " ")
     .trim();
 
-const boundedRead = async (
+/** An archive step: an OpFailure as it is, anything else an OpInternal. */
+const archiveStep = <A>(
+  run: () => Promise<A>
+): Effect.Effect<A, OpFailure | OpInternal> =>
+  Effect.tryPromise({ try: () => Promise.resolve().then(run), catch: opError });
+
+const boundedRead = (
   bucket: R2Bucket,
   key: string,
   maxBytes: number
-): Promise<Uint8Array | null> => {
-  const object = await bucket.get(key);
-  if (!object) {
-    return null;
-  }
-  if ((object.size ?? 0) <= maxBytes) {
-    return new Uint8Array(await object.arrayBuffer());
-  }
-  await object.body.cancel();
-  const partial = await rangeRead(bucket, key, 0, maxBytes);
-  return partial;
-};
+): Effect.Effect<Uint8Array | null, OpFailure | OpInternal | R2ReadFailed> =>
+  Effect.gen(function* () {
+    const object = yield* FilesBucket.use((files) => files.get(key)).pipe(
+      Effect.provide(FilesBucket.layer(bucket))
+    );
+    if (!object) {
+      return null;
+    }
+    if ((object.size ?? 0) <= maxBytes) {
+      return new Uint8Array(
+        yield* Effect.tryPromise({
+          try: () => object.arrayBuffer(),
+          catch: (cause) => new R2ReadFailed({ cause, key }),
+        })
+      );
+    }
+    yield* archiveStep(() => object.body.cancel());
+    return yield* archiveStep(() => rangeRead(bucket, key, 0, maxBytes));
+  });
 
 export interface ZipInspection {
   facts: {
@@ -170,31 +185,46 @@ export const inspectZipRanged = async (
   };
 };
 
-export const runInspect = async (
+/** What inspecting a stored file fails with. */
+export type InspectError = OpFailure | OpInternal | R2ReadFailed;
+
+/** Facts (and text) of a stored zip-based, CSS or text file. */
+export const inspection = (
   bucket: R2Bucket,
   key: string,
   request: InspectRequest
-): Promise<InspectResult> => {
-  if (request.mode === "zip") {
-    return await inspectZipRanged(bucket, key, request.formatId);
-  }
-  const bytes = await boundedRead(bucket, key, request.maxBytes);
-  if (!bytes) {
-    throw new OpFailure("source_not_found");
-  }
-  if (request.mode === "css") {
-    const text = new TextDecoder().decode(bytes);
-    return {
-      facts: {
-        colorVariableCount: Array.from(text.matchAll(CSS_COLOR_VARIABLE_REGEX))
-          .length,
-        ...textFacts(text),
-      },
-    };
-  }
-  const decoded = new TextDecoder().decode(
-    bytes.slice(0, FILES_EXTRACTED_TEXT_MAX_BYTES)
-  );
-  const text = request.rtf ? extractRtfText(decoded).trim() : decoded.trim();
-  return { facts: textFacts(text), text };
-};
+): Effect.Effect<InspectResult, InspectError> =>
+  Effect.gen(function* () {
+    if (request.mode === "zip") {
+      return yield* archiveStep(() =>
+        inspectZipRanged(bucket, key, request.formatId)
+      );
+    }
+    const bytes = yield* boundedRead(bucket, key, request.maxBytes);
+    if (!bytes) {
+      return yield* new OpFailure("source_not_found");
+    }
+    if (request.mode === "css") {
+      const text = new TextDecoder().decode(bytes);
+      return {
+        facts: {
+          colorVariableCount: Array.from(
+            text.matchAll(CSS_COLOR_VARIABLE_REGEX)
+          ).length,
+          ...textFacts(text),
+        },
+      };
+    }
+    const decoded = new TextDecoder().decode(
+      bytes.slice(0, FILES_EXTRACTED_TEXT_MAX_BYTES)
+    );
+    const text = request.rtf ? extractRtfText(decoded).trim() : decoded.trim();
+    return { facts: textFacts(text), text };
+  });
+
+/** {@link inspection} for the `inspect` op. */
+export const runInspect = (
+  bucket: R2Bucket,
+  key: string,
+  request: InspectRequest
+): Promise<InspectResult> => runOpEffect(inspection(bucket, key, request));
