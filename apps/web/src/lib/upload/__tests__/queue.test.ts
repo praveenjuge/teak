@@ -84,4 +84,26 @@ describe("createUploadQueue", () => {
     await run;
     expect(listener).not.toHaveBeenCalled();
   });
+
+  test("a failed batch still ends the run, so the next drop starts again", async () => {
+    const handlers = {
+      onFinish: mock<UploadQueueHandlers["onFinish"]>(),
+      onSkipped: mock<UploadQueueHandlers["onSkipped"]>(),
+      onStart: mock<UploadQueueHandlers["onStart"]>(),
+      upload: mock<UploadQueueHandlers["upload"]>(() =>
+        Promise.reject(new Error("offline"))
+      ),
+    };
+    const queue = createUploadQueue(5, () => handlers);
+    await expect(
+      queue.enqueue([file("a")]) ?? Promise.resolve()
+    ).rejects.toThrow("offline");
+    expect(queue.getSnapshot()).toEqual({ isUploading: false, queueSize: 0 });
+    handlers.upload.mockImplementation((files) =>
+      Promise.resolve(uploaded(files))
+    );
+    await queue.enqueue([file("b")]);
+    expect(handlers.onStart).toHaveBeenCalledTimes(2);
+    expect(handlers.onFinish).toHaveBeenCalledTimes(1);
+  });
 });

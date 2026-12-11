@@ -34,7 +34,7 @@ mock.module("@/components/ui/toast", () => ({
 const { ImportPanel, importPanelState } = await import("../ImportPanel");
 const { putParts } = await import("../importUpload");
 const { dataQueries } = await import("@/lib/queries/data");
-const { isAbortError } = await import("../../../lib/upload/transport");
+const { isAbortError } = await import("../../../lib/upload/pipeline");
 
 function renderImportPanel() {
   transport.client.setQueryData(dataQueries.latestImport().queryKey, {
@@ -110,7 +110,7 @@ describe("ImportPanel", () => {
           new AbortController().signal,
           mock()
         )
-      ).rejects.toThrow("Upload part 1 failed (500)");
+      ).rejects.toThrow("Upload failed with status 500");
       expect(uploadFetch).toHaveBeenCalledTimes(5);
       expect(siblings).toHaveLength(2);
       expect(siblings.every((signal) => signal.aborted)).toBe(true);

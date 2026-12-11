@@ -108,10 +108,9 @@ describe("useFileUploadCore", () => {
       const result = await hook.uploadFile(file);
 
       expect(mockUploadAndCreateCard).toHaveBeenCalled();
-      expect(mockFetch).toHaveBeenCalledWith(
-        "https://upload",
-        expect.any(Object)
-      );
+      const [url, init] = mockFetch.mock.calls[0] ?? [];
+      expect(String(url)).toBe("https://upload/");
+      expect(init).toMatchObject({ method: "PUT" });
       expect(mockFinalizeUploadedCard).toHaveBeenCalledWith(
         expect.objectContaining({
           fileEtag: '"browser-etag"',

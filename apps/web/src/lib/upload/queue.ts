@@ -1,4 +1,5 @@
 import type { UploadMultipleFilesResultItem } from "@teak/shared";
+import { Effect, Fiber, Queue, Stream, SubscriptionRef } from "effect";
 import { capBatchForQueue } from "./fileDrop";
 
 export interface UploadQueueSnapshot {
@@ -16,79 +17,121 @@ export interface UploadQueueHandlers {
   upload: (files: File[]) => Promise<UploadMultipleFilesResultItem[]>;
 }
 
+interface QueueState extends UploadQueueSnapshot {
+  skippedCount: number;
+}
+
+/**
+ * The global drop zone's upload queue. Dropped files wait in an Effect
+ * `Queue`; one drain fiber takes everything waiting as a batch, uploads it,
+ * and takes again until the queue is empty, then reports once. What the
+ * page shows (uploading, files left) lives in a `SubscriptionRef`, whose
+ * changes reach `subscribe`rs (React's `useSyncExternalStore`).
+ */
 export function createUploadQueue(
   maxFiles: number,
   handlers: () => UploadQueueHandlers
 ) {
-  let pending: File[] = [];
-  let uploading = false;
-  let skippedCount = 0;
+  const files = Effect.runSync(Queue.unbounded<File>());
+  const state = Effect.runSync(
+    SubscriptionRef.make<QueueState>({
+      isUploading: false,
+      queueSize: 0,
+      skippedCount: 0,
+    })
+  );
   let snapshot: UploadQueueSnapshot = { isUploading: false, queueSize: 0 };
-  const listeners = new Set<() => void>();
+  const update = (f: (current: QueueState) => QueueState) =>
+    Effect.runSync(SubscriptionRef.update(state, f));
 
-  const publish = () => {
-    snapshot = { isUploading: uploading, queueSize: pending.length };
-    for (const listener of listeners) {
-      listener();
-    }
-  };
-
-  const uploadPending = async (
+  const uploadWaiting = (
     done: UploadMultipleFilesResultItem[]
-  ): Promise<UploadMultipleFilesResultItem[]> => {
-    if (pending.length === 0) {
-      return done;
-    }
-    const batch = pending;
-    const results = await handlers().upload(batch);
-    pending = pending.slice(batch.length);
-    publish();
-    return uploadPending(done.concat(results));
-  };
-
-  const drain = async () => {
-    uploading = true;
-    publish();
-    handlers().onStart();
-    try {
-      const results = await uploadPending([]);
-      if (results.length > 0) {
-        handlers().onFinish(results, skippedCount);
+  ): Effect.Effect<UploadMultipleFilesResultItem[]> =>
+    Effect.gen(function* () {
+      const batch = Array.from(yield* Queue.clear(files));
+      if (batch.length === 0) {
+        return done;
       }
-    } finally {
-      skippedCount = 0;
-      uploading = false;
-      publish();
+      const results = yield* Effect.promise(() => handlers().upload(batch));
+      yield* SubscriptionRef.update(state, (current) => ({
+        ...current,
+        queueSize: current.queueSize - batch.length,
+      }));
+      return yield* uploadWaiting(done.concat(results));
+    });
+
+  const drain = Effect.gen(function* () {
+    yield* Effect.sync(() => handlers().onStart());
+    const results = yield* uploadWaiting([]);
+    if (results.length > 0) {
+      const { skippedCount } = yield* SubscriptionRef.get(state);
+      handlers().onFinish(results, skippedCount);
     }
-  };
+  }).pipe(
+    // A batch that failed is dropped, not retried with the next drop.
+    Effect.ensuring(
+      Effect.gen(function* () {
+        const waiting = yield* Queue.size(files);
+        yield* SubscriptionRef.set(state, {
+          isUploading: false,
+          queueSize: waiting,
+          skippedCount: 0,
+        });
+      })
+    ),
+    Effect.withSpan("upload.queue")
+  );
 
   return {
-    enqueue(files: File[]): Promise<void> | undefined {
-      if (files.length === 0) {
+    enqueue(dropped: File[]): Promise<void> | undefined {
+      if (dropped.length === 0) {
         return;
       }
+      const current = SubscriptionRef.getUnsafe(state);
       const { accepted, rejectedCount } = capBatchForQueue(
-        files,
-        pending.length,
+        dropped,
+        current.queueSize,
         maxFiles
       );
-      skippedCount += rejectedCount;
       if (accepted.length === 0) {
-        if (!uploading) {
-          handlers().onSkipped(skippedCount);
-          skippedCount = 0;
+        if (current.isUploading) {
+          update((now) => ({
+            ...now,
+            skippedCount: now.skippedCount + rejectedCount,
+          }));
+        } else {
+          handlers().onSkipped(current.skippedCount + rejectedCount);
+          update((now) => ({ ...now, skippedCount: 0 }));
         }
         return;
       }
-      pending = pending.concat(accepted);
-      publish();
-      return uploading ? undefined : drain();
+      Queue.offerAllUnsafe(files, accepted);
+      update((now) => ({
+        isUploading: true,
+        queueSize: now.queueSize + accepted.length,
+        skippedCount: now.skippedCount + rejectedCount,
+      }));
+      return current.isUploading ? undefined : Effect.runPromise(drain);
     },
-    getSnapshot: () => snapshot,
+    getSnapshot: (): UploadQueueSnapshot => {
+      const { isUploading, queueSize } = SubscriptionRef.getUnsafe(state);
+      if (
+        snapshot.isUploading !== isUploading ||
+        snapshot.queueSize !== queueSize
+      ) {
+        snapshot = { isUploading, queueSize };
+      }
+      return snapshot;
+    },
     subscribe(listener: () => void) {
-      listeners.add(listener);
+      const fiber = Effect.runFork(
+        Stream.runForEach(
+          SubscriptionRef.changes(state).pipe(Stream.drop(1)),
+          () => Effect.sync(listener)
+        )
+      );
       return () => {
-        listeners.delete(listener);
+        Effect.runFork(Fiber.interrupt(fiber));
       };
     },
   };

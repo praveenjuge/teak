@@ -2,14 +2,8 @@ import type { TeakTranslator } from "@teak/i18n";
 import { captureEvent, resolveSizeBucket } from "@teak/shared/analytics";
 import { AppError } from "@teak/shared/appError";
 import { captureClientException } from "@teak/shared/clientTelemetry";
-import type { CardErrorCode, CardType } from "@teak/shared/constants";
-import {
-  CARD_ERROR_CODES,
-  MAX_FILE_SIZE,
-  MAX_FILES_PER_UPLOAD,
-  MULTIPART_UPLOAD_THRESHOLD,
-} from "@teak/shared/constants";
-import { inferFileFormat, isGenericMimeType } from "@teak/shared/fileFormats";
+import type { CardErrorCode } from "@teak/shared/constants";
+import { CARD_ERROR_CODES, MAX_FILES_PER_UPLOAD } from "@teak/shared/constants";
 import { normalizeErrorClass } from "@teak/shared/telemetry";
 import type {
   UploadFileResult,
@@ -22,23 +16,20 @@ import {
   translateErrorKey,
   translateServerMessage,
 } from "@/lib/serverErrors";
-import {
-  type AdditionalFileMetadata,
-  buildAdditionalFileMetadata,
-} from "@/lib/upload/mediaMetadata";
-import {
-  type MultipartUploadDependencies,
-  uploadMultipartFile,
-} from "@/lib/upload/multipart";
-import {
-  type CodedUploadError,
-  getUploadEtag,
-  isAbortError,
-  throwIfAborted,
-  UPLOAD_TIMED_OUT_MESSAGE,
-  uploadAttemptTimeoutMs,
-  uploadWithTransientRetry,
-} from "@/lib/upload/transport";
+import type { AdditionalFileMetadata } from "@/lib/upload/mediaMetadata";
+import type {
+  FileUploadDependencies,
+  FileUploadError,
+} from "@/lib/upload/uploadFile";
+
+export type {
+  FileUploadDependencies,
+  FileUploadError,
+  FinalizeUploadedCardArgs,
+  FinalizeUploadedCardResult,
+  UploadAndCreateCardArgs,
+  UploadAndCreateCardResult,
+} from "@/lib/upload/uploadFile";
 
 export interface UnifiedFileUploadConfig {
   onError?: (error: FileUploadError) => void;
@@ -51,56 +42,6 @@ export interface FileUploadState {
   errorCode?: CardErrorCode;
   isUploading: boolean;
   progress: number;
-}
-
-export interface FileUploadError {
-  code?: CardErrorCode;
-  message: string;
-}
-
-export interface UploadAndCreateCardArgs {
-  additionalMetadata?: AdditionalFileMetadata;
-  cardType: CardType;
-  content?: string;
-  fileName: string;
-  fileSize: number;
-  fileType: string;
-}
-
-export interface UploadAndCreateCardResult {
-  error?: string;
-  errorCode?: CardErrorCode | (string & {});
-  success: boolean;
-  uploadKey?: string;
-  uploadUrl?: string;
-}
-
-export interface FinalizeUploadedCardArgs {
-  additionalMetadata?: AdditionalFileMetadata;
-  cardType: CardType;
-  content?: string;
-  fileEtag?: string;
-  fileKey: string;
-  fileName: string;
-  fileSize?: number;
-  fileType?: string;
-}
-
-export interface FinalizeUploadedCardResult {
-  cardId?: string;
-  error?: string;
-  errorCode?: CardErrorCode | (string & {});
-  success: boolean;
-}
-
-export interface FileUploadDependencies
-  extends Partial<MultipartUploadDependencies> {
-  finalizeUploadedCard: (
-    args: FinalizeUploadedCardArgs
-  ) => Promise<FinalizeUploadedCardResult>;
-  uploadAndCreateCard: (
-    args: UploadAndCreateCardArgs
-  ) => Promise<UploadAndCreateCardResult>;
 }
 
 export type UploadTranslator = TeakTranslator<"hooks.upload">;
@@ -126,20 +67,24 @@ const toFileUploadError = (
       message: message ? translateServerMessage(errors, message) : t("failed"),
     };
   }
-  let message = t("failed");
-  if (error instanceof Error) {
-    message =
-      error.message === UPLOAD_TIMED_OUT_MESSAGE
-        ? t("timedOut")
-        : error.message;
+  if (error instanceof Error && error.name === "UploadRejected") {
+    return {
+      code: (error as { code?: CardErrorCode }).code,
+      message: error.message,
+    };
   }
-  return {
-    code:
-      error instanceof Error && "code" in error
-        ? (error as CodedUploadError).code
-        : undefined,
-    message,
-  };
+  const tag = (error as { _tag?: string } | null)?._tag;
+  if (tag === "UploadTimedOut") {
+    return { message: t("timedOut") };
+  }
+  if (tag === "UploadRefused") {
+    return {
+      message: t("failedWithStatus", {
+        status: (error as { status: number }).status,
+      }),
+    };
+  }
+  return { message: error instanceof Error ? error.message : t("failed") };
 };
 
 const fileBucket = (mimeType?: string): string => {
@@ -150,13 +95,7 @@ const fileBucket = (mimeType?: string): string => {
 };
 
 export function useFileUploadCore(
-  {
-    completeMultipartUpload,
-    uploadAndCreateCard,
-    finalizeUploadedCard,
-    prepareMultipartUpload,
-    recordMultipartPart,
-  }: FileUploadDependencies,
+  dependencies: FileUploadDependencies,
   config: UnifiedFileUploadConfig,
   { errors, upload: t }: FileUploadTranslators
 ) {
@@ -220,162 +159,53 @@ export function useFileUploadCore(
       } = {}
     ): Promise<UploadFileResult> => {
       const abortController = beginUpload();
-      const { signal } = abortController;
       setIsUploading(true);
       setProgress(0);
       setError(null);
       const bucket = fileBucket(file.type);
+      const report = (next: number) => {
+        config.onProgress?.(next);
+        setProgress(next);
+      };
 
       try {
-        if (file.size > MAX_FILE_SIZE) {
-          const errorInfo: FileUploadError = {
-            message: translateErrorKey(errors, "cards.FILE_TOO_LARGE"),
-            code: CARD_ERROR_CODES.FILE_TOO_LARGE,
-          };
-          const codedError = new Error(errorInfo.message) as CodedUploadError;
-          codedError.code = errorInfo.code;
-          throw codedError;
-        }
-
-        const mergedAdditionalMetadata = await buildAdditionalFileMetadata(
-          file,
-          options.additionalMetadata
+        // The upload's code loads on first use. Cancelling (a new upload,
+        // unmounting) interrupts it, which aborts every request still in
+        // flight; nothing after it runs.
+        const ended = await import("@/lib/upload/uploadFile").then(
+          ({ runFileUpload }) =>
+            runFileUpload(
+              {
+                dependencies,
+                file,
+                messages: {
+                  createFailed: t("createFailed"),
+                  prepareFailed: t("prepareFailed"),
+                  serverMessage: (message) =>
+                    translateServerMessage(errors, message),
+                  tooLarge: translateErrorKey(errors, "cards.FILE_TOO_LARGE"),
+                  unsupportedType: t("unsupportedType"),
+                },
+                options,
+                report,
+              },
+              abortController.signal
+            ),
+          (error: unknown) => ({ error, outcome: "failed" as const })
         );
-
-        const fileFormat = inferFileFormat({
-          fileName: file.name,
-          mimeType: file.type,
-        });
-
-        if (!fileFormat) {
-          const errorInfo: FileUploadError = {
-            message: t("unsupportedType"),
-            code: CARD_ERROR_CODES.UNSUPPORTED_TYPE,
-          };
-          const codedError = new Error(errorInfo.message) as CodedUploadError;
-          codedError.code = errorInfo.code;
-          throw codedError;
-        }
-
-        const cardType = fileFormat.cardType;
-        const fileType = isGenericMimeType(file.type)
-          ? fileFormat.mimeType
-          : file.type;
-
-        let uploadKey: string;
-        let fileEtag: string | undefined;
-        const canUseMultipart =
-          file.size >= MULTIPART_UPLOAD_THRESHOLD &&
-          prepareMultipartUpload &&
-          recordMultipartPart &&
-          completeMultipartUpload;
-
-        if (canUseMultipart) {
-          const completed = await uploadMultipartFile({
-            dependencies: {
-              completeMultipartUpload,
-              prepareMultipartUpload,
-              recordMultipartPart,
-            },
-            file,
-            fileType,
-            onProgress: (nextProgress) => {
-              config.onProgress?.(nextProgress);
-              setProgress(nextProgress);
-            },
-            signal,
+        if (ended.outcome === "uploaded") {
+          report(100);
+          config.onSuccess?.(ended.cardId);
+          captureEvent("file_upload_completed", {
+            bucket,
+            size_bucket: resolveSizeBucket(file.size),
           });
-          uploadKey = completed.uploadKey;
-          fileEtag = completed.etag;
-        } else {
-          const uploadResult = await uploadAndCreateCard({
-            fileName: file.name,
-            fileType,
-            fileSize: file.size,
-            cardType,
-            content: options.content,
-            additionalMetadata: mergedAdditionalMetadata,
-          });
-          if (
-            !(
-              uploadResult.success &&
-              uploadResult.uploadKey &&
-              uploadResult.uploadUrl
-            )
-          ) {
-            const errorInfo: FileUploadError = {
-              message: uploadResult.error
-                ? translateServerMessage(errors, uploadResult.error)
-                : t("prepareFailed"),
-              code: uploadResult.errorCode as CardErrorCode | undefined,
-            };
-            const codedError = new Error(errorInfo.message) as CodedUploadError;
-            codedError.code = errorInfo.code;
-            throw codedError;
-          }
-          uploadKey = uploadResult.uploadKey;
-          config.onProgress?.(25);
-          setProgress(25);
-          const uploadResponse = await uploadWithTransientRetry(
-            (attemptSignal) =>
-              fetch(uploadResult.uploadUrl as string, {
-                method: "PUT",
-                headers: { "Content-Type": fileType },
-                body: file,
-                signal: attemptSignal,
-              }),
-            signal,
-            { timeoutMs: uploadAttemptTimeoutMs(file.size) }
-          );
-          if (!uploadResponse.ok) {
-            throw new Error(
-              t("failedWithStatus", { status: uploadResponse.status })
-            );
-          }
-          fileEtag = getUploadEtag(uploadResponse.headers);
+          return { success: true, cardId: ended.cardId };
         }
-
-        throwIfAborted(signal);
-        config.onProgress?.(75);
-        setProgress(75);
-
-        const finalizeResult = await finalizeUploadedCard({
-          fileKey: uploadKey,
-          fileName: file.name,
-          fileSize: file.size,
-          fileType,
-          fileEtag,
-          cardType,
-          content: options.content,
-          additionalMetadata: mergedAdditionalMetadata,
-        });
-
-        throwIfAborted(signal);
-        if (!(finalizeResult.success && finalizeResult.cardId)) {
-          const errorInfo: FileUploadError = {
-            message: finalizeResult.error
-              ? translateServerMessage(errors, finalizeResult.error)
-              : t("createFailed"),
-            code: finalizeResult.errorCode as CardErrorCode | undefined,
-          };
-          const codedError = new Error(errorInfo.message) as CodedUploadError;
-          codedError.code = errorInfo.code;
-          throw codedError;
-        }
-
-        config.onProgress?.(100);
-        setProgress(100);
-        config.onSuccess?.(finalizeResult.cardId);
-        captureEvent("file_upload_completed", {
-          bucket,
-          size_bucket: resolveSizeBucket(file.size),
-        });
-
-        return { success: true, cardId: finalizeResult.cardId };
-      } catch (error) {
-        if (isAbortError(error)) {
+        if (ended.outcome === "cancelled") {
           return { success: false, error: t("cancelled") };
         }
+        const { error } = ended;
 
         captureEvent("file_upload_failed", {
           bucket,
@@ -404,18 +234,7 @@ export function useFileUploadCore(
         finishUpload(abortController);
       }
     },
-    [
-      uploadAndCreateCard,
-      completeMultipartUpload,
-      finalizeUploadedCard,
-      prepareMultipartUpload,
-      recordMultipartPart,
-      config,
-      beginUpload,
-      finishUpload,
-      t,
-      errors,
-    ]
+    [dependencies, config, beginUpload, finishUpload, t, errors]
   );
 
   const uploadMultipleFiles = useCallback(

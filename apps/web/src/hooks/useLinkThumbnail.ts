@@ -6,10 +6,7 @@ import { toThumbnailMimeType } from "@teak/shared/thumbnails";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { v1Mutation } from "@/lib/appQueries";
-import {
-  uploadAttemptTimeoutMs,
-  uploadWithTransientRetry,
-} from "@/lib/upload/transport";
+import { putUpload, runUpload } from "@/lib/upload/pipeline";
 import {
   linkThumbnailErrorMessage,
   linkThumbnailFileProblem,
@@ -136,20 +133,7 @@ export function useLinkThumbnail(
               mimeType: mimeType as V1Body<"createThumbnailUpload">["mimeType"],
             },
           });
-          const response = await uploadWithTransientRetry(
-            (signal) =>
-              fetch(upload.uploadUrl, {
-                body: file,
-                headers: { "Content-Type": mimeType },
-                method: "PUT",
-                signal,
-              }),
-            new AbortController().signal,
-            { timeoutMs: uploadAttemptTimeoutMs(file.size) }
-          );
-          if (!response.ok) {
-            throw new Error(`Upload failed with status ${response.status}`);
-          }
+          await runUpload(putUpload(upload.uploadUrl, file, mimeType));
           const changed = await setLinkThumbnail({
             params: { cardId: id },
             body: { fileKey: upload.fileKey },

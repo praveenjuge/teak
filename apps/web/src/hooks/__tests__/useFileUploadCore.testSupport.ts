@@ -24,6 +24,23 @@ mock.module("react", () => ({
 }));
 
 const originalFetch = global.fetch;
+
+/**
+ * `fetch` answering with what `impl` resolves to: tests describe answers
+ * as `{ ok, status, headers }`, and the upload reads them as `Response`s.
+ */
+export const answeringWith =
+  (impl: (...args: any[]) => any) =>
+  async (...args: any[]): Promise<Response> => {
+    const answer = await impl(...args);
+    if (answer instanceof Response) {
+      return answer;
+    }
+    return new Response(null, {
+      headers: answer?.headers,
+      status: answer?.status ?? 200,
+    });
+  };
 const originalImage = global.Image;
 const originalURL = global.URL;
 
@@ -71,14 +88,14 @@ class MockVideo {
 }
 
 beforeAll(() => {
-  global.fetch = asFetch(mockFetch);
+  global.fetch = asFetch(answeringWith(mockFetch));
   global.window = {} as any;
   global.document = {
     createElement: (tag: string) => (tag === "video" ? new MockVideo() : {}),
   } as any;
-  global.URL = {
-    createObjectURL: mock(() => "blob:url"),
-    revokeObjectURL: mock(),
+  global.URL = class extends originalURL {
+    static override createObjectURL = mock(() => "blob:url");
+    static override revokeObjectURL = mock();
   } as any;
   global.Image = MockImage as any;
 });

@@ -3,6 +3,7 @@ import { AppError } from "@teak/shared/appError";
 import { asFetch } from "@/__tests__/helpers/testDoubles";
 import { useFileUploadCore as useFileUploadCoreIn } from "../useFileUploadCore";
 import {
+  answeringWith,
   englishUploadTranslators,
   mockFetch,
   mockSetState,
@@ -18,7 +19,7 @@ describe("file upload initialization and multipart flow", () => {
   const finalizeUploadedCard = mock();
 
   beforeEach(() => {
-    global.fetch = asFetch(mockFetch);
+    global.fetch = asFetch(answeringWith(mockFetch));
     uploadAndCreateCard.mockReset();
     finalizeUploadedCard.mockReset();
     mockFetch.mockReset();

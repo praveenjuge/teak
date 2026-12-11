@@ -1,9 +1,5 @@
-import {
-  getUploadEtag,
-  throwIfAborted,
-  uploadAttemptTimeoutMs,
-  uploadWithTransientRetry,
-} from "./transport";
+import { Effect } from "effect";
+import { putParts, uploadStep } from "./pipeline";
 
 export interface MultipartUploadDependencies {
   completeMultipartUpload: (args: {
@@ -31,61 +27,57 @@ interface MultipartUploadSession {
   uploadKey: string;
 }
 
-export const uploadMultipartFile = async ({
-  dependencies,
-  file,
-  fileType,
-  onProgress,
-  signal,
-}: {
-  dependencies: MultipartUploadDependencies;
-  file: File;
-  fileType: string;
-  onProgress: (progress: number) => void;
-  signal: AbortSignal;
-}): Promise<{ etag: string; uploadKey: string }> => {
-  const session = await dependencies.prepareMultipartUpload({
-    fileLastModified: file.lastModified,
-    fileName: file.name,
-    fileSize: file.size,
+/** Parts in flight at once for one large file. */
+export const MULTIPART_CONCURRENCY = 3;
+
+/**
+ * Sends a large file in parts: opens (or resumes) its session, sends the
+ * parts still missing three at a time, each retried on its own and recorded
+ * as it lands, then joins them. Progress runs from 10 to 75.
+ */
+export const uploadMultipartFile = Effect.fn("upload.multipartFile")(
+  function* ({
+    dependencies,
+    file,
     fileType,
-  });
-  for (const [index, part] of session.partUrls.entries()) {
-    throwIfAborted(signal);
-    const start = (part.partNumber - 1) * session.partSize;
-    const blob = file.slice(
-      start,
-      Math.min(start + session.partSize, file.size),
-      fileType
+    onProgress,
+  }: {
+    dependencies: MultipartUploadDependencies;
+    file: File;
+    fileType: string;
+    onProgress: (progress: number) => void;
+  }) {
+    const session = yield* uploadStep("prepareMultipartUpload", () =>
+      dependencies.prepareMultipartUpload({
+        fileLastModified: file.lastModified,
+        fileName: file.name,
+        fileSize: file.size,
+        fileType,
+      })
     );
-    const response = await uploadWithTransientRetry(
-      (attemptSignal) =>
-        fetch(part.uploadUrl, {
-          body: blob,
-          headers: { "Content-Type": fileType },
-          method: "PUT",
-          signal: attemptSignal,
-        }),
-      signal,
-      { timeoutMs: uploadAttemptTimeoutMs(blob.size) }
-    );
-    if (!response.ok) {
-      throw new Error(`Upload failed with status ${response.status}`);
-    }
-    const etag = getUploadEtag(response.headers);
-    if (!etag) {
-      throw new Error("Upload part ETag was unavailable");
-    }
-    await dependencies.recordMultipartPart({
-      etag,
-      partNumber: part.partNumber,
-      sessionId: session.sessionId,
-      size: blob.size,
+    const total = session.partUrls.length;
+    yield* putParts({
+      concurrency: MULTIPART_CONCURRENCY,
+      contentType: fileType,
+      file,
+      onBytes: (_bytes, partsDone) =>
+        onProgress(10 + Math.round((partsDone / total) * 65)),
+      parts: session.partUrls.map(({ partNumber, uploadUrl }) => ({
+        partNumber,
+        url: uploadUrl,
+      })),
+      partSize: session.partSize,
+      record: (part) =>
+        uploadStep("recordMultipartPart", () =>
+          dependencies.recordMultipartPart({
+            ...part,
+            sessionId: session.sessionId,
+          })
+        ),
     });
-    onProgress(10 + Math.round(((index + 1) / session.partUrls.length) * 65));
+    const completed = yield* uploadStep("completeMultipartUpload", () =>
+      dependencies.completeMultipartUpload({ sessionId: session.sessionId })
+    );
+    return { etag: completed.etag, uploadKey: completed.uploadKey };
   }
-  const completed = await dependencies.completeMultipartUpload({
-    sessionId: session.sessionId,
-  });
-  return { etag: completed.etag, uploadKey: completed.uploadKey };
-};
+);
