@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { Hono, type MiddlewareHandler } from "hono";
+import { callVault, queryGlobal } from "../services";
 import { devSeedRoutes } from "./devSeed/routes";
 import type { Env } from "./env";
 import * as globalSchema from "./global/schema";
@@ -69,14 +69,16 @@ const accountRefusal = async (
   env: Env,
   teakUserId: string
 ): Promise<string | null> => {
-  const [owner] = await drizzle(env.GLOBAL_DB, { schema: globalSchema })
-    .select({
-      deletedAt: globalSchema.users.deletedAt,
-      deletionStartedAt: globalSchema.users.deletionStartedAt,
-    })
-    .from(globalSchema.users)
-    .where(eq(globalSchema.users.teakUserId, teakUserId))
-    .limit(1);
+  const [owner] = await queryGlobal(env, (db) =>
+    db
+      .select({
+        deletedAt: globalSchema.users.deletedAt,
+        deletionStartedAt: globalSchema.users.deletionStartedAt,
+      })
+      .from(globalSchema.users)
+      .where(eq(globalSchema.users.teakUserId, teakUserId))
+      .limit(1)
+  );
   if (!owner) {
     return "No such account";
   }
@@ -113,9 +115,9 @@ export const internalRoutes = () => {
     if (!c.env.VAULT_BACKUPS) {
       return c.json({ code: "UNAVAILABLE", error: "No backup bucket" }, 503);
     }
-    const backup = await vaultFor(c.env, userId).backUp(userId, {
-      always: true,
-    });
+    const backup = await callVault(c.env, userId, (vault) =>
+      vault.backUp(userId, { always: true })
+    );
     return backup
       ? c.json(backup, 201)
       : c.json({ code: "REFUSED", error: "The account is being deleted" }, 409);
@@ -141,9 +143,11 @@ export const internalRoutes = () => {
     if (refusal) {
       return c.json({ code: "REFUSED", error: refusal }, 409);
     }
-    const restored = await vaultFor(c.env, userId).restoreFromBackup(
+    const { key } = body;
+    const restored = await callVault(
+      c.env,
       userId,
-      body.key
+      async (vault) => await vault.restoreFromBackup(userId, key)
     );
     if ("refused" in restored) {
       return c.json({ code: "REFUSED", error: restored.refused }, 409);
@@ -167,7 +171,11 @@ export const internalRoutes = () => {
     }
     try {
       return c.json(
-        { bookmark: await vaultFor(c.env, userId).bookmark(at) },
+        {
+          bookmark: await callVault(c.env, userId, (vault) =>
+            vault.bookmark(at)
+          ),
+        },
         200
       );
     } catch (error) {

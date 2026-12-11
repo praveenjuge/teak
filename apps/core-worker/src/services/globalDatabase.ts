@@ -8,11 +8,14 @@ export class GlobalDatabaseFailed extends Data.TaggedError(
   "GlobalDatabaseFailed"
 )<{ cause: unknown }> {}
 
+/** Drizzle over `GLOBAL_DB`, as `drizzle()` returns it. */
+export type GlobalDrizzle = GlobalDb & { $client: D1Database };
+
 export interface GlobalDatabaseShape {
   /** The raw binding, for SQL Drizzle has no table for (`d1_migrations`). */
   readonly d1: D1Database;
   /** Drizzle over `GLOBAL_DB`, for code that isn't on Effect yet. */
-  readonly db: GlobalDb;
+  readonly db: GlobalDrizzle;
   /** `run` against the database, failing with `GlobalDatabaseFailed`. */
   readonly query: <T>(
     run: (db: GlobalDb, d1: D1Database) => PromiseLike<T> | T

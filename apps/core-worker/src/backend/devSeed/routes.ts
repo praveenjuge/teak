@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
+import { callVault } from "../../services";
 import type { Env } from "../env";
-import { vaultFor } from "../vault/userVault";
 import { findSeedPack, isLocalDevWorker, unknownPackMessage } from "./packs";
 
 // `POST /internal/dev/seed`: seeds a dev pack into the account of a WorkOS
@@ -70,11 +70,13 @@ export const devSeedRoutes = () => {
         404
       );
     }
-    const result = await vaultFor(c.env, teakUserId).runDevSeed(teakUserId, {
-      pack,
-      page,
-      ...(origin ? { origin } : {}),
-    });
+    const result = await callVault(c.env, teakUserId, (vault) =>
+      vault.runDevSeed(teakUserId, {
+        pack,
+        page,
+        ...(origin ? { origin } : {}),
+      })
+    );
     return c.json(result, 200);
   });
 

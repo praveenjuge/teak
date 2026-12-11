@@ -4,11 +4,10 @@ import {
   isRecord,
   parseInboundEmail,
 } from "@teak/shared/inboundEmail";
-import { drizzle } from "drizzle-orm/d1";
 import type { BackgroundContext } from "../backend/background/context";
 import type { Env } from "../backend/env";
-import * as globalSchema from "../backend/global/schema";
 import { isVaultName } from "../protocol";
+import { callVault, queryGlobal } from "../services";
 import {
   type FinalizeAttachmentArgs,
   finalizeAttachmentAnswer,
@@ -53,18 +52,13 @@ export const serveInboundEmail = async (
   if (!email) {
     return json(400, { error: "invalid_payload" });
   }
-  const teakUserId = await findSender(
-    drizzle(env.GLOBAL_DB, { schema: globalSchema }),
-    email.from
-  );
+  const teakUserId = await queryGlobal(env, (db) => findSender(db, email.from));
   if (!teakUserId) {
     return json(404, { error: "unknown_sender" });
   }
-  return await env.USER_VAULT.getByName(teakUserId).serveInbound({
-    email,
-    kind: "email",
-    teakUserId,
-  });
+  return await callVault(env, teakUserId, (vault) =>
+    vault.serveInbound({ email, kind: "email", teakUserId })
+  );
 };
 
 /** `POST /inbound/email/attachments`: one attachment the Core Worker stored. */
@@ -93,16 +87,19 @@ export const serveInboundAttachment = async (
   if (!(receipt && isVaultName(receipt.teakUserId))) {
     return json(404, { error: "unknown_attachment" });
   }
-  return await env.USER_VAULT.getByName(receipt.teakUserId).serveInbound({
-    args: {
-      fileKey: body.fileKey,
-      index: body.index as number,
-      receiptId: receipt.receiptId,
-      ...(typeof body.size === "number" ? { size: body.size } : {}),
-    },
-    kind: "attachment",
-    teakUserId: receipt.teakUserId,
-  });
+  const { fileKey, index, size } = body;
+  return await callVault(env, receipt.teakUserId, (vault) =>
+    vault.serveInbound({
+      args: {
+        fileKey,
+        index: index as number,
+        receiptId: receipt.receiptId,
+        ...(typeof size === "number" ? { size } : {}),
+      },
+      kind: "attachment",
+      teakUserId: receipt.teakUserId,
+    })
+  );
 };
 
 /** The vault's half of a call (`UserVault.serveInbound`). */

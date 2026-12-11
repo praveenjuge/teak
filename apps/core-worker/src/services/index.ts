@@ -1,10 +1,11 @@
 import { Effect, Layer } from "effect";
 import { WorkersAi } from "../ai/workersAi";
 import type { Env } from "../backend/env";
+import type { GlobalDb } from "../backend/reads/context";
 import { FilesBucket } from "./filesBucket";
-import { GlobalDatabase } from "./globalDatabase";
+import { GlobalDatabase, type GlobalDrizzle } from "./globalDatabase";
 import { Queues, type QueuesEnv } from "./queues";
-import { Vaults } from "./vaults";
+import { type VaultStub, Vaults } from "./vaults";
 import { VectorIndexes } from "./vectorIndexes";
 
 export { WorkersAi } from "../ai/workersAi";
@@ -57,6 +58,40 @@ export const runThrowingCause = <A, E extends { readonly cause: unknown }, R>(
       Effect.provide(layer)
     )
   );
+
+/**
+ * `run` against the account's vault (`Vaults.call`), as a Promise that
+ * rejects as the vault threw.
+ */
+export const callVault = <T>(
+  env: Pick<Env, "USER_VAULT">,
+  userId: string,
+  run: (vault: VaultStub) => PromiseLike<T> | T
+): Promise<T> =>
+  runThrowingCause(
+    Vaults.layer(env.USER_VAULT),
+    Vaults.use((vaults) => vaults.call(userId, run))
+  );
+
+/**
+ * `run` against the global database (`GlobalDatabase.query`), as a Promise
+ * that rejects as D1 threw.
+ */
+export const queryGlobal = <T>(
+  env: Pick<Env, "GLOBAL_DB">,
+  run: (db: GlobalDb, d1: D1Database) => PromiseLike<T> | T
+): Promise<T> =>
+  runThrowingCause(
+    GlobalDatabase.layer(env.GLOBAL_DB),
+    GlobalDatabase.use((global) => global.query(run))
+  );
+
+/**
+ * Drizzle over `GLOBAL_DB` (`GlobalDatabase`'s `db`), for code off Effect
+ * that runs several queries, such as a batch loop.
+ */
+export const globalDb = (env: Pick<Env, "GLOBAL_DB">): GlobalDrizzle =>
+  GlobalDatabase.make(env.GLOBAL_DB).db;
 
 /** Runs `effect` with the binding services from `env`, as a Promise. */
 export const runWithBindings = <A, E>(

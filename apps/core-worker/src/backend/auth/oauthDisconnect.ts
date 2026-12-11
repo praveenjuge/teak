@@ -1,10 +1,8 @@
 import { MAX_BEARER_LENGTH, parseBearer } from "@teak/shared/bearer";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
-import { drizzle } from "drizzle-orm/d1";
+import { callVault, queryGlobal } from "../../services";
 import { checkConsent } from "../account/workos";
 import type { Env } from "../env";
-import * as globalSchema from "../global/schema";
-import { vaultFor } from "../vault/userVault";
 import { connectIssuer, connectResources } from "./connect";
 import { verifyWorkosConnectTokenSignatureForRevocation } from "./workosConnectTokens";
 
@@ -48,9 +46,8 @@ export const serveOAuthDisconnect = async (
     consentId: verified.consentId,
     workosUserId: verified.workosUserId,
   };
-  const checked = await checkConsent(
-    { global: drizzle(env.GLOBAL_DB, { schema: globalSchema }) },
-    principal
+  const checked = await queryGlobal(env, (global) =>
+    checkConsent({ global }, principal)
   );
   if (checked.status === "denied") {
     return answer(401);
@@ -58,11 +55,13 @@ export const serveOAuthDisconnect = async (
   if (checked.status === "revoked") {
     return answer(204);
   }
-  const done = await vaultFor(env, checked.userId).serveWrite({
-    kind: "oauthDisconnect",
-    principal,
-    requestUrl: request.url,
-    teakUserId: checked.userId,
-  });
+  const done = await callVault(env, checked.userId, (vault) =>
+    vault.serveWrite({
+      kind: "oauthDisconnect",
+      principal,
+      requestUrl: request.url,
+      teakUserId: checked.userId,
+    })
+  );
   return answer(done.status);
 };

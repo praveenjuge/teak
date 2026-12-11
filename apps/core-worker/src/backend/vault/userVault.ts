@@ -14,6 +14,7 @@ import { nextAlarmJobAt, runAlarmJobs } from "../background/alarm";
 import { backgroundContext } from "../background/context";
 import { completeRun } from "../background/dispatch";
 import "../background/kinds";
+import { Vaults } from "../../services/vaults";
 import { CardProcessingVault } from "../../workflows/cardProcessing/vault/rpc";
 import { continueAccountDeletion, vaultIsDeleting } from "../account/deletion";
 import { setUpNewAccount } from "../account/signup";
@@ -522,5 +523,6 @@ export class UserVault extends DurableObject<Env> {
   }
 }
 
+/** The account's vault stub (`Vaults.stub`), for code off Effect. */
 export const vaultFor = (env: Pick<Env, "USER_VAULT">, userId: string) =>
-  env.USER_VAULT.getByName(userId);
+  Vaults.make(env.USER_VAULT).stub(userId);

@@ -9,12 +9,10 @@ import {
   workosDisplayName,
 } from "@teak/shared/workosIds";
 import { desc, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import type { JWTPayload } from "jose";
 import { z } from "zod";
-import { runThrowingCause, Vaults } from "../../services";
+import { globalDb, runThrowingCause, Vaults } from "../../services";
 import type { Env } from "../env";
-import * as globalSchema from "../global/schema";
 import { users } from "../global/schema";
 import {
   appAnswer,
@@ -253,24 +251,19 @@ export const runBootstrap = async (
   claims: JWTPayload | null,
   args: SignupContext
 ): Promise<BootstrapResult> =>
-  await bootstrapUser(
-    drizzle(env.GLOBAL_DB, { schema: globalSchema }),
-    claims,
-    args,
-    {
-      now: Date.now(),
-      signupsPaused: env.SIGNUPS_PAUSED?.trim().toLowerCase() === "true",
-      setUpNewAccount: (account) =>
-        runThrowingCause(
-          Vaults.layer(env.USER_VAULT),
-          Vaults.use((vaults) =>
-            vaults.call(account.teakUserId, (vault) =>
-              vault.setUpNewAccount(account)
-            )
+  await bootstrapUser(globalDb(env), claims, args, {
+    now: Date.now(),
+    signupsPaused: env.SIGNUPS_PAUSED?.trim().toLowerCase() === "true",
+    setUpNewAccount: (account) =>
+      runThrowingCause(
+        Vaults.layer(env.USER_VAULT),
+        Vaults.use((vaults) =>
+          vaults.call(account.teakUserId, (vault) =>
+            vault.setUpNewAccount(account)
           )
-        ),
-    }
-  );
+        )
+      ),
+  });
 
 /** Answers `ensureUserWithSignup` as the app API does. */
 export const serveBootstrap = async (

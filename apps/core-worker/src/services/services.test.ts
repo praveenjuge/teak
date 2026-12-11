@@ -5,9 +5,11 @@ import type { Env } from "../backend/env";
 import { fakeD1, migratedGlobalDb } from "../backend/test/storage";
 import {
   bindingsLayer,
+  callVault,
   FilesBucket,
   GlobalDatabase,
   Queues,
+  queryGlobal,
   R2ReadFailed,
   runThrowingCause,
   runWithBindings,
@@ -255,5 +257,39 @@ describe("VectorIndexes", () => {
       ).pipe(Effect.provide(VectorIndexes.layer({ CARD_VECTORS_0: shard0 })))
     );
     expect(found).toEqual([shard0, undefined]);
+  });
+});
+
+describe("callVault and queryGlobal", () => {
+  test("call the named vault and query D1 as Promises", async () => {
+    const names: string[] = [];
+    const env = {
+      GLOBAL_DB: fakeD1(migratedGlobalDb()) as unknown as D1Database,
+      USER_VAULT: {
+        getByName: (name: string) => {
+          names.push(name);
+          return { appliedMigrations: () => Promise.resolve(9) };
+        },
+      } as unknown as Env["USER_VAULT"],
+    };
+    expect(
+      await callVault(env, "user9", (vault) => vault.appliedMigrations())
+    ).toBe(9);
+    expect(names).toEqual(["user9"]);
+    expect(
+      await queryGlobal(env, (_, d1) =>
+        d1.prepare("SELECT 1 AS one").first<{ one: number }>()
+      )
+    ).toEqual({ one: 1 });
+  });
+
+  test("reject with D1's own error", async () => {
+    const broken = new Error("D1_ERROR: busy");
+    const env = {
+      GLOBAL_DB: fakeD1(migratedGlobalDb()) as unknown as D1Database,
+    };
+    await expect(queryGlobal(env, () => Promise.reject(broken))).rejects.toBe(
+      broken
+    );
   });
 });

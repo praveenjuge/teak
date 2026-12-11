@@ -1,15 +1,15 @@
 import { and, eq, isNull, lt, sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
+import type { drizzle } from "drizzle-orm/d1";
 import { sendCronEvents } from "../../coreBackground";
 import { gatedEnv } from "../../deletionGate";
 import { errorMessage } from "../../errors";
 import type { AnalyticsEventItem } from "../../protocol";
 import { sweepStalePendingUploads } from "../../queues/r2Events";
-import { Queues, runThrowingCause, Vaults } from "../../services";
+import { globalDb, Queues, runThrowingCause, Vaults } from "../../services";
 import { reportBackgroundError } from "../../telemetry";
 import type { BackgroundEnv as WorkerBackgroundEnv } from "../../workflows/runtime";
 import type { Env } from "../env";
-import * as globalSchema from "../global/schema";
+import type * as globalSchema from "../global/schema";
 import { apiIdempotencyKeys, sweepRuns, users } from "../global/schema";
 import { BACKUP_TASK } from "../vault/backup";
 import { workosClient } from "../workos/client";
@@ -127,7 +127,7 @@ export const startVaultSweep = async (
   if (tasks.length === 0 || !env.SWEEPS) {
     return null;
   }
-  const db = drizzle(env.GLOBAL_DB, { schema: globalSchema });
+  const db = globalDb(env);
   const runId = crypto.randomUUID();
   await db.insert(sweepRuns).values({
     done: 0,
@@ -173,7 +173,7 @@ export const startVaultSweep = async (
 
 /** Counts one account's sweep done or failed, and closes the run. */
 const recordSweep = async (env: Env, runId: string, ok: boolean) => {
-  const db = drizzle(env.GLOBAL_DB, { schema: globalSchema });
+  const db = globalDb(env);
   await db
     .update(sweepRuns)
     .set(
@@ -244,7 +244,7 @@ const IDEMPOTENCY_MAX_BATCHES = 20;
 
 /** `startIdempotencyCleanup`: expired `/v1` idempotency keys go. */
 export const cleanUpIdempotencyKeys = async (env: Env, now = Date.now()) => {
-  const db = drizzle(env.GLOBAL_DB, { schema: globalSchema });
+  const db = globalDb(env);
   let deleted = 0;
   for (let batch = 0; batch < IDEMPOTENCY_MAX_BATCHES; batch += 1) {
     const expired = await db

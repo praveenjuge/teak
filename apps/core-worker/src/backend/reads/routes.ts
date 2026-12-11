@@ -10,11 +10,15 @@ import {
 } from "@teak/shared/publicApiContract";
 import { buildPublicApiOpenApi } from "@teak/shared/publicApiOpenApi/document";
 import { BootstrapAccountRequest } from "@teak/shared/publicApiSchemas/account";
-import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import type { JWTPayload, JWTVerifyGetKey } from "jose";
 import { IN_WORKER_BACKEND_ORIGIN } from "../../edge/apiProxy";
-import { runThrowingCause, Vaults } from "../../services";
+import {
+  callVault,
+  queryGlobal,
+  runThrowingCause,
+  Vaults,
+} from "../../services";
 import { authConfig } from "../account/reads";
 import {
   isBootstrapFunction,
@@ -32,8 +36,6 @@ import {
   type WorkosSession,
 } from "../auth/workosSession";
 import type { Env } from "../env";
-import * as globalSchema from "../global/schema";
-import { vaultFor } from "../vault/userVault";
 import { servesAppWrite } from "../writes/app";
 import { servesV1Write } from "../writes/v1/serve";
 import { appAnswer, appApiHeaders, type ReadResponse } from "./appApi";
@@ -86,10 +88,8 @@ const sessionCaller = async (
     ? {
         ...verified,
         claims,
-        owner: await resolveSessionOwner(
-          drizzle(env.GLOBAL_DB, { schema: globalSchema }),
-          verified.workosUserId,
-          verified.emailVerified
+        owner: await queryGlobal(env, (db) =>
+          resolveSessionOwner(db, verified.workosUserId, verified.emailVerified)
         ),
       }
     : null;
@@ -151,29 +151,29 @@ export const readRoutes = (keySet: (env: Env) => JWTVerifyGetKey) => {
       c.get("claims")
     );
     const teakUserId = sessionTeakUserId(session);
-    const vault = vaultFor(c.env, teakUserId ?? NO_USER_VAULT);
     const body = await c.req.text();
-    if (kind !== "query") {
-      return fromReadResponse(
-        await vault.serveWrite({
-          kind: "app",
-          name: fn.name,
-          body,
-          requestUrl: c.req.url,
-          session,
-          teakUserId,
-        })
-      );
-    }
-    return fromReadResponse(
-      await vault.serveRead({
-        kind: "app",
-        name: fn.name,
-        body,
-        requestUrl: c.req.url,
-        session,
-      })
+    const answer = await callVault(
+      c.env,
+      teakUserId ?? NO_USER_VAULT,
+      (vault) =>
+        kind === "query"
+          ? vault.serveRead({
+              kind: "app",
+              name: fn.name,
+              body,
+              requestUrl: c.req.url,
+              session,
+            })
+          : vault.serveWrite({
+              kind: "app",
+              name: fn.name,
+              body,
+              requestUrl: c.req.url,
+              session,
+              teakUserId,
+            })
     );
+    return fromReadResponse(answer);
   });
 
   routes.on(["GET", "POST", "PUT", "PATCH", "DELETE"], "/v1/*", async (c) => {
