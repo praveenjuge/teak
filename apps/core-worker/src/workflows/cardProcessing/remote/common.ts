@@ -12,6 +12,7 @@ import {
   safeHttpClientLayer,
 } from "../../../http/safeHttpClient";
 import { sanitizeText } from "../../../linkPreview/parsing";
+import { runObserved } from "../../../services/observability";
 
 /** How the Worker reaches another site: pinned to a checked address. */
 export interface RemoteFetchDeps extends SafeHttpDeps {
@@ -279,12 +280,10 @@ export const logRemoteFailure = (
   error: RemoteJsonError
 ): Effect.Effect<void> =>
   remoteFailureStatus(error) === 0
-    ? Effect.sync(() =>
-        console.warn("[remote] Site lookup failed", {
-          reason: error._tag,
-          message: failureMessage(error),
-        })
-      )
+    ? Effect.logWarning("[remote] Site lookup failed", {
+        reason: error._tag,
+        message: failureMessage(error),
+      })
     : Effect.void;
 
 /** `effect`'s value, or `fallback` (logged as above) when the lookup failed. */
@@ -304,7 +303,7 @@ export const fetchRemoteText = (
   deps: RemoteFetchDeps,
   options: RemoteTextOptions
 ): Promise<RemoteResponse> =>
-  Effect.runPromise(
+  runObserved(
     remoteText(url, deps, options).pipe(
       Effect.catch((error: RemoteFetchError) =>
         logRemoteFailure(error).pipe(
@@ -319,7 +318,7 @@ export const fetchRemoteJson = <T>(
   deps: RemoteFetchDeps,
   options: { maxBytes?: number } = {}
 ): Promise<{ data: T | null; status: number }> =>
-  Effect.runPromise(
+  runObserved(
     remoteJson<T>(url, deps, options).pipe(
       Effect.catch((error: RemoteJsonError) =>
         logRemoteFailure(error).pipe(

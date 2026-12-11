@@ -26,6 +26,7 @@ import type {
   ImportParams,
 } from "../../protocol";
 import { queueObjectDeletions } from "../../queues/objectDeletions";
+import { log } from "../../services/logging";
 import { reportBackgroundError } from "../../telemetry";
 import { isBackendUnavailable } from "../backend";
 import {
@@ -520,7 +521,7 @@ export const runImport = (
 
   // The stored reason is for people; the failure class goes to the logs.
   const logExtractFailure = (failureClass: string, count: number) => {
-    console.warn("[workflows/import] file extraction failed", {
+    log.warn("[workflows/import] file extraction failed", {
       count,
       failureClass,
       jobId,
@@ -746,7 +747,7 @@ export const runImport = (
         finalizeObjects
       ));
     } catch (error) {
-      console.error("[workflows/import] finalization failed", {
+      log.error("[workflows/import] finalization failed", {
         error: errorMessage(error),
         jobId,
       });
@@ -874,7 +875,7 @@ export const runImport = (
         if (!settled) {
           await finalize("failed", "import_workflow_failed").catch(
             (finishError) => {
-              console.error("[workflows/import] could not finish the job", {
+              log.error("[workflows/import] could not finish the job", {
                 error: errorMessage(finishError),
                 jobId,
               });

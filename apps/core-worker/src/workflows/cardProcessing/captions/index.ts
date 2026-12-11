@@ -1,4 +1,5 @@
 import { errorMessage } from "../../../errors";
+import { log } from "../../../services/logging";
 import type { RemoteFetchDeps } from "../remote/common";
 import type { VideoCaptions } from "./types";
 import { fetchVimeoCaptions, parseVimeoUrl } from "./vimeo";
@@ -25,7 +26,7 @@ export const fetchVideoCaptions = async (
   try {
     const outcome = await fetchVimeoCaptions(ref, deps);
     if ("captions" in outcome) {
-      console.log("[captions] transcript found", {
+      log.info("[captions] transcript found", {
         auto: outcome.captions.auto,
         language: outcome.captions.language,
         length: outcome.captions.text.length,
@@ -33,12 +34,12 @@ export const fetchVideoCaptions = async (
       });
       return outcome.captions;
     }
-    console.log("[captions] no transcript", {
+    log.info("[captions] no transcript", {
       reason: outcome.reason,
       site: "vimeo",
     });
   } catch (error) {
-    console.warn("[captions] no transcript", {
+    log.warn("[captions] no transcript", {
       message: errorMessage(error),
       reason: "unreachable",
       site: "vimeo",

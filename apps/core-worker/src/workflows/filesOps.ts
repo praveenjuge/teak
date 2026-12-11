@@ -9,6 +9,7 @@ import {
   type FilesOpOutcome,
   opOutcome,
 } from "../protocol";
+import { runObserved } from "../services/observability";
 
 /** One op call: the op, its params, and the codes the caller takes as a no. */
 export interface FilesOpCall<Op extends FilesOp> {
@@ -46,7 +47,7 @@ export const callFilesOp = <Op extends FilesOp>(
   env: FilesOpsEnv,
   spec: FilesOpCall<Op>
 ): Promise<FilesOpOutcome<FilesOpResult<Op>>> =>
-  Effect.runPromise(
+  runObserved(
     filesOp(env, spec).pipe(
       Effect.mapError((error) =>
         error instanceof OpReportFailed ? error.cause : error

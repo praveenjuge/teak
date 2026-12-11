@@ -16,6 +16,7 @@ import {
 } from "./protocol";
 import type { AiBackfillMessage } from "./queues/aiBackfill";
 import { Queues, runThrowingCause } from "./services";
+import { log } from "./services/logging";
 import { listObjects } from "./storage/objectOps";
 import {
   dispatchItems,
@@ -120,7 +121,7 @@ export const runEndings = async (
     try {
       endings.push({ instanceId, ...(await endingOf(binding, instanceId)) });
     } catch (error) {
-      console.error("[core-worker] instance lookup failed", {
+      log.error("[core-worker] instance lookup failed", {
         error: errorMessage(error),
         instanceId,
       });

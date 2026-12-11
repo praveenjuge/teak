@@ -13,6 +13,7 @@ import {
   isScannedPdf,
   MAX_AI_METADATA_INPUT_CHARS,
 } from "../../protocol";
+import { log } from "../../services/logging";
 import type { WorkflowTelemetry } from "../telemetry";
 import {
   generateImageMetadataForStoredKey,
@@ -160,7 +161,7 @@ const linkSiteSummary = async (
     const summary = raw?.remote?.summary;
     return typeof summary === "string" ? summary : undefined;
   } catch (error) {
-    console.warn("[cardProcessing/metadata] site summary unavailable", {
+    log.warn("[cardProcessing/metadata] site summary unavailable", {
       cardId: job.cardId,
       message: errorMessage(error),
     });
@@ -236,7 +237,7 @@ const transcribeVideo = async (
     });
     return transcript ?? undefined;
   } catch (error) {
-    console.warn("[cardProcessing/metadata] video transcript unavailable", {
+    log.warn("[cardProcessing/metadata] video transcript unavailable", {
       cardId: job.cardId,
       message: errorMessage(error),
     });
@@ -254,7 +255,7 @@ const keepDocumentText = async (
     if (error instanceof Error && error.name === "NonRetryableError") {
       throw error;
     }
-    console.warn("[cardProcessing/metadata] document text not stored", {
+    log.warn("[cardProcessing/metadata] document text not stored", {
       cardId: job.cardId,
       message: errorMessage(error),
     });
@@ -283,7 +284,7 @@ const readScan = async (
     if (!options.lastAttempt || isAiProviderCapacityError(error)) {
       throw error;
     }
-    console.warn("[cardProcessing/metadata] scan not read", {
+    log.warn("[cardProcessing/metadata] scan not read", {
       cardId: job.cardId,
       message: errorMessage(error),
     });
@@ -510,10 +511,9 @@ export const generateCardMetadata = async (
     },
     async () => {
       if ((await job.deps.aiGate(job.origin.vault)) === "paused") {
-        console.warn(
-          "[cardProcessing/metadata] AI paused (AI_PAUSED); deferring",
-          { cardId: job.cardId }
-        );
+        log.warn("[cardProcessing/metadata] AI paused (AI_PAUSED); deferring", {
+          cardId: job.cardId,
+        });
         return await deferToBackfill(job, options);
       }
       const type = cardType ?? card.type ?? "text";
@@ -533,7 +533,7 @@ export const generateCardMetadata = async (
         ) {
           throw error;
         }
-        console.warn(
+        log.warn(
           "[cardProcessing/metadata] AI metadata unavailable; deferring",
           { cardId: job.cardId, cardType: type }
         );

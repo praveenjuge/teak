@@ -17,6 +17,7 @@ import {
   type FilesProcessAudioResult,
   normalizeImageOcrText,
 } from "../../protocol";
+import { log } from "../../services/logging";
 import { observeAiGeneration, type WorkflowTelemetry } from "../telemetry";
 import { sanitizeTranscript } from "./aiMetadata";
 import {
@@ -77,7 +78,7 @@ export const recordMediaFacts = async (
     if (error instanceof Error && error.name === "NonRetryableError") {
       throw error;
     }
-    console.warn("[cardProcessing/media] probe-media failed", {
+    log.warn("[cardProcessing/media] probe-media failed", {
       cardId: job.cardId,
       error: errorMessage(error),
     });
@@ -148,7 +149,7 @@ export const transcribeStoredAudio = async (
     ) {
       throw error;
     }
-    console.log("[cardProcessing/media] audio processed without a transcript", {
+    log.info("[cardProcessing/media] audio processed without a transcript", {
       cardId: job.cardId,
       reason: error.message,
     });

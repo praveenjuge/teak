@@ -2,6 +2,7 @@ import { Context, Data, Effect, Layer } from "effect";
 import { errorMessage } from "../errors";
 import { OpFailure } from "../opFailure";
 import type { FilesAiGenerationFacts } from "../protocol";
+import { runObserved } from "../services/observability";
 import {
   type AiGatewayEnv,
   aiRunOptions,
@@ -232,7 +233,7 @@ export const runWorkersAi = (
 ): Promise<unknown> => {
   // Read now, in the caller's `runWithAiUsage`, before the fiber runs.
   const usage = call.usage ?? currentAiUsageContext();
-  return Effect.runPromise(
+  return runObserved(
     WorkersAi.use((ai) => ai.run(usage ? { ...call, usage } : call)).pipe(
       Effect.mapError((error) => workersAiThrown(error, call.aiFacts)),
       Effect.provide(WorkersAi.layer(env))

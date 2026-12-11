@@ -9,6 +9,7 @@ import type { Doc } from "@teak/shared/model";
 import { codePointLength } from "@teak/shared/utils/codePoints";
 import { asc, eq } from "drizzle-orm";
 import { objectIsFrozen } from "../../../deletionGate";
+import { log } from "../../../services/logging";
 import { assertKeyInNamespace } from "../../background/core";
 import type { ReadContext, ReadEnv } from "../../reads/context";
 import { documentsFrom } from "../../reads/documents";
@@ -176,7 +177,7 @@ const withSignedArticleImages = async (
     imageKeys.map((key) =>
       tryResolveObjectUrl(env, key).catch((error: unknown) => {
         // The article still reads without the image; its token stays a link.
-        console.warn("[publicApi] article image unavailable", {
+        log.warn("[publicApi] article image unavailable", {
           error: error instanceof Error ? error.message : String(error),
         });
         return null;
@@ -210,7 +211,7 @@ export const cardContent = async (
     try {
       text = await readStoredText(ctx.env, source.sourceKey);
     } catch (error) {
-      console.warn("[publicApi] stored document text unreadable", {
+      log.warn("[publicApi] stored document text unreadable", {
         cardId: card._id,
         message: error instanceof Error ? error.message : String(error),
       });

@@ -1,4 +1,4 @@
-import { Layer } from "effect";
+import { Effect, Layer } from "effect";
 import { configProviderLayer, TeakConfig } from "./config";
 import { errorReporterLayer, type WaitUntil } from "./errorReporting";
 import { loggerLayer } from "./logging";
@@ -30,3 +30,10 @@ export const baseObservabilityLayer: Layer.Layer<never> = Layer.mergeAll(
   loggerLayer,
   tracerLayer()
 );
+
+/**
+ * `Effect.runPromise` with the logger and tracer, for code that runs an
+ * Effect from a Promise inside an entry point that isn't on Effect yet.
+ */
+export const runObserved = <A, E>(effect: Effect.Effect<A, E>): Promise<A> =>
+  Effect.runPromise(Effect.provide(effect, baseObservabilityLayer));

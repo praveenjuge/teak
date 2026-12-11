@@ -9,6 +9,7 @@ import {
   MAX_BULK_TAGS,
   normalizeTagList,
 } from "@teak/shared/tags";
+import { log } from "../../services/logging";
 import { cards } from "../vault/schema";
 import { errorCode, refuse, type WriteContext } from "../writes/context";
 import {
@@ -176,7 +177,7 @@ const bulkFailureCode = (error: unknown, action: BulkCardAction): string => {
   if (code) {
     return code;
   }
-  console.error("[bulkActions] a card failed unexpectedly", {
+  log.error("[bulkActions] a card failed unexpectedly", {
     action,
     error: error instanceof Error ? error.message : String(error),
   });

@@ -1,4 +1,5 @@
 import { createPolar, type models, webhooks } from "@polar-sh/sdk/2026-10";
+import { log } from "../../services/logging";
 import { decodeRow, encodeDocument, type Row } from "../documents/codec";
 import { globalStore } from "../documents/store";
 import { codecFor, documentTable } from "../documents/tables";
@@ -268,13 +269,13 @@ export const handlePolarWebhook = async (
     );
   } catch (error) {
     if (error instanceof webhooks.PolarWebhookVerificationError) {
-      console.error("[polar] webhook verification failed", error.message);
+      log.error("[polar] webhook verification failed", error.message);
       return new Response("Forbidden", { status: 403 });
     }
     if (error instanceof webhooks.PolarWebhookUnknownTypeError) {
       // Signed, but newer than this SDK's API version: acknowledge it so
       // Polar doesn't retry, as for any event Teak doesn't mirror.
-      console.warn("[polar] unknown webhook type", error.eventType);
+      log.warn("[polar] unknown webhook type", error.eventType);
       return new Response("Accepted", { status: 202 });
     }
     throw error;

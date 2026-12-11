@@ -8,6 +8,7 @@ import {
 import { Effect } from "effect";
 import type { JWTVerifyGetKey } from "jose";
 import { GlobalDatabase, runThrowingCause } from "../../services";
+import { log } from "../../services/logging";
 import type { Env } from "../env";
 import {
   API_KEY_ACCESS,
@@ -137,7 +138,7 @@ const authorizeSession = async (
       keySet,
     });
   } catch (error) {
-    console.error("[auth] AuthKit keys unavailable", error);
+    log.error("[auth] AuthKit keys unavailable", error);
     return refusal(
       503,
       "SERVICE_UNAVAILABLE",

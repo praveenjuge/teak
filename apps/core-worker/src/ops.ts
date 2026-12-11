@@ -164,6 +164,8 @@ import {
   FilesOpError,
   isFilesInspectMode,
 } from "./protocol";
+import { log } from "./services/logging";
+import { runObserved } from "./services/observability";
 import { type InspectRequest, runInspect } from "./storage/inspect";
 import {
   abortMultipart,
@@ -367,7 +369,7 @@ const generateImageMetadata: OpHandler<FilesImageMetadataOpResult> = async (
     image
       ? decideVisualStylesForImage(env, image, title).catch(
           (error: unknown) => {
-            console.warn("[core-worker] visual styles failed", {
+            log.warn("[core-worker] visual styles failed", {
               message: errorMessage(error),
               requestId,
             });
@@ -761,14 +763,7 @@ export const opRun = <Op extends FilesOp>(
   }).pipe(
     Effect.catchTag("OpFailure", (failure) => {
       const { code, retryable } = failure.answer;
-      if (code === "RENDERER_UNAVAILABLE") {
-        console.warn("[core-worker] renderer unavailable", {
-          message: failure.message,
-          op,
-          requestId,
-        });
-      }
-      return Effect.fail(
+      const failed = Effect.fail(
         new FilesOpError({
           aiFacts: failure.aiFacts,
           code,
@@ -776,28 +771,44 @@ export const opRun = <Op extends FilesOp>(
           retryable,
         })
       );
+      return code === "RENDERER_UNAVAILABLE"
+        ? Effect.logWarning("[core-worker] renderer unavailable", {
+            message: failure.message,
+            op,
+            requestId,
+          }).pipe(Effect.andThen(failed))
+        : failed;
     }),
     Effect.catchTag("OpInternal", ({ cause }) => {
       // Error objects serialize to {} in Workers logs, so log their fields.
-      console.error("[core-worker] operation failed", {
+      return Effect.logError("[core-worker] operation failed", {
         message: cause instanceof Error ? cause.message : "internal_error",
         op,
         requestId,
         stack: cause instanceof Error ? cause.stack : undefined,
-      });
-      return Effect.tryPromise({
-        try: () =>
-          reportInternalOpError(env, ctx, op, cause, getFilesOpObjectKey(rest)),
-        // A report that throws answers with its own error, as it always has.
-        catch: (cause) => new OpReportFailed({ cause }),
       }).pipe(
         Effect.andThen(
-          Effect.fail(
-            new FilesOpError({
-              code: "INTERNAL",
-              detail: "internal_operation_failed",
-              retryable: true,
-            })
+          Effect.tryPromise({
+            try: () =>
+              reportInternalOpError(
+                env,
+                ctx,
+                op,
+                cause,
+                getFilesOpObjectKey(rest)
+              ),
+            // A report that throws answers with its own error, as it always has.
+            catch: (cause) => new OpReportFailed({ cause }),
+          }).pipe(
+            Effect.andThen(
+              Effect.fail(
+                new FilesOpError({
+                  code: "INTERNAL",
+                  detail: "internal_operation_failed",
+                  retryable: true,
+                })
+              )
+            )
           )
         )
       );
@@ -816,7 +827,7 @@ export const runOp = <Op extends FilesOp>(
   params: FilesOpParams<Op>,
   options: RunOpOptions
 ): Promise<FilesOpResult<Op>> =>
-  Effect.runPromise(
+  runObserved(
     opRun(env, op, params, options).pipe(
       Effect.mapError((error) =>
         error instanceof OpReportFailed ? error.cause : error

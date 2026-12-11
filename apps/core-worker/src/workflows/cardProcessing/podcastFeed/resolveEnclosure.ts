@@ -4,6 +4,7 @@ import {
 } from "@teak/shared/linkCategory/providers/common";
 import { Cause, Effect, Option, Schema } from "effect";
 import { errorMessage } from "../../../errors";
+import { runObserved } from "../../../services/observability";
 import {
   jsonLdNodes,
   looseField,
@@ -306,16 +307,13 @@ export const enclosureFor = (
     );
   }).pipe(
     Effect.catchCause((cause) =>
-      Effect.sync(() => {
-        console.warn("[podcast] Audio lookup failed", {
-          message: errorMessage(Cause.squash(cause)),
-        });
-        return null;
-      })
+      Effect.logWarning("[podcast] Audio lookup failed", {
+        message: errorMessage(Cause.squash(cause)),
+      }).pipe(Effect.as(null))
     )
   );
 
 export const resolveEnclosure = (
   input: EnclosureLookupInput,
   deps: RemoteFetchDeps
-): Promise<Enclosure | null> => Effect.runPromise(enclosureFor(input, deps));
+): Promise<Enclosure | null> => runObserved(enclosureFor(input, deps));

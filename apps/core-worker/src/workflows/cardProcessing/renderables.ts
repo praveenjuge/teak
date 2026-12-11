@@ -7,6 +7,7 @@ import type {
   FilesPdfThumbnailResult,
   FilesVideoFrameResult,
 } from "../../protocol";
+import { log } from "../../services/logging";
 import { isBackendUnavailable } from "../backend";
 import { isRetryableFilesError } from "../filesOps";
 import {
@@ -146,7 +147,7 @@ const generateVideoThumbnail = async (
     });
   } catch (error) {
     const message = errorMessage(error);
-    console.warn("[renderables/video] Frame extraction failed", {
+    log.warn("[renderables/video] Frame extraction failed", {
       cardId: job.cardId,
       error: message,
     });
@@ -158,7 +159,7 @@ const generateVideoThumbnail = async (
     };
   }
   if (outcome.kind === "declined") {
-    console.log("[renderables/video] Renderer declined", {
+    log.info("[renderables/video] Renderer declined", {
       cardId: job.cardId,
       reason: outcome.reason,
     });
@@ -210,7 +211,7 @@ const extractAnimationPalette = async (
     });
   } catch (error) {
     const message = errorMessage(error);
-    console.warn("[renderables/animation] Palette failed", {
+    log.warn("[renderables/animation] Palette failed", {
       cardId: job.cardId,
       error: message,
     });
@@ -222,7 +223,7 @@ const extractAnimationPalette = async (
     };
   }
   if (outcome.kind === "declined") {
-    console.log("[renderables/animation] Renderer declined", {
+    log.info("[renderables/animation] Renderer declined", {
       cardId: job.cardId,
       reason: outcome.reason,
     });
@@ -293,7 +294,7 @@ const generatePdfThumbnail = async (
     });
   } catch (error) {
     const message = errorMessage(error);
-    console.warn("[renderables/pdf] Page render failed", {
+    log.warn("[renderables/pdf] Page render failed", {
       cardId: job.cardId,
       error: message,
     });
@@ -305,7 +306,7 @@ const generatePdfThumbnail = async (
     };
   }
   if (outcome.kind === "declined") {
-    console.log("[renderables/pdf] Renderer declined", {
+    log.info("[renderables/pdf] Renderer declined", {
       cardId: job.cardId,
       reason: outcome.reason,
     });

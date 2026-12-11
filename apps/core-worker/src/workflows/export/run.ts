@@ -27,6 +27,7 @@ import type { Id } from "@teak/shared/model";
 import { errorMessage } from "../../errors";
 import type { ExportParams, FilesOpOutcome } from "../../protocol";
 import { queueObjectDeletions } from "../../queues/objectDeletions";
+import { log } from "../../services/logging";
 import type { Backend } from "../backend";
 import { type OpDeps, resolveOpDeps, settleBackendErrors } from "../deps";
 import {
@@ -334,7 +335,7 @@ export const runExport = (
       outcome = await archiveWithout(missingFileCardIds);
     }
     if (outcome.kind === "declined") {
-      console.warn("[workflows/export] archive declined", {
+      log.warn("[workflows/export] archive declined", {
         code: outcome.code,
         jobId,
       });
@@ -410,7 +411,7 @@ export const runExport = (
         totalCount > MAX_EXPORT_CARDS ||
         totalBytes + totalCount * PER_CARD_JSON_BYTES > MAX_EXPORT_BYTES
       ) {
-        console.warn("[workflows/export] cap exceeded", { jobId });
+        log.warn("[workflows/export] cap exceeded", { jobId });
         return finish(EXPORT_FAILURE_CLASS.CAP_EXCEEDED);
       }
       if (recorded.isDone) {
@@ -434,7 +435,7 @@ export const runExport = (
         buildArchive(artifactKey, createdAtMs)
       );
     } catch (error) {
-      console.error("[workflows/export] archive failed", {
+      log.error("[workflows/export] archive failed", {
         error: errorMessage(error),
         jobId,
       });
@@ -468,7 +469,7 @@ export const runExport = (
       } catch (error) {
         if (!settled) {
           await fail(EXPORT_FAILURE_CLASS.UNKNOWN).catch((failError) => {
-            console.error("[workflows/export] could not fail the job", {
+            log.error("[workflows/export] could not fail the job", {
               error: errorMessage(failError),
               jobId,
             });

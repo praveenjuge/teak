@@ -18,6 +18,7 @@ import {
   guessImageContentType,
   isRemoteAssetPageUrl,
 } from "../../protocol";
+import { log } from "../../services/logging";
 import { isBackendUnavailable } from "../backend";
 import { decodeStepError, encodeStepError } from "../errors";
 import {
@@ -169,7 +170,7 @@ const storeRemoteAsset = async (
       },
     });
     if (outcome.kind !== "ok") {
-      console.warn("[linkMetadata] Remote asset fetch unavailable");
+      log.warn("[linkMetadata] Remote asset fetch unavailable");
       if (retryTransient) {
         throw new Error(`${REMOTE_ASSET_RETRYABLE_PREFIX}unavailable`);
       }
@@ -177,7 +178,7 @@ const storeRemoteAsset = async (
     }
     if (!outcome.data.stored) {
       const { reason, status } = outcome.data;
-      console.warn("[linkMetadata] Remote asset skipped", { reason, status });
+      log.warn("[linkMetadata] Remote asset skipped", { reason, status });
       if (retryTransient && isTransientAssetMiss(reason, status)) {
         throw new Error(`${REMOTE_ASSET_RETRYABLE_PREFIX}${status ?? reason}`);
       }
@@ -199,7 +200,7 @@ const storeRemoteAsset = async (
     ) {
       throw error;
     }
-    console.warn("[linkMetadata] Remote asset fetch error", {
+    log.warn("[linkMetadata] Remote asset fetch error", {
       message: errorMessage(error),
     });
     if (retryTransient) {
@@ -370,7 +371,7 @@ const scrapePage = async (job: CardJob, url: string): Promise<PageScrape> => {
     page = outcome.data;
   } catch (error) {
     const message = errorMessage(error);
-    console.warn("[linkMetadata] Link page fetch unavailable", { message });
+    log.warn("[linkMetadata] Link page fetch unavailable", { message });
     return throwRetryable({
       details: { error: message },
       message: "Link page fetch unavailable",

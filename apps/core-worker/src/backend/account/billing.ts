@@ -5,6 +5,7 @@ import {
 import { normalizeErrorClass } from "@teak/shared/telemetry";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { log } from "../../services/logging";
 import { requirePolarApi } from "../billing/polar";
 import { billingCustomers } from "../global/schema";
 import { appBaseUrl } from "../reads/appUrl";
@@ -112,7 +113,7 @@ const ensurePolarCustomer = async (
   }
   if (stored.id !== created.id) {
     await polar.customers.delete(created.id).catch((error: unknown) => {
-      console.error("[billing] duplicate customer not deleted", {
+      log.error("[billing] duplicate customer not deleted", {
         error: error instanceof Error ? error.message : String(error),
       });
     });
@@ -175,7 +176,7 @@ export const BILLING_WRITES: AccountWrites = {
         );
         return session.customer_portal_url;
       } catch (error) {
-        console.error("[billing] portal failed", {
+        log.error("[billing] portal failed", {
           error: error instanceof Error ? error.message : String(error),
         });
         throw error;

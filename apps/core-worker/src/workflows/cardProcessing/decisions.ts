@@ -6,6 +6,7 @@ import { currentAiUsageContext, runWithAiUsage } from "../../ai/aiUsage";
 import { errorMessage } from "../../errors";
 import { InvalidOpInput } from "../../opFailure";
 import type { FilesOp, FilesOpParams } from "../../ops";
+import { log } from "../../services/logging";
 import {
   observeAiGeneration,
   type WorkflowTelemetry,
@@ -99,7 +100,7 @@ export const runDecision = async <T, Op extends DecisionOp = DecisionOp>(
       ? await metered(telemetry)
       : await withWorkflowTelemetry(job.env, metered);
   } catch (error) {
-    console.warn("[cardProcessing/decisions] keeping the rules' answer", {
+    log.warn("[cardProcessing/decisions] keeping the rules' answer", {
       cardId: job.cardId,
       message: errorMessage(error),
       op,

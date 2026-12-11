@@ -1,5 +1,6 @@
 import { Data, Effect } from "effect";
 import { OpFailure } from "../opFailure";
+import { runObserved } from "../services/observability";
 import { currentAiUsageContext } from "./aiUsage";
 import {
   WorkersAi,
@@ -46,7 +47,7 @@ export const runAi = <A>(
 ): Promise<A> => {
   const usage = currentAiUsageContext();
   const ai = WorkersAi.make(env);
-  return Effect.runPromise(
+  return runObserved(
     effect.pipe(
       Effect.mapError((error) =>
         error instanceof OpFailure ? error : error.cause

@@ -10,6 +10,7 @@ import type {
   FilesCaptureScreenshotResult,
   FilesOpOutcome,
 } from "../../protocol";
+import { log } from "../../services/logging";
 import { decodeStepError, encodeStepError } from "../errors";
 import { computedBackoff } from "../runtime";
 import {
@@ -81,7 +82,7 @@ const render = async (
     if (error instanceof Error && error.name === "NonRetryableError") {
       throw error;
     }
-    console.warn("[screenshot] Renderer unavailable", {
+    log.warn("[screenshot] Renderer unavailable", {
       cardId: job.cardId,
       error: errorMessage(error),
     });
@@ -167,7 +168,7 @@ const capture = async (
     if (outcome.kind === "ok") {
       return await save(job, screenshotKey, outcome.data);
     }
-    console.warn("[screenshot] Saved copy declined; capturing the page", {
+    log.warn("[screenshot] Saved copy declined; capturing the page", {
       cardId: job.cardId,
       code: outcome.code,
     });
@@ -252,7 +253,7 @@ export const captureScreenshotStep = async (
     ) {
       throw error;
     }
-    console.warn("[screenshot] Failed", {
+    log.warn("[screenshot] Failed", {
       cardId: job.cardId,
       type: retryable.type,
     });

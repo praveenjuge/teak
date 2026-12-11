@@ -1,4 +1,5 @@
 import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
+import { log } from "../../services/logging";
 import {
   type ExportSummary,
   exportDownloadUrl,
@@ -120,7 +121,7 @@ export const ACCOUNT_V1_READS: V1Reads = {
         data: { ...profile, settingsUrl: settingsUrl.toString() },
       });
     } catch (error) {
-      console.error("[publicApi] user profile unavailable", {
+      log.error("[publicApi] user profile unavailable", {
         error: error instanceof Error ? error.message : String(error),
       });
       return failure("Failed to load user profile");
@@ -140,7 +141,7 @@ export const ACCOUNT_V1_READS: V1Reads = {
           latest.quotaResetMs > 0 ? ctx.now + latest.quotaResetMs : null,
       });
     } catch (error) {
-      console.error("[publicApi] latest export unavailable", {
+      log.error("[publicApi] latest export unavailable", {
         error: error instanceof Error ? error.message : String(error),
       });
       return failure("Failed to load export");

@@ -14,6 +14,7 @@ import {
   TEXT_METADATA_MODEL_ID,
   validationRetryPrompt,
 } from "../protocol";
+import { runObserved } from "../services/observability";
 import { workersAi, workersAiThrown } from "./workersAi";
 
 /** Provider errors can echo the request, so this one carries none of theirs. */
@@ -176,4 +177,4 @@ export const generateTextMetadataForOp = (
   op: "generate-text-metadata" | "generate-link-metadata",
   params: Record<string, unknown>
 ): Promise<FilesTextMetadataOpResult> =>
-  Effect.runPromise(generateTextMetadata(env, op, params));
+  runObserved(generateTextMetadata(env, op, params));

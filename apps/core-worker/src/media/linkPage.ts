@@ -14,6 +14,7 @@ import {
   type FilesScrapeResult,
   isLinkPageFailureReason,
 } from "../protocol";
+import { log } from "../services/logging";
 import { validScrapeSelectors } from "./browserRender";
 import {
   type ContainerError,
@@ -129,7 +130,7 @@ const readCached = async (
     const value = await cache.get<FilesLinkPageResult>(key, "json");
     return value?.fetched === true ? value : null;
   } catch (error) {
-    console.warn("fetch-link-page: cache read failed", {
+    log.warn("fetch-link-page: cache read failed", {
       message: errorMessage(error),
     });
     return null;
@@ -146,7 +147,7 @@ const writeCached = async (
       expirationTtl: LINK_PAGE_CACHE_TTL_SECONDS,
     });
   } catch (error) {
-    console.warn("fetch-link-page: cache write failed", {
+    log.warn("fetch-link-page: cache write failed", {
       message: errorMessage(error),
     });
   }
@@ -178,7 +179,7 @@ const scrapedInBrowser = async (
     const { selectors } = await scrape(page.html, params.selectors);
     return { renderFailed: false, selectors, source: "browser" };
   } catch (error) {
-    console.warn("fetch-link-page: browser scrape failed; keeping static", {
+    log.warn("fetch-link-page: browser scrape failed; keeping static", {
       message: errorMessage(error),
     });
     return { renderFailed: true, selectors: page.selectors, source: "static" };

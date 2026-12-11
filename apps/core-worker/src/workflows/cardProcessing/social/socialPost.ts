@@ -2,6 +2,7 @@ import { Cause, Effect } from "effect";
 import { errorMessage } from "../../../errors";
 import type { LinkPreviewMetadata } from "../../../linkPreview/types";
 import type { FilesScrapeSelectorResult } from "../../../protocol";
+import { runObserved } from "../../../services/observability";
 import type { RemoteFetchDeps } from "../remote/common";
 import { blueskyPost, isBlueskyPostUrl } from "./bluesky";
 import { mapLinkedInOpenGraph } from "./linkedin";
@@ -89,12 +90,9 @@ export const socialPostMetadata = (
   }).pipe(
     // A reader's bug must not fail the card: log it and fall back to the page.
     Effect.catchCause((cause) =>
-      Effect.sync(() => {
-        console.warn("[linkMetadata] Social post lookup failed", {
-          message: errorMessage(Cause.squash(cause)),
-        });
-        return null;
-      })
+      Effect.logWarning("[linkMetadata] Social post lookup failed", {
+        message: errorMessage(Cause.squash(cause)),
+      }).pipe(Effect.as(null))
     )
   );
 
@@ -102,7 +100,7 @@ export const fetchSocialPostMetadata = (
   url: string,
   deps: RemoteFetchDeps
 ): Promise<SocialPostMetadata | null> =>
-  Effect.runPromise(socialPostMetadata(url, deps));
+  runObserved(socialPostMetadata(url, deps));
 
 export const mapOpenGraphSocialPost = (
   url: string,

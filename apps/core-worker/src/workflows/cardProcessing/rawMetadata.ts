@@ -8,6 +8,7 @@ import {
 } from "@teak/shared/storage/rawMetadataJson";
 import { fromWireJson, toWireJson, type Value } from "@teak/shared/wireValue";
 import { errorMessage } from "../../errors";
+import { log } from "../../services/logging";
 import { type CardJob, ensureObjectOwnership } from "./context";
 
 export const rawMetadataKey = (
@@ -114,7 +115,7 @@ export const archiveRawMetadata = async <T extends ArchivablePart>(
     if (error instanceof Error && error.name === "NonRetryableError") {
       throw error;
     }
-    console.warn("[rawMetadata] Archive failed; keeping raw inline", {
+    log.warn("[rawMetadata] Archive failed; keeping raw inline", {
       kind,
       message: errorMessage(error),
     });

@@ -1,6 +1,7 @@
 import type { RemoteLookupInput } from "@teak/shared/linkCategory/remoteDetails";
 import { Cause, Effect } from "effect";
 import { errorMessage } from "../../../errors";
+import { runObserved } from "../../../services/observability";
 import { readAppleMusicDetails } from "./appleMusic";
 import { arxivDetails } from "./arxiv";
 import type { RemoteDetails, RemoteFetchDeps, RemoteSource } from "./common";
@@ -62,17 +63,13 @@ export const remoteDetails = (
   }).pipe(
     // A bug in a reader must not fail the card: log it and go without.
     Effect.catchCause((cause) =>
-      Effect.sync(() => {
-        console.warn("[categorization] Site details unavailable", {
-          message: errorMessage(Cause.squash(cause)),
-        });
-        return null;
-      })
+      Effect.logWarning("[categorization] Site details unavailable", {
+        message: errorMessage(Cause.squash(cause)),
+      }).pipe(Effect.as(null))
     )
   );
 
 export const fetchRemoteDetails = (
   input: RemoteLookupInput,
   deps: RemoteFetchDeps
-): Promise<RemoteDetails | null> =>
-  Effect.runPromise(remoteDetails(input, deps));
+): Promise<RemoteDetails | null> => runObserved(remoteDetails(input, deps));

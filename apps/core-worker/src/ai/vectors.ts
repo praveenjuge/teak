@@ -428,7 +428,7 @@ export const vectorQueryEffect = (
       if (untyped.length < all.matches.length) {
         return yield* new VectorizeFailed({ cause: typed.error });
       }
-      console.warn("[core-worker] vector type filter failed", {
+      yield* Effect.logWarning("[core-worker] vector type filter failed", {
         message:
           typed.error instanceof Error ? typed.error.message.slice(0, 200) : "",
         shard,

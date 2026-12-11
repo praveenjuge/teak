@@ -1,6 +1,7 @@
 import { Duration, Effect, Layer } from "effect";
 import globalJournal from "../../migrations/global/meta/_journal.json";
 import { GlobalDatabase, Vaults } from "../services";
+import { log } from "../services/logging";
 import type { Env } from "./env";
 import { VAULT_MIGRATIONS } from "./vault/userVault";
 
@@ -29,7 +30,7 @@ export interface Health {
 // The route is public, so a failure answers a fixed label and only the log
 // keeps what went wrong.
 const unreachable = (check: string, error: unknown): Check => {
-  console.error(`[healthz] ${check} unreachable`, error);
+  log.error(`[healthz] ${check} unreachable`, error);
   return { ok: false, error: "unreachable" };
 };
 

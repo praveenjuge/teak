@@ -1,6 +1,7 @@
 import { API_IDEMPOTENCY_KEY_TTL_MS } from "@teak/shared/constants";
 import { sha256Hex } from "@teak/shared/files/hash";
 import { and, eq, lte, sql } from "drizzle-orm";
+import { log } from "../../../services/logging";
 import { apiIdempotencyKeys } from "../../global/schema";
 import type { GlobalDb } from "../../reads/context";
 import type { V1Answer } from "../../reads/v1/envelope";
@@ -192,7 +193,7 @@ export const respondIdempotently = async (
         .delete(apiIdempotencyKeys)
         .where(holdsLease(args.userId, reservation))
         .catch((release) => {
-          console.error("[idempotency] Release failed", { error: release });
+          log.error("[idempotency] Release failed", { error: release });
         });
     }
     throw error;
@@ -210,7 +211,7 @@ export const respondIdempotently = async (
     })
     .where(holdsLease(args.userId, reservation))
     .catch((error) => {
-      console.error("[idempotency] Completion failed", { error });
+      log.error("[idempotency] Completion failed", { error });
     });
   return { status: 200, body };
 };

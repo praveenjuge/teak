@@ -5,6 +5,7 @@ import type {
 } from "@cloudflare/puppeteer";
 import { errorMessage } from "../errors";
 import { OpFailure } from "../opFailure";
+import { log } from "../services/logging";
 
 export interface BrowserLease {
   browser: Browser;
@@ -61,7 +62,7 @@ export const createBrowserAcquirer =
       });
       return { browser, release: () => browser.disconnect() };
     } catch (error) {
-      console.warn("[core-worker] Browser Run unavailable", {
+      log.warn("[core-worker] Browser Run unavailable", {
         message: errorMessage(error),
       });
       throw new OpFailure("browser_unavailable");

@@ -25,6 +25,7 @@ import {
   type FilesVideoScrub,
 } from "../protocol";
 import { FilesBucket, type R2ReadFailed } from "../services";
+import { log } from "../services/logging";
 import { MAX_PDF_TEXT_PAGES, textFacts } from "../storage/inspect";
 import { containerStep } from "./containerPool";
 import {
@@ -512,7 +513,7 @@ const transcribe = async (
     if (error instanceof Error && error.message.startsWith("renderer_")) {
       throw error;
     }
-    console.warn("[core-worker] transcription failed", {
+    log.warn("[core-worker] transcription failed", {
       message: errorMessage(error),
     });
     return { reason: "transcription_failed", status: "failed" };

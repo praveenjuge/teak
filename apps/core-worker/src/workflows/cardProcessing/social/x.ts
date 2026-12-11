@@ -3,6 +3,7 @@ import { HttpClient } from "effect/http";
 import { vendorHttpClientLayer } from "../../../http/safeHttpClient";
 import { sanitizeText, sanitizeUrl } from "../../../linkPreview/parsing";
 import { decodeHtmlEntities } from "../../../protocol";
+import { runObserved } from "../../../services/observability";
 import type { SocialPostMedia, SocialPostMetadata } from "./socialPost";
 import { looseField } from "./socialPostHelpers";
 
@@ -242,13 +243,10 @@ const xOEmbed = (url: string): Effect.Effect<XOEmbedResponse | null> =>
         `${endpoint}?omit_script=true&url=${encodeURIComponent(url)}`
       ).pipe(
         Effect.catch((error) =>
-          Effect.sync(() => {
-            console.warn(
-              `[linkMetadata] Failed X oEmbed fetch via ${endpoint}`,
-              error.cause
-            );
-            return null;
-          })
+          Effect.logWarning(
+            `[linkMetadata] Failed X oEmbed fetch via ${endpoint}`,
+            error.cause
+          ).pipe(Effect.as(null))
         )
       );
       if (isValidXOEmbed(payload)) {
@@ -341,10 +339,10 @@ const xSyndication = (
   ).pipe(
     Effect.map((payload) => (isValidXSyndication(payload) ? payload : null)),
     Effect.catch((error) =>
-      Effect.sync(() => {
-        console.warn("[linkMetadata] Failed X syndication fetch", error.cause);
-        return null;
-      })
+      Effect.logWarning(
+        "[linkMetadata] Failed X syndication fetch",
+        error.cause
+      ).pipe(Effect.as(null))
     )
   );
 
@@ -369,7 +367,7 @@ export const xStatusMetadata = (
 export const fetchXStatusMetadata = (
   normalizedUrl: string
 ): Promise<SocialPostMetadata | null> =>
-  Effect.runPromise(xStatusMetadata(normalizedUrl));
+  runObserved(xStatusMetadata(normalizedUrl));
 
 const xMetadataFrom = (
   normalizedUrl: string,

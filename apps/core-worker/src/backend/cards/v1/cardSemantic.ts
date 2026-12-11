@@ -19,6 +19,7 @@ import {
   type SemanticRequest,
 } from "@teak/shared/search/semantic";
 import { asc, eq } from "drizzle-orm";
+import { log } from "../../../services/logging";
 import { type CoreOps, callCoreOp } from "../../background/core";
 import type { ReadContext, ReadEnv } from "../../reads/context";
 import { documentFrom } from "../../reads/documents";
@@ -182,7 +183,7 @@ export const fetchSemanticRanking = async (
       : { outcome: "ok", ranking: cached.ranking };
   }
   if (cache && !(await cache.spend())) {
-    console.warn("[search/semantic] rate_limited", { userId });
+    log.warn("[search/semantic] rate_limited", { userId });
     return { outcome: "rate_limited", ranking: null };
   }
   try {
@@ -212,7 +213,7 @@ export const fetchSemanticRanking = async (
       .map((match) => ({ cardId: match.id, score: match.score }));
     return { outcome: "ok", ranking, spentToken: true };
   } catch (error) {
-    console.warn("[search/semantic] unavailable", {
+    log.warn("[search/semantic] unavailable", {
       kind: request.kind,
       error: error instanceof Error ? error.message.slice(0, 200) : "unknown",
     });
@@ -262,7 +263,7 @@ export const ensureRelevanceScores = async (
     return { outcome: "ok", scores: cached };
   }
   if (cache && !spentToken && !(await cache.spend())) {
-    console.warn("[search/relevance] rate_limited", { userId });
+    log.warn("[search/relevance] rate_limited", { userId });
     return { outcome: "rate_limited", scores: cached };
   }
   let scored: { id: string; score: number }[] | null = null;
@@ -287,7 +288,7 @@ export const ensureRelevanceScores = async (
         missing.map((card) => card._id)
       )?.scores ?? null;
   } catch (error) {
-    console.warn("[search/relevance] unavailable", {
+    log.warn("[search/relevance] unavailable", {
       error: error instanceof Error ? error.message.slice(0, 200) : "unknown",
     });
   }

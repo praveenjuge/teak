@@ -1,5 +1,6 @@
 import { stageFailed } from "@teak/shared/processingStatus";
 import { errorMessage } from "../../errors";
+import { log } from "../../services/logging";
 import { rethrowSuperseded } from "../errors";
 import {
   BACKEND_STEP,
@@ -71,7 +72,7 @@ export const linkScreenshotSteps = async (
     )
     .catch(async (error: unknown) => {
       rethrowSuperseded(error);
-      console.error("[cardProcessing] Screenshot failed", {
+      log.error("[cardProcessing] Screenshot failed", {
         cardId: job.cardId,
         error: errorMessage(error),
       });
@@ -97,7 +98,7 @@ export const linkScreenshotSteps = async (
     .do("read link image text", LINK_TEXT_STEP, () => readLinkImageText(job))
     .catch((error: unknown) => {
       rethrowSuperseded(error);
-      console.warn("[cardProcessing] Link image text failed", {
+      log.warn("[cardProcessing] Link image text failed", {
         cardId: job.cardId,
         error: errorMessage(error),
       });
@@ -126,14 +127,14 @@ export const podcastTranscriptSteps = async (
             )
           )
         : found;
-    console.log("[cardProcessing] podcast transcript", {
+    log.info("[cardProcessing] podcast transcript", {
       cardId: job.cardId,
       ...outcome,
     });
     return outcome;
   } catch (error) {
     rethrowSuperseded(error);
-    console.warn("[cardProcessing] Podcast transcript failed", {
+    log.warn("[cardProcessing] Podcast transcript failed", {
       cardId: job.cardId,
       error: errorMessage(error),
     });

@@ -144,18 +144,19 @@ export const loggerLayer: Layer.Layer<never> = Logger.layer([WorkersLogger]);
 
 const write =
   (level: "Debug" | "Info" | "Warn" | "Error") =>
-  (message: string, fields?: Fields): void => {
-    const logged = Effect.logWithLevel(level)(message);
+  (message: string, ...details: unknown[]): void => {
     Effect.runSync(
-      (fields ? Effect.annotateLogs(logged, fields) : logged).pipe(
+      Effect.logWithLevel(level)(message, ...details).pipe(
         Effect.provide(loggerLayer)
       )
     );
   };
 
 /**
- * The same logger for code that isn't on Effect yet. Inside an Effect use
- * `Effect.logInfo` and friends, with `Effect.annotateLogs` for shared fields.
+ * The same logger for code that isn't on Effect yet: `log.warn(message,
+ * fields)`, where plain objects are merged in as fields and an `Error` is
+ * logged as `error`. Inside an Effect use `Effect.logWarning(message,
+ * fields)` and friends, with `Effect.annotateLogs` for shared fields.
  */
 export const log = {
   debug: write("Debug"),

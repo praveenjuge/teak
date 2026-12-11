@@ -8,6 +8,7 @@ import {
   SIGNED_REQUEST_HEADERS,
   verifyUploadUrl,
 } from "../protocol";
+import { log } from "../services/logging";
 
 export interface UploadEnv {
   BUCKET: R2Bucket;
@@ -106,7 +107,7 @@ export const handleSignedUpload = async (
         409
       );
     }
-    console.error("[core-worker] upload failed", {
+    log.error("[core-worker] upload failed", {
       error: errorMessage(error),
       key,
     });

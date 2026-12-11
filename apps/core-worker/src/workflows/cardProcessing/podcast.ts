@@ -1,6 +1,7 @@
 import { buildRawSelectorMap } from "@teak/shared/linkCategory/enrichment";
 import { runWithAiUsage } from "../../ai/aiUsage";
 import { errorMessage } from "../../errors";
+import { log } from "../../services/logging";
 import type { WorkflowTelemetry } from "../telemetry";
 import {
   type GeneratedMetadata,
@@ -227,7 +228,7 @@ export const transcribeFoundEpisode = async (
           );
           generated = result;
         } catch (error) {
-          console.warn("[cardProcessing/podcast] summary not regenerated", {
+          log.warn("[cardProcessing/podcast] summary not regenerated", {
             cardId: job.cardId,
             message: errorMessage(error),
           });
@@ -258,7 +259,7 @@ export const transcribeFoundEpisode = async (
       });
       deleted = outcome.kind === "ok";
     } catch (error) {
-      console.warn("[cardProcessing/podcast] episode audio not deleted", {
+      log.warn("[cardProcessing/podcast] episode audio not deleted", {
         cardId: job.cardId,
         message: errorMessage(error),
       });
