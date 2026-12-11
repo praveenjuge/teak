@@ -1,29 +1,19 @@
-import { API_IDEMPOTENCY_KEY_TTL_MS } from "@teak/shared/constants";
+import { Effect, Layer, ManagedRuntime, Option } from "effect";
 import { type Browser, browser } from "wxt/browser";
 import { openActionPopup } from "../lib/actionPopup";
 import { APP_URL } from "../lib/appUrl";
+import { Auth } from "../lib/auth";
 import { getCaptureOwner } from "../lib/captureOwner";
 import {
   createDraftKeeper,
   createPatchQueue,
   loadSaveDetails,
 } from "../lib/cardDetails";
-import { isCardId, isPatchCardPayload } from "../lib/cardPatch";
-import {
-  assetSaveFor,
-  pickSelectedText,
-  savesLinkInstead,
-} from "../lib/contextMenuContent";
+import { assetSaveFor, pickSelectedText } from "../lib/contextMenuContent";
 import { createContextMenuBuilder } from "../lib/contextMenus";
 import { inlineLabels } from "../lib/inlineLabels";
 import { createBackgroundLocale } from "../lib/locale";
-import {
-  beginOAuthSignIn,
-  getOAuthState,
-  initializeAuth,
-  signOutOAuth,
-  teakClient,
-} from "../lib/oauthAuth";
+import { beginOAuthSignIn, getOAuthState, teakClient } from "../lib/oauthAuth";
 import {
   buildSuggestions,
   cardUrlFrom,
@@ -37,28 +27,24 @@ import {
   stillSignedOut,
 } from "../lib/omnibox";
 import { capturePageSnapshot, type PageSnapshot } from "../lib/pageSnapshot";
-import {
-  getPendingSave,
-  listPendingSaveIds,
-  type PendingSave,
-  pendingSaveStore,
-  removePendingSave,
-  storePendingSave,
-  updatePendingSave,
-  waitingSaveIds,
-} from "../lib/pendingSaves";
+import { PendingSaves, storePendingSave } from "../lib/pendingSaves";
 import { toContextMenuStatus } from "../lib/popupStatus";
 import { isPrivateSession } from "../lib/privateSession";
 import { clearRecentTags, rememberTags } from "../lib/recentTags";
 import { apiRequestsInLastMinute } from "../lib/requestBudget";
 import { isRestrictedUrl, restrictedUrlMessage } from "../lib/restrictedUrl";
+import { decodeRuntimeRequest } from "../lib/runtimeRequest";
 import {
   createSavedPageCheck,
   type SavedPageCheck,
 } from "../lib/savedPageCheck";
-import { downloadAssetFile, saveFileToTeak } from "../lib/saveFileToTeak";
+import {
+  type NewSave,
+  SaveHooks,
+  SaveQueue,
+  saveError,
+} from "../lib/saveQueue";
 import { createSaveShortcut, SAVE_PAGE_COMMAND } from "../lib/saveShortcut";
-import { saveToTeak } from "../lib/saveToTeak";
 import { captureExtensionEvent, reportUncaughtErrors } from "../lib/telemetry";
 import { cardLimitTitle, repaintTitle, setTabBadge } from "../lib/toolbarBadge";
 import type { ContextMenuAction } from "../types/contextMenu";
@@ -69,10 +55,7 @@ import {
   MESSAGE_TYPES,
   type PatchCardPayload,
   SAVE_DETAILS_PORT,
-  type SaveAssetRequest,
-  type SaveContentRequest,
   type SaveDetailsResponse,
-  type SavePostRequest,
   type TeakRuntimeRequest,
   type TeakSaveResponse,
 } from "../types/messages";
@@ -86,7 +69,6 @@ import {
 const isPopupPage = (url: string | undefined) =>
   url?.split("#")[0] === browser.runtime.getURL("/popup.html");
 
-const runningSaves = new Map<string, Promise<TeakSaveResponse>>();
 const queuePatch = createPatchQueue();
 // WXT imports this file at build time, outside a browser, so anything that
 // reads `chrome` is made inside `defineBackground`.
@@ -100,209 +82,50 @@ async function patchCard(payload: PatchCardPayload) {
   }
   return result;
 }
-const RETRY_SAFE_WINDOW_MS = API_IDEMPOTENCY_KEY_TTL_MS - 60 * 60 * 1000;
 
-function runPendingSave(
-  pending: PendingSave,
-  interactive: boolean,
-  /** Only the first run of a save has the page; it isn't stored with it. */
-  pageSnapshot: PageSnapshot | null = null
-): Promise<TeakSaveResponse> {
-  let save = pending;
-  const existing = runningSaves.get(save.id);
-  if (existing) {
-    return existing;
-  }
-  const operation = (async () => {
-    const capture = async (): Promise<TeakSaveResponse> => {
-      if (
-        save.firstAttemptAt &&
-        Date.now() - save.firstAttemptAt >= RETRY_SAFE_WINDOW_MS
-      ) {
-        return buildSaveError(
-          "This save is too old to retry safely. Check your library before discarding it and saving again.",
-          "RETRY_EXPIRED"
-        );
-      }
-      const state = await getOAuthState();
-      if (!(state.authenticated && state.user)) {
-        return { status: "unauthenticated" };
-      }
-      if (save.ownerId && save.ownerId !== state.user.id) {
-        return buildSaveError(
-          "Sign in to the original account to finish this pending save.",
-          "ACCOUNT_MISMATCH"
-        );
-      }
-      if (!(save.ownerId && save.firstAttemptAt)) {
-        save.ownerId ??= state.user.id;
-        save.firstAttemptAt ??= Date.now();
-        await updatePendingSave(save);
-        // Firefox can't read a stored file through a Blob read before its
-        // record was rewritten, so read the record again.
-        save = (await getPendingSave(save.id)) ?? save;
-      }
-      const ownerId = save.ownerId;
-      const client = teakClient({ ownerId });
-      if (save.kind === "content") {
-        const contentSave = save;
-        return saveToTeak(
-          { ...contentSave.input, idempotencyKey: contentSave.id },
-          {
-            onPageSnapshotUploaded: async (pageSnapshotKey) => {
-              contentSave.input.pageSnapshotKey = pageSnapshotKey;
-              await updatePendingSave(contentSave);
-            },
-            pageSnapshot,
-            client,
-          }
-        );
-      }
-      const keepsFile = pendingSaveStore().retainsFiles;
-      if (save.kind === "asset") {
-        const file = await downloadAssetFile(save.assetUrl);
-        if (save.link && savesLinkInstead(file)) {
-          return saveToTeak(
-            {
-              content: save.assetUrl,
-              idempotencyKey: save.id,
-              source: "context-menu",
-            },
-            { client }
-          );
-        }
-        if ("status" in file) {
-          return file;
-        }
-        save = {
-          id: save.id,
-          createdAt: save.createdAt,
-          firstAttemptAt: save.firstAttemptAt,
-          ownerId: save.ownerId,
-          kind: "file",
-          input: file,
-        };
-        if (keepsFile) {
-          await updatePendingSave(save);
-        }
-      }
-      const fileSave = save;
-      return saveFileToTeak(
-        { ...fileSave.input, idempotencyKey: fileSave.id },
-        {
-          client,
-          onUploaded: async (uploaded) => {
-            fileSave.input.uploaded = uploaded;
-            if (keepsFile) {
-              await updatePendingSave(fileSave);
-            }
-          },
-        }
-      );
-    };
-    let result = await capture();
-    if (result.status === "unauthenticated" && interactive) {
-      await beginOAuthSignIn();
-      result = await capture();
-    }
-    const permanentCodes = [
-      "EMPTY_CONTENT",
-      "UNSUPPORTED_HOST",
-      "UNSAFE_ASSET_URL",
-      "UNSUPPORTED_TYPE",
-      "FILE_TOO_LARGE",
-      "INVALID_FILE_NAME",
-      "INVALID_INPUT",
-      "CONTENT_TOO_LARGE",
-    ];
-    if (result.status === "saved") {
-      await captureExtensionEvent("extension_card_saved", {
-        via:
-          save.kind === "content" && save.input.source === "shortcut"
-            ? "shortcut"
-            : save.kind,
-      });
-    }
-    if (
-      (result.status === "saved" || result.status === "duplicate") &&
-      save.kind === "content"
-    ) {
-      await savedPages
-        ?.markSaved(save.input.content, save.ownerId)
-        .catch(() => undefined);
-      // The shortcut paints its own "Saved to Teak".
-      if (save.input.source !== "shortcut") {
-        refreshActiveTabs();
-      }
-    }
-    if (
-      result.status === "saved" ||
-      result.status === "duplicate" ||
-      (result.status === "error" &&
-        permanentCodes.includes(result.code ?? "")) ||
-      (pending.kind === "file" && !pendingSaveStore().retainsFiles)
-    ) {
-      await removePendingSave(save.id);
-    }
-    return result;
-  })().finally(() => runningSaves.delete(save.id));
-  runningSaves.set(save.id, operation);
-  return operation;
-}
+/** The page as the tab shows it, for a link save; none if the tab moved on. */
+const snapshotTabPage = (tabId: number, url: string) =>
+  Effect.tryPromise(() => browser.tabs.get(tabId)).pipe(
+    Effect.flatMap((tab) =>
+      !tab.url || tab.url !== url || isRestrictedUrl(tab.url)
+        ? Effect.succeed(null)
+        : Effect.tryPromise(() =>
+            capturePageSnapshot(tabId, { expectedUrl: url })
+          )
+    ),
+    Effect.orElseSucceed((): PageSnapshot | null => null)
+  );
 
-async function queueSave(
-  input:
-    | { kind: "content"; input: Parameters<typeof saveToTeak>[0] }
-    | { kind: "asset"; assetUrl: string; link?: true },
-  {
-    interactive = true,
-    pageSnapshot = null,
-  }: { interactive?: boolean; pageSnapshot?: PageSnapshot | null } = {}
-) {
-  const save: PendingSave = {
-    ...input,
-    id: crypto.randomUUID(),
-    createdAt: Date.now(),
-    ownerId: await getCaptureOwner(),
-  };
-  await storePendingSave(save);
-  return runPendingSave(save, interactive, pageSnapshot);
-}
-
-async function snapshotTabPage(
-  tabId: number,
-  url: string
-): Promise<PageSnapshot | null> {
-  try {
-    const tab = await browser.tabs.get(tabId);
-    if (!tab.url || tab.url !== url || isRestrictedUrl(tab.url)) {
-      return null;
-    }
-    return await capturePageSnapshot(tabId, { expectedUrl: url });
-  } catch {
-    return null;
-  }
-}
-
-async function resumePendingSaves(): Promise<TeakSaveResponse | undefined> {
-  let failure: TeakSaveResponse | undefined;
-  for (const id of await listPendingSaveIds()) {
-    const save = await getPendingSave(id);
-    if (!save) {
-      continue;
-    }
-    const result = await runPendingSave(save, false);
-    if (result.status === "saved" || result.status === "duplicate") {
-      continue;
-    }
-    failure ??= result;
-    if (result.status === "unauthenticated") {
-      break;
-    }
-  }
-  return failure;
-}
-
+/** Everything the background's Effect code runs on, built once per wake. */
+const makeRuntime = () =>
+  ManagedRuntime.make(
+    Layer.provideMerge(
+      SaveQueue.layer,
+      Layer.mergeAll(
+        PendingSaves.layer,
+        Auth.layer,
+        Layer.succeed(
+          SaveHooks,
+          SaveHooks.of({
+            onContentSaved: (save) =>
+              Effect.gen(function* () {
+                const pages = savedPages;
+                if (pages) {
+                  yield* Effect.tryPromise(() =>
+                    pages.markSaved(save.input.content, save.ownerId)
+                  ).pipe(Effect.ignore);
+                }
+                // The shortcut paints its own "Saved to Teak".
+                if (save.input.source !== "shortcut") {
+                  refreshActiveTabs();
+                }
+              }),
+          })
+        )
+      )
+    )
+  );
+type BackgroundRuntime = ReturnType<typeof makeRuntime>;
 function refreshActiveTabs() {
   const check = savedPages?.check;
   if (!check) {
@@ -313,9 +136,6 @@ function refreshActiveTabs() {
     .then((tabs) => Promise.all(tabs.map((tab) => check(tab))))
     .catch(() => undefined);
 }
-
-const listWaitingSaveIds = async () =>
-  waitingSaveIds(await listPendingSaveIds(), runningSaves);
 
 const getNormalizedHost = (urlString: string): string | null => {
   try {
@@ -332,12 +152,6 @@ const isInlineSaveHostAllowed = (urlString: string): boolean => {
   }
   return isSupportedInlineSaveHost(host);
 };
-
-const buildSaveError = (message: string, code?: string): TeakSaveResponse => ({
-  status: "error",
-  message,
-  code,
-});
 
 const buildContextMenuErrorMessage = (result: TeakSaveResponse): string => {
   if (result.status === "unauthenticated") {
@@ -395,64 +209,6 @@ async function extractContextMenuContent(
   }
 }
 
-const isRuntimeRequest = (message: unknown): message is TeakRuntimeRequest => {
-  if (!message || typeof message !== "object") {
-    return false;
-  }
-  const { type, payload } = message as { type?: unknown; payload?: unknown };
-  if (
-    [
-      MESSAGE_TYPES.GET_AUTH_STATE,
-      MESSAGE_TYPES.GET_INLINE_LABELS,
-      MESSAGE_TYPES.SIGN_IN,
-      MESSAGE_TYPES.SIGN_OUT,
-      MESSAGE_TYPES.RETRY_PENDING,
-      MESSAGE_TYPES.DISCARD_PENDING,
-    ].some((value) => value === type)
-  ) {
-    return true;
-  }
-  if (!payload || typeof payload !== "object") {
-    return false;
-  }
-  const value = payload as Record<string, unknown>;
-  const boundedString = (
-    candidate: unknown,
-    limit: number
-  ): candidate is string =>
-    typeof candidate === "string" &&
-    candidate.length > 0 &&
-    candidate.length <= limit;
-  switch (type) {
-    case MESSAGE_TYPES.SAVE_FILE:
-      return (
-        boundedString(value.id, 128) &&
-        (!("file" in value) || value.file instanceof File)
-      );
-    case MESSAGE_TYPES.SAVE_CONTENT:
-      return (
-        boundedString(value.content, 512 * 1024) &&
-        ["popup-auto-save", "context-menu"].includes(String(value.source)) &&
-        (value.tabId === undefined ||
-          (Number.isSafeInteger(value.tabId) && Number(value.tabId) >= 0))
-      );
-    case MESSAGE_TYPES.SAVE_ASSET:
-      return boundedString(value.assetUrl, 8192);
-    case MESSAGE_TYPES.SAVE_POST:
-      return (
-        boundedString(value.permalink, 8192) &&
-        boundedString(value.platform, 64) &&
-        boundedString(value.postKey, 8192)
-      );
-    case MESSAGE_TYPES.PATCH_CARD:
-      return isPatchCardPayload(value);
-    case MESSAGE_TYPES.LOAD_SAVE_DETAILS:
-      return isCardId(value.cardId) && typeof value.alreadySaved === "boolean";
-    default:
-      return false;
-  }
-};
-
 export default defineBackground(() => {
   reportUncaughtErrors(self, "background");
   const buildContextMenus = createContextMenuBuilder();
@@ -478,9 +234,22 @@ export default defineBackground(() => {
         .catch(() => undefined);
     },
   });
-  void initializeAuth()
-    .then(resumePendingSaves)
-    .catch(() => undefined);
+  const runtime: BackgroundRuntime = makeRuntime();
+  const queueSave = (
+    save: NewSave,
+    options?: { interactive?: boolean; pageSnapshot?: PageSnapshot | null }
+  ) =>
+    runtime.runPromise(SaveQueue.use((queue) => queue.enqueue(save, options)));
+  // A woken worker sends the saves it was shut down in the middle of.
+  runtime.runFork(
+    Effect.gen(function* () {
+      yield* (yield* Auth).initialize;
+      yield* (yield* SaveQueue).resume;
+    }).pipe(
+      Effect.ignore({ log: "Warn" }),
+      Effect.withSpan("background.resume")
+    )
+  );
   browser.runtime.onStartup.addListener(createContextMenus);
   browser.runtime.onInstalled.addListener(createContextMenus);
 
@@ -521,7 +290,7 @@ export default defineBackground(() => {
           { kind: "content", input: { content: url, source: "shortcut" } },
           {
             interactive: false,
-            pageSnapshot: await snapshotTabPage(tabId, url),
+            pageSnapshot: await Effect.runPromise(snapshotTabPage(tabId, url)),
           }
         ),
       toolbar: () => locale.current.toolbar,
@@ -721,7 +490,7 @@ export default defineBackground(() => {
             {
               pageSnapshot:
                 action === "save-page"
-                  ? await snapshotTabPage(tab.id, content)
+                  ? await Effect.runPromise(snapshotTabPage(tab.id, content))
                   : null,
             }
           );
@@ -754,271 +523,268 @@ export default defineBackground(() => {
     }
   }
 
+  type RuntimeResponse =
+    | AuthStateResponse
+    | CardPatchResponse
+    | InlineLabelsResponse
+    | SaveDetailsResponse
+    | TeakSaveResponse;
+
   function handleRuntimeMessage(
     message: unknown,
     sender: Browser.runtime.MessageSender,
-    sendResponse: (
-      response?:
-        | AuthStateResponse
-        | CardPatchResponse
-        | InlineLabelsResponse
-        | SaveDetailsResponse
-        | TeakSaveResponse
-    ) => void
+    sendResponse: (response?: RuntimeResponse) => void
   ): boolean | undefined {
-    if (!isRuntimeRequest(message)) {
+    const request = decodeRuntimeRequest(message);
+    if (Option.isNone(request)) {
       return;
     }
-    const trustedPopup =
-      sender.id === browser.runtime.id && isPopupPage(sender.url);
-    const ownPage =
-      sender.id === browser.runtime.id &&
-      Boolean(sender.tab?.id) &&
-      Boolean(
-        sender.url?.startsWith("https://") || sender.url?.startsWith("http://")
-      );
-    if (
-      !(
-        trustedPopup ||
-        (ownPage &&
-          (message.type === MESSAGE_TYPES.SAVE_POST ||
-            message.type === MESSAGE_TYPES.GET_AUTH_STATE ||
-            message.type === MESSAGE_TYPES.GET_INLINE_LABELS))
+    void runtime
+      .runPromise(
+        answer(request.value, sender).pipe(
+          Effect.catchCause((cause) =>
+            Effect.succeed(
+              saveError(
+                Option.match(
+                  Option.fromNullishOr(
+                    [...cause.reasons].flatMap((reason) =>
+                      reason._tag === "Fail" || reason._tag === "Die"
+                        ? [
+                            reason._tag === "Fail"
+                              ? reason.error
+                              : reason.defect,
+                          ]
+                        : []
+                    )[0]
+                  ),
+                  {
+                    onNone: () => "Unexpected save failure",
+                    onSome: (error) =>
+                      error instanceof Error
+                        ? error.message
+                        : "Unexpected save failure",
+                  }
+                )
+              )
+            )
+          ),
+          Effect.withSpan("background.message", {
+            attributes: { type: request.value.type },
+          })
+        )
       )
-    ) {
-      sendResponse(
-        buildSaveError("This action is only available in the Teak popup.")
-      );
-      return;
-    }
+      .catch(() => saveError("Unexpected save failure"))
+      .then(sendResponse);
+    return true;
+  }
 
-    if (message.type === MESSAGE_TYPES.GET_INLINE_LABELS) {
-      void locale
-        .ready()
-        .then((strings) =>
-          sendResponse({ labels: inlineLabels(strings.inline) })
+  /** The background's answer to a popup's or a page's message. */
+  function answer(
+    message: TeakRuntimeRequest,
+    sender: Browser.runtime.MessageSender
+  ): Effect.Effect<RuntimeResponse, unknown, SaveQueue | PendingSaves | Auth> {
+    return Effect.gen(function* () {
+      const trustedPopup =
+        sender.id === browser.runtime.id && isPopupPage(sender.url);
+      const ownPage =
+        sender.id === browser.runtime.id &&
+        Boolean(sender.tab?.id) &&
+        Boolean(
+          sender.url?.startsWith("https://") ||
+            sender.url?.startsWith("http://")
         );
-      return true;
-    }
+      const popupOnly = saveError(
+        "This action is only available in the Teak popup."
+      );
+      if (
+        !(
+          trustedPopup ||
+          (ownPage &&
+            (message.type === MESSAGE_TYPES.SAVE_POST ||
+              message.type === MESSAGE_TYPES.GET_AUTH_STATE ||
+              message.type === MESSAGE_TYPES.GET_INLINE_LABELS))
+        )
+      ) {
+        return popupOnly;
+      }
+      if (message.type === MESSAGE_TYPES.GET_INLINE_LABELS) {
+        const strings = yield* Effect.promise(() => locale.ready());
+        return { labels: inlineLabels(strings.inline) };
+      }
 
-    void (async () => {
-      try {
-        await initializeAuth();
-        if (
-          message.type === MESSAGE_TYPES.RETRY_PENDING ||
-          message.type === MESSAGE_TYPES.DISCARD_PENDING
-        ) {
-          if (message.type === MESSAGE_TYPES.RETRY_PENDING) {
-            if (!(await getOAuthState()).authenticated) {
-              await beginOAuthSignIn();
-            }
-            const failure = await resumePendingSaves();
-            if (failure) {
-              sendResponse(
-                failure.status === "error"
-                  ? failure
-                  : buildSaveError("Sign in to finish your pending saves.")
-              );
-              return;
-            }
-          } else {
-            for (const id of await listWaitingSaveIds()) {
-              await removePendingSave(id);
-            }
+      const auth = yield* Auth;
+      const queue = yield* SaveQueue;
+      yield* auth.initialize;
+      const accountState = Effect.gen(function* () {
+        return {
+          ...(yield* auth.state),
+          pendingCount: (yield* queue.waitingIds).length,
+        };
+      });
+      /** A save the popup or page asked for; signed out, the popup opens. */
+      const enqueue = (
+        save: NewSave,
+        options?: { pageSnapshot?: PageSnapshot | null }
+      ) =>
+        queue
+          .enqueue(save, options)
+          .pipe(
+            Effect.tap((result) =>
+              result.status === "unauthenticated"
+                ? Effect.sync(() => void openActionPopup())
+                : Effect.void
+            )
+          );
+
+      switch (message.type) {
+        case MESSAGE_TYPES.RETRY_PENDING: {
+          if (!(yield* auth.state).authenticated) {
+            yield* auth.beginSignIn;
           }
-          sendResponse({
-            ...(await getOAuthState()),
-            pendingCount: (await listWaitingSaveIds()).length,
-          });
-          return;
+          const failure = yield* queue.resume;
+          if (failure) {
+            return failure.status === "error"
+              ? failure
+              : saveError("Sign in to finish your pending saves.");
+          }
+          return yield* accountState;
         }
-        if (
-          message.type === MESSAGE_TYPES.SIGN_IN ||
-          message.type === MESSAGE_TYPES.SIGN_OUT ||
-          message.type === MESSAGE_TYPES.SAVE_FILE
-        ) {
+        case MESSAGE_TYPES.DISCARD_PENDING: {
+          yield* queue.discardWaiting;
+          return yield* accountState;
+        }
+        case MESSAGE_TYPES.SIGN_IN:
+        case MESSAGE_TYPES.SIGN_OUT:
+        case MESSAGE_TYPES.SAVE_FILE: {
           if (!trustedPopup) {
-            sendResponse(
-              buildSaveError("This action is only available in the Teak popup.")
-            );
-            return;
+            return popupOnly;
           }
           if (message.type === MESSAGE_TYPES.SAVE_FILE) {
-            const { id } = message.payload;
-            if ("file" in message.payload) {
-              const { file } = message.payload;
-              await storePendingSave({
-                id,
+            const { payload } = message;
+            const store = yield* PendingSaves;
+            if ("file" in payload) {
+              yield* storePendingSave({
+                id: payload.id,
                 createdAt: Date.now(),
-                ownerId: await getCaptureOwner(),
+                ownerId: yield* Effect.promise(getCaptureOwner),
                 kind: "file",
                 input: {
-                  bytes: file,
-                  fileName: file.name,
-                  mimeType: file.type,
+                  bytes: payload.file,
+                  fileName: payload.file.name,
+                  mimeType: payload.file.type,
                   source: "popup-file",
                 },
               });
             }
-            const save = await getPendingSave(id);
+            const save = yield* store.get(payload.id);
             if (save?.kind !== "file") {
-              throw new Error("Pending file not found.");
+              return saveError("Pending file not found.");
             }
             if (!save.ownerId) {
-              save.ownerId = await getCaptureOwner();
-              await updatePendingSave(save);
+              save.ownerId = yield* Effect.promise(getCaptureOwner);
+              yield* store.put(save);
             }
-            sendResponse(await runPendingSave(save, true));
-            return;
+            return yield* queue.run(save, true);
           }
           if (message.type === MESSAGE_TYPES.SIGN_OUT) {
-            await signOutOAuth();
-            await clearRecentTags();
-            const tabs = await browser.tabs.query({});
-            await savedPages?.clear(
-              tabs.flatMap((tab) => (tab.id === undefined ? [] : [tab.id]))
-            );
+            yield* auth.signOut;
+            yield* Effect.promise(clearRecentTags);
+            const tabs = yield* Effect.promise(() => browser.tabs.query({}));
+            const pages = savedPages;
+            if (pages) {
+              yield* Effect.promise(() =>
+                pages.clear(
+                  tabs.flatMap((tab) => (tab.id === undefined ? [] : [tab.id]))
+                )
+              );
+            }
           } else {
-            await beginOAuthSignIn();
-            await resumePendingSaves();
+            yield* auth.beginSignIn;
+            yield* queue.resume;
             refreshActiveTabs();
           }
-          sendResponse({
-            ...(await getOAuthState()),
-            pendingCount: (await listWaitingSaveIds()).length,
-          });
-          return;
+          return yield* accountState;
         }
-        if (message.type === MESSAGE_TYPES.GET_AUTH_STATE) {
-          const state = await getOAuthState();
-          sendResponse(
-            trustedPopup
-              ? {
-                  ...state,
-                  pendingCount: (await listWaitingSaveIds()).length,
-                  ...(isPrivateSession() ? { privateSession: true } : {}),
-                }
-              : { authenticated: state.authenticated }
-          );
-          return;
+        case MESSAGE_TYPES.GET_AUTH_STATE: {
+          if (!trustedPopup) {
+            return { authenticated: (yield* auth.state).authenticated };
+          }
+          return {
+            ...(yield* accountState),
+            ...(isPrivateSession() ? { privateSession: true } : {}),
+          };
         }
-
-        if (message.type === MESSAGE_TYPES.PATCH_CARD) {
-          sendResponse(await patchCard(message.payload));
-          return;
+        case MESSAGE_TYPES.PATCH_CARD: {
+          const { payload } = message;
+          return yield* Effect.promise(() => patchCard(payload));
         }
-
-        if (message.type === MESSAGE_TYPES.LOAD_SAVE_DETAILS) {
-          sendResponse(await loadSaveDetails(message.payload));
-          return;
+        case MESSAGE_TYPES.LOAD_SAVE_DETAILS: {
+          const { payload } = message;
+          return yield* Effect.promise(() => loadSaveDetails(payload));
         }
-
-        if (message.type === MESSAGE_TYPES.SAVE_CONTENT) {
-          const saveRequest = message as SaveContentRequest;
-          const { content, source, tabId } = saveRequest.payload;
-          const result = await queueSave(
+        case MESSAGE_TYPES.SAVE_CONTENT: {
+          const { content, source, tabId } = message.payload;
+          return yield* enqueue(
             { kind: "content", input: { content, source } },
             {
               pageSnapshot:
                 source === "popup-auto-save" && tabId !== undefined
-                  ? await snapshotTabPage(tabId, content)
+                  ? yield* snapshotTabPage(tabId, content)
                   : null,
             }
           );
-          if (result.status === "unauthenticated") {
-            void openActionPopup();
-          }
-          sendResponse(result);
-          return;
         }
-
-        if (message.type === MESSAGE_TYPES.SAVE_ASSET) {
-          const saveRequest = message as SaveAssetRequest;
-          const result = await queueSave({
+        case MESSAGE_TYPES.SAVE_ASSET:
+          return yield* enqueue({
             kind: "asset",
-            assetUrl: saveRequest.payload.assetUrl,
+            assetUrl: message.payload.assetUrl,
           });
-          if (result.status === "unauthenticated") {
-            void openActionPopup();
-          }
-          sendResponse(result);
-          return;
-        }
-
-        if (message.type === MESSAGE_TYPES.SAVE_POST) {
-          const postRequest = message as SavePostRequest;
+        case MESSAGE_TYPES.SAVE_POST: {
+          const { payload } = message;
           const senderUrl = sender.tab?.url;
-          const platformRule = getInlineSavePlatformRule(
-            postRequest.payload.platform
-          );
-
+          const platformRule = getInlineSavePlatformRule(payload.platform);
           if (!(senderUrl && isInlineSaveHostAllowed(senderUrl))) {
-            sendResponse(
-              buildSaveError(
-                "Inline save is only supported on supported feed pages.",
-                "UNSUPPORTED_HOST"
-              )
+            return saveError(
+              "Inline save is only supported on supported feed pages.",
+              "UNSUPPORTED_HOST"
             );
-            return;
           }
-
           if (
-            !(
-              senderUrl &&
-              isInlineSavePermalinkAllowed(
-                postRequest.payload.platform,
-                senderUrl,
-                postRequest.payload.permalink
-              )
+            !isInlineSavePermalinkAllowed(
+              payload.platform,
+              senderUrl,
+              payload.permalink
             )
           ) {
-            sendResponse(
-              buildSaveError(
-                "Invalid inline save permalink.",
-                "UNSUPPORTED_HOST"
-              )
+            return saveError(
+              "Invalid inline save permalink.",
+              "UNSUPPORTED_HOST"
             );
-            return;
           }
-
           const senderHost = getNormalizedHost(senderUrl);
-          const permalinkHost = getNormalizedHost(
-            postRequest.payload.permalink
-          );
+          const permalinkHost = getNormalizedHost(payload.permalink);
           if (
             platformRule.permalinkPolicy === "same-host" &&
             (!(senderHost && permalinkHost) || senderHost !== permalinkHost)
           ) {
-            sendResponse(
-              buildSaveError(
-                "Post host does not match current page host.",
-                "UNSUPPORTED_HOST"
-              )
+            return saveError(
+              "Post host does not match current page host.",
+              "UNSUPPORTED_HOST"
             );
-            return;
           }
-
-          const result = await queueSave({
+          return yield* enqueue({
             kind: "content",
             input: {
-              content: postRequest.payload.permalink,
+              content: payload.permalink,
               enforceAllowedHosts: platformRule.permalinkPolicy === "same-host",
               source: "inline-post",
             },
           });
-          if (result.status === "unauthenticated") {
-            void openActionPopup();
-          }
-          sendResponse(result);
         }
-      } catch (error) {
-        const messageText =
-          error instanceof Error ? error.message : "Unexpected save failure";
-        sendResponse(buildSaveError(messageText));
+        default:
+          return saveError("Unknown request.");
       }
-    })();
-
-    return true;
+    });
   }
 
   void createContextMenus();

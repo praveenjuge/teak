@@ -373,6 +373,7 @@
         "apps/extension/**",
         "!apps/extension/entrypoints/background.ts",
         "!apps/extension/lib/oauthAuth.ts",
+        "!apps/extension/lib/auth.ts",
         "!apps/extension/lib/cardDetails.ts",
         "!apps/extension/lib/saveToTeak.ts",
         "!apps/extension/lib/saveFileToTeak.ts",
@@ -388,6 +389,34 @@
                   {
                     "group": ["**/oauthAuth", "**/oauthAuth.ts"],
                     "message": "lib/oauthAuth is background-worker only. Read the capture owner from lib/captureOwner instead."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // Content scripts run in every page; Effect stays in the background
+      // and the popup so it never ships in them.
+      "includes": [
+        "apps/extension/entrypoints/content.ts",
+        "apps/extension/entrypoints/content/**",
+        "apps/extension/lib/inlineLabels.ts",
+        "apps/extension/lib/visiblePoll.ts",
+        "apps/extension/types/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["effect", "effect/**", "@effect/**"],
+                    "message": "Content scripts stay plain TypeScript; keep Effect in the background and popup."
                   }
                 ]
               }

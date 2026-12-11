@@ -19,10 +19,12 @@
     "zip:firefox": "wxt zip -b firefox"
   },
   "dependencies": {
+    "@effect/platform-browser": "4.2.1",
     "@teak/i18n": "workspace:*",
     "@teak/shared": "workspace:*",
     "class-variance-authority": "catalog:",
     "clsx": "catalog:",
+    "effect": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "tailwind-merge": "catalog:",
@@ -37,6 +39,7 @@
     "@types/react-dom": "catalog:",
     "@typescript/native": "catalog:",
     "@wxt-dev/module-react": "^1.2.2",
+    "fake-indexeddb": "^6.2.5",
     "tailwindcss": "catalog:",
     "wxt": "^0.21.5"
   }

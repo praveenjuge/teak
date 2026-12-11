@@ -16,7 +16,10 @@ import { useAutoSaveUrl } from "../../hooks/useAutoSaveUrl";
 import { useContextMenuSave } from "../../hooks/useContextMenuSave";
 import { useExtensionSession } from "../../hooks/useExtensionSession";
 import { APP_URL } from "../../lib/appUrl";
-import { pendingSaveStore, storePendingSave } from "../../lib/pendingSaves";
+import {
+  pendingSaveStore,
+  storePendingSaveFromPopup,
+} from "../../lib/pendingSaves";
 import {
   type FileUploadState,
   getPopupStatus,
@@ -397,7 +400,7 @@ function AuthenticatedPopup({
       const id = crypto.randomUUID();
       const retainsFiles = pendingSaveStore().retainsFiles;
       if (retainsFiles) {
-        await storePendingSave({
+        await storePendingSaveFromPopup({
           ownerId: user.id,
           id,
           createdAt: Date.now(),

@@ -562,8 +562,8 @@ test("with an API URL, requests go through it and count toward the badge's budge
     return await Promise.resolve(Response.json({ cardId: "card" }));
   }) as typeof fetch);
   const { apiRequestsInLastMinute } = await import("../../lib/requestBudget");
-  const before = apiRequestsInLastMinute();
   const auth = await load();
+  const before = apiRequestsInLastMinute();
 
   expect(await send(auth)).toBe("sent");
   expect(requested).toEqual([`https://teak.example.com/api${DUPLICATE_PATH}`]);
