@@ -3,11 +3,9 @@ import {
   WORKOS_SESSION_CURSOR,
   WORKOS_SESSION_ID,
 } from "@teak/shared/workosIds";
-import { and, eq, isNull } from "drizzle-orm";
 import { Effect, Schema } from "effect";
-import { onGlobal } from "../../services/globalDatabase";
+import { asGlobalFailure } from "../../services/globalDatabase";
 import { runRejectingAsThrown } from "../background/causeMessage";
-import { users, workosConsents } from "../global/schema";
 import { paginationOpts } from "../reads/appApi";
 import {
   authorizedAppFor,
@@ -266,14 +264,30 @@ const revokeOthers = Effect.fn("workos.revokeOthers")(function* (
 
 // Connected apps -------------------------------------------------------------
 
-const consentRows = (ctx: Pick<AccountContext, "global">, consentId: string) =>
-  onGlobal(ctx.global, (db) =>
-    db
-      .select()
-      .from(workosConsents)
-      .where(eq(workosConsents.consentId, consentId))
-      .limit(2)
+/** The `workos_consents` columns disconnecting reads. */
+interface ConsentRow {
+  clientId: string;
+  firstSeenAt: number;
+  id: string;
+  revokedAt: number | null;
+  userId: string;
+  workosUserId: string;
+}
+
+const consentColumns = (sql: AccountContext["global"]["sql"]) =>
+  sql.literal(
+    'id, client_id AS "clientId", first_seen_at AS "firstSeenAt", revoked_at AS "revokedAt", user_id AS "userId", workos_user_id AS "workosUserId"'
   );
+
+const consentRows = (
+  ctx: Pick<AccountContext, "global">,
+  consentId: string
+) => {
+  const { sql } = ctx.global;
+  return asGlobalFailure(
+    sql<ConsentRow>`SELECT ${consentColumns(sql)} FROM workos_consents WHERE consent_id = ${consentId} LIMIT 2`
+  );
+};
 
 type ConsentCheck =
   | { status: "denied" }
@@ -307,12 +321,15 @@ export const consentCheck = Effect.fn("workos.consentCheck")(function* (
   }
   // `resolveOwner` for a Connect principal: one live owner whose stored
   // address is verified.
-  const owners = yield* onGlobal(ctx.global, (db) =>
-    db
-      .select()
-      .from(users)
-      .where(eq(users.workosUserId, principal.workosUserId))
-      .limit(2)
+  const { sql } = ctx.global;
+  const owners = yield* asGlobalFailure(
+    sql<{
+      deletedAt: number | null;
+      deletionStartedAt: number | null;
+      emailVerified: number;
+      teakUserId: string;
+      workosDeletedAt: number | null;
+    }>`SELECT teak_user_id AS "teakUserId", deleted_at AS "deletedAt", workos_deleted_at AS "workosDeletedAt", deletion_started_at AS "deletionStartedAt", email_verified AS "emailVerified" FROM users WHERE workos_user_id = ${principal.workosUserId} LIMIT 2`
   );
   const [owner] = owners;
   return owners.length === 1 &&
@@ -320,7 +337,7 @@ export const consentCheck = Effect.fn("workos.consentCheck")(function* (
     owner.deletedAt === null &&
     owner.workosDeletedAt === null &&
     owner.deletionStartedAt === null &&
-    owner.emailVerified === true
+    owner.emailVerified === 1
     ? ({ status: "ok", userId: owner.teakUserId } as ConsentCheck)
     : denied;
 });
@@ -340,57 +357,39 @@ const recordRevocation = Effect.fn("workos.recordRevocation")(function* (
   }
 ) {
   const now = Date.now();
+  const { sql } = ctx.global;
   const [trigger] = yield* consentRows(ctx, args.consentId);
   if (trigger) {
     if (trigger.revokedAt === null) {
-      yield* onGlobal(ctx.global, (db) =>
-        db
-          .update(workosConsents)
-          .set({ revokedAt: args.startedAt, disconnectCompletedAt: now })
-          .where(eq(workosConsents.id, trigger.id))
+      yield* asGlobalFailure(
+        sql`UPDATE workos_consents SET revoked_at = ${args.startedAt}, disconnect_completed_at = ${now} WHERE id = ${trigger.id}`
       );
     }
   } else {
-    yield* onGlobal(ctx.global, (db) =>
-      db.insert(workosConsents).values({
+    yield* asGlobalFailure(
+      sql`INSERT INTO workos_consents ${sql.insert({
         id: newDocumentId(),
-        creationTime: now,
-        consentId: args.consentId,
-        userId: args.userId,
-        workosUserId: args.workosUserId,
-        clientId: args.clientId,
-        firstSeenAt: args.startedAt,
-        lastSeenAt: args.startedAt,
-        revokedAt: args.startedAt,
-        disconnectCompletedAt: now,
-      })
+        creation_time: now,
+        consent_id: args.consentId,
+        user_id: args.userId,
+        workos_user_id: args.workosUserId,
+        client_id: args.clientId,
+        first_seen_at: args.startedAt,
+        last_seen_at: args.startedAt,
+        revoked_at: args.startedAt,
+        disconnect_completed_at: now,
+      })}`
     );
   }
-  const siblings = yield* onGlobal(ctx.global, (db) =>
-    db
-      .select()
-      .from(workosConsents)
-      .where(
-        and(
-          eq(workosConsents.workosUserId, args.workosUserId),
-          eq(workosConsents.clientId, args.clientId),
-          isNull(workosConsents.disconnectCompletedAt)
-        )
-      )
-      .limit(100)
+  const siblings = yield* asGlobalFailure(
+    sql<ConsentRow>`SELECT ${consentColumns(sql)} FROM workos_consents WHERE workos_user_id = ${args.workosUserId} AND client_id = ${args.clientId} AND disconnect_completed_at IS NULL LIMIT 100`
   );
   for (const sibling of siblings) {
     if (sibling.firstSeenAt > args.startedAt) {
       continue;
     }
-    yield* onGlobal(ctx.global, (db) =>
-      db
-        .update(workosConsents)
-        .set({
-          revokedAt: sibling.revokedAt ?? args.startedAt,
-          disconnectCompletedAt: now,
-        })
-        .where(eq(workosConsents.id, sibling.id))
+    yield* asGlobalFailure(
+      sql`UPDATE workos_consents SET revoked_at = ${sibling.revokedAt ?? args.startedAt}, disconnect_completed_at = ${now} WHERE id = ${sibling.id}`
     );
   }
 });

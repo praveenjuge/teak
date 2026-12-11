@@ -7,7 +7,7 @@ import {
 } from "@teak/shared/inboundEmail";
 import type { Doc } from "@teak/shared/model";
 import { normalizeIdentityEmail } from "@teak/shared/workosIds";
-import { desc, eq, lt } from "drizzle-orm";
+import { eq, lt } from "drizzle-orm";
 import { Effect } from "effect";
 import { thrownBy } from "../backend/background/causeMessage";
 import type { BackgroundContext } from "../backend/background/context";
@@ -18,7 +18,7 @@ import {
 import { createCardForUser } from "../backend/cards/createCard";
 import { inboundEmailSettings, users } from "../backend/global/schema";
 import type { GlobalDb } from "../backend/reads/context";
-import { documentsFrom } from "../backend/reads/documents";
+import { documentsOfRows } from "../backend/reads/documents";
 import { finalizeUpload } from "../backend/uploads/finalize";
 import {
   pendingUploadRegistered,
@@ -29,8 +29,8 @@ import { errorCode, type WriteContext } from "../backend/writes/context";
 import { insertDispatch, queueBackendEvent } from "../backend/writes/outbox";
 import { spendLimit } from "../backend/writes/rateLimits";
 import {
+  asGlobalFailure,
   type GlobalDatabaseFailed,
-  onGlobal,
 } from "../services/globalDatabase";
 import {
   ATTACHMENT_CLAIM_TTL_MS,
@@ -79,21 +79,19 @@ export const parseReceiptKey = (
 };
 
 const readSettings = (global: GlobalDb, userId: string) =>
-  onGlobal(global, async (db) => {
-    const rows = documentsFrom<Doc<"inboundEmailSettings">>(
-      inboundEmailSettings,
-      await db
-        .select()
-        .from(inboundEmailSettings)
-        .where(eq(inboundEmailSettings.userId, userId))
-        .limit(2)
-        .values()
-    );
-    if (rows.length > 1) {
-      throw new Error("unique() query returned more than one result");
-    }
-    return rows[0] ?? null;
-  });
+  asGlobalFailure(
+    global.sql`SELECT * FROM inbound_email_settings WHERE user_id = ${userId} LIMIT 2`
+  ).pipe(
+    Effect.flatMap((found) => {
+      const rows = documentsOfRows<Doc<"inboundEmailSettings">>(
+        inboundEmailSettings,
+        found
+      );
+      return rows.length > 1
+        ? Effect.die(new Error("unique() query returned more than one result"))
+        : Effect.succeed(rows[0] ?? null);
+    })
+  );
 
 /** The live, verified account an address belongs to, with Save by email on. */
 export const findSender = Effect.fn("email.findSender")(function* (
@@ -102,16 +100,10 @@ export const findSender = Effect.fn("email.findSender")(function* (
 ): Effect.fn.Return<string | null, GlobalDatabaseFailed> {
   // A deleted account keeps its row and its email; only the live one counts,
   // and two live ones are ambiguous. Newest first.
-  const rows = yield* onGlobal(global, (db) =>
-    db
-      .select()
-      .from(users)
-      .where(eq(users.email, normalizeIdentityEmail(email)))
-      .orderBy(desc(users.creationTime))
-      .limit(MAX_SENDER_ROWS)
-      .values()
+  const rows = yield* asGlobalFailure(
+    global.sql`SELECT * FROM users WHERE email = ${normalizeIdentityEmail(email)} ORDER BY creation_time DESC LIMIT ${MAX_SENDER_ROWS}`
   );
-  const live = documentsFrom<Doc<"users">>(users, rows).filter(
+  const live = documentsOfRows<Doc<"users">>(users, rows).filter(
     (row) => row.deletedAt === undefined && row.workosDeletedAt === undefined
   );
   const user = live.length === 1 ? live[0] : undefined;
@@ -335,11 +327,9 @@ export const ingestEmail = Effect.fn("email.ingest")(function* (
       ingestWrite(ctx, { attachments: email.attachments, messageKey, plan })
     );
     if (ingested.status !== "duplicate") {
-      yield* onGlobal(bg.stores.global, (db) =>
-        db
-          .update(inboundEmailSettings)
-          .set({ lastReceivedAt: bg.now() })
-          .where(eq(inboundEmailSettings.id, settings._id))
+      yield* asGlobalFailure(
+        bg.stores.global
+          .sql`UPDATE inbound_email_settings SET last_received_at = ${bg.now()} WHERE id = ${settings._id}`
       );
     }
     if (ingested.fresh) {
