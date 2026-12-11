@@ -1,8 +1,11 @@
 import { FOLDER_COLORS, MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
 import {
   HIGHLIGHT_SOURCES,
+  highlightLength,
   MAX_HIGHLIGHT_NOTE_CHARS,
   MAX_HIGHLIGHT_QUOTE_CHARS,
+  NOTE_TOO_LONG_MESSAGE,
+  QUOTE_TOO_LONG_MESSAGE,
 } from "@teak/shared/highlights/constants";
 import { TAG_OPERATION_COUNT_LIMIT } from "@teak/shared/tags";
 import { Schema } from "effect";
@@ -121,52 +124,115 @@ export const HighlightCreated = intersect(
 
 export const HighlightList = Schema.Struct({ items: Schema.Array(Highlight) });
 
+const SEND_OBJECT = "Send a JSON object";
+const SPAN_TOGETHER = "Send `articleKey`, `start` and `end` together";
+
+/** A note: at most `MAX_HIGHLIGHT_NOTE_CHARS`, counted trimmed. */
+const noteLength = Schema.makeFilter<string>((note) =>
+  highlightLength(note.trim()) <= MAX_HIGHLIGHT_NOTE_CHARS
+    ? undefined
+    : NOTE_TOO_LONG_MESSAGE
+);
+
+/** Optional text the vault takes as left out when it is `null`. */
+const optionalText = (
+  name: string,
+  description: string,
+  check?: typeof noteLength
+) => {
+  const text = Schema.String.annotate({ description });
+  return Schema.optionalKey(
+    (check ? text.check(check) : text).annotate({
+      message: `\`${name}\` must be a string`,
+      bodyReading: { null: "absent" },
+    })
+  );
+};
+
+const offset = (description: string) =>
+  Schema.optionalKey(
+    Schema.Finite.check(Schema.isInt()).annotate({
+      description,
+      message: SPAN_TOGETHER,
+    })
+  );
+
 export const HighlightCreateRequest = Schema.Struct({
   quote: Schema.String.annotate({
     description: `Text from the card's article, at most ${MAX_HIGHLIGHT_QUOTE_CHARS.toLocaleString("en")} characters. Whitespace, curly quotes, dash styles and case don't need to match.`,
-  }),
-  note: Schema.optionalKey(
-    Schema.String.annotate({
-      description: `At most ${MAX_HIGHLIGHT_NOTE_CHARS.toLocaleString("en")} characters.`,
+  })
+    .check(
+      Schema.makeFilter((quote) =>
+        quote.trim() ? undefined : "`quote` must be the text to highlight"
+      ),
+      Schema.makeFilter((quote) =>
+        highlightLength(quote.trim()) <= MAX_HIGHLIGHT_QUOTE_CHARS
+          ? undefined
+          : QUOTE_TOO_LONG_MESSAGE
+      )
+    )
+    .annotate({
+      message: "`quote` must be the text to highlight",
+    }),
+  note: optionalText(
+    "note",
+    `At most ${MAX_HIGHLIGHT_NOTE_CHARS.toLocaleString("en")} characters.`,
+    noteLength
+  ),
+  prefix: optionalText(
+    "prefix",
+    "Text just before the quote, to pick one of its repeats. Without it, or `suffix`, the first match is highlighted."
+  ),
+  suffix: optionalText(
+    "suffix",
+    "Text just after the quote, to pick one of its repeats."
+  ),
+  articleKey: optionalText(
+    "articleKey",
+    "With `start` and `end`: the saved article the offsets count in, as an anchored highlight's `articleKey` names it. Send all three to highlight exactly that span instead of searching for the quote; a card whose article changed since answers CONFLICT."
+  ),
+  start: offset(
+    "Where the quote starts in the article's reader text, in UTF-16 code units. `end - start` must be the quote's length."
+  ),
+  end: offset("Where the quote ends (exclusive)."),
+})
+  .check(
+    Schema.makeFilter((body) => {
+      const sent = [body.articleKey, body.start, body.end].filter(
+        (field) => field !== undefined
+      ).length;
+      return sent === 0 || (sent === 3 && body.articleKey !== "")
+        ? undefined
+        : SPAN_TOGETHER;
     })
-  ),
-  prefix: Schema.optionalKey(
-    Schema.String.annotate({
-      description:
-        "Text just before the quote, to pick one of its repeats. Without it, or `suffix`, the first match is highlighted.",
-    })
-  ),
-  suffix: Schema.optionalKey(
-    Schema.String.annotate({
-      description: "Text just after the quote, to pick one of its repeats.",
-    })
-  ),
-  articleKey: Schema.optionalKey(
-    Schema.String.annotate({
-      description:
-        "With `start` and `end`: the saved article the offsets count in, as an anchored highlight's `articleKey` names it. Send all three to highlight exactly that span instead of searching for the quote; a card whose article changed since answers CONFLICT.",
-    })
-  ),
-  start: Schema.optionalKey(
-    Schema.Finite.check(Schema.isInt())
-      .check(Schema.isGreaterThanOrEqualTo(0))
-      .annotate({
-        description:
-          "Where the quote starts in the article's reader text, in UTF-16 code units. `end - start` must be the quote's length.",
-      })
-  ),
-  end: Schema.optionalKey(
-    Schema.Finite.check(Schema.isInt()).annotate({
-      description: "Where the quote ends (exclusive).",
-    })
-  ),
-}).annotate({ identifier: "HighlightCreateRequest" });
+  )
+  .annotate({
+    identifier: "HighlightCreateRequest",
+    message: SEND_OBJECT,
+    bodyReading: { excess: "ignore" },
+  });
 
 export const HighlightUpdateRequest = Schema.Struct({
-  note: Schema.NullOr(Schema.String).annotate({
-    description: `The new note, at most ${MAX_HIGHLIGHT_NOTE_CHARS.toLocaleString("en")} characters, or null to clear it.`,
-  }),
-}).annotate({ identifier: "HighlightUpdateRequest" });
+  note: Schema.NullOr(Schema.String)
+    .annotate({
+      description: `The new note, at most ${MAX_HIGHLIGHT_NOTE_CHARS.toLocaleString("en")} characters, or null to clear it.`,
+    })
+    .check(
+      Schema.makeFilter((note) =>
+        note === null ||
+        highlightLength(note.trim()) <= MAX_HIGHLIGHT_NOTE_CHARS
+          ? undefined
+          : NOTE_TOO_LONG_MESSAGE
+      )
+    )
+    .annotate({
+      message: "`note` must be a string, or null to clear it",
+    }),
+}).annotate({
+  identifier: "HighlightUpdateRequest",
+  message: SEND_OBJECT,
+  bodyReading: { excess: "ignore" },
+});
 
 export const FolderRules = Schema.Struct({
   autoTags: Schema.Array(Schema.String).annotate({

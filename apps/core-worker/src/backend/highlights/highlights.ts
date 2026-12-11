@@ -11,6 +11,8 @@ import {
   MAX_HIGHLIGHT_NOTE_CHARS,
   MAX_HIGHLIGHT_QUOTE_CHARS,
   MAX_HIGHLIGHTS_PER_CARD,
+  NOTE_TOO_LONG_MESSAGE,
+  QUOTE_TOO_LONG_MESSAGE,
 } from "@teak/shared/highlights/constants";
 import type { Doc } from "@teak/shared/model";
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
@@ -39,9 +41,9 @@ export const HIGHLIGHT_ERROR_MESSAGES = {
   INVALID_OFFSETS: "The highlight's offsets don't match its quote",
   NO_ARTICLE: "This card has no saved article to highlight",
   NOT_FOUND: "Highlight not found",
-  NOTE_TOO_LONG: "Notes on highlights can be up to 2,000 characters",
+  NOTE_TOO_LONG: NOTE_TOO_LONG_MESSAGE,
   QUOTE_NOT_FOUND: "The quote isn't in this card's saved article",
-  QUOTE_TOO_LONG: "Highlights can be up to 5,000 characters",
+  QUOTE_TOO_LONG: QUOTE_TOO_LONG_MESSAGE,
   RATE_LIMITED: "Too many changes. Try again in a moment.",
 } as const;
 

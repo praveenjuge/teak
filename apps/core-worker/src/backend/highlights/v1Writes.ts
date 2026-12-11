@@ -1,15 +1,15 @@
-import { anchorQuote } from "@teak/shared/highlights/anchor";
 import {
-  highlightLength,
-  MAX_HIGHLIGHT_NOTE_CHARS,
-  MAX_HIGHLIGHT_QUOTE_CHARS,
-} from "@teak/shared/highlights/constants";
+  HighlightCreateRequest,
+  HighlightUpdateRequest,
+} from "@teak/api/schemas/library";
+import { anchorQuote } from "@teak/shared/highlights/anchor";
 import { markdownToReaderText } from "@teak/shared/highlights/readerText";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { isTeakApp } from "../auth/v1Caller";
 import { readOwnCard } from "../cards/reads";
 import { readStoredText } from "../cards/v1/cardContent";
 import type { V1Write, V1WriteCall } from "../cards/v1/writes";
+import { decodeInput } from "../reads/v1/appBacked";
 import { V1Error } from "../reads/v1/envelope";
 import { refuse } from "../writes/context";
 import { runWrite } from "../writes/run";
@@ -31,38 +31,6 @@ import { serializeHighlight } from "./v1Reads";
 
 const sourceOf = (call: V1WriteCall) =>
   isTeakApp(call.cardSource) ? "reader" : "api";
-
-const invalid = (message: string) => new V1Error(400, "INVALID_INPUT", message);
-
-const objectBody = (body: unknown): Record<string, unknown> => {
-  if (body && typeof body === "object" && !Array.isArray(body)) {
-    return body as Record<string, unknown>;
-  }
-  throw invalid("Send a JSON object");
-};
-
-const optionalText = (
-  payload: Record<string, unknown>,
-  key: string
-): string | undefined => {
-  const value = payload[key];
-  if (value === undefined || value === null) {
-    return;
-  }
-  if (typeof value !== "string") {
-    throw invalid(`\`${key}\` must be a string`);
-  }
-  return value;
-};
-
-const assertNoteLength = (note: string | undefined) => {
-  if (
-    note !== undefined &&
-    highlightLength(note.trim()) > MAX_HIGHLIGHT_NOTE_CHARS
-  ) {
-    throw invalid(HIGHLIGHT_ERROR_MESSAGES.NOTE_TOO_LONG);
-  }
-};
 
 /** A create's answer: the highlight, and whether it merged with others. */
 const createdAnswer = (result: CreateHighlightResult) => ({
@@ -94,24 +62,6 @@ const highlightArticle = (call: V1WriteCall, cardId: string) => {
 };
 
 /**
- * `articleKey`, `start` and `end` when the body has them: all three, or
- * none.
- */
-const measuredSpan = (payload: Record<string, unknown>) => {
-  const articleKey = optionalText(payload, "articleKey");
-  const { end, start } = payload;
-  if (articleKey === undefined && start === undefined && end === undefined) {
-    return null;
-  }
-  if (
-    !(articleKey && Number.isSafeInteger(start) && Number.isSafeInteger(end))
-  ) {
-    throw invalid("Send `articleKey`, `start` and `end` together");
-  }
-  return { articleKey, end: end as number, start: start as number };
-};
-
-/**
  * POST /v1/cards/{cardId}/highlights: finds the quote in the card's saved
  * article (the first match, unless `prefix` or `suffix` points at another)
  * and highlights it, or highlights the span `articleKey`, `start` and `end`
@@ -119,19 +69,14 @@ const measuredSpan = (payload: Record<string, unknown>) => {
  * already, or the new one merged into one it overlapped.
  */
 const createCardHighlight: V1Write = async (call) => {
-  const payload = objectBody(call.body);
-  const quote = payload.quote;
-  if (typeof quote !== "string" || !quote.trim()) {
-    throw invalid("`quote` must be the text to highlight");
-  }
-  if (highlightLength(quote.trim()) > MAX_HIGHLIGHT_QUOTE_CHARS) {
-    throw invalid(HIGHLIGHT_ERROR_MESSAGES.QUOTE_TOO_LONG);
-  }
-  const note = optionalText(payload, "note");
-  const prefix = optionalText(payload, "prefix");
-  const suffix = optionalText(payload, "suffix");
-  assertNoteLength(note);
-  const span = measuredSpan(payload);
+  const { articleKey, end, note, prefix, quote, start, suffix } = decodeInput(
+    HighlightCreateRequest,
+    call.body
+  );
+  const span =
+    articleKey === undefined || start === undefined || end === undefined
+      ? null
+      : { articleKey, end, start };
   if (span) {
     return createdAnswer(
       await runWrite(call.stores, call.prepare, (ctx) =>
@@ -199,12 +144,7 @@ const createCardHighlight: V1Write = async (call) => {
 
 /** PATCH /v1/highlights/{highlightId}: a note, or null to clear it. */
 const updateHighlight: V1Write = async (call) => {
-  const payload = objectBody(call.body);
-  const note = payload.note;
-  if (!("note" in payload) || (note !== null && typeof note !== "string")) {
-    throw invalid("`note` must be a string, or null to clear it");
-  }
-  assertNoteLength(note ?? undefined);
+  const { note } = decodeInput(HighlightUpdateRequest, call.body);
   const highlight = await runWrite(call.stores, call.prepare, (ctx) =>
     updateHighlightNote(
       ctx,

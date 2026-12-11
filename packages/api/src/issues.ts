@@ -1,7 +1,7 @@
 /**
  * Turning a Schema failure into the one line the API answers with.
  */
-import { Exit, Schema, SchemaIssue } from "effect";
+import { Exit, Schema, SchemaAST, SchemaIssue } from "effect";
 
 /** Every leaf issue, each with its full path. */
 export const leaves = (issue: SchemaIssue.Issue): SchemaIssue.Issue[] => {
@@ -54,25 +54,108 @@ export const explainFirstIssue = (issue: SchemaIssue.Issue): string => {
   return `${path}${leafMessage(first)}`;
 };
 
-/** An object's fields set to `undefined` count as left out. */
-const definedFields = (value: unknown): unknown =>
-  value && typeof value === "object" && !Array.isArray(value)
+/**
+ * How the vault reads a JSON body before judging it, as its schema's
+ * `bodyReading` annotation says: on the body, `excess: "ignore"` drops keys
+ * it doesn't declare (otherwise they are refused); on a field, `null:
+ * "absent"` reads a `null` as the field left out.
+ */
+export interface BodyReading {
+  readonly excess?: "ignore";
+  readonly null?: "absent";
+}
+
+const readingOf = (ast: SchemaAST.AST): BodyReading =>
+  SchemaAST.resolveAt<BodyReading>("bodyReading")(ast) ?? {};
+
+const messageOf = (ast: SchemaAST.AST): string | undefined => {
+  const message = SchemaAST.resolveAt<unknown>("message")(ast);
+  return typeof message === "string" ? message : undefined;
+};
+
+const fieldsOf = (ast: SchemaAST.AST): Record<string, SchemaAST.AST> => {
+  const encoded = SchemaAST.toType(ast);
+  return encoded._tag === "Objects"
     ? Object.fromEntries(
-        Object.entries(value).filter(([, field]) => field !== undefined)
+        encoded.propertySignatures.map((field) => [
+          String(field.name),
+          field.type,
+        ])
       )
-    : value;
+    : {};
+};
+
+/** The body as the vault reads it, before it is judged. */
+const readBody = (ast: SchemaAST.AST, value: unknown): unknown => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return value;
+  }
+  const fields = fieldsOf(ast);
+  const ignoreExcess = readingOf(ast).excess === "ignore";
+  return Object.fromEntries(
+    Object.entries(value).filter(([key, field]) => {
+      if (field === undefined) {
+        return false;
+      }
+      const schema = fields[key];
+      if (!schema) {
+        return !ignoreExcess;
+      }
+      return !(field === null && readingOf(schema).null === "absent");
+    })
+  );
+};
+
+/** A filter that names its own problem: its message is the answer. */
+const ownMessage = (leaf: SchemaIssue.Issue): string | undefined => {
+  const inner = leaf._tag === "Pointer" ? leaf.issue : leaf;
+  if (inner._tag !== "Filter") {
+    return;
+  }
+  const failure = inner.issue;
+  return failure._tag === "InvalidValue" &&
+    typeof failure.annotations?.message === "string"
+    ? failure.annotations.message
+    : undefined;
+};
+
+/**
+ * The first problem in the vault's words: a filter's own message, else the
+ * `message` of the field it is under (or of the body, for the body as a
+ * whole), else `` `path`: message ``.
+ */
+const explainBodyIssue = (
+  ast: SchemaAST.AST,
+  issue: SchemaIssue.Issue
+): string => {
+  const [first] = leaves(issue);
+  if (!first) {
+    return "Invalid input";
+  }
+  const own = ownMessage(first);
+  if (own !== undefined) {
+    return own;
+  }
+  const path = first._tag === "Pointer" ? first.path : [];
+  const field =
+    path.length > 0 ? fieldsOf(ast)[String(path[0])] : (ast as SchemaAST.AST);
+  const message = field ? messageOf(field) : undefined;
+  return message ?? explainFirstIssue(issue);
+};
 
 /**
  * Decodes a request (a body, or a query read as an object) against a
- * strict schema: keys it doesn't declare are refused.
+ * strict schema: keys it doesn't declare are refused, unless its
+ * `bodyReading` says otherwise.
  */
 export const decodeRequest = <A>(
   schema: Schema.Decoder<A>,
   value: unknown
 ): { value: A } | { error: string } => {
-  const decoded = Schema.decodeUnknownExit(schema)(definedFields(value), {
-    onExcessProperty: "error",
-  });
+  const decoded = Schema.decodeUnknownExit(schema)(
+    readBody(schema.ast, value),
+    { onExcessProperty: "error" }
+  );
   if (Exit.isSuccess(decoded)) {
     return { value: decoded.value };
   }
@@ -80,7 +163,7 @@ export const decodeRequest = <A>(
   return {
     error:
       failure._tag === "Some"
-        ? explainFirstIssue(failure.value.issue)
+        ? explainBodyIssue(schema.ast, failure.value.issue)
         : "Invalid input",
   };
 };

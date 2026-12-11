@@ -2828,7 +2828,6 @@
           },
           "start": {
             "type": "integer",
-            "minimum": 0,
             "description": "Where the quote starts in the article's reader text, in UTF-16 code units. `end - start` must be the quote's length."
           },
           "end": {

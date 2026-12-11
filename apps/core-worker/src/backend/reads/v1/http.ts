@@ -155,6 +155,7 @@ export const CONTRACT_DECODES: ReadonlySet<PublicApiOperationId> = new Set([
   "createApiKey",
   "createCheckout",
   "createFolder",
+  "createHighlight",
   "createImport",
   "createPageSnapshotUpload",
   "createThumbnailUpload",
@@ -193,6 +194,7 @@ export const CONTRACT_DECODES: ReadonlySet<PublicApiOperationId> = new Set([
   "startLinkPaste",
   "undoCardThumbnail",
   "updateFolder",
+  "updateHighlight",
   "updateMe",
 ]);
 

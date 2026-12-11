@@ -4,6 +4,9 @@ export const MAX_HIGHLIGHT_NOTE_CHARS = 2000;
 export const HIGHLIGHT_NOTE_COUNTER_FROM = 1800;
 export const HIGHLIGHT_CONTEXT_CHARS = 32;
 
+export const QUOTE_TOO_LONG_MESSAGE = `Highlights can be up to ${MAX_HIGHLIGHT_QUOTE_CHARS.toLocaleString("en")} characters`;
+export const NOTE_TOO_LONG_MESSAGE = `Notes on highlights can be up to ${MAX_HIGHLIGHT_NOTE_CHARS.toLocaleString("en")} characters`;
+
 export const HIGHLIGHT_SOURCES = ["reader", "api", "import"] as const;
 export type HighlightSource = (typeof HIGHLIGHT_SOURCES)[number];
 
