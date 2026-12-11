@@ -159,6 +159,15 @@ export const signedMultipartPartUrl = async (
   return await signMultipartPartUrl({ base, secret, ...args }, nowSeconds);
 };
 
+/** `signedMultipartPartUrl` as an Effect. */
+export const multipartPartUrl = (
+  ...args: Parameters<typeof signedMultipartPartUrl>
+): Effect.Effect<string, CoreCallFailed> =>
+  Effect.tryPromise({
+    try: () => signedMultipartPartUrl(...args),
+    catch: (cause) => new CoreCallFailed({ cause }),
+  });
+
 /**
  * Stores bytes the backend holds (an onboarding file, an email attachment)
  * straight in the bucket, through the deletion gate.

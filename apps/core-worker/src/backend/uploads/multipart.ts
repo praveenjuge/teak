@@ -6,14 +6,15 @@ import {
 } from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import { and, asc, desc, eq, isNull, lt } from "drizzle-orm";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { type AccountWrites, accountWrite } from "../account/context";
+import { runRejectingAsThrown } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
 import {
   type CoreEnv,
-  callCoreOp,
+  coreOp,
   isCoreConfigured,
-  signedMultipartPartUrl,
+  multipartPartUrl,
 } from "../background/core";
 import { DocumentId } from "../reads/appApi";
 import { fileUploadSessions } from "../vault/schema";
@@ -21,7 +22,7 @@ import { type AppWrites, appWrite } from "../writes/appWrite";
 import { refuse, type WriteContext } from "../writes/context";
 import {
   ensureCardQuotaAvailable,
-  registerPendingUpload,
+  pendingUploadRegistered,
   validateUploadRequest,
 } from "./mint";
 import { ownerBackground } from "./owner";
@@ -61,7 +62,7 @@ const readSession = (ctx: Pick<WriteContext, "docs">, sessionId: string) =>
   ctx.docs.get<SessionDoc>(fileUploadSessions, sessionId);
 
 /** `signMissingParts`: an upload URL for each part not yet recorded. */
-const signMissingParts = async (
+const signMissingParts = (
   env: CoreEnv,
   session: Pick<
     SessionDoc,
@@ -70,17 +71,17 @@ const signMissingParts = async (
 ) => {
   const uploaded = new Set(session.parts.map((part) => part.partNumber));
   const count = Math.ceil(session.fileSize / session.partSize);
-  return await Promise.all(
-    Array.from({ length: count }, (_, index) => index + 1)
-      .filter((partNumber) => !uploaded.has(partNumber))
-      .map(async (partNumber) => ({
+  return Effect.forEach(
+    Array.from({ length: count }, (_, index) => index + 1).filter(
+      (partNumber) => !uploaded.has(partNumber)
+    ),
+    (partNumber) =>
+      multipartPartUrl(env, {
+        key: session.sourceKey,
         partNumber,
-        uploadUrl: await signedMultipartPartUrl(env, {
-          key: session.sourceKey,
-          partNumber,
-          uploadId: session.uploadId,
-        }),
-      }))
+        uploadId: session.uploadId,
+      }).pipe(Effect.map((uploadUrl) => ({ partNumber, uploadUrl }))),
+    { concurrency: "unbounded" }
   );
 };
 
@@ -131,33 +132,33 @@ const prepareArgs = Schema.Struct({
 type PrepareArgs = typeof prepareArgs.Type;
 
 /** `prepareMultipartUpload`: resumes the file's live session or starts one. */
-const prepareMultipartUpload = async (
+const prepareMultipartUpload = Effect.fn("uploads.prepareMultipart")(function* (
   bg: BackgroundContext,
   args: PrepareArgs
-): Promise<SessionResponse> => {
+) {
   validateUploadRequest({
     fileName: args.fileName,
     fileSize: args.fileSize,
     mimeType: args.fileType,
   });
   if (args.fileSize < MULTIPART_UPLOAD_THRESHOLD) {
-    throw refuse(
-      "INVALID_INPUT",
-      "Multipart upload is reserved for large files"
+    return yield* Effect.fail(
+      refuse("INVALID_INPUT", "Multipart upload is reserved for large files")
     );
   }
   if (!isCoreConfigured(bg.env)) {
-    throw new Error("files_worker_not_configured");
+    return yield* Effect.fail(new Error("files_worker_not_configured"));
   }
-  const existing = await bg.write((ctx) => findActiveSession(ctx, args));
+  const existing = yield* bg.writing((ctx) => findActiveSession(ctx, args));
   if (existing) {
-    return {
+    const resumed: SessionResponse = {
       sessionId: existing._id,
       uploadKey: existing.sourceKey,
       partSize: existing.partSize,
       uploadedParts: existing.parts.map((part) => part.partNumber),
-      partUrls: await signMissingParts(bg.env, existing),
+      partUrls: yield* signMissingParts(bg.env, existing),
     };
+    return resumed;
   }
   const sourceKey = buildCardObjectKey({
     envPrefix: parseFilesKeyPrefix(bg.env.R2_KEY_PREFIX),
@@ -166,18 +167,17 @@ const prepareMultipartUpload = async (
     role: "file",
     fileName: `${crypto.randomUUID()}-${args.fileName}`,
   });
-  await registerPendingUpload(bg, sourceKey);
-  const created = await callCoreOp(bg.env, (core) =>
+  yield* pendingUploadRegistered(bg, sourceKey);
+  const created = yield* coreOp(bg.env, (core) =>
     core.createMultipart({ key: sourceKey, contentType: args.fileType })
   );
   if (created.kind !== "ok") {
-    throw new Error("multipart_create_rejected");
+    return yield* Effect.fail(new Error("multipart_create_rejected"));
   }
   const { uploadId } = created.data;
-  let sessionId: string;
-  try {
-    // `insertSession`.
-    sessionId = await bg.write((ctx) => {
+  // `insertSession`.
+  const sessionId = yield* bg
+    .writing((ctx) => {
       ensureCardQuotaAvailable(ctx);
       return ctx.docs.insert(fileUploadSessions, {
         ...args,
@@ -191,19 +191,20 @@ const prepareMultipartUpload = async (
         status: "uploading",
         updatedAt: ctx.now,
       });
-    });
-  } catch (error) {
-    await callCoreOp(bg.env, (core) =>
-      core.abortMultipart({ key: sourceKey, uploadId })
-    ).catch(() => undefined);
-    throw error;
-  }
-  return {
+    })
+    .pipe(
+      Effect.onError(() =>
+        coreOp(bg.env, (core) =>
+          core.abortMultipart({ key: sourceKey, uploadId })
+        ).pipe(Effect.ignore)
+      )
+    );
+  const started: SessionResponse = {
     sessionId,
     uploadKey: sourceKey,
     partSize: MULTIPART_PART_SIZE,
     uploadedParts: [],
-    partUrls: await signMissingParts(bg.env, {
+    partUrls: yield* signMissingParts(bg.env, {
       fileSize: args.fileSize,
       partSize: MULTIPART_PART_SIZE,
       parts: [],
@@ -211,7 +212,8 @@ const prepareMultipartUpload = async (
       uploadId,
     }),
   };
-};
+  return started;
+});
 
 /**
  * One part the client PUT, checked against the session's part size and
@@ -267,58 +269,59 @@ const recordMultipartPart = (
 };
 
 /** `completeMultipartUpload`: the Core Worker joins the recorded parts. */
-const completeMultipartUpload = async (
-  bg: BackgroundContext,
-  sessionId: string
-): Promise<{ etag: string; size: number; uploadKey: string }> => {
-  const session = await bg.write((ctx) => sessionForOwner(ctx, sessionId));
-  if (!(session && ["uploading", "completed"].includes(session.status))) {
-    throw refuse("NOT_FOUND", "Upload not found");
-  }
-  if (
-    session.status === "completed" &&
-    session.completedEtag &&
-    session.completedSize === session.fileSize
-  ) {
+const completeMultipartUpload = Effect.fn("uploads.completeMultipart")(
+  function* (bg: BackgroundContext, sessionId: string) {
+    const session = yield* bg.writing((ctx) => sessionForOwner(ctx, sessionId));
+    if (!(session && ["uploading", "completed"].includes(session.status))) {
+      return yield* Effect.fail(refuse("NOT_FOUND", "Upload not found"));
+    }
+    if (
+      session.status === "completed" &&
+      session.completedEtag &&
+      session.completedSize === session.fileSize
+    ) {
+      return {
+        uploadKey: session.sourceKey,
+        etag: session.completedEtag,
+        size: session.completedSize,
+      };
+    }
+    const totalParts = Math.ceil(session.fileSize / session.partSize);
+    if (session.parts.length !== totalParts) {
+      return yield* Effect.fail(
+        refuse("CONFLICT", "Upload has incomplete parts")
+      );
+    }
+    const completed = yield* coreOp(bg.env, (core) =>
+      core.completeMultipart({
+        key: session.sourceKey,
+        expectedSize: session.fileSize,
+        parts: session.parts.map((part) => ({
+          etag: part.etag,
+          partNumber: part.partNumber,
+        })),
+        uploadId: session.uploadId,
+      })
+    );
+    if (completed.kind !== "ok" || completed.data.size !== session.fileSize) {
+      return yield* Effect.fail(new Error("multipart_complete_failed"));
+    }
+    // `markSessionCompleted`.
+    yield* bg.writing((ctx) =>
+      ctx.docs.patch(fileUploadSessions, sessionId, {
+        completedEtag: completed.data.etag,
+        completedSize: completed.data.size,
+        status: "completed",
+        updatedAt: ctx.now,
+      })
+    );
     return {
-      uploadKey: session.sourceKey,
-      etag: session.completedEtag,
-      size: session.completedSize,
+      uploadKey: completed.data.key,
+      etag: completed.data.etag,
+      size: completed.data.size,
     };
   }
-  const totalParts = Math.ceil(session.fileSize / session.partSize);
-  if (session.parts.length !== totalParts) {
-    throw refuse("CONFLICT", "Upload has incomplete parts");
-  }
-  const completed = await callCoreOp(bg.env, (core) =>
-    core.completeMultipart({
-      key: session.sourceKey,
-      expectedSize: session.fileSize,
-      parts: session.parts.map((part) => ({
-        etag: part.etag,
-        partNumber: part.partNumber,
-      })),
-      uploadId: session.uploadId,
-    })
-  );
-  if (completed.kind !== "ok" || completed.data.size !== session.fileSize) {
-    throw new Error("multipart_complete_failed");
-  }
-  // `markSessionCompleted`.
-  await bg.write((ctx) =>
-    ctx.docs.patch(fileUploadSessions, sessionId, {
-      completedEtag: completed.data.etag,
-      completedSize: completed.data.size,
-      status: "completed",
-      updatedAt: ctx.now,
-    })
-  );
-  return {
-    uploadKey: completed.data.key,
-    etag: completed.data.etag,
-    size: completed.data.size,
-  };
-};
+);
 
 export const MULTIPART_APP_WRITES: AppWrites = {
   "fileUploads:recordMultipartPart": appWrite(
@@ -349,13 +352,13 @@ export const MULTIPART_ACCOUNT_WRITES: AccountWrites = {
  * aborted first; an abort that fails is left to the bucket's lifecycle.
  * Answers how many it deleted.
  */
-export const cleanupExpiredUploadSessions = async (
-  bg: BackgroundContext
-): Promise<number> => {
+export const expiredUploadSessionsCleanup = Effect.fn(
+  "uploads.cleanupExpiredSessions"
+)(function* (bg: BackgroundContext) {
   let cleaned = 0;
   for (let page = 0; page < MAX_PAGES; page += 1) {
     // `findExpiredSessions`.
-    const sessions = await bg.write((ctx) =>
+    const sessions = yield* bg.writing((ctx) =>
       ctx.docs.decode<SessionDoc>(
         fileUploadSessions,
         ctx.docs
@@ -376,15 +379,17 @@ export const cleanupExpiredUploadSessions = async (
     );
     for (const session of sessions) {
       if (session.status === "uploading") {
-        await callCoreOp(bg.env, (core) =>
+        yield* coreOp(bg.env, (core) =>
           core.abortMultipart({
             key: session.sourceKey,
             uploadId: session.uploadId,
           })
-        ).catch(() => undefined);
+        ).pipe(Effect.ignore);
       }
       // `deleteSession`.
-      await bg.write((ctx) => ctx.docs.delete(fileUploadSessions, session._id));
+      yield* bg.writing((ctx) =>
+        ctx.docs.delete(fileUploadSessions, session._id)
+      );
       cleaned += 1;
     }
     if (sessions.length < EXPIRED_PAGE) {
@@ -392,4 +397,9 @@ export const cleanupExpiredUploadSessions = async (
     }
   }
   return cleaned;
-};
+});
+
+/** `expiredUploadSessionsCleanup` as a Promise. */
+export const cleanupExpiredUploadSessions = (
+  bg: BackgroundContext
+): Promise<number> => runRejectingAsThrown(expiredUploadSessionsCleanup(bg));
