@@ -8,22 +8,31 @@ import {
   renameSync,
   writeFileSync,
 } from "node:fs";
-import { createServer } from "node:http";
+import {
+  createServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from "node:http";
 import { homedir, platform } from "node:os";
 import path from "node:path";
 import { isLocalDevelopmentHostname } from "@teak/shared/localHosts";
-import { Effect, Layer } from "effect";
+import { Data, Duration, Effect, FileSystem, Layer, Result } from "effect";
 import {
   createOAuthSession,
   createTeakClient,
   type OAuthCredentialStore,
   type OAuthCredentials,
-  type OAuthSession,
+  type OAuthSessionOptions,
   TeakApiError,
   type TeakClient,
   type TokenProvider,
 } from "teak-sdk";
-import { TeakClient as TeakService } from "teak-sdk/effect";
+import {
+  makeOAuthSession,
+  OAuthForeignFailure,
+  TeakClient as TeakService,
+} from "teak-sdk/effect";
 import { credentialLockPath, withCredentialLock } from "./credentialLock";
 import {
   describeError,
@@ -298,7 +307,7 @@ const credentialOperation = <T>(
   );
 };
 /** The CLI's sign-in: kept in the keychain or a file, one process at a time. */
-const oauthSession = (options: ClientOptions): OAuthSession => {
+const sessionOptions = (options: ClientOptions): OAuthSessionOptions => {
   const authUrl = explicitAuthUrl(options);
   const localIssuer =
     authUrl &&
@@ -306,44 +315,56 @@ const oauthSession = (options: ClientOptions): OAuthSession => {
       authUrl.hostname === "[::1]")
       ? authUrl.href
       : undefined;
-  return createOAuthSession({
+  return {
     apiUrl: apiBaseUrl(options),
     surface: "cli",
     store: credentialStore(options),
     lock: (work) => credentialOperation(options, work),
     ...(authUrl ? { expectedIssuer: authUrl.href } : {}),
     ...(localIssuer ? { localIssuer } : {}),
-  });
+  };
 };
+/** A sign-in failure as the CLI reports it: a transport's own error, as sent. */
+const signInError = (error: unknown) =>
+  error instanceof OAuthForeignFailure ? error.cause : error;
 const logoutMarker = (options: ClientOptions) =>
   path.join(configDir(), `logout-${credentialAccount(options)}`);
+// Read inside the session's save check, a plain callback.
 const readLogoutMarker = (options: ClientOptions) =>
   existsSync(logoutMarker(options))
     ? readFileSync(logoutMarker(options), "utf8")
     : "";
-export const logout = async (options: ClientOptions = {}) => {
-  ensureConfigDir();
+
+export class SignOutFailed extends Data.TaggedError("SignOutFailed")<{
+  readonly cause: unknown;
+}> {
+  override readonly message =
+    "Could not disconnect Teak CLI. Your credentials are still saved. Check your connection and run teak logout again.";
+}
+
+export const logout = Effect.fn("logout")(function* (
+  options: ClientOptions = {}
+) {
+  const fs = yield* FileSystem.FileSystem;
+  yield* Effect.sync(ensureConfigDir);
   // A sign-in finishing in another process sees this and drops its grant.
-  writeFileSync(logoutMarker(options), randomBytes(16).toString("hex"), {
-    mode: 0o600,
-  });
-  let result: Awaited<ReturnType<OAuthSession["signOut"]>>;
-  try {
-    result = await oauthSession(options).signOut();
-  } catch {
-    throw new Error(
-      "Could not disconnect Teak CLI. Your credentials are still saved. Check your connection and run teak logout again."
-    );
-  }
+  yield* fs.writeFileString(
+    logoutMarker(options),
+    randomBytes(16).toString("hex"),
+    { mode: 0o600 }
+  );
+  const result = yield* makeOAuthSession(sessionOptions(options)).signOut.pipe(
+    Effect.mapError((cause) => new SignOutFailed({ cause }))
+  );
   return result === "signed-out-here"
     ? "Signed out on this device. To disconnect other installations, use Settings → Security → Connected apps."
     : "Logged out of Teak.";
-};
+});
 const tokenProvider = (options: ClientOptions): TokenProvider => {
   const explicit = options.apiKey || process.env.TEAK_API_KEY;
   return explicit
     ? { getAccessToken: () => explicit }
-    : oauthSession(options).tokenProvider();
+    : createOAuthSession(sessionOptions(options)).tokenProvider();
 };
 
 const clientOptions = (options: ClientOptions) => ({
@@ -664,7 +685,7 @@ export const openBrowser = (url: string): Promise<boolean> =>
   Effect.runPromise(browse(url));
 
 const SIGN_IN_PORTS = [14_210, 24_210];
-const SIGN_IN_TIMEOUT_MS = 300_000;
+const SIGN_IN_TIMEOUT = Duration.minutes(5);
 
 const sameText = (received: string, expected: string) => {
   const a = Buffer.from(received);
@@ -672,103 +693,139 @@ const sameText = (received: string, expected: string) => {
   return a.length === b.length && timingSafeEqual(a, b);
 };
 
+/** Ends the browser's wait with a page that says how sign-in went. */
+type Respond = (ok: boolean) => void;
+
+export class SignInTimedOut extends Data.TaggedError("SignInTimedOut")<
+  Record<never, never>
+> {
+  override readonly message = "Timed out waiting for browser sign-in.";
+}
+
 /**
  * Waits on a loopback port for the browser's redirect back from sign-in.
  * Redirects for another sign-in are answered 400 and ignored; the one that
- * matches stays open until `finish` says how the sign-in ended.
+ * matches is held open, and `answered.respond` says how the sign-in ended.
  */
-const listenForRedirect = (
+const awaitRedirect = (
+  server: Server,
   port: number,
+  url: URL,
   redirectUri: string,
-  options: { browser?: boolean }
-) => {
-  let answer: ((ok: boolean) => void) | undefined;
-  const server = createServer();
-  const close = () => server.close();
-  const authorize = (url: URL) =>
-    new Promise<string>((resolve, reject) => {
-      const state = url.searchParams.get("state") ?? "";
-      const timer = setTimeout(() => {
-        close();
-        reject(new Error("Timed out waiting for browser sign-in."));
-      }, SIGN_IN_TIMEOUT_MS);
-      server.on("request", (request, response) => {
-        const callback = new URL(request.url || "/", redirectUri);
-        if (
-          callback.pathname !== "/oauth/callback" ||
-          !sameText(callback.searchParams.get("state") || "", state)
-        ) {
-          response.writeHead(400).end("Invalid Teak sign-in callback.");
-          return;
-        }
-        if (answer) {
-          response.writeHead(409).end("Sign-in is already completing.");
-          return;
-        }
-        clearTimeout(timer);
-        answer = (ok) => {
-          response
-            .writeHead(ok ? 200 : 400, { "Content-Type": "text/html" })
-            .end(
-              ok
-                ? "<p>Return to your terminal to finish signing in.</p>"
-                : "<p>Teak sign-in could not complete. Run teak login again.</p>"
-            );
-          close();
-        };
-        resolve(callback.href);
-      });
-      server.on("error", (error) => {
-        clearTimeout(timer);
-        close();
-        reject(error);
-      });
-      server.listen(port, "127.0.0.1", () => {
-        process.stderr.write(`${url.toString()}\n`);
-        if (options.browser === false || !isInteractive()) {
-          process.stderr.write("Open the link above to sign in.\n");
-          return;
-        }
-        void openBrowser(url.toString()).then((opened) => {
-          if (!opened) {
-            process.stderr.write(
-              "Couldn't open a browser. Open the link above to sign in.\n"
-            );
-          }
-        });
-      });
-    });
-  const finish = (ok: boolean) => {
-    if (answer) {
-      answer(ok);
-    } else {
-      close();
-    }
-  };
-  return { authorize, finish };
-};
-
-export const login = async (options: ClientOptions & { browser?: boolean }) => {
-  const logoutEpochAtStart = readLogoutMarker(options);
-  const session = oauthSession(options);
-  for (const port of SIGN_IN_PORTS) {
-    const redirectUri = `http://127.0.0.1:${port}/oauth/callback`;
-    const redirect = listenForRedirect(port, redirectUri, options);
-    try {
-      await session.signIn({
-        authorize: redirect.authorize,
-        cancelled: () => readLogoutMarker(options) !== logoutEpochAtStart,
-        redirectUri,
-      });
-      redirect.finish(true);
-      return "Logged in to Teak.";
-    } catch (error) {
-      redirect.finish(false);
-      if ((error as NodeJS.ErrnoException).code === "EADDRINUSE") {
-        continue;
+  options: { browser?: boolean },
+  answered: { respond?: Respond }
+) =>
+  Effect.callback<string, NodeJS.ErrnoException>((resume) => {
+    const state = url.searchParams.get("state") ?? "";
+    const onRequest = (request: IncomingMessage, response: ServerResponse) => {
+      const callback = new URL(request.url || "/", redirectUri);
+      if (
+        callback.pathname !== "/oauth/callback" ||
+        !sameText(callback.searchParams.get("state") || "", state)
+      ) {
+        response.writeHead(400).end("Invalid Teak sign-in callback.");
+        return;
       }
-      throw error;
+      if (answered.respond) {
+        response.writeHead(409).end("Sign-in is already completing.");
+        return;
+      }
+      answered.respond = (ok) => {
+        response
+          .writeHead(ok ? 200 : 400, { "Content-Type": "text/html" })
+          .end(
+            ok
+              ? "<p>Return to your terminal to finish signing in.</p>"
+              : "<p>Teak sign-in could not complete. Run teak login again.</p>"
+          );
+      };
+      resume(Effect.succeed(callback.href));
+    };
+    const onError = (error: NodeJS.ErrnoException) =>
+      resume(Effect.fail(error));
+    server.on("request", onRequest);
+    server.on("error", onError);
+    server.listen(port, "127.0.0.1", () => {
+      process.stderr.write(`${url.toString()}\n`);
+      if (options.browser === false || !isInteractive()) {
+        process.stderr.write("Open the link above to sign in.\n");
+        return;
+      }
+      Effect.runFork(
+        browse(url.toString()).pipe(
+          Effect.tap((opened) =>
+            opened
+              ? Effect.void
+              : stderr(
+                  "Couldn't open a browser. Open the link above to sign in.\n"
+                )
+          )
+        )
+      );
+    });
+    return Effect.sync(() => {
+      server.off("request", onRequest);
+      server.off("error", onError);
+    });
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: SIGN_IN_TIMEOUT,
+      orElse: () => Effect.fail(new SignInTimedOut()),
+    })
+  );
+
+/** One sign-in attempt on `port`, with its own loopback server. */
+const signInOn = (
+  port: number,
+  options: ClientOptions & { browser?: boolean },
+  logoutEpochAtStart: string
+) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const redirectUri = `http://127.0.0.1:${port}/oauth/callback`;
+      const server = yield* Effect.acquireRelease(
+        Effect.sync(() => createServer()),
+        (opened) => Effect.sync(() => opened.close(() => undefined))
+      );
+      const answered: { respond?: Respond } = {};
+      const context = yield* Effect.context<never>();
+      const result = yield* makeOAuthSession(sessionOptions(options))
+        .signIn({
+          // The session's browser hand-off is a Promise callback.
+          authorize: (url) =>
+            Effect.runPromiseWith(context)(
+              awaitRedirect(server, port, url, redirectUri, options, answered)
+            ),
+          cancelled: () => readLogoutMarker(options) !== logoutEpochAtStart,
+          redirectUri,
+        })
+        .pipe(Effect.mapError(signInError), Effect.result);
+      answered.respond?.(Result.isSuccess(result));
+      return result;
+    })
+  );
+
+export class NoCallbackPort extends Data.TaggedError("NoCallbackPort")<
+  Record<never, never>
+> {
+  override readonly message = "Could not bind a local OAuth callback port.";
+}
+
+const portTaken = (error: unknown) =>
+  (error as NodeJS.ErrnoException | undefined)?.code === "EADDRINUSE";
+
+export const login = Effect.fn("login")(function* (
+  options: ClientOptions & { browser?: boolean }
+) {
+  const logoutEpochAtStart = readLogoutMarker(options);
+  for (const port of SIGN_IN_PORTS) {
+    const result = yield* signInOn(port, options, logoutEpochAtStart);
+    if (Result.isSuccess(result)) {
+      return "Logged in to Teak.";
+    }
+    if (!portTaken(result.failure)) {
+      return yield* Effect.fail(result.failure);
     }
   }
-  throw new Error("Could not bind a local OAuth callback port.");
-};
+  return yield* new NoCallbackPort();
+});
