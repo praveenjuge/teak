@@ -961,6 +961,7 @@ exports[`the command surface stays as published 1`] = `
     "--fields <names>",
     "--api-key <key>",
     "--api-url <URL>",
+    "--trace",
   ],
 }
 `;

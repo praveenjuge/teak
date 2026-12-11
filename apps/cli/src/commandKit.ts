@@ -9,6 +9,7 @@ import {
   type GlobalOptions,
   setCommandChangesData,
   teakClientLayer,
+  traced,
 } from "./runtime";
 
 // What every command is built from: the global flags, flags whose values are
@@ -151,7 +152,17 @@ export const ApiUrl = GlobalFlag.Setting("api-url")({
   }),
 });
 
-export const GLOBAL_SETTINGS = [Json, Fields, ApiKey, ApiUrl] as const;
+export const Trace = GlobalFlag.Setting("trace")({
+  flag: Flag.Boolean("trace").pipe(
+    Flag.withoutNegation,
+    Flag.withDescription(
+      "send this command's trace to Teak and print its id (or set TEAK_OTLP_URL)"
+    ),
+    Flag.withDefault(false)
+  ),
+});
+
+export const GLOBAL_SETTINGS = [Json, Fields, ApiKey, ApiUrl, Trace] as const;
 
 /** A parsed input as plain values: no Options, no refused values. */
 export type Plain<T> = {
@@ -217,6 +228,7 @@ const globalOptions = Effect.gen(function* () {
     apiUrl: Option.getOrUndefined(yield* ApiUrl),
     fields,
     json,
+    trace: yield* Trace,
   };
   return { options, problems };
 });
@@ -293,6 +305,7 @@ export const action =
       });
       yield* run.pipe(
         Effect.provide(teakClientLayer(options)),
+        traced(command, options),
         Effect.catchDefect((defect) => Effect.fail(defect)),
         Effect.mapError((error) =>
           error instanceof CommandFailed ? error : fail(error)
