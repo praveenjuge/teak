@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
-import { AppError } from "@teak/shared/appError";
 import { asFetch } from "@/__tests__/helpers/testDoubles";
+import { refused } from "@/__tests__/helpers/v1Refusal";
 import { useFileUploadCore as useFileUploadCoreIn } from "../useFileUploadCore";
 import {
   answeringWith,
@@ -141,9 +141,7 @@ describe("file upload initialization and multipart flow", () => {
 
   test("shows a multipart error's own message and code", async () => {
     const prepareMultipartUpload = mock(() =>
-      Promise.reject(
-        new AppError({ code: "NOT_FOUND", message: "Upload expired" })
-      )
+      Promise.reject(refused({ code: "NOT_FOUND", message: "Upload expired" }))
     );
     const hook = useFileUploadCore({
       completeMultipartUpload: mock(),

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { refused } from "@/__tests__/helpers/v1Refusal";
 import { englishTranslator } from "../englishTranslators";
 import {
   firstFile,
@@ -71,7 +72,7 @@ describe("link image errors", () => {
   ])("%s reads as the problem, never the file", (code, message) => {
     expect(
       linkThumbnailErrorMessage(
-        { data: { code, message: "raw.png failed" } },
+        refused({ code, message: "raw.png failed" }),
         errorsT,
         thumbnailT
       )

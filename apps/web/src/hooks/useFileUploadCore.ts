@@ -1,6 +1,5 @@
 import type { TeakTranslator } from "@teak/i18n";
 import { captureEvent, resolveSizeBucket } from "@teak/shared/analytics";
-import { AppError } from "@teak/shared/appError";
 import { captureClientException } from "@teak/shared/clientTelemetry";
 import type { CardErrorCode } from "@teak/shared/constants";
 import { CARD_ERROR_CODES, MAX_FILES_PER_UPLOAD } from "@teak/shared/constants";
@@ -11,7 +10,6 @@ import type {
 } from "@teak/shared/types";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  appErrorData,
   type ErrorsTranslator,
   translateErrorKey,
   translateServerMessage,
@@ -21,6 +19,7 @@ import type {
   FileUploadDependencies,
   FileUploadError,
 } from "@/lib/upload/uploadFile";
+import { refusalOf } from "@/lib/v1Errors";
 
 export type {
   FileUploadDependencies,
@@ -54,17 +53,17 @@ export interface FileUploadTranslators {
 const shouldCaptureUploadError = (errorCode?: CardErrorCode) =>
   errorCode !== CARD_ERROR_CODES.FILE_TOO_LARGE;
 
-// A AppError's own message is its serialized data, not fit for a toast.
+// A `/v1` refusal's message is the server's English: translated if known.
 const toFileUploadError = (
   error: unknown,
   t: UploadTranslator,
   errors: ErrorsTranslator
 ): FileUploadError => {
-  if (error instanceof AppError) {
-    const { code, message } = appErrorData(error);
+  const refused = refusalOf(error);
+  if (refused) {
     return {
-      code: code as CardErrorCode | undefined,
-      message: message ? translateServerMessage(errors, message) : t("failed"),
+      code: refused.code as CardErrorCode,
+      message: translateServerMessage(errors, refused.message),
     };
   }
   if (error instanceof Error && error.name === "UploadRejected") {

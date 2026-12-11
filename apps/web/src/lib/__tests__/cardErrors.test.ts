@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { AppError } from "@teak/shared/appError";
+import { refused } from "@/__tests__/helpers/v1Refusal";
 import {
   cardErrorCode,
   isCardLimitError,
@@ -8,7 +8,7 @@ import {
 
 describe("card errors", () => {
   test("reads an app error's code and a client error's own code", () => {
-    expect(cardErrorCode(new AppError({ code: "RATE_LIMITED" }))).toBe(
+    expect(cardErrorCode(refused({ code: "RATE_LIMITED" }))).toBe(
       "RATE_LIMITED"
     );
     expect(
@@ -23,14 +23,14 @@ describe("card errors", () => {
   });
 
   test("ignores codes that aren't card errors, and things that aren't errors", () => {
-    expect(cardErrorCode(new AppError({ code: "NOT_FOUND" }))).toBeNull();
+    expect(cardErrorCode(refused({ code: "NOT_FOUND" }))).toBeNull();
     expect(cardErrorCode("RATE_LIMITED")).toBeNull();
     expect(cardErrorCode(null)).toBeNull();
   });
 
   test("tells a card limit from a rate limit", () => {
-    const limit = new AppError({ code: "CARD_LIMIT_REACHED" });
-    const rate = new AppError({ code: "RATE_LIMITED" });
+    const limit = refused({ code: "CARD_LIMIT_REACHED" });
+    const rate = refused({ code: "RATE_LIMITED" });
     expect([isCardLimitError(limit), isRateLimitError(limit)]).toEqual([
       true,
       false,

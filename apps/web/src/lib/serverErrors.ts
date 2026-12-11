@@ -10,6 +10,7 @@ import {
 } from "@teak/shared/folders";
 import { MAX_CARD_TAGS, MAX_TAG_NAME_LENGTH } from "@teak/shared/tags";
 import { englishTranslator } from "@/lib/englishTranslators";
+import { refusalOf } from "@/lib/v1Errors";
 
 type ErrorsTranslator = TeakTranslator<"errors">;
 type ErrorGroup = keyof typeof englishMessages.errors;
@@ -100,22 +101,12 @@ export const translateServerMessage = (
 
 const CARD_CODES = new Set(Object.keys(englishMessages.errors.cards));
 
-/** The `code` and `message` an app function's `AppError` carries. */
+/** The `code` and `message` of a `/v1` refusal (`V1Refusal`), else none. */
 export const appErrorData = (
   error: unknown
 ): { code?: string; message?: string } => {
-  const data =
-    error && typeof error === "object" && "data" in error
-      ? (error as { data?: unknown }).data
-      : undefined;
-  if (!data || typeof data !== "object") {
-    return {};
-  }
-  const { code, message } = data as { code?: unknown; message?: unknown };
-  return {
-    ...(typeof code === "string" ? { code } : {}),
-    ...(typeof message === "string" ? { message } : {}),
-  };
+  const refusal = refusalOf(error);
+  return refusal ? { code: refusal.code, message: refusal.message } : {};
 };
 
 export const serverErrorMessage = (

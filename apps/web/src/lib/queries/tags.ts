@@ -1,6 +1,6 @@
 import { type SkipToken, skipToken } from "@tanstack/react-query";
 import type { V1Result } from "@teak/api/operations";
-import { v1ErrorData, v1Query, v1QueryOrNull } from "../appQueries";
+import { v1Query, v1QueryOrNull } from "../appQueries";
 
 /** Reads of tags and the jobs that rename, merge or delete them. */
 export const tagQueries = {
@@ -19,6 +19,6 @@ export const tagQueries = {
     v1QueryOrNull(
       "getTagOperation",
       input === skipToken ? skipToken : { params: input },
-      (error) => v1ErrorData(error)?.code === "NOT_FOUND"
+      ({ code }) => code === "NOT_FOUND"
     ),
 };

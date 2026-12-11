@@ -8,16 +8,33 @@ import {
   V1Headers,
 } from "@teak/api/client";
 import type { V1Input, V1Result } from "@teak/api/operations";
-import { AppError } from "@teak/shared/appError";
 import {
   type PublicApiOperationId,
   publicApiOperationSpec,
 } from "@teak/shared/publicApiContract";
 import { TEAK_CLIENT_HEADER } from "@teak/shared/publicApiHeaders";
-import type { Value } from "@teak/shared/wireValue";
-import { Effect, Exit } from "effect";
+import {
+  Cause,
+  Context,
+  Effect,
+  Exit,
+  Layer,
+  ManagedRuntime,
+  Option,
+  Predicate,
+} from "effect";
 import { FetchHttpClient } from "effect/http";
 import { appApiBase } from "./public-env";
+import { V1Failed, type V1Failure, V1Refusal } from "./v1Errors";
+
+export {
+  failedFunctionOf,
+  isRefusedWith,
+  refusalOf,
+  V1Failed,
+  type V1Failure,
+  V1Refusal,
+} from "./v1Errors";
 
 /**
  * The web app's one way to the backend: a public API (`/v1`) operation by
@@ -25,9 +42,13 @@ import { appApiBase } from "./public-env";
  * client made from the API's contract (`@teak/api/client`, Effect's
  * `HttpApiClient`), typed for screens from the same schemas
  * (`packages/api/src/operations.ts`) and signed in with the AuthKit
- * session. It answers with the operation's result, or fails: a
- * refusal arrives as an `AppError` with its code, anything else as a plain
- * `Error`.
+ * session.
+ *
+ * `v1(operationId, input)` is the call as an Effect on the `AppApi`
+ * service; it fails with typed errors screens tell apart with `catchTag`:
+ * `V1Refusal` (the API refused, with its `code`) or `V1Failed` (no usable
+ * answer). `callV1` runs it on the app's `ManagedRuntime` for Promise code
+ * (TanStack Query, event handlers), rejecting with the same errors.
  */
 
 /** The session's access token, or null when signed out. */
@@ -52,9 +73,6 @@ export const setAppApiTokenSource = (source: TokenSource | null) => {
   }
 };
 
-const currentTokenSource = (): Promise<TokenSource> | TokenSource =>
-  tokenSource ?? firstTokenSource;
-
 let onSessionRejected: () => void = () => undefined;
 
 /**
@@ -64,63 +82,6 @@ let onSessionRejected: () => void = () => undefined;
 export const setAppApiSessionRejectedHandler = (handler: () => void) => {
   onSessionRejected = handler;
 };
-
-/** How a call can be stopped, such as a write that waited too long. */
-export interface CallOptions {
-  signal?: AbortSignal;
-}
-
-// The operation each failure came from, so a screen's error boundary can
-// catch failures of its own read.
-const failedFunctions = new WeakMap<object, string>();
-
-/** The operation a failure from `callV1` came from. */
-export const failedFunctionOf = (error: unknown): string | undefined =>
-  typeof error === "object" && error !== null
-    ? failedFunctions.get(error)
-    : undefined;
-
-interface V1ErrorBody {
-  code?: string;
-  error?: string;
-  [extra: string]: unknown;
-}
-
-/**
- * A refused `/v1` call as the `AppError` screens already read: its `code`,
- * its message, and any other field the answer carries.
- */
-const v1FailureOf = (status: number, body: V1ErrorBody): Error => {
-  const { code, error, ...extras } = body;
-  if (!code) {
-    return new Error(error ?? `The request failed (${status})`);
-  }
-  return new AppError({
-    code,
-    message: error ?? code,
-    status,
-    ...(extras as Record<string, Value>),
-  });
-};
-
-/** The client made from the API's contract, built on first use. */
-let client: V1Client | undefined;
-const v1Client = (): V1Client => {
-  if (!client) {
-    const baseUrl = appApiBase();
-    if (!baseUrl) {
-      throw new Error("Missing VITE_PUBLIC_API_URL (run: bun run setup)");
-    }
-    client = Effect.runSync(
-      makeV1Client({ baseUrl }).pipe(Effect.provide(FetchHttpClient.layer))
-    );
-  }
-  return client;
-};
-
-/** The browser's own `fetch`, read when each call is sent. */
-const browserFetch = ((input: RequestInfo | URL, init?: RequestInit) =>
-  globalThis.fetch(input, init)) as typeof fetch;
 
 /**
  * How the Worker reaches `/v1` while it renders a page: as the visitor
@@ -139,90 +100,72 @@ export const setWorkerTransport = (transport: WorkerTransport | null) => {
   workerTransport = transport;
 };
 
+/** The browser's own `fetch`, read when each call is sent. */
+const browserFetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+  globalThis.fetch(input, init)) as typeof fetch;
+
 const workerFetch = (transport: WorkerTransport): typeof fetch =>
   ((input: RequestInfo | URL, init?: RequestInit) =>
     transport.fetch(new Request(input, init))) as typeof fetch;
 
-const abortError = () =>
-  new DOMException("The operation was aborted.", "AbortError");
-
-// The status each refusal came with.
-const refusedWith = new WeakMap<Error, number>();
-
-/** What a failed call throws: an `AppError` for a refusal, else an `Error`. */
-const thrownFor = (error: V1CallError): Error => {
-  switch (error._tag) {
-    case "V1Refused": {
-      let body: V1ErrorBody = {};
-      try {
-        body = JSON.parse(error.text) as V1ErrorBody;
-      } catch {
-        // Not JSON: the status says enough.
-      }
-      const failure = v1FailureOf(error.status, body);
-      refusedWith.set(failure, error.status);
-      return failure;
-    }
-    case "V1InputRejected":
-      return new AppError({
-        code: "INVALID_INPUT",
-        message: error.message,
-        status: 400,
-      });
-    case "V1AnswerUnreadable":
-      return new Error(`Teak answered ${error.status} with malformed JSON`);
-    default:
-      return error.reason._tag === "TransportError" &&
-        error.reason.cause instanceof Error
-        ? error.reason.cause
-        : new Error(error.message);
+/** A refused call's body, read as JSON when it is. */
+const refusedBody = (text: string): Record<string, unknown> => {
+  try {
+    const body: unknown = JSON.parse(text);
+    return Predicate.isObject(body) && !Array.isArray(body)
+      ? (body as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
   }
 };
 
-/** One call through the client, as `token`, over `fetchImpl`. */
-const send = async <Id extends PublicApiOperationId>(
-  operationId: Id,
-  input: V1Input<Id>,
-  token: string | null,
-  fetchImpl: typeof fetch,
-  signal?: AbortSignal
-): Promise<V1Result<Id>> => {
-  if (signal?.aborted) {
-    throw abortError();
+/** A failed call as the app's typed errors. */
+const failureOf = (operationId: string, error: V1CallError): V1Failure => {
+  switch (error._tag) {
+    case "V1Refused": {
+      const { code, error: message, ...details } = refusedBody(error.text);
+      if (typeof code !== "string" || code === "") {
+        return new V1Failed({
+          message:
+            typeof message === "string"
+              ? message
+              : `The request failed (${error.status})`,
+          operationId,
+          status: error.status,
+        });
+      }
+      return new V1Refusal({
+        code,
+        details,
+        message: typeof message === "string" ? message : code,
+        operationId,
+        status: error.status,
+      });
+    }
+    case "V1InputRejected":
+      return new V1Refusal({
+        code: "INVALID_INPUT",
+        details: {},
+        message: error.message,
+        operationId,
+        status: 400,
+      });
+    case "V1AnswerUnreadable":
+      return new V1Failed({
+        message: `Teak answered ${error.status} with malformed JSON`,
+        operationId,
+        status: error.status,
+      });
+    default: {
+      const cause =
+        error.reason._tag === "TransportError" &&
+        error.reason.cause instanceof Error
+          ? error.reason.cause
+          : error;
+      return new V1Failed({ cause, message: cause.message, operationId });
+    }
   }
-  const { params, query, body } = input as {
-    body?: unknown;
-    params?: Record<string, string>;
-    query?: object;
-  };
-  const { body: readsBody } = publicApiOperationSpec(operationId);
-  const exit = await Effect.runPromiseExit(
-    v1Client()
-      .call(operationId, {
-        ...(params ? { params } : {}),
-        ...(query ? { query: definedOnly(query) } : {}),
-        ...(readsBody ? { payload: asSent(body ?? {}) } : {}),
-      } as V1CallInput<Id>)
-      .pipe(
-        Effect.provideService(V1Bearer, token ?? undefined),
-        Effect.provideService(V1Headers, { [TEAK_CLIENT_HEADER]: "web" }),
-        Effect.provideService(V1AnswerDrift, reportAnswerDrift),
-        Effect.provideService(FetchHttpClient.Fetch, fetchImpl)
-      ),
-    signal ? { signal } : undefined
-  );
-  if (Exit.isSuccess(exit)) {
-    return (exit.value ?? null) as V1Result<Id>;
-  }
-  const failure = exit.cause.reasons.find((reason) => reason._tag === "Fail");
-  if (failure) {
-    throw thrownFor((failure as { error: V1CallError }).error);
-  }
-  if (signal?.aborted) {
-    throw abortError();
-  }
-  const defect = exit.cause.reasons.find((reason) => reason._tag === "Die");
-  throw defect ? (defect as { defect: unknown }).defect : abortError();
 };
 
 /** The query without the parameters left out. */
@@ -241,52 +184,179 @@ const reportAnswerDrift = (operationId: string, problem: string) => {
   console.warn(`[v1] ${operationId} answered outside the contract: ${problem}`);
 };
 
-const isUnauthorized = (error: unknown) =>
-  error instanceof Error && refusedWith.get(error) === 401;
+/** The client made from the API's contract, signed in per call. */
+export class AppApi extends Context.Service<
+  AppApi,
+  {
+    readonly call: <Id extends PublicApiOperationId>(
+      operationId: Id,
+      input: V1Input<Id>
+    ) => Effect.Effect<V1Result<Id>, V1Failure>;
+  }
+>()("@teak/web/AppApi") {
+  static readonly layer = Layer.effect(
+    AppApi,
+    Effect.gen(function* () {
+      let client: V1Client | undefined;
+      const clientOf = Effect.suspend(() => {
+        if (client) {
+          return Effect.succeed(client);
+        }
+        const baseUrl = appApiBase();
+        if (!baseUrl) {
+          return Effect.die(
+            new Error("Missing VITE_PUBLIC_API_URL (run: bun run setup)")
+          );
+        }
+        return makeV1Client({ baseUrl }).pipe(
+          Effect.provide(FetchHttpClient.layer),
+          Effect.tap((made) =>
+            Effect.sync(() => {
+              client = made;
+            })
+          )
+        );
+      });
+
+      const send = <Id extends PublicApiOperationId>(
+        operationId: Id,
+        input: V1Input<Id>,
+        token: string | null,
+        fetchImpl: typeof fetch
+      ) =>
+        Effect.gen(function* () {
+          const { params, query, body } = input as {
+            body?: unknown;
+            params?: Record<string, string>;
+            query?: object;
+          };
+          const { body: readsBody } = publicApiOperationSpec(operationId);
+          const answer = yield* (yield* clientOf)
+            .call(operationId, {
+              ...(params ? { params } : {}),
+              ...(query ? { query: definedOnly(query) } : {}),
+              ...(readsBody ? { payload: asSent(body ?? {}) } : {}),
+            } as V1CallInput<Id>)
+            .pipe(
+              Effect.provideService(V1Bearer, token ?? undefined),
+              Effect.provideService(V1Headers, {
+                [TEAK_CLIENT_HEADER]: "web",
+              }),
+              Effect.provideService(V1AnswerDrift, reportAnswerDrift),
+              Effect.provideService(FetchHttpClient.Fetch, fetchImpl),
+              Effect.mapError((error) => failureOf(operationId, error))
+            );
+          return (answer ?? null) as V1Result<Id>;
+        });
+
+      const unauthorized = (error: V1Failure) =>
+        error._tag === "V1Refusal" && error.status === 401;
+
+      const call = <Id extends PublicApiOperationId>(
+        operationId: Id,
+        input: V1Input<Id>
+      ): Effect.Effect<V1Result<Id>, V1Failure> =>
+        Effect.gen(function* () {
+          if (workerTransport) {
+            const transport = workerTransport;
+            const token = yield* Effect.promise(() => transport.token());
+            return yield* send(
+              operationId,
+              input,
+              token,
+              workerFetch(transport)
+            );
+          }
+          const source = yield* Effect.promise(
+            async () => tokenSource ?? (await firstTokenSource)
+          );
+          const token = yield* Effect.promise(() =>
+            source({ forceRefresh: false })
+          );
+          return yield* send(operationId, input, token, browserFetch).pipe(
+            // An access token can expire between asking for it and using
+            // it: try once more with a fresh one, and if the API still
+            // refuses the session, ask the person to sign in again.
+            Effect.catchIf(
+              (error) => unauthorized(error) && token !== null,
+              () =>
+                Effect.promise(() => source({ forceRefresh: true })).pipe(
+                  Effect.flatMap((fresh) =>
+                    send(operationId, input, fresh, browserFetch)
+                  ),
+                  Effect.tapError((error) =>
+                    unauthorized(error)
+                      ? Effect.sync(() => onSessionRejected())
+                      : Effect.void
+                  )
+                )
+            )
+          );
+        }).pipe(
+          Effect.withSpan(`v1 ${operationId}`, {
+            attributes: { "teak.v1.operation": operationId },
+          })
+        );
+
+      return AppApi.of({ call });
+    })
+  );
+}
+
+/** One `/v1` operation as the signed-in person, as an Effect. */
+export const v1 = <Id extends PublicApiOperationId>(
+  operationId: Id,
+  input: V1Input<Id>
+): Effect.Effect<V1Result<Id>, V1Failure, AppApi> =>
+  AppApi.use((api) => api.call(operationId, input));
+
+/** The app's runtime for `/v1` calls, built on first use. */
+export const appRuntime = ManagedRuntime.make(AppApi.layer);
+
+/** How a call can be stopped, such as a write that waited too long. */
+export interface CallOptions {
+  signal?: AbortSignal;
+}
+
+/** Why a call stopped: the signal's own reason (a `TimeoutError` from
+ * `AbortSignal.timeout`), else an `AbortError`. */
+const stopped = (signal: AbortSignal | undefined): unknown =>
+  signal?.aborted && signal.reason !== undefined
+    ? signal.reason
+    : new DOMException("The operation was aborted.", "AbortError");
+
+/**
+ * Runs a `/v1` Effect on the app's runtime for Promise code. It rejects
+ * with the typed error it failed with, or an `AbortError` once `signal`
+ * stops it.
+ */
+export const runV1 = async <A, E>(
+  effect: Effect.Effect<A, E, AppApi>,
+  { signal }: CallOptions = {}
+): Promise<A> => {
+  if (signal?.aborted) {
+    throw stopped(signal);
+  }
+  const exit = await appRuntime.runPromiseExit(
+    effect,
+    signal ? { signal } : undefined
+  );
+  if (Exit.isSuccess(exit)) {
+    return exit.value;
+  }
+  const failure = Cause.findErrorOption(exit.cause);
+  if (Option.isSome(failure)) {
+    throw failure.value;
+  }
+  if (signal?.aborted || Cause.hasInterruptsOnly(exit.cause)) {
+    throw stopped(signal);
+  }
+  throw Cause.squash(exit.cause);
+};
 
 /** Runs one `/v1` operation as the signed-in person and returns its answer. */
-export async function callV1<Id extends PublicApiOperationId>(
+export const callV1 = <Id extends PublicApiOperationId>(
   operationId: Id,
   input: V1Input<Id>,
-  { signal }: CallOptions = {}
-): Promise<V1Result<Id>> {
-  try {
-    if (workerTransport) {
-      return await send(
-        operationId,
-        input,
-        await workerTransport.token(),
-        workerFetch(workerTransport)
-      );
-    }
-    const source = await currentTokenSource();
-    const token = await source({ forceRefresh: false });
-    try {
-      return await send(operationId, input, token, browserFetch, signal);
-    } catch (error) {
-      // An access token can expire between asking for it and using it.
-      if (!(isUnauthorized(error) && token)) {
-        throw error;
-      }
-    }
-    try {
-      return await send(
-        operationId,
-        input,
-        await source({ forceRefresh: true }),
-        browserFetch,
-        signal
-      );
-    } catch (error) {
-      if (isUnauthorized(error)) {
-        onSessionRejected();
-      }
-      throw error;
-    }
-  } catch (error) {
-    if (error instanceof Error) {
-      failedFunctions.set(error, operationId);
-    }
-    throw error;
-  }
-}
+  options: CallOptions = {}
+): Promise<V1Result<Id>> => runV1(v1(operationId, input), options);

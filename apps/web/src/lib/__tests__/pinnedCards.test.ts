@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { AppError } from "@teak/shared/appError";
+import { refused } from "@/__tests__/helpers/v1Refusal";
 import {
   inPinOrder,
   isPinLimitError,
@@ -100,10 +100,8 @@ describe("restoredPinOrder", () => {
 
 describe("isPinLimitError", () => {
   test("knows the cap's error by its code", () => {
-    expect(isPinLimitError(new AppError({ code: "PIN_LIMIT_REACHED" }))).toBe(
-      true
-    );
-    expect(isPinLimitError(new AppError({ code: "CONFLICT" }))).toBe(false);
+    expect(isPinLimitError(refused({ code: "PIN_LIMIT_REACHED" }))).toBe(true);
+    expect(isPinLimitError(refused({ code: "CONFLICT" }))).toBe(false);
     expect(isPinLimitError(new Error("PIN_LIMIT_REACHED"))).toBe(false);
   });
 });

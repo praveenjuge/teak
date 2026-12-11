@@ -1,0 +1,97 @@
+import { afterEach, describe, expect, mock, test } from "bun:test";
+import { Effect } from "effect";
+
+import.meta.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
+const { callV1, runV1, setAppApiTokenSource, v1 } = await import(
+  "@/lib/appApi"
+);
+const { sendV1Write } = await import("@/lib/appQueries");
+setAppApiTokenSource(async () => "token");
+
+const realFetch = globalThis.fetch;
+const answering = (response: () => Response | Promise<Response>) => {
+  globalThis.fetch = mock(
+    async () => await response()
+  ) as unknown as typeof fetch;
+};
+
+afterEach(() => {
+  globalThis.fetch = realFetch;
+});
+
+describe("typed /v1 failures", () => {
+  test("a refusal is a V1Refusal with its code and other fields", async () => {
+    answering(() =>
+      Response.json(
+        { code: "ACCOUNT_UNAVAILABLE", error: "No account", reason: "x" },
+        { status: 403 }
+      )
+    );
+    const error = await callV1("getMe", {}).catch((e: unknown) => e);
+    expect(error).toMatchObject({
+      _tag: "V1Refusal",
+      code: "ACCOUNT_UNAVAILABLE",
+      details: { reason: "x" },
+      message: "No account",
+      operationId: "getMe",
+      status: 403,
+    });
+    expect((error as { data: unknown }).data).toEqual({
+      code: "ACCOUNT_UNAVAILABLE",
+      message: "No account",
+      reason: "x",
+    });
+  });
+
+  test("an answer with no code is a V1Failed", async () => {
+    answering(() => Response.json({ error: "Server Error" }, { status: 500 }));
+    const error = await callV1("getMe", {}).catch((e: unknown) => e);
+    expect(error).toMatchObject({
+      _tag: "V1Failed",
+      operationId: "getMe",
+      status: 500,
+    });
+  });
+
+  test("screens can catch a refusal by its tag", async () => {
+    answering(() =>
+      Response.json({ code: "NOT_FOUND", error: "Gone" }, { status: 404 })
+    );
+    const answer = await runV1(
+      v1("getCard", { params: { cardId: "c1" } }).pipe(
+        Effect.catchTag("V1Refusal", (refusal) => Effect.succeed(refusal.code))
+      )
+    );
+    expect(answer).toBe("NOT_FOUND");
+  });
+
+  test("a call stopped by its signal rejects with the signal's reason", async () => {
+    answering(() => new Promise<Response>(() => undefined));
+    const controller = new AbortController();
+    const call = callV1("getMe", {}, { signal: controller.signal });
+    controller.abort(new DOMException("late", "TimeoutError"));
+    const error = await call.catch((e: unknown) => e);
+    expect((error as DOMException).name).toBe("TimeoutError");
+  });
+
+  test("a write that times out is a V1WriteTimedOut", async () => {
+    const realTimeout = AbortSignal.timeout;
+    AbortSignal.timeout = () =>
+      AbortSignal.abort(new DOMException("late", "TimeoutError"));
+    try {
+      answering(() => new Promise<Response>(() => undefined));
+      const error = await sendV1Write(
+        "trashCard" as never,
+        {
+          params: { cardId: "c1" },
+        } as never
+      ).catch((e: unknown) => e);
+      expect(error).toMatchObject({
+        _tag: "V1WriteTimedOut",
+        message: "trashCard took too long to answer",
+      });
+    } finally {
+      AbortSignal.timeout = realTimeout;
+    }
+  });
+});

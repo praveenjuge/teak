@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { AppError } from "@teak/shared/appError";
+import { refused } from "@/__tests__/helpers/v1Refusal";
 import {
   type CardHighlight,
   createPendingHighlightIds,
@@ -111,7 +111,7 @@ describe("highlightProblem", () => {
     ],
     [{ code: "INVALID_INPUT", message: "Highlight some text" }, "failed"],
   ])("%j is %s", (data, problem) => {
-    expect(highlightProblem(new AppError(data))).toBe(problem as never);
+    expect(highlightProblem(refused(data))).toBe(problem as never);
   });
 
   test("anything else failed", () => {

@@ -5,12 +5,12 @@ import {
   withEnglishFallback,
 } from "@teak/i18n";
 import german from "@teak/i18n/messages/de.json";
-import { AppError } from "@teak/shared/appError";
 import * as constants from "@teak/shared/constants";
 import * as folders from "@teak/shared/folders";
 import * as pins from "@teak/shared/pins";
 import * as tags from "@teak/shared/tags";
 import * as thumbnails from "@teak/shared/thumbnails";
+import { refused } from "@/__tests__/helpers/v1Refusal";
 import {
   appErrorData,
   serverErrorMessage,
@@ -47,7 +47,7 @@ describe("serverErrorMessage", () => {
       "That language isn't available.",
       tagExistsMessage(" Web design "),
     ]) {
-      const error = new AppError({ code: "X", message });
+      const error = refused({ code: "X", message });
       expect(serverErrorMessage(english, error, "fallback")).toBe(message);
       expect(translateServerMessage(english, message)).toBe(message);
     }
@@ -61,7 +61,7 @@ describe("serverErrorMessage", () => {
       }),
       "errors"
     );
-    const error = new AppError({
+    const error = refused({
       code: "TAG_EXISTS",
       message: tagExistsMessage("Web design"),
     });
@@ -78,7 +78,7 @@ describe("serverErrorMessage", () => {
       }),
       "errors"
     );
-    const error = new AppError({
+    const error = refused({
       code: "DUPLICATE_NAME",
       message: FOLDER_ERROR_MESSAGES.DUPLICATE_NAME,
     });
@@ -88,7 +88,7 @@ describe("serverErrorMessage", () => {
   });
 
   test("a card code without a known message still translates", () => {
-    const error = new AppError({ code: "RATE_LIMITED" });
+    const error = refused({ code: "RATE_LIMITED" });
     expect(serverErrorMessage(english, error, "fallback")).toBe(
       CARD_ERROR_MESSAGES.RATE_LIMITED
     );
@@ -98,7 +98,7 @@ describe("serverErrorMessage", () => {
     expect(
       serverErrorMessage(
         english,
-        new AppError({ code: "NEW", message: "Something new" }),
+        refused({ code: "NEW", message: "Something new" }),
         "fallback"
       )
     ).toBe("Something new");
@@ -109,11 +109,11 @@ describe("serverErrorMessage", () => {
 });
 
 describe("appErrorData", () => {
-  test("reads a AppError's code and message, and nothing else", () => {
+  test("reads a refusal's code and message, and nothing else", () => {
     expect(
-      appErrorData(new AppError({ code: "CONFLICT", message: "Taken" }))
+      appErrorData(refused({ code: "CONFLICT", message: "Taken" }))
     ).toEqual({ code: "CONFLICT", message: "Taken" });
-    expect(appErrorData(new AppError({ code: 7, message: null }))).toEqual({});
+    expect(appErrorData({ data: { code: "CONFLICT" } })).toEqual({});
     expect(appErrorData(new Error("network"))).toEqual({});
     expect(appErrorData("boom")).toEqual({});
     expect(appErrorData(undefined)).toEqual({});
@@ -128,7 +128,7 @@ describe("folder dialog errors", () => {
   test.each(Object.entries(FOLDER_ERROR_MESSAGES))(
     "%s reads in the viewer's language",
     (code, message) => {
-      const kept = appErrorData(new AppError({ code, message })).message;
+      const kept = appErrorData(refused({ code, message })).message;
       expect(kept).toBe(message);
       const shown = translateServerMessage(de, kept ?? "");
       expect(shown).not.toBe(message);

@@ -8,6 +8,7 @@ import { useUpgradeAction } from "@/hooks/useUpgradeAction";
 import { v1Mutation } from "@/lib/appQueries";
 import { isCardLimitError } from "@/lib/cardErrors";
 import { type ErrorsTranslator, translateErrorKey } from "@/lib/serverErrors";
+import { refusalOf } from "@/lib/v1Errors";
 
 export type SavePdfTranslator = TeakTranslator<"hooks.savePdf">;
 
@@ -16,8 +17,7 @@ export const savePdfErrorMessage = (
   t: SavePdfTranslator,
   errors: ErrorsTranslator
 ): string => {
-  const code = (error as { data?: { code?: unknown } } | null)?.data?.code;
-  switch (code) {
+  switch (refusalOf(error)?.code) {
     case "RATE_LIMITED":
       return translateErrorKey(errors, "pdfs.RATE_LIMITED");
     case "IN_PROGRESS":

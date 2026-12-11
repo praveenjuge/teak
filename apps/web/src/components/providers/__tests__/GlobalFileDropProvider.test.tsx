@@ -11,7 +11,7 @@ let finalizeResult: Record<string, unknown>;
 // The real hooks, over a fake API: `createUpload` hands out an upload URL,
 // and `createCard` answers with `finalizeResult`, or refuses with its code.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
-const { AppError } = await import("@teak/shared/appError");
+const { refused } = await import("@/__tests__/helpers/v1Refusal");
 const transport = await createAppTransport();
 transport.onCall((call) => {
   if (call.path === "createUpload") {
@@ -27,7 +27,7 @@ transport.onCall((call) => {
     });
   }
   return Promise.reject(
-    new AppError({
+    refused({
       code: finalizeResult.errorCode as string,
       message: finalizeResult.error as string,
     })

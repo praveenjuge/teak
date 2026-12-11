@@ -1,6 +1,7 @@
 import { type SkipToken, skipToken } from "@tanstack/react-query";
 import type { V1Result } from "@teak/api/operations";
-import { v1ErrorData, v1Pages, v1Query, v1QueryOrNull } from "../appQueries";
+import { v1Pages, v1Query, v1QueryOrNull } from "../appQueries";
+import type { V1Refusal } from "../v1Errors";
 
 /** How many connected apps a page of Settings shows. */
 export const CONNECTIONS_PAGE_SIZE = 25;
@@ -9,9 +10,8 @@ export const CONNECTIONS_PAGE_SIZE = 25;
 export type Me = V1Result<"getMe">["data"];
 
 // A signed-in person whose account isn't made yet: the app bootstraps it.
-const noAccountYet = (error: unknown) =>
-  v1ErrorData(error)?.code === "ACCOUNT_UNAVAILABLE" &&
-  v1ErrorData(error)?.reason === "missing_mapping";
+const noAccountYet = ({ code, details }: V1Refusal) =>
+  code === "ACCOUNT_UNAVAILABLE" && details.reason === "missing_mapping";
 
 const selectMe = (answer: V1Result<"getMe"> | null): Me | null =>
   answer?.data ?? null;
@@ -41,7 +41,7 @@ export const accountQueries = {
     v1QueryOrNull(
       "getEmailSaving",
       input === skipToken ? skipToken : {},
-      (error) => v1ErrorData(error)?.code === "NOT_FOUND"
+      ({ code }) => code === "NOT_FOUND"
     ),
   /** The apps connected to Teak, a page at a time. */
   connections: (query: { retryKey?: string } = {}) =>

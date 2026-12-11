@@ -17,6 +17,7 @@ import { useUpgradeAction } from "@/hooks/useUpgradeAction";
 import { v1Mutation } from "@/lib/appQueries";
 import { NEW_NOTE_COMPOSER_ATTRIBUTE } from "@/lib/keyboardShortcuts";
 import { cn } from "@/lib/utils";
+import { isRefusedWith } from "@/lib/v1Errors";
 import { useCanCreateCard } from "../../hooks/useCanCreateCard";
 import { useCardLinkEditor } from "../../hooks/useCardLinkEditor";
 import { useWarnBeforeUnload } from "../../hooks/useWarnBeforeUnload";
@@ -36,13 +37,8 @@ import { useFocusMode } from "../text-editor/useFocusMode";
 import { useComposer } from "./ComposerProvider";
 import { useSaveNote } from "./useSaveNote";
 
-function isPasteActiveError(err: unknown): boolean {
-  return (
-    typeof err === "object" &&
-    err !== null &&
-    (err as { data?: { code?: unknown } }).data?.code === LINK_PASTE_ACTIVE_CODE
-  );
-}
+const isPasteActiveError = (err: unknown): boolean =>
+  isRefusedWith(err, LINK_PASTE_ACTIVE_CODE);
 
 export interface AddCardFormProps {
   /** Focus on mount; the composer also takes a pending new-note request. */

@@ -5,7 +5,7 @@ import {
   QueryClient,
   type QueryKey,
 } from "@tanstack/react-query";
-import { AppError } from "@teak/shared/appError";
+import { refusalOf } from "./v1Errors";
 import { holdsWorkInProgress, refreshWhenWorkSettles } from "./workInProgress";
 
 /**
@@ -66,7 +66,7 @@ const pollWhileWorking = (query: Query) =>
     : false;
 
 const shouldRetry = (failures: number, error: unknown) =>
-  !(error instanceof AppError) && failures < 2;
+  refusalOf(error) === undefined && failures < 2;
 
 const refreshAfter = (
   client: QueryClient,

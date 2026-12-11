@@ -10,10 +10,11 @@ import {
   skipToken,
 } from "@tanstack/react-query";
 import type { V1Input, V1QueryParams, V1Result } from "@teak/api/operations";
-import { AppError } from "@teak/shared/appError";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import { Schema } from "effect";
 import { callV1 } from "./appApi";
 import { APP_QUERY_ROOT, type Invalidates, writeState } from "./appQueryClient";
+import { refusalOf, type V1Refusal } from "./v1Errors";
 
 /**
  * Query and mutation options over the public API (`lib/appApi.ts`), for
@@ -48,13 +49,7 @@ export const inputOf = (queryKey: QueryKey): Record<string, unknown> =>
 /** A `/v1` refusal's body (`code`, `message` and the rest), or null. */
 export const v1ErrorData = (
   error: unknown
-): Readonly<Record<string, unknown>> | null =>
-  error instanceof AppError &&
-  typeof error.data === "object" &&
-  error.data !== null &&
-  !Array.isArray(error.data)
-    ? error.data
-    : null;
+): Readonly<Record<string, unknown>> | null => refusalOf(error)?.data ?? null;
 
 /** A `/v1` list's input for one page: `limit`, and `cursor` after the first. */
 export const v1PageInput = <Input extends { query?: object }>(
@@ -120,9 +115,12 @@ const SKIPPED = "skipped";
 export const WRITE_TIMEOUT_MS = 30_000;
 
 /** A write that took longer than `WRITE_TIMEOUT_MS`. */
-export class WriteTimeoutError extends Error {
-  constructor(name: string) {
-    super(`${name} took too long to answer`);
+export class V1WriteTimedOut extends Schema.TaggedError<V1WriteTimedOut>()(
+  "V1WriteTimedOut",
+  { operationId: Schema.String }
+) {
+  override get message() {
+    return `${this.operationId} took too long to answer`;
   }
 }
 
@@ -169,7 +167,7 @@ export type V1KeyInput<Id extends PublicApiOperationId> = V1Input<Id> & {
 const v1Read = <Id extends PublicApiOperationId, Result>(
   operationId: Id,
   input: V1KeyInput<Id> | SkipToken,
-  accepts: (error: unknown) => boolean
+  accepts: (refusal: V1Refusal) => boolean
 ) =>
   queryOptions({
     queryKey: queryKeyOf(operationId, input === skipToken ? SKIPPED : input),
@@ -179,7 +177,8 @@ const v1Read = <Id extends PublicApiOperationId, Result>(
         : ({ client, queryKey }) =>
             readKey(client, queryKey, undefined, () =>
               fetchKey(queryKey).catch((error: unknown) => {
-                if (accepts(error)) {
+                const refusal = refusalOf(error);
+                if (refusal && accepts(refusal)) {
                   return null;
                 }
                 throw error;
@@ -194,13 +193,13 @@ export const v1Query = <Id extends PublicApiOperationId>(
 ) => v1Read<Id, V1Result<Id>>(operationId, input, () => false);
 
 /**
- * `v1Query` that answers `null` instead of failing on the errors `accepts`
+ * `v1Query` that answers `null` instead of failing on the refusals `accepts`
  * takes, such as a signed-in person with no account yet.
  */
 export const v1QueryOrNull = <Id extends PublicApiOperationId>(
   operationId: Id,
   input: V1KeyInput<Id> | SkipToken,
-  accepts: (error: unknown) => boolean
+  accepts: (refusal: V1Refusal) => boolean
 ) => v1Read<Id, V1Result<Id> | null>(operationId, input, accepts);
 
 /** A `/v1` list answered a page at a time: `items` and `pageInfo`. */
@@ -263,7 +262,7 @@ export const sendV1Write = async <Id extends PublicApiOperationId>(
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "TimeoutError") {
-      throw new WriteTimeoutError(operationId);
+      throw new V1WriteTimedOut({ operationId });
     }
     throw error;
   }

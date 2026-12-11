@@ -1,8 +1,9 @@
 import { type SkipToken, skipToken } from "@tanstack/react-query";
 import type { V1Result } from "@teak/api/operations";
-import { v1ErrorData, v1Query, v1QueryOrNull } from "../appQueries";
+import { v1Query, v1QueryOrNull } from "../appQueries";
+import type { V1Refusal } from "../v1Errors";
 
-const notFound = (error: unknown) => v1ErrorData(error)?.code === "NOT_FOUND";
+const notFound = ({ code }: V1Refusal) => code === "NOT_FOUND";
 
 /** Every folder from `GET /v1/folders`'s answer, for `select`. */
 export const selectFolders = (answer: V1Result<"listFolders">) => answer.items;

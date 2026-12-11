@@ -6,32 +6,25 @@ import {
 } from "@tanstack/react-query";
 import type { V1Result } from "@teak/api/operations";
 import { SEARCH_DEFAULT_CARD_LIMIT } from "@teak/shared";
-import {
-  inputOf,
-  v1ErrorData,
-  v1Pages,
-  v1Query,
-  v1QueryOrNull,
-} from "../appQueries";
+import { inputOf, v1Pages, v1Query, v1QueryOrNull } from "../appQueries";
 import type { ClientCard } from "../cardTypes";
 import {
   type LibraryArgs,
   type LibraryQuery,
   libraryInput,
 } from "../librarySearch";
+import type { V1Refusal } from "../v1Errors";
 
 /** How many cards a page of the library holds. */
 export const LIBRARY_PAGE_SIZE = SEARCH_DEFAULT_CARD_LIMIT;
 
 const selectHighlights = (answer: V1Result<"listHighlights">) => answer.items;
 
-const notFound = (error: unknown) => v1ErrorData(error)?.code === "NOT_FOUND";
+const notFound = ({ code }: V1Refusal) => code === "NOT_FOUND";
 
 /** A card ID from a link or a stale list: one that names no card finds none. */
-const noSuchCard = (error: unknown) => {
-  const code = v1ErrorData(error)?.code;
-  return code === "NOT_FOUND" || code === "INVALID_INPUT";
-};
+const noSuchCard = ({ code }: V1Refusal) =>
+  code === "NOT_FOUND" || code === "INVALID_INPUT";
 
 /** A new vault still being set up, or null once it's ready. */
 const selectVaultSetup = ({ startedAt, status }: V1Result<"getVaultSetup">) =>

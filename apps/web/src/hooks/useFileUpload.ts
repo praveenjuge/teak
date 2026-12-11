@@ -1,7 +1,8 @@
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { useMemo } from "react";
-import { v1ErrorData, v1Mutation } from "@/lib/appQueries";
+import { v1Mutation } from "@/lib/appQueries";
+import { refusalOf } from "@/lib/v1Errors";
 import {
   type FinalizeUploadedCardArgs,
   type UnifiedFileUploadConfig,
@@ -11,14 +12,14 @@ import {
 
 /** A refused `/v1` call as the upload steps report it. */
 const refusal = (error: unknown) => {
-  const data = v1ErrorData(error);
-  if (!data) {
+  const refused = refusalOf(error);
+  if (!refused) {
     throw error;
   }
   return {
     success: false as const,
-    error: typeof data.message === "string" ? data.message : undefined,
-    errorCode: typeof data.code === "string" ? data.code : undefined,
+    error: refused.message,
+    errorCode: refused.code,
   };
 };
 

@@ -7,8 +7,8 @@ import {
   test,
 } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { AppError } from "@teak/shared/appError";
 import type { Root } from "react-dom/client";
+import { refused } from "@/__tests__/helpers/v1Refusal";
 import type { TagOperationView } from "../../lib/tags";
 
 GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -120,7 +120,7 @@ test("Retry on a rename that got part way merges the rest into the new name", as
   transport.seed("getLatestTagOperation", { operation: operation() });
   transport.seed("getTagOperation", operation({ status: "failed" }));
   startMutation.mockImplementationOnce(() => {
-    throw new AppError({ code: "TAG_EXISTS", message: "exists" });
+    throw refused({ code: "TAG_EXISTS", message: "exists" });
   });
   startMutation.mockImplementationOnce(async () =>
     operation({ id: "op2", kind: "merge" })
