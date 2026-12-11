@@ -73,6 +73,17 @@ export const setAppApiTokenSource = (source: TokenSource | null) => {
   }
 };
 
+/**
+ * The signed-in person's access token, or null when signed out: the live
+ * library socket (`lib/liveLibrary.ts`) offers it on each connection.
+ */
+export const appAccessToken: Effect.Effect<string | null> = Effect.promise(
+  async () => {
+    const source = tokenSource ?? (await firstTokenSource);
+    return await source({ forceRefresh: false });
+  }
+);
+
 let onSessionRejected: () => void = () => undefined;
 
 /**

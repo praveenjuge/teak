@@ -31,6 +31,18 @@ const invalidatesOf = (meta: unknown): Invalidates =>
 /** How often a query showing work still running reads again. */
 export const PROCESSING_POLL_MS = 2500;
 
+/** How often running work reads again while live updates are on. */
+export const LIVE_POLL_MS = 15_000;
+
+// Whether the live library socket is up (`lib/liveLibrary.ts`): the vault
+// then tells the app what changed, so polling slows down.
+let liveLibrary = false;
+
+/** Set by the live library as its socket comes up and goes away. */
+export const setLiveLibrary = (up: boolean) => {
+  liveLibrary = up;
+};
+
 /** How long after a write every query on screen keeps reading again. */
 export const AFTER_WRITE_POLL_MS = 20_000;
 
@@ -49,11 +61,17 @@ export const writeState = () => ({ epoch: writeEpoch, running: writesRunning });
  * up without a reload: a query reads again every few seconds while its answer
  * shows work running, and every query does for a while after any write.
  */
-const pollWhileWorking = (query: Query) =>
-  Date.now() - writeEndedAt < AFTER_WRITE_POLL_MS ||
-  holdsWorkInProgress(query.state.data)
+const pollWhileWorking = (query: Query) => {
+  if (liveLibrary) {
+    // The vault says when work finishes; a slow poll only covers a socket
+    // that dropped without the app noticing yet.
+    return holdsWorkInProgress(query.state.data) ? LIVE_POLL_MS : false;
+  }
+  return Date.now() - writeEndedAt < AFTER_WRITE_POLL_MS ||
+    holdsWorkInProgress(query.state.data)
     ? PROCESSING_POLL_MS
     : false;
+};
 
 const shouldRetry = (failures: number, error: unknown) =>
   refusalOf(error) === undefined && failures <= 2;

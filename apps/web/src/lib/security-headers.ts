@@ -21,7 +21,12 @@ export const buildContentSecurityPolicy = (
   // The browser reaches the backend only through the app API.
   const filesHosts = filesOrigins(environment);
   const apiBase = appApiBase(environment);
-  const apiOrigins = apiBase ? [new URL(apiBase).origin] : [];
+  const apiOrigin = apiBase ? new URL(apiBase).origin : null;
+  // The live library socket (`lib/liveLibrary.ts`) is on the same origin,
+  // over ws(s):.
+  const apiOrigins = apiOrigin
+    ? [apiOrigin, apiOrigin.replace(/^http/u, "ws")]
+    : [];
   return [
     "default-src 'self'",
     "base-uri 'self'",

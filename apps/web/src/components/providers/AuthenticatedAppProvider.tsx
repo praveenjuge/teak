@@ -6,6 +6,7 @@ import { WebMcpTools } from "../app-shell/WebMcpTools";
 import { AccountLocaleSync } from "./AccountLocaleSync";
 import AppDataProvider from "./AppDataProvider";
 import { AuthUnavailable } from "./AuthUnavailable";
+import { LiveLibrary } from "./LiveLibrary";
 import { LocaleProvider } from "./LocaleProvider";
 import { WorkosAuthBoundary } from "./WorkosAuthBoundary";
 
@@ -34,6 +35,7 @@ export default function AuthenticatedAppProvider({
       >
         <WorkosAuthBoundary loading={loadingFrame}>
           <AccountLocaleSync />
+          <LiveLibrary />
           <WebMcpTools />
           <GlobalFileDropProvider>{children}</GlobalFileDropProvider>
         </WorkosAuthBoundary>

@@ -23,6 +23,7 @@ User docs: [Features → Smart search](../../../../apps/docs/content/docs/featur
 - `find-palette`: "Search all for “…”" from two characters; localized list name.
 - `find-empty`: empty states, "Did you mean …?", a "Remove …" per filter.
 - `find-save-note`: "Save as a note" for a words-only miss in Everything.
+- `find-live`: with the library open, a card saved elsewhere (API, MCP, another tab) shows within a second, without a reload; the page holds one WebSocket to `/api/app/live` whose first frame is a `resync`, and while it's up a processing card re-reads about every 15 s, not every 2.5 s.
 - `find-search-everything`: "Search everything" for a miss in other views.
 
 **Reach it:**

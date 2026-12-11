@@ -84,7 +84,7 @@ describe("web security headers", () => {
     );
   });
 
-  test("lets the page call the app API at the edge proxy's origin", () => {
+  test("lets the page call the app API and its live socket at the edge proxy's origin", () => {
     const previous = process.env.VITE_PUBLIC_API_URL;
     process.env.VITE_PUBLIC_API_URL = "https://teakvault.com/api";
     try {
@@ -93,6 +93,8 @@ describe("web security headers", () => {
         .find((directive) => directive.startsWith("connect-src "))
         ?.split(" ");
       expect(connect).toContain("https://teakvault.com");
+      // The live library socket, on that origin only.
+      expect(connect).toContain("wss://teakvault.com");
     } finally {
       if (previous === undefined) {
         delete process.env.VITE_PUBLIC_API_URL;
@@ -256,15 +258,16 @@ describe("configured local backend security policy", () => {
       ].map((url) => ({ environment, url }))
     )
   )(
-    "allows configured loopback HTTP, and no socket, in $environment: $url",
+    "allows configured loopback HTTP and its live socket, in $environment: $url",
     ({ environment, url }) => {
       const policy = policyFor(environment, url, "http://127.0.0.1:8789");
       const connect = policy
         .split("; ")
         .find((d) => d.startsWith("connect-src "))!;
       expect(connect.split(" ")).toContain(url);
-      // The browser talks to the backend over the app API only.
-      expect(connect.split(" ")).not.toContain(url.replace("http:", "ws:"));
+      // The app API's own live library socket, and no other.
+      expect(connect.split(" ")).toContain(url.replace("http:", "ws:"));
+      expect(connect.split(" ")).not.toContain("ws:");
       for (const directive of [
         "img-src",
         "media-src",
