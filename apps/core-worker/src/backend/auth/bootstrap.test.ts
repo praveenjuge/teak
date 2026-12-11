@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/d1";
+import { Effect } from "effect";
 import { setUpNewAccount } from "../account/signup";
 import * as globalSchema from "../global/schema";
 import { USER_ID } from "../test/authKit";
@@ -36,14 +37,16 @@ const bootstrap = (
   token: Record<string, unknown> | null,
   { signupsPaused = false, signup = {} } = {}
 ) =>
-  bootstrapUser(db(), token, signup, {
-    now: Date.now(),
-    signupsPaused,
-    setUpNewAccount: (account) => {
-      created.push(account);
-      return Promise.resolve();
-    },
-  });
+  Effect.runPromise(
+    bootstrapUser(db(), token, signup, {
+      now: Date.now(),
+      signupsPaused,
+      setUpNewAccount: (account) =>
+        Effect.sync(() => {
+          created.push(account);
+        }),
+    })
+  );
 
 describe("bootstrapUser", () => {
   test("makes a new owner and sets up its vault once", async () => {

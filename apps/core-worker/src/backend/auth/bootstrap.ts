@@ -9,15 +9,18 @@ import {
   workosDisplayName,
 } from "@teak/shared/workosIds";
 import { desc, eq } from "drizzle-orm";
-import { Schema } from "effect";
+import { Data, Effect, Schema } from "effect";
 import type { JWTPayload } from "jose";
-import { globalDb, runThrowingCause, Vaults } from "../../services";
+import { type GlobalDatabaseFailed, globalDb, Vaults } from "../../services";
 import { readSetting, settings } from "../../services/config";
+import { onGlobal } from "../../services/globalDatabase";
+import { runRejectingAsThrown } from "../background/causeMessage";
 import type { Env } from "../env";
 import { users } from "../global/schema";
 import {
   appAnswer,
-  appFailure,
+  appFailureAnswer,
+  appOutcome,
   parseAppArgs,
   type ReadResponse,
 } from "../reads/appApi";
@@ -64,28 +67,38 @@ const hasControls = (value: string) =>
 const validId = (id: string) =>
   id.length > 0 && id.length <= 256 && !/\s/.test(id) && !hasControls(id);
 
+/** Sign-in's WorkOS user or profile can't be linked to an owner. */
+export class WorkosLinkRefused extends Data.TaggedError("WorkosLinkRefused")<{
+  readonly message: string;
+}> {}
+
 /** `emailHeldByLiveOwner`: a deleted account doesn't keep its address. */
-const emailHeldByLiveOwner = async (db: GlobalDb, email: string) => {
-  const holders = await db
-    .select()
-    .from(users)
-    .where(eq(users.email, email))
-    .orderBy(desc(users.creationTime))
-    .limit(EMAIL_HOLDER_ROWS);
+const emailHeldByLiveOwner = Effect.fnUntraced(function* (
+  db: GlobalDb,
+  email: string
+) {
+  const holders = yield* onGlobal(db, (global) =>
+    global
+      .select()
+      .from(users)
+      .where(eq(users.email, email))
+      .orderBy(desc(users.creationTime))
+      .limit(EMAIL_HOLDER_ROWS)
+  );
   return holders.some(
     (holder) => holder.deletedAt === null && holder.workosDeletedAt === null
   );
-};
+});
 
 type UserRow = typeof users.$inferSelect;
 
 /** `syncOwnerFromClaims`: the signed claims are the newest profile. */
-const syncOwner = async (
+const syncOwner = Effect.fnUntraced(function* (
   db: GlobalDb,
   owner: UserRow,
   email: string,
   name: string | undefined
-) => {
+) {
   if (
     owner.deletedAt !== null ||
     owner.workosDeletedAt !== null ||
@@ -103,20 +116,26 @@ const syncOwner = async (
   if (
     owner.email !== email &&
     isStorableEmail(email) &&
-    !(await emailHeldByLiveOwner(db, email))
+    !(yield* emailHeldByLiveOwner(db, email))
   ) {
     patch.email = email;
   }
   if (Object.keys(patch).length) {
-    await db.update(users).set(patch).where(eq(users.id, owner.id));
+    yield* onGlobal(db, (global) =>
+      global.update(users).set(patch).where(eq(users.id, owner.id))
+    );
   }
-};
+});
+
+type Linked =
+  | { status: "linked"; created: boolean; teakUserId: string }
+  | { status: "quarantined"; reason: "workos_deleted_user" | "signups_frozen" };
 
 /**
  * `linkWorkosUser`: the owner for this WorkOS user, made when there is none.
  * A new account is answered with `created`, for its vault to be set up.
  */
-const linkWorkosUser = async (
+const linkWorkosUser = Effect.fn("bootstrap.linkWorkosUser")(function* (
   db: GlobalDb,
   args: {
     email: string;
@@ -125,74 +144,86 @@ const linkWorkosUser = async (
     signupsPaused: boolean;
     workosUserId: string;
   }
-): Promise<
-  | { status: "linked"; created: boolean; teakUserId: string }
-  | { status: "quarantined"; reason: "workos_deleted_user" | "signups_frozen" }
-> => {
+): Effect.fn.Return<Linked, GlobalDatabaseFailed | WorkosLinkRefused> {
   const email = normalizeIdentityEmail(args.email);
   if (
     !(validId(args.workosUserId) && email) ||
     email.length > 320 ||
     hasControls(email)
   ) {
-    throw new Error("Invalid WorkOS linking input");
+    return yield* new WorkosLinkRefused({
+      message: "Invalid WorkOS linking input",
+    });
   }
-  const [linked] = await db
-    .select()
-    .from(users)
-    .where(eq(users.workosUserId, args.workosUserId))
-    .limit(1);
+  const [linked] = yield* onGlobal(db, (global) =>
+    global
+      .select()
+      .from(users)
+      .where(eq(users.workosUserId, args.workosUserId))
+      .limit(1)
+  );
   if (linked && linked.workosDeletedAt !== null) {
     return { status: "quarantined", reason: "workos_deleted_user" };
   }
   if (linked) {
-    await syncOwner(db, linked, email, args.name);
+    yield* syncOwner(db, linked, email, args.name);
     return { status: "linked", created: false, teakUserId: linked.teakUserId };
   }
   if (args.signupsPaused) {
     return { status: "quarantined", reason: "signups_frozen" };
   }
   if (!(WORKOS_USER_ID.test(args.workosUserId) && isStorableEmail(email))) {
-    throw new Error("Invalid WorkOS creation input");
+    return yield* new WorkosLinkRefused({
+      message: "Invalid WorkOS creation input",
+    });
   }
   const id = newDocumentId();
   const teakUserId = `teak_${id}`;
-  const [collision] = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(eq(users.teakUserId, teakUserId))
-    .limit(1);
+  const [collision] = yield* onGlobal(db, (global) =>
+    global
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.teakUserId, teakUserId))
+      .limit(1)
+  );
   if (collision) {
-    throw new Error("Permanent Teak owner collision");
+    return yield* new WorkosLinkRefused({
+      message: "Permanent Teak owner collision",
+    });
   }
-  await db.insert(users).values({
-    id,
-    creationTime: args.now,
-    teakUserId,
-    identityOrigin: "workos",
-    email,
-    emailVerified: true,
-    workosUserId: args.workosUserId,
-    ...(args.name ? { name: args.name } : {}),
-  });
+  yield* onGlobal(db, (global) =>
+    global.insert(users).values({
+      id,
+      creationTime: args.now,
+      teakUserId,
+      identityOrigin: "workos",
+      email,
+      emailVerified: true,
+      workosUserId: args.workosUserId,
+      ...(args.name ? { name: args.name } : {}),
+    })
+  );
   return { status: "linked", created: true, teakUserId };
-};
+});
 
 /**
  * `bootstrap`: links or makes the signed-in owner and answers whether the
  * session may use it. `claims` are the verified session token's, or null
  * for a token that doesn't verify.
  */
-export const bootstrapUser = async (
+export const bootstrapUser = Effect.fn("bootstrap.user")(function* <E>(
   db: GlobalDb,
   claims: JWTPayload | null,
   signup: SignupContext,
   options: {
     now: number;
-    setUpNewAccount: (account: NewAccount) => Promise<void>;
+    setUpNewAccount: (account: NewAccount) => Effect.Effect<void, E>;
     signupsPaused: boolean;
   }
-): Promise<BootstrapResult> => {
+): Effect.fn.Return<
+  BootstrapResult,
+  E | GlobalDatabaseFailed | WorkosLinkRefused
+> {
   if (!(claims && typeof claims.sub === "string")) {
     return { status: "quarantined", reason: "invalid_session" };
   }
@@ -210,8 +241,9 @@ export const bootstrapUser = async (
     claims.first_name,
     claims.last_name
   );
-  const linked = await linkWorkosUser(db, {
-    workosUserId: claims.sub,
+  const workosUserId = claims.sub;
+  const linked = yield* linkWorkosUser(db, {
+    workosUserId,
     email,
     ...(name ? { name } : {}),
     now: options.now,
@@ -224,18 +256,20 @@ export const bootstrapUser = async (
   }
   if (linked.created) {
     const method = signupMethodFromWorkos(signup.authMethod);
-    await options.setUpNewAccount({
+    yield* options.setUpNewAccount({
       teakUserId: linked.teakUserId,
       email,
       ...(method ? { method } : {}),
       ...(signup.platform ? { platform: signup.platform } : {}),
     });
   }
-  const owner = await resolveSessionOwner(db, claims.sub, true);
+  const owner = yield* onGlobal(db, (global) =>
+    resolveSessionOwner(global, workosUserId, true)
+  );
   return owner.status === "ok"
     ? { status: "ok", teakUserId: owner.teakUserId }
     : { status: "quarantined", reason: owner.reason };
-};
+});
 
 const BOOTSTRAP_ARGS = {
   "workosBootstrap:ensureUserWithSignup": signupArgs,
@@ -247,39 +281,52 @@ export const isBootstrapFunction = (name: string): name is BootstrapFunction =>
   Object.hasOwn(BOOTSTRAP_ARGS, name);
 
 /** Links or makes the session's Teak account (`bootstrapUser`). */
-export const runBootstrap = async (
+export const bootstrap = (
+  env: Env,
+  claims: JWTPayload | null,
+  args: SignupContext
+) =>
+  bootstrapUser(globalDb(env), claims, args, {
+    now: Date.now(),
+    signupsPaused: readSetting(env, settings.signupsPaused),
+    setUpNewAccount: (account) =>
+      Vaults.use((vaults) =>
+        vaults.call(account.teakUserId, (vault) =>
+          vault.setUpNewAccount(account)
+        )
+      ).pipe(Effect.provide(Vaults.layer(env.USER_VAULT))),
+  });
+
+/** `bootstrap` as a Promise that rejects as D1 or the vault threw. */
+export const runBootstrap = (
   env: Env,
   claims: JWTPayload | null,
   args: SignupContext
 ): Promise<BootstrapResult> =>
-  await bootstrapUser(globalDb(env), claims, args, {
-    now: Date.now(),
-    signupsPaused: readSetting(env, settings.signupsPaused),
-    setUpNewAccount: (account) =>
-      runThrowingCause(
-        Vaults.layer(env.USER_VAULT),
-        Vaults.use((vaults) =>
-          vaults.call(account.teakUserId, (vault) =>
-            vault.setUpNewAccount(account)
-          )
-        )
-      ),
-  });
+  runRejectingAsThrown(bootstrap(env, claims, args));
 
 /** Answers `ensureUserWithSignup` as the app API does. */
-export const serveBootstrap = async (
+export const bootstrapAnswer = (
   env: Env,
   name: BootstrapFunction,
   claims: JWTPayload | null,
   body: string
-): Promise<ReadResponse> => {
+): Effect.Effect<ReadResponse> => {
   const parsed = parseAppArgs(BOOTSTRAP_ARGS[name], body);
   if ("answer" in parsed) {
-    return parsed.answer;
+    return Effect.succeed(parsed.answer);
   }
-  try {
-    return appAnswer(200, await runBootstrap(env, claims, parsed.args));
-  } catch (error) {
-    return appFailure(error, "write");
-  }
+  return appOutcome(() => bootstrap(env, claims, parsed.args)).pipe(
+    Effect.map((result) => appAnswer(200, result)),
+    Effect.catch((error) => appFailureAnswer(error, "write"))
+  );
 };
+
+/** `bootstrapAnswer` as a Promise, for the app API route. */
+export const serveBootstrap = (
+  env: Env,
+  name: BootstrapFunction,
+  claims: JWTPayload | null,
+  body: string
+): Promise<ReadResponse> =>
+  Effect.runPromise(bootstrapAnswer(env, name, claims, body));
