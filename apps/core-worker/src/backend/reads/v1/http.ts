@@ -155,6 +155,7 @@ export const CONTRACT_DECODES: ReadonlySet<PublicApiOperationId> = new Set([
   "bulkCards",
   "createApiKey",
   "createCheckout",
+  "createCard",
   "createFolder",
   "createHighlight",
   "createImport",

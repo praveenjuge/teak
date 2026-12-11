@@ -530,15 +530,65 @@ const colorList = (name: string, description: string) => {
   );
 };
 
+/**
+ * A card type as `createCard` reads it: trimmed, blank as none, else one of
+ * `PUBLIC_API_CARD_TYPES`. Clients and the docs see the list.
+ */
+const cardTypeText = Schema.String.check(
+  Schema.makeFilter(
+    (type) => {
+      const trimmed = type.trim();
+      return !trimmed ||
+        (PUBLIC_API_CARD_TYPES as readonly string[]).includes(trimmed)
+        ? undefined
+        : `\`cardType\` must be one of: ${PUBLIC_API_CARD_TYPES.join(", ")}`;
+    },
+    { toJsonSchema: () => ({ enum: [...PUBLIC_API_CARD_TYPES] }) }
+  )
+) as unknown as Schema.Literals<typeof PUBLIC_API_CARD_TYPES>;
+
+const FileFacts = strictStruct({
+  duration: Schema.optionalKey(
+    Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0))
+  ),
+  height: Schema.optionalKey(
+    Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0))
+  ),
+  recordingTimestamp: Schema.optionalKey(
+    Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0))
+  ),
+  width: Schema.optionalKey(
+    Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0))
+  ),
+}).annotate({
+  description:
+    "What the uploader measured in the file, kept on an uploaded-file card: a video's or image's `width` and `height` in pixels, a recording's `duration` in seconds and when it was recorded (`recordingTimestamp`, Unix ms). Teak reads an image's own size and keeps that instead. Only with `fileKey`.",
+});
+
+/**
+ * `fileFacts`, documented and typed as `FileFacts` but judged by the vault,
+ * which reads them only with a `fileKey`.
+ */
+const fileFactsAnything = Schema.Any.check(
+  Schema.makeFilter(() => undefined, {
+    toJsonSchema: () => ({
+      ...Schema.toJsonSchemaDocument(FileFacts).schema,
+      additionalProperties: false,
+    }),
+  })
+) as unknown as typeof FileFacts;
+
 export const CreateCardRequest = Schema.Struct({
   cardType: Schema.optionalKey(
-    Schema.Literals(PUBLIC_API_CARD_TYPES).annotate({
+    cardTypeText.annotate({
+      refusal: "`cardType` must be a string",
       description:
         "Optional explicit card type. Text content is stored as raw Markdown without normalization. When omitted, Teak keeps automatic URL, quote, and palette classification. Uploaded file types are inferred from fileName and mimeType. image, video, audio, and document need an uploaded file (fileKey); palette needs at least one readable color in content, notes, or tags.",
     })
   ),
   content: Schema.optionalKey(
     Schema.String.annotate({
+      refusal: "`content` must be a string",
       description:
         "Card content. For text cards this is canonical raw Markdown, preserved exactly, with a maximum of 512 KiB measured in UTF-8 bytes.",
       examples: ["  # Draft\r\n\r\n- [ ] Keep spacing  \n"],
@@ -546,67 +596,73 @@ export const CreateCardRequest = Schema.Struct({
   ),
   fileEtag: Schema.optionalKey(
     Schema.String.annotate({
+      refusal: "`fileEtag` must be a string",
       description:
         "ETag returned by the completed upload PUT. Include it when creating an uploaded-file card so Teak can verify the exact stored object.",
       examples: ['"d41d8cd98f00b204e9800998ecf8427e"'],
     })
   ),
-  fileFacts: Schema.optionalKey(
-    strictStruct({
-      duration: Schema.optionalKey(
-        Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0))
-      ),
-      height: Schema.optionalKey(
-        Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0))
-      ),
-      recordingTimestamp: Schema.optionalKey(
-        Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0))
-      ),
-      width: Schema.optionalKey(
-        Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0))
-      ),
-    }).annotate({
-      description:
-        "What the uploader measured in the file, kept on an uploaded-file card: a video's or image's `width` and `height` in pixels, a recording's `duration` in seconds and when it was recorded (`recordingTimestamp`, Unix ms). Teak reads an image's own size and keeps that instead. Only with `fileKey`.",
-    })
+  fileFacts: Schema.optionalKey(fileFactsAnything),
+  fileKey: Schema.optionalKey(
+    Schema.String.annotate({ refusal: "`fileKey` must be a string" })
   ),
-  fileKey: Schema.optionalKey(Schema.String),
-  fileName: Schema.optionalKey(Schema.String),
-  fileSize: Schema.optionalKey(Schema.Finite),
-  mimeType: Schema.optionalKey(Schema.String),
-  notes: Schema.optionalKey(text()),
+  fileName: Schema.optionalKey(
+    Schema.String.annotate({ refusal: "`fileName` must be a string" })
+  ),
+  fileSize: Schema.optionalKey(
+    Schema.Finite.annotate({ refusal: "`fileSize` must be a number" })
+  ),
+  mimeType: Schema.optionalKey(
+    Schema.String.annotate({ refusal: "`mimeType` must be a string" })
+  ),
+  notes: Schema.optionalKey(
+    text().annotate({ refusal: "`notes` must be a string or null" })
+  ),
   pageSnapshotKey: Schema.optionalKey(
     Schema.String.annotate({
+      refusal: "`pageSnapshotKey` must be a string",
       description:
         "From POST /v1/page-snapshots/upload: the page as the browser showed it, gzipped, which becomes the link's saved copy instead of the page Teak fetches. Only for links; a key that isn't one of your snapshot uploads is ignored, and the card is still saved. Not allowed with `fileKey`.",
     })
   ),
   source: Schema.optionalKey(
     Schema.String.annotate({
+      refusal: "`source` must be a string",
       description:
         "A free label for what saved the card, kept in its metadata. To record the page a card came from, use `sourceUrl`.",
     })
   ),
   sourceTitle: Schema.optionalKey(
     Schema.String.annotate({
+      refusal: "`sourceTitle` must be a string",
       description: `The title of the page in \`sourceUrl\`. Trimmed, and cut to ${MAX_SOURCE_TITLE_LENGTH} characters. Needs \`sourceUrl\`.`,
     })
   ),
   sourceUrl: Schema.optionalKey(
     Schema.String.annotate({
+      refusal: "`sourceUrl` must be a string",
       description: `The page the card was saved from, such as the page a quote was selected on: an http or https URL of at most ${MAX_SOURCE_URL_LENGTH} characters. Unlike \`url\`, it never makes the card a link, and it isn't part of the duplicate check. Not allowed with \`fileKey\`.`,
       examples: ["https://example.com/essay"],
     })
   ),
-  tags: Schema.optionalKey(tagList()),
+  tags: Schema.optionalKey(
+    tagList().annotate({ refusal: "`tags` must be an array of strings" })
+  ),
   trashedDuplicate: Schema.optionalKey(
     Schema.Literals(["report", "restore"]).annotate({
+      refusal: "`trashedDuplicate` must be `report` or `restore`",
       description:
         "For a link whose card is in Trash: `report` saves nothing and answers `status: inTrash` with that card's `cardId`; `restore` brings that card back to the top, answering `wasTrashed: true`. Left out, the link is saved as a new card. Not allowed with `fileKey`.",
     })
   ),
-  url: Schema.optionalKey(Schema.String),
-}).annotate({ identifier: "CreateCardRequest" });
+  url: Schema.optionalKey(
+    Schema.String.annotate({ refusal: "`url` must be a string" })
+  ),
+}).annotate({
+  identifier: "CreateCardRequest",
+  refusal: "Body must be a JSON object",
+  unknownKey: "Unknown field `{key}`",
+});
 
 export const CreateCardResponse = Schema.Struct({
   appUrl: Url,

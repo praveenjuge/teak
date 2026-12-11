@@ -1,17 +1,16 @@
 import { decodeRequest } from "@teak/api/issues";
-import { UpdateCardRequest } from "@teak/api/schemas/cards";
+import { CreateCardRequest, UpdateCardRequest } from "@teak/api/schemas/cards";
 import {
   explainInvalidCardSource,
   normalizeCardSource,
 } from "@teak/shared/cardSource";
 import { parseCardTitle } from "@teak/shared/cardTitle";
-import { type CardType, isCardType } from "@teak/shared/constants";
+import type { CardType } from "@teak/shared/constants";
 import {
   MARKDOWN_CONTENT_MAX_BYTES,
   MARKDOWN_CONTENT_TOO_LARGE_MESSAGE,
   markdownContentByteLength,
 } from "@teak/shared/markdown";
-import { PUBLIC_API_CARD_TYPES } from "@teak/shared/publicApiContract";
 import {
   CARD_TAG_ERROR_MESSAGES,
   MAX_TAG_NAME_LENGTH,
@@ -170,65 +169,16 @@ export type CreateCardPayload =
 
 type Parsed<T> = { code?: "CONTENT_TOO_LARGE"; error: string } | { payload: T };
 
-const CREATE_KEYS = new Set([
-  "cardType",
-  "content",
-  "fileEtag",
-  "fileFacts",
-  "fileKey",
-  "fileName",
-  "fileSize",
-  "mimeType",
-  "notes",
-  "pageSnapshotKey",
-  "source",
-  "sourceTitle",
-  "sourceUrl",
-  "tags",
-  "trashedDuplicate",
-  "url",
-]);
-
-const CREATE_STRING_KEYS = [
-  "cardType",
-  "content",
-  "fileEtag",
-  "fileKey",
-  "fileName",
-  "mimeType",
-  "pageSnapshotKey",
-  "source",
-  "sourceTitle",
-  "sourceUrl",
-  "url",
-] as const;
-
 /** `parseCreatePayload`: POST /v1/cards. */
 export const parseCreatePayload = (
   payload: unknown
 ): Parsed<CreateCardPayload> => {
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    return { error: "Body must be a JSON object" };
+  const decoded = decodeRequest(CreateCardRequest, payload);
+  if ("error" in decoded) {
+    return decoded;
   }
-  const source = payload as Record<string, unknown>;
-  const unknownKey = Object.keys(source).find((key) => !CREATE_KEYS.has(key));
-  if (unknownKey !== undefined) {
-    return { error: `Unknown field \`${unknownKey}\`` };
-  }
-  const wrongTypeKey = CREATE_STRING_KEYS.find(
-    (key) => source[key] !== undefined && typeof source[key] !== "string"
-  );
-  if (wrongTypeKey !== undefined) {
-    return { error: `\`${wrongTypeKey}\` must be a string` };
-  }
-  const { trashedDuplicate } = source;
-  if (
-    trashedDuplicate !== undefined &&
-    trashedDuplicate !== "report" &&
-    trashedDuplicate !== "restore"
-  ) {
-    return { error: "`trashedDuplicate` must be `report` or `restore`" };
-  }
+  const source = decoded.value as Record<string, unknown>;
+  const trashedDuplicate = decoded.value.trashedDuplicate;
 
   const content =
     typeof source.content === "string" ? source.content : undefined;
@@ -247,14 +197,6 @@ export const parseCreatePayload = (
   };
   const tags =
     source.tags === undefined ? undefined : parseStringArray(source.tags);
-
-  if (source.tags !== undefined && tags === undefined) {
-    return { error: "`tags` must be an array of strings" };
-  }
-  const tagError = explainInvalidTags(tags);
-  if (tagError) {
-    return { error: tagError };
-  }
   if (url !== undefined && !isSafeExternalUrl(url)) {
     return { error: "`url` must use the http or https scheme" };
   }
@@ -262,25 +204,8 @@ export const parseCreatePayload = (
   if (sourceError) {
     return { error: sourceError };
   }
-  if (cardType !== undefined && !isCardType(cardType)) {
-    return {
-      error: `\`cardType\` must be one of: ${PUBLIC_API_CARD_TYPES.join(", ")}`,
-    };
-  }
-  if (
-    source.fileSize !== undefined &&
-    !(typeof source.fileSize === "number" && Number.isFinite(source.fileSize))
-  ) {
-    return { error: "`fileSize` must be a number" };
-  }
   const fileSize = source.fileSize as number | undefined;
 
-  if (
-    source.notes !== undefined &&
-    !(typeof source.notes === "string" || source.notes === null)
-  ) {
-    return { error: "`notes` must be a string or null" };
-  }
   const oversized = explainOversizedText(source);
   if (oversized) {
     return { code: "CONTENT_TOO_LARGE", error: oversized };
