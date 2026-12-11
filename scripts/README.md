@@ -17,6 +17,7 @@ workspaces import these modules as `@teak/scripts/<path>`.
 | `repo/` | Repository-wide checks: guide paths, skills, pinned actions, lockfiles, parity between surfaces |
 | `seed/` | Teak's sample libraries (`demo`, `showcase`) and the SDK seeder: `bun run seed <set>` |
 | `lib/` | Helpers several scripts share |
+| `ci/` | Logic the GitHub workflows run, as tested Effect scripts: the 100% Effect gate (`effect-gate.ts`, its baseline `effect-gate.json`) |
 | `lint/` | Biome GritQL rules |
 | `screenshots/` | Store and docs screenshots: one tool with a `store` and a `docs` target (`bun run screenshots`) |
 | `fixtures/` | Test fixtures |

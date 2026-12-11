@@ -42,6 +42,19 @@
     {
       "path": "./scripts/lint/no-translucent-icon-color.grit",
       "includes": ["**/*.tsx"]
+    },
+    {
+      // Workspaces with no Promise-style code left stay that way. The
+      // 100% Effect gate (scripts/ci/effect-gate.ts) fails until a newly
+      // clean workspace is listed here. Tests may use async freely.
+      "path": "./scripts/lint/no-promise-code.grit",
+      "includes": [
+        "packages/api/**",
+        "packages/effect-test/**",
+        "!**/__tests__/**",
+        "!**/*.test.*",
+        "!**/*.e2e.ts"
+      ]
     }
   ],
   "javascript": {

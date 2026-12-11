@@ -6,7 +6,14 @@
  * through it.
  */
 import type { PublicApiOperationCall } from "@teak/shared/publicApiContract";
-import { Effect, Exit, Schema, type SchemaAST, type SchemaIssue } from "effect";
+import {
+  Effect,
+  Exit,
+  Option,
+  Schema,
+  type SchemaAST,
+  type SchemaIssue,
+} from "effect";
 import { leafMessage, leaves } from "../issues";
 import {
   findTeakTool,
@@ -40,21 +47,20 @@ const createTextContent = (text: string): McpToolResult["content"] => [
   { type: "text", text },
 ];
 
+const parseJson = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Unknown)
+);
+
 /** The answer's JSON; null for none, `{ raw }` for a body that isn't JSON. */
 const responsePayload = (response: Response): Effect.Effect<unknown> =>
   response.status === 204
     ? Effect.succeed(null)
     : Effect.promise(() => response.text()).pipe(
-        Effect.map((text) => {
-          if (!text.trim()) {
-            return null;
-          }
-          try {
-            return JSON.parse(text) as unknown;
-          } catch {
-            return { raw: text };
-          }
-        })
+        Effect.map((text) =>
+          text.trim()
+            ? Option.getOrElse(parseJson(text), () => ({ raw: text }))
+            : null
+        )
       );
 
 /**

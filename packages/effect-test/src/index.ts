@@ -26,6 +26,7 @@ import {
 } from "bun:test";
 import {
   Cause,
+  Console,
   type Context,
   Duration,
   Effect,
@@ -73,20 +74,19 @@ class EffectTestFailure extends Error {
  * error of the cause logged above it.
  */
 export const runTest = <A, E>(effect: Effect.Effect<A, E>): Promise<A> =>
-  Effect.runPromiseExit(effect).then((exit) => {
-    if (Exit.isSuccess(exit)) {
-      return exit.value;
-    }
-    const errors = Cause.prettyErrors(exit.cause);
-    for (const extra of errors.slice(1)) {
-      console.error(extra);
-    }
-    const first = errors[0];
-    if (first === undefined) {
-      throw new EffectTestFailure(Cause.pretty(exit.cause));
-    }
-    throw first;
-  });
+  Effect.runPromise(
+    effect.pipe(
+      Effect.catchCause((cause) => {
+        const [first, ...extras] = Cause.prettyErrors(cause);
+        // runPromise rejects with the defect itself.
+        return Effect.forEach(extras, (extra) => Console.error(extra)).pipe(
+          Effect.andThen(
+            Effect.die(first ?? new EffectTestFailure(Cause.pretty(cause)))
+          )
+        );
+      })
+    )
+  );
 
 /** One `it.effect`-style tester: the test fn and its modifiers. */
 export interface Tester<R> {
@@ -232,11 +232,17 @@ const makeLayer =
       const memoMap = Effect.runSync(Layer.makeMemoMap);
       let context: Context.Context<R | TestServices> | undefined;
       let close: (() => Promise<void>) | undefined;
-      beforeAll(async () => {
+      beforeAll(() => {
         const scope = Effect.runSync(Scope.make());
         close = () => Effect.runPromise(Scope.close(scope, Exit.void));
-        context = await runTest(
-          Layer.buildWithMemoMap(withEnv, memoMap, scope)
+        return runTest(
+          Layer.buildWithMemoMap(withEnv, memoMap, scope).pipe(
+            Effect.flatMap((built) =>
+              Effect.sync(() => {
+                context = built;
+              })
+            )
+          )
         );
       });
       afterAll(() => close?.());
