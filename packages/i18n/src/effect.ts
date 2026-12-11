@@ -1,13 +1,13 @@
 import { Context, Effect, Layer, Result, Schema } from "effect";
-import {
-  createTranslator,
-  type IntlError,
-  type MessageKeys,
-  type NestedKeyOf,
-  type TranslationValues,
-} from "use-intl/core";
+import type { TranslationValues } from "use-intl/core";
 import { messageSignature } from "./catalog";
-import { htmlLang, type UiLocale } from "./locales";
+import {
+  type Catalog,
+  type MessageKey,
+  makeTranslator,
+  type TranslatorShape,
+} from "./format";
+import type { UiLocale } from "./locales";
 import { type Messages, messagesFor } from "./messages";
 import { withEnglishFallback } from "./translator";
 
@@ -16,37 +16,13 @@ import { withEnglishFallback } from "./translator";
 // for text with `yield* translate(...)` and a layer picks the language.
 // React keeps use-intl's own hooks; both format the same catalogs.
 
-interface Catalog {
-  readonly [key: string]: string | Catalog;
-}
-
-/** A leaf key of a catalog, dotted: `common.save`. */
-export type MessageKey<M> = MessageKeys<M, NestedKeyOf<M>>;
-
-export interface TranslatorShape<M> {
-  readonly locale: UiLocale;
-  /** One message, with its ICU placeholders filled. */
-  readonly t: (key: MessageKey<M>, values?: TranslationValues) => string;
-}
-
-/**
- * Formatting never logs: a missing key shows the key, and the catalog tests
- * (`catalogSchema`) catch it before release.
- */
-const quiet = (_error: IntlError): void => undefined;
-
-/** A translator over one catalog, already filled in from English. */
-export const makeTranslator = <M extends Catalog>(
-  locale: UiLocale,
-  messages: M
-): TranslatorShape<M> => {
-  const t = createTranslator({
-    locale: htmlLang(locale),
-    messages: messages as never,
-    onError: quiet,
-  }) as unknown as (key: string, values?: TranslationValues) => string;
-  return { locale, t: (key, values) => t(key as string, values) };
-};
+export {
+  type Catalog,
+  type MessageKey,
+  makeTranslator,
+  type TranslatorShape,
+  withFallback,
+} from "./format";
 
 /** The app catalog's translator (`messages/<locale>.json`). */
 export class Translator extends Context.Service<

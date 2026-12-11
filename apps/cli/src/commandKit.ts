@@ -4,6 +4,7 @@ import { Argument, Flag, GlobalFlag } from "effect/cli";
 import type { TeakClient } from "teak-sdk/effect";
 import { InputProblemsError, InvalidArgumentError } from "./errors";
 import { readApiKey } from "./files";
+import { text as message } from "./i18n";
 import { canPrompt } from "./mode";
 import {
   type GlobalOptions,
@@ -125,29 +126,25 @@ export const variadic = (name: string, description: string) =>
 export const Json = GlobalFlag.Setting("json")({
   flag: Flag.Boolean("json").pipe(
     Flag.withoutNegation,
-    Flag.withDescription("print one JSON document on stdout"),
+    Flag.withDescription(message("global.json")),
     Flag.withDefault(false)
   ),
 });
 
 export const Fields = GlobalFlag.Setting("fields")({
-  flag: text("fields", "with --json, keep only these keys, e.g. id,url,tags", {
+  flag: text("fields", message("global.fields"), {
     metavar: "names",
   }),
 });
 
 export const ApiKey = GlobalFlag.Setting("api-key")({
-  flag: text(
-    "api-key",
-    "Teak API key, or - to read it from stdin (or set TEAK_API_KEY; a key in a flag is visible to other processes)",
-    { metavar: "key" }
-  ),
+  flag: text("api-key", message("global.apiKey"), { metavar: "key" }),
 });
 
 // No default here: TEAK_API_URL is read where the URL is used, so apiUrl is
 // set only when someone passed --api-url.
 export const ApiUrl = GlobalFlag.Setting("api-url")({
-  flag: text("api-url", "Teak API base URL (same as TEAK_API_URL)", {
+  flag: text("api-url", message("global.apiUrl"), {
     metavar: "URL",
   }),
 });
@@ -155,9 +152,7 @@ export const ApiUrl = GlobalFlag.Setting("api-url")({
 export const Trace = GlobalFlag.Setting("trace")({
   flag: Flag.Boolean("trace").pipe(
     Flag.withoutNegation,
-    Flag.withDescription(
-      "send this command's trace to Teak and print its id (or set TEAK_OTLP_URL)"
-    ),
+    Flag.withDescription(message("global.trace")),
     Flag.withDefault(false)
   ),
 });
@@ -216,12 +211,12 @@ const globalOptions = Effect.gen(function* () {
       problemFor(
         "fields",
         fieldsText,
-        new Error("fields must be names such as id,url")
+        new Error(message("global.fieldsInvalid"))
       ).message
     );
   }
   if (fields && !json) {
-    problems.push("--fields works with --json");
+    problems.push(message("global.fieldsNeedJson"));
   }
   const options: GlobalOptions = {
     apiKey: Option.getOrUndefined(yield* ApiKey),

@@ -14,7 +14,7 @@ import {
   type Server,
   type ServerResponse,
 } from "node:http";
-import { homedir, platform } from "node:os";
+import { platform } from "node:os";
 import path from "node:path";
 import { traceExport } from "@teak/api/tracing";
 import { isLocalDevelopmentHostname } from "@teak/shared/localHosts";
@@ -35,6 +35,7 @@ import {
   OAuthForeignFailure,
   TeakClient as TeakService,
 } from "teak-sdk/effect";
+import { configDir } from "./configDir";
 import { credentialLockPath, withCredentialLock } from "./credentialLock";
 import {
   describeError,
@@ -43,6 +44,7 @@ import {
   InvalidArgumentError,
   isUsage,
 } from "./errors";
+import { text as message } from "./i18n";
 import { isInteractive, marksStderr } from "./mode";
 import { terminalText } from "./terminal";
 
@@ -97,11 +99,6 @@ export const readJson = <T>(value: string): T | null => {
   }
 };
 
-export const configDir = () =>
-  path.join(
-    process.env.XDG_CONFIG_HOME || path.join(homedir(), ".config"),
-    "teak"
-  );
 const credentialAccount = (options: ClientOptions) =>
   apiBaseUrl(options) === DEFAULT_API_URL
     ? ACCOUNT
@@ -342,8 +339,7 @@ const readLogoutMarker = (options: ClientOptions) =>
 export class SignOutFailed extends Data.TaggedError("SignOutFailed")<{
   readonly cause: unknown;
 }> {
-  override readonly message =
-    "Could not disconnect Teak CLI. Your credentials are still saved. Check your connection and run teak logout again.";
+  override readonly message = message("auth.signOutFailed");
 }
 
 export const logout = Effect.fn("logout")(function* (
@@ -361,8 +357,8 @@ export const logout = Effect.fn("logout")(function* (
     Effect.mapError((cause) => new SignOutFailed({ cause }))
   );
   return result === "signed-out-here"
-    ? "Signed out on this device. To disconnect other installations, use Settings → Security → Connected apps."
-    : "Logged out of Teak.";
+    ? message("auth.signedOutHere")
+    : message("auth.loggedOut");
 });
 const tokenProvider = (options: ClientOptions): TokenProvider => {
   const explicit = options.apiKey || process.env.TEAK_API_KEY;
@@ -509,14 +505,18 @@ const checkFields = (value: unknown, fields: string[]) => {
     return;
   }
   const names = unknown.map((field) => `"${field}"`).join(", ");
-  const message = `unknown field${unknown.length === 1 ? "" : "s"} ${names}; fields here: ${known.join(", ")}`;
+  const problem = message("fields.unknown", {
+    count: unknown.length,
+    names,
+    known: known.join(", "),
+  });
   if (!commandChangesData) {
-    throw new InvalidArgumentError(message);
+    throw new InvalidArgumentError(problem);
   }
   // The change went through, so the result still prints; the warning is one
   // JSON line like every other message in --json mode.
   process.stderr.write(
-    `${JSON.stringify({ warning: { fields: known, message: `${message}. The change was made.`, reason: "unknown_fields", unknownFields: unknown } })}\n`
+    `${JSON.stringify({ warning: { fields: known, message: `${problem}. ${message("fields.changeMade")}`, reason: "unknown_fields", unknownFields: unknown } })}\n`
   );
 };
 
@@ -547,7 +547,7 @@ export const writeStatus = (text: string, options: GlobalOptions) => {
 export const warn = (text: string, options: { json?: boolean }) => {
   if (!options.json) {
     process.stderr.write(
-      `${marksStderr() ? "! " : "Warning: "}${terminalText(text)}\n`
+      `${marksStderr() ? "! " : `${message("common.warning")} `}${terminalText(text)}\n`
     );
   }
 };
@@ -670,7 +670,7 @@ export const interruptedNext = () => {
     return interruptNote;
   }
   return commandChangesData
-    ? "A change already sent may still finish; check before running the command again."
+    ? message("interrupted.changeMayFinish")
     : undefined;
 };
 
@@ -747,7 +747,7 @@ type Respond = (ok: boolean) => void;
 export class SignInTimedOut extends Data.TaggedError("SignInTimedOut")<
   Record<never, never>
 > {
-  override readonly message = "Timed out waiting for browser sign-in.";
+  override readonly message = message("auth.browserTimedOut");
 }
 
 /**
@@ -771,11 +771,11 @@ const awaitRedirect = (
         callback.pathname !== "/oauth/callback" ||
         !sameText(callback.searchParams.get("state") || "", state)
       ) {
-        response.writeHead(400).end("Invalid Teak sign-in callback.");
+        response.writeHead(400).end(message("auth.callback.invalid"));
         return;
       }
       if (answered.respond) {
-        response.writeHead(409).end("Sign-in is already completing.");
+        response.writeHead(409).end(message("auth.callback.completing"));
         return;
       }
       answered.respond = (ok) => {
@@ -783,8 +783,8 @@ const awaitRedirect = (
           .writeHead(ok ? 200 : 400, { "Content-Type": "text/html" })
           .end(
             ok
-              ? "<p>Return to your terminal to finish signing in.</p>"
-              : "<p>Teak sign-in could not complete. Run teak login again.</p>"
+              ? `<p>${message("auth.callback.returnToTerminal")}</p>`
+              : `<p>${message("auth.callback.failed")}</p>`
           );
       };
       resume(Effect.succeed(callback.href));
@@ -796,17 +796,13 @@ const awaitRedirect = (
     server.listen(port, "127.0.0.1", () => {
       process.stderr.write(`${url.toString()}\n`);
       if (options.browser === false || !isInteractive()) {
-        process.stderr.write("Open the link above to sign in.\n");
+        process.stderr.write(`${message("auth.openLink")}\n`);
         return;
       }
       Effect.runFork(
         browse(url.toString()).pipe(
           Effect.tap((opened) =>
-            opened
-              ? Effect.void
-              : stderr(
-                  "Couldn't open a browser. Open the link above to sign in.\n"
-                )
+            opened ? Effect.void : stderr(`${message("auth.noBrowser")}\n`)
           )
         )
       );
@@ -856,7 +852,7 @@ const signInOn = (
 export class NoCallbackPort extends Data.TaggedError("NoCallbackPort")<
   Record<never, never>
 > {
-  override readonly message = "Could not bind a local OAuth callback port.";
+  override readonly message = message("auth.noCallbackPort");
 }
 
 const portTaken = (error: unknown) =>
@@ -869,7 +865,7 @@ export const login = Effect.fn("login")(function* (
   for (const port of SIGN_IN_PORTS) {
     const result = yield* signInOn(port, options, logoutEpochAtStart);
     if (Result.isSuccess(result)) {
-      return "Logged in to Teak.";
+      return message("auth.loggedIn");
     }
     if (!portTaken(result.failure)) {
       return yield* Effect.fail(result.failure);

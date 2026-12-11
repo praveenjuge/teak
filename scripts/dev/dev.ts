@@ -171,7 +171,7 @@ const runningStack = (): StackState | null => {
   return phase === "gone" ? null : state;
 };
 
-const stopOrphans = Effect.promise(() => stopOrphanedStack(ROOT)).pipe(
+const stopOrphans = stopOrphanedStack(ROOT).pipe(
   Effect.flatMap((stopped) =>
     stopped
       ? // stderr, so `--status --json` keeps stdout to the JSON report.

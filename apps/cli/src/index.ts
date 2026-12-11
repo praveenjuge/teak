@@ -16,6 +16,7 @@ import {
   describeCommand,
   rootHelpFooter,
 } from "./help";
+import { text } from "./i18n";
 import { BUILT_INS, SHORTCUTS, teak } from "./program";
 import {
   clearProgress,
@@ -53,8 +54,6 @@ const wantsJson = (argv: readonly string[]) => {
 // A search that leaves something out (`teak search -tag:old`) reads as flags
 // to the shell and to the parser, so the search commands' error says how to
 // pass it.
-const SEARCH_HINT =
-  'To leave something out of a search, quote it: teak search "design -tag:old", or put -- before it: teak search -- -tag:old';
 
 const exclusionWord = (args: readonly string[]) => {
   const end = args.indexOf("--");
@@ -82,9 +81,12 @@ const usageError = (
   ) {
     return {
       error: new InvalidArgumentError(
-        `Unrecognized flag: ${exclusion} in command teak ${command}`
+        text("usage.unrecognizedFlag", { flag: exclusion, command })
       ),
-      usageNext: SEARCH_HINT,
+      usageNext: text("usage.searchHint", {
+        quoted: 'teak search "design -tag:old"',
+        dashed: "teak search -- -tag:old",
+      }),
     };
   }
   const [first] = errors;
@@ -178,7 +180,9 @@ const report = (error: unknown, args: readonly string[], json: boolean) => {
       if (json) {
         writeError(
           new MissingInputError(
-            `Missing subcommand for "${error.commandPath.join(" ")}"`
+            text("usage.missingSubcommand", {
+              command: error.commandPath.join(" "),
+            })
           ),
           { json },
           { command }

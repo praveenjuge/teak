@@ -60,6 +60,21 @@ describe("countSource", () => {
     );
     expect(counts.async).toBe(1);
   });
+
+  test("skips every line in a biome-ignore-start/end range", () => {
+    const counts = countSource(
+      "a.ts",
+      [
+        "// biome-ignore-start lint/plugin/no-promise-code: runs in the page.",
+        "page.evaluate(async () => {",
+        "  await Promise.all([new Promise((resolve) => resolve(1))]);",
+        "});",
+        "// biome-ignore-end lint/plugin/no-promise-code: runs in the page.",
+        "const later = async () => 1;",
+      ].join("\n")
+    );
+    expect(counts).toEqual({ ...zero(), async: 1 });
+  });
 });
 
 describe("the ratchet", () => {

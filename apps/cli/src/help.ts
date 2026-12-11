@@ -1,6 +1,7 @@
 import { Option } from "effect";
 import { type Command, CommandSpec, GlobalFlag } from "effect/cli";
 import { InvalidArgumentError } from "./errors";
+import { text as message } from "./i18n";
 import { write } from "./runtime";
 
 // One to three examples per command, keyed by its canonical path. Each one
@@ -143,34 +144,23 @@ export const EXAMPLES: Record<string, string[]> = {
 };
 
 export const EXIT_CODES = [
-  ["0", "success"],
-  [
-    "1",
-    "the request failed, a wait timed out, or some items in a batch failed",
-  ],
-  ["2", "usage: an unknown command or option, a bad value, or a missing --yes"],
-  ["3", "not signed in, or the API key was refused"],
-  ["4", "not found"],
-  ["5", "rate limited"],
-  ["130", "stopped with Ctrl+C (143 when terminated, 129 on hangup)"],
+  ["0", message("help.exit.success")],
+  ["1", message("help.exit.failed")],
+  ["2", message("help.exit.usage")],
+  ["3", message("help.exit.auth")],
+  ["4", message("help.exit.notFound")],
+  ["5", message("help.exit.rateLimited")],
+  ["130", message("help.exit.stopped")],
 ] as const;
 
 const ENVIRONMENT = [
-  ["TEAK_API_KEY", "an API key; used instead of the saved sign-in"],
-  ["TEAK_API_URL", "the API base URL (default https://teakvault.com/api)"],
-  [
-    "TEAK_API_REQUEST_TIMEOUT_MS",
-    "how long one request may take (default 10000)",
-  ],
-  [
-    "TEAK_OTLP_URL",
-    "send each command's trace (OTLP/JSON) here; --trace uses Teak's own",
-  ],
-  ["CI, CLAUDECODE, AI_AGENT…", "never prompt or open a browser"],
-  [
-    "TEAK_NO_UPDATE_CHECK",
-    "don't ask npm once a day whether a newer teak-cli is out",
-  ],
+  ["TEAK_API_KEY", message("help.env.apiKey")],
+  ["TEAK_API_URL", message("help.env.apiUrl")],
+  ["TEAK_API_REQUEST_TIMEOUT_MS", message("help.env.timeout")],
+  ["TEAK_OTLP_URL", message("help.env.otlp")],
+  ["TEAK_LANG", message("help.env.lang")],
+  ["CI, CLAUDECODE, AI_AGENT…", message("help.env.agents")],
+  ["TEAK_NO_UPDATE_CHECK", message("help.env.noUpdateCheck")],
 ] as const;
 
 const table = (rows: readonly (readonly [string, string])[]) => {
@@ -181,15 +171,20 @@ const table = (rows: readonly (readonly [string, string])[]) => {
 /** Below the root help: what exits mean, the environment, and output modes. */
 export const rootHelpFooter = () =>
   [
-    "EXIT CODES",
+    message("help.exitCodes"),
     ...table(EXIT_CODES),
     "",
-    "ENVIRONMENT",
+    message("help.environment"),
     ...table(ENVIRONMENT),
     "",
-    "Add --json to any command for one JSON document on stdout, and --fields to keep only some keys.",
-    'With --json, an error is one line on stderr: {"error":{"code","reason","message","next"}}.',
-    'Find a command by what it does: teak help --search "<WORDS>". Help as JSON: teak help --json',
+    message("help.json"),
+    message("help.jsonError", {
+      shape: '{"error":{"code","reason","message","next"}}',
+    }),
+    message("help.find", {
+      search: 'teak help --search "<WORDS>"',
+      json: "teak help --json",
+    }),
   ].join("\n");
 
 /** A command's examples for its help: the canonical command's, by path. */
@@ -467,16 +462,16 @@ export const writeCommandSearch = (
 ) => {
   if (!query) {
     throw new InvalidArgumentError(
-      'say what you want to do: teak help --search "move to trash"'
+      message("help.search.needsWords", {
+        example: 'teak help --search "move to trash"',
+      })
     );
   }
   const matches = searchCommands(root, query, shortcuts);
   if (json) {
     write({ query, results: matches }, { json: true });
   } else if (matches.length === 0) {
-    process.stderr.write(
-      "No commands match. See every command with: teak --help\n"
-    );
+    process.stderr.write(`${message("help.search.none")}\n`);
   } else {
     const label = (match: (typeof matches)[number]) =>
       match.shortcut ? `${match.command} (${match.shortcut})` : match.command;

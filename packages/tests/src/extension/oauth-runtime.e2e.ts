@@ -29,8 +29,16 @@ const extensionModule = (name: string) =>
   fileURLToPath(
     new URL(`../../../../apps/extension/lib/${name}.ts`, import.meta.url)
   );
-const moduleEntry = `export * from ${JSON.stringify(extensionModule("oauthAuth"))};
-export { getCaptureOwner } from ${JSON.stringify(extensionModule("captureOwner"))};
+// The page calls the module's Effects as Promises, as the popup's runtime
+// does.
+const effectModule = fileURLToPath(import.meta.resolve("effect"));
+const moduleEntry = `import { Effect } from ${JSON.stringify(effectModule)};
+import * as auth from ${JSON.stringify(extensionModule("oauthAuth"))};
+import { captureOwner } from ${JSON.stringify(extensionModule("captureOwner"))};
+export const beginOAuthSignIn = () => Effect.runPromise(auth.beginOAuthSignIn);
+export const signOutOAuth = () => Effect.runPromise(auth.signOutOAuth);
+export const getOAuthState = () => Effect.runPromise(auth.getOAuthState);
+export const getCaptureOwner = () => Effect.runPromise(captureOwner);
 `;
 
 /**

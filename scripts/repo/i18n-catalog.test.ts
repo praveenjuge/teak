@@ -16,6 +16,7 @@ import { pseudoLocalize } from "../../packages/i18n/src/pseudo";
 
 const MESSAGES_DIR = join(import.meta.dir, "../../packages/i18n/messages");
 const NATIVE_DIR = join(MESSAGES_DIR, "native");
+const CLI_DIR = join(MESSAGES_DIR, "cli");
 
 const readCatalog = (dir: string, file: string) =>
   flattenCatalog(JSON.parse(readFileSync(join(dir, file), "utf8")));
@@ -25,6 +26,7 @@ const translations = SUPPORTED_LOCALES.filter((locale) => locale !== "en");
 for (const [name, dir] of [
   ["web", MESSAGES_DIR],
   ["native", NATIVE_DIR],
+  ["cli", CLI_DIR],
 ] as const) {
   const english = readCatalog(dir, "en.json");
   const readLocale = (locale: string) => readCatalog(dir, `${locale}.json`);

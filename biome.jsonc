@@ -63,6 +63,7 @@
         "packages/api/**",
         "packages/effect-test/**",
         "packages/i18n/**",
+        "scripts/**",
         "!**/__tests__/**",
         "!**/*.test.*",
         "!**/*.e2e.ts"

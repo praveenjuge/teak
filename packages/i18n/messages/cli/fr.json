@@ -1,0 +1,616 @@
+{
+  "errors": {
+    "stopped": "Arrêté.",
+    "requestFailed": "La requête a échoué",
+    "requestId": "ID de requête : {requestId}",
+    "signIn": {
+      "accountChanged": "Le compte connecté a changé.",
+      "accountUnverified": "Impossible de vérifier votre compte.",
+      "notCompleted": "La connexion n’a pas abouti.",
+      "previousKept": "Votre session actuelle est toujours enregistrée. Lancez teak logout avant de vous reconnecter.",
+      "providerChanged": "L’authentification a changé pendant la connexion. Relancez teak login.",
+      "signedOut": "La connexion a été annulée par une déconnexion. Relancez teak login.",
+      "tokenRejected": "Impossible de terminer la connexion à Teak.",
+      "unexpectedIssuer": "Le serveur d’authentification trouvé ne correspond pas à TEAK_AUTH_URL."
+    },
+    "wait": {
+      "seconds": "{count, plural, one {# seconde} other {# secondes}}",
+      "minutes": "{count, plural, one {# minute} other {# minutes}}",
+      "hours": "{count, plural, one {# heure} other {# heures}}"
+    },
+    "next": {
+      "seeOptions": "Voir les options avec : {command}",
+      "seeCommands": "Voir les commandes et options avec : teak --help",
+      "signIn": "Connectez-vous avec : teak login (ou définissez TEAK_API_KEY)",
+      "tryAgainIn": "Réessayez dans {wait}.",
+      "waitAMoment": "Patientez un instant, puis réessayez.",
+      "timeout": "Réessayez, ou laissez plus de temps avec TEAK_API_REQUEST_TIMEOUT_MS (millisecondes).",
+      "checkConnection": "Vérifiez votre connexion. La CLI utilise {apiUrl} (définissez TEAK_API_URL pour changer).",
+      "tryAgainSoon": "Réessayez dans un instant.",
+      "findCardId": "Trouvez l’id d’une fiche avec : {search} (ou {trash} pour les fiches de la Corbeille)"
+    }
+  },
+  "batch": {
+    "summary": {
+      "cards": "{done} fiches sur {total} traitées ; {failed} en échec.",
+      "folders": "{done} dossiers sur {total} traités ; {failed} en échec.",
+      "highlights": "{done} surlignages sur {total} traités ; {failed} en échec."
+    },
+    "retry": "Relancez ceux en échec : {command}"
+  },
+  "cards": {
+    "delete": {
+      "confirm": "{count, plural, one {Supprimer définitivement cette fiche ?} other {Supprimer définitivement ces # fiches ?}} Action irréversible.",
+      "needsYes": "--permanent est irréversible ; ajoutez --yes pour confirmer",
+      "forever": "{id} supprimée définitivement",
+      "trashed": "{id} placée dans la Corbeille. Annulez avec : teak restore {id}"
+    },
+    "archive": {
+      "archived": "{id} archivée",
+      "unarchived": "{id} est revenue dans la bibliothèque"
+    },
+    "thumbnail": {
+      "fileOrReset": "passez un fichier image ou --reset, pas les deux",
+      "reset": "{id} affiche son image d’origine",
+      "needsFile": "passez un fichier image, ou --reset",
+      "replaced": "Image de {id} remplacée"
+    },
+    "refresh": {
+      "started": "Actualisation de {id}. Vérifiez avec : teak cards get {id}"
+    },
+    "duplicate": {
+      "none": "Aucune fiche n’enregistre cette URL"
+    },
+    "content": {
+      "documentCut": "Teak conserve les 500 premières pages et 524 288 caractères d’un document ; celui-ci est plus long.",
+      "partlyRead": "Seul le début du texte de ce document a pu être lu ; réessayez plus tard pour l’avoir en entier.",
+      "articleCut": "Teak conserve les 524 288 premiers caractères d’un article ; celui-ci est plus long."
+    },
+    "open": {
+      "noBrowser": "Impossible d’ouvrir un navigateur ici. Ouvrez le lien ci-dessus pour voir la fiche."
+    },
+    "savePdf": {
+      "saved": "PDF enregistré sous {id}",
+      "already": "Déjà enregistré sous {id}"
+    },
+    "create": {
+      "openTip": "Ouvrez-la avec : teak open {id}",
+      "needsInput": "fournissez un texte, une URL, un chemin de fichier, --url, --file ou stdin"
+    },
+    "bulk": {
+      "resaved": "(déjà dans Teak, remontée en haut)",
+      "operationOneOf": "l’opération doit être l’une de : {operations}",
+      "badInput": "l’entrée groupée doit être un tableau JSON ou {shape}",
+      "itemCount": "l’entrée groupée doit contenir de 1 à {max} éléments",
+      "dryRunOk": "Exécuterait {operation} sur {count, plural, one {# élément} other {# éléments}} ; chacun a les champs nécessaires. Rien n’a changé.",
+      "dryRunProblems": "{problems} sur {count, plural, one {# élément} other {# éléments}} échoueraient. Rien n’a changé.",
+      "summary": "{done} sur {total, plural, one {# élément} other {# éléments}} traités.",
+      "summaryFailed": "{done} sur {total, plural, one {# élément} other {# éléments}} traités ; {failed} en échec.",
+      "retry": "Relancez seulement les fiches en échec ({ids}) avec leurs éléments dans un nouveau fichier."
+    },
+    "changes": {
+      "none": "Aucune modification depuis."
+    },
+    "download": {
+      "noFile": "Cette fiche n’a aucun fichier à télécharger"
+    }
+  },
+  "common": {
+    "nothingDeleted": "Rien n’a été supprimé.",
+    "none": "(aucun)",
+    "starting": "Démarrage…",
+    "cards": "{count, plural, one {# fiche} other {# fiches}}",
+    "notFound": "introuvable",
+    "nothingChanged": "Rien n’a changé.",
+    "failed": "échec",
+    "warning": "Avertissement :"
+  },
+  "files": {
+    "noFileAt": "aucun fichier à {file}",
+    "stdinTooBig": "l’entrée stdin ne doit pas dépasser 1MB",
+    "stdinUnreadable": "impossible de lire stdin",
+    "apiKey": {
+      "pipeIt": "--api-key - lit la clé depuis stdin ; envoyez-la par un pipe : {command}",
+      "prompt": "Clé API Teak :",
+      "empty": "--api-key - n’a lu aucune clé depuis stdin",
+      "oneLine": "--api-key - lit uniquement la clé depuis stdin, sur une ligne"
+    },
+    "tooBig": "le fichier ne doit pas dépasser {max} octets",
+    "unsupported": "type de fichier non pris en charge",
+    "sourceNotForFiles": "--source-url et --source-title servent aux textes et aux liens, pas aux fichiers",
+    "exists": "{target} existe déjà ; passez --force pour le remplacer",
+    "output": {
+      "notJson": "-o prend un chemin d’enregistrement ; pour une sortie JSON, ajoutez --json (ou utilisez -o ./json pour un fichier nommé json)",
+      "stdoutAndJson": "-o - écrit le fichier sur stdout, où --json écrirait aussi ; choisissez l’un des deux",
+      "terminal": "-o - afficherait le fichier dans le terminal ; envoyez-le à une commande par un pipe, ou passez {option}"
+    },
+    "saved": "{target} enregistré",
+    "download": {
+      "notWebAddress": "Teak a renvoyé un lien de téléchargement qui n’est pas une adresse web",
+      "failed": "Le téléchargement a échoué avec le statut {status}"
+    }
+  },
+  "account": {
+    "plan": {
+      "pro": "Forfait Pro · {cards, plural, one {# fiche} other {# fiches}}",
+      "free": "Forfait gratuit · {cards} sur {limit, plural, one {# fiche} other {# fiches}}"
+    },
+    "language": "Langue : {language}"
+  },
+  "tags": {
+    "edited": {
+      "tags": "tags : {tags}",
+      "aiTags": "tags IA : {tags}"
+    },
+    "operation": {
+      "done": {
+        "rename": "« {from} » renommé en « {to} » sur {count, plural, one {# fiche} other {# fiches}}.",
+        "merge": "« {from} » fusionné dans « {to} » sur {count, plural, one {# fiche} other {# fiches}}.",
+        "delete": "« {from} » supprimé sur {count, plural, one {# fiche} other {# fiches}}."
+      },
+      "failed": {
+        "rename": "Impossible de terminer le renommage de « {from} ». {changed} sur {total, plural, one {# fiche} other {# fiches}} modifiées.",
+        "merge": "Impossible de terminer la fusion de « {from} ». {changed} sur {total, plural, one {# fiche} other {# fiches}} modifiées.",
+        "delete": "Impossible de terminer la suppression de « {from} ». {changed} sur {total, plural, one {# fiche} other {# fiches}} modifiées."
+      },
+      "running": {
+        "rename": "Renommage de « {from} » en « {to} » : {changed} sur {total, plural, one {# fiche} other {# fiches}} modifiées pour l’instant. Vérifiez avec : teak tags status {id}",
+        "merge": "Fusion de « {from} » dans « {to} » : {changed} sur {total, plural, one {# fiche} other {# fiches}} modifiées pour l’instant. Vérifiez avec : teak tags status {id}",
+        "delete": "Suppression de « {from} » : {changed} sur {total, plural, one {# fiche} other {# fiches}} modifiées pour l’instant. Vérifiez avec : teak tags status {id}"
+      },
+      "keepsGoing": "La modification du tag continue sur Teak. Suivez-la avec : teak tags status {id}",
+      "progress": "{changed} sur {total, plural, one {# fiche} other {# fiches}} modifiées",
+      "stoppedWaiting": "Attente arrêtée après {waited}. La modification du tag continue.",
+      "check": "Suivez-la avec : teak tags status {id}"
+    },
+    "dryRun": {
+      "delete": "Retirerait « {from} » de {count, plural, one {# fiche} other {# fiches}} de votre bibliothèque, et de celles des Archives et de la Corbeille. Rien n’a changé.",
+      "merge": "Fusionnerait « {from} » dans « {to} » sur {count, plural, one {# fiche} other {# fiches}} de votre bibliothèque, et sur celles des Archives et de la Corbeille. Rien n’a changé.",
+      "rename": "Renommerait « {from} » en « {to} » sur {count, plural, one {# fiche} other {# fiches}} de votre bibliothèque, et sur celles des Archives et de la Corbeille. Rien n’a changé."
+    },
+    "delete": {
+      "confirm": "Retirer « {from} » de {count, plural, one {# fiche} other {# fiches}} de votre bibliothèque, et de celles des Archives et de la Corbeille ? Action irréversible.",
+      "needsYes": "Supprimer un tag modifie toutes les fiches qui l’ont ; ajoutez --yes pour confirmer"
+    },
+    "none": "Aucun tag pour l’instant."
+  },
+  "export": {
+    "none": "Aucun export pour l’instant. Lancez-en un avec : teak export",
+    "status": "Export {id} : {status}",
+    "processed": "{count, plural, one {# fiche traitée} other {# fiches traitées}}",
+    "counts": "{cards, plural, one {# fiche} other {# fiches}}, {files, plural, one {# fichier} other {# fichiers}}",
+    "readyUntil": "Disponible jusqu’à {when}. Téléchargez avec : teak export download",
+    "nextAvailable": "Prochain export disponible {when}",
+    "check": "Suivez-le avec : teak export status",
+    "keepsGoing": "L’export continue sur Teak. Suivez-le avec : teak export status",
+    "stoppedWaiting": "Attente arrêtée après {waited}. L’export continue.",
+    "noneReady": "Aucun export prêt à télécharger. Vérifiez avec : teak export status",
+    "weekly": "Vous pouvez lancer un export tous les 7 jours.",
+    "waitTip": "Attendez-le avec : teak export --wait, ou enregistrez-le quand il est prêt avec : teak export download"
+  },
+  "folders": {
+    "notFound": "Dossier introuvable : {ref}",
+    "rules": {
+      "addsTags": "ajoute les tags : {tags}",
+      "files": "classe : {query}",
+      "filesPaused": "classe : {query} (en pause)",
+      "pauseOrResume": "choisissez --pause ou --resume, pas les deux"
+    },
+    "smart": "intelligent : {query}",
+    "ruleRun": {
+      "status": "Application des règles {id} : {status}",
+      "counts": "{filed, plural, one {# fiche classée} other {# fiches classées}}, {tagged, plural, one {# fiche taguée} other {# fiches taguées}}",
+      "canUndo": "(annulable)",
+      "check": "Suivez-la avec : {command}",
+      "keepsGoing": "L’application des règles continue sur Teak.",
+      "progress": "{filed, plural, one {# fiche classée} other {# fiches classées}}, {tagged, plural, one {# fiche taguée} other {# fiches taguées}}",
+      "stoppedWaiting": "Attente arrêtée après {waited}. L’application des règles continue.",
+      "none": "{folder} n’a encore aucune application de règles"
+    },
+    "none": "Aucun dossier pour l’instant.",
+    "smartHasNoRules": "les dossiers intelligents n’ont pas de règles ; retirez --query ou les options de règle",
+    "update": {
+      "needsChange": "indiquez un nouveau nom, --color ou --query"
+    },
+    "delete": {
+      "confirm": "{count, plural, one {Supprimer le dossier « {name} » ? Ses fiches sont conservées.} other {Supprimer ces # dossiers ? Leurs fiches sont conservées.}} Action irréversible.",
+      "needsYes": "La suppression d’un dossier est irréversible ; ajoutez --yes pour confirmer",
+      "done": "Dossier {ref} supprimé ; ses fiches sont conservées"
+    },
+    "cards": {
+      "added": "{count, plural, one {# fiche ajoutée} other {# fiches ajoutées}} à {folder}",
+      "removed": "{count, plural, one {# fiche retirée} other {# fiches retirées}} de {folder}",
+      "atFolderLimit": "déjà dans le nombre maximal de dossiers pour une fiche"
+    }
+  },
+  "highlights": {
+    "notAnchored": "(pas encore trouvé dans l’article enregistré)",
+    "none": "Aucun surlignage sur cette fiche.",
+    "note": {
+      "textOrClear": "indiquez le texte de la note ou --clear, pas les deux",
+      "needsText": "indiquez le texte de la note, ou --clear"
+    },
+    "delete": {
+      "confirm": "{count, plural, one {Supprimer ce surlignage et sa note ?} other {Supprimer ces # surlignages et leurs notes ?}} Action irréversible.",
+      "needsYes": "La suppression d’un surlignage est irréversible ; ajoutez --yes pour confirmer",
+      "done": "Surlignage {id} retiré"
+    }
+  },
+  "list": {
+    "empty": {
+      "search": "Aucune fiche ne correspond à cette recherche.",
+      "filters": "Aucune fiche ne correspond à ces filtres.",
+      "favorites": "Aucune fiche favorite pour l’instant.",
+      "similar": "Aucune fiche similaire pour l’instant.",
+      "trash": "La Corbeille est vide.",
+      "cards": "Aucune fiche."
+    },
+    "stoppedAt": "Arrêté à {count, plural, one {# fiche} other {# fiches}} ; la liste continue.",
+    "similar": {
+      "pending": "Teak apprend encore à connaître cette fiche. Réessayez dans un instant.",
+      "missing": "Cette fiche est dans la Corbeille ou introuvable."
+    },
+    "nextPage": "Page suivante : --next {cursor}"
+  },
+  "table": {
+    "id": "ID",
+    "type": "Type",
+    "content": "Contenu",
+    "tags": "Tags",
+    "age": "Âge"
+  },
+  "card": {
+    "transcript": "Transcription :",
+    "fullTextWithJson": "(texte complet avec --json)",
+    "savedAgain": "réenregistrée : {when}",
+    "resaved": "Déjà dans Teak, remontée en haut",
+    "resavedFromArchive": "Déjà dans Teak, remontée en haut et sortie des Archives",
+    "yes": "oui",
+    "hiddenYes": "oui (cherchez #secret ou #hidden)",
+    "field": {
+      "id": "id",
+      "type": "type",
+      "title": "titre",
+      "created": "créée",
+      "updated": "modifiée",
+      "favorite": "favori",
+      "pinned": "épinglée",
+      "done": "terminée",
+      "hidden": "masquée",
+      "inTrash": "dans la corbeille",
+      "url": "url",
+      "from": "source",
+      "price": "prix",
+      "notes": "notes",
+      "tags": "tags",
+      "aiTags": "tags IA",
+      "colors": "couleurs",
+      "summary": "résumé",
+      "open": "ouvrir"
+    },
+    "hiddenTag": "masquée"
+  },
+  "links": {
+    "missing": "(manquante)",
+    "none": "Aucun lien.",
+    "more": "et d’autres (les 100 premiers affichés)",
+    "links": "Liens",
+    "linkedFrom": "Liée depuis"
+  },
+  "options": {
+    "limit": {
+      "invalid": "la limite doit être un nombre positif",
+      "help": "combien de fiches lister"
+    },
+    "time": {
+      "invalid": "doit être un moment comme 2026-01-01, 2026-01-01T09:30:00Z, 3d (il y a 3 jours) ou un horodatage en millisecondes"
+    },
+    "timeout": {
+      "invalid": "le délai doit être une durée comme 90s, 10m ou 1h"
+    },
+    "oneOf": "{name} doit être l’une de ces valeurs : {values}",
+    "hex": {
+      "invalid": "hex doit être une couleur comme #112233",
+      "help": "couleur exacte, répétable"
+    },
+    "paletteColor": {
+      "invalid": "une couleur de palette doit être un code hex comme #FF5500"
+    },
+    "date": {
+      "invalid": "la date doit être une expression comme \"today\", \"last week\", \"march 2026\" ou \"2026-01-01 to 2026-02-01\"",
+      "help": "créée dans une période, comme \"last week\" ou \"march 2026\""
+    },
+    "mustBe": "{name} doit être {values}",
+    "seed": {
+      "invalid": "la graine doit être un nombre entier de 0 à {max}",
+      "help": "avec --sort shuffle : la même graine donne le même ordre"
+    },
+    "cursor": {
+      "help": "ancien nom de --next",
+      "renamed": "--cursor est désormais --next"
+    },
+    "query": {
+      "quoteDash": "Mettez entre guillemets une recherche avec un - : {example}"
+    },
+    "similarTo": {
+      "help": "uniquement les fiches les plus proches par le sens d’une fiche"
+    },
+    "type": {
+      "help": "type de fiche ; répétez pour accepter l’un de plusieurs"
+    },
+    "tag": {
+      "help": "tag exact ; répétez pour accepter l’un de plusieurs"
+    },
+    "favorited": {
+      "help": "favoris uniquement"
+    },
+    "pinned": {
+      "help": "fiches épinglées uniquement, dans leur ordre d’épinglage"
+    },
+    "trashed": {
+      "help": "fiches de la Corbeille uniquement"
+    },
+    "archived": {
+      "help": "fiches archivées uniquement"
+    },
+    "folder": {
+      "help": "fiches de ce dossier, par nom ou id"
+    },
+    "style": {
+      "help": "style visuel, répétable : {values}"
+    },
+    "hue": {
+      "help": "famille de couleurs, répétable : {values}"
+    },
+    "mode": {
+      "help": "comment --query trouve les fiches : hybrid (mots et sens, par défaut), keyword ou semantic"
+    },
+    "next": {
+      "help": "reprendre une liste là où elle s’est arrêtée"
+    },
+    "sort": {
+      "help": "newest, oldest, relevance (meilleure correspondance, avec --query), shuffle, title (A–Z), site, updated ou opened"
+    },
+    "createdAfter": {
+      "help": "enregistrée à partir d’un moment : 2026-01-01, 3d (il y a 3 jours) ou un horodatage en millisecondes"
+    },
+    "createdBefore": {
+      "help": "enregistrée jusqu’à un moment : 2026-01-01, 3d (il y a 3 jours) ou un horodatage en millisecondes"
+    },
+    "include": {
+      "help": "content, metadata, processing"
+    },
+    "all": {
+      "help": "suivre chaque page, jusqu’à {count, plural, one {# fiche} other {# fiches}}"
+    }
+  },
+  "global": {
+    "json": "écrire un document JSON sur stdout",
+    "fields": "avec --json, ne garder que ces clés, p. ex. id,url,tags",
+    "apiKey": "clé API Teak, ou - pour la lire depuis stdin (ou définissez TEAK_API_KEY ; une clé passée en option est visible des autres processus)",
+    "apiUrl": "URL de base de l’API Teak (comme TEAK_API_URL)",
+    "trace": "envoyer la trace de cette commande à Teak et afficher son id (ou définissez TEAK_OTLP_URL)",
+    "fieldsInvalid": "fields doit contenir des noms comme id,url",
+    "fieldsNeedJson": "--fields fonctionne avec --json"
+  },
+  "usage": {
+    "unrecognizedFlag": "Option inconnue : {flag} dans la commande teak {command}",
+    "missingSubcommand": "Sous-commande manquante pour « {command} »",
+    "searchHint": "Pour exclure quelque chose d’une recherche, mettez-le entre guillemets : {quoted}, ou placez -- devant : {dashed}"
+  },
+  "update": {
+    "available": "teak-cli {latest} est disponible (vous avez {current}). Mettez à jour avec : npm install -g teak-cli@latest"
+  },
+  "credentialLock": {
+    "uncertain": "Le propriétaire du verrou d’identifiants est incertain ; inspectez le verrou avant de réessayer.",
+    "unsafe": "Verrou d’identifiants non sûr.",
+    "timedOut": "Délai dépassé en attendant le verrou d’identifiants ; vérifiez le propriétaire incertain avant de réessayer.",
+    "invalidTimeout": "Délai du verrou d’identifiants non valide."
+  },
+  "auth": {
+    "signOutFailed": "Impossible de déconnecter la CLI Teak. Vos identifiants sont toujours enregistrés. Vérifiez votre connexion et relancez teak logout.",
+    "signedOutHere": "Déconnecté sur cet appareil. Pour déconnecter les autres installations, allez dans Réglages → Sécurité → Apps connectées.",
+    "loggedOut": "Déconnecté de Teak.",
+    "browserTimedOut": "Délai dépassé en attendant la connexion dans le navigateur.",
+    "callback": {
+      "invalid": "Retour de connexion Teak non valide.",
+      "completing": "La connexion est déjà en cours de finalisation.",
+      "returnToTerminal": "Revenez à votre terminal pour terminer la connexion.",
+      "failed": "La connexion à Teak n’a pas pu aboutir. Relancez teak login."
+    },
+    "openLink": "Ouvrez le lien ci-dessus pour vous connecter.",
+    "noBrowser": "Impossible d’ouvrir un navigateur. Ouvrez le lien ci-dessus pour vous connecter.",
+    "noCallbackPort": "Impossible d’ouvrir un port local pour le retour OAuth.",
+    "loggedIn": "Connecté à Teak.",
+    "signedInAs": "Connecté en tant que {email} via {source}."
+  },
+  "fields": {
+    "unknown": "{count, plural, one {champ inconnu} other {champs inconnus}} {names} ; champs disponibles : {known}",
+    "changeMade": "La modification a été faite."
+  },
+  "interrupted": {
+    "changeMayFinish": "Une modification déjà envoyée peut encore aboutir ; vérifiez avant de relancer la commande."
+  },
+  "program": {
+    "sayHowManyCardsIn": "indique combien de fiches de votre bibliothèque ont le tag ; ne change rien",
+    "donTAskForConfirmation": "ne pas demander de confirmation",
+    "aCardId": "un id de fiche",
+    "cardIds": "ids de fiches",
+    "searchTextTheSameAs": "texte de recherche, comme --query",
+    "searchCardsEGSite": "Cherche des fiches, p. ex. 'site:github.com tag:design' ou \"design -tag:old\"",
+    "listTheCardsClosestIn": "Liste les fiches les plus proches par le sens d’une fiche",
+    "textAUrlOrA": "texte, URL ou chemin de fichier ; lit stdin s’il est omis",
+    "saveALinkAnyText": "enregistre un lien ; tout texte devient son contenu",
+    "uploadAFile": "importe un fichier",
+    "commaSeparatedTags": "tags séparés par des virgules",
+    "notesToAddToThe": "notes à ajouter à la fiche",
+    "thePageTheTextCame": "la page d’où vient le texte ; il reste un texte, pas un lien",
+    "theTitleOfThatPage": "le titre de cette page",
+    "cardTypeOmitToLet": "type de fiche ; omettez-le pour que Teak détecte liens, citations et palettes",
+    "saveTextALinkOr": "Enregistre un texte, un lien ou un fichier comme fiche",
+    "deleteForeverInsteadOfMoving": "supprimer définitivement au lieu de placer dans la Corbeille",
+    "skipTheConfirmationForPermanent": "ignorer la confirmation de --permanent",
+    "moveCardsToTrashOr": "Place des fiches dans la Corbeille, ou les supprime définitivement",
+    "printACardSText": "Affiche le texte d’une fiche : le texte de son document ou sa transcription, ou l’article d’un lien avec --kind article",
+    "whereToSaveItOr": "où l’enregistrer, ou - pour stdout ; par défaut, son nom de fichier",
+    "replaceAnExistingFile": "remplacer un fichier existant",
+    "saveACardSOriginal": "Enregistre le fichier d’origine d’une fiche",
+    "listCards": "Liste les fiches",
+    "listCardsInTrash": "Liste les fiches de la Corbeille",
+    "restoreCardsFromTrash": "Restaure des fiches depuis la Corbeille",
+    "refreshSummariesTagsAndLink": "Actualise les résumés, tags et aperçus de liens des fiches",
+    "archiveCardsHideThemFrom": "Archive des fiches : les masque de la bibliothèque sans les supprimer",
+    "returnArchivedCardsToThe": "Remet des fiches archivées dans la bibliothèque",
+    "listTheCardsACard": "Liste les fiches vers lesquelles une fiche pointe avec [[…]], et celles qui pointent vers elle",
+    "openACardInTeak": "Ouvre une fiche dans Teak sur le web",
+    "favoriteACard": "Ajoute une fiche aux favoris",
+    "removeACardFromFavorites": "Retire une fiche des favoris",
+    "unpinACard": "Désépingle une fiche",
+    "markALinkReadWatched": "Marque un lien comme lu, vu, acheté ou terminé",
+    "markALinkNotDone": "Marque un lien comme pas encore terminé",
+    "showACardSDetails": "Affiche les détails d’une fiche",
+    "newContentOrToRead": "nouveau contenu, ou - pour lire stdin",
+    "theCardSNotes": "les notes de la fiche",
+    "theCardSLink": "le lien de la fiche",
+    "replacesTheCardSOwn": "remplace les tags propres à la fiche",
+    "addAColorToA": "ajoute une couleur à une fiche palette ; répétable",
+    "removeAColorFromA": "retire une couleur d’une fiche palette (avant tout --add-color) ; répétable",
+    "changeACardSContent": "Modifie le contenu, le titre, les notes, le lien, les tags ou les couleurs de palette d’une fiche",
+    "listFavoriteCards": "Liste les fiches favorites",
+    "everyPinnedCardSId": "l’id de chaque fiche épinglée, de la première à la dernière",
+    "reorderThePinnedCards": "Réordonne les fiches épinglées",
+    "listTheCardsPinnedTo": "Liste les fiches épinglées en haut, de la première à la dernière",
+    "aLinkCard": "une fiche lien",
+    "goBackToTheImage": "revenir à l’image que Teak a trouvée pour le lien",
+    "replaceALinkCardS": "Remplace l’image d’une fiche lien, ou la réinitialise avec --reset",
+    "theLinkToLookFor": "le lien à chercher",
+    "printTheIdOfThe": "Affiche l’id de la fiche qui enregistre ce lien (en ignorant http/https, www., une barre oblique finale, un #fragment (mais pas une route #/ ou #!) et les paramètres utm_*, fbclid et gclid) ; sort avec introuvable s’il n’y en a aucune",
+    "anArxivLinkCardS": "l’id d’une fiche lien arXiv",
+    "saveAnArxivLinkS": "Enregistre l’article d’un lien arXiv comme fiche document",
+    "jsonItemsOrNoFile": "éléments JSON ; - ou sans --file lit stdin",
+    "oldNameOfFile": "ancien nom de --file",
+    "checkEachItemHasThe": "vérifie que chaque élément a les champs nécessaires à son opération ; ne change rien",
+    "inputIsNowFile": "--input est désormais --file",
+    "tZDDaysAgo": "2026-01-01, 2026-01-01T09:30:00Z, 3d (il y a 3 jours) ou un horodatage en millisecondes",
+    "continueFromWhereTheLast": "reprendre là où la dernière page s’est arrêtée",
+    "howManyCardsPerPage": "combien de fiches par page",
+    "listCardsChangedSinceA": "Liste les fiches modifiées depuis un moment",
+    "listSearchCreateAndChange": "Liste, cherche, crée et modifie des fiches",
+    "listTagsAndAddRemove": "Liste les tags, et les ajoute, retire, renomme, fusionne ou supprime",
+    "listTagsWithHowMany": "Liste les tags avec le nombre de fiches qui utilisent chacun",
+    "theTagsToAdd": "les tags à ajouter",
+    "addTagsToACard": "Ajoute des tags à une fiche",
+    "theTagsToRemove": "les tags à retirer",
+    "removeTagsFromACard": "Retire des tags d’une fiche, y compris ceux ajoutés par Teak",
+    "teakTagsRmIsNow": "teak tags rm est désormais teak tags remove",
+    "oldNameOfTagsRemove": "Ancien nom de tags remove",
+    "theTagToRenameIn": "le tag à renommer, quelle que soit la casse",
+    "theNewNameAsWritten": "le nouveau nom, tel qu’écrit",
+    "waitUntilEveryCardHas": "attendre que toutes les fiches aient changé",
+    "renameATagOnEvery": "Renomme un tag sur toutes les fiches, y compris la Corbeille et les Archives",
+    "theTagToMergeAway": "le tag à fusionner, qui disparaît",
+    "theTagToKeep": "le tag à conserver",
+    "replaceATagWithAnother": "Remplace un tag par un autre sur toutes les fiches",
+    "theTagToRemoveFrom": "le tag à retirer de toutes les fiches",
+    "removeATagFromEvery": "Retire un tag de toutes les fiches ; les fiches sont conservées",
+    "theIdTagsRenameMerge": "l’id affiché par tags rename, merge ou delete",
+    "waitUntilItFinishes": "attendre la fin",
+    "showHowFarATag": "Montre où en est un renommage, une fusion ou une suppression de tag",
+    "folderNameOrId": "nom ou id du dossier",
+    "aRuleRunIdThe": "un id d’application des règles ; par défaut, la dernière du dossier",
+    "listCreateAndChangeFolders": "Liste, crée et modifie des dossiers",
+    "listFoldersWithHowMany": "Liste les dossiers avec le nombre de fiches de chacun ; les dossiers intelligents affichent leur recherche",
+    "showOneFolderItsId": "Affiche un dossier : son id, son nombre de fiches, son nom et sa recherche intelligente",
+    "theFolderSName": "le nom du dossier",
+    "saveASearchAsA": "enregistre une recherche comme dossier intelligent, p. ex. 'tag:design type:link'",
+    "aTagEveryCardPut": "un tag que reçoit chaque fiche placée dans le dossier ; répétable",
+    "fileCardsThatMatchThis": "classe dans le dossier les fiches correspondant à cette recherche, p. ex. 'tag:fonts'",
+    "createAFolderOrWith": "Crée un dossier, ou avec --query un dossier intelligent qui affiche les fiches correspondant à une recherche",
+    "replaceTheFolderSTags": "remplace les tags du dossier par ceux-ci ; répétable",
+    "clearTheFolderSTags": "efface les tags du dossier",
+    "fileCardsThatMatchThis2": "classe les fiches correspondant à cette recherche",
+    "clearTheAutoFileSearch": "efface la recherche de classement automatique",
+    "pauseTheAutoFileSearch": "met en pause la recherche de classement automatique",
+    "resumeTheAutoFileSearch": "reprend la recherche de classement automatique",
+    "waitUntilTheRuleRun": "attendre la fin de l’application des règles",
+    "showOrChangeAManual": "Affiche ou modifie les règles d’un dossier manuel : les tags que reçoivent ses fiches, et une recherche qui y classe des fiches. Les nouvelles règles s’appliquent à vos fiches existantes",
+    "showHowFarAFolder": "Montre où en est une application des règles d’un dossier et si elle peut être annulée",
+    "undoAFolderRuleRun": "Annule une application des règles d’un dossier dans la journée : retire les fiches classées et les tags ajoutés",
+    "newName": "nouveau nom",
+    "aSmartFolderSNew": "la nouvelle recherche d’un dossier intelligent",
+    "renameAFolderChangeIts": "Renomme un dossier, change sa couleur ou la recherche d’un dossier intelligent",
+    "folderNamesOrIds": "noms ou ids de dossiers",
+    "deleteFoldersTheirCardsAre": "Supprime des dossiers ; leurs fiches sont conservées",
+    "addCardsToAFolder": "Ajoute des fiches à un dossier (les dossiers intelligents refusent les fiches)",
+    "removeCardsFromAFolder": "Retire des fiches d’un dossier ; les fiches sont conservées",
+    "listAddNoteAndDelete": "Liste, ajoute, annote et supprime des surlignages dans l’article d’un lien",
+    "aLinkCardSId": "l’id d’une fiche lien",
+    "listALinkSHighlights": "Liste les surlignages d’un lien dans l’ordre de l’article, avec leurs ids et notes",
+    "textFromTheLinkS": "texte de l’article enregistré du lien",
+    "aNoteOnTheHighlight": "une note sur le surlignage",
+    "textJustBeforeTheQuote": "texte juste avant la citation",
+    "textJustAfterTheQuote": "texte juste après la citation",
+    "highlightAPassageOfA": "Surligne un passage de l’article enregistré d’un lien, trouvé par son texte (la première occurrence, sauf si --prefix ou --suffix en désigne une autre)",
+    "highlightId": "id du surlignage",
+    "theNote": "la note",
+    "removeTheNote": "retirer la note",
+    "writeOrChangeAHighlight": "Écrit ou modifie la note d’un surlignage, ou l’efface avec --clear",
+    "highlightIds": "ids de surlignages",
+    "deleteHighlightsAndTheirNotes": "Supprime des surlignages et leurs notes",
+    "waitThenSaveTheZip": "attendre, puis enregistrer le ZIP ici, ou - pour stdout",
+    "waitUntilTheExportIs": "attendre que l’export soit prêt",
+    "exportEveryCardAndOriginal": "Exporte toutes les fiches et tous les fichiers d’origine dans un ZIP",
+    "showTheLatestExport": "Affiche le dernier export",
+    "whereToSaveTheZip": "où enregistrer le ZIP, ou - pour stdout",
+    "saveTheLatestReadyExport": "Enregistre le dernier export prêt",
+    "printTheSignInUrl": "afficher l’URL de connexion au lieu de l’ouvrir",
+    "signInToTeakIn": "Se connecter à Teak dans le navigateur",
+    "signOutAndDisconnectThe": "Se déconnecter et déconnecter la CLI",
+    "checkHowTheCliSigns": "Vérifie comment la CLI se connecte",
+    "showWhichAccountAndCredential": "Affiche le compte et l’identifiant qu’utilise la CLI",
+    "showYourAccountPlanAnd": "Affiche votre compte, votre forfait et votre utilisation des fiches",
+    "printAShellCompletionScript": "Affiche un script de complétion shell pour teak",
+    "theCommandToExplain": "la commande à expliquer",
+    "findCommandsByWhatThey": "trouve des commandes d’après ce qu’elles font",
+    "showHelpForTeakOr": "Affiche l’aide de teak ou d’une commande",
+    "commandLineClientForTeak": "Client en ligne de commande pour Teak",
+    "waitTimeout": "avec --wait, arrêter d’attendre après cette durée (par défaut {duration})",
+    "contentKind": "un type de texte : {kinds}",
+    "oldWayTo": "ancienne façon de {command}",
+    "flagIsNowCommand": "{flag} est désormais une commande à part : {command}",
+    "pinCard": "Épingle une fiche en haut de la bibliothèque (jusqu’à {max})",
+    "thumbnailFile": "une image JPEG, PNG, WebP, GIF ou AVIF de moins de {size}",
+    "bulk": "Exécute une opération sur jusqu’à {max} fiches depuis un fichier JSON",
+    "shortcut": "{description} ({command})"
+  },
+  "help": {
+    "exit": {
+      "success": "succès",
+      "failed": "la requête a échoué, une attente a expiré ou certains éléments d’un lot ont échoué",
+      "usage": "utilisation : commande ou option inconnue, valeur incorrecte ou --yes manquant",
+      "auth": "non connecté, ou la clé API a été refusée",
+      "notFound": "introuvable",
+      "rateLimited": "limite de requêtes atteinte",
+      "stopped": "arrêté avec Ctrl+C (143 en cas d’arrêt forcé, 129 en cas de raccrochage)"
+    },
+    "env": {
+      "apiKey": "une clé API ; utilisée à la place de la connexion enregistrée",
+      "apiUrl": "l’URL de base de l’API (par défaut https://teakvault.com/api)",
+      "timeout": "la durée maximale d’une requête (par défaut 10000)",
+      "otlp": "envoie ici la trace de chaque commande (OTLP/JSON) ; --trace utilise celle de Teak",
+      "lang": "la langue de lecture (en, es, pt-BR, de, fr, ja, ko, zh-Hans) ; --json, la CI et les agents reçoivent l’anglais",
+      "agents": "ne jamais demander de saisie ni ouvrir de navigateur",
+      "noUpdateCheck": "ne pas demander chaque jour à npm si un teak-cli plus récent est sorti"
+    },
+    "exitCodes": "CODES DE SORTIE",
+    "environment": "ENVIRONNEMENT",
+    "json": "Ajoutez --json à n’importe quelle commande pour un document JSON sur stdout, et --fields pour ne garder que certaines clés.",
+    "jsonError": "Avec --json, une erreur est une ligne sur stderr : {shape}.",
+    "find": "Trouvez une commande d’après ce qu’elle fait : {search}. Aide en JSON : {json}",
+    "search": {
+      "needsWords": "dites ce que vous voulez faire : {example}",
+      "none": "Aucune commande ne correspond. Voir toutes les commandes avec : teak --help"
+    },
+    "shortcuts": "Raccourcis"
+  }
+}

@@ -5,6 +5,7 @@ import {
   TeakApiError,
   type TeakApiErrorCode,
 } from "teak-sdk";
+import { type CliKey, text } from "./i18n";
 
 /** A failure the CLI itself raises, with the command that gets past it. */
 export class CliError extends TeakApiError {
@@ -104,24 +105,24 @@ export class InterruptedError extends Data.TaggedError("InterruptedError")<{
   readonly next?: string;
 }> {
   constructor(next?: string) {
-    super({ message: "Stopped.", ...(next === undefined ? {} : { next }) });
+    super({
+      message: text("errors.stopped"),
+      ...(next === undefined ? {} : { next }),
+    });
   }
 }
 
 /** What went wrong signing in, in the CLI's words; the next step follows. */
-const SIGN_IN_WORDS: Record<OAuthFailure, string> = {
-  account_changed: "The signed-in account changed.",
-  account_unverified: "Could not verify your account.",
-  cancelled: "Sign-in was not completed.",
-  not_verified: "Sign-in was not completed.",
-  previous_kept:
-    "Your existing session is still saved. Run teak logout before signing in again.",
-  provider_changed:
-    "Authentication changed during sign-in. Run teak login again.",
-  signed_out: "Sign-in was cancelled by logout. Run teak login again.",
-  token_rejected: "Could not complete Teak sign-in.",
-  unexpected_issuer:
-    "Discovered authentication server does not match TEAK_AUTH_URL.",
+const SIGN_IN_WORDS: Record<OAuthFailure, CliKey> = {
+  account_changed: "errors.signIn.accountChanged",
+  account_unverified: "errors.signIn.accountUnverified",
+  cancelled: "errors.signIn.notCompleted",
+  not_verified: "errors.signIn.notCompleted",
+  previous_kept: "errors.signIn.previousKept",
+  provider_changed: "errors.signIn.providerChanged",
+  signed_out: "errors.signIn.signedOut",
+  token_rejected: "errors.signIn.tokenRejected",
+  unexpected_issuer: "errors.signIn.unexpectedIssuer",
 };
 
 /** A flag or argument the command can't take: the user's to fix. */
@@ -131,13 +132,13 @@ export const isUsage = (error: unknown) =>
 const waitText = (retryAt: number, now: number) => {
   const seconds = Math.max(1, Math.ceil((retryAt - now) / 1000));
   if (seconds < 90) {
-    return `${seconds} second${seconds === 1 ? "" : "s"}`;
+    return text("errors.wait.seconds", { count: seconds });
   }
   const minutes = Math.ceil(seconds / 60);
   if (minutes < 90) {
-    return `${minutes} minutes`;
+    return text("errors.wait.minutes", { count: minutes });
   }
-  return `${Math.ceil(minutes / 60)} hours`;
+  return text("errors.wait.hours", { count: Math.ceil(minutes / 60) });
 };
 
 // Commands whose ids name cards, so a missing one can point at search.
@@ -164,33 +165,40 @@ export const nextStepFor = (
       return context.usageNext;
     }
     return context.command
-      ? `See the options with: ${helpCommand(context.command)}`
-      : "See the commands and options with: teak --help";
+      ? text("errors.next.seeOptions", {
+          command: helpCommand(context.command),
+        })
+      : text("errors.next.seeCommands");
   }
   if (!(error instanceof TeakApiError)) {
     return;
   }
   switch (error.kind) {
     case "auth":
-      return "Sign in with: teak login (or set TEAK_API_KEY)";
+      return text("errors.next.signIn");
     case "rate_limited":
       return error.retryAt
-        ? `Try again in ${waitText(error.retryAt, context.now ?? Date.now())}.`
-        : "Wait a moment, then try again.";
+        ? text("errors.next.tryAgainIn", {
+            wait: waitText(error.retryAt, context.now ?? Date.now()),
+          })
+        : text("errors.next.waitAMoment");
     case "network":
       return error.code === "TIMEOUT"
-        ? "Try again, or allow longer with TEAK_API_REQUEST_TIMEOUT_MS (milliseconds)."
-        : `Check your connection. The CLI is using ${context.apiUrl} (set TEAK_API_URL to change it).`;
+        ? text("errors.next.timeout")
+        : text("errors.next.checkConnection", { apiUrl: context.apiUrl });
     case "unavailable":
     case "server":
       return error.code === "PARSE_ERROR" || error.code === "REQUEST_FAILED"
         ? undefined
-        : "Try again in a moment.";
+        : text("errors.next.tryAgainSoon");
     case "not_found":
       return error.code === "NOT_FOUND" &&
         context.ids?.length &&
         takesCardIds(context.command)
-        ? 'Find a card\'s id with: teak search "<words>" (or teak trash for cards in Trash)'
+        ? text("errors.next.findCardId", {
+            search: 'teak search "<words>"',
+            trash: "teak trash",
+          })
         : undefined;
     default:
       return;
@@ -258,9 +266,11 @@ export const describeError = (
   context: ErrorContext
 ): ErrorReport => {
   let raw =
-    error instanceof Error ? error.message : String(error ?? "Request failed");
+    error instanceof Error
+      ? error.message
+      : String(error ?? text("errors.requestFailed"));
   if (error instanceof OAuthSessionError) {
-    raw = SIGN_IN_WORDS[error.reason];
+    raw = text(SIGN_IN_WORDS[error.reason]);
   }
   const message = withId(raw.replace(/^error: /, "").trim(), error, context);
   const next = nextStepFor(error, context);
@@ -283,6 +293,8 @@ export const describeError = (
 export const formatErrorText = (report: ErrorReport) =>
   [
     report.message,
-    ...(report.requestId ? [`Request ID: ${report.requestId}`] : []),
+    ...(report.requestId
+      ? [text("errors.requestId", { requestId: report.requestId })]
+      : []),
     ...(report.next ? [report.next] : []),
   ].join("\n");

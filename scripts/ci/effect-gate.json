@@ -62,13 +62,5 @@
     "thenChain": 2,
     "tryCatch": 6,
     "fetch": 5
-  },
-  "scripts": {
-    "async": 44,
-    "newPromise": 3,
-    "promiseApi": 5,
-    "thenChain": 0,
-    "tryCatch": 6,
-    "fetch": 1
   }
 }

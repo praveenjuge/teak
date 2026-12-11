@@ -161,6 +161,9 @@ export function ArchivedCopyView(copy: ArchivedCopy) {
             Effect.orElseSucceed(() => "missing" as const),
             Effect.flatMap((status) => Effect.sync(() => setStatus(status))),
             Effect.provide(FetchHttpClient.layer),
+            // No `traceparent`: the files host answers a plain HEAD, and a
+            // custom header would make it a CORS preflight it refuses.
+            Effect.provideService(HttpClient.TracerPropagationEnabled, false),
             Effect.forkScoped
           )
         : Effect.sync(() => setStatus("missing")),

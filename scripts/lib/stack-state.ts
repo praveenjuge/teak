@@ -5,10 +5,11 @@
  * other's ports and either can be stopped after a crash.
  *
  * The e2e CLI loads this file under Node (packages/tests/src/helpers/env.ts),
- * so it uses only `node:` modules, no Bun APIs.
+ * so it uses only `node:` modules and Effect, no Bun APIs. The readers stay
+ * synchronous for those callers; what can throw goes through `Result.try`.
  */
 
-import { type ChildProcess, execFileSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -17,6 +18,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { Effect, Result, Schedule } from "effect";
 import type { WorktreePorts } from "../dev/worktree-env.ts";
 
 export interface StackUrls {
@@ -64,12 +66,12 @@ export const readStackState = (root: string): StackState | null => {
   if (!existsSync(path)) {
     return null;
   }
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(path, "utf-8"));
-    return isStackState(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
+  const parsed = Result.try((): unknown =>
+    JSON.parse(readFileSync(path, "utf-8"))
+  );
+  return Result.isSuccess(parsed) && isStackState(parsed.success)
+    ? parsed.success
+    : null;
 };
 
 const isStackState = (value: unknown): value is StackState => {
@@ -93,14 +95,14 @@ const validPid = (pid: unknown): pid is number =>
 
 // Signal 0 checks existence. Only ESRCH proves the target is gone; EPERM
 // means it exists but belongs to someone else.
-const exists = (target: number): boolean => {
-  try {
-    process.kill(target, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code !== "ESRCH";
-  }
-};
+const exists = (target: number): boolean =>
+  Result.match(
+    Result.try(() => process.kill(target, 0)),
+    {
+      onFailure: (error) => (error as NodeJS.ErrnoException).code !== "ESRCH",
+      onSuccess: () => true,
+    }
+  );
 
 export const isProcessAlive = (pid: number): boolean =>
   validPid(pid) && exists(pid);
@@ -111,12 +113,12 @@ export const isProcessAlive = (pid: number): boolean =>
 const commands = ():
   | { command: string; pgid: number; pid: number }[]
   | null => {
-  try {
-    return execFileSync("ps", ["-axo", "pid=,pgid=,command="], {
-      encoding: "utf-8",
-    })
-      .split("\n")
-      .flatMap((line) => {
+  const output = Result.try(() =>
+    execFileSync("ps", ["-axo", "pid=,pgid=,command="], { encoding: "utf-8" })
+  );
+  return Result.isFailure(output)
+    ? null
+    : output.success.split("\n").flatMap((line) => {
         const match = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line);
         return match
           ? [
@@ -128,9 +130,6 @@ const commands = ():
             ]
           : [];
       });
-  } catch {
-    return null;
-  }
 };
 
 const STACK_OWNERS = [
@@ -198,92 +197,41 @@ const groupAlive = (group: number): boolean => {
   );
 };
 
-const signalGroup = (group: number, signal: NodeJS.Signals): boolean => {
-  try {
-    return process.kill(-group, signal);
-  } catch {
-    return false;
-  }
-};
+const signalGroup = (group: number, signal: NodeJS.Signals): boolean =>
+  Result.getOrElse(
+    Result.try(() => process.kill(-group, signal)),
+    () => false
+  );
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-export const stopOrphanedStack = async (root: string): Promise<boolean> => {
-  const state = readStackState(root);
-  if (!state || isStackRunning(state)) {
-    return false;
-  }
-  for (const group of state.groups) {
-    if (!groupAlive(group)) {
-      continue;
-    }
+/** Interrupts a group, waits up to 15s for it to go, then force-stops it. */
+const stopStackGroup = (group: number) =>
+  Effect.gen(function* () {
     signalGroup(group, "SIGINT");
-    const deadline = Date.now() + 15_000;
-    while (groupAlive(group) && Date.now() < deadline) {
-      await sleep(200);
-    }
+    yield* Effect.sync(() => groupAlive(group)).pipe(
+      Effect.repeat({
+        schedule: Schedule.spaced("200 millis"),
+        until: (alive) => !alive,
+      }),
+      Effect.timeoutOption("15 seconds")
+    );
     if (groupAlive(group)) {
       signalGroup(group, "SIGKILL");
     }
-  }
-  rmSync(stackStatePath(root), { force: true });
-  return true;
-};
+  });
 
-export const waitFor = async (
-  url: string,
-  child: ChildProcess,
-  timeoutMs: number
-) => {
-  const deadline = Date.now() + timeoutMs;
-  let refusals = 0;
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null) {
-      throw new Error(`The stack exited before ${url} came up`);
+/**
+ * Stops what a stack left running when its owner died without cleaning up,
+ * and forgets its state. False when there was nothing orphaned.
+ */
+export const stopOrphanedStack = (root: string) =>
+  Effect.gen(function* () {
+    const state = readStackState(root);
+    if (!state || isStackRunning(state)) {
+      return false;
     }
-    try {
-      // The web app redirects to sign-in, so follow redirects and require the
-      // final page (or the API health check) to succeed. Only the stack's own
-      // loopback URLs are polled.
-      // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
-      const response = await fetch(url);
-      const body = await response.text();
-      if (response.ok) {
-        return;
-      }
-      refusals = response.status < 500 ? refusals + 1 : 0;
-      if (refusals >= 15) {
-        throw new Error(
-          `${url} keeps answering ${response.status}: ${body.slice(0, 200).trim()}`
-        );
-      }
-    } catch (error) {
-      if (error instanceof Error && error.message.startsWith(url)) {
-        throw error;
-      }
-    }
-    await sleep(1000);
-  }
-  throw new Error(`${url} did not come up within ${timeoutMs / 1000}s`);
-};
-
-const signalChildGroup = (child: ChildProcess, signal: NodeJS.Signals) =>
-  child.pid !== undefined && signalGroup(child.pid, signal);
-
-// Each stack process runs in its own process group (wrangler and Vite start
-// children), so interrupt the group first and force-stop whatever remains.
-export const stopGroup = async (child: ChildProcess) => {
-  if (!child.pid) {
-    return;
-  }
-  if (child.exitCode !== null || child.signalCode !== null) {
-    // The leader is gone, but what it started may still run in its group: a
-    // `wrangler dev` that crashed can leave workerd holding its port.
-    signalChildGroup(child, "SIGKILL");
-    return;
-  }
-  const exited = new Promise((resolve) => child.once("exit", resolve));
-  signalChildGroup(child, "SIGINT");
-  await Promise.race([exited, sleep(15_000)]);
-  signalChildGroup(child, "SIGKILL");
-};
+    yield* Effect.forEach(state.groups.filter(groupAlive), stopStackGroup, {
+      discard: true,
+    });
+    rmSync(stackStatePath(root), { force: true });
+    return true;
+  });

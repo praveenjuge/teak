@@ -115,6 +115,29 @@ const isGlobalFetch = (callee: ts.Expression): boolean =>
     GLOBAL_OBJECTS.has(callee.expression.text));
 
 export const ALLOW = "biome-ignore lint/plugin/no-promise-code";
+const ALLOW_START = "biome-ignore-start lint/plugin/no-promise-code";
+const ALLOW_END = "biome-ignore-end lint/plugin/no-promise-code";
+
+/**
+ * The lines Biome's suppressions cover: the line after a `biome-ignore`, and
+ * every line between a `biome-ignore-start` and its `biome-ignore-end`.
+ */
+export const allowedLines = (lines: readonly string[]): Set<number> => {
+  const allowed = new Set<number>();
+  let inRange = false;
+  for (const [index, line] of lines.entries()) {
+    if (line.includes(ALLOW_START)) {
+      inRange = true;
+    } else if (line.includes(ALLOW_END)) {
+      inRange = false;
+    } else if (inRange) {
+      allowed.add(index);
+    } else if (line.includes(ALLOW)) {
+      allowed.add(index + 1);
+    }
+  }
+  return allowed;
+};
 
 /**
  * An Astro component's frontmatter, the TypeScript between its `---` fences,
@@ -133,10 +156,7 @@ export const countSource = (path: string, text: string): Counts => {
   const counts = zero();
   const source = path.endsWith(".astro") ? astroFrontmatter(text) : text;
   const lines = source.split("\n");
-  // Biome's suppression comment covers the code on the next line.
-  const allowed = new Set(
-    lines.flatMap((line, index) => (line.includes(ALLOW) ? [index + 1] : []))
-  );
+  const allowed = allowedLines(lines);
   const file = ts.createSourceFile(
     path,
     source,

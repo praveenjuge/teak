@@ -31,6 +31,7 @@ import {
   SHELLS,
   writeCommandSearch,
 } from "./help";
+import { text as message } from "./i18n";
 import {
   addHighlight,
   CONTENT_KINDS,
@@ -168,23 +169,22 @@ const waitFlags = (wait: string) => ({
   wait: toggle("wait", wait),
   timeout: parsed(
     "timeout",
-    `with --wait, stop waiting after this long (default ${formatDuration(DEFAULT_WAIT_TIMEOUT_MS)})`,
+    message("program.waitTimeout", {
+      duration: formatDuration(DEFAULT_WAIT_TIMEOUT_MS),
+    }),
     parseDuration,
     { metavar: "DURATION" }
   ),
 });
 
 const dryRunFlag = () =>
-  toggle(
-    "dry-run",
-    "say how many cards in your library have the tag; change nothing"
-  );
+  toggle("dry-run", message("program.sayHowManyCardsIn"));
 
-const yesFlag = (description = "don't ask for confirmation") =>
+const yesFlag = (description = message("program.donTAskForConfirmation")) =>
   toggle("yes", description, { alias: "y" });
 
-const cardId = () => required("id", "a card id");
-const cardIds = () => variadic("ids", "card ids");
+const cardId = () => required("id", message("program.aCardId"));
+const cardIds = () => variadic("ids", message("program.cardIds"));
 
 type Build = (path: string, name: string) => Command.Command.Any;
 
@@ -201,18 +201,13 @@ const searchBuilder: Build = (path, name) =>
   Command.make(
     name,
     {
-      search: optionalArgument("query", "search text, the same as --query"),
+      search: optionalArgument("query", message("program.searchTextTheSameAs")),
       ...listOptions(),
     },
     act(path, ({ search, ...options }) =>
       writeCards({ ...options, query: search || options.query }, "search")
     )
-  ).pipe(
-    describe(
-      "Search cards, e.g. 'site:github.com tag:design' or \"design -tag:old\"",
-      path
-    )
-  );
+  ).pipe(describe(message("program.searchCardsEGSite"), path));
 
 const similarBuilder: Build = (path, name) =>
   Command.make(
@@ -221,39 +216,35 @@ const similarBuilder: Build = (path, name) =>
     act(path, ({ id, ...options }) =>
       writeCards({ ...options, similarTo: id }, "similar")
     )
-  ).pipe(describe("List the cards closest in meaning to a card", path));
+  ).pipe(describe(message("program.listTheCardsClosestIn"), path));
 
 const createBuilder: Build = (path, name) =>
   Command.make(
     name,
     {
-      content: optionalArgument(
-        "content",
-        "text, a URL, or a file path; reads stdin if omitted"
-      ),
-      url: text("url", "save a link; any text becomes its content", {
+      content: optionalArgument("content", message("program.textAUrlOrA")),
+      url: text("url", message("program.saveALinkAnyText"), {
         metavar: "URL",
       }),
-      file: text("file", "upload a file", { metavar: "PATH" }),
-      tags: text("tags", "comma-separated tags", { metavar: "tags" }),
-      notes: text("notes", "notes to add to the card", { metavar: "notes" }),
-      sourceUrl: text(
-        "source-url",
-        "the page the text came from; it stays text, not a link",
-        { metavar: "URL" }
-      ),
-      sourceTitle: text("source-title", "the title of that page", {
+      file: text("file", message("program.uploadAFile"), { metavar: "PATH" }),
+      tags: text("tags", message("program.commaSeparatedTags"), {
+        metavar: "tags",
+      }),
+      notes: text("notes", message("program.notesToAddToThe"), {
+        metavar: "notes",
+      }),
+      sourceUrl: text("source-url", message("program.thePageTheTextCame"), {
+        metavar: "URL",
+      }),
+      sourceTitle: text("source-title", message("program.theTitleOfThatPage"), {
         metavar: "title",
       }),
-      type: parsed(
-        "type",
-        "card type; omit to let Teak detect links, quotes, and palettes",
-        parseType,
-        { metavar: "type" }
-      ),
+      type: parsed("type", message("program.cardTypeOmitToLet"), parseType, {
+        metavar: "type",
+      }),
     },
     act(path, ({ content, ...options }) => createCard(content, options))
-  ).pipe(describe("Save text, a link, or a file as a card", path));
+  ).pipe(describe(message("program.saveTextALinkOr"), path));
 
 const deleteBuilder: Build = (path, name) =>
   Command.make(
@@ -262,12 +253,12 @@ const deleteBuilder: Build = (path, name) =>
       ids: cardIds(),
       permanent: toggle(
         "permanent",
-        "delete forever instead of moving to Trash"
+        message("program.deleteForeverInsteadOfMoving")
       ),
-      yes: yesFlag("skip the confirmation for --permanent"),
+      yes: yesFlag(message("program.skipTheConfirmationForPermanent")),
     },
     act(path, ({ ids, ...options }) => deleteCards(ids, options))
-  ).pipe(describe("Move cards to Trash, or delete them forever", path));
+  ).pipe(describe(message("program.moveCardsToTrashOr"), path));
 
 const idsBuilder =
   (
@@ -300,7 +291,7 @@ const contentBuilder: Build = (path, name) =>
       id: cardId(),
       kind: parsed(
         "kind",
-        `one kind of text: ${CONTENT_KINDS.join(", ")}`,
+        message("program.contentKind", { kinds: CONTENT_KINDS.join(", ") }),
         oneOf("--kind", CONTENT_KINDS),
         { metavar: "kind" }
       ),
@@ -311,27 +302,21 @@ const contentBuilder: Build = (path, name) =>
         kind: options.kind as (typeof CONTENT_KINDS)[number] | undefined,
       })
     )
-  ).pipe(
-    describe(
-      "Print a card's text: its document's text or its transcript, or a link's article with --kind article",
-      path
-    )
-  );
+  ).pipe(describe(message("program.printACardSText"), path));
 
 const downloadBuilder: Build = (path, name) =>
   Command.make(
     name,
     {
       id: cardId(),
-      output: text(
-        "output",
-        "where to save it, or - for stdout; defaults to its file name",
-        { alias: "o", metavar: "PATH" }
-      ),
-      force: toggle("force", "replace an existing file"),
+      output: text("output", message("program.whereToSaveItOr"), {
+        alias: "o",
+        metavar: "PATH",
+      }),
+      force: toggle("force", message("program.replaceAnExistingFile")),
     },
     act(path, ({ id, ...options }) => downloadCard(id, options))
-  ).pipe(describe("Save a card's original file", path));
+  ).pipe(describe(message("program.saveACardSOriginal"), path));
 
 // `fav --remove`, `pin --remove` and `done --undo` are the old way to undo;
 // they still work and point at unfav, unpin and todo.
@@ -350,7 +335,9 @@ const toggleBuilder =
         id: cardId(),
         undo: toggle(
           oldFlag?.name ?? "old-undo",
-          `old way to ${oldFlag?.replacement ?? "undo"}`,
+          message("program.oldWayTo", {
+            command: oldFlag?.replacement ?? "undo",
+          }),
           { hidden: true }
         ),
       },
@@ -358,7 +345,10 @@ const toggleBuilder =
         let on = input.on;
         if (oldFlag && undo) {
           warnDeprecated(
-            `--${oldFlag.name} is now its own command: teak ${oldFlag.replacement} ${id}`,
+            message("program.flagIsNowCommand", {
+              flag: `--${oldFlag.name}`,
+              command: `teak ${oldFlag.replacement} ${id}`,
+            }),
             options
           );
           on = !on;
@@ -369,62 +359,59 @@ const toggleBuilder =
   };
 
 const CARD_COMMANDS: Record<string, Build> = {
-  list: listBuilder("List cards"),
+  list: listBuilder(message("program.listCards")),
   search: searchBuilder,
   similar: similarBuilder,
-  trash: listBuilder("List cards in Trash", { trashed: true }),
+  trash: listBuilder(message("program.listCardsInTrash"), { trashed: true }),
   create: createBuilder,
   delete: deleteBuilder,
-  restore: idsBuilder("Restore cards from Trash", restoreCards),
+  restore: idsBuilder(message("program.restoreCardsFromTrash"), restoreCards),
   refresh: idsBuilder(
-    "Refresh summaries, tags and link previews for cards",
+    message("program.refreshSummariesTagsAndLink"),
     refreshCards
   ),
   archive: idsBuilder(
-    "Archive cards: hide them from the library without deleting",
+    message("program.archiveCardsHideThemFrom"),
     (ids, options) => setCardsArchived(ids, true, options)
   ),
   unarchive: idsBuilder(
-    "Return archived cards to the library",
+    message("program.returnArchivedCardsToThe"),
     (ids, options) => setCardsArchived(ids, false, options)
   ),
   content: contentBuilder,
-  links: idBuilder(
-    "List the cards a card links to with [[…]], and the cards linking to it",
-    showCardLinks
-  ),
-  open: idBuilder("Open a card in Teak on the web", openCard),
+  links: idBuilder(message("program.listTheCardsACard"), showCardLinks),
+  open: idBuilder(message("program.openACardInTeak"), openCard),
   download: downloadBuilder,
   favorite: toggleBuilder({
-    description: "Favorite a card",
+    description: message("program.favoriteACard"),
     oldFlag: { name: "remove", replacement: "unfav" },
     on: true,
     run: favoriteCard,
   }),
   unfavorite: toggleBuilder({
-    description: "Remove a card from favorites",
+    description: message("program.removeACardFromFavorites"),
     on: false,
     run: favoriteCard,
   }),
   pin: toggleBuilder({
-    description: `Pin a card to the top of the library (up to ${MAX_PINNED_CARDS})`,
+    description: message("program.pinCard", { max: MAX_PINNED_CARDS }),
     oldFlag: { name: "remove", replacement: "unpin" },
     on: true,
     run: pinCard,
   }),
   unpin: toggleBuilder({
-    description: "Unpin a card",
+    description: message("program.unpinACard"),
     on: false,
     run: pinCard,
   }),
   done: toggleBuilder({
-    description: "Mark a link read, watched, bought or done",
+    description: message("program.markALinkReadWatched"),
     oldFlag: { name: "undo", replacement: "todo" },
     on: true,
     run: markCardDone,
   }),
   todo: toggleBuilder({
-    description: "Mark a link not done yet",
+    description: message("program.markALinkNotDone"),
     on: false,
     run: markCardDone,
   }),
@@ -453,127 +440,113 @@ const cardsGet = Command.make(
   "get",
   { id: cardId() },
   act("cards get", ({ id, ...options }) => showCard(id, options))
-).pipe(describe("Show a card's details", "cards get"));
+).pipe(describe(message("program.showACardSDetails"), "cards get"));
 
 const cardsUpdate = Command.make(
   "update",
   {
     id: cardId(),
-    content: text("content", "new content, or - to read stdin", {
+    content: text("content", message("program.newContentOrToRead"), {
       metavar: "text",
     }),
     title: text("title", 'card title; "" clears it', { metavar: "title" }),
-    notes: text("notes", "the card's notes", { metavar: "notes" }),
-    url: text("url", "the card's link", { metavar: "URL" }),
-    tags: text("tags", "replaces the card's own tags", { metavar: "tags" }),
+    notes: text("notes", message("program.theCardSNotes"), {
+      metavar: "notes",
+    }),
+    url: text("url", message("program.theCardSLink"), { metavar: "URL" }),
+    tags: text("tags", message("program.replacesTheCardSOwn"), {
+      metavar: "tags",
+    }),
     addColor: repeated(
       "add-color",
-      "add a color to a palette card; repeatable",
+      message("program.addAColorToA"),
       parsePaletteColor,
       { metavar: "hex" }
     ),
     removeColor: repeated(
       "remove-color",
-      "remove a color from a palette card (before any --add-color); repeatable",
+      message("program.removeAColorFromA"),
       parsePaletteColor,
       { metavar: "hex" }
     ),
   },
   act("cards update", ({ id, ...options }) => updateCard(id, options))
-).pipe(
-  describe(
-    "Change a card's content, title, notes, link, tags, or palette colors",
-    "cards update"
-  )
-);
+).pipe(describe(message("program.changeACardSContent"), "cards update"));
 
 const cardsFavorites = Command.make(
   "favorites",
   listOptions(),
   act("cards favorites", (options) => writeCards(options, "favorites"))
-).pipe(describe("List favorite cards", "cards favorites"));
+).pipe(describe(message("program.listFavoriteCards"), "cards favorites"));
 
 const pinsOrder = Command.make(
   "order",
-  { ids: variadic("ids", "every pinned card's id, first to last") },
+  { ids: variadic("ids", message("program.everyPinnedCardSId")) },
   act("cards pins order", ({ ids, ...options }) => reorderPins(ids, options))
-).pipe(describe("Reorder the pinned cards", "cards pins order"));
+).pipe(describe(message("program.reorderThePinnedCards"), "cards pins order"));
 
 const cardsPins = Command.make(
   "pins",
   listOptions(),
   act("cards pins", (options) => writeCards(options, "pinned"))
 ).pipe(
-  describe("List the cards pinned to the top, first to last", "cards pins"),
+  describe(message("program.listTheCardsPinnedTo"), "cards pins"),
   Command.withSubcommands([pinsOrder])
 );
 
 const cardsThumbnail = Command.make(
   "thumbnail",
   {
-    id: required("id", "a link card"),
+    id: required("id", message("program.aLinkCard")),
     file: optionalArgument(
       "file",
-      `a JPEG, PNG, WebP, GIF or AVIF image under ${formatBytes(THUMBNAIL_MAX_BYTES)}`
+      message("program.thumbnailFile", {
+        size: formatBytes(THUMBNAIL_MAX_BYTES),
+      })
     ),
-    reset: toggle("reset", "go back to the image Teak found for the link"),
+    reset: toggle("reset", message("program.goBackToTheImage")),
   },
   act("cards thumbnail", ({ id, file, ...options }) =>
     setCardThumbnail(id, file, options)
   )
-).pipe(
-  describe(
-    "Replace a link card's image, or reset it with --reset",
-    "cards thumbnail"
-  )
-);
+).pipe(describe(message("program.replaceALinkCardS"), "cards thumbnail"));
 
 const cardsDuplicate = Command.make(
   "duplicate",
-  { url: required("url", "the link to look for") },
+  { url: required("url", message("program.theLinkToLookFor")) },
   act("cards duplicate", ({ url, ...options }) =>
     findDuplicateCard(url, options)
   )
-).pipe(
-  describe(
-    "Print the id of the card that saves this link (ignoring http/https, www., a trailing slash, a #fragment (but not a #/ or #! route) and utm_*, fbclid and gclid parameters); exits not found when none does",
-    "cards duplicate"
-  )
-);
+).pipe(describe(message("program.printTheIdOfThe"), "cards duplicate"));
 
 const cardsSavePdf = Command.make(
   "save-pdf",
-  { id: required("id", "an arXiv link card's id") },
+  { id: required("id", message("program.anArxivLinkCardS")) },
   act("cards save-pdf", ({ id, ...options }) => savePdf(id, options))
-).pipe(
-  describe("Save an arXiv link's paper as a document card", "cards save-pdf")
-);
+).pipe(describe(message("program.saveAnArxivLinkS"), "cards save-pdf"));
 
 const cardsBulk = Command.make(
   "bulk",
   {
     operation: required("operation", BULK_CARD_OPERATIONS.join(", ")),
-    file: text("file", "JSON items; - or no --file reads stdin", {
+    file: text("file", message("program.jsonItemsOrNoFile"), {
       metavar: "PATH",
     }),
-    input: text("input", "old name of --file", {
+    input: text("input", message("program.oldNameOfFile"), {
       hidden: true,
       metavar: "PATH",
     }),
-    dryRun: toggle(
-      "dry-run",
-      "check each item has the fields its operation needs; change nothing"
-    ),
+    dryRun: toggle("dry-run", message("program.checkEachItemHasThe")),
   },
   act("cards bulk", ({ operation, input, ...options }) => {
     if (input !== undefined) {
-      warnDeprecated("--input is now --file", options);
+      warnDeprecated(message("program.inputIsNowFile"), options);
     }
     return runBulk(operation, { ...options, file: options.file ?? input });
   })
 ).pipe(
   describe(
-    `Run one operation on up to ${PUBLIC_API_MAX_BULK_ITEMS} cards from a JSON file`,
+    message("program.bulk", { max: PUBLIC_API_MAX_BULK_ITEMS }),
     "cards bulk"
   )
 );
@@ -582,28 +555,26 @@ const cardsChanges = Command.make(
   "changes",
   {
     since: Flag.String("since").pipe(
-      Flag.withDescription(
-        "2026-01-01, 2026-01-01T09:30:00Z, 3d (3 days ago) or a millisecond timestamp"
-      ),
+      Flag.withDescription(message("program.tZDDaysAgo")),
       Flag.withMetavar("TIME"),
       Flag.mapTryCatch(parseSince, (error) =>
         error instanceof Error ? error.message : String(error)
       )
     ),
-    next: text("next", "continue from where the last page stopped", {
+    next: text("next", message("program.continueFromWhereTheLast"), {
       metavar: "CURSOR",
     }),
     cursor: hiddenCursorFlag(),
-    limit: parsed("limit", "how many cards per page", parseLimit, {
+    limit: parsed("limit", message("program.howManyCardsPerPage"), parseLimit, {
       alias: "n",
       metavar: "NUMBER",
     }),
   },
   act("cards changes", (options) => listChanges(options))
-).pipe(describe("List cards changed since a time", "cards changes"));
+).pipe(describe(message("program.listCardsChangedSinceA"), "cards changes"));
 
 const cards = Command.make("cards").pipe(
-  describe("List, search, create, and change cards", "cards"),
+  describe(message("program.listSearchCreateAndChange"), "cards"),
   Command.withSubcommands([
     cardCommand("list"),
     cardCommand("search"),
@@ -642,112 +613,103 @@ const tags = Command.make(
   {},
   act("tags", (options) => listTags(options))
 ).pipe(
-  describe("List tags, and add, remove, rename, merge or delete them", "tags"),
+  describe(message("program.listTagsAndAddRemove"), "tags"),
   Command.withSubcommands([
     Command.make(
       "list",
       {},
       act("tags list", (options) => listTags(options))
-    ).pipe(describe("List tags with how many cards use each", "tags list")),
+    ).pipe(describe(message("program.listTagsWithHowMany"), "tags list")),
     Command.make(
       "add",
-      { id: cardId(), names: variadic("tags", "the tags to add") },
+      {
+        id: cardId(),
+        names: variadic("tags", message("program.theTagsToAdd")),
+      },
       act("tags add", ({ id, names, ...options }) =>
         editTags(id, names, "add", options)
       )
-    ).pipe(describe("Add tags to a card", "tags add")),
+    ).pipe(describe(message("program.addTagsToACard"), "tags add")),
     Command.make(
       "remove",
-      { id: cardId(), names: variadic("tags", "the tags to remove") },
+      {
+        id: cardId(),
+        names: variadic("tags", message("program.theTagsToRemove")),
+      },
       act("tags remove", ({ id, names, ...options }) =>
         editTags(id, names, "remove", options)
       )
-    ).pipe(
-      describe(
-        "Remove tags from a card, including tags Teak added",
-        "tags remove"
-      )
-    ),
+    ).pipe(describe(message("program.removeTagsFromACard"), "tags remove")),
     // `tags rm` was `tags remove`. Everywhere else rm deletes, so it's no
     // longer listed; it still works and says so.
     Command.make(
       "rm",
-      { id: cardId(), names: variadic("tags", "the tags to remove") },
+      {
+        id: cardId(),
+        names: variadic("tags", message("program.theTagsToRemove")),
+      },
       act("tags rm", ({ id, names, ...options }) => {
-        warnDeprecated("teak tags rm is now teak tags remove", options);
+        warnDeprecated(message("program.teakTagsRmIsNow"), options);
         return editTags(id, names, "remove", options);
       })
     ).pipe(
-      Command.withDescription("Old name of tags remove"),
+      Command.withDescription(message("program.oldNameOfTagsRemove")),
       Command.unlisted
     ),
     Command.make(
       "rename",
       {
-        from: required("from", "the tag to rename, in any capitalization"),
-        to: required("to", "the new name, as written"),
+        from: required("from", message("program.theTagToRenameIn")),
+        to: required("to", message("program.theNewNameAsWritten")),
         dryRun: dryRunFlag(),
-        ...waitFlags("wait until every card has changed"),
+        ...waitFlags(message("program.waitUntilEveryCardHas")),
       },
       act("tags rename", ({ from, to, ...options }) =>
         startTagOperation("rename", from, to, options)
       )
-    ).pipe(
-      describe(
-        "Rename a tag on every card, including Trash and Archive",
-        "tags rename"
-      )
-    ),
+    ).pipe(describe(message("program.renameATagOnEvery"), "tags rename")),
     Command.make(
       "merge",
       {
-        from: required("from", "the tag to merge away"),
-        into: required("into", "the tag to keep"),
+        from: required("from", message("program.theTagToMergeAway")),
+        into: required("into", message("program.theTagToKeep")),
         dryRun: dryRunFlag(),
-        ...waitFlags("wait until every card has changed"),
+        ...waitFlags(message("program.waitUntilEveryCardHas")),
       },
       act("tags merge", ({ from, into, ...options }) =>
         startTagOperation("merge", from, into, options)
       )
-    ).pipe(describe("Replace a tag with another on every card", "tags merge")),
+    ).pipe(describe(message("program.replaceATagWithAnother"), "tags merge")),
     Command.make(
       "delete",
       {
-        tag: required("tag", "the tag to remove from every card"),
+        tag: required("tag", message("program.theTagToRemoveFrom")),
         dryRun: dryRunFlag(),
         yes: yesFlag(),
-        ...waitFlags("wait until every card has changed"),
+        ...waitFlags(message("program.waitUntilEveryCardHas")),
       },
       act("tags delete", ({ tag, ...options }) =>
         startTagOperation("delete", tag, undefined, options)
       )
-    ).pipe(
-      describe(
-        "Remove a tag from every card; the cards are kept",
-        "tags delete"
-      )
-    ),
+    ).pipe(describe(message("program.removeATagFromEvery"), "tags delete")),
     Command.make(
       "status",
       {
         operationId: required(
           "operationId",
-          "the id tags rename, merge or delete printed"
+          message("program.theIdTagsRenameMerge")
         ),
-        ...waitFlags("wait until it finishes"),
+        ...waitFlags(message("program.waitUntilItFinishes")),
       },
       act("tags status", ({ operationId, ...options }) =>
         tagOperationStatus(operationId, options)
       )
-    ).pipe(
-      describe("Show how far a tag rename, merge, or delete got", "tags status")
-    ),
+    ).pipe(describe(message("program.showHowFarATag"), "tags status")),
   ])
 );
 
-const folderRef = () => required("folder", "folder name or id");
-const runId = () =>
-  optionalArgument("runId", "a rule run id; the folder's latest by default");
+const folderRef = () => required("folder", message("program.folderNameOrId"));
+const runId = () => optionalArgument("runId", message("program.aRuleRunIdThe"));
 const folderColor = (values: readonly string[], description: string) =>
   parsed("color", description, oneOf("color", values), { metavar: "color" });
 
@@ -756,17 +718,14 @@ const folders = Command.make(
   {},
   act("folders", (options) => listFolders(options))
 ).pipe(
-  describe("List, create, and change folders", "folders"),
+  describe(message("program.listCreateAndChangeFolders"), "folders"),
   Command.withSubcommands([
     Command.make(
       "list",
       {},
       act("folders list", (options) => listFolders(options))
     ).pipe(
-      describe(
-        "List folders with how many cards each holds; smart folders show their search",
-        "folders list"
-      ),
+      describe(message("program.listFoldersWithHowMany"), "folders list"),
       Command.withAlias("ls")
     ),
     Command.make(
@@ -776,33 +735,26 @@ const folders = Command.make(
         showFolder(folder, options)
       )
     ).pipe(
-      describe(
-        "Show one folder: its id, card count, name and smart search",
-        "folders get"
-      ),
+      describe(message("program.showOneFolderItsId"), "folders get"),
       Command.withAlias("show")
     ),
     Command.make(
       "create",
       {
-        name: required("name", "the folder's name"),
+        name: required("name", message("program.theFolderSName")),
         color: folderColor(FOLDER_COLORS, FOLDER_COLORS.join(", ")),
-        query: text(
-          "query",
-          "save a search as a smart folder, e.g. 'tag:design type:link'",
-          { metavar: "search" }
-        ),
+        query: text("query", message("program.saveASearchAsA"), {
+          metavar: "search",
+        }),
         autoTag: repeated(
           "auto-tag",
-          "a tag every card put in the folder gets; repeatable",
+          message("program.aTagEveryCardPut"),
           undefined,
           { metavar: "tag" }
         ),
-        autoFile: text(
-          "auto-file",
-          "file cards that match this search into the folder, e.g. 'tag:fonts'",
-          { metavar: "search" }
-        ),
+        autoFile: text("auto-file", message("program.fileCardsThatMatchThis"), {
+          metavar: "search",
+        }),
       },
       act("folders create", ({ name, autoTag, color, ...options }) =>
         createFolder(name, {
@@ -811,30 +763,35 @@ const folders = Command.make(
           color: color as (typeof FOLDER_COLORS)[number] | undefined,
         })
       )
-    ).pipe(
-      describe(
-        "Create a folder, or with --query a smart folder that shows the cards matching a search",
-        "folders create"
-      )
-    ),
+    ).pipe(describe(message("program.createAFolderOrWith"), "folders create")),
     Command.make(
       "rules",
       {
         folder: folderRef(),
         autoTag: repeated(
           "auto-tag",
-          "replace the folder's tags with these; repeatable",
+          message("program.replaceTheFolderSTags"),
           undefined,
           { metavar: "tag" }
         ),
-        noAutoTags: toggle("no-auto-tags", "clear the folder's tags"),
-        autoFile: text("auto-file", "file cards that match this search", {
-          metavar: "search",
-        }),
-        noAutoFile: toggle("no-auto-file", "clear the auto-file search"),
-        pause: toggle("pause", "pause the auto-file search"),
-        resume: toggle("resume", "resume the auto-file search"),
-        ...waitFlags("wait until the rule run finishes"),
+        noAutoTags: toggle(
+          "no-auto-tags",
+          message("program.clearTheFolderSTags")
+        ),
+        autoFile: text(
+          "auto-file",
+          message("program.fileCardsThatMatchThis2"),
+          {
+            metavar: "search",
+          }
+        ),
+        noAutoFile: toggle(
+          "no-auto-file",
+          message("program.clearTheAutoFileSearch")
+        ),
+        pause: toggle("pause", message("program.pauseTheAutoFileSearch")),
+        resume: toggle("resume", message("program.resumeTheAutoFileSearch")),
+        ...waitFlags(message("program.waitUntilTheRuleRun")),
       },
       act(
         "folders rules",
@@ -847,54 +804,41 @@ const folders = Command.make(
             ...(noAutoFile ? { autoFile: false as const } : {}),
           })
       )
-    ).pipe(
-      describe(
-        "Show or change a manual folder's rules: tags its cards get, and a search that files cards into it. New rules run over your existing cards",
-        "folders rules"
-      )
-    ),
+    ).pipe(describe(message("program.showOrChangeAManual"), "folders rules")),
     Command.make(
       "rule-run",
       {
         folder: folderRef(),
         runId: runId(),
-        ...waitFlags("wait until it finishes"),
+        ...waitFlags(message("program.waitUntilItFinishes")),
       },
       act("folders rule-run", ({ folder, runId, ...options }) =>
         folderRuleRunStatus(folder, runId, options)
       )
-    ).pipe(
-      describe(
-        "Show how far a folder rule run got and whether it can be undone",
-        "folders rule-run"
-      )
-    ),
+    ).pipe(describe(message("program.showHowFarAFolder"), "folders rule-run")),
     Command.make(
       "undo-rule-run",
       {
         folder: folderRef(),
         runId: runId(),
-        ...waitFlags("wait until it finishes"),
+        ...waitFlags(message("program.waitUntilItFinishes")),
       },
       act("folders undo-rule-run", ({ folder, runId, ...options }) =>
         undoFolderRuleRun(folder, runId, options)
       )
     ).pipe(
-      describe(
-        "Undo a folder rule run within a day: take back the cards it filed and the tags it added",
-        "folders undo-rule-run"
-      )
+      describe(message("program.undoAFolderRuleRun"), "folders undo-rule-run")
     ),
     Command.make(
       "rename",
       {
         folder: folderRef(),
-        name: optionalArgument("name", "new name"),
+        name: optionalArgument("name", message("program.newName")),
         color: folderColor(
           [...FOLDER_COLORS, "none"],
           `${FOLDER_COLORS.join(", ")}, or none`
         ),
-        query: text("query", "a smart folder's new search", {
+        query: text("query", message("program.aSmartFolderSNew"), {
           metavar: "search",
         }),
       },
@@ -905,19 +849,19 @@ const folders = Command.make(
         })
       )
     ).pipe(
-      describe(
-        "Rename a folder, change its color, or change a smart folder's search",
-        "folders rename"
-      )
+      describe(message("program.renameAFolderChangeIts"), "folders rename")
     ),
     Command.make(
       "delete",
-      { folders: variadic("folders", "folder names or ids"), yes: yesFlag() },
+      {
+        folders: variadic("folders", message("program.folderNamesOrIds")),
+        yes: yesFlag(),
+      },
       act("folders delete", ({ folders, ...options }) =>
         deleteFolders(folders, options)
       )
     ).pipe(
-      describe("Delete folders; their cards are kept", "folders delete"),
+      describe(message("program.deleteFoldersTheirCardsAre"), "folders delete"),
       Command.withAlias("rm")
     ),
     Command.make(
@@ -926,12 +870,7 @@ const folders = Command.make(
       act("folders add", ({ folder, ids, ...options }) =>
         changeFolderCards(folder, ids, "add", options)
       )
-    ).pipe(
-      describe(
-        "Add cards to a folder (smart folders refuse cards)",
-        "folders add"
-      )
-    ),
+    ).pipe(describe(message("program.addCardsToAFolder"), "folders add")),
     Command.make(
       "remove",
       { folder: folderRef(), ids: cardIds() },
@@ -939,79 +878,67 @@ const folders = Command.make(
         changeFolderCards(folder, ids, "remove", options)
       )
     ).pipe(
-      describe(
-        "Remove cards from a folder; the cards are kept",
-        "folders remove"
-      )
+      describe(message("program.removeCardsFromAFolder"), "folders remove")
     ),
   ])
 );
 
 const highlights = Command.make("highlights").pipe(
-  describe(
-    "List, add, note and delete highlights in a link's article",
-    "highlights"
-  ),
+  describe(message("program.listAddNoteAndDelete"), "highlights"),
   Command.withSubcommands([
     Command.make(
       "list",
-      { cardId: required("cardId", "a link card's id") },
+      { cardId: required("cardId", message("program.aLinkCardSId")) },
       act("highlights list", ({ cardId, ...options }) =>
         listHighlights(cardId, options)
       )
     ).pipe(
-      describe(
-        "List a link's highlights in article order, with their ids and notes",
-        "highlights list"
-      ),
+      describe(message("program.listALinkSHighlights"), "highlights list"),
       Command.withAlias("ls")
     ),
     Command.make(
       "add",
       {
-        cardId: required("cardId", "a link card's id"),
-        quote: required("quote", "text from the link's saved article"),
-        note: text("note", "a note on the highlight", { metavar: "text" }),
-        prefix: text("prefix", "text just before the quote", {
+        cardId: required("cardId", message("program.aLinkCardSId")),
+        quote: required("quote", message("program.textFromTheLinkS")),
+        note: text("note", message("program.aNoteOnTheHighlight"), {
           metavar: "text",
         }),
-        suffix: text("suffix", "text just after the quote", {
+        prefix: text("prefix", message("program.textJustBeforeTheQuote"), {
+          metavar: "text",
+        }),
+        suffix: text("suffix", message("program.textJustAfterTheQuote"), {
           metavar: "text",
         }),
       },
       act("highlights add", ({ cardId, quote, ...options }) =>
         addHighlight(cardId, quote, options)
       )
-    ).pipe(
-      describe(
-        "Highlight a passage of a link's saved article, found by its text (the first match unless --prefix or --suffix points at another)",
-        "highlights add"
-      )
-    ),
+    ).pipe(describe(message("program.highlightAPassageOfA"), "highlights add")),
     Command.make(
       "note",
       {
-        id: required("id", "highlight id"),
-        note: optionalArgument("text", "the note"),
-        clear: toggle("clear", "remove the note"),
+        id: required("id", message("program.highlightId")),
+        note: optionalArgument("text", message("program.theNote")),
+        clear: toggle("clear", message("program.removeTheNote")),
       },
       act("highlights note", ({ id, note, ...options }) =>
         noteHighlight(id, note, options)
       )
     ).pipe(
-      describe(
-        "Write or change a highlight's note, or clear it with --clear",
-        "highlights note"
-      )
+      describe(message("program.writeOrChangeAHighlight"), "highlights note")
     ),
     Command.make(
       "delete",
-      { ids: variadic("ids", "highlight ids"), yes: yesFlag() },
+      { ids: variadic("ids", message("program.highlightIds")), yes: yesFlag() },
       act("highlights delete", ({ ids, ...options }) =>
         removeHighlights(ids, options)
       )
     ).pipe(
-      describe("Delete highlights and their notes", "highlights delete"),
+      describe(
+        message("program.deleteHighlightsAndTheirNotes"),
+        "highlights delete"
+      ),
       Command.withAlias("rm")
     ),
   ])
@@ -1019,39 +946,38 @@ const highlights = Command.make("highlights").pipe(
 
 const outputFlags = (description: string) => ({
   output: text("output", description, { alias: "o", metavar: "PATH" }),
-  force: toggle("force", "replace an existing file"),
+  force: toggle("force", message("program.replaceAnExistingFile")),
 });
 
 const exportCommand = Command.make(
   "export",
   {
-    ...outputFlags("wait, then save the ZIP here, or - for stdout"),
-    ...waitFlags("wait until the export is ready"),
+    ...outputFlags(message("program.waitThenSaveTheZip")),
+    ...waitFlags(message("program.waitUntilTheExportIs")),
   },
   act("export", (options) => startExport(options))
 ).pipe(
-  describe("Export every card and original file as a ZIP", "export"),
+  describe(message("program.exportEveryCardAndOriginal"), "export"),
   Command.withSubcommands([
     Command.make(
       "status",
       {},
       act("export status", (options) => exportStatus(options))
-    ).pipe(describe("Show the latest export", "export status")),
+    ).pipe(describe(message("program.showTheLatestExport"), "export status")),
     Command.make(
       "download",
-      outputFlags("where to save the ZIP, or - for stdout"),
+      outputFlags(message("program.whereToSaveTheZip")),
       act("export download", (options) => downloadExport(options))
-    ).pipe(describe("Save the latest ready export", "export download")),
+    ).pipe(
+      describe(message("program.saveTheLatestReadyExport"), "export download")
+    ),
   ])
 );
 
 const loginCommand = Command.make(
   "login",
   {
-    noBrowser: toggle(
-      "no-browser",
-      "print the sign-in URL instead of opening it"
-    ),
+    noBrowser: toggle("no-browser", message("program.printTheSignInUrl")),
   },
   act("login", ({ noBrowser, ...options }) =>
     Effect.gen(function* () {
@@ -1063,7 +989,7 @@ const loginCommand = Command.make(
       yield* printTip('Save something with: teak add "<TEXT OR URL>"', options);
     })
   )
-).pipe(describe("Sign in to Teak in your browser", "login"));
+).pipe(describe(message("program.signInToTeakIn"), "login"));
 
 const logoutCommand = Command.make(
   "logout",
@@ -1075,17 +1001,17 @@ const logoutCommand = Command.make(
       )
     )
   )
-).pipe(describe("Sign out and disconnect the CLI", "logout"));
+).pipe(describe(message("program.signOutAndDisconnectThe"), "logout"));
 
 const auth = Command.make("auth").pipe(
-  describe("Check how the CLI signs in", "auth"),
+  describe(message("program.checkHowTheCliSigns"), "auth"),
   Command.withSubcommands([
     Command.make(
       "status",
       {},
       act("auth status", (options) => showAuthStatus(options))
     ).pipe(
-      describe("Show which account and credential the CLI uses", "auth status")
+      describe(message("program.showWhichAccountAndCredential"), "auth status")
     ),
   ])
 );
@@ -1094,7 +1020,7 @@ const whoamiCommand = Command.make(
   "whoami",
   {},
   act("whoami", (options) => whoami(options))
-).pipe(describe("Show your account, plan, and card usage", "whoami"));
+).pipe(describe(message("program.showYourAccountPlanAnd"), "whoami"));
 
 /** `teak completion <shell>`: effect/cli's script for the whole tree. */
 const completion = Command.make(
@@ -1116,7 +1042,7 @@ const completion = Command.make(
       catch: (error) => error as InvalidArgumentError,
     })
   )
-).pipe(describe("Print a shell completion script for teak", "completion"));
+).pipe(describe(message("program.printAShellCompletionScript"), "completion"));
 
 /** -V was the version flag before -v; it still works, unlisted. */
 const OldVersion = GlobalFlag.Action({
@@ -1142,7 +1068,12 @@ const shortcuts = Object.entries(SHORTCUTS).map(([shortcut, name]) => {
   }
   const command = builder(shortcut, shortcut);
   return command.pipe(
-    Command.withDescription(`${command.description ?? ""} (teak cards ${name})`)
+    Command.withDescription(
+      message("program.shortcut", {
+        description: command.description ?? "",
+        command: `teak cards ${name}`,
+      })
+    )
   );
 });
 
@@ -1155,11 +1086,11 @@ const helpCommand = Command.make(
   "help",
   {
     names: Argument.String("command").pipe(
-      Argument.withDescription("the command to explain"),
+      Argument.withDescription(message("program.theCommandToExplain")),
       Argument.atLeast(0)
     ),
     search: Flag.String("search").pipe(
-      Flag.withDescription("find commands by what they do"),
+      Flag.withDescription(message("program.findCommandsByWhatThey")),
       Flag.withMetavar("words"),
       Flag.optional
     ),
@@ -1183,7 +1114,7 @@ const helpCommand = Command.make(
       }
       yield* showHelp(tree(), names, json);
     })
-).pipe(describe("Show help for teak or a command", "help"));
+).pipe(describe(message("program.showHelpForTeakOr"), "help"));
 
 /** Help for the command some words name, as text or with --json as data. */
 export const showHelp = (
@@ -1215,7 +1146,7 @@ const tree = (): Command.Command.Any => teak;
 
 /** The `teak` command: every command, the shortcuts, and the global flags. */
 export const teak = Command.make("teak").pipe(
-  Command.withDescription("Command line client for Teak"),
+  Command.withDescription(message("program.commandLineClientForTeak")),
   Command.withExamples(examplesFor("")),
   Command.withSubcommands([
     loginCommand,
@@ -1229,7 +1160,7 @@ export const teak = Command.make("teak").pipe(
     exportCommand,
     completion,
     helpCommand,
-    { group: "Shortcuts", commands: shortcuts },
+    { group: message("help.shortcuts"), commands: shortcuts },
   ]),
   Command.withGlobalFlags(GLOBAL_SETTINGS)
 );
