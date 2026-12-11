@@ -37,7 +37,7 @@ import {
 } from "../../writes/run";
 import { createCardForUser } from "../createCard";
 import { permanentDeleteCard } from "../deleteCard";
-import { type CardDoc, finishCardDetail } from "../finish";
+import { type CardDoc, finishedCardDetail } from "../finish";
 import { setCardFolders } from "../folderMembership";
 import { readPinnedCards, reorderPinnedCards, setCardPinned } from "../pins";
 import { readOwnCard } from "../reads";
@@ -128,7 +128,7 @@ const serializedCard = Effect.fn("v1.serializedCard")(function* (
   }
   return serializeCard(
     call.read.env,
-    yield* promised(() => finishCardDetail(call.read, card)),
+    yield* finishedCardDetail(call.read, card),
     call.url,
     loadCardLinks(call.read, card)
   );
@@ -386,7 +386,7 @@ const reorderPins: V1Write = Effect.fn("v1.reorderPins")(function* (call) {
     items.push(
       serializeListCard(
         call.read.env,
-        yield* promised(() => finishCardDetail(call.read, card)),
+        yield* finishedCardDetail(call.read, card),
         call.url,
         new Set()
       )

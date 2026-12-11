@@ -3,12 +3,12 @@ import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import { clampSearchLimit } from "@teak/shared/search/constants";
 import { isCardHidden } from "@teak/shared/tags";
 import { and, asc, eq, gte, isNotNull } from "drizzle-orm";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { type AppReads, appRead, DocumentId } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { documentFrom, documentsFrom } from "../reads/documents";
 import { cards, folderCards, folders } from "../vault/schema";
-import { type CardDoc, finishCardDetail, finishCards } from "./finish";
+import { type CardDoc, finishedCardDetail, finishedCards } from "./finish";
 import {
   type CardListScope,
   cardListOrder,
@@ -37,9 +37,9 @@ export const readOwnCard = (
   return card;
 };
 
-const cardDetail = async (ctx: ReadContext, cardId: string) => {
+const cardDetail = (ctx: ReadContext, cardId: string) => {
   const card = readOwnCard(ctx, cardId);
-  return card ? await finishCardDetail(ctx, card) : null;
+  return card ? finishedCardDetail(ctx, card) : Effect.succeed(null);
 };
 
 const viewScope = (
@@ -58,7 +58,7 @@ export const CARD_READS: AppReads = {
       favoritesOnly: Schema.optional(Schema.Boolean),
       limit: Schema.optional(Schema.Finite),
     }),
-    async (ctx, args) => {
+    (ctx, args) => {
       if (!ctx.teakUserId) {
         return [];
       }
@@ -73,7 +73,7 @@ export const CARD_READS: AppReads = {
           clampSearchLimit(args.limit)
         )
       );
-      return await finishCards(ctx, list);
+      return finishedCards(ctx, list);
     }
   ),
 
@@ -87,7 +87,7 @@ export const CARD_READS: AppReads = {
     (ctx, args) => cardDetail(ctx, args.id.trim())
   ),
 
-  "cards:getPinnedCards": appRead(Schema.Struct({}), async (ctx) => {
+  "cards:getPinnedCards": appRead(Schema.Struct({}), (ctx) => {
     if (!ctx.teakUserId) {
       return [];
     }
@@ -106,7 +106,7 @@ export const CARD_READS: AppReads = {
         .limit(MAX_PINNED_CARDS + 1)
         .values()
     );
-    return await finishCards(ctx, keepVisible(pinned));
+    return finishedCards(ctx, keepVisible(pinned));
   }),
 
   "cards:viewHasHiddenCards": appRead(

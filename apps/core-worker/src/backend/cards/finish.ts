@@ -2,10 +2,11 @@ import type { FilesImageRendition } from "@teak/shared/files/images";
 import type { Doc } from "@teak/shared/model";
 import { applyQuoteFormattingToList } from "@teak/shared/quoteFormatting";
 import { asc, eq } from "drizzle-orm";
+import { Effect } from "effect";
 import type { ReadContext, ReadEnv } from "../reads/context";
 import { documentsFrom } from "../reads/documents";
 import { cardTextContents } from "../vault/schema";
-import { tryResolveImageUrl, tryResolveObjectUrl } from "./fileUrls";
+import { type FilesNotConfigured, imageUrl, objectUrl } from "./fileUrls";
 
 // The last step of every read that returns cards: sign each card's file links (full, grid or summary
 // renditions), drop what a list doesn't show, and show quote cards without
@@ -47,10 +48,22 @@ export type CardWithUrls = Omit<
   thumbnailUrl?: string;
 };
 
+/** Signs a list's links; the search reads pass the size they show. */
 export type AttachCardUrls = (
   env: ReadEnv,
   cards: CardDoc[]
-) => Promise<CardWithUrls[]>;
+) => Effect.Effect<CardWithUrls[], FilesNotConfigured>;
+
+/** Runs every lookup at once, as `Promise.all` did, into a Map. */
+const mapAll = <K, V>(
+  keys: Iterable<K>,
+  resolve: (key: K) => Effect.Effect<V, FilesNotConfigured>
+) =>
+  Effect.forEach(
+    keys,
+    (key) => Effect.map(resolve(key), (value) => [key, value] as const),
+    { concurrency: "unbounded" }
+  ).pipe(Effect.map((entries) => new Map(entries)));
 
 /** An object without its `undefined` fields, as the wire format leaves them out. */
 export const withoutUndefined = <T extends Record<string, unknown>>(
@@ -96,23 +109,23 @@ export const omitCardText = <
   };
 };
 
-const resolveImageRenditions = async (
+const resolveImageRenditions = (
   env: ReadEnv,
   key: string,
   renditions: readonly FilesImageRendition[]
-): Promise<Partial<Record<FilesImageRendition, string>>> => {
-  const resolved = await Promise.all(
-    renditions.map(
-      async (rendition) =>
-        [rendition, await tryResolveImageUrl(env, key, rendition)] as const
+): Effect.Effect<
+  Partial<Record<FilesImageRendition, string>>,
+  FilesNotConfigured
+> =>
+  mapAll(renditions, (rendition) => imageUrl(env, key, rendition)).pipe(
+    Effect.map((resolved) =>
+      Object.fromEntries(
+        [...resolved].filter((entry): entry is [FilesImageRendition, string] =>
+          Boolean(entry[1])
+        )
+      )
     )
   );
-  return Object.fromEntries(
-    resolved.filter((entry): entry is [FilesImageRendition, string] =>
-      Boolean(entry[1])
-    )
-  );
-};
 
 interface CardStorageKeys {
   fileKey?: string;
@@ -135,11 +148,11 @@ interface CardStorageKeys {
 }
 
 /** `attachFileUrls`: every link a card shows, full size unless `gridOnly`. */
-export const attachFileUrls = async (
+export const attachFileUrls = Effect.fn("cards.attachFileUrls")(function* (
   env: ReadEnv,
   cards: CardDoc[],
   options: { gridOnly?: boolean } = {}
-): Promise<CardWithUrls[]> => {
+) {
   const storageKeys = new Set<string>();
   const gridImageKeys = new Set<string>();
   const keysByCard = new Map<string, CardStorageKeys>();
@@ -206,6 +219,11 @@ export const attachFileUrls = async (
     keysByCard.set(card._id, keys);
   }
 
+  const imagesById = new Map(
+    cards.flatMap((card) =>
+      card.type === "image" && card.fileKey ? [[card._id, card.fileKey]] : []
+    )
+  );
   const fileNamesByKey = new Map(
     cards.flatMap((card) =>
       card.fileKey
@@ -213,43 +231,23 @@ export const attachFileUrls = async (
         : []
     )
   );
-  const urlMap = new Map(
-    await Promise.all(
-      [...storageKeys].map(
-        async (key) =>
-          [
-            key,
-            await tryResolveObjectUrl(env, key, fileNamesByKey.get(key)),
-          ] as const
-      )
-    )
-  );
-  const gridUrlMap = new Map(
-    await Promise.all(
-      [...gridImageKeys].map(
-        async (key) =>
-          [key, await tryResolveImageUrl(env, key, "grid")] as const
-      )
-    )
-  );
-  const imageRenditions = new Map(
-    await Promise.all(
-      cards
-        .filter((card) => card.type === "image" && card.fileKey)
-        .map(
-          async (card) =>
-            [
-              card._id,
-              await resolveImageRenditions(
-                env,
-                card.fileKey as string,
-                options.gridOnly
-                  ? ["compact", "grid"]
-                  : ["compact", "detail", "tiny", "grid"]
-              ),
-            ] as const
+  const [urlMap, gridUrlMap, imageRenditions] = yield* Effect.all(
+    [
+      mapAll(storageKeys, (key) =>
+        objectUrl(env, key, fileNamesByKey.get(key))
+      ),
+      mapAll(gridImageKeys, (key) => imageUrl(env, key, "grid")),
+      mapAll(imagesById.keys(), (id) =>
+        resolveImageRenditions(
+          env,
+          imagesById.get(id) as string,
+          options.gridOnly
+            ? ["compact", "grid"]
+            : ["compact", "detail", "tiny", "grid"]
         )
-    )
+      ),
+    ],
+    { concurrency: "unbounded" }
   );
 
   return cards.map((stored) => {
@@ -314,7 +312,7 @@ export const attachFileUrls = async (
       ...(overrideUrl ? { hasThumbnailOverride: true as const } : {}),
     }) as CardWithUrls;
   });
-};
+});
 
 /** `attachGridFileUrls`: grid links, and link metadata without its raw fields. */
 export const attachGridFileUrls: AttachCardUrls = (env, cards) =>
@@ -339,7 +337,9 @@ export const attachGridFileUrls: AttachCardUrls = (env, cards) =>
   );
 
 /** `attachCardSummaryUrls`: the few links a card summary shows. */
-export const attachCardSummaryUrls: AttachCardUrls = async (env, cards) => {
+export const attachCardSummaryUrls: AttachCardUrls = Effect.fn(
+  "cards.attachCardSummaryUrls"
+)(function* (env: ReadEnv, cards: CardDoc[]) {
   const thumbnailKeys = new Set<string>();
   const screenshotKeys = new Set<string>();
   const linkImageKeys = new Set<string>();
@@ -357,45 +357,31 @@ export const attachCardSummaryUrls: AttachCardUrls = async (env, cards) => {
       linkImageKeys.add(card.thumbnailOverride.storageKey);
     }
   }
-  const renditionMap = new Map(
-    await Promise.all(
-      [...thumbnailKeys].map(
-        async (key) =>
-          [
-            key,
-            await resolveImageRenditions(env, key, ["grid", "compact", "tiny"]),
-          ] as const
-      )
+  const gridUrls = (keys: Set<string>) =>
+    mapAll(keys, (key) => imageUrl(env, key, "grid"));
+  const imageKeys = new Map(
+    cards.flatMap((card) =>
+      card.type === "image" && card.fileKey ? [[card._id, card.fileKey]] : []
     )
   );
-  const gridUrls = async (keys: Set<string>) =>
-    new Map(
-      await Promise.all(
-        [...keys].map(
-          async (key) =>
-            [key, await tryResolveImageUrl(env, key, "grid")] as const
-        )
-      )
+  const [renditionMap, screenshotUrlMap, linkImageUrlMap, imageCardUrls] =
+    yield* Effect.all(
+      [
+        mapAll(thumbnailKeys, (key) =>
+          resolveImageRenditions(env, key, ["grid", "compact", "tiny"])
+        ),
+        gridUrls(screenshotKeys),
+        gridUrls(linkImageKeys),
+        mapAll(imageKeys.keys(), (id) =>
+          resolveImageRenditions(env, imageKeys.get(id) as string, [
+            "compact",
+            "tiny",
+            "grid",
+          ])
+        ),
+      ],
+      { concurrency: "unbounded" }
     );
-  const screenshotUrlMap = await gridUrls(screenshotKeys);
-  const linkImageUrlMap = await gridUrls(linkImageKeys);
-  const imageCardUrls = new Map(
-    await Promise.all(
-      cards
-        .filter((card) => card.type === "image" && card.fileKey)
-        .map(
-          async (card) =>
-            [
-              card._id,
-              await resolveImageRenditions(env, card.fileKey as string, [
-                "compact",
-                "tiny",
-                "grid",
-              ]),
-            ] as const
-        )
-    )
-  );
   return cards.map(({ workflowArtifactKeys: _artifacts, ...card }) => {
     const overrideUrl = card.thumbnailOverride
       ? linkImageUrlMap.get(card.thumbnailOverride.storageKey)
@@ -420,17 +406,26 @@ export const attachCardSummaryUrls: AttachCardUrls = async (env, cards) => {
       ...(overrideUrl ? { hasThumbnailOverride: true as const } : {}),
     }) as CardWithUrls;
   });
-};
+});
 
 /** `finishCards`: links signed by `attach`, quote cards without quote marks. */
-export const finishCards = async (
+export const finishedCards = (
   ctx: Pick<ReadContext, "env">,
   cards: CardDoc[],
   attach: AttachCardUrls = attachFileUrls
-): Promise<CardWithUrls[]> =>
-  applyQuoteFormattingToList(
-    (await attach(ctx.env, cards)) as unknown as CardDoc[]
-  ) as unknown as CardWithUrls[];
+): Effect.Effect<CardWithUrls[], FilesNotConfigured> =>
+  Effect.map(
+    attach(ctx.env, cards),
+    (signed) =>
+      applyQuoteFormattingToList(
+        signed as unknown as CardDoc[]
+      ) as unknown as CardWithUrls[]
+  );
+
+/** `finishedCards` as a Promise. */
+export const finishCards = (
+  ...args: Parameters<typeof finishedCards>
+): Promise<CardWithUrls[]> => Effect.runPromise(finishedCards(...args));
 
 const MAX_TEXT_ROWS_PER_CARD = 33;
 
@@ -458,37 +453,49 @@ export const readCardTranscript = (
 };
 
 /** A ready article's Markdown link and image links, in order. */
-const articleUrls = async (
+const articleUrls = (
   env: ReadEnv,
   card: CardDoc
-): Promise<Pick<CardWithUrls, "articleImageUrls" | "articleUrl">> => {
+): Effect.Effect<
+  Pick<CardWithUrls, "articleImageUrls" | "articleUrl">,
+  FilesNotConfigured
+> => {
   if (card.article?.status !== "ready") {
-    return {};
+    return Effect.succeed({});
   }
-  const [articleUrl, ...imageUrls] = await Promise.all(
-    [card.article.textKey, ...card.article.imageKeys].map((key) =>
-      tryResolveObjectUrl(env, key)
+  return Effect.forEach(
+    [card.article.textKey, ...card.article.imageKeys],
+    (key) => objectUrl(env, key),
+    { concurrency: "unbounded" }
+  ).pipe(
+    Effect.map(([articleUrl, ...imageUrls]) =>
+      articleUrl
+        ? { articleUrl, articleImageUrls: imageUrls.map((url) => url ?? "") }
+        : {}
     )
   );
-  return articleUrl
-    ? { articleUrl, articleImageUrls: imageUrls.map((url) => url ?? "") }
-    : {};
 };
 
 /** `finishCardDetail`: a card's detail, with its full text and article. */
-export const finishCardDetail = async (
-  ctx: Pick<ReadContext, "env" | "vault">,
-  card: CardDoc
-): Promise<CardWithUrls> => {
-  const [withUrls] = await finishCards(ctx, [card]);
-  if (!withUrls) {
-    throw new Error("A card's detail is missing");
+export const finishedCardDetail = Effect.fn("cards.finishedCardDetail")(
+  function* (ctx: Pick<ReadContext, "env" | "vault">, card: CardDoc) {
+    const [withUrls] = yield* finishedCards(ctx, [card]);
+    if (!withUrls) {
+      return yield* Effect.die(new Error("A card's detail is missing"));
+    }
+    const aiTranscript = readCardTranscript(ctx, card);
+    const article = yield* articleUrls(ctx.env, card);
+    const detail: CardWithUrls = {
+      ...withUrls,
+      ...article,
+      ...(aiTranscript === undefined ? {} : { aiTranscript }),
+      ...(card.aiOcrText === undefined ? {} : { aiOcrText: card.aiOcrText }),
+    };
+    return detail;
   }
-  const aiTranscript = readCardTranscript(ctx, card);
-  return {
-    ...withUrls,
-    ...(await articleUrls(ctx.env, card)),
-    ...(aiTranscript === undefined ? {} : { aiTranscript }),
-    ...(card.aiOcrText === undefined ? {} : { aiOcrText: card.aiOcrText }),
-  };
-};
+);
+
+/** `finishedCardDetail` as a Promise. */
+export const finishCardDetail = (
+  ...args: Parameters<typeof finishedCardDetail>
+): Promise<CardWithUrls> => Effect.runPromise(finishedCardDetail(...args));

@@ -10,6 +10,7 @@ import {
   filesUserKeyRoot,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
+import { Data, Effect } from "effect";
 import { buildImageSigningPayload, hmacSha256Hex } from "../../protocol";
 import { readSecret, readText, settings } from "../../services/config";
 import type { ReadEnv } from "../reads/context";
@@ -70,23 +71,34 @@ export const fileDownloadResponsePolicy = (
   };
 };
 
-const signingConfig = (env: ReadEnv) => {
+/** Links can't be signed: the files Worker's base or secret is missing. */
+export class FilesNotConfigured extends Data.TaggedError("FilesNotConfigured")<{
+  message: string;
+}> {}
+
+const signingConfig = (
+  env: ReadEnv
+): Effect.Effect<{ base: string; secret: string }, FilesNotConfigured> => {
   const base = readText(env, settings.filesBase);
   const secret = readSecret(env, settings.filesSigningSecret);
-  if (!(base && secret)) {
-    throw new Error("files_worker_not_configured");
-  }
-  return { base: base.replace(/\/+$/, ""), secret };
+  return base && secret
+    ? Effect.succeed({ base: base.replace(/\/+$/, ""), secret })
+    : Effect.fail(
+        new FilesNotConfigured({ message: "files_worker_not_configured" })
+      );
 };
 
-const signObjectUrl = async (
+const hmac = (secret: string, payload: string) =>
+  Effect.promise(() => hmacSha256Hex(secret, payload));
+
+const signObjectUrl = Effect.fnUntraced(function* (
   env: ReadEnv,
   key: string,
   response: DownloadResponsePolicy
-) => {
-  const { base, secret } = signingConfig(env);
+) {
+  const { base, secret } = yield* signingConfig(env);
   const exp = String(bucketedSignatureExpiry());
-  const signature = await hmacSha256Hex(
+  const signature = yield* hmac(
     secret,
     buildFileSigningPayload({ key, exp, ...response })
   );
@@ -98,58 +110,75 @@ const signObjectUrl = async (
     params.set("cd", response.contentDisposition);
   }
   return `${base}/${key}?${params.toString()}`;
-};
+});
 
 /**
  * A signed link to a stored object, or null for no key or a key outside
- * this deployment's namespace (`tryResolveObjectUrl`). With a file name,
- * the link carries the type and disposition the file opens with.
+ * this deployment's namespace. With a file name, the link carries the type
+ * and disposition the file opens with.
  */
-export const tryResolveObjectUrl = async (
+export const objectUrl = (
   env: ReadEnv,
   key?: string,
   fileName?: string | null
-): Promise<string | null> => {
-  if (!(key && isInNamespace(env, key))) {
-    return null;
-  }
-  return await signObjectUrl(
-    env,
-    key,
-    fileName === undefined ? {} : fileDownloadResponsePolicy(fileName)
-  );
-};
+): Effect.Effect<string | null, FilesNotConfigured> =>
+  key && isInNamespace(env, key)
+    ? signObjectUrl(
+        env,
+        key,
+        fileName === undefined ? {} : fileDownloadResponsePolicy(fileName)
+      )
+    : Effect.succeed(null);
 
 /** A signed download link that saves under the file's name. */
-export const resolveDownloadUrl = async (
+export const downloadUrl = (
   env: ReadEnv,
   key: string,
   fileName: string
-): Promise<string | null> => {
-  if (!isInNamespace(env, key)) {
-    return null;
-  }
-  return await signObjectUrl(env, key, {
-    contentType: fileDownloadResponsePolicy(fileName).contentType,
-    contentDisposition: attachmentContentDisposition(fileName),
-  });
-};
+): Effect.Effect<string | null, FilesNotConfigured> =>
+  isInNamespace(env, key)
+    ? signObjectUrl(env, key, {
+        contentType: fileDownloadResponsePolicy(fileName).contentType,
+        contentDisposition: attachmentContentDisposition(fileName),
+      })
+    : Effect.succeed(null);
 
-/** A signed link to an image rendition (`tryResolveImageUrl`). */
-export const tryResolveImageUrl = async (
+const signImageUrl = Effect.fnUntraced(function* (
   env: ReadEnv,
-  key: string | undefined,
+  key: string,
   rendition: FilesImageRendition
-): Promise<string | null> => {
-  if (!(key && isInNamespace(env, key))) {
-    return null;
-  }
-  const { base, secret } = signingConfig(env);
+) {
+  const { base, secret } = yield* signingConfig(env);
   const expiresAt = String(bucketedSignatureExpiry());
-  const signature = await hmacSha256Hex(
+  const signature = yield* hmac(
     secret,
     buildImageSigningPayload({ expiresAt, key, rendition })
   );
   const params = new URLSearchParams({ exp: expiresAt, sig: signature });
   return `${base}${FILES_IMAGE_PATH}/${rendition}/${encodeURIComponent(key)}?${params.toString()}`;
-};
+});
+
+/** A signed link to an image rendition, or null as `objectUrl`. */
+export const imageUrl = (
+  env: ReadEnv,
+  key: string | undefined,
+  rendition: FilesImageRendition
+): Effect.Effect<string | null, FilesNotConfigured> =>
+  key && isInNamespace(env, key)
+    ? signImageUrl(env, key, rendition)
+    : Effect.succeed(null);
+
+/** `objectUrl` as a Promise (`tryResolveObjectUrl`). */
+export const tryResolveObjectUrl = (
+  ...args: Parameters<typeof objectUrl>
+): Promise<string | null> => Effect.runPromise(objectUrl(...args));
+
+/** `downloadUrl` as a Promise. */
+export const resolveDownloadUrl = (
+  ...args: Parameters<typeof downloadUrl>
+): Promise<string | null> => Effect.runPromise(downloadUrl(...args));
+
+/** `imageUrl` as a Promise (`tryResolveImageUrl`). */
+export const tryResolveImageUrl = (
+  ...args: Parameters<typeof imageUrl>
+): Promise<string | null> => Effect.runPromise(imageUrl(...args));

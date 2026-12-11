@@ -21,7 +21,7 @@ import {
   normalizeCardListSort,
 } from "@teak/shared/search/sort";
 import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import {
   type AttachCardUrls,
   type CardDoc,
@@ -142,7 +142,7 @@ const decodeOffset = (cursor: string | null): number => {
 
 /** Cards as finished, without signed URLs: the ordered sorts sign only their page. */
 const unsigned: AttachCardUrls = (_env, cards) =>
-  Promise.resolve(cards as CardWithUrls[]);
+  Effect.succeed(cards as CardWithUrls[]);
 
 /** A page of `sort=title|site|updated|opened` (`ordered.ts`). */
 const orderedSearchPage = async (
@@ -176,7 +176,9 @@ const orderedSearchPage = async (
   const numItems = clampPageSize(args.paginationOpts.numItems);
   const isDone = ordered.length <= offset + numItems;
   return {
-    page: await attach(ctx.env, ordered.slice(offset, offset + numItems)),
+    page: await Effect.runPromise(
+      attach(ctx.env, ordered.slice(offset, offset + numItems))
+    ),
     isDone,
     continueCursor: offsetCursor(isDone, offset + numItems),
   };

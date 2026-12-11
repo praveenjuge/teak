@@ -12,7 +12,6 @@ import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { and, asc, desc, eq, gt, gte, isNull, or } from "drizzle-orm";
 import { Effect } from "effect";
-import { promised } from "../../background/causeMessage";
 
 import type { ReadContext } from "../../reads/context";
 import { documentFrom, documentsFrom } from "../../reads/documents";
@@ -25,7 +24,7 @@ import {
 } from "../../reads/v1/envelope";
 import { ORDERED_SORT_CARD_LIMIT, orderCards } from "../../search/ordered";
 import { cards, cardTombstones, folders } from "../../vault/schema";
-import { type CardDoc, finishCardDetail, finishCards } from "../finish";
+import { type CardDoc, finishedCardDetail, finishedCards } from "../finish";
 import { readOwnCard } from "../reads";
 import { CARD_TEXT_KINDS, type CardTextKind, cardContent } from "./cardContent";
 import {
@@ -555,7 +554,7 @@ const listCards = Effect.fn("v1.listCards")(function* (
   } else {
     page = scannedPage(ctx, args);
   }
-  const finished = yield* promised(() => finishCards(ctx, page.items));
+  const finished = yield* finishedCards(ctx, page.items);
   const items = include.has("processing")
     ? withTranscripts(ctx, finished)
     : finished;
@@ -606,7 +605,7 @@ const listCardChanges = Effect.fn("v1.listCardChanges")(function* (
   const deletedIds: string[] = [];
   let tombstoneAfter: TombstoneCursor | undefined;
   const respond = (pageInfo: { hasMore: boolean; nextCursor: string | null }) =>
-    promised(() => finishCards(ctx, active)).pipe(
+    finishedCards(ctx, active).pipe(
       Effect.map((finished) =>
         v1Json(200, {
           deletedIds,
@@ -766,7 +765,7 @@ const getCard = Effect.fn("v1.getCard")(function* (
     200,
     serializeCard(
       ctx.env,
-      yield* promised(() => finishCardDetail(ctx, card)),
+      yield* finishedCardDetail(ctx, card),
       call.url,
       loadCardLinks(ctx, card)
     )

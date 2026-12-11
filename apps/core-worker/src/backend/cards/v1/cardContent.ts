@@ -8,15 +8,14 @@ import { readBodyWithLimit } from "@teak/shared/files/ssrf";
 import type { Doc } from "@teak/shared/model";
 import { codePointLength } from "@teak/shared/utils/codePoints";
 import { asc, eq } from "drizzle-orm";
-import { Cause, Data, Effect } from "effect";
+import { Data, Effect } from "effect";
 import { objectIsFrozen } from "../../../deletionGate";
-import { causeMessage } from "../../background/causeMessage";
 import { assertKeyInNamespace } from "../../background/core";
 import type { ReadContext, ReadEnv } from "../../reads/context";
 import { documentsFrom } from "../../reads/documents";
 import { V1Error } from "../../reads/v1/envelope";
 import { cardTextContents } from "../../vault/schema";
-import { tryResolveObjectUrl } from "../fileUrls";
+import { objectUrl } from "../fileUrls";
 import { type CardDoc, readCardTranscript } from "../finish";
 
 // `GET /v1/cards/{cardId}/content`: a card's stored text. Without `kind` it
@@ -205,12 +204,12 @@ const withSignedArticleImages = (
   Effect.forEach(
     imageKeys,
     (key) =>
-      Effect.tryPromise(() => tryResolveObjectUrl(env, key)).pipe(
+      objectUrl(env, key).pipe(
         // The article still reads without the image; its token stays a link.
         Effect.catch((failed) =>
           Effect.as(
             Effect.logWarning("[publicApi] article image unavailable", {
-              error: causeMessage(Cause.fail(failed.cause)),
+              error: failed.message,
             }),
             null
           )
