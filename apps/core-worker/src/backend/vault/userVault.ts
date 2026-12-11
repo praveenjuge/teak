@@ -13,7 +13,7 @@ import type { NewAccount } from "../auth/bootstrap";
 import type { BackgroundContext } from "../background/context";
 import { completeRun } from "../background/dispatch";
 import "../background/kinds";
-import { inVault, type VaultCall } from "../background/vaultCall";
+import { type VaultCall, vaultCallWrite } from "../background/vaultCall";
 import type { PolarAccountEvent } from "../billing/polar";
 import type { SeedResult } from "../devSeed/cards";
 import {
@@ -23,11 +23,12 @@ import {
 } from "../devSeed/packs";
 import type { Env } from "../env";
 import type { ReadResponse } from "../reads/appApi";
-import { type ReadCall, serveRead } from "../reads/serve";
+import { type ReadCall, readAnswer } from "../reads/serve";
+import type { WriteContext } from "../writes/context";
 import { queueBackendEvent } from "../writes/outbox";
 import { spendLimit } from "../writes/rateLimits";
-import { runWrite, type WriteStores } from "../writes/run";
-import { serveWrite, type WriteCall } from "../writes/serve";
+import { vaultWrite, type WriteStores } from "../writes/run";
+import { type WriteCall, writeAnswer } from "../writes/serve";
 import type {
   BackupSummary,
   EmbeddingReconcile,
@@ -89,9 +90,7 @@ export class UserVault extends DurableObject<Env> {
         const storage = yield* VaultStorage;
         const env = yield* VaultEnv;
         const { global, vault: db } = storage.stores();
-        return yield* vault.legacy(() =>
-          serveRead({ global, vault: db }, env, call)
-        );
+        return yield* readAnswer({ global, vault: db }, env, call);
       })
     );
   }
@@ -100,7 +99,7 @@ export class UserVault extends DurableObject<Env> {
     return this.run(
       vault.asOwner(
         call.teakUserId,
-        this.withStores((stores, env) => serveWrite(stores, env, call))
+        this.withStores((stores, env) => writeAnswer(stores, env, call))
       )
     );
   }
@@ -163,10 +162,12 @@ export class UserVault extends DurableObject<Env> {
     teakUserId: string,
     args: Parameters<typeof completeRun>[1]
   ): Promise<null> {
-    return inVault(this.vaultCall(teakUserId), (ctx) => {
-      completeRun(ctx, args);
-      return null;
-    });
+    return this.run(
+      vaultCallWrite(this.vaultCall(teakUserId), (ctx) => {
+        completeRun(ctx, args);
+        return null;
+      })
+    );
   }
 
   private vaultCall(teakUserId: string, guard?: WorkflowRpcGuard): VaultCall {
@@ -284,15 +285,22 @@ export class UserVault extends DurableObject<Env> {
     return this.runSync(vault.checkSearchIndexes);
   }
 
-  /** `run` as one vault write for the account (`runWrite`). */
-  private write<A>(teakUserId: string, run: Parameters<typeof runWrite<A>>[2]) {
+  /** `run` as one vault write for the account (`vaultWrite`). */
+  private write<A>(teakUserId: string, run: (ctx: WriteContext) => A) {
     return Effect.gen(function* () {
       const storage = yield* VaultStorage;
       const env = yield* VaultEnv;
       const stores = storage.stores();
       const now = yield* Clock.currentTimeMillis;
-      return yield* vault.legacy(() =>
-        runWrite(stores, { env, global: stores.global, now, teakUserId }, run)
+      return yield* vaultWrite(
+        stores,
+        { env, global: stores.global, now, teakUserId },
+        run
+      ).pipe(
+        // Callers see D1's own error, as they always have.
+        Effect.catchTag("GlobalDatabaseFailed", (failed) =>
+          Effect.die(failed.cause)
+        )
       );
     });
   }
@@ -308,13 +316,13 @@ export class UserVault extends DurableObject<Env> {
   }
 
   /** `run` with the vault's stores and `env`. */
-  private withStores<A>(
-    run: (stores: WriteStores, env: Env) => A | PromiseLike<A>
+  private withStores<A, E>(
+    run: (stores: WriteStores, env: Env) => Effect.Effect<A, E>
   ) {
     return Effect.gen(function* () {
       const storage = yield* VaultStorage;
       const env = yield* VaultEnv;
-      return yield* vault.legacy(() => run(storage.stores(), env));
+      return yield* run(storage.stores(), env);
     });
   }
 }

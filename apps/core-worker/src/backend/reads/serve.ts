@@ -1,5 +1,6 @@
 import type { AppApiFunctionName } from "@teak/shared/appApiContract";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import { Clock, Effect } from "effect";
 import { appAnswer, type ReadResponse, runAppRead } from "./appApi";
 import type {
   GlobalDb,
@@ -46,12 +47,16 @@ export const notServedBody = (what: string) => ({
   error: `the backend doesn't serve ${what} yet`,
 });
 
-export const serveRead = async (
+/**
+ * The answer to one read in the caller's vault. A ported read's own
+ * failure is already its answer; anything it throws stays a defect.
+ */
+export const readAnswer = Effect.fn("readAnswer")(function* (
   stores: ReadStores,
   env: ReadEnv,
   call: ReadCall
-): Promise<ReadResponse> => {
-  const base = { ...stores, env, now: Date.now() };
+) {
+  const base = { ...stores, env, now: yield* Clock.currentTimeMillis };
   if (call.kind === "app") {
     const read = APP_READS[call.name];
     if (!read) {
@@ -63,7 +68,7 @@ export const serveRead = async (
       session: call.session,
       teakUserId: sessionTeakUserId(call.session),
     };
-    return await runAppRead(read, ctx, call.body);
+    return yield* Effect.promise(() => runAppRead(read, ctx, call.body));
   }
   const read = V1_READS[call.operationId];
   if (!read) {
@@ -75,9 +80,18 @@ export const serveRead = async (
     session: call.session,
     teakUserId: call.teakUserId,
   };
-  return await runV1Read(read, ctx, {
-    params: call.params,
-    query: new URL(call.url).searchParams,
-    url: call.url,
-  });
-};
+  return yield* Effect.promise(() =>
+    runV1Read(read, ctx, {
+      params: call.params,
+      query: new URL(call.url).searchParams,
+      url: call.url,
+    })
+  );
+});
+
+/** `readAnswer` as a Promise. */
+export const serveRead = (
+  stores: ReadStores,
+  env: ReadEnv,
+  call: ReadCall
+): Promise<ReadResponse> => Effect.runPromise(readAnswer(stores, env, call));

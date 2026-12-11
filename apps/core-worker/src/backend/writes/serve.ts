@@ -4,6 +4,7 @@ import {
   type PublicApiOperationId,
   type PublicApiOperationSpec,
 } from "@teak/shared/publicApiContract";
+import { Clock, Effect } from "effect";
 import { disconnectApplication } from "../account/workos";
 import type { ApiCardSource } from "../auth/v1Caller";
 import type { ReadResponse } from "../reads/appApi";
@@ -48,12 +49,16 @@ export type WriteCall =
       teakUserId: string;
     };
 
-export const serveWrite = async (
+/**
+ * The answer to one write in the caller's vault. A refused write is already
+ * its answer; anything a write throws stays a defect.
+ */
+export const writeAnswer = Effect.fn("writeAnswer")(function* (
   stores: WriteStores,
   env: ReadEnv,
   call: WriteCall
-): Promise<ReadResponse> => {
-  const now = Date.now();
+): Effect.fn.Return<ReadResponse> {
+  const now = yield* Clock.currentTimeMillis;
   if (call.kind === "oauthDisconnect") {
     const ctx = accountContext(stores, {
       env,
@@ -63,7 +68,9 @@ export const serveWrite = async (
       session: null,
       teakUserId: call.teakUserId,
     });
-    const status = await disconnectApplication(ctx, call.principal);
+    const status = yield* Effect.promise(() =>
+      disconnectApplication(ctx, call.principal)
+    );
     return {
       status,
       body: "",
@@ -71,18 +78,20 @@ export const serveWrite = async (
     };
   }
   if (call.kind === "app") {
-    return await runAppWrite(
-      stores,
-      {
-        env,
-        global: stores.global,
-        now,
-        requestUrl: call.requestUrl,
-        session: call.session,
-        teakUserId: call.teakUserId,
-      },
-      call.name,
-      call.body
+    return yield* Effect.promise(() =>
+      runAppWrite(
+        stores,
+        {
+          env,
+          global: stores.global,
+          now,
+          requestUrl: call.requestUrl,
+          session: call.session,
+          teakUserId: call.teakUserId,
+        },
+        call.name,
+        call.body
+      )
     );
   }
   let body: unknown;
@@ -104,20 +113,29 @@ export const serveWrite = async (
     now,
     teakUserId: call.teakUserId,
   };
-  return await runV1Write(call.operationId, {
-    body,
-    cardSource: call.cardSource,
-    idempotencyKey: call.idempotencyKey,
-    params: call.params,
-    prepare,
-    query: new URL(call.url).searchParams,
-    read: {
-      ...prepare,
-      requestUrl: call.url,
-      session: call.session,
-      vault: stores.vault,
-    },
-    stores,
-    url: call.url,
-  });
-};
+  return yield* Effect.promise(() =>
+    runV1Write(call.operationId, {
+      body,
+      cardSource: call.cardSource,
+      idempotencyKey: call.idempotencyKey,
+      params: call.params,
+      prepare,
+      query: new URL(call.url).searchParams,
+      read: {
+        ...prepare,
+        requestUrl: call.url,
+        session: call.session,
+        vault: stores.vault,
+      },
+      stores,
+      url: call.url,
+    })
+  );
+});
+
+/** `writeAnswer` as a Promise. */
+export const serveWrite = (
+  stores: WriteStores,
+  env: ReadEnv,
+  call: WriteCall
+): Promise<ReadResponse> => Effect.runPromise(writeAnswer(stores, env, call));

@@ -1,6 +1,7 @@
 import { TRASH_RETENTION_MS } from "@teak/shared/constants";
 import type { Doc } from "@teak/shared/model";
 import { and, eq, isNotNull, lt } from "drizzle-orm";
+import { Effect } from "effect";
 import { listVaultObjects } from "../../coreBackground";
 import { pruneInboundReceipts } from "../../email/ingest";
 import { runAiBackfill } from "../../workflows/cardProcessing/vault/backfill";
@@ -29,6 +30,7 @@ import {
   workflowDispatches,
 } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
+import { causeMessage } from "./causeMessage";
 import type { BackgroundContext } from "./context";
 import { sweepFinishedLinkPastes } from "./links/pasteLinks";
 
@@ -367,11 +369,11 @@ export const VAULT_SWEEPS: Record<string, VaultSweep> = {
   workflowDispatchWatchdog: watchOutbox,
 };
 
-/** Runs the named tasks in the vault, each on its own. */
-export const runVaultSweeps = async (
+/** Runs the named tasks in the vault, each on its own; the ones that failed. */
+export const vaultSweeps = Effect.fn("vaultSweeps")(function* (
   bg: BackgroundContext,
   tasks: readonly string[]
-): Promise<{ failed: string[] }> => {
+) {
   const failed: string[] = [];
   for (const task of tasks) {
     const sweep = VAULT_SWEEPS[task];
@@ -379,15 +381,20 @@ export const runVaultSweeps = async (
       failed.push(task);
       continue;
     }
-    try {
-      await sweep(bg);
-    } catch (error) {
-      console.error("[sweep] task failed", {
-        error: error instanceof Error ? error.message : String(error),
-        task,
-      });
-      failed.push(task);
-    }
+    yield* Effect.promise(() => sweep(bg)).pipe(
+      Effect.catchCause((cause) => {
+        failed.push(task);
+        return Effect.logError("[sweep] task failed").pipe(
+          Effect.annotateLogs({ error: causeMessage(cause), task })
+        );
+      })
+    );
   }
   return { failed };
-};
+});
+
+/** `vaultSweeps` as a Promise. */
+export const runVaultSweeps = (
+  bg: BackgroundContext,
+  tasks: readonly string[]
+): Promise<{ failed: string[] }> => Effect.runPromise(vaultSweeps(bg, tasks));

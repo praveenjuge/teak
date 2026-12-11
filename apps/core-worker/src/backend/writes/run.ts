@@ -1,4 +1,6 @@
 import { and, eq } from "drizzle-orm";
+import { Effect } from "effect";
+import { GlobalDatabaseFailed } from "../../services/globalDatabase";
 import { readCardEntitlement } from "../account/profile";
 import { accountDeletionStates, users } from "../global/schema";
 import type { GlobalDb, ReadEnv, VaultDb } from "../reads/context";
@@ -30,35 +32,60 @@ export interface PrepareContext {
 }
 
 /** The account facts a write needs from D1 (`WriteAccount`). */
-const readWriteAccount = async (
+export const writeAccount = Effect.fn("writeAccount")(function* (
   prepare: PrepareContext
-): Promise<WriteAccount> => {
-  const [deletion] = await prepare.global
-    .select({ id: accountDeletionStates.id })
-    .from(accountDeletionStates)
-    .where(eq(accountDeletionStates.userId, prepare.teakUserId))
-    .limit(1);
-  const [owner] = await prepare.global
-    .select({ deletedAt: users.deletedAt })
-    .from(users)
-    .where(and(eq(users.teakUserId, prepare.teakUserId)))
-    .limit(1);
+) {
+  const d1 = <T>(run: () => PromiseLike<T>) =>
+    Effect.tryPromise({
+      try: () => Promise.resolve().then(run),
+      catch: (cause) => new GlobalDatabaseFailed({ cause }),
+    });
+  const [deletion] = yield* d1(() =>
+    prepare.global
+      .select({ id: accountDeletionStates.id })
+      .from(accountDeletionStates)
+      .where(eq(accountDeletionStates.userId, prepare.teakUserId))
+      .limit(1)
+  );
+  const [owner] = yield* d1(() =>
+    prepare.global
+      .select({ deletedAt: users.deletedAt })
+      .from(users)
+      .where(and(eq(users.teakUserId, prepare.teakUserId)))
+      .limit(1)
+  );
   const deleting = deletion !== undefined;
   return {
     deleting,
     closed: deleting || (owner?.deletedAt ?? null) !== null,
-    hasPremium: await readCardEntitlement(prepare, prepare.teakUserId),
-  };
-};
+    hasPremium: yield* d1(() =>
+      readCardEntitlement(prepare, prepare.teakUserId)
+    ),
+  } satisfies WriteAccount;
+});
 
-/** Runs `work` as one write in the caller's vault. */
-export const runWrite = async <T>(
+/**
+ * `work` as one write in the caller's vault: the account facts from D1
+ * first (a D1 failure fails with `GlobalDatabaseFailed`), then one
+ * transaction. What `work` throws rolls the transaction back and stays a
+ * defect, so a Promise caller sees it as thrown.
+ */
+export const vaultWrite = <T>(
   stores: WriteStores,
   prepare: PrepareContext,
   work: (ctx: WriteContext) => T
-): Promise<T> => {
-  const account = await readWriteAccount(prepare);
-  return stores.transactionSync(() => {
+): Effect.Effect<T, GlobalDatabaseFailed> =>
+  Effect.flatMap(writeAccount(prepare), (account) =>
+    Effect.sync(() => inTransaction(stores, prepare, account, work))
+  );
+
+const inTransaction = <T>(
+  stores: WriteStores,
+  prepare: PrepareContext,
+  account: WriteAccount,
+  work: (ctx: WriteContext) => T
+): T =>
+  stores.transactionSync(() => {
     const followUps: (() => void)[] = [];
     const ctx: WriteContext = {
       account,
@@ -89,4 +116,17 @@ export const runWrite = async <T>(
     }
     return result;
   });
-};
+
+/** `vaultWrite` as a Promise: it rejects as D1 or `work` threw. */
+export const runWrite = <T>(
+  stores: WriteStores,
+  prepare: PrepareContext,
+  work: (ctx: WriteContext) => T
+): Promise<T> =>
+  Effect.runPromise(
+    vaultWrite(stores, prepare, work).pipe(
+      Effect.catchTag("GlobalDatabaseFailed", (failed) =>
+        Effect.die(failed.cause)
+      )
+    )
+  );

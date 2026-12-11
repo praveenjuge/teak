@@ -3,9 +3,9 @@ import { migrate } from "drizzle-orm/durable-sqlite/migrator";
 import { Cause, Clock, Effect } from "effect";
 import migrations from "../../../migrations/vault/migrations.js";
 import { continueAccountDeletion, vaultIsDeleting } from "../account/deletion";
-import { nextAlarmJobAt, runAlarmJobs } from "../background/alarm";
+import { alarmJobs, nextAlarmJobAt } from "../background/alarm";
 import { backgroundContext } from "../background/context";
-import { runVaultSweeps } from "../background/vaultSweeps";
+import { vaultSweeps } from "../background/vaultSweeps";
 import { VaultDocs } from "../writes/store";
 import {
   BACKUP_FORMAT,
@@ -179,7 +179,7 @@ export const alarm = Effect.fn("UserVault.alarm")(function* () {
   const storage = yield* VaultStorage;
   const env = yield* VaultEnv;
   const bg = yield* background(teakUserId);
-  yield* legacy(() => runAlarmJobs(bg));
+  yield* alarmJobs(bg);
   let deletionAt: number | null = null;
   if (yield* deleting) {
     yield* (yield* BackupUploads).settled;
@@ -236,11 +236,9 @@ export const runSweeps = Effect.fn("UserVault.runSweeps")(function* (
   tasks: readonly string[]
 ) {
   const bg = yield* background(teakUserId);
-  const result = yield* legacy(() =>
-    runVaultSweeps(
-      bg,
-      tasks.filter((task) => task !== BACKUP_TASK)
-    )
+  const result = yield* vaultSweeps(
+    bg,
+    tasks.filter((task) => task !== BACKUP_TASK)
   );
   if (tasks.includes(BACKUP_TASK)) {
     yield* backUp(teakUserId).pipe(

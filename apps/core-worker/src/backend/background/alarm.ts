@@ -1,4 +1,6 @@
+import { Effect } from "effect";
 import type { WriteContext } from "../writes/context";
+import { causeMessage } from "./causeMessage";
 import type { BackgroundContext, BackgroundEnv } from "./context";
 import {
   flushOutbox,
@@ -36,19 +38,27 @@ const outbox: AlarmJob = {
 
 export const ALARM_JOBS: AlarmJob[] = [outbox, EMBEDDING_ALARM_JOB];
 
-/** Runs every job, each on its own: one that throws doesn't stop the rest. */
-export const runAlarmJobs = async (bg: BackgroundContext): Promise<void> => {
+/** Runs every job, each on its own: one that fails doesn't stop the rest. */
+export const alarmJobs = Effect.fn("alarmJobs")(function* (
+  bg: BackgroundContext
+) {
   for (const job of ALARM_JOBS) {
-    try {
-      await job.run(bg);
-    } catch (error) {
-      console.error("[vault] alarm job failed", {
-        error: error instanceof Error ? error.message : String(error),
-        job: job.name,
-      });
-    }
+    yield* Effect.promise(() => job.run(bg)).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logError("[vault] alarm job failed").pipe(
+          Effect.annotateLogs({
+            error: causeMessage(cause),
+            job: job.name,
+          })
+        )
+      )
+    );
   }
-};
+});
+
+/** `alarmJobs` as a Promise. */
+export const runAlarmJobs = (bg: BackgroundContext): Promise<void> =>
+  Effect.runPromise(alarmJobs(bg));
 
 /** When the first job next needs the alarm. */
 export const nextAlarmJobAt = (ctx: AlarmReadContext): number | null => {

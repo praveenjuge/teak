@@ -1,6 +1,8 @@
+import { Effect } from "effect";
+import type { GlobalDatabaseFailed } from "../../services/globalDatabase";
 import type { ReadEnv } from "../reads/context";
 import type { WriteContext } from "../writes/context";
-import { runWrite, type WriteStores } from "../writes/run";
+import { runWrite, vaultWrite, type WriteStores } from "../writes/run";
 import type { CoreEnv } from "./core";
 
 // What background work runs with in a vault: a Workflow's call, the
@@ -26,6 +28,10 @@ export interface BackgroundContext {
   teakUserId: string;
   /** Runs `work` as one write in the vault, as an action's `runMutation`. */
   write: <T>(work: (ctx: WriteContext) => T) => Promise<T>;
+  /** `write` as an Effect (`vaultWrite`). */
+  writing: <T>(
+    work: (ctx: WriteContext) => T
+  ) => Effect.Effect<T, GlobalDatabaseFailed>;
 }
 
 export const backgroundContext = (
@@ -43,5 +49,13 @@ export const backgroundContext = (
       stores,
       { env, global: stores.global, now: now(), teakUserId },
       work
+    ),
+  writing: (work) =>
+    Effect.suspend(() =>
+      vaultWrite(
+        stores,
+        { env, global: stores.global, now: now(), teakUserId },
+        work
+      )
     ),
 });

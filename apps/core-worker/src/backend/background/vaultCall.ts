@@ -1,5 +1,6 @@
 import type { Value } from "@teak/shared/wireValue";
 import { eq } from "drizzle-orm";
+import { Effect } from "effect";
 import type { WorkflowRpcGuard } from "../../protocol";
 import { ReadError } from "../reads/appApi";
 import { cards } from "../vault/schema";
@@ -94,32 +95,48 @@ export interface InVaultOptions<P> {
 }
 
 /**
- * Runs `work` as one write in the vault, after the run's guard when it has
- * one; a refusal throws a `VaultCallError`.
+ * `work` as one write in the vault, after the run's guard when it has one;
+ * a refusal fails with a `VaultCallError`. The vault arms its alarm after
+ * every call, done or refused.
  */
-export const inVault = async <T, P = undefined>(
+export const vaultCallWrite = <T, P = undefined>(
   call: VaultCall,
   work: (ctx: WriteContext, prepared: P) => T,
   { guarded = false, prepare }: InVaultOptions<P> = {}
-): Promise<T> => {
-  try {
+): Effect.Effect<T, VaultCallError> =>
+  Effect.gen(function* () {
     const { guard } = call;
     if (guarded && !guard) {
-      throw new VaultCallError("This call needs the run's guard", {});
+      return yield* Effect.fail(
+        new VaultCallError("This call needs the run's guard", {})
+      );
     }
-    const prepared = (await prepare?.(call.bg)) as P;
-    return await call.bg.write((ctx) => {
-      if (guard) {
-        checkGuard(ctx, guard);
-      }
-      return work(ctx, prepared);
-    });
-  } catch (error) {
-    throw refusal(error);
-  } finally {
-    await call.settled();
-  }
-};
+    const prepared = (yield* Effect.tryPromise({
+      try: async () => await prepare?.(call.bg),
+      catch: refusal,
+    })) as P;
+    return yield* call.bg
+      .writing((ctx) => {
+        if (guard) {
+          checkGuard(ctx, guard);
+        }
+        return work(ctx, prepared);
+      })
+      .pipe(
+        Effect.catchTag("GlobalDatabaseFailed", (failed) =>
+          Effect.fail(refusal(failed.cause))
+        ),
+        // A refusal thrown inside the transaction, or any other throw.
+        Effect.catchDefect((defect) => Effect.fail(refusal(defect)))
+      );
+  }).pipe(Effect.ensuring(Effect.promise(() => call.settled())));
+
+/** `vaultCallWrite` as a Promise; a refusal throws a `VaultCallError`. */
+export const inVault = <T, P = undefined>(
+  call: VaultCall,
+  work: (ctx: WriteContext, prepared: P) => T,
+  options: InVaultOptions<P> = {}
+): Promise<T> => Effect.runPromise(vaultCallWrite(call, work, options));
 
 /** `inVault` for a write that needs the run's guard. */
 export const guarded = <T, P = undefined>(
