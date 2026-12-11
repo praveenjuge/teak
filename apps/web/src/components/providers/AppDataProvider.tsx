@@ -20,8 +20,9 @@ import {
 import { resource, useScoped } from "@/lib/scoped";
 import { fetchSessionToken, newerSessionToken } from "@/lib/session-token";
 
-// The access token the page load came with, for the first request.
+// The server's access token can cover the first reads while AuthKit starts.
 const PageTokenContext = createContext<string | undefined>(undefined);
+const PAGE_TOKEN_WINDOW_MS = 10_000;
 
 interface AppAuth {
   /** A session token is in hand for the signed-in user. */
@@ -64,33 +65,41 @@ export default function AppDataProvider({
   );
 }
 
-// The page load's token goes out once per page: a layout that mounts again
-// later reads the same loader data, whose token may have expired.
+// Claim the page token once per document; a later mount may have old loader data.
 let handedOutPageToken: string | undefined;
 
 function useSessionToken() {
-  const { user } = useAuth();
-  const { getAccessToken, refresh } = useAccessToken();
+  const { user, sessionId } = useAuth();
+  const { accessToken, getAccessToken, refresh } = useAccessToken();
   const handedOut = useRef<string | null>(null);
-  // The page load's token signs the first request in without first asking
-  // the server for one; after that, tokens come from AuthKit.
   const initialToken = useContext(PageTokenContext);
-  const unusedInitialToken = useRef(initialToken);
+  const page = useRef({ token: initialToken, userId: user?.id, sessionId });
+  const warmUntil = useRef(0);
   const nextToken = useCallback(
     () => newerSessionToken(handedOut.current, getAccessToken, refresh),
     [getAccessToken, refresh]
   );
   return useCallback(
     async ({ forceRefresh }: { forceRefresh: boolean }) => {
+      const seed = page.current;
+      if (
+        forceRefresh ||
+        accessToken ||
+        seed.userId !== user?.id ||
+        seed.sessionId !== sessionId
+      ) {
+        seed.token = undefined;
+      }
       if (!user) {
         return null;
       }
-      const pageToken = unusedInitialToken.current;
-      unusedInitialToken.current = undefined;
-      if (pageToken && pageToken !== handedOutPageToken && !forceRefresh) {
-        handedOutPageToken = pageToken;
-        handedOut.current = pageToken;
-        return pageToken;
+      if (seed.token && seed.token !== handedOutPageToken) {
+        handedOutPageToken = seed.token;
+        warmUntil.current = Date.now() + PAGE_TOKEN_WINDOW_MS;
+      }
+      if (seed.token && Date.now() < warmUntil.current) {
+        handedOut.current = seed.token;
+        return seed.token;
       }
       const token = await fetchSessionToken(
         forceRefresh ? nextToken : getAccessToken
@@ -98,7 +107,7 @@ function useSessionToken() {
       handedOut.current = token;
       return token;
     },
-    [user, nextToken, getAccessToken]
+    [user, sessionId, accessToken, nextToken, getAccessToken]
   );
 }
 
