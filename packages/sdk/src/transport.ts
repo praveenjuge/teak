@@ -215,9 +215,24 @@ export const createTransport = (options: TransportOptions) => {
     return from(0);
   };
 
+  /**
+   * Asks the token provider: a `TeakApiError` it throws (an OAuth session's
+   * refused refresh, say) is the call's failure; anything else stays a
+   * defect, which the Promise client rethrows as it is.
+   */
+  const ask = (from: () => MaybeToken) =>
+    Effect.tryPromise({
+      try: async () => (await from()) ?? null,
+      catch: (error) => error,
+    }).pipe(
+      Effect.catch((error) =>
+        error instanceof TeakApiError ? Effect.fail(error) : Effect.die(error)
+      )
+    );
+
   const token = (from: () => MaybeToken) =>
     Effect.flatMap(
-      Effect.promise(async () => await from()),
+      ask(from),
       (value): Effect.Effect<string, TeakApiError> =>
         value
           ? Effect.succeed(value)
@@ -249,9 +264,7 @@ export const createTransport = (options: TransportOptions) => {
           (error) =>
             error.status === 401 && tokenProvider.onUnauthorized !== undefined,
           (error) =>
-            Effect.promise(
-              async () => (await tokenProvider.onUnauthorized?.(first)) ?? null
-            ).pipe(
+            ask(() => tokenProvider.onUnauthorized?.(first)).pipe(
               Effect.flatMap((next) =>
                 next
                   ? withRetries(operationId, input, next)

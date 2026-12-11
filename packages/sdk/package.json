@@ -26,7 +26,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./effect": "./src/effect.ts"
+    "./effect": "./src/effect.ts",
+    "./schema": "./src/schema.ts"
   },
   "scripts": {
     "build": "bun --no-env-file run build.ts",

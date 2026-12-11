@@ -6,8 +6,10 @@ import ts from "typescript";
 const here = dirname(fileURLToPath(import.meta.url));
 const sourceRoot = resolve(here, "src");
 const sharedRoot = resolve(here, "../shared");
+const apiRoot = resolve(here, "../api/src");
 const entry = resolve(sourceRoot, "index.ts");
 const effectEntry = resolve(sourceRoot, "effect.ts");
+const schemaEntry = resolve(sourceRoot, "schema.ts");
 const output = resolve(here, "dist");
 const typesOutput = resolve(output, "types");
 
@@ -19,6 +21,9 @@ const declarationPath = (sourceFile: string) => {
   if (base.startsWith(`${sharedRoot}/`)) {
     return resolve(typesOutput, "shared", relative(sharedRoot, base));
   }
+  if (base.startsWith(`${apiRoot}/`)) {
+    return resolve(typesOutput, "api", relative(apiRoot, base));
+  }
   throw new Error(`The SDK cannot ship declarations for ${sourceFile}`);
 };
 
@@ -28,7 +33,10 @@ const options: ts.CompilerOptions = {
   emitDeclarationOnly: true,
   noEmitOnError: true,
   rootDir: resolve(here, ".."),
-  paths: { "@teak/shared/*": [resolve(sharedRoot, "*")] },
+  paths: {
+    "@teak/api/*": [resolve(apiRoot, "*")],
+    "@teak/shared/*": [resolve(sharedRoot, "*")],
+  },
   outDir: resolve(output, "unmapped"),
   moduleResolution: ts.ModuleResolutionKind.Bundler,
   module: ts.ModuleKind.ESNext,
@@ -116,7 +124,7 @@ const rewriteSpecifiers: ts.TransformerFactory<ts.SourceFile | ts.Bundle> = (
 
 rmSync(output, { recursive: true, force: true });
 
-const program = ts.createProgram([entry, effectEntry], options);
+const program = ts.createProgram([entry, effectEntry, schemaEntry], options);
 const unmapped = resolve(output, "unmapped");
 const emitted = program.emit(
   undefined,
@@ -184,6 +192,20 @@ if (!effectBundle.success) {
   throw new AggregateError(effectBundle.logs, "SDK Effect bundle failed");
 }
 
+// `teak-sdk/schema` is the API's Schemas, on the caller's `effect` too.
+const schemaBundle = await Bun.build({
+  entrypoints: [schemaEntry],
+  outdir: output,
+  naming: "schema.js",
+  target: "browser",
+  format: "esm",
+  external: ["effect", "effect/*"],
+  minify: true,
+});
+if (!schemaBundle.success) {
+  throw new AggregateError(schemaBundle.logs, "SDK Schema bundle failed");
+}
+
 const workspace = JSON.parse(
   readFileSync(resolve(here, "package.json"), "utf8")
 );
@@ -197,6 +219,7 @@ const published = {
   exports: {
     ".": { types: "./types/index.d.ts", import: "./index.js" },
     "./effect": { types: "./types/effect.d.ts", import: "./effect.js" },
+    "./schema": { types: "./types/schema.d.ts", import: "./schema.js" },
   },
   peerDependencies: workspace.peerDependencies,
   peerDependenciesMeta: workspace.peerDependenciesMeta,

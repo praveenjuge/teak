@@ -50,6 +50,34 @@ describe("teak-sdk/effect", () => {
       )
   );
 
+  it.effect(
+    "a token provider's TeakApiError is the call's failure, not a defect",
+    () =>
+      Effect.gen(function* () {
+        const teak = yield* TeakClient;
+        const caught = yield* teak.cards
+          .get("card_1")
+          .pipe(
+            Effect.catchTag("TeakApiError", (error) =>
+              Effect.succeed(error.code)
+            )
+          );
+        expect(caught).toBe("UNAUTHORIZED");
+      }).pipe(
+        Effect.provide(
+          TeakClient.layer({
+            baseUrl: "https://api.example",
+            retries: 0,
+            tokenProvider: {
+              getAccessToken: () =>
+                Promise.reject(new TeakApiError("UNAUTHORIZED")),
+            },
+            fetch: asFetch(() => Promise.resolve(Response.json({}))),
+          })
+        )
+      )
+  );
+
   it("TeakApiError is an Error with the code's default message", () => {
     const error = new TeakApiError("RATE_LIMITED");
     expect(error).toBeInstanceOf(Error);
