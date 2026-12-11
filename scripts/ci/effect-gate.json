@@ -64,11 +64,11 @@
     "fetch": 5
   },
   "scripts": {
-    "async": 55,
-    "newPromise": 5,
-    "promiseApi": 6,
+    "async": 44,
+    "newPromise": 3,
+    "promiseApi": 5,
     "thenChain": 0,
-    "tryCatch": 14,
-    "fetch": 2
+    "tryCatch": 6,
+    "fetch": 1
   }
 }

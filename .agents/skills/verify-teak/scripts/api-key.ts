@@ -31,7 +31,7 @@ import {
   EMULATOR_CLIENT_ID,
 } from "../../../../scripts/dev/local-stack/config.ts";
 import { currentStack } from "../../../../scripts/lib/stack-state.ts";
-import { waitForTeakAccount } from "../../../../scripts/lib/teak-account.ts";
+import { teakAccountReady } from "../../../../scripts/lib/teak-account.ts";
 
 const ROOT = join(import.meta.dir, "../../../..");
 const KEY_PATH = join(ROOT, ".agents/.state/verify/api-key.json");
@@ -90,7 +90,7 @@ const signIn = async () => {
     );
   }
   const accessToken = await emulatorToken(state);
-  const { call } = await waitForTeakAccount({
+  const { call } = await teakAccountReady({
     accessToken,
     apiOrigin: state.urls.apiOrigin,
   });

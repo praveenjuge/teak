@@ -554,15 +554,11 @@ const playError = (
 
 // The bearer token only ever goes to Google's own upload hosts.
 export function uploadSession(location: string | null) {
-  try {
-    const url = new URL(String(location));
-    const googleHost =
-      url.hostname === "googleapis.com" ||
-      url.hostname.endsWith(".googleapis.com");
-    return url.protocol === "https:" && googleHost ? url : null;
-  } catch {
-    return null;
-  }
+  const url = URL.parse(String(location));
+  const googleHost =
+    url?.hostname === "googleapis.com" ||
+    url?.hostname.endsWith(".googleapis.com");
+  return url?.protocol === "https:" && googleHost ? url : null;
 }
 
 /** The lowercase hex SHA-256 of `bytes`, as Play reports it. */

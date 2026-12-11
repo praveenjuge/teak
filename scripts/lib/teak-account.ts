@@ -144,22 +144,29 @@ export const openTeakAccount = Effect.fn("openTeakAccount")(
 );
 
 /**
- * The Promise form of {@link openTeakAccount}: answers a `/v1` caller for
- * the session and the Teak user id.
+ * {@link openTeakAccount}, answering a `/v1` caller for the session with the
+ * Teak user id. Sends with `fetch`.
  */
-export const waitForTeakAccount = async (options: {
+export const waitForTeakAccount = (options: {
   accessToken: string;
   apiOrigin: string;
   intervalMs?: number;
   timeoutMs?: number;
-}): Promise<{ call: V1Call; teakUserId: string }> => {
-  const teakUserId = await Effect.runPromise(
-    openTeakAccount({
-      accessToken: options.accessToken,
-      apiOrigin: options.apiOrigin,
-      interval: Duration.millis(options.intervalMs ?? 1000),
-      timeout: Duration.millis(options.timeoutMs ?? 45_000),
-    }).pipe(Effect.provide(FetchHttpClient.layer))
+}): Effect.Effect<{ call: V1Call; teakUserId: string }, VaultNotOpen> =>
+  openTeakAccount({
+    accessToken: options.accessToken,
+    apiOrigin: options.apiOrigin,
+    interval: Duration.millis(options.intervalMs ?? 1000),
+    timeout: Duration.millis(options.timeoutMs ?? 45_000),
+  }).pipe(
+    Effect.map((teakUserId) => ({
+      call: v1Call(options.apiOrigin, options.accessToken),
+      teakUserId,
+    })),
+    Effect.provide(FetchHttpClient.layer)
   );
-  return { call: v1Call(options.apiOrigin, options.accessToken), teakUserId };
-};
+
+/** {@link waitForTeakAccount} for Promise callers (the verify-teak skill's scripts). */
+export const teakAccountReady = (
+  options: Parameters<typeof waitForTeakAccount>[0]
+) => Effect.runPromise(waitForTeakAccount(options));

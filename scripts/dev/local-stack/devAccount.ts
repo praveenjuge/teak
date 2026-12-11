@@ -123,14 +123,14 @@ export const seedLocalDevAccount = Effect.fn("seedLocalDevAccount")(function* (
         })
     )
   );
-  const { call } = yield* Effect.tryPromise({
-    try: () =>
-      waitForTeakAccount({
-        accessToken: session.access_token,
-        apiOrigin: urls.apiOrigin,
-      }),
-    catch: (error) => new DevSignInRefused({ message: errorText(error) }),
-  });
+  const { call } = yield* waitForTeakAccount({
+    accessToken: session.access_token,
+    apiOrigin: urls.apiOrigin,
+  }).pipe(
+    Effect.mapError(
+      (error) => new DevSignInRefused({ message: errorText(error) })
+    )
+  );
   const seeded = yield* Effect.tryPromise({
     try: () =>
       seedDevPack(urls.apiOrigin, {
