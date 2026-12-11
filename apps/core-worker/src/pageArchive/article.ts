@@ -25,6 +25,7 @@ import {
   type FilesExtractArticleParams,
   type FilesExtractArticleResult,
 } from "../protocol";
+import { FilesBucket, runThrowingCause } from "../services";
 import { resolveHttpUrl } from "./css";
 import { createRewriter, htmlResponse } from "./html";
 
@@ -807,7 +808,10 @@ export const runExtractArticle = async (
   params: FilesExtractArticleParams,
   options: Omit<ExtractArticleOptions, "encodeImage"> = {}
 ): Promise<FilesExtractArticleResult> => {
-  const object = await env.BUCKET.get(params.archiveKey);
+  const object = await runThrowingCause(
+    FilesBucket.layer(env.BUCKET),
+    FilesBucket.use((files) => files.get(params.archiveKey))
+  );
   if (!object) {
     return { kind: "missing" };
   }

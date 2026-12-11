@@ -1,5 +1,6 @@
 import type { CoreEnv as Env } from "../index";
 import { OpFailure } from "../opFailure";
+import { FilesBucket, runThrowingCause } from "../services";
 import { throughImagesBinding } from "./imagesBinding";
 import { fetchPrivateImageSource } from "./imageTransform";
 import { assertUnchanged, type SourceVersion } from "./svg";
@@ -49,7 +50,10 @@ export const imageInfoFromBinding = (
     env.IMAGES,
     expected.size,
     async () => {
-      const object = await env.BUCKET.get(key);
+      const object = await runThrowingCause(
+        FilesBucket.layer(env.BUCKET),
+        FilesBucket.use((files) => files.get(key))
+      );
       if (!object) {
         throw new OpFailure("source_not_found");
       }

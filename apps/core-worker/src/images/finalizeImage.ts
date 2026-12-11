@@ -6,6 +6,7 @@ import {
   type FilesFinalizeImageParams,
   type FilesFinalizeImageResult,
 } from "../protocol";
+import { FilesBucket, runThrowingCause } from "../services";
 import { inspectImageContainer } from "./imageContainer";
 import {
   imageInfoFromBinding,
@@ -126,7 +127,10 @@ export const finalizeImageUpload = async (
 ): Promise<FilesFinalizeImageResult> => {
   const sourceKey = params.sourceKey;
   const destinationKey = params.destinationKey;
-  const metadata = await env.BUCKET.head(sourceKey);
+  const metadata = await runThrowingCause(
+    FilesBucket.layer(env.BUCKET),
+    FilesBucket.use((files) => files.head(sourceKey))
+  );
   if (!metadata) {
     throw new OpFailure("source_not_found");
   }
@@ -165,7 +169,10 @@ export const finalizeImageUpload = async (
     throw new OpFailure("image_dimensions_too_large");
   }
 
-  const source = await env.BUCKET.get(sourceKey);
+  const source = await runThrowingCause(
+    FilesBucket.layer(env.BUCKET),
+    FilesBucket.use((files) => files.get(sourceKey))
+  );
   if (!source) {
     throw new OpFailure("source_not_found");
   }

@@ -12,6 +12,7 @@ import {
   type FilesPdfOcrResult,
   normalizeImageOcrText,
 } from "../protocol";
+import { FilesBucket, runThrowingCause } from "../services";
 import { renderPdfPageBytes } from "./mediaJobs";
 import { RendererDeclined } from "./rendererClient";
 
@@ -45,7 +46,10 @@ export const ocrPdfPages = async (
   sourceKey: string,
   maxPages: number
 ): Promise<FilesPdfOcrResult> => {
-  const head = await env.BUCKET.head(sourceKey);
+  const head = await runThrowingCause(
+    FilesBucket.layer(env.BUCKET),
+    FilesBucket.use((files) => files.head(sourceKey))
+  );
   if (!head) {
     throw new OpFailure("source_not_found");
   }

@@ -10,6 +10,7 @@ import {
 } from "@teak/shared/utils/arxiv";
 import { InvalidOpInput } from "../opFailure";
 import type { FilesLinkedPdfParams, FilesLinkedPdfResult } from "../protocol";
+import { FilesBucket, runThrowingCause } from "../services";
 import { TEAKBOT_USER_AGENT } from "../userAgent";
 import { withFixedLength } from "./containerPool";
 
@@ -65,7 +66,10 @@ export const storeLinkedPdf = async (
   params: FilesLinkedPdfParams,
   fetcher: typeof fetch = fetch
 ): Promise<FilesLinkedPdfResult> => {
-  const existing = await env.BUCKET.head(params.destinationKey);
+  const existing = await runThrowingCause(
+    FilesBucket.layer(env.BUCKET),
+    FilesBucket.use((files) => files.head(params.destinationKey))
+  );
   if (existing) {
     return {
       contentType: existing.httpMetadata?.contentType ?? "application/pdf",

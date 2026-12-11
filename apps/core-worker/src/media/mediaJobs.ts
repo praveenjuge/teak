@@ -23,6 +23,7 @@ import {
   type FilesVideoFrameResult,
   type FilesVideoScrub,
 } from "../protocol";
+import { FilesBucket, runThrowingCause } from "../services";
 import { MAX_PDF_TEXT_PAGES, textFacts } from "../storage/inspect";
 import {
   callRenderer,
@@ -275,7 +276,10 @@ export const extractPdfTextViaRenderer = async (
   sourceKey: string,
   maxBytes: number
 ): Promise<{ facts: Record<string, number>; text: string }> => {
-  const head = await env.BUCKET.head(sourceKey);
+  const head = await runThrowingCause(
+    FilesBucket.layer(env.BUCKET),
+    FilesBucket.use((files) => files.head(sourceKey))
+  );
   if (!head) {
     throw new OpFailure("source_not_found");
   }

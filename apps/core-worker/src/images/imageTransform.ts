@@ -13,6 +13,7 @@ import {
   hmacSha256Hex,
   verifyHmacHex,
 } from "../protocol";
+import { FilesBucket, runThrowingCause } from "../services";
 import { throughImagesBinding } from "./imagesBinding";
 import { isSvgObject, MAX_SVG_SOURCE_BYTES } from "./svg";
 import { renderSvgToPng } from "./wasm";
@@ -215,7 +216,10 @@ const serveR2Object = async (
   key: string,
   method: string
 ): Promise<Response> => {
-  const object = await env.BUCKET.get(key);
+  const object = await runThrowingCause(
+    FilesBucket.layer(env.BUCKET),
+    FilesBucket.use((files) => files.get(key))
+  );
   if (!object) {
     return new Response(null, { status: 404 });
   }
@@ -237,7 +241,10 @@ const serveSvg = async (
   rendition: FilesImageRendition,
   method: string
 ): Promise<Response> => {
-  const object = await env.BUCKET.get(key);
+  const object = await runThrowingCause(
+    FilesBucket.layer(env.BUCKET),
+    FilesBucket.use((files) => files.get(key))
+  );
   if (!object) {
     return new Response(null, { status: 404 });
   }
@@ -333,7 +340,10 @@ export const handleImageRequest = async (
   if (await objectIsFrozen(env, parsed.key)) {
     return new Response(null, { status: 404 });
   }
-  const metadata = await env.BUCKET.head(parsed.key);
+  const metadata = await runThrowingCause(
+    FilesBucket.layer(env.BUCKET),
+    FilesBucket.use((files) => files.head(parsed.key))
+  );
   if (!metadata) {
     return new Response(null, { status: 404 });
   }

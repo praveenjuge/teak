@@ -1,5 +1,6 @@
 import type { CoreEnv as Env } from "../index";
 import { OpFailure } from "../opFailure";
+import { FilesBucket, runThrowingCause } from "../services";
 import { type ExifFacts, readExifFacts } from "./exif";
 import { imageInfoFromBinding, imageInfoFromUrlProbe } from "./imageFacts";
 import { fetchPrivateImageSource } from "./imageTransform";
@@ -80,7 +81,10 @@ export const analyzeImage = async (
   imageFetch = fetch,
   now = Math.floor(Date.now() / 1000)
 ): Promise<ImageAnalysisResult> => {
-  const metadata = await env.BUCKET.head(sourceKey);
+  const metadata = await runThrowingCause(
+    FilesBucket.layer(env.BUCKET),
+    FilesBucket.use((files) => files.head(sourceKey))
+  );
   if (!metadata) {
     throw new OpFailure("source_not_found");
   }
