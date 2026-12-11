@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, TestClock, test } from "@teak/effect-test";
 import { Effect, Fiber, Layer } from "effect";
+import { PRODUCTS } from "../ci/version-tag.ts";
 import { Gh, type GhAnswer } from "./gh.ts";
 import { createRelease, waitForRelease } from "./github-release.ts";
 
@@ -31,12 +32,8 @@ test("only Version Tag creates a GitHub Release; release workflows wait for it",
 });
 
 test("Version Tag dispatches every product's release workflow", () => {
-  const versionTag = Bun.YAML.parse(
-    readFileSync(join(WORKFLOWS, "version-tag.yml"), "utf8")
-  ) as { jobs: { release: { steps: { run?: string }[] } } };
-  const script = versionTag.jobs.release.steps.map((step) => step.run).join("");
-  const dispatched = [...script.matchAll(/\|([\w-]+-release\.yml)\|/g)].map(
-    ([, workflow]) => workflow as string
+  const dispatched: string[] = PRODUCTS("1.0.0").map(
+    (product) => product.workflow
   );
   const releases = readdirSync(WORKFLOWS).filter((name) =>
     name.endsWith("-release.yml")

@@ -48,7 +48,7 @@
     "fetch": 0
   },
   "packages/sdk": {
-    "async": 27,
+    "async": 26,
     "newPromise": 0,
     "promiseApi": 3,
     "thenChain": 2,

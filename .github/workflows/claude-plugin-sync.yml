@@ -10,6 +10,7 @@ on:
     branches: [ main ]
     paths:
       - ".github/workflows/claude-plugin-sync.yml"
+      - "scripts/ci/claude-plugin-sync.ts"
       - "plugins/teak/**"
   workflow_dispatch:
 
@@ -31,16 +32,13 @@ jobs:
           # which needs their trees but not past files.
           fetch-depth: 0
           filter: blob:none
+      - uses: ./.github/actions/setup-bun
+        with:
+          install: "true"
+          filter: "@teak/scripts"
+      # git subtree split of plugins/teak, pushed with the mirror's deploy
+      # key (scripts/ci/claude-plugin-sync.ts).
       - name: Push plugins/teak to praveenjuge/teak-plugin
         env:
           DEPLOY_KEY: ${{ secrets.TEAK_PLUGIN_DEPLOY_KEY }}
-        run: |
-          test -n "$DEPLOY_KEY"
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/teak_plugin
-          chmod 600 ~/.ssh/teak_plugin
-          # GitHub's published host key (api.github.com/meta).
-          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > ~/.ssh/known_hosts
-          git subtree split --prefix plugins/teak -b teak-plugin
-          GIT_SSH_COMMAND="ssh -i ~/.ssh/teak_plugin -o IdentitiesOnly=yes" \
-            git push git@github.com:praveenjuge/teak-plugin.git teak-plugin:main
+        run: bun --no-env-file scripts/ci/claude-plugin-sync.ts
