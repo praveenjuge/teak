@@ -85,6 +85,9 @@ export const fakeState = (db: Database) => {
       woken = fn();
       return woken;
     },
+    // No live sockets in tests (vault/live.ts).
+    getWebSockets: (): WebSocket[] => [],
+    setWebSocketAutoResponse: () => undefined,
   };
   return { alarm: () => alarm, state, woken: () => woken };
 };

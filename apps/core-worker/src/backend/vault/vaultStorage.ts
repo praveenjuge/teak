@@ -18,6 +18,7 @@ import type { Env } from "../env";
 import type { VaultDb } from "../reads/context";
 import type { WriteStores } from "../writes/run";
 import { BackupBucket } from "./backupBucket";
+import { liveFeed } from "./live";
 
 // The vault Durable Object's own state as Effect services: its SQLite (raw
 // SQL and Effect SQL), transactions, alarm, point-in-time recovery bookmarks
@@ -124,7 +125,8 @@ export class VaultStorage extends Context.Service<
   ): VaultStorageShape => {
     const { storage } = state;
     const sqlClient = vaultSqlClient(storage);
-    const vault: VaultDb = { sql: sqlClient };
+    const live = liveFeed(state);
+    const vault: VaultDb = { sql: sqlClient, changed: live.note };
     const stores = (): WriteStores => ({
       global: globalHandle(globalDb),
       transactionSync: (fn) => storage.transactionSync(fn),

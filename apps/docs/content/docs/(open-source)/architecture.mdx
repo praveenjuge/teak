@@ -22,7 +22,7 @@ Teak is a Turborepo monorepo. Every account lives on the [Core Worker](/docs/wor
 | `apps/extension` | The Chrome and Firefox extension | WXT, Effect (popup on `effect/ui`) | Chrome Web Store, Firefox Add-ons |
 | `apps/raycast` | The Raycast extension | Raycast API | Raycast Store |
 | `apps/cli` | The `teak` command line, published as `teak-cli` | Bun, TypeScript | npm |
-| `apps/core-worker` | The backend every account is on, with the public API and MCP server, file delivery, uploads, card processing, imports, exports, save by email and the API edge proxy | Cloudflare Workers, Hono, Drizzle, D1, Durable Objects | Cloudflare |
+| `apps/core-worker` | The backend every account is on, with the public API and MCP server, file delivery, uploads, card processing, imports, exports, save by email and the API edge proxy | Cloudflare Workers, Hono, Effect, D1, Durable Objects | Cloudflare |
 
 ## Packages
 
@@ -41,7 +41,7 @@ Teak is a Turborepo monorepo. Every account lives on the [Core Worker](/docs/wor
 1. **Save.** Every client calls the public API: the web, Apple and Android apps with their AuthKit session, the CLI, Raycast, MCP and scripts with an API key or Connect token. WorkOS is the only sign-in provider in every environment.
 2. **Queue.** The write commits the card and an outbox row, the vault's `workflow_dispatches`, together. The outbox hands due rows to the Core Worker, which starts a Cloudflare Workflow for each; a resend is safe.
 3. **Process.** The card-processing Workflow (`apps/core-worker/src/workflows/cardProcessing/run.ts`) fetches link pages, renders thumbnails and previews, transcribes audio, reads text in images and asks Workers AI for tags and a summary. Each step reads and writes the card's vault through the workflow gateway, a Durable Object call to that vault.
-4. **Show.** The apps read the card again while it's processing; its `processingStatus` records each stage (listed per card type in `packages/shared/files/cardProcessing.ts`).
+4. **Show.** The apps read the card again while it's processing; its `processingStatus` records each stage (listed per card type in `packages/shared/files/cardProcessing.ts`). An app that holds the live socket (`libraryChanges` in `packages/api/src/live.ts`, `GET /api/app/live`) hears which cards changed right after each write commits, from the vault itself (`apps/core-worker/src/backend/vault/live.ts`), and reads those again instead of polling.
 
 Every write a run makes carries the card's processing revision. Editing a card bumps it, so a stale run's writes are refused and it ends as skipped.
 

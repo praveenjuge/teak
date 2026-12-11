@@ -294,5 +294,9 @@ export const handleApiProxyRequest = async (
     return withSecurityHeaders(new Response(forClient, upstream));
   }
 
+  // A WebSocket's 101 answer carries the socket: copying it would drop it.
+  if (upstream.status === 101) {
+    return upstream;
+  }
   return withSecurityHeaders(upstream);
 };

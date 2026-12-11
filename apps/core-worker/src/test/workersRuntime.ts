@@ -15,6 +15,15 @@ const cacheThatNeverHits: Cache = {
 const runtime = globalThis as Record<string, unknown>;
 runtime.FixedLengthStream ??= FixedLengthStream;
 runtime.caches ??= { default: cacheThatNeverHits };
+// The live socket's keep-alive pair (vault/live.ts); tests only build it.
+runtime.WebSocketRequestResponsePair ??= class {
+  readonly request: string;
+  readonly response: string;
+  constructor(request: string, response: string) {
+    this.request = request;
+    this.response = response;
+  }
+};
 
 // The Workers runtime modules Bun cannot resolve. Workflow code only needs
 // NonRetryableError's name and the WorkflowEntrypoint base class. Tests reach

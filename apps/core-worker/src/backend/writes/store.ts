@@ -130,6 +130,7 @@ export class VaultDocs {
     });
     const { sql } = this.db;
     vaultRun(sql`INSERT INTO ${sql(codec.name)} ${sql.insert(row)}`);
+    this.db.changed?.(codec.name, id);
     return id;
   }
 
@@ -166,6 +167,7 @@ export class VaultDocs {
     vaultRun(
       sql`DELETE FROM ${sql(codec.name)} WHERE ${sql(codec.key)} = ${id}`
     );
+    this.db.changed?.(codec.name, id);
   }
 
   private write(
@@ -190,5 +192,6 @@ export class VaultDocs {
     vaultRun(
       sql`UPDATE ${sql(codec.name)} SET ${sql.update(set)} WHERE ${sql(codec.key)} = ${id}`
     );
+    this.db.changed?.(codec.name, id);
   }
 }

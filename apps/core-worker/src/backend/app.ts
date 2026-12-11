@@ -14,6 +14,7 @@ import { polarWebhook } from "./billing/polar";
 import type { Env } from "./env";
 import { health } from "./health";
 import { internalRoutes } from "./internal";
+import { liveSocket } from "./live";
 import { discoveryRoutes } from "./mcp/discovery";
 import { mcpRoutes } from "./mcp/server";
 import { readRoutes } from "./reads/routes";
@@ -85,6 +86,10 @@ export const createApp = ({
   // but OAuth discovery's documents, which say how long caches may.
   app.use("*", async (c, next) => {
     await next();
+    // A WebSocket's 101 answer carries the socket; its headers are fixed.
+    if (c.res.status === 101) {
+      return;
+    }
     if (!c.req.path.startsWith("/.well-known/")) {
       c.header("Cache-Control", "private, no-store");
     }
@@ -99,6 +104,13 @@ export const createApp = ({
         )
       )
     )
+  );
+
+  // The live library socket (src/backend/live.ts) checks its own credential,
+  // which comes as a subprotocol, so before the session middleware.
+  app.get(
+    "/app/live",
+    handle<AppEnv>((c) => liveSocket(c.req.raw, c.env, keySet(c.env)))
   );
 
   app.use("/app/session", checkSession(keySet, { required: true }));

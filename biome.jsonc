@@ -43,6 +43,9 @@
       "defineBackground",
       "defineContentScript",
       "__DEV__",
+      // Workers runtime globals the Core Worker's Durable Objects use.
+      "WebSocketPair",
+      "WebSocketRequestResponsePair",
       // Safari app + WebExtension runtime globals (committed Safari bundles).
       "browser",
       "webkit"

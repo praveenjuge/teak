@@ -13,6 +13,11 @@ import type { CoreOps } from "../background/core";
  * Effect SQL. Statements answer in place (`vault/vaultSql.ts`).
  */
 export interface VaultDb {
+  /**
+   * Told of each document `VaultDocs` writes (table name, ID), for the live
+   * feed (`vault/live.ts`). Absent in tests and outside the vault.
+   */
+  readonly changed?: (table: string, id: string) => void;
   readonly sql: SqliteClient.SqliteClient;
 }
 

@@ -33,6 +33,7 @@ import type {
   RestoreSummary,
 } from "./backup";
 import { BackupBucketFailed } from "./backupBucket";
+import { acceptLive, answerLivePings, liveMessage } from "./live";
 import * as vault from "./vaultPrograms";
 import {
   VaultEnv,
@@ -75,8 +76,36 @@ export class UserVault extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.runtime = ManagedRuntime.make(vaultLayer(ctx, env));
+    answerLivePings(ctx);
     // A migration that throws resets the object, so the next call retries it.
     ctx.blockConcurrencyWhile(() => this.run(vault.wake()));
+  }
+
+  /**
+   * The live socket (`./live.ts`): the Worker's `/app/live` route checked
+   * the caller and named this vault, so only upgrades reach here.
+   */
+  override fetch(request: Request): Response {
+    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
+      return new Response("Expected a WebSocket upgrade", { status: 426 });
+    }
+    return acceptLive(this.ctx);
+  }
+
+  override webSocketMessage(
+    ws: WebSocket,
+    message: string | ArrayBuffer
+  ): void {
+    Effect.runSync(liveMessage(ws, message));
+  }
+
+  override webSocketClose(ws: WebSocket, code: number): void {
+    // Closing our end too completes the close handshake.
+    try {
+      ws.close(code === 1005 ? 1000 : code, "Closed");
+    } catch {
+      // Already closed.
+    }
   }
 
   /** Runs a vault program for an RPC caller. */
