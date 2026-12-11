@@ -6,11 +6,12 @@ GlobalRegistrator.register({ url: "http://localhost:3000/" });
 
 // What AuthKit's refresh gives: a new token, or none once it gave up.
 let refreshed: string | undefined = "token_new";
+let loadToken = () => Promise.resolve("token_old");
 mock.module("@workos/authkit-tanstack-react-start/client", () => ({
   AuthKitProvider: ({ children }: { children: unknown }) => children,
   useAuth: () => ({ user: { id: "user_A" }, loading: false }),
   useAccessToken: () => ({
-    getAccessToken: () => Promise.resolve("token_old"),
+    getAccessToken: () => loadToken(),
     refresh: () => Promise.resolve(refreshed),
   }),
 }));
@@ -36,6 +37,7 @@ afterEach(async () => {
   container?.remove();
   globalThis.fetch = realFetch;
   refreshed = "token_new";
+  loadToken = () => Promise.resolve("token_old");
 });
 afterAll(async () => {
   await GlobalRegistrator.unregister();
@@ -49,13 +51,13 @@ const unauthorized = () =>
     )
   );
 
-async function mountAuthState() {
+async function mountAuthState(initialToken?: string) {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
   await act(() =>
     root?.render(
-      <AppDataProvider>
+      <AppDataProvider initialToken={initialToken}>
         <AuthState />
       </AppDataProvider>
     )
@@ -72,6 +74,25 @@ function AuthState() {
     </p>
   );
 }
+
+test("the signed-in page can load its first reads while AuthKit is still starting", async () => {
+  loadToken = () => new Promise(() => undefined);
+  const tokens: (string | null)[] = [];
+  globalThis.fetch = mock((_url: unknown, init?: RequestInit) => {
+    tokens.push(new Headers(init?.headers).get("Authorization"));
+    return Promise.resolve(
+      Response.json({
+        data: { id: "user_A", email: "user@example.org", locale: "en" },
+      })
+    );
+  }) as unknown as typeof fetch;
+
+  const shown = await mountAuthState("page_token");
+  expect(shown.textContent).toBe("signed in");
+  await callV1("getMe", {});
+  await callV1("getMe", {});
+  expect(tokens).toEqual(["Bearer page_token", "Bearer page_token"]);
+});
 
 test("a session the backend refuses even with a fresh token reads as signed out, not loading", async () => {
   const tokens: (string | null)[] = [];
