@@ -44,9 +44,40 @@ export class V1Auth extends HttpApiMiddleware.Service<V1Auth>()(
   "@teak/api/V1Auth",
   {
     requiredForClient: true,
-    security: { bearer: HttpApiSecurity.bearer },
+    security: { bearerAuth: HttpApiSecurity.bearer },
   }
 ) {}
+
+/**
+ * A Teak app's own sign-in, for the operations marked `access: "session"`:
+ * an AuthKit session token, sent as `Authorization: Bearer`.
+ */
+export class V1Session extends HttpApiMiddleware.Service<V1Session>()(
+  "@teak/api/V1Session",
+  {
+    requiredForClient: true,
+    security: { session: HttpApiSecurity.bearer },
+  }
+) {}
+
+/**
+ * WorkOS Connect's own token, for disconnecting an app
+ * (`disconnectOAuthConsent`). The operation checks it itself.
+ */
+export class V1Connect extends HttpApiMiddleware.Service<V1Connect>()(
+  "@teak/api/V1Connect",
+  {
+    requiredForClient: true,
+    security: { connectRevocation: HttpApiSecurity.bearer },
+  }
+) {}
+
+/** The middleware each kind of caller goes through. */
+const SECURITY_MIDDLEWARE = {
+  connect: V1Connect,
+  key: V1Auth,
+  session: V1Session,
+} as const;
 
 type Spec<Id extends PublicApiOperationId> = (typeof PUBLIC_API_OPERATIONS)[Id];
 
@@ -106,9 +137,15 @@ type SuccessOf<Id extends PublicApiOperationId> =
     ? Response
     : HttpApiSchema.NoContent;
 
-/** Whether an operation takes {@link V1Auth}. */
-type Authorized<Id extends PublicApiOperationId> =
-  Operation<Id> extends { security: "none" | "connect" } ? false : true;
+/** The middleware an operation goes through, if any. */
+type SecurityOf<Id extends PublicApiOperationId> =
+  Operation<Id> extends { security: "none" }
+    ? never
+    : Operation<Id> extends { security: "connect" }
+      ? V1Connect
+      : Operation<Id> extends { security: "session" }
+        ? V1Session
+        : V1Auth;
 
 /**
  * An endpoint with its schemas' types filled in: `HttpApiEndpoint.make`
@@ -169,9 +206,9 @@ type EndpointFor<Id extends PublicApiOperationId> =
       SuccessOf<Id>
     >
   > extends infer Endpoint
-    ? Authorized<Id> extends true
-      ? HttpApiEndpoint.AddMiddleware<Endpoint, V1Auth>
-      : Endpoint
+    ? [SecurityOf<Id>] extends [never]
+      ? Endpoint
+      : HttpApiEndpoint.AddMiddleware<Endpoint, SecurityOf<Id>>
     : never;
 
 const routerPath = (path: string) =>
@@ -194,9 +231,18 @@ const endpointOf = <Id extends PublicApiOperationId>(
   const { method, path } = PUBLIC_API_OPERATIONS[id];
   const names = publicApiPathParams(id);
   const status = operation.status ?? (operation.response ? 200 : 204);
-  const success = operation.response
-    ? operation.response.pipe(HttpApiSchema.status(status))
-    : HttpApiSchema.Empty(status);
+  const { response } = operation;
+  const successes = [status, ...Object.keys(operation.orStatus ?? {})].map(
+    (code) =>
+      response
+        ? response.pipe(HttpApiSchema.status(Number(code)))
+        : HttpApiSchema.Empty(Number(code))
+  );
+  const security = operation.security ?? "key";
+  const errors = [
+    ...(security === "session" ? [403] : []),
+    ...Object.keys(operation.errors ?? {}).map(Number),
+  ].map((code) => ApiError.pipe(HttpApiSchema.status(code)));
   const payload = bodyOf(id, operation);
   const endpoint = HttpApiEndpoint.make(method)(id, routerPath(path), {
     ...(names.length > 0
@@ -208,20 +254,20 @@ const endpointOf = <Id extends PublicApiOperationId>(
       : {}),
     ...(operation.query ? { query: operation.query } : {}),
     ...(payload ? { payload } : {}),
-    success,
-    error: ApiError,
+    success: successes,
+    error: errors.length > 0 ? errors : ApiError,
   } as never).annotateMerge(
     OpenApi.annotations({
+      identifier: id,
       summary: operation.summary,
       ...(operation.description ? { description: operation.description } : {}),
     })
   );
   ENDPOINTS.set(id, endpoint as unknown as HttpApiEndpoint.Top);
-  const security = operation.security ?? "key";
   return (
-    security === "none" || security === "connect"
+    security === "none"
       ? endpoint
-      : endpoint.middleware(V1Auth)
+      : endpoint.middleware(SECURITY_MIDDLEWARE[security] as typeof V1Auth)
   ) as never;
 };
 
@@ -255,7 +301,18 @@ export class TeakApi extends HttpApi.make("teak")
   .add(groupOf("cardHelpers"))
   .add(groupOf("transfers"))
   .add(groupOf("organizing"))
-  .annotateMerge(OpenApi.annotations({ title: "Teak API", version: "v1" })) {}
+  .annotateMerge(
+    OpenApi.annotations({
+      title: "Teak API",
+      version: "v1",
+      description:
+        "Public API for creating, querying, and syncing Teak cards. A 429 response carries Retry-After, RateLimit-Remaining, and RateLimit-Reset in seconds, plus RateLimit-Limit when the limit is known. A 503 SERVICE_UNAVAILABLE response means the service was briefly busy; retry after its Retry-After seconds.",
+      servers: [
+        { url: "https://teakvault.com/api" },
+        { url: "https://api.teakvault.com" },
+      ],
+    })
+  ) {}
 
 /** The area (group) each operation is in. */
 export const V1_GROUP_OF = Object.fromEntries(

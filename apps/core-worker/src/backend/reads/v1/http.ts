@@ -1,4 +1,11 @@
-import { TeakApi, V1_AREAS, V1Auth, v1OperationsIn } from "@teak/api/httpApi";
+import {
+  TeakApi,
+  V1_AREAS,
+  V1Auth,
+  V1Connect,
+  V1Session,
+  v1OperationsIn,
+} from "@teak/api/httpApi";
 import { decodeRequest } from "@teak/api/issues";
 import {
   checkV1Body,
@@ -117,31 +124,42 @@ const authorize = (state: V1RequestState) =>
     return caller;
   });
 
-const V1AuthLive = Layer.succeed(V1Auth, {
-  bearer: (httpEffect) =>
-    Effect.gen(function* () {
-      const state = yield* currentRequest;
-      if (NO_CALLER.has(state.operationId)) {
-        return yield* httpEffect;
-      }
-      // An operation the backend doesn't serve says so to anyone.
-      if (
-        !servesV1Operation({
-          method: state.request.method,
-          operationId: state.operationId,
-        })
-      ) {
-        return HttpServerResponse.fromWeb(
-          v1Answer(501, notServedBody(state.operationId))
-        );
-      }
-      const caller = yield* perRequest(authorize(state));
-      if (caller instanceof Response) {
-        return HttpServerResponse.fromWeb(caller);
-      }
+const checkCaller = <E, R>(
+  httpEffect: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>
+) =>
+  Effect.gen(function* () {
+    const state = yield* currentRequest;
+    if (NO_CALLER.has(state.operationId)) {
       return yield* httpEffect;
-    }),
-});
+    }
+    // An operation the backend doesn't serve says so to anyone.
+    if (
+      !servesV1Operation({
+        method: state.request.method,
+        operationId: state.operationId,
+      })
+    ) {
+      return HttpServerResponse.fromWeb(
+        v1Answer(501, notServedBody(state.operationId))
+      );
+    }
+    const caller = yield* perRequest(authorize(state));
+    if (caller instanceof Response) {
+      return HttpServerResponse.fromWeb(caller);
+    }
+    return yield* httpEffect;
+  });
+
+/**
+ * Every credential is checked the same way, whichever scheme the
+ * operation names: `authorize` tells keys, Connect tokens and Teak app
+ * sessions apart, and refuses one an operation doesn't take.
+ */
+const V1AuthLive = Layer.mergeAll(
+  Layer.succeed(V1Auth, { bearerAuth: checkCaller }),
+  Layer.succeed(V1Session, { session: checkCaller }),
+  Layer.succeed(V1Connect, { connectRevocation: checkCaller })
+);
 
 /**
  * The operations whose query and body the contract decodes: a request it

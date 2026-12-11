@@ -16,7 +16,30 @@
   "components": {
     "schemas": {
       "ApiError": {
-        "$ref": "#/components/schemas/ApiError"
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "retryAt": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "error"
+        ],
+        "additionalProperties": true
       },
       "CardLinkRef": {
         "type": "object",

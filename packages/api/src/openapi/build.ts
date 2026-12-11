@@ -1,17 +1,15 @@
 import {
-  PUBLIC_API_OPERATION_IDS,
-  PUBLIC_API_OPERATIONS,
   type PublicApiOperationId,
   publicApiPathParams,
 } from "@teak/shared/publicApiContract";
 import { Schema, SchemaAST, SchemaRepresentation } from "effect";
-import { PUBLIC_API_BODIES } from "../bodies";
 
 // Each `/v1` operation is declared once: its method, path and access in
 // `PUBLIC_API_OPERATIONS`, its JSON body in `PUBLIC_API_BODIES` (the one the
-// Core Worker decodes with), and what it does and answers here, in Effect
-// Schema. `buildOperations` writes the OpenAPI paths and component schemas
-// from them; OpenAPI 3.1 takes JSON Schema as it is.
+// Core Worker decodes with), and what it does and answers in an area's map,
+// in Effect Schema. `TeakApi` (`../httpApi.ts`) is built from them, and
+// `OpenApi.fromApi` writes the OpenAPI document from it (`./document.ts`),
+// with the helpers here for what Teak's document says its own way.
 
 /** Who may call an operation. */
 export type OperationSecurity =
@@ -58,19 +56,6 @@ export type ApiOperations = Partial<Record<PublicApiOperationId, ApiOperation>>;
 type JsonSchema = Record<string, unknown>;
 
 const COMPONENT_REF = "#/components/schemas/";
-const _LOCAL_ID = "__operation";
-
-const SECURITY: Record<OperationSecurity, readonly JsonSchema[]> = {
-  connect: [{ connectRevocation: [] }],
-  key: [{ bearerAuth: [] }],
-  none: [],
-  session: [{ session: [] }],
-};
-
-export const apiErrorContent = {
-  "application/json": { schema: { $ref: `${COMPONENT_REF}ApiError` } },
-} as const;
-
 /**
  * Effect's JSON Schema as the document writes it: references point into
  * `components.schemas`, and an open object says so once
@@ -90,7 +75,7 @@ const isOpenObject = (schema: unknown): boolean => {
   );
 };
 
-const tidy = (schema: unknown): unknown => {
+export const tidy = (schema: unknown): unknown => {
   if (Array.isArray(schema)) {
     return schema.map(tidy);
   }
@@ -194,7 +179,7 @@ const compile = (
   };
 };
 
-const queryParameters = (query: Schema.Struct<Schema.Struct.Fields>) => {
+export const queryParameters = (query: Schema.Struct<Schema.Struct.Fields>) => {
   const fields = queryFields(query);
   const { schemas } = compile(
     fields.map(({ schema }) => schema),
@@ -213,7 +198,7 @@ const queryParameters = (query: Schema.Struct<Schema.Struct.Fields>) => {
   });
 };
 
-const pathParameters = (id: PublicApiOperationId) =>
+export const pathParameters = (id: PublicApiOperationId) =>
   publicApiPathParams(id).map((name) => ({
     in: "path",
     name,
@@ -221,166 +206,5 @@ const pathParameters = (id: PublicApiOperationId) =>
     schema: { type: "string" },
   }));
 
-const bodyOf = (
-  id: PublicApiOperationId,
-  operation: ApiOperation
-): Schema.Top | undefined => {
-  const declared = (PUBLIC_API_BODIES as Partial<Record<string, Schema.Top>>)[
-    id
-  ];
-  if (declared && operation.body) {
-    throw new Error(
-      `${id}: its body is PUBLIC_API_BODIES'; don't declare it again`
-    );
-  }
-  const body = declared ?? operation.body;
-  const reads = "body" in PUBLIC_API_OPERATIONS[id];
-  if (Boolean(body) !== reads) {
-    throw new Error(
-      reads
-        ? `${id} reads a body: declare it in PUBLIC_API_BODIES or as \`body\``
-        : `${id} reads no body, but one is declared`
-    );
-  }
-  return body;
-};
-
-const SESSION_REFUSAL =
+export const SESSION_REFUSAL =
   "SESSION_REQUIRED: only a person signed in to a Teak app may do this, not an API key or connected app";
-
-const identifierOf = (schema: Schema.Top): string | undefined =>
-  SchemaAST.resolveIdentifier(schema.ast);
-
-/**
- * The OpenAPI `paths` and component schemas for every operation, in
- * contract order. A component carries its name as its `identifier`, so it is
- * written once under `components.schemas` and referenced wherever an
- * operation or another schema uses it. Request bodies are closed objects
- * (the API refuses fields it doesn't take); answers are open, since fields
- * are added over time.
- */
-export const buildOperations = (
-  operations: Record<PublicApiOperationId, ApiOperation>,
-  components: Readonly<Record<string, Schema.Top>>
-) => {
-  for (const [name, schema] of Object.entries(components)) {
-    const identifier = identifierOf(schema);
-    if (identifier !== name) {
-      throw new Error(
-        `The component ${name} must be annotated with identifier "${name}" (it has ${identifier})`
-      );
-    }
-  }
-  const bodies = new Map<PublicApiOperationId, Schema.Top>();
-  const responses = new Map<PublicApiOperationId, Schema.Top>();
-  for (const id of PUBLIC_API_OPERATION_IDS) {
-    const operation = operations[id];
-    const body = bodyOf(id, operation);
-    if (body) {
-      bodies.set(id, body);
-    }
-    if (operation.response) {
-      responses.set(id, operation.response);
-    }
-  }
-  const requestRoots = [...new Set(bodies.values())];
-  const answerRoots = [...new Set(responses.values())];
-  const requests = compile(requestRoots, "error");
-  const answers = compile(answerRoots, "ignore");
-  const requestNames = new Set(
-    requestRoots.map(identifierOf).filter((name) => name !== undefined)
-  );
-  const schemaOf = (
-    schema: Schema.Top,
-    compiled: { schemas: JsonSchema[] },
-    roots: Schema.Top[]
-  ): JsonSchema => {
-    const identifier = identifierOf(schema);
-    return identifier && identifier in components
-      ? { $ref: `${COMPONENT_REF}${identifier}` }
-      : (compiled.schemas[roots.indexOf(schema)] as JsonSchema);
-  };
-
-  const paths: Record<string, Record<string, JsonSchema>> = {};
-  for (const id of PUBLIC_API_OPERATION_IDS) {
-    const operation = operations[id];
-    const { method, path } = PUBLIC_API_OPERATIONS[id];
-    const security = operation.security ?? "key";
-    const parameters = [
-      ...pathParameters(id),
-      ...(operation.query ? queryParameters(operation.query) : []),
-    ];
-    const body = bodies.get(id);
-    const response = responses.get(id);
-    const content = response
-      ? {
-          "application/json": {
-            schema: schemaOf(response, answers, answerRoots),
-          },
-        }
-      : undefined;
-    const success = operation.status ?? (response ? 200 : 204);
-    paths[path] ??= {};
-    paths[path][method.toLowerCase()] = {
-      operationId: id,
-      summary: operation.summary,
-      ...(operation.description ? { description: operation.description } : {}),
-      security: SECURITY[security],
-      ...(parameters.length > 0 ? { parameters } : {}),
-      ...(body
-        ? {
-            requestBody: {
-              required: true,
-              content: {
-                "application/json": {
-                  schema: schemaOf(body, requests, requestRoots),
-                },
-              },
-            },
-          }
-        : {}),
-      responses: {
-        [success]: {
-          description:
-            operation.responseDescription ?? (response ? "OK" : "Done"),
-          ...(content ? { content } : {}),
-        },
-        ...Object.fromEntries(
-          Object.entries(operation.orStatus ?? {}).map(([status, text]) => [
-            status,
-            { description: text, ...(content ? { content } : {}) },
-          ])
-        ),
-        ...(security === "session"
-          ? { 403: { content: apiErrorContent, description: SESSION_REFUSAL } }
-          : {}),
-        ...Object.fromEntries(
-          Object.entries(operation.errors ?? {}).map(([status, text]) => [
-            status,
-            { content: apiErrorContent, description: text },
-          ])
-        ),
-      },
-    };
-  }
-  // A component written from the request side is closed, one from the
-  // answer side open; components no operation reaches are compiled alone.
-  const unreached = Object.keys(components).filter(
-    (name) => !(name in requests.definitions || name in answers.definitions)
-  );
-  const alone = compile(
-    unreached.map((name) => components[name] as Schema.Top),
-    "ignore"
-  );
-  const componentSchemas = Object.fromEntries(
-    Object.keys(components).map((name) => [
-      name,
-      (requestNames.has(name)
-        ? requests.definitions[name]
-        : (answers.definitions[name] ??
-          requests.definitions[name] ??
-          alone.schemas[unreached.indexOf(name)])) as JsonSchema,
-    ])
-  );
-  return { paths, schemas: componentSchemas };
-};
