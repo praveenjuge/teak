@@ -1,14 +1,3 @@
-import {
-  type CallToolRequestParams,
-  type CallToolResult,
-  createMcpHandler,
-  type Implementation,
-  ProtocolError,
-  ProtocolErrorCode,
-  ResourceNotFoundError,
-  Server,
-  type Tool,
-} from "@modelcontextprotocol/server";
 import { TEAK_V1_TOOLS } from "@teak/api/mcp/catalog";
 import { isTeakV1Tool, runTeakV1Tool } from "@teak/api/mcp/tools";
 import { TEAK_FILES_ORIGIN } from "@teak/shared/filesOrigins";
@@ -29,7 +18,8 @@ import {
   type PublicApiOperationSpec,
   publicApiPath,
 } from "@teak/shared/publicApiContract";
-import { Data, Effect } from "effect";
+import { Cause, type Context, Effect, Layer, Schema } from "effect";
+import { McpSchema, McpServer } from "effect/ai";
 import { Hono } from "hono";
 import { handle } from "../../boundary/route";
 import { API_PROXY_MAX_BODY_BYTES } from "../../edge/apiProxy";
@@ -48,15 +38,17 @@ import {
   requireResources,
   withMcpCors,
 } from "./discovery";
+import { serveMcpMessages } from "./transport";
 
-// Teak's MCP server at `/mcp`: stateless, served by the MCP SDK's own
-// `createMcpHandler` over its `Server`, which owns the protocol (2026-07-28
-// per-request messages, the 2025 Streamable HTTP fallback, version
-// negotiation, JSON-RPC, batches, notifications). The
-// bearer (an API key or a Connect token for the MCP resource) is checked
-// first, by the same `authorizedCaller` as `/v1`, or taken from the edge proxy,
-// which checked it already. Each tool call runs the public API operation its
-// catalog entry names (`shared/mcp/tools.ts`) through `serveV1Operation`, the
+// Teak's MCP server at `/mcp`: stateless, served by Effect's `McpServer`
+// (effect/ai), which owns the protocol (2026-07-28 per-request messages and
+// the 2025 Streamable HTTP revisions, version negotiation, JSON-RPC). A fresh
+// server runs inside each request (`transport.ts`), which also gives older,
+// sessionful clients a session that lives for that one request. The bearer
+// (an API key or a Connect token for the MCP resource) is checked first, by
+// the same `authorizedCaller` as `/v1`, or taken from the edge proxy, which
+// checked it already. Each tool call runs the public API operation its
+// catalog entry names (`@teak/api/mcp/tools`) through `v1Operation`, the
 // `/v1` routes' own reads and writes, so its answer is the API's. The
 // caller's own, exact limit is charged once for a lone message, before it
 // runs, which a burst meets as a 429 like the edge's; in a batch, each tool
@@ -78,12 +70,9 @@ interface McpCall {
   env: Env;
   /** The request's origin, which the operations' URLs are built on. */
   origin: string;
-  /** Runs an Effect with the request's services, for the SDK's callbacks. */
-  run: <A, E>(effect: Effect.Effect<A, E, McpServices>) => Promise<A>;
+  /** The request's services, which tool calls run with. */
+  services: Context.Context<Bindings | TeakConfig>;
 }
-
-/** What the MCP route's Effects run with. */
-type McpServices = Bindings | TeakConfig;
 
 /** Where card images in the view load from: `FILES_BASE`. */
 const filesOrigin = (env: Env): string => {
@@ -95,21 +84,33 @@ const filesOrigin = (env: Env): string => {
 // The directory, not index.html: asset routing redirects .html paths.
 const CARD_VIEW_URL = "https://assets.local/mcp-app/";
 
+/** The card view could not be read from the Worker's assets. */
+class CardViewMissing extends Schema.TaggedError<CardViewMissing>()(
+  "CardViewMissing",
+  {
+    cause: Schema.optional(Schema.Defect()),
+    status: Schema.optional(Schema.Number),
+  }
+) {}
+
 // The resolved text only: a promise made in one request must not be awaited
 // in another on Workers.
 let cardViewHtml: string | undefined;
 
-const readCardView = async (env: Env): Promise<string> => {
+const readCardView = Effect.fn("mcp.readCardView")(function* (env: Env) {
   if (cardViewHtml === undefined) {
-    const response = await env.ASSETS.fetch(CARD_VIEW_URL);
+    const response = yield* Effect.tryPromise({
+      try: () => env.ASSETS.fetch(CARD_VIEW_URL),
+      catch: (cause) => new CardViewMissing({ cause }),
+    });
     if (!response.ok) {
-      await response.body?.cancel();
-      throw new Error("mcp_card_view_missing");
+      yield* Effect.promise(async () => await response.body?.cancel());
+      return yield* new CardViewMissing({ status: response.status });
     }
-    cardViewHtml = await response.text();
+    cardViewHtml = yield* Effect.promise(() => response.text());
   }
   return cardViewHtml;
-};
+});
 
 /** `executePublicApiOperation`: runs an operation for a tool, as the caller. */
 const executeOperation = (
@@ -152,12 +153,7 @@ const executeOperation = (
     });
   });
 
-/** A tool call failed; it answers as a tool error, not a protocol error. */
-class ToolCallFailed extends Data.TaggedError("ToolCallFailed")<{
-  cause: unknown;
-}> {}
-
-const TOOL_CALL_FAILED: CallToolResult = {
+const TOOL_CALL_FAILED = {
   content: [
     {
       type: "text",
@@ -170,82 +166,93 @@ const TOOL_CALL_FAILED: CallToolResult = {
     error: "Teak couldn't finish this call. Try again.",
     status: 500,
   },
-};
+} as const;
 
+/** One tool call; any failure answers as a tool error, not a protocol one. */
 const callTool = (
   call: McpCall,
-  { arguments: input, name }: CallToolRequestParams
-): Promise<CallToolResult> => {
+  name: string,
+  input: Readonly<Record<string, unknown>>
+) =>
   // MCP treats an unknown tool as a protocol error, not a tool result.
-  if (!isTeakV1Tool(name)) {
-    throw new ProtocolError(
-      ProtocolErrorCode.InvalidParams,
-      `Unknown tool: ${name}`
+  isTeakV1Tool(name)
+    ? runTeakV1Tool(name, input, (operation) =>
+        executeOperation(call, operation)
+      ).pipe(
+        Effect.map((result) => result as unknown as McpSchema.CallToolResult),
+        // One failed call answers as a tool error; the rest of a batch, and
+        // the writes it already made, keep their own answers.
+        Effect.catchCause((cause) =>
+          Effect.logError("[mcp] Tool call failed").pipe(
+            Effect.annotateLogs({
+              error: errorMessage(Cause.squash(cause)),
+              tool: name,
+            }),
+            Effect.as(TOOL_CALL_FAILED as unknown as McpSchema.CallToolResult)
+          )
+        ),
+        Effect.withSpan(`mcp tool ${name}`)
+      )
+    : Effect.fail(new Cause.NoSuchElementError(`Unknown tool: ${name}`));
+
+/** The card view (MCP Apps); its sandbox origin follows the server's URL. */
+const cardView = (env: Env) =>
+  Effect.gen(function* () {
+    const contents = yield* Effect.promise(async () =>
+      buildAppResourceContents({
+        filesOrigin: filesOrigin(env),
+        html: "",
+        mcpUrl: requireResources(env).mcp,
+      })
     );
-  }
-  return call.run(
-    Effect.tryPromise({
-      try: () =>
-        runTeakV1Tool(name, input ?? {}, (operation) =>
-          call.run(executeOperation(call, operation))
-        ) as Promise<CallToolResult>,
-      catch: (cause) => new ToolCallFailed({ cause }),
-    }).pipe(
-      // One failed call answers as a tool error; the rest of a batch, and
-      // the writes it already made, keep their own answers.
-      Effect.catchTag("ToolCallFailed", ({ cause }) =>
-        Effect.logError("[mcp] Tool call failed").pipe(
-          Effect.annotateLogs({ error: errorMessage(cause), tool: name }),
-          Effect.as(TOOL_CALL_FAILED)
+    const html = yield* readCardView(env);
+    return {
+      contents: contents.contents.map((content) => ({
+        ...content,
+        text: html,
+      })),
+    } as unknown as McpSchema.ReadResourceResult;
+  }).pipe(
+    Effect.catchTag("CardViewMissing", (missing) =>
+      Effect.logError("[mcp] Card view missing").pipe(
+        Effect.annotateLogs({ status: missing.status }),
+        Effect.andThen(
+          Effect.fail(
+            new McpSchema.InternalError({ message: "mcp_card_view_missing" })
+          )
         )
-      ),
-      Effect.withSpan(`mcp tool ${name}`)
+      )
     )
   );
-};
 
-/** A fresh server for one request, its tools running as `call.caller`. */
-const createServer = (call: McpCall): Server => {
-  const server = new Server(MCP_SERVER_INFO as unknown as Implementation, {
-    capabilities: { resources: {}, tools: {} },
-    instructions: MCP_SERVER_INSTRUCTIONS,
-  });
-  server.setRequestHandler("tools/list", () => ({
-    tools: TEAK_V1_TOOLS as unknown as Tool[],
-  }));
-  server.setRequestHandler("tools/call", (request) =>
-    callTool(call, request.params)
+/** The tools and the card view, for one request's server. */
+const registrations = (call: McpCall) =>
+  Layer.mergeAll(
+    McpServer.toolSource({
+      list: Effect.succeed(TEAK_V1_TOOLS as unknown as McpSchema.Tool[]),
+      call: (name, input) =>
+        callTool(call, name, input).pipe(Effect.provide(call.services)),
+    }),
+    McpServer.resource({
+      uri: TEAK_APP_RESOURCE.uri,
+      name: TEAK_APP_RESOURCE.name,
+      description: TEAK_APP_RESOURCE.description,
+      mimeType: TEAK_APP_RESOURCE.mimeType,
+      content: cardView(call.env).pipe(Effect.provide(call.services)),
+    })
   );
-  server.setRequestHandler("resources/list", () => ({
-    resources: [TEAK_APP_RESOURCE],
-  }));
-  server.setRequestHandler("resources/templates/list", () => ({
-    resourceTemplates: [],
-  }));
-  // The view's sandbox origin follows the server's public URL.
-  server.setRequestHandler("resources/read", async ({ params: { uri } }) => {
-    if (uri !== TEAK_APP_RESOURCE_URI) {
-      throw new ResourceNotFoundError(uri);
-    }
-    return await buildAppResourceContents({
-      filesOrigin: filesOrigin(call.env),
-      html: await readCardView(call.env),
-      mcpUrl: requireResources(call.env).mcp,
-    });
-  });
-  return server;
-};
 
-/** The JSON-RPC body; undefined when it isn't JSON. */
+/** The request body, and its JSON; undefined when it isn't JSON. */
 const readMessages = (request: Request) =>
-  Effect.tryPromise(() => request.clone().json() as Promise<unknown>).pipe(
-    Effect.orElseSucceed(() => undefined)
+  Effect.promise(() => request.text()).pipe(
+    Effect.map((text) => {
+      try {
+        return { body: JSON.parse(text) as unknown, text };
+      } catch {
+        return { body: undefined, text };
+      }
+    })
   );
-
-/** The MCP SDK's handler failed the request. */
-class McpRequestFailed extends Data.TaggedError("McpRequestFailed")<{
-  cause: unknown;
-}> {}
 
 /** `handleMcpV1Request`. */
 export const mcpRequest = (env: Env, request: Request) =>
@@ -294,7 +301,7 @@ export const mcpRequest = (env: Env, request: Request) =>
         )
       );
     }
-    const body = yield* readMessages(request);
+    const { body, text } = yield* readMessages(request);
     const messages = Array.isArray(body) ? body.length : 1;
     if (messages > MAX_MCP_JSON_RPC_BATCH) {
       return withMcpCors(
@@ -321,43 +328,28 @@ export const mcpRequest = (env: Env, request: Request) =>
         );
       }
     }
-    const services = yield* Effect.context<McpServices>();
     const call: McpCall = {
       caller,
       charged: !batch,
       env,
       origin: new URL(request.url).origin,
-      run: Effect.runPromiseWith(services),
+      services: yield* Effect.context<Bindings | TeakConfig>(),
     };
     // Bearer tokens, not cookies, so any page may call it, as any client
     // may: no host or origin check, and every answer carries the MCP CORS
     // headers.
-    const handler = createMcpHandler(() => createServer(call), {
-      maxRequestBodySize: API_PROXY_MAX_BODY_BYTES,
-      responseMode: "json",
-    });
     return withMcpCors(
-      yield* Effect.tryPromise({
-        try: () => handler.fetch(request),
-        catch: (cause) => new McpRequestFailed({ cause }),
+      yield* serveMcpMessages(request, text, body, {
+        maxBodyBytes: API_PROXY_MAX_BODY_BYTES,
+        registrations: registrations(call),
+        server: {
+          ...MCP_SERVER_INFO,
+          icons: MCP_SERVER_INFO.icons,
+          instructions: MCP_SERVER_INSTRUCTIONS,
+        },
       })
     );
-  }).pipe(
-    Effect.catchTag("McpRequestFailed", ({ cause }) =>
-      Effect.logError("[mcp] Request failed").pipe(
-        Effect.annotateLogs({ error: errorMessage(cause) }),
-        Effect.as(
-          withMcpCors(
-            apiJson(500, {
-              jsonrpc: "2.0",
-              id: null,
-              error: { code: -32_603, message: "Internal server error" },
-            })
-          )
-        )
-      )
-    )
-  );
+  });
 
 export const mcpRoutes = () => {
   const routes = new Hono<{ Bindings: Env }>();

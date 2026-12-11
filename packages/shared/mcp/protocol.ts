@@ -1,6 +1,6 @@
 // Who Teak's MCP server says it is, and the CORS headers its answers carry.
-// The protocol itself (version negotiation, JSON-RPC, Streamable HTTP) is the
-// MCP SDK's, in the backend (`apps/core-worker/src/backend/mcp/server.ts`).
+// The protocol itself (version negotiation, JSON-RPC, Streamable HTTP) is
+// Effect's McpServer, in the backend (`apps/core-worker/src/backend/mcp`).
 
 export const MCP_SERVER_INFO = {
   name: "teak",

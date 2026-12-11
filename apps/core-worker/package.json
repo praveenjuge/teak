@@ -16,7 +16,6 @@
   "dependencies": {
     "@cf-wasm/photon": "catalog:",
     "@cloudflare/puppeteer": "2.0.1",
-    "@modelcontextprotocol/server": "2.5.0",
     "@mozilla/readability": "^0.6.0",
     "@polar-sh/sdk": "catalog:",
     "@resvg/resvg-wasm": "catalog:",
@@ -38,7 +37,6 @@
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "catalog:",
-    "@modelcontextprotocol/core": "2.5.0",
     "@modelcontextprotocol/ext-apps": "2.0.4",
     "@types/bun": "catalog:",
     "@types/probe-image-size": "^7.2.5",

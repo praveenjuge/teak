@@ -7,6 +7,11 @@ import {
   expect,
   test,
 } from "bun:test";
+import {
+  Client,
+  StreamableHTTPClientTransport,
+  type VersionNegotiationMode,
+} from "@modelcontextprotocol/client";
 import { TEAK_APP_RESOURCE_URI } from "@teak/shared/mcp/appResource";
 import { drizzle } from "drizzle-orm/d1";
 import { Effect } from "effect";
@@ -306,7 +311,7 @@ describe("POST /mcp", () => {
     expect(batch.body[0].result.structuredContent.items).toEqual([]);
     expect(batch.body[1].error).toEqual({
       code: -32_602,
-      message: "Unknown tool: teak_v1_nope",
+      message: "Tool 'teak_v1_nope' not found",
     });
     expect(batch.body[2].result.contents[0].uri).toBe(TEAK_APP_RESOURCE_URI);
     expect(batch.body[2].result.contents[0].text).toBe(CARD_VIEW);
@@ -414,5 +419,77 @@ describe("POST /mcp", () => {
       method: "notifications/initialized",
     });
     expect(notification.status).toBe(202);
+  });
+});
+
+// The official MCP client, against the whole app: the 2026-07-28 revision and
+// the 2025 `initialize` handshake most clients still run.
+describe("MCP clients", () => {
+  const connect = async (mode: VersionNegotiationMode) => {
+    const client = new Client(
+      { name: "teak-test", version: "1.0.0" },
+      { versionNegotiation: { mode } }
+    );
+    await client.connect(
+      new StreamableHTTPClientTransport(
+        new URL("https://api.teakvault.com/mcp"),
+        {
+          fetch: (url, init) =>
+            app.fetch(new Request(url, init), env()) as Promise<Response>,
+          requestInit: { headers: { Authorization: `Bearer ${apiKey}` } },
+        }
+      )
+    );
+    return client;
+  };
+
+  test.each([
+    ["2026-07-28", { pin: "2026-07-28" }],
+    ["2025 handshake", "legacy"],
+  ] as const)("%s lists tools, calls one and reads the card view", async (_, mode) => {
+    const client = await connect(mode as VersionNegotiationMode);
+    try {
+      const { tools } = await client.listTools();
+      expect(tools.length).toBeGreaterThan(40);
+      const getCard = tools.find((tool) => tool.name === "teak_v1_get_card");
+      expect(getCard?._meta?.ui).toEqual({
+        resourceUri: TEAK_APP_RESOURCE_URI,
+      });
+      const listed: any = await client.callTool({
+        name: "teak_v1_list_cards",
+        arguments: {},
+      });
+      expect(listed.isError).not.toBe(true);
+      expect(listed.structuredContent.items).toEqual([]);
+      const refused: any = await client.callTool({
+        name: "teak_v1_get_card",
+        arguments: {},
+      });
+      expect(refused.isError).toBe(true);
+      expect(refused.content[0].text).toBe(
+        "INVALID_INPUT: `cardId` is required"
+      );
+      const view = await client.readResource({ uri: TEAK_APP_RESOURCE_URI });
+      expect(view.contents[0]).toMatchObject({
+        text: CARD_VIEW,
+        _meta: { ui: { prefersBorder: true } },
+      });
+    } finally {
+      await client.close();
+    }
+  });
+
+  test("a 2025 session never leaves the request", async () => {
+    const opened = await mcp(
+      rpc("initialize", {
+        protocolVersion: "2025-11-25",
+        capabilities: {},
+        clientInfo: { name: "test", version: "1.0.0" },
+      })
+    );
+    expect(opened.headers.get("Mcp-Session-Id")).toBeNull();
+    const listed = await mcp(rpc("tools/list"), {});
+    expect(listed.headers.get("Mcp-Session-Id")).toBeNull();
+    expect(listed.body.result.tools.length).toBeGreaterThan(40);
   });
 });

@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import { Effect } from "effect";
 import { runTeakV1Tool } from "../src/mcp/tools";
 
-const neverCalled = () => {
-  throw new Error("the public API must not be called for bad arguments");
-};
+const neverCalled = () =>
+  Effect.die(new Error("the public API must not be called for bad arguments"));
 
 const errorText = async (name: string, input: unknown) => {
-  const result = await runTeakV1Tool(name, input, neverCalled);
+  const result = await Effect.runPromise(runTeakV1Tool(name, input, neverCalled));
   expect(result.isError).toBe(true);
   return result.structuredContent?.error;
 };

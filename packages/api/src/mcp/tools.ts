@@ -6,7 +6,13 @@
  * through it.
  */
 import type { PublicApiOperationCall } from "@teak/shared/publicApiContract";
-import { Exit, Schema, type SchemaAST, type SchemaIssue } from "effect";
+import {
+  Effect,
+  Exit,
+  Schema,
+  type SchemaAST,
+  type SchemaIssue,
+} from "effect";
 import { leafMessage, leaves } from "../issues";
 import {
   findTeakTool,
@@ -15,10 +21,13 @@ import {
   toObjectPayload,
 } from "./catalog";
 
-/** Runs one public API operation for a tool, as the authorized caller. */
-export type PublicApiToolExecutor = (
+/**
+ * Runs one public API operation for a tool, as the authorized caller: an
+ * Effect answering the operation's HTTP response.
+ */
+export type PublicApiToolExecutor<E = never, R = never> = (
   call: PublicApiOperationCall
-) => Promise<Response>;
+) => Effect.Effect<Response, E, R>;
 
 export interface JsonRpcRequest {
   id?: null | number | string;
@@ -37,22 +46,22 @@ const createTextContent = (text: string): McpToolResult["content"] => [
   { type: "text", text },
 ];
 
-const parseResponsePayload = async (response: Response): Promise<unknown> => {
-  if (response.status === 204) {
-    return null;
-  }
-
-  const text = await response.text();
-  if (!text.trim()) {
-    return null;
-  }
-
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return { raw: text };
-  }
-};
+/** The answer's JSON; null for none, `{ raw }` for a body that isn't JSON. */
+const responsePayload = (response: Response): Effect.Effect<unknown> =>
+  response.status === 204
+    ? Effect.succeed(null)
+    : Effect.promise(() => response.text()).pipe(
+        Effect.map((text) => {
+          if (!text.trim()) {
+            return null;
+          }
+          try {
+            return JSON.parse(text) as unknown;
+          } catch {
+            return { raw: text };
+          }
+        })
+      );
 
 /**
  * The summary, then the result as JSON. Hosts that render the card view (MCP
@@ -220,42 +229,22 @@ const validationError = (message: string): McpToolResult =>
     error: message,
   });
 
-const executeToolCall = async (
-  call: PublicApiOperationCall,
-  executor: PublicApiToolExecutor
-): Promise<
-  { ok: true; payload: JsonObject } | { ok: false; result: McpToolResult }
-> => {
-  const response = await executor(call);
-  const payload = await parseResponsePayload(response);
-  if (!response.ok) {
-    return {
-      ok: false,
-      result: errorResult(response.status, payload),
-    };
-  }
-
-  return {
-    ok: true,
-    payload: toObjectPayload(payload),
-  };
-};
-
-const runTool = async (
+const runTool = Effect.fnUntraced(function* <E, R>(
   tool: TeakTool<unknown>,
   input: unknown,
-  executor: PublicApiToolExecutor
-): Promise<McpToolResult> => {
+  executor: PublicApiToolExecutor<E, R>
+) {
   const parsed = parseToolInput(tool, input);
   if (!parsed.ok) {
     return validationError(parsed.error);
   }
-  const result = await executeToolCall(tool.call(parsed.value), executor);
-  if (!result.ok) {
-    return result.result;
+  const response = yield* executor(tool.call(parsed.value));
+  const answer = yield* responsePayload(response);
+  if (!response.ok) {
+    return errorResult(response.status, answer);
   }
-  const payload =
-    tool.transform?.(result.payload, parsed.value) ?? result.payload;
+  const result = toObjectPayload(answer);
+  const payload = tool.transform?.(result, parsed.value) ?? result;
   const toolResult = successResult(
     payload,
     tool.summary(payload, parsed.value)
@@ -263,25 +252,26 @@ const runTool = async (
   return tool.isError?.(payload)
     ? { ...toolResult, isError: true }
     : toolResult;
-};
+});
 
 export const isTeakV1Tool = (name: string): boolean =>
   findTeakTool(name) !== undefined;
 
 /** Runs a tool by name; an unknown name answers a 404 tool error. */
-export const runTeakV1Tool = async (
+export const runTeakV1Tool = <E, R>(
   name: string,
   input: unknown,
-  executor: PublicApiToolExecutor
-): Promise<McpToolResult> => {
+  executor: PublicApiToolExecutor<E, R>
+): Effect.Effect<McpToolResult, E, R> => {
   const tool = findTeakTool(name);
-  if (!tool) {
-    return errorResult(404, {
-      code: "NOT_FOUND",
-      error: `Unknown tool: ${name}`,
-    });
-  }
-  return await runTool(tool, input, executor);
+  return tool
+    ? runTool(tool, input, executor)
+    : Effect.succeed(
+        errorResult(404, {
+          code: "NOT_FOUND",
+          error: `Unknown tool: ${name}`,
+        })
+      );
 };
 
 /** How a finished call reads in `mcp_tool_called`. */
