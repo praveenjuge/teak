@@ -1,0 +1,268 @@
+import {
+  PUBLIC_API_OPERATIONS,
+  type PublicApiOperationId,
+  publicApiPathParams,
+} from "@teak/shared/publicApiContract";
+import { Schema } from "effect";
+import type { HttpMethod } from "effect/http";
+import {
+  HttpApi,
+  HttpApiEndpoint,
+  HttpApiGroup,
+  HttpApiMiddleware,
+  HttpApiSchema,
+  HttpApiSecurity,
+  OpenApi,
+} from "effect/http-api";
+import { PUBLIC_API_BODIES } from "./bodies";
+import { accountOperations } from "./openapi/account";
+import type { ApiOperation } from "./openapi/build";
+import { cardHelperOperations } from "./openapi/cardHelpers";
+import { cardOperations } from "./openapi/cards";
+import { exportOperations } from "./openapi/exports";
+import { folderOperations } from "./openapi/folders";
+import { highlightOperations } from "./openapi/highlights";
+import { metaOperations } from "./openapi/meta";
+import { organizingOperations } from "./openapi/organizing";
+import { tagOperations } from "./openapi/tags";
+import { transferOperations } from "./openapi/transfers";
+import { ApiError } from "./schemas/meta";
+
+// The public API as an Effect `HttpApi`: one group per area, one endpoint per
+// operation, built from the same declarations as the OpenAPI document
+// (`PUBLIC_API_OPERATIONS` for the method and path, `PUBLIC_API_BODIES` or
+// the area's `body` for the JSON body, and the area's `query` and
+// `response`). The Core Worker serves `/v1` from it with `HttpApiBuilder`;
+// an `HttpApiClient` made from it calls `/v1` typed end to end.
+
+/**
+ * A key, OAuth token or Teak app session, sent as `Authorization: Bearer`.
+ * Every operation but the four that take no credential (or WorkOS Connect's
+ * own) needs it; the Core Worker checks it and answers a refusal itself.
+ */
+export class V1Auth extends HttpApiMiddleware.Service<V1Auth>()(
+  "@teak/api/V1Auth",
+  {
+    requiredForClient: true,
+    security: { bearer: HttpApiSecurity.bearer },
+  }
+) {}
+
+type Spec<Id extends PublicApiOperationId> = (typeof PUBLIC_API_OPERATIONS)[Id];
+
+type RouterPath<Path extends string> =
+  Path extends `${infer Head}{${infer Name}}${infer Rest}`
+    ? `${Head}:${Name}${RouterPath<Rest>}`
+    : Path;
+
+type PathNames<Path extends string> =
+  Path extends `${string}{${infer Name}}${infer Rest}`
+    ? Name | PathNames<Rest>
+    : never;
+
+type ParamsOf<Id extends PublicApiOperationId> = [
+  PathNames<Spec<Id>["path"]>,
+] extends [never]
+  ? never
+  : Schema.Struct<Record<PathNames<Spec<Id>["path"]>, Schema.String>>;
+
+const AREAS = {
+  meta: metaOperations,
+  cards: cardOperations,
+  tags: tagOperations,
+  folders: folderOperations,
+  highlights: highlightOperations,
+  exports: exportOperations,
+  account: accountOperations,
+  cardHelpers: cardHelperOperations,
+  transfers: transferOperations,
+  organizing: organizingOperations,
+} as const;
+
+type Areas = typeof AREAS;
+type Area = keyof Areas;
+type AreaOperations = { [A in Area]: Areas[A] }[Area];
+type Operation<Id extends PublicApiOperationId> =
+  AreaOperations extends infer Ops
+    ? Ops extends Record<Id, infer Op>
+      ? Op
+      : never
+    : never;
+
+type QueryOf<Id extends PublicApiOperationId> =
+  Operation<Id> extends { query: infer Query extends Schema.Top }
+    ? Query
+    : never;
+
+type PayloadOf<Id extends PublicApiOperationId> =
+  Id extends keyof typeof PUBLIC_API_BODIES
+    ? (typeof PUBLIC_API_BODIES)[Id]
+    : Operation<Id> extends { body: infer Body extends Schema.Top }
+      ? Body
+      : never;
+
+type SuccessOf<Id extends PublicApiOperationId> =
+  Operation<Id> extends { response: infer Response extends Schema.Top }
+    ? Response
+    : HttpApiSchema.NoContent;
+
+/** Whether an operation takes {@link V1Auth}. */
+type Authorized<Id extends PublicApiOperationId> =
+  Operation<Id> extends { security: "none" | "connect" } ? false : true;
+
+/**
+ * An endpoint with its schemas' types filled in: `HttpApiEndpoint.make`
+ * called with them, as {@link endpointOf} calls it.
+ */
+const typedEndpoint = <
+  Method extends HttpMethod.HttpMethod,
+  const Id extends string,
+  const Path extends `/${string}`,
+  Params extends Schema.Top,
+  Query extends Schema.Top,
+  Payload extends Schema.Top,
+  const Success extends Schema.Top,
+>(
+  method: Method,
+  id: Id,
+  path: Path,
+  options: {
+    params?: Params;
+    query?: Query;
+    payload?: Payload;
+    success?: Success;
+  }
+) =>
+  HttpApiEndpoint.make(method)(id, path, {
+    ...options,
+    error: ApiError,
+  } as never) as unknown as HttpApiEndpoint.HttpApiEndpoint<
+    Id,
+    Method,
+    Path,
+    ReturnType<typeof paramsCodec<Params>>,
+    ReturnType<typeof paramsCodec<Query>>,
+    Payload extends Schema.Top ? Schema.toCodecJson<Payload> : never,
+    never,
+    Schema.toCodecJson<Success>,
+    Schema.toCodecJson<typeof ApiError>
+  >;
+
+/** The type `HttpApiEndpoint` gives a params or query schema. */
+declare const paramsCodec: <S extends Schema.Top>(
+  schema: S
+) => [S] extends [never] ? never : Schema.toCodecStringTree<S>;
+
+type EndpointOf<Id extends PublicApiOperationId> = Id extends unknown
+  ? EndpointFor<Id>
+  : never;
+
+type EndpointFor<Id extends PublicApiOperationId> =
+  ReturnType<
+    typeof typedEndpoint<
+      Spec<Id>["method"],
+      Id,
+      RouterPath<Spec<Id>["path"]>,
+      ParamsOf<Id>,
+      QueryOf<Id>,
+      PayloadOf<Id>,
+      SuccessOf<Id>
+    >
+  > extends infer Endpoint
+    ? Authorized<Id> extends true
+      ? HttpApiEndpoint.AddMiddleware<Endpoint, V1Auth>
+      : Endpoint
+    : never;
+
+const routerPath = (path: string) =>
+  path.replace(/\{(\w+)\}/g, ":$1") as `/${string}`;
+
+const bodyOf = (
+  id: PublicApiOperationId,
+  operation: ApiOperation
+): Schema.Top | undefined =>
+  (PUBLIC_API_BODIES as Partial<Record<string, Schema.Top>>)[id] ??
+  operation.body;
+
+/** One operation's endpoint. */
+const endpointOf = <Id extends PublicApiOperationId>(
+  id: Id,
+  operation: ApiOperation
+): EndpointOf<Id> => {
+  const { method, path } = PUBLIC_API_OPERATIONS[id];
+  const names = publicApiPathParams(id);
+  const status = operation.status ?? (operation.response ? 200 : 204);
+  const success = operation.response
+    ? operation.response.pipe(HttpApiSchema.status(status))
+    : HttpApiSchema.Empty(status);
+  const payload = bodyOf(id, operation);
+  const endpoint = HttpApiEndpoint.make(method)(id, routerPath(path), {
+    ...(names.length > 0
+      ? {
+          params: Schema.Struct(
+            Object.fromEntries(names.map((name) => [name, Schema.String]))
+          ),
+        }
+      : {}),
+    ...(operation.query ? { query: operation.query } : {}),
+    ...(payload ? { payload } : {}),
+    success,
+    error: ApiError,
+  } as never).annotateMerge(
+    OpenApi.annotations({
+      summary: operation.summary,
+      ...(operation.description ? { description: operation.description } : {}),
+    })
+  );
+  const security = operation.security ?? "key";
+  return (
+    security === "none" || security === "connect"
+      ? endpoint
+      : endpoint.middleware(V1Auth)
+  ) as never;
+};
+
+type GroupOf<A extends Area> = HttpApiGroup.HttpApiGroup<
+  A,
+  EndpointOf<keyof Areas[A] & PublicApiOperationId>
+>;
+
+const groupOf = <A extends Area>(area: A): GroupOf<A> => {
+  const endpoints = Object.entries(AREAS[area]).map(([id, operation]) =>
+    endpointOf(id as PublicApiOperationId, operation as ApiOperation)
+  );
+  const group = HttpApiGroup.make(area) as unknown as {
+    add: (...endpoints: readonly unknown[]) => unknown;
+  };
+  return group.add(...endpoints) as never;
+};
+
+/**
+ * The public API. A group per area, named as `src/openapi` names the
+ * areas; an endpoint per operation, named by its `operationId`.
+ */
+export class TeakApi extends HttpApi.make("teak")
+  .add(groupOf("meta"))
+  .add(groupOf("cards"))
+  .add(groupOf("tags"))
+  .add(groupOf("folders"))
+  .add(groupOf("highlights"))
+  .add(groupOf("exports"))
+  .add(groupOf("account"))
+  .add(groupOf("cardHelpers"))
+  .add(groupOf("transfers"))
+  .add(groupOf("organizing"))
+  .annotateMerge(OpenApi.annotations({ title: "Teak API", version: "v1" })) {}
+
+/** The area (group) each operation is in. */
+export const V1_GROUP_OF = Object.fromEntries(
+  Object.entries(AREAS).flatMap(([area, operations]) =>
+    Object.keys(operations).map((id) => [id, area])
+  )
+) as Record<PublicApiOperationId, Area>;
+
+export type V1Area = Area;
+export const V1_AREAS = Object.keys(AREAS) as readonly Area[];
+/** The operations in an area. */
+export const v1OperationsIn = (area: Area) =>
+  Object.keys(AREAS[area]) as PublicApiOperationId[];

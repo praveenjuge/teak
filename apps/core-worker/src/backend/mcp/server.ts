@@ -42,7 +42,7 @@ import { edgeHandoffFor, handedOffCaller } from "../auth/edgeHandoff";
 import { limitApiRequest, limitInvalidAuth } from "../auth/rateLimits";
 import { authorizeV1, type V1Caller } from "../auth/v1Caller";
 import type { Env } from "../env";
-import { v1Operation } from "../reads/routes";
+import { v1Operation } from "../reads/v1/operation";
 import {
   apiJson,
   protectedResourceUrl,
