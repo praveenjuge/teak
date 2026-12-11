@@ -10,12 +10,11 @@ import {
   UnsafeUrlError,
 } from "@teak/shared/utils/safeUrl";
 import { urlKey } from "@teak/shared/utils/urlKey";
-import { and, asc, eq, inArray, isNull, lt, or } from "drizzle-orm";
 import { Schema } from "effect";
 import { createCardForUser } from "../../cards/createCard";
 import { ReadError } from "../../reads/appApi";
 import { linkPasteJobs } from "../../vault/schema";
-import { vaultRows } from "../../vault/vaultSql";
+import { vaultRows, vaultRun } from "../../vault/vaultSql";
 import { type AppWrites, appWrite } from "../../writes/appWrite";
 import { errorCode, refuse, type WriteContext } from "../../writes/context";
 import { queueBackendEvent } from "../../writes/outbox";
@@ -256,36 +255,19 @@ export const startLinkPaste = (
 export const sweepFinishedLinkPastes = (
   ctx: WriteContext
 ): { deleted: number; more: boolean } => {
+  const { sql } = ctx.vault;
   const cutoff = ctx.now - LINK_PASTE_RETENTION_MS;
   let deleted = 0;
   let more = false;
   for (const status of FINISHED_STATUSES) {
-    const page = ctx.vault
-      .select({ id: linkPasteJobs.id })
-      .from(linkPasteJobs)
-      .where(
-        and(
-          eq(linkPasteJobs.status, status),
-          // A missing `finishedAt` counts as older than any time.
-          or(
-            isNull(linkPasteJobs.finishedAt),
-            lt(linkPasteJobs.finishedAt, cutoff)
-          )
-        )
-      )
-      .orderBy(asc(linkPasteJobs.finishedAt), asc(linkPasteJobs.creationTime))
-      .limit(SWEEP_PAGE)
-      .all();
+    // A missing `finished_at` counts as older than any time.
+    const page = vaultRows<{ id: string }>(
+      sql`SELECT id FROM link_paste_jobs WHERE status = ${status} AND (finished_at IS NULL OR finished_at < ${cutoff}) ORDER BY finished_at, creation_time LIMIT ${SWEEP_PAGE}`
+    );
     if (page.length > 0) {
-      ctx.vault
-        .delete(linkPasteJobs)
-        .where(
-          inArray(
-            linkPasteJobs.id,
-            page.map((row) => row.id)
-          )
-        )
-        .run();
+      vaultRun(
+        sql`DELETE FROM link_paste_jobs WHERE id IN ${sql.in(page.map((row) => row.id))}`
+      );
     }
     deleted += page.length;
     more ||= page.length === SWEEP_PAGE;

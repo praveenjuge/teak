@@ -9,7 +9,6 @@ import {
   mergeProcessingStages,
   stagePending,
 } from "@teak/shared/processingStatus";
-import { and, desc, eq, lt } from "drizzle-orm";
 import {
   type DispatchRow,
   registerDispatchKind,
@@ -39,19 +38,10 @@ const cardOf = (ctx: WriteContext, row: DispatchRow) =>
 /** Earlier runs of the same card the Worker may still be running. */
 const previousSentInstances = (ctx: WriteContext, row: DispatchRow) =>
   ctx.docs
-    .decode<DispatchRow>(
+    .all<DispatchRow>(
       workflowDispatches,
       ctx.docs
-        .select(workflowDispatches)
-        .where(
-          and(
-            eq(workflowDispatches.key, row.key),
-            lt(workflowDispatches.createdAt, row.createdAt + 1)
-          )
-        )
-        .orderBy(desc(workflowDispatches.createdAt))
-        .limit(20)
-        .values()
+        .sql`WHERE key = ${row.key} AND created_at < ${row.createdAt + 1} ORDER BY created_at DESC LIMIT 20`
     )
     .filter(
       (other) =>

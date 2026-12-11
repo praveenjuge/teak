@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import { Cause, Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { accountDeletion, vaultIsDeleting } from "../account/deletion";
@@ -31,7 +30,7 @@ import {
   NO_BACKUP_BUCKET,
   NoBackupBucket,
 } from "./backupBucket";
-import * as schema from "./schema";
+import { addMeta, deleteMeta, writeMeta } from "./meta";
 import { appliedVaultMigrations, migrateVault } from "./vaultMigrations";
 import {
   BackupUploads,
@@ -56,7 +55,7 @@ export const legacy = <A>(run: () => A | PromiseLike<A>): Effect.Effect<A> =>
 
 /** Migrates the vault and notes when it began; run as the object wakes. */
 export const wake = Effect.fn("UserVault.wake")(function* () {
-  const { db, sqlClient } = yield* VaultStorage;
+  const { sqlClient } = yield* VaultStorage;
   yield* migrateVault.pipe(
     Effect.provideService(SqlClient.SqlClient, sqlClient),
     // A failed migration fails the wake as Drizzle's migrator threw.
@@ -64,11 +63,7 @@ export const wake = Effect.fn("UserVault.wake")(function* () {
   );
   const now = yield* Clock.currentTimeMillis;
   yield* Effect.sync(() =>
-    db
-      .insert(schema.vaultMeta)
-      .values({ key: "created_at", value: String(now) })
-      .onConflictDoNothing()
-      .run()
+    addMeta({ sql: sqlClient }, "created_at", String(now))
   );
 });
 
@@ -388,14 +383,7 @@ export const restoreToBookmark = Effect.fn("UserVault.restoreToBookmark")(
     // still here after the restart, the restore didn't happen.
     const now = String(yield* Clock.currentTimeMillis);
     yield* Effect.sync(() =>
-      storage.db
-        .insert(schema.vaultMeta)
-        .values({ key: RECOVERY_PENDING_KEY, value: now })
-        .onConflictDoUpdate({
-          set: { value: now },
-          target: schema.vaultMeta.key,
-        })
-        .run()
+      writeMeta({ sql: storage.sqlClient }, RECOVERY_PENDING_KEY, now)
     );
     return { undo };
   }
@@ -412,14 +400,10 @@ export const reconcileAfterRecovery = Effect.fn(
   "UserVault.reconcileAfterRecovery"
 )(function* (before: ReturnType<typeof vectorLedger>) {
   const storage = yield* VaultStorage;
-  const pending = eq(schema.vaultMeta.key, RECOVERY_PENDING_KEY);
   const stillPending = yield* Effect.sync(() =>
-    storage.db.select().from(schema.vaultMeta).where(pending).get()
+    deleteMeta({ sql: storage.sqlClient }, RECOVERY_PENDING_KEY)
   );
   if (stillPending) {
-    yield* Effect.sync(() =>
-      storage.db.delete(schema.vaultMeta).where(pending).run()
-    );
     return { applied: false } as const;
   }
   const now = yield* Clock.currentTimeMillis;

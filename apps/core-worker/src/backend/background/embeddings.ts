@@ -6,17 +6,8 @@ import {
 } from "@teak/shared/files/embeddings";
 import { parseFilesKeyPrefix } from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
-import {
-  and,
-  asc,
-  eq,
-  isNotNull,
-  isNull,
-  lte,
-  or,
-  type SQL,
-} from "drizzle-orm";
 import { Effect } from "effect";
+import type { Fragment } from "effect/sql/Statement";
 import { cardEmbeddings, cards, cardTextContents } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
 import type { AlarmJob, AlarmReadContext } from "./alarm";
@@ -48,21 +39,16 @@ const PARKED_DELETE_MS = 7 * 24 * 60 * 60 * 1000;
 
 const rows = (
   ctx: Pick<WriteContext, "docs">,
-  where: SQL | undefined,
+  where: Fragment,
   limit: number
 ) =>
-  ctx.docs.decode<EmbeddingRow>(
+  ctx.docs.all<EmbeddingRow>(
     cardEmbeddings,
-    ctx.docs
-      .select(cardEmbeddings)
-      .where(where)
-      .orderBy(asc(cardEmbeddings.dueAt), asc(cardEmbeddings.creationTime))
-      .limit(limit)
-      .values()
+    ctx.docs.sql`WHERE ${where} ORDER BY due_at, creation_time LIMIT ${limit}`
   );
 
 const rowFor = (ctx: Pick<WriteContext, "docs">, cardId: string) =>
-  rows(ctx, eq(cardEmbeddings.cardId, cardId), 1)[0] ?? null;
+  rows(ctx, ctx.docs.sql`card_id = ${cardId}`, 1)[0] ?? null;
 
 /** The user's vector namespace (`userVectorNamespace`). */
 const namespaceFor = (env: BackgroundEnv, userId: string) =>
@@ -72,12 +58,8 @@ const namespaceFor = (env: BackgroundEnv, userId: string) =>
 const dueRows = (ctx: Pick<WriteContext, "docs">, at: number, limit: number) =>
   rows(
     ctx,
-    and(
-      isNotNull(cardEmbeddings.dueAt),
-      lte(cardEmbeddings.dueAt, at),
-      isNull(cardEmbeddings.pendingVectorDeleteAt),
-      or(isNull(cardEmbeddings.leaseUntil), lte(cardEmbeddings.leaseUntil, at))
-    ),
+    ctx.docs
+      .sql`due_at IS NOT NULL AND due_at <= ${at} AND pending_vector_delete_at IS NULL AND (lease_until IS NULL OR lease_until <= ${at})`,
     limit
   );
 
@@ -85,10 +67,8 @@ const dueRows = (ctx: Pick<WriteContext, "docs">, at: number, limit: number) =>
 const dueTombstones = (ctx: Pick<WriteContext, "docs">, at: number) =>
   rows(
     ctx,
-    and(
-      isNotNull(cardEmbeddings.pendingVectorDeleteAt),
-      or(isNull(cardEmbeddings.leaseUntil), lte(cardEmbeddings.leaseUntil, at))
-    ),
+    ctx.docs
+      .sql`pending_vector_delete_at IS NOT NULL AND (lease_until IS NULL OR lease_until <= ${at})`,
     VECTOR_DELETE_MAX_IDS
   );
 
@@ -482,15 +462,12 @@ const nextEmbeddingAt = (ctx: AlarmReadContext): number | null => {
   }
   const [due] = rows(
     ctx,
-    and(
-      isNotNull(cardEmbeddings.dueAt),
-      isNull(cardEmbeddings.pendingVectorDeleteAt)
-    ),
+    ctx.docs.sql`due_at IS NOT NULL AND pending_vector_delete_at IS NULL`,
     1
   );
   const tombstone = rows(
     ctx,
-    isNotNull(cardEmbeddings.pendingVectorDeleteAt),
+    ctx.docs.sql`pending_vector_delete_at IS NOT NULL`,
     1
   )[0];
   const times = [

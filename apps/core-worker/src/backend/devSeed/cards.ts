@@ -4,7 +4,6 @@ import {
 } from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import { urlKey } from "@teak/shared/utils/urlKey";
-import { eq } from "drizzle-orm";
 import { Effect } from "effect";
 import { causeMessage } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
@@ -85,10 +84,7 @@ export const seededCardByUrl = (
   }
   return (
     ctx.docs
-      .decode<CardDoc>(
-        cards,
-        ctx.docs.select(cards).where(eq(cards.urlKey, key)).values()
-      )
+      .all<CardDoc>(cards, ctx.docs.sql`WHERE url_key = ${key}`)
       .find((card) => card.url === url) ?? null
   );
 };

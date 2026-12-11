@@ -4,7 +4,6 @@ import {
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
-import { and, asc, eq, lte } from "drizzle-orm";
 import type { BackgroundContext } from "../../../backend/background/context";
 import { callCoreOp } from "../../../backend/background/core";
 import { registerDispatchKind } from "../../../backend/background/dispatch";
@@ -235,19 +234,10 @@ registerDispatchKind("export", {
 /** `findExpiredReadyJobs`: ready exports past their expiry. */
 const findExpiredReadyJobs = (ctx: WriteContext, limit: number) =>
   ctx.docs
-    .decode<ExportJobDoc>(
+    .all<ExportJobDoc>(
       exportJobs,
       ctx.docs
-        .select(exportJobs)
-        .where(
-          and(
-            eq(exportJobs.status, EXPORT_STATUS.READY),
-            lte(exportJobs.expiresAt, ctx.now)
-          )
-        )
-        .orderBy(asc(exportJobs.expiresAt), asc(exportJobs.creationTime))
-        .limit(limit)
-        .values()
+        .sql`WHERE status = ${EXPORT_STATUS.READY} AND expires_at <= ${ctx.now} ORDER BY expires_at, creation_time LIMIT ${limit}`
     )
     .map((job) => ({ _id: job._id, artifactKey: job.artifactKey }));
 

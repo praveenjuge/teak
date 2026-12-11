@@ -23,7 +23,6 @@ import {
   buildInitialProcessingStatus,
   stageCompleted,
 } from "@teak/shared/processingStatus";
-import { eq } from "drizzle-orm";
 import { Effect } from "effect";
 import {
   checkEmailAttachmentClaim,
@@ -38,7 +37,7 @@ import { coreOp, isCoreConfigured } from "../background/core";
 import { insertCard, type NewCard } from "../cards/cardWrites";
 import { authorizeCardSave } from "../cards/createCard";
 import { assertCardCapacity } from "../cards/usage";
-import { fileUploadSessions } from "../vault/schema";
+import { vaultRun } from "../vault/vaultSql";
 import { errorCode, refuse, type WriteContext } from "../writes/context";
 import {
   queueCardOutcome,
@@ -331,10 +330,10 @@ export const finalizeUploadedCard = (
 
 /** `consumeSessionBySourceKey`: the upload's session ends; its source goes. */
 const consumeUploadSession = (ctx: WriteContext, sourceKey: string) => {
-  ctx.vault
-    .delete(fileUploadSessions)
-    .where(eq(fileUploadSessions.sourceKey, sourceKey))
-    .run();
+  vaultRun(
+    ctx.vault
+      .sql`DELETE FROM file_upload_sessions WHERE source_key = ${sourceKey}`
+  );
   queueObjectDeletion(ctx, sourceKey);
 };
 

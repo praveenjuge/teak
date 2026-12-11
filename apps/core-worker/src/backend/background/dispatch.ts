@@ -1,17 +1,7 @@
 import { WORKFLOW_INSTANCE_MISSING } from "@teak/shared/files/cardProcessing";
 import type { Doc } from "@teak/shared/model";
-import {
-  and,
-  asc,
-  eq,
-  inArray,
-  isNull,
-  lt,
-  lte,
-  or,
-  type SQL,
-} from "drizzle-orm";
 import { Effect, Result } from "effect";
+import type { Fragment } from "effect/sql/Statement";
 import { dispatchVaultItems, runEndings } from "../../coreBackground";
 import {
   type DispatchItem,
@@ -19,6 +9,7 @@ import {
   type WorkflowName,
 } from "../../protocol";
 import { workflowDispatches } from "../vault/schema";
+import { vaultRun } from "../vault/vaultSql";
 import type { WriteContext } from "../writes/context";
 import { insertDispatch } from "../writes/outbox";
 import { causeMessage, runRejectingAsThrown } from "./causeMessage";
@@ -113,20 +104,13 @@ const patchRow = (
 
 const readRows = (
   ctx: Pick<WriteContext, "docs">,
-  where: SQL | undefined,
+  where: Fragment,
   limit: number
 ) =>
-  ctx.docs.decode<DispatchRow>(
+  ctx.docs.all<DispatchRow>(
     workflowDispatches,
     ctx.docs
-      .select(workflowDispatches)
-      .where(where)
-      .orderBy(
-        asc(workflowDispatches.notBefore),
-        asc(workflowDispatches.creationTime)
-      )
-      .limit(limit)
-      .values()
+      .sql`WHERE ${where} ORDER BY not_before, creation_time LIMIT ${limit}`
   );
 
 const errorText = (error: unknown) =>
@@ -237,10 +221,7 @@ const claimRow = (
 const claim = (ctx: WriteContext, captureEvents: boolean): Claimed[] => {
   const rows = readRows(
     ctx,
-    and(
-      eq(workflowDispatches.state, "pending"),
-      lte(workflowDispatches.notBefore, ctx.now)
-    ),
+    ctx.docs.sql`state = ${"pending"} AND not_before <= ${ctx.now}`,
     MAX_DISPATCH_ITEMS
   );
   return rows.flatMap((row) => {
@@ -380,10 +361,7 @@ const runCalls = Effect.fnUntraced(function* (
 const reclaimInterruptedCalls = (ctx: WriteContext) => {
   const interrupted = readRows(
     ctx,
-    and(
-      eq(workflowDispatches.state, "sent"),
-      lt(workflowDispatches.sentAt, ctx.now - CALL_LEASE_MS)
-    ),
+    ctx.docs.sql`state = ${"sent"} AND sent_at < ${ctx.now - CALL_LEASE_MS}`,
     MAX_DISPATCH_ITEMS
   ).filter((row) => dispatchSpecFor(row.kind)?.delivery === "call");
   release(
@@ -434,13 +412,9 @@ export const completeRun = (
   }: { error?: string; instanceId: string; status: "complete" | "errored" }
 ) => {
   const row = ctx.docs
-    .decode<DispatchRow>(
+    .all<DispatchRow>(
       workflowDispatches,
-      ctx.docs
-        .select(workflowDispatches)
-        .where(eq(workflowDispatches.instanceId, instanceId))
-        .limit(10)
-        .values()
+      ctx.docs.sql`WHERE instance_id = ${instanceId} LIMIT 10`
     )
     .find(
       (candidate) => candidate.state === "pending" || candidate.state === "sent"
@@ -483,13 +457,8 @@ const workflowSpec = (row: DispatchRow) => {
 const staleRuns = (ctx: WriteContext): DispatchRow[] =>
   readRows(
     ctx,
-    and(
-      eq(workflowDispatches.state, "sent"),
-      or(
-        isNull(workflowDispatches.lastReconciledAt),
-        lt(workflowDispatches.lastReconciledAt, ctx.now - RECONCILE_EVERY_MS)
-      )
-    ),
+    ctx.docs
+      .sql`state = ${"sent"} AND (last_reconciled_at IS NULL OR last_reconciled_at < ${ctx.now - RECONCILE_EVERY_MS})`,
     1000
   ).filter((row) => {
     const spec = workflowSpec(row);
@@ -550,22 +519,17 @@ export const pruneOutbox = (ctx: WriteContext) => {
     ctx,
     sentDeletes.map((row) => row._id)
   );
-  ctx.vault
-    .delete(workflowDispatches)
-    .where(
-      and(
-        inArray(workflowDispatches.state, ["done", "failed"]),
-        lt(workflowDispatches.finishedAt, ctx.now - DISPATCH_RETENTION_MS)
-      )
-    )
-    .run();
+  vaultRun(
+    ctx.vault
+      .sql`DELETE FROM workflow_dispatches WHERE state IN ('done', 'failed') AND finished_at < ${ctx.now - DISPATCH_RETENTION_MS}`
+  );
 };
 
 export const nextDispatchAt = (
   ctx: Pick<WriteContext, "docs">
 ): number | null => {
-  const [due] = readRows(ctx, eq(workflowDispatches.state, "pending"), 1);
-  const sent = readRows(ctx, eq(workflowDispatches.state, "sent"), 1000);
+  const [due] = readRows(ctx, ctx.docs.sql`state = ${"pending"}`, 1);
+  const sent = readRows(ctx, ctx.docs.sql`state = ${"sent"}`, 1000);
   const checks = sent.flatMap((row) => {
     const spec = workflowSpec(row);
     if (!spec) {

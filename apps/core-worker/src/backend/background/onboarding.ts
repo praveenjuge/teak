@@ -24,7 +24,6 @@ import {
 } from "@teak/shared/onboarding/cards";
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
 import { codePointLength } from "@teak/shared/utils/codePoints";
-import { asc } from "drizzle-orm";
 import { Effect, Schema } from "effect";
 import { extractDocumentFileText } from "../../protocol";
 import { saveDocumentText } from "../../workflows/cardProcessing/vault/documentText";
@@ -173,10 +172,7 @@ const ensureFolder = (
 
 const hasOnboardingCards = (ctx: WriteContext) =>
   ctx.docs
-    .decode<CardDoc>(
-      cards,
-      ctx.docs.select(cards).orderBy(asc(cards.createdAt)).limit(50).values()
-    )
+    .all<CardDoc>(cards, ctx.docs.sql`ORDER BY created_at LIMIT 50`)
     .some((card) => card.onboarding !== undefined);
 
 /**

@@ -6,7 +6,6 @@ import {
   normalizeFolderName,
 } from "@teak/shared/folders";
 import type { Doc } from "@teak/shared/model";
-import { asc, eq } from "drizzle-orm";
 import { insertFolder } from "../../../backend/folders/folders";
 import { readLiveFolders } from "../../../backend/folders/queries";
 import { folders } from "../../../backend/vault/schema";
@@ -51,13 +50,9 @@ const liveFolderNamed = (
   nameKey: string
 ): FolderDoc | undefined =>
   ctx.docs
-    .decode<FolderDoc>(
+    .all<FolderDoc>(
       folders,
-      ctx.docs
-        .select(folders)
-        .where(eq(folders.nameKey, nameKey))
-        .orderBy(asc(folders.creationTime), asc(folders.id))
-        .values()
+      ctx.docs.sql`WHERE name_key = ${nameKey} ORDER BY creation_time, id`
     )
     .find((folder) => folder.deletingAt === undefined);
 

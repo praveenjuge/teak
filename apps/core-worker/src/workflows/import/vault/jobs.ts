@@ -1,5 +1,4 @@
 import type { Doc } from "@teak/shared/model";
-import { and, asc, eq, isNotNull, lt } from "drizzle-orm";
 import {
   decodePageCursor,
   lastPage,
@@ -455,22 +454,10 @@ export const findExpiredUploads = (
   limit: number
 ): { _id: string; sourceKey: string; uploadId: string }[] =>
   ctx.docs
-    .decode<SessionDoc>(
+    .all<SessionDoc>(
       fileUploadSessions,
       ctx.docs
-        .select(fileUploadSessions)
-        .where(
-          and(
-            isNotNull(fileUploadSessions.importJobId),
-            lt(fileUploadSessions.expiresAt, ctx.now)
-          )
-        )
-        .orderBy(
-          asc(fileUploadSessions.expiresAt),
-          asc(fileUploadSessions.creationTime)
-        )
-        .limit(limit)
-        .values()
+        .sql`WHERE import_job_id IS NOT NULL AND expires_at < ${ctx.now} ORDER BY expires_at, creation_time LIMIT ${limit}`
     )
     .flatMap((session) => {
       const job = readImportJob(ctx, session.importJobId as string);
@@ -526,13 +513,7 @@ export const queueImportJobObjects = (ctx: WriteContext, job: ImportJobDoc) => {
     ),
   ]);
   const unclaimed = ctx.docs
-    .decode<ImportItemDoc>(
-      importJobItems,
-      ctx.docs
-        .select(importJobItems)
-        .where(eq(importJobItems.jobId, job._id))
-        .values()
-    )
+    .all<ImportItemDoc>(importJobItems, ctx.docs.sql`WHERE job_id = ${job._id}`)
     .flatMap((item) =>
       item.status !== "created" && item.extractedFileKey
         ? [item.extractedFileKey]

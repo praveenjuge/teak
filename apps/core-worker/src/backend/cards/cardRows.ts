@@ -1,7 +1,7 @@
 import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/shared/highlights/constants";
 import type { Doc } from "@teak/shared/model";
-import { asc, eq } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
+import type { Fragment } from "effect/sql/Statement";
 import {
   cardEmbeddings,
   cardTextContents,
@@ -27,23 +27,18 @@ const EMBED_DEBOUNCE_MS = 30_000;
 const rowsWhere = <D>(
   ctx: WriteContext,
   table: SQLiteTable,
-  where: ReturnType<typeof eq>,
+  where: Fragment,
   limit: number
 ): (D & { _id: string })[] =>
-  ctx.docs.decode<D & { _id: string }>(
+  ctx.docs.all<D & { _id: string }>(
     table,
-    ctx.docs
-      .select(table)
-      .where(where)
-      .orderBy(asc((table as typeof linkChecks).creationTime))
-      .limit(limit)
-      .values()
+    ctx.docs.sql`WHERE ${where} ORDER BY creation_time LIMIT ${limit}`
   );
 
 const uniqueRow = <D>(
   ctx: WriteContext,
   table: SQLiteTable,
-  where: ReturnType<typeof eq>
+  where: Fragment
 ): (D & { _id: string }) | null => {
   const rows = rowsWhere<D>(ctx, table, where, 2);
   if (rows.length > 1) {
@@ -57,7 +52,7 @@ export const deleteCardTextRows = (ctx: WriteContext, cardId: string) => {
   for (const row of rowsWhere(
     ctx,
     cardTextContents,
-    eq(cardTextContents.cardId, cardId),
+    ctx.docs.sql`card_id = ${cardId}`,
     MAX_TEXT_ROWS_PER_CARD
   )) {
     ctx.docs.delete(cardTextContents, row._id);
@@ -69,7 +64,7 @@ export const deleteArticleTextRow = (ctx: WriteContext, cardId: string) => {
   const row = rowsWhere<Doc<"cardTextContents">>(
     ctx,
     cardTextContents,
-    eq(cardTextContents.cardId, cardId),
+    ctx.docs.sql`card_id = ${cardId}`,
     MAX_TEXT_ROWS_PER_CARD
   ).find((text) => text.kind === "article");
   if (row) {
@@ -79,7 +74,7 @@ export const deleteArticleTextRow = (ctx: WriteContext, cardId: string) => {
 
 /** `deleteLinkCheckRows`. */
 export const deleteLinkCheckRows = (ctx: WriteContext, cardId: string) => {
-  const row = uniqueRow(ctx, linkChecks, eq(linkChecks.cardId, cardId));
+  const row = uniqueRow(ctx, linkChecks, ctx.docs.sql`card_id = ${cardId}`);
   if (row) {
     ctx.docs.delete(linkChecks, row._id);
   }
@@ -93,7 +88,7 @@ export const deleteLinkedPdfRowsAsLink = (
   const row = uniqueRow<Doc<"linkedPdfs">>(
     ctx,
     linkedPdfs,
-    eq(linkedPdfs.sourceCardId, cardId)
+    ctx.docs.sql`source_card_id = ${cardId}`
   );
   if (!row) {
     return;
@@ -109,7 +104,7 @@ export const deleteLinkedPdfRowsAsDocument = (
   ctx: WriteContext,
   cardId: string
 ) => {
-  const row = uniqueRow(ctx, linkedPdfs, eq(linkedPdfs.cardId, cardId));
+  const row = uniqueRow(ctx, linkedPdfs, ctx.docs.sql`card_id = ${cardId}`);
   if (row) {
     ctx.docs.delete(linkedPdfs, row._id);
   }
@@ -130,7 +125,7 @@ const embeddingRow = (ctx: WriteContext, cardId: string) =>
   uniqueRow<Doc<"cardEmbeddings">>(
     ctx,
     cardEmbeddings,
-    eq(cardEmbeddings.cardId, cardId)
+    ctx.docs.sql`card_id = ${cardId}`
   );
 
 /**
