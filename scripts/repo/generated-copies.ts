@@ -12,52 +12,80 @@
  *   bun run generate -- --check       # list stale committed copies, exit 1 if any
  *   bun run generate -- extension     # only one group
  */
-import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { Console, Data, Effect, FileSystem, Stream } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import {
   renderSelfHostWrangler,
   SELF_HOST_WRANGLER_PATH,
-} from "../cloudflare/self-host-wrangler";
-import { renderExtensionLocales } from "./extension-locales";
-import { EXTENSION_THEME_PATH, renderExtensionTheme } from "./extension-theme";
+} from "../cloudflare/self-host-wrangler.ts";
+import { runScript, ScriptFailure } from "../lib/runtime.ts";
+import { renderExtensionLocales } from "./extension-locales.ts";
+import {
+  EXTENSION_THEME_PATH,
+  renderExtensionTheme,
+} from "./extension-theme.ts";
 import {
   renderTeakCardLinks,
   TEAK_CARD_LINKS_PATH,
-} from "./raycast-card-links";
-import { RAYCAST_TABLES_PATH, renderRaycastTables } from "./raycast-tables";
+} from "./raycast-card-links.ts";
+import { RAYCAST_TABLES_PATH, renderRaycastTables } from "./raycast-tables.ts";
 
 const ROOT = join(import.meta.dir, "../..");
 const BIOME = join(ROOT, "node_modules/.bin/biome");
 
+export class FormatFailed extends Data.TaggedError("FormatFailed")<{
+  readonly message: string;
+}> {}
+
 /** Formats a file the way `biome check` expects it, by its path. */
-const biome = (path: string, contents: string): string => {
-  const result = Bun.spawnSync([BIOME, "format", `--stdin-file-path=${path}`], {
-    cwd: ROOT,
-    stdin: new TextEncoder().encode(contents),
-  });
-  if (result.exitCode !== 0) {
-    throw new Error(`biome couldn't format ${path}: ${result.stderr}`);
+const biome = Effect.fnUntraced(function* (path: string, contents: string) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const handle = yield* spawner.spawn(
+    ChildProcess.make(BIOME, ["format", `--stdin-file-path=${path}`], {
+      cwd: ROOT,
+      stdin: Stream.make(new TextEncoder().encode(contents)),
+    })
+  );
+  const [stdout, stderr, exitCode] = yield* Effect.all(
+    [
+      Stream.mkString(Stream.decodeText(handle.stdout)),
+      Stream.mkString(Stream.decodeText(handle.stderr)),
+      handle.exitCode,
+    ],
+    { concurrency: "unbounded" }
+  );
+  if (exitCode !== 0) {
+    return yield* new FormatFailed({
+      message: `biome couldn't format ${path}: ${stderr}`,
+    });
   }
-  return result.stdout.toString();
-};
+  return stdout;
+}, Effect.scoped);
 
 const GROUPS = {
-  extension: async () => {
-    const files = await renderExtensionLocales();
-    files.set(EXTENSION_THEME_PATH, await renderExtensionTheme());
+  extension: Effect.fnUntraced(function* () {
+    const files = yield* renderExtensionLocales();
+    files.set(EXTENSION_THEME_PATH, yield* renderExtensionTheme());
     return files;
-  },
+  }),
   // Raycast's `ray lint` checks Prettier's formatting; the renderers apply it.
-  raycast: async () =>
-    new Map([
-      [TEAK_CARD_LINKS_PATH, await renderTeakCardLinks()],
-      [RAYCAST_TABLES_PATH, await renderRaycastTables()],
-    ]),
-  "self-host": async () =>
-    new Map([[SELF_HOST_WRANGLER_PATH, await renderSelfHostWrangler()]]),
-} satisfies Record<string, () => Promise<Map<string, string>>>;
+  raycast: Effect.fnUntraced(function* () {
+    return new Map([
+      [TEAK_CARD_LINKS_PATH, yield* renderTeakCardLinks()],
+      [RAYCAST_TABLES_PATH, yield* renderRaycastTables()],
+    ]);
+  }),
+  "self-host": Effect.fnUntraced(function* () {
+    return new Map([
+      [SELF_HOST_WRANGLER_PATH, yield* renderSelfHostWrangler()],
+    ]);
+  }),
+};
 
 export type CopyGroup = keyof typeof GROUPS;
+
+const isGroup = (name: string): name is CopyGroup => name in GROUPS;
 
 /** The groups whose files are committed rather than git-ignored. */
 export const COMMITTED_GROUPS = [
@@ -68,77 +96,86 @@ export const COMMITTED_GROUPS = [
 const LOCALES_DIR = "apps/extension/public/_locales";
 
 /** Every generated file, by path from the repository root, as it should read. */
-export const renderCopies = async (
-  groups: readonly CopyGroup[] = Object.keys(GROUPS) as CopyGroup[]
-): Promise<Map<string, string>> => {
+export const renderCopies = Effect.fn("renderCopies")(function* (
+  groups: readonly CopyGroup[] = Object.keys(GROUPS).filter(isGroup)
+) {
   const files = new Map<string, string>();
   for (const group of groups) {
-    for (const [path, contents] of await GROUPS[group]()) {
+    for (const [path, contents] of yield* GROUPS[group]()) {
       // Biome skips git-ignored paths; Raycast's renderers apply Prettier.
-      files.set(path, group === "self-host" ? biome(path, contents) : contents);
+      files.set(
+        path,
+        group === "self-host" ? yield* biome(path, contents) : contents
+      );
     }
   }
   return files;
-};
+});
+
+const readCurrent = (path: string) =>
+  FileSystem.FileSystem.pipe(
+    Effect.flatMap((fs) => fs.readFileString(join(ROOT, path))),
+    Effect.orElseSucceed(() => "")
+  );
 
 /** Committed copies whose text differs from what their source renders. */
-export const staleCopies = async (
+export const staleCopies = Effect.fn("staleCopies")(function* (
   groups: readonly CopyGroup[] = COMMITTED_GROUPS
-): Promise<string[]> => {
+) {
   const stale: string[] = [];
-  for (const [path, contents] of await renderCopies(groups)) {
-    const committed = await Bun.file(join(ROOT, path))
-      .text()
-      .catch(() => "");
-    if (committed !== contents) {
+  for (const [path, contents] of yield* renderCopies(groups)) {
+    if ((yield* readCurrent(path)) !== contents) {
       stale.push(path);
     }
   }
   return stale.sort();
-};
+});
 
 /** Drops a _locales folder for a language Teak no longer translates. */
-const removeStrayLocales = (files: Map<string, string>) => {
-  const folders = readdirSync(join(ROOT, LOCALES_DIR), {
-    withFileTypes: true,
-  }).filter((entry) => entry.isDirectory());
-  for (const { name } of folders) {
+const removeStrayLocales = Effect.fnUntraced(function* (
+  files: Map<string, string>
+) {
+  const fs = yield* FileSystem.FileSystem;
+  for (const entry of yield* fs.glob("*/", { root: join(ROOT, LOCALES_DIR) })) {
+    const name = entry.replace(/\/$/, "");
     if (!files.has(`${LOCALES_DIR}/${name}/messages.json`)) {
-      rmSync(join(ROOT, LOCALES_DIR, name), { recursive: true });
-      console.log(`removed ${LOCALES_DIR}/${name}`);
+      yield* fs.remove(join(ROOT, LOCALES_DIR, name), { recursive: true });
+      yield* Console.log(`removed ${LOCALES_DIR}/${name}`);
     }
   }
-};
+});
 
-if (import.meta.main) {
-  const args = process.argv.slice(2);
-  const groups = args.filter((arg) => !arg.startsWith("--"));
-  const unknown = groups.filter((group) => !(group in GROUPS));
+const main = Effect.fn("generatedCopies")(function* (args: string[]) {
+  const fs = yield* FileSystem.FileSystem;
+  const names = args.filter((arg) => !arg.startsWith("--"));
+  const unknown = names.filter((name) => !isGroup(name));
   if (unknown.length > 0) {
-    console.error(
-      `Unknown group: ${unknown.join(", ")}. Groups: ${Object.keys(GROUPS).join(", ")}`
-    );
-    process.exit(2);
+    return yield* new ScriptFailure({
+      code: 2,
+      message: `Unknown group: ${unknown.join(", ")}. Groups: ${Object.keys(GROUPS).join(", ")}`,
+    });
   }
-  const selected = groups.length > 0 ? (groups as CopyGroup[]) : undefined;
+  const selected = names.length > 0 ? names.filter(isGroup) : undefined;
   if (args.includes("--check")) {
-    const stale = await staleCopies(selected);
+    const stale = yield* staleCopies(selected);
     for (const path of stale) {
-      console.error(`stale: ${path}`);
+      yield* Console.error(`stale: ${path}`);
     }
-    process.exit(stale.length > 0 ? 1 : 0);
+    return stale.length > 0 ? 1 : 0;
   }
-  const files = await renderCopies(selected);
+  const files = yield* renderCopies(selected);
   for (const [path, contents] of files) {
-    const current = await Bun.file(join(ROOT, path))
-      .text()
-      .catch(() => "");
-    if (current !== contents) {
-      await Bun.write(join(ROOT, path), contents);
-      console.log(`wrote ${path}`);
+    if ((yield* readCurrent(path)) !== contents) {
+      yield* fs.writeFileString(join(ROOT, path), contents);
+      yield* Console.log(`wrote ${path}`);
     }
   }
   if (!selected || selected.includes("extension")) {
-    removeStrayLocales(files);
+    yield* removeStrayLocales(files);
   }
+  return 0;
+});
+
+if (import.meta.main) {
+  runScript(main(process.argv.slice(2)));
 }

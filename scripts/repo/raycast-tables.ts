@@ -7,12 +7,12 @@
  * Store as it is.
  */
 import { LINK_CATEGORY_DONE_VERB } from "@teak/shared/linkCategories";
-import { format } from "prettier";
+import { prettier } from "./raycast-card-links.ts";
 
 export const RAYCAST_TABLES_PATH = "apps/raycast/src/lib/teakTables.ts";
 
 /** Raycast's `ray lint` checks Prettier's formatting, with its defaults. */
-export const renderRaycastTables = (): Promise<string> => {
+export const renderRaycastTables = () => {
   const verbs = [...new Set(Object.values(LINK_CATEGORY_DONE_VERB))].sort();
   const entries = Object.entries(LINK_CATEGORY_DONE_VERB).sort(([a], [b]) =>
     a.localeCompare(b)
@@ -29,5 +29,5 @@ export const renderRaycastTables = (): Promise<string> => {
     "};",
     "",
   ].join("\n");
-  return format(source, { parser: "typescript" });
+  return prettier(source);
 };

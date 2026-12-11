@@ -5,53 +5,67 @@
  * it, so an older checkout keeps loading the old copy (teak-raycast kept
  * teak-sdk 1.0.93 after its pin moved to the workspace's 1.1.0).
  */
-import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { workspaceDirectories } from "./workspaces";
+import { Console, Effect, FileSystem, Schema } from "effect";
+import { runScript } from "../lib/runtime.ts";
+import { decodedWith, readJsonc } from "./files.ts";
+import { workspaceDirectories } from "./workspaces.ts";
+
+const Lockfile = Schema.Struct({
+  packages: Schema.Record(Schema.String, Schema.Unknown),
+});
+const Manifest = Schema.Struct({ name: Schema.String });
+
+const readLockfile = decodedWith(Lockfile)(readJsonc);
+const readManifest = decodedWith(Manifest)(readJsonc);
 
 /** Paths like `apps/raycast/node_modules/teak-sdk`, relative to `root`. */
-export function staleNestedPackages(root: string): string[] {
-  const { packages } = Bun.JSONC.parse(
-    readFileSync(join(root, "bun.lock"), "utf8")
-  ) as { packages: Record<string, unknown> };
-  return workspaceDirectories(root).flatMap((directory) => {
+export const staleNestedPackages = Effect.fn("staleNestedPackages")(function* (
+  root: string
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const { packages } = yield* readLockfile(join(root, "bun.lock"));
+  const stale: string[] = [];
+  for (const directory of workspaceDirectories(root)) {
     const modules = join(root, directory, "node_modules");
-    if (!existsSync(modules)) {
-      return [];
+    if (!(yield* fs.exists(modules))) {
+      continue;
     }
-    const { name } = JSON.parse(
-      readFileSync(join(root, directory, "package.json"), "utf8")
-    ) as { name: string };
+    const { name } = yield* readManifest(join(root, directory, "package.json"));
     // Dot folders (.bin, .vite, .cache) belong to tools, not to the lockfile.
-    return readdirSync(modules)
-      .filter((entry) => !entry.startsWith("."))
-      .flatMap((entry) =>
-        entry.startsWith("@")
-          ? readdirSync(join(modules, entry)).map(
-              (scoped) => `${entry}/${scoped}`
-            )
-          : [entry]
-      )
-      .filter((pkg) => !(`${name}/${pkg}` in packages))
-      .map((pkg) => `${directory}/node_modules/${pkg}`);
-  });
-}
+    const installed = yield* fs.glob(["*", "@*/*"], { root: modules });
+    stale.push(
+      ...installed
+        .filter((pkg) => !pkg.startsWith("@") || pkg.includes("/"))
+        .filter((pkg) => !(`${name}/${pkg}` in packages))
+        .map((pkg) => `${directory}/node_modules/${pkg}`)
+    );
+  }
+  return stale;
+});
 
-if (import.meta.main) {
-  const root = join(import.meta.dir, "../..");
-  for (const path of staleNestedPackages(root)) {
-    rmSync(join(root, path), { force: true, recursive: true });
-    console.log(`Removed ${path}: bun.lock no longer installs it there.`);
+const prune = Effect.fn("pruneStalePackages")(function* (root: string) {
+  const fs = yield* FileSystem.FileSystem;
+  for (const path of yield* staleNestedPackages(root)) {
+    yield* fs.remove(join(root, path), { force: true, recursive: true });
+    yield* Console.log(
+      `Removed ${path}: bun.lock no longer installs it there.`
+    );
     // Drop the commands it linked, which now point nowhere.
     const bin = join(
       root,
       path.slice(0, path.indexOf("/node_modules/")),
       "node_modules/.bin"
     );
-    for (const command of existsSync(bin) ? readdirSync(bin) : []) {
-      if (!existsSync(join(bin, command))) {
-        rmSync(join(bin, command), { force: true });
+    for (const command of yield* fs.glob("*", { root: bin })) {
+      const target = join(bin, command);
+      if (!(yield* fs.exists(target))) {
+        yield* fs.remove(target, { force: true });
       }
     }
   }
+});
+
+if (import.meta.main) {
+  runScript(prune(join(import.meta.dir, "../..")));
 }

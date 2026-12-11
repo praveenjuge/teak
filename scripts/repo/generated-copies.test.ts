@@ -1,8 +1,16 @@
-import { expect, test } from "bun:test";
-import { staleCopies } from "./generated-copies";
+import { expect, layer } from "@teak/effect-test";
+import { Effect } from "effect";
+import { ScriptServices } from "../lib/runtime.ts";
+import { staleCopies } from "./generated-copies.ts";
 
-// Each copy is generated from its source; regenerate with `bun run generate`.
-// Writing the API's types from its OpenAPI document takes seconds on CI.
-test("every generated copy matches its source", async () => {
-  expect(await staleCopies()).toEqual([]);
-}, 30_000);
+layer(ScriptServices, { excludeTestServices: true })((it) => {
+  // Each copy is generated from its source; regenerate with `bun run generate`.
+  it.effect(
+    "every generated copy matches its source",
+    () =>
+      Effect.gen(function* () {
+        expect(yield* staleCopies()).toEqual([]);
+      }),
+    30_000
+  );
+});

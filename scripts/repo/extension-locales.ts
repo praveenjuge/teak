@@ -3,11 +3,13 @@
 // `extension.manifest` messages in packages/i18n, as apps/apple/scripts/i18n.ts
 // does for the Safari extension. scripts/repo/generated-copies.ts writes them.
 import { join } from "node:path";
+import { Data, Effect } from "effect";
 import { flattenCatalog } from "../../packages/i18n/src/catalog";
 import {
   extensionLocaleDir,
   SUPPORTED_LOCALES,
 } from "../../packages/i18n/src/locales";
+import { readJsonc } from "./files.ts";
 
 const ROOT = join(import.meta.dir, "../..");
 const PREFIX = "extension.manifest.";
@@ -45,33 +47,42 @@ const MANIFEST_MESSAGES = [
 export const localesFile = (locale: string): string =>
   `apps/extension/public/_locales/${locale}/messages.json`;
 
-export const renderExtensionLocales = async (): Promise<
-  Map<string, string>
-> => {
-  const files = new Map<string, string>();
-  for (const locale of SUPPORTED_LOCALES) {
-    const catalog = flattenCatalog(
-      await Bun.file(join(ROOT, `packages/i18n/messages/${locale}.json`)).json()
-    );
-    const messages = Object.fromEntries(
-      MANIFEST_MESSAGES.map(({ name, key, description }) => {
+export class ManifestTextInvalid extends Data.TaggedError(
+  "ManifestTextInvalid"
+)<{ readonly message: string }> {}
+
+export const renderExtensionLocales = Effect.fn("renderExtensionLocales")(
+  function* () {
+    const files = new Map<string, string>();
+    for (const locale of SUPPORTED_LOCALES) {
+      const catalog = flattenCatalog(
+        // The catalog's own shape is checked by packages/i18n's tests.
+        (yield* readJsonc(
+          join(ROOT, `packages/i18n/messages/${locale}.json`)
+        )) as Parameters<typeof flattenCatalog>[0]
+      );
+      const messages: Record<string, { description: string; message: string }> =
+        {};
+      for (const { name, key, description } of MANIFEST_MESSAGES) {
         const message = catalog.get(PREFIX + key);
         if (!message) {
-          throw new Error(`${locale} has no ${PREFIX}${key}`);
+          return yield* new ManifestTextInvalid({
+            message: `${locale} has no ${PREFIX}${key}`,
+          });
         }
         // Browsers read `$name$` placeholders, not ICU's `{name}`.
         if (/[{}$]/.test(message)) {
-          throw new Error(
-            `${locale} ${PREFIX}${key}: manifest text can't have placeholders`
-          );
+          return yield* new ManifestTextInvalid({
+            message: `${locale} ${PREFIX}${key}: manifest text can't have placeholders`,
+          });
         }
-        return [name, { message, description }];
-      })
-    );
-    files.set(
-      localesFile(extensionLocaleDir(locale)),
-      `${JSON.stringify(messages, null, 2)}\n`
-    );
+        messages[name] = { message, description };
+      }
+      files.set(
+        localesFile(extensionLocaleDir(locale)),
+        `${JSON.stringify(messages, null, 2)}\n`
+      );
+    }
+    return files;
   }
-  return files;
-};
+);

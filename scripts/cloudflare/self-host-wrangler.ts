@@ -7,6 +7,8 @@
  * up. scripts/repo/generated-copies.ts writes it.
  */
 import { join } from "node:path";
+import { Effect } from "effect";
+import { ConfigFileInvalid, readJsonc } from "../repo/files.ts";
 
 const ROOT = join(import.meta.dir, "../..");
 
@@ -114,9 +116,20 @@ export const selfHostConfig = (production: Config): Config => {
   return config;
 };
 
-export const renderSelfHostWrangler = async (): Promise<string> => {
-  const production = Bun.JSONC.parse(
-    await Bun.file(join(ROOT, PRODUCTION_WRANGLER_PATH)).text()
-  ) as Config;
-  return `${HEADER}${JSON.stringify(selfHostConfig(production), null, 2)}\n`;
-};
+export const renderSelfHostWrangler = Effect.fn("renderSelfHostWrangler")(
+  function* () {
+    // Only the fields selfHostConfig reads are typed; the rest pass through.
+    const production = (yield* readJsonc(
+      join(ROOT, PRODUCTION_WRANGLER_PATH)
+    )) as Config;
+    const config = yield* Effect.try({
+      try: () => selfHostConfig(production),
+      catch: (error) =>
+        new ConfigFileInvalid({
+          message: error instanceof Error ? error.message : String(error),
+          path: PRODUCTION_WRANGLER_PATH,
+        }),
+    });
+    return `${HEADER}${JSON.stringify(config, null, 2)}\n`;
+  }
+);

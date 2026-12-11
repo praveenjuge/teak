@@ -7,10 +7,11 @@
  * - bun.lock layout is Bun-version-specific, so the check refuses to run
  *   under a Bun other than the `packageManager` pin CI uses.
  */
-import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { Data, Effect, FileSystem } from "effect";
+import { runCommand } from "../dev/proc.ts";
+import { runScript, ScriptFailure } from "../lib/runtime.ts";
 
 const ROOT = join(import.meta.dir, "../..");
 // Patches are part of the install: `patchedDependencies` names them.
@@ -24,70 +25,88 @@ export const pinnedBunVersion = (packageJson: string): string | undefined =>
 export const isSnapshotFile = (path: string): boolean =>
   SNAPSHOT_FILE_RE.test(path);
 
-const git = (args: string[]): string => {
-  const result = spawnSync("git", args, {
+export class GitFailed extends Data.TaggedError("GitFailed")<{
+  readonly message: string;
+}> {}
+
+const git = Effect.fnUntraced(function* (args: string[]) {
+  const result = yield* runCommand(["git", ...args], {
     cwd: ROOT,
-    encoding: "utf-8",
-    maxBuffer: 64 * 1024 * 1024,
+    timeoutMs: 60_000,
   });
-  if (result.status !== 0) {
-    throw new Error(`git ${args.join(" ")} failed: ${result.stderr}`);
+  if (result.exitCode !== 0) {
+    return yield* new GitFailed({
+      message: `git ${args.join(" ")} failed: ${result.stderr}`,
+    });
   }
   return result.stdout;
-};
+});
 
-export const writeStagedSnapshot = (dir: string): void => {
-  const files = git(["ls-files", "--cached"])
+/** Writes the staged (index) copy of every install input under `dir`. */
+export const writeStagedSnapshot = Effect.fn("writeStagedSnapshot")(function* (
+  dir: string
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const files = (yield* git(["ls-files", "--cached"]))
     .split("\n")
     .filter(isSnapshotFile);
   for (const file of files) {
-    mkdirSync(join(dir, dirname(file)), { recursive: true });
-    writeFileSync(join(dir, file), git(["show", `:${file}`]));
+    yield* fs.makeDirectory(join(dir, dirname(file)), { recursive: true });
+    yield* fs.writeFileString(
+      join(dir, file),
+      yield* git(["show", `:${file}`])
+    );
   }
-};
+});
 
 export interface FrozenCheckResult {
   ok: boolean;
   output: string;
 }
 
-export const runFrozenCheck = (dir: string): FrozenCheckResult => {
-  const result = spawnSync(process.execPath, FROZEN_CHECK, {
+export const runFrozenCheck = Effect.fn("runFrozenCheck")(function* (
+  dir: string
+) {
+  const result = yield* runCommand([process.execPath, ...FROZEN_CHECK], {
     cwd: dir,
-    encoding: "utf-8",
+    timeoutMs: 300_000,
   });
   return {
-    ok: result.status === 0,
+    ok: result.exitCode === 0,
     output: `${result.stdout}${result.stderr}`.trim(),
-  };
-};
+  } satisfies FrozenCheckResult;
+});
 
-const main = (): number => {
-  const pinned = pinnedBunVersion(git(["show", ":package.json"]));
+/** A scoped temporary copy of the staged install inputs. */
+export const stagedSnapshot = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const dir = yield* fs.makeTempDirectoryScoped({
+    directory: tmpdir(),
+    prefix: "teak-lockfile-",
+  });
+  yield* writeStagedSnapshot(dir);
+  return dir;
+});
+
+const main = Effect.fn("checkLockfile")(function* () {
+  const pinned = pinnedBunVersion(yield* git(["show", ":package.json"]));
   if (pinned && pinned !== Bun.version) {
-    console.error(
-      `bun.lock check needs Bun ${pinned} (package.json packageManager), found ${Bun.version}. ` +
-        "Lockfile layout differs between Bun versions; install the pinned Bun and retry."
-    );
-    return 1;
+    return yield* new ScriptFailure({
+      message:
+        `bun.lock check needs Bun ${pinned} (package.json packageManager), found ${Bun.version}. ` +
+        "Lockfile layout differs between Bun versions; install the pinned Bun and retry.",
+    });
   }
-  const dir = mkdtempSync(join(tmpdir(), "teak-lockfile-"));
-  try {
-    writeStagedSnapshot(dir);
-    const result = runFrozenCheck(dir);
-    if (!result.ok) {
-      console.error(
+  const result = yield* runFrozenCheck(yield* stagedSnapshot);
+  if (!result.ok) {
+    return yield* new ScriptFailure({
+      message:
         `Staged bun.lock is out of sync with the staged package.json files.\n${result.output}\n` +
-          "Run `bun install` at the repo root and stage bun.lock."
-      );
-      return 1;
-    }
-    return 0;
-  } finally {
-    rmSync(dir, { force: true, recursive: true });
+        "Run `bun install` at the repo root and stage bun.lock.",
+    });
   }
-};
+}, Effect.scoped);
 
 if (import.meta.main) {
-  process.exit(main());
+  runScript(main());
 }

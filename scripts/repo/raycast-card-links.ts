@@ -6,6 +6,7 @@
  * Raycast Store as it is.
  */
 import { resolve } from "node:path";
+import { Effect, FileSystem } from "effect";
 import { format } from "prettier";
 
 export const CARD_LINKS_SOURCE_PATH = resolve(
@@ -21,8 +22,14 @@ const HEADER = [
   "",
 ].join("\n");
 
-/** Raycast's `ray lint` checks Prettier's formatting, with its defaults. */
-export const renderTeakCardLinks = async (): Promise<string> =>
-  format(`${HEADER}${await Bun.file(CARD_LINKS_SOURCE_PATH).text()}`, {
-    parser: "typescript",
-  });
+/** Prettier, with its defaults: Raycast's `ray lint` checks them. */
+export const prettier = (source: string) =>
+  Effect.promise(() => format(source, { parser: "typescript" }));
+
+export const renderTeakCardLinks = Effect.fn("renderTeakCardLinks")(
+  function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const source = yield* fs.readFileString(CARD_LINKS_SOURCE_PATH);
+    return yield* prettier(`${HEADER}${source}`);
+  }
+);

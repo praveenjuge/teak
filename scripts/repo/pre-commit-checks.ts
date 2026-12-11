@@ -5,8 +5,12 @@
 // CI runs every workspace's checks on every push, so a break in a dependent
 // shows there. The repo tests (scripts/repo) always run, because they check
 // rules that span the whole repo, such as generated copies.
-import { spawnSync } from "node:child_process";
 import { join } from "node:path";
+import { Console, Effect } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { runCommand } from "../dev/proc.ts";
+import { runScript, ScriptFailure } from "../lib/runtime.ts";
+import { GitFailed } from "./check-lockfile.ts";
 import { workspaceDirectories } from "./workspaces.ts";
 
 const ROOT = join(import.meta.dir, "../..");
@@ -35,37 +39,48 @@ export const stagedWorkspaces = (
   return [...found].sort();
 };
 
-const stagedPaths = (): string[] => {
-  const result = spawnSync(
-    "git",
-    ["diff", "--cached", "--name-only", "--no-renames", "-z"],
-    { cwd: ROOT, encoding: "utf-8" }
+const stagedPaths = Effect.gen(function* () {
+  const result = yield* runCommand(
+    ["git", "diff", "--cached", "--name-only", "--no-renames", "-z"],
+    { cwd: ROOT, timeoutMs: 60_000 }
   );
-  if (result.status !== 0) {
-    throw new Error(`git diff --cached failed: ${result.stderr}`);
+  if (result.exitCode !== 0) {
+    return yield* new GitFailed({
+      message: `git diff --cached failed: ${result.stderr}`,
+    });
   }
   return result.stdout.split("\0").filter(Boolean);
-};
+});
 
-const turbo = (args: string[]) => {
-  const result = spawnSync(
-    "sh",
-    [join(ROOT, "scripts/repo/turbo-affected.sh"), ...args],
-    { cwd: ROOT, stdio: "inherit" }
+/** Runs Turbo through turbo-affected.sh, its output on this terminal. */
+const turbo = Effect.fnUntraced(function* (args: string[]) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const exitCode = yield* spawner.exitCode(
+    ChildProcess.make(
+      "sh",
+      [join(ROOT, "scripts/repo/turbo-affected.sh"), ...args],
+      {
+        cwd: ROOT,
+        stdin: "inherit",
+        stdout: "inherit",
+        stderr: "inherit",
+      }
+    )
   );
-  if (result.status !== 0) {
-    process.exit(result.status ?? 1);
+  if (exitCode !== 0) {
+    // Turbo already said what failed.
+    return yield* new ScriptFailure({ code: exitCode, message: "" });
   }
-};
+});
 
-if (import.meta.main) {
+const main = Effect.fn("preCommitChecks")(function* () {
   const workspaces = stagedWorkspaces(
-    stagedPaths(),
+    yield* stagedPaths,
     workspaceDirectories(ROOT)
   );
   if (workspaces.length > 0) {
-    console.log(`Checking staged workspaces: ${workspaces.join(", ")}`);
-    turbo([
+    yield* Console.log(`Checking staged workspaces: ${workspaces.join(", ")}`);
+    yield* turbo([
       "run",
       "typecheck",
       "lint",
@@ -75,5 +90,9 @@ if (import.meta.main) {
   const tasks = workspaces.includes("scripts")
     ? ["test", "test:repo"]
     : ["test:repo"];
-  turbo(["run", ...tasks, "--filter=@teak/scripts"]);
+  yield* turbo(["run", ...tasks, "--filter=@teak/scripts"]);
+});
+
+if (import.meta.main) {
+  runScript(main());
 }

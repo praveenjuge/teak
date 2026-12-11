@@ -1,8 +1,8 @@
 import { join } from "node:path";
 import { Data, Effect, FileSystem } from "effect";
-import { Jsonc } from "effect/encoding";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { LOCAL_ADMIN_TOKEN } from "../../lib/local-backend.ts";
+import { readJsonc } from "../../repo/files.ts";
 import { runCommand } from "../proc.ts";
 import { coreWorkerOrigin, type StackPorts, stackUrls } from "./config.ts";
 import { StackLog } from "./stackLog.ts";
@@ -75,12 +75,11 @@ export interface DeployedWorker {
 }
 
 /** apps/core-worker/wrangler.jsonc, the deployed Worker's config. */
-export const readDeployedWorker = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const text = yield* fs.readFileString(join(WORKER_DIR, "wrangler.jsonc"));
-  const parsed = yield* Effect.fromResult(Jsonc.parse(text));
-  return parsed as DeployedWorker;
-}).pipe(
+export const readDeployedWorker = readJsonc(
+  join(WORKER_DIR, "wrangler.jsonc")
+).pipe(
+  // Only the fields this file reads are typed; the rest pass through.
+  Effect.map((parsed) => parsed as DeployedWorker),
   Effect.mapError(
     (cause) =>
       new CoreWorkerStartFailed({

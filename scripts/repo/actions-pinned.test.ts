@@ -1,18 +1,29 @@
-import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { describe, expect, layer, test } from "@teak/effect-test";
+import { Effect, FileSystem } from "effect";
+import { ScriptServices } from "../lib/runtime.ts";
+import { readYaml } from "./files.ts";
 
 const ROOT = join(import.meta.dir, "../..");
 
 /** Every workflow and composite action, relative to the repository root. */
-const actionFiles = (): string[] => [
-  ...readdirSync(join(ROOT, ".github/workflows"))
-    .filter((file) => file.endsWith(".yml") || file.endsWith(".yaml"))
-    .map((file) => `.github/workflows/${file}`),
-  ...readdirSync(join(ROOT, ".github/actions")).map(
-    (action) => `.github/actions/${action}/action.yml`
-  ),
-];
+const ACTION_FILES = await Effect.runPromise(
+  FileSystem.FileSystem.pipe(
+    Effect.flatMap((fs) =>
+      fs.glob(
+        [
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml",
+          ".github/actions/*/action.yml",
+        ],
+        { root: ROOT }
+      )
+    ),
+    Effect.provide(ScriptServices)
+  )
+);
+const actionFiles = (): string[] => ACTION_FILES;
 const USES_RE = /uses:\s*([^\s#]+)[^\S\n]*(?:#[^\S\n]*(\S+))?/g;
 const PINNED_RE = /^[^@]+@[0-9a-f]{40}$/;
 const EXACT_VERSION_RE = /^v\d+\.\d+\.\d+$/;
@@ -38,13 +49,18 @@ export const listThirdPartyUses = (): ActionUse[] => {
   return uses;
 };
 
-describe("workflows and actions", () => {
-  test.each(actionFiles())("%s parses as YAML", (file) => {
-    expect(() =>
-      Bun.YAML.parse(readFileSync(join(ROOT, file), "utf-8"))
-    ).not.toThrow();
-  });
+layer(ScriptServices, { excludeTestServices: true })(
+  "workflow and action YAML",
+  (it) => {
+    for (const file of actionFiles()) {
+      it.effect(`${file} parses as YAML`, () =>
+        Effect.asVoid(readYaml(join(ROOT, file)))
+      );
+    }
+  }
+);
 
+describe("workflows and actions", () => {
   test("every local action a workflow uses exists", () => {
     for (const file of actionFiles()) {
       const content = readFileSync(join(ROOT, file), "utf-8");

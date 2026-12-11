@@ -19,7 +19,10 @@ import { BunCrypto, BunRuntime, BunServices } from "@effect/platform-bun";
 import { Console, Data, Effect, Layer, Runtime } from "effect";
 import { FetchHttpClient } from "effect/http";
 
-/** A failure the script has already explained: `message` is all it prints. */
+/**
+ * A failure the script has already explained: `message` is all it prints
+ * (nothing when empty, for a child process that printed its own).
+ */
 export class ScriptFailure extends Data.TaggedError("ScriptFailure")<{
   readonly message: string;
   /** The exit code; 1 unless given. */
@@ -61,7 +64,9 @@ export const asScript = <E, R>(
       (error): error is Extract<E, ScriptFailure> =>
         error instanceof ScriptFailure,
       (failure) =>
-        Console.error(failure.message).pipe(Effect.as(failure.code ?? 1))
+        (failure.message ? Console.error(failure.message) : Effect.void).pipe(
+          Effect.as(failure.code ?? 1)
+        )
     ),
     Effect.flatMap((code) =>
       typeof code === "number" && code !== 0

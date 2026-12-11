@@ -1,5 +1,8 @@
-import { expect, test } from "bun:test";
 import { dirname, join, relative } from "node:path";
+import { expect, layer, test } from "@teak/effect-test";
+import { Effect, FileSystem, Glob, Schema } from "effect";
+import { ScriptServices } from "../lib/runtime.ts";
+import { decodedWith, readJsonc } from "./files.ts";
 
 const ROOT = join(import.meta.dir, "../..");
 
@@ -31,72 +34,115 @@ test("Turbo can tell which tasks a change affects", () => {
 
 const SCRIPTS = join(ROOT, "scripts");
 const APP_IMPORT = /(?:from |import\()"((?:\.\.\/)+apps\/[^"]+)"/g;
-
-const readJsonc = async (file: string) =>
-  Bun.JSONC.parse(await Bun.file(file).text()) as Record<string, unknown>;
-
-// The scripts typecheck reads other apps' source, which are not workspace
-// dependencies, so a change there only reruns it if its inputs name that source.
-test("the scripts typecheck reruns when an app file it imports changes", async () => {
-  const tsconfig = (await readJsonc(join(SCRIPTS, "tsconfig.json"))) as {
-    exclude: string[];
-  };
-  const turbo = (await readJsonc(join(SCRIPTS, "turbo.json"))) as {
-    tasks: { typecheck: { inputs: string[] } };
-  };
-  const inputs = turbo.tasks.typecheck.inputs
-    .filter((input) => input.startsWith("$TURBO_ROOT$/"))
-    .map((input) => new Bun.Glob(input.slice("$TURBO_ROOT$/".length)));
-  const excluded = new Set(tsconfig.exclude);
-  const uncovered: string[] = [];
-  for await (const file of new Bun.Glob("**/*.ts").scan(SCRIPTS)) {
-    if (file.includes("node_modules/") || excluded.has(file)) {
-      continue;
-    }
-    const source = await Bun.file(join(SCRIPTS, file)).text();
-    for (const [, specifier] of source.matchAll(APP_IMPORT)) {
-      const target = relative(ROOT, join(SCRIPTS, dirname(file), specifier));
-      const candidates = [target, `${target}.ts`, `${target}.tsx`];
-      if (!inputs.some((glob) => candidates.some((c) => glob.match(c)))) {
-        uncovered.push(`${file} → ${target}`);
-      }
-    }
-  }
-  expect(uncovered).toEqual([]);
-});
-
 const OUTSIDE_IMPORT =
   /(?:from |import\()"((?:\.\.\/)+(?:apps|packages)\/[^"]+)"/g;
 
-// The scripts unit tests (everything but repo/, which test:repo runs with the
-// whole repo as input) list the files outside scripts/ they read as inputs, so
-// a commit elsewhere replays them from the cache. An import of another
-// workspace's source that the inputs miss would replay a stale pass.
-test("the scripts unit tests rerun when a file they import changes", async () => {
-  const turbo = (await readJsonc(join(SCRIPTS, "turbo.json"))) as {
-    tasks: { test: { inputs: string[] } };
-  };
-  const inputs = turbo.tasks.test.inputs
+const TaskInputs = Schema.Struct({ inputs: Schema.Array(Schema.String) });
+const ScriptsTurbo = Schema.Struct({
+  tasks: Schema.Struct({ test: TaskInputs, typecheck: TaskInputs }),
+});
+const ScriptsTsconfig = Schema.Struct({
+  exclude: Schema.Array(Schema.String),
+});
+
+/** The repo-relative globs among a task's inputs. */
+const rootGlobs = (inputs: readonly string[]) =>
+  inputs
     .filter((input) => input.startsWith("$TURBO_ROOT$/"))
-    .map((input) => new Bun.Glob(input.slice("$TURBO_ROOT$/".length)));
+    .map((input) => Glob.make(input.slice("$TURBO_ROOT$/".length)));
+
+/**
+ * The `../apps` or `../packages` imports in scripts/ files (`files`, relative
+ * to scripts/) that no input glob covers, as `file → target`.
+ */
+const uncoveredImports = Effect.fnUntraced(function* (
+  files: readonly string[],
+  globs: readonly Glob.Glob[],
+  pattern: RegExp,
+  options: { skipTypeImports: boolean }
+) {
+  const fs = yield* FileSystem.FileSystem;
   const uncovered: string[] = [];
-  for await (const file of new Bun.Glob("**/*.ts").scan(SCRIPTS)) {
-    if (file.includes("node_modules/") || file.startsWith("repo/")) {
-      continue;
-    }
-    const source = await Bun.file(join(SCRIPTS, file)).text();
+  for (const file of files) {
+    const source = yield* fs.readFileString(join(SCRIPTS, file));
     for (const line of source.split("\n")) {
-      if (line.trimStart().startsWith("import type")) {
+      if (
+        options.skipTypeImports &&
+        line.trimStart().startsWith("import type")
+      ) {
         continue;
       }
-      for (const [, specifier] of line.matchAll(OUTSIDE_IMPORT)) {
+      for (const [, specifier] of line.matchAll(pattern)) {
         const target = relative(ROOT, join(SCRIPTS, dirname(file), specifier));
         const candidates = [target, `${target}.ts`, `${target}.tsx`];
-        if (!inputs.some((glob) => candidates.some((c) => glob.match(c)))) {
+        if (
+          !globs.some((glob) => candidates.some((c) => Glob.match(glob, c)))
+        ) {
           uncovered.push(`${file} → ${target}`);
         }
       }
     }
   }
-  expect(uncovered).toEqual([]);
+  return uncovered;
+});
+
+const scriptFiles = FileSystem.FileSystem.pipe(
+  Effect.flatMap((fs) =>
+    fs.glob(["**/*.ts", "!**/node_modules/**"], { root: SCRIPTS })
+  )
+);
+
+layer(ScriptServices, { excludeTestServices: true })((it) => {
+  // The scripts typecheck reads other apps' source, which are not workspace
+  // dependencies, so a change there only reruns it if its inputs name that
+  // source.
+  it.effect(
+    "the scripts typecheck reruns when an app file it imports changes",
+    () =>
+      Effect.gen(function* () {
+        const tsconfig = yield* decodedWith(ScriptsTsconfig)(readJsonc)(
+          join(SCRIPTS, "tsconfig.json")
+        );
+        const turbo = yield* decodedWith(ScriptsTurbo)(readJsonc)(
+          join(SCRIPTS, "turbo.json")
+        );
+        const excluded = new Set(tsconfig.exclude);
+        const files = (yield* scriptFiles).filter(
+          (file) => !excluded.has(file)
+        );
+        expect(
+          yield* uncoveredImports(
+            files,
+            rootGlobs(turbo.tasks.typecheck.inputs),
+            APP_IMPORT,
+            { skipTypeImports: false }
+          )
+        ).toEqual([]);
+      })
+  );
+
+  // The scripts unit tests (everything but repo/, which test:repo runs with
+  // the whole repo as input) list the files outside scripts/ they read as
+  // inputs, so a commit elsewhere replays them from the cache. An import of
+  // another workspace's source that the inputs miss would replay a stale pass.
+  it.effect(
+    "the scripts unit tests rerun when a file they import changes",
+    () =>
+      Effect.gen(function* () {
+        const turbo = yield* decodedWith(ScriptsTurbo)(readJsonc)(
+          join(SCRIPTS, "turbo.json")
+        );
+        const files = (yield* scriptFiles).filter(
+          (file) => !file.startsWith("repo/")
+        );
+        expect(
+          yield* uncoveredImports(
+            files,
+            rootGlobs(turbo.tasks.test.inputs),
+            OUTSIDE_IMPORT,
+            { skipTypeImports: true }
+          )
+        ).toEqual([]);
+      })
+  );
 });

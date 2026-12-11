@@ -1,8 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { Result, Schema } from "effect";
+import { Yaml } from "effect/encoding";
 
 const ROOT = join(import.meta.dir, "../..");
+
+/** What Agent Skills tools need from a SKILL.md's frontmatter. */
+const Frontmatter = Schema.Struct({
+  description: Schema.String,
+  name: Schema.String,
+});
+const isFrontmatter = Schema.is(Frontmatter);
 
 const git = (...args: string[]) =>
   Bun.spawnSync(["git", ...args], { cwd: ROOT, stderr: "ignore" });
@@ -66,19 +75,11 @@ describe("agent skills", () => {
     const broken = [...committed].flatMap((name) => {
       const text = readFileSync(join(skillsDir, name, "SKILL.md"), "utf-8");
       const block = text.match(/^---\n([\s\S]*?)\n---/)?.[1];
-      try {
-        const data = block === undefined ? undefined : Bun.YAML.parse(block);
-        const valid =
-          typeof data === "object" &&
-          data !== null &&
-          "name" in data &&
-          data.name === name &&
-          "description" in data &&
-          typeof data.description === "string";
-        return valid ? [] : [name];
-      } catch {
-        return [name];
-      }
+      const data =
+        block === undefined
+          ? undefined
+          : Result.getOrUndefined(Yaml.parse(block));
+      return isFrontmatter(data) && data.name === name ? [] : [name];
     });
     expect(broken).toEqual([]);
   });
