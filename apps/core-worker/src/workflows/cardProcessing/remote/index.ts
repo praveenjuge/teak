@@ -1,11 +1,12 @@
 import type { RemoteLookupInput } from "@teak/shared/linkCategory/remoteDetails";
+import { Cause, Effect } from "effect";
 import { errorMessage } from "../../../errors";
 import { readAppleMusicDetails } from "./appleMusic";
-import { fetchArxivDetails } from "./arxiv";
+import { arxivDetails } from "./arxiv";
 import type { RemoteDetails, RemoteFetchDeps, RemoteSource } from "./common";
-import { fetchOpenLibraryDetails, findIsbn } from "./openLibrary";
-import { fetchSpotifyDetails } from "./spotify";
-import { fetchWikipediaDetails } from "./wikipedia";
+import { findIsbn, openLibraryDetails } from "./openLibrary";
+import { spotifyDetails } from "./spotify";
+import { wikipediaDetails } from "./wikipedia";
 
 export type { RemoteLookupInput } from "@teak/shared/linkCategory/remoteDetails";
 export type { RemoteDetails, RemoteFetchDeps, RemoteSource } from "./common";
@@ -34,35 +35,44 @@ export const remoteSourceFor = (
   return input.category === "book" && findIsbn(input) ? "open_library" : null;
 };
 
-export const fetchRemoteDetails = async (
+/** The details a link's own site gives; null when it has none or failed. */
+export const remoteDetails = (
   input: RemoteLookupInput,
   deps: RemoteFetchDeps
-): Promise<RemoteDetails | null> => {
-  try {
+): Effect.Effect<RemoteDetails | null> =>
+  Effect.suspend((): Effect.Effect<RemoteDetails | null> => {
     switch (remoteSourceFor(input)) {
       case "wikipedia":
-        return await fetchWikipediaDetails(input.sourceUrl, deps);
+        return wikipediaDetails(input.sourceUrl, deps);
       case "arxiv":
-        return await fetchArxivDetails(input.sourceUrl, deps);
+        return arxivDetails(input.sourceUrl, deps);
       case "spotify":
-        return await fetchSpotifyDetails(input.sourceUrl, input.rawMap, deps);
+        return spotifyDetails(input.sourceUrl, input.rawMap, deps);
       case "apple_music":
-        return readAppleMusicDetails(
-          input.sourceUrl,
-          input.rawMap,
-          input.entities
+        return Effect.sync(() =>
+          readAppleMusicDetails(input.sourceUrl, input.rawMap, input.entities)
         );
       case "open_library": {
         const isbn = findIsbn(input);
-        return isbn ? await fetchOpenLibraryDetails(isbn, deps) : null;
+        return isbn ? openLibraryDetails(isbn, deps) : Effect.succeed(null);
       }
       default:
-        return null;
+        return Effect.succeed(null);
     }
-  } catch (error) {
-    console.warn("[categorization] Site details unavailable", {
-      message: errorMessage(error),
-    });
-    return null;
-  }
-};
+  }).pipe(
+    // A bug in a reader must not fail the card: log it and go without.
+    Effect.catchCause((cause) =>
+      Effect.sync(() => {
+        console.warn("[categorization] Site details unavailable", {
+          message: errorMessage(Cause.squash(cause)),
+        });
+        return null;
+      })
+    )
+  );
+
+export const fetchRemoteDetails = (
+  input: RemoteLookupInput,
+  deps: RemoteFetchDeps
+): Promise<RemoteDetails | null> =>
+  Effect.runPromise(remoteDetails(input, deps));

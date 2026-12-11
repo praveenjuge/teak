@@ -1,4 +1,11 @@
-import { fetchRemoteText, type RemoteFetchDeps } from "../remote/common";
+import { Data, Effect } from "effect";
+import {
+  logRemoteFailure,
+  type RemoteFetchDeps,
+  type RemoteFetchError,
+  remoteFailureStatus,
+  remoteText,
+} from "../remote/common";
 import { webVttToTranscript } from "./parse";
 import type { CaptionMissReason, CaptionOutcome } from "./types";
 
@@ -145,53 +152,73 @@ const languageRank = (track: VimeoTextTrack): number => {
   return track.default ? 1 : 2;
 };
 
-export const fetchVimeoCaptions = async (
+/** Why a video has no captions here; ends the lookup with that reason. */
+class CaptionMiss extends Data.TaggedError("CaptionMiss")<{
+  reason: CaptionMissReason;
+}> {}
+
+/** A failed fetch as a miss: the site's status says which, when it answered. */
+const missFor =
+  (reasonOf: (status: number) => CaptionMissReason) =>
+  (error: RemoteFetchError) =>
+    logRemoteFailure(error).pipe(
+      Effect.andThen(
+        Effect.fail(
+          new CaptionMiss({ reason: reasonOf(remoteFailureStatus(error)) })
+        )
+      )
+    );
+
+const parsed = <A>(parse: () => A) =>
+  Effect.try({
+    try: parse,
+    catch: () => new CaptionMiss({ reason: "parse_error" }),
+  });
+
+export const vimeoCaptions = (
   ref: VimeoVideoRef,
   deps: RemoteFetchDeps
-): Promise<CaptionOutcome> => {
-  const config = await fetchRemoteText(vimeoConfigUrl(ref), deps, {
-    accept: "application/json",
-    headers: { referer: `https://vimeo.com/${ref.id}` },
-    maxBytes: CONFIG_MAX_BYTES,
-  });
-  if (config.text === null) {
-    return { reason: missReason(config.status) };
-  }
-  let tracks: VimeoTextTrack[];
-  try {
-    const parsed = JSON.parse(config.text) as {
-      request?: { text_tracks?: unknown };
-    };
-    const list = parsed.request?.text_tracks;
-    tracks = Array.isArray(list) ? (list as VimeoTextTrack[]) : [];
-  } catch {
-    return { reason: "parse_error" };
-  }
-  const track = chooseVimeoTrack(tracks);
-  const trackUrl = vimeoTrackUrl(track?.url);
-  if (!(track && trackUrl)) {
-    return { reason: "no_captions" };
-  }
-  const vtt = await fetchRemoteText(trackUrl, deps, {
-    accept: "text/vtt",
-    maxBytes: VTT_MAX_BYTES,
-  });
-  if (vtt.text === null) {
-    return { reason: blocked(vtt.status) ? "blocked" : "unreachable" };
-  }
-  let text: string;
-  try {
-    text = webVttToTranscript(vtt.text);
-  } catch {
-    return { reason: "parse_error" };
-  }
-  return text
-    ? {
-        captions: {
-          auto: isAuto(track),
-          language: track.lang ?? "und",
-          text,
-        },
-      }
-    : { reason: "no_captions" };
-};
+): Effect.Effect<CaptionOutcome> =>
+  Effect.gen(function* () {
+    const config = yield* remoteText(vimeoConfigUrl(ref), deps, {
+      accept: "application/json",
+      headers: { referer: `https://vimeo.com/${ref.id}` },
+      maxBytes: CONFIG_MAX_BYTES,
+    }).pipe(Effect.catch(missFor(missReason)));
+    const tracks = yield* parsed(() => {
+      const list = (
+        JSON.parse(config.text) as { request?: { text_tracks?: unknown } }
+      ).request?.text_tracks;
+      return Array.isArray(list) ? (list as VimeoTextTrack[]) : [];
+    });
+    const track = chooseVimeoTrack(tracks);
+    const trackUrl = vimeoTrackUrl(track?.url);
+    if (!(track && trackUrl)) {
+      return { reason: "no_captions" } as const;
+    }
+    const vtt = yield* remoteText(trackUrl, deps, {
+      accept: "text/vtt",
+      maxBytes: VTT_MAX_BYTES,
+    }).pipe(
+      Effect.catch(
+        missFor((status) => (blocked(status) ? "blocked" : "unreachable"))
+      )
+    );
+    const text = yield* parsed(() => webVttToTranscript(vtt.text));
+    return text
+      ? {
+          captions: {
+            auto: isAuto(track),
+            language: track.lang ?? "und",
+            text,
+          },
+        }
+      : ({ reason: "no_captions" } as const);
+  }).pipe(
+    Effect.catchTag("CaptionMiss", ({ reason }) => Effect.succeed({ reason }))
+  );
+
+export const fetchVimeoCaptions = (
+  ref: VimeoVideoRef,
+  deps: RemoteFetchDeps
+): Promise<CaptionOutcome> => Effect.runPromise(vimeoCaptions(ref, deps));

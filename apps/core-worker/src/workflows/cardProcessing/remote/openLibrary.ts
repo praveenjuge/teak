@@ -2,14 +2,16 @@ import {
   getRawAttribute,
   type RawSelectorMap,
 } from "@teak/shared/linkCategory/providers/common";
+import { Effect } from "effect";
 import {
   buildFacts,
   factValue,
-  fetchRemoteJson,
   formatAuthors,
   jsonLdNodes,
+  orRemoteFallback,
   type RemoteDetails,
   type RemoteFetchDeps,
+  remoteJson,
 } from "./common";
 
 const ISBN_SEPARATORS_REGEX = /[\s-]/g;
@@ -106,62 +108,81 @@ export const findIsbn = ({
   }
 };
 
-const authorNames = async (
+const authorNames = (
   edition: OpenLibraryEdition,
   deps: RemoteFetchDeps
-): Promise<string | undefined> => {
-  const keys = (edition.authors ?? [])
-    .map((author) => author?.key)
-    .filter((key): key is string => !!key && AUTHOR_KEY_REGEX.test(key));
-  const authors = await Promise.all(
-    keys
-      .slice(0, MAX_AUTHOR_LOOKUPS)
-      .map((key) =>
-        fetchRemoteJson<{ name?: unknown }>(
-          `https://openlibrary.org${key}.json`,
-          deps
-        )
-      )
-  );
-  const names = authors
-    .map(({ data }) => data?.name)
-    .filter((name): name is string => typeof name === "string");
-  const listed = formatAuthors(names);
-  return listed && keys.length > names.length ? `${listed} et al.` : listed;
-};
+): Effect.Effect<string | undefined> =>
+  Effect.gen(function* () {
+    const keys = (edition.authors ?? [])
+      .map((author) => author?.key)
+      .filter((key): key is string => !!key && AUTHOR_KEY_REGEX.test(key));
+    // A missing author leaves a gap ("et al."), not a failed lookup.
+    const authors = yield* Effect.all(
+      keys
+        .slice(0, MAX_AUTHOR_LOOKUPS)
+        .map((key) =>
+          remoteJson<{ name?: unknown }>(
+            `https://openlibrary.org${key}.json`,
+            deps
+          ).pipe(orRemoteFallback({ data: null }))
+        ),
+      { concurrency: "unbounded" }
+    );
+    const names = authors
+      .map(({ data }) => data?.name)
+      .filter((name): name is string => typeof name === "string");
+    const listed = formatAuthors(names);
+    return listed && keys.length > names.length ? `${listed} et al.` : listed;
+  });
 
-export const fetchOpenLibraryDetails = async (
+export const openLibraryDetails = (
   isbn: string,
   deps: RemoteFetchDeps
-): Promise<RemoteDetails | null> => {
-  const { data: edition } = await fetchRemoteJson<OpenLibraryEdition>(
-    `https://openlibrary.org/isbn/${isbn}.json`,
-    deps
-  );
-  if (!edition || typeof edition !== "object") {
-    return null;
-  }
-  const authors = await authorNames(edition, deps);
-  const pages = edition.number_of_pages;
-  const details: RemoteDetails = {
-    source: "open_library",
-    facts: buildFacts([
-      ["Authors", factValue(authors)],
-      [
-        "Pages",
-        Number.isSafeInteger(pages) && (pages as number) > 0
-          ? String(pages)
-          : undefined,
-      ],
-      ["Publisher", factValue(edition.publishers?.[0])],
-      ["Published", factValue(edition.publish_date)],
-      ["ISBN", normalizeIsbn(edition.isbn_13?.[0]) ?? isbn],
-    ]),
-  };
-  if (
-    edition.covers?.some((cover) => Number.isSafeInteger(cover) && cover > 0)
-  ) {
-    details.imageUrl = `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`;
-  }
-  return details;
-};
+): Effect.Effect<RemoteDetails | null> =>
+  Effect.gen(function* () {
+    const { data: edition } = yield* remoteJson<OpenLibraryEdition>(
+      `https://openlibrary.org/isbn/${isbn}.json`,
+      deps
+    );
+    if (!edition || typeof edition !== "object") {
+      return null;
+    }
+    return yield* editionDetails(isbn, edition, deps);
+  }).pipe(orRemoteFallback(null));
+
+export const fetchOpenLibraryDetails = (
+  isbn: string,
+  deps: RemoteFetchDeps
+): Promise<RemoteDetails | null> =>
+  Effect.runPromise(openLibraryDetails(isbn, deps));
+
+const editionDetails = (
+  isbn: string,
+  edition: OpenLibraryEdition,
+  deps: RemoteFetchDeps
+): Effect.Effect<RemoteDetails> =>
+  Effect.gen(function* () {
+    const authors = yield* authorNames(edition, deps);
+    const pages = edition.number_of_pages;
+    const details: RemoteDetails = {
+      source: "open_library",
+      facts: buildFacts([
+        ["Authors", factValue(authors)],
+        [
+          "Pages",
+          Number.isSafeInteger(pages) && (pages as number) > 0
+            ? String(pages)
+            : undefined,
+        ],
+        ["Publisher", factValue(edition.publishers?.[0])],
+        ["Published", factValue(edition.publish_date)],
+        ["ISBN", normalizeIsbn(edition.isbn_13?.[0]) ?? isbn],
+      ]),
+    };
+    if (
+      edition.covers?.some((cover) => Number.isSafeInteger(cover) && cover > 0)
+    ) {
+      details.imageUrl = `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`;
+    }
+    return details;
+  });

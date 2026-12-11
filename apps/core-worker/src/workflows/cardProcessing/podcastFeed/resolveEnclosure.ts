@@ -2,11 +2,13 @@ import {
   getRawAttribute,
   type RawSelectorMap,
 } from "@teak/shared/linkCategory/providers/common";
+import { Cause, Effect } from "effect";
 import { errorMessage } from "../../../errors";
 import {
-  fetchRemoteText,
   jsonLdNodes,
+  orRemoteFallback,
   type RemoteFetchDeps,
+  remoteText,
 } from "../remote/common";
 import { type FeedItem, parseFeed } from "./feed";
 
@@ -244,51 +246,46 @@ export const matchFeedItem = (
   };
 };
 
-const lookUpApple = async (
+const lookUpApple = (
   sourceUrl: string,
   deps: RemoteFetchDeps
-): Promise<Enclosure | null> => {
-  const ids = parseApplePodcastUrl(sourceUrl);
-  if (!ids) {
-    return null;
-  }
-  const { text } = await fetchRemoteText(itunesLookupUrl(ids.showId), deps, {
-    accept: "application/json",
-    maxBytes: PODCAST_LOOKUP_MAX_BYTES,
-  });
-  if (text === null) {
-    return null;
-  }
-  try {
-    return findItunesEpisode(JSON.parse(text), ids.episodeId);
-  } catch {
-    return null;
-  }
-};
+): Effect.Effect<Enclosure | null> =>
+  Effect.gen(function* () {
+    const ids = parseApplePodcastUrl(sourceUrl);
+    if (!ids) {
+      return null;
+    }
+    const { text } = yield* remoteText(itunesLookupUrl(ids.showId), deps, {
+      accept: "application/json",
+      maxBytes: PODCAST_LOOKUP_MAX_BYTES,
+    });
+    return yield* Effect.try(() =>
+      findItunesEpisode(JSON.parse(text), ids.episodeId)
+    ).pipe(Effect.orElseSucceed(() => null));
+  }).pipe(orRemoteFallback(null));
 
-const lookUpFeed = async (
+const lookUpFeed = (
   input: EnclosureLookupInput,
   deps: RemoteFetchDeps
-): Promise<Enclosure | null> => {
-  const feedUrl = findFeedUrl(input.rawMap, input.sourceUrl);
-  if (!feedUrl) {
-    return null;
-  }
-  const { text } = await fetchRemoteText(feedUrl, deps, {
-    accept: FEED_ACCEPT,
-    maxBytes: PODCAST_LOOKUP_MAX_BYTES,
-  });
-  if (text === null) {
-    return null;
-  }
-  return matchFeedItem(parseFeed(text), input);
-};
+): Effect.Effect<Enclosure | null> =>
+  Effect.gen(function* () {
+    const feedUrl = findFeedUrl(input.rawMap, input.sourceUrl);
+    if (!feedUrl) {
+      return null;
+    }
+    const { text } = yield* remoteText(feedUrl, deps, {
+      accept: FEED_ACCEPT,
+      maxBytes: PODCAST_LOOKUP_MAX_BYTES,
+    });
+    return matchFeedItem(parseFeed(text), input);
+  }).pipe(orRemoteFallback(null));
 
-export const resolveEnclosure = async (
+/** The first place that has the episode's audio, or null; never fails. */
+export const enclosureFor = (
   input: EnclosureLookupInput,
   deps: RemoteFetchDeps
-): Promise<Enclosure | null> => {
-  try {
+): Effect.Effect<Enclosure | null> =>
+  Effect.gen(function* () {
     const host = hostOf(input.sourceUrl);
     if (!host || SPOTIFY_HOSTS.has(host)) {
       return null;
@@ -296,13 +293,21 @@ export const resolveEnclosure = async (
     return (
       findPageAudio(input.rawMap) ??
       findJsonLdAudio(input.entities) ??
-      (await lookUpApple(input.sourceUrl, deps)) ??
-      (await lookUpFeed(input, deps))
+      (yield* lookUpApple(input.sourceUrl, deps)) ??
+      (yield* lookUpFeed(input, deps))
     );
-  } catch (error) {
-    console.warn("[podcast] Audio lookup failed", {
-      message: errorMessage(error),
-    });
-    return null;
-  }
-};
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.sync(() => {
+        console.warn("[podcast] Audio lookup failed", {
+          message: errorMessage(Cause.squash(cause)),
+        });
+        return null;
+      })
+    )
+  );
+
+export const resolveEnclosure = (
+  input: EnclosureLookupInput,
+  deps: RemoteFetchDeps
+): Promise<Enclosure | null> => Effect.runPromise(enclosureFor(input, deps));

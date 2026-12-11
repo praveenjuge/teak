@@ -1,3 +1,4 @@
+import { Data, Effect } from "effect";
 import { errorMessage } from "../errors";
 import { OpFailure } from "../opFailure";
 import type { FilesAiGenerationFacts } from "../protocol";
@@ -95,49 +96,115 @@ export interface WorkersAiEnv extends AiGatewayEnv {
   AI?: WorkersAiBinding;
 }
 
+/** Workers AI, or the account, is too busy for the call right now. */
+export class WorkersAiBusy extends Data.TaggedError("WorkersAiBusy")<{
+  cause: unknown;
+}> {}
+
+/** Workers AI itself failed the call (see `isProviderFailure`). */
+export class WorkersAiBroken extends Data.TaggedError("WorkersAiBroken")<{
+  cause: unknown;
+}> {}
+
+/** Workers AI refused the call for any other reason, such as bad input. */
+export class WorkersAiRejected extends Data.TaggedError("WorkersAiRejected")<{
+  cause: unknown;
+}> {}
+
+/** The Worker has no AI binding. */
+export class WorkersAiMissing extends Data.TaggedError("WorkersAiMissing") {}
+
+export type WorkersAiError =
+  | WorkersAiBroken
+  | WorkersAiBusy
+  | WorkersAiMissing
+  | WorkersAiRejected;
+
+export interface WorkersAiCall {
+  aiFacts?: FilesAiGenerationFacts;
+  capacityRetries?: number;
+  functionId: string;
+  input: Record<string, unknown>;
+  model: string;
+}
+
+const classify = (cause: unknown): WorkersAiError => {
+  if (isCapacityError(cause)) {
+    return new WorkersAiBusy({ cause });
+  }
+  return isProviderFailure(cause)
+    ? new WorkersAiBroken({ cause })
+    : new WorkersAiRejected({ cause });
+};
+
 /**
- * Every Workers AI call an op makes, sent through the AI Gateway when one
- * is set, which counts its tokens and cost and tries a failed call again
- * with backoff (`aiRunOptions`). A call still at capacity, or one Workers AI failed itself
- * (`isProviderFailure`), throws the `ai_capacity` op failure (AI_CAPACITY),
- * carrying `aiFacts` when the caller has them; any other error comes back as
- * Workers AI threw it.
+ * One Workers AI call through the AI Gateway when one is set, which counts
+ * its tokens and cost and tries a failed call again with backoff
+ * (`aiRunOptions`, `capacityRetries` more tries), failing with why it failed.
+ */
+export const workersAi = (
+  env: WorkersAiEnv,
+  call: WorkersAiCall
+): Effect.Effect<unknown, WorkersAiError> => {
+  const ai = env.AI;
+  if (!ai) {
+    return Effect.fail(new WorkersAiMissing());
+  }
+  // Read now, in the caller's context, not later on the Effect's fiber.
+  const usage = currentAiUsageContext();
+  const options = aiRunOptions(
+    env,
+    call.capacityRetries ?? WORKERS_AI_CAPACITY_RETRIES,
+    {
+      functionId: call.functionId,
+      ...(usage?.userId ? { userId: usage.userId } : {}),
+      ...(usage?.cardId ? { cardId: usage.cardId } : {}),
+    }
+  );
+  return Effect.tryPromise({
+    // Like `await ai.run()`: a binding that answers without a Promise counts.
+    try: () =>
+      Promise.resolve().then(() => ai.run(call.model, call.input, options)),
+    catch: classify,
+  });
+};
+
+/**
+ * The thrown form of a `workersAi` failure that op code answers with. Busy or
+ * broken is the `ai_capacity` op failure (AI_CAPACITY), carrying `aiFacts`
+ * when the caller has them, so the caller's step backs off and then defers
+ * instead of losing the card; any other error comes back as Workers AI threw
+ * it.
+ */
+export const workersAiThrown = (
+  error: WorkersAiError,
+  aiFacts?: FilesAiGenerationFacts
+): unknown => {
+  switch (error._tag) {
+    case "WorkersAiBusy":
+    case "WorkersAiBroken":
+      return aiCapacityFailure(aiFacts);
+    case "WorkersAiMissing":
+      return new Error("workers_ai_not_configured");
+    default:
+      return error.cause;
+  }
+};
+
+/**
+ * Every Workers AI call an op makes, as a Promise: `workersAi`, with its
+ * failure thrown as `workersAiThrown` says.
  *
  * `capacityRetries: 0` leaves the waiting to the caller: card metadata's
  * workflow step backs off for half a minute and more on AI_CAPACITY, and
  * embeddings answer the backend inside its timeout.
  */
-export const runWorkersAi = async (
+export const runWorkersAi = (
   env: WorkersAiEnv,
-  call: {
-    aiFacts?: FilesAiGenerationFacts;
-    capacityRetries?: number;
-    functionId: string;
-    input: Record<string, unknown>;
-    model: string;
-  }
-): Promise<unknown> => {
-  const retries = call.capacityRetries ?? WORKERS_AI_CAPACITY_RETRIES;
-  const ai = env.AI;
-  if (!ai) {
-    throw new Error("workers_ai_not_configured");
-  }
-  try {
-    const usage = currentAiUsageContext();
-    return await ai.run(
-      call.model,
-      call.input,
-      aiRunOptions(env, retries, {
-        functionId: call.functionId,
-        ...(usage?.userId ? { userId: usage.userId } : {}),
-        ...(usage?.cardId ? { cardId: usage.cardId } : {}),
-      })
-    );
-  } catch (error) {
-    // A provider failure answers AI_CAPACITY too, so the caller's step
-    // backs off and then defers instead of losing the card.
-    throw isCapacityError(error) || isProviderFailure(error)
-      ? aiCapacityFailure(call.aiFacts)
-      : error;
-  }
-};
+  call: WorkersAiCall
+): Promise<unknown> =>
+  Effect.runPromise(
+    workersAi(env, call).pipe(
+      Effect.mapError((error) => workersAiThrown(error, call.aiFacts))
+    )
+  );

@@ -1,13 +1,15 @@
 import { formatDate } from "@teak/shared/linkCategory/providers/common";
 import { arxivPdfUrl, parseArxivId } from "@teak/shared/utils/arxiv";
+import { Effect } from "effect";
 import { Parser } from "htmlparser2";
 import {
   buildFacts,
   factValue,
-  fetchRemoteText,
   formatAuthors,
+  orRemoteFallback,
   type RemoteDetails,
   type RemoteFetchDeps,
+  remoteText,
   summaryText,
 } from "./common";
 
@@ -130,28 +132,37 @@ export const readArxivEntry = (
   return details;
 };
 
-export const fetchArxivDetails = async (
+export const arxivDetails = (
   sourceUrl: string,
   deps: RemoteFetchDeps
-): Promise<RemoteDetails | null> => {
-  const id = parseArxivId(sourceUrl);
-  if (!id) {
-    return null;
-  }
-  if (deps.takeArxivSlot && !(await deps.takeArxivSlot())) {
-    return null;
-  }
-  const { text } = await fetchRemoteText(arxivApiUrl(id), deps, {
-    accept: "application/atom+xml",
-    maxBytes: ARXIV_MAX_BYTES,
-  });
-  if (!text) {
-    return null;
-  }
-  try {
-    const entry = parseArxivAtom(text);
-    return entry ? readArxivEntry(id, entry) : null;
-  } catch {
-    return null;
-  }
-};
+): Effect.Effect<RemoteDetails | null> =>
+  Effect.gen(function* () {
+    const id = parseArxivId(sourceUrl);
+    if (!id) {
+      return null;
+    }
+    const { takeArxivSlot } = deps;
+    if (
+      takeArxivSlot &&
+      !(yield* Effect.promise(async () => await takeArxivSlot()))
+    ) {
+      return null;
+    }
+    const { text } = yield* remoteText(arxivApiUrl(id), deps, {
+      accept: "application/atom+xml",
+      maxBytes: ARXIV_MAX_BYTES,
+    });
+    if (!text) {
+      return null;
+    }
+    return yield* Effect.try(() => {
+      const entry = parseArxivAtom(text);
+      return entry ? readArxivEntry(id, entry) : null;
+    }).pipe(Effect.orElseSucceed(() => null));
+  }).pipe(orRemoteFallback(null));
+
+export const fetchArxivDetails = (
+  sourceUrl: string,
+  deps: RemoteFetchDeps
+): Promise<RemoteDetails | null> =>
+  Effect.runPromise(arxivDetails(sourceUrl, deps));

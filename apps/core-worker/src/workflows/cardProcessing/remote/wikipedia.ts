@@ -1,11 +1,13 @@
 import { formatDate } from "@teak/shared/linkCategory/providers/common";
+import { Effect } from "effect";
 import {
   buildFacts,
   factValue,
-  fetchRemoteJson,
   httpsUrlOn,
+  orRemoteFallback,
   type RemoteDetails,
   type RemoteFetchDeps,
+  remoteJson,
   summaryText,
 } from "./common";
 
@@ -85,17 +87,24 @@ export const readWikipediaSummary = (
   return details.facts || details.summary || details.imageUrl ? details : null;
 };
 
-export const fetchWikipediaDetails = async (
+export const wikipediaDetails = (
   sourceUrl: string,
   deps: RemoteFetchDeps
-): Promise<RemoteDetails | null> => {
-  const page = parseWikipediaUrl(sourceUrl);
-  if (!page) {
-    return null;
-  }
-  const { data } = await fetchRemoteJson<WikipediaSummary>(
-    wikipediaSummaryUrl(page),
-    deps
-  );
-  return data ? readWikipediaSummary(data) : null;
-};
+): Effect.Effect<RemoteDetails | null> =>
+  Effect.gen(function* () {
+    const page = parseWikipediaUrl(sourceUrl);
+    if (!page) {
+      return null;
+    }
+    const { data } = yield* remoteJson<WikipediaSummary>(
+      wikipediaSummaryUrl(page),
+      deps
+    );
+    return data ? readWikipediaSummary(data) : null;
+  }).pipe(orRemoteFallback(null));
+
+export const fetchWikipediaDetails = (
+  sourceUrl: string,
+  deps: RemoteFetchDeps
+): Promise<RemoteDetails | null> =>
+  Effect.runPromise(wikipediaDetails(sourceUrl, deps));

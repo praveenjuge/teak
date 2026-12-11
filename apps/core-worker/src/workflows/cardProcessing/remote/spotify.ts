@@ -2,13 +2,15 @@ import {
   getRawAttribute,
   type RawSelectorMap,
 } from "@teak/shared/linkCategory/providers/common";
+import { Effect } from "effect";
 import {
   buildFacts,
   factValue,
-  fetchRemoteJson,
   httpsUrlOn,
+  orRemoteFallback,
   type RemoteDetails,
   type RemoteFetchDeps,
+  remoteJson,
 } from "./common";
 
 // Spotify's oEmbed has no artist field.
@@ -107,42 +109,65 @@ const SHELL_TITLE_REGEX = /^spotify\b/i;
  * oEmbed, when the page's own title is only the web player's. Undefined for
  * any other link, or when the page already named it.
  */
-export const fetchSpotifyTitle = async (
+/** Spotify's oEmbed answer, or null when it failed (logged). */
+const spotifyOEmbed = (ref: SpotifyRef, deps: RemoteFetchDeps) =>
+  remoteJson<SpotifyOEmbed>(oEmbedUrl(ref), deps).pipe(
+    Effect.map(({ data }) => data),
+    orRemoteFallback(null)
+  );
+
+export const spotifyTitle = (
   sourceUrl: string,
   pageTitle: string | undefined,
   deps: RemoteFetchDeps
-): Promise<string | undefined> => {
-  const ref = parseSpotifyUrl(sourceUrl);
-  if (!ref || (pageTitle && !SHELL_TITLE_REGEX.test(pageTitle.trim()))) {
-    return;
-  }
-  const { data } = await fetchRemoteJson<SpotifyOEmbed>(oEmbedUrl(ref), deps);
-  return factValue(data?.title);
-};
+): Effect.Effect<string | undefined> =>
+  Effect.gen(function* () {
+    const ref = parseSpotifyUrl(sourceUrl);
+    if (!ref || (pageTitle && !SHELL_TITLE_REGEX.test(pageTitle.trim()))) {
+      return;
+    }
+    const data = yield* spotifyOEmbed(ref, deps);
+    return factValue(data?.title);
+  });
 
-export const fetchSpotifyDetails = async (
+export const fetchSpotifyTitle = (
+  sourceUrl: string,
+  pageTitle: string | undefined,
+  deps: RemoteFetchDeps
+): Promise<string | undefined> =>
+  Effect.runPromise(spotifyTitle(sourceUrl, pageTitle, deps));
+
+export const spotifyDetails = (
   sourceUrl: string,
   rawMap: RawSelectorMap,
   deps: RemoteFetchDeps
-): Promise<RemoteDetails | null> => {
-  const ref = parseSpotifyUrl(sourceUrl);
-  if (!ref) {
-    return null;
-  }
-  const { data } = await fetchRemoteJson<SpotifyOEmbed>(oEmbedUrl(ref), deps);
-  const artist = factValue(spotifyArtist(ref.kind, rawMap));
-  const details: RemoteDetails = {
-    source: "spotify",
-    facts: buildFacts([
-      ["Artist", artist],
-      ["Type", TYPE_LABELS[ref.kind]],
-    ]),
-  };
-  const imageUrl =
-    httpsUrlOn(data?.thumbnail_url, "spotifycdn.com") ??
-    httpsUrlOn(data?.thumbnail_url, "scdn.co");
-  if (imageUrl) {
-    details.imageUrl = imageUrl;
-  }
-  return data || artist ? details : null;
-};
+): Effect.Effect<RemoteDetails | null> =>
+  Effect.gen(function* () {
+    const ref = parseSpotifyUrl(sourceUrl);
+    if (!ref) {
+      return null;
+    }
+    const data = yield* spotifyOEmbed(ref, deps);
+    const artist = factValue(spotifyArtist(ref.kind, rawMap));
+    const details: RemoteDetails = {
+      source: "spotify",
+      facts: buildFacts([
+        ["Artist", artist],
+        ["Type", TYPE_LABELS[ref.kind]],
+      ]),
+    };
+    const imageUrl =
+      httpsUrlOn(data?.thumbnail_url, "spotifycdn.com") ??
+      httpsUrlOn(data?.thumbnail_url, "scdn.co");
+    if (imageUrl) {
+      details.imageUrl = imageUrl;
+    }
+    return data || artist ? details : null;
+  });
+
+export const fetchSpotifyDetails = (
+  sourceUrl: string,
+  rawMap: RawSelectorMap,
+  deps: RemoteFetchDeps
+): Promise<RemoteDetails | null> =>
+  Effect.runPromise(spotifyDetails(sourceUrl, rawMap, deps));
