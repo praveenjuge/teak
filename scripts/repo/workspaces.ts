@@ -3,8 +3,7 @@ import path from "node:path";
 
 /**
  * The workspace directories the root package.json declares, such as
- * `apps/web` for `apps/*`, that hold a package.json. Release scripts run it
- * under Node too, so it imports nothing but Node.
+ * `apps/web` for `apps/*`, that hold a package.json.
  */
 export function workspaceDirectories(repoRoot: string): string[] {
   const { workspaces = [] } = JSON.parse(

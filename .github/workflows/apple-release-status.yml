@@ -60,6 +60,10 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: package.json
+      - name: Set up Bun and the release scripts' packages
+        uses: ./.github/actions/setup-bun
+        with:
+          install: "true"
 
       - name: Set up asc
         uses: rudrankriyam/setup-asc@5358c70a27a3f0d1517604b0f1fdc43e70c1cc4d # v1.0.1
@@ -89,18 +93,18 @@ jobs:
         run: |
           root_version="$(node -p "require('./package.json').version")"
           if [ -n "$REQUESTED_VERSION" ]; then
-            node scripts/release/release-version.ts version "$REQUESTED_VERSION"
+            bun --no-env-file scripts/release/release-version.ts version "$REQUESTED_VERSION"
             versions="$(jq -cn --arg version "$REQUESTED_VERSION" '[$version]')"
           elif [ "$AUTOMATIC" = "true" ]; then
             # Every open release issue, and always the version on main: a
             # release that succeeds leaves no issue behind.
-            versions="$(node scripts/release/apple-release-issue.ts versions | jq -c --arg version "$root_version" '. + [$version] | unique')"
+            versions="$(bun --no-env-file scripts/release/apple-release-issue.ts versions | jq -c --arg version "$root_version" '. + [$version] | unique')"
           else
             versions="$(jq -cn --arg version "$root_version" '[$version]')"
           fi
           asc auth status --validate --output table
           while IFS= read -r version; do
-            node scripts/release/release-version.ts version "$version"
+            bun --no-env-file scripts/release/release-version.ts version "$version"
             ios_path="$RUNNER_TEMP/ios-version-$version.json"
             safari_path="$RUNNER_TEMP/safari-version-$version.json"
             for attempt in 1 2 3; do
@@ -127,7 +131,7 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
 
             if [ "$UPDATE_ISSUES" = "true" ]; then
-              node scripts/release/apple-release-issue.ts status \
+              bun --no-env-file scripts/release/apple-release-issue.ts status \
                 --version "$version" \
                 --ios-state "$ios_state" \
                 --ios-store-version "$ios_store" \
@@ -140,7 +144,7 @@ jobs:
             # for the version on main, which the release must build from (the
             # next release replaces an older one), and once per version (a run
             # that fails reports to the release issue instead of retrying here).
-            mac_due="$(node scripts/release/apple-release-issue.ts mac-due --ios-state "$ios_state" --safari-state "$safari_state")"
+            mac_due="$(bun --no-env-file scripts/release/apple-release-issue.ts mac-due --ios-state "$ios_state" --safari-state "$safari_state")"
             if [ "$AUTOMATIC" = "true" ] && [ "$version" = "$root_version" ] && [ "$mac_due" = "true" ]; then
               mac_runs="$(gh run list --workflow apple-release.yml --limit 1000 --json displayTitle \
                 --jq "[.[] | select(.displayTitle == \"Apple Mac $version (release)\" or .displayTitle == \"Apple iOS + Mac $version (release)\")] | length")"

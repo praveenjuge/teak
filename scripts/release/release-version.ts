@@ -1,10 +1,8 @@
-import fs from "node:fs";
 import path from "node:path";
-import process from "node:process";
-import { fileURLToPath } from "node:url";
+import { Console, Data, Effect, FileSystem, Result, SemVer } from "effect";
+import { runScript, ScriptFailure } from "../lib/runtime.ts";
 import { workspaceDirectories } from "../repo/workspaces.ts";
 
-const semverPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const appleSafariManifest =
   "apps/apple/SafariExtension/Resources/manifest.json";
 const mcpServerManifest = "server.json";
@@ -18,28 +16,51 @@ export const appleVersionSources = [
 ];
 const appleMarketingVersionPattern = /(MARKETING_VERSION(?:: | = ))([^;\s]+)/g;
 
-export function parseVersion(value: string): number[] {
-  const match = semverPattern.exec(value);
-  if (!match) {
-    throw new Error(
-      `Expected a three-component semantic version, received: ${value}`
-    );
+export class ReleaseVersionInvalid extends Data.TaggedError(
+  "ReleaseVersionInvalid"
+)<{ readonly message: string }> {}
+
+/**
+ * A release version: a stable semantic version, three components and
+ * nothing more (no prerelease, no build).
+ */
+export const releaseVersion = (
+  value: string
+): Result.Result<SemVer.SemVer, ReleaseVersionInvalid> => {
+  const parsed = SemVer.parse(value);
+  if (
+    Result.isSuccess(parsed) &&
+    !SemVer.isPrerelease(parsed.success) &&
+    !SemVer.hasBuild(parsed.success)
+  ) {
+    return Result.succeed(parsed.success);
   }
-  return match.slice(1).map(Number);
+  return Result.fail(
+    new ReleaseVersionInvalid({
+      message: `Expected a three-component semantic version, received: ${value}`,
+    })
+  );
+};
+
+/** `[major, minor, patch]`; throws on anything but a release version. */
+export function parseVersion(value: string): number[] {
+  const version = Result.getOrThrow(releaseVersion(value));
+  return [version.major, version.minor, version.patch];
 }
 
 /** The next release: one more patch, or a new minor or major starting at 0. */
 export function assertNextRelease(previous: string, next: string) {
-  const [major, minor, patch] = parseVersion(previous);
+  const from = Result.getOrThrow(releaseVersion(previous));
+  const to = Result.getOrThrow(releaseVersion(next));
   const allowed = [
-    `${major}.${minor}.${patch + 1}`,
-    `${major}.${minor + 1}.0`,
-    `${major + 1}.0.0`,
+    SemVer.bumpPatch(from),
+    SemVer.bumpMinor(from),
+    SemVer.bumpMajor(from),
   ];
-  if (!allowed.includes(parseVersion(next).join("."))) {
-    throw new Error(
-      `Release version must follow ${previous} as ${allowed.join(", ")}; received ${next}.`
-    );
+  if (!allowed.some((version) => SemVer.equals(version, to))) {
+    throw new ReleaseVersionInvalid({
+      message: `Release version must follow ${previous} as ${allowed.map(SemVer.format).join(", ")}; received ${next}.`,
+    });
   }
 }
 
@@ -72,12 +93,19 @@ export function internalPackageFiles(repoRoot: string): string[] {
     .sort();
 }
 
-export function npmLockFiles(repoRoot: string): string[] {
-  return releasedPackageFiles
-    .map((relative) => path.join(path.dirname(relative), "package-lock.json"))
-    .filter((relative) => fs.existsSync(path.join(repoRoot, relative)))
-    .sort();
-}
+export const npmLockFiles = Effect.fn("npmLockFiles")(function* (
+  repoRoot: string
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const found: string[] = [];
+  for (const relative of releasedPackageFiles) {
+    const lock = path.join(path.dirname(relative), "package-lock.json");
+    if (yield* fs.exists(path.join(repoRoot, lock))) {
+      found.push(lock);
+    }
+  }
+  return found.sort();
+});
 
 export function releaseManifestFiles(): string[] {
   return [
@@ -104,44 +132,52 @@ export function replaceAppleMarketingVersions(
   );
 }
 
-export function assertLockstep(repoRoot: string, expectedVersion: string) {
-  parseVersion(expectedVersion);
+export class LockstepBroken extends Data.TaggedError("LockstepBroken")<{
+  readonly message: string;
+}> {}
+
+/** A JSON file's text, or `undefined` when it doesn't exist. */
+const readIfThere = Effect.fnUntraced(function* (file: string) {
+  const fs = yield* FileSystem.FileSystem;
+  return (yield* fs.exists(file)) ? yield* fs.readFileString(file) : undefined;
+});
+
+interface Versioned {
+  packages?: Record<string, { version?: string }>;
+  version?: string;
+}
+
+/** Every version source that doesn't read `expectedVersion`. */
+export const lockstepMismatches = Effect.fn("lockstepMismatches")(function* (
+  repoRoot: string,
+  expectedVersion: string
+) {
+  yield* Effect.fromResult(releaseVersion(expectedVersion));
   const mismatches: string[] = [];
+  const json = (text: string): Versioned => JSON.parse(text);
   for (const relative of releaseManifestFiles()) {
-    let manifest: { version?: string };
-    try {
-      manifest = JSON.parse(
-        fs.readFileSync(path.join(repoRoot, relative), "utf8")
-      );
-    } catch (error) {
-      if (
-        error instanceof Error &&
-        "code" in error &&
-        error.code === "ENOENT"
-      ) {
-        mismatches.push(`${relative}: missing`);
-        continue;
-      }
-      throw error;
+    const text = yield* readIfThere(path.join(repoRoot, relative));
+    if (text === undefined) {
+      mismatches.push(`${relative}: missing`);
+      continue;
     }
-    if (manifest.version !== expectedVersion) {
-      mismatches.push(`${relative}: ${manifest.version ?? "missing"}`);
+    const { version } = json(text);
+    if (version !== expectedVersion) {
+      mismatches.push(`${relative}: ${version ?? "missing"}`);
     }
   }
   for (const relative of internalPackageFiles(repoRoot)) {
-    const manifest = JSON.parse(
-      fs.readFileSync(path.join(repoRoot, relative), "utf8")
-    );
-    if (manifest.version !== undefined) {
+    const text = yield* readIfThere(path.join(repoRoot, relative));
+    const version = text === undefined ? undefined : json(text).version;
+    if (version !== undefined) {
       mismatches.push(
-        `${relative}: ${manifest.version} (internal workspaces carry no version; remove it, or add the file to releasedPackageFiles if it ships)`
+        `${relative}: ${version} (internal workspaces carry no version; remove it, or add the file to releasedPackageFiles if it ships)`
       );
     }
   }
-  for (const relative of npmLockFiles(repoRoot)) {
-    const lockfile = JSON.parse(
-      fs.readFileSync(path.join(repoRoot, relative), "utf8")
-    );
+  for (const relative of yield* npmLockFiles(repoRoot)) {
+    const text = yield* readIfThere(path.join(repoRoot, relative));
+    const lockfile = text === undefined ? {} : json(text);
     const versions = [
       ["version", lockfile.version],
       ['packages[""].version', lockfile.packages?.[""]?.version],
@@ -153,21 +189,11 @@ export function assertLockstep(repoRoot: string, expectedVersion: string) {
     }
   }
   for (const relative of appleVersionSources) {
-    let contents: string;
-    try {
-      // A fixed list of version files inside the repository.
-      // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename
-      contents = fs.readFileSync(path.join(repoRoot, relative), "utf8");
-    } catch (error) {
-      if (
-        error instanceof Error &&
-        "code" in error &&
-        error.code === "ENOENT"
-      ) {
-        mismatches.push(`${relative}: missing`);
-        continue;
-      }
-      throw error;
+    // A fixed list of version files inside the repository.
+    const contents = yield* readIfThere(path.join(repoRoot, relative));
+    if (contents === undefined) {
+      mismatches.push(`${relative}: missing`);
+      continue;
     }
     const versions = appleMarketingVersions(contents);
     if (versions.length === 0) {
@@ -179,43 +205,53 @@ export function assertLockstep(repoRoot: string, expectedVersion: string) {
       }
     }
   }
+  return mismatches;
+});
+
+/** Fails with `LockstepBroken` unless every version source is `expectedVersion`. */
+export const assertLockstep = Effect.fn("assertLockstep")(function* (
+  repoRoot: string,
+  expectedVersion: string
+) {
+  const mismatches = yield* lockstepMismatches(repoRoot, expectedVersion);
   if (mismatches.length > 0) {
-    throw new Error(
-      `Every release version source must use ${expectedVersion}:\n${mismatches.join("\n")}`
-    );
+    return yield* new LockstepBroken({
+      message: `Every release version source must use ${expectedVersion}:\n${mismatches.join("\n")}`,
+    });
   }
-}
+});
 
-function usage() {
-  throw new Error(
-    "Usage: node scripts/release/release-version.ts version <version> | lockstep <version> | next <previous> <next>"
+const USAGE =
+  "Usage: bun scripts/release/release-version.ts version <version> | lockstep <version> | next <previous> <next>";
+
+const main = Effect.fn("releaseVersion")(function* (argv: string[]) {
+  const repoRoot = path.resolve(import.meta.dir, "../..");
+  const [command, first, second] = argv;
+  const checked = Effect.gen(function* () {
+    if (command === "version" && first && !second) {
+      yield* Effect.fromResult(releaseVersion(first));
+      return `${first} is a valid release version.`;
+    }
+    if (command === "lockstep" && first && !second) {
+      yield* assertLockstep(repoRoot, first);
+      return `All release version sources are lockstep at ${first}.`;
+    }
+    if (command === "next" && first && second) {
+      yield* Effect.try({
+        try: () => assertNextRelease(first, second),
+        catch: (error) => error as ReleaseVersionInvalid,
+      });
+      return `${second} is a next release after ${first}.`;
+    }
+    return yield* new ReleaseVersionInvalid({ message: USAGE });
+  });
+  yield* Console.log(
+    yield* checked.pipe(
+      Effect.mapError((error) => new ScriptFailure({ message: error.message }))
+    )
   );
-}
+});
 
-function main() {
-  const repoRoot = path.resolve(
-    path.dirname(fileURLToPath(import.meta.url)),
-    "../.."
-  );
-  const [command, first, second] = process.argv.slice(2);
-  if (command === "version" && first && !second) {
-    parseVersion(first);
-    console.log(`${first} is a valid release version.`);
-    return;
-  }
-  if (command === "lockstep" && first && !second) {
-    assertLockstep(repoRoot, first);
-    console.log(`All release version sources are lockstep at ${first}.`);
-    return;
-  }
-  if (command === "next" && first && second) {
-    assertNextRelease(first, second);
-    console.log(`${second} is a next release after ${first}.`);
-    return;
-  }
-  usage();
-}
-
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  main();
+if (import.meta.main) {
+  runScript(main(process.argv.slice(2)));
 }

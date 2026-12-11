@@ -18,12 +18,12 @@ Manual fallback:
 
 1. Set `version` in every `releaseManifestFiles` file, and `MARKETING_VERSION` in every `appleVersionSources` file. Leave `CURRENT_PROJECT_VERSION`; the Apple workflow sets it.
 2. `bun install` at the root; in `apps/raycast`, `npm install --package-lock-only --ignore-scripts --workspaces=false`.
-3. At the root, `bun install --frozen-lockfile` and `node scripts/release/release-version.ts lockstep <version>` must pass without changing files. The validator also fails if an internal workspace (one not in `releasedPackageFiles`) has a `version`: internal workspaces carry none.
+3. At the root, `bun install --frozen-lockfile` and `bun --no-env-file scripts/release/release-version.ts lockstep <version>` must pass without changing files. The validator also fails if an internal workspace (one not in `releasedPackageFiles`) has a `version`: internal workspaces carry none.
 4. Commit every manifest, Apple version source and both lockfiles together.
 
-Once merged, `Version Tag` creates the tag and its GitHub Release (`node scripts/release/github-release.ts create`), then dispatches each product's release workflow on the tag without waiting for it (rerunning Version Tag skips a product whose run is green or still going); never create or move tags by hand. Product workflows wait up to 10 minutes for the Release (`github-release.ts wait`); one dispatched for an older tag without a Release fails with the command to create it. Release waits share `pollUntil` in `scripts/release/release-cli.ts`.
+Once merged, `Version Tag` creates the tag and its GitHub Release (`bun --no-env-file scripts/release/github-release.ts create`), then dispatches each product's release workflow on the tag without waiting for it (rerunning Version Tag skips a product whose run is green or still going); never create or move tags by hand. Product workflows wait up to 10 minutes for the Release (`github-release.ts wait`); one dispatched for an older tag without a Release fails with the command to create it. Release waits share `pollUntil` in `scripts/release/release-cli.ts`.
 
-Scripts workflows run with plain `node` before Bun is installed (`release-version.ts`, `apple-*`, `github-release`) must stay dependency-free, erasable-syntax TypeScript with `.ts` imports; jobs set up the pinned Node first. Other `scripts/` run with Bun.
+Release workflows install the repository's packages (`.github/actions/setup-bun` with `install: "true"`) and run the release scripts with `bun --no-env-file`. The scripts are Effect programs (`runScript` in `scripts/lib/runtime.ts`), like the rest of `scripts/`.
 
 ## Apple (iPhone, iPad, Mac)
 

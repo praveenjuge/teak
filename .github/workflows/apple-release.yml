@@ -106,8 +106,10 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: package.json
-      - name: Set up Bun
+      - name: Set up Bun and the release scripts' packages
         uses: ./.github/actions/setup-bun
+        with:
+          install: "true"
       - name: Set up asc
         uses: rudrankriyam/setup-asc@5358c70a27a3f0d1517604b0f1fdc43e70c1cc4d # v1.0.1
         with:
@@ -144,7 +146,7 @@ jobs:
           if [ -z "$GITHUB_POSTHOG_CLI_API_KEY" ]; then
             echo "::warning::POSTHOG_CLI_API_KEY isn't set, so dSYMs won't reach PostHog."
           fi
-          node scripts/release/release-version.ts lockstep "$VERSION"
+          bun --no-env-file scripts/release/release-version.ts lockstep "$VERSION"
           if [ "$DRY_RUN" != "true" ]; then
             release_tag="v$VERSION"
             tag_commit="$(git rev-list -n 1 "$release_tag" 2>/dev/null || true)"
@@ -202,7 +204,7 @@ jobs:
             sleep $((attempt * 10))
           done
 
-          result="$(node scripts/release/apple-latest-review.ts apply "$versions_json" "$VERSION" "$ASC_APP_ID" "$PLATFORM" "$DRY_RUN")"
+          result="$(bun --no-env-file scripts/release/apple-latest-review.ts apply "$versions_json" "$VERSION" "$ASC_APP_ID" "$PLATFORM" "$DRY_RUN")"
           target_id="$(jq -r '.targetId' <<< "$result")"
           target_state="$(jq -r '.targetState' <<< "$result")"
           source_version="$(jq -r '.sourceVersion' <<< "$result")"
@@ -254,7 +256,7 @@ jobs:
             build_id=""
             asc builds list --app "$ASC_APP_ID" --platform IOS --paginate --output json > "$RUNNER_TEMP/apple-ios-all-builds.json"
             asc builds list --app "$ASC_APP_ID" --platform MAC_OS --paginate --output json > "$RUNNER_TEMP/apple-macos-all-builds.json"
-            build_number="$(node scripts/release/apple-build-number.ts "$RUNNER_TEMP/apple-ios-all-builds.json" "$RUNNER_TEMP/apple-macos-all-builds.json")"
+            build_number="$(bun --no-env-file scripts/release/apple-build-number.ts "$RUNNER_TEMP/apple-ios-all-builds.json" "$RUNNER_TEMP/apple-macos-all-builds.json")"
             asc builds next-build-number --app "$ASC_APP_ID" --platform "$PLATFORM" --output json > "$RUNNER_TEMP/apple-$SLUG-next-build.json"
             asc_build_number="$(jq -r '.nextBuildNumber // .buildNumber // .data.nextBuildNumber // empty' "$RUNNER_TEMP/apple-$SLUG-next-build.json")"
             if ! [[ "$build_number" =~ ^[1-9][0-9]*$ ]] || ! [[ "$asc_build_number" =~ ^[1-9][0-9]*$ ]]; then
@@ -715,6 +717,10 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: package.json
+      - name: Set up Bun and the release scripts' packages
+        uses: ./.github/actions/setup-bun
+        with:
+          install: "true"
 
       - name: Set up asc
         uses: rudrankriyam/setup-asc@5358c70a27a3f0d1517604b0f1fdc43e70c1cc4d # v1.0.1
@@ -974,7 +980,7 @@ jobs:
           while [ "$SECONDS" -lt "$deadline" ]; do
             asc versions list --app "$ASC_APP_ID" --platform "$PLATFORM" --version "$VERSION" --limit 1 --output json > "$RUNNER_TEMP/apple-$SLUG-final-version.json"
             final_state="$(jq -r '.data[0].attributes.appVersionState // .data[0].attributes.appStoreState // empty' "$RUNNER_TEMP/apple-$SLUG-final-version.json")"
-            final_phase="$(node scripts/release/apple-release-proof.ts phase "$final_state")"
+            final_phase="$(bun --no-env-file scripts/release/apple-release-proof.ts phase "$final_state")"
             case "$final_phase" in
               review)
                 break
@@ -1002,7 +1008,7 @@ jobs:
             --arg submissionId "$submission_id" \
             '{version: $version, platform: $platform, versionId: $versionId, buildId: $buildId, buildNumber: $buildNumber, submissionId: $submissionId}' \
             > "$RUNNER_TEMP/apple-$SLUG-expected.json"
-          node scripts/release/apple-release-proof.ts verify \
+          bun --no-env-file scripts/release/apple-release-proof.ts verify \
             --version-list "$RUNNER_TEMP/apple-$SLUG-final-version.json" \
             --version-view "$RUNNER_TEMP/apple-$SLUG-final-view.json" \
             --build "$RUNNER_TEMP/apple-$SLUG-final-build.json" \
@@ -1015,7 +1021,7 @@ jobs:
             artifact_sha=""
             prior_args=(--prior "$prior_manifest")
           fi
-          node scripts/release/apple-release-manifest.ts create \
+          bun --no-env-file scripts/release/apple-release-manifest.ts create \
             --proof "$RUNNER_TEMP/apple-$SLUG-proof.json" \
             --output "$RUNNER_TEMP/$MANIFEST_NAME" \
             --tag "v$VERSION" \
@@ -1029,7 +1035,7 @@ jobs:
             "${prior_args[@]}"
 
           # Version Tag creates the release with the tag.
-          node scripts/release/github-release.ts wait "$GITHUB_REPOSITORY" "v$VERSION"
+          bun --no-env-file scripts/release/github-release.ts wait "$GITHUB_REPOSITORY" "v$VERSION"
           gh release upload "v$VERSION" "$RUNNER_TEMP/$MANIFEST_NAME" --clobber
           {
             echo "- Review submission: $submission_id"
@@ -1077,6 +1083,11 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: package.json
+      - name: Set up Bun and the release scripts' packages
+        if: steps.failed.outputs.failed == 'true'
+        uses: ./.github/actions/setup-bun
+        with:
+          install: "true"
       - name: Set up asc
         if: steps.failed.outputs.failed == 'true'
         uses: rudrankriyam/setup-asc@5358c70a27a3f0d1517604b0f1fdc43e70c1cc4d # v1.0.1
@@ -1102,7 +1113,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          node scripts/release/apple-release-issue.ts failure \
+          bun --no-env-file scripts/release/apple-release-issue.ts failure \
             --version "$VERSION" \
             --platform "$PLATFORM" \
             --app-id "$ASC_APP_ID" \

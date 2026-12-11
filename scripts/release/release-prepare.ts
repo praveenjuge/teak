@@ -1,12 +1,9 @@
 #!/usr/bin/env bun
-import {
-  existsSync,
-  readFileSync,
-  renameSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { Console, Effect, FileSystem } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { runScript, ScriptFailure } from "../lib/runtime.ts";
 import {
   appleMarketingVersions,
   appleVersionSources,
@@ -121,43 +118,59 @@ export const updateManifestVersions = (
   return updated;
 };
 
-const run = (cmd: string[], cwd: string): void => {
-  console.log(`$ (in ${cwd}) ${cmd.join(" ")}`);
-  const result = Bun.spawnSync(cmd, {
-    cwd,
-    stdout: "inherit",
-    stderr: "inherit",
-  });
-  if (result.exitCode !== 0) {
-    throw new Error(`Command failed: ${cmd.join(" ")}`);
+/** Runs `command` in `cwd` with the terminal attached; fails unless it exits 0. */
+const run = Effect.fn("run")(function* (command: string[], cwd: string) {
+  const [executable, ...args] = command;
+  yield* Console.log(`$ (in ${cwd}) ${command.join(" ")}`);
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const code = yield* spawner.exitCode(
+    ChildProcess.make(executable, args, {
+      cwd,
+      stdin: "inherit",
+      stdout: "inherit",
+      stderr: "inherit",
+    })
+  );
+  if (code !== 0) {
+    return yield* new ScriptFailure({
+      message: `Command failed: ${command.join(" ")}`,
+    });
   }
-};
+});
 
-const main = (): void => {
-  const args = process.argv.slice(2);
+const USAGE = "Usage: bun run release:prepare <version> [--resume]";
+
+const main = Effect.fn("releasePrepare")(function* (args: string[]) {
+  const fs = yield* FileSystem.FileSystem;
   const version = args.find((arg) => !arg.startsWith("--"));
   const resume = args.includes("--resume");
   if (!version) {
-    throw new Error("Usage: bun run release:prepare <version> [--resume]");
+    return yield* new ScriptFailure({ message: USAGE });
   }
   const previous = readVersion(join(ROOT, "package.json"));
-  const mode = resolveBump(previous, version, { resume });
+  const mode = yield* Effect.try({
+    try: () => resolveBump(previous, version, { resume }),
+    catch: (error) =>
+      new ScriptFailure({
+        message: error instanceof Error ? error.message : String(error),
+      }),
+  });
   if (mode === "resume") {
-    console.log(
+    yield* Console.log(
       `Manifests already at ${version}; resuming install and verification.`
     );
   }
 
   const updated = updateManifestVersions(ROOT, version);
-  console.log(
+  yield* Console.log(
     updated.length > 0
       ? `Updated ${updated.length} release version sources to ${version}.`
       : `All release version sources are already at ${version}.`
   );
 
-  run(["bun", "install"], ROOT);
-  if (existsSync(join(ROOT, "apps/raycast/package-lock.json"))) {
-    run(
+  yield* run(["bun", "install"], ROOT);
+  if (yield* fs.exists(join(ROOT, "apps/raycast/package-lock.json"))) {
+    yield* run(
       [
         "npm",
         "install",
@@ -169,13 +182,15 @@ const main = (): void => {
     );
   }
 
-  run(["bun", "install", "--frozen-lockfile"], ROOT);
-  assertLockstep(ROOT, version);
-  console.log(
+  yield* run(["bun", "install", "--frozen-lockfile"], ROOT);
+  yield* assertLockstep(ROOT, version).pipe(
+    Effect.mapError((error) => new ScriptFailure({ message: error.message }))
+  );
+  yield* Console.log(
     `Lockstep verified at ${version}. Review the diff, then commit the release version sources and lockfiles together.`
   );
-};
+});
 
 if (import.meta.main) {
-  main();
+  runScript(main(process.argv.slice(2)));
 }

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 
-/** Helpers the release scripts share; they run under Node as well as Bun. */
+/** Helpers the release scripts share. */
 
 export function required(value: unknown, label: string): string {
   const normalized = String(value ?? "").trim();

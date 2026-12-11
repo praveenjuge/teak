@@ -1,7 +1,7 @@
 // Opens, updates and closes the "Android release v<version>" issue for
 // android-release.yml.
-//   node scripts/release/android-release-issue.ts failure --version <x.y.z> --workflow-url <url> [--error-file <path>]
-//   node scripts/release/android-release-issue.ts resolved --version <x.y.z> --workflow-url <url>
+//   bun --no-env-file scripts/release/android-release-issue.ts failure --version <x.y.z> --workflow-url <url> [--error-file <path>]
+//   bun --no-env-file scripts/release/android-release-issue.ts resolved --version <x.y.z> --workflow-url <url>
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import process from "node:process";

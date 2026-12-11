@@ -12,7 +12,7 @@ workspaces import these modules as `@teak/scripts/<path>`.
 | `dev/` | `bun run dev` and the stack it runs: ports per worktree, the local stack (`local-stack/`: the Core Worker and the WorkOS emulator in workerd, for `bun run dev` and the e2e suite), the production smoke, cloud Docker helpers |
 | `setup/` | `bun run setup` and `bun run doctor` |
 | `env/` | The dotenv loader and targets, the web `.env.local` check, and the list of GitHub secrets and app build values (`build-values.ts`) |
-| `release/` | Release preparation, the lockstep version checks, and the scripts release workflows run with plain `node` |
+| `release/` | Release preparation, the lockstep version checks, and the scripts the release workflows run (Effect programs, run with Bun) |
 | `cloudflare/` | Cloudflare checks and config: R2 lifecycle, WAF rules, the self-host deploy |
 | `repo/` | Repository-wide checks: guide paths, skills, pinned actions, lockfiles, parity between surfaces |
 | `seed/` | Teak's sample libraries (`demo`, `showcase`) and the SDK seeder: `bun run seed <set>` |

@@ -39,6 +39,10 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: package.json
+      - name: Set up Bun and the release scripts' packages
+        uses: ./.github/actions/setup-bun
+        with:
+          install: "true"
 
       - name: Resolve the version and check every manifest carries it
         id: version
@@ -51,7 +55,7 @@ jobs:
             echo "Publishing needs a v* tag; dispatch with dry_run to test a branch." >&2
             exit 1
           fi
-          node scripts/release/release-version.ts lockstep "$version"
+          bun --no-env-file scripts/release/release-version.ts lockstep "$version"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
 
   # npm trusted publishing (OIDC) names this file for teak-sdk and teak-cli;

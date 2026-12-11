@@ -1,7 +1,7 @@
 // Publishes one Teak Android release to Google Play: the signed bundle and its
 // R8 mapping to the internal and production tracks, plus the store listing
 // from apps/android/store/store.config.json. android-release.yml runs it.
-//   node scripts/release/play-publish.ts publish --version <x.y.z> \
+//   bun --no-env-file scripts/release/play-publish.ts publish --version <x.y.z> \
 //     --bundle <aab> --mapping <mapping.txt> --dry-run <true|false> \
 //     [--proof <out.json>] [--error-file <out.txt>]
 // PLAY_SERVICE_ACCOUNT_JSON holds the service account key; RELEASE_NOTES

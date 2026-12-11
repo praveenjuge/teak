@@ -123,7 +123,7 @@ export async function waitForRelease(
   } catch (error) {
     if (error instanceof ReleaseMissing) {
       throw new Error(
-        `GitHub Release ${tag} doesn't exist. The Version Tag workflow creates it with the tag; for an older tag, run \`node scripts/release/github-release.ts create ${repository} ${tag}\` and rerun this workflow.`
+        `GitHub Release ${tag} doesn't exist. The Version Tag workflow creates it with the tag; for an older tag, run \`bun --no-env-file scripts/release/github-release.ts create ${repository} ${tag}\` and rerun this workflow.`
       );
     }
     throw error;

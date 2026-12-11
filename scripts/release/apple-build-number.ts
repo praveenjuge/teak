@@ -40,7 +40,7 @@ function main() {
   const filePaths = process.argv.slice(2);
   if (filePaths.length === 0) {
     throw new Error(
-      "Usage: node scripts/release/apple-build-number.ts <builds.json> [more-builds.json...]"
+      "Usage: bun scripts/release/apple-build-number.ts <builds.json> [more-builds.json...]"
     );
   }
   const responses = filePaths.map((filePath) =>

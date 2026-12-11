@@ -469,7 +469,7 @@ export async function applyLatestReviewVersion({
 
 function usage() {
   throw new Error(
-    "Usage: node scripts/release/apple-latest-review.ts plan <versions-json> <target-version> | apply <versions-json> <target-version> <app-id> <platform> <dry-run>"
+    "Usage: bun scripts/release/apple-latest-review.ts plan <versions-json> <target-version> | apply <versions-json> <target-version> <app-id> <platform> <dry-run>"
   );
 }
 

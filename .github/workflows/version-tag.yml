@@ -39,6 +39,10 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: package.json
+      - name: Set up Bun and the release scripts' packages
+        uses: ./.github/actions/setup-bun
+        with:
+          install: "true"
 
       - name: Read root version
         id: version
@@ -51,7 +55,7 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          node scripts/release/release-version.ts lockstep "$VERSION"
+          bun --no-env-file scripts/release/release-version.ts lockstep "$VERSION"
 
       - name: Detect and verify release version change
         id: version-change
@@ -64,7 +68,7 @@ jobs:
             echo "Root version is unchanged at $VERSION; no release tag is needed."
             exit 0
           fi
-          node scripts/release/release-version.ts next "$previous_version" "$VERSION"
+          bun --no-env-file scripts/release/release-version.ts next "$previous_version" "$VERSION"
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Create version tag
@@ -103,7 +107,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ steps.version.outputs.tag }}
-        run: node scripts/release/github-release.ts create "$GITHUB_REPOSITORY" "$TAG_NAME"
+        run: bun --no-env-file scripts/release/github-release.ts create "$GITHUB_REPOSITORY" "$TAG_NAME"
 
   # Starts each product's release workflow on the tag and returns; each run
   # reports for itself (a failure opens or updates its release issue). A

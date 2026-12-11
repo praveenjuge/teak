@@ -132,7 +132,7 @@ describe("waitForRelease", () => {
         },
       })
     ).rejects.toThrow(
-      "node scripts/release/github-release.ts create praveenjuge/teak v1.0.94"
+      "bun --no-env-file scripts/release/github-release.ts create praveenjuge/teak v1.0.94"
     );
     // It never creates the release itself.
     expect(gh.calls.every((args) => args[1] === "view")).toBe(true);

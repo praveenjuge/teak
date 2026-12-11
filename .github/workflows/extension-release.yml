@@ -181,7 +181,7 @@ jobs:
           RELEASE_ZIP: ${{ steps.zip.outputs.release_zip_path }}
         run: |
           # Version Tag creates the release with the tag.
-          node scripts/release/github-release.ts wait "$GITHUB_REPOSITORY" "$TAG_NAME"
+          bun --no-env-file scripts/release/github-release.ts wait "$GITHUB_REPOSITORY" "$TAG_NAME"
           gh release upload "$TAG_NAME" "$RELEASE_ZIP" --clobber
 
   firefox:
@@ -321,5 +321,5 @@ jobs:
           SOURCES_ZIP: ${{ steps.zip.outputs.sources_zip_path }}
         run: |
           # Version Tag creates the release with the tag.
-          node scripts/release/github-release.ts wait "$GITHUB_REPOSITORY" "$TAG_NAME"
+          bun --no-env-file scripts/release/github-release.ts wait "$GITHUB_REPOSITORY" "$TAG_NAME"
           gh release upload "$TAG_NAME" "$RELEASE_ZIP" "$SOURCES_ZIP" --clobber
