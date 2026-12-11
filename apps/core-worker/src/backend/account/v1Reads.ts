@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { causeMessage } from "../background/causeMessage";
 import {
   type ExportSummary,
-  exportDownloadUrl,
+  exportDownloadLink,
   readLatestExport,
 } from "../jobs/exports";
 import type { ReadContext } from "../reads/context";
@@ -149,10 +149,7 @@ export const ACCOUNT_V1_READS: V1Reads = {
       const latest = readLatestExport(ctx);
       const job = latest.job;
       const downloadUrl = job?.downloadAvailable
-        ? yield* Effect.tryPromise({
-            try: () => exportDownloadUrl(ctx, job.id),
-            catch: (error) => error,
-          })
+        ? yield* exportDownloadLink(ctx, job.id)
         : null;
       return v1Json(200, {
         job: job ? serializeExport(job, downloadUrl) : null,

@@ -6,7 +6,10 @@ import {
 } from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import { desc, eq } from "drizzle-orm";
+import { Effect } from "effect";
 import { hmacSha256Hex } from "../../protocol";
+import { readSecret, readText, settings } from "../../services/config";
+import { runRejectingAsThrown } from "../background/causeMessage";
 import type { ReadContext } from "../reads/context";
 import { documentsFrom } from "../reads/documents";
 import { exportJobs } from "../vault/schema";
@@ -123,43 +126,50 @@ export const readLatestExport = (ctx: Pick<ReadContext, "now" | "vault">) => {
  * `readExportDownloadUrl`: a link signed for the advertised 15 minutes, or
  * null once the export can't be downloaded.
  */
-export const exportDownloadUrl = async (
-  ctx: Pick<ReadContext, "env" | "now" | "teakUserId" | "vault">,
-  jobId: string
-): Promise<string | null> => {
-  const [job] = documentsFrom<ExportJobDoc>(
-    exportJobs,
-    ctx.vault
-      .select()
-      .from(exportJobs)
-      .where(eq(exportJobs.id, jobId))
-      .limit(1)
-      .values()
-  );
-  if (!job) {
-    throw new Error("Export job not found");
-  }
-  const key = job.artifactKey;
-  if (job.status !== "ready" || !key || isExpired(job.expiresAt, ctx.now)) {
-    return null;
-  }
-  const { FILES_BASE: base, FILES_SIGNING_SECRET: secret } = ctx.env;
-  const prefix = parseFilesKeyPrefix(ctx.env.R2_KEY_PREFIX);
-  if (
-    !(
-      key.startsWith(filesUserKeyRoot(prefix)) ||
-      key.startsWith(filesExportKeyRoot(prefix))
-    )
+export const exportDownloadLink = Effect.fn("jobs.exportDownloadLink")(
+  function* (
+    ctx: Pick<ReadContext, "env" | "now" | "teakUserId" | "vault">,
+    jobId: string
   ) {
-    throw new Error("invalid_storage_key_namespace");
+    const [job] = documentsFrom<ExportJobDoc>(
+      exportJobs,
+      ctx.vault
+        .select()
+        .from(exportJobs)
+        .where(eq(exportJobs.id, jobId))
+        .limit(1)
+        .values()
+    );
+    if (!job) {
+      return yield* Effect.fail(new Error("Export job not found"));
+    }
+    const key = job.artifactKey;
+    if (job.status !== "ready" || !key || isExpired(job.expiresAt, ctx.now)) {
+      return null;
+    }
+    const base = readText(ctx.env, settings.filesBase);
+    const secret = readSecret(ctx.env, settings.filesSigningSecret);
+    const prefix = parseFilesKeyPrefix(ctx.env.R2_KEY_PREFIX);
+    if (
+      !(
+        key.startsWith(filesUserKeyRoot(prefix)) ||
+        key.startsWith(filesExportKeyRoot(prefix))
+      )
+    ) {
+      return yield* Effect.fail(new Error("invalid_storage_key_namespace"));
+    }
+    if (!(base && secret)) {
+      return yield* Effect.fail(new Error("files_worker_not_configured"));
+    }
+    const exp = String(Math.floor(ctx.now / 1000) + DOWNLOAD_URL_TTL_SECONDS);
+    const sig = yield* Effect.promise(() =>
+      hmacSha256Hex(secret, buildFileSigningPayload({ key, exp }))
+    );
+    return `${base.replace(/\/+$/, "")}/${key}?${new URLSearchParams({ exp, sig }).toString()}`;
   }
-  if (!(base && secret)) {
-    throw new Error("files_worker_not_configured");
-  }
-  const exp = String(Math.floor(ctx.now / 1000) + DOWNLOAD_URL_TTL_SECONDS);
-  const sig = await hmacSha256Hex(
-    secret,
-    buildFileSigningPayload({ key, exp })
-  );
-  return `${base.replace(/\/+$/, "")}/${key}?${new URLSearchParams({ exp, sig }).toString()}`;
-};
+);
+
+/** `exportDownloadLink` as a Promise. */
+export const exportDownloadUrl = (
+  ...args: Parameters<typeof exportDownloadLink>
+): Promise<string | null> => runRejectingAsThrown(exportDownloadLink(...args));
