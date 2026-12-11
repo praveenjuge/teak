@@ -99,6 +99,11 @@ export class SaveQueue extends Context.Service<
         pageSnapshot: PageSnapshot | null
       ): Effect.fn.Return<[TeakSaveResponse, PendingSave]> {
         let save = pending;
+        // The SDK's upload callbacks are Promises; they write the progress back
+        // through this fiber's services.
+        const runPromise = Effect.runPromiseWith(
+          yield* Effect.context<never>()
+        );
         const now = yield* Clock.currentTimeMillis;
         if (
           save.firstAttemptAt &&
@@ -145,7 +150,7 @@ export class SaveQueue extends Context.Service<
               {
                 onPageSnapshotUploaded: async (pageSnapshotKey) => {
                   contentSave.input.pageSnapshotKey = pageSnapshotKey;
-                  await Effect.runPromise(quietly(store.put(contentSave)));
+                  await runPromise(quietly(store.put(contentSave)));
                 },
                 pageSnapshot,
                 client,
@@ -194,7 +199,7 @@ export class SaveQueue extends Context.Service<
               onUploaded: async (uploaded) => {
                 fileSave.input.uploaded = uploaded;
                 if (store.retainsFiles) {
-                  await Effect.runPromise(quietly(store.put(fileSave)));
+                  await runPromise(quietly(store.put(fileSave)));
                 }
               },
             }
