@@ -24,6 +24,7 @@ import {
   type FilesStoredObject,
   MAX_DISPATCH_DELETE_KEYS,
 } from "../protocol";
+import { FilesBucket, runThrowingCause } from "../services";
 import { isMissingMultipartUpload } from "./missingMultipartUpload";
 
 const CLEANUP_LIST_PAGE_SIZE = 1000;
@@ -140,7 +141,11 @@ export const finalizeUpload = async (
   params: RawOpParams
 ): Promise<FilesFinalizeUploadResult> => {
   const { destinationKey, sourceKey } = sameUserKeys(params);
-  const source = await env.BUCKET.get(sourceKey);
+  // Transient R2 errors are retried; any other is thrown as R2 threw it.
+  const source = await runThrowingCause(
+    FilesBucket.layer(env.BUCKET),
+    FilesBucket.use((files) => files.get(sourceKey))
+  );
   if (!source) {
     throw new OpFailure("source_not_found");
   }
@@ -248,7 +253,11 @@ export const headObject = async (
   env: FilesOpsEnv,
   params: RawOpParams
 ): Promise<FilesHeadObjectResult> => {
-  const object = await env.BUCKET.head(objectKeyParam(params));
+  const key = objectKeyParam(params);
+  const object = await runThrowingCause(
+    FilesBucket.layer(env.BUCKET),
+    FilesBucket.use((files) => files.head(key))
+  );
   if (!object) {
     return { exists: false };
   }

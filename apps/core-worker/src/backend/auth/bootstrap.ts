@@ -12,6 +12,7 @@ import { desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import type { JWTPayload } from "jose";
 import { z } from "zod";
+import { runThrowingCause, Vaults } from "../../services";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import { users } from "../global/schema";
@@ -23,7 +24,6 @@ import {
 } from "../reads/appApi";
 import type { GlobalDb } from "../reads/context";
 import { resolveSessionOwner } from "../reads/session";
-import { vaultFor } from "../vault/userVault";
 import { newDocumentId } from "../writes/store";
 
 // Sign-in's `workosBootstrap:ensureUser` and `ensureUserWithSignup`
@@ -261,7 +261,14 @@ export const runBootstrap = async (
       now: Date.now(),
       signupsPaused: env.SIGNUPS_PAUSED?.trim().toLowerCase() === "true",
       setUpNewAccount: (account) =>
-        vaultFor(env, account.teakUserId).setUpNewAccount(account),
+        runThrowingCause(
+          Vaults.layer(env.USER_VAULT),
+          Vaults.use((vaults) =>
+            vaults.call(account.teakUserId, (vault) =>
+              vault.setUpNewAccount(account)
+            )
+          )
+        ),
     }
   );
 

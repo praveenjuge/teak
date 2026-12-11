@@ -14,6 +14,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import type { JWTPayload, JWTVerifyGetKey } from "jose";
 import { IN_WORKER_BACKEND_ORIGIN } from "../../edge/apiProxy";
+import { runThrowingCause, Vaults } from "../../services";
 import { authConfig } from "../account/reads";
 import {
   isBootstrapFunction,
@@ -338,30 +339,33 @@ export const serveV1Operation = async (
         "Sign in to a Teak app to do this; API keys and connected apps can't",
     });
   }
-  const vault = vaultFor(env, caller.teakUserId);
-  if (runsAsWrite(call)) {
-    return fromReadResponse(
-      await vault.serveWrite({
-        kind: "v1",
-        body: call.body,
-        cardSource: caller.cardSource,
-        idempotencyKey: call.idempotencyKey,
-        operationId: call.operationId,
-        params: call.params,
-        session: caller.session,
-        teakUserId: caller.teakUserId,
-        url: call.url,
-      })
-    );
-  }
-  return fromReadResponse(
-    await vault.serveRead({
-      kind: "v1",
-      operationId: call.operationId,
-      params: call.params,
-      session: caller.session,
-      teakUserId: caller.teakUserId,
-      url: call.url,
-    })
+  const { teakUserId } = caller;
+  const answer = await runThrowingCause(
+    Vaults.layer(env.USER_VAULT),
+    Vaults.use((vaults) =>
+      vaults.call(teakUserId, (vault) =>
+        runsAsWrite(call)
+          ? vault.serveWrite({
+              kind: "v1",
+              body: call.body,
+              cardSource: caller.cardSource,
+              idempotencyKey: call.idempotencyKey,
+              operationId: call.operationId,
+              params: call.params,
+              session: caller.session,
+              teakUserId,
+              url: call.url,
+            })
+          : vault.serveRead({
+              kind: "v1",
+              operationId: call.operationId,
+              params: call.params,
+              session: caller.session,
+              teakUserId,
+              url: call.url,
+            })
+      )
+    )
   );
+  return fromReadResponse(answer);
 };

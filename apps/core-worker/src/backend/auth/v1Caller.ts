@@ -5,10 +5,9 @@ import {
   TEAK_CLIENT_SOURCES,
   type TeakClientSource,
 } from "@teak/shared/publicApiHeaders";
-import { drizzle } from "drizzle-orm/d1";
 import { Effect } from "effect";
 import type { JWTVerifyGetKey } from "jose";
-import { GlobalDatabase } from "../../services";
+import { GlobalDatabase, runThrowingCause } from "../../services";
 import type { Env } from "../env";
 import {
   API_KEY_ACCESS,
@@ -16,7 +15,6 @@ import {
   type ValidatedKey,
   validateKey,
 } from "../global/apiKeys";
-import * as globalSchema from "../global/schema";
 import type { GlobalDb, SessionCaller } from "../reads/context";
 import { resolveSessionOwner } from "../reads/session";
 import { claimsSessionIssuer } from "../workos/workosApi";
@@ -97,7 +95,8 @@ const keyOwner = (
   env: Env,
   token: string
 ): Promise<{ keyId?: string; teakUserId: string | null }> =>
-  Effect.runPromise(
+  runThrowingCause(
+    GlobalDatabase.layer(env.GLOBAL_DB),
     GlobalDatabase.use((global) =>
       Effect.gen(function* () {
         const key = yield* global.query((db) =>
@@ -109,10 +108,6 @@ const keyOwner = (
         const usable = yield* global.query((db) => keyIsUsable(db, key));
         return { keyId: key.keyId, teakUserId: usable ? key.ownerId : null };
       })
-    ).pipe(
-      // Thrown as D1 threw it, as before.
-      Effect.mapError((failed) => failed.cause),
-      Effect.provide(GlobalDatabase.layer(env.GLOBAL_DB))
     )
   );
 
@@ -152,10 +147,12 @@ const authorizeSession = async (
   if (!verified) {
     return refusal(401, "UNAUTHORIZED", "Invalid or expired access token");
   }
-  const owner = await resolveSessionOwner(
-    drizzle(env.GLOBAL_DB, { schema: globalSchema }),
-    verified.session.workosUserId,
-    verified.session.emailVerified
+  const { emailVerified, workosUserId } = verified.session;
+  const owner = await runThrowingCause(
+    GlobalDatabase.layer(env.GLOBAL_DB),
+    GlobalDatabase.use((global) =>
+      global.query((db) => resolveSessionOwner(db, workosUserId, emailVerified))
+    )
   );
   const session: SessionCaller = {
     ...verified.session,
@@ -218,11 +215,11 @@ export const authorizeV1 = async (
     return await authorizeSession(env, request, token, keySet);
   }
   if (kind === "workos_connect") {
-    const checked = await checkConnectToken(
-      env,
-      drizzle(env.GLOBAL_DB, { schema: globalSchema }),
-      token,
-      { resource }
+    const checked = await runThrowingCause(
+      GlobalDatabase.layer(env.GLOBAL_DB),
+      GlobalDatabase.use((global) =>
+        global.query((db) => checkConnectToken(env, db, token, { resource }))
+      )
     );
     if (checked.status === "ok") {
       return {

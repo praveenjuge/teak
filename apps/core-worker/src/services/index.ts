@@ -30,6 +30,21 @@ export const bindingsLayer = (env: BindingsEnv): Layer.Layer<Bindings> =>
     WorkersAi.layer(env)
   );
 
+/**
+ * Runs `effect` with `layer` as a Promise for code that isn't on Effect yet:
+ * a binding failure rejects with its cause, as the binding threw it.
+ */
+export const runThrowingCause = <A, E extends { readonly cause: unknown }, R>(
+  layer: Layer.Layer<R>,
+  effect: Effect.Effect<A, E, R>
+): Promise<A> =>
+  Effect.runPromise(
+    effect.pipe(
+      Effect.mapError((failed) => failed.cause),
+      Effect.provide(layer)
+    )
+  );
+
 /** Runs `effect` with the binding services from `env`, as a Promise. */
 export const runWithBindings = <A, E>(
   env: BindingsEnv,

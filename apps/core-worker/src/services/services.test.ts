@@ -8,6 +8,7 @@ import {
   FilesBucket,
   GlobalDatabase,
   R2ReadFailed,
+  runThrowingCause,
   runWithBindings,
   VaultCallFailed,
   Vaults,
@@ -196,5 +197,22 @@ describe("bindingsLayer", () => {
     );
     expect(applied).toBe(42);
     expect(bindingsLayer).toBeFunction();
+  });
+});
+
+describe("runThrowingCause", () => {
+  test("rejects with the binding's own error, as code off Effect expects", async () => {
+    const gone = new Error("Durable Object reset");
+    const namespace = {
+      getByName: () => ({ appliedMigrations: () => Promise.reject(gone) }),
+    } as unknown as Env["USER_VAULT"];
+    await expect(
+      runThrowingCause(
+        Vaults.layer(namespace),
+        Vaults.use((vaults) =>
+          vaults.call("u", (vault) => vault.appliedMigrations())
+        )
+      )
+    ).rejects.toBe(gone);
   });
 });

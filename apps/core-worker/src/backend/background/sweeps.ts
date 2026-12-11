@@ -5,13 +5,13 @@ import { gatedEnv } from "../../deletionGate";
 import { errorMessage } from "../../errors";
 import type { AnalyticsEventItem } from "../../protocol";
 import { sweepStalePendingUploads } from "../../queues/r2Events";
+import { runThrowingCause, Vaults } from "../../services";
 import { reportBackgroundError } from "../../telemetry";
 import type { BackgroundEnv as WorkerBackgroundEnv } from "../../workflows/runtime";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import { apiIdempotencyKeys, sweepRuns, users } from "../global/schema";
 import { BACKUP_TASK } from "../vault/backup";
-import { vaultFor } from "../vault/userVault";
 import { workosClient } from "../workos/client";
 import {
   type AuthFailure,
@@ -210,9 +210,11 @@ export const handleSweepBatch = async (
     }
     const { runId, tasks, teakUserId } = message.body;
     try {
-      const { failed } = await vaultFor(env, teakUserId).runSweeps(
-        teakUserId,
-        tasks
+      const { failed } = await runThrowingCause(
+        Vaults.layer(env.USER_VAULT),
+        Vaults.use((vaults) =>
+          vaults.call(teakUserId, (vault) => vault.runSweeps(teakUserId, tasks))
+        )
       );
       await recordSweep(env, runId, failed.length === 0);
       message.ack();

@@ -1,6 +1,5 @@
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
-import { Effect } from "effect";
-import { Vaults } from "../../services";
+import { runThrowingCause, Vaults } from "../../services";
 import type { Env } from "../env";
 import type { EdgeHandoff } from "./edgeHandoff";
 
@@ -70,26 +69,19 @@ export const limitInvalidAuth = async (
  * `limitApiRequests`: charges one request to its caller's own limit, in
  * their vault. Null while it holds.
  */
-export const limitApiRequest = (
+export const limitApiRequest = async (
   env: Env,
   caller: { rateLimitKey: string; teakUserId: string }
-): Promise<RateLimitRefusal | null> =>
-  Effect.runPromise(
+): Promise<RateLimitRefusal | null> => {
+  const result = await runThrowingCause(
+    Vaults.layer(env.USER_VAULT),
     Vaults.use((vaults) =>
       vaults.call(caller.teakUserId, (vault) =>
         vault.chargeApiRequest(caller.teakUserId, `key:${caller.rateLimitKey}`)
       )
-    ).pipe(
-      Effect.map((result) =>
-        result.ok
-          ? null
-          : rateLimited(
-              result.retryAt,
-              RATE_LIMIT_CONFIG.publicApiRequests.capacity
-            )
-      ),
-      // Thrown as the vault threw it, as before.
-      Effect.mapError((failed) => failed.cause),
-      Effect.provide(Vaults.layer(env.USER_VAULT))
     )
   );
+  return result.ok
+    ? null
+    : rateLimited(result.retryAt, RATE_LIMIT_CONFIG.publicApiRequests.capacity);
+};

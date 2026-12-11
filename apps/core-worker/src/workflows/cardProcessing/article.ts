@@ -12,9 +12,8 @@ import {
 import { searchPrefix } from "@teak/shared/documentText";
 import { sha256Hex } from "@teak/shared/files/hash";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
-import { Effect } from "effect";
 import { runWithAiUsage } from "../../ai/aiUsage";
-import { FilesBucket } from "../../services";
+import { FilesBucket, runThrowingCause } from "../../services";
 import { exponentialStep, type StepConfig } from "../runtime";
 import type { WorkflowTelemetry } from "../telemetry";
 import { generateLinkMetadata } from "./aiMetadata";
@@ -209,11 +208,9 @@ export const summarizeArticle = async (
         return { reason: `ai_${gate}`, status: "skipped" };
       }
       // Transient R2 errors are retried; any other is thrown as R2 threw it.
-      const object = await Effect.runPromise(
-        FilesBucket.use((files) => files.get(article.textKey)).pipe(
-          Effect.mapError((failed) => failed.cause),
-          Effect.provide(FilesBucket.layer(job.env.BUCKET))
-        )
+      const object = await runThrowingCause(
+        FilesBucket.layer(job.env.BUCKET),
+        FilesBucket.use((files) => files.get(article.textKey))
       );
       if (!object) {
         return { reason: "article_missing", status: "skipped" };

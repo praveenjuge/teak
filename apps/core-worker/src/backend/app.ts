@@ -1,5 +1,6 @@
 import { Hono, type MiddlewareHandler } from "hono";
 import type { JWTPayload, JWTVerifyGetKey } from "jose";
+import { runThrowingCause, Vaults } from "../services";
 import {
   bearerToken,
   type VerifiedSession,
@@ -15,7 +16,6 @@ import { discoveryRoutes } from "./mcp/discovery";
 import { mcpRoutes } from "./mcp/server";
 import { readRoutes } from "./reads/routes";
 import { handleAppStoreConnectWebhook } from "./releases/appStoreConnect";
-import { vaultFor } from "./vault/userVault";
 
 interface AppEnv {
   Bindings: Env;
@@ -100,7 +100,14 @@ export const createApp = ({
     "/polar/events",
     async (c) =>
       await handlePolarWebhook(c.req.raw, c.env, async (event) => {
-        await vaultFor(c.env, event.teakUserId).recordAccountEvent(event);
+        await runThrowingCause(
+          Vaults.layer(c.env.USER_VAULT),
+          Vaults.use((vaults) =>
+            vaults.call(event.teakUserId, (vault) =>
+              vault.recordAccountEvent(event)
+            )
+          )
+        );
       })
   );
 
