@@ -6,6 +6,7 @@ import { fromPromise } from "../boundary/entry";
 import { answerJson, handle } from "../boundary/route";
 import { errorMessage } from "../errors";
 import { GlobalDatabase, type VaultStub, Vaults } from "../services";
+import { readSecret, settings } from "../services/config";
 import { devSeedRoutes } from "./devSeed/routes";
 import type { Env } from "./env";
 import * as globalSchema from "./global/schema";
@@ -23,7 +24,7 @@ const digest = (value: string) => createHash("sha256").update(value).digest();
 
 const requireAdmin: MiddlewareHandler<InternalEnv> = async (c, next) => {
   const { env } = c;
-  const expected = env.TEAK_API_ADMIN_TOKEN;
+  const expected = readSecret(env, settings.teakApiAdminToken);
   if (!expected) {
     return c.json({ code: "NOT_FOUND", error: "No such route" }, 404);
   }

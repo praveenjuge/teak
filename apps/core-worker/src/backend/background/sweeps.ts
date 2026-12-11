@@ -8,6 +8,7 @@ import { errorMessage } from "../../errors";
 import type { AnalyticsEventItem } from "../../protocol";
 import { sweepStalePendingUploads } from "../../queues/r2Events";
 import { GlobalDatabase, Queues, Vaults } from "../../services";
+import { readSecret, settings } from "../../services/config";
 import { reportBackgroundError } from "../../telemetry";
 import type { BackgroundEnv as WorkerBackgroundEnv } from "../../workflows/runtime";
 import type { Env } from "../env";
@@ -348,7 +349,12 @@ const listAuthFailures = async (
  * PostHog as `auth_failed`. Skipped without a WorkOS key or analytics.
  */
 export const reportAuthFailures = async (env: Env, scheduledTime: number) => {
-  if (!(env.WORKOS_API_KEY && env.POSTHOG_PROJECT_TOKEN?.trim())) {
+  if (
+    !(
+      readSecret(env, settings.workosApiKey) &&
+      readSecret(env, settings.posthogProjectToken)?.trim()
+    )
+  ) {
     return 0;
   }
   const end = new Date(Math.floor(scheduledTime / HOUR_MS) * HOUR_MS);

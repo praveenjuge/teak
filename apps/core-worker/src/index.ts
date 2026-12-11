@@ -51,6 +51,7 @@ import {
   verifyMultipartPartUrl,
 } from "./protocol";
 import { handleQueueBatch, queueRole } from "./queues";
+import { readSecret, readText, settings } from "./services/config";
 import { handleSignedUpload } from "./storage/upload";
 import { reportServerErrorResponse } from "./telemetry";
 import type { BackgroundEnv } from "./workflows/runtime";
@@ -147,7 +148,10 @@ const handleMultipartPart = async (
   url: URL
 ): Promise<Response> => {
   const requestId = requestIdOf(request);
-  const part = await verifyMultipartPartUrl(env.FILES_SIGNING_SECRET, url);
+  const part = await verifyMultipartPartUrl(
+    readSecret(env, settings.filesSigningSecret) ?? "",
+    url
+  );
   if (!part.ok) {
     return signedUrlError(requestId, part.code, part.message, part.status);
   }
@@ -418,7 +422,7 @@ const handler = {
     }
 
     const verification = await verifySignedFileRequest(
-      env.FILES_SIGNING_SECRET,
+      readSecret(env, settings.filesSigningSecret) ?? "",
       {
         key,
         exp: url.searchParams.get("exp"),
@@ -681,7 +685,7 @@ export class CoreOps extends WorkerEntrypoint<Env> {
   ): Promise<FilesOpResult<Op>> {
     return runOp(gatedEnv(this.env), op, params, {
       ctx: this.ctx,
-      origin: this.env.FILES_BASE,
+      origin: readText(this.env, settings.filesBase),
     });
   }
 }

@@ -9,6 +9,7 @@ import {
   type FilesOpOutcome,
   opOutcome,
 } from "../protocol";
+import { readText, settings } from "../services/config";
 import { runObserved } from "../services/observability";
 
 /** One op call: the op, its params, and the codes the caller takes as a no. */
@@ -55,7 +56,9 @@ export const filesOp = <Op extends FilesOp>(
   FilesOpError | OpReportFailed
 > =>
   opOutcome(
-    opRun(gatedEnv(env), spec.op, spec.params, { origin: env.FILES_BASE }),
+    opRun(gatedEnv(env), spec.op, spec.params, {
+      origin: readText(env, settings.filesBase),
+    }),
     spec.declineCodes
   );
 

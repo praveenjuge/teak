@@ -37,6 +37,7 @@ import { API_PROXY_MAX_BODY_BYTES } from "../../edge/apiProxy";
 import { jsonRpcRateLimited } from "../../edge/edgeRateLimit";
 import { errorMessage } from "../../errors";
 import type { Bindings, TeakConfig } from "../../services";
+import { readText, settings } from "../../services/config";
 import { edgeHandoffFor, handedOffCaller } from "../auth/edgeHandoff";
 import { limitApiRequest, limitInvalidAuth } from "../auth/rateLimits";
 import { authorizeV1, type V1Caller } from "../auth/v1Caller";
@@ -86,10 +87,10 @@ interface McpCall {
 type McpServices = Bindings | TeakConfig;
 
 /** Where card images in the view load from: `FILES_BASE`. */
-const filesOrigin = (env: Env): string =>
-  URL.canParse(env.FILES_BASE ?? "")
-    ? new URL(env.FILES_BASE ?? "").origin
-    : TEAK_FILES_ORIGIN;
+const filesOrigin = (env: Env): string => {
+  const base = readText(env, settings.filesBase);
+  return base && URL.canParse(base) ? new URL(base).origin : TEAK_FILES_ORIGIN;
+};
 
 /** The card view (mcp-app/), which the build puts in the Worker's assets. */
 // The directory, not index.html: asset routing redirects .html paths.
