@@ -1,5 +1,6 @@
 import { describe, expect, test } from "@teak/effect-test";
-import { mapIdOf, refusal, versionCode } from "./android-release.ts";
+import { mapIdOf, versionCode } from "./android-release.ts";
+import { refusal } from "./release-assets.ts";
 
 const run = (ref: string, sha = "head") => ({
   ref,

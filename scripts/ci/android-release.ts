@@ -33,6 +33,9 @@ import {
   summary,
 } from "./actions.ts";
 import {
+  currentRun,
+  mainState,
+  refusal,
   releaseAssets,
   requireSecrets,
   uploadAssets,
@@ -60,39 +63,6 @@ export const versionCode = (version: string) => {
   return major * 1_000_000 + minor * 1000 + patch;
 };
 
-export interface RunRef {
-  readonly ref: string;
-  readonly refName: string;
-  readonly refType: string;
-  readonly sha: string;
-}
-
-/**
- * Why a run may not release `version` for real, or undefined when it may: a
- * tag must be the version's, and a dispatch must run on its tag or on current
- * main containing it.
- */
-export const refusal = (
-  version: string,
-  run: RunRef,
-  dryRun: boolean,
-  main: { readonly head: string; readonly containsTag: boolean }
-): string | undefined => {
-  const tag = `v${version}`;
-  if (run.refType === "tag" && run.refName !== tag) {
-    return `Tag ${run.refName} does not match version ${version}.`;
-  }
-  if (dryRun || run.ref === `refs/tags/${tag}`) {
-    return;
-  }
-  if (run.ref === "refs/heads/main") {
-    return run.sha === main.head && main.containsTag
-      ? undefined
-      : `A real release from main must run on current main, which must contain ${tag}.`;
-  }
-  return `A real release may run only from ${tag} or current main, not ${run.ref}.`;
-};
-
 const Manifest = Schema.fromJsonString(
   Schema.Struct({ version: Schema.String })
 );
@@ -117,28 +87,12 @@ const resolve = Effect.fn("androidRelease.resolve")(function* () {
     cwd: ROOT,
     failure: `The ${tag} tag doesn't exist.`,
   }).pipe(Effect.map((text) => text.trim()));
-  const run: RunRef = {
-    ref: yield* env("GITHUB_REF"),
-    refName: yield* env("GITHUB_REF_NAME"),
-    refType: yield* env("GITHUB_REF_TYPE"),
-    sha: yield* env("GITHUB_SHA"),
-  };
+  const run = yield* currentRun;
   const dryRun =
     run.refType !== "tag" && (yield* optionalEnv("INPUT_DRY_RUN")) === "true";
   const main =
     run.ref === "refs/heads/main" && !dryRun
-      ? {
-          head: (yield* exec(["git", "rev-parse", "origin/main"], {
-            cwd: ROOT,
-          })).trim(),
-          containsTag: yield* exec(
-            ["git", "merge-base", "--is-ancestor", tagCommit, run.sha],
-            { cwd: ROOT }
-          ).pipe(
-            Effect.as(true),
-            Effect.orElseSucceed(() => false)
-          ),
-        }
+      ? yield* mainState(tagCommit, run.sha)
       : { head: "", containsTag: false };
   const refused = refusal(version, run, dryRun, main);
   if (refused) {

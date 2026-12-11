@@ -27,7 +27,7 @@ Release workflows install the repository's packages (`.github/actions/setup-bun`
 
 ## Apple (iPhone, iPad, Mac)
 
-`.github/workflows/apple-release.yml` ships iPhone, iPad and Mac builds to one App Store listing, "Teak: Save Inspirations". Merging a lockstep patch bump to `main` is the only manual step.
+`.github/workflows/apple-release.yml` ships iPhone, iPad and Mac builds to one App Store listing, "Teak: Save Inspirations". Merging a lockstep patch bump to `main` is the only manual step. Each step runs `scripts/ci/apple-release.ts` (logic in `scripts/ci/apple/`, which also holds the team ID, bundle IDs and minimum build number); `apple-release-status.yml` runs its `status` step.
 
 App Store Connect app: `6756574989`
 
