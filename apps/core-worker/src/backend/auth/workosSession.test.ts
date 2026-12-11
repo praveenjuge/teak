@@ -1,12 +1,22 @@
 import { describe, expect, test } from "bun:test";
 import { errors, generateKeyPair, SignJWT } from "jose";
+import { runRejectingAsThrown } from "../background/causeMessage";
 import { CLIENT_ID, fakeAuthKit, SESSION_ID, USER_ID } from "../test/authKit";
 import {
   bearerToken,
+  checkSessionToken,
   KeySetUnavailable,
-  verifyWorkosSession,
-  verifyWorkosSessionClaims,
+  type VerifiedSession,
 } from "./workosSession";
+
+type CheckOptions = Parameters<typeof checkSessionToken>[1];
+const verifyWorkosSessionClaims = (
+  token: string,
+  options: CheckOptions
+): Promise<VerifiedSession | null> =>
+  runRejectingAsThrown(checkSessionToken(token, options));
+const verifyWorkosSession = async (token: string, options: CheckOptions) =>
+  (await verifyWorkosSessionClaims(token, options))?.session ?? null;
 
 const authKit = await fakeAuthKit();
 const verify = (token: string, clientId = CLIENT_ID) =>

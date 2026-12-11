@@ -1,7 +1,6 @@
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import { Effect, Schema } from "effect";
 import { Vaults } from "../../services";
-import { runRejectingAsThrown } from "../background/causeMessage";
 import type { Env } from "../env";
 import type { EdgeHandoff } from "./edgeHandoff";
 
@@ -94,19 +93,3 @@ export const apiRequestLimit = Effect.fn("auth.apiRequestLimit")(
         );
   }
 );
-
-/** `invalidAuthLimit` as a Promise that rejects as the limiter threw. */
-export const limitInvalidAuth = (
-  env: Env,
-  handoff: EdgeHandoff | null
-): Promise<RateLimitRefusal | null> =>
-  runRejectingAsThrown(invalidAuthLimit(env, handoff));
-
-/** `apiRequestLimit` as a Promise that rejects as the vault threw. */
-export const limitApiRequest = (
-  env: Env,
-  caller: { rateLimitKey: string; teakUserId: string }
-): Promise<RateLimitRefusal | null> =>
-  runRejectingAsThrown(
-    apiRequestLimit(caller).pipe(Effect.provide(Vaults.layer(env.USER_VAULT)))
-  );

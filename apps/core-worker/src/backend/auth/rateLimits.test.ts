@@ -1,8 +1,20 @@
 import { describe, expect, test } from "bun:test";
+import { Effect } from "effect";
+import { Vaults } from "../../services";
 import type { Env } from "../env";
 import { fakeD1, migratedGlobalDb } from "../test/storage";
 import type { EdgeHandoff } from "./edgeHandoff";
-import { limitApiRequest, limitInvalidAuth } from "./rateLimits";
+import { apiRequestLimit, invalidAuthLimit } from "./rateLimits";
+
+const limitInvalidAuth = (env: Env, handoff: EdgeHandoff | null) =>
+  Effect.runPromise(invalidAuthLimit(env, handoff));
+const limitApiRequest = (
+  env: Env,
+  caller: { rateLimitKey: string; teakUserId: string }
+) =>
+  Effect.runPromise(
+    apiRequestLimit(caller).pipe(Effect.provide(Vaults.layer(env.USER_VAULT)))
+  );
 
 // The public API's request limits: the shared invalid-credential limit,
 // skipped where the edge proxy already charged the request (`EdgeHandoff`),

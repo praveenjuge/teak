@@ -5,7 +5,6 @@ import {
 } from "@teak/shared/workosIds";
 import { Data, Effect } from "effect";
 import { errors, type JWTPayload, type JWTVerifyGetKey, jwtVerify } from "jose";
-import { runRejectingAsThrown } from "../background/causeMessage";
 import { parseWorkosApiBase, workosIssuer } from "../workos/workosApi";
 import { remoteKeySet } from "./jwksCache";
 
@@ -136,23 +135,6 @@ export const checkSessionToken = Effect.fn("auth.checkSessionToken")(function* (
     },
   };
 });
-
-/**
- * `checkSessionToken` as a Promise: null for a token that doesn't verify,
- * and rejects with `KeySetUnavailable` when the keys can't be read.
- */
-export const verifyWorkosSessionClaims = (
-  token: string,
-  options: SessionCheckOptions
-): Promise<VerifiedSession | null> =>
-  runRejectingAsThrown(checkSessionToken(token, options));
-
-/** `verifyWorkosSessionClaims`'s session alone. */
-export const verifyWorkosSession = async (
-  token: string,
-  options: SessionCheckOptions
-): Promise<WorkosSession | null> =>
-  (await verifyWorkosSessionClaims(token, options))?.session ?? null;
 
 /** The bearer token of an `Authorization` header, if it has one. */
 export const bearerToken = (header: string | undefined): string | null => {

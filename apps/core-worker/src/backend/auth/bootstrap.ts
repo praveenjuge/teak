@@ -14,7 +14,6 @@ import type { JWTPayload } from "jose";
 import { type GlobalDatabaseFailed, globalDb, Vaults } from "../../services";
 import { readSetting, settings } from "../../services/config";
 import { onGlobal } from "../../services/globalDatabase";
-import { runRejectingAsThrown } from "../background/causeMessage";
 import type { Env } from "../env";
 import { users } from "../global/schema";
 import {
@@ -296,14 +295,6 @@ export const bootstrap = (
         )
       ).pipe(Effect.provide(Vaults.layer(env.USER_VAULT))),
   });
-
-/** `bootstrap` as a Promise that rejects as D1 or the vault threw. */
-export const runBootstrap = (
-  env: Env,
-  claims: JWTPayload | null,
-  args: SignupContext
-): Promise<BootstrapResult> =>
-  runRejectingAsThrown(bootstrap(env, claims, args));
 
 /** Answers `ensureUserWithSignup` as the app API does. */
 export const bootstrapAnswer = (

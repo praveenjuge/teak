@@ -1,9 +1,8 @@
 import { MAX_BEARER_LENGTH, parseBearer } from "@teak/shared/bearer";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 import { GlobalDatabase, Vaults } from "../../services";
 import { consentCheck } from "../account/workos";
-import { runRejectingAsThrown } from "../background/causeMessage";
 import type { Env } from "../env";
 import { connectIssuer, connectResources } from "./connect";
 import { revocableConnectTokenPrincipal } from "./workosConnectTokens";
@@ -63,19 +62,3 @@ export const oauthDisconnect = Effect.fn("auth.oauthDisconnect")(function* (
   );
   return answer(done.status);
 });
-
-/** `oauthDisconnect` as a Promise that rejects as D1 or the vault threw. */
-export const serveOAuthDisconnect = (
-  env: Env,
-  request: Request
-): Promise<Response> =>
-  runRejectingAsThrown(
-    oauthDisconnect(env, request).pipe(
-      Effect.provide(
-        Layer.merge(
-          GlobalDatabase.layer(env.GLOBAL_DB),
-          Vaults.layer(env.USER_VAULT)
-        )
-      )
-    )
-  );
