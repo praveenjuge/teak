@@ -1,4 +1,4 @@
-import { Data, Effect } from "effect";
+import { Context, Data, Effect, Layer } from "effect";
 import { errorMessage } from "../errors";
 import { OpFailure } from "../opFailure";
 import type { FilesAiGenerationFacts } from "../protocol";
@@ -7,7 +7,7 @@ import {
   aiRunOptions,
   type WorkersAiBinding,
 } from "./aiGateway";
-import { currentAiUsageContext } from "./aiUsage";
+import { type AiUsageContext, currentAiUsageContext } from "./aiUsage";
 
 /**
  * How often the AI Gateway tries a failed call again inside the op, before
@@ -126,6 +126,12 @@ export interface WorkersAiCall {
   functionId: string;
   input: Record<string, unknown>;
   model: string;
+  /**
+   * Whose call it is, for the AI Gateway's usage metadata. Left out, it's
+   * read from `runWithAiUsage` where `workersAi` is called; code that runs
+   * the call later, on an Effect fiber, captures it first.
+   */
+  usage?: AiUsageContext;
 }
 
 const classify = (cause: unknown): WorkersAiError => {
@@ -151,7 +157,7 @@ export const workersAi = (
     return Effect.fail(new WorkersAiMissing());
   }
   // Read now, in the caller's context, not later on the Effect's fiber.
-  const usage = currentAiUsageContext();
+  const usage = call.usage ?? currentAiUsageContext();
   const options = aiRunOptions(
     env,
     call.capacityRetries ?? WORKERS_AI_CAPACITY_RETRIES,
@@ -168,6 +174,27 @@ export const workersAi = (
     catch: classify,
   });
 };
+
+export interface WorkersAiShape {
+  /** One Workers AI call through the AI Gateway (`workersAi`). */
+  readonly run: (call: WorkersAiCall) => Effect.Effect<unknown, WorkersAiError>;
+}
+
+/**
+ * Workers AI, `AI`, as an Effect service, with the AI Gateway settings from
+ * the same `env`. A missing `AI` fails each call with `WorkersAiMissing`.
+ */
+export class WorkersAi extends Context.Service<WorkersAi, WorkersAiShape>()(
+  "teak/WorkersAi"
+) {
+  static readonly make = (env: WorkersAiEnv): WorkersAiShape => ({
+    run: (call) => Effect.suspend(() => workersAi(env, call)),
+  });
+
+  /** Built per request, from that request's `env`. */
+  static readonly layer = (env: WorkersAiEnv) =>
+    Layer.succeed(WorkersAi, WorkersAi.make(env));
+}
 
 /**
  * The thrown form of a `workersAi` failure that op code answers with. Busy or
@@ -202,9 +229,13 @@ export const workersAiThrown = (
 export const runWorkersAi = (
   env: WorkersAiEnv,
   call: WorkersAiCall
-): Promise<unknown> =>
-  Effect.runPromise(
-    workersAi(env, call).pipe(
-      Effect.mapError((error) => workersAiThrown(error, call.aiFacts))
+): Promise<unknown> => {
+  // Read now, in the caller's `runWithAiUsage`, before the fiber runs.
+  const usage = call.usage ?? currentAiUsageContext();
+  return Effect.runPromise(
+    WorkersAi.use((ai) => ai.run(usage ? { ...call, usage } : call)).pipe(
+      Effect.mapError((error) => workersAiThrown(error, call.aiFacts)),
+      Effect.provide(WorkersAi.layer(env))
     )
   );
+};

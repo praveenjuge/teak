@@ -12,7 +12,9 @@ import {
 import { searchPrefix } from "@teak/shared/documentText";
 import { sha256Hex } from "@teak/shared/files/hash";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
+import { Effect } from "effect";
 import { runWithAiUsage } from "../../ai/aiUsage";
+import { FilesBucket } from "../../services";
 import { exponentialStep, type StepConfig } from "../runtime";
 import type { WorkflowTelemetry } from "../telemetry";
 import { generateLinkMetadata } from "./aiMetadata";
@@ -206,7 +208,13 @@ export const summarizeArticle = async (
       if (gate !== "allowed") {
         return { reason: `ai_${gate}`, status: "skipped" };
       }
-      const object = await job.env.BUCKET.get(article.textKey);
+      // Transient R2 errors are retried; any other is thrown as R2 threw it.
+      const object = await Effect.runPromise(
+        FilesBucket.use((files) => files.get(article.textKey)).pipe(
+          Effect.mapError((failed) => failed.cause),
+          Effect.provide(FilesBucket.layer(job.env.BUCKET))
+        )
+      );
       if (!object) {
         return { reason: "article_missing", status: "skipped" };
       }

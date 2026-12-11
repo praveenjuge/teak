@@ -1,0 +1,37 @@
+import { Effect, Layer } from "effect";
+import { WorkersAi } from "../ai/workersAi";
+import type { Env } from "../backend/env";
+import { FilesBucket } from "./filesBucket";
+import { GlobalDatabase } from "./globalDatabase";
+import { Vaults } from "./vaults";
+
+export { WorkersAi } from "../ai/workersAi";
+export { FilesBucket, R2ReadFailed } from "./filesBucket";
+export { GlobalDatabase, GlobalDatabaseFailed } from "./globalDatabase";
+export { VaultCallFailed, type VaultStub, Vaults } from "./vaults";
+
+// Effect services for the Worker's Cloudflare bindings. Cloudflare hands a
+// Worker its `env` per request, so each layer is built from the request's
+// `env`; tests provide fakes with `Layer.succeed(Service, ...)` instead.
+// Code that isn't on Effect yet keeps using the bindings directly.
+
+/** Every binding service. */
+export type Bindings = FilesBucket | GlobalDatabase | Vaults | WorkersAi;
+
+export type BindingsEnv = Pick<Env, "BUCKET" | "GLOBAL_DB" | "USER_VAULT"> &
+  Parameters<typeof WorkersAi.layer>[0];
+
+/** Every binding service, from one request's `env`. */
+export const bindingsLayer = (env: BindingsEnv): Layer.Layer<Bindings> =>
+  Layer.mergeAll(
+    FilesBucket.layer(env.BUCKET),
+    GlobalDatabase.layer(env.GLOBAL_DB),
+    Vaults.layer(env.USER_VAULT),
+    WorkersAi.layer(env)
+  );
+
+/** Runs `effect` with the binding services from `env`, as a Promise. */
+export const runWithBindings = <A, E>(
+  env: BindingsEnv,
+  effect: Effect.Effect<A, E, Bindings>
+): Promise<A> => Effect.runPromise(Effect.provide(effect, bindingsLayer(env)));

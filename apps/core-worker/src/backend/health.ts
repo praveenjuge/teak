@@ -1,6 +1,8 @@
+import { Duration, Effect, Layer } from "effect";
 import globalJournal from "../../migrations/global/meta/_journal.json";
+import { GlobalDatabase, Vaults } from "../services";
 import type { Env } from "./env";
-import { VAULT_MIGRATIONS, vaultFor } from "./vault/userVault";
+import { VAULT_MIGRATIONS } from "./vault/userVault";
 
 // A name no Teak user ID can take (IDs are lowercase alphanumerics), so
 // the probe never wakes a real user's vault.
@@ -38,63 +40,69 @@ const migrated = (applied: number, bundled: number): Check =>
     ? { ok: true, migrations: applied }
     : { ok: false, error: `applied ${applied} of ${bundled} migrations` };
 
-const checkGlobal = async (env: Env): Promise<Check> => {
-  try {
-    const row = await env.GLOBAL_DB.prepare(
-      `SELECT count(*) AS applied FROM ${D1_MIGRATIONS}`
-    ).first<{ applied: number }>();
-    return migrated(row?.applied ?? 0, GLOBAL_MIGRATIONS);
-  } catch (error) {
-    return unreachable("global", error);
-  }
-};
+const checkGlobal: Effect.Effect<Check, never, GlobalDatabase> =
+  GlobalDatabase.use((global) =>
+    global.query((_, d1) =>
+      d1
+        .prepare(`SELECT count(*) AS applied FROM ${D1_MIGRATIONS}`)
+        .first<{ applied: number }>()
+    )
+  ).pipe(
+    Effect.map((row) => migrated(row?.applied ?? 0, GLOBAL_MIGRATIONS)),
+    Effect.catch((error) => Effect.succeed(unreachable("global", error.cause)))
+  );
 
-const checkVault = async (env: Env): Promise<Check> => {
-  try {
-    const applied = await vaultFor(env, PROBE_VAULT).appliedMigrations();
-    return migrated(applied, VAULT_MIGRATIONS);
-  } catch (error) {
-    return unreachable("vault", error);
-  }
-};
+const checkVault: Effect.Effect<Check, never, Vaults> = Vaults.use((vaults) =>
+  vaults.call(PROBE_VAULT, (vault) => vault.appliedMigrations())
+).pipe(
+  Effect.map((applied) => migrated(applied, VAULT_MIGRATIONS)),
+  Effect.catch((error) => Effect.succeed(unreachable("vault", error.cause)))
+);
 
 // The file ops answer over the `CORE` self-binding.
-const checkCore = async (env: Env): Promise<Check> => {
-  if (!env.CORE) {
-    return { ok: null, reason: "not bound" };
+const checkCore = (core: Env["CORE"]): Effect.Effect<Check> => {
+  if (!core) {
+    return Effect.succeed({ ok: null, reason: "not bound" });
   }
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    await Promise.race([
-      env.CORE.capabilities({}),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error("timed out")),
-          CORE_TIMEOUT_MS
-        );
-      }),
-    ]);
-    return { ok: true };
-  } catch (error) {
-    return unreachable("core", error);
-  } finally {
-    clearTimeout(timer);
-  }
+  return Effect.tryPromise({
+    try: () => core.capabilities({}),
+    catch: (error) => error,
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: Duration.millis(CORE_TIMEOUT_MS),
+      orElse: () => Effect.fail(new Error("timed out")),
+    }),
+    Effect.as<Check>({ ok: true }),
+    Effect.catch((error) => Effect.succeed(unreachable("core", error)))
+  );
 };
+
+/** `checkHealth`, on the binding services. */
+export const health = (
+  core: Env["CORE"]
+): Effect.Effect<Health, never, GlobalDatabase | Vaults> =>
+  Effect.all([checkGlobal, checkVault, checkCore(core)], {
+    concurrency: "unbounded",
+  }).pipe(
+    Effect.map(([global, vault, coreCheck]) => ({
+      ok: [global, vault, coreCheck].every((check) => check.ok !== false),
+      checks: { global, vault, core: coreCheck },
+    }))
+  );
 
 /**
  * The backend's own health: D1 answers with its migrations applied, a vault
  * wakes with every migration applied, and the Core Worker answers over its
  * service binding where one is bound.
  */
-export const checkHealth = async (env: Env): Promise<Health> => {
-  const [global, vault, core] = await Promise.all([
-    checkGlobal(env),
-    checkVault(env),
-    checkCore(env),
-  ]);
-  return {
-    ok: [global, vault, core].every((check) => check.ok !== false),
-    checks: { global, vault, core },
-  };
-};
+export const checkHealth = (env: Env): Promise<Health> =>
+  Effect.runPromise(
+    health(env.CORE).pipe(
+      Effect.provide(
+        Layer.merge(
+          GlobalDatabase.layer(env.GLOBAL_DB),
+          Vaults.layer(env.USER_VAULT)
+        )
+      )
+    )
+  );

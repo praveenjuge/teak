@@ -6,7 +6,9 @@ import {
   type TeakClientSource,
 } from "@teak/shared/publicApiHeaders";
 import { drizzle } from "drizzle-orm/d1";
+import { Effect } from "effect";
 import type { JWTVerifyGetKey } from "jose";
+import { GlobalDatabase } from "../../services";
 import type { Env } from "../env";
 import {
   API_KEY_ACCESS,
@@ -91,20 +93,28 @@ const keyIsUsable = async (
  * `validateComponentApiKey`: the owner of a live API key, or null for a key
  * D1 doesn't hold or won't accept.
  */
-const keyOwner = async (
+const keyOwner = (
   env: Env,
   token: string
-): Promise<{ keyId?: string; teakUserId: string | null }> => {
-  const db = drizzle(env.GLOBAL_DB, { schema: globalSchema });
-  const key = await validateKey(db, token, Date.now());
-  if (!key) {
-    return { teakUserId: null };
-  }
-  return {
-    keyId: key.keyId,
-    teakUserId: (await keyIsUsable(db, key)) ? key.ownerId : null,
-  };
-};
+): Promise<{ keyId?: string; teakUserId: string | null }> =>
+  Effect.runPromise(
+    GlobalDatabase.use((global) =>
+      Effect.gen(function* () {
+        const key = yield* global.query((db) =>
+          validateKey(db, token, Date.now())
+        );
+        if (!key) {
+          return { teakUserId: null };
+        }
+        const usable = yield* global.query((db) => keyIsUsable(db, key));
+        return { keyId: key.keyId, teakUserId: usable ? key.ownerId : null };
+      })
+    ).pipe(
+      // Thrown as D1 threw it, as before.
+      Effect.mapError((failed) => failed.cause),
+      Effect.provide(GlobalDatabase.layer(env.GLOBAL_DB))
+    )
+  );
 
 /** The app a session call names, or `web`. */
 const clientSource = (request: Request): TeakClientSource => {
