@@ -1,4 +1,6 @@
 import {
+  _createCache,
+  _createIntlFormatters,
   createTranslator,
   type IntlError,
   IntlErrorCode,
@@ -47,12 +49,22 @@ const reportError = (error: IntlError) => {
   }
 };
 
+// One cache for every translator. Left to itself, use-intl gives each
+// translator its own, and every component makes one as it mounts, so each
+// page switch parsed every message with values and built every Intl
+// formatter again for each card on it. Entries are keyed by the message
+// text, locale and formats, never the values, so sharing them is safe.
+const sharedCache = _createCache();
+const sharedFormatters = _createIntlFormatters(sharedCache);
+
 export const createTeakTranslator = <const N extends TeakNamespace = never>(
   locale: UiLocale,
   messages: Messages,
   namespace?: N
 ) =>
   createTranslator<Messages, N>({
+    _cache: sharedCache,
+    _formatters: sharedFormatters,
     locale: htmlLang(locale),
     messages,
     namespace,

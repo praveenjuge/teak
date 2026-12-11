@@ -32,6 +32,22 @@ describe("translator", () => {
     expect(t("save")).toBe("Speichern");
     expect(t("cancel")).toBe(englishMessages.common.cancel);
   });
+
+  test("translators share parsed messages without mixing up languages", () => {
+    // The same message text in two languages, formatted by translators made
+    // one after the other, as two components mounting would.
+    const messages = withEnglishFallback({
+      common: { save: "{count, number} saved" },
+    });
+    const english = createTeakTranslator("en", messages, "common");
+    const german = createTeakTranslator("de", messages, "common");
+    const values = { count: 1234.5 } as never;
+    expect(english("save", values)).toBe("1,234.5 saved");
+    expect(german("save", values)).toBe("1.234,5 saved");
+    expect(createTeakTranslator("en", messages, "common")("save", values)).toBe(
+      "1,234.5 saved"
+    );
+  });
 });
 
 describe("pseudo-locale", () => {

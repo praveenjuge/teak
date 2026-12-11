@@ -21,10 +21,13 @@ export default function LoadedMarkdownTextEditor({
   standInFocus?: StandInFocus;
 }) {
   const [handOver] = useState(() => Boolean(standInFocus?.current));
+  // An empty editor looks the same as its stand-in, which covers the frames
+  // before Tiptap has made the editor, so the composer never blinks out.
+  const [startsEmpty] = useState(() => props.value === "");
   const [editor, setEditor] = useState<Editor | null>(null);
   const standIn = useRef<HTMLTextAreaElement>(null);
   const handedOver = useRef(false);
-  const showStandIn = handOver && !editor;
+  const showStandIn = (handOver || startsEmpty) && !editor;
 
   useScopedLayout(
     () =>
@@ -46,7 +49,8 @@ export default function LoadedMarkdownTextEditor({
       Effect.sync(() => {
         // Once only, and never to a destroyed editor: a hidden <Activity> page
         // reruns this when it comes back, after useEditor destroyed the old one.
-        if (handOver && editor && !editor.isDestroyed && !handedOver.current) {
+        const focused = handOver || Boolean(standInFocus?.current);
+        if (focused && editor && !editor.isDestroyed && !handedOver.current) {
           handedOver.current = true;
           // Focus now: Tiptap's focus command waits a frame, and a keystroke in
           // that frame would land on the page.
@@ -55,13 +59,18 @@ export default function LoadedMarkdownTextEditor({
           view.focus();
         }
       }),
-    [editor, handOver]
+    [editor, handOver, standInFocus]
   );
 
   return (
     <EditorFieldset {...props}>
       {showStandIn && standInFocus ? (
-        <MarkdownStandIn {...props} focus={standInFocus} ref={standIn} />
+        <MarkdownStandIn
+          {...props}
+          autoFocus={false}
+          focus={standInFocus}
+          ref={standIn}
+        />
       ) : null}
       <div className={showStandIn ? "hidden" : "contents"}>
         <RichMarkdownEditor
