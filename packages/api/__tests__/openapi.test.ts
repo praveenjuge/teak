@@ -22,6 +22,9 @@ describe("the OpenAPI document", () => {
   });
 
   test("openapi.json is current (run `bun run generate`)", () => {
-    expect(readFileSync(OPENAPI_PATH, "utf-8")).toBe(openApiJson());
+    // Compared as JSON: Biome formats the committed file its own way.
+    expect(JSON.parse(readFileSync(OPENAPI_PATH, "utf-8"))).toEqual(
+      JSON.parse(openApiJson())
+    );
   });
 });
