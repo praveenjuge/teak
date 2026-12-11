@@ -33,7 +33,11 @@ export class Vaults extends Context.Service<Vaults, VaultsShape>()(
         Effect.tryPromise({
           try: () => Promise.resolve().then(() => run(stub(userId))),
           catch: (cause) => new VaultCallFailed({ cause, userId }),
-        }),
+        }).pipe(
+          Effect.withSpan("Vaults.call", {
+            attributes: { "teak.user_id": userId },
+          })
+        ),
     };
   };
 

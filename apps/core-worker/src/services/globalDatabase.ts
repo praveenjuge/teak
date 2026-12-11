@@ -37,7 +37,7 @@ export class GlobalDatabase extends Context.Service<
           // Like `await run()`: a value or a synchronous throw counts too.
           try: () => Promise.resolve().then(() => run(db, d1)),
           catch: (cause) => new GlobalDatabaseFailed({ cause }),
-        }),
+        }).pipe(Effect.withSpan("GlobalDatabase.query")),
     };
   };
 

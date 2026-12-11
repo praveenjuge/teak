@@ -5,12 +5,11 @@ import {
   RENDERER_PROTOCOL,
 } from "../../container/src/protocol";
 import { OpFailure, runOpEffect } from "../opFailure";
+import { Containers } from "../services/containers";
 import {
   CONTAINER_START_ALLOWANCE_MS,
   type ContainerError,
-  containerPoolSize,
   containerStep,
-  poolPost,
   RendererUnavailable,
   withFixedLength,
 } from "./containerPool";
@@ -224,38 +223,27 @@ export interface RendererJob {
  * instance answers, `RendererDeclined` when the renderer can't do this file,
  * `source_too_large`, or `RendererBadRequest`.
  */
-export const renderer = (
-  env: RendererEnv,
-  job: RendererJob,
-  random: () => number = Math.random
-): Effect.Effect<RendererResult, RendererError> =>
+export const rendererJob = (
+  job: RendererJob
+): Effect.Effect<RendererResult, RendererError, Containers> =>
   Effect.gen(function* () {
-    const response = yield* poolPost(
-      {
-        host: "renderer",
-        namespace: env.MEDIA_RENDERER,
-        reasonPrefix: "",
-        size: containerPoolSize(env.MEDIA_RENDERER_INSTANCES),
+    const containers = yield* Containers;
+    const response = yield* containers.post("renderer", {
+      body: async () => {
+        const source = await job.openSource();
+        if (source.size > FILES_UPLOAD_MAX_BYTES) {
+          await source.body.cancel().catch(() => undefined);
+          throw new OpFailure("source_too_large");
+        }
+        return {
+          body: withFixedLength(source.body, source.size),
+          contentType: "application/octet-stream",
+        };
       },
-      {
-        body: async () => {
-          const source = await job.openSource();
-          if (source.size > FILES_UPLOAD_MAX_BYTES) {
-            await source.body.cancel().catch(() => undefined);
-            throw new OpFailure("source_too_large");
-          }
-          return {
-            body: withFixedLength(source.body, source.size),
-            contentType: "application/octet-stream",
-          };
-        },
-        busyReason: async (busy) =>
-          (await readErrorCode(busy)) || "unavailable",
-        path: job.path,
-        timeoutMs: job.timeoutMs + CONTAINER_START_ALLOWANCE_MS,
-      },
-      random
-    );
+      busyReason: async (busy) => (await readErrorCode(busy)) || "unavailable",
+      path: job.path,
+      timeoutMs: job.timeoutMs + CONTAINER_START_ALLOWANCE_MS,
+    });
     if (response.ok) {
       return yield* rendererOutputs(response, job.outputs);
     }
@@ -278,6 +266,14 @@ export const renderer = (
     }
   });
 
+/** `rendererJob` with the Containers from `env`. */
+export const renderer = (
+  env: RendererEnv,
+  job: RendererJob,
+  random: () => number = Math.random
+): Effect.Effect<RendererResult, RendererError> =>
+  rendererJob(job).pipe(Effect.provide(Containers.layer(env, random)));
+
 /** `renderer` for async code, throwing what it threw before. */
 export const callRenderer = (
   env: RendererEnv,
@@ -285,31 +281,28 @@ export const callRenderer = (
   random: () => number = Math.random
 ): Promise<RendererResult> => runOpEffect(renderer(env, job, random));
 
-export const checkRendererHealth = async (
+export const checkRendererHealth = (
   env: RendererEnv
-): Promise<{ rendererHealthy: boolean; rendererProtocol: number | null }> => {
-  const namespace = env.MEDIA_RENDERER;
-  if (!namespace) {
-    return { rendererHealthy: false, rendererProtocol: null };
-  }
-  try {
-    const response = await namespace
-      .get(namespace.idFromName("renderer-0"))
-      .fetch(
-        new Request("http://renderer/health", {
-          signal: AbortSignal.timeout(CONTAINER_START_ALLOWANCE_MS),
-        })
+): Promise<{ rendererHealthy: boolean; rendererProtocol: number | null }> =>
+  runOpEffect(
+    Effect.gen(function* () {
+      const containers = yield* Containers;
+      const response = yield* containers.probe(
+        "renderer",
+        "/health",
+        CONTAINER_START_ALLOWANCE_MS
       );
-    const health = (await response.json().catch(() => null)) as {
-      protocol?: unknown;
-    } | null;
-    const protocol =
-      typeof health?.protocol === "number" ? health.protocol : null;
-    return {
-      rendererHealthy: response.ok && protocol === RENDERER_PROTOCOL,
-      rendererProtocol: protocol,
-    };
-  } catch {
-    return { rendererHealthy: false, rendererProtocol: null };
-  }
-};
+      const health = response
+        ? ((yield* Effect.promise(() => response.json().catch(() => null))) as {
+            protocol?: unknown;
+          } | null)
+        : null;
+      const protocol =
+        typeof health?.protocol === "number" ? health.protocol : null;
+      return {
+        rendererHealthy:
+          response?.ok === true && protocol === RENDERER_PROTOCOL,
+        rendererProtocol: protocol,
+      };
+    }).pipe(Effect.provide(Containers.layer(env)))
+  );

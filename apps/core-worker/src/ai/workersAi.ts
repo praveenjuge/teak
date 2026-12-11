@@ -173,7 +173,15 @@ export const workersAi = (
     try: () =>
       Promise.resolve().then(() => ai.run(call.model, call.input, options)),
     catch: classify,
-  });
+  }).pipe(
+    Effect.withSpan("WorkersAi.run", {
+      attributes: {
+        "ai.function_id": call.functionId,
+        "ai.model": call.model,
+        ...(usage?.cardId ? { "teak.card_id": usage.cardId } : {}),
+      },
+    })
+  );
 };
 
 export interface WorkersAiShape {

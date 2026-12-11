@@ -23,12 +23,15 @@ export interface FilesBucketShape {
   readonly head: (key: string) => Effect.Effect<R2Object | null, R2ReadFailed>;
 }
 
-const read = <T>(key: string, run: () => Promise<T>) =>
+const read = <T>(span: string, key: string, run: () => Promise<T>) =>
   retrying(run, {
     attempts: R2_READ_ATTEMPTS,
     delayMs: r2ReadDelayMs,
     isRetryable: isTransientR2Error,
-  }).pipe(Effect.mapError((cause) => new R2ReadFailed({ cause, key })));
+  }).pipe(
+    Effect.mapError((cause) => new R2ReadFailed({ cause, key })),
+    Effect.withSpan(span, { attributes: { "r2.key": key } })
+  );
 
 /**
  * The files bucket, `BUCKET`, for reads: the same retries `retryingReads`
@@ -40,8 +43,8 @@ export class FilesBucket extends Context.Service<
 >()("teak/FilesBucket") {
   static readonly make = (bucket: R2Bucket): FilesBucketShape => ({
     bucket,
-    get: (key) => read(key, () => bucket.get(key)),
-    head: (key) => read(key, () => bucket.head(key)),
+    get: (key) => read("FilesBucket.get", key, () => bucket.get(key)),
+    head: (key) => read("FilesBucket.head", key, () => bucket.head(key)),
   });
 
   /** Built per request, from that request's `env.BUCKET`. */

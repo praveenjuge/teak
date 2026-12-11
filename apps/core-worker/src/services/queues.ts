@@ -54,7 +54,14 @@ export class Queues extends Context.Service<Queues, QueuesShape>()(
       return Effect.tryPromise({
         try: () => Promise.resolve().then(() => binding.sendBatch(messages)),
         catch: (cause) => new QueueSendFailed({ cause, queue }),
-      });
+      }).pipe(
+        Effect.withSpan("Queues.sendBatch", {
+          attributes: {
+            "queue.messages": messages.length,
+            "queue.name": queue,
+          },
+        })
+      );
     };
     return {
       sendBatch,

@@ -3,6 +3,7 @@ import { WorkersAi } from "../ai/workersAi";
 import type { Env } from "../backend/env";
 import type { GlobalDb } from "../backend/reads/context";
 import type { TeakConfig } from "./config";
+import { Containers, type ContainersEnv } from "./containers";
 import { FilesBucket } from "./filesBucket";
 import { GlobalDatabase, type GlobalDrizzle } from "./globalDatabase";
 import { baseObservabilityLayer, observabilityLayer } from "./observability";
@@ -12,6 +13,7 @@ import { VectorIndexes } from "./vectorIndexes";
 
 export { WorkersAi } from "../ai/workersAi";
 export { readSetting, settings, TeakConfig } from "./config";
+export { type ContainerHost, Containers } from "./containers";
 export { reportError, withReportAttributes } from "./errorReporting";
 export { FilesBucket, R2ReadFailed } from "./filesBucket";
 export { GlobalDatabase, GlobalDatabaseFailed } from "./globalDatabase";
@@ -31,6 +33,7 @@ export { VectorIndexes } from "./vectorIndexes";
 
 /** Every binding service. */
 export type Bindings =
+  | Containers
   | FilesBucket
   | GlobalDatabase
   | Queues
@@ -40,6 +43,7 @@ export type Bindings =
 
 export type BindingsEnv = Pick<Env, "BUCKET" | "GLOBAL_DB" | "USER_VAULT"> &
   QueuesEnv &
+  ContainersEnv &
   Parameters<typeof WorkersAi.layer>[0];
 
 /**
@@ -51,6 +55,7 @@ export const bindingsLayer = (
 ): Layer.Layer<Bindings | TeakConfig> =>
   Layer.mergeAll(
     observabilityLayer(env),
+    Containers.layer(env),
     FilesBucket.layer(env.BUCKET),
     GlobalDatabase.layer(env.GLOBAL_DB),
     Queues.layer(env),
