@@ -446,38 +446,41 @@ describe("MCP clients", () => {
   test.each([
     ["2026-07-28", { pin: "2026-07-28" }],
     ["2025 handshake", "legacy"],
-  ] as const)("%s lists tools, calls one and reads the card view", async (_, mode) => {
-    const client = await connect(mode as VersionNegotiationMode);
-    try {
-      const { tools } = await client.listTools();
-      expect(tools.length).toBeGreaterThan(40);
-      const getCard = tools.find((tool) => tool.name === "teak_v1_get_card");
-      expect(getCard?._meta?.ui).toEqual({
-        resourceUri: TEAK_APP_RESOURCE_URI,
-      });
-      const listed: any = await client.callTool({
-        name: "teak_v1_list_cards",
-        arguments: {},
-      });
-      expect(listed.isError).not.toBe(true);
-      expect(listed.structuredContent.items).toEqual([]);
-      const refused: any = await client.callTool({
-        name: "teak_v1_get_card",
-        arguments: {},
-      });
-      expect(refused.isError).toBe(true);
-      expect(refused.content[0].text).toBe(
-        "INVALID_INPUT: `cardId` is required"
-      );
-      const view = await client.readResource({ uri: TEAK_APP_RESOURCE_URI });
-      expect(view.contents[0]).toMatchObject({
-        text: CARD_VIEW,
-        _meta: { ui: { prefersBorder: true } },
-      });
-    } finally {
-      await client.close();
+  ] as const)(
+    "%s lists tools, calls one and reads the card view",
+    async (_, mode) => {
+      const client = await connect(mode as VersionNegotiationMode);
+      try {
+        const { tools } = await client.listTools();
+        expect(tools.length).toBeGreaterThan(40);
+        const getCard = tools.find((tool) => tool.name === "teak_v1_get_card");
+        expect(getCard?._meta?.ui).toEqual({
+          resourceUri: TEAK_APP_RESOURCE_URI,
+        });
+        const listed: any = await client.callTool({
+          name: "teak_v1_list_cards",
+          arguments: {},
+        });
+        expect(listed.isError).not.toBe(true);
+        expect(listed.structuredContent.items).toEqual([]);
+        const refused: any = await client.callTool({
+          name: "teak_v1_get_card",
+          arguments: {},
+        });
+        expect(refused.isError).toBe(true);
+        expect(refused.content[0].text).toBe(
+          "INVALID_INPUT: `cardId` is required"
+        );
+        const view = await client.readResource({ uri: TEAK_APP_RESOURCE_URI });
+        expect(view.contents[0]).toMatchObject({
+          text: CARD_VIEW,
+          _meta: { ui: { prefersBorder: true } },
+        });
+      } finally {
+        await client.close();
+      }
     }
-  });
+  );
 
   test("a 2025 session never leaves the request", async () => {
     const opened = await mcp(

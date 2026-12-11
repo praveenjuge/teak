@@ -45,7 +45,7 @@ const VERSION_HEADER = "mcp-protocol-version";
 export interface McpServerInfo {
   readonly icons?: ReadonlyArray<{
     readonly mimeType?: string;
-    readonly sizes?: ReadonlyArray<string>;
+    readonly sizes?: readonly string[];
     readonly src: string;
   }>;
   readonly instructions: string;
@@ -123,9 +123,7 @@ const requestServer = <E>(request: Request, options: McpServeOptions<E>) =>
     const handler = HttpEffect.toWebHandlerWith<
       never,
       HttpServerRequest.HttpServerRequest | Scope.Scope
-    >(yield* Effect.context<never>())(
-      app
-    );
+    >(yield* Effect.context<never>())(app);
     const url = new URL("/mcp", request.url);
     // CORS is the route's (`withMcpCors`); the server never sees an origin.
     const base = new Headers(request.headers);
@@ -151,7 +149,10 @@ const requestServer = <E>(request: Request, options: McpServeOptions<E>) =>
 
 /** Opens a session inside the request for a sessionful revision. */
 const openSession = (
-  send: (body: string, headers?: Record<string, string>) => Effect.Effect<Answer>,
+  send: (
+    body: string,
+    headers?: Record<string, string>
+  ) => Effect.Effect<Answer>,
   protocolVersion: string
 ) =>
   Effect.gen(function* () {

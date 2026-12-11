@@ -4,7 +4,6 @@ import { TEAK_FILES_ORIGIN } from "@teak/shared/filesOrigins";
 import {
   buildAppResourceContents,
   TEAK_APP_RESOURCE,
-  TEAK_APP_RESOURCE_URI,
 } from "@teak/shared/mcp/appResource";
 import {
   MAX_MCP_JSON_RPC_BATCH,

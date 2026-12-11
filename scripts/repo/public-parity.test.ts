@@ -18,6 +18,7 @@ import {
   type PublicApiOperationCall,
 } from "@teak/shared/publicApiContract";
 import type { Command } from "commander";
+import { Effect } from "effect";
 import { program } from "../../apps/cli/src/index";
 import {
   CLI_LOCAL_COMMANDS,
@@ -62,14 +63,14 @@ const mcpSample = (tool: (typeof TEAK_TOOLS)[number]) =>
 
 const mcpOperations = async (tool: (typeof TEAK_TOOLS)[number]) => {
   const reached: string[] = [];
-  await runTeakV1Tool(
-    tool.name,
-    mcpSample(tool),
-    (call: PublicApiOperationCall) => {
-      reached.push(call.operationId);
-      return Promise.resolve(Response.json({}));
-    }
-  ).catch(() => undefined);
+  await Effect.runPromise(
+    runTeakV1Tool(tool.name, mcpSample(tool), (call: PublicApiOperationCall) =>
+      Effect.sync(() => {
+        reached.push(call.operationId);
+        return Response.json({});
+      })
+    ).pipe(Effect.ignore)
+  );
   return reached;
 };
 

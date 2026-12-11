@@ -296,6 +296,7 @@
         "@workos/authkit-session": "catalog:",
         "@workos/emulate": "0.21.0",
         "commander": "catalog:",
+        "effect": "catalog:",
         "playwright-core": "catalog:",
         "prettier": "3.8.1",
         "teak-sdk": "workspace:*",

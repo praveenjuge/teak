@@ -6,13 +6,7 @@
  * through it.
  */
 import type { PublicApiOperationCall } from "@teak/shared/publicApiContract";
-import {
-  Effect,
-  Exit,
-  Schema,
-  type SchemaAST,
-  type SchemaIssue,
-} from "effect";
+import { Effect, Exit, Schema, type SchemaAST, type SchemaIssue } from "effect";
 import { leafMessage, leaves } from "../issues";
 import {
   findTeakTool,

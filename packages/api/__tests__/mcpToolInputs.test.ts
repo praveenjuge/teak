@@ -6,7 +6,9 @@ const neverCalled = () =>
   Effect.die(new Error("the public API must not be called for bad arguments"));
 
 const errorText = async (name: string, input: unknown) => {
-  const result = await Effect.runPromise(runTeakV1Tool(name, input, neverCalled));
+  const result = await Effect.runPromise(
+    runTeakV1Tool(name, input, neverCalled)
+  );
   expect(result.isError).toBe(true);
   return result.structuredContent?.error;
 };
