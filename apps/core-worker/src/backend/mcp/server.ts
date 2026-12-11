@@ -9,19 +9,19 @@ import {
   Server,
   type Tool,
 } from "@modelcontextprotocol/server";
+import { TEAK_V1_TOOLS } from "@teak/api/mcp/catalog";
+import { isTeakV1Tool, runTeakV1Tool } from "@teak/api/mcp/tools";
 import { TEAK_FILES_ORIGIN } from "@teak/shared/filesOrigins";
 import {
   buildAppResourceContents,
   TEAK_APP_RESOURCE,
   TEAK_APP_RESOURCE_URI,
 } from "@teak/shared/mcp/appResource";
-import { TEAK_V1_TOOLS } from "@teak/shared/mcp/catalog";
 import {
   MAX_MCP_JSON_RPC_BATCH,
   MCP_SERVER_INFO,
   MCP_SERVER_INSTRUCTIONS,
 } from "@teak/shared/mcp/protocol";
-import { isTeakV1Tool, runTeakV1Tool } from "@teak/shared/mcp/tools";
 import {
   PUBLIC_API_OPERATIONS,
   type PublicApiOperationCall,

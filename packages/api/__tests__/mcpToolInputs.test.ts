@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { runTeakV1Tool } from "../../mcp/tools";
+import { runTeakV1Tool } from "../src/mcp/tools";
 
 const neverCalled = () => {
   throw new Error("the public API must not be called for bad arguments");

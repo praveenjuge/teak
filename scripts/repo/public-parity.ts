@@ -2,7 +2,7 @@ import {
   TEAK_TOOLS,
   type TeakTool,
   toolInputSchema,
-} from "@teak/shared/mcp/catalog";
+} from "@teak/api/mcp/catalog";
 import {
   PUBLIC_API_OPERATION_IDS,
   PUBLIC_API_OPERATIONS,

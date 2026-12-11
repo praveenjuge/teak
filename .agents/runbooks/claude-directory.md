@@ -15,7 +15,7 @@ Tool changes sync from the server. When tools, sign-in or the card view
 change:
 
 1. Keep what review checked: every tool has a `title` and
-   `readOnlyHint`/`destructiveHint` (`packages/shared/mcp/catalog.ts`),
+   `readOnlyHint`/`destructiveHint` (`packages/api/src/mcp/catalog.ts`),
    deletes need `confirm: true`, names stay under 64 characters, and the card
    view (`ui://teak/cards.html`, `apps/core-worker/mcp-app`) makes no network requests
    and allows images from `files.teakvault.com` only.

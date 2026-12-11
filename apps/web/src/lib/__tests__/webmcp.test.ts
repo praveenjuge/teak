@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { TEAK_V1_TOOLS } from "@teak/shared/mcp/catalog";
+import { TEAK_V1_TOOLS } from "@teak/api/mcp/catalog";
 import type { PublicApiOperationCall } from "@teak/shared/publicApiContract";
 import {
   normalizeTagsToolInput,
@@ -72,16 +72,16 @@ describe("webmcp tools from the MCP catalog", () => {
     const { reads, tool, writes } = await setup();
     await expect(
       tool("teak_v1_get_card").execute({}, { signal })
-    ).rejects.toThrow('"cardId"');
+    ).rejects.toThrow("`cardId`");
     await expect(
       tool("teak_v1_set_card_favorite").execute({ cardId: "abc" }, { signal })
-    ).rejects.toThrow('"isFavorited"');
+    ).rejects.toThrow("`isFavorited`");
     await expect(
       tool("teak_v1_search_cards").execute({ limit: 2.5 }, { signal })
-    ).rejects.toThrow('"limit"');
+    ).rejects.toThrow("`limit`");
     await expect(
       tool("teak_v1_create_card").execute({ cardType: "text" }, { signal })
-    ).rejects.toThrow('"content"');
+    ).rejects.toThrow("`content`");
     expect(reads).toEqual([]);
     expect(writes).toEqual([]);
   });

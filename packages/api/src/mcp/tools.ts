@@ -5,8 +5,9 @@
  * backend's MCP server (`apps/core-worker/src/backend/mcp`) runs every tool
  * through it.
  */
-import type { z } from "zod";
-import type { PublicApiOperationCall } from "../publicApiContract";
+import type { PublicApiOperationCall } from "@teak/shared/publicApiContract";
+import { Exit, Schema, type SchemaAST, type SchemaIssue } from "effect";
+import { leafMessage, leaves } from "../issues";
 import {
   findTeakTool,
   type JsonObject,
@@ -94,30 +95,27 @@ const errorResult = (status: number, payload: unknown): McpToolResult => {
 
 const MAX_REPORTED_ISSUES = 3;
 
-const acceptedFields = (schema: z.ZodType): string[] => {
-  const shape = (schema as { shape?: unknown }).shape;
-  return shape && typeof shape === "object" ? Object.keys(shape) : [];
-};
+const acceptedFields = (schema: Schema.Top): string[] =>
+  "fields" in schema && schema.fields && typeof schema.fields === "object"
+    ? Object.keys(schema.fields)
+    : [];
 
-const EXPECTED_TYPES = new Map([
-  ["array", "a list"],
-  ["boolean", "true or false"],
-  ["int", "a whole number"],
-  ["number", "a number"],
-  ["object", "an object"],
-  ["string", "a string"],
-]);
-
-/** The argument the caller sent at a path, or undefined when there is none. */
-const valueAt = (input: unknown, path: readonly PropertyKey[]): unknown => {
-  let value = input;
-  for (const key of path) {
-    if (value === null || typeof value !== "object") {
+/** What an argument should have been, by the schema node it failed. */
+const expectedOf = (ast: SchemaAST.AST): string | undefined => {
+  switch (ast._tag) {
+    case "Arrays":
+      return "a list";
+    case "Boolean":
+      return "true or false";
+    case "Number":
+      return "a number";
+    case "Objects":
+      return "an object";
+    case "String":
+      return "a string";
+    default:
       return;
-    }
-    value = Reflect.get(value, key);
   }
-  return value;
 };
 
 /**
@@ -125,39 +123,29 @@ const valueAt = (input: unknown, path: readonly PropertyKey[]): unknown => {
  * `cardId` is required, `limit` must be a number. A message that already
  * names its argument is kept as it is, so the name isn't said twice.
  */
-const describeArgumentIssue = (
-  issue: z.core.$ZodIssue,
-  input: unknown
-): string => {
-  const path = issue.path.map(String).join(".");
+const describeLeaf = (leaf: SchemaIssue.Issue): string => {
+  const path = leaf._tag === "Pointer" ? leaf.path.map(String).join(".") : "";
+  const inner = leaf._tag === "Pointer" ? leaf.issue : leaf;
+  const message = leafMessage(inner);
   if (!path) {
-    return issue.message;
+    return message;
   }
   const name = `\`${path}\``;
-  const missing =
-    issue.code === "invalid_type" && valueAt(input, issue.path) === undefined;
-  if (missing) {
+  if (inner._tag === "MissingKey") {
     return `${name} is required`;
   }
-  if (issue.path.length === 1 && issue.message.includes(name)) {
-    return issue.message;
+  if (message.includes(name)) {
+    return message;
   }
-  if (issue.code === "invalid_type") {
-    const expected = EXPECTED_TYPES.get(issue.expected);
+  if (inner._tag === "InvalidType") {
+    const expected = expectedOf(inner.ast);
     if (expected) {
       return `${name} must be ${expected}`;
     }
   }
-  if (
-    (issue.code === "too_big" || issue.code === "too_small") &&
-    (issue.origin === "number" || issue.origin === "int") &&
-    issue.inclusive
-  ) {
-    return issue.code === "too_big"
-      ? `${name} must be ${issue.maximum} or less`
-      : `${name} must be ${issue.minimum} or more`;
-  }
-  return `${name}: ${issue.message}`;
+  return message.startsWith("must ") || message.startsWith("can't ")
+    ? `${name} ${message}`
+    : `${name}: ${message}`;
 };
 
 /**
@@ -165,29 +153,65 @@ const describeArgumentIssue = (
  * required instead of only "expected string", and an unknown argument (say
  * `query` on a tool that takes `q`) lists the ones the tool takes.
  */
-const describeIssues = (
-  issues: readonly z.core.$ZodIssue[],
-  input: unknown,
+export const describeToolIssue = (
+  issue: SchemaIssue.Issue,
   accepted: readonly string[] = []
 ): string => {
-  if (issues.length === 0) {
+  const all = leaves(issue);
+  if (all.length === 0) {
     return "Invalid input";
   }
-  const described = issues.slice(0, MAX_REPORTED_ISSUES).map((issue) => {
-    if (issue.code === "unrecognized_keys") {
-      const keys = issue.keys.map((key) => `\`${key}\``).join(", ");
-      const takes =
-        accepted.length > 0
-          ? `; this tool takes ${accepted.map((key) => `\`${key}\``).join(", ")}`
-          : "";
-      return `Unknown argument${issue.keys.length === 1 ? "" : "s"} ${keys}${takes}`;
-    }
-    return describeArgumentIssue(issue, input);
+  const unknown = all.flatMap((leaf) =>
+    leaf._tag === "Pointer" && leaf.issue._tag === "UnexpectedKey"
+      ? [String(leaf.path.at(-1))]
+      : []
+  );
+  const others = all.filter(
+    (leaf) => !(leaf._tag === "Pointer" && leaf.issue._tag === "UnexpectedKey")
+  );
+  const described = [
+    ...(unknown.length > 0
+      ? [
+          `Unknown argument${unknown.length === 1 ? "" : "s"} ${unknown.map((key) => `\`${key}\``).join(", ")}${
+            accepted.length > 0
+              ? `; this tool takes ${accepted.map((key) => `\`${key}\``).join(", ")}`
+              : ""
+          }`,
+        ]
+      : []),
+    ...others.map(describeLeaf),
+  ];
+  const shown = described.slice(0, MAX_REPORTED_ISSUES);
+  const more = described.length - shown.length;
+  return more > 0 ? `${shown.join("; ")} (and ${more} more)` : shown.join("; ");
+};
+
+/**
+ * A tool's arguments decoded against its schema, refusing any it doesn't
+ * declare; or why they were refused.
+ */
+export const parseToolInput = <Input>(
+  tool: TeakTool<Input>,
+  input: unknown
+): { ok: true; value: Input } | { ok: false; error: string } => {
+  const decoded = Schema.decodeUnknownExit(tool.schema)(input, {
+    errors: "all",
+    onExcessProperty: "error",
   });
-  const more = issues.length - described.length;
-  return more > 0
-    ? `${described.join("; ")} (and ${more} more)`
-    : described.join("; ");
+  if (Exit.isSuccess(decoded)) {
+    return { ok: true, value: decoded.value };
+  }
+  const failure = Exit.findErrorOption(decoded);
+  return {
+    ok: false,
+    error:
+      failure._tag === "Some"
+        ? describeToolIssue(
+            failure.value.issue,
+            acceptedFields(tool.schema as unknown as Schema.Top)
+          )
+        : "Invalid input",
+  };
 };
 
 const validationError = (message: string): McpToolResult =>
@@ -222,19 +246,20 @@ const runTool = async (
   input: unknown,
   executor: PublicApiToolExecutor
 ): Promise<McpToolResult> => {
-  const parsed = tool.schema.safeParse(input);
-  if (!parsed.success) {
-    return validationError(
-      describeIssues(parsed.error.issues, input, acceptedFields(tool.schema))
-    );
+  const parsed = parseToolInput(tool, input);
+  if (!parsed.ok) {
+    return validationError(parsed.error);
   }
-  const result = await executeToolCall(tool.call(parsed.data), executor);
+  const result = await executeToolCall(tool.call(parsed.value), executor);
   if (!result.ok) {
     return result.result;
   }
   const payload =
-    tool.transform?.(result.payload, parsed.data) ?? result.payload;
-  const toolResult = successResult(payload, tool.summary(payload, parsed.data));
+    tool.transform?.(result.payload, parsed.value) ?? result.payload;
+  const toolResult = successResult(
+    payload,
+    tool.summary(payload, parsed.value)
+  );
   return tool.isError?.(payload)
     ? { ...toolResult, isError: true }
     : toolResult;

@@ -4,7 +4,8 @@ import {
   type TeakToolName,
   toObjectPayload,
   toolInputSchema,
-} from "@teak/shared/mcp/catalog";
+} from "@teak/api/mcp/catalog";
+import { parseToolInput } from "@teak/api/mcp/tools";
 import type { PublicApiOperationCall } from "@teak/shared/publicApiContract";
 
 /**
@@ -219,19 +220,6 @@ export const normalizeTagsToolInput = (input: unknown): WebMcpTagsArgs => {
   return { add: cleanAdd, cardId: cardId.trim(), remove: cleanRemove };
 };
 
-interface ToolIssue {
-  message: string;
-  path: readonly PropertyKey[];
-}
-
-/** Names the argument each problem is in, as `"cardId" Invalid input`. */
-const describeIssues = (issues: readonly ToolIssue[]): string =>
-  issues
-    .map(({ message, path }) =>
-      path.length > 0 ? `"${path.map(String).join(".")}" ${message}` : message
-    )
-    .join("; ");
-
 export interface WebMcpDeps {
   /** Adds or removes tags on one card through the app's own bulk edit. */
   editCardTags: (args: {
@@ -289,17 +277,17 @@ const fromCatalog = (
     annotations: webMcpAnnotations(readOnly),
     execute: async (input, { signal }) => {
       throwIfAborted(name, signal);
-      const parsed = tool.schema.safeParse(input ?? {});
-      if (!parsed.success) {
-        throw new Error(`${name}: ${describeIssues(parsed.error.issues)}`);
+      const parsed = parseToolInput(tool, input ?? {});
+      if (!parsed.ok) {
+        throw new Error(`${name}: ${parsed.error}`);
       }
-      const call = tool.call(parsed.data);
+      const call = tool.call(parsed.value);
       const payload = toObjectPayload(
         readOnly
           ? await withAbort(name, signal, () => deps.read(call, signal))
           : await deps.write(call)
       );
-      return tool.transform?.(payload, parsed.data) ?? payload;
+      return tool.transform?.(payload, parsed.value) ?? payload;
     },
   };
 };

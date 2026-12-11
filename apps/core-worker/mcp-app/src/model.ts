@@ -4,8 +4,8 @@
  * apps/core-worker/src/backend/cards/v1/cardSerialize.ts).
  */
 
+import type { TeakToolName } from "@teak/api/mcp/catalog";
 import { type CardType, cardTypes } from "@teak/shared/constants";
-import type { TeakToolName } from "@teak/shared/mcp/catalog";
 import type { Card } from "teak-sdk";
 
 export type { CardType } from "@teak/shared/constants";

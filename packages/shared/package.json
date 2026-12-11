@@ -12,8 +12,7 @@
   },
   "dependencies": {
     "decode-named-character-reference": "1.3.0",
-    "marked": "catalog:",
-    "zod": "catalog:"
+    "marked": "catalog:"
   },
   "devDependencies": {
     "@types/bun": "catalog:",

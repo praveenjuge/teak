@@ -14,6 +14,12 @@ export const leaves = (issue: SchemaIssue.Issue): SchemaIssue.Issue[] => {
           ? new SchemaIssue.Pointer([...issue.path, ...leaf.path], leaf.issue)
           : new SchemaIssue.Pointer(issue.path, leaf)
       );
+    case "Filter":
+      // A filter that reports problems at paths (one argument needing
+      // another, say) wraps them; a plain one is a leaf with its message.
+      return issue.issue._tag === "Composite" || issue.issue._tag === "Pointer"
+        ? leaves(issue.issue)
+        : [issue];
     default:
       return [issue];
   }
