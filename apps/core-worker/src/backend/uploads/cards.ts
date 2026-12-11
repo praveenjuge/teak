@@ -1,3 +1,4 @@
+import { parsePublicApiBody } from "@teak/api/bodies";
 import { type CardType, cardTypes } from "@teak/shared/constants";
 import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
 import {
@@ -13,7 +14,6 @@ import {
   PAGE_SNAPSHOT_MAX_BYTES,
   PAGE_SNAPSHOT_ROLE,
 } from "@teak/shared/pageArchive";
-import { parsePublicApiBody } from "@teak/shared/publicApiBodies";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import type { Value } from "@teak/shared/wireValue";

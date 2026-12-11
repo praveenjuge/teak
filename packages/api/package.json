@@ -1,0 +1,20 @@
+{
+  "name": "@teak/api",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "bun test __tests__ --dots",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@teak/shared": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "@typescript/native": "catalog:"
+  }
+}

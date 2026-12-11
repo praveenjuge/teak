@@ -1,4 +1,4 @@
-import { parsePublicApiBody } from "@teak/shared/publicApiBodies";
+import { parsePublicApiBody } from "@teak/api/bodies";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import type { TagOperationKind } from "@teak/shared/tags";
 import type { V1Write } from "../cards/v1/writes";

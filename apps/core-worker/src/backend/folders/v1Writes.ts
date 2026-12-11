@@ -1,4 +1,4 @@
-import { parsePublicApiBody } from "@teak/shared/publicApiBodies";
+import { parsePublicApiBody } from "@teak/api/bodies";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { SetCardFoldersRequest } from "@teak/shared/publicApiSchemas/organizing";
 import {
@@ -73,7 +73,7 @@ const changeCards =
     const result = await runWrite(call.stores, call.prepare, (ctx) =>
       changeFolderCards(ctx, {
         action,
-        cardIds: parsed.body.cardIds,
+        cardIds: [...parsed.body.cardIds],
         folderId: folderIdOf(call),
       })
     );

@@ -1,3 +1,4 @@
+import { parsePublicApiBody } from "@teak/api/bodies";
 import {
   buildCardObjectKey,
   FILES_PENDING_CARD_SEGMENT,
@@ -5,7 +6,6 @@ import {
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
-import { parsePublicApiBody } from "@teak/shared/publicApiBodies";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import {

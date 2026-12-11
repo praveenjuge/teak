@@ -29,6 +29,7 @@ Teak is a Turborepo monorepo. Every account lives on the [Core Worker](/docs/wor
 | Path | What it is |
 | --- | --- |
 | `packages/shared` | `@teak/shared`: the plain TypeScript every surface imports (constants, search, Markdown, the public API contract, the MCP catalog, and in `files/` the storage keys, upload limits, media types, processing stages and SSRF rules), the app API and workflow RPC contract, and the wire codec |
+| `packages/api` | `@teak/api`: the `/v1` contract in Effect Schema, moving here from `packages/shared` (request bodies so far) |
 | `packages/sdk` | `teak-sdk`, the public TypeScript client ([SDK](/docs/sdk)). The CLI and the browser extension build it from source; Raycast pins the published version |
 | `packages/i18n` | The message catalogs ([Translating](/docs/translating)) |
 | `packages/tests` | The end-to-end suite ([Testing](/docs/testing#end-to-end-suite)) |

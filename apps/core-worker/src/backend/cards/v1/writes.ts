@@ -1,3 +1,4 @@
+import { parsePublicApiBody } from "@teak/api/bodies";
 import {
   explainInvalidCardSource,
   normalizeCardSource,
@@ -9,7 +10,6 @@ import {
 } from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import { PAGE_SNAPSHOT_ROLE } from "@teak/shared/pageArchive";
-import { parsePublicApiBody } from "@teak/shared/publicApiBodies";
 import {
   BULK_CARD_OPERATIONS,
   type BulkCardOperation,

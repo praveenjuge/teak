@@ -37,6 +37,10 @@ Import with `@/` across feature folders. Tests go in `__tests__` beside the code
 
 `@teak/shared` is plain TypeScript every app, Worker, the SDK and the CLI import, with no Worker or runtime dependencies. It also holds the app API contract: `appApiContract.ts` names the backend functions and the ones pre-1.1.0 store builds call (`APP_API_ROUTES`), and `appFunctions.ts`, `model.ts` (`Doc`, `Id`) and `appTypes.ts` give their arguments, results and documents. Edit these by hand, with the backend code that answers the function (`apps/core-worker/src/backend`). `wireValue.ts` is the JSON the app API carries; builds already in the stores read the same form, so it doesn't change while the app API stays.
 
+## Public API contract (`packages/api`)
+
+`@teak/api` is the `/v1` contract in Effect Schema, so it depends on `effect` and stays out of `@teak/shared`. It's moving here from the Zod declarations in `packages/shared` one part at a time: the request bodies (`src/bodies.ts`, which the Core Worker decodes with `parsePublicApiBody`) are here; the answers, the OpenAPI document and the MCP tool inputs still come from `packages/shared`, and `__tests__/bodiesParity.test.ts` keeps both copies of the bodies answering alike until the Zod one goes. The Apple and Android apps port the contract from the OpenAPI document, never from this package.
+
 ## Apple app (`apps/apple`)
 
 - Xcode 27 (Swift 6.4). The project is generated: edit `project.yml`, run `apps/apple/scripts/generate-project.sh`, and commit `Teak.xcodeproj` with it (CI checks). There's no `package.json`, so Turbo and `bun run dev` don't see it; `@teak/scripts` checks its TypeScript in `scripts/` and `tests/`. CI and releases use GitHub's `xcode-27` image, pinned by `apps/apple/scripts/select-xcode.sh`.
