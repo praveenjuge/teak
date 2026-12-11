@@ -38,10 +38,6 @@ export interface AccountContext {
    * and vault writes, as an action reaches them. Absent signed out.
    */
   background?: BackgroundContext;
-  /** A D1 statement (or several) on `global`, failing with D1's error. */
-  d1: <T>(
-    run: (db: GlobalDb) => PromiseLike<T>
-  ) => Effect.Effect<T, GlobalDatabaseFailed>;
   env: AccountEnv;
   global: GlobalDb;
   now: number;

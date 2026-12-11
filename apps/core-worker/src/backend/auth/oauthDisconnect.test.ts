@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { globalHandle } from "../../services/globalDatabase";
 import { createApp } from "../app";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
@@ -11,6 +10,7 @@ import {
   CONSENT_ID,
   fakeConnectIssuer,
 } from "../test/connectTokens";
+import { testGlobal } from "../test/storage";
 import {
   type Scenario,
   scenario,
@@ -98,7 +98,7 @@ const disconnect = async (token: string) =>
   );
 
 const consent = async () => {
-  const [row] = await globalHandle(world.d1)
+  const [row] = await testGlobal(world.d1)
     .select()
     .from(globalSchema.workosConsents)
     .where(eq(globalSchema.workosConsents.consentId, CONSENT_ID));

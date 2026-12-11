@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { Effect } from "effect";
-import { globalHandle } from "../../services/globalDatabase";
 import { setUpNewAccount } from "../account/signup";
 import * as globalSchema from "../global/schema";
 import { USER_ID } from "../test/authKit";
+import { testGlobal } from "../test/storage";
 import { type Scenario, scenario, userDoc } from "../test/vaultScenario";
 import { documents } from "../test/writeCalls";
 import * as vault from "../vault/schema";
@@ -22,7 +22,7 @@ beforeEach(async () => {
   created = [];
 });
 
-const db = () => globalHandle(world.d1);
+const db = () => testGlobal(world.d1);
 
 const claims = (extra: Record<string, unknown> = {}) => ({
   sub: USER_ID,

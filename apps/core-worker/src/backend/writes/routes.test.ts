@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { Effect } from "effect";
-import { globalHandle } from "../../services/globalDatabase";
 import { createApp } from "../app";
 import type { Env } from "../env";
 import { insertKey } from "../global/apiKeys";
@@ -9,6 +8,7 @@ import * as globalSchema from "../global/schema";
 import type { ReadCall } from "../reads/serve";
 import { serveRead } from "../reads/serve";
 import { CLIENT_ID, fakeAuthKit } from "../test/authKit";
+import { testGlobal } from "../test/storage";
 import {
   type Scenario,
   scenario,
@@ -85,7 +85,7 @@ describe("POST /app/<mutation>", () => {
 describe("/v1 writes", () => {
   test("takes an API key D1 holds", async () => {
     const { key } = await Effect.runPromise(
-      insertKey(globalHandle(world.d1), {
+      insertKey(testGlobal(world.d1), {
         name: "Default API key",
         now: Date.now(),
         ownerId: TEAK_USER,
@@ -102,7 +102,7 @@ describe("/v1 writes", () => {
       env()
     );
     expect(created.status).toBe(200);
-    const db = globalHandle(world.d1);
+    const db = testGlobal(world.d1);
     const [row] = await db.select().from(globalSchema.apiKeys);
     expect(row?.lastUsedAt).toBeNumber();
     await db
@@ -159,7 +159,7 @@ describe("/v1 with a Teak app's session", () => {
   const keyFor = async () =>
     (
       await Effect.runPromise(
-        insertKey(globalHandle(world.d1), {
+        insertKey(testGlobal(world.d1), {
           name: "Default API key",
           now: Date.now(),
           ownerId: TEAK_USER,

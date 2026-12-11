@@ -25,9 +25,17 @@ const stubEnv = ({
   const env = {
     WORKOS_CLIENT_ID: CLIENT_ID,
     GLOBAL_DB: {
-      prepare: () => ({
-        first: async () => ({ applied: await d1Migrations() }),
-      }),
+      // Effect SQL binds, then reads every row.
+      prepare: () => {
+        const statement = {
+          bind: () => statement,
+          all: async () => ({
+            results: [{ applied: await d1Migrations() }],
+            success: true,
+          }),
+        };
+        return statement;
+      },
     },
     USER_VAULT: {
       getByName: (name: string) => {

@@ -2,10 +2,13 @@ import { Database } from "bun:sqlite";
 import { join } from "node:path";
 import { drizzle } from "drizzle-orm/bun-sqlite";
 import { migrate } from "drizzle-orm/bun-sqlite/migrator";
+import { drizzle as drizzleD1 } from "drizzle-orm/d1";
+import { globalHandle } from "../../services/globalDatabase";
 import type { Row } from "../documents/codec";
 import { vaultStore } from "../documents/store";
 import { codecFor, documentTable } from "../documents/tables";
 import type { Env } from "../env";
+import * as globalSchema from "../global/schema";
 import { UserVault } from "../vault/userVault";
 
 // The storage the backend runs on, over bun:sqlite: a Durable Object's state
@@ -127,6 +130,13 @@ export const fakeD1 = (db: Database) => {
       )(),
   } as unknown as D1Database;
 };
+
+/**
+ * A test's handle on D1 `teak-global`: the backend's `GlobalDb` (Effect SQL)
+ * plus Drizzle, for a test to set up and read rows.
+ */
+export const testGlobal = (d1: D1Database) =>
+  Object.assign(drizzleD1(d1, { schema: globalSchema }), globalHandle(d1));
 
 /** An empty D1 `teak-global` with every migration applied. */
 export const migratedGlobalDb = () => {

@@ -3,7 +3,6 @@ import { BULK_CARD_ACTIONS } from "@teak/shared/bulkCardActions";
 import { cardTypes } from "@teak/shared/constants";
 import { toWireJson, type Value } from "@teak/shared/wireValue";
 import { Effect, Schema } from "effect";
-import { GlobalDatabaseFailed } from "../../services/globalDatabase";
 import { PROCESSING_APP_WRITES } from "../../workflows/cardProcessing/vault/reprocess";
 import { EXPORT_APP_WRITES } from "../../workflows/export/vault/app";
 import { IMPORT_APP_WRITES } from "../../workflows/import/vault/app";
@@ -217,11 +216,6 @@ export const accountContext = (
       teakUserId
         ? vaultWrite(stores, { ...prepare, teakUserId }, work)
         : Effect.fail(refuse("UNAUTHENTICATED", "User must be authenticated")),
-    d1: (run) =>
-      Effect.tryPromise({
-        try: () => Promise.resolve().then(() => run(prepare.global)),
-        catch: (cause) => new GlobalDatabaseFailed({ cause }),
-      }),
   };
 };
 

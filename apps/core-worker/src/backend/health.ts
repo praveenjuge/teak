@@ -42,15 +42,14 @@ const migrated = (applied: number, bundled: number): Check =>
     : { ok: false, error: `applied ${applied} of ${bundled} migrations` };
 
 const checkGlobal: Effect.Effect<Check, never, GlobalDatabase> =
-  GlobalDatabase.use((global) =>
-    global.query((_, d1) =>
-      d1
-        .prepare(`SELECT count(*) AS applied FROM ${D1_MIGRATIONS}`)
-        .first<{ applied: number }>()
-    )
+  GlobalDatabase.use(
+    ({ sql }) =>
+      sql<{
+        applied: number;
+      }>`SELECT count(*) AS applied FROM ${sql(D1_MIGRATIONS)}`
   ).pipe(
-    Effect.map((row) => migrated(row?.applied ?? 0, GLOBAL_MIGRATIONS)),
-    Effect.catch((error) => Effect.succeed(unreachable("global", error.cause)))
+    Effect.map(([row]) => migrated(row?.applied ?? 0, GLOBAL_MIGRATIONS)),
+    Effect.catch((error) => Effect.succeed(unreachable("global", error)))
   );
 
 const checkVault: Effect.Effect<Check, never, Vaults> = Vaults.use((vaults) =>

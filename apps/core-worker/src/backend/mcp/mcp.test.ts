@@ -14,7 +14,6 @@ import {
 } from "@modelcontextprotocol/client";
 import { TEAK_APP_RESOURCE_URI } from "@teak/shared/mcp/appResource";
 import { Effect } from "effect";
-import { globalHandle } from "../../services/globalDatabase";
 import { createApp } from "../app";
 import type { Env } from "../env";
 import { insertKey } from "../global/apiKeys";
@@ -25,6 +24,7 @@ import {
   fakeConnectIssuer,
   MCP_RESOURCE,
 } from "../test/connectTokens";
+import { testGlobal } from "../test/storage";
 import {
   type Scenario,
   scenario,
@@ -78,7 +78,7 @@ beforeEach(async () => {
   world = await scenario();
   await world.put("users", [userDoc()]);
   ({ key: apiKey } = await Effect.runPromise(
-    insertKey(globalHandle(world.d1), {
+    insertKey(testGlobal(world.d1), {
       name: "MCP",
       now: Date.now(),
       ownerId: TEAK_USER,

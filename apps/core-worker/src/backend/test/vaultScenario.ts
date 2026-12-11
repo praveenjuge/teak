@@ -1,7 +1,6 @@
 import { Database } from "bun:sqlite";
 import { drizzle as drizzleSqlite } from "drizzle-orm/bun-sqlite";
 import { Effect } from "effect";
-import { globalHandle } from "../../services/globalDatabase";
 import type { StoredDocument } from "../documents/codec";
 import { encodeDocument } from "../documents/codec";
 import { globalStore } from "../documents/store";
@@ -12,7 +11,13 @@ import * as vaultSchema from "../vault/schema";
 import type { WriteStores } from "../writes/run";
 import { CLIENT_ID, USER_ID } from "./authKit";
 import { sampleDocument } from "./documents";
-import { fakeD1, migratedGlobalDb, putVaultRows, wakeVault } from "./storage";
+import {
+  fakeD1,
+  migratedGlobalDb,
+  putVaultRows,
+  testGlobal,
+  wakeVault,
+} from "./storage";
 
 // One account's data in the backend's storage: documents written into a
 // bun:sqlite vault and D1, ready for the reads (src/backend/reads) to run on.
@@ -83,7 +88,7 @@ export const scenario = async (): Promise<Scenario> => {
     vault: drizzleSqlite(vaultDb, {
       schema: vaultSchema,
     }) as unknown as VaultDb,
-    global: globalHandle(d1),
+    global: testGlobal(d1),
   };
   const put = async (table: string, documents: StoredDocument[]) => {
     const spec = documentTable(table);

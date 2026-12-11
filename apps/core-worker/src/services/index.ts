@@ -5,7 +5,7 @@ import type { GlobalDb } from "../backend/reads/context";
 import type { TeakConfig } from "./config";
 import { Containers, type ContainersEnv } from "./containers";
 import { FilesBucket } from "./filesBucket";
-import { GlobalDatabase, type GlobalDrizzle } from "./globalDatabase";
+import { GlobalDatabase } from "./globalDatabase";
 import { baseObservabilityLayer, observabilityLayer } from "./observability";
 import { Queues, type QueuesEnv } from "./queues";
 import { type VaultStub, Vaults } from "./vaults";
@@ -93,24 +93,8 @@ export const callVault = <T>(
     Vaults.use((vaults) => vaults.call(userId, run))
   );
 
-/**
- * `run` against the global database (`GlobalDatabase.query`), as a Promise
- * that rejects as D1 threw.
- */
-export const queryGlobal = <T>(
-  env: Pick<Env, "GLOBAL_DB">,
-  run: (db: GlobalDb, d1: D1Database) => PromiseLike<T> | T
-): Promise<T> =>
-  runThrowingCause(
-    GlobalDatabase.layer(env.GLOBAL_DB),
-    GlobalDatabase.use((global) => global.query(run))
-  );
-
-/**
- * Drizzle over `GLOBAL_DB` (`GlobalDatabase`'s `db`), for code off Effect
- * that runs several queries, such as a batch loop.
- */
-export const globalDb = (env: Pick<Env, "GLOBAL_DB">): GlobalDrizzle =>
+/** The global database handle (`GlobalDb`) over `GLOBAL_DB`. */
+export const globalDb = (env: Pick<Env, "GLOBAL_DB">): GlobalDb =>
   GlobalDatabase.make(env.GLOBAL_DB).db;
 
 /** Runs `effect` with the binding services from `env`, as a Promise. */

@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { POLAR_PLAN_IDS } from "@teak/shared/polarPlans";
 import { eq } from "drizzle-orm";
 import { Effect } from "effect";
-import { globalHandle } from "../../services/globalDatabase";
 import { validateKey } from "../global/apiKeys";
 import * as globalSchema from "../global/schema";
 import { USER_ID } from "../test/authKit";
 import { fakeBucket } from "../test/bucket";
 import { callApp } from "../test/readCalls";
+import { testGlobal } from "../test/storage";
 import {
   doc,
   type Scenario,
@@ -36,7 +36,7 @@ afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-const global = () => globalHandle(world.d1);
+const global = () => testGlobal(world.d1);
 const workosEnv = { WORKOS_API_KEY: "sk_test_workos" };
 
 /** WorkOS's Management API, answering what each test needs. */

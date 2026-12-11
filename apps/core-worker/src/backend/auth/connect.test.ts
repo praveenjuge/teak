@@ -7,7 +7,6 @@ import {
   test,
 } from "bun:test";
 import { eq } from "drizzle-orm";
-import { globalHandle } from "../../services/globalDatabase";
 import { createApp } from "../app";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
@@ -20,6 +19,7 @@ import {
   fakeConnectIssuer,
   MCP_RESOURCE,
 } from "../test/connectTokens";
+import { testGlobal } from "../test/storage";
 import {
   doc,
   type Scenario,
@@ -78,7 +78,7 @@ const getMe = async (token: string, extra: Partial<Env> = {}) => {
 };
 
 const consents = () =>
-  globalHandle(world.d1)
+  testGlobal(world.d1)
     .select()
     .from(globalSchema.workosConsents)
     .where(eq(globalSchema.workosConsents.consentId, CONSENT_ID));

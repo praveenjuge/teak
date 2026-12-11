@@ -1,9 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { Effect } from "effect";
-import { globalHandle } from "../../services/globalDatabase";
 import { encodeDocument } from "../documents/codec";
 import { codecFor, documentTable } from "../documents/tables";
-import { fakeD1, migratedGlobalDb } from "../test/storage";
+import { fakeD1, migratedGlobalDb, testGlobal } from "../test/storage";
 import { doc, TEAK_USER } from "../test/vaultScenario";
 import { resolveSessionOwner } from "./session";
 
@@ -40,11 +39,7 @@ const resolveWith = (rows: Record<string, unknown>[], emailVerified = true) => {
       .run(...(Object.values(encoded.row) as (string | number | null)[]));
   }
   return Effect.runPromise(
-    resolveSessionOwner(
-      globalHandle(fakeD1(sqlite)),
-      WORKOS_USER,
-      emailVerified
-    )
+    resolveSessionOwner(testGlobal(fakeD1(sqlite)), WORKOS_USER, emailVerified)
   );
 };
 

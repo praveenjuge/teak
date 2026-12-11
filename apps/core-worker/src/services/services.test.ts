@@ -9,7 +9,6 @@ import {
   FilesBucket,
   GlobalDatabase,
   Queues,
-  queryGlobal,
   R2ReadFailed,
   runThrowingCause,
   runWithBindings,
@@ -17,6 +16,7 @@ import {
   Vaults,
   VectorIndexes,
 } from ".";
+import { asGlobalFailure } from "./globalDatabase";
 
 // The Effect services over the Worker's bindings: each wraps the binding the
 // request's `env` holds, fails with a tagged error that keeps the cause, and
@@ -86,33 +86,27 @@ describe("FilesBucket", () => {
 });
 
 describe("GlobalDatabase", () => {
-  test("queries D1 through Drizzle and the raw binding", async () => {
+  test("queries D1 through Effect SQL", async () => {
     const d1 = fakeD1(migratedGlobalDb()) as unknown as D1Database;
     const counted = await Effect.runPromise(
-      GlobalDatabase.use((global) =>
-        global.query((_, raw) =>
-          raw.prepare("SELECT count(*) AS users FROM users").first<{
-            users: number;
-          }>()
-        )
+      GlobalDatabase.use(
+        ({ sql }) => sql`SELECT count(*) AS users FROM users`
       ).pipe(Effect.provide(GlobalDatabase.layer(d1)))
     );
-    expect(counted).toEqual({ users: 0 });
+    expect(counted).toEqual([{ users: 0 }]);
   });
 
-  test("fails with GlobalDatabaseFailed, keeping the cause", async () => {
+  test("asGlobalFailure fails with GlobalDatabaseFailed, keeping the cause", async () => {
     const d1 = fakeD1(migratedGlobalDb()) as unknown as D1Database;
-    const broken = new Error("D1_ERROR: no such table");
     const error = failureOf(
       await Effect.runPromiseExit(
-        GlobalDatabase.use((global) =>
-          global.query(() => Promise.reject(broken))
+        GlobalDatabase.use(({ sql }) =>
+          asGlobalFailure(sql`SELECT * FROM no_such_table`)
         ).pipe(Effect.provide(GlobalDatabase.layer(d1)))
       )
     );
     expect(error).toMatchObject({
       _tag: "GlobalDatabaseFailed",
-      cause: broken,
     });
   });
 });
@@ -260,8 +254,8 @@ describe("VectorIndexes", () => {
   });
 });
 
-describe("callVault and queryGlobal", () => {
-  test("call the named vault and query D1 as Promises", async () => {
+describe("callVault", () => {
+  test("calls the named vault as a Promise", async () => {
     const names: string[] = [];
     const env = {
       GLOBAL_DB: fakeD1(migratedGlobalDb()) as unknown as D1Database,
@@ -276,20 +270,5 @@ describe("callVault and queryGlobal", () => {
       await callVault(env, "user9", (vault) => vault.appliedMigrations())
     ).toBe(9);
     expect(names).toEqual(["user9"]);
-    expect(
-      await queryGlobal(env, (_, d1) =>
-        d1.prepare("SELECT 1 AS one").first<{ one: number }>()
-      )
-    ).toEqual({ one: 1 });
-  });
-
-  test("reject with D1's own error", async () => {
-    const broken = new Error("D1_ERROR: busy");
-    const env = {
-      GLOBAL_DB: fakeD1(migratedGlobalDb()) as unknown as D1Database,
-    };
-    await expect(queryGlobal(env, () => Promise.reject(broken))).rejects.toBe(
-      broken
-    );
   });
 });

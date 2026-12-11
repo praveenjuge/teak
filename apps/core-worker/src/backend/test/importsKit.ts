@@ -2,7 +2,6 @@ import { beforeEach, expect } from "bun:test";
 import type { AppApiFunctionName } from "@teak/shared/appApiContract";
 import { toWireJson, type Value } from "@teak/shared/wireValue";
 import { Effect } from "effect";
-import { onGlobal } from "../../services/globalDatabase";
 import {
   IMPORT_ACCOUNT_WRITES,
   IMPORT_APP_WRITES,
@@ -150,7 +149,6 @@ export const action = async (
     read: { ...read, vault: kit.world.writeStores.vault },
     vault: (work) => runWrite(kit.world.writeStores, prepare(now), work),
     writing: (work) => vaultWrite(kit.world.writeStores, prepare(now), work),
-    d1: (run) => onGlobal(kit.world.writeStores.global, run),
   };
   return asResponse(await answered(() => write.run(ctx, parsed.args)));
 };

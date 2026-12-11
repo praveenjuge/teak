@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { POLAR_PLAN_IDS } from "@teak/shared/polarPlans";
 import { Webhook } from "standardwebhooks";
-import { globalHandle } from "../../services/globalDatabase";
 import { readCardEntitlement } from "../account/profile";
 import { createApp } from "../app";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import { CLIENT_ID } from "../test/authKit";
+import { testGlobal } from "../test/storage";
 import { type Scenario, scenario, TEAK_USER } from "../test/vaultScenario";
 import type { PolarAccountEvent } from "./polar";
 
@@ -148,7 +148,7 @@ const deliver = async (
 };
 
 const subscriptions = () =>
-  globalHandle(world.d1).select().from(globalSchema.billingSubscriptions);
+  testGlobal(world.d1).select().from(globalSchema.billingSubscriptions);
 
 describe("POST /polar/events", () => {
   test("mirrors a new subscription and reports the checkout", async () => {
@@ -193,7 +193,7 @@ describe("POST /polar/events", () => {
   test("makes the account Pro once its customer, product and subscription are in", async () => {
     const ctx = {
       env: world.env,
-      global: globalHandle(world.d1),
+      global: testGlobal(world.d1),
       now: Date.now(),
     };
     await world.put("polar:customers", [
