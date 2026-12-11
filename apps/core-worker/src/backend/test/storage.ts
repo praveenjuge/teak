@@ -23,14 +23,17 @@ export const fakeState = (db: Database) => {
   let woken: Promise<unknown> = Promise.resolve();
   let alarm: number | null = null;
   const exec = (query: string, ...params: unknown[]) => {
-    const rows = db.query(query).all(...(params as Params)) as Record<
+    const statement = db.query(query);
+    const rows = statement.all(...(params as Params)) as Record<
       string,
       unknown
     >[];
+    const { columnNames } = statement;
     return {
+      columnNames,
       toArray: () => rows,
       raw: () => {
-        const values = rows.map((row) => Object.values(row));
+        const values = rows.map((row) => columnNames.map((name) => row[name]));
         return Object.assign(values[Symbol.iterator](), {
           toArray: () => values,
         });
@@ -43,6 +46,26 @@ export const fakeState = (db: Database) => {
     storage: {
       sql: { exec },
       transactionSync: <T>(fn: () => T): T => db.transaction(fn)(),
+      // The storage's async transaction, as Effect SQL's withTransaction
+      // opens it: `rollback()` undoes it, a throw rejects it.
+      transaction: async <T>(
+        fn: (txn: { rollback: () => void }) => Promise<T>
+      ): Promise<T> => {
+        db.run("BEGIN");
+        let rolledBack = false;
+        try {
+          const result = await fn({
+            rollback: () => {
+              rolledBack = true;
+            },
+          });
+          db.run(rolledBack ? "ROLLBACK" : "COMMIT");
+          return result;
+        } catch (error) {
+          db.run("ROLLBACK");
+          throw error;
+        }
+      },
       // Local workerd's placeholder: there's no point-in-time recovery here.
       getCurrentBookmark: () =>
         Promise.resolve(

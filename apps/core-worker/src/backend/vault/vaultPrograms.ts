@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
-import { migrate } from "drizzle-orm/durable-sqlite/migrator";
 import { Cause, Clock, Effect } from "effect";
-import migrations from "../../../migrations/vault/migrations.js";
+import { SqlClient } from "effect/sql";
 import { accountDeletion, vaultIsDeleting } from "../account/deletion";
 import { alarmJobs, nextAlarmJobAt } from "../background/alarm";
 import { backgroundContext } from "../background/context";
@@ -33,6 +32,7 @@ import {
   NoBackupBucket,
 } from "./backupBucket";
 import * as schema from "./schema";
+import { appliedVaultMigrations, migrateVault } from "./vaultMigrations";
 import {
   BackupUploads,
   VaultEnv,
@@ -56,8 +56,12 @@ export const legacy = <A>(run: () => A | PromiseLike<A>): Effect.Effect<A> =>
 
 /** Migrates the vault and notes when it began; run as the object wakes. */
 export const wake = Effect.fn("UserVault.wake")(function* () {
-  const { db } = yield* VaultStorage;
-  yield* legacy(() => migrate(db, migrations));
+  const { db, sqlClient } = yield* VaultStorage;
+  yield* migrateVault.pipe(
+    Effect.provideService(SqlClient.SqlClient, sqlClient),
+    // A failed migration fails the wake as Drizzle's migrator threw.
+    Effect.orDie
+  );
   const now = yield* Clock.currentTimeMillis;
   yield* Effect.sync(() =>
     db
@@ -96,11 +100,11 @@ export const deleting = Effect.gen(function* () {
 
 /** How many vault migrations have run. */
 export const appliedMigrations = Effect.gen(function* () {
-  const storage = yield* VaultStorage;
-  const [row] = yield* storage.rows<{ applied: number }>(
-    "SELECT count(*) AS applied FROM __drizzle_migrations"
+  const { sqlClient } = yield* VaultStorage;
+  return yield* appliedVaultMigrations.pipe(
+    Effect.provideService(SqlClient.SqlClient, sqlClient),
+    Effect.orDie
   );
-  return row?.applied ?? 0;
 });
 
 const hasCards = Effect.gen(function* () {

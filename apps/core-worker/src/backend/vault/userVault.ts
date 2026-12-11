@@ -1,6 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
 import { Cause, Clock, Effect, ManagedRuntime } from "effect";
-import migrations from "../../../migrations/vault/migrations.js";
 import type { InboundAnswer } from "../../email/ingest";
 import { type InboundCall, serveInboundInVault } from "../../email/serve";
 import type { WorkflowRpcGuard } from "../../protocol";
@@ -43,7 +42,7 @@ import {
   vaultLayer,
 } from "./vaultStorage";
 
-export const VAULT_MIGRATIONS = Object.keys(migrations.migrations).length;
+export { VAULT_MIGRATIONS } from "./vaultMigrations";
 
 export { SEARCH_INDEXES } from "./vaultPrograms";
 

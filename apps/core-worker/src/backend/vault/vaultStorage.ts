@@ -1,5 +1,17 @@
+import { SqliteClient } from "@effect/sql-sqlite-do";
 import { drizzle } from "drizzle-orm/durable-sqlite";
-import { Cause, Context, Effect, Exit, Layer, Schema, Semaphore } from "effect";
+import {
+  Cause,
+  Context,
+  Effect,
+  Exit,
+  Layer,
+  Schema,
+  Scope,
+  Semaphore,
+} from "effect";
+import { Reactivity } from "effect/reactivity";
+import type { SqlClient } from "effect/sql";
 import type { TeakConfig } from "../../services/config";
 import { globalHandle } from "../../services/globalDatabase";
 import { observabilityLayer } from "../../services/observability";
@@ -59,6 +71,8 @@ export interface VaultStorageShape {
   readonly setAlarm: (at: number) => Effect.Effect<void, VaultStorageFailed>;
   /** The raw SQL cursor, for code that isn't on Effect yet. */
   readonly sql: SqlStorage;
+  /** Effect SQL over the vault's SQLite (`vaultSqlClient`). */
+  readonly sqlClient: VaultSqlClient;
   /** The stores a write or a background job runs against. */
   readonly stores: () => WriteStores;
   /**
@@ -82,6 +96,28 @@ const attemptSync = <A>(op: string, run: () => A) =>
     try: run,
     catch: (cause) => new VaultStorageFailed({ cause, op }),
   });
+
+/** Effect SQL over the vault's SQLite, as a `SqlClient` too. */
+export type VaultSqlClient = SqliteClient.SqliteClient & SqlClient.SqlClient;
+
+/**
+ * Effect SQL over a Durable Object's SQLite. Rows keep their SQL column
+ * names; `withTransaction` runs on the storage's own transactions.
+ */
+export const vaultSqlClient = (storage: DurableObjectStorage): VaultSqlClient =>
+  Effect.runSync(
+    SqliteClient.make({
+      // The generated Worker types and @cloudflare/workers-types differ only
+      // in cursor methods the client doesn't call.
+      storage: storage as unknown as NonNullable<
+        SqliteClient.SqliteClientConfig["storage"]
+      >,
+    }).pipe(
+      Effect.provide(Reactivity.layer),
+      // Nothing in the client needs closing: it lives as long as the object.
+      Scope.provide(Scope.makeUnsafe())
+    )
+  );
 
 /** The vault's own storage. */
 export class VaultStorage extends Context.Service<
@@ -145,6 +181,7 @@ export class VaultStorage extends Context.Service<
         ),
       setAlarm: (at) => attempt("setAlarm", () => storage.setAlarm(at)),
       sql: storage.sql,
+      sqlClient: vaultSqlClient(storage),
       stores,
       transaction: (run) =>
         attemptSync("transactionSync", () => storage.transactionSync(run)),

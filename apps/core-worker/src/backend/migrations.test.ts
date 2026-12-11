@@ -14,10 +14,10 @@ import {
 import { drizzle } from "drizzle-orm/bun-sqlite";
 import { migrate } from "drizzle-orm/bun-sqlite/migrator";
 import { getTableConfig, SQLiteTable } from "drizzle-orm/sqlite-core";
-import vaultBundle from "../../migrations/vault/migrations.js";
 import * as globalSchema from "./global/schema";
 import * as vaultSchema from "./vault/schema";
 import { SEARCH_INDEXES } from "./vault/userVault";
+import { VAULT_MIGRATION_FILES } from "./vault/vaultMigrations";
 
 const MIGRATIONS = join(import.meta.dir, "../../migrations");
 
@@ -147,14 +147,14 @@ describe.each([
   });
 });
 
-test("the vault's bundle holds every migration in its journal", () => {
+test("the vault's Migrator holds every migration file, in order", () => {
   const tags = journal("vault").entries.map((entry) => entry.tag);
-  const bundled = Object.values(vaultBundle.migrations);
-  expect(bundled).toHaveLength(tags.length);
+  expect(VAULT_MIGRATION_FILES).toHaveLength(tags.length);
   for (const [i, tag] of tags.entries()) {
-    expect(bundled[i]).toBe(
-      readFileSync(join(MIGRATIONS, "vault", `${tag}.sql`), "utf8")
-    );
+    expect(VAULT_MIGRATION_FILES[i]).toEqual([
+      tag.replace(/^\d+_/, ""),
+      readFileSync(join(MIGRATIONS, "vault", `${tag}.sql`), "utf8"),
+    ]);
   }
 });
 

@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { Gunzip, Gzip } from "fflate";
 import { newDocumentId } from "../writes/store";
 import { BackupBucket, type BackupBucketError } from "./backupBucket";
+import { VAULT_MIGRATIONS_TABLE } from "./vaultMigrations";
 
 export const BACKUP_FORMAT = "teak-vault-backup";
 export const BACKUP_VERSION = 1;
@@ -68,6 +69,7 @@ export const backupTables = (sql: Sql): string[] => {
           name.startsWith("sqlite_") ||
           name.startsWith("_cf_") ||
           name === "__drizzle_migrations" ||
+          name === VAULT_MIGRATIONS_TABLE ||
           virtual.some((v) => name === v || name.startsWith(`${v}_`))
         )
     );
