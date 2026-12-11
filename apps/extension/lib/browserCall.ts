@@ -13,20 +13,20 @@ export class BrowserApiFailed extends Data.TaggedError("BrowserApiFailed")<{
 export const browserCall = <A>(
   api: string,
   call: () => Promise<A> | A
-): Effect.Effect<A, BrowserApiFailed> =>
-  Effect.try({
-    try: call,
-    catch: (cause) => new BrowserApiFailed({ api, cause }),
-  }).pipe(
-    Effect.flatMap((result) =>
-      result instanceof Promise
-        ? Effect.tryPromise({
-            try: () => result,
-            catch: (cause) => new BrowserApiFailed({ api, cause }),
-          })
-        : Effect.succeed(result)
-    )
+): Effect.Effect<A, BrowserApiFailed> => {
+  const failed = (cause: unknown) => new BrowserApiFailed({ api, cause });
+  return Effect.flatten(
+    Effect.try({
+      try: () => {
+        const result = call();
+        return result instanceof Promise
+          ? Effect.tryPromise({ try: () => result, catch: failed })
+          : Effect.succeed(result);
+      },
+      catch: failed,
+    })
   );
+};
 
 /** Reads one key from a storage area, `undefined` when it isn't set. */
 export const readStored = (
