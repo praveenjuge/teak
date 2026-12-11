@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { type ReactNode, useState } from "react";
-import { listen, useScoped } from "@/lib/scoped";
+import { inNextFrame, listen, useScoped } from "@/lib/scoped";
 import { cn } from "@/lib/utils";
 
 interface PageHeaderProps {
@@ -22,8 +22,12 @@ export function PageHeader({
   const [scrolled, setScrolled] = useState(false);
   useScoped(() => {
     const update = () => setScrolled(window.scrollY > 4);
+    // Read once the new page has painted: reading the scroll position as it
+    // mounts made the browser lay the whole page out early, inside the
+    // click that opened it.
     return listen(window, "scroll", update, { passive: true }).pipe(
-      Effect.tap(Effect.sync(update))
+      Effect.andThen(inNextFrame(() => setTimeout(update))),
+      Effect.tap((afterPaint) => Effect.sync(afterPaint))
     );
   }, []);
 

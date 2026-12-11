@@ -31,7 +31,7 @@ import { Effect } from "effect";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import { Table as TableIcon } from "vadivam-react";
 import { toast } from "@/components/ui/toast";
-import { listen, useScoped } from "@/lib/scoped";
+import { listen, useScoped, useScopedLayout } from "@/lib/scoped";
 import { extractFilesFromDataTransfer } from "@/lib/upload/fileDrop";
 import { CardLinkMenu, type CardLinkMenuState } from "./CardLinkMenu";
 import { CardLinkPillNode, CardLinkViewContext } from "./CardLinkPill";
@@ -602,6 +602,24 @@ export function RichMarkdownEditor({
     };
     return listen(dom, "keydown", onKeyDown);
   }, [editor]);
+
+  // The editor is destroyed before Tiptap's EditorContent unmounts. Given a
+  // live editor, EditorContent resets its node views as it goes, which
+  // redraws the document and lays out the whole page that's going away: on
+  // a long library, every click away from it waited for that. React closes
+  // this Scope before its children unmount, and useEditor makes a new editor
+  // if the page comes back, as it does after an <Activity> hides it.
+  useScopedLayout(
+    () =>
+      Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          if (editor && !editor.isDestroyed) {
+            editor.destroy();
+          }
+        })
+      ),
+    [editor]
+  );
 
   useScoped(
     () =>

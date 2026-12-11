@@ -68,6 +68,17 @@ describe("GET /v1/healthz", () => {
     });
   });
 
+  test("answers HEAD as GET, without the body", async () => {
+    const response = await app.request(
+      "/v1/healthz",
+      { method: "HEAD" },
+      stubEnv()
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(await response.text()).toBe("");
+  });
+
   test("wakes a probe vault no user can own", async () => {
     vaultNames.length = 0;
     await get("/v1/healthz", stubEnv());

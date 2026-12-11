@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { TAGS_PATH } from "@teak/shared/webRoutes";
 import { Effect } from "effect";
 import { type ReactNode, useCallback } from "react";
@@ -18,10 +18,23 @@ import {
   libraryViewForPath,
   libraryViewHref,
 } from "@/lib/libraryViews";
-import { useScoped, whenIdle } from "@/lib/scoped";
+import { attempt, useScoped, whenIdle } from "@/lib/scoped";
 import { isSettingsPath } from "@/lib/settingsSections";
 import { OfflineNotice } from "./OfflineNotice";
 import { MAIN_CONTENT_ID, SkipToContent } from "./SkipToContent";
+
+// The pages the sidebar leads to. Each loads its code on first visit, which
+// kept a first click on one waiting a round trip before the page changed.
+const SIDEBAR_ROUTE_IDS = [
+  "/_app/",
+  "/_app/favorites",
+  "/_app/tags",
+  "/_app/f/$folderId",
+  "/_app/archive",
+  "/_app/trash",
+  "/_app/settings",
+  "/_app/settings/",
+] as const;
 
 export function AppShell({
   children,
@@ -39,6 +52,25 @@ export function AppShell({
 
   // Opening a card is the next thing most visits do.
   useScoped(() => whenIdle(Effect.tryPromise(() => preloadCardModal())), []);
+
+  // Then the other pages' code, so following a link waits only for data,
+  // which hovering it already starts to load.
+  const router = useRouter();
+  useScoped(
+    () =>
+      whenIdle(
+        Effect.forEach(
+          SIDEBAR_ROUTE_IDS,
+          (id) =>
+            Effect.suspend(() => {
+              const loading = router.loadRouteChunk(router.routesById[id]);
+              return loading ? attempt(() => loading) : Effect.void;
+            }).pipe(Effect.ignore),
+          { concurrency: "unbounded", discard: true }
+        )
+      ),
+    [router]
+  );
 
   const handleGoToView = useCallback(
     (target: LibraryView, options?: GoToViewOptions) => {

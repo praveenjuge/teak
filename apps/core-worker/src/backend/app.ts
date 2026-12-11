@@ -157,6 +157,12 @@ export const createApp = ({
 
     // App Store Connect's webhook starts the Apple release status check
     // (src/backend/releases/appStoreConnect.ts).
+    // OAuth discovery, `GET /v1` and the public `GET /healthz`.
+    ...discoveryRoutes(),
+
+    // The MCP server (src/mcp).
+    ...mcpRoutes(),
+
     // Operator routes (src/backend/internal.ts), behind the admin token.
     ...internalRoutes(),
 
@@ -174,11 +180,6 @@ export const createApp = ({
     }
   });
   app.use("/app/*", checkSession(keySet));
-
-  // OAuth discovery, `GET /v1` and the MCP server (src/mcp), before
-  // `/v1/*`, which would otherwise take `GET /v1`.
-  app.route("/", discoveryRoutes());
-  app.route("/", mcpRoutes());
 
   // Registered last: `/v1/*` would otherwise catch the routes above.
   app.route("/", readRoutes(keySet));
