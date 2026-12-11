@@ -1,12 +1,12 @@
 import type { AppApiFunctionName } from "@teak/shared/appApiContract";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
-import { sql } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { backgroundContext } from "../background/context";
 import { dispatchSpecFor, runTask } from "../background/dispatch";
 import "../background/kinds";
 import type { ReadEnv, SessionCaller } from "../reads/context";
 import { workflowDispatches } from "../vault/schema";
+import { vaultRows } from "../vault/vaultSql";
 import { serveWrite } from "../writes/serve";
 import { VaultDocs } from "../writes/store";
 import { SESSION_ID, USER_ID } from "./authKit";
@@ -109,12 +109,12 @@ export const documents = <D = Record<string, any>>(
 };
 
 /** The cards whose search row matches an FTS5 query, through the index. */
-export const searchHits = (world: Scenario, match: string): string[] =>
-  world.writeStores.vault
-    .all<{ card_id: string }>(
-      sql`SELECT d.card_id FROM card_search_fts f JOIN card_search_documents d ON d.seq = f.rowid WHERE card_search_fts MATCH ${match}`
-    )
-    .map((row) => row.card_id);
+export const searchHits = (world: Scenario, match: string): string[] => {
+  const { sql } = world.writeStores.vault;
+  return vaultRows<{ card_id: string }>(
+    sql`SELECT d.card_id FROM card_search_fts f JOIN card_search_documents d ON d.seq = f.rowid WHERE card_search_fts MATCH ${match}`
+  ).map((row) => row.card_id);
+};
 
 /** The vault tasks waiting in the outbox, oldest first. */
 export const queuedTasks = (world: Scenario) =>

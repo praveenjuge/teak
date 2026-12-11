@@ -1,5 +1,4 @@
 import { SqliteClient } from "@effect/sql-sqlite-do";
-import { drizzle } from "drizzle-orm/durable-sqlite";
 import {
   Cause,
   Context,
@@ -19,7 +18,6 @@ import type { Env } from "../env";
 import type { VaultDb } from "../reads/context";
 import type { WriteStores } from "../writes/run";
 import { BackupBucket } from "./backupBucket";
-import * as schema from "./schema";
 
 // The vault Durable Object's own state as Effect services: its SQLite (raw
 // SQL and Drizzle), transactions, alarm, point-in-time recovery bookmarks
@@ -33,8 +31,6 @@ export class VaultStorageFailed extends Schema.TaggedError<VaultStorageFailed>()
   { cause: Schema.Defect(), op: Schema.String }
 ) {}
 
-export type VaultDrizzle = ReturnType<typeof drizzle<typeof schema>>;
-
 type SqlValue = ArrayBuffer | string | number | null;
 
 export interface VaultStorageShape {
@@ -42,8 +38,6 @@ export interface VaultStorageShape {
   readonly alarm: Effect.Effect<number | null, VaultStorageFailed>;
   /** The point-in-time recovery bookmark for now, or for `at`. */
   readonly bookmark: (at?: number) => Effect.Effect<string, VaultStorageFailed>;
-  /** Drizzle over the vault's SQLite, for code that isn't on Effect yet. */
-  readonly db: VaultDrizzle;
   /**
    * `effect` with the input gate closed (`blockConcurrencyWhile`): nothing
    * else runs in the vault until it ends. A failure still resets the object,
@@ -129,9 +123,8 @@ export class VaultStorage extends Context.Service<
     globalDb: D1Database
   ): VaultStorageShape => {
     const { storage } = state;
-    const db = drizzle(storage, { schema });
     const sqlClient = vaultSqlClient(storage);
-    const vault = Object.assign(db, { sql: sqlClient }) as unknown as VaultDb;
+    const vault: VaultDb = { sql: sqlClient };
     const stores = (): WriteStores => ({
       global: globalHandle(globalDb),
       transactionSync: (fn) => storage.transactionSync(fn),
@@ -145,7 +138,6 @@ export class VaultStorage extends Context.Service<
             ? storage.getCurrentBookmark()
             : storage.getBookmarkForTime(at)
         ),
-      db,
       exclusively: <A, E, R>(effect: Effect.Effect<A, E, R>) =>
         Effect.gen(function* () {
           const context = yield* Effect.context<R>();

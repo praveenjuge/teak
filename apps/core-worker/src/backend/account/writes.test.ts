@@ -18,6 +18,7 @@ import {
 import { documents, writeApp } from "../test/writeCalls";
 import { backupKey } from "../vault/backup";
 import * as vault from "../vault/schema";
+import { vaultRun } from "../vault/vaultSql";
 import { continueAccountDeletion, vaultIsDeleting } from "./deletion";
 
 // The account writes (src/backend/account): API keys, Settings' switches,
@@ -159,12 +160,12 @@ describe("API keys", () => {
   test("stops at ten active keys, and at the minting limit", async () => {
     for (let i = 0; i < 10; i++) {
       // Each mint spends the minting limit; let it refill between them.
-      await world.writeStores.vault.delete(vault.rateLimits).run();
+      vaultRun(world.writeStores.vault.sql`DELETE FROM rate_limits`);
       expect(
         (await writeApp(world, "apiKeys:createUserApiKey", {})).status
       ).toBe(200);
     }
-    await world.writeStores.vault.delete(vault.rateLimits).run();
+    vaultRun(world.writeStores.vault.sql`DELETE FROM rate_limits`);
     const full = await writeApp(world, "apiKeys:createUserApiKey", {});
     expect(full.status).toBe(500);
     const revoked = await writeApp(world, "apiKeys:revokeAllUserApiKeys");

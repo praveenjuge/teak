@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { eq } from "drizzle-orm";
 import { flushOutbox } from "../../../backend/background/dispatch";
 import {
   backgroundFor,
@@ -20,6 +19,7 @@ import {
   writeV1,
 } from "../../../backend/test/writeCalls";
 import * as vault from "../../../backend/vault/schema";
+import { vaultRows } from "../../../backend/vault/vaultSql";
 import { cleanupExpiredExports, exportArtifactObjectKeys } from "./jobs";
 
 // A data export in the backend (`dataExport.ts`, `export/workflowRun.ts`):
@@ -215,11 +215,10 @@ describe("the weekly expiry", () => {
       cleanupExpiredExports(backgroundFor(world, core))
     ).rejects.toThrow("export_artifact_delete_failed:1");
     expect(
-      world.writeStores.vault
-        .select({ status: vault.exportJobs.status })
-        .from(vault.exportJobs)
-        .where(eq(vault.exportJobs.status, "ready"))
-        .all()
+      vaultRows(
+        world.writeStores.vault
+          .sql`SELECT status FROM export_jobs WHERE status = 'ready'`
+      )
     ).toHaveLength(1);
   });
 });

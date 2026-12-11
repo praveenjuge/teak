@@ -19,6 +19,7 @@ import {
 } from "../../test/vaultScenario";
 import { documents, testSession } from "../../test/writeCalls";
 import * as vault from "../../vault/schema";
+import { vaultRun } from "../../vault/vaultSql";
 import { refuse } from "../../writes/context";
 import { runWrite, vaultWrite } from "../../writes/run";
 import { runRejectingAsThrown } from "../causeMessage";
@@ -352,7 +353,7 @@ describe("where opening a link goes", () => {
           ctx.docs.patch(vault.cards, cardId, {
             url: "https://other.example.com/",
           });
-          ctx.vault.delete(vault.linkChecks).run();
+          vaultRun(ctx.vault.sql`DELETE FROM link_checks`);
         }
       );
       return workerSays({

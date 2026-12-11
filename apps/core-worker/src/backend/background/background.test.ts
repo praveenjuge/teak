@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { WORKFLOW_INSTANCE_MISSING } from "@teak/shared/files/cardProcessing";
-import { sql } from "drizzle-orm";
 import { Effect, Layer } from "effect";
 import { filesSuccessEnvelope } from "../../protocol";
 import { GlobalDatabase, Queues } from "../../services";
@@ -17,6 +16,7 @@ import {
 } from "../test/vaultScenario";
 import { documents, writeApp } from "../test/writeCalls";
 import * as vault from "../vault/schema";
+import { vaultRun } from "../vault/vaultSql";
 import {
   insertDispatch,
   queueBackendEvent,
@@ -28,7 +28,6 @@ import { type BackgroundEnv, backgroundContext } from "./context";
 import { flushOutbox, nextDispatchAt, reconcileStaleRuns } from "./dispatch";
 import { EMBEDDING_ALARM_JOB } from "./embeddings";
 import { dueVaultSweeps, runCrons, startVaultSweep } from "./sweeps";
-
 import { guarded, type inVault } from "./vaultCall";
 import { runVaultSweeps } from "./vaultSweeps";
 
@@ -337,10 +336,9 @@ describe("embeddings", () => {
     const ops = fakeOps((op) => {
       if (op === "embed-upsert") {
         // The card goes while its first vector is written.
-        world.writeStores.vault.run(
-          sql`DELETE FROM card_embeddings WHERE card_id = ${id}`
-        );
-        world.writeStores.vault.run(sql`DELETE FROM cards WHERE id = ${id}`);
+        const { sql } = world.writeStores.vault;
+        vaultRun(sql`DELETE FROM card_embeddings WHERE card_id = ${id}`);
+        vaultRun(sql`DELETE FROM cards WHERE id = ${id}`);
       }
       return { deleted: 1 };
     });

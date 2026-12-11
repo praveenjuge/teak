@@ -10,7 +10,6 @@ import { codecFor, documentTable } from "../documents/tables";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import type { VaultDb } from "../reads/context";
-import * as vaultSchema from "../vault/schema";
 import { UserVault } from "../vault/userVault";
 import { vaultSqlClient } from "../vault/vaultStorage";
 
@@ -124,12 +123,11 @@ export const wakeVault = async (db: Database, env: Partial<Env> = {}) =>
   (await wakeVaultWithState(db, env)).vault;
 
 /** The vault handle reads and writes use, over a woken vault's `db`. */
-export const testVault = (db: Database): VaultDb =>
-  Object.assign(drizzle(db, { schema: vaultSchema }), {
-    sql: vaultSqlClient(
-      fakeState(db).state.storage as unknown as DurableObjectStorage
-    ),
-  }) as unknown as VaultDb;
+export const testVault = (db: Database): VaultDb => ({
+  sql: vaultSqlClient(
+    fakeState(db).state.storage as unknown as DurableObjectStorage
+  ),
+});
 
 /** A D1 database over `db`. A batch is one transaction, as on D1. */
 export const fakeD1 = (db: Database) => {

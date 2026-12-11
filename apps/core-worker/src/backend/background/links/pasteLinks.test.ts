@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import type { AppApiFunctionName } from "@teak/shared/appApiContract";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
 import { toWireJson, type Value } from "@teak/shared/wireValue";
-import { sql } from "drizzle-orm";
 import { appAnswer, appFailure, parseAppArgs } from "../../reads/appApi";
 import {
   doc,
@@ -14,6 +13,7 @@ import {
 } from "../../test/vaultScenario";
 import { documents, queuedTasks, runTasks } from "../../test/writeCalls";
 import * as vault from "../../vault/schema";
+import { vaultRun } from "../../vault/vaultSql";
 import { runWrite } from "../../writes/run";
 import {
   LINK_PASTE_APP_WRITES,
@@ -235,8 +235,9 @@ describe("saving batches", () => {
 
   test("retries a link that failed for no stated reason, then gives up on it", async () => {
     // A trigger makes every new card's insert throw a plain Error.
-    world.stores.vault.run(
-      sql`CREATE TRIGGER refuse_cards BEFORE INSERT ON cards BEGIN SELECT RAISE(ABORT, 'no'); END`
+    vaultRun(
+      world.stores.vault
+        .sql`CREATE TRIGGER refuse_cards BEFORE INSERT ON cards BEGIN SELECT RAISE(ABORT, 'no'); END`
     );
     await paste(links(1));
     let at = NOW;
