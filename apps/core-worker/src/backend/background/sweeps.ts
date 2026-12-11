@@ -108,7 +108,7 @@ const sweepAccounts = (after: string | null) =>
     asGlobalFailure(
       sql<{
         teakUserId: string;
-      }>`SELECT teak_user_id FROM users WHERE deleted_at IS NULL${
+      }>`SELECT teak_user_id AS "teakUserId" FROM users WHERE deleted_at IS NULL${
         after === null ? sql`` : sql` AND teak_user_id > ${after}`
       } ORDER BY teak_user_id LIMIT ${SEND_BATCH}`
     )
@@ -132,7 +132,7 @@ export const startVaultSweep = Effect.fn("startVaultSweep")(function* (
       enqueued: 0,
       failed: 0,
       id: runId,
-      startedAt: now,
+      started_at: now,
       tasks: JSON.stringify(tasks),
     })}`
   );

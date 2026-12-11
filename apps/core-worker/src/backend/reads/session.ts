@@ -1,13 +1,12 @@
 import type { Doc } from "@teak/shared/model";
-import { eq } from "drizzle-orm";
 import { Effect } from "effect";
 import {
+  asGlobalFailure,
   type GlobalDatabaseFailed,
-  onGlobal,
 } from "../../services/globalDatabase";
 import { users } from "../global/schema";
 import type { GlobalDb, ResolvedOwner, SessionCaller } from "./context";
-import { documentsFrom } from "./documents";
+import { documentsOfRows } from "./documents";
 
 // Which Teak user a session acts as: `workos/identity.ts`'s owner
 // resolution, read from D1 `users`. Every signed-in app read runs it.
@@ -41,15 +40,11 @@ export const resolveSessionOwner = Effect.fnUntraced(function* (
   workosUserId: string,
   emailVerified: boolean
 ): Effect.fn.Return<ResolvedOwner, GlobalDatabaseFailed> {
-  const rows = documentsFrom<UserDoc>(
+  const { sql } = db;
+  const rows = documentsOfRows<UserDoc>(
     users,
-    yield* onGlobal(db, (global) =>
-      global
-        .select()
-        .from(users)
-        .where(eq(users.workosUserId, workosUserId))
-        .limit(2)
-        .values()
+    yield* asGlobalFailure(
+      sql`SELECT * FROM users WHERE workos_user_id = ${workosUserId} LIMIT 2`
     )
   );
   const [row] = rows;

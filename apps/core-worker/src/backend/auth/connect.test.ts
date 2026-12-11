@@ -7,7 +7,7 @@ import {
   test,
 } from "bun:test";
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
+import { globalHandle } from "../../services/globalDatabase";
 import { createApp } from "../app";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
@@ -78,7 +78,7 @@ const getMe = async (token: string, extra: Partial<Env> = {}) => {
 };
 
 const consents = () =>
-  drizzle(world.d1, { schema: globalSchema })
+  globalHandle(world.d1)
     .select()
     .from(globalSchema.workosConsents)
     .where(eq(globalSchema.workosConsents.consentId, CONSENT_ID));

@@ -1,10 +1,9 @@
-import { drizzle as drizzleD1 } from "drizzle-orm/d1";
 import { drizzle } from "drizzle-orm/durable-sqlite";
 import { Cause, Context, Effect, Exit, Layer, Schema, Semaphore } from "effect";
 import type { TeakConfig } from "../../services/config";
+import { globalHandle } from "../../services/globalDatabase";
 import { observabilityLayer } from "../../services/observability";
 import type { Env } from "../env";
-import * as globalSchema from "../global/schema";
 import type { VaultDb } from "../reads/context";
 import type { WriteStores } from "../writes/run";
 import { BackupBucket } from "./backupBucket";
@@ -96,7 +95,7 @@ export class VaultStorage extends Context.Service<
     const { storage } = state;
     const db = drizzle(storage, { schema });
     const stores = (): WriteStores => ({
-      global: drizzleD1(globalDb, { schema: globalSchema }),
+      global: globalHandle(globalDb),
       transactionSync: (fn) => storage.transactionSync(fn),
       vault: db as unknown as VaultDb,
     });

@@ -53,6 +53,18 @@ export const documentsFrom = <D = StoredDocument>(
   });
 };
 
+/**
+ * Decodes whole rows of `table`, keyed by SQL column name as Effect SQL
+ * returns them, into documents.
+ */
+export const documentsOfRows = <D = StoredDocument>(
+  table: SQLiteTable,
+  rows: readonly object[]
+): D[] => {
+  const codec = codecOf(table);
+  return rows.map((row) => decodeRow(codec, row as Row) as D);
+};
+
 /** One document, or null. */
 export const documentFrom = <D = StoredDocument>(
   table: SQLiteTable,

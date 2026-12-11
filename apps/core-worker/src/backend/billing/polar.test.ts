@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { POLAR_PLAN_IDS } from "@teak/shared/polarPlans";
-import { drizzle } from "drizzle-orm/d1";
 import { Webhook } from "standardwebhooks";
+import { globalHandle } from "../../services/globalDatabase";
 import { readCardEntitlement } from "../account/profile";
 import { createApp } from "../app";
 import type { Env } from "../env";
@@ -148,9 +148,7 @@ const deliver = async (
 };
 
 const subscriptions = () =>
-  drizzle(world.d1, { schema: globalSchema })
-    .select()
-    .from(globalSchema.billingSubscriptions);
+  globalHandle(world.d1).select().from(globalSchema.billingSubscriptions);
 
 describe("POST /polar/events", () => {
   test("mirrors a new subscription and reports the checkout", async () => {
@@ -195,7 +193,7 @@ describe("POST /polar/events", () => {
   test("makes the account Pro once its customer, product and subscription are in", async () => {
     const ctx = {
       env: world.env,
-      global: drizzle(world.d1, { schema: globalSchema }),
+      global: globalHandle(world.d1),
       now: Date.now(),
     };
     await world.put("polar:customers", [

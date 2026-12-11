@@ -1,12 +1,11 @@
 import { Database } from "bun:sqlite";
 import { drizzle as drizzleSqlite } from "drizzle-orm/bun-sqlite";
-import { drizzle as drizzleD1 } from "drizzle-orm/d1";
 import { Effect } from "effect";
+import { globalHandle } from "../../services/globalDatabase";
 import type { StoredDocument } from "../documents/codec";
 import { encodeDocument } from "../documents/codec";
 import { globalStore } from "../documents/store";
 import { codecFor, documentTable } from "../documents/tables";
-import * as globalSchema from "../global/schema";
 import type { ReadEnv, VaultDb } from "../reads/context";
 import type { ReadStores } from "../reads/serve";
 import * as vaultSchema from "../vault/schema";
@@ -84,7 +83,7 @@ export const scenario = async (): Promise<Scenario> => {
     vault: drizzleSqlite(vaultDb, {
       schema: vaultSchema,
     }) as unknown as VaultDb,
-    global: drizzleD1(d1, { schema: globalSchema }),
+    global: globalHandle(d1),
   };
   const put = async (table: string, documents: StoredDocument[]) => {
     const spec = documentTable(table);

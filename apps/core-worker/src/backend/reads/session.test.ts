@@ -1,9 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { drizzle } from "drizzle-orm/d1";
 import { Effect } from "effect";
+import { globalHandle } from "../../services/globalDatabase";
 import { encodeDocument } from "../documents/codec";
 import { codecFor, documentTable } from "../documents/tables";
-import * as globalSchema from "../global/schema";
 import { fakeD1, migratedGlobalDb } from "../test/storage";
 import { doc, TEAK_USER } from "../test/vaultScenario";
 import { resolveSessionOwner } from "./session";
@@ -42,7 +41,7 @@ const resolveWith = (rows: Record<string, unknown>[], emailVerified = true) => {
   }
   return Effect.runPromise(
     resolveSessionOwner(
-      drizzle(fakeD1(sqlite), { schema: globalSchema }),
+      globalHandle(fakeD1(sqlite)),
       WORKOS_USER,
       emailVerified
     )

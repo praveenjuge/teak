@@ -13,12 +13,11 @@ import {
   type VersionNegotiationMode,
 } from "@modelcontextprotocol/client";
 import { TEAK_APP_RESOURCE_URI } from "@teak/shared/mcp/appResource";
-import { drizzle } from "drizzle-orm/d1";
 import { Effect } from "effect";
+import { globalHandle } from "../../services/globalDatabase";
 import { createApp } from "../app";
 import type { Env } from "../env";
 import { insertKey } from "../global/apiKeys";
-import * as globalSchema from "../global/schema";
 import { type ReadCall, serveRead } from "../reads/serve";
 import { CLIENT_ID, fakeAuthKit } from "../test/authKit";
 import {
@@ -79,7 +78,7 @@ beforeEach(async () => {
   world = await scenario();
   await world.put("users", [userDoc()]);
   ({ key: apiKey } = await Effect.runPromise(
-    insertKey(drizzle(world.d1, { schema: globalSchema }), {
+    insertKey(globalHandle(world.d1), {
       name: "MCP",
       now: Date.now(),
       ownerId: TEAK_USER,

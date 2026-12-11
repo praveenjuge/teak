@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { drizzle } from "drizzle-orm/d1";
 import { Effect } from "effect";
+import { globalHandle } from "../../services/globalDatabase";
 import { setUpNewAccount } from "../account/signup";
 import * as globalSchema from "../global/schema";
 import { USER_ID } from "../test/authKit";
@@ -22,7 +22,7 @@ beforeEach(async () => {
   created = [];
 });
 
-const db = () => drizzle(world.d1, { schema: globalSchema });
+const db = () => globalHandle(world.d1);
 
 const claims = (extra: Record<string, unknown> = {}) => ({
   sub: USER_ID,

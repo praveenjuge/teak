@@ -1,6 +1,6 @@
 import { D1Client } from "@effect/sql-d1";
 import { drizzle } from "drizzle-orm/d1";
-import { Context, Data, Effect, Layer, Scope, String as Str } from "effect";
+import { Context, Data, Effect, Layer, Scope } from "effect";
 import { Reactivity } from "effect/reactivity";
 import type { SqlError } from "effect/sql";
 import * as globalSchema from "../backend/global/schema";
@@ -31,21 +31,23 @@ export const asGlobalFailure = <A, R>(
   Effect.mapError(effect, (cause) => new GlobalDatabaseFailed({ cause }));
 
 /**
- * Effect SQL over a D1 binding. Columns are snake_case in SQL and camelCase
- * in rows and `sql` identifiers, as the Drizzle schema names them.
+ * Effect SQL over a D1 binding. Rows keep their SQL column names, as the
+ * document codec (backend/documents/codec.ts) reads them.
  */
 export const globalSqlClient = (d1: D1Database): D1Client.D1Client =>
   Effect.runSync(
-    D1Client.make({
-      db: d1,
-      transformQueryNames: Str.camelToSnake,
-      transformResultNames: Str.snakeToCamel,
-    }).pipe(
+    D1Client.make({ db: d1 }).pipe(
       Effect.provide(Reactivity.layer),
       // Nothing in the client needs closing: it lives as long as the binding.
       Scope.provide(Scope.makeUnsafe())
     )
   );
+
+/** `GlobalDb` over a D1 binding: Drizzle with Effect SQL as `sql`. */
+export const globalHandle = (d1: D1Database): GlobalDrizzle =>
+  Object.assign(drizzle(d1, { schema: globalSchema }), {
+    sql: globalSqlClient(d1),
+  });
 
 /** Drizzle over `GLOBAL_DB`, as `drizzle()` returns it. */
 export type GlobalDrizzle = GlobalDb & { $client: D1Database };
@@ -69,11 +71,11 @@ export class GlobalDatabase extends Context.Service<
   GlobalDatabaseShape
 >()("teak/GlobalDatabase") {
   static readonly make = (d1: D1Database): GlobalDatabaseShape => {
-    const db = drizzle(d1, { schema: globalSchema });
+    const db = globalHandle(d1);
     return {
       db,
       d1,
-      sql: globalSqlClient(d1),
+      sql: db.sql,
       query: (run) =>
         Effect.tryPromise({
           // Like `await run()`: a value or a synchronous throw counts too.

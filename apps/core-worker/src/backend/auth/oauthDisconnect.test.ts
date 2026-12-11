@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
+import { globalHandle } from "../../services/globalDatabase";
 import { createApp } from "../app";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
@@ -98,7 +98,7 @@ const disconnect = async (token: string) =>
   );
 
 const consent = async () => {
-  const [row] = await drizzle(world.d1, { schema: globalSchema })
+  const [row] = await globalHandle(world.d1)
     .select()
     .from(globalSchema.workosConsents)
     .where(eq(globalSchema.workosConsents.consentId, CONSENT_ID));
