@@ -1,4 +1,4 @@
-import type { Id } from "@teak/shared/model";
+import type { Id } from "@teak/api/appApi/model";
 import { TAGS_PATH } from "@teak/shared/webRoutes";
 import type { QueryKey } from "@/lib/appStore";
 import { initialCardsSearchQueryArgs } from "./cardsSearchState";

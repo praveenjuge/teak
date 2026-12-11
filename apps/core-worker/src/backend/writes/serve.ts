@@ -1,4 +1,4 @@
-import type { AppApiFunctionName } from "@teak/shared/appApiContract";
+import type { AppApiFunctionName } from "@teak/api/appApi/contract";
 import {
   PUBLIC_API_OPERATIONS,
   type PublicApiOperationId,

@@ -1,5 +1,5 @@
+import type { Doc } from "@teak/api/appApi/model";
 import { documentTextObjectKey, searchPrefix } from "@teak/shared/documentText";
-import type { Doc } from "@teak/shared/model";
 import { patchCard } from "../../../backend/cards/cardWrites";
 import { cards } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";

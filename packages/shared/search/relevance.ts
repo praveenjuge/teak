@@ -1,12 +1,11 @@
 import { DECISION_TEXT_LIMITS, DECISION_VERSIONS } from "../files/decisions";
-import type { Id } from "../model";
 
 export const RELEVANCE_CANDIDATE_LIMIT = 64;
 
 export const RELEVANCE_HOLD_MS = 400;
 
 export interface RelevanceScore {
-  cardId: Id<"cards">;
+  cardId: string;
   cardUpdatedAt: number;
   score: number;
 }

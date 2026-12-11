@@ -1,3 +1,4 @@
+import type { Doc } from "@teak/api/appApi/model";
 import {
   explainInvalidFolderName,
   folderNameKey,
@@ -5,7 +6,6 @@ import {
   MAX_FOLDERS_PER_USER,
   normalizeFolderName,
 } from "@teak/shared/folders";
-import type { Doc } from "@teak/shared/model";
 import { insertFolder } from "../../../backend/folders/folders";
 import { readLiveFolders } from "../../../backend/folders/queries";
 import { folders } from "../../../backend/vault/schema";

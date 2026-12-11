@@ -1,5 +1,5 @@
+import type { Doc } from "@teak/api/appApi/model";
 import { TRASH_RETENTION_MS } from "@teak/shared/constants";
-import type { Doc } from "@teak/shared/model";
 import { Effect } from "effect";
 import { listVaultObjects } from "../../coreBackground";
 import { pruneInboundReceipts } from "../../email/ingest";

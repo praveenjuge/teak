@@ -1,7 +1,7 @@
-import type { AppApiFunctionName } from "@teak/shared/appApiContract";
+import type { AppApiFunctionName } from "@teak/api/appApi/contract";
+import { toWireJson, type Value } from "@teak/api/appApi/wireValue";
 import { BULK_CARD_ACTIONS } from "@teak/shared/bulkCardActions";
 import { cardTypes } from "@teak/shared/constants";
-import { toWireJson, type Value } from "@teak/shared/wireValue";
 import { Effect, Schema } from "effect";
 import { PROCESSING_APP_WRITES } from "../../workflows/cardProcessing/vault/reprocess";
 import { EXPORT_APP_WRITES } from "../../workflows/export/vault/app";

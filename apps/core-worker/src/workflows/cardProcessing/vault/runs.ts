@@ -1,9 +1,9 @@
+import type { Doc } from "@teak/api/appApi/model";
 import { articleSkipReason } from "@teak/shared/article";
 import {
   CARD_RUN_STAGES,
   type CardProcessingParams,
 } from "@teak/shared/files/cardProcessing";
-import type { Doc } from "@teak/shared/model";
 import { pageArchiveSkipReason } from "@teak/shared/pageArchive";
 import {
   mergeProcessingStages,

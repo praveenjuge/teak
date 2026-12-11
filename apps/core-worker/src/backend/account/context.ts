@@ -1,4 +1,4 @@
-import type { AppApiFunctionName } from "@teak/shared/appApiContract";
+import type { AppApiFunctionName } from "@teak/api/appApi/contract";
 import { Effect } from "effect";
 import type { GlobalDatabaseFailed } from "../../services/globalDatabase";
 import type { BackgroundContext } from "../background/context";

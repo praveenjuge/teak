@@ -1,8 +1,8 @@
+import type { Doc } from "@teak/api/appApi/model";
 import type {
   ServerEventCatalog,
   ServerEventName,
 } from "@teak/shared/analytics";
-import type { Doc } from "@teak/shared/model";
 import {
   cardProcessingInstanceId,
   MAX_DISPATCH_DELETE_KEYS,

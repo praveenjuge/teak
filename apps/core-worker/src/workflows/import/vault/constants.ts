@@ -1,8 +1,8 @@
+import type { Doc } from "@teak/api/appApi/model";
 import {
   filesCardKeyPrefix,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
-import type { Doc } from "@teak/shared/model";
 import type { ReadEnv } from "../../../backend/reads/context";
 
 // What an import needs beyond @teak/shared: its constants, the key builders

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { documentSize, type Value } from "@teak/shared/wireValue";
+import { documentSize, type Value } from "@teak/api/appApi/wireValue";
 import { listTags } from "../tags/queries";
 import { callApp, callV1 } from "../test/readCalls";
 import { doc, type Scenario, scenario, userDoc } from "../test/vaultScenario";

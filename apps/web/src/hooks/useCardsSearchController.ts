@@ -1,3 +1,4 @@
+import type { Id } from "@teak/api/appApi/model";
 import {
   type CardListSort,
   resolveQuickSearchCommand,
@@ -8,7 +9,6 @@ import type {
   ColorHueBucket,
   VisualStyle,
 } from "@teak/shared/constants";
-import type { Id } from "@teak/shared/model";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   useCallback,

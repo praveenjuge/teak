@@ -1,3 +1,4 @@
+import type { Doc } from "@teak/api/appApi/model";
 import { parsePublicApiBody } from "@teak/api/bodies";
 import { BulkCardsRequest } from "@teak/api/schemas/cards";
 import {
@@ -9,7 +10,6 @@ import {
   filesCardKeyPrefix,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
-import type { Doc } from "@teak/shared/model";
 import { PAGE_SNAPSHOT_ROLE } from "@teak/shared/pageArchive";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { isCardHidden } from "@teak/shared/tags";

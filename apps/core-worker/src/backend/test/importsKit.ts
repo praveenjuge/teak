@@ -1,6 +1,6 @@
 import { beforeEach, expect } from "bun:test";
-import type { AppApiFunctionName } from "@teak/shared/appApiContract";
-import { toWireJson, type Value } from "@teak/shared/wireValue";
+import type { AppApiFunctionName } from "@teak/api/appApi/contract";
+import { toWireJson, type Value } from "@teak/api/appApi/wireValue";
 import { Effect } from "effect";
 import {
   IMPORT_ACCOUNT_WRITES,

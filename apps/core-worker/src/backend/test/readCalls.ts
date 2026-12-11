@@ -1,4 +1,4 @@
-import type { AppApiFunctionName } from "@teak/shared/appApiContract";
+import type { AppApiFunctionName } from "@teak/api/appApi/contract";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import type { JwtClaims } from "../auth/jwksCache";
 import type { ReadEnv, SessionCaller } from "../reads/context";

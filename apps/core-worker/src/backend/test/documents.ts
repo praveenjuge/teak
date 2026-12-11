@@ -1,9 +1,10 @@
-import shapes from "./tableShapes.json";
+import { TABLES, type TableName } from "@teak/api/appApi/model";
+import { SchemaAST } from "effect";
 
-// Documents built from each table's shape, so a test covers every field of
-// every table without restating them. `tableShapes.json` is every stored
-// table's document shape, frozen: a field the backend adds goes into it too,
-// or the table tests (src/backend/documents/tables.test.ts) fail.
+// Documents built from each table's Schema (`TABLES` in @teak/api), so a
+// test covers every field of every table without restating them. A field
+// the backend adds goes into the Schema, or the table tests
+// (src/backend/documents/tables.test.ts) fail.
 
 interface Validator {
   element?: Validator;
@@ -14,18 +15,79 @@ interface Validator {
   value?: unknown;
 }
 
-const tables = shapes as unknown as Record<string, Validator>;
+/** A field's schema as the shape the samples below are built from. */
+const validatorOf = (
+  ast: SchemaAST.AST,
+  isOptional: Validator["isOptional"] = "required"
+): Validator => {
+  switch (ast._tag) {
+    case "String":
+      return { kind: "string", isOptional };
+    case "Number":
+      return { kind: "float64", isOptional };
+    case "Boolean":
+      return { kind: "boolean", isOptional };
+    case "Null":
+      return { kind: "null", isOptional };
+    case "Any":
+    case "Unknown":
+      return { kind: "any", isOptional };
+    case "Literal":
+      return { kind: "literal", isOptional, value: ast.literal };
+    case "Declaration":
+      return { kind: "id", isOptional };
+    case "Arrays":
+      return {
+        kind: "array",
+        isOptional,
+        element: validatorOf(ast.rest[0] as SchemaAST.AST),
+      };
+    case "Objects":
+      return {
+        kind: "object",
+        isOptional,
+        fields: Object.fromEntries(
+          ast.propertySignatures.map((property) => [
+            String(property.name),
+            validatorOf(
+              property.type,
+              SchemaAST.isOptional(property.type) ? "optional" : "required"
+            ),
+          ])
+        ),
+      };
+    case "Union": {
+      const members = ast.types.filter((member) => member._tag !== "Undefined");
+      const [only] = members;
+      return members.length === 1 && only
+        ? validatorOf(only, isOptional)
+        : {
+            kind: "union",
+            isOptional,
+            members: members.map((m) => validatorOf(m)),
+          };
+    }
+    default:
+      throw new Error(`no sample shape for a ${ast._tag}`);
+  }
+};
 
-/** The names of every table with a shape. */
-export const shapedTables = Object.keys(tables);
+/** The fields of a table's document, without `_id` and `_creationTime`. */
+const shapeOf = (table: TableName): Validator => {
+  const { fields = {}, ...shape } = validatorOf(TABLES[table].ast);
+  const { _id, _creationTime, ...rest } = fields;
+  return { ...shape, fields: rest };
+};
+
+/** The names of every table with a schema. */
+export const shapedTables = Object.keys(TABLES) as TableName[];
 
 /** A table's document shape. */
 export const tableShape = (table: string) => {
-  const validator = tables[table];
-  if (!validator) {
-    throw new Error(`no table shape for ${table}`);
+  if (!(table in TABLES)) {
+    throw new Error(`no table schema for ${table}`);
   }
-  return validator;
+  return shapeOf(table as TableName);
 };
 
 /**

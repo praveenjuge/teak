@@ -1,3 +1,5 @@
+import type { Doc } from "@teak/api/appApi/model";
+import type { Value } from "@teak/api/appApi/wireValue";
 import { parsePublicApiBody } from "@teak/api/bodies";
 import {
   buildCardObjectKey,
@@ -5,7 +7,6 @@ import {
   filesCardKeyPrefix,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
-import type { Doc } from "@teak/shared/model";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import {
@@ -14,7 +15,6 @@ import {
   THUMBNAIL_UNDO_WINDOW_MS,
   toThumbnailMimeType,
 } from "@teak/shared/thumbnails";
-import type { Value } from "@teak/shared/wireValue";
 import { Effect, Schema } from "effect";
 import type { FilesFinalizeImageResult } from "../../protocol";
 import { uuidUnsafe } from "../../services/crypto";

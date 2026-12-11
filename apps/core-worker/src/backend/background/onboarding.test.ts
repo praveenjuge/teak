@@ -1,9 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
-import {
-  ONBOARDING_CARDS,
-  ONBOARDING_TAG,
-} from "@teak/shared/onboarding/cards";
 import { Effect } from "effect";
 import { filesSuccessEnvelope } from "../../protocol";
 import { setUpNewAccount } from "../account/signup";
@@ -20,6 +16,7 @@ import * as vault from "../vault/schema";
 import { vaultSetupStartedAt } from "../vault/setup";
 import { type BackgroundEnv, backgroundContext } from "./context";
 import { dispatchSpecFor } from "./dispatch";
+import { ONBOARDING_CARDS, ONBOARDING_TAG } from "./onboardingCards";
 import "./kinds";
 import { bucketServing, coreOps } from "../test/coreOps";
 

@@ -1,6 +1,6 @@
+import type { AppApiFunctionName } from "@teak/api/appApi/contract";
 import { decodeRequest } from "@teak/api/issues";
 import { decodeV1Query } from "@teak/api/requestCheck";
-import type { AppApiFunctionName } from "@teak/shared/appApiContract";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { Effect, type Schema } from "effect";
 import { appOutcome } from "../appApi";

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import type { AppApiFunctionName } from "@teak/shared/appApiContract";
+import type { AppApiFunctionName } from "@teak/api/appApi/contract";
+import { toWireJson, type Value } from "@teak/api/appApi/wireValue";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
-import { toWireJson, type Value } from "@teak/shared/wireValue";
 import { appAnswer, appFailure, parseAppArgs } from "../../reads/appApi";
 import {
   doc,

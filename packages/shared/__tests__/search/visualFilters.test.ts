@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import type { Doc } from "../../model";
 import { matchesVisualFilters } from "../../search/visualFilters";
 
 const card = (
-  fields: Partial<
-    Pick<Doc<"cards">, "colorHexes" | "colorHues" | "type" | "visualStyles">
-  >
+  fields: Partial<{
+    colorHexes: string[];
+    colorHues: string[];
+    type: string;
+    visualStyles: string[];
+  }>
 ) => ({ type: "image" as const, ...fields });
 
 describe("matchesVisualFilters", () => {

@@ -1,8 +1,8 @@
-import type { Doc } from "@teak/shared/model";
+import type { Doc } from "@teak/api/appApi/model";
 import {
   isOnboardingCard,
   ONBOARDING_CARDS,
-} from "@teak/shared/onboarding/cards";
+} from "../background/onboardingCards";
 import {
   type CompletedCardDef,
   insertCompletedCards,

@@ -1,3 +1,4 @@
+import type { Value } from "@teak/api/appApi/wireValue";
 import { parsePublicApiBody } from "@teak/api/bodies";
 import { type CardType, cardTypes } from "@teak/shared/constants";
 import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
@@ -16,7 +17,6 @@ import {
 } from "@teak/shared/pageArchive";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
-import type { Value } from "@teak/shared/wireValue";
 import { type Cause, Effect, Schema } from "effect";
 import { type AccountWrites, accountWrite } from "../account/context";
 import { thrownBy } from "../background/causeMessage";

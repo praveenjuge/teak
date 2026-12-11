@@ -1,4 +1,4 @@
-import { APP_API_PATH_PREFIX } from "@teak/shared/appApiContract";
+import { APP_API_PATH_PREFIX } from "@teak/api/appApi/contract";
 import { parseBearer } from "@teak/shared/bearer";
 import { WELL_KNOWN_PATHS } from "@teak/shared/publicApiContract";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";

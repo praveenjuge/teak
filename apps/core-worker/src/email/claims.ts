@@ -1,9 +1,9 @@
+import type { Doc } from "@teak/api/appApi/model";
 import {
   type EmailAttachmentSkipReason,
   type EmailReceivedOutcome,
   resolveSizeBucket,
 } from "@teak/shared/analytics";
-import type { Doc } from "@teak/shared/model";
 import { inboundEmailReceipts } from "../backend/vault/schema";
 import { refuse, type WriteContext } from "../backend/writes/context";
 import {

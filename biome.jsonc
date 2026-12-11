@@ -253,19 +253,6 @@
       }
     },
     {
-      // Types frozen from Convex's inferred types when Teak left Convex: `{}`
-      // for no arguments and `any` for untyped values are what callers were
-      // checked against. Tighten them by hand, one function at a time.
-      "includes": ["packages/shared/appTypes.ts", "packages/shared/model.ts"],
-      "linter": {
-        "rules": {
-          "complexity": { "noBannedTypes": "off" },
-          "style": { "useConsistentTypeDefinitions": "off" },
-          "suspicious": { "noExplicitAny": "off" }
-        }
-      }
-    },
-    {
       "includes": [
         "**/*.ts",
         "**/*.tsx",

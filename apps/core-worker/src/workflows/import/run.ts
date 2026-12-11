@@ -1,3 +1,4 @@
+import type { Id } from "@teak/api/appApi/model";
 import { CARD_ERROR_MESSAGES } from "@teak/shared/constants";
 import {
   IMPORT_CARD_BATCH,
@@ -15,7 +16,6 @@ import {
 } from "@teak/shared/import/indexItems";
 import { assertImportCardCount } from "@teak/shared/import/validate";
 import { isMarkdownFileName } from "@teak/shared/markdown";
-import type { Id } from "@teak/shared/model";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { Effect, Result } from "effect";
 import { failureOf } from "../../boundary/entry";

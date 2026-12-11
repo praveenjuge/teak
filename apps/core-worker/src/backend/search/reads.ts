@@ -1,3 +1,4 @@
+import { documentSize, type Value } from "@teak/api/appApi/wireValue";
 import { cardDisplayTitle, cardPreviewText } from "@teak/shared/cardTitle";
 import { cardTypes, TRASH_COUNT_LIMIT } from "@teak/shared/constants";
 import {
@@ -10,7 +11,6 @@ import {
 } from "@teak/shared/search/sort";
 import { cardUrlHost, hostForDisplay } from "@teak/shared/utils/urlHost";
 import { urlKey } from "@teak/shared/utils/urlKey";
-import { documentSize, type Value } from "@teak/shared/wireValue";
 import { Effect, Schema } from "effect";
 import { downloadUrl } from "../cards/fileUrls";
 import {
