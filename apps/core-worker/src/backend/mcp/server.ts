@@ -19,8 +19,7 @@ import {
 } from "@teak/shared/mcp/protocol";
 import { Cause, type Context, Effect, Layer, Schema } from "effect";
 import { McpSchema, McpServer } from "effect/ai";
-import { Hono } from "hono";
-import { handle } from "../../boundary/route";
+import { route } from "../../boundary/router";
 import { API_PROXY_MAX_BODY_BYTES } from "../../edge/apiProxy";
 import { jsonRpcRateLimited } from "../../edge/edgeRateLimit";
 import { errorMessage } from "../../errors";
@@ -512,14 +511,8 @@ export const mcpRequest = (env: Env, request: Request) =>
     );
   });
 
-export const mcpRoutes = () => {
-  const routes = new Hono<{ Bindings: Env }>();
-  for (const path of ["/mcp", "/mcp/"]) {
-    routes.on(
-      ["GET", "POST", "DELETE", "OPTIONS"],
-      path,
-      handle<{ Bindings: Env }>((c) => mcpRequest(c.env, c.req.raw))
-    );
-  }
-  return routes;
-};
+/** `/mcp` (the router takes `/mcp/` as the same route). */
+export const mcpRoutes = () =>
+  (["GET", "POST", "DELETE", "OPTIONS"] as const).map((method) =>
+    route(method, "/mcp", ({ env, request }) => mcpRequest(env, request))
+  );

@@ -160,6 +160,9 @@ export const createApp = ({
     // OAuth discovery, `GET /v1` and the public `GET /healthz`.
     ...discoveryRoutes(),
 
+    // The MCP server (src/mcp).
+    ...mcpRoutes(),
+
     // Operator routes (src/backend/internal.ts), behind the admin token.
     ...internalRoutes(),
 
@@ -177,9 +180,6 @@ export const createApp = ({
     }
   });
   app.use("/app/*", checkSession(keySet));
-
-  // The MCP server (src/mcp), before `/v1/*`.
-  app.route("/", mcpRoutes());
 
   // Registered last: `/v1/*` would otherwise catch the routes above.
   app.route("/", readRoutes(keySet));
