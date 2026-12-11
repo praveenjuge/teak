@@ -60,11 +60,13 @@ describe("withRetries", () => {
   });
 
   test("passes through a rejection that is not an Error", async () => {
+    // Bindings and libraries can reject with anything; it must come out as is.
+    const notAnError: unknown = { reason: "not an Error" };
     const failure = await withRetries(
-      () => Promise.reject("plain string"),
+      () => Promise.reject(notAnError),
       policy({ attempts: 2 })
     ).catch((error: unknown) => error);
-    expect(failure).toBe("plain string");
+    expect(failure).toBe(notAnError);
   });
 
   test("treats a synchronous throw or value from run like a rejection or result", async () => {
