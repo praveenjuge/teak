@@ -342,7 +342,7 @@ test.describe("WebMCP", () => {
       await waitForImperativeTools(browser);
       expect(
         await toolError(browser, "teak_v1_create_card", { content: "   " })
-      ).toMatch(/"content"/);
+      ).toMatch(/`content`/);
       expect(
         await toolError(browser, "teak_update_tags", { cardId: "whatever" })
       ).toMatch(/add.*remove|empty/i);
