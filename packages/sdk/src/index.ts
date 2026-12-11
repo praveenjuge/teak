@@ -21,13 +21,10 @@ import {
   PUBLIC_API_CARD_SORTS,
   PUBLIC_API_DEFAULT_LIMIT,
   PUBLIC_API_MAX_LIMIT,
-  type PublicApiOperationId,
-  publicApiOperationSpec,
-  publicApiPath,
-  publicApiPathParams,
 } from "@teak/shared/publicApiContract";
 import { TAG_OPERATION_STALL_MS } from "@teak/shared/tags";
-import { errorFromResponse, isObject, TeakApiError } from "./errors";
+import { isObject, TeakApiError } from "./errors";
+import { createTransport } from "./transport";
 import { type WaitOptions, waitFor } from "./waitFor";
 
 export {
@@ -931,6 +928,33 @@ const paramValues = (
   }
 };
 
+/**
+ * The card list filters as the API's query takes them: a flag, a number,
+ * one text value, or a list for a parameter that repeats.
+ */
+const cardListQuery = (input: CardListInput): Record<string, unknown> => {
+  const query: Record<string, unknown> = {};
+  for (const param of CARD_LIST_PARAM_NAMES) {
+    const values = paramValues(input, param);
+    if (values.length === 0) {
+      continue;
+    }
+    const spec: CardListParamSpec = CARD_LIST_PARAMS[param];
+    switch (spec.kind) {
+      case "boolean":
+        query[param] = true;
+        break;
+      case "integer":
+      case "timestamp":
+        query[param] = Number(values[0]);
+        break;
+      default:
+        query[param] = spec.repeatable ? values : values[0];
+    }
+  }
+  return query;
+};
+
 export const buildCardsSearchParams = (input: CardListInput) => {
   const search = new URLSearchParams();
   for (const param of CARD_LIST_PARAM_NAMES) {
@@ -939,61 +963,6 @@ export const buildCardsSearchParams = (input: CardListInput) => {
     }
   }
   return search.toString();
-};
-
-const readStream = async (
-  reader: ReadableStreamDefaultReader<Uint8Array>
-): Promise<string> => {
-  const decoder = new TextDecoder();
-  let text = "";
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) {
-      return text + decoder.decode();
-    }
-    text += decoder.decode(value, { stream: true });
-  }
-};
-
-/**
- * Reads the body before the request's timeout fires. A fetch that ignores the
- * abort could leave a stalled body pending forever, so the read races it and
- * the timeout cancels the body through the reader that holds its lock.
- */
-const readBody = (response: Response, signal: AbortSignal): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const reader = response.body?.getReader();
-    const onAbort = () => {
-      reject(new TeakApiError("TIMEOUT"));
-      reader?.cancel().catch(() => undefined);
-    };
-    if (signal.aborted) {
-      onAbort();
-      return;
-    }
-    if (!reader) {
-      resolve("");
-      return;
-    }
-    signal.addEventListener("abort", onAbort, { once: true });
-    readStream(reader)
-      .then(resolve, () =>
-        reject(new TeakApiError(signal.aborted ? "TIMEOUT" : "NETWORK_ERROR"))
-      )
-      .finally(() => signal.removeEventListener("abort", onAbort));
-  });
-
-const parseJson = (response: Response, text: string): unknown => {
-  if (response.status === 204 || !text.trim()) {
-    return null;
-  }
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new TeakApiError("PARSE_ERROR", "Teak returned malformed JSON.", {
-      status: response.status,
-    });
-  }
 };
 
 const asCard = (value: unknown): Card => {
@@ -1197,39 +1166,6 @@ const withoutTrailingSlashes = (value: string) => {
   return value.slice(0, end);
 };
 
-const RETRY_STATUSES = new Set([429, 502, 503, 504]);
-const MAX_RETRY_WAIT_MS = 5000;
-const sleep = (ms: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-/**
- * Reads are always safe to send again, and so is a write that carries an
- * Idempotency-Key: the API answers its replay with the first result.
- */
-const canRetry = (init: RequestInit) => {
-  const method = (init.method ?? "GET").toUpperCase();
-  return (
-    method === "GET" ||
-    method === "HEAD" ||
-    new Headers(init.headers).has("Idempotency-Key")
-  );
-};
-
-const retryDelay = (error: TeakApiError, attempt: number): number | null => {
-  const retryable =
-    error.code === "NETWORK_ERROR" ||
-    error.code === "IN_PROGRESS" ||
-    (error.status !== undefined && RETRY_STATUSES.has(error.status));
-  if (!retryable) {
-    return null;
-  }
-  if (error.retryAt !== undefined) {
-    const wait = Math.max(0, error.retryAt - Date.now());
-    return wait > MAX_RETRY_WAIT_MS ? null : wait;
-  }
-  return Math.min(MAX_RETRY_WAIT_MS, 250 * 2 ** attempt);
-};
-
 export const createTeakClient = (options: {
   baseUrl?: string;
   fetch?: FetchLike;
@@ -1246,141 +1182,19 @@ export const createTeakClient = (options: {
     options.baseUrl || "https://teakvault.com/api"
   );
   const fetchImpl = options.fetch ?? fetch;
-  const timeoutMs = options.timeoutMs ?? 10_000;
-  const retries = Math.max(0, Math.floor(options.retries ?? 2));
-  const send = async (
-    path: string,
-    init: RequestInit,
-    token: string
-  ): Promise<{ response: Response; text: string }> => {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
-    const caller = init.signal;
-    const cancel = () => controller.abort();
-    if (caller?.aborted) {
-      cancel();
-    }
-    caller?.addEventListener("abort", cancel, { once: true });
-    const headers = new Headers(init.headers);
-    headers.set("Authorization", `Bearer ${token}`);
-    headers.set("User-Agent", options.userAgent || "teak-sdk");
-    if (init.body && !headers.has("Content-Type")) {
-      headers.set("Content-Type", "application/json");
-    }
-    try {
-      let response: Response;
-      try {
-        if (controller.signal.aborted) {
-          throw new DOMException("The request was cancelled.", "AbortError");
-        }
-        response = await fetchImpl(`${baseUrl}${path}`, {
-          ...init,
-          headers,
-          signal: controller.signal,
-        });
-      } catch (error) {
-        throw new TeakApiError(
-          error instanceof DOMException && error.name === "AbortError"
-            ? "TIMEOUT"
-            : "NETWORK_ERROR"
-        );
-      }
-      const text =
-        response.status === 204
-          ? ""
-          : await readBody(response, controller.signal);
-      return { response, text };
-    } finally {
-      clearTimeout(timeout);
-      caller?.removeEventListener("abort", cancel);
-    }
-  };
-  const request = async <T>(
-    path: string,
-    init: RequestInit,
-    parser: (payload: unknown) => T,
-    retry = true,
-    accessToken?: string
-  ): Promise<T> => {
-    const token = accessToken ?? (await options.tokenProvider.getAccessToken());
-    if (!token) {
-      throw new TeakApiError("AUTH_REQUIRED");
-    }
-    const retriesAllowed = canRetry(init) ? retries : 0;
-    const waitBeforeRetry = (error: unknown, attempt: number) =>
-      error instanceof TeakApiError && attempt < retriesAllowed
-        ? retryDelay(error, attempt)
-        : null;
-    for (let attempt = 0; ; attempt += 1) {
-      let exchange: { response: Response; text: string };
-      try {
-        exchange = await send(path, init, token);
-      } catch (error) {
-        const delay = waitBeforeRetry(error, attempt);
-        if (delay === null) {
-          throw error;
-        }
-        await sleep(delay);
-        continue;
-      }
-      const { response, text } = exchange;
-      if (
-        response.status === 401 &&
-        retry &&
-        options.tokenProvider.onUnauthorized
-      ) {
-        const next = await options.tokenProvider.onUnauthorized(token);
-        if (next) {
-          return request(path, init, parser, false, next);
-        }
-      }
-      if (response.ok) {
-        return parser(parseJson(response, text));
-      }
-      const error = errorFromResponse(response, text);
-      const delay = waitBeforeRetry(error, attempt);
-      if (delay === null) {
-        throw error;
-      }
-      await sleep(delay);
-    }
-  };
-  const qs = (params: CardListInput) => buildCardsSearchParams(params);
-  /** Calls an operation by id with its path parameters, query and body. */
-  const call = <T>(
-    operationId: PublicApiOperationId,
-    input: {
-      body?: unknown;
-      headers?: HeadersInit;
-      params?: Record<string, string>;
-      query?: string;
-      signal?: AbortSignal;
-    },
-    parser: (payload: unknown) => T
-  ): Promise<T> => {
-    const missing = publicApiPathParams(operationId).find(
-      (name) => !input.params?.[name]
-    );
-    if (missing) {
-      return Promise.reject(
-        new TeakApiError("INVALID_INPUT", `${missing} is required.`)
-      );
-    }
-    return request(
-      `${publicApiPath(operationId, input.params)}${input.query ? `?${input.query}` : ""}`,
-      {
-        ...(input.body === undefined
-          ? {}
-          : { body: JSON.stringify(input.body) }),
-        ...(input.headers ? { headers: input.headers } : {}),
-        method: publicApiOperationSpec(operationId).method,
-        ...(input.signal ? { signal: input.signal } : {}),
-      },
-      parser
-    );
-  };
+  const { call } = createTransport({
+    baseUrl,
+    // Called through, so a test's or app's own fetch can change later.
+    fetch: ((input, init) => fetchImpl(input, init)) as FetchLike,
+    retries: Math.max(0, Math.floor(options.retries ?? 2)),
+    timeoutMs: options.timeoutMs ?? 10_000,
+    tokenProvider: options.tokenProvider,
+    userAgent: options.userAgent || "teak-sdk",
+  });
   const card = (cardId: string) => ({ params: { cardId } });
-  const idempotency = (requestOptions?: RequestOptions): HeadersInit =>
+  const idempotency = (
+    requestOptions?: RequestOptions
+  ): Record<string, string> =>
     requestOptions?.idempotencyKey
       ? { "Idempotency-Key": requestOptions.idempotencyKey }
       : {};
@@ -1444,7 +1258,7 @@ export const createTeakClient = (options: {
   const listCards = (input: CardListInput, requestOptions?: RequestOptions) =>
     call(
       "listCards",
-      { query: qs(input), signal: requestOptions?.signal },
+      { query: cardListQuery(input), signal: requestOptions?.signal },
       asPage
     );
   const tagOperation = (id: string) =>
@@ -1559,15 +1373,17 @@ export const createTeakClient = (options: {
           },
           (v) => v as BulkCardsResponse
         ),
-      changes: (input: { cursor?: string; limit?: number; since: number }) => {
-        const search = new URLSearchParams(qs(input));
-        search.set("since", String(input.since));
-        return call(
+      changes: (input: { cursor?: string; limit?: number; since: number }) =>
+        call(
           "listCardChanges",
-          { query: search.toString() },
+          {
+            query: {
+              ...cardListQuery({ cursor: input.cursor, limit: input.limit }),
+              since: input.since,
+            },
+          },
           (v) => v as CardChangesResponse
-        );
-      },
+        ),
       create: createCard,
       /**
        * Saves a file as a card: checks it is a type and size Teak takes,
@@ -1586,9 +1402,7 @@ export const createTeakClient = (options: {
           "getCardContent",
           {
             ...card(id),
-            query: contentOptions?.kind
-              ? new URLSearchParams({ kind: contentOptions.kind }).toString()
-              : undefined,
+            query: contentOptions?.kind ? { kind: contentOptions.kind } : {},
           },
           asCardContent
         ),
@@ -1598,22 +1412,20 @@ export const createTeakClient = (options: {
           "deleteCard",
           {
             ...card(id),
-            query: deleteOptions?.permanent ? "permanent=true" : undefined,
+            query: deleteOptions?.permanent ? { permanent: true } : {},
           },
           () => null
         ),
       /** The ID of a saved card with exactly this URL, or null. */
       duplicate: (url: string) =>
-        call(
-          "findDuplicateCard",
-          { query: new URLSearchParams({ url }).toString() },
-          (v) => (isObject(v) && typeof v.cardId === "string" ? v.cardId : null)
+        call("findDuplicateCard", { query: { url } }, (v) =>
+          isObject(v) && typeof v.cardId === "string" ? v.cardId : null
         ),
-      favorites: (input: Parameters<typeof qs>[0] = {}) =>
+      favorites: (input: CardListInput = {}) =>
         call(
           "listCards",
           {
-            query: qs({
+            query: cardListQuery({
               include: "content,metadata",
               ...input,
               favorited: true,
@@ -1626,11 +1438,15 @@ export const createTeakClient = (options: {
        * The cards pinned to the top of the library, first to last (at most
        * 12). Takes the `list` filters.
        */
-      pinned: (input: Parameters<typeof qs>[0] = {}) =>
+      pinned: (input: CardListInput = {}) =>
         call(
           "listCards",
           {
-            query: qs({ include: "content,metadata", ...input, pinned: true }),
+            query: cardListQuery({
+              include: "content,metadata",
+              ...input,
+              pinned: true,
+            }),
           },
           asPage
         ),
@@ -1669,18 +1485,22 @@ export const createTeakClient = (options: {
         call("resetCardThumbnail", card(id), asCard),
       restore: (id: string) => call("restoreCard", card(id), () => null),
       /** The cards closest in meaning to one card; never the card itself. */
-      similar: (id: string, input: Parameters<typeof qs>[0] = {}) =>
+      similar: (id: string, input: CardListInput = {}) =>
         call(
           "listCards",
           {
-            query: qs({ include: "content,metadata", ...input, similarTo: id }),
+            query: cardListQuery({
+              include: "content,metadata",
+              ...input,
+              similarTo: id,
+            }),
           },
           asPage
         ),
-      search: (input: Parameters<typeof qs>[0] = {}) =>
+      search: (input: CardListInput = {}) =>
         call(
           "listCards",
-          { query: qs({ include: "content,metadata", ...input }) },
+          { query: cardListQuery({ include: "content,metadata", ...input }) },
           asPage
         ),
       /** Archives the card (hidden from the library, not deleted) or returns it. */

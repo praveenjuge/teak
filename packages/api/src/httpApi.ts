@@ -190,6 +190,9 @@ declare const paramsCodec: <S extends Schema.Top>(
   schema: S
 ) => [S] extends [never] ? never : Schema.toCodecStringTree<S>;
 
+/** One operation's endpoint type, as `TeakApi` declares it. */
+export type V1EndpointOf<Id extends PublicApiOperationId> = EndpointOf<Id>;
+
 type EndpointOf<Id extends PublicApiOperationId> = Id extends unknown
   ? EndpointFor<Id>
   : never;

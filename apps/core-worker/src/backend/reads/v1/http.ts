@@ -1,3 +1,4 @@
+import { checkV1Answer } from "@teak/api/answerCheck";
 import {
   TeakApi,
   V1_AREAS,
@@ -256,6 +257,44 @@ const noteDrift = (
     }
   });
 
+/** One answer in this many is checked against the contract. */
+const ANSWER_CHECK_RATE = 0.05;
+
+/**
+ * Logs an answer the contract doesn't describe (`[v1] answer drift`): the
+ * typed clients decode answers with the same schemas. A sample of answers
+ * is checked, so a busy isolate doesn't spend its time on it.
+ */
+const noteAnswerDrift = (
+  operationId: PublicApiOperationId,
+  response: Response,
+  sample = Math.random()
+) =>
+  Effect.gen(function* () {
+    if (sample >= ANSWER_CHECK_RATE || response.status === 204) {
+      return;
+    }
+    const body = yield* Effect.promise(() =>
+      response
+        .clone()
+        .json()
+        .catch(() => undefined)
+    );
+    const problems =
+      body === undefined
+        ? ["the body isn't JSON"]
+        : checkV1Answer(operationId, response.status, body);
+    if (problems.length > 0) {
+      yield* Effect.logWarning("[v1] answer drift").pipe(
+        Effect.annotateLogs({
+          operationId,
+          status: response.status,
+          problems: problems.join("; "),
+        })
+      );
+    }
+  });
+
 /**
  * One operation: refused by the contract where it decodes the operation's
  * input, otherwise answered by the vault from the raw request.
@@ -303,6 +342,7 @@ const serveOperation = (state: V1RequestState) =>
     }
     const response = yield* v1Operation(caller, call);
     yield* noteDrift(operationId, refusal, response);
+    yield* noteAnswerDrift(operationId, response);
     return response;
   });
 

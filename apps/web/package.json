@@ -53,6 +53,7 @@
     "antd": "^6.7.3",
     "class-variance-authority": "catalog:",
     "clsx": "catalog:",
+    "effect": "catalog:",
     "lowlight": "3.3.0",
     "marked": "catalog:",
     "posthog-js": "1.458.6",

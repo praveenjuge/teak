@@ -33,10 +33,12 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.api-types.json --noEmit"
   },
   "devDependencies": {
+    "@teak/api": "workspace:*",
     "@teak/shared": "workspace:*",
     "@types/bun": "catalog:",
     "@types/node": "catalog:",
     "@typescript/native": "catalog:",
+    "effect": "catalog:",
     "typescript": "catalog:"
   },
   "publishConfig": {
