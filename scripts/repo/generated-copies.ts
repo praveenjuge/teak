@@ -12,7 +12,7 @@
  *   bun run generate -- --check       # list stale committed copies, exit 1 if any
  *   bun run generate -- extension     # only one group
  */
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { Console, Data, Effect, FileSystem, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import {
@@ -166,6 +166,8 @@ const main = Effect.fn("generatedCopies")(function* (args: string[]) {
   const files = yield* renderCopies(selected);
   for (const [path, contents] of files) {
     if ((yield* readCurrent(path)) !== contents) {
+      // A fresh clone has no git-ignored output folders (public/_locales) yet.
+      yield* fs.makeDirectory(dirname(join(ROOT, path)), { recursive: true });
       yield* fs.writeFileString(join(ROOT, path), contents);
       yield* Console.log(`wrote ${path}`);
     }
