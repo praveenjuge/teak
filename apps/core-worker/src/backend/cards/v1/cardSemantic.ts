@@ -179,7 +179,7 @@ interface RankingAnswer {
   spentToken?: true;
 }
 
-/** `fetchSemanticRanking`: the meaning ranking for a search, and how it went. */
+/** `semanticRanking`: the meaning ranking for a search, and how it went. */
 export const semanticRanking = Effect.fn("semanticRanking")(function* (
   ctx: Pick<ReadContext, "env" | "now" | "teakUserId" | "vault">,
   request: SemanticRequest | null,
@@ -272,18 +272,13 @@ export const semanticRanking = Effect.fn("semanticRanking")(function* (
   );
 });
 
-/** `semanticRanking` as a Promise. */
-export const fetchSemanticRanking = (
-  ...args: Parameters<typeof semanticRanking>
-): Promise<RankingAnswer> => Effect.runPromise(semanticRanking(...args));
-
 interface ScoresAnswer {
   outcome: "ok" | "skipped" | "unavailable" | "rate_limited";
   scores: RelevanceScore[] | null;
 }
 
 /**
- * `ensureRelevanceScores`: best-match scores for a search's candidates,
+ * `relevanceScores`: best-match scores for a search's candidates,
  * from the cache, with the ones it lacks scored by the Core Worker.
  */
 export const relevanceScores = Effect.fn("relevanceScores")(function* (
@@ -379,8 +374,3 @@ export const relevanceScores = Effect.fn("relevanceScores")(function* (
     ],
   });
 });
-
-/** `relevanceScores` as a Promise. */
-export const ensureRelevanceScores = (
-  ...args: Parameters<typeof relevanceScores>
-): Promise<ScoresAnswer> => Effect.runPromise(relevanceScores(...args));

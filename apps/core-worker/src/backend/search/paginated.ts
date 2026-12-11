@@ -570,8 +570,3 @@ export const searchPaginated: (
     continueCursor: listed.continueCursor,
   };
 });
-
-/** `searchPaginated` as a Promise. */
-export const searchCardsPaginatedHandler = (
-  ...args: Parameters<typeof searchPaginated>
-): Promise<SearchPage> => Effect.runPromise(searchPaginated(...args));

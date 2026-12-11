@@ -8,7 +8,7 @@ import {
 } from "@teak/shared/search/semantic";
 import { asc, eq } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import {
   type AccountContext,
   type AccountWrites,
@@ -16,9 +16,9 @@ import {
 } from "../account/context";
 import type { CardDoc } from "../cards/finish";
 import {
-  ensureRelevanceScores,
-  fetchSemanticRanking,
+  relevanceScores,
   type SearchCacheWriter,
+  semanticRanking,
 } from "../cards/v1/cardSemantic";
 import { DocumentId } from "../reads/appApi";
 import {
@@ -30,7 +30,7 @@ import type { WriteContext } from "../writes/context";
 import { spendLimit } from "../writes/rateLimits";
 import {
   searchCardsPaginatedArgs,
-  searchCardsPaginatedHandler,
+  searchPaginated,
   unsigned,
 } from "./paginated";
 import { expandFolderSearch } from "./planner";
@@ -183,21 +183,21 @@ export const SEARCH_ACTIONS: AccountWrites = {
       folderId: Schema.optional(DocumentId),
       folderQuery: Schema.optional(Schema.String),
     }),
-    async (ctx, args) => {
+    Effect.fn("search.requestSemanticResults")(function* (ctx, args) {
       const search = semanticSearchFor(ctx, args);
       if (!search) {
         return { outcome: "skipped" };
       }
-      const { outcome } = await fetchSemanticRanking(ctx.read, search.request, {
+      const { outcome } = yield* semanticRanking(ctx.read, search.request, {
         cache: cacheWriter(ctx),
         timeoutMs: GRID_SEMANTIC_TIMEOUT_MS,
       });
       return { outcome };
-    }
+    })
   ),
   "search/relevanceActions:requestRelevanceScores": accountWrite(
     Schema.Struct(gridSearchFields),
-    async (ctx, args) => {
+    Effect.fn("search.requestRelevanceScores")(function* (ctx, args) {
       const search = semanticSearchFor(ctx, {
         searchQuery: args.searchQuery ?? "",
         ...(args.folderId ? { folderId: args.folderId } : {}),
@@ -212,11 +212,11 @@ export const SEARCH_ACTIONS: AccountWrites = {
       const semantic =
         args.mode === "keyword"
           ? null
-          : await fetchSemanticRanking(ctx.read, search.request, {
+          : yield* semanticRanking(ctx.read, search.request, {
               cache,
               timeoutMs: GRID_SEMANTIC_TIMEOUT_MS,
             });
-      const page = await searchCardsPaginatedHandler(
+      const page = yield* searchPaginated(
         ctx.read,
         {
           ...args,
@@ -228,7 +228,7 @@ export const SEARCH_ACTIONS: AccountWrites = {
         // Candidates need no signed links.
         unsigned
       );
-      const { outcome } = await ensureRelevanceScores(ctx.read, {
+      const { outcome } = yield* relevanceScores(ctx.read, {
         cache,
         candidates: page.page as unknown as CardDoc[],
         spentToken: semantic?.spentToken === true,
@@ -236,6 +236,6 @@ export const SEARCH_ACTIONS: AccountWrites = {
         timeoutMs: GRID_RELEVANCE_TIMEOUT_MS,
       });
       return { outcome };
-    }
+    })
   ),
 };

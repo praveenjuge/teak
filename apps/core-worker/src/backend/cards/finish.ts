@@ -422,11 +422,6 @@ export const finishedCards = (
       ) as unknown as CardWithUrls[]
   );
 
-/** `finishedCards` as a Promise. */
-export const finishCards = (
-  ...args: Parameters<typeof finishedCards>
-): Promise<CardWithUrls[]> => Effect.runPromise(finishedCards(...args));
-
 const MAX_TEXT_ROWS_PER_CARD = 33;
 
 /** A card's transcript, its parts joined in order (`readCardTranscript`). */
@@ -494,8 +489,3 @@ export const finishedCardDetail = Effect.fn("cards.finishedCardDetail")(
     return detail;
   }
 );
-
-/** `finishedCardDetail` as a Promise. */
-export const finishCardDetail = (
-  ...args: Parameters<typeof finishedCardDetail>
-): Promise<CardWithUrls> => Effect.runPromise(finishedCardDetail(...args));

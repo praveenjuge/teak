@@ -13,14 +13,14 @@ import { urlKey } from "@teak/shared/utils/urlKey";
 import { documentSize, type Value } from "@teak/shared/wireValue";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { Effect, Schema } from "effect";
-import { resolveDownloadUrl } from "../cards/fileUrls";
+import { downloadUrl } from "../cards/fileUrls";
 import {
   attachCardSummaryUrls,
   attachGridFileUrls,
   type CardDoc,
   type CardWithUrls,
-  finishCardDetail,
-  finishCards,
+  finishedCardDetail,
+  finishedCards,
   mediaAspectRatio,
   withoutUndefined,
 } from "../cards/finish";
@@ -81,7 +81,7 @@ const searchCards = appRead(
     limit: Schema.optional(Schema.Finite),
     sort: Schema.Literals(["newest", "oldest"]).pipe(Schema.optional),
   }),
-  async (ctx, args) => {
+  (ctx, args) => {
     const userId = ctx.teakUserId;
     if (!userId) {
       return [];
@@ -95,7 +95,7 @@ const searchCards = appRead(
     const order = sort === "oldest" ? "asc" : "desc";
     ensureValidRange(range);
     const visualFilters = normalizeVisualFilterArgs(args);
-    const finish = (list: CardDoc[]) => finishCards(ctx, list);
+    const finish = (list: CardDoc[]) => finishedCards(ctx, list);
 
     if (searchQuery?.trim()) {
       const command = resolveQuickSearchCommand(searchQuery);
@@ -112,7 +112,7 @@ const searchCards = appRead(
           order,
           limit
         );
-        return await finish(
+        return finish(
           applyCardLevelFilters(keepVisible(listed), {
             types,
             favoritesOnly: view.favoritesOnly,
@@ -138,7 +138,7 @@ const searchCards = appRead(
         resultFilter: (card) =>
           applyCardLevelFilters([card], filters).length === 1,
       });
-      return await finish(
+      return finish(
         applyCardLevelFilters(found, filters)
           .sort((a, b) => compareCardsBySavedAt(a, b, sort))
           .slice(0, limit)
@@ -146,7 +146,7 @@ const searchCards = appRead(
     }
 
     if (visualFilters.hasVisualFilters) {
-      return await finish(
+      return finish(
         findVisualMatches(ctx, {
           scope,
           types,
@@ -159,7 +159,7 @@ const searchCards = appRead(
       );
     }
 
-    return await finish(
+    return finish(
       keepVisible(
         takeCardList(
           ctx,
@@ -295,7 +295,7 @@ const trashCount = appRead(Schema.Struct({}), (ctx) =>
 
 const findDuplicateCard = appRead(
   Schema.Struct({ url: Schema.String }),
-  async (ctx, args) => {
+  (ctx, args) => {
     const userId = ctx.teakUserId;
     const key = urlKey(args.url);
     if (!(userId && key)) {
@@ -311,7 +311,7 @@ const findDuplicateCard = appRead(
         .limit(1)
         .values()
     );
-    return duplicate ? await finishCardDetail(ctx, duplicate) : null;
+    return duplicate ? finishedCardDetail(ctx, duplicate) : null;
   }
 );
 
@@ -322,21 +322,21 @@ const UNAUTHENTICATED_ERROR = {
 
 const getFileDownloadUrl = appRead(
   Schema.Struct({ cardId: DocumentId }),
-  async (ctx: ReadContext, args) => {
+  Effect.fn("search.getFileDownloadUrl")(function* (ctx: ReadContext, args) {
     if (!ctx.teakUserId) {
-      throw new ReadError(UNAUTHENTICATED_ERROR);
+      return yield* Effect.fail(new ReadError(UNAUTHENTICATED_ERROR));
     }
     const card = loadCard(ctx, args.cardId);
     if (!card) {
       // A plain error, which the app API answers as a 500.
-      throw new Error("Card not found");
+      return yield* Effect.fail(new Error("Card not found"));
     }
     const fileName = card.fileMetadata?.fileName;
     if (!(card.fileKey && fileName)) {
       return null;
     }
-    return await resolveDownloadUrl(ctx.env, card.fileKey, fileName);
-  }
+    return yield* downloadUrl(ctx.env, card.fileKey, fileName);
+  })
 );
 
 export const SEARCH_READS: AppReads = {
