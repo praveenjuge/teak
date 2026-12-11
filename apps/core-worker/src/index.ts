@@ -9,6 +9,7 @@ import {
   FILES_PRIVATE_CACHE_CONTROL,
   parseCardObjectKey,
 } from "@teak/shared/files/storage";
+import { Effect } from "effect";
 import {
   backendEdge,
   backendInbound,
@@ -17,6 +18,11 @@ import {
 } from "./backend";
 import { putObject } from "./backend/background/core";
 import type { Env as BackendEnv } from "./backend/env";
+import {
+  fromPromise,
+  reportingFailures,
+  runEntryPoint,
+} from "./boundary/entry";
 import {
   gatedEnv,
   ObjectWriteBlockedError,
@@ -49,6 +55,7 @@ import {
   verifyMultipartPartUrl,
 } from "./protocol";
 import { handleQueueBatch, queueRole } from "./queues";
+import { bindingsLayer } from "./services";
 import { handleSignedUpload } from "./storage/upload";
 import { reportServerErrorResponse, reportUnhandledError } from "./telemetry";
 import type { BackgroundEnv } from "./workflows/runtime";
@@ -684,59 +691,75 @@ export class CoreOps extends WorkerEntrypoint<Env> {
   }
 }
 
+/** Reports an entry point's failure (`reportingFailures`) to error tracking. */
+const reportingUnhandled = (
+  env: Env,
+  ctx: ExecutionContext,
+  request?: Request
+) =>
+  reportingFailures((error) => reportUnhandledError(env, ctx, error, request));
+
+// Each handler is one Effect boundary: it runs one Effect with the
+// request's binding services, reports a failure or defect once, and
+// rejects with the original error so Workers logs it and retries what it
+// retries (a queue batch).
 export default {
-  async fetch(request, env, ctx): Promise<Response> {
-    try {
-      const response = await handler.fetch(
-        request,
-        { ...env, BACKEND: backendEdge(env, ctx) },
-        ctx
-      );
-      if (response.status >= 500) {
-        await reportServerErrorResponse(env, ctx, request, response);
-      }
-      return response;
-    } catch (error) {
-      await reportUnhandledError(env, ctx, error, request);
-      throw error;
-    }
-  },
-  async queue(batch, env, ctx): Promise<void> {
-    try {
-      await (queueRole(batch.queue) === "api-sweeps"
-        ? handleSweepBatch(batch, env)
-        : handleQueueBatch(batch, gatedEnv(env), ctx));
-    } catch (error) {
-      await reportUnhandledError(env, ctx, error);
-      throw error;
-    }
-  },
-  async scheduled(controller, env, ctx): Promise<void> {
-    try {
-      await runCrons(env, controller.scheduledTime, ctx);
-    } catch (error) {
-      await reportUnhandledError(env, ctx, error);
-      throw error;
-    }
-  },
+  fetch: (request, env, ctx) =>
+    runEntryPoint(
+      Effect.gen(function* () {
+        const response = yield* fromPromise(() =>
+          handler.fetch(
+            request,
+            { ...env, BACKEND: backendEdge(env, ctx) },
+            ctx
+          )
+        );
+        if (response.status >= 500) {
+          yield* fromPromise(() =>
+            reportServerErrorResponse(env, ctx, request, response)
+          );
+        }
+        return response;
+      }).pipe(reportingUnhandled(env, ctx, request))
+    ),
+  queue: (batch, env, ctx) =>
+    runEntryPoint(
+      (queueRole(batch.queue) === "api-sweeps"
+        ? handleSweepBatch(batch)
+        : handleQueueBatch(batch, gatedEnv(env), ctx)
+      ).pipe(
+        Effect.provide(bindingsLayer(env)),
+        Effect.annotateLogs({ queue: batch.queue }),
+        Effect.withSpan("queue"),
+        reportingUnhandled(env, ctx)
+      )
+    ),
+  scheduled: (controller, env, ctx) =>
+    runEntryPoint(
+      runCrons(env, controller.scheduledTime, ctx).pipe(
+        Effect.provide(bindingsLayer(env)),
+        Effect.annotateLogs({ cron: controller.cron }),
+        Effect.withSpan("scheduled"),
+        reportingUnhandled(env, ctx)
+      )
+    ),
   // Save by email (src/email). Attachments go straight to the bucket.
-  async email(message, env, ctx): Promise<void> {
+  email: (message, env, ctx) => {
     const store: Deps["putObject"] = async (key, body, contentType) => {
       await putObject(env, { body, contentType, key });
     };
-    try {
-      await handleEmail(
-        message,
-        {
-          INBOUND_EMAIL_DOMAIN: env.INBOUND_EMAIL_DOMAIN,
-          MAX_BODY_BYTES: env.MAX_BODY_BYTES,
-          BACKEND_INBOUND: backendInbound(env),
-        },
-        emailDeps(store)
-      );
-    } catch (error) {
-      await reportUnhandledError(env, ctx, error);
-      throw error;
-    }
+    return runEntryPoint(
+      fromPromise(() =>
+        handleEmail(
+          message,
+          {
+            INBOUND_EMAIL_DOMAIN: env.INBOUND_EMAIL_DOMAIN,
+            MAX_BODY_BYTES: env.MAX_BODY_BYTES,
+            BACKEND_INBOUND: backendInbound(env),
+          },
+          emailDeps(store)
+        )
+      ).pipe(Effect.withSpan("email"), reportingUnhandled(env, ctx))
+    );
   },
 } satisfies ExportedHandler<Env>;

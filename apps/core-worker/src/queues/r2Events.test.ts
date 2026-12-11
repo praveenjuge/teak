@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { FILES_PENDING_UPLOAD_STALE_AFTER_MS } from "@teak/shared/files/storage";
+import { Effect } from "effect";
 import { createFakeBatch, createFakeQueue } from "../test/fakeQueue";
 import { FakeBucket } from "../test/testsupport";
 import type { BackgroundEnv } from "../workflows/runtime";
@@ -36,7 +37,7 @@ describe("pending upload events", () => {
   test("a new pending upload is held for 12 hours, then until it is 24 hours old", async () => {
     const { env, events } = setup();
     const first = createFakeBatch("teak-r2-events", [created(PENDING, NOW)]);
-    await handleR2EventsBatch(first.batch, env, NOW);
+    await Effect.runPromise(handleR2EventsBatch(first.batch, env, NOW));
     expect(first.outcomes()).toEqual(["ack"]);
     expect(events.sent).toEqual([
       {
@@ -47,7 +48,7 @@ describe("pending upload events", () => {
 
     const later = NOW + 15 * HOUR_MS;
     const second = createFakeBatch("teak-r2-events", [events.sent[0]?.body]);
-    await handleR2EventsBatch(second.batch, env, later);
+    await Effect.runPromise(handleR2EventsBatch(second.batch, env, later));
     expect(second.outcomes()).toEqual(["ack"]);
     expect(events.sent[1]?.delaySeconds).toBe(9 * 60 * 60);
   });
@@ -62,7 +63,7 @@ describe("pending upload events", () => {
     const { batch, outcomes } = createFakeBatch("teak-r2-events", [
       { key: PENDING, kind: "pending-upload-check", uploadedAt: NOW },
     ]);
-    await handleR2EventsBatch(batch, env, due);
+    await Effect.runPromise(handleR2EventsBatch(batch, env, due));
     expect(outcomes()).toEqual(["ack"]);
     expect(bucket.objects.has(PENDING)).toBe(false);
     expect(events.sent).toEqual([]);
@@ -77,7 +78,9 @@ describe("pending upload events", () => {
     const { batch, outcomes } = createFakeBatch("teak-r2-events-dev", [
       { key: DEV_PENDING, kind: "pending-upload-check", uploadedAt: NOW },
     ]);
-    await handleR2EventsBatch(batch, env, NOW + 25 * HOUR_MS);
+    await Effect.runPromise(
+      handleR2EventsBatch(batch, env, NOW + 25 * HOUR_MS)
+    );
     expect(outcomes()).toEqual(["ack"]);
     expect(bucket.objects.has(DEV_PENDING)).toBe(true);
   });
@@ -101,7 +104,7 @@ describe("pending upload events", () => {
       },
       "not an event",
     ]);
-    await handleR2EventsBatch(batch, env, NOW);
+    await Effect.runPromise(handleR2EventsBatch(batch, env, NOW));
     expect(outcomes()).toEqual(["ack", "ack", "ack", "ack", "ack"]);
     expect(bucket.objects.has(cardFile)).toBe(true);
     expect(events.sent).toEqual([]);
@@ -113,10 +116,12 @@ describe("pending upload events", () => {
     const { batch, settled } = createFakeBatch("teak-r2-events", [
       created(PENDING, NOW),
     ]);
-    await handleR2EventsBatch(
-      batch,
-      { BUCKET: bucket as unknown as R2Bucket, R2_EVENTS: events.queue },
-      NOW
+    await Effect.runPromise(
+      handleR2EventsBatch(
+        batch,
+        { BUCKET: bucket as unknown as R2Bucket, R2_EVENTS: events.queue },
+        NOW
+      )
     );
     expect(settled[0]).toMatchObject({
       outcome: "retry",

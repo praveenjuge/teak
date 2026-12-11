@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { WORKFLOW_INSTANCE_MISSING } from "@teak/shared/files/cardProcessing";
 import { sql } from "drizzle-orm";
+import { Effect, Layer } from "effect";
 import { filesSuccessEnvelope } from "../../protocol";
+import { GlobalDatabase, Queues } from "../../services";
+import type { QueuesEnv } from "../../services/queues";
 import type { Env } from "../env";
 import { capturePostHog, fakeCoreBindings } from "../test/coreBindings";
 import { coreOps } from "../test/coreOps";
@@ -25,8 +28,13 @@ import { type BackgroundEnv, backgroundContext } from "./context";
 import { flushOutbox, nextDispatchAt, reconcileStaleRuns } from "./dispatch";
 import { EMBEDDING_ALARM_JOB } from "./embeddings";
 import { dueVaultSweeps, runCrons, startVaultSweep } from "./sweeps";
+
 import { guarded, type inVault } from "./vaultCall";
 import { runVaultSweeps } from "./vaultSweeps";
+
+/** What the crons run against: D1 and the queues of `env`. */
+const cronLayer = (env: Pick<Env, "GLOBAL_DB"> & QueuesEnv) =>
+  Layer.mergeAll(GlobalDatabase.layer(env.GLOBAL_DB), Queues.layer(env));
 
 // The background frame in a test vault: a run's calls, the outbox
 // dispatcher, the embedding ledger's job and the cron sweeps, with the Core
@@ -391,7 +399,11 @@ describe("sweeps", () => {
       }),
     ]);
     const sweepEnv = { GLOBAL_DB: world.d1, SWEEPS: sweeps } as unknown as Env;
-    await startVaultSweep(sweepEnv, ["cleanupOldDeletedCards"]);
+    await Effect.runPromise(
+      startVaultSweep(sweepEnv, ["cleanupOldDeletedCards"]).pipe(
+        Effect.provide(cronLayer(sweepEnv))
+      )
+    );
     expect(sent).toMatchObject([
       { tasks: ["cleanupOldDeletedCards"], teakUserId: TEAK_USER },
     ]);
@@ -417,15 +429,28 @@ describe("sweeps", () => {
         },
       },
     } as unknown as Parameters<typeof runCrons>[0];
-    await runCrons(env, monday04, ctx, deps);
+    await Effect.runPromise(
+      runCrons(env, monday04, ctx, deps).pipe(Effect.provide(cronLayer(env)))
+    );
     expect(swept).toHaveLength(1);
-    await runCrons(env, Date.UTC(2026, 11, 7, 4, 15), ctx, deps);
-    await runCrons(env, Date.UTC(2026, 11, 8, 4, 0), ctx, deps);
+    await Effect.runPromise(
+      runCrons(env, Date.UTC(2026, 11, 7, 4, 15), ctx, deps).pipe(
+        Effect.provide(cronLayer(env))
+      )
+    );
+    await Effect.runPromise(
+      runCrons(env, Date.UTC(2026, 11, 8, 4, 0), ctx, deps).pipe(
+        Effect.provide(cronLayer(env))
+      )
+    );
     expect(swept).toHaveLength(1);
     sent.length = 0;
-    await runCrons(env, monday04, ctx, {
-      sweepStalePendingUploads: () => Promise.reject(new Error("list failed")),
-    });
+    await Effect.runPromise(
+      runCrons(env, monday04, ctx, {
+        sweepStalePendingUploads: () =>
+          Promise.reject(new Error("list failed")),
+      }).pipe(Effect.provide(cronLayer(env)))
+    );
     // A failed sweep doesn't stop the backend's jobs.
     expect(sent).toMatchObject([
       { tasks: expect.arrayContaining(["sweepOrphanedObjects"]) },

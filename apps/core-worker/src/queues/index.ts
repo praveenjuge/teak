@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import type { BackgroundEnv } from "../workflows/runtime";
 import { type AiBackfillMessage, handleAiBackfillBatch } from "./aiBackfill";
 import {
@@ -10,11 +11,12 @@ import { handleR2EventsBatch } from "./r2Events";
 export const queueRole = (queue: string): string =>
   queue.replace(/^teak-(?:e2e-|local-)?/u, "").replace(/-dev$/u, "");
 
+/** A queue's consumer, by its role; a queue no consumer takes is acked. */
 export const handleQueueBatch = (
   batch: MessageBatch<unknown>,
   env: BackgroundEnv,
   ctx: ExecutionContext
-): Promise<void> => {
+): Effect.Effect<void> => {
   switch (queueRole(batch.queue)) {
     case "object-deletions":
       return handleObjectDeletionBatch(batch, env);
@@ -28,8 +30,9 @@ export const handleQueueBatch = (
         env
       );
     default:
-      console.error("[queues] no consumer", { queue: batch.queue });
-      batch.ackAll();
-      return Promise.resolve();
+      return Effect.logError("[queues] no consumer").pipe(
+        Effect.annotateLogs({ queue: batch.queue }),
+        Effect.andThen(Effect.sync(() => batch.ackAll()))
+      );
   }
 };

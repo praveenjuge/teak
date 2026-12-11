@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { Effect } from "effect";
 import {
   CARD_ID,
   createCardVault,
@@ -61,15 +62,17 @@ const consume = async (
     extra.bucket ? { BUCKET: extra.bucket as unknown as R2Bucket } : {}
   );
   const { batch, outcomes } = batchOf(bodies, attempts);
-  await handleAiBackfillBatch(batch, env, {
-    backend: createBackend(
-      { USER_VAULT: fakeVaults(backend.binding) },
-      { vault: TEST_VAULT }
-    ),
-    filesOp: fakes.ops,
-    ...noNetwork,
-    ...extra.deps,
-  });
+  await Effect.runPromise(
+    handleAiBackfillBatch(batch, env, {
+      backend: createBackend(
+        { USER_VAULT: fakeVaults(backend.binding) },
+        { vault: TEST_VAULT }
+      ),
+      filesOp: fakes.ops,
+      ...noNetwork,
+      ...extra.deps,
+    })
+  );
   return { backend, fakes, outcomes };
 };
 

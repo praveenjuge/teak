@@ -1,15 +1,16 @@
 import { and, eq, isNull, lt, sql } from "drizzle-orm";
-import type { drizzle } from "drizzle-orm/d1";
+import { Effect, Option, Schema } from "effect";
+import { failureOf } from "../../boundary/entry";
+import { consumeMessages, QueueVerdict } from "../../boundary/queue";
 import { sendCronEvents } from "../../coreBackground";
 import { gatedEnv } from "../../deletionGate";
 import { errorMessage } from "../../errors";
 import type { AnalyticsEventItem } from "../../protocol";
 import { sweepStalePendingUploads } from "../../queues/r2Events";
-import { globalDb, Queues, runThrowingCause, Vaults } from "../../services";
+import { GlobalDatabase, Queues, Vaults } from "../../services";
 import { reportBackgroundError } from "../../telemetry";
 import type { BackgroundEnv as WorkerBackgroundEnv } from "../../workflows/runtime";
 import type { Env } from "../env";
-import type * as globalSchema from "../global/schema";
 import { apiIdempotencyKeys, sweepRuns, users } from "../global/schema";
 import { BACKUP_TASK } from "../vault/backup";
 import { workosClient } from "../workos/client";
@@ -102,169 +103,197 @@ export const dueVaultSweeps = (scheduledTime: number): string[] => {
 const SEND_BATCH = 100;
 
 /** The accounts a sweep visits: every live owner D1 knows. */
-const sweepAccounts = async (
-  db: ReturnType<typeof drizzle<typeof globalSchema>>,
-  after: string | null
-) =>
-  await db
-    .select({ teakUserId: users.teakUserId })
-    .from(users)
-    .where(
-      and(
-        isNull(users.deletedAt),
-        after === null ? undefined : sql`${users.teakUserId} > ${after}`
-      )
+const sweepAccounts = (after: string | null) =>
+  GlobalDatabase.use((global) =>
+    global.query((db) =>
+      db
+        .select({ teakUserId: users.teakUserId })
+        .from(users)
+        .where(
+          and(
+            isNull(users.deletedAt),
+            after === null ? undefined : sql`${users.teakUserId} > ${after}`
+          )
+        )
+        .orderBy(users.teakUserId)
+        .limit(SEND_BATCH)
     )
-    .orderBy(users.teakUserId)
-    .limit(SEND_BATCH);
+  );
 
 /** Queues the tick's per-account tasks, one message per account. */
-export const startVaultSweep = async (
-  env: Env,
+export const startVaultSweep = Effect.fn("startVaultSweep")(function* (
+  env: Pick<Env, "SWEEPS">,
   tasks: string[],
-  now = Date.now()
-): Promise<string | null> => {
+  now: number = Date.now()
+) {
   if (tasks.length === 0 || !env.SWEEPS) {
     return null;
   }
-  const db = globalDb(env);
+  const global = yield* GlobalDatabase;
+  const queues = yield* Queues;
   const runId = crypto.randomUUID();
-  await db.insert(sweepRuns).values({
-    done: 0,
-    enqueued: 0,
-    failed: 0,
-    id: runId,
-    startedAt: now,
-    tasks,
-  });
+  yield* global.query((db) =>
+    db.insert(sweepRuns).values({
+      done: 0,
+      enqueued: 0,
+      failed: 0,
+      id: runId,
+      startedAt: now,
+      tasks,
+    })
+  );
   let enqueued = 0;
   let after: string | null = null;
   while (true) {
-    const accounts = await sweepAccounts(db, after);
+    const accounts: { teakUserId: string }[] = yield* sweepAccounts(after);
     if (accounts.length === 0) {
       break;
     }
-    await runThrowingCause(
-      Queues.layer(env),
-      Queues.use((queues) =>
-        queues.sendBatch(
-          "SWEEPS",
-          accounts.map(({ teakUserId }) => ({
-            body: { runId, tasks, teakUserId } satisfies SweepMessage,
-          }))
-        )
-      )
+    yield* queues.sendBatch(
+      "SWEEPS",
+      accounts.map(({ teakUserId }) => ({
+        body: { runId, tasks, teakUserId } satisfies SweepMessage,
+      }))
     );
     enqueued += accounts.length;
-    await db.update(sweepRuns).set({ enqueued }).where(eq(sweepRuns.id, runId));
+    const count = enqueued;
+    yield* global.query((db) =>
+      db
+        .update(sweepRuns)
+        .set({ enqueued: count })
+        .where(eq(sweepRuns.id, runId))
+    );
     after = accounts.at(-1)?.teakUserId ?? null;
     if (accounts.length < SEND_BATCH) {
       break;
     }
   }
   if (enqueued === 0) {
-    await db
-      .update(sweepRuns)
-      .set({ finishedAt: now })
-      .where(eq(sweepRuns.id, runId));
+    yield* global.query((db) =>
+      db
+        .update(sweepRuns)
+        .set({ finishedAt: now })
+        .where(eq(sweepRuns.id, runId))
+    );
   }
   return runId;
-};
+});
 
 /** Counts one account's sweep done or failed, and closes the run. */
-const recordSweep = async (env: Env, runId: string, ok: boolean) => {
-  const db = globalDb(env);
-  await db
-    .update(sweepRuns)
-    .set(
-      ok
-        ? { done: sql`${sweepRuns.done} + 1` }
-        : { failed: sql`${sweepRuns.failed} + 1` }
-    )
-    .where(eq(sweepRuns.id, runId));
-  await db
-    .update(sweepRuns)
-    .set({ finishedAt: Date.now() })
-    .where(
-      and(
-        eq(sweepRuns.id, runId),
-        isNull(sweepRuns.finishedAt),
-        sql`${sweepRuns.done} + ${sweepRuns.failed} >= ${sweepRuns.enqueued}`
-      )
-    );
-};
-
-const isSweepMessage = (body: unknown): body is SweepMessage => {
-  const value = body as Partial<SweepMessage> | null;
-  return (
-    typeof value?.runId === "string" &&
-    typeof value.teakUserId === "string" &&
-    Array.isArray(value.tasks) &&
-    value.tasks.every((task) => typeof task === "string")
+const recordSweep = (runId: string, ok: boolean) =>
+  GlobalDatabase.use((global) =>
+    global.query(async (db) => {
+      await db
+        .update(sweepRuns)
+        .set(
+          ok
+            ? { done: sql`${sweepRuns.done} + 1` }
+            : { failed: sql`${sweepRuns.failed} + 1` }
+        )
+        .where(eq(sweepRuns.id, runId));
+      await db
+        .update(sweepRuns)
+        .set({ finishedAt: Date.now() })
+        .where(
+          and(
+            eq(sweepRuns.id, runId),
+            isNull(sweepRuns.finishedAt),
+            sql`${sweepRuns.done} + ${sweepRuns.failed} >= ${sweepRuns.enqueued}`
+          )
+        );
+    })
   );
-};
+
+/** One `SWEEPS` message (`SweepMessage`). */
+const SweepMessageBody = Schema.Struct({
+  runId: Schema.String,
+  tasks: Schema.Array(Schema.String),
+  teakUserId: Schema.String,
+});
+const decodeSweepMessage = Schema.decodeUnknownOption(SweepMessageBody);
+
+/** Deliveries an account's sweep gets before it counts as failed. */
+const SWEEP_ATTEMPTS = 3;
+
+/** Accounts swept at once, each in its own vault. */
+const SWEEP_CONCURRENCY = 5;
 
 /** The `SWEEPS` consumer: runs each account's tasks in its vault. */
-export const handleSweepBatch = async (
-  batch: MessageBatch<unknown>,
-  env: Env
-): Promise<void> => {
-  for (const message of batch.messages) {
-    if (!isSweepMessage(message.body)) {
-      message.ack();
-      continue;
+export const handleSweepBatch = (
+  batch: MessageBatch<unknown>
+): Effect.Effect<void, never, GlobalDatabase | Vaults> =>
+  consumeMessages(
+    batch.messages,
+    (message) =>
+      Option.match(decodeSweepMessage(message.body), {
+        // Not a sweep message: nothing to run.
+        onNone: () => Effect.void,
+        onSome: ({ runId, tasks, teakUserId }) =>
+          Vaults.use((vaults) =>
+            vaults.call(teakUserId, (vault) =>
+              vault.runSweeps(teakUserId, [...tasks])
+            )
+          ).pipe(
+            Effect.flatMap(({ failed }) =>
+              recordSweep(runId, failed.length === 0)
+            ),
+            Effect.mapError((error) => ({ error, runId }))
+          ),
+      }),
+    {
+      concurrency: SWEEP_CONCURRENCY,
+      onFailure: ({ error, runId }, message) =>
+        Effect.logError("[sweep] account failed").pipe(
+          Effect.annotateLogs({
+            attempts: message.attempts,
+            error: errorMessage(error.cause),
+          }),
+          Effect.andThen(
+            message.attempts >= SWEEP_ATTEMPTS
+              ? recordSweep(runId, false).pipe(
+                  Effect.ignore,
+                  Effect.as(QueueVerdict.ack)
+                )
+              : Effect.succeed(QueueVerdict.retry(60))
+          )
+        ),
     }
-    const { runId, tasks, teakUserId } = message.body;
-    try {
-      const { failed } = await runThrowingCause(
-        Vaults.layer(env.USER_VAULT),
-        Vaults.use((vaults) =>
-          vaults.call(teakUserId, (vault) => vault.runSweeps(teakUserId, tasks))
-        )
-      );
-      await recordSweep(env, runId, failed.length === 0);
-      message.ack();
-    } catch (error) {
-      console.error("[sweep] account failed", {
-        attempts: message.attempts,
-        error: error instanceof Error ? error.message : String(error),
-      });
-      if (message.attempts >= 3) {
-        await recordSweep(env, runId, false);
-        message.ack();
-      } else {
-        message.retry({ delaySeconds: 60 });
-      }
-    }
-  }
-};
+  );
 
 const IDEMPOTENCY_BATCH = 500;
 const IDEMPOTENCY_MAX_BATCHES = 20;
 
 /** `startIdempotencyCleanup`: expired `/v1` idempotency keys go. */
-export const cleanUpIdempotencyKeys = async (env: Env, now = Date.now()) => {
-  const db = globalDb(env);
-  let deleted = 0;
-  for (let batch = 0; batch < IDEMPOTENCY_MAX_BATCHES; batch += 1) {
-    const expired = await db
-      .select({ id: apiIdempotencyKeys.id })
-      .from(apiIdempotencyKeys)
-      .where(lt(apiIdempotencyKeys.expiresAt, now))
-      .limit(IDEMPOTENCY_BATCH);
-    if (expired.length === 0) {
-      break;
+export const cleanUpIdempotencyKeys = Effect.fn("cleanUpIdempotencyKeys")(
+  function* (now: number = Date.now()) {
+    const global = yield* GlobalDatabase;
+    let deleted = 0;
+    for (let batch = 0; batch < IDEMPOTENCY_MAX_BATCHES; batch += 1) {
+      const expired = yield* global.query((db) =>
+        db
+          .select({ id: apiIdempotencyKeys.id })
+          .from(apiIdempotencyKeys)
+          .where(lt(apiIdempotencyKeys.expiresAt, now))
+          .limit(IDEMPOTENCY_BATCH)
+      );
+      if (expired.length === 0) {
+        break;
+      }
+      yield* global.query(async (db) => {
+        for (const { id } of expired) {
+          await db
+            .delete(apiIdempotencyKeys)
+            .where(eq(apiIdempotencyKeys.id, id));
+        }
+      });
+      deleted += expired.length;
+      if (expired.length < IDEMPOTENCY_BATCH) {
+        break;
+      }
     }
-    for (const { id } of expired) {
-      await db.delete(apiIdempotencyKeys).where(eq(apiIdempotencyKeys.id, id));
-    }
-    deleted += expired.length;
-    if (expired.length < IDEMPOTENCY_BATCH) {
-      break;
-    }
+    return deleted;
   }
-  return deleted;
-};
+);
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -355,47 +384,68 @@ export interface CronDeps {
 
 /**
  * The Worker's Cron Triggers, every one: the jobs due at the tick
- * `scheduledTime` falls in. A job that fails is logged and reported, and
- * the rest still run.
+ * `scheduledTime` falls in, one after another. A job that fails is logged
+ * and reported, and the rest still run, so this never fails.
  */
-export const runCrons = async (
+export const runCrons = (
   env: Env & WorkerBackgroundEnv,
   scheduledTime: number,
   ctx: Pick<ExecutionContext, "waitUntil">,
   deps: CronDeps = {}
-): Promise<void> => {
+): Effect.Effect<void, never, GlobalDatabase | Queues> => {
   const tick = tickOf(scheduledTime);
-  const jobs: [string, () => Promise<unknown>][] = [];
+  const jobs: [
+    string,
+    Effect.Effect<unknown, unknown, GlobalDatabase | Queues>,
+  ][] = [];
   if (isDue(MONDAY_04, tick)) {
     jobs.push([
       "sweep-stale-pending-uploads",
-      async () => {
-        const summary = await (
-          deps.sweepStalePendingUploads ?? sweepStalePendingUploads
-        )(gatedEnv(env));
-        console.log("[cron] pending uploads swept", summary);
-      },
+      Effect.tryPromise(() =>
+        (deps.sweepStalePendingUploads ?? sweepStalePendingUploads)(
+          gatedEnv(env)
+        )
+      ).pipe(
+        Effect.tap((summary) =>
+          Effect.log("[cron] pending uploads swept").pipe(
+            Effect.annotateLogs({ ...summary })
+          )
+        )
+      ),
     ]);
   }
   jobs.push([
     "vault-sweep",
-    () => startVaultSweep(env, dueVaultSweeps(scheduledTime)),
+    startVaultSweep(env, dueVaultSweeps(scheduledTime)),
   ]);
   if (isDue(HOURLY_45, tick)) {
-    jobs.push(["idempotency-cleanup", () => cleanUpIdempotencyKeys(env)]);
+    jobs.push(["idempotency-cleanup", cleanUpIdempotencyKeys()]);
   }
   if (isDue(HOURLY_30, tick)) {
     jobs.push([
       "workos-auth-failures",
-      () => reportAuthFailures(env, scheduledTime),
+      Effect.tryPromise(() => reportAuthFailures(env, scheduledTime)),
     ]);
   }
-  for (const [task, job] of jobs) {
-    try {
-      await job();
-    } catch (error) {
-      console.error("[cron] failed", { error: errorMessage(error), task });
-      await reportBackgroundError(env, ctx, error, { task });
-    }
-  }
+  return Effect.forEach(
+    jobs,
+    ([task, job]) =>
+      job.pipe(
+        Effect.catchCause((cause) => {
+          const failure = failureOf(cause);
+          return Effect.logError("[cron] failed").pipe(
+            Effect.annotateLogs({ error: errorMessage(failure), task }),
+            Effect.andThen(
+              Effect.promise(() =>
+                reportBackgroundError(env, ctx, failure, { task }).catch(
+                  () => undefined
+                )
+              )
+            )
+          );
+        }),
+        Effect.withSpan(`cron ${task}`)
+      ),
+    { discard: true }
+  );
 };

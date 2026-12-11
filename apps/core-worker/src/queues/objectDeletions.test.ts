@@ -1,4 +1,5 @@
 import { describe, expect, spyOn, test } from "bun:test";
+import { Effect } from "effect";
 import { createFakeBatch, createFakeQueue } from "../test/fakeQueue";
 import { FakeBucket } from "../test/testsupport";
 import type { OpCaller } from "../workflows/deps";
@@ -35,7 +36,7 @@ describe("object deletion consumer", () => {
       { keys: [key(2)] },
     ]);
 
-    await handleQueueBatch(batch, env, ctx);
+    await Effect.runPromise(handleQueueBatch(batch, env, ctx));
 
     expect(outcomes()).toEqual(["ack", "ack"]);
     expect(bucket.deleteBatches).toEqual([[key(0), key(1)], [key(2)]]);
@@ -53,7 +54,7 @@ describe("object deletion consumer", () => {
         ? Promise.reject(new Error("r2 unavailable"))
         : callFilesOp(env, spec);
 
-    await handleObjectDeletionBatch(batch, env, ops);
+    await Effect.runPromise(handleObjectDeletionBatch(batch, env, ops));
 
     expect(outcomes()).toEqual(["ack", "retry"]);
     expect(bucket.objects.has(key(1))).toBe(true);
@@ -66,7 +67,7 @@ describe("object deletion consumer", () => {
       { nonsense: true },
     ]);
 
-    await handleQueueBatch(batch, env, ctx);
+    await Effect.runPromise(handleQueueBatch(batch, env, ctx));
 
     expect(outcomes()).toEqual(["ack", "ack"]);
     expect(bucket.deleteBatches).toEqual([[key(3)]]);
@@ -78,14 +79,17 @@ describe("object deletion consumer", () => {
       { keys: [key(0)] },
     ]);
     const errors = spyOn(console, "error").mockImplementation(() => undefined);
+    const logs = spyOn(console, "log").mockImplementation(() => undefined);
     try {
-      await handleQueueBatch(batch, env, ctx);
-      const logged = JSON.stringify(errors.mock.calls);
-      expect(logged).toContain('"cardId":"c1"');
+      await Effect.runPromise(handleQueueBatch(batch, env, ctx));
+      const logged = JSON.stringify([errors.mock.calls, logs.mock.calls]);
+      expect(logged).toContain("cardId");
+      expect(logged).toContain("c1");
       expect(logged).not.toContain(key(0));
       expect(logged).not.toContain("u1");
     } finally {
       errors.mockRestore();
+      logs.mockRestore();
     }
 
     expect(outcomes()).toEqual(["ack"]);
