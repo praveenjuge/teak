@@ -28,7 +28,7 @@ import type {
 } from "@teak/shared/files/pageArchive";
 import { PAGE_ARCHIVE_SCREENSHOT_MAX_BYTES } from "@teak/shared/files/pageArchive";
 import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
-import { Effect } from "effect";
+import { Data, Effect } from "effect";
 import type { AiGatewayEnv, WorkersAiBinding } from "./ai/aiGateway";
 import { type AiUsageContext, runWithAiUsage } from "./ai/aiUsage";
 import {
@@ -702,30 +702,39 @@ export interface RunOpOptions {
   origin: string | undefined;
 }
 
+/** Reporting an internal op failure threw; the op answers with that error. */
+export class OpReportFailed extends Data.TaggedError("OpReportFailed")<{
+  readonly cause: unknown;
+}> {}
+
 /**
- * Runs one op and answers its result. A failure on purpose throws
+ * Runs one op and answers its result. A failure on purpose fails with
  * `FilesOpError` with the op's code; anything unexpected is logged,
- * reported and thrown as a retryable INTERNAL.
+ * reported and fails as a retryable INTERNAL.
  */
-export const runOp = async <Op extends FilesOp>(
+export const opRun = <Op extends FilesOp>(
   env: FilesOpsEnv,
   op: Op,
   params: FilesOpParams<Op>,
   { ctx, origin }: RunOpOptions
-): Promise<FilesOpResult<Op>> => {
+): Effect.Effect<FilesOpResult<Op>, FilesOpError | OpReportFailed> => {
   if (!isFilesOp(op)) {
-    throw new FilesOpError({
-      code: "UNSUPPORTED",
-      detail: "unsupported_operation",
-      retryable: false,
-    });
+    return Effect.fail(
+      new FilesOpError({
+        code: "UNSUPPORTED",
+        detail: "unsupported_operation",
+        retryable: false,
+      })
+    );
   }
   if (!params || typeof params !== "object" || Array.isArray(params)) {
-    throw new FilesOpError({
-      code: "INVALID_INPUT",
-      detail: "invalid_params",
-      retryable: false,
-    });
+    return Effect.fail(
+      new FilesOpError({
+        code: "INVALID_INPUT",
+        detail: "invalid_params",
+        retryable: false,
+      })
+    );
   }
   const requestId = crypto.randomUUID();
   // Who the op's AI calls count against travels beside its params; the op
@@ -773,7 +782,7 @@ export const runOp = async <Op extends FilesOp>(
         try: () =>
           reportInternalOpError(env, ctx, op, cause, getFilesOpObjectKey(rest)),
         // A report that throws answers with its own error, as it always has.
-        catch: (error) => error,
+        catch: (cause) => new OpReportFailed({ cause }),
       }).pipe(
         Effect.andThen(
           Effect.fail(
@@ -787,5 +796,23 @@ export const runOp = async <Op extends FilesOp>(
       );
     })
   );
-  return await Effect.runPromise(answered);
+  return answered;
 };
+
+/**
+ * {@link opRun} for a Promise caller: rejects with the `FilesOpError`, or
+ * with the report's own error when reporting an internal failure threw.
+ */
+export const runOp = <Op extends FilesOp>(
+  env: FilesOpsEnv,
+  op: Op,
+  params: FilesOpParams<Op>,
+  options: RunOpOptions
+): Promise<FilesOpResult<Op>> =>
+  Effect.runPromise(
+    opRun(env, op, params, options).pipe(
+      Effect.mapError((error) =>
+        error instanceof OpReportFailed ? error.cause : error
+      )
+    )
+  );

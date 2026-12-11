@@ -1,11 +1,13 @@
+import { Effect } from "effect";
 import { gatedEnv } from "../deletionGate";
 import type { FilesOp, FilesOpParams, FilesOpResult } from "../ops";
-import { type FilesOpsEnv, runOp } from "../ops";
+import { type FilesOpsEnv, OpReportFailed, opRun } from "../ops";
 import {
   asFilesOpError,
   type FilesErrorCode,
+  type FilesOpError,
   type FilesOpOutcome,
-  filesOpOutcome,
+  opOutcome,
 } from "../protocol";
 
 /** One op call: the op, its params, and the codes the caller takes as a no. */
@@ -27,14 +29,29 @@ export type OpCaller = <Op extends FilesOp>(
  * without it an op that signs image URLs fails rather than sign them for
  * another deployment.
  */
+export const filesOp = <Op extends FilesOp>(
+  env: FilesOpsEnv,
+  spec: FilesOpCall<Op>
+): Effect.Effect<
+  FilesOpOutcome<FilesOpResult<Op>>,
+  FilesOpError | OpReportFailed
+> =>
+  opOutcome(
+    opRun(gatedEnv(env), spec.op, spec.params, { origin: env.FILES_BASE }),
+    spec.declineCodes
+  );
+
+/** {@link filesOp} for a Promise caller, a workflow step's `deps.filesOp`. */
 export const callFilesOp = <Op extends FilesOp>(
   env: FilesOpsEnv,
   spec: FilesOpCall<Op>
 ): Promise<FilesOpOutcome<FilesOpResult<Op>>> =>
-  filesOpOutcome(
-    () =>
-      runOp(gatedEnv(env), spec.op, spec.params, { origin: env.FILES_BASE }),
-    spec.declineCodes
+  Effect.runPromise(
+    filesOp(env, spec).pipe(
+      Effect.mapError((error) =>
+        error instanceof OpReportFailed ? error.cause : error
+      )
+    )
   );
 
 /** The op said another try may work; known only inside the calling step. */

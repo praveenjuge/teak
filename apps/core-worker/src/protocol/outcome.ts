@@ -1,3 +1,4 @@
+import { Data, Effect } from "effect";
 import {
   type FilesAiGenerationFacts,
   readFilesAiGenerationFacts,
@@ -43,13 +44,14 @@ const isFilesErrorCode = (value: unknown): value is FilesErrorCode =>
  * and message, so the message starts with the code, where
  * `filesOpErrorCode` reads it back.
  */
-export class FilesOpError extends Error {
+export class FilesOpError extends Data.TaggedError("FilesOpError")<{
   readonly aiFacts?: FilesAiGenerationFacts;
   readonly code: FilesErrorCode;
   /** What failed, without the code. */
   readonly detail: string;
+  readonly message: string;
   readonly retryable: boolean;
-
+}> {
   constructor({
     aiFacts,
     code,
@@ -61,14 +63,13 @@ export class FilesOpError extends Error {
     detail?: string;
     retryable: boolean;
   }) {
-    super(detail && detail !== code ? `${code}: ${detail}` : code);
-    this.name = "FilesOpError";
-    this.code = code;
-    this.detail = detail || code;
-    this.retryable = retryable;
-    if (aiFacts) {
-      this.aiFacts = aiFacts;
-    }
+    super({
+      code,
+      detail: detail || code,
+      message: detail && detail !== code ? `${code}: ${detail}` : code,
+      retryable,
+      ...(aiFacts ? { aiFacts } : {}),
+    });
   }
 }
 
@@ -117,6 +118,36 @@ export const filesOpErrorCode = (error: unknown): FilesErrorCode | null => {
  * Runs an op and turns a decline (`FILES_DECLINE_CODES` or the caller's
  * own) into its outcome; every other failure throws.
  */
+const isDeclined = (
+  code: FilesErrorCode,
+  declineCodes: readonly FilesErrorCode[]
+): boolean =>
+  (FILES_DECLINE_CODES as readonly FilesErrorCode[]).includes(code) ||
+  declineCodes.includes(code);
+
+const declined = (failure: FilesOpError) => ({
+  code: failure.code,
+  kind: "declined" as const,
+  message: failure.detail.slice(0, 200),
+});
+
+/**
+ * An op's Effect as an outcome: a decline code answers `declined`, and any
+ * other `FilesOpError` stays the failure.
+ */
+export const opOutcome = <T, E>(
+  effect: Effect.Effect<T, FilesOpError | E>,
+  declineCodes: readonly FilesErrorCode[] = []
+): Effect.Effect<FilesOpOutcome<T>, FilesOpError | E> =>
+  effect.pipe(
+    Effect.map((data): FilesOpOutcome<T> => ({ data, kind: "ok" })),
+    Effect.catchIf(
+      (error): error is FilesOpError =>
+        error instanceof FilesOpError && isDeclined(error.code, declineCodes),
+      (failure) => Effect.succeed(declined(failure))
+    )
+  );
+
 export const filesOpOutcome = async <T>(
   run: () => Promise<T>,
   declineCodes: readonly FilesErrorCode[] = []
@@ -128,16 +159,8 @@ export const filesOpOutcome = async <T>(
     if (!failure) {
       throw error;
     }
-    const { code } = failure;
-    if (
-      (FILES_DECLINE_CODES as readonly FilesErrorCode[]).includes(code) ||
-      declineCodes.includes(code)
-    ) {
-      return {
-        code,
-        kind: "declined",
-        message: failure.detail.slice(0, 200),
-      };
+    if (isDeclined(failure.code, declineCodes)) {
+      return declined(failure);
     }
     throw failure;
   }
