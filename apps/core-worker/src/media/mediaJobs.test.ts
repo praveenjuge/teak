@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { Effect } from "effect";
 import { runOp } from "../test/opsHarness";
 import {
   FakeBucket,
@@ -10,6 +11,8 @@ import {
   rendererError,
   rendererResponse,
 } from "../test/testsupport";
+import { MediaStoreFailed, mediaProbe, pdfText, videoFrame } from "./mediaJobs";
+import { RendererDeclined } from "./rendererClient";
 
 const SOURCE = "users/u/cards/c/file/clip.mp4";
 const FRAME = "users/u/cards/c/thumbnail/frame.jpg";
@@ -207,5 +210,58 @@ describe("process-audio", () => {
     expect(runs).toEqual([
       { bytes: MP3_BYTES.length, contentType: "audio/mpeg" },
     ]);
+  });
+});
+
+describe("media job failures, as Effects", () => {
+  const PDF = "users/u/cards/c/file/doc.pdf";
+
+  test("a declined PDF has no text instead of failing", async () => {
+    const { env } = await setup(() => rendererError(415, "encrypted"), PDF);
+    const result = await Effect.runPromise(pdfText(env, PDF, 10_000_000));
+    expect(result.text).toBe("");
+  });
+
+  test("a missing PDF fails with source_not_found", async () => {
+    const { env } = await setup(() => rendererError(500, "never"));
+    const error = await Effect.runPromise(
+      Effect.flip(pdfText(env, PDF, 10_000_000))
+    );
+    expect(error).toMatchObject({
+      _tag: "OpFailure",
+      code: "source_not_found",
+    });
+  });
+
+  test("a probe without facts fails as declined, which catchIf can handle", async () => {
+    const { env } = await setup(() => rendererResponse({ facts: null }));
+    const outcome = await Effect.runPromise(
+      mediaProbe(env, SOURCE).pipe(
+        Effect.map(() => "probed"),
+        Effect.catchIf(
+          (error) => error instanceof RendererDeclined,
+          () => Effect.succeed("declined")
+        )
+      )
+    );
+    expect(outcome).toBe("declined");
+  });
+
+  test("a frame R2 won't store fails with MediaStoreFailed", async () => {
+    const { bucket, env } = await setup(videoAnswer(false));
+    const failing = {
+      ...env,
+      BUCKET: {
+        get: bucket.get.bind(bucket),
+        put: () => Promise.reject(new Error("r2 write failed")),
+      } as never,
+    };
+    const error = await Effect.runPromise(
+      Effect.flip(
+        videoFrame(failing, { destinationKey: FRAME, sourceKey: SOURCE })
+      )
+    );
+    expect(error).toBeInstanceOf(MediaStoreFailed);
+    expect((error as MediaStoreFailed).key).toBe(FRAME);
   });
 });
