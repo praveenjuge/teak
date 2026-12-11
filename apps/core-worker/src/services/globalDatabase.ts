@@ -1,6 +1,6 @@
 import { D1Client } from "@effect/sql-d1";
 import { drizzle } from "drizzle-orm/d1";
-import { Context, Data, Effect, Layer, Scope } from "effect";
+import { Context, Data, Effect, Layer, type Schema, Scope } from "effect";
 import { Reactivity } from "effect/reactivity";
 import type { SqlError } from "effect/sql";
 import * as globalSchema from "../backend/global/schema";
@@ -24,9 +24,12 @@ export const onGlobal = <T>(
     catch: (cause) => new GlobalDatabaseFailed({ cause }),
   });
 
-/** A SQL failure on the global database, as `GlobalDatabaseFailed`. */
+/**
+ * A SQL failure on the global database, or a row that doesn't decode, as
+ * `GlobalDatabaseFailed`.
+ */
 export const asGlobalFailure = <A, R>(
-  effect: Effect.Effect<A, SqlError.SqlError, R>
+  effect: Effect.Effect<A, SqlError.SqlError | Schema.SchemaError, R>
 ): Effect.Effect<A, GlobalDatabaseFailed, R> =>
   Effect.mapError(effect, (cause) => new GlobalDatabaseFailed({ cause }));
 

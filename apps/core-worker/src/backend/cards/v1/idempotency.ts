@@ -1,13 +1,11 @@
 import { API_IDEMPOTENCY_KEY_TTL_MS } from "@teak/shared/constants";
 import { sha256Hex } from "@teak/shared/files/hash";
-import { and, eq, lte, sql } from "drizzle-orm";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import {
+  asGlobalFailure,
   type GlobalDatabaseFailed,
-  onGlobal,
 } from "../../../services/globalDatabase";
 import { runRejectingAsThrown } from "../../background/causeMessage";
-import { apiIdempotencyKeys } from "../../global/schema";
 import type { GlobalDb } from "../../reads/context";
 import type { V1Answer } from "../../reads/v1/envelope";
 import { newDocumentId } from "../../writes/store";
@@ -30,14 +28,22 @@ export type IdempotentOperation = keyof typeof IDEMPOTENCY_NAMESPACES;
 /** How long a pending reservation holds its key. */
 const IDEMPOTENCY_PENDING_LEASE_MS = 10 * 60 * 1000;
 
-type KeyRow = typeof apiIdempotencyKeys.$inferSelect;
+/** The `api_idempotency_keys` columns a request reads back. */
+const KeyRow = Schema.Struct({
+  expires_at: Schema.Number,
+  id: Schema.String,
+  method: Schema.String,
+  path: Schema.String,
+  request_hash: Schema.String,
+  // Any value, a stored `null` as the JSON text `null`.
+  response_body: Schema.fromJsonString(Schema.Unknown),
+  response_status: Schema.Number,
+  state: Schema.Literals(["pending", "completed"]),
+});
+const decodeKeyRows = Schema.decodeUnknownEffect(Schema.Array(KeyRow));
 
-/**
- * Any value for `response_body`, which keeps a stored `null` as the
- * JSON text `null` (Drizzle would write SQL NULL into the NOT NULL column).
- */
-const anyValue = (value: unknown) =>
-  value === null || value === undefined ? sql`'null'` : value;
+/** `response_body` as stored: JSON text, `null` included. */
+const bodyText = (value: unknown) => JSON.stringify(value ?? null);
 
 interface Reservation {
   keyHash: string;
@@ -51,19 +57,13 @@ const conflict = (status: 409, code: string, error: string, retry = false) => ({
   ...(retry ? { headers: { "Retry-After": "1" } } : {}),
 });
 
-const recordFor = (db: GlobalDb, userId: string, keyHash: string) =>
-  onGlobal(db, (global) =>
-    global
-      .select()
-      .from(apiIdempotencyKeys)
-      .where(
-        and(
-          eq(apiIdempotencyKeys.userId, userId),
-          eq(apiIdempotencyKeys.keyHash, keyHash)
-        )
-      )
-      .limit(1)
-  ).pipe(Effect.map((rows) => rows[0] as KeyRow | undefined));
+const recordFor = ({ sql }: GlobalDb, userId: string, keyHash: string) =>
+  asGlobalFailure(
+    sql`SELECT * FROM api_idempotency_keys WHERE user_id = ${userId} AND key_hash = ${keyHash} LIMIT 1`.pipe(
+      Effect.flatMap(decodeKeyRows),
+      Effect.map((rows) => rows[0])
+    )
+  );
 
 /** `beginIdempotencyRequestForUser`: a reservation, or the answer to give. */
 const begin = Effect.fn("idempotency.begin")(function* (
@@ -72,11 +72,11 @@ const begin = Effect.fn("idempotency.begin")(function* (
 ) {
   const now = Date.now();
   const existing = yield* recordFor(db, args.userId, args.keyHash);
-  if (existing && existing.expiresAt > now) {
+  if (existing && existing.expires_at > now) {
     if (
       existing.method !== "POST" ||
       existing.path !== args.path ||
-      existing.requestHash !== args.requestHash
+      existing.request_hash !== args.requestHash
     ) {
       return conflict(
         409,
@@ -85,7 +85,7 @@ const begin = Effect.fn("idempotency.begin")(function* (
       ) as Reservation | V1Answer;
     }
     if (existing.state === "completed") {
-      return { status: existing.responseStatus, body: existing.responseBody };
+      return { status: existing.response_status, body: existing.response_body };
     }
     return conflict(
       409,
@@ -98,41 +98,29 @@ const begin = Effect.fn("idempotency.begin")(function* (
   const pending = {
     method: "POST",
     path: args.path,
-    requestHash: args.requestHash,
-    state: "pending" as const,
-    leaseToken,
-    responseStatus: 0,
-    responseBody: anyValue(null),
-    expiresAt:
+    request_hash: args.requestHash,
+    state: "pending",
+    lease_token: leaseToken,
+    response_status: 0,
+    response_body: bodyText(null),
+    expires_at:
       now + Math.min(API_IDEMPOTENCY_KEY_TTL_MS, IDEMPOTENCY_PENDING_LEASE_MS),
-    updatedAt: now,
+    updated_at: now,
   };
+  const { sql } = db;
   // A request of the same key racing this one takes the key first or finds
   // it taken: either way only one reservation holds it.
-  const claimed = yield* onGlobal(db, (global) =>
+  const claimed = yield* asGlobalFailure(
     existing
-      ? global
-          .update(apiIdempotencyKeys)
-          .set(pending)
-          .where(
-            and(
-              eq(apiIdempotencyKeys.id, existing.id),
-              lte(apiIdempotencyKeys.expiresAt, now)
-            )
-          )
-          .returning({ id: apiIdempotencyKeys.id })
-      : global
-          .insert(apiIdempotencyKeys)
-          .values({
-            ...pending,
-            id: newDocumentId(),
-            creationTime: now,
-            userId: args.userId,
-            keyHash: args.keyHash,
-            createdAt: now,
-          })
-          .onConflictDoNothing()
-          .returning({ id: apiIdempotencyKeys.id })
+      ? sql`UPDATE api_idempotency_keys SET ${sql.update(pending)} WHERE id = ${existing.id} AND expires_at <= ${now} RETURNING id`
+      : sql`INSERT INTO api_idempotency_keys ${sql.insert({
+          ...pending,
+          id: newDocumentId(),
+          creation_time: now,
+          user_id: args.userId,
+          key_hash: args.keyHash,
+          created_at: now,
+        })} ON CONFLICT DO NOTHING RETURNING id`
   );
   if (claimed.length === 0) {
     return conflict(
@@ -145,14 +133,12 @@ const begin = Effect.fn("idempotency.begin")(function* (
   return { keyHash: args.keyHash, leaseToken, requestHash: args.requestHash };
 });
 
-const holdsLease = (userId: string, reservation: Reservation) =>
-  and(
-    eq(apiIdempotencyKeys.userId, userId),
-    eq(apiIdempotencyKeys.keyHash, reservation.keyHash),
-    eq(apiIdempotencyKeys.requestHash, reservation.requestHash),
-    eq(apiIdempotencyKeys.state, "pending"),
-    eq(apiIdempotencyKeys.leaseToken, reservation.leaseToken)
-  );
+const holdsLease = (
+  { sql }: GlobalDb,
+  userId: string,
+  reservation: Reservation
+) =>
+  sql`user_id = ${userId} AND key_hash = ${reservation.keyHash} AND request_hash = ${reservation.requestHash} AND state = 'pending' AND lease_token = ${reservation.leaseToken}`;
 
 /**
  * Runs a write under the request's `Idempotency-Key`, when it has one. `run`
@@ -201,10 +187,8 @@ export const idempotently = <A, E>(
       Effect.onError(() =>
         committed
           ? Effect.void
-          : onGlobal(db, (global) =>
-              global
-                .delete(apiIdempotencyKeys)
-                .where(holdsLease(args.userId, reservation))
+          : asGlobalFailure(
+              db.sql`DELETE FROM api_idempotency_keys WHERE ${holdsLease(db, args.userId, reservation)}`
             ).pipe(
               Effect.catch((release) =>
                 Effect.logError("[idempotency] Release failed", {
@@ -215,18 +199,15 @@ export const idempotently = <A, E>(
       )
     );
     const now = Date.now();
-    yield* onGlobal(db, (global) =>
-      global
-        .update(apiIdempotencyKeys)
-        .set({
-          state: "completed",
-          leaseToken: null,
-          responseStatus: 200,
-          responseBody: anyValue(body),
-          expiresAt: now + API_IDEMPOTENCY_KEY_TTL_MS,
-          updatedAt: now,
-        })
-        .where(holdsLease(args.userId, reservation))
+    yield* asGlobalFailure(
+      db.sql`UPDATE api_idempotency_keys SET ${db.sql.update({
+        state: "completed",
+        lease_token: null,
+        response_status: 200,
+        response_body: bodyText(body),
+        expires_at: now + API_IDEMPOTENCY_KEY_TTL_MS,
+        updated_at: now,
+      })} WHERE ${holdsLease(db, args.userId, reservation)}`
     ).pipe(
       Effect.catch((failed) =>
         Effect.logError("[idempotency] Completion failed", {
