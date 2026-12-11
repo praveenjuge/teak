@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import en from "../messages/en.json";
 import { type Locale, PSEUDO_LOCALE, type UiLocale } from "./locales";
 
@@ -33,15 +34,24 @@ const catalogLoaders: Record<
  * The catalog for a UI locale. A language's catalog may lack a key while a
  * change is in review; English fills it in at render time.
  */
-export const loadMessages = async (
+export const messagesFor = (
   locale: UiLocale
-): Promise<PartialMessages> => {
+): Effect.Effect<PartialMessages> => {
   if (locale === "en") {
-    return englishMessages;
+    return Effect.succeed(englishMessages);
   }
   if (locale === PSEUDO_LOCALE) {
-    const { pseudoLocalizeMessages } = await import("./pseudo");
-    return pseudoLocalizeMessages(englishMessages);
+    return Effect.promise(() => import("./pseudo")).pipe(
+      Effect.map(({ pseudoLocalizeMessages }) =>
+        pseudoLocalizeMessages(englishMessages)
+      )
+    );
   }
-  return (await catalogLoaders[locale]()).default;
+  return Effect.promise(catalogLoaders[locale]).pipe(
+    Effect.map((module) => module.default)
+  );
 };
+
+/** `messagesFor`, for React code that awaits it. */
+export const loadMessages = (locale: UiLocale): Promise<PartialMessages> =>
+  Effect.runPromise(messagesFor(locale));

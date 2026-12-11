@@ -16,6 +16,7 @@ export {
   englishMessages,
   loadMessages,
   type Messages,
+  messagesFor,
   type PartialMessages,
 } from "./messages";
 export {

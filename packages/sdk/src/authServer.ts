@@ -1,4 +1,3 @@
-import { readResponseTextWithinLimit } from "@teak/shared/boundedResponse";
 import { OAUTH_SURFACES, type OAuthSurface } from "@teak/shared/oauthSurfaces";
 import {
   isLoopbackHostname as loopback,
@@ -11,6 +10,7 @@ import {
 import { Effect, Exit, Fiber } from "effect";
 import type { AuthDiscovery, DiscoveryOptions } from "./authDiscovery";
 import {
+  boundedText,
   type OAuthForeignFailure,
   OAuthInvalid,
   type OAuthTimedOut,
@@ -58,33 +58,23 @@ const readDocument = (
     // A forced refresh asks the server again rather than reuse a copy the
     // browser cached (the documents allow five minutes).
     { url, headers: { Accept: "application/json" }, fresh: options.fresh },
-    async (response) => {
-      if (!response.ok) {
-        return {
-          ok: false,
-          message: "OAuth discovery request failed",
-        } as const;
-      }
-      const text = await readResponseTextWithinLimit(response, 64 * 1024);
-      if (text === null) {
-        return {
-          ok: false,
-          message: "OAuth discovery document is too large",
-        } as const;
-      }
-      return { ok: true, text } as const;
-    },
+    (response) =>
+      response.ok
+        ? boundedText(response, 64 * 1024).pipe(
+            Effect.flatMap((text) =>
+              text === null
+                ? Effect.fail(invalid("OAuth discovery document is too large"))
+                : Effect.succeed(text)
+            )
+          )
+        : Effect.fail(invalid("OAuth discovery request failed")),
     {
       fetch: options.fetch,
       timeoutMs: options.timeoutMs,
       what: "OAuth discovery",
     }
   ).pipe(
-    Effect.flatMap((answer) =>
-      answer.ok
-        ? checked(() => JSON.parse(answer.text) as unknown)
-        : Effect.fail(invalid(answer.message))
-    ),
+    Effect.flatMap((text) => checked(() => JSON.parse(text) as unknown)),
     Effect.flatMap(object)
   );
 

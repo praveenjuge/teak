@@ -3,6 +3,7 @@ import {
   parse,
   TYPE,
 } from "@formatjs/icu-messageformat-parser";
+import { Effect } from "effect";
 import { flattenCatalog } from "./catalog";
 import { type Locale, SUPPORTED_LOCALES } from "./locales";
 
@@ -152,30 +153,41 @@ export interface NativeCatalogs {
   messages: Record<Locale, Map<string, string>>;
 }
 
-const readJson = async (path: string) =>
-  flattenCatalog(await Bun.file(path).json());
+const readJson = (path: string) =>
+  Effect.promise(() => Bun.file(path).json()).pipe(Effect.map(flattenCatalog));
 
-export const loadNativeCatalogs = async (
+/** Every language's web and native messages one platform shows. */
+export const nativeCatalogs = (
   messagesDir: string,
   platform: "apple" | "android"
-): Promise<NativeCatalogs> => {
-  const include = (key: string) =>
-    key.startsWith("native.") ||
-    key.startsWith(`${platform}.`) ||
-    SHARED_WEB_NAMESPACES.some((namespace) => key.startsWith(`${namespace}.`));
-  const messages = {} as Record<Locale, Map<string, string>>;
-  for (const locale of SUPPORTED_LOCALES) {
-    const web = await readJson(`${messagesDir}/${locale}.json`);
-    const native = await readJson(`${messagesDir}/native/${locale}.json`);
-    messages[locale] = new Map(
-      [...web, ...native].filter(([key]) => include(key))
+): Effect.Effect<NativeCatalogs> =>
+  Effect.gen(function* () {
+    const include = (key: string) =>
+      key.startsWith("native.") ||
+      key.startsWith(`${platform}.`) ||
+      SHARED_WEB_NAMESPACES.some((namespace) =>
+        key.startsWith(`${namespace}.`)
+      );
+    const messages = {} as Record<Locale, Map<string, string>>;
+    for (const locale of SUPPORTED_LOCALES) {
+      const web = yield* readJson(`${messagesDir}/${locale}.json`);
+      const native = yield* readJson(`${messagesDir}/native/${locale}.json`);
+      messages[locale] = new Map(
+        [...web, ...native].filter(([key]) => include(key))
+      );
+    }
+    const args = new Map(
+      [...messages.en].map(([key, message]) => [key, argumentsOf(message)])
     );
-  }
-  const args = new Map(
-    [...messages.en].map(([key, message]) => [key, argumentsOf(message)])
-  );
-  return { messages, arguments: args };
-};
+    return { messages, arguments: args };
+  });
+
+/** `nativeCatalogs` for the scripts that still await it. */
+export const loadNativeCatalogs = (
+  messagesDir: string,
+  platform: "apple" | "android"
+): Promise<NativeCatalogs> =>
+  Effect.runPromise(nativeCatalogs(messagesDir, platform));
 
 /** Where a placeholder sits in the values code passes: 1-based. */
 export const position = (args: Arguments, segment: Segment): number => {

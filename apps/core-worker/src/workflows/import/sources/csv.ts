@@ -1,4 +1,6 @@
 import { MAX_IMPORT_CARDS } from "@teak/shared/files/limits";
+import { Effect, Result, Stream } from "effect";
+import { Csv } from "effect/encoding";
 import { ImportLimitExceeded } from "./sourceItems";
 
 const MAX_CSV_COLUMNS = 256;
@@ -22,12 +24,65 @@ export interface CsvRecords {
   rows: string[][];
 }
 
+const tooManyRows = (maxRows: number) =>
+  new ImportLimitExceeded(
+    `CSV exceeds ${maxRows.toLocaleString("en-US")} rows`
+  );
+
+/**
+ * The rows of a well-formed RFC 4180 file, read by effect/encoding's Csv;
+ * null when the file isn't one (a stray quote, text after a closing quote),
+ * so the caller reads it with the lenient `parseCsvRecords`. Keeps the same
+ * rows that does: the first, and every other row with text in it.
+ */
+export const strictCsvRows = (
+  input: string,
+  delimiter: CsvDelimiter,
+  maxRows: number
+): string[][] | null => {
+  let first = true;
+  const kept = (row: Csv.Row) => {
+    const keep = first || !isEmptyRow([...row]);
+    first = false;
+    return keep;
+  };
+  const read = Effect.runSync(
+    Effect.result(
+      Stream.make(input).pipe(
+        Stream.pipeThroughChannel(Csv.decodeString({ delimiter })),
+        Stream.filter(kept),
+        // The header and `maxRows` rows, and one more to tell it's over.
+        Stream.take(maxRows + 2),
+        Stream.runCollect
+      )
+    )
+  );
+  if (Result.isFailure(read)) {
+    return null;
+  }
+  const rows = read.success.map((row) => [...row]);
+  if (rows.length > maxRows + 1) {
+    throw tooManyRows(maxRows);
+  }
+  if (rows.some((row) => row.length > MAX_CSV_COLUMNS)) {
+    throw new Error("CSV has too many columns");
+  }
+  return rows;
+};
+
 /**
  * RFC 4180: quoted fields, embedded commas and newlines, `""` escaping, and
- * CRLF/LF/CR line endings.
+ * CRLF/LF/CR line endings. A file that isn't well formed is read leniently
+ * by `parseCsvRecords`.
  */
 export function parseCsvRows(input: string, limits?: CsvLimits): string[][] {
-  return parseCsvRecords(input, limits).rows;
+  return (
+    strictCsvRows(
+      input,
+      limits?.delimiter ?? ",",
+      limits?.maxRows ?? MAX_IMPORT_CARDS
+    ) ?? parseCsvRecords(input, limits).rows
+  );
 }
 
 interface ScanOptions {
@@ -79,9 +134,7 @@ function scanCsv(
     records += 1;
     if (out.rows.length === 0 || !isEmptyRow(row)) {
       if (out.rows.length > maxRows) {
-        throw new ImportLimitExceeded(
-          `CSV exceeds ${maxRows.toLocaleString("en-US")} rows`
-        );
+        throw tooManyRows(maxRows);
       }
       if (problem) {
         out.problems.set(out.rows.length, problem);

@@ -8,11 +8,11 @@
     "fetch": 5
   },
   "apps/cli": {
-    "async": 8,
-    "newPromise": 1,
+    "async": 4,
+    "newPromise": 0,
     "promiseApi": 1,
-    "thenChain": 1,
-    "tryCatch": 9,
+    "thenChain": 0,
+    "tryCatch": 7,
     "fetch": 1
   },
   "apps/core-worker": {
@@ -38,14 +38,6 @@
     "thenChain": 33,
     "tryCatch": 100,
     "fetch": 3
-  },
-  "packages/i18n": {
-    "async": 3,
-    "newPromise": 0,
-    "promiseApi": 0,
-    "thenChain": 0,
-    "tryCatch": 0,
-    "fetch": 0
   },
   "packages/sdk": {
     "async": 7,
