@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { sanitizeText, sanitizeUrl } from "../../../linkPreview/parsing";
 import type { RemoteFetchDeps } from "../remote/common";
 import type { SocialPostMedia, SocialPostMetadata } from "./socialPost";
@@ -6,6 +6,7 @@ import {
   buildSocialPostText,
   formatSocialByline,
   limitSocialMedia,
+  looseField,
   socialJson,
   socialPostBase,
   toIsoDate,
@@ -17,42 +18,67 @@ const BLUESKY_POST_PATH_REGEX = /^\/profile\/([^/]+)\/post\/([a-z0-9]+)\/?$/i;
 // Bluesky's label on a post its author keeps from signed-out viewers.
 const NO_UNAUTHENTICATED_LABEL = "!no-unauthenticated";
 
-interface BlueskyLabel {
-  val?: string;
-}
+const BlueskyLabel = Schema.Struct({ val: looseField(Schema.String) });
 
-interface BlueskyImageView {
-  alt?: string;
-  aspectRatio?: { height?: number; width?: number };
-  fullsize?: string;
-  thumb?: string;
-}
+const AspectRatio = Schema.Struct({
+  height: looseField(Schema.Number),
+  width: looseField(Schema.Number),
+});
+const BlueskyImageView = Schema.Struct({
+  alt: looseField(Schema.String),
+  aspectRatio: looseField(AspectRatio),
+  fullsize: looseField(Schema.String),
+  thumb: looseField(Schema.String),
+});
 
 interface BlueskyEmbedView {
-  $type?: string;
-  aspectRatio?: { height?: number; width?: number };
-  images?: BlueskyImageView[];
+  readonly $type?: string;
+  readonly aspectRatio?: typeof AspectRatio.Type;
+  readonly images?: readonly (typeof BlueskyImageView.Type)[];
   /** A recordWithMedia embed keeps its images or video here. */
-  media?: BlueskyEmbedView;
-  thumbnail?: string;
+  readonly media?: BlueskyEmbedView;
+  readonly thumbnail?: string;
 }
+const BlueskyEmbedView: Schema.Codec<BlueskyEmbedView, unknown> = Schema.Struct(
+  {
+    $type: looseField(Schema.String),
+    aspectRatio: looseField(AspectRatio),
+    images: looseField(Schema.Array(BlueskyImageView)),
+    media: looseField(Schema.suspend(() => BlueskyEmbedView)),
+    thumbnail: looseField(Schema.String),
+  }
+) as never;
 
-interface BlueskyPostView {
-  author?: {
-    did?: string;
-    displayName?: string;
-    handle?: string;
-    labels?: BlueskyLabel[];
-  };
-  embed?: BlueskyEmbedView;
-  labels?: BlueskyLabel[];
-  record?: { createdAt?: string; text?: string };
-  uri?: string;
-}
+const BlueskyPostView = Schema.Struct({
+  author: looseField(
+    Schema.Struct({
+      did: looseField(Schema.String),
+      displayName: looseField(Schema.String),
+      handle: looseField(Schema.String),
+      labels: looseField(Schema.Array(BlueskyLabel)),
+    })
+  ),
+  embed: looseField(BlueskyEmbedView),
+  labels: looseField(Schema.Array(BlueskyLabel)),
+  record: looseField(
+    Schema.Struct({
+      createdAt: looseField(Schema.String),
+      text: looseField(Schema.String),
+    })
+  ),
+  uri: looseField(Schema.String),
+});
 
-interface BlueskyThreadResponse {
-  thread?: { $type?: string; post?: BlueskyPostView };
-}
+const BlueskyThreadResponse = Schema.Struct({
+  thread: looseField(
+    Schema.Struct({
+      $type: looseField(Schema.String),
+      post: looseField(BlueskyPostView),
+    })
+  ),
+});
+
+const BlueskyHandle = Schema.Struct({ did: looseField(Schema.String) });
 
 export interface BlueskyPostRef {
   actor: string;
@@ -78,8 +104,10 @@ export const parseBlueskyPostUrl = (url: string): BlueskyPostRef | null => {
 export const isBlueskyPostUrl = (url: string): boolean =>
   parseBlueskyPostUrl(url) !== null;
 
-const hasLabel = (labels: BlueskyLabel[] | undefined, value: string) =>
-  Boolean(labels?.some((label) => label.val === value));
+const hasLabel = (
+  labels: readonly (typeof BlueskyLabel.Type)[] | undefined,
+  value: string
+) => Boolean(labels?.some((label) => label.val === value));
 
 const blueskyMedia = (
   url: string,
@@ -133,7 +161,8 @@ const resolveBlueskyDid = (
     if (actor.startsWith("did:")) {
       return actor;
     }
-    const { data } = yield* socialJson<{ did?: string }>(
+    const { data } = yield* socialJson(
+      BlueskyHandle,
       `${BLUESKY_API}/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(actor)}`,
       deps
     );
@@ -156,7 +185,8 @@ export const blueskyPost = (
       return null;
     }
     const uri = `at://${did}/app.bsky.feed.post/${ref.rkey}`;
-    const { data } = yield* socialJson<BlueskyThreadResponse>(
+    const { data } = yield* socialJson(
+      BlueskyThreadResponse,
       `${BLUESKY_API}/app.bsky.feed.getPostThread?uri=${encodeURIComponent(uri)}&depth=0&parentHeight=0`,
       deps
     );

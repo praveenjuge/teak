@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { sanitizeText, sanitizeUrl } from "../../../linkPreview/parsing";
 import type { RemoteFetchDeps } from "../remote/common";
 import type { SocialPostMedia, SocialPostMetadata } from "./socialPost";
@@ -8,6 +8,7 @@ import {
   htmlToText,
   isDirectMp4Url,
   limitSocialMedia,
+  looseField,
   sameSocialUrl,
   socialJson,
   socialPostBase,
@@ -16,27 +17,41 @@ import {
 
 const MASTODON_STATUS_PATH_REGEX = /^\/@([^/@]+)\/(\d+)\/?$/;
 
-interface MastodonMediaSize {
-  height?: number;
-  width?: number;
-}
+const MastodonMediaSize = Schema.Struct({
+  height: looseField(Schema.Number),
+  width: looseField(Schema.Number),
+});
 
-interface MastodonAttachment {
-  meta?: { original?: MastodonMediaSize; small?: MastodonMediaSize };
-  preview_url?: string;
-  type?: "image" | "gifv" | "video" | "audio" | "unknown";
-  url?: string;
-}
+const MastodonAttachment = Schema.Struct({
+  meta: looseField(
+    Schema.Struct({
+      original: looseField(MastodonMediaSize),
+      small: looseField(MastodonMediaSize),
+    })
+  ),
+  preview_url: looseField(Schema.String),
+  type: looseField(
+    Schema.Literals(["image", "gifv", "video", "audio", "unknown"])
+  ),
+  url: looseField(Schema.String),
+});
+type MastodonAttachment = typeof MastodonAttachment.Type;
 
-interface MastodonStatus {
-  account?: { acct?: string; display_name?: string; username?: string };
-  content?: string;
-  created_at?: string;
-  id?: string;
-  media_attachments?: MastodonAttachment[];
-  spoiler_text?: string;
-  url?: string;
-}
+const MastodonStatus = Schema.Struct({
+  account: looseField(
+    Schema.Struct({
+      acct: looseField(Schema.String),
+      display_name: looseField(Schema.String),
+      username: looseField(Schema.String),
+    })
+  ),
+  content: looseField(Schema.String),
+  created_at: looseField(Schema.String),
+  id: looseField(Schema.String),
+  media_attachments: looseField(Schema.Array(MastodonAttachment)),
+  spoiler_text: looseField(Schema.String),
+  url: looseField(Schema.String),
+});
 
 export interface MastodonStatusRef {
   id: string;
@@ -118,7 +133,8 @@ export const mastodonStatus = (
     if (!ref) {
       return null;
     }
-    const { data: status } = yield* socialJson<MastodonStatus>(
+    const { data: status } = yield* socialJson(
+      MastodonStatus,
       `${ref.origin}/api/v1/statuses/${ref.id}`,
       deps
     );

@@ -1,27 +1,32 @@
 import { formatDate } from "@teak/shared/linkCategory/providers/common";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import {
   buildFacts,
   factValue,
   httpsUrlOn,
+  looseField,
   orRemoteFallback,
   type RemoteDetails,
   type RemoteFetchDeps,
-  remoteJson,
+  remoteJsonAs,
   summaryText,
 } from "./common";
 
 const WIKIPEDIA_HOST_REGEX = /^([a-z][a-z0-9-]{1,15})(?:\.m)?\.wikipedia\.org$/;
 const DOTS_ONLY_REGEX = /^\.+$/;
 
-interface WikipediaSummary {
-  description?: string;
-  extract?: string;
-  originalimage?: { source?: string };
-  thumbnail?: { source?: string };
-  timestamp?: string;
-  type?: string;
-}
+const WikipediaImage = Schema.Struct({ source: looseField(Schema.String) });
+
+/** The fields Teak reads from the REST API's page summary. */
+const WikipediaSummary = Schema.Struct({
+  description: looseField(Schema.String),
+  extract: looseField(Schema.String),
+  originalimage: looseField(WikipediaImage),
+  thumbnail: looseField(WikipediaImage),
+  timestamp: looseField(Schema.String),
+  type: looseField(Schema.String),
+});
+type WikipediaSummary = typeof WikipediaSummary.Type;
 
 export interface WikipediaPageRef {
   lang: string;
@@ -96,11 +101,12 @@ export const wikipediaDetails = (
     if (!page) {
       return null;
     }
-    const { data } = yield* remoteJson<WikipediaSummary>(
+    const { data } = yield* remoteJsonAs(
+      WikipediaSummary,
       wikipediaSummaryUrl(page),
       deps
     );
-    return data ? readWikipediaSummary(data) : null;
+    return readWikipediaSummary(data);
   }).pipe(orRemoteFallback(null));
 
 export const fetchWikipediaDetails = (

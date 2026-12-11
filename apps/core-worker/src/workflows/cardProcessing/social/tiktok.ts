@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { sanitizeText, sanitizeUrl } from "../../../linkPreview/parsing";
 import type { RemoteFetchDeps } from "../remote/common";
 import type { SocialPostMetadata } from "./socialPost";
@@ -6,6 +6,7 @@ import {
   buildSocialPostText,
   formatSocialByline,
   limitSocialMedia,
+  looseField,
   socialJson,
   socialPostBase,
   toIsoDate,
@@ -15,14 +16,14 @@ const TIKTOK_HOST_REGEX = /(^|\.)tiktok\.com$/i;
 const TIKTOK_VIDEO_PATH_REGEX = /^\/@([^/]+)\/video\/(\d+)\/?$/;
 const TIKTOK_OEMBED = "https://www.tiktok.com/oembed";
 
-interface TikTokOEmbed {
-  author_name?: string;
-  author_unique_id?: string;
-  thumbnail_height?: number;
-  thumbnail_url?: string;
-  thumbnail_width?: number;
-  title?: string;
-}
+const TikTokOEmbed = Schema.Struct({
+  author_name: looseField(Schema.String),
+  author_unique_id: looseField(Schema.String),
+  thumbnail_height: looseField(Schema.Number),
+  thumbnail_url: looseField(Schema.String),
+  thumbnail_width: looseField(Schema.Number),
+  title: looseField(Schema.String),
+});
 
 export interface TikTokVideoRef {
   handle: string;
@@ -64,7 +65,8 @@ export const tikTokVideo = (
     if (!ref) {
       return null;
     }
-    const { data } = yield* socialJson<TikTokOEmbed>(
+    const { data } = yield* socialJson(
+      TikTokOEmbed,
       `${TIKTOK_OEMBED}?url=${encodeURIComponent(url)}`,
       deps
     );

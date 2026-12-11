@@ -1,20 +1,20 @@
 import type { LinkCategoryDetail } from "@teak/shared";
+import { SsrfError } from "@teak/shared/files/ssrf";
+import { Data, Duration, Effect, Option, Schema, Stream } from "effect";
 import {
-  type DnsResolver,
-  type PinnedFetch,
-  readBodyWithLimit,
-  SsrfError,
-  safeFetch,
-} from "@teak/shared/files/ssrf";
-import { Data, Duration, Effect } from "effect";
+  HttpClient,
+  type HttpClientError,
+  HttpClientResponse,
+} from "effect/http";
 import { errorMessage } from "../../../errors";
+import {
+  type SafeHttpDeps,
+  safeHttpClientLayer,
+} from "../../../http/safeHttpClient";
 import { sanitizeText } from "../../../linkPreview/parsing";
-import { TEAKBOT_USER_AGENT } from "../../../userAgent";
 
 /** How the Worker reaches another site: pinned to a checked address. */
-export interface RemoteFetchDeps {
-  pinnedFetch?: PinnedFetch;
-  resolveDns: DnsResolver;
+export interface RemoteFetchDeps extends SafeHttpDeps {
   takeArxivSlot?: () => Promise<boolean>;
   timeoutMs?: number;
 }
@@ -71,6 +71,13 @@ export class RemoteBadJson extends Data.TaggedError("RemoteBadJson")<{
   url: string;
 }> {}
 
+/** The site answered JSON, but not in the shape Teak reads. */
+export class RemoteBadShape extends Data.TaggedError("RemoteBadShape")<{
+  issue: string;
+  status: number;
+  url: string;
+}> {}
+
 export type RemoteFetchError =
   | RemoteBlocked
   | RemoteRefused
@@ -78,7 +85,7 @@ export type RemoteFetchError =
   | RemoteTooLarge
   | RemoteUnreachable;
 
-export type RemoteJsonError = RemoteBadJson | RemoteFetchError;
+export type RemoteJsonError = RemoteBadJson | RemoteBadShape | RemoteFetchError;
 
 export interface RemoteTextOptions {
   accept: string;
@@ -86,57 +93,104 @@ export interface RemoteTextOptions {
   maxBytes?: number;
 }
 
-const BODY_TOO_LARGE = /^body_too_large\b/u;
+/** Turns the client's failure into why the lookup failed. */
+const requestFailure =
+  (url: string) =>
+  (error: HttpClientError.HttpClientError): RemoteFetchError => {
+    const cause =
+      error.reason._tag === "TransportError" ? error.reason.cause : error;
+    return cause instanceof SsrfError
+      ? new RemoteBlocked({ reason: cause.reason, url })
+      : new RemoteUnreachable({ cause, url });
+  };
 
-/** A site's answer as text, with why it failed when it did. */
+/** The body's bytes, failing as soon as they pass `maxBytes`. */
+const readLimited = (
+  response: HttpClientResponse.HttpClientResponse,
+  url: string,
+  maxBytes: number
+): Effect.Effect<Uint8Array, RemoteFetchError> =>
+  response.stream.pipe(
+    Stream.mapError(requestFailure(url)),
+    Stream.runFoldEffect(
+      () => ({ chunks: [] as Uint8Array[], size: 0 }),
+      (read, chunk) => {
+        const size = read.size + chunk.byteLength;
+        if (size > maxBytes) {
+          return Effect.fail(
+            new RemoteTooLarge({
+              declared: false,
+              maxBytes,
+              status: response.status,
+              url,
+            })
+          );
+        }
+        read.chunks.push(chunk);
+        return Effect.succeed({ chunks: read.chunks, size });
+      }
+    ),
+    Effect.map(({ chunks, size }) => {
+      const body = new Uint8Array(size);
+      let offset = 0;
+      for (const chunk of chunks) {
+        body.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      return body;
+    })
+  );
+
+const isOk = (status: number) => status >= 200 && status < 300;
+
+/**
+ * Lets go of an answer we won't read. Closing the scope aborts the request
+ * too, but cancelling says so to the body's source straight away.
+ */
+const discard = (response: HttpClientResponse.HttpClientResponse) =>
+  Effect.promise(
+    () =>
+      Option.getOrUndefined(HttpClientResponse.toWeb(response))
+        ?.body?.cancel()
+        .catch(() => undefined) ?? Promise.resolve()
+  );
+
+/**
+ * A site's answer as text, with why it failed when it did. The request goes
+ * through `safeHttpClientLayer`; closing the scope aborts it, so an answer
+ * turned away is never read.
+ */
 export const remoteText = (
   url: string,
   deps: RemoteFetchDeps,
   { accept, headers, maxBytes = REMOTE_MAX_BYTES }: RemoteTextOptions
 ): Effect.Effect<{ status: number; text: string }, RemoteFetchError> => {
   const timeoutMs = deps.timeoutMs ?? REMOTE_FETCH_TIMEOUT_MS;
-  // One signal for the request and the body: the timeout interrupts both.
-  return Effect.tryPromise({
-    try: (signal) =>
-      safeFetch(
+  return Effect.gen(function* () {
+    const client = HttpClient.withScope(yield* HttpClient.HttpClient);
+    const response = yield* client
+      .get(url, { headers: { ...headers, accept } })
+      .pipe(Effect.mapError(requestFailure(url)));
+    const { status } = response;
+    if (!isOk(status)) {
+      yield* discard(response);
+      return yield* new RemoteRefused({ status, url });
+    }
+    if (Number(response.headers["content-length"]) > maxBytes) {
+      yield* discard(response);
+      return yield* new RemoteTooLarge({
+        declared: true,
+        maxBytes,
+        status,
         url,
-        deps.resolveDns,
-        {
-          headers: { ...headers, accept, "user-agent": TEAKBOT_USER_AGENT },
-          signal,
-        },
-        deps.pinnedFetch
-      ),
-    catch: (cause): RemoteFetchError =>
-      cause instanceof SsrfError
-        ? new RemoteBlocked({ reason: cause.reason, url })
-        : new RemoteUnreachable({ cause, url }),
+      });
+    }
+    const body = yield* readLimited(response, url, maxBytes);
+    return { status, text: new TextDecoder().decode(body) };
   }).pipe(
-    Effect.flatMap(({ response }) => {
-      const { status } = response;
-      const declaredLength = Number(response.headers.get("content-length"));
-      if (!response.ok || declaredLength > maxBytes) {
-        const refused = response.ok
-          ? new RemoteTooLarge({ declared: true, maxBytes, status, url })
-          : new RemoteRefused({ status, url });
-        return Effect.promise(
-          () =>
-            response.body?.cancel().catch(() => undefined) ?? Promise.resolve()
-        ).pipe(Effect.andThen(Effect.fail(refused)));
-      }
-      return Effect.tryPromise({
-        try: () => readBodyWithLimit(response, maxBytes),
-        catch: (cause): RemoteFetchError =>
-          BODY_TOO_LARGE.test(errorMessage(cause))
-            ? new RemoteTooLarge({ declared: false, maxBytes, status, url })
-            : new RemoteUnreachable({ cause, url }),
-      }).pipe(
-        Effect.map((body) => ({
-          status,
-          text: new TextDecoder().decode(body),
-        }))
-      );
-    }),
+    Effect.scoped,
+    Effect.provide(safeHttpClientLayer(deps)),
+    // One limit for the request and the body: the timeout interrupts both.
     Effect.timeoutOrElse({
       duration: Duration.millis(timeoutMs),
       orElse: () => Effect.fail(new RemoteTimedOut({ timeoutMs, url })),
@@ -160,6 +214,39 @@ export const remoteJson = <T>(
   );
 
 /**
+ * JSON from another site, decoded with `schema`: an answer that isn't JSON
+ * fails as `RemoteBadJson`, one that isn't the shape the schema describes as
+ * `RemoteBadShape`. Sites change their answers without notice, so schemas here
+ * mark most fields `looseField` and only fail on what the reader can't do
+ * without.
+ */
+export const remoteJsonAs = <S extends Schema.Decoder<unknown>>(
+  schema: S,
+  url: string,
+  deps: RemoteFetchDeps,
+  options: { maxBytes?: number } = {}
+): Effect.Effect<{ data: S["Type"]; status: number }, RemoteJsonError> =>
+  remoteJson<unknown>(url, deps, options).pipe(
+    Effect.flatMap(({ data, status }) =>
+      Schema.decodeUnknownEffect(schema)(data).pipe(
+        Effect.map((decoded) => ({ data: decoded, status })),
+        Effect.mapError(
+          (error) => new RemoteBadShape({ issue: error.message, status, url })
+        )
+      )
+    )
+  );
+
+/**
+ * An optional field that reads as missing when a site sends something other
+ * than `schema` describes, so one odd field doesn't cost the whole answer.
+ */
+export const looseField = <S extends Schema.Top>(schema: S) =>
+  Schema.optional(
+    schema.pipe(Schema.catchDecoding(() => Effect.succeed(Option.none())))
+  );
+
+/**
  * The status the Promise helpers answer for a failure: the site's when it
  * answered and was turned away, 0 when no answer was usable.
  */
@@ -167,6 +254,7 @@ export const remoteFailureStatus = (error: RemoteJsonError): number => {
   switch (error._tag) {
     case "RemoteRefused":
     case "RemoteBadJson":
+    case "RemoteBadShape":
       return error.status;
     case "RemoteTooLarge":
       return error.declared ? error.status : 0;

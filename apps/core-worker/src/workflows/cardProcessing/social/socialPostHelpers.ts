@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, type Schema } from "effect";
 import { Parser } from "htmlparser2";
 import { sanitizeText } from "../../../linkPreview/parsing";
 import {
@@ -6,14 +6,17 @@ import {
   type RemoteFetchDeps,
   type RemoteJsonError,
   remoteFailureStatus,
-  remoteJson,
+  remoteJsonAs,
 } from "../remote/common";
+
 import type {
   ParsedLinkPreview,
   SocialPlatform,
   SocialPostMedia,
   SocialPostMetadata,
 } from "./socialPost";
+
+export { looseField } from "../remote/common";
 
 export const MAX_SOCIAL_JSON_BYTES = 1024 * 1024;
 export const MAX_SOCIAL_MEDIA_ITEMS = 10;
@@ -29,11 +32,12 @@ const TRAILING_SLASH_REGEX = /\/+$/;
  * lookup answers null data (logged when no answer came) with the status the
  * site gave, 0 when none was usable; readers decide from that.
  */
-export const socialJson = <T>(
+export const socialJson = <S extends Schema.Decoder<unknown>>(
+  schema: S,
   url: string,
   deps: RemoteFetchDeps
-): Effect.Effect<{ data: T | null; status: number }> =>
-  remoteJson<T>(url, deps, { maxBytes: MAX_SOCIAL_JSON_BYTES }).pipe(
+): Effect.Effect<{ data: S["Type"] | null; status: number }> =>
+  remoteJsonAs(schema, url, deps, { maxBytes: MAX_SOCIAL_JSON_BYTES }).pipe(
     Effect.catch((error: RemoteJsonError) =>
       logRemoteFailure(error).pipe(
         Effect.as({ data: null, status: remoteFailureStatus(error) })

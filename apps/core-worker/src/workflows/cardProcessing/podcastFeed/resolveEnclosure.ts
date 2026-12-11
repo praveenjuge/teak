@@ -2,10 +2,11 @@ import {
   getRawAttribute,
   type RawSelectorMap,
 } from "@teak/shared/linkCategory/providers/common";
-import { Cause, Effect } from "effect";
+import { Cause, Effect, Option, Schema } from "effect";
 import { errorMessage } from "../../../errors";
 import {
   jsonLdNodes,
+  looseField,
   orRemoteFallback,
   type RemoteFetchDeps,
   remoteText,
@@ -146,35 +147,42 @@ export const parseApplePodcastUrl = (
 export const itunesLookupUrl = (showId: string) =>
   `https://itunes.apple.com/lookup?id=${showId}&entity=podcastEpisode&limit=200`;
 
-interface ItunesEpisode {
-  episodeContentType?: unknown;
-  episodeFileExtension?: unknown;
-  episodeUrl?: unknown;
-  trackId?: unknown;
-  wrapperType?: unknown;
-}
+const ItunesEpisode = Schema.Struct({
+  episodeContentType: looseField(Schema.String),
+  episodeFileExtension: looseField(Schema.String),
+  episodeUrl: looseField(Schema.String),
+  trackId: looseField(Schema.Union([Schema.Number, Schema.String])),
+  wrapperType: looseField(Schema.String),
+});
+
+/** iTunes lookup results: the show, then its episodes. Other kinds are skipped. */
+const ItunesLookup = Schema.Struct({
+  results: Schema.Array(Schema.Unknown),
+});
+
+const decodeItunesLookup = Schema.decodeUnknownOption(ItunesLookup);
+const decodeItunesEpisode = Schema.decodeUnknownOption(ItunesEpisode);
 
 export const findItunesEpisode = (
   lookup: unknown,
   episodeId: string
 ): Enclosure | null => {
-  const results = (lookup as { results?: unknown } | null)?.results;
-  if (!Array.isArray(results)) {
+  const results = Option.getOrUndefined(decodeItunesLookup(lookup))?.results;
+  if (!results) {
     return null;
   }
-  const episode = results.find(
-    (result: ItunesEpisode | null) =>
-      result?.wrapperType === "podcastEpisode" &&
-      String(result.trackId) === episodeId
-  ) as ItunesEpisode | undefined;
+  const episode = results
+    .flatMap((result) => Option.toArray(decodeItunesEpisode(result)))
+    .find(
+      (result) =>
+        result.wrapperType === "podcastEpisode" &&
+        String(result.trackId) === episodeId
+    );
   const url = httpUrl(episode?.episodeUrl);
   if (!(episode && url)) {
     return null;
   }
-  const extension =
-    typeof episode.episodeFileExtension === "string"
-      ? episode.episodeFileExtension.toLowerCase()
-      : "";
+  const extension = episode.episodeFileExtension?.toLowerCase() ?? "";
   const isVideo = episode.episodeContentType === "video";
   const mimeType =
     extension === "mp4" && isVideo

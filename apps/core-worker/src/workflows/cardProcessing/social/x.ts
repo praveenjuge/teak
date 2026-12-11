@@ -1,7 +1,10 @@
-import { Data, Effect } from "effect";
+import { Data, Duration, Effect, Schema } from "effect";
+import { HttpClient } from "effect/http";
+import { vendorHttpClientLayer } from "../../../http/safeHttpClient";
 import { sanitizeText, sanitizeUrl } from "../../../linkPreview/parsing";
 import { decodeHtmlEntities } from "../../../protocol";
 import type { SocialPostMedia, SocialPostMetadata } from "./socialPost";
+import { looseField } from "./socialPostHelpers";
 
 export const X_HOSTNAMES = ["x.com", "twitter.com"] as const;
 const X_OEMBED_ENDPOINTS = [
@@ -13,44 +16,51 @@ const X_STATUS_PATH_REGEX = /\/status\/(\d+)(?:[/?#]|$)/i;
 // other lookup or the page itself instead of holding the step to its timeout.
 export const X_FETCH_TIMEOUT_MS = 10_000;
 
-interface XOEmbedResponse {
-  author_name?: string;
-  author_url?: string;
-  html?: string;
-  url?: string;
-}
+const XOEmbedResponse = Schema.Struct({
+  author_name: looseField(Schema.String),
+  author_url: looseField(Schema.String),
+  html: looseField(Schema.String),
+  url: looseField(Schema.String),
+});
+type XOEmbedResponse = typeof XOEmbedResponse.Type;
 
-interface XSyndicationMediaVariant {
-  bitrate?: number;
-  content_type?: string;
-  url?: string;
-}
+const XSyndicationMediaVariant = Schema.Struct({
+  bitrate: looseField(Schema.Number),
+  content_type: looseField(Schema.String),
+  url: looseField(Schema.String),
+});
+type XSyndicationMediaVariant = typeof XSyndicationMediaVariant.Type;
 
-interface XSyndicationMediaDetail {
-  expanded_url?: string;
-  media_url_https?: string;
-  original_info?: {
-    height?: number;
-    width?: number;
-  };
-  type?: "photo" | "video" | "animated_gif";
-  video_info?: {
-    variants?: XSyndicationMediaVariant[];
-  };
-}
+const XSyndicationMediaDetail = Schema.Struct({
+  expanded_url: looseField(Schema.String),
+  media_url_https: looseField(Schema.String),
+  original_info: looseField(
+    Schema.Struct({
+      height: looseField(Schema.Number),
+      width: looseField(Schema.Number),
+    })
+  ),
+  type: looseField(Schema.Literals(["photo", "video", "animated_gif"])),
+  video_info: looseField(
+    Schema.Struct({
+      variants: looseField(Schema.Array(XSyndicationMediaVariant)),
+    })
+  ),
+});
 
-interface XSyndicationUser {
-  name?: string;
-  screen_name?: string;
-}
-
-interface XSyndicationResponse {
-  created_at?: string;
-  id_str?: string;
-  mediaDetails?: XSyndicationMediaDetail[];
-  text?: string;
-  user?: XSyndicationUser;
-}
+const XSyndicationResponse = Schema.Struct({
+  created_at: looseField(Schema.String),
+  id_str: looseField(Schema.String),
+  mediaDetails: looseField(Schema.Array(XSyndicationMediaDetail)),
+  text: looseField(Schema.String),
+  user: looseField(
+    Schema.Struct({
+      name: looseField(Schema.String),
+      screen_name: looseField(Schema.String),
+    })
+  ),
+});
+type XSyndicationResponse = typeof XSyndicationResponse.Type;
 
 export const isXHostname = (hostname: string): boolean =>
   X_HOSTNAMES.some(
@@ -173,23 +183,47 @@ class XLookupFailed extends Data.TaggedError("XLookupFailed")<{
   cause: unknown;
 }> {}
 
-// X lookups keep the global fetch with their own timeout, as before.
-const xJson = <T>(url: string): Effect.Effect<T | null, XLookupFailed> =>
-  Effect.tryPromise({
-    try: async () => {
-      const response = await fetch(url, {
-        headers: {
-          accept: "application/json",
-        },
-        signal: AbortSignal.timeout(X_FETCH_TIMEOUT_MS),
-      });
-      if (!response.ok) {
-        return null;
-      }
-      return (await response.json()) as T;
-    },
-    catch: (cause) => new XLookupFailed({ cause }),
-  });
+/**
+ * JSON from X's public endpoints, decoded with `schema`; null when X turned
+ * the request away. Each lookup gives up after `X_FETCH_TIMEOUT_MS`.
+ */
+const xJsonBody = (url: string): Effect.Effect<unknown, XLookupFailed> =>
+  Effect.gen(function* () {
+    const client = HttpClient.withScope(yield* HttpClient.HttpClient);
+    const response = yield* client.get(url, {
+      headers: { accept: "application/json" },
+    });
+    if (response.status < 200 || response.status >= 300) {
+      return null;
+    }
+    return yield* response.json;
+  }).pipe(
+    Effect.scoped,
+    Effect.timeoutOrElse({
+      duration: Duration.millis(X_FETCH_TIMEOUT_MS),
+      orElse: () => Effect.fail("timed out"),
+    }),
+    Effect.mapError((cause) => new XLookupFailed({ cause })),
+    Effect.provide(vendorHttpClientLayer)
+  );
+
+/**
+ * JSON from X's public endpoints, decoded with `schema`; null when X turned
+ * the request away. Each lookup gives up after `X_FETCH_TIMEOUT_MS`.
+ */
+const xJson = <S extends Schema.Decoder<unknown>>(
+  schema: S,
+  url: string
+): Effect.Effect<S["Type"] | null, XLookupFailed, S["DecodingServices"]> =>
+  xJsonBody(url).pipe(
+    Effect.flatMap((body) =>
+      body === null
+        ? Effect.succeed(null)
+        : Schema.decodeUnknownEffect(schema)(body).pipe(
+            Effect.mapError((cause) => new XLookupFailed({ cause }))
+          )
+    )
+  );
 
 const isValidXOEmbed = (
   payload: XOEmbedResponse | null
@@ -203,7 +237,8 @@ const isValidXSyndication = (
 const xOEmbed = (url: string): Effect.Effect<XOEmbedResponse | null> =>
   Effect.gen(function* () {
     for (const endpoint of X_OEMBED_ENDPOINTS) {
-      const payload = yield* xJson<XOEmbedResponse>(
+      const payload = yield* xJson(
+        XOEmbedResponse,
         `${endpoint}?omit_script=true&url=${encodeURIComponent(url)}`
       ).pipe(
         Effect.catch((error) =>
@@ -300,7 +335,8 @@ const buildXMediaFromSyndication = (
 const xSyndication = (
   statusId: string
 ): Effect.Effect<XSyndicationResponse | null> =>
-  xJson<XSyndicationResponse>(
+  xJson(
+    XSyndicationResponse,
     `https://cdn.syndication.twimg.com/tweet-result?id=${encodeURIComponent(statusId)}&token=token`
   ).pipe(
     Effect.map((payload) => (isValidXSyndication(payload) ? payload : null)),

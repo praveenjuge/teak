@@ -1,5 +1,13 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { extractXStatusId, fetchXStatusMetadata, isXHostname } from "./x";
+import { afterEach, describe, expect, test } from "bun:test";
+import { Duration, Effect, Fiber } from "effect";
+import { TestClock } from "effect/testing";
+import {
+  extractXStatusId,
+  fetchXStatusMetadata,
+  isXHostname,
+  X_FETCH_TIMEOUT_MS,
+  xStatusMetadata,
+} from "./x";
 
 const originalFetch = globalThis.fetch;
 const requested: string[] = [];
@@ -178,26 +186,31 @@ describe("fetchXStatusMetadata", () => {
   });
 
   test("a hung oEmbed endpoint falls back to the syndication lookup", async () => {
-    const timeout = spyOn(AbortSignal, "timeout").mockImplementation(() =>
-      AbortSignal.abort(new DOMException("timed out", "TimeoutError"))
+    answerByHost({
+      "cdn.syndication.twimg.com": {
+        id_str: "20",
+        text: "just setting up my twttr",
+        user: { name: "jack", screen_name: "jack" },
+      },
+      "publish.twitter.com": "hang",
+      "publish.x.com": "hang",
+    });
+
+    const result = await Effect.runPromise(
+      Effect.gen(function* () {
+        const lookup = yield* Effect.forkChild(
+          xStatusMetadata("https://x.com/jack/status/20")
+        );
+        // Each hung endpoint waits out its own limit.
+        for (const _endpoint of ["publish.x.com", "publish.twitter.com"]) {
+          yield* Effect.yieldNow;
+          yield* TestClock.adjust(Duration.millis(X_FETCH_TIMEOUT_MS));
+        }
+        return yield* Fiber.join(lookup);
+      }).pipe(Effect.provide(TestClock.layer()))
     );
-    try {
-      answerByHost({
-        "cdn.syndication.twimg.com": {
-          id_str: "20",
-          text: "just setting up my twttr",
-          user: { name: "jack", screen_name: "jack" },
-        },
-        "publish.twitter.com": "hang",
-        "publish.x.com": "hang",
-      });
 
-      const result = await fetchXStatusMetadata("https://x.com/jack/status/20");
-
-      expect(result?.title).toBe("just setting up my twttr");
-    } finally {
-      timeout.mockRestore();
-    }
+    expect(result?.title).toBe("just setting up my twttr");
   });
 
   test("returns null for non-status URLs without asking X", async () => {

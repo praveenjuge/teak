@@ -2,16 +2,17 @@ import {
   getRawAttribute,
   type RawSelectorMap,
 } from "@teak/shared/linkCategory/providers/common";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import {
   buildFacts,
   factValue,
   formatAuthors,
   jsonLdNodes,
+  looseField,
   orRemoteFallback,
   type RemoteDetails,
   type RemoteFetchDeps,
-  remoteJson,
+  remoteJsonAs,
 } from "./common";
 
 const ISBN_SEPARATORS_REGEX = /[\s-]/g;
@@ -21,15 +22,21 @@ const AMAZON_ISBN_PATH_REGEX = /\/(?:dp|gp\/product)\/(\d{9}[\dXx])(?:[/?]|$)/;
 const AUTHOR_KEY_REGEX = /^\/authors\/OL\d+A$/;
 const MAX_AUTHOR_LOOKUPS = 2;
 
-interface OpenLibraryEdition {
-  authors?: Array<{ key?: string }>;
-  covers?: number[];
-  isbn_10?: string[];
-  isbn_13?: string[];
-  number_of_pages?: number;
-  publish_date?: string;
-  publishers?: string[];
-}
+/** The fields Teak reads from an Open Library edition. */
+const OpenLibraryEdition = Schema.Struct({
+  authors: looseField(
+    Schema.Array(Schema.Struct({ key: looseField(Schema.String) }))
+  ),
+  covers: looseField(Schema.Array(Schema.Number)),
+  isbn_10: looseField(Schema.Array(Schema.String)),
+  isbn_13: looseField(Schema.Array(Schema.String)),
+  number_of_pages: looseField(Schema.Number),
+  publish_date: looseField(Schema.String),
+  publishers: looseField(Schema.Array(Schema.String)),
+});
+type OpenLibraryEdition = typeof OpenLibraryEdition.Type;
+
+const OpenLibraryAuthor = Schema.Struct({ name: looseField(Schema.String) });
 
 const isValidIsbn10 = (isbn: string): boolean => {
   if (!ISBN_10_REGEX.test(isbn)) {
@@ -121,7 +128,8 @@ const authorNames = (
       keys
         .slice(0, MAX_AUTHOR_LOOKUPS)
         .map((key) =>
-          remoteJson<{ name?: unknown }>(
+          remoteJsonAs(
+            OpenLibraryAuthor,
             `https://openlibrary.org${key}.json`,
             deps
           ).pipe(orRemoteFallback({ data: null }))
@@ -140,13 +148,11 @@ export const openLibraryDetails = (
   deps: RemoteFetchDeps
 ): Effect.Effect<RemoteDetails | null> =>
   Effect.gen(function* () {
-    const { data: edition } = yield* remoteJson<OpenLibraryEdition>(
+    const { data: edition } = yield* remoteJsonAs(
+      OpenLibraryEdition,
       `https://openlibrary.org/isbn/${isbn}.json`,
       deps
     );
-    if (!edition || typeof edition !== "object") {
-      return null;
-    }
     return yield* editionDetails(isbn, edition, deps);
   }).pipe(orRemoteFallback(null));
 

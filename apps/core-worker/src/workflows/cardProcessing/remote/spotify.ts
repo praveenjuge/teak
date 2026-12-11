@@ -2,15 +2,16 @@ import {
   getRawAttribute,
   type RawSelectorMap,
 } from "@teak/shared/linkCategory/providers/common";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import {
   buildFacts,
   factValue,
   httpsUrlOn,
+  looseField,
   orRemoteFallback,
   type RemoteDetails,
   type RemoteFetchDeps,
-  remoteJson,
+  remoteJsonAs,
 } from "./common";
 
 // Spotify's oEmbed has no artist field.
@@ -28,10 +29,10 @@ const TYPE_LABELS: Record<string, string> = {
   track: "Track",
 };
 
-interface SpotifyOEmbed {
-  thumbnail_url?: string;
-  title?: string;
-}
+const SpotifyOEmbed = Schema.Struct({
+  thumbnail_url: looseField(Schema.String),
+  title: looseField(Schema.String),
+});
 
 export interface SpotifyRef {
   id: string;
@@ -111,7 +112,7 @@ const SHELL_TITLE_REGEX = /^spotify\b/i;
  */
 /** Spotify's oEmbed answer, or null when it failed (logged). */
 const spotifyOEmbed = (ref: SpotifyRef, deps: RemoteFetchDeps) =>
-  remoteJson<SpotifyOEmbed>(oEmbedUrl(ref), deps).pipe(
+  remoteJsonAs(SpotifyOEmbed, oEmbedUrl(ref), deps).pipe(
     Effect.map(({ data }) => data),
     orRemoteFallback(null)
   );

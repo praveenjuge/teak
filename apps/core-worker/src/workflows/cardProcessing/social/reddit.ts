@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { sanitizeText, sanitizeUrl } from "../../../linkPreview/parsing";
 import type { RemoteFetchDeps } from "../remote/common";
 import type { SocialPostMedia, SocialPostMetadata } from "./socialPost";
@@ -7,6 +7,7 @@ import {
   formatSocialByline,
   isDirectMp4Url,
   limitSocialMedia,
+  looseField,
   socialJson,
   socialPostBase,
   toIsoDate,
@@ -19,45 +20,80 @@ const REDDIT_ORIGIN = "https://www.reddit.com";
 /** Reddit refuses some server traffic; oEmbed answers more often. */
 const REDDIT_OEMBED_STATUSES = new Set([403, 429]);
 
-interface RedditImageSource {
-  height?: number;
-  u?: string;
-  url?: string;
-  width?: number;
-  x?: number;
-  y?: number;
-}
+const RedditImageSource = Schema.Struct({
+  height: looseField(Schema.Number),
+  u: looseField(Schema.String),
+  url: looseField(Schema.String),
+  width: looseField(Schema.Number),
+  x: looseField(Schema.Number),
+  y: looseField(Schema.Number),
+});
 
-interface RedditPost {
-  author?: string;
-  created_utc?: number;
-  gallery_data?: { items?: { media_id?: string }[] };
-  media?: {
-    reddit_video?: {
-      fallback_url?: string;
-      height?: number;
-      width?: number;
-    };
-  };
-  media_metadata?: Record<
-    string,
-    { e?: string; m?: string; s?: RedditImageSource; status?: string }
-  >;
-  post_hint?: string;
-  preview?: { images?: { source?: RedditImageSource }[] };
-  removed_by_category?: string | null;
-  selftext?: string;
-  subreddit?: string;
-  title?: string;
-  url_overridden_by_dest?: string;
-}
+const RedditPost = Schema.Struct({
+  author: looseField(Schema.String),
+  created_utc: looseField(Schema.Number),
+  gallery_data: looseField(
+    Schema.Struct({
+      items: looseField(
+        Schema.Array(Schema.Struct({ media_id: looseField(Schema.String) }))
+      ),
+    })
+  ),
+  media: looseField(
+    Schema.Struct({
+      reddit_video: looseField(
+        Schema.Struct({
+          fallback_url: looseField(Schema.String),
+          height: looseField(Schema.Number),
+          width: looseField(Schema.Number),
+        })
+      ),
+    })
+  ),
+  media_metadata: looseField(
+    Schema.Record(
+      Schema.String,
+      Schema.Struct({
+        e: looseField(Schema.String),
+        m: looseField(Schema.String),
+        s: looseField(RedditImageSource),
+        status: looseField(Schema.String),
+      })
+    )
+  ),
+  post_hint: looseField(Schema.String),
+  preview: looseField(
+    Schema.Struct({
+      images: looseField(
+        Schema.Array(Schema.Struct({ source: looseField(RedditImageSource) }))
+      ),
+    })
+  ),
+  removed_by_category: looseField(Schema.NullOr(Schema.String)),
+  selftext: looseField(Schema.String),
+  subreddit: looseField(Schema.String),
+  title: looseField(Schema.String),
+  url_overridden_by_dest: looseField(Schema.String),
+});
+type RedditPost = typeof RedditPost.Type;
 
-type RedditListing = { data?: { children?: { data?: RedditPost }[] } }[];
+/** A post's JSON: the post listing, then its comments. */
+const RedditListing = Schema.Array(
+  Schema.Struct({
+    data: looseField(
+      Schema.Struct({
+        children: looseField(
+          Schema.Array(Schema.Struct({ data: looseField(RedditPost) }))
+        ),
+      })
+    ),
+  })
+);
 
-interface RedditOEmbed {
-  author_name?: string;
-  title?: string;
-}
+const RedditOEmbed = Schema.Struct({
+  author_name: looseField(Schema.String),
+  title: looseField(Schema.String),
+});
 
 export const parseRedditPostPath = (url: string): string | null => {
   try {
@@ -166,7 +202,8 @@ const redditOEmbed = (
   deps: RemoteFetchDeps
 ): Effect.Effect<SocialPostMetadata | null> =>
   Effect.gen(function* () {
-    const { data } = yield* socialJson<RedditOEmbed>(
+    const { data } = yield* socialJson(
+      RedditOEmbed,
       `${REDDIT_ORIGIN}/oembed?url=${encodeURIComponent(url)}`,
       deps
     );
@@ -199,7 +236,8 @@ export const redditPost = (
     if (!path) {
       return null;
     }
-    const { data, status } = yield* socialJson<RedditListing>(
+    const { data, status } = yield* socialJson(
+      RedditListing,
       `${REDDIT_ORIGIN}${path}.json?raw_json=1`,
       deps
     );

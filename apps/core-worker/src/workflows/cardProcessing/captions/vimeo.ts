@@ -1,6 +1,7 @@
-import { Data, Effect } from "effect";
+import { Data, Effect, Schema } from "effect";
 import {
   logRemoteFailure,
+  looseField,
   type RemoteFetchDeps,
   type RemoteFetchError,
   remoteFailureStatus,
@@ -84,14 +85,24 @@ export const parseVimeoUrl = (rawUrl: string): VimeoVideoRef | null => {
 export const vimeoConfigUrl = ({ hash, id }: VimeoVideoRef): string =>
   `https://player.vimeo.com/video/${id}/config${hash ? `?h=${hash}` : ""}`;
 
-export interface VimeoTextTrack {
-  default?: boolean;
-  kind?: string;
-  label?: string;
-  lang?: string;
-  provenance?: string;
-  url?: string;
-}
+const VimeoTextTrack = Schema.Struct({
+  default: looseField(Schema.Boolean),
+  kind: looseField(Schema.String),
+  label: looseField(Schema.String),
+  lang: looseField(Schema.String),
+  provenance: looseField(Schema.String),
+  url: looseField(Schema.String),
+});
+export type VimeoTextTrack = typeof VimeoTextTrack.Type;
+
+/** The part of the player config that lists the video's text tracks. */
+const VimeoPlayerConfig = Schema.fromJsonString(
+  Schema.Struct({
+    request: looseField(
+      Schema.Struct({ text_tracks: looseField(Schema.Array(VimeoTextTrack)) })
+    ),
+  })
+);
 
 const isAuto = (track: VimeoTextTrack) =>
   /auto|ai[_-]?generated|asr|machine/i.test(track.provenance ?? "") ||
@@ -106,7 +117,7 @@ const isEnglish = (track: VimeoTextTrack) =>
  * then English, then the uploader's default, then the first.
  */
 export const chooseVimeoTrack = (
-  tracks: VimeoTextTrack[]
+  tracks: readonly VimeoTextTrack[]
 ): VimeoTextTrack | undefined => {
   const usable = tracks.filter((track) => track.url);
   const ranked = [...usable].sort((a, b) => {
@@ -175,6 +186,8 @@ const parsed = <A>(parse: () => A) =>
     catch: () => new CaptionMiss({ reason: "parse_error" }),
   });
 
+const parseError = () => new CaptionMiss({ reason: "parse_error" });
+
 export const vimeoCaptions = (
   ref: VimeoVideoRef,
   deps: RemoteFetchDeps
@@ -185,12 +198,12 @@ export const vimeoCaptions = (
       headers: { referer: `https://vimeo.com/${ref.id}` },
       maxBytes: CONFIG_MAX_BYTES,
     }).pipe(Effect.catch(missFor(missReason)));
-    const tracks = yield* parsed(() => {
-      const list = (
-        JSON.parse(config.text) as { request?: { text_tracks?: unknown } }
-      ).request?.text_tracks;
-      return Array.isArray(list) ? (list as VimeoTextTrack[]) : [];
-    });
+    const tracks = yield* Schema.decodeUnknownEffect(VimeoPlayerConfig)(
+      config.text
+    ).pipe(
+      Effect.map(({ request }) => request?.text_tracks ?? []),
+      Effect.mapError(parseError)
+    );
     const track = chooseVimeoTrack(tracks);
     const trackUrl = vimeoTrackUrl(track?.url);
     if (!(track && trackUrl)) {

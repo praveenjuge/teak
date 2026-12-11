@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { Effect, Result } from "effect";
+import { Effect, Result, Schema } from "effect";
 import {
   hangUntilAborted,
   jsonResponse,
@@ -8,8 +8,10 @@ import {
 import {
   fetchRemoteJson,
   fetchRemoteText,
+  looseField,
   type RemoteFetchDeps,
   remoteJson,
+  remoteJsonAs,
   remoteText,
 } from "./common";
 
@@ -76,6 +78,36 @@ describe("remoteText and remoteJson", () => {
     expect(await outcome(html.deps)).toBe("RemoteBadJson");
   });
 
+  test("send Teakbot's user agent and the accept header, but no trace headers", async () => {
+    let sent: Headers | undefined;
+    const { deps } = socialFetch((_url, init) => {
+      sent = new Headers(init.headers);
+      return new Response("hello");
+    });
+    await Effect.runPromise(
+      remoteText(URL, deps, { ...TEXT, headers: { "x-extra": "1" } }).pipe(
+        Effect.withSpan("caller")
+      )
+    );
+    expect(sent?.get("user-agent")).toContain("TeakBot");
+    expect(sent?.get("accept")).toBe("text/plain");
+    expect(sent?.get("x-extra")).toBe("1");
+    expect(sent?.has("traceparent")).toBe(false);
+    expect(sent?.has("b3")).toBe(false);
+  });
+
+  test("an answer turned away is never read", async () => {
+    let cancelled = false;
+    const body = new ReadableStream({
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const { deps } = socialFetch(() => new Response(body, { status: 500 }));
+    expect(await outcome(deps)).toBe("RemoteRefused");
+    expect(cancelled).toBe(true);
+  });
+
   test("a timeout aborts the request it was waiting on", async () => {
     let aborted = false;
     const slow = socialFetch((_url, init) => {
@@ -137,5 +169,34 @@ describe("fetchRemoteText and fetchRemoteJson keep their answers", () => {
       data: { ok: true },
       status: 200,
     });
+  });
+});
+
+describe("remoteJsonAs", () => {
+  const Summary = Schema.Struct({
+    title: Schema.String,
+    extract: looseField(Schema.String),
+  });
+  const decode = async (body: unknown) => {
+    const { deps } = socialFetch(() => jsonResponse(body));
+    const result = await Effect.runPromise(
+      Effect.result(remoteJsonAs(Summary, URL, deps))
+    );
+    return Result.isSuccess(result) ? result.success.data : result.failure._tag;
+  };
+
+  test("answers the decoded value, dropping loose fields of the wrong kind", async () => {
+    expect(await decode({ title: "Teak", extract: "A tree" })).toEqual({
+      title: "Teak",
+      extract: "A tree",
+    });
+    expect(await decode({ title: "Teak", extract: 42 })).toEqual({
+      title: "Teak",
+    });
+  });
+
+  test("fails as RemoteBadShape when a field it needs is missing", async () => {
+    expect(await decode({ extract: "A tree" })).toBe("RemoteBadShape");
+    expect(await decode([1, 2])).toBe("RemoteBadShape");
   });
 });
