@@ -20,7 +20,9 @@ import {
   text,
   toggle,
   variadic,
+  type WorkServices,
 } from "./commandKit";
+import type { InvalidArgumentError } from "./errors";
 import {
   describeCli,
   describeCommand,
@@ -140,6 +142,9 @@ export const changesData = (path: string) =>
   );
 
 /** A command's handler, knowing its path for errors and its kind of work. */
+/** A command's work as an Effect. */
+type Job = Effect.Effect<unknown, unknown, WorkServices>;
+
 const act = <T extends object>(
   path: string,
   work: Parameters<typeof action<T>>[1]
@@ -266,7 +271,7 @@ const deleteBuilder: Build = (path, name) =>
 const idsBuilder =
   (
     description: string,
-    run: (ids: string[], options: GlobalOptions) => Promise<unknown>
+    run: (ids: string[], options: GlobalOptions) => Job
   ): Build =>
   (path, name) =>
     Command.make(
@@ -278,7 +283,7 @@ const idsBuilder =
 const idBuilder =
   (
     description: string,
-    run: (id: string, options: GlobalOptions) => Promise<unknown>
+    run: (id: string, options: GlobalOptions) => Job
   ): Build =>
   (path, name) =>
     Command.make(
@@ -333,7 +338,7 @@ const toggleBuilder =
   (input: {
     description: string;
     oldFlag?: { name: string; replacement: string };
-    run: (id: string, on: boolean, options: GlobalOptions) => Promise<void>;
+    run: (id: string, on: boolean, options: GlobalOptions) => Job;
     on: boolean;
   }): Build =>
   (path, name) => {
@@ -1094,16 +1099,22 @@ const whoamiCommand = Command.make(
 const completion = Command.make(
   "completion",
   { name: required("shell", SHELLS.join(", ")) },
-  act("completion", ({ name }) => {
-    const shell = oneOf("shell", SHELLS)(name) as (typeof SHELLS)[number];
-    process.stdout.write(
-      `${Completions.generate(
-        "teak",
-        shell,
-        Completions.fromCommand(tree(), { builtIns: BUILT_INS })
-      ).replaceAll("teak --completions ", "teak completion ")}\n`
-    );
-  })
+  act("completion", ({ name }) =>
+    Effect.try({
+      try: () => {
+        const shell = oneOf("shell", SHELLS)(name) as (typeof SHELLS)[number];
+        process.stdout.write(
+          `${Completions.generate(
+            "teak",
+            shell,
+            Completions.fromCommand(tree(), { builtIns: BUILT_INS })
+          ).replaceAll("teak --completions ", "teak completion ")}\n`
+        );
+      },
+      // oneOf refuses an unknown shell with an InvalidArgumentError.
+      catch: (error) => error as InvalidArgumentError,
+    })
+  )
 ).pipe(describe("Print a shell completion script for teak", "completion"));
 
 /** -V was the version flag before -v; it still works, unlisted. */

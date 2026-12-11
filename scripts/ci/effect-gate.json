@@ -8,11 +8,11 @@
     "fetch": 5
   },
   "apps/cli": {
-    "async": 69,
-    "newPromise": 3,
+    "async": 8,
+    "newPromise": 1,
     "promiseApi": 1,
     "thenChain": 1,
-    "tryCatch": 17,
+    "tryCatch": 9,
     "fetch": 1
   },
   "apps/core-worker": {

@@ -2,6 +2,8 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { Effect, Stream } from "effect";
 import {
   bulkItems,
   getUploadFileInfo,
@@ -14,6 +16,10 @@ import { resolveAddInput } from "./files";
 import { commandPaths, findCommand } from "./help";
 import { collectPages } from "./library";
 import { browserCommand, credentialSourceOrder } from "./runtime";
+
+const runNode = <A, E>(
+  effect: Effect.Effect<A, E, NodeServices.NodeServices>
+) => Effect.runPromise(Effect.provide(effect, NodeServices.layer));
 
 const fixtureDirectory = mkdtempSync(join(tmpdir(), "teak-cli-files-"));
 
@@ -36,33 +42,35 @@ describe("teak cli formatting", () => {
     }
   });
 
-  test("rejects unknown and oversized files before network calls", () => {
+  test("rejects unknown and oversized files before network calls", async () => {
     const unknownPath = join(fixtureDirectory, "unknown.riv");
     writeFileSync(unknownPath, "riv");
-    expect(() => getUploadFileInfo(unknownPath)).toThrow(
+    await expect(runNode(getUploadFileInfo(unknownPath))).rejects.toThrow(
       "unsupported file type"
     );
 
     const oversizedPath = join(fixtureDirectory, "oversized.zip");
     writeFileSync(oversizedPath, "");
     truncateSync(oversizedPath, 100 * 1024 * 1024 + 1);
-    expect(() => getUploadFileInfo(oversizedPath)).toThrow("at most");
+    await expect(runNode(getUploadFileInfo(oversizedPath))).rejects.toThrow(
+      "at most"
+    );
 
     const oversizedMarkdownPath = join(fixtureDirectory, "oversized.md");
     writeFileSync(oversizedMarkdownPath, "");
     truncateSync(oversizedMarkdownPath, 512 * 1024 + 1);
-    expect(() => getUploadFileInfo(oversizedMarkdownPath)).toThrow(
-      "512 KiB when encoded as UTF-8"
-    );
+    await expect(
+      runNode(getUploadFileInfo(oversizedMarkdownPath))
+    ).rejects.toThrow("512 KiB when encoded as UTF-8");
   });
 
   test("explicit file input wins before stdin is read", async () => {
-    await expect(resolveAddInput(undefined, "/tmp/image.png")).resolves.toEqual(
-      {
-        candidate: "/tmp/image.png",
-        raw: "",
-      }
-    );
+    await expect(
+      runNode(resolveAddInput(undefined, "/tmp/image.png"))
+    ).resolves.toEqual({
+      candidate: "/tmp/image.png",
+      raw: "",
+    });
   });
 
   test("opens a link with query parameters on Windows without cmd", () => {
@@ -76,7 +84,7 @@ describe("teak cli formatting", () => {
 
   test("keeps positional Markdown whitespace intact", async () => {
     const raw = "\uFEFF  # Heading\r\n\r\nBody  \n";
-    await expect(resolveAddInput(raw, undefined)).resolves.toEqual({
+    await expect(runNode(resolveAddInput(raw, undefined))).resolves.toEqual({
       candidate: raw,
       raw,
     });
@@ -95,11 +103,8 @@ describe("teak cli formatting", () => {
         searchMode: "keyword" as const,
       },
     ];
-    const page = await collectPages(
-      (function* () {
-        yield* pages as never[];
-      })(),
-      true
+    const page = await Effect.runPromise(
+      collectPages(Stream.fromIterable(pages as never[]), true)
     );
     expect(page).toMatchObject({
       items: [{ id: "a" }, { id: "b" }],

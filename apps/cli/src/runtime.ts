@@ -12,6 +12,7 @@ import { createServer } from "node:http";
 import { homedir, platform } from "node:os";
 import path from "node:path";
 import { isLocalDevelopmentHostname } from "@teak/shared/localHosts";
+import { Effect, Layer } from "effect";
 import {
   createOAuthSession,
   createTeakClient,
@@ -22,6 +23,7 @@ import {
   type TeakClient,
   type TokenProvider,
 } from "teak-sdk";
+import { TeakClient as TeakService } from "teak-sdk/effect";
 import { credentialLockPath, withCredentialLock } from "./credentialLock";
 import {
   describeError,
@@ -344,13 +346,22 @@ const tokenProvider = (options: ClientOptions): TokenProvider => {
     : oauthSession(options).tokenProvider();
 };
 
+const clientOptions = (options: ClientOptions) => ({
+  baseUrl: apiBaseUrl(options),
+  timeoutMs: Number(process.env.TEAK_API_REQUEST_TIMEOUT_MS) || 10_000,
+  tokenProvider: tokenProvider(options),
+  userAgent: `teak-cli/${VERSION}`,
+});
+
 export const client = (options: ClientOptions): TeakClient =>
-  createTeakClient({
-    baseUrl: apiBaseUrl(options),
-    timeoutMs: Number(process.env.TEAK_API_REQUEST_TIMEOUT_MS) || 10_000,
-    tokenProvider: tokenProvider(options),
-    userAgent: `teak-cli/${VERSION}`,
-  });
+  createTeakClient(clientOptions(options));
+
+/**
+ * The SDK's Effect client for a command's options. Built when a command
+ * first asks for `TeakClient`, so commands that send nothing build nothing.
+ */
+export const teakClientLayer = (options: ClientOptions) =>
+  Layer.suspend(() => TeakService.layer(clientOptions(options)));
 
 const pickFields = (value: unknown, fields: string[]) => {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -514,6 +525,34 @@ export const writeError = (
   );
 };
 
+// The writers above as Effects, for command handlers.
+const effectful =
+  <A extends unknown[]>(writer: (...args: A) => void) =>
+  (...args: A): Effect.Effect<void, InvalidArgumentError> =>
+    Effect.try({
+      try: () => writer(...args),
+      catch: (error) => error as InvalidArgumentError,
+    });
+
+/** `write` as an Effect: fails when a read's --fields names nothing. */
+export const print = effectful(write);
+export const printList = effectful(writeList);
+export const printStatus = effectful(writeStatus);
+export const printTip = effectful(writeTip);
+export const printWarning = effectful(warn);
+
+/** Text on stderr as it is. */
+export const stderr = (text: string) =>
+  Effect.sync(() => {
+    process.stderr.write(text);
+  });
+
+/** The exit code the command ends with unless it fails. */
+export const setExitCode = (code: number) =>
+  Effect.sync(() => {
+    process.exitCode = code;
+  });
+
 // What is still true if the command is stopped now: a wait leaves its job
 // running on Teak, and says how to check on it.
 let interruptNote: string | undefined;
@@ -531,6 +570,22 @@ export const whileWaiting = async <T>(
     interruptNote = undefined;
   }
 };
+
+/** `whileWaiting` for an Effect: the note holds while it runs. */
+export const waiting = <A, E, R>(
+  note: string,
+  work: Effect.Effect<A, E, R>
+): Effect.Effect<A, E, R> =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => {
+      interruptNote = note;
+    }),
+    () => work,
+    () =>
+      Effect.sync(() => {
+        interruptNote = undefined;
+      })
+  );
 
 /** A progress line is on stderr and must be cleared before anything else prints. */
 export const setProgressShown = (shown: boolean) => {
@@ -589,21 +644,24 @@ export const browserCommand = (
   return ["xdg-open", [url]];
 };
 
-export const openBrowser = (url: string): Promise<boolean> => {
-  const [command, args] = browserCommand(platform(), url);
-  return new Promise<boolean>((resolve) => {
+/** Opens the link in a browser; succeeds with whether one could start. */
+export const browse = (url: string): Effect.Effect<boolean> =>
+  Effect.callback<boolean>((resume) => {
+    const [command, args] = browserCommand(platform(), url);
     try {
       const child = spawn(command, args, { detached: true, stdio: "ignore" });
-      child.once("error", () => resolve(false));
+      child.once("error", () => resume(Effect.succeed(false)));
       child.once("spawn", () => {
         child.unref();
-        resolve(true);
+        resume(Effect.succeed(true));
       });
     } catch {
-      resolve(false);
+      resume(Effect.succeed(false));
     }
   });
-};
+
+export const openBrowser = (url: string): Promise<boolean> =>
+  Effect.runPromise(browse(url));
 
 const SIGN_IN_PORTS = [14_210, 24_210];
 const SIGN_IN_TIMEOUT_MS = 300_000;

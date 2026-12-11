@@ -1,9 +1,15 @@
+import type * as NodeServices from "@effect/platform-node/NodeServices";
 import { Data, Effect, Option } from "effect";
 import { Argument, Flag, GlobalFlag } from "effect/cli";
+import type { TeakClient } from "teak-sdk/effect";
 import { InputProblemsError, InvalidArgumentError } from "./errors";
 import { readApiKey } from "./files";
 import { canPrompt } from "./mode";
-import { type GlobalOptions, setCommandChangesData } from "./runtime";
+import {
+  type GlobalOptions,
+  setCommandChangesData,
+  teakClientLayer,
+} from "./runtime";
 
 // What every command is built from: the global flags, flags whose values are
 // checked by the CLI's own parsers, and `action`, which turns a command's
@@ -237,7 +243,16 @@ const idsOf = (input: Record<string, unknown>) => {
   }
 };
 
-type Work<T> = (options: GlobalOptions & Plain<T>) => unknown;
+/**
+ * A command's work: an Effect (it may ask for the Teak client and the Node
+ * services), or a Promise from older handlers.
+ */
+type Work<T> = (
+  options: GlobalOptions & Plain<T>
+) => Effect.Effect<unknown, unknown, WorkServices> | Promise<unknown>;
+
+/** What a command's work may ask for: the Teak client and Node's services. */
+export type WorkServices = TeakClient | NodeServices.NodeServices;
 
 /**
  * A command's handler: its input as plain options merged with the global
@@ -266,15 +281,21 @@ export const action =
         return yield* fail(new InputProblemsError(problems));
       }
       if (options.apiKey === "-") {
-        options.apiKey = yield* Effect.tryPromise({
-          try: () => readApiKey(canPrompt()),
-          catch: fail,
-        });
+        options.apiKey = yield* readApiKey(canPrompt()).pipe(
+          Effect.mapError(fail)
+        );
       }
-      yield* Effect.tryPromise({
-        try: async () => {
-          await work(options);
-        },
-        catch: fail,
+      const run = Effect.suspend(() => {
+        const result = work(options);
+        return Effect.isEffect(result)
+          ? result
+          : Effect.tryPromise({ try: async () => await result, catch: fail });
       });
+      yield* run.pipe(
+        Effect.provide(teakClientLayer(options)),
+        Effect.catchDefect((defect) => Effect.fail(defect)),
+        Effect.mapError((error) =>
+          error instanceof CommandFailed ? error : fail(error)
+        )
+      );
     });
