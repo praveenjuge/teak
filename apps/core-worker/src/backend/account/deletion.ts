@@ -4,23 +4,14 @@ import {
 } from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import { WORKOS_USER_ID } from "@teak/shared/workosIds";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Effect, Schema } from "effect";
-import { onGlobal } from "../../services/globalDatabase";
+import { asGlobalFailure } from "../../services/globalDatabase";
 import { causeMessage, runRejectingAsThrown } from "../background/causeMessage";
 import { polarCall } from "../billing/polar";
 import { cardStorageObjectKeys } from "../cards/deleteCard";
 import { DOCUMENT_TABLES } from "../documents/tables";
 import { listKeysByStatus, revokeKey } from "../global/apiKeys";
-import {
-  accountDeletionStates,
-  accountStorageObjects,
-  apiIdempotencyKeys,
-  billingCustomers,
-  inboundEmailSettings,
-  users,
-  workosConsents,
-} from "../global/schema";
 import type { GlobalDb } from "../reads/context";
 import { deleteAccountBackups } from "../vault/backup";
 import { BackupBucket } from "../vault/backupBucket";
@@ -56,8 +47,24 @@ import {
 // account's vectors, its PostHog person) is queued in the vault's outbox, which
 // sends it; WorkOS and Polar are called directly.
 
-type StateRow = typeof accountDeletionStates.$inferSelect;
-type UserRow = typeof users.$inferSelect;
+/** The `account_deletion_states` columns a deletion reads. */
+interface StateRow {
+  failureCode: string | null;
+  id: string;
+  nextAttemptAt: number | null;
+  stage: number | null;
+  userId: string;
+  workosUserId: string | null;
+}
+
+/** The `users` columns a deletion reads. */
+interface UserRow {
+  deletedAt: number | null;
+  id: string;
+  identityOrigin: string | null;
+  teakUserId: string;
+  workosUserId: string | null;
+}
 
 /** `ACCOUNT_DELETION_STAGES`: a state's `stage` is its index here. */
 export const ACCOUNT_DELETION_STAGES = [
@@ -81,25 +88,23 @@ export const retryDelayMs = (failures: number) =>
 const DELETING_KEY = "account_deletion";
 
 const readState = (db: GlobalDb, userId: string) =>
-  onGlobal(db, async (global): Promise<StateRow | null> => {
-    const rows = await global
-      .select()
-      .from(accountDeletionStates)
-      .where(eq(accountDeletionStates.userId, userId))
-      .limit(2);
-    if (rows.length > 1) {
-      throw new Error("unique() query returned more than one result");
-    }
-    return rows[0] ?? null;
-  });
+  asGlobalFailure(
+    db.sql<StateRow>`SELECT id, user_id AS "userId", workos_user_id AS "workosUserId", stage, failure_code AS "failureCode", next_attempt_at AS "nextAttemptAt" FROM account_deletion_states WHERE user_id = ${userId} LIMIT 2`
+  ).pipe(
+    Effect.flatMap((rows) =>
+      rows.length > 1
+        ? Effect.die(new Error("unique() query returned more than one result"))
+        : Effect.succeed(rows[0] ?? null)
+    )
+  );
 
 const ownerRows = (
   db: GlobalDb,
   column: "teakUserId" | "workosUserId",
   value: string
 ) =>
-  onGlobal(db, (global) =>
-    global.select().from(users).where(eq(users[column], value)).limit(2)
+  asGlobalFailure(
+    db.sql<UserRow>`SELECT id, teak_user_id AS "teakUserId", workos_user_id AS "workosUserId", identity_origin AS "identityOrigin", deleted_at AS "deletedAt" FROM users WHERE ${db.sql(column === "teakUserId" ? "teak_user_id" : "workos_user_id")} = ${value} LIMIT 2`
   );
 
 /** Whether a deletion runs in this vault (the alarm asks). */
@@ -132,29 +137,22 @@ const initiate = Effect.fn("accountDeletion.initiate")(function* (
     return null;
   }
   const startedAt = ctx.now;
-  yield* ctx.d1((db) =>
-    db.batch([
-      db.insert(accountDeletionStates).values({
+  const d1 = ctx.global.sql;
+  yield* asGlobalFailure(
+    d1.batch([
+      d1`INSERT INTO account_deletion_states ${d1.insert({
         id: newDocumentId(),
-        creationTime: startedAt,
-        userId: owner.teakUserId,
-        startedAt,
-        initiationProvider: "workos",
-        workosUserId: owner.workosUserId,
+        creation_time: startedAt,
+        user_id: owner.teakUserId,
+        started_at: startedAt,
+        initiation_provider: "workos",
+        workos_user_id: owner.workosUserId,
         stage: 0,
         generation: 1,
-        nextAttemptAt: startedAt + PROGRESS_GRACE_MS,
-      }),
+        next_attempt_at: startedAt + PROGRESS_GRACE_MS,
+      })}`,
       // `markOwnerDeleting`: sign-in reads only the owner's row.
-      db
-        .update(users)
-        .set({ deletionStartedAt: startedAt })
-        .where(
-          and(
-            eq(users.teakUserId, owner.teakUserId),
-            isNull(users.deletionStartedAt)
-          )
-        ),
+      d1`UPDATE users SET deletion_started_at = ${startedAt} WHERE teak_user_id = ${owner.teakUserId} AND deletion_started_at IS NULL`,
     ])
   );
   yield* ctx.writing(markVaultDeleting);
@@ -222,13 +220,6 @@ export class DeletionStageRefused extends Schema.TaggedError<DeletionStageRefuse
   { message: Schema.String }
 ) {}
 
-/** A call that isn't on Effect yet (D1, Polar, WorkOS), failing as it threw. */
-const attempt = <A>(run: () => PromiseLike<A>) =>
-  Effect.tryPromise({
-    try: () => Promise.resolve().then(run),
-    catch: (cause): unknown => cause,
-  });
-
 const deletionWrite = <T>(deps: DeletionDeps, work: (ctx: WriteContext) => T) =>
   Effect.suspend(() =>
     vaultWrite(
@@ -260,23 +251,14 @@ const accessAndBilling = Effect.fn("accountDeletion.accessAndBilling")(
         break;
       }
     }
-    yield* attempt(() =>
-      global
-        .update(workosConsents)
-        .set({ revokedAt: deps.now() })
-        .where(
-          and(
-            eq(workosConsents.userId, teakUserId),
-            isNull(workosConsents.revokedAt)
-          )
-        )
+    const d1 = global.sql;
+    yield* asGlobalFailure(
+      d1`UPDATE workos_consents SET revoked_at = ${deps.now()} WHERE user_id = ${teakUserId} AND revoked_at IS NULL`
     );
-    const [customer] = yield* attempt(() =>
-      global
-        .select()
-        .from(billingCustomers)
-        .where(eq(billingCustomers.userId, teakUserId))
-        .limit(1)
+    const [customer] = yield* asGlobalFailure(
+      d1<{
+        id: string;
+      }>`SELECT id FROM billing_customers WHERE user_id = ${teakUserId} LIMIT 1`
     );
     if (customer) {
       yield* polarCall(deps.env, (api) =>
@@ -418,11 +400,11 @@ const accountData = Effect.fn("accountDeletion.accountData")(function* (
     clearLocale(ctx.vault);
   });
   const { global, teakUserId } = deps;
-  const objects = yield* attempt(() =>
-    global
-      .select({ key: accountStorageObjects.key })
-      .from(accountStorageObjects)
-      .where(eq(accountStorageObjects.userId, teakUserId))
+  const d1 = global.sql;
+  const objects = yield* asGlobalFailure(
+    d1<{
+      key: string;
+    }>`SELECT key FROM account_storage_objects WHERE user_id = ${teakUserId}`
   );
   if (objects.length) {
     yield* deletionWrite(deps, (ctx) =>
@@ -441,17 +423,11 @@ const accountData = Effect.fn("accountDeletion.accountData")(function* (
   yield* deleteAccountBackups(teakUserId).pipe(
     Effect.provide(BackupBucket.layer(deps.env.VAULT_BACKUPS))
   );
-  yield* attempt(() =>
-    global.batch([
-      global
-        .delete(accountStorageObjects)
-        .where(eq(accountStorageObjects.userId, teakUserId)),
-      global
-        .delete(apiIdempotencyKeys)
-        .where(eq(apiIdempotencyKeys.userId, teakUserId)),
-      global
-        .delete(inboundEmailSettings)
-        .where(eq(inboundEmailSettings.userId, teakUserId)),
+  yield* asGlobalFailure(
+    d1.batch([
+      d1`DELETE FROM account_storage_objects WHERE user_id = ${teakUserId}`,
+      d1`DELETE FROM api_idempotency_keys WHERE user_id = ${teakUserId}`,
+      d1`DELETE FROM inbound_email_settings WHERE user_id = ${teakUserId}`,
     ])
   );
 });
@@ -525,21 +501,17 @@ const finalize = Effect.fn("accountDeletion.finalize")(function* (
       message: "deletion_binding_changed",
     });
   }
-  yield* attempt(() =>
-    deps.global.batch([
-      deps.global
-        .update(users)
-        .set({
-          ...(owner.identityOrigin === "workos"
-            ? {}
-            : { email: "", emailVerified: false }),
-          name: null,
-          deletedAt: owner.deletedAt ?? deps.now(),
-        })
-        .where(eq(users.id, owner.id)),
-      deps.global
-        .delete(accountDeletionStates)
-        .where(eq(accountDeletionStates.id, state.id)),
+  const d1 = deps.global.sql;
+  yield* asGlobalFailure(
+    d1.batch([
+      d1`UPDATE users SET ${d1.update({
+        ...(owner.identityOrigin === "workos"
+          ? {}
+          : { email: "", email_verified: 0 }),
+        name: null,
+        deleted_at: owner.deletedAt ?? deps.now(),
+      })} WHERE id = ${owner.id}`,
+      d1`DELETE FROM account_deletion_states WHERE id = ${state.id}`,
     ])
   );
   yield* Effect.sync(() =>
@@ -586,14 +558,9 @@ export const accountDeletion = Effect.fn("accountDeletion")(function* (
       const failures = (state.failureCode ? 1 : 0) + 1;
       const nextAttemptAt = deps.now() + retryDelayMs(failures);
       const { id } = state;
-      yield* attempt(() =>
+      yield* asGlobalFailure(
         deps.global
-          .update(accountDeletionStates)
-          .set({
-            failureCode: `account_deletion_stage_${stage}_failed`,
-            nextAttemptAt,
-          })
-          .where(eq(accountDeletionStates.id, id))
+          .sql`UPDATE account_deletion_states SET failure_code = ${`account_deletion_stage_${stage}_failed`}, next_attempt_at = ${nextAttemptAt} WHERE id = ${id}`
       );
       yield* Effect.logError("account_deletion_retry_required").pipe(
         Effect.annotateLogs({ error: causeMessage(failed), stage })
@@ -606,11 +573,9 @@ export const accountDeletion = Effect.fn("accountDeletion")(function* (
       nextAttemptAt: deps.now() + PROGRESS_GRACE_MS,
     };
     const { id } = state;
-    yield* attempt(() =>
+    yield* asGlobalFailure(
       deps.global
-        .update(accountDeletionStates)
-        .set(advanced)
-        .where(eq(accountDeletionStates.id, id))
+        .sql`UPDATE account_deletion_states SET stage = ${advanced.stage}, failure_code = NULL, next_attempt_at = ${advanced.nextAttemptAt} WHERE id = ${id}`
     );
     state = { ...state, ...advanced };
   }
