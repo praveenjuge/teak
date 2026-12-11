@@ -1,17 +1,85 @@
 import { API_KEY_TOKEN_PREFIX } from "@teak/shared/apiKeyFormat";
 import { sha256Hex } from "@teak/shared/files/hash";
-import { and, eq } from "drizzle-orm";
-import { Data, Effect } from "effect";
-import { onGlobal } from "../../services/globalDatabase";
+import { Data, Effect, Schema } from "effect";
+import type { SqlError } from "effect/sql";
+import { asGlobalFailure } from "../../services/globalDatabase";
 import type { GlobalDb } from "../reads/context";
 import { newDocumentId } from "../writes/store";
-import { apiKeys, users } from "./schema";
 
 // Teak's API keys in D1 `api_keys`: a key is
 // `teakapi_secret_live_<lookup>_<secret>`, and only its SHA-256 is stored,
 // found by its 8-character lookup prefix.
 
-export type ApiKeyRow = typeof apiKeys.$inferSelect;
+/** An `api_keys` row as SQL stores it. */
+const ApiKeySqlRow = Schema.Struct({
+  creation_time: Schema.Number,
+  env: Schema.String,
+  expires_at: Schema.NullOr(Schema.Number),
+  grace_period_end: Schema.NullOr(Schema.Number),
+  hash: Schema.String,
+  id: Schema.String,
+  key_prefix: Schema.String,
+  last_used_at: Schema.NullOr(Schema.Number),
+  lookup_prefix: Schema.String,
+  metadata: Schema.NullOr(Schema.fromJsonString(Schema.Unknown)),
+  name: Schema.String,
+  owner_id: Schema.String,
+  remaining: Schema.NullOr(Schema.Number),
+  revoked_at: Schema.NullOr(Schema.Number),
+  rotated_from_id: Schema.NullOr(Schema.String),
+  scopes: Schema.fromJsonString(Schema.Array(Schema.String)),
+  status: Schema.String,
+  tags: Schema.fromJsonString(Schema.Array(Schema.String)),
+  type: Schema.String,
+});
+const decodeKeyRows = Schema.decodeUnknownEffect(Schema.Array(ApiKeySqlRow));
+
+/** A stored API key. */
+export interface ApiKeyRow {
+  creationTime: number;
+  env: string;
+  expiresAt: number | null;
+  gracePeriodEnd: number | null;
+  hash: string;
+  id: string;
+  lastUsedAt: number | null;
+  lookupPrefix: string;
+  name: string;
+  ownerId: string;
+  remaining: number | null;
+  scopes: string[];
+  status: string;
+  type: string;
+}
+
+const apiKeyRows = (
+  query: Effect.Effect<readonly object[], SqlError.SqlError>
+) =>
+  asGlobalFailure(
+    query.pipe(
+      Effect.flatMap(decodeKeyRows),
+      Effect.map((rows) =>
+        rows.map(
+          (row): ApiKeyRow => ({
+            creationTime: row.creation_time,
+            env: row.env,
+            expiresAt: row.expires_at,
+            gracePeriodEnd: row.grace_period_end,
+            hash: row.hash,
+            id: row.id,
+            lastUsedAt: row.last_used_at,
+            lookupPrefix: row.lookup_prefix,
+            name: row.name,
+            ownerId: row.owner_id,
+            remaining: row.remaining,
+            scopes: [...row.scopes],
+            status: row.status,
+            type: row.type,
+          })
+        )
+      )
+    )
+  );
 export type ApiKeyStatus =
   | "active"
   | "disabled"
@@ -62,13 +130,8 @@ export const listKeysByStatus = (
   ownerId: string,
   status: ApiKeyStatus
 ) =>
-  onGlobal(db, (global) =>
-    global
-      .select()
-      .from(apiKeys)
-      .where(and(eq(apiKeys.ownerId, ownerId), eq(apiKeys.status, status)))
-      .orderBy(apiKeys.creationTime)
-      .limit(API_KEY_LIST_LIMIT)
+  apiKeyRows(
+    db.sql`SELECT * FROM api_keys WHERE owner_id = ${ownerId} AND status = ${status} ORDER BY creation_time LIMIT ${API_KEY_LIST_LIMIT}`
   );
 
 /**
@@ -89,21 +152,22 @@ export const insertKey = Effect.fn("apiKeys.insert")(function* (
   ].join("_");
   const keyId = newDocumentId();
   const hash = yield* hashOf(key);
-  yield* onGlobal(db, (global) =>
-    global.insert(apiKeys).values({
+  const { sql } = db;
+  yield* asGlobalFailure(
+    sql`INSERT INTO api_keys ${sql.insert({
       id: keyId,
-      creationTime: args.now,
+      creation_time: args.now,
       hash,
-      lookupPrefix,
-      keyPrefix: API_KEY_TOKEN_PREFIX,
+      lookup_prefix: lookupPrefix,
+      key_prefix: API_KEY_TOKEN_PREFIX,
       type: "secret",
       env: "live",
-      ownerId: args.ownerId,
+      owner_id: args.ownerId,
       name: args.name,
-      scopes: args.scopes,
-      tags: [],
+      scopes: JSON.stringify(args.scopes),
+      tags: "[]",
       status: "active",
-    })
+    })}`
   );
   return { key, keyId, lookupPrefix };
 });
@@ -117,8 +181,8 @@ export const revokeKey = Effect.fn("apiKeys.revoke")(function* (
   db: GlobalDb,
   args: { keyId: string; now: number; ownerId: string }
 ) {
-  const [key] = yield* onGlobal(db, (global) =>
-    global.select().from(apiKeys).where(eq(apiKeys.id, args.keyId)).limit(1)
+  const [key] = yield* apiKeyRows(
+    db.sql`SELECT * FROM api_keys WHERE id = ${args.keyId} LIMIT 1`
   );
   if (!key) {
     return yield* new ApiKeyRevokeRefused({ message: "key not found" });
@@ -131,11 +195,8 @@ export const revokeKey = Effect.fn("apiKeys.revoke")(function* (
   if (key.status === "revoked") {
     return null;
   }
-  yield* onGlobal(db, (global) =>
-    global
-      .update(apiKeys)
-      .set({ status: "revoked", revokedAt: args.now })
-      .where(eq(apiKeys.id, key.id))
+  yield* asGlobalFailure(
+    db.sql`UPDATE api_keys SET status = 'revoked', revoked_at = ${args.now} WHERE id = ${key.id}`
   );
   return key.hash;
 });
@@ -161,8 +222,8 @@ export const findKey = Effect.fnUntraced(function* (
   if (parts.length !== 5 || lookupPrefix?.length !== 8) {
     return false as const;
   }
-  const candidates = yield* onGlobal(db, (global) =>
-    global.select().from(apiKeys).where(eq(apiKeys.lookupPrefix, lookupPrefix))
+  const candidates = yield* apiKeyRows(
+    db.sql`SELECT * FROM api_keys WHERE lookup_prefix = ${lookupPrefix}`
   );
   const hash = yield* hashOf(token);
   return candidates.find((candidate) => sameHash(candidate.hash, hash)) ?? null;
@@ -219,16 +280,14 @@ export const validateKey = Effect.fn("apiKeys.validate")(function* (
   const refusal = keyRefusal(key, now);
   if (refusal) {
     if (refusal !== "inactive") {
-      yield* onGlobal(db, (global) =>
-        global
-          .update(apiKeys)
-          .set({ status: refusal })
-          .where(eq(apiKeys.id, key.id))
+      yield* asGlobalFailure(
+        db.sql`UPDATE api_keys SET status = ${refusal} WHERE id = ${key.id}`
       );
     }
     return false as const;
   }
-  const patch: Partial<ApiKeyRow> = {};
+  const patch: { last_used_at?: number; remaining?: number; status?: string } =
+    {};
   if (key.remaining !== null) {
     patch.remaining = key.remaining - 1;
     if (patch.remaining === 0) {
@@ -236,11 +295,11 @@ export const validateKey = Effect.fn("apiKeys.validate")(function* (
     }
   }
   if (!key.lastUsedAt || now - key.lastUsedAt >= LAST_USED_AT_THROTTLE_MS) {
-    patch.lastUsedAt = now;
+    patch.last_used_at = now;
   }
   if (Object.keys(patch).length) {
-    yield* onGlobal(db, (global) =>
-      global.update(apiKeys).set(patch).where(eq(apiKeys.id, key.id))
+    yield* asGlobalFailure(
+      db.sql`UPDATE api_keys SET ${db.sql.update(patch)} WHERE id = ${key.id}`
     );
   }
   return {
@@ -260,25 +319,21 @@ export const storedOwnerIsLive = Effect.fnUntraced(function* (
   db: GlobalDb,
   teakUserId: string
 ) {
-  const [row] = yield* onGlobal(db, (global) =>
-    global
-      .select({
-        workosUserId: users.workosUserId,
-        deletedAt: users.deletedAt,
-        workosDeletedAt: users.workosDeletedAt,
-        deletionStartedAt: users.deletionStartedAt,
-        emailVerified: users.emailVerified,
-      })
-      .from(users)
-      .where(eq(users.teakUserId, teakUserId))
-      .limit(2)
+  const [row] = yield* asGlobalFailure(
+    db.sql<{
+      deletedAt: number | null;
+      deletionStartedAt: number | null;
+      emailVerified: number | null;
+      workosDeletedAt: number | null;
+      workosUserId: string | null;
+    }>`SELECT workos_user_id AS "workosUserId", deleted_at AS "deletedAt", workos_deleted_at AS "workosDeletedAt", deletion_started_at AS "deletionStartedAt", email_verified AS "emailVerified" FROM users WHERE teak_user_id = ${teakUserId} LIMIT 2`
   );
   return Boolean(
     row?.workosUserId &&
       row.deletedAt === null &&
       row.workosDeletedAt === null &&
       row.deletionStartedAt === null &&
-      row.emailVerified !== false
+      row.emailVerified !== 0
   );
 });
 
