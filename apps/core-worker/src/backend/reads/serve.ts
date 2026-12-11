@@ -1,7 +1,7 @@
 import type { AppApiFunctionName } from "@teak/shared/appApiContract";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { Clock, Effect } from "effect";
-import { appAnswer, type ReadResponse, runAppRead } from "./appApi";
+import { appAnswer, appReadAnswer, type ReadResponse } from "./appApi";
 import type {
   GlobalDb,
   ReadContext,
@@ -68,7 +68,7 @@ export const readAnswer = Effect.fn("readAnswer")(function* (
       session: call.session,
       teakUserId: sessionTeakUserId(call.session),
     };
-    return yield* Effect.promise(() => runAppRead(read, ctx, call.body));
+    return yield* appReadAnswer(read, ctx, call.body);
   }
   const read = V1_READS[call.operationId];
   if (!read) {

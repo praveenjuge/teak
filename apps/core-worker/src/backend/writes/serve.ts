@@ -10,7 +10,7 @@ import type { ApiCardSource } from "../auth/v1Caller";
 import type { ReadResponse } from "../reads/appApi";
 import type { ReadEnv, SessionCaller } from "../reads/context";
 import { gatewayHeaders, respond } from "../reads/v1/envelope";
-import { accountContext, runAppWrite } from "./app";
+import { accountContext, appWriteAnswer } from "./app";
 import type { WriteStores } from "./run";
 import { runV1Write } from "./v1/serve";
 
@@ -78,20 +78,18 @@ export const writeAnswer = Effect.fn("writeAnswer")(function* (
     };
   }
   if (call.kind === "app") {
-    return yield* Effect.promise(() =>
-      runAppWrite(
-        stores,
-        {
-          env,
-          global: stores.global,
-          now,
-          requestUrl: call.requestUrl,
-          session: call.session,
-          teakUserId: call.teakUserId,
-        },
-        call.name,
-        call.body
-      )
+    return yield* appWriteAnswer(
+      stores,
+      {
+        env,
+        global: stores.global,
+        now,
+        requestUrl: call.requestUrl,
+        session: call.session,
+        teakUserId: call.teakUserId,
+      },
+      call.name,
+      call.body
     );
   }
   let body: unknown;

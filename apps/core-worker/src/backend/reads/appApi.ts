@@ -6,7 +6,9 @@ import {
   toWireJson,
   type Value,
 } from "@teak/shared/wireValue";
+import { Effect } from "effect";
 import { z } from "zod";
+import { log } from "../../services/logging";
 import type { ReadContext } from "./context";
 
 // The app API's envelope in the backend: `POST /app/<module>/<name>` with the
@@ -171,13 +173,21 @@ const rateLimitHeaders = (retryAt: unknown): string[][] => {
   ];
 };
 
-/** What the app API answers for a function that threw. */
-export const appFailure = (error: unknown, kind: string): ReadResponse => {
+/**
+ * What the app API answers for a function that threw, and whether that was
+ * an internal failure (logged by the caller).
+ */
+const failureAnswer = (
+  error: unknown
+): { answer: ReadResponse; internal: boolean } => {
   if (error instanceof InvalidCursorError) {
-    return appAnswer(400, {
-      code: "INVALID_CURSOR",
-      error: "The pagination cursor is invalid",
-    });
+    return {
+      answer: appAnswer(400, {
+        code: "INVALID_CURSOR",
+        error: "The pagination cursor is invalid",
+      }),
+      internal: false,
+    };
   }
   if (error instanceof ReadError) {
     const fields = isPlainObject(error.data) ? error.data : {};
@@ -187,39 +197,85 @@ export const appFailure = (error: unknown, kind: string): ReadResponse => {
       error: error.message,
       data: toWireJson(error.data),
     });
-    return code === "RATE_LIMITED"
-      ? {
-          ...answer,
-          headers: [...answer.headers, ...rateLimitHeaders(fields.retryAt)],
-        }
-      : answer;
+    return {
+      answer:
+        code === "RATE_LIMITED"
+          ? {
+              ...answer,
+              headers: [...answer.headers, ...rateLimitHeaders(fields.retryAt)],
+            }
+          : answer,
+      internal: false,
+    };
   }
-  console.error(`[appApi] ${kind} failed`, {
-    error: error instanceof Error ? error.message : String(error),
-  });
-  return appAnswer(500, {
-    code: "INTERNAL_ERROR",
-    error: "Something went wrong",
-  });
+  return {
+    answer: appAnswer(500, {
+      code: "INTERNAL_ERROR",
+      error: "Something went wrong",
+    }),
+    internal: true,
+  };
 };
 
-/** Runs one app read on its request body, answered as the app API answers. */
-export const runAppRead = async (
+const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
+/** What the app API answers for a function that threw (logs an internal one). */
+export const appFailure = (error: unknown, kind: string): ReadResponse => {
+  const { answer, internal } = failureAnswer(error);
+  if (internal) {
+    log.error(`[appApi] ${kind} failed`, { error: errorMessage(error) });
+  }
+  return answer;
+};
+
+/** `appFailure` as an Effect: an internal failure is logged through Effect. */
+export const appFailureAnswer = (error: unknown, kind: string) => {
+  const { answer, internal } = failureAnswer(error);
+  return internal
+    ? Effect.as(
+        Effect.logError(`[appApi] ${kind} failed`, {
+          error: errorMessage(error),
+        }),
+        answer
+      )
+    : Effect.succeed(answer);
+};
+
+/**
+ * Runs an app function's code, which may throw or reject: what it throws
+ * is the failure the app API answers.
+ */
+export const appAttempt = <A>(run: () => A | PromiseLike<A>) =>
+  Effect.tryPromise({
+    try: () => Promise.resolve().then(run),
+    catch: (error): unknown => error,
+  });
+
+/** One app read on its request body, answered as the app API answers. */
+export const appReadAnswer = Effect.fn("appReadAnswer")(function* (
   read: AppRead,
   ctx: ReadContext,
   body: string
-): Promise<ReadResponse> => {
+) {
   const parsed = parseAppArgs(read.args, body);
   if ("answer" in parsed) {
     return parsed.answer;
   }
-  try {
-    const result = (await read.run(ctx, parsed.args)) ?? null;
-    return appAnswer(200, toWireJson(result as Value));
-  } catch (error) {
-    return appFailure(error, "read");
-  }
-};
+  return yield* appAttempt(() => read.run(ctx, parsed.args)).pipe(
+    Effect.map((result) =>
+      appAnswer(200, toWireJson((result ?? null) as Value))
+    ),
+    Effect.catch((error) => appFailureAnswer(error, "read"))
+  );
+});
+
+/** `appReadAnswer` as a Promise. */
+export const runAppRead = (
+  read: AppRead,
+  ctx: ReadContext,
+  body: string
+): Promise<ReadResponse> => Effect.runPromise(appReadAnswer(read, ctx, body));
 
 /**
  * A document ID argument: 31 to 37 lowercase letters and digits, kept as

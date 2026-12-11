@@ -2,6 +2,7 @@ import type { AppApiFunctionName } from "@teak/shared/appApiContract";
 import { BULK_CARD_ACTIONS } from "@teak/shared/bulkCardActions";
 import { cardTypes } from "@teak/shared/constants";
 import { toWireJson, type Value } from "@teak/shared/wireValue";
+import { Effect } from "effect";
 import { z } from "zod";
 import { PROCESSING_APP_WRITES } from "../../workflows/cardProcessing/vault/reprocess";
 import { EXPORT_APP_WRITES } from "../../workflows/export/vault/app";
@@ -20,7 +21,8 @@ import { FOLDER_APP_WRITES } from "../folders/appWrites";
 import { HIGHLIGHT_APP_WRITES } from "../highlights/appWrites";
 import {
   appAnswer,
-  appFailure,
+  appAttempt,
+  appFailureAnswer,
   documentId,
   parseAppArgs,
   type ReadResponse,
@@ -30,7 +32,12 @@ import { TAG_APP_WRITES } from "../tags/appWrites";
 import { UPLOAD_APP_WRITES } from "../uploads/registry";
 import { type AppWrites, appWrite } from "./appWrite";
 import { refuse, type WriteContext } from "./context";
-import { type PrepareContext, runWrite, type WriteStores } from "./run";
+import {
+  type PrepareContext,
+  runWrite,
+  vaultWrite,
+  type WriteStores,
+} from "./run";
 
 // The app API's mutations in the backend (`POST /app/<module>/<name>`),
 // each checked with a strict zod schema and answered in the app API's
@@ -202,72 +209,84 @@ export const accountContext = (
   };
 };
 
-/** Runs an account write (src/backend/account) for the session. */
-const runAccountWrite = async (
+/** An account write (src/backend/account) for the session. */
+const accountWriteAnswer = Effect.fn("accountWriteAnswer")(function* (
   stores: WriteStores,
   prepare: AppWritePrepare,
   write: AccountWrite,
   body: string
-): Promise<ReadResponse> => {
+) {
   const parsed = parseAppArgs(write.args, body);
   if ("answer" in parsed) {
     return parsed.answer;
   }
   const ctx = accountContext(stores, prepare);
-  try {
-    const result = await write.run(ctx, parsed.args);
-    return appAnswer(200, toWireJson((result ?? null) as Value));
-  } catch (error) {
-    return appFailure(error, "write");
-  }
-};
+  return yield* appAttempt(() => write.run(ctx, parsed.args)).pipe(
+    Effect.map((result) =>
+      appAnswer(200, toWireJson((result ?? null) as Value))
+    ),
+    Effect.catch((error) => appFailureAnswer(error, "write"))
+  );
+});
 
 /**
- * Runs one app mutation or action for the session's owner (null: signed
- * out, which every card mutation refuses as UNAUTHENTICATED, after its
- * arguments).
+ * One app mutation or action for the session's owner (null: signed out,
+ * which every card mutation refuses as UNAUTHENTICATED, after its
+ * arguments), answered as the app API answers.
  */
-export const runAppWrite = async (
+export const appWriteAnswer = Effect.fn("appWriteAnswer")(function* (
   stores: WriteStores,
   prepare: AppWritePrepare,
   name: AppApiFunctionName,
   body: string
-): Promise<ReadResponse> => {
+) {
   const accountWrite = ACCOUNT_WRITES[name];
   if (accountWrite) {
-    return await runAccountWrite(stores, prepare, accountWrite, body);
+    return yield* accountWriteAnswer(stores, prepare, accountWrite, body);
   }
   const write = APP_WRITES[name];
   if (!write) {
-    throw new Error(`the backend has no write ${name}`);
+    return yield* Effect.die(new Error(`the backend has no write ${name}`));
   }
   const parsed = parseAppArgs(write.args, body);
   if ("answer" in parsed) {
     return parsed.answer;
   }
-  try {
-    const { teakUserId } = prepare;
-    if (!teakUserId) {
-      if (write.signedOut) {
-        return appAnswer(
-          200,
-          toWireJson((write.signedOut.value ?? null) as Value)
+  const { teakUserId } = prepare;
+  if (!teakUserId) {
+    return write.signedOut
+      ? appAnswer(200, toWireJson((write.signedOut.value ?? null) as Value))
+      : yield* appFailureAnswer(
+          refuse("UNAUTHENTICATED", "User must be authenticated"),
+          "write"
         );
-      }
-      throw refuse("UNAUTHENTICATED", "User must be authenticated");
-    }
-    const result = await runWrite(
-      stores,
-      {
-        env: prepare.env,
-        global: prepare.global,
-        now: prepare.now,
-        teakUserId,
-      },
-      (ctx) => write.run(ctx, parsed.args)
-    );
-    return appAnswer(200, toWireJson((result ?? null) as Value));
-  } catch (error) {
-    return appFailure(error, "write");
   }
-};
+  return yield* vaultWrite(
+    stores,
+    {
+      env: prepare.env,
+      global: prepare.global,
+      now: prepare.now,
+      teakUserId,
+    },
+    (ctx) => write.run(ctx, parsed.args)
+  ).pipe(
+    Effect.map((result) =>
+      appAnswer(200, toWireJson((result ?? null) as Value))
+    ),
+    // D1's own error, or what the write threw, is the failure answered.
+    Effect.catchTag("GlobalDatabaseFailed", (failed) =>
+      appFailureAnswer(failed.cause, "write")
+    ),
+    Effect.catchDefect((defect) => appFailureAnswer(defect, "write"))
+  );
+});
+
+/** `appWriteAnswer` as a Promise. */
+export const runAppWrite = (
+  stores: WriteStores,
+  prepare: AppWritePrepare,
+  name: AppApiFunctionName,
+  body: string
+): Promise<ReadResponse> =>
+  Effect.runPromise(appWriteAnswer(stores, prepare, name, body));
