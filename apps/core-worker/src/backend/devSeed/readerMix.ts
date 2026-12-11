@@ -4,7 +4,6 @@ import {
   articleTextObjectKey,
   countWords,
 } from "@teak/shared/article";
-import { sha256Hex } from "@teak/shared/files/hash";
 import { PAGE_ARCHIVE_ROLE } from "@teak/shared/files/pageArchive";
 import {
   filesCardKeyPrefix,
@@ -18,6 +17,7 @@ import {
 } from "@teak/shared/processingStatus";
 import { codePointLength } from "@teak/shared/utils/codePoints";
 import { Effect } from "effect";
+import { sha256Hex } from "../../services/crypto";
 import type { GlobalDatabaseFailed } from "../../services/globalDatabase";
 import { saveArticleText } from "../../workflows/cardProcessing/vault/articleText";
 import { registerOwnedObject } from "../../workflows/cardProcessing/vault/ownership";
@@ -403,17 +403,12 @@ const storeArticle = Effect.fn("devSeed.storeArticle")(function* (
     prefix,
     cardId,
     1,
-    yield* Effect.promise(() => sha256Hex(markdown))
+    yield* sha256Hex(markdown)
   );
   const imageKeys: string[] = [];
   for (let image = 0; image < (setup.images ?? 0); image += 1) {
     const svg = svgImage(image * 110 + 20, `Image ${image + 1}`);
-    const key = articleImageObjectKey(
-      prefix,
-      cardId,
-      1,
-      yield* Effect.promise(() => sha256Hex(svg))
-    );
+    const key = articleImageObjectKey(prefix, cardId, 1, yield* sha256Hex(svg));
     yield* storeOwned(bg, key, svg, "image/svg+xml");
     imageKeys.push(key);
   }

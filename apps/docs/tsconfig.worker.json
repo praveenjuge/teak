@@ -1,0 +1,11 @@
+{
+  // The TypeScript Blume doesn't check: the Worker, lib/ and the build
+  // scripts, with Effect's language service (`bun run typecheck`).
+  "extends": ["./tsconfig.json", "../../tsconfig.effect.json"],
+  "compilerOptions": {
+    "noEmit": true,
+    "baseUrl": null,
+    "paths": { "@/*": ["./*"] }
+  },
+  "include": ["worker.ts", "env.d.ts", "lib/**/*.ts", "scripts/**/*.ts"]
+}

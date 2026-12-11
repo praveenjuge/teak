@@ -4,6 +4,7 @@ import { createApp } from "./app";
 import type { Env } from "./env";
 import { GLOBAL_MIGRATIONS } from "./health";
 import { CLIENT_ID, fakeAuthKit, SESSION_ID, USER_ID } from "./test/authKit";
+import { unreadableKeySet } from "./test/jwtKit";
 import { VAULT_MIGRATIONS } from "./vault/userVault";
 
 const authKit = await fakeAuthKit();
@@ -153,7 +154,7 @@ describe("GET /app/session", () => {
   });
 
   test("answers 401 without a valid token", async () => {
-    const expired = await authKit.sign({}, { expiresIn: "-1s" });
+    const expired = await authKit.sign({}, { expiresIn: -1 });
     for (const headers of [
       {},
       { Authorization: "Bearer aaa.bbb.ccc" },
@@ -171,7 +172,7 @@ describe("GET /app/session", () => {
 
   test("answers 503 when WorkOS's keys can't be read", async () => {
     const unreachable = createApp({
-      keySet: () => () => Promise.reject(new Error("fetch failed")),
+      keySet: () => unreadableKeySet(new Error("fetch failed")),
     });
     const response = await unreachable.request(
       "/app/session",

@@ -1,5 +1,4 @@
 import { CARD_ERROR_MESSAGES } from "@teak/shared/constants";
-import { sha256Hex } from "@teak/shared/files/hash";
 import {
   IMPORT_CARD_BATCH,
   IMPORT_INDEX_BATCH,
@@ -25,6 +24,7 @@ import { InvalidOpInput } from "../../opFailure";
 import type { FilesOp } from "../../ops";
 import type { ImportParams } from "../../protocol";
 import { queueObjectDeletions } from "../../queues/objectDeletions";
+import { runCrypto, sha256Hex } from "../../services/crypto";
 import { reportBackgroundError } from "../../telemetry";
 import { isBackendUnavailable } from "../backend";
 import { backendCall, type OpDeps, resolveOpDeps, withinBudget } from "../deps";
@@ -125,7 +125,8 @@ const chunkByBytes = <T>(
   return chunks;
 };
 
-const seenHash = async (key: string) => (await sha256Hex(key)).slice(0, 32);
+const seenHash = async (key: string) =>
+  (await runCrypto(sha256Hex(key))).slice(0, 32);
 const linkSeenHash = (url: string) => seenHash(urlKey(url) ?? url);
 
 const withoutStatus = <T extends { status: string }>({

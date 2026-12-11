@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { bulkItemProblem } from "@teak/shared/bulkItems";
-import { Effect } from "effect";
+import { Effect, Stream } from "effect";
 import { TeakApiError } from "teak-sdk";
 import {
   ConfirmationRequiredError,
@@ -140,19 +140,16 @@ describe("output", () => {
 describe("--all", () => {
   test("stops at the cap and keeps the cursor, so the listing isn't called complete", async () => {
     let calls = 0;
-    const page = await collectPages(
-      (function* () {
-        while (true) {
-          calls += 1;
-          yield {
-            items: [{ id: `c${calls}` }],
-            pageInfo: { hasMore: true, nextCursor: `n${calls}` },
-          } as never;
-        }
-      })(),
-      true,
-      3
+    const pages = Stream.fromEffectRepeat(
+      Effect.sync(() => {
+        calls += 1;
+        return {
+          items: [{ id: `c${calls}` }],
+          pageInfo: { hasMore: true, nextCursor: `n${calls}` },
+        } as never;
+      })
     );
+    const page = await Effect.runPromise(collectPages(pages, true, 3));
     expect(calls).toBe(3);
     expect(page.items).toHaveLength(3);
     expect(page.pageInfo).toEqual({ hasMore: true, nextCursor: "n3" });

@@ -11,9 +11,16 @@ import Testing
         let kept: JSONValue
     }
 
+    struct QuerySample: Decodable, Sendable {
+        let sent: JSONValue
+        /// `[name, value]` pairs, as the API's own string-tree codec writes the query.
+        let items: [[String]]
+    }
+
     struct Entry: Decodable, Sendable {
         let answers: [Sample]?
         let bodies: [Sample]?
+        let queries: [QuerySample]?
     }
 
     static let samples = Fixtures.load("v1Samples", as: [String: Entry].self)
@@ -36,6 +43,45 @@ import Testing
         for (index, sample) in (entry.bodies ?? []).enumerated() {
             try check(sample, "\(id) bodies[\(index)]", rewrite: operation.rewriteBody)
         }
+    }
+
+    @Test(arguments: samples.filter { $0.value.queries != nil }.keys.sorted())
+    func querySamplesWriteTheItemsTheAPIReads(id: String) throws {
+        let type = try #require(V1Wire.queries[id], "no V1Wire.queries[\(id)]")
+        for (index, sample) in (Self.samples[id]?.queries ?? []).enumerated() {
+            let written = try Self.items(type, sample.sent.jsonData())
+            #expect(written.map { [$0.name, $0.value] } == sample.items, "\(id) queries[\(index)]")
+        }
+    }
+
+    private static func items<Query: V1Wire.Query & Decodable>(_ type: Query.Type, _ data: Data) throws -> [V1Wire.QueryItem] {
+        try JSONDecoder().decode(type, from: data).items
+    }
+
+    @Test func aQueryNumberIsWrittenAsJavaScriptWritesIt() {
+        #expect(V1Wire.queryNumber(1.7e12) == "1700000000000")
+        #expect(V1Wire.queryNumber(1.5) == "1.5")
+        #expect(V1Wire.queryNumber(1e-5) == "0.00001")
+        #expect(V1Wire.queryNumber(-3) == "-3")
+    }
+
+    @Test func aRequestCarriesItsPathParametersQueryAndBody() {
+        let read = V1Wire.Requests.getCard(cardId: "a/b", query: .init(includeTrashed: true))
+        #expect(read.operation == V1Wire.Operations.getCard)
+        #expect(read.path == "/v1/cards/a%2Fb")
+        #expect(read.query == [V1Wire.QueryItem("includeTrashed", "true")])
+        let list = V1Wire.Requests.listCards(query: .init(limit: 20, type: [.link, .image]))
+        #expect(list.query.map { [$0.name, $0.value] } == [["limit", "20"], ["type", "link"], ["type", "image"]])
+        let write = V1Wire.Requests.setCardFavorite(cardId: "abc", body: .init(isFavorited: true))
+        #expect(write.query.isEmpty)
+        #expect(write.body?.isFavorited == true)
+    }
+
+    @Test func aRefusalCodeReadsAsAnErrorCodeAndANewOneIsKept() throws {
+        let known = try JSONDecoder().decode(V1Wire.ApiError.self, from: Data(#"{"code":"PIN_LIMIT_REACHED","error":"x"}"#.utf8))
+        #expect(known.code == .pinLimitReached)
+        let new = try JSONDecoder().decode(V1Wire.ApiError.self, from: Data(#"{"code":"SOMETHING_NEW","error":"x","retryAt":null}"#.utf8))
+        #expect(new.code == .unknown("SOMETHING_NEW"))
     }
 
     @Test func anEnumValueThisVersionDoesNotKnowReadsAsUnknown() throws {

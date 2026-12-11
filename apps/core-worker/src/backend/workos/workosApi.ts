@@ -1,4 +1,4 @@
-import { decodeJwt } from "jose";
+import { unverifiedClaims } from "../auth/jwksCache";
 
 const PRODUCTION_ORIGIN = "https://api.workos.com";
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -53,10 +53,5 @@ export const workosIssuer = (clientId: string) =>
  * Whether a token says it's an AuthKit session for `clientId`, unverified:
  * enough to route it, never to trust it.
  */
-export const claimsSessionIssuer = (token: string, clientId: string) => {
-  try {
-    return decodeJwt(token).iss === workosIssuer(clientId);
-  } catch {
-    return false;
-  }
-};
+export const claimsSessionIssuer = (token: string, clientId: string) =>
+  unverifiedClaims(token)?.iss === workosIssuer(clientId);

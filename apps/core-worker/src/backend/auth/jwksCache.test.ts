@@ -1,20 +1,24 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from "jose";
-import { clearKeySets, JwksUnavailable, remoteKeySet } from "./jwksCache";
+import { Effect } from "effect";
+import { rsaKeyPair, secondsFromNow, signJwt } from "../test/jwtKit";
+import {
+  clearKeySets,
+  isKeySetUnavailable,
+  type KeySet,
+  remoteKeySet,
+  verifyJwt,
+} from "./jwksCache";
 
 const keyPair = async (kid: string) => {
-  const { privateKey, publicKey } = await generateKeyPair("RS256", {
-    extractable: true,
-  });
+  const { jwk, privateKey } = await rsaKeyPair(kid);
   return {
-    jwk: { ...(await exportJWK(publicKey)), alg: "RS256", kid, use: "sig" },
-    sign: () =>
-      new SignJWT({ sub: "user" })
-        .setProtectedHeader({ alg: "RS256", kid })
-        .setExpirationTime("5m")
-        .sign(privateKey),
+    jwk,
+    sign: () => signJwt(privateKey, { sub: "user", exp: secondsFromNow(300) }),
   };
 };
+
+const jwtVerify = (token: string, keys: KeySet) =>
+  Effect.runPromise(verifyJwt(token, keys, { algorithms: ["RS256"] }));
 
 const serve = (answer: () => Response) => {
   const reads: string[] = [];
@@ -86,7 +90,7 @@ describe("the JWKS cache", () => {
     const failure = await jwtVerify(await first.sign(), keys).catch(
       (error: unknown) => error
     );
-    expect(failure).toBeInstanceOf(JwksUnavailable);
+    expect(isKeySetUnavailable(failure)).toBe(true);
     await jwtVerify(await first.sign(), keys);
     expect(reads).toHaveLength(2);
   });

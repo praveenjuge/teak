@@ -6,7 +6,7 @@ import {
 } from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import { Effect } from "effect";
-import { hmacSha256Hex } from "../../protocol";
+import { hmacSha256HexEffect } from "../../protocol";
 import { readSecret, readText, settings } from "../../services/config";
 import { runRejectingAsThrown } from "../background/causeMessage";
 import type { ReadContext } from "../reads/context";
@@ -145,8 +145,9 @@ export const exportDownloadLink = Effect.fn("jobs.exportDownloadLink")(
       return yield* Effect.fail(new Error("files_worker_not_configured"));
     }
     const exp = String(Math.floor(ctx.now / 1000) + DOWNLOAD_URL_TTL_SECONDS);
-    const sig = yield* Effect.promise(() =>
-      hmacSha256Hex(secret, buildFileSigningPayload({ key, exp }))
+    const sig = yield* hmacSha256HexEffect(
+      secret,
+      buildFileSigningPayload({ key, exp })
     );
     return `${base.replace(/\/+$/, "")}/${key}?${new URLSearchParams({ exp, sig }).toString()}`;
   }

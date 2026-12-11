@@ -11,8 +11,8 @@ import {
   buildImageSigningPayload,
   buildImageSourceSigningPayload,
   checkSignedExpiry,
-  hmacSha256Hex,
-  verifyHmacHex,
+  hmacSha256HexEffect,
+  verifyHmacHexEffect,
 } from "../protocol";
 import { FilesBucket, type R2ReadFailed, runThrowingCause } from "../services";
 import { imagesBindingOutput } from "./imagesBinding";
@@ -62,11 +62,9 @@ export const privateImageSource = Effect.fn("privateImageSource")(function* (
 ) {
   const nowSeconds = now ?? Math.floor((yield* Clock.currentTimeMillis) / 1000);
   const sourceExpiresAt = String(nowSeconds + SOURCE_URL_TTL_SECONDS);
-  const sourceSignature = yield* Effect.promise(() =>
-    hmacSha256Hex(
-      env.FILES_SIGNING_SECRET,
-      buildImageSourceSigningPayload({ expiresAt: sourceExpiresAt, key })
-    )
+  const sourceSignature = yield* hmacSha256HexEffect(
+    env.FILES_SIGNING_SECRET,
+    buildImageSourceSigningPayload({ expiresAt: sourceExpiresAt, key })
   );
   const sourceUrl = new URL(
     `${origin}${FILES_IMAGE_SOURCE_PATH}/${encodeURIComponent(key)}`
@@ -300,12 +298,10 @@ const outerSignatureRefusal = Effect.fn("outerSignatureRefusal")(function* (
   if (!expiresAt) {
     return 401;
   }
-  const valid = yield* Effect.promise(() =>
-    verifyHmacHex(
-      env.FILES_SIGNING_SECRET,
-      buildImageSigningPayload({ expiresAt, key, rendition }),
-      signature
-    )
+  const valid = yield* verifyHmacHexEffect(
+    env.FILES_SIGNING_SECRET,
+    buildImageSigningPayload({ expiresAt, key, rendition }),
+    signature
   );
   return valid ? null : 403;
 });
@@ -353,12 +349,10 @@ export const imageSourceResponse = Effect.fn("imageSourceResponse")(function* (
   if (isExpiredOrInvalid(expiresAt, at)) {
     return status(403);
   }
-  const valid = yield* Effect.promise(() =>
-    verifyHmacHex(
-      env.FILES_SIGNING_SECRET,
-      buildImageSourceSigningPayload({ expiresAt, key }),
-      signature
-    )
+  const valid = yield* verifyHmacHexEffect(
+    env.FILES_SIGNING_SECRET,
+    buildImageSourceSigningPayload({ expiresAt, key }),
+    signature
   );
   if (!valid) {
     return status(403);

@@ -6,6 +6,7 @@ import {
 } from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import { Effect, Schema } from "effect";
+import { randomUuid } from "../../services/crypto";
 import { type AccountWrites, accountWrite } from "../account/context";
 import { runRejectingAsThrown } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
@@ -152,7 +153,7 @@ const prepareMultipartUpload = Effect.fn("uploads.prepareMultipart")(function* (
     userId: bg.teakUserId,
     cardId: FILES_PENDING_CARD_SEGMENT,
     role: "file",
-    fileName: `${crypto.randomUUID()}-${args.fileName}`,
+    fileName: `${yield* randomUuid}-${args.fileName}`,
   });
   yield* pendingUploadRegistered(bg, sourceKey);
   const created = yield* coreOp(bg.env, (core) =>

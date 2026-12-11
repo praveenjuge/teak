@@ -2,6 +2,7 @@ import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import type { EdgeHandoff } from "../backend/auth/edgeHandoff";
 import type { V1Caller, V1Refusal } from "../backend/auth/v1Caller";
 import type { WorkosResource } from "../backend/auth/workosConnectTokens";
+import { uuidUnsafe } from "../services/crypto";
 import { type ApiProxyEnv, isMcpPathname, upstreamPathFor } from "./apiProxy";
 
 // The edge's request limits on the API and MCP. A request with a credential
@@ -199,7 +200,7 @@ export const jsonRpcRateLimited = (
   const answer = {
     ...PUBLIC_API_CORS_HEADERS,
     "Cache-Control": "no-store",
-    "X-Request-Id": crypto.randomUUID(),
+    "X-Request-Id": uuidUnsafe(),
     ...headers,
   };
   if (isNotification(body)) {
@@ -252,7 +253,7 @@ const rateLimitedResponse = async (
         "RateLimit-Remaining": "0",
         "RateLimit-Reset": retryAfter,
         "Retry-After": retryAfter,
-        "X-Request-Id": crypto.randomUUID(),
+        "X-Request-Id": uuidUnsafe(),
       },
     }
   );

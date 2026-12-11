@@ -1,6 +1,7 @@
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import { Effect } from "effect";
+import { uuidUnsafe } from "../../../services/crypto";
 import {
   APP_ERROR_STATUS,
   appOutcome,
@@ -66,7 +67,7 @@ export const v1Json = (status: number, body: unknown): V1Answer => ({
 /** The headers every `/v1` answer carries (`withPublicApiGatewayHeaders`). */
 export const gatewayHeaders = (): [string, string][] => [
   ...Object.entries(PUBLIC_API_CORS_HEADERS),
-  ["X-Request-Id", crypto.randomUUID()],
+  ["X-Request-Id", uuidUnsafe()],
 ];
 
 /** A `/v1` answer as it leaves the backend, with the gateway's headers. */

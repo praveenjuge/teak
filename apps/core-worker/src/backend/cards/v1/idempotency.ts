@@ -1,6 +1,6 @@
 import { API_IDEMPOTENCY_KEY_TTL_MS } from "@teak/shared/constants";
-import { sha256Hex } from "@teak/shared/files/hash";
 import { Effect, Schema } from "effect";
+import { randomUuid, sha256Hex } from "../../../services/crypto";
 import {
   asGlobalFailure,
   type GlobalDatabaseFailed,
@@ -94,7 +94,7 @@ const begin = Effect.fn("idempotency.begin")(function* (
       true
     );
   }
-  const leaseToken = crypto.randomUUID();
+  const leaseToken = yield* randomUuid;
   const pending = {
     method: "POST",
     path: args.path,
@@ -163,14 +163,12 @@ export const idempotently = <A, E>(
       return { status: 200, body };
     }
     const path = IDEMPOTENCY_NAMESPACES[args.operation];
-    const [keyHash, requestHash] = yield* Effect.promise(() =>
-      Promise.all([
-        sha256Hex(`${args.userId}:${key}`),
-        sha256Hex(
-          JSON.stringify({ body: args.requestBody, method: "POST", path })
-        ),
-      ])
-    );
+    const [keyHash, requestHash] = yield* Effect.all([
+      sha256Hex(`${args.userId}:${key}`),
+      sha256Hex(
+        JSON.stringify({ body: args.requestBody, method: "POST", path })
+      ),
+    ]);
     const reservation = yield* begin(db, {
       keyHash,
       path,

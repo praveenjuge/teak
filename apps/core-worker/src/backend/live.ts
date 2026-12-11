@@ -1,8 +1,8 @@
 import { liveTokenOf } from "@teak/api/live";
 import { Effect } from "effect";
-import type { JWTVerifyGetKey } from "jose";
 import { answerJson } from "../boundary/route";
 import { Vaults } from "../services";
+import type { KeySet } from "./auth/jwksCache";
 import { invalidAuthLimit } from "./auth/rateLimits";
 import { authorizedCaller } from "./auth/v1Caller";
 import type { Env } from "./env";
@@ -18,7 +18,7 @@ const errorBody = (code: string, error: string) => ({ code, error });
 export const liveSocket = Effect.fn("live.socket")(function* (
   request: Request,
   env: Env,
-  keySet: JWTVerifyGetKey
+  keySet: KeySet
 ) {
   if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
     return yield* answerJson(

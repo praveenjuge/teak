@@ -1,4 +1,3 @@
-import { sha256Hex } from "@teak/shared/files/hash";
 import {
   filesExportKeyRoot,
   parseFilesKeyPrefix,
@@ -23,6 +22,7 @@ import {
   queueObjectDeletion,
 } from "../../../backend/writes/outbox";
 import { exportInstanceId } from "../../../protocol";
+import { runCrypto, sha256Hex } from "../../../services/crypto";
 
 // A data export's job, from start to expiry (`dataExport.ts`,
 // `export/workflowRun.ts`, `export/artifactKey.ts`): starting one within
@@ -74,7 +74,7 @@ export const buildArtifactKey = async (
   jobId: string,
   nowMs: number
 ): Promise<string> => {
-  const hashUserId = (await sha256Hex(userId)).slice(0, 16);
+  const hashUserId = (await runCrypto(sha256Hex(userId))).slice(0, 16);
   const stamp = new Date(nowMs).toISOString().slice(0, 10);
   const root = filesExportKeyRoot(parseFilesKeyPrefix(env.R2_KEY_PREFIX));
   return `${root}${hashUserId}/${jobId}-${stamp}.zip`;

@@ -164,6 +164,7 @@ import {
   FilesOpError,
   isFilesInspectMode,
 } from "./protocol";
+import { uuidUnsafe } from "./services/crypto";
 import { log } from "./services/logging";
 import { runObserved } from "./services/observability";
 import { type InspectRequest, runInspect } from "./storage/inspect";
@@ -741,7 +742,7 @@ export const opRun = <Op extends FilesOp>(
       })
     );
   }
-  const requestId = crypto.randomUUID();
+  const requestId = uuidUnsafe();
   // Who the op's AI calls count against travels beside its params; the op
   // itself never reads it.
   const { aiUsage, ...rest } = params as RawOpParams;

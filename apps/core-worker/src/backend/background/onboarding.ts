@@ -4,7 +4,6 @@ import {
   searchPrefix,
 } from "@teak/shared/documentText";
 import { inferFileFormat } from "@teak/shared/fileFormats";
-import { sha256Hex } from "@teak/shared/files/hash";
 import {
   buildCardObjectKey,
   filesCardKeyPrefix,
@@ -26,6 +25,7 @@ import { parseSearchQuery } from "@teak/shared/search/qualifiers";
 import { codePointLength } from "@teak/shared/utils/codePoints";
 import { Effect, Schema } from "effect";
 import { extractDocumentFileText } from "../../protocol";
+import { sha256Hex } from "../../services/crypto";
 import { saveDocumentText } from "../../workflows/cardProcessing/vault/documentText";
 import { registerOwnedObject } from "../../workflows/cardProcessing/vault/ownership";
 import {
@@ -260,7 +260,7 @@ const extractDocumentText = Effect.fn("onboarding.extractDocumentText")(
           bg.teakUserId
         ),
         card._id,
-        yield* Effect.promise(() => sha256Hex(text))
+        yield* sha256Hex(text)
       );
       if (card.documentTextKey !== key) {
         yield* storeObject(bg.env, {

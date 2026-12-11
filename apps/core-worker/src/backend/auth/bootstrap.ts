@@ -10,7 +10,6 @@ import {
   workosDisplayName,
 } from "@teak/shared/workosIds";
 import { Data, Effect, Schema } from "effect";
-import type { JWTPayload } from "jose";
 import { type GlobalDatabaseFailed, globalDb, Vaults } from "../../services";
 import { readSetting, settings } from "../../services/config";
 import { asGlobalFailure } from "../../services/globalDatabase";
@@ -27,6 +26,7 @@ import type { GlobalDb } from "../reads/context";
 import { documentsOfRows } from "../reads/documents";
 import { resolveSessionOwner } from "../reads/session";
 import { newDocumentId } from "../writes/store";
+import type { JwtClaims } from "./jwksCache";
 
 // Sign-in's `workosBootstrap:ensureUser` and `ensureUserWithSignup`
 // (`workosBootstrap.ts`, `workos/users.ts`): link the signed-in WorkOS user
@@ -212,7 +212,7 @@ const linkWorkosUser = Effect.fn("bootstrap.linkWorkosUser")(function* (
  */
 export const bootstrapUser = Effect.fn("bootstrap.user")(function* <E>(
   db: GlobalDb,
-  claims: JWTPayload | null,
+  claims: JwtClaims | null,
   signup: SignupContext,
   options: {
     now: number;
@@ -280,7 +280,7 @@ export const isBootstrapFunction = (name: string): name is BootstrapFunction =>
 /** Links or makes the session's Teak account (`bootstrapUser`). */
 export const bootstrap = (
   env: Env,
-  claims: JWTPayload | null,
+  claims: JwtClaims | null,
   args: SignupContext
 ) =>
   bootstrapUser(globalDb(env), claims, args, {
@@ -298,7 +298,7 @@ export const bootstrap = (
 export const bootstrapAnswer = (
   env: Env,
   name: BootstrapFunction,
-  claims: JWTPayload | null,
+  claims: JwtClaims | null,
   body: string
 ): Effect.Effect<ReadResponse> => {
   const parsed = parseAppArgs(BOOTSTRAP_ARGS[name], body);

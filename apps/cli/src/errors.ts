@@ -1,3 +1,4 @@
+import { Data } from "effect";
 import {
   type OAuthFailure,
   OAuthSessionError,
@@ -71,8 +72,14 @@ export const ERROR_REASONS = [
 export type ErrorReason = (typeof ERROR_REASONS)[number];
 
 /** A flag, argument or value the command can't take: the user's to fix. */
-export class InvalidArgumentError extends Error {
+export class InvalidArgumentError extends Data.TaggedError(
+  "InvalidArgumentError"
+)<{ readonly message: string }> {
   override readonly name: string = "InvalidArgumentError";
+
+  constructor(message: string) {
+    super({ message });
+  }
 }
 
 /** A required argument, flag or flag value that wasn't given. */
@@ -92,12 +99,12 @@ export class InputProblemsError extends InvalidArgumentError {
 }
 
 /** Ctrl+C or a signal stopped the command; `next` says what is still true. */
-export class InterruptedError extends Error {
-  next?: string;
-
+export class InterruptedError extends Data.TaggedError("InterruptedError")<{
+  readonly message: string;
+  readonly next?: string;
+}> {
   constructor(next?: string) {
-    super("Stopped.");
-    this.next = next;
+    super({ message: "Stopped.", ...(next === undefined ? {} : { next }) });
   }
 }
 

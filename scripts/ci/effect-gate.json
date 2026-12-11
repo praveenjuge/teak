@@ -8,28 +8,20 @@
     "fetch": 5
   },
   "apps/cli": {
-    "async": 69,
-    "newPromise": 3,
+    "async": 8,
+    "newPromise": 1,
     "promiseApi": 1,
     "thenChain": 1,
-    "tryCatch": 17,
+    "tryCatch": 9,
     "fetch": 1
   },
   "apps/core-worker": {
-    "async": 292,
+    "async": 287,
     "newPromise": 12,
-    "promiseApi": 106,
+    "promiseApi": 105,
     "thenChain": 40,
-    "tryCatch": 195,
+    "tryCatch": 193,
     "fetch": 7
-  },
-  "apps/docs": {
-    "async": 3,
-    "newPromise": 0,
-    "promiseApi": 0,
-    "thenChain": 2,
-    "tryCatch": 4,
-    "fetch": 0
   },
   "apps/raycast": {
     "async": 75,

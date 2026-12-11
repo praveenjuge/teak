@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildPublicApiOpenApi } from "@teak/api/openapi/document";
+import { runScript } from "@teak/scripts/lib/runtime";
+import { Console, Effect, FileSystem, Option } from "effect";
 import {
   appOperationsTable,
   publicOperationsTable,
@@ -17,18 +18,20 @@ const tablesDir = join(root, "content/docs/(developers)/_generated");
 export const buildSpecJson = (spec: unknown): string =>
   `${JSON.stringify(spec, null, 2)}\n`;
 
-export const writeIfChanged = (
+/** Writes `content` unless the file already holds it, so mtimes stay put. */
+export const writeIfChanged = Effect.fn("writeIfChanged")(function* (
   path: string,
   content: string
-): "wrote" | "unchanged" => {
-  mkdirSync(dirname(path), { recursive: true });
-  const previous = existsSync(path) ? readFileSync(path, "utf-8") : null;
-  if (previous === content) {
-    return "unchanged";
+) {
+  const fs = yield* FileSystem.FileSystem;
+  yield* fs.makeDirectory(dirname(path), { recursive: true });
+  const previous = yield* fs.readFileString(path).pipe(Effect.option);
+  if (Option.getOrUndefined(previous) === content) {
+    return "unchanged" as const;
   }
-  writeFileSync(path, content);
-  return "wrote";
-};
+  yield* fs.writeFileString(path, content);
+  return "wrote" as const;
+});
 
 const spec = {
   ...buildPublicApiOpenApi(),
@@ -38,14 +41,21 @@ const spec = {
   ],
 };
 
-if (import.meta.main) {
-  const outputs: [string, string][] = [
+const main = Effect.forEach(
+  [
     [outPath, buildSpecJson(spec)],
     [join(tablesDir, "public-operations.mdx"), publicOperationsTable(spec)],
     [join(tablesDir, "app-operations.mdx"), appOperationsTable(spec)],
-  ];
-  for (const [path, content] of outputs) {
-    const result = writeIfChanged(path, content);
-    console.log(`${result === "wrote" ? "Wrote" : "Unchanged"} ${path}`);
-  }
+  ] as const,
+  ([path, content]) =>
+    writeIfChanged(path, content).pipe(
+      Effect.flatMap((result) =>
+        Console.log(`${result === "wrote" ? "Wrote" : "Unchanged"} ${path}`)
+      )
+    ),
+  { discard: true }
+);
+
+if (import.meta.main) {
+  runScript(main);
 }

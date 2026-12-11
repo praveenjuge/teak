@@ -4,6 +4,7 @@ import type { Env } from "../backend/env";
 import type { GlobalDb } from "../backend/reads/context";
 import type { TeakConfig } from "./config";
 import { Containers, type ContainersEnv } from "./containers";
+import type { CryptoServices } from "./crypto";
 import { FilesBucket } from "./filesBucket";
 import { GlobalDatabase } from "./globalDatabase";
 import { baseObservabilityLayer, observabilityLayer } from "./observability";
@@ -34,6 +35,7 @@ export { VectorIndexes } from "./vectorIndexes";
 /** Every binding service. */
 export type Bindings =
   | Containers
+  | CryptoServices
   | FilesBucket
   | GlobalDatabase
   | Queues

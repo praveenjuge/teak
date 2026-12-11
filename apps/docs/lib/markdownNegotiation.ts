@@ -1,11 +1,27 @@
+/**
+ * Markdown content negotiation for the docs site: an `Accept: text/markdown`
+ * request for a page gets the page's Markdown twin, which Blume writes next
+ * to its HTML. The Worker (`worker.ts`) runs it as an HttpEffect before the
+ * static assets.
+ */
+import { Context, Effect, Option } from "effect";
 import { SITE_HEADERS } from "./siteHeaders";
 
 const MARKDOWN = "text/markdown";
 const MARKDOWN_CONTENT_TYPE = "text/markdown; charset=utf-8";
 
-export interface SiteAssets {
-  fetch: (input: Request | URL) => Promise<Response>;
-}
+/** The site's static assets: the Worker's ASSETS binding. */
+export class SiteAssets extends Context.Service<
+  SiteAssets,
+  { readonly fetch: (input: Request) => Effect.Effect<Response> }
+>()("teak-site/SiteAssets") {}
+
+/** The ASSETS binding as SiteAssets. A binding that throws is a defect. */
+export const siteAssetsFrom = (binding: {
+  fetch: (input: Request) => Promise<Response>;
+}): SiteAssets["Service"] => ({
+  fetch: (input) => Effect.promise(() => binding.fetch(input)),
+});
 
 function mediaRanges(accept: string | null): { type: string; q: number }[] {
   return (accept ?? "").split(",").map((range) => {
@@ -98,24 +114,25 @@ function markdownMiss(pageExists: boolean, method: string): Response {
 }
 
 // Answers an `Accept: text/markdown` request from the page's Markdown twin.
-// Returns null for anything else (other methods, asset paths with an
-// extension, redirects) so the caller serves the assets as usual.
-export async function negotiateMarkdown(
-  request: Request,
-  assets: SiteAssets
-): Promise<Response | null> {
+// None for anything else (other methods, asset paths with an extension,
+// redirects) so the caller serves the assets as usual.
+export const negotiateMarkdown = Effect.fn("negotiateMarkdown")(function* (
+  request: Request
+) {
   if (request.method !== "GET" && request.method !== "HEAD") {
-    return null;
+    return Option.none<Response>();
   }
   if (!wantsMarkdown(request.headers.get("Accept"))) {
-    return null;
+    return Option.none<Response>();
   }
   const url = new URL(request.url);
   const markdownPath = markdownPathFor(url.pathname);
   if (!markdownPath) {
-    return null;
+    return Option.none<Response>();
   }
-  const twin = await assets.fetch(
+  yield* Effect.annotateCurrentSpan("docs.markdown_path", markdownPath);
+  const assets = yield* SiteAssets;
+  const twin = yield* assets.fetch(
     new Request(new URL(markdownPath, url), {
       method: request.method,
       headers: request.headers,
@@ -125,20 +142,35 @@ export async function negotiateMarkdown(
     twin.status === 304 ||
     (twin.ok && twin.headers.get("Content-Type")?.includes(MARKDOWN) === true)
   ) {
-    return markdownResponse(twin);
+    return Option.some(markdownResponse(twin));
   }
   if (twin.status >= 500) {
-    return twin;
+    return Option.some(twin);
   }
-  const page = await assets.fetch(request);
+  const page = yield* assets.fetch(request);
   if (page.status >= 300 && page.status < 400) {
-    return page;
+    return Option.some(page);
   }
   if (page.status >= 500) {
-    return page;
+    return Option.some(page);
   }
   if (page.ok && acceptsHtml(request.headers.get("Accept"))) {
-    return withVaryAccept(page);
+    return Option.some(withVaryAccept(page));
   }
-  return markdownMiss(page.ok, request.method);
-}
+  return Option.some(markdownMiss(page.ok, request.method));
+});
+
+/**
+ * Every request the Worker answers: a Markdown twin when one is asked for,
+ * otherwise the asset, with HTML varying on Accept because Markdown does.
+ */
+export const serveSite = Effect.fn("serveSite")(function* (request: Request) {
+  const negotiated = yield* negotiateMarkdown(request);
+  if (Option.isSome(negotiated)) {
+    return negotiated.value;
+  }
+  const response = yield* (yield* SiteAssets).fetch(request);
+  return response.headers.get("Content-Type")?.includes("text/html")
+    ? withVaryAccept(response)
+    : response;
+});

@@ -256,3 +256,97 @@ export const swiftDeclarations = (
   Arr.map(declarations, (declaration) =>
     swiftDeclaration(declaration, options)
   ).join("\n\n");
+
+type Struct = Extract<NativeDeclaration, { _tag: "Struct" }>;
+
+/** How a query parameter's one value is written, as a Swift expression. */
+const swiftQueryValue = (
+  type: NativeType,
+  value: string,
+  isEnum: (path: readonly string[]) => boolean
+): string =>
+  Match.value(type).pipe(
+    Match.tag("String", () => value),
+    Match.tag("Int", () => `String(${value})`),
+    Match.tag("Double", () => `V1Wire.queryNumber(${value})`),
+    Match.tag("Bool", () => `(${value} ? "true" : "false")`),
+    Match.tag("Named", ({ path }) => {
+      if (!isEnum(path)) {
+        throw new Error(`A query can't hold the struct ${path.join(".")}`);
+      }
+      return `${value}.rawValue`;
+    }),
+    Match.orElse(({ _tag }) => {
+      throw new Error(`A query can't hold a ${_tag}`);
+    })
+  );
+
+/**
+ * A query struct's conformance to `Query`: its fields as query items, in the
+ * schema's order, a list as one item per value and an absent field as none.
+ */
+export const swiftQueryConformance = (
+  declaration: Struct,
+  options: SwiftOptions,
+  isEnum: (path: readonly string[]) => boolean
+): string => {
+  const name = [options.namespace, ...declaration.path].join(".");
+  const lines = declaration.fields.flatMap((field) => {
+    const self = `self.${bare(swiftIdentifier(field.key))}`;
+    const key = swiftString(field.key);
+    const optional = field.optionalKey || field.nullable;
+    const source = optional ? "value" : self;
+    const append =
+      field.type._tag === "List"
+        ? `items += ${source}.map { QueryItem(${key}, ${swiftQueryValue(field.type.item, "$0", isEnum)}) }`
+        : `items.append(QueryItem(${key}, ${swiftQueryValue(field.type, source, isEnum)}))`;
+    return optional
+      ? [`        if let value = ${self} { ${append} }`]
+      : [`        ${append}`];
+  });
+  return [
+    `extension ${name}: ${options.namespace}.Query {`,
+    `    public var items: [${options.namespace}.QueryItem] {`,
+    `        typealias QueryItem = ${options.namespace}.QueryItem`,
+    "        var items: [QueryItem] = []",
+    ...lines,
+    "        return items",
+    "    }",
+    "}",
+  ].join("\n");
+};
+
+export interface SwiftRequest {
+  readonly answer: string;
+  readonly body: string | undefined;
+  readonly id: string;
+  readonly parameters: readonly string[];
+  readonly query:
+    | { readonly type: string; readonly required: boolean }
+    | undefined;
+}
+
+/** A function that builds one operation's `Request` from typed arguments. */
+export const swiftRequestFunction = (
+  request: SwiftRequest,
+  namespace: string
+): string => {
+  const parameters = [
+    ...request.parameters.map((name) => `${swiftIdentifier(name)}: String`),
+    ...(request.query
+      ? [
+          `query: ${request.query.type}${request.query.required ? "" : " = .init()"}`,
+        ]
+      : []),
+    ...(request.body ? [`body: ${request.body}`] : []),
+  ];
+  const bodyType = request.body ?? `${namespace}.Empty`;
+  const filled = request.parameters
+    .map((name) => `${swiftString(name)}: ${swiftIdentifier(name)}`)
+    .join(", ");
+  return [
+    `        public static func ${swiftIdentifier(request.id)}(${parameters.join(", ")}) -> Request<${bodyType}, ${request.answer}> {`,
+    `            Request(operation: Operations.${swiftIdentifier(request.id)}, parameters: [${filled || ":"}], query: ${request.query ? "query.items" : "[]"}, body: ${request.body ? "body" : "nil"})`,
+    "        }",
+  ].join("\n");
+};

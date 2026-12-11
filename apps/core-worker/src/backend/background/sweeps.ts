@@ -8,6 +8,7 @@ import type { AnalyticsEventItem } from "../../protocol";
 import { sweepStalePendingUploads } from "../../queues/r2Events";
 import { GlobalDatabase, Queues, Vaults } from "../../services";
 import { readSecret, settings } from "../../services/config";
+import { randomUuid, uuidUnsafe } from "../../services/crypto";
 import { asGlobalFailure } from "../../services/globalDatabase";
 import { reportBackgroundError } from "../../telemetry";
 import type { BackgroundEnv as WorkerBackgroundEnv } from "../../workflows/runtime";
@@ -125,7 +126,7 @@ export const startVaultSweep = Effect.fn("startVaultSweep")(function* (
   }
   const { sql } = yield* GlobalDatabase;
   const queues = yield* Queues;
-  const runId = crypto.randomUUID();
+  const runId = yield* randomUuid;
   yield* asGlobalFailure(
     sql`INSERT INTO sweep_runs ${sql.insert({
       done: 0,
@@ -356,7 +357,7 @@ export const reportAuthFailures = Effect.fn("crons.reportAuthFailures")(
       },
       timestamp: failure.createdAt,
       type: "analytics-event",
-      uuid: crypto.randomUUID(),
+      uuid: uuidUnsafe(),
     }));
     for (let start = 0; start < items.length; start += 100) {
       const batch = items.slice(start, start + 100);

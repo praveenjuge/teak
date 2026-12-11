@@ -1,3 +1,4 @@
+import { PUBLIC_API_ERROR_CODES } from "@teak/shared/publicApiContract";
 import { Schema } from "effect";
 import { documented, Url } from "../schema";
 
@@ -8,6 +9,23 @@ export const ApiError = Schema.Struct({
   code: Schema.String,
   error: Schema.String,
   retryAt: Schema.optionalKey(Schema.NullOr(Schema.Finite)),
+}).annotate({ identifier: "ApiError" });
+
+/** Every `code` an error body can carry today. */
+export const ApiErrorCode = Schema.Literals(PUBLIC_API_ERROR_CODES).annotate({
+  identifier: "ErrorCode",
+  description:
+    "Why the API refused a request. A client keeps a code it doesn't know rather than fail, so new codes can be added.",
+});
+
+/**
+ * {@link ApiError} with its `code` read as an {@link ApiErrorCode}: what a
+ * client that knows the codes reads a refusal as. The served schema keeps
+ * `code` a string, so a new code never breaks an older client's decoding.
+ */
+export const KnownApiError = Schema.Struct({
+  ...ApiError.fields,
+  code: ApiErrorCode,
 }).annotate({ identifier: "ApiError" });
 
 export const HealthResponse = Schema.Struct({

@@ -4,7 +4,6 @@ import {
   CURRENT_VECTOR_SHARD,
   vectorNamespaceForUser,
 } from "@teak/shared/files/embeddings";
-import { sha256Hex } from "@teak/shared/files/hash";
 import { parseFilesKeyPrefix } from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import {
@@ -25,6 +24,7 @@ import {
   readText,
   settings,
 } from "../../../services/config";
+import { sha256Hex } from "../../../services/crypto";
 import { type CoreOps, callCoreOp } from "../../background/core";
 import type { ReadContext, ReadEnv } from "../../reads/context";
 import {
@@ -197,8 +197,8 @@ export const semanticRanking = Effect.fn("semanticRanking")(function* (
   if (!(namespace && isCoreConfigured(ctx.env))) {
     return answer({ outcome: "unavailable", ranking: null });
   }
-  const key = yield* Effect.promise(() =>
-    sha256Hex(`${CARD_EMBEDDING_VERSION}\n${request.cacheText}`)
+  const key = yield* sha256Hex(
+    `${CARD_EMBEDDING_VERSION}\n${request.cacheText}`
   );
   const cached = cachedRanking(ctx, key);
   if (cached && cached.expiresAt > ctx.now) {

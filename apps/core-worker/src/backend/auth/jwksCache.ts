@@ -1,21 +1,22 @@
 /**
- * WorkOS's signing keys, read once per JWKS URL and kept in an Effect
- * `Cache` for the isolate's life: ten minutes, or until a token names a key
- * the set doesn't have (after a 30-second cooldown, so a forged `kid` can't
- * make Teak refetch on every request). A failed read is not cached.
+ * WorkOS's signing keys and JWT checks, on effect/jose. A key set is read
+ * once per JWKS URL and kept in an Effect `Cache` for the isolate's life:
+ * ten minutes, or until a token names a key the set doesn't have (after a
+ * 30-second cooldown, so a forged `kid` can't make Teak refetch on every
+ * request). A failed read is not cached.
+ *
+ * The cache is Teak's own rather than `Jwks.makeRemote`: that one only
+ * takes HTTPS, and a local run reads the WorkOS emulator over loopback HTTP.
  *
  * Both token checks use it: AuthKit sessions (`workosSession.ts`) and WorkOS
  * Connect access tokens (`workosConnectTokens.ts`).
  */
-import { Cache, Data, Duration, Effect, Exit, Schema } from "effect";
+import { Cache, Context, Data, Duration, Effect, Exit, Schema } from "effect";
+import { Signature } from "effect/crypto";
 import { HttpClient } from "effect/http";
-import {
-  createLocalJWKSet,
-  errors,
-  type JSONWebKeySet,
-  type JWTVerifyGetKey,
-} from "jose";
+import { JoseError, Jwks, Jwt } from "effect/jose";
 import { discardBody, vendorHttpClient } from "../../http/safeHttpClient";
+import { cryptoContext } from "../../services/crypto";
 
 const KEYS_TIME_TO_LIVE = Duration.minutes(10);
 const REFETCH_COOLDOWN_MS = 30_000;
@@ -31,19 +32,21 @@ export class JwksUnavailable extends Data.TaggedError("JwksUnavailable")<{
   }
 }
 
-const JsonWebKeySetSchema = Schema.Struct({
-  keys: Schema.Array(Schema.Record(Schema.String, Schema.Unknown)),
-});
+/** Where a token's verification key comes from. */
+export type KeySet = Jwks.Jwks["Service"];
 
-interface KeySet {
+/** A verified token's claims, every one of them. */
+export type JwtClaims = Readonly<Record<string, unknown>>;
+
+interface CachedKeySet {
   readonly fetchedAt: number;
-  readonly getKey: JWTVerifyGetKey;
+  readonly keys: KeySet;
 }
 
 /** One read of a JWKS URL. */
 const readKeySet = Effect.fn("Jwks.read")(function* (
   url: string
-): Effect.fn.Return<KeySet, JwksUnavailable, HttpClient.HttpClient> {
+): Effect.fn.Return<CachedKeySet, JwksUnavailable, HttpClient.HttpClient> {
   const client = yield* HttpClient.HttpClient;
   const unavailable = (cause: unknown) => new JwksUnavailable({ cause, url });
   const response = yield* client
@@ -61,18 +64,17 @@ const readKeySet = Effect.fn("Jwks.read")(function* (
     yield* discardBody(response);
     return yield* unavailable(`status_${response.status}`);
   }
-  const jwks = yield* response.json.pipe(
-    Effect.flatMap(Schema.decodeUnknownEffect(JsonWebKeySetSchema)),
+  const keySet = yield* response.json.pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Jwks.KeySet)),
     Effect.mapError(unavailable)
   );
-  const keySet: KeySet = {
+  return {
     fetchedAt: Date.now(),
-    getKey: createLocalJWKSet(jwks as unknown as JSONWebKeySet),
+    keys: yield* Jwks.makeLocal(keySet),
   };
-  return keySet;
 });
 
-let keySets: Cache.Cache<string, KeySet, JwksUnavailable> | undefined;
+let keySets: Cache.Cache<string, CachedKeySet, JwksUnavailable> | undefined;
 
 /** The isolate's cache, made on first use. */
 const keySetCache = () => {
@@ -94,43 +96,98 @@ export const clearKeySets = () => {
   keySets = undefined;
 };
 
-const keyFrom = (
-  keySet: KeySet,
-  ...args: Parameters<JWTVerifyGetKey>
-): Effect.Effect<Awaited<ReturnType<JWTVerifyGetKey>>, unknown> =>
-  Effect.tryPromise({
-    try: async () => await keySet.getKey(...args),
-    catch: (error) => error,
+const keysUnavailable = (cause: JwksUnavailable) =>
+  new JoseError.JoseError({
+    reason: new JoseError.KeySetUnavailable({
+      description: cause.message,
+      cause,
+    }),
   });
 
+const isKeyNotFound = (error: JoseError.JoseError) =>
+  error.reason._tag === "KeyNotFound";
+
 /**
- * The key a token's header names. A token naming a key the cached set
- * lacks rereads the set once, when the set is older than the cooldown.
- * Fails with jose's own error when the set has no such key, and with
- * `JwksUnavailable` when the set can't be read.
+ * The keys at a JWKS URL. A token naming a key the cached set lacks rereads
+ * the set once, when the set is older than the cooldown. Fails with
+ * `KeyNotFound` when the set has no such key, and with `KeySetUnavailable`
+ * (its cause a `JwksUnavailable`) when the set can't be read.
  */
-export const jwksKey = Effect.fn("Jwks.key")(function* (
-  url: string,
-  ...args: Parameters<JWTVerifyGetKey>
-) {
-  const cache = keySetCache();
-  const keySet = yield* Cache.get(cache, url);
-  return yield* keyFrom(keySet, ...args).pipe(
-    Effect.catchIf(
-      (error) =>
-        error instanceof errors.JWKSNoMatchingKey &&
-        Date.now() - keySet.fetchedAt > REFETCH_COOLDOWN_MS,
-      () =>
-        Cache.invalidate(cache, url).pipe(
-          Effect.andThen(Cache.get(cache, url)),
-          Effect.flatMap((fresh) => keyFrom(fresh, ...args))
-        )
+export const remoteKeySet = (url: string): KeySet =>
+  Jwks.Jwks.of({
+    resolve: (selection) =>
+      Effect.gen(function* () {
+        const cache = keySetCache();
+        const cached = yield* Cache.get(cache, url).pipe(
+          Effect.mapError(keysUnavailable)
+        );
+        return yield* cached.keys.resolve(selection).pipe(
+          Effect.catchIf(
+            (error) =>
+              isKeyNotFound(error) &&
+              Date.now() - cached.fetchedAt > REFETCH_COOLDOWN_MS,
+            () =>
+              Cache.invalidate(cache, url).pipe(
+                Effect.andThen(Cache.get(cache, url)),
+                Effect.mapError(keysUnavailable),
+                Effect.flatMap((fresh) => fresh.keys.resolve(selection))
+              )
+          )
+        );
+      }).pipe(Effect.withSpan("Jwks.key")),
+  });
+
+/** A fixed key set (tests, and keys handed over in configuration). */
+export const localKeySet = (keySet: Jwks.KeySet): Effect.Effect<KeySet> =>
+  Jwks.makeLocal(keySet);
+
+/** True when the keys couldn't be read, so no token can be checked. */
+export const isKeySetUnavailable = (error: unknown): boolean =>
+  error instanceof JoseError.JoseError &&
+  error.reason._tag === "KeySetUnavailable";
+
+/** True when the token was signed right but has expired. */
+export const isTokenExpired = (error: unknown): boolean =>
+  error instanceof JoseError.JoseError &&
+  error.reason._tag === "ClaimValidationFailed" &&
+  error.reason.claim === "exp" &&
+  error.reason.reason === "expired";
+
+const AnyClaims = Schema.Record(Schema.String, Schema.Unknown);
+
+/**
+ * Verifies a compact JWT against `keys` with `options` (algorithms,
+ * issuer, audience, required claims, clock tolerance): its claims, or
+ * effect/jose's `JoseError` saying why not.
+ */
+export const verifyJwt = (
+  token: string,
+  keys: KeySet,
+  options: Jwt.VerifyWithKeySetOptions
+): Effect.Effect<JwtClaims, JoseError.JoseError> =>
+  Jwt.verifyWithKeySet(AnyClaims, token, options).pipe(
+    Effect.map((verified) => verified.claims),
+    Effect.catchTag("SchemaError", (cause) =>
+      Effect.fail(
+        new JoseError.JoseError({
+          reason: new JoseError.InvalidToken({
+            description: `The JWT claims are not an object: ${cause.message}`,
+          }),
+        })
+      )
+    ),
+    Effect.provideService(Jwks.Jwks, keys),
+    Effect.provideService(
+      Signature.Signature,
+      Context.get(cryptoContext, Signature.Signature)
     )
   );
-});
 
-/** The keys at a JWKS URL, as the key lookup `jwtVerify` takes. */
-export const remoteKeySet =
-  (url: string): JWTVerifyGetKey =>
-  (...args) =>
-    Effect.runPromise(jwksKey(url, ...args));
+/** A JWT's claims without checking anything, or null when it isn't one. */
+export const unverifiedClaims = (token: string): JwtClaims | null =>
+  Effect.runSync(
+    Jwt.decodeUnverified(token).pipe(
+      Effect.map((decoded): JwtClaims | null => decoded.claims),
+      Effect.orElseSucceed(() => null)
+    )
+  );

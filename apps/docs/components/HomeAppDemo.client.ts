@@ -584,6 +584,7 @@ export function mountHomeAppDemo(root: HTMLElement) {
     if (!(text && label)) {
       return;
     }
+    // biome-ignore lint/plugin/no-promise-code: page script; Effect stays out of the docs site's JS.
     navigator.clipboard
       .writeText(text)
       .then(() => {

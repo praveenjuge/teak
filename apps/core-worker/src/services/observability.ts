@@ -1,5 +1,6 @@
 import { Effect, Layer } from "effect";
 import { configProviderLayer, TeakConfig } from "./config";
+import { type CryptoServices, cryptoLayer } from "./crypto";
 import { errorReporterLayer, type WaitUntil } from "./errorReporting";
 import { loggerLayer } from "./logging";
 import { tracerLayer } from "./tracing";
@@ -8,14 +9,16 @@ import { tracerLayer } from "./tracing";
  * What every Effect run in the Worker gets: `env`'s vars and secrets as the
  * `ConfigProvider` and as `TeakConfig`, the Workers Logs logger, Effect spans
  * as Workers custom spans, and PostHog as the error reporter. Pass the
- * invocation's `waitUntil` so error reports outlive the response.
+ * invocation's `waitUntil` so error reports outlive the response. Hashing,
+ * HMACs and randomness (effect/crypto) come with it.
  */
 export const observabilityLayer = (
   env: object,
   waitUntil?: WaitUntil
-): Layer.Layer<TeakConfig> =>
+): Layer.Layer<TeakConfig | CryptoServices> =>
   Layer.mergeAll(
     configProviderLayer(env),
+    cryptoLayer,
     TeakConfig.layerFromEnv(env),
     loggerLayer,
     tracerLayer(),

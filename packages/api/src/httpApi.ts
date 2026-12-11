@@ -330,6 +330,13 @@ export const V1_AREAS = Object.keys(AREAS) as readonly Area[];
 export const v1OperationsIn = (area: Area) =>
   Object.keys(AREAS[area]) as PublicApiOperationId[];
 
+/**
+ * An operation as its area declares it. Its `query` is the declared struct
+ * (numbers and booleans as such), not the endpoint's string-tree codec.
+ */
+export const v1Declaration = (id: PublicApiOperationId): ApiOperation =>
+  (AREAS[V1_GROUP_OF[id]] as Record<string, ApiOperation>)[id] as ApiOperation;
+
 /** An operation's endpoint, as `TeakApi` declares it. */
 export const v1Endpoint = (id: PublicApiOperationId): HttpApiEndpoint.Top => {
   const endpoint = ENDPOINTS.get(id);

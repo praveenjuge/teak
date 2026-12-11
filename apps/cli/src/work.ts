@@ -1,18 +1,20 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { bulkItemProblem } from "@teak/shared/bulkItems";
 import {
   BULK_CARD_OPERATIONS,
   PUBLIC_API_MAX_BULK_ITEMS,
 } from "@teak/shared/publicApiContract";
 import { randomShuffleSeed } from "@teak/shared/search/shuffle";
+import { Effect, FileSystem } from "effect";
 import {
   type BulkCardsOperation,
+  type Card,
   type CardListInput,
   type CardsPage,
   parseTags,
   TeakApiError,
 } from "teak-sdk";
+import { TeakClient } from "teak-sdk/effect";
 import { InvalidArgumentError } from "./errors";
 import { addCard, readStdin } from "./files";
 import {
@@ -26,14 +28,15 @@ import { authStatus, collectPages, resolveFolder } from "./library";
 import { cursorOption, MAX_ALL_CARDS, queryOptions } from "./options";
 import {
   type ClientOptions,
-  client,
   EXIT,
   type GlobalOptions,
+  print,
+  printList,
+  printTip,
   readCredentials,
   readJson,
-  write,
-  writeList,
-  writeTip,
+  setExitCode,
+  stderr,
 } from "./runtime";
 
 // The work behind the card, tag and auth commands that isn't in library.ts:
@@ -108,25 +111,24 @@ const emptyListingMessage = (
   return options.trashed === true ? "Trash is empty." : "No cards.";
 };
 
-export const writeCards = async <T extends ClientOptions>(
-  input: T,
-  mode: ListMode = "list"
-) => {
+export const writeCards = Effect.fn("writeCards")(function* <
+  T extends ClientOptions,
+>(input: T, mode: ListMode = "list") {
   const options = input as ClientOptions & Record<string, unknown>;
-  const api = client(options);
+  const api = yield* TeakClient;
   const shuffleSeed =
     options.sort === "shuffle" && typeof options.seed !== "number"
       ? randomShuffleSeed()
       : undefined;
   if (shuffleSeed !== undefined && !options.json) {
-    process.stderr.write(`seed: ${shuffleSeed}\n`);
+    yield* stderr(`seed: ${shuffleSeed}\n`);
   }
   const query = {
     ...queryOptions(
       shuffleSeed === undefined ? options : { ...options, seed: shuffleSeed }
     ),
     ...(typeof options.folder === "string"
-      ? { folder: (await resolveFolder(api, options.folder)).id }
+      ? { folder: (yield* resolveFolder(api, options.folder)).id }
       : {}),
   };
   const fetchPage = (input: CardListInput) => {
@@ -142,14 +144,14 @@ export const writeCards = async <T extends ClientOptions>(
     }
     return mode === "search" ? api.cards.search(input) : api.cards.list(input);
   };
-  const page = await collectPages(
+  const page = yield* collectPages(
     api.cards.pages(query, fetchPage),
     options.all === true
   );
   const stoppedEarly =
     options.all === true && page.pageInfo.nextCursor !== null;
   if (options.json) {
-    write(
+    yield* print(
       listingJson(
         page,
         options.sort === "shuffle"
@@ -159,83 +161,89 @@ export const writeCards = async <T extends ClientOptions>(
       options
     );
   } else if (page.items.length > 0) {
-    write(formatCardTable(page.items), options);
+    yield* print(formatCardTable(page.items), options);
   } else if (!page.similarity || page.similarity === "ok") {
     // A similar-cards listing that isn't ready says why below instead.
-    writeList([], emptyListingMessage(mode, options), options);
+    yield* printList([], emptyListingMessage(mode, options), options);
   }
   if (stoppedEarly && !options.json) {
-    process.stderr.write(
+    yield* stderr(
       `Stopped at ${MAX_ALL_CARDS.toLocaleString("en-US")} cards; the listing goes on.\n`
     );
   }
-  writeNextPage(page.pageInfo.nextCursor, options);
+  yield* writeNextPage(page.pageInfo.nextCursor, options);
   if (!options.json && page.similarity && page.similarity !== "ok") {
-    process.stderr.write(
+    yield* stderr(
       page.similarity === "pending"
         ? "Still learning about this card. Try again in a moment.\n"
         : "That card is in Trash or was not found.\n"
     );
   }
   if (!options.json && meaningSearchSkipped(page, options)) {
-    process.stderr.write("mode: keyword\n");
+    yield* stderr("mode: keyword\n");
   }
   if (!options.json && relevanceUnscored(page, options)) {
-    process.stderr.write("relevance: unranked\n");
+    yield* stderr("relevance: unranked\n");
   }
-};
+});
 
 /** While a listing goes on: the option that continues it, on stderr. */
-export const writeNextPage = (
-  cursor: string | null,
-  options: GlobalOptions
-) => {
-  if (!options.json && cursor !== null) {
-    process.stderr.write(`Next page: --next ${cursor}\n`);
-  }
-};
+export const writeNextPage = (cursor: string | null, options: GlobalOptions) =>
+  !options.json && cursor !== null
+    ? stderr(`Next page: --next ${cursor}\n`)
+    : Effect.void;
 
-export const favoriteCard = async (
+/** One card as a change answers it: JSON, or its line. */
+const printCard = (card: Card, options: GlobalOptions) =>
+  print(options.json ? card : formatCardLines([card]), options);
+
+export const favoriteCard = Effect.fn("favoriteCard")(function* (
   id: string,
   favorite: boolean,
   options: GlobalOptions
-) => {
-  const card = await client(options).cards.setFavorite(id, favorite);
-  write(options.json ? card : formatCardLines([card]), options);
-};
+) {
+  const api = yield* TeakClient;
+  yield* printCard(yield* api.cards.setFavorite(id, favorite), options);
+});
 
-export const pinCard = async (
+export const pinCard = Effect.fn("pinCard")(function* (
   id: string,
   pinned: boolean,
   options: GlobalOptions
-) => {
-  const card = await client(options).cards.setPinned(id, pinned);
-  write(options.json ? card : formatCardLines([card]), options);
-};
+) {
+  const api = yield* TeakClient;
+  yield* printCard(yield* api.cards.setPinned(id, pinned), options);
+});
 
-export const reorderPins = async (ids: string[], options: GlobalOptions) => {
-  const cards = await client(options).cards.reorderPinned(ids);
-  write(options.json ? cards : formatCardLines(cards), options);
-};
+export const reorderPins = Effect.fn("reorderPins")(function* (
+  ids: string[],
+  options: GlobalOptions
+) {
+  const cards = yield* (yield* TeakClient).cards.reorderPinned(ids);
+  yield* print(options.json ? cards : formatCardLines(cards), options);
+});
 
-export const markCardDone = async (
+export const markCardDone = Effect.fn("markCardDone")(function* (
   id: string,
   done: boolean,
   options: GlobalOptions
-) => {
-  const card = await client(options).cards.setDone(id, done);
-  write(options.json ? card : formatCardLines([card]), options);
-};
+) {
+  const api = yield* TeakClient;
+  yield* printCard(yield* api.cards.setDone(id, done), options);
+});
 
-export const savePdf = async (id: string, options: GlobalOptions) => {
-  const saved = await client(options).cards.savePdf(id);
+export const savePdf = Effect.fn("savePdf")(function* (
+  id: string,
+  options: GlobalOptions
+) {
+  const saved = yield* (yield* TeakClient).cards.savePdf(id);
   const line = saved.created
     ? `Saved the PDF as ${saved.cardId}`
     : `Already saved as ${saved.cardId}`;
-  write(options.json ? saved : line, options);
-};
+  yield* print(options.json ? saved : line, options);
+});
 
-export const createCard = async (
+export const createCard = Effect.fn("createCard")(function* (
   content: string | undefined,
   options: ClientOptions & {
     file?: string;
@@ -246,11 +254,11 @@ export const createCard = async (
     type?: string;
     url?: string;
   }
-) => {
-  const result = await addCard(content, options);
-  write(options.json ? result : formatCreated(result), options);
-  writeTip(`Open it with: teak open ${result.cardId}`, options);
-};
+) {
+  const result = yield* addCard(content, options);
+  yield* print(options.json ? result : formatCreated(result), options);
+  yield* printTip(`Open it with: teak open ${result.cardId}`, options);
+});
 
 export const bulkItems = (input: unknown): unknown[] | null => {
   if (Array.isArray(input)) {
@@ -281,24 +289,28 @@ export const formatBulkResult = (value: unknown, position: number) => {
   return `[${index}] ${typeof item.code === "string" ? `${item.code}: ` : ""}${message}`;
 };
 
-export const listTags = async (options: GlobalOptions) => {
-  const result = await client(options).tags.list();
+export const listTags = Effect.fn("listTags")(function* (
+  options: GlobalOptions
+) {
+  const result = yield* (yield* TeakClient).tags.list();
   if (options.json) {
-    write(result, options);
-    return;
+    return yield* print(result, options);
   }
-  writeList(formatTagRows(result.items), "No tags yet.", options);
-};
+  yield* printList(formatTagRows(result.items), "No tags yet.", options);
+});
 
-export const showCard = async (id: string, options: GlobalOptions) => {
-  const card = await client(options).cards.get(id);
-  write(options.json ? card : formatDetail(card), options);
-};
+export const showCard = Effect.fn("showCard")(function* (
+  id: string,
+  options: GlobalOptions
+) {
+  const card = yield* (yield* TeakClient).cards.get(id);
+  yield* print(options.json ? card : formatDetail(card), options);
+});
 
-const readContentOption = async (value: string | undefined) =>
-  value === "-" ? await readStdin() : value;
+const readContentOption = (value: string | undefined) =>
+  value === "-" ? readStdin : Effect.succeed(value);
 
-export const updateCard = async (
+export const updateCard = Effect.fn("updateCard")(function* (
   id: string,
   options: GlobalOptions & {
     addColor?: string[];
@@ -309,20 +321,23 @@ export const updateCard = async (
     title?: string;
     url?: string;
   }
-) => {
-  const card = await client(options).cards.update(id, {
+) {
+  const content = yield* readContentOption(options.content);
+  const card = yield* (yield* TeakClient).cards.update(id, {
     addColors: options.addColor?.length ? options.addColor : undefined,
     removeColors: options.removeColor?.length ? options.removeColor : undefined,
-    content: await readContentOption(options.content),
+    content,
     metadataTitle: options.title,
     notes: options.notes,
     tags: parseTags(options.tags),
     url: options.url,
   });
-  write(options.json ? card : formatCardLines([card]), options);
-};
+  yield* printCard(card, options);
+});
 
-export const showAuthStatus = async (options: GlobalOptions) => {
+export const showAuthStatus = Effect.fn("showAuthStatus")(function* (
+  options: GlobalOptions
+) {
   let source = "none";
   if (options.apiKey || process.env.TEAK_API_KEY) {
     source = "api-key";
@@ -330,28 +345,28 @@ export const showAuthStatus = async (options: GlobalOptions) => {
     source = process.platform === "darwin" ? "keychain" : "file";
   }
   if (source === "none") {
-    throw new TeakApiError("AUTH_REQUIRED");
+    return yield* Effect.fail(new TeakApiError("AUTH_REQUIRED"));
   }
-  await authStatus(options, source);
-};
+  yield* authStatus(options, source);
+});
 
-export const listChanges = async (
+export const listChanges = Effect.fn("listChanges")(function* (
   options: GlobalOptions & {
     cursor?: string;
     limit?: number;
     next?: string;
     since: number;
   }
-) => {
-  const result = await client(options).cards.changes({
+) {
+  const result = yield* (yield* TeakClient).cards.changes({
     cursor: cursorOption(options),
     limit: options.limit,
     since: options.since,
   });
   if (options.json) {
-    write(result, options);
+    yield* print(result, options);
   } else {
-    writeList(
+    yield* printList(
       [
         ...(result.items.length ? [formatCardTable(result.items)] : []),
         ...result.deletedIds.map((id) => `deleted ${id}`),
@@ -360,39 +375,44 @@ export const listChanges = async (
       options
     );
   }
-  writeNextPage(result.pageInfo.nextCursor, options);
-};
+  yield* writeNextPage(result.pageInfo.nextCursor, options);
+});
 
 const BULK_OPERATIONS: readonly string[] = BULK_CARD_OPERATIONS;
 
-const readBulkInput = async (file: string | undefined) => {
-  if (!file || file === "-") {
-    return await readStdin();
-  }
-  try {
-    return readFileSync(file, "utf8");
-  } catch {
-    throw new InvalidArgumentError(`no file at ${file}`);
-  }
-};
+const readBulkInput = (file: string | undefined) =>
+  !file || file === "-"
+    ? readStdin
+    : Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        return yield* fs
+          .readFileString(file)
+          .pipe(
+            Effect.mapError(
+              () => new InvalidArgumentError(`no file at ${file}`)
+            )
+          );
+      });
 
-export const runBulk = async (
+export const runBulk = Effect.fn("runBulk")(function* (
   operation: string,
   options: GlobalOptions & { dryRun?: boolean; file?: string }
-) => {
+) {
+  const refuse = (message: string) =>
+    Effect.fail(new InvalidArgumentError(message));
   if (!BULK_OPERATIONS.includes(operation)) {
-    throw new InvalidArgumentError(
+    return yield* refuse(
       `operation must be one of: ${BULK_OPERATIONS.join(", ")}`
     );
   }
-  const items = bulkItems(readJson<unknown>(await readBulkInput(options.file)));
+  const items = bulkItems(
+    readJson<unknown>(yield* readBulkInput(options.file))
+  );
   if (!items) {
-    throw new InvalidArgumentError(
-      'bulk input must be a JSON array or {"items": [...]}'
-    );
+    return yield* refuse('bulk input must be a JSON array or {"items": [...]}');
   }
   if (items.length === 0 || items.length > PUBLIC_API_MAX_BULK_ITEMS) {
-    throw new InvalidArgumentError(
+    return yield* refuse(
       `bulk input must have 1 to ${PUBLIC_API_MAX_BULK_ITEMS} items`
     );
   }
@@ -403,17 +423,17 @@ export const runBulk = async (
     });
     const noun = items.length === 1 ? "item" : "items";
     if (options.json) {
-      write(
+      yield* print(
         { dryRun: true, items: items.length, operation, problems },
         options
       );
     } else if (problems.length === 0) {
-      write(
+      yield* print(
         `Would run ${operation} on ${items.length} ${noun}; each has the fields it needs. Nothing changed.`,
         options
       );
     } else {
-      process.stderr.write(
+      yield* stderr(
         `${[
           ...problems.map(
             (problem) =>
@@ -424,21 +444,20 @@ export const runBulk = async (
       );
     }
     if (problems.length > 0) {
-      process.exitCode = EXIT.usage;
+      yield* setExitCode(EXIT.usage);
     }
     return;
   }
-  const result = await client(options).cards.bulk(
+  const result = yield* (yield* TeakClient).cards.bulk(
     operation as BulkCardsOperation,
     items,
     { idempotencyKey: `teak-cli-${randomUUID()}` }
   );
   if (result.summary.failed > 0) {
-    process.exitCode = EXIT.api;
+    yield* setExitCode(EXIT.api);
   }
   if (options.json) {
-    write(result, options);
-    return;
+    return yield* print(result, options);
   }
   const lines = result.results.map((item, index) => ({
     failed: (item as { status?: unknown } | null)?.status !== "success",
@@ -446,9 +465,9 @@ export const runBulk = async (
   }));
   const done = lines.filter((item) => !item.failed);
   if (done.length > 0) {
-    write(done.map((item) => item.line).join("\n"), options);
+    yield* print(done.map((item) => item.line).join("\n"), options);
   }
-  process.stderr.write(
+  yield* stderr(
     `${[
       ...lines.filter((item) => item.failed).map((item) => item.line),
       `${result.summary.succeeded} of ${result.summary.total} items done${result.summary.failed > 0 ? `; ${result.summary.failed} failed` : ""}.`,
@@ -461,4 +480,4 @@ export const runBulk = async (
       .filter(Boolean)
       .join("\n")}\n`
   );
-};
+});

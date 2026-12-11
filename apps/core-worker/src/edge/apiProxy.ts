@@ -4,6 +4,7 @@ import { WELL_KNOWN_PATHS } from "@teak/shared/publicApiContract";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import type { EdgeHandoff } from "../backend/auth/edgeHandoff";
 import { claimsSessionIssuer } from "../backend/workos/workosApi";
+import { uuidUnsafe } from "../services/crypto";
 import type { EdgeAuthorize, EdgeRateLimitOutcome } from "./edgeRateLimit";
 
 /**
@@ -89,7 +90,7 @@ const errorResponse = (status: number, code: string, error: string) =>
         ...PUBLIC_API_CORS_HEADERS,
         "Cache-Control": "no-store",
         "Content-Type": "application/json; charset=utf-8",
-        "X-Request-Id": crypto.randomUUID(),
+        "X-Request-Id": uuidUnsafe(),
       },
     })
   );
@@ -259,7 +260,7 @@ export const handleApiProxyRequest = async (
     const cached = await cache.match(cacheKey);
     if (cached) {
       const hit = withSecurityHeaders(cached);
-      hit.headers.set("X-Request-Id", crypto.randomUUID());
+      hit.headers.set("X-Request-Id", uuidUnsafe());
       return hit;
     }
   }

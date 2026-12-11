@@ -1,4 +1,3 @@
-import { sha256Hex } from "@teak/shared/files/hash";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import {
   archivedRawSummary,
@@ -9,6 +8,7 @@ import {
 import { fromWireJson, toWireJson, type Value } from "@teak/shared/wireValue";
 import { Cause, Data, Effect } from "effect";
 import { errorMessage } from "../../errors";
+import { sha256Hex } from "../../services/crypto";
 import {
   call,
   causeOf,
@@ -58,7 +58,7 @@ const readArchivedRaw = Effect.fn(function* (
       new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes),
     catch: (cause) => new StepCallFailed({ cause }),
   });
-  if ((yield* call(() => sha256Hex(json))) !== digest) {
+  if ((yield* sha256Hex(json)) !== digest) {
     return yield* new RawMetadataUnreadable({
       message: "raw_metadata_hash_mismatch",
     });
@@ -111,7 +111,7 @@ export const archiveRawMetadata = <T extends ArchivablePart>(
     return Effect.succeed(part);
   }
   return Effect.gen(function* () {
-    const digest = yield* call(() => sha256Hex(json));
+    const digest = yield* sha256Hex(json);
     const key = rawMetadataKey(
       owner.keyPrefix,
       { _id: job.cardId, userId: owner.userId },

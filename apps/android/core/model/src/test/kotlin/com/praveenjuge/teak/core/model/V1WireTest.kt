@@ -9,7 +9,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -84,6 +86,53 @@ class V1WireTest {
     @Test
     fun `an operation fills its path one segment per parameter`() {
         assertEquals("/v1/cards/a%2Fb%20c/favorite", V1Wire.Operations.setCardFavorite.path(mapOf("cardId" to "a/b c")))
+    }
+
+    @Test
+    fun `every query sample writes the query items the API reads`() {
+        var checked = 0
+        for ((id, entry) in samples) {
+            val rows = entry.jsonObject["queries"] as? JsonArray ?: continue
+            val serializer = V1Wire.queries[id] ?: fail("no V1Wire.queries[$id]")
+            for ((index, row) in rows.withIndex()) {
+                val query = json.decodeFromJsonElement(serializer, row.jsonObject.getValue("sent"))
+                val expected = row.jsonObject.getValue("items").jsonArray.map { pair ->
+                    pair.jsonArray[0].jsonPrimitive.content to pair.jsonArray[1].jsonPrimitive.content
+                }
+                assertEquals(expected, query.items, "$id queries[$index]")
+                checked++
+            }
+        }
+        assertTrue(checked > 30, "checked $checked query samples")
+    }
+
+    @Test
+    fun `a query number is written as JavaScript writes it`() {
+        assertEquals("1700000000000", V1Wire.queryNumber(1.7e12))
+        assertEquals("1.5", V1Wire.queryNumber(1.5))
+        assertEquals("0.00001", V1Wire.queryNumber(1e-5))
+        assertEquals("-3", V1Wire.queryNumber(-3.0))
+    }
+
+    @Test
+    fun `a request carries its path parameters, query and body`() {
+        val read = V1Wire.Requests.getCard("abc", V1Wire.GetCardQuery(includeTrashed = true))
+        assertEquals(V1Wire.Operations.getCard, read.operation)
+        assertEquals(mapOf("cardId" to "abc"), read.parameters)
+        assertEquals(listOf("includeTrashed" to "true"), read.query)
+        val write = V1Wire.Requests.setCardFavorite("abc", V1Wire.FavoriteRequest(isFavorited = true))
+        assertEquals(emptyList(), write.query)
+        assertEquals(true, write.body?.isFavorited)
+        val list = V1Wire.Requests.listCards(V1Wire.ListCardsQuery(type = listOf(V1Wire.CardType.Link, V1Wire.CardType.Image), limit = 20))
+        assertEquals(listOf("limit" to "20", "type" to "link", "type" to "image"), list.query)
+    }
+
+    @Test
+    fun `a refusal's code reads as an ErrorCode, and a new one as Unknown`() {
+        val known = json.decodeFromString(V1Wire.ApiError.serializer(), """{"code":"PIN_LIMIT_REACHED","error":"Too many pins"}""")
+        assertEquals(V1Wire.ErrorCode.PinLimitReached, known.code)
+        val unknown = json.decodeFromString(V1Wire.ApiError.serializer(), """{"code":"SOMETHING_NEW","error":"x","retryAt":null}""")
+        assertEquals(V1Wire.ErrorCode.Unknown, unknown.code)
     }
 
     @Suppress("UNCHECKED_CAST")

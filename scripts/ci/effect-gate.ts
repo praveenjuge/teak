@@ -7,7 +7,8 @@
  *   bun scripts/ci/effect-gate.ts --update   lower the baseline to today's counts
  *   bun scripts/ci/effect-gate.ts --files apps/web   list the files behind a workspace's counts
  *
- * What counts, in non-test TypeScript a workspace ships or runs:
+ * What counts, in non-test TypeScript a workspace ships or runs (and the
+ * frontmatter of Astro components):
  * - async: functions declared `async`
  * - newPromise: `new Promise(...)`
  * - promiseApi: `Promise.all/allSettled/race/any/resolve/reject/withResolvers(...)`
@@ -88,7 +89,8 @@ const SKIPPED = [
 
 /** Whether a tracked file is source the gate counts, not a test or declaration. */
 export const counted = (path: string): boolean =>
-  /\.[cm]?tsx?$/.test(path) && !SKIPPED.some((pattern) => pattern.test(path));
+  /\.([cm]?tsx?|astro)$/.test(path) &&
+  !SKIPPED.some((pattern) => pattern.test(path));
 
 export const zero = (): Counts => ({
   async: 0,
@@ -114,9 +116,22 @@ const isGlobalFetch = (callee: ts.Expression): boolean =>
 
 export const ALLOW = "biome-ignore lint/plugin/no-promise-code";
 
+/**
+ * An Astro component's frontmatter, the TypeScript between its `---` fences,
+ * with the template blanked so line numbers stay put.
+ */
+export const astroFrontmatter = (source: string): string => {
+  const lines = source.split("\n");
+  const end = lines[0]?.trim() === "---" ? lines.indexOf("---", 1) : -1;
+  return lines
+    .map((line, index) => (index > 0 && index < end ? line : ""))
+    .join("\n");
+};
+
 /** The Promise-style code in one file's source. */
-export const countSource = (path: string, source: string): Counts => {
+export const countSource = (path: string, text: string): Counts => {
   const counts = zero();
+  const source = path.endsWith(".astro") ? astroFrontmatter(text) : text;
   const lines = source.split("\n");
   // Biome's suppression comment covers the code on the next line.
   const allowed = new Set(
@@ -201,7 +216,7 @@ const trackedFiles = Effect.fnUntraced(function* (root: string) {
   const lines = yield* spawner.lines(
     ChildProcess.make(
       "git",
-      ["ls-files", "--", "*.ts", "*.tsx", "*.mts", "*.cts"],
+      ["ls-files", "--", "*.ts", "*.tsx", "*.mts", "*.cts", "*.astro"],
       {
         cwd: root,
       }

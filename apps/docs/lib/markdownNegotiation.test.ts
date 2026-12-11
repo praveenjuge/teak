@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { Effect, Option } from "effect";
 import {
   markdownPathFor,
   negotiateMarkdown,
-  type SiteAssets,
+  SiteAssets,
+  siteAssetsFrom,
   wantsMarkdown,
   withVaryAccept,
 } from "./markdownNegotiation";
@@ -10,12 +12,26 @@ import { SITE_HEADERS } from "./siteHeaders";
 
 const MARKDOWN_CT = "text/markdown; charset=utf-8";
 
+/** The Worker's ASSETS binding, as the tests fake it. */
+interface AssetsBinding {
+  fetch: (input: Request) => Promise<Response>;
+}
+
+/** negotiateMarkdown against a fake binding; null for no answer. */
+const negotiate = (request: Request, assets: AssetsBinding) =>
+  Effect.runPromise(
+    negotiateMarkdown(request).pipe(
+      Effect.map(Option.getOrNull),
+      Effect.provideService(SiteAssets, siteAssetsFrom(assets))
+    )
+  );
+
 function assetsWith(
   routes: Record<string, { body: string; contentType: string }>
-): SiteAssets {
+): AssetsBinding {
   return {
     fetch: (input) => {
-      const url = input instanceof URL ? input : new URL(input.url);
+      const url = new URL(input.url);
       const route = routes[url.pathname];
       if (!route) {
         return Promise.resolve(new Response("not found", { status: 404 }));
@@ -85,10 +101,7 @@ describe("negotiateMarkdown", () => {
     const assets = assetsWith({
       "/index.md": { body: "# Teak\n", contentType: MARKDOWN_CT },
     });
-    const result = await negotiateMarkdown(
-      request("/", "text/markdown"),
-      assets
-    );
+    const result = await negotiate(request("/", "text/markdown"), assets);
     expect(result?.status).toBe(200);
     expect(result?.headers.get("Content-Type")).toBe(MARKDOWN_CT);
     expect(result?.headers.get("Vary")).toContain("Accept");
@@ -97,7 +110,7 @@ describe("negotiateMarkdown", () => {
 
   test("answers a Markdown 404 when nothing exists at the path", async () => {
     const assets = assetsWith({});
-    const result = await negotiateMarkdown(
+    const result = await negotiate(
       request("/no-such-page", "text/markdown"),
       assets
     );
@@ -119,7 +132,7 @@ describe("negotiateMarkdown", () => {
     const assets = assetsWith({
       "/pricing": { body: "<html></html>", contentType: "text/html" },
     });
-    const result = await negotiateMarkdown(
+    const result = await negotiate(
       request("/pricing", "text/markdown"),
       assets
     );
@@ -135,10 +148,7 @@ describe("negotiateMarkdown", () => {
       "text/markdown, text/html;q=0.9",
       "text/markdown, */*;q=0.1",
     ]) {
-      const result = await negotiateMarkdown(
-        request("/pricing", accept),
-        assets
-      );
+      const result = await negotiate(request("/pricing", accept), assets);
       expect(result?.status).toBe(200);
       expect(result?.headers.get("Content-Type")).toBe("text/html");
       expect(result?.headers.get("Vary")).toContain("Accept");
@@ -155,10 +165,7 @@ describe("negotiateMarkdown", () => {
       "text/markdown, */*;q=0.1, text/html;q=0",
       "text/markdown, */*;q=0.1, text/*;q=0",
     ]) {
-      const result = await negotiateMarkdown(
-        request("/pricing", accept),
-        assets
-      );
+      const result = await negotiate(request("/pricing", accept), assets);
       expect(result?.status).toBe(406);
     }
   });
@@ -168,20 +175,15 @@ describe("negotiateMarkdown", () => {
       "/docs.md": { body: "<html></html>", contentType: "text/html" },
       "/docs": { body: "<html></html>", contentType: "text/html" },
     });
-    const result = await negotiateMarkdown(
-      request("/docs", "text/markdown"),
-      assets
-    );
+    const result = await negotiate(request("/docs", "text/markdown"), assets);
     expect(result?.status).toBe(406);
   });
 
   test("forwards the client's headers when it fetches the twin", async () => {
     const seen: Headers[] = [];
-    const assets: SiteAssets = {
+    const assets: AssetsBinding = {
       fetch: (input) => {
-        if (input instanceof Request) {
-          seen.push(input.headers);
-        }
+        seen.push(input.headers);
         return Promise.resolve(
           new Response(null, {
             status: 304,
@@ -193,7 +195,7 @@ describe("negotiateMarkdown", () => {
     const conditional = new Request("https://teakvault.com/docs", {
       headers: { Accept: "text/markdown", "If-None-Match": '"abc"' },
     });
-    const result = await negotiateMarkdown(conditional, assets);
+    const result = await negotiate(conditional, assets);
     expect(seen[0]?.get("If-None-Match")).toBe('"abc"');
     expect(result?.status).toBe(304);
     expect(result?.headers.get("Vary")).toContain("Accept");
@@ -203,7 +205,7 @@ describe("negotiateMarkdown", () => {
     const assets = assetsWith({
       "/llms.txt": { body: "# Teak", contentType: "text/plain" },
     });
-    const result = await negotiateMarkdown(
+    const result = await negotiate(
       request("/llms.txt", "text/markdown, text/plain, */*"),
       assets
     );
@@ -211,7 +213,7 @@ describe("negotiateMarkdown", () => {
   });
 
   test("keeps the path out of the Markdown miss body", async () => {
-    const result = await negotiateMarkdown(
+    const result = await negotiate(
       request("/x![a](evil)", "text/markdown"),
       assetsWith({})
     );
@@ -224,16 +226,15 @@ describe("negotiateMarkdown", () => {
       method: "HEAD",
       headers: { Accept: "text/markdown" },
     });
-    const result = await negotiateMarkdown(head, assets);
+    const result = await negotiate(head, assets);
     expect(result?.status).toBe(404);
     expect(await result?.text()).toBe("");
   });
 
   test("keeps a redirect instead of answering 406", async () => {
-    const assets: SiteAssets = {
+    const assets: AssetsBinding = {
       fetch: (input) => {
-        const path = new URL(input instanceof URL ? input.href : input.url)
-          .pathname;
+        const path = new URL(input.url).pathname;
         return Promise.resolve(
           path === "/old"
             ? new Response(null, { status: 301, headers: { Location: "/new" } })
@@ -241,10 +242,7 @@ describe("negotiateMarkdown", () => {
         );
       },
     };
-    const result = await negotiateMarkdown(
-      request("/old", "text/markdown"),
-      assets
-    );
+    const result = await negotiate(request("/old", "text/markdown"), assets);
     expect(result?.status).toBe(301);
   });
 });
@@ -287,5 +285,64 @@ describe("worker fetch", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toBe("text/plain");
     expect(response.headers.get("Vary")).toBeNull();
+  });
+
+  test("answers a Markdown twin through the HttpEffect, headers and all", async () => {
+    const { default: worker } = await import("../worker");
+    const assets = assetsWith({
+      "/docs.md": { body: "# Docs\n", contentType: MARKDOWN_CT },
+    });
+    const response = await worker.fetch(request("/docs", "text/markdown"), {
+      ASSETS: assets,
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe(MARKDOWN_CT);
+    expect(response.headers.get("Vary")).toBe("Accept");
+    expect(await response.text()).toBe("# Docs\n");
+  });
+
+  test("keeps a 304, a HEAD miss and a redirect as the assets answer them", async () => {
+    const { default: worker } = await import("../worker");
+    const notModified = await worker.fetch(
+      new Request("https://teakvault.com/docs", {
+        headers: { Accept: "text/markdown", "If-None-Match": '"abc"' },
+      }),
+      {
+        ASSETS: {
+          fetch: () =>
+            Promise.resolve(
+              new Response(null, {
+                status: 304,
+                headers: { "Content-Type": MARKDOWN_CT, ETag: '"abc"' },
+              })
+            ),
+        },
+      }
+    );
+    expect(notModified.status).toBe(304);
+    expect(notModified.headers.get("ETag")).toBe('"abc"');
+    expect(await notModified.text()).toBe("");
+
+    const head = await worker.fetch(
+      new Request("https://teakvault.com/nope", {
+        method: "HEAD",
+        headers: { Accept: "text/markdown" },
+      }),
+      { ASSETS: assetsWith({}) }
+    );
+    expect(head.status).toBe(404);
+    expect(head.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(await head.text()).toBe("");
+
+    const redirect = await worker.fetch(request("/old", "text/html"), {
+      ASSETS: {
+        fetch: () =>
+          Promise.resolve(
+            new Response(null, { status: 301, headers: { Location: "/new" } })
+          ),
+      },
+    });
+    expect(redirect.status).toBe(301);
+    expect(redirect.headers.get("Location")).toBe("/new");
   });
 });

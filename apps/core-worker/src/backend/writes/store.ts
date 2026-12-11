@@ -1,4 +1,5 @@
 import type { Fragment } from "effect/sql/Statement";
+import { randomBytes, runCryptoSync } from "../../services/crypto";
 import {
   decodeRow,
   encodeDocument,
@@ -38,8 +39,7 @@ const ID_LENGTH = 32;
  * every client and stored reference keeps treating IDs as opaque text.
  */
 export const newDocumentId = (): string => {
-  const bytes = new Uint8Array(ID_LENGTH);
-  crypto.getRandomValues(bytes);
+  const bytes = runCryptoSync(randomBytes(ID_LENGTH));
   let id = "";
   for (const byte of bytes) {
     id += ID_ALPHABET[byte % ID_ALPHABET.length];

@@ -257,6 +257,362 @@ object V1Wire {
         )
     }
 
+    /** An operation's query parameters, which write themselves as query items. */
+    interface Query {
+        /** One pair per value, in the order the API declares them; a list is one pair per entry. */
+        val items: List<Pair<String, String>>
+    }
+
+    /** Each operation's query struct, by `operationId`. */
+    val queries: Map<String, KSerializer<out Query>> = mapOf(
+        "listCards" to V1Wire.ListCardsQuery.serializer(),
+        "listCardChanges" to V1Wire.ListCardChangesQuery.serializer(),
+        "findDuplicateCard" to V1Wire.FindDuplicateCardQuery.serializer(),
+        "getCard" to V1Wire.GetCardQuery.serializer(),
+        "deleteCard" to V1Wire.DeleteCardQuery.serializer(),
+        "getCardContent" to V1Wire.GetCardContentQuery.serializer(),
+        "listSessions" to V1Wire.ListSessionsQuery.serializer(),
+        "listConnections" to V1Wire.ListConnectionsQuery.serializer(),
+        "listTopSites" to V1Wire.ListTopSitesQuery.serializer(),
+        "getHiddenCards" to V1Wire.GetHiddenCardsQuery.serializer(),
+        "listLibraryCards" to V1Wire.ListLibraryCardsQuery.serializer(),
+        "listCardLinkSuggestions" to V1Wire.ListCardLinkSuggestionsQuery.serializer(),
+        "listCardLinkTargets" to V1Wire.ListCardLinkTargetsQuery.serializer(),
+        "previewFolderRule" to V1Wire.PreviewFolderRuleQuery.serializer(),
+    )
+
+    /** One `/v1` request: the operation, the values for its path parameters, its query and its body. */
+    class Request<Body, Answer>(
+        val operation: Operation<Body, Answer>,
+        /** Each path parameter's value, by name. */
+        val parameters: Map<String, String>,
+        /** One pair per value, in the order the API declares them. */
+        val query: List<Pair<String, String>>,
+        val body: Body?,
+    )
+
+    /**
+     * Each operation as a function of its path parameters, its query and its body, so a call can't leave one out or misspell one.
+     */
+    object Requests {
+        fun disconnectOAuthConsent(): Request<Unit, Unit> =
+            Request(Operations.disconnectOAuthConsent, emptyMap(), emptyList(), null)
+
+        fun getMe(): Request<Unit, V1Wire.GetMeAnswer> =
+            Request(Operations.getMe, emptyMap(), emptyList(), null)
+
+        fun getHealth(): Request<Unit, V1Wire.HealthResponse> =
+            Request(Operations.getHealth, emptyMap(), emptyList(), null)
+
+        fun getApiDiscovery(): Request<Unit, V1Wire.DiscoveryResponse> =
+            Request(Operations.getApiDiscovery, emptyMap(), emptyList(), null)
+
+        fun listCards(query: V1Wire.ListCardsQuery = V1Wire.ListCardsQuery()): Request<Unit, V1Wire.CardsPageResponse> =
+            Request(Operations.listCards, emptyMap(), query.items, null)
+
+        fun createCard(body: V1Wire.CreateCardRequest): Request<V1Wire.CreateCardRequest, V1Wire.CreateCardResponse> =
+            Request(Operations.createCard, emptyMap(), emptyList(), body)
+
+        fun createUpload(body: V1Wire.CreateUploadRequest): Request<V1Wire.CreateUploadRequest, V1Wire.CreateUploadResponse> =
+            Request(Operations.createUpload, emptyMap(), emptyList(), body)
+
+        fun createPageSnapshotUpload(body: V1Wire.CreatePageSnapshotUploadRequest): Request<V1Wire.CreatePageSnapshotUploadRequest, V1Wire.CreateUploadResponse> =
+            Request(Operations.createPageSnapshotUpload, emptyMap(), emptyList(), body)
+
+        fun bulkCards(body: V1Wire.BulkCardsRequest): Request<V1Wire.BulkCardsRequest, V1Wire.BulkCardsResponse> =
+            Request(Operations.bulkCards, emptyMap(), emptyList(), body)
+
+        fun listCardChanges(query: V1Wire.ListCardChangesQuery): Request<Unit, V1Wire.CardChangesResponse> =
+            Request(Operations.listCardChanges, emptyMap(), query.items, null)
+
+        fun reorderPinnedCards(body: V1Wire.PinOrderRequest): Request<V1Wire.PinOrderRequest, V1Wire.PinnedCardsResponse> =
+            Request(Operations.reorderPinnedCards, emptyMap(), emptyList(), body)
+
+        fun findDuplicateCard(query: V1Wire.FindDuplicateCardQuery): Request<Unit, V1Wire.FindDuplicateCardAnswer> =
+            Request(Operations.findDuplicateCard, emptyMap(), query.items, null)
+
+        fun getCard(cardId: String, query: V1Wire.GetCardQuery = V1Wire.GetCardQuery()): Request<Unit, V1Wire.Card> =
+            Request(Operations.getCard, mapOf("cardId" to cardId), query.items, null)
+
+        fun updateCard(cardId: String, body: V1Wire.UpdateCardRequest): Request<V1Wire.UpdateCardRequest, V1Wire.Card> =
+            Request(Operations.updateCard, mapOf("cardId" to cardId), emptyList(), body)
+
+        fun deleteCard(cardId: String, query: V1Wire.DeleteCardQuery = V1Wire.DeleteCardQuery()): Request<Unit, Unit> =
+            Request(Operations.deleteCard, mapOf("cardId" to cardId), query.items, null)
+
+        fun restoreCard(cardId: String): Request<Unit, Unit> =
+            Request(Operations.restoreCard, mapOf("cardId" to cardId), emptyList(), null)
+
+        fun getCardContent(cardId: String, query: V1Wire.GetCardContentQuery = V1Wire.GetCardContentQuery()): Request<Unit, V1Wire.GetCardContentAnswer> =
+            Request(Operations.getCardContent, mapOf("cardId" to cardId), query.items, null)
+
+        fun refreshCard(cardId: String): Request<Unit, V1Wire.RefreshCardAnswer> =
+            Request(Operations.refreshCard, mapOf("cardId" to cardId), emptyList(), null)
+
+        fun createThumbnailUpload(cardId: String, body: V1Wire.CreateThumbnailUploadBody): Request<V1Wire.CreateThumbnailUploadBody, V1Wire.CreateUploadResponse> =
+            Request(Operations.createThumbnailUpload, mapOf("cardId" to cardId), emptyList(), body)
+
+        fun setCardThumbnail(cardId: String, body: V1Wire.SetCardThumbnailBody): Request<V1Wire.SetCardThumbnailBody, V1Wire.ThumbnailChanged> =
+            Request(Operations.setCardThumbnail, mapOf("cardId" to cardId), emptyList(), body)
+
+        fun resetCardThumbnail(cardId: String): Request<Unit, V1Wire.ThumbnailChanged> =
+            Request(Operations.resetCardThumbnail, mapOf("cardId" to cardId), emptyList(), null)
+
+        fun markCardDone(cardId: String): Request<Unit, V1Wire.Card> =
+            Request(Operations.markCardDone, mapOf("cardId" to cardId), emptyList(), null)
+
+        fun unmarkCardDone(cardId: String): Request<Unit, V1Wire.Card> =
+            Request(Operations.unmarkCardDone, mapOf("cardId" to cardId), emptyList(), null)
+
+        fun saveCardPdf(cardId: String): Request<Unit, V1Wire.SavedPdf> =
+            Request(Operations.saveCardPdf, mapOf("cardId" to cardId), emptyList(), null)
+
+        fun setCardFavorite(cardId: String, body: V1Wire.FavoriteRequest): Request<V1Wire.FavoriteRequest, V1Wire.Card> =
+            Request(Operations.setCardFavorite, mapOf("cardId" to cardId), emptyList(), body)
+
+        fun setCardPinned(cardId: String, body: V1Wire.PinRequest): Request<V1Wire.PinRequest, V1Wire.Card> =
+            Request(Operations.setCardPinned, mapOf("cardId" to cardId), emptyList(), body)
+
+        fun listTags(): Request<Unit, V1Wire.TagsResponse> =
+            Request(Operations.listTags, emptyMap(), emptyList(), null)
+
+        fun renameTag(body: V1Wire.RenameTagBody): Request<V1Wire.RenameTagBody, V1Wire.TagOperationStarted> =
+            Request(Operations.renameTag, emptyMap(), emptyList(), body)
+
+        fun mergeTags(body: V1Wire.MergeTagsBody): Request<V1Wire.MergeTagsBody, V1Wire.TagOperationStarted> =
+            Request(Operations.mergeTags, emptyMap(), emptyList(), body)
+
+        fun deleteTag(body: V1Wire.DeleteTagBody): Request<V1Wire.DeleteTagBody, V1Wire.TagOperationStarted> =
+            Request(Operations.deleteTag, emptyMap(), emptyList(), body)
+
+        fun getTagOperation(operationId: String): Request<Unit, V1Wire.TagOperation> =
+            Request(Operations.getTagOperation, mapOf("operationId" to operationId), emptyList(), null)
+
+        fun listFolders(): Request<Unit, V1Wire.ListFoldersAnswer> =
+            Request(Operations.listFolders, emptyMap(), emptyList(), null)
+
+        fun createFolder(body: V1Wire.FolderCreateRequest): Request<V1Wire.FolderCreateRequest, V1Wire.Folder> =
+            Request(Operations.createFolder, emptyMap(), emptyList(), body)
+
+        fun getFolder(folderId: String): Request<Unit, V1Wire.Folder> =
+            Request(Operations.getFolder, mapOf("folderId" to folderId), emptyList(), null)
+
+        fun updateFolder(folderId: String, body: V1Wire.FolderUpdateRequest): Request<V1Wire.FolderUpdateRequest, V1Wire.Folder> =
+            Request(Operations.updateFolder, mapOf("folderId" to folderId), emptyList(), body)
+
+        fun deleteFolder(folderId: String): Request<Unit, Unit> =
+            Request(Operations.deleteFolder, mapOf("folderId" to folderId), emptyList(), null)
+
+        fun addCardsToFolder(folderId: String, body: V1Wire.FolderCardsRequest): Request<V1Wire.FolderCardsRequest, V1Wire.FolderCardsResult> =
+            Request(Operations.addCardsToFolder, mapOf("folderId" to folderId), emptyList(), body)
+
+        fun removeCardsFromFolder(folderId: String, body: V1Wire.FolderCardsRequest): Request<V1Wire.FolderCardsRequest, V1Wire.FolderCardsResult> =
+            Request(Operations.removeCardsFromFolder, mapOf("folderId" to folderId), emptyList(), body)
+
+        fun getFolderRuleRun(folderId: String, runId: String): Request<Unit, V1Wire.FolderRuleRun> =
+            Request(Operations.getFolderRuleRun, mapOf("folderId" to folderId, "runId" to runId), emptyList(), null)
+
+        fun undoFolderRuleRun(folderId: String, runId: String): Request<Unit, V1Wire.FolderRuleRun> =
+            Request(Operations.undoFolderRuleRun, mapOf("folderId" to folderId, "runId" to runId), emptyList(), null)
+
+        fun listHighlights(cardId: String): Request<Unit, V1Wire.ListHighlightsAnswer> =
+            Request(Operations.listHighlights, mapOf("cardId" to cardId), emptyList(), null)
+
+        fun createHighlight(cardId: String, body: V1Wire.HighlightCreateRequest): Request<V1Wire.HighlightCreateRequest, V1Wire.HighlightCreated> =
+            Request(Operations.createHighlight, mapOf("cardId" to cardId), emptyList(), body)
+
+        fun updateHighlight(highlightId: String, body: V1Wire.HighlightUpdateRequest): Request<V1Wire.HighlightUpdateRequest, V1Wire.Highlight> =
+            Request(Operations.updateHighlight, mapOf("highlightId" to highlightId), emptyList(), body)
+
+        fun deleteHighlight(highlightId: String): Request<Unit, Unit> =
+            Request(Operations.deleteHighlight, mapOf("highlightId" to highlightId), emptyList(), null)
+
+        fun startExport(): Request<Unit, V1Wire.StartExportAnswer> =
+            Request(Operations.startExport, emptyMap(), emptyList(), null)
+
+        fun getLatestExport(): Request<Unit, V1Wire.GetLatestExportAnswer> =
+            Request(Operations.getLatestExport, emptyMap(), emptyList(), null)
+
+        fun getAuthConfig(): Request<Unit, V1Wire.GetAuthConfigAnswer> =
+            Request(Operations.getAuthConfig, emptyMap(), emptyList(), null)
+
+        fun bootstrapAccount(body: V1Wire.BootstrapAccountBody): Request<V1Wire.BootstrapAccountBody, V1Wire.BootstrapAccountAnswer> =
+            Request(Operations.bootstrapAccount, emptyMap(), emptyList(), body)
+
+        fun updateMe(body: V1Wire.UpdateMeBody): Request<V1Wire.UpdateMeBody, V1Wire.UpdateMeAnswer> =
+            Request(Operations.updateMe, emptyMap(), emptyList(), body)
+
+        fun deleteMe(): Request<Unit, Unit> =
+            Request(Operations.deleteMe, emptyMap(), emptyList(), null)
+
+        fun listApiKeys(): Request<Unit, V1Wire.ListApiKeysAnswer> =
+            Request(Operations.listApiKeys, emptyMap(), emptyList(), null)
+
+        fun createApiKey(body: V1Wire.CreateApiKeyBody): Request<V1Wire.CreateApiKeyBody, V1Wire.CreateApiKeyAnswer> =
+            Request(Operations.createApiKey, emptyMap(), emptyList(), body)
+
+        fun revokeAllApiKeys(): Request<Unit, V1Wire.RevokeAllApiKeysAnswer> =
+            Request(Operations.revokeAllApiKeys, emptyMap(), emptyList(), null)
+
+        fun rotateApiKey(keyId: String): Request<Unit, V1Wire.RotateApiKeyAnswer> =
+            Request(Operations.rotateApiKey, mapOf("keyId" to keyId), emptyList(), null)
+
+        fun revokeApiKey(keyId: String): Request<Unit, Unit> =
+            Request(Operations.revokeApiKey, mapOf("keyId" to keyId), emptyList(), null)
+
+        fun listSessions(query: V1Wire.ListSessionsQuery = V1Wire.ListSessionsQuery()): Request<Unit, V1Wire.ListSessionsAnswer> =
+            Request(Operations.listSessions, emptyMap(), query.items, null)
+
+        fun revokeOtherSessions(): Request<Unit, V1Wire.RevokeOtherSessionsAnswer> =
+            Request(Operations.revokeOtherSessions, emptyMap(), emptyList(), null)
+
+        fun revokeSession(sessionId: String): Request<Unit, Unit> =
+            Request(Operations.revokeSession, mapOf("sessionId" to sessionId), emptyList(), null)
+
+        fun listConnections(query: V1Wire.ListConnectionsQuery = V1Wire.ListConnectionsQuery()): Request<Unit, V1Wire.ListConnectionsAnswer> =
+            Request(Operations.listConnections, emptyMap(), query.items, null)
+
+        fun disconnectConnection(consentId: String): Request<Unit, Unit> =
+            Request(Operations.disconnectConnection, mapOf("consentId" to consentId), emptyList(), null)
+
+        fun getBilling(): Request<Unit, V1Wire.GetBillingAnswer> =
+            Request(Operations.getBilling, emptyMap(), emptyList(), null)
+
+        fun createCheckout(body: V1Wire.CreateCheckoutBody): Request<V1Wire.CreateCheckoutBody, V1Wire.CreateCheckoutAnswer> =
+            Request(Operations.createCheckout, emptyMap(), emptyList(), body)
+
+        fun createBillingPortal(): Request<Unit, V1Wire.CreateBillingPortalAnswer> =
+            Request(Operations.createBillingPortal, emptyMap(), emptyList(), null)
+
+        fun getEmailSaving(): Request<Unit, V1Wire.GetEmailSavingAnswer> =
+            Request(Operations.getEmailSaving, emptyMap(), emptyList(), null)
+
+        fun setEmailSaving(body: V1Wire.SetEmailSavingBody): Request<V1Wire.SetEmailSavingBody, V1Wire.SetEmailSavingAnswer> =
+            Request(Operations.setEmailSaving, emptyMap(), emptyList(), body)
+
+        fun getVaultSetup(): Request<Unit, V1Wire.GetVaultSetupAnswer> =
+            Request(Operations.getVaultSetup, emptyMap(), emptyList(), null)
+
+        fun recordCardOpened(cardId: String): Request<Unit, Unit> =
+            Request(Operations.recordCardOpened, mapOf("cardId" to cardId), emptyList(), null)
+
+        fun getTrashCount(): Request<Unit, V1Wire.GetTrashCountAnswer> =
+            Request(Operations.getTrashCount, emptyMap(), emptyList(), null)
+
+        fun emptyTrash(): Request<Unit, V1Wire.EmptyTrashAnswer> =
+            Request(Operations.emptyTrash, emptyMap(), emptyList(), null)
+
+        fun listTopSites(query: V1Wire.ListTopSitesQuery = V1Wire.ListTopSitesQuery()): Request<Unit, V1Wire.ListTopSitesAnswer> =
+            Request(Operations.listTopSites, emptyMap(), query.items, null)
+
+        fun getHiddenCards(query: V1Wire.GetHiddenCardsQuery = V1Wire.GetHiddenCardsQuery()): Request<Unit, V1Wire.GetHiddenCardsAnswer> =
+            Request(Operations.getHiddenCards, emptyMap(), query.items, null)
+
+        fun listLibraryCards(query: V1Wire.ListLibraryCardsQuery = V1Wire.ListLibraryCardsQuery()): Request<Unit, V1Wire.CardsPageResponse> =
+            Request(Operations.listLibraryCards, emptyMap(), query.items, null)
+
+        fun requestLibraryMeaning(body: V1Wire.RequestLibraryMeaningBody): Request<V1Wire.RequestLibraryMeaningBody, V1Wire.RequestLibraryMeaningAnswer> =
+            Request(Operations.requestLibraryMeaning, emptyMap(), emptyList(), body)
+
+        fun requestLibraryRelevance(body: V1Wire.RequestLibraryRelevanceBody): Request<V1Wire.RequestLibraryRelevanceBody, V1Wire.RequestLibraryRelevanceAnswer> =
+            Request(Operations.requestLibraryRelevance, emptyMap(), emptyList(), body)
+
+        fun listCardLinkSuggestions(query: V1Wire.ListCardLinkSuggestionsQuery = V1Wire.ListCardLinkSuggestionsQuery()): Request<Unit, V1Wire.ListCardLinkSuggestionsAnswer> =
+            Request(Operations.listCardLinkSuggestions, emptyMap(), query.items, null)
+
+        fun listCardLinkTargets(query: V1Wire.ListCardLinkTargetsQuery = V1Wire.ListCardLinkTargetsQuery()): Request<Unit, V1Wire.ListCardLinkTargetsAnswer> =
+            Request(Operations.listCardLinkTargets, emptyMap(), query.items, null)
+
+        fun getCardFileUrl(cardId: String): Request<Unit, V1Wire.GetCardFileUrlAnswer> =
+            Request(Operations.getCardFileUrl, mapOf("cardId" to cardId), emptyList(), null)
+
+        fun refreshCardMediaUrl(cardId: String, body: V1Wire.RefreshCardMediaUrlBody): Request<V1Wire.RefreshCardMediaUrlBody, V1Wire.RefreshCardMediaUrlAnswer> =
+            Request(Operations.refreshCardMediaUrl, mapOf("cardId" to cardId), emptyList(), body)
+
+        fun getCardSimilarSummary(cardId: String): Request<Unit, V1Wire.GetCardSimilarSummaryAnswer> =
+            Request(Operations.getCardSimilarSummary, mapOf("cardId" to cardId), emptyList(), null)
+
+        fun listCardBacklinks(cardId: String): Request<Unit, V1Wire.ListCardBacklinksAnswer> =
+            Request(Operations.listCardBacklinks, mapOf("cardId" to cardId), emptyList(), null)
+
+        fun undoCardThumbnail(cardId: String, body: V1Wire.UndoCardThumbnailBody): Request<V1Wire.UndoCardThumbnailBody, V1Wire.UndoCardThumbnailAnswer> =
+            Request(Operations.undoCardThumbnail, mapOf("cardId" to cardId), emptyList(), body)
+
+        fun getCardLinkCheck(cardId: String): Request<Unit, V1Wire.GetCardLinkCheckAnswer> =
+            Request(Operations.getCardLinkCheck, mapOf("cardId" to cardId), emptyList(), null)
+
+        fun checkCardLink(cardId: String): Request<Unit, V1Wire.CheckCardLinkAnswer> =
+            Request(Operations.checkCardLink, mapOf("cardId" to cardId), emptyList(), null)
+
+        fun startLinkPaste(body: V1Wire.StartLinkPasteBody): Request<V1Wire.StartLinkPasteBody, V1Wire.StartLinkPasteAnswer> =
+            Request(Operations.startLinkPaste, emptyMap(), emptyList(), body)
+
+        fun getLinkPaste(pasteId: String): Request<Unit, V1Wire.GetLinkPasteAnswer> =
+            Request(Operations.getLinkPaste, mapOf("pasteId" to pasteId), emptyList(), null)
+
+        fun prepareMultipartUpload(body: V1Wire.PrepareMultipartUploadBody): Request<V1Wire.PrepareMultipartUploadBody, V1Wire.PrepareMultipartUploadAnswer> =
+            Request(Operations.prepareMultipartUpload, emptyMap(), emptyList(), body)
+
+        fun recordMultipartPart(sessionId: String, body: V1Wire.RecordMultipartPartBody): Request<V1Wire.RecordMultipartPartBody, Unit> =
+            Request(Operations.recordMultipartPart, mapOf("sessionId" to sessionId), emptyList(), body)
+
+        fun completeMultipartUpload(sessionId: String): Request<Unit, V1Wire.CompleteMultipartUploadAnswer> =
+            Request(Operations.completeMultipartUpload, mapOf("sessionId" to sessionId), emptyList(), null)
+
+        fun getLatestImport(): Request<Unit, V1Wire.GetLatestImportAnswer> =
+            Request(Operations.getLatestImport, emptyMap(), emptyList(), null)
+
+        fun createImport(body: V1Wire.CreateImportBody): Request<V1Wire.CreateImportBody, V1Wire.CreateImportAnswer> =
+            Request(Operations.createImport, emptyMap(), emptyList(), body)
+
+        fun resumeImport(body: V1Wire.ResumeImportBody): Request<V1Wire.ResumeImportBody, V1Wire.ResumeImportAnswer> =
+            Request(Operations.resumeImport, emptyMap(), emptyList(), body)
+
+        fun recordImportPart(importId: String, body: V1Wire.RecordImportPartBody): Request<V1Wire.RecordImportPartBody, Unit> =
+            Request(Operations.recordImportPart, mapOf("importId" to importId), emptyList(), body)
+
+        fun completeImport(importId: String): Request<Unit, Unit> =
+            Request(Operations.completeImport, mapOf("importId" to importId), emptyList(), null)
+
+        fun cancelImport(importId: String): Request<Unit, V1Wire.CancelImportAnswer> =
+            Request(Operations.cancelImport, mapOf("importId" to importId), emptyList(), null)
+
+        fun getImportReportUrl(importId: String): Request<Unit, V1Wire.GetImportReportUrlAnswer> =
+            Request(Operations.getImportReportUrl, mapOf("importId" to importId), emptyList(), null)
+
+        fun listImportFailures(importId: String): Request<Unit, V1Wire.ListImportFailuresAnswer> =
+            Request(Operations.listImportFailures, mapOf("importId" to importId), emptyList(), null)
+
+        fun cancelExport(exportId: String): Request<Unit, V1Wire.CancelExportAnswer> =
+            Request(Operations.cancelExport, mapOf("exportId" to exportId), emptyList(), null)
+
+        fun getExportDownloadUrl(exportId: String): Request<Unit, V1Wire.GetExportDownloadUrlAnswer> =
+            Request(Operations.getExportDownloadUrl, mapOf("exportId" to exportId), emptyList(), null)
+
+        fun previewFolderRule(query: V1Wire.PreviewFolderRuleQuery = V1Wire.PreviewFolderRuleQuery()): Request<Unit, V1Wire.PreviewFolderRuleAnswer> =
+            Request(Operations.previewFolderRule, emptyMap(), query.items, null)
+
+        fun restoreFolder(folderId: String): Request<Unit, V1Wire.Folder> =
+            Request(Operations.restoreFolder, mapOf("folderId" to folderId), emptyList(), null)
+
+        fun setCardFolders(cardId: String, body: V1Wire.SetCardFoldersBody): Request<V1Wire.SetCardFoldersBody, V1Wire.SetCardFoldersAnswer> =
+            Request(Operations.setCardFolders, mapOf("cardId" to cardId), emptyList(), body)
+
+        fun getTagSummary(): Request<Unit, V1Wire.GetTagSummaryAnswer> =
+            Request(Operations.getTagSummary, emptyMap(), emptyList(), null)
+
+        fun requestTagSummary(): Request<Unit, Unit> =
+            Request(Operations.requestTagSummary, emptyMap(), emptyList(), null)
+
+        fun getLatestTagOperation(): Request<Unit, V1Wire.LatestTagOperation> =
+            Request(Operations.getLatestTagOperation, emptyMap(), emptyList(), null)
+    }
+
+    /** A number as JavaScript's `String(number)` writes it, as the API reads it. */
+    fun queryNumber(value: Double): String =
+        if (value % 1.0 == 0.0 && kotlin.math.abs(value) < 1e15) value.toLong().toString()
+        else java.math.BigDecimal(value.toString()).stripTrailingZeros().toPlainString()
+
     /** A body field that can be cleared: [Clear] sends `null`, and a field left null isn't sent. */
     @Serializable(with = ClearableSerializer::class)
     sealed interface Clearable<out T> {
@@ -305,6 +661,13 @@ object V1Wire {
     }
 
     @Serializable
+    data class ApiError(
+        val code: V1Wire.ErrorCode,
+        val error: String,
+        val retryAt: Double? = null,
+    )
+
+    @Serializable
     data class Archive(
         val kind: V1Wire.ArchiveKind,
         val bytes: Double,
@@ -320,6 +683,11 @@ object V1Wire {
         ;
 
         object Serializer : V1Wire.EnumSerializer<ArchiveKind>("V1Wire.ArchiveKind", ArchiveKind.entries, ArchiveKind.Unknown, ArchiveKind::value)
+
+        companion object {
+            /** The entry for a JSON string, or [Unknown]. */
+            fun of(value: String): ArchiveKind = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+        }
     }
 
     @Serializable
@@ -359,6 +727,11 @@ object V1Wire {
             ;
 
             object Serializer : V1Wire.EnumSerializer<Status>("V1Wire.BootstrapAccountAnswer.Status", Status.entries, Status.Unknown, Status::value)
+
+            companion object {
+                /** The entry for a JSON string, or [Unknown]. */
+                fun of(value: String): Status = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+            }
         }
     }
 
@@ -377,6 +750,11 @@ object V1Wire {
             ;
 
             object Serializer : V1Wire.EnumSerializer<Platform>("V1Wire.BootstrapAccountBody.Platform", Platform.entries, Platform.Unknown, Platform::value)
+
+            companion object {
+                /** The entry for a JSON string, or [Unknown]. */
+                fun of(value: String): Platform = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+            }
         }
     }
 
@@ -399,6 +777,11 @@ object V1Wire {
         ;
 
         object Serializer : V1Wire.EnumSerializer<BulkCardOperation>("V1Wire.BulkCardOperation", BulkCardOperation.entries, BulkCardOperation.Unknown, BulkCardOperation::value)
+
+        companion object {
+            /** The entry for a JSON string, or [Unknown]. */
+            fun of(value: String): BulkCardOperation = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+        }
     }
 
     /**
@@ -667,6 +1050,27 @@ object V1Wire {
         val pageInfo: V1Wire.CardPageInfo,
     )
 
+    /**
+     * document: text extracted from the card's file (PDF, Word, PowerPoint, text or code). transcript: the speech in its audio or video. content: a text or quote card's written text. article: a link's article from its saved copy, as Markdown whose images are signed URLs valid for 7 days; the default for a link that has one.
+     */
+    @Serializable(with = V1Wire.CardContentKind.Serializer::class)
+    enum class CardContentKind(val value: String) {
+        Document("document"),
+        Transcript("transcript"),
+        Content("content"),
+        Article("article"),
+        /** A value this version of the app doesn't know yet. */
+        Unknown(""),
+        ;
+
+        object Serializer : V1Wire.EnumSerializer<CardContentKind>("V1Wire.CardContentKind", CardContentKind.entries, CardContentKind.Unknown, CardContentKind::value)
+
+        companion object {
+            /** The entry for a JSON string, or [Unknown]. */
+            fun of(value: String): CardContentKind = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+        }
+    }
+
     @Serializable
     data class CardLinkRef(
         val id: String,
@@ -894,6 +1298,11 @@ object V1Wire {
                 ;
 
                 object Serializer : V1Wire.EnumSerializer<Field>("V1Wire.CardListItem.HighlightMatch.Field", Field.entries, Field.Unknown, Field::value)
+
+                companion object {
+                    /** The entry for a JSON string, or [Unknown]. */
+                    fun of(value: String): Field = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+                }
             }
         }
     }
@@ -906,6 +1315,31 @@ object V1Wire {
          */
         val nextCursor: String? = null,
     )
+
+    /**
+     * Order by the date each card was last saved (`savedAt`): `newest` (default) or `oldest`. Saving a link that's already in Teak moves its card to the top of `newest`; an imported card keeps its original date. Or `shuffle`: a stable random order picked by `shuffleSeed`. A search, tag or folder shuffles its matches (a search its best 400, a tag or folder its newest 2,000). Or `relevance` (Best match), with `q`: the search's top 64 results by how well they match its words, then the rest in search order. Without `q` it is `newest`. The response's `relevanceRanked` says whether the top results were scored; the first page decides, and every later page keeps its order. Or `title` (A–Z by the title Teak shows the card under, ignoring case and accents), `site` (websites A–Z, cards without a site last), `updated` (last edited first) or `opened` (last opened in a Teak app first, never-opened cards last); ties go newest first. These four order a listing's or search's first 5,000 matches.
+     */
+    @Serializable(with = V1Wire.CardSort.Serializer::class)
+    enum class CardSort(val value: String) {
+        Newest("newest"),
+        Oldest("oldest"),
+        Relevance("relevance"),
+        Shuffle("shuffle"),
+        Title("title"),
+        Site("site"),
+        Updated("updated"),
+        Opened("opened"),
+        /** A value this version of the app doesn't know yet. */
+        Unknown(""),
+        ;
+
+        object Serializer : V1Wire.EnumSerializer<CardSort>("V1Wire.CardSort", CardSort.entries, CardSort.Unknown, CardSort::value)
+
+        companion object {
+            /** The entry for a JSON string, or [Unknown]. */
+            fun of(value: String): CardSort = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+        }
+    }
 
     @Serializable(with = V1Wire.CardType.Serializer::class)
     enum class CardType(val value: String) {
@@ -922,6 +1356,11 @@ object V1Wire {
         ;
 
         object Serializer : V1Wire.EnumSerializer<CardType>("V1Wire.CardType", CardType.entries, CardType.Unknown, CardType::value)
+
+        companion object {
+            /** The entry for a JSON string, or [Unknown]. */
+            fun of(value: String): CardType = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+        }
     }
 
     @Serializable
@@ -977,6 +1416,11 @@ object V1Wire {
             ;
 
             object Serializer : V1Wire.EnumSerializer<Outcome>("V1Wire.CheckCardLinkAnswer.Outcome", Outcome.entries, Outcome.Unknown, Outcome::value)
+
+            companion object {
+                /** The entry for a JSON string, or [Unknown]. */
+                fun of(value: String): Outcome = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+            }
         }
 
         @Serializable(with = V1Wire.CheckCardLinkAnswer.Target.Serializer::class)
@@ -989,6 +1433,11 @@ object V1Wire {
             ;
 
             object Serializer : V1Wire.EnumSerializer<Target>("V1Wire.CheckCardLinkAnswer.Target", Target.entries, Target.Unknown, Target::value)
+
+            companion object {
+                /** The entry for a JSON string, or [Unknown]. */
+                fun of(value: String): Target = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+            }
         }
     }
 
@@ -1081,6 +1530,11 @@ object V1Wire {
             ;
 
             object Serializer : V1Wire.EnumSerializer<TrashedDuplicate>("V1Wire.CreateCardRequest.TrashedDuplicate", TrashedDuplicate.entries, TrashedDuplicate.Unknown, TrashedDuplicate::value)
+
+            companion object {
+                /** The entry for a JSON string, or [Unknown]. */
+                fun of(value: String): TrashedDuplicate = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+            }
         }
     }
 
@@ -1118,6 +1572,11 @@ object V1Wire {
             ;
 
             object Serializer : V1Wire.EnumSerializer<Status>("V1Wire.CreateCardResponse.Status", Status.entries, Status.Unknown, Status::value)
+
+            companion object {
+                /** The entry for a JSON string, or [Unknown]. */
+                fun of(value: String): Status = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+            }
         }
     }
 
@@ -1178,6 +1637,19 @@ object V1Wire {
     )
 
     @Serializable
+    data class DeleteCardQuery(
+        /**
+         * Permanently remove a card that is already in Trash, and its files, when true; otherwise move the card to Trash.
+         */
+        val permanent: Boolean? = null,
+    ) : V1Wire.Query {
+        override val items: List<Pair<String, String>>
+            get() = buildList {
+                permanent?.let { add("permanent" to it.toString()) }
+            }
+    }
+
+    @Serializable
     data class DeleteTagBody(
         val tag: String,
     )
@@ -1205,6 +1677,57 @@ object V1Wire {
          */
         val more: Boolean,
     )
+
+    /**
+     * Why the API refused a request. A client keeps a code it doesn't know rather than fail, so new codes can be added.
+     */
+    @Serializable(with = V1Wire.ErrorCode.Serializer::class)
+    enum class ErrorCode(val value: String) {
+        AccountUnavailable("ACCOUNT_UNAVAILABLE"),
+        BadRequest("BAD_REQUEST"),
+        CardLimitReached("CARD_LIMIT_REACHED"),
+        Conflict("CONFLICT"),
+        ContentTooLarge("CONTENT_TOO_LARGE"),
+        FileTooLarge("FILE_TOO_LARGE"),
+        FolderLimit("FOLDER_LIMIT"),
+        Forbidden("FORBIDDEN"),
+        HighlightLimit("HIGHLIGHT_LIMIT"),
+        InProgress("IN_PROGRESS"),
+        InternalError("INTERNAL_ERROR"),
+        InvalidApiKey("INVALID_API_KEY"),
+        InvalidInput("INVALID_INPUT"),
+        InvalidStorageKey("INVALID_STORAGE_KEY"),
+        InvalidUtf8("INVALID_UTF8"),
+        LimitReached("LIMIT_REACHED"),
+        MethodNotAllowed("METHOD_NOT_ALLOWED"),
+        NotFound("NOT_FOUND"),
+        NoArticle("NO_ARTICLE"),
+        NoContent("NO_CONTENT"),
+        NotInTrash("NOT_IN_TRASH"),
+        PageSnapshotTooLarge("PAGE_SNAPSHOT_TOO_LARGE"),
+        PinLimitReached("PIN_LIMIT_REACHED"),
+        QuoteNotFound("QUOTE_NOT_FOUND"),
+        TagExists("TAG_EXISTS"),
+        TagOperationRunning("TAG_OPERATION_RUNNING"),
+        RateLimited("RATE_LIMITED"),
+        RuleLimit("RULE_LIMIT"),
+        ServiceUnavailable("SERVICE_UNAVAILABLE"),
+        SessionRequired("SESSION_REQUIRED"),
+        SmartFolder("SMART_FOLDER"),
+        TypeMismatch("TYPE_MISMATCH"),
+        Unauthorized("UNAUTHORIZED"),
+        UnsupportedType("UNSUPPORTED_TYPE"),
+        /** A value this version of the app doesn't know yet. */
+        Unknown(""),
+        ;
+
+        object Serializer : V1Wire.EnumSerializer<ErrorCode>("V1Wire.ErrorCode", ErrorCode.entries, ErrorCode.Unknown, ErrorCode::value)
+
+        companion object {
+            /** The entry for a JSON string, or [Unknown]. */
+            fun of(value: String): ErrorCode = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+        }
+    }
 
     @Serializable
     data class ExportJob(
@@ -1235,6 +1758,11 @@ object V1Wire {
             ;
 
             object Serializer : V1Wire.EnumSerializer<Stage>("V1Wire.ExportJob.Stage", Stage.entries, Stage.Unknown, Stage::value)
+
+            companion object {
+                /** The entry for a JSON string, or [Unknown]. */
+                fun of(value: String): Stage = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+            }
         }
 
         @Serializable(with = V1Wire.ExportJob.Status.Serializer::class)
@@ -1250,6 +1778,11 @@ object V1Wire {
             ;
 
             object Serializer : V1Wire.EnumSerializer<Status>("V1Wire.ExportJob.Status", Status.entries, Status.Unknown, Status::value)
+
+            companion object {
+                /** The entry for a JSON string, or [Unknown]. */
+                fun of(value: String): Status = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+            }
         }
     }
 
@@ -1262,6 +1795,16 @@ object V1Wire {
     data class FindDuplicateCardAnswer(
         val cardId: String? = null,
     )
+
+    @Serializable
+    data class FindDuplicateCardQuery(
+        val url: String,
+    ) : V1Wire.Query {
+        override val items: List<Pair<String, String>>
+            get() = buildList {
+                add("url" to url)
+            }
+    }
 
     @Serializable
     data class Folder(
@@ -1326,6 +1869,11 @@ object V1Wire {
         ;
 
         object Serializer : V1Wire.EnumSerializer<FolderColor>("V1Wire.FolderColor", FolderColor.entries, FolderColor.Unknown, FolderColor::value)
+
+        companion object {
+            /** The entry for a JSON string, or [Unknown]. */
+            fun of(value: String): FolderColor = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+        }
     }
 
     @Serializable
@@ -1366,6 +1914,11 @@ object V1Wire {
         ;
 
         object Serializer : V1Wire.EnumSerializer<FolderKind>("V1Wire.FolderKind", FolderKind.entries, FolderKind.Unknown, FolderKind::value)
+
+        companion object {
+            /** The entry for a JSON string, or [Unknown]. */
+            fun of(value: String): FolderKind = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+        }
     }
 
     /**
@@ -1395,6 +1948,11 @@ object V1Wire {
             ;
 
             object Serializer : V1Wire.EnumSerializer<Status>("V1Wire.FolderRuleRun.Status", Status.entries, Status.Unknown, Status::value)
+
+            companion object {
+                /** The entry for a JSON string, or [Unknown]. */
+                fun of(value: String): Status = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+            }
         }
     }
 
@@ -1473,29 +2031,26 @@ object V1Wire {
         /**
          * document: text extracted from the card's file (PDF, Word, PowerPoint, text or code). transcript: the speech in its audio or video. content: a text or quote card's written text. article: a link's article from its saved copy, as Markdown whose images are signed URLs valid for 7 days; the default for a link that has one.
          */
-        val kind: V1Wire.GetCardContentAnswer.Kind,
+        val kind: V1Wire.CardContentKind,
         val text: String,
         val charCount: Double,
         /**
          * True when text is not the document's whole text. Teak keeps the first 500 pages of a PDF and at most 524,288 characters; when the stored text can't be read, its first 32 KiB is returned and text is shorter than charCount
          */
         val truncated: Boolean,
-    ) {
-        /**
-         * document: text extracted from the card's file (PDF, Word, PowerPoint, text or code). transcript: the speech in its audio or video. content: a text or quote card's written text. article: a link's article from its saved copy, as Markdown whose images are signed URLs valid for 7 days; the default for a link that has one.
-         */
-        @Serializable(with = V1Wire.GetCardContentAnswer.Kind.Serializer::class)
-        enum class Kind(val value: String) {
-            Document("document"),
-            Transcript("transcript"),
-            Content("content"),
-            Article("article"),
-            /** A value this version of the app doesn't know yet. */
-            Unknown(""),
-            ;
+    )
 
-            object Serializer : V1Wire.EnumSerializer<Kind>("V1Wire.GetCardContentAnswer.Kind", Kind.entries, Kind.Unknown, Kind::value)
-        }
+    @Serializable
+    data class GetCardContentQuery(
+        /**
+         * Which text to return when a card has more than one. Without it the response is a link's article, then a document's text, then a transcript, then a note's content.
+         */
+        val kind: V1Wire.CardContentKind? = null,
+    ) : V1Wire.Query {
+        override val items: List<Pair<String, String>>
+            get() = buildList {
+                kind?.let { add("kind" to it.value) }
+            }
     }
 
     @Serializable
@@ -1512,6 +2067,19 @@ object V1Wire {
             val checkedAt: Double,
             val outcome: String,
         )
+    }
+
+    @Serializable
+    data class GetCardQuery(
+        /**
+         * Return the card even when it is in Trash (with `isDeleted: true`) when true; otherwise a card in Trash is 404.
+         */
+        val includeTrashed: Boolean? = null,
+    ) : V1Wire.Query {
+        override val items: List<Pair<String, String>>
+            get() = buildList {
+                includeTrashed?.let { add("includeTrashed" to it.toString()) }
+            }
     }
 
     @Serializable
@@ -1542,6 +2110,45 @@ object V1Wire {
          */
         val hidden: Boolean,
     )
+
+    @Serializable
+    data class GetHiddenCardsQuery(
+        /**
+         * all, favorites, archive or trash
+         */
+        val view: V1Wire.GetHiddenCardsQuery.View? = null,
+        /**
+         * A folder ID
+         */
+        val folder: String? = null,
+    ) : V1Wire.Query {
+        override val items: List<Pair<String, String>>
+            get() = buildList {
+                view?.let { add("view" to it.value) }
+                folder?.let { add("folder" to it) }
+            }
+
+        /**
+         * all, favorites, archive or trash
+         */
+        @Serializable(with = V1Wire.GetHiddenCardsQuery.View.Serializer::class)
+        enum class View(val value: String) {
+            All("all"),
+            Favorites("favorites"),
+            Archive("archive"),
+            Trash("trash"),
+            /** A value this version of the app doesn't know yet. */
+            Unknown(""),
+            ;
+
+            object Serializer : V1Wire.EnumSerializer<View>("V1Wire.GetHiddenCardsQuery.View", View.entries, View.Unknown, View::value)
+
+            companion object {
+                /** The entry for a JSON string, or [Unknown]. */
+                fun of(value: String): View = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+            }
+        }
+    }
 
     @Serializable
     data class GetImportReportUrlAnswer(
@@ -1603,6 +2210,11 @@ object V1Wire {
                 ;
 
                 object Serializer : V1Wire.EnumSerializer<Status>("V1Wire.GetLatestImportAnswer.Import.Status", Status.entries, Status.Unknown, Status::value)
+
+                companion object {
+                    /** The entry for a JSON string, or [Unknown]. */
+                    fun of(value: String): Status = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+                }
             }
         }
     }
@@ -1629,6 +2241,11 @@ object V1Wire {
             ;
 
             object Serializer : V1Wire.EnumSerializer<Status>("V1Wire.GetLinkPasteAnswer.Status", Status.entries, Status.Unknown, Status::value)
+
+            companion object {
+                /** The entry for a JSON string, or [Unknown]. */
+                fun of(value: String): Status = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+            }
         }
     }
 
@@ -1673,6 +2290,11 @@ object V1Wire {
                 ;
 
                 object Serializer : V1Wire.EnumSerializer<Plan>("V1Wire.GetMeAnswer.Data.Plan", Plan.entries, Plan.Unknown, Plan::value)
+
+                companion object {
+                    /** The entry for a JSON string, or [Unknown]. */
+                    fun of(value: String): Plan = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+                }
             }
         }
     }
@@ -1735,6 +2357,11 @@ object V1Wire {
             ;
 
             object Serializer : V1Wire.EnumSerializer<Status>("V1Wire.GetVaultSetupAnswer.Status", Status.entries, Status.Unknown, Status::value)
+
+            companion object {
+                /** The entry for a JSON string, or [Unknown]. */
+                fun of(value: String): Status = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+            }
         }
     }
 
@@ -1873,6 +2500,11 @@ object V1Wire {
         ;
 
         object Serializer : V1Wire.EnumSerializer<HighlightSource>("V1Wire.HighlightSource", HighlightSource.entries, HighlightSource.Unknown, HighlightSource::value)
+
+        companion object {
+            /** The entry for a JSON string, or [Unknown]. */
+            fun of(value: String): HighlightSource = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+        }
     }
 
     @Serializable
@@ -1915,6 +2547,11 @@ object V1Wire {
         ;
 
         object Serializer : V1Wire.EnumSerializer<ImportMode>("V1Wire.ImportMode", ImportMode.entries, ImportMode.Unknown, ImportMode::value)
+
+        companion object {
+            /** The entry for a JSON string, or [Unknown]. */
+            fun of(value: String): ImportMode = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+        }
     }
 
     @Serializable
@@ -1932,6 +2569,25 @@ object V1Wire {
     )
 
     /**
+     * Archived cards: left out (default) or only them
+     */
+    @Serializable(with = V1Wire.LibraryArchived.Serializer::class)
+    enum class LibraryArchived(val value: String) {
+        Exclude("exclude"),
+        Only("only"),
+        /** A value this version of the app doesn't know yet. */
+        Unknown(""),
+        ;
+
+        object Serializer : V1Wire.EnumSerializer<LibraryArchived>("V1Wire.LibraryArchived", LibraryArchived.entries, LibraryArchived.Unknown, LibraryArchived::value)
+
+        companion object {
+            /** The entry for a JSON string, or [Unknown]. */
+            fun of(value: String): LibraryArchived = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+        }
+    }
+
+    /**
      * `ok` when the results are ready for the next read of `listLibraryCards`; `skipped` when there was nothing to look up
      */
     @Serializable(with = V1Wire.LibraryRankOutcome.Serializer::class)
@@ -1947,6 +2603,11 @@ object V1Wire {
         ;
 
         object Serializer : V1Wire.EnumSerializer<LibraryRankOutcome>("V1Wire.LibraryRankOutcome", LibraryRankOutcome.entries, LibraryRankOutcome.Unknown, LibraryRankOutcome::value)
+
+        companion object {
+            /** The entry for a JSON string, or [Unknown]. */
+            fun of(value: String): LibraryRankOutcome = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+        }
     }
 
     @Serializable
@@ -1977,6 +2638,11 @@ object V1Wire {
         ;
 
         object Serializer : V1Wire.EnumSerializer<LinkPreviewMediaType>("V1Wire.LinkPreviewMediaType", LinkPreviewMediaType.entries, LinkPreviewMediaType.Unknown, LinkPreviewMediaType::value)
+
+        companion object {
+            /** The entry for a JSON string, or [Unknown]. */
+            fun of(value: String): LinkPreviewMediaType = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+        }
     }
 
     @Serializable
@@ -2013,6 +2679,11 @@ object V1Wire {
                 ;
 
                 object Serializer : V1Wire.EnumSerializer<Status>("V1Wire.ListApiKeysAnswer.Item.Status", Status.entries, Status.Unknown, Status::value)
+
+                companion object {
+                    /** The entry for a JSON string, or [Unknown]. */
+                    fun of(value: String): Status = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+                }
             }
         }
     }
@@ -2031,6 +2702,20 @@ object V1Wire {
     }
 
     @Serializable
+    data class ListCardChangesQuery(
+        val since: Double,
+        val cursor: String? = null,
+        val limit: Long? = null,
+    ) : V1Wire.Query {
+        override val items: List<Pair<String, String>>
+            get() = buildList {
+                add("since" to V1Wire.queryNumber(since))
+                cursor?.let { add("cursor" to it) }
+                limit?.let { add("limit" to it.toString()) }
+            }
+    }
+
+    @Serializable
     data class ListCardLinkSuggestionsAnswer(
         val items: List<V1Wire.ListCardLinkSuggestionsAnswer.Item>,
     ) {
@@ -2040,6 +2725,24 @@ object V1Wire {
             val title: String,
             val type: V1Wire.CardType,
         )
+    }
+
+    @Serializable
+    data class ListCardLinkSuggestionsQuery(
+        /**
+         * What they typed
+         */
+        val q: String? = null,
+        /**
+         * A card ID to leave out, such as the one being edited
+         */
+        val exclude: String? = null,
+    ) : V1Wire.Query {
+        override val items: List<Pair<String, String>>
+            get() = buildList {
+                q?.let { add("q" to it) }
+                exclude?.let { add("exclude" to it) }
+            }
     }
 
     @Serializable
@@ -2056,6 +2759,123 @@ object V1Wire {
     }
 
     @Serializable
+    data class ListCardLinkTargetsQuery(
+        /**
+         * A card ID; repeat for several
+         */
+        val id: List<String>? = null,
+    ) : V1Wire.Query {
+        override val items: List<Pair<String, String>>
+            get() = buildList {
+                id?.forEach { add("id" to it) }
+            }
+    }
+
+    @Serializable
+    data class ListCardsQuery(
+        /**
+         * Search text with optional qualifiers: tag:name or #name, type:link, is:fav, is:pinned (cards pinned to the top), is:archived, is:done (links marked done), is:todo (links to read, watch or buy that are not done yet), site:github.com, folder:"Reading list", like:<cardId> (the cards closest in meaning to that card), mood:"moody brutalist" (images by mood), price:<100 (also >, <=, >= and =; only links with a price match), text:"total due" (only the words Teak read in images, video thumbnails, link previews and scanned PDFs) and "quoted phrases". A - before a word, phrase or qualifier leaves those cards out (design -figma, -tag:old; not like: or mood:), uppercase OR matches either side (tag:fonts OR tag:type), and parentheses group: (site:github.com OR site:gitlab.com) -is:archived. Qualifiers combine with the other filters. A `-` binds tightest, then a space, then `OR`; lowercase `or` and a `-` inside a word (`to-do`) are plain text. Several `price:` bounds make a range. Cards tagged `secret` or `hidden` (`isHidden`) are left out of every list unless the search names one of those tags: `q=#secret`, `q=tag:hidden` or `tag=secret` (`-tag:hidden` never shows them, and `tag:hidden OR tag:x` shows them only through the `tag:hidden` side). The plain word `secret` does not show them.
+         */
+        val q: String? = null,
+        /**
+         * A card id: only the cards closest to it in meaning, of any type, never the card itself (the same as `like:<id>` in `q`). Other parameters narrow them and `sort` orders them. A malformed id returns `400 INVALID_INPUT`; a card in Trash or not found returns no items with `similarity: "unavailable"`.
+         */
+        val similarTo: String? = null,
+        val mode: V1Wire.SearchMode? = null,
+        val limit: Long? = null,
+        val cursor: String? = null,
+        /**
+         * Order by the date each card was last saved (`savedAt`): `newest` (default) or `oldest`. Saving a link that's already in Teak moves its card to the top of `newest`; an imported card keeps its original date. Or `shuffle`: a stable random order picked by `shuffleSeed`. A search, tag or folder shuffles its matches (a search its best 400, a tag or folder its newest 2,000). Or `relevance` (Best match), with `q`: the search's top 64 results by how well they match its words, then the rest in search order. Without `q` it is `newest`. The response's `relevanceRanked` says whether the top results were scored; the first page decides, and every later page keeps its order. Or `title` (A–Z by the title Teak shows the card under, ignoring case and accents), `site` (websites A–Z, cards without a site last), `updated` (last edited first) or `opened` (last opened in a Teak app first, never-opened cards last); ties go newest first. These four order a listing's or search's first 5,000 matches.
+         */
+        val sort: V1Wire.CardSort? = null,
+        val shuffleSeed: Long? = null,
+        /**
+         * Repeat to match any selected card type, for example type=image&type=link.
+         */
+        val type: List<V1Wire.CardType>? = null,
+        val tag: String? = null,
+        val favorited: Boolean? = null,
+        /**
+         * Only cards pinned to the top of the library, like `q=is:pinned`. Without a search, the pinned cards come back in their pinned order as one page.
+         */
+        val pinned: Boolean? = null,
+        /**
+         * List only cards in Trash when true.
+         */
+        val trashed: Boolean? = null,
+        /**
+         * Only cards in this folder; for a smart folder, the cards its search matches (combined with `q`). An unknown folder returns 404.
+         */
+        val folder: String? = null,
+        /**
+         * Archived cards to list: `exclude` (the default) leaves them out, `only` lists just them, `include` lists them with the rest. Trash lists every trashed card whatever this says.
+         */
+        val archived: V1Wire.ListCardsQuery.Archived? = null,
+        /**
+         * Repeat to match any selected value within this filter.
+         */
+        val style: List<String>? = null,
+        /**
+         * Repeat to match any selected value within this filter.
+         */
+        val hue: List<String>? = null,
+        /**
+         * Repeat to match any selected value within this filter.
+         */
+        val hex: List<String>? = null,
+        val createdAfter: Double? = null,
+        val createdBefore: Double? = null,
+        /**
+         * Comma-separated values: content, metadata, processing
+         */
+        val include: String? = null,
+    ) : V1Wire.Query {
+        override val items: List<Pair<String, String>>
+            get() = buildList {
+                q?.let { add("q" to it) }
+                similarTo?.let { add("similarTo" to it) }
+                mode?.let { add("mode" to it.value) }
+                limit?.let { add("limit" to it.toString()) }
+                cursor?.let { add("cursor" to it) }
+                sort?.let { add("sort" to it.value) }
+                shuffleSeed?.let { add("shuffleSeed" to it.toString()) }
+                type?.forEach { add("type" to it.value) }
+                tag?.let { add("tag" to it) }
+                favorited?.let { add("favorited" to it.toString()) }
+                pinned?.let { add("pinned" to it.toString()) }
+                trashed?.let { add("trashed" to it.toString()) }
+                folder?.let { add("folder" to it) }
+                archived?.let { add("archived" to it.value) }
+                style?.forEach { add("style" to it) }
+                hue?.forEach { add("hue" to it) }
+                hex?.forEach { add("hex" to it) }
+                createdAfter?.let { add("createdAfter" to V1Wire.queryNumber(it)) }
+                createdBefore?.let { add("createdBefore" to V1Wire.queryNumber(it)) }
+                include?.let { add("include" to it) }
+            }
+
+        /**
+         * Archived cards to list: `exclude` (the default) leaves them out, `only` lists just them, `include` lists them with the rest. Trash lists every trashed card whatever this says.
+         */
+        @Serializable(with = V1Wire.ListCardsQuery.Archived.Serializer::class)
+        enum class Archived(val value: String) {
+            Exclude("exclude"),
+            Only("only"),
+            Include("include"),
+            /** A value this version of the app doesn't know yet. */
+            Unknown(""),
+            ;
+
+            object Serializer : V1Wire.EnumSerializer<Archived>("V1Wire.ListCardsQuery.Archived", Archived.entries, Archived.Unknown, Archived::value)
+
+            companion object {
+                /** The entry for a JSON string, or [Unknown]. */
+                fun of(value: String): Archived = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+            }
+        }
+    }
+
+    @Serializable
     data class ListConnectionsAnswer(
         val items: List<V1Wire.ListConnectionsAnswer.Item>,
         val pageInfo: V1Wire.CardPageInfo,
@@ -2068,6 +2888,21 @@ object V1Wire {
             val connectedAt: Double,
             val lastUsedAt: Double,
         )
+    }
+
+    @Serializable
+    data class ListConnectionsQuery(
+        /**
+         * pageInfo.nextCursor from the previous page
+         */
+        val cursor: String? = null,
+        val limit: Long? = null,
+    ) : V1Wire.Query {
+        override val items: List<Pair<String, String>>
+            get() = buildList {
+                cursor?.let { add("cursor" to it) }
+                limit?.let { add("limit" to it.toString()) }
+            }
     }
 
     @Serializable
@@ -2090,6 +2925,102 @@ object V1Wire {
             val item: String,
             val reason: String,
         )
+    }
+
+    @Serializable
+    data class ListLibraryCardsQuery(
+        /**
+         * The search box: words, `#tags`, qualifiers like `is:pinned`, and the commands Teak's search box understands
+         */
+        val q: String? = null,
+        /**
+         * Card types to match; any of them
+         */
+        val type: List<V1Wire.CardType>? = null,
+        /**
+         * Only favorites when true
+         */
+        val favorited: Boolean? = null,
+        /**
+         * Only cards in Trash when true
+         */
+        val trashed: Boolean? = null,
+        /**
+         * Archived cards: left out (default) or only them
+         */
+        val archived: V1Wire.LibraryArchived? = null,
+        /**
+         * Visual styles; any of them
+         */
+        val style: List<String>? = null,
+        /**
+         * Color hues; any of them
+         */
+        val hue: List<String>? = null,
+        /**
+         * Colors by hex; any of them
+         */
+        val hex: List<String>? = null,
+        val savedFrom: Double? = null,
+        val savedTo: Double? = null,
+        /**
+         * As `listCards` sorts
+         */
+        val sort: V1Wire.CardSort? = null,
+        val shuffleSeed: Long? = null,
+        /**
+         * A folder ID: only its cards
+         */
+        val folder: String? = null,
+        /**
+         * With a smart `folder`: the folder's search as the grid has it, combined with `q`
+         */
+        val folderQuery: String? = null,
+        /**
+         * Only cards with this tag
+         */
+        val tag: String? = null,
+        /**
+         * How `q` finds cards, as on `listCards`
+         */
+        val mode: V1Wire.SearchMode? = null,
+        /**
+         * Leave out pinned cards, which the grid shows above itself
+         */
+        val excludePinned: Boolean? = null,
+        /**
+         * With `sort=relevance`: order the best matches by the scores `requestLibraryRelevance` saved
+         */
+        val cachedRelevance: Boolean? = null,
+        /**
+         * pageInfo.nextCursor from the previous page
+         */
+        val cursor: String? = null,
+        val limit: Long? = null,
+    ) : V1Wire.Query {
+        override val items: List<Pair<String, String>>
+            get() = buildList {
+                q?.let { add("q" to it) }
+                type?.forEach { add("type" to it.value) }
+                favorited?.let { add("favorited" to it.toString()) }
+                trashed?.let { add("trashed" to it.toString()) }
+                archived?.let { add("archived" to it.value) }
+                style?.forEach { add("style" to it) }
+                hue?.forEach { add("hue" to it) }
+                hex?.forEach { add("hex" to it) }
+                savedFrom?.let { add("savedFrom" to V1Wire.queryNumber(it)) }
+                savedTo?.let { add("savedTo" to V1Wire.queryNumber(it)) }
+                sort?.let { add("sort" to it.value) }
+                shuffleSeed?.let { add("shuffleSeed" to it.toString()) }
+                folder?.let { add("folder" to it) }
+                folderQuery?.let { add("folderQuery" to it) }
+                tag?.let { add("tag" to it) }
+                mode?.let { add("mode" to it.value) }
+                excludePinned?.let { add("excludePinned" to it.toString()) }
+                cachedRelevance?.let { add("cachedRelevance" to it.toString()) }
+                cursor?.let { add("cursor" to it) }
+                limit?.let { add("limit" to it.toString()) }
+            }
     }
 
     @Serializable
@@ -2123,6 +3054,11 @@ object V1Wire {
                     ;
 
                     object Serializer : V1Wire.EnumSerializer<Browser>("V1Wire.ListSessionsAnswer.Item.Agent.Browser", Browser.entries, Browser.Unknown, Browser::value)
+
+                    companion object {
+                        /** The entry for a JSON string, or [Unknown]. */
+                        fun of(value: String): Browser = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+                    }
                 }
 
                 @Serializable(with = V1Wire.ListSessionsAnswer.Item.Agent.Kind.Serializer::class)
@@ -2135,6 +3071,11 @@ object V1Wire {
                     ;
 
                     object Serializer : V1Wire.EnumSerializer<Kind>("V1Wire.ListSessionsAnswer.Item.Agent.Kind", Kind.entries, Kind.Other, Kind::value)
+
+                    companion object {
+                        /** The entry for a JSON string, or [Other]. */
+                        fun of(value: String): Kind = entries.firstOrNull { it != Other && it.value == value } ?: Other
+                    }
                 }
 
                 @Serializable(with = V1Wire.ListSessionsAnswer.Item.Agent.Os.Serializer::class)
@@ -2150,9 +3091,29 @@ object V1Wire {
                     ;
 
                     object Serializer : V1Wire.EnumSerializer<Os>("V1Wire.ListSessionsAnswer.Item.Agent.Os", Os.entries, Os.Unknown, Os::value)
+
+                    companion object {
+                        /** The entry for a JSON string, or [Unknown]. */
+                        fun of(value: String): Os = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+                    }
                 }
             }
         }
+    }
+
+    @Serializable
+    data class ListSessionsQuery(
+        /**
+         * pageInfo.nextCursor from the previous page
+         */
+        val cursor: String? = null,
+        val limit: Long? = null,
+    ) : V1Wire.Query {
+        override val items: List<Pair<String, String>>
+            get() = buildList {
+                cursor?.let { add("cursor" to it) }
+                limit?.let { add("limit" to it.toString()) }
+            }
     }
 
     @Serializable
@@ -2165,6 +3126,16 @@ object V1Wire {
             val label: String,
             val count: Long,
         )
+    }
+
+    @Serializable
+    data class ListTopSitesQuery(
+        val limit: Double? = null,
+    ) : V1Wire.Query {
+        override val items: List<Pair<String, String>>
+            get() = buildList {
+                limit?.let { add("limit" to V1Wire.queryNumber(it)) }
+            }
     }
 
     @Serializable
@@ -2222,6 +3193,19 @@ object V1Wire {
     )
 
     @Serializable
+    data class PreviewFolderRuleQuery(
+        /**
+         * The search, as a smart folder saves it
+         */
+        val q: String? = null,
+    ) : V1Wire.Query {
+        override val items: List<Pair<String, String>>
+            get() = buildList {
+                q?.let { add("q" to it) }
+            }
+    }
+
+    @Serializable
     data class RecordImportPartBody(
         val partNumber: Long,
         val etag: String,
@@ -2270,6 +3254,11 @@ object V1Wire {
             ;
 
             object Serializer : V1Wire.EnumSerializer<Rendition>("V1Wire.RefreshCardMediaUrlBody.Rendition", Rendition.entries, Rendition.Unknown, Rendition::value)
+
+            companion object {
+                /** The entry for a JSON string, or [Unknown]. */
+                fun of(value: String): Rendition = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+            }
         }
     }
 
@@ -2332,7 +3321,7 @@ object V1Wire {
         /**
          * Archived cards: left out (default) or only them
          */
-        val archived: V1Wire.RequestLibraryRelevanceBody.Archived? = null,
+        val archived: V1Wire.LibraryArchived? = null,
         /**
          * Visual styles; any of them
          */
@@ -2350,7 +3339,7 @@ object V1Wire {
         /**
          * As `listCards` sorts
          */
-        val sort: V1Wire.RequestLibraryRelevanceBody.Sort? = null,
+        val sort: V1Wire.CardSort? = null,
         val shuffleSeed: Long? = null,
         /**
          * A folder ID: only its cards
@@ -2372,41 +3361,7 @@ object V1Wire {
          * Leave out pinned cards, which the grid shows above itself
          */
         val excludePinned: Boolean? = null,
-    ) {
-        /**
-         * Archived cards: left out (default) or only them
-         */
-        @Serializable(with = V1Wire.RequestLibraryRelevanceBody.Archived.Serializer::class)
-        enum class Archived(val value: String) {
-            Exclude("exclude"),
-            Only("only"),
-            /** A value this version of the app doesn't know yet. */
-            Unknown(""),
-            ;
-
-            object Serializer : V1Wire.EnumSerializer<Archived>("V1Wire.RequestLibraryRelevanceBody.Archived", Archived.entries, Archived.Unknown, Archived::value)
-        }
-
-        /**
-         * As `listCards` sorts
-         */
-        @Serializable(with = V1Wire.RequestLibraryRelevanceBody.Sort.Serializer::class)
-        enum class Sort(val value: String) {
-            Newest("newest"),
-            Oldest("oldest"),
-            Relevance("relevance"),
-            Shuffle("shuffle"),
-            Title("title"),
-            Site("site"),
-            Updated("updated"),
-            Opened("opened"),
-            /** A value this version of the app doesn't know yet. */
-            Unknown(""),
-            ;
-
-            object Serializer : V1Wire.EnumSerializer<Sort>("V1Wire.RequestLibraryRelevanceBody.Sort", Sort.entries, Sort.Unknown, Sort::value)
-        }
-    }
+    )
 
     @Serializable
     data class ResumeImportAnswer(
@@ -2471,6 +3426,11 @@ object V1Wire {
         ;
 
         object Serializer : V1Wire.EnumSerializer<SearchMode>("V1Wire.SearchMode", SearchMode.entries, SearchMode.Unknown, SearchMode::value)
+
+        companion object {
+            /** The entry for a JSON string, or [Unknown]. */
+            fun of(value: String): SearchMode = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+        }
     }
 
     @Serializable
@@ -2518,6 +3478,11 @@ object V1Wire {
         ;
 
         object Serializer : V1Wire.EnumSerializer<SimilarityStatus>("V1Wire.SimilarityStatus", SimilarityStatus.entries, SimilarityStatus.Unknown, SimilarityStatus::value)
+
+        companion object {
+            /** The entry for a JSON string, or [Unknown]. */
+            fun of(value: String): SimilarityStatus = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+        }
     }
 
     @Serializable
@@ -2576,6 +3541,11 @@ object V1Wire {
         ;
 
         object Serializer : V1Wire.EnumSerializer<TagOperationKind>("V1Wire.TagOperationKind", TagOperationKind.entries, TagOperationKind.Unknown, TagOperationKind::value)
+
+        companion object {
+            /** The entry for a JSON string, or [Unknown]. */
+            fun of(value: String): TagOperationKind = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+        }
     }
 
     @Serializable
@@ -2614,6 +3584,11 @@ object V1Wire {
         ;
 
         object Serializer : V1Wire.EnumSerializer<TagOperationStatus>("V1Wire.TagOperationStatus", TagOperationStatus.entries, TagOperationStatus.Unknown, TagOperationStatus::value)
+
+        companion object {
+            /** The entry for a JSON string, or [Unknown]. */
+            fun of(value: String): TagOperationStatus = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+        }
     }
 
     @Serializable
@@ -2870,6 +3845,11 @@ object V1Wire {
             ;
 
             object Serializer : V1Wire.EnumSerializer<Status>("V1Wire.UndoCardThumbnailAnswer.Status", Status.entries, Status.Unknown, Status::value)
+
+            companion object {
+                /** The entry for a JSON string, or [Unknown]. */
+                fun of(value: String): Status = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
+            }
         }
     }
 

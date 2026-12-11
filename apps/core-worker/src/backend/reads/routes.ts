@@ -6,12 +6,12 @@ import {
 import { matchPublicApiOperation } from "@teak/shared/publicApiContract";
 import { Effect } from "effect";
 import { Hono } from "hono";
-import type { JWTPayload, JWTVerifyGetKey } from "jose";
 import { fromPromise } from "../../boundary/entry";
 import { handle } from "../../boundary/route";
 import { IN_WORKER_BACKEND_ORIGIN } from "../../edge/apiProxy";
 import { GlobalDatabase, Vaults } from "../../services";
 import { bootstrapAnswer, isBootstrapFunction } from "../auth/bootstrap";
+import type { JwtClaims, KeySet } from "../auth/jwksCache";
 import type { WorkosSession } from "../auth/workosSession";
 import type { Env } from "../env";
 import {
@@ -38,7 +38,7 @@ import { fromReadResponse, v1Answer } from "./v1/operation";
 
 interface ReadEnv {
   Bindings: Env;
-  Variables: { claims: JWTPayload; session: WorkosSession };
+  Variables: { claims: JwtClaims; session: WorkosSession };
 }
 
 /** A vault no user owns, for a session with no Teak user: every read is empty. */
@@ -51,7 +51,7 @@ const appJson = (status: number, body: unknown) =>
 /** The verified session and the Teak owner it resolves to, if any. */
 const sessionCaller = (
   verified: WorkosSession | undefined,
-  claims: JWTPayload
+  claims: JwtClaims
 ) =>
   verified
     ? GlobalDatabase.use(({ db }) =>
@@ -61,7 +61,7 @@ const sessionCaller = (
       )
     : Effect.succeed(null);
 
-export const readRoutes = (keySet: (env: Env) => JWTVerifyGetKey) => {
+export const readRoutes = (keySet: (env: Env) => KeySet) => {
   const routes = new Hono<ReadEnv>();
 
   // CORS preflights, answered as `appApi/http.ts` and `v1CorsPreflight` do.

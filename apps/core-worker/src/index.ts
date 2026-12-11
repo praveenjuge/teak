@@ -55,6 +55,7 @@ import { handleQueueBatch, queueRole } from "./queues";
 import type { Bindings } from "./services";
 import type { TeakConfig } from "./services/config";
 import { readSecret, readText, settings } from "./services/config";
+import { uuidUnsafe } from "./services/crypto";
 import { handleSignedUpload } from "./storage/upload";
 import { reportServerErrorResponse } from "./telemetry";
 import type { BackgroundEnv } from "./workflows/runtime";
@@ -97,7 +98,7 @@ const json = (data: unknown, status = 200): Response =>
   });
 
 const requestIdOf = (request: Request): string =>
-  request.headers.get(SIGNED_REQUEST_HEADERS.requestId) ?? crypto.randomUUID();
+  request.headers.get(SIGNED_REQUEST_HEADERS.requestId) ?? uuidUnsafe();
 
 const signedUrlError = (
   requestId: string,

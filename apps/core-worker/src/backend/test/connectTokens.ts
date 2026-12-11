@@ -1,5 +1,5 @@
-import { exportJWK, generateKeyPair, type JWTPayload, SignJWT } from "jose";
 import { USER_ID } from "./authKit";
+import { rsaKeyPair, signJwt, type TestClaims } from "./jwtKit";
 
 // A WorkOS Connect issuer stand-in: its JWKS, served where
 // `auth/workosConnectTokens.ts` looks for it (`<issuer>/oauth2/jwks`)
@@ -13,12 +13,8 @@ export const MCP_RESOURCE = "https://teakvault.com/mcp";
 
 // One key pair for every test file: the token check keeps the issuer's
 // keys for the isolate's life, as a Worker does.
-const keys = await generateKeyPair("RS256");
-const jwk = {
-  ...(await exportJWK(keys.publicKey)),
-  kid: "connect",
-  alg: "RS256",
-};
+const keys = await rsaKeyPair("connect");
+const { jwk } = keys;
 
 export const fakeConnectIssuer = () => {
   const { privateKey } = keys;
@@ -38,9 +34,9 @@ export const fakeConnectIssuer = () => {
   const restore = () => {
     globalThis.fetch = realFetch;
   };
-  const sign = (claims: JWTPayload = {}) => {
+  const sign = (claims: TestClaims = {}) => {
     const now = Math.floor(Date.now() / 1000);
-    return new SignJWT({
+    return signJwt(privateKey, {
       iss: CONNECT_ISSUER,
       aud: API_RESOURCE,
       sub: USER_ID,
@@ -50,9 +46,7 @@ export const fakeConnectIssuer = () => {
       iat: now,
       exp: now + 300,
       ...claims,
-    })
-      .setProtectedHeader({ alg: "RS256", kid: "connect" })
-      .sign(privateKey);
+    });
   };
   return { install, restore, sign };
 };

@@ -26,6 +26,7 @@ import {
   type FilesExtractArticleResult,
 } from "../protocol";
 import { FilesBucket, runThrowingCause } from "../services";
+import { uuidUnsafe } from "../services/crypto";
 import { resolveHttpUrl } from "./css";
 import { createRewriter, htmlResponse } from "./html";
 
@@ -63,7 +64,7 @@ const CONTROL_TEXT =
 const CONTROL_TEXT_MAX_LENGTH = 40;
 const SAFE_LINK = /^(?:https?:|mailto:)/iu;
 const taskMarks = () => {
-  const token = crypto.randomUUID().replaceAll("-", "");
+  const token = uuidUnsafe().replaceAll("-", "");
   return {
     done: `teaktask${token}done`,
     open: `teaktask${token}open`,

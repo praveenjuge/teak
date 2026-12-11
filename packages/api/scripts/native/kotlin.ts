@@ -64,6 +64,8 @@ export interface KotlinOptions {
   readonly encodesNulls?: ReadonlySet<string>;
   /** The object every type is nested in. */
   readonly namespace: string;
+  /** Query structs, by path: the lines of their `items`. */
+  readonly queryItems?: ReadonlyMap<string, readonly string[]>;
 }
 
 export const kotlinType = (type: NativeType, options: KotlinOptions): string =>
@@ -158,11 +160,23 @@ const printNode = (
       `${indent}    ;`,
       "",
       `${indent}    object Serializer : ${options.namespace}.EnumSerializer<${name}>(${kotlinString(qualified)}, ${name}.entries, ${name}.${fallback}, ${name}::value)`,
+      "",
+      `${indent}    companion object {`,
+      `${indent}        /** The entry for a JSON string, or [${fallback}]. */`,
+      `${indent}        fun of(value: String): ${name} = entries.firstOrNull { it != ${fallback} && it.value == value } ?: ${fallback}`,
+      `${indent}    }`,
       `${indent}}`,
     ];
   }
   const writesNull =
     options.encodesNulls?.has(declaration.path.join(".")) ?? false;
+  const items = options.queryItems?.get(declaration.path.join("."));
+  const members = [
+    ...(items ? items.map((line) => `${indent}    ${line}`) : []),
+    ...(items && nested.length > 0 ? [""] : []),
+    ...nested.slice(1),
+  ];
+  const header = items ? `) : ${options.namespace}.Query` : ")";
   return [
     ...kdoc(declaration.doc, indent),
     `${indent}@Serializable`,
@@ -171,8 +185,8 @@ const printNode = (
       ...kdoc(field.doc, `${indent}    `),
       `${indent}    ${fieldLine(field, writesNull, options)}`,
     ]),
-    nested.length > 0 ? `${indent}) {` : `${indent})`,
-    ...(nested.length > 0 ? [...nested.slice(1), `${indent}}`] : []),
+    members.length > 0 ? `${indent}${header} {` : `${indent}${header}`,
+    ...(members.length > 0 ? [...members, `${indent}}`] : []),
   ];
 };
 
@@ -185,3 +199,82 @@ export const kotlinDeclarations = (
     "",
     ...printNode(name, node, "    ", options),
   ]);
+
+type Struct = Extract<NativeDeclaration, { _tag: "Struct" }>;
+
+/** How a query parameter's one value is written, as a Kotlin expression. */
+const kotlinQueryValue = (
+  type: NativeType,
+  value: string,
+  isEnum: (path: readonly string[]) => boolean
+): string =>
+  Match.value(type).pipe(
+    Match.tag("String", () => value),
+    Match.tag("Int", () => `${value}.toString()`),
+    Match.tag("Double", () => `V1Wire.queryNumber(${value})`),
+    Match.tag("Bool", () => `${value}.toString()`),
+    Match.tag("Named", ({ path }) => {
+      if (!isEnum(path)) {
+        throw new Error(`A query can't hold the struct ${path.join(".")}`);
+      }
+      return `${value}.value`;
+    }),
+    Match.orElse(({ _tag }) => {
+      throw new Error(`A query can't hold a ${_tag}`);
+    })
+  );
+
+/**
+ * A query struct's `items`: its fields as query parameters, in the schema's
+ * order, a list as one pair per value and an absent field as none.
+ */
+export const kotlinQueryItems = (
+  declaration: Struct,
+  isEnum: (path: readonly string[]) => boolean
+): string[] => {
+  const lines = declaration.fields.map((field) => {
+    const property = kotlinIdentifier(field.key);
+    const key = kotlinString(field.key);
+    const optional = field.optionalKey || field.nullable;
+    if (field.type._tag === "List") {
+      return `        ${property}${optional ? "?" : ""}.forEach { add(${key} to ${kotlinQueryValue(field.type.item, "it", isEnum)}) }`;
+    }
+    const add = optional
+      ? `${property}?.let { add(${key} to ${kotlinQueryValue(field.type, "it", isEnum)}) }`
+      : `add(${key} to ${kotlinQueryValue(field.type, property, isEnum)})`;
+    return `        ${add}`;
+  });
+  return [
+    "override val items: List<Pair<String, String>>",
+    "    get() = buildList {",
+    ...lines,
+    "    }",
+  ];
+};
+
+export interface KotlinRequest {
+  readonly answer: string;
+  readonly body: string | undefined;
+  readonly id: string;
+  readonly parameters: readonly string[];
+  readonly query:
+    | { readonly type: string; readonly required: boolean }
+    | undefined;
+}
+
+/** A function that builds one operation's `Request` from typed arguments. */
+export const kotlinRequestFunction = (request: KotlinRequest): string => {
+  const parameters = [
+    ...request.parameters.map((name) => `${kotlinIdentifier(name)}: String`),
+    ...(request.query
+      ? [
+          `query: ${request.query.type}${request.query.required ? "" : ` = ${request.query.type}()`}`,
+        ]
+      : []),
+    ...(request.body ? [`body: ${request.body}`] : []),
+  ];
+  const filled = request.parameters
+    .map((name) => `${kotlinString(name)} to ${kotlinIdentifier(name)}`)
+    .join(", ");
+  return `        fun ${kotlinIdentifier(request.id)}(${parameters.join(", ")}): Request<${request.body ?? "Unit"}, ${request.answer}> =\n            Request(Operations.${kotlinIdentifier(request.id)}, ${filled ? `mapOf(${filled})` : "emptyMap()"}, ${request.query ? "query.items" : "emptyList()"}, ${request.body ? "body" : "null"})`;
+};

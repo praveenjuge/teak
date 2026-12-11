@@ -17,6 +17,7 @@ import {
 import type { Value } from "@teak/shared/wireValue";
 import { Effect, Schema } from "effect";
 import type { FilesFinalizeImageResult } from "../../protocol";
+import { uuidUnsafe } from "../../services/crypto";
 import { type AccountWrites, accountWrite } from "../account/context";
 import { isTeakApp } from "../auth/v1Caller";
 import { thrownBy } from "../background/causeMessage";
@@ -199,7 +200,7 @@ const changeThumbnail = (
   card: CardDoc,
   next: ThumbnailOverride | undefined
 ): ThumbnailChange => {
-  const changeId = crypto.randomUUID();
+  const changeId = uuidUnsafe();
   const deleteAfter = ctx.now + THUMBNAIL_UNDO_WINDOW_MS;
   const previous = card.thumbnailOverride ?? null;
   const patched = patchCard(ctx, card._id, {

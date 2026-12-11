@@ -1,9 +1,9 @@
 import { Effect } from "effect";
 import { Hono } from "hono";
-import type { JWTPayload, JWTVerifyGetKey } from "jose";
 import { fromPromise } from "../boundary/entry";
 import { answerJson, handle, handleMiddleware } from "../boundary/route";
 import { Vaults } from "../services";
+import type { JwtClaims, KeySet } from "./auth/jwksCache";
 import {
   bearerToken,
   checkSessionToken,
@@ -22,7 +22,7 @@ import { handleAppStoreConnectWebhook } from "./releases/appStoreConnect";
 
 interface AppEnv {
   Bindings: Env;
-  Variables: { claims: JWTPayload; session: WorkosSession };
+  Variables: { claims: JwtClaims; session: WorkosSession };
 }
 
 /** Every error answers `{ code, error }`. */
@@ -30,7 +30,7 @@ const errorBody = (code: string, error: string) => ({ code, error });
 
 export interface AppOptions {
   /** The AuthKit signing keys; tests pass their own. */
-  keySet?: (env: Env) => JWTVerifyGetKey;
+  keySet?: (env: Env) => KeySet;
 }
 
 /**

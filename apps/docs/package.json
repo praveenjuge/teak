@@ -13,16 +13,18 @@
     "generate:skills": "bun run scripts/generate-skills.ts",
     "preview": "blume preview",
     "test": "bun test lib scripts --dots",
-    "typecheck": "bun run generate && blume check --strict && blume validate --strict",
+    "typecheck": "bun run generate && effect-tsgo tsc -p tsconfig.worker.json && blume check --strict && blume validate --strict",
     "validate": "bun run generate && blume validate --strict"
   },
   "dependencies": {
     "@teak/api": "workspace:*",
     "@teak/shared": "workspace:*",
     "blume": "2.2.1",
+    "effect": "catalog:",
     "teak-sdk": "workspace:*"
   },
   "devDependencies": {
+    "@teak/scripts": "workspace:*",
     "@types/bun": "catalog:",
     "typescript": "catalog:",
     "wrangler": "catalog:"

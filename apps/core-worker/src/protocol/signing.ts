@@ -2,11 +2,13 @@
  * The Core Worker's signed HTTP boundary: upload, multipart part and file
  * link URLs browsers use, and signed requests to its own routes. Each kind
  * has a sign function and a verify function, so the route, headers, limits
- * and expiry rules live once. Everything here runs on WebCrypto, in Workers
- * and Bun alike.
+ * and expiry rules live once. HMACs run on effect/crypto's Mac over WebCrypto,
+ * in Workers and Bun alike.
  */
 
 import { isValidObjectKey } from "@teak/shared/files/storage";
+import { Effect } from "effect";
+import { hmacSha256Hex as hmacSha256HexEffect } from "../services/crypto";
 import {
   buildMultipartPartSigningPayload,
   buildUploadSigningPayload,
@@ -38,47 +40,13 @@ const FILES_MULTIPART_SIZED_PART_MAX_BYTES = 64 * 1024 * 1024;
 /** Validity of a single-file upload URL the backend mints. */
 const FILES_UPLOAD_TTL_SECONDS = 10 * 60;
 
-const hex = (bytes: ArrayBuffer): string =>
-  Array.from(new Uint8Array(bytes), (byte) =>
-    byte.toString(16).padStart(2, "0")
-  ).join("");
-
-const encoder = new TextEncoder();
-
-// Resolved keys only: a promise made in one request must not be awaited in
-// another on Workers.
-const hmacKeys = new Map<string, CryptoKey>();
-
-const hmacKey = async (secret: string): Promise<CryptoKey> => {
-  const cached = hmacKeys.get(secret);
-  if (cached) {
-    return cached;
-  }
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
-  );
-  if (hmacKeys.size > 32) {
-    hmacKeys.clear();
-  }
-  hmacKeys.set(secret, key);
-  return key;
-};
-
-export const hmacSha256Hex = async (
+/** The lowercase hex HMAC-SHA-256 of `message`, on effect/crypto's Mac. */
+export const hmacSha256Hex = (
   secret: string,
   message: string
-): Promise<string> =>
-  hex(
-    await crypto.subtle.sign(
-      "HMAC",
-      await hmacKey(secret),
-      encoder.encode(message)
-    )
-  );
+): Promise<string> => Effect.runPromise(hmacSha256HexEffect(secret, message));
+
+export { hmacSha256HexEffect };
 
 /**
  * Compares two hex digests in time that depends only on their length. Case
@@ -97,12 +65,22 @@ export const hexDigestsMatch = (given: string, expected: string): boolean => {
   return mismatch === 0;
 };
 
-export const verifyHmacHex = async (
+/** Checks a hex HMAC-SHA-256 signature over `payload`. */
+export const verifyHmacHexEffect = (
+  secret: string,
+  payload: string,
+  signature: string
+): Effect.Effect<boolean> =>
+  Effect.map(hmacSha256HexEffect(secret, payload), (expected) =>
+    hexDigestsMatch(signature, expected)
+  );
+
+export const verifyHmacHex = (
   secret: string,
   payload: string,
   signature: string
 ): Promise<boolean> =>
-  hexDigestsMatch(signature, await hmacSha256Hex(secret, payload));
+  Effect.runPromise(verifyHmacHexEffect(secret, payload, signature));
 
 export const nowInSeconds = (): number => Math.floor(Date.now() / 1000);
 
