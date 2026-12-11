@@ -7,6 +7,8 @@ import {
   expect,
   test,
 } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   Client,
   StreamableHTTPClientTransport,
@@ -539,6 +541,28 @@ describe("MCP clients", () => {
       }
     }
   );
+
+  test("serves the Teak skill the plugin ships", async () => {
+    const listed = await mcp(rpc("skills/list"));
+    expect(listed.body.result.skills).toEqual([
+      expect.objectContaining({
+        uri: "skill://teak/SKILL.md",
+        frontmatter: expect.objectContaining({ name: "teak" }),
+      }),
+    ]);
+    const read = await mcp(
+      rpc("resources/read", { uri: "skill://teak/SKILL.md" })
+    );
+    expect(read.body.result.contents[0].text).toBe(
+      readFileSync(
+        join(
+          import.meta.dir,
+          "../../../../../plugins/teak/skills/teak/SKILL.md"
+        ),
+        "utf8"
+      )
+    );
+  });
 
   test("a client that can't be asked still has to pass confirm", async () => {
     const listed = await mcp(rpc("tools/list"));

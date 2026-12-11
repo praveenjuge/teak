@@ -37,6 +37,7 @@ import {
   requireResources,
   withMcpCors,
 } from "./discovery";
+import { skillRegistrations } from "./skills";
 import { serveMcpMessages } from "./transport";
 
 // Teak's MCP server at `/mcp`: stateless, served by Effect's `McpServer`
@@ -386,9 +387,10 @@ const cardView = (env: Env) =>
     )
   );
 
-/** The tools and the card view, for one request's server. */
+/** The tools, the card view and the Teak skill, for one request's server. */
 const registrations = (call: McpCall) =>
   Layer.mergeAll(
+    skillRegistrations,
     McpServer.toolSource({
       list: listTools,
       call: (name, input) =>

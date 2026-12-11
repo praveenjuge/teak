@@ -1,6 +1,8 @@
 [loader]
 # Drizzle's vault migrations import their SQL as text, as Wrangler bundles it.
 ".sql" = "text"
+# The MCP server serves plugins/teak's SKILL.md, imported the same way.
+".md" = "text"
 
 [test]
 preload = ["./src/test/workersRuntime.ts", "./src/test/v1Answers.ts"]
