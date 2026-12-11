@@ -21,7 +21,7 @@ showcase library and meadow wallpaper (`wallpaper.jpg`). Run it as
   the set so it leads; `--docs` (with `--apply`) also adds a folder, linked
   notes, a table and a highlighted Wikipedia article. Previews and AI tags
   take a minute.
-- `lib.ts`: the repository paths and the browser. Both targets
+- `lib.ts`: the repository paths, the browser (a scoped Effect resource) and `exec` for device tools; every step is an Effect program run with `runScript`. Both targets
   use `CHROME_PATH` if set, else Google Chrome on a Mac, else Playwright's
   Chromium.
 

@@ -1,8 +1,18 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { Console, Effect, FileSystem, Schema } from "effect";
+import { Base64 } from "effect/encoding";
 import type { Page } from "playwright-core";
-import { launchBrowser, ROOT, WALLPAPER } from "../lib.ts";
+import { runScript } from "../../lib/runtime.ts";
+import {
+  failed,
+  launchBrowser,
+  promised,
+  ROOT,
+  scopedPage,
+  screenshotScript,
+  WALLPAPER,
+} from "../lib.ts";
 import { CACHE, type CaptureMeta, captureFile, VIEWPORT } from "./common.ts";
 import { MOCK_CSS, renderMock } from "./mocks.ts";
 import { DOCS_IMAGES, SHOTS, type Shot } from "./shots.ts";
@@ -51,7 +61,16 @@ const base = () => `<!doctype html><meta charset="utf-8"><style>
   ${MOCK_CSS}
 </style>`;
 
-const markers = (meta: CaptureMeta, left: number, top: number, scale: number) =>
+const markers = (
+  meta: {
+    readonly markers?:
+      | CaptureMeta["markers"]
+      | readonly { n: number; x: number; y: number }[];
+  },
+  left: number,
+  top: number,
+  scale: number
+) =>
   (meta.markers ?? [])
     .map(
       ({ n, x, y }) =>
@@ -59,49 +78,66 @@ const markers = (meta: CaptureMeta, left: number, top: number, scale: number) =>
     )
     .join("");
 
-const pngSize = (png: string) => {
-  const bytes = readFileSync(png);
-  return {
-    width: bytes.readUInt32BE(16) / 2,
-    height: bytes.readUInt32BE(20) / 2,
-  };
-};
-
-const rawSize = (png: string) => {
-  if (!existsSync(png)) {
-    throw new Error(
+/** A 2x PNG's size in CSS pixels, from its IHDR chunk. */
+const pngSize = Effect.fnUntraced(function* (png: string) {
+  const fs = yield* FileSystem.FileSystem;
+  if (!(yield* fs.exists(png))) {
+    return yield* failed(
       `Missing capture: ${path.relative(ROOT, png)}: run capture.ts first`
     );
   }
-  const { width, height } = pngSize(png);
-  const scale = Math.min(1, SIZE.width / (width * 2));
+  const view = new DataView((yield* fs.readFile(png)).buffer);
   return {
-    width: Math.round(width * 2 * scale),
-    height: Math.round(height * 2 * scale),
+    width: view.getUint32(16) / 2,
+    height: view.getUint32(20) / 2,
   };
-};
+});
 
-const webHtml = (shot: Extract<Shot, { kind: "web" }>) => {
+const rawSize = (png: string) =>
+  Effect.map(pngSize(png), ({ width, height }) => {
+    const scale = Math.min(1, SIZE.width / (width * 2));
+    return {
+      width: Math.round(width * 2 * scale),
+      height: Math.round(height * 2 * scale),
+    };
+  });
+
+const Meta = Schema.fromJsonString(
+  Schema.Struct({
+    markers: Schema.optional(
+      Schema.Array(
+        Schema.Struct({ n: Schema.Number, x: Schema.Number, y: Schema.Number })
+      )
+    ),
+  })
+);
+
+const webHtml = Effect.fnUntraced(function* (
+  shot: Extract<Shot, { kind: "web" }>
+) {
+  const fs = yield* FileSystem.FileSystem;
   const png = captureFile(shot.name);
-  if (!existsSync(png)) {
-    throw new Error(`Missing capture for ${shot.name}: run capture.ts first`);
-  }
+  const { width, height } = yield* pngSize(png);
   const src = pathToFileURL(png).href;
-  const meta = JSON.parse(
-    readFileSync(path.join(CACHE, `${shot.name}.json`), "utf8")
-  ) as CaptureMeta;
+  const meta = yield* fs
+    .readFileString(path.join(CACHE, `${shot.name}.json`))
+    .pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Meta)),
+      Effect.mapError((error) =>
+        failed(`${shot.name}.json: ${error.message}: run capture.ts again`)
+      )
+    );
   if (shot.layout === "window") {
     const scale = WINDOW.width / VIEWPORT.width;
     return `<div class="window"><img class="shot" src="${src}"></div>${markers(meta, WINDOW.left, WINDOW.top, scale)}`;
   }
-  const { width, height } = pngSize(png);
   const scale = Math.min(WINDOW.width / width, WINDOW.height / height, 1.7);
   const w = width * scale;
   const h = height * scale;
   const left = (SIZE.width - w) / 2;
   const top = (SIZE.height - h) / 2;
   return `<div class="panel" style="left:${left}px;top:${top}px;width:${w}px;height:${h}px"><img class="shot" src="${src}"></div>${markers(meta, left, top, scale)}`;
-};
+});
 
 const settle = async (page: Page) => {
   await page.evaluate(async () => {
@@ -126,25 +162,32 @@ const settle = async (page: Page) => {
   });
 };
 
-const toWebp = async (page: Page, png: Buffer) => {
-  const dataUrl = await page.evaluate(
-    async ({ base64, quality }) => {
-      const image = new Image();
-      image.src = `data:image/png;base64,${base64}`;
-      await image.decode();
-      const canvas = document.createElement("canvas");
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      canvas.getContext("2d")?.drawImage(image, 0, 0);
-      return canvas.toDataURL("image/webp", quality);
-    },
-    { base64: png.toString("base64"), quality: QUALITY }
+/** Encodes a PNG as WebP in the page's canvas. */
+const toWebp = (page: Page, png: Uint8Array) =>
+  promised("encoding WebP", () =>
+    page.evaluate(
+      async ({ base64, quality }) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${base64}`;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        canvas.getContext("2d")?.drawImage(image, 0, 0);
+        return canvas.toDataURL("image/webp", quality);
+      },
+      { base64: Base64.encode(png), quality: QUALITY }
+    )
+  ).pipe(
+    Effect.flatMap((dataUrl) =>
+      Effect.fromResult(
+        Base64.decode(dataUrl.slice(dataUrl.indexOf(",") + 1))
+      ).pipe(Effect.mapError((error) => failed(error.message)))
+    )
   );
-  return Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64");
-};
 
-if (import.meta.main) {
-  const wanted = process.argv.slice(2);
+const render = Effect.fn("renderDocsImages")(function* (wanted: string[]) {
+  const fs = yield* FileSystem.FileSystem;
   const shots = SHOTS.filter(
     (shot) => !wanted.length || wanted.includes(shot.name)
   );
@@ -152,40 +195,48 @@ if (import.meta.main) {
     (name) => !SHOTS.some((shot) => shot.name === name)
   );
   if (unknown.length) {
-    throw new Error(`Unknown shots: ${unknown.join(", ")}`);
+    return yield* failed(`Unknown shots: ${unknown.join(", ")}`);
   }
   const htmlDir = path.join(CACHE, "html");
-  mkdirSync(htmlDir, { recursive: true });
-  const browser = await launchBrowser({
+  yield* fs.makeDirectory(htmlDir, { recursive: true });
+  const browser = yield* launchBrowser({
     args: ["--allow-file-access-from-files"],
   });
-  const page = await browser.newPage({ viewport: SIZE, deviceScaleFactor: 1 });
+  const page = yield* scopedPage(browser, {
+    viewport: SIZE,
+    deviceScaleFactor: 1,
+  });
   const library = pathToFileURL(captureFile("library")).href;
   for (const shot of shots) {
     const raw = shot.kind === "web" && shot.layout === "raw";
-    const size = raw ? rawSize(captureFile(shot.name)) : SIZE;
+    const size = raw ? yield* rawSize(captureFile(shot.name)) : SIZE;
     const body = raw
       ? `<body style="width:${size.width}px;height:${size.height}px;background:#fff"><img class="shot" src="${pathToFileURL(captureFile(shot.name)).href}"></body>`
-      : `<body>${shot.kind === "web" ? webHtml(shot) : renderMock(shot.mock, { library })}</body>`;
+      : `<body>${shot.kind === "web" ? yield* webHtml(shot) : renderMock(shot.mock, { library })}</body>`;
     const html = path.join(htmlDir, `${shot.name}.html`);
     const backdrop = shot.backdrop
       ? `<style>body{background:linear-gradient(135deg,${shot.backdrop[0]},${shot.backdrop[1]})}body::before{display:none}.window,.panel,.diagram{box-shadow:0 0 0 1px rgba(15,23,42,.08),0 1px 2px rgba(15,23,42,.06),0 6px 16px -8px rgba(15,23,42,.14)}</style>`
       : "";
-    writeFileSync(
+    yield* fs.writeFileString(
       html,
       `${base()}${raw ? "<style>body::before{display:none}</style>" : ""}${backdrop}${body}`
     );
-    await page.setViewportSize(size);
-    await page.goto(pathToFileURL(html).href);
-    await settle(page);
-    const png = await page.screenshot({ type: "png" });
+    const png = yield* promised(`rendering ${shot.name}`, async () => {
+      await page.setViewportSize(size);
+      await page.goto(pathToFileURL(html).href);
+      await settle(page);
+      return page.screenshot({ type: "png" });
+    });
     const out = path.join(ROOT, shot.out ?? DOCS_IMAGES, `${shot.name}.webp`);
-    mkdirSync(path.dirname(out), { recursive: true });
-    const webp = await toWebp(page, png);
-    writeFileSync(out, webp);
-    console.log(
+    yield* fs.makeDirectory(path.dirname(out), { recursive: true });
+    const webp = yield* toWebp(page, png);
+    yield* fs.writeFile(out, webp);
+    yield* Console.log(
       `rendered ${path.relative(ROOT, out)} (${Math.round(webp.length / 1024)} KB)`
     );
   }
-  await browser.close();
+}, Effect.scoped);
+
+if (import.meta.main) {
+  runScript(screenshotScript(render(process.argv.slice(2))));
 }

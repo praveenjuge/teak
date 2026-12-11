@@ -1,13 +1,20 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { Console, Effect, FileSystem } from "effect";
 import type { BrowserContext, Locator, Page } from "playwright-core";
+import { runScript } from "../../lib/runtime.ts";
 import { currentStack } from "../../lib/stack-state.ts";
 import {
   DOCS_FOLDER as FOLDER,
   DOCS_LINKS_NOTE as LINKS_NOTE,
   DOCS_TABLE_NOTE as TABLE_NOTE,
 } from "../../seed/cards.ts";
-import { launchBrowser, ROOT } from "../lib.ts";
+import {
+  failed,
+  launchBrowser,
+  promised,
+  ROOT,
+  screenshotScript,
+} from "../lib.ts";
 import { CACHE, type CaptureMeta, captureFile, VIEWPORT } from "./common.ts";
 import { SHOTS, type WebShot } from "./shots.ts";
 
@@ -32,19 +39,19 @@ interface Prepared {
   markers?: Locator[];
 }
 
-const { phase, state: stack } = currentStack(ROOT);
-if (!(stack?.account && phase === "ready")) {
-  throw new Error(
-    "Start this checkout's dev stack first: bun run dev --detach (its seeded account signs in)."
-  );
+const stack = currentStack(ROOT);
+/** The local stack's web app, which every shot opens. */
+const app = stack.state?.urls.appOrigin ?? "";
+
+interface Account {
+  email: string;
+  password: string;
 }
-const account = stack.account;
-const app = stack.urls.appOrigin;
 
 /** Docs show a made-up person, never the stack's account or its devices. */
-const REPLACEMENTS: [RegExp, string][] = [
+const replacements = (email: string): [RegExp, string][] => [
   [
-    new RegExp(stack.account.email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"),
+    new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"),
     "alex@example.com",
   ],
   [/^Teak Developer$/, "Alex Rivera"],
@@ -54,7 +61,7 @@ const REPLACEMENTS: [RegExp, string][] = [
   [/^teakapi_secret_live_[0-9a-z]+_/, "teakapi_secret_live_3f8a91c2_"],
 ];
 
-const scrub = (page: Page) =>
+const scrub = (page: Page, email: string) =>
   page.evaluate(
     (pairs) => {
       const walker = document.createTreeWalker(
@@ -75,10 +82,14 @@ const scrub = (page: Page) =>
       }
       return seen;
     },
-    REPLACEMENTS.map(([pattern, to]) => [pattern.source, pattern.flags, to])
+    replacements(email).map(([pattern, to]) => [
+      pattern.source,
+      pattern.flags,
+      to,
+    ])
   );
 
-const signIn = async (context: BrowserContext) => {
+const signIn = async (context: BrowserContext, account: Account) => {
   const page = await context.newPage();
   await page.goto(`${app}/`, { waitUntil: "domcontentloaded" });
   const email = page.getByRole("textbox", { name: "Email" });
@@ -442,66 +453,90 @@ Object.assign(PREPARE, {
   },
 });
 
-const capture = async (context: BrowserContext, shot: WebShot) => {
+const capture = Effect.fnUntraced(function* (
+  context: BrowserContext,
+  shot: WebShot,
+  email: string
+) {
+  const fs = yield* FileSystem.FileSystem;
   const prepare = PREPARE[shot.name];
   if (!prepare) {
-    throw new Error(`No capture steps for ${shot.name}`);
+    return yield* failed(`No capture steps for ${shot.name}`);
   }
-  const page = await context.newPage();
-  const prepared = (await prepare(page)) ?? {};
-  await scrub(page);
-  const clip = prepared.clip;
-  const meta: CaptureMeta = {};
-  if (prepared.markers?.length) {
-    meta.markers = [];
-    for (const [index, marker] of prepared.markers.entries()) {
-      const box = await boxOf(marker);
-      meta.markers.push({
-        n: index + 1,
-        x: box.x - (clip?.x ?? 0),
-        y: box.y + box.height / 2 - (clip?.y ?? 0),
+  const meta = yield* promised(`capturing ${shot.name}`, async () => {
+    const page = await context.newPage();
+    try {
+      const prepared = (await prepare(page)) ?? {};
+      await scrub(page, email);
+      const clip = prepared.clip;
+      const found: CaptureMeta = {};
+      if (prepared.markers?.length) {
+        found.markers = [];
+        for (const [index, marker] of prepared.markers.entries()) {
+          const box = await boxOf(marker);
+          found.markers.push({
+            n: index + 1,
+            x: box.x - (clip?.x ?? 0),
+            y: box.y + box.height / 2 - (clip?.y ?? 0),
+          });
+        }
+      }
+      await page.screenshot({
+        path: captureFile(shot.name),
+        clip,
+        animations: "disabled",
       });
+      return found;
+    } finally {
+      await page.close();
     }
-  }
-  await page.screenshot({
-    path: captureFile(shot.name),
-    clip,
-    animations: "disabled",
   });
-  writeFileSync(
+  yield* fs.writeFileString(
     path.join(CACHE, `${shot.name}.json`),
     JSON.stringify(meta, null, 2)
   );
-  await page.close();
-  console.log(`captured ${shot.name}`);
-};
+  yield* Console.log(`captured ${shot.name}`);
+});
 
-if (import.meta.main) {
-  const wanted = process.argv.slice(2);
+const captureAll = Effect.fn("captureDocsShots")(function* (wanted: string[]) {
+  const fs = yield* FileSystem.FileSystem;
+  const account = stack.state?.account;
+  if (!(account && stack.phase === "ready")) {
+    return yield* failed(
+      "Start this checkout's dev stack first: bun run dev --detach (its seeded account signs in)."
+    );
+  }
   const shots = SHOTS.filter(
     (shot): shot is WebShot =>
       shot.kind === "web" && (!wanted.length || wanted.includes(shot.name))
   );
-  mkdirSync(CACHE, { recursive: true });
-  const browser = await launchBrowser();
-  const context = await browser.newContext({
-    viewport: VIEWPORT,
-    deviceScaleFactor: 2,
-    colorScheme: "light",
-    locale: "en-US",
-    timezoneId: "America/Los_Angeles",
-    storageState: existsSync(AUTH) ? AUTH : undefined,
+  yield* fs.makeDirectory(CACHE, { recursive: true });
+  const signedIn = yield* fs.exists(AUTH);
+  const browser = yield* launchBrowser();
+  const context = yield* promised("opening the browser", async () => {
+    const opened = await browser.newContext({
+      viewport: VIEWPORT,
+      deviceScaleFactor: 2,
+      colorScheme: "light",
+      locale: "en-US",
+      timezoneId: "America/Los_Angeles",
+      storageState: signedIn ? AUTH : undefined,
+    });
+    await opened.addInitScript(() => {
+      const style = document.createElement("style");
+      style.textContent = "*{scrollbar-width:none!important}";
+      document.addEventListener("DOMContentLoaded", () =>
+        document.head.append(style)
+      );
+    });
+    return opened;
   });
-  await context.addInitScript(() => {
-    const style = document.createElement("style");
-    style.textContent = "*{scrollbar-width:none!important}";
-    document.addEventListener("DOMContentLoaded", () =>
-      document.head.append(style)
-    );
-  });
-  await signIn(context);
+  yield* promised("signing in", () => signIn(context, account));
   for (const shot of shots) {
-    await capture(context, shot);
+    yield* capture(context, shot, account.email);
   }
-  await browser.close();
+}, Effect.scoped);
+
+if (import.meta.main) {
+  runScript(screenshotScript(captureAll(process.argv.slice(2))));
 }

@@ -1,41 +1,42 @@
-import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { Console, Effect, FileSystem, Schema } from "effect";
+import { runScript } from "../../lib/runtime.ts";
+import { exec, execText, failed, screenshotScript } from "../lib.ts";
 import { STORES, type StoreId } from "./shots.ts";
 
 const root = path.resolve(import.meta.dir, "../../..");
 const IPHONE_BUNDLE = "com.praveenjuge.teak";
 
-const run = async (cmd: string[], stdout: "pipe" | "inherit" = "pipe") => {
-  const proc = Bun.spawn(cmd, { stdout, stderr: "pipe" });
-  const [out, err, code] = await Promise.all([
-    stdout === "pipe" ? new Response(proc.stdout).arrayBuffer() : null,
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  if (code !== 0) {
-    throw new Error(`${cmd[0]} ${cmd[1]} failed: ${err.trim()}`);
-  }
-  return Buffer.from(out ?? new ArrayBuffer(0));
-};
+const json = <A>(schema: Schema.Decoder<A>, text: string, what: string) =>
+  Schema.decodeUnknownEffect(Schema.fromJsonString(schema))(text).pipe(
+    Effect.mapError((error) => failed(`${what}: ${error.message}`))
+  );
 
-const simulatorUdid = async (store: StoreId): Promise<string> => {
+const SimulatorList = Schema.Struct({
+  devices: Schema.Record(
+    Schema.String,
+    Schema.Array(Schema.Struct({ name: Schema.String, udid: Schema.String }))
+  ),
+});
+
+const simulatorUdid = Effect.fnUntraced(function* (store: StoreId) {
   const wanted =
     process.env.TEAK_STORE_SIMULATOR ??
     STORES[store].simulator ??
     "iPhone 17 Pro Max";
-  const list = JSON.parse(
-    (
-      await run(["xcrun", "simctl", "list", "devices", "booted", "-j"])
-    ).toString()
-  ) as { devices: Record<string, { name: string; udid: string }[]> };
+  const list = yield* json(
+    SimulatorList,
+    yield* execText(["xcrun", "simctl", "list", "devices", "booted", "-j"]),
+    "simctl list"
+  );
   const device = Object.values(list.devices)
     .flat()
     .find((d) => d.udid === wanted || d.name === wanted);
   if (!device) {
-    throw new Error(`Boot the "${wanted}" simulator first.`);
+    return yield* failed(`Boot the "${wanted}" simulator first.`);
   }
   return device.udid;
-};
+});
 
 const adb = () =>
   process.env.ANDROID_HOME
@@ -55,18 +56,18 @@ const demo = (command: string, extras: Record<string, string> = {}) => [
   ...Object.entries(extras).flatMap(([k, v]) => ["-e", k, v]),
 ];
 
-const prepare = async (store: StoreId) => {
+const prepare = Effect.fn("prepareStatusBar")(function* (store: StoreId) {
   if (STORES[store].simulator) {
-    const udid = await simulatorUdid(store);
+    const udid = yield* simulatorUdid(store);
     // A 12-hour clock shows "9:41" rather than "09:41". It applies after the
     // simulator restarts, so the first prepare reboots it.
     const defaults = ["xcrun", "simctl", "spawn", udid, "defaults"];
-    const global = (await run([...defaults, "read", "-g"])).toString();
+    const global = yield* execText([...defaults, "read", "-g"]);
     if (
       /AppleICUForce24HourTime = 1/.test(global) ||
       !/AppleICUForce12HourTime = 1/.test(global)
     ) {
-      await run([
+      yield* exec([
         ...defaults,
         "write",
         "-g",
@@ -74,7 +75,7 @@ const prepare = async (store: StoreId) => {
         "-bool",
         "true",
       ]);
-      await run([
+      yield* exec([
         ...defaults,
         "write",
         "-g",
@@ -82,11 +83,11 @@ const prepare = async (store: StoreId) => {
         "-bool",
         "false",
       ]);
-      await run(["xcrun", "simctl", "shutdown", udid]);
-      await run(["xcrun", "simctl", "boot", udid]);
-      await run(["xcrun", "simctl", "bootstatus", udid]);
+      yield* exec(["xcrun", "simctl", "shutdown", udid]);
+      yield* exec(["xcrun", "simctl", "boot", udid]);
+      yield* exec(["xcrun", "simctl", "bootstatus", udid]);
     }
-    await run([
+    yield* exec([
       "xcrun",
       "simctl",
       "status_bar",
@@ -110,7 +111,7 @@ const prepare = async (store: StoreId) => {
       "100",
     ]);
   } else if (store === "android") {
-    await run([
+    yield* exec([
       adb(),
       "shell",
       "settings",
@@ -119,9 +120,9 @@ const prepare = async (store: StoreId) => {
       "sysui_demo_allowed",
       "1",
     ]);
-    await run(demo("enter"));
+    yield* exec(demo("enter"));
     // SystemUI drops commands sent before it finishes entering demo mode.
-    await Bun.sleep(500);
+    yield* Effect.sleep("500 millis");
     for (const step of [
       demo("clock", { hhmm: "0941" }),
       demo("battery", { level: "100", plugged: "false" }),
@@ -129,90 +130,111 @@ const prepare = async (store: StoreId) => {
       demo("network", { mobile: "hide" }),
       demo("notifications", { visible: "false" }),
     ]) {
-      await run(step);
+      yield* exec(step);
     }
   } else {
-    throw new Error("Only simulator and Android stores need preparing.");
+    return yield* failed("Only simulator and Android stores need preparing.");
   }
-  console.log(`Clean status bar set for ${store}.`);
-};
+  yield* Console.log(`Clean status bar set for ${store}.`);
+});
 
-const macWindow = async (store: StoreId): Promise<number> => {
+const macWindow = Effect.fnUntraced(function* (store: StoreId, argv: string[]) {
   const flag = (name: string, fallback: string) => {
-    const index = process.argv.indexOf(name);
-    return index > 0 ? (process.argv[index + 1] ?? fallback) : fallback;
+    const index = argv.indexOf(name);
+    return index >= 0 ? (argv[index + 1] ?? fallback) : fallback;
   };
   const window = STORES[store].window ?? { app: "Teak", title: "Home" };
   const owner = flag("--app", window.app);
   const title = flag("--window", window.title);
   const script = `function run([owner, title]) { ObjC.import("CoreGraphics"); return JSON.stringify(ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionAll, 0))).filter((w) => w.kCGWindowOwnerName === owner && w.kCGWindowName === title).map((w) => w.kCGWindowNumber)); }`;
-  const ids = JSON.parse(
-    (
-      await run(["osascript", "-l", "JavaScript", "-e", script, owner, title])
-    ).toString()
-  ) as number[];
+  const ids = yield* json(
+    Schema.Array(Schema.Number),
+    yield* execText([
+      "osascript",
+      "-l",
+      "JavaScript",
+      "-e",
+      script,
+      owner,
+      title,
+    ]),
+    "window list"
+  );
   if (!ids[0]) {
-    throw new Error(`Open the "${title}" window of ${owner} first.`);
+    return yield* failed(`Open the "${title}" window of ${owner} first.`);
   }
   return ids[0];
-};
+});
 
-const capture = async (store: StoreId, name: string) => {
+const capture = Effect.fn("capture")(function* (
+  store: StoreId,
+  name: string,
+  argv: string[]
+) {
+  const fs = yield* FileSystem.FileSystem;
   const dir = path.join(root, STORES[store].sourceDir);
-  mkdirSync(dir, { recursive: true });
+  yield* fs.makeDirectory(dir, { recursive: true });
   const file = path.join(dir, `${name}.png`);
   if (store === "android") {
-    writeFileSync(file, await run([adb(), "exec-out", "screencap", "-p"]));
+    yield* fs.writeFile(
+      file,
+      yield* exec([adb(), "exec-out", "screencap", "-p"])
+    );
   } else if (STORES[store].window) {
     // asc's macOS capture needs the window in front of everything; capturing
     // by window ID works in the background, even on another Space. Raycast
     // draws its window only while it is open, so open the command first.
-    const id = await macWindow(store);
-    await run(["screencapture", "-x", "-o", `-l${id}`, file]);
-  } else if (process.argv.includes("--as-is")) {
+    const id = yield* macWindow(store, argv);
+    yield* exec(["screencapture", "-x", "-o", `-l${id}`, file]);
+  } else if (argv.includes("--as-is")) {
     // asc brings Teak to the front first, which closes a share sheet or any
     // other app's screen; this takes the screen exactly as it is.
-    await run([
+    yield* exec([
       "xcrun",
       "simctl",
       "io",
-      await simulatorUdid(store),
+      yield* simulatorUdid(store),
       "screenshot",
       file,
     ]);
   } else {
-    const receipt = JSON.parse(
-      (
-        await run([
-          "asc",
-          "screenshots",
-          "capture",
-          "--bundle-id",
-          IPHONE_BUNDLE,
-          "--name",
-          name,
-          "--output-dir",
-          dir,
-          "--udid",
-          await simulatorUdid(store),
-        ])
-      ).toString()
-    ) as { path: string };
+    const receipt = yield* json(
+      Schema.Struct({ path: Schema.String }),
+      yield* execText([
+        "asc",
+        "screenshots",
+        "capture",
+        "--bundle-id",
+        IPHONE_BUNDLE,
+        "--name",
+        name,
+        "--output-dir",
+        dir,
+        "--udid",
+        yield* simulatorUdid(store),
+      ]),
+      "asc screenshots capture"
+    );
     if (path.resolve(receipt.path) !== file) {
-      renameSync(receipt.path, file);
+      yield* fs.rename(receipt.path, file);
     }
   }
-  console.log(`Captured ${path.relative(root, file)}`);
-};
+  yield* Console.log(`Captured ${path.relative(root, file)}`);
+});
 
-const [first, second] = process.argv.slice(2);
-if (first === "prepare") {
-  await prepare(second as StoreId);
-} else if (first && first in STORES && second) {
-  await capture(first as StoreId, second);
-} else {
-  console.error(
+const main = Effect.fnUntraced(function* (argv: string[]) {
+  const [first, second] = argv;
+  if (first === "prepare") {
+    return yield* prepare(second as StoreId);
+  }
+  if (first && first in STORES && second) {
+    return yield* capture(first as StoreId, second, argv);
+  }
+  return yield* failed(
     `Usage: capture.ts prepare <store> | <store> <name>, where store is ${Object.keys(STORES).join(", ")}`
   );
-  process.exit(1);
+});
+
+if (import.meta.main) {
+  runScript(screenshotScript(main(process.argv.slice(2))));
 }

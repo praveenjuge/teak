@@ -1,47 +1,43 @@
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
 import path from "node:path";
+import { Console, Effect, FileSystem, Schema } from "effect";
+import { Base64 } from "effect/encoding";
 import type { Page } from "playwright-core";
-import { launchBrowser, ROOT, WALLPAPER } from "../lib.ts";
+import { runScript } from "../../lib/runtime.ts";
+import {
+  exec,
+  failed,
+  launchBrowser,
+  promised,
+  ROOT,
+  scopedPage,
+  screenshotScript,
+  WALLPAPER,
+} from "../lib.ts";
 import { FEATURE_GRAPHIC, PROMO_TILES, STORES, type StoreId } from "./shots.ts";
 
 const root = ROOT;
 const cache = path.join(import.meta.dir, ".cache");
 const ink = "#253529";
 
-const dataURI = (file: string, type = "image/png") => {
-  if (!existsSync(file)) {
-    throw new Error(`Missing capture: ${path.relative(root, file)}`);
+/** A file as a data: URI, for pages set from HTML. */
+const dataURI = Effect.fnUntraced(function* (file: string, type = "image/png") {
+  const fs = yield* FileSystem.FileSystem;
+  if (!(yield* fs.exists(file))) {
+    return yield* failed(`Missing capture: ${path.relative(root, file)}`);
   }
-  return `data:${type};base64,${readFileSync(file).toString("base64")}`;
-};
+  return `data:${type};base64,${Base64.encode(yield* fs.readFile(file))}`;
+});
 
-const run = async (cmd: string[], cwd?: string) => {
-  const proc = Bun.spawn(cmd, { cwd, stdout: "pipe", stderr: "pipe" });
-  const [out, err, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  if (code !== 0) {
-    throw new Error(`${cmd.slice(0, 3).join(" ")} failed:\n${err || out}`);
-  }
-  return out;
-};
-
-const frameCaptures = async (id: StoreId): Promise<Map<string, string>> => {
+/** Frames a store's captures in its device with `asc screenshots frame`. */
+const frameCaptures = Effect.fnUntraced(function* (id: StoreId) {
+  const fs = yield* FileSystem.FileSystem;
   const store = STORES[id];
   if (!store.frame) {
-    throw new Error(`${id} has no device frame`);
+    return yield* failed(`${id} has no device frame`);
   }
   const dir = path.join(cache, id);
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(dir, { recursive: true });
+  yield* fs.remove(dir, { recursive: true, force: true });
+  yield* fs.makeDirectory(dir, { recursive: true });
   const { device, size } = store.frame;
   const screens = store.shots
     .map(
@@ -56,11 +52,11 @@ const frameCaptures = async (id: StoreId): Promise<Map<string, string>> => {
     )
     .join("\n");
   const config = path.join(dir, "koubou.yaml");
-  writeFileSync(
+  yield* fs.writeFileString(
     config,
     `project:\n  name: teak\n  output_dir: framed\n  device: "${device}"\n  output_size: [${size.join(", ")}]\nscreenshots:\n${screens}\n`
   );
-  await run(
+  yield* exec(
     [
       "asc",
       "screenshots",
@@ -70,7 +66,7 @@ const frameCaptures = async (id: StoreId): Promise<Map<string, string>> => {
       "--output-dir",
       path.join(dir, "receipts"),
     ],
-    dir
+    { cwd: dir }
   );
   const framed = new Map<string, string>();
   for (const { name } of store.shots) {
@@ -80,18 +76,23 @@ const frameCaptures = async (id: StoreId): Promise<Map<string, string>> => {
       device.replaceAll(" ", "_"),
       `${name}.png`
     );
-    framed.set(name, dataURI(file));
+    framed.set(name, yield* dataURI(file));
   }
   return framed;
-};
+});
 
 // Allo, the web app's font, embedded so headlines never fall back.
-const allo = dataURI(
-  path.join(root, "apps/web/src/styles/fonts/AlloVariableFriendly.woff2"),
-  "font/woff2"
+const ALLO = path.join(
+  root,
+  "apps/web/src/styles/fonts/AlloVariableFriendly.woff2"
 );
 
-const base = (width: number, height: number, wallpaper: string) => `
+const base = (
+  width: number,
+  height: number,
+  wallpaper: string,
+  allo: string
+) => `
   @font-face { font-family: "Allo"; src: url(${allo}) format("woff2"); font-weight: 100 900; }
   * { box-sizing: border-box; }
   body { margin: 0; width: ${width}px; height: ${height}px; overflow: hidden; position: relative;
@@ -273,105 +274,218 @@ const settle = async (page: Page) => {
   await page.evaluate(() => document.fonts.ready);
 };
 
-const requested = process.argv.slice(2) as StoreId[];
-const stores = requested.length
-  ? requested
-  : (Object.keys(STORES) as StoreId[]);
-for (const id of stores) {
-  if (!(id in STORES)) {
-    throw new Error(`Unknown store: ${id}`);
-  }
-}
-
-const readJSON = (file: string) =>
-  JSON.parse(readFileSync(path.join(root, file), "utf8"));
-const native = readJSON("apps/apple/store/store.config.json").screenshots;
-const configured: Partial<Record<StoreId, string[]>> = {
-  "apple-iphone": native.iphone,
-  "apple-ipad": native.ipad,
-  "apple-mac": native.mac,
-};
-for (const id of stores) {
-  const listed = configured[id];
-  const names = STORES[id].shots.map(({ name }) => `${name}.png`);
-  if (listed && listed.join() !== names.join()) {
-    throw new Error(
-      `The ${id} store config lists ${listed.join(", ")}, but shots.ts renders ${names.join(", ")}.`
-    );
-  }
-}
-
-const wallpaper = dataURI(WALLPAPER, "image/jpeg");
-const framed = new Map<StoreId, Map<string, string>>();
-for (const id of stores) {
-  if (STORES[id].frame) {
-    framed.set(id, await frameCaptures(id));
-  }
-}
-const captures = new Map(
-  stores.map((id) => [
-    id,
-    STORES[id].shots.map(({ name, headline, source, overlay }) => {
-      const capture = (file: string) =>
-        dataURI(path.join(root, STORES[id].sourceDir, `${file}.png`));
-      return {
-        name,
-        headline,
-        image: framed.get(id)?.get(name) ?? capture(source ?? name),
-        overlay: overlay ? capture(overlay) : undefined,
-      };
+const StoreConfig = Schema.fromJsonString(
+  Schema.Struct({
+    screenshots: Schema.Struct({
+      iphone: Schema.Array(Schema.String),
+      ipad: Schema.Array(Schema.String),
+      mac: Schema.Array(Schema.String),
     }),
-  ])
+  })
 );
 
-const browser = await launchBrowser();
-try {
-  for (const id of stores) {
-    const store = STORES[id];
-    const page = await browser.newPage({
-      viewport: store.viewport,
-      deviceScaleFactor: store.scale,
-    });
-    const outputDir = path.join(root, store.outputDir);
-    rmSync(outputDir, { recursive: true, force: true });
-    mkdirSync(outputDir, { recursive: true });
-    for (const shot of captures.get(id) ?? []) {
-      await page.setContent(
-        `<style>${base(store.viewport.width, store.viewport.height, wallpaper)}</style>${pageFor[store.layout](shot.headline, shot.image, shot.overlay)}`
-      );
-      await settle(page);
-      await page.$$eval("img.panel", (panels) => {
-        for (const panel of panels as HTMLImageElement[]) {
+const apple: Partial<Record<StoreId, string>> = {
+  "apple-iphone": "APP_IPHONE_67",
+  "apple-ipad": "APP_IPAD_PRO_3GEN_129",
+  "apple-mac": "APP_DESKTOP",
+};
+
+/** Sets `html` on `page`, fits its headline and writes the PNG to `output`. */
+const shoot = (
+  page: Page,
+  html: string,
+  text: string,
+  output: string,
+  { selector = "h1", panels = false } = {}
+) =>
+  promised(`rendering ${path.relative(root, output)}`, async () => {
+    await page.setContent(html);
+    await settle(page);
+    if (panels) {
+      await page.$$eval("img.panel", (images) => {
+        for (const panel of images as HTMLImageElement[]) {
           panel.style.width = `${panel.naturalWidth / 2}px`;
         }
       });
       await trimImages(page);
-      await fitHeadline(page, shot.headline);
-      await page.screenshot({ path: path.join(outputDir, `${shot.name}.png`) });
-      console.log(
-        `Rendered ${path.relative(root, outputDir)}/${shot.name}.png`
-      );
     }
-    await page.close();
+    await fitHeadline(page, text, selector);
+    await page.screenshot({ path: output });
+  }).pipe(
+    Effect.andThen(Console.log(`Rendered ${path.relative(root, output)}`))
+  );
+
+const render = Effect.fn("renderStoreImages")(function* (requested: string[]) {
+  const fs = yield* FileSystem.FileSystem;
+  const stores = (
+    requested.length ? requested : Object.keys(STORES)
+  ) as StoreId[];
+  for (const id of stores) {
+    if (!(id in STORES)) {
+      return yield* failed(`Unknown store: ${id}`);
+    }
   }
 
-  if (stores.includes("android")) {
-    const page = await browser.newPage({
-      viewport: { width: 1024, height: 500 },
-    });
-    const capture = dataURI(
-      path.join(
-        root,
-        STORES.android.sourceDir,
-        `${FEATURE_GRAPHIC.capture}.png`
+  const native = (yield* fs
+    .readFileString(path.join(root, "apps/apple/store/store.config.json"))
+    .pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(StoreConfig)),
+      Effect.mapError((error) =>
+        failed(`apps/apple/store/store.config.json: ${error.message}`)
       )
-    );
-    const logo = dataURI(
-      path.join(root, "apps/docs/public/favicon.svg"),
-      "image/svg+xml"
-    );
-    await page.setContent(`
-      <style>${base(1024, 500, wallpaper)}
+    )).screenshots;
+  const configured: Partial<Record<StoreId, readonly string[]>> = {
+    "apple-iphone": native.iphone,
+    "apple-ipad": native.ipad,
+    "apple-mac": native.mac,
+  };
+  for (const id of stores) {
+    const listed = configured[id];
+    const names = STORES[id].shots.map(({ name }) => `${name}.png`);
+    if (listed && listed.join() !== names.join()) {
+      return yield* failed(
+        `The ${id} store config lists ${listed.join(", ")}, but shots.ts renders ${names.join(", ")}.`
+      );
+    }
+  }
+
+  const wallpaper = yield* dataURI(WALLPAPER, "image/jpeg");
+  const allo = yield* dataURI(ALLO, "font/woff2");
+  const framed = new Map<StoreId, Map<string, string>>();
+  for (const id of stores) {
+    if (STORES[id].frame) {
+      framed.set(id, yield* frameCaptures(id));
+    }
+  }
+  const capture = (id: StoreId, file: string) =>
+    dataURI(path.join(root, STORES[id].sourceDir, `${file}.png`));
+
+  yield* Effect.scoped(
+    Effect.gen(function* () {
+      const browser = yield* launchBrowser();
+      for (const id of stores) {
+        const store = STORES[id];
+        const outputDir = path.join(root, store.outputDir);
+        yield* fs.remove(outputDir, { recursive: true, force: true });
+        yield* fs.makeDirectory(outputDir, { recursive: true });
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const page = yield* scopedPage(browser, {
+              viewport: store.viewport,
+              deviceScaleFactor: store.scale,
+            });
+            for (const {
+              name,
+              headline: text,
+              source,
+              overlay,
+            } of store.shots) {
+              const image =
+                framed.get(id)?.get(name) ??
+                (yield* capture(id, source ?? name));
+              const over = overlay ? yield* capture(id, overlay) : undefined;
+              yield* shoot(
+                page,
+                `<style>${base(store.viewport.width, store.viewport.height, wallpaper, allo)}</style>${pageFor[store.layout](text, image, over)}`,
+                text,
+                path.join(outputDir, `${name}.png`),
+                { panels: true }
+              );
+            }
+          })
+        );
+      }
+
+      if (stores.includes("android")) {
+        const shot = yield* capture("android", FEATURE_GRAPHIC.capture);
+        const logo = yield* dataURI(
+          path.join(root, "apps/docs/public/favicon.svg"),
+          "image/svg+xml"
+        );
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const page = yield* scopedPage(browser, {
+              viewport: { width: 1024, height: 500 },
+            });
+            yield* shoot(
+              page,
+              featureGraphicHtml({ allo, logo, shot, wallpaper }),
+              FEATURE_GRAPHIC.headline,
+              path.join(root, FEATURE_GRAPHIC.output),
+              { selector: "h2" }
+            );
+          })
+        );
+      }
+
+      // Chrome Web Store promo tiles: the wordmark and the tagline, and on
+      // the marquee the real popup beside them.
+      if (stores.includes("extension")) {
+        const wordmark = yield* dataURI(
+          path.join(root, "apps/docs/public/logos/logo-light.svg"),
+          "image/svg+xml"
+        );
+        const popup = yield* capture("extension", PROMO_TILES.capture);
+        for (const { name, size } of PROMO_TILES.tiles) {
+          const [width, height] = size;
+          yield* Effect.scoped(
+            Effect.gen(function* () {
+              const page = yield* scopedPage(browser, {
+                viewport: { width, height },
+                deviceScaleFactor: 1,
+              });
+              yield* shoot(
+                page,
+                promoTileHtml({
+                  allo,
+                  height,
+                  popup,
+                  wallpaper,
+                  width,
+                  wordmark,
+                }),
+                PROMO_TILES.headline,
+                path.join(root, PROMO_TILES.outputDir, `${name}.png`),
+                { selector: "h2" }
+              );
+            })
+          );
+        }
+      }
+    })
+  );
+
+  for (const id of stores) {
+    const deviceType = apple[id];
+    if (deviceType) {
+      yield* exec([
+        "asc",
+        "screenshots",
+        "validate",
+        "--path",
+        path.join(root, STORES[id].outputDir),
+        "--device-type",
+        deviceType,
+        "--output",
+        "json",
+      ]);
+      yield* Console.log(`asc validated ${id} (${deviceType}).`);
+    }
+  }
+});
+
+const featureGraphicHtml = ({
+  allo,
+  logo,
+  shot,
+  wallpaper,
+}: {
+  allo: string;
+  logo: string;
+  shot: string;
+  wallpaper: string;
+}) => `
+      <style>${base(1024, 500, wallpaper, allo)}
         .scrim { position: absolute; z-index: 1; inset: 0;
           background: linear-gradient(90deg, rgba(246,248,240,.94) 0, rgba(246,248,240,.82) 46%, rgba(246,248,240,0) 70%); }
         .copy { position: absolute; z-index: 2; left: 72px; top: 0; bottom: 0; width: 520px;
@@ -387,33 +501,26 @@ try {
       </style>
       <div class="scrim"></div>
       <div class="copy"><img src="${logo}">${headline(FEATURE_GRAPHIC.headline, 520, "h2")}<p>${escapeHtml(FEATURE_GRAPHIC.subtitle)}</p></div>
-      <div class="shot"><img src="${capture}"></div>`);
-    await settle(page);
-    await fitHeadline(page, FEATURE_GRAPHIC.headline, "h2");
-    await page.screenshot({ path: path.join(root, FEATURE_GRAPHIC.output) });
-    console.log(`Rendered ${FEATURE_GRAPHIC.output}`);
-    await page.close();
-  }
+      <div class="shot"><img src="${shot}"></div>`;
 
-  // Chrome Web Store promo tiles: the wordmark and the tagline, and on the
-  // marquee the real popup beside them.
-  if (stores.includes("extension")) {
-    const wordmark = dataURI(
-      path.join(root, "apps/docs/public/logos/logo-light.svg"),
-      "image/svg+xml"
-    );
-    const popup = dataURI(
-      path.join(root, STORES.extension.sourceDir, `${PROMO_TILES.capture}.png`)
-    );
-    for (const { name, size } of PROMO_TILES.tiles) {
-      const [width, height] = size;
-      const marquee = width > 1000;
-      const page = await browser.newPage({
-        viewport: { width, height },
-        deviceScaleFactor: 1,
-      });
-      await page.setContent(`
-        <style>${base(width, height, wallpaper)}
+const promoTileHtml = ({
+  allo,
+  height,
+  popup,
+  wallpaper,
+  width,
+  wordmark,
+}: {
+  allo: string;
+  height: number;
+  popup: string;
+  wallpaper: string;
+  width: number;
+  wordmark: string;
+}) => {
+  const marquee = width > 1000;
+  return `
+        <style>${base(width, height, wallpaper, allo)}
           .copy { position: absolute; z-index: 2; top: 0; bottom: 0;
             display: flex; flex-direction: column; justify-content: center; }
           h2 { margin: 0; letter-spacing: -0.02em; line-height: 1.06; font-weight: 700; text-wrap: balance; }
@@ -436,38 +543,9 @@ try {
         </style>
         <div class="scrim"></div>
         <div class="copy"><img src="${wordmark}">${headline(PROMO_TILES.headline, marquee ? 640 : 380, "h2")}</div>
-        ${marquee ? `<img class="shot" src="${popup}">` : ""}`);
-      await settle(page);
-      await fitHeadline(page, PROMO_TILES.headline, "h2");
-      const output = path.join(PROMO_TILES.outputDir, `${name}.png`);
-      await page.screenshot({ path: path.join(root, output) });
-      console.log(`Rendered ${output}`);
-      await page.close();
-    }
-  }
-} finally {
-  await browser.close();
-}
-
-const apple: Partial<Record<StoreId, string>> = {
-  "apple-iphone": "APP_IPHONE_67",
-  "apple-ipad": "APP_IPAD_PRO_3GEN_129",
-  "apple-mac": "APP_DESKTOP",
+        ${marquee ? `<img class="shot" src="${popup}">` : ""}`;
 };
-for (const id of stores) {
-  const deviceType = apple[id];
-  if (deviceType) {
-    await run([
-      "asc",
-      "screenshots",
-      "validate",
-      "--path",
-      path.join(root, STORES[id].outputDir),
-      "--device-type",
-      deviceType,
-      "--output",
-      "json",
-    ]);
-    console.log(`asc validated ${id} (${deviceType}).`);
-  }
+
+if (import.meta.main) {
+  runScript(screenshotScript(render(process.argv.slice(2))));
 }
