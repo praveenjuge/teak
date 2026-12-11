@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { PUBLIC_API_BODIES } from "@teak/api/bodies";
 import { API_OPERATIONS } from "@teak/api/openapi/document";
 import { checkV1Body, checkV1Query } from "@teak/api/requestCheck";
@@ -24,7 +24,9 @@ import { serveV1Operation } from "./operation";
 // and JSON body, probed with good and bad values, through the contract's
 // decoding (`@teak/api/requestCheck`) and through the vault alone. Where
 // the contract decodes an operation (`CONTRACT_DECODES`), it must never
-// refuse what the vault takes, and must refuse as the vault does.
+// refuse what the vault takes, and must refuse as the vault does: the same
+// code, and the same message for one bad value (with several, each side
+// may name a different one first).
 
 const authKit = await fakeAuthKit();
 let world: Scenario;
@@ -98,6 +100,8 @@ const pathFor = (id: PublicApiOperationId) =>
 interface Probe {
   body?: string;
   query: string;
+  /** Several bad parameters: each side may name a different one first. */
+  several?: boolean;
 }
 
 const probesFor = (id: PublicApiOperationId): Probe[] => {
@@ -115,6 +119,17 @@ const probesFor = (id: PublicApiOperationId): Probe[] => {
   }
   if (queryFields.length > 0) {
     probes.push({ query: "unknown=1" });
+  }
+  // Several bad parameters at once: both must name the same one first.
+  if (queryFields.length > 1) {
+    for (const value of ["abc", "-1", "1.5", " "]) {
+      probes.push({
+        query: queryFields
+          .map((field) => `${field}=${encodeURIComponent(value)}`)
+          .join("&"),
+        several: true,
+      });
+    }
   }
   const body = ((PUBLIC_API_BODIES as Record<string, { fields?: object }>)[
     id
@@ -134,6 +149,7 @@ const probesFor = (id: PublicApiOperationId): Probe[] => {
 
 /** Where the contract and the vault judged a probe differently. */
 const disagreements = async (id: PublicApiOperationId) => {
+  await seed();
   const { method } = PUBLIC_API_OPERATIONS[id];
   const headers = { Authorization: `Bearer ${await authKit.sign()}` };
   const caller = (await authorizeV1(
@@ -177,7 +193,10 @@ const disagreements = async (id: PublicApiOperationId) => {
     };
     if (response.status !== 400) {
       found.push(`${label}: contract refused, vault ${response.status}`);
-    } else if (vault.code !== contract.code || vault.error !== contract.error) {
+    } else if (
+      vault.code !== contract.code ||
+      (vault.error !== contract.error && !probe.several)
+    ) {
       found.push(
         `${label}: contract "${contract.error}", vault "${vault.error}"`
       );
@@ -186,12 +205,13 @@ const disagreements = async (id: PublicApiOperationId) => {
   return found;
 };
 
-beforeAll(async () => {
+/** A fresh vault for each operation, so one's writes don't change the next's answers. */
+const seed = async () => {
   world = await scenario();
   await world.put("users", [userDoc()]);
   await world.put("cards", [card]);
   await world.put("folders", [folder]);
-});
+};
 
 describe("the /v1 contract decodes as the vault does", () => {
   for (const id of [...CONTRACT_DECODES].sort()) {
@@ -199,4 +219,20 @@ describe("the /v1 contract decodes as the vault does", () => {
       expect(await disagreements(id)).toEqual([]);
     });
   }
+});
+
+// `PARITY_REPORT=1 bun test contractParity` lists what still differs for the
+// operations the vault judges alone.
+describe.skipIf(!process.env.PARITY_REPORT)("not decoded yet", () => {
+  test("report", async () => {
+    for (const id of Object.keys(API_OPERATIONS) as PublicApiOperationId[]) {
+      if (CONTRACT_DECODES.has(id) || id === "bootstrapAccount") {
+        continue;
+      }
+      const found = await disagreements(id);
+      if (found.length > 0) {
+        console.log(`\n## ${id} (${found.length})\n${found.join("\n")}`);
+      }
+    }
+  }, 600_000);
 });

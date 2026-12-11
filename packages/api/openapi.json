@@ -4999,8 +4999,7 @@
             "description": "Page size, default 50. A whole number above 100 returns 100; anything that isn't a whole number from 1 up is `400 INVALID_INPUT`.",
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 100
+              "minimum": 1
             }
           },
           {
@@ -5411,8 +5410,7 @@
             "description": "Page size, default 50. A whole number above 100 returns 100; anything that isn't a whole number from 1 up is `400 INVALID_INPUT`.",
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 100
+              "minimum": 1
             }
           }
         ],

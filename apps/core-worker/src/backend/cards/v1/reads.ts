@@ -1,4 +1,5 @@
 import type { Doc } from "@teak/shared/model";
+import { CARD_CONTENT_KINDS } from "@teak/shared/publicApiContract";
 import { PUBLIC_API_MAX_LIMIT } from "@teak/shared/publicApiLimits";
 import { applyQuoteFormattingToList } from "@teak/shared/quoteFormatting";
 import { combineSearchQueries } from "@teak/shared/search/qualifiers";
@@ -749,13 +750,13 @@ const getCard = async (ctx: ReadContext, call: V1Call) => {
 };
 
 const getCardContent = async (ctx: ReadContext, call: V1Call) => {
-  const card = loadCard(ctx, call);
   const kind = call.query.get("kind");
   if (kind !== null && !(CARD_TEXT_KINDS as readonly string[]).includes(kind)) {
     throw invalidInput(
-      `Query parameter \`kind\` must be one of: ${CARD_TEXT_KINDS.join(", ")}`
+      `Query parameter \`kind\` must be one of: ${CARD_CONTENT_KINDS.join(", ")}`
     );
   }
+  const card = loadCard(ctx, call);
   return v1Json(
     200,
     await cardContent(

@@ -8,8 +8,10 @@ import {
   SEARCH_QUERY_HELP,
 } from "@teak/shared/publicApiContract";
 import { PUBLIC_API_MAX_LIMIT } from "@teak/shared/publicApiLimits";
-import { Schema } from "effect";
+import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
+import { Schema, SchemaTransformation } from "effect";
 import { THUMBNAIL_TYPES_DESCRIPTION } from "../bodies";
+import type { QueryReading } from "../requestCheck";
 import { documented, Url } from "../schema";
 import {
   BulkCardsRequest,
@@ -32,20 +34,45 @@ import type { ApiOperations } from "./build";
 
 const LIMIT_DESCRIPTION = `Page size, default 50. A whole number above ${PUBLIC_API_MAX_LIMIT} returns ${PUBLIC_API_MAX_LIMIT}; anything that isn't a whole number from 1 up is \`400 INVALID_INPUT\`.`;
 
+/** A query parameter's one refusal, whatever is wrong with it. */
+const refused = (name: string, problem: string) =>
+  `Query parameter \`${name}\` ${problem}`;
+
+/**
+ * Text the vault trims, and leaves out when blank (`parseOptionalString`).
+ */
+const TEXT: QueryReading = { blank: "absent", trim: true };
+
+/** `limit`: a whole number from 1; one above the most is the most. */
 const limit = () =>
   Schema.optionalKey(
     Schema.Finite.check(Schema.isInt())
       .check(Schema.isGreaterThanOrEqualTo(1))
-      .check(Schema.isLessThanOrEqualTo(PUBLIC_API_MAX_LIMIT))
       .annotate({ description: LIMIT_DESCRIPTION })
+      .pipe(
+        Schema.decodeTo(
+          Schema.Finite,
+          SchemaTransformation.transform({
+            decode: (size) => Math.min(size, PUBLIC_API_MAX_LIMIT),
+            encode: (size) => size,
+          })
+        )
+      )
+      .annotate({
+        message: refused(
+          "limit",
+          `must be a whole number from 1 to ${PUBLIC_API_MAX_LIMIT}`
+        ),
+      })
   );
 
-const flag = (description?: string) => {
-  const schema = Schema.Boolean;
-  return Schema.optionalKey(
-    description ? schema.annotate({ description }) : schema
+const flag = (name: string, description?: string) =>
+  Schema.optionalKey(
+    Schema.Boolean.annotate({
+      ...(description ? { description } : {}),
+      message: refused(name, "must be `true` or `false`"),
+    })
   );
-};
 
 const repeatable = (description: string) =>
   Schema.optionalKey(Schema.Array(Schema.String).annotate({ description }));
@@ -86,6 +113,11 @@ export const cardOperations = {
         Schema.Literals(SEARCH_MODES)
           .check(documented({ default: "hybrid" }))
           .annotate({
+            message: refused(
+              "mode",
+              "must be `hybrid`, `keyword` or `semantic`"
+            ),
+            queryReading: TEXT,
             description:
               "How `q` finds cards: `hybrid` (default) matches words and meaning, so `cozy reading nook` also finds a photo of an armchair by a window; `keyword` matches words only; `semantic` matches meaning only. Filters, qualifiers and `sort` apply in every mode. The response's `searchMode` says which ran.",
           })
@@ -94,6 +126,11 @@ export const cardOperations = {
       cursor: Schema.optionalKey(Schema.String),
       sort: Schema.optionalKey(
         Schema.Literals(PUBLIC_API_CARD_SORTS).annotate({
+          message: refused(
+            "sort",
+            `must be one of: ${PUBLIC_API_CARD_SORTS.join(", ")}`
+          ),
+          queryReading: TEXT,
           description:
             "Order by the date each card was last saved (`savedAt`): `newest` (default) or `oldest`. Saving a link that's already in Teak moves its card to the top of `newest`; an imported card keeps its original date. Or `shuffle`: a stable random order picked by `shuffleSeed`. A search, tag or folder shuffles its matches (a search its best 400, a tag or folder its newest 2,000). Or `relevance` (Best match), with `q`: the search's top 64 results by how well they match its words, then the rest in search order. Without `q` it is `newest`. The response's `relevanceRanked` says whether the top results were scored; the first page decides, and every later page keeps its order. Or `title` (A–Z by the title Teak shows the card under, ignoring case and accents), `site` (websites A–Z, cards without a site last), `updated` (last edited first) or `opened` (last opened in a Teak app first, never-opened cards last); ties go newest first. These four order a listing's or search's first 5,000 matches.",
         })
@@ -103,22 +140,29 @@ export const cardOperations = {
           .check(Schema.isGreaterThanOrEqualTo(0))
           .check(Schema.isLessThanOrEqualTo(2_147_483_647))
           .annotate({
+            queryReading: { invalid: "absent" },
             description:
               "Required with `sort=shuffle`: a whole number from 0 to 2147483647. The same seed gives the same order on every page and device; pick a new one to reshuffle. A `cursor` only works with the seed that issued it.",
           })
       ),
       type: Schema.optionalKey(
         Schema.Array(Schema.Literals(PUBLIC_API_CARD_TYPES)).annotate({
+          message: refused(
+            "type",
+            `must be one of: ${PUBLIC_API_CARD_TYPES.join(", ")}`
+          ),
+          queryReading: TEXT,
           description:
             "Repeat to match any selected card type, for example type=image&type=link.",
         })
       ),
       tag: Schema.optionalKey(Schema.String),
-      favorited: flag(),
+      favorited: flag("favorited"),
       pinned: flag(
+        "pinned",
         "Only cards pinned to the top of the library, like `q=is:pinned`. Without a search, the pinned cards come back in their pinned order as one page."
       ),
-      trashed: flag("List only cards in Trash when true."),
+      trashed: flag("trashed", "List only cards in Trash when true."),
       folder: Schema.optionalKey(
         Schema.String.annotate({
           description:
@@ -127,6 +171,11 @@ export const cardOperations = {
       ),
       archived: Schema.optionalKey(
         Schema.Literals(ARCHIVED_FILTERS).annotate({
+          message: refused(
+            "archived",
+            "must be `exclude`, `only` or `include`"
+          ),
+          queryReading: { trim: true },
           description:
             "Archived cards to list: `exclude` (the default) leaves them out, `only` lists just them, `include` lists them with the rest. Trash lists every trashed card whatever this says.",
         })
@@ -136,12 +185,16 @@ export const cardOperations = {
       hex: repeatable(ANY_VALUE),
       createdAfter: Schema.optionalKey(
         Schema.Finite.annotate({
+          message: refused("createdAfter", "must be a number"),
+          queryReading: { blank: "absent" },
           description:
             "Only cards saved at or after this time (Unix ms): the card's `savedAt`, which is when it was created unless the same link was saved again since.",
         })
       ),
       createdBefore: Schema.optionalKey(
         Schema.Finite.annotate({
+          message: refused("createdBefore", "must be a number"),
+          queryReading: { blank: "absent" },
           description:
             "Only cards saved at or before this time (Unix ms), by `savedAt`.",
         })
@@ -191,7 +244,9 @@ export const cardOperations = {
   listCardChanges: {
     summary: "List card changes since a timestamp",
     query: Schema.Struct({
-      since: Schema.Finite,
+      since: Schema.Finite.annotate({
+        message: refused("since", "must be a number"),
+      }),
       cursor: Schema.optionalKey(Schema.String),
       limit: limit(),
     }),
@@ -215,7 +270,13 @@ export const cardOperations = {
     summary: "Find a non-deleted card saved from the same link",
     description:
       "Matches a card outside Trash saved from the same link, ignoring `http`/`https`, a leading `www.`, a trailing slash, a `#fragment` (except `#/` and `#!` routes) and `utm_*`, `fbclid` and `gclid` parameters. Other parameters, their order and the path's case count. Archived cards match; when several do, the newest is returned. Percent-encode `#` in the `url` parameter, or the client drops the fragment before sending.",
-    query: Schema.Struct({ url: Url.check(Schema.isMaxLength(8192)) }),
+    query: Schema.Struct({
+      url: Url.check(Schema.isMaxLength(8192))
+        .check(
+          Schema.makeFilter((url: string) => isSafeExternalUrl(url.trim()))
+        )
+        .annotate({ message: "Provide an HTTP or HTTPS URL" }),
+    }),
     response: DuplicateCard,
     responseDescription: "Matching card ID, or null",
     errors: {
@@ -228,6 +289,7 @@ export const cardOperations = {
     summary: "Get a card",
     query: Schema.Struct({
       includeTrashed: flag(
+        "includeTrashed",
         "Return the card even when it is in Trash (with `isDeleted: true`) when true; otherwise a card in Trash is 404."
       ),
     }),
@@ -247,6 +309,7 @@ export const cardOperations = {
     summary: "Delete a card",
     query: Schema.Struct({
       permanent: flag(
+        "permanent",
         "Permanently remove a card that is already in Trash, and its files, when true; otherwise move the card to Trash."
       ),
     }),
@@ -265,6 +328,10 @@ export const cardOperations = {
     query: Schema.Struct({
       kind: Schema.optionalKey(
         Schema.Literals(CARD_CONTENT_KINDS).annotate({
+          message: refused(
+            "kind",
+            `must be one of: ${CARD_CONTENT_KINDS.join(", ")}`
+          ),
           description:
             "Which text to return when a card has more than one. Without it the response is a link's article, then a document's text, then a transcript, then a note's content.",
         })

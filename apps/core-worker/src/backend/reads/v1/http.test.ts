@@ -72,7 +72,7 @@ describe("/v1 through the HttpApi contract", () => {
     });
   });
 
-  test("a query the contract refuses gets the vault's answer", async () => {
+  test("refuses a query as the vault would, and reads it as the vault does", async () => {
     expect(await call("GET", "/v1/cards?limit=abc")).toEqual({
       status: 400,
       body: {
@@ -81,6 +81,21 @@ describe("/v1 through the HttpApi contract", () => {
       },
     });
     expect((await call("GET", "/v1/cards?limit=5")).status).toBe(200);
+    // Read as the vault reads them: a blank mode is no mode, a repeated
+    // parameter its first value, a limit above the most is the most.
+    for (const query of ["mode=", "sort=%20", "limit=500", "q=a&q=b"]) {
+      expect((await call("GET", `/v1/cards?${query}`)).status).toBe(200);
+    }
+    expect(vaultCalls).toBe(5);
+    expect(await call("GET", "/v1/cards?mode=fast")).toEqual({
+      status: 400,
+      body: {
+        code: "INVALID_INPUT",
+        error:
+          "Query parameter `mode` must be `hybrid`, `keyword` or `semantic`",
+      },
+    });
+    expect(vaultCalls).toBe(5);
   });
 
   test("a body keeps the vault's answer, whatever its content type", async () => {

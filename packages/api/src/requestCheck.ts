@@ -1,12 +1,12 @@
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
-import { Exit, Schema, SchemaAST } from "effect";
+import { Exit, Schema, SchemaAST, type SchemaIssue } from "effect";
 import {
   PUBLIC_API_BODIES,
   type PublicApiBodyOperationId,
   parsePublicApiBody,
 } from "./bodies";
 import { v1Endpoint } from "./httpApi";
-import { decodeRequest, explainFirstIssue } from "./issues";
+import { decodeRequest, leafMessage, leaves } from "./issues";
 import { API_OPERATIONS } from "./openapi/document";
 
 // What the `/v1` contract makes of a request's query and JSON body, decoded
@@ -48,21 +48,61 @@ const queryDecoderOf = (id: PublicApiOperationId) => {
  * The query as the vault reads it: a parameter the contract takes once is
  * its first value (`URLSearchParams.get`), a list every value.
  */
+const queryFieldsOf = (id: PublicApiOperationId): Schema.Struct.Fields =>
+  (API_OPERATIONS[id] as { query?: Schema.Struct<Schema.Struct.Fields> }).query
+    ?.fields ?? {};
+
 const queryRecord = (id: PublicApiOperationId, params: URLSearchParams) => {
-  const fields =
-    (API_OPERATIONS[id] as { query?: Schema.Struct<Schema.Struct.Fields> })
-      .query?.fields ?? {};
+  const fields = queryFieldsOf(id);
   const record: Record<string, string | string[]> = {};
   for (const [name, field] of Object.entries(fields)) {
     if (!params.has(name)) {
       continue;
     }
-    const list =
-      SchemaAST.toEncoded((field as Schema.Top).ast)._tag === "Arrays";
-    record[name] = list ? params.getAll(name) : (params.get(name) as string);
+    const schema = field as Schema.Top;
+    const reading = queryReadingOf(schema);
+    const read = (value: string) => (reading.trim ? value.trim() : value);
+    const kept = (value: string) =>
+      !(reading.blank === "absent" && value === "");
+    if (SchemaAST.toEncoded(schema.ast)._tag === "Arrays") {
+      const values = params.getAll(name).map(read).filter(kept);
+      if (values.length > 0) {
+        record[name] = values;
+      }
+      continue;
+    }
+    const value = read(params.get(name) as string);
+    if (
+      kept(value) &&
+      !(reading.invalid === "absent" && !takes(schema, value))
+    ) {
+      record[name] = value;
+    }
   }
   return record;
 };
+
+/**
+ * How the vault reads a query parameter before judging it, as its schema's
+ * `queryReading` annotation says: trimmed, a blank value as no value, or a
+ * value it can't read as no value. By default, as it was sent.
+ */
+export interface QueryReading {
+  readonly blank?: "absent";
+  readonly invalid?: "absent";
+  readonly trim?: boolean;
+}
+
+const queryReadingOf = (schema: Schema.Top): QueryReading =>
+  SchemaAST.resolveAt<QueryReading>("queryReading")(schema.ast) ?? {};
+
+/** Whether a parameter's schema takes a value. */
+const takes = (schema: Schema.Top, value: string) =>
+  Exit.isSuccess(
+    Schema.decodeUnknownExit(
+      Schema.toCodecStringTree(schema) as unknown as Schema.Decoder<unknown>
+    )(value)
+  );
 
 /** The query parameters, refused or not. */
 export const checkV1Query = (
@@ -82,9 +122,42 @@ export const checkV1Query = (
     code: "INVALID_INPUT",
     error:
       failure._tag === "Some"
-        ? explainFirstIssue(failure.value.issue)
+        ? explainQueryIssue(id, failure.value.issue)
         : "Invalid input",
   };
+};
+
+/**
+ * A refused parameter's message: its field's own `message` when it has
+ * one (one sentence whatever is wrong, as the vault words it), otherwise
+ * the first problem's message, which a check words in full.
+ */
+const explainQueryIssue = (
+  id: PublicApiOperationId,
+  issue: SchemaIssue.Issue
+): string => {
+  const [first] = leaves(issue);
+  if (!first) {
+    return "Invalid input";
+  }
+  const name =
+    first._tag === "Pointer" && first.path.length > 0
+      ? String(first.path[0])
+      : undefined;
+  if (name === undefined) {
+    return leafMessage(first);
+  }
+  const field = queryFieldsOf(id)[name] as Schema.Top | undefined;
+  const message = field
+    ? SchemaAST.resolveAt<string>("message")(field.ast)
+    : undefined;
+  if (typeof message === "string") {
+    return message;
+  }
+  const inner = first._tag === "Pointer" ? first.issue : first;
+  return inner._tag === "Filter"
+    ? leafMessage(first)
+    : `Query parameter \`${name}\` is invalid`;
 };
 
 /**
