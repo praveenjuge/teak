@@ -6,7 +6,8 @@
     ".": "./src/index.ts",
     "./locales": "./src/locales.ts",
     "./react": "./src/react.tsx",
-    "./messages/*": "./messages/*"
+    "./messages/*": "./messages/*",
+    "./effect": "./src/effect.ts"
   },
   "scripts": {
     "test": "bun test src",
@@ -14,6 +15,7 @@
   },
   "dependencies": {
     "@formatjs/icu-messageformat-parser": "3.5.23",
+    "effect": "catalog:",
     "use-intl": "catalog:"
   },
   "devDependencies": {

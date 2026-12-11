@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { Exit, Schema } from "effect";
 import {
   flattenCatalog,
   messageSignature,
 } from "../../packages/i18n/src/catalog";
+import { catalogSchema } from "../../packages/i18n/src/effect";
 import { SUPPORTED_LOCALES } from "../../packages/i18n/src/locales";
 import {
   parseNativeMessage,
@@ -26,6 +28,11 @@ for (const [name, dir] of [
 ] as const) {
   const english = readCatalog(dir, "en.json");
   const readLocale = (locale: string) => readCatalog(dir, `${locale}.json`);
+  const readRaw = (locale: string): unknown =>
+    JSON.parse(readFileSync(join(dir, `${locale}.json`), "utf8"));
+  const englishSchema = catalogSchema(
+    readRaw("en") as Parameters<typeof catalogSchema>[0]
+  );
 
   describe(`${name} i18n catalogs`, () => {
     test("there is one catalog per supported language and no others", () => {
@@ -62,31 +69,12 @@ for (const [name, dir] of [
       describe(locale, () => {
         const catalog = readLocale(locale);
 
-        test("has every English key and no others", () => {
-          const missing = [...english.keys()].filter(
-            (key) => !catalog.has(key)
+        test("fits English's Schema: its keys, valid ICU, its placeholders, plurals and tags", () => {
+          const exit = Schema.decodeUnknownExit(englishSchema)(
+            readRaw(locale),
+            { errors: "all", onExcessProperty: "error" }
           );
-          const extra = [...catalog.keys()].filter((key) => !english.has(key));
-          expect({ missing, extra }).toEqual({ missing: [], extra: [] });
-        });
-
-        test("keeps English placeholders, plurals and tags in valid ICU", () => {
-          const mismatched = [...catalog].flatMap(([key, message]) => {
-            const source = english.get(key);
-            if (source === undefined) {
-              return [];
-            }
-            try {
-              const expected = messageSignature(source);
-              const actual = messageSignature(message);
-              return Bun.deepEquals(actual, expected)
-                ? []
-                : [`${key}: expected ${expected.join(", ")}; got ${actual}`];
-            } catch (error) {
-              return [`${key}: ${(error as Error).message}`];
-            }
-          });
-          expect(mismatched).toEqual([]);
+          expect(Exit.isSuccess(exit) ? "" : String(exit)).toBe("");
         });
 
         test("translates rather than copying English", () => {

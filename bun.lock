@@ -231,6 +231,7 @@
       "name": "@teak/i18n",
       "dependencies": {
         "@formatjs/icu-messageformat-parser": "3.5.23",
+        "effect": "catalog:",
         "use-intl": "catalog:",
       },
       "devDependencies": {

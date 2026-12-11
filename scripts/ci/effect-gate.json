@@ -39,14 +39,6 @@
     "tryCatch": 101,
     "fetch": 4
   },
-  "packages/i18n": {
-    "async": 3,
-    "newPromise": 0,
-    "promiseApi": 0,
-    "thenChain": 0,
-    "tryCatch": 0,
-    "fetch": 0
-  },
   "packages/sdk": {
     "async": 7,
     "newPromise": 0,

@@ -20,6 +20,8 @@ The web app, browser extension, MCP card view (`apps/core-worker/mcp-app`) and A
 | One catalog per language | `packages/i18n/messages/<locale>.json` |
 | Hooks: `useTranslations`, `useUiLocale`, `useIntlLocale` | `@teak/i18n/react` |
 | A translator outside React | `createTeakTranslator` from `@teak/i18n` |
+| A translator in Effect code: the `Translator` service, `Translator.layer(locale)` and `yield* translate("common.save")` | `@teak/i18n/effect` |
+| The Schema a translation must fit (`catalogSchema`: English's keys, valid ICU, its placeholders, plurals and tags) | `@teak/i18n/effect`, used by `scripts/repo/i18n-catalog.test.ts` |
 | Server error messages | `errors.*` keys, `apps/web/src/lib/serverErrors.ts`, `hooks/useServerErrors.ts` |
 | The native apps' catalogs (the `native`, `apple` and `android` namespaces) | `packages/i18n/messages/native/<locale>.json` |
 | Generated native files | Apple: `TeakCore/Resources/Localizable.xcstrings`, `Teak/Resources/InfoPlist.xcstrings`, the Safari extension's `_locales`. Android: `core/i18n/src/main/res/values*/strings.xml`, `locales_config.xml` |
