@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import { Effect } from "effect";
 import { FETCHER_HEADERS } from "../../fetcher/src/protocol";
 import { runOp } from "../test/opsHarness";
 import { FakeBucket, JPEG_BYTES } from "../test/testsupport";
+import { RendererUnavailable } from "./containerPool";
+import { MediaStoreFailed } from "./mediaJobs";
+import { remoteAsset } from "./remoteAsset";
 
 const KEY = "users/u1/cards/c1/link-preview-image/abc";
 
@@ -125,5 +129,65 @@ describe("store-remote-asset", () => {
     const { calls, outcome } = await storeAsset(imageResponse, params);
     expect(outcome).toBe("INVALID_INPUT");
     expect(calls).toEqual([]);
+  });
+});
+
+describe("remoteAsset failures, as an Effect", () => {
+  const params = {
+    destinationKey: KEY,
+    kind: "image" as const,
+    url: "https://cdn.example/a.jpg",
+  };
+
+  test("a fetcher error status fails as RENDERER_UNAVAILABLE", async () => {
+    const pool = fetcherPool(() => new Response("no", { status: 502 }));
+    const error = await Effect.runPromise(
+      Effect.flip(
+        remoteAsset(
+          {
+            BUCKET: new FakeBucket() as never,
+            LINK_FETCHER: pool.namespace,
+            LINK_FETCHER_INSTANCES: "1",
+          },
+          params
+        )
+      )
+    );
+    expect(error).toBeInstanceOf(RendererUnavailable);
+    expect((error as RendererUnavailable).reason).toBe("fetcher_status_502");
+  });
+
+  test("a skip the fetcher reports is a result, not a failure", async () => {
+    const pool = fetcherPool(() =>
+      Response.json({ reason: "too_large", status: 200 }, { status: 422 })
+    );
+    const result = await Effect.runPromise(
+      remoteAsset(
+        {
+          BUCKET: new FakeBucket() as never,
+          LINK_FETCHER: pool.namespace,
+          LINK_FETCHER_INSTANCES: "1",
+        },
+        params
+      )
+    );
+    expect(result).toMatchObject({ stored: false });
+  });
+
+  test("an R2 write that fails is MediaStoreFailed, and INTERNAL for the op", async () => {
+    const pool = fetcherPool(imageResponse);
+    const env = {
+      BUCKET: {
+        put: () => Promise.reject(new Error("r2 write failed")),
+      } as never,
+      LINK_FETCHER: pool.namespace,
+      LINK_FETCHER_INSTANCES: "1",
+    };
+    const error = await Effect.runPromise(
+      Effect.flip(remoteAsset(env, params))
+    );
+    expect(error).toBeInstanceOf(MediaStoreFailed);
+    const { outcome } = await runOp(env, "store-remote-asset", params);
+    expect(outcome).toBe("INTERNAL");
   });
 });

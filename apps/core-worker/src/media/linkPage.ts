@@ -1,11 +1,12 @@
 import { sha256Hex } from "@teak/shared/files/hash";
+import { Effect } from "effect";
 import {
   FETCHER_PAGE_PATH,
   type FetcherPageRequest,
   type FetcherPageResponse,
 } from "../../fetcher/src/protocol";
 import { errorMessage } from "../errors";
-import { InvalidOpInput } from "../opFailure";
+import { InvalidOpInput, runOpEffect } from "../opFailure";
 import {
   FILES_LINK_PAGE_MAX_URL_LENGTH,
   type FilesLinkPageParams,
@@ -14,8 +15,12 @@ import {
   isLinkPageFailureReason,
 } from "../protocol";
 import { validScrapeSelectors } from "./browserRender";
-import { RendererUnavailable } from "./containerPool";
-import { type LinkFetcherEnv, postToFetcher } from "./linkFetcher";
+import {
+  type ContainerError,
+  containerStep,
+  RendererUnavailable,
+} from "./containerPool";
+import { fetcherPost, type LinkFetcherEnv } from "./linkFetcher";
 
 export type LinkPageEnv = LinkFetcherEnv & {
   LINK_PAGE_CACHE?: KVNamespace;
@@ -147,65 +152,106 @@ const writeCached = async (
   }
 };
 
-export const fetchLinkPage = async (
+/** Cancels a response body that won't be read, ignoring its errors. */
+const discard = (response: Response): Effect.Effect<void> =>
+  Effect.promise(
+    async () => await response.body?.cancel().catch(() => undefined)
+  );
+
+/**
+ * Selectors scraped in the browser when the static page found none. A
+ * failed scrape keeps the static ones (and isn't cached) rather than failing.
+ */
+const scrapedInBrowser = async (
+  page: FetcherPageResponse,
+  params: FilesLinkPageParams,
+  scrape: NonNullable<LinkPageDeps["scrape"]> | undefined
+): Promise<{
+  renderFailed: boolean;
+  selectors: FilesScrapeResult["selectors"];
+  source: "browser" | "static";
+}> => {
+  if (!(page.html && !hasResults(page.selectors) && scrape)) {
+    return { renderFailed: false, selectors: page.selectors, source: "static" };
+  }
+  try {
+    const { selectors } = await scrape(page.html, params.selectors);
+    return { renderFailed: false, selectors, source: "browser" };
+  } catch (error) {
+    console.warn("fetch-link-page: browser scrape failed; keeping static", {
+      message: errorMessage(error),
+    });
+    return { renderFailed: true, selectors: page.selectors, source: "static" };
+  }
+};
+
+/**
+ * A page through the link fetcher, or from the cache. A page the fetcher
+ * couldn't read answers `fetched: false`; a fetcher that didn't answer, or
+ * answered nonsense, fails with RENDERER_UNAVAILABLE.
+ */
+export const linkPage = (
   env: LinkPageEnv,
   params: FilesLinkPageParams,
   deps: LinkPageDeps = {}
-): Promise<FilesLinkPageResult> => {
-  const cache = env.LINK_PAGE_CACHE;
-  const key = cache ? await cacheKey(params) : "";
-  const cached = cache && !params.fresh ? await readCached(cache, key) : null;
-  if (cached) {
-    return cached;
-  }
-
-  const request: FetcherPageRequest = {
-    selectors: params.selectors,
-    url: params.url,
-  };
-  const response = await postToFetcher(
-    env,
-    FETCHER_PAGE_PATH,
-    request,
-    deps.random
-  );
-  if (response.status === 422) {
-    return await readFailure(response);
-  }
-  if (!response.ok) {
-    await response.body?.cancel().catch(() => undefined);
-    throw new RendererUnavailable(`fetcher_status_${response.status}`);
-  }
-  const page = await response.json().catch(() => null);
-  if (!isPageResponse(page)) {
-    throw new RendererUnavailable("fetcher_bad_response");
-  }
-
-  let { selectors } = page;
-  let source: "browser" | "static" = "static";
-  let renderFailed = false;
-  if (page.html && !hasResults(selectors) && deps.scrape) {
-    try {
-      selectors = (await deps.scrape(page.html, params.selectors)).selectors;
-      source = "browser";
-    } catch (error) {
-      renderFailed = true;
-      console.warn("fetch-link-page: browser scrape failed; keeping static", {
-        message: errorMessage(error),
-      });
+): Effect.Effect<FilesLinkPageResult, ContainerError> =>
+  Effect.gen(function* () {
+    const cache = env.LINK_PAGE_CACHE;
+    const key = cache ? yield* containerStep(() => cacheKey(params)) : "";
+    const cached =
+      cache && !params.fresh
+        ? yield* Effect.promise(() => readCached(cache, key))
+        : null;
+    if (cached) {
+      return cached;
     }
-  }
 
-  const result: FilesLinkPageResult = {
-    charset: page.charset,
-    fetched: true,
-    htmlGzipBase64: await gzipBase64(page.html),
-    pageUrl: page.pageUrl,
-    selectors,
-    source,
-  };
-  if (cache && page.cacheable && !renderFailed) {
-    await writeCached(cache, key, result);
-  }
-  return result;
-};
+    const request: FetcherPageRequest = {
+      selectors: params.selectors,
+      url: params.url,
+    };
+    const response = yield* fetcherPost(
+      env,
+      FETCHER_PAGE_PATH,
+      request,
+      deps.random
+    );
+    if (response.status === 422) {
+      return yield* containerStep(() => readFailure(response));
+    }
+    if (!response.ok) {
+      yield* discard(response);
+      return yield* new RendererUnavailable(
+        `fetcher_status_${response.status}`
+      );
+    }
+    const page: unknown = yield* Effect.promise(() =>
+      response.json().catch(() => null)
+    );
+    if (!isPageResponse(page)) {
+      return yield* new RendererUnavailable("fetcher_bad_response");
+    }
+
+    const { renderFailed, selectors, source } = yield* Effect.promise(() =>
+      scrapedInBrowser(page, params, deps.scrape)
+    );
+    const result: FilesLinkPageResult = {
+      charset: page.charset,
+      fetched: true,
+      htmlGzipBase64: yield* containerStep(() => gzipBase64(page.html)),
+      pageUrl: page.pageUrl,
+      selectors,
+      source,
+    };
+    if (cache && page.cacheable && !renderFailed) {
+      yield* Effect.promise(() => writeCached(cache, key, result));
+    }
+    return result;
+  });
+
+/** `linkPage` for async code, throwing what it threw before. */
+export const fetchLinkPage = (
+  env: LinkPageEnv,
+  params: FilesLinkPageParams,
+  deps: LinkPageDeps = {}
+): Promise<FilesLinkPageResult> => runOpEffect(linkPage(env, params, deps));

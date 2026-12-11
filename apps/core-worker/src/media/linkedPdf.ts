@@ -8,9 +8,10 @@ import {
   isArxivPdfUrl,
   parseArxivId,
 } from "@teak/shared/utils/arxiv";
-import { InvalidOpInput } from "../opFailure";
+import { Effect } from "effect";
+import { InvalidOpInput, type OpFailure, runOpEffect } from "../opFailure";
 import type { FilesLinkedPdfParams, FilesLinkedPdfResult } from "../protocol";
-import { FilesBucket, runThrowingCause } from "../services";
+import { FilesBucket, type R2ReadFailed } from "../services";
 import { TEAKBOT_USER_AGENT } from "../userAgent";
 import { withFixedLength } from "./containerPool";
 
@@ -61,27 +62,16 @@ const fetchPdf = async (
   return { reason: "fetch_failed", stored: false };
 };
 
-export const storeLinkedPdf = async (
+/**
+ * Downloads the paper's PDF into R2. Never fails: every way the download
+ * can go wrong answers `stored: false` with its reason.
+ */
+const downloadPdf = async (
   env: { BUCKET: R2Bucket },
   params: FilesLinkedPdfParams,
-  fetcher: typeof fetch = fetch
+  id: string,
+  fetcher: typeof fetch
 ): Promise<FilesLinkedPdfResult> => {
-  const existing = await runThrowingCause(
-    FilesBucket.layer(env.BUCKET),
-    FilesBucket.use((files) => files.head(params.destinationKey))
-  );
-  if (existing) {
-    return {
-      contentType: existing.httpMetadata?.contentType ?? "application/pdf",
-      reused: true,
-      size: existing.size,
-      stored: true,
-    };
-  }
-  const id = parseArxivId(params.url);
-  if (!id) {
-    throw new InvalidOpInput("invalid_linked_pdf_params");
-  }
   let response: Response | FilesLinkedPdfResult;
   try {
     response = await fetchPdf(
@@ -128,3 +118,39 @@ export const storeLinkedPdf = async (
   }
   return { contentType, reused: false, size: length, stored: true };
 };
+
+/**
+ * The arXiv paper's PDF stored at `destinationKey`, or the one already
+ * there. Fails only on bad params or an R2 read that keeps failing.
+ */
+export const linkedPdf = (
+  env: { BUCKET: R2Bucket },
+  params: FilesLinkedPdfParams,
+  fetcher: typeof fetch = fetch
+): Effect.Effect<FilesLinkedPdfResult, OpFailure | R2ReadFailed> =>
+  Effect.gen(function* () {
+    const existing = yield* FilesBucket.use((files) =>
+      files.head(params.destinationKey)
+    ).pipe(Effect.provide(FilesBucket.layer(env.BUCKET)));
+    if (existing) {
+      return {
+        contentType: existing.httpMetadata?.contentType ?? "application/pdf",
+        reused: true,
+        size: existing.size,
+        stored: true,
+      };
+    }
+    const id = parseArxivId(params.url);
+    if (!id) {
+      return yield* new InvalidOpInput("invalid_linked_pdf_params");
+    }
+    return yield* Effect.promise(() => downloadPdf(env, params, id, fetcher));
+  });
+
+/** `linkedPdf` for async code, throwing what it threw before. */
+export const storeLinkedPdf = (
+  env: { BUCKET: R2Bucket },
+  params: FilesLinkedPdfParams,
+  fetcher: typeof fetch = fetch
+): Promise<FilesLinkedPdfResult> =>
+  runOpEffect(linkedPdf(env, params, fetcher));
