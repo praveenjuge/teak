@@ -14,12 +14,10 @@ import { PAGE_SNAPSHOT_ROLE } from "@teak/shared/pageArchive";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { isCardHidden } from "@teak/shared/tags";
 import { cardAppUrl } from "@teak/shared/webRoutes";
-import { eq } from "drizzle-orm";
 import { Effect } from "effect";
-import { onGlobal } from "../../../services/globalDatabase";
+import { asGlobalFailure } from "../../../services/globalDatabase";
 import { reprocessCardForUser } from "../../../workflows/cardProcessing/vault/reprocess";
 import { type ApiCardSource, changeSourceFor } from "../../auth/v1Caller";
-import { accountStorageObjects } from "../../global/schema";
 import { isDocumentId } from "../../reads/appApi";
 import { appBaseUrl } from "../../reads/appUrl";
 import type { ReadContext } from "../../reads/context";
@@ -166,12 +164,11 @@ const acceptPageSnapshots = Effect.fn("v1.acceptPageSnapshots")(function* (
     ) {
       continue;
     }
-    const owners = yield* onGlobal(call.prepare.global, (db) =>
-      db
-        .select({ userId: accountStorageObjects.userId })
-        .from(accountStorageObjects)
-        .where(eq(accountStorageObjects.key, key))
-        .limit(2)
+    const { sql } = call.prepare.global;
+    const owners = yield* asGlobalFailure(
+      sql<{
+        userId: string;
+      }>`SELECT user_id AS "userId" FROM account_storage_objects WHERE key = ${key} LIMIT 2`
     );
     if (owners.length === 1 && owners[0]?.userId === call.prepare.teakUserId) {
       accepted.add(key);

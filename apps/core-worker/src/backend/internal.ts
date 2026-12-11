@@ -1,5 +1,4 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { eq } from "drizzle-orm";
 import { Effect } from "effect";
 import { type Context, Hono } from "hono";
 import { fromPromise } from "../boundary/entry";
@@ -7,9 +6,9 @@ import { answerJson, handle, handleMiddleware } from "../boundary/route";
 import { errorMessage } from "../errors";
 import { GlobalDatabase, type VaultStub, Vaults } from "../services";
 import { readSecret, settings } from "../services/config";
+import { asGlobalFailure } from "../services/globalDatabase";
 import { devSeedRoutes } from "./devSeed/routes";
 import type { Env } from "./env";
-import * as globalSchema from "./global/schema";
 import { listBackups } from "./vault/backup";
 
 // Operator routes: not part of the API, not in its OpenAPI document. They
@@ -74,16 +73,12 @@ const outsideRecoveryWindow = (at: number | undefined) =>
 
 /** Why the account's vault can't be restored: gone, or being deleted. */
 const accountRefusal = (teakUserId: string) =>
-  GlobalDatabase.use((global) =>
-    global.query((db) =>
-      db
-        .select({
-          deletedAt: globalSchema.users.deletedAt,
-          deletionStartedAt: globalSchema.users.deletionStartedAt,
-        })
-        .from(globalSchema.users)
-        .where(eq(globalSchema.users.teakUserId, teakUserId))
-        .limit(1)
+  GlobalDatabase.use(({ sql }) =>
+    asGlobalFailure(
+      sql<{
+        deletedAt: number | null;
+        deletionStartedAt: number | null;
+      }>`SELECT deleted_at AS "deletedAt", deletion_started_at AS "deletionStartedAt" FROM users WHERE teak_user_id = ${teakUserId} LIMIT 1`
     )
   ).pipe(
     Effect.map(([owner]) => {

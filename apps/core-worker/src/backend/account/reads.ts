@@ -10,15 +10,14 @@ import type { Doc } from "@teak/shared/model";
 import { OAUTH_SURFACES } from "@teak/shared/oauthSurfaces";
 import { subscriptionStatusOf } from "@teak/shared/polarPlans";
 import { CONNECT_CONSENT_ID, WORKOS_CLIENT_ID } from "@teak/shared/workosIds";
-import { and, desc, eq, sql } from "drizzle-orm";
 import { Effect, Schema } from "effect";
 import { readSetting, settings } from "../../services/config";
-import { onGlobal } from "../../services/globalDatabase";
+import { asGlobalFailure } from "../../services/globalDatabase";
 import { listApiKeys } from "../global/apiKeys";
-import { inboundEmailSettings, workosConsents } from "../global/schema";
+import { workosConsents } from "../global/schema";
 import { type AppReads, appRead, paginationOpts } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
-import { documentsFrom } from "../reads/documents";
+import { documentsOfRows } from "../reads/documents";
 import { decodePageCursor, lastPage, nextPage } from "../reads/pagination";
 import { vaultSetupStartedAt } from "../vault/setup";
 import {
@@ -97,27 +96,15 @@ const listConnections = Effect.fn("account.listConnections")(function* (
   if (start === "end") {
     return lastPage([]);
   }
-  const rows = documentsFrom<ConsentDoc>(
+  const { sql } = ctx.global;
+  const rows = documentsOfRows<ConsentDoc>(
     workosConsents,
-    yield* onGlobal(ctx.global, (db) =>
-      db
-        .select()
-        .from(workosConsents)
-        .where(
-          and(
-            eq(workosConsents.userId, teakUserId),
-            start
-              ? sql`(${workosConsents.firstSeenAt}, ${workosConsents.creationTime}, ${workosConsents.id}) < (${start[0]}, ${start[1]}, ${start[2]})`
-              : undefined
-          )
-        )
-        .orderBy(
-          desc(workosConsents.firstSeenAt),
-          desc(workosConsents.creationTime),
-          desc(workosConsents.id)
-        )
-        .limit(numItems)
-        .values()
+    yield* asGlobalFailure(
+      sql`SELECT * FROM workos_consents WHERE user_id = ${teakUserId}${
+        start
+          ? sql` AND (first_seen_at, creation_time, id) < (${start[0]}, ${start[1]}, ${start[2]})`
+          : sql``
+      } ORDER BY first_seen_at DESC, creation_time DESC, id DESC LIMIT ${numItems}`
     )
   );
   const page = rows
@@ -156,15 +143,12 @@ const inboundSettings = Effect.fn("account.inboundSettings")(function* (
   ) {
     return null;
   }
-  const rows = yield* onGlobal(ctx.global, (db) =>
-    db
-      .select({
-        enabled: inboundEmailSettings.enabled,
-        lastReceivedAt: inboundEmailSettings.lastReceivedAt,
-      })
-      .from(inboundEmailSettings)
-      .where(eq(inboundEmailSettings.userId, userId))
-      .limit(2)
+  const { sql } = ctx.global;
+  const rows = yield* asGlobalFailure(
+    sql<{
+      enabled: number;
+      lastReceivedAt: number | null;
+    }>`SELECT enabled, last_received_at AS "lastReceivedAt" FROM inbound_email_settings WHERE user_id = ${userId} LIMIT 2`
   );
   if (rows.length > 1) {
     return yield* Effect.die(
@@ -176,7 +160,7 @@ const inboundSettings = Effect.fn("account.inboundSettings")(function* (
     address: inboundSaveAddress(
       inboundEmailDomain(accountEnv(ctx).INBOUND_EMAIL_DOMAIN)
     ),
-    enabled: inbound?.enabled === true,
+    enabled: inbound?.enabled === 1,
     lastReceivedAt: inbound?.lastReceivedAt ?? null,
     sender: owner.email,
     senderVerified: owner.emailVerified === true,

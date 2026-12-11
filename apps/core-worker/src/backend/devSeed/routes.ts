@@ -1,11 +1,9 @@
-import { and, eq, isNull } from "drizzle-orm";
 import { Effect, Option, Schema } from "effect";
 import { Hono } from "hono";
 import { fromPromise } from "../../boundary/entry";
 import { handle } from "../../boundary/route";
 import { GlobalDatabase, Vaults } from "../../services";
 import type { Env } from "../env";
-import { users } from "../global/schema";
 import { findSeedPack, isLocalDevWorker, unknownPackMessage } from "./packs";
 
 // `POST /internal/dev/seed`: seeds a dev pack into the account of a WorkOS
@@ -30,16 +28,11 @@ const SeedBody = Schema.Struct({
 
 /** The live account linked to a WorkOS user, from D1 `users`. */
 const accountFor = (workosUserId: string) =>
-  GlobalDatabase.use((global) =>
-    global.query((db) =>
-      db
-        .select({ teakUserId: users.teakUserId })
-        .from(users)
-        .where(
-          and(eq(users.workosUserId, workosUserId), isNull(users.deletedAt))
-        )
-        .limit(1)
-    )
+  GlobalDatabase.use(
+    ({ sql }) =>
+      sql<{
+        teakUserId: string;
+      }>`SELECT teak_user_id AS "teakUserId" FROM users WHERE workos_user_id = ${workosUserId} AND deleted_at IS NULL LIMIT 1`
   ).pipe(
     Effect.map(([owner]) => owner?.teakUserId ?? null),
     Effect.orDie

@@ -1,8 +1,9 @@
-import { and, eq } from "drizzle-orm";
 import { Effect } from "effect";
-import { GlobalDatabaseFailed } from "../../services/globalDatabase";
+import {
+  asGlobalFailure,
+  type GlobalDatabaseFailed,
+} from "../../services/globalDatabase";
 import { cardEntitlement } from "../account/profile";
-import { accountDeletionStates, users } from "../global/schema";
 import type { GlobalDb, ReadEnv, VaultDb } from "../reads/context";
 import type { WriteAccount, WriteContext } from "./context";
 import { queueVaultTask } from "./outbox";
@@ -35,24 +36,14 @@ export interface PrepareContext {
 export const writeAccount = Effect.fn("writeAccount")(function* (
   prepare: PrepareContext
 ) {
-  const d1 = <T>(run: () => PromiseLike<T>) =>
-    Effect.tryPromise({
-      try: () => Promise.resolve().then(run),
-      catch: (cause) => new GlobalDatabaseFailed({ cause }),
-    });
-  const [deletion] = yield* d1(() =>
-    prepare.global
-      .select({ id: accountDeletionStates.id })
-      .from(accountDeletionStates)
-      .where(eq(accountDeletionStates.userId, prepare.teakUserId))
-      .limit(1)
+  const { sql } = prepare.global;
+  const [deletion] = yield* asGlobalFailure(
+    sql`SELECT id FROM account_deletion_states WHERE user_id = ${prepare.teakUserId} LIMIT 1`
   );
-  const [owner] = yield* d1(() =>
-    prepare.global
-      .select({ deletedAt: users.deletedAt })
-      .from(users)
-      .where(and(eq(users.teakUserId, prepare.teakUserId)))
-      .limit(1)
+  const [owner] = yield* asGlobalFailure(
+    sql<{
+      deletedAt: number | null;
+    }>`SELECT deleted_at AS "deletedAt" FROM users WHERE teak_user_id = ${prepare.teakUserId} LIMIT 1`
   );
   const deleting = deletion !== undefined;
   return {
