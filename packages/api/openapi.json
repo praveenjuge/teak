@@ -49,7 +49,12 @@
             ]
           }
         },
-        "required": ["id", "missing", "title", "type"],
+        "required": [
+          "id",
+          "missing",
+          "title",
+          "type"
+        ],
         "additionalProperties": true
       },
       "Card": {
@@ -93,7 +98,10 @@
                 "properties": {
                   "kind": {
                     "type": "string",
-                    "enum": ["full", "text_only"]
+                    "enum": [
+                      "full",
+                      "text_only"
+                    ]
                   },
                   "bytes": {
                     "type": "number"
@@ -102,7 +110,11 @@
                     "type": "number"
                   }
                 },
-                "required": ["kind", "bytes", "capturedAt"],
+                "required": [
+                  "kind",
+                  "bytes",
+                  "capturedAt"
+                ],
                 "additionalProperties": true
               },
               {
@@ -171,7 +183,10 @@
                     "type": "number"
                   }
                 },
-                "required": ["readingMinutes", "wordCount"],
+                "required": [
+                  "readingMinutes",
+                  "wordCount"
+                ],
                 "additionalProperties": true
               },
               {
@@ -255,7 +270,10 @@
                   "type": "string"
                 }
               },
-              "required": ["label", "value"],
+              "required": [
+                "label",
+                "value"
+              ],
               "additionalProperties": true
             }
           },
@@ -292,7 +310,10 @@
                     "type": "number"
                   }
                 },
-                "required": ["width", "height"],
+                "required": [
+                  "width",
+                  "height"
+                ],
                 "additionalProperties": true
               },
               {
@@ -324,7 +345,10 @@
                     "type": "number"
                   }
                 },
-                "required": ["width", "height"],
+                "required": [
+                  "width",
+                  "height"
+                ],
                 "additionalProperties": true
               },
               {
@@ -411,7 +435,10 @@
                     ]
                   }
                 },
-                "required": ["amount", "currency"],
+                "required": [
+                  "amount",
+                  "currency"
+                ],
                 "additionalProperties": true
               },
               {
@@ -468,7 +495,10 @@
                     }
                   }
                 },
-                "required": ["grid", "detail"],
+                "required": [
+                  "grid",
+                  "detail"
+                ],
                 "additionalProperties": true
               },
               {
@@ -495,7 +525,12 @@
                     "type": "number"
                   }
                 },
-                "required": ["url", "frames", "frameWidth", "frameHeight"],
+                "required": [
+                  "url",
+                  "frames",
+                  "frameWidth",
+                  "frameHeight"
+                ],
                 "additionalProperties": true
               },
               {
@@ -516,7 +551,9 @@
                   "type": "string"
                 }
               },
-              "required": ["hex"],
+              "required": [
+                "hex"
+              ],
               "additionalProperties": true
             }
           },
@@ -722,7 +759,10 @@
               "properties": {
                 "type": {
                   "type": "string",
-                  "enum": ["image", "video"]
+                  "enum": [
+                    "image",
+                    "video"
+                  ]
                 },
                 "url": {
                   "type": "string"
@@ -749,7 +789,10 @@
                   "type": "number"
                 }
               },
-              "required": ["type", "url"],
+              "required": [
+                "type",
+                "url"
+              ],
               "additionalProperties": true
             }
           },
@@ -1017,7 +1060,10 @@
                 "properties": {
                   "kind": {
                     "type": "string",
-                    "enum": ["full", "text_only"]
+                    "enum": [
+                      "full",
+                      "text_only"
+                    ]
                   },
                   "bytes": {
                     "type": "number"
@@ -1026,7 +1072,11 @@
                     "type": "number"
                   }
                 },
-                "required": ["kind", "bytes", "capturedAt"],
+                "required": [
+                  "kind",
+                  "bytes",
+                  "capturedAt"
+                ],
                 "additionalProperties": true
               },
               {
@@ -1095,7 +1145,10 @@
                     "type": "number"
                   }
                 },
-                "required": ["readingMinutes", "wordCount"],
+                "required": [
+                  "readingMinutes",
+                  "wordCount"
+                ],
                 "additionalProperties": true
               },
               {
@@ -1145,7 +1198,9 @@
                   "type": "string"
                 }
               },
-              "required": ["hex"],
+              "required": [
+                "hex"
+              ],
               "additionalProperties": true
             }
           },
@@ -1304,7 +1359,10 @@
                     }
                   }
                 },
-                "required": ["grid", "detail"],
+                "required": [
+                  "grid",
+                  "detail"
+                ],
                 "additionalProperties": true
               },
               {
@@ -1331,7 +1389,12 @@
                     "type": "number"
                   }
                 },
-                "required": ["url", "frames", "frameWidth", "frameHeight"],
+                "required": [
+                  "url",
+                  "frames",
+                  "frameWidth",
+                  "frameHeight"
+                ],
                 "additionalProperties": true
               },
               {
@@ -1411,7 +1474,10 @@
                     "type": "number"
                   }
                 },
-                "required": ["width", "height"],
+                "required": [
+                  "width",
+                  "height"
+                ],
                 "additionalProperties": true
               },
               {
@@ -1442,7 +1508,10 @@
                   "type": "string"
                 }
               },
-              "required": ["label", "value"],
+              "required": [
+                "label",
+                "value"
+              ],
               "additionalProperties": true
             }
           },
@@ -1518,7 +1587,10 @@
                     ]
                   }
                 },
-                "required": ["amount", "currency"],
+                "required": [
+                  "amount",
+                  "currency"
+                ],
                 "additionalProperties": true
               },
               {
@@ -1534,7 +1606,10 @@
               "properties": {
                 "type": {
                   "type": "string",
-                  "enum": ["image", "video"]
+                  "enum": [
+                    "image",
+                    "video"
+                  ]
                 },
                 "url": {
                   "type": "string"
@@ -1561,7 +1636,10 @@
                   "type": "number"
                 }
               },
-              "required": ["type", "url"],
+              "required": [
+                "type",
+                "url"
+              ],
               "additionalProperties": true
             }
           },
@@ -1703,7 +1781,10 @@
                     "type": "number"
                   }
                 },
-                "required": ["width", "height"],
+                "required": [
+                  "width",
+                  "height"
+                ],
                 "additionalProperties": true
               },
               {
@@ -1814,7 +1895,10 @@
             "properties": {
               "field": {
                 "type": "string",
-                "enum": ["quote", "note"]
+                "enum": [
+                  "quote",
+                  "note"
+                ]
               },
               "highlightId": {
                 "type": "string"
@@ -1872,7 +1956,10 @@
             "description": "Opaque cursor for the next page, or null on the last page. Pages resume after the last item returned, so cards added or removed between requests never repeat or skip items. Pass it back unchanged with the same filters; an invalid cursor returns 400."
           }
         },
-        "required": ["hasMore", "nextCursor"],
+        "required": [
+          "hasMore",
+          "nextCursor"
+        ],
         "additionalProperties": true
       },
       "CreateCardRequest": {
@@ -1973,7 +2060,10 @@
           },
           "trashedDuplicate": {
             "type": "string",
-            "enum": ["report", "restore"],
+            "enum": [
+              "report",
+              "restore"
+            ],
             "description": "For a link whose card is in Trash: `report` saves nothing and answers `status: inTrash` with that card's `cardId`; `restore` brings that card back to the top, answering `wasTrashed: true`. Left out, the link is saved as a new card. Not allowed with `fileKey`."
           },
           "url": {
@@ -1997,26 +2087,39 @@
           },
           "resaved": {
             "type": "boolean",
-            "enum": [true],
+            "enum": [
+              true
+            ],
             "description": "Present and true when the link was already in Teak: no card was made, and the card that has it moved to the top of `sort=newest` (its `savedAt` is now). `cardId` and `card` are that card. Tags, notes and content sent with the save were not applied; PATCH /v1/cards/{cardId} to add them."
           },
           "status": {
             "type": "string",
-            "enum": ["created", "inTrash"],
+            "enum": [
+              "created",
+              "inTrash"
+            ],
             "description": "`created`, also for a re-save: check `resaved`. `inTrash` only with `trashedDuplicate: report`: nothing was saved, `cardId` is the card in Trash, and there is no `card`."
           },
           "wasArchived": {
             "type": "boolean",
-            "enum": [true],
+            "enum": [
+              true
+            ],
             "description": "Present and true when the re-saved card was archived; it is back in the library."
           },
           "wasTrashed": {
             "type": "boolean",
-            "enum": [true],
+            "enum": [
+              true
+            ],
             "description": "Present and true with `trashedDuplicate: restore` when the link's card came back from Trash."
           }
         },
-        "required": ["appUrl", "cardId", "status"],
+        "required": [
+          "appUrl",
+          "cardId",
+          "status"
+        ],
         "additionalProperties": true
       },
       "CreateUploadRequest": {
@@ -2034,7 +2137,11 @@
             "minLength": 1
           }
         },
-        "required": ["fileName", "fileSize", "mimeType"],
+        "required": [
+          "fileName",
+          "fileSize",
+          "mimeType"
+        ],
         "additionalProperties": false
       },
       "CreatePageSnapshotUploadRequest": {
@@ -2046,7 +2153,9 @@
             "description": "The gzipped page's exact size in bytes; at most 20971520 (20 MiB)."
           }
         },
-        "required": ["bytes"],
+        "required": [
+          "bytes"
+        ],
         "additionalProperties": false
       },
       "CreateUploadResponse": {
@@ -2063,7 +2172,9 @@
           },
           "method": {
             "type": "string",
-            "enum": ["PUT"]
+            "enum": [
+              "PUT"
+            ]
           },
           "uploadUrl": {
             "type": "string",
@@ -2108,7 +2219,10 @@
             ]
           }
         },
-        "required": ["items", "operation"],
+        "required": [
+          "items",
+          "operation"
+        ],
         "additionalProperties": false,
         "description": "Bulk operations do not accept `permanent`; permanently delete cards in Trash one at a time with DELETE /v1/cards/{cardId}?permanent=true."
       },
@@ -2159,11 +2273,20 @@
                 "type": "number"
               }
             },
-            "required": ["failed", "succeeded", "total"],
+            "required": [
+              "failed",
+              "succeeded",
+              "total"
+            ],
             "additionalProperties": true
           }
         },
-        "required": ["operation", "results", "failedIds", "summary"],
+        "required": [
+          "operation",
+          "results",
+          "failedIds",
+          "summary"
+        ],
         "additionalProperties": true
       },
       "CardsPageResponse": {
@@ -2180,12 +2303,20 @@
           },
           "similarity": {
             "type": "string",
-            "enum": ["ok", "pending", "unavailable"],
+            "enum": [
+              "ok",
+              "pending",
+              "unavailable"
+            ],
             "description": "With `similarTo`, `like:` or `mood:`: `pending` while the card is still being read (try again in a moment), `unavailable` for a card in Trash or not found."
           },
           "searchMode": {
             "type": "string",
-            "enum": ["hybrid", "keyword", "semantic"],
+            "enum": [
+              "hybrid",
+              "keyword",
+              "semantic"
+            ],
             "description": "With `q`: how the search found cards. `keyword` when meaning search was not used: `mode=keyword`, no words to search by meaning, or the meaning service was slow, down or rate-limited."
           },
           "relevanceRanked": {
@@ -2193,7 +2324,10 @@
             "description": "With `q` and `sort=relevance`: whether the search's top results are ordered by how well they match. `false` when scoring was slow, failed, rate-limited, or AI is turned off for the account; the results then keep the search order."
           }
         },
-        "required": ["items", "pageInfo"],
+        "required": [
+          "items",
+          "pageInfo"
+        ],
         "additionalProperties": true
       },
       "CardChangesResponse": {
@@ -2216,7 +2350,11 @@
             "$ref": "#/components/schemas/CardPageInfo"
           }
         },
-        "required": ["deletedIds", "items", "pageInfo"],
+        "required": [
+          "deletedIds",
+          "items",
+          "pageInfo"
+        ],
         "additionalProperties": true
       },
       "TagOperation": {
@@ -2227,7 +2365,11 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["rename", "merge", "delete"]
+            "enum": [
+              "rename",
+              "merge",
+              "delete"
+            ]
           },
           "from": {
             "type": "string",
@@ -2246,7 +2388,11 @@
           },
           "status": {
             "type": "string",
-            "enum": ["running", "completed", "failed"]
+            "enum": [
+              "running",
+              "completed",
+              "failed"
+            ]
           },
           "total": {
             "type": "number",
@@ -2312,7 +2458,11 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["rename", "merge", "delete"]
+            "enum": [
+              "rename",
+              "merge",
+              "delete"
+            ]
           },
           "from": {
             "type": "string",
@@ -2331,7 +2481,11 @@
           },
           "status": {
             "type": "string",
-            "enum": ["running", "completed", "failed"]
+            "enum": [
+              "running",
+              "completed",
+              "failed"
+            ]
           },
           "total": {
             "type": "number",
@@ -2408,7 +2562,9 @@
             "description": "null before the first tag change"
           }
         },
-        "required": ["operation"],
+        "required": [
+          "operation"
+        ],
         "additionalProperties": true
       },
       "Highlight": {
@@ -2440,7 +2596,11 @@
           },
           "source": {
             "type": "string",
-            "enum": ["reader", "api", "import"],
+            "enum": [
+              "reader",
+              "api",
+              "import"
+            ],
             "description": "Where it was made: in Teak's reader, through this API, or by an import. Clients should accept values they don't know."
           },
           "createdAt": {
@@ -2552,7 +2712,11 @@
           },
           "source": {
             "type": "string",
-            "enum": ["reader", "api", "import"],
+            "enum": [
+              "reader",
+              "api",
+              "import"
+            ],
             "description": "Where it was made: in Teak's reader, through this API, or by an import. Clients should accept values they don't know."
           },
           "createdAt": {
@@ -2672,7 +2836,9 @@
             "description": "Where the quote ends (exclusive)."
           }
         },
-        "required": ["quote"],
+        "required": [
+          "quote"
+        ],
         "additionalProperties": false
       },
       "HighlightUpdateRequest": {
@@ -2690,7 +2856,9 @@
             "description": "The new note, at most 2,000 characters, or null to clear it."
           }
         },
-        "required": ["note"],
+        "required": [
+          "note"
+        ],
         "additionalProperties": false
       },
       "Folder": {
@@ -2725,7 +2893,10 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["manual", "smart"],
+            "enum": [
+              "manual",
+              "smart"
+            ],
             "description": "`manual` folders hold the cards put in them; `smart` folders show the cards that match their `query` when listed."
           },
           "query": {
@@ -2815,7 +2986,10 @@
                     "type": "boolean"
                   }
                 },
-                "required": ["query", "enabled"],
+                "required": [
+                  "query",
+                  "enabled"
+                ],
                 "additionalProperties": true
               },
               {
@@ -2825,7 +2999,10 @@
             "description": "A search that files matching cards into the folder once their AI tags are written; null when the folder has none."
           }
         },
-        "required": ["autoTags", "autoFile"],
+        "required": [
+          "autoTags",
+          "autoFile"
+        ],
         "additionalProperties": true
       },
       "FolderRuleRun": {
@@ -2839,7 +3016,13 @@
           },
           "status": {
             "type": "string",
-            "enum": ["running", "done", "undoing", "undone", "superseded"]
+            "enum": [
+              "running",
+              "done",
+              "undoing",
+              "undone",
+              "superseded"
+            ]
           },
           "filedCount": {
             "type": "number",
@@ -2910,7 +3093,10 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["manual", "smart"],
+            "enum": [
+              "manual",
+              "smart"
+            ],
             "description": "`smart` saves a search as a folder and needs `query`. Defaults to `manual`."
           },
           "query": {
@@ -2943,7 +3129,9 @@
             "description": "False pauses the auto-file search without clearing it."
           }
         },
-        "required": ["name"],
+        "required": [
+          "name"
+        ],
         "additionalProperties": false
       },
       "FolderUpdateRequest": {
@@ -3022,7 +3210,9 @@
             "maxItems": 100
           }
         },
-        "required": ["cardIds"],
+        "required": [
+          "cardIds"
+        ],
         "additionalProperties": false
       },
       "FolderCardsResult": {
@@ -3049,7 +3239,11 @@
             "description": "Failed cards that are already in 50 folders."
           }
         },
-        "required": ["updatedIds", "failedIds", "folderLimitIds"],
+        "required": [
+          "updatedIds",
+          "failedIds",
+          "folderLimitIds"
+        ],
         "additionalProperties": true
       },
       "UpdateCardRequest": {
@@ -3153,7 +3347,10 @@
             "anyOf": [
               {
                 "type": "string",
-                "enum": ["snapshotting", "archiving"]
+                "enum": [
+                  "snapshotting",
+                  "archiving"
+                ]
               },
               {
                 "type": "null"
@@ -3258,7 +3455,13 @@
             "description": "Short-lived signed URL for the ZIP, present while the export is ready and not expired."
           }
         },
-        "required": ["id", "status", "createdAt", "updatedAt", "downloadUrl"],
+        "required": [
+          "id",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "downloadUrl"
+        ],
         "additionalProperties": true
       },
       "PinRequest": {
@@ -3268,7 +3471,9 @@
             "type": "boolean"
           }
         },
-        "required": ["isPinned"],
+        "required": [
+          "isPinned"
+        ],
         "additionalProperties": false
       },
       "PinOrderRequest": {
@@ -3284,7 +3489,9 @@
             "description": "Every pinned card's id exactly once, first to last. At most 12."
           }
         },
-        "required": ["cardIds"],
+        "required": [
+          "cardIds"
+        ],
         "additionalProperties": false
       },
       "PinnedCardsResponse": {
@@ -3297,7 +3504,9 @@
             }
           }
         },
-        "required": ["items"],
+        "required": [
+          "items"
+        ],
         "additionalProperties": true
       },
       "FavoriteRequest": {
@@ -3307,7 +3516,9 @@
             "type": "boolean"
           }
         },
-        "required": ["isFavorited"],
+        "required": [
+          "isFavorited"
+        ],
         "additionalProperties": false
       },
       "ThumbnailChanged": {
@@ -3351,7 +3562,10 @@
                 "properties": {
                   "kind": {
                     "type": "string",
-                    "enum": ["full", "text_only"]
+                    "enum": [
+                      "full",
+                      "text_only"
+                    ]
                   },
                   "bytes": {
                     "type": "number"
@@ -3360,7 +3574,11 @@
                     "type": "number"
                   }
                 },
-                "required": ["kind", "bytes", "capturedAt"],
+                "required": [
+                  "kind",
+                  "bytes",
+                  "capturedAt"
+                ],
                 "additionalProperties": true
               },
               {
@@ -3429,7 +3647,10 @@
                     "type": "number"
                   }
                 },
-                "required": ["readingMinutes", "wordCount"],
+                "required": [
+                  "readingMinutes",
+                  "wordCount"
+                ],
                 "additionalProperties": true
               },
               {
@@ -3513,7 +3734,10 @@
                   "type": "string"
                 }
               },
-              "required": ["label", "value"],
+              "required": [
+                "label",
+                "value"
+              ],
               "additionalProperties": true
             }
           },
@@ -3550,7 +3774,10 @@
                     "type": "number"
                   }
                 },
-                "required": ["width", "height"],
+                "required": [
+                  "width",
+                  "height"
+                ],
                 "additionalProperties": true
               },
               {
@@ -3582,7 +3809,10 @@
                     "type": "number"
                   }
                 },
-                "required": ["width", "height"],
+                "required": [
+                  "width",
+                  "height"
+                ],
                 "additionalProperties": true
               },
               {
@@ -3669,7 +3899,10 @@
                     ]
                   }
                 },
-                "required": ["amount", "currency"],
+                "required": [
+                  "amount",
+                  "currency"
+                ],
                 "additionalProperties": true
               },
               {
@@ -3726,7 +3959,10 @@
                     }
                   }
                 },
-                "required": ["grid", "detail"],
+                "required": [
+                  "grid",
+                  "detail"
+                ],
                 "additionalProperties": true
               },
               {
@@ -3753,7 +3989,12 @@
                     "type": "number"
                   }
                 },
-                "required": ["url", "frames", "frameWidth", "frameHeight"],
+                "required": [
+                  "url",
+                  "frames",
+                  "frameWidth",
+                  "frameHeight"
+                ],
                 "additionalProperties": true
               },
               {
@@ -3774,7 +4015,9 @@
                   "type": "string"
                 }
               },
-              "required": ["hex"],
+              "required": [
+                "hex"
+              ],
               "additionalProperties": true
             }
           },
@@ -3980,7 +4223,10 @@
               "properties": {
                 "type": {
                   "type": "string",
-                  "enum": ["image", "video"]
+                  "enum": [
+                    "image",
+                    "video"
+                  ]
                 },
                 "url": {
                   "type": "string"
@@ -4007,7 +4253,10 @@
                   "type": "number"
                 }
               },
-              "required": ["type", "url"],
+              "required": [
+                "type",
+                "url"
+              ],
               "additionalProperties": true
             }
           },
@@ -4229,7 +4478,10 @@
                     "description": "Unix ms"
                   }
                 },
-                "required": ["changeId", "undoUntil"],
+                "required": [
+                  "changeId",
+                  "undoUntil"
+                ],
                 "additionalProperties": true
               },
               {
@@ -4269,7 +4521,10 @@
             "description": "False when an earlier save already made the card"
           }
         },
-        "required": ["cardId", "created"],
+        "required": [
+          "cardId",
+          "created"
+        ],
         "additionalProperties": true
       },
       "TagSummary": {
@@ -4282,7 +4537,10 @@
             "type": "string"
           }
         },
-        "required": ["count", "name"],
+        "required": [
+          "count",
+          "name"
+        ],
         "additionalProperties": true
       },
       "TagsResponse": {
@@ -4300,7 +4558,10 @@
             "description": "Lowercase tag names on cards outside Trash and Archive, including tags Teak added, with the number of cards that have each. Any name works as the `tag` filter on GET /v1/cards."
           }
         },
-        "required": ["isComplete", "items"],
+        "required": [
+          "isComplete",
+          "items"
+        ],
         "additionalProperties": true
       },
       "HealthResponse": {
@@ -4316,7 +4577,11 @@
             "type": "string"
           }
         },
-        "required": ["service", "status", "version"],
+        "required": [
+          "service",
+          "status",
+          "version"
+        ],
         "additionalProperties": true
       },
       "DiscoveryResponse": {
@@ -4344,14 +4609,23 @@
                 "type": "string"
               }
             },
-            "required": ["auth", "endpoint", "transport"],
+            "required": [
+              "auth",
+              "endpoint",
+              "transport"
+            ],
             "additionalProperties": true
           },
           "version": {
             "type": "string"
           }
         },
-        "required": ["auth", "endpoints", "mcp", "version"],
+        "required": [
+          "auth",
+          "endpoints",
+          "mcp",
+          "version"
+        ],
         "additionalProperties": true
       }
     },
@@ -4466,7 +4740,10 @@
                         },
                         "plan": {
                           "type": "string",
-                          "enum": ["free", "pro"]
+                          "enum": [
+                            "free",
+                            "pro"
+                          ]
                         },
                         "locale": {
                           "type": "string",
@@ -4489,11 +4766,17 @@
                           "description": "Teak web Settings, where plan, billing, API keys and import live"
                         }
                       },
-                      "required": ["id", "email", "locale"],
+                      "required": [
+                        "id",
+                        "email",
+                        "locale"
+                      ],
                       "additionalProperties": true
                     }
                   },
-                  "required": ["data"],
+                  "required": [
+                    "data"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -4551,7 +4834,9 @@
                     "description": "A language code Teak offers, such as `de` or `pt-BR`"
                   }
                 },
-                "required": ["locale"],
+                "required": [
+                  "locale"
+                ],
                 "additionalProperties": false
               }
             }
@@ -4570,7 +4855,9 @@
                       "description": "A language code Teak offers, such as `de` or `pt-BR`"
                     }
                   },
-                  "required": ["locale"],
+                  "required": [
+                    "locale"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -4697,7 +4984,11 @@
             "description": "How `q` finds cards: `hybrid` (default) matches words and meaning, so `cozy reading nook` also finds a photo of an armchair by a window; `keyword` matches words only; `semantic` matches meaning only. Filters, qualifiers and `sort` apply in every mode. The response's `searchMode` says which ran.",
             "schema": {
               "type": "string",
-              "enum": ["hybrid", "keyword", "semantic"],
+              "enum": [
+                "hybrid",
+                "keyword",
+                "semantic"
+              ],
               "default": "hybrid"
             }
           },
@@ -4824,7 +5115,11 @@
             "description": "Archived cards to list: `exclude` (the default) leaves them out, `only` lists just them, `include` lists them with the rest. Trash lists every trashed card whatever this says.",
             "schema": {
               "type": "string",
-              "enum": ["exclude", "only", "include"]
+              "enum": [
+                "exclude",
+                "only",
+                "include"
+              ]
             }
           },
           {
@@ -5230,7 +5525,9 @@
                       ]
                     }
                   },
-                  "required": ["cardId"],
+                  "required": [
+                    "cardId"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -5466,7 +5763,12 @@
             "description": "Which text to return when a card has more than one. Without it the response is a link's article, then a document's text, then a transcript, then a note's content.",
             "schema": {
               "type": "string",
-              "enum": ["article", "document", "transcript", "content"]
+              "enum": [
+                "article",
+                "document",
+                "transcript",
+                "content"
+              ]
             }
           }
         ],
@@ -5483,7 +5785,12 @@
                     },
                     "kind": {
                       "type": "string",
-                      "enum": ["document", "transcript", "content", "article"],
+                      "enum": [
+                        "document",
+                        "transcript",
+                        "content",
+                        "article"
+                      ],
                       "description": "document: text extracted from the card's file (PDF, Word, PowerPoint, text or code). transcript: the speech in its audio or video. content: a text or quote card's written text. article: a link's article from its saved copy, as Markdown whose images are signed URLs valid for 7 days; the default for a link that has one."
                     },
                     "text": {
@@ -5569,10 +5876,16 @@
                     },
                     "status": {
                       "type": "string",
-                      "enum": ["queued"]
+                      "enum": [
+                        "queued"
+                      ]
                     }
                   },
-                  "required": ["cardId", "requestedAt", "status"],
+                  "required": [
+                    "cardId",
+                    "requestedAt",
+                    "status"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -5655,7 +5968,10 @@
                     ]
                   }
                 },
-                "required": ["fileSize", "mimeType"],
+                "required": [
+                  "fileSize",
+                  "mimeType"
+                ],
                 "additionalProperties": false
               }
             }
@@ -5758,7 +6074,9 @@
                     "minLength": 1
                   }
                 },
-                "required": ["fileKey"],
+                "required": [
+                  "fileKey"
+                ],
                 "additionalProperties": false
               }
             }
@@ -6340,7 +6658,10 @@
                     "description": "The new name, written exactly as given."
                   }
                 },
-                "required": ["from", "to"],
+                "required": [
+                  "from",
+                  "to"
+                ],
                 "additionalProperties": false
               }
             }
@@ -6420,7 +6741,10 @@
                     "description": "The tag to keep."
                   }
                 },
-                "required": ["from", "into"],
+                "required": [
+                  "from",
+                  "into"
+                ],
                 "additionalProperties": false
               }
             }
@@ -6494,7 +6818,9 @@
                     "description": "The tag to delete, matched ignoring case."
                   }
                 },
-                "required": ["tag"],
+                "required": [
+                  "tag"
+                ],
                 "additionalProperties": false
               }
             }
@@ -6612,7 +6938,9 @@
                       }
                     }
                   },
-                  "required": ["items"],
+                  "required": [
+                    "items"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -7087,7 +7415,9 @@
                       }
                     }
                   },
-                  "required": ["items"],
+                  "required": [
+                    "items"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -7348,7 +7678,9 @@
                       "$ref": "#/components/schemas/ExportJob"
                     }
                   },
-                  "required": ["job"],
+                  "required": [
+                    "job"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -7419,7 +7751,11 @@
                       "description": "When the next export can start, or null if one can start now"
                     }
                   },
-                  "required": ["job", "canStartNew", "nextAvailableAt"],
+                  "required": [
+                    "job",
+                    "canStartNew",
+                    "nextAvailableAt"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -7444,7 +7780,9 @@
                   "properties": {
                     "primary": {
                       "type": "string",
-                      "enum": ["workos"]
+                      "enum": [
+                        "workos"
+                      ]
                     },
                     "signupsDisabled": {
                       "type": "boolean"
@@ -7465,7 +7803,10 @@
                           "type": "string"
                         }
                       },
-                      "required": ["android", "apple"],
+                      "required": [
+                        "android",
+                        "apple"
+                      ],
                       "additionalProperties": true
                     }
                   },
@@ -7506,7 +7847,11 @@
                   },
                   "platform": {
                     "type": "string",
-                    "enum": ["web", "apple", "android"]
+                    "enum": [
+                      "web",
+                      "apple",
+                      "android"
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -7526,13 +7871,18 @@
                       "properties": {
                         "status": {
                           "type": "string",
-                          "enum": ["ok"]
+                          "enum": [
+                            "ok"
+                          ]
                         },
                         "teakUserId": {
                           "type": "string"
                         }
                       },
-                      "required": ["status", "teakUserId"],
+                      "required": [
+                        "status",
+                        "teakUserId"
+                      ],
                       "additionalProperties": true
                     },
                     {
@@ -7540,10 +7890,14 @@
                       "properties": {
                         "status": {
                           "type": "string",
-                          "enum": ["verify_email"]
+                          "enum": [
+                            "verify_email"
+                          ]
                         }
                       },
-                      "required": ["status"],
+                      "required": [
+                        "status"
+                      ],
                       "additionalProperties": true
                     },
                     {
@@ -7551,10 +7905,14 @@
                       "properties": {
                         "status": {
                           "type": "string",
-                          "enum": ["frozen"]
+                          "enum": [
+                            "frozen"
+                          ]
                         }
                       },
-                      "required": ["status"],
+                      "required": [
+                        "status"
+                      ],
                       "additionalProperties": true
                     },
                     {
@@ -7562,13 +7920,18 @@
                       "properties": {
                         "status": {
                           "type": "string",
-                          "enum": ["quarantined"]
+                          "enum": [
+                            "quarantined"
+                          ]
                         },
                         "reason": {
                           "type": "string"
                         }
                       },
-                      "required": ["status", "reason"],
+                      "required": [
+                        "status",
+                        "reason"
+                      ],
                       "additionalProperties": true
                     }
                   ]
@@ -7626,7 +7989,9 @@
                           },
                           "access": {
                             "type": "string",
-                            "enum": ["full_access"]
+                            "enum": [
+                              "full_access"
+                            ]
                           },
                           "status": {
                             "type": "string",
@@ -7670,7 +8035,9 @@
                       }
                     }
                   },
-                  "required": ["items"],
+                  "required": [
+                    "items"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -7736,11 +8103,15 @@
                     },
                     "access": {
                       "type": "string",
-                      "enum": ["full_access"]
+                      "enum": [
+                        "full_access"
+                      ]
                     },
                     "status": {
                       "type": "string",
-                      "enum": ["active"]
+                      "enum": [
+                        "active"
+                      ]
                     },
                     "createdAt": {
                       "type": "number"
@@ -7806,7 +8177,10 @@
                       "type": "boolean"
                     }
                   },
-                  "required": ["revokedCount", "hasMore"],
+                  "required": [
+                    "revokedCount",
+                    "hasMore"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -7867,11 +8241,15 @@
                     },
                     "access": {
                       "type": "string",
-                      "enum": ["full_access"]
+                      "enum": [
+                        "full_access"
+                      ]
                     },
                     "status": {
                       "type": "string",
-                      "enum": ["active"]
+                      "enum": [
+                        "active"
+                      ]
                     },
                     "createdAt": {
                       "type": "number"
@@ -8025,11 +8403,20 @@
                             "properties": {
                               "kind": {
                                 "type": "string",
-                                "enum": ["browser", "extension", "unknown"]
+                                "enum": [
+                                  "browser",
+                                  "extension",
+                                  "unknown"
+                                ]
                               },
                               "browser": {
                                 "type": "string",
-                                "enum": ["chrome", "edge", "firefox", "safari"]
+                                "enum": [
+                                  "chrome",
+                                  "edge",
+                                  "firefox",
+                                  "safari"
+                                ]
                               },
                               "os": {
                                 "type": "string",
@@ -8043,11 +8430,18 @@
                                 ]
                               }
                             },
-                            "required": ["kind"],
+                            "required": [
+                              "kind"
+                            ],
                             "additionalProperties": true
                           }
                         },
-                        "required": ["id", "name", "current", "signedInAt"],
+                        "required": [
+                          "id",
+                          "name",
+                          "current",
+                          "signedInAt"
+                        ],
                         "additionalProperties": true
                       }
                     },
@@ -8068,11 +8462,17 @@
                           ]
                         }
                       },
-                      "required": ["hasMore", "nextCursor"],
+                      "required": [
+                        "hasMore",
+                        "nextCursor"
+                      ],
                       "additionalProperties": true
                     }
                   },
-                  "required": ["items", "pageInfo"],
+                  "required": [
+                    "items",
+                    "pageInfo"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -8114,7 +8514,10 @@
                       "type": "boolean"
                     }
                   },
-                  "required": ["revokedCount", "hasMore"],
+                  "required": [
+                    "revokedCount",
+                    "hasMore"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -8267,11 +8670,17 @@
                           ]
                         }
                       },
-                      "required": ["hasMore", "nextCursor"],
+                      "required": [
+                        "hasMore",
+                        "nextCursor"
+                      ],
                       "additionalProperties": true
                     }
                   },
-                  "required": ["items", "pageInfo"],
+                  "required": [
+                    "items",
+                    "pageInfo"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -8375,7 +8784,9 @@
                               "description": "When a cancelled Pro plan stops (ISO 8601); null while it renews"
                             }
                           },
-                          "required": ["endsAt"],
+                          "required": [
+                            "endsAt"
+                          ],
                           "additionalProperties": true
                         },
                         {
@@ -8384,7 +8795,10 @@
                       ]
                     }
                   },
-                  "required": ["enabled", "subscription"],
+                  "required": [
+                    "enabled",
+                    "subscription"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -8424,7 +8838,9 @@
                     "type": "string"
                   }
                 },
-                "required": ["productId"],
+                "required": [
+                  "productId"
+                ],
                 "additionalProperties": false
               }
             }
@@ -8442,7 +8858,9 @@
                       "type": "string"
                     }
                   },
-                  "required": ["url"],
+                  "required": [
+                    "url"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -8493,7 +8911,9 @@
                       "type": "string"
                     }
                   },
-                  "required": ["url"],
+                  "required": [
+                    "url"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -8606,7 +9026,9 @@
                     "type": "boolean"
                   }
                 },
-                "required": ["enabled"],
+                "required": [
+                  "enabled"
+                ],
                 "additionalProperties": false
               }
             }
@@ -8688,7 +9110,10 @@
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["running", "ready"],
+                      "enum": [
+                        "running",
+                        "ready"
+                      ],
                       "description": "`running` while a new account's sample cards are added"
                     },
                     "startedAt": {
@@ -8703,7 +9128,10 @@
                       "description": "When the setup started (Unix ms); null once it's ready"
                     }
                   },
-                  "required": ["status", "startedAt"],
+                  "required": [
+                    "status",
+                    "startedAt"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -8747,7 +9175,10 @@
                       "description": "More trashed cards than one count reads"
                     }
                   },
-                  "required": ["count", "more"],
+                  "required": [
+                    "count",
+                    "more"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -8792,7 +9223,10 @@
                       "description": "More trashed cards than one count reads"
                     }
                   },
-                  "required": ["count", "more"],
+                  "required": [
+                    "count",
+                    "more"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -8865,12 +9299,18 @@
                             "type": "integer"
                           }
                         },
-                        "required": ["host", "label", "count"],
+                        "required": [
+                          "host",
+                          "label",
+                          "count"
+                        ],
                         "additionalProperties": true
                       }
                     }
                   },
-                  "required": ["items"],
+                  "required": [
+                    "items"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -8906,7 +9346,12 @@
             "description": "all, favorites, archive or trash",
             "schema": {
               "type": "string",
-              "enum": ["all", "favorites", "archive", "trash"]
+              "enum": [
+                "all",
+                "favorites",
+                "archive",
+                "trash"
+              ]
             }
           },
           {
@@ -8932,7 +9377,9 @@
                       "description": "Whether the empty view hides cards, such as archived ones"
                     }
                   },
-                  "required": ["hidden"],
+                  "required": [
+                    "hidden"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -9020,7 +9467,10 @@
             "description": "Archived cards: left out (default) or only them",
             "schema": {
               "type": "string",
-              "enum": ["exclude", "only"]
+              "enum": [
+                "exclude",
+                "only"
+              ]
             }
           },
           {
@@ -9145,7 +9595,11 @@
             "description": "How `q` finds cards, as on `listCards`",
             "schema": {
               "type": "string",
-              "enum": ["hybrid", "keyword", "semantic"]
+              "enum": [
+                "hybrid",
+                "keyword",
+                "semantic"
+              ]
             }
           },
           {
@@ -9297,7 +9751,9 @@
                     "description": "A smart folder's search"
                   }
                 },
-                "required": ["q"],
+                "required": [
+                  "q"
+                ],
                 "additionalProperties": false
               }
             }
@@ -9324,7 +9780,9 @@
                       "description": "`ok` when the results are ready for the next read of `listLibraryCards`; `skipped` when there was nothing to look up"
                     }
                   },
-                  "required": ["outcome"],
+                  "required": [
+                    "outcome"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -9391,7 +9849,10 @@
                   },
                   "archived": {
                     "type": "string",
-                    "enum": ["exclude", "only"],
+                    "enum": [
+                      "exclude",
+                      "only"
+                    ],
                     "description": "Archived cards: left out (default) or only them"
                   },
                   "style": {
@@ -9455,7 +9916,11 @@
                   },
                   "mode": {
                     "type": "string",
-                    "enum": ["hybrid", "keyword", "semantic"],
+                    "enum": [
+                      "hybrid",
+                      "keyword",
+                      "semantic"
+                    ],
                     "description": "How `q` finds cards, as on `listCards`"
                   },
                   "excludePinned": {
@@ -9489,7 +9954,9 @@
                       "description": "`ok` when the results are ready for the next read of `listLibraryCards`; `skipped` when there was nothing to look up"
                     }
                   },
-                  "required": ["outcome"],
+                  "required": [
+                    "outcome"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -9570,12 +10037,18 @@
                             ]
                           }
                         },
-                        "required": ["id", "title", "type"],
+                        "required": [
+                          "id",
+                          "title",
+                          "type"
+                        ],
                         "additionalProperties": true
                       }
                     }
                   },
-                  "required": ["items"],
+                  "required": [
+                    "items"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -9669,12 +10142,19 @@
                             ]
                           }
                         },
-                        "required": ["id", "missing", "title", "type"],
+                        "required": [
+                          "id",
+                          "missing",
+                          "title",
+                          "type"
+                        ],
                         "additionalProperties": true
                       }
                     }
                   },
-                  "required": ["items"],
+                  "required": [
+                    "items"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -9731,7 +10211,9 @@
                       ]
                     }
                   },
-                  "required": ["url"],
+                  "required": [
+                    "url"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -9786,7 +10268,12 @@
                   },
                   "rendition": {
                     "type": "string",
-                    "enum": ["tiny", "compact", "grid", "detail"]
+                    "enum": [
+                      "tiny",
+                      "compact",
+                      "grid",
+                      "detail"
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -9813,7 +10300,9 @@
                       ]
                     }
                   },
-                  "required": ["url"],
+                  "required": [
+                    "url"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -9861,13 +10350,19 @@
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["ok", "pending", "unavailable"]
+                      "enum": [
+                        "ok",
+                        "pending",
+                        "unavailable"
+                      ]
                     },
                     "title": {
                       "type": "string"
                     }
                   },
-                  "required": ["status"],
+                  "required": [
+                    "status"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -9945,7 +10440,11 @@
                             ]
                           }
                         },
-                        "required": ["id", "title", "type"],
+                        "required": [
+                          "id",
+                          "title",
+                          "type"
+                        ],
                         "additionalProperties": true
                       }
                     },
@@ -9953,7 +10452,10 @@
                       "type": "boolean"
                     }
                   },
-                  "required": ["items", "hasMore"],
+                  "required": [
+                    "items",
+                    "hasMore"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -10002,7 +10504,9 @@
                     "type": "string"
                   }
                 },
-                "required": ["changeId"],
+                "required": [
+                  "changeId"
+                ],
                 "additionalProperties": false
               }
             }
@@ -10018,10 +10522,15 @@
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["restored", "expired"]
+                      "enum": [
+                        "restored",
+                        "expired"
+                      ]
                     }
                   },
-                  "required": ["status"],
+                  "required": [
+                    "status"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -10087,10 +10596,15 @@
                             },
                             "outcome": {
                               "type": "string",
-                              "enum": ["dead"]
+                              "enum": [
+                                "dead"
+                              ]
                             }
                           },
-                          "required": ["checkedAt", "outcome"],
+                          "required": [
+                            "checkedAt",
+                            "outcome"
+                          ],
                           "additionalProperties": true
                         },
                         {
@@ -10099,7 +10613,9 @@
                       ]
                     }
                   },
-                  "required": ["check"],
+                  "required": [
+                    "check"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -10148,10 +10664,14 @@
                       "properties": {
                         "target": {
                           "type": "string",
-                          "enum": ["unavailable"]
+                          "enum": [
+                            "unavailable"
+                          ]
                         }
                       },
-                      "required": ["target"],
+                      "required": [
+                        "target"
+                      ],
                       "additionalProperties": true
                     },
                     {
@@ -10159,7 +10679,9 @@
                       "properties": {
                         "target": {
                           "type": "string",
-                          "enum": ["original"]
+                          "enum": [
+                            "original"
+                          ]
                         },
                         "url": {
                           "type": "string"
@@ -10180,7 +10702,10 @@
                           "description": "A short code for why the link looked dead or unsure"
                         }
                       },
-                      "required": ["target", "url"],
+                      "required": [
+                        "target",
+                        "url"
+                      ],
                       "additionalProperties": true
                     },
                     {
@@ -10188,7 +10713,9 @@
                       "properties": {
                         "target": {
                           "type": "string",
-                          "enum": ["archive"]
+                          "enum": [
+                            "archive"
+                          ]
                         },
                         "url": {
                           "type": "string",
@@ -10204,7 +10731,10 @@
                         },
                         "kind": {
                           "type": "string",
-                          "enum": ["full", "text_only"]
+                          "enum": [
+                            "full",
+                            "text_only"
+                          ]
                         },
                         "outcome": {
                           "type": "string",
@@ -10275,7 +10805,9 @@
                     }
                   }
                 },
-                "required": ["urls"],
+                "required": [
+                  "urls"
+                ],
                 "additionalProperties": false
               }
             }
@@ -10293,7 +10825,9 @@
                       "type": "string"
                     }
                   },
-                  "required": ["id"],
+                  "required": [
+                    "id"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -10341,7 +10875,12 @@
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["running", "done", "failed", "stopped_at_limit"]
+                      "enum": [
+                        "running",
+                        "done",
+                        "failed",
+                        "stopped_at_limit"
+                      ]
                     },
                     "total": {
                       "type": "integer"
@@ -10476,7 +11015,10 @@
                             "type": "string"
                           }
                         },
-                        "required": ["partNumber", "uploadUrl"],
+                        "required": [
+                          "partNumber",
+                          "uploadUrl"
+                        ],
                         "additionalProperties": true
                       }
                     },
@@ -10549,7 +11091,11 @@
                     "type": "number"
                   }
                 },
-                "required": ["partNumber", "etag", "size"],
+                "required": [
+                  "partNumber",
+                  "etag",
+                  "size"
+                ],
                 "additionalProperties": false
               }
             }
@@ -10611,7 +11157,11 @@
                       "type": "number"
                     }
                   },
-                  "required": ["uploadKey", "etag", "size"],
+                  "required": [
+                    "uploadKey",
+                    "etag",
+                    "size"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -10754,7 +11304,9 @@
                       ]
                     }
                   },
-                  "required": ["import"],
+                  "required": [
+                    "import"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -10853,7 +11405,10 @@
                             "type": "string"
                           }
                         },
-                        "required": ["partNumber", "url"],
+                        "required": [
+                          "partNumber",
+                          "url"
+                        ],
                         "additionalProperties": true
                       }
                     },
@@ -10864,7 +11419,12 @@
                       }
                     }
                   },
-                  "required": ["id", "partSize", "parts", "uploadedParts"],
+                  "required": [
+                    "id",
+                    "partSize",
+                    "parts",
+                    "uploadedParts"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -10910,7 +11470,11 @@
                     "description": "The file's last change (Unix ms)"
                   }
                 },
-                "required": ["fileName", "fileSize", "fileLastModified"],
+                "required": [
+                  "fileName",
+                  "fileSize",
+                  "fileLastModified"
+                ],
                 "additionalProperties": false
               }
             }
@@ -10942,7 +11506,10 @@
                             "type": "string"
                           }
                         },
-                        "required": ["partNumber", "url"],
+                        "required": [
+                          "partNumber",
+                          "url"
+                        ],
                         "additionalProperties": true
                       }
                     },
@@ -10953,7 +11520,12 @@
                       }
                     }
                   },
-                  "required": ["id", "partSize", "parts", "uploadedParts"],
+                  "required": [
+                    "id",
+                    "partSize",
+                    "parts",
+                    "uploadedParts"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -11009,7 +11581,11 @@
                     "type": "number"
                   }
                 },
-                "required": ["partNumber", "etag", "size"],
+                "required": [
+                  "partNumber",
+                  "etag",
+                  "size"
+                ],
                 "additionalProperties": false
               }
             }
@@ -11099,7 +11675,9 @@
                       "type": "boolean"
                     }
                   },
-                  "required": ["canceled"],
+                  "required": [
+                    "canceled"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -11152,7 +11730,9 @@
                       "type": "number"
                     }
                   },
-                  "required": ["url"],
+                  "required": [
+                    "url"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -11213,12 +11793,18 @@
                             "type": "string"
                           }
                         },
-                        "required": ["sourceIndex", "item", "reason"],
+                        "required": [
+                          "sourceIndex",
+                          "item",
+                          "reason"
+                        ],
                         "additionalProperties": true
                       }
                     }
                   },
-                  "required": ["items"],
+                  "required": [
+                    "items"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -11268,7 +11854,9 @@
                       "type": "boolean"
                     }
                   },
-                  "required": ["canceled"],
+                  "required": [
+                    "canceled"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -11321,7 +11909,9 @@
                       "type": "number"
                     }
                   },
-                  "required": ["url"],
+                  "required": [
+                    "url"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -11388,7 +11978,10 @@
                           "description": "More cards match than were counted"
                         }
                       },
-                      "required": ["matches", "capped"],
+                      "required": [
+                        "matches",
+                        "capped"
+                      ],
                       "additionalProperties": true
                     },
                     {
@@ -11398,7 +11991,9 @@
                           "type": "string"
                         }
                       },
-                      "required": ["error"],
+                      "required": [
+                        "error"
+                      ],
                       "additionalProperties": true
                     }
                   ]
@@ -11505,7 +12100,9 @@
                     }
                   }
                 },
-                "required": ["folderIds"],
+                "required": [
+                  "folderIds"
+                ],
                 "additionalProperties": false
               }
             }
@@ -11526,7 +12123,9 @@
                       }
                     }
                   },
-                  "required": ["folderIds"],
+                  "required": [
+                    "folderIds"
+                  ],
                   "additionalProperties": true
                 }
               }
@@ -11593,7 +12192,10 @@
                                     "description": "How the tag was last typed, when that differs from `name`"
                                   }
                                 },
-                                "required": ["name", "count"],
+                                "required": [
+                                  "name",
+                                  "count"
+                                ],
                                 "additionalProperties": true
                               }
                             },
@@ -11622,7 +12224,9 @@
                       "description": "null until Teak has counted the tags once"
                     }
                   },
-                  "required": ["summary"],
+                  "required": [
+                    "summary"
+                  ],
                   "additionalProperties": true
                 }
               }
