@@ -1,4 +1,6 @@
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
+import { Effect, Option } from "effect";
+import { FetchHttpClient } from "effect/http";
 import { workosEntryRedirect } from "@/lib/auth-entry";
 
 const originalFetch = globalThis.fetch;
@@ -19,7 +21,7 @@ process.env.WORKOS_COOKIE_PASSWORD = "test-session-password-for-fixtures-only";
 process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI = "http://localhost:3142/callback";
 process.env.NODE_ENV = "development";
 const { sessionHintHeader, signInGuard } = await import("../server/session");
-const { proxyAnalytics } = await import("../server/analyticsProxy");
+const { analyticsProxy } = await import("../server/analyticsProxy");
 const { createNonce, withSecurityHeaders } = await import(
   "../server/securityHeaders"
 );
@@ -108,14 +110,23 @@ describe("signed-in visits to sign-in", () => {
 
 describe("the /ingest analytics proxy", () => {
   const forwarded: Request[] = [];
+  const inits: RequestInit[] = [];
+  let answer = () => new Response("ok");
   const posthog = ((input: RequestInfo | URL, init?: RequestInit) => {
     forwarded.push(new Request(input, init));
-    return Promise.resolve(new Response("ok"));
+    inits.push(init ?? {});
+    return Promise.resolve(answer());
   }) as typeof fetch;
   const proxy = (path: string, init?: RequestInit) => {
     forwarded.length = 0;
-    globalThis.fetch = posthog;
-    return proxyAnalytics(new Request(`http://localhost:3142${path}`, init));
+    inits.length = 0;
+    return Effect.runPromise(
+      analyticsProxy(new Request(`http://localhost:3142${path}`, init)).pipe(
+        Effect.map(Option.getOrNull),
+        Effect.provide(FetchHttpClient.layer),
+        Effect.provideService(FetchHttpClient.Fetch, posthog)
+      )
+    );
   };
 
   test.each([
@@ -145,6 +156,21 @@ describe("the /ingest analytics proxy", () => {
     await proxy("/ingest/e/", { method: "POST", body: '{"event":"x"}' });
     expect(forwarded[0]?.method).toBe("POST");
     expect(await forwarded[0]?.text()).toBe('{"event":"x"}');
+  });
+
+  test("hands PostHog's redirects back instead of following them", async () => {
+    answer = () => Response.redirect("https://us.posthog.com/x", 302);
+    try {
+      const response = await proxy("/ingest/decide/");
+      expect(response?.status).toBe(302);
+      expect(response?.headers.get("location")).toBe(
+        "https://us.posthog.com/x"
+      );
+      expect(inits[0]?.redirect).toBe("manual");
+      expect(forwarded[0]?.headers.get("traceparent")).toBeNull();
+    } finally {
+      answer = () => new Response("ok");
+    }
   });
 
   test.each([

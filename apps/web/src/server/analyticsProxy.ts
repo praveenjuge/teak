@@ -1,26 +1,37 @@
+import { Effect, Option } from "effect";
+import {
+  FetchHttpClient,
+  HttpClient,
+  HttpClientRequest,
+  HttpClientResponse,
+} from "effect/http";
 import { resolveAnalyticsProxyTarget } from "@/lib/posthog-config";
 
 /**
  * Same-origin PostHog proxy at /ingest. It never sits behind sign-in, and it
  * drops the browser's cookies: Teak's session must not reach a third party,
  * and the large WorkOS cookie overflows the asset bucket's 8 KB header limit.
- * Returns null for any other path.
+ * PostHog's answer is handed back as sent (status, caching headers and the
+ * body, streamed), redirects included. None for any other path.
  */
-export async function proxyAnalytics(
+export const analyticsProxy = Effect.fn("web.analyticsProxy")(function* (
   request: Request
-): Promise<Response | null> {
+) {
   const target = resolveAnalyticsProxyTarget(new URL(request.url));
   if (!target) {
-    return null;
+    return Option.none<Response>();
   }
-  const headers = new Headers(request.headers);
-  headers.delete("cookie");
-  headers.delete("host");
-  const hasBody = request.method !== "GET" && request.method !== "HEAD";
-  return await fetch(target, {
-    method: request.method,
-    headers,
-    body: hasBody ? request.body : undefined,
-    redirect: "manual",
-  });
-}
+  yield* Effect.annotateCurrentSpan("url.full", target.toString());
+  const client = yield* HttpClient.HttpClient;
+  const outgoing = HttpClientRequest.fromWeb(request).pipe(
+    HttpClientRequest.setUrl(target),
+    HttpClientRequest.removeHeader("cookie"),
+    HttpClientRequest.removeHeader("host")
+  );
+  const response = yield* client.execute(outgoing).pipe(
+    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
+    // A third party: no trace headers.
+    Effect.provideService(HttpClient.TracerPropagationEnabled, false)
+  );
+  return HttpClientResponse.toWeb(response);
+});
