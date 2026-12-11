@@ -1,5 +1,6 @@
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { runScript } from "@teak/scripts/lib/runtime";
+import { Console, Effect, FileSystem } from "effect";
 import { SITE_HEADERS } from "../lib/siteHeaders";
 
 export { SITE_HEADERS } from "../lib/siteHeaders";
@@ -125,19 +126,31 @@ export function withSiteHeaders(file: string, preloads: Rule[] = []): string {
     .join("\n")}\n`;
 }
 
-if (import.meta.main) {
-  const dist = path.join(import.meta.dir, "..", "dist");
-  const pages = readdirSync(dist, { recursive: true })
-    .map(String)
-    .filter((name) => name.endsWith(".html"))
-    .map((name) => ({
-      html: readFileSync(path.join(dist, name), "utf8"),
-      path: `/${name.replace(/(^|\/)index\.html$/, "").replace(/\.html$/, "")}`,
-    }));
+/** Adds the site-wide headers and the Early Hints preloads to dist/_headers. */
+export const writeSiteHeaders = Effect.fn("writeSiteHeaders")(function* (
+  dist: string
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const names = (yield* fs.glob("**/*.html", { root: dist })).sort();
+  const pages = yield* Effect.forEach(names, (name) =>
+    fs.readFileString(path.join(dist, name)).pipe(
+      Effect.map((html) => ({
+        html,
+        path: `/${name.replace(/(^|\/)index\.html$/, "").replace(/\.html$/, "")}`,
+      }))
+    )
+  );
   const preloads = preloadRules(pages);
   const file = path.join(dist, "_headers");
-  writeFileSync(file, withSiteHeaders(readFileSync(file, "utf8"), preloads));
-  console.log(
+  yield* fs.writeFileString(
+    file,
+    withSiteHeaders(yield* fs.readFileString(file), preloads)
+  );
+  yield* Console.log(
     `Added the site-wide headers and ${preloads.length} Early Hints rules to dist/_headers`
   );
+});
+
+if (import.meta.main) {
+  runScript(writeSiteHeaders(path.join(import.meta.dir, "..", "dist")));
 }

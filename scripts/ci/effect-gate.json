@@ -23,14 +23,6 @@
     "tryCatch": 195,
     "fetch": 7
   },
-  "apps/docs": {
-    "async": 3,
-    "newPromise": 0,
-    "promiseApi": 0,
-    "thenChain": 2,
-    "tryCatch": 4,
-    "fetch": 0
-  },
   "apps/extension": {
     "async": 67,
     "newPromise": 5,

@@ -119,3 +119,19 @@ describe("files", () => {
     expect(of("apps/webby/a.ts")).toBe(".");
   });
 });
+
+describe("Astro components", () => {
+  test("only the frontmatter is counted, on its own lines", () => {
+    const source = [
+      "---",
+      "const a = await Promise.all([]);",
+      "---",
+      "<script>fetch('/x').then(() => 1)</script>",
+    ].join("\n");
+    expect(countSource("Page.astro", source)).toEqual({
+      ...zero(),
+      promiseApi: 1,
+    });
+    expect(counted("apps/docs/pages/changelog.astro")).toBe(true);
+  });
+});

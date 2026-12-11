@@ -1,70 +1,77 @@
 #!/usr/bin/env bun
-
-import { readdirSync, readFileSync } from "node:fs";
+/**
+ * After the build: no built page's header would show Login, Register and
+ * Open Teak together (lib/header-visibility.ts).
+ */
 import { join, relative } from "node:path";
+import { runScript, ScriptFailure } from "@teak/scripts/lib/runtime";
+import { Console, Effect, FileSystem } from "effect";
 import { headerVisibilityProblems } from "../lib/header-visibility";
 
 const DIST = join(import.meta.dir, "../dist");
 
-const htmlFiles = (dir: string): string[] =>
-  readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      return htmlFiles(path);
+const check = Effect.fn("checkHeaderVisibility")(function* (dist: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const stylesheets = new Map<string, string>();
+  // An external or missing stylesheet hides nothing.
+  const stylesheet = Effect.fnUntraced(function* (href: string) {
+    const cached = stylesheets.get(href);
+    if (cached !== undefined) {
+      return cached;
     }
-    return entry.name.endsWith(".html") ? [path] : [];
+    const css = yield* fs
+      .readFileString(join(dist, href.split(/[?#]/)[0] ?? ""))
+      .pipe(Effect.orElseSucceed(() => ""));
+    stylesheets.set(href, css);
+    return css;
+  });
+  const pageCss = Effect.fnUntraced(function* (html: string) {
+    const linked = yield* Effect.forEach(
+      [...html.matchAll(/<link[^>]+rel="stylesheet"[^>]*>/g)].flatMap(
+        (match) => {
+          const href = /href="(\/[^"]+)"/.exec(match[0])?.[1];
+          return href ? [href] : [];
+        }
+      ),
+      stylesheet
+    );
+    return [
+      ...[...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(
+        (match) => match[1] ?? ""
+      ),
+      ...linked,
+    ].join("\n");
   });
 
-const stylesheets = new Map<string, string>();
-const stylesheet = (href: string): string => {
-  const cached = stylesheets.get(href);
-  if (cached !== undefined) {
-    return cached;
+  const files = (yield* fs.glob("**/*.html", { root: dist })).sort();
+  let checked = 0;
+  const failures: string[] = [];
+  for (const file of files) {
+    const path = join(dist, file);
+    const html = yield* fs.readFileString(path);
+    if (html.includes("data-signed-in-only")) {
+      checked += 1;
+    }
+    for (const problem of headerVisibilityProblems(
+      html,
+      yield* pageCss(html)
+    )) {
+      failures.push(`${relative(dist, path)}: ${problem}`);
+    }
   }
-  let css = "";
-  try {
-    css = readFileSync(join(DIST, href.split(/[?#]/)[0] ?? ""), "utf-8");
-  } catch {
-    // An external or missing stylesheet hides nothing.
+  if (failures.length > 0) {
+    return yield* new ScriptFailure({
+      message: `The header would show Login, Register and Open Teak together:\n${failures.join("\n")}`,
+    });
   }
-  stylesheets.set(href, css);
-  return css;
-};
+  if (checked === 0) {
+    return yield* new ScriptFailure({
+      message: "No built page has the header; is dist/ empty?",
+    });
+  }
+  yield* Console.log(`Header links: ${checked} pages show one set.`);
+});
 
-const pageCss = (html: string): string =>
-  [
-    ...[...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(
-      (match) => match[1] ?? ""
-    ),
-    ...[...html.matchAll(/<link[^>]+rel="stylesheet"[^>]*>/g)].flatMap(
-      (match) => {
-        const href = /href="(\/[^"]+)"/.exec(match[0])?.[1];
-        return href ? [stylesheet(href)] : [];
-      }
-    ),
-  ].join("\n");
-
-let checked = 0;
-const failures: string[] = [];
-for (const file of htmlFiles(DIST)) {
-  const html = readFileSync(file, "utf-8");
-  const problems = headerVisibilityProblems(html, pageCss(html));
-  if (html.includes("data-signed-in-only")) {
-    checked += 1;
-  }
-  for (const problem of problems) {
-    failures.push(`${relative(DIST, file)}: ${problem}`);
-  }
+if (import.meta.main) {
+  runScript(check(DIST));
 }
-
-if (failures.length > 0) {
-  console.error(
-    `The header would show Login, Register and Open Teak together:\n${failures.join("\n")}`
-  );
-  process.exit(1);
-}
-if (checked === 0) {
-  console.error("No built page has the header; is dist/ empty?");
-  process.exit(1);
-}
-console.log(`Header links: ${checked} pages show one set.`);

@@ -1,21 +1,34 @@
-import { negotiateMarkdown, withVaryAccept } from "./lib/markdownNegotiation";
+/**
+ * The docs site's Worker. It runs before the static assets
+ * (run_worker_first) so Markdown clients get content negotiation; every
+ * other request goes straight to the assets (lib/markdownNegotiation.ts).
+ * It is an HttpEffect: the ASSETS binding is provided per request as
+ * SiteAssets, and the web Response it answers is passed through untouched.
+ */
+import { Context, Effect } from "effect";
+import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
+import {
+  SiteAssets,
+  serveSite,
+  siteAssetsFrom,
+} from "./lib/markdownNegotiation";
 
-// Runs before the static assets (runWorkerFirst) so Markdown clients get
-// content negotiation; every other request goes straight to the assets.
-// HTML replies vary on Accept because Markdown ones do.
+interface Env {
+  ASSETS: { fetch: (input: Request) => Promise<Response> };
+}
+
+export const site = HttpServerRequest.HttpServerRequest.pipe(
+  Effect.flatMap(HttpServerRequest.toWeb),
+  Effect.flatMap(serveSite),
+  Effect.map((response) => HttpServerResponse.fromWeb(response, { raw: true }))
+);
+
+const handler = HttpEffect.toWebHandlerWith<
+  never,
+  HttpServerRequest.HttpServerRequest | SiteAssets
+>(Context.empty())(site);
+
 export default {
-  async fetch(
-    request: Request,
-    env: { ASSETS: { fetch: (input: Request | URL) => Promise<Response> } }
-  ): Promise<Response> {
-    const negotiated = await negotiateMarkdown(request, env.ASSETS);
-    if (negotiated) {
-      return negotiated;
-    }
-    const response = await env.ASSETS.fetch(request);
-    if (response.headers.get("Content-Type")?.includes("text/html")) {
-      return withVaryAccept(response);
-    }
-    return response;
-  },
+  fetch: (request: Request, env: Env): Promise<Response> =>
+    handler(request, Context.make(SiteAssets, siteAssetsFrom(env.ASSETS))),
 };

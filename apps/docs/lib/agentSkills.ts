@@ -3,6 +3,8 @@
  * (`blume/src/ai/skills.ts`), which skips a skill that breaks them with only
  * a build warning. The docs build checks them first and fails instead.
  */
+import { Result } from "effect";
+import { Yaml } from "effect/encoding";
 
 const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const SKILL_NAME_MAX = 64;
@@ -24,14 +26,10 @@ const readFrontMatter = (markdown: string): Record<string, unknown> | null => {
   if (!match) {
     return null;
   }
-  try {
-    const data = Bun.YAML.parse(match[1] ?? "");
-    return data && typeof data === "object" && !Array.isArray(data)
-      ? (data as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
+  const data = Result.getOrNull(Yaml.parse(match[1] ?? ""));
+  return data && typeof data === "object" && !Array.isArray(data)
+    ? (data as Record<string, unknown>)
+    : null;
 };
 
 export const validatePublicSkill = (
