@@ -246,6 +246,7 @@ Each id's expected results are in the step named after it.
 Preconditions: signed in, a marked text card ([capture](./capture.md#capture), [find](./library.md#find)). Undo anything done to seeded cards.
 
 - **Open.** `tap` "Text: verify-<run-id> …": dialog "Note", `?card=<id>`. "Card details": type button "Note" and "Added today at <time>" on one line, then "Favorite", "Copy text", "Add to folder…", "More actions" (captions "Favorite", "Copy", "Folder", "More"). No "Notes" field; "Added …" once in the tree, no "Added" row.
+- **Card intent.** Hover a card briefly or focus it with the keyboard. The card details request begins before opening. Open within five seconds and confirm the dialog uses that answer. The live notification that records the open can refresh the detail afterward.
 - **Sidebar for a link.** "Bauhaus": "en.wikipedia.org · Link", textbox "Title", "Open", "Favorite", "Mark as read", "Copy link", "Add to folder…", "More actions". Scrolled to "Details", a pinned bar repeats them.
 - **Rapid next.** 25 quick clicks on "Next card"'s center (or ArrowRight): the button never moves; `?card=` lands 25 on (or last, disabled). `?` opens "Keyboard shortcuts"; Escape returns.
 - **Right then left.** Five marked notes, `/?q=verify-<run-id>&sort=oldest`, open the middle, type, then dispatch ArrowRight and ArrowLeft `keydown` on `[role="dialog"]` in one `page.evaluate`: ends on the start card, text saved.

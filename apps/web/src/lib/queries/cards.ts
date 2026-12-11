@@ -93,6 +93,7 @@ const oneCard = (input: { id: string } | SkipToken) => ({
     noSuchCard
   ),
   select: selectCard,
+  staleTimeMs: 5000,
 });
 
 /** The view an empty screen asks about: a folder or a library view. */
