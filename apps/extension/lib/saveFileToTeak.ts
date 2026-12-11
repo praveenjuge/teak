@@ -29,6 +29,8 @@ export interface FileUploadInput {
 
 export const ASSET_REDIRECTED = "ASSET_REDIRECTED";
 export const ASSET_IS_PAGE = "ASSET_IS_PAGE";
+/** The site refused or broke off the download of a file. */
+export const ASSET_DOWNLOAD_FAILED = "ASSET_DOWNLOAD_FAILED";
 
 export const WEB_PAGE_TYPE = /^\s*(?:text\/html|application\/xhtml\+xml)\b/iu;
 
@@ -147,13 +149,17 @@ export async function downloadAssetFile(
         ASSET_IS_PAGE
       );
     }
-    const contentLength = Number(response.headers.get("content-length"));
-    if (
-      !response.ok ||
-      (Number.isFinite(contentLength) && contentLength > MAX_FILE_SIZE)
-    ) {
+    if (!response.ok) {
       await response.body?.cancel();
-      return errorResponse("The asset could not be downloaded safely.");
+      return errorResponse(
+        "The asset could not be downloaded.",
+        ASSET_DOWNLOAD_FAILED
+      );
+    }
+    const contentLength = Number(response.headers.get("content-length"));
+    if (Number.isFinite(contentLength) && contentLength > MAX_FILE_SIZE) {
+      await response.body?.cancel();
+      return fileTooLargeResponse();
     }
     const bytes = await readResponseBlobWithinLimit(response, MAX_FILE_SIZE);
     if (!bytes) {
@@ -166,7 +172,10 @@ export async function downloadAssetFile(
       source: "context-menu-asset",
     };
   } catch {
-    return errorResponse("The asset could not be downloaded safely.");
+    return errorResponse(
+      "The asset could not be downloaded.",
+      ASSET_DOWNLOAD_FAILED
+    );
   }
 }
 

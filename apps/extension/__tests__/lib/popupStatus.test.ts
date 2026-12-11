@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { createTeakTranslator, englishMessages } from "@teak/i18n";
+import {
+  createTeakTranslator,
+  englishMessages,
+  loadMessages,
+  withEnglishFallback,
+} from "@teak/i18n";
 import {
   getPopupStatus,
   type PopupStatusInput,
@@ -25,6 +30,13 @@ describe("getPopupStatus", () => {
     ],
     ["TIMEOUT", "Couldn't reach Teak. Check your connection and try again."],
     ["RATE_LIMITED", "Too many saves at once. Wait a moment and try again."],
+    ["FILE_TOO_LARGE", "This file is empty or over 100 MB."],
+    ["UNSUPPORTED_TYPE", "Teak can't save this kind of file."],
+    [
+      "ASSET_DOWNLOAD_FAILED",
+      "The site didn't let Teak download this file. Save it to your computer, then upload it here.",
+    ],
+    ["UNSAFE_ASSET_URL", "Teak can't download files from this address."],
   ])("words a %s failure in the popup's language", (code, detail) => {
     const error = { code, error: "Failed to fetch" };
     expect(status({ autoSave: { ...error, state: "error" } })?.detail).toBe(
@@ -38,6 +50,31 @@ describe("getPopupStatus", () => {
     expect(status({ fileUpload: { ...error, state: "error" } })?.detail).toBe(
       detail
     );
+  });
+
+  test("words a failed file save in the popup's language", async () => {
+    const ja = createTeakTranslator(
+      "ja",
+      withEnglishFallback(await loadMessages("ja")),
+      "extension.popup.status"
+    );
+    expect(
+      getPopupStatus(
+        {
+          ...IDLE,
+          contextMenu: {
+            action: "save-asset",
+            code: "FILE_TOO_LARGE",
+            error: "File must be between 1 byte and 104857600 bytes",
+            status: "error",
+          },
+        },
+        ja
+      )
+    ).toMatchObject({
+      detail: "このファイルは空か、100 MB を超えています。",
+      tone: "error",
+    });
   });
 
   test("keeps the server's message for a failure it can't word itself", () => {

@@ -149,6 +149,40 @@ describe("extension file saving", () => {
     ).resolves.toEqual({ cardId: "card_1", status: "saved" });
   });
 
+  test.each([
+    [
+      "a site that refuses the download",
+      () => new Response("Forbidden", { status: 403 }),
+      "ASSET_DOWNLOAD_FAILED",
+    ],
+    [
+      "a broken connection",
+      () => Promise.reject(new TypeError("Failed to fetch")),
+      "ASSET_DOWNLOAD_FAILED",
+    ],
+    [
+      "a file over the limit",
+      () =>
+        new Response("x", {
+          headers: {
+            "content-length": String(MAX_FILE_SIZE + 1),
+            "content-type": "image/png",
+          },
+        }),
+      "FILE_TOO_LARGE",
+    ],
+  ])("codes %s so the popup can word it", async (_name, respond, code) => {
+    const { dependencies, request } = createDependencies();
+    dependencies.fetchImpl = mock(() =>
+      Promise.resolve(respond())
+    ) as unknown as typeof fetch;
+
+    await expect(
+      saveAssetUrlToTeak("https://cdn.example.com/photo.png", dependencies)
+    ).resolves.toMatchObject({ code, status: "error" });
+    expect(request).not.toHaveBeenCalled();
+  });
+
   test("surfaces upload errors without finalizing a broken card", async () => {
     const { dependencies, request } = createDependencies();
     const baseFetch = dependencies.fetchImpl;

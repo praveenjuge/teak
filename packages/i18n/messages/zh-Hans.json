@@ -1579,7 +1579,11 @@
         "cantSavePage": "无法保存此页面",
         "cantSavePageDetail": "请打开一个网页进行保存，或上传文件。",
         "unreachable": "无法连接 Teak。请检查网络连接后重试。",
-        "rateLimited": "保存过于频繁。请稍等片刻后重试。"
+        "rateLimited": "保存过于频繁。请稍等片刻后重试。",
+        "fileTooLarge": "此文件为空或超过 100 MB。",
+        "unsupportedFile": "Teak 无法保存此类文件。",
+        "downloadFailed": "该网站不允许 Teak 下载此文件。请先保存到电脑，再在此处上传。",
+        "unsafeAddress": "Teak 无法从此地址下载文件。"
       },
       "details": {
         "loadingTags": "正在加载标签",
