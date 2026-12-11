@@ -1,12 +1,13 @@
+import { Effect } from "effect";
 import { Gunzip, Gzip } from "fflate";
 import { newDocumentId } from "../writes/store";
+import { BackupBucket, type BackupBucketError } from "./backupBucket";
 
 export const BACKUP_FORMAT = "teak-vault-backup";
 export const BACKUP_VERSION = 1;
 export const BACKUP_TASK = "backupVault";
 export const MAX_BACKUP_BYTES = 64 * 1024 * 1024;
 const LIVE_TABLES = new Set(["vault_meta"]);
-const STORE_RETRY_MS = [250, 1000];
 
 type Sql = Pick<SqlStorage, "exec">;
 type Cell = string | number | null | { b: string };
@@ -170,33 +171,21 @@ export const writeBackup = (
   return { bytes: joined(parts, length), rows };
 };
 
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-export const storeBackup = async (
-  bucket: R2Bucket,
+/** Stores the backup's bytes with its header as metadata, retried twice. */
+export const storeBackup = (
   key: string,
   bytes: Uint8Array,
   header: BackupHeader
-): Promise<void> => {
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      await bucket.put(key, bytes, {
-        customMetadata: {
-          migrations: String(header.migrations),
-          takenAt: String(header.takenAt),
-        },
-        httpMetadata: { contentType: "application/gzip" },
-      });
-      return;
-    } catch (error) {
-      const wait = STORE_RETRY_MS.at(attempt);
-      if (wait === undefined) {
-        throw error;
-      }
-      await pause(wait);
-    }
-  }
-};
+) =>
+  BackupBucket.use((bucket) =>
+    bucket.write(key, bytes, {
+      customMetadata: {
+        migrations: String(header.migrations),
+        takenAt: String(header.takenAt),
+      },
+      httpMetadata: { contentType: "application/gzip" },
+    })
+  );
 
 const eachLine = (bytes: Uint8Array, onLine: (line: string) => void) => {
   if (bytes.length === 0) {
@@ -297,7 +286,7 @@ export const readBackup = (bytes: Uint8Array): BackupContents => {
   return { header, tables };
 };
 
-interface LedgerRow extends Record<string, SqlStorageValue> {
+export interface LedgerRow extends Record<string, SqlStorageValue> {
   card_id: string;
   shard: number;
 }
@@ -421,32 +410,40 @@ export const restoreBackup = (
   };
 };
 
-export const listBackups = async (bucket: R2Bucket, teakUserId: string) => {
-  const backups: { bytes: number; key: string; uploaded: string }[] = [];
-  let cursor: string | undefined;
-  do {
-    const page = await bucket.list({
-      cursor,
-      prefix: backupPrefix(teakUserId),
-    });
-    for (const object of page.objects) {
-      backups.push({
-        bytes: object.size,
-        key: object.key,
-        uploaded: object.uploaded.toISOString(),
-      });
-    }
-    cursor = page.truncated ? page.cursor : undefined;
-  } while (cursor);
-  return backups;
-};
+/** The account's backups, oldest first. */
+export const accountBackups = (teakUserId: string) =>
+  BackupBucket.use((bucket) => bucket.list(backupPrefix(teakUserId)));
 
-export const deleteBackups = async (bucket: R2Bucket, teakUserId: string) => {
-  const keys = (await listBackups(bucket, teakUserId)).map(
-    (backup) => backup.key
-  );
-  for (let start = 0; start < keys.length; start += 1000) {
-    await bucket.delete(keys.slice(start, start + 1000));
+/** Deletes every backup of the account; how many there were. */
+export const deleteAccountBackups = Effect.fn("deleteAccountBackups")(
+  function* (teakUserId: string) {
+    const bucket = yield* BackupBucket;
+    const keys = (yield* bucket.list(backupPrefix(teakUserId))).map(
+      (backup) => backup.key
+    );
+    yield* bucket.remove(keys);
+    return keys.length;
   }
-  return keys.length;
-};
+);
+
+/** A bucket failure rejects as the binding threw, for Promise callers. */
+const runOnBucket = <A>(
+  bucket: R2Bucket | undefined,
+  effect: Effect.Effect<A, BackupBucketError, BackupBucket>
+): Promise<A> =>
+  Effect.runPromise(
+    effect.pipe(
+      Effect.catchTag("BackupBucketFailed", (failed) =>
+        Effect.die(failed.cause)
+      ),
+      Effect.provide(BackupBucket.layer(bucket))
+    )
+  );
+
+/** `accountBackups`, for code that isn't on Effect yet. */
+export const listBackups = (bucket: R2Bucket, teakUserId: string) =>
+  runOnBucket(bucket, accountBackups(teakUserId));
+
+/** `deleteAccountBackups`, for code that isn't on Effect yet. */
+export const deleteBackups = (bucket: R2Bucket, teakUserId: string) =>
+  runOnBucket(bucket, deleteAccountBackups(teakUserId));

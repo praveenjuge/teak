@@ -1,9 +1,9 @@
 import { FILES_PDF_TEXT_MAX_PAGES } from "@teak/shared/files/limits";
 import { Effect } from "effect";
-import { OpFailure, type OpInternal, opError, runOpEffect } from "../opFailure";
+import { OpFailure, runOpEffect } from "../opFailure";
 import { FILES_EXTRACTED_TEXT_MAX_BYTES } from "../protocol";
 import { FilesBucket, R2ReadFailed } from "../services";
-import { rangeRead, readZipDirectory, readZipEntry } from "./zip";
+import { type ZipError, zipDirectory, zipEntry, zipRange } from "./zip";
 
 export {
   extractZipEntries,
@@ -65,17 +65,11 @@ export const extractRtfText = (value: string): string =>
     .replace(/\s+/gu, " ")
     .trim();
 
-/** An archive step: an OpFailure as it is, anything else an OpInternal. */
-const archiveStep = <A>(
-  run: () => Promise<A>
-): Effect.Effect<A, OpFailure | OpInternal> =>
-  Effect.tryPromise({ try: () => Promise.resolve().then(run), catch: opError });
-
 const boundedRead = (
   bucket: R2Bucket,
   key: string,
   maxBytes: number
-): Effect.Effect<Uint8Array | null, OpFailure | OpInternal | R2ReadFailed> =>
+): Effect.Effect<Uint8Array | null, OpFailure | R2ReadFailed> =>
   Effect.gen(function* () {
     const object = yield* FilesBucket.use((files) => files.get(key)).pipe(
       Effect.provide(FilesBucket.layer(bucket))
@@ -91,8 +85,8 @@ const boundedRead = (
         })
       );
     }
-    yield* archiveStep(() => object.body.cancel());
-    return yield* archiveStep(() => rangeRead(bucket, key, 0, maxBytes));
+    yield* Effect.promise(() => object.body.cancel().catch(() => undefined));
+    return yield* zipRange(bucket, key, 0, maxBytes);
   });
 
 export interface ZipInspection {
@@ -108,12 +102,13 @@ export interface ZipInspection {
   text: string;
 }
 
-export const inspectZipRanged = async (
+/** Facts (and Word or PowerPoint text) of a stored zip-based file. */
+export const zipInspection = Effect.fn("zipInspection")(function* (
   bucket: R2Bucket,
   key: string,
   formatId: string
-): Promise<ZipInspection> => {
-  const directory = await readZipDirectory(bucket, key);
+): Effect.fn.Return<ZipInspection, ZipError> {
+  const directory = yield* zipDirectory(bucket, key);
   const entries = directory.entries;
 
   let archiveDirectoryCount = 0;
@@ -151,13 +146,14 @@ export const inspectZipRanged = async (
       continue;
     }
 
-    const entryBytes = await readZipEntry(
+    // An entry that can't be read adds no text; the rest still count.
+    const entryBytes = yield* zipEntry(
       bucket,
       key,
       directory,
       entry,
       MAX_ARCHIVE_ENTRY_BYTES
-    ).catch(() => null);
+    ).pipe(Effect.catch(() => Effect.succeed(null)));
     if (!entryBytes) {
       continue;
     }
@@ -183,10 +179,17 @@ export const inspectZipRanged = async (
     },
     text,
   };
-};
+});
+
+/** `zipInspection` as a Promise, rejecting as the op would. */
+export const inspectZipRanged = (
+  bucket: R2Bucket,
+  key: string,
+  formatId: string
+): Promise<ZipInspection> => runOpEffect(zipInspection(bucket, key, formatId));
 
 /** What inspecting a stored file fails with. */
-export type InspectError = OpFailure | OpInternal | R2ReadFailed;
+export type InspectError = OpFailure | R2ReadFailed;
 
 /** Facts (and text) of a stored zip-based, CSS or text file. */
 export const inspection = (
@@ -196,9 +199,7 @@ export const inspection = (
 ): Effect.Effect<InspectResult, InspectError> =>
   Effect.gen(function* () {
     if (request.mode === "zip") {
-      return yield* archiveStep(() =>
-        inspectZipRanged(bucket, key, request.formatId)
-      );
+      return yield* zipInspection(bucket, key, request.formatId);
     }
     const bytes = yield* boundedRead(bucket, key, request.maxBytes);
     if (!bytes) {

@@ -1,4 +1,5 @@
 import { isValidObjectKey } from "@teak/shared/files/storage";
+import { Effect, Result, Schema } from "effect";
 import { errorMessage } from "../errors";
 import { InvalidOpInput } from "../opFailure";
 import {
@@ -65,69 +66,112 @@ export const parseStoreOnboardingFilesParams = (
   return { cards: parsed };
 };
 
-const readAsset = async (assets: Fetcher, source: string) => {
-  const response = await assets.fetch(
-    `${ASSET_ORIGIN}${FILES_ONBOARDING_ASSET_PATH}${source}`
-  );
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new Error(`onboarding_file_missing:${source}`);
-  }
-  return await response.arrayBuffer();
-};
+/** One onboarding file couldn't be read from the assets or stored. */
+export class OnboardingFileFailed extends Schema.TaggedError<OnboardingFileFailed>()(
+  "OnboardingFileFailed",
+  { cause: Schema.Defect(), message: Schema.String, source: Schema.String }
+) {
+  static readonly of = (source: string, cause: unknown) =>
+    new OnboardingFileFailed({ cause, message: errorMessage(cause), source });
+}
 
-const storeCard = async (
-  env: OnboardingFilesEnv & { ASSETS: Fetcher },
+const readAsset = Effect.fnUntraced(function* (
+  assets: Fetcher,
+  source: string
+) {
+  const response = yield* Effect.tryPromise({
+    try: () =>
+      assets.fetch(`${ASSET_ORIGIN}${FILES_ONBOARDING_ASSET_PATH}${source}`),
+    catch: (cause) => OnboardingFileFailed.of(source, cause),
+  });
+  if (!response.ok) {
+    yield* Effect.promise(async () => {
+      await response.body?.cancel().catch(() => undefined);
+    });
+    return yield* OnboardingFileFailed.of(
+      source,
+      new Error(`onboarding_file_missing:${source}`)
+    );
+  }
+  return yield* Effect.tryPromise({
+    try: () => response.arrayBuffer(),
+    catch: (cause) => OnboardingFileFailed.of(source, cause),
+  });
+});
+
+const storeCard = Effect.fn("storeOnboardingCard")(function* (
+  assets: Fetcher,
+  bucket: R2Bucket,
   card: FilesStoreOnboardingFilesParams["cards"][number]
-): Promise<FilesOnboardingCardResult> => {
+): Effect.fn.Return<FilesOnboardingCardResult> {
   const written: string[] = [];
-  const settled = await Promise.allSettled(
-    card.files.map(async (file) => {
-      const bytes = await readAsset(env.ASSETS, file.source);
-      await env.BUCKET.put(file.key, bytes, {
-        httpMetadata: { contentType: file.contentType },
-      });
-      written.push(file.key);
-      return { key: file.key, size: bytes.byteLength };
-    })
+  // Every file settles before the card does, so the clean-up below sees
+  // each one that landed.
+  const settled = yield* Effect.forEach(
+    card.files,
+    (file) =>
+      Effect.gen(function* () {
+        const bytes = yield* readAsset(assets, file.source);
+        yield* Effect.tryPromise({
+          try: () =>
+            Promise.resolve().then(() =>
+              bucket.put(file.key, bytes, {
+                httpMetadata: { contentType: file.contentType },
+              })
+            ),
+          catch: (cause) => OnboardingFileFailed.of(file.source, cause),
+        });
+        written.push(file.key);
+        return { key: file.key, size: bytes.byteLength };
+      }).pipe(Effect.result),
+    { concurrency: "unbounded" }
   );
-  const failure = settled.find((result) => result.status === "rejected");
+  const failure = settled.find(Result.isFailure);
   if (!failure) {
     return {
       files: settled.flatMap((result) =>
-        result.status === "fulfilled" ? [result.value] : []
+        Result.isSuccess(result) ? [result.success] : []
       ),
       onboarding: card.onboarding,
       stored: true,
     };
   }
   // A card shows all of its files or none, so drop the ones that landed.
+  // The backend registered every key first, so account deletion still finds
+  // whatever stays if this fails.
   if (written.length > 0) {
-    try {
-      await env.BUCKET.delete(written);
-    } catch {
-      // The backend registered every key first, so account deletion still finds
-      // whatever stays.
-    }
+    yield* Effect.tryPromise(() =>
+      Promise.resolve().then(() => bucket.delete(written))
+    ).pipe(Effect.ignore);
   }
   return {
-    error: errorMessage(failure.reason),
+    error: failure.failure.message,
     onboarding: card.onboarding,
     stored: false,
   };
-};
+});
 
-export const storeOnboardingFiles = async (
+/** Copies each card's onboarding files from the assets into the bucket. */
+export const onboardingFiles = Effect.fn("onboardingFiles")(function* (
   env: OnboardingFilesEnv,
   params: FilesStoreOnboardingFilesParams
-): Promise<FilesStoreOnboardingFilesResult> => {
+): Effect.fn.Return<FilesStoreOnboardingFilesResult> {
   const assets = env.ASSETS;
   if (!assets) {
-    throw new Error("onboarding_assets_missing");
+    return yield* Effect.die(new Error("onboarding_assets_missing"));
   }
   return {
-    cards: await Promise.all(
-      params.cards.map((card) => storeCard({ ...env, ASSETS: assets }, card))
+    cards: yield* Effect.forEach(
+      params.cards,
+      (card) => storeCard(assets, env.BUCKET, card),
+      { concurrency: "unbounded" }
     ),
   };
-};
+});
+
+/** `onboardingFiles` as a Promise. */
+export const storeOnboardingFiles = (
+  env: OnboardingFilesEnv,
+  params: FilesStoreOnboardingFilesParams
+): Promise<FilesStoreOnboardingFilesResult> =>
+  Effect.runPromise(onboardingFiles(env, params));

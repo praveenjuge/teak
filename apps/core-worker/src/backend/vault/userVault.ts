@@ -1,25 +1,19 @@
 import { DurableObject } from "cloudflare:workers";
-import { eq } from "drizzle-orm";
-import { drizzle as drizzleD1 } from "drizzle-orm/d1";
-import { drizzle } from "drizzle-orm/durable-sqlite";
-import { migrate } from "drizzle-orm/durable-sqlite/migrator";
+import { Clock, Effect, ManagedRuntime } from "effect";
 import migrations from "../../../migrations/vault/migrations.js";
 import type { InboundAnswer } from "../../email/ingest";
 import { type InboundCall, serveInboundInVault } from "../../email/serve";
 import type { WorkflowRpcGuard } from "../../protocol";
-import { ExportVault } from "../../workflows/export/vault/rpc";
-import { ImportVault } from "../../workflows/import/vault/rpc";
-import type { NewAccount } from "../auth/bootstrap";
-import { nextAlarmJobAt, runAlarmJobs } from "../background/alarm";
-import { backgroundContext } from "../background/context";
-import { completeRun } from "../background/dispatch";
-import "../background/kinds";
 import { Vaults } from "../../services/vaults";
 import { CardProcessingVault } from "../../workflows/cardProcessing/vault/rpc";
-import { continueAccountDeletion, vaultIsDeleting } from "../account/deletion";
+import { ExportVault } from "../../workflows/export/vault/rpc";
+import { ImportVault } from "../../workflows/import/vault/rpc";
 import { setUpNewAccount } from "../account/signup";
+import type { NewAccount } from "../auth/bootstrap";
+import type { BackgroundContext } from "../background/context";
+import { completeRun } from "../background/dispatch";
+import "../background/kinds";
 import { inVault, type VaultCall } from "../background/vaultCall";
-import { runVaultSweeps } from "../background/vaultSweeps";
 import type { PolarAccountEvent } from "../billing/polar";
 import type { SeedResult } from "../devSeed/cards";
 import {
@@ -28,126 +22,126 @@ import {
   runDevSeed,
 } from "../devSeed/packs";
 import type { Env } from "../env";
-import * as globalSchema from "../global/schema";
 import type { ReadResponse } from "../reads/appApi";
-import type { VaultDb } from "../reads/context";
 import { type ReadCall, serveRead } from "../reads/serve";
 import { queueBackendEvent } from "../writes/outbox";
 import { spendLimit } from "../writes/rateLimits";
 import { runWrite, type WriteStores } from "../writes/run";
 import { serveWrite, type WriteCall } from "../writes/serve";
-import { VaultDocs } from "../writes/store";
-import {
-  BACKUP_FORMAT,
-  BACKUP_TASK,
-  BACKUP_VERSION,
-  type BackupHeader,
-  BackupRefused,
-  type BackupSummary,
-  backupKey,
-  backupPrefix,
-  type EmbeddingReconcile,
-  type RestoreSummary,
-  readBackup,
-  reconcileEmbeddings,
-  restoreBackup,
-  storeBackup,
-  vectorLedger,
-  writeBackup,
+import type {
+  BackupSummary,
+  EmbeddingReconcile,
+  LedgerRow,
+  RestoreSummary,
 } from "./backup";
-import * as schema from "./schema";
+import { BackupBucketFailed } from "./backupBucket";
+import * as vault from "./vaultPrograms";
+import {
+  VaultEnv,
+  type VaultServices,
+  VaultStorage,
+  VaultStorageFailed,
+  vaultLayer,
+} from "./vaultStorage";
 
 export const VAULT_MIGRATIONS = Object.keys(migrations.migrations).length;
 
-export const SEARCH_INDEXES = ["card_search_fts", "card_text_fts"] as const;
+export { SEARCH_INDEXES } from "./vaultPrograms";
 
-const RECOVERY_PENDING_KEY = "recovery_pending";
+/**
+ * Rejects as the vault always has for its RPC callers: a storage or bucket
+ * call's own error, not the tagged error wrapping it.
+ */
+const asThrown = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(
+    Effect.catchIf(
+      (error): error is Extract<E, VaultStorageFailed | BackupBucketFailed> =>
+        error instanceof VaultStorageFailed ||
+        error instanceof BackupBucketFailed,
+      (failed) => Effect.die(failed.cause)
+    )
+  );
 
 export class UserVault extends DurableObject<Env> {
-  private readonly db;
+  /** The vault's services (vaultStorage.ts), built once as it wakes. */
+  private readonly runtime: ManagedRuntime.ManagedRuntime<VaultServices, never>;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    this.db = drizzle(ctx.storage, { schema });
+    this.runtime = ManagedRuntime.make(vaultLayer(ctx, env));
     // A migration that throws resets the object, so the next call retries it.
-    ctx.blockConcurrencyWhile(async () => {
-      await migrate(this.db, migrations);
-      this.db
-        .insert(schema.vaultMeta)
-        .values({ key: "created_at", value: String(Date.now()) })
-        .onConflictDoNothing()
-        .run();
-    });
+    ctx.blockConcurrencyWhile(() => this.run(vault.wake()));
+  }
+
+  /** Runs a vault program for an RPC caller. */
+  private run<A, E>(effect: Effect.Effect<A, E, VaultServices>): Promise<A> {
+    return this.runtime.runPromise(asThrown(effect));
+  }
+
+  /** Runs a vault program that never waits, for a synchronous RPC method. */
+  private runSync<A, E>(effect: Effect.Effect<A, E, VaultServices>): A {
+    return this.runtime.runSync(asThrown(effect));
   }
 
   serveRead(call: ReadCall): Promise<ReadResponse> {
-    return serveRead(
-      {
-        vault: this.db as unknown as VaultDb,
-        global: drizzleD1(this.env.GLOBAL_DB, { schema: globalSchema }),
-      },
-      this.env,
-      call
+    return this.run(
+      Effect.gen({ self: this }, function* () {
+        const storage = yield* VaultStorage;
+        const env = yield* VaultEnv;
+        const { global, vault: db } = storage.stores();
+        return yield* vault.legacy(() =>
+          serveRead({ global, vault: db }, env, call)
+        );
+      })
     );
   }
 
-  async serveWrite(call: WriteCall): Promise<ReadResponse> {
-    if (call.teakUserId) {
-      this.rememberOwner(call.teakUserId);
-    }
-    const answer = await serveWrite(this.writeStores(), this.env, call);
-    await this.armAlarm();
-    return answer;
-  }
-
-  async recordAccountEvent(event: PolarAccountEvent): Promise<void> {
-    this.rememberOwner(event.teakUserId);
-    await runWrite(
-      this.writeStores(),
-      {
-        env: this.env,
-        global: this.writeStores().global,
-        now: Date.now(),
-        teakUserId: event.teakUserId,
-      },
-      (ctx) =>
-        queueBackendEvent(
-          ctx,
-          event.event,
-          event.teakUserId,
-          {},
-          {
-            plan: event.plan,
-          }
-        )
+  serveWrite(call: WriteCall): Promise<ReadResponse> {
+    return this.run(
+      vault.asOwner(
+        call.teakUserId,
+        this.withStores((stores, env) => serveWrite(stores, env, call))
+      )
     );
   }
 
-  async setUpNewAccount(account: NewAccount): Promise<void> {
-    this.rememberOwner(account.teakUserId);
-    await runWrite(
-      this.writeStores(),
-      {
-        env: this.env,
-        global: this.writeStores().global,
-        now: Date.now(),
-        teakUserId: account.teakUserId,
-      },
-      (ctx) => setUpNewAccount(ctx, account)
+  recordAccountEvent(event: PolarAccountEvent): Promise<void> {
+    return this.run(
+      Effect.gen({ self: this }, function* () {
+        yield* vault.rememberOwner(event.teakUserId);
+        yield* this.write(event.teakUserId, (ctx) =>
+          queueBackendEvent(
+            ctx,
+            event.event,
+            event.teakUserId,
+            {},
+            { plan: event.plan }
+          )
+        );
+      })
     );
+  }
+
+  setUpNewAccount(account: NewAccount): Promise<void> {
     // Its onboarding cards and `user_signed_up` wait in the outbox, which
     // only the alarm sends: a new account may make no write for a while.
-    await this.armAlarm();
+    return this.run(
+      vault.asOwner(
+        account.teakUserId,
+        this.write(account.teakUserId, (ctx) => setUpNewAccount(ctx, account))
+      )
+    );
   }
 
-  async serveInbound(call: InboundCall): Promise<InboundAnswer> {
-    this.rememberOwner(call.teakUserId);
-    const answer = await serveInboundInVault(
-      backgroundContext(this.writeStores(), this.env, call.teakUserId),
-      call
+  serveInbound(call: InboundCall): Promise<InboundAnswer> {
+    return this.run(
+      vault.asOwner(
+        call.teakUserId,
+        this.inBackground(call.teakUserId, (bg) =>
+          serveInboundInVault(bg, call)
+        )
+      )
     );
-    await this.armAlarm();
-    return answer;
   }
 
   cardProcessing(
@@ -176,350 +170,152 @@ export class UserVault extends DurableObject<Env> {
   }
 
   private vaultCall(teakUserId: string, guard?: WorkflowRpcGuard): VaultCall {
-    this.rememberOwner(teakUserId);
-    return {
-      bg: backgroundContext(this.writeStores(), this.env, teakUserId),
-      ...(guard ? { guard } : {}),
-      settled: () => this.armAlarm(),
-    };
-  }
-
-  async runDevSeed(
-    teakUserId: string,
-    input: DevSeedInput
-  ): Promise<SeedResult> {
-    if (!isLocalDevWorker(this.env)) {
-      throw new Error("Dev seeding runs only on a local stack");
-    }
-    this.rememberOwner(teakUserId);
-    const result = await runDevSeed(
-      backgroundContext(this.writeStores(), this.env, teakUserId),
-      input
+    return this.runSync(
+      Effect.gen({ self: this }, function* () {
+        yield* vault.rememberOwner(teakUserId);
+        const bg = yield* vault.background(teakUserId);
+        return {
+          bg,
+          ...(guard ? { guard } : {}),
+          settled: () => this.run(vault.armAlarm()),
+        };
+      })
     );
-    await this.armAlarm();
-    return result;
   }
 
-  async chargeApiRequest(
+  runDevSeed(teakUserId: string, input: DevSeedInput): Promise<SeedResult> {
+    return this.run(
+      Effect.gen({ self: this }, function* () {
+        const env = yield* VaultEnv;
+        if (!isLocalDevWorker(env)) {
+          return yield* Effect.die(
+            new Error("Dev seeding runs only on a local stack")
+          );
+        }
+        return yield* vault.asOwner(
+          teakUserId,
+          this.inBackground(teakUserId, (bg) => runDevSeed(bg, input))
+        );
+      })
+    );
+  }
+
+  chargeApiRequest(
     teakUserId: string,
     key: string
   ): Promise<{ ok: boolean; retryAt?: number }> {
-    this.rememberOwner(teakUserId);
-    return await runWrite(
-      this.writeStores(),
-      {
-        env: this.env,
-        global: this.writeStores().global,
-        now: Date.now(),
-        teakUserId,
-      },
-      (ctx) => {
-        const result = spendLimit(ctx, "publicApiRequests", { key });
-        return result.ok
-          ? { ok: true }
-          : { ok: false, retryAt: ctx.now + result.retryAfter };
-      }
+    return this.run(
+      Effect.gen({ self: this }, function* () {
+        yield* vault.rememberOwner(teakUserId);
+        return yield* this.write(teakUserId, (ctx) => {
+          const result = spendLimit(ctx, "publicApiRequests", { key });
+          return result.ok
+            ? { ok: true }
+            : { ok: false, retryAt: ctx.now + result.retryAfter };
+        });
+      })
     );
   }
 
-  async runSweeps(
+  runSweeps(
     teakUserId: string,
     tasks: string[]
   ): Promise<{ failed: string[] }> {
-    this.rememberOwner(teakUserId);
-    const result = await runVaultSweeps(
-      backgroundContext(this.writeStores(), this.env, teakUserId),
-      tasks.filter((task) => task !== BACKUP_TASK)
+    return this.run(
+      vault.asOwner(teakUserId, vault.runSweeps(teakUserId, tasks))
     );
-    if (tasks.includes(BACKUP_TASK)) {
-      try {
-        const backup = await this.backUp(teakUserId);
-        if (backup) {
-          console.log("[backup] stored", {
-            bytes: backup.bytes,
-            tables: Object.keys(backup.rows).length,
-          });
-        }
-      } catch (error) {
-        console.error("[backup] failed", {
-          error: error instanceof Error ? error.message : String(error),
-        });
-        result.failed.push(BACKUP_TASK);
-      }
-    }
-    await this.armAlarm();
-    return result;
   }
 
-  private backupUpload: Promise<unknown> | null = null;
-
-  async backUp(
+  backUp(
     teakUserId: string,
     options: { always?: boolean } = {}
   ): Promise<BackupSummary | null> {
-    const bucket = this.env.VAULT_BACKUPS;
-    if (!bucket) {
-      throw new Error("No backup bucket is bound");
-    }
-    this.rememberOwner(teakUserId);
-    if (this.deleting() || !(options.always || this.hasCards())) {
-      return null;
-    }
-    const header: BackupHeader = {
-      format: BACKUP_FORMAT,
-      migrations: this.appliedMigrations(),
-      takenAt: Date.now(),
-      teakUserId: this.owner() ?? teakUserId,
-      version: BACKUP_VERSION,
-    };
-    const { bytes, rows } = writeBackup(this.ctx.storage.sql, header);
-    const key = backupKey(header.teakUserId, header.takenAt);
-    // The deletion's last stage deletes the account's backups: it waits for
-    // this upload (`alarm`), so none lands after it.
-    const upload = storeBackup(bucket, key, bytes, header);
-    this.backupUpload = upload.catch(() => undefined);
-    try {
-      await upload;
-    } finally {
-      this.backupUpload = null;
-    }
-    return { bytes: bytes.length, key, rows, takenAt: header.takenAt };
+    return this.run(vault.backUp(teakUserId, options));
   }
 
-  async restoreFromBackup(
+  restoreFromBackup(
     teakUserId: string,
     key: string
   ): Promise<(RestoreSummary & { undo: string | null }) | { refused: string }> {
-    const bucket = this.env.VAULT_BACKUPS;
-    if (!bucket) {
-      throw new Error("No backup bucket is bound");
-    }
-    if (!key.startsWith(backupPrefix(teakUserId))) {
-      return { refused: "That backup isn't this account's" };
-    }
-    const refusal = this.restoreRefusal();
-    if (refusal) {
-      return { refused: refusal };
-    }
-    const object = await bucket.get(key);
-    if (!object) {
-      return { refused: "No such backup" };
-    }
-    const bytes = new Uint8Array(await object.arrayBuffer());
-    let summary: RestoreSummary;
-    let undo: string;
-    try {
-      const contents = readBackup(bytes);
-      if (contents.header.teakUserId !== teakUserId) {
-        return { refused: "That backup isn't this account's" };
-      }
-      if (contents.header.migrations > this.appliedMigrations()) {
-        return {
-          refused:
-            "The backup is from a newer vault than this one: deploy that version first",
-        };
-      }
-      // Nothing else runs in the vault from the undo bookmark to the end of
-      // the restore, so the bookmark undoes exactly the restore.
-      const restored = await this.ctx.blockConcurrencyWhile(
-        async (): Promise<
-          { refused: string } | { summary: RestoreSummary; undo: string }
-        > => {
-          const late = this.restoreRefusal();
-          if (late) {
-            return { refused: late };
-          }
-          // Without a bookmark there'd be no undo: this throws before any
-          // row changes. Local runs answer a placeholder bookmark.
-          const bookmark = await this.ctx.storage.getCurrentBookmark();
-          return {
-            summary: restoreBackup(
-              this.ctx.storage.sql,
-              (fn) => this.ctx.storage.transactionSync(fn),
-              bytes,
-              contents,
-              this.appliedMigrations(),
-              Date.now()
-            ),
-            undo: bookmark,
-          };
-        }
-      );
-      if ("refused" in restored) {
-        return restored;
-      }
-      ({ summary, undo } = restored);
-    } catch (error) {
-      if (error instanceof BackupRefused) {
-        return { refused: error.message };
-      }
-      throw error;
-    }
-    await this.armAlarm();
-    return { ...summary, undo };
+    return this.run(vault.restoreFromBackup(teakUserId, key));
   }
 
   restoreRefusal(): string | null {
-    return this.deleting()
-      ? "The account is being deleted: restoring would bring its data back"
-      : null;
+    return this.runSync(vault.restoreRefusal);
   }
 
-  async bookmark(at?: number): Promise<string> {
-    return at === undefined
-      ? await this.ctx.storage.getCurrentBookmark()
-      : await this.ctx.storage.getBookmarkForTime(at);
+  bookmark(at?: number): Promise<string> {
+    return this.run(VaultStorage.use((storage) => storage.bookmark(at)));
   }
 
-  async restoreToBookmark(bookmark: string): Promise<{ undo: string }> {
-    const undo = await this.ctx.storage.onNextSessionRestoreBookmark(bookmark);
-    // Written after the bookmark, so the restore takes it away: if it is
-    // still here after the restart, the restore didn't happen.
-    this.db
-      .insert(schema.vaultMeta)
-      .values({ key: RECOVERY_PENDING_KEY, value: String(Date.now()) })
-      .onConflictDoUpdate({
-        set: { value: String(Date.now()) },
-        target: schema.vaultMeta.key,
-      })
-      .run();
-    return { undo };
+  restoreToBookmark(bookmark: string): Promise<{ undo: string }> {
+    return this.run(vault.restoreToBookmark(bookmark));
   }
 
   restart(): void {
-    this.ctx.abort("Restarting to restore the vault");
-  }
-
-  vectorLedger() {
-    return vectorLedger(this.ctx.storage.sql);
-  }
-
-  async reconcileAfterRecovery(
-    before: ReturnType<typeof vectorLedger>
-  ): Promise<
-    { applied: false } | { applied: true; embeddings: EmbeddingReconcile }
-  > {
-    const pending = eq(schema.vaultMeta.key, RECOVERY_PENDING_KEY);
-    if (this.db.select().from(schema.vaultMeta).where(pending).get()) {
-      this.db.delete(schema.vaultMeta).where(pending).run();
-      return { applied: false };
-    }
-    let embeddings: EmbeddingReconcile = { reembed: 0, vectorsToDelete: 0 };
-    this.ctx.storage.transactionSync(() => {
-      embeddings = reconcileEmbeddings(
-        this.ctx.storage.sql,
-        before,
-        Date.now()
-      );
-    });
-    await this.armAlarm();
-    return { applied: true, embeddings };
-  }
-
-  private deleting(): boolean {
-    return vaultIsDeleting(this.writeStores());
-  }
-
-  private hasCards(): boolean {
-    return (
-      this.ctx.storage.sql
-        .exec<{ found: number }>("SELECT EXISTS (SELECT 1 FROM cards) AS found")
-        .one().found === 1
+    this.runSync(
+      VaultStorage.use((storage) =>
+        storage.restart("Restarting to restore the vault")
+      )
     );
   }
 
-  async alarm(): Promise<void> {
-    const owner = this.owner();
-    if (!owner) {
-      return;
-    }
-    const bg = backgroundContext(this.writeStores(), this.env, owner);
-    await runAlarmJobs(bg);
-    let deletionAt: number | null = null;
-    if (this.deleting()) {
-      await this.backupUpload;
-      deletionAt = await continueAccountDeletion({
-        env: this.env,
-        global: this.writeStores().global,
-        now: Date.now,
-        stores: this.writeStores(),
-        teakUserId: owner,
-      });
-    }
-    await this.armAlarm(deletionAt);
+  vectorLedger(): LedgerRow[] {
+    return this.runSync(vault.ledger);
   }
 
-  private writeStores(): WriteStores {
-    return {
-      vault: this.db as unknown as VaultDb,
-      global: drizzleD1(this.env.GLOBAL_DB, { schema: globalSchema }),
-      transactionSync: (fn) => this.ctx.storage.transactionSync(fn),
-    };
+  reconcileAfterRecovery(
+    before: LedgerRow[]
+  ): Promise<
+    { applied: false } | { applied: true; embeddings: EmbeddingReconcile }
+  > {
+    return this.run(vault.reconcileAfterRecovery(before));
   }
 
-  private owner(): string | undefined {
-    return this.ctx.storage.sql
-      .exec<{ value: string }>(
-        "SELECT value FROM vault_meta WHERE key = 'teak_user_id'"
-      )
-      .toArray()[0]?.value;
-  }
-
-  private rememberOwner(teakUserId: string): void {
-    this.db
-      .insert(schema.vaultMeta)
-      .values({ key: "teak_user_id", value: teakUserId })
-      .onConflictDoNothing()
-      .run();
-  }
-
-  private async armAlarm(deletionAt?: number | null): Promise<void> {
-    const stores = this.writeStores();
-    const deleting =
-      deletionAt !== null && vaultIsDeleting(stores)
-        ? (deletionAt ?? Date.now())
-        : null;
-    const jobs = this.owner()
-      ? nextAlarmJobAt({
-          docs: new VaultDocs(stores.vault),
-          env: this.env,
-          now: Date.now(),
-          vault: stores.vault,
-        })
-      : null;
-    const due = [deleting, jobs].filter((at): at is number => at !== null);
-    if (!due.length) {
-      return;
-    }
-    // At least a second out, so a job that can't progress never spins.
-    const next = Math.max(Math.min(...due), Date.now() + 1000);
-    const current = await this.ctx.storage.getAlarm();
-    if (current === null || current > next) {
-      await this.ctx.storage.setAlarm(next);
-    }
+  alarm(): Promise<void> {
+    return this.run(vault.alarm());
   }
 
   appliedMigrations(): number {
-    const { applied } = this.ctx.storage.sql
-      .exec<{ applied: number }>(
-        "SELECT count(*) AS applied FROM __drizzle_migrations"
-      )
-      .one();
-    return applied;
+    return this.runSync(vault.appliedMigrations);
   }
 
   checkSearchIndexes(): string | null {
-    for (const index of SEARCH_INDEXES) {
-      try {
-        // `rank` 1 also compares the index with the external content table.
-        this.ctx.storage.sql.exec(
-          `INSERT INTO ${index}(${index}, rank) VALUES ('integrity-check', 1)`
-        );
-      } catch (error) {
-        return `${index}: ${(error as Error).message}`;
-      }
-    }
-    return null;
+    return this.runSync(vault.checkSearchIndexes);
+  }
+
+  /** `run` as one vault write for the account (`runWrite`). */
+  private write<A>(teakUserId: string, run: Parameters<typeof runWrite<A>>[2]) {
+    return Effect.gen(function* () {
+      const storage = yield* VaultStorage;
+      const env = yield* VaultEnv;
+      const stores = storage.stores();
+      const now = yield* Clock.currentTimeMillis;
+      return yield* vault.legacy(() =>
+        runWrite(stores, { env, global: stores.global, now, teakUserId }, run)
+      );
+    });
+  }
+
+  /** `run` with the account's background context. */
+  private inBackground<A>(
+    teakUserId: string,
+    run: (bg: BackgroundContext) => A | PromiseLike<A>
+  ) {
+    return Effect.flatMap(vault.background(teakUserId), (bg) =>
+      vault.legacy(() => run(bg))
+    );
+  }
+
+  /** `run` with the vault's stores and `env`. */
+  private withStores<A>(
+    run: (stores: WriteStores, env: Env) => A | PromiseLike<A>
+  ) {
+    return Effect.gen(function* () {
+      const storage = yield* VaultStorage;
+      const env = yield* VaultEnv;
+      return yield* vault.legacy(() => run(storage.stores(), env));
+    });
   }
 }
 

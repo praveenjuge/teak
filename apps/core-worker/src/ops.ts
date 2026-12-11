@@ -81,7 +81,7 @@ import {
 import { ocrPdfPages } from "./media/pdfOcr";
 import { parseRemoteAssetParams, storeRemoteAsset } from "./media/remoteAsset";
 import { checkRendererHealth } from "./media/rendererClient";
-import { InvalidOpInput, OpFailure, opError } from "./opFailure";
+import { InvalidOpInput, OpFailure, opError, runOpEffect } from "./opFailure";
 import {
   derivedKeyParams,
   objectKeyParam,
@@ -164,11 +164,7 @@ import {
   FilesOpError,
   isFilesInspectMode,
 } from "./protocol";
-import {
-  extractZipEntries,
-  type InspectRequest,
-  runInspect,
-} from "./storage/inspect";
+import { type InspectRequest, runInspect } from "./storage/inspect";
 import {
   abortMultipart,
   cleanupStalePendingUploads,
@@ -183,9 +179,10 @@ import {
   listObjects,
 } from "./storage/objectOps";
 import {
+  onboardingFiles,
   parseStoreOnboardingFilesParams,
-  storeOnboardingFiles,
 } from "./storage/onboardingFiles";
+import { extractZipEntriesEffect } from "./storage/zip";
 import { reportInternalOpError } from "./telemetry";
 import type { VaultCallsEnv } from "./workflows/backend";
 import type { WorkflowBindingsEnv } from "./workflows/dispatch";
@@ -269,10 +266,16 @@ const opContext = ({
 });
 
 /** Reads one op's params, refusing what it can't take, and runs the op. */
+/**
+ * An op's handler: a Promise, or an Effect that fails with `OpFailure` or
+ * with an error carrying the `cause` an internal failure reports.
+ */
 type OpHandler<Result> = (
   params: RawOpParams,
   context: OpContext
-) => Promise<Result>;
+) =>
+  | Promise<Result>
+  | Effect.Effect<Result, OpFailure | { readonly cause: unknown }>;
 
 interface OpDefinition<Params, Result> {
   readonly run: OpHandler<Result>;
@@ -514,7 +517,7 @@ const OPS = {
     FilesStoreOnboardingFilesParams,
     FilesStoreOnboardingFilesResult
   >((params, { env }) =>
-    storeOnboardingFiles(env, parseStoreOnboardingFilesParams(params))
+    onboardingFiles(env, parseStoreOnboardingFilesParams(params))
   ),
   "vector-delete": op<FilesVectorDeleteParams, FilesVectorDeleteResult>(
     (params, { env }) =>
@@ -586,7 +589,7 @@ const OPS = {
     if (!Array.isArray(params.entries)) {
       throw new InvalidOpInput("invalid_entries");
     }
-    return extractZipEntries(
+    return extractZipEntriesEffect(
       env.BUCKET,
       requiredString(params, "archiveKey"),
       params.entries,
@@ -741,7 +744,11 @@ export const opRun = <Op extends FilesOp>(
   // itself never reads it.
   const { aiUsage, ...rest } = params as RawOpParams;
   const handler = OPS[op].run as OpHandler<FilesOpResult<Op>>;
-  const run = () => handler(rest, opContext({ ctx, env, origin, requestId }));
+  // An Effect handler runs here too, so it starts inside the AI usage store.
+  const run = () => {
+    const answer = handler(rest, opContext({ ctx, env, origin, requestId }));
+    return Effect.isEffect(answer) ? runOpEffect(answer) : answer;
+  };
   const usage = aiUsageParam(aiUsage);
   // Started here, in the caller's context, so the AI usage store reaches
   // every await inside the op. A handler that answers without a Promise counts.
