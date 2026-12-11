@@ -3,6 +3,7 @@ import {
   WORKOS_SESSION_ID,
   WORKOS_USER_ID,
 } from "@teak/shared/workosIds";
+import { Data, Effect } from "effect";
 import {
   createRemoteJWKSet,
   errors,
@@ -143,3 +144,21 @@ export const bearerToken = (header: string | undefined): string | null => {
   const match = header?.match(/^Bearer\s+(\S+)\s*$/i);
   return match?.[1] ?? null;
 };
+
+/** AuthKit's signing keys couldn't be read, so no session can be checked. */
+export class SessionCheckUnavailable extends Data.TaggedError(
+  "SessionCheckUnavailable"
+)<{ cause: unknown }> {}
+
+/**
+ * `verifyWorkosSessionClaims` as an Effect: null for a token that doesn't
+ * verify, `SessionCheckUnavailable` when the keys can't be read.
+ */
+export const checkSessionToken = (
+  token: string,
+  options: { clientId: string; keySet: JWTVerifyGetKey }
+): Effect.Effect<VerifiedSession | null, SessionCheckUnavailable> =>
+  Effect.tryPromise({
+    try: () => verifyWorkosSessionClaims(token, options),
+    catch: (cause) => new SessionCheckUnavailable({ cause }),
+  });

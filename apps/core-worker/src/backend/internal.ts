@@ -1,12 +1,15 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { Hono, type MiddlewareHandler } from "hono";
-import { callVault, queryGlobal } from "../services";
+import { Effect } from "effect";
+import { type Context, Hono, type MiddlewareHandler } from "hono";
+import { fromPromise } from "../boundary/entry";
+import { answerJson, handle } from "../boundary/route";
+import { errorMessage } from "../errors";
+import { GlobalDatabase, type VaultStub, Vaults } from "../services";
 import { devSeedRoutes } from "./devSeed/routes";
 import type { Env } from "./env";
 import * as globalSchema from "./global/schema";
 import { listBackups } from "./vault/backup";
-import { vaultFor } from "./vault/userVault";
 
 // Operator routes: not part of the API, not in its OpenAPI document. They
 // answer 404 unless TEAK_API_ADMIN_TOKEN is set, and then only to that
@@ -65,123 +68,150 @@ const outsideRecoveryWindow = (at: number | undefined) =>
   at !== undefined && (at > Date.now() || at < Date.now() - RECOVERY_WINDOW_MS);
 
 /** Why the account's vault can't be restored: gone, or being deleted. */
-const accountRefusal = async (
-  env: Env,
-  teakUserId: string
-): Promise<string | null> => {
-  const [owner] = await queryGlobal(env, (db) =>
-    db
-      .select({
-        deletedAt: globalSchema.users.deletedAt,
-        deletionStartedAt: globalSchema.users.deletionStartedAt,
-      })
-      .from(globalSchema.users)
-      .where(eq(globalSchema.users.teakUserId, teakUserId))
-      .limit(1)
+const accountRefusal = (teakUserId: string) =>
+  GlobalDatabase.use((global) =>
+    global.query((db) =>
+      db
+        .select({
+          deletedAt: globalSchema.users.deletedAt,
+          deletionStartedAt: globalSchema.users.deletionStartedAt,
+        })
+        .from(globalSchema.users)
+        .where(eq(globalSchema.users.teakUserId, teakUserId))
+        .limit(1)
+    )
+  ).pipe(
+    Effect.map(([owner]) => {
+      if (!owner) {
+        return "No such account";
+      }
+      return owner.deletedAt !== null || owner.deletionStartedAt !== null
+        ? "The account is deleted or being deleted: restoring would bring its data back"
+        : null;
+    })
   );
-  if (!owner) {
-    return "No such account";
-  }
-  return owner.deletedAt !== null || owner.deletionStartedAt !== null
-    ? "The account is deleted or being deleted: restoring would bring its data back"
-    : null;
+
+const invalid = (error: string) => answerJson({ code: "INVALID", error }, 400);
+const refused = (error: string) => answerJson({ code: "REFUSED", error }, 409);
+
+/** The route's user ID, or a 400. */
+const userIdOf = (c: Context<InternalEnv>) => {
+  const userId = c.req.param("userId") ?? "";
+  return TEAK_USER_ID.test(userId)
+    ? Effect.succeed(userId)
+    : invalid("Not a Teak user ID");
 };
+
+/** The backup bucket, or a 503. */
+const backupBucket = (env: Env) =>
+  env.VAULT_BACKUPS
+    ? Effect.succeed(env.VAULT_BACKUPS)
+    : answerJson({ code: "UNAVAILABLE", error: "No backup bucket" }, 503);
+
+/** The request's JSON body, or null when it has none or isn't JSON. */
+const jsonBody = (c: Context<InternalEnv>) =>
+  fromPromise(() => c.req.json<Record<string, unknown>>().catch(() => null));
+
+/** A vault call whose refusal (a thrown Error) answers 400 with its message. */
+const vaultInvalid = <T>(
+  userId: string,
+  run: (vault: VaultStub) => PromiseLike<T> | T
+) =>
+  Vaults.use((vaults) => vaults.call(userId, run)).pipe(
+    Effect.catchTag("VaultCallFailed", ({ cause }) =>
+      invalid(errorMessage(cause))
+    )
+  );
 
 export const internalRoutes = () => {
   const routes = new Hono<InternalEnv>();
   routes.use("*", requireAdmin);
 
   /** The account's vault backups in `VAULT_BACKUPS`, oldest first. */
-  routes.get("/accounts/:userId/backups", async (c) => {
-    const userId = c.req.param("userId");
-    if (!TEAK_USER_ID.test(userId)) {
-      return c.json({ code: "INVALID", error: "Not a Teak user ID" }, 400);
-    }
-    if (!c.env.VAULT_BACKUPS) {
-      return c.json({ code: "UNAVAILABLE", error: "No backup bucket" }, 503);
-    }
-    return c.json(
-      { backups: await listBackups(c.env.VAULT_BACKUPS, userId) },
-      200
-    );
-  });
+  routes.get(
+    "/accounts/:userId/backups",
+    handle<InternalEnv>((c) =>
+      Effect.gen(function* () {
+        const userId = yield* userIdOf(c);
+        const bucket = yield* backupBucket(c.env);
+        const backups = yield* fromPromise(() => listBackups(bucket, userId));
+        return c.json({ backups }, 200);
+      })
+    )
+  );
 
   /** Backs up the account's vault now, as the nightly sweep does. */
-  routes.post("/accounts/:userId/backups", async (c) => {
-    const userId = c.req.param("userId");
-    if (!TEAK_USER_ID.test(userId)) {
-      return c.json({ code: "INVALID", error: "Not a Teak user ID" }, 400);
-    }
-    if (!c.env.VAULT_BACKUPS) {
-      return c.json({ code: "UNAVAILABLE", error: "No backup bucket" }, 503);
-    }
-    const backup = await callVault(c.env, userId, (vault) =>
-      vault.backUp(userId, { always: true })
-    );
-    return backup
-      ? c.json(backup, 201)
-      : c.json({ code: "REFUSED", error: "The account is being deleted" }, 409);
-  });
+  routes.post(
+    "/accounts/:userId/backups",
+    handle<InternalEnv>((c) =>
+      Effect.gen(function* () {
+        const userId = yield* userIdOf(c);
+        yield* backupBucket(c.env);
+        const backup = yield* Vaults.use((vaults) =>
+          vaults.call(userId, (vault) => vault.backUp(userId, { always: true }))
+        );
+        return backup
+          ? c.json(backup, 201)
+          : yield* refused("The account is being deleted");
+      })
+    )
+  );
 
   /**
    * Puts the account's vault back as one of its backups has it. Answers
    * what went back and `undo`, the recovery bookmark from just before. A
    * backup it won't use is 409; one it can't fetch, a server error.
    */
-  routes.post("/accounts/:userId/backups/restore", async (c) => {
-    const userId = c.req.param("userId");
-    const body = (await c.req.json().catch(() => null)) as {
-      key?: unknown;
-    } | null;
-    if (!(TEAK_USER_ID.test(userId) && typeof body?.key === "string")) {
-      return c.json({ code: "INVALID", error: "Name the backup's key" }, 400);
-    }
-    if (!c.env.VAULT_BACKUPS) {
-      return c.json({ code: "UNAVAILABLE", error: "No backup bucket" }, 503);
-    }
-    const refusal = await accountRefusal(c.env, userId);
-    if (refusal) {
-      return c.json({ code: "REFUSED", error: refusal }, 409);
-    }
-    const { key } = body;
-    const restored = await callVault(
-      c.env,
-      userId,
-      async (vault) => await vault.restoreFromBackup(userId, key)
-    );
-    if ("refused" in restored) {
-      return c.json({ code: "REFUSED", error: restored.refused }, 409);
-    }
-    console.log("[restore] vault restored from a backup");
-    return c.json(restored, 200);
-  });
+  routes.post(
+    "/accounts/:userId/backups/restore",
+    handle<InternalEnv>((c) =>
+      Effect.gen(function* () {
+        const userId = c.req.param("userId") ?? "";
+        const body = yield* jsonBody(c);
+        const key = body?.key;
+        if (!(TEAK_USER_ID.test(userId) && typeof key === "string")) {
+          return yield* invalid("Name the backup's key");
+        }
+        yield* backupBucket(c.env);
+        const refusal = yield* accountRefusal(userId);
+        if (refusal) {
+          return yield* refused(refusal);
+        }
+        const restored = yield* Vaults.use((vaults) =>
+          vaults.call(
+            userId,
+            async (vault) => await vault.restoreFromBackup(userId, key)
+          )
+        );
+        if ("refused" in restored) {
+          return yield* refused(restored.refused);
+        }
+        yield* Effect.log("[restore] vault restored from a backup");
+        return c.json(restored, 200);
+      })
+    )
+  );
 
   /** A recovery bookmark for the vault: now, or at `?at=` (ms or ISO). */
-  routes.get("/accounts/:userId/bookmark", async (c) => {
-    const userId = c.req.param("userId");
-    const at = recoveryTime(c.req.query("at"));
-    if (!TEAK_USER_ID.test(userId) || at === null) {
-      return c.json({ code: "INVALID", error: "Not a user and time" }, 400);
-    }
-    if (outsideRecoveryWindow(at)) {
-      return c.json(
-        { code: "INVALID", error: "Pick a time in the last 30 days" },
-        400
-      );
-    }
-    try {
-      return c.json(
-        {
-          bookmark: await callVault(c.env, userId, (vault) =>
-            vault.bookmark(at)
-          ),
-        },
-        200
-      );
-    } catch (error) {
-      return c.json({ code: "INVALID", error: (error as Error).message }, 400);
-    }
-  });
+  routes.get(
+    "/accounts/:userId/bookmark",
+    handle<InternalEnv>((c) =>
+      Effect.gen(function* () {
+        const userId = c.req.param("userId") ?? "";
+        const at = recoveryTime(c.req.query("at"));
+        if (!TEAK_USER_ID.test(userId) || at === null) {
+          return yield* invalid("Not a user and time");
+        }
+        if (outsideRecoveryWindow(at)) {
+          return yield* invalid("Pick a time in the last 30 days");
+        }
+        const bookmark = yield* vaultInvalid(userId, (vault) =>
+          vault.bookmark(at)
+        );
+        return c.json({ bookmark }, 200);
+      })
+    )
+  );
 
   /**
    * Point-in-time recovery: restores the account's vault to `bookmark`, or
@@ -189,59 +219,64 @@ export const internalRoutes = () => {
    * meaning to catch up. Answers the bookmark it went to and `undo`, which
    * puts it back.
    */
-  routes.post("/accounts/:userId/restore", async (c) => {
-    const userId = c.req.param("userId");
-    const body = (await c.req.json().catch(() => null)) as {
-      at?: unknown;
-      bookmark?: unknown;
-    } | null;
-    const at = recoveryTime(body?.at);
-    const named = typeof body?.bookmark === "string" ? body.bookmark : null;
-    if (!TEAK_USER_ID.test(userId) || (named === null && at === undefined)) {
-      return c.json(
-        { code: "INVALID", error: "Name a bookmark or a time to restore to" },
-        400
-      );
-    }
-    if (at === null || outsideRecoveryWindow(at)) {
-      return c.json(
-        { code: "INVALID", error: "Pick a time in the last 30 days" },
-        400
-      );
-    }
-    const vault = vaultFor(c.env, userId);
-    const refusal =
-      (await accountRefusal(c.env, userId)) ?? (await vault.restoreRefusal());
-    if (refusal) {
-      return c.json({ code: "REFUSED", error: refusal }, 409);
-    }
-    const before = await vault.vectorLedger();
-    let bookmark: string;
-    let undo: string;
-    try {
-      bookmark = named ?? (await vault.bookmark(at));
-      ({ undo } = await vault.restoreToBookmark(bookmark));
-    } catch (error) {
-      return c.json({ code: "INVALID", error: (error as Error).message }, 400);
-    }
-    // The restart ends the vault's current run, so the call itself fails;
-    // the next call reaches the vault as restored, or says it wasn't.
-    await vault.restart().catch(() => undefined);
-    const recovered = await vault.reconcileAfterRecovery(before);
-    if (!recovered.applied) {
-      return c.json(
-        {
-          code: "INTERNAL",
-          error:
-            "The vault didn't restart into the restore, which waits for its next start: send this again to apply it now",
-        },
-        500
-      );
-    }
-    const { embeddings } = recovered;
-    console.log("[restore] vault restored to a bookmark");
-    return c.json({ bookmark, embeddings, undo }, 200);
-  });
+  routes.post(
+    "/accounts/:userId/restore",
+    handle<InternalEnv>((c) =>
+      Effect.gen(function* () {
+        const userId = c.req.param("userId") ?? "";
+        const body = yield* jsonBody(c);
+        const at = recoveryTime(body?.at);
+        const named = typeof body?.bookmark === "string" ? body.bookmark : null;
+        if (
+          !TEAK_USER_ID.test(userId) ||
+          (named === null && at === undefined)
+        ) {
+          return yield* invalid("Name a bookmark or a time to restore to");
+        }
+        if (at === null || outsideRecoveryWindow(at)) {
+          return yield* invalid("Pick a time in the last 30 days");
+        }
+        const vaults = yield* Vaults;
+        const refusal =
+          (yield* accountRefusal(userId)) ??
+          (yield* vaults.call(userId, (stub) => stub.restoreRefusal()));
+        if (refusal) {
+          return yield* refused(refusal);
+        }
+        const before = yield* vaults.call(userId, (stub) =>
+          stub.vectorLedger()
+        );
+        const bookmark =
+          named ?? (yield* vaultInvalid(userId, (stub) => stub.bookmark(at)));
+        const { undo } = yield* vaultInvalid(userId, (stub) =>
+          stub.restoreToBookmark(bookmark)
+        );
+        // The restart ends the vault's current run, so the call itself
+        // fails; the next call reaches the vault as restored, or says it
+        // wasn't.
+        yield* vaults
+          .call(userId, (stub) => stub.restart())
+          .pipe(Effect.ignore);
+        const recovered = yield* vaults.call(
+          userId,
+          async (stub) => await stub.reconcileAfterRecovery(before)
+        );
+        if (!recovered.applied) {
+          return yield* answerJson(
+            {
+              code: "INTERNAL",
+              error:
+                "The vault didn't restart into the restore, which waits for its next start: send this again to apply it now",
+            },
+            500
+          );
+        }
+        const { embeddings } = recovered;
+        yield* Effect.log("[restore] vault restored to a bookmark");
+        return c.json({ bookmark, embeddings, undo }, 200);
+      })
+    )
+  );
 
   routes.route("/dev", devSeedRoutes());
   return routes;

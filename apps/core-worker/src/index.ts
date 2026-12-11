@@ -18,11 +18,7 @@ import {
 } from "./backend";
 import { putObject } from "./backend/background/core";
 import type { Env as BackendEnv } from "./backend/env";
-import {
-  fromPromise,
-  reportingFailures,
-  runEntryPoint,
-} from "./boundary/entry";
+import { fromPromise, runEntryPoint } from "./boundary/entry";
 import {
   gatedEnv,
   ObjectWriteBlockedError,
@@ -55,9 +51,8 @@ import {
   verifyMultipartPartUrl,
 } from "./protocol";
 import { handleQueueBatch, queueRole } from "./queues";
-import { bindingsLayer } from "./services";
 import { handleSignedUpload } from "./storage/upload";
-import { reportServerErrorResponse, reportUnhandledError } from "./telemetry";
+import { reportServerErrorResponse } from "./telemetry";
 import type { BackgroundEnv } from "./workflows/runtime";
 
 export { UserVault } from "./backend";
@@ -691,21 +686,14 @@ export class CoreOps extends WorkerEntrypoint<Env> {
   }
 }
 
-/** Reports an entry point's failure (`reportingFailures`) to error tracking. */
-const reportingUnhandled = (
-  env: Env,
-  ctx: ExecutionContext,
-  request?: Request
-) =>
-  reportingFailures((error) => reportUnhandledError(env, ctx, error, request));
-
-// Each handler is one Effect boundary: it runs one Effect with the
-// request's binding services, reports a failure or defect once, and
-// rejects with the original error so Workers logs it and retries what it
-// retries (a queue batch).
+// Each handler is one Effect boundary (`runEntryPoint`): it runs one Effect
+// with the invocation's binding services and observability, reports a
+// failure or defect once, and rejects with the original error so Workers
+// logs it and retries what it retries (a queue batch).
 export default {
   fetch: (request, env, ctx) =>
     runEntryPoint(
+      { ctx, env },
       Effect.gen(function* () {
         const response = yield* fromPromise(() =>
           handler.fetch(
@@ -720,27 +708,30 @@ export default {
           );
         }
         return response;
-      }).pipe(reportingUnhandled(env, ctx, request))
+      }).pipe(
+        Effect.annotateLogs({
+          "http.method": request.method.toUpperCase(),
+          "http.path": new URL(request.url).pathname,
+        })
+      )
     ),
   queue: (batch, env, ctx) =>
     runEntryPoint(
+      { ctx, env },
       (queueRole(batch.queue) === "api-sweeps"
         ? handleSweepBatch(batch)
         : handleQueueBatch(batch, gatedEnv(env), ctx)
       ).pipe(
-        Effect.provide(bindingsLayer(env)),
         Effect.annotateLogs({ queue: batch.queue }),
-        Effect.withSpan("queue"),
-        reportingUnhandled(env, ctx)
+        Effect.withSpan("queue")
       )
     ),
   scheduled: (controller, env, ctx) =>
     runEntryPoint(
+      { ctx, env },
       runCrons(env, controller.scheduledTime, ctx).pipe(
-        Effect.provide(bindingsLayer(env)),
         Effect.annotateLogs({ cron: controller.cron }),
-        Effect.withSpan("scheduled"),
-        reportingUnhandled(env, ctx)
+        Effect.withSpan("scheduled")
       )
     ),
   // Save by email (src/email). Attachments go straight to the bucket.
@@ -749,6 +740,7 @@ export default {
       await putObject(env, { body, contentType, key });
     };
     return runEntryPoint(
+      { ctx, env },
       fromPromise(() =>
         handleEmail(
           message,
@@ -759,7 +751,7 @@ export default {
           },
           emailDeps(store)
         )
-      ).pipe(Effect.withSpan("email"), reportingUnhandled(env, ctx))
+      ).pipe(Effect.withSpan("email"))
     );
   },
 } satisfies ExportedHandler<Env>;

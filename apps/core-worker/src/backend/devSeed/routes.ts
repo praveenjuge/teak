@@ -1,6 +1,9 @@
+import { Effect } from "effect";
 import { Hono } from "hono";
 import { z } from "zod";
-import { callVault } from "../../services";
+import { fromPromise } from "../../boundary/entry";
+import { handle } from "../../boundary/route";
+import { Vaults } from "../../services";
 import type { Env } from "../env";
 import { findSeedPack, isLocalDevWorker, unknownPackMessage } from "./packs";
 
@@ -33,52 +36,63 @@ const accountFor = async (db: D1Database, workosUserId: string) =>
 export const devSeedRoutes = () => {
   const routes = new Hono<{ Bindings: Env }>();
 
-  routes.post("/seed", async (c) => {
-    if (!isLocalDevWorker(c.env)) {
-      return c.json(
-        {
-          code: "FORBIDDEN",
-          error:
-            "Dev seeding runs only on a local stack: WORKOS_API_BASE_URL on a WorkOS emulator.",
-        },
-        403
-      );
-    }
-    const parsed = SeedBody.safeParse(await c.req.json().catch(() => null));
-    if (!parsed.success) {
-      return c.json(
-        {
-          code: "INVALID",
-          error:
-            "Expected { workosUserId: string, pack: string, page?: number, origin?: http(s) URL }",
-        },
-        400
-      );
-    }
-    const { workosUserId, pack, page = 0, origin } = parsed.data;
-    if (!findSeedPack(pack)) {
-      return c.json({ code: "INVALID", error: unknownPackMessage() }, 400);
-    }
-    const teakUserId = await accountFor(c.env.GLOBAL_DB, workosUserId);
-    if (!teakUserId) {
-      return c.json(
-        {
-          code: "NOT_FOUND",
-          error:
-            "No Teak account for that WorkOS user yet; sign in with it once to create it.",
-        },
-        404
-      );
-    }
-    const result = await callVault(c.env, teakUserId, (vault) =>
-      vault.runDevSeed(teakUserId, {
-        pack,
-        page,
-        ...(origin ? { origin } : {}),
+  routes.post(
+    "/seed",
+    handle<{ Bindings: Env }>((c) =>
+      Effect.gen(function* () {
+        if (!isLocalDevWorker(c.env)) {
+          return c.json(
+            {
+              code: "FORBIDDEN",
+              error:
+                "Dev seeding runs only on a local stack: WORKOS_API_BASE_URL on a WorkOS emulator.",
+            },
+            403
+          );
+        }
+        const parsed = SeedBody.safeParse(
+          yield* fromPromise(() => c.req.json().catch(() => null))
+        );
+        if (!parsed.success) {
+          return c.json(
+            {
+              code: "INVALID",
+              error:
+                "Expected { workosUserId: string, pack: string, page?: number, origin?: http(s) URL }",
+            },
+            400
+          );
+        }
+        const { workosUserId, pack, page = 0, origin } = parsed.data;
+        if (!findSeedPack(pack)) {
+          return c.json({ code: "INVALID", error: unknownPackMessage() }, 400);
+        }
+        const teakUserId = yield* fromPromise(() =>
+          accountFor(c.env.GLOBAL_DB, workosUserId)
+        );
+        if (!teakUserId) {
+          return c.json(
+            {
+              code: "NOT_FOUND",
+              error:
+                "No Teak account for that WorkOS user yet; sign in with it once to create it.",
+            },
+            404
+          );
+        }
+        const result = yield* Vaults.use((vaults) =>
+          vaults.call(teakUserId, (vault) =>
+            vault.runDevSeed(teakUserId, {
+              pack,
+              page,
+              ...(origin ? { origin } : {}),
+            })
+          )
+        );
+        return c.json(result, 200);
       })
-    );
-    return c.json(result, 200);
-  });
+    )
+  );
 
   return routes;
 };

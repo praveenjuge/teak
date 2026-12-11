@@ -10,7 +10,9 @@ import {
 } from "@teak/shared/publicApiContract";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import { WORKOS_CLIENT_ID } from "@teak/shared/workosIds";
+import { Data, Effect } from "effect";
 import { Hono } from "hono";
+import { handle } from "../../boundary/route";
 import { connectIssuer, connectResources } from "../auth/connect";
 import type { Env } from "../env";
 
@@ -87,14 +89,12 @@ const publicOrigin = (env: Env): string | undefined => {
   if (!raw) {
     return;
   }
-  let origin: string;
-  try {
-    origin = new URL(raw).origin;
-  } catch {
+  if (!URL.canParse(raw)) {
     throw new Error(
       `PUBLIC_ORIGIN environment variable is not a valid origin (received: "${raw}"). Example: https://teak.example.com`
     );
   }
+  const { origin } = new URL(raw);
   return origin === "null" ? undefined : origin;
 };
 
@@ -201,13 +201,33 @@ export const teakOAuthClients = (env: Env) => {
 const v1Preflight = () =>
   withGatewayHeaders(new Response(null, { status: 204 }));
 
-const unavailable = (error: unknown) => {
-  console.error("[discovery] misconfigured", error);
-  return apiJson(500, {
-    code: "INTERNAL_ERROR",
-    error: "Something went wrong",
-  });
-};
+/** The deployment's discovery settings are missing or malformed. */
+class DiscoveryMisconfigured extends Data.TaggedError(
+  "DiscoveryMisconfigured"
+)<{ cause: unknown }> {}
+
+/**
+ * A discovery document's route: `build` reads the deployment's settings,
+ * and one that's missing or malformed answers 500.
+ */
+const discoveryDocument = (build: (env: Env) => Response) =>
+  handle<{ Bindings: Env }>((c) =>
+    Effect.try({
+      try: () => build(c.env),
+      catch: (cause) => new DiscoveryMisconfigured({ cause }),
+    }).pipe(
+      Effect.catchTag("DiscoveryMisconfigured", ({ cause }) =>
+        Effect.logError("[discovery] misconfigured", cause).pipe(
+          Effect.as(
+            apiJson(500, {
+              code: "INTERNAL_ERROR",
+              error: "Something went wrong",
+            })
+          )
+        )
+      )
+    )
+  );
 
 export const discoveryRoutes = () => {
   const routes = new Hono<{ Bindings: Env }>();
@@ -216,31 +236,29 @@ export const discoveryRoutes = () => {
     routes.options(path, () =>
       withMcpCors(new Response(null, { status: 204 }))
     );
-    routes.get(path, (c) => {
-      try {
-        return withMcpCors(
-          apiJson(200, protectedResourceMetadata(c.env), {
+    routes.get(
+      path,
+      discoveryDocument((env) =>
+        withMcpCors(
+          apiJson(200, protectedResourceMetadata(env), {
             "Cache-Control": DISCOVERY_CACHE_CONTROL,
           })
-        );
-      } catch (error) {
-        return unavailable(error);
-      }
-    });
+        )
+      )
+    );
   }
 
   routes.options(TEAK_OAUTH_CLIENTS_PATH, v1Preflight);
-  routes.get(TEAK_OAUTH_CLIENTS_PATH, (c) => {
-    try {
-      return withGatewayHeaders(
-        apiJson(200, teakOAuthClients(c.env), {
+  routes.get(
+    TEAK_OAUTH_CLIENTS_PATH,
+    discoveryDocument((env) =>
+      withGatewayHeaders(
+        apiJson(200, teakOAuthClients(env), {
           "Cache-Control": DISCOVERY_CACHE_CONTROL,
         })
-      );
-    } catch (error) {
-      return unavailable(error);
-    }
-  });
+      )
+    )
+  );
 
   // `discoveryV1`: the API's index, naming the MCP server.
   routes.options("/v1", v1Preflight);

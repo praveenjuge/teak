@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { Data, Effect } from "effect";
+import type { BindingsEnv } from "../services";
 import { createFakeBatch } from "../test/fakeQueue";
-import { failureOf, reportingFailures, runEntryPoint } from "./entry";
+import { failureOf, runEntryPoint } from "./entry";
 import { consumeMessages, QueueVerdict, settleMessages } from "./queue";
 
 class Refused extends Data.TaggedError("Refused")<{ delay: number }> {}
@@ -79,29 +80,34 @@ describe("consumeMessages", () => {
   });
 });
 
+const invocation = {
+  ctx: { waitUntil: () => undefined },
+  env: {} as BindingsEnv,
+};
+
 describe("entry point boundary", () => {
-  test("reports a failure once, as what the binding threw, and rejects with it", async () => {
-    const thrown = new Error("d1 down");
-    const reported: unknown[] = [];
-    const run = runEntryPoint(
-      Effect.fail(new BindingFailed({ cause: thrown })).pipe(
-        reportingFailures((error) => {
-          reported.push(error);
-          return Promise.resolve();
-        })
-      )
+  test("rejects with the error itself, not a wrapper", async () => {
+    const thrown = new BindingFailed({ cause: new Error("d1 down") });
+    await expect(runEntryPoint(invocation, Effect.fail(thrown))).rejects.toBe(
+      thrown
     );
-    await expect(run).rejects.toBeInstanceOf(BindingFailed);
-    expect(reported).toEqual([thrown]);
   });
 
-  test("a report that fails doesn't hide the entry point's error", async () => {
-    const run = runEntryPoint(
-      Effect.die(new Error("bug")).pipe(
-        reportingFailures(() => Promise.reject(new Error("posthog down")))
-      )
+  test("a defect rejects as it was thrown", async () => {
+    await expect(
+      runEntryPoint(invocation, Effect.die(new Error("bug")))
+    ).rejects.toThrow("bug");
+  });
+
+  test("failureOf names what a binding threw", async () => {
+    const thrown = new Error("d1 down");
+    const exit = await Effect.runPromiseExit(
+      Effect.fail(new BindingFailed({ cause: thrown }))
     );
-    await expect(run).rejects.toThrow("bug");
+    expect(exit._tag).toBe("Failure");
+    if (exit._tag === "Failure") {
+      expect(failureOf(exit.cause)).toBe(thrown);
+    }
   });
 
   test("failureOf leaves a plain error as it is", async () => {

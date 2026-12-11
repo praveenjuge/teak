@@ -1,16 +1,18 @@
-import { Hono, type MiddlewareHandler } from "hono";
+import { Effect } from "effect";
+import { Hono } from "hono";
 import type { JWTPayload, JWTVerifyGetKey } from "jose";
-import { runThrowingCause, Vaults } from "../services";
+import { fromPromise } from "../boundary/entry";
+import { answerJson, handle, handleMiddleware } from "../boundary/route";
+import { Vaults } from "../services";
 import {
   bearerToken,
-  type VerifiedSession,
-  verifyWorkosSessionClaims,
+  checkSessionToken,
   type WorkosSession,
   workosKeySet,
 } from "./auth/workosSession";
 import { handlePolarWebhook } from "./billing/polar";
 import type { Env } from "./env";
-import { checkHealth } from "./health";
+import { health } from "./health";
 import { internalRoutes } from "./internal";
 import { discoveryRoutes } from "./mcp/discovery";
 import { mcpRoutes } from "./mcp/server";
@@ -34,42 +36,45 @@ export interface AppOptions {
  * Checks the request's AuthKit session. `required`, a request without a
  * valid one is refused; otherwise it goes on signed out.
  */
-const checkSession =
-  (
-    keySet: NonNullable<AppOptions["keySet"]>,
-    { required }: { required: boolean }
-  ): MiddlewareHandler<AppEnv> =>
-  async (c, next) => {
-    const token = bearerToken(c.req.header("Authorization"));
-    let verified: VerifiedSession | null = null;
-    if (token) {
-      try {
-        verified = await verifyWorkosSessionClaims(token, {
-          clientId: c.env.WORKOS_CLIENT_ID,
-          keySet: keySet(c.env),
-        });
-      } catch (error) {
-        console.error("[auth] AuthKit keys unavailable", error);
-        return c.json(
-          errorBody("UNAVAILABLE", "Sign-in can't be checked right now"),
-          503
+const checkSession = (
+  keySet: NonNullable<AppOptions["keySet"]>,
+  { required }: { required: boolean }
+) =>
+  handleMiddleware<AppEnv>((c, next) =>
+    Effect.gen(function* () {
+      const token = bearerToken(c.req.header("Authorization"));
+      const verified = token
+        ? yield* checkSessionToken(token, {
+            clientId: c.env.WORKOS_CLIENT_ID,
+            keySet: keySet(c.env),
+          }).pipe(
+            Effect.catchTag("SessionCheckUnavailable", ({ cause }) =>
+              Effect.logError("[auth] AuthKit keys unavailable", cause).pipe(
+                Effect.andThen(
+                  answerJson(
+                    errorBody(
+                      "UNAVAILABLE",
+                      "Sign-in can't be checked right now"
+                    ),
+                    503
+                  )
+                )
+              )
+            )
+          )
+        : null;
+      if (verified) {
+        c.set("session", verified.session);
+        c.set("claims", verified.claims);
+      } else if (required) {
+        return yield* answerJson(
+          errorBody("UNAUTHENTICATED", "Sign in to use this route"),
+          401
         );
       }
-    }
-    if (!verified) {
-      if (!required) {
-        await next();
-        return;
-      }
-      return c.json(
-        errorBody("UNAUTHENTICATED", "Sign in to use this route"),
-        401
-      );
-    }
-    c.set("session", verified.session);
-    c.set("claims", verified.claims);
-    await next();
-  };
+      yield* next;
+    })
+  );
 
 export const createApp = ({
   keySet = (env) => workosKeySet(env.WORKOS_CLIENT_ID, env.WORKOS_API_BASE_URL),
@@ -85,10 +90,16 @@ export const createApp = ({
     }
   });
 
-  app.get("/v1/healthz", async (c) => {
-    const health = await checkHealth(c.env);
-    return c.json({ service: "teak-api", ...health }, health.ok ? 200 : 503);
-  });
+  app.get(
+    "/v1/healthz",
+    handle<AppEnv>((c) =>
+      health(c.env.CORE).pipe(
+        Effect.map((checked) =>
+          c.json({ service: "teak-api", ...checked }, checked.ok ? 200 : 503)
+        )
+      )
+    )
+  );
 
   app.use("/app/session", checkSession(keySet, { required: true }));
   app.use("/app/*", checkSession(keySet, { required: false }));
@@ -98,24 +109,31 @@ export const createApp = ({
   // an account is also kept in that account's vault.
   app.post(
     "/polar/events",
-    async (c) =>
-      await handlePolarWebhook(c.req.raw, c.env, async (event) => {
-        await runThrowingCause(
-          Vaults.layer(c.env.USER_VAULT),
-          Vaults.use((vaults) =>
-            vaults.call(event.teakUserId, (vault) =>
-              vault.recordAccountEvent(event)
+    handle<AppEnv>((c) =>
+      Effect.gen(function* () {
+        const vaults = yield* Vaults;
+        return yield* fromPromise(() =>
+          handlePolarWebhook(c.req.raw, c.env, (event) =>
+            Effect.runPromise(
+              vaults
+                .call(event.teakUserId, (vault) =>
+                  vault.recordAccountEvent(event)
+                )
+                .pipe(Effect.mapError(({ cause }) => cause))
             )
           )
         );
       })
+    )
   );
 
   // App Store Connect's webhook starts the Apple release status check
   // (src/backend/releases/appStoreConnect.ts).
   app.post(
     "/app-store-connect/events",
-    async (c) => await handleAppStoreConnectWebhook(c.req.raw, c.env)
+    handle<AppEnv>((c) =>
+      fromPromise(() => handleAppStoreConnectWebhook(c.req.raw, c.env))
+    )
   );
 
   app.route("/internal", internalRoutes());
@@ -129,6 +147,8 @@ export const createApp = ({
   app.route("/", readRoutes(keySet));
 
   app.notFound((c) => c.json(errorBody("NOT_FOUND", "No such route"), 404));
+  // What a route's boundary (`handle`) rejects with: a failure no route
+  // answered, or a defect. The Worker's fetch boundary reports the 500.
   app.onError((error, c) => {
     console.error("[backend] unhandled", error);
     return c.json(errorBody("INTERNAL", "Something went wrong"), 500);
