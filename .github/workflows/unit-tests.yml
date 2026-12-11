@@ -254,11 +254,15 @@ jobs:
             done
             curl -fsS "http://localhost:$port/health" > /dev/null
           done
+      # From the container folder, so the Worker suite's preloads (which need
+      # the installed workspace packages) don't load: these tests only call
+      # the renderer over HTTP.
       - name: Run the renderer integration tests
+        working-directory: apps/core-worker/container
         env:
           RENDERER_URL: http://localhost:8080
           RENDERER_TIMEOUT_URL: http://localhost:8081
-        run: bun test --timeout 60000 container/test
+        run: bun test --timeout 60000 ./test
       - name: Show renderer logs
         if: failure()
         run: |
