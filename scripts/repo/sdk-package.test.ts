@@ -23,7 +23,8 @@ ciTest(
     const run = async (
       command: string[],
       cwd: string,
-      extraEnv: Record<string, string> = {}
+      extraEnv: Record<string, string> = {},
+      timeout = 60_000
     ) => {
       const child = spawn(command, {
         cwd,
@@ -31,11 +32,21 @@ ciTest(
           PATH: process.env.PATH,
           HOME: process.env.HOME,
           NPM_CONFIG_USERCONFIG: config,
+          // A proxy and its certificate, where the network needs them.
+          ...Object.fromEntries(
+            Object.entries(process.env).filter(
+              ([key, value]) =>
+                value !== undefined &&
+                /^(https?_proxy|no_proxy|node_extra_ca_certs|npm_config_(https_)?proxy|npm_config_noproxy)$/i.test(
+                  key
+                )
+            )
+          ),
           ...extraEnv,
         },
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 20_000,
+        timeout,
       });
       const [code, stdout, stderr] = await Promise.all([
         child.exited,
@@ -54,7 +65,14 @@ ciTest(
     if (tarball) {
       tarball = resolve(tarball);
     } else {
-      await run([process.execPath, "--no-env-file", "run", "build"], workspace);
+      // The build type-checks two entries and minifies Effect into the default
+      // one: seconds alone, far longer beside the rest of CI's tests.
+      await run(
+        [process.execPath, "--no-env-file", "run", "build"],
+        workspace,
+        {},
+        180_000
+      );
       await run(
         ["npm", "pack", "--ignore-scripts", "--pack-destination", artifact],
         join(workspace, "dist")
@@ -168,5 +186,5 @@ console.log(JSON.stringify(auth));
       server.stop();
     }
   },
-  60_000
+  420_000
 );
