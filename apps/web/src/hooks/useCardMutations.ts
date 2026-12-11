@@ -1,4 +1,5 @@
 import type { V1Input, V1Result } from "@teak/api/operations";
+import type { SyncEvent } from "@teak/api/sync";
 import type { CardType } from "@teak/shared/constants";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import { Effect } from "effect";
@@ -6,6 +7,7 @@ import { useCallback } from "react";
 import { sendV1Write, v1Mutation, v1Write } from "@/lib/appQueries";
 import { type AppStore, useMutation } from "@/lib/appStore";
 import type { ClientCard } from "@/lib/cardTypes";
+import { offlineCapable } from "@/lib/offlineSync";
 import { cardQueries } from "@/lib/queries/cards";
 import {
   addCaptureToSearchQueries,
@@ -81,14 +83,24 @@ const savedNote = (answer: V1Result<"createCard">): SavedNote => {
 
 const createNote = v1Write(
   "createCard",
-  ({ content, trashedDuplicate, type }: NoteToSave) =>
-    sendV1Write("createCard", {
-      body: {
-        content,
-        ...(type ? { cardType: type } : {}),
-        ...(trashedDuplicate ? { trashedDuplicate } : {}),
-      },
-    } as V1Input<"createCard">).pipe(Effect.map(savedNote)),
+  ({ content, trashedDuplicate, type }: NoteToSave) => {
+    const body = {
+      content,
+      ...(type ? { cardType: type } : {}),
+      ...(trashedDuplicate ? { trashedDuplicate } : {}),
+    };
+    const saveId = crypto.randomUUID();
+    // Offline, the save waits in the journal; it has no card id yet. A
+    // failed attempt isn't journaled: the card may have been saved.
+    return offlineCapable(
+      { event: "CardSaved", payload: { card: body, saveId } },
+      sendV1Write("createCard", { body } as V1Input<"createCard">).pipe(
+        Effect.map(savedNote)
+      ),
+      { cardId: saveId, outcome: "created" } satisfies SavedNote,
+      { whenUnreachable: false }
+    );
+  },
   {
     optimistic: (client, { content }) =>
       addCaptureToSearchQueries(client, {
@@ -162,9 +174,53 @@ const cardFieldWrite = ({
   }
 };
 
-/** Sends one card edit to the `/v1` operation its field names. */
+/** A card edit as the journal's event, when it can wait offline. */
+const cardFieldEvent = ({
+  cardId,
+  field,
+  tagToRemove,
+  value,
+}: CardFieldUpdate): SyncEvent | null => {
+  const edited = (changes: Record<string, unknown>): SyncEvent => ({
+    event: "CardEdited",
+    payload: { cardId, changes },
+  });
+  switch (field) {
+    case "isFavorited":
+      return {
+        event: "CardFavoriteSet",
+        payload: { cardId, isFavorited: value === true },
+      };
+    case "delete":
+      return { event: "CardTrashed", payload: { cardId } };
+    case "restore":
+      return { event: "CardRestored", payload: { cardId } };
+    case "archive":
+    case "unarchive":
+      return edited({ isArchived: field === "archive" });
+    case "tags":
+      return edited({ tags: Array.isArray(value) ? value : [] });
+    case "removeAiTag":
+      return edited({ removeAiTags: tagToRemove ? [tagToRemove] : [] });
+    case "addColor":
+      return edited({ addColors: [String(value)] });
+    case "removeColor":
+      return edited({ removeColors: [String(value)] });
+    default:
+      return TEXT_EDITS.has(field) ? edited({ [field]: value ?? null }) : null;
+  }
+};
+
+/**
+ * Sends one card edit to the `/v1` operation its field names, or journals
+ * it when Teak can't be reached (`lib/offlineSync.ts`).
+ */
 const sendCardField = (update: CardFieldUpdate): Effect.Effect<void, unknown> =>
-  Effect.asVoid(cardFieldWrite(update));
+  offlineCapable(
+    cardFieldEvent(update),
+    Effect.asVoid(cardFieldWrite(update)),
+    undefined
+  );
 
 const updateCardField = v1Write("updateCard", sendCardField, {
   optimistic: applyCardFieldUpdate,
@@ -309,11 +365,15 @@ export const useAddCardsToFolder = () => {
 const setCardPinned = v1Write(
   "setCardPinned",
   ({ cardId, pinned }: { cardId: string; pinned: boolean }) =>
-    Effect.asVoid(
-      sendV1Write("setCardPinned", {
-        params: { cardId },
-        body: { isPinned: pinned },
-      })
+    offlineCapable(
+      { event: "CardPinSet", payload: { cardId, isPinned: pinned } },
+      Effect.asVoid(
+        sendV1Write("setCardPinned", {
+          params: { cardId },
+          body: { isPinned: pinned },
+        })
+      ),
+      undefined
     ),
   {
     invalidates: "card-state",

@@ -8,6 +8,7 @@ import AppDataProvider from "./AppDataProvider";
 import { AuthUnavailable } from "./AuthUnavailable";
 import { LiveLibrary } from "./LiveLibrary";
 import { LocaleProvider } from "./LocaleProvider";
+import { OfflineSync } from "./OfflineSync";
 import { WorkosAuthBoundary } from "./WorkosAuthBoundary";
 
 /** The providers every signed-in page sits in, fed by `loadAppSession`. */
@@ -36,6 +37,7 @@ export default function AuthenticatedAppProvider({
         <WorkosAuthBoundary loading={loadingFrame}>
           <AccountLocaleSync />
           <LiveLibrary />
+          <OfflineSync />
           <WebMcpTools />
           <GlobalFileDropProvider>{children}</GlobalFileDropProvider>
         </WorkosAuthBoundary>
