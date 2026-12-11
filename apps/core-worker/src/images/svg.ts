@@ -1,4 +1,6 @@
+import { Data, Effect } from "effect";
 import { OpFailure } from "../opFailure";
+import { FilesBucket, type R2ReadFailed } from "../services";
 import { renderSvgToPng } from "./wasm";
 
 export const MAX_SVG_SOURCE_BYTES = 10 * 1024 * 1024;
@@ -19,35 +21,57 @@ export interface SourceVersion {
   size: number;
 }
 
-export const assertUnchanged = (
+/** The same check as an Effect: fails with `source_changed`. */
+export const unchanged = (
   object: SourceVersion,
   expected: SourceVersion
-): void => {
-  if (object.httpEtag !== expected.httpEtag || object.size !== expected.size) {
-    throw new OpFailure("source_changed");
-  }
-};
+): Effect.Effect<void, OpFailure> =>
+  object.httpEtag === expected.httpEtag && object.size === expected.size
+    ? Effect.void
+    : Effect.fail(new OpFailure("source_changed"));
+
+/** resvg couldn't read or draw the SVG. */
+export class SvgRenderFailed extends Data.TaggedError("SvgRenderFailed")<{
+  readonly cause: unknown;
+}> {}
+
+export type RenderedSvg = Awaited<ReturnType<typeof renderSvgToPng>>;
+
+/** What reading and drawing a stored SVG fails with. */
+export type StoredSvgError = OpFailure | R2ReadFailed | SvgRenderFailed;
+
+/** Leaves the body unread: cancels it, ignoring a cancel that fails. */
+export const discardBody = (object: R2ObjectBody): Effect.Effect<void> =>
+  Effect.promise(() => object.body.cancel().catch(() => undefined));
 
 /**
  * Renders a stored SVG with resvg (at most `edge` pixels on its long side)
  * and reads its own dimensions. With `expected`, refuses a file that changed.
  */
-export const renderStoredSvg = async (
+export const storedSvg = (
   bucket: R2Bucket,
   key: string,
   edge: number,
   expected?: SourceVersion
-) => {
-  const object = await bucket.get(key);
-  if (!object) {
-    throw new OpFailure("source_not_found");
-  }
-  if (expected) {
-    assertUnchanged(object, expected);
-  }
-  if (object.size > MAX_SVG_SOURCE_BYTES) {
-    await object.body.cancel();
-    throw new OpFailure("source_too_large");
-  }
-  return await renderSvgToPng(await object.text(), edge);
-};
+): Effect.Effect<RenderedSvg, StoredSvgError> =>
+  Effect.gen(function* () {
+    const object = yield* FilesBucket.use((files) => files.get(key)).pipe(
+      Effect.provide(FilesBucket.layer(bucket))
+    );
+    if (!object) {
+      return yield* new OpFailure("source_not_found");
+    }
+    if (expected) {
+      yield* unchanged(object, expected).pipe(
+        Effect.tapError(() => discardBody(object))
+      );
+    }
+    if (object.size > MAX_SVG_SOURCE_BYTES) {
+      yield* discardBody(object);
+      return yield* new OpFailure("source_too_large");
+    }
+    return yield* Effect.tryPromise({
+      try: async () => renderSvgToPng(await object.text(), edge),
+      catch: (cause) => new SvgRenderFailed({ cause }),
+    });
+  });

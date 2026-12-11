@@ -1,23 +1,28 @@
 import { imageTypeForExtension } from "@teak/shared/files/mediaTypes";
+import { Effect } from "effect";
 import type { CoreEnv as Env } from "../index";
-import { OpFailure } from "../opFailure";
+import { MediaStoreFailed } from "../media/mediaJobs";
+import { OpFailure, runOpEffect } from "../opFailure";
 import {
   FILES_PROCESSOR_VERSION,
   type FilesFinalizeImageParams,
   type FilesFinalizeImageResult,
 } from "../protocol";
-import { FilesBucket, runThrowingCause } from "../services";
+import { FilesBucket, R2ReadFailed } from "../services";
 import { inspectImageContainer } from "./imageContainer";
 import {
-  imageInfoFromBinding,
-  imageInfoFromUrlProbe,
+  bindingImageInfo,
+  type ImageFetchFailed,
   type RasterInfo,
+  urlProbeImageInfo,
 } from "./imageFacts";
 import {
-  assertUnchanged,
+  discardBody,
   isSvgObject,
-  renderStoredSvg,
   type SourceVersion,
+  type StoredSvgError,
+  storedSvg,
+  unchanged,
 } from "./svg";
 
 const MAX_CONTAINER_FALLBACK_BYTES = 1024 * 1024;
@@ -56,151 +61,187 @@ const rasterFacts = (
     : null;
 };
 
-const factsFromSvg = async (
+/** What finalizing an image upload fails with. */
+export type FinalizeImageError =
+  | ImageFetchFailed
+  | MediaStoreFailed
+  | StoredSvgError;
+
+const svgFacts = (
   bucket: R2Bucket,
   sourceKey: string,
   expected: SourceVersion
-): Promise<FinalizeImageFacts> => {
-  const rendered = await renderStoredSvg(bucket, sourceKey, 64, expected);
-  return {
-    decodedFormat: "image/svg+xml",
-    height: rendered.originalHeight,
-    width: rendered.originalWidth,
-  };
-};
+): Effect.Effect<FinalizeImageFacts, StoredSvgError> =>
+  storedSvg(bucket, sourceKey, 64, expected).pipe(
+    Effect.map((rendered) => ({
+      decodedFormat: "image/svg+xml",
+      height: rendered.originalHeight,
+      width: rendered.originalWidth,
+    }))
+  );
 
-const factsFromRasterInfo = async (
+const rasterInfoFacts = (
   env: Env,
   sourceKey: string,
   expected: SourceVersion,
   origin: string,
   imageFetch: typeof fetch,
   now: number
-): Promise<FinalizeImageFacts | null> => {
-  const bindingInfo = await imageInfoFromBinding(env, sourceKey, expected);
-  // The binding gives an SVG no raster dimensions; the URL probe reads them.
-  if (bindingInfo && bindingInfo.format !== "image/svg+xml") {
-    const facts = rasterFacts(bindingInfo, sourceKey);
-    if (!facts) {
-      throw new OpFailure("not_an_image");
+): Effect.Effect<
+  FinalizeImageFacts | null,
+  OpFailure | R2ReadFailed | ImageFetchFailed
+> =>
+  Effect.gen(function* () {
+    const bindingInfo = yield* bindingImageInfo(env, sourceKey, expected);
+    // The binding gives an SVG no raster dimensions; the URL probe reads them.
+    if (bindingInfo && bindingInfo.format !== "image/svg+xml") {
+      const facts = rasterFacts(bindingInfo, sourceKey);
+      if (!facts) {
+        return yield* new OpFailure("not_an_image");
+      }
+      return facts;
     }
-    return facts;
-  }
-  const probed = await imageInfoFromUrlProbe(
-    env,
-    sourceKey,
-    origin,
-    imageFetch,
-    now
-  );
-  return probed ? rasterFacts(probed, sourceKey) : null;
-};
+    const probed = yield* urlProbeImageInfo(
+      env,
+      sourceKey,
+      origin,
+      imageFetch,
+      now
+    );
+    return probed ? rasterFacts(probed, sourceKey) : null;
+  });
 
-const factsFromValidatedContainer = async (
+const validatedContainerFacts = (
   bucket: R2Bucket,
   sourceKey: string,
-  expected: { httpEtag: string; size: number }
-): Promise<FinalizeImageFacts> => {
-  if (expected.size > MAX_CONTAINER_FALLBACK_BYTES) {
-    throw new OpFailure("not_an_image");
-  }
-  const object = await bucket.get(sourceKey);
-  if (!object) {
-    throw new OpFailure("source_not_found");
-  }
-  assertUnchanged(object, expected);
-  const facts = inspectImageContainer(
-    new Uint8Array(await object.arrayBuffer())
-  );
-  if (!facts) {
-    throw new OpFailure("not_an_image");
-  }
-  return facts;
-};
+  expected: SourceVersion
+): Effect.Effect<FinalizeImageFacts, OpFailure | R2ReadFailed> =>
+  Effect.gen(function* () {
+    if (expected.size > MAX_CONTAINER_FALLBACK_BYTES) {
+      return yield* new OpFailure("not_an_image");
+    }
+    const object = yield* readSource(bucket, sourceKey);
+    yield* unchanged(object, expected).pipe(
+      Effect.tapError(() => discardBody(object))
+    );
+    const bytes = yield* Effect.tryPromise({
+      try: () => object.arrayBuffer(),
+      catch: (cause) => new R2ReadFailed({ cause, key: sourceKey }),
+    });
+    const facts = inspectImageContainer(new Uint8Array(bytes));
+    if (!facts) {
+      return yield* new OpFailure("not_an_image");
+    }
+    return facts;
+  });
 
-export const finalizeImageUpload = async (
+/** The stored source's body, or `source_not_found`. */
+const readSource = (
+  bucket: R2Bucket,
+  key: string
+): Effect.Effect<R2ObjectBody, OpFailure | R2ReadFailed> =>
+  FilesBucket.use((files) => files.get(key)).pipe(
+    Effect.provide(FilesBucket.layer(bucket)),
+    Effect.flatMap((object) =>
+      object
+        ? Effect.succeed(object)
+        : Effect.fail(new OpFailure("source_not_found"))
+    )
+  );
+
+/**
+ * Checks an uploaded image (its real format and dimensions) and copies it to
+ * its destination with that format as its type.
+ */
+export const finalizeImage = (
+  env: Env,
+  params: FilesFinalizeImageParams,
+  origin: string,
+  imageFetch: typeof fetch,
+  now: number
+): Effect.Effect<FilesFinalizeImageResult, FinalizeImageError> =>
+  Effect.gen(function* () {
+    const { destinationKey, sourceKey } = params;
+    const metadata = yield* FilesBucket.use((files) =>
+      files.head(sourceKey)
+    ).pipe(Effect.provide(FilesBucket.layer(env.BUCKET)));
+    if (!metadata) {
+      return yield* new OpFailure("source_not_found");
+    }
+    const expectedEtag =
+      typeof params.expectedEtag === "string" && params.expectedEtag
+        ? params.expectedEtag
+        : null;
+    const expectedSize =
+      typeof params.expectedSize === "number" ? params.expectedSize : null;
+    if (
+      (expectedEtag && metadata.httpEtag !== expectedEtag) ||
+      (expectedSize !== null && metadata.size !== expectedSize)
+    ) {
+      return yield* new OpFailure("source_changed");
+    }
+
+    const facts = isSvgObject(sourceKey, metadata.httpMetadata?.contentType)
+      ? yield* svgFacts(env.BUCKET, sourceKey, metadata)
+      : ((yield* rasterInfoFacts(
+          env,
+          sourceKey,
+          metadata,
+          origin,
+          imageFetch,
+          now
+        )) ??
+        // Cloudflare can reject a small browser-compatible image as
+        // incomplete. Accept that edge case only after validating the
+        // complete, bounded container and reading trusted dimensions.
+        (yield* validatedContainerFacts(env.BUCKET, sourceKey, metadata)));
+
+    if (
+      (facts.width !== null && facts.width > MAX_IMAGE_DIMENSION) ||
+      (facts.height !== null && facts.height > MAX_IMAGE_DIMENSION)
+    ) {
+      return yield* new OpFailure("image_dimensions_too_large");
+    }
+
+    const source = yield* readSource(env.BUCKET, sourceKey);
+    yield* unchanged(source, metadata).pipe(
+      Effect.tapError(() => discardBody(source))
+    );
+    const stored = yield* Effect.tryPromise({
+      try: async () =>
+        await env.BUCKET.put(destinationKey, source.body, {
+          httpMetadata: {
+            ...source.httpMetadata,
+            contentType: facts.decodedFormat,
+          },
+          customMetadata: {
+            ...source.customMetadata,
+            decodedFormat: facts.decodedFormat,
+            processorVersion: FILES_PROCESSOR_VERSION,
+            sourceEtag: source.httpEtag,
+          },
+        }),
+      catch: (cause) => new MediaStoreFailed({ cause, key: destinationKey }),
+    });
+
+    return {
+      decodedFormat: facts.decodedFormat,
+      destinationKey,
+      height: facts.height,
+      sourceEtag: source.httpEtag,
+      storedEtag: stored.httpEtag,
+      storedFileSize: source.size,
+      storedMimeType: facts.decodedFormat,
+      width: facts.width,
+    };
+  });
+
+/** {@link finalizeImage} for the `finalize-image-upload` op. */
+export const finalizeImageUpload = (
   env: Env,
   params: FilesFinalizeImageParams,
   origin: string,
   imageFetch: typeof fetch = fetch,
   now = Math.floor(Date.now() / 1000)
-): Promise<FilesFinalizeImageResult> => {
-  const sourceKey = params.sourceKey;
-  const destinationKey = params.destinationKey;
-  const metadata = await runThrowingCause(
-    FilesBucket.layer(env.BUCKET),
-    FilesBucket.use((files) => files.head(sourceKey))
-  );
-  if (!metadata) {
-    throw new OpFailure("source_not_found");
-  }
-  const expectedEtag =
-    typeof params.expectedEtag === "string" && params.expectedEtag
-      ? params.expectedEtag
-      : null;
-  const expectedSize =
-    typeof params.expectedSize === "number" ? params.expectedSize : null;
-  if (
-    (expectedEtag && metadata.httpEtag !== expectedEtag) ||
-    (expectedSize !== null && metadata.size !== expectedSize)
-  ) {
-    throw new OpFailure("source_changed");
-  }
-
-  const facts = isSvgObject(sourceKey, metadata.httpMetadata?.contentType)
-    ? await factsFromSvg(env.BUCKET, sourceKey, metadata)
-    : ((await factsFromRasterInfo(
-        env,
-        sourceKey,
-        metadata,
-        origin,
-        imageFetch,
-        now
-      )) ??
-      // Cloudflare can reject a small browser-compatible image as
-      // incomplete. Accept that edge case only after validating the
-      // complete, bounded container and reading trusted dimensions.
-      (await factsFromValidatedContainer(env.BUCKET, sourceKey, metadata)));
-
-  if (
-    (facts.width !== null && facts.width > MAX_IMAGE_DIMENSION) ||
-    (facts.height !== null && facts.height > MAX_IMAGE_DIMENSION)
-  ) {
-    throw new OpFailure("image_dimensions_too_large");
-  }
-
-  const source = await runThrowingCause(
-    FilesBucket.layer(env.BUCKET),
-    FilesBucket.use((files) => files.get(sourceKey))
-  );
-  if (!source) {
-    throw new OpFailure("source_not_found");
-  }
-  if (source.httpEtag !== metadata.httpEtag || source.size !== metadata.size) {
-    await source.body.cancel().catch(() => undefined);
-    throw new OpFailure("source_changed");
-  }
-  const stored = await env.BUCKET.put(destinationKey, source.body, {
-    httpMetadata: {
-      ...source.httpMetadata,
-      contentType: facts.decodedFormat,
-    },
-    customMetadata: {
-      ...source.customMetadata,
-      decodedFormat: facts.decodedFormat,
-      processorVersion: FILES_PROCESSOR_VERSION,
-      sourceEtag: source.httpEtag,
-    },
-  });
-
-  return {
-    decodedFormat: facts.decodedFormat,
-    destinationKey,
-    height: facts.height,
-    sourceEtag: source.httpEtag,
-    storedEtag: stored.httpEtag,
-    storedFileSize: source.size,
-    storedMimeType: facts.decodedFormat,
-    width: facts.width,
-  };
-};
+): Promise<FilesFinalizeImageResult> =>
+  runOpEffect(finalizeImage(env, params, origin, imageFetch, now));

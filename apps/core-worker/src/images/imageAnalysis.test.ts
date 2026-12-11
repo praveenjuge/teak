@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { Effect } from "effect";
 import type { CoreEnv as Env } from "../index";
 import { FakeBucket, makePng } from "../test/testsupport";
-import { analyzeImage } from "./imageAnalysis";
+import { analyzeImage, imageAnalysis } from "./imageAnalysis";
+import { SvgRenderFailed } from "./svg";
 
 const KEY = "users/u/cards/c/file/photo.png";
 const SVG_KEY = "users/u/cards/c/file/vector.svg";
@@ -111,5 +113,41 @@ describe("image analysis", () => {
 
     expect(result).toMatchObject({ height: 80, width: 120 });
     expect(result.palette).toContain("#FF0000");
+  });
+});
+
+describe("imageAnalysis failures", () => {
+  test("an SVG resvg can't draw is an SvgRenderFailed", async () => {
+    const bucket = new FakeBucket();
+    bucket.objects.set(SVG_KEY, {
+      bytes: new TextEncoder().encode("<svg"),
+      httpMetadata: { contentType: "image/svg+xml" },
+    });
+    const env = {
+      BUCKET: bucket as unknown as R2Bucket,
+      FILES_SIGNING_SECRET: "secret",
+    } as Env;
+    const failure = await Effect.runPromise(
+      Effect.flip(
+        imageAnalysis(
+          env,
+          SVG_KEY,
+          "https://files.teakvault.com",
+          fetch,
+          1_800_000_000
+        )
+      )
+    );
+    expect(failure).toBeInstanceOf(SvgRenderFailed);
+  });
+
+  test("a missing source is OpFailure source_not_found", async () => {
+    const env = {
+      BUCKET: new FakeBucket() as unknown as R2Bucket,
+      FILES_SIGNING_SECRET: "secret",
+    } as Env;
+    await expect(
+      analyzeImage(env, KEY, "https://files.teakvault.com")
+    ).rejects.toMatchObject({ _tag: "OpFailure", code: "source_not_found" });
   });
 });

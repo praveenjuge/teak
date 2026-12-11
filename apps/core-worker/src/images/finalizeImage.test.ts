@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { Effect } from "effect";
+import { MediaStoreFailed } from "../media/mediaJobs";
+import { OpFailure } from "../opFailure";
 import { FakeBucket, makePng } from "../test/testsupport";
-import { finalizeImageUpload } from "./finalizeImage";
+import { finalizeImage, finalizeImageUpload } from "./finalizeImage";
+import { ImageFetchFailed } from "./imageFacts";
 
 const SECRET = "finalize-test-secret";
 const NOW = 1_800_000_000;
@@ -177,5 +181,70 @@ describe("finalize-image-upload", () => {
 
     await expect(runOp(env)).rejects.toThrow("source_changed");
     expect(bucket.storedBytes(DEST_KEY)).toBeNull();
+  });
+});
+
+describe("finalizeImage failures", () => {
+  test("a failed copy is a MediaStoreFailed, thrown as its cause by the op", async () => {
+    const env = makeEnv({ info: { format: "png", height: 24, width: 32 } });
+    const putError = new Error("r2 put down");
+    (env.BUCKET as unknown as { put: () => Promise<never> }).put = () =>
+      Promise.reject(putError);
+
+    const failure = await Effect.runPromise(
+      Effect.flip(
+        finalizeImage(
+          env,
+          { destinationKey: DEST_KEY, sourceKey: SOURCE_KEY },
+          "https://files.teakvault.com",
+          failingProbe,
+          NOW
+        )
+      )
+    );
+    expect(failure).toBeInstanceOf(MediaStoreFailed);
+    expect((failure as MediaStoreFailed).key).toBe(DEST_KEY);
+    await expect(runOp(env)).rejects.toBe(putError);
+  });
+
+  test("an unreachable URL probe is an ImageFetchFailed", async () => {
+    const env = makeEnv({
+      info: { format: "image/svg+xml", height: 1, width: 1 },
+    });
+    const fetchError = new Error("probe offline");
+    const failure = await Effect.runPromise(
+      Effect.flip(
+        finalizeImage(
+          env,
+          { destinationKey: DEST_KEY, sourceKey: SOURCE_KEY },
+          "https://files.teakvault.com",
+          (() => Promise.reject(fetchError)) as unknown as typeof fetch,
+          NOW
+        )
+      )
+    );
+    expect(failure).toBeInstanceOf(ImageFetchFailed);
+    expect((failure as ImageFetchFailed).cause).toBe(fetchError);
+  });
+
+  test("a changed source is OpFailure source_changed", async () => {
+    const env = makeEnv({ info: { format: "png", height: 24, width: 32 } });
+    const failure = await Effect.runPromise(
+      Effect.flip(
+        finalizeImage(
+          env,
+          {
+            destinationKey: DEST_KEY,
+            expectedSize: 1,
+            sourceKey: SOURCE_KEY,
+          },
+          "https://files.teakvault.com",
+          failingProbe,
+          NOW
+        )
+      )
+    );
+    expect(failure).toBeInstanceOf(OpFailure);
+    expect((failure as OpFailure).code).toBe("source_changed");
   });
 });
