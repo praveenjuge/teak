@@ -1,4 +1,5 @@
 import { inboundEmailDomain, isSaveAddress } from "@teak/shared/inboundEmail";
+import { Data, Effect, Option } from "effect";
 import PostalMime from "postal-mime";
 import { ObjectWriteBlockedError } from "../storage/writeBlocked";
 import { type SelectedAttachment, selectAttachments } from "./attachments";
@@ -8,6 +9,7 @@ import {
   finalizeAttachment,
   ingestEmail,
   type PlannedUpload,
+  pause,
 } from "./delivery";
 import { buildPayload, maxBodyBytes } from "./payload";
 import type {
@@ -56,31 +58,31 @@ export const isAutomated = (message: InboundMessage): boolean => {
   );
 };
 
-const putWithRetries = async (
+const putWithRetries = Effect.fn("email.putAttachment")(function* (
   deps: Deps,
   upload: PlannedUpload,
   attachment: SelectedAttachment
-): Promise<"uploaded" | "upload_failed" | "upload_refused"> => {
+) {
   for (let attempt = 0; attempt <= UPLOAD_RETRY_DELAYS_MS.length; attempt++) {
-    if (attempt > 0) {
-      await deps.sleep(UPLOAD_RETRY_DELAYS_MS[attempt - 1] ?? 0);
-    }
-    try {
-      await deps.putObject(
-        upload.fileKey,
-        attachment.content,
-        attachment.mimeType
-      );
-      return "uploaded";
-    } catch (error) {
-      if (error instanceof ObjectWriteBlockedError) {
-        return "upload_refused";
-      }
-      // Retried below.
+    yield* pause(deps, UPLOAD_RETRY_DELAYS_MS, attempt);
+    const stored = yield* Effect.tryPromise(() =>
+      deps.putObject(upload.fileKey, attachment.content, attachment.mimeType)
+    ).pipe(
+      Effect.as("uploaded" as const),
+      Effect.catch(({ cause }) =>
+        Effect.succeed(
+          cause instanceof ObjectWriteBlockedError
+            ? ("upload_refused" as const)
+            : null
+        )
+      )
+    );
+    if (stored) {
+      return stored;
     }
   }
-  return "upload_failed";
-};
+  return "upload_failed" as const;
+});
 
 const INCOMPLETE_OUTCOME_REGEX =
   /^(?:upload_failed|unreachable|status_(?:5\d\d|408|429))$/u;
@@ -95,52 +97,58 @@ export const isIncomplete = (counts: Record<string, number>): boolean =>
  * delivery fail once the rest are done, so the sender retries and the backend
  * re-signs only what isn't saved yet.
  */
-export const uploadAttachments = async (
-  deps: Deps,
-  inbound: BackendInbound,
-  receiptKey: string,
-  uploads: PlannedUpload[],
-  attachments: SelectedAttachment[]
-): Promise<Record<string, number>> => {
-  const byIndex = new Map(attachments.map((part) => [part.index, part]));
-  const counts: Record<string, number> = {};
-  const count = (outcome: string) => {
-    counts[outcome] = (counts[outcome] ?? 0) + 1;
-  };
-  const queue = [...uploads];
-  const runner = async () => {
-    for (let upload = queue.shift(); upload; upload = queue.shift()) {
-      const attachment = byIndex.get(upload.index);
-      if (!attachment) {
-        count("unknown_index");
-        continue;
-      }
-      const uploaded = await putWithRetries(deps, upload, attachment);
-      if (uploaded !== "uploaded") {
-        count(uploaded);
-        continue;
-      }
-      count(
-        await finalizeAttachment(deps, inbound, {
+export const uploadAttachments = Effect.fn("email.uploadAttachments")(
+  function* (
+    deps: Deps,
+    inbound: BackendInbound,
+    receiptKey: string,
+    uploads: PlannedUpload[],
+    attachments: SelectedAttachment[]
+  ) {
+    const byIndex = new Map(attachments.map((part) => [part.index, part]));
+    const outcomes = yield* Effect.forEach(
+      uploads,
+      Effect.fnUntraced(function* (upload) {
+        const attachment = byIndex.get(upload.index);
+        if (!attachment) {
+          return "unknown_index";
+        }
+        const uploaded = yield* putWithRetries(deps, upload, attachment);
+        if (uploaded !== "uploaded") {
+          return uploaded;
+        }
+        return yield* finalizeAttachment(deps, inbound, {
           fileKey: upload.fileKey,
           index: upload.index,
           receiptKey,
           size: attachment.size,
-        })
-      );
+        });
+      }),
+      { concurrency: UPLOAD_CONCURRENCY }
+    );
+    const counts: Record<string, number> = {};
+    for (const outcome of outcomes) {
+      counts[outcome] = (counts[outcome] ?? 0) + 1;
     }
-  };
-  await Promise.all(
-    Array.from({ length: Math.min(UPLOAD_CONCURRENCY, queue.length) }, runner)
-  );
-  return counts;
-};
+    return counts;
+  }
+);
 
-export const handleEmail = async (
+/** No backend binding: the sender retries once the Worker is configured. */
+export class EmailNotConfigured extends Data.TaggedError("EmailNotConfigured")<{
+  readonly message: "email_worker_not_configured";
+}> {}
+
+/**
+ * One delivery, as an Effect. Refusals go back to the sender through
+ * `setReject`; a failure (`DeliveryError`, `EmailNotConfigured`) makes Email
+ * Routing tell the sending server to try again later.
+ */
+export const emailDelivery = Effect.fn("email.delivery")(function* (
   message: InboundMessage,
   env: InboundEmailEnv,
   deps: Deps
-): Promise<void> => {
+) {
   const reject = (reason: string, rejection: string) => {
     message.setReject(rejection);
     deps.log({ event: "inbound_email", outcome: "rejected", reason });
@@ -148,40 +156,37 @@ export const handleEmail = async (
   if (
     !isSaveAddress(message.to, inboundEmailDomain(env.INBOUND_EMAIL_DOMAIN))
   ) {
-    reject("unknown_address", REJECT_UNKNOWN_ADDRESS);
-    return;
+    return reject("unknown_address", REJECT_UNKNOWN_ADDRESS);
   }
   if (isAutomated(message)) {
-    deps.log({
+    return deps.log({
       event: "inbound_email",
       outcome: "skipped",
       reason: "automated",
     });
-    return;
   }
   if (message.rawSize > MAX_MESSAGE_BYTES) {
-    reject("too_big", REJECT_TOO_BIG);
-    return;
+    return reject("too_big", REJECT_TOO_BIG);
   }
   const inbound = env.BACKEND_INBOUND;
   if (!inbound) {
-    // Thrown, so the sender retries once the Worker is configured.
-    throw new Error("email_worker_not_configured");
+    return yield* new EmailNotConfigured({
+      message: "email_worker_not_configured",
+    });
   }
-  let email: Awaited<ReturnType<typeof PostalMime.parse>>;
-  try {
-    email = await PostalMime.parse(message.raw);
-  } catch {
-    reject("unreadable", REJECT_UNREADABLE);
-    return;
+  const parsed = yield* Effect.tryPromise(() =>
+    PostalMime.parse(message.raw)
+  ).pipe(Effect.option);
+  if (Option.isNone(parsed)) {
+    return reject("unreadable", REJECT_UNREADABLE);
   }
+  const email = parsed.value;
   const verdict = verifySender(email);
   if (!verdict.ok) {
-    reject(verdict.reason, REJECT_CANT_SAVE);
-    return;
+    return reject(verdict.reason, REJECT_CANT_SAVE);
   }
   const attachments = selectAttachments(email);
-  const result = await ingestEmail(
+  const result = yield* ingestEmail(
     deps,
     inbound,
     buildPayload(
@@ -192,8 +197,7 @@ export const handleEmail = async (
     )
   );
   if (result.kind === "unknown_sender") {
-    reject("unknown_sender", REJECT_CANT_SAVE);
-    return;
+    return reject("unknown_sender", REJECT_CANT_SAVE);
   }
   deps.log({
     attachments: attachments.length,
@@ -204,7 +208,7 @@ export const handleEmail = async (
   if (!result.receiptKey || result.uploads.length === 0) {
     return;
   }
-  const counts = await uploadAttachments(
+  const counts = yield* uploadAttachments(
     deps,
     inbound,
     result.receiptKey,
@@ -213,9 +217,16 @@ export const handleEmail = async (
   );
   deps.log({ event: "inbound_email_attachments", ...counts });
   if (isIncomplete(counts)) {
-    throw new DeliveryError("attachments_incomplete");
+    return yield* new DeliveryError({ message: "attachments_incomplete" });
   }
-};
+});
+
+/** {@link emailDelivery} as a Promise: rejects with its failure. */
+export const handleEmail = (
+  message: InboundMessage,
+  env: InboundEmailEnv,
+  deps: Deps
+): Promise<void> => Effect.runPromise(emailDelivery(message, env, deps));
 
 export const emailDeps = (putObject: Deps["putObject"]): Deps => ({
   log: (entry) => console.log(JSON.stringify(entry)),

@@ -29,7 +29,7 @@ import {
   applyEdgeRateLimit,
   type EdgeRateLimitEnv,
 } from "./edge/edgeRateLimit";
-import { emailDeps, handleEmail } from "./email";
+import { emailDelivery, emailDeps } from "./email";
 import type { Deps, InboundEmailEnv } from "./email/types";
 import { errorMessage } from "./errors";
 import {
@@ -741,17 +741,15 @@ export default {
     };
     return runEntryPoint(
       { ctx, env },
-      fromPromise(() =>
-        handleEmail(
-          message,
-          {
-            INBOUND_EMAIL_DOMAIN: env.INBOUND_EMAIL_DOMAIN,
-            MAX_BODY_BYTES: env.MAX_BODY_BYTES,
-            BACKEND_INBOUND: backendInbound(env),
-          },
-          emailDeps(store)
-        )
-      ).pipe(Effect.withSpan("email"))
+      emailDelivery(
+        message,
+        {
+          INBOUND_EMAIL_DOMAIN: env.INBOUND_EMAIL_DOMAIN,
+          MAX_BODY_BYTES: env.MAX_BODY_BYTES,
+          BACKEND_INBOUND: backendInbound(env),
+        },
+        emailDeps(store)
+      )
     );
   },
 } satisfies ExportedHandler<Env>;

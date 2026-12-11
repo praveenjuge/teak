@@ -1,9 +1,10 @@
 import type { InboundEmailPayload } from "@teak/shared/inboundEmail";
+import { Data, Effect } from "effect";
 import type { BackendInbound, Deps, InboundAnswer } from "./types";
 
 // Calls to the backend's `InboundEmail` entrypoint over the `BACKEND_INBOUND`
 // service binding. A message is retried a few times here; when the backend still
-// can't take it, the handler throws so the sending server tries again later
+// can't take it, the handler fails so the sending server tries again later
 // (Email Routing tells it to). The backend keeps a receipt per message, so a
 // retry never saves it twice.
 
@@ -24,7 +25,10 @@ export type IngestResult =
     }
   | { kind: "unknown_sender" };
 
-export class DeliveryError extends Error {}
+/** The backend can't take the message now: the sender should retry later. */
+export class DeliveryError extends Data.TaggedError("DeliveryError")<{
+  readonly message: string;
+}> {}
 
 export const isTransientStatus = (status: number): boolean =>
   status >= 500 || status === 408 || status === 429;
@@ -63,27 +67,31 @@ const acceptedResult = (body: unknown): IngestResult => {
   };
 };
 
-const tryCall = async (
+/** One backend call; `null` when the binding itself failed (unreachable). */
+const tryCall = (
   call: () => Promise<InboundAnswer>
-): Promise<InboundAnswer | null> => {
-  try {
-    return await call();
-  } catch {
-    return null;
-  }
-};
+): Effect.Effect<InboundAnswer | null> =>
+  Effect.tryPromise(call).pipe(Effect.orElseSucceed(() => null));
 
-export const ingestEmail = async (
+/** Waits before a retry; `deps.sleep` so tests skip the wait. */
+export const pause = (
+  deps: Deps,
+  delays: readonly number[],
+  attempt: number
+) =>
+  attempt > 0
+    ? Effect.promise(() => deps.sleep(delays[attempt - 1] ?? 0))
+    : Effect.void;
+
+export const ingestEmail = Effect.fn("email.ingest")(function* (
   deps: Deps,
   inbound: BackendInbound,
   payload: InboundEmailPayload
-): Promise<IngestResult> => {
+) {
   let lastProblem = "inbound_unreachable";
   for (let attempt = 0; attempt <= INGEST_RETRY_DELAYS_MS.length; attempt++) {
-    if (attempt > 0) {
-      await deps.sleep(INGEST_RETRY_DELAYS_MS[attempt - 1] ?? 0);
-    }
-    const answer = await tryCall(() => inbound.ingest(payload));
+    yield* pause(deps, INGEST_RETRY_DELAYS_MS, attempt);
+    const answer = yield* tryCall(() => inbound.ingest(payload));
     if (!answer) {
       lastProblem = "inbound_unreachable";
       continue;
@@ -93,43 +101,55 @@ export const ingestEmail = async (
     }
     if (answer.status === 404) {
       if (recordOf(answer.body).error === "unknown_sender") {
-        return { kind: "unknown_sender" };
+        return { kind: "unknown_sender" } satisfies IngestResult;
       }
-      throw new DeliveryError("inbound_status_404");
+      return yield* new DeliveryError({ message: "inbound_status_404" });
     }
     if (answer.status >= 500) {
       lastProblem = `inbound_status_${answer.status}`;
       continue;
     }
-    throw new DeliveryError(`inbound_status_${answer.status}`);
+    return yield* new DeliveryError({
+      message: `inbound_status_${answer.status}`,
+    });
   }
-  throw new DeliveryError(lastProblem);
-};
+  return yield* new DeliveryError({ message: lastProblem });
+});
 
-export const finalizeAttachment = async (
-  deps: Deps,
-  inbound: BackendInbound,
-  request: { fileKey: string; index: number; receiptKey: string; size: number }
-): Promise<string> => {
-  const body = { v: 1, ...request };
-  let outcome = "unreachable";
-  for (let attempt = 0; attempt <= FINALIZE_RETRY_DELAYS_MS.length; attempt++) {
-    if (attempt > 0) {
-      await deps.sleep(FINALIZE_RETRY_DELAYS_MS[attempt - 1] ?? 0);
+/** Asks the backend to make the attachment's card; answers its outcome. */
+export const finalizeAttachment = Effect.fn("email.finalizeAttachment")(
+  function* (
+    deps: Deps,
+    inbound: BackendInbound,
+    request: {
+      fileKey: string;
+      index: number;
+      receiptKey: string;
+      size: number;
     }
-    const answer = await tryCall(() => inbound.attachment(body));
-    if (!answer) {
-      outcome = "unreachable";
-      continue;
+  ) {
+    const body = { v: 1, ...request };
+    let outcome = "unreachable";
+    for (
+      let attempt = 0;
+      attempt <= FINALIZE_RETRY_DELAYS_MS.length;
+      attempt++
+    ) {
+      yield* pause(deps, FINALIZE_RETRY_DELAYS_MS, attempt);
+      const answer = yield* tryCall(() => inbound.attachment(body));
+      if (!answer) {
+        outcome = "unreachable";
+        continue;
+      }
+      if (answer.status === 200 || answer.status === 202) {
+        const { status } = recordOf(answer.body);
+        return typeof status === "string" ? status : "saved";
+      }
+      outcome = `status_${answer.status}`;
+      if (!isTransientStatus(answer.status)) {
+        return outcome;
+      }
     }
-    if (answer.status === 200 || answer.status === 202) {
-      const { status } = recordOf(answer.body);
-      return typeof status === "string" ? status : "saved";
-    }
-    outcome = `status_${answer.status}`;
-    if (!isTransientStatus(answer.status)) {
-      return outcome;
-    }
+    return outcome;
   }
-  return outcome;
-};
+);
