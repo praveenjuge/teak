@@ -32,11 +32,7 @@ import {
 } from "../../email/claims";
 import type { FilesFinalizeImageResult } from "../../protocol";
 import { registerOwnedObject } from "../../workflows/cardProcessing/vault/ownership";
-import {
-  promised,
-  runRejectingAsThrown,
-  thrownBy,
-} from "../background/causeMessage";
+import { promised, thrownBy } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
 import { coreOp, isCoreConfigured } from "../background/core";
 import { insertCard, type NewCard } from "../cards/cardWrites";
@@ -483,10 +479,3 @@ export const finalizeUpload = Effect.fn("uploads.finalize")(function* (
     .pipe(Effect.ignoreCause);
   return { success: true as const, cardId: result.cardId };
 });
-
-/** `finalizeUpload` as a Promise, rejecting with what it threw. */
-export const finalizeForUser = (
-  bg: BackgroundContext,
-  args: FinalizeArgs
-): Promise<{ cardId: string; success: true }> =>
-  runRejectingAsThrown(finalizeUpload(bg, args));

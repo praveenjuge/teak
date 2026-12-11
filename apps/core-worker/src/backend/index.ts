@@ -31,11 +31,11 @@ export const backendEdge = (env: Env, ctx: ExecutionContext) => ({
     resource: WorkosResource
   ): Promise<V1Caller | V1Refusal> =>
     runRejectingAsThrown(authorizedCaller(env, request, resource)),
-  fetch: async (request: Request, handoff?: EdgeHandoff): Promise<Response> => {
+  fetch: (request: Request, handoff?: EdgeHandoff): Promise<Response> => {
     if (handoff) {
       handOff(request, handoff);
     }
-    return await app.fetch(request, env, ctx);
+    return Promise.resolve(app.fetch(request, env, ctx));
   },
 });
 
@@ -44,8 +44,8 @@ export const backendEdge = (env: Env, ctx: ExecutionContext) => ({
  * calls it: an email or a stored attachment in, an HTTP status and body out.
  */
 export const backendInbound = (env: Env) => ({
-  attachment: async (request: unknown): Promise<InboundAnswer> =>
-    await serveInboundAttachment(env, request),
-  ingest: async (payload: unknown): Promise<InboundAnswer> =>
-    await serveInboundEmail(env, payload),
+  attachment: (request: unknown): Promise<InboundAnswer> =>
+    serveInboundAttachment(env, request),
+  ingest: (payload: unknown): Promise<InboundAnswer> =>
+    serveInboundEmail(env, payload),
 });

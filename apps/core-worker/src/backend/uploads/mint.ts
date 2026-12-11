@@ -17,7 +17,7 @@ import {
 import { Effect } from "effect";
 import { registerOwnedObject } from "../../workflows/cardProcessing/vault/ownership";
 import { readFreeCardAllowance } from "../account/profile";
-import { promised, runRejectingAsThrown } from "../background/causeMessage";
+import { promised } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
 import { type CoreEnv, uploadUrl } from "../background/core";
 import { appError, refuse, type WriteContext } from "../writes/context";
@@ -134,12 +134,6 @@ export const pendingUploadRegistered = Effect.fn("uploads.registerPending")(
     }
   }
 );
-
-/** `pendingUploadRegistered` as a Promise. */
-export const registerPendingUpload = (
-  bg: BackgroundContext,
-  key: string
-): Promise<void> => runRejectingAsThrown(pendingUploadRegistered(bg, key));
 
 /** `mintPendingUpload`: checks, registers and signs one file's upload. */
 export const mintPendingUpload = Effect.fn("uploads.mintPending")(function* (

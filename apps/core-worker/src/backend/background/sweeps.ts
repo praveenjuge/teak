@@ -183,26 +183,33 @@ export const startVaultSweep = Effect.fn("startVaultSweep")(function* (
 /** Counts one account's sweep done or failed, and closes the run. */
 const recordSweep = (runId: string, ok: boolean) =>
   GlobalDatabase.use((global) =>
-    global.query(async (db) => {
-      await db
-        .update(sweepRuns)
-        .set(
-          ok
-            ? { done: sql`${sweepRuns.done} + 1` }
-            : { failed: sql`${sweepRuns.failed} + 1` }
-        )
-        .where(eq(sweepRuns.id, runId));
-      await db
-        .update(sweepRuns)
-        .set({ finishedAt: Date.now() })
-        .where(
-          and(
-            eq(sweepRuns.id, runId),
-            isNull(sweepRuns.finishedAt),
-            sql`${sweepRuns.done} + ${sweepRuns.failed} >= ${sweepRuns.enqueued}`
+    global
+      .query((db) =>
+        db
+          .update(sweepRuns)
+          .set(
+            ok
+              ? { done: sql`${sweepRuns.done} + 1` }
+              : { failed: sql`${sweepRuns.failed} + 1` }
           )
-        );
-    })
+          .where(eq(sweepRuns.id, runId))
+      )
+      .pipe(
+        Effect.andThen(
+          global.query((db) =>
+            db
+              .update(sweepRuns)
+              .set({ finishedAt: Date.now() })
+              .where(
+                and(
+                  eq(sweepRuns.id, runId),
+                  isNull(sweepRuns.finishedAt),
+                  sql`${sweepRuns.done} + ${sweepRuns.failed} >= ${sweepRuns.enqueued}`
+                )
+              )
+          )
+        )
+      )
   );
 
 /** One `SWEEPS` message (`SweepMessage`). */
@@ -280,13 +287,14 @@ export const cleanUpIdempotencyKeys = Effect.fn("cleanUpIdempotencyKeys")(
       if (expired.length === 0) {
         break;
       }
-      yield* global.query(async (db) => {
-        for (const { id } of expired) {
-          await db
-            .delete(apiIdempotencyKeys)
-            .where(eq(apiIdempotencyKeys.id, id));
-        }
-      });
+      yield* Effect.forEach(
+        expired,
+        ({ id }) =>
+          global.query((db) =>
+            db.delete(apiIdempotencyKeys).where(eq(apiIdempotencyKeys.id, id))
+          ),
+        { discard: true }
+      );
       deleted += expired.length;
       if (expired.length < IDEMPOTENCY_BATCH) {
         break;

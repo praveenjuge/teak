@@ -38,29 +38,28 @@ const hexToBytes = (hex: string): Uint8Array<ArrayBuffer> | null => {
   return bytes;
 };
 
-const signatureMatches = async (
+const signatureMatches = Effect.fnUntraced(function* (
   body: string,
   header: string | null,
   secret: string
-): Promise<boolean> => {
+) {
   const signature = hexToBytes(header?.replace(/^hmacsha256=/, "") ?? "");
   if (!signature || header?.startsWith("hmacsha256=") !== true) {
     return false;
   }
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["verify"]
+  const key = yield* Effect.promise(() =>
+    crypto.subtle.importKey(
+      "raw",
+      encoder.encode(secret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["verify"]
+    )
   );
-  return await crypto.subtle.verify(
-    "HMAC",
-    key,
-    signature,
-    encoder.encode(body)
+  return yield* Effect.promise(() =>
+    crypto.subtle.verify("HMAC", key, signature, encoder.encode(body))
   );
-};
+});
 
 const eventType = (body: string): string | null => {
   try {
@@ -109,8 +108,10 @@ export const appStoreConnectWebhook = Effect.fn("AppStoreConnect.webhook")(
       return new Response("Not found", { status: 404 });
     }
     const body = yield* Effect.promise(() => request.text());
-    const signed = yield* Effect.promise(() =>
-      signatureMatches(body, request.headers.get("x-apple-signature"), secret)
+    const signed = yield* signatureMatches(
+      body,
+      request.headers.get("x-apple-signature"),
+      secret
     );
     if (!signed) {
       return new Response("Forbidden", { status: 403 });
