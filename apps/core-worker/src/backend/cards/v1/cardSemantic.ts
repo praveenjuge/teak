@@ -19,6 +19,12 @@ import {
   type SemanticRequest,
 } from "@teak/shared/search/semantic";
 import { asc, eq } from "drizzle-orm";
+import {
+  readSecret,
+  readSetting,
+  readText,
+  settings,
+} from "../../../services/config";
 import { log } from "../../../services/logging";
 import { type CoreOps, callCoreOp } from "../../background/core";
 import type { ReadContext, ReadEnv } from "../../reads/context";
@@ -58,7 +64,11 @@ export const isSimilarAnchorAvailable = (
 };
 
 const isCoreConfigured = (env: ReadEnv) =>
-  Boolean(env.CORE && env.FILES_BASE && env.FILES_SIGNING_SECRET);
+  Boolean(
+    env.CORE &&
+      readText(env, settings.filesBase) &&
+      readSecret(env, settings.filesSigningSecret)
+  );
 
 /**
  * What an app action adds to a search (`requestSemanticResults`,
@@ -252,7 +262,7 @@ export const ensureRelevanceScores = async (
   if (!isCoreConfigured(env)) {
     return { outcome: "unavailable", scores: null };
   }
-  if (env.AI_PAUSED?.trim().toLowerCase() === "true") {
+  if (readSetting(env, settings.aiPaused)) {
     return { outcome: "skipped", scores: null };
   }
   const userId = ctx.teakUserId ?? "";

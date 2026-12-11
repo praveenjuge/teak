@@ -4,8 +4,8 @@ import {
   Context,
   Effect,
   Layer,
-  type Option,
-  type Redacted,
+  Option,
+  Redacted,
 } from "effect";
 
 // The Worker's settings as typed Effect `Config`. Cloudflare hands a Worker its
@@ -103,6 +103,19 @@ export const configProviderLayer = (env: object): Layer.Layer<never> =>
  */
 export const readSetting = <A>(env: object, config: Config.Config<A>): A =>
   Effect.runSync(config.parse(envConfigProvider(env)));
+
+/** A secret setting's value from `env`, unwrapped where it is used. */
+export const readSecret = (
+  env: object,
+  config: Config.Config<Option.Option<Redacted.Redacted>>
+): string | undefined =>
+  Option.getOrUndefined(Option.map(readSetting(env, config), Redacted.value));
+
+/** An optional text setting from `env`; empty reads as unset. */
+export const readText = (
+  env: object,
+  config: Config.Config<Option.Option<string>>
+): string | undefined => Option.getOrUndefined(readSetting(env, config));
 
 /** Every setting, loaded once per layer from the current `ConfigProvider`. */
 export class TeakConfig extends Context.Service<TeakConfig, TeakConfigShape>()(

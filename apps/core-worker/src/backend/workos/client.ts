@@ -1,5 +1,6 @@
 import { WORKOS_SESSION_ID } from "@teak/shared/workosIds";
 import { NotFoundException, WorkOS } from "@workos-inc/node";
+import { readSecret, settings } from "../../services/config";
 import { parseWorkosApiBase } from "./workosApi";
 
 // The WorkOS Management API calls Teak makes (Settings' signed-in devices and
@@ -17,18 +18,19 @@ export interface WorkosEnv {
 const DEFAULT_TIMEOUT_MS = 10_000;
 
 export const isWorkosApiConfigured = (env: WorkosEnv) =>
-  Boolean(env.WORKOS_API_KEY);
+  readSecret(env, settings.workosApiKey) !== undefined;
 
 /** `workosClient`: a client for one call, built per call so tests can fake fetch. */
 export const workosClient = (
   env: WorkosEnv,
   timeoutMs = DEFAULT_TIMEOUT_MS
 ) => {
-  if (!env.WORKOS_API_KEY) {
+  const apiKey = readSecret(env, settings.workosApiKey);
+  if (!apiKey) {
     throw new Error("workos_api_key_missing");
   }
   const base = parseWorkosApiBase(env.WORKOS_API_BASE_URL);
-  return new WorkOS(env.WORKOS_API_KEY, {
+  return new WorkOS(apiKey, {
     apiHostname: base.hostname,
     https: base.protocol === "https:",
     ...(base.port ? { port: Number(base.port) } : {}),

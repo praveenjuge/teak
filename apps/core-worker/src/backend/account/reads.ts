@@ -12,6 +12,7 @@ import { subscriptionStatusOf } from "@teak/shared/polarPlans";
 import { CONNECT_CONSENT_ID, WORKOS_CLIENT_ID } from "@teak/shared/workosIds";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { readSetting, settings } from "../../services/config";
 import { listApiKeys } from "../global/apiKeys";
 import { inboundEmailSettings, workosConsents } from "../global/schema";
 import { type AppReads, appRead, paginationOpts } from "../reads/appApi";
@@ -177,7 +178,7 @@ export const authConfig = (ctx: Pick<ReadContext, "env">) => {
   const env = accountEnv(ctx);
   return {
     primary: "workos" as const,
-    signupsDisabled: env.SIGNUPS_PAUSED?.trim().toLowerCase() === "true",
+    signupsDisabled: readSetting(env, settings.signupsPaused),
     accountChangesPaused: false,
     ...(env.WORKOS_CLIENT_ID ? { authKitClientId: env.WORKOS_CLIENT_ID } : {}),
     minimumAppVersions: {

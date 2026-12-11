@@ -7,6 +7,7 @@ import {
 } from "@teak/api/schemas/cardHelpers";
 import { parseFilesImagePath } from "@teak/shared/files/images";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import { readText, settings } from "../../../services/config";
 import type { ReadEnv } from "../../reads/context";
 import { decodeInput } from "../../reads/v1/appBacked";
 import { V1Error, v1Json } from "../../reads/v1/envelope";
@@ -30,7 +31,7 @@ const mediaKeyOf = (env: ReadEnv, url: string) => {
   let base: URL;
   try {
     parsed = new URL(url);
-    base = new URL(env.FILES_BASE ?? "");
+    base = new URL(readText(env, settings.filesBase) ?? "");
   } catch {
     throw unknownMediaUrl();
   }

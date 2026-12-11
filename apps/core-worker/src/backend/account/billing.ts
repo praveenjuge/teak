@@ -5,6 +5,7 @@ import {
 import { normalizeErrorClass } from "@teak/shared/telemetry";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { readSetting, settings } from "../../services/config";
 import { log } from "../../services/logging";
 import { requirePolarApi } from "../billing/polar";
 import { billingCustomers } from "../global/schema";
@@ -39,7 +40,7 @@ const customerIdentity = (
   user: { email: string; teakUserId: string }
 ): { email: string; metadata: Record<string, string> } => {
   const domain = user.email.split("@").pop()?.toLowerCase() ?? "";
-  const isDev = ctx.env.TEAK_DEV_DEPLOYMENT?.trim().toLowerCase() === "true";
+  const isDev = readSetting(ctx.env, settings.devDeployment);
   if (!(isDev && RESERVED_EMAIL_DOMAIN.test(domain))) {
     return { email: user.email, metadata: { userId: user.teakUserId } };
   }

@@ -1,3 +1,5 @@
+import { readSetting, settings } from "../services/config";
+
 /**
  * Whether a card-processing step may call a model. `AI_PAUSED=true` on the
  * Worker (a secret, so changing it needs no deploy) pauses every AI step;
@@ -11,7 +13,7 @@ export interface AiGateEnv {
 }
 
 export const isAiPaused = (env: AiGateEnv): boolean =>
-  env.AI_PAUSED?.trim().toLowerCase() === "true";
+  readSetting(env, settings.aiPaused);
 
 export const createAiGateReader =
   (env: AiGateEnv): AiGateReader =>

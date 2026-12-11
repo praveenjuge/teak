@@ -1,4 +1,5 @@
 import { createPolar, type models, webhooks } from "@polar-sh/sdk/2026-10";
+import { readSecret, settings } from "../../services/config";
 import { log } from "../../services/logging";
 import { decodeRow, encodeDocument, type Row } from "../documents/codec";
 import { globalStore } from "../documents/store";
@@ -22,10 +23,11 @@ export interface PolarEnv {
 }
 
 /** `polarApi`: the Polar API, or null without an access token. */
-export const polarApi = (env: PolarEnv): Polar | null =>
-  env.POLAR_ACCESS_TOKEN
+export const polarApi = (env: PolarEnv): Polar | null => {
+  const accessToken = readSecret(env, settings.polarAccessToken);
+  return accessToken
     ? createPolar({
-        accessToken: env.POLAR_ACCESS_TOKEN,
+        accessToken,
         environment:
           env.POLAR_SERVER === "production" ? "production" : "sandbox",
         timeout: POLAR_TIMEOUT_SECONDS,
@@ -33,6 +35,7 @@ export const polarApi = (env: PolarEnv): Polar | null =>
         eventQueue: null,
       })
     : null;
+};
 
 /** `requirePolarApi`. */
 export const requirePolarApi = (env: PolarEnv): Polar => {
@@ -256,7 +259,8 @@ export const handlePolarWebhook = async (
   env: PolarEnv & { GLOBAL_DB: D1Database },
   onAccountEvent: (event: PolarAccountEvent) => Promise<void>
 ): Promise<Response> => {
-  if (!env.POLAR_WEBHOOK_SECRET) {
+  const webhookSecret = readSecret(env, settings.polarWebhookSecret);
+  if (!webhookSecret) {
     return new Response("Not found", { status: 404 });
   }
   const body = await request.text();
@@ -265,7 +269,7 @@ export const handlePolarWebhook = async (
     event = await webhooks.validateEvent(
       body,
       Object.fromEntries(request.headers.entries()),
-      env.POLAR_WEBHOOK_SECRET
+      webhookSecret
     );
   } catch (error) {
     if (error instanceof webhooks.PolarWebhookVerificationError) {

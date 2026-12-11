@@ -12,6 +12,7 @@ import { desc, eq } from "drizzle-orm";
 import type { JWTPayload } from "jose";
 import { z } from "zod";
 import { globalDb, runThrowingCause, Vaults } from "../../services";
+import { readSetting, settings } from "../../services/config";
 import type { Env } from "../env";
 import { users } from "../global/schema";
 import {
@@ -253,7 +254,7 @@ export const runBootstrap = async (
 ): Promise<BootstrapResult> =>
   await bootstrapUser(globalDb(env), claims, args, {
     now: Date.now(),
-    signupsPaused: env.SIGNUPS_PAUSED?.trim().toLowerCase() === "true",
+    signupsPaused: readSetting(env, settings.signupsPaused),
     setUpNewAccount: (account) =>
       runThrowingCause(
         Vaults.layer(env.USER_VAULT),

@@ -8,6 +8,7 @@ import {
   SIGNED_REQUEST_HEADERS,
   verifyUploadUrl,
 } from "../protocol";
+import { readSecret, settings } from "../services/config";
 import { log } from "../services/logging";
 
 export interface UploadEnv {
@@ -45,7 +46,7 @@ export const handleSignedUpload = async (
     request.headers.get(SIGNED_REQUEST_HEADERS.requestId) ??
     crypto.randomUUID();
   const upload = await verifyUploadUrl(
-    env.FILES_SIGNING_SECRET,
+    readSecret(env, settings.filesSigningSecret) ?? "",
     url,
     request.headers.get("content-type")
   );

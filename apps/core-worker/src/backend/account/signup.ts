@@ -1,4 +1,5 @@
 import type { SignupMethod, SignupPlatform } from "@teak/shared/analytics";
+import { readSetting, settings } from "../../services/config";
 import type { NewAccount } from "../auth/bootstrap";
 import { startVaultSetup } from "../vault/setup";
 import type { WriteContext } from "../writes/context";
@@ -19,13 +20,9 @@ const isInternalAccount = (ctx: WriteContext, email: string) => {
     return true;
   }
   const domain = address.slice(address.lastIndexOf("@"));
-  return (ctx.env.POSTHOG_INTERNAL_ACCOUNTS ?? "")
-    .split(",")
-    .map((entry) => entry.trim().toLowerCase())
-    .some(
-      (entry) =>
-        entry === address || (entry.startsWith("@") && entry === domain)
-    );
+  return readSetting(ctx.env, settings.posthogInternalAccounts).some(
+    (entry) => entry === address || (entry.startsWith("@") && entry === domain)
+  );
 };
 
 export const setUpNewAccount = (ctx: WriteContext, account: NewAccount) => {

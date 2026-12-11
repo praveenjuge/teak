@@ -1,6 +1,7 @@
 import { parseCardObjectKey } from "@teak/shared/files/storage";
 import { BACKEND_POSTHOG_LIB, createPostHogBatch } from "@teak/shared/posthog";
 import type { AnalyticsEventItem } from "./protocol";
+import { readSecret, settings } from "./services/config";
 import { reportError } from "./services/errorReporting";
 
 export interface TelemetryEnvVars {
@@ -37,14 +38,15 @@ export const sendBackendEvents = async (
   env: TelemetryEnvVars,
   events: AnalyticsEventItem[]
 ): Promise<boolean> => {
-  if (events.length === 0 || !env.POSTHOG_PROJECT_TOKEN) {
+  const token = readSecret(env, settings.posthogProjectToken);
+  if (events.length === 0 || !token) {
     return false;
   }
   const send = () => {
     const batch = createPostHogBatch({
       lib: BACKEND_POSTHOG_LIB,
       platform: "node:javascript",
-      token: env.POSTHOG_PROJECT_TOKEN,
+      token,
     });
     for (const item of events) {
       batch.capture({

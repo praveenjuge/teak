@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { Effect, ErrorReporter, Layer, Option, Redacted, Tracer } from "effect";
-import { readSetting, settings, TeakConfig } from "./config";
+import {
+  readSecret,
+  readSetting,
+  readText,
+  settings,
+  TeakConfig,
+} from "./config";
 import { reportError, withReportAttributes } from "./errorReporting";
 import { log, loggerLayer } from "./logging";
 import { observabilityLayer } from "./observability";
@@ -56,6 +62,13 @@ describe("TeakConfig", () => {
   test("readSetting reads one setting off Effect", () => {
     expect(readSetting({ AI_PAUSED: "true" }, settings.aiPaused)).toBe(true);
     expect(readSetting({}, settings.aiPaused)).toBe(false);
+    expect(readSecret({ WORKOS_API_KEY: "sk" }, settings.workosApiKey)).toBe(
+      "sk"
+    );
+    expect(readSecret({ WORKOS_API_KEY: "" }, settings.workosApiKey)).toBe(
+      undefined
+    );
+    expect(readText({}, settings.filesBase)).toBe(undefined);
   });
 });
 

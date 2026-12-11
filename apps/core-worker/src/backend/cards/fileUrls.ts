@@ -11,6 +11,7 @@ import {
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
 import { buildImageSigningPayload, hmacSha256Hex } from "../../protocol";
+import { readSecret, readText, settings } from "../../services/config";
 import type { ReadEnv } from "../reads/context";
 
 // Signed file links, in 6-hour expiry buckets, so the same file signed in
@@ -70,8 +71,8 @@ export const fileDownloadResponsePolicy = (
 };
 
 const signingConfig = (env: ReadEnv) => {
-  const base = env.FILES_BASE;
-  const secret = env.FILES_SIGNING_SECRET;
+  const base = readText(env, settings.filesBase);
+  const secret = readSecret(env, settings.filesSigningSecret);
   if (!(base && secret)) {
     throw new Error("files_worker_not_configured");
   }
