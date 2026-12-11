@@ -11,8 +11,7 @@ import { OAUTH_SURFACES } from "@teak/shared/oauthSurfaces";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import { WORKOS_CLIENT_ID } from "@teak/shared/workosIds";
 import { Data, Effect } from "effect";
-import { Hono } from "hono";
-import { handle } from "../../boundary/route";
+import { type RouteHandler, route } from "../../boundary/router";
 import { uuidUnsafe } from "../../services/crypto";
 import { connectIssuer, connectResources } from "../auth/connect";
 import type { Env } from "../env";
@@ -211,10 +210,11 @@ class DiscoveryMisconfigured extends Data.TaggedError(
  * A discovery document's route: `build` reads the deployment's settings,
  * and one that's missing or malformed answers 500.
  */
-const discoveryDocument = (build: (env: Env) => Response) =>
-  handle<{ Bindings: Env }>((c) =>
+const discoveryDocument =
+  (build: (env: Env) => Response): RouteHandler =>
+  ({ env }) =>
     Effect.try({
-      try: () => build(c.env),
+      try: () => build(env),
       catch: (cause) => new DiscoveryMisconfigured({ cause }),
     }).pipe(
       Effect.catchTag("DiscoveryMisconfigured", ({ cause }) =>
@@ -227,17 +227,22 @@ const discoveryDocument = (build: (env: Env) => Response) =>
           )
         )
       )
-    )
-  );
-
-export const discoveryRoutes = () => {
-  const routes = new Hono<{ Bindings: Env }>();
-
-  for (const path of OAUTH_PROTECTED_RESOURCE_PATHS) {
-    routes.options(path, () =>
-      withMcpCors(new Response(null, { status: 204 }))
     );
-    routes.get(
+
+const preflight =
+  (response: () => Response): RouteHandler =>
+  () =>
+    Effect.sync(response);
+
+export const discoveryRoutes = () => [
+  ...OAUTH_PROTECTED_RESOURCE_PATHS.flatMap((path) => [
+    route(
+      "OPTIONS",
+      path,
+      preflight(() => withMcpCors(new Response(null, { status: 204 })))
+    ),
+    route(
+      "GET",
       path,
       discoveryDocument((env) =>
         withMcpCors(
@@ -246,11 +251,12 @@ export const discoveryRoutes = () => {
           })
         )
       )
-    );
-  }
+    ),
+  ]),
 
-  routes.options(TEAK_OAUTH_CLIENTS_PATH, v1Preflight);
-  routes.get(
+  route("OPTIONS", TEAK_OAUTH_CLIENTS_PATH, preflight(v1Preflight)),
+  route(
+    "GET",
     TEAK_OAUTH_CLIENTS_PATH,
     discoveryDocument((env) =>
       withGatewayHeaders(
@@ -259,31 +265,39 @@ export const discoveryRoutes = () => {
         })
       )
     )
-  );
+  ),
 
   // `discoveryV1`: the API's index, naming the MCP server.
-  routes.options("/v1", v1Preflight);
-  routes.get("/v1", (c) =>
-    withGatewayHeaders(
-      apiJson(200, {
-        version: API_VERSION,
-        endpoints: V1_ENDPOINTS,
-        auth: API_AUTH_HINT,
-        mcp: {
-          endpoint: publicMcpUrl(c.env, c.req.url),
-          transport: MCP_TRANSPORT,
+  route("OPTIONS", "/v1", preflight(v1Preflight)),
+  route("GET", "/v1", ({ env, request }) =>
+    Effect.sync(() =>
+      withGatewayHeaders(
+        apiJson(200, {
+          version: API_VERSION,
+          endpoints: V1_ENDPOINTS,
           auth: API_AUTH_HINT,
-        },
-      })
+          mcp: {
+            endpoint: publicMcpUrl(env, request.url),
+            transport: MCP_TRANSPORT,
+            auth: API_AUTH_HINT,
+          },
+        })
+      )
     )
-  );
+  ),
 
   // `healthzV1`: the public API's health check (`getHealth`).
-  routes.get("/healthz", () =>
-    withGatewayHeaders(
-      apiJson(200, { status: "ok", service: "teak-api", version: API_VERSION })
+  route(
+    "GET",
+    "/healthz",
+    preflight(() =>
+      withGatewayHeaders(
+        apiJson(200, {
+          status: "ok",
+          service: "teak-api",
+          version: API_VERSION,
+        })
+      )
     )
-  );
-
-  return routes;
-};
+  ),
+];

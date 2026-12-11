@@ -1,5 +1,10 @@
-import { Context, Data, Effect, Layer, Scope } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { Context, Effect, Layer, Scope } from "effect";
+import {
+  HttpRouter,
+  HttpServerError,
+  HttpServerRequest,
+  HttpServerResponse,
+} from "effect/http";
 import type { Env } from "../backend/env";
 import type { Bindings, TeakConfig } from "../services";
 import { inClientTrace } from "../services/clientTraces";
@@ -32,9 +37,6 @@ export type RouteServices =
 export type RouteHandler = (
   request: WorkerRequest["Service"]
 ) => Effect.Effect<Response, unknown, RouteServices>;
-
-/** No route here took the request; the app hands it on. */
-export class NotRouted extends Data.TaggedError("NotRouted") {}
 
 /** The route's answer, `HttpAnswer` included, as the router serves it. */
 const served = (
@@ -112,6 +114,13 @@ export const jsonBody = <A = Record<string, unknown>>(request: Request) =>
     Effect.orElseSucceed(() => null)
   );
 
+const withoutBody = (response: Response) =>
+  new Response(null, {
+    headers: response.headers,
+    status: response.status,
+    statusText: response.statusText,
+  });
+
 /** Registers `routes` with the router. */
 export const routesLayer = (routes: readonly WebRoute[]) =>
   Layer.effectDiscard(
@@ -123,14 +132,6 @@ export const routesLayer = (routes: readonly WebRoute[]) =>
     })
   );
 
-/** Every request no route took fails as `NotRouted`. */
-const notRouted = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const router = yield* HttpRouter.HttpRouter;
-    yield* router.add("*", "*", Effect.fail(new NotRouted()));
-  })
-);
-
 /** The request's path parameter `name`. */
 export const pathParam = (name: string) =>
   Effect.map(HttpRouter.params, (params) => params[name] ?? "");
@@ -141,9 +142,7 @@ export const pathParam = (name: string) =>
  */
 export const makeRouter = (routes: readonly WebRoute[]) => {
   const httpEffect = Effect.runSync(
-    HttpRouter.toHttpEffect(
-      Layer.mergeAll(routesLayer(routes), notRouted)
-    ).pipe(
+    HttpRouter.toHttpEffect(routesLayer(routes)).pipe(
       // Routes check their own parameters (a user ID's 400, not a 404).
       Effect.provideService(HttpRouter.RouterConfig, {
         maxParamLength: 2048,
@@ -159,9 +158,17 @@ export const makeRouter = (routes: readonly WebRoute[]) => {
     request: WorkerRequest["Service"]
   ): Effect.Effect<Response | null, unknown, Bindings | TeakConfig> =>
     httpEffect.pipe(
-      Effect.map((response) => HttpServerResponse.toWeb(response)),
+      Effect.map((response) => {
+        const answered = HttpServerResponse.toWeb(response);
+        // HEAD runs the GET route (HttpRouter), without its body.
+        return request.request.method === "HEAD"
+          ? withoutBody(answered)
+          : answered;
+      }),
       Effect.catchIf(
-        (error): error is NotRouted => error instanceof NotRouted,
+        (error) =>
+          HttpServerError.isHttpServerError(error) &&
+          error.reason._tag === "RouteNotFound",
         () => Effect.succeed(null)
       ),
       Effect.provideService(
