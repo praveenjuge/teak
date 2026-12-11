@@ -1,5 +1,6 @@
-import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
+import { describe, expect, it, test } from "@teak/effect-test";
+import { Effect } from "effect";
 import { unstable_readConfig } from "wrangler";
 import {
   API_PROXY_MAX_BODY_BYTES,
@@ -12,7 +13,12 @@ import {
   WAF_ZONE_NAME,
   type WafRule,
 } from "../../apps/core-worker/waf/rules";
-import { type LiveRule, planWafChanges, syncWafRules } from "./cloudflare-waf";
+import {
+  type LiveRule,
+  planWafChanges,
+  syncWafRules,
+} from "./cloudflare-waf.ts";
+import { fakeCloudflare } from "./fakeCloudflare.ts";
 
 const rule = (name: string, expression = "true"): WafRule => ({
   action: "block",
@@ -61,108 +67,89 @@ const cloudflare = (
   entrypoint: { id: string; rules: LiveRule[] } | null,
   options: { missingWrites?: boolean } = {}
 ) => {
-  const calls: { body: unknown; method: string; path: string }[] = [];
-  const fetcher = ((url: string, init: RequestInit = {}) => {
-    const path = String(url).replace(
-      "https://api.cloudflare.com/client/v4",
-      ""
-    );
-    const method = init.method ?? "GET";
-    calls.push({
-      body: init.body ? JSON.parse(String(init.body)) : undefined,
-      method,
-      path,
-    });
+  const api = fakeCloudflare(({ method, path }) => {
     if (path.startsWith("/zones?name=")) {
-      return Promise.resolve(
-        Response.json({ success: true, result: [{ id: "zone1" }] })
-      );
+      return [{ id: "zone1" }];
     }
     if (method === "GET" && path.endsWith("/entrypoint") && !entrypoint) {
-      return Promise.resolve(new Response("{}", { status: 404 }));
+      return new Response("{}", { status: 404 });
     }
     if (method !== "GET" && options.missingWrites) {
-      return Promise.resolve(
-        Response.json(
-          { success: false, errors: [{ message: "not found" }] },
-          { status: 404 }
-        )
+      return Response.json(
+        { success: false, errors: [{ message: "not found" }] },
+        { status: 404 }
       );
     }
-    return Promise.resolve(
-      Response.json({ success: true, result: entrypoint ?? {} })
-    );
-  }) as typeof fetch;
-  const writes = () => calls.filter((call) => call.method !== "GET");
-  return { calls, fetcher, writes };
+    return entrypoint ?? {};
+  });
+  const writes = () => api.calls.filter((call) => call.method !== "GET");
+  return { layer: api.layer, writes };
 };
 
 describe("syncing a zone", () => {
-  test("a dry run reads but never writes", async () => {
-    const { fetcher, writes } = cloudflare({ id: "rs1", rules: [] });
-    const plan = await syncWafRules({
-      apply: false,
-      desired: [rule("new")],
-      fetcher,
-      log: () => undefined,
-      token: "t",
-    });
-    expect(plan.create).toHaveLength(1);
-    expect(writes()).toEqual([]);
-  });
+  it.effect("a dry run reads but never writes", () =>
+    Effect.gen(function* () {
+      const { layer, writes } = cloudflare({ id: "rs1", rules: [] });
+      const plan = yield* syncWafRules({
+        apply: false,
+        desired: [rule("new")],
+      }).pipe(Effect.provide(layer));
+      expect(plan.create).toHaveLength(1);
+      expect(writes()).toEqual([]);
+    })
+  );
 
-  test("edits rule by rule when the zone already has custom rules, leaving others alone", async () => {
-    const { fetcher, writes } = cloudflare({
-      id: "rs1",
-      rules: [
-        { id: "dashboard", ref: "someone-else", expression: "true" },
-        live("r2", rule("changed", "false")),
-        live("r3", rule("retired")),
-      ],
-    });
-    await syncWafRules({
-      apply: true,
-      desired: [rule("changed"), rule("new")],
-      fetcher,
-      log: () => undefined,
-      token: "t",
-    });
-    expect(writes()).toEqual([
-      {
-        method: "POST",
-        path: "/zones/zone1/rulesets/rs1/rules",
-        body: rule("new"),
-      },
-      {
-        method: "PATCH",
-        path: "/zones/zone1/rulesets/rs1/rules/r2",
-        body: rule("changed"),
-      },
-      {
-        method: "DELETE",
-        path: "/zones/zone1/rulesets/rs1/rules/r3",
-        body: undefined,
-      },
-    ]);
-  });
+  it.effect(
+    "edits rule by rule when the zone already has custom rules, leaving others alone",
+    () =>
+      Effect.gen(function* () {
+        const { layer, writes } = cloudflare({
+          id: "rs1",
+          rules: [
+            { id: "dashboard", ref: "someone-else", expression: "true" },
+            live("r2", rule("changed", "false")),
+            live("r3", rule("retired")),
+          ],
+        });
+        yield* syncWafRules({
+          apply: true,
+          desired: [rule("changed"), rule("new")],
+        }).pipe(Effect.provide(layer));
+        expect(writes()).toEqual([
+          {
+            method: "POST",
+            path: "/zones/zone1/rulesets/rs1/rules",
+            body: rule("new"),
+          },
+          {
+            method: "PATCH",
+            path: "/zones/zone1/rulesets/rs1/rules/r2",
+            body: rule("changed"),
+          },
+          {
+            method: "DELETE",
+            path: "/zones/zone1/rulesets/rs1/rules/r3",
+            body: undefined,
+          },
+        ]);
+      })
+  );
 });
 
 describe("failed writes", () => {
-  test("an apply whose write finds nothing fails instead of passing", async () => {
-    const { fetcher } = cloudflare(
-      { id: "rs1", rules: [live("r2", rule("changed", "false"))] },
-      { missingWrites: true }
-    );
-    await expect(
-      syncWafRules({
+  it.effect("an apply whose write finds nothing fails instead of passing", () =>
+    Effect.gen(function* () {
+      const { layer } = cloudflare(
+        { id: "rs1", rules: [live("r2", rule("changed", "false"))] },
+        { missingWrites: true }
+      );
+      const error = yield* syncWafRules({
         apply: true,
         desired: [rule("changed")],
-        fetcher,
-        log: () => undefined,
-        token: "t",
-      })
-    ).rejects.toThrow("PATCH");
-  });
+      }).pipe(Effect.provide(layer), Effect.flip);
+      expect(error.message).toContain("PATCH");
+    })
+  );
 });
 
 describe("the managed rules", () => {

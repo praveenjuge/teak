@@ -14,19 +14,37 @@
  *        bun run waf --apply    # make the changes
  */
 
+import { Console, Effect, Schema } from "effect";
 import {
   WAF_RULE_REF_PREFIX,
   WAF_RULES,
   WAF_ZONE_NAME,
   type WafRule,
 } from "../../apps/core-worker/waf/rules";
-import { cloudflareClient } from "./cloudflare-client";
+import { runScript, ScriptFailure } from "../lib/runtime.ts";
+import {
+  AnyResult,
+  CloudflareApi,
+  CloudflareCallFailed,
+} from "./cloudflare-client.ts";
 
 const PHASE = "http_request_firewall_custom";
 
-export interface LiveRule extends Partial<WafRule> {
-  id: string;
-}
+const LiveRule = Schema.Struct({
+  action: Schema.optional(Schema.String),
+  description: Schema.optional(Schema.String),
+  enabled: Schema.optional(Schema.Boolean),
+  expression: Schema.optional(Schema.String),
+  id: Schema.String,
+  ref: Schema.optional(Schema.String),
+});
+export type LiveRule = typeof LiveRule.Type;
+
+const Zones = Schema.Array(Schema.Struct({ id: Schema.String }));
+const Entrypoint = Schema.Struct({
+  id: Schema.String,
+  rules: Schema.optional(Schema.Array(LiveRule)),
+});
 
 export interface WafPlan {
   create: WafRule[];
@@ -82,46 +100,43 @@ const ruleBody = ({
   ref,
 });
 
-export const syncWafRules = async (options: {
+export const syncWafRules = Effect.fn("syncWafRules")(function* (options: {
   apply: boolean;
   desired?: readonly WafRule[];
-  fetcher?: typeof fetch;
-  log?: (line: string) => void;
-  token: string;
-}): Promise<WafPlan> => {
+}) {
   const desired = options.desired ?? WAF_RULES;
-  const log = options.log ?? console.log;
-  const { call } = cloudflareClient(options.token, options.fetcher ?? fetch);
+  const { call } = yield* CloudflareApi;
 
-  const zones = await call<{ id: string }[]>(
+  const zones = yield* call(
     "GET",
-    `/zones?name=${encodeURIComponent(WAF_ZONE_NAME)}`
+    `/zones?name=${encodeURIComponent(WAF_ZONE_NAME)}`,
+    { result: Zones }
   );
   const zoneId = zones.result?.[0]?.id;
   if (!zoneId) {
-    throw new Error(`Zone ${WAF_ZONE_NAME} is not visible to this token`);
+    return yield* new CloudflareCallFailed({
+      message: `Zone ${WAF_ZONE_NAME} is not visible to this token`,
+    });
   }
   const entrypointPath = `/zones/${zoneId}/rulesets/phases/${PHASE}/entrypoint`;
   // Cloudflare answers 404 for a phase entrypoint that has no rules yet.
-  const entrypoint = await call<{ id: string; rules?: LiveRule[] }>(
-    "GET",
-    entrypointPath,
-    undefined,
-    { allowMissing: true }
-  );
+  const entrypoint = yield* call("GET", entrypointPath, {
+    allowMissing: true,
+    result: Entrypoint,
+  });
   const plan = planWafChanges(entrypoint.result?.rules ?? [], desired);
 
   for (const rule of plan.create) {
-    log(`create  ${rule.ref}`);
+    yield* Console.log(`create  ${rule.ref}`);
   }
   for (const { rule } of plan.update) {
-    log(`update  ${rule.ref}`);
+    yield* Console.log(`update  ${rule.ref}`);
   }
   for (const rule of plan.remove) {
-    log(`delete  ${rule.ref}`);
+    yield* Console.log(`delete  ${rule.ref}`);
   }
   for (const rule of plan.unchanged) {
-    log(`same    ${rule.ref}`);
+    yield* Console.log(`same    ${rule.ref}`);
   }
   if (!(options.apply && hasChanges(plan))) {
     return plan;
@@ -129,37 +144,52 @@ export const syncWafRules = async (options: {
 
   const rulesetId = entrypoint.result?.id;
   if (!rulesetId) {
-    await call("PUT", entrypointPath, { rules: plan.create.map(ruleBody) });
+    yield* call("PUT", entrypointPath, {
+      body: { rules: plan.create.map(ruleBody) },
+      result: AnyResult,
+    });
     return plan;
   }
   const rulesPath = `/zones/${zoneId}/rulesets/${rulesetId}/rules`;
   for (const rule of plan.create) {
-    await call("POST", rulesPath, ruleBody(rule));
+    yield* call("POST", rulesPath, { body: ruleBody(rule), result: AnyResult });
   }
   for (const { id, rule } of plan.update) {
-    await call("PATCH", `${rulesPath}/${id}`, ruleBody(rule));
+    yield* call("PATCH", `${rulesPath}/${id}`, {
+      body: ruleBody(rule),
+      result: AnyResult,
+    });
   }
   for (const rule of plan.remove) {
-    await call("DELETE", `${rulesPath}/${rule.id}`);
+    yield* call("DELETE", `${rulesPath}/${rule.id}`, { result: AnyResult });
   }
   return plan;
-};
+});
 
-if (import.meta.main) {
-  const args = new Set(process.argv.slice(2));
+const main = Effect.fn("waf")(function* (argv: string[]) {
+  const args = new Set(argv);
   const token = process.env.CLOUDFLARE_API_TOKEN;
   if (!token) {
-    console.error(
-      "CLOUDFLARE_API_TOKEN is not set (Zone: Read and Zone WAF: Edit on teakvault.com)."
-    );
-    process.exit(2);
+    return yield* new ScriptFailure({
+      code: 2,
+      message:
+        "CLOUDFLARE_API_TOKEN is not set (Zone: Read and Zone WAF: Edit on teakvault.com).",
+    });
   }
   const apply = args.has("--apply");
-  const plan = await syncWafRules({ apply, token });
+  const plan = yield* syncWafRules({ apply }).pipe(
+    Effect.provide(CloudflareApi.layer(token)),
+    Effect.mapError((error) => new ScriptFailure({ message: error.message }))
+  );
   if (!apply && hasChanges(plan)) {
-    console.log("Dry run: re-run with --apply to make these changes.");
+    yield* Console.log("Dry run: re-run with --apply to make these changes.");
     if (args.has("--check")) {
-      process.exit(1);
+      return 1;
     }
   }
+  return 0;
+});
+
+if (import.meta.main) {
+  runScript(main(process.argv.slice(2)));
 }

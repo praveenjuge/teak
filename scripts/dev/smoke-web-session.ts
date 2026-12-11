@@ -1,5 +1,8 @@
 #!/usr/bin/env bun
 import { join } from "node:path";
+import { Console, Effect, Layer } from "effect";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import { runScript, ScriptFailure } from "../lib/runtime.ts";
 import { currentStack, type StackState } from "../lib/stack-state.ts";
 import {
   cookieHeader,
@@ -73,37 +76,41 @@ export const startsSignIn = (
   );
 };
 
-const fetchStatus = async (
-  url: string,
-  init: RequestInit = {}
-): Promise<{ location: string | null; status: number }> => {
-  const response = await fetch(url, {
-    ...init,
-    redirect: "manual",
-    signal: AbortSignal.timeout(60_000),
-  });
-  await response.body?.cancel();
-  return {
-    location: response.headers.get("location"),
-    status: response.status,
-  };
-};
+/** Where `url` answers, without following a redirect, within 60 s. */
+const fetchStatus = (url: string, headers: Record<string, string> = {}) =>
+  Effect.gen(function* () {
+    const client = yield* HttpClient.HttpClient;
+    const response = yield* client.execute(
+      HttpClientRequest.get(url, { headers })
+    );
+    return {
+      location: response.headers.location ?? null,
+      status: response.status,
+    };
+  }).pipe(
+    Effect.scoped,
+    Effect.timeout("60 seconds"),
+    Effect.provide(
+      Layer.succeed(FetchHttpClient.RequestInit, { redirect: "manual" })
+    )
+  );
 
-const authenticatedStep = async (
+const authenticatedStep = Effect.fnUntraced(function* (
   baseUrl: string,
   config: Parameters<typeof createWorkosTestSession>[0]
-): Promise<SmokeStep[]> => {
-  let session: Awaited<ReturnType<typeof createWorkosTestSession>>;
-  try {
-    session = await createWorkosTestSession(config);
-  } catch (error) {
+) {
+  const signedIn = yield* Effect.tryPromise({
+    try: () => createWorkosTestSession(config),
+    catch: describeWorkosError,
+  }).pipe(Effect.result);
+  if (signedIn._tag === "Failure") {
     return [
       {
         id: "smoke-workos-session",
         ok: false,
-        detail: `signing in as the stack's account failed: ${describeWorkosError(error)}`,
+        detail: `signing in as the stack's account failed: ${signedIn.failure}`,
       },
-    ];
+    ] satisfies SmokeStep[];
   }
   const steps: SmokeStep[] = [
     {
@@ -112,12 +119,19 @@ const authenticatedStep = async (
       detail: "the stack's account signed in with its password",
     },
   ];
-  try {
-    const authed = await fetchStatus(`${baseUrl}/`, {
-      headers: { Cookie: cookieHeader(session.cookie) },
+  const authed = yield* fetchStatus(`${baseUrl}/`, {
+    Cookie: cookieHeader(signedIn.success.cookie),
+  }).pipe(Effect.result);
+  if (authed._tag === "Failure") {
+    steps.push({
+      id: "smoke-session",
+      ok: false,
+      detail: `authenticated GET / failed: ${authed.failure._tag}`,
     });
+  } else {
+    const { location, status } = authed.success;
     steps.push(
-      authed.status === 200
+      status === 200
         ? {
             id: "smoke-session",
             ok: true,
@@ -126,25 +140,19 @@ const authenticatedStep = async (
         : {
             id: "smoke-session",
             ok: false,
-            detail: `authenticated GET / returned ${authed.status}${redirectsTo(authed.status, authed.location, baseUrl, "/sign-in") ? " (redirect to /sign-in: the session was rejected)" : ""}`,
+            detail: `authenticated GET / returned ${status}${redirectsTo(status, location, baseUrl, "/sign-in") ? " (redirect to /sign-in: the session was rejected)" : ""}`,
           }
     );
-  } catch (error) {
-    steps.push({
-      id: "smoke-session",
-      ok: false,
-      detail: `authenticated GET / failed: ${error instanceof Error ? error.name : "unknown error"}`,
-    });
   }
   return steps;
-};
+});
 
 /**
  * Checks the running dev stack's web app: an anonymous visit goes to sign-in,
  * and the stack's account, signed in through its WorkOS emulator, gets the
  * library.
  */
-export const runSmoke = async (state: StackState): Promise<SmokeReport> => {
+export const runSmoke = Effect.fn("runSmoke")(function* (state: StackState) {
   const baseUrl = state.urls.appOrigin;
   const steps: SmokeStep[] = [];
   const report = (): SmokeReport => ({
@@ -154,7 +162,7 @@ export const runSmoke = async (state: StackState): Promise<SmokeReport> => {
     steps,
   });
 
-  const anonymous = await fetchStatus(`${baseUrl}/`);
+  const anonymous = yield* fetchStatus(`${baseUrl}/`);
   // With TEAK_DEV_PUBLIC_URL, the app's own origin serves the emulator's
   // sign-in (scripts/dev/local-stack/config.ts).
   steps.push(
@@ -181,7 +189,7 @@ export const runSmoke = async (state: StackState): Promise<SmokeReport> => {
     return report();
   }
   steps.push(
-    ...(await authenticatedStep(baseUrl, {
+    ...(yield* authenticatedStep(baseUrl, {
       account: state.account,
       apiKey: EMULATOR_API_KEY,
       apiOrigin: state.urls.emulatorOrigin,
@@ -191,30 +199,29 @@ export const runSmoke = async (state: StackState): Promise<SmokeReport> => {
     }))
   );
   return report();
-};
+});
 
-const main = async (): Promise<void> => {
-  const json = process.argv.includes("--json");
+const main = Effect.fn("smokeWeb")(function* (argv: string[]) {
+  const json = argv.includes("--json");
   const { phase, state } = currentStack(ROOT);
   if (!(state && phase === "ready" && state.mode === "dev")) {
-    console.error(
-      "smoke:web: no dev stack is ready in this checkout. Start one with `bun run dev --detach`."
-    );
-    process.exitCode = 1;
-    return;
+    return yield* new ScriptFailure({
+      message:
+        "smoke:web: no dev stack is ready in this checkout. Start one with `bun run dev --detach`.",
+    });
   }
-  const report = await runSmoke(state);
+  const report = yield* runSmoke(state);
   if (json) {
-    console.log(JSON.stringify(report, null, 2));
+    yield* Console.log(JSON.stringify(report, null, 2));
   } else {
     for (const step of report.steps) {
-      console.log(`${step.ok ? "✓" : "✗"} ${step.id}: ${step.detail}`);
+      yield* Console.log(`${step.ok ? "✓" : "✗"} ${step.id}: ${step.detail}`);
     }
-    console.log(report.ok ? "smoke:web: ok" : "smoke:web: failed");
+    yield* Console.log(report.ok ? "smoke:web: ok" : "smoke:web: failed");
   }
-  process.exitCode = report.ok ? 0 : 1;
-};
+  return report.ok ? 0 : 1;
+});
 
 if (import.meta.main) {
-  await main();
+  runScript(main(process.argv.slice(2)));
 }

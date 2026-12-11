@@ -22,7 +22,14 @@
  *        bun run r2:lifecycle --apply    # make the changes
  */
 
-import { CLOUDFLARE_ACCOUNT_ID, cloudflareClient } from "./cloudflare-client";
+import { Console, Effect, Schema } from "effect";
+import { runScript, ScriptFailure } from "../lib/runtime.ts";
+import {
+  AnyResult,
+  CLOUDFLARE_ACCOUNT_ID,
+  CloudflareApi,
+  CloudflareCallFailed,
+} from "./cloudflare-client.ts";
 
 export const R2_RULE_PREFIX = "teak-";
 const DAY_SECONDS = 24 * 60 * 60;
@@ -32,18 +39,39 @@ interface AgeCondition {
   type: "Age";
 }
 
-export interface LifecycleRule {
+// A type, not an interface, so a desired rule fits where live rules go.
+// biome-ignore lint/style/useConsistentTypeDefinitions: an interface has no implicit index signature, which live rules need.
+export type LifecycleRule = {
   abortMultipartUploadsTransition?: { condition: AgeCondition };
   conditions: { prefix: string };
   deleteObjectsTransition?: { condition: AgeCondition };
   enabled: boolean;
   id: string;
   storageClassTransitions?: unknown[];
-}
-
-export type LiveLifecycleRule = Omit<LifecycleRule, "conditions"> & {
-  conditions?: { prefix?: string };
 };
+
+/**
+ * A rule as the bucket has it. Every field is kept as Cloudflare sent it,
+ * since the lifecycle API replaces all rules at once and rules this script
+ * doesn't own go back unchanged.
+ */
+const LiveLifecycleRule = Schema.StructWithRest(
+  Schema.Struct({
+    abortMultipartUploadsTransition: Schema.optional(Schema.Unknown),
+    conditions: Schema.optional(
+      Schema.StructWithRest(
+        Schema.Struct({ prefix: Schema.optional(Schema.String) }),
+        [Schema.Record(Schema.String, Schema.Unknown)]
+      )
+    ),
+    deleteObjectsTransition: Schema.optional(Schema.Unknown),
+    enabled: Schema.Boolean,
+    id: Schema.String,
+    storageClassTransitions: Schema.optional(Schema.Array(Schema.Unknown)),
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)]
+);
+export type LiveLifecycleRule = typeof LiveLifecycleRule.Type;
 
 export interface NotificationRule {
   actions: string[];
@@ -52,9 +80,14 @@ export interface NotificationRule {
   suffix: string;
 }
 
-export interface LiveNotificationRule extends Partial<NotificationRule> {
-  ruleId: string;
-}
+const LiveNotificationRule = Schema.Struct({
+  actions: Schema.optional(Schema.Array(Schema.String)),
+  description: Schema.optional(Schema.String),
+  prefix: Schema.optional(Schema.String),
+  ruleId: Schema.String,
+  suffix: Schema.optional(Schema.String),
+});
+export type LiveNotificationRule = typeof LiveNotificationRule.Type;
 
 export interface BucketConfig {
   lifecycle: LifecycleRule[];
@@ -123,8 +156,16 @@ const emptyPlan = <D, L>(): ChangePlan<D, L> => ({
 export const hasChanges = (plan: ChangePlan<unknown, unknown>): boolean =>
   plan.create.length + plan.update.length + plan.remove.length > 0;
 
-const ageOf = (transition?: { condition?: Partial<AgeCondition> }) =>
-  transition?.condition?.type === "Age" ? transition.condition.maxAge : null;
+const AgeTransition = Schema.Struct({
+  condition: Schema.Struct({
+    maxAge: Schema.Number,
+    type: Schema.Literal("Age"),
+  }),
+});
+const isAgeTransition = Schema.is(AgeTransition);
+
+const ageOf = (transition: unknown) =>
+  isAgeTransition(transition) ? transition.condition.maxAge : null;
 
 const sameLifecycleRule = (live: LiveLifecycleRule, rule: LifecycleRule) =>
   live.enabled === rule.enabled &&
@@ -163,7 +204,7 @@ export const planLifecycle = (
 export const lifecycleRulesToPut = (
   live: readonly LiveLifecycleRule[],
   desired: readonly LifecycleRule[]
-): LiveLifecycleRule[] => [
+): (LiveLifecycleRule | LifecycleRule)[] => [
   ...live.filter((rule) => !rule.id.startsWith(R2_RULE_PREFIX)),
   ...desired,
 ];
@@ -203,13 +244,20 @@ export const planNotifications = (
   return plan;
 };
 
-interface NotificationConfig {
-  queues?: Array<{
-    queueId: string;
-    queueName: string;
-    rules: LiveNotificationRule[];
-  }>;
-}
+const LifecycleConfig = Schema.Struct({
+  rules: Schema.optional(Schema.Array(LiveLifecycleRule)),
+});
+const NotificationConfig = Schema.Struct({
+  queues: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        queueName: Schema.String,
+        rules: Schema.Array(LiveNotificationRule),
+      })
+    )
+  ),
+});
+const Queues = Schema.Array(Schema.Struct({ queue_id: Schema.String }));
 
 export interface BucketPlan {
   bucket: string;
@@ -224,17 +272,14 @@ export const bucketHasChanges = (plan: BucketPlan): boolean =>
   hasChanges(plan.lifecycle) ||
   Object.values(plan.notifications).some(hasChanges);
 
-export const syncR2Buckets = async (options: {
+export const syncR2Buckets = Effect.fn("syncR2Buckets")(function* (options: {
   accountId?: string;
   apply: boolean;
   buckets?: Record<string, BucketConfig>;
-  fetcher?: typeof fetch;
-  log?: (line: string) => void;
-  token: string;
-}): Promise<BucketPlan[]> => {
+}) {
   const accountId = options.accountId ?? CLOUDFLARE_ACCOUNT_ID;
-  const log = options.log ?? console.log;
-  const { call } = cloudflareClient(options.token, options.fetcher ?? fetch);
+  const log = Console.log;
+  const { call } = yield* CloudflareApi;
   const plans: BucketPlan[] = [];
 
   for (const [bucket, config] of Object.entries(
@@ -242,17 +287,16 @@ export const syncR2Buckets = async (options: {
   )) {
     const lifecyclePath = `/accounts/${accountId}/r2/buckets/${bucket}/lifecycle`;
     const live =
-      (await call<{ rules?: LiveLifecycleRule[] }>("GET", lifecyclePath)).result
+      (yield* call("GET", lifecyclePath, { result: LifecycleConfig })).result
         ?.rules ?? [];
     const lifecycle = planLifecycle(live, config.lifecycle);
 
     const notificationPath = `/accounts/${accountId}/event_notifications/r2/${bucket}/configuration`;
     const liveNotifications =
-      (
-        await call<NotificationConfig>("GET", notificationPath, undefined, {
-          allowMissing: true,
-        })
-      ).result?.queues ?? [];
+      (yield* call("GET", notificationPath, {
+        allowMissing: true,
+        result: NotificationConfig,
+      })).result?.queues ?? [];
     const notifications: BucketPlan["notifications"] = {};
     for (const [queueName, rules] of Object.entries(config.notifications)) {
       const liveRules =
@@ -264,40 +308,40 @@ export const syncR2Buckets = async (options: {
     plans.push(plan);
 
     for (const rule of lifecycle.create) {
-      log(`${bucket}: create  lifecycle ${rule.id}`);
+      yield* log(`${bucket}: create  lifecycle ${rule.id}`);
     }
     for (const { rule } of lifecycle.update) {
-      log(`${bucket}: update  lifecycle ${rule.id}`);
+      yield* log(`${bucket}: update  lifecycle ${rule.id}`);
     }
     for (const rule of lifecycle.remove) {
-      log(`${bucket}: delete  lifecycle ${rule.id}`);
+      yield* log(`${bucket}: delete  lifecycle ${rule.id}`);
     }
     for (const rule of lifecycle.unchanged) {
-      log(`${bucket}: same    lifecycle ${rule.id}`);
+      yield* log(`${bucket}: same    lifecycle ${rule.id}`);
     }
     for (const rule of live.filter(
       (candidate) => !candidate.id.startsWith(R2_RULE_PREFIX)
     )) {
-      log(`${bucket}: keep    lifecycle ${rule.id} (not managed here)`);
+      yield* log(`${bucket}: keep    lifecycle ${rule.id} (not managed here)`);
     }
     for (const [queueName, queuePlan] of Object.entries(notifications)) {
       for (const rule of queuePlan.create) {
-        log(
+        yield* log(
           `${bucket}: create  notification ${rule.description} → ${queueName}`
         );
       }
       for (const { rule } of queuePlan.update) {
-        log(
+        yield* log(
           `${bucket}: update  notification ${rule.description} → ${queueName}`
         );
       }
       for (const rule of queuePlan.remove) {
-        log(
+        yield* log(
           `${bucket}: delete  notification ${rule.description} → ${queueName}`
         );
       }
       for (const rule of queuePlan.unchanged) {
-        log(
+        yield* log(
           `${bucket}: same    notification ${rule.description} → ${queueName}`
         );
       }
@@ -307,21 +351,25 @@ export const syncR2Buckets = async (options: {
       continue;
     }
     if (hasChanges(lifecycle)) {
-      await call("PUT", lifecyclePath, {
-        rules: lifecycleRulesToPut(live, config.lifecycle),
+      yield* call("PUT", lifecyclePath, {
+        body: { rules: lifecycleRulesToPut(live, config.lifecycle) },
+        result: AnyResult,
       });
     }
     for (const [queueName, queuePlan] of Object.entries(notifications)) {
       if (!hasChanges(queuePlan)) {
         continue;
       }
-      const queues = await call<Array<{ queue_id: string }>>(
+      const queues = yield* call(
         "GET",
-        `/accounts/${accountId}/queues?name=${encodeURIComponent(queueName)}`
+        `/accounts/${accountId}/queues?name=${encodeURIComponent(queueName)}`,
+        { result: Queues }
       );
       const queueId = queues.result?.[0]?.queue_id;
       if (!queueId) {
-        throw new Error(`Queue ${queueName} does not exist; create it first`);
+        return yield* new CloudflareCallFailed({
+          message: `Queue ${queueName} does not exist; create it first`,
+        });
       }
       const queuePath = `${notificationPath}/queues/${queueId}`;
       const stale = [
@@ -329,35 +377,50 @@ export const syncR2Buckets = async (options: {
         ...queuePlan.update.map(({ live: current }) => current),
       ].map((rule) => rule.ruleId);
       if (stale.length > 0) {
-        await call("DELETE", queuePath, { ruleIds: stale });
+        yield* call("DELETE", queuePath, {
+          body: { ruleIds: stale },
+          result: AnyResult,
+        });
       }
       const fresh = [
         ...queuePlan.create,
         ...queuePlan.update.map(({ rule }) => rule),
       ];
       if (fresh.length > 0) {
-        await call("PUT", queuePath, { rules: fresh });
+        yield* call("PUT", queuePath, {
+          body: { rules: fresh },
+          result: AnyResult,
+        });
       }
     }
   }
   return plans;
-};
+});
 
-if (import.meta.main) {
-  const args = new Set(process.argv.slice(2));
+const main = Effect.fn("r2Lifecycle")(function* (argv: string[]) {
+  const args = new Set(argv);
   const token = process.env.CLOUDFLARE_API_TOKEN;
   if (!token) {
-    console.error(
-      "CLOUDFLARE_API_TOKEN is not set (Workers R2 Storage: Edit and Queues: Read on the account)."
-    );
-    process.exit(2);
+    return yield* new ScriptFailure({
+      code: 2,
+      message:
+        "CLOUDFLARE_API_TOKEN is not set (Workers R2 Storage: Edit and Queues: Read on the account).",
+    });
   }
   const apply = args.has("--apply");
-  const plans = await syncR2Buckets({ apply, token });
+  const plans = yield* syncR2Buckets({ apply }).pipe(
+    Effect.provide(CloudflareApi.layer(token)),
+    Effect.mapError((error) => new ScriptFailure({ message: error.message }))
+  );
   if (!apply && plans.some(bucketHasChanges)) {
-    console.log("Dry run: re-run with --apply to make these changes.");
+    yield* Console.log("Dry run: re-run with --apply to make these changes.");
     if (args.has("--check")) {
-      process.exit(1);
+      return 1;
     }
   }
+  return 0;
+});
+
+if (import.meta.main) {
+  runScript(main(process.argv.slice(2)));
 }

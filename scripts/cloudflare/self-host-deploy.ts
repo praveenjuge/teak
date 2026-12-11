@@ -7,8 +7,10 @@
 // example `-- --dry-run --outdir /tmp/out`), except `--with-secrets`, which
 // uploads self-host/.env.secrets with the deploy.
 
-import { copyFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { Console, Effect, FileSystem } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { runScript, ScriptFailure } from "../lib/runtime.ts";
 
 const WORKER_DIR = join(import.meta.dir, "../../apps/core-worker");
 export const SELF_HOST_DIR = join(WORKER_DIR, "self-host");
@@ -182,36 +184,37 @@ export const selfHostDeployArgs = (
   ...(options.passthrough ?? []),
 ];
 
-if (import.meta.main) {
-  if (!existsSync(VARS_FILE)) {
-    console.error(
+const failWith = (message: string) => new ScriptFailure({ message });
+
+const main = Effect.fn("selfHostDeploy")(function* (argv: string[]) {
+  const fs = yield* FileSystem.FileSystem;
+  if (!(yield* fs.exists(VARS_FILE))) {
+    return yield* failWith(
       "Missing apps/core-worker/self-host/.env. Copy self-host/example.env to self-host/.env and fill it in."
     );
-    process.exit(1);
   }
-  let plan: SelfHostDeployPlan;
-  try {
-    plan = planSelfHostDeploy(parseEnvFile(readFileSync(VARS_FILE, "utf8")));
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exit(1);
-  }
-  const passthrough = process.argv.slice(2).filter((arg) => arg !== "--");
+  const vars = yield* fs.readFileString(VARS_FILE);
+  const plan = yield* Effect.try({
+    try: () => planSelfHostDeploy(parseEnvFile(vars)),
+    catch: (error) =>
+      failWith(error instanceof Error ? error.message : String(error)),
+  });
+  const passthrough = argv.filter((arg) => arg !== "--");
   // Every upload overwrites the Worker's values, so the file goes up only
   // when asked: a secret rotated later with `wrangler secret put` stays put.
   const withSecrets = passthrough.includes(WITH_SECRETS_FLAG);
-  if (withSecrets && !existsSync(SECRETS_FILE)) {
-    console.error(
+  const hasSecretsFile = yield* fs.exists(SECRETS_FILE);
+  if (withSecrets && !hasSecretsFile) {
+    return yield* failWith(
       `${WITH_SECRETS_FLAG} needs apps/core-worker/self-host/.env.secrets.`
     );
-    process.exit(1);
   }
-  if (!withSecrets && existsSync(SECRETS_FILE)) {
-    console.log(
+  if (!withSecrets && hasSecretsFile) {
+    yield* Console.log(
       `Not uploading self-host/.env.secrets; pass ${WITH_SECRETS_FLAG} to upload it.`
     );
   }
-  copyFileSync(
+  yield* fs.copyFile(
     join(WORKER_DIR, SELF_HOST_CONFIG),
     join(WORKER_DIR, SELF_HOST_DEPLOY_CONFIG)
   );
@@ -219,10 +222,18 @@ if (import.meta.main) {
     passthrough: passthrough.filter((arg) => arg !== WITH_SECRETS_FLAG),
     secretsFile: withSecrets ? "self-host/.env.secrets" : undefined,
   });
-  console.log(`wrangler ${args.join(" ")}`);
-  const child = Bun.spawn(["bunx", "wrangler", ...args], {
-    cwd: WORKER_DIR,
-    stdio: ["inherit", "inherit", "inherit"],
-  });
-  process.exit(await child.exited);
+  yield* Console.log(`wrangler ${args.join(" ")}`);
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  return yield* spawner.exitCode(
+    ChildProcess.make("bunx", ["wrangler", ...args], {
+      cwd: WORKER_DIR,
+      stdin: "inherit",
+      stdout: "inherit",
+      stderr: "inherit",
+    })
+  );
+});
+
+if (import.meta.main) {
+  runScript(main(process.argv.slice(2)));
 }

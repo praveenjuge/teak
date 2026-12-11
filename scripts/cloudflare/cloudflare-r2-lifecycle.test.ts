@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it, test } from "@teak/effect-test";
+import { Effect } from "effect";
 import {
   type BucketConfig,
   type LifecycleRule,
@@ -9,7 +10,8 @@ import {
   R2_BUCKETS,
   R2_RULE_PREFIX,
   syncR2Buckets,
-} from "./cloudflare-r2-lifecycle";
+} from "./cloudflare-r2-lifecycle.ts";
+import { fakeCloudflare } from "./fakeCloudflare.ts";
 
 const DAY = 86_400;
 
@@ -137,90 +139,87 @@ describe("sync", () => {
     lifecycle: LifecycleRule[];
     notifications: unknown;
   }) => {
-    const writes: Array<{ body: unknown; method: string; path: string }> = [];
-    const fetcher = ((input: RequestInfo | URL, init?: RequestInit) => {
-      const path = String(input).replace(
-        "https://api.cloudflare.com/client/v4",
-        ""
-      );
-      const method = init?.method ?? "GET";
-      const ok = (result: unknown) =>
-        Promise.resolve(Response.json({ result, success: true }));
+    const api = fakeCloudflare(({ method, path }) => {
       if (method !== "GET") {
-        writes.push({ body: JSON.parse(String(init?.body)), method, path });
-        return ok(null);
+        return null;
       }
       if (path.endsWith("/lifecycle")) {
-        return ok({ rules: live.lifecycle });
+        return { rules: live.lifecycle };
       }
       if (path.includes("/queues?name=")) {
-        return ok([{ queue_id: "queue-id-a" }]);
+        return [{ queue_id: "queue-id-a" }];
       }
-      return ok(live.notifications);
-    }) as typeof fetch;
-    return { fetcher, writes };
+      return live.notifications;
+    });
+    return {
+      layer: api.layer,
+      writes: () => api.calls.filter((call) => call.method !== "GET"),
+    };
   };
 
-  test("a dry run writes nothing", async () => {
-    const api = fakeApi({ lifecycle: [], notifications: { queues: [] } });
-    const [plan] = await syncR2Buckets({
-      accountId: "acct",
-      apply: false,
-      buckets: bucket,
-      fetcher: api.fetcher,
-      log: () => undefined,
-      token: "t",
-    });
-    expect(plan?.lifecycle.create).toHaveLength(1);
-    expect(api.writes).toEqual([]);
-  });
+  it.effect("a dry run writes nothing", () =>
+    Effect.gen(function* () {
+      const api = fakeApi({ lifecycle: [], notifications: { queues: [] } });
+      const [plan] = yield* syncR2Buckets({
+        accountId: "acct",
+        apply: false,
+        buckets: bucket,
+      }).pipe(Effect.provide(api.layer));
+      expect(plan?.lifecycle.create).toHaveLength(1);
+      expect(api.writes()).toEqual([]);
+    })
+  );
 
-  test("apply puts the merged lifecycle and replaces drifted notifications", async () => {
-    const api = fakeApi({
-      lifecycle: [
-        { ...expireRule("exports", "exports/", 8), id: "mine-by-hand" },
-      ],
-      notifications: {
-        queues: [
-          {
-            queueId: "queue-id-a",
-            queueName: "queue-a",
-            rules: [
-              { ...notification("writes", "everything/"), ruleId: "old-rule" },
+  it.effect(
+    "apply puts the merged lifecycle and replaces drifted notifications",
+    () =>
+      Effect.gen(function* () {
+        const api = fakeApi({
+          lifecycle: [
+            { ...expireRule("exports", "exports/", 8), id: "mine-by-hand" },
+          ],
+          notifications: {
+            queues: [
+              {
+                queueId: "queue-id-a",
+                queueName: "queue-a",
+                rules: [
+                  {
+                    ...notification("writes", "everything/"),
+                    ruleId: "old-rule",
+                  },
+                ],
+              },
             ],
           },
-        ],
-      },
-    });
-    await syncR2Buckets({
-      accountId: "acct",
-      apply: true,
-      buckets: bucket,
-      fetcher: api.fetcher,
-      log: () => undefined,
-      token: "t",
-    });
-    expect(api.writes).toEqual([
-      {
-        body: {
-          rules: [
-            { ...expireRule("exports", "exports/", 8), id: "mine-by-hand" },
-            expireRule("exports", "exports/", 8),
-          ],
-        },
-        method: "PUT",
-        path: "/accounts/acct/r2/buckets/bucket-a/lifecycle",
-      },
-      {
-        body: { ruleIds: ["old-rule"] },
-        method: "DELETE",
-        path: "/accounts/acct/event_notifications/r2/bucket-a/configuration/queues/queue-id-a",
-      },
-      {
-        body: { rules: [notification("writes", "users/")] },
-        method: "PUT",
-        path: "/accounts/acct/event_notifications/r2/bucket-a/configuration/queues/queue-id-a",
-      },
-    ]);
-  });
+        });
+        yield* syncR2Buckets({
+          accountId: "acct",
+          apply: true,
+          buckets: bucket,
+        }).pipe(Effect.provide(api.layer));
+        expect(api.writes()).toEqual([
+          {
+            body: {
+              rules: [
+                { ...expireRule("exports", "exports/", 8), id: "mine-by-hand" },
+                expireRule("exports", "exports/", 8),
+              ],
+            },
+            method: "PUT",
+            path: "/accounts/acct/r2/buckets/bucket-a/lifecycle",
+          },
+          {
+            body: { ruleIds: ["old-rule"] },
+            method: "DELETE",
+            path: "/accounts/acct/event_notifications/r2/bucket-a/configuration/queues/queue-id-a",
+          },
+          {
+            body: { rules: [notification("writes", "users/")] },
+            method: "PUT",
+            path: "/accounts/acct/event_notifications/r2/bucket-a/configuration/queues/queue-id-a",
+          },
+        ]);
+      })
+  );
 });
