@@ -12,7 +12,9 @@ import {
   FileSystem,
   Layer,
   Option,
+  Stream,
 } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { runCommand } from "../dev/proc.ts";
 import { ScriptFailure } from "../lib/runtime.ts";
 
@@ -24,6 +26,8 @@ export class Actions extends Context.Service<
     readonly output: (values: Record<string, string>) => Effect.Effect<void>;
     /** Appends Markdown to the job summary. */
     readonly summary: (markdown: string) => Effect.Effect<void>;
+    /** Sets environment variables for the job's later steps ($GITHUB_ENV). */
+    readonly exportEnv: (values: Record<string, string>) => Effect.Effect<void>;
   }
 >()("@teak/scripts/ci/Actions") {
   /** $GITHUB_OUTPUT and $GITHUB_STEP_SUMMARY, or the console without them. */
@@ -35,6 +39,9 @@ export class Actions extends Context.Service<
         Effect.map(Option.fromNullishOr)
       );
       const summaryFile = yield* optionalEnv("GITHUB_STEP_SUMMARY").pipe(
+        Effect.map(Option.fromNullishOr)
+      );
+      const envFile = yield* optionalEnv("GITHUB_ENV").pipe(
         Effect.map(Option.fromNullishOr)
       );
       const append = (
@@ -58,16 +65,29 @@ export class Actions extends Context.Service<
           ),
         summary: (markdown) =>
           append(summaryFile, `${markdown.trimEnd()}\n`, "[summary] "),
+        exportEnv: (values) =>
+          append(
+            envFile,
+            Object.entries(values)
+              .map(([name, value]) => outputLine(name, value))
+              .join(""),
+            "[env] "
+          ),
       };
     })
   );
 
   /** Collects outputs and summary lines in memory, for tests. */
   static readonly memory = (into: {
+    env?: Record<string, string>;
     outputs: Record<string, string>;
     summary: string[];
   }) =>
     Layer.succeed(Actions, {
+      exportEnv: (values) =>
+        Effect.sync(() => {
+          into.env = { ...into.env, ...values };
+        }),
       output: (values) =>
         Effect.sync(() => {
           Object.assign(into.outputs, values);
@@ -156,6 +176,56 @@ export const exec = Effect.fn("ci.exec")(function* (
   }
   return result.stdout;
 });
+
+/**
+ * Runs a long command with its output streaming to the job log as it comes,
+ * and answers all of it; a nonzero exit fails as a ScriptFailure.
+ */
+export const execStreaming = Effect.fn("ci.execStreaming")(
+  function* (
+    command: readonly string[],
+    options?: {
+      readonly cwd?: string;
+      readonly env?: Record<string, string | undefined>;
+    }
+  ) {
+    const [file = "", ...args] = command;
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const handle = yield* spawner.spawn(
+      ChildProcess.make(file, args, {
+        cwd: options?.cwd,
+        env: options?.env,
+        extendEnv: true,
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "pipe",
+      })
+    );
+    const lines: string[] = [];
+    yield* Stream.merge(handle.stdout, handle.stderr).pipe(
+      Stream.decodeText(),
+      Stream.splitLines,
+      Stream.runForEach((line) =>
+        Effect.sync(() => lines.push(line)).pipe(
+          Effect.andThen(Console.log(line))
+        )
+      )
+    );
+    const exitCode = yield* handle.exitCode;
+    if (exitCode !== 0) {
+      return yield* new ScriptFailure({
+        message: `${command.slice(0, 3).join(" ")} failed (exit ${exitCode}).`,
+      });
+    }
+    return lines.join("\n");
+  },
+  Effect.scoped,
+  Effect.mapError((error) =>
+    error instanceof ScriptFailure
+      ? error
+      : new ScriptFailure({ message: `Command failed: ${error.message}` })
+  )
+);
 
 /** Like `exec`, but answers whether it exited 0 instead of failing. */
 export const succeeds = (
