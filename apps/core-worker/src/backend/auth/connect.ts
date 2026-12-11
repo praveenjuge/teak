@@ -6,13 +6,12 @@ import {
   type WorkosResources,
   workosResourcesFor,
 } from "@teak/shared/workosResources";
-import { and, eq, lt } from "drizzle-orm";
 import { Effect } from "effect";
 import type { GlobalDatabaseFailed } from "../../services";
-import { onGlobal } from "../../services/globalDatabase";
+import { asGlobalFailure } from "../../services/globalDatabase";
 import { users, workosConsents } from "../global/schema";
 import type { GlobalDb } from "../reads/context";
-import { documentsFrom } from "../reads/documents";
+import { documentsOfRows } from "../reads/documents";
 import { checkSessionOwner } from "../reads/session";
 import { newDocumentId } from "../writes/store";
 import {
@@ -75,15 +74,11 @@ export const connectOwner = Effect.fnUntraced(function* (
   db: GlobalDb,
   workosUserId: string
 ) {
-  const rows = documentsFrom<Doc<"users">>(
+  const { sql } = db;
+  const rows = documentsOfRows<Doc<"users">>(
     users,
-    yield* onGlobal(db, (global) =>
-      global
-        .select()
-        .from(users)
-        .where(eq(users.workosUserId, workosUserId))
-        .limit(2)
-        .values()
+    yield* asGlobalFailure(
+      sql`SELECT * FROM users WHERE workos_user_id = ${workosUserId} LIMIT 2`
     )
   );
   const [row] = rows;
@@ -123,15 +118,11 @@ export const consentAuthorization = Effect.fn("auth.consentAuthorization")(
     if (owner.status !== "ok") {
       return owner;
     }
-    const matches = documentsFrom<ConsentDoc>(
+    const { sql } = db;
+    const matches = documentsOfRows<ConsentDoc>(
       workosConsents,
-      yield* onGlobal(db, (global) =>
-        global
-          .select()
-          .from(workosConsents)
-          .where(eq(workosConsents.consentId, principal.consentId))
-          .limit(2)
-          .values()
+      yield* asGlobalFailure(
+        sql`SELECT * FROM workos_consents WHERE consent_id = ${principal.consentId} LIMIT 2`
       )
     );
     if (matches.length > 1) {
@@ -150,30 +141,22 @@ export const consentAuthorization = Effect.fn("auth.consentAuthorization")(
       return { status: "denied", reason: "consent_binding_conflict" };
     }
     if (!existing) {
-      yield* onGlobal(db, (global) =>
-        global.insert(workosConsents).values({
+      yield* asGlobalFailure(
+        sql`INSERT INTO workos_consents ${sql.insert({
           id: newDocumentId(),
-          creationTime: now,
-          consentId: principal.consentId,
-          userId: owner.teakUserId,
-          workosUserId: principal.workosUserId,
-          clientId: principal.clientId,
-          firstSeenAt: now,
-          lastSeenAt: now,
-        })
+          creation_time: now,
+          consent_id: principal.consentId,
+          user_id: owner.teakUserId,
+          workos_user_id: principal.workosUserId,
+          client_id: principal.clientId,
+          first_seen_at: now,
+          last_seen_at: now,
+        })}`
       );
     } else if (now - existing.lastSeenAt >= LAST_SEEN_INTERVAL_MS) {
       // `touchConsent`: a parallel request may have moved it on already.
-      yield* onGlobal(db, (global) =>
-        global
-          .update(workosConsents)
-          .set({ lastSeenAt: now })
-          .where(
-            and(
-              eq(workosConsents.id, existing._id),
-              lt(workosConsents.lastSeenAt, now)
-            )
-          )
+      yield* asGlobalFailure(
+        sql`UPDATE workos_consents SET last_seen_at = ${now} WHERE id = ${existing._id} AND last_seen_at < ${now}`
       );
     }
     return owner;

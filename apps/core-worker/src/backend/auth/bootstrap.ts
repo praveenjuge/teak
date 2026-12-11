@@ -2,18 +2,18 @@ import {
   SIGNUP_PLATFORMS,
   signupMethodFromWorkos,
 } from "@teak/shared/analytics";
+import type { Doc } from "@teak/shared/model";
 import {
   isStorableEmail,
   normalizeIdentityEmail,
   WORKOS_USER_ID,
   workosDisplayName,
 } from "@teak/shared/workosIds";
-import { desc, eq } from "drizzle-orm";
 import { Data, Effect, Schema } from "effect";
 import type { JWTPayload } from "jose";
 import { type GlobalDatabaseFailed, globalDb, Vaults } from "../../services";
 import { readSetting, settings } from "../../services/config";
-import { onGlobal } from "../../services/globalDatabase";
+import { asGlobalFailure } from "../../services/globalDatabase";
 import type { Env } from "../env";
 import { users } from "../global/schema";
 import {
@@ -24,6 +24,7 @@ import {
   type ReadResponse,
 } from "../reads/appApi";
 import type { GlobalDb } from "../reads/context";
+import { documentsOfRows } from "../reads/documents";
 import { resolveSessionOwner } from "../reads/session";
 import { newDocumentId } from "../writes/store";
 
@@ -76,20 +77,25 @@ const emailHeldByLiveOwner = Effect.fnUntraced(function* (
   db: GlobalDb,
   email: string
 ) {
-  const holders = yield* onGlobal(db, (global) =>
-    global
-      .select()
-      .from(users)
-      .where(eq(users.email, email))
-      .orderBy(desc(users.creationTime))
-      .limit(EMAIL_HOLDER_ROWS)
+  const { sql } = db;
+  const holders = yield* asGlobalFailure(
+    sql<{
+      deletedAt: number | null;
+      workosDeletedAt: number | null;
+    }>`SELECT deleted_at AS "deletedAt", workos_deleted_at AS "workosDeletedAt" FROM users WHERE email = ${email} ORDER BY creation_time DESC LIMIT ${EMAIL_HOLDER_ROWS}`
   );
   return holders.some(
     (holder) => holder.deletedAt === null && holder.workosDeletedAt === null
   );
 });
 
-type UserRow = typeof users.$inferSelect;
+type UserRow = Doc<"users">;
+
+/** The users row of a WorkOS user, or none. */
+const userOf = (db: GlobalDb, workosUserId: string) =>
+  asGlobalFailure(
+    db.sql`SELECT * FROM users WHERE workos_user_id = ${workosUserId} LIMIT 1`
+  ).pipe(Effect.map((rows) => documentsOfRows<UserRow>(users, rows)[0]));
 
 /** `syncOwnerFromClaims`: the signed claims are the newest profile. */
 const syncOwner = Effect.fnUntraced(function* (
@@ -99,17 +105,21 @@ const syncOwner = Effect.fnUntraced(function* (
   name: string | undefined
 ) {
   if (
-    owner.deletedAt !== null ||
-    owner.workosDeletedAt !== null ||
-    owner.deletionStartedAt !== null
+    owner.deletedAt !== undefined ||
+    owner.workosDeletedAt !== undefined ||
+    owner.deletionStartedAt !== undefined
   ) {
     return;
   }
-  const patch: Partial<Pick<UserRow, "email" | "emailVerified" | "name">> = {};
+  const patch: {
+    email?: string;
+    email_verified?: number;
+    name?: string | null;
+  } = {};
   if (!owner.emailVerified) {
-    patch.emailVerified = true;
+    patch.email_verified = 1;
   }
-  if ((owner.name ?? undefined) !== name) {
+  if (owner.name !== name) {
     patch.name = name ?? null;
   }
   if (
@@ -120,8 +130,8 @@ const syncOwner = Effect.fnUntraced(function* (
     patch.email = email;
   }
   if (Object.keys(patch).length) {
-    yield* onGlobal(db, (global) =>
-      global.update(users).set(patch).where(eq(users.id, owner.id))
+    yield* asGlobalFailure(
+      db.sql`UPDATE users SET ${db.sql.update(patch)} WHERE id = ${owner._id}`
     );
   }
 });
@@ -154,14 +164,8 @@ const linkWorkosUser = Effect.fn("bootstrap.linkWorkosUser")(function* (
       message: "Invalid WorkOS linking input",
     });
   }
-  const [linked] = yield* onGlobal(db, (global) =>
-    global
-      .select()
-      .from(users)
-      .where(eq(users.workosUserId, args.workosUserId))
-      .limit(1)
-  );
-  if (linked && linked.workosDeletedAt !== null) {
+  const linked = yield* userOf(db, args.workosUserId);
+  if (linked && linked.workosDeletedAt !== undefined) {
     return { status: "quarantined", reason: "workos_deleted_user" };
   }
   if (linked) {
@@ -178,29 +182,25 @@ const linkWorkosUser = Effect.fn("bootstrap.linkWorkosUser")(function* (
   }
   const id = newDocumentId();
   const teakUserId = `teak_${id}`;
-  const [collision] = yield* onGlobal(db, (global) =>
-    global
-      .select({ id: users.id })
-      .from(users)
-      .where(eq(users.teakUserId, teakUserId))
-      .limit(1)
+  const [collision] = yield* asGlobalFailure(
+    db.sql`SELECT id FROM users WHERE teak_user_id = ${teakUserId} LIMIT 1`
   );
   if (collision) {
     return yield* new WorkosLinkRefused({
       message: "Permanent Teak owner collision",
     });
   }
-  yield* onGlobal(db, (global) =>
-    global.insert(users).values({
+  yield* asGlobalFailure(
+    db.sql`INSERT INTO users ${db.sql.insert({
       id,
-      creationTime: args.now,
-      teakUserId,
-      identityOrigin: "workos",
+      creation_time: args.now,
+      teak_user_id: teakUserId,
+      identity_origin: "workos",
       email,
-      emailVerified: true,
-      workosUserId: args.workosUserId,
-      ...(args.name ? { name: args.name } : {}),
-    })
+      email_verified: 1,
+      workos_user_id: args.workosUserId,
+      name: args.name || null,
+    })}`
   );
   return { status: "linked", created: true, teakUserId };
 });
