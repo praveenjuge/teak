@@ -14,21 +14,33 @@ const createCardRows = () =>
     root: docsRoot,
   });
 
-describe("API guide create-card table", () => {
-  test("describes every field it lists", async () => {
-    const undescribed = (await createCardRows())
-      .filter((row) => !row.description)
-      .map((row) => row.name);
-    expect(undescribed).toEqual([]);
-  });
+// Extracting the table runs the TypeScript compiler, which can take longer
+// than bun's default 5 s on a cold CI runner.
+const EXTRACT_TIMEOUT_MS = 30_000;
 
-  test("names every card type in the cardType description", async () => {
-    const cardType = (await createCardRows()).find(
-      (row) => row.name === "cardType"
-    );
-    for (const type of CARD_TYPES) {
-      expect(cardType?.description).toContain(`\`${type}\``);
-    }
-    expect(cardType?.default).toBe("inferred");
-  });
+describe("API guide create-card table", () => {
+  test(
+    "describes every field it lists",
+    async () => {
+      const undescribed = (await createCardRows())
+        .filter((row) => !row.description)
+        .map((row) => row.name);
+      expect(undescribed).toEqual([]);
+    },
+    EXTRACT_TIMEOUT_MS
+  );
+
+  test(
+    "names every card type in the cardType description",
+    async () => {
+      const cardType = (await createCardRows()).find(
+        (row) => row.name === "cardType"
+      );
+      for (const type of CARD_TYPES) {
+        expect(cardType?.description).toContain(`\`${type}\``);
+      }
+      expect(cardType?.default).toBe("inferred");
+    },
+    EXTRACT_TIMEOUT_MS
+  );
 });
