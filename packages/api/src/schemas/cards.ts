@@ -598,19 +598,47 @@ export const CreateUploadResponse = Schema.Struct({
   uploadUrl: Url,
 }).annotate({ identifier: "CreateUploadResponse" });
 
+const BULK_NEEDS = "Body must include a valid `operation` and `items`";
+
+/**
+ * A bulk item: an object, as clients see it and the docs say, but decoded
+ * as anything, since the vault answers any other value with that item's
+ * own error, not the request's.
+ */
+const bulkItem = Schema.Any.check(
+  Schema.makeFilter(() => undefined, {
+    toJsonSchema: () => ({ type: "object" }),
+  })
+) as unknown as ReturnType<typeof anyObject>;
+
 export const BulkCardsRequest = Schema.Struct({
-  items: Schema.Array(anyObject())
-    .check(Schema.isMaxLength(PUBLIC_API_MAX_BULK_ITEMS))
+  items: Schema.Array(bulkItem)
     .annotate({
+      refusal: BULK_NEEDS,
       description: `Up to ${PUBLIC_API_MAX_BULK_ITEMS} items. \`create\` items take content, url, notes, tags, cardType, pageSnapshotKey, sourceUrl and sourceTitle; \`update\` items take cardId plus content, url, notes or tags; \`favorite\` items take cardId and isFavorited. \`delete\`, \`restore\`, \`archive\` and \`unarchive\` items take cardId. \`addTags\` and \`removeTags\` items take cardId and tags (up to 20, each at most ${MAX_TAG_NAME_LENGTH} characters); tags are matched ignoring case, and removeTags also clears tags Teak added. \`addToFolder\` and \`removeFromFolder\` items take cardId and folderId, a manual folder's ID; \`moveToFolder\` items take cardId, folderId and an optional fromFolderId, and leave the card in that folder and out of fromFolderId, or out of every other folder when fromFolderId is left out. Repeating an operation on a card already in that state succeeds without changing it.`,
-    }),
-  operation: Schema.Literals(BULK_CARD_OPERATIONS),
+    })
+    .check(
+      Schema.isMinLength(1, {
+        message: "`items` must include at least one item",
+      }),
+      Schema.isMaxLength(PUBLIC_API_MAX_BULK_ITEMS, {
+        message: `\`items\` must not exceed ${PUBLIC_API_MAX_BULK_ITEMS} entries per request`,
+      })
+    ),
+  operation: Schema.Literals(BULK_CARD_OPERATIONS).annotate({
+    refusal: BULK_NEEDS,
+    bodyReading: { trim: true },
+  }),
 })
   .annotate({
     description:
       "Bulk operations do not accept `permanent`; permanently delete cards in Trash one at a time with DELETE /v1/cards/{cardId}?permanent=true.",
   })
-  .annotate({ identifier: "BulkCardsRequest" });
+  .annotate({
+    identifier: "BulkCardsRequest",
+    refusal: "Body must include `operation` and `items`",
+    bodyReading: { excess: "ignore" },
+  });
 
 export const BulkCardsResponse = Schema.Struct({
   operation: Schema.Literals(BULK_CARD_OPERATIONS),

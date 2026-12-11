@@ -1,4 +1,5 @@
 import { parsePublicApiBody } from "@teak/api/bodies";
+import { BulkCardsRequest } from "@teak/api/schemas/cards";
 import {
   explainInvalidCardSource,
   normalizeCardSource,
@@ -10,12 +11,7 @@ import {
 } from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import { PAGE_SNAPSHOT_ROLE } from "@teak/shared/pageArchive";
-import {
-  BULK_CARD_OPERATIONS,
-  type BulkCardOperation,
-  type PublicApiOperationId,
-} from "@teak/shared/publicApiContract";
-import { PUBLIC_API_MAX_BULK_ITEMS } from "@teak/shared/publicApiLimits";
+import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { isCardHidden } from "@teak/shared/tags";
 import { cardAppUrl } from "@teak/shared/webRoutes";
 import { eq } from "drizzle-orm";
@@ -25,6 +21,7 @@ import { accountStorageObjects } from "../../global/schema";
 import { documentId } from "../../reads/appApi";
 import { appBaseUrl } from "../../reads/appUrl";
 import type { ReadContext } from "../../reads/context";
+import { decodeInput } from "../../reads/v1/appBacked";
 import { type V1Answer, V1Error } from "../../reads/v1/envelope";
 import { createUploadedCardForV1 } from "../../uploads/cards";
 import { cards } from "../../vault/schema";
@@ -294,30 +291,10 @@ const createCard: V1Write = async (call) => {
   );
 };
 
-const isBulkCardOperation = (value: string): value is BulkCardOperation =>
-  (BULK_CARD_OPERATIONS as readonly string[]).includes(value);
-
 /** POST /v1/cards/bulk. */
 const bulkCards: V1Write = async (call) => {
-  const payload = call.body;
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    throw invalid("Body must include `operation` and `items`");
-  }
-  const source = payload as Record<string, unknown>;
-  const operation =
-    typeof source.operation === "string" ? source.operation.trim() : "";
-  const items = Array.isArray(source.items) ? source.items : null;
-  if (!(operation && items && isBulkCardOperation(operation))) {
-    throw invalid("Body must include a valid `operation` and `items`");
-  }
-  if (items.length === 0) {
-    throw invalid("`items` must include at least one item");
-  }
-  if (items.length > PUBLIC_API_MAX_BULK_ITEMS) {
-    throw invalid(
-      `\`items\` must not exceed ${PUBLIC_API_MAX_BULK_ITEMS} entries per request`
-    );
-  }
+  const { items, operation } = decodeInput(BulkCardsRequest, call.body);
+  const source = call.body as Record<string, unknown>;
   const hasPermanentFlag =
     "permanent" in source ||
     items.some(
@@ -357,7 +334,7 @@ const bulkCards: V1Write = async (call) => {
         executeBulkCards(ctx, {
           acceptedSnapshots: accepted,
           cardSource: call.cardSource,
-          items,
+          items: [...items],
           operation,
         })
       );

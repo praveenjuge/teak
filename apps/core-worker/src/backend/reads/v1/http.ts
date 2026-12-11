@@ -152,6 +152,7 @@ const V1AuthLive = Layer.succeed(V1Auth, {
  */
 export const CONTRACT_DECODES: ReadonlySet<PublicApiOperationId> = new Set([
   "addCardsToFolder",
+  "bulkCards",
   "createApiKey",
   "createCheckout",
   "createFolder",

@@ -58,19 +58,24 @@ export const explainFirstIssue = (issue: SchemaIssue.Issue): string => {
  * How the vault reads a JSON body before judging it, as its schema's
  * `bodyReading` annotation says: on the body, `excess: "ignore"` drops keys
  * it doesn't declare (otherwise they are refused); on a field, `null:
- * "absent"` reads a `null` as the field left out.
+ * "absent"` reads a `null` as the field left out, and `trim` trims text.
  */
 export interface BodyReading {
   readonly excess?: "ignore";
   readonly null?: "absent";
+  readonly trim?: boolean;
 }
 
 const readingOf = (ast: SchemaAST.AST): BodyReading =>
   SchemaAST.resolveAt<BodyReading>("bodyReading")(ast) ?? {};
 
-const messageOf = (ast: SchemaAST.AST): string | undefined => {
-  const message = SchemaAST.resolveAt<unknown>("message")(ast);
-  return typeof message === "string" ? message : undefined;
+/** A schema's `refusal`: the one sentence the vault refuses it with. */
+const refusalOf = (ast: SchemaAST.AST): string | undefined => {
+  // Annotated after the schema's checks it sits on the last one; before
+  // them, on the schema itself.
+  const refusal =
+    SchemaAST.resolveAt<unknown>("refusal")(ast) ?? ast.annotations?.refusal;
+  return typeof refusal === "string" ? refusal : undefined;
 };
 
 const fieldsOf = (ast: SchemaAST.AST): Record<string, SchemaAST.AST> => {
@@ -92,37 +97,48 @@ const readBody = (ast: SchemaAST.AST, value: unknown): unknown => {
   }
   const fields = fieldsOf(ast);
   const ignoreExcess = readingOf(ast).excess === "ignore";
-  return Object.fromEntries(
-    Object.entries(value).filter(([key, field]) => {
-      if (field === undefined) {
-        return false;
-      }
-      const schema = fields[key];
-      if (!schema) {
-        return !ignoreExcess;
-      }
-      return !(field === null && readingOf(schema).null === "absent");
-    })
-  );
+  const read: [string, unknown][] = [];
+  for (const [key, field] of Object.entries(value)) {
+    const schema = fields[key];
+    if (field === undefined || (!schema && ignoreExcess)) {
+      continue;
+    }
+    const reading = schema ? readingOf(schema) : {};
+    if (field === null && reading.null === "absent") {
+      continue;
+    }
+    read.push([
+      key,
+      reading.trim && typeof field === "string" ? field.trim() : field,
+    ]);
+  }
+  return Object.fromEntries(read);
 };
 
-/** A filter that names its own problem: its message is the answer. */
+/**
+ * A filter that names its own problem, by the message its predicate
+ * returns or the one it is annotated with: that message is the answer.
+ */
 const ownMessage = (leaf: SchemaIssue.Issue): string | undefined => {
   const inner = leaf._tag === "Pointer" ? leaf.issue : leaf;
   if (inner._tag !== "Filter") {
     return;
   }
   const failure = inner.issue;
-  return failure._tag === "InvalidValue" &&
+  if (
+    failure._tag === "InvalidValue" &&
     typeof failure.annotations?.message === "string"
-    ? failure.annotations.message
-    : undefined;
+  ) {
+    return failure.annotations.message;
+  }
+  const annotated = inner.filter.annotations?.message;
+  return typeof annotated === "string" ? annotated : undefined;
 };
 
 /**
  * The first problem in the vault's words: a filter's own message, else the
- * `message` of the field it is under (or of the body, for the body as a
- * whole), else `` `path`: message ``.
+ * `refusal` annotation of the field it is under (or of the body, for the
+ * body as a whole), else `` `path`: message ``.
  */
 const explainBodyIssue = (
   ast: SchemaAST.AST,
@@ -139,8 +155,8 @@ const explainBodyIssue = (
   const path = first._tag === "Pointer" ? first.path : [];
   const field =
     path.length > 0 ? fieldsOf(ast)[String(path[0])] : (ast as SchemaAST.AST);
-  const message = field ? messageOf(field) : undefined;
-  return message ?? explainFirstIssue(issue);
+  const refusal = field ? refusalOf(field) : undefined;
+  return refusal ?? explainFirstIssue(issue);
 };
 
 /**

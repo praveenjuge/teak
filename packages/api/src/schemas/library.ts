@@ -143,7 +143,7 @@ const optionalText = (
   const text = Schema.String.annotate({ description });
   return Schema.optionalKey(
     (check ? text.check(check) : text).annotate({
-      message: `\`${name}\` must be a string`,
+      refusal: `\`${name}\` must be a string`,
       bodyReading: { null: "absent" },
     })
   );
@@ -153,7 +153,7 @@ const offset = (description: string) =>
   Schema.optionalKey(
     Schema.Finite.check(Schema.isInt()).annotate({
       description,
-      message: SPAN_TOGETHER,
+      refusal: SPAN_TOGETHER,
     })
   );
 
@@ -172,7 +172,7 @@ export const HighlightCreateRequest = Schema.Struct({
       )
     )
     .annotate({
-      message: "`quote` must be the text to highlight",
+      refusal: "`quote` must be the text to highlight",
     }),
   note: optionalText(
     "note",
@@ -208,7 +208,7 @@ export const HighlightCreateRequest = Schema.Struct({
   )
   .annotate({
     identifier: "HighlightCreateRequest",
-    message: SEND_OBJECT,
+    refusal: SEND_OBJECT,
     bodyReading: { excess: "ignore" },
   });
 
@@ -226,11 +226,11 @@ export const HighlightUpdateRequest = Schema.Struct({
       )
     )
     .annotate({
-      message: "`note` must be a string, or null to clear it",
+      refusal: "`note` must be a string, or null to clear it",
     }),
 }).annotate({
   identifier: "HighlightUpdateRequest",
-  message: SEND_OBJECT,
+  refusal: SEND_OBJECT,
   bodyReading: { excess: "ignore" },
 });
 

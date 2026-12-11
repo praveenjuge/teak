@@ -2198,8 +2198,9 @@
             "items": {
               "type": "object"
             },
-            "maxItems": 100,
-            "description": "Up to 100 items. `create` items take content, url, notes, tags, cardType, pageSnapshotKey, sourceUrl and sourceTitle; `update` items take cardId plus content, url, notes or tags; `favorite` items take cardId and isFavorited. `delete`, `restore`, `archive` and `unarchive` items take cardId. `addTags` and `removeTags` items take cardId and tags (up to 20, each at most 64 characters); tags are matched ignoring case, and removeTags also clears tags Teak added. `addToFolder` and `removeFromFolder` items take cardId and folderId, a manual folder's ID; `moveToFolder` items take cardId, folderId and an optional fromFolderId, and leave the card in that folder and out of fromFolderId, or out of every other folder when fromFolderId is left out. Repeating an operation on a card already in that state succeeds without changing it."
+            "description": "Up to 100 items. `create` items take content, url, notes, tags, cardType, pageSnapshotKey, sourceUrl and sourceTitle; `update` items take cardId plus content, url, notes or tags; `favorite` items take cardId and isFavorited. `delete`, `restore`, `archive` and `unarchive` items take cardId. `addTags` and `removeTags` items take cardId and tags (up to 20, each at most 64 characters); tags are matched ignoring case, and removeTags also clears tags Teak added. `addToFolder` and `removeFromFolder` items take cardId and folderId, a manual folder's ID; `moveToFolder` items take cardId, folderId and an optional fromFolderId, and leave the card in that folder and out of fromFolderId, or out of every other folder when fromFolderId is left out. Repeating an operation on a card already in that state succeeds without changing it.",
+            "minItems": 1,
+            "maxItems": 100
           },
           "operation": {
             "type": "string",
