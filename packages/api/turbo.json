@@ -1,0 +1,14 @@
+{
+  "$schema": "https://turborepo.dev/schema.v2.json",
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/apple/Packages/TeakKit/Sources/TeakCore/Backend/V1Wire.swift",
+        "$TURBO_ROOT$/apps/android/core/model/src/main/kotlin/com/praveenjuge/teak/core/model/V1Wire.kt",
+        "$TURBO_ROOT$/packages/shared/__tests__/fixtures/v1Samples.json"
+      ]
+    }
+  }
+}

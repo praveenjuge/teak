@@ -511,7 +511,7 @@ final class LibraryModel {
             let result = try await backend.send(V1.addCards(ids, to: folder.id))
             return (result.updatedIds, result.failedIds)
         }
-        let operation = action == .unfavorite ? "favorite" : action.rawValue
+        let operation = V1Wire.BulkCardOperation(rawValue: action == .unfavorite ? "favorite" : action.rawValue)
         let items: [JSONObject] = ids.map { id in
             var item: JSONObject = ["cardId": .string(id)]
             if action == .favorite || action == .unfavorite { item["isFavorited"] = .bool(action == .favorite) }

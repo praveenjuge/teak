@@ -4,6 +4,7 @@ import com.praveenjuge.teak.core.data.Analytics
 import com.praveenjuge.teak.core.data.FakeOfflineCopies
 import com.praveenjuge.teak.core.data.FakeOutbox
 import com.praveenjuge.teak.core.data.FakeTeakApi
+import com.praveenjuge.teak.core.data.V1Answers
 import com.praveenjuge.teak.core.data.api.HttpTeakApi
 import com.praveenjuge.teak.core.data.api.TeakException
 import com.praveenjuge.teak.core.data.json
@@ -20,14 +21,13 @@ import com.praveenjuge.teak.core.model.LibraryFilters
 import com.praveenjuge.teak.core.model.LinkPrice
 import com.praveenjuge.teak.core.model.RefreshOutcome
 import com.praveenjuge.teak.core.model.TrashCount
+import com.praveenjuge.teak.core.model.V1Wire
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
@@ -85,15 +85,12 @@ class DefaultCardsRepositoryTest {
     fun `decodes a page of cards, ignoring fields the app doesn't use`() = runTest {
         api.responses["listCards"] = {
             page(
-                buildJsonObject {
-                    put("id", "c1")
-                    put("createdAt", 1.0)
-                    put("type", "link")
+                V1Answers.card("c1", type = "link", fields = buildJsonObject {
                     put("title", "Example")
                     put("aspectRatio", 1.5)
                     put("colors", buildJsonArray { add(buildJsonObject { put("hex", "#FF0000") }) })
                     put("somethingNew", "ignored")
-                },
+                }),
                 nextCursor = "abc",
             )
         }
@@ -134,10 +131,10 @@ class DefaultCardsRepositoryTest {
 
     @Test
     fun `saving text with a link makes a link card`() = runTest {
-        api.responses["createCard"] = { buildJsonObject { put("cardId", "new_card"); put("status", "created") } }
+        api.responses["createCard"] = { V1Answers.created("new_card") }
         assertEquals("new_card", repository.createFromText("https://teakvault.com"))
         assertEquals(
-            """{"content":"https://teakvault.com","source":"android","cardType":"link","url":"https://teakvault.com"}""",
+            """{"cardType":"link","content":"https://teakvault.com","source":"android","url":"https://teakvault.com"}""",
             api.calls.single().body.toString(),
         )
         assertEquals("android", api.calls.single().client)
@@ -159,14 +156,14 @@ class DefaultCardsRepositoryTest {
 
     @Test
     fun `empty trash takes no arguments and reports how many cards it deletes`() = runTest {
-        api.responses["emptyTrash"] = { buildJsonObject { put("count", 3); put("more", false) } }
+        api.responses["emptyTrash"] = { V1Answers.trashCount(3) }
         assertEquals(TrashCount(3.0), repository.emptyTrash())
         assertEquals("DELETE /v1/trash", api.calls.single().let { "${it.method} ${it.path}" })
     }
 
     @Test
     fun `trash count follows the trash count read`() = runTest {
-        api.responses["getTrashCount"] = { buildJsonObject { put("count", 40); put("more", true) } }
+        api.responses["getTrashCount"] = { V1Answers.trashCount(40, more = true) }
         assertEquals(TrashCount(40.0, more = true), repository.trashCount().first().getOrThrow())
         assertEquals("/v1/trash/count", api.calls.single().path)
     }
@@ -175,10 +172,7 @@ class DefaultCardsRepositoryTest {
     fun `summaries carry archive, done, category and price`() = runTest {
         api.responses["listCards"] = {
             page(
-                buildJsonObject {
-                    put("id", "c1")
-                    put("createdAt", 1.0)
-                    put("type", "link")
+                V1Answers.card("c1", type = "link", fields = buildJsonObject {
                     put("title", "Lamp")
                     put("isArchived", true)
                     put("completedAt", 5.0)
@@ -187,7 +181,7 @@ class DefaultCardsRepositoryTest {
                         put("amount", 24.99)
                         put("currency", "USD")
                     })
-                },
+                }),
             )
         }
         val card = repository.page(CardQuery(folderId = "f1", filters = LibraryFilters(archivedOnly = true)), null, 20)
@@ -205,19 +199,17 @@ class DefaultCardsRepositoryTest {
     fun `bulk actions go in batches of 100 and gather the failures`() = runTest {
         api.responses["bulkCards"] = { call ->
             val ids = call.json.getValue("items").jsonArray.map { it.jsonObject.getValue("cardId").jsonPrimitive.content }
-            buildJsonObject {
-                put("operation", "addTags")
-                put("results", buildJsonArray {
-                    ids.forEachIndexed { index, id ->
-                        add(buildJsonObject {
-                            put("index", index)
-                            put("status", if (index == 0) "error" else "success")
-                            put("cardId", id)
-                        })
+            V1Answers.bulk(
+                V1Wire.BulkCardOperation.AddTags,
+                results = ids.mapIndexed { index, id ->
+                    buildJsonObject {
+                        put("index", index)
+                        put("status", if (index == 0) "error" else "success")
+                        put("cardId", id)
                     }
-                })
-                put("failedIds", buildJsonArray { add(JsonPrimitive(ids.first())) })
-            }
+                },
+                failedIds = listOf(ids.first()),
+            )
         }
         val ids = (1..250).map { "c$it" }
         val result = repository.bulk(BulkAction.AddTags, ids, tags = listOf("design"))
@@ -231,12 +223,12 @@ class DefaultCardsRepositoryTest {
 
     @Test
     fun `unfavoriting many cards is the favorite operation set to false, and a folder takes its cards in one call`() = runTest {
-        api.responses["bulkCards"] = { buildJsonObject { put("results", buildJsonArray {}); put("failedIds", buildJsonArray {}) } }
-        api.responses["addCardsToFolder"] = { buildJsonObject { put("updatedIds", buildJsonArray { add(JsonPrimitive("c1")) }) } }
+        api.responses["bulkCards"] = { V1Answers.bulk(V1Wire.BulkCardOperation.Favorite) }
+        api.responses["addCardsToFolder"] = { V1Answers.folderCards(listOf("c1")) }
         repository.bulk(BulkAction.Unfavorite, listOf("c1"))
         val result = repository.bulk(BulkAction.AddToFolder, listOf("c1"), folderId = "f1")
 
-        assertEquals("""{"operation":"favorite","items":[{"cardId":"c1","isFavorited":false}]}""", api.calls[0].body.toString())
+        assertEquals("""{"items":[{"cardId":"c1","isFavorited":false}],"operation":"favorite"}""", api.calls[0].body.toString())
         assertEquals("POST /v1/folders/f1/cards {\"cardIds\":[\"c1\"]}", api.calls[1].let { "${it.method} ${it.path} ${it.body}" })
         assertEquals(listOf("c1"), result.updatedIds)
     }
@@ -250,7 +242,7 @@ class DefaultCardsRepositoryTest {
             RefreshOutcome.Refused("This card is already refreshing. Try again in a minute."),
             repository.refresh("c1"),
         )
-        api.responses["refreshCard"] = { buildJsonObject { put("status", "queued") } }
+        api.responses["refreshCard"] = { V1Answers.refreshQueued("c1") }
         assertEquals(RefreshOutcome.Queued, repository.refresh("c1"))
         assertEquals("POST /v1/cards/c1/refresh", api.calls.last().let { "${it.method} ${it.path}" })
     }
@@ -381,7 +373,7 @@ class DefaultCardsRepositoryTest {
         copies.keep(kept("c2"))
         copies.keep(kept("c3").copy(isDeleted = true))
         api.responses["getCard"] = { throw notFound() }
-        api.responses["emptyTrash"] = { buildJsonObject { put("count", 1) } }
+        api.responses["emptyTrash"] = { V1Answers.trashCount(1) }
 
         repository.card("c1").take(2).toList()
         repository.deleteForever("c2")
@@ -394,7 +386,7 @@ class DefaultCardsRepositoryTest {
     fun `emptying Trash keeps the copy of a kept card restored elsewhere`() = runTest {
         copies.keep(kept("c1").copy(isDeleted = true))
         api.responses["getCard"] = { note("c1", content = "Restored") }
-        api.responses["emptyTrash"] = { buildJsonObject { put("count", 0) } }
+        api.responses["emptyTrash"] = { V1Answers.trashCount(0) }
 
         repository.emptyTrash()
 
@@ -417,11 +409,8 @@ class DefaultCardsRepositoryTest {
     @Test
     fun `a card from v1 reads into the app's card`() = runTest {
         api.responses["getCard"] = {
-            buildJsonObject {
-                put("id", "c1")
+            V1Answers.card("c1", type = "image", fields = buildJsonObject {
                 put("createdAt", 5.0)
-                put("type", "image")
-                put("content", "")
                 put("isDeleted", true)
                 put("metadataTitle", "Mine")
                 put("metadataTitleEdited", true)
@@ -431,7 +420,7 @@ class DefaultCardsRepositoryTest {
                 put("imageExif", buildJsonObject { put("make", "Fujifilm") })
                 put("linkPreviewTitle", "Page")
                 put("linkFacts", buildJsonArray { add(buildJsonObject { put("label", "Year"); put("value", "1999") }) })
-            }
+            })
         }
         val card = repository.card("c1").first().getOrThrow()!!
         assertEquals(5.0, card.creationTime)
@@ -444,23 +433,12 @@ class DefaultCardsRepositoryTest {
         assertEquals("1999", card.metadata?.linkCategory?.facts?.single()?.value)
     }
 
-    private fun note(id: String, content: String = "Note") = buildJsonObject {
-        put("id", id)
-        put("createdAt", 1.0)
-        put("type", "text")
-        put("title", id)
-        put("content", content)
-    }
+    private fun note(id: String, content: String = "Note") =
+        V1Answers.card(id, fields = buildJsonObject { put("content", content) })
 
     private fun kept(id: String, content: String = "Note") = Card(id = id, creationTime = 1.0, type = CardType.Text, content = content)
 
-    private fun page(vararg cards: JsonObject, nextCursor: String? = null) = buildJsonObject {
-        put("items", JsonArray(cards.toList()))
-        put("pageInfo", buildJsonObject {
-            put("hasMore", nextCursor != null)
-            put("nextCursor", nextCursor)
-        })
-    }
+    private fun page(vararg cards: JsonObject, nextCursor: String? = null) = V1Answers.page(*cards, nextCursor = nextCursor)
 
     private fun emptyPage() = page()
 }

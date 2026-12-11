@@ -6,13 +6,11 @@ import com.praveenjuge.teak.core.data.api.notFoundAsNull
 import com.praveenjuge.teak.core.data.api.send
 import com.praveenjuge.teak.core.data.api.subscribe
 import com.praveenjuge.teak.core.model.Folder
-import com.praveenjuge.teak.core.model.FolderKind
 import com.praveenjuge.teak.core.model.TagOperation
 import com.praveenjuge.teak.core.model.TagOperationKind
 import com.praveenjuge.teak.core.model.TagSummary
+import com.praveenjuge.teak.core.model.V1Wire
 import kotlinx.coroutines.flow.Flow
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -52,27 +50,17 @@ class DefaultFoldersRepository @Inject constructor(private val api: TeakApi) : F
     override suspend fun create(name: String, query: String?): Folder =
         api.send(
             V1.createFolder(
-                buildJsonObject {
-                    put("name", name.trim())
-                    if (query != null) {
-                        put("kind", FolderKind.Smart.name.lowercase())
-                        put("query", query.trim())
-                    } else {
-                        put("kind", FolderKind.Manual.name.lowercase())
-                    }
-                },
+                V1Wire.FolderCreateRequest(
+                    name = name.trim(),
+                    kind = if (query != null) V1Wire.FolderKind.Smart else V1Wire.FolderKind.Manual,
+                    query = query?.trim(),
+                ),
             ),
         )
 
     override suspend fun update(id: String, name: String, query: String?): Folder =
         api.send(
-            V1.updateFolder(
-                id,
-                buildJsonObject {
-                    put("name", name.trim())
-                    if (query != null) put("query", query.trim())
-                },
-            ),
+            V1.updateFolder(id, V1Wire.FolderUpdateRequest(name = name.trim(), query = query?.trim())),
         )
 
     override suspend fun delete(id: String) = api.send(V1.deleteFolder(id))

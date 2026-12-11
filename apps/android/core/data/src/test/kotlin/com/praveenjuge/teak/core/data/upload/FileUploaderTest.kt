@@ -1,11 +1,11 @@
 package com.praveenjuge.teak.core.data.upload
 
+import com.praveenjuge.teak.core.data.V1Answers
 import com.praveenjuge.teak.core.data.FakeTeakApi
 import com.praveenjuge.teak.core.data.json
 import com.praveenjuge.teak.core.data.api.HttpTeakApi
 import com.praveenjuge.teak.core.data.api.TeakException
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.OkHttpClient
@@ -33,17 +33,10 @@ class FileUploaderTest {
 
     private fun prepareSucceeds() {
         api.responses["createUpload"] = {
-            buildJsonObject {
-                put("fileKey", "users/u1/photo.jpg")
-                put("uploadUrl", server.url("/__upload/v1/key").toString())
-                put("expiresAt", 1)
-            }
+            V1Answers.upload("users/u1/photo.jpg", server.url("/__upload/v1/key").toString())
         }
         api.responses["createCard"] = {
-            buildJsonObject {
-                put("cardId", "card_1")
-                put("status", "created")
-            }
+            V1Answers.created("card_1")
         }
     }
 
@@ -59,7 +52,7 @@ class FileUploaderTest {
         assertEquals("image/jpeg", put.getHeader("Content-Type"))
         assertEquals("hello", put.body.readUtf8())
         val prepare = api.calls.first { it.operation == "createUpload" }
-        assertEquals("""{"fileName":"photo.jpg","fileSize":5,"mimeType":"image/jpeg"}""", prepare.body.toString())
+        assertEquals("""{"fileName":"photo.jpg","fileSize":5.0,"mimeType":"image/jpeg"}""", prepare.body.toString())
         assertEquals("android", prepare.client)
         val create = api.calls.first { it.operation == "createCard" }.json
         assertEquals("users/u1/photo.jpg", create["fileKey"]?.jsonPrimitive?.content)

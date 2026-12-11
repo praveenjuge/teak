@@ -75,13 +75,13 @@ private struct Page: Decodable, Equatable {
         let firstAnswered = Hold()
         let transport = ScriptedTransport { _, body in
             if body["name"] as? String == "first" { await firstAnswered.wait() }
-            return (200, ["id": "f", "name": "x", "kind": "manual", "cardCount": 0])
+            return (200, ["id": "f", "name": "x", "kind": "manual", "cardCount": 0, "createdAt": 1, "updatedAt": 1])
         }
         let backend = try await signedInBackend(transport)
 
-        let first = Task { _ = try await backend.send(V1.updateFolder("f", ["name": "first"])) }
+        let first = Task { _ = try await backend.send(V1.updateFolder("f", V1Wire.FolderUpdateRequest(name: "first"))) }
         await eventually { transport.count == 1 }
-        let second = Task { _ = try await backend.send(V1.updateFolder("f", ["name": "second"])) }
+        let second = Task { _ = try await backend.send(V1.updateFolder("f", V1Wire.FolderUpdateRequest(name: "second"))) }
         try await Task.sleep(for: .milliseconds(50))
         #expect(transport.count == 1, "the second waits for the first's answer")
 

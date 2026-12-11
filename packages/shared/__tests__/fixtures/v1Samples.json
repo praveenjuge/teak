@@ -1,0 +1,7155 @@
+{
+ "getMe": {
+  "answers": [
+   {
+    "sent": {
+     "data": {
+      "id": "\u0000",
+      "email": "HDZ",
+      "locale": "]tA"
+     }
+    },
+    "kept": {
+     "data": {
+      "id": "\u0000",
+      "email": "HDZ",
+      "locale": "]tA"
+     }
+    }
+   },
+   {
+    "sent": {
+     "data": {
+      "id": "T>.",
+      "email": " ",
+      "locale": "\n"
+     }
+    },
+    "kept": {
+     "data": {
+      "id": "T>.",
+      "email": " ",
+      "locale": "\n"
+     }
+    }
+   },
+   {
+    "sent": {
+     "data": {
+      "id": "",
+      "email": "",
+      "locale": " pE"
+     }
+    },
+    "kept": {
+     "data": {
+      "id": "",
+      "email": "",
+      "locale": " pE"
+     }
+    }
+   }
+  ]
+ },
+ "getHealth": {
+  "answers": [
+   {
+    "sent": {
+     "service": "\n",
+     "status": "Q",
+     "version": "�"
+    },
+    "kept": {
+     "service": "\n",
+     "status": "Q",
+     "version": "�"
+    }
+   },
+   {
+    "sent": {
+     "service": "�",
+     "status": "\u0000",
+     "version": " "
+    },
+    "kept": {
+     "service": "�",
+     "status": "\u0000",
+     "version": " "
+    }
+   },
+   {
+    "sent": {
+     "service": "",
+     "status": "\n",
+     "version": "😀"
+    },
+    "kept": {
+     "service": "",
+     "status": "\n",
+     "version": "😀"
+    }
+   }
+  ]
+ },
+ "getApiDiscovery": {
+  "answers": [
+   {
+    "sent": {
+     "auth": "-1",
+     "endpoints": [
+      "0",
+      "\n",
+      "QNe"
+     ],
+     "mcp": {
+      "auth": "0",
+      "endpoint": "4aB",
+      "transport": "�"
+     },
+     "version": ""
+    },
+    "kept": {
+     "auth": "-1",
+     "endpoints": [
+      "0",
+      "\n",
+      "QNe"
+     ],
+     "mcp": {
+      "auth": "0",
+      "endpoint": "4aB",
+      "transport": "�"
+     },
+     "version": ""
+    }
+   },
+   {
+    "sent": {
+     "auth": "",
+     "endpoints": [
+      "0"
+     ],
+     "mcp": {
+      "auth": "\u0000",
+      "endpoint": "",
+      "transport": "W"
+     },
+     "version": "-1"
+    },
+    "kept": {
+     "auth": "",
+     "endpoints": [
+      "0"
+     ],
+     "mcp": {
+      "auth": "\u0000",
+      "endpoint": "",
+      "transport": "W"
+     },
+     "version": "-1"
+    }
+   },
+   {
+    "sent": {
+     "auth": "",
+     "endpoints": [],
+     "mcp": {
+      "auth": "S<6",
+      "endpoint": "WV",
+      "transport": "6%}"
+     },
+     "version": "😀"
+    },
+    "kept": {
+     "auth": "",
+     "endpoints": [],
+     "mcp": {
+      "auth": "S<6",
+      "endpoint": "WV",
+      "transport": "6%}"
+     },
+     "version": "😀"
+    }
+   }
+  ]
+ },
+ "listCards": {
+  "answers": [
+   {
+    "sent": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": true,
+      "nextCursor": "\n"
+     }
+    },
+    "kept": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": true,
+      "nextCursor": "\n"
+     }
+    }
+   },
+   {
+    "sent": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": true,
+      "nextCursor": "�"
+     }
+    },
+    "kept": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": true,
+      "nextCursor": "�"
+     }
+    }
+   },
+   {
+    "sent": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": false,
+      "nextCursor": null
+     }
+    },
+    "kept": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": false
+     }
+    }
+   }
+  ]
+ },
+ "createCard": {
+  "answers": [
+   {
+    "sent": {
+     "appUrl": "Z:V",
+     "cardId": "!q",
+     "status": "inTrash"
+    },
+    "kept": {
+     "appUrl": "Z:V",
+     "cardId": "!q",
+     "status": "inTrash"
+    }
+   },
+   {
+    "sent": {
+     "appUrl": "jH:",
+     "cardId": "hA",
+     "status": "inTrash"
+    },
+    "kept": {
+     "appUrl": "jH:",
+     "cardId": "hA",
+     "status": "inTrash"
+    }
+   },
+   {
+    "sent": {
+     "appUrl": "NZ:",
+     "cardId": "y::",
+     "status": "inTrash"
+    },
+    "kept": {
+     "appUrl": "NZ:",
+     "cardId": "y::",
+     "status": "inTrash"
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {},
+    "kept": {}
+   },
+   {
+    "sent": {
+     "sourceUrl": ""
+    },
+    "kept": {
+     "sourceUrl": ""
+    }
+   },
+   {
+    "sent": {
+     "fileKey": " ",
+     "mimeType": "900"
+    },
+    "kept": {
+     "fileKey": " ",
+     "mimeType": "900"
+    }
+   }
+  ]
+ },
+ "createUpload": {
+  "answers": [
+   {
+    "sent": {
+     "expiresIn": 1000000000000000,
+     "fileKey": "0.w",
+     "maxFileSize": 1000000000000000,
+     "method": "PUT",
+     "uploadUrl": "j:B"
+    },
+    "kept": {
+     "expiresIn": 1000000000000000,
+     "fileKey": "0.w",
+     "maxFileSize": 1000000000000000,
+     "method": "PUT",
+     "uploadUrl": "j:B"
+    }
+   },
+   {
+    "sent": {
+     "expiresIn": 1000000000000000,
+     "fileKey": "#",
+     "maxFileSize": 1000000000000000,
+     "method": "PUT",
+     "uploadUrl": "g9:"
+    },
+    "kept": {
+     "expiresIn": 1000000000000000,
+     "fileKey": "#",
+     "maxFileSize": 1000000000000000,
+     "method": "PUT",
+     "uploadUrl": "g9:"
+    }
+   },
+   {
+    "sent": {
+     "expiresIn": 0,
+     "fileKey": "(I$",
+     "maxFileSize": 0,
+     "method": "PUT",
+     "uploadUrl": "r:V"
+    },
+    "kept": {
+     "expiresIn": 0,
+     "fileKey": "(I$",
+     "maxFileSize": 0,
+     "method": "PUT",
+     "uploadUrl": "r:V"
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "fileName": "\u0000",
+     "fileSize": 0,
+     "mimeType": "s+e"
+    },
+    "kept": {
+     "fileName": "\u0000",
+     "fileSize": 0,
+     "mimeType": "s+e"
+    }
+   },
+   {
+    "sent": {
+     "fileName": "!",
+     "fileSize": 0,
+     "mimeType": "/'"
+    },
+    "kept": {
+     "fileName": "!",
+     "fileSize": 0,
+     "mimeType": "/'"
+    }
+   },
+   {
+    "sent": {
+     "fileName": "PW.",
+     "fileSize": 0,
+     "mimeType": "w[M"
+    },
+    "kept": {
+     "fileName": "PW.",
+     "fileSize": 0,
+     "mimeType": "w[M"
+    }
+   }
+  ]
+ },
+ "createPageSnapshotUpload": {
+  "answers": [
+   {
+    "sent": {
+     "expiresIn": 0,
+     "fileKey": "o",
+     "maxFileSize": 0,
+     "method": "PUT",
+     "uploadUrl": "d:R"
+    },
+    "kept": {
+     "expiresIn": 0,
+     "fileKey": "o",
+     "maxFileSize": 0,
+     "method": "PUT",
+     "uploadUrl": "d:R"
+    }
+   },
+   {
+    "sent": {
+     "expiresIn": 1000000000000000,
+     "fileKey": "",
+     "maxFileSize": -1000000000000000,
+     "method": "PUT",
+     "uploadUrl": "d:%"
+    },
+    "kept": {
+     "expiresIn": 1000000000000000,
+     "fileKey": "",
+     "maxFileSize": -1000000000000000,
+     "method": "PUT",
+     "uploadUrl": "d:%"
+    }
+   },
+   {
+    "sent": {
+     "expiresIn": 0,
+     "fileKey": "b",
+     "maxFileSize": 0,
+     "method": "PUT",
+     "uploadUrl": "e6:"
+    },
+    "kept": {
+     "expiresIn": 0,
+     "fileKey": "b",
+     "maxFileSize": 0,
+     "method": "PUT",
+     "uploadUrl": "e6:"
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "bytes": 9007199254740959
+    },
+    "kept": {
+     "bytes": 9007199254740959
+    }
+   },
+   {
+    "sent": {
+     "bytes": 9007199254740948
+    },
+    "kept": {
+     "bytes": 9007199254740948
+    }
+   },
+   {
+    "sent": {
+     "bytes": 1013173534867926
+    },
+    "kept": {
+     "bytes": 1013173534867926
+    }
+   }
+  ]
+ },
+ "bulkCards": {
+  "answers": [
+   {
+    "sent": {
+     "operation": "favorite",
+     "results": [
+      {
+       "": {
+        "+`1": 0,
+        "�": -1000000000000000,
+        "fJo": {}
+       },
+       "\u0000": null,
+       "bhY": null
+      }
+     ],
+     "failedIds": [
+      "{Ov",
+      "\n",
+      ""
+     ],
+     "summary": {
+      "failed": -1000000000000000,
+      "succeeded": 0,
+      "total": 0
+     }
+    },
+    "kept": {
+     "operation": "favorite",
+     "results": [
+      {
+       "": {
+        "+`1": 0,
+        "�": -1000000000000000,
+        "fJo": {}
+       },
+       "\u0000": null,
+       "bhY": null
+      }
+     ],
+     "failedIds": [
+      "{Ov",
+      "\n",
+      ""
+     ],
+     "summary": {
+      "failed": -1000000000000000,
+      "succeeded": 0,
+      "total": 0
+     }
+    }
+   },
+   {
+    "sent": {
+     "operation": "addToFolder",
+     "results": [
+      {},
+      {},
+      {
+       "-1": "�",
+       "\u0000": null
+      }
+     ],
+     "failedIds": [
+      "�"
+     ],
+     "summary": {
+      "failed": 0,
+      "succeeded": -1000000000000000,
+      "total": -1000000000000000
+     }
+    },
+    "kept": {
+     "operation": "addToFolder",
+     "results": [
+      {},
+      {},
+      {
+       "-1": "�",
+       "\u0000": null
+      }
+     ],
+     "failedIds": [
+      "�"
+     ],
+     "summary": {
+      "failed": 0,
+      "succeeded": -1000000000000000,
+      "total": -1000000000000000
+     }
+    }
+   },
+   {
+    "sent": {
+     "operation": "addToFolder",
+     "results": [],
+     "failedIds": [],
+     "summary": {
+      "failed": 1000000000000000,
+      "succeeded": -1000000000000000,
+      "total": 0
+     }
+    },
+    "kept": {
+     "operation": "addToFolder",
+     "results": [],
+     "failedIds": [],
+     "summary": {
+      "failed": 1000000000000000,
+      "succeeded": -1000000000000000,
+      "total": 0
+     }
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "items": [
+      null
+     ],
+     "operation": "addToFolder"
+    },
+    "kept": {
+     "items": [
+      null
+     ],
+     "operation": "addToFolder"
+    }
+   },
+   {
+    "sent": {
+     "items": [
+      null
+     ],
+     "operation": "update"
+    },
+    "kept": {
+     "items": [
+      null
+     ],
+     "operation": "update"
+    }
+   },
+   {
+    "sent": {
+     "items": [
+      true
+     ],
+     "operation": "moveToFolder"
+    },
+    "kept": {
+     "items": [
+      true
+     ],
+     "operation": "moveToFolder"
+    }
+   }
+  ]
+ },
+ "listCardChanges": {
+  "answers": [
+   {
+    "sent": {
+     "deletedIds": [
+      "�",
+      "�",
+      "�"
+     ],
+     "items": [],
+     "pageInfo": {
+      "hasMore": false,
+      "nextCursor": ""
+     }
+    },
+    "kept": {
+     "deletedIds": [
+      "�",
+      "�",
+      "�"
+     ],
+     "items": [],
+     "pageInfo": {
+      "hasMore": false,
+      "nextCursor": ""
+     }
+    }
+   },
+   {
+    "sent": {
+     "deletedIds": [
+      "V",
+      "\u0000",
+      ""
+     ],
+     "items": [],
+     "pageInfo": {
+      "hasMore": false,
+      "nextCursor": "�"
+     }
+    },
+    "kept": {
+     "deletedIds": [
+      "V",
+      "\u0000",
+      ""
+     ],
+     "items": [],
+     "pageInfo": {
+      "hasMore": false,
+      "nextCursor": "�"
+     }
+    }
+   },
+   {
+    "sent": {
+     "deletedIds": [
+      "e!R",
+      "-1",
+      "\t"
+     ],
+     "items": [],
+     "pageInfo": {
+      "hasMore": true,
+      "nextCursor": "�"
+     }
+    },
+    "kept": {
+     "deletedIds": [
+      "e!R",
+      "-1",
+      "\t"
+     ],
+     "items": [],
+     "pageInfo": {
+      "hasMore": true,
+      "nextCursor": "�"
+     }
+    }
+   }
+  ]
+ },
+ "reorderPinnedCards": {
+  "answers": [
+   {
+    "sent": {
+     "items": []
+    },
+    "kept": {
+     "items": []
+    }
+   },
+   {
+    "sent": {
+     "items": []
+    },
+    "kept": {
+     "items": []
+    }
+   },
+   {
+    "sent": {
+     "items": []
+    },
+    "kept": {
+     "items": []
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "cardIds": [
+      "K"
+     ]
+    },
+    "kept": {
+     "cardIds": [
+      "K"
+     ]
+    }
+   },
+   {
+    "sent": {
+     "cardIds": []
+    },
+    "kept": {
+     "cardIds": []
+    }
+   },
+   {
+    "sent": {
+     "cardIds": [
+      "😀"
+     ]
+    },
+    "kept": {
+     "cardIds": [
+      "😀"
+     ]
+    }
+   }
+  ]
+ },
+ "findDuplicateCard": {
+  "answers": [
+   {
+    "sent": {
+     "cardId": null
+    },
+    "kept": {}
+   },
+   {
+    "sent": {
+     "cardId": " "
+    },
+    "kept": {
+     "cardId": " "
+    }
+   },
+   {
+    "sent": {
+     "cardId": null
+    },
+    "kept": {}
+   }
+  ]
+ },
+ "getCard": {
+  "answers": [
+   {
+    "sent": {
+     "aiTags": [
+      "wc",
+      "Z*M"
+     ],
+     "appUrl": "E2:",
+     "compactUrl": null,
+     "content": "",
+     "createdAt": 1000000000000000,
+     "id": "\n",
+     "isArchived": false,
+     "isFavorited": false,
+     "placeholderUrl": "",
+     "tags": [],
+     "title": "",
+     "type": "kI",
+     "updatedAt": 0
+    },
+    "kept": {
+     "aiTags": [
+      "wc",
+      "Z*M"
+     ],
+     "appUrl": "E2:",
+     "content": "",
+     "createdAt": 1000000000000000,
+     "id": "\n",
+     "isArchived": false,
+     "isFavorited": false,
+     "placeholderUrl": "",
+     "tags": [],
+     "title": "",
+     "type": "kI",
+     "updatedAt": 0
+    }
+   },
+   {
+    "sent": {
+     "aiTags": [],
+     "appUrl": "v:",
+     "compactUrl": null,
+     "content": "",
+     "createdAt": 0,
+     "id": "rih",
+     "isArchived": true,
+     "isFavorited": true,
+     "placeholderUrl": null,
+     "tags": [
+      "0"
+     ],
+     "title": "",
+     "type": "\u0000",
+     "updatedAt": 0
+    },
+    "kept": {
+     "aiTags": [],
+     "appUrl": "v:",
+     "content": "",
+     "createdAt": 0,
+     "id": "rih",
+     "isArchived": true,
+     "isFavorited": true,
+     "tags": [
+      "0"
+     ],
+     "title": "",
+     "type": "\u0000",
+     "updatedAt": 0
+    }
+   },
+   {
+    "sent": {
+     "aiTags": [
+      ""
+     ],
+     "appUrl": "p:",
+     "compactUrl": null,
+     "content": " ",
+     "createdAt": -1000000000000000,
+     "id": "0",
+     "isArchived": false,
+     "isFavorited": true,
+     "placeholderUrl": null,
+     "tags": [
+      "\u0000",
+      "",
+      ""
+     ],
+     "title": "`\\",
+     "type": "",
+     "updatedAt": 0
+    },
+    "kept": {
+     "aiTags": [
+      ""
+     ],
+     "appUrl": "p:",
+     "content": " ",
+     "createdAt": -1000000000000000,
+     "id": "0",
+     "isArchived": false,
+     "isFavorited": true,
+     "tags": [
+      "\u0000",
+      "",
+      ""
+     ],
+     "title": "`\\",
+     "type": "",
+     "updatedAt": 0
+    }
+   }
+  ]
+ },
+ "updateCard": {
+  "answers": [
+   {
+    "sent": {
+     "aiTags": [],
+     "appUrl": "v:.",
+     "compactUrl": null,
+     "content": "-1",
+     "createdAt": 0,
+     "id": "",
+     "isArchived": false,
+     "isFavorited": true,
+     "placeholderUrl": null,
+     "tags": [
+      "K/i"
+     ],
+     "title": "B3u",
+     "type": "",
+     "updatedAt": 0
+    },
+    "kept": {
+     "aiTags": [],
+     "appUrl": "v:.",
+     "content": "-1",
+     "createdAt": 0,
+     "id": "",
+     "isArchived": false,
+     "isFavorited": true,
+     "tags": [
+      "K/i"
+     ],
+     "title": "B3u",
+     "type": "",
+     "updatedAt": 0
+    }
+   },
+   {
+    "sent": {
+     "aiTags": [
+      "h`!",
+      ""
+     ],
+     "appUrl": "V3:",
+     "compactUrl": null,
+     "content": "po7",
+     "createdAt": 1000000000000000,
+     "id": "n*O",
+     "isArchived": true,
+     "isFavorited": false,
+     "placeholderUrl": "�",
+     "tags": [],
+     "title": "M{",
+     "type": "xL-",
+     "updatedAt": 0
+    },
+    "kept": {
+     "aiTags": [
+      "h`!",
+      ""
+     ],
+     "appUrl": "V3:",
+     "content": "po7",
+     "createdAt": 1000000000000000,
+     "id": "n*O",
+     "isArchived": true,
+     "isFavorited": false,
+     "placeholderUrl": "�",
+     "tags": [],
+     "title": "M{",
+     "type": "xL-",
+     "updatedAt": 0
+    }
+   },
+   {
+    "sent": {
+     "aiTags": [
+      "",
+      "S"
+     ],
+     "appUrl": "Y:P",
+     "compactUrl": null,
+     "content": "+cb",
+     "createdAt": 1000000000000000,
+     "id": "#a;",
+     "isArchived": false,
+     "isFavorited": false,
+     "placeholderUrl": "<`h",
+     "tags": [
+      "{h",
+      "",
+      "M%"
+     ],
+     "title": "!o",
+     "type": "",
+     "updatedAt": 1000000000000000
+    },
+    "kept": {
+     "aiTags": [
+      "",
+      "S"
+     ],
+     "appUrl": "Y:P",
+     "content": "+cb",
+     "createdAt": 1000000000000000,
+     "id": "#a;",
+     "isArchived": false,
+     "isFavorited": false,
+     "placeholderUrl": "<`h",
+     "tags": [
+      "{h",
+      "",
+      "M%"
+     ],
+     "title": "!o",
+     "type": "",
+     "updatedAt": 1000000000000000
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "isArchived": false
+    },
+    "kept": {
+     "isArchived": false
+    }
+   },
+   {
+    "sent": {
+     "metadataTitle": "�",
+     "folderIds": [],
+     "notes": ""
+    },
+    "kept": {
+     "metadataTitle": "�",
+     "folderIds": [],
+     "notes": ""
+    }
+   },
+   {
+    "sent": {
+     "addColors": [
+      "=",
+      "/:S",
+      ""
+     ]
+    },
+    "kept": {
+     "addColors": [
+      "=",
+      "/:S",
+      ""
+     ]
+    }
+   }
+  ]
+ },
+ "getCardContent": {
+  "answers": [
+   {
+    "sent": {
+     "cardId": "\t",
+     "kind": "content",
+     "text": "",
+     "charCount": -1000000000000000,
+     "truncated": false
+    },
+    "kept": {
+     "cardId": "\t",
+     "kind": "content",
+     "text": "",
+     "charCount": -1000000000000000,
+     "truncated": false
+    }
+   },
+   {
+    "sent": {
+     "cardId": "\n",
+     "kind": "article",
+     "text": "�",
+     "charCount": 0,
+     "truncated": false
+    },
+    "kept": {
+     "cardId": "\n",
+     "kind": "article",
+     "text": "�",
+     "charCount": 0,
+     "truncated": false
+    }
+   },
+   {
+    "sent": {
+     "cardId": "FS7",
+     "kind": "transcript",
+     "text": " ",
+     "charCount": -1000000000000000,
+     "truncated": true
+    },
+    "kept": {
+     "cardId": "FS7",
+     "kind": "transcript",
+     "text": " ",
+     "charCount": -1000000000000000,
+     "truncated": true
+    }
+   }
+  ]
+ },
+ "refreshCard": {
+  "answers": [
+   {
+    "sent": {
+     "cardId": "�",
+     "requestedAt": 1000000000000000,
+     "status": "queued"
+    },
+    "kept": {
+     "cardId": "�",
+     "requestedAt": 1000000000000000,
+     "status": "queued"
+    }
+   },
+   {
+    "sent": {
+     "cardId": "\n",
+     "requestedAt": 0,
+     "status": "queued"
+    },
+    "kept": {
+     "cardId": "\n",
+     "requestedAt": 0,
+     "status": "queued"
+    }
+   },
+   {
+    "sent": {
+     "cardId": "\t",
+     "requestedAt": 0,
+     "status": "queued"
+    },
+    "kept": {
+     "cardId": "\t",
+     "requestedAt": 0,
+     "status": "queued"
+    }
+   }
+  ]
+ },
+ "createThumbnailUpload": {
+  "answers": [
+   {
+    "sent": {
+     "expiresIn": -1000000000000000,
+     "fileKey": "",
+     "maxFileSize": 0,
+     "method": "PUT",
+     "uploadUrl": "F:h"
+    },
+    "kept": {
+     "expiresIn": -1000000000000000,
+     "fileKey": "",
+     "maxFileSize": 0,
+     "method": "PUT",
+     "uploadUrl": "F:h"
+    }
+   },
+   {
+    "sent": {
+     "expiresIn": 0,
+     "fileKey": "T)",
+     "maxFileSize": 0,
+     "method": "PUT",
+     "uploadUrl": "z:"
+    },
+    "kept": {
+     "expiresIn": 0,
+     "fileKey": "T)",
+     "maxFileSize": 0,
+     "method": "PUT",
+     "uploadUrl": "z:"
+    }
+   },
+   {
+    "sent": {
+     "expiresIn": 0,
+     "fileKey": "",
+     "maxFileSize": 0,
+     "method": "PUT",
+     "uploadUrl": "m:s"
+    },
+    "kept": {
+     "expiresIn": 0,
+     "fileKey": "",
+     "maxFileSize": 0,
+     "method": "PUT",
+     "uploadUrl": "m:s"
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "fileSize": -1000000000000000,
+     "mimeType": "y"
+    },
+    "kept": {
+     "fileSize": -1000000000000000,
+     "mimeType": "y"
+    }
+   },
+   {
+    "sent": {
+     "fileSize": 0,
+     "mimeType": "kI"
+    },
+    "kept": {
+     "fileSize": 0,
+     "mimeType": "kI"
+    }
+   },
+   {
+    "sent": {
+     "fileSize": 0,
+     "mimeType": "xs"
+    },
+    "kept": {
+     "fileSize": 0,
+     "mimeType": "xs"
+    }
+   }
+  ]
+ },
+ "setCardThumbnail": {
+  "answers": [
+   {
+    "sent": {
+     "aiTags": [
+      "~]^",
+      "0",
+      "0"
+     ],
+     "appUrl": "f:.",
+     "compactUrl": "\t",
+     "content": "eB",
+     "createdAt": 0,
+     "id": "-1",
+     "isArchived": true,
+     "isFavorited": true,
+     "placeholderUrl": "\t",
+     "tags": [],
+     "title": "\u0000",
+     "type": "n<",
+     "updatedAt": 0,
+     "thumbnailChange": {
+      "changeId": "3",
+      "undoUntil": -1000000000000000
+     }
+    },
+    "kept": {
+     "aiTags": [
+      "~]^",
+      "0",
+      "0"
+     ],
+     "appUrl": "f:.",
+     "compactUrl": "\t",
+     "content": "eB",
+     "createdAt": 0,
+     "id": "-1",
+     "isArchived": true,
+     "isFavorited": true,
+     "placeholderUrl": "\t",
+     "tags": [],
+     "title": "\u0000",
+     "type": "n<",
+     "updatedAt": 0,
+     "thumbnailChange": {
+      "changeId": "3",
+      "undoUntil": -1000000000000000
+     }
+    }
+   },
+   {
+    "sent": {
+     "aiTags": [],
+     "appUrl": "cR:",
+     "compactUrl": null,
+     "content": "lk",
+     "createdAt": -1000000000000000,
+     "id": "y",
+     "isArchived": false,
+     "isFavorited": false,
+     "placeholderUrl": null,
+     "tags": [
+      "mDT",
+      "",
+      "=1"
+     ],
+     "title": "�",
+     "type": ":rj",
+     "updatedAt": 0,
+     "thumbnailChange": null
+    },
+    "kept": {
+     "aiTags": [],
+     "appUrl": "cR:",
+     "content": "lk",
+     "createdAt": -1000000000000000,
+     "id": "y",
+     "isArchived": false,
+     "isFavorited": false,
+     "tags": [
+      "mDT",
+      "",
+      "=1"
+     ],
+     "title": "�",
+     "type": ":rj",
+     "updatedAt": 0
+    }
+   },
+   {
+    "sent": {
+     "aiTags": [
+      "",
+      "",
+      "\u0000"
+     ],
+     "appUrl": "uR:",
+     "compactUrl": null,
+     "content": "\n",
+     "createdAt": 0,
+     "id": "",
+     "isArchived": false,
+     "isFavorited": true,
+     "placeholderUrl": null,
+     "tags": [
+      "",
+      "==C",
+      ""
+     ],
+     "title": "f&",
+     "type": "vBI",
+     "updatedAt": 0,
+     "thumbnailChange": null
+    },
+    "kept": {
+     "aiTags": [
+      "",
+      "",
+      "\u0000"
+     ],
+     "appUrl": "uR:",
+     "content": "\n",
+     "createdAt": 0,
+     "id": "",
+     "isArchived": false,
+     "isFavorited": true,
+     "tags": [
+      "",
+      "==C",
+      ""
+     ],
+     "title": "f&",
+     "type": "vBI",
+     "updatedAt": 0
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "fileKey": "~["
+    },
+    "kept": {
+     "fileKey": "~["
+    }
+   },
+   {
+    "sent": {
+     "fileKey": "'TZ"
+    },
+    "kept": {
+     "fileKey": "'TZ"
+    }
+   },
+   {
+    "sent": {
+     "fileKey": "^aQ"
+    },
+    "kept": {
+     "fileKey": "^aQ"
+    }
+   }
+  ]
+ },
+ "resetCardThumbnail": {
+  "answers": [
+   {
+    "sent": {
+     "aiTags": [
+      "i@)",
+      "",
+      "~"
+     ],
+     "appUrl": "W:y",
+     "compactUrl": null,
+     "content": "j",
+     "createdAt": -1000000000000000,
+     "id": " ",
+     "isArchived": true,
+     "isFavorited": true,
+     "placeholderUrl": null,
+     "tags": [
+      "",
+      "p="
+     ],
+     "title": "!;w",
+     "type": "😀",
+     "updatedAt": 0.00047984,
+     "thumbnailChange": null
+    },
+    "kept": {
+     "aiTags": [
+      "i@)",
+      "",
+      "~"
+     ],
+     "appUrl": "W:y",
+     "content": "j",
+     "createdAt": -1000000000000000,
+     "id": " ",
+     "isArchived": true,
+     "isFavorited": true,
+     "tags": [
+      "",
+      "p="
+     ],
+     "title": "!;w",
+     "type": "😀",
+     "updatedAt": 0.00047984
+    }
+   },
+   {
+    "sent": {
+     "aiTags": [
+      ""
+     ],
+     "appUrl": "GK:",
+     "compactUrl": null,
+     "content": ",>o",
+     "createdAt": 1000000000000000,
+     "id": "",
+     "isArchived": true,
+     "isFavorited": false,
+     "placeholderUrl": " ",
+     "tags": [
+      "-1",
+      "😀",
+      "-1"
+     ],
+     "title": "KGy",
+     "type": "\n",
+     "updatedAt": 0,
+     "thumbnailChange": {
+      "changeId": "�",
+      "undoUntil": 1000000000000000
+     }
+    },
+    "kept": {
+     "aiTags": [
+      ""
+     ],
+     "appUrl": "GK:",
+     "content": ",>o",
+     "createdAt": 1000000000000000,
+     "id": "",
+     "isArchived": true,
+     "isFavorited": false,
+     "placeholderUrl": " ",
+     "tags": [
+      "-1",
+      "😀",
+      "-1"
+     ],
+     "title": "KGy",
+     "type": "\n",
+     "updatedAt": 0,
+     "thumbnailChange": {
+      "changeId": "�",
+      "undoUntil": 1000000000000000
+     }
+    }
+   },
+   {
+    "sent": {
+     "aiTags": [
+      "\u0000",
+      "\n",
+      " "
+     ],
+     "appUrl": "V:R",
+     "compactUrl": "�",
+     "content": " 7",
+     "createdAt": 1000000000000000,
+     "id": "H",
+     "isArchived": false,
+     "isFavorited": true,
+     "placeholderUrl": null,
+     "tags": [
+      "]4t"
+     ],
+     "title": "-1",
+     "type": "",
+     "updatedAt": -1000000000000000,
+     "thumbnailChange": {
+      "changeId": "",
+      "undoUntil": 0
+     }
+    },
+    "kept": {
+     "aiTags": [
+      "\u0000",
+      "\n",
+      " "
+     ],
+     "appUrl": "V:R",
+     "compactUrl": "�",
+     "content": " 7",
+     "createdAt": 1000000000000000,
+     "id": "H",
+     "isArchived": false,
+     "isFavorited": true,
+     "tags": [
+      "]4t"
+     ],
+     "title": "-1",
+     "type": "",
+     "updatedAt": -1000000000000000,
+     "thumbnailChange": {
+      "changeId": "",
+      "undoUntil": 0
+     }
+    }
+   }
+  ]
+ },
+ "markCardDone": {
+  "answers": [
+   {
+    "sent": {
+     "aiTags": [],
+     "appUrl": "d:A",
+     "compactUrl": null,
+     "content": "�",
+     "createdAt": 0,
+     "id": "#m",
+     "isArchived": false,
+     "isFavorited": true,
+     "placeholderUrl": "",
+     "tags": [
+      "6Zd"
+     ],
+     "title": "",
+     "type": "b",
+     "updatedAt": 1000000000000000
+    },
+    "kept": {
+     "aiTags": [],
+     "appUrl": "d:A",
+     "content": "�",
+     "createdAt": 0,
+     "id": "#m",
+     "isArchived": false,
+     "isFavorited": true,
+     "placeholderUrl": "",
+     "tags": [
+      "6Zd"
+     ],
+     "title": "",
+     "type": "b",
+     "updatedAt": 1000000000000000
+    }
+   },
+   {
+    "sent": {
+     "aiTags": [
+      "",
+      "Uqa"
+     ],
+     "appUrl": "jj:",
+     "compactUrl": null,
+     "content": "",
+     "createdAt": 0,
+     "id": "N",
+     "isArchived": false,
+     "isFavorited": true,
+     "placeholderUrl": null,
+     "tags": [
+      "\t",
+      "",
+      ""
+     ],
+     "title": "k>",
+     "type": " ",
+     "updatedAt": 0
+    },
+    "kept": {
+     "aiTags": [
+      "",
+      "Uqa"
+     ],
+     "appUrl": "jj:",
+     "content": "",
+     "createdAt": 0,
+     "id": "N",
+     "isArchived": false,
+     "isFavorited": true,
+     "tags": [
+      "\t",
+      "",
+      ""
+     ],
+     "title": "k>",
+     "type": " ",
+     "updatedAt": 0
+    }
+   },
+   {
+    "sent": {
+     "aiTags": [],
+     "appUrl": "F:",
+     "compactUrl": "",
+     "content": "K<}",
+     "createdAt": -1000000000000000,
+     "id": "zL>",
+     "isArchived": false,
+     "isFavorited": true,
+     "placeholderUrl": "+|",
+     "tags": [],
+     "title": "~'",
+     "type": "G",
+     "updatedAt": 0
+    },
+    "kept": {
+     "aiTags": [],
+     "appUrl": "F:",
+     "compactUrl": "",
+     "content": "K<}",
+     "createdAt": -1000000000000000,
+     "id": "zL>",
+     "isArchived": false,
+     "isFavorited": true,
+     "placeholderUrl": "+|",
+     "tags": [],
+     "title": "~'",
+     "type": "G",
+     "updatedAt": 0
+    }
+   }
+  ]
+ },
+ "unmarkCardDone": {
+  "answers": [
+   {
+    "sent": {
+     "aiTags": [
+      "im_",
+      "",
+      "\u0000"
+     ],
+     "appUrl": "p:",
+     "compactUrl": "YgF",
+     "content": "",
+     "createdAt": 0,
+     "id": "",
+     "isArchived": false,
+     "isFavorited": false,
+     "placeholderUrl": null,
+     "tags": [],
+     "title": "m+-",
+     "type": "(",
+     "updatedAt": 0
+    },
+    "kept": {
+     "aiTags": [
+      "im_",
+      "",
+      "\u0000"
+     ],
+     "appUrl": "p:",
+     "compactUrl": "YgF",
+     "content": "",
+     "createdAt": 0,
+     "id": "",
+     "isArchived": false,
+     "isFavorited": false,
+     "tags": [],
+     "title": "m+-",
+     "type": "(",
+     "updatedAt": 0
+    }
+   },
+   {
+    "sent": {
+     "aiTags": [
+      "C"
+     ],
+     "appUrl": "Uv:",
+     "compactUrl": null,
+     "content": "!(",
+     "createdAt": 0,
+     "id": "�",
+     "isArchived": true,
+     "isFavorited": true,
+     "placeholderUrl": null,
+     "tags": [
+      "p,",
+      ""
+     ],
+     "title": "\t",
+     "type": "",
+     "updatedAt": 0
+    },
+    "kept": {
+     "aiTags": [
+      "C"
+     ],
+     "appUrl": "Uv:",
+     "content": "!(",
+     "createdAt": 0,
+     "id": "�",
+     "isArchived": true,
+     "isFavorited": true,
+     "tags": [
+      "p,",
+      ""
+     ],
+     "title": "\t",
+     "type": "",
+     "updatedAt": 0
+    }
+   },
+   {
+    "sent": {
+     "aiTags": [
+      "oxW",
+      "{uS",
+      ""
+     ],
+     "appUrl": "y:4",
+     "compactUrl": null,
+     "content": "{4G",
+     "createdAt": 0,
+     "id": "-1",
+     "isArchived": false,
+     "isFavorited": true,
+     "placeholderUrl": null,
+     "tags": [],
+     "title": "�",
+     "type": "/",
+     "updatedAt": 0
+    },
+    "kept": {
+     "aiTags": [
+      "oxW",
+      "{uS",
+      ""
+     ],
+     "appUrl": "y:4",
+     "content": "{4G",
+     "createdAt": 0,
+     "id": "-1",
+     "isArchived": false,
+     "isFavorited": true,
+     "tags": [],
+     "title": "�",
+     "type": "/",
+     "updatedAt": 0
+    }
+   }
+  ]
+ },
+ "saveCardPdf": {
+  "answers": [
+   {
+    "sent": {
+     "cardId": "",
+     "created": false
+    },
+    "kept": {
+     "cardId": "",
+     "created": false
+    }
+   },
+   {
+    "sent": {
+     "cardId": "😀",
+     "created": false
+    },
+    "kept": {
+     "cardId": "😀",
+     "created": false
+    }
+   },
+   {
+    "sent": {
+     "cardId": "0",
+     "created": true
+    },
+    "kept": {
+     "cardId": "0",
+     "created": true
+    }
+   }
+  ]
+ },
+ "setCardFavorite": {
+  "answers": [
+   {
+    "sent": {
+     "aiTags": [
+      "\n",
+      "`N",
+      "<)P"
+     ],
+     "appUrl": "t:[",
+     "compactUrl": "",
+     "content": "",
+     "createdAt": 0,
+     "id": "0",
+     "isArchived": false,
+     "isFavorited": true,
+     "placeholderUrl": null,
+     "tags": [],
+     "title": "�",
+     "type": "Tw",
+     "updatedAt": 1000000000000000
+    },
+    "kept": {
+     "aiTags": [
+      "\n",
+      "`N",
+      "<)P"
+     ],
+     "appUrl": "t:[",
+     "compactUrl": "",
+     "content": "",
+     "createdAt": 0,
+     "id": "0",
+     "isArchived": false,
+     "isFavorited": true,
+     "tags": [],
+     "title": "�",
+     "type": "Tw",
+     "updatedAt": 1000000000000000
+    }
+   },
+   {
+    "sent": {
+     "aiTags": [
+      "E? ",
+      "pV&"
+     ],
+     "appUrl": "c:",
+     "compactUrl": null,
+     "content": "\n",
+     "createdAt": -1000000000000000,
+     "id": "\u0000",
+     "isArchived": true,
+     "isFavorited": false,
+     "placeholderUrl": "4S?",
+     "tags": [],
+     "title": "-1",
+     "type": "f.",
+     "updatedAt": 0
+    },
+    "kept": {
+     "aiTags": [
+      "E? ",
+      "pV&"
+     ],
+     "appUrl": "c:",
+     "content": "\n",
+     "createdAt": -1000000000000000,
+     "id": "\u0000",
+     "isArchived": true,
+     "isFavorited": false,
+     "placeholderUrl": "4S?",
+     "tags": [],
+     "title": "-1",
+     "type": "f.",
+     "updatedAt": 0
+    }
+   },
+   {
+    "sent": {
+     "aiTags": [
+      "😀",
+      "",
+      "8"
+     ],
+     "appUrl": "B:f",
+     "compactUrl": "`ki",
+     "content": "-1",
+     "createdAt": 0,
+     "id": "3",
+     "isArchived": true,
+     "isFavorited": true,
+     "placeholderUrl": null,
+     "tags": [
+      "2[5",
+      "",
+      "SiH"
+     ],
+     "title": "9",
+     "type": "😀",
+     "updatedAt": 0
+    },
+    "kept": {
+     "aiTags": [
+      "😀",
+      "",
+      "8"
+     ],
+     "appUrl": "B:f",
+     "compactUrl": "`ki",
+     "content": "-1",
+     "createdAt": 0,
+     "id": "3",
+     "isArchived": true,
+     "isFavorited": true,
+     "tags": [
+      "2[5",
+      "",
+      "SiH"
+     ],
+     "title": "9",
+     "type": "😀",
+     "updatedAt": 0
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "isFavorited": false
+    },
+    "kept": {
+     "isFavorited": false
+    }
+   },
+   {
+    "sent": {
+     "isFavorited": false
+    },
+    "kept": {
+     "isFavorited": false
+    }
+   },
+   {
+    "sent": {
+     "isFavorited": false
+    },
+    "kept": {
+     "isFavorited": false
+    }
+   }
+  ]
+ },
+ "setCardPinned": {
+  "answers": [
+   {
+    "sent": {
+     "aiTags": [
+      "",
+      " "
+     ],
+     "appUrl": "s:~",
+     "compactUrl": null,
+     "content": "",
+     "createdAt": -1000000000000000,
+     "id": "J",
+     "isArchived": false,
+     "isFavorited": false,
+     "placeholderUrl": "Ed'",
+     "tags": [
+      "�",
+      "K{",
+      "S?"
+     ],
+     "title": "",
+     "type": ":",
+     "updatedAt": 0
+    },
+    "kept": {
+     "aiTags": [
+      "",
+      " "
+     ],
+     "appUrl": "s:~",
+     "content": "",
+     "createdAt": -1000000000000000,
+     "id": "J",
+     "isArchived": false,
+     "isFavorited": false,
+     "placeholderUrl": "Ed'",
+     "tags": [
+      "�",
+      "K{",
+      "S?"
+     ],
+     "title": "",
+     "type": ":",
+     "updatedAt": 0
+    }
+   },
+   {
+    "sent": {
+     "aiTags": [
+      "vIq",
+      "h&@",
+      ""
+     ],
+     "appUrl": "Z:Z",
+     "compactUrl": null,
+     "content": "#y~",
+     "createdAt": 0,
+     "id": "'B`",
+     "isArchived": true,
+     "isFavorited": true,
+     "placeholderUrl": "",
+     "tags": [
+      "",
+      "{X",
+      ""
+     ],
+     "title": "R8a",
+     "type": "D<",
+     "updatedAt": 0
+    },
+    "kept": {
+     "aiTags": [
+      "vIq",
+      "h&@",
+      ""
+     ],
+     "appUrl": "Z:Z",
+     "content": "#y~",
+     "createdAt": 0,
+     "id": "'B`",
+     "isArchived": true,
+     "isFavorited": true,
+     "placeholderUrl": "",
+     "tags": [
+      "",
+      "{X",
+      ""
+     ],
+     "title": "R8a",
+     "type": "D<",
+     "updatedAt": 0
+    }
+   },
+   {
+    "sent": {
+     "aiTags": [
+      "",
+      "",
+      ""
+     ],
+     "appUrl": "v:p",
+     "compactUrl": null,
+     "content": "_H",
+     "createdAt": 1000000000000000,
+     "id": "",
+     "isArchived": true,
+     "isFavorited": true,
+     "placeholderUrl": null,
+     "tags": [
+      ""
+     ],
+     "title": "",
+     "type": "lp[",
+     "updatedAt": 0
+    },
+    "kept": {
+     "aiTags": [
+      "",
+      "",
+      ""
+     ],
+     "appUrl": "v:p",
+     "content": "_H",
+     "createdAt": 1000000000000000,
+     "id": "",
+     "isArchived": true,
+     "isFavorited": true,
+     "tags": [
+      ""
+     ],
+     "title": "",
+     "type": "lp[",
+     "updatedAt": 0
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "isPinned": true
+    },
+    "kept": {
+     "isPinned": true
+    }
+   },
+   {
+    "sent": {
+     "isPinned": false
+    },
+    "kept": {
+     "isPinned": false
+    }
+   },
+   {
+    "sent": {
+     "isPinned": true
+    },
+    "kept": {
+     "isPinned": true
+    }
+   }
+  ]
+ },
+ "listTags": {
+  "answers": [
+   {
+    "sent": {
+     "isComplete": false,
+     "items": [
+      {
+       "count": 0,
+       "name": "😀"
+      },
+      {
+       "count": 0,
+       "name": "E{}"
+      },
+      {
+       "count": -1000000000000000,
+       "name": "lAm"
+      }
+     ]
+    },
+    "kept": {
+     "isComplete": false,
+     "items": [
+      {
+       "count": 0,
+       "name": "😀"
+      },
+      {
+       "count": 0,
+       "name": "E{}"
+      },
+      {
+       "count": -1000000000000000,
+       "name": "lAm"
+      }
+     ]
+    }
+   },
+   {
+    "sent": {
+     "isComplete": false,
+     "items": [
+      {
+       "count": 0,
+       "name": "}Qs"
+      },
+      {
+       "count": 0,
+       "name": "+"
+      },
+      {
+       "count": 1000000000000000,
+       "name": ""
+      }
+     ]
+    },
+    "kept": {
+     "isComplete": false,
+     "items": [
+      {
+       "count": 0,
+       "name": "}Qs"
+      },
+      {
+       "count": 0,
+       "name": "+"
+      },
+      {
+       "count": 1000000000000000,
+       "name": ""
+      }
+     ]
+    }
+   },
+   {
+    "sent": {
+     "isComplete": false,
+     "items": []
+    },
+    "kept": {
+     "isComplete": false,
+     "items": []
+    }
+   }
+  ]
+ },
+ "renameTag": {
+  "answers": [
+   {
+    "sent": {
+     "id": " ",
+     "kind": "delete",
+     "from": "�",
+     "to": null,
+     "status": "completed",
+     "total": -1000000000000000,
+     "processed": -1000000000000000,
+     "changed": -1000000000000000,
+     "error": "�",
+     "createdAt": 0,
+     "updatedAt": -1000000000000000,
+     "completedAt": null,
+     "operationId": "/\"-"
+    },
+    "kept": {
+     "id": " ",
+     "kind": "delete",
+     "from": "�",
+     "status": "completed",
+     "total": -1000000000000000,
+     "processed": -1000000000000000,
+     "changed": -1000000000000000,
+     "error": "�",
+     "createdAt": 0,
+     "updatedAt": -1000000000000000,
+     "operationId": "/\"-"
+    }
+   },
+   {
+    "sent": {
+     "id": "\u0000",
+     "kind": "rename",
+     "from": "",
+     "to": "\u0000",
+     "status": "failed",
+     "total": 0,
+     "processed": 0,
+     "changed": 0,
+     "error": "\u0000",
+     "createdAt": 1000000000000000,
+     "updatedAt": 1000000000000000,
+     "completedAt": 1000000000000000,
+     "operationId": "-1"
+    },
+    "kept": {
+     "id": "\u0000",
+     "kind": "rename",
+     "from": "",
+     "to": "\u0000",
+     "status": "failed",
+     "total": 0,
+     "processed": 0,
+     "changed": 0,
+     "error": "\u0000",
+     "createdAt": 1000000000000000,
+     "updatedAt": 1000000000000000,
+     "completedAt": 1000000000000000,
+     "operationId": "-1"
+    }
+   },
+   {
+    "sent": {
+     "id": "�",
+     "kind": "delete",
+     "from": " ",
+     "to": "0",
+     "status": "running",
+     "total": 0,
+     "processed": -1000000000000000,
+     "changed": 1000000000000000,
+     "error": " ",
+     "createdAt": 0,
+     "updatedAt": -1000000000000000,
+     "completedAt": null,
+     "operationId": ""
+    },
+    "kept": {
+     "id": "�",
+     "kind": "delete",
+     "from": " ",
+     "to": "0",
+     "status": "running",
+     "total": 0,
+     "processed": -1000000000000000,
+     "changed": 1000000000000000,
+     "error": " ",
+     "createdAt": 0,
+     "updatedAt": -1000000000000000,
+     "operationId": ""
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "from": "-1",
+     "to": "x"
+    },
+    "kept": {
+     "from": "-1",
+     "to": "x"
+    }
+   },
+   {
+    "sent": {
+     "from": "r",
+     "to": "w\"J"
+    },
+    "kept": {
+     "from": "r",
+     "to": "w\"J"
+    }
+   },
+   {
+    "sent": {
+     "from": "�",
+     "to": "Jf0"
+    },
+    "kept": {
+     "from": "�",
+     "to": "Jf0"
+    }
+   }
+  ]
+ },
+ "mergeTags": {
+  "answers": [
+   {
+    "sent": {
+     "id": "",
+     "kind": "delete",
+     "from": "",
+     "to": "@,",
+     "status": "completed",
+     "total": 0,
+     "processed": 0,
+     "changed": 0,
+     "error": "\n",
+     "createdAt": 0,
+     "updatedAt": -1000000000000000,
+     "completedAt": 0,
+     "operationId": "s'"
+    },
+    "kept": {
+     "id": "",
+     "kind": "delete",
+     "from": "",
+     "to": "@,",
+     "status": "completed",
+     "total": 0,
+     "processed": 0,
+     "changed": 0,
+     "error": "\n",
+     "createdAt": 0,
+     "updatedAt": -1000000000000000,
+     "completedAt": 0,
+     "operationId": "s'"
+    }
+   },
+   {
+    "sent": {
+     "id": "�",
+     "kind": "rename",
+     "from": "�",
+     "to": null,
+     "status": "running",
+     "total": 0,
+     "processed": 0,
+     "changed": -1000000000000000,
+     "error": "\n",
+     "createdAt": 0,
+     "updatedAt": 1000000000000000,
+     "completedAt": null,
+     "operationId": ":JC"
+    },
+    "kept": {
+     "id": "�",
+     "kind": "rename",
+     "from": "�",
+     "status": "running",
+     "total": 0,
+     "processed": 0,
+     "changed": -1000000000000000,
+     "error": "\n",
+     "createdAt": 0,
+     "updatedAt": 1000000000000000,
+     "operationId": ":JC"
+    }
+   },
+   {
+    "sent": {
+     "id": "i(",
+     "kind": "rename",
+     "from": "So",
+     "to": null,
+     "status": "completed",
+     "total": -9497670,
+     "processed": 0,
+     "changed": 0,
+     "error": null,
+     "createdAt": 0,
+     "updatedAt": 0,
+     "completedAt": null,
+     "operationId": "iI"
+    },
+    "kept": {
+     "id": "i(",
+     "kind": "rename",
+     "from": "So",
+     "status": "completed",
+     "total": -9497670,
+     "processed": 0,
+     "changed": 0,
+     "createdAt": 0,
+     "updatedAt": 0,
+     "operationId": "iI"
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "from": "\"6c",
+     "into": "0"
+    },
+    "kept": {
+     "from": "\"6c",
+     "into": "0"
+    }
+   },
+   {
+    "sent": {
+     "from": "-1",
+     "into": "0"
+    },
+    "kept": {
+     "from": "-1",
+     "into": "0"
+    }
+   },
+   {
+    "sent": {
+     "from": "�",
+     "into": "�"
+    },
+    "kept": {
+     "from": "�",
+     "into": "�"
+    }
+   }
+  ]
+ },
+ "deleteTag": {
+  "answers": [
+   {
+    "sent": {
+     "id": "",
+     "kind": "delete",
+     "from": "\n",
+     "to": null,
+     "status": "completed",
+     "total": -1000000000000000,
+     "processed": 0,
+     "changed": 1000000000000000,
+     "error": "�",
+     "createdAt": 1000000000000000,
+     "updatedAt": 0,
+     "completedAt": -1000000000000000,
+     "operationId": "\u0000"
+    },
+    "kept": {
+     "id": "",
+     "kind": "delete",
+     "from": "\n",
+     "status": "completed",
+     "total": -1000000000000000,
+     "processed": 0,
+     "changed": 1000000000000000,
+     "error": "�",
+     "createdAt": 1000000000000000,
+     "updatedAt": 0,
+     "completedAt": -1000000000000000,
+     "operationId": "\u0000"
+    }
+   },
+   {
+    "sent": {
+     "id": "",
+     "kind": "rename",
+     "from": "",
+     "to": "",
+     "status": "failed",
+     "total": -1000000000000000,
+     "processed": 0,
+     "changed": 1000000000000000,
+     "error": null,
+     "createdAt": 0,
+     "updatedAt": 0,
+     "completedAt": null,
+     "operationId": "0"
+    },
+    "kept": {
+     "id": "",
+     "kind": "rename",
+     "from": "",
+     "to": "",
+     "status": "failed",
+     "total": -1000000000000000,
+     "processed": 0,
+     "changed": 1000000000000000,
+     "createdAt": 0,
+     "updatedAt": 0,
+     "operationId": "0"
+    }
+   },
+   {
+    "sent": {
+     "id": "",
+     "kind": "merge",
+     "from": "😀",
+     "to": "",
+     "status": "completed",
+     "total": 1000000000000000,
+     "processed": 1000000000000000,
+     "changed": -1000000000000000,
+     "error": null,
+     "createdAt": 1000000000000000,
+     "updatedAt": -1000000000000000,
+     "completedAt": 1000000000000000,
+     "operationId": "\t"
+    },
+    "kept": {
+     "id": "",
+     "kind": "merge",
+     "from": "😀",
+     "to": "",
+     "status": "completed",
+     "total": 1000000000000000,
+     "processed": 1000000000000000,
+     "changed": -1000000000000000,
+     "createdAt": 1000000000000000,
+     "updatedAt": -1000000000000000,
+     "completedAt": 1000000000000000,
+     "operationId": "\t"
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "tag": "}V["
+    },
+    "kept": {
+     "tag": "}V["
+    }
+   },
+   {
+    "sent": {
+     "tag": "JqZ"
+    },
+    "kept": {
+     "tag": "JqZ"
+    }
+   },
+   {
+    "sent": {
+     "tag": "0"
+    },
+    "kept": {
+     "tag": "0"
+    }
+   }
+  ]
+ },
+ "getTagOperation": {
+  "answers": [
+   {
+    "sent": {
+     "id": "",
+     "kind": "delete",
+     "from": "",
+     "to": "",
+     "status": "completed",
+     "total": 0,
+     "processed": 0,
+     "changed": 1000000000000000,
+     "error": null,
+     "createdAt": 1000000000000000,
+     "updatedAt": 0,
+     "completedAt": 0
+    },
+    "kept": {
+     "id": "",
+     "kind": "delete",
+     "from": "",
+     "to": "",
+     "status": "completed",
+     "total": 0,
+     "processed": 0,
+     "changed": 1000000000000000,
+     "createdAt": 1000000000000000,
+     "updatedAt": 0,
+     "completedAt": 0
+    }
+   },
+   {
+    "sent": {
+     "id": "\t",
+     "kind": "rename",
+     "from": "",
+     "to": null,
+     "status": "failed",
+     "total": -1000000000000000,
+     "processed": 1000000000000000,
+     "changed": 1000000000000000,
+     "error": " ",
+     "createdAt": 0,
+     "updatedAt": 0,
+     "completedAt": 0
+    },
+    "kept": {
+     "id": "\t",
+     "kind": "rename",
+     "from": "",
+     "status": "failed",
+     "total": -1000000000000000,
+     "processed": 1000000000000000,
+     "changed": 1000000000000000,
+     "error": " ",
+     "createdAt": 0,
+     "updatedAt": 0,
+     "completedAt": 0
+    }
+   },
+   {
+    "sent": {
+     "id": "",
+     "kind": "delete",
+     "from": "^>n",
+     "to": "",
+     "status": "running",
+     "total": 0,
+     "processed": 0,
+     "changed": -1000000000000000,
+     "error": "M",
+     "createdAt": 0,
+     "updatedAt": 0,
+     "completedAt": null
+    },
+    "kept": {
+     "id": "",
+     "kind": "delete",
+     "from": "^>n",
+     "to": "",
+     "status": "running",
+     "total": 0,
+     "processed": 0,
+     "changed": -1000000000000000,
+     "error": "M",
+     "createdAt": 0,
+     "updatedAt": 0
+    }
+   }
+  ]
+ },
+ "listFolders": {
+  "answers": [
+   {
+    "sent": {
+     "items": [
+      {
+       "id": "",
+       "name": "{)X",
+       "color": null,
+       "kind": "smart",
+       "query": "",
+       "cardCount": 0,
+       "rules": null,
+       "ruleRunId": null,
+       "createdAt": 0,
+       "updatedAt": 1000000000000000
+      },
+      {
+       "id": "B",
+       "name": "\u0000",
+       "color": "violet",
+       "kind": "manual",
+       "query": " ",
+       "cardCount": null,
+       "rules": null,
+       "ruleRunId": null,
+       "createdAt": 1000000000000000,
+       "updatedAt": 0
+      },
+      {
+       "id": "6U",
+       "name": " ",
+       "color": "pink",
+       "kind": "manual",
+       "query": null,
+       "cardCount": 0,
+       "rules": {
+        "autoTags": [],
+        "autoFile": {
+         "query": "sRY",
+         "enabled": true
+        }
+       },
+       "ruleRunId": null,
+       "createdAt": 0,
+       "updatedAt": -1000000000000000
+      }
+     ]
+    },
+    "kept": {
+     "items": [
+      {
+       "id": "",
+       "name": "{)X",
+       "kind": "smart",
+       "query": "",
+       "cardCount": 0,
+       "createdAt": 0,
+       "updatedAt": 1000000000000000
+      },
+      {
+       "id": "B",
+       "name": "\u0000",
+       "color": "violet",
+       "kind": "manual",
+       "query": " ",
+       "createdAt": 1000000000000000,
+       "updatedAt": 0
+      },
+      {
+       "id": "6U",
+       "name": " ",
+       "color": "pink",
+       "kind": "manual",
+       "cardCount": 0,
+       "rules": {
+        "autoTags": [],
+        "autoFile": {
+         "query": "sRY",
+         "enabled": true
+        }
+       },
+       "createdAt": 0,
+       "updatedAt": -1000000000000000
+      }
+     ]
+    }
+   },
+   {
+    "sent": {
+     "items": []
+    },
+    "kept": {
+     "items": []
+    }
+   },
+   {
+    "sent": {
+     "items": [
+      {
+       "id": "^C6",
+       "name": "�",
+       "color": "blue",
+       "kind": "manual",
+       "query": "JC6",
+       "cardCount": -1000000000000000,
+       "rules": {
+        "autoTags": [
+         "�",
+         "\n",
+         "😀"
+        ],
+        "autoFile": null
+       },
+       "ruleRunId": "😀",
+       "createdAt": 0,
+       "updatedAt": 1000000000000000
+      },
+      {
+       "id": "",
+       "name": "�",
+       "color": null,
+       "kind": "smart",
+       "query": "0",
+       "cardCount": null,
+       "rules": {
+        "autoTags": [
+         "-1"
+        ],
+        "autoFile": {
+         "query": "huu",
+         "enabled": true
+        }
+       },
+       "ruleRunId": " ",
+       "createdAt": 0,
+       "updatedAt": 0
+      },
+      {
+       "id": "S0D",
+       "name": "+1",
+       "color": null,
+       "kind": "smart",
+       "query": null,
+       "cardCount": null,
+       "rules": {
+        "autoTags": [
+         "-1",
+         "",
+         ""
+        ],
+        "autoFile": null
+       },
+       "ruleRunId": null,
+       "createdAt": -1000000000000000,
+       "updatedAt": 0
+      }
+     ]
+    },
+    "kept": {
+     "items": [
+      {
+       "id": "^C6",
+       "name": "�",
+       "color": "blue",
+       "kind": "manual",
+       "query": "JC6",
+       "cardCount": -1000000000000000,
+       "rules": {
+        "autoTags": [
+         "�",
+         "\n",
+         "😀"
+        ]
+       },
+       "ruleRunId": "😀",
+       "createdAt": 0,
+       "updatedAt": 1000000000000000
+      },
+      {
+       "id": "",
+       "name": "�",
+       "kind": "smart",
+       "query": "0",
+       "rules": {
+        "autoTags": [
+         "-1"
+        ],
+        "autoFile": {
+         "query": "huu",
+         "enabled": true
+        }
+       },
+       "ruleRunId": " ",
+       "createdAt": 0,
+       "updatedAt": 0
+      },
+      {
+       "id": "S0D",
+       "name": "+1",
+       "kind": "smart",
+       "rules": {
+        "autoTags": [
+         "-1",
+         "",
+         ""
+        ]
+       },
+       "createdAt": -1000000000000000,
+       "updatedAt": 0
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "createFolder": {
+  "answers": [
+   {
+    "sent": {
+     "id": "t",
+     "name": "",
+     "color": "amber",
+     "kind": "smart",
+     "query": "k+o",
+     "cardCount": 1000000000000000,
+     "rules": null,
+     "ruleRunId": null,
+     "createdAt": 1000000000000000,
+     "updatedAt": 0
+    },
+    "kept": {
+     "id": "t",
+     "name": "",
+     "color": "amber",
+     "kind": "smart",
+     "query": "k+o",
+     "cardCount": 1000000000000000,
+     "createdAt": 1000000000000000,
+     "updatedAt": 0
+    }
+   },
+   {
+    "sent": {
+     "id": "",
+     "name": "😀",
+     "color": null,
+     "kind": "smart",
+     "query": null,
+     "cardCount": null,
+     "rules": null,
+     "ruleRunId": "\t",
+     "createdAt": 0,
+     "updatedAt": 1000000000000000
+    },
+    "kept": {
+     "id": "",
+     "name": "😀",
+     "kind": "smart",
+     "ruleRunId": "\t",
+     "createdAt": 0,
+     "updatedAt": 1000000000000000
+    }
+   },
+   {
+    "sent": {
+     "id": "�",
+     "name": "😀",
+     "color": "orange",
+     "kind": "manual",
+     "query": "@4\\",
+     "cardCount": null,
+     "rules": {
+      "autoTags": [
+       "",
+       "\u0000",
+       "😀"
+      ],
+      "autoFile": null
+     },
+     "ruleRunId": " ",
+     "createdAt": 0,
+     "updatedAt": 1000000000000000
+    },
+    "kept": {
+     "id": "�",
+     "name": "😀",
+     "color": "orange",
+     "kind": "manual",
+     "query": "@4\\",
+     "rules": {
+      "autoTags": [
+       "",
+       "\u0000",
+       "😀"
+      ]
+     },
+     "ruleRunId": " ",
+     "createdAt": 0,
+     "updatedAt": 1000000000000000
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "name": "-1",
+     "color": "violet"
+    },
+    "kept": {
+     "name": "-1",
+     "color": "violet"
+    }
+   },
+   {
+    "sent": {
+     "name": "W",
+     "color": "amber",
+     "autoFileEnabled": false
+    },
+    "kept": {
+     "name": "W",
+     "color": "amber",
+     "autoFileEnabled": false
+    }
+   },
+   {
+    "sent": {
+     "name": "\u0000",
+     "autoTags": [
+      "LW_"
+     ]
+    },
+    "kept": {
+     "name": "\u0000",
+     "autoTags": [
+      "LW_"
+     ]
+    }
+   }
+  ]
+ },
+ "getFolder": {
+  "answers": [
+   {
+    "sent": {
+     "id": "-SV",
+     "name": "H@q",
+     "color": null,
+     "kind": "manual",
+     "query": null,
+     "cardCount": null,
+     "rules": null,
+     "ruleRunId": null,
+     "createdAt": 0,
+     "updatedAt": 1000000000000000
+    },
+    "kept": {
+     "id": "-SV",
+     "name": "H@q",
+     "kind": "manual",
+     "createdAt": 0,
+     "updatedAt": 1000000000000000
+    }
+   },
+   {
+    "sent": {
+     "id": "",
+     "name": "",
+     "color": "green",
+     "kind": "smart",
+     "query": null,
+     "cardCount": null,
+     "rules": null,
+     "ruleRunId": null,
+     "createdAt": 0,
+     "updatedAt": -1000000000000000
+    },
+    "kept": {
+     "id": "",
+     "name": "",
+     "color": "green",
+     "kind": "smart",
+     "createdAt": 0,
+     "updatedAt": -1000000000000000
+    }
+   },
+   {
+    "sent": {
+     "id": "QZ4",
+     "name": "bz$",
+     "color": null,
+     "kind": "manual",
+     "query": null,
+     "cardCount": null,
+     "rules": {
+      "autoTags": [
+       "",
+       "",
+       "-1"
+      ],
+      "autoFile": null
+     },
+     "ruleRunId": null,
+     "createdAt": 0,
+     "updatedAt": 0
+    },
+    "kept": {
+     "id": "QZ4",
+     "name": "bz$",
+     "kind": "manual",
+     "rules": {
+      "autoTags": [
+       "",
+       "",
+       "-1"
+      ]
+     },
+     "createdAt": 0,
+     "updatedAt": 0
+    }
+   }
+  ]
+ },
+ "updateFolder": {
+  "answers": [
+   {
+    "sent": {
+     "id": "fw",
+     "name": "",
+     "color": "pink",
+     "kind": "smart",
+     "query": "�",
+     "cardCount": 0,
+     "rules": {
+      "autoTags": [],
+      "autoFile": null
+     },
+     "ruleRunId": "\u0000",
+     "createdAt": -1000000000000000,
+     "updatedAt": 0
+    },
+    "kept": {
+     "id": "fw",
+     "name": "",
+     "color": "pink",
+     "kind": "smart",
+     "query": "�",
+     "cardCount": 0,
+     "rules": {
+      "autoTags": []
+     },
+     "ruleRunId": "\u0000",
+     "createdAt": -1000000000000000,
+     "updatedAt": 0
+    }
+   },
+   {
+    "sent": {
+     "id": "\t",
+     "name": "\u0000",
+     "color": null,
+     "kind": "manual",
+     "query": null,
+     "cardCount": -1000000000000000,
+     "rules": null,
+     "ruleRunId": "\\d^",
+     "createdAt": 0,
+     "updatedAt": 0
+    },
+    "kept": {
+     "id": "\t",
+     "name": "\u0000",
+     "kind": "manual",
+     "cardCount": -1000000000000000,
+     "ruleRunId": "\\d^",
+     "createdAt": 0,
+     "updatedAt": 0
+    }
+   },
+   {
+    "sent": {
+     "id": "mM}",
+     "name": "-1",
+     "color": null,
+     "kind": "smart",
+     "query": null,
+     "cardCount": -1000000000000000,
+     "rules": null,
+     "ruleRunId": null,
+     "createdAt": 0,
+     "updatedAt": -1000000000000000
+    },
+    "kept": {
+     "id": "mM}",
+     "name": "-1",
+     "kind": "smart",
+     "cardCount": -1000000000000000,
+     "createdAt": 0,
+     "updatedAt": -1000000000000000
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "autoFileQuery": null
+    },
+    "kept": {
+     "autoFileQuery": null
+    }
+   },
+   {
+    "sent": {
+     "name": "\u0000",
+     "color": null,
+     "autoTags": [
+      "lVi",
+      "😀",
+      ":+~"
+     ]
+    },
+    "kept": {
+     "name": "\u0000",
+     "color": null,
+     "autoTags": [
+      "lVi",
+      "😀",
+      ":+~"
+     ]
+    }
+   },
+   {
+    "sent": {
+     "color": null
+    },
+    "kept": {
+     "color": null
+    }
+   }
+  ]
+ },
+ "addCardsToFolder": {
+  "answers": [
+   {
+    "sent": {
+     "updatedIds": [],
+     "failedIds": [
+      "m{-",
+      "x&N"
+     ],
+     "folderLimitIds": []
+    },
+    "kept": {
+     "updatedIds": [],
+     "failedIds": [
+      "m{-",
+      "x&N"
+     ],
+     "folderLimitIds": []
+    }
+   },
+   {
+    "sent": {
+     "updatedIds": [
+      "\u0000",
+      "c_["
+     ],
+     "failedIds": [
+      "0",
+      "",
+      "G[`"
+     ],
+     "folderLimitIds": []
+    },
+    "kept": {
+     "updatedIds": [
+      "\u0000",
+      "c_["
+     ],
+     "failedIds": [
+      "0",
+      "",
+      "G[`"
+     ],
+     "folderLimitIds": []
+    }
+   },
+   {
+    "sent": {
+     "updatedIds": [
+      "",
+      "0",
+      "-1"
+     ],
+     "failedIds": [],
+     "folderLimitIds": []
+    },
+    "kept": {
+     "updatedIds": [
+      "",
+      "0",
+      "-1"
+     ],
+     "failedIds": [],
+     "folderLimitIds": []
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "cardIds": [
+      "\u0000"
+     ]
+    },
+    "kept": {
+     "cardIds": [
+      "\u0000"
+     ]
+    }
+   },
+   {
+    "sent": {
+     "cardIds": [
+      "�",
+      "3<l",
+      "rf"
+     ]
+    },
+    "kept": {
+     "cardIds": [
+      "�",
+      "3<l",
+      "rf"
+     ]
+    }
+   },
+   {
+    "sent": {
+     "cardIds": [
+      ""
+     ]
+    },
+    "kept": {
+     "cardIds": [
+      ""
+     ]
+    }
+   }
+  ]
+ },
+ "removeCardsFromFolder": {
+  "answers": [
+   {
+    "sent": {
+     "updatedIds": [
+      "01]",
+      "t6e",
+      "HI"
+     ],
+     "failedIds": [
+      "!P2",
+      " ",
+      "\u0000"
+     ],
+     "folderLimitIds": [
+      "�"
+     ]
+    },
+    "kept": {
+     "updatedIds": [
+      "01]",
+      "t6e",
+      "HI"
+     ],
+     "failedIds": [
+      "!P2",
+      " ",
+      "\u0000"
+     ],
+     "folderLimitIds": [
+      "�"
+     ]
+    }
+   },
+   {
+    "sent": {
+     "updatedIds": [],
+     "failedIds": [],
+     "folderLimitIds": []
+    },
+    "kept": {
+     "updatedIds": [],
+     "failedIds": [],
+     "folderLimitIds": []
+    }
+   },
+   {
+    "sent": {
+     "updatedIds": [
+      "",
+      "\t",
+      "X/F"
+     ],
+     "failedIds": [],
+     "folderLimitIds": []
+    },
+    "kept": {
+     "updatedIds": [
+      "",
+      "\t",
+      "X/F"
+     ],
+     "failedIds": [],
+     "folderLimitIds": []
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "cardIds": [
+      "{d-",
+      "-1",
+      "&6"
+     ]
+    },
+    "kept": {
+     "cardIds": [
+      "{d-",
+      "-1",
+      "&6"
+     ]
+    }
+   },
+   {
+    "sent": {
+     "cardIds": [
+      "�"
+     ]
+    },
+    "kept": {
+     "cardIds": [
+      "�"
+     ]
+    }
+   },
+   {
+    "sent": {
+     "cardIds": [
+      "JBU",
+      "😀",
+      ""
+     ]
+    },
+    "kept": {
+     "cardIds": [
+      "JBU",
+      "😀",
+      ""
+     ]
+    }
+   }
+  ]
+ },
+ "getFolderRuleRun": {
+  "answers": [
+   {
+    "sent": {
+     "id": "E",
+     "folderId": "�",
+     "status": "done",
+     "filedCount": 0,
+     "taggedCount": -1000000000000000,
+     "changedCount": 1000000000000000,
+     "canUndo": false,
+     "createdAt": 0,
+     "completedAt": null
+    },
+    "kept": {
+     "id": "E",
+     "folderId": "�",
+     "status": "done",
+     "filedCount": 0,
+     "taggedCount": -1000000000000000,
+     "changedCount": 1000000000000000,
+     "canUndo": false,
+     "createdAt": 0
+    }
+   },
+   {
+    "sent": {
+     "id": "$ew",
+     "folderId": "0",
+     "status": "superseded",
+     "filedCount": 0,
+     "taggedCount": 1000000000000000,
+     "changedCount": 0,
+     "canUndo": true,
+     "createdAt": 1000000000000000,
+     "completedAt": 0
+    },
+    "kept": {
+     "id": "$ew",
+     "folderId": "0",
+     "status": "superseded",
+     "filedCount": 0,
+     "taggedCount": 1000000000000000,
+     "changedCount": 0,
+     "canUndo": true,
+     "createdAt": 1000000000000000,
+     "completedAt": 0
+    }
+   },
+   {
+    "sent": {
+     "id": "P)",
+     "folderId": "0",
+     "status": "running",
+     "filedCount": 0,
+     "taggedCount": 0,
+     "changedCount": -1000000000000000,
+     "canUndo": false,
+     "createdAt": -1000000000000000,
+     "completedAt": 1000000000000000
+    },
+    "kept": {
+     "id": "P)",
+     "folderId": "0",
+     "status": "running",
+     "filedCount": 0,
+     "taggedCount": 0,
+     "changedCount": -1000000000000000,
+     "canUndo": false,
+     "createdAt": -1000000000000000,
+     "completedAt": 1000000000000000
+    }
+   }
+  ]
+ },
+ "undoFolderRuleRun": {
+  "answers": [
+   {
+    "sent": {
+     "id": "{Hk",
+     "folderId": " ",
+     "status": "running",
+     "filedCount": 1000000000000000,
+     "taggedCount": 0,
+     "changedCount": -1000000000000000,
+     "canUndo": true,
+     "createdAt": 860693000,
+     "completedAt": 1000000000000000
+    },
+    "kept": {
+     "id": "{Hk",
+     "folderId": " ",
+     "status": "running",
+     "filedCount": 1000000000000000,
+     "taggedCount": 0,
+     "changedCount": -1000000000000000,
+     "canUndo": true,
+     "createdAt": 860693000,
+     "completedAt": 1000000000000000
+    }
+   },
+   {
+    "sent": {
+     "id": "p~",
+     "folderId": "",
+     "status": "undoing",
+     "filedCount": 0,
+     "taggedCount": 1000000000000000,
+     "changedCount": 0,
+     "canUndo": true,
+     "createdAt": -1000000000000000,
+     "completedAt": null
+    },
+    "kept": {
+     "id": "p~",
+     "folderId": "",
+     "status": "undoing",
+     "filedCount": 0,
+     "taggedCount": 1000000000000000,
+     "changedCount": 0,
+     "canUndo": true,
+     "createdAt": -1000000000000000
+    }
+   },
+   {
+    "sent": {
+     "id": "`",
+     "folderId": "",
+     "status": "superseded",
+     "filedCount": -1000000000000000,
+     "taggedCount": 0,
+     "changedCount": 1000000000000000,
+     "canUndo": false,
+     "createdAt": 0,
+     "completedAt": null
+    },
+    "kept": {
+     "id": "`",
+     "folderId": "",
+     "status": "superseded",
+     "filedCount": -1000000000000000,
+     "taggedCount": 0,
+     "changedCount": 1000000000000000,
+     "canUndo": false,
+     "createdAt": 0
+    }
+   }
+  ]
+ },
+ "listHighlights": {
+  "answers": [
+   {
+    "sent": {
+     "items": [
+      {
+       "id": "]",
+       "cardId": "�",
+       "quote": "\u0000",
+       "note": "",
+       "anchored": false,
+       "source": "reader",
+       "createdAt": 0,
+       "updatedAt": 0,
+       "articleKey": "-\\O",
+       "start": null,
+       "end": 0,
+       "prefix": "\t",
+       "suffix": "0"
+      }
+     ]
+    },
+    "kept": {
+     "items": [
+      {
+       "id": "]",
+       "cardId": "�",
+       "quote": "\u0000",
+       "note": "",
+       "anchored": false,
+       "source": "reader",
+       "createdAt": 0,
+       "updatedAt": 0,
+       "articleKey": "-\\O",
+       "end": 0,
+       "prefix": "\t",
+       "suffix": "0"
+      }
+     ]
+    }
+   },
+   {
+    "sent": {
+     "items": []
+    },
+    "kept": {
+     "items": []
+    }
+   },
+   {
+    "sent": {
+     "items": [
+      {
+       "id": "�",
+       "cardId": "�",
+       "quote": " ",
+       "note": "1a ",
+       "anchored": false,
+       "source": "import",
+       "createdAt": 0,
+       "updatedAt": 0,
+       "articleKey": "😀",
+       "start": null,
+       "end": 9,
+       "prefix": null,
+       "suffix": null
+      }
+     ]
+    },
+    "kept": {
+     "items": [
+      {
+       "id": "�",
+       "cardId": "�",
+       "quote": " ",
+       "note": "1a ",
+       "anchored": false,
+       "source": "import",
+       "createdAt": 0,
+       "updatedAt": 0,
+       "articleKey": "😀",
+       "end": 9
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "createHighlight": {
+  "answers": [
+   {
+    "sent": {
+     "id": "\n",
+     "cardId": "",
+     "quote": " ",
+     "note": null,
+     "anchored": false,
+     "source": "api",
+     "createdAt": 0,
+     "updatedAt": -1000000000000000,
+     "articleKey": null,
+     "start": -3,
+     "end": -3,
+     "prefix": "B",
+     "suffix": null,
+     "merged": false
+    },
+    "kept": {
+     "id": "\n",
+     "cardId": "",
+     "quote": " ",
+     "anchored": false,
+     "source": "api",
+     "createdAt": 0,
+     "updatedAt": -1000000000000000,
+     "start": -3,
+     "end": -3,
+     "prefix": "B",
+     "merged": false
+    }
+   },
+   {
+    "sent": {
+     "id": "\u0000",
+     "cardId": "9VG",
+     "quote": "a3",
+     "note": null,
+     "anchored": false,
+     "source": "reader",
+     "createdAt": 0,
+     "updatedAt": 0,
+     "articleKey": null,
+     "start": null,
+     "end": 2,
+     "prefix": "w?r",
+     "suffix": "\u0000",
+     "merged": false
+    },
+    "kept": {
+     "id": "\u0000",
+     "cardId": "9VG",
+     "quote": "a3",
+     "anchored": false,
+     "source": "reader",
+     "createdAt": 0,
+     "updatedAt": 0,
+     "end": 2,
+     "prefix": "w?r",
+     "suffix": "\u0000",
+     "merged": false
+    }
+   },
+   {
+    "sent": {
+     "id": "😀",
+     "cardId": "|*A",
+     "quote": "�",
+     "note": null,
+     "anchored": true,
+     "source": "api",
+     "createdAt": -1000000000000000,
+     "updatedAt": 0,
+     "articleKey": "Hl\"",
+     "start": -6,
+     "end": -9,
+     "prefix": "wGd",
+     "suffix": "\t",
+     "merged": false
+    },
+    "kept": {
+     "id": "😀",
+     "cardId": "|*A",
+     "quote": "�",
+     "anchored": true,
+     "source": "api",
+     "createdAt": -1000000000000000,
+     "updatedAt": 0,
+     "articleKey": "Hl\"",
+     "start": -6,
+     "end": -9,
+     "prefix": "wGd",
+     "suffix": "\t",
+     "merged": false
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "quote": "-1",
+     "note": "6"
+    },
+    "kept": {
+     "quote": "-1",
+     "note": "6"
+    }
+   },
+   {
+    "sent": {
+     "quote": "IN"
+    },
+    "kept": {
+     "quote": "IN"
+    }
+   },
+   {
+    "sent": {
+     "quote": "]@ "
+    },
+    "kept": {
+     "quote": "]@ "
+    }
+   }
+  ]
+ },
+ "updateHighlight": {
+  "answers": [
+   {
+    "sent": {
+     "id": "g%",
+     "cardId": "-1",
+     "quote": "\t",
+     "note": null,
+     "anchored": true,
+     "source": "api",
+     "createdAt": 0,
+     "updatedAt": 0,
+     "articleKey": null,
+     "start": null,
+     "end": -9,
+     "prefix": "l\\P",
+     "suffix": " "
+    },
+    "kept": {
+     "id": "g%",
+     "cardId": "-1",
+     "quote": "\t",
+     "anchored": true,
+     "source": "api",
+     "createdAt": 0,
+     "updatedAt": 0,
+     "end": -9,
+     "prefix": "l\\P",
+     "suffix": " "
+    }
+   },
+   {
+    "sent": {
+     "id": "",
+     "cardId": " HD",
+     "quote": "",
+     "note": null,
+     "anchored": false,
+     "source": "api",
+     "createdAt": 0,
+     "updatedAt": 0,
+     "articleKey": "�",
+     "start": null,
+     "end": -2,
+     "prefix": null,
+     "suffix": null
+    },
+    "kept": {
+     "id": "",
+     "cardId": " HD",
+     "quote": "",
+     "anchored": false,
+     "source": "api",
+     "createdAt": 0,
+     "updatedAt": 0,
+     "articleKey": "�",
+     "end": -2
+    }
+   },
+   {
+    "sent": {
+     "id": "-1",
+     "cardId": "�",
+     "quote": "",
+     "note": "�",
+     "anchored": true,
+     "source": "api",
+     "createdAt": 1000000000000000,
+     "updatedAt": 1000000000000000,
+     "articleKey": "<",
+     "start": null,
+     "end": null,
+     "prefix": "-1",
+     "suffix": "�"
+    },
+    "kept": {
+     "id": "-1",
+     "cardId": "�",
+     "quote": "",
+     "note": "�",
+     "anchored": true,
+     "source": "api",
+     "createdAt": 1000000000000000,
+     "updatedAt": 1000000000000000,
+     "articleKey": "<",
+     "prefix": "-1",
+     "suffix": "�"
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "note": "q"
+    },
+    "kept": {
+     "note": "q"
+    }
+   },
+   {
+    "sent": {
+     "note": null
+    },
+    "kept": {
+     "note": null
+    }
+   },
+   {
+    "sent": {
+     "note": null
+    },
+    "kept": {
+     "note": null
+    }
+   }
+  ]
+ },
+ "startExport": {
+  "answers": [
+   {
+    "sent": {
+     "job": {
+      "id": "\n",
+      "status": "failed",
+      "createdAt": 0,
+      "updatedAt": 0,
+      "downloadUrl": ""
+     }
+    },
+    "kept": {
+     "job": {
+      "id": "\n",
+      "status": "failed",
+      "createdAt": 0,
+      "updatedAt": 0,
+      "downloadUrl": ""
+     }
+    }
+   },
+   {
+    "sent": {
+     "job": {
+      "id": "5",
+      "status": "running",
+      "createdAt": 0,
+      "updatedAt": 0,
+      "downloadUrl": null
+     }
+    },
+    "kept": {
+     "job": {
+      "id": "5",
+      "status": "running",
+      "createdAt": 0,
+      "updatedAt": 0
+     }
+    }
+   },
+   {
+    "sent": {
+     "job": {
+      "id": "�",
+      "status": "failed",
+      "createdAt": 1000000000000000,
+      "updatedAt": 0,
+      "downloadUrl": "F\\#"
+     }
+    },
+    "kept": {
+     "job": {
+      "id": "�",
+      "status": "failed",
+      "createdAt": 1000000000000000,
+      "updatedAt": 0,
+      "downloadUrl": "F\\#"
+     }
+    }
+   }
+  ]
+ },
+ "getLatestExport": {
+  "answers": [
+   {
+    "sent": {
+     "job": {
+      "id": "#^<",
+      "status": "pending",
+      "createdAt": 0,
+      "updatedAt": -1000000000000000,
+      "downloadUrl": null
+     },
+     "canStartNew": true,
+     "nextAvailableAt": null
+    },
+    "kept": {
+     "job": {
+      "id": "#^<",
+      "status": "pending",
+      "createdAt": 0,
+      "updatedAt": -1000000000000000
+     },
+     "canStartNew": true
+    }
+   },
+   {
+    "sent": {
+     "job": null,
+     "canStartNew": false,
+     "nextAvailableAt": null
+    },
+    "kept": {
+     "canStartNew": false
+    }
+   },
+   {
+    "sent": {
+     "job": null,
+     "canStartNew": false,
+     "nextAvailableAt": 1000000000000000
+    },
+    "kept": {
+     "canStartNew": false,
+     "nextAvailableAt": 1000000000000000
+    }
+   }
+  ]
+ },
+ "getAuthConfig": {
+  "answers": [
+   {
+    "sent": {
+     "primary": "workos",
+     "signupsDisabled": false,
+     "accountChangesPaused": true,
+     "minimumAppVersions": {
+      "android": "\u0000",
+      "apple": "U}"
+     }
+    },
+    "kept": {
+     "primary": "workos",
+     "signupsDisabled": false,
+     "accountChangesPaused": true,
+     "minimumAppVersions": {
+      "android": "\u0000",
+      "apple": "U}"
+     }
+    }
+   },
+   {
+    "sent": {
+     "primary": "workos",
+     "signupsDisabled": true,
+     "accountChangesPaused": true,
+     "minimumAppVersions": {
+      "android": "",
+      "apple": "Q3"
+     }
+    },
+    "kept": {
+     "primary": "workos",
+     "signupsDisabled": true,
+     "accountChangesPaused": true,
+     "minimumAppVersions": {
+      "android": "",
+      "apple": "Q3"
+     }
+    }
+   },
+   {
+    "sent": {
+     "primary": "workos",
+     "signupsDisabled": true,
+     "accountChangesPaused": true,
+     "minimumAppVersions": {
+      "android": "",
+      "apple": "0"
+     }
+    },
+    "kept": {
+     "primary": "workos",
+     "signupsDisabled": true,
+     "accountChangesPaused": true,
+     "minimumAppVersions": {
+      "android": "",
+      "apple": "0"
+     }
+    }
+   }
+  ]
+ },
+ "bootstrapAccount": {
+  "answers": [
+   {
+    "sent": {
+     "status": "ok",
+     "teakUserId": ""
+    },
+    "kept": {
+     "status": "ok",
+     "teakUserId": ""
+    }
+   },
+   {
+    "sent": {
+     "status": "quarantined",
+     "reason": "hJ\\"
+    },
+    "kept": {
+     "status": "quarantined",
+     "reason": "hJ\\"
+    }
+   },
+   {
+    "sent": {
+     "status": "ok",
+     "teakUserId": ""
+    },
+    "kept": {
+     "status": "ok",
+     "teakUserId": ""
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "platform": "web"
+    },
+    "kept": {
+     "platform": "web"
+    }
+   },
+   {
+    "sent": {},
+    "kept": {}
+   },
+   {
+    "sent": {
+     "authMethod": "\t",
+     "platform": "web"
+    },
+    "kept": {
+     "authMethod": "\t",
+     "platform": "web"
+    }
+   }
+  ]
+ },
+ "updateMe": {
+  "answers": [
+   {
+    "sent": {
+     "locale": ":0"
+    },
+    "kept": {
+     "locale": ":0"
+    }
+   },
+   {
+    "sent": {
+     "locale": "\u0000"
+    },
+    "kept": {
+     "locale": "\u0000"
+    }
+   },
+   {
+    "sent": {
+     "locale": "�"
+    },
+    "kept": {
+     "locale": "�"
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "locale": "8p"
+    },
+    "kept": {
+     "locale": "8p"
+    }
+   },
+   {
+    "sent": {
+     "locale": "awx"
+    },
+    "kept": {
+     "locale": "awx"
+    }
+   },
+   {
+    "sent": {
+     "locale": "�"
+    },
+    "kept": {
+     "locale": "�"
+    }
+   }
+  ]
+ },
+ "listApiKeys": {
+  "answers": [
+   {
+    "sent": {
+     "items": [
+      {
+       "id": "ck-",
+       "name": "",
+       "keyPrefix": "\n",
+       "maskedKey": "😀",
+       "access": "full_access",
+       "status": "active",
+       "createdAt": 0,
+       "updatedAt": 0,
+       "lastUsedAt": -1000000000000000
+      }
+     ]
+    },
+    "kept": {
+     "items": [
+      {
+       "id": "ck-",
+       "name": "",
+       "keyPrefix": "\n",
+       "maskedKey": "😀",
+       "access": "full_access",
+       "status": "active",
+       "createdAt": 0,
+       "updatedAt": 0,
+       "lastUsedAt": -1000000000000000
+      }
+     ]
+    }
+   },
+   {
+    "sent": {
+     "items": []
+    },
+    "kept": {
+     "items": []
+    }
+   },
+   {
+    "sent": {
+     "items": []
+    },
+    "kept": {
+     "items": []
+    }
+   }
+  ]
+ },
+ "createApiKey": {
+  "answers": [
+   {
+    "sent": {
+     "id": "0",
+     "name": "�",
+     "keyPrefix": "",
+     "key": "😀",
+     "access": "full_access",
+     "status": "active",
+     "createdAt": 0
+    },
+    "kept": {
+     "id": "0",
+     "name": "�",
+     "keyPrefix": "",
+     "key": "😀",
+     "access": "full_access",
+     "status": "active",
+     "createdAt": 0
+    }
+   },
+   {
+    "sent": {
+     "id": "-1",
+     "name": "^e",
+     "keyPrefix": "a",
+     "key": "�",
+     "access": "full_access",
+     "status": "active",
+     "createdAt": 0
+    },
+    "kept": {
+     "id": "-1",
+     "name": "^e",
+     "keyPrefix": "a",
+     "key": "�",
+     "access": "full_access",
+     "status": "active",
+     "createdAt": 0
+    }
+   },
+   {
+    "sent": {
+     "id": "N",
+     "name": "-1",
+     "keyPrefix": "\u0000",
+     "key": "O",
+     "access": "full_access",
+     "status": "active",
+     "createdAt": 0
+    },
+    "kept": {
+     "id": "N",
+     "name": "-1",
+     "keyPrefix": "\u0000",
+     "key": "O",
+     "access": "full_access",
+     "status": "active",
+     "createdAt": 0
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "name": "\u0000"
+    },
+    "kept": {
+     "name": "\u0000"
+    }
+   },
+   {
+    "sent": {
+     "name": "\t"
+    },
+    "kept": {
+     "name": "\t"
+    }
+   },
+   {
+    "sent": {
+     "name": ""
+    },
+    "kept": {
+     "name": ""
+    }
+   }
+  ]
+ },
+ "revokeAllApiKeys": {
+  "answers": [
+   {
+    "sent": {
+     "revokedCount": 0,
+     "hasMore": false
+    },
+    "kept": {
+     "revokedCount": 0,
+     "hasMore": false
+    }
+   },
+   {
+    "sent": {
+     "revokedCount": 8,
+     "hasMore": true
+    },
+    "kept": {
+     "revokedCount": 8,
+     "hasMore": true
+    }
+   },
+   {
+    "sent": {
+     "revokedCount": 5,
+     "hasMore": false
+    },
+    "kept": {
+     "revokedCount": 5,
+     "hasMore": false
+    }
+   }
+  ]
+ },
+ "rotateApiKey": {
+  "answers": [
+   {
+    "sent": {
+     "id": "",
+     "name": "Xl!",
+     "keyPrefix": "",
+     "key": "FY<",
+     "access": "full_access",
+     "status": "active",
+     "createdAt": 1000000000000000
+    },
+    "kept": {
+     "id": "",
+     "name": "Xl!",
+     "keyPrefix": "",
+     "key": "FY<",
+     "access": "full_access",
+     "status": "active",
+     "createdAt": 1000000000000000
+    }
+   },
+   {
+    "sent": {
+     "id": "Ow",
+     "name": "",
+     "keyPrefix": "Ru?",
+     "key": "😀",
+     "access": "full_access",
+     "status": "active",
+     "createdAt": -1000000000000000
+    },
+    "kept": {
+     "id": "Ow",
+     "name": "",
+     "keyPrefix": "Ru?",
+     "key": "😀",
+     "access": "full_access",
+     "status": "active",
+     "createdAt": -1000000000000000
+    }
+   },
+   {
+    "sent": {
+     "id": "",
+     "name": "",
+     "keyPrefix": " ",
+     "key": "\u0000",
+     "access": "full_access",
+     "status": "active",
+     "createdAt": 0
+    },
+    "kept": {
+     "id": "",
+     "name": "",
+     "keyPrefix": " ",
+     "key": "\u0000",
+     "access": "full_access",
+     "status": "active",
+     "createdAt": 0
+    }
+   }
+  ]
+ },
+ "listSessions": {
+  "answers": [
+   {
+    "sent": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": true,
+      "nextCursor": "\n"
+     }
+    },
+    "kept": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": true,
+      "nextCursor": "\n"
+     }
+    }
+   },
+   {
+    "sent": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": false,
+      "nextCursor": "\u0000"
+     }
+    },
+    "kept": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": false,
+      "nextCursor": "\u0000"
+     }
+    }
+   },
+   {
+    "sent": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": true,
+      "nextCursor": null
+     }
+    },
+    "kept": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": true
+     }
+    }
+   }
+  ]
+ },
+ "revokeOtherSessions": {
+  "answers": [
+   {
+    "sent": {
+     "revokedCount": -7,
+     "hasMore": false
+    },
+    "kept": {
+     "revokedCount": -7,
+     "hasMore": false
+    }
+   },
+   {
+    "sent": {
+     "revokedCount": -1,
+     "hasMore": true
+    },
+    "kept": {
+     "revokedCount": -1,
+     "hasMore": true
+    }
+   },
+   {
+    "sent": {
+     "revokedCount": 2,
+     "hasMore": true
+    },
+    "kept": {
+     "revokedCount": 2,
+     "hasMore": true
+    }
+   }
+  ]
+ },
+ "listConnections": {
+  "answers": [
+   {
+    "sent": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": false,
+      "nextCursor": "�"
+     }
+    },
+    "kept": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": false,
+      "nextCursor": "�"
+     }
+    }
+   },
+   {
+    "sent": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": true,
+      "nextCursor": null
+     }
+    },
+    "kept": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": true
+     }
+    }
+   },
+   {
+    "sent": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": false,
+      "nextCursor": null
+     }
+    },
+    "kept": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": false
+     }
+    }
+   }
+  ]
+ },
+ "getBilling": {
+  "answers": [
+   {
+    "sent": {
+     "enabled": true,
+     "subscription": {
+      "endsAt": null
+     }
+    },
+    "kept": {
+     "enabled": true,
+     "subscription": {}
+    }
+   },
+   {
+    "sent": {
+     "enabled": true,
+     "subscription": {
+      "endsAt": null
+     }
+    },
+    "kept": {
+     "enabled": true,
+     "subscription": {}
+    }
+   },
+   {
+    "sent": {
+     "enabled": true,
+     "subscription": {
+      "endsAt": null
+     }
+    },
+    "kept": {
+     "enabled": true,
+     "subscription": {}
+    }
+   }
+  ]
+ },
+ "createCheckout": {
+  "answers": [
+   {
+    "sent": {
+     "url": "\t"
+    },
+    "kept": {
+     "url": "\t"
+    }
+   },
+   {
+    "sent": {
+     "url": ""
+    },
+    "kept": {
+     "url": ""
+    }
+   },
+   {
+    "sent": {
+     "url": ""
+    },
+    "kept": {
+     "url": ""
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "productId": ""
+    },
+    "kept": {
+     "productId": ""
+    }
+   },
+   {
+    "sent": {
+     "productId": ""
+    },
+    "kept": {
+     "productId": ""
+    }
+   },
+   {
+    "sent": {
+     "productId": ""
+    },
+    "kept": {
+     "productId": ""
+    }
+   }
+  ]
+ },
+ "createBillingPortal": {
+  "answers": [
+   {
+    "sent": {
+     "url": "-1"
+    },
+    "kept": {
+     "url": "-1"
+    }
+   },
+   {
+    "sent": {
+     "url": ""
+    },
+    "kept": {
+     "url": ""
+    }
+   },
+   {
+    "sent": {
+     "url": ""
+    },
+    "kept": {
+     "url": ""
+    }
+   }
+  ]
+ },
+ "getEmailSaving": {
+  "answers": [
+   {
+    "sent": {
+     "address": " ",
+     "enabled": false,
+     "lastReceivedAt": 0,
+     "sender": "`u!",
+     "senderVerified": true
+    },
+    "kept": {
+     "address": " ",
+     "enabled": false,
+     "lastReceivedAt": 0,
+     "sender": "`u!",
+     "senderVerified": true
+    }
+   },
+   {
+    "sent": {
+     "address": "yG",
+     "enabled": false,
+     "lastReceivedAt": 1000000000000000,
+     "sender": "",
+     "senderVerified": true
+    },
+    "kept": {
+     "address": "yG",
+     "enabled": false,
+     "lastReceivedAt": 1000000000000000,
+     "sender": "",
+     "senderVerified": true
+    }
+   },
+   {
+    "sent": {
+     "address": "",
+     "enabled": false,
+     "lastReceivedAt": null,
+     "sender": "Qw5",
+     "senderVerified": false
+    },
+    "kept": {
+     "address": "",
+     "enabled": false,
+     "sender": "Qw5",
+     "senderVerified": false
+    }
+   }
+  ]
+ },
+ "setEmailSaving": {
+  "answers": [
+   {
+    "sent": {
+     "address": "",
+     "enabled": true,
+     "lastReceivedAt": -1000000000000000,
+     "sender": "",
+     "senderVerified": false
+    },
+    "kept": {
+     "address": "",
+     "enabled": true,
+     "lastReceivedAt": -1000000000000000,
+     "sender": "",
+     "senderVerified": false
+    }
+   },
+   {
+    "sent": {
+     "address": "BOl",
+     "enabled": true,
+     "lastReceivedAt": null,
+     "sender": "",
+     "senderVerified": true
+    },
+    "kept": {
+     "address": "BOl",
+     "enabled": true,
+     "sender": "",
+     "senderVerified": true
+    }
+   },
+   {
+    "sent": {
+     "address": "\t",
+     "enabled": true,
+     "lastReceivedAt": null,
+     "sender": "\u0000",
+     "senderVerified": false
+    },
+    "kept": {
+     "address": "\t",
+     "enabled": true,
+     "sender": "\u0000",
+     "senderVerified": false
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "enabled": true
+    },
+    "kept": {
+     "enabled": true
+    }
+   },
+   {
+    "sent": {
+     "enabled": true
+    },
+    "kept": {
+     "enabled": true
+    }
+   },
+   {
+    "sent": {
+     "enabled": false
+    },
+    "kept": {
+     "enabled": false
+    }
+   }
+  ]
+ },
+ "getVaultSetup": {
+  "answers": [
+   {
+    "sent": {
+     "status": "running",
+     "startedAt": null
+    },
+    "kept": {
+     "status": "running"
+    }
+   },
+   {
+    "sent": {
+     "status": "ready",
+     "startedAt": 1000000000000000
+    },
+    "kept": {
+     "status": "ready",
+     "startedAt": 1000000000000000
+    }
+   },
+   {
+    "sent": {
+     "status": "running",
+     "startedAt": null
+    },
+    "kept": {
+     "status": "running"
+    }
+   }
+  ]
+ },
+ "getTrashCount": {
+  "answers": [
+   {
+    "sent": {
+     "count": 2,
+     "more": true
+    },
+    "kept": {
+     "count": 2,
+     "more": true
+    }
+   },
+   {
+    "sent": {
+     "count": -6,
+     "more": false
+    },
+    "kept": {
+     "count": -6,
+     "more": false
+    }
+   },
+   {
+    "sent": {
+     "count": -3,
+     "more": true
+    },
+    "kept": {
+     "count": -3,
+     "more": true
+    }
+   }
+  ]
+ },
+ "emptyTrash": {
+  "answers": [
+   {
+    "sent": {
+     "count": -3,
+     "more": true
+    },
+    "kept": {
+     "count": -3,
+     "more": true
+    }
+   },
+   {
+    "sent": {
+     "count": -2,
+     "more": true
+    },
+    "kept": {
+     "count": -2,
+     "more": true
+    }
+   },
+   {
+    "sent": {
+     "count": 3,
+     "more": true
+    },
+    "kept": {
+     "count": 3,
+     "more": true
+    }
+   }
+  ]
+ },
+ "listTopSites": {
+  "answers": [
+   {
+    "sent": {
+     "items": [
+      {
+       "host": "w4i",
+       "label": "W<G",
+       "count": 0
+      },
+      {
+       "host": "�",
+       "label": "=*3",
+       "count": 6
+      },
+      {
+       "host": "0",
+       "label": "qCG",
+       "count": 2
+      }
+     ]
+    },
+    "kept": {
+     "items": [
+      {
+       "host": "w4i",
+       "label": "W<G",
+       "count": 0
+      },
+      {
+       "host": "�",
+       "label": "=*3",
+       "count": 6
+      },
+      {
+       "host": "0",
+       "label": "qCG",
+       "count": 2
+      }
+     ]
+    }
+   },
+   {
+    "sent": {
+     "items": [
+      {
+       "host": ">3",
+       "label": "\u0000",
+       "count": -5
+      },
+      {
+       "host": "",
+       "label": "l+i",
+       "count": -2
+      },
+      {
+       "host": " ",
+       "label": "",
+       "count": 4
+      }
+     ]
+    },
+    "kept": {
+     "items": [
+      {
+       "host": ">3",
+       "label": "\u0000",
+       "count": -5
+      },
+      {
+       "host": "",
+       "label": "l+i",
+       "count": -2
+      },
+      {
+       "host": " ",
+       "label": "",
+       "count": 4
+      }
+     ]
+    }
+   },
+   {
+    "sent": {
+     "items": [
+      {
+       "host": "^u",
+       "label": "",
+       "count": 6
+      },
+      {
+       "host": "+V",
+       "label": "0",
+       "count": 1
+      },
+      {
+       "host": "0",
+       "label": "0",
+       "count": 2
+      }
+     ]
+    },
+    "kept": {
+     "items": [
+      {
+       "host": "^u",
+       "label": "",
+       "count": 6
+      },
+      {
+       "host": "+V",
+       "label": "0",
+       "count": 1
+      },
+      {
+       "host": "0",
+       "label": "0",
+       "count": 2
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "getHiddenCards": {
+  "answers": [
+   {
+    "sent": {
+     "hidden": false
+    },
+    "kept": {
+     "hidden": false
+    }
+   },
+   {
+    "sent": {
+     "hidden": false
+    },
+    "kept": {
+     "hidden": false
+    }
+   },
+   {
+    "sent": {
+     "hidden": false
+    },
+    "kept": {
+     "hidden": false
+    }
+   }
+  ]
+ },
+ "listLibraryCards": {
+  "answers": [
+   {
+    "sent": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": true,
+      "nextCursor": "\n"
+     }
+    },
+    "kept": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": true,
+      "nextCursor": "\n"
+     }
+    }
+   },
+   {
+    "sent": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": true,
+      "nextCursor": ""
+     },
+     "relevanceRanked": false
+    },
+    "kept": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": true,
+      "nextCursor": ""
+     },
+     "relevanceRanked": false
+    }
+   },
+   {
+    "sent": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": true,
+      "nextCursor": null
+     }
+    },
+    "kept": {
+     "items": [],
+     "pageInfo": {
+      "hasMore": true
+     }
+    }
+   }
+  ]
+ },
+ "requestLibraryMeaning": {
+  "answers": [
+   {
+    "sent": {
+     "outcome": "skipped"
+    },
+    "kept": {
+     "outcome": "skipped"
+    }
+   },
+   {
+    "sent": {
+     "outcome": "skipped"
+    },
+    "kept": {
+     "outcome": "skipped"
+    }
+   },
+   {
+    "sent": {
+     "outcome": "rate_limited"
+    },
+    "kept": {
+     "outcome": "rate_limited"
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "q": "-1",
+     "folder": "-1"
+    },
+    "kept": {
+     "q": "-1",
+     "folder": "-1"
+    }
+   },
+   {
+    "sent": {
+     "q": "\n"
+    },
+    "kept": {
+     "q": "\n"
+    }
+   },
+   {
+    "sent": {
+     "q": "FpB",
+     "folder": "\u0000",
+     "folderQuery": ""
+    },
+    "kept": {
+     "q": "FpB",
+     "folder": "\u0000",
+     "folderQuery": ""
+    }
+   }
+  ]
+ },
+ "requestLibraryRelevance": {
+  "answers": [
+   {
+    "sent": {
+     "outcome": "unavailable"
+    },
+    "kept": {
+     "outcome": "unavailable"
+    }
+   },
+   {
+    "sent": {
+     "outcome": "anchor_unavailable"
+    },
+    "kept": {
+     "outcome": "anchor_unavailable"
+    }
+   },
+   {
+    "sent": {
+     "outcome": "skipped"
+    },
+    "kept": {
+     "outcome": "skipped"
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "savedTo": 0,
+     "sort": "shuffle",
+     "excludePinned": false
+    },
+    "kept": {
+     "savedTo": 0,
+     "sort": "shuffle",
+     "excludePinned": false
+    }
+   },
+   {
+    "sent": {
+     "savedFrom": 0
+    },
+    "kept": {
+     "savedFrom": 0
+    }
+   },
+   {
+    "sent": {
+     "type": [
+      "video",
+      "audio",
+      "video"
+     ]
+    },
+    "kept": {
+     "type": [
+      "video",
+      "audio",
+      "video"
+     ]
+    }
+   }
+  ]
+ },
+ "listCardLinkSuggestions": {
+  "answers": [
+   {
+    "sent": {
+     "items": []
+    },
+    "kept": {
+     "items": []
+    }
+   },
+   {
+    "sent": {
+     "items": []
+    },
+    "kept": {
+     "items": []
+    }
+   },
+   {
+    "sent": {
+     "items": []
+    },
+    "kept": {
+     "items": []
+    }
+   }
+  ]
+ },
+ "listCardLinkTargets": {
+  "answers": [
+   {
+    "sent": {
+     "items": [
+      {
+       "id": "\t",
+       "missing": true,
+       "title": "\n",
+       "type": null
+      },
+      {
+       "id": "{Mo",
+       "missing": false,
+       "title": null,
+       "type": null
+      },
+      {
+       "id": "",
+       "missing": false,
+       "title": null,
+       "type": null
+      }
+     ]
+    },
+    "kept": {
+     "items": [
+      {
+       "id": "\t",
+       "missing": true,
+       "title": "\n"
+      },
+      {
+       "id": "{Mo",
+       "missing": false
+      },
+      {
+       "id": "",
+       "missing": false
+      }
+     ]
+    }
+   },
+   {
+    "sent": {
+     "items": [
+      {
+       "id": "",
+       "missing": true,
+       "title": "{C",
+       "type": null
+      }
+     ]
+    },
+    "kept": {
+     "items": [
+      {
+       "id": "",
+       "missing": true,
+       "title": "{C"
+      }
+     ]
+    }
+   },
+   {
+    "sent": {
+     "items": [
+      {
+       "id": "\u0000",
+       "missing": false,
+       "title": "&;'",
+       "type": null
+      },
+      {
+       "id": "28",
+       "missing": true,
+       "title": null,
+       "type": "image"
+      },
+      {
+       "id": "�",
+       "missing": false,
+       "title": "",
+       "type": null
+      }
+     ]
+    },
+    "kept": {
+     "items": [
+      {
+       "id": "\u0000",
+       "missing": false,
+       "title": "&;'"
+      },
+      {
+       "id": "28",
+       "missing": true,
+       "type": "image"
+      },
+      {
+       "id": "�",
+       "missing": false,
+       "title": ""
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "getCardFileUrl": {
+  "answers": [
+   {
+    "sent": {
+     "url": null
+    },
+    "kept": {}
+   },
+   {
+    "sent": {
+     "url": ""
+    },
+    "kept": {
+     "url": ""
+    }
+   },
+   {
+    "sent": {
+     "url": null
+    },
+    "kept": {}
+   }
+  ]
+ },
+ "refreshCardMediaUrl": {
+  "answers": [
+   {
+    "sent": {
+     "url": null
+    },
+    "kept": {}
+   },
+   {
+    "sent": {
+     "url": "\n"
+    },
+    "kept": {
+     "url": "\n"
+    }
+   },
+   {
+    "sent": {
+     "url": "e+@"
+    },
+    "kept": {
+     "url": "e+@"
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "key": "\t"
+    },
+    "kept": {
+     "key": "\t"
+    }
+   },
+   {
+    "sent": {
+     "url": "😀"
+    },
+    "kept": {
+     "url": "😀"
+    }
+   },
+   {
+    "sent": {
+     "key": " ",
+     "rendition": "compact"
+    },
+    "kept": {
+     "key": " ",
+     "rendition": "compact"
+    }
+   }
+  ]
+ },
+ "getCardSimilarSummary": {
+  "answers": [
+   {
+    "sent": {
+     "status": "pending"
+    },
+    "kept": {
+     "status": "pending"
+    }
+   },
+   {
+    "sent": {
+     "status": "ok",
+     "title": "\n"
+    },
+    "kept": {
+     "status": "ok",
+     "title": "\n"
+    }
+   },
+   {
+    "sent": {
+     "status": "pending",
+     "title": "-="
+    },
+    "kept": {
+     "status": "pending",
+     "title": "-="
+    }
+   }
+  ]
+ },
+ "listCardBacklinks": {
+  "answers": [
+   {
+    "sent": {
+     "items": [
+      {
+       "id": "",
+       "title": "0",
+       "type": "link"
+      },
+      {
+       "id": "+lu",
+       "title": null,
+       "type": "palette"
+      },
+      {
+       "id": "",
+       "title": null,
+       "type": "audio"
+      }
+     ],
+     "hasMore": true
+    },
+    "kept": {
+     "items": [
+      {
+       "id": "",
+       "title": "0",
+       "type": "link"
+      },
+      {
+       "id": "+lu",
+       "type": "palette"
+      },
+      {
+       "id": "",
+       "type": "audio"
+      }
+     ],
+     "hasMore": true
+    }
+   },
+   {
+    "sent": {
+     "items": [
+      {
+       "id": "\t",
+       "title": null,
+       "type": "quote"
+      },
+      {
+       "id": "&7M",
+       "title": null,
+       "type": "text"
+      },
+      {
+       "id": "",
+       "title": "\t",
+       "type": "image"
+      }
+     ],
+     "hasMore": true
+    },
+    "kept": {
+     "items": [
+      {
+       "id": "\t",
+       "type": "quote"
+      },
+      {
+       "id": "&7M",
+       "type": "text"
+      },
+      {
+       "id": "",
+       "title": "\t",
+       "type": "image"
+      }
+     ],
+     "hasMore": true
+    }
+   },
+   {
+    "sent": {
+     "items": [
+      {
+       "id": "\n",
+       "title": null,
+       "type": "document"
+      },
+      {
+       "id": "C",
+       "title": null,
+       "type": "quote"
+      },
+      {
+       "id": "0",
+       "title": null,
+       "type": "quote"
+      }
+     ],
+     "hasMore": true
+    },
+    "kept": {
+     "items": [
+      {
+       "id": "\n",
+       "type": "document"
+      },
+      {
+       "id": "C",
+       "type": "quote"
+      },
+      {
+       "id": "0",
+       "type": "quote"
+      }
+     ],
+     "hasMore": true
+    }
+   }
+  ]
+ },
+ "undoCardThumbnail": {
+  "answers": [
+   {
+    "sent": {
+     "status": "restored"
+    },
+    "kept": {
+     "status": "restored"
+    }
+   },
+   {
+    "sent": {
+     "status": "restored",
+     "\n": null,
+     "0XI": -1000000000000000
+    },
+    "kept": {
+     "status": "restored"
+    }
+   },
+   {
+    "sent": {
+     "status": "expired"
+    },
+    "kept": {
+     "status": "expired"
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "changeId": "gtJ"
+    },
+    "kept": {
+     "changeId": "gtJ"
+    }
+   },
+   {
+    "sent": {
+     "changeId": ""
+    },
+    "kept": {
+     "changeId": ""
+    }
+   },
+   {
+    "sent": {
+     "changeId": "�"
+    },
+    "kept": {
+     "changeId": "�"
+    }
+   }
+  ]
+ },
+ "getCardLinkCheck": {
+  "answers": [
+   {
+    "sent": {
+     "check": {
+      "checkedAt": -1000000000000000,
+      "outcome": "dead"
+     }
+    },
+    "kept": {
+     "check": {
+      "checkedAt": -1000000000000000,
+      "outcome": "dead"
+     }
+    }
+   },
+   {
+    "sent": {
+     "check": null
+    },
+    "kept": {}
+   },
+   {
+    "sent": {
+     "check": null
+    },
+    "kept": {}
+   }
+  ]
+ },
+ "checkCardLink": {
+  "answers": [
+   {
+    "sent": {
+     "target": "unavailable"
+    },
+    "kept": {
+     "target": "unavailable"
+    }
+   },
+   {
+    "sent": {
+     "target": "archive",
+     "url": "",
+     "capturedAt": 0,
+     "kind": "full",
+     "outcome": "cached_alive"
+    },
+    "kept": {
+     "target": "archive",
+     "url": "",
+     "outcome": "cached_alive",
+     "capturedAt": 0,
+     "kind": "full"
+    }
+   },
+   {
+    "sent": {
+     "target": "archive",
+     "url": "`",
+     "capturedAt": 1000000000000000,
+     "kind": "text_only",
+     "outcome": "alive"
+    },
+    "kept": {
+     "target": "archive",
+     "url": "`",
+     "outcome": "alive",
+     "capturedAt": 1000000000000000,
+     "kind": "text_only"
+    }
+   }
+  ]
+ },
+ "startLinkPaste": {
+  "answers": [
+   {
+    "sent": {
+     "id": "\n"
+    },
+    "kept": {
+     "id": "\n"
+    }
+   },
+   {
+    "sent": {
+     "id": "\t"
+    },
+    "kept": {
+     "id": "\t"
+    }
+   },
+   {
+    "sent": {
+     "id": "-1"
+    },
+    "kept": {
+     "id": "-1"
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "urls": [
+      ""
+     ]
+    },
+    "kept": {
+     "urls": [
+      ""
+     ]
+    }
+   },
+   {
+    "sent": {
+     "urls": [
+      "",
+      "",
+      "l"
+     ]
+    },
+    "kept": {
+     "urls": [
+      "",
+      "",
+      "l"
+     ]
+    }
+   },
+   {
+    "sent": {
+     "urls": []
+    },
+    "kept": {
+     "urls": []
+    }
+   }
+  ]
+ },
+ "getLinkPaste": {
+  "answers": [
+   {
+    "sent": {
+     "status": "stopped_at_limit",
+     "total": -7,
+     "processed": 3,
+     "created": 1,
+     "resaved": 8,
+     "failed": 6,
+     "omittedOverLimit": -3,
+     "omittedRepeats": -8
+    },
+    "kept": {
+     "status": "stopped_at_limit",
+     "total": -7,
+     "processed": 3,
+     "created": 1,
+     "resaved": 8,
+     "failed": 6,
+     "omittedOverLimit": -3,
+     "omittedRepeats": -8
+    }
+   },
+   {
+    "sent": {
+     "status": "running",
+     "total": 6,
+     "processed": 7,
+     "created": 7,
+     "resaved": -1,
+     "failed": -2,
+     "omittedOverLimit": -3,
+     "omittedRepeats": 2
+    },
+    "kept": {
+     "status": "running",
+     "total": 6,
+     "processed": 7,
+     "created": 7,
+     "resaved": -1,
+     "failed": -2,
+     "omittedOverLimit": -3,
+     "omittedRepeats": 2
+    }
+   },
+   {
+    "sent": {
+     "status": "done",
+     "total": 0,
+     "processed": 3,
+     "created": -8,
+     "resaved": 2,
+     "failed": -9,
+     "omittedOverLimit": 8,
+     "omittedRepeats": 9
+    },
+    "kept": {
+     "status": "done",
+     "total": 0,
+     "processed": 3,
+     "created": -8,
+     "resaved": 2,
+     "failed": -9,
+     "omittedOverLimit": 8,
+     "omittedRepeats": 9
+    }
+   }
+  ]
+ },
+ "prepareMultipartUpload": {
+  "answers": [
+   {
+    "sent": {
+     "sessionId": "\u0000",
+     "uploadKey": "O)",
+     "partSize": -2,
+     "partUrls": [
+      {
+       "partNumber": -1,
+       "uploadUrl": ":zt"
+      },
+      {
+       "partNumber": 6,
+       "uploadUrl": ""
+      },
+      {
+       "partNumber": 9,
+       "uploadUrl": "k;J"
+      }
+     ],
+     "uploadedParts": [
+      -3,
+      -3,
+      -1
+     ]
+    },
+    "kept": {
+     "sessionId": "\u0000",
+     "uploadKey": "O)",
+     "partSize": -2,
+     "partUrls": [
+      {
+       "partNumber": -1,
+       "uploadUrl": ":zt"
+      },
+      {
+       "partNumber": 6,
+       "uploadUrl": ""
+      },
+      {
+       "partNumber": 9,
+       "uploadUrl": "k;J"
+      }
+     ],
+     "uploadedParts": [
+      -3,
+      -3,
+      -1
+     ]
+    }
+   },
+   {
+    "sent": {
+     "sessionId": "",
+     "uploadKey": "\t",
+     "partSize": -2,
+     "partUrls": [
+      {
+       "partNumber": 3,
+       "uploadUrl": ""
+      },
+      {
+       "partNumber": -7,
+       "uploadUrl": ""
+      },
+      {
+       "partNumber": 6,
+       "uploadUrl": "\t"
+      }
+     ],
+     "uploadedParts": [
+      1,
+      6,
+      9
+     ]
+    },
+    "kept": {
+     "sessionId": "",
+     "uploadKey": "\t",
+     "partSize": -2,
+     "partUrls": [
+      {
+       "partNumber": 3,
+       "uploadUrl": ""
+      },
+      {
+       "partNumber": -7,
+       "uploadUrl": ""
+      },
+      {
+       "partNumber": 6,
+       "uploadUrl": "\t"
+      }
+     ],
+     "uploadedParts": [
+      1,
+      6,
+      9
+     ]
+    }
+   },
+   {
+    "sent": {
+     "sessionId": "",
+     "uploadKey": "",
+     "partSize": -7,
+     "partUrls": [
+      {
+       "partNumber": -3,
+       "uploadUrl": "0"
+      },
+      {
+       "partNumber": -5,
+       "uploadUrl": ""
+      },
+      {
+       "partNumber": 2,
+       "uploadUrl": "j#_"
+      }
+     ],
+     "uploadedParts": []
+    },
+    "kept": {
+     "sessionId": "",
+     "uploadKey": "",
+     "partSize": -7,
+     "partUrls": [
+      {
+       "partNumber": -3,
+       "uploadUrl": "0"
+      },
+      {
+       "partNumber": -5,
+       "uploadUrl": ""
+      },
+      {
+       "partNumber": 2,
+       "uploadUrl": "j#_"
+      }
+     ],
+     "uploadedParts": []
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "fileName": "",
+     "fileSize": 1000000000000000,
+     "fileLastModified": -1000000000000000,
+     "fileType": "�"
+    },
+    "kept": {
+     "fileName": "",
+     "fileSize": 1000000000000000,
+     "fileLastModified": -1000000000000000,
+     "fileType": "�"
+    }
+   },
+   {
+    "sent": {
+     "fileName": "|v",
+     "fileSize": 0,
+     "fileLastModified": 1000000000000000,
+     "fileType": ""
+    },
+    "kept": {
+     "fileName": "|v",
+     "fileSize": 0,
+     "fileLastModified": 1000000000000000,
+     "fileType": ""
+    }
+   },
+   {
+    "sent": {
+     "fileName": "�",
+     "fileSize": -1000000000000000,
+     "fileLastModified": 0,
+     "fileType": ">ZZ"
+    },
+    "kept": {
+     "fileName": "�",
+     "fileSize": -1000000000000000,
+     "fileLastModified": 0,
+     "fileType": ">ZZ"
+    }
+   }
+  ]
+ },
+ "recordMultipartPart": {
+  "bodies": [
+   {
+    "sent": {
+     "partNumber": 4,
+     "etag": "=mO",
+     "size": 0
+    },
+    "kept": {
+     "partNumber": 4,
+     "etag": "=mO",
+     "size": 0
+    }
+   },
+   {
+    "sent": {
+     "partNumber": 8,
+     "etag": "",
+     "size": 1000000000000000
+    },
+    "kept": {
+     "partNumber": 8,
+     "etag": "",
+     "size": 1000000000000000
+    }
+   },
+   {
+    "sent": {
+     "partNumber": 8,
+     "etag": "\t",
+     "size": 0
+    },
+    "kept": {
+     "partNumber": 8,
+     "etag": "\t",
+     "size": 0
+    }
+   }
+  ]
+ },
+ "completeMultipartUpload": {
+  "answers": [
+   {
+    "sent": {
+     "uploadKey": "9Rb",
+     "etag": "\t",
+     "size": 0
+    },
+    "kept": {
+     "uploadKey": "9Rb",
+     "etag": "\t",
+     "size": 0
+    }
+   },
+   {
+    "sent": {
+     "uploadKey": "\t",
+     "etag": "0",
+     "size": 0
+    },
+    "kept": {
+     "uploadKey": "\t",
+     "etag": "0",
+     "size": 0
+    }
+   },
+   {
+    "sent": {
+     "uploadKey": "-1",
+     "etag": "�",
+     "size": 0
+    },
+    "kept": {
+     "uploadKey": "-1",
+     "etag": "�",
+     "size": 0
+    }
+   }
+  ]
+ },
+ "getLatestImport": {
+  "answers": [
+   {
+    "sent": {
+     "import": null
+    },
+    "kept": {}
+   },
+   {
+    "sent": {
+     "import": {
+      "id": "0",
+      "mode": "archive",
+      "status": "canceled",
+      "phase": "\t",
+      "fileName": "�",
+      "fileSize": 1000000000000000,
+      "fileLastModified": 0,
+      "parsedCount": 1,
+      "processedCount": -8,
+      "createdCount": 1,
+      "skippedCount": -4,
+      "failedCount": 5,
+      "reportAvailable": true,
+      "createdAt": -100573,
+      "updatedAt": -1000000000000000
+     }
+    },
+    "kept": {
+     "import": {
+      "id": "0",
+      "mode": "archive",
+      "status": "canceled",
+      "phase": "\t",
+      "fileName": "�",
+      "fileSize": 1000000000000000,
+      "fileLastModified": 0,
+      "parsedCount": 1,
+      "processedCount": -8,
+      "createdCount": 1,
+      "skippedCount": -4,
+      "failedCount": 5,
+      "reportAvailable": true,
+      "createdAt": -100573,
+      "updatedAt": -1000000000000000
+     }
+    }
+   },
+   {
+    "sent": {
+     "import": {
+      "id": "0",
+      "mode": "readwise",
+      "status": "canceled",
+      "phase": "",
+      "fileName": "Ym)",
+      "fileSize": 0,
+      "fileLastModified": -0.000126688,
+      "parsedCount": -2,
+      "processedCount": -6,
+      "createdCount": -3,
+      "skippedCount": -1,
+      "failedCount": 4,
+      "reportAvailable": true,
+      "createdAt": 0,
+      "updatedAt": -1000000000000000
+     }
+    },
+    "kept": {
+     "import": {
+      "id": "0",
+      "mode": "readwise",
+      "status": "canceled",
+      "phase": "",
+      "fileName": "Ym)",
+      "fileSize": 0,
+      "fileLastModified": -0.000126688,
+      "parsedCount": -2,
+      "processedCount": -6,
+      "createdCount": -3,
+      "skippedCount": -1,
+      "failedCount": 4,
+      "reportAvailable": true,
+      "createdAt": 0,
+      "updatedAt": -1000000000000000
+     }
+    }
+   }
+  ]
+ },
+ "createImport": {
+  "answers": [
+   {
+    "sent": {
+     "id": "",
+     "partSize": -3,
+     "parts": [],
+     "uploadedParts": [
+      -8
+     ]
+    },
+    "kept": {
+     "id": "",
+     "partSize": -3,
+     "parts": [],
+     "uploadedParts": [
+      -8
+     ]
+    }
+   },
+   {
+    "sent": {
+     "id": "e",
+     "partSize": -1,
+     "parts": [],
+     "uploadedParts": [
+      -3,
+      9,
+      0
+     ]
+    },
+    "kept": {
+     "id": "e",
+     "partSize": -1,
+     "parts": [],
+     "uploadedParts": [
+      -3,
+      9,
+      0
+     ]
+    }
+   },
+   {
+    "sent": {
+     "id": ",",
+     "partSize": 9,
+     "parts": [
+      {
+       "partNumber": 5,
+       "url": "0"
+      }
+     ],
+     "uploadedParts": [
+      5,
+      6,
+      1
+     ]
+    },
+    "kept": {
+     "id": ",",
+     "partSize": 9,
+     "parts": [
+      {
+       "partNumber": 5,
+       "url": "0"
+      }
+     ],
+     "uploadedParts": [
+      5,
+      6,
+      1
+     ]
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "fileName": "\n",
+     "fileSize": 0,
+     "fileLastModified": 1000000000000000,
+     "mode": "readwise"
+    },
+    "kept": {
+     "fileName": "\n",
+     "fileSize": 0,
+     "fileLastModified": 1000000000000000,
+     "mode": "readwise"
+    }
+   },
+   {
+    "sent": {
+     "fileName": "-1",
+     "fileSize": -1000000000000000,
+     "fileLastModified": 1000000000000000,
+     "mode": "instapaper"
+    },
+    "kept": {
+     "fileName": "-1",
+     "fileSize": -1000000000000000,
+     "fileLastModified": 1000000000000000,
+     "mode": "instapaper"
+    }
+   },
+   {
+    "sent": {
+     "fileName": " ",
+     "fileSize": 1000000000000000,
+     "fileLastModified": -1000000000000000,
+     "mode": "csv"
+    },
+    "kept": {
+     "fileName": " ",
+     "fileSize": 1000000000000000,
+     "fileLastModified": -1000000000000000,
+     "mode": "csv"
+    }
+   }
+  ]
+ },
+ "resumeImport": {
+  "answers": [
+   {
+    "sent": {
+     "id": "�",
+     "partSize": 3,
+     "parts": [],
+     "uploadedParts": []
+    },
+    "kept": {
+     "id": "�",
+     "partSize": 3,
+     "parts": [],
+     "uploadedParts": []
+    }
+   },
+   {
+    "sent": {
+     "id": "\u0000",
+     "partSize": -8,
+     "parts": [
+      {
+       "partNumber": -2,
+       "url": "\u0000"
+      },
+      {
+       "partNumber": -2,
+       "url": "vFm"
+      },
+      {
+       "partNumber": 3,
+       "url": ""
+      }
+     ],
+     "uploadedParts": [
+      3
+     ]
+    },
+    "kept": {
+     "id": "\u0000",
+     "partSize": -8,
+     "parts": [
+      {
+       "partNumber": -2,
+       "url": "\u0000"
+      },
+      {
+       "partNumber": -2,
+       "url": "vFm"
+      },
+      {
+       "partNumber": 3,
+       "url": ""
+      }
+     ],
+     "uploadedParts": [
+      3
+     ]
+    }
+   },
+   {
+    "sent": {
+     "id": "",
+     "partSize": -9,
+     "parts": [],
+     "uploadedParts": []
+    },
+    "kept": {
+     "id": "",
+     "partSize": -9,
+     "parts": [],
+     "uploadedParts": []
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "fileName": "",
+     "fileSize": 1000000000000000,
+     "fileLastModified": 0
+    },
+    "kept": {
+     "fileName": "",
+     "fileSize": 1000000000000000,
+     "fileLastModified": 0
+    }
+   },
+   {
+    "sent": {
+     "fileName": "olO",
+     "fileSize": 0,
+     "fileLastModified": 3581520000000
+    },
+    "kept": {
+     "fileName": "olO",
+     "fileSize": 0,
+     "fileLastModified": 3581520000000
+    }
+   },
+   {
+    "sent": {
+     "fileName": "\n",
+     "fileSize": 1000000000000000,
+     "fileLastModified": 0
+    },
+    "kept": {
+     "fileName": "\n",
+     "fileSize": 1000000000000000,
+     "fileLastModified": 0
+    }
+   }
+  ]
+ },
+ "recordImportPart": {
+  "bodies": [
+   {
+    "sent": {
+     "partNumber": 4,
+     "etag": "",
+     "size": 1000000000000000
+    },
+    "kept": {
+     "partNumber": 4,
+     "etag": "",
+     "size": 1000000000000000
+    }
+   },
+   {
+    "sent": {
+     "partNumber": 9,
+     "etag": "",
+     "size": 0
+    },
+    "kept": {
+     "partNumber": 9,
+     "etag": "",
+     "size": 0
+    }
+   },
+   {
+    "sent": {
+     "partNumber": 1,
+     "etag": "�",
+     "size": -1000000000000000
+    },
+    "kept": {
+     "partNumber": 1,
+     "etag": "�",
+     "size": -1000000000000000
+    }
+   }
+  ]
+ },
+ "cancelImport": {
+  "answers": [
+   {
+    "sent": {
+     "canceled": true
+    },
+    "kept": {
+     "canceled": true
+    }
+   },
+   {
+    "sent": {
+     "canceled": true
+    },
+    "kept": {
+     "canceled": true
+    }
+   },
+   {
+    "sent": {
+     "canceled": false
+    },
+    "kept": {
+     "canceled": false
+    }
+   }
+  ]
+ },
+ "getImportReportUrl": {
+  "answers": [
+   {
+    "sent": {
+     "url": "�",
+     "expiresInSeconds": 0
+    },
+    "kept": {
+     "url": "�",
+     "expiresInSeconds": 0
+    }
+   },
+   {
+    "sent": {
+     "url": "",
+     "expiresInSeconds": 0
+    },
+    "kept": {
+     "url": "",
+     "expiresInSeconds": 0
+    }
+   },
+   {
+    "sent": {
+     "url": "",
+     "expiresInSeconds": 0
+    },
+    "kept": {
+     "url": "",
+     "expiresInSeconds": 0
+    }
+   }
+  ]
+ },
+ "listImportFailures": {
+  "answers": [
+   {
+    "sent": {
+     "items": [
+      {
+       "sourceIndex": -8,
+       "item": "+ip",
+       "reason": ""
+      },
+      {
+       "sourceIndex": -7,
+       "item": "",
+       "reason": "\n"
+      },
+      {
+       "sourceIndex": 9,
+       "item": "",
+       "reason": "\n"
+      }
+     ]
+    },
+    "kept": {
+     "items": [
+      {
+       "sourceIndex": -8,
+       "item": "+ip",
+       "reason": ""
+      },
+      {
+       "sourceIndex": -7,
+       "item": "",
+       "reason": "\n"
+      },
+      {
+       "sourceIndex": 9,
+       "item": "",
+       "reason": "\n"
+      }
+     ]
+    }
+   },
+   {
+    "sent": {
+     "items": [
+      {
+       "sourceIndex": -2,
+       "item": " VY",
+       "reason": "�"
+      }
+     ]
+    },
+    "kept": {
+     "items": [
+      {
+       "sourceIndex": -2,
+       "item": " VY",
+       "reason": "�"
+      }
+     ]
+    }
+   },
+   {
+    "sent": {
+     "items": [
+      {
+       "sourceIndex": 0,
+       "item": "",
+       "reason": ""
+      },
+      {
+       "sourceIndex": 7,
+       "item": "",
+       "reason": ""
+      },
+      {
+       "sourceIndex": 2,
+       "item": "JL@",
+       "reason": ""
+      }
+     ]
+    },
+    "kept": {
+     "items": [
+      {
+       "sourceIndex": 0,
+       "item": "",
+       "reason": ""
+      },
+      {
+       "sourceIndex": 7,
+       "item": "",
+       "reason": ""
+      },
+      {
+       "sourceIndex": 2,
+       "item": "JL@",
+       "reason": ""
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "cancelExport": {
+  "answers": [
+   {
+    "sent": {
+     "canceled": true
+    },
+    "kept": {
+     "canceled": true
+    }
+   },
+   {
+    "sent": {
+     "canceled": false
+    },
+    "kept": {
+     "canceled": false
+    }
+   },
+   {
+    "sent": {
+     "canceled": false
+    },
+    "kept": {
+     "canceled": false
+    }
+   }
+  ]
+ },
+ "getExportDownloadUrl": {
+  "answers": [
+   {
+    "sent": {
+     "url": ""
+    },
+    "kept": {
+     "url": ""
+    }
+   },
+   {
+    "sent": {
+     "url": "-1",
+     "expiresInSeconds": 0
+    },
+    "kept": {
+     "url": "-1",
+     "expiresInSeconds": 0
+    }
+   },
+   {
+    "sent": {
+     "url": "�",
+     "expiresInSeconds": 1000000000000000
+    },
+    "kept": {
+     "url": "�",
+     "expiresInSeconds": 1000000000000000
+    }
+   }
+  ]
+ },
+ "previewFolderRule": {
+  "answers": [
+   {
+    "sent": {
+     "error": "'"
+    },
+    "kept": {
+     "error": "'"
+    }
+   },
+   {
+    "sent": {
+     "matches": -7,
+     "capped": true
+    },
+    "kept": {
+     "matches": -7,
+     "capped": true
+    }
+   },
+   {
+    "sent": {
+     "error": "["
+    },
+    "kept": {
+     "error": "["
+    }
+   }
+  ]
+ },
+ "restoreFolder": {
+  "answers": [
+   {
+    "sent": {
+     "id": " ",
+     "name": "",
+     "color": "orange",
+     "kind": "smart",
+     "query": "",
+     "cardCount": null,
+     "rules": {
+      "autoTags": [],
+      "autoFile": {
+       "query": "\u0000",
+       "enabled": false
+      }
+     },
+     "ruleRunId": "😀",
+     "createdAt": 0,
+     "updatedAt": 0
+    },
+    "kept": {
+     "id": " ",
+     "name": "",
+     "color": "orange",
+     "kind": "smart",
+     "query": "",
+     "rules": {
+      "autoTags": [],
+      "autoFile": {
+       "query": "\u0000",
+       "enabled": false
+      }
+     },
+     "ruleRunId": "😀",
+     "createdAt": 0,
+     "updatedAt": 0
+    }
+   },
+   {
+    "sent": {
+     "id": "😀",
+     "name": "4dk",
+     "color": null,
+     "kind": "smart",
+     "query": null,
+     "cardCount": 0,
+     "rules": null,
+     "ruleRunId": null,
+     "createdAt": 0,
+     "updatedAt": 0
+    },
+    "kept": {
+     "id": "😀",
+     "name": "4dk",
+     "kind": "smart",
+     "cardCount": 0,
+     "createdAt": 0,
+     "updatedAt": 0
+    }
+   },
+   {
+    "sent": {
+     "id": "Q`,",
+     "name": "\n",
+     "color": null,
+     "kind": "manual",
+     "query": null,
+     "cardCount": 0,
+     "rules": {
+      "autoTags": [
+       "\u0000",
+       "\u0000"
+      ],
+      "autoFile": {
+       "query": "😀",
+       "enabled": true
+      }
+     },
+     "ruleRunId": "",
+     "createdAt": 0,
+     "updatedAt": 0
+    },
+    "kept": {
+     "id": "Q`,",
+     "name": "\n",
+     "kind": "manual",
+     "cardCount": 0,
+     "rules": {
+      "autoTags": [
+       "\u0000",
+       "\u0000"
+      ],
+      "autoFile": {
+       "query": "😀",
+       "enabled": true
+      }
+     },
+     "ruleRunId": "",
+     "createdAt": 0,
+     "updatedAt": 0
+    }
+   }
+  ]
+ },
+ "setCardFolders": {
+  "answers": [
+   {
+    "sent": {
+     "folderIds": []
+    },
+    "kept": {
+     "folderIds": []
+    }
+   },
+   {
+    "sent": {
+     "folderIds": [
+      "",
+      "d?",
+      " "
+     ]
+    },
+    "kept": {
+     "folderIds": [
+      "",
+      "d?",
+      " "
+     ]
+    }
+   },
+   {
+    "sent": {
+     "folderIds": [
+      ""
+     ]
+    },
+    "kept": {
+     "folderIds": [
+      ""
+     ]
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "folderIds": []
+    },
+    "kept": {
+     "folderIds": []
+    }
+   },
+   {
+    "sent": {
+     "folderIds": [
+      "'~w",
+      "-1"
+     ]
+    },
+    "kept": {
+     "folderIds": [
+      "'~w",
+      "-1"
+     ]
+    }
+   },
+   {
+    "sent": {
+     "folderIds": [
+      "O",
+      "3;",
+      "\n"
+     ]
+    },
+    "kept": {
+     "folderIds": [
+      "O",
+      "3;",
+      "\n"
+     ]
+    }
+   }
+  ]
+ },
+ "getTagSummary": {
+  "answers": [
+   {
+    "sent": {
+     "summary": {
+      "items": [
+       {
+        "name": "0",
+        "count": -8
+       },
+       {
+        "name": "😀",
+        "count": -5,
+        "label": "0"
+       },
+       {
+        "name": "^V[",
+        "count": 2,
+        "label": " "
+       }
+      ],
+      "isComplete": true,
+      "computedAt": 0,
+      "isRefreshing": false
+     }
+    },
+    "kept": {
+     "summary": {
+      "items": [
+       {
+        "name": "0",
+        "count": -8
+       },
+       {
+        "name": "😀",
+        "count": -5,
+        "label": "0"
+       },
+       {
+        "name": "^V[",
+        "count": 2,
+        "label": " "
+       }
+      ],
+      "isComplete": true,
+      "computedAt": 0,
+      "isRefreshing": false
+     }
+    }
+   },
+   {
+    "sent": {
+     "summary": null
+    },
+    "kept": {}
+   },
+   {
+    "sent": {
+     "summary": {
+      "items": [
+       {
+        "name": "=@5",
+        "count": -6
+       }
+      ],
+      "isComplete": true,
+      "computedAt": 1000000000000000,
+      "isRefreshing": true
+     }
+    },
+    "kept": {
+     "summary": {
+      "items": [
+       {
+        "name": "=@5",
+        "count": -6
+       }
+      ],
+      "isComplete": true,
+      "computedAt": 1000000000000000,
+      "isRefreshing": true
+     }
+    }
+   }
+  ]
+ },
+ "getLatestTagOperation": {
+  "answers": [
+   {
+    "sent": {
+     "operation": {
+      "id": "&~",
+      "kind": "delete",
+      "from": "buQ",
+      "to": "�",
+      "status": "failed",
+      "total": -1000000000000000,
+      "processed": 0,
+      "changed": -1000000000000000,
+      "error": null,
+      "createdAt": 1000000000000000,
+      "updatedAt": 0,
+      "completedAt": 0
+     }
+    },
+    "kept": {
+     "operation": {
+      "id": "&~",
+      "kind": "delete",
+      "from": "buQ",
+      "to": "�",
+      "status": "failed",
+      "total": -1000000000000000,
+      "processed": 0,
+      "changed": -1000000000000000,
+      "createdAt": 1000000000000000,
+      "updatedAt": 0,
+      "completedAt": 0
+     }
+    }
+   },
+   {
+    "sent": {
+     "operation": {
+      "id": "0",
+      "kind": "delete",
+      "from": "",
+      "to": "ca7",
+      "status": "completed",
+      "total": 0,
+      "processed": 0,
+      "changed": 1000000000000000,
+      "error": null,
+      "createdAt": 1000000000000000,
+      "updatedAt": 125668000000,
+      "completedAt": null
+     }
+    },
+    "kept": {
+     "operation": {
+      "id": "0",
+      "kind": "delete",
+      "from": "",
+      "to": "ca7",
+      "status": "completed",
+      "total": 0,
+      "processed": 0,
+      "changed": 1000000000000000,
+      "createdAt": 1000000000000000,
+      "updatedAt": 125668000000
+     }
+    }
+   },
+   {
+    "sent": {
+     "operation": null
+    },
+    "kept": {}
+   }
+  ]
+ }
+}

@@ -39,7 +39,7 @@ public struct QueryParams: Hashable, Sendable, ExpressibleByDictionaryLiteral {
 }
 
 /// One `/v1` operation, ready to send: its method, path, query and JSON body, and how to read its answer.
-public struct APIRequest<Value: Decodable & Sendable>: Sendable, Equatable {
+public struct APIRequest<Value: Sendable>: Sendable, Equatable {
     public let method: String
     /// The path under the API's base, such as `v1/cards/abc`.
     public let path: String
@@ -52,13 +52,13 @@ public struct APIRequest<Value: Decodable & Sendable>: Sendable, Equatable {
     let decode: @Sendable (Data) throws -> Value
 
     init(_ method: String, _ path: String, query: QueryParams = [:], body: JSONValue? = nil,
-         notFoundIsNull: Bool = false, decode: (@Sendable (Data) throws -> Value)? = nil) {
+         notFoundIsNull: Bool = false, decode: @escaping @Sendable (Data) throws -> Value) {
         self.method = method
         self.path = path
         self.query = query
         self.body = body
         self.notFoundIsNull = notFoundIsNull
-        self.decode = decode ?? { try JSONDecoder().decode(Value.self, from: $0) }
+        self.decode = decode
     }
 
     /// Reads only: it can run beside writes and doesn't make live views read again.
@@ -69,10 +69,20 @@ public struct APIRequest<Value: Decodable & Sendable>: Sendable, Equatable {
     }
 
     /// The same request, read through `transform` instead.
-    func map<Other: Decodable & Sendable>(_ transform: @escaping @Sendable (Value) throws -> Other) -> APIRequest<Other> {
+    func map<Other: Sendable>(_ transform: @escaping @Sendable (Value) throws -> Other) -> APIRequest<Other> {
         let decode = self.decode
         return APIRequest<Other>(method, path, query: query, body: body, notFoundIsNull: notFoundIsNull) {
             try transform(try decode($0))
+        }
+    }
+}
+
+extension APIRequest where Value: Decodable {
+    /// A request whose answer reads as `Value`.
+    init(_ method: String, _ path: String, query: QueryParams = [:], body: JSONValue? = nil,
+         notFoundIsNull: Bool = false) {
+        self.init(method, path, query: query, body: body, notFoundIsNull: notFoundIsNull) {
+            try JSONDecoder().decode(Value.self, from: $0)
         }
     }
 }

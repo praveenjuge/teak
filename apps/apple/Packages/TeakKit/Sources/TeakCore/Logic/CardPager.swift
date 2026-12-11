@@ -118,7 +118,7 @@ public final class CardPager {
                 if cursor == nil { break }
             }
             let joined = Data("[".utf8) + Data(answers.joined(separator: Data(",".utf8))) + Data("]".utf8)
-            return (joined, { try JSONDecoder().decode([CardPage].self, from: $0) })
+            return (joined, { try JSONDecoder().decode([V1Wire.CardsPageResponse].self, from: $0).map { CardPage($0) } })
         }
     }
 

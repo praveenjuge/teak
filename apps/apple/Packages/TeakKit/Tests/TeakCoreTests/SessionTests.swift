@@ -402,7 +402,7 @@ final class Counter: @unchecked Sendable {
         defer { UserDefaults().removePersistentDomain(forName: group) }
         nonisolated(unsafe) var minimum = "1.0.98"
         let transport = ScriptedTransport { _, _ in
-            (200, ["primary": "workos", "signupsDisabled": false, "authKitClientId": Fixture.clientId,
+            (200, ["primary": "workos", "signupsDisabled": false, "accountChangesPaused": false, "authKitClientId": Fixture.clientId,
                    "minimumAppVersions": ["android": "1.0.0", "apple": minimum]])
         }
         let api = TeakAPI(baseURL: config.apiURL, transport: transport) { _ in nil }

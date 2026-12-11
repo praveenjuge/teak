@@ -6,13 +6,11 @@ public struct TextCardInput: Hashable, Sendable {
     public let url: String?
 
     /// The `POST /v1/cards` body. The app that saves it names itself in `Teak-Client`.
-    public var createBody: JSONObject {
-        var body: JSONObject = ["content": .string(content)]
+    public var createBody: V1Wire.CreateCardRequest {
         if type == .link, let url {
-            body["cardType"] = "link"
-            body["url"] = .string(url)
+            return V1Wire.CreateCardRequest(cardType: "link", content: content, url: url)
         }
-        return body
+        return V1Wire.CreateCardRequest(content: content)
     }
 }
 

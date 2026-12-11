@@ -22,7 +22,7 @@ private final class PagedCards: @unchecked Sendable {
         let start = cursor.flatMap { ids.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
         let stop = min(start + size, ids.count)
         let page = Array(ids[start..<max(start, stop)])
-        let items = page.map { ["id": $0, "createdAt": 0, "type": "text", "title": $0] as [String: Any] }
+        let items = page.map { wireCard($0) }
         let hasMore = stop < ids.count
         return (200, ["items": items,
                       "pageInfo": ["hasMore": hasMore, "nextCursor": hasMore ? page.last! : NSNull()] as [String: Any]]

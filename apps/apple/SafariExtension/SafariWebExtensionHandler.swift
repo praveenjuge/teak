@@ -120,7 +120,7 @@ struct SafariRequests {
                     "libraryTags": await library,
                 ]
             }
-            let id = try await api.send(V1.createCard(["content": .string(url), "cardType": "link", "url": .string(url)]))
+            let id = try await api.send(V1.createCard(V1Wire.CreateCardRequest(cardType: "link", content: url, url: url)))
                 .cardId
             return ["status": "saved", "cardId": id, "tags": [String](), "notes": "", "libraryTags": await library]
         }
@@ -131,11 +131,11 @@ struct SafariRequests {
         guard let text = fields.text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
             return ["status": "error", "code": "invalidRequest"]
         }
-        var body: JSONObject = ["content": .string(text), "cardType": "text"]
+        var body = V1Wire.CreateCardRequest(cardType: "text", content: text)
         if let source = SafeURL.sanitize(fields.url)?.absoluteString {
-            body["sourceUrl"] = .string(source)
+            body.sourceUrl = source
             if let title = fields.title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
-                body["sourceTitle"] = .string(String(title.prefix(300)))
+                body.sourceTitle = String(title.prefix(300))
             }
         }
         return await signedIn { api in

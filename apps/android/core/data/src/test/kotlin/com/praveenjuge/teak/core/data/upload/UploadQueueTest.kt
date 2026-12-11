@@ -1,5 +1,6 @@
 package com.praveenjuge.teak.core.data.upload
 
+import com.praveenjuge.teak.core.data.V1Answers
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -24,10 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonObject
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -59,11 +57,7 @@ class UploadQueueTest {
     /** What `GET /v1/auth/config` answers right now. */
     private fun serverMinimum(android: String) {
         api.responses["getAuthConfig"] = {
-            buildJsonObject {
-                put("primary", "workos")
-                put("signupsDisabled", false)
-                putJsonObject("minimumAppVersions") { put("android", android) }
-            }
+            V1Answers.authConfig(android)
         }
     }
 
@@ -71,15 +65,10 @@ class UploadQueueTest {
     fun setUp() {
         serverMinimum("1.0.0")
         api.responses["createUpload"] = {
-            buildJsonObject {
-                put("fileKey", "users/u1/${it.fileName}")
-                put("uploadUrl", server.url("/upload").toString())
-            }
+            V1Answers.upload("users/u1/${it.fileName}", server.url("/upload").toString())
         }
         api.responses["createCard"] = {
-            buildJsonObject {
-                put("cardId", "card_${it.fileName}")
-            }
+            V1Answers.created("card_${it.fileName}")
         }
         WorkManagerTestInitHelper.initializeTestWorkManager(
             context,

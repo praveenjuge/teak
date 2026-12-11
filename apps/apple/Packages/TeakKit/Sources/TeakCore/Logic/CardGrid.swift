@@ -126,14 +126,14 @@ public enum CardFieldChange: Hashable, Sendable {
     /// The `/v1` call that makes the change.
     public func request(cardId: String) -> APIRequest<NoContent> {
         switch self {
-        case let .content(value): V1.updateCard(cardId, ["content": .string(value)])
-        case let .notes(value): V1.updateCard(cardId, ["notes": value.map(JSONValue.string) ?? .null])
-        case let .tags(value): V1.updateCard(cardId, ["tags": .array(value.map(JSONValue.string))])
-        case let .removeAiTag(tag): V1.updateCard(cardId, ["removeAiTags": [.string(tag)]])
-        case let .metadataTitle(value): V1.updateCard(cardId, ["metadataTitle": .string(value)])
-        case let .url(value): V1.updateCard(cardId, ["url": .string(value)])
-        case let .addColor(hex): V1.updateCard(cardId, ["addColors": [.string(hex)]])
-        case let .removeColor(hex): V1.updateCard(cardId, ["removeColors": [.string(hex)]])
+        case let .content(value): V1.updateCard(cardId, V1Wire.UpdateCardRequest(content: value))
+        case let .notes(value): V1.updateCard(cardId, V1Wire.UpdateCardRequest(notes: V1Wire.Clearable(value)))
+        case let .tags(value): V1.updateCard(cardId, V1Wire.UpdateCardRequest(tags: value))
+        case let .removeAiTag(tag): V1.updateCard(cardId, V1Wire.UpdateCardRequest(removeAiTags: [tag]))
+        case let .metadataTitle(value): V1.updateCard(cardId, V1Wire.UpdateCardRequest(metadataTitle: .value(value)))
+        case let .url(value): V1.updateCard(cardId, V1Wire.UpdateCardRequest(url: value))
+        case let .addColor(hex): V1.updateCard(cardId, V1Wire.UpdateCardRequest(addColors: [hex]))
+        case let .removeColor(hex): V1.updateCard(cardId, V1Wire.UpdateCardRequest(removeColors: [hex]))
         case .moveToTrash: V1.deleteCard(cardId)
         case .restore: V1.restoreCard(cardId)
         }

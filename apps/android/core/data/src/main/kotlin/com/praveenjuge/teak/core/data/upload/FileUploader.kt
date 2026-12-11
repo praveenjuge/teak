@@ -9,11 +9,10 @@ import com.praveenjuge.teak.core.data.repository.CARD_SOURCE
 import com.praveenjuge.teak.core.data.repository.clientFor
 import com.praveenjuge.teak.core.model.MAX_FILE_SIZE
 import com.praveenjuge.teak.core.model.UiText
+import com.praveenjuge.teak.core.model.V1Wire
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
@@ -56,14 +55,14 @@ class FileUploader @Inject constructor(
 
         val etag = put(prepared.uploadUrl, File(file.path), file.mimeType) { sent -> onProgress(0.05f + 0.9f * sent) }
 
-        val body = buildJsonObject {
-            put("fileKey", prepared.fileKey)
-            put("fileName", file.fileName)
-            put("fileSize", file.size)
-            put("mimeType", file.mimeType)
-            put("source", file.source)
-            etag?.let { put("fileEtag", it) }
-        }
+        val body = V1Wire.CreateCardRequest(
+            fileKey = prepared.fileKey,
+            fileName = file.fileName,
+            fileSize = file.size.toDouble(),
+            mimeType = file.mimeType,
+            source = file.source,
+            fileEtag = etag,
+        )
         val cardId = try {
             api.send(V1.createCard(body, client))
         } catch (e: TeakException) {

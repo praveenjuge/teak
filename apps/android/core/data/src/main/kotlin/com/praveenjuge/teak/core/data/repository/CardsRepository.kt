@@ -30,6 +30,7 @@ import com.praveenjuge.teak.core.model.PendingEdits
 import com.praveenjuge.teak.core.model.RefreshOutcome
 import com.praveenjuge.teak.core.model.SimilarAnchor
 import com.praveenjuge.teak.core.model.TrashCount
+import com.praveenjuge.teak.core.model.V1Wire
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -43,10 +44,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import java.io.File
 import java.io.IOException
@@ -259,8 +258,7 @@ class DefaultCardsRepository @Inject constructor(
             if (e.isOffline || e.status == null || e.status >= 500) throw e
             return RefreshOutcome.Refused(e.message)
         }
-        val status = (result["status"] as? JsonPrimitive)?.contentOrNull
-        return if (status == "queued") RefreshOutcome.Queued else RefreshOutcome.Refused(null)
+        return if (result == "queued") RefreshOutcome.Queued else RefreshOutcome.Refused(null)
     }
 
     override suspend fun apply(id: String, changes: List<CardFieldChange>) = edits.withLock {
@@ -346,16 +344,15 @@ class DefaultCardsRepository @Inject constructor(
  */
 internal fun textCardCall(text: String, source: String = CARD_SOURCE) = V1.createCard(textCardBody(text, source), clientFor(source))
 
-internal fun textCardBody(text: String, source: String = CARD_SOURCE): JsonObject {
+internal fun textCardBody(text: String, source: String = CARD_SOURCE): V1Wire.CreateCardRequest {
     val resolved = LinkDetection.resolve(text)
-    return buildJsonObject {
-        put("content", resolved.content)
-        put("source", source)
-        if (resolved.type == CardType.Link) {
-            put("cardType", CardType.Link.wireName)
-            resolved.url?.let { put("url", it) }
-        }
-    }
+    val link = resolved.type == CardType.Link
+    return V1Wire.CreateCardRequest(
+        content = resolved.content,
+        source = source,
+        cardType = if (link) CardType.Link.wireName else null,
+        url = if (link) resolved.url else null,
+    )
 }
 
 /** The `Teak-Client` a card saved from [source] names. */
@@ -370,7 +367,7 @@ private fun bulkCall(action: BulkAction, cardIds: List<String>, tags: List<Strin
             else -> action.wireName
         }
         V1.bulkCards(
-            operation,
+            V1Wire.BulkCardOperation.entries.first { it.value == operation },
             cardIds.map { id ->
                 buildJsonObject {
                     put("cardId", id)
