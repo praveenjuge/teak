@@ -35,6 +35,8 @@
         "@cf-wasm/photon": "catalog:",
         "@cloudflare/puppeteer": "2.0.1",
         "@effect/ai-cloudflare": "4.2.1",
+        "@effect/sql-d1": "4.2.1",
+        "@effect/sql-sqlite-do": "4.2.1",
         "@mozilla/readability": "^0.6.0",
         "@polar-sh/sdk": "catalog:",
         "@resvg/resvg-wasm": "catalog:",
@@ -609,6 +611,8 @@
     "@effect/platform-node": ["@effect/platform-node@4.2.1", "", { "dependencies": { "@effect/platform-node-shared": "4.2.1", "undici": "^8.14.0" }, "peerDependencies": { "effect": "^4.2.1", "redis": ">=5.1.0 <7.0.0" } }, "sha512-CnhbuIoM8oxEzgsRznv7cCyaQtN8XBMoDuUtd7z/V759GlJOBZccu6L84Su5LQb+i1ywoZQ+K2laF8ZX9v7rHQ=="],
 
     "@effect/platform-node-shared": ["@effect/platform-node-shared@4.2.1", "", { "dependencies": { "@types/ws": "^8.18.2", "ws": "^8.23.1" }, "peerDependencies": { "effect": "^4.2.1" } }, "sha512-c2dtjIuXQZ9O5NfizsFnV5ecIDGx/AekcS8dMXT1WVAf+hreBypVyYnpWYjkKqCxaJUqBfFkByJWsm8yruzsMQ=="],
+
+    "@effect/sql-d1": ["@effect/sql-d1@4.2.1", "", { "dependencies": { "@cloudflare/workers-types": "^5.20261128.1" }, "peerDependencies": { "effect": "^4.2.1" } }, "sha512-zZY9r3Maefehz3ZmauZNrczJyXpHO+hp4/lqhKw5nvEZ3DG0aelVuoFV0vCUna2+DfeKCR1LUWKfbcYqYd3bnw=="],
 
     "@effect/sql-sqlite-do": ["@effect/sql-sqlite-do@4.2.1", "", { "peerDependencies": { "effect": "^4.2.1" } }, "sha512-ZtD6B4ngY0szcvwuwKVAdvdegIyHJTUMz4YD/N3nVRL4pCPhBcgN8jArNcIZt/ke08RpSEdxUaXPWWP3xi5vOg=="],
 

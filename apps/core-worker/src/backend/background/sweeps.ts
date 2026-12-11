@@ -1,4 +1,3 @@
-import { and, eq, isNull, lt, sql } from "drizzle-orm";
 import { Effect, Option, Schema } from "effect";
 import { failureOf } from "../../boundary/entry";
 import { consumeMessages, QueueVerdict } from "../../boundary/queue";
@@ -9,10 +8,10 @@ import type { AnalyticsEventItem } from "../../protocol";
 import { sweepStalePendingUploads } from "../../queues/r2Events";
 import { GlobalDatabase, Queues, Vaults } from "../../services";
 import { readSecret, settings } from "../../services/config";
+import { asGlobalFailure } from "../../services/globalDatabase";
 import { reportBackgroundError } from "../../telemetry";
 import type { BackgroundEnv as WorkerBackgroundEnv } from "../../workflows/runtime";
 import type { Env } from "../env";
-import { apiIdempotencyKeys, sweepRuns, users } from "../global/schema";
 import { BACKUP_TASK } from "../vault/backup";
 import { workosCall } from "../workos/client";
 import {
@@ -105,19 +104,13 @@ const SEND_BATCH = 100;
 
 /** The accounts a sweep visits: every live owner D1 knows. */
 const sweepAccounts = (after: string | null) =>
-  GlobalDatabase.use((global) =>
-    global.query((db) =>
-      db
-        .select({ teakUserId: users.teakUserId })
-        .from(users)
-        .where(
-          and(
-            isNull(users.deletedAt),
-            after === null ? undefined : sql`${users.teakUserId} > ${after}`
-          )
-        )
-        .orderBy(users.teakUserId)
-        .limit(SEND_BATCH)
+  GlobalDatabase.use(({ sql }) =>
+    asGlobalFailure(
+      sql<{
+        teakUserId: string;
+      }>`SELECT teak_user_id FROM users WHERE deleted_at IS NULL${
+        after === null ? sql`` : sql` AND teak_user_id > ${after}`
+      } ORDER BY teak_user_id LIMIT ${SEND_BATCH}`
     )
   );
 
@@ -130,23 +123,24 @@ export const startVaultSweep = Effect.fn("startVaultSweep")(function* (
   if (tasks.length === 0 || !env.SWEEPS) {
     return null;
   }
-  const global = yield* GlobalDatabase;
+  const { sql } = yield* GlobalDatabase;
   const queues = yield* Queues;
   const runId = crypto.randomUUID();
-  yield* global.query((db) =>
-    db.insert(sweepRuns).values({
+  yield* asGlobalFailure(
+    sql`INSERT INTO sweep_runs ${sql.insert({
       done: 0,
       enqueued: 0,
       failed: 0,
       id: runId,
       startedAt: now,
-      tasks,
-    })
+      tasks: JSON.stringify(tasks),
+    })}`
   );
   let enqueued = 0;
   let after: string | null = null;
   while (true) {
-    const accounts: { teakUserId: string }[] = yield* sweepAccounts(after);
+    const accounts: readonly { teakUserId: string }[] =
+      yield* sweepAccounts(after);
     if (accounts.length === 0) {
       break;
     }
@@ -157,12 +151,8 @@ export const startVaultSweep = Effect.fn("startVaultSweep")(function* (
       }))
     );
     enqueued += accounts.length;
-    const count = enqueued;
-    yield* global.query((db) =>
-      db
-        .update(sweepRuns)
-        .set({ enqueued: count })
-        .where(eq(sweepRuns.id, runId))
+    yield* asGlobalFailure(
+      sql`UPDATE sweep_runs SET enqueued = ${enqueued} WHERE id = ${runId}`
     );
     after = accounts.at(-1)?.teakUserId ?? null;
     if (accounts.length < SEND_BATCH) {
@@ -170,11 +160,8 @@ export const startVaultSweep = Effect.fn("startVaultSweep")(function* (
     }
   }
   if (enqueued === 0) {
-    yield* global.query((db) =>
-      db
-        .update(sweepRuns)
-        .set({ finishedAt: now })
-        .where(eq(sweepRuns.id, runId))
+    yield* asGlobalFailure(
+      sql`UPDATE sweep_runs SET finished_at = ${now} WHERE id = ${runId}`
     );
   }
   return runId;
@@ -182,34 +169,17 @@ export const startVaultSweep = Effect.fn("startVaultSweep")(function* (
 
 /** Counts one account's sweep done or failed, and closes the run. */
 const recordSweep = (runId: string, ok: boolean) =>
-  GlobalDatabase.use((global) =>
-    global
-      .query((db) =>
-        db
-          .update(sweepRuns)
-          .set(
-            ok
-              ? { done: sql`${sweepRuns.done} + 1` }
-              : { failed: sql`${sweepRuns.failed} + 1` }
-          )
-          .where(eq(sweepRuns.id, runId))
-      )
-      .pipe(
+  GlobalDatabase.use(({ sql }) =>
+    asGlobalFailure(
+      (ok
+        ? sql`UPDATE sweep_runs SET done = done + 1 WHERE id = ${runId}`
+        : sql`UPDATE sweep_runs SET failed = failed + 1 WHERE id = ${runId}`
+      ).pipe(
         Effect.andThen(
-          global.query((db) =>
-            db
-              .update(sweepRuns)
-              .set({ finishedAt: Date.now() })
-              .where(
-                and(
-                  eq(sweepRuns.id, runId),
-                  isNull(sweepRuns.finishedAt),
-                  sql`${sweepRuns.done} + ${sweepRuns.failed} >= ${sweepRuns.enqueued}`
-                )
-              )
-          )
+          sql`UPDATE sweep_runs SET finished_at = ${Date.now()} WHERE id = ${runId} AND finished_at IS NULL AND done + failed >= enqueued`
         )
       )
+    )
   );
 
 /** One `SWEEPS` message (`SweepMessage`). */
@@ -274,15 +244,13 @@ const IDEMPOTENCY_MAX_BATCHES = 20;
 /** `startIdempotencyCleanup`: expired `/v1` idempotency keys go. */
 export const cleanUpIdempotencyKeys = Effect.fn("cleanUpIdempotencyKeys")(
   function* (now: number = Date.now()) {
-    const global = yield* GlobalDatabase;
+    const { sql } = yield* GlobalDatabase;
     let deleted = 0;
     for (let batch = 0; batch < IDEMPOTENCY_MAX_BATCHES; batch += 1) {
-      const expired = yield* global.query((db) =>
-        db
-          .select({ id: apiIdempotencyKeys.id })
-          .from(apiIdempotencyKeys)
-          .where(lt(apiIdempotencyKeys.expiresAt, now))
-          .limit(IDEMPOTENCY_BATCH)
+      const expired = yield* asGlobalFailure(
+        sql<{
+          id: string;
+        }>`SELECT id FROM api_idempotency_keys WHERE expires_at < ${now} LIMIT ${IDEMPOTENCY_BATCH}`
       );
       if (expired.length === 0) {
         break;
@@ -290,8 +258,8 @@ export const cleanUpIdempotencyKeys = Effect.fn("cleanUpIdempotencyKeys")(
       yield* Effect.forEach(
         expired,
         ({ id }) =>
-          global.query((db) =>
-            db.delete(apiIdempotencyKeys).where(eq(apiIdempotencyKeys.id, id))
+          asGlobalFailure(
+            sql`DELETE FROM api_idempotency_keys WHERE id = ${id}`
           ),
         { discard: true }
       );
