@@ -19,6 +19,7 @@ import { Schema } from "effect";
 import type { FilesFinalizeImageResult } from "../../protocol";
 import { type AccountWrites, accountWrite } from "../account/context";
 import { isTeakApp } from "../auth/v1Caller";
+import { runRejectingAsThrown } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
 import {
   callCoreOp,
@@ -454,7 +455,7 @@ const changedCardAnswer = async (
   cardId: string,
   change: { changeId: string | null; undoUntil: number | null }
 ): Promise<V1Answer> => {
-  const answer = await cardAnswer(call, cardId);
+  const answer = await runRejectingAsThrown(cardAnswer(call, cardId));
   return {
     ...answer,
     body: {

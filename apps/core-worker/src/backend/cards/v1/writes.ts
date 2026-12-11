@@ -15,7 +15,8 @@ import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { isCardHidden } from "@teak/shared/tags";
 import { cardAppUrl } from "@teak/shared/webRoutes";
 import { eq } from "drizzle-orm";
-import type { Effect } from "effect";
+import { Effect } from "effect";
+import { onGlobal } from "../../../services/globalDatabase";
 import { reprocessCardForUser } from "../../../workflows/cardProcessing/vault/reprocess";
 import { type ApiCardSource, changeSourceFor } from "../../auth/v1Caller";
 import { accountStorageObjects } from "../../global/schema";
@@ -30,7 +31,7 @@ import { refuse, type WriteContext } from "../../writes/context";
 import { queueBackendEvent } from "../../writes/outbox";
 import {
   type PrepareContext,
-  runWrite,
+  vaultWrite,
   type WriteStores,
 } from "../../writes/run";
 import { createCardForUser } from "../createCard";
@@ -50,7 +51,7 @@ import {
   serializeCard,
   serializeListCard,
 } from "./cardSerialize";
-import { respondIdempotently } from "./idempotency";
+import { idempotently } from "./idempotency";
 import {
   explainCardTypeMismatch,
   explainInvalidTags,
@@ -93,7 +94,11 @@ const invalid = (message: string, code = "INVALID_INPUT") =>
 const recordsChangeEvents = (call: V1WriteCall) => call.cardSource !== "web";
 
 const write = <T>(call: V1WriteCall, work: (ctx: WriteContext) => T) =>
-  runWrite(call.stores, call.prepare, work);
+  vaultWrite(call.stores, call.prepare, work);
+
+/** Code not on Effect yet, failing with what it threw. */
+const legacy = <A>(run: () => PromiseLike<A>) =>
+  Effect.tryPromise({ try: run, catch: (error): unknown => error });
 
 /**
  * `loadCard`: the caller's card for `{cardId}`, or the API's 404. Most
@@ -116,36 +121,42 @@ export const loadCard = (
 };
 
 /** The caller's card as `/v1` serializes one, with its links. */
-const serializedCard = async (call: V1WriteCall, cardId: string) => {
+const serializedCard = Effect.fn("v1.serializedCard")(function* (
+  call: V1WriteCall,
+  cardId: string
+) {
   const card = readOwnCard(call.read, cardId);
   if (!card) {
     return null;
   }
   return serializeCard(
     call.read.env,
-    await finishCardDetail(call.read, card),
+    yield* legacy(() => finishCardDetail(call.read, card)),
     call.url,
     loadCardLinks(call.read, card)
   );
-};
+});
 
-export const cardAnswer = async (call: V1WriteCall, cardId: string) => {
-  const body = await serializedCard(call, cardId);
+export const cardAnswer = Effect.fn("v1.cardAnswer")(function* (
+  call: V1WriteCall,
+  cardId: string
+) {
+  const body = yield* serializedCard(call, cardId);
   if (!body) {
-    throw notFound();
+    return yield* Effect.fail(notFound());
   }
   return { status: 200, body };
-};
+});
 
 /**
  * `acceptPendingPageSnapshot`: the extension's page snapshot for a save, when
  * it is one of the caller's own pending snapshot uploads; anything else is
  * ignored, so a bad snapshot never loses a save.
  */
-const acceptPageSnapshots = async (
+const acceptPageSnapshots = Effect.fn("v1.acceptPageSnapshots")(function* (
   call: V1WriteCall,
   keys: readonly (string | undefined)[]
-): Promise<Set<string>> => {
+) {
   const prefix = `${filesCardKeyPrefix(
     parseFilesKeyPrefix(call.read.env.R2_KEY_PREFIX),
     call.prepare.teakUserId
@@ -159,17 +170,19 @@ const acceptPageSnapshots = async (
     ) {
       continue;
     }
-    const owners = await call.prepare.global
-      .select({ userId: accountStorageObjects.userId })
-      .from(accountStorageObjects)
-      .where(eq(accountStorageObjects.key, key))
-      .limit(2);
+    const owners = yield* onGlobal(call.prepare.global, (db) =>
+      db
+        .select({ userId: accountStorageObjects.userId })
+        .from(accountStorageObjects)
+        .where(eq(accountStorageObjects.key, key))
+        .limit(2)
+    );
     if (owners.length === 1 && owners[0]?.userId === call.prepare.teakUserId) {
       accepted.add(key);
     }
   }
   return accepted;
-};
+});
 
 const normalizeTags = (tags?: string[]) => {
   if (!Array.isArray(tags)) {
@@ -185,10 +198,12 @@ const normalizeTags = (tags?: string[]) => {
  * POST /v1/cards (`quickSaveForUser`, or `finalizeUploadedCardForUser` for
  * an uploaded file, whose answer carries no `card`).
  */
-const createCard: V1Write = async (call) => {
+const createCard: V1Write = Effect.fn("v1.createCard")(function* (call) {
   const parsed = parseCreatePayload(call.body);
   if ("error" in parsed) {
-    throw invalid(parsed.error, parsed.code ?? "INVALID_INPUT");
+    return yield* Effect.fail(
+      invalid(parsed.error, parsed.code ?? "INVALID_INPUT")
+    );
   }
   const payload = parsed.payload;
   const idempotency = {
@@ -199,26 +214,24 @@ const createCard: V1Write = async (call) => {
   };
   if (payload.fileKey !== undefined) {
     const upload = payload;
-    return await respondIdempotently(
-      call.prepare.global,
-      idempotency,
-      async (committed) => {
-        const cardId = await createUploadedCardForV1(call, upload);
+    return yield* idempotently(call.prepare.global, idempotency, (committed) =>
+      Effect.gen(function* () {
+        const cardId = yield* legacy(() =>
+          createUploadedCardForV1(call, upload)
+        );
         committed();
         return {
           appUrl: cardAppUrl(appBaseUrl(call.read.env, call.url), cardId),
           cardId,
           status: "created" as const,
         };
-      }
+      })
     );
   }
-  const accepted = await acceptPageSnapshots(call, [payload.pageSnapshotKey]);
-  return await respondIdempotently(
-    call.prepare.global,
-    idempotency,
-    async (committed) => {
-      const outcome = await write(call, (ctx) => {
+  const accepted = yield* acceptPageSnapshots(call, [payload.pageSnapshotKey]);
+  return yield* idempotently(call.prepare.global, idempotency, (committed) =>
+    Effect.gen(function* () {
+      const outcome = yield* write(call, (ctx) => {
         const submittedContent = payload.content;
         const normalizedUrl = payload.url?.trim();
         const normalizedNotes =
@@ -283,19 +296,19 @@ const createCard: V1Write = async (call) => {
       }
       return {
         appUrl,
-        card: (await serializedCard(call, outcome.cardId)) ?? undefined,
+        card: (yield* serializedCard(call, outcome.cardId)) ?? undefined,
         cardId: outcome.cardId,
         status: "created" as const,
         ...(outcome.outcome === "resaved" ? { resaved: true as const } : {}),
         ...(outcome.wasArchived ? { wasArchived: true as const } : {}),
         ...(outcome.wasTrashed ? { wasTrashed: true as const } : {}),
       };
-    }
+    })
   );
-};
+});
 
 /** POST /v1/cards/bulk. */
-const bulkCards: V1Write = async (call) => {
+const bulkCards: V1Write = Effect.fn("v1.bulkCards")(function* (call) {
   const { items, operation } = decodeInput(BulkCardsRequest, call.body);
   const source = call.body as Record<string, unknown>;
   const hasPermanentFlag =
@@ -307,13 +320,15 @@ const bulkCards: V1Write = async (call) => {
         "permanent" in (item as Record<string, unknown>)
     );
   if (hasPermanentFlag) {
-    throw invalid(
-      "Bulk operations do not support `permanent`. Use DELETE /v1/cards/:cardId?permanent=true for each card in Trash."
+    return yield* Effect.fail(
+      invalid(
+        "Bulk operations do not support `permanent`. Use DELETE /v1/cards/:cardId?permanent=true for each card in Trash."
+      )
     );
   }
   const accepted =
     operation === "create"
-      ? await acceptPageSnapshots(
+      ? yield* acceptPageSnapshots(
           call,
           items.map((item) =>
             item && typeof item === "object"
@@ -324,7 +339,7 @@ const bulkCards: V1Write = async (call) => {
           )
         )
       : new Set<string>();
-  return await respondIdempotently(
+  return yield* idempotently(
     call.prepare.global,
     {
       idempotencyKey: call.idempotencyKey,
@@ -332,29 +347,30 @@ const bulkCards: V1Write = async (call) => {
       requestBody: { items, operation },
       userId: call.prepare.teakUserId,
     },
-    async (committed) => {
-      const result = await write(call, (ctx) =>
-        executeBulkCards(ctx, {
-          acceptedSnapshots: accepted,
-          cardSource: call.cardSource,
-          items: [...items],
-          operation,
-        })
-      );
-      committed();
-      return result;
-    }
+    (committed) =>
+      Effect.gen(function* () {
+        const result = yield* write(call, (ctx) =>
+          executeBulkCards(ctx, {
+            acceptedSnapshots: accepted,
+            cardSource: call.cardSource,
+            items: [...items],
+            operation,
+          })
+        );
+        committed();
+        return result;
+      })
   );
-};
+});
 
 /** PUT /v1/cards/pinned/order. */
-const reorderPins: V1Write = async (call) => {
+const reorderPins: V1Write = Effect.fn("v1.reorderPins")(function* (call) {
   const parsed = parsePublicApiBody("reorderPinnedCards", call.body);
   if ("error" in parsed) {
-    throw invalid(parsed.error);
+    return yield* Effect.fail(invalid(parsed.error));
   }
   const { cardIds } = parsed.body;
-  const pins = await write(call, (ctx) => {
+  const pins = yield* write(call, (ctx) => {
     reorderPinnedCards(ctx, cardIds);
     const named = new Set<string>(cardIds);
     const kept = readPinnedCards(ctx).filter(
@@ -373,21 +389,23 @@ const reorderPins: V1Write = async (call) => {
     items.push(
       serializeListCard(
         call.read.env,
-        await finishCardDetail(call.read, card),
+        yield* legacy(() => finishCardDetail(call.read, card)),
         call.url,
         new Set()
       )
     );
   }
   return { status: 200, body: { items } };
-};
+});
 
 /** PATCH /v1/cards/{cardId} (`patchCardForUser`). */
-const updateCard: V1Write = async (call) => {
+const updateCard: V1Write = Effect.fn("v1.updateCard")(function* (call) {
   const card = loadCard(call);
   const parsed = parsePatchPayload(call.body);
   if ("error" in parsed) {
-    throw invalid(parsed.error, parsed.code ?? "INVALID_INPUT");
+    return yield* Effect.fail(
+      invalid(parsed.error, parsed.code ?? "INVALID_INPUT")
+    );
   }
   const patch = parsed.payload;
   if (
@@ -395,9 +413,11 @@ const updateCard: V1Write = async (call) => {
     card.type !== "text" &&
     !patch.content.trim()
   ) {
-    throw invalid("Text content cannot be empty for this card type");
+    return yield* Effect.fail(
+      invalid("Text content cannot be empty for this card type")
+    );
   }
-  await write(call, (ctx) => {
+  yield* write(call, (ctx) => {
     const edits: CardFieldEdit[] = (patch.removeAiTags ?? []).map(
       (tagToRemove) => ({ field: "removeAiTag" as const, tagToRemove })
     );
@@ -436,11 +456,11 @@ const updateCard: V1Write = async (call) => {
       setCardFolders(ctx, card._id, patch.folderIds);
     }
   });
-  return await cardAnswer(call, card._id);
-};
+  return yield* cardAnswer(call, card._id);
+});
 
 /** DELETE /v1/cards/{cardId}: to Trash, or for good with `permanent=true`. */
-const deleteCard: V1Write = async (call) => {
+const deleteCard: V1Write = Effect.fn("v1.deleteCard")(function* (call) {
   const permanentParam = call.query.get("permanent");
   const permanent = permanentParam === "true";
   const card = loadCard(call, {
@@ -455,13 +475,15 @@ const deleteCard: V1Write = async (call) => {
     },
   });
   if (permanent && !card.isDeleted) {
-    throw new V1Error(
-      409,
-      "NOT_IN_TRASH",
-      "Move the card to Trash before deleting it permanently"
+    return yield* Effect.fail(
+      new V1Error(
+        409,
+        "NOT_IN_TRASH",
+        "Move the card to Trash before deleting it permanently"
+      )
     );
   }
-  await write(call, (ctx) => {
+  yield* write(call, (ctx) => {
     if (permanent) {
       permanentDeleteCard(ctx, card._id, { requireTrashed: true });
     } else {
@@ -473,25 +495,24 @@ const deleteCard: V1Write = async (call) => {
     }
   });
   return { status: 204, body: null };
-};
+});
 
 /** POST /v1/cards/{cardId}/restore (`restoreCardForUser`). */
-const restoreCard: V1Write = async (call) => {
+const restoreCard: V1Write = Effect.fn("v1.restoreCard")(function* (call) {
   const card = loadCard(call, { includeDeleted: true });
-  await write(call, (ctx) => {
+  yield* write(call, (ctx) => {
     if (card.isDeleted) {
       updateCardField(ctx, { cardId: card._id, field: "restore" });
     }
   });
   return { status: 204, body: null };
-};
+});
 
 /** POST and DELETE /v1/cards/{cardId}/done (`setCardDoneForUser`). */
-const setDone =
-  (done: boolean): V1Write =>
-  async (call) => {
+const setDone = (done: boolean): V1Write =>
+  Effect.fn("v1.setDone")(function* (call) {
     const card = loadCard(call, { includeDeleted: true });
-    await write(call, (ctx) => {
+    yield* write(call, (ctx) => {
       updateCardField(ctx, {
         cardId: card._id,
         field: done ? "done" : "undone",
@@ -513,34 +534,34 @@ const setDone =
         });
       }
     });
-    return await cardAnswer(call, card._id);
-  };
+    return yield* cardAnswer(call, card._id);
+  });
 
 /** PATCH /v1/cards/{cardId}/favorite. */
-const setFavorite: V1Write = async (call) => {
+const setFavorite: V1Write = Effect.fn("v1.setFavorite")(function* (call) {
   const card = loadCard(call);
   const parsed = parsePublicApiBody("setCardFavorite", call.body);
   if ("error" in parsed) {
-    throw invalid(parsed.error);
+    return yield* Effect.fail(invalid(parsed.error));
   }
-  await write(call, (ctx) => {
+  yield* write(call, (ctx) => {
     updateCardField(ctx, {
       cardId: card._id,
       field: "isFavorited",
       value: parsed.body.isFavorited,
     });
   });
-  return await cardAnswer(call, card._id);
-};
+  return yield* cardAnswer(call, card._id);
+});
 
 /** PATCH /v1/cards/{cardId}/pin. */
-const setPinned: V1Write = async (call) => {
+const setPinned: V1Write = Effect.fn("v1.setPinned")(function* (call) {
   const card = loadCard(call);
   const parsed = parsePublicApiBody("setCardPinned", call.body);
   if ("error" in parsed) {
-    throw invalid(parsed.error);
+    return yield* Effect.fail(invalid(parsed.error));
   }
-  await write(call, (ctx) => {
+  yield* write(call, (ctx) => {
     const { changed } = setCardPinned(ctx, card._id, parsed.body.isPinned);
     if (changed && recordsChangeEvents(call)) {
       queueBackendEvent(ctx, "card_pin_toggled", ctx.teakUserId, {
@@ -549,30 +570,32 @@ const setPinned: V1Write = async (call) => {
       });
     }
   });
-  return await cardAnswer(call, card._id);
-};
+  return yield* cardAnswer(call, card._id);
+});
 
 /** POST /v1/cards/{cardId}/refresh: Refresh details (`reprocessCardForUser`). */
-const refreshCard: V1Write = async (call) => {
+const refreshCard: V1Write = Effect.fn("v1.refreshCard")(function* (call) {
   const card = loadCard(call, { includeDeleted: true });
-  const result = await write(call, (ctx) =>
+  const result = yield* write(call, (ctx) =>
     reprocessCardForUser(ctx, card._id)
   );
   return { status: 202, body: { ...result, status: "queued" } };
-};
+});
 
 /**
  * POST /v1/cards/{cardId}/opened: a Teak app opened the card, for
  * `sort=opened`. It moves no `updatedAt`, so `sort=updated` and the changes
  * feed don't count looking as editing.
  */
-const recordCardOpened: V1Write = async (call) => {
-  const card = loadCard(call);
-  await write(call, (ctx) => {
-    ctx.docs.patch(cards, card._id, { openedAt: ctx.now });
-  });
-  return { status: 204, body: null };
-};
+const recordCardOpened: V1Write = Effect.fn("v1.recordCardOpened")(
+  function* (call) {
+    const card = loadCard(call);
+    yield* write(call, (ctx) => {
+      ctx.docs.patch(cards, card._id, { openedAt: ctx.now });
+    });
+    return { status: 204, body: null };
+  }
+);
 
 /** Every `/v1` card write the backend serves, by operation ID. */
 export const CARD_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> = {

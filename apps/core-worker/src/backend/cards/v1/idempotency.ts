@@ -1,7 +1,12 @@
 import { API_IDEMPOTENCY_KEY_TTL_MS } from "@teak/shared/constants";
 import { sha256Hex } from "@teak/shared/files/hash";
 import { and, eq, lte, sql } from "drizzle-orm";
-import { log } from "../../../services/logging";
+import { Effect } from "effect";
+import {
+  type GlobalDatabaseFailed,
+  onGlobal,
+} from "../../../services/globalDatabase";
+import { runRejectingAsThrown } from "../../background/causeMessage";
 import { apiIdempotencyKeys } from "../../global/schema";
 import type { GlobalDb } from "../../reads/context";
 import type { V1Answer } from "../../reads/v1/envelope";
@@ -46,9 +51,9 @@ const conflict = (status: 409, code: string, error: string, retry = false) => ({
   ...(retry ? { headers: { "Retry-After": "1" } } : {}),
 });
 
-const recordFor = async (db: GlobalDb, userId: string, keyHash: string) =>
-  (
-    await db
+const recordFor = (db: GlobalDb, userId: string, keyHash: string) =>
+  onGlobal(db, (global) =>
+    global
       .select()
       .from(apiIdempotencyKeys)
       .where(
@@ -58,15 +63,15 @@ const recordFor = async (db: GlobalDb, userId: string, keyHash: string) =>
         )
       )
       .limit(1)
-  )[0] as KeyRow | undefined;
+  ).pipe(Effect.map((rows) => rows[0] as KeyRow | undefined));
 
 /** `beginIdempotencyRequestForUser`: a reservation, or the answer to give. */
-const begin = async (
+const begin = Effect.fn("idempotency.begin")(function* (
   db: GlobalDb,
   args: { keyHash: string; path: string; requestHash: string; userId: string }
-): Promise<Reservation | V1Answer> => {
+) {
   const now = Date.now();
-  const existing = await recordFor(db, args.userId, args.keyHash);
+  const existing = yield* recordFor(db, args.userId, args.keyHash);
   if (existing && existing.expiresAt > now) {
     if (
       existing.method !== "POST" ||
@@ -77,7 +82,7 @@ const begin = async (
         409,
         "CONFLICT",
         "Idempotency-Key was already used with a different request"
-      );
+      ) as Reservation | V1Answer;
     }
     if (existing.state === "completed") {
       return { status: existing.responseStatus, body: existing.responseBody };
@@ -104,29 +109,31 @@ const begin = async (
   };
   // A request of the same key racing this one takes the key first or finds
   // it taken: either way only one reservation holds it.
-  const claimed = existing
-    ? await db
-        .update(apiIdempotencyKeys)
-        .set(pending)
-        .where(
-          and(
-            eq(apiIdempotencyKeys.id, existing.id),
-            lte(apiIdempotencyKeys.expiresAt, now)
+  const claimed = yield* onGlobal(db, (global) =>
+    existing
+      ? global
+          .update(apiIdempotencyKeys)
+          .set(pending)
+          .where(
+            and(
+              eq(apiIdempotencyKeys.id, existing.id),
+              lte(apiIdempotencyKeys.expiresAt, now)
+            )
           )
-        )
-        .returning({ id: apiIdempotencyKeys.id })
-    : await db
-        .insert(apiIdempotencyKeys)
-        .values({
-          ...pending,
-          id: newDocumentId(),
-          creationTime: now,
-          userId: args.userId,
-          keyHash: args.keyHash,
-          createdAt: now,
-        })
-        .onConflictDoNothing()
-        .returning({ id: apiIdempotencyKeys.id });
+          .returning({ id: apiIdempotencyKeys.id })
+      : global
+          .insert(apiIdempotencyKeys)
+          .values({
+            ...pending,
+            id: newDocumentId(),
+            creationTime: now,
+            userId: args.userId,
+            keyHash: args.keyHash,
+            createdAt: now,
+          })
+          .onConflictDoNothing()
+          .returning({ id: apiIdempotencyKeys.id })
+  );
   if (claimed.length === 0) {
     return conflict(
       409,
@@ -136,7 +143,7 @@ const begin = async (
     );
   }
   return { keyHash: args.keyHash, leaseToken, requestHash: args.requestHash };
-};
+});
 
 const holdsLease = (userId: string, reservation: Reservation) =>
   and(
@@ -153,7 +160,7 @@ const holdsLease = (userId: string, reservation: Reservation) =>
  * failure before that frees the key for a retry, one after it keeps the key,
  * so a retry can't save the card twice.
  */
-export const respondIdempotently = async (
+export const idempotently = <A, E>(
   db: GlobalDb,
   args: {
     idempotencyKey: string | null;
@@ -161,57 +168,86 @@ export const respondIdempotently = async (
     requestBody: unknown;
     userId: string;
   },
-  run: (committed: () => void) => Promise<unknown>
-): Promise<V1Answer> => {
-  const key = parseOptionalString(args.idempotencyKey);
-  if (!key) {
-    return { status: 200, body: await run(() => undefined) };
-  }
-  const path = IDEMPOTENCY_NAMESPACES[args.operation];
-  const [keyHash, requestHash] = await Promise.all([
-    sha256Hex(`${args.userId}:${key}`),
-    sha256Hex(JSON.stringify({ body: args.requestBody, method: "POST", path })),
-  ]);
-  const reservation = await begin(db, {
-    keyHash,
-    path,
-    requestHash,
-    userId: args.userId,
-  });
-  if (!("leaseToken" in reservation)) {
-    return reservation;
-  }
-  let body: unknown;
-  let committed = false;
-  try {
-    body = await run(() => {
-      committed = true;
-    });
-  } catch (error) {
-    if (!committed) {
-      await db
-        .delete(apiIdempotencyKeys)
-        .where(holdsLease(args.userId, reservation))
-        .catch((release) => {
-          log.error("[idempotency] Release failed", { error: release });
-        });
+  run: (committed: () => void) => Effect.Effect<A, E>
+): Effect.Effect<V1Answer, E | GlobalDatabaseFailed> =>
+  Effect.gen(function* () {
+    const key = parseOptionalString(args.idempotencyKey);
+    if (!key) {
+      const body: unknown = yield* run(() => undefined);
+      return { status: 200, body };
     }
-    throw error;
-  }
-  const now = Date.now();
-  await db
-    .update(apiIdempotencyKeys)
-    .set({
-      state: "completed",
-      leaseToken: null,
-      responseStatus: 200,
-      responseBody: anyValue(body),
-      expiresAt: now + API_IDEMPOTENCY_KEY_TTL_MS,
-      updatedAt: now,
-    })
-    .where(holdsLease(args.userId, reservation))
-    .catch((error) => {
-      log.error("[idempotency] Completion failed", { error });
+    const path = IDEMPOTENCY_NAMESPACES[args.operation];
+    const [keyHash, requestHash] = yield* Effect.promise(() =>
+      Promise.all([
+        sha256Hex(`${args.userId}:${key}`),
+        sha256Hex(
+          JSON.stringify({ body: args.requestBody, method: "POST", path })
+        ),
+      ])
+    );
+    const reservation = yield* begin(db, {
+      keyHash,
+      path,
+      requestHash,
+      userId: args.userId,
     });
-  return { status: 200, body };
-};
+    if (!("leaseToken" in reservation)) {
+      return reservation;
+    }
+    let committed = false;
+    const body: unknown = yield* run(() => {
+      committed = true;
+    }).pipe(
+      Effect.onError(() =>
+        committed
+          ? Effect.void
+          : onGlobal(db, (global) =>
+              global
+                .delete(apiIdempotencyKeys)
+                .where(holdsLease(args.userId, reservation))
+            ).pipe(
+              Effect.catch((release) =>
+                Effect.logError("[idempotency] Release failed", {
+                  error: release.cause,
+                })
+              )
+            )
+      )
+    );
+    const now = Date.now();
+    yield* onGlobal(db, (global) =>
+      global
+        .update(apiIdempotencyKeys)
+        .set({
+          state: "completed",
+          leaseToken: null,
+          responseStatus: 200,
+          responseBody: anyValue(body),
+          expiresAt: now + API_IDEMPOTENCY_KEY_TTL_MS,
+          updatedAt: now,
+        })
+        .where(holdsLease(args.userId, reservation))
+    ).pipe(
+      Effect.catch((failed) =>
+        Effect.logError("[idempotency] Completion failed", {
+          error: failed.cause,
+        })
+      )
+    );
+    return { status: 200, body };
+  }).pipe(Effect.withSpan("idempotently"));
+
+/** `idempotently` for a Promise-returning `run`, as a Promise. */
+export const respondIdempotently = (
+  db: GlobalDb,
+  args: Parameters<typeof idempotently>[1],
+  run: (committed: () => void) => PromiseLike<unknown>
+): Promise<V1Answer> =>
+  runRejectingAsThrown(
+    idempotently(db, args, (committed) =>
+      Effect.tryPromise({
+        try: () => run(committed),
+        catch: (error): unknown => error,
+      })
+    )
+  );
