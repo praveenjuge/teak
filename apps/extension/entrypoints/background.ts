@@ -14,6 +14,7 @@ import { openActionPopup } from "../lib/actionPopup";
 import { APP_URL } from "../lib/appUrl";
 import { Auth } from "../lib/auth";
 import { browserCall, postQuietly } from "../lib/browserCall";
+import { makeBrowserStorage } from "../lib/browserStorage";
 import { captureOwner, teakSite } from "../lib/captureOwner";
 import {
   createDraftKeeper,
@@ -23,6 +24,7 @@ import {
 } from "../lib/cardDetails";
 import { assetSaveFor, pickSelectedText } from "../lib/contextMenuContent";
 import { makeContextMenuBuilder } from "../lib/contextMenus";
+import { makeEditJournal } from "../lib/editJournal";
 import { getPostHogProjectToken } from "../lib/env";
 import { inlineLabels } from "../lib/inlineLabels";
 import { makeLibraryLive } from "../lib/libraryLive";
@@ -181,8 +183,20 @@ class Badges extends Context.Service<
         toolbar: Effect.map(locale.current, (strings) => strings.toolbar),
       });
       const queuePatch = yield* makePatchQueue();
+      // An edit that can't reach Teak waits in the edit journal instead.
+      const sendPatch = (payload: PatchCardPayload) =>
+        Effect.flatMap(queuePatch(payload), (result) => {
+          const journal = editJournalRef.current;
+          return result.status === "error" &&
+            result.code === "NETWORK" &&
+            journal
+            ? Effect.map(journal.write(payload), (kept) =>
+                kept ? ({ status: "updated" } as const) : result
+              )
+            : Effect.succeed(result);
+        });
       const patchCard = (payload: PatchCardPayload) =>
-        Effect.tap(queuePatch(payload), (result) =>
+        Effect.tap(sendPatch(payload), (result) =>
           Effect.gen(function* () {
             const owner = yield* captureOwner;
             if (result.status === "updated" && payload.addedTags && owner) {
@@ -203,6 +217,9 @@ class Badges extends Context.Service<
 
 /** Fills in once the badge services exist, so saves can repaint them. */
 const badgesRef: { current?: Badges["Service"] } = {};
+
+/** The popup's offline edits (`lib/editJournal.ts`), once the worker starts. */
+const editJournalRef: { current?: ReturnType<typeof makeEditJournal> } = {};
 
 const saveHooks = Layer.succeed(
   SaveHooks,
@@ -886,6 +903,25 @@ export default defineBackground(() => {
     ),
   });
 
+  // Edits kept offline sync when the worker wakes, when the browser is
+  // back online, and when a popup opens its save details.
+  editJournalRef.current = makeEditJournal({
+    apiBase: teakSite,
+    owner: captureOwner,
+    runFork: (effect) => runtime.runFork(effect),
+    store: makeBrowserStorage(() => browser.storage.local),
+    token: Effect.flatMap(Auth, (auth) => auth.token).pipe(
+      Effect.provide(Auth.layer)
+    ),
+  });
+  runtime.runFork(editJournalRef.current.kick);
+  self.addEventListener("online", () => {
+    const journal = editJournalRef.current;
+    if (journal) {
+      runtime.runFork(journal.kick);
+    }
+  });
+
   function handlePort(port: Browser.runtime.Port) {
     return Effect.sync(() => {
       if (
@@ -896,6 +932,10 @@ export default defineBackground(() => {
         return;
       }
       if (port.name === SAVE_DETAILS_PORT) {
+        const journal = editJournalRef.current;
+        if (journal) {
+          runtime.runFork(journal.kick);
+        }
         // The popup's unsaved edits are sent when it closes.
         const keeper = createDraftKeeper((payload) =>
           Effect.suspend(
