@@ -7,6 +7,7 @@ import {
   type HttpClientResponse,
 } from "effect/http";
 import { errorMessage } from "../../../errors";
+import { throughHostCircuit } from "../../../http/hostBreaker";
 import {
   discardBody,
   type SafeHttpDeps,
@@ -80,8 +81,17 @@ export class RemoteBadShape extends Data.TaggedError("RemoteBadShape")<{
   url: string;
 }> {}
 
+/**
+ * The host's circuit is open: it stopped answering a moment ago, so Teak
+ * isn't asking it again yet (`http/hostBreaker.ts`).
+ */
+export class RemoteHostPaused extends Data.TaggedError("RemoteHostPaused")<{
+  url: string;
+}> {}
+
 export type RemoteFetchError =
   | RemoteBlocked
+  | RemoteHostPaused
   | RemoteRefused
   | RemoteTimedOut
   | RemoteTooLarge
@@ -146,6 +156,22 @@ const readLimited = (
 const isOk = (status: number) => status >= 200 && status < 300;
 
 /**
+ * Whether a failure says the host is down: no answer in time, no connection,
+ * or a 5xx or 429. A refused address or a 4xx is about the request.
+ */
+const hostDown = (error: RemoteFetchError): boolean => {
+  switch (error._tag) {
+    case "RemoteTimedOut":
+    case "RemoteUnreachable":
+      return true;
+    case "RemoteRefused":
+      return error.status >= 500 || error.status === 429;
+    default:
+      return false;
+  }
+};
+
+/**
  * Lets go of an answer we won't read. Closing the scope aborts the request
  * too, but cancelling says so to the body's source straight away.
  */
@@ -188,7 +214,8 @@ export const remoteText = (
     Effect.timeoutOrElse({
       duration: Duration.millis(timeoutMs),
       orElse: () => Effect.fail(new RemoteTimedOut({ timeoutMs, url })),
-    })
+    }),
+    throughHostCircuit(url, hostDown, () => new RemoteHostPaused({ url }))
   );
 };
 

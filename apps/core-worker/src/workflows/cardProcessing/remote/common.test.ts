@@ -37,6 +37,23 @@ const streamOf = (chunks: string[]) =>
   });
 
 describe("remoteText and remoteJson", () => {
+  test("stop asking a host that keeps failing, for a while", async () => {
+    const url = "https://busy.remote.test/data.json";
+    const busy = socialFetch(() => new Response("busy", { status: 503 }));
+    const failures: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      const result = await Effect.runPromise(
+        Effect.result(remoteText(url, busy.deps, TEXT))
+      );
+      failures.push(Result.isSuccess(result) ? "ok" : result.failure._tag);
+    }
+    expect(failures).toEqual([
+      ...new Array(5).fill("RemoteRefused"),
+      "RemoteHostPaused",
+    ]);
+    expect(busy.requests).toHaveLength(5);
+  });
+
   test("answer the text and status of a 2xx", async () => {
     const { deps } = socialFetch(() => new Response("hello", { status: 200 }));
     expect(await Effect.runPromise(remoteText(URL, deps, TEXT))).toEqual({
