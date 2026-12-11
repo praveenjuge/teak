@@ -40,9 +40,14 @@ export interface V1Answer {
 export interface SendOptions {
   readonly body?: unknown;
   readonly headers?: Readonly<Record<string, string>>;
+  /**
+   * The request is one the contract doesn't list on purpose (an unknown
+   * route, the wrong method, a preflight): its answer isn't held to it.
+   */
+  readonly offContract?: true;
 }
 
-type Method = "DELETE" | "GET" | "PATCH" | "POST" | "PUT";
+type Method = "DELETE" | "GET" | "OPTIONS" | "PATCH" | "POST" | "PUT";
 
 /** The success statuses an operation documents. */
 export const documentedSuccess = (id: PublicApiOperationId): number[] => {
@@ -145,7 +150,9 @@ export class V1 extends Context.Service<V1, V1Shape>()(
           response.headers["content-type"]?.includes("application/json") ??
           false;
         const body: unknown = text && isJson ? JSON.parse(text) : null;
-        const problems = contractProblems(method, path, response.status, body);
+        const problems = options.offContract
+          ? []
+          : contractProblems(method, path, response.status, body);
         if (problems.length > 0) {
           return yield* Effect.die(
             new ContractDrift(
