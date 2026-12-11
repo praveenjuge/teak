@@ -222,6 +222,71 @@
      }
     }
    }
+  ],
+  "queries": [
+   {
+    "sent": {
+     "sort": "oldest",
+     "shuffleSeed": 890029512,
+     "tag": ""
+    },
+    "items": [
+     [
+      "sort",
+      "oldest"
+     ],
+     [
+      "shuffleSeed",
+      "890029512"
+     ],
+     [
+      "tag",
+      ""
+     ]
+    ]
+   },
+   {
+    "sent": {
+     "similarTo": "\u0000",
+     "cursor": "Z",
+     "createdBefore": 0
+    },
+    "items": [
+     [
+      "similarTo",
+      "\u0000"
+     ],
+     [
+      "cursor",
+      "Z"
+     ],
+     [
+      "createdBefore",
+      "0"
+     ]
+    ]
+   },
+   {
+    "sent": {
+     "tag": "",
+     "sort": "oldest",
+     "shuffleSeed": 890029512
+    },
+    "items": [
+     [
+      "sort",
+      "oldest"
+     ],
+     [
+      "shuffleSeed",
+      "890029512"
+     ],
+     [
+      "tag",
+      ""
+     ]
+    ]
+   }
   ]
  },
  "createCard": {
@@ -696,6 +761,51 @@
      }
     }
    }
+  ],
+  "queries": [
+   {
+    "sent": {
+     "since": 0
+    },
+    "items": [
+     [
+      "since",
+      "0"
+     ]
+    ]
+   },
+   {
+    "sent": {
+     "since": 0,
+     "cursor": ""
+    },
+    "items": [
+     [
+      "since",
+      "0"
+     ],
+     [
+      "cursor",
+      ""
+     ]
+    ]
+   },
+   {
+    "sent": {
+     "since": 0,
+     "limit": 3
+    },
+    "items": [
+     [
+      "since",
+      "0"
+     ],
+     [
+      "limit",
+      "3"
+     ]
+    ]
+   }
   ]
  },
  "reorderPinnedCards": {
@@ -899,6 +1009,34 @@
      "updatedAt": 0
     }
    }
+  ],
+  "queries": [
+   {
+    "sent": {
+     "includeTrashed": true
+    },
+    "items": [
+     [
+      "includeTrashed",
+      "true"
+     ]
+    ]
+   },
+   {
+    "sent": {},
+    "items": []
+   },
+   {
+    "sent": {
+     "includeTrashed": true
+    },
+    "items": [
+     [
+      "includeTrashed",
+      "true"
+     ]
+    ]
+   }
   ]
  },
  "updateCard": {
@@ -1059,6 +1197,29 @@
    }
   ]
  },
+ "deleteCard": {
+  "queries": [
+   {
+    "sent": {},
+    "items": []
+   },
+   {
+    "sent": {},
+    "items": []
+   },
+   {
+    "sent": {
+     "permanent": true
+    },
+    "items": [
+     [
+      "permanent",
+      "true"
+     ]
+    ]
+   }
+  ]
+ },
  "getCardContent": {
   "answers": [
    {
@@ -1108,6 +1269,34 @@
      "charCount": -1000000000000000,
      "truncated": true
     }
+   }
+  ],
+  "queries": [
+   {
+    "sent": {},
+    "items": []
+   },
+   {
+    "sent": {
+     "kind": "article"
+    },
+    "items": [
+     [
+      "kind",
+      "article"
+     ]
+    ]
+   },
+   {
+    "sent": {
+     "kind": "transcript"
+    },
+    "items": [
+     [
+      "kind",
+      "transcript"
+     ]
+    ]
    }
   ]
  },
@@ -4514,6 +4703,32 @@
      }
     }
    }
+  ],
+  "queries": [
+   {
+    "sent": {},
+    "items": []
+   },
+   {
+    "sent": {
+     "cursor": "",
+     "limit": 10
+    },
+    "items": [
+     [
+      "cursor",
+      ""
+     ],
+     [
+      "limit",
+      "10"
+     ]
+    ]
+   },
+   {
+    "sent": {},
+    "items": []
+   }
   ]
  },
  "revokeOtherSessions": {
@@ -4597,6 +4812,20 @@
       "hasMore": false
      }
     }
+   }
+  ],
+  "queries": [
+   {
+    "sent": {},
+    "items": []
+   },
+   {
+    "sent": {},
+    "items": []
+   },
+   {
+    "sent": {},
+    "items": []
    }
   ]
  },
@@ -5071,6 +5300,34 @@
      ]
     }
    }
+  ],
+  "queries": [
+   {
+    "sent": {
+     "limit": 0
+    },
+    "items": [
+     [
+      "limit",
+      "0"
+     ]
+    ]
+   },
+   {
+    "sent": {
+     "limit": 0
+    },
+    "items": [
+     [
+      "limit",
+      "0"
+     ]
+    ]
+   },
+   {
+    "sent": {},
+    "items": []
+   }
   ]
  },
  "getHiddenCards": {
@@ -5098,6 +5355,46 @@
     "kept": {
      "hidden": false
     }
+   }
+  ],
+  "queries": [
+   {
+    "sent": {
+     "view": "favorites",
+     "folder": "-1"
+    },
+    "items": [
+     [
+      "view",
+      "favorites"
+     ],
+     [
+      "folder",
+      "-1"
+     ]
+    ]
+   },
+   {
+    "sent": {
+     "view": "all"
+    },
+    "items": [
+     [
+      "view",
+      "all"
+     ]
+    ]
+   },
+   {
+    "sent": {
+     "folder": "uSC"
+    },
+    "items": [
+     [
+      "folder",
+      "uSC"
+     ]
+    ]
    }
   ]
  },
@@ -5151,6 +5448,33 @@
       "hasMore": true
      }
     }
+   }
+  ],
+  "queries": [
+   {
+    "sent": {},
+    "items": []
+   },
+   {
+    "sent": {},
+    "items": []
+   },
+   {
+    "sent": {
+     "style": [],
+     "limit": 8,
+     "mode": "semantic"
+    },
+    "items": [
+     [
+      "mode",
+      "semantic"
+     ],
+     [
+      "limit",
+      "8"
+     ]
+    ]
    }
   ]
  },
@@ -5306,6 +5630,44 @@
      "items": []
     }
    }
+  ],
+  "queries": [
+   {
+    "sent": {
+     "q": "Y",
+     "exclude": ""
+    },
+    "items": [
+     [
+      "q",
+      "Y"
+     ],
+     [
+      "exclude",
+      ""
+     ]
+    ]
+   },
+   {
+    "sent": {},
+    "items": []
+   },
+   {
+    "sent": {
+     "q": "U?^",
+     "exclude": ""
+    },
+    "items": [
+     [
+      "q",
+      "U?^"
+     ],
+     [
+      "exclude",
+      ""
+     ]
+    ]
+   }
   ]
  },
  "listCardLinkTargets": {
@@ -5414,6 +5776,20 @@
       }
      ]
     }
+   }
+  ],
+  "queries": [
+   {
+    "sent": {},
+    "items": []
+   },
+   {
+    "sent": {},
+    "items": []
+   },
+   {
+    "sent": {},
+    "items": []
    }
   ]
  },
@@ -6803,6 +7179,27 @@
     "kept": {
      "error": "["
     }
+   }
+  ],
+  "queries": [
+   {
+    "sent": {
+     "q": "\t"
+    },
+    "items": [
+     [
+      "q",
+      "\t"
+     ]
+    ]
+   },
+   {
+    "sent": {},
+    "items": []
+   },
+   {
+    "sent": {},
+    "items": []
    }
   ]
  },

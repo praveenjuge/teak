@@ -30,6 +30,16 @@ public struct QueryParams: Hashable, Sendable, ExpressibleByDictionaryLiteral {
         set { values[name] = newValue.isEmpty ? nil : newValue }
     }
 
+    /// A generated request's query items, each repeated name keeping its values in order.
+    public init(_ items: [V1Wire.QueryItem]) {
+        self.init(Dictionary(grouping: items, by: \.name).mapValues { $0.map(\.value) })
+    }
+
+    /// This query with `other`'s parameters too; a name in both takes `other`'s values.
+    public func adding(_ other: QueryParams) -> QueryParams {
+        QueryParams(values.merging(other.values) { _, theirs in theirs })
+    }
+
     public var isEmpty: Bool { values.isEmpty }
 
     /// The query items, by name, so the same query always reads the same.
