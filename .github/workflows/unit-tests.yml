@@ -5,11 +5,12 @@ on:
   push:
     branches: [ main ]
 
-# A newer push to a pull request cancels its older run. Every push to main
-# gets its own run: the path filter below only sees that push's commits, so a
-# cancelled run would leave its changes untested.
+# A newer push cancels the older run, on a pull request and on main, so a
+# burst of pushes ends in one result rather than a failure email per commit.
+# On main the path filter compares against the last commit whose run passed,
+# so a cancelled run's changes are still tested by the next one.
 concurrency:
-  group: unit-tests-${{ github.event_name == 'push' && github.sha || github.ref }}
+  group: unit-tests-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -22,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: read
       contents: read
       pull-requests: read
     outputs:
@@ -33,9 +35,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The last passing commit can be several pushes back.
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '1' }}
+      # On main: the newest commit whose Unit Tests run passed, so changes in
+      # runs a newer push cancelled are counted too. Empty means the push's
+      # own commits, as before.
+      - name: Find the last passing commit on main
+        id: base
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/unit-tests.yml/runs?branch=main&event=push&status=success&per_page=1" \
+            --jq '.workflow_runs[0].head_sha // empty' || true)
+          if [ -n "$sha" ] && git merge-base --is-ancestor "$sha" HEAD; then
+            echo "Comparing against $sha"
+            echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          fi
       - id: filter
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
+          base: ${{ steps.base.outputs.sha || github.event.before }}
           filters: |
             ci: &ci
               - .github/workflows/unit-tests.yml
