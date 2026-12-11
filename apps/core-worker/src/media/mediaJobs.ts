@@ -1,18 +1,24 @@
 import { FILES_EXTRACTED_TEXT_MAX_CHARACTERS } from "@teak/shared/files/limits";
 import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
 import { Data, Effect } from "effect";
+import type { AiError } from "effect/ai";
+import { TranscriptionModel } from "effect/ai";
 import {
   MAX_UTF8_BYTES_PER_CHAR,
   RENDERER_JOBS,
   type RendererJob,
 } from "../../container/src/protocol";
 import type { WorkersAiBinding } from "../ai/aiGateway";
-import { isAudioDecodeError } from "../ai/transcript";
+import {
+  bucketRecording,
+  isUndecodableAudio,
+  transcriptionFailureOf,
+  WorkersAiTranscriptionModel,
+} from "../ai/transcription";
 import { errorMessage } from "../errors";
 import { OpFailure, runOpEffect } from "../opFailure";
 import {
   FILES_SCRUB_FRAMES,
-  FILES_TRANSCRIPT_MAX_BYTES,
   FILES_TRANSCRIPTION_MODEL,
   FILES_WAVEFORM_BARS,
   type FilesAnimationPaletteResult,
@@ -27,7 +33,6 @@ import {
 import { FilesBucket, type R2ReadFailed } from "../services";
 import { log } from "../services/logging";
 import { MAX_PDF_TEXT_PAGES, textFacts } from "../storage/inspect";
-import { containerStep } from "./containerPool";
 import {
   RendererDeclined,
   type RendererEnv,
@@ -433,24 +438,6 @@ export const readWaveform = (
 
 type AiBinding = NonNullable<MediaJobsEnv["AI"]>;
 
-const runWhisper = async (
-  ai: AiBinding,
-  body: ReadableStream,
-  contentType: string
-): Promise<FilesAudioTranscript> => {
-  const result = (await ai.run(FILES_TRANSCRIPTION_MODEL, {
-    audio: { body, contentType },
-  })) as { text?: unknown } | null;
-  const text = result?.text ?? "";
-  if (typeof text !== "string") {
-    return { reason: "transcription_invalid_response", status: "failed" };
-  }
-  if (new TextEncoder().encode(text).byteLength > FILES_TRANSCRIPT_MAX_BYTES) {
-    return { reason: "transcript_too_large", status: "failed" };
-  }
-  return { status: "completed", text };
-};
-
 /** The audio as an MP3 Whisper can read, or null if the renderer declines. */
 const whisperAudio = (
   env: MediaJobsEnv,
@@ -470,12 +457,43 @@ const whisperAudio = (
     () => null
   );
 
-const convertForWhisper = (
-  env: MediaJobsEnv,
-  sourceKey: string
-): Promise<Uint8Array | null> => runOpEffect(whisperAudio(env, sourceKey));
+const transcribed = (recording: TranscriptionModel.Recording) =>
+  Effect.map(
+    TranscriptionModel.transcribe({ audio: recording }),
+    ({ text }): FilesAudioTranscript => ({ status: "completed", text })
+  );
 
-const transcribe = async (
+const failedTranscript = (
+  error: AiError.AiError
+): Effect.Effect<FilesAudioTranscript> => {
+  if (isUndecodableAudio(error)) {
+    return Effect.succeed({ reason: "audio_decode_failed", status: "failed" });
+  }
+  const { reason } = error;
+  if (
+    reason._tag === "InvalidOutputError" &&
+    (reason.description === "transcription_invalid_response" ||
+      reason.description === "transcript_too_large")
+  ) {
+    return Effect.succeed({ reason: reason.description, status: "failed" });
+  }
+  return Effect.as(
+    Effect.sync(() =>
+      log.warn("[core-worker] transcription failed", {
+        message: errorMessage(transcriptionFailureOf(error) ?? error),
+      })
+    ),
+    { reason: "transcription_failed", status: "failed" } as const
+  );
+};
+
+/**
+ * Whisper's transcript of the audio: the renderer's MP3 when it made one,
+ * else the stored file, converted to MP3 and tried again if Whisper can't
+ * decode it. Whisper's own failures become a failed transcript; a renderer
+ * failure while converting fails the job.
+ */
+const transcribe = (
   env: MediaJobsEnv,
   ai: AiBinding,
   input: {
@@ -483,41 +501,38 @@ const transcribe = async (
     mimeType: string | null;
     sourceKey: string;
   }
-): Promise<FilesAudioTranscript> => {
-  const mp3 = (bytes: Uint8Array) => new Blob([bytes]).stream();
-  try {
-    if (input.converted) {
-      return await runWhisper(ai, mp3(input.converted), "audio/mpeg");
-    }
-    const source = await r2SourceOpener(env.BUCKET, input.sourceKey)();
-    try {
-      return await runWhisper(
-        ai,
-        source.body,
-        input.mimeType || source.contentType || "audio/mpeg"
+): Effect.Effect<FilesAudioTranscript, RendererError> => {
+  const asMp3 = (data: Uint8Array) => ({ mediaType: "audio/mpeg", data });
+  const firstTry = input.converted
+    ? transcribed(asMp3(input.converted))
+    : transcribed({
+        mediaType: input.mimeType ?? "",
+        data: bucketRecording(input.sourceKey),
+      }).pipe(
+        Effect.catchIf(isUndecodableAudio, () =>
+          Effect.flatMap(whisperAudio(env, input.sourceKey), (converted) =>
+            converted
+              ? transcribed(asMp3(converted))
+              : Effect.succeed<FilesAudioTranscript>({
+                  reason: "audio_decode_failed",
+                  status: "failed",
+                })
+          )
+        )
       );
-    } catch (error) {
-      if (!isAudioDecodeError(error)) {
-        throw error;
-      }
-    }
-    const converted = await convertForWhisper(env, input.sourceKey);
-    if (!converted) {
-      return { reason: "audio_decode_failed", status: "failed" };
-    }
-    return await runWhisper(ai, mp3(converted), "audio/mpeg");
-  } catch (error) {
-    if (isAudioDecodeError(error)) {
-      return { reason: "audio_decode_failed", status: "failed" };
-    }
-    if (error instanceof Error && error.message.startsWith("renderer_")) {
-      throw error;
-    }
-    log.warn("[core-worker] transcription failed", {
-      message: errorMessage(error),
-    });
-    return { reason: "transcription_failed", status: "failed" };
-  }
+  return firstTry.pipe(
+    Effect.catchTag("AiError", failedTranscript),
+    Effect.provide(
+      WorkersAiTranscriptionModel.layer(FILES_TRANSCRIPTION_MODEL, {
+        run: (model, whisperInput) =>
+          ai.run(model as never, whisperInput as never),
+        openRecording: async (key) => {
+          const source = await r2SourceOpener(env.BUCKET, key)();
+          return { body: source.body, contentType: source.contentType ?? null };
+        },
+      })
+    )
+  );
 };
 
 export const audio = (
@@ -542,15 +557,11 @@ export const audio = (
       transcript = { reason: "not_requested", status: "skipped" };
     } else if (env.AI) {
       const ai = env.AI;
-      // Whisper's own failures become a failed transcript inside; only a
-      // renderer failure while converting fails the job.
-      transcript = yield* containerStep(() =>
-        transcribe(env, ai, {
-          converted: result.parts.get("whisper"),
-          mimeType: params.mimeType,
-          sourceKey: params.sourceKey,
-        })
-      );
+      transcript = yield* transcribe(env, ai, {
+        converted: result.parts.get("whisper"),
+        mimeType: params.mimeType,
+        sourceKey: params.sourceKey,
+      });
     } else {
       transcript = { reason: "ai_unavailable", status: "failed" };
     }
