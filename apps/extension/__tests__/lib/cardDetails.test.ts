@@ -1,14 +1,15 @@
 /// <reference types="bun" />
+import { Effect } from "effect";
 import { describe, expect, mock, test } from "bun:test";
 import {
   createDraftKeeper,
-  createPatchQueue,
+  makePatchQueue,
   loadSaveDetails,
   patchCard,
 } from "../../lib/cardDetails";
 import { isPatchCardPayload } from "../../lib/cardPatch";
 import type { CardPatchResponse } from "../../types/messages";
-import { apiCard, apiClient } from "../helpers/teakClient";
+import { apiCard, apiEffectClient } from "../helpers/teakClient";
 
 describe("patchCard", () => {
   test("sends only the fields that changed", async () => {
@@ -16,9 +17,11 @@ describe("patchCard", () => {
       Response.json(apiCard())
     );
     expect(
-      await patchCard(
-        { cardId: "card_1", tags: ["design"] },
-        { client: apiClient(request) }
+      await Effect.runPromise(
+        patchCard(
+          { cardId: "card_1", tags: ["design"] },
+          { client: apiEffectClient(request) }
+        )
       )
     ).toEqual({ status: "updated" });
     expect(request.mock.calls[0]?.[0]).toBe("/v1/cards/card_1");
@@ -33,9 +36,11 @@ describe("patchCard", () => {
       Promise.reject(new TypeError("Failed to fetch"))
     );
     expect(
-      await patchCard(
-        { cardId: "card_1", notes: "hi" },
-        { client: apiClient(request) }
+      await Effect.runPromise(
+        patchCard(
+          { cardId: "card_1", notes: "hi" },
+          { client: apiEffectClient(request) }
+        )
       )
     ).toMatchObject({ status: "error", code: "NETWORK" });
   });
@@ -44,9 +49,11 @@ describe("patchCard", () => {
     const request = async () =>
       Response.json({ code: "RATE_LIMITED", error: "slow" }, { status: 429 });
     expect(
-      await patchCard(
-        { cardId: "card_1", tags: [] },
-        { client: apiClient(request) }
+      await Effect.runPromise(
+        patchCard(
+          { cardId: "card_1", tags: [] },
+          { client: apiEffectClient(request) }
+        )
       )
     ).toEqual({
       status: "error",
@@ -62,9 +69,11 @@ describe("patchCard", () => {
         { status: 404 }
       );
     expect(
-      await patchCard(
-        { cardId: "card_x", tags: [] },
-        { client: apiClient(request) }
+      await Effect.runPromise(
+        patchCard(
+          { cardId: "card_x", tags: [] },
+          { client: apiEffectClient(request) }
+        )
       )
     ).toEqual({
       status: "error",
@@ -75,9 +84,11 @@ describe("patchCard", () => {
 
   test("asks to sign in when the session is gone", async () => {
     expect(
-      await patchCard(
-        { cardId: "card_1", tags: [] },
-        { client: apiClient(async () => null) }
+      await Effect.runPromise(
+        patchCard(
+          { cardId: "card_1", tags: [] },
+          { client: apiEffectClient(async () => null) }
+        )
       )
     ).toEqual({ status: "unauthenticated" });
   });
@@ -129,9 +140,11 @@ describe("loadSaveDetails", () => {
   test("offers the library's most used tags first", async () => {
     const request = mock(async () => tags.clone());
     expect(
-      await loadSaveDetails(
-        { cardId: "card_1", alreadySaved: false },
-        { client: apiClient(request) }
+      await Effect.runPromise(
+        loadSaveDetails(
+          { cardId: "card_1", alreadySaved: false },
+          { client: apiEffectClient(request) }
+        )
       )
     ).toEqual({ status: "ok", libraryTags: ["art", "design", "rare"] });
     expect(request).toHaveBeenCalledTimes(1);
@@ -144,9 +157,11 @@ describe("loadSaveDetails", () => {
         : Response.json(apiCard({ notes: null, tags: ["design"] }))
     );
     expect(
-      await loadSaveDetails(
-        { cardId: "card_1", alreadySaved: true },
-        { client: apiClient(request) }
+      await Effect.runPromise(
+        loadSaveDetails(
+          { cardId: "card_1", alreadySaved: true },
+          { client: apiEffectClient(request) }
+        )
       )
     ).toEqual({
       status: "ok",
@@ -162,35 +177,36 @@ describe("loadSaveDetails", () => {
         : Response.json({ code: "NOT_FOUND", error: "Gone" }, { status: 404 })
     );
     expect(
-      await loadSaveDetails(
-        { cardId: "card_1", alreadySaved: true },
-        { client: apiClient(request) }
+      await Effect.runPromise(
+        loadSaveDetails(
+          { cardId: "card_1", alreadySaved: true },
+          { client: apiEffectClient(request) }
+        )
       )
     ).toMatchObject({ status: "error", code: "NOT_FOUND" });
   });
 });
 
-describe("createPatchQueue", () => {
+describe("makePatchQueue", () => {
   test("lands one card's patches in the order they were sent", async () => {
     const landed: string[] = [];
     const releases: Array<() => void> = [];
-    const send = mock(
-      (payload: { cardId: string; notes?: string | null }) =>
-        new Promise<CardPatchResponse>((resolve) => {
-          releases.push(() => {
-            landed.push(String(payload.notes));
-            resolve({ status: "updated" });
-          });
-        })
+    const send = mock((payload: { cardId: string; notes?: string | null }) =>
+      Effect.callback<CardPatchResponse>((resume) => {
+        releases.push(() => {
+          landed.push(String(payload.notes));
+          resume(Effect.succeed({ status: "updated" }));
+        });
+      })
     );
-    const queue = createPatchQueue(send);
-    const first = queue({ cardId: "card_1", notes: "old" });
-    const second = queue({ cardId: "card_1", notes: "new" });
-    await Promise.resolve();
+    const queue = Effect.runSync(makePatchQueue(send));
+    const first = Effect.runPromise(queue({ cardId: "card_1", notes: "old" }));
+    const second = Effect.runPromise(queue({ cardId: "card_1", notes: "new" }));
+    await Bun.sleep(0);
     expect(send).toHaveBeenCalledTimes(1);
     releases[0]?.();
     await first;
-    await Promise.resolve();
+    await Bun.sleep(0);
     releases[1]?.();
     await second;
     expect(landed).toEqual(["old", "new"]);
@@ -198,38 +214,37 @@ describe("createPatchQueue", () => {
 });
 
 describe("createDraftKeeper", () => {
-  test("sends the popup's last draft once, when the popup closes", async () => {
-    const send = mock((_payload: unknown) =>
-      Promise.resolve<CardPatchResponse>({ status: "updated" })
+  const sent = () =>
+    mock((_payload: unknown) =>
+      Effect.succeed<CardPatchResponse>({ status: "updated" })
     );
+
+  test("sends the popup's last draft once, when the popup closes", async () => {
+    const send = sent();
     const keeper = createDraftKeeper(send);
     keeper.update({ draft: { cardId: "card_1", notes: "half" } });
     keeper.update({ draft: { cardId: "card_1", notes: "half typed" } });
-    await keeper.flush();
-    await keeper.flush();
+    await Effect.runPromise(keeper.flush);
+    await Effect.runPromise(keeper.flush);
     expect(send.mock.calls).toEqual([
       [{ cardId: "card_1", notes: "half typed" }],
     ]);
   });
 
   test("sends nothing once the popup saved everything", async () => {
-    const send = mock((_payload: unknown) =>
-      Promise.resolve<CardPatchResponse>({ status: "updated" })
-    );
+    const send = sent();
     const keeper = createDraftKeeper(send);
     keeper.update({ draft: { cardId: "card_1", notes: "saved" } });
     keeper.update({ draft: null });
-    expect(await keeper.flush()).toBeNull();
+    expect(await Effect.runPromise(keeper.flush)).toBeNull();
     expect(send).not.toHaveBeenCalled();
   });
 
   test("drops a draft that isn't a valid patch", async () => {
-    const send = mock((_payload: unknown) =>
-      Promise.resolve<CardPatchResponse>({ status: "updated" })
-    );
+    const send = sent();
     const keeper = createDraftKeeper(send);
     keeper.update({ draft: { cardId: "../me", tags: ["x"] } });
-    await keeper.flush();
+    await Effect.runPromise(keeper.flush);
     expect(send).not.toHaveBeenCalled();
   });
 });

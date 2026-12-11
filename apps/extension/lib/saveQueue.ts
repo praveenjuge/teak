@@ -2,7 +2,7 @@ import { API_IDEMPOTENCY_KEY_TTL_MS } from "@teak/shared/constants";
 import { Clock, Context, Effect, Fiber, FiberMap, Layer, Option } from "effect";
 import type { TeakSaveResponse } from "../types/messages";
 import { Auth } from "./auth";
-import { getCaptureOwner } from "./captureOwner";
+import { captureOwner } from "./captureOwner";
 import { savesLinkInstead } from "./contextMenuContent";
 import type { PageSnapshot } from "./pageSnapshot";
 import {
@@ -89,7 +89,7 @@ export class SaveQueue extends Context.Service<
       const auth = yield* Auth;
       const hooks = yield* SaveHooks;
       const running = yield* FiberMap.make<string, TeakSaveResponse, never>();
-      const owner = Effect.promise(getCaptureOwner);
+      const owner = captureOwner;
       // A store that fails leaves the save where it was; the send still answers.
       const quietly = <E>(effect: Effect.Effect<void, E>) =>
         Effect.ignore(effect, { log: "Warn" });
@@ -99,11 +99,6 @@ export class SaveQueue extends Context.Service<
         pageSnapshot: PageSnapshot | null
       ): Effect.fn.Return<[TeakSaveResponse, PendingSave]> {
         let save = pending;
-        // The SDK's upload callbacks are Promises; they write the progress back
-        // through this fiber's services.
-        const runPromise = Effect.runPromiseWith(
-          yield* Effect.context<never>()
-        );
         const now = yield* Clock.currentTimeMillis;
         if (
           save.firstAttemptAt &&
@@ -117,11 +112,16 @@ export class SaveQueue extends Context.Service<
             save,
           ];
         }
-        const state = yield* auth.state;
-        if (!(state.authenticated && state.user)) {
+        const state = yield* Effect.result(auth.state);
+        if (state._tag === "Failure") {
+          // Teak couldn't be reached to say who is signed in; it stays queued.
+          return [saveError(state.failure.message, "NETWORK_ERROR"), save];
+        }
+        const { success: account } = state;
+        if (!(account.authenticated && account.user)) {
           return [{ status: "unauthenticated" }, save];
         }
-        if (save.ownerId && save.ownerId !== state.user.id) {
+        if (save.ownerId && save.ownerId !== account.user.id) {
           return [
             saveError(
               "Sign in to the original account to finish this pending save.",
@@ -131,7 +131,7 @@ export class SaveQueue extends Context.Service<
           ];
         }
         if (!(save.ownerId && save.firstAttemptAt)) {
-          save.ownerId ??= state.user.id;
+          save.ownerId ??= account.user.id;
           save.firstAttemptAt ??= now;
           yield* quietly(store.put(save));
           // Firefox can't read a stored file through a Blob read before its
@@ -144,34 +144,31 @@ export class SaveQueue extends Context.Service<
         const client = auth.client({ ownerId: save.ownerId });
         if (save.kind === "content") {
           const contentSave = save;
-          const result = yield* Effect.promise(() =>
-            saveToTeak(
-              { ...contentSave.input, idempotencyKey: contentSave.id },
-              {
-                onPageSnapshotUploaded: async (pageSnapshotKey) => {
+          const result = yield* saveToTeak(
+            { ...contentSave.input, idempotencyKey: contentSave.id },
+            {
+              onPageSnapshotUploaded: (pageSnapshotKey) =>
+                Effect.suspend(() => {
                   contentSave.input.pageSnapshotKey = pageSnapshotKey;
-                  await runPromise(quietly(store.put(contentSave)));
-                },
-                pageSnapshot,
-                client,
-              }
-            )
+                  return quietly(store.put(contentSave));
+                }),
+              pageSnapshot,
+              client,
+            }
           );
           return [result, save];
         }
         if (save.kind === "asset") {
           const assetUrl = save.assetUrl;
-          const file = yield* Effect.promise(() => downloadAssetFile(assetUrl));
+          const file = yield* downloadAssetFile(assetUrl);
           if (save.link && savesLinkInstead(file)) {
-            const result = yield* Effect.promise(() =>
-              saveToTeak(
-                {
-                  content: assetUrl,
-                  idempotencyKey: save.id,
-                  source: "context-menu",
-                },
-                { client }
-              )
+            const result = yield* saveToTeak(
+              {
+                content: assetUrl,
+                idempotencyKey: save.id,
+                source: "context-menu",
+              },
+              { client }
             );
             return [result, save];
           }
@@ -191,19 +188,18 @@ export class SaveQueue extends Context.Service<
           }
         }
         const fileSave = save;
-        const result = yield* Effect.promise(() =>
-          saveFileToTeak(
-            { ...fileSave.input, idempotencyKey: fileSave.id },
-            {
-              client,
-              onUploaded: async (uploaded) => {
+        const result = yield* saveFileToTeak(
+          { ...fileSave.input, idempotencyKey: fileSave.id },
+          {
+            client,
+            onUploaded: (uploaded) =>
+              Effect.suspend(() => {
                 fileSave.input.uploaded = uploaded;
-                if (store.retainsFiles) {
-                  await runPromise(quietly(store.put(fileSave)));
-                }
-              },
-            }
-          )
+                return store.retainsFiles
+                  ? quietly(store.put(fileSave))
+                  : Effect.void;
+              }),
+          }
         );
         return [result, save];
       });
@@ -215,18 +211,16 @@ export class SaveQueue extends Context.Service<
       ) {
         let [result, save] = yield* capture(pending, pageSnapshot);
         if (result.status === "unauthenticated" && interactive) {
-          yield* auth.beginSignIn;
+          yield* auth.beginSignIn.pipe(Effect.ignore);
           [result, save] = yield* capture(save, null);
         }
         if (result.status === "saved") {
-          yield* Effect.promise(() =>
-            captureExtensionEvent("extension_card_saved", {
-              via:
-                save.kind === "content" && save.input.source === "shortcut"
-                  ? "shortcut"
-                  : save.kind,
-            })
-          );
+          yield* captureExtensionEvent("extension_card_saved", {
+            via:
+              save.kind === "content" && save.input.source === "shortcut"
+                ? "shortcut"
+                : save.kind,
+          });
         }
         const reached =
           result.status === "saved" || result.status === "duplicate";

@@ -1,7 +1,8 @@
 /// <reference types="bun" />
+import { Effect } from "effect";
 import { describe, expect, mock, test } from "bun:test";
 import { saveToTeak } from "../../lib/saveToTeak";
-import { apiClient } from "../helpers/teakClient";
+import { apiEffectClient } from "../helpers/teakClient";
 
 describe("OAuth content saving", () => {
   test.each(["context-menu", "inline-post", "popup-auto-save"] as const)(
@@ -11,13 +12,15 @@ describe("OAuth content saving", () => {
         Response.json({ status: "created", cardId: "saved-card" })
       );
       expect(
-        await saveToTeak(
-          {
-            content: "https://example.com",
-            source,
-            idempotencyKey: "pending-save-id",
-          },
-          { client: apiClient(request) }
+        await Effect.runPromise(
+          saveToTeak(
+            {
+              content: "https://example.com",
+              source,
+              idempotencyKey: "pending-save-id",
+            },
+            { client: apiEffectClient(request) }
+          )
         )
       ).toEqual({ status: "saved", cardId: "saved-card" });
       expect(request.mock.calls.map(([path]) => path)).toEqual(["/v1/cards"]);
@@ -35,9 +38,11 @@ describe("OAuth content saving", () => {
       Response.json({ status: "created", cardId: "text-card" })
     );
     expect(
-      await saveToTeak(
-        { content: "  Notes\nwith formatting  ", source: "context-menu" },
-        { client: apiClient(request) }
+      await Effect.runPromise(
+        saveToTeak(
+          { content: "  Notes\nwith formatting  ", source: "context-menu" },
+          { client: apiEffectClient(request) }
+        )
       )
     ).toEqual({ status: "saved", cardId: "text-card" });
     expect(request).toHaveBeenCalledTimes(1);
@@ -50,14 +55,16 @@ describe("OAuth content saving", () => {
     const request = mock(async (_path: string, _init?: RequestInit) =>
       Response.json({ status: "created", cardId: "text-card" })
     );
-    await saveToTeak(
-      {
-        content: "A line worth keeping",
-        source: "context-menu",
-        sourceTitle: `  ${"t".repeat(320)}  `,
-        sourceUrl: "https://example.com/essay",
-      },
-      { client: apiClient(request) }
+    await Effect.runPromise(
+      saveToTeak(
+        {
+          content: "A line worth keeping",
+          source: "context-menu",
+          sourceTitle: `  ${"t".repeat(320)}  `,
+          sourceUrl: "https://example.com/essay",
+        },
+        { client: apiEffectClient(request) }
+      )
     );
     expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toEqual({
       cardType: "text",
@@ -70,14 +77,16 @@ describe("OAuth content saving", () => {
     const request = mock(async (_path: string, _init?: RequestInit) =>
       Response.json({ status: "created", cardId: "link-card" })
     );
-    await saveToTeak(
-      {
-        content: "https://example.org/linked",
-        source: "context-menu",
-        sourceTitle: "Where it was",
-        sourceUrl: "https://example.com/page",
-      },
-      { client: apiClient(request) }
+    await Effect.runPromise(
+      saveToTeak(
+        {
+          content: "https://example.org/linked",
+          source: "context-menu",
+          sourceTitle: "Where it was",
+          sourceUrl: "https://example.com/page",
+        },
+        { client: apiEffectClient(request) }
+      )
     );
     expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toEqual({
       url: "https://example.org/linked",
@@ -91,9 +100,11 @@ describe("OAuth content saving", () => {
     const request = mock(async (_path: string, _init?: RequestInit) =>
       Response.json({ status: "created", cardId: "text-card" })
     );
-    await saveToTeak(
-      { content: "Quote", source: "context-menu", sourceUrl },
-      { client: apiClient(request) }
+    await Effect.runPromise(
+      saveToTeak(
+        { content: "Quote", source: "context-menu", sourceUrl },
+        { client: apiEffectClient(request) }
+      )
     );
     expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toEqual({
       cardType: "text",
@@ -104,13 +115,15 @@ describe("OAuth content saving", () => {
     const request = mock(async (_path: string, _init?: RequestInit) =>
       Response.json({ status: "created", cardId: "text-card" })
     );
-    await saveToTeak(
-      {
-        content: "https://github.com/teak/app is the repo\nwith notes",
-        source: "context-menu",
-        sourceUrl: "https://example.com/essay",
-      },
-      { client: apiClient(request) }
+    await Effect.runPromise(
+      saveToTeak(
+        {
+          content: "https://github.com/teak/app is the repo\nwith notes",
+          source: "context-menu",
+          sourceUrl: "https://example.com/essay",
+        },
+        { client: apiEffectClient(request) }
+      )
     );
     expect(request).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toEqual({
@@ -130,9 +143,11 @@ describe("OAuth content saving", () => {
         })
       );
       expect(
-        await saveToTeak(
-          { content: "https://example.com/", source: "inline-post" },
-          { client: apiClient(request) }
+        await Effect.runPromise(
+          saveToTeak(
+            { content: "https://example.com/", source: "inline-post" },
+            { client: apiEffectClient(request) }
+          )
         )
       ).toEqual({ status: "duplicate", cardId: "existing-card" });
       expect(request.mock.calls.map(([path]) => path)).toEqual(["/v1/cards"]);
@@ -141,26 +156,30 @@ describe("OAuth content saving", () => {
   );
   test("requests reconnect when its OAuth credential is absent or revoked", async () => {
     expect(
-      await saveToTeak(
-        { content: "Note", source: "context-menu" },
-        { client: apiClient(async () => null) }
+      await Effect.runPromise(
+        saveToTeak(
+          { content: "Note", source: "context-menu" },
+          { client: apiEffectClient(async () => null) }
+        )
       )
     ).toEqual({ status: "unauthenticated" });
   });
   test("preserves API quota feedback", async () => {
-    const result = await saveToTeak(
-      { content: "Note", source: "context-menu" },
-      {
-        client: apiClient(async () =>
-          Response.json(
-            {
-              code: "CARD_LIMIT_REACHED",
-              error: "Your library is full.",
-            },
-            { status: 403 }
-          )
-        ),
-      }
+    const result = await Effect.runPromise(
+      saveToTeak(
+        { content: "Note", source: "context-menu" },
+        {
+          client: apiEffectClient(async () =>
+            Response.json(
+              {
+                code: "CARD_LIMIT_REACHED",
+                error: "Your library is full.",
+              },
+              { status: 403 }
+            )
+          ),
+        }
+      )
     );
     expect(result).toEqual({
       status: "error",
@@ -171,32 +190,38 @@ describe("OAuth content saving", () => {
   test("rejects empty content and unsupported inline hosts before network access", async () => {
     const request = mock(async () => Response.json({}));
     expect(
-      await saveToTeak(
-        { content: " ", source: "context-menu" },
-        { client: apiClient(request) }
+      await Effect.runPromise(
+        saveToTeak(
+          { content: " ", source: "context-menu" },
+          { client: apiEffectClient(request) }
+        )
       )
     ).toMatchObject({ code: "EMPTY_CONTENT" });
     expect(
-      await saveToTeak(
-        {
-          content: "https://example.com/post/1",
-          enforceAllowedHosts: true,
-          source: "inline-post",
-        },
-        { client: apiClient(request) }
+      await Effect.runPromise(
+        saveToTeak(
+          {
+            content: "https://example.com/post/1",
+            enforceAllowedHosts: true,
+            source: "inline-post",
+          },
+          { client: apiEffectClient(request) }
+        )
       )
     ).toMatchObject({ code: "UNSUPPORTED_HOST" });
     expect(request).not.toHaveBeenCalled();
   });
   test("marks a save that never reached Teak as a network failure", async () => {
     expect(
-      await saveToTeak(
-        { content: "Note", source: "context-menu" },
-        {
-          client: apiClient(() =>
-            Promise.reject(new TypeError("Failed to fetch"))
-          ),
-        }
+      await Effect.runPromise(
+        saveToTeak(
+          { content: "Note", source: "context-menu" },
+          {
+            client: apiEffectClient(() =>
+              Promise.reject(new TypeError("Failed to fetch"))
+            ),
+          }
+        )
       )
     ).toEqual({
       status: "error",

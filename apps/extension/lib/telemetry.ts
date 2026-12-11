@@ -3,8 +3,9 @@ import type {
   ClientEventName,
 } from "@teak/shared/analytics";
 import { createPostHogBatch } from "@teak/shared/posthog";
+import { Data, Effect } from "effect";
 import { browser } from "wxt/browser";
-import { getCaptureOwner } from "./captureOwner";
+import { captureOwner } from "./captureOwner";
 import { getPostHogProjectToken } from "./env";
 
 type RecordEvents = (
@@ -12,31 +13,35 @@ type RecordEvents = (
   distinctId: string | undefined
 ) => void;
 
-const flush = async (token: string, record: RecordEvents): Promise<void> => {
-  const batch = createPostHogBatch({
-    geoip: true,
-    lib: "teak-extension",
-    libVersion: browser.runtime.getManifest().version,
-    platform: "web:javascript",
-    token,
-  });
-  const owner = await getCaptureOwner().catch(() => undefined);
-  record(batch, owner);
-  await batch.flush();
-};
+/** A PostHog batch could not be sent. Telemetry never fails a caller. */
+class TelemetryNotSent extends Data.TaggedError("TelemetryNotSent")<{
+  readonly cause: unknown;
+}> {}
 
-const send = async (record: RecordEvents): Promise<void> => {
-  const token = getPostHogProjectToken();
-  if (!token) {
-    return;
-  }
-  await flush(token, record).catch(() => undefined);
-};
+const send = (record: RecordEvents): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const token = getPostHogProjectToken();
+    if (!token) {
+      return;
+    }
+    const batch = createPostHogBatch({
+      geoip: true,
+      lib: "teak-extension",
+      libVersion: browser.runtime.getManifest().version,
+      platform: "web:javascript",
+      token,
+    });
+    record(batch, yield* captureOwner);
+    yield* Effect.tryPromise({
+      try: () => batch.flush(),
+      catch: (cause) => new TelemetryNotSent({ cause }),
+    });
+  }).pipe(Effect.ignore({ log: "Debug" }));
 
 export const captureExtensionEvent = <Name extends ClientEventName>(
   event: Name,
   properties: ClientEventCatalog[Name] | Record<string, unknown>
-): Promise<void> =>
+): Effect.Effect<void> =>
   send((batch, distinctId) =>
     batch.capture({
       distinctId,
@@ -48,7 +53,7 @@ export const captureExtensionEvent = <Name extends ClientEventName>(
 export const captureExtensionException = (
   error: unknown,
   properties: Record<string, unknown> = {}
-): Promise<void> =>
+): Effect.Effect<void> =>
   send((batch, distinctId) =>
     batch.captureException(error, {
       distinctId,
@@ -63,11 +68,13 @@ export const reportUncaughtErrors = (
 ): void => {
   scope.addEventListener("error", (event) => {
     const { error, message } = event as ErrorEvent;
-    void captureExtensionException(error ?? message, { context });
+    Effect.runFork(captureExtensionException(error ?? message, { context }));
   });
   scope.addEventListener("unhandledrejection", (event) => {
-    void captureExtensionException((event as PromiseRejectionEvent).reason, {
-      context,
-    });
+    Effect.runFork(
+      captureExtensionException((event as PromiseRejectionEvent).reason, {
+        context,
+      })
+    );
   });
 };

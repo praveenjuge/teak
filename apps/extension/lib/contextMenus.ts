@@ -1,4 +1,6 @@
+import { Effect, Semaphore } from "effect";
 import { type Browser, browser } from "wxt/browser";
+import { browserCall } from "./browserCall";
 import type { ContextMenuAction } from "../types/contextMenu";
 import type { BackgroundStrings } from "./locale";
 
@@ -20,23 +22,24 @@ const MENUS: {
 
 /**
  * Builds Teak's context menus in the given language. Each build waits for
- * the one before it, so two quick rebuilds never create an item twice.
+ * the one before it, so two quick rebuilds never create an item twice, and a
+ * failed build leaves the next one to try again.
  */
-export function createContextMenuBuilder() {
-  let queue = Promise.resolve();
-  return (strings: BackgroundStrings): Promise<void> => {
-    queue = queue
-      .then(async () => {
-        await browser.contextMenus.removeAll();
-        for (const menu of MENUS) {
+export const makeContextMenuBuilder = Effect.gen(function* () {
+  const oneAtATime = yield* Semaphore.make(1);
+  return (strings: BackgroundStrings): Effect.Effect<void> =>
+    Effect.gen(function* () {
+      yield* browserCall("contextMenus.removeAll", () =>
+        browser.contextMenus.removeAll()
+      );
+      for (const menu of MENUS) {
+        yield* browserCall("contextMenus.create", () =>
           browser.contextMenus.create({
             id: menu.id,
             title: strings.contextMenu(menu.title),
             contexts: menu.contexts,
-          });
-        }
-      })
-      .catch(() => undefined);
-    return queue;
-  };
-}
+          })
+        );
+      }
+    }).pipe(Effect.ignore({ log: "Debug" }), oneAtATime.withPermits(1));
+});

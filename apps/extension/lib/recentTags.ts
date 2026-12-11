@@ -1,4 +1,6 @@
+import { Effect } from "effect";
 import { browser } from "wxt/browser";
+import { browserCall, readStored } from "./browserCall";
 import { siteStorageKey } from "./captureOwner";
 
 export const MAX_RECENT_TAGS = 20;
@@ -29,33 +31,42 @@ export const mergeRecentTags = (
   return merged.slice(0, MAX_RECENT_TAGS);
 };
 
-export async function readRecentTags(userId: string): Promise<string[]> {
-  const stored = (await browser.storage.local.get(recentTagsKey()))[
-    recentTagsKey()
-  ] as StoredRecentTags | undefined;
-  return stored?.userId === userId && Array.isArray(stored.tags)
-    ? stored.tags.filter((tag) => typeof tag === "string")
-    : [];
-}
+/** The tags this user used last, newest first; none if unreadable. */
+export const readRecentTags = (userId: string): Effect.Effect<string[]> =>
+  readStored(browser.storage.local, recentTagsKey()).pipe(
+    Effect.map((value) => {
+      const stored = value as StoredRecentTags | undefined;
+      return stored?.userId === userId && Array.isArray(stored.tags)
+        ? stored.tags.filter((tag) => typeof tag === "string")
+        : [];
+    }),
+    Effect.orElseSucceed((): string[] => [])
+  );
 
-export async function rememberTags(
+/** Puts the tags just added (oldest first) at the front of this user's list. */
+export const rememberTags = Effect.fn("recentTags.remember")(function* (
   userId: string,
   addedOldestFirst: readonly string[]
-): Promise<void> {
+) {
   if (addedOldestFirst.length === 0) {
     return;
   }
   const tags = mergeRecentTags(
     [...addedOldestFirst].reverse(),
-    await readRecentTags(userId)
+    yield* readRecentTags(userId)
   );
-  await browser.storage.local.set({
-    [recentTagsKey()]: { tags, userId } satisfies StoredRecentTags,
-  });
-}
+  yield* browserCall("storage.set", () =>
+    browser.storage.local.set({
+      [recentTagsKey()]: { tags, userId } satisfies StoredRecentTags,
+    })
+  );
+});
 
-export const clearRecentTags = () =>
-  browser.storage.local.remove(recentTagsKey());
+export const clearRecentTags = Effect.suspend(() =>
+  browserCall("storage.remove", () =>
+    browser.storage.local.remove(recentTagsKey())
+  )
+);
 
 export const suggestTags = ({
   library,

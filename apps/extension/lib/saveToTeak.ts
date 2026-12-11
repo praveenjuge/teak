@@ -1,8 +1,10 @@
 import { truncateCodePoints } from "@teak/shared/utils/codePoints";
-import { TeakApiError, type TeakClient } from "teak-sdk";
+import { Cause, Effect } from "effect";
+import { TeakApiError } from "teak-sdk";
+import type { TeakEffectClient } from "teak-sdk/effect";
 import type { TeakSaveResponse } from "../types/messages";
 import { isSupportedInlineSaveHost } from "../types/social";
-import { inExtensionWords, isSignedOut, teakClient } from "./oauthAuth";
+import { inExtensionWords, isSignedOut, teakEffectClient } from "./oauthAuth";
 import { type PageSnapshot, uploadPageSnapshot } from "./pageSnapshot";
 
 export type SaveSource =
@@ -27,10 +29,8 @@ export interface SaveToTeakInput {
 }
 export interface SaveToTeakDependencies {
   /** The Teak API to save through; the signed-in user's by default. */
-  client?: TeakClient;
-  /** Downloads a file to save; the browser's fetch by default. */
-  fetchImpl?: typeof fetch;
-  onPageSnapshotUploaded?: (pageSnapshotKey: string) => Promise<void>;
+  client?: TeakEffectClient;
+  onPageSnapshotUploaded?: (pageSnapshotKey: string) => Effect.Effect<void>;
   pageSnapshot?: PageSnapshot | null;
 }
 const isHttpUrl = (value: string) =>
@@ -106,49 +106,53 @@ export const savedResult = (created: {
     ? { status: "duplicate", cardId: created.cardId }
     : { status: "saved", cardId: created.cardId };
 
-export async function saveToTeak(
+/** Saves a link or text as a card; a failure becomes the save's result. */
+export const saveToTeak = (
   input: SaveToTeakInput,
   dependencies: SaveToTeakDependencies = {}
-): Promise<TeakSaveResponse> {
-  if (!input.content.trim()) {
-    return {
-      status: "error",
-      message: "No content to save",
-      code: "EMPTY_CONTENT",
-    };
-  }
-  const parsedUrl = parseContentAsUrl(input.content.trim());
-  if (
-    input.enforceAllowedHosts &&
-    !(parsedUrl && isAllowedInlineHost(parsedUrl.hostname))
-  ) {
-    return {
-      status: "error",
-      message: "Unsupported host for inline save",
-      code: "UNSUPPORTED_HOST",
-    };
-  }
-  const client = dependencies.client ?? teakClient();
-  try {
+): Effect.Effect<TeakSaveResponse> =>
+  Effect.gen(function* () {
+    if (!input.content.trim()) {
+      return {
+        status: "error",
+        message: "No content to save",
+        code: "EMPTY_CONTENT",
+      } satisfies TeakSaveResponse;
+    }
+    const parsedUrl = parseContentAsUrl(input.content.trim());
+    if (
+      input.enforceAllowedHosts &&
+      !(parsedUrl && isAllowedInlineHost(parsedUrl.hostname))
+    ) {
+      return {
+        status: "error",
+        message: "Unsupported host for inline save",
+        code: "UNSUPPORTED_HOST",
+      } satisfies TeakSaveResponse;
+    }
+    const client = dependencies.client ?? teakEffectClient();
     const content = parsedUrl ? parsedUrl.toString() : input.content;
     let pageSnapshotKey = parsedUrl ? input.pageSnapshotKey : undefined;
     if (parsedUrl && !pageSnapshotKey && dependencies.pageSnapshot) {
       pageSnapshotKey =
-        (await uploadPageSnapshot(dependencies.pageSnapshot, { client })) ??
+        (yield* uploadPageSnapshot(dependencies.pageSnapshot, { client })) ??
         undefined;
-      if (pageSnapshotKey) {
-        await dependencies.onPageSnapshotUploaded?.(pageSnapshotKey);
+      if (pageSnapshotKey && dependencies.onPageSnapshotUploaded) {
+        yield* dependencies.onPageSnapshotUploaded(pageSnapshotKey);
       }
     }
+    const idempotencyKey = input.idempotencyKey ?? crypto.randomUUID();
     return savedResult(
-      await client.cards.create(
+      yield* client.cards.create(
         parsedUrl
           ? { url: content, ...(pageSnapshotKey ? { pageSnapshotKey } : {}) }
           : { content, cardType: "text", ...textSource(input) },
-        { idempotencyKey: input.idempotencyKey ?? crypto.randomUUID() }
+        { idempotencyKey }
       )
     );
-  } catch (error) {
-    return saveFailure(error);
-  }
-}
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.succeed(saveFailure(Cause.squash(cause)))
+    ),
+    Effect.withSpan("saveToTeak")
+  );

@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { Effect, Layer, ManagedRuntime } from "effect";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
-import type { TeakClient } from "teak-sdk";
+import type { TeakEffectClient } from "teak-sdk/effect";
 import { Auth } from "../../lib/auth";
 import type { OAuthState } from "../../lib/oauthAuth";
 import { type PendingSave, PendingSaves } from "../../lib/pendingSaves";
 import { SaveHooks, SaveQueue } from "../../lib/saveQueue";
 import { installChromeStorage } from "../helpers/chromeStorage";
-import { type ApiRequest, apiClient } from "../helpers/teakClient";
+import { type ApiRequest, apiEffectClient } from "../helpers/teakClient";
 
 const signedIn: OAuthState = {
   authenticated: true,
@@ -31,10 +31,11 @@ const boot = (options: {
           Auth,
           Auth.of({
             beginSignIn: Effect.sync(() => options.signIn?.()),
-            client: (): TeakClient => apiClient(options.request),
+            client: (): TeakEffectClient => apiEffectClient(options.request),
             initialize: Effect.void,
-            signOut: Effect.void,
+            signOut: Effect.succeed(undefined),
             state: Effect.sync(() => options.state?.() ?? signedIn),
+            token: Effect.succeed(null),
           })
         ),
         Layer.succeed(

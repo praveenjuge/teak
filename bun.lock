@@ -109,6 +109,7 @@
       "devDependencies": {
         "@happy-dom/global-registrator": "catalog:",
         "@tailwindcss/vite": "catalog:",
+        "@teak/effect-test": "workspace:*",
         "@typescript/native": "catalog:",
         "fake-indexeddb": "^6.2.5",
         "tailwindcss": "catalog:",

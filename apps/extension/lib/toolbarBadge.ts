@@ -1,6 +1,8 @@
 import type { TeakTranslator } from "@teak/i18n";
 import { CARD_ERROR_CODES } from "@teak/shared/constants";
+import { Effect } from "effect";
 import { browser } from "wxt/browser";
+import { type BrowserApiFailed, browserCall } from "./browserCall";
 import type { TeakSaveResponse } from "../types/messages";
 
 export type BadgeState = "error" | "none" | "saved" | "saving";
@@ -24,29 +26,42 @@ export const BADGES: Record<
 export const ERROR_BADGE_MS = 4000;
 
 /** Paints a tab's toolbar icon. Without a `title`, the state's own tooltip
- * shows, in the account's language. */
-export async function setTabBadge(
+ * shows, in the account's language. A tab that closed meanwhile has nothing
+ * left to paint, so a failure is dropped. */
+export const setTabBadge = (
   t: ToolbarTranslator,
   tabId: number,
   state: BadgeState,
   title?: string
-): Promise<void> {
+): Effect.Effect<void> => {
   const badge = BADGES[state];
-  const calls: Promise<unknown>[] = [
-    browser.action.setBadgeText({ tabId, text: badge.text }),
-    browser.action.setTitle({ tabId, title: title ?? t(badge.title) }),
+  const calls: Effect.Effect<unknown, BrowserApiFailed>[] = [
+    browserCall("action.setBadgeText", () =>
+      browser.action.setBadgeText({ tabId, text: badge.text })
+    ),
+    browserCall("action.setTitle", () =>
+      browser.action.setTitle({ tabId, title: title ?? t(badge.title) })
+    ),
   ];
-  if (badge.color) {
+  const color = badge.color;
+  if (color) {
     calls.push(
-      browser.action.setBadgeBackgroundColor({ tabId, color: badge.color })
+      browserCall("action.setBadgeBackgroundColor", () =>
+        browser.action.setBadgeBackgroundColor({ tabId, color })
+      )
     );
     if (browser.action.setBadgeTextColor) {
-      calls.push(browser.action.setBadgeTextColor({ tabId, color: "#ffffff" }));
+      calls.push(
+        browserCall("action.setBadgeTextColor", () =>
+          browser.action.setBadgeTextColor({ tabId, color: "#ffffff" })
+        )
+      );
     }
   }
-  // A tab that closed meanwhile rejects; there is nothing left to paint.
-  await Promise.all(calls).catch(() => undefined);
-}
+  return Effect.all(calls, { concurrency: "unbounded", discard: true }).pipe(
+    Effect.ignore
+  );
+};
 
 /**
  * Rewrites a tab's tooltip, and only its tooltip, in `t`'s language from the
@@ -54,31 +69,33 @@ export async function setTabBadge(
  * tab. "…" and "!" carry a save's own message and clear within seconds, so
  * they are left alone.
  */
-export async function repaintTitle(
+export const repaintTitle = (
   t: ToolbarTranslator,
   tabId: number,
   /** False while a save owns the tab's tooltip, such as the shortcut's. */
   free: (tabId: number) => boolean = () => true
-): Promise<void> {
-  const text = await browser.action
-    .getBadgeText({ tabId })
-    .catch(() => undefined);
-  if (!free(tabId)) {
-    return;
-  }
-  let state: BadgeState | undefined;
-  if (text === BADGES.saved.text) {
-    state = "saved";
-  } else if (text === BADGES.none.text) {
-    state = "none";
-  }
-  // Only the tooltip: a badge painted meanwhile must survive.
-  if (state) {
-    await browser.action
-      .setTitle({ tabId, title: t(BADGES[state].title) })
-      .catch(() => undefined);
-  }
-}
+): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const text = yield* browserCall("action.getBadgeText", () =>
+      browser.action.getBadgeText({ tabId })
+    ).pipe(Effect.orElseSucceed(() => undefined));
+    if (!free(tabId)) {
+      return;
+    }
+    let state: BadgeState | undefined;
+    if (text === BADGES.saved.text) {
+      state = "saved";
+    } else if (text === BADGES.none.text) {
+      state = "none";
+    }
+    // Only the tooltip: a badge painted meanwhile must survive.
+    if (state) {
+      const title = t(BADGES[state].title);
+      yield* browserCall("action.setTitle", () =>
+        browser.action.setTitle({ tabId, title })
+      ).pipe(Effect.ignore);
+    }
+  });
 
 export type ShortcutOutcome =
   | { badge: BadgeState; saved?: true; title: string }

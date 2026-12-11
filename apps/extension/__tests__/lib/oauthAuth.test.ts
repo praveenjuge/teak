@@ -1,6 +1,7 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
-import { getCaptureOwner } from "../../lib/captureOwner";
+import { Cause, Effect } from "effect";
+import { captureOwner } from "../../lib/captureOwner";
 
 const originalFetch = globalThis.fetch;
 const originalChrome = globalThis.chrome;
@@ -124,19 +125,21 @@ const DUPLICATE_PATH = "/v1/cards/duplicate?url=https%3A%2F%2Fexample.com%2F";
  * One API request as the signed-in user, through the SDK: "sent" when it
  * went through, null when there is no usable sign-in.
  */
-const send = async (auth: Auth) => {
-  try {
-    await auth
-      .teakClient({ retries: 0 })
-      .cards.duplicate("https://example.com/");
-    return "sent";
-  } catch (error) {
-    if (auth.isSignedOut(error)) {
-      return null;
-    }
-    throw auth.inExtensionWords(error);
-  }
-};
+const send = (auth: Auth) =>
+  Effect.runPromise(
+    auth
+      .teakEffectClient({ retries: 0 })
+      .cards.duplicate("https://example.com/")
+      .pipe(
+        Effect.as("sent" as const),
+        Effect.catchCause((cause) => {
+          const error = Cause.squash(cause);
+          return auth.isSignedOut(error)
+            ? Effect.succeed(null)
+            : Effect.fail(auth.inExtensionWords(error));
+        })
+      )
+  );
 const tokenResponse = (access = accessToken, refresh = refreshToken) =>
   Response.json({
     access_token: access,
@@ -201,7 +204,7 @@ describe("Chrome OAuth background credentials", () => {
       const transport = mock(() => Promise.resolve(tokenResponse()));
       globalThis.fetch = withDiscovery(transport as unknown as typeof fetch);
       const auth = await load();
-      await expect(auth.beginOAuthSignIn()).rejects.toThrow("Unsafe OAuth");
+      await expect(Effect.runPromise(auth.beginOAuthSignIn)).rejects.toThrow("Unsafe OAuth");
       expect(webAuth).not.toHaveBeenCalled();
       expect(transport).not.toHaveBeenCalled();
       expect(storage[tokenKey]).toBeUndefined();
@@ -228,7 +231,7 @@ describe("Chrome OAuth background credentials", () => {
         }) as unknown as typeof fetch
       );
       const auth = await load();
-      await Promise.all([auth.beginOAuthSignIn(), auth.beginOAuthSignIn()]);
+      await Promise.all([Effect.runPromise(auth.beginOAuthSignIn), Effect.runPromise(auth.beginOAuthSignIn)]);
       expect(webAuth).toHaveBeenCalledTimes(1);
       expect(setAccessLevel).toHaveBeenCalledWith({
         accessLevel: "TRUSTED_CONTEXTS",
@@ -257,7 +260,7 @@ describe("Chrome OAuth background credentials", () => {
       expect(token.get("redirect_uri")).toBe(
         "https://extension.chromiumapp.org/oauth/callback"
       );
-      const state = await auth.getOAuthState();
+      const state = await Effect.runPromise(auth.getOAuthState);
       expect(state).toMatchObject({
         authenticated: true,
         pending: false,
@@ -271,7 +274,7 @@ describe("Chrome OAuth background credentials", () => {
     process.env.BROWSER = "firefox";
     Reflect.deleteProperty(chrome.storage.local, "setAccessLevel");
     const auth = await load();
-    await expect(auth.initializeAuth()).resolves.toBeUndefined();
+    await expect(Effect.runPromise(auth.initializeAuth)).resolves.toBeUndefined();
     expect(storage[tokenKey]).toBeUndefined();
   });
   test("Chromium without storage access controls signs in and keeps credentials out of storage.local", async () => {
@@ -287,14 +290,14 @@ describe("Chrome OAuth background credentials", () => {
       )) as typeof fetch);
     try {
       const auth = await load();
-      await expect(auth.initializeAuth()).resolves.toBeUndefined();
-      await auth.beginOAuthSignIn();
+      await expect(Effect.runPromise(auth.initializeAuth)).resolves.toBeUndefined();
+      await Effect.runPromise(auth.beginOAuthSignIn);
       expect(rows.get(tokenKey)).toMatchObject({
         accessToken,
         userId: "owner",
       });
       expect(storage[tokenKey]).toBeUndefined();
-      expect(await auth.getOAuthState()).toMatchObject({
+      expect(await Effect.runPromise(auth.getOAuthState)).toMatchObject({
         authenticated: true,
         user: { id: "owner" },
       });
@@ -318,7 +321,7 @@ describe("Chrome OAuth background credentials", () => {
       )) as unknown as typeof fetch);
     try {
       const auth = await load();
-      expect(await auth.getOAuthState()).toMatchObject({
+      expect(await Effect.runPromise(auth.getOAuthState)).toMatchObject({
         authenticated: true,
         user: { id: "owner" },
       });
@@ -364,14 +367,14 @@ describe("Chrome OAuth background credentials", () => {
       );
     }) as typeof fetch);
     const auth = await load();
-    await auth.beginOAuthSignIn();
+    await Effect.runPromise(auth.beginOAuthSignIn);
     expect(session[tokenKey]).toMatchObject({ accessToken, userId: "owner" });
     expect(storage[tokenKey]).toBeUndefined();
-    expect(await auth.getOAuthState()).toMatchObject({
+    expect(await Effect.runPromise(auth.getOAuthState)).toMatchObject({
       authenticated: true,
       user: { id: "owner" },
     });
-    await auth.signOutOAuth();
+    await Effect.runPromise(auth.signOutOAuth);
     expect(session[tokenKey]).toBeUndefined();
   });
   test("Firefox uses its registered client and native redirect URI", async () => {
@@ -413,7 +416,7 @@ describe("Chrome OAuth background credentials", () => {
     const fetchMock = mock(async () => tokenResponse());
     globalThis.fetch = withDiscovery(fetchMock as unknown as typeof fetch);
     try {
-      await expect((await load()).beginOAuthSignIn()).rejects.toThrow(
+      await expect(Effect.runPromise((await load()).beginOAuthSignIn)).rejects.toThrow(
         "verified"
       );
     } finally {
@@ -428,7 +431,7 @@ describe("Chrome OAuth background credentials", () => {
     );
     const fetchMock = mock(async () => tokenResponse());
     globalThis.fetch = withDiscovery(fetchMock as unknown as typeof fetch);
-    await expect((await load()).beginOAuthSignIn()).rejects.toThrow("verified");
+    await expect(Effect.runPromise((await load()).beginOAuthSignIn)).rejects.toThrow("verified");
     expect(fetchMock).not.toHaveBeenCalled();
     expect(storage[tokenKey]).toBeUndefined();
   });
@@ -540,7 +543,7 @@ test("a client registration change during the browser callback never exchanges t
   });
   const network = mock(async () => tokenResponse());
   globalThis.fetch = withDiscovery(network as unknown as typeof fetch);
-  await expect((await load()).beginOAuthSignIn()).rejects.toThrow(
+  await expect(Effect.runPromise((await load()).beginOAuthSignIn)).rejects.toThrow(
     "provider changed"
   );
   expect(network).not.toHaveBeenCalled();
@@ -661,7 +664,7 @@ test("a credential from another client registration is never refreshed or sent o
   expect(network).not.toHaveBeenCalled();
   // Kept, so signing out can still disconnect it.
   expect(storage[tokenKey]).toEqual(saved);
-  expect(await getCaptureOwner()).toBe("original-owner");
+  expect(await Effect.runPromise(captureOwner)).toBe("original-owner");
 });
 
 test("development cannot read or clear production credentials", async () => {
@@ -675,8 +678,8 @@ test("development cannot read or clear production credentials", async () => {
   storage.teakOAuthOwner = "production-owner";
   const auth = await load();
   expect(await send(auth)).toBeNull();
-  expect(await getCaptureOwner()).toBeUndefined();
-  await auth.signOutOAuth();
+  expect(await Effect.runPromise(captureOwner)).toBeUndefined();
+  await Effect.runPromise(auth.signOutOAuth);
   expect(storage[tokenKey]).toBe(production);
   expect(storage.teakOAuthOwner).toBe("production-owner");
 });
@@ -746,7 +749,7 @@ test("unsafe discovery stops before the browser flow or token transmission", asy
   globalThis.fetch = withDiscovery((async () => {
     await Promise.reject(new Error("Token leaked"));
   }) as unknown as typeof fetch);
-  await expect((await load()).beginOAuthSignIn()).rejects.toThrow(
+  await expect(Effect.runPromise((await load()).beginOAuthSignIn)).rejects.toThrow(
     "Unsafe OAuth discovery URL"
   );
   expect(webAuth).not.toHaveBeenCalled();
@@ -766,7 +769,7 @@ test("a malformed identity response saves nothing and never disconnects", async 
     }
     return await Promise.resolve(new Response("not json"));
   }) as typeof fetch);
-  await expect((await load()).beginOAuthSignIn()).rejects.toThrow();
+  await expect(Effect.runPromise((await load()).beginOAuthSignIn)).rejects.toThrow();
   expect(disconnected).toBe(false);
   expect(storage[tokenKey]).toBeUndefined();
 });
@@ -805,7 +808,7 @@ test("sign-out during refresh disconnects the rotated credential and never sends
   const auth = await load();
   const request = send(auth);
   await started;
-  const signOut = auth.signOutOAuth();
+  const signOut = Effect.runPromise(auth.signOutOAuth);
   finishRefresh?.(tokenResponse("rotated-access", "rotated-refresh"));
   expect(await request).toBeNull();
   await signOut;
@@ -839,7 +842,7 @@ test("a sign-out Teak doesn't confirm keeps the rotated refresh credential", asy
     String(input).includes("/oauth/disconnect")
       ? Promise.reject(new TypeError("Failed to fetch"))
       : network(input, init)) as typeof fetch;
-  await expect(auth.signOutOAuth()).rejects.toThrow("Could not sign out");
+  await expect(Effect.runPromise(auth.signOutOAuth)).rejects.toThrow("Could not sign out");
   expect(storage[tokenKey]).toMatchObject({ refreshToken: "rotated-refresh" });
 });
 
@@ -878,7 +881,7 @@ test("sign-out while reading saved credentials prevents a nonexpired token from 
   const auth = await load();
   const request = send(auth);
   await started;
-  const signOut = auth.signOutOAuth();
+  const signOut = Effect.runPromise(auth.signOutOAuth);
   release?.();
   expect(await request).toBeNull();
   await signOut;
@@ -935,10 +938,10 @@ test.each([204, 503, 200, 302])(
     globalThis.fetch = withDiscovery(network as unknown as typeof fetch);
     const auth = await load();
     if (status === 204) {
-      await auth.signOutOAuth();
+      await Effect.runPromise(auth.signOutOAuth);
       expect(storage[tokenKey]).toBeUndefined();
     } else {
-      await expect(auth.signOutOAuth()).rejects.toThrow("Could not sign out");
+      await expect(Effect.runPromise(auth.signOutOAuth)).rejects.toThrow("Could not sign out");
       expect(storage[tokenKey]).toBeDefined();
     }
     expect(network).toHaveBeenCalledTimes(1);
@@ -979,10 +982,10 @@ test.each([204, 503])(
     }) as typeof fetch);
     const auth = await load();
     if (status === 204) {
-      await auth.signOutOAuth();
+      await Effect.runPromise(auth.signOutOAuth);
       expect(storage[tokenKey]).toBeUndefined();
     } else {
-      await expect(auth.signOutOAuth()).rejects.toThrow("Could not sign out");
+      await expect(Effect.runPromise(auth.signOutOAuth)).rejects.toThrow("Could not sign out");
       expect(storage[tokenKey]).toMatchObject({
         refreshToken: "rotated-refresh",
       });
@@ -1009,7 +1012,7 @@ test("failed WorkOS identity verification never disconnects other installations"
     disconnects++;
     return new Response(null, { status: 204 });
   }) as typeof fetch);
-  await expect((await load()).beginOAuthSignIn()).rejects.toThrow(
+  await expect(Effect.runPromise((await load()).beginOAuthSignIn)).rejects.toThrow(
     "verify your account"
   );
   expect(disconnects).toBe(0);
@@ -1048,14 +1051,14 @@ test.each([
     }) as typeof fetch);
     const auth = await load();
     if (clear) {
-      expect(await auth.signOutOAuth()).toContain("other installations");
+      expect(await Effect.runPromise(auth.signOutOAuth)).toContain("other installations");
       expect(storage[tokenKey]).toBeUndefined();
-      const state = await auth.getOAuthState();
+      const state = await Effect.runPromise(auth.getOAuthState);
       expect("notice" in state ? state.notice : undefined).toContain(
         "other installations"
       );
     } else {
-      await expect(auth.signOutOAuth()).rejects.toThrow();
+      await expect(Effect.runPromise(auth.signOutOAuth)).rejects.toThrow();
       expect(storage[tokenKey]).toEqual(saved);
     }
     expect(disconnects).toBe(1);

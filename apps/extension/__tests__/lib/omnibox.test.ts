@@ -1,6 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, mock, test } from "bun:test";
 import { createTeakTranslator, englishMessages } from "@teak/i18n";
+import { Effect } from "effect";
 import {
   buildSuggestions,
   cardUrlFrom,
@@ -15,7 +16,7 @@ import {
   searchUrl,
   stillSignedOut,
 } from "../../lib/omnibox";
-import { apiClient } from "../helpers/teakClient";
+import { apiEffectClient } from "../helpers/teakClient";
 
 const APP = "https://app.teakvault.com";
 const t = createTeakTranslator("en", englishMessages, "extension.omnibox");
@@ -313,8 +314,6 @@ describe("input throttle", () => {
 });
 
 describe("searchOmnibox", () => {
-  const signal = new AbortController().signal;
-
   test("asks for five keyword matches with their content", async () => {
     const request = mock(async (_path: string, _init?: RequestInit) =>
       Response.json({
@@ -323,7 +322,9 @@ describe("searchOmnibox", () => {
       })
     );
     expect(
-      await searchOmnibox(" #design ", signal, apiClient(request))
+      await Effect.runPromise(
+        searchOmnibox(" #design ", apiEffectClient(request))
+      )
     ).toEqual({
       kind: "results",
       cards: [card()],
@@ -343,7 +344,9 @@ describe("searchOmnibox", () => {
         pageInfo: { hasMore: false, nextCursor: null },
       })
     );
-    await searchOmnibox("🧪".repeat(800), signal, apiClient(request));
+    await Effect.runPromise(
+      searchOmnibox("🧪".repeat(800), apiEffectClient(request))
+    );
     const q = new URL(request.mock.calls[0]?.[0] ?? "", APP).searchParams.get(
       "q"
     );
@@ -374,9 +377,9 @@ describe("searchOmnibox", () => {
       { kind: "error" },
     ],
   ])("%s", async (_label, request, outcome) => {
-    expect(await searchOmnibox("design", signal, apiClient(request))).toEqual(
-      outcome
-    );
+    expect(
+      await Effect.runPromise(searchOmnibox("design", apiEffectClient(request)))
+    ).toEqual(outcome);
   });
 });
 
@@ -386,13 +389,24 @@ describe("an address-bar session", () => {
     const shown: [string, OmniboxOutcome["kind"]][] = [];
     const requests: Array<{
       resolve: (outcome: OmniboxOutcome) => void;
-      signal: AbortSignal;
+      signal: { aborted: boolean };
       text: string;
     }> = [];
     const session = createOmniboxSearch({
       clock,
-      search: (text, signal) =>
-        new Promise((resolve) => requests.push({ resolve, signal, text })),
+      runFork: (effect) => Effect.runFork(effect),
+      search: (text) =>
+        Effect.callback<OmniboxOutcome>((resume) => {
+          const signal = { aborted: false };
+          requests.push({
+            resolve: (outcome) => resume(Effect.succeed(outcome)),
+            signal,
+            text,
+          });
+          return Effect.sync(() => {
+            signal.aborted = true;
+          });
+        }),
       show: (text, outcome) => shown.push([text, outcome.kind]),
     });
     return { clock, requests, session, shown };

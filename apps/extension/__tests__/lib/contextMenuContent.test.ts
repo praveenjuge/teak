@@ -1,5 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from "bun:test";
+import { Effect } from "effect";
 import {
   assetSaveFor,
   isWebPageFile,
@@ -32,9 +33,12 @@ describe("context menu content", () => {
 
   test("a plain link saves as a link only for a page or a redirect", async () => {
     const download = (response: Response) =>
-      downloadAssetFile("https://example.com/post", {
-        fetchImpl: (() => Promise.resolve(response)) as unknown as typeof fetch,
-      });
+      Effect.runPromise(
+        downloadAssetFile("https://example.com/post", {
+          fetchImpl: (() =>
+            Promise.resolve(response)) as unknown as typeof fetch,
+        })
+      );
     expect(
       savesLinkInstead(
         await download(Response.redirect("https://example.com/next", 302))

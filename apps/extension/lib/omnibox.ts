@@ -1,7 +1,8 @@
 import type { TeakTranslator } from "@teak/i18n";
 import { truncateCodePoints } from "@teak/shared/utils/codePoints";
 import { cardSiteHost, hostForDisplay } from "@teak/shared/utils/urlHost";
-import { TeakApiError, type TeakClient } from "teak-sdk";
+import { Effect, Fiber } from "effect";
+import type { TeakEffectClient } from "teak-sdk/effect";
 
 export const OMNIBOX_KEYWORD = "teak";
 export const OMNIBOX_MIN_CHARS = 2;
@@ -294,60 +295,68 @@ export function createInputThrottle(
   };
 }
 
-export async function searchOmnibox(
+/**
+ * Up to five cards matching `text` by keyword. Interrupting it cancels the
+ * request; a failure becomes the outcome the address bar shows.
+ */
+export const searchOmnibox = (
   text: string,
-  signal: AbortSignal,
-  client: TeakClient
-): Promise<OmniboxOutcome> {
-  let items: unknown[];
-  try {
-    ({ items } = await client.cards.list(
-      {
-        include: "content",
-        limit: OMNIBOX_RESULT_LIMIT,
-        // Chromium drops an extension's suggestions that arrive about 1.5 s
-        // after the last keystroke; ranking by meaning often takes longer, so
-        // the suggestions match words. Enter opens the full search.
-        mode: "keyword",
-        query: truncateCodePoints(text.trim(), OMNIBOX_MAX_QUERY_LENGTH),
-      },
-      { signal }
-    ));
-  } catch (error) {
-    if (signal.aborted) {
-      throw error;
-    }
-    if (error instanceof TeakApiError && error.kind === "auth") {
-      return { kind: "signedOut" };
-    }
-    if (error instanceof TeakApiError && error.kind === "rate_limited") {
-      return { kind: "rateLimited" };
-    }
-    return { kind: "error" };
-  }
-  const cards = items
-    .filter(
-      (item): item is OmniboxCard =>
-        typeof item === "object" &&
-        item !== null &&
-        typeof (item as OmniboxCard).appUrl === "string" &&
-        typeof (item as OmniboxCard).type === "string"
-    )
-    .slice(0, OMNIBOX_RESULT_LIMIT);
-  return cards.length > 0 ? { kind: "results", cards } : { kind: "empty" };
-}
+  client: TeakEffectClient
+): Effect.Effect<OmniboxOutcome> =>
+  client.cards
+    .list({
+      include: "content",
+      limit: OMNIBOX_RESULT_LIMIT,
+      // Chromium drops an extension's suggestions that arrive about 1.5 s
+      // after the last keystroke; ranking by meaning often takes longer, so
+      // the suggestions match words. Enter opens the full search.
+      mode: "keyword",
+      query: truncateCodePoints(text.trim(), OMNIBOX_MAX_QUERY_LENGTH),
+    })
+    .pipe(
+      Effect.map(({ items }): OmniboxOutcome => {
+        const cards = (items as unknown[])
+          .filter(
+            (item): item is OmniboxCard =>
+              typeof item === "object" &&
+              item !== null &&
+              typeof (item as OmniboxCard).appUrl === "string" &&
+              typeof (item as OmniboxCard).type === "string"
+          )
+          .slice(0, OMNIBOX_RESULT_LIMIT);
+        return cards.length > 0
+          ? { kind: "results", cards }
+          : { kind: "empty" };
+      }),
+      Effect.catchTag("TeakApiError", (error) =>
+        Effect.succeed<OmniboxOutcome>(
+          error.kind === "auth"
+            ? { kind: "signedOut" }
+            : error.kind === "rate_limited"
+              ? { kind: "rateLimited" }
+              : { kind: "error" }
+        )
+      ),
+      Effect.catchCause(() =>
+        Effect.succeed<OmniboxOutcome>({ kind: "error" })
+      ),
+      Effect.withSpan("omnibox.search")
+    );
 
 export function createOmniboxSearch({
   clock = systemClock,
+  runFork,
   search,
   show,
 }: {
   clock?: Clock;
-  search: (text: string, signal: AbortSignal) => Promise<OmniboxOutcome>;
+  /** Starts an Effect from an address-bar event. */
+  runFork: <A>(effect: Effect.Effect<A>) => Fiber.Fiber<A>;
+  search: (text: string) => Effect.Effect<OmniboxOutcome>;
   show: (text: string, outcome: OmniboxOutcome) => void;
 }) {
   let current = "";
-  let inflight: { controller: AbortController; text: string } | undefined;
+  let inflight: { fiber: Fiber.Fiber<void>; text: string } | undefined;
   let answered: { outcome: OmniboxOutcome; text: string } | undefined;
   let pausedUntil = Number.NEGATIVE_INFINITY;
 
@@ -355,43 +364,39 @@ export function createOmniboxSearch({
     if (!inflight) {
       return;
     }
-    inflight.controller.abort();
+    runFork(Fiber.interrupt(inflight.fiber));
     throttle.allowResend(inflight.text);
     inflight = undefined;
   };
+
+  const answer = (text: string, outcome: OmniboxOutcome) =>
+    Effect.sync(() => {
+      inflight = undefined;
+      if (outcome.kind === "rateLimited") {
+        pausedUntil = clock.now() + OMNIBOX_RATE_LIMIT_PAUSE_MS;
+      }
+      if (outcome.kind === "results" || outcome.kind === "empty") {
+        answered = { outcome, text };
+      } else {
+        throttle.allowResend(text);
+      }
+      if (current === text) {
+        show(text, outcome);
+      }
+    });
 
   const throttle = createInputThrottle(
     { debounceMs: 400, minIntervalMs: 1000 },
     (text) => {
       abort();
-      const controller = new AbortController();
-      const request = { controller, text };
-      inflight = request;
-      search(text, controller.signal)
-        .catch((): OmniboxOutcome | null =>
-          controller.signal.aborted ? null : { kind: "error" }
-        )
-        .then((outcome) => {
-          if (!outcome || inflight !== request) {
-            return;
-          }
-          inflight = undefined;
-          if (outcome.kind === "rateLimited") {
-            pausedUntil = clock.now() + OMNIBOX_RATE_LIMIT_PAUSE_MS;
-          }
-          if (outcome.kind === "results" || outcome.kind === "empty") {
-            answered = { outcome, text };
-          } else {
-            throttle.allowResend(text);
-          }
-          if (current === text) {
-            show(text, outcome);
-          }
-        });
+      // An interrupted search never answers, so a late reply is dropped.
+      const fiber = runFork(
+        Effect.flatMap(search(text), (outcome) => answer(text, outcome))
+      );
+      inflight = { fiber, text };
     },
     clock
   );
-
   return {
     input(raw: string) {
       const text = raw.trim();

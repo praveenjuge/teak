@@ -4,6 +4,7 @@ import {
   captureExtensionEvent,
   captureExtensionException,
 } from "../../lib/telemetry";
+import { Effect } from "effect";
 
 const originalFetch = globalThis.fetch;
 const originalChrome = globalThis.chrome;
@@ -49,22 +50,28 @@ afterEach(() => {
 describe("extension telemetry", () => {
   test("development builds without a token send nothing", async () => {
     delete process.env.WXT_POSTHOG_PROJECT_TOKEN;
-    await captureExtensionEvent("extension_card_saved", { via: "content" });
-    await captureExtensionException(new Error("boom"));
+    await Effect.runPromise(
+      captureExtensionEvent("extension_card_saved", { via: "content" })
+    );
+    await Effect.runPromise(captureExtensionException(new Error("boom")));
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   test("the Firefox build sends nothing, even with a token", async () => {
     process.env.BROWSER = "firefox";
     process.env.WXT_POSTHOG_PROJECT_TOKEN = "phc_test";
-    await captureExtensionEvent("extension_card_saved", { via: "content" });
-    await captureExtensionException(new Error("boom"));
+    await Effect.runPromise(
+      captureExtensionEvent("extension_card_saved", { via: "content" })
+    );
+    await Effect.runPromise(captureExtensionException(new Error("boom")));
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   test("reports a save once, owned by the signed-in account", async () => {
     process.env.WXT_POSTHOG_PROJECT_TOKEN = "phc_test";
-    await captureExtensionEvent("extension_card_saved", { via: "file" });
+    await Effect.runPromise(
+      captureExtensionEvent("extension_card_saved", { via: "file" })
+    );
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(sentEvents()).toMatchObject([
@@ -87,7 +94,7 @@ describe("extension telemetry", () => {
       Promise.reject(new Error("offline"))
     ) as unknown as typeof fetch;
     await expect(
-      captureExtensionException(new Error("boom"))
+      Effect.runPromise(captureExtensionException(new Error("boom")))
     ).resolves.toBeUndefined();
   });
 });

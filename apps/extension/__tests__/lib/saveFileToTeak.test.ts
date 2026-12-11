@@ -1,12 +1,13 @@
 import { describe, expect, mock, test } from "bun:test";
+import { Effect } from "effect";
 import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
-import type { TeakClient } from "teak-sdk";
+import type { TeakEffectClient } from "teak-sdk/effect";
 import {
   isSafeDownloadableAssetUrl,
   saveAssetUrlToTeak,
   saveFileToTeak,
 } from "../../lib/saveFileToTeak";
-import { apiClient, apiUpload } from "../helpers/teakClient";
+import { apiEffectClient, apiUpload } from "../helpers/teakClient";
 
 const createDependencies = () => {
   const request = mock((path: string, _init?: RequestInit) =>
@@ -21,7 +22,7 @@ const createDependencies = () => {
       )
     )
   );
-  const dependencies: { client?: TeakClient; fetchImpl: typeof fetch } = {
+  const dependencies: { client?: TeakEffectClient; fetchImpl: typeof fetch } = {
     fetchImpl: mock(() =>
       Promise.resolve(
         new Response(null, { headers: { ETag: '"upload-etag"' }, status: 200 })
@@ -29,7 +30,7 @@ const createDependencies = () => {
     ) as unknown as typeof fetch,
   };
   // Uploads and asset downloads both go through whatever fetchImpl is now.
-  dependencies.client = apiClient(request, (input, init) =>
+  dependencies.client = apiEffectClient(request, (input, init) =>
     dependencies.fetchImpl(input, init)
   );
   return { dependencies, request };
@@ -38,14 +39,16 @@ const createDependencies = () => {
 describe("extension file saving", () => {
   test("uploads a user-selected source file through the OAuth REST API", async () => {
     const { dependencies, request } = createDependencies();
-    const result = await saveFileToTeak(
-      {
-        bytes: new Blob(["export const value = 1"], { type: "text/tsx" }),
-        fileName: "component.tsx",
-        mimeType: "text/tsx",
-        source: "popup-file",
-      },
-      dependencies
+    const result = await Effect.runPromise(
+      saveFileToTeak(
+        {
+          bytes: new Blob(["export const value = 1"], { type: "text/tsx" }),
+          fileName: "component.tsx",
+          mimeType: "text/tsx",
+          source: "popup-file",
+        },
+        dependencies
+      )
     );
 
     expect(result).toEqual({ cardId: "card_1", status: "saved" });
@@ -70,13 +73,15 @@ describe("extension file saving", () => {
   test("surfaces unsupported and oversized files without uploading", async () => {
     const { dependencies, request } = createDependencies();
     await expect(
-      saveFileToTeak(
-        {
-          bytes: new Blob(["x"]),
-          fileName: "animation.riv",
-          source: "popup-file",
-        },
-        dependencies
+      Effect.runPromise(
+        saveFileToTeak(
+          {
+            bytes: new Blob(["x"]),
+            fileName: "animation.riv",
+            source: "popup-file",
+          },
+          dependencies
+        )
       )
     ).resolves.toMatchObject({ status: "error", code: "UNSUPPORTED_TYPE" });
 
@@ -85,13 +90,15 @@ describe("extension file saving", () => {
       type: "application/zip",
     } as Blob;
     await expect(
-      saveFileToTeak(
-        {
-          bytes: oversized,
-          fileName: "archive.zip",
-          source: "popup-file",
-        },
-        dependencies
+      Effect.runPromise(
+        saveFileToTeak(
+          {
+            bytes: oversized,
+            fileName: "archive.zip",
+            source: "popup-file",
+          },
+          dependencies
+        )
       )
     ).resolves.toMatchObject({ status: "error", code: "FILE_TOO_LARGE" });
     expect(request).not.toHaveBeenCalled();
@@ -113,7 +120,7 @@ describe("extension file saving", () => {
     ]) {
       expect(isSafeDownloadableAssetUrl(url)).toBe(false);
       await expect(
-        saveAssetUrlToTeak(url, dependencies)
+        Effect.runPromise(saveAssetUrlToTeak(url, dependencies))
       ).resolves.toMatchObject({ code: "UNSAFE_ASSET_URL", status: "error" });
     }
     expect(
@@ -145,7 +152,9 @@ describe("extension file saving", () => {
     }) as unknown as typeof fetch;
 
     await expect(
-      saveAssetUrlToTeak("https://cdn.example.com/vector.svg", dependencies)
+      Effect.runPromise(
+        saveAssetUrlToTeak("https://cdn.example.com/vector.svg", dependencies)
+      )
     ).resolves.toEqual({ cardId: "card_1", status: "saved" });
   });
 
@@ -178,7 +187,9 @@ describe("extension file saving", () => {
     ) as unknown as typeof fetch;
 
     await expect(
-      saveAssetUrlToTeak("https://cdn.example.com/photo.png", dependencies)
+      Effect.runPromise(
+        saveAssetUrlToTeak("https://cdn.example.com/photo.png", dependencies)
+      )
     ).resolves.toMatchObject({ code, status: "error" });
     expect(request).not.toHaveBeenCalled();
   });
@@ -194,13 +205,15 @@ describe("extension file saving", () => {
     }) as unknown as typeof fetch;
 
     await expect(
-      saveFileToTeak(
-        {
-          bytes: new Blob(["# Read me"], { type: "text/markdown" }),
-          fileName: "readme.md",
-          source: "popup-file",
-        },
-        dependencies
+      Effect.runPromise(
+        saveFileToTeak(
+          {
+            bytes: new Blob(["# Read me"], { type: "text/markdown" }),
+            fileName: "readme.md",
+            source: "popup-file",
+          },
+          dependencies
+        )
       )
     ).resolves.toMatchObject({
       message: "Upload failed with status 503",
@@ -225,13 +238,15 @@ describe("extension file saving", () => {
     );
 
     await expect(
-      saveFileToTeak(
-        {
-          bytes: new Blob(["# Read me"], { type: "text/markdown" }),
-          fileName: "readme.md",
-          source: "popup-file",
-        },
-        dependencies
+      Effect.runPromise(
+        saveFileToTeak(
+          {
+            bytes: new Blob(["# Read me"], { type: "text/markdown" }),
+            fileName: "readme.md",
+            source: "popup-file",
+          },
+          dependencies
+        )
       )
     ).resolves.toMatchObject({
       code: "CONTENT_TOO_LARGE",

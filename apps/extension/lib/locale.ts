@@ -11,7 +11,18 @@ import {
   type UiLocale,
   withEnglishFallback,
 } from "@teak/i18n";
+import {
+  Context,
+  Data,
+  Effect,
+  Layer,
+  Option,
+  Queue,
+  Stream,
+  SubscriptionRef,
+} from "effect";
 import { type Browser, browser } from "wxt/browser";
+import { browserCall, readStored } from "./browserCall";
 
 /** The account's language, as `/v1/me` last reported it. Kept after sign-out. */
 export const LOCALE_KEY = "teakLocale";
@@ -23,40 +34,51 @@ interface LocaleOptions {
   allowPseudo?: boolean;
 }
 
-export async function readUiLocale({
+/** The language the extension shows; English when nothing is stored. */
+export const readUiLocale = ({
   allowPseudo = IS_DEV,
-}: LocaleOptions = {}): Promise<UiLocale> {
-  const [stored, override] = await Promise.all([
-    browser.storage.local.get(LOCALE_KEY),
-    allowPseudo
-      ? browser.storage.local.get(LOCALE_OVERRIDE_KEY)
-      : Promise.resolve({} as Record<string, unknown>),
-  ]);
-  if (allowPseudo && override[LOCALE_OVERRIDE_KEY] === PSEUDO_LOCALE) {
-    return PSEUDO_LOCALE;
-  }
-  return resolveUiLocale(stored[LOCALE_KEY]);
-}
+}: LocaleOptions = {}): Effect.Effect<UiLocale> =>
+  Effect.gen(function* () {
+    if (allowPseudo) {
+      const override = yield* readStored(
+        browser.storage.local,
+        LOCALE_OVERRIDE_KEY
+      );
+      if (override === PSEUDO_LOCALE) {
+        return PSEUDO_LOCALE;
+      }
+    }
+    return resolveUiLocale(
+      yield* readStored(browser.storage.local, LOCALE_KEY)
+    );
+  }).pipe(Effect.orElseSucceed((): UiLocale => DEFAULT_LOCALE));
 
-export async function rememberAccountLocale(value: unknown): Promise<void> {
+/** Keeps the account's language from `/v1/me`; writes only a change. */
+export const rememberAccountLocale = Effect.fn("locale.remember")(function* (
+  value: unknown
+) {
   if (value === undefined || value === null) {
     return;
   }
   const locale = isSupportedLocale(value) ? value : DEFAULT_LOCALE;
-  const stored = (await browser.storage.local.get(LOCALE_KEY))[LOCALE_KEY];
+  const stored = yield* readStored(browser.storage.local, LOCALE_KEY);
   // Writing only a change keeps the menus from rebuilding on every popup.
   if (stored !== locale) {
-    await browser.storage.local.set({ [LOCALE_KEY]: locale });
+    yield* browserCall("storage.set", () =>
+      browser.storage.local.set({ [LOCALE_KEY]: locale })
+    );
   }
-}
+});
 
-export async function setPseudoLocale(on: boolean): Promise<void> {
-  if (on) {
-    await browser.storage.local.set({ [LOCALE_OVERRIDE_KEY]: PSEUDO_LOCALE });
-  } else {
-    await browser.storage.local.remove(LOCALE_OVERRIDE_KEY);
-  }
-}
+/** Turns the development pseudo-locale on or off. */
+export const setPseudoLocale = (on: boolean) =>
+  on
+    ? browserCall("storage.set", () =>
+        browser.storage.local.set({ [LOCALE_OVERRIDE_KEY]: PSEUDO_LOCALE })
+      )
+    : browserCall("storage.remove", () =>
+        browser.storage.local.remove(LOCALE_OVERRIDE_KEY)
+      );
 
 export const isLocaleChange = (
   changes: Record<string, Browser.storage.StorageChange>,
@@ -65,21 +87,40 @@ export const isLocaleChange = (
   areaName === "local" &&
   (LOCALE_KEY in changes || LOCALE_OVERRIDE_KEY in changes);
 
-export function onLocaleChange(listener: () => void): () => void {
-  const handle = (
-    changes: Record<string, Browser.storage.StorageChange>,
-    areaName: string
-  ) => {
-    if (isLocaleChange(changes, areaName)) {
-      listener();
-    }
-  };
-  browser.storage.onChanged.addListener(handle);
-  return () => browser.storage.onChanged.removeListener(handle);
-}
+/** Each change to the stored language, for as long as the stream runs. */
+export const localeChanges: Stream.Stream<void> = Stream.callback<void>(
+  (queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const handle = (
+          changes: Record<string, Browser.storage.StorageChange>,
+          areaName: string
+        ) => {
+          if (isLocaleChange(changes, areaName)) {
+            Queue.offerUnsafe(queue, undefined);
+          }
+        };
+        browser.storage.onChanged.addListener(handle);
+        return handle;
+      }),
+      (handle) =>
+        Effect.sync(() => browser.storage.onChanged.removeListener(handle))
+    )
+);
 
-export const localeMessages = async (locale: UiLocale): Promise<Messages> =>
-  withEnglishFallback(await loadMessages(locale));
+/** A language's message catalog could not be loaded. */
+export class LocaleMessagesUnavailable extends Data.TaggedError(
+  "LocaleMessagesUnavailable"
+)<{ readonly locale: UiLocale; readonly cause: unknown }> {}
+
+/** A language's messages, with English for any it lacks. */
+export const localeMessages = (
+  locale: UiLocale
+): Effect.Effect<Messages, LocaleMessagesUnavailable> =>
+  Effect.tryPromise({
+    try: () => loadMessages(locale),
+    catch: (cause) => new LocaleMessagesUnavailable({ locale, cause }),
+  }).pipe(Effect.map(withEnglishFallback));
 
 export interface BackgroundStrings {
   contextMenu: TeakTranslator<"extension.contextMenu">;
@@ -107,37 +148,88 @@ export const ENGLISH_STRINGS = backgroundStrings(
   englishMessages
 );
 
-export function createBackgroundLocale({
-  allowPseudo = IS_DEV,
-  onChange,
-}: LocaleOptions & { onChange?: (strings: BackgroundStrings) => void } = {}) {
-  let current = ENGLISH_STRINGS;
-  let generation = 0;
-  const load = async () => {
-    generation += 1;
-    const mine = generation;
-    try {
-      const locale = await readUiLocale({ allowPseudo });
-      const next = backgroundStrings(locale, await localeMessages(locale));
-      // A later change may have finished first; it wins.
-      if (mine === generation) {
-        current = next;
-      }
-    } catch {
-      // Keep the strings already shown.
-    }
-    return current;
-  };
-  let ready = load();
-  const stop = onLocaleChange(() => {
-    ready = load();
-    void ready.then((strings) => onChange?.(strings));
-  });
-  return {
-    get current() {
-      return current;
-    },
-    ready: () => ready,
-    stop,
-  };
+interface LocaleState {
+  /** The last load started; `loaded` catches up when it ends. */
+  readonly started: number;
+  readonly loaded: number;
+  readonly strings: BackgroundStrings;
+}
+
+/**
+ * The background's strings in the account's language. They start in
+ * English, load the stored language, and reload whenever it changes; the
+ * latest change wins even when an earlier load ends after it.
+ */
+export class BackgroundLocale extends Context.Service<
+  BackgroundLocale,
+  {
+    /** The strings held now, English until the stored language loads. */
+    readonly current: Effect.Effect<BackgroundStrings>;
+    /** The strings once the latest load has ended. */
+    readonly ready: Effect.Effect<BackgroundStrings>;
+    /** The strings after each language change. */
+    readonly changes: Stream.Stream<BackgroundStrings>;
+  }
+>()("teak/extension/BackgroundLocale") {
+  static readonly layer = ({ allowPseudo = IS_DEV }: LocaleOptions = {}) =>
+    Layer.effect(
+      BackgroundLocale,
+      Effect.gen(function* () {
+        const state = yield* SubscriptionRef.make<LocaleState>({
+          started: 0,
+          loaded: 0,
+          strings: ENGLISH_STRINGS,
+        });
+        const load = Effect.gen(function* () {
+          const mine = yield* SubscriptionRef.modify(state, (now) => [
+            now.started + 1,
+            { ...now, started: now.started + 1 },
+          ]);
+          const locale = yield* readUiLocale({ allowPseudo });
+          const next = yield* localeMessages(locale).pipe(
+            Effect.map((messages) => backgroundStrings(locale, messages)),
+            Effect.option
+          );
+          yield* SubscriptionRef.update(state, (now) =>
+            // A later change may have finished first; it wins.
+            mine < now.loaded
+              ? now
+              : {
+                  ...now,
+                  loaded: mine,
+                  // A failed load keeps the strings already shown.
+                  strings: Option.getOrElse(next, () => now.strings),
+                }
+          );
+        });
+        yield* Effect.forkScoped(load);
+        yield* localeChanges.pipe(
+          Stream.runForEach(() => Effect.forkScoped(load)),
+          Effect.forkScoped
+        );
+        const settled = SubscriptionRef.changes(state).pipe(
+          Stream.filter((now) => now.loaded === now.started && now.started > 0)
+        );
+        return BackgroundLocale.of({
+          current: Effect.map(SubscriptionRef.get(state), (now) => now.strings),
+          ready: settled.pipe(
+            Stream.runHead,
+            Effect.map((now) =>
+              Option.match(now, {
+                onNone: () => ENGLISH_STRINGS,
+                onSome: (found) => found.strings,
+              })
+            )
+          ),
+          changes: settled.pipe(
+            Stream.map((now) => now.loaded),
+            Stream.changes,
+            Stream.drop(1),
+            Stream.mapEffect(() =>
+              Effect.map(SubscriptionRef.get(state), (now) => now.strings)
+            )
+          ),
+        });
+      })
+    );
 }

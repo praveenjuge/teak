@@ -1,4 +1,5 @@
 /// <reference types="bun" />
+import { Effect } from "effect";
 import { describe, expect, mock, test } from "bun:test";
 import {
   capturePageSnapshot,
@@ -7,7 +8,7 @@ import {
   uploadPageSnapshot,
 } from "../../lib/pageSnapshot";
 import { saveToTeak } from "../../lib/saveToTeak";
-import { apiClient } from "../helpers/teakClient";
+import { apiEffectClient } from "../helpers/teakClient";
 
 const gunzip = async (bytes: Uint8Array<ArrayBuffer>) =>
   await new Response(
@@ -23,7 +24,9 @@ const page = (html: string, url = "https://example.com/post") =>
 describe("capturePageSnapshot", () => {
   test("reads the tab's page and gzips it", async () => {
     const executeScript = page("<html><body><p>Seen</p></body></html>");
-    const snapshot = await capturePageSnapshot(7, { executeScript });
+    const snapshot = await Effect.runPromise(
+      capturePageSnapshot(7, { executeScript })
+    );
     expect(executeScript.mock.calls[0]?.[0].target).toEqual({ tabId: 7 });
     expect(snapshot?.url).toBe("https://example.com/post");
     expect(await gunzip(snapshot?.gzip as Uint8Array<ArrayBuffer>)).toBe(
@@ -38,15 +41,19 @@ describe("capturePageSnapshot", () => {
     }
     const html = new TextDecoder("latin1").decode(noise);
     expect(
-      await capturePageSnapshot(7, { executeScript: page(html) })
+      await Effect.runPromise(
+        capturePageSnapshot(7, { executeScript: page(html) })
+      )
     ).toBeNull();
   }, 30_000);
 
   test("gives up after 3 seconds", async () => {
     const started = Date.now();
-    const snapshot = await capturePageSnapshot(7, {
-      executeScript: () => new Promise(() => undefined),
-    });
+    const snapshot = await Effect.runPromise(
+      capturePageSnapshot(7, {
+        executeScript: () => new Promise(() => undefined),
+      })
+    );
     const waited = Date.now() - started;
     expect(snapshot).toBeNull();
     expect(waited).toBeGreaterThanOrEqual(2900);
@@ -56,24 +63,30 @@ describe("capturePageSnapshot", () => {
   test("a tab that moved on to another page gives no snapshot", async () => {
     const executeScript = page("<p>Next page</p>", "https://example.com/next");
     expect(
-      await capturePageSnapshot(7, {
-        executeScript,
-        expectedUrl: "https://example.com/post",
-      })
+      await Effect.runPromise(
+        capturePageSnapshot(7, {
+          executeScript,
+          expectedUrl: "https://example.com/post",
+        })
+      )
     ).toBeNull();
     expect(
-      await capturePageSnapshot(7, {
-        executeScript,
-        expectedUrl: "https://example.com/next",
-      })
+      await Effect.runPromise(
+        capturePageSnapshot(7, {
+          executeScript,
+          expectedUrl: "https://example.com/next",
+        })
+      )
     ).not.toBeNull();
   });
 
   test("a page the extension can't read gives no snapshot", async () => {
     expect(
-      await capturePageSnapshot(7, {
-        executeScript: () => Promise.reject(new Error("Cannot access")),
-      })
+      await Effect.runPromise(
+        capturePageSnapshot(7, {
+          executeScript: () => Promise.reject(new Error("Cannot access")),
+        })
+      )
     ).toBeNull();
   });
 });
@@ -109,16 +122,21 @@ describe("saveToTeak with a page snapshot", () => {
     const fetchImpl = mock(async () => new Response(null, { status: 200 }));
     const kept: string[] = [];
 
-    const result = await saveToTeak(
-      { content: "https://example.com/post", source: "shortcut" },
-      {
-        client: apiClient(request, fetchImpl as unknown as typeof fetch),
-        onPageSnapshotUploaded: (key) => {
-          kept.push(key);
-          return Promise.resolve();
-        },
-        pageSnapshot: snapshot,
-      }
+    const result = await Effect.runPromise(
+      saveToTeak(
+        { content: "https://example.com/post", source: "shortcut" },
+        {
+          client: apiEffectClient(
+            request,
+            fetchImpl as unknown as typeof fetch
+          ),
+          onPageSnapshotUploaded: (key) =>
+            Effect.sync(() => {
+              kept.push(key);
+            }),
+          pageSnapshot: snapshot,
+        }
+      )
     );
 
     expect(result).toEqual({ cardId: "card_1", status: "saved" });
@@ -149,16 +167,18 @@ describe("saveToTeak with a page snapshot", () => {
     ["the PUT fails", 200, 503],
   ])("saves the link anyway when %s", async (_name, prepare, put) => {
     const request = api(prepare);
-    const result = await saveToTeak(
-      { content: "https://example.com/post", source: "popup-auto-save" },
-      {
-        client: apiClient(
-          request,
-          (async () =>
-            new Response(null, { status: put })) as unknown as typeof fetch
-        ),
-        pageSnapshot: snapshot,
-      }
+    const result = await Effect.runPromise(
+      saveToTeak(
+        { content: "https://example.com/post", source: "popup-auto-save" },
+        {
+          client: apiEffectClient(
+            request,
+            (async () =>
+              new Response(null, { status: put })) as unknown as typeof fetch
+          ),
+          pageSnapshot: snapshot,
+        }
+      )
     );
     expect(result).toEqual({ cardId: "card_1", status: "saved" });
     expect(bodyOf(request, "/v1/cards")).toEqual({
@@ -169,15 +189,17 @@ describe("saveToTeak with a page snapshot", () => {
   test("an upload that stalls gives up, so the link saves without it", async () => {
     const signals: AbortSignal[] = [];
     const started = Date.now();
-    const key = await uploadPageSnapshot(snapshot, {
-      client: apiClient(api(), ((_url: string, init?: RequestInit) => {
-        if (init?.signal) {
-          signals.push(init.signal);
-        }
-        return new Promise(() => undefined);
-      }) as unknown as typeof fetch),
-      timeoutMs: 50,
-    });
+    const key = await Effect.runPromise(
+      uploadPageSnapshot(snapshot, {
+        client: apiEffectClient(api(), ((_url: string, init?: RequestInit) => {
+          if (init?.signal) {
+            signals.push(init.signal);
+          }
+          return new Promise(() => undefined);
+        }) as unknown as typeof fetch),
+        timeoutMs: 50,
+      })
+    );
     expect(key).toBeNull();
     expect(Date.now() - started).toBeLessThan(1000);
     expect(signals.map((signal) => signal.aborted)).toEqual([true]);
@@ -185,13 +207,15 @@ describe("saveToTeak with a page snapshot", () => {
 
   test("a retry sends the key the first attempt uploaded, without uploading again", async () => {
     const request = api();
-    await saveToTeak(
-      {
-        content: "https://example.com/post",
-        pageSnapshotKey: UPLOAD.fileKey,
-        source: "shortcut",
-      },
-      { pageSnapshot: null, client: apiClient(request) }
+    await Effect.runPromise(
+      saveToTeak(
+        {
+          content: "https://example.com/post",
+          pageSnapshotKey: UPLOAD.fileKey,
+          source: "shortcut",
+        },
+        { pageSnapshot: null, client: apiEffectClient(request) }
+      )
     );
     expect(request.mock.calls.map(([path]) => path)).toEqual(["/v1/cards"]);
     expect(bodyOf(request, "/v1/cards").pageSnapshotKey).toBe(UPLOAD.fileKey);
@@ -199,9 +223,11 @@ describe("saveToTeak with a page snapshot", () => {
 
   test("text saves never send a snapshot", async () => {
     const request = api();
-    await saveToTeak(
-      { content: "A quote from the page", source: "context-menu" },
-      { pageSnapshot: snapshot, client: apiClient(request) }
+    await Effect.runPromise(
+      saveToTeak(
+        { content: "A quote from the page", source: "context-menu" },
+        { pageSnapshot: snapshot, client: apiEffectClient(request) }
+      )
     );
     expect(request.mock.calls.map(([path]) => path)).toEqual(["/v1/cards"]);
   });

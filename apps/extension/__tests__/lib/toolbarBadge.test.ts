@@ -1,5 +1,6 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { Effect } from "effect";
 import { englishMessages, loadMessages, withEnglishFallback } from "@teak/i18n";
 import { backgroundStrings } from "../../lib/locale";
 import {
@@ -10,7 +11,7 @@ import {
 
 const ENGLISH = backgroundStrings("en", englishMessages);
 const setTabBadge = (tabId: number, state: BadgeState, title?: string) =>
-  paintBadge(ENGLISH.toolbar, tabId, state, title);
+  Effect.runPromise(paintBadge(ENGLISH.toolbar, tabId, state, title));
 
 interface Call {
   details: Record<string, unknown>;
@@ -104,7 +105,7 @@ describe("toolbar tooltips", () => {
       const { toolbar } = await german();
       globalThis.chrome.action.getBadgeText = (() =>
         Promise.resolve(badge)) as never;
-      await repaintTitle(toolbar, 5);
+      await Effect.runPromise(repaintTitle(toolbar, 5));
       expect(calls).toEqual([
         { method: "title", details: { tabId: 5, title } },
       ]);
@@ -117,7 +118,7 @@ describe("toolbar tooltips", () => {
       const { toolbar } = await german();
       globalThis.chrome.action.getBadgeText = (() =>
         Promise.resolve(badge)) as never;
-      await repaintTitle(toolbar, 5);
+      await Effect.runPromise(repaintTitle(toolbar, 5));
       expect(calls).toEqual([]);
     }
   );
@@ -126,7 +127,7 @@ describe("toolbar tooltips", () => {
     const { toolbar } = await german();
     globalThis.chrome.action.getBadgeText = (() =>
       Promise.resolve("")) as never;
-    await repaintTitle(toolbar, 5, () => false);
+    await Effect.runPromise(repaintTitle(toolbar, 5, () => false));
     expect(calls).toEqual([]);
   });
 });

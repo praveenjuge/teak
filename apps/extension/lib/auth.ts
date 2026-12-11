@@ -1,12 +1,14 @@
 import { Context, Effect, Layer } from "effect";
-import type { TeakClient } from "teak-sdk";
+import type { TeakEffectClient } from "teak-sdk/effect";
 import {
+  type AuthFailed,
   beginOAuthSignIn,
+  currentAccessToken,
   getOAuthState,
   initializeAuth,
   type OAuthState,
   signOutOAuth,
-  teakClient,
+  teakEffectClient,
 } from "./oauthAuth";
 
 /**
@@ -16,24 +18,27 @@ import {
 export class Auth extends Context.Service<
   Auth,
   {
-    readonly beginSignIn: Effect.Effect<void>;
+    readonly beginSignIn: Effect.Effect<void, AuthFailed>;
     readonly client: (options?: {
       ownerId?: string;
       retries?: number;
-    }) => TeakClient;
+    }) => TeakEffectClient;
     readonly initialize: Effect.Effect<void>;
-    readonly signOut: Effect.Effect<void>;
-    readonly state: Effect.Effect<OAuthState>;
+    readonly signOut: Effect.Effect<string | undefined, AuthFailed>;
+    readonly state: Effect.Effect<OAuthState, AuthFailed>;
+    /** The access token for the live socket, or null when signed out. */
+    readonly token: Effect.Effect<string | null>;
   }
 >()("teak/extension/Auth") {
   static readonly layer = Layer.succeed(
     Auth,
     Auth.of({
-      beginSignIn: Effect.promise(beginOAuthSignIn),
-      client: teakClient,
-      initialize: Effect.promise(initializeAuth).pipe(Effect.asVoid),
-      signOut: Effect.promise(signOutOAuth),
-      state: Effect.promise(getOAuthState),
+      beginSignIn: beginOAuthSignIn,
+      client: teakEffectClient,
+      initialize: initializeAuth,
+      signOut: signOutOAuth,
+      state: getOAuthState,
+      token: currentAccessToken,
     })
   );
 }

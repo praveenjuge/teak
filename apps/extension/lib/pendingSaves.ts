@@ -3,6 +3,7 @@ import * as IndexedDbDatabase from "@effect/platform-browser/IndexedDbDatabase";
 import * as IndexedDbTable from "@effect/platform-browser/IndexedDbTable";
 import * as IndexedDbVersion from "@effect/platform-browser/IndexedDbVersion";
 import {
+  Clock,
   Context,
   Data,
   Effect,
@@ -14,6 +15,7 @@ import {
 } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { browser } from "wxt/browser";
+import { browserCall } from "./browserCall";
 import { layerSessionStorage } from "./browserStorage";
 import { isPrivateSession } from "./privateSession";
 import type { FileUploadInput } from "./saveFileToTeak";
@@ -289,8 +291,10 @@ export class PendingSaves extends Context.Service<
  * Tells the popup the queue changed, through `browser.storage.local` so a
  * closed popup reads it when it opens.
  */
-const notifyQueueChange = Effect.promise(() =>
-  browser.storage.local.set({ teakPendingSaveChanged: Date.now() })
+const notifyQueueChange = Effect.flatMap(Clock.currentTimeMillis, (now) =>
+  browserCall("storage.set", () =>
+    browser.storage.local.set({ teakPendingSaveChanged: now })
+  )
 ).pipe(Effect.ignore);
 
 export const storePendingSave = Effect.fn("PendingSaves.store")(function* (

@@ -1,6 +1,8 @@
 import { PAGE_SNAPSHOT_MAX_BYTES } from "@teak/shared/pageArchive";
-import type { TeakClient } from "teak-sdk";
+import { Data, Effect } from "effect";
+import type { TeakEffectClient } from "teak-sdk/effect";
 import { browser } from "wxt/browser";
+import { browserCall } from "./browserCall";
 
 export interface PageSnapshot {
   gzip: Uint8Array<ArrayBuffer>;
@@ -103,14 +105,21 @@ export function serializeRenderedPage(): { html: string; url: string } {
   return { html: `${doctype}${clone.outerHTML}`, url: location.href };
 }
 
-export const gzipText = async (
+/** The page could not be gzipped. */
+class GzipFailed extends Data.TaggedError("GzipFailed")<{
+  readonly cause: unknown;
+}> {}
+
+export const gzipText = (
   text: string
-): Promise<Uint8Array<ArrayBuffer>> =>
-  new Uint8Array(
-    await new Response(
-      new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))
-    ).arrayBuffer()
-  );
+): Effect.Effect<Uint8Array<ArrayBuffer>, GzipFailed> =>
+  Effect.tryPromise({
+    try: () =>
+      new Response(
+        new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))
+      ).arrayBuffer(),
+    catch: (cause) => new GzipFailed({ cause }),
+  }).pipe(Effect.map((buffer) => new Uint8Array(buffer)));
 
 type ExecuteScript = (injection: {
   func: typeof serializeRenderedPage;
@@ -137,21 +146,24 @@ const isSerializedPage = (
       typeof (value as { url?: unknown }).url === "string"
   );
 
-export async function capturePageSnapshot(
+/**
+ * The page a tab shows, serialized and gzipped, for a link's saved copy;
+ * null when it can't be read, is too big, or takes too long.
+ */
+export const capturePageSnapshot = (
   tabId: number,
   dependencies: CapturePageSnapshotDependencies = {}
-): Promise<PageSnapshot | null> {
+): Effect.Effect<PageSnapshot | null> => {
   const executeScript: ExecuteScript =
     dependencies.executeScript ??
     ((injection) =>
       browser.scripting.executeScript(injection) as Promise<
         Array<{ result?: unknown }>
       >);
-  const capture = async (): Promise<PageSnapshot | null> => {
-    const [first] = await executeScript({
-      func: serializeRenderedPage,
-      target: { tabId },
-    });
+  return Effect.gen(function* () {
+    const [first] = yield* browserCall("scripting.executeScript", () =>
+      executeScript({ func: serializeRenderedPage, target: { tabId } })
+    );
     const page = first?.result;
     if (
       !isSerializedPage(page) ||
@@ -161,66 +173,57 @@ export async function capturePageSnapshot(
     ) {
       return null;
     }
-    const gzip = await gzipText(page.html);
+    const gzip = yield* gzipText(page.html);
     return gzip.byteLength > PAGE_SNAPSHOT_MAX_BYTES
       ? null
       : { gzip, url: page.url };
-  };
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<null>((resolve) => {
-    timer = setTimeout(
-      () => resolve(null),
-      dependencies.timeoutMs ?? PAGE_SNAPSHOT_TIMEOUT_MS
-    );
-  });
-  try {
-    return await Promise.race([capture().catch(() => null), timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: dependencies.timeoutMs ?? PAGE_SNAPSHOT_TIMEOUT_MS,
+      orElse: () => Effect.succeed(null),
+    }),
+    Effect.orElseSucceed(() => null),
+    Effect.withSpan("pageSnapshot.capture")
+  );
+};
 
 export interface UploadPageSnapshotDependencies {
-  client: TeakClient;
+  client: TeakEffectClient;
   timeoutMs?: number;
 }
 
 /**
  * Uploads the page the browser showed, for a link's saved copy, and returns
- * its key; null when it can't be done in time. A save never waits on it.
+ * its key; null when it can't be done in time. A save never waits on it:
+ * the timeout interrupts the upload, which cancels its requests.
  */
-export async function uploadPageSnapshot(
+export const uploadPageSnapshot = (
   snapshot: PageSnapshot,
   {
     client,
     timeoutMs = PAGE_SNAPSHOT_UPLOAD_TIMEOUT_MS,
   }: UploadPageSnapshotDependencies
-): Promise<string | null> {
-  const controller = new AbortController();
-  const { signal } = controller;
-  const timedOut = new Promise<null>((resolve) => {
-    signal.addEventListener("abort", () => resolve(null));
-  });
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  const upload = (async () => {
-    const prepared = await client.pageSnapshots.createUpload(
-      { bytes: snapshot.gzip.byteLength },
-      { signal }
-    );
-    await client.uploads.putFile(
+): Effect.Effect<string | null> =>
+  Effect.gen(function* () {
+    const prepared = yield* client.pageSnapshots.createUpload({
+      bytes: snapshot.gzip.byteLength,
+    });
+    yield* client.uploads.putFile(
       prepared.uploadUrl,
       snapshot.gzip,
-      "application/gzip",
-      { signal }
+      "application/gzip"
     );
     return prepared.fileKey;
-  })().catch((error: unknown) => {
-    console.warn("Teak: page snapshot upload failed", error);
-    return null;
-  });
-  try {
-    return await Promise.race([upload, timedOut]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: timeoutMs,
+      orElse: () => Effect.succeed(null),
+    }),
+    Effect.catch((error) =>
+      Effect.as(
+        Effect.logWarning("Teak: page snapshot upload failed", error),
+        null
+      )
+    ),
+    Effect.withSpan("pageSnapshot.upload")
+  );

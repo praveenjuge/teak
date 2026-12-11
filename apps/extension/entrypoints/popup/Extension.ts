@@ -114,9 +114,9 @@ const openDraftPort = Effect.acquireRelease(
   ({ close }) => Effect.sync(close)
 ).pipe(Effect.map(({ draftPort }) => draftPort));
 
-const loadLocale = Effect.tryPromise(async (): Promise<PopupLocale> => {
-  const locale = await readUiLocale();
-  return { locale, messages: await localeMessages(locale) };
+const loadLocale = Effect.gen(function* () {
+  const locale = yield* readUiLocale();
+  return { locale, messages: yield* localeMessages(locale) } as PopupLocale;
 }).pipe(
   Effect.orElseSucceed(
     (): PopupLocale => ({ locale: DEFAULT_LOCALE, messages: englishMessages })
@@ -231,10 +231,7 @@ export class Extension extends Context.Service<
         Effect.map((tabs) => tabs[0]),
         Effect.orElseSucceed(() => undefined)
       ),
-      recentTags: (userId) =>
-        Effect.tryPromise(() => readRecentTags(userId)).pipe(
-          Effect.orElseSucceed((): readonly string[] => [])
-        ),
+      recentTags: readRecentTags,
       openDraftPort,
       closeWindow: Effect.sync(() => window.close()),
       openUploadWindow: Effect.tryPromise(() =>
@@ -246,8 +243,7 @@ export class Extension extends Context.Service<
         })
       ).pipe(Effect.ignore, Effect.andThen(Effect.sync(() => window.close()))),
       loadLocale,
-      setPseudoLocale: (on) =>
-        Effect.tryPromise(() => setPseudoLocale(on)).pipe(Effect.ignore),
+      setPseudoLocale: (on) => setPseudoLocale(on).pipe(Effect.ignore),
     })
   );
 }

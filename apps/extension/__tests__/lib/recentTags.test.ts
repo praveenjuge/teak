@@ -1,5 +1,7 @@
 /// <reference types="bun" />
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "@teak/effect-test";
+import { Effect } from "effect";
 import {
   clearRecentTags,
   MAX_RECENT_TAGS,
@@ -37,26 +39,32 @@ describe("mergeRecentTags", () => {
 });
 
 describe("remembered tags", () => {
-  test("belong to the signed-in user", async () => {
-    await rememberTags("user_a", ["design"]);
-    await rememberTags("user_a", ["design", "reading"]);
-    expect(await readRecentTags("user_a")).toEqual(["reading", "design"]);
-    expect(await readRecentTags("user_b")).toEqual([]);
-  });
+  it.live("belong to the signed-in user", () =>
+    Effect.gen(function* () {
+      yield* rememberTags("user_a", ["design"]);
+      yield* rememberTags("user_a", ["design", "reading"]);
+      expect(yield* readRecentTags("user_a")).toEqual(["reading", "design"]);
+      expect(yield* readRecentTags("user_b")).toEqual([]);
+    })
+  );
 
-  test("keep the tag just added to a card that already has many", async () => {
-    const existing = Array.from({ length: 25 }, (_, index) => `old-${index}`);
-    await rememberTags("user_a", [...existing, "new"]);
-    const recent = await readRecentTags("user_a");
-    expect(recent[0]).toBe("new");
-    expect(recent).toHaveLength(MAX_RECENT_TAGS);
-  });
+  it.live("keep the tag just added to a card that already has many", () =>
+    Effect.gen(function* () {
+      const existing = Array.from({ length: 25 }, (_, index) => `old-${index}`);
+      yield* rememberTags("user_a", [...existing, "new"]);
+      const recent = yield* readRecentTags("user_a");
+      expect(recent[0]).toBe("new");
+      expect(recent).toHaveLength(MAX_RECENT_TAGS);
+    })
+  );
 
-  test("are cleared on sign out", async () => {
-    await rememberTags("user_a", ["design"]);
-    await clearRecentTags();
-    expect(await readRecentTags("user_a")).toEqual([]);
-  });
+  it.live("are cleared on sign out", () =>
+    Effect.gen(function* () {
+      yield* rememberTags("user_a", ["design"]);
+      yield* clearRecentTags;
+      expect(yield* readRecentTags("user_a")).toEqual([]);
+    })
+  );
 });
 
 describe("suggestTags", () => {

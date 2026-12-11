@@ -17,11 +17,15 @@ import "../../style.css";
 reportUncaughtErrors(window, "popup");
 configureClientTelemetry({
   captureException: (error, attributes) =>
-    void captureExtensionException(error, { ...attributes, context: "popup" }),
+    Effect.runFork(
+      captureExtensionException(error, { ...attributes, context: "popup" })
+    ),
 });
 configureAnalytics({
   capture: (event, properties) =>
-    void captureExtensionEvent(event as ClientEventName, properties),
+    Effect.runFork(
+      captureExtensionEvent(event as ClientEventName, properties)
+    ),
 });
 
 const rootElement = document.getElementById("root");

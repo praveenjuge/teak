@@ -1,5 +1,7 @@
+import { Effect } from "effect";
 import { validateOAuthUrl } from "teak-sdk";
 import { browser } from "wxt/browser";
+import { readStored } from "./browserCall";
 import { getApiUrl } from "./env";
 
 const baseUrl = (url: string) => {
@@ -15,9 +17,10 @@ export const siteStorageKey = (name: string) =>
   import.meta.env.DEV ? `${name}:${teakSite()}` : name;
 export const captureOwnerKey = () => siteStorageKey("teakOAuthOwner");
 
-export async function getCaptureOwner(): Promise<string | undefined> {
-  const owner = (await browser.storage.local.get(captureOwnerKey()))[
-    captureOwnerKey()
-  ];
-  return typeof owner === "string" ? owner : undefined;
-}
+/** The account the extension saves for; none when signed out or unreadable. */
+export const captureOwner: Effect.Effect<string | undefined> = Effect.suspend(
+  () => readStored(browser.storage.local, captureOwnerKey())
+).pipe(
+  Effect.map((owner) => (typeof owner === "string" ? owner : undefined)),
+  Effect.orElseSucceed(() => undefined)
+);

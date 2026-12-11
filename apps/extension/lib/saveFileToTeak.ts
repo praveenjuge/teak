@@ -1,9 +1,13 @@
 import { readResponseBlobWithinLimit } from "@teak/shared/boundedResponse";
 import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
 import { assertUrlStructureSafe } from "@teak/shared/files/ssrf";
+import { Cause, Data, Effect, identity, Option } from "effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import type { UploadedFile } from "teak-sdk";
 import type { TeakSaveResponse } from "../types/messages";
-import { teakClient } from "./oauthAuth";
+import { teakEffectClient } from "./oauthAuth";
 import {
   type SaveSource,
   type SaveToTeakDependencies,
@@ -16,7 +20,12 @@ const CONTENT_DISPOSITION_FILENAME_REGEX =
 
 export type { UploadedFile } from "teak-sdk";
 export interface FileUploadDependencies extends SaveToTeakDependencies {
-  onUploaded?: (uploaded: UploadedFile) => Promise<void>;
+  onUploaded?: (uploaded: UploadedFile) => Effect.Effect<void>;
+}
+
+export interface DownloadDependencies {
+  /** Downloads a file to save; the browser's fetch by default. */
+  fetchImpl?: typeof fetch;
 }
 export interface FileUploadInput {
   bytes: Blob;
@@ -84,57 +93,88 @@ const fileNameFromResponse = (response: Response, assetUrl: string): string => {
   return "download";
 };
 
-export async function saveFileToTeak(
+/** Uploads a file and saves it as a card; a failure becomes the result. */
+export const saveFileToTeak = (
   input: FileUploadInput,
   dependencies: FileUploadDependencies = {}
-): Promise<TeakSaveResponse> {
-  const client = dependencies.client ?? teakClient();
-  try {
+): Effect.Effect<TeakSaveResponse> =>
+  Effect.gen(function* () {
+    const client = dependencies.client ?? teakEffectClient();
+    const onUploaded = dependencies.onUploaded;
+    const idempotencyKey = input.idempotencyKey ?? crypto.randomUUID();
     return savedResult(
-      await client.cards.createFromFile(
+      yield* client.cards.createFromFile(
         {
           bytes: input.bytes,
           content: input.fileName.trim(),
           fileName: input.fileName,
           mimeType: input.mimeType || undefined,
-          onUploaded: dependencies.onUploaded,
+          ...(onUploaded ? { onUploaded } : {}),
           uploaded: input.uploaded,
         },
-        { idempotencyKey: input.idempotencyKey ?? crypto.randomUUID() }
+        { idempotencyKey }
       )
     );
-  } catch (error) {
-    return saveFailure(error, "Upload failed");
-  }
-}
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.succeed(saveFailure(Cause.squash(cause), "Upload failed"))
+    ),
+    Effect.withSpan("saveFileToTeak")
+  );
 
-export async function downloadAssetFile(
+/** The site's answer was not a file the extension can save. */
+class AssetRefused extends Data.TaggedError("AssetRefused")<{
+  readonly result: TeakSaveResponse;
+}> {}
+
+const refuse = (result: TeakSaveResponse) => new AssetRefused({ result });
+
+/**
+ * Downloads a file a page shows (an image, a video, a linked file) to save
+ * it, without cookies and without following a redirect.
+ */
+export const downloadAssetFile = (
   assetUrl: string,
-  dependencies: SaveToTeakDependencies = {}
-): Promise<FileUploadInput | TeakSaveResponse> {
+  dependencies: DownloadDependencies = {}
+): Effect.Effect<FileUploadInput | TeakSaveResponse> => {
   if (!isSafeDownloadableAssetUrl(assetUrl)) {
-    return errorResponse(
-      "This asset URL cannot be downloaded safely.",
-      "UNSAFE_ASSET_URL"
+    return Effect.succeed(
+      errorResponse(
+        "This asset URL cannot be downloaded safely.",
+        "UNSAFE_ASSET_URL"
+      )
     );
   }
-
-  try {
-    const fetchImpl = dependencies.fetchImpl ?? fetch;
+  const download = Effect.gen(function* () {
+    const client = yield* HttpClient.HttpClient;
     // A redirect is never followed; it gets its own code so a plain link
     // that redirects can be saved as a link instead.
-    const response = await fetchImpl(assetUrl, {
-      credentials: "omit",
-      redirect: "manual",
+    const answer = yield* client.get(assetUrl);
+    const response = yield* Option.match(HttpClientResponse.toWeb(answer), {
+      onNone: () =>
+        Effect.fail(
+          refuse(
+            errorResponse(
+              "The asset could not be downloaded.",
+              ASSET_DOWNLOAD_FAILED
+            )
+          )
+        ),
+      onSome: Effect.succeed,
     });
+    const drop = Effect.promise(() =>
+      Promise.resolve(response.body?.cancel()).catch(() => undefined)
+    );
     if (
       response.type === "opaqueredirect" ||
       (response.status >= 300 && response.status < 400)
     ) {
-      await response.body?.cancel().catch(() => undefined);
-      return errorResponse(
-        "The asset could not be downloaded safely.",
-        ASSET_REDIRECTED
+      yield* drop;
+      return yield* refuse(
+        errorResponse(
+          "The asset could not be downloaded safely.",
+          ASSET_REDIRECTED
+        )
       );
     }
     // A page that refuses an anonymous fetch (a login wall, a bot check)
@@ -143,46 +183,63 @@ export async function downloadAssetFile(
       !response.ok &&
       WEB_PAGE_TYPE.test(response.headers.get("content-type") ?? "")
     ) {
-      await response.body?.cancel().catch(() => undefined);
-      return errorResponse(
-        "The asset could not be downloaded safely.",
-        ASSET_IS_PAGE
+      yield* drop;
+      return yield* refuse(
+        errorResponse(
+          "The asset could not be downloaded safely.",
+          ASSET_IS_PAGE
+        )
       );
     }
     if (!response.ok) {
-      await response.body?.cancel();
-      return errorResponse(
-        "The asset could not be downloaded.",
-        ASSET_DOWNLOAD_FAILED
+      yield* drop;
+      return yield* refuse(
+        errorResponse(
+          "The asset could not be downloaded.",
+          ASSET_DOWNLOAD_FAILED
+        )
       );
     }
     const contentLength = Number(response.headers.get("content-length"));
     if (Number.isFinite(contentLength) && contentLength > MAX_FILE_SIZE) {
-      await response.body?.cancel();
-      return fileTooLargeResponse();
+      yield* drop;
+      return yield* refuse(fileTooLargeResponse());
     }
-    const bytes = await readResponseBlobWithinLimit(response, MAX_FILE_SIZE);
+    const bytes = yield* Effect.tryPromise(() =>
+      readResponseBlobWithinLimit(response, MAX_FILE_SIZE)
+    );
     if (!bytes) {
-      return fileTooLargeResponse();
+      return yield* refuse(fileTooLargeResponse());
     }
     return {
       bytes,
       fileName: fileNameFromResponse(response, assetUrl),
       mimeType: response.headers.get("content-type") ?? bytes.type,
       source: "context-menu-asset",
-    };
-  } catch {
-    return errorResponse(
-      "The asset could not be downloaded.",
-      ASSET_DOWNLOAD_FAILED
-    );
-  }
-}
+    } satisfies FileUploadInput;
+  });
+  return download.pipe(
+    Effect.provide(FetchHttpClient.layer),
+    Effect.provideService(FetchHttpClient.RequestInit, {
+      credentials: "omit",
+      redirect: "manual",
+    }),
+    dependencies.fetchImpl
+      ? Effect.provideService(FetchHttpClient.Fetch, dependencies.fetchImpl)
+      : identity,
+    Effect.catchTag("AssetRefused", ({ result }) => Effect.succeed(result)),
+    Effect.orElseSucceed(() =>
+      errorResponse("The asset could not be downloaded.", ASSET_DOWNLOAD_FAILED)
+    ),
+    Effect.withSpan("downloadAssetFile")
+  );
+};
 
-export async function saveAssetUrlToTeak(
+/** Downloads a file a page shows and saves it as a card. */
+export const saveAssetUrlToTeak = (
   assetUrl: string,
-  dependencies: SaveToTeakDependencies = {}
-): Promise<TeakSaveResponse> {
-  const file = await downloadAssetFile(assetUrl, dependencies);
-  return "status" in file ? file : saveFileToTeak(file, dependencies);
-}
+  dependencies: FileUploadDependencies & DownloadDependencies = {}
+): Effect.Effect<TeakSaveResponse> =>
+  Effect.flatMap(downloadAssetFile(assetUrl, dependencies), (file) =>
+    "status" in file ? Effect.succeed(file) : saveFileToTeak(file, dependencies)
+  );
