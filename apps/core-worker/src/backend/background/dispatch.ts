@@ -50,7 +50,10 @@ export type DispatchKindSpec = {
   | { delivery: "analytics-event" }
   | {
       delivery: "call";
-      run: (bg: BackgroundContext, row: DispatchRow) => Promise<void>;
+      run: (
+        bg: BackgroundContext,
+        row: DispatchRow
+      ) => Promise<void> | Effect.Effect<void, unknown>;
     }
   | {
       delivery: "task";
@@ -357,7 +360,10 @@ const runCalls = Effect.fnUntraced(function* (
       if (spec?.delivery !== "call") {
         return yield* Effect.fail(new Error("not_a_call"));
       }
-      yield* attempt(() => spec.run(bg, row));
+      yield* Effect.suspend(() => {
+        const ran = spec.run(bg, row);
+        return Effect.isEffect(ran) ? ran : attempt(() => ran);
+      });
       yield* bg.writing((ctx) => {
         markDelivered(ctx, [id]);
       });

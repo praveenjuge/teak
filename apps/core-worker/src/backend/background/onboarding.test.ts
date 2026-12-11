@@ -4,6 +4,7 @@ import {
   ONBOARDING_CARDS,
   ONBOARDING_TAG,
 } from "@teak/shared/onboarding/cards";
+import { Effect } from "effect";
 import { filesSuccessEnvelope } from "../../protocol";
 import { setUpNewAccount } from "../account/signup";
 import {
@@ -93,12 +94,16 @@ const signUpAndRun = async (env: Partial<BackgroundEnv>) => {
   if (spec?.delivery !== "call" || !row) {
     throw new Error("addOnboardingCards isn't a registered call");
   }
-  await spec.run(context, row as never);
+  await runDispatchCall(spec.run(context, row as never));
   return { context, row, spec };
 };
 
 const cardsBy = () =>
   new Map(documents(world, vault.cards).map((card) => [card.onboarding, card]));
+
+/** A call kind's run, a Promise or a program, awaited. */
+const runDispatchCall = (ran: Promise<void> | Effect.Effect<void, unknown>) =>
+  Effect.isEffect(ran) ? Effect.runPromise(ran) : ran;
 
 describe("addOnboardingCards", () => {
   test("stores the files and adds every card, finished, in Start here", async () => {
@@ -156,7 +161,7 @@ describe("addOnboardingCards", () => {
     if (spec.delivery !== "call") {
       throw new Error("not a call");
     }
-    await spec.run(context, row as never);
+    await runDispatchCall(spec.run(context, row as never));
     expect(documents(world, vault.cards)).toHaveLength(ONBOARDING_CARDS.length);
     expect(core.ops.at(-1)?.op).toBe("delete-objects");
   });

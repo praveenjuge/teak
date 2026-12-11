@@ -25,7 +25,7 @@ import {
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
 import { codePointLength } from "@teak/shared/utils/codePoints";
 import { asc, eq } from "drizzle-orm";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { extractDocumentFileText } from "../../protocol";
 import { saveDocumentText } from "../../workflows/cardProcessing/vault/documentText";
 import { registerOwnedObject } from "../../workflows/cardProcessing/vault/ownership";
@@ -37,8 +37,9 @@ import { insertFolder } from "../folders/folders";
 import { cards, folders } from "../vault/schema";
 import { claimVaultSetup } from "../vault/setup";
 import type { WriteContext } from "../writes/context";
+import { causeMessage, promised } from "./causeMessage";
 import type { BackgroundContext } from "./context";
-import { callCoreOp, isCoreConfigured, putObject } from "./core";
+import { callCoreOp, coreOp, isCoreConfigured, putObject } from "./core";
 import { type DispatchRow, registerDispatchKind } from "./dispatch";
 
 // A new account's getting-started cards, added by the `addOnboardingCards`
@@ -52,21 +53,17 @@ import { type DispatchRow, registerDispatchKind } from "./dispatch";
 
 type CardDoc = Doc<"cards">;
 
-const errorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
-
 const deleteObjects = (bg: BackgroundContext, keys: string[]) =>
   keys.length === 0
-    ? Promise.resolve()
-    : callCoreOp(bg.env, (core) => core.deleteObjects({ keys })).then(
-        () => undefined,
-        () => undefined
+    ? Effect.void
+    : coreOp(bg.env, (core) => core.deleteObjects({ keys })).pipe(
+        Effect.ignore
       );
 
 /** `storeOnboardingFiles`: the files that stored, by card. */
-const storeOnboardingFiles = async (
+const storeOnboardingFiles = Effect.fn("onboarding.storeFiles")(function* (
   bg: BackgroundContext
-): Promise<OnboardingStored[]> => {
+) {
   const envPrefix = parseFilesKeyPrefix(bg.env.R2_KEY_PREFIX);
   const planned = planOnboardingFiles(({ fileName, role }) =>
     buildCardObjectKey({
@@ -79,14 +76,17 @@ const storeOnboardingFiles = async (
   );
   const keys = planned.flatMap((card) => card.files.map((file) => file.key));
   let called = false;
-  try {
+  return yield* Effect.gen(function* () {
     for (const key of keys) {
-      if (!(await registerOwnedObject(bg, { key, userId: bg.teakUserId }))) {
-        throw new Error("account_storage_write_denied");
+      const owned = yield* promised(() =>
+        registerOwnedObject(bg, { key, userId: bg.teakUserId })
+      );
+      if (!owned) {
+        return yield* Effect.fail(new Error("account_storage_write_denied"));
       }
     }
     called = true;
-    const outcome = await callCoreOp(bg.env, (core) =>
+    const outcome = yield* coreOp(bg.env, (core) =>
       core.storeOnboardingFiles({
         cards: planned.map((card) => ({
           onboarding: card.onboarding,
@@ -99,7 +99,9 @@ const storeOnboardingFiles = async (
       })
     );
     if (outcome.kind !== "ok") {
-      throw new Error(`files_worker_declined:${outcome.code}`);
+      return yield* Effect.fail(
+        new Error(`files_worker_declined:${outcome.code}`)
+      );
     }
     const stored: OnboardingStored[] = [];
     for (const result of outcome.data.cards) {
@@ -110,10 +112,10 @@ const storeOnboardingFiles = async (
         continue;
       }
       if (!result.stored) {
-        console.error("[onboarding] Storing a getting-started file failed", {
-          onboarding: result.onboarding,
-          error: result.error,
-        });
+        yield* Effect.logError(
+          "[onboarding] Storing a getting-started file failed",
+          { onboarding: result.onboarding, error: result.error }
+        );
         continue;
       }
       const sizes = new Map(result.files.map((file) => [file.key, file.size]));
@@ -127,16 +129,17 @@ const storeOnboardingFiles = async (
       stored.push(entry);
     }
     return stored;
-  } catch (error) {
-    console.error("[onboarding] Storing the getting-started files failed", {
-      error: errorMessage(error),
-    });
-    if (called) {
-      await deleteObjects(bg, keys);
-    }
-    return [];
-  }
-};
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.logError("[onboarding] Storing the getting-started files failed", {
+        error: causeMessage(cause),
+      }).pipe(
+        Effect.andThen(called ? deleteObjects(bg, keys) : Effect.void),
+        Effect.as<OnboardingStored[]>([])
+      )
+    )
+  );
+});
 
 /** `ensureFolder`: the account's folder of that name, made if it has none. */
 const ensureFolder = (
@@ -224,106 +227,127 @@ export const insertOnboardingCards = (
  * `extractDocumentText` for one card: the Core Worker reads the stored
  * file's text, which is stored beside it and made the card's search text.
  */
-const extractDocumentText = async (bg: BackgroundContext, cardId: string) => {
-  const card = await bg.write((ctx) => ctx.docs.get<CardDoc>(cards, cardId));
-  if (
-    card?.type !== "document" ||
-    card.hasExtractedText ||
-    !(card.fileKey && card.fileMetadata?.fileName)
-  ) {
-    return;
-  }
-  const format = inferFileFormat({
-    fileName: card.fileMetadata.fileName,
-    mimeType: card.fileMetadata.mimeType,
-  });
-  if (!format) {
-    return;
-  }
-  try {
-    const extracted = await extractDocumentFileText(
-      (params) => callCoreOp(bg.env, (core) => core.inspect({ ...params })),
-      card.fileKey,
-      format,
-      card
+const extractDocumentText = Effect.fn("onboarding.extractDocumentText")(
+  function* (bg: BackgroundContext, cardId: string) {
+    const card = yield* bg.writing((ctx) =>
+      ctx.docs.get<CardDoc>(cards, cardId)
     );
-    // `storeDocumentText`.
-    const text = extracted.text.trim();
-    if (!text) {
+    if (
+      card?.type !== "document" ||
+      card.hasExtractedText ||
+      !(card.fileKey && card.fileMetadata?.fileName)
+    ) {
       return;
     }
-    const key = documentTextObjectKey(
-      filesCardKeyPrefix(
-        parseFilesKeyPrefix(bg.env.R2_KEY_PREFIX),
-        bg.teakUserId
-      ),
-      card._id,
-      await sha256Hex(text)
-    );
-    if (card.documentTextKey !== key) {
-      await putObject(bg.env, {
-        body: new TextEncoder().encode(text),
-        contentType: "text/plain; charset=utf-8",
-        key,
-      });
-    }
-    await bg.write((ctx) =>
-      saveDocumentText(ctx, {
-        cardId: card._id,
-        key,
-        text: searchPrefix(text),
-        charCount: codePointLength(text),
-        truncated: isExtractedTextTruncated(text, extracted.pageCount),
-      })
-    );
-  } catch (error) {
-    console.warn("[extractDocumentText] extraction failed", {
-      cardId,
-      message: errorMessage(error),
+    const format = inferFileFormat({
+      fileName: card.fileMetadata.fileName,
+      mimeType: card.fileMetadata.mimeType,
     });
+    if (!format) {
+      return;
+    }
+    const fileKey = card.fileKey;
+    yield* Effect.gen(function* () {
+      const extracted = yield* promised(() =>
+        extractDocumentFileText(
+          (params) => callCoreOp(bg.env, (core) => core.inspect({ ...params })),
+          fileKey,
+          format,
+          card
+        )
+      );
+      // `storeDocumentText`.
+      const text = extracted.text.trim();
+      if (!text) {
+        return;
+      }
+      const key = documentTextObjectKey(
+        filesCardKeyPrefix(
+          parseFilesKeyPrefix(bg.env.R2_KEY_PREFIX),
+          bg.teakUserId
+        ),
+        card._id,
+        yield* Effect.promise(() => sha256Hex(text))
+      );
+      if (card.documentTextKey !== key) {
+        yield* promised(() =>
+          putObject(bg.env, {
+            body: new TextEncoder().encode(text),
+            contentType: "text/plain; charset=utf-8",
+            key,
+          })
+        );
+      }
+      yield* bg.writing((ctx) =>
+        saveDocumentText(ctx, {
+          cardId: card._id,
+          key,
+          text: searchPrefix(text),
+          charCount: codePointLength(text),
+          truncated: isExtractedTextTruncated(text, extracted.pageCount),
+        })
+      );
+    }).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("[extractDocumentText] extraction failed", {
+          cardId,
+          message: causeMessage(cause),
+        })
+      )
+    );
   }
-};
+);
 
 const paramsSchema = Schema.Struct({ createdAt: Schema.Finite });
 
 /** `addOnboardingCards`, when the vault's outbox row comes due. */
-export const addOnboardingCards = async (
+export const addOnboardingCards = Effect.fn("onboarding.addCards")(function* (
   bg: BackgroundContext,
   row: Pick<DispatchRow, "params">
-): Promise<void> => {
-  const { createdAt } = Schema.decodeUnknownSync(paramsSchema)(row.params);
-  const stored = isCoreConfigured(bg.env) ? await storeOnboardingFiles(bg) : [];
+) {
+  const { createdAt } = yield* Schema.decodeUnknownEffect(paramsSchema)(
+    row.params
+  );
+  const stored = isCoreConfigured(bg.env)
+    ? yield* storeOnboardingFiles(bg)
+    : [];
   const storedKeys = stored.flatMap(
     (entry) => Object.values(entry.keys) as string[]
   );
-  let added: { count: number; documents: string[] };
-  try {
-    added = await bg.write((ctx) =>
-      insertOnboardingCards(ctx, { createdAt, stored })
+  const added = yield* bg
+    .writing((ctx) => insertOnboardingCards(ctx, { createdAt, stored }))
+    .pipe(
+      Effect.tap((inserted) =>
+        inserted.count === 0 ? deleteObjects(bg, storedKeys) : Effect.void
+      ),
+      Effect.catchCause((cause) =>
+        Effect.logError(
+          "[onboarding] Adding the getting-started cards failed",
+          {
+            error: causeMessage(cause),
+          }
+        ).pipe(
+          Effect.andThen(deleteObjects(bg, storedKeys)),
+          Effect.andThen(
+            bg.writing((ctx) =>
+              insertOnboardingCards(ctx, { createdAt, stored: [] })
+            )
+          ),
+          Effect.catchCause((fallback) =>
+            Effect.logError("[onboarding] The fallback cards failed too", {
+              error: causeMessage(fallback),
+            }).pipe(Effect.as(null))
+          )
+        )
+      )
     );
-    if (added.count === 0) {
-      await deleteObjects(bg, storedKeys);
-    }
-  } catch (error) {
-    console.error("[onboarding] Adding the getting-started cards failed", {
-      error: errorMessage(error),
-    });
-    await deleteObjects(bg, storedKeys);
-    try {
-      added = await bg.write((ctx) =>
-        insertOnboardingCards(ctx, { createdAt, stored: [] })
-      );
-    } catch (fallbackError) {
-      console.error("[onboarding] The fallback cards failed too", {
-        error: errorMessage(fallbackError),
-      });
-      return;
-    }
+  if (!added) {
+    return;
   }
   for (const cardId of added.documents) {
-    await extractDocumentText(bg, cardId);
+    yield* extractDocumentText(bg, cardId);
   }
-};
+});
 
 registerDispatchKind("addOnboardingCards", {
   delivery: "call",
