@@ -3,11 +3,16 @@ import { BULK_CARD_ACTIONS } from "@teak/shared/bulkCardActions";
 import { cardTypes } from "@teak/shared/constants";
 import { toWireJson, type Value } from "@teak/shared/wireValue";
 import { Effect, Schema } from "effect";
+import { GlobalDatabaseFailed } from "../../services/globalDatabase";
 import { PROCESSING_APP_WRITES } from "../../workflows/cardProcessing/vault/reprocess";
 import { EXPORT_APP_WRITES } from "../../workflows/export/vault/app";
 import { IMPORT_APP_WRITES } from "../../workflows/import/vault/app";
 import { ACCOUNT_WRITES } from "../account/appWrites";
-import type { AccountContext, AccountWrite } from "../account/context";
+import {
+  type AccountContext,
+  type AccountWrite,
+  accountWriteRun,
+} from "../account/context";
 import { SETTINGS_APP_WRITES } from "../account/settings";
 import { backgroundContext } from "../background/context";
 import { LINK_PASTE_APP_WRITES } from "../background/links/pasteLinks";
@@ -20,7 +25,6 @@ import { FOLDER_APP_WRITES } from "../folders/appWrites";
 import { HIGHLIGHT_APP_WRITES } from "../highlights/appWrites";
 import {
   appAnswer,
-  appAttempt,
   appFailureAnswer,
   DocumentId,
   parseAppArgs,
@@ -209,6 +213,15 @@ export const accountContext = (
       }
       return runWrite(stores, { ...prepare, teakUserId }, work);
     },
+    writing: (work) =>
+      teakUserId
+        ? vaultWrite(stores, { ...prepare, teakUserId }, work)
+        : Effect.fail(refuse("UNAUTHENTICATED", "User must be authenticated")),
+    d1: (run) =>
+      Effect.tryPromise({
+        try: () => Promise.resolve().then(() => run(prepare.global)),
+        catch: (cause) => new GlobalDatabaseFailed({ cause }),
+      }),
   };
 };
 
@@ -224,7 +237,7 @@ const accountWriteAnswer = Effect.fn("accountWriteAnswer")(function* (
     return parsed.answer;
   }
   const ctx = accountContext(stores, prepare);
-  return yield* appAttempt(() => write.run(ctx, parsed.args)).pipe(
+  return yield* accountWriteRun(write, ctx, parsed.args).pipe(
     Effect.map((result) =>
       appAnswer(200, toWireJson((result ?? null) as Value))
     ),

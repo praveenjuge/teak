@@ -5,7 +5,7 @@ import {
   type PublicApiOperationSpec,
 } from "@teak/shared/publicApiContract";
 import { Clock, Effect } from "effect";
-import { disconnectApplication } from "../account/workos";
+import { applicationDisconnect } from "../account/workos";
 import type { ApiCardSource } from "../auth/v1Caller";
 import type { ReadResponse } from "../reads/appApi";
 import type { ReadEnv, SessionCaller } from "../reads/context";
@@ -68,8 +68,11 @@ export const writeAnswer = Effect.fn("writeAnswer")(function* (
       session: null,
       teakUserId: call.teakUserId,
     });
-    const status = yield* Effect.promise(() =>
-      disconnectApplication(ctx, call.principal)
+    // D1's own error stays a defect, as it was thrown before.
+    const status = yield* applicationDisconnect(ctx, call.principal).pipe(
+      Effect.catchTag("GlobalDatabaseFailed", (failed) =>
+        Effect.die(failed.cause)
+      )
     );
     return {
       status,

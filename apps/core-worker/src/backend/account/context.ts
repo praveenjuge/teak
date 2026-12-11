@@ -1,6 +1,9 @@
 import type { AppApiFunctionName } from "@teak/shared/appApiContract";
+import { Cause, Effect } from "effect";
+import type { GlobalDatabaseFailed } from "../../services/globalDatabase";
+import { thrownBy } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
-import type { AppArgs } from "../reads/appApi";
+import type { AppArgs, ReadError } from "../reads/appApi";
 import type {
   GlobalDb,
   ReadContext,
@@ -36,6 +39,10 @@ export interface AccountContext {
    * and vault writes, as an action reaches them. Absent signed out.
    */
   background?: BackgroundContext;
+  /** A D1 statement (or several) on `global`, failing with D1's error. */
+  d1: <T>(
+    run: (db: GlobalDb) => PromiseLike<T>
+  ) => Effect.Effect<T, GlobalDatabaseFailed>;
   env: AccountEnv;
   global: GlobalDb;
   now: number;
@@ -48,18 +55,49 @@ export interface AccountContext {
   teakUserId: string | null;
   /** Runs `work` as one write in the owner's vault. */
   vault: <T>(work: (ctx: WriteContext) => T) => Promise<T>;
+  /**
+   * `vault` as an Effect: refused signed out, failing with D1's error when
+   * the write's own D1 reads fail; what `work` throws is a defect.
+   */
+  writing: <T>(
+    work: (ctx: WriteContext) => T
+  ) => Effect.Effect<T, ReadError | GlobalDatabaseFailed>;
 }
+
+/** What an account write answers with: a Promise, or a program. */
+export type AccountOutcome = Promise<unknown> | Effect.Effect<unknown, unknown>;
 
 export interface AccountWrite<A = unknown> {
   args: AppArgs<A>;
-  run: (ctx: AccountContext, args: A) => Promise<unknown>;
+  run: (ctx: AccountContext, args: A) => AccountOutcome;
 }
 
 /** An account write with typed arguments. */
 export const accountWrite = <S extends AppArgs<unknown>>(
   args: S,
-  run: (ctx: AccountContext, args: S["Type"]) => Promise<unknown>
+  run: (ctx: AccountContext, args: S["Type"]) => AccountOutcome
 ): AccountWrite => ({ args, run: run as AccountWrite["run"] });
+
+/**
+ * An account write's handler run as an Effect: its result, or what it
+ * failed with or threw, D1's own error standing for `GlobalDatabaseFailed`.
+ */
+export const accountWriteRun = <A>(
+  write: AccountWrite<A>,
+  ctx: AccountContext,
+  args: A
+): Effect.Effect<unknown, unknown> =>
+  Effect.suspend(() => {
+    const outcome = write.run(ctx, args);
+    return Effect.isEffect(outcome)
+      ? outcome
+      : Effect.tryPromise({ try: () => outcome, catch: (error) => error });
+  }).pipe(
+    // A tagged error that only wraps what a binding or client threw
+    // (`GlobalDatabaseFailed`, `PolarCallFailed`) stands for that.
+    Effect.mapError((error) => thrownBy(Cause.fail(error))),
+    Effect.catchDefect((defect) => Effect.fail(defect))
+  );
 
 export type AccountWrites = Partial<Record<AppApiFunctionName, AccountWrite>>;
 
@@ -72,6 +110,14 @@ export const requireOwner = (
   }
   return { session: ctx.session, teakUserId: ctx.teakUserId };
 };
+
+/** `requireOwner` as an Effect, failing with the refusal. */
+export const owner = (
+  ctx: AccountContext
+): Effect.Effect<{ session: SessionCaller; teakUserId: string }, ReadError> =>
+  ctx.session && ctx.teakUserId
+    ? Effect.succeed({ session: ctx.session, teakUserId: ctx.teakUserId })
+    : Effect.fail(refuse("UNAUTHENTICATED", "User must be authenticated"));
 
 /** A plain `Error`: the app API answers it with a 500. */
 export const failure = (message: string) => new Error(message);

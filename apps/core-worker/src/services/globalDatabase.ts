@@ -8,6 +8,19 @@ export class GlobalDatabaseFailed extends Data.TaggedError(
   "GlobalDatabaseFailed"
 )<{ cause: unknown }> {}
 
+/**
+ * `run` against a Drizzle handle already in hand (a request's or a vault's
+ * `global`), failing with `GlobalDatabaseFailed`.
+ */
+export const onGlobal = <T>(
+  db: GlobalDb,
+  run: (db: GlobalDb) => PromiseLike<T> | T
+): Effect.Effect<T, GlobalDatabaseFailed> =>
+  Effect.tryPromise({
+    try: () => Promise.resolve().then(() => run(db)),
+    catch: (cause) => new GlobalDatabaseFailed({ cause }),
+  });
+
 /** Drizzle over `GLOBAL_DB`, as `drizzle()` returns it. */
 export type GlobalDrizzle = GlobalDb & { $client: D1Database };
 

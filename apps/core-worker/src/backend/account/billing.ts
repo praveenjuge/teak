@@ -4,9 +4,9 @@ import {
 } from "@teak/shared/polarPlans";
 import { normalizeErrorClass } from "@teak/shared/telemetry";
 import { eq } from "drizzle-orm";
-import { Schema } from "effect";
+import { Cause, Effect, Schema } from "effect";
 import { readSetting, settings } from "../../services/config";
-import { log } from "../../services/logging";
+import { causeMessage, thrownBy } from "../background/causeMessage";
 import { requirePolarApi } from "../billing/polar";
 import { billingCustomers } from "../global/schema";
 import { appBaseUrl } from "../reads/appUrl";
@@ -17,11 +17,7 @@ import {
   type AccountWrites,
   accountWrite,
 } from "./context";
-import {
-  billingDisabled,
-  readCurrentSubscription,
-  sessionProfile,
-} from "./profile";
+import { billingDisabled, currentSubscription, profileOf } from "./profile";
 
 // Plan checkout and the billing portal (`billing.ts`): Polar links for the
 // signed-in owner. A new Polar customer is mapped to the owner in D1
@@ -59,129 +55,156 @@ const planReturnUrls = (ctx: AccountContext) => {
   return { return_url: returnUrl, success_url: successUrl };
 };
 
-const assertBillingEnabled = (ctx: AccountContext) => {
-  if (billingDisabled(ctx)) {
-    throw refuse("BILLING_DISABLED", "Billing is off on this deployment.");
-  }
-};
+/** A Polar API call threw or rejected. */
+export class PolarCallFailed extends Schema.TaggedError<PolarCallFailed>()(
+  "PolarCallFailed",
+  { cause: Schema.Defect() }
+) {}
+
+/** One call on the Polar client, failing with what it threw. */
+const polar = <T>(
+  ctx: AccountContext,
+  call: (api: ReturnType<typeof requirePolarApi>) => PromiseLike<T>
+): Effect.Effect<T, PolarCallFailed> =>
+  Effect.tryPromise({
+    try: () => Promise.resolve().then(() => call(requirePolarApi(ctx.env))),
+    catch: (cause) => new PolarCallFailed({ cause }),
+  });
+
+const billingEnabled = (ctx: AccountContext) =>
+  billingDisabled(ctx)
+    ? Effect.fail(
+        refuse("BILLING_DISABLED", "Billing is off on this deployment.")
+      )
+    : Effect.void;
 
 /** `getUserInfo`: the session's owner and address. */
-const billingUser = async (ctx: AccountContext) => {
-  const profile = await sessionProfile(ctx);
+const billingUser = Effect.fn("billing.user")(function* (ctx: AccountContext) {
+  const profile = yield* profileOf(ctx);
   if (!profile) {
-    throw appError("User not found");
+    return yield* Effect.fail(appError("User not found"));
   }
   return { teakUserId: profile._id, email: profile.email };
-};
+});
 
-const customerRow = async (ctx: AccountContext, teakUserId: string) => {
-  const rows = await ctx.global
-    .select()
-    .from(billingCustomers)
-    .where(eq(billingCustomers.userId, teakUserId))
-    .limit(2);
+const customerRow = Effect.fn("billing.customerRow")(function* (
+  ctx: AccountContext,
+  teakUserId: string
+) {
+  const rows = yield* ctx.d1((db) =>
+    db
+      .select()
+      .from(billingCustomers)
+      .where(eq(billingCustomers.userId, teakUserId))
+      .limit(2)
+  );
   if (rows.length > 1) {
-    throw new Error("unique() query returned more than one result");
+    return yield* Effect.die(
+      new Error("unique() query returned more than one result")
+    );
   }
   return rows[0] ?? null;
-};
+});
 
 /**
  * `ensurePolarCustomer`: the owner's Polar customer, made on first checkout.
  * Two checkouts at once may both make one; the first mapping stays, and the
  * other customer is deleted.
  */
-const ensurePolarCustomer = async (
+const ensurePolarCustomer = Effect.fn("billing.ensureCustomer")(function* (
   ctx: AccountContext,
   user: { email: string; teakUserId: string }
-): Promise<string> => {
-  const existing = await customerRow(ctx, user.teakUserId);
+) {
+  const existing = yield* customerRow(ctx, user.teakUserId);
   if (existing) {
     return existing.id;
   }
-  const polar = requirePolarApi(ctx.env);
-  const created = await polar.customers.create(customerIdentity(ctx, user));
+  const created = yield* polar(ctx, (api) =>
+    api.customers.create(customerIdentity(ctx, user))
+  );
   if (!created.id) {
-    throw new Error("Customer not created");
+    return yield* Effect.die(new Error("Customer not created"));
   }
-  await ctx.global
-    .insert(billingCustomers)
-    .values({ id: created.id, userId: user.teakUserId })
-    .onConflictDoNothing();
-  const stored = await customerRow(ctx, user.teakUserId);
+  yield* ctx.d1((db) =>
+    db
+      .insert(billingCustomers)
+      .values({ id: created.id, userId: user.teakUserId })
+      .onConflictDoNothing()
+  );
+  const stored = yield* customerRow(ctx, user.teakUserId);
   if (!stored) {
-    throw new Error("Customer not stored");
+    return yield* Effect.die(new Error("Customer not stored"));
   }
   if (stored.id !== created.id) {
-    await polar.customers.delete(created.id).catch((error: unknown) => {
-      log.error("[billing] duplicate customer not deleted", {
-        error: error instanceof Error ? error.message : String(error),
-      });
-    });
+    yield* polar(ctx, (api) => api.customers.delete(created.id)).pipe(
+      Effect.catch((failed) =>
+        Effect.logError("[billing] duplicate customer not deleted", {
+          error: causeMessage(Cause.fail(failed)),
+        })
+      )
+    );
   }
   return stored.id;
-};
+});
 
 export const BILLING_WRITES: AccountWrites = {
   "billing:createCheckoutLink": accountWrite(
     Schema.Struct({ productId: Schema.String }),
-    async (ctx, { productId }) => {
-      assertBillingEnabled(ctx);
-      let teakUserId: string | undefined;
-      try {
-        const user = await billingUser(ctx);
-        teakUserId = user.teakUserId;
+    Effect.fn("billing.checkoutLink")(function* (ctx, { productId }) {
+      yield* billingEnabled(ctx);
+      const user = yield* billingUser(ctx);
+      return yield* Effect.gen(function* () {
         if (!isApprovedPolarProductId(productId)) {
-          throw appError("Invalid product");
+          return yield* Effect.fail(appError("Invalid product"));
         }
-        const customerId = await ensurePolarCustomer(ctx, user);
-        const checkout = await requirePolarApi(ctx.env).checkouts.create({
-          products: [productId],
-          allow_discount_codes: true,
-          customer_id: customerId,
-          ...planReturnUrls(ctx),
-        });
+        const customerId = yield* ensurePolarCustomer(ctx, user);
+        const checkout = yield* polar(ctx, (api) =>
+          api.checkouts.create({
+            products: [productId],
+            allow_discount_codes: true,
+            customer_id: customerId,
+            ...planReturnUrls(ctx),
+          })
+        );
         return checkout.url;
-      } catch (error) {
-        if (teakUserId) {
-          const owner = teakUserId;
-          await ctx.vault((w) =>
-            queueBackendEvent(w, "checkout_failed", owner, {
-              error_class: normalizeErrorClass(error),
+      }).pipe(
+        Effect.tapCause((cause) =>
+          ctx.writing((w) =>
+            queueBackendEvent(w, "checkout_failed", user.teakUserId, {
+              error_class: normalizeErrorClass(thrownBy(cause)),
             })
-          );
-        }
-        throw error;
-      }
-    }
+          )
+        )
+      );
+    })
   ),
   "billing:createCustomerPortal": accountWrite(
     Schema.Struct({}),
-    async (ctx) => {
-      assertBillingEnabled(ctx);
-      const user = await billingUser(ctx);
-      try {
-        const subscription = await readCurrentSubscription(
-          ctx,
-          user.teakUserId
-        );
+    Effect.fn("billing.customerPortal")(function* (ctx) {
+      yield* billingEnabled(ctx);
+      const user = yield* billingUser(ctx);
+      return yield* Effect.gen(function* () {
+        const subscription = yield* currentSubscription(ctx, user.teakUserId);
         if (!subscription?.customerId) {
-          throw appError("No active subscription found");
+          return yield* Effect.fail(appError("No active subscription found"));
         }
-        const session = await requirePolarApi(ctx.env).customerSessions.create({
-          customer_id: subscription.customerId,
-          return_url: planReturnUrls(ctx).return_url,
-        });
-        await ctx.vault((w) =>
+        const session = yield* polar(ctx, (api) =>
+          api.customerSessions.create({
+            customer_id: subscription.customerId,
+            return_url: planReturnUrls(ctx).return_url,
+          })
+        );
+        yield* ctx.writing((w) =>
           queueBackendEvent(w, "billing_portal_opened", user.teakUserId, {})
         );
         return session.customer_portal_url;
-      } catch (error) {
-        log.error("[billing] portal failed", {
-          error: error instanceof Error ? error.message : String(error),
-        });
-        throw error;
-      }
-    }
+      }).pipe(
+        Effect.tapCause((cause) =>
+          Effect.logError("[billing] portal failed", {
+            error: causeMessage(cause),
+          })
+        )
+      );
+    })
   ),
 };

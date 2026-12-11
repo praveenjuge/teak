@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { Effect } from "effect";
 import { GlobalDatabaseFailed } from "../../services/globalDatabase";
-import { readCardEntitlement } from "../account/profile";
+import { cardEntitlement } from "../account/profile";
 import { accountDeletionStates, users } from "../global/schema";
 import type { GlobalDb, ReadEnv, VaultDb } from "../reads/context";
 import type { WriteAccount, WriteContext } from "./context";
@@ -58,9 +58,7 @@ export const writeAccount = Effect.fn("writeAccount")(function* (
   return {
     deleting,
     closed: deleting || (owner?.deletedAt ?? null) !== null,
-    hasPremium: yield* d1(() =>
-      readCardEntitlement(prepare, prepare.teakUserId)
-    ),
+    hasPremium: yield* cardEntitlement(prepare, prepare.teakUserId),
   } satisfies WriteAccount;
 });
 

@@ -1,5 +1,5 @@
 import { API_KEY_NAME_MAX_LENGTH } from "@teak/shared/apiKeyName";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import {
   API_KEY_ACCESS,
   API_KEY_LIST_LIMIT,
@@ -14,7 +14,7 @@ import {
   type AccountWrites,
   accountWrite,
   failure,
-  requireOwner,
+  owner,
 } from "./context";
 
 // Settings' API keys (`apiKeys.ts`): mint, list, revoke, revoke all and
@@ -40,31 +40,36 @@ const KEY_MINTING_LIMITED = "Too many API keys created. Try again in a minute.";
  * write commits on its own, so the token is checked first and spent only
  * with the key, and a full account doesn't spend it.
  */
-const mintKey = async (
+const mintKey = Effect.fn("apiKeys.mint")(function* (
   ctx: AccountContext,
   ownerId: string,
   name: string,
-  beforeMint: () => Promise<void> = async () => undefined
-) => {
+  beforeMint: Effect.Effect<void, unknown> = Effect.void
+) {
+  const limited = () => Effect.fail(failure(KEY_MINTING_LIMITED));
   if (
-    !(await ctx.vault((w) => checkLimit(w, "apiKeyCreation", { key: ownerId })))
-      .ok
+    !(yield* ctx.writing((w) =>
+      checkLimit(w, "apiKeyCreation", { key: ownerId })
+    )).ok
   ) {
-    throw failure(KEY_MINTING_LIMITED);
+    return yield* limited();
   }
-  await beforeMint();
+  yield* beforeMint;
   if (
-    !(await ctx.vault((w) => spendLimit(w, "apiKeyCreation", { key: ownerId })))
-      .ok
+    !(yield* ctx.writing((w) =>
+      spendLimit(w, "apiKeyCreation", { key: ownerId })
+    )).ok
   ) {
-    throw failure(KEY_MINTING_LIMITED);
+    return yield* limited();
   }
-  const created = await insertKey(ctx.global, {
-    name,
-    now: ctx.now,
-    ownerId,
-    scopes: [API_KEY_ACCESS],
-  });
+  const created = yield* ctx.d1((db) =>
+    insertKey(db, {
+      name,
+      now: ctx.now,
+      ownerId,
+      scopes: [API_KEY_ACCESS],
+    })
+  );
   return {
     id: created.keyId,
     name,
@@ -75,55 +80,53 @@ const mintKey = async (
     status: "active" as const,
     createdAt: ctx.now,
   };
-};
+});
 
 /** `revokeComponentKey`: revokes the key; its next request is refused. */
-const revoke = async (ctx: AccountContext, ownerId: string, keyId: string) => {
-  await revokeKey(ctx.global, { keyId, now: ctx.now, ownerId });
-};
+const revoke = (ctx: AccountContext, ownerId: string, keyId: string) =>
+  ctx.d1((db) => revokeKey(db, { keyId, now: ctx.now, ownerId }));
+
+const activeKeys = (ctx: AccountContext, ownerId: string) =>
+  ctx.d1((db) => listKeysByStatus(db, ownerId, "active"));
 
 export const API_KEY_WRITES: AccountWrites = {
   "apiKeys:createUserApiKey": accountWrite(
     Schema.Struct({ name: Schema.optional(Schema.String) }),
-    async (ctx, args) => {
-      const { teakUserId } = requireOwner(ctx);
-      return await mintKey(
+    Effect.fn("apiKeys.create")(function* (ctx, args) {
+      const { teakUserId } = yield* owner(ctx);
+      return yield* mintKey(
         ctx,
         teakUserId,
         cleanApiKeyName(args.name),
-        async () => {
-          const active = await listKeysByStatus(
-            ctx.global,
-            teakUserId,
-            "active"
-          );
+        Effect.gen(function* () {
+          const active = yield* activeKeys(ctx, teakUserId);
           if (active.length >= MAX_ACTIVE_KEYS_PER_OWNER) {
-            throw failure(
-              "Active API key limit reached. Revoke unused keys first."
+            return yield* Effect.fail(
+              failure("Active API key limit reached. Revoke unused keys first.")
             );
           }
-        }
+        })
       );
-    }
+    })
   ),
   "apiKeys:revokeUserApiKey": accountWrite(
     Schema.Struct({ keyId: Schema.String }),
-    async (ctx, { keyId }) => {
-      const { teakUserId } = requireOwner(ctx);
-      await revoke(ctx, teakUserId, keyId);
+    Effect.fn("apiKeys.revoke")(function* (ctx, { keyId }) {
+      const { teakUserId } = yield* owner(ctx);
+      yield* revoke(ctx, teakUserId, keyId);
       return null;
-    }
+    })
   ),
   // Revokes every page now, and answers as if for the first page of 100.
   "apiKeys:revokeAllUserApiKeys": accountWrite(
     Schema.Struct({}),
-    async (ctx) => {
-      const { teakUserId } = requireOwner(ctx);
+    Effect.fn("apiKeys.revokeAll")(function* (ctx) {
+      const { teakUserId } = yield* owner(ctx);
       let first: { hasMore: boolean; revokedCount: number } | null = null;
       while (true) {
-        const keys = await listKeysByStatus(ctx.global, teakUserId, "active");
+        const keys = yield* activeKeys(ctx, teakUserId);
         for (const key of keys) {
-          await revoke(ctx, teakUserId, key.id);
+          yield* revoke(ctx, teakUserId, key.id);
         }
         const hasMore = keys.length === API_KEY_LIST_LIMIT;
         first ??= { hasMore, revokedCount: keys.length };
@@ -131,24 +134,24 @@ export const API_KEY_WRITES: AccountWrites = {
           return first;
         }
       }
-    }
+    })
   ),
   "apiKeys:rotateUserApiKey": accountWrite(
     Schema.Struct({ keyId: Schema.String }),
-    async (ctx, { keyId }) => {
-      const { teakUserId } = requireOwner(ctx);
-      const existing = (await liveKeys(ctx.global, teakUserId)).find(
+    Effect.fn("apiKeys.rotate")(function* (ctx, { keyId }) {
+      const { teakUserId } = yield* owner(ctx);
+      const existing = (yield* ctx.d1((db) => liveKeys(db, teakUserId))).find(
         (key) => key.id === keyId
       );
       if (!existing) {
-        throw failure("API key not found");
+        return yield* Effect.fail(failure("API key not found"));
       }
       if (!(existing.status === "active" || existing.status === "disabled")) {
-        throw failure("API key cannot be regenerated");
+        return yield* Effect.fail(failure("API key cannot be regenerated"));
       }
-      const created = await mintKey(ctx, teakUserId, existing.name);
-      await revoke(ctx, teakUserId, keyId);
+      const created = yield* mintKey(ctx, teakUserId, existing.name);
+      yield* revoke(ctx, teakUserId, keyId);
       return created;
-    }
+    })
   ),
 };

@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { inboundEmailSettings, users } from "../global/schema";
 import { refuse } from "../writes/context";
 import { queueBackendEvent } from "../writes/outbox";
@@ -9,7 +9,7 @@ import {
   type AccountContext,
   type AccountWrites,
   accountWrite,
-  requireOwner,
+  owner,
 } from "./context";
 
 // Save by email's switch (`inbound/settings.ts`): D1
@@ -18,18 +18,25 @@ import {
 // and queues `email_save_toggled`, both in the vault.
 
 /** `signInEmail`'s verification: mail is accepted only from a verified address. */
-const senderVerified = async (ctx: AccountContext, teakUserId: string) => {
-  const rows = await ctx.global
-    .select({
-      emailVerified: users.emailVerified,
-      deletedAt: users.deletedAt,
-      workosDeletedAt: users.workosDeletedAt,
-    })
-    .from(users)
-    .where(eq(users.teakUserId, teakUserId))
-    .limit(2);
+const senderVerified = Effect.fn("inbound.senderVerified")(function* (
+  ctx: AccountContext,
+  teakUserId: string
+) {
+  const rows = yield* ctx.d1((db) =>
+    db
+      .select({
+        emailVerified: users.emailVerified,
+        deletedAt: users.deletedAt,
+        workosDeletedAt: users.workosDeletedAt,
+      })
+      .from(users)
+      .where(eq(users.teakUserId, teakUserId))
+      .limit(2)
+  );
   if (rows.length > 1) {
-    throw new Error("unique() query returned more than one result");
+    return yield* Effect.die(
+      new Error("unique() query returned more than one result")
+    );
   }
   const [user] = rows;
   return Boolean(
@@ -38,45 +45,54 @@ const senderVerified = async (ctx: AccountContext, teakUserId: string) => {
       user.workosDeletedAt === null &&
       user.emailVerified === true
   );
-};
+});
 
-const setEnabled = async (ctx: AccountContext, enabled: boolean) => {
-  const { teakUserId } = requireOwner(ctx);
-  if (enabled && !(await senderVerified(ctx, teakUserId))) {
-    throw refuse(
-      "EMAIL_UNVERIFIED",
-      "Verify your sign-in email to turn on Save by email."
+const setEnabled = Effect.fn("inbound.setEnabled")(function* (
+  ctx: AccountContext,
+  enabled: boolean
+) {
+  const { teakUserId } = yield* owner(ctx);
+  if (enabled && !(yield* senderVerified(ctx, teakUserId))) {
+    return yield* Effect.fail(
+      refuse(
+        "EMAIL_UNVERIFIED",
+        "Verify your sign-in email to turn on Save by email."
+      )
     );
   }
   const limited = () =>
-    refuse("RATE_LIMITED", "Too many changes. Try again in a minute.");
+    Effect.fail(
+      refuse("RATE_LIMITED", "Too many changes. Try again in a minute.")
+    );
   if (
-    !(
-      await ctx.vault((w) =>
-        checkLimit(w, "inboundEmailSettings", { key: teakUserId })
-      )
-    ).ok
+    !(yield* ctx.writing((w) =>
+      checkLimit(w, "inboundEmailSettings", { key: teakUserId })
+    )).ok
   ) {
-    throw limited();
+    return yield* limited();
   }
-  const rows = await ctx.global
-    .select()
-    .from(inboundEmailSettings)
-    .where(eq(inboundEmailSettings.userId, teakUserId))
-    .limit(2);
+  const rows = yield* ctx.d1((db) =>
+    db
+      .select()
+      .from(inboundEmailSettings)
+      .where(eq(inboundEmailSettings.userId, teakUserId))
+      .limit(2)
+  );
   if (rows.length > 1) {
-    throw new Error("unique() query returned more than one result");
+    return yield* Effect.die(
+      new Error("unique() query returned more than one result")
+    );
   }
   const [existing] = rows;
   if (existing ? existing.enabled === enabled : !enabled) {
     // The token is spent even when nothing changes.
-    await ctx.vault((w) =>
+    yield* ctx.writing((w) =>
       spendLimit(w, "inboundEmailSettings", { key: teakUserId })
     );
     return null;
   }
   // The token and the event commit together; the switch follows.
-  const spent = await ctx.vault((w) => {
+  const spent = yield* ctx.writing((w) => {
     const limit = spendLimit(w, "inboundEmailSettings", { key: teakUserId });
     if (limit.ok) {
       queueBackendEvent(w, "email_save_toggled", teakUserId, { enabled });
@@ -84,25 +100,25 @@ const setEnabled = async (ctx: AccountContext, enabled: boolean) => {
     return limit.ok;
   });
   if (!spent) {
-    throw limited();
+    return yield* limited();
   }
-  if (existing) {
-    await ctx.global
-      .update(inboundEmailSettings)
-      .set({ enabled, updatedAt: ctx.now })
-      .where(eq(inboundEmailSettings.id, existing.id));
-  } else {
-    await ctx.global.insert(inboundEmailSettings).values({
-      id: newDocumentId(),
-      creationTime: ctx.now,
-      userId: teakUserId,
-      enabled,
-      createdAt: ctx.now,
-      updatedAt: ctx.now,
-    });
-  }
+  yield* ctx.d1((db) =>
+    existing
+      ? db
+          .update(inboundEmailSettings)
+          .set({ enabled, updatedAt: ctx.now })
+          .where(eq(inboundEmailSettings.id, existing.id))
+      : db.insert(inboundEmailSettings).values({
+          id: newDocumentId(),
+          creationTime: ctx.now,
+          userId: teakUserId,
+          enabled,
+          createdAt: ctx.now,
+          updatedAt: ctx.now,
+        })
+  );
   return null;
-};
+});
 
 export const INBOUND_WRITES: AccountWrites = {
   "inbound/settings:enable": accountWrite(Schema.Struct({}), (ctx) =>

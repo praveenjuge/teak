@@ -1,5 +1,7 @@
 import type { AppApiFunctionName } from "@teak/shared/appApiContract";
+import { Effect } from "effect";
 import { ACCOUNT_WRITES } from "../../account/appWrites";
+import { accountWriteRun } from "../../account/context";
 import type { V1Write, V1WriteCall } from "../../cards/v1/writes";
 import {
   type AppBacked,
@@ -32,7 +34,12 @@ export const appBackedWrite =
         requestUrl: call.url,
         session: call.read.session,
       });
-      return output(publicShape(await account.run(ctx, args)), call);
+      return output(
+        publicShape(
+          await Effect.runPromise(accountWriteRun(account, ctx, args))
+        ),
+        call
+      );
     }
     const write = appWriteFor(fn);
     if (!write) {
