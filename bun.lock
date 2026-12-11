@@ -214,6 +214,16 @@
         "@typescript/native": "catalog:",
       },
     },
+    "packages/effect-test": {
+      "name": "@teak/effect-test",
+      "dependencies": {
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@types/bun": "catalog:",
+        "@typescript/native": "catalog:",
+      },
+    },
     "packages/i18n": {
       "name": "@teak/i18n",
       "dependencies": {
@@ -1344,6 +1354,8 @@
     "@teak/core-worker": ["@teak/core-worker@workspace:apps/core-worker"],
 
     "@teak/docs": ["@teak/docs@workspace:apps/docs"],
+
+    "@teak/effect-test": ["@teak/effect-test@workspace:packages/effect-test"],
 
     "@teak/extension": ["@teak/extension@workspace:apps/extension"],
 
