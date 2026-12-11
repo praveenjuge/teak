@@ -65,18 +65,18 @@ const putWithRetries = Effect.fn("email.putAttachment")(function* (
 ) {
   for (let attempt = 0; attempt <= UPLOAD_RETRY_DELAYS_MS.length; attempt++) {
     yield* pause(deps, UPLOAD_RETRY_DELAYS_MS, attempt);
-    const stored = yield* Effect.tryPromise(() =>
-      deps.putObject(upload.fileKey, attachment.content, attachment.mimeType)
-    ).pipe(
-      Effect.as("uploaded" as const),
-      Effect.catch(({ cause }) =>
-        Effect.succeed(
-          cause instanceof ObjectWriteBlockedError
-            ? ("upload_refused" as const)
-            : null
+    const stored = yield* deps
+      .putObject(upload.fileKey, attachment.content, attachment.mimeType)
+      .pipe(
+        Effect.as("uploaded" as const),
+        Effect.catch((cause) =>
+          Effect.succeed(
+            cause instanceof ObjectWriteBlockedError
+              ? ("upload_refused" as const)
+              : null
+          )
         )
-      )
-    );
+      );
     if (stored) {
       return stored;
     }

@@ -8,7 +8,6 @@ import {
 import { Effect } from "effect";
 import type { JWTVerifyGetKey } from "jose";
 import { GlobalDatabase, type GlobalDatabaseFailed } from "../../services";
-import { runRejectingAsThrown } from "../background/causeMessage";
 import type { Env } from "../env";
 import {
   API_KEY_ACCESS,
@@ -266,15 +265,6 @@ const keyCaller = Effect.fnUntraced(function* (
   }
   return INVALID_API_KEY();
 });
-
-/** `authorizedCaller` as a Promise that rejects as D1 threw. */
-export const authorizeV1 = (
-  env: Env,
-  request: Request,
-  resource: WorkosResource = "api",
-  options: AuthorizeOptions = {}
-): Promise<V1Caller | V1Refusal> =>
-  runRejectingAsThrown(authorizedCaller(env, request, resource, options));
 
 /**
  * `cardSourceForCaller`: `mcp` on the MCP server, Teak's own OAuth clients by

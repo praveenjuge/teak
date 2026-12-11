@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import { Effect } from "effect";
 import type { Env } from "../env";
 import { fakeAuthKit } from "../test/authKit";
 import {
@@ -7,7 +8,7 @@ import {
   TEAK_USER,
   userDoc,
 } from "../test/vaultScenario";
-import { authorizeV1, changeSourceFor } from "./v1Caller";
+import { authorizedCaller, changeSourceFor } from "./v1Caller";
 
 // A Teak app's AuthKit session on `/v1`: who it acts as, which app gets the
 // cards it saves, and what it is refused.
@@ -31,9 +32,11 @@ const authorize = async (
   headers: Record<string, string> = {},
   resource: "api" | "mcp" = "api"
 ) =>
-  await authorizeV1(env(), request(token, headers), resource, {
-    keySet: authKit.keySet,
-  });
+  await Effect.runPromise(
+    authorizedCaller(env(), request(token, headers), resource, {
+      keySet: authKit.keySet,
+    })
+  );
 
 describe("authorizeV1 with a session token", () => {
   test("acts as the session's Teak account, crediting the app it names", async () => {

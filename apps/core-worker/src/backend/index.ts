@@ -2,8 +2,13 @@ import type { InboundAnswer } from "../email/ingest";
 import { serveInboundAttachment, serveInboundEmail } from "../email/serve";
 import { createApp } from "./app";
 import { type EdgeHandoff, handOff } from "./auth/edgeHandoff";
-import { authorizeV1, type V1Caller, type V1Refusal } from "./auth/v1Caller";
+import {
+  authorizedCaller,
+  type V1Caller,
+  type V1Refusal,
+} from "./auth/v1Caller";
 import type { WorkosResource } from "./auth/workosConnectTokens";
+import { runRejectingAsThrown } from "./background/causeMessage";
 import type { Env } from "./env";
 
 export { handleSweepBatch, runCrons } from "./background/sweeps";
@@ -21,10 +26,11 @@ const app = createApp();
  * and the caller check (`authorizeV1`) the edge charges its limits by.
  */
 export const backendEdge = (env: Env, ctx: ExecutionContext) => ({
-  authorize: async (
+  authorize: (
     request: Request,
     resource: WorkosResource
-  ): Promise<V1Caller | V1Refusal> => await authorizeV1(env, request, resource),
+  ): Promise<V1Caller | V1Refusal> =>
+    runRejectingAsThrown(authorizedCaller(env, request, resource)),
   fetch: async (request: Request, handoff?: EdgeHandoff): Promise<Response> => {
     if (handoff) {
       handOff(request, handoff);

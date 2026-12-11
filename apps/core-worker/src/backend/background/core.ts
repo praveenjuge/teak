@@ -152,11 +152,6 @@ export const multipartPartUrl = Effect.fn("core.multipartPartUrl")(function* (
   });
 });
 
-/** `multipartPartUrl` as a Promise, rejecting with what signing threw. */
-export const signedMultipartPartUrl = (
-  ...args: Parameters<typeof multipartPartUrl>
-): Promise<string> => runRejectingAsThrown(multipartPartUrl(...args));
-
 /** The Core Worker's signing config, once `key` is one Teak built. */
 const inNamespace = (env: CoreEnv, key: string) =>
   Effect.try({
@@ -208,9 +203,3 @@ export const storeObject = Effect.fn("core.storeObject")(function* (
   });
   return { etag: stored.httpEtag, key, size: stored.size };
 });
-
-/** `storeObject` as a Promise, rejecting with what the bucket threw. */
-export const putObject = (
-  ...args: Parameters<typeof storeObject>
-): Promise<{ etag: string; key: string; size: number }> =>
-  runRejectingAsThrown(storeObject(...args));

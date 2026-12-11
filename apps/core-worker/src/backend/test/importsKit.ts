@@ -1,6 +1,8 @@
 import { beforeEach, expect } from "bun:test";
 import type { AppApiFunctionName } from "@teak/shared/appApiContract";
 import { toWireJson, type Value } from "@teak/shared/wireValue";
+import { Effect } from "effect";
+import { onGlobal } from "../../services/globalDatabase";
 import {
   IMPORT_ACCOUNT_WRITES,
   IMPORT_APP_WRITES,
@@ -11,11 +13,16 @@ import {
 } from "../../workflows/import/vault/constants";
 import type { AccountContext } from "../account/context";
 import { backgroundContext } from "../background/context";
-import { appAnswer, appFailure, parseAppArgs } from "../reads/appApi";
+import {
+  appAnswer,
+  appFailure,
+  appOutcome,
+  parseAppArgs,
+} from "../reads/appApi";
 import type { ReadEnv } from "../reads/context";
 import * as vault from "../vault/schema";
 import type { WriteContext } from "../writes/context";
-import { runWrite } from "../writes/run";
+import { runWrite, vaultWrite } from "../writes/run";
 import { callVault, type Settled, settle } from "./fakeCore";
 import {
   doc,
@@ -100,10 +107,15 @@ const prepare = (now: number) => ({
   teakUserId: TEAK_USER,
 });
 
-const answered = (run: () => Promise<unknown>) =>
-  run().then(
-    (result) => appAnswer(200, toWireJson((result ?? null) as Value)),
-    (error: unknown) => appFailure(error, "write")
+const answered = (run: () => unknown) =>
+  Effect.runPromise(
+    appOutcome(run).pipe(
+      Effect.match({
+        onSuccess: (result) =>
+          appAnswer(200, toWireJson((result ?? null) as Value)),
+        onFailure: (error) => appFailure(error, "write"),
+      })
+    )
   );
 
 const asResponse = (response: ReturnType<typeof appAnswer>) => ({
@@ -137,6 +149,8 @@ export const action = async (
     ...read,
     read: { ...read, vault: kit.world.writeStores.vault },
     vault: (work) => runWrite(kit.world.writeStores, prepare(now), work),
+    writing: (work) => vaultWrite(kit.world.writeStores, prepare(now), work),
+    d1: (run) => onGlobal(kit.world.writeStores.global, run),
   };
   return asResponse(await answered(() => write.run(ctx, parsed.args)));
 };

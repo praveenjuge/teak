@@ -10,7 +10,7 @@ import {
   type WorkosSession,
   workosKeySet,
 } from "./auth/workosSession";
-import { handlePolarWebhook } from "./billing/polar";
+import { polarWebhook } from "./billing/polar";
 import type { Env } from "./env";
 import { health } from "./health";
 import { internalRoutes } from "./internal";
@@ -112,17 +112,11 @@ export const createApp = ({
     handle<AppEnv>((c) =>
       Effect.gen(function* () {
         const vaults = yield* Vaults;
-        return yield* fromPromise(() =>
-          handlePolarWebhook(c.req.raw, c.env, (event) =>
-            Effect.runPromise(
-              vaults
-                .call(event.teakUserId, (vault) =>
-                  vault.recordAccountEvent(event)
-                )
-                .pipe(Effect.mapError(({ cause }) => cause))
-            )
+        return yield* polarWebhook(c.req.raw, c.env, (event) =>
+          vaults.call(event.teakUserId, (vault) =>
+            vault.recordAccountEvent(event)
           )
-        );
+        ).pipe(Effect.orDie);
       })
     )
   );

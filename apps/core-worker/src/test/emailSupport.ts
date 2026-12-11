@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { Effect } from "effect";
 import type {
   BackendInbound,
   Deps,
@@ -98,11 +99,15 @@ export const fakeDeps = (
   const sleeps: number[] = [];
   const logs: Record<string, unknown>[] = [];
   const deps: Deps = {
-    putObject: async (key, body, contentType) => {
-      const put = { body, contentType, key };
-      puts.push(put);
-      await store(put, puts.length - 1);
-    },
+    putObject: (key, body, contentType) =>
+      Effect.tryPromise({
+        try: async () => {
+          const put = { body, contentType, key };
+          puts.push(put);
+          await store(put, puts.length - 1);
+        },
+        catch: (error): unknown => error,
+      }),
     log: (entry) => {
       logs.push(entry);
     },

@@ -2,7 +2,6 @@ import { createPolar, type models, webhooks } from "@polar-sh/sdk/2026-10";
 import { Data, Effect, Schema } from "effect";
 import { readSecret, settings } from "../../services/config";
 import { GlobalDatabaseFailed } from "../../services/globalDatabase";
-import { promised, runRejectingAsThrown } from "../background/causeMessage";
 import { decodeRow, encodeDocument, type Row } from "../documents/codec";
 import { globalStore } from "../documents/store";
 import { codecFor, documentTable } from "../documents/tables";
@@ -376,13 +375,3 @@ export const polarWebhook = Effect.fn("polar.webhook")(function* <E>(
   }
   return new Response("Accepted", { status: 202 });
 });
-
-/** `polarWebhook` as a Promise that rejects as D1 or `onAccountEvent` did. */
-export const handlePolarWebhook = (
-  request: Request,
-  env: PolarEnv & { GLOBAL_DB: D1Database },
-  onAccountEvent: (event: PolarAccountEvent) => Promise<void>
-): Promise<Response> =>
-  runRejectingAsThrown(
-    polarWebhook(request, env, (event) => promised(() => onAccountEvent(event)))
-  );

@@ -16,7 +16,7 @@ import {
   handleSweepBatch,
   runCrons,
 } from "./backend";
-import { putObject } from "./backend/background/core";
+import { storeObject } from "./backend/background/core";
 import type { Env as BackendEnv } from "./backend/env";
 import { fromPromise, runEntryPoint } from "./boundary/entry";
 import {
@@ -744,9 +744,11 @@ export default {
     ),
   // Save by email (src/email). Attachments go straight to the bucket.
   email: (message, env, ctx) => {
-    const store: Deps["putObject"] = async (key, body, contentType) => {
-      await putObject(env, { body, contentType, key });
-    };
+    const store: Deps["putObject"] = (key, body, contentType) =>
+      storeObject(env, { body, contentType, key }).pipe(
+        Effect.asVoid,
+        Effect.mapError((failed) => failed.cause)
+      );
     return runEntryPoint(
       { ctx, env },
       emailDelivery(

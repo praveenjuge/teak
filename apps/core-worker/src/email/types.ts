@@ -1,3 +1,4 @@
+import type { Effect } from "effect";
 /** An inbound route's answer, as the backend gives it: its status and JSON body. */
 export interface InboundAnswer {
   body: unknown;
@@ -31,13 +32,13 @@ export interface Deps {
   /** Structured log line: outcomes and counts only, never content. */
   log: (entry: Record<string, unknown>) => void;
   /**
-   * Stores one attachment at the key the backend planned; throws
-   * `ObjectWriteBlockedError` for an account being deleted.
+   * Stores one attachment at the key the backend planned; fails with what
+   * the bucket threw, `ObjectWriteBlockedError` for an account being deleted.
    */
   putObject: (
     key: string,
     body: Uint8Array,
     contentType: string
-  ) => Promise<void>;
+  ) => Effect.Effect<void, unknown>;
   sleep: (ms: number) => Promise<void>;
 }

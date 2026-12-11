@@ -6,7 +6,8 @@ import {
   PUBLIC_API_OPERATIONS,
   type PublicApiOperationId,
 } from "@teak/shared/publicApiContract";
-import { authorizeV1, type V1Caller } from "../../auth/v1Caller";
+import { Effect } from "effect";
+import { authorizedCaller, type V1Caller } from "../../auth/v1Caller";
 import type { Env } from "../../env";
 import { CLIENT_ID, fakeAuthKit } from "../../test/authKit";
 import {
@@ -152,11 +153,13 @@ const disagreements = async (id: PublicApiOperationId) => {
   await seed();
   const { method } = PUBLIC_API_OPERATIONS[id];
   const headers = { Authorization: `Bearer ${await authKit.sign()}` };
-  const caller = (await authorizeV1(
-    env(),
-    new Request("https://teak-api.test/v1/me", { headers }),
-    "api",
-    { keySet: authKit.keySet }
+  const caller = (await Effect.runPromise(
+    authorizedCaller(
+      env(),
+      new Request("https://teak-api.test/v1/me", { headers }),
+      "api",
+      { keySet: authKit.keySet }
+    )
   )) as V1Caller;
   const found: string[] = [];
   for (const probe of probesFor(id)) {
