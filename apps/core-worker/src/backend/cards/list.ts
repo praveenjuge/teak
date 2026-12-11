@@ -1,21 +1,24 @@
 import type { CardType } from "@teak/shared/constants";
 import { isCardHidden } from "@teak/shared/tags";
+import type { ReadContext } from "../reads/context";
+import { cards, folderCards } from "../vault/schema";
 import {
   and,
   asc,
   desc,
   eq,
+  type Fragment,
   gte,
   inArray,
   isNull,
   lt,
   lte,
   or,
-  type SQL,
-} from "drizzle-orm";
-import type { ReadContext } from "../reads/context";
-import { documentsFrom } from "../reads/documents";
-import { cards, folderCards } from "../vault/schema";
+  orderBy,
+  sql,
+  whereClause,
+} from "../vault/sqlExpr";
+import { vaultDocuments } from "../vault/vaultSql";
 import type { CardDoc } from "./finish";
 
 // Card lists, read with one SQLite query: newest (or oldest) saved first,
@@ -64,7 +67,7 @@ const flagIs = (
 const savedAtBounds = (
   column: typeof cards.savedAt | typeof folderCards.cardSavedAt,
   bounds?: SavedAtBounds
-): SQL[] => [
+): Fragment[] => [
   ...(bounds?.gte === undefined ? [] : [gte(column, bounds.gte)]),
   ...(bounds?.lte === undefined ? [] : [lte(column, bounds.lte)]),
   ...(bounds?.lte === undefined && bounds?.lt !== undefined
@@ -73,7 +76,9 @@ const savedAtBounds = (
 ];
 
 /** The WHERE clause of a card list (`buildCardListQuery`). */
-export const cardListWhere = (options: CardListOptions): SQL | undefined => {
+export const cardListWhere = (
+  options: CardListOptions
+): Fragment | undefined => {
   const archived = scopeArchived(options.scope);
   const types = options.types?.length ? [...new Set(options.types)] : undefined;
   return and(
@@ -101,15 +106,10 @@ export const takeCardList = (
   order: "asc" | "desc",
   limit: number
 ): CardDoc[] =>
-  documentsFrom<CardDoc>(
+  vaultDocuments<CardDoc>(
+    ctx.vault,
     cards,
-    ctx.vault
-      .select()
-      .from(cards)
-      .where(cardListWhere(options))
-      .orderBy(...cardListOrder(order))
-      .limit(limit)
-      .values()
+    sql`${whereClause(cardListWhere(options))} ${orderBy(...cardListOrder(order))} LIMIT ${limit}`
   );
 
 /** `keepVisible`: cards without the hidden ones, flagged or tagged. */

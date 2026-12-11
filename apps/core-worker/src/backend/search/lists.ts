@@ -1,7 +1,6 @@
 import type { CardType } from "@teak/shared/constants";
 import type { Doc } from "@teak/shared/model";
 import { shuffleDescends, shuffleStart } from "@teak/shared/search/shuffle";
-import { and, eq, gte, inArray, lt, lte, type SQL, sql } from "drizzle-orm";
 import type { CardDoc } from "../cards/finish";
 import {
   type CardListOptions,
@@ -16,6 +15,16 @@ import {
 import type { ReadContext } from "../reads/context";
 import { decodePageCursor, encodePageCursor } from "../reads/pagination";
 import { cardSearchTags, cards, folderCards } from "../vault/schema";
+import {
+  and,
+  eq,
+  type Fragment,
+  gte,
+  inArray,
+  lt,
+  lte,
+  sql,
+} from "../vault/sqlExpr";
 import { flagEquals, flagNotTrue, typeList } from "./common";
 import { type KeyedRange, pageKeyed } from "./paging";
 
@@ -85,7 +94,7 @@ export const folderCardRange = (
   order,
 });
 
-const savedBetween = (bounds?: SavedAtBounds): SQL[] => [
+const savedBetween = (bounds?: SavedAtBounds): Fragment[] => [
   ...(bounds?.gte === undefined
     ? []
     : [gte(cardSearchTags.cardSavedAt, bounds.gte)]),

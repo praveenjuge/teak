@@ -1,9 +1,10 @@
 import type { Doc } from "@teak/shared/model";
-import { and, eq, getTableColumns, type SQL, sql } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { ReadContext } from "../reads/context";
-import { documentsFrom } from "../reads/documents";
+import { documentsOfRows } from "../reads/documents";
 import { cardSearchDocuments, cardTextContents } from "../vault/schema";
+import { and, eq, type Fragment, raw, sql } from "../vault/sqlExpr";
+import { vaultQuery } from "../vault/vaultSql";
 import { flagEquals } from "./common";
 
 // Keyword search on the vault's FTS5 indexes
@@ -47,26 +48,24 @@ export const ftsQuery = (column: string, text: string): string | null => {
   return `{${column}} : (${parts.join(" OR ")})`;
 };
 
-const selectColumns = (table: SQLiteTable) =>
-  sql.join(Object.values(getTableColumns(table)), sql`, `);
-
 const matching = <T>(
   ctx: Pick<ReadContext, "vault">,
   options: {
     content: SQLiteTable;
     fts: "card_search_fts" | "card_text_fts";
     match: string;
-    seq: SQL;
-    creationTime: SQL;
-    where: SQL | undefined;
+    seq: Fragment;
+    creationTime: Fragment;
+    where: Fragment | undefined;
     limit: number;
   }
 ): T[] => {
-  const fts = sql.raw(options.fts);
-  const rows = ctx.vault.values<unknown[]>(
-    sql`SELECT ${selectColumns(options.content)} FROM ${fts} JOIN ${options.content} ON ${options.seq} = ${fts}.rowid WHERE ${fts} MATCH ${options.match} AND ${options.where ?? sql`1`} ORDER BY bm25(${fts}), ${options.creationTime} DESC LIMIT ${options.limit}`
+  const fts = raw(options.fts);
+  const rows = vaultQuery(
+    ctx.vault,
+    sql`SELECT ${options.content}.* FROM ${fts} JOIN ${options.content} ON ${options.seq} = ${fts}.rowid WHERE ${fts} MATCH ${options.match} AND ${options.where ?? sql`1`} ORDER BY bm25(${fts}), ${options.creationTime} DESC LIMIT ${options.limit}`
   );
-  return documentsFrom<T>(options.content, rows as unknown[][]);
+  return documentsOfRows<T>(options.content, rows);
 };
 
 /** The search index's filter fields (`filterSearchIndex`). */

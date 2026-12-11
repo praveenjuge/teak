@@ -1,10 +1,21 @@
 import type { Doc } from "@teak/shared/model";
 import { stageFailed } from "@teak/shared/processingStatus";
-import { and, asc, desc, eq, isNull, lt } from "drizzle-orm";
 import type { BackgroundContext } from "../../../backend/background/context";
 import { patchCard } from "../../../backend/cards/cardWrites";
 import { cardNeedsAiMetadata } from "../../../backend/cards/derived";
 import { cards } from "../../../backend/vault/schema";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  isNull,
+  lt,
+  orderBy,
+  sql,
+  whereClause,
+} from "../../../backend/vault/sqlExpr";
+import { vaultQuery } from "../../../backend/vault/vaultSql";
 import type { WriteContext } from "../../../backend/writes/context";
 import { queueAiBackfill } from "../../../coreBackground";
 
@@ -40,19 +51,16 @@ const findCardsMissingAi = (ctx: WriteContext): string[] => {
       if (found.length >= AI_BACKFILL_BATCH_SIZE) {
         break;
       }
-      const ids = ctx.vault
-        .select({ id: cards.id })
-        .from(cards)
-        .where(
+      const ids = vaultQuery<{ id: string }>(
+        ctx.vault,
+        sql`SELECT id FROM ${cards} ${whereClause(
           and(
             eq(cards.aiPending, true),
             deleted,
             lt(cards.createdAt, createdBefore)
           )
-        )
-        .orderBy(order(cards.createdAt), order(cards.creationTime))
-        .limit(AI_BACKFILL_SCAN_LIMIT / 2)
-        .all();
+        )} ${orderBy(order(cards.createdAt), order(cards.creationTime))} LIMIT ${AI_BACKFILL_SCAN_LIMIT / 2}`
+      );
       for (const { id } of ids) {
         if (seen.has(id)) {
           break;

@@ -19,6 +19,23 @@ export const vaultRows = <A extends object = Row>(
   statement: Statement<A>
 ): readonly A[] => Effect.runSync(statement);
 
+/** The rows a query built from fragments (vault/sqlExpr.ts) reads. */
+export const vaultQuery = <A extends object = Row>(
+  vault: Pick<VaultDb, "sql">,
+  query: Fragment
+): readonly A[] => {
+  const { sql } = vault;
+  return vaultRows(sql<A>`${query}`);
+};
+
+/** Runs a statement built from fragments (vault/sqlExpr.ts). */
+export const vaultExec = (
+  vault: Pick<VaultDb, "sql">,
+  statement: Fragment
+): void => {
+  vaultQuery(vault, statement);
+};
+
 /** The first row a statement reads, or undefined. */
 export const vaultRow = <A extends object = Row>(
   statement: Statement<A>

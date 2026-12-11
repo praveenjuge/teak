@@ -1,13 +1,23 @@
-import { and, asc, desc, not, type SQL } from "drizzle-orm";
-import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
+import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { InvalidCursorError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
-import { documentsFrom } from "../reads/documents";
 import {
   decodePageCursor,
   END_CURSOR,
   encodePageCursor,
 } from "../reads/pagination";
+import {
+  and,
+  asc,
+  type Column,
+  desc,
+  type Fragment,
+  not,
+  orderBy,
+  sql,
+  whereClause,
+} from "../vault/sqlExpr";
+import { vaultDocuments } from "../vault/vaultSql";
 import { type KeyValue, keyedAfter } from "./common";
 
 // Pagination over one index range, with the backend's cursors: a page holds
@@ -24,11 +34,11 @@ export interface PaginationArgs {
 
 export interface KeyedRange<T> {
   /** The range's sort fields, then `creation_time` and `id`. */
-  columns: readonly SQLiteColumn[];
+  columns: readonly Column[];
   keyOf: (row: T) => KeyValue[];
   order: "asc" | "desc";
   table: SQLiteTable;
-  where: SQL | undefined;
+  where: Fragment | undefined;
 }
 
 export interface RowPage<T> {
@@ -81,21 +91,23 @@ export const pageKeyed = <T>(
       ? not(keyedAfter(range.columns, end, range.order))
       : undefined
   );
-  const base = ctx.vault
-    .select()
-    .from(range.table)
-    .where(where)
-    .orderBy(...range.columns.map((column) => by(column)));
+  const base = sql`${whereClause(where)} ${orderBy(
+    ...range.columns.map((column) => by(column))
+  )}`;
   // A page with an `endCursor` holds every row up to it.
   if (end && args.endCursor) {
     return {
-      rows: documentsFrom<T>(range.table, base.values()),
+      rows: vaultDocuments<T>(ctx.vault, range.table, base),
       isDone: end === "end",
       continueCursor: args.endCursor,
     };
   }
   const limit = Math.max(1, Math.floor(args.numItems));
-  const rows = documentsFrom<T>(range.table, base.limit(limit).values());
+  const rows = vaultDocuments<T>(
+    ctx.vault,
+    range.table,
+    sql`${base} LIMIT ${limit}`
+  );
   const last = rows.at(-1);
   if (rows.length < limit || !last) {
     return { rows, isDone: true, continueCursor: END_CURSOR };

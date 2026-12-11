@@ -4,7 +4,6 @@ import {
 } from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import { WORKOS_USER_ID } from "@teak/shared/workosIds";
-import { eq, sql } from "drizzle-orm";
 import { Effect, Schema } from "effect";
 import { asGlobalFailure } from "../../services/globalDatabase";
 import { causeMessage, runRejectingAsThrown } from "../background/causeMessage";
@@ -16,9 +15,11 @@ import type { GlobalDb } from "../reads/context";
 import { deleteAccountBackups } from "../vault/backup";
 import { BackupBucket } from "../vault/backupBucket";
 import { clearLocale } from "../vault/locale";
-import { cards, importJobs, rateLimits, vaultMeta } from "../vault/schema";
+import { addMeta, deleteMeta, readMeta } from "../vault/meta";
+import { cards, importJobs, rateLimits } from "../vault/schema";
 import { claimVaultSetup } from "../vault/setup";
-import { vaultRows } from "../vault/vaultSql";
+import { sql } from "../vault/sqlExpr";
+import { vaultExec, vaultRows } from "../vault/vaultSql";
 import { ignoreNotFound, workosCall } from "../workos/client";
 import { appError, refuse, type WriteContext } from "../writes/context";
 import { insertDispatch, queueObjectDeletion } from "../writes/outbox";
@@ -101,20 +102,10 @@ const ownerRows = (
 
 /** Whether a deletion runs in this vault (the alarm asks). */
 export const vaultIsDeleting = (stores: Pick<WriteStores, "vault">) =>
-  Boolean(
-    stores.vault
-      .select({ value: vaultMeta.value })
-      .from(vaultMeta)
-      .where(eq(vaultMeta.key, DELETING_KEY))
-      .get()
-  );
+  readMeta(stores.vault, DELETING_KEY) !== undefined;
 
 const markVaultDeleting = (ctx: WriteContext) =>
-  ctx.vault
-    .insert(vaultMeta)
-    .values({ key: DELETING_KEY, value: String(ctx.now) })
-    .onConflictDoNothing()
-    .run();
+  addMeta(ctx.vault, DELETING_KEY, String(ctx.now));
 
 /** `initiateAccountDeletion`. */
 const initiate = Effect.fn("accountDeletion.initiate")(function* (
@@ -388,7 +379,7 @@ const accountData = Effect.fn("accountDeletion.accountData")(function* (
   yield* deletionWrite(deps, (ctx) => {
     queueVectorPurge(ctx);
     for (const table of VAULT_DATA_TABLES) {
-      ctx.vault.run(sql`DELETE FROM ${table}`);
+      vaultExec(ctx.vault, sql`DELETE FROM ${table}`);
     }
     claimVaultSetup(ctx.vault);
     clearLocale(ctx.vault);
@@ -508,12 +499,7 @@ const finalize = Effect.fn("accountDeletion.finalize")(function* (
       d1`DELETE FROM account_deletion_states WHERE id = ${state.id}`,
     ])
   );
-  yield* Effect.sync(() =>
-    deps.stores.vault
-      .delete(vaultMeta)
-      .where(eq(vaultMeta.key, DELETING_KEY))
-      .run()
-  );
+  yield* Effect.sync(() => deleteMeta(deps.stores.vault, DELETING_KEY));
 });
 
 /**
@@ -526,12 +512,7 @@ export const accountDeletion = Effect.fn("accountDeletion")(function* (
 ) {
   const stored = yield* readState(deps.global, deps.teakUserId);
   if (!stored) {
-    yield* Effect.sync(() =>
-      deps.stores.vault
-        .delete(vaultMeta)
-        .where(eq(vaultMeta.key, DELETING_KEY))
-        .run()
-    );
+    yield* Effect.sync(() => deleteMeta(deps.stores.vault, DELETING_KEY));
     return null;
   }
   let state: StateRow = stored;

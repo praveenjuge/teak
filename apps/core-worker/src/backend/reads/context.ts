@@ -1,27 +1,20 @@
 import type { D1Client } from "@effect/sql-d1";
 import type { SqliteClient } from "@effect/sql-sqlite-do";
-import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import type { JWTPayload } from "jose";
 import type { CoreOps } from "../background/core";
-import type * as vaultSchema from "../vault/schema";
 
-// What every read runs with: the caller's vault (its SQLite, through
-// Drizzle), D1 `teak-global`, the deployment values reads depend on, and
+// What every read runs with: the caller's vault (its SQLite, through Effect
+// SQL), D1 `teak-global`, the deployment values reads depend on, and
 // who is calling. Reads run inside the caller's UserVault,
 // so vault queries are synchronous SQLite calls in place.
 
 /**
  * The caller's vault: the UserVault's SQLite (bun:sqlite in tests), through
- * Effect SQL as `sql` (statements answer in place, `vault/vaultSql.ts`) and
- * Drizzle while queries move off it.
+ * Effect SQL. Statements answer in place (`vault/vaultSql.ts`).
  */
-export type VaultDb = BaseSQLiteDatabase<
-  "sync",
-  unknown,
-  typeof vaultSchema
-> & {
+export interface VaultDb {
   readonly sql: SqliteClient.SqliteClient;
-};
+}
 
 /** D1 `teak-global`, through Effect SQL (`globalHandle` builds it). */
 export interface GlobalDb {

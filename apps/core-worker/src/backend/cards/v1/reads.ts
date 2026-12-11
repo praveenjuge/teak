@@ -10,11 +10,8 @@ import {
 import { type CardOrderSort, isCardOrderSort } from "@teak/shared/search/sort";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlKey } from "@teak/shared/utils/urlKey";
-import { and, asc, eq, gt, gte, or } from "drizzle-orm";
 import { Effect } from "effect";
-
 import type { ReadContext } from "../../reads/context";
-import { documentsFrom } from "../../reads/documents";
 import { decodePageCursor, encodePageCursor } from "../../reads/pagination";
 import {
   type V1Call,
@@ -24,6 +21,17 @@ import {
 } from "../../reads/v1/envelope";
 import { ORDERED_SORT_CARD_LIMIT, orderCards } from "../../search/ordered";
 import { cards, cardTombstones, folders } from "../../vault/schema";
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  gte,
+  or,
+  orderBy,
+  sql,
+  whereClause,
+} from "../../vault/sqlExpr";
 import { vaultDocument, vaultDocuments, vaultRows } from "../../vault/vaultSql";
 import { type CardDoc, finishedCardDetail, finishedCards } from "../finish";
 import { readOwnCard } from "../reads";
@@ -618,24 +626,19 @@ const listCardChanges = Effect.fn("v1.listCardChanges")(function* (
     const rows =
       position === "end"
         ? []
-        : documentsFrom<CardDoc>(
+        : vaultDocuments<CardDoc>(
+            ctx.vault,
             cards,
-            ctx.vault
-              .select()
-              .from(cards)
-              .where(
-                and(
-                  gte(cards.updatedAt, since),
-                  position ? changesAfter(position) : undefined
-                )
+            sql`${whereClause(
+              and(
+                gte(cards.updatedAt, since),
+                position ? changesAfter(position) : undefined
               )
-              .orderBy(
-                asc(cards.updatedAt),
-                asc(cards.creationTime),
-                asc(cards.id)
-              )
-              .limit(limit)
-              .values()
+            )} ${orderBy(
+              asc(cards.updatedAt),
+              asc(cards.creationTime),
+              asc(cards.id)
+            )} LIMIT ${limit}`
           );
     for (const card of rows) {
       if (card.isDeleted) {

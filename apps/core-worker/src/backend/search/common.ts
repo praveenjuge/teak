@@ -1,11 +1,18 @@
 import type { CardType } from "@teak/shared/constants";
 import { savedAtOf } from "@teak/shared/search/sort";
-import { and, eq, isNull, or, type SQL, sql } from "drizzle-orm";
-import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { CardDoc } from "../cards/finish";
 import type { CardListScope } from "../cards/list";
 import type { ReadContext } from "../reads/context";
 import { cards } from "../vault/schema";
+import {
+  and,
+  type Column,
+  eq,
+  type Fragment,
+  isNull,
+  or,
+  sql,
+} from "../vault/sqlExpr";
 import { vaultDocuments } from "../vault/vaultSql";
 
 // What the search reads share: the archive filters search takes, loading
@@ -48,12 +55,12 @@ export const ensureValidRange = (range?: CreatedAtRange) => {
 };
 
 /** A flag column that is `true`, or missing for `undefined`. */
-export const flagEquals = (column: SQLiteColumn, value: true | undefined) =>
+export const flagEquals = (column: Column, value: true | undefined) =>
   value === undefined ? isNull(column) : eq(column, true);
 
 /** A flag column that isn't `true`: false or missing. */
-export const flagNotTrue = (column: SQLiteColumn) =>
-  or(isNull(column), eq(column, false)) as SQL;
+export const flagNotTrue = (column: Column) =>
+  or(isNull(column), eq(column, false)) as Fragment;
 
 /** A card's saved date: `savedAt`, or `createdAt` on an older row. */
 export const cardSavedAt = (card: CardDoc) => savedAtOf(card);
@@ -103,16 +110,16 @@ export type KeyValue = number | string | null;
 
 /**
  * Rows ordered after `values` on `columns`, in `order`. A missing value
- * (SQL NULL) sorts first, before any number.
+ * (Fragment NULL) sorts first, before any number.
  */
 export const keyedAfter = (
-  columns: readonly SQLiteColumn[],
+  columns: readonly Column[],
   values: readonly KeyValue[],
   order: "asc" | "desc"
-): SQL => {
-  const equal = (column: SQLiteColumn, value: KeyValue) =>
+): Fragment => {
+  const equal = (column: Column, value: KeyValue) =>
     value === null ? isNull(column) : eq(column, value);
-  const beyond = (column: SQLiteColumn, value: KeyValue): SQL => {
+  const beyond = (column: Column, value: KeyValue): Fragment => {
     if (order === "asc") {
       return value === null
         ? sql`${column} IS NOT NULL`
@@ -120,7 +127,7 @@ export const keyedAfter = (
     }
     return value === null
       ? sql`0`
-      : (or(isNull(column), sql`${column} < ${value}`) as SQL);
+      : (or(isNull(column), sql`${column} < ${value}`) as Fragment);
   };
   return or(
     ...columns.map((column, index) =>
@@ -131,7 +138,7 @@ export const keyedAfter = (
         beyond(column, values[index] ?? null)
       )
     )
-  ) as SQL;
+  ) as Fragment;
 };
 
 /** Types a list keeps: none means every type. */

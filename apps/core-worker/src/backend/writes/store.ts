@@ -1,11 +1,9 @@
-import { type SQL, sql } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { Fragment } from "effect/sql/Statement";
 import {
   decodeRow,
   encodeDocument,
   type Row,
-  type SqlValue,
   type StoredDocument,
   type TableCodec,
   tableCodec,
@@ -95,36 +93,6 @@ export class VaultDocs {
   constructor(db: VaultDb, now: () => number = Date.now) {
     this.db = db;
     this.now = now;
-  }
-
-  /** Whole rows of `table`, as `.values()` gives them, as documents. */
-  decode<D = StoredDocument>(table: SQLiteTable, rows: unknown[][]): D[] {
-    const codec = codecOf(table);
-    return rows.map((values) => {
-      const row: Row = {};
-      for (const [index, column] of codec.columns.entries()) {
-        row[column.column] = (values[index] ?? null) as SqlValue;
-      }
-      return decodeRow(codec, row) as D;
-    });
-  }
-
-  /**
-   * Every document a query reads: `select` names the codec's columns in
-   * order, so `decode` reads them back whatever local columns the table has.
-   */
-  select(table: SQLiteTable) {
-    const codec = codecOf(table);
-    return this.db
-      .select(
-        Object.fromEntries(
-          codec.columns.map((column) => [
-            column.column,
-            sql`${sql.identifier(column.column)}`,
-          ])
-        ) as Record<string, SQL>
-      )
-      .from(table);
   }
 
   /** Effect SQL over the vault, for the fragments `all` and `first` take. */

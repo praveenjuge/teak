@@ -1,7 +1,6 @@
 import type { CardType } from "@teak/shared/constants";
 import { fuseRankings } from "@teak/shared/search/semantic";
 import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/tags";
-import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
 import type { ReadContext } from "../../reads/context";
 import {
   type ArchivedFilter,
@@ -11,6 +10,18 @@ import {
 import { loadSemanticMatches } from "../../search/documentSearch";
 import { loadSimilarCards } from "../../search/similar";
 import { cardSearchTags } from "../../vault/schema";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  lte,
+  orderBy,
+  sql,
+  whereClause,
+} from "../../vault/sqlExpr";
+import { vaultQuery } from "../../vault/vaultSql";
 import type { CardDoc } from "../finish";
 import type { MatchAnchor } from "./cardCursors";
 import {
@@ -210,10 +221,13 @@ const searchCardsByExactTag = (
   // state; across both the rows read are filtered.
   const indexed = archived !== "any";
   const by = args.sort === "oldest" ? asc : desc;
-  const rows = ctx.vault
-    .select({ cardId: t.cardId, isFavorited: t.isFavorited, type: t.type })
-    .from(t)
-    .where(
+  const rows = vaultQuery<{
+    cardId: string;
+    isFavorited: number | null;
+    type: string;
+  }>(
+    ctx.vault,
+    sql`SELECT ${t.cardId} AS "cardId", ${t.isFavorited} AS "isFavorited", ${t.type} AS "type" FROM ${t} ${whereClause(
       and(
         eq(t.tag, tag),
         flagEquals(t.isDeleted, args.isDeleted),
@@ -225,10 +239,8 @@ const searchCardsByExactTag = (
           ? [flagEquals(t.isFavorited, isFavorited ? true : undefined)]
           : [])
       )
-    )
-    .orderBy(by(t.cardSavedAt), by(t.cardId), by(t.creationTime), by(t.id))
-    .limit(Math.max(0, args.scanBudget.remaining) + 1)
-    .all();
+    )} ${orderBy(by(t.cardSavedAt), by(t.cardId), by(t.creationTime), by(t.id))} LIMIT ${Math.max(0, args.scanBudget.remaining) + 1}`
+  );
   const matchLimit = Math.min(4096, Math.max(1, args.limit));
   // Cards load as the walk reaches their rows, so a short page doesn't load
   // the whole range.
@@ -257,8 +269,7 @@ const searchCardsByExactTag = (
     if (
       !indexed &&
       ((type !== undefined && row.type !== type) ||
-        (isFavorited !== undefined &&
-          (row.isFavorited === true) !== isFavorited))
+        (isFavorited !== undefined && (row.isFavorited === 1) !== isFavorited))
     ) {
       continue;
     }

@@ -6,7 +6,6 @@ import {
   SEMANTIC_TOP_K,
   semanticRequestFor,
 } from "@teak/shared/search/semantic";
-import { asc, eq } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { Effect, Schema } from "effect";
 import {
@@ -26,6 +25,7 @@ import {
   searchRelevanceResults,
   semanticSearchResults,
 } from "../vault/schema";
+import { asc, eq, orderBy, sql, whereClause } from "../vault/sqlExpr";
 import type { WriteContext } from "../writes/context";
 import { spendLimit } from "../writes/rateLimits";
 import {
@@ -56,15 +56,10 @@ const findEntry = <T>(
   table: CacheTable,
   key: string
 ): T | null =>
-  ctx.docs.decode<T>(
-    table as SQLiteTable,
-    ctx.docs
-      .select(table as SQLiteTable)
-      .where(eq(table.key, key))
-      .orderBy(asc(table.creationTime), asc(table.id))
-      .limit(1)
-      .values()
-  )[0] ?? null;
+  ctx.docs.first<T>(
+    table,
+    sql`${whereClause(eq(table.key, key))} ${orderBy(asc(table.creationTime), asc(table.id))} LIMIT 1`
+  );
 
 /** `writeCachedResult`. */
 const writeEntry = (

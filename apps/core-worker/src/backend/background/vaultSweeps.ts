@@ -1,6 +1,5 @@
 import { TRASH_RETENTION_MS } from "@teak/shared/constants";
 import type { Doc } from "@teak/shared/model";
-import { lt } from "drizzle-orm";
 import { Effect } from "effect";
 import { listVaultObjects } from "../../coreBackground";
 import { pruneInboundReceipts } from "../../email/ingest";
@@ -28,7 +27,8 @@ import {
   searchRelevanceResults,
   semanticSearchResults,
 } from "../vault/schema";
-import { vaultRows } from "../vault/vaultSql";
+import { lt, sql, whereClause } from "../vault/sqlExpr";
+import { vaultQuery, vaultRows } from "../vault/vaultSql";
 import type { WriteContext } from "../writes/context";
 import { causeMessage, promised } from "./causeMessage";
 import type { BackgroundContext } from "./context";
@@ -94,12 +94,10 @@ const cleanUpSearchCaches: VaultSweep = Effect.fn("sweeps.searchCaches")(
   function* (bg) {
     for (const table of [semanticSearchResults, searchRelevanceResults]) {
       yield* pages(bg, (ctx) => {
-        const expired = ctx.vault
-          .select({ id: table.id })
-          .from(table)
-          .where(lt(table.expiresAt, ctx.now))
-          .limit(SWEEP_BATCH)
-          .all();
+        const expired = vaultQuery<{ id: string }>(
+          ctx.vault,
+          sql`SELECT ${table.id} AS "id" FROM ${table} ${whereClause(lt(table.expiresAt, ctx.now))} LIMIT ${SWEEP_BATCH}`
+        );
         for (const { id } of expired) {
           ctx.docs.delete(table, id);
         }

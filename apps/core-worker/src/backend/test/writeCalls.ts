@@ -105,7 +105,7 @@ export const documents = <D = Record<string, any>>(
   table: SQLiteTable
 ): D[] => {
   const docs = new VaultDocs(world.writeStores.vault);
-  return docs.decode<D>(table, docs.select(table).values());
+  return docs.all<D>(table);
 };
 
 /** The cards whose search row matches an FTS5 query, through the index. */

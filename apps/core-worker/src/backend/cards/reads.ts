@@ -5,9 +5,9 @@ import { isCardHidden } from "@teak/shared/tags";
 import { Effect, Schema } from "effect";
 import { type AppReads, appRead, DocumentId } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
-import { documentFrom } from "../reads/documents";
 import { cards, folderCards, folders } from "../vault/schema";
-import { vaultDocument, vaultDocuments } from "../vault/vaultSql";
+import { orderBy, sql, whereClause } from "../vault/sqlExpr";
+import { vaultDocument, vaultDocuments, vaultQuery } from "../vault/vaultSql";
 import { type CardDoc, finishedCardDetail, finishedCards } from "./finish";
 import {
   type CardListScope,
@@ -123,31 +123,23 @@ export const CARD_READS: AppReads = {
         if (!folder || folder.userId !== ctx.teakUserId) {
           return false;
         }
-        const [row] = ctx.vault
-          .select({ cardId: folderCards.cardId })
-          .from(folderCards)
-          .where(folderCardRowsWhere(args.folderId, {}))
-          .orderBy(...folderCardRowsOrder("desc"))
-          .limit(1)
-          .all();
+        const [row] = vaultQuery<{ cardId: string }>(
+          ctx.vault,
+          sql`SELECT card_id AS "cardId" FROM ${folderCards} ${whereClause(folderCardRowsWhere(args.folderId, {}))} ${orderBy(...folderCardRowsOrder("desc"))} LIMIT ${1}`
+        );
         const card = row ? readOwnCard(ctx, row.cardId) : null;
         return card !== null && isCardHidden(card);
       }
-      const card = documentFrom<CardDoc>(
+      const card = vaultDocument<CardDoc>(
+        ctx.vault,
         cards,
-        ctx.vault
-          .select()
-          .from(cards)
-          .where(
-            cardListWhere({
-              includeHidden: true,
-              favoritesOnly: args.view === "favorites",
-              scope: viewScope(args.view),
-            })
-          )
-          .orderBy(...cardListOrder("desc"))
-          .limit(1)
-          .values()
+        sql`${whereClause(
+          cardListWhere({
+            includeHidden: true,
+            favoritesOnly: args.view === "favorites",
+            scope: viewScope(args.view),
+          })
+        )} ${orderBy(...cardListOrder("desc"))} LIMIT ${1}`
       );
       return card !== null && isCardHidden(card);
     }

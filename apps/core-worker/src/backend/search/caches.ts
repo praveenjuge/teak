@@ -5,12 +5,12 @@ import {
   type RelevanceScore,
   relevanceSearchKey,
 } from "@teak/shared/search/relevance";
-import { asc, eq } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { Effect } from "effect";
 import type { ReadContext } from "../reads/context";
-import { documentFrom } from "../reads/documents";
 import { searchRelevanceResults, semanticSearchResults } from "../vault/schema";
+import { asc, eq, orderBy, sql, whereClause } from "../vault/sqlExpr";
+import { vaultDocument } from "../vault/vaultSql";
 
 // The search caches a query reads and never fills: meaning rankings and
 // relevance scores the Core Worker stored for a search, keyed by a hash of
@@ -23,15 +23,10 @@ const firstEntry = <T>(
   table: typeof semanticSearchResults | typeof searchRelevanceResults,
   key: string
 ): T | null =>
-  documentFrom<T>(
+  vaultDocument<T>(
+    ctx.vault,
     table as SQLiteTable,
-    ctx.vault
-      .select()
-      .from(table)
-      .where(eq(table.key, key))
-      .orderBy(asc(table.creationTime), asc(table.id))
-      .limit(1)
-      .values()
+    sql`${whereClause(eq(table.key, key))} ${orderBy(asc(table.creationTime), asc(table.id))} LIMIT ${1}`
   );
 
 /** `cachedSemanticRanking`: a finished meaning ranking, or null. */

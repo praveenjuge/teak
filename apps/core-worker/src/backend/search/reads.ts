@@ -11,7 +11,6 @@ import {
 import { cardUrlHost, hostForDisplay } from "@teak/shared/utils/urlHost";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { documentSize, type Value } from "@teak/shared/wireValue";
-import { eq } from "drizzle-orm";
 import { Effect, Schema } from "effect";
 import { downloadUrl } from "../cards/fileUrls";
 import {
@@ -28,6 +27,7 @@ import { keepVisible, takeCardList } from "../cards/list";
 import { type AppReads, appRead, DocumentId, ReadError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { cards } from "../vault/schema";
+import { eq } from "../vault/sqlExpr";
 import { vaultDocument } from "../vault/vaultSql";
 import { CARD_LINK_READS } from "./cardLinks";
 import {

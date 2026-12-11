@@ -9,7 +9,6 @@ import {
 } from "@teak/shared/search/relevance";
 import { shuffleBySeed, shuffleRank } from "@teak/shared/search/shuffle";
 import { savedAtOf } from "@teak/shared/search/sort";
-import { and, eq, gte, isNull, lte, type SQL } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { ReadContext } from "../../reads/context";
 import { decodePageCursor } from "../../reads/pagination";
@@ -22,6 +21,7 @@ import {
 } from "../../search/lists";
 import { type KeyedRange, pageKeyed } from "../../search/paging";
 import { cards, folderCards } from "../../vault/schema";
+import { and, eq, type Fragment, gte, isNull, lte } from "../../vault/sqlExpr";
 import { vaultDocuments } from "../../vault/vaultSql";
 import type { CardDoc } from "../finish";
 import {
@@ -77,7 +77,7 @@ const anchoredBounds = (
 const savedBounds = (
   column: SQLiteColumn,
   bounds: { gte?: number; lte?: number }
-): SQL[] => [
+): Fragment[] => [
   ...(bounds.gte === undefined ? [] : [gte(column, bounds.gte)]),
   ...(bounds.lte === undefined ? [] : [lte(column, bounds.lte)]),
 ];
@@ -106,7 +106,7 @@ const pageCapped = <T>(
 const cardIndexRange = (
   options: SearchOptions,
   anchor: ListAnchor | undefined
-): { keep: (card: CardDoc) => boolean; where: SQL | undefined } => {
+): { keep: (card: CardDoc) => boolean; where: Fragment | undefined } => {
   const bounds = savedBounds(cards.savedAt, anchoredBounds(options, anchor));
   const scope = cardListScope(options.archived, options.showTrashOnly);
   const archived = scopeArchivedMatch(scope);
