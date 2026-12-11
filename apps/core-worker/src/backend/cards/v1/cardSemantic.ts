@@ -19,13 +19,13 @@ import {
   type SemanticRequest,
 } from "@teak/shared/search/semantic";
 import { asc, eq } from "drizzle-orm";
+import { Data, Effect } from "effect";
 import {
   readSecret,
   readSetting,
   readText,
   settings,
 } from "../../../services/config";
-import { log } from "../../../services/logging";
 import { type CoreOps, callCoreOp } from "../../background/core";
 import type { ReadContext, ReadEnv } from "../../reads/context";
 import { documentFrom } from "../../reads/documents";
@@ -90,19 +90,33 @@ export interface SearchCacheWriter {
   ) => Promise<boolean>;
 }
 
-/** Runs one op on the Core Worker; a decline or failure throws. */
-const callCore = async <Result>(
+/** A Core Worker search op declined, failed or threw; `message` says which. */
+export class CoreSearchFailed extends Data.TaggedError("CoreSearchFailed")<{
+  message: string;
+}> {}
+
+/** Runs one op on the Core Worker; a decline or failure fails. */
+const callCore = <Result>(
   env: ReadEnv,
   name: string,
   call: (core: CoreOps) => Promise<Result>,
   timeoutMs = API_SEARCH_TIMEOUT_MS
-): Promise<Result> => {
-  const outcome = await callCoreOp(env, call, { timeoutMs });
-  if (outcome.kind !== "ok") {
-    throw new Error(`${name}_${outcome.code}`);
-  }
-  return outcome.data;
-};
+): Effect.Effect<Result, CoreSearchFailed> =>
+  Effect.tryPromise({
+    try: () => callCoreOp(env, call, { timeoutMs }),
+    catch: (error) =>
+      new CoreSearchFailed({
+        message: error instanceof Error ? error.message : String(error),
+      }),
+  }).pipe(
+    Effect.flatMap((outcome) =>
+      outcome.kind === "ok"
+        ? Effect.succeed(outcome.data)
+        : Effect.fail(
+            new CoreSearchFailed({ message: `${name}_${outcome.code}` })
+          )
+    )
+  );
 
 /** A cached meaning ranking for a key (`getCachedRanking`), or null. */
 const cachedRanking = (ctx: Pick<ReadContext, "vault">, key: string) =>
@@ -120,122 +134,156 @@ const cachedRanking = (ctx: Pick<ReadContext, "vault">, key: string) =>
       .values()
   );
 
-const askVectorService = async (
+const askVectorService = (
   env: ReadEnv,
   request: SemanticRequest,
   vectors: { namespace: string; shard: number },
   timeoutMs: number
-): Promise<{ found: boolean; matches: { id: string; score: number }[] }> => {
-  if (request.kind === "like") {
-    return await callCore(
-      env,
-      "vector-similar",
-      (core) =>
-        core.vectorSimilar({
-          ...vectors,
-          id: request.cardId,
-          topK: SEMANTIC_TOP_K,
-        }),
-      timeoutMs
-    );
-  }
-  const result = await callCore(
-    env,
-    "vector-query",
-    (core) =>
-      core.vectorQuery({
-        ...vectors,
-        text: request.text,
-        topK: SEMANTIC_TOP_K,
-        ...(request.kind === "mood" ? { type: "image" } : {}),
-      }),
-    timeoutMs
-  );
-  return { found: true, matches: result.matches };
-};
+): Effect.Effect<
+  { found: boolean; matches: { id: string; score: number }[] },
+  CoreSearchFailed
+> =>
+  request.kind === "like"
+    ? callCore(
+        env,
+        "vector-similar",
+        (core) =>
+          core.vectorSimilar({
+            ...vectors,
+            id: request.cardId,
+            topK: SEMANTIC_TOP_K,
+          }),
+        timeoutMs
+      )
+    : callCore(
+        env,
+        "vector-query",
+        (core) =>
+          core.vectorQuery({
+            ...vectors,
+            text: request.text,
+            topK: SEMANTIC_TOP_K,
+            ...(request.kind === "mood" ? { type: "image" } : {}),
+          }),
+        timeoutMs
+      ).pipe(
+        Effect.map((result) => ({ found: true, matches: result.matches }))
+      );
+
+interface RankingAnswer {
+  outcome: SemanticOutcome;
+  ranking: SemanticRanking | null;
+  spentToken?: true;
+}
 
 /** `fetchSemanticRanking`: the meaning ranking for a search, and how it went. */
-export const fetchSemanticRanking = async (
+export const semanticRanking = Effect.fn("semanticRanking")(function* (
   ctx: Pick<ReadContext, "env" | "now" | "teakUserId" | "vault">,
   request: SemanticRequest | null,
   {
     cache,
     timeoutMs = API_SEARCH_TIMEOUT_MS,
   }: { cache?: SearchCacheWriter; timeoutMs?: number } = {}
-): Promise<{
-  outcome: SemanticOutcome;
-  ranking: SemanticRanking | null;
-  spentToken?: true;
-}> => {
+) {
+  const answer = (value: RankingAnswer) => value;
   const userId = ctx.teakUserId ?? "";
   if (!request) {
-    return { outcome: "skipped", ranking: null };
+    return answer({ outcome: "skipped", ranking: null });
   }
   if (
     request.kind === "like" &&
     !isSimilarAnchorAvailable(ctx, request.cardId)
   ) {
-    return { outcome: "anchor_unavailable", ranking: null };
+    return answer({ outcome: "anchor_unavailable", ranking: null });
   }
   const namespace = vectorNamespaceForUser(
     `${parseFilesKeyPrefix(ctx.env.R2_KEY_PREFIX)}${userId}`
   );
   if (!(namespace && isCoreConfigured(ctx.env))) {
-    return { outcome: "unavailable", ranking: null };
+    return answer({ outcome: "unavailable", ranking: null });
   }
-  const key = await sha256Hex(
-    `${CARD_EMBEDDING_VERSION}\n${request.cacheText}`
+  const key = yield* Effect.promise(() =>
+    sha256Hex(`${CARD_EMBEDDING_VERSION}\n${request.cacheText}`)
   );
   const cached = cachedRanking(ctx, key);
   if (cached && cached.expiresAt > ctx.now) {
     return cached.status === "pending"
-      ? { outcome: "pending", ranking: null }
-      : { outcome: "ok", ranking: cached.ranking };
+      ? answer({ outcome: "pending", ranking: null })
+      : answer({ outcome: "ok", ranking: cached.ranking });
   }
-  if (cache && !(await cache.spend())) {
-    log.warn("[search/semantic] rate_limited", { userId });
-    return { outcome: "rate_limited", ranking: null };
+  if (cache && !(yield* Effect.promise(() => cache.spend()))) {
+    yield* Effect.logWarning("[search/semantic] rate_limited", { userId });
+    return answer({ outcome: "rate_limited", ranking: null });
   }
-  try {
-    const { found, matches } = await askVectorService(
-      ctx.env,
-      request,
-      { namespace, shard: CURRENT_VECTOR_SHARD },
-      timeoutMs
-    );
-    if (cache) {
-      // No matches means the user has no vectors yet; caching that would
-      // hide their first embedded cards until the entry expires.
-      if (found && matches.length === 0) {
-        return { outcome: "ok", ranking: [], spentToken: true };
+  return yield* askVectorService(
+    ctx.env,
+    request,
+    { namespace, shard: CURRENT_VECTOR_SHARD },
+    timeoutMs
+  ).pipe(
+    Effect.flatMap(({ found, matches }) => {
+      if (cache) {
+        // No matches means the user has no vectors yet; caching that would
+        // hide their first embedded cards until the entry expires.
+        if (found && matches.length === 0) {
+          return Effect.succeed(
+            answer({ outcome: "ok", ranking: [], spentToken: true })
+          );
+        }
+        return Effect.tryPromise({
+          try: () => cache.storeRanking(key, matches, !found),
+          catch: (error) =>
+            new CoreSearchFailed({
+              message: error instanceof Error ? error.message : "unknown",
+            }),
+        }).pipe(
+          Effect.map((ranking) =>
+            found
+              ? answer({ outcome: "ok", ranking, spentToken: true })
+              : answer({ outcome: "pending", ranking: null, spentToken: true })
+          )
+        );
       }
-      const ranking = await cache.storeRanking(key, matches, !found);
-      return found
-        ? { outcome: "ok", ranking, spentToken: true }
-        : { outcome: "pending", ranking: null, spentToken: true };
-    }
-    if (!found) {
-      return { outcome: "pending", ranking: null, spentToken: true };
-    }
-    const ranking = matches
-      .slice(0, SEMANTIC_TOP_K)
-      .filter((match) => Number.isFinite(match.score))
-      .map((match) => ({ cardId: match.id, score: match.score }));
-    return { outcome: "ok", ranking, spentToken: true };
-  } catch (error) {
-    log.warn("[search/semantic] unavailable", {
-      kind: request.kind,
-      error: error instanceof Error ? error.message.slice(0, 200) : "unknown",
-    });
-    return { outcome: "unavailable", ranking: null, spentToken: true };
-  }
-};
+      if (!found) {
+        return Effect.succeed(
+          answer({ outcome: "pending", ranking: null, spentToken: true })
+        );
+      }
+      const ranking = matches
+        .slice(0, SEMANTIC_TOP_K)
+        .filter((match) => Number.isFinite(match.score))
+        .map((match) => ({ cardId: match.id, score: match.score }));
+      return Effect.succeed(
+        answer({ outcome: "ok", ranking, spentToken: true })
+      );
+    }),
+    Effect.catch((failed) =>
+      Effect.as(
+        Effect.logWarning("[search/semantic] unavailable", {
+          kind: request.kind,
+          error: failed.message.slice(0, 200),
+        }),
+        answer({ outcome: "unavailable", ranking: null, spentToken: true })
+      )
+    )
+  );
+});
+
+/** `semanticRanking` as a Promise. */
+export const fetchSemanticRanking = (
+  ...args: Parameters<typeof semanticRanking>
+): Promise<RankingAnswer> => Effect.runPromise(semanticRanking(...args));
+
+interface ScoresAnswer {
+  outcome: "ok" | "skipped" | "unavailable" | "rate_limited";
+  scores: RelevanceScore[] | null;
+}
 
 /**
  * `ensureRelevanceScores`: best-match scores for a search's candidates,
  * from the cache, with the ones it lacks scored by the Core Worker.
  */
-export const ensureRelevanceScores = async (
+export const relevanceScores = Effect.fn("relevanceScores")(function* (
   ctx: Pick<ReadContext, "env" | "teakUserId" | "vault">,
   {
     cache,
@@ -250,60 +298,62 @@ export const ensureRelevanceScores = async (
     text: string;
     timeoutMs?: number;
   }
-): Promise<{
-  outcome: "ok" | "skipped" | "unavailable" | "rate_limited";
-  scores: RelevanceScore[] | null;
-}> => {
+) {
+  const answer = (value: ScoresAnswer) => value;
   const { env } = ctx;
   const list = candidates.slice(0, RELEVANCE_CANDIDATE_LIMIT);
   if (!(text && list.length)) {
-    return { outcome: "skipped", scores: null };
+    return answer({ outcome: "skipped", scores: null });
   }
   if (!isCoreConfigured(env)) {
-    return { outcome: "unavailable", scores: null };
+    return answer({ outcome: "unavailable", scores: null });
   }
   if (readSetting(env, settings.aiPaused)) {
-    return { outcome: "skipped", scores: null };
+    return answer({ outcome: "skipped", scores: null });
   }
   const userId = ctx.teakUserId ?? "";
-  const cached = await readRelevanceScores(ctx, text);
+  const cached = yield* Effect.promise(() => readRelevanceScores(ctx, text));
   const current = currentRelevanceScores(cached, list);
   const missing = list.filter((card) => !current.has(card._id));
   if (missing.length === 0) {
-    return { outcome: "ok", scores: cached };
+    return answer({ outcome: "ok", scores: cached });
   }
-  if (cache && !spentToken && !(await cache.spend())) {
-    log.warn("[search/relevance] rate_limited", { userId });
-    return { outcome: "rate_limited", scores: cached };
+  if (cache && !spentToken && !(yield* Effect.promise(() => cache.spend()))) {
+    yield* Effect.logWarning("[search/relevance] rate_limited", { userId });
+    return answer({ outcome: "rate_limited", scores: cached });
   }
-  let scored: { id: string; score: number }[] | null = null;
-  try {
-    const data = await callCore(
-      env,
-      "score-relevance",
-      (core) =>
-        core.scoreRelevance({
-          aiUsage: { userId },
-          query: text,
-          cards: missing.map((card) => ({
-            id: card._id,
-            text: buildRelevanceCardText(card),
-          })),
+  const scored = yield* callCore(
+    env,
+    "score-relevance",
+    (core) =>
+      core.scoreRelevance({
+        aiUsage: { userId },
+        query: text,
+        cards: missing.map((card) => ({
+          id: card._id,
+          text: buildRelevanceCardText(card),
+        })),
+      }),
+    timeoutMs
+  ).pipe(
+    Effect.map(
+      (data) =>
+        readRelevanceResult(
+          data,
+          missing.map((card) => card._id)
+        )?.scores ?? null
+    ),
+    Effect.catch((failed) =>
+      Effect.as(
+        Effect.logWarning("[search/relevance] unavailable", {
+          error: failed.message.slice(0, 200),
         }),
-      timeoutMs
-    );
-    scored =
-      readRelevanceResult(
-        data,
-        missing.map((card) => card._id)
-      )?.scores ?? null;
-  } catch (error) {
-    log.warn("[search/relevance] unavailable", {
-      error: error instanceof Error ? error.message.slice(0, 200) : "unknown",
-    });
-  }
+        null
+      )
+    )
+  );
   if (!scored) {
-    return { outcome: "unavailable", scores: cached };
+    return answer({ outcome: "unavailable", scores: cached });
   }
   const updatedAt = new Map(missing.map((card) => [card._id, card.updatedAt]));
   const fresh = scored.map(({ id, score }) => ({
@@ -311,18 +361,23 @@ export const ensureRelevanceScores = async (
     score,
     cardUpdatedAt: updatedAt.get(id as CardDoc["_id"]) ?? 0,
   }));
-  if (
-    cache &&
-    !(await cache.storeScores(await relevanceSearchKey(text), fresh))
-  ) {
-    return { outcome: "unavailable", scores: cached };
+  if (cache) {
+    const searchKey = yield* Effect.promise(() => relevanceSearchKey(text));
+    if (!(yield* Effect.promise(() => cache.storeScores(searchKey, fresh)))) {
+      return answer({ outcome: "unavailable", scores: cached });
+    }
   }
   const freshIds = new Set<string>(fresh.map((entry) => entry.cardId));
-  return {
+  return answer({
     outcome: "ok",
     scores: [
       ...fresh,
       ...(cached ?? []).filter((entry) => !freshIds.has(entry.cardId)),
     ],
-  };
-};
+  });
+});
+
+/** `relevanceScores` as a Promise. */
+export const ensureRelevanceScores = (
+  ...args: Parameters<typeof relevanceScores>
+): Promise<ScoresAnswer> => Effect.runPromise(relevanceScores(...args));

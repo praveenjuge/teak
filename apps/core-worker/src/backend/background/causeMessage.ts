@@ -30,3 +30,13 @@ export const runRejectingAsThrown = <A, E>(
     }
     throw thrownBy(exit.cause);
   });
+
+/**
+ * Promise code not on Effect yet, failing with what it threw or rejected
+ * with (`Effect.promise` would make that a defect).
+ */
+export const promised = <A>(run: () => PromiseLike<A>) =>
+  Effect.tryPromise({
+    try: () => Promise.resolve().then(run),
+    catch: (error): unknown => error,
+  });

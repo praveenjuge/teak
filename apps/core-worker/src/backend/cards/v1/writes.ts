@@ -19,6 +19,7 @@ import { Effect } from "effect";
 import { onGlobal } from "../../../services/globalDatabase";
 import { reprocessCardForUser } from "../../../workflows/cardProcessing/vault/reprocess";
 import { type ApiCardSource, changeSourceFor } from "../../auth/v1Caller";
+import { promised } from "../../background/causeMessage";
 import { accountStorageObjects } from "../../global/schema";
 import { isDocumentId } from "../../reads/appApi";
 import { appBaseUrl } from "../../reads/appUrl";
@@ -96,10 +97,6 @@ const recordsChangeEvents = (call: V1WriteCall) => call.cardSource !== "web";
 const write = <T>(call: V1WriteCall, work: (ctx: WriteContext) => T) =>
   vaultWrite(call.stores, call.prepare, work);
 
-/** Code not on Effect yet, failing with what it threw. */
-const legacy = <A>(run: () => PromiseLike<A>) =>
-  Effect.tryPromise({ try: run, catch: (error): unknown => error });
-
 /**
  * `loadCard`: the caller's card for `{cardId}`, or the API's 404. Most
  * operations see only cards outside Trash.
@@ -131,7 +128,7 @@ const serializedCard = Effect.fn("v1.serializedCard")(function* (
   }
   return serializeCard(
     call.read.env,
-    yield* legacy(() => finishCardDetail(call.read, card)),
+    yield* promised(() => finishCardDetail(call.read, card)),
     call.url,
     loadCardLinks(call.read, card)
   );
@@ -216,7 +213,7 @@ const createCard: V1Write = Effect.fn("v1.createCard")(function* (call) {
     const upload = payload;
     return yield* idempotently(call.prepare.global, idempotency, (committed) =>
       Effect.gen(function* () {
-        const cardId = yield* legacy(() =>
+        const cardId = yield* promised(() =>
           createUploadedCardForV1(call, upload)
         );
         committed();
@@ -389,7 +386,7 @@ const reorderPins: V1Write = Effect.fn("v1.reorderPins")(function* (call) {
     items.push(
       serializeListCard(
         call.read.env,
-        yield* legacy(() => finishCardDetail(call.read, card)),
+        yield* promised(() => finishCardDetail(call.read, card)),
         call.url,
         new Set()
       )

@@ -12,6 +12,8 @@ import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { and, asc, desc, eq, gt, gte, isNull, or } from "drizzle-orm";
 import { Effect } from "effect";
+import { promised } from "../../background/causeMessage";
+
 import type { ReadContext } from "../../reads/context";
 import { documentFrom, documentsFrom } from "../../reads/documents";
 import { decodePageCursor, encodePageCursor } from "../../reads/pagination";
@@ -58,7 +60,7 @@ import {
   parseTimestampQuery,
 } from "./cardParams";
 import { MAX_QUERY_SCAN } from "./cardSearch";
-import { ensureRelevanceScores, fetchSemanticRanking } from "./cardSemantic";
+import { relevanceScores, semanticRanking } from "./cardSemantic";
 import {
   loadCardLinks,
   serializeCard,
@@ -181,33 +183,36 @@ const searchCardsPage = (
 };
 
 /** `relevanceForPage`: best-match scores for a `sort=relevance` search. */
-const relevanceForPage = async (
+const relevanceForPage = Effect.fn("v1.relevanceForPage")(function* (
   ctx: ReadContext,
   args: ListArgs,
   text: string
-): Promise<{ scores?: RelevanceScore[] }> => {
+) {
+  const answer = (value: { scores?: RelevanceScore[] }) => value;
   const pinned = relevanceCursorRanked(args.options.cursor);
   if (pinned === false) {
-    return {};
+    return answer({});
   }
   const candidates = searchCardsPage(ctx, args, {
     limit: RELEVANCE_CANDIDATE_LIMIT,
     relevance: {},
   });
-  const { outcome, scores } = await ensureRelevanceScores(ctx, {
+  const { outcome, scores } = yield* relevanceScores(ctx, {
     candidates: applyQuoteFormattingToList(candidates.items),
     text,
   });
   if (pinned === true) {
     if (!scores?.length) {
-      throw invalidInput(
-        "Best match scores for this search have expired; start the search again"
+      return yield* Effect.fail(
+        invalidInput(
+          "Best match scores for this search have expired; start the search again"
+        )
       );
     }
-    return { scores };
+    return answer({ scores });
   }
-  return outcome === "ok" ? { scores: scores ?? [] } : {};
-};
+  return answer(outcome === "ok" ? { scores: scores ?? [] } : {});
+});
 
 /** The plain listing: rows scanned in saved-date order, up to 400 a request. */
 const scannedPage = (ctx: ReadContext, args: ListArgs): CardsPage => {
@@ -464,12 +469,17 @@ const resolveFolder = (
   return { options: parseCardsQueryOptions(params) };
 };
 
-const listCards = async (ctx: ReadContext, call: V1Call) => {
+const listCards = Effect.fn("v1.listCards")(function* (
+  ctx: ReadContext,
+  call: V1Call
+) {
   const parsed = parseCardsQueryOptions(call.query);
   const include = parseIncludeSet(call.query.get("include"));
   if (include === null) {
-    throw invalidInput(
-      "Query parameter `include` must contain only: content, metadata, processing"
+    return yield* Effect.fail(
+      invalidInput(
+        "Query parameter `include` must contain only: content, metadata, processing"
+      )
     );
   }
   const resolved = resolveFolder(ctx, call, parsed);
@@ -483,20 +493,24 @@ const listCards = async (ctx: ReadContext, call: V1Call) => {
   const { similarity } = options;
   const semantic =
     similarity || (options.searchQuery && options.mode !== "keyword")
-      ? await fetchSemanticRanking(ctx, options.semantic)
+      ? yield* semanticRanking(ctx, options.semantic)
       : null;
   if (similarity && semantic?.outcome === "rate_limited") {
-    throw new V1Error(
-      429,
-      "RATE_LIMITED",
-      "Too many searches. Try again in a minute."
+    return yield* Effect.fail(
+      new V1Error(
+        429,
+        "RATE_LIMITED",
+        "Too many searches. Try again in a minute."
+      )
     );
   }
   if (similarity && semantic?.outcome === "unavailable") {
-    throw new V1Error(
-      503,
-      "SERVICE_UNAVAILABLE",
-      "Similar search is unavailable right now. Try again later."
+    return yield* Effect.fail(
+      new V1Error(
+        503,
+        "SERVICE_UNAVAILABLE",
+        "Similar search is unavailable right now. Try again later."
+      )
     );
   }
   if (similarity && !semantic?.ranking) {
@@ -530,7 +544,7 @@ const listCards = async (ctx: ReadContext, call: V1Call) => {
   } else if (searches) {
     const relevance =
       options.searchQuery && bestMatchText
-        ? await relevanceForPage(ctx, args, bestMatchText)
+        ? yield* relevanceForPage(ctx, args, bestMatchText)
         : undefined;
     relevanceRanked = relevance ? relevance.scores !== undefined : undefined;
     page = searchCardsPage(ctx, args, {
@@ -541,7 +555,7 @@ const listCards = async (ctx: ReadContext, call: V1Call) => {
   } else {
     page = scannedPage(ctx, args);
   }
-  const finished = await finishCards(ctx, page.items);
+  const finished = yield* promised(() => finishCards(ctx, page.items));
   const items = include.has("processing")
     ? withTranscripts(ctx, finished)
     : finished;
@@ -562,7 +576,7 @@ const listCards = async (ctx: ReadContext, call: V1Call) => {
       : {}),
     ...(relevanceRanked === undefined ? {} : { relevanceRanked }),
   });
-};
+});
 
 /** Cards changed since a time, in update order (the backend's own cursor). */
 type ChangesPosition = [number, number, string];
@@ -574,10 +588,15 @@ const isChangesPosition = (value: unknown): value is ChangesPosition =>
   typeof value[1] === "number" &&
   typeof value[2] === "string";
 
-const listCardChanges = async (ctx: ReadContext, call: V1Call) => {
+const listCardChanges = Effect.fn("v1.listCardChanges")(function* (
+  ctx: ReadContext,
+  call: V1Call
+) {
   const since = parseTimestampQuery(call.query.get("since"));
   if (!(typeof since === "number" && Number.isFinite(since))) {
-    throw invalidInput("Query parameter `since` must be a number");
+    return yield* Effect.fail(
+      invalidInput("Query parameter `since` must be a number")
+    );
   }
   const limit = parseLimit(call.query.get("limit"));
   const decoded = decodeChangesCursor(
@@ -586,17 +605,18 @@ const listCardChanges = async (ctx: ReadContext, call: V1Call) => {
   const active: CardDoc[] = [];
   const deletedIds: string[] = [];
   let tombstoneAfter: TombstoneCursor | undefined;
-  const respond = async (pageInfo: {
-    hasMore: boolean;
-    nextCursor: string | null;
-  }) => {
-    const finished = withTranscripts(ctx, await finishCards(ctx, active));
-    return v1Json(200, {
-      deletedIds,
-      items: finished.map((card) => serializeCard(ctx.env, card, call.url)),
-      pageInfo,
-    });
-  };
+  const respond = (pageInfo: { hasMore: boolean; nextCursor: string | null }) =>
+    promised(() => finishCards(ctx, active)).pipe(
+      Effect.map((finished) =>
+        v1Json(200, {
+          deletedIds,
+          items: withTranscripts(ctx, finished).map((card) =>
+            serializeCard(ctx.env, card, call.url)
+          ),
+          pageInfo,
+        })
+      )
+    );
   if (decoded.phase === "cards") {
     const position = decodePageCursor(decoded.cursor, isChangesPosition);
     const rows =
@@ -631,7 +651,7 @@ const listCardChanges = async (ctx: ReadContext, call: V1Call) => {
     const last = rows.at(-1);
     // A full page says there may be more.
     if (rows.length === limit && last) {
-      return await respond({
+      return yield* respond({
         hasMore: true,
         nextCursor: encodeChangesCursor({
           phase: "cards",
@@ -648,7 +668,7 @@ const listCardChanges = async (ctx: ReadContext, call: V1Call) => {
   }
   const remaining = limit - active.length - deletedIds.length;
   if (remaining <= 0) {
-    return await respond({
+    return yield* respond({
       hasMore: true,
       nextCursor: encodeChangesCursor({ phase: "tombstones" }),
     });
@@ -683,7 +703,7 @@ const listCardChanges = async (ctx: ReadContext, call: V1Call) => {
   const taken = tombstones.slice(0, remaining);
   deletedIds.push(...taken.map((row) => row.cardId));
   const last = taken.at(-1);
-  return await respond(
+  return yield* respond(
     tombstones.length > remaining && last
       ? {
           hasMore: true,
@@ -697,7 +717,7 @@ const listCardChanges = async (ctx: ReadContext, call: V1Call) => {
         }
       : { hasMore: false, nextCursor: null }
   );
-};
+});
 
 /** Rows after a changes position, in (updatedAt, creation time, ID) order. */
 const changesAfter = ([updatedAt, creationTime, id]: ChangesPosition) =>
@@ -729,11 +749,14 @@ const findDuplicateCard = (ctx: ReadContext, call: V1Call) => {
   return v1Json(200, { cardId: row?.id ?? null });
 };
 
-const getCard = async (ctx: ReadContext, call: V1Call) => {
+const getCard = Effect.fn("v1.getCard")(function* (
+  ctx: ReadContext,
+  call: V1Call
+) {
   const includeTrashed = call.query.get("includeTrashed");
   if (includeTrashed !== null && !["true", "false"].includes(includeTrashed)) {
-    throw invalidInput(
-      "Query parameter `includeTrashed` must be `true` or `false`"
+    return yield* Effect.fail(
+      invalidInput("Query parameter `includeTrashed` must be `true` or `false`")
     );
   }
   const card = loadCard(ctx, call, {
@@ -743,12 +766,12 @@ const getCard = async (ctx: ReadContext, call: V1Call) => {
     200,
     serializeCard(
       ctx.env,
-      await finishCardDetail(ctx, card),
+      yield* promised(() => finishCardDetail(ctx, card)),
       call.url,
       loadCardLinks(ctx, card)
     )
   );
-};
+});
 
 const getCardContent = Effect.fn("v1.getCardContent")(function* (
   ctx: ReadContext,
