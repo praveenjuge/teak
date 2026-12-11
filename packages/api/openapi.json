@@ -8360,11 +8360,10 @@
             "in": "query",
             "name": "limit",
             "required": false,
-            "description": "Page size, 1 to 100",
+            "description": "Page size. A whole number above 100 returns 100.",
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 100
+              "minimum": 1
             }
           }
         ],
@@ -8604,11 +8603,10 @@
             "in": "query",
             "name": "limit",
             "required": false,
-            "description": "Page size, 1 to 100",
+            "description": "Page size. A whole number above 100 returns 100.",
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 100
+              "minimum": 1
             }
           }
         ],
@@ -9267,10 +9265,9 @@
             "in": "query",
             "name": "limit",
             "required": false,
-            "description": "How many sites",
+            "description": "How many sites, default 8; rounded down and kept from 1 to 20",
             "schema": {
-              "type": "integer",
-              "minimum": 1
+              "type": "number"
             }
           }
         ],
@@ -9622,7 +9619,7 @@
             "in": "query",
             "name": "cursor",
             "required": false,
-            "description": "The `nextCursor` of the page before",
+            "description": "pageInfo.nextCursor from the previous page",
             "schema": {
               "type": "string"
             }
@@ -9631,7 +9628,7 @@
             "in": "query",
             "name": "limit",
             "required": false,
-            "description": "Cards per page",
+            "description": "Cards per page. A whole number above 100 returns 100.",
             "schema": {
               "type": "integer",
               "minimum": 1

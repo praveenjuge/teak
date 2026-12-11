@@ -104,27 +104,41 @@ const takes = (schema: Schema.Top, value: string) =>
     )(value)
   );
 
+/**
+ * The query parameters as the operation's schema decodes them, read as the
+ * vault reads them, or the refusal the API answers with.
+ */
+export const decodeV1Query = (
+  id: PublicApiOperationId,
+  params: URLSearchParams
+): { value: Record<string, unknown> } | { refusal: V1Refusal } => {
+  const decode = queryDecoderOf(id);
+  if (!decode) {
+    return { value: {} };
+  }
+  const decoded = decode(queryRecord(id, params));
+  if (Exit.isSuccess(decoded)) {
+    return { value: decoded.value as Record<string, unknown> };
+  }
+  const failure = Exit.findErrorOption(decoded);
+  return {
+    refusal: {
+      code: "INVALID_INPUT",
+      error:
+        failure._tag === "Some"
+          ? explainQueryIssue(id, failure.value.issue)
+          : "Invalid input",
+    },
+  };
+};
+
 /** The query parameters, refused or not. */
 export const checkV1Query = (
   id: PublicApiOperationId,
   url: URL
 ): V1Refusal | null => {
-  const decode = queryDecoderOf(id);
-  if (!decode) {
-    return null;
-  }
-  const decoded = decode(queryRecord(id, url.searchParams));
-  if (Exit.isSuccess(decoded)) {
-    return null;
-  }
-  const failure = Exit.findErrorOption(decoded);
-  return {
-    code: "INVALID_INPUT",
-    error:
-      failure._tag === "Some"
-        ? explainQueryIssue(id, failure.value.issue)
-        : "Invalid input",
-  };
+  const decoded = decodeV1Query(id, url.searchParams);
+  return "refusal" in decoded ? decoded.refusal : null;
 };
 
 /**

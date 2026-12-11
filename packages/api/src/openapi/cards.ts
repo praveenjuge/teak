@@ -9,9 +9,8 @@ import {
 } from "@teak/shared/publicApiContract";
 import { PUBLIC_API_MAX_LIMIT } from "@teak/shared/publicApiLimits";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
-import { Schema, SchemaTransformation } from "effect";
+import { Schema } from "effect";
 import { THUMBNAIL_TYPES_DESCRIPTION } from "../bodies";
-import type { QueryReading } from "../requestCheck";
 import { documented, Url } from "../schema";
 import {
   BulkCardsRequest,
@@ -31,40 +30,11 @@ import {
   UpdateCardRequest,
 } from "../schemas/cards";
 import type { ApiOperations } from "./build";
+import { pageLimit, refused, TEXT } from "./query";
 
 const LIMIT_DESCRIPTION = `Page size, default 50. A whole number above ${PUBLIC_API_MAX_LIMIT} returns ${PUBLIC_API_MAX_LIMIT}; anything that isn't a whole number from 1 up is \`400 INVALID_INPUT\`.`;
 
-/** A query parameter's one refusal, whatever is wrong with it. */
-const refused = (name: string, problem: string) =>
-  `Query parameter \`${name}\` ${problem}`;
-
-/**
- * Text the vault trims, and leaves out when blank (`parseOptionalString`).
- */
-const TEXT: QueryReading = { blank: "absent", trim: true };
-
-/** `limit`: a whole number from 1; one above the most is the most. */
-const limit = () =>
-  Schema.optionalKey(
-    Schema.Finite.check(Schema.isInt())
-      .check(Schema.isGreaterThanOrEqualTo(1))
-      .annotate({ description: LIMIT_DESCRIPTION })
-      .pipe(
-        Schema.decodeTo(
-          Schema.Finite,
-          SchemaTransformation.transform({
-            decode: (size) => Math.min(size, PUBLIC_API_MAX_LIMIT),
-            encode: (size) => size,
-          })
-        )
-      )
-      .annotate({
-        message: refused(
-          "limit",
-          `must be a whole number from 1 to ${PUBLIC_API_MAX_LIMIT}`
-        ),
-      })
-  );
+const limit = () => pageLimit(LIMIT_DESCRIPTION);
 
 const flag = (name: string, description?: string) =>
   Schema.optionalKey(

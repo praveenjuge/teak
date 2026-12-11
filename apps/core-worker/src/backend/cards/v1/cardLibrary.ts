@@ -1,10 +1,10 @@
-import { LibrarySearch } from "@teak/api/schemas/cardHelpers";
+import type { LibrarySearch } from "@teak/api/schemas/cardHelpers";
 import {
   CARD_LIST_INCLUDES,
   type CardListInclude,
 } from "@teak/shared/publicApiContract";
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
-import { decodeInput, pageArgs, parseInput } from "../../reads/v1/appBacked";
+import { contractQuery, parseInput } from "../../reads/v1/appBacked";
 import type { V1Reads } from "../../reads/v1/envelope";
 import { v1Json } from "../../reads/v1/envelope";
 import {
@@ -59,62 +59,20 @@ export const libraryAppArgs = (
   ...(search.excludePinned ? { excludePinned: true } : {}),
 });
 
-const FLAGS: Record<string, boolean> = { true: true, false: false };
-
-/** `true` or `false`; anything else is left for the schema to refuse. */
-const flag = (query: URLSearchParams, name: string) => {
-  const value = query.get(name);
-  return value === null ? undefined : (FLAGS[value] ?? value);
-};
-
-const number = (query: URLSearchParams, name: string) => {
-  const value = query.get(name);
-  return value === null || value === "" ? undefined : Number(value);
-};
-
-const list = (query: URLSearchParams, name: string) => {
-  const values = query.getAll(name);
-  return values.length > 0 ? values : undefined;
-};
-
-const text = (query: URLSearchParams, name: string) =>
-  query.get(name) ?? undefined;
-
-/** The query string as a `LibrarySearch`, left for its schema to check. */
-const searchFromQuery = (query: URLSearchParams) => {
-  const fields: Record<string, unknown> = {
-    q: text(query, "q"),
-    type: list(query, "type"),
-    favorited: flag(query, "favorited"),
-    trashed: flag(query, "trashed"),
-    archived: text(query, "archived"),
-    style: list(query, "style"),
-    hue: list(query, "hue"),
-    hex: list(query, "hex"),
-    savedFrom: number(query, "savedFrom"),
-    savedTo: number(query, "savedTo"),
-    sort: text(query, "sort"),
-    shuffleSeed: number(query, "shuffleSeed"),
-    folder: text(query, "folder"),
-    folderQuery: text(query, "folderQuery"),
-    tag: text(query, "tag"),
-    mode: text(query, "mode"),
-    excludePinned: flag(query, "excludePinned"),
-  };
-  return Object.fromEntries(
-    Object.entries(fields).filter(([, value]) => value !== undefined)
-  );
-};
-
 export const CARD_LIBRARY_V1_READS: V1Reads = {
   listLibraryCards: async (ctx, call) => {
-    const search = decodeInput(LibrarySearch, searchFromQuery(call.query));
+    const { cachedRelevance, cursor, limit, ...search } = contractQuery(
+      "listLibraryCards",
+      call.query
+    ) as LibrarySearchInput & {
+      cachedRelevance?: boolean;
+      cursor?: string;
+      limit?: number;
+    };
     const args = parseInput(searchCardsPaginatedArgs, {
       ...libraryAppArgs(search),
-      ...pageArgs(call.query),
-      ...(flag(call.query, "cachedRelevance") === true
-        ? { useRelevanceScores: true }
-        : {}),
+      paginationOpts: { cursor: cursor ?? null, numItems: limit ?? 50 },
+      ...(cachedRelevance ? { useRelevanceScores: true } : {}),
     });
     const page = await searchCardsPaginatedHandler(
       ctx,

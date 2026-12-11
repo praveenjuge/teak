@@ -1,3 +1,4 @@
+import { PUBLIC_API_MAX_LIMIT } from "@teak/shared/publicApiLimits";
 import { Schema } from "effect";
 import {
   ApiKeyList,
@@ -18,18 +19,12 @@ import {
   UpdateMeRequest,
 } from "../schemas/account";
 import type { ApiOperations } from "./build";
+import { pageCursor, pageLimit } from "./query";
 
 const page = Schema.Struct({
-  cursor: Schema.optionalKey(
-    Schema.String.annotate({
-      description: "pageInfo.nextCursor from the previous page",
-    })
-  ),
-  limit: Schema.optionalKey(
-    Schema.Finite.check(Schema.isInt())
-      .check(Schema.isGreaterThanOrEqualTo(1))
-      .check(Schema.isLessThanOrEqualTo(100))
-      .annotate({ description: "Page size, 1 to 100" })
+  cursor: pageCursor,
+  limit: pageLimit(
+    `Page size. A whole number above ${PUBLIC_API_MAX_LIMIT} returns ${PUBLIC_API_MAX_LIMIT}.`
   ),
 });
 

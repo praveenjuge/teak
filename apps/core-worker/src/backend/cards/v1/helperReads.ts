@@ -1,4 +1,4 @@
-import { appBackedRead } from "../../reads/v1/appBacked";
+import { appBackedRead, contractQuery } from "../../reads/v1/appBacked";
 import { type V1Reads, v1Json } from "../../reads/v1/envelope";
 
 // The `/v1` reads behind Teak's app screens (`@teak/api/schemas/cardHelpers`
@@ -24,20 +24,18 @@ export const CARD_HELPER_V1_READS: V1Reads = {
   getTrashCount: appBackedRead("cards:trashCount"),
 
   listTopSites: appBackedRead("cards:listTopSites", {
-    input: (call) => {
-      const limit = call.query.get("limit");
-      return limit === null ? {} : { limit: Number(limit) };
-    },
+    input: (call) => contractQuery("listTopSites", call.query),
     output: (items) => v1Json(200, { items }),
   }),
 
   getHiddenCards: appBackedRead("cards:viewHasHiddenCards", {
-    input: (call) => ({
-      ...(call.query.has("view") ? { view: call.query.get("view") } : {}),
-      ...(call.query.has("folder")
-        ? { folderId: call.query.get("folder") }
-        : {}),
-    }),
+    input: (call) => {
+      const { view, folder } = contractQuery("getHiddenCards", call.query);
+      return {
+        ...(view === undefined ? {} : { view }),
+        ...(folder === undefined ? {} : { folderId: folder }),
+      };
+    },
     output: (hidden) => v1Json(200, { hidden }),
   }),
 

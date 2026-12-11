@@ -1,4 +1,11 @@
+import {
+  PUBLIC_API_CARD_TYPES,
+  SEARCH_MODES,
+} from "@teak/shared/publicApiContract";
+import { PUBLIC_API_MAX_LIMIT } from "@teak/shared/publicApiLimits";
+import { CARD_LIST_SORTS } from "@teak/shared/search/sort";
 import { Schema } from "effect";
+import type { QueryReading } from "../requestCheck";
 import {
   CardBacklinks,
   CardLinkSuggestions,
@@ -23,6 +30,97 @@ import {
 } from "../schemas/cardHelpers";
 import { CardsPageResponse } from "../schemas/cards";
 import type { ApiOperations } from "./build";
+import { pageCursor, pageLimit, refused } from "./query";
+
+const HIDDEN_CARD_VIEWS = ["all", "favorites", "archive", "trash"] as const;
+const TOP_SITES_DEFAULT_LIMIT = 8;
+const TOP_SITES_MAX_LIMIT = 20;
+
+/** A `LibrarySearch` field as a query parameter, with its one refusal. */
+const libraryParam = <S extends Schema.Top>(
+  field: Schema.optionalKey<S>,
+  name: string,
+  problem: string,
+  reading?: QueryReading
+) =>
+  Schema.optionalKey(
+    field.schema.annotate({
+      message: refused(name, problem),
+      ...(reading ? { queryReading: reading } : {}),
+    })
+  );
+
+const MUST_BE_FLAG = "must be `true` or `false`";
+const MUST_BE_NUMBER = "must be a number";
+const BLANK_IS_ABSENT: QueryReading = { blank: "absent" };
+
+/**
+ * The library grid's query: its search, as the vault reads the query
+ * string (a blank number is no number), plus the page.
+ */
+const LIBRARY_QUERY = Schema.Struct({
+  ...LibrarySearch.fields,
+  type: libraryParam(
+    LibrarySearch.fields.type,
+    "type",
+    `must be one of: ${PUBLIC_API_CARD_TYPES.join(", ")}`
+  ),
+  favorited: libraryParam(
+    LibrarySearch.fields.favorited,
+    "favorited",
+    MUST_BE_FLAG
+  ),
+  trashed: libraryParam(LibrarySearch.fields.trashed, "trashed", MUST_BE_FLAG),
+  archived: libraryParam(
+    LibrarySearch.fields.archived,
+    "archived",
+    "must be `exclude` or `only`"
+  ),
+  savedFrom: libraryParam(
+    LibrarySearch.fields.savedFrom,
+    "savedFrom",
+    MUST_BE_NUMBER,
+    BLANK_IS_ABSENT
+  ),
+  savedTo: libraryParam(
+    LibrarySearch.fields.savedTo,
+    "savedTo",
+    MUST_BE_NUMBER,
+    BLANK_IS_ABSENT
+  ),
+  sort: libraryParam(
+    LibrarySearch.fields.sort,
+    "sort",
+    `must be one of: ${CARD_LIST_SORTS.join(", ")}`
+  ),
+  shuffleSeed: libraryParam(
+    LibrarySearch.fields.shuffleSeed,
+    "shuffleSeed",
+    "must be a whole number",
+    BLANK_IS_ABSENT
+  ),
+  mode: libraryParam(
+    LibrarySearch.fields.mode,
+    "mode",
+    `must be one of: ${SEARCH_MODES.join(", ")}`
+  ),
+  excludePinned: libraryParam(
+    LibrarySearch.fields.excludePinned,
+    "excludePinned",
+    MUST_BE_FLAG
+  ),
+  cachedRelevance: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description:
+        "With `sort=relevance`: order the best matches by the scores `requestLibraryRelevance` saved",
+      message: refused("cachedRelevance", MUST_BE_FLAG),
+    })
+  ),
+  cursor: pageCursor,
+  limit: pageLimit(
+    `Cards per page. A whole number above ${PUBLIC_API_MAX_LIMIT} returns ${PUBLIC_API_MAX_LIMIT}.`
+  ),
+});
 
 const notFound = { 404: "NOT_FOUND: no such card" };
 
@@ -61,9 +159,10 @@ export const cardHelperOperations = {
     security: "session",
     query: Schema.Struct({
       limit: Schema.optionalKey(
-        Schema.Finite.check(Schema.isInt())
-          .check(Schema.isGreaterThanOrEqualTo(1))
-          .annotate({ description: "How many sites" })
+        Schema.Finite.annotate({
+          description: `How many sites, default ${TOP_SITES_DEFAULT_LIMIT}; rounded down and kept from 1 to ${TOP_SITES_MAX_LIMIT}`,
+          message: refused("limit", "must be a number"),
+        })
       ),
     }),
     response: TopSites,
@@ -73,8 +172,12 @@ export const cardHelperOperations = {
     security: "session",
     query: Schema.Struct({
       view: Schema.optionalKey(
-        Schema.Literals(["all", "favorites", "archive", "trash"]).annotate({
+        Schema.Literals(HIDDEN_CARD_VIEWS).annotate({
           description: "all, favorites, archive or trash",
+          message: refused(
+            "view",
+            `must be one of: ${HIDDEN_CARD_VIEWS.join(", ")}`
+          ),
         })
       ),
       folder: Schema.optionalKey(
@@ -88,27 +191,7 @@ export const cardHelperOperations = {
     description:
       "The search Teak's apps run for the library grid, with each card as `listCards` lists it with every `include`, and images sized for the grid. Words match at once; matches by meaning and Best match order join once `requestLibraryMeaning` or `requestLibraryRelevance` answer `ok`. `cursor` only works with the search that issued it.",
     security: "session",
-    query: Schema.Struct({
-      ...LibrarySearch.fields,
-      ...{
-        cachedRelevance: Schema.optionalKey(
-          Schema.Boolean.annotate({
-            description:
-              "With `sort=relevance`: order the best matches by the scores `requestLibraryRelevance` saved",
-          })
-        ),
-        cursor: Schema.optionalKey(
-          Schema.String.annotate({
-            description: "The `nextCursor` of the page before",
-          })
-        ),
-        limit: Schema.optionalKey(
-          Schema.Finite.check(Schema.isInt())
-            .check(Schema.isGreaterThanOrEqualTo(1))
-            .annotate({ description: "Cards per page" })
-        ),
-      },
-    }),
+    query: LIBRARY_QUERY,
     response: CardsPageResponse,
     errors: { 400: "INVALID_INPUT: a parameter or cursor is not valid" },
   },

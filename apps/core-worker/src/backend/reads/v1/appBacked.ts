@@ -1,5 +1,7 @@
 import { decodeRequest } from "@teak/api/issues";
+import { decodeV1Query } from "@teak/api/requestCheck";
 import type { AppApiFunctionName } from "@teak/shared/appApiContract";
+import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import type { Schema } from "effect";
 import type { z } from "zod";
 import type { ReadContext } from "../context";
@@ -108,14 +110,33 @@ export const appBackedRead =
     return output(publicShape(await read.run(ctx, args)), call);
   };
 
-/** `?cursor=` and `?limit=` as the app's pagination options. */
-export const pageArgs = (query: URLSearchParams, defaultLimit = 50) => {
-  const limit = Number(query.get("limit") ?? defaultLimit);
+/**
+ * The query as the operation's `@teak/api` schema decodes it, or the API's
+ * 400: the same decoding, and the same refusal, as the `/v1` contract's.
+ */
+export const contractQuery = (
+  id: PublicApiOperationId,
+  query: URLSearchParams
+): Record<string, unknown> => {
+  const decoded = decodeV1Query(id, query);
+  if ("refusal" in decoded) {
+    throw new V1Error(400, decoded.refusal.code, decoded.refusal.error);
+  }
+  return decoded.value;
+};
+
+/** `?cursor=` and `?limit=`, decoded, as the app's pagination options. */
+export const pageArgs = (
+  id: PublicApiOperationId,
+  query: URLSearchParams,
+  defaultLimit = 50
+) => {
+  const { cursor, limit } = contractQuery(id, query) as {
+    cursor?: string;
+    limit?: number;
+  };
   return {
-    paginationOpts: {
-      cursor: query.get("cursor") || null,
-      numItems: Number.isInteger(limit) ? limit : Number.NaN,
-    },
+    paginationOpts: { cursor: cursor ?? null, numItems: limit ?? defaultLimit },
   };
 };
 

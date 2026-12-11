@@ -13,7 +13,7 @@ import {
   pageArgs,
 } from "../reads/v1/appBacked";
 import { v1Json } from "../reads/v1/envelope";
-import { appBackedWrite, bodyObject, noContent } from "../writes/v1/appBacked";
+import { appBackedWrite, noContent } from "../writes/v1/appBacked";
 
 // The account's `/v1` writes, each run by its app function's handler
 // (src/backend/writes/v1/appBacked.ts). Every one is `access: "session"`: a Teak
@@ -48,7 +48,7 @@ export const ACCOUNT_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> =
       output: noContent,
     }),
     listSessions: appBackedWrite("securitySessions:listAuthkitSessions", {
-      input: (call) => pageArgs(call.query, 10),
+      input: (call) => pageArgs("listSessions", call.query, 10),
       output: pageAnswer,
     }),
     revokeOtherSessions: appBackedWrite(
@@ -66,7 +66,7 @@ export const ACCOUNT_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> =
       }
     ),
     createCheckout: appBackedWrite("billing:createCheckoutLink", {
-      input: (call) => decodeInput(CheckoutRequest, bodyObject(call)),
+      input: (call) => decodeInput(CheckoutRequest, call.body),
       output: (url) => v1Json(200, { url }),
     }),
     createBillingPortal: appBackedWrite("billing:createCustomerPortal", {

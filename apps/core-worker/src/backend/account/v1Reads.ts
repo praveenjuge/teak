@@ -80,7 +80,7 @@ export const ACCOUNT_V1_READS: V1Reads = {
   }),
 
   listConnections: appBackedRead("workosConsents:listConnections", {
-    input: (call) => pageArgs(call.query),
+    input: (call) => pageArgs("listConnections", call.query),
     output: pageAnswer,
   }),
 
