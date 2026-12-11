@@ -116,20 +116,6 @@ test("publicApiEndpointLabel writes path parameters the way GET /v1 lists them",
   );
 });
 
-test("listCards documents exactly the card list parameters", async () => {
-  const { buildPublicApiOpenApi } = await import(
-    "../publicApiOpenApi/document"
-  );
-  const openApiSpec = buildPublicApiOpenApi();
-  const listCards = openApiSpec.paths["/v1/cards"]?.get as
-    | { parameters: { name: string }[] }
-    | undefined;
-  const parameters = (listCards?.parameters ?? []).map(
-    (parameter) => parameter.name
-  );
-  expect([...parameters].sort()).toEqual(Object.keys(CARD_LIST_PARAMS).sort());
-});
-
 test("the search help names every qualifier and is: value the parser reads", () => {
   const missing = [
     ...SEARCH_QUALIFIER_KEYS.map((key) => `${key}:`),

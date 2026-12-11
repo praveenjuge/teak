@@ -1,10 +1,10 @@
+import type { V1Schema } from "@teak/api/operations";
 import {
   type HighlightSpan,
   spansOverlap,
   unionSpans,
 } from "@teak/shared/highlights/anchor";
 import { cleanHighlightNote } from "@teak/shared/highlights/constants";
-import type { V1Schema } from "@teak/shared/publicApiOperations";
 import { appErrorData } from "@/lib/serverErrors";
 
 export type CardHighlight = V1Schema<"Highlight">;

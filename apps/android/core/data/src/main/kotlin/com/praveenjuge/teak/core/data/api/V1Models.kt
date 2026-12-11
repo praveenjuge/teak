@@ -26,7 +26,7 @@ import com.praveenjuge.teak.core.model.TagSummary
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
-// The `/v1` answers the app reads, as `packages/shared/publicApiOpenApi` describes them, and how each becomes one of
+// The `/v1` answers the app reads, as `packages/api/openapi.json` describes them, and how each becomes one of
 // the app's models. A list's card carries the fields `include=metadata,processing` adds; the rest stay null.
 
 @Serializable

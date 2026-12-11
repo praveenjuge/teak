@@ -20,7 +20,7 @@ import { intersect, looseStruct, strictStruct, Url } from "../schema";
 
 // Cards as the public API answers them, and the card bodies the Core Worker
 // still parses by hand (`createCard`, `updateCard`, `bulkCards`). The OpenAPI
-// document is written from these (`publicApiOpenApi`).
+// document is written from these (`../openapi`).
 
 const text = () => Schema.NullOr(Schema.String);
 const count = () => Schema.NullOr(Schema.Finite);

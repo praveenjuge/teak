@@ -1,4 +1,4 @@
-import type { V1QueryParams } from "@teak/shared/publicApiOperations";
+import type { V1QueryParams } from "@teak/api/operations";
 import type { CardsSearchQueryArgs } from "./cardsSearchState";
 
 /**

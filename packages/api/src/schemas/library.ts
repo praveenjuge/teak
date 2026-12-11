@@ -10,7 +10,7 @@ import { intersect } from "../schema";
 
 // Tags, folders, highlights and exports as the public API answers them, and
 // the highlight bodies the Core Worker parses by hand. The OpenAPI document
-// is written from these (`publicApiOpenApi`).
+// is written from these (`../openapi`).
 
 export const TagOperation = Schema.Struct({
   id: Schema.String,

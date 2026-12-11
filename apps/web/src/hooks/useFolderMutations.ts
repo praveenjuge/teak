@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import type { V1Input } from "@teak/shared/publicApiOperations";
+import type { V1Input } from "@teak/api/operations";
 import { useCallback } from "react";
 import { v1Mutation } from "@/lib/appQueries";
 import { folderQueries } from "@/lib/queries/folders";

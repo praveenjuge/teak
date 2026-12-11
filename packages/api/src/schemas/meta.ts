@@ -2,7 +2,7 @@ import { Schema } from "effect";
 import { documented, Url } from "../schema";
 
 // The API's error body, its health and discovery answers, and the caller's
-// identity. The OpenAPI document is written from these (`publicApiOpenApi`).
+// identity. The OpenAPI document is written from these (`../openapi`).
 
 export const ApiError = Schema.Struct({
   code: Schema.String,

@@ -6,8 +6,8 @@ import { env } from "./env";
 // Every answer `apiFetch` gets from a `/v1` operation is checked against the
 // OpenAPI document the stack serves at `/openapi.json`: a JSON answer must
 // match the schema documented for its status, and a success must be a
-// status the document lists. The document is written from the same Zod
-// declarations as the API's request parsing (`packages/shared/publicApiOpenApi`),
+// status the document lists. The document is written from the same Effect Schema
+// declarations as the API's request parsing (`packages/api`),
 // so the API specs prove the two agree.
 
 interface Answer {

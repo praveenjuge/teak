@@ -1,5 +1,5 @@
+import type { V1Result, V1Schema } from "@teak/api/operations";
 import type { TeakTranslator } from "@teak/i18n";
-import type { V1Result, V1Schema } from "@teak/shared/publicApiOperations";
 import {
   TAG_OPERATION_STALL_MS,
   tagKey,

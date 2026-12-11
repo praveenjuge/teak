@@ -1,4 +1,4 @@
-import type { V1Result } from "@teak/shared/publicApiOperations";
+import type { V1Result } from "@teak/api/operations";
 import {
   getUploadEtag,
   isAbortError,

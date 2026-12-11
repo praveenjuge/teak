@@ -1,6 +1,6 @@
+import type { V1Result } from "@teak/api/operations";
 import type { TeakTranslator } from "@teak/i18n";
 import { FREE_TIER_LIMIT, LINK_PASTE_LIMIT } from "@teak/shared/constants";
-import type { V1Result } from "@teak/shared/publicApiOperations";
 
 export type LinkPasteProgress = V1Result<"getLinkPaste">;
 

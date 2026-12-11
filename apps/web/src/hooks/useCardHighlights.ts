@@ -4,13 +4,13 @@ import {
   useMutation,
   useQuery,
 } from "@tanstack/react-query";
+import type { V1Result } from "@teak/api/operations";
 import { useTranslations } from "@teak/i18n/react";
 import {
   highlightLength,
   MAX_HIGHLIGHT_QUOTE_CHARS,
   MAX_HIGHLIGHTS_PER_CARD,
 } from "@teak/shared/highlights/constants";
-import type { V1Result } from "@teak/shared/publicApiOperations";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { v1Mutation } from "@/lib/appQueries";

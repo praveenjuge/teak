@@ -1,4 +1,5 @@
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
+import type { V1Result } from "@teak/api/operations";
 import type { englishMessages, TeakTranslator } from "@teak/i18n";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { captureEvent, resolveSizeBucket } from "@teak/shared/analytics";
@@ -12,7 +13,6 @@ import {
   importFileMatches,
   importMaxBytes,
 } from "@teak/shared/importSources";
-import type { V1Result } from "@teak/shared/publicApiOperations";
 import { normalizeErrorClass } from "@teak/shared/telemetry";
 import { formatBytes } from "@teak/shared/utils/formatBytes";
 import {

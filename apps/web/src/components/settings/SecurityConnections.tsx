@@ -2,9 +2,9 @@ import {
   type UseInfiniteQueryResult,
   useInfiniteQuery,
 } from "@tanstack/react-query";
+import type { V1Result } from "@teak/api/operations";
 import type { TeakTranslator } from "@teak/i18n";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
-import type { V1Result } from "@teak/shared/publicApiOperations";
 import { useState } from "react";
 import { AppWindow, Laptop, Smartphone, type VadivamIcon } from "vadivam-react";
 import { v1PageItems } from "@/lib/appQueries";

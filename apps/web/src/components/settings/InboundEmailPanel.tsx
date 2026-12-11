@@ -1,5 +1,5 @@
+import type { V1Result } from "@teak/api/operations";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
-import type { V1Result } from "@teak/shared/publicApiOperations";
 import { type ReactNode, useRef, useState } from "react";
 import { Copy, Mail } from "vadivam-react";
 import { useHydratedNow } from "../../hooks/useHydratedNow";

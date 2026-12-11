@@ -4,8 +4,8 @@ import {
   type SkipToken,
   skipToken,
 } from "@tanstack/react-query";
+import type { V1Result } from "@teak/api/operations";
 import { SEARCH_DEFAULT_CARD_LIMIT } from "@teak/shared";
-import type { V1Result } from "@teak/shared/publicApiOperations";
 import {
   inputOf,
   v1ErrorData,

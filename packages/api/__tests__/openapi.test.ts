@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { PUBLIC_API_OPERATION_IDS } from "@teak/shared/publicApiContract";
+import {
+  CARD_LIST_PARAMS,
+  PUBLIC_API_OPERATION_IDS,
+} from "@teak/shared/publicApiContract";
 import { OPENAPI_PATH, openApiJson } from "../scripts/generate-openapi";
 import { buildPublicApiOpenApi } from "../src/openapi/document";
 
@@ -13,6 +16,17 @@ describe("the OpenAPI document", () => {
       )
     );
     expect(ids.sort()).toEqual([...PUBLIC_API_OPERATION_IDS].sort());
+  });
+
+  test("listCards documents exactly the card list parameters", () => {
+    const paths = buildPublicApiOpenApi().paths as Record<
+      string,
+      { get?: { parameters?: { name: string }[] } } | undefined
+    >;
+    const parameters = (paths["/v1/cards"]?.get?.parameters ?? []).map(
+      (parameter) => parameter.name
+    );
+    expect(parameters.sort()).toEqual(Object.keys(CARD_LIST_PARAMS).sort());
   });
 
   test("states no non-JSON numbers and no leftover $defs", () => {

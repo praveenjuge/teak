@@ -1,7 +1,7 @@
 import { type QueryClient, useMutation } from "@tanstack/react-query";
+import type { V1Input, V1Result } from "@teak/api/operations";
 import type { CardType } from "@teak/shared/constants";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
-import type { V1Input, V1Result } from "@teak/shared/publicApiOperations";
 import { useCallback } from "react";
 import { sendV1Write, v1Mutation, v1Write } from "@/lib/appQueries";
 import type { ClientCard } from "@/lib/cardTypes";

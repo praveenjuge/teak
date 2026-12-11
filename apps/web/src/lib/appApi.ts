@@ -1,3 +1,4 @@
+import type { V1Input, V1Result } from "@teak/api/operations";
 import { AppError } from "@teak/shared/appError";
 import {
   type PublicApiOperationId,
@@ -5,14 +6,13 @@ import {
   publicApiPath,
 } from "@teak/shared/publicApiContract";
 import { TEAK_CLIENT_HEADER } from "@teak/shared/publicApiHeaders";
-import type { V1Input, V1Result } from "@teak/shared/publicApiOperations";
 import type { Value } from "@teak/shared/wireValue";
 import { appApiBase } from "./public-env";
 
 /**
  * The web app's one way to the backend: a public API (`/v1`) operation by
  * its ID (`packages/shared/publicApiContract.ts`), typed from the OpenAPI
- * document (`packages/shared/publicApiOperations.ts`) and signed in with the
+ * document (`packages/api/src/operations.ts`) and signed in with the
  * AuthKit session. It answers with the operation's result, or fails: a
  * refusal arrives as an `AppError` with its code, anything else as a plain
  * `Error`.

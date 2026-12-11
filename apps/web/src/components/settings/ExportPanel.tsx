@@ -1,5 +1,5 @@
+import type { V1Result } from "@teak/api/operations";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
-import type { V1Result } from "@teak/shared/publicApiOperations";
 import { formatBytes } from "@teak/shared/utils/formatBytes";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Archive, CircleCheck } from "vadivam-react";

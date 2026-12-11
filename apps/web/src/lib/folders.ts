@@ -1,3 +1,4 @@
+import type { V1Schema } from "@teak/api/operations";
 import type { TeakTranslator } from "@teak/i18n";
 import {
   combineSearchQueries,
@@ -16,7 +17,6 @@ import {
   MAX_FOLDER_NAME_LENGTH,
   MAX_FOLDERS_PER_USER,
 } from "@teak/shared/folders";
-import type { V1Schema } from "@teak/shared/publicApiOperations";
 
 export type FoldersTranslator = TeakTranslator<"lib.folders">;
 

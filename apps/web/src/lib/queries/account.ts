@@ -1,5 +1,5 @@
 import { type SkipToken, skipToken } from "@tanstack/react-query";
-import type { V1Result } from "@teak/shared/publicApiOperations";
+import type { V1Result } from "@teak/api/operations";
 import { v1ErrorData, v1Pages, v1Query, v1QueryOrNull } from "../appQueries";
 
 /** How many connected apps a page of Settings shows. */

@@ -1,6 +1,6 @@
+import type { V1Schema } from "@teak/api/operations";
 import type { CardType } from "@teak/shared/constants";
 import { type FileFormat, inferFileFormat } from "@teak/shared/fileFormats";
-import type { V1Schema } from "@teak/shared/publicApiOperations";
 import {
   File,
   FileText,

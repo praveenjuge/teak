@@ -1,6 +1,6 @@
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
+import type { V1Result } from "@teak/api/operations";
 import { useTranslations } from "@teak/i18n/react";
-import type { V1Result } from "@teak/shared/publicApiOperations";
 import {
   useAccessToken,
   useAuth,

@@ -13,7 +13,7 @@ import { transferOperations } from "./transfers";
 
 /**
  * Every `/v1` operation's description, query and answer, as each area
- * declares them. The web app reads its types from these (`publicApiOperations.ts`).
+ * declares them. The web app reads its types from these (`../operations.ts`).
  */
 export const API_OPERATIONS = {
   ...metaOperations,
