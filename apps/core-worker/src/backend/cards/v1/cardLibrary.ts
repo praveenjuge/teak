@@ -23,6 +23,32 @@ import { matchHighlights } from "./highlightMatches";
 type LibrarySearchInput = typeof LibrarySearch.Type;
 
 const ALL_INCLUDES = new Set<CardListInclude>(CARD_LIST_INCLUDES);
+const GRID_EXCERPT_LENGTH = 1200;
+
+const gridPreviewOf = (card: ReturnType<typeof serializeListCard>) => {
+  const {
+    aiTranscript: _transcript,
+    article: _article,
+    detailUrl: _detailUrl,
+    filePreview: _filePreview,
+    linkFacts: _linkFacts,
+    notes: _notes,
+    ...tile
+  } = card;
+  if (!tile.content || tile.content.length <= GRID_EXCERPT_LENGTH) {
+    return tile;
+  }
+  const finalUnit = tile.content.charCodeAt(GRID_EXCERPT_LENGTH - 1);
+  const endsInSurrogate = finalUnit >= 0xd8_00 && finalUnit <= 0xdb_ff;
+  return {
+    ...tile,
+    content: tile.content.slice(
+      0,
+      GRID_EXCERPT_LENGTH - Number(endsInSurrogate)
+    ),
+    contentIsExcerpt: true,
+  };
+};
 
 /** The grid's search in the app search's own arguments. */
 export const libraryAppArgs = (
@@ -59,14 +85,13 @@ export const libraryAppArgs = (
 
 export const CARD_LIBRARY_V1_READS: V1Reads = {
   listLibraryCards: Effect.fn("v1.listLibraryCards")(function* (ctx, call) {
-    const { cachedRelevance, cursor, limit, ...search } = contractQuery(
-      "listLibraryCards",
-      call.query
-    ) as LibrarySearchInput & {
-      cachedRelevance?: boolean;
-      cursor?: string;
-      limit?: number;
-    };
+    const { cachedRelevance, cursor, gridPreview, limit, ...search } =
+      contractQuery("listLibraryCards", call.query) as LibrarySearchInput & {
+        cachedRelevance?: boolean;
+        cursor?: string;
+        gridPreview?: boolean;
+        limit?: number;
+      };
     const args = decodeInput(searchCardsPaginatedArgs, {
       ...libraryAppArgs(search),
       paginationOpts: { cursor: cursor ?? null, numItems: limit ?? 50 },
@@ -74,6 +99,7 @@ export const CARD_LIBRARY_V1_READS: V1Reads = {
     });
     const page = yield* searchPaginated(ctx, args, attachGridFileUrls);
     const parsed = parseSearchQuery(search.q ?? "");
+    const preview = gridPreview && !cursor && !search.q && !search.folderQuery;
     const highlightMatches = matchHighlights(
       ctx,
       page.page as unknown as CardDoc[],
@@ -81,7 +107,13 @@ export const CARD_LIBRARY_V1_READS: V1Reads = {
     );
     return v1Json(200, {
       items: page.page.map((card) => {
-        const listed = serializeListCard(ctx.env, card, call.url, ALL_INCLUDES);
+        const cardList = serializeListCard(
+          ctx.env,
+          card,
+          call.url,
+          ALL_INCLUDES
+        );
+        const listed = preview ? gridPreviewOf(cardList) : cardList;
         const highlightMatch = highlightMatches.get(card._id);
         return highlightMatch ? { ...listed, highlightMatch } : listed;
       }),

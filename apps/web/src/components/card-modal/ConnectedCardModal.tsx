@@ -62,7 +62,8 @@ export function ConnectedCardModal({
     cardQueries.byUrlId(canHydrateCard ? { id: cardId as string } : skipToken)
   ).data;
 
-  const resolvedCard = hydratedCard ?? cardData ?? null;
+  const resolvedCard =
+    hydratedCard ?? (cardData?.contentIsExcerpt ? null : cardData) ?? null;
   const { pendingCardId: reprocessingCardId, reprocess } = useReprocessCard();
 
   const {

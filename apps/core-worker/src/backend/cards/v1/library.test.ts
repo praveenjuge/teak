@@ -49,6 +49,23 @@ const library = (query: string) =>
   read("listLibraryCards", `/cards/library${query}`);
 
 describe("the library grid", () => {
+  test("a grid preview sends an excerpt without changing full reads or search", async () => {
+    const content = `${"Long note. ".repeat(160)}tailmarker`;
+    const id = await create({ content });
+    const preview = await library("?gridPreview=true");
+    const [tile] = preview.body.items;
+    expect(preview.status).toBe(200);
+    expect(tile).toMatchObject({ id, contentIsExcerpt: true });
+    expect(tile.content.length).toBeLessThan(content.length);
+    expect(tile).not.toHaveProperty("notes");
+    expect(
+      (await library("?q=tailmarker&gridPreview=true")).body.items[0].content
+    ).toBe(content);
+    expect(
+      (await read("getCard", `/cards/${id}`, { cardId: id })).body.content
+    ).toBe(content);
+  });
+
   test("pages the grid's search, each card in the list shape", async () => {
     const first = await create({ content: "Alpha note", tags: ["keep"] });
     const second = await create({ content: "Beta note" });

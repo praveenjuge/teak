@@ -1909,6 +1909,13 @@
             },
             "description": "The styles Teak saw in an image or a link's picture, as the `style` filter names them."
           },
+          "contentIsExcerpt": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "The grid preview holds only the beginning of this card's content."
+          },
           "matchedByMeaning": {
             "type": "boolean",
             "description": "True on a search's card that matched by meaning only, not by its words. Only the Teak apps' library list (`GET /v1/cards/library`) sets it."
@@ -9635,6 +9642,15 @@
             "name": "cachedRelevance",
             "required": false,
             "description": "With `sort=relevance`: order the best matches by the scores `requestLibraryRelevance` saved",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "gridPreview",
+            "required": false,
+            "description": "Use a smaller first page for displaying the grid. Read a card individually for its complete text and details.",
             "schema": {
               "type": "boolean"
             }

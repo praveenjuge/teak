@@ -6,6 +6,7 @@ import { useCallback } from "react";
 import { isOptimisticCard } from "@/components/cards/types";
 import { toast } from "@/components/ui/toast";
 import { appCall } from "@/lib/appApi";
+import { useAppStore } from "@/lib/appStore";
 import {
   type CopyableCard as CardToCopy,
   cardCopyKind,
@@ -18,6 +19,7 @@ import {
   writeClipboardText,
 } from "@/lib/clipboard";
 import { englishTranslator } from "@/lib/englishTranslators";
+import { cardQueries } from "@/lib/queries/cards";
 import { fire } from "@/lib/scoped";
 import { sizeSvgRoot } from "@/lib/svgSize";
 
@@ -154,8 +156,25 @@ export const copyCardContentToClipboard = (
     const t = options.t ?? englishClipboard;
 
     if (!isImage) {
-      return contentOf(content).pipe(
-        Effect.flatMap(writeClipboardText),
+      const write =
+        typeof content === "string" || typeof ClipboardItem === "undefined"
+          ? contentOf(content).pipe(Effect.flatMap(writeClipboardText))
+          : Effect.tryPromise({
+              try: () =>
+                navigator.clipboard.write([
+                  new ClipboardItem({
+                    "text/plain": Effect.runPromise(
+                      content.pipe(
+                        Effect.map(
+                          (text) => new Blob([text], { type: "text/plain" })
+                        )
+                      )
+                    ),
+                  }),
+                ]),
+              catch: (cause) => new ClipboardRefused({ cause }),
+            });
+      return write.pipe(
         Effect.matchEffect({
           onSuccess: () => Effect.sync(() => toast.success(t("copied"))),
           // A write refused mid-gesture (the page lost focus) often works
@@ -218,6 +237,7 @@ export function useCardClipboard(options: CopyCardContentOptions = {}) {
 }
 
 interface CopyableCard extends CardToCopy {
+  contentIsExcerpt?: boolean;
   fileUrl?: string | null;
   id: string;
   thumbnailUrl?: string | null;
@@ -236,6 +256,7 @@ const originalFileUrl = (cardId: string) =>
  * image the same way (`copyImage`).
  */
 export function useCopyCard() {
+  const store = useAppStore();
   const { handleCopyImage } = useCardClipboard();
   const copyImage = useCallback(
     (card: CopyableCard) => {
@@ -259,12 +280,25 @@ export function useCopyCard() {
         copyImage(card);
         return;
       }
-      const text = cardCopyText(card);
+      const text =
+        card.contentIsExcerpt && cardCopyKind(card) === "text"
+          ? store
+              .ensureQueryData(cardQueries.byUrlId({ id: card.id }))
+              .pipe(
+                Effect.flatMap((detail) =>
+                  detail
+                    ? Effect.succeed(cardCopyText(detail))
+                    : Effect.fail(
+                        new ClipboardRefused({ cause: "Card unavailable" })
+                      )
+                )
+              )
+          : cardCopyText(card);
       if (text) {
         handleCopyImage(text, false);
       }
     },
-    [copyImage, handleCopyImage]
+    [copyImage, handleCopyImage, store]
   );
   return { copy, copyImage };
 }

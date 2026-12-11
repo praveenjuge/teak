@@ -457,6 +457,12 @@ export const CardListItem = Schema.Struct({
     "type",
     "updatedAt",
   ]),
+  contentIsExcerpt: Schema.optionalKey(
+    Schema.Literal(true).annotate({
+      description:
+        "The grid preview holds only the beginning of this card's content.",
+    })
+  ),
   matchedByMeaning: Schema.optionalKey(
     Schema.Boolean.annotate({
       description:

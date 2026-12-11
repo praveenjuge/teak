@@ -113,6 +113,13 @@ const LIBRARY_QUERY = Schema.Struct({
       message: refused("cachedRelevance", MUST_BE_FLAG),
     })
   ),
+  gridPreview: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description:
+        "Use a smaller first page for displaying the grid. Read a card individually for its complete text and details.",
+      message: refused("gridPreview", MUST_BE_FLAG),
+    })
+  ),
   cursor: pageCursor,
   limit: pageLimit(
     `Cards per page. A whole number above ${PUBLIC_API_MAX_LIMIT} returns ${PUBLIC_API_MAX_LIMIT}.`

@@ -82,6 +82,9 @@ export const libraryQuery = (args: LibraryArgs): LibraryQuery => {
 
 /** A library read's input as its cache key holds it. */
 export const libraryInput = (args: LibraryArgs) => ({
-  query: libraryQuery(args),
+  query: {
+    ...libraryQuery(args),
+    ...(args.searchQuery || args.folderQuery ? {} : { gridPreview: true }),
+  },
   ...(args.retryKey ? { retryKey: args.retryKey } : {}),
 });
