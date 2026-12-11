@@ -6,6 +6,7 @@ import type { Doc } from "@teak/shared/model";
 import { WORKOS_USER_ID } from "@teak/shared/workosIds";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { Effect, Schema } from "effect";
+import { onGlobal } from "../../services/globalDatabase";
 import { causeMessage, runRejectingAsThrown } from "../background/causeMessage";
 import { polarCall } from "../billing/polar";
 import { cardStorageObjectKeys } from "../cards/deleteCard";
@@ -79,26 +80,27 @@ export const retryDelayMs = (failures: number) =>
 /** The vault meta key that says a deletion runs here. */
 const DELETING_KEY = "account_deletion";
 
-const readState = async (
-  db: GlobalDb,
-  userId: string
-): Promise<StateRow | null> => {
-  const rows = await db
-    .select()
-    .from(accountDeletionStates)
-    .where(eq(accountDeletionStates.userId, userId))
-    .limit(2);
-  if (rows.length > 1) {
-    throw new Error("unique() query returned more than one result");
-  }
-  return rows[0] ?? null;
-};
+const readState = (db: GlobalDb, userId: string) =>
+  onGlobal(db, async (global): Promise<StateRow | null> => {
+    const rows = await global
+      .select()
+      .from(accountDeletionStates)
+      .where(eq(accountDeletionStates.userId, userId))
+      .limit(2);
+    if (rows.length > 1) {
+      throw new Error("unique() query returned more than one result");
+    }
+    return rows[0] ?? null;
+  });
 
 const ownerRows = (
   db: GlobalDb,
   column: "teakUserId" | "workosUserId",
   value: string
-) => db.select().from(users).where(eq(users[column], value)).limit(2);
+) =>
+  onGlobal(db, (global) =>
+    global.select().from(users).where(eq(users[column], value)).limit(2)
+  );
 
 /** Whether a deletion runs in this vault (the alarm asks). */
 export const vaultIsDeleting = (stores: Pick<WriteStores, "vault">) =>
@@ -118,73 +120,89 @@ const markVaultDeleting = (ctx: WriteContext) =>
     .run();
 
 /** `initiateAccountDeletion`. */
-const initiate = async (ctx: AccountContext, owner: UserRow) => {
-  const existing = await readState(ctx.global, owner.teakUserId);
+const initiate = Effect.fn("accountDeletion.initiate")(function* (
+  ctx: AccountContext,
+  owner: UserRow
+) {
+  const existing = yield* readState(ctx.global, owner.teakUserId);
   if (existing) {
     if (existing.workosUserId !== owner.workosUserId) {
-      throw appError("Account binding unavailable");
+      return yield* Effect.fail(appError("Account binding unavailable"));
     }
     return null;
   }
   const startedAt = ctx.now;
-  await ctx.global.batch([
-    ctx.global.insert(accountDeletionStates).values({
-      id: newDocumentId(),
-      creationTime: startedAt,
-      userId: owner.teakUserId,
-      startedAt,
-      initiationProvider: "workos",
-      workosUserId: owner.workosUserId,
-      stage: 0,
-      generation: 1,
-      nextAttemptAt: startedAt + PROGRESS_GRACE_MS,
-    }),
-    // `markOwnerDeleting`: sign-in reads only the owner's row.
-    ctx.global
-      .update(users)
-      .set({ deletionStartedAt: startedAt })
-      .where(
-        and(
-          eq(users.teakUserId, owner.teakUserId),
-          isNull(users.deletionStartedAt)
-        )
-      ),
-  ]);
-  await ctx.vault(markVaultDeleting);
+  yield* ctx.d1((db) =>
+    db.batch([
+      db.insert(accountDeletionStates).values({
+        id: newDocumentId(),
+        creationTime: startedAt,
+        userId: owner.teakUserId,
+        startedAt,
+        initiationProvider: "workos",
+        workosUserId: owner.workosUserId,
+        stage: 0,
+        generation: 1,
+        nextAttemptAt: startedAt + PROGRESS_GRACE_MS,
+      }),
+      // `markOwnerDeleting`: sign-in reads only the owner's row.
+      db
+        .update(users)
+        .set({ deletionStartedAt: startedAt })
+        .where(
+          and(
+            eq(users.teakUserId, owner.teakUserId),
+            isNull(users.deletionStartedAt)
+          )
+        ),
+    ])
+  );
+  yield* ctx.writing(markVaultDeleting);
   return null;
-};
+});
+
+/**
+ * A session whose owner is already being deleted retries in vain: that is a
+ * success (`getDeletionRetryPrincipal`).
+ */
+const alreadyDeleting = Effect.fnUntraced(function* (ctx: AccountContext) {
+  const { session } = ctx;
+  if (!session?.emailVerified) {
+    return false;
+  }
+  const rows = yield* ownerRows(
+    ctx.global,
+    "workosUserId",
+    session.workosUserId
+  );
+  const [row] = rows;
+  if (!(rows.length === 1 && row)) {
+    return false;
+  }
+  const state = yield* readState(ctx.global, row.teakUserId);
+  return Boolean(state && state.workosUserId === session.workosUserId);
+});
 
 export const DELETION_WRITES: AccountWrites = {
   "accountDeletion:deleteMyAccount": accountWrite(
     Schema.Struct({}),
-    async (ctx) => {
+    Effect.fn("accountDeletion.request")(function* (ctx) {
       const { session, teakUserId } = ctx;
       if (!(session && teakUserId)) {
-        // A session whose owner is already being deleted retries in vain:
-        // that is a success (`getDeletionRetryPrincipal`).
-        if (session?.emailVerified) {
-          const rows = await ownerRows(
-            ctx.global,
-            "workosUserId",
-            session.workosUserId
-          );
-          const [row] = rows;
-          if (rows.length === 1 && row) {
-            const state = await readState(ctx.global, row.teakUserId);
-            if (state && state.workosUserId === session.workosUserId) {
-              return null;
-            }
-          }
+        if (yield* alreadyDeleting(ctx)) {
+          return null;
         }
-        throw refuse("UNAUTHENTICATED", "User must be authenticated");
+        return yield* Effect.fail(
+          refuse("UNAUTHENTICATED", "User must be authenticated")
+        );
       }
-      const rows = await ownerRows(ctx.global, "teakUserId", teakUserId);
+      const rows = yield* ownerRows(ctx.global, "teakUserId", teakUserId);
       const [owner] = rows;
       if (rows.length !== 1 || !owner || owner.deletedAt !== null) {
-        throw appError("Account binding unavailable");
+        return yield* Effect.fail(appError("Account binding unavailable"));
       }
-      return await initiate(ctx, owner);
-    }
+      return yield* initiate(ctx, owner);
+    })
   ),
 };
 
@@ -496,9 +514,7 @@ const finalize = Effect.fn("accountDeletion.finalize")(function* (
   deps: DeletionDeps,
   state: StateRow
 ) {
-  const rows = yield* attempt(() =>
-    ownerRows(deps.global, "teakUserId", state.userId)
-  );
+  const rows = yield* ownerRows(deps.global, "teakUserId", state.userId);
   const [owner] = rows;
   if (
     rows.length !== 1 ||
@@ -542,7 +558,7 @@ const finalize = Effect.fn("accountDeletion.finalize")(function* (
 export const accountDeletion = Effect.fn("accountDeletion")(function* (
   deps: DeletionDeps
 ) {
-  const stored = yield* attempt(() => readState(deps.global, deps.teakUserId));
+  const stored = yield* readState(deps.global, deps.teakUserId);
   if (!stored) {
     yield* Effect.sync(() =>
       deps.stores.vault
