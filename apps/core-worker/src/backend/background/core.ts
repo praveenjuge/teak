@@ -116,7 +116,7 @@ export const callCoreOp = <Result>(
 ): Promise<FilesOpOutcome<Result>> => runRejectingAsThrown(coreOp(...args));
 
 /** `signedUploadUrl`: a URL a client PUTs one object to. */
-export const signedUploadUrl = async (
+export const uploadUrl = Effect.fn("core.uploadUrl")(function* (
   env: CoreEnv,
   args: {
     contentType: string | null;
@@ -125,23 +125,16 @@ export const signedUploadUrl = async (
     ttlSeconds?: number;
   },
   nowSeconds = nowInSeconds()
-): Promise<SignedUploadUrl> => {
-  const { base, secret } = coreWorker(env);
-  assertKeyInNamespace(env, args.key);
-  return await signUploadUrl({ base, secret, ...args }, nowSeconds);
-};
-
-/** `signedUploadUrl` as an Effect. */
-export const uploadUrl = (
-  ...args: Parameters<typeof signedUploadUrl>
-): Effect.Effect<SignedUploadUrl, CoreCallFailed> =>
-  Effect.tryPromise({
-    try: () => signedUploadUrl(...args),
+): Effect.fn.Return<SignedUploadUrl, CoreCallFailed> {
+  const { base, secret } = yield* inNamespace(env, args.key);
+  return yield* Effect.tryPromise({
+    try: () => signUploadUrl({ base, secret, ...args }, nowSeconds),
     catch: (cause) => new CoreCallFailed({ cause }),
   });
+});
 
 /** `signedMultipartPartUrl`: a URL a client PUTs one part to. */
-export const signedMultipartPartUrl = async (
+export const multipartPartUrl = Effect.fn("core.multipartPartUrl")(function* (
   env: CoreEnv,
   args: {
     key: string;
@@ -151,18 +144,27 @@ export const signedMultipartPartUrl = async (
     uploadId: string;
   },
   nowSeconds = nowInSeconds()
-): Promise<string> => {
-  const { base, secret } = coreWorker(env);
-  assertKeyInNamespace(env, args.key);
-  return await signMultipartPartUrl({ base, secret, ...args }, nowSeconds);
-};
+): Effect.fn.Return<string, CoreCallFailed> {
+  const { base, secret } = yield* inNamespace(env, args.key);
+  return yield* Effect.tryPromise({
+    try: () => signMultipartPartUrl({ base, secret, ...args }, nowSeconds),
+    catch: (cause) => new CoreCallFailed({ cause }),
+  });
+});
 
-/** `signedMultipartPartUrl` as an Effect. */
-export const multipartPartUrl = (
-  ...args: Parameters<typeof signedMultipartPartUrl>
-): Effect.Effect<string, CoreCallFailed> =>
-  Effect.tryPromise({
-    try: () => signedMultipartPartUrl(...args),
+/** `multipartPartUrl` as a Promise, rejecting with what signing threw. */
+export const signedMultipartPartUrl = (
+  ...args: Parameters<typeof multipartPartUrl>
+): Promise<string> => runRejectingAsThrown(multipartPartUrl(...args));
+
+/** The Core Worker's signing config, once `key` is one Teak built. */
+const inNamespace = (env: CoreEnv, key: string) =>
+  Effect.try({
+    try: () => {
+      const worker = coreWorker(env);
+      assertKeyInNamespace(env, key);
+      return worker;
+    },
     catch: (cause) => new CoreCallFailed({ cause }),
   });
 
@@ -170,7 +172,7 @@ export const multipartPartUrl = (
  * Stores bytes the backend holds (an onboarding file, an email attachment)
  * straight in the bucket, through the deletion gate.
  */
-export const putObject = async (
+export const storeObject = Effect.fn("core.storeObject")(function* (
   env: CoreEnv,
   {
     body,
@@ -181,14 +183,34 @@ export const putObject = async (
     contentType: string;
     key: string;
   }
-): Promise<{ etag: string; key: string; size: number }> => {
-  assertKeyInNamespace(env, key);
-  if (!env.BUCKET) {
-    throw new Error("files_worker_not_configured");
-  }
-  const { BUCKET } = gatedEnv(env as DeletionGateEnv);
-  const stored = await BUCKET.put(key, body, {
-    httpMetadata: contentType ? { contentType } : undefined,
+): Effect.fn.Return<
+  { etag: string; key: string; size: number },
+  CoreCallFailed
+> {
+  const BUCKET = yield* Effect.try({
+    try: () => {
+      assertKeyInNamespace(env, key);
+      if (!env.BUCKET) {
+        throw new Error("files_worker_not_configured");
+      }
+      return gatedEnv(env as DeletionGateEnv).BUCKET;
+    },
+    catch: (cause) => new CoreCallFailed({ cause }),
+  });
+  const stored = yield* Effect.tryPromise({
+    try: () =>
+      Promise.resolve().then(() =>
+        BUCKET.put(key, body, {
+          httpMetadata: contentType ? { contentType } : undefined,
+        })
+      ),
+    catch: (cause) => new CoreCallFailed({ cause }),
   });
   return { etag: stored.httpEtag, key, size: stored.size };
-};
+});
+
+/** `storeObject` as a Promise, rejecting with what the bucket threw. */
+export const putObject = (
+  ...args: Parameters<typeof storeObject>
+): Promise<{ etag: string; key: string; size: number }> =>
+  runRejectingAsThrown(storeObject(...args));

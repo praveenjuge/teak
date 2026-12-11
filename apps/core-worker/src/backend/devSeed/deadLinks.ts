@@ -2,7 +2,7 @@ import { PAGE_ARCHIVE_ROLE } from "@teak/shared/files/pageArchive";
 import { Effect } from "effect";
 import { registerOwnedObject } from "../../workflows/cardProcessing/vault/ownership";
 import type { BackgroundContext } from "../background/context";
-import { putObject } from "../background/core";
+import { storeObject } from "../background/core";
 import {
   type CompletedCardDef,
   insertCompletedCards,
@@ -196,13 +196,11 @@ const writeStubPageArchives = (
             registerOwnedObject(bg, { key: archive.key, userId: bg.teakUserId })
           );
           if (owned) {
-            yield* seedCall(() =>
-              putObject(bg.env, {
-                body: encoder.encode(stubArchiveHtml(archive)),
-                contentType: "text/html; charset=utf-8",
-                key: archive.key,
-              })
-            );
+            yield* storeObject(bg.env, {
+              body: encoder.encode(stubArchiveHtml(archive)),
+              contentType: "text/html; charset=utf-8",
+              key: archive.key,
+            });
           }
         }),
       { discard: true }

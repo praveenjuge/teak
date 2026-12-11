@@ -22,7 +22,7 @@ import type { GlobalDatabaseFailed } from "../../services/globalDatabase";
 import { saveArticleText } from "../../workflows/cardProcessing/vault/articleText";
 import { registerOwnedObject } from "../../workflows/cardProcessing/vault/ownership";
 import type { BackgroundContext } from "../background/context";
-import { putObject } from "../background/core";
+import { storeObject } from "../background/core";
 import { patchCard } from "../cards/cardWrites";
 import {
   type CompletedCardDef,
@@ -385,9 +385,7 @@ const storeOwned = Effect.fn("devSeed.storeOwned")(function* (
   ) {
     return false;
   }
-  yield* seedCall(() =>
-    putObject(bg.env, { body: encoder.encode(body), contentType, key })
-  );
+  yield* storeObject(bg.env, { body: encoder.encode(body), contentType, key });
   return true;
 });
 

@@ -39,7 +39,7 @@ import { claimVaultSetup } from "../vault/setup";
 import type { WriteContext } from "../writes/context";
 import { causeMessage, promised } from "./causeMessage";
 import type { BackgroundContext } from "./context";
-import { callCoreOp, coreOp, isCoreConfigured, putObject } from "./core";
+import { callCoreOp, coreOp, isCoreConfigured, storeObject } from "./core";
 import { type DispatchRow, registerDispatchKind } from "./dispatch";
 
 // A new account's getting-started cards, added by the `addOnboardingCards`
@@ -270,13 +270,11 @@ const extractDocumentText = Effect.fn("onboarding.extractDocumentText")(
         yield* Effect.promise(() => sha256Hex(text))
       );
       if (card.documentTextKey !== key) {
-        yield* promised(() =>
-          putObject(bg.env, {
-            body: new TextEncoder().encode(text),
-            contentType: "text/plain; charset=utf-8",
-            key,
-          })
-        );
+        yield* storeObject(bg.env, {
+          body: new TextEncoder().encode(text),
+          contentType: "text/plain; charset=utf-8",
+          key,
+        });
       }
       yield* bg.writing((ctx) =>
         saveDocumentText(ctx, {
