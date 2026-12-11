@@ -5,7 +5,9 @@ import {
 import type { Doc } from "@teak/shared/model";
 import { WORKOS_USER_ID } from "@teak/shared/workosIds";
 import { and, eq, isNull, sql } from "drizzle-orm";
+import { Effect, Schema } from "effect";
 import { z } from "zod";
+import { causeMessage, runRejectingAsThrown } from "../background/causeMessage";
 import { requirePolarApi } from "../billing/polar";
 import { cardStorageObjectKeys } from "../cards/deleteCard";
 import { DOCUMENT_TABLES } from "../documents/tables";
@@ -20,7 +22,8 @@ import {
   workosConsents,
 } from "../global/schema";
 import type { GlobalDb } from "../reads/context";
-import { deleteBackups } from "../vault/backup";
+import { deleteAccountBackups } from "../vault/backup";
+import { BackupBucket } from "../vault/backupBucket";
 import { clearLocale } from "../vault/locale";
 import {
   cardEmbeddings,
@@ -36,7 +39,7 @@ import { claimVaultSetup } from "../vault/setup";
 import { ignoreNotFound, workosClient } from "../workos/client";
 import { appError, refuse, type WriteContext } from "../writes/context";
 import { insertDispatch, queueObjectDeletion } from "../writes/outbox";
-import { runWrite, type WriteStores } from "../writes/run";
+import { vaultWrite, type WriteStores } from "../writes/run";
 import { newDocumentId } from "../writes/store";
 import {
   type AccountContext,
@@ -196,60 +199,87 @@ export interface DeletionDeps {
   teakUserId: string;
 }
 
-const vaultWrite = <T>(deps: DeletionDeps, work: (ctx: WriteContext) => T) =>
-  runWrite(
-    deps.stores,
-    {
-      env: deps.env,
-      global: deps.global,
-      now: deps.now(),
-      teakUserId: deps.teakUserId,
-    },
-    work
+/** A stage refused to go on; the deletion retries it later. */
+export class DeletionStageRefused extends Schema.TaggedError<DeletionStageRefused>()(
+  "DeletionStageRefused",
+  { message: Schema.String }
+) {}
+
+/** A call that isn't on Effect yet (D1, Polar, WorkOS), failing as it threw. */
+const attempt = <A>(run: () => PromiseLike<A>) =>
+  Effect.tryPromise({
+    try: () => Promise.resolve().then(run),
+    catch: (cause): unknown => cause,
+  });
+
+const deletionWrite = <T>(deps: DeletionDeps, work: (ctx: WriteContext) => T) =>
+  Effect.suspend(() =>
+    vaultWrite(
+      deps.stores,
+      {
+        env: deps.env,
+        global: deps.global,
+        now: deps.now(),
+        teakUserId: deps.teakUserId,
+      },
+      work
+    )
   );
 
 /** `revokeDeletionKeysPage` and `revokeConsentPage`, then `closeBillingCustomer`. */
-const accessAndBilling = async (deps: DeletionDeps) => {
-  const { global, teakUserId } = deps;
-  while (true) {
-    const keys = await listKeysByStatus(global, teakUserId, "active");
-    for (const key of keys) {
-      await revokeKey(global, {
-        keyId: key.id,
-        now: deps.now(),
-        ownerId: teakUserId,
-      });
-    }
-    if (!keys.length) {
-      break;
-    }
-  }
-  await global
-    .update(workosConsents)
-    .set({ revokedAt: deps.now() })
-    .where(
-      and(
-        eq(workosConsents.userId, teakUserId),
-        isNull(workosConsents.revokedAt)
-      )
-    );
-  const [customer] = await global
-    .select()
-    .from(billingCustomers)
-    .where(eq(billingCustomers.userId, teakUserId))
-    .limit(1);
-  if (customer) {
-    try {
-      await requirePolarApi(deps.env).customers.delete(customer.id, {
-        anonymize: true,
-      });
-    } catch (error) {
-      if ((error as { statusCode?: number }).statusCode !== 404) {
-        throw error;
+const accessAndBilling = Effect.fn("accountDeletion.accessAndBilling")(
+  function* (deps: DeletionDeps) {
+    const { global, teakUserId } = deps;
+    while (true) {
+      const keys = yield* attempt(() =>
+        listKeysByStatus(global, teakUserId, "active")
+      );
+      for (const key of keys) {
+        yield* attempt(() =>
+          revokeKey(global, {
+            keyId: key.id,
+            now: deps.now(),
+            ownerId: teakUserId,
+          })
+        );
+      }
+      if (!keys.length) {
+        break;
       }
     }
+    yield* attempt(() =>
+      global
+        .update(workosConsents)
+        .set({ revokedAt: deps.now() })
+        .where(
+          and(
+            eq(workosConsents.userId, teakUserId),
+            isNull(workosConsents.revokedAt)
+          )
+        )
+    );
+    const [customer] = yield* attempt(() =>
+      global
+        .select()
+        .from(billingCustomers)
+        .where(eq(billingCustomers.userId, teakUserId))
+        .limit(1)
+    );
+    if (customer) {
+      yield* attempt(() =>
+        requirePolarApi(deps.env).customers.delete(customer.id, {
+          anonymize: true,
+        })
+      ).pipe(
+        // Already gone is done.
+        Effect.catchIf(
+          (error) => (error as { statusCode?: number }).statusCode === 404,
+          () => Effect.void
+        )
+      );
+    }
   }
-};
+);
 
 /** Cards one vault write deletes, each with its stored objects queued. */
 const CARD_BATCH = 200;
@@ -361,11 +391,13 @@ const queueVectorPurge = (ctx: WriteContext) => {
  * queued for deletion), its backups deleted, then its D1 rows other than the
  * owner's own and the deletion's state.
  */
-const accountData = async (deps: DeletionDeps) => {
-  while (await vaultWrite(deps, deleteStoredRows)) {
+const accountData = Effect.fn("accountDeletion.accountData")(function* (
+  deps: DeletionDeps
+) {
+  while (yield* deletionWrite(deps, deleteStoredRows)) {
     // One batch of cards per write.
   }
-  await vaultWrite(deps, (ctx) => {
+  yield* deletionWrite(deps, (ctx) => {
     queueVectorPurge(ctx);
     for (const table of VAULT_DATA_TABLES) {
       ctx.vault.run(sql`DELETE FROM ${table}`);
@@ -374,12 +406,14 @@ const accountData = async (deps: DeletionDeps) => {
     clearLocale(ctx.vault);
   });
   const { global, teakUserId } = deps;
-  const objects = await global
-    .select({ key: accountStorageObjects.key })
-    .from(accountStorageObjects)
-    .where(eq(accountStorageObjects.userId, teakUserId));
+  const objects = yield* attempt(() =>
+    global
+      .select({ key: accountStorageObjects.key })
+      .from(accountStorageObjects)
+      .where(eq(accountStorageObjects.userId, teakUserId))
+  );
   if (objects.length) {
-    await vaultWrite(deps, (ctx) =>
+    yield* deletionWrite(deps, (ctx) =>
       queueObjectDeletion(
         ctx,
         objects.map((object) => object.key)
@@ -388,40 +422,55 @@ const accountData = async (deps: DeletionDeps) => {
   }
   // Unbound, the stage fails and retries rather than leave backups behind.
   if (!deps.env.VAULT_BACKUPS) {
-    throw new Error("No backup bucket is bound: the backups can't be deleted");
+    return yield* new DeletionStageRefused({
+      message: "No backup bucket is bound: the backups can't be deleted",
+    });
   }
-  await deleteBackups(deps.env.VAULT_BACKUPS, teakUserId);
-  await global.batch([
-    global
-      .delete(accountStorageObjects)
-      .where(eq(accountStorageObjects.userId, teakUserId)),
-    global
-      .delete(apiIdempotencyKeys)
-      .where(eq(apiIdempotencyKeys.userId, teakUserId)),
-    global
-      .delete(inboundEmailSettings)
-      .where(eq(inboundEmailSettings.userId, teakUserId)),
-  ]);
-};
+  yield* deleteAccountBackups(teakUserId).pipe(
+    Effect.provide(BackupBucket.layer(deps.env.VAULT_BACKUPS))
+  );
+  yield* attempt(() =>
+    global.batch([
+      global
+        .delete(accountStorageObjects)
+        .where(eq(accountStorageObjects.userId, teakUserId)),
+      global
+        .delete(apiIdempotencyKeys)
+        .where(eq(apiIdempotencyKeys.userId, teakUserId)),
+      global
+        .delete(inboundEmailSettings)
+        .where(eq(inboundEmailSettings.userId, teakUserId)),
+    ])
+  );
+});
 
 /** `deleteWorkosUser`. */
-const workosUser = async (deps: DeletionDeps, state: StateRow) => {
+const workosUser = Effect.fn("accountDeletion.workosUser")(function* (
+  deps: DeletionDeps,
+  state: StateRow
+) {
   const id = state.workosUserId;
   if (!id) {
     return;
   }
   if (!WORKOS_USER_ID.test(id)) {
-    throw new Error("deletion_workos_user_id_invalid");
+    return yield* new DeletionStageRefused({
+      message: "deletion_workos_user_id_invalid",
+    });
   }
   if (!deps.env.WORKOS_API_KEY) {
-    throw new Error("deletion_workos_unavailable");
+    return yield* new DeletionStageRefused({
+      message: "deletion_workos_unavailable",
+    });
   }
-  await ignoreNotFound(workosClient(deps.env).userManagement.deleteUser(id));
-};
+  yield* attempt(() =>
+    ignoreNotFound(workosClient(deps.env).userManagement.deleteUser(id))
+  );
+});
 
 /** `deletePostHogPerson`, queued (src/background/purges.ts sends it). */
 const analytics = (deps: DeletionDeps) =>
-  vaultWrite(deps, (ctx) =>
+  deletionWrite(deps, (ctx) =>
     insertDispatch(ctx, {
       kind: "deleteAnalyticsPerson",
       key: "deleteAnalyticsPerson",
@@ -429,68 +478,84 @@ const analytics = (deps: DeletionDeps) =>
     })
   );
 
-const runStage = async (deps: DeletionDeps, state: StateRow) => {
+const runStage = (
+  deps: DeletionDeps,
+  state: StateRow
+): Effect.Effect<void, unknown> => {
   switch (ACCOUNT_DELETION_STAGES[state.stage ?? 0]) {
     case "accessAndBilling":
-      return await accessAndBilling(deps);
+      return accessAndBilling(deps);
     case "accountData":
-      return await accountData(deps);
+      return accountData(deps);
     case "workosUser":
-      return await workosUser(deps, state);
+      return workosUser(deps, state);
     case "retainedRecordsAndAnalytics":
-      return await analytics(deps);
+      return Effect.asVoid(analytics(deps));
     default:
       // Stages 1 and 2 are retired; deleting the WorkOS user does their work.
-      return;
+      return Effect.void;
   }
 };
 
 /** `finalize`: the owner row keeps its ID and deletion date, not the name. */
-const finalize = async (deps: DeletionDeps, state: StateRow) => {
-  const rows = await ownerRows(deps.global, "teakUserId", state.userId);
+const finalize = Effect.fn("accountDeletion.finalize")(function* (
+  deps: DeletionDeps,
+  state: StateRow
+) {
+  const rows = yield* attempt(() =>
+    ownerRows(deps.global, "teakUserId", state.userId)
+  );
   const [owner] = rows;
   if (
     rows.length !== 1 ||
     !owner ||
     owner.workosUserId !== state.workosUserId
   ) {
-    throw new Error("deletion_binding_changed");
+    return yield* new DeletionStageRefused({
+      message: "deletion_binding_changed",
+    });
   }
-  await deps.global.batch([
-    deps.global
-      .update(users)
-      .set({
-        ...(owner.identityOrigin === "workos"
-          ? {}
-          : { email: "", emailVerified: false }),
-        name: null,
-        deletedAt: owner.deletedAt ?? deps.now(),
-      })
-      .where(eq(users.id, owner.id)),
-    deps.global
-      .delete(accountDeletionStates)
-      .where(eq(accountDeletionStates.id, state.id)),
-  ]);
-  deps.stores.vault
-    .delete(vaultMeta)
-    .where(eq(vaultMeta.key, DELETING_KEY))
-    .run();
-};
+  yield* attempt(() =>
+    deps.global.batch([
+      deps.global
+        .update(users)
+        .set({
+          ...(owner.identityOrigin === "workos"
+            ? {}
+            : { email: "", emailVerified: false }),
+          name: null,
+          deletedAt: owner.deletedAt ?? deps.now(),
+        })
+        .where(eq(users.id, owner.id)),
+      deps.global
+        .delete(accountDeletionStates)
+        .where(eq(accountDeletionStates.id, state.id)),
+    ])
+  );
+  yield* Effect.sync(() =>
+    deps.stores.vault
+      .delete(vaultMeta)
+      .where(eq(vaultMeta.key, DELETING_KEY))
+      .run()
+  );
+});
 
 /**
  * Runs the account's deletion from where its state stands, stage by stage,
  * until it is done (null) or a stage fails: then the failure is recorded,
  * and the answer is when to try again.
  */
-export const continueAccountDeletion = async (
+export const accountDeletion = Effect.fn("accountDeletion")(function* (
   deps: DeletionDeps
-): Promise<number | null> => {
-  const stored = await readState(deps.global, deps.teakUserId);
+) {
+  const stored = yield* attempt(() => readState(deps.global, deps.teakUserId));
   if (!stored) {
-    deps.stores.vault
-      .delete(vaultMeta)
-      .where(eq(vaultMeta.key, DELETING_KEY))
-      .run();
+    yield* Effect.sync(() =>
+      deps.stores.vault
+        .delete(vaultMeta)
+        .where(eq(vaultMeta.key, DELETING_KEY))
+        .run()
+    );
     return null;
   }
   let state: StateRow = stored;
@@ -503,22 +568,26 @@ export const continueAccountDeletion = async (
   }
   while ((state.stage ?? 0) < STAGES_DONE) {
     const stage = state.stage ?? 0;
-    try {
-      await runStage(deps, state);
-    } catch (error) {
+    const failed = yield* runStage(deps, state).pipe(
+      Effect.as(null),
+      Effect.catchCause((cause) => Effect.succeed(cause))
+    );
+    if (failed) {
       const failures = (state.failureCode ? 1 : 0) + 1;
       const nextAttemptAt = deps.now() + retryDelayMs(failures);
-      await deps.global
-        .update(accountDeletionStates)
-        .set({
-          failureCode: `account_deletion_stage_${stage}_failed`,
-          nextAttemptAt,
-        })
-        .where(eq(accountDeletionStates.id, state.id));
-      console.error("account_deletion_retry_required", {
-        stage,
-        error: error instanceof Error ? error.message : String(error),
-      });
+      const { id } = state;
+      yield* attempt(() =>
+        deps.global
+          .update(accountDeletionStates)
+          .set({
+            failureCode: `account_deletion_stage_${stage}_failed`,
+            nextAttemptAt,
+          })
+          .where(eq(accountDeletionStates.id, id))
+      );
+      yield* Effect.logError("account_deletion_retry_required").pipe(
+        Effect.annotateLogs({ error: causeMessage(failed), stage })
+      );
       return nextAttemptAt;
     }
     const advanced = {
@@ -526,12 +595,23 @@ export const continueAccountDeletion = async (
       failureCode: null,
       nextAttemptAt: deps.now() + PROGRESS_GRACE_MS,
     };
-    await deps.global
-      .update(accountDeletionStates)
-      .set(advanced)
-      .where(eq(accountDeletionStates.id, state.id));
+    const { id } = state;
+    yield* attempt(() =>
+      deps.global
+        .update(accountDeletionStates)
+        .set(advanced)
+        .where(eq(accountDeletionStates.id, id))
+    );
     state = { ...state, ...advanced };
   }
-  await finalize(deps, state);
+  yield* finalize(deps, state);
   return null;
-};
+});
+
+/**
+ * `accountDeletion` as a Promise: it rejects as D1 threw, or with a
+ * refusal outside any stage.
+ */
+export const continueAccountDeletion = (
+  deps: DeletionDeps
+): Promise<number | null> => runRejectingAsThrown(accountDeletion(deps));

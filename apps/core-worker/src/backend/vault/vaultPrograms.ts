@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/durable-sqlite/migrator";
 import { Cause, Clock, Effect } from "effect";
 import migrations from "../../../migrations/vault/migrations.js";
-import { continueAccountDeletion, vaultIsDeleting } from "../account/deletion";
+import { accountDeletion, vaultIsDeleting } from "../account/deletion";
 import { alarmJobs, nextAlarmJobAt } from "../background/alarm";
 import { backgroundContext } from "../background/context";
 import { vaultSweeps } from "../background/vaultSweeps";
@@ -183,14 +183,15 @@ export const alarm = Effect.fn("UserVault.alarm")(function* () {
   let deletionAt: number | null = null;
   if (yield* deleting) {
     yield* (yield* BackupUploads).settled;
-    deletionAt = yield* legacy(() =>
-      continueAccountDeletion({
-        env,
-        global: storage.stores().global,
-        now: Date.now,
-        stores: storage.stores(),
-        teakUserId,
-      })
+    deletionAt = yield* accountDeletion({
+      env,
+      global: storage.stores().global,
+      now: Date.now,
+      stores: storage.stores(),
+      teakUserId,
+    }).pipe(
+      // A D1 failure outside a stage reaches the alarm as D1 threw it.
+      Effect.catch((error) => Effect.die(error))
     );
   }
   yield* armAlarm(deletionAt);
