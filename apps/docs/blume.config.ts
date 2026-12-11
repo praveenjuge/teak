@@ -1,9 +1,9 @@
+import { buildPublicApiOpenApi } from "@teak/api/openapi/document";
 import { resolveTeakDevApiUrl } from "@teak/shared/devUrls";
 import {
   ORGANIZATION_LOGO,
   ORGANIZATION_SAME_AS,
 } from "@teak/shared/organization";
-import { buildPublicApiOpenApi } from "@teak/shared/publicApiOpenApi/document";
 import { defineConfig } from "blume";
 import { openapi } from "blume/reference";
 import { legacyReferenceRedirects } from "./lib/referenceRedirects";

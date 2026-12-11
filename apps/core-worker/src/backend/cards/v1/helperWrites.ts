@@ -1,14 +1,14 @@
-import { parseFilesImagePath } from "@teak/shared/files/images";
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import {
   LibraryMeaningRequest,
   LibrarySearch,
   RefreshMediaUrlRequest,
   StartLinkPasteRequest,
   UndoThumbnailRequest,
-} from "@teak/shared/publicApiSchemas/cardHelpers";
+} from "@teak/api/schemas/cardHelpers";
+import { parseFilesImagePath } from "@teak/shared/files/images";
+import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import type { ReadEnv } from "../../reads/context";
-import { parseInput } from "../../reads/v1/appBacked";
+import { decodeInput } from "../../reads/v1/appBacked";
 import { V1Error, v1Json } from "../../reads/v1/envelope";
 import { appBackedWrite } from "../../writes/v1/appBacked";
 import { libraryAppArgs } from "./cardLibrary";
@@ -62,7 +62,7 @@ export const CARD_HELPER_V1_WRITES: Partial<
   emptyTrash: appBackedWrite("cards:emptyTrash"),
   refreshCardMediaUrl: appBackedWrite("cards:refreshCardMediaUrl", {
     input: (call) => {
-      const { url, ...body } = parseInput(RefreshMediaUrlRequest, call.body);
+      const { url, ...body } = decodeInput(RefreshMediaUrlRequest, call.body);
       const fromUrl = url ? mediaKeyOf(call.read.env, url) : undefined;
       const rendition = body.rendition ?? fromUrl?.rendition;
       return {
@@ -76,7 +76,7 @@ export const CARD_HELPER_V1_WRITES: Partial<
     "search/semanticActions:requestSemanticResults",
     {
       input: (call) => {
-        const body = parseInput(LibraryMeaningRequest, call.body);
+        const body = decodeInput(LibraryMeaningRequest, call.body);
         return {
           searchQuery: body.q,
           ...(body.folder ? { folderId: body.folder } : {}),
@@ -90,14 +90,14 @@ export const CARD_HELPER_V1_WRITES: Partial<
   requestLibraryRelevance: appBackedWrite(
     "search/relevanceActions:requestRelevanceScores",
     {
-      input: (call) => libraryAppArgs(parseInput(LibrarySearch, call.body)),
+      input: (call) => libraryAppArgs(decodeInput(LibrarySearch, call.body)),
     }
   ),
   undoCardThumbnail: appBackedWrite(
     "card/thumbnailOverride:undoThumbnailChange",
     {
       input: (call) => ({
-        ...parseInput(UndoThumbnailRequest, call.body),
+        ...decodeInput(UndoThumbnailRequest, call.body),
         cardId: call.params.cardId,
       }),
     }
@@ -106,7 +106,7 @@ export const CARD_HELPER_V1_WRITES: Partial<
     input: (call) => ({ cardId: call.params.cardId }),
   }),
   startLinkPaste: appBackedWrite("card/pasteLinks:startLinkPaste", {
-    input: (call) => parseInput(StartLinkPasteRequest, call.body),
+    input: (call) => decodeInput(StartLinkPasteRequest, call.body),
     output: (result) =>
       v1Json(202, { id: (result as { jobId: string }).jobId }),
   }),

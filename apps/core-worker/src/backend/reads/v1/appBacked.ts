@@ -1,4 +1,6 @@
+import { decodeRequest } from "@teak/api/issues";
 import type { AppApiFunctionName } from "@teak/shared/appApiContract";
+import type { Schema } from "effect";
 import type { z } from "zod";
 import type { ReadContext } from "../context";
 import { APP_READS } from "../registry";
@@ -68,6 +70,18 @@ export const parseInput = <S extends z.ZodType>(
     throw invalidInput(parsed.error);
   }
   return parsed.data;
+};
+
+/** A request checked against its `@teak/api` schema, or the API's 400. */
+export const decodeInput = <A>(
+  schema: Schema.Decoder<A>,
+  input: unknown
+): A => {
+  const decoded = decodeRequest(schema, input);
+  if ("error" in decoded) {
+    throw new V1Error(400, "INVALID_INPUT", decoded.error);
+  }
+  return decoded.value;
 };
 
 export interface AppBacked<C> {

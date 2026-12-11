@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { buildPublicApiOpenApi } from "@teak/api/openapi/document";
 import { PUBLIC_API_OPERATIONS } from "@teak/shared/publicApiContract";
-import { buildPublicApiOpenApi } from "@teak/shared/publicApiOpenApi/document";
 import {
   appOperationsTable,
   publicOperationsTable,

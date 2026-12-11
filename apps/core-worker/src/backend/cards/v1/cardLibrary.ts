@@ -1,11 +1,10 @@
+import { LibrarySearch } from "@teak/api/schemas/cardHelpers";
 import {
   CARD_LIST_INCLUDES,
   type CardListInclude,
 } from "@teak/shared/publicApiContract";
-import { LibrarySearch } from "@teak/shared/publicApiSchemas/cardHelpers";
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
-import type { z } from "zod";
-import { pageArgs, parseInput } from "../../reads/v1/appBacked";
+import { decodeInput, pageArgs, parseInput } from "../../reads/v1/appBacked";
 import type { V1Reads } from "../../reads/v1/envelope";
 import { v1Json } from "../../reads/v1/envelope";
 import {
@@ -23,7 +22,7 @@ import { matchHighlights } from "./highlightMatches";
 // writes (`requestLibraryMeaning`, `requestLibraryRelevance`), so the
 // grid's words show at once and the meaning matches join on the next read.
 
-type LibrarySearchInput = z.infer<typeof LibrarySearch>;
+type LibrarySearchInput = typeof LibrarySearch.Type;
 
 const ALL_INCLUDES = new Set<CardListInclude>(CARD_LIST_INCLUDES);
 
@@ -32,13 +31,13 @@ export const libraryAppArgs = (
   search: LibrarySearchInput
 ): Omit<SearchCardsPaginatedArgs, "paginationOpts"> => ({
   ...(search.q === undefined ? {} : { searchQuery: search.q }),
-  ...(search.type ? { types: search.type } : {}),
+  ...(search.type ? { types: [...search.type] } : {}),
   ...(search.favorited ? { favoritesOnly: true } : {}),
   ...(search.trashed ? { showTrashOnly: true } : {}),
   ...(search.archived === "only" ? { showArchivedOnly: true } : {}),
-  ...(search.style ? { styleFilters: search.style } : {}),
-  ...(search.hue ? { hueFilters: search.hue } : {}),
-  ...(search.hex ? { hexFilters: search.hex } : {}),
+  ...(search.style ? { styleFilters: [...search.style] } : {}),
+  ...(search.hue ? { hueFilters: [...search.hue] } : {}),
+  ...(search.hex ? { hexFilters: [...search.hex] } : {}),
   ...(search.savedFrom !== undefined || search.savedTo !== undefined
     ? {
         createdAtRange: {
@@ -62,7 +61,7 @@ export const libraryAppArgs = (
 
 const FLAGS: Record<string, boolean> = { true: true, false: false };
 
-/** `true` or `false`; anything else is left for zod to refuse. */
+/** `true` or `false`; anything else is left for the schema to refuse. */
 const flag = (query: URLSearchParams, name: string) => {
   const value = query.get(name);
   return value === null ? undefined : (FLAGS[value] ?? value);
@@ -81,7 +80,7 @@ const list = (query: URLSearchParams, name: string) => {
 const text = (query: URLSearchParams, name: string) =>
   query.get(name) ?? undefined;
 
-/** The query string as a `LibrarySearch`, left for zod to check. */
+/** The query string as a `LibrarySearch`, left for its schema to check. */
 const searchFromQuery = (query: URLSearchParams) => {
   const fields: Record<string, unknown> = {
     q: text(query, "q"),
@@ -109,7 +108,7 @@ const searchFromQuery = (query: URLSearchParams) => {
 
 export const CARD_LIBRARY_V1_READS: V1Reads = {
   listLibraryCards: async (ctx, call) => {
-    const search = parseInput(LibrarySearch, searchFromQuery(call.query));
+    const search = decodeInput(LibrarySearch, searchFromQuery(call.query));
     const args = parseInput(searchCardsPaginatedArgs, {
       ...libraryAppArgs(search),
       ...pageArgs(call.query),

@@ -1,7 +1,7 @@
 import { appBackedRead } from "../../reads/v1/appBacked";
 import { type V1Reads, v1Json } from "../../reads/v1/envelope";
 
-// The `/v1` reads behind Teak's app screens (`publicApiSchemas/cardHelpers`
+// The `/v1` reads behind Teak's app screens (`@teak/api/schemas/cardHelpers`
 // and `transfers`),
 // each run by its app read's handler. All are `access: "session"`.
 

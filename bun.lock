@@ -79,6 +79,7 @@
     "apps/docs": {
       "name": "@teak/docs",
       "dependencies": {
+        "@teak/api": "workspace:*",
         "@teak/shared": "workspace:*",
         "blume": "2.2.1",
         "teak-sdk": "workspace:*",

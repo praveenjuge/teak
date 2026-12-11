@@ -1,3 +1,6 @@
+import { decodeRequest } from "@teak/api/issues";
+import { buildPublicApiOpenApi } from "@teak/api/openapi/document";
+import { BootstrapAccountRequest } from "@teak/api/schemas/account";
 import {
   APP_API_FUNCTIONS,
   appApiFunctionFor,
@@ -8,8 +11,6 @@ import {
   type PublicApiOperationId,
   type PublicApiOperationSpec,
 } from "@teak/shared/publicApiContract";
-import { buildPublicApiOpenApi } from "@teak/shared/publicApiOpenApi/document";
-import { BootstrapAccountRequest } from "@teak/shared/publicApiSchemas/account";
 import { Data, Effect } from "effect";
 import { Hono } from "hono";
 import type { JWTPayload, JWTVerifyGetKey } from "jose";
@@ -45,7 +46,6 @@ import { appAnswer, appApiHeaders, type ReadResponse } from "./appApi";
 import type { SessionCaller } from "./context";
 import { notServedBody } from "./serve";
 import { resolveSessionOwner, sessionTeakUserId } from "./session";
-import { invalidInput } from "./v1/appBacked";
 import { gatewayHeaders, respond } from "./v1/envelope";
 
 // The app API (`POST /app/<module>/<name>`) and `/v1` routes: every query
@@ -290,16 +290,12 @@ const v1Bootstrap = (env: Env, request: Request, keys: JWTVerifyGetKey) =>
           catch: () => new InvalidJsonBody(),
         })
       : {};
-    const args = BootstrapAccountRequest.safeParse(body);
-    if (!args.success) {
-      const refusal = invalidInput(args.error);
-      return v1Answer(refusal.status, {
-        code: refusal.code,
-        error: refusal.message,
-      });
+    const args = decodeRequest(BootstrapAccountRequest, body);
+    if ("error" in args) {
+      return v1Answer(400, { code: "INVALID_INPUT", error: args.error });
     }
     const result = yield* Effect.tryPromise({
-      try: () => runBootstrap(env, verified.claims, args.data),
+      try: () => runBootstrap(env, verified.claims, args.value),
       catch: (cause) => new BootstrapFailed({ cause }),
     });
     return v1Answer(200, result);

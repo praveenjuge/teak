@@ -1,12 +1,12 @@
 import { parsePublicApiBody } from "@teak/api/bodies";
+import { SetCardFoldersRequest } from "@teak/api/schemas/organizing";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
-import { SetCardFoldersRequest } from "@teak/shared/publicApiSchemas/organizing";
 import {
   requireFolderForUser,
   setCardFolders,
 } from "../cards/folderMembership";
 import type { V1Write, V1WriteCall } from "../cards/v1/writes";
-import { parseInput } from "../reads/v1/appBacked";
+import { decodeInput } from "../reads/v1/appBacked";
 import { V1Error } from "../reads/v1/envelope";
 import { runWrite } from "../writes/run";
 import {
@@ -100,7 +100,7 @@ const restoreFolderV1: V1Write = async (call) => {
 
 /** PUT /v1/cards/{cardId}/folders (a Teak app's session only). */
 const setCardFoldersV1: V1Write = async (call) => {
-  const { folderIds } = parseInput(SetCardFoldersRequest, call.body);
+  const { folderIds } = decodeInput(SetCardFoldersRequest, call.body);
   const next = await runWrite(call.stores, call.prepare, (ctx) =>
     setCardFolders(ctx, call.params.cardId, folderIds)
   );

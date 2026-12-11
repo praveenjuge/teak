@@ -1,0 +1,777 @@
+import {
+  MAX_SOURCE_TITLE_LENGTH,
+  MAX_SOURCE_URL_LENGTH,
+} from "@teak/shared/cardSource";
+import { MAX_CARD_TITLE_LENGTH } from "@teak/shared/cardTitle";
+import { MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
+import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/shared/highlights/constants";
+import { MAX_PINNED_CARDS } from "@teak/shared/pins";
+import {
+  BULK_CARD_OPERATIONS,
+  CARD_CONTENT_KINDS,
+  PUBLIC_API_CARD_TYPES,
+  SEARCH_MODES,
+} from "@teak/shared/publicApiContract";
+import { PUBLIC_API_MAX_BULK_ITEMS } from "@teak/shared/publicApiLimits";
+import { MAX_TAG_NAME_LENGTH } from "@teak/shared/tags";
+import { MAX_PALETTE_COLORS } from "@teak/shared/utils/colorUtils";
+import { Schema } from "effect";
+import { intersect, looseStruct, strictStruct, Url } from "../schema";
+
+// Cards as the public API answers them, and the card bodies the Core Worker
+// still parses by hand (`createCard`, `updateCard`, `bulkCards`). The OpenAPI
+// document is written from these (`publicApiOpenApi`).
+
+const text = () => Schema.NullOr(Schema.String);
+const count = () => Schema.NullOr(Schema.Finite);
+const size = () =>
+  Schema.Struct({ width: Schema.Finite, height: Schema.Finite });
+/** Any JSON object: fields that grow without notice. */
+export const anyObject = () => looseStruct({});
+
+export const CardLinkRef = Schema.Struct({
+  id: Schema.String,
+  missing: Schema.Boolean.annotate({
+    description: "True when the linked card is in Trash, deleted or not yours.",
+  }),
+  title: text(),
+  type: text(),
+}).annotate({ identifier: "CardLinkRef" });
+
+/** Every field a card can carry, in the order the document lists them. */
+const cardFields = {
+  aiSummary: text(),
+  aiTags: Schema.Array(Schema.String),
+  aiTranscript: text().annotate({
+    description:
+      "What is said in the card: an audio or video file's transcript, a Vimeo video's captions, or a podcast episode's transcript.",
+  }),
+  appUrl: Url,
+  archive: Schema.NullOr(
+    Schema.Struct({
+      kind: Schema.Literals(["full", "text_only"]),
+      bytes: Schema.Finite,
+      capturedAt: Schema.Finite,
+    })
+  ).annotate({
+    description:
+      "A link's saved copy of its page, which Teak keeps privately and opens when the original is gone: `full` (text, styles and images, up to 20 MB) or `text_only` (the page was too large), its size in bytes and when it was taken. Null until the copy is saved, and for other cards. The copy itself stays in the app.",
+  }),
+  article: Schema.NullOr(
+    Schema.Struct({
+      byline: Schema.optionalKey(text()),
+      extractedAt: Schema.optionalKey(Schema.Finite),
+      imageUrls: Schema.optionalKey(Schema.Array(Schema.String)),
+      key: Schema.optionalKey(Schema.String),
+      lang: Schema.optionalKey(text()),
+      readingMinutes: Schema.Finite,
+      textUrl: Schema.optionalKey(Schema.String),
+      title: Schema.optionalKey(text()),
+      truncated: Schema.optionalKey(Schema.Boolean),
+      wordCount: Schema.Finite,
+    })
+  ).annotate({
+    description:
+      "A link's article, taken from its saved copy: its length in words and minutes to read, and its own title, byline and language when the page gave them. `truncated` is true when the article was cut short, and `extractedAt` is when Teak read it. `key` names this version of the article, as an anchored highlight's `articleKey` does. Single-card responses add `textUrl`, a signed link to the article as Markdown, and `imageUrls`, signed links to its images in order. Null for other cards, until the article is ready, and for pages that aren't articles. Read it with `GET /v1/cards/{cardId}/content?kind=article`.",
+  }),
+  aspectRatio: count().annotate({
+    description:
+      "The width over height of the image the card shows (a link's image or screenshot, or an image or video file), or null when Teak doesn't know it.",
+  }),
+  compactUrl: text().annotate({
+    description:
+      "256px rendition URL for small cards; present for image uploads.",
+  }),
+  content: Schema.String,
+  highlightCount: Schema.Finite.annotate({
+    description: `Passages highlighted in a link's article, up to ${MAX_HIGHLIGHTS_PER_CARD}; 0 for other cards. List them with \`GET /v1/cards/{cardId}/highlights\`.`,
+  }),
+  isDeleted: Schema.Boolean,
+  metadataStatus: text(),
+  processingStatus: Schema.NullOr(anyObject()).annotate({
+    description:
+      "Per-stage processing state (classify, categorize, metadata, renderables, screenshot, archive, article), or null once nothing is tracked.",
+  }),
+  linkPreviewDescription: text(),
+  linkFacts: Schema.Array(
+    Schema.Struct({ label: Schema.String, value: Schema.String })
+  ),
+  linkPreviewTitle: text(),
+  linkPreviewStatus: text().annotate({
+    description:
+      "Whether Teak could read the link's page: `success` or `error`, or null before it tried. The `linkPreview*` fields hold what a page gave when it last worked.",
+  }),
+  linkPreviewImageSize: Schema.NullOr(size()).annotate({
+    description:
+      "The width and height of the image `linkPreviewImageUrl` shows (the chosen image's when `thumbnailOverridden`), or null when Teak doesn't know them.",
+  }),
+  linkPdfUrl: text().annotate({
+    description:
+      "A PDF the link's page offers, such as a paper's full text, or null.",
+  }),
+  screenshotSize: Schema.NullOr(size()).annotate({
+    description:
+      "The width and height of the link's screenshot (`screenshotUrl`), or null.",
+  }),
+  screenshotLowDetail: Schema.Boolean.annotate({
+    description:
+      "True when the screenshot shows next to nothing, such as a blank page, so the apps show the link's text instead.",
+  }),
+  visualStyles: Schema.Array(Schema.String).annotate({
+    description:
+      "The styles Teak saw in an image or a link's picture, as the `style` filter names them.",
+  }),
+  colorHues: Schema.Array(Schema.String).annotate({
+    description:
+      "The color families a card's colors fall in, as the `hue` filter names them.",
+  }),
+  colorHexes: Schema.Array(Schema.String).annotate({
+    description:
+      "The card's colors as `#rrggbb`, as the `hex` filter matches them.",
+  }),
+  hasFileText: Schema.Boolean.annotate({
+    description:
+      "True when Teak read text from the card's file, such as a PDF's pages. Search matches it; read it with `GET /v1/cards/{cardId}/content?kind=document`.",
+  }),
+  fileTextLength: count().annotate({
+    description:
+      "How many characters of text Teak read from the card's file, or null.",
+  }),
+  hasOcrText: Schema.Boolean.annotate({
+    description:
+      "True when Teak read text in the card's image, which `text:` in `q` matches.",
+  }),
+  hasTranscript: Schema.Boolean.annotate({
+    description:
+      "True when the card has a transcript (`aiTranscript`), which lists leave out unless they ask for it.",
+  }),
+  linkCategory: text().annotate({
+    description:
+      "What a link is, such as `article`, `movie`, `product` or `game`, or null before Teak has read it. A plain string: new categories are added over time, so accept values you don't know.",
+  }),
+  linkPrice: Schema.NullOr(
+    Schema.Struct({ amount: Schema.Finite, currency: text() })
+  ).annotate({
+    description:
+      "A product link's price, read from the page: `amount` in the page's currency and `currency` as an ISO 4217 code, or null when the page didn't say which. Null for cards without a price. `price:` in `q` compares `amount`.",
+  }),
+  linkFaviconUrl: text(),
+  fileWidth: count(),
+  fileHeight: count(),
+  audioWaveform: Schema.NullOr(
+    Schema.Struct({
+      grid: Schema.Array(Schema.Finite),
+      detail: Schema.Array(Schema.Finite),
+    })
+  ).annotate({
+    description:
+      "Audio bar heights from 0 to 100: 45 for a grid card and 200 for a player. Null for other cards and audio saved before waveforms.",
+  }),
+  videoScrub: Schema.NullOr(
+    Schema.Struct({
+      url: Schema.String,
+      frames: Schema.Finite,
+      frameWidth: Schema.Finite,
+      frameHeight: Schema.Finite,
+    })
+  ).annotate({
+    description:
+      "A horizontal JPEG strip of evenly spaced video frames for hover previews, `frames * frameWidth` wide. The URL is signed and expires. Null for other cards and videos saved before scrub strips.",
+  }),
+  colors: Schema.Array(
+    Schema.Struct({
+      hex: Schema.String,
+      name: Schema.optionalKey(Schema.String),
+    })
+  ),
+  createdAt: Schema.Finite,
+  detailUrl: text(),
+  fileDuration: count().annotate({
+    description: "An audio or video file's length in seconds, or null.",
+  }),
+  fileExtension: text(),
+  fileKind: text(),
+  fileLanguage: text(),
+  fileName: text(),
+  filePreview: Schema.NullOr(anyObject()),
+  fileSize: count(),
+  fileUrl: text(),
+  id: Schema.String,
+  imageExif: Schema.NullOr(
+    Schema.Struct({
+      exposureTime: Schema.optionalKey(Schema.Finite),
+      fNumber: Schema.optionalKey(Schema.Finite),
+      focalLength: Schema.optionalKey(Schema.Finite),
+      iso: Schema.optionalKey(Schema.Finite),
+      latitude: Schema.optionalKey(Schema.Finite),
+      longitude: Schema.optionalKey(Schema.Finite),
+      make: Schema.optionalKey(Schema.String),
+      model: Schema.optionalKey(Schema.String),
+      takenAtClock: Schema.optionalKey(Schema.Finite),
+      takenAtOffset: Schema.optionalKey(Schema.Finite),
+    })
+  ).annotate({
+    description:
+      "What an image's camera recorded: `make`, `model`, `exposureTime` (seconds), `fNumber`, `focalLength` (mm), `iso`, `latitude` and `longitude`, `takenAtClock` (the camera's clock as Unix ms, read as UTC) and `takenAtOffset` (minutes east of UTC), each when present; null for other cards. Only on single-card responses.",
+  }),
+  archivedAt: count().annotate({
+    description: "When the card was archived, or null when it isn't.",
+  }),
+  completedAt: count().annotate({
+    description:
+      "When the link was marked read, watched, bought or otherwise done (POST /v1/cards/{cardId}/done), or null when it isn't. `is:done` and `is:todo` in `q` filter on it.",
+  }),
+  folderIds: Schema.Array(Schema.String).annotate({
+    description: `Ids of the folders the card is in (at most ${MAX_FOLDERS_PER_CARD}).`,
+  }),
+  isArchived: Schema.Boolean.annotate({
+    description:
+      "Archived cards are hidden from the library and listings unless you ask for them with `archived`.",
+  }),
+  isFavorited: Schema.Boolean,
+  isPinned: Schema.Boolean.annotate({
+    description: `True while the card is pinned to the top of the library, at most ${MAX_PINNED_CARDS} cards. Archiving or trashing a card unpins it.`,
+  }),
+  isHidden: Schema.Boolean.annotate({
+    description:
+      "True when one of the card's tags is `secret` or `hidden` (any case). Hidden cards are left out of every list and search unless the search names one of those tags, as `q=#secret`, `q=tag:hidden` or `tag=secret`. Getting the card by id, `/v1/cards/changes` and exports still include it. Read-only: change the tags to change it.",
+  }),
+  linkPreviewImageUrl: text(),
+  linkPreviewMedia: Schema.Array(
+    Schema.Struct({
+      type: Schema.Literals(["image", "video"]),
+      url: Schema.String,
+      contentType: Schema.optionalKey(Schema.String),
+      width: Schema.optionalKey(Schema.Finite),
+      height: Schema.optionalKey(Schema.Finite),
+      posterUrl: Schema.optionalKey(Schema.String),
+      posterContentType: Schema.optionalKey(Schema.String),
+      posterWidth: Schema.optionalKey(Schema.Finite),
+      posterHeight: Schema.optionalKey(Schema.Finite),
+    })
+  ),
+  linkSiteName: text(),
+  linkAuthor: text(),
+  linkPublisher: text(),
+  linkPublishedAt: text().annotate({
+    description:
+      "When the page says it was published, as an ISO time. Null when it gives none, or one before 1990 or more than 36 hours ahead.",
+  }),
+  metadataDescription: text(),
+  metadataTitle: text(),
+  metadataTitleEdited: Schema.Boolean.annotate({
+    description:
+      "True when `metadataTitle` was typed by someone, so a refreshed link preview keeps it.",
+  }),
+  mimeType: text(),
+  notes: text(),
+  placeholderUrl: text().annotate({
+    description:
+      "48px loading-placeholder rendition URL; present for image uploads.",
+  }),
+  previewText: text().annotate({
+    description:
+      "The start of the card's text (an audio card's transcript), up to 280 characters, or null when it has none.",
+  }),
+  savedAt: Schema.Finite.annotate({
+    description:
+      "When the card was last saved. It starts equal to `createdAt` and moves to the time of the save when you save the same link again (POST /v1/cards answers `resaved: true`). `sort=newest` and `sort=oldest` order by it. `createdAt` stays the date the card was first saved.",
+  }),
+  screenshotUrl: text(),
+  sourceTitle: text().annotate({
+    description:
+      "The title of the page the card was saved from, beside `sourceUrl`.",
+  }),
+  sourceUrl: text().annotate({
+    description:
+      "The page the card was saved from, such as the page a quote was selected on. Set when the card is created; `site:` matches its host when the card has no `url`. Not the same as `source`, the free label sent at create.",
+  }),
+  tags: Schema.Array(Schema.String),
+  thumbnailOverridden: Schema.Boolean.annotate({
+    description:
+      "True when linkPreviewImageUrl is an image chosen for this link (PUT /v1/cards/{cardId}/thumbnail) rather than the one Teak found.",
+  }),
+  thumbnailUrl: text(),
+  title: Schema.String.annotate({
+    description:
+      "The title Teak shows for the card: the one you gave it, the link's page title, the file name, the link's site, then the first line of its text.",
+  }),
+  type: Schema.String,
+  updatedAt: Schema.Finite,
+  url: text(),
+  links: Schema.Array(CardLinkRef).annotate({
+    description:
+      "Cards this card links to with `[[Title|teak:<id>]]`, in the order they appear in `content`, at most 100. A link to a card in Trash, a deleted card or another account's card is `missing`, with a null `title` and `type`. Only on single-card responses: lists and the changes feed leave it out.",
+  }),
+  linksTruncated: Schema.Boolean.annotate({
+    description: "True when the card has more than 100 links.",
+  }),
+  backlinks: Schema.Array(CardLinkRef).annotate({
+    description:
+      "Your cards that link to this card, most recently updated first, at most 100; cards in Trash and hidden cards are left out. Only on single-card responses.",
+  }),
+  backlinksTruncated: Schema.Boolean.annotate({
+    description: "True when more than 100 cards link to this card.",
+  }),
+};
+
+type CardField = keyof typeof cardFields;
+
+type CardShape<Field extends CardField, Required extends Field> = {
+  [Key in Field]: Key extends Required
+    ? (typeof cardFields)[Key]
+    : Schema.optionalKey<(typeof cardFields)[Key]>;
+};
+
+/** The fields named in `fields`, required where `required` names them. */
+const cardObject = <
+  const Field extends CardField,
+  const Required extends Field,
+>(
+  fields: readonly Field[],
+  required: readonly Required[]
+) =>
+  Object.fromEntries(
+    fields.map((field) => [
+      field,
+      (required as readonly Field[]).includes(field)
+        ? cardFields[field]
+        : Schema.optionalKey(cardFields[field]),
+    ])
+  ) as CardShape<Field, Required>;
+
+export const Card = Schema.Struct(
+  cardObject(Object.keys(cardFields) as CardField[], [
+    "aiTags",
+    "appUrl",
+    "compactUrl",
+    "content",
+    "createdAt",
+    "id",
+    "isArchived",
+    "isFavorited",
+    "placeholderUrl",
+    "tags",
+    "title",
+    "type",
+    "updatedAt",
+  ])
+).annotate({ identifier: "Card" });
+
+// The fields a card list returns, in the order the document lists them;
+// a test checks them against serializeListCard.
+export const LIST_CARD_FIELDS = [
+  "aiSummary",
+  "aiTags",
+  "aiTranscript",
+  "appUrl",
+  "archive",
+  "article",
+  "aspectRatio",
+  "highlightCount",
+  "compactUrl",
+  "content",
+  "colors",
+  "createdAt",
+  "detailUrl",
+  "fileDuration",
+  "fileName",
+  "fileSize",
+  "fileTextLength",
+  "hasFileText",
+  "hasOcrText",
+  "hasTranscript",
+  "mimeType",
+  "fileExtension",
+  "fileKind",
+  "fileLanguage",
+  "filePreview",
+  "fileHeight",
+  "fileWidth",
+  "audioWaveform",
+  "videoScrub",
+  "fileUrl",
+  "id",
+  "isDeleted",
+  "isArchived",
+  "completedAt",
+  "folderIds",
+  "isFavorited",
+  "isPinned",
+  "isHidden",
+  "linkPreviewImageUrl",
+  "linkPreviewImageSize",
+  "linkPreviewDescription",
+  "linkFacts",
+  "linkFaviconUrl",
+  "linkPdfUrl",
+  "linkPreviewStatus",
+  "linkPreviewTitle",
+  "linkCategory",
+  "linkPrice",
+  "linkPreviewMedia",
+  "linkSiteName",
+  "linkAuthor",
+  "linkPublisher",
+  "linkPublishedAt",
+  "metadataDescription",
+  "metadataTitle",
+  "metadataTitleEdited",
+  "notes",
+  "placeholderUrl",
+  "previewText",
+  "metadataStatus",
+  "processingStatus",
+  "savedAt",
+  "screenshotLowDetail",
+  "screenshotSize",
+  "screenshotUrl",
+  "sourceTitle",
+  "sourceUrl",
+  "tags",
+  "thumbnailOverridden",
+  "thumbnailUrl",
+  "title",
+  "type",
+  "updatedAt",
+  "url",
+  "colorHexes",
+  "colorHues",
+  "visualStyles",
+] as const satisfies readonly CardField[];
+
+export const CardListItem = Schema.Struct({
+  ...cardObject(LIST_CARD_FIELDS, [
+    "aiTags",
+    "appUrl",
+    "createdAt",
+    "id",
+    "isArchived",
+    "isFavorited",
+    "tags",
+    "title",
+    "type",
+    "updatedAt",
+  ]),
+  matchedByMeaning: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description:
+        "True on a search's card that matched by meaning only, not by its words. Only the Teak apps' library list (`GET /v1/cards/library`) sets it.",
+    })
+  ),
+  highlightMatch: Schema.optionalKey(
+    Schema.Struct({
+      field: Schema.Literals(["quote", "note"]),
+      highlightId: Schema.String,
+      matchEnd: Schema.Finite,
+      matchStart: Schema.Finite,
+      text: Schema.String,
+    }).annotate({
+      description:
+        "On a keyword search's card, the first highlight whose passage (or else note) holds one of the search's words: an excerpt of about 160 characters around the word, with `…` where it was cut, and the word's UTF-16 offsets in it. Left out when no highlight matched.",
+    })
+  ),
+}).annotate({ identifier: "CardListItem" });
+
+export const CardPageInfo = Schema.Struct({
+  hasMore: Schema.Boolean,
+  nextCursor: text().annotate({
+    description:
+      "Opaque cursor for the next page, or null on the last page. Pages resume after the last item returned, so cards added or removed between requests never repeat or skip items. Pass it back unchanged with the same filters; an invalid cursor returns 400.",
+  }),
+}).annotate({ identifier: "CardPageInfo" });
+
+const tagList = () =>
+  Schema.Array(Schema.String.check(Schema.isMaxLength(MAX_TAG_NAME_LENGTH)));
+
+export const CreateCardRequest = Schema.Struct({
+  cardType: Schema.optionalKey(
+    Schema.Literals(PUBLIC_API_CARD_TYPES).annotate({
+      description:
+        "Optional explicit card type. Text content is stored as raw Markdown without normalization. When omitted, Teak keeps automatic URL, quote, and palette classification. Uploaded file types are inferred from fileName and mimeType. image, video, audio, and document need an uploaded file (fileKey); palette needs at least one readable color in content, notes, or tags.",
+    })
+  ),
+  content: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "Card content. For text cards this is canonical raw Markdown, preserved exactly, with a maximum of 512 KiB measured in UTF-8 bytes.",
+      examples: ["  # Draft\r\n\r\n- [ ] Keep spacing  \n"],
+    })
+  ),
+  fileEtag: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "ETag returned by the completed upload PUT. Include it when creating an uploaded-file card so Teak can verify the exact stored object.",
+      examples: ['"d41d8cd98f00b204e9800998ecf8427e"'],
+    })
+  ),
+  fileFacts: Schema.optionalKey(
+    strictStruct({
+      duration: Schema.optionalKey(
+        Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0))
+      ),
+      height: Schema.optionalKey(
+        Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0))
+      ),
+      recordingTimestamp: Schema.optionalKey(
+        Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0))
+      ),
+      width: Schema.optionalKey(
+        Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0))
+      ),
+    }).annotate({
+      description:
+        "What the uploader measured in the file, kept on an uploaded-file card: a video's or image's `width` and `height` in pixels, a recording's `duration` in seconds and when it was recorded (`recordingTimestamp`, Unix ms). Teak reads an image's own size and keeps that instead. Only with `fileKey`.",
+    })
+  ),
+  fileKey: Schema.optionalKey(Schema.String),
+  fileName: Schema.optionalKey(Schema.String),
+  fileSize: Schema.optionalKey(Schema.Finite),
+  mimeType: Schema.optionalKey(Schema.String),
+  notes: Schema.optionalKey(text()),
+  pageSnapshotKey: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "From POST /v1/page-snapshots/upload: the page as the browser showed it, gzipped, which becomes the link's saved copy instead of the page Teak fetches. Only for links; a key that isn't one of your snapshot uploads is ignored, and the card is still saved. Not allowed with `fileKey`.",
+    })
+  ),
+  source: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "A free label for what saved the card, kept in its metadata. To record the page a card came from, use `sourceUrl`.",
+    })
+  ),
+  sourceTitle: Schema.optionalKey(
+    Schema.String.annotate({
+      description: `The title of the page in \`sourceUrl\`. Trimmed, and cut to ${MAX_SOURCE_TITLE_LENGTH} characters. Needs \`sourceUrl\`.`,
+    })
+  ),
+  sourceUrl: Schema.optionalKey(
+    Schema.String.annotate({
+      description: `The page the card was saved from, such as the page a quote was selected on: an http or https URL of at most ${MAX_SOURCE_URL_LENGTH} characters. Unlike \`url\`, it never makes the card a link, and it isn't part of the duplicate check. Not allowed with \`fileKey\`.`,
+      examples: ["https://example.com/essay"],
+    })
+  ),
+  tags: Schema.optionalKey(tagList()),
+  trashedDuplicate: Schema.optionalKey(
+    Schema.Literals(["report", "restore"]).annotate({
+      description:
+        "For a link whose card is in Trash: `report` saves nothing and answers `status: inTrash` with that card's `cardId`; `restore` brings that card back to the top, answering `wasTrashed: true`. Left out, the link is saved as a new card. Not allowed with `fileKey`.",
+    })
+  ),
+  url: Schema.optionalKey(Schema.String),
+}).annotate({ identifier: "CreateCardRequest" });
+
+export const CreateCardResponse = Schema.Struct({
+  appUrl: Url,
+  card: Schema.optionalKey(Card),
+  cardId: Schema.String,
+  resaved: Schema.optionalKey(
+    Schema.Literal(true).annotate({
+      description:
+        "Present and true when the link was already in Teak: no card was made, and the card that has it moved to the top of `sort=newest` (its `savedAt` is now). `cardId` and `card` are that card. Tags, notes and content sent with the save were not applied; PATCH /v1/cards/{cardId} to add them.",
+    })
+  ),
+  status: Schema.Literals(["created", "inTrash"]).annotate({
+    description:
+      "`created`, also for a re-save: check `resaved`. `inTrash` only with `trashedDuplicate: report`: nothing was saved, `cardId` is the card in Trash, and there is no `card`.",
+  }),
+  wasArchived: Schema.optionalKey(
+    Schema.Literal(true).annotate({
+      description:
+        "Present and true when the re-saved card was archived; it is back in the library.",
+    })
+  ),
+  wasTrashed: Schema.optionalKey(
+    Schema.Literal(true).annotate({
+      description:
+        "Present and true with `trashedDuplicate: restore` when the link's card came back from Trash.",
+    })
+  ),
+}).annotate({ identifier: "CreateCardResponse" });
+
+export const CreateUploadResponse = Schema.Struct({
+  expiresIn: Schema.Finite,
+  fileKey: Schema.String,
+  maxFileSize: Schema.Finite,
+  method: Schema.Literal("PUT"),
+  uploadUrl: Url,
+}).annotate({ identifier: "CreateUploadResponse" });
+
+export const BulkCardsRequest = Schema.Struct({
+  items: Schema.Array(anyObject())
+    .check(Schema.isMaxLength(PUBLIC_API_MAX_BULK_ITEMS))
+    .annotate({
+      description: `Up to ${PUBLIC_API_MAX_BULK_ITEMS} items. \`create\` items take content, url, notes, tags, cardType, pageSnapshotKey, sourceUrl and sourceTitle; \`update\` items take cardId plus content, url, notes or tags; \`favorite\` items take cardId and isFavorited. \`delete\`, \`restore\`, \`archive\` and \`unarchive\` items take cardId. \`addTags\` and \`removeTags\` items take cardId and tags (up to 20, each at most ${MAX_TAG_NAME_LENGTH} characters); tags are matched ignoring case, and removeTags also clears tags Teak added. \`addToFolder\` and \`removeFromFolder\` items take cardId and folderId, a manual folder's ID; \`moveToFolder\` items take cardId, folderId and an optional fromFolderId, and leave the card in that folder and out of fromFolderId, or out of every other folder when fromFolderId is left out. Repeating an operation on a card already in that state succeeds without changing it.`,
+    }),
+  operation: Schema.Literals(BULK_CARD_OPERATIONS),
+})
+  .annotate({
+    description:
+      "Bulk operations do not accept `permanent`; permanently delete cards in Trash one at a time with DELETE /v1/cards/{cardId}?permanent=true.",
+  })
+  .annotate({ identifier: "BulkCardsRequest" });
+
+export const BulkCardsResponse = Schema.Struct({
+  operation: Schema.Literals(BULK_CARD_OPERATIONS),
+  results: Schema.Array(anyObject()).annotate({
+    description:
+      'One result per item, in order: { index, status: "success", cardId } or { index, status: "error", code, error }. A `create` item whose link was already in Teak adds `resaved: true` (and `wasArchived: true` when that card was archived): no card was made, and `cardId` is the existing card, moved to the top. The same link twice in one request makes one card, and the second item re-saves it. An item that fails changes nothing.',
+  }),
+  failedIds: Schema.Array(Schema.String).annotate({
+    description:
+      "The `cardId` of every item that failed, so a client can retry just those.",
+  }),
+  summary: Schema.Struct({
+    failed: Schema.Finite,
+    succeeded: Schema.Finite,
+    total: Schema.Finite,
+  }),
+}).annotate({ identifier: "BulkCardsResponse" });
+
+export const CardsPageResponse = Schema.Struct({
+  items: Schema.Array(CardListItem),
+  pageInfo: CardPageInfo,
+  similarity: Schema.optionalKey(
+    Schema.Literals(["ok", "pending", "unavailable"]).annotate({
+      description:
+        "With `similarTo`, `like:` or `mood:`: `pending` while the card is still being read (try again in a moment), `unavailable` for a card in Trash or not found.",
+    })
+  ),
+  searchMode: Schema.optionalKey(
+    Schema.Literals(SEARCH_MODES).annotate({
+      description:
+        "With `q`: how the search found cards. `keyword` when meaning search was not used: `mode=keyword`, no words to search by meaning, or the meaning service was slow, down or rate-limited.",
+    })
+  ),
+  relevanceRanked: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description:
+        "With `q` and `sort=relevance`: whether the search's top results are ordered by how well they match. `false` when scoring was slow, failed, rate-limited, or AI is turned off for the account; the results then keep the search order.",
+    })
+  ),
+}).annotate({ identifier: "CardsPageResponse" });
+
+export const CardChangesResponse = Schema.Struct({
+  deletedIds: Schema.Array(Schema.String).annotate({
+    description:
+      "Cards moved to Trash or permanently deleted since `since`. Permanent deletions are reported for 90 days.",
+  }),
+  items: Schema.Array(Card),
+  pageInfo: CardPageInfo,
+}).annotate({ identifier: "CardChangesResponse" });
+
+export const UpdateCardRequest = Schema.Struct({
+  content: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "Replacement card content. Text-card Markdown is preserved exactly and is limited to 512 KiB measured in UTF-8 bytes.",
+      examples: ["---\r\ntitle: Notes\r\n---\r\n\r\n# Heading  \r\n"],
+    })
+  ),
+  metadataTitle: Schema.optionalKey(
+    text().annotate({
+      description: `Replacement title. Whitespace is trimmed and a longer title is cut to ${MAX_CARD_TITLE_LENGTH} characters. Null or a blank string clears it.`,
+    })
+  ),
+  isArchived: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description:
+        "True archives the card (hides it from the library without deleting it); false returns it to the library.",
+    })
+  ),
+  folderIds: Schema.optionalKey(
+    Schema.Array(Schema.String)
+      .check(Schema.isMaxLength(MAX_FOLDERS_PER_CARD))
+      .annotate({
+        description: `Replaces the card's folders with these folder ids (at most ${MAX_FOLDERS_PER_CARD}). An empty list takes it out of every folder.`,
+      })
+  ),
+  notes: Schema.optionalKey(text()),
+  removeAiTags: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description:
+        "AI tags to remove from the card. Tags Teak didn't add are ignored.",
+    })
+  ),
+  addColors: Schema.optionalKey(
+    Schema.Array(Schema.String)
+      .check(Schema.isMinLength(1))
+      .check(Schema.isMaxLength(MAX_PALETTE_COLORS))
+      .annotate({
+        description: `Palette cards only. Hex codes to add, such as #FF5500 or f50. A color the palette has is skipped, and a palette holds up to ${MAX_PALETTE_COLORS} colors.`,
+      })
+  ),
+  removeColors: Schema.optionalKey(
+    Schema.Array(Schema.String)
+      .check(Schema.isMinLength(1))
+      .check(Schema.isMaxLength(MAX_PALETTE_COLORS))
+      .annotate({
+        description:
+          "Palette cards only. Hex codes to remove; every copy of each goes, and colors the palette doesn't have are ignored. A palette keeps at least one color. Removes apply before addColors, so one request can swap a color.",
+      })
+  ),
+  tags: Schema.optionalKey(
+    tagList().annotate({ description: "Replaces the card's own tags." })
+  ),
+  url: Schema.optionalKey(Schema.String),
+}).annotate({ identifier: "UpdateCardRequest" });
+
+export const PinnedCardsResponse = Schema.Struct({
+  items: Schema.Array(CardListItem),
+}).annotate({ identifier: "PinnedCardsResponse" });
+
+export const ThumbnailChanged = intersect(
+  Card,
+  Schema.Struct({
+    thumbnailChange: Schema.NullOr(
+      Schema.Struct({
+        changeId: Schema.String,
+        undoUntil: Schema.Finite.annotate({ description: "Unix ms" }),
+      })
+    ).annotate({
+      description:
+        "The image change, for Teak's apps to undo with POST /v1/cards/{cardId}/thumbnail/undo until `undoUntil`; null when nothing changed.",
+    }),
+  })
+).annotate({ identifier: "ThumbnailChanged" });
+
+export const SavedPdf = Schema.Struct({
+  cardId: Schema.String.annotate({
+    description: "The document card holding the PDF",
+  }),
+  created: Schema.Boolean.annotate({
+    description: "False when an earlier save already made the card",
+  }),
+}).annotate({ identifier: "SavedPdf" });
+
+export const DuplicateCard = Schema.Struct({ cardId: text() });
+
+export const CardText = Schema.Struct({
+  cardId: Schema.String,
+  kind: Schema.Literals([
+    "document",
+    "transcript",
+    "content",
+    "article",
+  ]).annotate({
+    description:
+      "document: text extracted from the card's file (PDF, Word, PowerPoint, text or code). transcript: the speech in its audio or video. content: a text or quote card's written text. article: a link's article from its saved copy, as Markdown whose images are signed URLs valid for 7 days; the default for a link that has one.",
+  }),
+  text: Schema.String,
+  charCount: Schema.Finite.annotate({
+    description: "Characters in the full stored text",
+  }),
+  truncated: Schema.Boolean.annotate({
+    description:
+      "True when text is not the document's whole text. Teak keeps the first 500 pages of a PDF and at most 524,288 characters; when the stored text can't be read, its first 32 KiB is returned and text is shorter than charCount",
+  }),
+});
+
+export const RefreshQueued = Schema.Struct({
+  cardId: Schema.String,
+  requestedAt: Schema.Finite,
+  status: Schema.Literal("queued"),
+});
+
+export const CardContentKind = Schema.Literals(CARD_CONTENT_KINDS);

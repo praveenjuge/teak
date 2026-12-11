@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildPublicApiOpenApi } from "@teak/shared/publicApiOpenApi/document";
+import { buildPublicApiOpenApi } from "@teak/api/openapi/document";
 import { legacyReferenceRedirects } from "./referenceRedirects";
 
 const redirects = legacyReferenceRedirects(buildPublicApiOpenApi());

@@ -1,12 +1,12 @@
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import {
   CreateImportRequest,
   PrepareMultipartUploadRequest,
   RecordPartRequest,
   ResumeImportRequest,
-} from "@teak/shared/publicApiSchemas/transfers";
+} from "@teak/api/schemas/transfers";
+import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import type { V1Write, V1WriteCall } from "../cards/v1/writes";
-import { parseInput } from "../reads/v1/appBacked";
+import { decodeInput } from "../reads/v1/appBacked";
 import { V1Error, v1Json } from "../reads/v1/envelope";
 import { appBackedWrite, noContent } from "../writes/v1/appBacked";
 
@@ -27,11 +27,11 @@ export const TRANSFER_V1_WRITES: Partial<
   Record<PublicApiOperationId, V1Write>
 > = {
   prepareMultipartUpload: appBackedWrite("fileUploads:prepareMultipartUpload", {
-    input: (call) => parseInput(PrepareMultipartUploadRequest, call.body),
+    input: (call) => decodeInput(PrepareMultipartUploadRequest, call.body),
   }),
   recordMultipartPart: appBackedWrite("fileUploads:recordMultipartPart", {
     input: (call) => ({
-      ...parseInput(RecordPartRequest, call.body),
+      ...decodeInput(RecordPartRequest, call.body),
       sessionId: call.params.sessionId,
     }),
     output: noContent,
@@ -41,16 +41,16 @@ export const TRANSFER_V1_WRITES: Partial<
     { input: (call) => ({ sessionId: call.params.sessionId }) }
   ),
   createImport: appBackedWrite("importUpload:createImportUpload", {
-    input: (call) => parseInput(CreateImportRequest, call.body),
+    input: (call) => decodeInput(CreateImportRequest, call.body),
     output: importUpload,
   }),
   resumeImport: appBackedWrite("importUpload:resumeImportUpload", {
-    input: (call) => parseInput(ResumeImportRequest, call.body),
+    input: (call) => decodeInput(ResumeImportRequest, call.body),
     output: importUpload,
   }),
   recordImportPart: appBackedWrite("dataImport:recordImportPart", {
     input: (call) => ({
-      ...parseInput(RecordPartRequest, call.body),
+      ...decodeInput(RecordPartRequest, call.body),
       ...jobOf(call, "importId"),
     }),
     output: noContent,

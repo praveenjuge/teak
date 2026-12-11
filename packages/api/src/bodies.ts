@@ -35,7 +35,9 @@ import {
   THUMBNAIL_MAX_BYTES,
   THUMBNAIL_MIME_TYPES,
 } from "@teak/shared/thumbnails";
-import { Exit, Schema, SchemaIssue, SchemaTransformation } from "effect";
+import { Exit, Schema, type SchemaIssue, SchemaTransformation } from "effect";
+import { leafMessage, leaves } from "./issues";
+import { documented } from "./schema";
 
 export const THUMBNAIL_TYPES_DESCRIPTION =
   "JPEG, PNG, WebP, GIF (its first frame) or AVIF. SVG and HEIC are refused.";
@@ -53,9 +55,17 @@ const listNames = (names: readonly string[]): string => {
 const string = (name: string, message = `${code(name)} must be a string`) =>
   Schema.String.annotate({ message });
 
-/** A trimmed string with at least one character. */
-const filledString = (name: string) =>
+/**
+ * A trimmed string with at least one character. The document describes the
+ * string a client sends, so `docs` go on that side.
+ */
+const filledString = (
+  name: string,
+  docs: { description?: string; keywords?: Record<string, unknown> } = {}
+) =>
   string(name)
+    .annotate(docs.description ? { description: docs.description } : {})
+    .check(documented({ minLength: 1, ...docs.keywords }))
     .pipe(Schema.decodeTo(Schema.String, SchemaTransformation.trim()))
     .check(Schema.isMinLength(1, { message: `${code(name)} can't be blank` }));
 
@@ -85,36 +95,44 @@ const checkedString = (
 const flag = (name: string) =>
   Schema.Boolean.annotate({ message: `${code(name)} must be true or false` });
 
-/** Trimmed, without blanks or repeats. */
-const stringList = (name: string, noun: string) => {
+/**
+ * Trimmed, without blanks or repeats. The document describes the array a
+ * client sends, so its limits and description go on that side (`docs`).
+ */
+const stringList = (
+  name: string,
+  noun: string,
+  docs: { description?: string; keywords?: Record<string, unknown> } = {}
+) => {
   const message = `${code(name)} must be an array of ${noun}`;
-  return Schema.Array(Schema.String.annotate({ message }))
-    .annotate({ message })
-    .pipe(
-      Schema.decodeTo(
-        Schema.Array(Schema.String),
-        SchemaTransformation.transform({
-          decode: (values): readonly string[] => [
-            ...new Set(values.map((value) => value.trim()).filter(Boolean)),
-          ],
-          encode: (values): readonly string[] => values,
-        })
-      )
-    );
+  const sent = Schema.Array(Schema.String.annotate({ message })).annotate({
+    message,
+    ...(docs.description ? { description: docs.description } : {}),
+  });
+  return (docs.keywords ? sent.check(documented(docs.keywords)) : sent).pipe(
+    Schema.decodeTo(
+      Schema.Array(Schema.String),
+      SchemaTransformation.transform({
+        decode: (values): readonly string[] => [
+          ...new Set(values.map((value) => value.trim()).filter(Boolean)),
+        ],
+        encode: (values): readonly string[] => values,
+      })
+    )
+  );
 };
 
 /** The fields of a manual folder's rules, for create and update. */
 const folderRuleFields = {
   autoTags: Schema.optionalKey(
-    stringList("autoTags", "strings")
-      .check(
-        Schema.isMaxLength(MAX_FOLDER_AUTO_TAGS, {
-          message: `${code("autoTags")} must be an array of at most ${MAX_FOLDER_AUTO_TAGS} tags`,
-        })
-      )
-      .annotate({
-        description: `Tags every card that joins this manual folder gets, at most ${MAX_FOLDER_AUTO_TAGS}. An empty array clears them. Up to ${MAX_FOLDER_RULES} folders per account can have rules.`,
+    stringList("autoTags", "strings", {
+      description: `Tags every card that joins this manual folder gets, at most ${MAX_FOLDER_AUTO_TAGS}. An empty array clears them. Up to ${MAX_FOLDER_RULES} folders per account can have rules.`,
+      keywords: { maxItems: MAX_FOLDER_AUTO_TAGS },
+    }).check(
+      Schema.isMaxLength(MAX_FOLDER_AUTO_TAGS, {
+        message: `${code("autoTags")} must be an array of at most ${MAX_FOLDER_AUTO_TAGS} tags`,
       })
+    )
   ),
   autoFileQuery: Schema.optionalKey(
     Schema.NullOr(
@@ -159,9 +177,14 @@ const folderQuery = string("query").check(
 
 const NOT_AN_OBJECT = "Body must be a JSON object";
 
-/** A body: a JSON object of these fields and no others. */
-const body = <const Fields extends Schema.Struct.Fields>(fields: Fields) =>
-  Schema.Struct(fields).annotate({ message: NOT_AN_OBJECT });
+/**
+ * A body: a JSON object of these fields and no others. `identifier` names
+ * the ones the OpenAPI document lists under `components.schemas`.
+ */
+const body = <const Fields extends Schema.Struct.Fields>(
+  fields: Fields,
+  identifier?: string
+) => Schema.Struct(fields).annotate({ identifier, message: NOT_AN_OBJECT });
 
 const UPDATE_FOLDER_FIELDS = [
   "name",
@@ -172,21 +195,26 @@ const UPDATE_FOLDER_FIELDS = [
   "autoFileEnabled",
 ] as const;
 
-const folderCards = body({
-  cardIds: stringList("cardIds", "card ids").check(
-    Schema.makeFilter(
-      (ids: readonly string[]) =>
-        ids.every((id) => id.length <= 64) ||
-        `${code("cardIds")} must contain card ids`
+const folderCards = body(
+  {
+    cardIds: stringList("cardIds", "card ids", {
+      keywords: { minItems: 1, maxItems: MAX_FOLDER_CARD_IDS },
+    }).check(
+      Schema.makeFilter(
+        (ids: readonly string[]) =>
+          ids.every((id) => id.length <= 64) ||
+          `${code("cardIds")} must contain card ids`
+      ),
+      Schema.isMinLength(1, {
+        message: `${code("cardIds")} must be a non-empty array of card ids`,
+      }),
+      Schema.isMaxLength(MAX_FOLDER_CARD_IDS, {
+        message: `${code("cardIds")} may name at most ${MAX_FOLDER_CARD_IDS} cards`,
+      })
     ),
-    Schema.isMinLength(1, {
-      message: `${code("cardIds")} must be a non-empty array of card ids`,
-    }),
-    Schema.isMaxLength(MAX_FOLDER_CARD_IDS, {
-      message: `${code("cardIds")} may name at most ${MAX_FOLDER_CARD_IDS} cards`,
-    })
-  ),
-});
+  },
+  "FolderCardsRequest"
+);
 
 const tagSource = (name: string, description: string) =>
   checkedString(name, explainInvalidTagSource, {
@@ -201,68 +229,80 @@ const tagName = (name: string, description: string) =>
   }).annotate({ description });
 
 const size = (name: string) =>
-  Schema.Number.annotate({ message: `${code(name)} must be a number` });
+  Schema.Number.annotate({ message: `${code(name)} must be a number` }).check(
+    Schema.isFinite({ message: `${code(name)} must be a number` })
+  );
 
 const CARD_IDS = `${code("cardIds")} must be an array of card ids`;
 
 const wholeBytes = `${code("bytes")} must be a positive whole number`;
 
 export const PUBLIC_API_BODIES = {
-  createUpload: body({
-    fileName: filledString("fileName"),
-    fileSize: size("fileSize"),
-    mimeType: filledString("mimeType"),
-  }),
-  createPageSnapshotUpload: body({
-    bytes: Schema.Number.annotate({ message: wholeBytes })
-      .check(
-        Schema.isInt({ message: wholeBytes }),
-        Schema.isGreaterThan(0, { message: wholeBytes }),
-        Schema.isLessThanOrEqualTo(Number.MAX_SAFE_INTEGER, {
-          message: wholeBytes,
-        })
+  createUpload: body(
+    {
+      fileName: filledString("fileName"),
+      fileSize: size("fileSize"),
+      mimeType: filledString("mimeType"),
+    },
+    "CreateUploadRequest"
+  ),
+  createPageSnapshotUpload: body(
+    {
+      bytes: Schema.Number.annotate({ message: wholeBytes })
+        .check(
+          Schema.isFinite({ message: wholeBytes }),
+          Schema.isInt({ message: wholeBytes }),
+          Schema.isGreaterThan(0, { message: wholeBytes }),
+          Schema.isLessThanOrEqualTo(Number.MAX_SAFE_INTEGER, {
+            message: wholeBytes,
+          })
+        )
+        .annotate({
+          description: `The gzipped page's exact size in bytes; at most ${PAGE_SNAPSHOT_MAX_BYTES} (20 MiB).`,
+        }),
+    },
+    "CreatePageSnapshotUploadRequest"
+  ),
+  reorderPinnedCards: body(
+    {
+      cardIds: Schema.Array(
+        Schema.String.annotate({ message: CARD_IDS }).check(
+          Schema.isMinLength(1, { message: CARD_IDS })
+        )
       )
-      .annotate({
-        description: `The gzipped page's exact size in bytes; at most ${PAGE_SNAPSHOT_MAX_BYTES} (20 MiB).`,
-      }),
-  }),
-  reorderPinnedCards: body({
-    cardIds: Schema.Array(
-      Schema.String.annotate({ message: CARD_IDS }).check(
-        Schema.isMinLength(1, { message: CARD_IDS })
-      )
-    )
-      .annotate({ message: CARD_IDS })
-      .check(
-        Schema.isMaxLength(MAX_PINNED_CARDS, {
-          message: `${code("cardIds")} may name at most ${MAX_PINNED_CARDS} cards`,
-        })
-      )
-      .annotate({
-        description: `Every pinned card's id exactly once, first to last. At most ${MAX_PINNED_CARDS}.`,
-      }),
-  }),
+        .annotate({ message: CARD_IDS })
+        .check(
+          Schema.isMaxLength(MAX_PINNED_CARDS, {
+            message: `${code("cardIds")} may name at most ${MAX_PINNED_CARDS} cards`,
+          })
+        )
+        .annotate({
+          description: `Every pinned card's id exactly once, first to last. At most ${MAX_PINNED_CARDS}.`,
+        }),
+    },
+    "PinOrderRequest"
+  ),
   createThumbnailUpload: body({
     fileSize: size("fileSize").annotate({
       description: `Bytes; at most ${THUMBNAIL_MAX_BYTES} (20 MB).`,
     }),
     // The type is checked with the upload, which answers UNSUPPORTED_TYPE.
-    mimeType: filledString("mimeType")
-      .check(
-        Schema.makeFilter(() => true, {
-          toJsonSchema: () => ({ enum: [...THUMBNAIL_MIME_TYPES] }),
-        })
-      )
-      .annotate({ description: THUMBNAIL_TYPES_DESCRIPTION }),
+    mimeType: filledString("mimeType", {
+      description: THUMBNAIL_TYPES_DESCRIPTION,
+      keywords: { enum: [...THUMBNAIL_MIME_TYPES] },
+    }),
   }),
   setCardThumbnail: body({
-    fileKey: filledString("fileKey").annotate({
+    fileKey: filledString("fileKey", {
       description:
         "From POST /v1/cards/{cardId}/thumbnail/upload, for this card",
     }),
   }),
-  setCardFavorite: body({ isFavorited: flag("isFavorited") }),
-  setCardPinned: body({ isPinned: flag("isPinned") }),
+  setCardFavorite: body(
+    { isFavorited: flag("isFavorited") },
+    "FavoriteRequest"
+  ),
+  setCardPinned: body({ isPinned: flag("isPinned") }, "PinRequest"),
   renameTag: body({
     from: tagSource("from", "The tag to rename, matched ignoring case."),
     to: tagName("to", "The new name, written exactly as given."),
@@ -293,17 +333,19 @@ export const PUBLIC_API_BODIES = {
       })
     ),
     ...folderRuleFields,
-  }).check(
-    Schema.makeFilter((value) => {
-      if (value.kind === "smart" && value.query === undefined) {
-        return "A smart folder needs a `query`";
-      }
-      if (value.kind !== "smart" && value.query !== undefined) {
-        return '`query` needs `kind: "smart"`';
-      }
-      return true;
-    })
-  ),
+  })
+    .check(
+      Schema.makeFilter((value) => {
+        if (value.kind === "smart" && value.query === undefined) {
+          return "A smart folder needs a `query`";
+        }
+        if (value.kind !== "smart" && value.query !== undefined) {
+          return '`query` needs `kind: "smart"`';
+        }
+        return true;
+      })
+    )
+    .annotate({ identifier: "FolderCreateRequest" }),
   updateFolder: body({
     name: Schema.optionalKey(folderName),
     color: Schema.optionalKey(
@@ -318,14 +360,16 @@ export const PUBLIC_API_BODIES = {
       })
     ),
     ...folderRuleFields,
-  }).check(
-    Schema.makeFilter(
-      (value) =>
-        UPDATE_FOLDER_FIELDS.some((field) => value[field] !== undefined) ||
-        `Body must include ${listNames(UPDATE_FOLDER_FIELDS)}`,
-      { toJsonSchema: () => ({ minProperties: 1 }) }
+  })
+    .check(
+      Schema.makeFilter(
+        (value) =>
+          UPDATE_FOLDER_FIELDS.some((field) => value[field] !== undefined) ||
+          `Body must include ${listNames(UPDATE_FOLDER_FIELDS)}`,
+        { toJsonSchema: () => ({ minProperties: 1 }) }
+      )
     )
-  ),
+    .annotate({ identifier: "FolderUpdateRequest" }),
   addCardsToFolder: folderCards,
   removeCardsFromFolder: folderCards,
 } as const satisfies Partial<
@@ -344,25 +388,6 @@ export const publicApiBodyFields = (
   operationId: PublicApiBodyOperationId
 ): readonly string[] => Object.keys(PUBLIC_API_BODIES[operationId].fields);
 
-const formatter = SchemaIssue.makeFormatterStandardSchemaV1();
-
-/** Every issue under `issue`, in the order the parser found them. */
-const leaves = (issue: SchemaIssue.Issue): SchemaIssue.Issue[] => {
-  switch (issue._tag) {
-    case "Composite":
-      return issue.issues.flatMap(leaves);
-    case "Pointer":
-      return leaves(issue.issue).map((leaf) =>
-        leaf._tag === "Pointer"
-          ? new SchemaIssue.Pointer([...issue.path, ...leaf.path], leaf.issue)
-          : new SchemaIssue.Pointer(issue.path, leaf)
-      );
-    default:
-      return [issue];
-  }
-};
-
-/** The first problem with a body, in the API's words. */
 const explainIssue = (
   operationId: PublicApiBodyOperationId,
   issue: SchemaIssue.Issue
@@ -386,7 +411,7 @@ const explainIssue = (
   ) {
     return `Body must include ${code(String(first.path[0]))}`;
   }
-  return formatter(first).issues[0]?.message ?? "Body is invalid";
+  return leafMessage(first);
 };
 
 /**

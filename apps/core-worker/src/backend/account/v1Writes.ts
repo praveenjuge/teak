@@ -1,16 +1,16 @@
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import {
   CheckoutRequest,
   CreateApiKeyRequest,
   SetEmailSavingRequest,
   UpdateMeRequest,
-} from "@teak/shared/publicApiSchemas/account";
+} from "@teak/api/schemas/account";
+import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import type { V1Write, V1WriteCall } from "../cards/v1/writes";
 import {
   appBackedRead,
+  decodeInput,
   pageAnswer,
   pageArgs,
-  parseInput,
 } from "../reads/v1/appBacked";
 import { v1Json } from "../reads/v1/envelope";
 import { appBackedWrite, bodyObject, noContent } from "../writes/v1/appBacked";
@@ -29,13 +29,13 @@ const param = (call: V1WriteCall, name: string) => call.params[name] ?? "";
 export const ACCOUNT_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> =
   {
     updateMe: appBackedWrite("settings/preferences:setLocale", {
-      input: (call) => parseInput(UpdateMeRequest, call.body),
+      input: (call) => decodeInput(UpdateMeRequest, call.body),
     }),
     deleteMe: appBackedWrite("accountDeletion:deleteMyAccount", {
       output: noContent,
     }),
     createApiKey: appBackedWrite("apiKeys:createUserApiKey", {
-      input: (call) => parseInput(CreateApiKeyRequest, call.body),
+      input: (call) => decodeInput(CreateApiKeyRequest, call.body),
       output: (key) => v1Json(201, withoutSource(key)),
     }),
     revokeAllApiKeys: appBackedWrite("apiKeys:revokeAllUserApiKeys"),
@@ -66,14 +66,14 @@ export const ACCOUNT_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> =
       }
     ),
     createCheckout: appBackedWrite("billing:createCheckoutLink", {
-      input: (call) => parseInput(CheckoutRequest, bodyObject(call)),
+      input: (call) => decodeInput(CheckoutRequest, bodyObject(call)),
       output: (url) => v1Json(200, { url }),
     }),
     createBillingPortal: appBackedWrite("billing:createCustomerPortal", {
       output: (url) => v1Json(200, { url }),
     }),
     setEmailSaving: async (call) => {
-      const { enabled } = parseInput(SetEmailSavingRequest, call.body);
+      const { enabled } = decodeInput(SetEmailSavingRequest, call.body);
       await appBackedWrite(
         enabled ? "inbound/settings:enable" : "inbound/settings:disable"
       )(call);
