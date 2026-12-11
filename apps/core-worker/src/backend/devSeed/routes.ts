@@ -1,9 +1,6 @@
 import { Effect, Option, Schema } from "effect";
-import { Hono } from "hono";
-import { fromPromise } from "../../boundary/entry";
-import { handle } from "../../boundary/route";
+import { jsonBody, route } from "../../boundary/router";
 import { GlobalDatabase, Vaults } from "../../services";
-import type { Env } from "../env";
 import { findSeedPack, isLocalDevWorker, unknownPackMessage } from "./packs";
 
 // `POST /internal/dev/seed`: seeds a dev pack into the account of a WorkOS
@@ -38,64 +35,60 @@ const accountFor = (workosUserId: string) =>
     Effect.orDie
   );
 
-export const devSeedRoutes = () => {
-  const routes = new Hono<{ Bindings: Env }>();
-
-  routes.post(
-    "/seed",
-    handle<{ Bindings: Env }>((c) =>
-      Effect.gen(function* () {
-        if (!isLocalDevWorker(c.env)) {
-          return c.json(
-            {
-              code: "FORBIDDEN",
-              error:
-                "Dev seeding runs only on a local stack: WORKOS_API_BASE_URL on a WorkOS emulator.",
-            },
-            403
-          );
-        }
-        const parsed = Schema.decodeUnknownOption(SeedBody)(
-          yield* fromPromise(() => c.req.json().catch(() => null))
+export const devSeedRoutes = () => [
+  route("POST", "/seed", ({ env, request }) =>
+    Effect.gen(function* () {
+      if (!isLocalDevWorker(env)) {
+        return Response.json(
+          {
+            code: "FORBIDDEN",
+            error:
+              "Dev seeding runs only on a local stack: WORKOS_API_BASE_URL on a WorkOS emulator.",
+          },
+          { status: 403 }
         );
-        if (Option.isNone(parsed)) {
-          return c.json(
-            {
-              code: "INVALID",
-              error:
-                "Expected { workosUserId: string, pack: string, page?: number, origin?: http(s) URL }",
-            },
-            400
-          );
-        }
-        const { workosUserId, pack, page = 0, origin } = parsed.value;
-        if (!findSeedPack(pack)) {
-          return c.json({ code: "INVALID", error: unknownPackMessage() }, 400);
-        }
-        const teakUserId = yield* accountFor(workosUserId);
-        if (!teakUserId) {
-          return c.json(
-            {
-              code: "NOT_FOUND",
-              error:
-                "No Teak account for that WorkOS user yet; sign in with it once to create it.",
-            },
-            404
-          );
-        }
-        const result = yield* Vaults.use((vaults) =>
-          vaults.call(teakUserId, (vault) =>
-            vault.runDevSeed(teakUserId, {
-              pack,
-              page,
-              ...(origin ? { origin } : {}),
-            })
-          )
+      }
+      const parsed = Schema.decodeUnknownOption(SeedBody)(
+        yield* jsonBody<unknown>(request)
+      );
+      if (Option.isNone(parsed)) {
+        return Response.json(
+          {
+            code: "INVALID",
+            error:
+              "Expected { workosUserId: string, pack: string, page?: number, origin?: http(s) URL }",
+          },
+          { status: 400 }
         );
-        return c.json(result, 200);
-      })
-    )
-  );
-
-  return routes;
-};
+      }
+      const { workosUserId, pack, page = 0, origin } = parsed.value;
+      if (!findSeedPack(pack)) {
+        return Response.json(
+          { code: "INVALID", error: unknownPackMessage() },
+          { status: 400 }
+        );
+      }
+      const teakUserId = yield* accountFor(workosUserId);
+      if (!teakUserId) {
+        return Response.json(
+          {
+            code: "NOT_FOUND",
+            error:
+              "No Teak account for that WorkOS user yet; sign in with it once to create it.",
+          },
+          { status: 404 }
+        );
+      }
+      const result = yield* Vaults.use((vaults) =>
+        vaults.call(teakUserId, (vault) =>
+          vault.runDevSeed(teakUserId, {
+            pack,
+            page,
+            ...(origin ? { origin } : {}),
+          })
+        )
+      );
+      return Response.json(result, { status: 200 });
+    })
+  ),
+];

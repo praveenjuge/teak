@@ -80,6 +80,38 @@ export const route = (
   handler: RouteHandler
 ): WebRoute => ({ handler, method, path });
 
+/** `routes` under `prefix`: `/dev` + `/seed` is `/dev/seed`. */
+export const prefixed = (
+  prefix: `/${string}`,
+  routes: readonly WebRoute[]
+): WebRoute[] =>
+  routes.map((each) => ({ ...each, path: `${prefix}${each.path}` }));
+
+/**
+ * `routes`, each run after `guard`: an `HttpAnswer` from the guard answers
+ * instead of the route, as a middleware would.
+ */
+export const guarded = (
+  guard: (
+    request: WorkerRequest["Service"]
+  ) => Effect.Effect<void, unknown, RouteServices>,
+  routes: readonly WebRoute[]
+): WebRoute[] =>
+  routes.map((each) => ({
+    ...each,
+    handler: (request) => Effect.andThen(guard(request), each.handler(request)),
+  }));
+
+/** The request's query parameter `name`, if it has one. */
+export const queryParam = (request: Request, name: string) =>
+  new URL(request.url).searchParams.get(name) ?? undefined;
+
+/** The request's JSON body, or null when it has none or isn't JSON. */
+export const jsonBody = <A = Record<string, unknown>>(request: Request) =>
+  Effect.tryPromise(() => request.json() as Promise<A>).pipe(
+    Effect.orElseSucceed(() => null)
+  );
+
 /** Registers `routes` with the router. */
 export const routesLayer = (routes: readonly WebRoute[]) =>
   Layer.effectDiscard(
@@ -111,7 +143,13 @@ export const makeRouter = (routes: readonly WebRoute[]) => {
   const httpEffect = Effect.runSync(
     HttpRouter.toHttpEffect(
       Layer.mergeAll(routesLayer(routes), notRouted)
-    ).pipe(Scope.provide(Scope.makeUnsafe()))
+    ).pipe(
+      // Routes check their own parameters (a user ID's 400, not a 404).
+      Effect.provideService(HttpRouter.RouterConfig, {
+        maxParamLength: 2048,
+      }),
+      Scope.provide(Scope.makeUnsafe())
+    )
   ) as unknown as Effect.Effect<
     HttpServerResponse.HttpServerResponse,
     unknown,

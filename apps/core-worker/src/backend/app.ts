@@ -157,6 +157,9 @@ export const createApp = ({
 
     // App Store Connect's webhook starts the Apple release status check
     // (src/backend/releases/appStoreConnect.ts).
+    // Operator routes (src/backend/internal.ts), behind the admin token.
+    ...internalRoutes(),
+
     route("POST", "/app-store-connect/events", ({ env, request }) =>
       fromPromise(() => handleAppStoreConnectWebhook(request, env))
     ),
@@ -171,8 +174,6 @@ export const createApp = ({
     }
   });
   app.use("/app/*", checkSession(keySet));
-
-  app.route("/internal", internalRoutes());
 
   // OAuth discovery, `GET /v1` and the MCP server (src/mcp), before
   // `/v1/*`, which would otherwise take `GET /v1`.
