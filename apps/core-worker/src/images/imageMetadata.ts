@@ -1,4 +1,6 @@
-import { runWorkersAi } from "../ai/workersAi";
+import { Effect } from "effect";
+import { AiCallFailed, aiCall, runAi } from "../ai/aiEffect";
+import type { WorkersAi } from "../ai/workersAi";
 import { errorMessage } from "../errors";
 import type { CoreEnv as Env } from "../index";
 import { InvalidOpInput, OpFailure } from "../opFailure";
@@ -171,14 +173,31 @@ interface VisionJsonRequest<T> {
   system: string;
 }
 
-const runVisionJson = async <T>(
-  env: Env,
+const MALFORMED_RESPONSE = "malformed_workers_ai_response";
+
+/** What an image AI call fails with. */
+export type ImageAiError = OpFailure | AiCallFailed;
+
+/** The message the failure is thrown with, which decides a retry. */
+const thrownMessage = (error: ImageAiError): string =>
+  errorMessage(error instanceof AiCallFailed ? error.cause : error);
+
+/**
+ * One vision call for JSON, tried again (up to
+ * `MAX_IMAGE_METADATA_VALIDATION_RETRIES` more times) when its answer is
+ * malformed or fails `parse`. Out of tries, a malformed answer fails with
+ * `AiCallFailed` (INTERNAL) and an unparseable one with INVALID_INPUT.
+ */
+const visionJson = <T>(
   request: VisionJsonRequest<T>
-): Promise<{ validationAttempt: number; value: T }> => {
-  let validationAttempt = 0;
-  while (true) {
-    try {
-      const response = await runWorkersAi(env, {
+): Effect.Effect<
+  { validationAttempt: number; value: T },
+  ImageAiError,
+  WorkersAi
+> => {
+  const attempt = (validationAttempt: number) =>
+    Effect.gen(function* () {
+      const response = yield* aiCall({
         functionId: request.functionId,
         input: {
           max_tokens: MAX_IMAGE_METADATA_OUTPUT_TOKENS,
@@ -208,27 +227,66 @@ const runVisionJson = async <T>(
       });
       const text = extractMessageText(response);
       if (text === null) {
-        throw new Error("malformed_workers_ai_response");
+        return yield* new AiCallFailed({
+          cause: new Error(MALFORMED_RESPONSE),
+        });
       }
       const value = request.parse(text);
       if (value === null) {
-        throw new InvalidOpInput(INVALID_IMAGE_OUTPUT);
+        return yield* new InvalidOpInput(INVALID_IMAGE_OUTPUT);
       }
       return { validationAttempt, value };
-    } catch (error) {
-      const message = errorMessage(error);
-      if (
-        validationAttempt >= MAX_IMAGE_METADATA_VALIDATION_RETRIES ||
-        ![INVALID_IMAGE_OUTPUT, "malformed_workers_ai_response"].includes(
-          message
-        )
-      ) {
-        throw error;
-      }
-      validationAttempt += 1;
-    }
-  }
+    });
+  const from = (
+    validationAttempt: number
+  ): Effect.Effect<
+    { validationAttempt: number; value: T },
+    ImageAiError,
+    WorkersAi
+  > =>
+    attempt(validationAttempt).pipe(
+      Effect.catchIf(
+        (error) =>
+          validationAttempt < MAX_IMAGE_METADATA_VALIDATION_RETRIES &&
+          [INVALID_IMAGE_OUTPUT, MALFORMED_RESPONSE].includes(
+            thrownMessage(error)
+          ),
+        () => from(validationAttempt + 1)
+      )
+    );
+  return from(0);
 };
+
+/** Tags, summary, language and text for an image, as an Effect. */
+export const imageMetadata = (
+  imageDataUrl: string,
+  title?: string | null
+): Effect.Effect<ImageMetadataResult, ImageAiError, WorkersAi> =>
+  Effect.gen(function* () {
+    const basePrompt = boundPrompt(
+      title
+        ? `Image title: ${title}\n\nAnalyze this image, generate tags and summary, and read its text:`
+        : "Analyze this image, generate tags and summary, and read its text:"
+    );
+    const { validationAttempt, value } = yield* visionJson({
+      // Some images send it repeating one line of `text` until the cap cuts
+      // the JSON off. A light penalty stops that and still keeps text that
+      // really repeats; 0.6 started dropping it.
+      frequencyPenalty: 0.3,
+      functionId: "teak.ai.metadata.image",
+      imageDataUrl,
+      parse: parseImageMetadata,
+      prompt: (attempt) => validationRetryPrompt(basePrompt, attempt),
+      system: IMAGE_ANALYSIS_SYSTEM_PROMPT,
+    });
+    if (validationAttempt >= MAX_IMAGE_METADATA_VALIDATION_RETRIES) {
+      // The last attempt asked for no text, so its answer can't say the
+      // image has none. Without `text`, callers leave the image unread.
+      const { text: _skipped, ...withoutText } = value;
+      return withoutText;
+    }
+    return value;
+  });
 
 export const generateImageMetadataForOp = async (
   env: Env,
@@ -248,29 +306,7 @@ export const generateImageMetadataForOp = async (
 ): Promise<ImageMetadataResult> => {
   const { dataUrl: imageDataUrl } =
     image ?? (await loadImageForAi(env, origin, sourceKey, now, imageFetch));
-  const basePrompt = boundPrompt(
-    title
-      ? `Image title: ${title}\n\nAnalyze this image, generate tags and summary, and read its text:`
-      : "Analyze this image, generate tags and summary, and read its text:"
-  );
-  const { validationAttempt, value } = await runVisionJson(env, {
-    // Some images send it repeating one line of `text` until the cap cuts
-    // the JSON off. A light penalty stops that and still keeps text that
-    // really repeats; 0.6 started dropping it.
-    frequencyPenalty: 0.3,
-    functionId: "teak.ai.metadata.image",
-    imageDataUrl,
-    parse: parseImageMetadata,
-    prompt: (attempt) => validationRetryPrompt(basePrompt, attempt),
-    system: IMAGE_ANALYSIS_SYSTEM_PROMPT,
-  });
-  if (validationAttempt >= MAX_IMAGE_METADATA_VALIDATION_RETRIES) {
-    // The last attempt asked for no text, so its answer can't say the
-    // image has none. Without `text`, callers leave the image unread.
-    const { text: _skipped, ...withoutText } = value;
-    return withoutText;
-  }
-  return value;
+  return await runAi(env, imageMetadata(imageDataUrl, title));
 };
 
 export const IMAGE_TEXT_SYSTEM_PROMPT = `You read the text in images. Answer directly without thinking step by step.
@@ -300,20 +336,24 @@ export const parseImageText = (raw: string): { text: string } | null => {
     : null;
 };
 
-export const readImageText = async (
-  env: Env,
+/** The text in an image, as an Effect. */
+export const imageText = (
   imageDataUrl: string,
   functionId: string
-): Promise<string> => {
-  const { value } = await runVisionJson(env, {
+): Effect.Effect<string, ImageAiError, WorkersAi> =>
+  visionJson({
     functionId,
     imageDataUrl,
     parse: parseImageText,
     prompt: imageTextRetryPrompt,
     system: IMAGE_TEXT_SYSTEM_PROMPT,
-  });
-  return value.text;
-};
+  }).pipe(Effect.map(({ value }) => value.text));
+
+export const readImageText = (
+  env: Env,
+  imageDataUrl: string,
+  functionId: string
+): Promise<string> => runAi(env, imageText(imageDataUrl, functionId));
 
 export const extractImageTextForOp = async (
   env: Env,
