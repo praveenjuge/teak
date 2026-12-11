@@ -8,8 +8,13 @@
   "files": {
     // .claude/skills links to .agents/skills. Biome follows the link but not
     // the .gitignore entries for the upstream skills under .agents/skills.
-    // packages/api/openapi.json is written by `bun run generate` there.
-    "includes": ["!!.claude/skills", "!!packages/api/openapi.json"]
+    // packages/api/openapi.json is written by `bun run generate` there, and
+    // v1Samples.json by packages/api/scripts/generate-native.ts.
+    "includes": [
+      "!!.claude/skills",
+      "!!packages/api/openapi.json",
+      "!!packages/shared/__tests__/fixtures/v1Samples.json"
+    ]
   },
   "plugins": [
     {
