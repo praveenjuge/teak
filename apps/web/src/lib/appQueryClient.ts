@@ -17,9 +17,10 @@ export const APP_QUERY_ROOT = "app";
  * - `"all"` (the default): every query on screen reads again, and reads
  *   that raced it can't overwrite its optimistic update.
  * - `"none"`: nothing reads again (a signed link, an upload's parts).
+ * - `"card-state"`: card lists and details after a favorite or pin changes.
  * - a list of keys: only those queries read again (a search ranking).
  */
-export type Invalidates = "all" | "none" | readonly QueryKey[];
+export type Invalidates = "all" | "none" | "card-state" | readonly QueryKey[];
 
 /** What a write tells the store: what it changes on screen. */
 export interface WriteMeta {
@@ -52,10 +53,28 @@ export const AFTER_WRITE_POLL_MS = 20_000;
 // counts a write while its own refresh starts.
 let writeEpoch = 0;
 let writesRunning = 0;
+let cardWriteEpoch = 0;
+let cardWritesRunning = 0;
 let writeEndedAt = Number.NEGATIVE_INFINITY;
 
+const CARD_STATE_READS = new Set([
+  "getCard",
+  "getHiddenCards",
+  "listCards",
+  "listLibraryCards",
+]);
+
+const readsCardState = (queryKey: QueryKey) =>
+  queryKey[0] === APP_QUERY_ROOT && CARD_STATE_READS.has(String(queryKey[1]));
+
 /** Where writes stand, to compare before and after a read. */
-export const writeState = () => ({ epoch: writeEpoch, running: writesRunning });
+export const writeState = (queryKey: QueryKey) => {
+  const cards = readsCardState(queryKey);
+  return {
+    epoch: writeEpoch + (cards ? cardWriteEpoch : 0),
+    running: writesRunning + (cards ? cardWritesRunning : 0),
+  };
+};
 
 /**
  * What a write sets off in the background (a card's processing, a job) shows
@@ -77,6 +96,36 @@ const pollWhileWorking = (query: Query) => {
 const shouldRetry = (failures: number, error: unknown) =>
   refusalOf(error) === undefined && failures <= 2;
 
+type MatchesQuery = (query: Query) => boolean;
+
+const pendingRefresh = new WeakMap<AppStore, MatchesQuery[]>();
+
+/** Merge the HTTP write's refresh with the vault's notification of it. */
+export const refreshLiveQueries = (
+  store: AppStore,
+  predicate: MatchesQuery
+) => {
+  if (!liveLibrary) {
+    Effect.runFork(store.invalidateQueries({ predicate }));
+    return;
+  }
+  const pending = pendingRefresh.get(store);
+  if (pending) {
+    pending.push(predicate);
+    return;
+  }
+  const batch = [predicate];
+  pendingRefresh.set(store, batch);
+  setTimeout(() => {
+    pendingRefresh.delete(store);
+    Effect.runFork(
+      store.invalidateQueries({
+        predicate: (query) => batch.some((matches) => matches(query)),
+      })
+    );
+  }, 100);
+};
+
 const refreshAfter = (store: AppStore, meta: unknown) => {
   const invalidates = invalidatesOf(meta);
   if (invalidates === "none") {
@@ -87,7 +136,13 @@ const refreshAfter = (store: AppStore, meta: unknown) => {
     writesRunning -= 1;
     writeEndedAt = Date.now();
     // Every read on screen reads again; the rest when next shown.
-    Effect.runFork(store.invalidateQueries({ queryKey: [APP_QUERY_ROOT] }));
+    refreshLiveQueries(store, ({ queryKey }) => queryKey[0] === APP_QUERY_ROOT);
+    return;
+  }
+  if (invalidates === "card-state") {
+    cardWriteEpoch += 1;
+    cardWritesRunning -= 1;
+    refreshLiveQueries(store, ({ queryKey }) => readsCardState(queryKey));
     return;
   }
   for (const queryKey of invalidates) {
@@ -110,9 +165,13 @@ export const makeAppStore = (policies: { retry?: false } = {}): AppStore => {
   });
   store.subscribe((event) => {
     if (event.type === "mutationStarted") {
-      if (invalidatesOf(event.meta) === "all") {
+      const invalidates = invalidatesOf(event.meta);
+      if (invalidates === "all") {
         writeEpoch += 1;
         writesRunning += 1;
+      } else if (invalidates === "card-state") {
+        cardWriteEpoch += 1;
+        cardWritesRunning += 1;
       }
     } else if (event.type === "mutationSettled") {
       // Failed or not, what's on screen reads again: a failed write may

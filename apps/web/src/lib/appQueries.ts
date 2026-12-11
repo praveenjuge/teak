@@ -92,7 +92,7 @@ const readKey = (
   load: Effect.Effect<unknown, unknown> = fetchKey(queryKey, pageParam)
 ): Effect.Effect<unknown, unknown> =>
   Effect.suspend(() => {
-    const before = writeState();
+    const before = writeState(queryKey);
     return load.pipe(
       Effect.map((result) =>
         keptAfterWrites(client, queryKey, pageParam, before, result)
@@ -108,7 +108,7 @@ const keptAfterWrites = (
   before: ReturnType<typeof writeState>,
   result: unknown
 ) => {
-  const after = writeState();
+  const after = writeState(queryKey);
   if (before.running === 0 && before.epoch === after.epoch) {
     return result;
   }
