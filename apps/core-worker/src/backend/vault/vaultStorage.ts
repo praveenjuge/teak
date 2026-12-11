@@ -1,6 +1,8 @@
 import { drizzle as drizzleD1 } from "drizzle-orm/d1";
 import { drizzle } from "drizzle-orm/durable-sqlite";
 import { Cause, Context, Effect, Exit, Layer, Schema, Semaphore } from "effect";
+import type { TeakConfig } from "../../services/config";
+import { observabilityLayer } from "../../services/observability";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import type { VaultDb } from "../reads/context";
@@ -188,6 +190,7 @@ export class BackupUploads extends Context.Service<
 
 /** What every vault program runs with. */
 export type VaultServices =
+  | TeakConfig
   | BackupBucket
   | BackupUploads
   | VaultEnv
@@ -199,6 +202,9 @@ export const vaultLayer = (
   env: Env
 ): Layer.Layer<VaultServices> =>
   Layer.mergeAll(
+    // Config, the Workers Logs logger, spans and error reports, as every
+    // Worker run gets them; a report outlives the call through `waitUntil`.
+    observabilityLayer(env, (promise) => state.waitUntil(promise)),
     BackupBucket.layer(env.VAULT_BACKUPS),
     BackupUploads.layer,
     VaultStorage.layer(state, env.GLOBAL_DB),

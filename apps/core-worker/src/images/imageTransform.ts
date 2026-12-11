@@ -4,6 +4,7 @@ import {
   parseFilesImagePath,
   parseFilesImageSourcePath,
 } from "@teak/shared/files/images";
+import { Clock, Effect } from "effect";
 import { objectIsFrozen } from "../deletionGate";
 import type { CoreEnv as Env } from "../index";
 import {
@@ -13,8 +14,8 @@ import {
   hmacSha256Hex,
   verifyHmacHex,
 } from "../protocol";
-import { FilesBucket, runThrowingCause } from "../services";
-import { throughImagesBinding } from "./imagesBinding";
+import { FilesBucket, type R2ReadFailed, runThrowingCause } from "../services";
+import { imagesBindingOutput } from "./imagesBinding";
 import { isSvgObject, MAX_SVG_SOURCE_BYTES } from "./svg";
 import { renderSvgToPng } from "./wasm";
 
@@ -47,34 +48,56 @@ type ImageFetch = (
   init?: RequestInit & { cf?: { image?: Record<string, unknown> } }
 ) => Promise<Response>;
 
-export const fetchPrivateImageSource = async (
+/**
+ * The rendition from Cloudflare's URL transformations, which fetch the
+ * original back from this Worker with a short-lived signed source URL.
+ */
+export const privateImageSource = Effect.fn("privateImageSource")(function* (
+  env: Env,
+  origin: string,
+  key: string,
+  image: Record<string, unknown>,
+  imageFetch: ImageFetch = fetch as ImageFetch,
+  now?: number
+) {
+  const nowSeconds = now ?? Math.floor((yield* Clock.currentTimeMillis) / 1000);
+  const sourceExpiresAt = String(nowSeconds + SOURCE_URL_TTL_SECONDS);
+  const sourceSignature = yield* Effect.promise(() =>
+    hmacSha256Hex(
+      env.FILES_SIGNING_SECRET,
+      buildImageSourceSigningPayload({ expiresAt: sourceExpiresAt, key })
+    )
+  );
+  const sourceUrl = new URL(
+    `${origin}${FILES_IMAGE_SOURCE_PATH}/${encodeURIComponent(key)}`
+  );
+  return yield* Effect.promise(() =>
+    imageFetch(sourceUrl, {
+      headers: {
+        Authorization: `Teak ${sourceExpiresAt}:${sourceSignature}`,
+      },
+      cf: {
+        image: {
+          ...image,
+          "origin-auth": "share-publicly",
+        },
+      },
+    })
+  );
+});
+
+/** `privateImageSource` as a Promise. */
+export const fetchPrivateImageSource = (
   env: Env,
   origin: string,
   key: string,
   image: Record<string, unknown>,
   imageFetch: ImageFetch = fetch as ImageFetch,
   now = Math.floor(Date.now() / 1000)
-): Promise<Response> => {
-  const sourceExpiresAt = String(now + SOURCE_URL_TTL_SECONDS);
-  const sourceSignature = await hmacSha256Hex(
-    env.FILES_SIGNING_SECRET,
-    buildImageSourceSigningPayload({ expiresAt: sourceExpiresAt, key })
+): Promise<Response> =>
+  Effect.runPromise(
+    privateImageSource(env, origin, key, image, imageFetch, now)
   );
-  const sourceUrl = new URL(
-    `${origin}${FILES_IMAGE_SOURCE_PATH}/${encodeURIComponent(key)}`
-  );
-  return await imageFetch(sourceUrl, {
-    headers: {
-      Authorization: `Teak ${sourceExpiresAt}:${sourceSignature}`,
-    },
-    cf: {
-      image: {
-        ...image,
-        "origin-auth": "share-publicly",
-      },
-    },
-  });
-};
 
 const renditionBounds = (
   rendition: FilesImageRendition
@@ -139,44 +162,50 @@ const bindingOutput = (
 
 const BINDING_TRANSFORM = { fit: "scale-down", sharpen: 1 } as const;
 
-export const transformViaBinding = (
-  env: Env,
+/**
+ * The rendition from the Images binding, or null when the binding can't
+ * make it (no binding, a source over its limit, no AVIF or WebP asked for,
+ * or a transform that failed).
+ */
+export const bindingRendition = Effect.fn("bindingRendition")(function* (
+  images: ImagesBinding | undefined,
   key: string,
   rendition: FilesImageRendition,
   accept: string | null,
   contentType: string,
-  sourceSize: number,
-  bucket: R2Bucket = env.BUCKET
-): Promise<Response | null> => {
+  sourceSize: number
+): Effect.fn.Return<Response | null, R2ReadFailed, FilesBucket> {
   const output = bindingOutput(accept, contentType);
   if (!output) {
-    return Promise.resolve(null);
+    return null;
   }
-  return throughImagesBinding(
-    env.IMAGES,
+  const files = yield* FilesBucket;
+  return yield* imagesBindingOutput(
+    images,
     sourceSize,
-    () => bucket.get(key),
-    async (images, object) => {
-      const preset = IMAGE_RENDITIONS[rendition];
-      const result = await images
-        .input(object.body)
-        .transform({
-          ...BINDING_TRANSFORM,
-          ...renditionBounds(rendition),
-        })
-        .output({ ...output, quality: preset.quality });
-      const response = result.response();
-      const headers = new Headers(response.headers);
-      headers.set("Content-Type", result.contentType());
-      headers.set("X-Content-Type-Options", "nosniff");
-      headers.set("Vary", "Accept");
-      return new Response(response.body, {
-        headers,
-        status: response.status,
-      });
-    }
+    files.get(key),
+    (binding, object) =>
+      Effect.promise(async () => {
+        const preset = IMAGE_RENDITIONS[rendition];
+        const result = await binding
+          .input(object.body)
+          .transform({
+            ...BINDING_TRANSFORM,
+            ...renditionBounds(rendition),
+          })
+          .output({ ...output, quality: preset.quality });
+        const response = result.response();
+        const headers = new Headers(response.headers);
+        headers.set("Content-Type", result.contentType());
+        headers.set("X-Content-Type-Options", "nosniff");
+        headers.set("Vary", "Accept");
+        return new Response(response.body, {
+          headers,
+          status: response.status,
+        });
+      })
   );
-};
+});
 
 const BINDING_CACHE_VERSION = [
   ...Object.values(IMAGE_RENDITIONS).map(
@@ -211,17 +240,15 @@ const edgeCacheResponse = (response: Response): Response => {
   return new Response(clone.body, { headers, status: clone.status });
 };
 
-const serveR2Object = async (
-  env: Env,
+const status = (code: number) => new Response(null, { status: code });
+
+const serveR2Object = Effect.fn("serveR2Object")(function* (
   key: string,
   method: string
-): Promise<Response> => {
-  const object = await runThrowingCause(
-    FilesBucket.layer(env.BUCKET),
-    FilesBucket.use((files) => files.get(key))
-  );
+) {
+  const object = yield* FilesBucket.use((files) => files.get(key));
   if (!object) {
-    return new Response(null, { status: 404 });
+    return status(404);
   }
   const headers = imageHeaders(
     object.httpMetadata?.contentType ?? "application/octet-stream"
@@ -229,43 +256,42 @@ const serveR2Object = async (
   headers.set("ETag", object.httpEtag);
   headers.set("Content-Length", String(object.size));
   if (method === "HEAD") {
-    await object.body.cancel();
+    yield* Effect.promise(() => object.body.cancel());
     return new Response(null, { headers });
   }
   return new Response(object.body, { headers });
-};
+});
 
-const serveSvg = async (
-  env: Env,
+const serveSvg = Effect.fn("serveSvg")(function* (
   key: string,
   rendition: FilesImageRendition,
   method: string
-): Promise<Response> => {
-  const object = await runThrowingCause(
-    FilesBucket.layer(env.BUCKET),
-    FilesBucket.use((files) => files.get(key))
-  );
+) {
+  const object = yield* FilesBucket.use((files) => files.get(key));
   if (!object) {
-    return new Response(null, { status: 404 });
+    return status(404);
   }
   if (object.size > MAX_SVG_SOURCE_BYTES) {
-    await object.body.cancel();
-    return new Response(null, { status: 413 });
+    yield* Effect.promise(() => object.body.cancel());
+    return status(413);
   }
-  const svg = await object.text();
-  const rendered = await renderSvgToPng(svg, IMAGE_RENDITIONS[rendition].edge);
+  const svg = yield* Effect.promise(() => object.text());
+  const rendered = yield* Effect.promise(() =>
+    renderSvgToPng(svg, IMAGE_RENDITIONS[rendition].edge)
+  );
   const headers = imageHeaders("image/png");
   headers.set("Content-Length", String(rendered.bytes.byteLength));
   return new Response(method === "HEAD" ? null : rendered.bytes, { headers });
-};
+});
 
-const validateOuterSignature = async (
+/** The status refusing a rendition URL's signature, or null when it's good. */
+const outerSignatureRefusal = Effect.fn("outerSignatureRefusal")(function* (
   env: Env,
   url: URL,
   key: string,
   rendition: FilesImageRendition,
   now: number
-): Promise<number | null> => {
+) {
   const expiresAt = url.searchParams.get("exp");
   const signature = url.searchParams.get("sig");
   if (isExpiredOrInvalid(expiresAt, now) || !signature) {
@@ -274,78 +300,106 @@ const validateOuterSignature = async (
   if (!expiresAt) {
     return 401;
   }
-  const valid = await verifyHmacHex(
-    env.FILES_SIGNING_SECRET,
-    buildImageSigningPayload({ expiresAt, key, rendition }),
-    signature
+  const valid = yield* Effect.promise(() =>
+    verifyHmacHex(
+      env.FILES_SIGNING_SECRET,
+      buildImageSigningPayload({ expiresAt, key, rendition }),
+      signature
+    )
   );
   return valid ? null : 403;
-};
+});
 
-export const handleImageSourceRequest = async (
+const isFrozen = (env: Env, key: string) =>
+  Effect.promise(() => objectIsFrozen(env, key));
+
+const nowSeconds = Effect.map(Clock.currentTimeMillis, (ms) =>
+  Math.floor(ms / 1000)
+);
+
+const cachedResponse = (edgeCache: Cache, cacheKey: Request) =>
+  Effect.map(
+    Effect.promise(() => edgeCache.match(cacheKey)),
+    (cached) => {
+      if (!cached) {
+        return null;
+      }
+      const headers = new Headers(cached.headers);
+      headers.set("Cache-Control", IMAGE_CACHE_CONTROL);
+      return new Response(cached.body, { headers, status: cached.status });
+    }
+  );
+
+/**
+ * The original, for Cloudflare's URL transformations only: they ask with a
+ * signed `Authorization` header and say so in `Via`.
+ */
+export const imageSourceResponse = Effect.fn("imageSourceResponse")(function* (
   request: Request,
   env: Env,
   url = new URL(request.url),
-  now = Math.floor(Date.now() / 1000)
-): Promise<Response> => {
+  now?: number
+): Effect.fn.Return<Response, R2ReadFailed, FilesBucket> {
+  const at = now ?? (yield* nowSeconds);
   const key = parseFilesImageSourcePath(url.pathname);
   const via = request.headers.get("via")?.toLowerCase() ?? "";
   const authorization = request.headers.get("authorization") ?? "";
   const match = /^Teak ([0-9]+):([a-f0-9]{64})$/u.exec(authorization);
   if (!(key && via.includes("image-resizing") && match)) {
-    return new Response(null, { status: 403 });
+    return status(403);
   }
   const expiresAt = match[1] ?? "";
   const signature = match[2] ?? "";
-  if (isExpiredOrInvalid(expiresAt, now)) {
-    return new Response(null, { status: 403 });
+  if (isExpiredOrInvalid(expiresAt, at)) {
+    return status(403);
   }
-  const valid = await verifyHmacHex(
-    env.FILES_SIGNING_SECRET,
-    buildImageSourceSigningPayload({ expiresAt, key }),
-    signature
+  const valid = yield* Effect.promise(() =>
+    verifyHmacHex(
+      env.FILES_SIGNING_SECRET,
+      buildImageSourceSigningPayload({ expiresAt, key }),
+      signature
+    )
   );
-  if (valid && (await objectIsFrozen(env, key))) {
-    return new Response(null, { status: 404 });
+  if (!valid) {
+    return status(403);
   }
-  return valid
-    ? await serveR2Object(env, key, request.method.toUpperCase())
-    : new Response(null, { status: 403 });
-};
+  if (yield* isFrozen(env, key)) {
+    return status(404);
+  }
+  return yield* serveR2Object(key, request.method.toUpperCase());
+});
 
-export const handleImageRequest = async (
+/** A signed rendition of a stored image. */
+export const imageResponse = Effect.fn("imageResponse")(function* (
   request: Request,
   env: Env,
   imageFetch: ImageFetch = fetch as ImageFetch,
-  now = Math.floor(Date.now() / 1000),
+  now?: number,
   ctx?: ExecutionContext,
   edgeCache: Cache | null = imageEdgeCache
-): Promise<Response> => {
+): Effect.fn.Return<Response, R2ReadFailed, FilesBucket> {
+  const at = now ?? (yield* nowSeconds);
   const url = new URL(request.url);
   const parsed = parseFilesImagePath(url.pathname);
   if (!parsed) {
-    return new Response(null, { status: 404 });
+    return status(404);
   }
-  const invalidStatus = await validateOuterSignature(
+  const refusal = yield* outerSignatureRefusal(
     env,
     url,
     parsed.key,
     parsed.rendition,
-    now
+    at
   );
-  if (invalidStatus) {
-    return new Response(null, { status: invalidStatus });
+  if (refusal) {
+    return status(refusal);
   }
-
-  if (await objectIsFrozen(env, parsed.key)) {
-    return new Response(null, { status: 404 });
+  if (yield* isFrozen(env, parsed.key)) {
+    return status(404);
   }
-  const metadata = await runThrowingCause(
-    FilesBucket.layer(env.BUCKET),
-    FilesBucket.use((files) => files.head(parsed.key))
-  );
+  const metadata = yield* FilesBucket.use((files) => files.head(parsed.key));
   if (!metadata) {
-    return new Response(null, { status: 404 });
+    return status(404);
   }
   const contentType =
     metadata.httpMetadata?.contentType
@@ -354,29 +408,30 @@ export const handleImageRequest = async (
       .toLowerCase() ?? "";
   const requiresBrowserSafeTranscode =
     contentType === "image/heic" || contentType === "image/heif";
+  // Kept warm in the edge cache after the response is sent.
+  const keep = (cacheKey: Request, response: Response) => {
+    if (request.method === "GET" && response.ok && edgeCache && ctx) {
+      ctx.waitUntil(edgeCache.put(cacheKey, edgeCacheResponse(response)));
+    }
+  };
   if (isSvgObject(parsed.key, contentType || undefined)) {
     const cacheKey = new Request(`${url.origin}${url.pathname}`);
-    if (request.method === "GET") {
-      const cached = edgeCache ? await edgeCache.match(cacheKey) : null;
+    if (request.method === "GET" && edgeCache) {
+      const cached = yield* cachedResponse(edgeCache, cacheKey);
       if (cached) {
-        const headers = new Headers(cached.headers);
-        headers.set("Cache-Control", IMAGE_CACHE_CONTROL);
-        return new Response(cached.body, { headers, status: cached.status });
+        return cached;
       }
     }
-    const response = await serveSvg(
-      env,
+    const response = yield* serveSvg(
       parsed.key,
       parsed.rendition,
       request.method
     );
-    if (request.method === "GET" && response.ok && edgeCache && ctx) {
-      ctx.waitUntil(edgeCache.put(cacheKey, edgeCacheResponse(response)));
-    }
+    keep(cacheKey, response);
     return response;
   }
   if (!contentType.startsWith("image/")) {
-    return new Response(null, { status: 415 });
+    return status(415);
   }
 
   const accept = request.headers.get("accept");
@@ -388,15 +443,13 @@ export const handleImageRequest = async (
       negotiatedFormat
     );
     if (request.method === "GET" && edgeCache) {
-      const cached = await edgeCache.match(cacheKey);
+      const cached = yield* cachedResponse(edgeCache, cacheKey);
       if (cached) {
-        const headers = new Headers(cached.headers);
-        headers.set("Cache-Control", IMAGE_CACHE_CONTROL);
-        return new Response(cached.body, { headers, status: cached.status });
+        return cached;
       }
     }
-    const bound = await transformViaBinding(
-      env,
+    const bound = yield* bindingRendition(
+      env.IMAGES,
       parsed.key,
       parsed.rendition,
       accept,
@@ -409,9 +462,7 @@ export const handleImageRequest = async (
         "ETag",
         `W/"${metadata.httpEtag.replace(/"/g, "")}-${parsed.rendition}"`
       );
-      if (request.method === "GET" && bound.ok && edgeCache && ctx) {
-        ctx.waitUntil(edgeCache.put(cacheKey, edgeCacheResponse(bound)));
-      }
+      keep(cacheKey, bound);
       return new Response(request.method === "GET" ? bound.body : null, {
         headers: bound.headers,
         status: bound.status,
@@ -419,38 +470,28 @@ export const handleImageRequest = async (
     }
   }
 
-  const transformOptions = buildImageTransformOptions(
-    parsed.rendition,
-    request.headers.get("accept")
-  );
+  const transformOptions = buildImageTransformOptions(parsed.rendition, accept);
   if (!transformOptions.format && requiresBrowserSafeTranscode) {
     // HEIC/HEIF originals are not browser-safe. Always ask the URL fallback
     // for JPEG when the client did not negotiate AVIF or WebP.
     transformOptions.format = "jpeg";
   }
-  const transformed = await fetchPrivateImageSource(
+  const transformed = yield* privateImageSource(
     env,
     url.origin,
     parsed.key,
     transformOptions,
     imageFetch,
-    now
+    at
   );
 
   if (!transformed.ok) {
     // URL transformations read AVIF only on Enterprise plans, so an AVIF
     // original is served as stored; every browser and app Teak supports
     // decodes it.
-    const browserSafe = new Set([
-      "image/avif",
-      "image/gif",
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-    ]);
-    return browserSafe.has(contentType)
-      ? await serveR2Object(env, parsed.key, request.method)
-      : new Response(null, { status: 415 });
+    return BROWSER_SAFE_ORIGINALS.has(contentType)
+      ? yield* serveR2Object(parsed.key, request.method)
+      : status(415);
   }
 
   const transformedContentType =
@@ -463,8 +504,10 @@ export const handleImageRequest = async (
     requiresBrowserSafeTranscode &&
     !BROWSER_SAFE_TRANSCODE_TYPES.has(transformedContentType)
   ) {
-    await transformed.body?.cancel();
-    return new Response(null, { status: 415 });
+    yield* Effect.promise(async () => {
+      await transformed.body?.cancel();
+    });
+    return status(415);
   }
 
   const headers = new Headers(transformed.headers);
@@ -475,4 +518,38 @@ export const handleImageRequest = async (
     headers,
     status: transformed.status,
   });
-};
+});
+
+const BROWSER_SAFE_ORIGINALS = new Set([
+  "image/avif",
+  "image/gif",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+
+/** Runs a handler with `env.BUCKET`; an R2 failure rejects as R2 threw. */
+const respond = (
+  env: Env,
+  effect: Effect.Effect<Response, R2ReadFailed, FilesBucket>
+): Promise<Response> => runThrowingCause(FilesBucket.layer(env.BUCKET), effect);
+
+/** `imageSourceResponse` as a Promise, for the Worker's fetch handler. */
+export const handleImageSourceRequest = (
+  request: Request,
+  env: Env,
+  url = new URL(request.url),
+  now = Math.floor(Date.now() / 1000)
+): Promise<Response> =>
+  respond(env, imageSourceResponse(request, env, url, now));
+
+/** `imageResponse` as a Promise, for the Worker's fetch handler. */
+export const handleImageRequest = (
+  request: Request,
+  env: Env,
+  imageFetch: ImageFetch = fetch as ImageFetch,
+  now = Math.floor(Date.now() / 1000),
+  ctx?: ExecutionContext,
+  edgeCache: Cache | null = imageEdgeCache
+): Promise<Response> =>
+  respond(env, imageResponse(request, env, imageFetch, now, ctx, edgeCache));
