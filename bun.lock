@@ -96,7 +96,7 @@
       "name": "@teak/extension",
       "version": "1.1.1",
       "dependencies": {
-        "@effect/platform-browser": "4.2.1",
+        "@effect/platform-browser": "catalog:",
         "@teak/i18n": "workspace:*",
         "@teak/shared": "workspace:*",
         "class-variance-authority": "catalog:",
@@ -141,6 +141,7 @@
         "@dnd-kit/sortable": "10.0.0",
         "@dnd-kit/utilities": "3.2.2",
         "@editorcn/block-editor": "0.6.3",
+        "@effect/platform-browser": "catalog:",
         "@effect/platform-cloudflare": "catalog:",
         "@floating-ui/dom": "1.8.0",
         "@tanstack/react-query": "5.108.7",
@@ -338,6 +339,7 @@
   },
   "catalog": {
     "@cf-wasm/photon": "^0.4.0",
+    "@effect/platform-browser": "4.2.1",
     "@effect/platform-bun": "4.2.1",
     "@effect/platform-cloudflare": "4.2.1",
     "@effect/platform-node": "4.2.1",

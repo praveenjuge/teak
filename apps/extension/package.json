@@ -19,7 +19,7 @@
     "zip:firefox": "wxt zip -b firefox"
   },
   "dependencies": {
-    "@effect/platform-browser": "4.2.1",
+    "@effect/platform-browser": "catalog:",
     "@teak/i18n": "workspace:*",
     "@teak/shared": "workspace:*",
     "class-variance-authority": "catalog:",

@@ -1,7 +1,6 @@
 import { useTranslations } from "@teak/i18n/react";
 import type { FileFormat } from "@teak/shared/fileFormats";
-import { common, createLowlight } from "lowlight";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import "./sourceCodePreview.css";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -9,27 +8,12 @@ import {
   requestFileTextPreview,
   textPreviewKey,
 } from "./fileTextPreviewCache";
-import { type MarkdownRenderOptions, renderMarkdown } from "./MarkdownRenderer";
-
-const highlighter = createLowlight(common);
-const SUPPORTED_LANGUAGES: Record<string, string> = {
-  css: "css",
-  html: "xml",
-  javascript: "javascript",
-  js: "javascript",
-  jsx: "javascript",
-  json: "json",
-  markdown: "markdown",
-  markup: "xml",
-  mdx: "xml",
-  ts: "typescript",
-  tsx: "typescript",
-  typescript: "typescript",
-};
-
-type HighlightNode = ReturnType<
-  typeof highlighter.highlight
->["children"][number];
+import { grammarFor, type HighlightNode } from "./highlightCode";
+import {
+  type MarkdownRenderOptions,
+  renderMarkdownTokens,
+} from "./MarkdownRenderer";
+import { useHighlightedCode, useMarkdownTokens } from "./offThread";
 
 const renderHighlightNode = (node: HighlightNode, key: number): ReactNode => {
   if (node.type === "text") {
@@ -55,13 +39,8 @@ interface SourceCodePreviewProps {
 }
 
 export function SourceCodePreview({ code, language }: SourceCodePreviewProps) {
-  const grammar =
-    language && Object.hasOwn(SUPPORTED_LANGUAGES, language)
-      ? SUPPORTED_LANGUAGES[language]
-      : undefined;
-  const content = grammar
-    ? highlighter.highlight(grammar, code).children.map(renderHighlightNode)
-    : code;
+  const highlighted = useHighlightedCode(code, grammarFor(language));
+  const content = highlighted ? highlighted.map(renderHighlightNode) : code;
 
   return (
     <pre
@@ -88,10 +67,16 @@ const PREVIEW_RENDER_OPTIONS: MarkdownRenderOptions = {
 };
 
 export function SafeMarkdownPreview({ source }: { source: string }) {
-  return (
-    <div className="typeset typeset-docs max-w-[37em] pb-6">
-      {renderMarkdown(source, PREVIEW_RENDER_OPTIONS)}
-    </div>
+  const tokens = useMarkdownTokens(source);
+  const body = useMemo(
+    () =>
+      tokens ? renderMarkdownTokens(tokens, PREVIEW_RENDER_OPTIONS) : null,
+    [tokens]
+  );
+  return body ? (
+    <div className="typeset typeset-docs max-w-[37em] pb-6">{body}</div>
+  ) : (
+    <MarkdownPreviewSkeleton />
   );
 }
 

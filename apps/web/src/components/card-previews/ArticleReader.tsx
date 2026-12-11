@@ -35,8 +35,9 @@ import {
 import {
   type MarkdownImage,
   type MarkdownRenderOptions,
-  renderMarkdown,
+  renderMarkdownTokens,
 } from "./MarkdownRenderer";
+import { useMarkdownTokens } from "./offThread";
 
 /**
  * The attribute on the reader's root `<article>`. Phase 8's highlight layer
@@ -274,15 +275,17 @@ export function ArticleReader({
   }, [opened, wordCount, category]);
 
   const markdown = loaded.status === "ready" ? loaded.markdown : undefined;
+  // A long article is lexed in the text preview worker (`offThread.ts`).
+  const tokens = useMarkdownTokens(markdown);
   const body = useMemo(
     () =>
-      markdown === undefined
+      tokens === undefined
         ? null
-        : renderMarkdown(markdown, {
+        : renderMarkdownTokens(tokens, {
             ...READER_RENDER_OPTIONS,
             openingTitle: title,
           }),
-    [markdown, title]
+    [tokens, title]
   );
   const images = useMemo<ReaderImages>(
     () => ({ cardId: card.id, imageUrls }),
@@ -315,7 +318,10 @@ export function ArticleReader({
       />
     );
   }
-  if (loaded.status === "loading") {
+  if (
+    loaded.status === "loading" ||
+    (loaded.status === "ready" && body === null)
+  ) {
     return <ArticleSkeleton />;
   }
   if (loaded.status !== "ready" || !article) {

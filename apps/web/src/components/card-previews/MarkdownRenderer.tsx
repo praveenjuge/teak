@@ -401,11 +401,20 @@ function renderFootnotes(context: Context): ReactNode {
   );
 }
 
-export function renderMarkdown(
+/** Markdown as React elements: `renderMarkdownTokens` over its tokens. */
+export const renderMarkdown = (
   source: string,
   options: MarkdownRenderOptions = {}
+): ReactNode => renderMarkdownTokens(lexMarkdown(source), options);
+
+/**
+ * Markdown's tokens (`lexMarkdown`, here or in the text preview worker) as
+ * React elements.
+ */
+export function renderMarkdownTokens(
+  tokens: Token[],
+  options: MarkdownRenderOptions = {}
 ): ReactNode {
-  const tokens = lexMarkdown(source);
   const context: Context = {
     definitions: footnoteDefinitions(tokens),
     footnoteOrder: [],
