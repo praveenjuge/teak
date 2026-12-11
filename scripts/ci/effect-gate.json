@@ -48,12 +48,12 @@
     "fetch": 0
   },
   "packages/sdk": {
-    "async": 26,
+    "async": 7,
     "newPromise": 0,
     "promiseApi": 3,
-    "thenChain": 2,
-    "tryCatch": 5,
-    "fetch": 1
+    "thenChain": 0,
+    "tryCatch": 1,
+    "fetch": 0
   },
   "packages/shared": {
     "async": 12,

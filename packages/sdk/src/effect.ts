@@ -28,11 +28,20 @@ import { Context, Layer } from "effect";
 import { makeTeakClient, type TeakEffectClient } from "./client";
 import type { TeakClientOptions } from "./model";
 
+export type { AuthDiscovery, OAuthSurface } from "./authDiscovery";
+export { type AuthDiscoveryError, authServer } from "./authServer";
 export {
   type CreateCardFromFileEffectInput,
   makeTeakClient,
   type TeakEffectClient,
 } from "./client";
+export {
+  type ConnectRequestError,
+  connectOwnerId,
+  connectTokens,
+  disconnectGrant,
+  pkceChallenge,
+} from "./connectEffects";
 export {
   AUTH_ERROR_CODES,
   ERROR_CODES,
@@ -43,12 +52,28 @@ export {
   teakErrorKind,
 } from "./errors";
 export * from "./model";
+export { OAuthForeignFailure, OAuthInvalid, OAuthTimedOut } from "./oauthHttp";
+export {
+  type OAuthAuthorize,
+  type OAuthCredentialStore,
+  type OAuthCredentials,
+  OAuthSessionError,
+  type OAuthSessionOptions,
+  type OAuthSignInInput,
+  type OAuthSignOutResult,
+} from "./oauthSession";
+export {
+  makeOAuthSession,
+  type OAuthSessionEffects,
+  type OAuthSessionFailure,
+} from "./oauthSessionEffect";
 export { buildCardsSearchParams } from "./parse";
 export {
   DEFAULT_WAIT_TIMEOUT_MS,
   type WaitEffectOptions,
   waitForEffect,
 } from "./waitEffect";
+export type { ConnectTokenResult } from "./workosConnect";
 
 /** The Teak API client as a service; build it with `TeakClient.layer`. */
 export class TeakClient extends Context.Service<TeakClient, TeakEffectClient>()(
