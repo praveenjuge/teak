@@ -31,7 +31,6 @@ import {
 } from "@teak/shared/publicApiContract";
 import { Data, Effect } from "effect";
 import { Hono } from "hono";
-import { fromPromise } from "../../boundary/entry";
 import { handle } from "../../boundary/route";
 import { API_PROXY_MAX_BODY_BYTES } from "../../edge/apiProxy";
 import { jsonRpcRateLimited } from "../../edge/edgeRateLimit";
@@ -39,8 +38,8 @@ import { errorMessage } from "../../errors";
 import type { Bindings, TeakConfig } from "../../services";
 import { readText, settings } from "../../services/config";
 import { edgeHandoffFor, handedOffCaller } from "../auth/edgeHandoff";
-import { limitApiRequest, limitInvalidAuth } from "../auth/rateLimits";
-import { authorizeV1, type V1Caller } from "../auth/v1Caller";
+import { apiRequestLimit, invalidAuthLimit } from "../auth/rateLimits";
+import { authorizedCaller, type V1Caller } from "../auth/v1Caller";
 import type { Env } from "../env";
 import { v1Operation } from "../reads/v1/operation";
 import {
@@ -55,7 +54,7 @@ import {
 // per-request messages, the 2025 Streamable HTTP fallback, version
 // negotiation, JSON-RPC, batches, notifications). The
 // bearer (an API key or a Connect token for the MCP resource) is checked
-// first, by the same `authorizeV1` as `/v1`, or taken from the edge proxy,
+// first, by the same `authorizedCaller` as `/v1`, or taken from the edge proxy,
 // which checked it already. Each tool call runs the public API operation its
 // catalog entry names (`shared/mcp/tools.ts`) through `serveV1Operation`, the
 // `/v1` routes' own reads and writes, so its answer is the API's. The
@@ -114,7 +113,7 @@ const readCardView = async (env: Env): Promise<string> => {
 
 /** `executePublicApiOperation`: runs an operation for a tool, as the caller. */
 const executeOperation = (
-  { caller, charged, env, origin }: McpCall,
+  { caller, charged, origin }: McpCall,
   call: PublicApiOperationCall
 ) =>
   Effect.gen(function* () {
@@ -136,7 +135,7 @@ const executeOperation = (
     }
     const limited = charged
       ? null
-      : yield* fromPromise(() => limitApiRequest(env, caller));
+      : yield* apiRequestLimit(caller).pipe(Effect.orDie);
     if (limited) {
       return apiJson(limited.status, limited.body, limited.headers);
     }
@@ -257,12 +256,12 @@ export const mcpRequest = (env: Env, request: Request) =>
     const handoff = edgeHandoffFor(request);
     const caller =
       handedOffCaller(handoff, "mcp") ??
-      (yield* fromPromise(() => authorizeV1(env, request, "mcp")));
+      (yield* authorizedCaller(env, request, "mcp").pipe(Effect.orDie));
     if (!("teakUserId" in caller)) {
       // A credential that didn't check out spends the shared limit.
       const limited =
         caller.status === 401
-          ? yield* fromPromise(() => limitInvalidAuth(env, handoff))
+          ? yield* invalidAuthLimit(env, handoff).pipe(Effect.orDie)
           : null;
       if (limited) {
         return withMcpCors(
@@ -311,7 +310,7 @@ export const mcpRequest = (env: Env, request: Request) =>
     }
     const batch = messages > 1;
     if (!batch) {
-      const limited = yield* fromPromise(() => limitApiRequest(env, caller));
+      const limited = yield* apiRequestLimit(caller).pipe(Effect.orDie);
       if (limited) {
         return withMcpCors(
           jsonRpcRateLimited(

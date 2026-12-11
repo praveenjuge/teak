@@ -24,15 +24,15 @@ import {
 } from "effect/http";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import type { JWTVerifyGetKey } from "jose";
-import { fromPromise } from "../../../boundary/entry";
+import { failureOf, fromPromise } from "../../../boundary/entry";
 import { errorMessage } from "../../../errors";
 import type { Bindings, TeakConfig } from "../../../services";
 import { authConfig } from "../../account/reads";
-import { runBootstrap } from "../../auth/bootstrap";
+import { bootstrap } from "../../auth/bootstrap";
 import { edgeHandoffFor, handedOffCaller } from "../../auth/edgeHandoff";
-import { serveOAuthDisconnect } from "../../auth/oauthDisconnect";
-import { limitApiRequest, limitInvalidAuth } from "../../auth/rateLimits";
-import { authorizeV1, type V1Caller } from "../../auth/v1Caller";
+import { oauthDisconnect } from "../../auth/oauthDisconnect";
+import { apiRequestLimit, invalidAuthLimit } from "../../auth/rateLimits";
+import { authorizedCaller, type V1Caller } from "../../auth/v1Caller";
 import { bearerToken, checkSessionToken } from "../../auth/workosSession";
 import type { Env } from "../../env";
 import { notServedBody } from "../serve";
@@ -91,7 +91,7 @@ const NO_CALLER = new Set<PublicApiOperationId>([
 ]);
 
 /**
- * The credential, checked as the edge or `authorizeV1` checks it, and the
+ * The credential, checked as the edge or `authorizedCaller` checks it, and the
  * request limit for keys and Connect clients: the caller, or the refusal.
  */
 const authorize = (state: V1RequestState) =>
@@ -102,12 +102,14 @@ const authorize = (state: V1RequestState) =>
     const handoff = edgeHandoffFor(request);
     const caller =
       handedOffCaller(handoff, "api") ??
-      (yield* fromPromise(() => authorizeV1(env, request, "api", { keySet })));
+      (yield* authorizedCaller(env, request, "api", { keySet }).pipe(
+        Effect.orDie
+      ));
     if (!("teakUserId" in caller)) {
       // A credential that didn't check out spends the shared limit.
       const limited =
         caller.status === 401
-          ? yield* fromPromise(() => limitInvalidAuth(env, handoff))
+          ? yield* invalidAuthLimit(env, handoff).pipe(Effect.orDie)
           : null;
       const refusal = limited ?? caller;
       return v1Answer(refusal.status, refusal.body, refusal.headers);
@@ -116,7 +118,7 @@ const authorize = (state: V1RequestState) =>
     // vault's write limits; the per-credential request limit is for keys
     // and Connect clients.
     if (!caller.session) {
-      const limited = yield* fromPromise(() => limitApiRequest(env, caller));
+      const limited = yield* apiRequestLimit(caller).pipe(Effect.orDie);
       if (limited) {
         return v1Answer(limited.status, limited.body, limited.headers);
       }
@@ -306,7 +308,7 @@ const serveOperation = (state: V1RequestState) =>
       // A Connect grant's disconnect answers with no body and needs no
       // live token, so it runs outside the vault.
       case "disconnectOAuthConsent":
-        return yield* fromPromise(() => serveOAuthDisconnect(env, request));
+        return yield* oauthDisconnect(env, request).pipe(Effect.orDie);
       // Sign-in's settings need no credential and no vault.
       case "getAuthConfig":
         return v1Answer(200, authConfig({ env }));
@@ -482,10 +484,11 @@ const v1Bootstrap = (env: Env, request: Request, keys: JWTVerifyGetKey) =>
     if ("error" in args) {
       return v1Answer(400, { code: "INVALID_INPUT", error: args.error });
     }
-    const result = yield* Effect.tryPromise({
-      try: () => runBootstrap(env, verified.claims, args.value),
-      catch: (cause) => new BootstrapFailed({ cause }),
-    });
+    const result = yield* bootstrap(env, verified.claims, args.value).pipe(
+      Effect.catchCause((cause) =>
+        Effect.fail(new BootstrapFailed({ cause: failureOf(cause) }))
+      )
+    );
     return v1Answer(200, result);
   }).pipe(
     Effect.catchTags({
