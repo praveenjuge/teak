@@ -83,7 +83,7 @@ export const orderingPack: SeedPack = {
   description:
     "1,000 cards saved over ten years but inserted in shuffled order; each names its index and saved date. 200 per page.",
   seed: (bg, { page }) =>
-    bg.write((ctx) => {
+    bg.writing((ctx) => {
       const pageCards = orderingScenarioPage(page);
       if (pageCards.length === 0) {
         return ALREADY_SEEDED;

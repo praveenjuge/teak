@@ -1,3 +1,5 @@
+import { Effect } from "effect";
+import { runRejectingAsThrown } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
 import { isWorkosProductionApi, parseWorkosApiBase } from "../workos/workosApi";
 import type { SeedOptions, SeedPack, SeedResult } from "./cards";
@@ -56,13 +58,20 @@ export interface DevSeedInput extends SeedOptions {
  * Seeds one pack into the vault's account, in its vault
  * (`UserVault.runDevSeed`, which checks `isLocalDevWorker` first).
  */
-export const runDevSeed = (
+export const devSeed = (
   bg: BackgroundContext,
   { pack: name, ...options }: DevSeedInput
-): Promise<SeedResult> => {
+): Effect.Effect<SeedResult, unknown> => {
   const pack = findSeedPack(name);
-  if (!pack) {
-    throw new Error(unknownPackMessage());
-  }
-  return pack.seed(bg, options);
+  return pack
+    ? Effect.suspend(() => pack.seed(bg, options)).pipe(
+        Effect.withSpan("devSeed", { attributes: { pack: name } })
+      )
+    : Effect.die(new Error(unknownPackMessage()));
 };
+
+/** `devSeed` as a Promise that rejects with what was thrown. */
+export const runDevSeed = (
+  bg: BackgroundContext,
+  input: DevSeedInput
+): Promise<SeedResult> => runRejectingAsThrown(devSeed(bg, input));

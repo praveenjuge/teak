@@ -1,9 +1,11 @@
+import { and, eq, isNull } from "drizzle-orm";
 import { Effect, Option, Schema } from "effect";
 import { Hono } from "hono";
 import { fromPromise } from "../../boundary/entry";
 import { handle } from "../../boundary/route";
-import { Vaults } from "../../services";
+import { GlobalDatabase, Vaults } from "../../services";
 import type { Env } from "../env";
+import { users } from "../global/schema";
 import { findSeedPack, isLocalDevWorker, unknownPackMessage } from "./packs";
 
 // `POST /internal/dev/seed`: seeds a dev pack into the account of a WorkOS
@@ -27,15 +29,21 @@ const SeedBody = Schema.Struct({
 });
 
 /** The live account linked to a WorkOS user, from D1 `users`. */
-const accountFor = async (db: D1Database, workosUserId: string) =>
-  (
-    await db
-      .prepare(
-        "SELECT teak_user_id FROM users WHERE workos_user_id = ? AND deleted_at IS NULL LIMIT 1"
-      )
-      .bind(workosUserId)
-      .first<{ teak_user_id: string }>()
-  )?.teak_user_id ?? null;
+const accountFor = (workosUserId: string) =>
+  GlobalDatabase.use((global) =>
+    global.query((db) =>
+      db
+        .select({ teakUserId: users.teakUserId })
+        .from(users)
+        .where(
+          and(eq(users.workosUserId, workosUserId), isNull(users.deletedAt))
+        )
+        .limit(1)
+    )
+  ).pipe(
+    Effect.map(([owner]) => owner?.teakUserId ?? null),
+    Effect.orDie
+  );
 
 export const devSeedRoutes = () => {
   const routes = new Hono<{ Bindings: Env }>();
@@ -71,9 +79,7 @@ export const devSeedRoutes = () => {
         if (!findSeedPack(pack)) {
           return c.json({ code: "INVALID", error: unknownPackMessage() }, 400);
         }
-        const teakUserId = yield* fromPromise(() =>
-          accountFor(c.env.GLOBAL_DB, workosUserId)
-        );
+        const teakUserId = yield* accountFor(workosUserId);
         if (!teakUserId) {
           return c.json(
             {

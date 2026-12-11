@@ -1,7 +1,8 @@
 import { PAGE_ARCHIVE_ROLE } from "@teak/shared/files/pageArchive";
+import { Effect } from "effect";
 import { registerOwnedObject } from "../../workflows/cardProcessing/vault/ownership";
 import type { BackgroundContext } from "../background/context";
-import { isCoreConfigured, putObject } from "../background/core";
+import { putObject } from "../background/core";
 import {
   type CompletedCardDef,
   insertCompletedCards,
@@ -9,8 +10,11 @@ import {
 import {
   ALREADY_SEEDED,
   type SeedPack,
+  type SeedResult,
+  seedCall,
   seededCardByUrl,
   seedObjectKey,
+  storeSeedObjects,
 } from "./cards";
 
 // `dead-links`: link cards with archived copies whose pages answer 404, 410, 403, 500, slowly or not at all, for the
@@ -177,46 +181,42 @@ export const deadLinksScenario = (bg: BackgroundContext, origin: string) => {
 };
 
 /** `writeStubPageArchives`: stores each copy the account may still own. */
-const writeStubPageArchives = async (
+const writeStubPageArchives = (
   bg: BackgroundContext,
   archives: StubArchive[]
-) => {
-  if (!isCoreConfigured(bg.env)) {
-    console.warn(
-      "[devSeed] No Core Worker: the dead-links copies aren't stored"
-    );
-    return;
-  }
-  try {
-    for (const archive of archives) {
-      if (
-        await registerOwnedObject(bg, {
-          key: archive.key,
-          userId: bg.teakUserId,
-        })
-      ) {
-        await putObject(bg.env, {
-          body: encoder.encode(stubArchiveHtml(archive)),
-          contentType: "text/html; charset=utf-8",
-          key: archive.key,
-        });
-      }
-    }
-  } catch (error) {
-    console.error("[devSeed] Storing the dead-links copies failed", {
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
-};
+) =>
+  storeSeedObjects(
+    bg,
+    "dead-links copies",
+    Effect.forEach(
+      archives,
+      (archive) =>
+        Effect.gen(function* () {
+          const owned = yield* seedCall(() =>
+            registerOwnedObject(bg, { key: archive.key, userId: bg.teakUserId })
+          );
+          if (owned) {
+            yield* seedCall(() =>
+              putObject(bg.env, {
+                body: encoder.encode(stubArchiveHtml(archive)),
+                contentType: "text/html; charset=utf-8",
+                key: archive.key,
+              })
+            );
+          }
+        }),
+      { discard: true }
+    )
+  );
 
 export const deadLinksPack: SeedPack = {
   name: "dead-links",
   description:
     "Link cards with archived copies whose pages are gone or not: 404, 410, a domain that no longer exists (opens the copy), 403, 500, a page that answers after 6 seconds and a live one (open the original), plus a 404 with no copy (opens directly), one in Trash and a text-only copy. They point at httpbin.org unless `origin` names a server that answers `/status/<code>` and `/delay/<s>`. The copies are small pages written through the Core Worker. Search `#scenario-dead-links`.",
-  seed: async (bg, { origin }) => {
+  seed: Effect.fn("devSeed.deadLinks")(function* (bg, { origin }) {
     const { archives, defs } = deadLinksScenario(bg, deadLinksOrigin(origin));
     const marker = defs[0]?.url;
-    const seeded = await bg.write((ctx) => {
+    const seeded = yield* bg.writing((ctx) => {
       if (marker && seededCardByUrl(ctx, marker)) {
         return false;
       }
@@ -226,7 +226,7 @@ export const deadLinksPack: SeedPack = {
     if (!seeded) {
       return ALREADY_SEEDED;
     }
-    await writeStubPageArchives(bg, archives);
-    return { status: "seeded", cards: defs.length };
-  },
+    yield* writeStubPageArchives(bg, archives);
+    return { status: "seeded", cards: defs.length } as SeedResult;
+  }),
 };

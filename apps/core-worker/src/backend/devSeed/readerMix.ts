@@ -17,10 +17,12 @@ import {
   stagePending,
 } from "@teak/shared/processingStatus";
 import { codePointLength } from "@teak/shared/utils/codePoints";
+import { Effect } from "effect";
+import type { GlobalDatabaseFailed } from "../../services/globalDatabase";
 import { saveArticleText } from "../../workflows/cardProcessing/vault/articleText";
 import { registerOwnedObject } from "../../workflows/cardProcessing/vault/ownership";
 import type { BackgroundContext } from "../background/context";
-import { isCoreConfigured, putObject } from "../background/core";
+import { putObject } from "../background/core";
 import { patchCard } from "../cards/cardWrites";
 import {
   type CompletedCardDef,
@@ -31,8 +33,11 @@ import {
   ALREADY_SEEDED,
   SCENARIO_MARKER,
   type SeedPack,
+  type SeedResult,
+  seedCall,
   seededCardByUrl,
   seedObjectKey,
+  storeSeedObjects,
 } from "./cards";
 
 // `reader-mix`: links for the Read tab in every state. One write adds the cards with their saved copies and article
@@ -292,12 +297,15 @@ interface ArticleToStore {
  */
 const insertReaderMix = (
   bg: BackgroundContext
-): Promise<{
-  archives: ArchiveToStore[];
-  articles: ArticleToStore[];
-  cards: number;
-} | null> =>
-  bg.write((ctx) => {
+): Effect.Effect<
+  {
+    archives: ArchiveToStore[];
+    articles: ArticleToStore[];
+    cards: number;
+  } | null,
+  GlobalDatabaseFailed
+> =>
+  bg.writing((ctx) => {
     const first = READER_MIX[0]?.card.url as string;
     if (seededCardByUrl(ctx, first)) {
       return null;
@@ -364,24 +372,30 @@ const insertReaderMix = (
 const encoder = new TextEncoder();
 
 /** Registers `key` as the owner's, then stores `body` there. */
-const storeOwned = async (
+const storeOwned = Effect.fn("devSeed.storeOwned")(function* (
   bg: BackgroundContext,
   key: string,
   body: string,
   contentType: string
-): Promise<boolean> => {
-  if (!(await registerOwnedObject(bg, { key, userId: bg.teakUserId }))) {
+) {
+  if (
+    !(yield* seedCall(() =>
+      registerOwnedObject(bg, { key, userId: bg.teakUserId })
+    ))
+  ) {
     return false;
   }
-  await putObject(bg.env, { body: encoder.encode(body), contentType, key });
+  yield* seedCall(() =>
+    putObject(bg.env, { body: encoder.encode(body), contentType, key })
+  );
   return true;
-};
+});
 
 /** One ready article's Markdown and images, stored, then recorded. */
-const storeArticle = async (
+const storeArticle = Effect.fn("devSeed.storeArticle")(function* (
   bg: BackgroundContext,
   { cardId, index }: ArticleToStore
-) => {
+) {
   const entry = READER_MIX[index];
   if (!(entry && "ready" in entry.setup)) {
     return;
@@ -396,18 +410,23 @@ const storeArticle = async (
     prefix,
     cardId,
     1,
-    await sha256Hex(markdown)
+    yield* Effect.promise(() => sha256Hex(markdown))
   );
   const imageKeys: string[] = [];
   for (let image = 0; image < (setup.images ?? 0); image += 1) {
     const svg = svgImage(image * 110 + 20, `Image ${image + 1}`);
-    const key = articleImageObjectKey(prefix, cardId, 1, await sha256Hex(svg));
-    await storeOwned(bg, key, svg, "image/svg+xml");
+    const key = articleImageObjectKey(
+      prefix,
+      cardId,
+      1,
+      yield* Effect.promise(() => sha256Hex(svg))
+    );
+    yield* storeOwned(bg, key, svg, "image/svg+xml");
     imageKeys.push(key);
   }
-  await storeOwned(bg, textKey, markdown, "text/markdown; charset=utf-8");
+  yield* storeOwned(bg, textKey, markdown, "text/markdown; charset=utf-8");
   const plainText = articlePlainText(markdown);
-  await bg.write((ctx) =>
+  yield* bg.writing((ctx) =>
     saveArticleText(ctx, {
       cardId,
       textKey,
@@ -425,53 +444,46 @@ const storeArticle = async (
       },
     })
   );
-};
+});
 
 /**
  * `writeReaderMixObjects`: the copies, then each ready article. A failure
  * is logged and stops the rest: the cards stay, their articles pending.
  */
-const writeReaderMixObjects = async (
+const writeReaderMixObjects = (
   bg: BackgroundContext,
   {
     archives,
     articles,
   }: { archives: ArchiveToStore[]; articles: ArticleToStore[] }
-) => {
-  if (!isCoreConfigured(bg.env)) {
-    console.warn(
-      "[devSeed] No Core Worker: the reader-mix copies and articles aren't stored"
-    );
-    return;
-  }
-  try {
-    for (const archive of archives) {
-      await storeOwned(
-        bg,
-        archive.key,
-        stubArchiveHtml(archive.kind, archive.url),
-        "text/html"
-      );
-    }
-    for (const article of articles) {
-      await storeArticle(bg, article);
-    }
-  } catch (error) {
-    console.error("[devSeed] Storing the reader-mix objects failed", {
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
-};
+) =>
+  storeSeedObjects(
+    bg,
+    "reader-mix copies and articles",
+    Effect.gen(function* () {
+      for (const archive of archives) {
+        yield* storeOwned(
+          bg,
+          archive.key,
+          stubArchiveHtml(archive.kind, archive.url),
+          "text/html"
+        );
+      }
+      for (const article of articles) {
+        yield* storeArticle(bg, article);
+      }
+    })
+  );
 
 export const readerMixPack: SeedPack = {
   name: "reader-mix",
   description: `Links for the Read tab in every state: a 3,000-word article with images, code, a wide table and a quote, a news story, a research abstract, a product page that isn't an article, a text-only copy's article, Arabic and Japanese articles, an article cut at 512 KiB characters, one still being prepared, one that failed, and a podcast with an article and a transcript. Copies, Markdown and images are written through the Core Worker. Search \`#${READER_MIX_TAG}\`.`,
-  seed: async (bg) => {
-    const seeded = await insertReaderMix(bg);
+  seed: Effect.fn("devSeed.readerMix")(function* (bg) {
+    const seeded = yield* insertReaderMix(bg);
     if (!seeded) {
       return ALREADY_SEEDED;
     }
-    await writeReaderMixObjects(bg, seeded);
-    return { status: "seeded", cards: seeded.cards };
-  },
+    yield* writeReaderMixObjects(bg, seeded);
+    return { status: "seeded", cards: seeded.cards } as SeedResult;
+  }),
 };

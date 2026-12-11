@@ -8,6 +8,7 @@ import {
   stageFailed,
   stageInProgress,
 } from "@teak/shared/processingStatus";
+import { Effect } from "effect";
 import { patchCard } from "../cards/cardWrites";
 import {
   type CompletedCardDef,
@@ -18,6 +19,7 @@ import {
   ALREADY_SEEDED,
   SCENARIO_MARKER,
   type SeedPack,
+  type SeedResult,
   seededCardByUrl,
   seedObjectKey,
 } from "./cards";
@@ -36,36 +38,39 @@ const markedUrl = (base: string, scenario: string) =>
   `${base}#${SCENARIO_MARKER}-${scenario}`;
 
 /** Inserts `defs` and patches each card's processing, unless seeded before. */
-const seedLinks = async (
+const seedLinks = (
   bg: Parameters<SeedPack["seed"]>[0],
   defs: readonly CompletedCardDef[],
   patches: readonly (Partial<CardDoc> | undefined)[]
-) => {
-  const seeded = await bg.write((ctx) => {
-    const marker = defs[0]?.url;
-    if (marker && seededCardByUrl(ctx, marker)) {
-      return false;
-    }
-    const { ids } = insertCompletedCards(ctx, defs, { hasPremium: true });
-    for (const [index, cardId] of ids.entries()) {
-      const patch = patches[index];
-      const card = ctx.docs.get<CardDoc>(cards, cardId);
-      if (patch && card) {
-        patchCard(ctx, cardId, {
-          ...patch,
-          processingStatus: {
-            ...(card.processingStatus ?? {}),
-            ...patch.processingStatus,
-          },
-        });
+) =>
+  bg
+    .writing((ctx) => {
+      const marker = defs[0]?.url;
+      if (marker && seededCardByUrl(ctx, marker)) {
+        return false;
       }
-    }
-    return true;
-  });
-  return seeded
-    ? { status: "seeded" as const, cards: defs.length }
-    : ALREADY_SEEDED;
-};
+      const { ids } = insertCompletedCards(ctx, defs, { hasPremium: true });
+      for (const [index, cardId] of ids.entries()) {
+        const patch = patches[index];
+        const card = ctx.docs.get<CardDoc>(cards, cardId);
+        if (patch && card) {
+          patchCard(ctx, cardId, {
+            ...patch,
+            processingStatus: {
+              ...(card.processingStatus ?? {}),
+              ...patch.processingStatus,
+            },
+          });
+        }
+      }
+      return true;
+    })
+    .pipe(
+      Effect.map(
+        (seeded): SeedResult =>
+          seeded ? { status: "seeded", cards: defs.length } : ALREADY_SEEDED
+      )
+    );
 
 export const PAGE_ARCHIVES_TAG = "scenario-page-archives";
 

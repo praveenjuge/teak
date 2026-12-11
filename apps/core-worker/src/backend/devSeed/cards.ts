@@ -5,7 +5,10 @@ import {
 import type { Doc } from "@teak/shared/model";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { eq } from "drizzle-orm";
+import { Effect } from "effect";
+import { causeMessage } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
+import { isCoreConfigured } from "../background/core";
 import type { CompletedCardDef } from "../cards/completedCards";
 import { cards } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
@@ -29,8 +32,34 @@ export interface SeedOptions {
 export interface SeedPack {
   description: string;
   name: string;
-  seed: (bg: BackgroundContext, options: SeedOptions) => Promise<SeedResult>;
+  seed: (
+    bg: BackgroundContext,
+    options: SeedOptions
+  ) => Effect.Effect<SeedResult, unknown>;
 }
+
+/** A Core Worker or vault call a seed makes, failing with what it threw. */
+export const seedCall = <T>(run: () => PromiseLike<T>) =>
+  Effect.tryPromise({ try: run, catch: (error): unknown => error });
+
+/**
+ * Stores a seed's objects through the Core Worker; a failure is logged and
+ * stops the rest, and the seeded cards stay.
+ */
+export const storeSeedObjects = (
+  bg: BackgroundContext,
+  what: string,
+  store: Effect.Effect<void, unknown>
+): Effect.Effect<void> =>
+  isCoreConfigured(bg.env)
+    ? store.pipe(
+        Effect.catchCause((cause) =>
+          Effect.logError(`[devSeed] Storing the ${what} failed`, {
+            error: causeMessage(cause),
+          })
+        )
+      )
+    : Effect.logWarning(`[devSeed] No Core Worker: the ${what} aren't stored`);
 
 export const ALREADY_SEEDED: SeedResult = {
   status: "already_seeded",

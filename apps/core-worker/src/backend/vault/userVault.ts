@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { Clock, Effect, ManagedRuntime } from "effect";
+import { Cause, Clock, Effect, ManagedRuntime } from "effect";
 import migrations from "../../../migrations/vault/migrations.js";
 import type { InboundAnswer } from "../../email/ingest";
 import { type InboundCall, serveInboundInVault } from "../../email/serve";
@@ -10,17 +10,14 @@ import { ExportVault } from "../../workflows/export/vault/rpc";
 import { ImportVault } from "../../workflows/import/vault/rpc";
 import { setUpNewAccount } from "../account/signup";
 import type { NewAccount } from "../auth/bootstrap";
+import { thrownBy } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
 import { completeRun } from "../background/dispatch";
 import "../background/kinds";
 import { type VaultCall, vaultCallWrite } from "../background/vaultCall";
 import type { PolarAccountEvent } from "../billing/polar";
 import type { SeedResult } from "../devSeed/cards";
-import {
-  type DevSeedInput,
-  isLocalDevWorker,
-  runDevSeed,
-} from "../devSeed/packs";
+import { type DevSeedInput, devSeed, isLocalDevWorker } from "../devSeed/packs";
 import type { Env } from "../env";
 import type { ReadResponse } from "../reads/appApi";
 import { type ReadCall, readAnswer } from "../reads/serve";
@@ -193,9 +190,14 @@ export class UserVault extends DurableObject<Env> {
             new Error("Dev seeding runs only on a local stack")
           );
         }
+        // What a seed failed with reaches the caller as it was thrown.
         return yield* vault.asOwner(
           teakUserId,
-          this.inBackground(teakUserId, (bg) => runDevSeed(bg, input))
+          Effect.flatMap(vault.background(teakUserId), (bg) =>
+            devSeed(bg, input).pipe(
+              Effect.catch((error) => Effect.die(thrownBy(Cause.fail(error))))
+            )
+          )
         );
       })
     );

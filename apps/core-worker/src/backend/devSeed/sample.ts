@@ -146,7 +146,7 @@ export const samplePack: SeedPack = {
   description:
     "The dev account's sample cards: notes, links (processed as a save would), quotes and palettes, one note in Trash. Seeded only while every card is a getting-started card.",
   seed: (bg) =>
-    bg.write((ctx) => {
+    bg.writing((ctx) => {
       const existing = ctx.docs.decode<Doc<"cards">>(
         cards,
         ctx.docs
