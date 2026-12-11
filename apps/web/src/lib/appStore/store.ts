@@ -48,6 +48,7 @@ export type QueryFunction<Data, Param = unknown> = (
 export interface QueryOptions<Data> {
   queryFn: QueryFunction<Data, undefined> | SkipToken;
   queryKey: QueryKey;
+  staleTimeMs?: number;
 }
 
 /** A read answered a page at a time. */
@@ -61,6 +62,7 @@ export interface InfiniteQueryOptions<Page, Param> {
   initialPageParam: Param;
   queryFn: QueryFunction<Page, Param> | SkipToken;
   queryKey: QueryKey;
+  staleTimeMs?: number;
 }
 
 type AnyQueryOptions =
@@ -436,7 +438,11 @@ export class AppStore {
   observe(entry: Entry): () => void {
     entry.observers += 1;
     clearTimeout(entry.gcTimer);
-    if (entry.options && entry.options.queryFn !== skipToken) {
+    if (
+      entry.options &&
+      entry.options.queryFn !== skipToken &&
+      !isFresh(entry, entry.options.staleTimeMs)
+    ) {
       this.start(entry);
     }
     this.schedulePoll(entry);
@@ -641,13 +647,13 @@ export class AppStore {
   }
 
   /** Reads `options` unless it was read within `staleTimeMs`. */
-  prefetch(options: AnyQueryOptions, staleTimeMs = 0): Effect.Effect<void> {
+  prefetch(
+    options: AnyQueryOptions,
+    staleTimeMs = options.staleTimeMs
+  ): Effect.Effect<void> {
     return Effect.suspend(() => {
       const entry = this.entry(options.queryKey, options);
-      if (
-        AsyncResult.isSuccess(entry.state.result) &&
-        Date.now() - entry.updatedAt < staleTimeMs
-      ) {
+      if (isFresh(entry, staleTimeMs)) {
         return Effect.void;
       }
       return Effect.ignore(this.fetch(entry));
@@ -789,6 +795,10 @@ export class AppStore {
     }
   }
 }
+
+const isFresh = (entry: Entry, staleTimeMs = 0) =>
+  AsyncResult.isSuccess(entry.state.result) &&
+  Date.now() - entry.updatedAt < staleTimeMs;
 
 /**
  * Whether `data`, a paginated read's pages, has a page after its last. A

@@ -75,9 +75,6 @@ export function firstLoadQueries(
   if (!view) {
     return queries;
   }
-  if (!renderLibrary || view === "all") {
-    queries.push(cardQueries.vaultSetup());
-  }
   if (folderId) {
     queries.push(folderQueries.folder({ folderId }));
   }

@@ -1,6 +1,7 @@
 import { type LibraryChange, libraryChanges } from "@teak/api/live";
 import { Effect, Fiber, Stream } from "effect";
 import { Socket } from "effect/socket";
+import { refreshLiveQueries } from "./appQueryClient";
 import type { AppStore, Query } from "./appStore/store";
 
 // Live library updates: the account's vault says over a WebSocket which
@@ -108,12 +109,12 @@ export const followLibrary = (
 ) =>
   libraryChanges({ apiBase, token }).pipe(
     Stream.runForEach((change) =>
-      Effect.suspend(() => {
+      Effect.sync(() => {
         // Each connection opens with a resync: the socket is up.
         if (change.resync) {
           onLive(true);
         }
-        return store.invalidateQueries({ predicate: showsChange(change) });
+        refreshLiveQueries(store, showsChange(change));
       })
     ),
     Effect.ensuring(Effect.sync(() => onLive(false))),

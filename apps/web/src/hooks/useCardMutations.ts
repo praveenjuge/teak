@@ -170,7 +170,20 @@ const updateCardField = v1Write("updateCard", sendCardField, {
   optimistic: applyCardFieldUpdate,
 });
 
-export const useUpdateCardField = () => useMutation(updateCardField).run;
+const setCardFavorite = v1Write("setCardFavorite", sendCardField, {
+  invalidates: "card-state",
+  optimistic: applyCardFieldUpdate,
+});
+
+export const useUpdateCardField = () => {
+  const update = useMutation(updateCardField).run;
+  const favorite = useMutation(setCardFavorite).run;
+  return useCallback(
+    (change: CardFieldUpdate) =>
+      change.field === "isFavorited" ? favorite(change) : update(change),
+    [favorite, update]
+  );
+};
 
 /** What a bulk action did: the cards it changed and the ones it couldn't. */
 export interface BulkUpdateResult {
@@ -303,6 +316,7 @@ const setCardPinned = v1Write(
       })
     ),
   {
+    invalidates: "card-state",
     optimistic: (client, { cardId, pinned }) => {
       const current = pinnedCards(client);
       let changed: ClientCard | null = null;
@@ -335,6 +349,7 @@ const reorderPinnedCards = v1Write(
   ({ cardIds }: { cardIds: string[] }) =>
     Effect.asVoid(sendV1Write("reorderPinnedCards", { body: { cardIds } })),
   {
+    invalidates: "card-state",
     optimistic: (client, { cardIds }) => {
       updatePinned(client, (cards) => inPinOrder(cards, cardIds));
     },

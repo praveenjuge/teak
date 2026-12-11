@@ -54,6 +54,7 @@ Precondition: a card holding this run's marker ([capture](./capture.md#capture) 
 - **First load.** Reload Everything with a populated vault, then open a visible card. The first grid can render from the server response while the sidebar fetches folders. Confirm the folders appear and open one from the sidebar.
 - **Load on demand.** On a fresh Everything visit, confirm Settings and the folder dialogs do not load their scripts until there is intent to open them. Open an image card, a text card, and the folder editor to check each still opens on its first use.
 - **Warm visit.** Open Everything and a manual folder once, then reload with a slow library read. The same account can see its recent grid while the read runs. Sign out and check that the browser's library snapshot is gone.
+- **Vault ready.** Reload Everything as an established account. The grid opens without calling `/v1/vault-setup` when `/v1/me` says setup is complete. A new vault can still poll setup until its onboarding cards arrive.
 - **Tags.** `g l`: "Find a tag", "Sort: Most used", "<tag> N cards". Typing sets `/tags?q=`; no match: "No tags match “<text>”." with "Clear search". At 320 px a 64-character tag ellipsizes (`scrollWidth` ≤ window). Tag `Verify-<run-id> Casing` shows that casing; `GET $SITE/v1/tags` the lowercase key. A tag opens `/?tag=<tag>`; one `back` returns.
 - **Merge and rename.** "More for <tag>" → "Merge into…": ArrowDown, Enter, Enter merges. "Rename…" to `Verify-<RUN>-T1`: "Renamed “…” to “verify-<run>-t1”".
 - **Transcript.** "crowded": only "Audio: Brand refresh voice memo.m4a".
@@ -246,6 +247,7 @@ Each id's expected results are in the step named after it.
 Preconditions: signed in, a marked text card ([capture](./capture.md#capture), [find](./library.md#find)). Undo anything done to seeded cards.
 
 - **Open.** `tap` "Text: verify-<run-id> …": dialog "Note", `?card=<id>`. "Card details": type button "Note" and "Added today at <time>" on one line, then "Favorite", "Copy text", "Add to folder…", "More actions" (captions "Favorite", "Copy", "Folder", "More"). No "Notes" field; "Added …" once in the tree, no "Added" row.
+- **Card intent.** Hover a card briefly or focus it with the keyboard. The card details request begins before opening. Open within five seconds and confirm the dialog uses that answer. The live notification that records the open can refresh the detail afterward.
 - **Sidebar for a link.** "Bauhaus": "en.wikipedia.org · Link", textbox "Title", "Open", "Favorite", "Mark as read", "Copy link", "Add to folder…", "More actions". Scrolled to "Details", a pinned bar repeats them.
 - **Rapid next.** 25 quick clicks on "Next card"'s center (or ArrowRight): the button never moves; `?card=` lands 25 on (or last, disabled). `?` opens "Keyboard shortcuts"; Escape returns.
 - **Right then left.** Five marked notes, `/?q=verify-<run-id>&sort=oldest`, open the middle, type, then dispatch ArrowRight and ArrowLeft `keydown` on `[role="dialog"]` in one `page.evaluate`: ends on the start card, text saved.
@@ -259,6 +261,7 @@ Preconditions: signed in, a marked text card ([capture](./capture.md#capture), [
 - **Empty note.** Clear all, Escape: "Empty notes aren't saved. The note keeps its last text." (quotes: "Empty quotes aren't saved. The quote keeps its last text.").
 - **Arrows after the card leaves the view.** On `/favorites?q=verify-<run-id>`, "Unfavorite" the middle of three: ArrowRight still opens the next.
 - **Same action, every surface.** Favorite via right-click, grid `f`, dialog and bulk bar: instant, all agree after reload. Same for "Archive" ("Archived 1 card") and "Move to Trash" ("Moved 1 card to Trash"), each with "Undo".
+- **Favorite and pin refreshes.** With the live library socket open, favorite a card and pin it. Each action updates the tile immediately, and the change remains after reload. The local write and its nearby live notification share a grid refresh.
 - **Touch.** `viewport: 820×1180, hasTouch: true, isMobile: true`: "More actions" always shown, no "Favorite"/"Open link", heart beside it; menu "Select", "Add tags…", "Add to folder…", "Favorite", "Pin to top", "Refresh details", "Archive", "Move to Trash", no key letters; "More for Start here" and "More for <tag>" visible. Mouse at 1440 px: hidden until hover.
 - **Keys in the menu.** Right-click lists "Favorite F", "Pin to top P", "Add Tags… T", "Archive E", "Select X", "Move to Trash Del" (⌫). Each key runs and closes: "f" favorites, "t" opens "Add tags", "x" "1 card selected". Dialog "More actions" "e": "Archived 1 card", dialog closes. Bulk "More actions" "f" favorites both. Header "New": "n" composer, "u" file picker.
 - **Archive.** "Archived 1 card"; `/archive` lists it; "Unarchive": "Returned 1 card to the library".

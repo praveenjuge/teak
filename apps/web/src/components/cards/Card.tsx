@@ -35,7 +35,10 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useAppStore } from "@/lib/appStore";
 import { openCardLink } from "@/lib/openCardLink";
+import { cardQueries } from "@/lib/queries/cards";
+import { fire } from "@/lib/scoped";
 import { useCopyCard } from "../../hooks/useCardClipboard";
 import { useIsApplePlatform } from "../../hooks/useIsApplePlatform";
 import { useReprocessCard } from "../../hooks/useReprocessCard";
@@ -68,6 +71,7 @@ import {
   textPreviewKey,
 } from "../card-previews/fileTextPreviewCache";
 import { ShortcutTooltip } from "../shortcuts/ShortcutTooltip";
+import { preloadMarkdownTextEditor } from "../text-editor/MarkdownTextEditor";
 import {
   CardActionIcon,
   cardActionIcon,
@@ -87,6 +91,7 @@ import type { CardProps, CardWithUrls } from "./types";
 import { isOptimisticCard } from "./types";
 
 const MAX_ACCESSIBLE_LABEL_LENGTH = 120;
+const HOVER_DETAIL_DELAY_MS = 120;
 
 type AccessibleLabelTranslator = TeakTranslator<"cards.accessibleLabel">;
 
@@ -140,6 +145,13 @@ export const Card = memo(function Card({
   const isOptimistic = isOptimisticCard(card.id);
   const isFirstPaintCopy = use(FirstPaintCopyContext);
   const cardRef = useRef<HTMLDivElement>(null);
+  const store = useAppStore();
+  const detailTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  );
+  const canPrefetchDetail = Boolean(
+    onClick && !(isOptimistic || isFirstPaintCopy || isSelectionMode)
+  );
   const fileFormat = card.type === "document" ? cardFileFormat(card) : null;
 
   const prefetchDocumentPreview = () => {
@@ -165,10 +177,42 @@ export const Card = memo(function Card({
     prefetchCardModalMedia(card);
   };
 
+  const cancelDetailPrefetch = () => {
+    clearTimeout(detailTimer.current);
+    detailTimer.current = undefined;
+  };
+  const prefetchDetail = () => {
+    cancelDetailPrefetch();
+    if (!canPrefetchDetail) {
+      return;
+    }
+    fire(store.prefetch(cardQueries.byUrlId({ id: card.id })));
+    if (card.type === "text") {
+      preloadMarkdownTextEditor().catch(() => undefined);
+    }
+  };
+  const handleHover = () => {
+    handlePrefetch();
+    if (!canPrefetchDetail) {
+      return;
+    }
+    cancelDetailPrefetch();
+    detailTimer.current = setTimeout(() => {
+      if (cardRef.current?.isConnected) {
+        prefetchDetail();
+      }
+    }, HOVER_DETAIL_DELAY_MS);
+  };
+  const handleOpenIntent = () => {
+    handlePrefetch();
+    prefetchDetail();
+  };
+
   const handleClick = () => {
     if (isOptimistic) {
       return;
     }
+    prefetchDetail();
     const rect = cardRef.current?.getBoundingClientRect();
     onClick?.(
       card,
@@ -412,10 +456,11 @@ export const Card = memo(function Card({
               draggable={canDrag}
               onClick={handleClick}
               onDragStart={canDrag ? handleDragStart : undefined}
-              onFocus={handlePrefetch}
+              onFocus={handleOpenIntent}
               onKeyDown={handleKeyDown}
-              onPointerDown={handlePrefetch}
-              onPointerEnter={handlePrefetch}
+              onPointerDown={handleOpenIntent}
+              onPointerEnter={handleHover}
+              onPointerLeave={cancelDetailPrefetch}
               ref={cardRef}
               role="button"
               tabIndex={isOptimistic || !isTabStop ? -1 : 0}
