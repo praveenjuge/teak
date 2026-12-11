@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import type { Row, SqlValue, TableCodec } from "./codec";
 
 // Writing encoded rows, to a vault's synchronous SQLite (`ctx.storage.sql`)
@@ -73,46 +74,64 @@ export type GlobalDb = Pick<D1Database, "batch" | "prepare">;
 
 // D1 runs a batch as one transaction, so a refused row fails the batch; the
 // rows then go one by one to find it.
-const runEach = async (
+const runEach = (
   db: GlobalDb,
   statements: { id: string; statement: D1PreparedStatement }[]
-): Promise<WriteResult> => {
-  const result: WriteResult = { failed: [], written: 0 };
-  try {
-    const answers = await db.batch(statements.map((s) => s.statement));
-    for (const answer of answers) {
-      result.written += answer.meta.changes ?? 0;
-    }
-    return result;
-  } catch {
-    for (const { id, statement } of statements) {
-      try {
-        result.written += (await statement.run()).meta.changes ?? 0;
-      } catch (error) {
-        result.failed.push({ id, error: message(error) });
-      }
-    }
-    return result;
-  }
-};
+): Effect.Effect<WriteResult> =>
+  Effect.tryPromise(() => db.batch(statements.map((s) => s.statement))).pipe(
+    Effect.map(
+      (answers): WriteResult => ({
+        failed: [],
+        written: answers.reduce(
+          (sum, answer) => sum + (answer.meta.changes ?? 0),
+          0
+        ),
+      })
+    ),
+    Effect.catch(() =>
+      Effect.forEach(statements, ({ id, statement }) =>
+        Effect.tryPromise(() => statement.run()).pipe(
+          Effect.match({
+            onFailure: ({ cause }) => ({ id, error: message(cause) }),
+            onSuccess: (ran) => ran.meta.changes ?? 0,
+          })
+        )
+      ).pipe(
+        Effect.map((outcomes) => {
+          const result: WriteResult = { failed: [], written: 0 };
+          for (const outcome of outcomes) {
+            if (typeof outcome === "number") {
+              result.written += outcome;
+            } else {
+              result.failed.push(outcome);
+            }
+          }
+          return result;
+        })
+      )
+    )
+  );
 
 export const globalStore = {
-  async write(
+  /** Upserts `rows` into D1; a row D1 refuses is reported, never thrown. */
+  write(
     db: GlobalDb,
     codec: TableCodec,
     rows: Row[]
-  ): Promise<WriteResult> {
+  ): Effect.Effect<WriteResult> {
     if (!rows.length) {
-      return { failed: [], written: 0 };
+      return Effect.succeed({ failed: [], written: 0 });
     }
-    const { names, sql } = upsertStatement(codec);
-    const prepared = db.prepare(sql);
-    return await runEach(
-      db,
-      rows.map((row) => ({
-        id: rowId(codec, row),
-        statement: prepared.bind(...names.map((name) => row[name] ?? null)),
-      }))
-    );
+    return Effect.suspend(() => {
+      const { names, sql } = upsertStatement(codec);
+      const prepared = db.prepare(sql);
+      return runEach(
+        db,
+        rows.map((row) => ({
+          id: rowId(codec, row),
+          statement: prepared.bind(...names.map((name) => row[name] ?? null)),
+        }))
+      );
+    }).pipe(Effect.withSpan("globalStore.write"));
   },
 };

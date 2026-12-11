@@ -250,7 +250,7 @@ export const upsertPolarRow = Effect.fn("polar.upsertRow")(function* (
       message: `${table}: ${encoded.error}`,
     });
   }
-  const result = yield* d1(() => globalStore.write(db, codec, [encoded.row]));
+  const result = yield* globalStore.write(db, codec, [encoded.row]);
   const [failed] = result.failed;
   if (failed) {
     return yield* new PolarMirrorFailed({

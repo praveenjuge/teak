@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { drizzle as drizzleSqlite } from "drizzle-orm/bun-sqlite";
 import { drizzle as drizzleD1 } from "drizzle-orm/d1";
+import { Effect } from "effect";
 import type { StoredDocument } from "../documents/codec";
 import { encodeDocument } from "../documents/codec";
 import { globalStore } from "../documents/store";
@@ -101,7 +102,9 @@ export const scenario = async (): Promise<Scenario> => {
       putVaultRows(vaultDb, table, rows);
       return;
     }
-    const result = await globalStore.write(d1, codecFor(spec), rows);
+    const result = await Effect.runPromise(
+      globalStore.write(d1, codecFor(spec), rows)
+    );
     if (result.failed.length) {
       throw new Error(JSON.stringify(result.failed));
     }
