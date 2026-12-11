@@ -38,6 +38,20 @@ final class ScriptedTransport: HTTPTransport, FileUploadTransport, @unchecked Se
     }
 }
 
+/// A card as `/v1` answers it: every field the contract requires, then `fields`.
+func wireCard(_ id: String, type: String = "text", _ fields: [String: Any] = [:]) -> [String: Any] {
+    let required: [String: Any] = [
+        "id": id, "type": type, "title": id, "content": "", "createdAt": 1, "updatedAt": 1, "aiTags": [String](),
+        "tags": [String](), "isArchived": false, "isFavorited": false, "appUrl": "https://app.teakvault.com/cards/\(id)",
+    ]
+    return required.merging(fields) { _, field in field }
+}
+
+/// Reads `json` as `/v1` answers it, through the generated model.
+func wire<Answer: Decodable>(_ type: Answer.Type, _ json: [String: Any]) throws -> Answer {
+    try JSONDecoder().decode(Answer.self, from: JSONSerialization.data(withJSONObject: json))
+}
+
 /// The `/v1` route a request calls: `GET https://api.example.test/v1/trash/count` → "GET v1/trash/count".
 /// Empty for a request outside `/v1`, such as a file upload.
 func route(_ request: URLRequest) -> String {

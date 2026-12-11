@@ -149,9 +149,10 @@ private func card(_ type: CardType, content: String = "", url: String? = nil, no
         let draft = CardEditDraft(editableContent: "Rewritten", notes: "  ", tags: ["keep", "new"], aiTags: ["Design"])
         #expect(CardEdit.changes(from: original, to: draft)
             == [.content("Rewritten"), .notes(nil), .tags(["keep", "new"]), .removeAiTag("Color")])
-        #expect(CardFieldChange.notes(nil).request(cardId: "c") == V1.updateCard("c", ["notes": nil]))
-        #expect(CardFieldChange.removeAiTag("Color").request(cardId: "c") == V1.updateCard("c", ["removeAiTags": ["Color"]]))
-        #expect(V1.updateCard("c", [:]).method == "PATCH" && V1.updateCard("c", [:]).path == "v1/cards/c")
+        #expect(CardFieldChange.notes(nil).request(cardId: "c").body == ["notes": nil])
+        #expect(CardFieldChange.removeAiTag("Color").request(cardId: "c").body == ["removeAiTags": ["Color"]])
+        let request = V1.updateCard("c", V1Wire.UpdateCardRequest())
+        #expect(request.method == "PATCH" && request.path == "v1/cards/c" && request.body == [:])
     }
 
     @Test func teakTagsThatArriveWhileEditingJoinTheDraftKeepingRemovals() {
@@ -199,7 +200,7 @@ private func card(_ type: CardType, content: String = "", url: String? = nil, no
     @Test func keepingASuggestedTagWritesTheTagsPlusIt() {
         let keep = CardEdit.keeping("macro", tags: ["flowers"])
         #expect(keep == .tags(["flowers", "macro"]))
-        #expect(keep?.request(cardId: "c") == V1.updateCard("c", ["tags": ["flowers", "macro"]]))
+        #expect(keep?.request(cardId: "c").body == ["tags": ["flowers", "macro"]])
         #expect(CardEdit.keeping("Macro", tags: ["macro"]) == nil)
     }
 
@@ -217,7 +218,7 @@ private func card(_ type: CardType, content: String = "", url: String? = nil, no
     @Test func savesATypedLinkTitleUnlessBlankOrUnchanged() {
         let change = CardEdit.titleChange("  Field notes ", current: "Example")
         #expect(change == .metadataTitle("Field notes"))
-        #expect(change?.request(cardId: "c") == V1.updateCard("c", ["metadataTitle": "Field notes"]))
+        #expect(change?.request(cardId: "c").body == ["metadataTitle": "Field notes"])
         #expect(CardEdit.titleChange("   ", current: "Example") == nil)
         #expect(CardEdit.titleChange("Example ", current: "Example") == nil)
     }
@@ -244,9 +245,8 @@ private func card(_ type: CardType, content: String = "", url: String? = nil, no
     }
 
     @Test func sendsOneHexCodePerEdit() {
-        #expect(CardFieldChange.addColor("#FF5500").request(cardId: "c") == V1.updateCard("c", ["addColors": ["#FF5500"]]))
-        #expect(CardFieldChange.removeColor("#FF5500").request(cardId: "c")
-            == V1.updateCard("c", ["removeColors": ["#FF5500"]]))
+        #expect(CardFieldChange.addColor("#FF5500").request(cardId: "c").body == ["addColors": ["#FF5500"]])
+        #expect(CardFieldChange.removeColor("#FF5500").request(cardId: "c").body == ["removeColors": ["#FF5500"]])
     }
 }
 
@@ -269,7 +269,7 @@ private func card(_ type: CardType, content: String = "", url: String? = nil, no
     @Test func savesANewAddressTrimmed() {
         let change = LinkEdit.change("  https://example.org/new ", current: "https://example.com")
         #expect(change == .url("https://example.org/new"))
-        #expect(change?.request(cardId: "c") == V1.updateCard("c", ["url": "https://example.org/new"]))
+        #expect(change?.request(cardId: "c").body == ["url": "https://example.org/new"])
         #expect(LinkEdit.change("https://example.com", current: "https://example.com") == nil)
     }
 }
@@ -305,12 +305,13 @@ private func card(_ type: CardType, content: String = "", url: String? = nil, no
         let content = "\u{FEFF}  # Mobile\r\n\r\n- [ ] task  \n"
         let resolved = LinkDetection.resolve(content)
         #expect(resolved == TextCardInput(content: content, type: .text, url: nil))
-        #expect(resolved.createBody == ["content": .string(content)])
+        #expect(resolved.createBody == V1Wire.CreateCardRequest(content: content))
     }
 
     @Test func savesAURLAsALinkCard() {
         let resolved = LinkDetection.resolve("https://example.com")
-        #expect(resolved.createBody == ["content": "https://example.com", "cardType": "link", "url": "https://example.com"])
+        #expect(resolved.createBody
+            == V1Wire.CreateCardRequest(cardType: "link", content: "https://example.com", url: "https://example.com"))
         #expect(LinkDetection.resolve("see https://example.com/a?b=1 later").url == "https://example.com/a?b=1")
         #expect(LinkDetection.resolve("ftp://example.com").type == .text)
         #expect(LinkDetection.resolve("Read this: https://example.com/post.").url == "https://example.com/post")
@@ -357,19 +358,11 @@ private func card(_ type: CardType, content: String = "", url: String? = nil, no
 
 @Suite(.english) struct CardDecodingTests {
     @Test func decodesACardMarkedDoneInACategoryItDoesNotKnow() throws {
-        let json = """
-        {
-          "id": "card_1",
-          "createdAt": 1782000000000,
-          "type": "link",
-          "title": "Game",
-          "content": "https://example.com/game",
-          "url": "https://example.com/game",
-          "completedAt": 1782000500000,
-          "linkCategory": "a-category-from-the-future"
-        }
-        """
-        let card = try JSONDecoder().decode(Card.self, from: Data(json.utf8))
+        let card = try Card(wire(V1Wire.Card.self, wireCard("card_1", type: "link", [
+            "createdAt": 1782000000000, "title": "Game", "content": "https://example.com/game",
+            "url": "https://example.com/game", "completedAt": 1782000500000,
+            "linkCategory": "a-category-from-the-future",
+        ])))
         #expect(card.id == "card_1")
         #expect(card.createdAt == 1782000000000)
         #expect(card.title == "Game")
@@ -378,31 +371,33 @@ private func card(_ type: CardType, content: String = "", url: String? = nil, no
     }
 
     @Test func aListedCardBringsItsPinAndTheHighlightASearchMatched() throws {
-        let json = """
-        {
-          "id": "card_1", "createdAt": 1, "type": "link", "isPinned": true,
-          "highlightMatch": { "field": "note", "highlightId": "h1", "text": "🙂 compounding wins", "matchStart": 3, "matchEnd": 14 }
-        }
-        """
-        let summary = try JSONDecoder().decode(CardSummary.self, from: Data(json.utf8))
+        let summary = try #require(CardSummary(wire(V1Wire.CardListItem.self, wireCard("card_1", type: "link", [
+            "isPinned": true,
+            "highlightMatch": ["field": "note", "highlightId": "h1", "text": "🙂 compounding wins", "matchStart": 3, "matchEnd": 14],
+        ]))))
         #expect(summary.pinned)
         #expect(summary.highlightMatch?.isNote == true)
         let parts = try #require(summary.highlightMatch?.parts)
         #expect(parts.before == "🙂 ")
         #expect(parts.match == "compounding", "the offsets count UTF-16 units, as the server's do")
         #expect(parts.after == " wins")
-        let unpinned = try JSONDecoder().decode(CardSummary.self, from: Data(#"{"id":"c","createdAt":1,"type":"text"}"#.utf8))
+        let unpinned = try #require(CardSummary(wire(V1Wire.CardListItem.self, wireCard("c"))))
         #expect(!unpinned.pinned)
         #expect(unpinned.highlightMatch == nil)
     }
 
     @Test func aCardBringsItsArticlesReadingTime() throws {
-        let card = try JSONDecoder().decode(Card.self, from: Data("""
-        {"id":"c","createdAt":1,"type":"link","article":{"wordCount":1890,"readingMinutes":8}}
-        """.utf8))
+        let card = try Card(wire(V1Wire.Card.self, wireCard("c", type: "link", [
+            "article": ["wordCount": 1890, "readingMinutes": 8],
+        ])))
         #expect(card.readingMinutes == 8)
         #expect(tr("native.details.readingMinutes", count: 8) == "8 min")
-        let none = try JSONDecoder().decode(Card.self, from: Data(#"{"id":"c","createdAt":1,"type":"link","article":null}"#.utf8))
+        let none = try Card(wire(V1Wire.Card.self, wireCard("c", type: "link", ["article": NSNull()])))
         #expect(none.readingMinutes == nil)
+    }
+
+    @Test func aListedCardOfATypeTheAppDoesNotKnowIsLeftOut() throws {
+        #expect(CardSummary(try wire(V1Wire.CardListItem.self, wireCard("c", type: "hologram"))) == nil)
+        #expect(throws: TeakError.self) { try Card(wire(V1Wire.Card.self, wireCard("c", type: "hologram"))) }
     }
 }

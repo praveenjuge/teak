@@ -39,7 +39,7 @@ public struct URLSessionFileUpload: FileUploadTransport {
 /// makes the card from it. Teak reads the file's size, length and pictures itself once it's saved.
 public struct UploadPipeline: Sendable {
     /// Where to put the file, and the key that names it once it's there.
-    struct Target: Decodable, Sendable {
+    struct Target: Sendable {
         let fileKey: String
         let uploadUrl: String
     }
@@ -77,13 +77,8 @@ public struct UploadPipeline: Sendable {
 
         let etag = try await put(item.fileURL, to: uploadURL, contentType: mimeType)
 
-        var card: JSONObject = [
-            "fileKey": .string(target.fileKey),
-            "fileName": .string(item.fileName),
-            "fileSize": .number(size),
-            "mimeType": .string(mimeType),
-        ]
-        if let etag { card["fileEtag"] = .string(etag) }
+        let card = V1Wire.CreateCardRequest(fileEtag: etag, fileKey: target.fileKey, fileName: item.fileName,
+                                            fileSize: Double(size), mimeType: mimeType)
         let created = try await api.send(V1.createCard(card))
         ItemProviders.discard(item)
         return created.cardId

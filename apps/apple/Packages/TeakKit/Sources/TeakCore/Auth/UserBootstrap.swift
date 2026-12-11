@@ -3,7 +3,7 @@ import Foundation
 /// Makes or finds the signed-in person's Teak account: `POST /v1/me/bootstrap`, the one call a new sign-in can
 /// make before it has an account.
 public struct UserBootstrap: Sendable {
-    struct Result: Decodable, Sendable {
+    struct Result: Sendable {
         let status: String
     }
 

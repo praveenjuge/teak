@@ -10,7 +10,7 @@ private func file(_ name: String, bytes: Int = 1024) -> URL {
     return url
 }
 
-private func backend(putStatuses: [Int] = [200], create: (Int, [String: Any]) = (201, ["cardId": "card_1"]))
+private func backend(putStatuses: [Int] = [200], create: (Int, [String: Any]) = (201, ["cardId": "card_1", "status": "created", "appUrl": "https://app.teakvault.com/cards/card_1"]))
     -> ScriptedTransport {
     let puts = Counter()
     nonisolated(unsafe) let create = create
@@ -22,7 +22,7 @@ private func backend(putStatuses: [Int] = [200], create: (Int, [String: Any]) = 
         switch route(request) {
         case "POST v1/uploads":
             return (201, ["fileKey": "users/u/file/a.png", "uploadUrl": "https://files.example/put?sig=1",
-                          "expiresAt": 0])
+                          "expiresIn": 900, "maxFileSize": 104_857_600, "method": "PUT"])
         case "POST v1/cards":
             return create
         default:

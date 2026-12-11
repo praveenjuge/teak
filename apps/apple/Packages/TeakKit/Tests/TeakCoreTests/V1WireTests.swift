@@ -59,6 +59,7 @@ struct V1WireTests {
 
     @Test func anOperationFillsItsPathOneSegmentPerParameter() {
         #expect(V1Wire.Operations.setCardFavorite.path(["cardId": "a/b c"]) == "/v1/cards/a%2Fb%20c/favorite")
+        #expect(V1Wire.Operations.getCard.path(["cardId": ".."]) == "/v1/cards/%2E%2E")
     }
 
     private func check(
@@ -76,5 +77,12 @@ struct V1WireTests {
         let actual = try JSONSerialization.jsonObject(with: written, options: .fragmentsAllowed)
         let expected = sample.kept.foundationValue
         #expect((actual as AnyObject).isEqual(expected), "\(label) wrote\n\(String(decoding: written, as: UTF8.self))\nnot\n\(sample.kept.jsonString)")
+    }
+
+    @Test func anOpenJSONFieldKeepsNumbersAndBooleansApart() throws {
+        let values = try JSONDecoder().decode([JSONValue].self, from: Data("[1, 0, true, false, 2.5, null]".utf8))
+        #expect(values == [.number(1), .number(0), .bool(true), .bool(false), .number(2.5), .null])
+        #expect(try JSONValue.encoding(V1Wire.CreateUploadRequest(fileName: "a.png", fileSize: 1, mimeType: "image/png"))
+            == ["fileName": "a.png", "fileSize": 1.0, "mimeType": "image/png"])
     }
 }

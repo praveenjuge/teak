@@ -74,3 +74,10 @@ extension JSONValue: Codable {
         }
     }
 }
+
+extension JSONValue {
+    /// `value` as the JSON it writes, such as a generated `/v1` body (`V1Wire`).
+    static func encoding(_ value: some Encodable) throws -> JSONValue {
+        try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(value))
+    }
+}

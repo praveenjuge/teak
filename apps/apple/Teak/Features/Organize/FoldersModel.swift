@@ -35,25 +35,23 @@ final class FoldersModel {
     func folder(_ id: String) -> Folder? { folders.first { $0.id == id } }
 
     func create(name: String, smartQuery: String? = nil) async throws -> Folder {
-        var args: JSONObject = ["name": .string(name.trimmingCharacters(in: .whitespacesAndNewlines))]
+        var args = V1Wire.FolderCreateRequest(name: name.trimmingCharacters(in: .whitespacesAndNewlines))
         if let smartQuery {
-            args["kind"] = "smart"
-            args["query"] = .string(smartQuery)
+            args.kind = .smart
+            args.query = smartQuery
         }
         return try await backend.send(V1.createFolder(args))
     }
 
     func rename(_ folder: Folder, to name: String) async throws {
-        _ = try await backend.send(V1.updateFolder(folder.id, [
-            "name": .string(name.trimmingCharacters(in: .whitespacesAndNewlines)),
-        ]))
+        _ = try await backend.send(V1.updateFolder(folder.id, V1Wire.FolderUpdateRequest(
+            name: name.trimmingCharacters(in: .whitespacesAndNewlines))))
     }
 
     func update(_ folder: Folder, name: String, query: String) async throws -> Folder {
-        try await backend.send(V1.updateFolder(folder.id, [
-            "name": .string(name.trimmingCharacters(in: .whitespacesAndNewlines)),
-            "query": .string(query.trimmingCharacters(in: .whitespacesAndNewlines)),
-        ]))
+        try await backend.send(V1.updateFolder(folder.id, V1Wire.FolderUpdateRequest(
+            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+            query: query.trimmingCharacters(in: .whitespacesAndNewlines))))
     }
 
     func delete(_ folder: Folder) async throws {
