@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef } from "react";
+import { Effect } from "effect";
+import { useCallback, useRef } from "react";
+import { useScoped } from "@/lib/scoped";
 
 /**
  * Keeps reading pages while none of the loaded cards shows, and again when a
@@ -26,16 +28,20 @@ export function useLoadUntilMatches({
     }
   }, [canLoadMore, count, fetchNextPage]);
 
-  useEffect(() => {
-    if (!canLoadMore) {
-      return;
-    }
-    if (count === 0 || countAtLoadMoreRef.current === count) {
-      requestMore();
-    } else {
-      countAtLoadMoreRef.current = null;
-    }
-  }, [canLoadMore, count, requestMore]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (!canLoadMore) {
+          return;
+        }
+        if (count === 0 || countAtLoadMoreRef.current === count) {
+          requestMore();
+        } else {
+          countAtLoadMoreRef.current = null;
+        }
+      }),
+    [canLoadMore, count, requestMore]
+  );
 
   return { isSeekingFirstMatch: count === 0 && hasNextPage, requestMore };
 }

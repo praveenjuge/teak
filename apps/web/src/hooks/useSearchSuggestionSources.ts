@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { Effect } from "effect";
+import { useMemo, useState } from "react";
 import { v1Mutation } from "@/lib/appQueries";
 import { skipToken, useMutation, useQuery } from "@/lib/appStore";
 import { cardQueries } from "@/lib/queries/cards";
 import { folderQueries } from "@/lib/queries/folders";
 import { tagQueries } from "@/lib/queries/tags";
+import { after, useScoped } from "@/lib/scoped";
 import type { SearchSuggestionSources } from "../components/search/searchSuggestions";
 import { type FolderSummary, manualFolders } from "../lib/folders";
 
@@ -27,29 +29,38 @@ export function useSearchSuggestionSources(
     sent: number;
     status: "failed" | "idle" | "sent";
   }>({ sent: 0, status: "idle" });
-  useEffect(() => {
-    if (
+  useScoped(
+    () =>
       tagSummary !== null ||
       request.status !== "idle" ||
       request.sent >= SUMMARY_REQUESTS
-    ) {
-      return;
-    }
-    setRequest(({ sent }) => ({ sent: sent + 1, status: "sent" }));
-    requestSummary({}).catch(() => {
-      setRequest(({ sent }) => ({ sent, status: "failed" }));
-    });
-  }, [request, requestSummary, tagSummary]);
-  useEffect(() => {
-    if (request.status !== "failed") {
-      return;
-    }
-    const retry = setTimeout(
-      () => setRequest(({ sent }) => ({ sent, status: "idle" })),
-      SUMMARY_RETRY_MS
-    );
-    return () => clearTimeout(retry);
-  }, [request.status]);
+        ? Effect.void
+        : Effect.sync(() =>
+            setRequest(({ sent }) => ({ sent: sent + 1, status: "sent" }))
+          ).pipe(
+            Effect.andThen(
+              // The request outlives this step: "sent" ends it at once.
+              Effect.tryPromise(() => requestSummary({})).pipe(
+                Effect.catch(() =>
+                  Effect.sync(() =>
+                    setRequest(({ sent }) => ({ sent, status: "failed" }))
+                  )
+                ),
+                Effect.forkDetach
+              )
+            )
+          ),
+    [request, requestSummary, tagSummary]
+  );
+  useScoped(
+    () =>
+      request.status === "failed"
+        ? after(SUMMARY_RETRY_MS, () =>
+            setRequest(({ sent }) => ({ sent, status: "idle" }))
+          )
+        : Effect.void,
+    [request.status]
+  );
   const folders: FolderSummary[] | undefined = useQuery(
     folderQueries.list(skip)
   ).data;

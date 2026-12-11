@@ -1,4 +1,6 @@
-import { useEffect, useRef } from "react";
+import { Effect } from "effect";
+import { useRef } from "react";
+import { listen, useScoped } from "@/lib/scoped";
 import { isTypingTarget, OVERLAY_SELECTOR } from "../lib/keyboardShortcuts";
 
 export interface KeyboardShortcut {
@@ -37,15 +39,20 @@ export function useKeyboardShortcuts(
   { enabled = true }: { enabled?: boolean } = {}
 ) {
   const shortcutsRef = useRef(shortcuts);
-  useEffect(() => {
-    shortcutsRef.current = shortcuts;
-  }, [shortcuts]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        shortcutsRef.current = shortcuts;
+      }),
+    [shortcuts]
+  );
   const pendingRef = useRef<{ at: number; key: string } | null>(null);
 
-  useEffect(() => {
+  useScoped(() => {
     if (!enabled) {
-      pendingRef.current = null;
-      return;
+      return Effect.sync(() => {
+        pendingRef.current = null;
+      });
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (
@@ -105,7 +112,6 @@ export function useKeyboardShortcuts(
         run(single);
       }
     };
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => document.removeEventListener("keydown", onKeyDown, true);
+    return listen(document, "keydown", onKeyDown, { capture: true });
   }, [enabled]);
 }

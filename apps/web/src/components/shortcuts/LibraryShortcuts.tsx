@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Effect } from "effect";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { listen, useScoped, whenIdle } from "@/lib/scoped";
 import {
   type KeyboardShortcut,
   useKeyboardShortcuts,
@@ -28,7 +30,7 @@ import {
   focusLibrarySearch,
   startNewNote,
 } from "../../lib/keyboardShortcuts";
-import { onDemand, whenIdle } from "../../lib/lazyWithPreload";
+import { onDemand } from "../../lib/lazyWithPreload";
 import type { GoToViewOptions, LibraryView } from "../../lib/libraryViews";
 import type { CommandPaletteCommand } from "../command-palette/CommandPalette";
 import {
@@ -99,11 +101,8 @@ export function LibraryShortcuts({
     [runAfterDialogCloses, setDialogOpen]
   );
 
-  useEffect(
-    () =>
-      whenIdle(() => {
-        CommandPalette.preload().catch(() => undefined);
-      }),
+  useScoped(
+    () => whenIdle(Effect.tryPromise(() => CommandPalette.preload())),
     []
   );
 
@@ -121,7 +120,7 @@ export function LibraryShortcuts({
   // Its own listener: shortcuts ignore keys held with Cmd or Ctrl. It
   // listens in the bubble phase so a text editor's Cmd+K (edit a link)
   // runs first and prevents it.
-  useEffect(() => {
+  useScoped(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (isPaletteOpenRef.current) {
         if (isCommandPaletteKey(event)) {
@@ -136,8 +135,7 @@ export function LibraryShortcuts({
       event.preventDefault();
       closeDialogThen(() => setPaletteOpen(true))();
     };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    return listen(document, "keydown", onKeyDown);
   }, [closeDialogThen, setPaletteOpen]);
 
   const goTo = useCallback(

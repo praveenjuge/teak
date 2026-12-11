@@ -9,8 +9,10 @@ import {
 import { englishMessages, type TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
 import type { SuggestionProps } from "@tiptap/suggestion";
-import { useEffect, useId, useRef } from "react";
+import { Effect } from "effect";
+import { useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { resource, useScoped } from "@/lib/scoped";
 
 type SlashCommandId =
   keyof (typeof englishMessages)["textEditor"]["slashMenu"]["commands"];
@@ -34,40 +36,63 @@ export function SlashMenu({
   const t = useTranslations("textEditor");
   const ref = useRef<HTMLDivElement>(null);
   const id = useId();
-  useEffect(() => {
-    const editor = menu.editor.view.dom;
-    if (menu.items[selected]) {
-      editor.setAttribute("aria-controls", id);
-      editor.setAttribute("aria-activedescendant", `${id}-${selected}`);
-    }
-    return () => {
-      editor.removeAttribute("aria-controls");
-      editor.removeAttribute("aria-activedescendant");
-    };
-  }, [id, menu.editor, menu.items, selected]);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) {
-      return;
-    }
-    const anchor = {
-      contextElement: menu.editor.view.dom,
-      getBoundingClientRect: () => menu.clientRect?.() ?? new DOMRect(),
-    };
-    return autoUpdate(anchor, element, () => {
-      computePosition(anchor, element, {
-        placement: "bottom-start",
-        strategy: "fixed",
-        middleware: [offset(4), flip(), shift({ padding: 16 })],
-      }).then(({ x, y }) => {
-        element.style.left = `${x}px`;
-        element.style.top = `${y}px`;
-      });
-    });
-  }, [menu]);
-  useEffect(() => {
-    ref.current?.children.item(selected)?.scrollIntoView({ block: "nearest" });
-  }, [selected]);
+  useScoped(
+    () =>
+      resource(() => {
+        const editor = menu.editor.view.dom;
+        if (menu.items[selected]) {
+          editor.setAttribute("aria-controls", id);
+          editor.setAttribute("aria-activedescendant", `${id}-${selected}`);
+        }
+        return () => {
+          editor.removeAttribute("aria-controls");
+          editor.removeAttribute("aria-activedescendant");
+        };
+      }),
+    [id, menu.editor, menu.items, selected]
+  );
+  useScoped(
+    () =>
+      resource(() => {
+        const element = ref.current;
+        if (!element) {
+          return;
+        }
+        const anchor = {
+          contextElement: menu.editor.view.dom,
+          getBoundingClientRect: () => menu.clientRect?.() ?? new DOMRect(),
+        };
+        return autoUpdate(anchor, element, () => {
+          Effect.runFork(
+            Effect.tryPromise(() =>
+              computePosition(anchor, element, {
+                placement: "bottom-start",
+                strategy: "fixed",
+                middleware: [offset(4), flip(), shift({ padding: 16 })],
+              })
+            ).pipe(
+              Effect.flatMap(({ x, y }) =>
+                Effect.sync(() => {
+                  element.style.left = `${x}px`;
+                  element.style.top = `${y}px`;
+                })
+              ),
+              Effect.ignore
+            )
+          );
+        });
+      }),
+    [menu]
+  );
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        ref.current?.children
+          .item(selected)
+          ?.scrollIntoView({ block: "nearest" });
+      }),
+    [selected]
+  );
   if (!menu.items.length) {
     return null;
   }

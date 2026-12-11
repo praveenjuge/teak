@@ -1,6 +1,8 @@
 import { lexMarkdown } from "@teak/shared/markdownTokens";
+import { Effect, Fiber } from "effect";
 import type { Token } from "marked";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useScoped } from "@/lib/scoped";
 import { type HighlightNode, highlightCode } from "./highlightCode";
 
 /**
@@ -67,25 +69,27 @@ const usePrepared = <A>(
   );
   const [answer, setAnswer] = useState<{ key: string; value: A } | null>(null);
 
-  useEffect(() => {
-    if (offThreadKey === undefined || text === undefined) {
-      return;
+  useScoped(() => {
+    if (
+      offThreadKey === undefined ||
+      text === undefined ||
+      cache.get(offThreadKey) !== undefined
+    ) {
+      return Effect.void;
     }
-    if (cache.get(offThreadKey) !== undefined) {
-      return;
-    }
-    let active = true;
-    offThread(text)
-      .catch(() => prepare(text))
-      .then((value) => {
-        cache.set(offThreadKey, value);
-        if (active) {
-          setAnswer({ key: offThreadKey, value });
-        }
-      });
-    return () => {
-      active = false;
-    };
+    // The answer is remembered even when the screen has moved on.
+    const prepared = Effect.tryPromise(() => offThread(text)).pipe(
+      Effect.catch(() => Effect.sync(() => prepare(text))),
+      Effect.tap((value) => Effect.sync(() => cache.set(offThreadKey, value)))
+    );
+    return prepared.pipe(
+      Effect.forkDetach,
+      Effect.flatMap(Fiber.join),
+      Effect.flatMap((value) =>
+        Effect.sync(() => setAnswer({ key: offThreadKey, value }))
+      ),
+      Effect.forkScoped
+    );
   }, [offThreadKey, text, offThread, prepare, cache]);
 
   if (offThreadKey === undefined) {

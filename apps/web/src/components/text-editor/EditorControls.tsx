@@ -3,10 +3,12 @@ import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Effect } from "effect";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Code, Italic, LetterB, Link, Strikethrough } from "vadivam-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { listen, resource, useScoped } from "@/lib/scoped";
 import { ariaKeyShortcut } from "../../lib/keyboardShortcuts";
 import { ShortcutTooltip } from "../shortcuts/ShortcutTooltip";
 
@@ -74,9 +76,9 @@ export function EditorFormatting({ editor }: { editor: Editor }) {
       run: () => editor.chain().focus().toggleCode().run(),
     },
   ];
-  useEffect(() => {
+  useScoped(() => {
     if (editor.isDestroyed) {
-      return;
+      return Effect.void;
     }
     const dom = editor.view.dom;
     const openLink = (event: KeyboardEvent) => {
@@ -85,8 +87,7 @@ export function EditorFormatting({ editor }: { editor: Editor }) {
         setEditingLink(true);
       }
     };
-    dom.addEventListener("keydown", openLink);
-    return () => dom.removeEventListener("keydown", openLink);
+    return listen(dom, "keydown", openLink);
   }, [editor]);
   return (
     <BubbleMenu
@@ -163,21 +164,25 @@ function LinkEditor({
     from: editor.state.selection.from,
     to: editor.state.selection.to,
   }));
-  useEffect(() => {
-    const closeOnEdit = ({
-      transaction,
-    }: {
-      transaction: Editor["state"]["tr"];
-    }) => {
-      if (transaction.docChanged) {
-        onDone();
-      }
-    };
-    editor.on("transaction", closeOnEdit);
-    return () => {
-      editor.off("transaction", closeOnEdit);
-    };
-  }, [editor, onDone]);
+  useScoped(
+    () =>
+      resource(() => {
+        const closeOnEdit = ({
+          transaction,
+        }: {
+          transaction: Editor["state"]["tr"];
+        }) => {
+          if (transaction.docChanged) {
+            onDone();
+          }
+        };
+        editor.on("transaction", closeOnEdit);
+        return () => {
+          editor.off("transaction", closeOnEdit);
+        };
+      }),
+    [editor, onDone]
+  );
   const apply = () => {
     if (url && !isSafeExternalUrl(url)) {
       setInvalid(true);

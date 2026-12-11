@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
-import { useEffect } from "react";
+import { Effect } from "effect";
 import {
   AppearanceSettings,
   DataSettings,
@@ -15,6 +15,7 @@ import { useBillingEnabled } from "@/hooks/useBillingEnabled";
 import { useCheckoutReturn } from "@/hooks/useCheckoutReturn";
 import { useQuery } from "@/lib/appStore";
 import { accountQueries } from "@/lib/queries/account";
+import { useScoped } from "@/lib/scoped";
 
 export function SettingsPage() {
   const { inboundEmail, language, settings } = useSettings();
@@ -49,11 +50,15 @@ export function PlanPage() {
   const navigate = useNavigate();
   const subscription = useQuery(accountQueries.billing()).data?.subscription;
   const finishingUpgrade = useCheckoutReturn(settings.hasPremium);
-  useEffect(() => {
-    if (!billingEnabled) {
-      navigate({ href: SETTINGS_PATHS.account, replace: true });
-    }
-  }, [billingEnabled, navigate]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (!billingEnabled) {
+          navigate({ href: SETTINGS_PATHS.account, replace: true });
+        }
+      }),
+    [billingEnabled, navigate]
+  );
   if (!billingEnabled) {
     return null;
   }

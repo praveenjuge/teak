@@ -1,4 +1,6 @@
-import { type RefObject, useLayoutEffect } from "react";
+import { Effect } from "effect";
+import type { RefObject } from "react";
+import { useScopedLayout } from "@/lib/scoped";
 
 /**
  * Text typed into a server-rendered field before the page hydrated is in the
@@ -11,10 +13,14 @@ export function useAdoptTypedValue(
   onChange: (value: string) => void
 ) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: it reads the field once, at hydration
-  useLayoutEffect(() => {
-    const typed = ref.current?.value;
-    if (typed !== undefined && typed !== value) {
-      onChange(typed);
-    }
-  }, []);
+  useScopedLayout(
+    () =>
+      Effect.sync(() => {
+        const typed = ref.current?.value;
+        if (typed !== undefined && typed !== value) {
+          onChange(typed);
+        }
+      }),
+    []
+  );
 }

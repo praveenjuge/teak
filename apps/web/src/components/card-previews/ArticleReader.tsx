@@ -6,15 +6,9 @@ import {
 } from "@teak/shared/article";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
+import { Effect } from "effect";
 import type { ReactNode, RefObject } from "react";
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { createContext, useContext, useMemo, useRef, useState } from "react";
 import { ResilientMediaImage, SiteFavicon } from "@/components/media";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,6 +16,7 @@ import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
 import { type ClientCard, processingStage } from "@/lib/cardTypes";
 import { US_ENGLISH_LOCALE } from "@/lib/englishTranslators";
 import { handleCardLinkClick } from "@/lib/openCardLink";
+import { useScoped } from "@/lib/scoped";
 import { cn } from "@/lib/utils";
 import {
   ArticleHighlights,
@@ -145,26 +140,25 @@ const useArticleMarkdown = (
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` loads the article again after a failure
-  useEffect(() => {
-    if (!(textKey && url) || cachedFileTextPreview(textKey) !== undefined) {
-      return;
-    }
-    let active = true;
-    requestFileTextPreview({
-      cacheKey: textKey,
-      fileUrl: url,
-      maxBytes: ARTICLE_MAX_BYTES,
-    })
-      .catch(() => null)
-      .then((markdown) => {
-        if (active) {
-          setLoaded({ key: textKey, markdown });
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [textKey, url, attempt]);
+  useScoped(
+    () =>
+      !(textKey && url) || cachedFileTextPreview(textKey) !== undefined
+        ? Effect.void
+        : Effect.tryPromise(() =>
+            requestFileTextPreview({
+              cacheKey: textKey,
+              fileUrl: url,
+              maxBytes: ARTICLE_MAX_BYTES,
+            })
+          ).pipe(
+            Effect.orElseSucceed(() => null),
+            Effect.flatMap((markdown) =>
+              Effect.sync(() => setLoaded({ key: textKey, markdown }))
+            ),
+            Effect.forkScoped
+          ),
+    [textKey, url, attempt]
+  );
 
   if (!textKey) {
     return { retry, status: "missing" as const };
@@ -264,15 +258,19 @@ export function ArticleReader({
   const category = card.linkCategory ?? "none";
   const wordCount = article?.wordCount;
   const opened = loaded.status === "ready";
-  useEffect(() => {
-    if (opened && wordCount !== undefined) {
-      captureEvent("reader_opened", {
-        category,
-        surface: "modal",
-        words_bucket: articleWordsBucket(wordCount),
-      });
-    }
-  }, [opened, wordCount, category]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (opened && wordCount !== undefined) {
+          captureEvent("reader_opened", {
+            category,
+            surface: "modal",
+            words_bucket: articleWordsBucket(wordCount),
+          });
+        }
+      }),
+    [opened, wordCount, category]
+  );
 
   const markdown = loaded.status === "ready" ? loaded.markdown : undefined;
   // A long article is lexed in the text preview worker (`offThread.ts`).

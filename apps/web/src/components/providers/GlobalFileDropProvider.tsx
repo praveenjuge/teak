@@ -6,12 +6,12 @@ import {
 } from "@teak/shared";
 import { captureEvent } from "@teak/shared/analytics";
 import { inferFileFormat } from "@teak/shared/fileFormats";
+import { Effect } from "effect";
 import {
   createContext,
   type ReactNode,
   use,
   useCallback,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -19,6 +19,7 @@ import {
 } from "react";
 import { GlobalFileDropOverlay } from "@/components/feedback/GlobalFileDropOverlay";
 import { type ToastOptions, toast } from "@/components/ui/toast";
+import { listen, resource, useScoped } from "@/lib/scoped";
 import { MANUAL_CLOSE_TOAST_OPTIONS, TOAST_IDS } from "../../constants/toast";
 import { useFileUpload } from "../../hooks/useFileUpload";
 import { useNetworkStatus } from "../../hooks/useNetworkStatus";
@@ -193,28 +194,32 @@ export function GlobalFileDropProvider({ children }: { children: ReactNode }) {
   );
 
   const handlersRef = useRef<UploadQueueHandlers | null>(null);
-  useEffect(() => {
-    handlersRef.current = {
-      onFinish: resolveResultToast,
-      onSkipped: (skippedCount) =>
-        toast.warning(
-          formatSkippedNote(skippedCount, MAX_FILES_PER_UPLOAD, tUpload),
-          {
-            ...NOTICE_TOAST_OPTIONS,
-            id: TOAST_IDS.uploadQueue,
-          }
-        ),
-      onStart: () =>
-        toast.loading(t("uploading"), {
-          ...LOADING_TOAST_OPTIONS,
-          id: TOAST_IDS.uploadQueue,
-        }),
-      upload: (files) => {
-        reportSubmittedFiles(files);
-        return uploadMultipleFiles(files);
-      },
-    };
-  }, [resolveResultToast, t, tUpload, uploadMultipleFiles]);
+  useScoped(
+    () =>
+      resource(() => {
+        handlersRef.current = {
+          onFinish: resolveResultToast,
+          onSkipped: (skippedCount) =>
+            toast.warning(
+              formatSkippedNote(skippedCount, MAX_FILES_PER_UPLOAD, tUpload),
+              {
+                ...NOTICE_TOAST_OPTIONS,
+                id: TOAST_IDS.uploadQueue,
+              }
+            ),
+          onStart: () =>
+            toast.loading(t("uploading"), {
+              ...LOADING_TOAST_OPTIONS,
+              id: TOAST_IDS.uploadQueue,
+            }),
+          upload: (files) => {
+            reportSubmittedFiles(files);
+            return uploadMultipleFiles(files);
+          },
+        };
+      }),
+    [resolveResultToast, t, tUpload, uploadMultipleFiles]
+  );
   const [queue] = useState(() =>
     createUploadQueue(MAX_FILES_PER_UPLOAD, () => {
       if (!handlersRef.current) {
@@ -235,9 +240,9 @@ export function GlobalFileDropProvider({ children }: { children: ReactNode }) {
     [queue]
   );
 
-  useEffect(() => {
+  useScoped(() => {
     if (typeof window === "undefined") {
-      return;
+      return Effect.void;
     }
 
     const handleDragEnter = (event: DragEvent) => {
@@ -360,21 +365,14 @@ export function GlobalFileDropProvider({ children }: { children: ReactNode }) {
       resetDragState();
     };
 
-    document.addEventListener("dragenter", handleDragEnter);
-    document.addEventListener("dragover", handleDragOver);
-    document.addEventListener("dragleave", handleDragLeave);
-    document.addEventListener("drop", handleDrop);
-    document.addEventListener("paste", handlePaste);
-    document.addEventListener("dragend", handleDragEnd);
-
-    return () => {
-      document.removeEventListener("dragenter", handleDragEnter);
-      document.removeEventListener("dragover", handleDragOver);
-      document.removeEventListener("dragleave", handleDragLeave);
-      document.removeEventListener("drop", handleDrop);
-      document.removeEventListener("paste", handlePaste);
-      document.removeEventListener("dragend", handleDragEnd);
-    };
+    return Effect.all([
+      listen(document, "dragenter", handleDragEnter),
+      listen(document, "dragover", handleDragOver),
+      listen(document, "dragleave", handleDragLeave),
+      listen(document, "drop", handleDrop),
+      listen(document, "paste", handlePaste),
+      listen(document, "dragend", handleDragEnd),
+    ]);
   }, [enqueueValidatedFiles, isOnline, t]);
 
   const contextValue = useMemo<GlobalFileDropContextValue>(

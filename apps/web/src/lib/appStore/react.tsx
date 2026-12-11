@@ -1,16 +1,17 @@
 import { useAtomValue } from "@effect/atom-react";
 import { RegistryContext } from "@effect/atom-react/RegistryContext";
+import { Effect } from "effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   createContext,
   type ReactNode,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+import { resource, useScoped } from "@/lib/scoped";
 import { replaceEqualDeep } from "./replaceEqualDeep";
 import {
   type AppStore,
@@ -108,8 +109,8 @@ function useEntry<Data, Selected>(
   const entry = store.entry(options.queryKey, options as never);
   const state = useAtomValue(entry.atom);
 
-  useEffect(
-    () => (skipped ? undefined : store.observe(entry)),
+  useScoped(
+    () => resource(() => (skipped ? undefined : store.observe(entry))),
     [store, entry, skipped]
   );
 
@@ -118,11 +119,13 @@ function useEntry<Data, Selected>(
   const last = useRef<{ data: Data; queryKey: QueryKey } | undefined>(
     undefined
   );
-  useEffect(() => {
-    if (raw !== undefined) {
-      last.current = { data: raw, queryKey: options.queryKey };
-    }
-  });
+  useScoped(() =>
+    Effect.sync(() => {
+      if (raw !== undefined) {
+        last.current = { data: raw, queryKey: options.queryKey };
+      }
+    })
+  );
 
   const pending = AsyncResult.isInitial(state.result);
   const placeholder =
@@ -140,9 +143,11 @@ function useEntry<Data, Selected>(
     const next = select ? select(shown) : (shown as unknown as Selected);
     return replaceEqualDeep(selectedRef.current, next);
   }, [shown, select]);
-  useEffect(() => {
-    selectedRef.current = selected;
-  });
+  useScoped(() =>
+    Effect.sync(() => {
+      selectedRef.current = selected;
+    })
+  );
 
   const fetching = AsyncResult.isWaiting(state.result);
   const failed = AsyncResult.isFailure(state.result);
@@ -283,9 +288,11 @@ export function useMutation<Result, Variables, OnMutate = unknown>(
   const store = useAppStore();
   const [state, setState] = useState<MutationState<Result, Variables>>(IDLE);
   const optionsRef = useRef(options);
-  useEffect(() => {
-    optionsRef.current = options;
-  });
+  useScoped(() =>
+    Effect.sync(() => {
+      optionsRef.current = options;
+    })
+  );
   // Only the latest call's outcome shows.
   const latest = useRef(0);
 

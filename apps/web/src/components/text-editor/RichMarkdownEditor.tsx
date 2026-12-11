@@ -27,9 +27,11 @@ import Suggestion, {
   exitSuggestion,
   type SuggestionProps,
 } from "@tiptap/suggestion";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Effect } from "effect";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { Table as TableIcon } from "vadivam-react";
 import { toast } from "@/components/ui/toast";
+import { listen, useScoped } from "@/lib/scoped";
 import { extractFilesFromDataTransfer } from "@/lib/upload/fileDrop";
 import { CardLinkMenu, type CardLinkMenuState } from "./CardLinkMenu";
 import { CardLinkPillNode, CardLinkViewContext } from "./CardLinkPill";
@@ -489,96 +491,98 @@ export function RichMarkdownEditor({
   // Effects can run with an editor useEditor has already destroyed: it
   // destroys the instance when a hidden <Activity> disconnects its effects
   // and makes a new one when they reconnect, after this render.
-  useEffect(() => {
-    if (!editor || editor.isDestroyed) {
-      return;
-    }
-    if (syncedEditor.current !== editor) {
-      // Every editor instance starts from `initial`; a new one after an
-      // <Activity> reveal must catch up with the current value.
-      syncedEditor.current = editor;
-      lastValue.current = initial.value;
-      lastSerialized.current = initial.serialized;
-    }
-    if (props.value === lastValue.current) {
-      return;
-    }
-    // The same note written another way (an older save's escaping) leaves
-    // the document, and the caret, alone.
-    if (
-      !editor.isActive("literalMarkdown") &&
-      hasSameMarkdownMeaning(props.value, lastSerialized.current)
-    ) {
-      lastValue.current = props.value;
-      return;
-    }
-    const prepared = prepareMarkdownDocument(props.value);
-    // A note changed elsewhere (processing, another device) replaces only
-    // what differs, so a caret outside the change stays where it was
-    // instead of jumping.
-    const { doc } = editor.state;
-    const next = editor.schema.nodeFromJSON(prepared.document);
-    const start = doc.content.findDiffStart(next.content);
-    const end = doc.content.findDiffEnd(next.content);
-    if (start !== null && end) {
-      let { a: endA, b: endB } = end;
-      const overlap = start - Math.min(endA, endB);
-      if (overlap > 0) {
-        endA += overlap;
-        endB += overlap;
-      }
-      editor.view.dispatch(
-        editor.state.tr
-          .replace(start, endA, next.slice(start, endB))
-          .setMeta("teakExternalSync", true)
-          .setMeta("preventUpdate", true)
-          .setMeta("addToHistory", false)
-      );
-    }
-    lastValue.current = props.value;
-    lastSerialized.current = markdownManager.serialize(prepared.document);
-  }, [editor, initial, props.value]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (!editor || editor.isDestroyed) {
+          return;
+        }
+        if (syncedEditor.current !== editor) {
+          // Every editor instance starts from `initial`; a new one after an
+          // <Activity> reveal must catch up with the current value.
+          syncedEditor.current = editor;
+          lastValue.current = initial.value;
+          lastSerialized.current = initial.serialized;
+        }
+        if (props.value === lastValue.current) {
+          return;
+        }
+        // The same note written another way (an older save's escaping) leaves
+        // the document, and the caret, alone.
+        if (
+          !editor.isActive("literalMarkdown") &&
+          hasSameMarkdownMeaning(props.value, lastSerialized.current)
+        ) {
+          lastValue.current = props.value;
+          return;
+        }
+        const prepared = prepareMarkdownDocument(props.value);
+        // A note changed elsewhere (processing, another device) replaces only
+        // what differs, so a caret outside the change stays where it was
+        // instead of jumping.
+        const { doc } = editor.state;
+        const next = editor.schema.nodeFromJSON(prepared.document);
+        const start = doc.content.findDiffStart(next.content);
+        const end = doc.content.findDiffEnd(next.content);
+        if (start !== null && end) {
+          let { a: endA, b: endB } = end;
+          const overlap = start - Math.min(endA, endB);
+          if (overlap > 0) {
+            endA += overlap;
+            endB += overlap;
+          }
+          editor.view.dispatch(
+            editor.state.tr
+              .replace(start, endA, next.slice(start, endB))
+              .setMeta("teakExternalSync", true)
+              .setMeta("preventUpdate", true)
+              .setMeta("addToHistory", false)
+          );
+        }
+        lastValue.current = props.value;
+        lastSerialized.current = markdownManager.serialize(prepared.document);
+      }),
+    [editor, initial, props.value]
+  );
 
-  useEffect(() => {
-    if (editor && !editor.isDestroyed) {
-      onEditorReady?.(editor);
-    }
-  }, [editor, onEditorReady]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (editor && !editor.isDestroyed) {
+          onEditorReady?.(editor);
+        }
+      }),
+    [editor, onEditorReady]
+  );
 
-  useEffect(() => {
+  useScoped(() => {
     const search = callbacks.current.cardLinks?.search;
     if (linkQuery === undefined || !search) {
-      return;
+      return Effect.void;
     }
-    let current = true;
-    setLinkState({ status: "loading" });
-    const timer = setTimeout(() => {
-      search(linkQuery.trim()).then(
-        (items) => {
-          if (current) {
+    // A newer query interrupts this one, waiting or searching.
+    const searched = Effect.sleep(CARD_LINK_SEARCH_DEBOUNCE_MS).pipe(
+      Effect.andThen(Effect.tryPromise(() => search(linkQuery.trim()))),
+      Effect.matchEffect({
+        onFailure: () => Effect.sync(() => setLinkState({ status: "error" })),
+        onSuccess: (items) =>
+          Effect.sync(() => {
             setSelectedLink(0);
             setLinkState({ items, status: "ready" });
-          }
-        },
-        () => {
-          if (current) {
-            setLinkState({ status: "error" });
-          }
-        }
-      );
-    }, CARD_LINK_SEARCH_DEBOUNCE_MS);
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
+          }),
+      })
+    );
+    return Effect.sync(() => setLinkState({ status: "loading" })).pipe(
+      Effect.andThen(Effect.forkScoped(searched))
+    );
   }, [linkQuery]);
 
   // A dialog around the editor sees Esc first and prevents it to stay open
   // (Focus does, while the slash menu is up), and ProseMirror ignores
   // prevented events, so the menu listens for that Esc itself.
-  useEffect(() => {
+  useScoped(() => {
     if (!editor || editor.isDestroyed) {
-      return;
+      return Effect.void;
     }
     const view = editor.view;
     // The view is gone by the time this cleanup runs when a hidden
@@ -596,18 +600,21 @@ export function RichMarkdownEditor({
         exitSuggestion(view, cardLinkKey);
       }
     };
-    dom.addEventListener("keydown", onKeyDown);
-    return () => dom.removeEventListener("keydown", onKeyDown);
+    return listen(dom, "keydown", onKeyDown);
   }, [editor]);
 
-  useEffect(() => {
-    if (editor && !editor.isDestroyed) {
-      editor.setEditable(!props.disabled);
-      editor.view.dispatch(
-        editor.state.tr.setMeta("teakPlaceholder", props.placeholder)
-      );
-    }
-  }, [editor, props.disabled, props.placeholder]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (editor && !editor.isDestroyed) {
+          editor.setEditable(!props.disabled);
+          editor.view.dispatch(
+            editor.state.tr.setMeta("teakPlaceholder", props.placeholder)
+          );
+        }
+      }),
+    [editor, props.disabled, props.placeholder]
+  );
 
   const onOpenCard = props.cardLinks?.onOpenCard;
   const targets = props.cardLinks?.targets;

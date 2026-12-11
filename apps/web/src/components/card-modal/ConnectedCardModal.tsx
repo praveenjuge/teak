@@ -1,11 +1,13 @@
 import { captureEvent } from "@teak/shared/analytics";
-import { useCallback, useEffect, useRef } from "react";
+import { Effect } from "effect";
+import { useCallback, useRef } from "react";
 import { useAppAuth } from "@/components/providers/AppDataProvider";
 import { useCopyCard } from "@/hooks/useCardClipboard";
 import { useCardHighlights } from "@/hooks/useCardHighlights";
 import { skipToken, useQuery } from "@/lib/appStore";
 import type { ClientCard } from "@/lib/cardTypes";
 import { cardQueries } from "@/lib/queries/cards";
+import { useScoped } from "@/lib/scoped";
 import {
   type RunnableCardActionId,
   useCardActions,
@@ -115,40 +117,51 @@ export function ConnectedCardModal({
   // Once per card shown: stepping to the next card opens another.
   const openedCardIdRef = useRef<string | null>(null);
   const openedCard = open && card?.id ? card : null;
-  useEffect(() => {
-    if (!openedCard) {
-      openedCardIdRef.current = null;
-      return;
-    }
-    if (openedCardIdRef.current === openedCard.id) {
-      return;
-    }
-    openedCardIdRef.current = openedCard.id;
-    captureEvent("card_opened", { card_type: openedCard.type, surface: "web" });
-  }, [openedCard]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (!openedCard) {
+          openedCardIdRef.current = null;
+          return;
+        }
+        if (openedCardIdRef.current === openedCard.id) {
+          return;
+        }
+        openedCardIdRef.current = openedCard.id;
+        captureEvent("card_opened", {
+          card_type: openedCard.type,
+          surface: "web",
+        });
+      }),
+    [openedCard]
+  );
 
-  useEffect(() => {
-    if (
-      shouldReportInvalidHydratedCard({
-        cardId,
-        hasCardData: Boolean(cardData),
-        hydratedCard,
-        isAuthenticated,
-        isAuthLoading,
-        open,
-      })
-    ) {
-      onInvalidCard?.();
-    }
-  }, [
-    cardData,
-    cardId,
-    hydratedCard,
-    isAuthenticated,
-    isAuthLoading,
-    onInvalidCard,
-    open,
-  ]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (
+          shouldReportInvalidHydratedCard({
+            cardId,
+            hasCardData: Boolean(cardData),
+            hydratedCard,
+            isAuthenticated,
+            isAuthLoading,
+            open,
+          })
+        ) {
+          onInvalidCard?.();
+        }
+      }),
+    [
+      cardData,
+      cardId,
+      hydratedCard,
+      isAuthenticated,
+      isAuthLoading,
+      onInvalidCard,
+      open,
+    ]
+  );
 
   return (
     <CardModal

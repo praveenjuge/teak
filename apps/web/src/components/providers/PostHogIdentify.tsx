@@ -1,5 +1,6 @@
-import { useEffect } from "react";
+import { Effect } from "effect";
 import { identifyPostHogUser } from "@/lib/posthog-client";
+import { useScoped } from "@/lib/scoped";
 
 export function PostHogIdentify({
   email,
@@ -8,9 +9,13 @@ export function PostHogIdentify({
   email: string | undefined;
   teakUserId: string;
 }) {
-  useEffect(() => {
-    identifyPostHogUser(teakUserId, email);
-  }, [teakUserId, email]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        identifyPostHogUser(teakUserId, email);
+      }),
+    [teakUserId, email]
+  );
 
   return null;
 }

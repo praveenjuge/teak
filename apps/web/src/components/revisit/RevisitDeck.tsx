@@ -1,6 +1,7 @@
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
+import { Effect } from "effect";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Archive,
   ArrowLeft,
@@ -22,6 +23,7 @@ import { keyName } from "@/lib/appCommands";
 import { skipToken, useQuery } from "@/lib/appStore";
 import { isTypingTarget, REVISIT_KEYS } from "@/lib/keyboardShortcuts";
 import { cardQueries } from "@/lib/queries/cards";
+import { useScoped } from "@/lib/scoped";
 import {
   REVISIT_DECK_SIZE,
   type RevisitCard,
@@ -198,20 +200,24 @@ export function RevisitDeck({
   const contentRef = useRef<HTMLDivElement>(null);
   const [leaving, setLeaving] = useState<LeavingCard | null>(null);
   const shown = useRef<RevisitCard | null>(null);
-  useEffect(() => {
-    const previous = shown.current;
-    shown.current = card;
-    if (
-      previous &&
-      card &&
-      previous.id !== card.id &&
-      (deck.move === "archive" || deck.move === "keep")
-    ) {
-      setLeaving({ card: previous, move: deck.move });
-    } else if (!card || deck.move === "back") {
-      setLeaving(null);
-    }
-  }, [card, deck.move]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        const previous = shown.current;
+        shown.current = card;
+        if (
+          previous &&
+          card &&
+          previous.id !== card.id &&
+          (deck.move === "archive" || deck.move === "keep")
+        ) {
+          setLeaving({ card: previous, move: deck.move });
+        } else if (!card || deck.move === "back") {
+          setLeaving(null);
+        }
+      }),
+    [card, deck.move]
+  );
 
   const [drag, setDrag] = useState<{ dx: number; startX: number } | null>(null);
   const dragged = useRef<boolean>(false);

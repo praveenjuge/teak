@@ -1,9 +1,10 @@
 import { type ErrorComponentProps, useRouter } from "@tanstack/react-router";
 import { useTranslations } from "@teak/i18n/react";
 import { captureClientException } from "@teak/shared/clientTelemetry";
-import { useEffect } from "react";
+import { Effect } from "effect";
 import { CookieLocaleProvider } from "@/components/providers/CookieLocaleProvider";
 import { StatusScreen } from "@/components/StatusScreen";
+import { useScoped } from "@/lib/scoped";
 
 function RootErrorScreen({ retry }: { retry: () => void }) {
   const t = useTranslations();
@@ -22,9 +23,13 @@ function RootErrorScreen({ retry }: { retry: () => void }) {
  */
 export function RootError({ error }: ErrorComponentProps) {
   const router = useRouter();
-  useEffect(() => {
-    captureClientException(error);
-  }, [error]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        captureClientException(error);
+      }),
+    [error]
+  );
   return (
     <CookieLocaleProvider>
       {/* Invalidating re-runs the loaders that failed and gives every match

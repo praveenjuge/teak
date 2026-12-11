@@ -1,6 +1,8 @@
+import { Effect } from "effect";
 import type { ComponentProps, ReactNode, RefObject } from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { observeIntersection, useScoped } from "@/lib/scoped";
 import { ariaKeyShortcut, isImeComposing } from "../../lib/keyboardShortcuts";
 import { cn } from "../../lib/utils";
 import { SiteFavicon } from "../media";
@@ -65,20 +67,15 @@ export function useScrolledPast(
   target: HTMLElement | null
 ): boolean {
   const [past, setPast] = useState(false);
-  useEffect(() => {
+  useScoped(() => {
     setPast(false);
     const rootElement = root.current;
-    if (
-      !(rootElement && target) ||
-      typeof IntersectionObserver === "undefined"
-    ) {
-      return;
+    if (!(rootElement && target)) {
+      return Effect.void;
     }
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry) {
-          return;
-        }
+    return observeIntersection(
+      target,
+      (entry) => {
         const top = entry.rootBounds?.top ?? 0;
         setPast(
           !entry.isIntersecting && entry.boundingClientRect.bottom <= top + 1
@@ -86,8 +83,6 @@ export function useScrolledPast(
       },
       { root: rootElement, threshold: 0 }
     );
-    observer.observe(target);
-    return () => observer.disconnect();
   }, [root, target]);
   return past;
 }

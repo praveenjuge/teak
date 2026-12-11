@@ -8,7 +8,8 @@ import {
   type FolderColor,
   MAX_SMART_FOLDER_QUERY_LENGTH,
 } from "@teak/shared/folders";
-import { useEffect, useId, useState } from "react";
+import { Effect } from "effect";
+import { useId, useState } from "react";
 import { Check } from "vadivam-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +26,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCreateFolder, useUpdateFolder } from "@/hooks/useFolderMutations";
 import { useFolderRuleRunToast } from "@/hooks/useFolderRuleRunToast";
 import { useServerErrors } from "@/hooks/useServerErrors";
+import { useScoped } from "@/lib/scoped";
 import { useFolders } from "../../hooks/useFolders";
 import { useSingleFlight } from "../../hooks/useSingleFlight";
 import {
@@ -77,19 +79,23 @@ export function FolderNameDialog({
   const rules = useFolderRulesForm(folder, open);
   const followRuleRun = useFolderRuleRunToast();
 
-  useEffect(() => {
-    if (open) {
-      setName(
-        folder?.name ??
-          (initialQuery === undefined
-            ? ""
-            : suggestSmartFolderName(initialQuery, tFolders))
-      );
-      setQuery(folder?.query ?? initialQuery ?? "");
-      setColor(folder?.color ?? undefined);
-      setServerError(null);
-    }
-  }, [folder, initialQuery, open, tFolders]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (open) {
+          setName(
+            folder?.name ??
+              (initialQuery === undefined
+                ? ""
+                : suggestSmartFolderName(initialQuery, tFolders))
+          );
+          setQuery(folder?.query ?? initialQuery ?? "");
+          setColor(folder?.color ?? undefined);
+          setServerError(null);
+        }
+      }),
+    [folder, initialQuery, open, tFolders]
+  );
 
   const trimmed = name.trim();
   const canonicalQuery = isSmart ? parseSearchQuery(query).canonical : "";

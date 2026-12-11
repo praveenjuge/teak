@@ -5,7 +5,8 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { LOCALE_COOKIE, SUPPORTED_LOCALES } from "@teak/i18n";
-import { type ReactNode, useEffect } from "react";
+import { Effect } from "effect";
+import type { ReactNode } from "react";
 import { NotFoundContent } from "@/components/feedback/NotFoundContent";
 import { RootError } from "@/components/feedback/RootError";
 import { CookieLocaleProvider } from "@/components/providers/CookieLocaleProvider";
@@ -17,6 +18,7 @@ import type { AppStore } from "@/lib/appStore";
 import { APP_BACKGROUND_COLOR } from "@/lib/appTheme";
 import { pageTitle } from "@/lib/pageTitle";
 import { filesOrigin } from "@/lib/public-env";
+import { useScoped } from "@/lib/scoped";
 import {
   SIDEBAR_COOKIE_NAME,
   SIDEBAR_DEFAULT_WIDTH,
@@ -132,9 +134,13 @@ function RootDocument({ children }: { children: ReactNode }) {
 function RootComponent() {
   // Server-rendered buttons show before React wires them up; this marks the
   // moment they work, which end-to-end tests wait for before clicking.
-  useEffect(() => {
-    document.documentElement.dataset.hydrated = "";
-  }, []);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        document.documentElement.dataset.hydrated = "";
+      }),
+    []
+  );
   return <Outlet />;
 }
 

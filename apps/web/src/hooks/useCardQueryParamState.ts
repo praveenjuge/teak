@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Effect } from "effect";
+import { useCallback, useRef, useState } from "react";
+import { useScoped } from "@/lib/scoped";
 
 export interface UseCardQueryParamStateOptions {
   cardIdFromUrl: string | null;
@@ -49,15 +51,19 @@ export function useCardQueryParamState({
   const expectedCardIdRef = useRef(normalizeCardQueryId(cardIdFromUrl));
   const openedOverListRef = useRef<boolean>(false);
 
-  useEffect(() => {
-    const urlCardId = normalizeCardQueryId(cardIdFromUrl);
-    if (urlCardId !== expectedCardIdRef.current) {
-      // Back, Forward or a link moved the URL: what's behind it is unknown.
-      expectedCardIdRef.current = urlCardId;
-      openedOverListRef.current = false;
-    }
-    setSelectedCardId(urlCardId);
-  }, [cardIdFromUrl]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        const urlCardId = normalizeCardQueryId(cardIdFromUrl);
+        if (urlCardId !== expectedCardIdRef.current) {
+          // Back, Forward or a link moved the URL: what's behind it is unknown.
+          expectedCardIdRef.current = urlCardId;
+          openedOverListRef.current = false;
+        }
+        setSelectedCardId(urlCardId);
+      }),
+    [cardIdFromUrl]
+  );
 
   const openCard = useCallback(
     (cardId: string) => {

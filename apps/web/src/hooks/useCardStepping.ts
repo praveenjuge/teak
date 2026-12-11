@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Effect } from "effect";
+import { useMemo, useRef, useState } from "react";
+import { useScoped } from "@/lib/scoped";
 import { isOptimisticCard } from "../components/cards/types";
 import { getAdjacentCardIdsKeepingPlace } from "../lib/cardNeighbors";
 import type { ClientCard } from "../lib/cardTypes";
@@ -47,11 +49,18 @@ export function useCardStepping({
   // The card the dialog's last step went to, until the URL shows it: quick
   // presses step on from there, not from the card still on screen.
   const steppingToRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (selectedCardId === null || selectedCardId === steppingToRef.current) {
-      steppingToRef.current = null;
-    }
-  }, [selectedCardId]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (
+          selectedCardId === null ||
+          selectedCardId === steppingToRef.current
+        ) {
+          steppingToRef.current = null;
+        }
+      }),
+    [selectedCardId]
+  );
 
   const { onStep } = useStableHandlers({
     onStep: (direction: 1 | -1) => {

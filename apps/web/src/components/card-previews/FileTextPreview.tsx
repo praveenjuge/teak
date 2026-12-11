@@ -1,8 +1,10 @@
 import { useTranslations } from "@teak/i18n/react";
 import type { FileFormat } from "@teak/shared/fileFormats";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { Effect } from "effect";
+import { type ReactNode, useMemo, useState } from "react";
 import "./sourceCodePreview.css";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useScoped } from "@/lib/scoped";
 import {
   cachedFileTextPreview,
   requestFileTextPreview,
@@ -114,38 +116,33 @@ export function FileTextPreview({
   const [source, setSource] = useState<string | null>(initialSource ?? null);
   const [isLoading, setIsLoading] = useState(initialSource === undefined);
 
-  useEffect(() => {
-    let active = true;
+  useScoped(() => {
     const cached = cachedFileTextPreview(cacheKey);
     if (cached !== undefined) {
-      setSource(cached);
-      setIsLoading(false);
-      return () => {
-        active = false;
-      };
+      return Effect.sync(() => {
+        setSource(cached);
+        setIsLoading(false);
+      });
     }
-
-    setSource(null);
-    setIsLoading(true);
-
-    void (async () => {
-      try {
-        const text = await requestFileTextPreview({ cacheKey, fileUrl }).catch(
-          () => null
-        );
-        if (active && text !== null) {
-          setSource(text);
-        }
-      } finally {
-        if (active) {
+    return Effect.sync(() => {
+      setSource(null);
+      setIsLoading(true);
+    }).pipe(
+      Effect.andThen(
+        Effect.tryPromise(() =>
+          requestFileTextPreview({ cacheKey, fileUrl })
+        ).pipe(Effect.orElseSucceed(() => null))
+      ),
+      Effect.flatMap((text) =>
+        Effect.sync(() => {
+          if (text !== null) {
+            setSource(text);
+          }
           setIsLoading(false);
-        }
-      }
-    })();
-
-    return () => {
-      active = false;
-    };
+        })
+      ),
+      Effect.forkScoped
+    );
   }, [cacheKey, fileUrl]);
 
   if (source === null) {

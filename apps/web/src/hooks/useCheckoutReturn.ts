@@ -2,10 +2,11 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useTranslations } from "@teak/i18n/react";
 import { CHECKOUT_DONE_PARAM } from "@teak/shared/polarPlans";
 import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
-import { useEffect } from "react";
+import { Effect } from "effect";
 import { toast } from "@/components/ui/toast";
 import { useAppStore } from "@/lib/appStore";
 import { accountQueries } from "@/lib/queries/account";
+import { after, every, useScoped } from "@/lib/scoped";
 
 /** How often Plan reads the account again while it waits for Pro. */
 const POLL_MS = 2000;
@@ -30,27 +31,27 @@ export function useCheckoutReturn(hasPremium: boolean | undefined): boolean {
       "success",
   });
 
-  useEffect(() => {
+  useScoped(() => {
     if (!returned) {
-      return;
+      return Effect.void;
     }
     const finish = () => navigate({ href: SETTINGS_PATHS.plan, replace: true });
     if (hasPremium) {
-      toast.success(t("welcomePro"));
-      finish();
-      return;
+      return Effect.sync(() => {
+        toast.success(t("welcomePro"));
+        finish();
+      });
     }
-    const poll = setInterval(() => {
-      client.invalidateQueries({ queryKey: CURRENT_USER_KEY });
-    }, POLL_MS);
-    const giveUp = setTimeout(() => {
-      toast.info(t("upgradeSlow"));
-      finish();
-    }, GIVE_UP_MS);
-    return () => {
-      clearInterval(poll);
-      clearTimeout(giveUp);
-    };
+    // Until the plan shows up, or the wait runs out.
+    return Effect.all([
+      every(POLL_MS, () => {
+        client.invalidateQueries({ queryKey: CURRENT_USER_KEY });
+      }),
+      after(GIVE_UP_MS, () => {
+        toast.info(t("upgradeSlow"));
+        finish();
+      }),
+    ]);
   }, [client, hasPremium, navigate, returned, t]);
 
   return returned && hasPremium !== true;

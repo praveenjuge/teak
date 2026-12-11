@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { resource, useScoped } from "@/lib/scoped";
 import { scrollWhenReachable } from "@/lib/scrollWhenReachable";
 
 interface HistoryLocation {
@@ -69,6 +69,6 @@ export function restoreScrollAfterLoad(router: ScrollRestoreRouter) {
  */
 export function ScrollRestoreAfterLoad() {
   const router = useRouter();
-  useEffect(() => restoreScrollAfterLoad(router), [router]);
+  useScoped(() => resource(() => restoreScrollAfterLoad(router)), [router]);
   return null;
 }

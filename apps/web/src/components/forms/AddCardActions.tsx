@@ -6,7 +6,6 @@ import {
   type ReactNode,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -35,6 +34,7 @@ import { useFileUpload } from "@/hooks/useFileUpload";
 import { useUpgradeAction } from "@/hooks/useUpgradeAction";
 import { formatClockTime } from "@/lib/clockTime";
 import { runMenuItemShortcut } from "@/lib/menuShortcuts";
+import { resource, useScoped } from "@/lib/scoped";
 import { uploadAcceptAttribute } from "@/lib/upload/fileDrop";
 import { cn } from "@/lib/utils";
 import { useRunAfterClose } from "../../hooks/useRunAfterClose";
@@ -170,7 +170,10 @@ export function AddCardProvider({
     }
   }, []);
 
-  useEffect(() => clearRecordingResources, [clearRecordingResources]);
+  useScoped(
+    () => resource(() => clearRecordingResources),
+    [clearRecordingResources]
+  );
 
   const autoSaveAudio = useCallback(
     async (blob: Blob, extension: string) => {

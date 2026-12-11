@@ -1,8 +1,10 @@
 import { RELEVANCE_HOLD_MS } from "@teak/shared/search/relevance";
-import { useEffect, useState } from "react";
+import { Effect } from "effect";
+import { useState } from "react";
 import { v1Mutation } from "@/lib/appQueries";
 import { APP_QUERY_ROOT } from "@/lib/appQueryClient";
 import { useMutation } from "@/lib/appStore";
+import { useScoped } from "@/lib/scoped";
 import { semanticSearchText } from "../lib/cardsSearchState";
 import { type LibraryArgs, libraryQuery } from "../lib/librarySearch";
 
@@ -30,29 +32,29 @@ export function useRelevanceRanking(
     useScores: boolean;
   } | null>(null);
 
-  useEffect(() => {
-    if (!requestKey) {
-      return;
-    }
-    let settled = false;
-    const decide = (useScores: boolean) => {
-      if (settled) {
-        return;
-      }
-      settled = true;
-      setDecided({ key: requestKey, useScores });
-    };
-    const timeout = setTimeout(() => decide(false), RELEVANCE_HOLD_MS);
-    requestRelevanceScores({
-      body: libraryQuery(JSON.parse(requestKey) as LibraryArgs),
-    })
-      .then(({ outcome }) => decide(outcome === "ok"))
-      .catch(() => decide(false));
-    return () => {
-      settled = true;
-      clearTimeout(timeout);
-    };
-  }, [requestKey, requestRelevanceScores]);
+  useScoped(
+    () =>
+      requestKey
+        ? Effect.tryPromise(() =>
+            requestRelevanceScores({
+              body: libraryQuery(JSON.parse(requestKey) as LibraryArgs),
+            })
+          ).pipe(
+            Effect.map(({ outcome }) => outcome === "ok"),
+            Effect.orElseSucceed(() => false),
+            // Held no longer than this: then the plain order shows.
+            Effect.timeoutOrElse({
+              duration: RELEVANCE_HOLD_MS,
+              orElse: () => Effect.succeed(false),
+            }),
+            Effect.flatMap((useScores) =>
+              Effect.sync(() => setDecided({ key: requestKey, useScores }))
+            ),
+            Effect.forkScoped
+          )
+        : Effect.void,
+    [requestKey, requestRelevanceScores]
+  );
 
   if (!requestKey) {
     return { holding: false, useRelevanceScores: false };

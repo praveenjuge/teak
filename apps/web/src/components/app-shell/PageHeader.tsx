@@ -1,4 +1,6 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { Effect } from "effect";
+import { type ReactNode, useState } from "react";
+import { listen, useScoped } from "@/lib/scoped";
 import { cn } from "@/lib/utils";
 
 interface PageHeaderProps {
@@ -18,11 +20,11 @@ export function PageHeader({
 }: PageHeaderProps) {
   const hasSearchSlot = children !== null && children !== undefined;
   const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
+  useScoped(() => {
     const update = () => setScrolled(window.scrollY > 4);
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    return () => window.removeEventListener("scroll", update);
+    return listen(window, "scroll", update, { passive: true }).pipe(
+      Effect.tap(Effect.sync(update))
+    );
   }, []);
 
   return (

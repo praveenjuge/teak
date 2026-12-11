@@ -3,13 +3,12 @@ import { useTranslations } from "@teak/i18n/react";
 import { SEARCH_DEFAULT_CARD_LIMIT } from "@teak/shared";
 import type { BulkCardAction } from "@teak/shared/bulkCardActions";
 import { ConfigProvider, Masonry, type ThemeConfig } from "antd";
+import { Effect } from "effect";
 import type { FocusEvent, KeyboardEvent, ReactNode, Ref } from "react";
 import {
   memo,
   useCallback,
-  useEffect,
   useImperativeHandle,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -19,6 +18,14 @@ import { Card, cardElement, cardElements, cardIdOf } from "@/components/cards";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import type { ClientCard } from "@/lib/cardTypes";
+import {
+  listen,
+  observeIntersection,
+  observeResize,
+  resource,
+  useScoped,
+  useScopedLayout,
+} from "@/lib/scoped";
 import type {
   CardGridSource,
   GridCardAction,
@@ -171,12 +178,16 @@ export const MasonryGrid = memo(function MasonryGrid({
   const [editLinkCardId, setEditLinkCardId] = useState<string | null>(null);
   const keepSelectionMode = Boolean(addToFolder);
   const addToFolderId = addToFolder?.id;
-  useEffect(() => {
-    if (addToFolderId) {
-      setIsSelectionMode(true);
-      setSelectedCardIds(new Set());
-    }
-  }, [addToFolderId]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (addToFolderId) {
+          setIsSelectionMode(true);
+          setSelectedCardIds(new Set());
+        }
+      }),
+    [addToFolderId]
+  );
   const [visibleCount, setVisibleCount] = useState(() =>
     Math.min(BATCH_SIZE, filteredCards.length)
   );
@@ -187,18 +198,13 @@ export const MasonryGrid = memo(function MasonryGrid({
   const lastActiveIndexRef = useRef(0);
   const openedFromGridRef = useRef<boolean>(false);
   const [measuredColumns, setMeasuredColumns] = useState<number | null>(null);
-  useEffect(() => {
+  useScoped(() => {
     const grid = gridRef.current;
-    if (!grid) {
-      return;
-    }
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) {
-        setMeasuredColumns(columnsForWidth(entry.contentRect.width));
-      }
-    });
-    observer.observe(grid);
-    return () => observer.disconnect();
+    return grid
+      ? observeResize(grid, (entry) =>
+          setMeasuredColumns(columnsForWidth(entry.contentRect.width))
+        )
+      : Effect.void;
   }, []);
   const resolvedColumns = measuredColumns ?? FALLBACK_COLUMNS;
   // The masonry stacks every item in one corner until it has measured them,
@@ -221,64 +227,80 @@ export const MasonryGrid = memo(function MasonryGrid({
   const onLoadMoreRef = useRef(onLoadMore);
   const hasMoreRef = useRef(hasMore);
 
-  useEffect(() => {
-    onLoadMoreRef.current = onLoadMore;
-  }, [onLoadMore]);
-  useEffect(() => {
-    hasMoreRef.current = hasMore;
-  }, [hasMore]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        onLoadMoreRef.current = onLoadMore;
+      }),
+    [onLoadMore]
+  );
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        hasMoreRef.current = hasMore;
+      }),
+    [hasMore]
+  );
 
-  useEffect(() => {
-    const didReset = resetKeyRef.current !== resetKey;
-    if (didReset) {
-      resetKeyRef.current = resetKey;
-      loadMoreRequestedRef.current = false;
-    }
+  useScoped(
+    () =>
+      resource(() => {
+        const didReset = resetKeyRef.current !== resetKey;
+        if (didReset) {
+          resetKeyRef.current = resetKey;
+          loadMoreRequestedRef.current = false;
+        }
 
-    if (prevCardsLengthRef.current !== filteredCards.length) {
-      prevCardsLengthRef.current = filteredCards.length;
-      loadMoreRequestedRef.current = false;
-    }
+        if (prevCardsLengthRef.current !== filteredCards.length) {
+          prevCardsLengthRef.current = filteredCards.length;
+          loadMoreRequestedRef.current = false;
+        }
 
-    setVisibleCount((prev) => {
-      if (filteredCards.length === 0) {
-        return 0;
-      }
+        setVisibleCount((prev) => {
+          if (filteredCards.length === 0) {
+            return 0;
+          }
 
-      const initialCount = Math.min(BATCH_SIZE, filteredCards.length);
+          const initialCount = Math.min(BATCH_SIZE, filteredCards.length);
 
-      if (didReset || prev === 0) {
-        return initialCount;
-      }
+          if (didReset || prev === 0) {
+            return initialCount;
+          }
 
-      return Math.min(prev, filteredCards.length);
-    });
-  }, [resetKey, filteredCards.length]);
+          return Math.min(prev, filteredCards.length);
+        });
+      }),
+    [resetKey, filteredCards.length]
+  );
 
   // A finished page clears the request even when it showed no new cards: a
   // search merges cached cards with the server's pages, so a page of cards
   // already on screen leaves the count unchanged.
   const wasLoadingMoreRef = useRef(isLoadingMore);
-  useEffect(() => {
-    if (wasLoadingMoreRef.current && !isLoadingMore) {
-      loadMoreRequestedRef.current = false;
-    }
-    wasLoadingMoreRef.current = isLoadingMore;
-  }, [isLoadingMore]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (wasLoadingMoreRef.current && !isLoadingMore) {
+          loadMoreRequestedRef.current = false;
+        }
+        wasLoadingMoreRef.current = isLoadingMore;
+      }),
+    [isLoadingMore]
+  );
 
-  useEffect(() => {
+  useScoped(() => {
+    // A settled page re-observes, so a sentinel still in view reports again
+    // and asks for the next page.
     const canGrow = visibleCount < filteredCards.length || hasMore !== false;
     const sentinel = loadMoreRef.current;
     if (!(sentinel && canGrow)) {
-      return;
+      return Effect.void;
     }
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        // IntersectionObserver can batch several reports into one callback, oldest
-        // first; only the newest says where the sentinel is now.
-        const entry = entries[entries.length - 1];
-        if (!entry?.isIntersecting) {
+    return observeIntersection(
+      sentinel,
+      (entry) => {
+        if (!entry.isIntersecting) {
           return;
         }
 
@@ -304,11 +326,6 @@ export const MasonryGrid = memo(function MasonryGrid({
       },
       { root: null, rootMargin: LOAD_MORE_ROOT_MARGIN, threshold: 0 }
     );
-
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-    // A settled page re-observes, so a sentinel still in view reports again
-    // and asks for the next page.
   }, [visibleCount, filteredCards.length, hasMore, isLoadingMore]);
 
   const visibleCards = useMemo(
@@ -330,14 +347,18 @@ export const MasonryGrid = memo(function MasonryGrid({
     previous: [],
   });
   // Recorded after commit, so a render React throws away never counts.
-  useLayoutEffect(() => {
-    if (!sameOrder(cardOrderRef.current.current, navigableIds)) {
-      cardOrderRef.current = {
-        current: navigableIds,
-        previous: cardOrderRef.current.current,
-      };
-    }
-  }, [navigableIds]);
+  useScopedLayout(
+    () =>
+      Effect.sync(() => {
+        if (!sameOrder(cardOrderRef.current.current, navigableIds)) {
+          cardOrderRef.current = {
+            current: navigableIds,
+            previous: cardOrderRef.current.current,
+          };
+        }
+      }),
+    [navigableIds]
+  );
   const tabStopId =
     activeCardId !== null && navigableIds.includes(activeCardId)
       ? activeCardId
@@ -388,7 +409,7 @@ export const MasonryGrid = memo(function MasonryGrid({
     }
   }, [filteredCards.length, visibleCount]);
 
-  useEffect(() => {
+  useScoped(() => {
     const onFocusIn = (event: globalThis.FocusEvent) => {
       gridFocusedRef.current = Boolean(
         gridRef.current?.contains(event.target as Node)
@@ -399,42 +420,44 @@ export const MasonryGrid = memo(function MasonryGrid({
         gridFocusedRef.current = false;
       }
     };
-    document.addEventListener("focusin", onFocusIn);
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => {
-      document.removeEventListener("focusin", onFocusIn);
-      document.removeEventListener("pointerdown", onPointerDown);
-    };
+    return Effect.all([
+      listen(document, "focusin", onFocusIn),
+      listen(document, "pointerdown", onPointerDown),
+    ]);
   }, []);
 
-  useEffect(() => {
-    if (activeCardId === null) {
-      return;
-    }
-    const index = navigableIds.indexOf(activeCardId);
-    if (index >= 0) {
-      lastActiveIndexRef.current = index;
-      return;
-    }
-    const fallbackId =
-      navigableIds[
-        Math.min(lastActiveIndexRef.current, navigableIds.length - 1)
-      ];
-    setActiveCardId(fallbackId ?? null);
-    // antd's masonry removes the card's element after this render, so focus
-    // may still be on it here, or already back on the page.
-    const focused = document.activeElement;
-    const focusLeft =
-      focused === null ||
-      focused === document.body ||
-      cardIdOf(focused) === activeCardId;
-    if (fallbackId && gridFocusedRef.current && focusLeft) {
-      const element = cardElement(gridRef.current, fallbackId);
-      if (element) {
-        focusCard(element);
-      }
-    }
-  }, [activeCardId, focusCard, navigableIds]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (activeCardId === null) {
+          return;
+        }
+        const index = navigableIds.indexOf(activeCardId);
+        if (index >= 0) {
+          lastActiveIndexRef.current = index;
+          return;
+        }
+        const fallbackId =
+          navigableIds[
+            Math.min(lastActiveIndexRef.current, navigableIds.length - 1)
+          ];
+        setActiveCardId(fallbackId ?? null);
+        // antd's masonry removes the card's element after this render, so focus
+        // may still be on it here, or already back on the page.
+        const focused = document.activeElement;
+        const focusLeft =
+          focused === null ||
+          focused === document.body ||
+          cardIdOf(focused) === activeCardId;
+        if (fallbackId && gridFocusedRef.current && focusLeft) {
+          const element = cardElement(gridRef.current, fallbackId);
+          if (element) {
+            focusCard(element);
+          }
+        }
+      }),
+    [activeCardId, focusCard, navigableIds]
+  );
 
   useImperativeHandle(
     ref,

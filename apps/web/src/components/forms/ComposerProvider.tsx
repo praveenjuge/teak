@@ -1,11 +1,11 @@
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
+import { Effect } from "effect";
 import {
   createContext,
   type ReactNode,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -19,6 +19,7 @@ import { readComposerDraft, storeComposerDraft } from "@/lib/composerDraft";
 import { focusNewNoteComposer } from "@/lib/keyboardShortcuts";
 import { accountQueries } from "@/lib/queries/account";
 import { cardQueries } from "@/lib/queries/cards";
+import { useScoped } from "@/lib/scoped";
 import { linkPasteToast } from "./linkPasteToast";
 
 export interface PasteJob {
@@ -99,39 +100,43 @@ function LinkPasteProgressToast({
   ).data;
   const finishedRef = useRef<boolean>(false);
 
-  useEffect(() => {
-    if (progress === undefined || finishedRef.current) {
-      return;
-    }
-    if (progress === null) {
-      finishedRef.current = true;
-      toast.dismiss(job.toastId);
-      onFinished(job.jobId, false);
-      return;
-    }
-    const { kind, message } = linkPasteToast(progress, job.extraOmitted, t);
-    if (kind === "loading") {
-      toast.loading(message, { id: job.toastId });
-      return;
-    }
-    if (kind === "success") {
-      toast.success(message, { id: job.toastId });
-    } else if (kind === "limit") {
-      captureEvent("upgrade_prompt_shown", { placement: "paste_toast" });
-      toast.error(message, {
-        ...MANUAL_CLOSE_TOAST_OPTIONS,
-        action: {
-          label: tLimits("upgrade"),
-          onClick: () => onUpgrade("paste_toast"),
-        },
-        id: job.toastId,
-      });
-    } else {
-      toast.error(message, { id: job.toastId });
-    }
-    finishedRef.current = true;
-    onFinished(job.jobId, kind === "limit");
-  }, [job, onFinished, onUpgrade, progress, t, tLimits]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (progress === undefined || finishedRef.current) {
+          return;
+        }
+        if (progress === null) {
+          finishedRef.current = true;
+          toast.dismiss(job.toastId);
+          onFinished(job.jobId, false);
+          return;
+        }
+        const { kind, message } = linkPasteToast(progress, job.extraOmitted, t);
+        if (kind === "loading") {
+          toast.loading(message, { id: job.toastId });
+          return;
+        }
+        if (kind === "success") {
+          toast.success(message, { id: job.toastId });
+        } else if (kind === "limit") {
+          captureEvent("upgrade_prompt_shown", { placement: "paste_toast" });
+          toast.error(message, {
+            ...MANUAL_CLOSE_TOAST_OPTIONS,
+            action: {
+              label: tLimits("upgrade"),
+              onClick: () => onUpgrade("paste_toast"),
+            },
+            id: job.toastId,
+          });
+        } else {
+          toast.error(message, { id: job.toastId });
+        }
+        finishedRef.current = true;
+        onFinished(job.jobId, kind === "limit");
+      }),
+    [job, onFinished, onUpgrade, progress, t, tLimits]
+  );
 
   return null;
 }
@@ -157,20 +162,24 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
   // Brings the account's draft back after mount (the server render has no
   // storage), or keeps what was typed before the account loaded.
   const restoredForRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!accountId || restoredForRef.current === accountId) {
-      return;
-    }
-    restoredForRef.current = accountId;
-    const current = latestContentRef.current;
-    const stored = readComposerDraft(accountId);
-    if (stored.trim() && !current.includes(stored)) {
-      // Text shared into Teak goes after the draft rather than over it.
-      setContent(appendText(stored, current));
-      return;
-    }
-    setDraftStored(storeComposerDraft(accountId, current));
-  }, [accountId, setContent]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (!accountId || restoredForRef.current === accountId) {
+          return;
+        }
+        restoredForRef.current = accountId;
+        const current = latestContentRef.current;
+        const stored = readComposerDraft(accountId);
+        if (stored.trim() && !current.includes(stored)) {
+          // Text shared into Teak goes after the draft rather than over it.
+          setContent(appendText(stored, current));
+          return;
+        }
+        setDraftStored(storeComposerDraft(accountId, current));
+      }),
+    [accountId, setContent]
+  );
 
   const addSharedText = useCallback(
     (text: string) => {

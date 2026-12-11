@@ -1,11 +1,13 @@
 import { useTranslations } from "@teak/i18n/react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { Effect } from "effect";
+import { type ReactNode, useMemo, useState } from "react";
 import { FolderSearch, Search } from "vadivam-react";
 import {
   type InfiniteQueryResult,
   skipToken,
   useInfiniteQuery,
 } from "@/lib/appStore";
+import { useScoped } from "@/lib/scoped";
 import { useBillingEnabled } from "../../hooks/useBillingEnabled";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useFolders } from "../../hooks/useFolders";
@@ -524,11 +526,15 @@ export function CommandPalette({
   const settingsSections = visibleSettingsSections(useBillingEnabled());
   const cards = usePaletteCards(open ? query : "", pathname);
 
-  useEffect(() => {
-    if (!open) {
-      setQuery("");
-    }
-  }, [open]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (!open) {
+          setQuery("");
+        }
+      }),
+    [open]
+  );
 
   return (
     <CommandDialog

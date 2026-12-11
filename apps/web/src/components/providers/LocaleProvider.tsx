@@ -7,12 +7,12 @@ import {
   type UiLocale,
 } from "@teak/i18n";
 import { I18nProvider } from "@teak/i18n/react";
+import { Effect } from "effect";
 import {
   createContext,
   type ReactNode,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useState,
 } from "react";
@@ -21,6 +21,7 @@ import {
   PSEUDO_LOCALE_PARAM,
   writeLocaleCookie,
 } from "@/lib/locale";
+import { useScoped } from "@/lib/scoped";
 
 interface LocaleSwitch {
   locale: UiLocale;
@@ -56,18 +57,24 @@ export function LocaleProvider({
     setState({ locale: next, messages });
   }, []);
 
-  useEffect(() => {
-    document.documentElement.lang = htmlLang(state.locale);
-  }, [state.locale]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        document.documentElement.lang = htmlLang(state.locale);
+      }),
+    [state.locale]
+  );
 
-  useEffect(() => {
-    if (!allowPseudoLocale) {
-      return;
-    }
-    if (requestedLocale === PSEUDO_LOCALE) {
-      switchLocale(PSEUDO_LOCALE).catch(() => undefined);
-    }
-  }, [requestedLocale, switchLocale]);
+  useScoped(
+    () =>
+      allowPseudoLocale && requestedLocale === PSEUDO_LOCALE
+        ? Effect.tryPromise(() => switchLocale(PSEUDO_LOCALE)).pipe(
+            Effect.ignore,
+            Effect.forkDetach
+          )
+        : Effect.void,
+    [requestedLocale, switchLocale]
+  );
 
   const value = useMemo(
     () => ({ locale: state.locale, switchLocale }),

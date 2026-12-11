@@ -10,7 +10,8 @@ import {
   HIDDEN_TAG_KEYS,
   tagKey,
 } from "@teak/shared/tags";
-import { useEffect, useId, useState } from "react";
+import { Effect } from "effect";
+import { useId, useState } from "react";
 import { Plus, X } from "vadivam-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -24,6 +25,7 @@ import { skipToken, useQuery } from "@/lib/appStore";
 import type { FolderSummary } from "@/lib/folders";
 import { isImeComposing } from "@/lib/keyboardShortcuts";
 import { folderQueries } from "@/lib/queries/folders";
+import { useScoped } from "@/lib/scoped";
 import { appErrorData } from "@/lib/serverErrors";
 import { cn } from "@/lib/utils";
 
@@ -67,19 +69,23 @@ export function useFolderRulesForm(
   );
   const active = open && folder?.kind === "manual";
 
-  useEffect(() => {
-    if (active) {
-      setTags(folder.rules?.autoTags ?? []);
-      setTagInput("");
-      setQuery(folder.rules?.autoFile?.query ?? "");
-      setPreviewQuery(folder.rules?.autoFile?.query ?? "");
-      setEnabled(folder.rules?.autoFile?.enabled ?? true);
-      setExpanded(
-        (folder.rules?.autoTags.length ?? 0) > 0 ||
-          Boolean(folder.rules?.autoFile)
-      );
-    }
-  }, [active, folder, setPreviewQuery]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (active) {
+          setTags(folder.rules?.autoTags ?? []);
+          setTagInput("");
+          setQuery(folder.rules?.autoFile?.query ?? "");
+          setPreviewQuery(folder.rules?.autoFile?.query ?? "");
+          setEnabled(folder.rules?.autoFile?.enabled ?? true);
+          setExpanded(
+            (folder.rules?.autoTags.length ?? 0) > 0 ||
+              Boolean(folder.rules?.autoFile)
+          );
+        }
+      }),
+    [active, folder, setPreviewQuery]
+  );
 
   const preview = useQuery(
     folderQueries.rulePreview(

@@ -2,10 +2,11 @@ import type { V1Body } from "@teak/api/operations";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
 import { toThumbnailMimeType } from "@teak/shared/thumbnails";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { v1Mutation } from "@/lib/appQueries";
 import { useMutation } from "@/lib/appStore";
+import { resource, useScoped } from "@/lib/scoped";
 import { putUpload, runUpload } from "@/lib/upload/pipeline";
 import {
   linkThumbnailErrorMessage,
@@ -48,12 +49,16 @@ export function useLinkThumbnail(
   const busy = useRef<boolean>(false);
   const activePreviewUrl = active?.previewUrl;
 
-  useEffect(() => {
-    if (!activePreviewUrl) {
-      return;
-    }
-    return () => URL.revokeObjectURL(activePreviewUrl);
-  }, [activePreviewUrl]);
+  useScoped(
+    () =>
+      resource(() => {
+        if (!activePreviewUrl) {
+          return;
+        }
+        return () => URL.revokeObjectURL(activePreviewUrl);
+      }),
+    [activePreviewUrl]
+  );
 
   const offerUndo = useCallback(
     (

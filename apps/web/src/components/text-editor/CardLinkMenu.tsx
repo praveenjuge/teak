@@ -8,7 +8,9 @@ import {
   size,
 } from "@floating-ui/dom";
 import { useTranslations } from "@teak/i18n/react";
-import { useEffect, useId, useRef } from "react";
+import { Effect } from "effect";
+import { useId, useRef } from "react";
+import { resource, useScoped } from "@/lib/scoped";
 import { cardTypeIcon } from "../../lib/cardTypes";
 import { Button } from "../ui/button";
 import type { CardLinkSuggestion } from "./types";
@@ -82,64 +84,85 @@ export function CardLinkMenu({
   const id = useId();
   const items = state.status === "ready" ? state.items : [];
 
-  useEffect(() => {
-    const editor = anchor?.dom;
-    if (!(editor && items[selected])) {
-      return;
-    }
-    editor.setAttribute("aria-controls", id);
-    editor.setAttribute("aria-activedescendant", `${id}-${selected}`);
-    return () => {
-      editor.removeAttribute("aria-controls");
-      editor.removeAttribute("aria-activedescendant");
-    };
-  }, [anchor, id, items, selected]);
+  useScoped(
+    () =>
+      resource(() => {
+        const editor = anchor?.dom;
+        if (!(editor && items[selected])) {
+          return;
+        }
+        editor.setAttribute("aria-controls", id);
+        editor.setAttribute("aria-activedescendant", `${id}-${selected}`);
+        return () => {
+          editor.removeAttribute("aria-controls");
+          editor.removeAttribute("aria-activedescendant");
+        };
+      }),
+    [anchor, id, items, selected]
+  );
 
-  useEffect(() => {
-    const element = ref.current;
-    if (!(element && anchor)) {
-      return;
-    }
-    const reference = {
-      contextElement: anchor.dom,
-      getBoundingClientRect: () => anchor.clientRect?.() ?? new DOMRect(),
-    };
-    return autoUpdate(reference, element, () => {
-      const boundary = cardLinkMenuBoundary(
-        reference.getBoundingClientRect(),
-        avoidedRects(anchor.dom),
-        { height: window.innerHeight, width: window.innerWidth }
-      );
-      computePosition(reference, element, {
-        placement: "bottom-start",
-        strategy: "fixed",
-        middleware: [
-          offset(4),
-          flip({ boundary, padding: 8 }),
-          shift({ padding: 16 }),
-          size({
-            boundary,
-            padding: 8,
-            apply: ({ availableHeight }) => {
-              element.style.maxHeight = `${Math.max(
-                MIN_HEIGHT,
-                Math.min(MAX_HEIGHT, availableHeight)
-              )}px`;
-            },
-          }),
-        ],
-      }).then(({ x, y }) => {
-        element.style.left = `${x}px`;
-        element.style.top = `${y}px`;
-      });
-    });
-  }, [anchor]);
+  useScoped(
+    () =>
+      resource(() => {
+        const element = ref.current;
+        if (!(element && anchor)) {
+          return;
+        }
+        const reference = {
+          contextElement: anchor.dom,
+          getBoundingClientRect: () => anchor.clientRect?.() ?? new DOMRect(),
+        };
+        return autoUpdate(reference, element, () => {
+          const boundary = cardLinkMenuBoundary(
+            reference.getBoundingClientRect(),
+            avoidedRects(anchor.dom),
+            { height: window.innerHeight, width: window.innerWidth }
+          );
+          Effect.runFork(
+            Effect.tryPromise(() =>
+              computePosition(reference, element, {
+                placement: "bottom-start",
+                strategy: "fixed",
+                middleware: [
+                  offset(4),
+                  flip({ boundary, padding: 8 }),
+                  shift({ padding: 16 }),
+                  size({
+                    boundary,
+                    padding: 8,
+                    apply: ({ availableHeight }) => {
+                      element.style.maxHeight = `${Math.max(
+                        MIN_HEIGHT,
+                        Math.min(MAX_HEIGHT, availableHeight)
+                      )}px`;
+                    },
+                  }),
+                ],
+              })
+            ).pipe(
+              Effect.flatMap(({ x, y }) =>
+                Effect.sync(() => {
+                  element.style.left = `${x}px`;
+                  element.style.top = `${y}px`;
+                })
+              ),
+              Effect.ignore
+            )
+          );
+        });
+      }),
+    [anchor]
+  );
 
-  useEffect(() => {
-    listRef.current?.children
-      .item(selected)
-      ?.scrollIntoView({ block: "nearest" });
-  }, [selected]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        listRef.current?.children
+          .item(selected)
+          ?.scrollIntoView({ block: "nearest" });
+      }),
+    [selected]
+  );
 
   let message: React.ReactNode = null;
   if (state.status === "loading") {

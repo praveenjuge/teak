@@ -1,7 +1,8 @@
 import { useTranslations } from "@teak/i18n/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { v1Mutation } from "@/lib/appQueries";
 import { useMutation } from "@/lib/appStore";
+import { resource, useScoped } from "@/lib/scoped";
 import type { DeviceSession } from "../lib/securitySessions";
 
 // Actions do not subscribe: pages stay local, and a response for a
@@ -76,22 +77,26 @@ export function useDeviceSessions(identityKey: string | undefined) {
     },
     [identityKey, list]
   );
-  useEffect(() => {
-    generation.current++;
-    inFlight.current = false;
-    setState({
-      key: identityKey,
-      cursor: null,
-      hasMore: false,
-      loading: false,
-      error: false,
-    });
-    void load();
-    return () => {
-      generation.current++;
-      inFlight.current = false;
-    };
-  }, [identityKey, load]);
+  useScoped(
+    () =>
+      resource(() => {
+        generation.current++;
+        inFlight.current = false;
+        setState({
+          key: identityKey,
+          cursor: null,
+          hasMore: false,
+          loading: false,
+          error: false,
+        });
+        void load();
+        return () => {
+          generation.current++;
+          inFlight.current = false;
+        };
+      }),
+    [identityKey, load]
+  );
   const visible = state.key === identityKey;
   return {
     sessions: visible ? state.rows : undefined,

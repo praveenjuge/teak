@@ -1,5 +1,7 @@
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
-import { useEffect, useState } from "react";
+import { Effect } from "effect";
+import { FetchHttpClient, HttpClient } from "effect/http";
+import { useState } from "react";
 import { Archive, Ellipsis } from "vadivam-react";
 import { AppLink } from "@/components/AppLink";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cardHref } from "@/lib/libraryUrl";
+import { useScoped } from "@/lib/scoped";
 
 /**
  * The archived page never runs in Teak's origin: it loads from the files host
@@ -145,29 +148,24 @@ export function ArchivedCopyView(copy: ArchivedCopy) {
     archiveUrl ? "loading" : "missing"
   );
 
-  useEffect(() => {
-    if (!archiveUrl) {
-      setStatus("missing");
-      return;
-    }
-    let current = true;
-    // A cross-origin frame can't say it failed, so ask first.
-    fetch(archiveUrl, { method: "HEAD" }).then(
-      (response) => {
-        if (current) {
-          setStatus(response.ok ? "ready" : "missing");
-        }
-      },
-      () => {
-        if (current) {
-          setStatus("missing");
-        }
-      }
-    );
-    return () => {
-      current = false;
-    };
-  }, [archiveUrl]);
+  useScoped(
+    () =>
+      archiveUrl
+        ? // A cross-origin frame can't say it failed, so ask first.
+          HttpClient.head(archiveUrl).pipe(
+            Effect.map((response) =>
+              response.status >= 200 && response.status < 300
+                ? "ready"
+                : "missing"
+            ),
+            Effect.orElseSucceed(() => "missing" as const),
+            Effect.flatMap((status) => Effect.sync(() => setStatus(status))),
+            Effect.provide(FetchHttpClient.layer),
+            Effect.forkScoped
+          )
+        : Effect.sync(() => setStatus("missing")),
+    [archiveUrl]
+  );
 
   let body = <div className="min-h-0 flex-1 bg-white" />;
   if (status === "ready" && archiveUrl) {

@@ -1,6 +1,7 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { TAGS_PATH } from "@teak/shared/webRoutes";
-import { type ReactNode, useCallback, useEffect } from "react";
+import { Effect } from "effect";
+import { type ReactNode, useCallback } from "react";
 import { preloadCardModal } from "@/components/card-modal/LazyCardModal";
 import { AddCardActions, AddCardProvider } from "@/components/forms";
 import { LibraryCommandsProvider } from "@/components/providers/LibraryCommandsProvider";
@@ -11,13 +12,13 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useSignOut } from "@/hooks/useSignOut";
 import { folderIdForPath } from "@/lib/folders";
 import { startNewNote } from "@/lib/keyboardShortcuts";
-import { whenIdle } from "@/lib/lazyWithPreload";
 import {
   type GoToViewOptions,
   type LibraryView,
   libraryViewForPath,
   libraryViewHref,
 } from "@/lib/libraryViews";
+import { useScoped, whenIdle } from "@/lib/scoped";
 import { isSettingsPath } from "@/lib/settingsSections";
 import { OfflineNotice } from "./OfflineNotice";
 import { MAIN_CONTENT_ID, SkipToContent } from "./SkipToContent";
@@ -37,13 +38,7 @@ export function AppShell({
   const folderId = folderIdForPath(pathname);
 
   // Opening a card is the next thing most visits do.
-  useEffect(
-    () =>
-      whenIdle(() => {
-        preloadCardModal().catch(() => undefined);
-      }),
-    []
-  );
+  useScoped(() => whenIdle(Effect.tryPromise(() => preloadCardModal())), []);
 
   const handleGoToView = useCallback(
     (target: LibraryView, options?: GoToViewOptions) => {

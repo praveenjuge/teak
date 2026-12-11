@@ -2,8 +2,10 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { useTranslations } from "@teak/i18n/react";
 import { cva, type VariantProps } from "class-variance-authority";
+import { Effect } from "effect";
 import * as React from "react";
 import { PanelLeftIcon } from "vadivam-react";
+import { listen, observeResize, resource, useScoped } from "@/lib/scoped";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import {
   clampSidebarWidth,
@@ -97,13 +99,17 @@ function SidebarProvider({
     []
   );
 
-  React.useEffect(() => {
-    const root = document.documentElement;
-    root.style.setProperty("--teak-sidebar-width", `${width}px`);
-    return () => {
-      root.style.removeProperty("--teak-sidebar-width");
-    };
-  }, [width]);
+  useScoped(
+    () =>
+      resource(() => {
+        const root = document.documentElement;
+        root.style.setProperty("--teak-sidebar-width", `${width}px`);
+        return () => {
+          root.style.removeProperty("--teak-sidebar-width");
+        };
+      }),
+    [width]
+  );
 
   const [_open, _setOpen] = React.useState(defaultOpen);
   const open = openProp ?? _open;
@@ -128,7 +134,7 @@ function SidebarProvider({
     [isMobile, setOpen]
   );
 
-  React.useEffect(() => {
+  useScoped(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (
@@ -146,8 +152,7 @@ function SidebarProvider({
       }
     };
 
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return listen(window, "keydown", handleKeyDown);
   }, [toggleSidebar]);
 
   const state = open ? "expanded" : "collapsed";
@@ -517,18 +522,20 @@ function SidebarContent({
         : { bottom, top }
     );
   }, []);
-  React.useEffect(() => {
+  useScoped(() => {
     const element = ref.current;
     if (!element || typeof ResizeObserver === "undefined") {
-      return;
+      return Effect.void;
     }
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    for (const child of element.children) {
-      observer.observe(child);
-    }
-    return () => observer.disconnect();
+    return Effect.sync(measure).pipe(
+      Effect.andThen(
+        Effect.forEach(
+          [element, ...element.children],
+          (watched) => observeResize(watched, measure),
+          { discard: true }
+        )
+      )
+    );
   }, [measure]);
 
   return (

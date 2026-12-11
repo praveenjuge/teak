@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { Effect } from "effect";
+import { listen, useScoped } from "@/lib/scoped";
 
 /**
  * Registers `/sw.js`, which only receives shares from the system share sheet
@@ -6,21 +7,20 @@ import { useEffect } from "react";
  * place before the first share.
  */
 export function ShareWorkerRegistration() {
-  useEffect(() => {
+  useScoped(() => {
     if (!("serviceWorker" in navigator)) {
-      return;
+      return Effect.void;
     }
-    const register = () => {
-      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
-        // Without it, shares still reach /share, which keeps their text.
-      });
-    };
+    // Without it, shares still reach /share, which keeps their text.
+    const register = Effect.tryPromise(() =>
+      navigator.serviceWorker.register("/sw.js", { scope: "/" })
+    ).pipe(Effect.ignore);
     if (document.readyState === "complete") {
-      register();
-      return;
+      return Effect.forkDetach(register);
     }
-    window.addEventListener("load", register, { once: true });
-    return () => window.removeEventListener("load", register);
+    return listen(window, "load", () => Effect.runFork(register), {
+      once: true,
+    });
   }, []);
   return null;
 }

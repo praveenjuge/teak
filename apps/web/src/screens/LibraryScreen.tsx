@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { Effect } from "effect";
 import { useComposerRequests } from "@/components/forms";
 import { SidebarToggle } from "@/components/sidebar";
+import { useScoped } from "@/lib/scoped";
 import { useCardQueryParamState } from "../hooks/useCardQueryParamState";
 import { useLibraryUrl } from "../hooks/useLibraryUrl";
 import type { LibraryView } from "../lib/libraryViews";
@@ -18,17 +19,25 @@ export function LibraryScreen({
   const url = useLibraryUrl({ folderId });
   const composer = useComposerRequests();
   const { composerDraft, focusComposer, onFocusComposerHandled } = url;
-  useEffect(() => {
-    if (composerDraft) {
-      composer.addSharedText(composerDraft);
-    }
-  }, [composer, composerDraft]);
-  useEffect(() => {
-    if (focusComposer) {
-      composer.requestFocus();
-      onFocusComposerHandled();
-    }
-  }, [composer, focusComposer, onFocusComposerHandled]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (composerDraft) {
+          composer.addSharedText(composerDraft);
+        }
+      }),
+    [composer, composerDraft]
+  );
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (focusComposer) {
+          composer.requestFocus();
+          onFocusComposerHandled();
+        }
+      }),
+    [composer, focusComposer, onFocusComposerHandled]
+  );
   const { selectedCardId, openCard, closeCard, switchCard } =
     useCardQueryParamState(url);
   const headerLeading = <SidebarToggle className="-ml-2" />;

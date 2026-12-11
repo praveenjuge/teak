@@ -2,8 +2,9 @@ import { useTranslations } from "@teak/i18n/react";
 import { parseSearchQuery } from "@teak/shared";
 import { captureEvent } from "@teak/shared/analytics";
 import type { Id } from "@teak/shared/model";
+import { Effect } from "effect";
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { PageHeader, PageTitle } from "@/components/app-shell/PageHeader";
 import type { CardWithUrls } from "@/components/cards";
 import { VaultSetupState } from "@/components/feedback/VaultSetupState";
@@ -26,6 +27,7 @@ import type { ClientCard } from "@/lib/cardTypes";
 import { clipFolderName } from "@/lib/clipFolderName";
 import { cardQueries, keepSamePage, libraryCards } from "@/lib/queries/cards";
 import { folderQueries } from "@/lib/queries/folders";
+import { useScoped, whenIdle } from "@/lib/scoped";
 import {
   LazyConnectedCardModal as ConnectedCardModal,
   preloadCardModal,
@@ -65,7 +67,6 @@ import {
   type FolderSummary,
   manualFolders,
 } from "../lib/folders";
-import { whenIdle } from "../lib/lazyWithPreload";
 import {
   type LibraryView,
   libraryViewLabel,
@@ -332,15 +333,21 @@ export function CardsScreen({
   });
 
   const hasCards = displayCards.length > 0;
-  useEffect(() => {
-    if (!hasCards) {
-      return;
-    }
-    return whenIdle(() => {
-      preloadCardModal().catch(() => undefined);
-      preloadLibraryDialogs().catch(() => undefined);
-    });
-  }, [hasCards]);
+  useScoped(
+    () =>
+      hasCards
+        ? whenIdle(
+            Effect.all(
+              [
+                Effect.tryPromise(() => preloadCardModal()),
+                Effect.tryPromise(() => preloadLibraryDialogs()),
+              ],
+              { concurrency: "unbounded", mode: "result" }
+            )
+          )
+        : Effect.void,
+    [hasCards]
+  );
 
   const selectedCard = useMemo(
     () =>

@@ -1,5 +1,6 @@
 import { useTranslations } from "@teak/i18n/react";
-import { useEffect, useId, useMemo, useState } from "react";
+import { Effect } from "effect";
+import { useId, useMemo, useState } from "react";
 import { Plus, Search } from "vadivam-react";
 import {
   Dialog,
@@ -11,6 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useCreateFolder } from "@/hooks/useFolderMutations";
 import { useServerErrors } from "@/hooks/useServerErrors";
+import { useScoped } from "@/lib/scoped";
 import { useFolders } from "../../hooks/useFolders";
 import { useSingleFlight } from "../../hooks/useSingleFlight";
 import {
@@ -51,13 +53,17 @@ export function FolderPickerDialog({
   const [activeIndex, setActiveIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (open) {
-      setQuery("");
-      setActiveIndex(0);
-      setError(null);
-    }
-  }, [open]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (open) {
+          setQuery("");
+          setActiveIndex(0);
+          setError(null);
+        }
+      }),
+    [open]
+  );
 
   const matches = useMemo(
     () =>
@@ -96,13 +102,17 @@ export function FolderPickerDialog({
     }
   };
 
-  useEffect(() => {
-    if (open) {
-      document
-        .getElementById(`${listId}-option-${activeIndex}`)
-        ?.scrollIntoView({ block: "nearest" });
-    }
-  }, [activeIndex, listId, open]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (open) {
+          document
+            .getElementById(`${listId}-option-${activeIndex}`)
+            ?.scrollIntoView({ block: "nearest" });
+        }
+      }),
+    [activeIndex, listId, open]
+  );
 
   const optionId = (index: number) => `${listId}-option-${index}`;
 

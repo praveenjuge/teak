@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { Effect } from "effect";
+import { useState } from "react";
+import { after, useScoped } from "@/lib/scoped";
 
 /**
  * `value` once it has stayed the same for `delayMs`; at once for a delay of
@@ -6,13 +8,12 @@ import { useEffect, useState } from "react";
  */
 export function useDebouncedValue<T>(value: T, delayMs: number) {
   const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    if (delayMs <= 0) {
-      setDebounced(value);
-      return;
-    }
-    const timer = setTimeout(() => setDebounced(value), delayMs);
-    return () => clearTimeout(timer);
-  }, [delayMs, value]);
+  useScoped(
+    () =>
+      delayMs <= 0
+        ? Effect.sync(() => setDebounced(value))
+        : after(delayMs, () => setDebounced(value)),
+    [delayMs, value]
+  );
   return [debounced, setDebounced] as const;
 }

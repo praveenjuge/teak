@@ -9,16 +9,11 @@ import type {
   VisualStyle,
 } from "@teak/shared/constants";
 import type { Id } from "@teak/shared/model";
+import { Effect } from "effect";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { listen, useScoped, useScopedLayout } from "@/lib/scoped";
 import type { SearchBarProps } from "../components/search";
 import {
   addChips,
@@ -200,9 +195,13 @@ export function useCardsSearchController(
   const urlSearch = useMemo(() => comparableSearch(urlState), [urlState]);
   const [draft, setDraft] = useState(() => draftFromUrl(urlSearch.q));
   const draftRef = useRef(draft);
-  useLayoutEffect(() => {
-    draftRef.current = draft;
-  }, [draft]);
+  useScopedLayout(
+    () =>
+      Effect.sync(() => {
+        draftRef.current = draft;
+      }),
+    [draft]
+  );
 
   const isSearchQueryEmpty = draft.searchQuery.trim() === "";
   // Clearing the search shows everything at once.
@@ -267,47 +266,49 @@ export function useCardsSearchController(
 
   // Typed words reach the URL once typing pauses, replacing its entry.
   const typedText = isSearchQueryEmpty ? "" : debouncedSearchQuery;
-  useLayoutEffect(() => {
-    const current = readUrlState();
-    const words = withSearchWords(
-      current,
-      pillsQuery(draftRef.current, typedText)
-    );
-    if (
-      isSameSearch(words.q, draftRef.current.q) &&
-      sameMembers(words.types, current.types)
-    ) {
-      return;
-    }
-    const nextDraft = { ...draftRef.current, q: words.q };
-    draftRef.current = nextDraft;
-    setDraft(nextDraft);
-    onUrlStateChange((latest) =>
-      withSearchWords(latest, pillsQuery(nextDraft, typedText))
-    );
-  }, [onUrlStateChange, readUrlState, typedText]);
+  useScopedLayout(
+    () =>
+      Effect.sync(() => {
+        const current = readUrlState();
+        const words = withSearchWords(
+          current,
+          pillsQuery(draftRef.current, typedText)
+        );
+        if (
+          isSameSearch(words.q, draftRef.current.q) &&
+          sameMembers(words.types, current.types)
+        ) {
+          return;
+        }
+        const nextDraft = { ...draftRef.current, q: words.q };
+        draftRef.current = nextDraft;
+        setDraft(nextDraft);
+        onUrlStateChange((latest) =>
+          withSearchWords(latest, pillsQuery(nextDraft, typedText))
+        );
+      }),
+    [onUrlStateChange, readUrlState, typedText]
+  );
 
   // A URL write after a navigation has started cancels that navigation, so
   // a click applies the typed text before its own handlers run.
-  useEffect(() => {
-    if (isSearchQueryEmpty || debouncedSearchQuery === draft.searchQuery) {
-      return;
-    }
-    const applyTypedSearch = () => {
-      flushSync(() => setDebouncedSearchQuery(draft.searchQuery));
-    };
-    document.addEventListener("click", applyTypedSearch, { capture: true });
-    return () => {
-      document.removeEventListener("click", applyTypedSearch, {
-        capture: true,
-      });
-    };
-  }, [
-    debouncedSearchQuery,
-    draft.searchQuery,
-    isSearchQueryEmpty,
-    setDebouncedSearchQuery,
-  ]);
+  useScoped(
+    () =>
+      isSearchQueryEmpty || debouncedSearchQuery === draft.searchQuery
+        ? Effect.void
+        : listen(
+            document,
+            "click",
+            () => flushSync(() => setDebouncedSearchQuery(draft.searchQuery)),
+            { capture: true }
+          ),
+    [
+      debouncedSearchQuery,
+      draft.searchQuery,
+      isSearchQueryEmpty,
+      setDebouncedSearchQuery,
+    ]
+  );
 
   const searchState = useMemo(
     () => searchStateOf(urlState, draft, { view, weekStart }),
@@ -320,30 +321,38 @@ export function useCardsSearchController(
     semanticSearchText(urlSearch.q, folderQuery) !== "";
   const sortPicked = urlState.sortPicked === true;
   // Newest over Best match means nothing once there's nothing to match.
-  useEffect(() => {
-    if (sortPicked && !canSortByRelevance) {
-      onUrlStateChange(({ sortPicked: _picked, ...current }) => current, {
-        replace: true,
-      });
-    }
-  }, [canSortByRelevance, onUrlStateChange, sortPicked]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (sortPicked && !canSortByRelevance) {
+          onUrlStateChange(({ sortPicked: _picked, ...current }) => current, {
+            replace: true,
+          });
+        }
+      }),
+    [canSortByRelevance, onUrlStateChange, sortPicked]
+  );
 
   // A shuffle the URL gives no seed for gets one, named in the URL so a
   // reload keeps the same order.
   const [fallbackSeed] = useState(() => nextShuffleSeed());
   const seededWithoutSeed =
     isSeededSort(urlState.sort) && urlState.seed === undefined;
-  useEffect(() => {
-    if (seededWithoutSeed) {
-      onUrlStateChange(
-        (current) =>
-          isSeededSort(current.sort) && current.seed === undefined
-            ? { ...current, seed: fallbackSeed }
-            : current,
-        { replace: true }
-      );
-    }
-  }, [fallbackSeed, onUrlStateChange, seededWithoutSeed]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (seededWithoutSeed) {
+          onUrlStateChange(
+            (current) =>
+              isSeededSort(current.sort) && current.seed === undefined
+                ? { ...current, seed: fallbackSeed }
+                : current,
+            { replace: true }
+          );
+        }
+      }),
+    [fallbackSeed, onUrlStateChange, seededWithoutSeed]
+  );
   const order = useMemo<CardsOrder>(
     () =>
       isSeededSort(urlState.sort)

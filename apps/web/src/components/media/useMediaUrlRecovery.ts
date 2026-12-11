@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Effect } from "effect";
+import { useCallback, useRef, useState } from "react";
 import { v1Mutation } from "@/lib/appQueries";
 import { useMutation } from "@/lib/appStore";
+import { useScoped } from "@/lib/scoped";
 import {
   appendMediaRetryParam,
   canRetryMedia,
@@ -36,10 +38,14 @@ export function useMediaUrlRecovery({
   const retried = useRef<boolean>(false);
   const resumeAt = useRef<{ playing: boolean; time: number } | null>(null);
 
-  useEffect(() => {
-    setDisplay({ src: src ?? undefined, srcSet });
-    retried.current = false;
-  }, [src, srcSet]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        setDisplay({ src: src ?? undefined, srcSet });
+        retried.current = false;
+      }),
+    [src, srcSet]
+  );
 
   const retry = useCallback(
     async (failedUrl: string) => {

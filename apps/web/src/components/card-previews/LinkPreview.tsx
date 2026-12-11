@@ -1,8 +1,9 @@
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
+import { Effect } from "effect";
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ArrowUpRight, ImagePlus } from "vadivam-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -13,6 +14,7 @@ import {
 } from "@/components/ui/tooltip";
 import type { ClientCard } from "@/lib/cardTypes";
 import { handleCardLinkClick } from "@/lib/openCardLink";
+import { listen, useScoped } from "@/lib/scoped";
 import { US_ENGLISH_LOCALE } from "../../lib/englishTranslators";
 import { formatLinkByline } from "../../lib/linkByline";
 import { firstFile } from "../../lib/linkThumbnail";
@@ -52,10 +54,10 @@ function ThumbnailDropZone({
   const onFileRef = useRef(onFile);
   onFileRef.current = onFile;
 
-  useEffect(() => {
+  useScoped(() => {
     const zone = ref.current;
     if (!zone) {
-      return;
+      return Effect.void;
     }
     const accept = (event: DragEvent) => {
       if (!hasFiles(event)) {
@@ -89,16 +91,12 @@ function ThumbnailDropZone({
         onFileRef.current(file);
       }
     };
-    zone.addEventListener("dragenter", handleDragEnter);
-    zone.addEventListener("dragover", handleDragOver);
-    zone.addEventListener("dragleave", handleDragLeave);
-    zone.addEventListener("drop", handleDrop);
-    return () => {
-      zone.removeEventListener("dragenter", handleDragEnter);
-      zone.removeEventListener("dragover", handleDragOver);
-      zone.removeEventListener("dragleave", handleDragLeave);
-      zone.removeEventListener("drop", handleDrop);
-    };
+    return Effect.all([
+      listen(zone, "dragenter", handleDragEnter),
+      listen(zone, "dragover", handleDragOver),
+      listen(zone, "dragleave", handleDragLeave),
+      listen(zone, "drop", handleDrop),
+    ]);
   }, []);
 
   return (

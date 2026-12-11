@@ -1,7 +1,8 @@
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import type { CardType } from "@teak/shared/constants";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Effect } from "effect";
+import { useMemo, useRef, useState } from "react";
 import { X } from "vadivam-react";
 import type {
   HighlightJump,
@@ -19,6 +20,7 @@ import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
 import type { PaletteColorsControl } from "@/hooks/usePaletteColors";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
 import { US_ENGLISH_LOCALE } from "@/lib/englishTranslators";
+import { after, listen, resource, useScoped } from "@/lib/scoped";
 import type { RunnableCardActionId } from "../../hooks/useCardActions";
 import type { CardSaveState } from "../../hooks/useCardModal";
 import { useIsMobile } from "../../hooks/useIsMobile";
@@ -182,11 +184,15 @@ export function CardModal({
     null
   );
   const readingCard = stage.view === "read" ? card?.id : undefined;
-  useEffect(() => {
-    if (!readingCard) {
-      setHighlightJump(null);
-    }
-  }, [readingCard]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (!readingCard) {
+          setHighlightJump(null);
+        }
+      }),
+    [readingCard]
+  );
   const jumpToHighlight = (highlightId: string) => {
     stage.setView("read");
     setHighlightJump((last) => ({
@@ -210,47 +216,55 @@ export function CardModal({
   }
   const openOrigin = originRef.current.value;
 
-  useEffect(() => {
-    if (!(open && hasUnsavedChanges)) {
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      void saveChanges({ silent: true });
-    }, AUTOSAVE_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [open, hasUnsavedChanges, saveChanges]);
+  useScoped(
+    () =>
+      open && hasUnsavedChanges
+        ? after(AUTOSAVE_DELAY_MS, () => {
+            void saveChanges({ silent: true });
+          })
+        : Effect.void,
+    [open, hasUnsavedChanges, saveChanges]
+  );
 
   // The pinned bar leaves as the actions scroll back in. A control in it
   // that had focus goes with it, so focus returns to the card, keeping its
   // keys alive.
-  useEffect(() => {
-    if (!actionsScrolledPast && document.activeElement === document.body) {
-      contentRef.current?.focus({ preventScroll: true });
-    }
-  }, [actionsScrolledPast]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (!actionsScrolledPast && document.activeElement === document.body) {
+          contentRef.current?.focus({ preventScroll: true });
+        }
+      }),
+    [actionsScrolledPast]
+  );
 
   const imageControl =
     card?.type === "link" && !card.isDeleted ? linkThumbnail : undefined;
 
   const canPasteImage = Boolean(open && imageControl);
   const claimPaste = useGlobalFileDrop()?.claimPaste;
-  useEffect(() => {
-    if (!(canPasteImage && linkThumbnail && claimPaste)) {
-      return;
-    }
-    return claimPaste((event) => {
-      if (isTextEntryTarget(event.target)) {
-        return false;
-      }
-      const file = imageFromClipboard(event.clipboardData);
-      if (!file) {
-        return false;
-      }
-      event.preventDefault();
-      linkThumbnail.replace(file, "paste");
-      return true;
-    });
-  }, [canPasteImage, claimPaste, linkThumbnail]);
+  useScoped(
+    () =>
+      resource(() => {
+        if (!(canPasteImage && linkThumbnail && claimPaste)) {
+          return;
+        }
+        return claimPaste((event) => {
+          if (isTextEntryTarget(event.target)) {
+            return false;
+          }
+          const file = imageFromClipboard(event.clipboardData);
+          if (!file) {
+            return false;
+          }
+          event.preventDefault();
+          linkThumbnail.replace(file, "paste");
+          return true;
+        });
+      }),
+    [canPasteImage, claimPaste, linkThumbnail]
+  );
 
   const commit = () => {
     if (hasUnsavedChanges) {
@@ -291,12 +305,14 @@ export function CardModal({
   // for itself. Window capture runs before every layer's own listener, so
   // here one Escape does what the dialog's own Escape does.
   const escapeRef = useRef(handleClose);
-  useEffect(() => {
-    escapeRef.current = handleClose;
-  });
-  useEffect(() => {
+  useScoped(() =>
+    Effect.sync(() => {
+      escapeRef.current = handleClose;
+    })
+  );
+  useScoped(() => {
     if (!open) {
-      return;
+      return Effect.void;
     }
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (
@@ -313,8 +329,7 @@ export function CardModal({
         void escapeRef.current();
       }
     };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
+    return listen(window, "keydown", onKeyDown, { capture: true });
   }, [open]);
 
   const closeAfterAction = async ({ keepsCard = false } = {}) => {
