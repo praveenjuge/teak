@@ -1,5 +1,6 @@
+import { Data, Effect } from "effect";
 import { CONTAINER_BUSY_STATUS } from "../../container/src/protocol";
-import { OpFailure } from "../opFailure";
+import { OpFailure, runOpEffect } from "../opFailure";
 import { CONTAINER_READY_TIMEOUT_MS } from "./mediaRenderer";
 
 /**
@@ -15,6 +16,27 @@ export class RendererUnavailable extends OpFailure {
     this.reason = reason;
   }
 }
+
+/**
+ * Something around a Container call threw on its own: opening the body to
+ * send, or reading the answer. The op answers INTERNAL and reports `cause`.
+ */
+export class ContainerCallFailed extends Data.TaggedError(
+  "ContainerCallFailed"
+)<{ readonly cause: unknown }> {}
+
+/** What a Container call fails with. */
+export type ContainerError = OpFailure | ContainerCallFailed;
+
+/** `run` as an Effect: an OpFailure stays one, anything else is wrapped. */
+export const containerStep = <A>(
+  run: () => Promise<A>
+): Effect.Effect<A, ContainerError> =>
+  Effect.tryPromise({
+    try: () => Promise.resolve().then(run),
+    catch: (cause) =>
+      cause instanceof OpFailure ? cause : new ContainerCallFailed({ cause }),
+  });
 
 const DEFAULT_POOL_SIZE = 2;
 const MAX_POOL_SIZE = 16;
@@ -86,50 +108,65 @@ export interface PoolRequest {
 
 /**
  * Posts to the pool's instances in turn until one isn't busy and
- * returns its response. Throws `RendererUnavailable` when the binding is
+ * answers its response. Fails with `RendererUnavailable` when the binding is
  * missing, a request fails or times out, or every instance is busy.
  */
-export const postToPool = async (
+export const poolPost = (
   pool: ContainerPool,
   request: PoolRequest,
   random: () => number = Math.random
-): Promise<Response> => {
-  const { namespace, reasonPrefix } = pool;
-  if (!namespace) {
-    throw new RendererUnavailable(`${reasonPrefix}binding_missing`);
-  }
-  let lastReason = "busy";
-  for (const name of containerInstanceOrder(pool.size, random, pool.host)) {
-    const { body, contentType } = await request.body();
-    let response: Response;
-    try {
-      response = await namespace.get(namespace.idFromName(name)).fetch(
-        new Request(`http://${pool.host}${request.path}`, {
-          body,
-          headers: { "content-type": contentType },
-          method: "POST",
-          signal: AbortSignal.timeout(request.timeoutMs),
-        })
+): Effect.Effect<Response, ContainerError> =>
+  Effect.gen(function* () {
+    const { namespace, reasonPrefix } = pool;
+    if (!namespace) {
+      return yield* new RendererUnavailable(`${reasonPrefix}binding_missing`);
+    }
+    let lastReason = "busy";
+    for (const name of containerInstanceOrder(pool.size, random, pool.host)) {
+      const { body, contentType } = yield* containerStep(request.body);
+      const response = yield* Effect.tryPromise({
+        try: () =>
+          namespace.get(namespace.idFromName(name)).fetch(
+            new Request(`http://${pool.host}${request.path}`, {
+              body,
+              headers: { "content-type": contentType },
+              method: "POST",
+              // Also bounds reading the response, after the fetch answers.
+              signal: AbortSignal.timeout(request.timeoutMs),
+            })
+          ),
+        catch: (error) =>
+          new RendererUnavailable(
+            error instanceof Error && error.name === "TimeoutError"
+              ? `${reasonPrefix}timeout`
+              : `${reasonPrefix}request_failed`
+          ),
+      }).pipe(
+        Effect.tapError(() =>
+          body instanceof ReadableStream
+            ? Effect.promise(() => body.cancel().catch(() => undefined))
+            : Effect.void
+        )
       );
-    } catch (error) {
-      if (body instanceof ReadableStream) {
-        await body.cancel().catch(() => undefined);
+      if (response.status !== CONTAINER_BUSY_STATUS) {
+        return response;
       }
-      throw new RendererUnavailable(
-        error instanceof Error && error.name === "TimeoutError"
-          ? `${reasonPrefix}timeout`
-          : `${reasonPrefix}request_failed`
-      );
+      const { busyReason } = request;
+      if (busyReason) {
+        lastReason = yield* containerStep(() => busyReason(response));
+      } else {
+        lastReason = `${reasonPrefix}busy`;
+        yield* Effect.promise(
+          async () => await response.body?.cancel().catch(() => undefined)
+        );
+      }
     }
-    if (response.status !== CONTAINER_BUSY_STATUS) {
-      return response;
-    }
-    if (request.busyReason) {
-      lastReason = await request.busyReason(response);
-    } else {
-      lastReason = `${reasonPrefix}busy`;
-      await response.body?.cancel().catch(() => undefined);
-    }
-  }
-  throw new RendererUnavailable(lastReason);
-};
+    return yield* new RendererUnavailable(lastReason);
+  });
+
+/** `poolPost` for async code, throwing what it threw before. */
+export const postToPool = (
+  pool: ContainerPool,
+  request: PoolRequest,
+  random: () => number = Math.random
+): Promise<Response> => runOpEffect(poolPost(pool, request, random));

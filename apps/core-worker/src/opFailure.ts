@@ -1,4 +1,4 @@
-import { Data } from "effect";
+import { Data, Effect } from "effect";
 import type { FilesAiGenerationFacts, FilesErrorCode } from "./protocol";
 
 /**
@@ -96,6 +96,22 @@ export class OpFailure extends Data.TaggedError("OpFailure")<{
 export class OpInternal extends Data.TaggedError("OpInternal")<{
   readonly cause: unknown;
 }> {}
+
+/**
+ * Runs an op's Effect from async code. An OpFailure is thrown as it is and
+ * any other failure as its `cause`: what the code threw before it was an
+ * Effect, so callers and `runOp` see no change.
+ */
+export const runOpEffect = <A>(
+  effect: Effect.Effect<A, OpFailure | { readonly cause: unknown }>
+): Promise<A> =>
+  Effect.runPromise(
+    effect.pipe(
+      Effect.mapError((error) =>
+        error instanceof OpFailure ? error : error.cause
+      )
+    )
+  );
 
 /** Sorts whatever an op threw into the two ways it can fail. */
 export const opError = (error: unknown): OpFailure | OpInternal =>

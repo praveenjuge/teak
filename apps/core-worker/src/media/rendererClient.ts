@@ -1,13 +1,16 @@
 import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
+import { Data, Effect } from "effect";
 import {
   RENDERER_ERROR_STATUS,
   RENDERER_PROTOCOL,
 } from "../../container/src/protocol";
-import { OpFailure } from "../opFailure";
+import { OpFailure, runOpEffect } from "../opFailure";
 import {
   CONTAINER_START_ALLOWANCE_MS,
+  type ContainerError,
   containerPoolSize,
-  postToPool,
+  containerStep,
+  poolPost,
   RendererUnavailable,
   withFixedLength,
 } from "./containerPool";
@@ -24,6 +27,17 @@ export class RendererDeclined extends OpFailure {
     this.reason = reason;
   }
 }
+
+/**
+ * The renderer refused the request as malformed (400): a bug on this side.
+ * The op answers INTERNAL and reports `cause`.
+ */
+export class RendererBadRequest extends Data.TaggedError("RendererBadRequest")<{
+  readonly cause: Error;
+}> {}
+
+/** What a renderer call fails with. */
+export type RendererError = ContainerError | RendererBadRequest;
 
 export interface RendererSource {
   body: ReadableStream;
@@ -108,132 +122,168 @@ const parseManifest = (header: string | null): RendererManifest => {
   return manifest;
 };
 
-const readBodyExactly = async (
+/** Cancels a response body that won't be read, ignoring its errors. */
+const discard = (response: Response): Effect.Effect<void> =>
+  Effect.promise(
+    async () => await response.body?.cancel().catch(() => undefined)
+  );
+
+const readBodyExactly = (
   response: Response,
   length: number
-): Promise<Uint8Array> => {
-  const bytes = new Uint8Array(length);
-  let offset = 0;
-  const reader = response.body?.getReader();
-  if (!reader) {
-    if (length === 0) {
-      return bytes;
+): Effect.Effect<Uint8Array, ContainerError> =>
+  Effect.gen(function* () {
+    const bytes = new Uint8Array(length);
+    let offset = 0;
+    const reader = response.body?.getReader();
+    if (!reader) {
+      if (length === 0) {
+        return bytes;
+      }
+      return yield* new RendererUnavailable("output_truncated");
     }
-    throw new RendererUnavailable("output_truncated");
-  }
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
+    while (true) {
+      const { done, value } = yield* containerStep(() => reader.read());
+      if (done) {
+        break;
+      }
+      if (offset + value.byteLength > length) {
+        yield* Effect.promise(() => reader.cancel().catch(() => undefined));
+        return yield* new RendererUnavailable("output_overflow");
+      }
+      bytes.set(value, offset);
+      offset += value.byteLength;
     }
-    if (offset + value.byteLength > length) {
-      await reader.cancel().catch(() => undefined);
-      throw new RendererUnavailable("output_overflow");
+    if (offset !== length) {
+      return yield* new RendererUnavailable("output_truncated");
     }
-    bytes.set(value, offset);
-    offset += value.byteLength;
-  }
-  if (offset !== length) {
-    throw new RendererUnavailable("output_truncated");
-  }
-  return bytes;
-};
+    return bytes;
+  });
 
-export const readRendererOutputs = async (
+/** The renderer's answer, split into the parts `specs` allows and checked. */
+export const rendererOutputs = (
   response: Response,
   specs: Record<string, RendererPartSpec>
-): Promise<RendererResult> => {
-  const manifest = parseManifest(response.headers.get("x-teak-manifest"));
-  let total = 0;
-  for (const part of manifest.parts) {
-    const spec = specs[part.name];
-    if (!spec || part.length === 0 || part.length > spec.maxBytes) {
-      await response.body?.cancel().catch(() => undefined);
-      throw new RendererUnavailable(`output_invalid:${part.name}`);
+): Effect.Effect<RendererResult, ContainerError> =>
+  Effect.gen(function* () {
+    const manifest = yield* Effect.try({
+      try: () => parseManifest(response.headers.get("x-teak-manifest")),
+      catch: (error) => error as RendererUnavailable,
+    });
+    let total = 0;
+    for (const part of manifest.parts) {
+      const spec = specs[part.name];
+      if (!spec || part.length === 0 || part.length > spec.maxBytes) {
+        yield* discard(response);
+        return yield* new RendererUnavailable(`output_invalid:${part.name}`);
+      }
+      total += part.length;
     }
-    total += part.length;
-  }
-  if (
-    new Set(manifest.parts.map((part) => part.name)).size !==
-    manifest.parts.length
-  ) {
-    await response.body?.cancel().catch(() => undefined);
-    throw new RendererUnavailable("output_invalid:duplicate");
-  }
-  const body = await readBodyExactly(response, total);
-  const parts = new Map<string, Uint8Array>();
-  let offset = 0;
-  for (const part of manifest.parts) {
-    const bytes = body.subarray(offset, offset + part.length);
-    offset += part.length;
-    const kind = specs[part.name]?.kind;
-    if (kind && kind !== "text" && !SIGNATURES[kind](bytes)) {
-      throw new RendererUnavailable(`output_invalid:${part.name}`);
+    if (
+      new Set(manifest.parts.map((part) => part.name)).size !==
+      manifest.parts.length
+    ) {
+      yield* discard(response);
+      return yield* new RendererUnavailable("output_invalid:duplicate");
     }
-    parts.set(part.name, bytes);
-  }
-  for (const [name, spec] of Object.entries(specs)) {
-    if (spec.required && !parts.has(name)) {
-      throw new RendererUnavailable(`output_missing:${name}`);
+    const body = yield* readBodyExactly(response, total);
+    const parts = new Map<string, Uint8Array>();
+    let offset = 0;
+    for (const part of manifest.parts) {
+      const bytes = body.subarray(offset, offset + part.length);
+      offset += part.length;
+      const kind = specs[part.name]?.kind;
+      if (kind && kind !== "text" && !SIGNATURES[kind](bytes)) {
+        return yield* new RendererUnavailable(`output_invalid:${part.name}`);
+      }
+      parts.set(part.name, bytes);
     }
-  }
-  return { manifest, parts };
-};
+    for (const [name, spec] of Object.entries(specs)) {
+      if (spec.required && !parts.has(name)) {
+        return yield* new RendererUnavailable(`output_missing:${name}`);
+      }
+    }
+    return { manifest, parts };
+  });
 
-export const callRenderer = async (
+/** `rendererOutputs` for async code, throwing what it threw before. */
+export const readRendererOutputs = (
+  response: Response,
+  specs: Record<string, RendererPartSpec>
+): Promise<RendererResult> => runOpEffect(rendererOutputs(response, specs));
+
+export interface RendererJob {
+  openSource: () => Promise<RendererSource>;
+  outputs: Record<string, RendererPartSpec>;
+  path: string;
+  timeoutMs: number;
+}
+
+/**
+ * One job on the media renderer. Fails with RENDERER_UNAVAILABLE when no
+ * instance answers, `RendererDeclined` when the renderer can't do this file,
+ * `source_too_large`, or `RendererBadRequest`.
+ */
+export const renderer = (
   env: RendererEnv,
-  job: {
-    openSource: () => Promise<RendererSource>;
-    outputs: Record<string, RendererPartSpec>;
-    path: string;
-    timeoutMs: number;
-  },
+  job: RendererJob,
   random: () => number = Math.random
-): Promise<RendererResult> => {
-  const response = await postToPool(
-    {
-      host: "renderer",
-      namespace: env.MEDIA_RENDERER,
-      reasonPrefix: "",
-      size: containerPoolSize(env.MEDIA_RENDERER_INSTANCES),
-    },
-    {
-      body: async () => {
-        const source = await job.openSource();
-        if (source.size > FILES_UPLOAD_MAX_BYTES) {
-          await source.body.cancel().catch(() => undefined);
-          throw new OpFailure("source_too_large");
-        }
-        return {
-          body: withFixedLength(source.body, source.size),
-          contentType: "application/octet-stream",
-        };
+): Effect.Effect<RendererResult, RendererError> =>
+  Effect.gen(function* () {
+    const response = yield* poolPost(
+      {
+        host: "renderer",
+        namespace: env.MEDIA_RENDERER,
+        reasonPrefix: "",
+        size: containerPoolSize(env.MEDIA_RENDERER_INSTANCES),
       },
-      busyReason: async (busy) => (await readErrorCode(busy)) || "unavailable",
-      path: job.path,
-      timeoutMs: job.timeoutMs + CONTAINER_START_ALLOWANCE_MS,
-    },
-    random
-  );
-  if (response.ok) {
-    return await readRendererOutputs(response, job.outputs);
-  }
-  const reason = await readErrorCode(response);
-  switch (response.status) {
-    case RENDERER_ERROR_STATUS.too_large:
-      throw new OpFailure("source_too_large");
-    case RENDERER_ERROR_STATUS.unsupported:
-      throw new RendererDeclined(reason || "unsupported");
-    case RENDERER_ERROR_STATUS.timeout:
-      throw new RendererDeclined(reason || "timeout");
-    case RENDERER_ERROR_STATUS.bad_request:
-      throw new Error(`renderer_bad_request:${reason}`);
-    default:
-      throw new RendererUnavailable(
-        `status_${String(response.status)}${reason ? `:${reason}` : ""}`
-      );
-  }
-};
+      {
+        body: async () => {
+          const source = await job.openSource();
+          if (source.size > FILES_UPLOAD_MAX_BYTES) {
+            await source.body.cancel().catch(() => undefined);
+            throw new OpFailure("source_too_large");
+          }
+          return {
+            body: withFixedLength(source.body, source.size),
+            contentType: "application/octet-stream",
+          };
+        },
+        busyReason: async (busy) =>
+          (await readErrorCode(busy)) || "unavailable",
+        path: job.path,
+        timeoutMs: job.timeoutMs + CONTAINER_START_ALLOWANCE_MS,
+      },
+      random
+    );
+    if (response.ok) {
+      return yield* rendererOutputs(response, job.outputs);
+    }
+    const reason = yield* containerStep(() => readErrorCode(response));
+    switch (response.status) {
+      case RENDERER_ERROR_STATUS.too_large:
+        return yield* new OpFailure("source_too_large");
+      case RENDERER_ERROR_STATUS.unsupported:
+        return yield* new RendererDeclined(reason || "unsupported");
+      case RENDERER_ERROR_STATUS.timeout:
+        return yield* new RendererDeclined(reason || "timeout");
+      case RENDERER_ERROR_STATUS.bad_request:
+        return yield* new RendererBadRequest({
+          cause: new Error(`renderer_bad_request:${reason}`),
+        });
+      default:
+        return yield* new RendererUnavailable(
+          `status_${String(response.status)}${reason ? `:${reason}` : ""}`
+        );
+    }
+  });
+
+/** `renderer` for async code, throwing what it threw before. */
+export const callRenderer = (
+  env: RendererEnv,
+  job: RendererJob,
+  random: () => number = Math.random
+): Promise<RendererResult> => runOpEffect(renderer(env, job, random));
 
 export const checkRendererHealth = async (
   env: RendererEnv
