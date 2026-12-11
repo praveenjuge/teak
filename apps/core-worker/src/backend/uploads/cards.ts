@@ -17,20 +17,21 @@ import {
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import type { Value } from "@teak/shared/wireValue";
-import { Schema } from "effect";
+import { type Cause, Effect, Schema } from "effect";
 import { type AccountWrites, accountWrite } from "../account/context";
-import { isCoreConfigured, signedUploadUrl } from "../background/core";
+import { thrownBy } from "../background/causeMessage";
+import { isCoreConfigured, uploadUrl } from "../background/core";
 import type { CreateFileCardPayload } from "../cards/v1/payloads";
 import type { V1Write, V1WriteCall } from "../cards/v1/writes";
 import { ReadError } from "../reads/appApi";
 import { V1Error } from "../reads/v1/envelope";
 import { appError, refuse } from "../writes/context";
 import { spendLimit } from "../writes/rateLimits";
-import { finalizeForUser } from "./finalize";
+import { finalizeUpload } from "./finalize";
 import {
   ensureCardQuotaAvailable,
   mintPendingUpload,
-  registerPendingUpload,
+  pendingUploadRegistered,
   validateUploadRequest,
 } from "./mint";
 import { v1Background } from "./owner";
@@ -56,6 +57,36 @@ const refusalOf = (error: unknown) =>
     ? (error.data as { code?: string; message?: string })
     : null;
 
+/**
+ * An app upload's answer when it fails: a refusal's code and message, or
+ * what threw's message (`fallback` for a value that isn't an error).
+ */
+interface FailedUpload {
+  error?: string;
+  errorCode?: string;
+  success: false;
+}
+
+const failedAnswer =
+  (fallback: string, needsCode: boolean) =>
+  (cause: Cause.Cause<unknown>): Effect.Effect<FailedUpload> => {
+    const error = thrownBy(cause);
+    const refusal = refusalOf(error);
+    return Effect.succeed(
+      refusal && (refusal.code || !needsCode)
+        ? { success: false, errorCode: refusal.code, error: refusal.message }
+        : {
+            success: false,
+            error: error instanceof Error ? error.message : fallback,
+          }
+    );
+  };
+
+const signedOut = Effect.succeed<FailedUpload>({
+  success: false,
+  error: "User must be authenticated",
+});
+
 /** `uploadAndCreateCard`: a signed URL for a file the app then finalizes. */
 const uploadAndCreateCard = accountWrite(
   Schema.Struct({
@@ -66,12 +97,12 @@ const uploadAndCreateCard = accountWrite(
     content: Schema.optional(Schema.String),
     additionalMetadata: Schema.optional(Schema.Any),
   }),
-  async (ctx, args) => {
+  (ctx, args) => {
     const bg = ctx.session && ctx.teakUserId ? ctx.background : undefined;
     if (!bg) {
-      return { success: false, error: "User must be authenticated" };
+      return signedOut;
     }
-    try {
+    return Effect.gen(function* () {
       const validated = validateUploadRequest({
         fileName: args.fileName,
         fileSize: args.fileSize,
@@ -87,7 +118,7 @@ const uploadAndCreateCard = accountWrite(
           `Uploaded file does not match expected ${args.cardType} type`
         );
       }
-      await bg.write(ensureCardQuotaAvailable);
+      yield* bg.writing(ensureCardQuotaAvailable);
       const key = buildCardObjectKey({
         envPrefix: parseFilesKeyPrefix(bg.env.R2_KEY_PREFIX),
         userId: bg.teakUserId,
@@ -96,30 +127,16 @@ const uploadAndCreateCard = accountWrite(
         fileName: args.fileName,
       });
       if (!isCoreConfigured(bg.env)) {
-        throw new Error("files_worker_not_configured");
+        return yield* Effect.fail(new Error("files_worker_not_configured"));
       }
-      await registerPendingUpload(bg, key);
-      const signed = await signedUploadUrl(bg.env, {
+      yield* pendingUploadRegistered(bg, key);
+      const signed = yield* uploadUrl(bg.env, {
         contentType: args.fileType || "application/octet-stream",
         key,
         size: args.fileSize,
       });
       return { success: true, uploadKey: signed.key, uploadUrl: signed.url };
-    } catch (error) {
-      const refusal = refusalOf(error);
-      if (refusal?.code) {
-        return {
-          success: false,
-          errorCode: refusal.code,
-          error: refusal.message,
-        };
-      }
-      return {
-        success: false,
-        error:
-          error instanceof Error ? error.message : "Failed to prepare upload",
-      };
-    }
+    }).pipe(Effect.catchCause(failedAnswer("Failed to prepare upload", true)));
   }
 );
 
@@ -140,30 +157,15 @@ const finalizeUploadedCard = accountWrite(
       Schema.optional
     ),
   }),
-  async (ctx, args) => {
+  (ctx, args) => {
     const bg = ctx.session && ctx.teakUserId ? ctx.background : undefined;
     if (!bg) {
-      return { success: false, error: "User must be authenticated" };
+      return signedOut;
     }
-    try {
-      return await finalizeForUser(bg, {
-        ...args,
-        cardType: args.cardType as CardType | undefined,
-      });
-    } catch (error) {
-      const refusal = refusalOf(error);
-      if (refusal) {
-        return {
-          success: false,
-          errorCode: refusal.code,
-          error: refusal.message,
-        };
-      }
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : "Failed to create card",
-      };
-    }
+    return finalizeUpload(bg, {
+      ...args,
+      cardType: args.cardType as CardType | undefined,
+    }).pipe(Effect.catchCause(failedAnswer("Failed to create card", false)));
   }
 );
 
@@ -175,12 +177,12 @@ export const UPLOAD_CARD_WRITES: AccountWrites = {
 const invalid = (message: string) => new V1Error(400, "INVALID_INPUT", message);
 
 /** POST /v1/uploads (`generateUploadUrlForUser`). */
-const createUpload: V1Write = async (call) => {
+const createUpload: V1Write = Effect.fn("v1.createUpload")(function* (call) {
   const parsed = parsePublicApiBody("createUpload", call.body);
   if ("error" in parsed) {
-    throw invalid(parsed.error);
+    return yield* Effect.fail(invalid(parsed.error));
   }
-  const minted = await mintPendingUpload(v1Background(call), parsed.body);
+  const minted = yield* mintPendingUpload(v1Background(call), parsed.body);
   return {
     status: 200,
     body: {
@@ -193,24 +195,28 @@ const createUpload: V1Write = async (call) => {
       uploadUrl: minted.uploadUrl,
     },
   };
-};
+});
 
 /** POST /v1/page-snapshots/upload (`createPageSnapshotUpload`). */
-const createPageSnapshotUpload: V1Write = async (call) => {
+const createPageSnapshotUpload: V1Write = Effect.fn(
+  "v1.createPageSnapshotUpload"
+)(function* (call) {
   const parsed = parsePublicApiBody("createPageSnapshotUpload", call.body);
   if ("error" in parsed) {
-    throw invalid(parsed.error);
+    return yield* Effect.fail(invalid(parsed.error));
   }
   const { bytes } = parsed.body;
   if (bytes > PAGE_SNAPSHOT_MAX_BYTES) {
-    throw new V1Error(
-      413,
-      "PAGE_SNAPSHOT_TOO_LARGE",
-      `A page snapshot can be at most ${PAGE_SNAPSHOT_MAX_BYTES} bytes`
+    return yield* Effect.fail(
+      new V1Error(
+        413,
+        "PAGE_SNAPSHOT_TOO_LARGE",
+        `A page snapshot can be at most ${PAGE_SNAPSHOT_MAX_BYTES} bytes`
+      )
     );
   }
   const bg = v1Background(call);
-  const key = await bg.write((ctx) => {
+  const key = yield* bg.writing((ctx) => {
     const allowed = spendLimit(ctx, "pageSnapshotUploads", {
       key: ctx.teakUserId,
     });
@@ -229,18 +235,14 @@ const createPageSnapshotUpload: V1Write = async (call) => {
       role: PAGE_SNAPSHOT_ROLE,
     });
   });
-  try {
-    await registerPendingUpload(bg, key);
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message === "account_storage_write_denied"
-    ) {
-      throw refuse("FORBIDDEN", "This account can't store new files");
-    }
-    throw error;
-  }
-  const signed = await signedUploadUrl(bg.env, {
+  yield* pendingUploadRegistered(bg, key).pipe(
+    Effect.mapError((error) =>
+      error instanceof Error && error.message === "account_storage_write_denied"
+        ? refuse("FORBIDDEN", "This account can't store new files")
+        : error
+    )
+  );
+  const signed = yield* uploadUrl(bg.env, {
     contentType: PAGE_SNAPSHOT_CONTENT_TYPE,
     key,
     size: bytes,
@@ -256,18 +258,18 @@ const createPageSnapshotUpload: V1Write = async (call) => {
       uploadUrl: signed.url,
     },
   };
-};
+});
 
 /**
  * A file card from `POST /v1/cards` (`finalizeUploadedCardForUser`), made
  * once the Core Worker has moved and checked the upload. Its answer carries
  * no `card`.
  */
-export const createUploadedCardForV1 = async (
+export const createUploadedCardForV1 = (
   call: V1WriteCall,
   payload: CreateFileCardPayload
-): Promise<string> => {
-  const uploaded = await finalizeForUser(v1Background(call), {
+) =>
+  finalizeUpload(v1Background(call), {
     additionalMetadata: payload.fileFacts,
     cardType: payload.cardType,
     content: payload.content,
@@ -279,9 +281,7 @@ export const createUploadedCardForV1 = async (
     notes: payload.notes === null ? undefined : payload.notes,
     source: call.cardSource,
     tags: payload.tags,
-  });
-  return uploaded.cardId;
-};
+  }).pipe(Effect.map((uploaded) => uploaded.cardId));
 
 export const UPLOAD_CARD_V1_WRITES: Partial<
   Record<PublicApiOperationId, V1Write>

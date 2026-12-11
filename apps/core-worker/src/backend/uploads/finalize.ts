@@ -24,6 +24,7 @@ import {
   stageCompleted,
 } from "@teak/shared/processingStatus";
 import { eq } from "drizzle-orm";
+import { Effect } from "effect";
 import {
   checkEmailAttachmentClaim,
   completeEmailAttachment,
@@ -31,8 +32,13 @@ import {
 } from "../../email/claims";
 import type { FilesFinalizeImageResult } from "../../protocol";
 import { registerOwnedObject } from "../../workflows/cardProcessing/vault/ownership";
+import {
+  promised,
+  runRejectingAsThrown,
+  thrownBy,
+} from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
-import { callCoreOp, isCoreConfigured } from "../background/core";
+import { coreOp, isCoreConfigured } from "../background/core";
 import { insertCard, type NewCard } from "../cards/cardWrites";
 import { authorizeCardSave } from "../cards/createCard";
 import { assertCardCapacity } from "../cards/usage";
@@ -336,24 +342,37 @@ const consumeUploadSession = (ctx: WriteContext, sourceKey: string) => {
   queueObjectDeletion(ctx, sourceKey);
 };
 
+/** Deletes an object no card took; a failure is left for the sweeps. */
 const deleteObject = (bg: BackgroundContext, key: string) =>
-  callCoreOp(bg.env, (core) => core.deleteObject({ key })).catch(
-    () => undefined
+  coreOp(bg.env, (core) => core.deleteObject({ key })).pipe(Effect.ignore);
+
+/** A synchronous check, failing with the refusal (or error) it threw. */
+const checked = <A>(check: () => A) =>
+  Effect.try({ try: check, catch: (error): unknown => error });
+
+/** The file format a check reads, its refusal in the app's codes. */
+const formatChecked = <A>(check: () => A) =>
+  checked(check).pipe(
+    Effect.mapError((error) =>
+      error instanceof FileFormatValidationError ? fileError(error) : error
+    )
   );
 
 /**
  * `finalizeForUser`: moves the vault owner's upload to its card's key, checks
  * it is what it claimed, and makes the card. Refusals carry the app's codes.
  */
-export const finalizeForUser = async (
+export const finalizeUpload = Effect.fn("uploads.finalize")(function* (
   bg: BackgroundContext,
   args: FinalizeArgs
-): Promise<{ cardId: string; success: true }> => {
+) {
   if (!isCoreConfigured(bg.env)) {
-    throw new Error("files_worker_not_configured");
+    return yield* Effect.fail(new Error("files_worker_not_configured"));
   }
   const userId = bg.teakUserId;
-  const validated = validateFinalizeUpload(userPrefix(bg.env, userId), args);
+  const validated = yield* checked(() =>
+    validateFinalizeUpload(userPrefix(bg.env, userId), args)
+  );
   const isImageUpload =
     inferFileFormat({ fileName: validated.fileName })?.cardType === "image";
   const destinationKey = buildCardObjectKey({
@@ -364,8 +383,11 @@ export const finalizeForUser = async (
     fileName: validated.fileName,
     objectId: args.destinationObjectId,
   });
-  if (!(await registerOwnedObject(bg, { key: destinationKey, userId }))) {
-    throw new Error("account_storage_write_denied");
+  const owned = yield* promised(() =>
+    registerOwnedObject(bg, { key: destinationKey, userId })
+  );
+  if (!owned) {
+    return yield* Effect.fail(new Error("account_storage_write_denied"));
   }
   const params = {
     destinationKey,
@@ -375,14 +397,16 @@ export const finalizeForUser = async (
     sourceKey: args.fileKey,
   };
   const outcome = isImageUpload
-    ? await callCoreOp(bg.env, (core) => core.finalizeImageUpload(params))
-    : await callCoreOp(bg.env, (core) => core.finalizeUpload(params));
+    ? yield* coreOp(bg.env, (core) => core.finalizeImageUpload(params))
+    : yield* coreOp(bg.env, (core) => core.finalizeUpload(params));
   if (outcome.kind !== "ok") {
-    throw refuse(
-      "INVALID_INPUT",
-      isImageUpload
-        ? "Uploaded file is not a decodable image"
-        : "Uploaded file was not found"
+    return yield* Effect.fail(
+      refuse(
+        "INVALID_INPUT",
+        isImageUpload
+          ? "Uploaded file is not a decodable image"
+          : "Uploaded file was not found"
+      )
     );
   }
   const trustedImageFacts =
@@ -393,7 +417,7 @@ export const finalizeForUser = async (
   const verifiedMimeType = normalizeMimeType(
     trustedImageFacts?.decodedFormat ?? storedMimeType
   );
-  try {
+  yield* formatChecked(() => {
     const requested = validateFileFormat({
       fileName: validated.fileName,
       mimeType: validated.requestedMimeType,
@@ -408,18 +432,15 @@ export const finalizeForUser = async (
         "Uploaded file type does not match the stored object"
       );
     }
-  } catch (error) {
-    await deleteObject(bg, destinationKey);
-    throw error instanceof FileFormatValidationError ? fileError(error) : error;
-  }
+  }).pipe(Effect.tapError(() => deleteObject(bg, destinationKey)));
   const additionalMetadata =
     typeof args.additionalMetadata === "object" &&
     args.additionalMetadata !== null &&
     !Array.isArray(args.additionalMetadata)
       ? { ...(args.additionalMetadata as Record<string, unknown>) }
       : {};
-  try {
-    const result = await bg.write((ctx) =>
+  const result = yield* bg
+    .writing((ctx) =>
       finalizeUploadedCard(ctx, {
         additionalMetadata: {
           ...(isImageUpload
@@ -447,17 +468,25 @@ export const finalizeForUser = async (
         storedFileType: storedMimeType,
         tags: args.tags,
       })
+    )
+    .pipe(
+      Effect.tapCause((cause) =>
+        // Another finalize holds this attachment and may already point a
+        // card at the same fixed key; the object is theirs.
+        errorCode(thrownBy(cause)) === "IN_PROGRESS"
+          ? Effect.void
+          : deleteObject(bg, destinationKey)
+      )
     );
-    await bg
-      .write((ctx) => consumeUploadSession(ctx, args.fileKey))
-      .catch(() => undefined);
-    return { success: true, cardId: result.cardId };
-  } catch (error) {
-    // Another finalize holds this attachment and may already point a card
-    // at the same fixed key; the object is theirs.
-    if (errorCode(error) !== "IN_PROGRESS") {
-      await deleteObject(bg, destinationKey);
-    }
-    throw error;
-  }
-};
+  yield* bg
+    .writing((ctx) => consumeUploadSession(ctx, args.fileKey))
+    .pipe(Effect.ignoreCause);
+  return { success: true as const, cardId: result.cardId };
+});
+
+/** `finalizeUpload` as a Promise, rejecting with what it threw. */
+export const finalizeForUser = (
+  bg: BackgroundContext,
+  args: FinalizeArgs
+): Promise<{ cardId: string; success: true }> =>
+  runRejectingAsThrown(finalizeUpload(bg, args));

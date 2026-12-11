@@ -3,6 +3,7 @@ import {
   filesUserKeyRoot,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
+import { Effect, Schema } from "effect";
 import type { CoreBackgroundEnv } from "../../coreBackground";
 import { type DeletionGateEnv, gatedEnv } from "../../deletionGate";
 import type { CoreOps as CoreOpsEntrypoint } from "../../index";
@@ -116,6 +117,30 @@ export const signedUploadUrl = async (
   assertKeyInNamespace(env, args.key);
   return await signUploadUrl({ base, secret, ...args }, nowSeconds);
 };
+
+/** A Core Worker call or signature threw; `cause` is what it threw. */
+export class CoreCallFailed extends Schema.TaggedError<CoreCallFailed>()(
+  "CoreCallFailed",
+  { cause: Schema.Defect() }
+) {}
+
+/** `callCoreOp` as an Effect: a decline answers, a throw fails. */
+export const coreOp = <Result>(
+  ...args: Parameters<typeof callCoreOp<Result>>
+): Effect.Effect<FilesOpOutcome<Result>, CoreCallFailed> =>
+  Effect.tryPromise({
+    try: () => callCoreOp(...args),
+    catch: (cause) => new CoreCallFailed({ cause }),
+  });
+
+/** `signedUploadUrl` as an Effect. */
+export const uploadUrl = (
+  ...args: Parameters<typeof signedUploadUrl>
+): Effect.Effect<SignedUploadUrl, CoreCallFailed> =>
+  Effect.tryPromise({
+    try: () => signedUploadUrl(...args),
+    catch: (cause) => new CoreCallFailed({ cause }),
+  });
 
 /** `signedMultipartPartUrl`: a URL a client PUTs one part to. */
 export const signedMultipartPartUrl = async (

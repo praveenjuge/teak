@@ -14,10 +14,12 @@ import {
   MarkdownContentError,
   validateMarkdownByteLength,
 } from "@teak/shared/markdown";
+import { Effect } from "effect";
 import { registerOwnedObject } from "../../workflows/cardProcessing/vault/ownership";
 import { readFreeCardAllowance } from "../account/profile";
+import { promised, runRejectingAsThrown } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
-import { type CoreEnv, signedUploadUrl } from "../background/core";
+import { type CoreEnv, uploadUrl } from "../background/core";
 import { appError, refuse, type WriteContext } from "../writes/context";
 
 // A signed URL a client (or the Core Worker, for an email's attachment) PUTs
@@ -104,42 +106,51 @@ export const planPendingUpload = (
 };
 
 /** `signPendingUpload`: the URL to PUT the file to, for ten minutes. */
-export const signPendingUpload = async (
+export const signPendingUpload = (
   env: CoreEnv,
   args: { fileSize: number; key: string; mimeType: string }
-) => {
-  const signed = await signedUploadUrl(env, {
+) =>
+  uploadUrl(env, {
     contentType: args.mimeType || "application/octet-stream",
     key: args.key,
     size: args.fileSize,
     ttlSeconds: UPLOAD_URL_EXPIRES_IN_SECONDS,
-  });
-  return {
-    expiresIn: UPLOAD_URL_EXPIRES_IN_SECONDS,
-    fileKey: signed.key,
-    uploadUrl: signed.url,
-  };
-};
+  }).pipe(
+    Effect.map((signed) => ({
+      expiresIn: UPLOAD_URL_EXPIRES_IN_SECONDS,
+      fileKey: signed.key,
+      uploadUrl: signed.url,
+    }))
+  );
 
 /** `ensureObjectOwnership` for a pending key a write planned. */
-export const registerPendingUpload = async (
+export const pendingUploadRegistered = Effect.fn("uploads.registerPending")(
+  function* (bg: BackgroundContext, key: string) {
+    const registered = yield* promised(() =>
+      registerOwnedObject(bg, { key, userId: bg.teakUserId })
+    );
+    if (!registered) {
+      return yield* Effect.fail(new Error("account_storage_write_denied"));
+    }
+  }
+);
+
+/** `pendingUploadRegistered` as a Promise. */
+export const registerPendingUpload = (
   bg: BackgroundContext,
   key: string
-): Promise<void> => {
-  if (!(await registerOwnedObject(bg, { key, userId: bg.teakUserId }))) {
-    throw new Error("account_storage_write_denied");
-  }
-};
+): Promise<void> => runRejectingAsThrown(pendingUploadRegistered(bg, key));
 
 /** `mintPendingUpload`: checks, registers and signs one file's upload. */
-export const mintPendingUpload = async (
+export const mintPendingUpload = Effect.fn("uploads.mintPending")(function* (
   bg: BackgroundContext,
   args: { fileName: string; fileSize: number; mimeType: string }
-) => {
-  const planned = await bg.write((ctx) => planPendingUpload(ctx, args));
-  await registerPendingUpload(bg, planned.key);
-  return {
-    fileName: planned.fileName,
-    ...(await signPendingUpload(bg.env, { ...args, key: planned.key })),
-  };
-};
+) {
+  const planned = yield* bg.writing((ctx) => planPendingUpload(ctx, args));
+  yield* pendingUploadRegistered(bg, planned.key);
+  const signed = yield* signPendingUpload(bg.env, {
+    ...args,
+    key: planned.key,
+  });
+  return { fileName: planned.fileName, ...signed };
+});

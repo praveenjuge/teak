@@ -19,7 +19,6 @@ import { Effect } from "effect";
 import { onGlobal } from "../../../services/globalDatabase";
 import { reprocessCardForUser } from "../../../workflows/cardProcessing/vault/reprocess";
 import { type ApiCardSource, changeSourceFor } from "../../auth/v1Caller";
-import { promised } from "../../background/causeMessage";
 import { accountStorageObjects } from "../../global/schema";
 import { isDocumentId } from "../../reads/appApi";
 import { appBaseUrl } from "../../reads/appUrl";
@@ -213,9 +212,7 @@ const createCard: V1Write = Effect.fn("v1.createCard")(function* (call) {
     const upload = payload;
     return yield* idempotently(call.prepare.global, idempotency, (committed) =>
       Effect.gen(function* () {
-        const cardId = yield* promised(() =>
-          createUploadedCardForV1(call, upload)
-        );
+        const cardId = yield* createUploadedCardForV1(call, upload);
         committed();
         return {
           appUrl: cardAppUrl(appBaseUrl(call.read.env, call.url), cardId),
