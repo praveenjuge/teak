@@ -43,6 +43,8 @@ Teak is a Turborepo monorepo. Every account lives on the [Core Worker](/docs/wor
 3. **Process.** The card-processing Workflow (`apps/core-worker/src/workflows/cardProcessing/run.ts`) fetches link pages, renders thumbnails and previews, transcribes audio, reads text in images and asks Workers AI for tags and a summary. Each step reads and writes the card's vault through the workflow gateway, a Durable Object call to that vault.
 4. **Show.** The apps read the card again while it's processing; its `processingStatus` records each stage (listed per card type in `packages/shared/files/cardProcessing.ts`). An app that holds the live socket (`libraryChanges` in `packages/api/src/live.ts`, `GET /api/app/live`) hears which cards changed right after each write commits, from the vault itself (`apps/core-worker/src/backend/vault/live.ts`), and reads those again instead of polling.
 
+**Offline.** An app that can't reach Teak can journal a save or an edit on the device instead (`packages/api/src/sync.ts`, effect/eventlog). Once it's back online it opens the sync socket (`GET /api/app/sync`, `syncOnce` in `packages/api/src/syncClient.ts`) to its vault, which keeps its own copy of the journal and applies each new entry once, as the `/v1` write it stands for, with the entry's id as its idempotency key (`apps/core-worker/src/sync/vaultSync.ts`).
+
 Every write a run makes carries the card's processing revision. Editing a card bumps it, so a stale run's writes are refused and it ends as skipped.
 
 ## Files, AI and search

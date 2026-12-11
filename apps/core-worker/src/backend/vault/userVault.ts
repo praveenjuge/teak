@@ -14,6 +14,8 @@ import { thrownBy } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
 import { completeRun } from "../background/dispatch";
 import "../background/kinds";
+import { SYNC_CALLER_HEADER, SYNC_PATH } from "@teak/api/sync";
+import { syncCallerOf, VaultSync } from "../../sync/vaultSync";
 import { type VaultCall, vaultCallWrite } from "../background/vaultCall";
 import type { PolarAccountEvent } from "../billing/polar";
 import type { SeedResult } from "../devSeed/cards";
@@ -73,21 +75,45 @@ export class UserVault extends DurableObject<Env> {
   /** The vault's services (vaultStorage.ts), built once as it wakes. */
   private readonly runtime: ManagedRuntime.ManagedRuntime<VaultServices, never>;
 
+  /** Offline sync (`src/sync/vaultSync.ts`), started by the first socket. */
+  private readonly sync: VaultSync<VaultServices>;
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.runtime = ManagedRuntime.make(vaultLayer(ctx, env));
     answerLivePings(ctx);
+    this.sync = new VaultSync<VaultServices>({
+      apply: (call) =>
+        this.traced(
+          "UserVault.syncWrite",
+          call,
+          undefined,
+          vault.asOwner(
+            call.teakUserId,
+            this.withStores((stores, env) => writeAnswer(stores, env, call))
+          )
+        ).pipe(asThrown, Effect.orDie),
+      fork: (effect) => this.runtime.runFork(effect),
+    });
     // A migration that throws resets the object, so the next call retries it.
     ctx.blockConcurrencyWhile(() => this.run(vault.wake()));
   }
 
   /**
-   * The live socket (`./live.ts`): the Worker's `/app/live` route checked
-   * the caller and named this vault, so only upgrades reach here.
+   * The live socket (`./live.ts`) and the sync socket
+   * (`src/sync/vaultSync.ts`): the Worker's `/app/live` and `/app/sync`
+   * routes checked the caller and named this vault, so only upgrades reach
+   * here.
    */
   override fetch(request: Request): Response {
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
       return new Response("Expected a WebSocket upgrade", { status: 426 });
+    }
+    if (new URL(request.url).pathname.endsWith(SYNC_PATH)) {
+      const caller = syncCallerOf(request.headers.get(SYNC_CALLER_HEADER));
+      return caller
+        ? this.sync.accept(caller)
+        : new Response("Missing sync caller", { status: 400 });
     }
     return acceptLive(this.ctx);
   }

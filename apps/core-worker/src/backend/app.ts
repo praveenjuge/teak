@@ -3,6 +3,7 @@ import { fromPromise, runEntryPoint } from "../boundary/entry";
 import { answerJson } from "../boundary/route";
 import { makeRouter, route } from "../boundary/router";
 import { Vaults } from "../services";
+import { syncSocket } from "../sync/route";
 import type { KeySet } from "./auth/jwksCache";
 import {
   bearerToken,
@@ -98,6 +99,11 @@ export const createApp = ({
     // credential, which comes as a subprotocol, not a session.
     route("GET", "/app/live", ({ env, request }) =>
       liveSocket(request, env, keySet(env))
+    ),
+
+    // The offline sync socket (src/sync/route.ts), checked the same way.
+    route("GET", "/app/sync", ({ env, request }) =>
+      syncSocket(request, env, keySet(env))
     ),
 
     route("GET", "/app/session", ({ env, request }) =>
