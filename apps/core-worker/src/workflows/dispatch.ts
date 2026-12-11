@@ -1,4 +1,5 @@
 import { isValidObjectKey } from "@teak/shared/files/storage";
+import { Effect } from "effect";
 import { InvalidOpInput } from "../opFailure";
 import {
   type AnalyticsEventItem,
@@ -14,7 +15,7 @@ import {
   type WorkflowName,
   type WorkflowOriginParams,
 } from "../protocol";
-import { sendInBatches } from "../queues/sendBatch";
+import { Queues } from "../services/queues";
 import { sendBackendEvents, type TelemetryEnvVars } from "../telemetry";
 import { isFinishedState } from "./instanceStatus";
 
@@ -196,9 +197,11 @@ export const dispatchItems = async (
   );
   if (deletions.length > 0) {
     if (env.OBJECT_DELETIONS) {
-      const failed = await sendInBatches(
-        env.OBJECT_DELETIONS,
-        deletions.map(({ keys }) => ({ keys }))
+      const bodies = deletions.map(({ keys }) => ({ keys }));
+      const failed = await Effect.runPromise(
+        Queues.use((queues) =>
+          queues.sendInBatches("OBJECT_DELETIONS", bodies)
+        ).pipe(Effect.provide(Queues.layer(env)))
       );
       deletions.forEach(({ index }, position) => {
         const error = failed.get(position);

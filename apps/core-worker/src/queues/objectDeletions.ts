@@ -2,14 +2,15 @@ import {
   isValidObjectKey,
   parseCardObjectKey,
 } from "@teak/shared/files/storage";
+import { Effect } from "effect";
 import { errorMessage } from "../errors";
 import { MAX_DISPATCH_DELETE_KEYS } from "../protocol";
+import { Queues } from "../services/queues";
 import { reportBackgroundError } from "../telemetry";
 import type { OpCaller } from "../workflows/deps";
 import type { ObjectDeletionMessage } from "../workflows/dispatch";
 import { callFilesOp } from "../workflows/filesOps";
 import type { BackgroundEnv } from "../workflows/runtime";
-import { sendInBatches } from "./sendBatch";
 
 const chunk = <T>(items: T[], size: number): T[][] => {
   const chunks: T[][] = [];
@@ -40,9 +41,11 @@ export const queueObjectDeletions = async (
   ];
   const batches = chunk(usable, MAX_DISPATCH_DELETE_KEYS);
   if (env.OBJECT_DELETIONS) {
-    const failed = await sendInBatches(
-      env.OBJECT_DELETIONS,
-      batches.map((batch) => ({ keys: batch }))
+    const bodies = batches.map((batch) => ({ keys: batch }));
+    const failed = await Effect.runPromise(
+      Queues.use((queues) =>
+        queues.sendInBatches("OBJECT_DELETIONS", bodies)
+      ).pipe(Effect.provide(Queues.layer(env)))
     );
     const [error] = failed.values();
     if (error !== undefined) {

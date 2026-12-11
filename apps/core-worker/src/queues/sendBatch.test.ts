@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { Effect } from "effect";
+import { Queues } from "../services/queues";
 import { createFakeQueue } from "../test/fakeQueue";
-import { planSendBatches, sendInBatches } from "./sendBatch";
+import { planSendBatches } from "./sendBatch";
 
 const deletion = (index: number) => ({
   keys: Array.from(
@@ -31,7 +33,7 @@ describe("planSendBatches", () => {
   });
 });
 
-describe("sendInBatches", () => {
+describe("Queues.sendInBatches", () => {
   test("reports only the bodies whose send failed", async () => {
     const queue = createFakeQueue();
     let sends = 0;
@@ -43,9 +45,13 @@ describe("sendInBatches", () => {
           : queue.queue.sendBatch(messages as never);
       },
     } as unknown as Queue<unknown>;
-    const failed = await sendInBatches(
-      flaky,
-      Array.from({ length: 250 }, (_, index) => ({ index }))
+    const failed = await Effect.runPromise(
+      Queues.use((queues) =>
+        queues.sendInBatches(
+          "OBJECT_DELETIONS",
+          Array.from({ length: 250 }, (_, index) => ({ index }))
+        )
+      ).pipe(Effect.provide(Queues.layer({ OBJECT_DELETIONS: flaky })))
     );
     expect([...failed.keys()]).toEqual(
       Array.from({ length: 100 }, (_, index) => index + 100)
