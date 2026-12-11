@@ -1,11 +1,12 @@
+import { Effect } from "effect";
 import { sanitizeText, sanitizeUrl } from "../../../linkPreview/parsing";
 import type { RemoteFetchDeps } from "../remote/common";
 import type { SocialPostMetadata } from "./socialPost";
 import {
   buildSocialPostText,
-  fetchSocialJson,
   formatSocialByline,
   limitSocialMedia,
+  socialJson,
   socialPostBase,
   toIsoDate,
 } from "./socialPostHelpers";
@@ -54,57 +55,64 @@ export const tikTokIdToIsoDate = (id: string): string | undefined => {
   }
 };
 
-export const fetchTikTokVideo = async (
+export const tikTokVideo = (
   url: string,
   deps: RemoteFetchDeps
-): Promise<SocialPostMetadata | null> => {
-  const ref = parseTikTokVideoUrl(url);
-  if (!ref) {
-    return null;
-  }
-  const { data } = await fetchSocialJson<TikTokOEmbed>(
-    `${TIKTOK_OEMBED}?url=${encodeURIComponent(url)}`,
-    deps
-  );
-  if (!data) {
-    return null;
-  }
-  const authorName = sanitizeText(data.author_name, 128);
-  const handle = sanitizeText(data.author_unique_id ?? ref.handle, 128);
-  const authorHandle = handle ? `@${handle}` : undefined;
-  const publishedAt = tikTokIdToIsoDate(ref.id);
-  const posterUrl = sanitizeUrl(url, data.thumbnail_url);
-  const { title, description } = buildSocialPostText(
-    data.title,
-    formatSocialByline({
-      authorName,
-      authorHandle,
+): Effect.Effect<SocialPostMetadata | null> =>
+  Effect.gen(function* () {
+    const ref = parseTikTokVideoUrl(url);
+    if (!ref) {
+      return null;
+    }
+    const { data } = yield* socialJson<TikTokOEmbed>(
+      `${TIKTOK_OEMBED}?url=${encodeURIComponent(url)}`,
+      deps
+    );
+    if (!data) {
+      return null;
+    }
+    const authorName = sanitizeText(data.author_name, 128);
+    const handle = sanitizeText(data.author_unique_id ?? ref.handle, 128);
+    const authorHandle = handle ? `@${handle}` : undefined;
+    const publishedAt = tikTokIdToIsoDate(ref.id);
+    const posterUrl = sanitizeUrl(url, data.thumbnail_url);
+    const { title, description } = buildSocialPostText(
+      data.title,
+      formatSocialByline({
+        authorName,
+        authorHandle,
+        publishedAt,
+        siteName: "TikTok",
+      })
+    );
+    if (!(title || posterUrl)) {
+      return null;
+    }
+
+    return socialPostBase(url, {
+      author: authorName ?? authorHandle,
+      description,
+      media: limitSocialMedia(
+        posterUrl
+          ? [
+              {
+                type: "image",
+                url: posterUrl,
+                width: data.thumbnail_width,
+                height: data.thumbnail_height,
+              },
+            ]
+          : []
+      ),
+      platform: "tiktok",
       publishedAt,
       siteName: "TikTok",
-    })
-  );
-  if (!(title || posterUrl)) {
-    return null;
-  }
-
-  return socialPostBase(url, {
-    author: authorName ?? authorHandle,
-    description,
-    media: limitSocialMedia(
-      posterUrl
-        ? [
-            {
-              type: "image",
-              url: posterUrl,
-              width: data.thumbnail_width,
-              height: data.thumbnail_height,
-            },
-          ]
-        : []
-    ),
-    platform: "tiktok",
-    publishedAt,
-    siteName: "TikTok",
-    title,
+      title,
+    });
   });
-};
+
+export const fetchTikTokVideo = (
+  url: string,
+  deps: RemoteFetchDeps
+): Promise<SocialPostMetadata | null> =>
+  Effect.runPromise(tikTokVideo(url, deps));

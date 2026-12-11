@@ -1,11 +1,12 @@
+import { Effect } from "effect";
 import { sanitizeText, sanitizeUrl } from "../../../linkPreview/parsing";
 import type { RemoteFetchDeps } from "../remote/common";
 import type { SocialPostMedia, SocialPostMetadata } from "./socialPost";
 import {
   buildSocialPostText,
-  fetchSocialJson,
   formatSocialByline,
   limitSocialMedia,
+  socialJson,
   socialPostBase,
   toIsoDate,
 } from "./socialPostHelpers";
@@ -124,71 +125,79 @@ const blueskyMedia = (
   return [];
 };
 
-const resolveBlueskyDid = async (
+const resolveBlueskyDid = (
   actor: string,
   deps: RemoteFetchDeps
-): Promise<string | null> => {
-  if (actor.startsWith("did:")) {
-    return actor;
-  }
-  const { data } = await fetchSocialJson<{ did?: string }>(
-    `${BLUESKY_API}/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(actor)}`,
-    deps
-  );
-  return typeof data?.did === "string" && data.did.startsWith("did:")
-    ? data.did
-    : null;
-};
+): Effect.Effect<string | null> =>
+  Effect.gen(function* () {
+    if (actor.startsWith("did:")) {
+      return actor;
+    }
+    const { data } = yield* socialJson<{ did?: string }>(
+      `${BLUESKY_API}/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(actor)}`,
+      deps
+    );
+    return typeof data?.did === "string" && data.did.startsWith("did:")
+      ? data.did
+      : null;
+  });
 
-export const fetchBlueskyPost = async (
+export const blueskyPost = (
   url: string,
   deps: RemoteFetchDeps
-): Promise<SocialPostMetadata | null> => {
-  const ref = parseBlueskyPostUrl(url);
-  if (!ref) {
-    return null;
-  }
-  const did = await resolveBlueskyDid(ref.actor, deps);
-  if (!did) {
-    return null;
-  }
-  const uri = `at://${did}/app.bsky.feed.post/${ref.rkey}`;
-  const { data } = await fetchSocialJson<BlueskyThreadResponse>(
-    `${BLUESKY_API}/app.bsky.feed.getPostThread?uri=${encodeURIComponent(uri)}&depth=0&parentHeight=0`,
-    deps
-  );
-  const post = data?.thread?.post;
-  if (!(post?.record && data?.thread?.$type?.endsWith("#threadViewPost"))) {
-    return null;
-  }
-  if (
-    hasLabel(post.author?.labels, NO_UNAUTHENTICATED_LABEL) ||
-    hasLabel(post.labels, NO_UNAUTHENTICATED_LABEL)
-  ) {
-    return null;
-  }
+): Effect.Effect<SocialPostMetadata | null> =>
+  Effect.gen(function* () {
+    const ref = parseBlueskyPostUrl(url);
+    if (!ref) {
+      return null;
+    }
+    const did = yield* resolveBlueskyDid(ref.actor, deps);
+    if (!did) {
+      return null;
+    }
+    const uri = `at://${did}/app.bsky.feed.post/${ref.rkey}`;
+    const { data } = yield* socialJson<BlueskyThreadResponse>(
+      `${BLUESKY_API}/app.bsky.feed.getPostThread?uri=${encodeURIComponent(uri)}&depth=0&parentHeight=0`,
+      deps
+    );
+    const post = data?.thread?.post;
+    if (!(post?.record && data?.thread?.$type?.endsWith("#threadViewPost"))) {
+      return null;
+    }
+    if (
+      hasLabel(post.author?.labels, NO_UNAUTHENTICATED_LABEL) ||
+      hasLabel(post.labels, NO_UNAUTHENTICATED_LABEL)
+    ) {
+      return null;
+    }
 
-  const authorName = sanitizeText(post.author?.displayName, 128);
-  const handle = sanitizeText(post.author?.handle, 128);
-  const authorHandle = handle ? `@${handle}` : undefined;
-  const publishedAt = toIsoDate(post.record.createdAt);
-  const { title, description } = buildSocialPostText(
-    post.record.text,
-    formatSocialByline({
-      authorName,
-      authorHandle,
+    const authorName = sanitizeText(post.author?.displayName, 128);
+    const handle = sanitizeText(post.author?.handle, 128);
+    const authorHandle = handle ? `@${handle}` : undefined;
+    const publishedAt = toIsoDate(post.record.createdAt);
+    const { title, description } = buildSocialPostText(
+      post.record.text,
+      formatSocialByline({
+        authorName,
+        authorHandle,
+        publishedAt,
+        siteName: "Bluesky",
+      })
+    );
+
+    return socialPostBase(url, {
+      author: authorName ?? authorHandle,
+      description,
+      media: limitSocialMedia(blueskyMedia(url, post.embed)),
+      platform: "bluesky",
       publishedAt,
       siteName: "Bluesky",
-    })
-  );
-
-  return socialPostBase(url, {
-    author: authorName ?? authorHandle,
-    description,
-    media: limitSocialMedia(blueskyMedia(url, post.embed)),
-    platform: "bluesky",
-    publishedAt,
-    siteName: "Bluesky",
-    title,
+      title,
+    });
   });
-};
+
+export const fetchBlueskyPost = (
+  url: string,
+  deps: RemoteFetchDeps
+): Promise<SocialPostMetadata | null> =>
+  Effect.runPromise(blueskyPost(url, deps));

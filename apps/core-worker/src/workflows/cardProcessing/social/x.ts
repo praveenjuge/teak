@@ -1,3 +1,4 @@
+import { Data, Effect } from "effect";
 import { sanitizeText, sanitizeUrl } from "../../../linkPreview/parsing";
 import { decodeHtmlEntities } from "../../../protocol";
 import type { SocialPostMedia, SocialPostMetadata } from "./socialPost";
@@ -168,6 +169,28 @@ const buildDescription = ({
   );
 };
 
+class XLookupFailed extends Data.TaggedError("XLookupFailed")<{
+  cause: unknown;
+}> {}
+
+// X lookups keep the global fetch with their own timeout, as before.
+const xJson = <T>(url: string): Effect.Effect<T | null, XLookupFailed> =>
+  Effect.tryPromise({
+    try: async () => {
+      const response = await fetch(url, {
+        headers: {
+          accept: "application/json",
+        },
+        signal: AbortSignal.timeout(X_FETCH_TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        return null;
+      }
+      return (await response.json()) as T;
+    },
+    catch: (cause) => new XLookupFailed({ cause }),
+  });
+
 const isValidXOEmbed = (
   payload: XOEmbedResponse | null
 ): payload is XOEmbedResponse =>
@@ -177,37 +200,28 @@ const isValidXSyndication = (
   payload: XSyndicationResponse | null
 ): payload is XSyndicationResponse => Boolean(payload?.id_str);
 
-const fetchXOEmbed = async (url: string): Promise<XOEmbedResponse | null> => {
-  for (const endpoint of X_OEMBED_ENDPOINTS) {
-    try {
-      const response = await fetch(
-        `${endpoint}?omit_script=true&url=${encodeURIComponent(url)}`,
-        {
-          headers: {
-            accept: "application/json",
-          },
-          signal: AbortSignal.timeout(X_FETCH_TIMEOUT_MS),
-        }
+const xOEmbed = (url: string): Effect.Effect<XOEmbedResponse | null> =>
+  Effect.gen(function* () {
+    for (const endpoint of X_OEMBED_ENDPOINTS) {
+      const payload = yield* xJson<XOEmbedResponse>(
+        `${endpoint}?omit_script=true&url=${encodeURIComponent(url)}`
+      ).pipe(
+        Effect.catch((error) =>
+          Effect.sync(() => {
+            console.warn(
+              `[linkMetadata] Failed X oEmbed fetch via ${endpoint}`,
+              error.cause
+            );
+            return null;
+          })
+        )
       );
-
-      if (!response.ok) {
-        continue;
-      }
-
-      const payload = (await response.json()) as XOEmbedResponse;
       if (isValidXOEmbed(payload)) {
         return payload;
       }
-    } catch (error) {
-      console.warn(
-        `[linkMetadata] Failed X oEmbed fetch via ${endpoint}`,
-        error
-      );
     }
-  }
-
-  return null;
-};
+    return null;
+  });
 
 const buildXMediaFromSyndication = (
   normalizedUrl: string,
@@ -283,45 +297,49 @@ const buildXMediaFromSyndication = (
   return media.length ? media : undefined;
 };
 
-const fetchXSyndication = async (
+const xSyndication = (
   statusId: string
-): Promise<XSyndicationResponse | null> => {
-  try {
-    const response = await fetch(
-      `https://cdn.syndication.twimg.com/tweet-result?id=${encodeURIComponent(statusId)}&token=token`,
-      {
-        headers: {
-          accept: "application/json",
-        },
-        signal: AbortSignal.timeout(X_FETCH_TIMEOUT_MS),
-      }
-    );
+): Effect.Effect<XSyndicationResponse | null> =>
+  xJson<XSyndicationResponse>(
+    `https://cdn.syndication.twimg.com/tweet-result?id=${encodeURIComponent(statusId)}&token=token`
+  ).pipe(
+    Effect.map((payload) => (isValidXSyndication(payload) ? payload : null)),
+    Effect.catch((error) =>
+      Effect.sync(() => {
+        console.warn("[linkMetadata] Failed X syndication fetch", error.cause);
+        return null;
+      })
+    )
+  );
 
-    if (!response.ok) {
-      return null;
-    }
-
-    const payload = (await response.json()) as XSyndicationResponse;
-    return isValidXSyndication(payload) ? payload : null;
-  } catch (error) {
-    console.warn("[linkMetadata] Failed X syndication fetch", error);
-    return null;
-  }
-};
-
-export const fetchXStatusMetadata = async (
+export const xStatusMetadata = (
   normalizedUrl: string
-): Promise<SocialPostMetadata | null> => {
-  const statusId = extractXStatusId(normalizedUrl);
-  if (!statusId) {
-    return null;
-  }
+): Effect.Effect<SocialPostMetadata | null> =>
+  Effect.suspend(() => {
+    const statusId = extractXStatusId(normalizedUrl);
+    if (!statusId) {
+      return Effect.succeed(null);
+    }
+    return Effect.all(
+      [xOEmbed(normalizedUrl), xSyndication(statusId)] as const,
+      { concurrency: "unbounded" }
+    ).pipe(
+      Effect.map(([oEmbedPayload, syndicationPayload]) =>
+        xMetadataFrom(normalizedUrl, oEmbedPayload, syndicationPayload)
+      )
+    );
+  });
 
-  const [oEmbedPayload, syndicationPayload] = await Promise.all([
-    fetchXOEmbed(normalizedUrl),
-    fetchXSyndication(statusId),
-  ]);
+export const fetchXStatusMetadata = (
+  normalizedUrl: string
+): Promise<SocialPostMetadata | null> =>
+  Effect.runPromise(xStatusMetadata(normalizedUrl));
 
+const xMetadataFrom = (
+  normalizedUrl: string,
+  oEmbedPayload: XOEmbedResponse | null,
+  syndicationPayload: XSyndicationResponse | null
+): SocialPostMetadata | null => {
   if (!(oEmbedPayload || syndicationPayload)) {
     return null;
   }

@@ -1,6 +1,13 @@
+import { Effect } from "effect";
 import { Parser } from "htmlparser2";
 import { sanitizeText } from "../../../linkPreview/parsing";
-import { fetchRemoteJson, type RemoteFetchDeps } from "../remote/common";
+import {
+  logRemoteFailure,
+  type RemoteFetchDeps,
+  type RemoteJsonError,
+  remoteFailureStatus,
+  remoteJson,
+} from "../remote/common";
 import type {
   ParsedLinkPreview,
   SocialPlatform,
@@ -17,9 +24,22 @@ const MP4_PATH_REGEX = /\.mp4$/i;
 const HIDDEN_TAGS = new Set(["script", "style"]);
 const TRAILING_SLASH_REGEX = /\/+$/;
 
-/** A post's JSON from its site, at most `MAX_SOCIAL_JSON_BYTES`. */
-export const fetchSocialJson = <T>(url: string, deps: RemoteFetchDeps) =>
-  fetchRemoteJson<T>(url, deps, { maxBytes: MAX_SOCIAL_JSON_BYTES });
+/**
+ * A post's JSON from its site, at most `MAX_SOCIAL_JSON_BYTES`. A failed
+ * lookup answers null data (logged when no answer came) with the status the
+ * site gave, 0 when none was usable; readers decide from that.
+ */
+export const socialJson = <T>(
+  url: string,
+  deps: RemoteFetchDeps
+): Effect.Effect<{ data: T | null; status: number }> =>
+  remoteJson<T>(url, deps, { maxBytes: MAX_SOCIAL_JSON_BYTES }).pipe(
+    Effect.catch((error: RemoteJsonError) =>
+      logRemoteFailure(error).pipe(
+        Effect.as({ data: null, status: remoteFailureStatus(error) })
+      )
+    )
+  );
 
 export const htmlToText = (html: string | undefined): string | undefined => {
   if (!html) {

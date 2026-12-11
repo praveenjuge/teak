@@ -1,14 +1,15 @@
+import { Effect } from "effect";
 import { sanitizeText, sanitizeUrl } from "../../../linkPreview/parsing";
 import type { RemoteFetchDeps } from "../remote/common";
 import type { SocialPostMedia, SocialPostMetadata } from "./socialPost";
 import {
   buildSocialPostText,
-  fetchSocialJson,
   formatSocialByline,
   htmlToText,
   isDirectMp4Url,
   limitSocialMedia,
   sameSocialUrl,
+  socialJson,
   socialPostBase,
   toIsoDate,
 } from "./socialPostHelpers";
@@ -108,57 +109,64 @@ const mastodonMedia = (
  * Any host can answer `/api/v1/statuses/:id`: the answer only counts when it
  * names this very URL as the status's own.
  */
-export const fetchMastodonStatus = async (
+export const mastodonStatus = (
   url: string,
   deps: RemoteFetchDeps
-): Promise<SocialPostMetadata | null> => {
-  const ref = parseMastodonStatusUrl(url);
-  if (!ref) {
-    return null;
-  }
-  const { data: status } = await fetchSocialJson<MastodonStatus>(
-    `${ref.origin}/api/v1/statuses/${ref.id}`,
-    deps
-  );
-  if (
-    !(status?.url && status.id === ref.id && sameSocialUrl(status.url, url))
-  ) {
-    return null;
-  }
+): Effect.Effect<SocialPostMetadata | null> =>
+  Effect.gen(function* () {
+    const ref = parseMastodonStatusUrl(url);
+    if (!ref) {
+      return null;
+    }
+    const { data: status } = yield* socialJson<MastodonStatus>(
+      `${ref.origin}/api/v1/statuses/${ref.id}`,
+      deps
+    );
+    if (
+      !(status?.url && status.id === ref.id && sameSocialUrl(status.url, url))
+    ) {
+      return null;
+    }
 
-  const host = new URL(url).hostname;
-  const account = status.account;
-  const authorName = sanitizeText(account?.display_name, 128);
-  const acct = account?.acct ?? account?.username ?? ref.user;
-  const authorHandle = sanitizeText(
-    acct.includes("@") ? `@${acct}` : `@${acct}@${host}`,
-    128
-  );
-  const publishedAt = toIsoDate(status.created_at);
-  const content = htmlToText(status.content);
-  const warning = sanitizeText(status.spoiler_text, 256);
-  const text = warning ? `CW: ${warning}\n\n${content ?? ""}` : content;
-  const { title, description } = buildSocialPostText(
-    text,
-    formatSocialByline({
-      authorName,
-      authorHandle,
+    const host = new URL(url).hostname;
+    const account = status.account;
+    const authorName = sanitizeText(account?.display_name, 128);
+    const acct = account?.acct ?? account?.username ?? ref.user;
+    const authorHandle = sanitizeText(
+      acct.includes("@") ? `@${acct}` : `@${acct}@${host}`,
+      128
+    );
+    const publishedAt = toIsoDate(status.created_at);
+    const content = htmlToText(status.content);
+    const warning = sanitizeText(status.spoiler_text, 256);
+    const text = warning ? `CW: ${warning}\n\n${content ?? ""}` : content;
+    const { title, description } = buildSocialPostText(
+      text,
+      formatSocialByline({
+        authorName,
+        authorHandle,
+        publishedAt,
+        siteName: "Mastodon",
+      })
+    );
+
+    return socialPostBase(url, {
+      author: authorName ?? authorHandle,
+      description,
+      media: limitSocialMedia(
+        (status.media_attachments ?? [])
+          .map((attachment) => mastodonMedia(url, attachment))
+          .filter((item): item is SocialPostMedia => item !== null)
+      ),
+      platform: "mastodon",
       publishedAt,
       siteName: "Mastodon",
-    })
-  );
-
-  return socialPostBase(url, {
-    author: authorName ?? authorHandle,
-    description,
-    media: limitSocialMedia(
-      (status.media_attachments ?? [])
-        .map((attachment) => mastodonMedia(url, attachment))
-        .filter((item): item is SocialPostMedia => item !== null)
-    ),
-    platform: "mastodon",
-    publishedAt,
-    siteName: "Mastodon",
-    title,
+      title,
+    });
   });
-};
+
+export const fetchMastodonStatus = (
+  url: string,
+  deps: RemoteFetchDeps
+): Promise<SocialPostMetadata | null> =>
+  Effect.runPromise(mastodonStatus(url, deps));

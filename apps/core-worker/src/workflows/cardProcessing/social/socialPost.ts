@@ -1,14 +1,15 @@
+import { Cause, Effect } from "effect";
 import { errorMessage } from "../../../errors";
 import type { LinkPreviewMetadata } from "../../../linkPreview/types";
 import type { FilesScrapeSelectorResult } from "../../../protocol";
 import type { RemoteFetchDeps } from "../remote/common";
-import { fetchBlueskyPost, isBlueskyPostUrl } from "./bluesky";
+import { blueskyPost, isBlueskyPostUrl } from "./bluesky";
 import { mapLinkedInOpenGraph } from "./linkedin";
-import { fetchMastodonStatus, isMastodonStatusUrl } from "./mastodon";
-import { fetchRedditPost, isRedditPostUrl } from "./reddit";
+import { isMastodonStatusUrl, mastodonStatus } from "./mastodon";
+import { isRedditPostUrl, redditPost } from "./reddit";
 import { mapSubstackNoteOpenGraph } from "./substackNotes";
 import { mapThreadsOpenGraph } from "./threads";
-import { fetchTikTokVideo, isTikTokVideoUrl } from "./tiktok";
+import { isTikTokVideoUrl, tikTokVideo } from "./tiktok";
 
 export type SocialPlatform =
   | "bluesky"
@@ -66,30 +67,42 @@ export type ParsedLinkPreview = Partial<
   >
 >;
 
-export const fetchSocialPostMetadata = async (
+/** The post a social link points at, from its site's API; null when none. */
+export const socialPostMetadata = (
   url: string,
   deps: RemoteFetchDeps
-): Promise<SocialPostMetadata | null> => {
-  try {
+): Effect.Effect<SocialPostMetadata | null> =>
+  Effect.suspend((): Effect.Effect<SocialPostMetadata | null> => {
     if (isBlueskyPostUrl(url)) {
-      return await fetchBlueskyPost(url, deps);
+      return blueskyPost(url, deps);
     }
     if (isRedditPostUrl(url)) {
-      return await fetchRedditPost(url, deps);
+      return redditPost(url, deps);
     }
     if (isTikTokVideoUrl(url)) {
-      return await fetchTikTokVideo(url, deps);
+      return tikTokVideo(url, deps);
     }
     if (isMastodonStatusUrl(url)) {
-      return await fetchMastodonStatus(url, deps);
+      return mastodonStatus(url, deps);
     }
-  } catch (error) {
-    console.warn("[linkMetadata] Social post lookup failed", {
-      message: errorMessage(error),
-    });
-  }
-  return null;
-};
+    return Effect.succeed(null);
+  }).pipe(
+    // A reader's bug must not fail the card: log it and fall back to the page.
+    Effect.catchCause((cause) =>
+      Effect.sync(() => {
+        console.warn("[linkMetadata] Social post lookup failed", {
+          message: errorMessage(Cause.squash(cause)),
+        });
+        return null;
+      })
+    )
+  );
+
+export const fetchSocialPostMetadata = (
+  url: string,
+  deps: RemoteFetchDeps
+): Promise<SocialPostMetadata | null> =>
+  Effect.runPromise(socialPostMetadata(url, deps));
 
 export const mapOpenGraphSocialPost = (
   url: string,

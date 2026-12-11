@@ -1,12 +1,13 @@
+import { Effect } from "effect";
 import { sanitizeText, sanitizeUrl } from "../../../linkPreview/parsing";
 import type { RemoteFetchDeps } from "../remote/common";
 import type { SocialPostMedia, SocialPostMetadata } from "./socialPost";
 import {
   buildSocialPostText,
-  fetchSocialJson,
   formatSocialByline,
   isDirectMp4Url,
   limitSocialMedia,
+  socialJson,
   socialPostBase,
   toIsoDate,
 } from "./socialPostHelpers";
@@ -160,56 +161,64 @@ const fromRedditJson = (url: string, post: RedditPost): SocialPostMetadata => {
   });
 };
 
-const fetchRedditOEmbed = async (
+const redditOEmbed = (
   url: string,
   deps: RemoteFetchDeps
-): Promise<SocialPostMetadata | null> => {
-  const { data } = await fetchSocialJson<RedditOEmbed>(
-    `${REDDIT_ORIGIN}/oembed?url=${encodeURIComponent(url)}`,
-    deps
-  );
-  const postTitle = sanitizeText(data?.title, 512);
-  if (!postTitle) {
-    return null;
-  }
-  const author = sanitizeText(data?.author_name, 64);
-  const { title, description } = buildSocialPostText(
-    postTitle,
-    redditByline(author)
-  );
-  return socialPostBase(url, {
-    author: author ? `u/${author}` : undefined,
-    description,
-    media: undefined,
-    platform: "reddit",
-    publishedAt: undefined,
-    siteName: "Reddit",
-    title,
+): Effect.Effect<SocialPostMetadata | null> =>
+  Effect.gen(function* () {
+    const { data } = yield* socialJson<RedditOEmbed>(
+      `${REDDIT_ORIGIN}/oembed?url=${encodeURIComponent(url)}`,
+      deps
+    );
+    const postTitle = sanitizeText(data?.title, 512);
+    if (!postTitle) {
+      return null;
+    }
+    const author = sanitizeText(data?.author_name, 64);
+    const { title, description } = buildSocialPostText(
+      postTitle,
+      redditByline(author)
+    );
+    return socialPostBase(url, {
+      author: author ? `u/${author}` : undefined,
+      description,
+      media: undefined,
+      platform: "reddit",
+      publishedAt: undefined,
+      siteName: "Reddit",
+      title,
+    });
   });
-};
 
-export const fetchRedditPost = async (
+export const redditPost = (
   url: string,
   deps: RemoteFetchDeps
-): Promise<SocialPostMetadata | null> => {
-  const path = parseRedditPostPath(url);
-  if (!path) {
-    return null;
-  }
-  const { data, status } = await fetchSocialJson<RedditListing>(
-    `${REDDIT_ORIGIN}${path}.json?raw_json=1`,
-    deps
-  );
-  if (!data) {
-    return REDDIT_OEMBED_STATUSES.has(status)
-      ? await fetchRedditOEmbed(url, deps)
-      : null;
-  }
-  const post = Array.isArray(data)
-    ? data[0]?.data?.children?.[0]?.data
-    : undefined;
-  if (!post?.title || post.removed_by_category) {
-    return null;
-  }
-  return fromRedditJson(url, post);
-};
+): Effect.Effect<SocialPostMetadata | null> =>
+  Effect.gen(function* () {
+    const path = parseRedditPostPath(url);
+    if (!path) {
+      return null;
+    }
+    const { data, status } = yield* socialJson<RedditListing>(
+      `${REDDIT_ORIGIN}${path}.json?raw_json=1`,
+      deps
+    );
+    if (!data) {
+      return REDDIT_OEMBED_STATUSES.has(status)
+        ? yield* redditOEmbed(url, deps)
+        : null;
+    }
+    const post = Array.isArray(data)
+      ? data[0]?.data?.children?.[0]?.data
+      : undefined;
+    if (!post?.title || post.removed_by_category) {
+      return null;
+    }
+    return fromRedditJson(url, post);
+  });
+
+export const fetchRedditPost = (
+  url: string,
+  deps: RemoteFetchDeps
+): Promise<SocialPostMetadata | null> =>
+  Effect.runPromise(redditPost(url, deps));
