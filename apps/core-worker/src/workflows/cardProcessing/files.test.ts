@@ -8,6 +8,7 @@ import {
   createCardVault,
   createFakeOps,
   makeCard,
+  runStep,
   testDeps,
   testEnv,
   testJob,
@@ -44,10 +45,12 @@ describe("document text", () => {
     expect(await freezeObject(env, key)).toBe(true);
 
     await expect(
-      storeDocumentText(
-        job,
-        { card: card as unknown as CardDoc, keyPrefix: "" },
-        { text }
+      runStep(
+        storeDocumentText(
+          job,
+          { card: card as unknown as CardDoc, keyPrefix: "" },
+          { text }
+        )
       )
     ).rejects.toThrow("Object writes are blocked");
     expect(bucket.objects.has(key)).toBe(false);

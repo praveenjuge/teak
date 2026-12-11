@@ -3,23 +3,22 @@ import {
   stageCompleted,
   stageFailed,
 } from "@teak/shared/processingStatus";
+import { Effect, Result } from "effect";
 import { errorMessage } from "../../errors";
 import { normalizeUrl } from "../../linkPreview/url";
 import type {
   FilesCaptureScreenshotParams,
   FilesCaptureScreenshotResult,
-  FilesOpOutcome,
 } from "../../protocol";
-import { log } from "../../services/logging";
 import { decodeStepError, encodeStepError } from "../errors";
 import { computedBackoff } from "../runtime";
+import { causeOf, isNonRetryable } from "../step";
 import {
   type CardJob,
+  cardWrites,
   ensureObjectOwnership,
-  guardOf,
   type LoadedCard,
   objectKey,
-  runFilesOp,
 } from "./context";
 import { fetchLinkPageForCard } from "./linkMetadata";
 
@@ -38,14 +37,13 @@ export const SCREENSHOT_RETRY_POLICY: Record<
   renderer_unavailable: { delayMs: 30_000, maxRetries: 3 },
 };
 
-const throwRetryable = (info: ScreenshotRetryableError): never => {
-  throw encodeStepError(SCREENSHOT_RETRYABLE_PREFIX, info);
-};
+const retryable = (info: ScreenshotRetryableError) =>
+  Effect.fail(encodeStepError(SCREENSHOT_RETRYABLE_PREFIX, info));
 
 export const parseScreenshotRetryableError = (
   error: unknown
 ): ScreenshotRetryableError | null =>
-  decodeStepError(SCREENSHOT_RETRYABLE_PREFIX, error);
+  decodeStepError(SCREENSHOT_RETRYABLE_PREFIX, causeOf(error));
 
 export const SCREENSHOT_STEP = computedBackoff(
   ({ error }) =>
@@ -65,59 +63,54 @@ export type ScreenshotOutcome =
   | { reason: string; status: "failed" };
 
 const recordStage = (job: CardJob, screenshot: ProcessingStageStatus) =>
-  job.deps.backend.cardProcessing(guardOf(job)).updateCardProcessing({
+  cardWrites(job).updateCardProcessing({
     cardId: job.cardId,
     processingStatus: { screenshot },
   });
 
-const render = async (
-  job: CardJob,
-  params: FilesCaptureScreenshotParams
-): Promise<FilesOpOutcome<FilesCaptureScreenshotResult>> => {
-  try {
-    return await runFilesOp(job, {
-      op: "capture-screenshot",
-      params,
-    });
-  } catch (error) {
-    if (error instanceof Error && error.name === "NonRetryableError") {
-      throw error;
-    }
-    log.warn("[screenshot] Renderer unavailable", {
-      cardId: job.cardId,
-      error: errorMessage(error),
-    });
-    return throwRetryable({
-      message: errorMessage(error),
-      type: "renderer_unavailable",
-    });
-  }
-};
+const render = (job: CardJob, params: FilesCaptureScreenshotParams) =>
+  job.deps.filesOp({ op: "capture-screenshot", params }).pipe(
+    Effect.catchIf(
+      (error) => !isNonRetryable(error),
+      (error) =>
+        Effect.logWarning("[screenshot] Renderer unavailable", {
+          cardId: job.cardId,
+          error: errorMessage(error),
+        }).pipe(
+          Effect.andThen(
+            retryable({
+              message: errorMessage(error),
+              type: "renderer_unavailable",
+            })
+          )
+        )
+    )
+  );
 
-const save = async (
+const save = (
   job: CardJob,
   screenshotKey: string,
   { height, storedBytes, width }: FilesCaptureScreenshotResult
-): Promise<ScreenshotOutcome> => {
+) =>
   // The screenshot and its stage's completion land in one write.
-  await job.deps.backend.cardProcessing(guardOf(job)).saveScreenshot({
-    cardId: job.cardId,
-    // How much the page shows: a near-blank page's JPEG is tiny, and its
-    // tile uses the text layout instead (`isLowDetailScreenshot`).
-    screenshotBytes: storedBytes,
-    screenshotHeight: height,
-    screenshotStorageKey: screenshotKey,
-    screenshotUpdatedAt: Date.now(),
-    screenshotWidth: width,
-  });
-  return { status: "captured" };
-};
+  cardWrites(job)
+    .saveScreenshot({
+      cardId: job.cardId,
+      // How much the page shows: a near-blank page's JPEG is tiny, and its
+      // tile uses the text layout instead (`isLowDetailScreenshot`).
+      screenshotBytes: storedBytes,
+      screenshotHeight: height,
+      screenshotStorageKey: screenshotKey,
+      screenshotUpdatedAt: Date.now(),
+      screenshotWidth: width,
+    })
+    .pipe(Effect.as<ScreenshotOutcome>({ status: "captured" }));
 
-const screenshotTarget = async (
+const screenshotTarget = Effect.fn(function* (
   job: CardJob,
   userId: string,
   loaded: LoadedCard | null
-): Promise<string | null> => {
+) {
   if (!loaded) {
     return null;
   }
@@ -125,70 +118,70 @@ const screenshotTarget = async (
     cardId: job.cardId,
     role: "screenshot",
   });
-  await ensureObjectOwnership(job, userId, key);
+  yield* ensureObjectOwnership(job, userId, key);
   return key;
-};
+});
 
 /**
  * Marks the stage in progress and reads what the capture needs, in one
  * call: the screenshot facts and the card, for its object key.
  */
-const markAndRead = async (job: CardJob) =>
-  await job.deps.backend
-    .cardProcessing(guardOf(job))
-    .startScreenshot({ cardId: job.cardId });
+const markAndRead = (job: CardJob) =>
+  cardWrites(job).startScreenshot({ cardId: job.cardId });
 
-const capture = async (
+type ScreenshotReads = Effect.Success<ReturnType<typeof markAndRead>>;
+
+const capture = Effect.fn(function* (
   job: CardJob,
   attempt: number,
-  { card, loaded }: Awaited<ReturnType<typeof markAndRead>>
-): Promise<ScreenshotOutcome> => {
+  { card, loaded }: ScreenshotReads
+) {
+  const done = (outcome: ScreenshotOutcome) => outcome;
   if (card?.type !== "link" || !card.url) {
-    return { status: "skipped" };
+    return done({ status: "skipped" });
   }
   const linkPreview = card.metadata?.linkPreview;
   if (linkPreview?.status !== "success") {
-    return { status: "skipped" };
+    return done({ status: "skipped" });
   }
   if (linkPreview.screenshotStorageKey && attempt === 1 && !job.refresh) {
-    return { status: "skipped" };
+    return done({ status: "skipped" });
   }
 
   // The saved copy carries the page's own styles, fonts and images; the
   // fetched page would render without them, since the renderer is offline.
   let screenshotKey: string | null = null;
   if (card.archiveKey) {
-    screenshotKey = await screenshotTarget(job, job.origin.vault, loaded);
+    screenshotKey = yield* screenshotTarget(job, job.origin.vault, loaded);
     if (!screenshotKey) {
-      return { status: "skipped" };
+      return done({ status: "skipped" });
     }
-    const outcome = await render(job, {
+    const outcome = yield* render(job, {
       archiveKey: card.archiveKey,
       destinationKey: screenshotKey,
     });
     if (outcome.kind === "ok") {
-      return await save(job, screenshotKey, outcome.data);
+      return yield* save(job, screenshotKey, outcome.data);
     }
-    log.warn("[screenshot] Saved copy declined; capturing the page", {
-      cardId: job.cardId,
-      code: outcome.code,
-    });
+    yield* Effect.logWarning(
+      "[screenshot] Saved copy declined; capturing the page",
+      { cardId: job.cardId, code: outcome.code }
+    );
   }
 
-  let page: Awaited<ReturnType<typeof fetchLinkPageForCard>>;
-  try {
-    page = await fetchLinkPageForCard(job, normalizeUrl(card.url));
-  } catch (error) {
-    const message = errorMessage(error);
-    return throwRetryable({
-      message,
-      type: message.includes(":RENDERER_UNAVAILABLE:")
-        ? "renderer_unavailable"
-        : "http_error",
-    });
-  }
+  const page = yield* fetchLinkPageForCard(job, normalizeUrl(card.url)).pipe(
+    Effect.catch((error) => {
+      const message = errorMessage(error);
+      return retryable({
+        message,
+        type: message.includes(":RENDERER_UNAVAILABLE:")
+          ? "renderer_unavailable"
+          : "http_error",
+      });
+    })
+  );
   if (page.kind !== "ok") {
-    return { reason: page.code.toLowerCase(), status: "failed" };
+    return done({ reason: page.code.toLowerCase(), status: "failed" });
   }
   if (!page.data.fetched) {
     const { reason, status } = page.data;
@@ -197,74 +190,79 @@ const capture = async (
       status &&
       (status >= 500 || status === 429)
     ) {
-      throwRetryable({ message: `HTTP ${status}`, type: "http_error" });
+      return yield* retryable({
+        message: `HTTP ${status}`,
+        type: "http_error",
+      });
     }
     if (reason === "fetch_failed") {
-      throwRetryable({ message: reason, type: "http_error" });
+      return yield* retryable({ message: reason, type: "http_error" });
     }
     if (reason === "http_error") {
-      return { reason: `http_${status ?? "error"}`, status: "failed" };
+      return done({ reason: `http_${status ?? "error"}`, status: "failed" });
     }
-    return {
+    return done({
       reason: reason === "unsupported_type" ? "not_html" : reason,
       status: "failed",
-    };
+    });
   }
 
-  screenshotKey ??= await screenshotTarget(job, job.origin.vault, loaded);
+  screenshotKey ??= yield* screenshotTarget(job, job.origin.vault, loaded);
   if (!screenshotKey) {
-    return { status: "skipped" };
+    return done({ status: "skipped" });
   }
-  const outcome = await render(job, {
+  const outcome = yield* render(job, {
     destinationKey: screenshotKey,
     htmlGzipBase64: page.data.htmlGzipBase64,
   });
   if (outcome.kind === "declined") {
-    return {
+    return done({
       reason: `declined:${outcome.code.toLowerCase()}:${outcome.message}`.slice(
         0,
         200
       ),
       status: "failed",
-    };
-  }
-  return await save(job, screenshotKey, outcome.data);
-};
-
-export const captureScreenshotStep = async (
-  job: CardJob,
-  attempt: number,
-  options: { lastAttempt?: boolean } = {}
-): Promise<ScreenshotOutcome> => {
-  const reads = await markAndRead(job);
-  let outcome: ScreenshotOutcome;
-  try {
-    outcome = await capture(job, attempt, reads);
-  } catch (error) {
-    const retryable = parseScreenshotRetryableError(error);
-    if (!retryable) {
-      if (!(error instanceof Error && error.name === "NonRetryableError")) {
-        await recordStage(job, stageFailed(Date.now(), "screenshot_error"));
-      }
-      throw error;
-    }
-    if (
-      !options.lastAttempt &&
-      attempt <= SCREENSHOT_RETRY_POLICY[retryable.type].maxRetries
-    ) {
-      throw error;
-    }
-    log.warn("[screenshot] Failed", {
-      cardId: job.cardId,
-      type: retryable.type,
     });
-    await recordStage(job, stageFailed(Date.now(), retryable.type));
-    return { reason: retryable.type, status: "failed" };
   }
-  if (outcome.status === "failed") {
-    await recordStage(job, stageFailed(Date.now(), outcome.reason));
-  } else if (outcome.status === "skipped") {
-    await recordStage(job, stageCompleted(Date.now()));
+  return yield* save(job, screenshotKey, outcome.data);
+});
+
+export const captureScreenshotStep = Effect.fn("cardProcessing.screenshot")(
+  function* (
+    job: CardJob,
+    attempt: number,
+    options: { lastAttempt?: boolean } = {}
+  ) {
+    const reads = yield* markAndRead(job);
+    const captured = yield* Effect.result(capture(job, attempt, reads));
+    if (Result.isFailure(captured)) {
+      const error = captured.failure;
+      const retry = parseScreenshotRetryableError(error);
+      if (!retry) {
+        if (!isNonRetryable(error)) {
+          yield* recordStage(job, stageFailed(Date.now(), "screenshot_error"));
+        }
+        return yield* Effect.fail(error);
+      }
+      if (
+        !options.lastAttempt &&
+        attempt <= SCREENSHOT_RETRY_POLICY[retry.type].maxRetries
+      ) {
+        return yield* Effect.fail(error);
+      }
+      yield* Effect.logWarning("[screenshot] Failed", {
+        cardId: job.cardId,
+        type: retry.type,
+      });
+      yield* recordStage(job, stageFailed(Date.now(), retry.type));
+      return { reason: retry.type, status: "failed" } as ScreenshotOutcome;
+    }
+    const outcome = captured.success;
+    if (outcome.status === "failed") {
+      yield* recordStage(job, stageFailed(Date.now(), outcome.reason));
+    } else if (outcome.status === "skipped") {
+      yield* recordStage(job, stageCompleted(Date.now()));
+    }
+    return outcome;
   }
-  return outcome;
-};
+);

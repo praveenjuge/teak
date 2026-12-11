@@ -1,3 +1,4 @@
+import type { Effect } from "effect";
 import { createFetcherHandler } from "../../fetcher/src/handler";
 import { createAiGateReader } from "../ai/aiGate";
 import type { FilesOp } from "../ops";
@@ -10,6 +11,7 @@ import type {
 import type { OpCaller } from "../workflows/deps";
 import { opRunnerOf } from "../workflows/filesOps";
 import type { BackgroundEnv } from "../workflows/runtime";
+import { runInWorkflow, type WorkflowServices } from "../workflows/step";
 import {
   createFakeVault,
   type FakeHandler,
@@ -19,6 +21,10 @@ import {
   TEST_VAULT,
   type VaultBinding,
 } from "./fakeVault";
+
+/** Runs a card-processing step Effect the way a workflow step does. */
+export const runStep = <A, E>(effect: Effect.Effect<A, E, WorkflowServices>) =>
+  runInWorkflow({}, effect);
 
 export const CARD_ID = "k57card0000000000000000000000001";
 export const USER_ID = TEST_VAULT;

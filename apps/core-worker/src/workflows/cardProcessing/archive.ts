@@ -4,15 +4,17 @@ import {
   type PageArchiveSkip,
   pageArchiveSkipReason,
 } from "@teak/shared/pageArchive";
+import { Effect } from "effect";
 import { normalizeUrl } from "../../linkPreview/url";
 import { isSuperseded } from "../errors";
 import type { StepConfig } from "../runtime";
+import { StepFailed } from "../step";
 import {
   type CardJob,
-  guardOf,
+  cardWrites,
   loadCard,
   objectKey,
-  runFilesOp,
+  StorageWriteDenied,
 } from "./context";
 
 const ARCHIVE_ATTEMPTS = 4;
@@ -47,10 +49,7 @@ const markStage = (
     source?: "extension" | "server";
     status: "failed" | "in_progress";
   }
-) =>
-  job.deps.backend
-    .cardProcessing(guardOf(job))
-    .markPageArchiveStage({ cardId: job.cardId, ...args });
+) => cardWrites(job).markPageArchiveStage({ cardId: job.cardId, ...args });
 
 /**
  * The stage failed for good: the step ran out of retries. A step that never
@@ -58,19 +57,21 @@ const markStage = (
  * read the card) leaves it pending, and the run still reports complete, so
  * nothing else would ever close it.
  */
-export const markArchiveFailed = async (job: CardJob): Promise<null> => {
-  const loaded = await loadCard(job);
-  const status = loaded?.card.processingStatus?.archive?.status;
-  if (!loaded || (status !== "pending" && status !== "in_progress")) {
+export const markArchiveFailed = Effect.fn("cardProcessing.markArchiveFailed")(
+  function* (job: CardJob) {
+    const loaded = yield* loadCard(job);
+    const status = loaded?.card.processingStatus?.archive?.status;
+    if (!loaded || (status !== "pending" && status !== "in_progress")) {
+      return null;
+    }
+    yield* markStage(job, {
+      reason: "unreachable",
+      source: loaded.card.pendingPageSnapshotKey ? "extension" : "server",
+      status: "failed",
+    });
     return null;
   }
-  await markStage(job, {
-    reason: "unreachable",
-    source: loaded.card.pendingPageSnapshotKey ? "extension" : "server",
-    status: "failed",
-  });
-  return null;
-};
+);
 
 /**
  * The "archive page" step: a link's saved copy, from the page the extension
@@ -79,18 +80,18 @@ export const markArchiveFailed = async (job: CardJob): Promise<null> => {
  * newer one's. It is registered to the account before it is written, and
  * deleted again when the card moved on before the copy was recorded.
  */
-export const archivePage = async (
+export const archivePage = Effect.fn("cardProcessing.archivePage")(function* (
   job: CardJob,
   attempt: number
-): Promise<ArchiveOutcome> => {
-  const loaded = await loadCard(job);
+) {
+  const loaded = yield* loadCard(job);
   if (!loaded) {
-    return { reason: "card_missing", status: "skipped" };
+    return { reason: "card_missing", status: "skipped" } as ArchiveOutcome;
   }
   const { card } = loaded;
   const skip = pageArchiveSkipReason(card, { refresh: job.refresh });
   if (skip) {
-    return { reason: skip, status: "skipped" };
+    return { reason: skip, status: "skipped" } as ArchiveOutcome;
   }
   const url = card.url as string;
   const snapshotKey = card.pendingPageSnapshotKey;
@@ -102,17 +103,17 @@ export const archivePage = async (
     role: PAGE_ARCHIVE_ROLE,
   });
   // The stage's in-progress mark and the copy's registration, in one call.
-  const registered = await job.deps.backend
-    .cardProcessing(guardOf(job))
-    .startPageArchive({
-      cardId: job.cardId,
-      key: destinationKey,
-      userId: job.origin.vault,
-    });
+  const registered = yield* cardWrites(job).startPageArchive({
+    cardId: job.cardId,
+    key: destinationKey,
+    userId: job.origin.vault,
+  });
   if (!registered) {
-    throw new Error("account_storage_write_denied");
+    return yield* new StorageWriteDenied({
+      message: "account_storage_write_denied",
+    });
   }
-  const outcome = await runFilesOp(job, {
+  const outcome = yield* job.deps.filesOp({
     op: "archive-page",
     params: {
       capturedAt: startedAt,
@@ -126,8 +127,8 @@ export const archivePage = async (
   if (outcome.kind === "declined") {
     const reason: PageArchiveFailureReason =
       outcome.code === "PAYLOAD_TOO_LARGE" ? "too_large" : "archive_error";
-    await markStage(job, { reason, source, status: "failed" });
-    return { reason, status: "failed" };
+    yield* markStage(job, { reason, source, status: "failed" });
+    return { reason, status: "failed" } as ArchiveOutcome;
   }
   const result = outcome.data;
   if (!result.stored) {
@@ -138,18 +139,20 @@ export const archivePage = async (
       attempt < ARCHIVE_ATTEMPTS
     ) {
       // The step tries again in 30 seconds; its last try records the status.
-      throw new Error(`archive_page_http_${httpStatus}`);
+      return yield* new StepFailed({
+        message: `archive_page_http_${httpStatus}`,
+      });
     }
-    await markStage(job, {
+    yield* markStage(job, {
       reason,
       source,
       status: "failed",
       ...(httpStatus === undefined ? {} : { httpStatus }),
     });
-    return { reason, status: "failed" };
+    return { reason, status: "failed" } as ArchiveOutcome;
   }
-  try {
-    await job.deps.backend.cardProcessing(guardOf(job)).recordPageArchive({
+  yield* cardWrites(job)
+    .recordPageArchive({
       archive: {
         bytes: result.bytes,
         capturedAt: startedAt,
@@ -161,16 +164,16 @@ export const archivePage = async (
       cardId: job.cardId,
       durationMs: Date.now() - startedAt,
       ...(snapshotKey ? { snapshotKey } : {}),
-    });
-  } catch (error) {
-    if (isSuperseded(error)) {
-      // A newer run or a deleted card: nothing will ever point at this copy.
-      await runFilesOp(job, {
-        op: "delete-object",
-        params: { key: destinationKey },
-      }).catch(() => undefined);
-    }
-    throw error;
-  }
-  return { kind: result.kind, status: "archived" };
-};
+    })
+    .pipe(
+      Effect.tapError((error) =>
+        isSuperseded(error)
+          ? // A newer run or a deleted card: nothing will ever point at this copy.
+            job.deps
+              .filesOp({ op: "delete-object", params: { key: destinationKey } })
+              .pipe(Effect.ignore)
+          : Effect.void
+      )
+    );
+  return { kind: result.kind, status: "archived" } as ArchiveOutcome;
+});

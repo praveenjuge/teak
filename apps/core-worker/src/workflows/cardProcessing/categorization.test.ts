@@ -11,6 +11,7 @@ import {
   type FakeCard,
   makeCard,
   type OpAnswer,
+  runStep,
   testDeps,
   testEnv,
   testJob,
@@ -85,10 +86,12 @@ const categorize = (
       }
     : {};
   const run = () =>
-    categorizeLink({
-      ...testJob(env, testDeps(env, backend.binding, fakes.ops, network)),
-      ...(options.refresh ? { refresh: true } : {}),
-    });
+    runStep(
+      categorizeLink({
+        ...testJob(env, testDeps(env, backend.binding, fakes.ops, network)),
+        ...(options.refresh ? { refresh: true } : {}),
+      })
+    );
   const saved = () =>
     backend.callsTo("updateCategorization").at(-1)?.args.metadata as
       | LinkCategoryMetadata

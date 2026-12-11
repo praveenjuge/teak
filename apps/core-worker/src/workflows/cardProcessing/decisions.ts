@@ -2,17 +2,18 @@ import {
   CLEF_FLASH_MODEL_ID,
   CLEF_MODEL_ID,
 } from "@teak/shared/files/decisions";
-import { currentAiUsageContext, runWithAiUsage } from "../../ai/aiUsage";
+import { Cause, Duration, Effect } from "effect";
+import { AiUsage, withAiUsage } from "../../ai/aiUsage";
 import { errorMessage } from "../../errors";
 import { InvalidOpInput } from "../../opFailure";
 import type { FilesOp, FilesOpParams } from "../../ops";
-import { log } from "../../services/logging";
+import { call, causeOf } from "../step";
 import {
   observeAiGeneration,
   type WorkflowTelemetry,
   withWorkflowTelemetry,
 } from "../telemetry";
-import { type CardJob, runFilesOp } from "./context";
+import type { CardJob } from "./context";
 
 export const CARD_PROCESSING_DECISION_TIMEOUT_MS = 3000;
 
@@ -27,18 +28,11 @@ const DECISION_MODELS: Record<DecisionOp, string> = {
   "decide-visual-styles": CLEF_FLASH_MODEL_ID,
 };
 
-const withTimeout = <T>(promise: Promise<T>, timeoutMs: number): Promise<T> => {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(
-      () => reject(new Error("decision_timed_out")),
-      timeoutMs
-    );
-  });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
-};
-
-export const runDecision = async <T, Op extends DecisionOp = DecisionOp>(
+/**
+ * Asks Clef for `op`'s answer within `timeoutMs`. Null keeps the rules'
+ * answer: no owner, AI paused for them, a decline, a timeout or any failure.
+ */
+export const runDecision = <T, Op extends DecisionOp = DecisionOp>(
   job: CardJob,
   {
     op,
@@ -55,56 +49,57 @@ export const runDecision = async <T, Op extends DecisionOp = DecisionOp>(
     timeoutMs?: number;
     userId: string | undefined;
   }
-): Promise<T | null> => {
+): Effect.Effect<T | null> => {
   if (!userId) {
-    return null;
+    return Effect.succeed(null);
   }
-  try {
-    if ((await job.deps.aiGate(userId)) !== "allowed") {
+  const decide = (batch: WorkflowTelemetry) =>
+    observeAiGeneration(
+      batch,
+      {
+        functionId: `teak.ai.decision.${op}`,
+        model: DECISION_MODELS[op],
+        traceId: job.cardId,
+      },
+      Effect.gen(function* () {
+        const outcome = yield* job.deps
+          .filesOp({ op, params })
+          .pipe(Effect.timeout(Duration.millis(timeoutMs)));
+        if (outcome.kind === "declined") {
+          return null;
+        }
+        const result = read(outcome.data);
+        if (!result) {
+          return yield* Effect.fail(
+            new InvalidOpInput("invalid_decision_reply")
+          );
+        }
+        return result;
+      })
+    );
+  return Effect.gen(function* () {
+    if ((yield* call(() => job.deps.aiGate(userId))) !== "allowed") {
       return null;
     }
-    const decide = (batch: WorkflowTelemetry) =>
-      observeAiGeneration(
-        batch,
-        {
-          functionId: `teak.ai.decision.${op}`,
-          model: DECISION_MODELS[op],
-          traceId: job.cardId,
-        },
-        async () => {
-          const outcome = await withTimeout(
-            runFilesOp(job, { op, params }),
-            timeoutMs
-          );
-          if (outcome.kind === "declined") {
-            return null;
-          }
-          const result = read(outcome.data);
-          if (!result) {
-            throw new InvalidOpInput("invalid_decision_reply");
-          }
-          return result;
-        }
-      );
+    const usage = yield* AiUsage;
     const metered = (batch: WorkflowTelemetry) =>
-      currentAiUsageContext()
+      usage
         ? decide(batch)
-        : runWithAiUsage(
-            {
-              cardId: job.cardId,
-              userId,
-            },
-            () => decide(batch)
-          );
-    return telemetry
-      ? await metered(telemetry)
-      : await withWorkflowTelemetry(job.env, metered);
-  } catch (error) {
-    log.warn("[cardProcessing/decisions] keeping the rules' answer", {
-      cardId: job.cardId,
-      message: errorMessage(error),
-      op,
-    });
-    return null;
-  }
+        : decide(batch).pipe(withAiUsage({ cardId: job.cardId, userId }));
+    return yield* telemetry
+      ? metered(telemetry)
+      : withWorkflowTelemetry(job.env, metered);
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning(
+        "[cardProcessing/decisions] keeping the rules' answer",
+        {
+          cardId: job.cardId,
+          message: errorMessage(causeOf(Cause.squash(cause))),
+          op,
+        }
+      ).pipe(Effect.as(null))
+    ),
+    Effect.withSpan(`decision ${op}`)
+  );
 };

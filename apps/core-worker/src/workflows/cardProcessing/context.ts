@@ -6,19 +6,19 @@ import {
   filesUserKeyRoot,
 } from "@teak/shared/files/storage";
 import type { Doc, Id } from "@teak/shared/model";
+import { Data, Effect } from "effect";
 import { type AiGateReader, createAiGateReader } from "../../ai/aiGate";
 import { createDohResolver } from "../../dns";
 import {
   createContainerPinnedFetch,
   createContainerStreamingFetch,
 } from "../../media/pinnedHop";
-import type { FilesOp, FilesOpResult } from "../../ops";
-import type { FilesOpOutcome, WorkflowOriginParams } from "../../protocol";
+import type { WorkflowOriginParams } from "../../protocol";
 import { type Backend, createBackend } from "../backend";
 import { supersededReason } from "../errors";
-import { type FilesOpCall, type FilesOpRunner, filesOp } from "../filesOps";
+import { type FilesOpRunner, filesOp } from "../filesOps";
 import type { BackgroundEnv } from "../runtime";
-import { runInWorkflow } from "../step";
+import { effectful, type StepCallFailed } from "../step";
 import { EPISODE_DOWNLOAD_TIMEOUT_MS } from "./podcastAudio";
 import { PODCAST_LOOKUP_MAX_BYTES } from "./podcastFeed/resolveEnclosure";
 import type { HeldWrite, LoadedCard } from "./vault/rpc";
@@ -69,16 +69,6 @@ export interface CardJob {
 
 export type CardDoc = Doc<"cards">;
 
-/**
- * Runs the job's op from a Promise step body: resolves with its outcome or
- * rejects with the op's own error (a FilesOpError, or what its report threw).
- */
-export const runFilesOp = <Op extends FilesOp>(
-  job: Pick<CardJob, "deps" | "env">,
-  spec: FilesOpCall<Op>
-): Promise<FilesOpOutcome<FilesOpResult<Op>>> =>
-  runInWorkflow(job.env, job.deps.filesOp(spec));
-
 export type {
   HeldWrite,
   LoadedCard,
@@ -88,10 +78,16 @@ export const guardOf = (job: CardJob) => ({
   guard: { cardId: job.cardId, rev: job.rev },
 });
 
-export const loadCard = (job: CardJob): Promise<LoadedCard | null> =>
-  job.deps.backend
-    .cardProcessing()
-    .getCardForProcessing({ cardId: job.cardId });
+/** The run's vault calls as Effects; every write checks the run's revision. */
+export const cardWrites = (job: CardJob) =>
+  effectful(job.deps.backend.cardProcessing(guardOf(job)));
+
+/** The run's vault reads as Effects (no revision check). */
+export const cardReads = (job: CardJob) =>
+  effectful(job.deps.backend.cardProcessing());
+
+export const loadCard = (job: CardJob) =>
+  cardReads(job).getCardForProcessing({ cardId: job.cardId });
 
 /** Step results stay small; a bigger write is made at once instead. */
 export const HELD_WRITE_MAX_BYTES = 12 * 1024;
@@ -103,33 +99,26 @@ export const fitsHeld = (write: HeldWrite) =>
 /**
  * The card, with `stages` marked in progress in the same call and
  * transaction, after the writes an earlier step held; null when the card is
- * gone. A newer run's revision still throws, as any guarded write does.
+ * gone. A newer run's revision still fails, as any guarded write does.
  */
-export const loadAndMark = async (
+export const loadAndMark = (
   job: CardJob,
   stages: CardRunStage[],
   held: readonly HeldWrite[] = []
-): Promise<LoadedCard | null> => {
-  try {
-    return await job.deps.backend
-      .cardProcessing(guardOf(job))
-      .loadAndMark({ cardId: job.cardId, held, stages });
-  } catch (error) {
-    if (supersededReason(error) === "card_missing") {
-      return null;
-    }
-    throw error;
-  }
-};
+): Effect.Effect<LoadedCard | null, StepCallFailed> =>
+  cardWrites(job)
+    .loadAndMark({ cardId: job.cardId, held, stages })
+    .pipe(
+      Effect.catchIf(
+        (error) => supersededReason(error) === "card_missing",
+        () => Effect.succeed(null)
+      )
+    );
 
-export const markInProgress = async (
-  job: CardJob,
-  stages: CardRunStage[]
-): Promise<void> => {
-  await job.deps.backend
-    .cardProcessing(guardOf(job))
-    .markStagesInProgress({ cardId: job.cardId, stages });
-};
+export const markInProgress = (job: CardJob, stages: CardRunStage[]) =>
+  cardWrites(job)
+    .markStagesInProgress({ cardId: job.cardId, stages })
+    .pipe(Effect.asVoid);
 
 export const objectKey = (
   job: CardJob,
@@ -145,31 +134,34 @@ export const objectKey = (
 export const isKeyInUserNamespace = (keyPrefix: string, key: string) =>
   key.startsWith(filesUserKeyRoot(keyPrefix));
 
-export const ensureObjectOwnership = async (
+/** The account refused new objects: it is being deleted. */
+export class StorageWriteDenied extends Data.TaggedError("StorageWriteDenied")<{
+  readonly message: "account_storage_write_denied";
+}> {}
+
+export const ensureObjectOwnership = (
   job: CardJob,
   userId: string,
   key: string
-): Promise<void> => {
-  await ensureObjectsOwnership(job, userId, [key]);
-};
+) => ensureObjectsOwnership(job, userId, [key]);
 
 /**
  * Registers the keys a step is about to upload, all in one call, before
  * any upload: an account being deleted refuses them, and deletion finds
  * every object registered here.
  */
-export const ensureObjectsOwnership = async (
+export const ensureObjectsOwnership = Effect.fn(function* (
   job: CardJob,
   userId: string,
   keys: readonly string[]
-): Promise<void> => {
+) {
   if (keys.length === 0) {
     return;
   }
-  const registered = await job.deps.backend
-    .cardProcessing(guardOf(job))
-    .registerObjects({ keys, userId });
+  const registered = yield* cardWrites(job).registerObjects({ keys, userId });
   if (!registered) {
-    throw new Error("account_storage_write_denied");
+    return yield* new StorageWriteDenied({
+      message: "account_storage_write_denied",
+    });
   }
-};
+});

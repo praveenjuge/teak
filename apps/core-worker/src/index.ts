@@ -51,6 +51,8 @@ import {
   verifyMultipartPartUrl,
 } from "./protocol";
 import { handleQueueBatch, queueRole } from "./queues";
+import type { Bindings } from "./services";
+import type { TeakConfig } from "./services/config";
 import { readSecret, readText, settings } from "./services/config";
 import { handleSignedUpload } from "./storage/upload";
 import { reportServerErrorResponse } from "./telemetry";
@@ -722,9 +724,11 @@ export default {
   queue: (batch, env, ctx) =>
     runEntryPoint(
       { ctx, env },
-      (queueRole(batch.queue) === "api-sweeps"
-        ? handleSweepBatch(batch)
-        : handleQueueBatch(batch, gatedEnv(env), ctx)
+      Effect.suspend(
+        (): Effect.Effect<void, never, Bindings | TeakConfig> =>
+          queueRole(batch.queue) === "api-sweeps"
+            ? handleSweepBatch(batch)
+            : handleQueueBatch(batch, gatedEnv(env), ctx)
       ).pipe(
         Effect.annotateLogs({ queue: batch.queue }),
         Effect.withSpan("queue")

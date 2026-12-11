@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { CARD_ERROR_MESSAGES } from "@teak/shared/constants";
 import { importStagedPartKey } from "@teak/shared/import/indexItems";
 import { strToU8, zipSync } from "fflate";
+import { runStep } from "../../test/cardProcessingKit";
 import { createFakeQueue } from "../../test/fakeQueue";
 import { createTestRun, type WrapVault } from "../../test/fakeRun";
 import type { FakeHandler } from "../../test/fakeVault";
@@ -271,7 +272,9 @@ describe("runImport", () => {
       loseResponseOnce("recordImportPage")
     );
 
-    expect(await runImport(test.run, { backend: test.backend })).toEqual({
+    expect(
+      await runStep(runImport(test.run, { backend: test.backend }))
+    ).toEqual({
       status: "completed",
     });
 
@@ -303,7 +306,9 @@ describe("runImport", () => {
     );
     stageParts(test, [Array.from({ length: 7 }, (_, index) => note(index))]);
 
-    expect(await runImport(test.run, { backend: test.backend })).toEqual({
+    expect(
+      await runStep(runImport(test.run, { backend: test.backend }))
+    ).toEqual({
       status: "completed",
     });
 
@@ -326,7 +331,9 @@ describe("runImport", () => {
       [note(8)],
     ]);
 
-    expect(await runImport(test.run, { backend: test.backend })).toEqual({
+    expect(
+      await runStep(runImport(test.run, { backend: test.backend }))
+    ).toEqual({
       status: "canceled",
     });
 
@@ -350,7 +357,9 @@ describe("runImport", () => {
     const test = setup(backend);
     stageParts(test, [[note(0), note(1)]]);
 
-    expect(await runImport(test.run, { backend: test.backend })).toEqual({
+    expect(
+      await runStep(runImport(test.run, { backend: test.backend }))
+    ).toEqual({
       status: "failed",
     });
 

@@ -15,6 +15,7 @@ import {
   type FakeCard,
   makeCard,
   type OpAnswer,
+  runStep,
   testDeps,
   testEnv,
   testJob,
@@ -123,10 +124,10 @@ const setup = (
   return {
     backend,
     fakes,
-    fetch: () => fetchLinkMetadata(job),
+    fetch: () => runStep(fetchLinkMetadata(job)),
     network,
     objects: memory.objects,
-    retryImage: () => retryLinkPreviewImage(job),
+    retryImage: () => runStep(retryLinkPreviewImage(job)),
     saved,
   };
 };
@@ -463,7 +464,9 @@ describe("link page cache on refresh", () => {
         ...testJob(env, deps),
         ...(refresh ? { refresh: true } : {}),
       };
-      expect(await fetchLinkMetadata(job)).toEqual({ status: "success" });
+      expect(await runStep(fetchLinkMetadata(job))).toEqual({
+        status: "success",
+      });
       const saved = backend.callsTo("updateCardMetadata").at(-1)?.args as {
         linkPreview: { title?: string };
       };

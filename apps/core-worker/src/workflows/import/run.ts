@@ -18,34 +18,35 @@ import { assertImportCardCount } from "@teak/shared/import/validate";
 import { isMarkdownFileName } from "@teak/shared/markdown";
 import type { Id } from "@teak/shared/model";
 import { urlKey } from "@teak/shared/utils/urlKey";
+import { Effect, Result } from "effect";
+import { failureOf } from "../../boundary/entry";
 import { errorMessage } from "../../errors";
 import { InvalidOpInput } from "../../opFailure";
-import type {
-  FilesImportIndexResult,
-  FilesImportMarkdownResult,
-  ImportParams,
-} from "../../protocol";
+import type { FilesOp } from "../../ops";
+import type { ImportParams } from "../../protocol";
 import { queueObjectDeletions } from "../../queues/objectDeletions";
-import { log } from "../../services/logging";
 import { reportBackgroundError } from "../../telemetry";
 import { isBackendUnavailable } from "../backend";
-import {
-  type OpDeps,
-  resolveOpDeps,
-  settleBackendErrors,
-  withinBudget,
-} from "../deps";
-import { isRetryableFilesError } from "../filesOps";
+import { backendCall, type OpDeps, resolveOpDeps, withinBudget } from "../deps";
+import { type FilesOpCall, isRetryableFilesError } from "../filesOps";
 import {
   BACKEND_STEP,
   exponentialStep,
   runReported,
   type StepContext,
   stepAttempts,
-  stepPages,
-  stopRun,
   type WorkflowRun,
 } from "../runtime";
+import {
+  call,
+  causeOf,
+  effectful,
+  effectSteps,
+  type StepCallFailed,
+  StepFailed,
+  StepNonRetryable,
+  type WorkflowServices,
+} from "../step";
 import { importIndexFailureClass } from "./source";
 import type { getWorkflowJob } from "./vault/jobs";
 
@@ -135,64 +136,72 @@ const withoutStatus = <T extends { status: string }>({
 export const runImport = (
   run: WorkflowRun<ImportParams>,
   deps: OpDeps = {}
-): Promise<{ status: ImportOutcome }> => {
+): Effect.Effect<{ status: ImportOutcome }, unknown, WorkflowServices> => {
   const { backend, ops } = resolveOpDeps(run, deps);
   const { env, step } = run;
+  const steps = effectSteps(step);
   const jobId = run.params.jobId as Id<"importJobs">;
+  const imports = effectful(backend.imports());
   const bucket = () => env.BUCKET;
+  const filesOp = <Op extends FilesOp>(spec: FilesOpCall<Op>) =>
+    call(() => ops(spec));
+  // A failure the run chose: its message is what the step records.
+  const failWith = (message: string) =>
+    Effect.fail(new StepFailed({ message }));
 
-  const loadJob = () => backend.imports().getImportJob({ jobId });
+  const loadJob = () => imports.getImportJob({ jobId });
 
   // A Files op that says a retry can clear it (an R2 hiccup) retries the
   // step; on its last attempt it fails the page or batch, as any other error.
   let lastAttempt = false;
   const importStep =
-    <T>(run: () => Promise<T>) =>
-    (ctx: StepContext): Promise<T> => {
-      lastAttempt = ctx.attempt >= stepAttempts(IMPORT_STEP);
-      return run();
-    };
-  const shouldRetry = (error: unknown) =>
-    isBackendUnavailable(error) ||
-    (isRetryableFilesError(error) && !lastAttempt);
-
-  const ensureOwned = async (userId: string, key: string) => {
-    if (
-      !(await backend.imports().registerObject({
-        key,
-        userId,
-      }))
-    ) {
-      throw new Error("account_storage_write_denied");
-    }
+    <T, E>(body: () => Effect.Effect<T, E, WorkflowServices>) =>
+    (ctx: StepContext) =>
+      Effect.suspend(() => {
+        lastAttempt = ctx.attempt >= stepAttempts(IMPORT_STEP);
+        return body();
+      });
+  const shouldRetry = (failure: unknown) => {
+    const error = causeOf(failure);
+    return (
+      isBackendUnavailable(error) ||
+      (isRetryableFilesError(error) && !lastAttempt)
+    );
   };
 
-  const bindSourceVersion = async (job: WorkflowJob): Promise<string> => {
+  const ensureOwned = Effect.fn(function* (userId: string, key: string) {
+    if (!(yield* imports.registerObject({ key, userId }))) {
+      return yield* failWith("account_storage_write_denied");
+    }
+  });
+
+  const bindSourceVersion = Effect.fn(function* (job: WorkflowJob) {
     if (job.sourceEtag) {
       return job.sourceEtag;
     }
-    const head = await ops({
+    const head = yield* filesOp({
       op: "head-object",
       params: { key: job.sourceKey },
     });
     if (head.kind !== "ok" || !head.data.exists || !head.data.etag) {
-      throw new Error("missing_source");
+      return yield* failWith("missing_source");
     }
     if (head.data.size !== job.fileSize) {
-      throw new Error("source_changed");
+      return yield* failWith("source_changed");
     }
-    return await backend.imports().bindImportSource({
+    const bound: string = yield* imports.bindImportSource({
       jobId,
       sourceEtag: head.data.etag,
     });
-  };
+    return bound;
+  });
 
-  const readIndexPage = async (
+  const readIndexPage = Effect.fn(function* (
     job: WorkflowJob,
     cursor: number,
     sourceEtag: string
-  ): Promise<FilesImportIndexResult> => {
-    const outcome = await ops({
+  ) {
+    const outcome = yield* filesOp({
       declineCodes: ["INVALID_INPUT"],
       op: "index-import-source",
       params: {
@@ -207,44 +216,46 @@ export const runImport = (
       return outcome.data;
     }
     if (outcome.code === "INVALID_INPUT") {
-      throw new Error(importIndexFailureClass(outcome.message));
+      return yield* failWith(importIndexFailureClass(outcome.message));
     }
-    throw new Error("import_source_unavailable");
-  };
+    return yield* failWith("import_source_unavailable");
+  });
 
-  const readMarkdown = async (
+  const readMarkdown = Effect.fn(function* (
     job: WorkflowJob,
     sourceEtag: string,
     path: string
-  ): Promise<FilesImportMarkdownResult> => {
-    const outcome = await ops({
+  ) {
+    const outcome = yield* filesOp({
       op: "read-import-markdown",
       params: { path, sourceEtag, sourceKey: job.sourceKey },
     });
     if (outcome.kind !== "ok") {
-      throw new Error("markdown_source_unavailable");
+      return yield* failWith("markdown_source_unavailable");
     }
     return outcome.data;
-  };
+  });
 
   /**
    * Reads one source page as import items. `seen` holds the URLs of the
    * page's items that were importable before any Markdown was read: a later
    * item with one of them is a duplicate.
    */
-  const readPage = async (
+  const readPage = Effect.fn(function* (
     job: WorkflowJob,
     sourceEtag: string,
     cursor: number,
     { markdown = true } = {}
-  ) => {
-    const page = await readIndexPage(job, cursor, sourceEtag);
-    assertImportCardCount(page.total, job.mode as ImportMode);
+  ) {
+    const page = yield* readIndexPage(job, cursor, sourceEtag);
+    yield* call(() =>
+      assertImportCardCount(page.total, job.mode as ImportMode)
+    );
     if (page.sourceEtag !== sourceEtag) {
-      throw new Error("source_changed");
+      return yield* failWith("source_changed");
     }
     if (page.nextCursor !== null && page.nextCursor <= cursor) {
-      throw new InvalidOpInput("invalid_import_cursor");
+      return yield* Effect.fail(new InvalidOpInput("invalid_import_cursor"));
     }
     const seen = new Set<string>();
     const items: ImportIndexItem[] = page.items.map((raw) => {
@@ -268,83 +279,91 @@ export const runImport = (
       }
       return normalizeIndexItem(raw.card, raw.sourceIndex, entries, seen);
     });
-    for (
-      let offset = 0;
-      markdown && offset < items.length;
-      offset += MARKDOWN_READS_AT_ONCE
-    ) {
-      await Promise.all(
-        items
-          .slice(offset, offset + MARKDOWN_READS_AT_ONCE)
-          .map(async (item) => {
-            if (
-              item.status === "pending" &&
-              item.type === "document" &&
-              item.filePath &&
-              item.fileName &&
-              isMarkdownFileName(item.fileName)
-            ) {
-              const read = await readMarkdown(job, sourceEtag, item.filePath);
-              Object.assign(item, read);
-              if ("type" in read && read.type === "text") {
-                item.filePath = undefined;
-                item.fileName = undefined;
-                item.fileSize = undefined;
-                item.mimeType = undefined;
-              }
-            }
-          })
+    if (markdown) {
+      yield* Effect.forEach(
+        items,
+        (item) =>
+          item.status === "pending" &&
+          item.type === "document" &&
+          item.filePath &&
+          item.fileName &&
+          isMarkdownFileName(item.fileName)
+            ? readMarkdown(job, sourceEtag, item.filePath).pipe(
+                Effect.tap((read) =>
+                  Effect.sync(() => {
+                    Object.assign(item, read);
+                    if ("type" in read && read.type === "text") {
+                      item.filePath = undefined;
+                      item.fileName = undefined;
+                      item.fileSize = undefined;
+                      item.mimeType = undefined;
+                    }
+                  })
+                )
+              )
+            : Effect.void,
+        { concurrency: MARKDOWN_READS_AT_ONCE, discard: true }
       );
     }
     return { items, nextCursor: page.nextCursor, seen };
-  };
+  });
 
-  const indexing = async <T>(
-    read: () => Promise<Outcome<T>>
-  ): Promise<Outcome<T>> => {
-    try {
-      return await read();
-    } catch (error) {
-      if (shouldRetry(error)) {
-        throw error;
-      }
-      await reportBackgroundError(env, undefined, error, {
-        stage: "index",
-        task: "import",
-      });
-      return { failureClass: failureClassOf(error, "parse_failed"), ok: false };
-    }
-  };
+  const seenHashes = (urls: Iterable<string>) =>
+    call(() => Promise.all([...urls].map(seenHash)));
+
+  const indexing = <T, E>(
+    read: Effect.Effect<Outcome<T>, E, WorkflowServices>
+  ): Effect.Effect<Outcome<T>, E | StepCallFailed, WorkflowServices> =>
+    read.pipe(
+      Effect.catchIf(
+        (error) => !shouldRetry(error),
+        (error) =>
+          call(() =>
+            reportBackgroundError(env, undefined, causeOf(error), {
+              stage: "index",
+              task: "import",
+            })
+          ).pipe(
+            Effect.as<Outcome<T>>({
+              failureClass: failureClassOf(causeOf(error), "parse_failed"),
+              ok: false,
+            })
+          )
+      )
+    );
 
   /**
    * Indexes source page `page` into staged R2 parts. The backend records the
    * page's counts and its failed items, and the number of parts, before the
    * parts are written; a retry after that writes the same parts again.
    */
-  const indexStagedPage = async (
+  const indexStagedPage = Effect.fn(function* (
     page: number,
     cursor: number,
     seenBefore: ReadonlySet<string>
-  ): Promise<Outcome<{ nextCursor?: number; urls: string[] }>> => {
-    const job = await loadJob();
+  ) {
+    const job = yield* loadJob();
     if (!job?.stagedItems) {
-      return { failureClass: "missing_job", ok: false };
+      return { failureClass: "missing_job", ok: false } satisfies Outcome;
     }
     const staged = job.stagedItems;
     let parts: StagedItem[][] = [];
     let firstPart = 0;
-    const indexed = await indexing<{ nextCursor?: number; urls: string[] }>(
-      async () => {
-        const sourceEtag = await bindSourceVersion(job);
-        const current = await loadJob();
+    const indexed = yield* indexing<
+      { nextCursor?: number; urls: string[] },
+      unknown
+    >(
+      Effect.gen(function* () {
+        const sourceEtag = yield* bindSourceVersion(job);
+        const current = yield* loadJob();
         if (!current || current.cancelRequested) {
-          return { ok: true, urls: [] };
+          return { ok: true as const, urls: [] };
         }
         if (staged.pages !== page && staged.pages !== page - 1) {
-          throw new Error("staged_page_out_of_order");
+          return yield* failWith("staged_page_out_of_order");
         }
-        const read = await readPage(job, sourceEtag, cursor);
-        const urls = await Promise.all([...read.seen].map(seenHash));
+        const read = yield* readPage(job, sourceEtag, cursor);
+        const urls = yield* seenHashes(read.seen);
         const pending: StagedItem[] = [];
         const failed: ImportIndexItem[] = [];
         let skipped = 0;
@@ -352,7 +371,7 @@ export const runImport = (
           if (
             item.status === "pending" &&
             item.url &&
-            seenBefore.has(await linkSeenHash(item.url))
+            seenBefore.has(yield* call(() => linkSeenHash(item.url as string)))
           ) {
             Object.assign(item, {
               failureCode: "SOURCE_DUPLICATE",
@@ -378,7 +397,7 @@ export const runImport = (
           INSERT_BATCH_BYTES,
           IMPORT_INDEX_BATCH
         )) {
-          await backend.imports().recordImportFailures({
+          yield* imports.recordImportFailures({
             items: chunk.map((item) => ({
               ...withoutStatus(item),
               failureCode: item.failureCode ?? "INVALID_ITEM",
@@ -387,7 +406,7 @@ export const runImport = (
             jobId,
           });
         }
-        await backend.imports().recordImportPage({
+        yield* imports.recordImportPage({
           cursor,
           failed: failed.length,
           jobId,
@@ -398,67 +417,71 @@ export const runImport = (
           skipped,
         });
         return read.nextCursor === null
-          ? { ok: true, urls }
-          : { nextCursor: read.nextCursor, ok: true, urls };
-      }
+          ? { ok: true as const, urls }
+          : { nextCursor: read.nextCursor, ok: true as const, urls };
+      })
     );
     // Outside `indexing`, so a failed write is retried rather than failing
     // the import.
     for (const [index, items] of (indexed.ok ? parts : []).entries()) {
-      await bucket().put(
-        importStagedPartKey(job.userKeyPrefix, jobId, firstPart + index),
-        JSON.stringify({ items }),
-        { httpMetadata: { contentType: "application/json" } }
+      yield* call(() =>
+        bucket().put(
+          importStagedPartKey(job.userKeyPrefix, jobId, firstPart + index),
+          JSON.stringify({ items }),
+          { httpMetadata: { contentType: "application/json" } }
+        )
       );
     }
     return indexed;
-  };
+  });
 
   /**
    * A new run of a job that was indexing: rebuilds the URLs of the pages
    * before the last recorded one, and finds where that page starts, so it
    * can be staged again in case its parts were never written.
    */
-  const resumeStagedIndex = (
-    pages: number
-  ): Promise<Outcome<{ cursor: number; urls: string[] }>> =>
-    indexing<{ cursor: number; urls: string[] }>(async () => {
-      const job = await loadJob();
-      if (!job) {
-        return { failureClass: "missing_job", ok: false };
-      }
-      const sourceEtag = await bindSourceVersion(job);
-      const urls: string[] = [];
-      let cursor = 0;
-      for (let page = 1; page < pages; page += 1) {
-        const read = await readPage(job, sourceEtag, cursor, {
-          markdown: false,
-        });
-        if (read.nextCursor === null) {
-          throw new InvalidOpInput("invalid_import_cursor");
+  const resumeStagedIndex = (pages: number) =>
+    indexing<{ cursor: number; urls: string[] }, unknown>(
+      Effect.gen(function* () {
+        const job = yield* loadJob();
+        if (!job) {
+          return { failureClass: "missing_job", ok: false as const };
         }
-        urls.push(...(await Promise.all([...read.seen].map(seenHash))));
-        cursor = read.nextCursor;
-      }
-      return { cursor, ok: true, urls };
-    });
+        const sourceEtag = yield* bindSourceVersion(job);
+        const urls: string[] = [];
+        let cursor = 0;
+        for (let page = 1; page < pages; page += 1) {
+          const read = yield* readPage(job, sourceEtag, cursor, {
+            markdown: false,
+          });
+          if (read.nextCursor === null) {
+            return yield* Effect.fail(
+              new InvalidOpInput("invalid_import_cursor")
+            );
+          }
+          urls.push(...(yield* seenHashes(read.seen)));
+          cursor = read.nextCursor;
+        }
+        return { cursor, ok: true as const, urls };
+      })
+    );
 
-  const extractFiles = async (
+  const extractFiles = (
     job: WorkflowJob,
     entries: ExtractEntry[]
-  ): Promise<Outcome> => {
+  ): Effect.Effect<Outcome, unknown, WorkflowServices> => {
     if (job.mode !== "archive") {
-      return { failureClass: "missing_archive", ok: false };
+      return Effect.succeed({ failureClass: "missing_archive", ok: false });
     }
     const needed = new Map(
       entries.map((entry) => [entry.destinationKey, entry] as const)
     );
-    try {
-      const sourceEtag = await bindSourceVersion(job);
+    return Effect.gen(function* () {
+      const sourceEtag = yield* bindSourceVersion(job);
       for (const entry of needed.values()) {
-        await ensureOwned(job.userId, entry.destinationKey);
+        yield* ensureOwned(job.userId, entry.destinationKey);
       }
-      const outcome = await ops({
+      const outcome = yield* filesOp({
         op: "extract-import-files",
         params: {
           archiveKey: job.sourceKey,
@@ -467,25 +490,26 @@ export const runImport = (
         },
       });
       if (outcome.kind !== "ok") {
-        throw new Error("file_extract_rejected");
+        return yield* failWith("file_extract_rejected");
       }
       for (const extracted of outcome.data) {
         if (!needed.delete(extracted.destinationKey)) {
-          throw new Error("unexpected_extracted_file");
+          return yield* failWith("unexpected_extracted_file");
         }
       }
       return needed.size
-        ? { failureClass: "missing_file_entry", ok: false }
-        : { ok: true };
-    } catch (error) {
-      if (shouldRetry(error)) {
-        throw error;
-      }
-      return {
-        failureClass: failureClassOf(error, "file_extract_failed"),
-        ok: false,
-      };
-    }
+        ? { failureClass: "missing_file_entry", ok: false as const }
+        : { ok: true as const };
+    }).pipe(
+      Effect.catchIf(
+        (error) => !shouldRetry(error),
+        (error) =>
+          Effect.succeed<Outcome>({
+            failureClass: failureClassOf(causeOf(error), "file_extract_failed"),
+            ok: false,
+          })
+      )
+    );
   };
 
   /**
@@ -494,16 +518,16 @@ export const runImport = (
    * batch it refuses is tried again one file at a time: one bad entry fails
    * only its own card, not the others beside it.
    */
-  const extractStagedFiles = async (
+  const extractStagedFiles = Effect.fn(function* (
     job: WorkflowJob,
     entries: ExtractEntry[]
-  ): Promise<Map<string, string>> => {
+  ) {
     if (entries.length === 0) {
-      return new Map();
+      return new Map<string, string>();
     }
-    const whole = await extractFiles(job, entries);
+    const whole = yield* extractFiles(job, entries);
     if (whole.ok) {
-      return new Map();
+      return new Map<string, string>();
     }
     const [only] = entries;
     if (entries.length === 1 && only) {
@@ -511,22 +535,19 @@ export const runImport = (
     }
     const failed = new Map<string, string>();
     for (const entry of entries) {
-      const one = await extractFiles(job, [entry]);
+      const one = yield* extractFiles(job, [entry]);
       if (!one.ok) {
         failed.set(entry.destinationKey, one.failureClass);
       }
     }
     return failed;
-  };
+  });
 
   // The stored reason is for people; the failure class goes to the logs.
-  const logExtractFailure = (failureClass: string, count: number) => {
-    log.warn("[workflows/import] file extraction failed", {
-      count,
-      failureClass,
-      jobId,
-    });
-  };
+  const logExtractFailure = (failureClass: string, count: number) =>
+    Effect.logWarning("[workflows/import] file extraction failed").pipe(
+      Effect.annotateLogs({ count, failureClass, jobId })
+    );
 
   const batchOutcome = (result: {
     failureClass?: string;
@@ -559,35 +580,39 @@ export const runImport = (
       item.fileName ?? "file"
     );
 
-  const stagedPartReader = (job: WorkflowJob) => {
+  type PartReader = (
+    part: number
+  ) => Effect.Effect<StagedItem[], StepCallFailed | StepFailed>;
+
+  const stagedPartReader = (job: WorkflowJob): PartReader => {
     let cached: { items: StagedItem[]; part: number } | undefined;
-    return async (part: number): Promise<StagedItem[]> => {
+    return Effect.fn(function* (part: number) {
       if (cached?.part !== part) {
-        const object = await bucket().get(
-          importStagedPartKey(job.userKeyPrefix, jobId, part)
+        const object = yield* call(() =>
+          bucket().get(importStagedPartKey(job.userKeyPrefix, jobId, part))
         );
         if (!object) {
-          throw new Error("staged_part_missing");
+          return yield* failWith("staged_part_missing");
         }
-        cached = {
-          items: ((await object.json()) as { items: StagedItem[] }).items,
-          part,
-        };
+        const { items } = yield* call(
+          () => object.json() as Promise<{ items: StagedItem[] }>
+        );
+        cached = { items, part };
       }
       return cached.items;
-    };
+    });
   };
 
-  const nextStagedBatch = async (
+  const nextStagedBatch = Effect.fn(function* (
     staged: StagedState,
-    readPart: (part: number) => Promise<StagedItem[]>
-  ) => {
+    readPart: PartReader
+  ) {
     for (
       let { part, offset } = staged;
       part <= staged.parts;
       part += 1, offset = 0
     ) {
-      const items = await readPart(part);
+      const items = yield* readPart(part);
       if (offset < items.length) {
         return {
           items: items.slice(offset, offset + IMPORT_CARD_BATCH),
@@ -597,23 +622,23 @@ export const runImport = (
       }
     }
     return null;
-  };
+  });
 
-  const importStagedBatches = async (): Promise<BatchOutcome> => {
+  const importStagedBatches = Effect.fn(function* () {
     const startedAt = Date.now();
-    let readPart: ((part: number) => Promise<StagedItem[]>) | undefined;
+    let readPart: PartReader | undefined;
     while (true) {
-      const job = await loadJob();
+      const job = yield* loadJob();
       if (!job?.stagedItems || job.cancelRequested) {
-        return { kind: "canceled" };
+        return { kind: "canceled" } satisfies BatchOutcome;
       }
       readPart ??= stagedPartReader(job);
-      const batch = await nextStagedBatch(job.stagedItems, readPart);
+      const batch = yield* nextStagedBatch(job.stagedItems, readPart);
       if (!batch) {
-        return { kind: "done" };
+        return { kind: "done" } satisfies BatchOutcome;
       }
       const fileItems = batch.items.filter((item) => item.filePath);
-      const failedFiles = await extractStagedFiles(
+      const failedFiles = yield* extractStagedFiles(
         job,
         fileItems.map((item) => ({
           contentType: importStoredContentType(item),
@@ -621,6 +646,7 @@ export const runImport = (
           path: item.filePath as string,
         }))
       );
+      const extractFailures: string[] = [];
       const items = batch.items.map((item) => {
         if (!item.filePath) {
           return item;
@@ -633,15 +659,20 @@ export const runImport = (
         if (failureClass === undefined) {
           return withFile;
         }
-        logExtractFailure(failureClass, 1);
+        extractFailures.push(failureClass);
         return {
           ...withFile,
           failureCode: "FILE_EXTRACT_FAILED",
           failureReason: FILE_EXTRACT_FAILED_REASON,
         };
       });
+      yield* Effect.forEach(
+        extractFailures,
+        (failureClass) => logExtractFailure(failureClass, 1),
+        { discard: true }
+      );
       const ended = batchOutcome(
-        await backend.imports().createImportBatch({
+        yield* imports.createImportBatch({
           from: {
             offset: job.stagedItems.offset,
             part: job.stagedItems.part,
@@ -656,44 +687,39 @@ export const runImport = (
         return ended;
       }
       if (!withinBudget(startedAt)) {
-        return { kind: "more" };
+        return { kind: "more" } satisfies BatchOutcome;
       }
     }
-  };
+  });
 
-  const unclaimedStagedFiles = async (job: WorkflowJob): Promise<string[]> => {
-    if (!job.stagedItems) {
-      return [];
-    }
-    try {
-      const batch = await nextStagedBatch(
-        job.stagedItems,
-        stagedPartReader(job)
-      );
-      return (batch?.items ?? []).flatMap((item) =>
-        item.filePath ? [stagedFileKey(job, item)] : []
-      );
-    } catch {
-      // A finalize retried after its parts were deleted.
-      return [];
-    }
-  };
+  const unclaimedStagedFiles = (job: WorkflowJob) =>
+    job.stagedItems
+      ? nextStagedBatch(job.stagedItems, stagedPartReader(job)).pipe(
+          Effect.map((batch) =>
+            (batch?.items ?? []).flatMap((item) =>
+              item.filePath ? [stagedFileKey(job, item)] : []
+            )
+          ),
+          // A finalize retried after its parts were deleted.
+          Effect.orElseSucceed((): string[] => [])
+        )
+      : Effect.succeed<string[]>([]);
 
-  const finalizeObjects = async (): Promise<{ reportKey?: string }> => {
-    const job = await loadJob();
+  const finalizeObjects = Effect.fn(function* () {
+    const job = yield* loadJob();
     if (!job) {
-      return {};
+      return {} as { reportKey?: string };
     }
     const keys = [
       job.sourceKey,
-      ...(await unclaimedStagedFiles(job)),
+      ...(yield* unclaimedStagedFiles(job)),
       ...(job.stagedItems
         ? importStagedPartKeys(job.userKeyPrefix, jobId, job.stagedItems)
         : []),
     ];
-    await queueObjectDeletions(env, keys, ops);
+    yield* call(() => queueObjectDeletions(env, keys, ops));
     if (job.failedCount === 0) {
-      return {};
+      return {} as { reportKey?: string };
     }
     const lines = [
       "Teak import report",
@@ -713,7 +739,7 @@ export const runImport = (
           fileName?: string;
           sourceIndex: number;
         }>;
-      } = await backend.imports().getFailureReportRows({
+      } = yield* imports.getFailureReportRows({
         cursor: reportCursor,
         jobId,
         limit: REPORT_PAGE_SIZE,
@@ -726,35 +752,41 @@ export const runImport = (
       reportCursor = page.isDone ? null : page.continueCursor;
     } while (reportCursor);
     const reportKey = importReportKey(job.userKeyPrefix, jobId);
-    await ensureOwned(job.userId, reportKey);
-    await bucket().put(reportKey, lines.join("\n"), {
-      httpMetadata: { contentType: "text/plain; charset=utf-8" },
-    });
-    return { reportKey };
-  };
+    yield* ensureOwned(job.userId, reportKey);
+    yield* call(() =>
+      bucket().put(reportKey, lines.join("\n"), {
+        httpMetadata: { contentType: "text/plain; charset=utf-8" },
+      })
+    );
+    return { reportKey } as { reportKey?: string };
+  });
 
   let settled = false;
-  const finalize = async (
+  const finalize = Effect.fn(function* (
     status: ImportOutcome,
     failureClass?: string
-  ): Promise<{ status: ImportOutcome }> => {
-    let reportKey: string | undefined;
-    let finalFailureClass = failureClass;
-    try {
-      ({ reportKey } = await step.do(
-        "finalize import objects",
-        FINALIZE_STEP,
-        finalizeObjects
-      ));
-    } catch (error) {
-      log.error("[workflows/import] finalization failed", {
-        error: errorMessage(error),
-        jobId,
-      });
-      finalFailureClass = failureClass ?? "import_finalization_failed";
+  ) {
+    const finalized = yield* Effect.result(
+      steps.run("finalize import objects", FINALIZE_STEP, () =>
+        finalizeObjects()
+      )
+    );
+    if (Result.isFailure(finalized)) {
+      yield* Effect.logError("[workflows/import] finalization failed").pipe(
+        Effect.annotateLogs({
+          error: errorMessage(causeOf(finalized.failure)),
+          jobId,
+        })
+      );
     }
-    await step.do("finish job", BACKEND_STEP, () =>
-      settleBackendErrors(async () => {
+    const reportKey = Result.isSuccess(finalized)
+      ? finalized.success.reportKey
+      : undefined;
+    const finalFailureClass = Result.isFailure(finalized)
+      ? (failureClass ?? "import_finalization_failed")
+      : failureClass;
+    yield* steps.run("finish job", BACKEND_STEP, () =>
+      backendCall(async () => {
         await backend.imports().finishImportJob({
           jobId,
           status,
@@ -766,29 +798,27 @@ export const runImport = (
     );
     settled = true;
     return { status };
-  };
+  });
 
   const setPhase = (status: "importing" | "parsing", phase: string) =>
-    step.do(`set ${status} phase`, BACKEND_STEP, () =>
-      settleBackendErrors(() =>
+    steps.run(`set ${status} phase`, BACKEND_STEP, () =>
+      backendCall(() =>
         backend.imports().setImportPhase({ jobId, phase, status })
       )
     );
 
-  const indexSource = async (
-    staged: StagedState
-  ): Promise<{ status: ImportOutcome } | null> => {
+  const indexSource = Effect.fn(function* (staged: StagedState) {
     let page = staged.pages;
     let cursor = staged.cursor ?? 0;
     const seen = new Set<string>();
     if (page > 0) {
-      const resumed = await step.do(
+      const resumed = yield* steps.run(
         "resume staged index",
         IMPORT_STEP,
         importStep(() => resumeStagedIndex(page))
       );
       if (!resumed.ok) {
-        return finalize("failed", resumed.failureClass);
+        return yield* finalize("failed", resumed.failureClass);
       }
       for (const url of resumed.urls) {
         seen.add(url);
@@ -796,16 +826,15 @@ export const runImport = (
       cursor = resumed.cursor;
       page -= 1;
     }
-    for await (const indexed of stepPages(
-      step,
-      "index page",
-      IMPORT_STEP,
-      (pageNumber, ctx) =>
-        importStep(() => indexStagedPage(pageNumber, cursor, seen))(ctx),
-      { firstPage: page + 1 }
-    )) {
+    // One durable step per source page, `index page N`: names are history.
+    for (let pageNumber = page + 1; ; pageNumber += 1) {
+      const indexed = yield* steps.run(
+        `index page ${pageNumber}`,
+        IMPORT_STEP,
+        importStep(() => indexStagedPage(pageNumber, cursor, seen))
+      );
       if (!indexed.ok) {
-        return finalize("failed", indexed.failureClass);
+        return yield* finalize("failed", indexed.failureClass);
       }
       for (const url of indexed.urls) {
         seen.add(url);
@@ -815,13 +844,14 @@ export const runImport = (
       }
       cursor = indexed.nextCursor;
     }
-    return null;
-  };
+  });
 
-  const body = async (): Promise<{ status: ImportOutcome }> => {
-    const job = await step.do("load job", BACKEND_STEP, loadJob);
+  const body = Effect.fn("import")(function* () {
+    const job = yield* steps.run("load job", BACKEND_STEP, () => loadJob());
     if (!job) {
-      return stopRun("import_job_missing");
+      return yield* Effect.fail(
+        new StepNonRetryable({ message: "import_job_missing" })
+      );
     }
     if (TERMINAL_STATUSES.has(job.status)) {
       settled = true;
@@ -830,61 +860,64 @@ export const runImport = (
     // Every job stages its items in R2 now; one from before that can't run.
     const staged = job.stagedItems;
     if (!staged) {
-      return finalize("failed", "import_job_unstaged");
+      return yield* finalize("failed", "import_job_unstaged");
     }
     if (job.status !== "importing") {
-      if ((await setPhase("parsing", "Parsing import file")).canceled) {
-        return finalize("canceled");
+      if ((yield* setPhase("parsing", "Parsing import file")).canceled) {
+        return yield* finalize("canceled");
       }
-      const failed = await indexSource(staged);
+      const failed = yield* indexSource(staged);
       if (failed) {
         return failed;
       }
-      if ((await setPhase("importing", "Importing cards")).canceled) {
-        return finalize("canceled");
+      if ((yield* setPhase("importing", "Importing cards")).canceled) {
+        return yield* finalize("canceled");
       }
     }
     for (let round = 1; ; round += 1) {
-      const outcome = await step.do(
+      const outcome: BatchOutcome = yield* steps.run(
         `import cards ${round}`,
         IMPORT_STEP,
-        importStep(importStagedBatches)
+        importStep(() => importStagedBatches())
       );
       switch (outcome.kind) {
         case "canceled":
-          return finalize("canceled");
+          return yield* finalize("canceled");
         case "done":
-          return finalize("completed");
+          return yield* finalize("completed");
         case "failed":
-          return finalize("failed", outcome.failureClass);
+          return yield* finalize("failed", outcome.failureClass);
         case "sleep":
-          await step.sleep(`card rate limit ${round}`, outcome.delayMs);
+          yield* call(() =>
+            step.sleep(`card rate limit ${round}`, outcome.delayMs)
+          );
           break;
         default:
           break;
       }
     }
-  };
+  });
 
   return runReported(
     run,
-    async () => {
-      try {
-        return await body();
-      } catch (error) {
-        if (!settled) {
-          await finalize("failed", "import_workflow_failed").catch(
-            (finishError) => {
-              log.error("[workflows/import] could not finish the job", {
-                error: errorMessage(finishError),
-                jobId,
-              });
-            }
-          );
-        }
-        throw error;
-      }
-    },
+    body().pipe(
+      Effect.tapCause(() =>
+        settled
+          ? Effect.void
+          : finalize("failed", "import_workflow_failed").pipe(
+              Effect.catchCause((cause) =>
+                Effect.logError(
+                  "[workflows/import] could not finish the job"
+                ).pipe(
+                  Effect.annotateLogs({
+                    error: errorMessage(failureOf(cause)),
+                    jobId,
+                  })
+                )
+              )
+            )
+      )
+    ),
     backend
   );
 };

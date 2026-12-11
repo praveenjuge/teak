@@ -1,4 +1,3 @@
-import { NonRetryableError } from "cloudflare:workflows";
 import { Data, Effect } from "effect";
 import { type Backend, BackendError } from "./backend";
 import { callFilesOp, type OpCaller } from "./filesOps";
@@ -45,15 +44,3 @@ export const backendCall = <T>(
 export class BackendCallFailed extends Data.TaggedError("BackendCallFailed")<{
   cause: unknown;
 }> {}
-
-/** {@link backendCall} for a step body that isn't an Effect yet. */
-export const settleBackendErrors = <T>(callback: () => Promise<T>) =>
-  Effect.runPromise(
-    backendCall(callback).pipe(
-      Effect.mapError((error) =>
-        error instanceof StepNonRetryable
-          ? new NonRetryableError(error.message)
-          : error.cause
-      )
-    )
-  );

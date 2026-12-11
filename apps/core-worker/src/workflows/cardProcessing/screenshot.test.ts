@@ -7,6 +7,7 @@ import {
   type FakeCard,
   makeCard,
   type OpAnswer,
+  runStep,
   testDeps,
   testEnv,
   testJob,
@@ -57,7 +58,7 @@ const setup = (
       .map((write) => write.status);
   return {
     capture: (attempt = 1, options?: { lastAttempt?: boolean }) =>
-      captureScreenshotStep(job, attempt, options),
+      runStep(captureScreenshotStep(job, attempt, options)),
     card,
     backend,
     fakes,

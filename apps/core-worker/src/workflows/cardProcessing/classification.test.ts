@@ -4,6 +4,7 @@ import {
   createFakeOps,
   type FakeCard,
   makeCard,
+  runStep,
   testDeps,
   testEnv,
   testJob,
@@ -39,7 +40,7 @@ const classify = async (fields: Record<string, unknown> | null) => {
     origin: { vault: TEST_VAULT },
     rev: 0,
   };
-  const result = await classifyCard(job);
+  const result = await runStep(classifyCard(job));
   const recorded = backend.callsTo(RECORD).map((call) => call.args);
   const writes = backend.calls
     .filter((call) => call.kind === "mutation")
@@ -260,7 +261,7 @@ describe("card type review by Clef", () => {
       env,
       testDeps(env, backend.binding, (spec) => callFilesOp(env, spec))
     );
-    const result = await classifyCard(job);
+    const result = await runStep(classifyCard(job));
     if (result.mode !== "completed") {
       throw new Error("expected a completed classification");
     }

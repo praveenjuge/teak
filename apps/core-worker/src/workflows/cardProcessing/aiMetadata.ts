@@ -1,6 +1,7 @@
 import { isVisualStyle, type VisualStyle } from "@teak/shared/constants";
 import { readVisualStylesDecision } from "@teak/shared/files/decisions";
 import { HIDDEN_TAG_KEYS } from "@teak/shared/tags";
+import { Effect } from "effect";
 import { errorMessage } from "../../errors";
 import {
   buildLinkMetadataPrompt,
@@ -12,8 +13,9 @@ import {
   TEXT_METADATA_MODEL_ID,
   validateTextMetadata,
 } from "../../protocol";
+import { causeOf, StepFailed } from "../step";
 import { observeAiGeneration, type WorkflowTelemetry } from "../telemetry";
-import { type CardJob, guardOf, runFilesOp } from "./context";
+import { type CardJob, cardWrites } from "./context";
 import type { UpdateCardAiArgs } from "./vault/rpc";
 
 const RASTER_THUMBNAIL_PENDING_ERROR = /waiting for a raster thumbnail/iu;
@@ -23,10 +25,11 @@ const INVALID_RESPONSE = "failed to validate JSON metadata response";
 
 /** The AI provider was busy; the op said so with `AI_CAPACITY`. */
 export const isAiProviderCapacityError = (error: unknown): boolean =>
-  filesOpErrorCode(error) === "AI_CAPACITY";
+  filesOpErrorCode(causeOf(error)) === "AI_CAPACITY";
 
 /** AI that may still come: it was busy, answered badly or isn't ready. */
-export const isAiMetadataDeferredError = (error: unknown): boolean => {
+export const isAiMetadataDeferredError = (failure: unknown): boolean => {
+  const error = causeOf(failure);
   const code = filesOpErrorCode(error);
   if (code) {
     return code === "AI_CAPACITY" || code === "AI_INVALID_OUTPUT";
@@ -66,48 +69,47 @@ const languageOf = (value: unknown): Pick<GeneratedMetadata, "aiLanguage"> => {
 type CardAiWrite = UpdateCardAiArgs;
 
 /** Saves AI output to the card under the run's revision. */
-export const saveCardAi = (job: CardJob, args: CardAiWrite): Promise<boolean> =>
-  job.deps.backend.cardProcessing(guardOf(job)).updateCardAI(args);
+export const saveCardAi = (job: CardJob, args: CardAiWrite) =>
+  cardWrites(job).updateCardAI(args);
 
-const generateWorkerMetadata = async (
-  job: CardJob,
-  telemetry: WorkflowTelemetry,
-  op: "generate-text-metadata" | "generate-link-metadata",
-  prompt: string
-): Promise<GeneratedMetadata> => {
-  const isLink = op === "generate-link-metadata";
-  const result = await observeAiGeneration(
-    telemetry,
-    {
-      functionId: isLink ? "teak.ai.metadata.link" : "teak.ai.metadata.text",
-      model: TEXT_METADATA_MODEL_ID,
-      traceId: job.cardId,
-    },
-    async () => {
-      const outcome = await runFilesOp(job, {
-        op,
-        params: { prompt },
-      });
-      if (outcome.kind === "declined") {
-        throw new Error(METADATA_UNAVAILABLE);
-      }
-      const facts = readFilesAiGenerationFacts(outcome.data);
-      if (!facts) {
-        throw new Error(INVALID_DIAGNOSTICS);
-      }
-      const metadata = validateTextMetadata(outcome.data);
-      if (!metadata) {
-        throw new Error(INVALID_RESPONSE);
-      }
-      return { output: metadata, usage: facts.usage };
-    }
-  );
-  return {
-    aiSummary: result.output.summary,
-    aiTags: normalizeAiTags(result.output.tags),
-    ...languageOf(result.output.language),
-  };
-};
+const generateWorkerMetadata = Effect.fn("cardProcessing.generateMetadata")(
+  function* (
+    job: CardJob,
+    telemetry: WorkflowTelemetry,
+    op: "generate-text-metadata" | "generate-link-metadata",
+    prompt: string
+  ) {
+    const isLink = op === "generate-link-metadata";
+    const result = yield* observeAiGeneration(
+      telemetry,
+      {
+        functionId: isLink ? "teak.ai.metadata.link" : "teak.ai.metadata.text",
+        model: TEXT_METADATA_MODEL_ID,
+        traceId: job.cardId,
+      },
+      Effect.gen(function* () {
+        const outcome = yield* job.deps.filesOp({ op, params: { prompt } });
+        if (outcome.kind === "declined") {
+          return yield* new StepFailed({ message: METADATA_UNAVAILABLE });
+        }
+        const facts = readFilesAiGenerationFacts(outcome.data);
+        if (!facts) {
+          return yield* new StepFailed({ message: INVALID_DIAGNOSTICS });
+        }
+        const metadata = validateTextMetadata(outcome.data);
+        if (!metadata) {
+          return yield* new StepFailed({ message: INVALID_RESPONSE });
+        }
+        return { output: metadata, usage: facts.usage };
+      })
+    );
+    return {
+      aiSummary: result.output.summary,
+      aiTags: normalizeAiTags(result.output.tags),
+      ...languageOf(result.output.language),
+    } satisfies GeneratedMetadata as GeneratedMetadata;
+  }
+);
 
 export const generateTextMetadata = (
   job: CardJob,
@@ -135,19 +137,21 @@ export const generateLinkMetadata = (
     buildLinkMetadataPrompt(content, url)
   );
 
-export const generateImageMetadataForStoredKey = async (
+export interface ImageMetadata extends GeneratedMetadata {
+  aiOcrText?: string;
+  ocrChecked: boolean;
+  visualStyles?: VisualStyle[];
+}
+
+export const generateImageMetadataForStoredKey = Effect.fn(
+  "cardProcessing.generateImageMetadata"
+)(function* (
   job: CardJob,
   sourceKey: string,
   title?: string,
   options: { telemetry?: WorkflowTelemetry } = {}
-): Promise<
-  GeneratedMetadata & {
-    aiOcrText?: string;
-    ocrChecked: boolean;
-    visualStyles?: VisualStyle[];
-  }
-> => {
-  const outcome = await runFilesOp(job, {
+) {
+  const outcome = yield* job.deps.filesOp({
     op: "generate-image-metadata",
     params: {
       sourceKey,
@@ -156,12 +160,13 @@ export const generateImageMetadataForStoredKey = async (
     },
   });
   if (outcome.kind === "declined") {
-    throw new Error(
-      "Image analysis is waiting for a raster thumbnail (worker unavailable)"
-    );
+    return yield* new StepFailed({
+      message:
+        "Image analysis is waiting for a raster thumbnail (worker unavailable)",
+    });
   }
   const visualStyles = options.telemetry
-    ? await readClefVisualStyles(
+    ? yield* readClefVisualStyles(
         job,
         options.telemetry,
         outcome.data.visualStyles
@@ -173,7 +178,7 @@ export const generateImageMetadataForStoredKey = async (
     typeof outcome.data.text === "string" ? outcome.data.text : undefined;
   const aiOcrText =
     text === undefined ? undefined : normalizeImageOcrText(text);
-  return {
+  const metadata: ImageMetadata = {
     aiSummary: outcome.data.summary,
     aiTags: normalizeAiTags(outcome.data.tags),
     ...languageOf(outcome.data.language),
@@ -181,30 +186,30 @@ export const generateImageMetadataForStoredKey = async (
     ocrChecked: text !== undefined,
     ...(visualStyles ? { visualStyles } : {}),
   };
-};
+  return metadata;
+});
 
-const readClefVisualStyles = async (
+const readClefVisualStyles = (
   job: CardJob,
   telemetry: WorkflowTelemetry,
   value: unknown
-): Promise<VisualStyle[] | undefined> => {
+): Effect.Effect<VisualStyle[] | undefined> => {
   if (value === undefined) {
-    return;
+    return Effect.succeed(undefined);
   }
   const decision = readVisualStylesDecision(value, isVisualStyle);
   if (!decision) {
-    return;
+    return Effect.succeed(undefined);
   }
-  await observeAiGeneration(
+  return observeAiGeneration(
     telemetry,
     {
       functionId: "teak.ai.decision.decide-visual-styles",
       model: decision.model,
       traceId: job.cardId,
     },
-    () => Promise.resolve({ usage: decision.usage })
-  );
-  return decision.styles as VisualStyle[];
+    Effect.succeed({ usage: decision.usage })
+  ).pipe(Effect.as(decision.styles as VisualStyle[]));
 };
 
 // Whisper invents these closing lines for silence, tones and beeps. A

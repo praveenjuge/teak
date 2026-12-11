@@ -1,16 +1,11 @@
 import { stageFailed } from "@teak/shared/processingStatus";
+import { Effect } from "effect";
 import { errorMessage } from "../../errors";
-import { log } from "../../services/logging";
-import { rethrowSuperseded } from "../errors";
-import {
-  BACKEND_STEP,
-  exponentialStep,
-  type StepContext,
-  type Steps,
-  stepAttempts,
-} from "../runtime";
+import { isSuperseded } from "../errors";
+import { BACKEND_STEP, exponentialStep, stepAttempts } from "../runtime";
+import type { EffectSteps } from "../step";
 import { reportedStep, withWorkflowTelemetry } from "../telemetry";
-import { type CardJob, guardOf, loadCard } from "./context";
+import { type CardJob, cardWrites, loadCard } from "./context";
 import { readLinkImageText } from "./linkText";
 import { findPodcastEpisode, transcribeFoundEpisode } from "./podcast";
 import { captureScreenshotStep, SCREENSHOT_STEP } from "./screenshot";
@@ -22,122 +17,128 @@ import { captureScreenshotStep, SCREENSHOT_STEP } from "./screenshot";
 const PODCAST_STEP = exponentialStep(2, 60_000, "15 minutes");
 const LINK_TEXT_STEP = exponentialStep(3, 30_000, "5 minutes");
 
-export interface TailSteps {
-  do: Steps["do"];
-  /** Each step gets one try, so that try is its last. */
-  readonly once?: true;
-}
-
-/** Runs each step's body once, outside Workflows: the backfill queue's runner. */
-export const onceSteps: TailSteps = {
-  do: <T>(
-    _name: string,
-    configOrBody: unknown,
-    body?: (ctx: StepContext) => Promise<T>
-  ): Promise<T> =>
-    (body ?? (configOrBody as (ctx: StepContext) => Promise<T>))({
-      attempt: 1,
-    }),
-  once: true,
-};
+/**
+ * A step's failure that doesn't end the run: logged with `label`, then
+ * `orElse`. A superseded run's failure passes through.
+ */
+export const unlessSuperseded =
+  <B, E2, R2>(
+    label: string,
+    job: CardJob,
+    orElse: Effect.Effect<B, E2, R2>,
+    level: "error" | "warn" = "warn"
+  ) =>
+  <A, E, R>(
+    effect: Effect.Effect<A, E, R>
+  ): Effect.Effect<A | B, E | E2, R | R2> =>
+    effect.pipe(
+      Effect.catch(
+        (error): Effect.Effect<B, E | E2, R2> =>
+          isSuperseded(error)
+            ? Effect.fail(error)
+            : (level === "error" ? Effect.logError : Effect.logWarning)(label, {
+                cardId: job.cardId,
+                error: errorMessage(error),
+              }).pipe(Effect.andThen(orElse))
+      )
+    );
 
 /**
  * "capture screenshot" from the saved copy (so it keeps the page's styles),
  * then "read link image text" from the preview image or that screenshot.
- * Only a superseded run's error escapes.
+ * Only a superseded run's failure escapes.
  */
-export const linkScreenshotSteps = async (
-  job: CardJob,
-  step: TailSteps
-): Promise<void> => {
-  await step
-    .do(
-      "capture screenshot",
-      SCREENSHOT_STEP,
-      reportedStep(
-        job.env,
-        {
-          cardId: job.cardId,
-          maxAttempts: stepAttempts(SCREENSHOT_STEP),
-          name: "card.screenshot",
-          stage: "screenshot",
-        },
-        (ctx) =>
-          captureScreenshotStep(
-            job,
-            ctx.attempt,
-            step.once ? { lastAttempt: true } : {}
-          )
-      )
-    )
-    .catch(async (error: unknown) => {
-      rethrowSuperseded(error);
-      log.error("[cardProcessing] Screenshot failed", {
-        cardId: job.cardId,
-        error: errorMessage(error),
-      });
-      await step.do("mark screenshot failed", BACKEND_STEP, async () => {
-        const loaded = await loadCard(job);
-        const status = loaded?.card.processingStatus?.screenshot?.status;
-        if (!loaded || status === "completed" || status === "failed") {
-          return null;
-        }
-        await job.deps.backend
-          .cardProcessing(guardOf(job))
-          .updateCardProcessing({
+export const linkScreenshotSteps = Effect.fn("cardProcessing.screenshotSteps")(
+  function* (job: CardJob, steps: EffectSteps) {
+    yield* steps
+      .run(
+        "capture screenshot",
+        SCREENSHOT_STEP,
+        reportedStep(
+          job.env,
+          {
             cardId: job.cardId,
-            processingStatus: {
-              screenshot: stageFailed(Date.now(), "screenshot_error"),
-            },
-          });
-        return null;
-      });
-      return null;
-    });
-  await step
-    .do("read link image text", LINK_TEXT_STEP, () => readLinkImageText(job))
-    .catch((error: unknown) => {
-      rethrowSuperseded(error);
-      log.warn("[cardProcessing] Link image text failed", {
-        cardId: job.cardId,
-        error: errorMessage(error),
-      });
-      return null;
-    });
-};
+            maxAttempts: stepAttempts(SCREENSHOT_STEP),
+            name: "card.screenshot",
+            stage: "screenshot",
+          },
+          (ctx) =>
+            captureScreenshotStep(
+              job,
+              ctx.attempt,
+              steps.once ? { lastAttempt: true } : {}
+            )
+        )
+      )
+      .pipe(
+        Effect.asVoid,
+        unlessSuperseded(
+          "[cardProcessing] Screenshot failed",
+          job,
+          steps.run("mark screenshot failed", BACKEND_STEP, () =>
+            Effect.gen(function* () {
+              const loaded = yield* loadCard(job);
+              const status = loaded?.card.processingStatus?.screenshot?.status;
+              if (!loaded || status === "completed" || status === "failed") {
+                return null;
+              }
+              yield* cardWrites(job).updateCardProcessing({
+                cardId: job.cardId,
+                processingStatus: {
+                  screenshot: stageFailed(Date.now(), "screenshot_error"),
+                },
+              });
+              return null;
+            })
+          ),
+          "error"
+        )
+      );
+    yield* steps
+      .run("read link image text", LINK_TEXT_STEP, () => readLinkImageText(job))
+      .pipe(
+        unlessSuperseded(
+          "[cardProcessing] Link image text failed",
+          job,
+          Effect.succeed(null)
+        )
+      );
+  }
+);
 
 /**
  * "find podcast episode", then "transcribe podcast" when it found one. A miss
- * or an error never fails the card; only a superseded run's error escapes.
+ * or a failure never fails the card; only a superseded run's failure escapes.
  */
-export const podcastTranscriptSteps = async (
+export const podcastTranscriptSteps = Effect.fn(
+  "cardProcessing.podcastTranscriptSteps"
+)(function* (
   job: CardJob,
-  step: TailSteps,
+  steps: EffectSteps,
   options: { keepTranscript?: boolean } = {}
-) => {
-  try {
-    const found = await step.do("find podcast episode", PODCAST_STEP, () =>
+) {
+  return yield* Effect.gen(function* () {
+    const found = yield* steps.run("find podcast episode", PODCAST_STEP, () =>
       findPodcastEpisode(job, options)
     );
     const outcome =
       "audioUrl" in found
-        ? await step.do("transcribe podcast", PODCAST_STEP, () =>
+        ? yield* steps.run("transcribe podcast", PODCAST_STEP, () =>
             withWorkflowTelemetry(job.env, (telemetry) =>
               transcribeFoundEpisode(job, telemetry, found, options)
             )
           )
         : found;
-    log.info("[cardProcessing] podcast transcript", {
+    yield* Effect.logInfo("[cardProcessing] podcast transcript", {
       cardId: job.cardId,
       ...outcome,
     });
     return outcome;
-  } catch (error) {
-    rethrowSuperseded(error);
-    log.warn("[cardProcessing] Podcast transcript failed", {
-      cardId: job.cardId,
-      error: errorMessage(error),
-    });
-    return null;
-  }
-};
+  }).pipe(
+    unlessSuperseded(
+      "[cardProcessing] Podcast transcript failed",
+      job,
+      Effect.succeed(null)
+    )
+  );
+});

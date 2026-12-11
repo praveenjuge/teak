@@ -1,12 +1,12 @@
-import { NonRetryableError } from "cloudflare:workflows";
 import { ARTICLE_SUMMARY_MIN_WORDS } from "@teak/shared/article";
 import {
   type CardProcessingParams,
   cardTypeStages,
 } from "@teak/shared/files/cardProcessing";
 import type { Id } from "@teak/shared/model";
+import { Effect, Result } from "effect";
 import { errorMessage } from "../../errors";
-import { isSuperseded, rethrowSuperseded, supersededReason } from "../errors";
+import { isSuperseded, supersededReason } from "../errors";
 import {
   BACKEND_STEP,
   computedBackoff,
@@ -17,6 +17,14 @@ import {
   type WorkflowRun,
   workflowOrigin,
 } from "../runtime";
+import {
+  causeOf,
+  type EffectSteps,
+  effectSteps,
+  isNonRetryable,
+  StepNonRetryable,
+  type WorkflowServices,
+} from "../step";
 import {
   emitCardProcessingCompleted,
   reportedStep,
@@ -31,18 +39,19 @@ import {
   SUMMARIZE_ARTICLE_STEP,
   summarizeArticle,
 } from "./article";
-import { categorizeLink } from "./categorization";
+import { type CategorizationResult, categorizeLink } from "./categorization";
 import { type CompletedClassification, classifyCard } from "./classification";
 import {
   type CardJob,
   type CardProcessingDeps,
+  cardWrites,
   createCardProcessingDeps,
-  guardOf,
   type HeldWrite,
   loadCard,
 } from "./context";
 import {
   fetchLinkMetadata,
+  type LinkMetadataResult,
   parseLinkMetadataRetryableError,
   readLinkFetch,
   retryLinkPreviewImage,
@@ -55,7 +64,11 @@ import {
   generateRenderables,
   type RenderablesResult,
 } from "./renderables";
-import { linkScreenshotSteps, podcastTranscriptSteps } from "./tail";
+import {
+  linkScreenshotSteps,
+  podcastTranscriptSteps,
+  unlessSuperseded,
+} from "./tail";
 
 // Step names are durable history: never rename one, and add new steps after
 // the existing ones.
@@ -114,7 +127,7 @@ export type CardProcessingResult =
 export const runCardProcessing = (
   run: WorkflowRun<CardProcessingParams>,
   overrides: Partial<CardProcessingDeps> = {}
-): Promise<CardProcessingResult> => {
+): Effect.Effect<CardProcessingResult, unknown, WorkflowServices> => {
   const { env, params, step } = run;
   const job: CardJob = {
     cardId: params.cardId as Id<"cards">,
@@ -124,118 +137,111 @@ export const runCardProcessing = (
     ...(params.refresh === true ? { refresh: true } : {}),
     rev: params.rev,
   };
-  const metadataOnly = params.metadataOnly === true;
-  const archiveOnly = params.archiveOnly === true;
-  const articleOnly = !archiveOnly && params.articleOnly === true;
   return runReported(
     run,
-    async () => {
-      const reported = <T>(
-        name: string,
-        stage: string,
-        maxAttempts: number,
-        body: (ctx: { attempt: number }) => Promise<T>
-      ) =>
-        reportedStep(
-          env,
-          { cardId: job.cardId, maxAttempts, name, stage },
-          body
-        );
-
-      try {
-        return await processCard(job, step, reported, {
-          archiveOnly,
-          articleOnly,
-          metadataOnly,
-        });
-      } catch (error) {
-        if (isSuperseded(error)) {
-          return {
-            mode: "skipped",
-            reason:
-              supersededReason(error) === "card_missing"
-                ? "card_missing"
-                : "superseded",
-          };
-        }
-        throw error;
-      }
-    },
+    processCard(job, effectSteps(step), {
+      archiveOnly: params.archiveOnly === true,
+      articleOnly: params.archiveOnly !== true && params.articleOnly === true,
+      metadataOnly: params.metadataOnly === true,
+    }).pipe(
+      Effect.catchIf(isSuperseded, (error) =>
+        Effect.succeed<CardProcessingResult>({
+          mode: "skipped",
+          reason:
+            supersededReason(error) === "card_missing"
+              ? "card_missing"
+              : "superseded",
+        })
+      )
+    ),
     job.deps.backend
   );
 };
 
-type Reported = <T>(
-  name: string,
-  stage: string,
-  maxAttempts: number,
-  body: (ctx: { attempt: number }) => Promise<T>
-) => (ctx: { attempt: number }) => Promise<T>;
+/** A step whose failure, once final, is reported to error tracking. */
+const reported =
+  (job: CardJob) =>
+  <T, E, R>(
+    name: string,
+    stage: string,
+    maxAttempts: number,
+    body: (ctx: { attempt: number }) => Effect.Effect<T, E, R>
+  ) =>
+    reportedStep(
+      job.env,
+      { cardId: job.cardId, maxAttempts, name, stage },
+      body
+    );
 
-const processCard = async (
+const processCard = Effect.fn("cardProcessing.run")(function* (
   job: CardJob,
-  step: WorkflowRun<CardProcessingParams>["step"],
-  reported: Reported,
+  steps: EffectSteps,
   {
     archiveOnly,
     articleOnly,
     metadataOnly,
   }: { archiveOnly: boolean; articleOnly: boolean; metadataOnly: boolean }
-): Promise<CardProcessingResult> => {
-  const initial = await step.do(
-    "load card",
-    BACKEND_STEP,
-    async (): Promise<InitialFacts | null> => {
-      const loaded = await loadCard(job);
-      if (!loaded) {
-        return null;
-      }
-      const { card } = loaded;
-      const classify = card.processingStatus?.classify;
-      return {
-        classification:
-          classify?.status === "completed"
-            ? {
-                confidence: classify.confidence ?? 1,
-                mode: "completed",
-                type: card.type,
-              }
-            : null,
-        creationTime: card._creationTime,
-        ...(card.article?.status === "ready" ? { hasArticle: true } : {}),
-        ...(card.metadata?.linkCategory?.category
-          ? { linkCategory: card.metadata.linkCategory.category }
-          : {}),
-        rev: card.processingRev ?? 0,
-        userId: job.origin.vault,
-      };
-    }
+) {
+  const report = reported(job);
+  const skipped = (
+    reason: "card_missing" | "superseded"
+  ): CardProcessingResult => ({ mode: "skipped", reason });
+  const initial = yield* steps.run("load card", BACKEND_STEP, () =>
+    loadCard(job).pipe(
+      Effect.map((loaded): InitialFacts | null => {
+        if (!loaded) {
+          return null;
+        }
+        const { card } = loaded;
+        const classify = card.processingStatus?.classify;
+        return {
+          classification:
+            classify?.status === "completed"
+              ? {
+                  confidence: classify.confidence ?? 1,
+                  mode: "completed",
+                  type: card.type,
+                }
+              : null,
+          creationTime: card._creationTime,
+          ...(card.article?.status === "ready" ? { hasArticle: true } : {}),
+          ...(card.metadata?.linkCategory?.category
+            ? { linkCategory: card.metadata.linkCategory.category }
+            : {}),
+          rev: card.processingRev ?? 0,
+          userId: job.origin.vault,
+        };
+      })
+    )
   );
   if (!initial) {
-    return { mode: "skipped", reason: "card_missing" };
+    return skipped("card_missing");
   }
   if (initial.rev !== job.rev) {
-    return { mode: "skipped", reason: "superseded" };
+    return skipped("superseded");
   }
 
   if (archiveOnly) {
-    const archive = await archivePageStep(job, step);
+    const archive = yield* archivePageStep(job, steps);
     return {
       archive,
-      article: await articleSteps(job, step),
+      article: yield* articleSteps(job, steps),
       mode: "archive_only",
-    };
+    } satisfies CardProcessingResult;
   }
   if (articleOnly) {
-    return { article: await articleSteps(job, step), mode: "article_only" };
+    return {
+      article: yield* articleSteps(job, steps),
+      mode: "article_only",
+    } satisfies CardProcessingResult;
   }
 
   const classified =
     initial.classification ??
-    (await step.do(
+    (yield* steps.run(
       "classify",
       BACKEND_STEP,
-      reported(
+      report(
         "card.classification",
         "classification",
         stepAttempts(BACKEND_STEP),
@@ -243,23 +249,23 @@ const processCard = async (
       )
     ));
   if (classified.mode === "skipped") {
-    return { mode: "skipped", reason: "card_missing" };
+    return skipped("card_missing");
   }
   const cardType = classified.type;
   const stages = cardTypeStages(cardType);
 
   if (metadataOnly) {
-    const metadata = await runMetadataStep(job, step, reported, cardType);
+    const metadata = yield* runMetadataStep(job, steps, cardType);
     // An episode whose first run had no AI metadata wasn't transcribed.
     if (
       isPodcastLink(cardType, initial.linkCategory) &&
       metadata.mode === "completed"
     ) {
-      await podcastTranscriptSteps(job, step, { keepTranscript: true });
+      yield* podcastTranscriptSteps(job, steps, { keepTranscript: true });
     }
     // The metadata just written summarized the page without its article.
     if (initial.hasArticle && metadata.mode === "completed") {
-      await summarizeArticleStep(job, step);
+      yield* summarizeArticleStep(job, steps);
     }
     return completedResult(classified, cardType, metadata, null);
   }
@@ -269,35 +275,39 @@ const processCard = async (
   let held: HeldWrite[] = [];
   let previewImageDone = false;
   if (cardType === "link") {
-    try {
-      const fetched = await step.do(
+    const fetched = yield* Effect.result(
+      steps.run(
         "fetch link metadata",
         LINK_METADATA_STEP,
-        reported(
+        report(
           "card.link_metadata",
           "link_metadata",
           stepAttempts(LINK_METADATA_STEP),
-          async () => {
-            const reads = await readLinkFetch(job);
-            const card = reads.loaded?.card;
-            if (!card?.url || card.metadataStatus !== "pending") {
-              return { status: "skipped" as const };
-            }
-            return await fetchLinkMetadata(job, reads, { hold: true });
-          }
+          () =>
+            Effect.gen(function* () {
+              const reads = yield* readLinkFetch(job);
+              const card = reads.loaded?.card;
+              if (!card?.url || card.metadataStatus !== "pending") {
+                return { status: "skipped" } as LinkMetadataResult;
+              }
+              return yield* fetchLinkMetadata(job, reads, { hold: true });
+            })
         )
-      );
-      held = fetched.held ?? [];
-      previewImageDone = fetched.previewImageDone === true;
-    } catch (error) {
+      )
+    );
+    if (Result.isSuccess(fetched)) {
+      held = fetched.success.held ?? [];
+      previewImageDone = fetched.success.previewImageDone === true;
+    } else {
       // A page still down, rate-limited or timing out once the retries are
       // spent gets a failed preview, as a 404 does, and the run goes on to
       // categorize and describe the link; a refresh keeps the stored preview.
+      const error = fetched.failure;
       const failure = parseLinkMetadataRetryableError(error);
       if (!failure || isSuperseded(error)) {
-        throw error;
+        return yield* Effect.fail(error);
       }
-      await step.do(
+      yield* steps.run(
         job.refresh
           ? "keep link preview after refresh"
           : "save failed link preview",
@@ -309,10 +319,10 @@ const processCard = async (
 
   let categorization: { category: string; confidence: number } | undefined;
   if (stages.categorize) {
-    const categorized = await step.do(
+    const categorized: CategorizationResult = yield* steps.run(
       "categorize",
       CATEGORIZE_STEP,
-      reported(
+      report(
         "card.categorization",
         "categorization",
         stepAttempts(CATEGORIZE_STEP),
@@ -321,7 +331,7 @@ const processCard = async (
     );
     held = categorized.held ?? [];
     if (categorized.mode === "missing") {
-      return { mode: "skipped", reason: "card_missing" };
+      return skipped("card_missing");
     }
     categorization = {
       category: categorized.category,
@@ -329,96 +339,106 @@ const processCard = async (
     };
   }
 
-  const runRenderables = async (): Promise<RenderablesResult> => {
-    try {
-      return await step.do(
-        "generate renderables",
-        RENDERABLES_STEP,
-        reported(
-          "card.renderables",
-          "renderables",
-          stepAttempts(RENDERABLES_STEP),
-          () => generateRenderables(job, cardType)
-        )
-      );
-    } catch (error) {
-      rethrowSuperseded(error);
-      console.error("[cardProcessing] Renderables exhausted retries", {
-        cardId: job.cardId,
-        error: errorMessage(error),
-      });
-      await step.do("mark renderables failed", BACKEND_STEP, async () => {
-        await job.deps.backend
-          .cardProcessing(guardOf(job))
-          .markCardRenderablesFailed({
-            cardId: job.cardId,
-            error: "thumbnail_generation_failed",
-          });
-        return null;
-      });
-      return { mode: "completed", success: false, thumbnailGenerated: false };
-    }
-  };
+  const runRenderables = steps
+    .run(
+      "generate renderables",
+      RENDERABLES_STEP,
+      report(
+        "card.renderables",
+        "renderables",
+        stepAttempts(RENDERABLES_STEP),
+        () => generateRenderables(job, cardType)
+      )
+    )
+    .pipe(
+      unlessSuperseded(
+        "[cardProcessing] Renderables exhausted retries",
+        job,
+        steps
+          .run("mark renderables failed", BACKEND_STEP, () =>
+            cardWrites(job)
+              .markCardRenderablesFailed({
+                cardId: job.cardId,
+                error: "thumbnail_generation_failed",
+              })
+              .pipe(Effect.as(null))
+          )
+          .pipe(
+            Effect.as<RenderablesResult>({
+              mode: "completed",
+              success: false,
+              thumbnailGenerated: false,
+            })
+          ),
+        "error"
+      )
+    );
 
-  const runMetadata = () =>
-    runMetadataStep(job, step, reported, cardType, held);
+  const runMetadata = runMetadataStep(job, steps, cardType, held);
 
   let metadata: MetadataResult;
   let renderables: RenderablesResult | null = null;
   if (cardType === "image" || cardType === "video") {
-    renderables = stages.renderables ? await runRenderables() : null;
+    renderables = stages.renderables ? yield* runRenderables : null;
     if (cardType === "image") {
-      await step
-        .do("extract palette", NO_RETRY(), async () => {
-          await extractPaletteFromImage(job);
-          return null;
-        })
-        .catch((error: unknown) => {
-          rethrowSuperseded(error);
-          console.error("[cardProcessing] Palette extraction failed", {
-            cardId: job.cardId,
-            error: errorMessage(error),
-          });
-          return null;
-        });
+      yield* steps
+        .run("extract palette", NO_RETRY(), () =>
+          extractPaletteFromImage(job).pipe(Effect.as(null))
+        )
+        .pipe(
+          unlessSuperseded(
+            "[cardProcessing] Palette extraction failed",
+            job,
+            Effect.succeed(null),
+            "error"
+          )
+        );
     }
-    metadata = await runMetadata();
+    metadata = yield* runMetadata;
   } else {
-    // Both settle before either's error ends the run: a run that reported
+    // Both settle before either's failure ends the run: a run that reported
     // while the other step was still writing would leave that stage to the
     // failure handler, or its "mark failed" step to a run already over.
-    const [metadataRun, renderablesRun] = await Promise.allSettled([
-      runMetadata(),
-      stages.renderables ? runRenderables() : null,
-    ]);
+    const [metadataRun, renderablesRun] = yield* Effect.all(
+      [
+        Effect.result(runMetadata),
+        Effect.result(
+          stages.renderables ? runRenderables : Effect.succeed(null)
+        ),
+      ],
+      { concurrency: "unbounded" }
+    );
     // A newer run took over: that ends this one as superseded, whatever else
     // failed beside it.
-    for (const run of [metadataRun, renderablesRun]) {
-      if (run.status === "rejected" && isSuperseded(run.reason)) {
-        throw run.reason;
-      }
+    if (Result.isFailure(metadataRun) && isSuperseded(metadataRun.failure)) {
+      return yield* Effect.fail(metadataRun.failure);
     }
-    if (metadataRun.status === "rejected") {
-      throw metadataRun.reason;
+    if (
+      Result.isFailure(renderablesRun) &&
+      isSuperseded(renderablesRun.failure)
+    ) {
+      return yield* Effect.fail(renderablesRun.failure);
     }
-    if (renderablesRun.status === "rejected") {
-      throw renderablesRun.reason;
+    if (Result.isFailure(metadataRun)) {
+      return yield* Effect.fail(metadataRun.failure);
     }
-    metadata = metadataRun.value;
-    renderables = renderablesRun.value;
+    if (Result.isFailure(renderablesRun)) {
+      return yield* Effect.fail(renderablesRun.failure);
+    }
+    metadata = metadataRun.success;
+    renderables = renderablesRun.success;
   }
 
-  await step
-    .do("emit completion", NO_RETRY("1 minute"), async () => {
-      await emitCardProcessingCompleted(job.env, {
+  yield* steps
+    .run("emit completion", NO_RETRY("1 minute"), () =>
+      emitCardProcessingCompleted(job.env, {
         ...(metadata.aiLanguage ? { aiLanguage: metadata.aiLanguage } : {}),
         cardType,
         durationMs: Math.max(0, Date.now() - initial.creationTime),
         ...(initial.userId ? { userId: initial.userId } : {}),
-      });
-      return null;
-    })
-    .catch(() => null);
+      }).pipe(Effect.as(null))
+    )
+    .pipe(Effect.orElseSucceed(() => null));
 
   // A podcast episode's transcript comes after the card is complete: no
   // stage waits on it, and a miss or an error never fails the card.
@@ -426,7 +446,7 @@ const processCard = async (
     isPodcastLink(cardType, categorization?.category) &&
     metadata.mode === "completed"
   ) {
-    await podcastTranscriptSteps(job, step);
+    yield* podcastTranscriptSteps(job, steps);
   }
 
   // Whether or not AI metadata finished: the page's saved copy (a failure
@@ -434,32 +454,31 @@ const processCard = async (
   // summary written from that. Last, a preview image its host refused: a
   // host that keeps refusing holds up nothing else.
   if (cardType === "link") {
-    await archivePageStep(job, step);
+    yield* archivePageStep(job, steps);
     if (metadata.mode === "completed") {
-      await linkScreenshotSteps(job, step);
+      yield* linkScreenshotSteps(job, steps);
     }
-    await articleSteps(job, step);
+    yield* articleSteps(job, steps);
   }
   if (cardType === "link" && !previewImageDone) {
-    await step
-      .do("store link preview image", PREVIEW_IMAGE_STEP, () =>
+    yield* steps
+      .run("store link preview image", PREVIEW_IMAGE_STEP, () =>
         retryLinkPreviewImage(job)
       )
-      .catch((error: unknown) => {
-        rethrowSuperseded(error);
-        console.warn("[cardProcessing] Link preview image not stored", {
-          cardId: job.cardId,
-          error: errorMessage(error),
-        });
-        return null;
-      });
+      .pipe(
+        unlessSuperseded(
+          "[cardProcessing] Link preview image not stored",
+          job,
+          Effect.succeed(null)
+        )
+      );
   }
 
   return {
     ...completedResult(classified, cardType, metadata, renderables),
     ...(categorization ? { categorization } : {}),
-  };
-};
+  } satisfies CardProcessingResult;
+});
 
 const completedResult = (
   classified: { confidence: number },
@@ -489,139 +508,120 @@ const completedResult = (
 
 /**
  * "archive page", and "mark archive failed" once its retries are spent; only
- * a superseded run's error escapes. Says what happened, for the run's result.
+ * a superseded run's failure escapes. Says what happened, for the run's result.
  */
-const archivePageStep = async (
-  job: CardJob,
-  step: WorkflowRun<CardProcessingParams>["step"]
-): Promise<string> => {
-  try {
-    const outcome = await step.do("archive page", ARCHIVE_STEP, (ctx) =>
-      archivePage(job, ctx.attempt)
+const archivePageStep = (job: CardJob, steps: EffectSteps) =>
+  steps
+    .run("archive page", ARCHIVE_STEP, (ctx) => archivePage(job, ctx.attempt))
+    .pipe(
+      Effect.map((outcome) =>
+        outcome.status === "archived"
+          ? outcome.kind
+          : `${outcome.status}:${outcome.reason}`
+      ),
+      unlessSuperseded(
+        "[cardProcessing] Page archive failed",
+        job,
+        steps
+          .run("mark archive failed", BACKEND_STEP, () =>
+            markArchiveFailed(job)
+          )
+          .pipe(
+            Effect.catch((markError) =>
+              isSuperseded(markError) ? Effect.fail(markError) : Effect.void
+            ),
+            Effect.as("failed:unreachable")
+          )
+      )
     );
-    return outcome.status === "archived"
-      ? outcome.kind
-      : `${outcome.status}:${outcome.reason}`;
-  } catch (error) {
-    rethrowSuperseded(error);
-    console.warn("[cardProcessing] Page archive failed", {
-      cardId: job.cardId,
-      error: errorMessage(error),
-    });
-    await step
-      .do("mark archive failed", BACKEND_STEP, () => markArchiveFailed(job))
-      .catch((markError: unknown) => {
-        rethrowSuperseded(markError);
-        return null;
-      });
-    return "failed:unreachable";
-  }
-};
 
 /**
  * "extract article", then "summarize article" when it made one. A failure
  * fails only the article stage ("mark article failed"); a summary that can't
- * be written leaves the one the card has. Only a superseded run's error
+ * be written leaves the one the card has. Only a superseded run's failure
  * escapes. Says what happened, for the run's result.
  */
-const articleSteps = async (
-  job: CardJob,
-  step: WorkflowRun<CardProcessingParams>["step"]
-): Promise<string> => {
-  let extracted: Awaited<ReturnType<typeof extractArticle>>;
-  try {
-    extracted = await step.do("extract article", EXTRACT_ARTICLE_STEP, () =>
-      extractArticle(job)
+const articleSteps = (job: CardJob, steps: EffectSteps) =>
+  steps
+    .run("extract article", EXTRACT_ARTICLE_STEP, () => extractArticle(job))
+    .pipe(
+      Effect.flatMap((extracted) => {
+        if (extracted.status !== "extracted") {
+          return Effect.succeed(
+            "reason" in extracted
+              ? `${extracted.status}:${extracted.reason}`
+              : extracted.status
+          );
+        }
+        return extracted.wordCount >= ARTICLE_SUMMARY_MIN_WORDS
+          ? summarizeArticleStep(job, steps).pipe(Effect.as("article"))
+          : Effect.succeed("article");
+      }),
+      unlessSuperseded(
+        "[cardProcessing] Article extraction failed",
+        job,
+        steps
+          .run("mark article failed", BACKEND_STEP, () =>
+            markArticleFailed(job)
+          )
+          .pipe(
+            Effect.catch((markError) =>
+              isSuperseded(markError) ? Effect.fail(markError) : Effect.void
+            ),
+            Effect.as("failed:extract_error")
+          )
+      )
     );
-  } catch (error) {
-    rethrowSuperseded(error);
-    console.warn("[cardProcessing] Article extraction failed", {
-      cardId: job.cardId,
-      error: errorMessage(error),
-    });
-    await step
-      .do("mark article failed", BACKEND_STEP, () => markArticleFailed(job))
-      .catch((markError: unknown) => {
-        rethrowSuperseded(markError);
-        return null;
-      });
-    return "failed:extract_error";
-  }
-  if (extracted.status !== "extracted") {
-    return "reason" in extracted
-      ? `${extracted.status}:${extracted.reason}`
-      : extracted.status;
-  }
-  if (extracted.wordCount >= ARTICLE_SUMMARY_MIN_WORDS) {
-    await summarizeArticleStep(job, step);
-  }
-  return "article";
-};
 
-const summarizeArticleStep = async (
-  job: CardJob,
-  step: WorkflowRun<CardProcessingParams>["step"]
-) => {
-  try {
-    const outcome = await step.do(
-      "summarize article",
-      SUMMARIZE_ARTICLE_STEP,
-      () =>
-        withWorkflowTelemetry(job.env, (telemetry) =>
-          summarizeArticle(job, telemetry)
-        )
+const summarizeArticleStep = (job: CardJob, steps: EffectSteps) =>
+  steps
+    .run("summarize article", SUMMARIZE_ARTICLE_STEP, () =>
+      withWorkflowTelemetry(job.env, (telemetry) =>
+        summarizeArticle(job, telemetry)
+      )
+    )
+    .pipe(
+      unlessSuperseded(
+        "[cardProcessing] Article summary failed",
+        job,
+        Effect.succeed(null)
+      )
     );
-    return outcome;
-  } catch (error) {
-    rethrowSuperseded(error);
-    console.warn("[cardProcessing] Article summary failed", {
-      cardId: job.cardId,
-      error: errorMessage(error),
-    });
-    return null;
-  }
-};
 
 /**
- * The podcast transcript, logged; only a superseded run's error escapes. The
- * episode is found, and the owner's hourly slot taken, in a step of its own:
- * its result is kept, so retrying the transcription never takes another slot.
+ * "generate metadata": AI capacity retries for up to 10 tries; anything else
+ * gets `METADATA_ATTEMPTS`, and its last one ends the step.
  */
 const runMetadataStep = (
   job: CardJob,
-  step: WorkflowRun<CardProcessingParams>["step"],
-  reported: Reported,
+  steps: EffectSteps,
   cardType: string,
   held: readonly HeldWrite[] = []
-): Promise<MetadataResult> =>
-  step.do(
+) =>
+  steps.run(
     "generate metadata",
     METADATA_STEP,
-    reported(
+    reported(job)(
       "card.ai_metadata",
       "ai_metadata",
       AI_CAPACITY_RETRIES + 1,
-      async (ctx) => {
-        try {
-          return await withWorkflowTelemetry(job.env, (telemetry) =>
-            generateCardMetadata(job, telemetry, cardType, {
-              capacity: ctx.attempt > AI_CAPACITY_RETRIES ? "defer" : "retry",
-              held,
-              lastAttempt: ctx.attempt >= METADATA_ATTEMPTS,
-              markInProgress: true,
-              restorePendingOnDefer: true,
-            })
-          );
-        } catch (error) {
-          if (
+      (ctx) =>
+        withWorkflowTelemetry(job.env, (telemetry) =>
+          generateCardMetadata(job, telemetry, cardType, {
+            capacity: ctx.attempt > AI_CAPACITY_RETRIES ? "defer" : "retry",
+            held,
+            lastAttempt: ctx.attempt >= METADATA_ATTEMPTS,
+            markInProgress: true,
+            restorePendingOnDefer: true,
+          })
+        ).pipe(
+          Effect.mapError((error) =>
             !isAiProviderCapacityError(error) &&
             ctx.attempt >= METADATA_ATTEMPTS &&
-            !(error instanceof Error && error.name === "NonRetryableError")
-          ) {
-            throw new NonRetryableError(errorMessage(error));
-          }
-          throw error;
-        }
-      }
+            !isNonRetryable(error)
+              ? new StepNonRetryable({ message: errorMessage(causeOf(error)) })
+              : error
+          )
+        )
     )
   );

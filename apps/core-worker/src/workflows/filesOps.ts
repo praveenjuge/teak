@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { aiUsageNow } from "../ai/aiUsage";
 import { gatedEnv } from "../deletionGate";
 import type { FilesOp, FilesOpParams, FilesOpResult } from "../ops";
 import { type FilesOpsEnv, OpReportFailed, opRun } from "../ops";
@@ -55,11 +56,17 @@ export const filesOp = <Op extends FilesOp>(
   FilesOpOutcome<FilesOpResult<Op>>,
   FilesOpError | OpReportFailed
 > =>
-  opOutcome(
-    opRun(gatedEnv(env), spec.op, spec.params, {
-      origin: readText(env, settings.filesBase),
-    }),
-    spec.declineCodes
+  Effect.flatMap(aiUsageNow, (usage) =>
+    opOutcome(
+      opRun(
+        gatedEnv(env),
+        spec.op,
+        // Whose AI calls the op makes travels beside its params.
+        usage ? { ...spec.params, aiUsage: usage } : spec.params,
+        { origin: readText(env, settings.filesBase) }
+      ),
+      spec.declineCodes
+    )
   );
 
 /** {@link filesOp} for a Promise caller, a workflow step's `deps.filesOp`. */

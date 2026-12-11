@@ -7,6 +7,7 @@ import {
   type FakeCard,
   makeCard,
   type OpAnswer,
+  runStep,
   testDeps,
   testEnv,
   testJob,
@@ -130,7 +131,8 @@ const setup = (
       podcastFetch: { episode: site, feed: site },
     })
   );
-  const run = () => transcribePodcastEpisode(job, createWorkflowTelemetry(env));
+  const run = () =>
+    runStep(transcribePodcastEpisode(job, createWorkflowTelemetry(env)));
   const tracked = () =>
     backend.callsTo(TRACK).map((call) => ({
       key: String(call.args.key),

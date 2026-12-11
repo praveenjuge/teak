@@ -1,6 +1,7 @@
 import type { WorkflowStepConfig } from "cloudflare:workers";
 import { NonRetryableError } from "cloudflare:workflows";
-import { Data, Effect } from "effect";
+import { Effect } from "effect";
+import { failureOf } from "../boundary/entry";
 import { errorMessage } from "../errors";
 import type { FilesOpsEnv } from "../ops";
 import type {
@@ -9,7 +10,7 @@ import type {
 } from "../protocol";
 import type { TelemetryEnvVars } from "../telemetry";
 import { type Backend, createBackend, type VaultCallsEnv } from "./backend";
-import { runInWorkflow } from "./step";
+import { call, causeOf, effectSteps, type WorkflowServices } from "./step";
 
 export interface BackgroundEnv
   extends FilesOpsEnv,
@@ -92,83 +93,52 @@ export const computedBackoff = (
 export const stepAttempts = (config: StepConfig): number =>
   (config.retries?.limit ?? 0) + 1;
 
-/**
- * One durable step per page, named `${name} 1`, `${name} 2`, and so on from
- * `firstPage`: the names are workflow history, so they never change. Yields
- * each page's result; the caller stops with `break` or `return`. Runs at
- * most `maxPages` pages.
- */
-export async function* stepPages<T>(
-  step: Steps,
-  name: string,
-  config: StepConfig,
-  body: (page: number, ctx: StepContext) => Promise<T>,
-  { firstPage = 1, maxPages = Number.POSITIVE_INFINITY } = {}
-): AsyncGenerator<T, void, undefined> {
-  for (let page = firstPage; page < firstPage + maxPages; page += 1) {
-    yield await step.do(`${name} ${page}`, config, (ctx) => body(page, ctx));
-  }
-}
-
 export const NO_RETRY = (
   timeout: StepConfig["timeout"] = "10 minutes"
 ): StepConfig => ({ retries: { delay: 0, limit: 0 }, timeout });
 
-/** The run's body failed; the run ends errored with what it threw. */
-class RunFailed extends Data.TaggedError("RunFailed")<{ cause: unknown }> {}
-
-/** Reporting the run's end failed after every try; the run still ends. */
-class CompletionReportFailed extends Data.TaggedError(
-  "CompletionReportFailed"
-)<{ cause: unknown }> {}
-
 /**
- * Runs the workflow's `body` and reports its end through the gateway, in
- * the durable step `report complete` or `report errored` (names that are
+ * The workflow's `body`, reporting its end through the gateway in the
+ * durable step `report complete` or `report errored` (names that are
  * workflow history). A run whose body fails is reported errored and fails
- * as the body threw; a report that can't be made is logged, not thrown.
+ * as the body failed; a report that can't be made is logged, not failed.
  */
-export const runReported = <T>(
+export const runReported = <T, E>(
   run: WorkflowRun<unknown>,
-  body: () => Promise<T>,
+  body: Effect.Effect<T, E, WorkflowServices>,
   backend: Backend = backendFor(run.env, run.params)
-): Promise<T> => {
+): Effect.Effect<T, E, WorkflowServices> => {
+  const steps = effectSteps(run.step);
   const report = (status: WorkflowCompletionStatus, error?: string) =>
-    Effect.tryPromise({
-      try: () =>
-        run.step.do(
-          `report ${status}`,
-          {
-            retries: { backoff: "exponential", delay: "10 seconds", limit: 6 },
-          },
-          async () => {
-            await backend.completeDispatch({
+    steps
+      .run(
+        `report ${status}`,
+        {
+          retries: { backoff: "exponential", delay: "10 seconds", limit: 6 },
+        },
+        () =>
+          call(() =>
+            backend.completeDispatch({
               instanceId: run.instanceId,
               status,
               ...(error ? { error: error.slice(0, 300) } : {}),
-            });
-            return null;
-          }
-        ),
-      catch: (cause) => new CompletionReportFailed({ cause }),
-    }).pipe(
-      Effect.catchTag("CompletionReportFailed", ({ cause }) =>
-        Effect.logError("[workflows] completion report failed").pipe(
-          Effect.annotateLogs({ error: errorMessage(cause) })
-        )
+            })
+          ).pipe(Effect.as(null))
       )
-    );
-  return runInWorkflow(
-    run.env,
-    Effect.tryPromise({
-      try: body,
-      catch: (cause) => new RunFailed({ cause }),
-    }).pipe(
-      Effect.tapError(({ cause }) => report("errored", errorMessage(cause))),
-      Effect.tap(() => report("complete")),
-      Effect.annotateLogs({ instanceId: run.instanceId }),
-      Effect.withSpan("workflow run")
-    )
+      .pipe(
+        Effect.catch((failure) =>
+          Effect.logError("[workflows] completion report failed").pipe(
+            Effect.annotateLogs({ error: errorMessage(causeOf(failure)) })
+          )
+        )
+      );
+  return body.pipe(
+    Effect.tapCause((cause) =>
+      report("errored", errorMessage(failureOf(cause)))
+    ),
+    Effect.tap(() => report("complete")),
+    Effect.annotateLogs({ instanceId: run.instanceId }),
+    Effect.withSpan("workflow run")
   );
 };
 

@@ -1,7 +1,8 @@
 import type { ServerEventCatalog } from "@teak/shared/analytics";
 import type { PostHogBatch } from "@teak/shared/posthog";
+import { Effect } from "effect";
 import { estimateWorkersAiCostUsd } from "../ai/aiPricing";
-import { currentAiUsageContext } from "../ai/aiUsage";
+import { aiUsageNow } from "../ai/aiUsage";
 import { errorMessage } from "../errors";
 import { filesOpErrorCode, isTransientFilesOpCode } from "../protocol";
 import {
@@ -11,6 +12,7 @@ import {
   workerEventProperties,
 } from "../telemetry";
 import { isSuperseded } from "./errors";
+import { causeOf, StepNonRetryable } from "./step";
 
 // PostHog events from workflow steps and queue consumers. One isolate runs
 // many steps at once, so nothing here lives at module level: each step makes
@@ -47,17 +49,20 @@ export const createWorkflowTelemetry = (
   };
 };
 
-export const withWorkflowTelemetry = async <T>(
+/**
+ * `use` with a telemetry batch of its own, flushed when it ends, however it
+ * ends. A flush that fails is dropped: analytics never fail a step.
+ */
+export const withWorkflowTelemetry = <A, E, R>(
   env: TelemetryEnvVars,
-  callback: (telemetry: WorkflowTelemetry) => Promise<T>
-): Promise<T> => {
-  const telemetry = createWorkflowTelemetry(env);
-  try {
-    return await callback(telemetry);
-  } finally {
-    await telemetry.flush();
-  }
-};
+  use: (telemetry: WorkflowTelemetry) => Effect.Effect<A, E, R>
+): Effect.Effect<A, E, R> =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => createWorkflowTelemetry(env)),
+    use,
+    (telemetry) =>
+      Effect.promise(() => telemetry.flush().catch(() => undefined))
+  );
 
 interface AiUsage {
   /** Seconds of audio a speech-to-text model was sent; it bills by the minute. */
@@ -71,51 +76,54 @@ const usageOf = (value: unknown): AiUsage | undefined =>
     ? ((value as { usage?: AiUsage }).usage ?? undefined)
     : undefined;
 
-export const observeAiGeneration = async <T>(
+const failureUsage = (error: unknown): AiUsage | undefined => {
+  const cause = causeOf(error);
+  return cause && typeof cause === "object" && "aiFacts" in cause
+    ? usageOf((cause as { aiFacts?: unknown }).aiFacts)
+    : undefined;
+};
+
+/** `generate`, recorded as one `$ai_generation`: latency, tokens, cost. */
+export const observeAiGeneration = <A, E, R>(
   telemetry: WorkflowTelemetry,
   input: { functionId: string; model: string; traceId?: string },
-  generate: () => Promise<T>
-): Promise<T> => {
-  const startedAt = Date.now();
-  const record = (usage: AiUsage | undefined, error?: unknown) =>
-    telemetry.record(
-      "$ai_generation",
-      {
-        ...(error === undefined
-          ? {}
-          : { $ai_error: error instanceof Error ? error.name : "Error" }),
-        $ai_input_tokens: usage?.inputTokens,
-        $ai_is_error: error !== undefined,
-        $ai_latency: (Date.now() - startedAt) / 1000,
-        $ai_model: input.model,
-        $ai_output_tokens: usage?.outputTokens,
-        $ai_provider: WORKERS_AI_PROVIDER,
-        $ai_span_name: input.functionId,
-        $ai_total_cost_usd: estimateWorkersAiCostUsd({
-          audioSeconds: usage?.audioSeconds,
-          inputTokens: usage?.inputTokens,
-          model: input.model,
-          outputTokens: usage?.outputTokens,
-        }),
-        ...(input.traceId ? { $ai_trace_id: input.traceId } : {}),
-      },
-      // Every AI call runs inside the owner's AI usage context.
-      currentAiUsageContext()?.userId
+  generate: Effect.Effect<A, E, R>
+): Effect.Effect<A, E, R> =>
+  Effect.gen(function* () {
+    const startedAt = Date.now();
+    // Every AI call runs inside the owner's AI usage context.
+    const owner = (yield* aiUsageNow)?.userId;
+    const record = (usage: AiUsage | undefined, error?: unknown) =>
+      telemetry.record(
+        "$ai_generation",
+        {
+          ...(error === undefined
+            ? {}
+            : { $ai_error: error instanceof Error ? error.name : "Error" }),
+          $ai_input_tokens: usage?.inputTokens,
+          $ai_is_error: error !== undefined,
+          $ai_latency: (Date.now() - startedAt) / 1000,
+          $ai_model: input.model,
+          $ai_output_tokens: usage?.outputTokens,
+          $ai_provider: WORKERS_AI_PROVIDER,
+          $ai_span_name: input.functionId,
+          $ai_total_cost_usd: estimateWorkersAiCostUsd({
+            audioSeconds: usage?.audioSeconds,
+            inputTokens: usage?.inputTokens,
+            model: input.model,
+            outputTokens: usage?.outputTokens,
+          }),
+          ...(input.traceId ? { $ai_trace_id: input.traceId } : {}),
+        },
+        owner
+      );
+    return yield* generate.pipe(
+      Effect.tap((result) => Effect.sync(() => record(usageOf(result)))),
+      Effect.tapError((error) =>
+        Effect.sync(() => record(failureUsage(error), causeOf(error)))
+      )
     );
-  try {
-    const result = await generate();
-    record(usageOf(result));
-    return result;
-  } catch (error) {
-    record(
-      error && typeof error === "object" && "aiFacts" in error
-        ? usageOf((error as { aiFacts?: unknown }).aiFacts)
-        : undefined,
-      error
-    );
-    throw error;
-  }
-};
+  });
 
 export const emitCardProcessingCompleted = (
   env: TelemetryEnvVars,
@@ -125,21 +133,22 @@ export const emitCardProcessingCompleted = (
     durationMs: number;
     userId?: string;
   }
-): Promise<void> =>
-  withWorkflowTelemetry(env, (telemetry) => {
-    telemetry.record(
-      "card_processing_completed",
-      {
-        ...(properties.aiLanguage
-          ? { ai_language: properties.aiLanguage }
-          : {}),
-        card_type: properties.cardType,
-        duration_ms: properties.durationMs,
-      },
-      properties.userId
-    );
-    return Promise.resolve();
-  });
+): Effect.Effect<void> =>
+  withWorkflowTelemetry(env, (telemetry) =>
+    Effect.sync(() =>
+      telemetry.record(
+        "card_processing_completed",
+        {
+          ...(properties.aiLanguage
+            ? { ai_language: properties.aiLanguage }
+            : {}),
+          card_type: properties.cardType,
+          duration_ms: properties.durationMs,
+        },
+        properties.userId
+      )
+    )
+  );
 
 /** An op error is judged by its code; anything else by its message. */
 export const isRetryableBackgroundError = (error: unknown): boolean => {
@@ -158,8 +167,12 @@ export const isRetryableBackgroundError = (error: unknown): boolean => {
 const isNonRetryable = (error: unknown): boolean =>
   error instanceof Error && error.name === "NonRetryableError";
 
+/**
+ * A step body that reports its failure once it is final (its last try, or
+ * one that can't be retried), unless another run is expected to fix it.
+ */
 export const reportedStep =
-  <T>(
+  <T, E, R>(
     env: TelemetryEnvVars,
     context: {
       cardId?: string;
@@ -167,21 +180,25 @@ export const reportedStep =
       name: string;
       stage: string;
     },
-    body: (ctx: { attempt: number }) => Promise<T>
+    body: (ctx: { attempt: number }) => Effect.Effect<T, E, R>
   ) =>
-  async (ctx: { attempt: number }): Promise<T> => {
-    try {
-      return await body(ctx);
-    } catch (error) {
-      const final = isNonRetryable(error) || ctx.attempt >= context.maxAttempts;
-      if (final && !isRetryableBackgroundError(error)) {
-        await reportBackgroundError(env, undefined, error, {
-          task: "card-processing",
-          name: context.name,
-          stage: context.stage,
-          ...(context.cardId ? { "card.id": context.cardId } : {}),
-        }).catch(() => undefined);
-      }
-      throw error;
-    }
-  };
+  (ctx: { attempt: number }): Effect.Effect<T, E, R> =>
+    body(ctx).pipe(
+      Effect.tapError((failure) => {
+        const error = causeOf(failure);
+        const final =
+          isNonRetryable(error) ||
+          failure instanceof StepNonRetryable ||
+          ctx.attempt >= context.maxAttempts;
+        return final && !isRetryableBackgroundError(error)
+          ? Effect.promise(() =>
+              reportBackgroundError(env, undefined, error, {
+                task: "card-processing",
+                name: context.name,
+                stage: context.stage,
+                ...(context.cardId ? { "card.id": context.cardId } : {}),
+              }).catch(() => undefined)
+            )
+          : Effect.void;
+      })
+    );

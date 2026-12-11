@@ -7,8 +7,15 @@ import {
   serializeArchivableRaw,
 } from "@teak/shared/storage/rawMetadataJson";
 import { fromWireJson, toWireJson, type Value } from "@teak/shared/wireValue";
+import { Cause, Data, Effect } from "effect";
 import { errorMessage } from "../../errors";
-import { log } from "../../services/logging";
+import {
+  call,
+  causeOf,
+  isNonRetryable,
+  StepCallFailed,
+  type StepNonRetryable,
+} from "../step";
 import { type CardJob, ensureObjectOwnership } from "./context";
 
 export const rawMetadataKey = (
@@ -23,28 +30,44 @@ export const rawMetadataKey = (
   return `${filesCardKeyPrefix(keyPrefix, card.userId)}/${card._id}/raw-${kind}/${digest}.json`;
 };
 
-const readArchivedRaw = async (
+/** A raw payload could not be read back as it was stored. */
+export class RawMetadataUnreadable extends Data.TaggedError(
+  "RawMetadataUnreadable"
+)<{ readonly message: string }> {}
+
+const readArchivedRaw = Effect.fn(function* (
   bucket: R2Bucket,
   key: string,
   digest: string
-): Promise<unknown> => {
-  const object = await bucket.get(key);
+) {
+  const object = yield* call(() => bucket.get(key));
   if (!object) {
-    throw new Error("raw_metadata_read_failed:404");
+    return yield* new RawMetadataUnreadable({
+      message: "raw_metadata_read_failed:404",
+    });
   }
   if (object.size > RAW_METADATA_MAX_BYTES) {
-    await object.body.cancel().catch(() => undefined);
-    throw new Error(`body_too_large: ${object.size}`);
+    yield* Effect.promise(() => object.body.cancel().catch(() => undefined));
+    return yield* new RawMetadataUnreadable({
+      message: `body_too_large: ${object.size}`,
+    });
   }
-  const json = new TextDecoder("utf-8", {
-    fatal: true,
-    ignoreBOM: false,
-  }).decode(await object.arrayBuffer());
-  if ((await sha256Hex(json)) !== digest) {
-    throw new Error("raw_metadata_hash_mismatch");
+  const bytes = yield* call(() => object.arrayBuffer());
+  const json = yield* Effect.try({
+    try: () =>
+      new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes),
+    catch: (cause) => new StepCallFailed({ cause }),
+  });
+  if ((yield* call(() => sha256Hex(json))) !== digest) {
+    return yield* new RawMetadataUnreadable({
+      message: "raw_metadata_hash_mismatch",
+    });
   }
-  return JSON.parse(json);
-};
+  return yield* Effect.try({
+    try: (): unknown => JSON.parse(json),
+    catch: (cause) => new StepCallFailed({ cause }),
+  });
+});
 
 interface ArchivablePart {
   raw?: unknown;
@@ -77,32 +100,36 @@ const storedRawJson = (raw: unknown): string | null => {
  * guarded ownership write) ends the step; any other failure keeps the payload
  * inline, which the backend then archives as before.
  */
-export const archiveRawMetadata = async <T extends ArchivablePart>(
+export const archiveRawMetadata = <T extends ArchivablePart>(
   job: CardJob,
   owner: { keyPrefix: string; userId: string },
   kind: RawMetadataKind,
   part: T
-): Promise<T> => {
+): Effect.Effect<T, StepCallFailed | StepNonRetryable> => {
   const json = storedRawJson(part.raw);
   if (json === null) {
-    return part;
+    return Effect.succeed(part);
   }
-  try {
-    const digest = await sha256Hex(json);
+  return Effect.gen(function* () {
+    const digest = yield* call(() => sha256Hex(json));
     const key = rawMetadataKey(
       owner.keyPrefix,
       { _id: job.cardId, userId: owner.userId },
       kind,
       digest
     );
-    await ensureObjectOwnership(job, owner.userId, key);
+    yield* ensureObjectOwnership(job, owner.userId, key);
     const bucket = job.env.BUCKET;
-    await bucket.put(key, json, {
-      httpMetadata: { contentType: "application/json" },
-    });
-    const restored = await readArchivedRaw(bucket, key, digest);
+    yield* call(() =>
+      bucket.put(key, json, {
+        httpMetadata: { contentType: "application/json" },
+      })
+    );
+    const restored = yield* readArchivedRaw(bucket, key, digest);
     if (JSON.stringify(restored) !== json) {
-      throw new Error("raw_metadata_roundtrip_mismatch");
+      return yield* new RawMetadataUnreadable({
+        message: "raw_metadata_roundtrip_mismatch",
+      });
     }
     const { raw: _archived, ...rest } = part;
     return {
@@ -111,19 +138,25 @@ export const archiveRawMetadata = async <T extends ArchivablePart>(
       rawStorageKey: key,
       ...archivedRawSummary(kind, part.raw),
     } as T;
-  } catch (error) {
-    if (error instanceof Error && error.name === "NonRetryableError") {
-      throw error;
-    }
-    log.warn("[rawMetadata] Archive failed; keeping raw inline", {
-      kind,
-      message: errorMessage(error),
-    });
-    return part;
-  }
+  }).pipe(
+    // Anything but a run that can't go on keeps the payload inline.
+    Effect.catchCause((cause) => {
+      const error = Cause.squash(cause);
+      return isNonRetryable(error)
+        ? Effect.failCause(cause as Cause.Cause<StepCallFailed>)
+        : Effect.logWarning(
+            "[rawMetadata] Archive failed; keeping raw inline",
+            {
+              kind,
+              message: errorMessage(causeOf(error)),
+            }
+          ).pipe(Effect.as(part));
+    })
+  );
 };
 
-export const hydrateArchivedMetadata = async <
+/** The card with each archived raw payload read back from R2. */
+export const hydrateArchivedMetadata = <
   T extends {
     _id: string;
     metadata?: {
@@ -135,29 +168,34 @@ export const hydrateArchivedMetadata = async <
   env: { BUCKET: R2Bucket },
   owner: { keyPrefix: string; userId: string },
   card: T
-): Promise<T> => {
-  if (!card.metadata) {
-    return card;
-  }
-  const metadata = { ...card.metadata };
-  for (const kind of ["linkPreview", "linkCategory"] as const) {
-    const part = metadata[kind];
-    if (part && part.raw === undefined && part.rawStorageKey) {
-      if (!(part.rawSha256 && /^[a-f0-9]{64}$/.test(part.rawSha256))) {
-        throw new Error("raw_metadata_digest_missing");
-      }
-      const key = rawMetadataKey(
-        owner.keyPrefix,
-        { _id: card._id, userId: owner.userId },
-        kind,
-        part.rawSha256
-      );
-      if (part.rawStorageKey !== key) {
-        throw new Error("raw_metadata_card_namespace_mismatch");
-      }
-      const raw = await readArchivedRaw(env.BUCKET, key, part.rawSha256);
-      Object.assign(metadata, { [kind]: { ...part, raw } });
+): Effect.Effect<T, StepCallFailed | RawMetadataUnreadable> =>
+  Effect.gen(function* () {
+    if (!card.metadata) {
+      return card;
     }
-  }
-  return { ...card, metadata };
-};
+    const metadata = { ...card.metadata };
+    for (const kind of ["linkPreview", "linkCategory"] as const) {
+      const part = metadata[kind];
+      if (part && part.raw === undefined && part.rawStorageKey) {
+        if (!(part.rawSha256 && /^[a-f0-9]{64}$/.test(part.rawSha256))) {
+          return yield* new RawMetadataUnreadable({
+            message: "raw_metadata_digest_missing",
+          });
+        }
+        const key = rawMetadataKey(
+          owner.keyPrefix,
+          { _id: card._id, userId: owner.userId },
+          kind,
+          part.rawSha256
+        );
+        if (part.rawStorageKey !== key) {
+          return yield* new RawMetadataUnreadable({
+            message: "raw_metadata_card_namespace_mismatch",
+          });
+        }
+        const raw = yield* readArchivedRaw(env.BUCKET, key, part.rawSha256);
+        Object.assign(metadata, { [kind]: { ...part, raw } });
+      }
+    }
+    return { ...card, metadata };
+  });

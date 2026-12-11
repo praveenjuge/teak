@@ -1,4 +1,5 @@
 import { assertUrlIsSafe, SsrfError } from "@teak/shared/files/ssrf";
+import { Cause, Effect } from "effect";
 import { errorMessage } from "../../errors";
 import {
   buildErrorPreview,
@@ -18,35 +19,41 @@ import {
   guessImageContentType,
   isRemoteAssetPageUrl,
 } from "../../protocol";
-import { log } from "../../services/logging";
 import { isBackendUnavailable } from "../backend";
 import { decodeStepError, encodeStepError } from "../errors";
 import {
+  call,
+  causeOf,
+  isNonRetryable,
+  StepCallFailed,
+  StepFailed,
+} from "../step";
+import {
   type CardJob,
+  cardReads,
+  cardWrites,
   ensureObjectOwnership,
   fitsHeld,
-  guardOf,
   type HeldWrite,
   type LoadedCard,
   loadCard,
   objectKey,
-  runFilesOp,
 } from "./context";
 import { archiveRawMetadata } from "./rawMetadata";
-import { fetchSpotifyTitle } from "./remote/spotify";
+import { spotifyTitle } from "./remote/spotify";
 import {
   type InstagramPostMedia,
   isInstagramPostUrl,
 } from "./social/instagram";
 import { extractInstagramMediaFromHtml } from "./social/instagramHtml";
 import {
-  fetchSocialPostMetadata,
   mapOpenGraphSocialPost,
   type SocialPostMedia,
   type SocialPostMetadata,
+  socialPostMetadata,
   toSocialPostPreviewFields,
 } from "./social/socialPost";
-import { fetchXStatusMetadata, isXStatusUrl } from "./social/x";
+import { isXStatusUrl, xStatusMetadata } from "./social/x";
 
 export const LINK_METADATA_RETRYABLE_PREFIX =
   "workflow:linkMetadata:retryable:";
@@ -58,9 +65,8 @@ interface LinkMetadataRetryableError {
   type: string;
 }
 
-const throwRetryable = (info: LinkMetadataRetryableError): never => {
-  throw encodeStepError(LINK_METADATA_RETRYABLE_PREFIX, info);
-};
+const retryable = (info: LinkMetadataRetryableError) =>
+  Effect.fail(encodeStepError(LINK_METADATA_RETRYABLE_PREFIX, info));
 
 const errorFields = (error: unknown): { message?: string; name?: string } => {
   if (typeof error !== "object" || error === null) {
@@ -76,23 +82,24 @@ const errorFields = (error: unknown): { message?: string; name?: string } => {
 export const parseLinkMetadataRetryableError = (
   error: unknown
 ): LinkMetadataRetryableError | null =>
-  decodeStepError(LINK_METADATA_RETRYABLE_PREFIX, error);
+  decodeStepError(LINK_METADATA_RETRYABLE_PREFIX, causeOf(error));
 
-export const saveFailedLinkPreview = async (
+export const saveFailedLinkPreview = (
   job: CardJob,
   failure: LinkMetadataRetryableError
-): Promise<void> => {
-  await job.deps.backend.cardProcessing(guardOf(job)).updateCardMetadata({
-    cardId: job.cardId,
-    linkPreview: buildErrorPreview(failure.normalizedUrl ?? "", {
-      type: failure.type || "error",
-      message: failure.message,
-      ...(failure.details ? { details: failure.details } : {}),
-    }),
-    ...(job.refresh ? { refresh: true } : {}),
-    status: "failed",
-  });
-};
+) =>
+  cardWrites(job)
+    .updateCardMetadata({
+      cardId: job.cardId,
+      linkPreview: buildErrorPreview(failure.normalizedUrl ?? "", {
+        type: failure.type || "error",
+        message: failure.message,
+        ...(failure.details ? { details: failure.details } : {}),
+      }),
+      ...(job.refresh ? { refresh: true } : {}),
+      status: "failed",
+    })
+    .pipe(Effect.asVoid);
 
 export interface LinkMetadataResult {
   errorType?: string;
@@ -113,7 +120,7 @@ export const gunzipBase64 = async (value: string): Promise<string> => {
 };
 
 export const fetchLinkPageForCard = (job: CardJob, url: string) =>
-  runFilesOp(job, {
+  job.deps.filesOp({
     op: "fetch-link-page",
     params: {
       ...(job.refresh ? { fresh: true } : {}),
@@ -139,7 +146,14 @@ interface StoredRemoteAsset {
   width?: number;
 }
 
-const storeRemoteAsset = async (
+const assetRetry = (detail: string | number) =>
+  new StepFailed({ message: `${REMOTE_ASSET_RETRYABLE_PREFIX}${detail}` });
+
+const isAssetRetry = (error: unknown) =>
+  error instanceof StepFailed &&
+  error.message.startsWith(REMOTE_ASSET_RETRYABLE_PREFIX);
+
+const storeRemoteAsset = (
   job: CardJob,
   loaded: LoadedCard,
   assetUrl: string,
@@ -156,11 +170,11 @@ const storeRemoteAsset = async (
     retryTransient?: boolean;
     role: string;
   }
-): Promise<StoredRemoteAsset | null> => {
+) => {
   const key = objectKey(job, loaded, { cardId: job.cardId, role });
-  try {
-    await ensureObjectOwnership(job, job.origin.vault, key);
-    const outcome = await runFilesOp(job, {
+  return Effect.gen(function* () {
+    yield* ensureObjectOwnership(job, job.origin.vault, key);
+    const outcome = yield* job.deps.filesOp({
       op: "store-remote-asset",
       params: {
         destinationKey: key,
@@ -171,21 +185,24 @@ const storeRemoteAsset = async (
       },
     });
     if (outcome.kind !== "ok") {
-      log.warn("[linkMetadata] Remote asset fetch unavailable");
+      yield* Effect.logWarning("[linkMetadata] Remote asset fetch unavailable");
       if (retryTransient) {
-        throw new Error(`${REMOTE_ASSET_RETRYABLE_PREFIX}unavailable`);
+        return yield* assetRetry("unavailable");
       }
       return null;
     }
     if (!outcome.data.stored) {
       const { reason, status } = outcome.data;
-      log.warn("[linkMetadata] Remote asset skipped", { reason, status });
+      yield* Effect.logWarning("[linkMetadata] Remote asset skipped", {
+        reason,
+        status,
+      });
       if (retryTransient && isTransientAssetMiss(reason, status)) {
-        throw new Error(`${REMOTE_ASSET_RETRYABLE_PREFIX}${status ?? reason}`);
+        return yield* assetRetry(status ?? reason);
       }
       return null;
     }
-    return {
+    const stored: StoredRemoteAsset = {
       contentType: outcome.data.contentType,
       storageKey: key,
       updatedAt: Date.now(),
@@ -193,59 +210,60 @@ const storeRemoteAsset = async (
         ? { height: outcome.data.height, width: outcome.data.width }
         : {}),
     };
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      (error.name === "NonRetryableError" ||
-        error.message.startsWith(REMOTE_ASSET_RETRYABLE_PREFIX))
-    ) {
-      throw error;
-    }
-    log.warn("[linkMetadata] Remote asset fetch error", {
-      message: errorMessage(error),
-    });
-    if (retryTransient) {
-      throw new Error(`${REMOTE_ASSET_RETRYABLE_PREFIX}error`);
-    }
-    return null;
-  }
+    return stored;
+  }).pipe(
+    Effect.catch((error) =>
+      isNonRetryable(error) || isAssetRetry(error)
+        ? Effect.fail(error)
+        : Effect.logWarning("[linkMetadata] Remote asset fetch error", {
+            message: errorMessage(error),
+          }).pipe(
+            Effect.andThen(
+              retryTransient
+                ? Effect.fail(assetRetry("error"))
+                : Effect.succeed(null)
+            )
+          )
+    )
+  );
 };
 
-export const storeLinkPreviewImage = async (
+export const storeLinkPreviewImage = (
   job: CardJob,
   loaded: LoadedCard,
   imageUrl: string,
   pageUrl: string,
   { retryTransient = false }: { retryTransient?: boolean } = {}
-) => {
-  const stored = await storeRemoteAsset(job, loaded, imageUrl, {
+) =>
+  storeRemoteAsset(job, loaded, imageUrl, {
     fallbackContentType: guessImageContentType(imageUrl) ?? undefined,
     kind: "image",
     pageUrl,
     retryTransient,
     role: "link-preview-image",
-  });
-  if (!(stored?.width && stored.height)) {
-    return null;
-  }
-  return {
-    imageHeight: stored.height,
-    imageStorageKey: stored.storageKey,
-    imageUpdatedAt: stored.updatedAt,
-    imageWidth: stored.width,
-  };
-};
+  }).pipe(
+    Effect.map((stored) =>
+      stored?.width && stored.height
+        ? {
+            imageHeight: stored.height,
+            imageStorageKey: stored.storageKey,
+            imageUpdatedAt: stored.updatedAt,
+            imageWidth: stored.width,
+          }
+        : null
+    )
+  );
 
 /**
  * A second try at the preview image the metadata step couldn't store because
  * its host was busy (GitHub's image server answers 429 to a burst of saves).
- * It throws a retryable error while the host keeps refusing, so the step's
- * retries space the attempts out; the preview itself is already saved.
+ * It fails with a retryable error while the host keeps refusing, so the
+ * step's retries space the attempts out; the preview itself is already saved.
  */
-export const retryLinkPreviewImage = async (
-  job: CardJob
-): Promise<{ status: "skipped" | "stored" }> => {
-  const loaded = await loadCard(job);
+export const retryLinkPreviewImage = Effect.fn(
+  "cardProcessing.retryLinkPreviewImage"
+)(function* (job: CardJob) {
+  const loaded = yield* loadCard(job);
   const preview = loaded?.card.metadata?.linkPreview;
   if (
     loaded?.card.type !== "link" ||
@@ -253,10 +271,10 @@ export const retryLinkPreviewImage = async (
     !preview.imageUrl ||
     preview.imageStorageKey
   ) {
-    return { status: "skipped" };
+    return { status: "skipped" as "skipped" | "stored" };
   }
   const pageUrl = preview.finalUrl ?? preview.url ?? loaded.card.url ?? "";
-  const stored = await storeLinkPreviewImage(
+  const stored = yield* storeLinkPreviewImage(
     job,
     loaded,
     preview.imageUrl,
@@ -264,23 +282,23 @@ export const retryLinkPreviewImage = async (
     { retryTransient: true }
   );
   if (!stored) {
-    return { status: "skipped" };
+    return { status: "skipped" as "skipped" | "stored" };
   }
-  await job.deps.backend.cardProcessing(guardOf(job)).updateCardPreviewImage({
+  yield* cardWrites(job).updateCardPreviewImage({
     cardId: job.cardId,
     imageUrl: preview.imageUrl,
     ...stored,
   });
-  return { status: "stored" };
-};
+  return { status: "stored" as "skipped" | "stored" };
+});
 
-const storeLinkPreviewMediaItem = async (
+const storeLinkPreviewMediaItem = Effect.fn(function* (
   job: CardJob,
   loaded: LoadedCard,
   media: PersistableLinkMedia,
   pageUrl: string
-): Promise<LinkPreviewMediaItem | null> => {
-  const storedMedia = await storeRemoteAsset(job, loaded, media.url, {
+) {
+  const storedMedia = yield* storeRemoteAsset(job, loaded, media.url, {
     fallbackContentType: media.contentType,
     kind: media.type,
     pageUrl,
@@ -299,7 +317,7 @@ const storeLinkPreviewMediaItem = async (
       }
     | undefined;
   if (media.type === "video" && media.posterUrl) {
-    const storedPoster = await storeRemoteAsset(job, loaded, media.posterUrl, {
+    const storedPoster = yield* storeRemoteAsset(job, loaded, media.posterUrl, {
       fallbackContentType: media.posterContentType,
       kind: "image",
       pageUrl,
@@ -315,7 +333,7 @@ const storeLinkPreviewMediaItem = async (
       };
     }
   }
-  return {
+  const item: LinkPreviewMediaItem = {
     contentType: storedMedia.contentType,
     height: media.height,
     storageKey: storedMedia.storageKey,
@@ -324,25 +342,29 @@ const storeLinkPreviewMediaItem = async (
     width: media.width,
     ...(poster ?? {}),
   };
-};
+  return item;
+});
 
-const storeLinkPreviewMedia = async (
+const storeLinkPreviewMedia = (
   job: CardJob,
   loaded: LoadedCard,
   media: PersistableLinkMedia[] | undefined,
   pageUrl: string
-): Promise<LinkPreviewMediaItem[] | undefined> => {
-  if (!media?.length) {
-    return;
-  }
-  const stored = await Promise.all(
-    media.map((item) => storeLinkPreviewMediaItem(job, loaded, item, pageUrl))
-  );
-  const persisted = stored.filter((item): item is LinkPreviewMediaItem =>
-    Boolean(item)
-  );
-  return persisted.length ? persisted : undefined;
-};
+) =>
+  media?.length
+    ? Effect.forEach(
+        media,
+        (item) => storeLinkPreviewMediaItem(job, loaded, item, pageUrl),
+        { concurrency: "unbounded" }
+      ).pipe(
+        Effect.map((stored) => {
+          const persisted = stored.filter(
+            (item): item is LinkPreviewMediaItem => Boolean(item)
+          );
+          return persisted.length ? persisted : undefined;
+        })
+      )
+    : Effect.succeed(undefined);
 
 interface PageScrape {
   blocked?: true;
@@ -362,26 +384,35 @@ const isFileType = (contentType: string | undefined): boolean => {
   return Boolean(type) && !PASSING_REPLY_TYPE_REGEX.test(type ?? "");
 };
 
-const scrapePage = async (job: CardJob, url: string): Promise<PageScrape> => {
-  let page: FilesLinkPageResult;
-  try {
-    const outcome = await fetchLinkPageForCard(job, url);
-    if (outcome.kind !== "ok") {
-      throw new Error(`files_worker_${outcome.code}: ${outcome.message}`);
-    }
-    page = outcome.data;
-  } catch (error) {
-    const message = errorMessage(error);
-    log.warn("[linkMetadata] Link page fetch unavailable", { message });
-    return throwRetryable({
-      details: { error: message },
-      message: "Link page fetch unavailable",
-      normalizedUrl: url,
-      type: "scrape_error",
-    });
-  }
+const scrapePage = Effect.fn(function* (job: CardJob, url: string) {
+  const page: FilesLinkPageResult = yield* fetchLinkPageForCard(job, url).pipe(
+    Effect.flatMap((outcome) =>
+      outcome.kind === "ok"
+        ? Effect.succeed(outcome.data)
+        : Effect.fail(
+            new StepFailed({
+              message: `files_worker_${outcome.code}: ${outcome.message}`,
+            })
+          )
+    ),
+    Effect.catch((error) => {
+      const message = errorMessage(error);
+      return Effect.logWarning("[linkMetadata] Link page fetch unavailable", {
+        message,
+      }).pipe(
+        Effect.andThen(
+          retryable({
+            details: { error: message },
+            message: "Link page fetch unavailable",
+            normalizedUrl: url,
+            type: "scrape_error",
+          })
+        )
+      );
+    })
+  );
   if (!page.fetched) {
-    return {
+    const scrape: PageScrape = {
       ...(page.reason === "blocked_url" ? { blocked: true as const } : {}),
       ...(page.reason === "unsupported_type" && isFileType(page.contentType)
         ? { notHtml: { contentType: page.contentType } }
@@ -401,13 +432,15 @@ const scrapePage = async (job: CardJob, url: string): Promise<PageScrape> => {
         success: false,
       },
     };
+    return scrape;
   }
-  return {
+  const scrape: PageScrape = {
     html: () => gunzipBase64(page.htmlGzipBase64),
     pageUrl: page.pageUrl,
     payload: { result: { selectors: page.selectors }, success: true },
   };
-};
+  return scrape;
+});
 
 const RETRYABLE_CLIENT_STATUSES = new Set([408, 425, 429]);
 
@@ -425,39 +458,42 @@ const isLinkFetchPaused = (env: { LINK_FETCH_PAUSED?: string }): boolean =>
   env.LINK_FETCH_PAUSED?.trim().toLowerCase() === "true";
 
 /** What the link fetch reads before it starts, in one call and snapshot. */
-export const readLinkFetch = async (job: CardJob) => {
-  const { card, loaded } = await job.deps.backend
-    .cardProcessing()
-    .getCardForLinkFetch({ cardId: job.cardId });
-  return {
-    card,
-    loaded: loaded as LoadedCard | null,
-    paused: isLinkFetchPaused(job.env),
-  };
-};
+export const readLinkFetch = (job: CardJob) =>
+  cardReads(job)
+    .getCardForLinkFetch({ cardId: job.cardId })
+    .pipe(
+      Effect.map(({ card, loaded }) => ({
+        card,
+        loaded: loaded as LoadedCard | null,
+        paused: isLinkFetchPaused(job.env),
+      }))
+    );
 
-export type LinkFetchReads = Awaited<ReturnType<typeof readLinkFetch>>;
+export type LinkFetchReads = Effect.Success<ReturnType<typeof readLinkFetch>>;
 
 /**
  * Fetches the link's preview and saves it. With `hold`, a preview that fits
  * is returned for the next step to write instead (`HeldWrite`).
  */
-export const fetchLinkMetadata = async (
-  job: CardJob,
-  reads?: LinkFetchReads,
-  options: { hold?: boolean } = {}
-): Promise<LinkMetadataResult> => {
-  const held: HeldWrite[] = [];
-  const result = await fetchAndSave(job, reads, options.hold ? held : null);
-  if (held.length === 0) {
-    return result;
+export const fetchLinkMetadata = Effect.fn("cardProcessing.fetchLinkMetadata")(
+  function* (
+    job: CardJob,
+    reads?: LinkFetchReads,
+    options: { hold?: boolean } = {}
+  ) {
+    const held: HeldWrite[] = [];
+    const result = yield* fetchAndSave(job, reads, options.hold ? held : null);
+    if (held.length === 0) {
+      return result;
+    }
+    const withHeld: LinkMetadataResult = {
+      ...result,
+      held,
+      ...(held.every(storesNoPreviewImage) ? { previewImageDone: true } : {}),
+    };
+    return withHeld;
   }
-  return {
-    ...result,
-    held,
-    ...(held.every(storesNoPreviewImage) ? { previewImageDone: true } : {}),
-  };
-};
+);
 
 /**
  * A preview whose image is already stored, or that has none: "store link
@@ -474,42 +510,43 @@ const storesNoPreviewImage = (write: HeldWrite) => {
   );
 };
 
-const fetchAndSave = async (
+const fetchAndSave = Effect.fn(function* (
   job: CardJob,
   reads: LinkFetchReads | undefined,
   hold: HeldWrite[] | null
-): Promise<LinkMetadataResult> => {
-  const { backend } = job.deps;
-  const { card, paused, ...read } = reads ?? (await readLinkFetch(job));
+) {
+  const { card, paused, ...read } = reads ?? (yield* readLinkFetch(job));
   let loaded: LoadedCard | null = read.loaded;
-  const owner = async (): Promise<LoadedCard> => {
-    loaded ??= await loadCard(job);
+  const owner = Effect.gen(function* () {
+    loaded ??= yield* loadCard(job);
     if (!loaded) {
-      throw new Error("card_missing");
+      return yield* new StepFailed({ message: "card_missing" });
     }
     return loaded;
-  };
+  });
   // Without the card's key prefix in the reads, the full card read gives it.
-  const rawOwner = async () =>
+  const rawOwner =
     card?.keyPrefix === undefined
-      ? await owner().then((found) => ({
-          keyPrefix: found.keyPrefix,
-          userId: job.origin.vault,
-        }))
-      : { keyPrefix: card.keyPrefix, userId: job.origin.vault };
-  const save = async (
+      ? owner.pipe(
+          Effect.map((found) => ({
+            keyPrefix: found.keyPrefix,
+            userId: job.origin.vault,
+          }))
+        )
+      : Effect.succeed({ keyPrefix: card.keyPrefix, userId: job.origin.vault });
+  const save = Effect.fn(function* (
     linkPreview: LinkPreviewMetadata,
     status: "completed" | "failed"
-  ) => {
+  ) {
     const write: HeldWrite = {
       args: {
         cardId: job.cardId,
         linkPreview:
           linkPreview.raw === undefined
             ? linkPreview
-            : await archiveRawMetadata(
+            : yield* archiveRawMetadata(
                 job,
-                await rawOwner(),
+                yield* rawOwner,
                 "linkPreview",
                 linkPreview
               ),
@@ -522,27 +559,25 @@ const fetchAndSave = async (
       hold.push(write);
       return;
     }
-    await backend.cardProcessing(guardOf(job)).updateCardMetadata(write.args);
-  };
-  const fail = async (
+    yield* cardWrites(job).updateCardMetadata(write.args);
+  });
+  const fail = (
     url: string,
     errorType: string,
     message: string,
     details?: Record<string, unknown>
-  ): Promise<LinkMetadataResult> => {
-    await save(
+  ) =>
+    save(
       buildErrorPreview(url, {
         type: errorType,
         message,
         ...(details ? { details } : {}),
       }),
       "failed"
-    );
-    return { errorType, status: "failed" };
-  };
+    ).pipe(Effect.as<LinkMetadataResult>({ errorType, status: "failed" }));
 
   if (!card?.url) {
-    return await fail(
+    return yield* fail(
       card?.url ?? "",
       "invalid_card",
       "Card is missing a valid URL"
@@ -554,7 +589,7 @@ const fetchAndSave = async (
     classificationStatus === "pending" ||
     classificationStatus === "in_progress";
   if (classificationPending) {
-    throwRetryable({
+    return yield* retryable({
       message: "Waiting for classification to finish",
       normalizedUrl: card.url,
       type: "awaiting_classification",
@@ -562,87 +597,94 @@ const fetchAndSave = async (
   }
 
   if (card.type !== "link") {
-    return await fail(card.url, "invalid_card", "Card is not a link");
+    return yield* fail(card.url, "invalid_card", "Card is not a link");
   }
 
   const normalizedUrl = normalizeUrl(card.url);
 
   if (paused) {
-    return await fail(
+    return yield* fail(
       normalizedUrl,
       "fetching_paused",
       "Link fetching is paused"
     );
   }
 
-  const failBlocked = () =>
-    fail(
-      normalizedUrl,
-      "blocked_url",
-      "URL points to a disallowed destination"
-    );
-  try {
-    await assertUrlIsSafe(normalizedUrl, job.deps.resolveDns);
-  } catch (error) {
-    // A lookup that failed or came back empty says nothing about where the
-    // link points, so it retries like any other network failure.
-    if (
-      error instanceof SsrfError &&
-      error.reason === "dns_resolution_failed"
-    ) {
-      return throwRetryable({
-        details: { reason: error.reason },
-        message: error.message,
-        normalizedUrl,
-        type: "network_error",
-      });
-    }
-    if (error instanceof SsrfError) {
-      return await failBlocked();
-    }
-    throw error;
+  const failBlocked = fail(
+    normalizedUrl,
+    "blocked_url",
+    "URL points to a disallowed destination"
+  );
+  const unsafe = yield* Effect.tryPromise({
+    try: () => assertUrlIsSafe(normalizedUrl, job.deps.resolveDns),
+    catch: (error) => error,
+  }).pipe(
+    Effect.as(null),
+    Effect.catch((error) => {
+      // A lookup that failed or came back empty says nothing about where the
+      // link points, so it retries like any other network failure.
+      if (
+        error instanceof SsrfError &&
+        error.reason === "dns_resolution_failed"
+      ) {
+        return retryable({
+          details: { reason: error.reason },
+          message: error.message,
+          normalizedUrl,
+          type: "network_error",
+        });
+      }
+      if (error instanceof SsrfError) {
+        return Effect.succeed("blocked" as const);
+      }
+      return Effect.fail(new StepCallFailed({ cause: error }));
+    })
+  );
+  if (unsafe === "blocked") {
+    return yield* failBlocked;
   }
 
-  const saveSocialPost = async (
+  const saveSocialPost = Effect.fn(function* (
     post: SocialPostMetadata,
     pageUrl: string
-  ): Promise<LinkMetadataResult> => {
+  ) {
     const storedMedia = post.media?.length
-      ? await storeLinkPreviewMedia(job, await owner(), post.media, pageUrl)
+      ? yield* storeLinkPreviewMedia(job, yield* owner, post.media, pageUrl)
       : undefined;
-    await save(
+    yield* save(
       buildSuccessPreview(normalizedUrl, {
         ...toSocialPostPreviewFields(post),
         media: storedMedia,
       }),
       "completed"
     );
-    return { status: "success" };
-  };
+    return { status: "success" } as LinkMetadataResult;
+  });
 
-  try {
+  const remoteDeps = {
+    pinnedFetch: job.deps.pinnedFetch,
+    resolveDns: job.deps.resolveDns,
+  };
+  return yield* Effect.gen(function* () {
     if (isXStatusUrl(normalizedUrl)) {
-      const xStatus = await fetchXStatusMetadata(normalizedUrl);
+      const xStatus = yield* xStatusMetadata(normalizedUrl);
       if (xStatus) {
-        return await saveSocialPost(xStatus, xStatus.finalUrl);
+        return yield* saveSocialPost(xStatus, xStatus.finalUrl);
       }
     }
 
-    const socialPost = await fetchSocialPostMetadata(normalizedUrl, {
-      pinnedFetch: job.deps.pinnedFetch,
-      resolveDns: job.deps.resolveDns,
-    });
+    const socialPost = yield* socialPostMetadata(normalizedUrl, remoteDeps);
     if (socialPost) {
-      return await saveSocialPost(socialPost, socialPost.finalUrl);
+      return yield* saveSocialPost(socialPost, socialPost.finalUrl);
     }
 
-    const page = await scrapePage(job, normalizedUrl);
+    const page = yield* scrapePage(job, normalizedUrl);
     const { pageUrl, payload } = page;
     if (page.blocked) {
-      return await failBlocked();
+      return yield* failBlocked;
     }
     if (page.notHtml) {
-      return await fail(
+      return yield* fail(
         normalizedUrl,
         "unsupported_type",
         "Link is a file, not a web page",
@@ -656,7 +698,7 @@ const fetchAndSave = async (
       ? undefined
       : scrapeHttpStatus(payload);
     if (isDefinitiveHttpClientError(staticStatus)) {
-      return await fail(normalizedUrl, "http_error", `HTTP ${staticStatus}`, {
+      return yield* fail(normalizedUrl, "http_error", `HTTP ${staticStatus}`, {
         status: staticStatus,
       });
     }
@@ -667,7 +709,7 @@ const fetchAndSave = async (
           ?.map((error) => error?.message)
           .filter(Boolean)
           .join("; ") || "Unknown scrape error";
-      throwRetryable({
+      return yield* retryable({
         details: { fallback: payload.errors },
         message: scrapeError,
         normalizedUrl,
@@ -677,25 +719,24 @@ const fetchAndSave = async (
 
     // The page's relative links resolve against where redirects landed.
     const scraped = parseLinkPreview(pageUrl, payload.result?.selectors);
-    const spotifyTitle = await fetchSpotifyTitle(normalizedUrl, scraped.title, {
-      pinnedFetch: job.deps.pinnedFetch,
-      resolveDns: job.deps.resolveDns,
-    });
-    const parsed = spotifyTitle ? { ...scraped, title: spotifyTitle } : scraped;
+    const title = yield* spotifyTitle(normalizedUrl, scraped.title, remoteDeps);
+    const parsed = title ? { ...scraped, title } : scraped;
     const openGraphPost = mapOpenGraphSocialPost(normalizedUrl, parsed);
     if (openGraphPost) {
-      return await saveSocialPost(openGraphPost, pageUrl);
+      return yield* saveSocialPost(openGraphPost, pageUrl);
     }
     // Instagram posts embed their media in the page's relay JSON; og:image
     // stays the fallback when it is missing (a login wall).
-    const html = isInstagramPostUrl(normalizedUrl) ? await page.html() : null;
+    const html = isInstagramPostUrl(normalizedUrl)
+      ? yield* call(() => page.html())
+      : null;
     const extractedInstagramMedia = html
       ? extractInstagramMediaFromHtml(normalizedUrl, html)
       : undefined;
     const storedInstagramMedia = extractedInstagramMedia?.length
-      ? await storeLinkPreviewMedia(
+      ? yield* storeLinkPreviewMedia(
           job,
-          await owner(),
+          yield* owner,
           extractedInstagramMedia,
           pageUrl
         )
@@ -721,14 +762,14 @@ const fetchAndSave = async (
         !hasStoredAttachedPreview);
     const storedImage =
       shouldStorePreviewImage && resolvedImageUrl
-        ? await storeLinkPreviewImage(
+        ? yield* storeLinkPreviewImage(
             job,
-            await owner(),
+            yield* owner,
             resolvedImageUrl,
             pageUrl
           )
         : null;
-    await save(
+    yield* save(
       buildSuccessPreview(normalizedUrl, {
         ...parsedWithPrimary,
         ...(storedInstagramMedia?.length
@@ -738,23 +779,27 @@ const fetchAndSave = async (
       }),
       "completed"
     );
-    return { status: "success" };
-  } catch (error) {
-    const { message, name } = errorFields(error);
-    // A backend call that didn't reach the backend says nothing about the link.
-    if (
-      isBackendUnavailable(error) ||
-      message?.startsWith(LINK_METADATA_RETRYABLE_PREFIX) ||
-      name === "NonRetryableError"
-    ) {
-      throw error;
-    }
-    if (name === "AbortError") {
-      throwRetryable({ message, normalizedUrl, type: "timeout" });
-    }
-    if (name === "TypeError" && message?.includes("fetch")) {
-      throwRetryable({ message, normalizedUrl, type: "network_error" });
-    }
-    return await fail(normalizedUrl, "error", message ?? "error");
-  }
-};
+    return { status: "success" } as LinkMetadataResult;
+  }).pipe(
+    Effect.catchCause((cause) => {
+      const failure = Cause.squash(cause);
+      const error = causeOf(failure);
+      const { message, name } = errorFields(error);
+      // A backend call that didn't reach the backend says nothing about the link.
+      if (
+        isBackendUnavailable(error) ||
+        message?.startsWith(LINK_METADATA_RETRYABLE_PREFIX) ||
+        isNonRetryable(failure)
+      ) {
+        return Effect.failCause(cause);
+      }
+      if (name === "AbortError") {
+        return retryable({ message, normalizedUrl, type: "timeout" });
+      }
+      if (name === "TypeError" && message?.includes("fetch")) {
+        return retryable({ message, normalizedUrl, type: "network_error" });
+      }
+      return fail(normalizedUrl, "error", message ?? "error");
+    })
+  );
+});

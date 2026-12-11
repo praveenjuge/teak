@@ -4,6 +4,7 @@ import {
   createFakeOps,
   makeCard,
   type OpAnswer,
+  runStep,
   testDeps,
   testEnv,
   testJob,
@@ -35,9 +36,8 @@ const decide = async (
   const env = testEnv();
   const ops = typeof answer === "function" ? answer : fakes.ops;
   const { events, telemetry } = recordingTelemetry();
-  const result = await runDecision(
-    testJob(env, testDeps(env, backend.binding, ops)),
-    {
+  const result = await runStep(
+    runDecision(testJob(env, testDeps(env, backend.binding, ops)), {
       op: "decide-card-type",
       params: { content: "hi", rulesType: "text" },
       read: (data) =>
@@ -47,7 +47,7 @@ const decide = async (
       telemetry,
       ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {}),
       userId: "userId" in options ? options.userId : USER_ID,
-    }
+    })
   );
   return { backend, events, fakes, result };
 };

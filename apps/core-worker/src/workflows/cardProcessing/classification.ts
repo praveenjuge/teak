@@ -5,6 +5,7 @@ import {
 } from "@teak/shared/files/decisions";
 import { normalizeQuoteContent } from "@teak/shared/quoteFormatting";
 import { isBareLinkContent } from "@teak/shared/utils/bareLink";
+import { Effect } from "effect";
 import {
   buildPaletteAnalysisText,
   colorsMatch,
@@ -12,7 +13,7 @@ import {
   extractCardColors,
   toDbColor,
 } from "./classificationRules";
-import { type CardDoc, type CardJob, guardOf, loadAndMark } from "./context";
+import { type CardDoc, type CardJob, cardWrites, loadAndMark } from "./context";
 import { runDecision } from "./decisions";
 
 const MAX_PALETTE_COLORS = 12;
@@ -31,11 +32,11 @@ export type ClassificationResult =
   | CompletedClassification
   | { mode: "skipped" };
 
-const reviewTextCardType = async (
+const reviewTextCardType = Effect.fn(function* (
   job: CardJob,
   card: CardDoc,
   heuristicQuote: boolean
-): Promise<{ type: CardType; confidence: number }> => {
+) {
   const rules: { type: CardType; confidence: number } = heuristicQuote
     ? { type: "quote", confidence: 0.95 }
     : deterministicClassify(card);
@@ -43,7 +44,7 @@ const reviewTextCardType = async (
   if (!isCardTypeDecisionType(rulesType)) {
     return rules;
   }
-  const result = await runDecision(job, {
+  const result = yield* runDecision(job, {
     op: "decide-card-type",
     params: { content: card.content, rulesType },
     read: readCardTypeDecision,
@@ -59,14 +60,17 @@ const reviewTextCardType = async (
   ) {
     return rules;
   }
-  return { type: decision.type, confidence: decision.confidence };
-};
+  return {
+    type: decision.type,
+    confidence: decision.confidence,
+  } satisfies { type: CardType; confidence: number };
+});
 
-const maybeUpdatePaletteColors = async (
+const maybeUpdatePaletteColors = Effect.fn(function* (
   job: CardJob,
   card: CardDoc,
   normalizedType: CardType
-) => {
+) {
   if (normalizedType !== "palette") {
     return;
   }
@@ -79,19 +83,17 @@ const maybeUpdatePaletteColors = async (
   }
   const dbColors = colors.map(toDbColor);
   if (!colorsMatch(card.colors, dbColors)) {
-    await job.deps.backend
-      .cardProcessing(guardOf(job))
-      .updateCardColors({ cardId: job.cardId, colors: dbColors });
+    yield* cardWrites(job).updateCardColors({
+      cardId: job.cardId,
+      colors: dbColors,
+    });
   }
-};
+});
 
 const recordClassification = (
   job: CardJob,
   args: { confidence: number; type?: CardType }
-) =>
-  job.deps.backend
-    .cardProcessing(guardOf(job))
-    .recordClassification({ cardId: job.cardId, ...args });
+) => cardWrites(job).recordClassification({ cardId: job.cardId, ...args });
 
 const completed = (
   type: CardType,
@@ -103,16 +105,13 @@ interface Classification {
   result: CompletedClassification;
 }
 
-const decideClassification = async (
-  job: CardJob,
-  card: CardDoc
-): Promise<Classification> => {
+const decideClassification = Effect.fn(function* (job: CardJob, card: CardDoc) {
   if (card.type === "quote" && !card.url && !card.fileKey) {
     const confidence = card.processingStatus?.classify?.confidence ?? 0.95;
     return {
       recorded: { confidence },
       result: completed("quote", confidence),
-    };
+    } satisfies Classification;
   }
 
   const quoteNormalization = normalizeQuoteContent(card.content ?? "");
@@ -120,14 +119,14 @@ const decideClassification = async (
     quoteNormalization.removedQuotes && !card.url && !card.fileKey;
   const reviewed =
     !(card.url || card.fileKey) && card.content?.trim()
-      ? await reviewTextCardType(job, card, heuristicQuote)
+      ? yield* reviewTextCardType(job, card, heuristicQuote)
       : null;
   if (reviewed ? reviewed.type === "quote" : heuristicQuote) {
     const quoteConfidence = reviewed?.confidence ?? 0.95;
     return {
       recorded: { confidence: quoteConfidence, type: "quote" },
       result: completed("quote", quoteConfidence),
-    };
+    } satisfies Classification;
   }
 
   const { type: resultType, confidence: resultConfidence } =
@@ -156,20 +155,20 @@ const decideClassification = async (
       ? { confidence: normalizedConfidence, type: normalizedType }
       : { confidence: normalizedConfidence },
     result: completed(normalizedType, normalizedConfidence),
-  };
-};
+  } satisfies Classification;
+});
 
-export const classifyCard = async (
+export const classifyCard = Effect.fn("cardProcessing.classifyCard")(function* (
   job: CardJob
-): Promise<ClassificationResult> => {
-  const loaded = await loadAndMark(job, ["classify"]);
+) {
+  const loaded = yield* loadAndMark(job, ["classify"]);
   if (!loaded) {
-    return { mode: "skipped" };
+    return { mode: "skipped" } satisfies ClassificationResult;
   }
-  const { recorded, result } = await decideClassification(job, loaded.card);
-  await recordClassification(job, recorded);
+  const { recorded, result } = yield* decideClassification(job, loaded.card);
+  yield* recordClassification(job, recorded);
   if (recorded.type) {
-    await maybeUpdatePaletteColors(job, loaded.card, recorded.type);
+    yield* maybeUpdatePaletteColors(job, loaded.card, recorded.type);
   }
   return result;
-};
+});

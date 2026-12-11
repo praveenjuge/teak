@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import type { TeakConfig } from "../services/config";
 import type { BackgroundEnv } from "../workflows/runtime";
 import { type AiBackfillMessage, handleAiBackfillBatch } from "./aiBackfill";
 import {
@@ -16,7 +17,7 @@ export const handleQueueBatch = (
   batch: MessageBatch<unknown>,
   env: BackgroundEnv,
   ctx: ExecutionContext
-): Effect.Effect<void> => {
+): Effect.Effect<void, never, TeakConfig> => {
   switch (queueRole(batch.queue)) {
     case "object-deletions":
       return handleObjectDeletionBatch(batch, env);

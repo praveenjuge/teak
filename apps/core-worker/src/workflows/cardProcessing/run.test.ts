@@ -9,6 +9,7 @@ import {
   type FakeCard,
   makeCard,
   type OpAnswer,
+  runStep,
   testDeps,
   testEnv,
   textMetadataAnswer,
@@ -100,22 +101,24 @@ const setup = (
     ...(options.aiPaused ? { AI_PAUSED: "true" } : {}),
   });
   const run = () =>
-    runCardProcessing(
-      {
-        env,
-        instanceId: `card-${CARD_ID}-${options.rev ?? 1}`,
-        params: {
-          cardId: CARD_ID,
-          vault: TEST_VAULT,
-          ...(options.archiveOnly ? { archiveOnly: true } : {}),
-          ...(options.articleOnly ? { articleOnly: true } : {}),
-          ...(options.metadataOnly ? { metadataOnly: true } : {}),
-          ...(options.refresh ? { refresh: true } : {}),
-          rev: options.rev ?? 1,
+    runStep(
+      runCardProcessing(
+        {
+          env,
+          instanceId: `card-${CARD_ID}-${options.rev ?? 1}`,
+          params: {
+            cardId: CARD_ID,
+            vault: TEST_VAULT,
+            ...(options.archiveOnly ? { archiveOnly: true } : {}),
+            ...(options.articleOnly ? { articleOnly: true } : {}),
+            ...(options.metadataOnly ? { metadataOnly: true } : {}),
+            ...(options.refresh ? { refresh: true } : {}),
+            rev: options.rev ?? 1,
+          },
+          step: fakeStep.step,
         },
-        step: fakeStep.step,
-      },
-      testDeps(env, backend.binding, ops.ops, options.deps)
+        testDeps(env, backend.binding, ops.ops, options.deps)
+      )
     );
   return { backend, fakeStep, ops, run };
 };
@@ -604,18 +607,20 @@ describe("card processing", () => {
     const backend = createCardVault(card);
     const fakeStep = createFakeStep();
     const env = testEnv();
-    await runCardProcessing(
-      {
-        env,
-        instanceId: `card-${CARD_ID}-1`,
-        params: {
-          cardId: CARD_ID,
-          vault: TEST_VAULT,
-          rev: 1,
+    await runStep(
+      runCardProcessing(
+        {
+          env,
+          instanceId: `card-${CARD_ID}-1`,
+          params: {
+            cardId: CARD_ID,
+            vault: TEST_VAULT,
+            rev: 1,
+          },
+          step: fakeStep.step,
         },
-        step: fakeStep.step,
-      },
-      testDeps(env, backend.binding, gatedOps)
+        testDeps(env, backend.binding, gatedOps)
+      )
     );
 
     expect(fakeStep.names()).toContain("generate metadata");
@@ -658,18 +663,20 @@ describe("card processing", () => {
     });
     const backend = createCardVault(card);
     const env = testEnv();
-    const running = runCardProcessing(
-      {
-        env,
-        instanceId: `card-${CARD_ID}-1`,
-        params: {
-          cardId: CARD_ID,
-          vault: TEST_VAULT,
-          rev: 1,
+    const running = runStep(
+      runCardProcessing(
+        {
+          env,
+          instanceId: `card-${CARD_ID}-1`,
+          params: {
+            cardId: CARD_ID,
+            vault: TEST_VAULT,
+            rev: 1,
+          },
+          step: fakeStep.step,
         },
-        step: fakeStep.step,
-      },
-      testDeps(env, backend.binding, gatedOps)
+        testDeps(env, backend.binding, gatedOps)
+      )
     );
     setTimeout(release, 20);
 

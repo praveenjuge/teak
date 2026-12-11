@@ -14,6 +14,7 @@ import {
   type FakeCard,
   makeCard,
   type OpAnswer,
+  runStep,
   testDeps,
   testEnv,
   testJob,
@@ -111,7 +112,7 @@ const setup = (
     telemetry: WorkflowTelemetry,
     cardType: string,
     options: MetadataOptions = DEFER
-  ) => generateCardMetadata(job, telemetry, cardType, options);
+  ) => runStep(generateCardMetadata(job, telemetry, cardType, options));
   const generate = (cardType: string, options: MetadataOptions = DEFER) =>
     generateWith(createWorkflowTelemetry(env), cardType, options);
   const saved = () => backend.callsTo("updateCardAI").at(-1)?.args;

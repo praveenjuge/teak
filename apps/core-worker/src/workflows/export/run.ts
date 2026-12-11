@@ -24,20 +24,27 @@ import {
   type FilesExportManifest,
 } from "@teak/shared/files/storage";
 import type { Id } from "@teak/shared/model";
+import { Effect } from "effect";
+import { failureOf } from "../../boundary/entry";
 import { errorMessage } from "../../errors";
-import type { ExportParams, FilesOpOutcome } from "../../protocol";
+import type { ExportParams } from "../../protocol";
 import { queueObjectDeletions } from "../../queues/objectDeletions";
-import { log } from "../../services/logging";
 import type { Backend } from "../backend";
-import { type OpDeps, resolveOpDeps, settleBackendErrors } from "../deps";
+import { backendCall, type OpDeps, resolveOpDeps } from "../deps";
 import {
   BACKEND_STEP,
   exponentialStep,
   runReported,
-  stepPages,
   type WorkflowRun,
 } from "../runtime";
-import type { BuildExportResult } from "./archive";
+import {
+  call,
+  causeOf,
+  effectful,
+  effectSteps,
+  StepFailed,
+  type WorkflowServices,
+} from "../step";
 
 export type ExportOutcome = "canceled" | "failed" | "ready";
 
@@ -78,11 +85,11 @@ interface SnapshotPage {
 
 const base64 = (text: string) => Buffer.from(text, "utf8").toString("base64");
 
-const readArchiveCards = async (
+const readArchiveCards = Effect.fn(function* (
   backend: Backend,
   jobId: Id<"exportJobs">,
   pages: readonly SnapshotPage[]
-): Promise<ArchiveCard[]> => {
+) {
   const inputs: ArchiveCard[] = [];
   const seen = new Set<string>();
   const add = (cards: readonly ExportableCard[]) => {
@@ -96,21 +103,23 @@ const readArchiveCards = async (
   const cardIds = pages.flatMap((page) => page.cardIds);
   for (let start = 0; start < cardIds.length; start += CARDS_PAGE_SIZE) {
     add(
-      await backend.exports().getExportCardsByIds({
-        cardIds: cardIds.slice(start, start + CARDS_PAGE_SIZE),
-        jobId,
-      })
+      yield* call(() =>
+        backend.exports().getExportCardsByIds({
+          cardIds: cardIds.slice(start, start + CARDS_PAGE_SIZE),
+          jobId,
+        })
+      )
     );
   }
-  await readHighlights(backend, jobId, inputs);
+  yield* readHighlights(backend, jobId, inputs);
   return inputs;
-};
+});
 
-const readHighlights = async (
+const readHighlights = Effect.fn(function* (
   backend: Backend,
   jobId: Id<"exportJobs">,
   inputs: ArchiveCard[]
-) => {
+) {
   const highlighted = inputs.filter((input) => input.card.hasHighlights);
   let start = 0;
   while (start < highlighted.length) {
@@ -121,10 +130,12 @@ const readHighlights = async (
         highlights: NonNullable<ExportableCard["highlights"]>;
       }>;
       read: number;
-    } = await backend.exports().getExportHighlights({
-      cardIds: batch.map((input) => input.card._id as Id<"cards">),
-      jobId,
-    });
+    } = yield* call(() =>
+      backend.exports().getExportHighlights({
+        cardIds: batch.map((input) => input.card._id as Id<"cards">),
+        jobId,
+      })
+    );
     const byCard = new Map(
       result.cards.map((entry) => [entry.cardId, entry.highlights])
     );
@@ -136,7 +147,7 @@ const readHighlights = async (
     }
     start += Math.max(1, result.read);
   }
-};
+});
 
 export const buildExportManifest = (args: {
   createdAtMs: number;
@@ -203,36 +214,40 @@ export const buildExportManifest = (args: {
 export const runExport = (
   run: WorkflowRun<ExportParams>,
   deps: OpDeps = {}
-): Promise<{ status: ExportOutcome }> => {
+): Effect.Effect<{ status: ExportOutcome }, unknown, WorkflowServices> => {
   const { backend, ops } = resolveOpDeps(run, deps);
   const { env, instanceId, step } = run;
+  const steps = effectSteps(step);
+  const exportsApi = effectful(backend.exports());
   const jobId = run.params.jobId as Id<"exportJobs">;
   const { userId } = run.params;
   const pages: SnapshotPage[] = [];
-  const takeSnapshotPage = async (
-    cursor: string | null
-  ): Promise<Omit<SnapshotPage, "canceled">> => {
-    const page = await backend.exports().getExportSnapshotPage({
-      cursor,
-      jobId,
-      numItems: SNAPSHOT_PAGE_SIZE,
-    });
-    return {
-      addedBytes: page.addedBytes,
-      addedCount: page.cardIds.length,
-      cardIds: page.cardIds,
-      cursor: page.cursor,
-      isDone: page.isDone,
-    };
-  };
+  const takeSnapshotPage = (cursor: string | null) =>
+    backendCall(() =>
+      backend.exports().getExportSnapshotPage({
+        cursor,
+        jobId,
+        numItems: SNAPSHOT_PAGE_SIZE,
+      })
+    ).pipe(
+      Effect.map(
+        (page): Omit<SnapshotPage, "canceled"> => ({
+          addedBytes: page.addedBytes,
+          addedCount: page.cardIds.length,
+          cardIds: page.cardIds,
+          cursor: page.cursor,
+          isDone: page.isDone,
+        })
+      )
+    );
 
   // Set once the run reaches "build archive": from then on a failed or
   // canceled job may have left its ZIP (up to 5 GB), checkpoint and result
   // in R2, and nothing else ever deletes a job's artifact unless it is ready.
   let archiveStarted: string | undefined;
   const fail = (failureClass: ExportFailureClass) =>
-    step.do(`fail export (${failureClass})`, BACKEND_STEP, () =>
-      settleBackendErrors(async () => {
+    steps.run(`fail export (${failureClass})`, BACKEND_STEP, () =>
+      backendCall(async () => {
         await backend.exports().failExport({
           failureClass,
           jobId,
@@ -248,33 +263,35 @@ export const runExport = (
       })
     );
 
-  const ensureOwned = async (key: string) => {
+  const ensureOwned = Effect.fn(function* (key: string) {
     if (
-      !(await backend.exports().registerObject({
+      !(yield* exportsApi.registerObject({
         exportJobId: jobId,
         key,
         userId,
       }))
     ) {
-      throw new Error("account_storage_write_denied");
+      return yield* Effect.fail(
+        new StepFailed({ message: "account_storage_write_denied" })
+      );
     }
-  };
+  });
 
-  const buildArchive = async (
+  const buildArchive = Effect.fn(function* (
     artifactKey: string,
     createdAtMs: number
-  ): Promise<ArchiveResult> => {
-    await backend.exports().recordExportProgress({
-      jobId,
-      stage: "archiving",
-    });
-    if (await backend.exports().isCancelRequested({ jobId })) {
-      return { failureClass: EXPORT_FAILURE_CLASS.CANCELED, ok: false };
+  ) {
+    const canceled: ArchiveResult = {
+      failureClass: EXPORT_FAILURE_CLASS.CANCELED,
+      ok: false,
+    };
+    yield* exportsApi.recordExportProgress({ jobId, stage: "archiving" });
+    if (yield* exportsApi.isCancelRequested({ jobId })) {
+      return canceled;
     }
-    const inputs = await readArchiveCards(backend, jobId, pages);
-    const folders: Array<{ id: string; name: string }> = await backend
-      .exports()
-      .getExportFolderNames({ jobId });
+    const inputs = yield* readArchiveCards(backend, jobId, pages);
+    const folders: Array<{ id: string; name: string }> =
+      yield* exportsApi.getExportFolderNames({ jobId });
     const folderNames = new Map(
       folders.map((folder) => [folder.id, folder.name] as const)
     );
@@ -285,7 +302,7 @@ export const runExport = (
       `${artifactKey}.result.json`,
       manifestKey,
     ]) {
-      await ensureOwned(key);
+      yield* ensureOwned(key);
     }
     const expiresAtMs = computeExpiry(createdAtMs);
     const fileName = `teak-export-${new Date(createdAtMs).toISOString().slice(0, 10)}.zip`;
@@ -297,34 +314,40 @@ export const runExport = (
           input.card._id,
         ])
     );
-    const archiveWithout = async (
-      omittedCardIds: ReadonlySet<string>
-    ): Promise<FilesOpOutcome<BuildExportResult>> => {
-      await env.BUCKET.put(
-        manifestKey,
-        JSON.stringify(
-          buildExportManifest({
-            createdAtMs,
-            expiresAtMs,
-            folderNames,
-            inputs,
-            omittedCardIds,
-          })
-        ),
-        { httpMetadata: { contentType: "application/json" } }
+    const archiveWithout = (omittedCardIds: ReadonlySet<string>) =>
+      call(() =>
+        env.BUCKET.put(
+          manifestKey,
+          JSON.stringify(
+            buildExportManifest({
+              createdAtMs,
+              expiresAtMs,
+              folderNames,
+              inputs,
+              omittedCardIds,
+            })
+          ),
+          { httpMetadata: { contentType: "application/json" } }
+        )
+      ).pipe(
+        Effect.andThen(
+          call(() =>
+            ops({
+              op: "build-export",
+              params: { artifactKey, fileName, manifestKey },
+            })
+          ).pipe(
+            Effect.ensuring(
+              Effect.promise(() =>
+                Promise.resolve()
+                  .then(() => env.BUCKET.delete(manifestKey))
+                  .catch(() => undefined)
+              )
+            )
+          )
+        )
       );
-      try {
-        return await ops({
-          op: "build-export",
-          params: { artifactKey, fileName, manifestKey },
-        });
-      } finally {
-        await Promise.resolve(env.BUCKET.delete(manifestKey)).catch(
-          () => undefined
-        );
-      }
-    };
-    let outcome = await archiveWithout(new Set());
+    let outcome = yield* archiveWithout(new Set());
     if (outcome.kind === "ok" && outcome.data.omittedPaths.length > 0) {
       const missingFileCardIds = new Set(
         outcome.data.omittedPaths.flatMap((path) => {
@@ -332,18 +355,20 @@ export const runExport = (
           return cardId ? [cardId] : [];
         })
       );
-      outcome = await archiveWithout(missingFileCardIds);
+      outcome = yield* archiveWithout(missingFileCardIds);
     }
     if (outcome.kind === "declined") {
-      log.warn("[workflows/export] archive declined", {
-        code: outcome.code,
-        jobId,
-      });
-      return { failureClass: EXPORT_FAILURE_CLASS.ARCHIVE_FAILED, ok: false };
+      yield* Effect.logWarning("[workflows/export] archive declined").pipe(
+        Effect.annotateLogs({ code: outcome.code, jobId })
+      );
+      return {
+        failureClass: EXPORT_FAILURE_CLASS.ARCHIVE_FAILED,
+        ok: false,
+      } satisfies ArchiveResult;
     }
     const built = outcome.data;
-    if (await backend.exports().isCancelRequested({ jobId })) {
-      return { failureClass: EXPORT_FAILURE_CLASS.CANCELED, ok: false };
+    if (yield* exportsApi.isCancelRequested({ jobId })) {
+      return canceled;
     }
     return {
       artifactBytes: built.artifactBytes,
@@ -352,24 +377,22 @@ export const runExport = (
       filesIncluded: built.filesIncluded,
       filesOmitted: built.filesOmitted,
       ok: true,
-    };
-  };
+    } satisfies ArchiveResult;
+  });
 
   let settled = false;
-  const finish = async (
-    failureClass: ExportFailureClass
-  ): Promise<{ status: ExportOutcome }> => {
-    await fail(failureClass);
+  const finish = Effect.fn(function* (failureClass: ExportFailureClass) {
+    yield* fail(failureClass);
     settled = true;
     return {
       status:
         failureClass === EXPORT_FAILURE_CLASS.CANCELED ? "canceled" : "failed",
-    };
-  };
+    } satisfies { status: ExportOutcome };
+  });
 
-  const body = async (): Promise<{ status: ExportOutcome }> => {
-    const running = await step.do("mark running", BACKEND_STEP, () =>
-      settleBackendErrors(() =>
+  const body = Effect.fn("export")(function* () {
+    const running = yield* steps.run("mark running", BACKEND_STEP, () =>
+      backendCall(() =>
         backend.exports().markExportRunning({
           jobId,
           workflowId: instanceId,
@@ -377,33 +400,36 @@ export const runExport = (
       )
     );
     if (running.canceled || !running.artifactKey) {
-      return finish(EXPORT_FAILURE_CLASS.CANCELED);
+      return yield* finish(EXPORT_FAILURE_CLASS.CANCELED);
     }
     const { artifactKey } = running;
 
     let cursor: string | null = null;
     let totalCount = 0;
     let totalBytes = 0;
-    for await (const recorded of stepPages<SnapshotPage>(
-      step,
-      "snapshot page",
-      BACKEND_STEP,
-      () =>
-        settleBackendErrors(async () => {
-          const snapshot = await takeSnapshotPage(cursor);
-          await backend.exports().recordExportProgress({
-            jobId,
-            processedCount: totalCount + snapshot.addedCount,
-            stage: "snapshotting",
-          });
-          const canceled =
-            !snapshot.isDone &&
-            (await backend.exports().isCancelRequested({
-              jobId,
-            }));
-          return { ...snapshot, canceled };
-        })
-    )) {
+    // One durable step per page, `snapshot page N`: names are history.
+    for (let page = 1; ; page += 1) {
+      const recorded: SnapshotPage = yield* steps.run(
+        `snapshot page ${page}`,
+        BACKEND_STEP,
+        () =>
+          Effect.gen(function* () {
+            const snapshot = yield* takeSnapshotPage(cursor);
+            yield* backendCall(() =>
+              backend.exports().recordExportProgress({
+                jobId,
+                processedCount: totalCount + snapshot.addedCount,
+                stage: "snapshotting",
+              })
+            );
+            const canceled =
+              !snapshot.isDone &&
+              (yield* backendCall(() =>
+                backend.exports().isCancelRequested({ jobId })
+              ));
+            return { ...snapshot, canceled };
+          })
+      );
       pages.push(recorded);
       totalCount += recorded.addedCount;
       totalBytes += recorded.addedBytes;
@@ -411,45 +437,47 @@ export const runExport = (
         totalCount > MAX_EXPORT_CARDS ||
         totalBytes + totalCount * PER_CARD_JSON_BYTES > MAX_EXPORT_BYTES
       ) {
-        log.warn("[workflows/export] cap exceeded", { jobId });
-        return finish(EXPORT_FAILURE_CLASS.CAP_EXCEEDED);
+        yield* Effect.logWarning("[workflows/export] cap exceeded").pipe(
+          Effect.annotateLogs({ jobId })
+        );
+        return yield* finish(EXPORT_FAILURE_CLASS.CAP_EXCEEDED);
       }
       if (recorded.isDone) {
         break;
       }
       if (recorded.canceled) {
-        return finish(EXPORT_FAILURE_CLASS.CANCELED);
+        return yield* finish(EXPORT_FAILURE_CLASS.CANCELED);
       }
       cursor = recorded.cursor;
     }
 
     // A retried build must write the same manifest, or its checkpoint (keyed
     // by the manifest's ETag) never matches and every attempt starts over.
-    const createdAtMs = await step.do("archive clock", BACKEND_STEP, () =>
-      Promise.resolve(Date.now())
+    const createdAtMs = yield* steps.run("archive clock", BACKEND_STEP, () =>
+      Effect.sync(() => Date.now())
     );
-    let archive: ArchiveResult;
     archiveStarted = artifactKey;
-    try {
-      archive = await step.do("build archive", ARCHIVE_STEP, () =>
+    const archive: ArchiveResult = yield* steps
+      .run("build archive", ARCHIVE_STEP, () =>
         buildArchive(artifactKey, createdAtMs)
+      )
+      .pipe(
+        Effect.catch((error) =>
+          Effect.logError("[workflows/export] archive failed").pipe(
+            Effect.annotateLogs({ error: errorMessage(causeOf(error)), jobId }),
+            Effect.as<ArchiveResult>({
+              failureClass: EXPORT_FAILURE_CLASS.ARCHIVE_FAILED,
+              ok: false,
+            })
+          )
+        )
       );
-    } catch (error) {
-      log.error("[workflows/export] archive failed", {
-        error: errorMessage(error),
-        jobId,
-      });
-      archive = {
-        failureClass: EXPORT_FAILURE_CLASS.ARCHIVE_FAILED,
-        ok: false,
-      };
-    }
     if (!archive.ok) {
-      return finish(archive.failureClass);
+      return yield* finish(archive.failureClass);
     }
     const { ok: _ok, ...completed } = archive;
-    await step.do("complete export", BACKEND_STEP, () =>
-      settleBackendErrors(async () => {
+    yield* steps.run("complete export", BACKEND_STEP, () =>
+      backendCall(async () => {
         await backend.exports().completeExport({
           ...completed,
           jobId,
@@ -458,26 +486,29 @@ export const runExport = (
       })
     );
     settled = true;
-    return { status: "ready" };
-  };
+    return { status: "ready" } satisfies { status: ExportOutcome };
+  });
 
   return runReported(
     run,
-    async () => {
-      try {
-        return await body();
-      } catch (error) {
-        if (!settled) {
-          await fail(EXPORT_FAILURE_CLASS.UNKNOWN).catch((failError) => {
-            log.error("[workflows/export] could not fail the job", {
-              error: errorMessage(failError),
-              jobId,
-            });
-          });
-        }
-        throw error;
-      }
-    },
+    body().pipe(
+      Effect.tapCause(() =>
+        settled
+          ? Effect.void
+          : fail(EXPORT_FAILURE_CLASS.UNKNOWN).pipe(
+              Effect.catchCause((cause) =>
+                Effect.logError(
+                  "[workflows/export] could not fail the job"
+                ).pipe(
+                  Effect.annotateLogs({
+                    error: errorMessage(failureOf(cause)),
+                    jobId,
+                  })
+                )
+              )
+            )
+      )
+    ),
     backend
   );
 };

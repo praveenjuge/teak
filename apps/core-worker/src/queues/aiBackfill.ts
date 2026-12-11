@@ -12,11 +12,16 @@ import {
 import { generateCardMetadata } from "../workflows/cardProcessing/metadata";
 import {
   linkScreenshotSteps,
-  onceSteps,
   podcastTranscriptSteps,
 } from "../workflows/cardProcessing/tail";
 import { isSuperseded } from "../workflows/errors";
 import { type BackgroundEnv, workflowOrigin } from "../workflows/runtime";
+import {
+  causeOf,
+  isNonRetryable,
+  onceEffectSteps,
+  type WorkflowServices,
+} from "../workflows/step";
 import { withWorkflowTelemetry } from "../workflows/telemetry";
 
 export type AiBackfillMessage = {
@@ -40,11 +45,11 @@ const AiBackfillBody = Schema.Struct({
 const readMessage = (body: unknown): AiBackfillMessage | null =>
   Option.getOrNull(Schema.decodeUnknownOption(AiBackfillBody)(body));
 
-const runMessage = async (
+const runMessage = Effect.fn("aiBackfill.card")(function* (
   env: BackgroundEnv,
   message: AiBackfillMessage,
   overrides: Partial<CardProcessingDeps>
-): Promise<void> => {
+) {
   const job: CardJob = {
     cardId: message.cardId as Id<"cards">,
     deps: createCardProcessingDeps(env, workflowOrigin(message), overrides),
@@ -52,7 +57,7 @@ const runMessage = async (
     origin: workflowOrigin(message),
     rev: message.rev,
   };
-  const result = await withWorkflowTelemetry(env, (telemetry) =>
+  const result = yield* withWorkflowTelemetry(env, (telemetry) =>
     generateCardMetadata(job, telemetry, undefined, {
       capacity: "retry",
       restorePendingOnDefer: false,
@@ -61,10 +66,12 @@ const runMessage = async (
   if (result.mode === "completed" && result.cardType === "link") {
     // A podcast episode, which card processing left untranscribed while its
     // AI metadata waited, then the screenshot and the text in its images.
-    await podcastTranscriptSteps(job, onceSteps, { keepTranscript: true });
-    await linkScreenshotSteps(job, onceSteps);
+    yield* podcastTranscriptSteps(job, onceEffectSteps, {
+      keepTranscript: true,
+    });
+    yield* linkScreenshotSteps(job, onceEffectSteps);
   }
-};
+});
 
 /** Card processing failed for a queued card. */
 export class AiBackfillFailed extends Data.TaggedError("AiBackfillFailed")<{
@@ -78,7 +85,7 @@ export const handleAiBackfillBatch = (
   batch: MessageBatch<AiBackfillMessage>,
   env: BackgroundEnv,
   overrides: Partial<CardProcessingDeps> = {}
-): Effect.Effect<void> =>
+): Effect.Effect<void, never, WorkflowServices> =>
   consumeMessages(
     batch.messages,
     (message) => {
@@ -88,19 +95,16 @@ export const handleAiBackfillBatch = (
           "[aiBackfill] dropped an unreadable message"
         ).pipe(Effect.annotateLogs({ id: message.id }));
       }
-      return Effect.tryPromise({
-        try: () => runMessage(env, body, overrides),
-        catch: (cause) => new AiBackfillFailed({ cause }),
-      }).pipe(Effect.annotateLogs({ "card.id": body.cardId }));
+      return runMessage(env, body, overrides).pipe(
+        Effect.mapError((failure) => new AiBackfillFailed({ cause: failure })),
+        Effect.annotateLogs({ "card.id": body.cardId })
+      );
     },
     {
       concurrency: BACKFILL_CONCURRENCY,
       onFailure: ({ cause }, message) => {
         // Newer work replaced it, or it can never succeed.
-        if (
-          isSuperseded(cause) ||
-          (cause instanceof Error && cause.name === "NonRetryableError")
-        ) {
+        if (isSuperseded(cause) || isNonRetryable(cause)) {
           return Effect.succeed(QueueVerdict.ack);
         }
         if (isAiProviderCapacityError(cause)) {
@@ -109,7 +113,7 @@ export const handleAiBackfillBatch = (
         const retry = Effect.succeed(QueueVerdict.retry());
         return message.attempts >= MAX_DELIVERIES
           ? Effect.promise(() =>
-              reportBackgroundError(env, undefined, cause, {
+              reportBackgroundError(env, undefined, causeOf(cause), {
                 "card.id": (message.body as { cardId?: string }).cardId ?? "",
                 task: "ai-backfill",
               }).catch(() => undefined)

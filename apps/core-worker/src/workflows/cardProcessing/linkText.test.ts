@@ -6,6 +6,7 @@ import {
   type FakeCard,
   makeCard,
   type OpAnswer,
+  runStep,
   testDeps,
   testEnv,
   testJob,
@@ -36,7 +37,7 @@ const setup = (
   const env = testEnv(envFields);
   const job = testJob(env, testDeps(env, backend.binding, fakes.ops));
   const saved = () => backend.callsTo("updateCardAI").at(-1);
-  return { fakes, read: () => readLinkImageText(job), saved };
+  return { fakes, read: () => runStep(readLinkImageText(job)), saved };
 };
 
 describe("link image text", () => {

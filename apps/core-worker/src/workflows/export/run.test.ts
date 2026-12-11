@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { unzipSync } from "fflate";
+import { runStep } from "../../test/cardProcessingKit";
 import { createTestRun } from "../../test/fakeRun";
 import type { createFakeStep } from "../../test/fakeStep";
 import type { FakeHandler } from "../../test/fakeVault";
@@ -171,7 +172,9 @@ describe("runExport", () => {
       },
     });
 
-    expect(await runExport(test.run, { backend: test.backend })).toEqual({
+    expect(
+      await runStep(runExport(test.run, { backend: test.backend }))
+    ).toEqual({
       status: "failed",
     });
 
@@ -214,7 +217,7 @@ describe("runExport", () => {
       test.bucket.objects.set("users/u1/cards/c5/file/photo one.png", {
         bytes: makePng(2, 2),
       });
-      await runExport(test.run, { backend: test.backend });
+      await runStep(runExport(test.run, { backend: test.backend }));
       return {
         artifact: test.bucket.storedBytes(ARTIFACT_KEY) as Uint8Array,
         job: backend.job,
@@ -251,16 +254,18 @@ describe("runExport", () => {
     });
 
     expect(
-      await runExport(test.run, {
-        backend: test.backend,
-        ops: async (spec) => {
-          const outcome = await callFilesOp(test.env, spec);
-          if (spec.op === "build-export") {
-            backend.job.cancelRequested = true;
-          }
-          return outcome as never;
-        },
-      })
+      await runStep(
+        runExport(test.run, {
+          backend: test.backend,
+          ops: async (spec) => {
+            const outcome = await callFilesOp(test.env, spec);
+            if (spec.op === "build-export") {
+              backend.job.cancelRequested = true;
+            }
+            return outcome as never;
+          },
+        })
+      )
     ).toEqual({ status: "canceled" });
 
     expect(backend.job.status).toBe("canceled");

@@ -6,6 +6,7 @@ import {
   type FakeCard,
   makeCard,
   type OpAnswer,
+  runStep,
   testDeps,
   testEnv,
   testJob,
@@ -37,8 +38,8 @@ const setup = (
     backend,
     fakes,
     lastCall,
-    run: (cardType: string) => generateRenderables(job, cardType),
-    runPalette: () => extractPaletteFromImage(job),
+    run: (cardType: string) => runStep(generateRenderables(job, cardType)),
+    runPalette: () => runStep(extractPaletteFromImage(job)),
   };
 };
 

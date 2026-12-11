@@ -5,6 +5,7 @@ import {
   createFakeOps,
   makeCard,
   type OpAnswer,
+  runStep,
   testDeps,
   testEnv,
   testJob,
@@ -53,17 +54,14 @@ describe("AI metadata generation", () => {
     const oversized = "x".repeat(MAX_AI_METADATA_INPUT_CHARS * 2);
 
     expect(
-      await generateTextMetadata(job, telemetry, oversized, "Title")
+      await runStep(generateTextMetadata(job, telemetry, oversized, "Title"))
     ).toEqual({
       aiSummary: "Useful.",
       aiTags: ["design"],
     });
     expect(
-      await generateLinkMetadata(
-        job,
-        telemetry,
-        oversized,
-        "https://example.com"
+      await runStep(
+        generateLinkMetadata(job, telemetry, oversized, "https://example.com")
       )
     ).toEqual({ aiSummary: "Useful.", aiTags: ["design"] });
     await telemetry.flush();
@@ -102,7 +100,9 @@ describe("AI metadata generation", () => {
           ...(language === undefined ? {} : { language }),
         },
       });
-      expect(await generateTextMetadata(job, telemetry, "디자인")).toEqual({
+      expect(
+        await runStep(generateTextMetadata(job, telemetry, "디자인"))
+      ).toEqual({
         aiSummary: "디자인 노트.",
         aiTags: ["디자인"],
         ...(expected ? { aiLanguage: expected } : {}),
@@ -131,7 +131,7 @@ describe("AI metadata generation", () => {
     const { events, job, telemetry } = setup(row.answer as OpAnswer);
     let failure: unknown;
     try {
-      await generateTextMetadata(job, telemetry, "Text");
+      await runStep(generateTextMetadata(job, telemetry, "Text"));
     } catch (error) {
       failure = error;
     }
