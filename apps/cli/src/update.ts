@@ -10,8 +10,10 @@ import {
   SemVer,
 } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
+import { configDir } from "./configDir";
+import { text } from "./i18n";
 import { isInteractive } from "./mode";
-import { configDir, VERSION } from "./runtime";
+import { VERSION } from "./runtime";
 
 // Once a day at most, a person at a terminal hears that a newer teak-cli is
 // out. The check asks the npm registry for the latest version and sends
@@ -72,7 +74,10 @@ export const checkForUpdate = Effect.fnUntraced(function* <R>(input: {
   }
   state.notifiedAt = input.now;
   return {
-    notice: `teak-cli ${state.latest} is out (you have ${input.current}). Update with: npm install -g teak-cli@latest`,
+    notice: text("update.available", {
+      latest: state.latest,
+      current: input.current,
+    }),
     state,
   };
 });

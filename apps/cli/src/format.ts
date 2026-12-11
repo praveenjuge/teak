@@ -1,6 +1,7 @@
 import { formatLinkPrice } from "@teak/shared/price";
 import { formatBytes } from "@teak/shared/utils/formatBytes";
 import type { Card, CardLinkRef, CardLinks } from "teak-sdk";
+import { text as message } from "./i18n";
 import { plainOutput } from "./mode";
 
 // Characters a terminal draws two columns wide: CJK, Hangul, fullwidth forms
@@ -93,7 +94,7 @@ export const formatCardLine = (card: CardLineInput, plain = false) => {
     .map((tag) => `#${tag}`)
     .join(" ");
   const age = savedAge(card);
-  const hidden = card.isHidden ? "  hidden" : "";
+  const hidden = card.isHidden ? `  ${message("card.hiddenTag")}` : "";
   return `${card.id}  ${card.type.padEnd(8)}  ${snippet}  ${tags}  ${age}${hidden}`.trim();
 };
 
@@ -115,11 +116,17 @@ const cardCells = (card: CardLineInput) => {
       .slice(0, 4)
       .map((tag) => `#${tag}`)
       .join(" "),
-    `${savedAge(card)}${card.isHidden ? " hidden" : ""}`,
+    `${savedAge(card)}${card.isHidden ? ` ${message("card.hiddenTag")}` : ""}`,
   ];
 };
 
-const CARD_HEADERS = ["ID", "Type", "Content", "Tags", "Age"];
+const cardHeaders = () => [
+  message("table.id"),
+  message("table.type"),
+  message("table.content"),
+  message("table.tags"),
+  message("table.age"),
+];
 
 /**
  * A listing for a person: a header row, then one card per row in aligned
@@ -132,8 +139,9 @@ export const formatCardTable = (
   if (plain) {
     return cards.map((card) => formatCardLine(card, true)).join("\n");
   }
-  const rows = [CARD_HEADERS, ...cards.map(cardCells)];
-  const widths = CARD_HEADERS.map((_, column) =>
+  const headers = cardHeaders();
+  const rows = [headers, ...cards.map(cardCells)];
+  const widths = headers.map((_, column) =>
     Math.max(...rows.map((row) => displayWidth(row[column] ?? "")))
   );
   return rows
@@ -189,9 +197,9 @@ const transcriptBlock = (transcript: string | null | undefined) => {
   const text = transcript.trim();
   return [
     "",
-    "Transcript:",
+    message("card.transcript"),
     text.length > TRANSCRIPT_PREVIEW_CHARS
-      ? `${text.slice(0, TRANSCRIPT_PREVIEW_CHARS)}… (full text with --json)`
+      ? `${text.slice(0, TRANSCRIPT_PREVIEW_CHARS)}… ${message("card.fullTextWithJson")}`
       : text,
   ];
 };
@@ -201,7 +209,7 @@ const SAVED_AGAIN_AFTER_MS = 60_000;
 const savedAgainLine = (card: { createdAt: number; savedAt?: number }) =>
   card.savedAt !== undefined &&
   card.savedAt - card.createdAt > SAVED_AGAIN_AFTER_MS
-    ? `saved again: ${new Date(card.savedAt).toISOString()}`
+    ? message("card.savedAgain", { when: new Date(card.savedAt).toISOString() })
     : null;
 
 export const formatCreated = (result: {
@@ -211,30 +219,58 @@ export const formatCreated = (result: {
   wasArchived?: boolean;
 }) =>
   result.resaved
-    ? `Already in Teak, moved to the top${result.wasArchived ? " and out of Archive" : ""}: ${result.cardId}  ${result.appUrl}`
+    ? `${message(result.wasArchived ? "card.resavedFromArchive" : "card.resaved")}: ${result.cardId}  ${result.appUrl}`
     : `${result.cardId}  ${result.appUrl}`;
+
+type DetailField =
+  | "aiTags"
+  | "colors"
+  | "created"
+  | "done"
+  | "favorite"
+  | "from"
+  | "hidden"
+  | "id"
+  | "inTrash"
+  | "notes"
+  | "open"
+  | "pinned"
+  | "summary"
+  | "tags"
+  | "title"
+  | "type"
+  | "updated"
+  | "url";
+
+const field = (name: DetailField, value: string) =>
+  `${message(`card.field.${name}`)}: ${value}`;
 
 export const formatDetail = (card: Card) =>
   [
-    `id: ${card.id}`,
-    `type: ${card.type}`,
-    card.metadataTitle ? `title: ${card.metadataTitle}` : null,
-    `created: ${new Date(card.createdAt).toISOString()}`,
+    field("id", card.id),
+    field("type", card.type),
+    card.metadataTitle ? field("title", card.metadataTitle) : null,
+    field("created", new Date(card.createdAt).toISOString()),
     savedAgainLine(card),
-    `updated: ${new Date(card.updatedAt).toISOString()}`,
-    card.isFavorited ? "favorite: yes" : null,
-    card.isPinned ? "pinned: yes" : null,
+    field("updated", new Date(card.updatedAt).toISOString()),
+    card.isFavorited ? field("favorite", message("card.yes")) : null,
+    card.isPinned ? field("pinned", message("card.yes")) : null,
     card.completedAt
-      ? `done: ${new Date(card.completedAt).toISOString()}`
+      ? field("done", new Date(card.completedAt).toISOString())
       : null,
-    card.isHidden ? "hidden: yes (search #secret or #hidden)" : null,
-    card.isDeleted ? "in trash: yes" : null,
-    card.url ? `url: ${card.url}` : null,
+    card.isHidden ? field("hidden", message("card.hiddenYes")) : null,
+    card.isDeleted ? field("inTrash", message("card.yes")) : null,
+    card.url ? field("url", card.url) : null,
     card.sourceUrl
-      ? `from: ${card.sourceTitle ? `${card.sourceTitle} <${card.sourceUrl}>` : card.sourceUrl}`
+      ? field(
+          "from",
+          card.sourceTitle
+            ? `${card.sourceTitle} <${card.sourceUrl}>`
+            : card.sourceUrl
+        )
       : null,
     card.linkPrice
-      ? `price: ${formatLinkPrice(
+      ? `${message("card.field.price")}: ${formatLinkPrice(
           {
             amount: card.linkPrice.amount,
             currency: card.linkPrice.currency ?? undefined,
@@ -243,14 +279,14 @@ export const formatDetail = (card: Card) =>
         )}`
       : null,
     fileLine(card),
-    card.notes ? `notes: ${card.notes}` : null,
-    card.tags.length ? `tags: ${card.tags.join(", ")}` : null,
-    card.aiTags.length ? `ai tags: ${card.aiTags.join(", ")}` : null,
+    card.notes ? field("notes", card.notes) : null,
+    card.tags.length ? field("tags", card.tags.join(", ")) : null,
+    card.aiTags.length ? field("aiTags", card.aiTags.join(", ")) : null,
     card.colors.length
-      ? `colors: ${card.colors.map((color) => color.hex).join(" ")}`
+      ? field("colors", card.colors.map((color) => color.hex).join(" "))
       : null,
-    card.aiSummary ? `summary: ${card.aiSummary}` : null,
-    `open: ${card.appUrl}`,
+    card.aiSummary ? field("summary", card.aiSummary) : null,
+    field("open", card.appUrl),
     ...(card.content.trim() ? ["", card.content] : []),
     ...transcriptBlock(card.aiTranscript),
   ]
@@ -259,12 +295,12 @@ export const formatDetail = (card: Card) =>
 
 const linkLine = (link: CardLinkRef) =>
   link.missing
-    ? `${link.id}  (missing)`
+    ? `${link.id}  ${message("links.missing")}`
     : `${link.id}  ${(link.type ?? "").padEnd(8)}  ${link.title ?? ""}`.trimEnd();
 
 export const formatCardLinks = (links: CardLinks) => {
   if (links.links.length === 0 && links.backlinks.length === 0) {
-    return "No links.";
+    return message("links.none");
   }
   const section = (title: string, items: CardLinkRef[], truncated: boolean) =>
     items.length === 0
@@ -272,11 +308,15 @@ export const formatCardLinks = (links: CardLinks) => {
       : [
           title,
           ...items.map(linkLine),
-          ...(truncated ? ["and more (first 100 shown)"] : []),
+          ...(truncated ? [message("links.more")] : []),
         ];
-  const links_ = section("Links", links.links, links.linksTruncated);
+  const links_ = section(
+    message("links.links"),
+    links.links,
+    links.linksTruncated
+  );
   const backlinks = section(
-    "Linked from",
+    message("links.linkedFrom"),
     links.backlinks,
     links.backlinksTruncated
   );

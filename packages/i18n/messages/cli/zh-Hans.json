@@ -1,0 +1,616 @@
+{
+  "errors": {
+    "stopped": "已停止。",
+    "requestFailed": "请求失败",
+    "requestId": "请求 ID：{requestId}",
+    "signIn": {
+      "accountChanged": "已登录的账户发生了变化。",
+      "accountUnverified": "无法验证你的账户。",
+      "notCompleted": "登录未完成。",
+      "previousKept": "你现有的会话仍然保存着。请先运行 teak logout，再重新登录。",
+      "providerChanged": "登录过程中认证方式发生了变化。请重新运行 teak login。",
+      "signedOut": "登录因退出登录而取消。请重新运行 teak login。",
+      "tokenRejected": "无法完成 Teak 登录。",
+      "unexpectedIssuer": "找到的认证服务器与 TEAK_AUTH_URL 不一致。"
+    },
+    "wait": {
+      "seconds": "{count, plural, other {# 秒}}",
+      "minutes": "{count, plural, other {# 分钟}}",
+      "hours": "{count, plural, other {# 小时}}"
+    },
+    "next": {
+      "seeOptions": "查看选项：{command}",
+      "seeCommands": "查看命令和选项：teak --help",
+      "signIn": "登录：teak login（或设置 TEAK_API_KEY）",
+      "tryAgainIn": "请在 {wait}后重试。",
+      "waitAMoment": "请稍等片刻后重试。",
+      "timeout": "请重试，或用 TEAK_API_REQUEST_TIMEOUT_MS（毫秒）延长等待时间。",
+      "checkConnection": "请检查网络连接。CLI 正在使用 {apiUrl}（设置 TEAK_API_URL 可更改）。",
+      "tryAgainSoon": "请稍后重试。",
+      "findCardId": "查找卡片 ID：{search}（废纸篓中的卡片用 {trash}）"
+    }
+  },
+  "batch": {
+    "summary": {
+      "cards": "{total} 张卡片中已完成 {done} 张；{failed} 张失败。",
+      "folders": "{total} 个文件夹中已完成 {done} 个；{failed} 个失败。",
+      "highlights": "{total} 条高亮中已完成 {done} 条；{failed} 条失败。"
+    },
+    "retry": "重试失败的项：{command}"
+  },
+  "cards": {
+    "delete": {
+      "confirm": "{count, plural, one {永久删除这张卡片？} other {永久删除这 # 张卡片？}}此操作无法撤销。",
+      "needsYes": "--permanent 无法撤销；添加 --yes 以确认",
+      "forever": "已永久删除 {id}",
+      "trashed": "已将 {id} 移到废纸篓。撤销：teak restore {id}"
+    },
+    "archive": {
+      "archived": "已归档 {id}",
+      "unarchived": "已将 {id} 放回资料库"
+    },
+    "thumbnail": {
+      "fileOrReset": "请传入图片文件或 --reset，不要同时传入",
+      "reset": "{id} 显示其原始图片",
+      "needsFile": "请传入图片文件，或 --reset",
+      "replaced": "已替换 {id} 的图片"
+    },
+    "refresh": {
+      "started": "正在刷新 {id}。查看：teak cards get {id}"
+    },
+    "duplicate": {
+      "none": "没有卡片保存了此 URL"
+    },
+    "content": {
+      "documentCut": "Teak 保留文档的前 500 页和 524,288 个字符；此文档更长。",
+      "partlyRead": "只读取到了此文档文本的开头部分；请稍后重试以获取全部内容。",
+      "articleCut": "Teak 保留文章的前 524,288 个字符；此文章更长。"
+    },
+    "open": {
+      "noBrowser": "无法在此处打开浏览器。请打开上面的链接查看卡片。"
+    },
+    "savePdf": {
+      "saved": "已将 PDF 保存为 {id}",
+      "already": "已保存为 {id}"
+    },
+    "create": {
+      "openTip": "打开：teak open {id}",
+      "needsInput": "请提供文本、URL、文件路径、--url、--file 或 stdin"
+    },
+    "bulk": {
+      "resaved": "（已在 Teak 中，已移到顶部）",
+      "operationOneOf": "操作必须是以下之一：{operations}",
+      "badInput": "批量输入必须是 JSON 数组或 {shape}",
+      "itemCount": "批量输入必须包含 1 到 {max} 项",
+      "dryRunOk": "将对 {count, plural, other {# 项}}运行 {operation}；每项都有所需字段。未做任何更改。",
+      "dryRunProblems": "{count, plural, other {# 项}}中有 {problems} 项会失败。未做任何更改。",
+      "summary": "{total, plural, other {# 项}}中已完成 {done} 项。",
+      "summaryFailed": "{total, plural, other {# 项}}中已完成 {done} 项；{failed} 项失败。",
+      "retry": "只重试失败的卡片（{ids}），把它们的项放进新文件。"
+    },
+    "changes": {
+      "none": "此后没有更改。"
+    },
+    "download": {
+      "noFile": "此卡片没有可下载的文件"
+    }
+  },
+  "common": {
+    "nothingDeleted": "未删除任何内容。",
+    "none": "（无）",
+    "starting": "正在开始…",
+    "cards": "{count, plural, other {# 张卡片}}",
+    "notFound": "未找到",
+    "nothingChanged": "未做任何更改。",
+    "failed": "失败",
+    "warning": "警告："
+  },
+  "files": {
+    "noFileAt": "{file} 处没有文件",
+    "stdinTooBig": "stdin 输入不能超过 1MB",
+    "stdinUnreadable": "无法读取 stdin",
+    "apiKey": {
+      "pipeIt": "--api-key - 从 stdin 读取密钥；请通过管道传入：{command}",
+      "prompt": "Teak API 密钥：",
+      "empty": "--api-key - 未从 stdin 读到密钥",
+      "oneLine": "--api-key - 只从 stdin 读取一行密钥"
+    },
+    "tooBig": "文件不能超过 {max} 字节",
+    "unsupported": "不支持的文件类型",
+    "sourceNotForFiles": "--source-url 和 --source-title 用于文本和链接，不适用于文件",
+    "exists": "{target} 已存在；传入 --force 以替换",
+    "output": {
+      "notJson": "-o 接受保存路径；要输出 JSON 请添加 --json（或用 -o ./json 保存为名为 json 的文件）",
+      "stdoutAndJson": "-o - 会把文件写到 stdout，而 --json 也会输出到那里；请只用其一",
+      "terminal": "-o - 会把文件打印到终端；请通过管道传给某个命令，或传入 {option}"
+    },
+    "saved": "已保存 {target}",
+    "download": {
+      "notWebAddress": "Teak 返回的下载链接不是网址",
+      "failed": "下载失败，状态码 {status}"
+    }
+  },
+  "account": {
+    "plan": {
+      "pro": "Pro 方案 · {cards, plural, other {# 张卡片}}",
+      "free": "免费方案 · {cards} / {limit, plural, other {# 张卡片}}"
+    },
+    "language": "语言：{language}"
+  },
+  "tags": {
+    "edited": {
+      "tags": "标签：{tags}",
+      "aiTags": "AI 标签：{tags}"
+    },
+    "operation": {
+      "done": {
+        "rename": "已在 {count, plural, other {# 张卡片}}上将“{from}”重命名为“{to}”。",
+        "merge": "已在 {count, plural, other {# 张卡片}}上将“{from}”合并到“{to}”。",
+        "delete": "已从 {count, plural, other {# 张卡片}}上删除“{from}”。"
+      },
+      "failed": {
+        "rename": "未能完成“{from}”的重命名。{total, plural, other {# 张卡片}}中已更改 {changed} 张。",
+        "merge": "未能完成“{from}”的合并。{total, plural, other {# 张卡片}}中已更改 {changed} 张。",
+        "delete": "未能完成“{from}”的删除。{total, plural, other {# 张卡片}}中已更改 {changed} 张。"
+      },
+      "running": {
+        "rename": "正在将“{from}”重命名为“{to}”：目前 {total, plural, other {# 张卡片}}中已更改 {changed} 张。查看：teak tags status {id}",
+        "merge": "正在将“{from}”合并到“{to}”：目前 {total, plural, other {# 张卡片}}中已更改 {changed} 张。查看：teak tags status {id}",
+        "delete": "正在删除“{from}”：目前 {total, plural, other {# 张卡片}}中已更改 {changed} 张。查看：teak tags status {id}"
+      },
+      "keepsGoing": "标签更改仍在 Teak 上进行。查看：teak tags status {id}",
+      "progress": "{total, plural, other {# 张卡片}}中已更改 {changed} 张",
+      "stoppedWaiting": "等待 {waited}后已停止等待。标签更改仍在进行。",
+      "check": "查看：teak tags status {id}"
+    },
+    "dryRun": {
+      "delete": "将从资料库中的 {count, plural, other {# 张卡片}}以及归档和废纸篓中的卡片上移除“{from}”。未做任何更改。",
+      "merge": "将在资料库中的 {count, plural, other {# 张卡片}}以及归档和废纸篓中的卡片上把“{from}”合并到“{to}”。未做任何更改。",
+      "rename": "将在资料库中的 {count, plural, other {# 张卡片}}以及归档和废纸篓中的卡片上把“{from}”重命名为“{to}”。未做任何更改。"
+    },
+    "delete": {
+      "confirm": "从资料库中的 {count, plural, other {# 张卡片}}以及归档和废纸篓中的卡片上移除“{from}”？此操作无法撤销。",
+      "needsYes": "删除标签会更改所有带有它的卡片；添加 --yes 以确认"
+    },
+    "none": "还没有标签。"
+  },
+  "export": {
+    "none": "还没有导出。开始导出：teak export",
+    "status": "导出 {id}：{status}",
+    "processed": "{count, plural, other {已处理 # 张卡片}}",
+    "counts": "{cards, plural, other {# 张卡片}}，{files, plural, other {# 个文件}}",
+    "readyUntil": "可下载至 {when}。下载：teak export download",
+    "nextAvailable": "下次可导出时间：{when}",
+    "check": "查看：teak export status",
+    "keepsGoing": "导出仍在 Teak 上进行。查看：teak export status",
+    "stoppedWaiting": "等待 {waited}后已停止等待。导出仍在进行。",
+    "noneReady": "没有可下载的导出。查看：teak export status",
+    "weekly": "每 7 天可以开始一次导出。",
+    "waitTip": "等待完成：teak export --wait，或在就绪后保存：teak export download"
+  },
+  "folders": {
+    "notFound": "未找到文件夹：{ref}",
+    "rules": {
+      "addsTags": "添加标签：{tags}",
+      "files": "自动归入：{query}",
+      "filesPaused": "自动归入：{query}（已暂停）",
+      "pauseOrResume": "请选择 --pause 或 --resume，不要同时使用"
+    },
+    "smart": "智能：{query}",
+    "ruleRun": {
+      "status": "规则运行 {id}：{status}",
+      "counts": "归入 {filed, plural, other {# 张卡片}}，标记 {tagged, plural, other {# 张卡片}}",
+      "canUndo": "（可以撤销）",
+      "check": "查看：{command}",
+      "keepsGoing": "规则运行仍在 Teak 上进行。",
+      "progress": "已归入 {filed, plural, other {# 张卡片}}，已标记 {tagged, plural, other {# 张卡片}}",
+      "stoppedWaiting": "等待 {waited}后已停止等待。规则运行仍在进行。",
+      "none": "{folder} 还没有规则运行"
+    },
+    "none": "还没有文件夹。",
+    "smartHasNoRules": "智能文件夹没有规则；请去掉 --query 或规则选项",
+    "update": {
+      "needsChange": "请提供新名称、--color 或 --query"
+    },
+    "delete": {
+      "confirm": "{count, plural, one {删除文件夹“{name}”？其中的卡片会保留。} other {删除这 # 个文件夹？其中的卡片会保留。}}此操作无法撤销。",
+      "needsYes": "删除文件夹无法撤销；添加 --yes 以确认",
+      "done": "已删除文件夹 {ref}；其中的卡片已保留"
+    },
+    "cards": {
+      "added": "已将 {count, plural, other {# 张卡片}}添加到 {folder}",
+      "removed": "已从 {folder} 移除 {count, plural, other {# 张卡片}}",
+      "atFolderLimit": "已达到一张卡片可加入的文件夹数量上限"
+    }
+  },
+  "highlights": {
+    "notAnchored": "（尚未在保存的文章中找到）",
+    "none": "此卡片没有高亮。",
+    "note": {
+      "textOrClear": "请提供笔记文本或 --clear，不要同时提供",
+      "needsText": "请提供笔记文本，或 --clear"
+    },
+    "delete": {
+      "confirm": "{count, plural, one {删除这条高亮及其笔记？} other {删除这 # 条高亮及其笔记？}}此操作无法撤销。",
+      "needsYes": "删除高亮无法撤销；添加 --yes 以确认",
+      "done": "已移除高亮 {id}"
+    }
+  },
+  "list": {
+    "empty": {
+      "search": "没有卡片匹配该搜索。",
+      "filters": "没有卡片匹配这些筛选条件。",
+      "favorites": "还没有收藏的卡片。",
+      "similar": "还没有相似的卡片。",
+      "trash": "废纸篓是空的。",
+      "cards": "没有卡片。"
+    },
+    "stoppedAt": "已在 {count, plural, other {# 张卡片}}处停止；列表还有更多。",
+    "similar": {
+      "pending": "仍在分析这张卡片。请稍后重试。",
+      "missing": "该卡片在废纸篓中或未找到。"
+    },
+    "nextPage": "下一页：--next {cursor}"
+  },
+  "table": {
+    "id": "ID",
+    "type": "类型",
+    "content": "内容",
+    "tags": "标签",
+    "age": "时间"
+  },
+  "card": {
+    "transcript": "转写文本：",
+    "fullTextWithJson": "（用 --json 查看全文）",
+    "savedAgain": "再次保存：{when}",
+    "resaved": "已在 Teak 中，已移到顶部",
+    "resavedFromArchive": "已在 Teak 中，已移到顶部并移出归档",
+    "yes": "是",
+    "hiddenYes": "是（搜索 #secret 或 #hidden）",
+    "field": {
+      "id": "ID",
+      "type": "类型",
+      "title": "标题",
+      "created": "创建",
+      "updated": "更新",
+      "favorite": "收藏",
+      "pinned": "置顶",
+      "done": "完成",
+      "hidden": "隐藏",
+      "inTrash": "在废纸篓中",
+      "url": "URL",
+      "from": "来源",
+      "price": "价格",
+      "notes": "笔记",
+      "tags": "标签",
+      "aiTags": "AI 标签",
+      "colors": "颜色",
+      "summary": "摘要",
+      "open": "打开"
+    },
+    "hiddenTag": "隐藏"
+  },
+  "links": {
+    "missing": "（缺失）",
+    "none": "没有链接。",
+    "more": "还有更多（显示前 100 个）",
+    "links": "链接到",
+    "linkedFrom": "被链接自"
+  },
+  "options": {
+    "limit": {
+      "invalid": "数量必须是正数",
+      "help": "要列出多少张卡片"
+    },
+    "time": {
+      "invalid": "必须是时间，例如 2026-01-01、2026-01-01T09:30:00Z、3d（3 天前）或毫秒时间戳"
+    },
+    "timeout": {
+      "invalid": "超时必须是时长，例如 90s、10m 或 1h"
+    },
+    "oneOf": "{name} 必须是以下之一：{values}",
+    "hex": {
+      "invalid": "hex 必须是颜色，例如 #112233",
+      "help": "精确颜色，可重复"
+    },
+    "paletteColor": {
+      "invalid": "调色板颜色必须是十六进制代码，例如 #FF5500"
+    },
+    "date": {
+      "invalid": "日期必须是类似 \"today\"、\"last week\"、\"march 2026\" 或 \"2026-01-01 to 2026-02-01\" 的短语",
+      "help": "创建于某个时间段，例如 \"last week\" 或 \"march 2026\""
+    },
+    "mustBe": "{name} 必须是 {values}",
+    "seed": {
+      "invalid": "种子必须是 0 到 {max} 之间的整数",
+      "help": "配合 --sort shuffle：相同的种子得到相同的顺序"
+    },
+    "cursor": {
+      "help": "--next 的旧名称",
+      "renamed": "--cursor 现在是 --next"
+    },
+    "query": {
+      "quoteDash": "含有 - 的搜索请加引号：{example}"
+    },
+    "similarTo": {
+      "help": "只显示与某张卡片含义最接近的卡片"
+    },
+    "type": {
+      "help": "卡片类型；重复以匹配其中任意一种"
+    },
+    "tag": {
+      "help": "精确标签；重复以匹配其中任意一个"
+    },
+    "favorited": {
+      "help": "只显示收藏"
+    },
+    "pinned": {
+      "help": "只显示置顶卡片，按置顶顺序"
+    },
+    "trashed": {
+      "help": "只显示废纸篓中的卡片"
+    },
+    "archived": {
+      "help": "只显示已归档的卡片"
+    },
+    "folder": {
+      "help": "此文件夹中的卡片，按名称或 ID"
+    },
+    "style": {
+      "help": "视觉风格，可重复：{values}"
+    },
+    "hue": {
+      "help": "色系，可重复：{values}"
+    },
+    "mode": {
+      "help": "--query 查找卡片的方式：hybrid（词语和含义，默认）、keyword 或 semantic"
+    },
+    "next": {
+      "help": "从列表停止处继续"
+    },
+    "sort": {
+      "help": "newest、oldest、relevance（最佳匹配，配合 --query）、shuffle、title（A–Z）、site、updated 或 opened"
+    },
+    "createdAfter": {
+      "help": "在某个时间或之后保存：2026-01-01、3d（3 天前）或毫秒时间戳"
+    },
+    "createdBefore": {
+      "help": "在某个时间或之前保存：2026-01-01、3d（3 天前）或毫秒时间戳"
+    },
+    "include": {
+      "help": "content、metadata、processing"
+    },
+    "all": {
+      "help": "跟随每一页，最多 {count, plural, other {# 张卡片}}"
+    }
+  },
+  "global": {
+    "json": "在 stdout 输出一个 JSON 文档",
+    "fields": "配合 --json，只保留这些键，例如 id,url,tags",
+    "apiKey": "Teak API 密钥，或用 - 从 stdin 读取（或设置 TEAK_API_KEY；放在参数里的密钥对其他进程可见）",
+    "apiUrl": "Teak API 基础 URL（与 TEAK_API_URL 相同）",
+    "trace": "把此命令的追踪发送到 Teak 并打印其 ID（或设置 TEAK_OTLP_URL）",
+    "fieldsInvalid": "fields 必须是类似 id,url 的名称",
+    "fieldsNeedJson": "--fields 需配合 --json 使用"
+  },
+  "usage": {
+    "unrecognizedFlag": "无法识别的参数：{flag}（命令 teak {command}）",
+    "missingSubcommand": "“{command}”缺少子命令",
+    "searchHint": "要从搜索中排除某项，请加引号：{quoted}，或在前面加 --：{dashed}"
+  },
+  "update": {
+    "available": "teak-cli {latest} 已发布（你的版本是 {current}）。更新：npm install -g teak-cli@latest"
+  },
+  "credentialLock": {
+    "uncertain": "凭据锁的归属不确定；重试前请检查该锁。",
+    "unsafe": "凭据锁不安全。",
+    "timedOut": "等待凭据锁超时；重试前请检查不确定的归属。",
+    "invalidTimeout": "凭据锁超时设置无效。"
+  },
+  "auth": {
+    "signOutFailed": "无法断开 Teak CLI。你的凭据仍然保存着。请检查网络连接后重新运行 teak logout。",
+    "signedOutHere": "已在此设备上退出登录。要断开其他安装，请前往 设置 → 安全 → 已连接的应用。",
+    "loggedOut": "已退出 Teak。",
+    "browserTimedOut": "等待浏览器登录超时。",
+    "callback": {
+      "invalid": "Teak 登录回调无效。",
+      "completing": "登录已在完成中。",
+      "returnToTerminal": "请回到终端完成登录。",
+      "failed": "无法完成 Teak 登录。请重新运行 teak login。"
+    },
+    "openLink": "请打开上面的链接登录。",
+    "noBrowser": "无法打开浏览器。请打开上面的链接登录。",
+    "noCallbackPort": "无法绑定本地 OAuth 回调端口。",
+    "loggedIn": "已登录 Teak。",
+    "signedInAs": "已通过 {source} 以 {email} 登录。"
+  },
+  "fields": {
+    "unknown": "{count, plural, other {未知字段}} {names}；此处可用字段：{known}",
+    "changeMade": "已完成更改。"
+  },
+  "interrupted": {
+    "changeMayFinish": "已发送的更改可能仍会完成；再次运行命令前请先检查。"
+  },
+  "program": {
+    "sayHowManyCardsIn": "显示资料库中有多少张卡片带有该标签；不做任何更改",
+    "donTAskForConfirmation": "不要求确认",
+    "aCardId": "卡片 ID",
+    "cardIds": "卡片 ID",
+    "searchTextTheSameAs": "搜索文本，与 --query 相同",
+    "searchCardsEGSite": "搜索卡片，例如 'site:github.com tag:design' 或 \"design -tag:old\"",
+    "listTheCardsClosestIn": "列出与某张卡片含义最接近的卡片",
+    "textAUrlOrA": "文本、URL 或文件路径；省略时读取 stdin",
+    "saveALinkAnyText": "保存链接；任何文本都会成为其内容",
+    "uploadAFile": "上传文件",
+    "commaSeparatedTags": "逗号分隔的标签",
+    "notesToAddToThe": "要添加到卡片的笔记",
+    "thePageTheTextCame": "文本来源的页面；它仍是文本，不是链接",
+    "theTitleOfThatPage": "该页面的标题",
+    "cardTypeOmitToLet": "卡片类型；省略则由 Teak 识别链接、引用和调色板",
+    "saveTextALinkOr": "把文本、链接或文件保存为卡片",
+    "deleteForeverInsteadOfMoving": "永久删除，而不是移到废纸篓",
+    "skipTheConfirmationForPermanent": "跳过 --permanent 的确认",
+    "moveCardsToTrashOr": "把卡片移到废纸篓，或永久删除",
+    "printACardSText": "打印卡片的文本：文档的文本或转写文本，或用 --kind article 打印链接的文章",
+    "whereToSaveItOr": "保存位置，或用 - 输出到 stdout；默认为其文件名",
+    "replaceAnExistingFile": "替换已有文件",
+    "saveACardSOriginal": "保存卡片的原始文件",
+    "listCards": "列出卡片",
+    "listCardsInTrash": "列出废纸篓中的卡片",
+    "restoreCardsFromTrash": "从废纸篓恢复卡片",
+    "refreshSummariesTagsAndLink": "刷新卡片的摘要、标签和链接预览",
+    "archiveCardsHideThemFrom": "归档卡片：从资料库隐藏但不删除",
+    "returnArchivedCardsToThe": "把已归档的卡片放回资料库",
+    "listTheCardsACard": "列出某张卡片用 [[…]] 链接到的卡片，以及链接到它的卡片",
+    "openACardInTeak": "在网页版 Teak 中打开卡片",
+    "favoriteACard": "收藏卡片",
+    "removeACardFromFavorites": "取消收藏卡片",
+    "unpinACard": "取消置顶卡片",
+    "markALinkReadWatched": "把链接标记为已读、已看、已买或已完成",
+    "markALinkNotDone": "把链接标记为未完成",
+    "showACardSDetails": "显示卡片的详细信息",
+    "newContentOrToRead": "新内容，或用 - 读取 stdin",
+    "theCardSNotes": "卡片的笔记",
+    "theCardSLink": "卡片的链接",
+    "replacesTheCardSOwn": "替换卡片自身的标签",
+    "addAColorToA": "给调色板卡片添加颜色；可重复",
+    "removeAColorFromA": "从调色板卡片移除颜色（在任何 --add-color 之前）；可重复",
+    "changeACardSContent": "更改卡片的内容、标题、笔记、链接、标签或调色板颜色",
+    "listFavoriteCards": "列出收藏的卡片",
+    "everyPinnedCardSId": "每张置顶卡片的 ID，从第一张到最后一张",
+    "reorderThePinnedCards": "重新排列置顶卡片",
+    "listTheCardsPinnedTo": "按顺序列出置顶的卡片",
+    "aLinkCard": "链接卡片",
+    "goBackToTheImage": "恢复为 Teak 为该链接找到的图片",
+    "replaceALinkCardS": "替换链接卡片的图片，或用 --reset 恢复",
+    "theLinkToLookFor": "要查找的链接",
+    "printTheIdOfThe": "打印保存了此链接的卡片 ID（忽略 http/https、www.、末尾斜杠、#片段（但不包括 #/ 或 #! 路由）以及 utm_*、fbclid 和 gclid 参数）；没有则以未找到退出",
+    "anArxivLinkCardS": "arXiv 链接卡片的 ID",
+    "saveAnArxivLinkS": "把 arXiv 链接的论文保存为文档卡片",
+    "jsonItemsOrNoFile": "JSON 项；- 或不带 --file 时读取 stdin",
+    "oldNameOfFile": "--file 的旧名称",
+    "checkEachItemHasThe": "检查每项是否有其操作所需的字段；不做任何更改",
+    "inputIsNowFile": "--input 现在是 --file",
+    "tZDDaysAgo": "2026-01-01、2026-01-01T09:30:00Z、3d（3 天前）或毫秒时间戳",
+    "continueFromWhereTheLast": "从上一页停止处继续",
+    "howManyCardsPerPage": "每页多少张卡片",
+    "listCardsChangedSinceA": "列出自某个时间以来更改过的卡片",
+    "listSearchCreateAndChange": "列出、搜索、创建和更改卡片",
+    "listTagsAndAddRemove": "列出标签，并添加、移除、重命名、合并或删除它们",
+    "listTagsWithHowMany": "列出标签以及使用每个标签的卡片数量",
+    "theTagsToAdd": "要添加的标签",
+    "addTagsToACard": "给卡片添加标签",
+    "theTagsToRemove": "要移除的标签",
+    "removeTagsFromACard": "从卡片移除标签，包括 Teak 添加的标签",
+    "teakTagsRmIsNow": "teak tags rm 现在是 teak tags remove",
+    "oldNameOfTagsRemove": "tags remove 的旧名称",
+    "theTagToRenameIn": "要重命名的标签，大小写不限",
+    "theNewNameAsWritten": "新名称，按输入原样",
+    "waitUntilEveryCardHas": "等待所有卡片都已更改",
+    "renameATagOnEvery": "在所有卡片上重命名标签，包括废纸篓和归档",
+    "theTagToMergeAway": "要合并掉的标签",
+    "theTagToKeep": "要保留的标签",
+    "replaceATagWithAnother": "在所有卡片上用另一个标签替换某个标签",
+    "theTagToRemoveFrom": "要从所有卡片移除的标签",
+    "removeATagFromEvery": "从所有卡片移除标签；卡片保留",
+    "theIdTagsRenameMerge": "tags rename、merge 或 delete 打印的 ID",
+    "waitUntilItFinishes": "等待完成",
+    "showHowFarATag": "显示标签重命名、合并或删除的进度",
+    "folderNameOrId": "文件夹名称或 ID",
+    "aRuleRunIdThe": "规则运行 ID；默认为该文件夹最近一次",
+    "listCreateAndChangeFolders": "列出、创建和更改文件夹",
+    "listFoldersWithHowMany": "列出文件夹及每个文件夹中的卡片数量；智能文件夹显示其搜索",
+    "showOneFolderItsId": "显示一个文件夹：ID、卡片数量、名称和智能搜索",
+    "theFolderSName": "文件夹名称",
+    "saveASearchAsA": "把搜索保存为智能文件夹，例如 'tag:design type:link'",
+    "aTagEveryCardPut": "放入文件夹的每张卡片都会获得的标签；可重复",
+    "fileCardsThatMatchThis": "把匹配此搜索的卡片归入文件夹，例如 'tag:fonts'",
+    "createAFolderOrWith": "创建文件夹，或配合 --query 创建显示匹配搜索的卡片的智能文件夹",
+    "replaceTheFolderSTags": "用这些替换文件夹的标签；可重复",
+    "clearTheFolderSTags": "清除文件夹的标签",
+    "fileCardsThatMatchThis2": "归入匹配此搜索的卡片",
+    "clearTheAutoFileSearch": "清除自动归入搜索",
+    "pauseTheAutoFileSearch": "暂停自动归入搜索",
+    "resumeTheAutoFileSearch": "恢复自动归入搜索",
+    "waitUntilTheRuleRun": "等待规则运行完成",
+    "showOrChangeAManual": "显示或更改手动文件夹的规则：其卡片获得的标签，以及把卡片归入其中的搜索。新规则会作用于你现有的卡片",
+    "showHowFarAFolder": "显示文件夹规则运行的进度以及能否撤销",
+    "undoAFolderRuleRun": "在一天内撤销文件夹规则运行：撤回它归入的卡片和添加的标签",
+    "newName": "新名称",
+    "aSmartFolderSNew": "智能文件夹的新搜索",
+    "renameAFolderChangeIts": "重命名文件夹、更改其颜色，或更改智能文件夹的搜索",
+    "folderNamesOrIds": "文件夹名称或 ID",
+    "deleteFoldersTheirCardsAre": "删除文件夹；其中的卡片保留",
+    "addCardsToAFolder": "把卡片添加到文件夹（智能文件夹不接受卡片）",
+    "removeCardsFromAFolder": "从文件夹移除卡片；卡片保留",
+    "listAddNoteAndDelete": "列出、添加、注释和删除链接文章中的高亮",
+    "aLinkCardSId": "链接卡片的 ID",
+    "listALinkSHighlights": "按文章顺序列出链接的高亮及其 ID 和笔记",
+    "textFromTheLinkS": "链接已保存文章中的文本",
+    "aNoteOnTheHighlight": "高亮的笔记",
+    "textJustBeforeTheQuote": "引文前面紧挨着的文本",
+    "textJustAfterTheQuote": "引文后面紧挨着的文本",
+    "highlightAPassageOfA": "高亮链接已保存文章中的一段，按文本查找（除非 --prefix 或 --suffix 指向其他位置，否则取第一个匹配）",
+    "highlightId": "高亮 ID",
+    "theNote": "笔记",
+    "removeTheNote": "移除笔记",
+    "writeOrChangeAHighlight": "写入或更改高亮的笔记，或用 --clear 清除",
+    "highlightIds": "高亮 ID",
+    "deleteHighlightsAndTheirNotes": "删除高亮及其笔记",
+    "waitThenSaveTheZip": "等待，然后把 ZIP 保存到此处，或用 - 输出到 stdout",
+    "waitUntilTheExportIs": "等待导出就绪",
+    "exportEveryCardAndOriginal": "把所有卡片和原始文件导出为 ZIP",
+    "showTheLatestExport": "显示最近的导出",
+    "whereToSaveTheZip": "ZIP 的保存位置，或用 - 输出到 stdout",
+    "saveTheLatestReadyExport": "保存最近就绪的导出",
+    "printTheSignInUrl": "打印登录 URL 而不是打开它",
+    "signInToTeakIn": "在浏览器中登录 Teak",
+    "signOutAndDisconnectThe": "退出登录并断开 CLI",
+    "checkHowTheCliSigns": "检查 CLI 的登录方式",
+    "showWhichAccountAndCredential": "显示 CLI 使用的账户和凭据",
+    "showYourAccountPlanAnd": "显示你的账户、方案和卡片用量",
+    "printAShellCompletionScript": "打印 teak 的 shell 补全脚本",
+    "theCommandToExplain": "要说明的命令",
+    "findCommandsByWhatThey": "按功能查找命令",
+    "showHelpForTeakOr": "显示 teak 或某个命令的帮助",
+    "commandLineClientForTeak": "Teak 命令行客户端",
+    "waitTimeout": "配合 --wait，超过此时长后停止等待（默认 {duration}）",
+    "contentKind": "一种文本类型：{kinds}",
+    "oldWayTo": "{command} 的旧写法",
+    "flagIsNowCommand": "{flag} 现在是独立命令：{command}",
+    "pinCard": "把卡片置顶到资料库顶部（最多 {max} 张）",
+    "thumbnailFile": "小于 {size} 的 JPEG、PNG、WebP、GIF 或 AVIF 图片",
+    "bulk": "从 JSON 文件对最多 {max} 张卡片运行一个操作",
+    "shortcut": "{description}（{command}）"
+  },
+  "help": {
+    "exit": {
+      "success": "成功",
+      "failed": "请求失败、等待超时，或批量中的部分项失败",
+      "usage": "用法错误：未知的命令或选项、错误的值，或缺少 --yes",
+      "auth": "未登录，或 API 密钥被拒绝",
+      "notFound": "未找到",
+      "rateLimited": "请求过于频繁",
+      "stopped": "用 Ctrl+C 停止（被终止时为 143，挂断时为 129）"
+    },
+    "env": {
+      "apiKey": "API 密钥；代替已保存的登录使用",
+      "apiUrl": "API 基础 URL（默认 https://teakvault.com/api）",
+      "timeout": "单个请求可用的时长（默认 10000）",
+      "otlp": "把每个命令的追踪（OTLP/JSON）发送到此处；--trace 使用 Teak 自己的地址",
+      "lang": "显示语言（en、es、pt-BR、de、fr、ja、ko、zh-Hans）；--json、CI 和智能体使用英文",
+      "agents": "从不提示输入或打开浏览器",
+      "noUpdateCheck": "不再每天向 npm 询问是否有更新的 teak-cli"
+    },
+    "exitCodes": "退出码",
+    "environment": "环境变量",
+    "json": "给任意命令加上 --json，可在 stdout 得到一个 JSON 文档；加上 --fields 可只保留部分键。",
+    "jsonError": "使用 --json 时，错误会以一行输出到 stderr：{shape}。",
+    "find": "按功能查找命令：{search}。JSON 格式的帮助：{json}",
+    "search": {
+      "needsWords": "说说你想做什么：{example}",
+      "none": "没有匹配的命令。查看所有命令：teak --help"
+    },
+    "shortcuts": "快捷命令"
+  }
+}

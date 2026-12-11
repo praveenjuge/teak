@@ -232,6 +232,10 @@ An error is a headline, any request ID for [Support](/docs/support), and what to
 
 With `CI` set, or in a coding agent's shell (`CLAUDECODE`, `CURSOR_AGENT`, `GEMINI_CLI`, `CODEX_SANDBOX` or `AI_AGENT`), the CLI never prompts, opens a browser or shows tips; a command that would ask needs `--yes`. Reads retry up to twice when Teak is busy (`429`, `502`, `503`, `504`) or the network drops, waiting up to 5 seconds.
 
+### Language
+
+Help, messages and errors follow your Teak language from Settings, which the CLI learns when `teak whoami` or `teak auth status` runs; until then it follows your system's (`LANG`). `TEAK_LANG=de` picks one for a run: `en`, `es`, `pt-BR`, `de`, `fr`, `ja`, `ko` or `zh-Hans`. `--json` always gets English, and so do CI and agents' shells unless `TEAK_LANG` is set, and piped listings print the same tab-separated rows in every language, so scripts read the same output everywhere.
+
 ### Updates
 
 At most daily, in a terminal, the CLI checks npm for a newer `teak-cli` and prints the update command (never with `--json`, piped, in CI or agents' shells). `TEAK_NO_UPDATE_CHECK=1` turns it off.

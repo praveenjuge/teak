@@ -12,6 +12,7 @@ import {
   Option,
 } from "effect";
 import { isPlatformError } from "effect/PlatformError";
+import { text } from "./i18n";
 
 // One process at a time may change the stored sign-in. The lock is a private
 // directory holding owner.json ({pid, nonce}); a contender waits while its
@@ -36,15 +37,13 @@ class LockEntryMissing extends Data.TaggedError("LockEntryMissing")<{
 
 const uncertain = () =>
   new CredentialLockError({
-    message:
-      "Credential lock ownership is uncertain; inspect the lock before retrying.",
+    message: text("credentialLock.uncertain"),
   });
 const unsafe = () =>
-  new CredentialLockError({ message: "Unsafe credential lock." });
+  new CredentialLockError({ message: text("credentialLock.unsafe") });
 const timedOut = () =>
   new CredentialLockError({
-    message:
-      "Timed out waiting for credential lock; inspect uncertain ownership before retrying.",
+    message: text("credentialLock.timedOut"),
   });
 
 const systemReason = (error: unknown) =>
@@ -277,7 +276,7 @@ export const credentialLock = <A, E, R>(
   Effect.gen(function* () {
     if (!Number.isFinite(timeoutMs) || timeoutMs < 0) {
       return yield* new CredentialLockError({
-        message: "Invalid credential lock timeout.",
+        message: text("credentialLock.invalidTimeout"),
       });
     }
     const fs = yield* FileSystem.FileSystem;

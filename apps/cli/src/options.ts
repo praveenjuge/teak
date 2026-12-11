@@ -4,6 +4,7 @@ import {
   MAX_SHUFFLE_SEED,
   SEARCH_QUERY_HELP,
 } from "@teak/api/contract";
+import { htmlLang } from "@teak/i18n/locales";
 import { formatSearchQualifier } from "@teak/shared/search/qualifiers";
 import { parseShuffleSeed } from "@teak/shared/search/shuffle";
 import { parsePaletteHex } from "@teak/shared/utils/colorUtils";
@@ -11,6 +12,7 @@ import { parseTimeSearchQuery } from "@teak/shared/utils/timeSearch";
 import type { CardListInput, CardSort, CardType, SearchMode } from "teak-sdk";
 import { parsed, repeated, text, toggle } from "./commandKit";
 import { InvalidArgumentError } from "./errors";
+import { cliLocale, text as message } from "./i18n";
 import { warn } from "./runtime";
 
 const CARD_TYPES = CARD_LIST_PARAMS.type.values;
@@ -25,7 +27,7 @@ const wholeNumber = (value: string) =>
 export const parseLimit = (value: string) => {
   const parsed = wholeNumber(value);
   if (!Number.isSafeInteger(parsed) || parsed < 1) {
-    throw new InvalidArgumentError("limit must be a positive number");
+    throw new InvalidArgumentError(message("options.limit.invalid"));
   }
   return parsed;
 };
@@ -63,9 +65,7 @@ export const parseTime = (value: string, now = Date.now()) => {
   if (Number.isFinite(parsed) && parsed >= 0) {
     return parsed;
   }
-  throw new InvalidArgumentError(
-    "must be a time such as 2026-01-01, 2026-01-01T09:30:00Z, 3d (3 days ago) or a millisecond timestamp"
-  );
+  throw new InvalidArgumentError(message("options.time.invalid"));
 };
 
 export const parseSince = (value: string) => parseTime(value);
@@ -81,9 +81,7 @@ export const parseDuration = (value: string) => {
     ? Number(match[1]) * (UNIT_MS[(match[2] ?? "s").toLowerCase()] ?? 0)
     : 0;
   if (!(Number.isSafeInteger(ms) && ms > 0)) {
-    throw new InvalidArgumentError(
-      "timeout must be a duration such as 90s, 10m or 1h"
-    );
+    throw new InvalidArgumentError(message("options.timeout.invalid"));
   }
   return ms;
 };
@@ -103,7 +101,7 @@ export const formatDuration = (ms: number) => {
 export const parseType = (value: string): CardType => {
   if (!(CARD_TYPES as readonly string[]).includes(value)) {
     throw new InvalidArgumentError(
-      `type must be one of: ${CARD_TYPES.join(", ")}`
+      message("options.oneOf", { name: "type", values: CARD_TYPES.join(", ") })
     );
   }
   return value as CardType;
@@ -115,7 +113,7 @@ export const oneOf =
     const normalized = value.trim().toLowerCase();
     if (!values.includes(normalized)) {
       throw new InvalidArgumentError(
-        `${name} must be one of: ${values.join(", ")}`
+        message("options.oneOf", { name, values: values.join(", ") })
       );
     }
     return normalized;
@@ -123,7 +121,7 @@ export const oneOf =
 
 const parseHex = (value: string) => {
   if (!/^#?(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value.trim())) {
-    throw new InvalidArgumentError("hex must be a color such as #112233");
+    throw new InvalidArgumentError(message("options.hex.invalid"));
   }
   return value.trim();
 };
@@ -131,9 +129,7 @@ const parseHex = (value: string) => {
 export const parsePaletteColor = (value: string) => {
   const hex = parsePaletteHex(value);
   if (!hex) {
-    throw new InvalidArgumentError(
-      "a palette color must be a hex code such as #FF5500"
-    );
+    throw new InvalidArgumentError(message("options.paletteColor.invalid"));
   }
   return hex;
 };
@@ -141,29 +137,33 @@ export const parsePaletteColor = (value: string) => {
 export const parseDateRange = (value: string, now?: Date) => {
   const parsed = parseTimeSearchQuery(value, { now });
   if (!parsed) {
-    throw new InvalidArgumentError(
-      'date must be a phrase such as "today", "last week", "march 2026", or "2026-01-01 to 2026-02-01"'
-    );
+    throw new InvalidArgumentError(message("options.date.invalid"));
   }
   return parsed.range;
 };
 
 const listed = (values: readonly string[]) =>
-  `${values.slice(0, -1).join(", ")} or ${values.at(-1)}`;
+  new Intl.ListFormat(htmlLang(cliLocale()), { type: "disjunction" }).format(
+    values
+  );
 
 const isCardSort = (value: unknown): value is CardSort =>
   (CARD_SORTS as readonly unknown[]).includes(value);
 
 export const parseSort = (value: string): CardSort => {
   if (!isCardSort(value)) {
-    throw new InvalidArgumentError(`sort must be ${listed(CARD_SORTS)}`);
+    throw new InvalidArgumentError(
+      message("options.mustBe", { name: "sort", values: listed(CARD_SORTS) })
+    );
   }
   return value;
 };
 
 export const parseMode = (value: string): SearchMode => {
   if (!(SEARCH_MODES as readonly string[]).includes(value)) {
-    throw new InvalidArgumentError(`mode must be ${listed(SEARCH_MODES)}`);
+    throw new InvalidArgumentError(
+      message("options.mustBe", { name: "mode", values: listed(SEARCH_MODES) })
+    );
   }
   return value as SearchMode;
 };
@@ -172,7 +172,7 @@ export const parseSeed = (value: string): number => {
   const seed = parseShuffleSeed(value.trim());
   if (seed === undefined) {
     throw new InvalidArgumentError(
-      `seed must be a whole number from 0 to ${MAX_SHUFFLE_SEED}`
+      message("options.seed.invalid", { max: MAX_SHUFFLE_SEED })
     );
   }
   return seed;
@@ -183,7 +183,10 @@ export const MAX_ALL_CARDS = 10_000;
 
 /** `--cursor` is the old name of `--next`; it still works, unlisted. */
 export const hiddenCursorFlag = () =>
-  text("cursor", "old name of --next", { hidden: true, metavar: "CURSOR" });
+  text("cursor", message("options.cursor.help"), {
+    hidden: true,
+    metavar: "CURSOR",
+  });
 
 export const cursorOption = (input: object) => {
   const options = input as Record<string, unknown>;
@@ -193,7 +196,7 @@ export const cursorOption = (input: object) => {
   if (typeof options.cursor !== "string") {
     return;
   }
-  warn("--cursor is now --next", { json: options.json === true });
+  warn(message("options.cursor.renamed"), { json: options.json === true });
   return options.cursor;
 };
 
@@ -258,9 +261,6 @@ export const queryOptions = (
   };
 };
 
-const LIST_TIME_HELP =
-  "a time: 2026-01-01, 3d (3 days ago) or a millisecond timestamp";
-
 /**
  * The flag each card list parameter has, in help order, keyed by the option
  * name the listing reads. Every parameter of the public contract needs one,
@@ -269,86 +269,73 @@ const LIST_TIME_HELP =
 const listFlags = () => ({
   query: text(
     "query",
-    `${SEARCH_QUERY_HELP} Quote a search with a -: -q "design -tag:old"`,
+    `${SEARCH_QUERY_HELP} ${message("options.query.quoteDash", { example: '-q "design -tag:old"' })}`,
     { alias: "q", metavar: "text" }
   ),
-  similarTo: text("similar-to", "only the cards closest in meaning to a card", {
+  similarTo: text("similar-to", message("options.similarTo.help"), {
     metavar: "id",
   }),
-  type: repeated(
-    "type",
-    "card type; repeat to match any of several",
-    parseType,
-    {
-      metavar: "type",
-    }
-  ),
-  tag: repeated(
-    "tag",
-    "exact tag; repeat to match any of several",
-    (value) => value.trim(),
-    { metavar: "tag" }
-  ),
-  favorited: toggle("favorited", "favorites only"),
-  pinned: toggle("pinned", "pinned cards only, in their pinned order"),
-  trashed: toggle("trashed", "cards in Trash only"),
-  archived: toggle("archived", "archived cards only"),
-  folder: text("folder", "cards in this folder, by name or id", {
+  type: repeated("type", message("options.type.help"), parseType, {
+    metavar: "type",
+  }),
+  tag: repeated("tag", message("options.tag.help"), (value) => value.trim(), {
+    metavar: "tag",
+  }),
+  favorited: toggle("favorited", message("options.favorited.help")),
+  pinned: toggle("pinned", message("options.pinned.help")),
+  trashed: toggle("trashed", message("options.trashed.help")),
+  archived: toggle("archived", message("options.archived.help")),
+  folder: text("folder", message("options.folder.help"), {
     metavar: "folder",
   }),
   style: repeated(
     "style",
-    `visual style, repeatable: ${CARD_LIST_PARAMS.style.values.join(", ")}`,
+    message("options.style.help", {
+      values: CARD_LIST_PARAMS.style.values.join(", "),
+    }),
     oneOf("style", CARD_LIST_PARAMS.style.values),
     { metavar: "style" }
   ),
   hue: repeated(
     "hue",
-    `color family, repeatable: ${CARD_LIST_PARAMS.hue.values.join(", ")}`,
+    message("options.hue.help", {
+      values: CARD_LIST_PARAMS.hue.values.join(", "),
+    }),
     oneOf("hue", CARD_LIST_PARAMS.hue.values),
     { metavar: "hue" }
   ),
-  hex: repeated("hex", "exact color, repeatable", parseHex, {
+  hex: repeated("hex", message("options.hex.help"), parseHex, {
     metavar: "color",
   }),
-  mode: parsed(
-    "mode",
-    "how --query finds cards: hybrid (words and meaning, the default), keyword or semantic",
-    parseMode,
-    { metavar: "mode" }
-  ),
-  limit: parsed("limit", "how many cards to list", parseLimit, {
+  mode: parsed("mode", message("options.mode.help"), parseMode, {
+    metavar: "mode",
+  }),
+  limit: parsed("limit", message("options.limit.help"), parseLimit, {
     alias: "n",
     metavar: "NUMBER",
   }),
-  next: text("next", "continue a listing from where it stopped", {
+  next: text("next", message("options.next.help"), {
     metavar: "CURSOR",
   }),
-  sort: parsed(
-    "sort",
-    "newest, oldest, relevance (best match, with --query), shuffle, title (A–Z), site, updated or opened",
-    parseSort,
-    { metavar: "sort" }
-  ),
-  seed: parsed(
-    "seed",
-    "with --sort shuffle: the same seed gives the same order",
-    parseSeed,
-    { metavar: "NUMBER" }
-  ),
+  sort: parsed("sort", message("options.sort.help"), parseSort, {
+    metavar: "sort",
+  }),
+  seed: parsed("seed", message("options.seed.help"), parseSeed, {
+    metavar: "NUMBER",
+  }),
   createdAfter: parsed(
     "created-after",
-    `saved at or after ${LIST_TIME_HELP}`,
+    message("options.createdAfter.help"),
     parseTimestamp,
     { metavar: "TIME" }
   ),
   createdBefore: parsed(
     "created-before",
-    `saved at or before ${LIST_TIME_HELP}`,
+    message("options.createdBefore.help"),
     parseTimestamp,
     { metavar: "TIME" }
   ),
-  include: text("include", "content, metadata, processing", {
+  include: text("include", message("options.include.help"), {
     metavar: "groups",
   }),
 });
@@ -386,14 +373,12 @@ export const listOptions = () => ({
   ...listFlags(),
   date: parsed(
     "date",
-    'created in a range, such as "last week" or "march 2026"',
+    message("options.date.help"),
     (value) => parseDateRange(value),
     { metavar: "phrase" }
   ),
   cursor: hiddenCursorFlag(),
-  all: toggle(
-    "all",
-    `follow every page, up to ${MAX_ALL_CARDS.toLocaleString("en-US")} cards`,
-    { alias: "a" }
-  ),
+  all: toggle("all", message("options.all.help", { count: MAX_ALL_CARDS }), {
+    alias: "a",
+  }),
 });

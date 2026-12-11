@@ -1,0 +1,616 @@
+{
+  "errors": {
+    "stopped": "Abgebrochen.",
+    "requestFailed": "Anfrage fehlgeschlagen",
+    "requestId": "Anfrage-ID: {requestId}",
+    "signIn": {
+      "accountChanged": "Das angemeldete Konto hat sich geändert.",
+      "accountUnverified": "Ihr Konto konnte nicht bestätigt werden.",
+      "notCompleted": "Die Anmeldung wurde nicht abgeschlossen.",
+      "previousKept": "Ihre bestehende Sitzung ist weiterhin gespeichert. Führen Sie teak logout aus, bevor Sie sich erneut anmelden.",
+      "providerChanged": "Die Authentifizierung hat sich während der Anmeldung geändert. Führen Sie teak login erneut aus.",
+      "signedOut": "Die Anmeldung wurde durch eine Abmeldung abgebrochen. Führen Sie teak login erneut aus.",
+      "tokenRejected": "Die Anmeldung bei Teak konnte nicht abgeschlossen werden.",
+      "unexpectedIssuer": "Der gefundene Authentifizierungsserver passt nicht zu TEAK_AUTH_URL."
+    },
+    "wait": {
+      "seconds": "{count, plural, one {# Sekunde} other {# Sekunden}}",
+      "minutes": "{count, plural, one {# Minute} other {# Minuten}}",
+      "hours": "{count, plural, one {# Stunde} other {# Stunden}}"
+    },
+    "next": {
+      "seeOptions": "Die Optionen zeigt: {command}",
+      "seeCommands": "Die Befehle und Optionen zeigt: teak --help",
+      "signIn": "Melden Sie sich an mit: teak login (oder setzen Sie TEAK_API_KEY)",
+      "tryAgainIn": "Versuchen Sie es in {wait} erneut.",
+      "waitAMoment": "Warten Sie einen Moment und versuchen Sie es dann erneut.",
+      "timeout": "Versuchen Sie es erneut, oder erlauben Sie mit TEAK_API_REQUEST_TIMEOUT_MS (Millisekunden) mehr Zeit.",
+      "checkConnection": "Prüfen Sie Ihre Verbindung. Die CLI verwendet {apiUrl} (ändern Sie das mit TEAK_API_URL).",
+      "tryAgainSoon": "Versuchen Sie es gleich noch einmal.",
+      "findCardId": "Die ID einer Karte finden Sie mit: {search} (oder {trash} für Karten im Papierkorb)"
+    }
+  },
+  "batch": {
+    "summary": {
+      "cards": "{done} von {total} Karten erledigt; {failed} fehlgeschlagen.",
+      "folders": "{done} von {total} Ordnern erledigt; {failed} fehlgeschlagen.",
+      "highlights": "{done} von {total} Markierungen erledigt; {failed} fehlgeschlagen."
+    },
+    "retry": "Die fehlgeschlagenen erneut versuchen: {command}"
+  },
+  "cards": {
+    "delete": {
+      "confirm": "{count, plural, one {Diese Karte endgültig löschen?} other {Diese # Karten endgültig löschen?}} Das kann nicht rückgängig gemacht werden.",
+      "needsYes": "--permanent kann nicht rückgängig gemacht werden; fügen Sie --yes zur Bestätigung hinzu",
+      "forever": "{id} endgültig gelöscht",
+      "trashed": "{id} in den Papierkorb gelegt. Rückgängig mit: teak restore {id}"
+    },
+    "archive": {
+      "archived": "{id} archiviert",
+      "unarchived": "{id} zurück in die Bibliothek gelegt"
+    },
+    "thumbnail": {
+      "fileOrReset": "Geben Sie eine Bilddatei oder --reset an, nicht beides",
+      "reset": "{id} zeigt wieder das ursprüngliche Bild",
+      "needsFile": "Geben Sie eine Bilddatei oder --reset an",
+      "replaced": "Bild von {id} ersetzt"
+    },
+    "refresh": {
+      "started": "{id} wird aktualisiert. Prüfen Sie es mit: teak cards get {id}"
+    },
+    "duplicate": {
+      "none": "Keine Karte speichert diese URL"
+    },
+    "content": {
+      "documentCut": "Teak behält die ersten 500 Seiten und 524.288 Zeichen eines Dokuments; dieses ist länger.",
+      "partlyRead": "Nur der Anfang des Dokumenttexts konnte gelesen werden; versuchen Sie es später erneut, um alles zu erhalten.",
+      "articleCut": "Teak behält die ersten 524.288 Zeichen eines Artikels; dieser ist länger."
+    },
+    "open": {
+      "noBrowser": "Hier konnte kein Browser geöffnet werden. Öffnen Sie den Link oben, um die Karte zu sehen."
+    },
+    "savePdf": {
+      "saved": "PDF als {id} gespeichert",
+      "already": "Bereits als {id} gespeichert"
+    },
+    "create": {
+      "openTip": "Öffnen mit: teak open {id}",
+      "needsInput": "Geben Sie Text, eine URL, einen Dateipfad, --url, --file oder stdin an"
+    },
+    "bulk": {
+      "resaved": "(bereits in Teak, nach oben verschoben)",
+      "operationOneOf": "Die Operation muss eine der folgenden sein: {operations}",
+      "badInput": "Die Bulk-Eingabe muss ein JSON-Array oder {shape} sein",
+      "itemCount": "Die Bulk-Eingabe muss 1 bis {max} Einträge haben",
+      "dryRunOk": "Würde {operation} für {count, plural, one {# Eintrag} other {# Einträge}} ausführen; alle haben die nötigen Felder. Nichts wurde geändert.",
+      "dryRunProblems": "{problems} von {count, plural, one {# Eintrag} other {# Einträgen}} würden fehlschlagen. Nichts wurde geändert.",
+      "summary": "{done} von {total, plural, one {# Eintrag} other {# Einträgen}} erledigt.",
+      "summaryFailed": "{done} von {total, plural, one {# Eintrag} other {# Einträgen}} erledigt; {failed} fehlgeschlagen.",
+      "retry": "Versuchen Sie nur die fehlgeschlagenen Karten ({ids}) erneut, mit ihren Einträgen in einer neuen Datei."
+    },
+    "changes": {
+      "none": "Seitdem keine Änderungen."
+    },
+    "download": {
+      "noFile": "Diese Karte hat keine Datei zum Herunterladen"
+    }
+  },
+  "common": {
+    "nothingDeleted": "Nichts gelöscht.",
+    "none": "(keine)",
+    "starting": "Wird gestartet…",
+    "cards": "{count, plural, one {# Karte} other {# Karten}}",
+    "notFound": "nicht gefunden",
+    "nothingChanged": "Nichts wurde geändert.",
+    "failed": "fehlgeschlagen",
+    "warning": "Warnung:"
+  },
+  "files": {
+    "noFileAt": "Keine Datei unter {file}",
+    "stdinTooBig": "Die Eingabe über stdin darf höchstens 1 MB groß sein",
+    "stdinUnreadable": "stdin konnte nicht gelesen werden",
+    "apiKey": {
+      "pipeIt": "--api-key - liest den Schlüssel aus stdin; leiten Sie ihn so ein: {command}",
+      "prompt": "Teak-API-Schlüssel:",
+      "empty": "--api-key - hat keinen Schlüssel aus stdin gelesen",
+      "oneLine": "--api-key - liest nur den Schlüssel aus stdin, in einer Zeile"
+    },
+    "tooBig": "Die Datei darf höchstens {max} Byte groß sein",
+    "unsupported": "Nicht unterstützter Dateityp",
+    "sourceNotForFiles": "--source-url und --source-title gelten für Text und Links, nicht für Dateien",
+    "exists": "{target} existiert bereits; geben Sie --force an, um die Datei zu ersetzen",
+    "output": {
+      "notJson": "-o erwartet einen Speicherpfad; für JSON-Ausgabe fügen Sie --json hinzu (oder verwenden Sie -o ./json für eine Datei namens json)",
+      "stdoutAndJson": "-o - schreibt die Datei nach stdout, wo auch --json ausgeben würde; verwenden Sie nur eines",
+      "terminal": "-o - würde die Datei im Terminal ausgeben; leiten Sie sie an einen Befehl weiter oder geben Sie {option} an"
+    },
+    "saved": "{target} gespeichert",
+    "download": {
+      "notWebAddress": "Teak hat einen Download-Link geliefert, der keine Webadresse ist",
+      "failed": "Download fehlgeschlagen mit Status {status}"
+    }
+  },
+  "account": {
+    "plan": {
+      "pro": "Pro-Plan · {cards, plural, one {# Karte} other {# Karten}}",
+      "free": "Kostenloser Plan · {cards} von {limit, plural, one {# Karte} other {# Karten}}"
+    },
+    "language": "Sprache: {language}"
+  },
+  "tags": {
+    "edited": {
+      "tags": "Tags: {tags}",
+      "aiTags": "KI-Tags: {tags}"
+    },
+    "operation": {
+      "done": {
+        "rename": "„{from}“ auf {count, plural, one {# Karte} other {# Karten}} in „{to}“ umbenannt.",
+        "merge": "„{from}“ auf {count, plural, one {# Karte} other {# Karten}} mit „{to}“ zusammengeführt.",
+        "delete": "„{from}“ auf {count, plural, one {# Karte} other {# Karten}} gelöscht."
+      },
+      "failed": {
+        "rename": "Umbenennen von „{from}“ konnte nicht abgeschlossen werden. {changed} von {total, plural, one {# Karte} other {# Karten}} geändert.",
+        "merge": "Zusammenführen von „{from}“ konnte nicht abgeschlossen werden. {changed} von {total, plural, one {# Karte} other {# Karten}} geändert.",
+        "delete": "Löschen von „{from}“ konnte nicht abgeschlossen werden. {changed} von {total, plural, one {# Karte} other {# Karten}} geändert."
+      },
+      "running": {
+        "rename": "„{from}“ wird in „{to}“ umbenannt: bisher {changed} von {total, plural, one {# Karte} other {# Karten}} geändert. Prüfen mit: teak tags status {id}",
+        "merge": "„{from}“ wird mit „{to}“ zusammengeführt: bisher {changed} von {total, plural, one {# Karte} other {# Karten}} geändert. Prüfen mit: teak tags status {id}",
+        "delete": "„{from}“ wird gelöscht: bisher {changed} von {total, plural, one {# Karte} other {# Karten}} geändert. Prüfen mit: teak tags status {id}"
+      },
+      "keepsGoing": "Die Tag-Änderung läuft in Teak weiter. Prüfen Sie sie mit: teak tags status {id}",
+      "progress": "{changed} von {total, plural, one {# Karte} other {# Karten}} geändert",
+      "stoppedWaiting": "Warten nach {waited} beendet. Die Tag-Änderung läuft weiter.",
+      "check": "Prüfen Sie sie mit: teak tags status {id}"
+    },
+    "dryRun": {
+      "delete": "Würde „{from}“ von {count, plural, one {# Karte} other {# Karten}} in Ihrer Bibliothek entfernen, und von allen im Archiv und Papierkorb. Nichts wurde geändert.",
+      "merge": "Würde „{from}“ auf {count, plural, one {# Karte} other {# Karten}} in Ihrer Bibliothek mit „{to}“ zusammenführen, und auf allen im Archiv und Papierkorb. Nichts wurde geändert.",
+      "rename": "Würde „{from}“ auf {count, plural, one {# Karte} other {# Karten}} in Ihrer Bibliothek in „{to}“ umbenennen, und auf allen im Archiv und Papierkorb. Nichts wurde geändert."
+    },
+    "delete": {
+      "confirm": "„{from}“ von {count, plural, one {# Karte} other {# Karten}} in Ihrer Bibliothek entfernen, und von allen im Archiv und Papierkorb? Das kann nicht rückgängig gemacht werden.",
+      "needsYes": "Das Löschen eines Tags ändert jede Karte, die ihn trägt; fügen Sie --yes zur Bestätigung hinzu"
+    },
+    "none": "Noch keine Tags."
+  },
+  "export": {
+    "none": "Noch keine Exporte. Starten Sie einen mit: teak export",
+    "status": "Export {id}: {status}",
+    "processed": "{count, plural, one {# Karte verarbeitet} other {# Karten verarbeitet}}",
+    "counts": "{cards, plural, one {# Karte} other {# Karten}}, {files, plural, one {# Datei} other {# Dateien}}",
+    "readyUntil": "Bereit bis {when}. Herunterladen mit: teak export download",
+    "nextAvailable": "Nächster Export möglich ab {when}",
+    "check": "Prüfen Sie ihn mit: teak export status",
+    "keepsGoing": "Der Export läuft in Teak weiter. Prüfen Sie ihn mit: teak export status",
+    "stoppedWaiting": "Warten nach {waited} beendet. Der Export läuft weiter.",
+    "noneReady": "Kein Export ist bereit zum Herunterladen. Prüfen mit: teak export status",
+    "weekly": "Sie können alle 7 Tage einen Export starten.",
+    "waitTip": "Warten Sie darauf mit: teak export --wait, oder speichern Sie ihn, wenn er bereit ist, mit: teak export download"
+  },
+  "folders": {
+    "notFound": "Ordner nicht gefunden: {ref}",
+    "rules": {
+      "addsTags": "fügt Tags hinzu: {tags}",
+      "files": "legt ab: {query}",
+      "filesPaused": "legt ab: {query} (pausiert)",
+      "pauseOrResume": "Wählen Sie --pause oder --resume, nicht beides"
+    },
+    "smart": "intelligent: {query}",
+    "ruleRun": {
+      "status": "Regellauf {id}: {status}",
+      "counts": "{filed, plural, one {# Karte} other {# Karten}} abgelegt, {tagged, plural, one {# Karte} other {# Karten}} getaggt",
+      "canUndo": "(kann rückgängig gemacht werden)",
+      "check": "Prüfen Sie ihn mit: {command}",
+      "keepsGoing": "Der Regellauf läuft in Teak weiter.",
+      "progress": "{filed, plural, one {# Karte} other {# Karten}} abgelegt, {tagged, plural, one {# Karte} other {# Karten}} getaggt",
+      "stoppedWaiting": "Warten nach {waited} beendet. Der Regellauf läuft weiter.",
+      "none": "{folder} hat noch keinen Regellauf"
+    },
+    "none": "Noch keine Ordner.",
+    "smartHasNoRules": "Intelligente Ordner haben keine Regeln; lassen Sie --query oder die Regeloptionen weg",
+    "update": {
+      "needsChange": "Geben Sie einen neuen Namen, --color oder --query an"
+    },
+    "delete": {
+      "confirm": "{count, plural, one {Ordner „{name}“ löschen? Seine Karten bleiben erhalten.} other {Diese # Ordner löschen? Ihre Karten bleiben erhalten.}} Das kann nicht rückgängig gemacht werden.",
+      "needsYes": "Das Löschen eines Ordners kann nicht rückgängig gemacht werden; fügen Sie --yes zur Bestätigung hinzu",
+      "done": "Ordner {ref} gelöscht; seine Karten bleiben erhalten"
+    },
+    "cards": {
+      "added": "{count, plural, one {# Karte} other {# Karten}} zu {folder} hinzugefügt",
+      "removed": "{count, plural, one {# Karte} other {# Karten}} aus {folder} entfernt",
+      "atFolderLimit": "bereits in so vielen Ordnern, wie eine Karte haben kann"
+    }
+  },
+  "highlights": {
+    "notAnchored": "(noch nicht im gespeicherten Artikel gefunden)",
+    "none": "Keine Markierungen auf dieser Karte.",
+    "note": {
+      "textOrClear": "Geben Sie den Text der Notiz oder --clear an, nicht beides",
+      "needsText": "Geben Sie den Text der Notiz oder --clear an"
+    },
+    "delete": {
+      "confirm": "{count, plural, one {Diese Markierung und ihre Notiz löschen?} other {Diese # Markierungen und ihre Notizen löschen?}} Das kann nicht rückgängig gemacht werden.",
+      "needsYes": "Das Löschen einer Markierung kann nicht rückgängig gemacht werden; fügen Sie --yes zur Bestätigung hinzu",
+      "done": "Markierung {id} entfernt"
+    }
+  },
+  "list": {
+    "empty": {
+      "search": "Keine Karten passen zu dieser Suche.",
+      "filters": "Keine Karten passen zu diesen Filtern.",
+      "favorites": "Noch keine Favoriten.",
+      "similar": "Noch keine ähnlichen Karten.",
+      "trash": "Der Papierkorb ist leer.",
+      "cards": "Keine Karten."
+    },
+    "stoppedAt": "Bei {count, plural, one {# Karte} other {# Karten}} angehalten; die Liste geht weiter.",
+    "similar": {
+      "pending": "Teak lernt diese Karte noch kennen. Versuchen Sie es gleich noch einmal.",
+      "missing": "Diese Karte liegt im Papierkorb oder wurde nicht gefunden."
+    },
+    "nextPage": "Nächste Seite: --next {cursor}"
+  },
+  "table": {
+    "id": "ID",
+    "type": "Typ",
+    "content": "Inhalt",
+    "tags": "Tags",
+    "age": "Alter"
+  },
+  "card": {
+    "transcript": "Transkript:",
+    "fullTextWithJson": "(vollständiger Text mit --json)",
+    "savedAgain": "erneut gespeichert: {when}",
+    "resaved": "Bereits in Teak, nach oben verschoben",
+    "resavedFromArchive": "Bereits in Teak, nach oben verschoben und aus dem Archiv geholt",
+    "yes": "ja",
+    "hiddenYes": "ja (suchen Sie #secret oder #hidden)",
+    "field": {
+      "id": "ID",
+      "type": "Typ",
+      "title": "Titel",
+      "created": "erstellt",
+      "updated": "aktualisiert",
+      "favorite": "Favorit",
+      "pinned": "angeheftet",
+      "done": "erledigt",
+      "hidden": "ausgeblendet",
+      "inTrash": "im Papierkorb",
+      "url": "URL",
+      "from": "aus",
+      "price": "Preis",
+      "notes": "Notizen",
+      "tags": "Tags",
+      "aiTags": "KI-Tags",
+      "colors": "Farben",
+      "summary": "Zusammenfassung",
+      "open": "öffnen"
+    },
+    "hiddenTag": "ausgeblendet"
+  },
+  "links": {
+    "missing": "(fehlt)",
+    "none": "Keine Links.",
+    "more": "und weitere (die ersten 100 werden angezeigt)",
+    "links": "Links",
+    "linkedFrom": "Verlinkt von"
+  },
+  "options": {
+    "limit": {
+      "invalid": "limit muss eine positive Zahl sein",
+      "help": "wie viele Karten aufgelistet werden"
+    },
+    "time": {
+      "invalid": "muss eine Zeit wie 2026-01-01, 2026-01-01T09:30:00Z, 3d (vor 3 Tagen) oder ein Zeitstempel in Millisekunden sein"
+    },
+    "timeout": {
+      "invalid": "timeout muss eine Dauer wie 90s, 10m oder 1h sein"
+    },
+    "oneOf": "{name} muss eines der folgenden sein: {values}",
+    "hex": {
+      "invalid": "hex muss eine Farbe wie #112233 sein",
+      "help": "genaue Farbe, wiederholbar"
+    },
+    "paletteColor": {
+      "invalid": "Eine Palettenfarbe muss ein Hex-Code wie #FF5500 sein"
+    },
+    "date": {
+      "invalid": "date muss eine Angabe wie \"today\", \"last week\", \"march 2026\" oder \"2026-01-01 to 2026-02-01\" sein",
+      "help": "in einem Zeitraum erstellt, etwa \"last week\" oder \"march 2026\""
+    },
+    "mustBe": "{name} muss {values} sein",
+    "seed": {
+      "invalid": "seed muss eine ganze Zahl von 0 bis {max} sein",
+      "help": "mit --sort shuffle: derselbe Seed ergibt dieselbe Reihenfolge"
+    },
+    "cursor": {
+      "help": "alter Name von --next",
+      "renamed": "--cursor heißt jetzt --next"
+    },
+    "query": {
+      "quoteDash": "Setzen Sie eine Suche mit - in Anführungszeichen: {example}"
+    },
+    "similarTo": {
+      "help": "nur die Karten, die einer Karte inhaltlich am nächsten sind"
+    },
+    "type": {
+      "help": "Kartentyp; wiederholen, um einen von mehreren zu finden"
+    },
+    "tag": {
+      "help": "genauer Tag; wiederholen, um einen von mehreren zu finden"
+    },
+    "favorited": {
+      "help": "nur Favoriten"
+    },
+    "pinned": {
+      "help": "nur angeheftete Karten, in ihrer angehefteten Reihenfolge"
+    },
+    "trashed": {
+      "help": "nur Karten im Papierkorb"
+    },
+    "archived": {
+      "help": "nur archivierte Karten"
+    },
+    "folder": {
+      "help": "Karten in diesem Ordner, nach Name oder ID"
+    },
+    "style": {
+      "help": "visueller Stil, wiederholbar: {values}"
+    },
+    "hue": {
+      "help": "Farbfamilie, wiederholbar: {values}"
+    },
+    "mode": {
+      "help": "wie --query Karten findet: hybrid (Wörter und Bedeutung, Standard), keyword oder semantic"
+    },
+    "next": {
+      "help": "eine Liste dort fortsetzen, wo sie angehalten hat"
+    },
+    "sort": {
+      "help": "newest, oldest, relevance (beste Übereinstimmung, mit --query), shuffle, title (A–Z), site, updated oder opened"
+    },
+    "createdAfter": {
+      "help": "gespeichert am oder nach einem Zeitpunkt: 2026-01-01, 3d (vor 3 Tagen) oder ein Zeitstempel in Millisekunden"
+    },
+    "createdBefore": {
+      "help": "gespeichert am oder vor einem Zeitpunkt: 2026-01-01, 3d (vor 3 Tagen) oder ein Zeitstempel in Millisekunden"
+    },
+    "include": {
+      "help": "content, metadata, processing"
+    },
+    "all": {
+      "help": "jeder Seite folgen, bis zu {count, plural, one {# Karte} other {# Karten}}"
+    }
+  },
+  "global": {
+    "json": "ein JSON-Dokument auf stdout ausgeben",
+    "fields": "mit --json nur diese Schlüssel behalten, z. B. id,url,tags",
+    "apiKey": "Teak-API-Schlüssel, oder - um ihn aus stdin zu lesen (oder setzen Sie TEAK_API_KEY; ein Schlüssel in einem Flag ist für andere Prozesse sichtbar)",
+    "apiUrl": "Basis-URL der Teak-API (wie TEAK_API_URL)",
+    "trace": "den Trace dieses Befehls an Teak senden und seine ID ausgeben (oder setzen Sie TEAK_OTLP_URL)",
+    "fieldsInvalid": "fields müssen Namen wie id,url sein",
+    "fieldsNeedJson": "--fields funktioniert mit --json"
+  },
+  "usage": {
+    "unrecognizedFlag": "Unbekanntes Flag: {flag} im Befehl teak {command}",
+    "missingSubcommand": "Unterbefehl für „{command}“ fehlt",
+    "searchHint": "Um etwas aus einer Suche auszuschließen, setzen Sie es in Anführungszeichen: {quoted}, oder stellen Sie -- davor: {dashed}"
+  },
+  "update": {
+    "available": "teak-cli {latest} ist erschienen (Sie haben {current}). Aktualisieren mit: npm install -g teak-cli@latest"
+  },
+  "credentialLock": {
+    "uncertain": "Der Besitz der Anmeldedaten-Sperre ist unklar; prüfen Sie die Sperre, bevor Sie es erneut versuchen.",
+    "unsafe": "Unsichere Anmeldedaten-Sperre.",
+    "timedOut": "Zeitüberschreitung beim Warten auf die Anmeldedaten-Sperre; prüfen Sie den unklaren Besitz, bevor Sie es erneut versuchen.",
+    "invalidTimeout": "Ungültige Wartezeit für die Anmeldedaten-Sperre."
+  },
+  "auth": {
+    "signOutFailed": "Teak CLI konnte nicht getrennt werden. Ihre Anmeldedaten sind weiterhin gespeichert. Prüfen Sie Ihre Verbindung und führen Sie teak logout erneut aus.",
+    "signedOutHere": "Auf diesem Gerät abgemeldet. Um andere Installationen zu trennen, öffnen Sie Einstellungen → Sicherheit → Verbundene Apps.",
+    "loggedOut": "Von Teak abgemeldet.",
+    "browserTimedOut": "Zeitüberschreitung beim Warten auf die Anmeldung im Browser.",
+    "callback": {
+      "invalid": "Ungültiger Rückruf der Teak-Anmeldung.",
+      "completing": "Die Anmeldung wird bereits abgeschlossen.",
+      "returnToTerminal": "Kehren Sie zu Ihrem Terminal zurück, um die Anmeldung abzuschließen.",
+      "failed": "Die Anmeldung bei Teak konnte nicht abgeschlossen werden. Führen Sie teak login erneut aus."
+    },
+    "openLink": "Öffnen Sie den Link oben, um sich anzumelden.",
+    "noBrowser": "Es konnte kein Browser geöffnet werden. Öffnen Sie den Link oben, um sich anzumelden.",
+    "noCallbackPort": "Es konnte kein lokaler OAuth-Rückruf-Port belegt werden.",
+    "loggedIn": "Bei Teak angemeldet.",
+    "signedInAs": "Angemeldet als {email} über {source}."
+  },
+  "fields": {
+    "unknown": "{count, plural, one {unbekanntes Feld} other {unbekannte Felder}} {names}; Felder hier: {known}",
+    "changeMade": "Die Änderung wurde vorgenommen."
+  },
+  "interrupted": {
+    "changeMayFinish": "Eine bereits gesendete Änderung kann noch abgeschlossen werden; prüfen Sie das, bevor Sie den Befehl erneut ausführen."
+  },
+  "program": {
+    "sayHowManyCardsIn": "sagen, wie viele Karten in Ihrer Bibliothek den Tag haben; nichts ändern",
+    "donTAskForConfirmation": "nicht nach einer Bestätigung fragen",
+    "aCardId": "eine Karten-ID",
+    "cardIds": "Karten-IDs",
+    "searchTextTheSameAs": "Suchtext, wie --query",
+    "searchCardsEGSite": "Karten durchsuchen, z. B. 'site:github.com tag:design' oder \"design -tag:old\"",
+    "listTheCardsClosestIn": "Die Karten auflisten, die einer Karte inhaltlich am nächsten sind",
+    "textAUrlOrA": "Text, eine URL oder ein Dateipfad; liest stdin, wenn weggelassen",
+    "saveALinkAnyText": "einen Link speichern; jeder Text wird zu seinem Inhalt",
+    "uploadAFile": "eine Datei hochladen",
+    "commaSeparatedTags": "kommagetrennte Tags",
+    "notesToAddToThe": "Notizen für die Karte",
+    "thePageTheTextCame": "die Seite, von der der Text stammt; er bleibt Text, kein Link",
+    "theTitleOfThatPage": "der Titel dieser Seite",
+    "cardTypeOmitToLet": "Kartentyp; weglassen, damit Teak Links, Zitate und Paletten erkennt",
+    "saveTextALinkOr": "Text, einen Link oder eine Datei als Karte speichern",
+    "deleteForeverInsteadOfMoving": "endgültig löschen statt in den Papierkorb legen",
+    "skipTheConfirmationForPermanent": "die Bestätigung für --permanent überspringen",
+    "moveCardsToTrashOr": "Karten in den Papierkorb legen oder endgültig löschen",
+    "printACardSText": "Den Text einer Karte ausgeben: den Text ihres Dokuments oder ihr Transkript, oder mit --kind article den Artikel eines Links",
+    "whereToSaveItOr": "wohin gespeichert wird, oder - für stdout; standardmäßig unter ihrem Dateinamen",
+    "replaceAnExistingFile": "eine vorhandene Datei ersetzen",
+    "saveACardSOriginal": "Die Originaldatei einer Karte speichern",
+    "listCards": "Karten auflisten",
+    "listCardsInTrash": "Karten im Papierkorb auflisten",
+    "restoreCardsFromTrash": "Karten aus dem Papierkorb wiederherstellen",
+    "refreshSummariesTagsAndLink": "Zusammenfassungen, Tags und Link-Vorschauen von Karten aktualisieren",
+    "archiveCardsHideThemFrom": "Karten archivieren: aus der Bibliothek ausblenden, ohne sie zu löschen",
+    "returnArchivedCardsToThe": "Archivierte Karten zurück in die Bibliothek holen",
+    "listTheCardsACard": "Die Karten auflisten, auf die eine Karte mit [[…]] verlinkt, und die Karten, die auf sie verlinken",
+    "openACardInTeak": "Eine Karte in Teak im Web öffnen",
+    "favoriteACard": "Eine Karte als Favorit markieren",
+    "removeACardFromFavorites": "Eine Karte aus den Favoriten entfernen",
+    "unpinACard": "Eine Karte lösen",
+    "markALinkReadWatched": "Einen Link als gelesen, angesehen, gekauft oder erledigt markieren",
+    "markALinkNotDone": "Einen Link als noch nicht erledigt markieren",
+    "showACardSDetails": "Die Details einer Karte anzeigen",
+    "newContentOrToRead": "neuer Inhalt, oder - um stdin zu lesen",
+    "theCardSNotes": "die Notizen der Karte",
+    "theCardSLink": "der Link der Karte",
+    "replacesTheCardSOwn": "ersetzt die eigenen Tags der Karte",
+    "addAColorToA": "einer Palettenkarte eine Farbe hinzufügen; wiederholbar",
+    "removeAColorFromA": "eine Farbe aus einer Palettenkarte entfernen (vor jedem --add-color); wiederholbar",
+    "changeACardSContent": "Inhalt, Titel, Notizen, Link, Tags oder Palettenfarben einer Karte ändern",
+    "listFavoriteCards": "Favoriten auflisten",
+    "everyPinnedCardSId": "die ID jeder angehefteten Karte, von der ersten bis zur letzten",
+    "reorderThePinnedCards": "Die angehefteten Karten neu anordnen",
+    "listTheCardsPinnedTo": "Die oben angehefteten Karten auflisten, von der ersten bis zur letzten",
+    "aLinkCard": "eine Link-Karte",
+    "goBackToTheImage": "zum Bild zurückkehren, das Teak für den Link gefunden hat",
+    "replaceALinkCardS": "Das Bild einer Link-Karte ersetzen oder mit --reset zurücksetzen",
+    "theLinkToLookFor": "der gesuchte Link",
+    "printTheIdOfThe": "Die ID der Karte ausgeben, die diesen Link speichert (ohne Beachtung von http/https, www., einem abschließenden Schrägstrich, einem #fragment (aber nicht einer #/- oder #!-Route) sowie der Parameter utm_*, fbclid und gclid); endet mit nicht gefunden, wenn keine es tut",
+    "anArxivLinkCardS": "die ID einer arXiv-Link-Karte",
+    "saveAnArxivLinkS": "Das Paper eines arXiv-Links als Dokumentkarte speichern",
+    "jsonItemsOrNoFile": "JSON-Einträge; - oder kein --file liest stdin",
+    "oldNameOfFile": "alter Name von --file",
+    "checkEachItemHasThe": "prüfen, ob jeder Eintrag die Felder seiner Operation hat; nichts ändern",
+    "inputIsNowFile": "--input heißt jetzt --file",
+    "tZDDaysAgo": "2026-01-01, 2026-01-01T09:30:00Z, 3d (vor 3 Tagen) oder ein Zeitstempel in Millisekunden",
+    "continueFromWhereTheLast": "dort fortsetzen, wo die letzte Seite aufgehört hat",
+    "howManyCardsPerPage": "wie viele Karten pro Seite",
+    "listCardsChangedSinceA": "Karten auflisten, die sich seit einem Zeitpunkt geändert haben",
+    "listSearchCreateAndChange": "Karten auflisten, durchsuchen, erstellen und ändern",
+    "listTagsAndAddRemove": "Tags auflisten sowie hinzufügen, entfernen, umbenennen, zusammenführen oder löschen",
+    "listTagsWithHowMany": "Tags auflisten, mit der Anzahl der Karten, die sie verwenden",
+    "theTagsToAdd": "die hinzuzufügenden Tags",
+    "addTagsToACard": "Einer Karte Tags hinzufügen",
+    "theTagsToRemove": "die zu entfernenden Tags",
+    "removeTagsFromACard": "Tags von einer Karte entfernen, auch Tags, die Teak hinzugefügt hat",
+    "teakTagsRmIsNow": "teak tags rm heißt jetzt teak tags remove",
+    "oldNameOfTagsRemove": "Alter Name von tags remove",
+    "theTagToRenameIn": "der umzubenennende Tag, in beliebiger Groß-/Kleinschreibung",
+    "theNewNameAsWritten": "der neue Name, wie geschrieben",
+    "waitUntilEveryCardHas": "warten, bis sich jede Karte geändert hat",
+    "renameATagOnEvery": "Einen Tag auf jeder Karte umbenennen, auch im Papierkorb und Archiv",
+    "theTagToMergeAway": "der Tag, der aufgeht",
+    "theTagToKeep": "der Tag, der bleibt",
+    "replaceATagWithAnother": "Einen Tag auf jeder Karte durch einen anderen ersetzen",
+    "theTagToRemoveFrom": "der Tag, der von jeder Karte entfernt wird",
+    "removeATagFromEvery": "Einen Tag von jeder Karte entfernen; die Karten bleiben erhalten",
+    "theIdTagsRenameMerge": "die ID, die tags rename, merge oder delete ausgegeben hat",
+    "waitUntilItFinishes": "warten, bis es fertig ist",
+    "showHowFarATag": "Zeigen, wie weit ein Umbenennen, Zusammenführen oder Löschen eines Tags ist",
+    "folderNameOrId": "Ordnername oder ID",
+    "aRuleRunIdThe": "eine Regellauf-ID; standardmäßig der neueste des Ordners",
+    "listCreateAndChangeFolders": "Ordner auflisten, erstellen und ändern",
+    "listFoldersWithHowMany": "Ordner mit der Anzahl ihrer Karten auflisten; intelligente Ordner zeigen ihre Suche",
+    "showOneFolderItsId": "Einen Ordner anzeigen: ID, Kartenzahl, Name und intelligente Suche",
+    "theFolderSName": "der Name des Ordners",
+    "saveASearchAsA": "eine Suche als intelligenten Ordner speichern, z. B. 'tag:design type:link'",
+    "aTagEveryCardPut": "ein Tag, den jede Karte im Ordner erhält; wiederholbar",
+    "fileCardsThatMatchThis": "Karten, die zu dieser Suche passen, im Ordner ablegen, z. B. 'tag:fonts'",
+    "createAFolderOrWith": "Einen Ordner erstellen, oder mit --query einen intelligenten Ordner, der die Karten zu einer Suche zeigt",
+    "replaceTheFolderSTags": "die Tags des Ordners durch diese ersetzen; wiederholbar",
+    "clearTheFolderSTags": "die Tags des Ordners entfernen",
+    "fileCardsThatMatchThis2": "Karten ablegen, die zu dieser Suche passen",
+    "clearTheAutoFileSearch": "die Suche zum automatischen Ablegen entfernen",
+    "pauseTheAutoFileSearch": "die Suche zum automatischen Ablegen pausieren",
+    "resumeTheAutoFileSearch": "die Suche zum automatischen Ablegen fortsetzen",
+    "waitUntilTheRuleRun": "warten, bis der Regellauf fertig ist",
+    "showOrChangeAManual": "Die Regeln eines manuellen Ordners anzeigen oder ändern: Tags, die seine Karten erhalten, und eine Suche, die Karten in ihm ablegt. Neue Regeln laufen über Ihre vorhandenen Karten",
+    "showHowFarAFolder": "Zeigen, wie weit ein Regellauf eines Ordners ist und ob er rückgängig gemacht werden kann",
+    "undoAFolderRuleRun": "Einen Regellauf eines Ordners innerhalb eines Tages rückgängig machen: die abgelegten Karten und hinzugefügten Tags zurücknehmen",
+    "newName": "neuer Name",
+    "aSmartFolderSNew": "die neue Suche eines intelligenten Ordners",
+    "renameAFolderChangeIts": "Einen Ordner umbenennen, seine Farbe oder die Suche eines intelligenten Ordners ändern",
+    "folderNamesOrIds": "Ordnernamen oder IDs",
+    "deleteFoldersTheirCardsAre": "Ordner löschen; ihre Karten bleiben erhalten",
+    "addCardsToAFolder": "Karten zu einem Ordner hinzufügen (intelligente Ordner nehmen keine Karten an)",
+    "removeCardsFromAFolder": "Karten aus einem Ordner entfernen; die Karten bleiben erhalten",
+    "listAddNoteAndDelete": "Markierungen im Artikel eines Links auflisten, hinzufügen, kommentieren und löschen",
+    "aLinkCardSId": "die ID einer Link-Karte",
+    "listALinkSHighlights": "Die Markierungen eines Links in Artikelreihenfolge auflisten, mit IDs und Notizen",
+    "textFromTheLinkS": "Text aus dem gespeicherten Artikel des Links",
+    "aNoteOnTheHighlight": "eine Notiz zur Markierung",
+    "textJustBeforeTheQuote": "Text direkt vor dem Zitat",
+    "textJustAfterTheQuote": "Text direkt nach dem Zitat",
+    "highlightAPassageOfA": "Eine Passage im gespeicherten Artikel eines Links markieren, gefunden über ihren Text (der erste Treffer, sofern --prefix oder --suffix nicht auf einen anderen zeigt)",
+    "highlightId": "Markierungs-ID",
+    "theNote": "die Notiz",
+    "removeTheNote": "die Notiz entfernen",
+    "writeOrChangeAHighlight": "Die Notiz einer Markierung schreiben oder ändern, oder mit --clear entfernen",
+    "highlightIds": "Markierungs-IDs",
+    "deleteHighlightsAndTheirNotes": "Markierungen und ihre Notizen löschen",
+    "waitThenSaveTheZip": "warten, dann die ZIP hier speichern, oder - für stdout",
+    "waitUntilTheExportIs": "warten, bis der Export bereit ist",
+    "exportEveryCardAndOriginal": "Jede Karte und jede Originaldatei als ZIP exportieren",
+    "showTheLatestExport": "Den neuesten Export anzeigen",
+    "whereToSaveTheZip": "wohin die ZIP gespeichert wird, oder - für stdout",
+    "saveTheLatestReadyExport": "Den neuesten fertigen Export speichern",
+    "printTheSignInUrl": "die Anmelde-URL ausgeben, statt sie zu öffnen",
+    "signInToTeakIn": "Im Browser bei Teak anmelden",
+    "signOutAndDisconnectThe": "Abmelden und die CLI trennen",
+    "checkHowTheCliSigns": "Prüfen, wie die CLI angemeldet ist",
+    "showWhichAccountAndCredential": "Zeigen, welches Konto und welche Anmeldedaten die CLI verwendet",
+    "showYourAccountPlanAnd": "Ihr Konto, Ihren Plan und Ihre Kartennutzung anzeigen",
+    "printAShellCompletionScript": "Ein Shell-Vervollständigungsskript für teak ausgeben",
+    "theCommandToExplain": "der zu erklärende Befehl",
+    "findCommandsByWhatThey": "Befehle danach finden, was sie tun",
+    "showHelpForTeakOr": "Hilfe zu teak oder einem Befehl anzeigen",
+    "commandLineClientForTeak": "Kommandozeilen-Client für Teak",
+    "waitTimeout": "mit --wait: nach dieser Zeit nicht mehr warten (Standard {duration})",
+    "contentKind": "eine Textart: {kinds}",
+    "oldWayTo": "alter Weg für {command}",
+    "flagIsNowCommand": "{flag} ist jetzt ein eigener Befehl: {command}",
+    "pinCard": "Eine Karte oben in der Bibliothek anheften (bis zu {max})",
+    "thumbnailFile": "ein JPEG-, PNG-, WebP-, GIF- oder AVIF-Bild unter {size}",
+    "bulk": "Eine Operation auf bis zu {max} Karten aus einer JSON-Datei ausführen",
+    "shortcut": "{description} ({command})"
+  },
+  "help": {
+    "exit": {
+      "success": "Erfolg",
+      "failed": "die Anfrage ist fehlgeschlagen, eine Wartezeit ist abgelaufen oder einige Einträge eines Stapels sind fehlgeschlagen",
+      "usage": "Aufruf: ein unbekannter Befehl oder eine unbekannte Option, ein ungültiger Wert oder ein fehlendes --yes",
+      "auth": "nicht angemeldet, oder der API-Schlüssel wurde abgelehnt",
+      "notFound": "nicht gefunden",
+      "rateLimited": "Anfragelimit erreicht",
+      "stopped": "mit Strg+C abgebrochen (143 bei Beendigung, 129 bei Verbindungsabbruch)"
+    },
+    "env": {
+      "apiKey": "ein API-Schlüssel; wird statt der gespeicherten Anmeldung verwendet",
+      "apiUrl": "die Basis-URL der API (Standard https://teakvault.com/api)",
+      "timeout": "wie lange eine Anfrage dauern darf (Standard 10000)",
+      "otlp": "den Trace jedes Befehls (OTLP/JSON) hierhin senden; --trace verwendet den von Teak",
+      "lang": "die Sprache der Ausgabe für Menschen (en, es, pt-BR, de, fr, ja, ko, zh-Hans); --json, CI und Agents erhalten Englisch",
+      "agents": "nie nachfragen oder einen Browser öffnen",
+      "noUpdateCheck": "npm nicht einmal täglich fragen, ob eine neuere teak-cli erschienen ist"
+    },
+    "exitCodes": "EXIT-CODES",
+    "environment": "UMGEBUNG",
+    "json": "Fügen Sie jedem Befehl --json für ein JSON-Dokument auf stdout hinzu, und --fields, um nur einige Schlüssel zu behalten.",
+    "jsonError": "Mit --json ist ein Fehler eine Zeile auf stderr: {shape}.",
+    "find": "Einen Befehl danach finden, was er tut: {search}. Hilfe als JSON: {json}",
+    "search": {
+      "needsWords": "Sagen Sie, was Sie tun möchten: {example}",
+      "none": "Keine Befehle gefunden. Alle Befehle zeigt: teak --help"
+    },
+    "shortcuts": "Kurzbefehle"
+  }
+}

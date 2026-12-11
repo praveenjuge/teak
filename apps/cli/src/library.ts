@@ -40,6 +40,7 @@ import {
   writeSaved,
 } from "./files";
 import { formatCardLinks } from "./format";
+import { dateTimeText, rememberAccountLanguage, text } from "./i18n";
 import { canPrompt, showsProgress } from "./mode";
 import {
   DEFAULT_WAIT_TIMEOUT_MS,
@@ -247,7 +248,7 @@ export const shellArg = (value: string) =>
 
 interface BatchReport {
   /** What the items are, for the summary: "cards", "folders", "highlights". */
-  noun: string;
+  noun: "cards" | "folders" | "highlights";
   /** The command, after `teak`, that tries the failed items again. */
   retry: (ids: string[]) => string;
   total: number;
@@ -284,8 +285,14 @@ const writeBatch = (
           ...failed.map(({ error, id }) =>
             terminalText(`${id}: ${failureMessage(error)}`)
           ),
-          `${summary.succeeded} of ${summary.total} ${report.noun} done; ${summary.failed} failed.`,
-          `Retry the failed ones: teak${targetFlags(options)} ${report.retry(failed.map(({ id }) => id))}`,
+          text(`batch.summary.${report.noun}`, {
+            done: summary.succeeded,
+            total: summary.total,
+            failed: summary.failed,
+          }),
+          text("batch.retry", {
+            command: `teak${targetFlags(options)} ${report.retry(failed.map(({ id }) => id))}`,
+          }),
         ].join("\n")}\n`
       );
     }
@@ -310,17 +317,16 @@ export const deleteCards = Effect.fn("deleteCards")(function* (
   ids: string[],
   options: GlobalOptions & { permanent?: boolean; yes?: boolean }
 ) {
-  const noun = ids.length === 1 ? "this card" : `these ${ids.length} cards`;
   if (
     options.permanent &&
     !(yield* confirmed(
-      `Delete ${noun} forever? This can't be undone.`,
-      "--permanent can't be undone; add --yes to confirm",
+      text("cards.delete.confirm", { count: ids.length }),
+      text("cards.delete.needsYes"),
       options
     ))
   ) {
     return yield* print(
-      options.json ? { deletedIds: [] } : "Nothing deleted.",
+      options.json ? { deletedIds: [] } : text("common.nothingDeleted"),
       options
     );
   }
@@ -339,8 +345,8 @@ export const deleteCards = Effect.fn("deleteCards")(function* (
   ];
   const succeeded = forever.succeeded;
   const done = options.permanent
-    ? (id: string) => `Deleted ${id} forever`
-    : (id: string) => `Moved ${id} to Trash. Undo with: teak restore ${id}`;
+    ? (id: string) => text("cards.delete.forever", { id })
+    : (id: string) => text("cards.delete.trashed", { id });
   yield* writeBatch(
     options.json
       ? {
@@ -399,7 +405,9 @@ export const setCardsArchived = Effect.fn("setCardsArchived")(function* (
         }
       : succeeded
           .map((id) =>
-            isArchived ? `Archived ${id}` : `Returned ${id} to the library`
+            isArchived
+              ? text("cards.archive.archived", { id })
+              : text("cards.archive.unarchived", { id })
           )
           .join("\n"),
     failed,
@@ -423,20 +431,20 @@ export const setCardThumbnail = Effect.fn("setCardThumbnail")(function* (
   const api = yield* TeakClient;
   if (options.reset) {
     if (file) {
-      return yield* refuse("pass an image file or --reset, not both");
+      return yield* refuse(text("cards.thumbnail.fileOrReset"));
     }
     const card = yield* api.cards.resetThumbnail(id);
     return yield* print(
-      options.json ? card : `${id} shows its original image`,
+      options.json ? card : text("cards.thumbnail.reset", { id }),
       options
     );
   }
   if (!file) {
-    return yield* refuse("pass an image file, or --reset");
+    return yield* refuse(text("cards.thumbnail.needsFile"));
   }
   const size = yield* fileSize(file);
   if (Option.isNone(size)) {
-    return yield* refuse(`no file at ${file}`);
+    return yield* refuse(text("files.noFileAt", { file }));
   }
   const mimeType = toThumbnailMimeType(mimeFor(file));
   if (!mimeType) {
@@ -451,7 +459,10 @@ export const setCardThumbnail = Effect.fn("setCardThumbnail")(function* (
     (yield* fs.readFile(file)).slice(),
     mimeType
   );
-  yield* print(options.json ? card : `Replaced the image of ${id}`, options);
+  yield* print(
+    options.json ? card : text("cards.thumbnail.replaced", { id }),
+    options
+  );
 });
 
 export const refreshCards = Effect.fn("refreshCards")(function* (
@@ -468,9 +479,7 @@ export const refreshCards = Effect.fn("refreshCards")(function* (
           ...(failed.length > 0 ? { failed: failed.map(failureJson) } : {}),
           queuedIds: succeeded,
         }
-      : succeeded
-          .map((id) => `Refreshing ${id}. Check it with: teak cards get ${id}`)
-          .join("\n"),
+      : succeeded.map((id) => text("cards.refresh.started", { id })).join("\n"),
     failed,
     options,
     { noun: "cards", retry: retryWith("refresh"), total: ids.length }
@@ -484,7 +493,7 @@ export const findDuplicateCard = Effect.fn("findDuplicateCard")(function* (
   const cardId = yield* (yield* TeakClient).cards.duplicate(url);
   if (!cardId) {
     return yield* Effect.fail(
-      new TeakApiError("NOT_FOUND", "No card saves this URL")
+      new TeakApiError("NOT_FOUND", text("cards.duplicate.none"))
     );
   }
   yield* print(options.json ? { cardId } : cardId, options);
@@ -509,16 +518,13 @@ export const showCardContent = Effect.fn("showCardContent")(function* (
   if (options.json || !content.truncated) {
     return;
   }
-  let note =
-    "Teak keeps the first 500 pages and 524,288 characters of a document; this one is longer.\n";
+  let note = text("cards.content.documentCut");
   if (Array.from(content.text).length < content.charCount) {
-    note =
-      "Only the start of this document's text could be read; try again later for all of it.\n";
+    note = text("cards.content.partlyRead");
   } else if (content.kind === "article") {
-    note =
-      "Teak keeps the first 524,288 characters of an article; this one is longer.\n";
+    note = text("cards.content.articleCut");
   }
-  yield* stderr(note);
+  yield* stderr(`${note}\n`);
 });
 
 export const showCardLinks = Effect.fn("showCardLinks")(function* (
@@ -540,9 +546,7 @@ export const openCard = Effect.fn("openCard")(function* (
     options
   );
   if (!(opened || options.json)) {
-    yield* stderr(
-      "Couldn't open a browser here. Open the link above to see the card.\n"
-    );
+    yield* stderr(`${text("cards.open.noBrowser")}\n`);
   }
 });
 
@@ -553,7 +557,7 @@ export const downloadCard = Effect.fn("downloadCard")(function* (
   const output = yield* checkedOutput(options.output, options);
   const card = yield* (yield* TeakClient).cards.get(id);
   if (!card.fileUrl) {
-    return yield* refuse("This card has no file to download");
+    return yield* refuse(text("cards.download.noFile"));
   }
   // Only an explicit -o - means stdout: a file that is itself named "-"
   // saves as ./-.
@@ -568,14 +572,20 @@ export const downloadCard = Effect.fn("downloadCard")(function* (
 
 const planLine = (me: Effect.Success<ReturnType<TeakEffectClient["me"]>>) =>
   me.plan === "pro"
-    ? `Pro plan · ${me.cardCount} cards`
-    : `Free plan · ${me.cardCount} of ${me.cardLimit} cards`;
+    ? text("account.plan.pro", { cards: me.cardCount })
+    : text("account.plan.free", {
+        cards: me.cardCount,
+        limit: me.cardLimit ?? 0,
+      });
 
 const languageLine = (locale: string) =>
-  `Language: ${isSupportedLocale(locale) ? LOCALE_NAMES[locale].native : locale}`;
+  text("account.language", {
+    language: isSupportedLocale(locale) ? LOCALE_NAMES[locale].native : locale,
+  });
 
 export const whoami = Effect.fn("whoami")(function* (options: GlobalOptions) {
   const me = yield* (yield* TeakClient).me();
+  yield* rememberAccountLanguage(me.locale);
   const lines = [me.email, planLine(me)];
   if (me.locale) {
     lines.push(languageLine(me.locale));
@@ -588,10 +598,11 @@ export const authStatus = Effect.fn("authStatus")(function* (
   source: string
 ) {
   const me = yield* (yield* TeakClient).me();
+  yield* rememberAccountLanguage(me.locale);
   yield* print(
     options.json
       ? { source, status: "ok", email: me.email }
-      : `Signed in as ${me.email} via ${source}.`,
+      : text("auth.signedInAs", { email: me.email, source }),
     options
   );
 });
@@ -637,8 +648,12 @@ export const editTags = Effect.fn("editTags")(function* (
     options.json
       ? updated
       : [
-          `tags: ${updated.tags.join(", ") || "(none)"}`,
-          `ai tags: ${updated.aiTags.join(", ") || "(none)"}`,
+          text("tags.edited.tags", {
+            tags: updated.tags.join(", ") || text("common.none"),
+          }),
+          text("tags.edited.aiTags", {
+            tags: updated.aiTags.join(", ") || text("common.none"),
+          }),
         ].join("\n"),
     options
   );
@@ -647,34 +662,41 @@ export const editTags = Effect.fn("editTags")(function* (
 const describeExport = (latest: LatestExport) => {
   const { job } = latest;
   if (!job) {
-    return "No exports yet. Start one with: teak export";
+    return text("export.none");
   }
-  const lines = [`Export ${job.id}: ${job.status}`];
+  const lines = [text("export.status", { id: job.id, status: job.status })];
   if (job.status === "pending" || job.status === "running") {
     lines.push(
       job.processedCount
-        ? `${job.processedCount} cards processed${job.stage ? ` (${job.stage})` : ""}`
-        : "Starting…"
+        ? `${text("export.processed", { count: job.processedCount })}${job.stage ? ` (${job.stage})` : ""}`
+        : text("common.starting")
     );
   }
   if (job.cardCount !== null) {
-    lines.push(`${job.cardCount} cards, ${job.filesIncluded ?? 0} files`);
+    lines.push(
+      text("export.counts", {
+        cards: job.cardCount,
+        files: job.filesIncluded ?? 0,
+      })
+    );
   }
   if (job.downloadUrl && job.expiresAt) {
     lines.push(
-      `Ready until ${new Date(job.expiresAt).toLocaleString()}. Download with: teak export download`
+      text("export.readyUntil", { when: dateTimeText(job.expiresAt) })
     );
   }
   if (!latest.canStartNew && latest.nextAvailableAt) {
     lines.push(
-      `Next export available ${new Date(latest.nextAvailableAt).toLocaleString()}`
+      text("export.nextAvailable", {
+        when: dateTimeText(latest.nextAvailableAt),
+      })
     );
   }
   return lines.join("\n");
 };
 
-const CHECK_EXPORT = "Check on it with: teak export status";
-const EXPORT_KEEPS_GOING = `The export keeps going on Teak. ${CHECK_EXPORT}`;
+const CHECK_EXPORT = text("export.check");
+const EXPORT_KEEPS_GOING = text("export.keepsGoing");
 
 const isActive = (job: ExportJob | null) =>
   job?.status === "pending" || job?.status === "running";
@@ -722,7 +744,7 @@ const waitForExport = (
     progressLine(
       (latest: LatestExport) =>
         latest.job?.processedCount
-          ? `${latest.job.processedCount} cards processed…`
+          ? `${text("export.processed", { count: latest.job.processedCount })}…`
           : null,
       (onProgress) =>
         api.exports.waitFor({
@@ -731,7 +753,7 @@ const waitForExport = (
             (waited) =>
               new CliError(
                 "TIMEOUT",
-                `Stopped waiting after ${waited}. The export keeps going.`,
+                text("export.stoppedWaiting", { waited }),
                 { next: CHECK_EXPORT }
               )
           ),
@@ -753,9 +775,7 @@ export const downloadExport = Effect.fn("downloadExport")(function* (
   const output = yield* checkedOutput(options.output, options);
   const { job } = yield* (yield* TeakClient).exports.latest();
   if (!job?.downloadUrl) {
-    return yield* refuse(
-      "No export is ready to download. Check with: teak export status"
-    );
+    return yield* refuse(text("export.noneReady"));
   }
   const target =
     output ||
@@ -792,7 +812,7 @@ export const startExport = Effect.fn("startExport")(function* (
         Effect.fail(
           new TeakApiError(
             "RATE_LIMITED",
-            `You can start one export every 7 days.\n${describeExport(latest)}`,
+            `${text("export.weekly")}\n${describeExport(latest)}`,
             { retryAt: error.retryAt, status: error.status }
           )
         )
@@ -815,10 +835,7 @@ export const startExport = Effect.fn("startExport")(function* (
   if (options.output || (options.wait && latest.job?.status !== "ready")) {
     yield* setExitCode(EXIT.api);
   } else if (!options.wait && isActive(latest.job)) {
-    yield* printTip(
-      "Wait for it with: teak export --wait, or save it when ready with: teak export download",
-      options
-    );
+    yield* printTip(text("export.waitTip"), options);
   }
 });
 
@@ -833,7 +850,7 @@ export const resolveFolder = Effect.fn("resolveFolder")(function* (
     items.find((folder) => folder.name.toLowerCase() === wanted.toLowerCase());
   if (!match) {
     return yield* Effect.fail(
-      new TeakApiError("NOT_FOUND", `Folder not found: ${ref}`)
+      new TeakApiError("NOT_FOUND", text("folders.notFound", { ref }))
     );
   }
   return match;
@@ -842,11 +859,19 @@ export const resolveFolder = Effect.fn("resolveFolder")(function* (
 export const formatFolderRules = (folder: Folder): string[] => {
   const parts: string[] = [];
   if (folder.rules?.autoTags.length) {
-    parts.push(`adds tags: ${folder.rules.autoTags.join(", ")}`);
+    parts.push(
+      text("folders.rules.addsTags", {
+        tags: folder.rules.autoTags.join(", "),
+      })
+    );
   }
   if (folder.rules?.autoFile) {
     parts.push(
-      `files: ${folder.rules.autoFile.query}${folder.rules.autoFile.enabled ? "" : " (paused)"}`
+      folder.rules.autoFile.enabled
+        ? text("folders.rules.files", { query: folder.rules.autoFile.query })
+        : text("folders.rules.filesPaused", {
+            query: folder.rules.autoFile.query,
+          })
     );
   }
   return parts;
@@ -857,15 +882,20 @@ export const formatFolderLine = (folder: Folder) =>
     folder.id,
     (folder.kind === "smart" ? "-" : String(folder.cardCount)).padStart(4),
     folder.color ? `${folder.name} (${folder.color})` : folder.name,
-    ...(folder.kind === "smart" ? [`smart: ${folder.query ?? ""}`] : []),
+    ...(folder.kind === "smart"
+      ? [text("folders.smart", { query: folder.query ?? "" })]
+      : []),
     ...formatFolderRules(folder),
   ].join("  ");
 
 export const formatRuleRun = (run: FolderRuleRun) =>
   [
-    `Rule run ${run.id}: ${run.status}`,
-    `filed ${cardsLabel(run.filedCount)}, tagged ${cardsLabel(run.taggedCount)}`,
-    ...(run.canUndo ? ["(can be undone)"] : []),
+    text("folders.ruleRun.status", { id: run.id, status: run.status }),
+    text("folders.ruleRun.counts", {
+      filed: run.filedCount,
+      tagged: run.taggedCount,
+    }),
+    ...(run.canUndo ? [text("folders.ruleRun.canUndo")] : []),
   ].join("  ");
 
 const waitForRuleRun = (
@@ -874,12 +904,17 @@ const waitForRuleRun = (
   started: FolderRuleRun,
   options: { intervalMs?: number; timeout?: number }
 ) => {
-  const check = `Check on it with: teak folders rule-run ${shellArg(folder.name)} ${started.id}`;
+  const check = text("folders.ruleRun.check", {
+    command: `teak folders rule-run ${shellArg(folder.name)} ${started.id}`,
+  });
   return waiting(
-    `The rule run keeps going on Teak. ${check}`,
+    `${text("folders.ruleRun.keepsGoing")} ${check}`,
     progressLine(
       (run: FolderRuleRun) =>
-        `Filed ${cardsLabel(run.filedCount)}, tagged ${cardsLabel(run.taggedCount)}…`,
+        `${text("folders.ruleRun.progress", {
+          filed: run.filedCount,
+          tagged: run.taggedCount,
+        })}…`,
       (onProgress) =>
         api.folders.waitForRuleRun(folder.id, started, {
           ...waitOptions(
@@ -887,7 +922,7 @@ const waitForRuleRun = (
             (waited) =>
               new CliError(
                 "TIMEOUT",
-                `Stopped waiting after ${waited}. The rule run keeps going.`,
+                text("folders.ruleRun.stoppedWaiting", { waited }),
                 { next: check }
               )
           ),
@@ -925,7 +960,7 @@ export const setFolderRules = Effect.fn("setFolderRules")(function* (
     }
 ) {
   if (options.pause && options.resume) {
-    return yield* refuse("choose --pause or --resume, not both");
+    return yield* refuse(text("folders.rules.pauseOrResume"));
   }
   const input = ruleInput(options);
   const api = yield* TeakClient;
@@ -955,7 +990,9 @@ export const setFolderRules = Effect.fn("setFolderRules")(function* (
   );
   if (run && !options.wait && run.status === "running") {
     yield* printTip(
-      `Check on it with: teak folders rule-run ${shellArg(updated.name)}`,
+      text("folders.ruleRun.check", {
+        command: `teak folders rule-run ${shellArg(updated.name)}`,
+      }),
       options
     );
   }
@@ -966,7 +1003,10 @@ const latestRunId = (folder: Folder, runId?: string) => {
   return id
     ? Effect.succeed(id)
     : Effect.fail(
-        new TeakApiError("NOT_FOUND", `${folder.name} has no rule run yet`)
+        new TeakApiError(
+          "NOT_FOUND",
+          text("folders.ruleRun.none", { folder: folder.name })
+        )
       );
 };
 
@@ -1028,7 +1068,7 @@ export const listFolders = Effect.fn("listFolders")(function* (
   }
   yield* printList(
     result.items.map(formatFolderLine),
-    "No folders yet.",
+    text("folders.none"),
     options
   );
 });
@@ -1044,9 +1084,7 @@ export const createFolder = Effect.fn("createFolder")(function* (
   const color = options.color ? { color: options.color } : {};
   const rules = ruleInput(options);
   if (options.query !== undefined && Object.keys(rules).length > 0) {
-    return yield* refuse(
-      "smart folders have no rules; drop --query or the rule options"
-    );
+    return yield* refuse(text("folders.smartHasNoRules"));
   }
   const folder = yield* (yield* TeakClient).folders.create(
     options.query === undefined
@@ -1066,7 +1104,7 @@ export const updateFolder = Effect.fn("updateFolder")(function* (
     options.color === undefined &&
     options.query === undefined
   ) {
-    return yield* refuse("give a new name, --color or --query");
+    return yield* refuse(text("folders.update.needsChange"));
   }
   const api = yield* TeakClient;
   const folder = yield* resolveFolder(api, ref);
@@ -1084,17 +1122,18 @@ export const deleteFolders = Effect.fn("deleteFolders")(function* (
   refs: string[],
   options: GlobalOptions & { yes?: boolean }
 ) {
-  const what =
-    refs.length === 1 ? `folder "${refs[0]}"` : `these ${refs.length} folders`;
   if (
     !(yield* confirmed(
-      `Delete ${what}? Its cards are kept. This can't be undone.`,
-      "Deleting a folder can't be undone; add --yes to confirm",
+      text("folders.delete.confirm", {
+        count: refs.length,
+        name: refs[0] ?? "",
+      }),
+      text("folders.delete.needsYes"),
       options
     ))
   ) {
     return yield* print(
-      options.json ? { deleted: [] } : "Nothing deleted.",
+      options.json ? { deleted: [] } : text("common.nothingDeleted"),
       options
     );
   }
@@ -1110,9 +1149,7 @@ export const deleteFolders = Effect.fn("deleteFolders")(function* (
           ...(failed.length > 0 ? { failed: failed.map(failureJson) } : {}),
           deleted: succeeded,
         }
-      : succeeded
-          .map((ref) => `Deleted folder ${ref}; its cards are kept`)
-          .join("\n"),
+      : succeeded.map((ref) => text("folders.delete.done", { ref })).join("\n"),
     failed,
     options,
     { noun: "folders", retry: retryWith("folders delete"), total: refs.length }
@@ -1140,11 +1177,16 @@ export const changeFolderCards = Effect.fn("changeFolderCards")(function* (
     failedIds.push(...result.failedIds);
     folderLimitIds.push(...result.folderLimitIds);
   }
-  const verb = action === "add" ? "Added" : "Removed";
   yield* print(
     options.json
       ? { folderId: folder.id, updatedIds, failedIds, folderLimitIds }
-      : `${verb} ${updatedIds.length} ${updatedIds.length === 1 ? "card" : "cards"} ${action === "add" ? "to" : "from"} ${folder.name}`,
+      : text(
+          action === "add" ? "folders.cards.added" : "folders.cards.removed",
+          {
+            count: updatedIds.length,
+            folder: folder.name,
+          }
+        ),
     options
   );
   if (failedIds.length > 0) {
@@ -1154,7 +1196,7 @@ export const changeFolderCards = Effect.fn("changeFolderCards")(function* (
         `${failedIds
           .map(
             (id) =>
-              `${id}: ${limited.has(id) ? "already in the most folders a card can be in" : "not found"}`
+              `${id}: ${limited.has(id) ? text("folders.cards.atFolderLimit") : text("common.notFound")}`
           )
           .join("\n")}\n`
       );
@@ -1173,30 +1215,29 @@ const batchFolderExitCode = (
   );
 };
 
-const cardsLabel = (count: number) => `${count} card${count === 1 ? "" : "s"}`;
-
 export const describeTagOperation = (operation: TagOperation) => {
   const to = operation.to ?? "";
   if (operation.status === "completed") {
-    const done = {
-      rename: `Renamed "${operation.from}" to "${to}"`,
-      merge: `Merged "${operation.from}" into "${to}"`,
-      delete: `Deleted "${operation.from}"`,
-    }[operation.kind];
-    return `${done} on ${cardsLabel(operation.changed)}.`;
+    return text(`tags.operation.done.${operation.kind}`, {
+      from: operation.from,
+      to,
+      count: operation.changed,
+    });
   }
   if (operation.status === "failed") {
-    const verb = { rename: "renaming", merge: "merging", delete: "deleting" }[
-      operation.kind
-    ];
-    return `Couldn't finish ${verb} "${operation.from}". ${operation.changed} of ${cardsLabel(operation.total)} changed.`;
+    return text(`tags.operation.failed.${operation.kind}`, {
+      from: operation.from,
+      changed: operation.changed,
+      total: operation.total,
+    });
   }
-  const doing = {
-    rename: `Renaming "${operation.from}" to "${to}"`,
-    merge: `Merging "${operation.from}" into "${to}"`,
-    delete: `Deleting "${operation.from}"`,
-  }[operation.kind];
-  return `${doing}: ${operation.changed} of ${cardsLabel(operation.total)} changed so far. Check with: teak tags status ${operation.id}`;
+  return text(`tags.operation.running.${operation.kind}`, {
+    from: operation.from,
+    to,
+    changed: operation.changed,
+    total: operation.total,
+    id: operation.id,
+  });
 };
 
 const waitForTagOperation = (
@@ -1205,10 +1246,13 @@ const waitForTagOperation = (
   options: { intervalMs?: number; timeout?: number }
 ) =>
   waiting(
-    `The tag change keeps going on Teak. Check on it with: teak tags status ${started.id}`,
+    text("tags.operation.keepsGoing", { id: started.id }),
     progressLine(
       (current: TagOperation) =>
-        `${current.changed} of ${cardsLabel(current.total)} changed…`,
+        `${text("tags.operation.progress", {
+          changed: current.changed,
+          total: current.total,
+        })}…`,
       (onProgress) =>
         api.tags.waitFor(started, {
           ...waitOptions(
@@ -1216,8 +1260,8 @@ const waitForTagOperation = (
             (waited) =>
               new CliError(
                 "TIMEOUT",
-                `Stopped waiting after ${waited}. The tag change keeps going.`,
-                { next: `Check on it with: teak tags status ${started.id}` }
+                text("tags.operation.stoppedWaiting", { waited }),
+                { next: text("tags.operation.check", { id: started.id }) }
               )
           ),
           onProgress,
@@ -1245,14 +1289,7 @@ const describeDryRun = (
   from: string,
   to: string | undefined,
   count: number
-) => {
-  const what = {
-    delete: `remove "${from}" from`,
-    merge: `merge "${from}" into "${to ?? ""}" on`,
-    rename: `rename "${from}" to "${to ?? ""}" on`,
-  }[kind];
-  return `Would ${what} ${cardsLabel(count)} in your library, and on any in Archive and Trash. Nothing changed.`;
-};
+) => text(`tags.dryRun.${kind}`, { from, to: to ?? "", count });
 
 export const startTagOperation = Effect.fn("startTagOperation")(function* (
   kind: TagOperation["kind"],
@@ -1280,17 +1317,15 @@ export const startTagOperation = Effect.fn("startTagOperation")(function* (
   if (
     kind === "delete" &&
     !(yield* confirmed(
-      Effect.map(
-        tagCardCount(api, from),
-        (count) =>
-          `Remove "${from}" from ${cardsLabel(count)} in your library, and from any in Archive and Trash? This can't be undone.`
+      Effect.map(tagCardCount(api, from), (count) =>
+        text("tags.delete.confirm", { from, count })
       ),
-      "Deleting a tag changes every card that has it; add --yes to confirm",
+      text("tags.delete.needsYes"),
       options
     ))
   ) {
     return yield* print(
-      options.json ? { deleted: false } : "Nothing changed.",
+      options.json ? { deleted: false } : text("common.nothingChanged"),
       options
     );
   }
@@ -1323,7 +1358,7 @@ export const tagOperationStatus = Effect.fn("tagOperationStatus")(function* (
 export const formatHighlight = (highlight: Highlight) => {
   const quote = highlight.quote.replace(/\s+/g, " ").trim();
   const lines = [
-    `${highlight.id}  ${quote}${highlight.anchored ? "" : "  (not found in the saved article yet)"}`,
+    `${highlight.id}  ${quote}${highlight.anchored ? "" : `  ${text("highlights.notAnchored")}`}`,
   ];
   if (highlight.note) {
     lines.push(
@@ -1343,7 +1378,7 @@ export const listHighlights = Effect.fn("listHighlights")(function* (
   }
   yield* printList(
     result.items.map(formatHighlight),
-    "No highlights on this card.",
+    text("highlights.none"),
     options
   );
 });
@@ -1364,17 +1399,17 @@ export const addHighlight = Effect.fn("addHighlight")(function* (
 
 export const noteHighlight = Effect.fn("noteHighlight")(function* (
   id: string,
-  text: string | undefined,
+  noteText: string | undefined,
   options: GlobalOptions & { clear?: boolean }
 ) {
-  if (options.clear === true && text !== undefined) {
-    return yield* refuse("give the note's text or --clear, not both");
+  if (options.clear === true && noteText !== undefined) {
+    return yield* refuse(text("highlights.note.textOrClear"));
   }
-  if (options.clear !== true && text === undefined) {
-    return yield* refuse("give the note's text, or --clear");
+  if (options.clear !== true && noteText === undefined) {
+    return yield* refuse(text("highlights.note.needsText"));
   }
   const highlight = yield* (yield* TeakClient).highlights.update(id, {
-    note: options.clear === true ? null : (text as string),
+    note: options.clear === true ? null : (noteText as string),
   });
   yield* print(options.json ? highlight : formatHighlight(highlight), options);
 });
@@ -1383,17 +1418,15 @@ export const removeHighlights = Effect.fn("removeHighlights")(function* (
   ids: string[],
   options: GlobalOptions & { yes?: boolean }
 ) {
-  const what =
-    ids.length === 1 ? "this highlight" : `these ${ids.length} highlights`;
   if (
     !(yield* confirmed(
-      `Delete ${what} and ${ids.length === 1 ? "its note" : "their notes"}? This can't be undone.`,
-      "Deleting a highlight can't be undone; add --yes to confirm",
+      text("highlights.delete.confirm", { count: ids.length }),
+      text("highlights.delete.needsYes"),
       options
     ))
   ) {
     return yield* print(
-      options.json ? { deleted: [] } : "Nothing deleted.",
+      options.json ? { deleted: [] } : text("common.nothingDeleted"),
       options
     );
   }
@@ -1407,7 +1440,9 @@ export const removeHighlights = Effect.fn("removeHighlights")(function* (
           ...(failed.length > 0 ? { failed: failed.map(failureJson) } : {}),
           deleted: succeeded,
         }
-      : succeeded.map((id) => `Removed highlight ${id}`).join("\n"),
+      : succeeded
+          .map((id) => text("highlights.delete.done", { id }))
+          .join("\n"),
     failed,
     options,
     {

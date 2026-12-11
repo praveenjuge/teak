@@ -1,0 +1,616 @@
+{
+  "errors": {
+    "stopped": "Detenido.",
+    "requestFailed": "La solicitud falló",
+    "requestId": "ID de solicitud: {requestId}",
+    "signIn": {
+      "accountChanged": "La cuenta con la sesión iniciada cambió.",
+      "accountUnverified": "No se pudo verificar su cuenta.",
+      "notCompleted": "No se completó el inicio de sesión.",
+      "previousKept": "Su sesión actual sigue guardada. Ejecute teak logout antes de volver a iniciar sesión.",
+      "providerChanged": "La autenticación cambió durante el inicio de sesión. Ejecute teak login de nuevo.",
+      "signedOut": "El inicio de sesión se canceló al cerrar sesión. Ejecute teak login de nuevo.",
+      "tokenRejected": "No se pudo completar el inicio de sesión en Teak.",
+      "unexpectedIssuer": "El servidor de autenticación encontrado no coincide con TEAK_AUTH_URL."
+    },
+    "wait": {
+      "seconds": "{count, plural, one {# segundo} other {# segundos}}",
+      "minutes": "{count, plural, one {# minuto} other {# minutos}}",
+      "hours": "{count, plural, one {# hora} other {# horas}}"
+    },
+    "next": {
+      "seeOptions": "Vea las opciones con: {command}",
+      "seeCommands": "Vea los comandos y opciones con: teak --help",
+      "signIn": "Inicie sesión con: teak login (o defina TEAK_API_KEY)",
+      "tryAgainIn": "Vuelva a intentarlo en {wait}.",
+      "waitAMoment": "Espere un momento y vuelva a intentarlo.",
+      "timeout": "Vuelva a intentarlo, o permita más tiempo con TEAK_API_REQUEST_TIMEOUT_MS (milisegundos).",
+      "checkConnection": "Compruebe su conexión. La CLI usa {apiUrl} (defina TEAK_API_URL para cambiarlo).",
+      "tryAgainSoon": "Vuelva a intentarlo en un momento.",
+      "findCardId": "Busque el ID de una tarjeta con: {search} (o {trash} para las tarjetas en la papelera)"
+    }
+  },
+  "batch": {
+    "summary": {
+      "cards": "{done} de {total} tarjetas listas; {failed} fallaron.",
+      "folders": "{done} de {total} carpetas listas; {failed} fallaron.",
+      "highlights": "{done} de {total} resaltados listos; {failed} fallaron."
+    },
+    "retry": "Reintente las fallidas: {command}"
+  },
+  "cards": {
+    "delete": {
+      "confirm": "{count, plural, one {¿Eliminar definitivamente esta tarjeta?} other {¿Eliminar definitivamente estas # tarjetas?}} No se puede deshacer.",
+      "needsYes": "--permanent no se puede deshacer; añada --yes para confirmar",
+      "forever": "{id} eliminada definitivamente",
+      "trashed": "{id} se movió a la papelera. Deshaga con: teak restore {id}"
+    },
+    "archive": {
+      "archived": "{id} archivada",
+      "unarchived": "{id} volvió a la biblioteca"
+    },
+    "thumbnail": {
+      "fileOrReset": "indique un archivo de imagen o --reset, no ambos",
+      "reset": "{id} muestra su imagen original",
+      "needsFile": "indique un archivo de imagen, o --reset",
+      "replaced": "Se reemplazó la imagen de {id}"
+    },
+    "refresh": {
+      "started": "Actualizando {id}. Compruébelo con: teak cards get {id}"
+    },
+    "duplicate": {
+      "none": "Ninguna tarjeta guarda esta URL"
+    },
+    "content": {
+      "documentCut": "Teak conserva las primeras 500 páginas y 524.288 caracteres de un documento; este es más largo.",
+      "partlyRead": "Solo se pudo leer el comienzo del texto de este documento; vuelva a intentarlo más tarde para obtenerlo completo.",
+      "articleCut": "Teak conserva los primeros 524.288 caracteres de un artículo; este es más largo."
+    },
+    "open": {
+      "noBrowser": "No se pudo abrir un navegador aquí. Abra el enlace de arriba para ver la tarjeta."
+    },
+    "savePdf": {
+      "saved": "PDF guardado como {id}",
+      "already": "Ya guardado como {id}"
+    },
+    "create": {
+      "openTip": "Ábrala con: teak open {id}",
+      "needsInput": "indique texto, una URL, una ruta de archivo, --url, --file o stdin"
+    },
+    "bulk": {
+      "resaved": "(ya estaba en Teak, se movió arriba)",
+      "operationOneOf": "la operación debe ser una de: {operations}",
+      "badInput": "la entrada masiva debe ser un array JSON o {shape}",
+      "itemCount": "la entrada masiva debe tener de 1 a {max} elementos",
+      "dryRunOk": "Se ejecutaría {operation} en {count, plural, one {# elemento} other {# elementos}}; todos tienen los campos necesarios. No se cambió nada.",
+      "dryRunProblems": "{problems} de {count, plural, one {# elemento} other {# elementos}} fallarían. No se cambió nada.",
+      "summary": "{done} de {total, plural, one {# elemento} other {# elementos}} listos.",
+      "summaryFailed": "{done} de {total, plural, one {# elemento} other {# elementos}} listos; {failed} fallaron.",
+      "retry": "Reintente solo las tarjetas fallidas ({ids}) con sus elementos en un archivo nuevo."
+    },
+    "changes": {
+      "none": "No hay cambios desde entonces."
+    },
+    "download": {
+      "noFile": "Esta tarjeta no tiene ningún archivo para descargar"
+    }
+  },
+  "common": {
+    "nothingDeleted": "No se eliminó nada.",
+    "none": "(ninguna)",
+    "starting": "Iniciando…",
+    "cards": "{count, plural, one {# tarjeta} other {# tarjetas}}",
+    "notFound": "no encontrada",
+    "nothingChanged": "No se cambió nada.",
+    "failed": "falló",
+    "warning": "Advertencia:"
+  },
+  "files": {
+    "noFileAt": "no hay ningún archivo en {file}",
+    "stdinTooBig": "la entrada por stdin debe ser de 1 MB como máximo",
+    "stdinUnreadable": "no se pudo leer stdin",
+    "apiKey": {
+      "pipeIt": "--api-key - lee la clave de stdin; pásela así: {command}",
+      "prompt": "Clave de API de Teak:",
+      "empty": "--api-key - no leyó ninguna clave de stdin",
+      "oneLine": "--api-key - lee solo la clave de stdin, en una línea"
+    },
+    "tooBig": "el archivo debe tener como máximo {max} bytes",
+    "unsupported": "tipo de archivo no compatible",
+    "sourceNotForFiles": "--source-url y --source-title son para texto y enlaces, no para archivos",
+    "exists": "{target} ya existe; añada --force para reemplazarlo",
+    "output": {
+      "notJson": "-o espera una ruta donde guardar; para salida JSON añada --json (o use -o ./json para un archivo llamado json)",
+      "stdoutAndJson": "-o - escribe el archivo en stdout, donde también imprimiría --json; use solo uno",
+      "terminal": "-o - imprimiría el archivo en la terminal; envíelo a un comando o indique {option}"
+    },
+    "saved": "{target} guardado",
+    "download": {
+      "notWebAddress": "Teak devolvió un enlace de descarga que no es una dirección web",
+      "failed": "La descarga falló con el estado {status}"
+    }
+  },
+  "account": {
+    "plan": {
+      "pro": "Plan Pro · {cards, plural, one {# tarjeta} other {# tarjetas}}",
+      "free": "Plan Gratis · {cards} de {limit, plural, one {# tarjeta} other {# tarjetas}}"
+    },
+    "language": "Idioma: {language}"
+  },
+  "tags": {
+    "edited": {
+      "tags": "etiquetas: {tags}",
+      "aiTags": "etiquetas de IA: {tags}"
+    },
+    "operation": {
+      "done": {
+        "rename": "«{from}» se renombró a «{to}» en {count, plural, one {# tarjeta} other {# tarjetas}}.",
+        "merge": "«{from}» se combinó con «{to}» en {count, plural, one {# tarjeta} other {# tarjetas}}.",
+        "delete": "«{from}» se eliminó de {count, plural, one {# tarjeta} other {# tarjetas}}."
+      },
+      "failed": {
+        "rename": "No se pudo terminar de renombrar «{from}». Cambiaron {changed} de {total, plural, one {# tarjeta} other {# tarjetas}}.",
+        "merge": "No se pudo terminar de combinar «{from}». Cambiaron {changed} de {total, plural, one {# tarjeta} other {# tarjetas}}.",
+        "delete": "No se pudo terminar de eliminar «{from}». Cambiaron {changed} de {total, plural, one {# tarjeta} other {# tarjetas}}."
+      },
+      "running": {
+        "rename": "Renombrando «{from}» a «{to}»: han cambiado {changed} de {total, plural, one {# tarjeta} other {# tarjetas}} hasta ahora. Compruébelo con: teak tags status {id}",
+        "merge": "Combinando «{from}» con «{to}»: han cambiado {changed} de {total, plural, one {# tarjeta} other {# tarjetas}} hasta ahora. Compruébelo con: teak tags status {id}",
+        "delete": "Eliminando «{from}»: han cambiado {changed} de {total, plural, one {# tarjeta} other {# tarjetas}} hasta ahora. Compruébelo con: teak tags status {id}"
+      },
+      "keepsGoing": "El cambio de etiqueta sigue en curso en Teak. Compruébelo con: teak tags status {id}",
+      "progress": "{changed} de {total, plural, one {# tarjeta} other {# tarjetas}} cambiadas",
+      "stoppedWaiting": "Se dejó de esperar tras {waited}. El cambio de etiqueta sigue en curso.",
+      "check": "Compruébelo con: teak tags status {id}"
+    },
+    "dryRun": {
+      "delete": "Se quitaría «{from}» de {count, plural, one {# tarjeta} other {# tarjetas}} de su biblioteca, y de las que estén en Archivo y en la papelera. No se cambió nada.",
+      "merge": "Se combinaría «{from}» con «{to}» en {count, plural, one {# tarjeta} other {# tarjetas}} de su biblioteca, y en las que estén en Archivo y en la papelera. No se cambió nada.",
+      "rename": "Se renombraría «{from}» a «{to}» en {count, plural, one {# tarjeta} other {# tarjetas}} de su biblioteca, y en las que estén en Archivo y en la papelera. No se cambió nada."
+    },
+    "delete": {
+      "confirm": "¿Quitar «{from}» de {count, plural, one {# tarjeta} other {# tarjetas}} de su biblioteca, y de las que estén en Archivo y en la papelera? No se puede deshacer.",
+      "needsYes": "Eliminar una etiqueta cambia todas las tarjetas que la tienen; añada --yes para confirmar"
+    },
+    "none": "Aún no hay etiquetas."
+  },
+  "export": {
+    "none": "Aún no hay exportaciones. Inicie una con: teak export",
+    "status": "Exportación {id}: {status}",
+    "processed": "{count, plural, one {# tarjeta procesada} other {# tarjetas procesadas}}",
+    "counts": "{cards, plural, one {# tarjeta} other {# tarjetas}}, {files, plural, one {# archivo} other {# archivos}}",
+    "readyUntil": "Disponible hasta {when}. Descárguela con: teak export download",
+    "nextAvailable": "Próxima exportación disponible el {when}",
+    "check": "Compruébela con: teak export status",
+    "keepsGoing": "La exportación sigue en curso en Teak. Compruébela con: teak export status",
+    "stoppedWaiting": "Se dejó de esperar tras {waited}. La exportación sigue en curso.",
+    "noneReady": "No hay ninguna exportación lista para descargar. Compruébelo con: teak export status",
+    "weekly": "Puede iniciar una exportación cada 7 días.",
+    "waitTip": "Espérela con: teak export --wait, o guárdela cuando esté lista con: teak export download"
+  },
+  "folders": {
+    "notFound": "Carpeta no encontrada: {ref}",
+    "rules": {
+      "addsTags": "añade etiquetas: {tags}",
+      "files": "archiva: {query}",
+      "filesPaused": "archiva: {query} (en pausa)",
+      "pauseOrResume": "elija --pause o --resume, no ambos"
+    },
+    "smart": "inteligente: {query}",
+    "ruleRun": {
+      "status": "Ejecución de reglas {id}: {status}",
+      "counts": "{filed, plural, one {# tarjeta archivada} other {# tarjetas archivadas}}, {tagged, plural, one {# tarjeta etiquetada} other {# tarjetas etiquetadas}}",
+      "canUndo": "(se puede deshacer)",
+      "check": "Compruébela con: {command}",
+      "keepsGoing": "La ejecución de reglas sigue en curso en Teak.",
+      "progress": "{filed, plural, one {# tarjeta archivada} other {# tarjetas archivadas}}, {tagged, plural, one {# tarjeta etiquetada} other {# tarjetas etiquetadas}}",
+      "stoppedWaiting": "Se dejó de esperar tras {waited}. La ejecución de reglas sigue en curso.",
+      "none": "{folder} aún no tiene ninguna ejecución de reglas"
+    },
+    "none": "Aún no hay carpetas.",
+    "smartHasNoRules": "las carpetas inteligentes no tienen reglas; quite --query o las opciones de reglas",
+    "update": {
+      "needsChange": "indique un nombre nuevo, --color o --query"
+    },
+    "delete": {
+      "confirm": "{count, plural, one {¿Eliminar la carpeta «{name}»? Sus tarjetas se conservan.} other {¿Eliminar estas # carpetas? Sus tarjetas se conservan.}} No se puede deshacer.",
+      "needsYes": "Eliminar una carpeta no se puede deshacer; añada --yes para confirmar",
+      "done": "Carpeta {ref} eliminada; sus tarjetas se conservan"
+    },
+    "cards": {
+      "added": "{count, plural, one {Se añadió # tarjeta} other {Se añadieron # tarjetas}} a {folder}",
+      "removed": "{count, plural, one {Se quitó # tarjeta} other {Se quitaron # tarjetas}} de {folder}",
+      "atFolderLimit": "ya está en el máximo de carpetas que puede tener una tarjeta"
+    }
+  },
+  "highlights": {
+    "notAnchored": "(aún no se encontró en el artículo guardado)",
+    "none": "Esta tarjeta no tiene resaltados.",
+    "note": {
+      "textOrClear": "indique el texto de la nota o --clear, no ambos",
+      "needsText": "indique el texto de la nota, o --clear"
+    },
+    "delete": {
+      "confirm": "{count, plural, one {¿Eliminar este resaltado y su nota?} other {¿Eliminar estos # resaltados y sus notas?}} No se puede deshacer.",
+      "needsYes": "Eliminar un resaltado no se puede deshacer; añada --yes para confirmar",
+      "done": "Resaltado {id} eliminado"
+    }
+  },
+  "list": {
+    "empty": {
+      "search": "Ninguna tarjeta coincide con esa búsqueda.",
+      "filters": "Ninguna tarjeta coincide con esos filtros.",
+      "favorites": "Aún no hay tarjetas favoritas.",
+      "similar": "Aún no hay tarjetas similares.",
+      "trash": "La papelera está vacía.",
+      "cards": "No hay tarjetas."
+    },
+    "stoppedAt": "Se detuvo en {count, plural, one {# tarjeta} other {# tarjetas}}; la lista continúa.",
+    "similar": {
+      "pending": "Teak aún está analizando esta tarjeta. Vuelva a intentarlo en un momento.",
+      "missing": "Esa tarjeta está en la papelera o no se encontró."
+    },
+    "nextPage": "Página siguiente: --next {cursor}"
+  },
+  "table": {
+    "id": "ID",
+    "type": "Tipo",
+    "content": "Contenido",
+    "tags": "Etiquetas",
+    "age": "Antigüedad"
+  },
+  "card": {
+    "transcript": "Transcripción:",
+    "fullTextWithJson": "(texto completo con --json)",
+    "savedAgain": "guardada de nuevo: {when}",
+    "resaved": "Ya estaba en Teak, se movió arriba",
+    "resavedFromArchive": "Ya estaba en Teak, se movió arriba y salió de Archivo",
+    "yes": "sí",
+    "hiddenYes": "sí (busque #secret o #hidden)",
+    "field": {
+      "id": "id",
+      "type": "tipo",
+      "title": "título",
+      "created": "creada",
+      "updated": "actualizada",
+      "favorite": "favorita",
+      "pinned": "fijada",
+      "done": "hecha",
+      "hidden": "oculta",
+      "inTrash": "en la papelera",
+      "url": "url",
+      "from": "de",
+      "price": "precio",
+      "notes": "notas",
+      "tags": "etiquetas",
+      "aiTags": "etiquetas de IA",
+      "colors": "colores",
+      "summary": "resumen",
+      "open": "abrir"
+    },
+    "hiddenTag": "oculta"
+  },
+  "links": {
+    "missing": "(no existe)",
+    "none": "No hay enlaces.",
+    "more": "y más (se muestran los primeros 100)",
+    "links": "Enlaces",
+    "linkedFrom": "Enlazada desde"
+  },
+  "options": {
+    "limit": {
+      "invalid": "limit debe ser un número positivo",
+      "help": "cuántas tarjetas listar"
+    },
+    "time": {
+      "invalid": "debe ser una fecha como 2026-01-01, 2026-01-01T09:30:00Z, 3d (hace 3 días) o una marca de tiempo en milisegundos"
+    },
+    "timeout": {
+      "invalid": "timeout debe ser una duración como 90s, 10m o 1h"
+    },
+    "oneOf": "{name} debe ser uno de: {values}",
+    "hex": {
+      "invalid": "hex debe ser un color como #112233",
+      "help": "color exacto, repetible"
+    },
+    "paletteColor": {
+      "invalid": "un color de paleta debe ser un código hex como #FF5500"
+    },
+    "date": {
+      "invalid": "date debe ser una expresión como \"today\", \"last week\", \"march 2026\" o \"2026-01-01 to 2026-02-01\"",
+      "help": "creadas en un intervalo, como \"last week\" o \"march 2026\""
+    },
+    "mustBe": "{name} debe ser {values}",
+    "seed": {
+      "invalid": "seed debe ser un número entero de 0 a {max}",
+      "help": "con --sort shuffle: la misma semilla da el mismo orden"
+    },
+    "cursor": {
+      "help": "nombre antiguo de --next",
+      "renamed": "--cursor ahora es --next"
+    },
+    "query": {
+      "quoteDash": "Ponga entre comillas una búsqueda con -: {example}"
+    },
+    "similarTo": {
+      "help": "solo las tarjetas más cercanas en significado a una tarjeta"
+    },
+    "type": {
+      "help": "tipo de tarjeta; repita para buscar cualquiera de varios"
+    },
+    "tag": {
+      "help": "etiqueta exacta; repita para buscar cualquiera de varias"
+    },
+    "favorited": {
+      "help": "solo favoritas"
+    },
+    "pinned": {
+      "help": "solo tarjetas fijadas, en su orden fijado"
+    },
+    "trashed": {
+      "help": "solo tarjetas en la papelera"
+    },
+    "archived": {
+      "help": "solo tarjetas archivadas"
+    },
+    "folder": {
+      "help": "tarjetas en esta carpeta, por nombre o ID"
+    },
+    "style": {
+      "help": "estilo visual, repetible: {values}"
+    },
+    "hue": {
+      "help": "familia de color, repetible: {values}"
+    },
+    "mode": {
+      "help": "cómo --query encuentra tarjetas: hybrid (palabras y significado, por defecto), keyword o semantic"
+    },
+    "next": {
+      "help": "continuar una lista desde donde se detuvo"
+    },
+    "sort": {
+      "help": "newest, oldest, relevance (mejor coincidencia, con --query), shuffle, title (A–Z), site, updated u opened"
+    },
+    "createdAfter": {
+      "help": "guardadas en o después de una fecha: 2026-01-01, 3d (hace 3 días) o una marca de tiempo en milisegundos"
+    },
+    "createdBefore": {
+      "help": "guardadas en o antes de una fecha: 2026-01-01, 3d (hace 3 días) o una marca de tiempo en milisegundos"
+    },
+    "include": {
+      "help": "content, metadata, processing"
+    },
+    "all": {
+      "help": "seguir todas las páginas, hasta {count, plural, one {# tarjeta} other {# tarjetas}}"
+    }
+  },
+  "global": {
+    "json": "imprimir un documento JSON en stdout",
+    "fields": "con --json, conservar solo estas claves, p. ej. id,url,tags",
+    "apiKey": "clave de API de Teak, o - para leerla de stdin (o defina TEAK_API_KEY; una clave en un flag es visible para otros procesos)",
+    "apiUrl": "URL base de la API de Teak (igual que TEAK_API_URL)",
+    "trace": "enviar la traza de este comando a Teak e imprimir su ID (o defina TEAK_OTLP_URL)",
+    "fieldsInvalid": "fields deben ser nombres como id,url",
+    "fieldsNeedJson": "--fields funciona con --json"
+  },
+  "usage": {
+    "unrecognizedFlag": "Flag no reconocido: {flag} en el comando teak {command}",
+    "missingSubcommand": "Falta un subcomando para «{command}»",
+    "searchHint": "Para excluir algo de una búsqueda, póngalo entre comillas: {quoted}, o escriba -- delante: {dashed}"
+  },
+  "update": {
+    "available": "Ya está disponible teak-cli {latest} (usted tiene {current}). Actualice con: npm install -g teak-cli@latest"
+  },
+  "credentialLock": {
+    "uncertain": "No está claro quién tiene el bloqueo de credenciales; revíselo antes de volver a intentarlo.",
+    "unsafe": "Bloqueo de credenciales no seguro.",
+    "timedOut": "Se agotó el tiempo de espera del bloqueo de credenciales; revise quién lo tiene antes de volver a intentarlo.",
+    "invalidTimeout": "Tiempo de espera del bloqueo de credenciales no válido."
+  },
+  "auth": {
+    "signOutFailed": "No se pudo desconectar Teak CLI. Sus credenciales siguen guardadas. Compruebe su conexión y vuelva a ejecutar teak logout.",
+    "signedOutHere": "Sesión cerrada en este dispositivo. Para desconectar otras instalaciones, vaya a Ajustes → Seguridad → Apps conectadas.",
+    "loggedOut": "Sesión de Teak cerrada.",
+    "browserTimedOut": "Se agotó el tiempo de espera del inicio de sesión en el navegador.",
+    "callback": {
+      "invalid": "Respuesta de inicio de sesión de Teak no válida.",
+      "completing": "El inicio de sesión ya se está completando.",
+      "returnToTerminal": "Vuelva a su terminal para terminar de iniciar sesión.",
+      "failed": "No se pudo completar el inicio de sesión en Teak. Ejecute teak login de nuevo."
+    },
+    "openLink": "Abra el enlace de arriba para iniciar sesión.",
+    "noBrowser": "No se pudo abrir un navegador. Abra el enlace de arriba para iniciar sesión.",
+    "noCallbackPort": "No se pudo reservar un puerto local para la respuesta de OAuth.",
+    "loggedIn": "Sesión iniciada en Teak.",
+    "signedInAs": "Sesión iniciada como {email} mediante {source}."
+  },
+  "fields": {
+    "unknown": "{count, plural, one {campo desconocido} other {campos desconocidos}} {names}; campos disponibles: {known}",
+    "changeMade": "El cambio se realizó."
+  },
+  "interrupted": {
+    "changeMayFinish": "Un cambio ya enviado aún podría completarse; compruébelo antes de volver a ejecutar el comando."
+  },
+  "program": {
+    "sayHowManyCardsIn": "indica cuántas tarjetas de tu biblioteca tienen la etiqueta; no cambia nada",
+    "donTAskForConfirmation": "no pedir confirmación",
+    "aCardId": "un id de tarjeta",
+    "cardIds": "ids de tarjetas",
+    "searchTextTheSameAs": "texto de búsqueda, igual que --query",
+    "searchCardsEGSite": "Busca tarjetas, p. ej. 'site:github.com tag:design' o \"design -tag:old\"",
+    "listTheCardsClosestIn": "Lista las tarjetas de significado más cercano a una tarjeta",
+    "textAUrlOrA": "texto, una URL o la ruta de un archivo; lee stdin si se omite",
+    "saveALinkAnyText": "guarda un enlace; cualquier texto pasa a ser su contenido",
+    "uploadAFile": "sube un archivo",
+    "commaSeparatedTags": "etiquetas separadas por comas",
+    "notesToAddToThe": "notas para añadir a la tarjeta",
+    "thePageTheTextCame": "la página de la que viene el texto; sigue siendo texto, no un enlace",
+    "theTitleOfThatPage": "el título de esa página",
+    "cardTypeOmitToLet": "tipo de tarjeta; omítelo para que Teak detecte enlaces, citas y paletas",
+    "saveTextALinkOr": "Guarda texto, un enlace o un archivo como tarjeta",
+    "deleteForeverInsteadOfMoving": "eliminar para siempre en lugar de mover a la papelera",
+    "skipTheConfirmationForPermanent": "omitir la confirmación de --permanent",
+    "moveCardsToTrashOr": "Mueve tarjetas a la papelera o elimínalas para siempre",
+    "printACardSText": "Muestra el texto de una tarjeta: el texto de su documento o su transcripción, o el artículo de un enlace con --kind article",
+    "whereToSaveItOr": "dónde guardarlo, o - para stdout; por defecto, su nombre de archivo",
+    "replaceAnExistingFile": "reemplazar un archivo existente",
+    "saveACardSOriginal": "Guarda el archivo original de una tarjeta",
+    "listCards": "Lista tarjetas",
+    "listCardsInTrash": "Lista las tarjetas de la papelera",
+    "restoreCardsFromTrash": "Restaura tarjetas de la papelera",
+    "refreshSummariesTagsAndLink": "Actualiza resúmenes, etiquetas y vistas previas de enlaces de las tarjetas",
+    "archiveCardsHideThemFrom": "Archiva tarjetas: las oculta de la biblioteca sin eliminarlas",
+    "returnArchivedCardsToThe": "Devuelve tarjetas archivadas a la biblioteca",
+    "listTheCardsACard": "Lista las tarjetas a las que enlaza una tarjeta con [[…]] y las que enlazan a ella",
+    "openACardInTeak": "Abre una tarjeta en Teak en la web",
+    "favoriteACard": "Marca una tarjeta como favorita",
+    "removeACardFromFavorites": "Quita una tarjeta de favoritos",
+    "unpinACard": "Desfija una tarjeta",
+    "markALinkReadWatched": "Marca un enlace como leído, visto, comprado o hecho",
+    "markALinkNotDone": "Marca un enlace como pendiente",
+    "showACardSDetails": "Muestra los detalles de una tarjeta",
+    "newContentOrToRead": "contenido nuevo, o - para leer stdin",
+    "theCardSNotes": "las notas de la tarjeta",
+    "theCardSLink": "el enlace de la tarjeta",
+    "replacesTheCardSOwn": "reemplaza las etiquetas propias de la tarjeta",
+    "addAColorToA": "añade un color a una tarjeta de paleta; repetible",
+    "removeAColorFromA": "quita un color de una tarjeta de paleta (antes de cualquier --add-color); repetible",
+    "changeACardSContent": "Cambia el contenido, título, notas, enlace, etiquetas o colores de paleta de una tarjeta",
+    "listFavoriteCards": "Lista las tarjetas favoritas",
+    "everyPinnedCardSId": "el id de cada tarjeta fijada, de la primera a la última",
+    "reorderThePinnedCards": "Reordena las tarjetas fijadas",
+    "listTheCardsPinnedTo": "Lista las tarjetas fijadas arriba, de la primera a la última",
+    "aLinkCard": "una tarjeta de enlace",
+    "goBackToTheImage": "volver a la imagen que Teak encontró para el enlace",
+    "replaceALinkCardS": "Reemplaza la imagen de una tarjeta de enlace, o restablécela con --reset",
+    "theLinkToLookFor": "el enlace que buscar",
+    "printTheIdOfThe": "Muestra el id de la tarjeta que guarda este enlace (ignorando http/https, www., una barra final, un #fragmento (pero no una ruta #/ o #!) y los parámetros utm_*, fbclid y gclid); sale con no encontrado si no hay ninguna",
+    "anArxivLinkCardS": "el id de una tarjeta de enlace de arXiv",
+    "saveAnArxivLinkS": "Guarda el artículo de un enlace de arXiv como tarjeta de documento",
+    "jsonItemsOrNoFile": "elementos JSON; - o sin --file lee stdin",
+    "oldNameOfFile": "nombre antiguo de --file",
+    "checkEachItemHasThe": "comprueba que cada elemento tenga los campos que necesita su operación; no cambia nada",
+    "inputIsNowFile": "--input ahora es --file",
+    "tZDDaysAgo": "2026-01-01, 2026-01-01T09:30:00Z, 3d (hace 3 días) o una marca de tiempo en milisegundos",
+    "continueFromWhereTheLast": "continuar donde se detuvo la última página",
+    "howManyCardsPerPage": "cuántas tarjetas por página",
+    "listCardsChangedSinceA": "Lista las tarjetas cambiadas desde un momento",
+    "listSearchCreateAndChange": "Lista, busca, crea y cambia tarjetas",
+    "listTagsAndAddRemove": "Lista etiquetas y añádelas, quítalas, renómbralas, combínalas o elimínalas",
+    "listTagsWithHowMany": "Lista las etiquetas con cuántas tarjetas usan cada una",
+    "theTagsToAdd": "las etiquetas que añadir",
+    "addTagsToACard": "Añade etiquetas a una tarjeta",
+    "theTagsToRemove": "las etiquetas que quitar",
+    "removeTagsFromACard": "Quita etiquetas de una tarjeta, incluidas las que añadió Teak",
+    "teakTagsRmIsNow": "teak tags rm ahora es teak tags remove",
+    "oldNameOfTagsRemove": "Nombre antiguo de tags remove",
+    "theTagToRenameIn": "la etiqueta que renombrar, con cualquier uso de mayúsculas",
+    "theNewNameAsWritten": "el nombre nuevo, tal como está escrito",
+    "waitUntilEveryCardHas": "esperar hasta que todas las tarjetas hayan cambiado",
+    "renameATagOnEvery": "Renombra una etiqueta en todas las tarjetas, incluidas la papelera y el Archivo",
+    "theTagToMergeAway": "la etiqueta que se combina y desaparece",
+    "theTagToKeep": "la etiqueta que se conserva",
+    "replaceATagWithAnother": "Reemplaza una etiqueta por otra en todas las tarjetas",
+    "theTagToRemoveFrom": "la etiqueta que quitar de todas las tarjetas",
+    "removeATagFromEvery": "Quita una etiqueta de todas las tarjetas; las tarjetas se conservan",
+    "theIdTagsRenameMerge": "el id que mostró tags rename, merge o delete",
+    "waitUntilItFinishes": "esperar hasta que termine",
+    "showHowFarATag": "Muestra cuánto avanzó un cambio de nombre, combinación o eliminación de etiqueta",
+    "folderNameOrId": "nombre o id de la carpeta",
+    "aRuleRunIdThe": "un id de ejecución de reglas; por defecto, la última de la carpeta",
+    "listCreateAndChangeFolders": "Lista, crea y cambia carpetas",
+    "listFoldersWithHowMany": "Lista las carpetas con cuántas tarjetas tiene cada una; las carpetas inteligentes muestran su búsqueda",
+    "showOneFolderItsId": "Muestra una carpeta: su id, número de tarjetas, nombre y búsqueda inteligente",
+    "theFolderSName": "el nombre de la carpeta",
+    "saveASearchAsA": "guarda una búsqueda como carpeta inteligente, p. ej. 'tag:design type:link'",
+    "aTagEveryCardPut": "una etiqueta que recibe cada tarjeta puesta en la carpeta; repetible",
+    "fileCardsThatMatchThis": "archiva en la carpeta las tarjetas que coincidan con esta búsqueda, p. ej. 'tag:fonts'",
+    "createAFolderOrWith": "Crea una carpeta, o con --query una carpeta inteligente que muestra las tarjetas que coinciden con una búsqueda",
+    "replaceTheFolderSTags": "reemplaza las etiquetas de la carpeta por estas; repetible",
+    "clearTheFolderSTags": "borra las etiquetas de la carpeta",
+    "fileCardsThatMatchThis2": "archiva las tarjetas que coincidan con esta búsqueda",
+    "clearTheAutoFileSearch": "borra la búsqueda de archivado automático",
+    "pauseTheAutoFileSearch": "pausa la búsqueda de archivado automático",
+    "resumeTheAutoFileSearch": "reanuda la búsqueda de archivado automático",
+    "waitUntilTheRuleRun": "esperar hasta que termine la ejecución de reglas",
+    "showOrChangeAManual": "Muestra o cambia las reglas de una carpeta manual: las etiquetas que reciben sus tarjetas y una búsqueda que archiva tarjetas en ella. Las reglas nuevas se aplican a tus tarjetas existentes",
+    "showHowFarAFolder": "Muestra cuánto avanzó una ejecución de reglas de carpeta y si se puede deshacer",
+    "undoAFolderRuleRun": "Deshace una ejecución de reglas de carpeta en el plazo de un día: retira las tarjetas que archivó y las etiquetas que añadió",
+    "newName": "nombre nuevo",
+    "aSmartFolderSNew": "la nueva búsqueda de una carpeta inteligente",
+    "renameAFolderChangeIts": "Renombra una carpeta, cambia su color o cambia la búsqueda de una carpeta inteligente",
+    "folderNamesOrIds": "nombres o ids de carpetas",
+    "deleteFoldersTheirCardsAre": "Elimina carpetas; sus tarjetas se conservan",
+    "addCardsToAFolder": "Añade tarjetas a una carpeta (las carpetas inteligentes no aceptan tarjetas)",
+    "removeCardsFromAFolder": "Quita tarjetas de una carpeta; las tarjetas se conservan",
+    "listAddNoteAndDelete": "Lista, añade, anota y elimina resaltados en el artículo de un enlace",
+    "aLinkCardSId": "el id de una tarjeta de enlace",
+    "listALinkSHighlights": "Lista los resaltados de un enlace en el orden del artículo, con sus ids y notas",
+    "textFromTheLinkS": "texto del artículo guardado del enlace",
+    "aNoteOnTheHighlight": "una nota sobre el resaltado",
+    "textJustBeforeTheQuote": "texto justo antes de la cita",
+    "textJustAfterTheQuote": "texto justo después de la cita",
+    "highlightAPassageOfA": "Resalta un pasaje del artículo guardado de un enlace, encontrado por su texto (la primera coincidencia, salvo que --prefix o --suffix indiquen otra)",
+    "highlightId": "id del resaltado",
+    "theNote": "la nota",
+    "removeTheNote": "quitar la nota",
+    "writeOrChangeAHighlight": "Escribe o cambia la nota de un resaltado, o bórrala con --clear",
+    "highlightIds": "ids de resaltados",
+    "deleteHighlightsAndTheirNotes": "Elimina resaltados y sus notas",
+    "waitThenSaveTheZip": "esperar y luego guardar el ZIP aquí, o - para stdout",
+    "waitUntilTheExportIs": "esperar hasta que la exportación esté lista",
+    "exportEveryCardAndOriginal": "Exporta todas las tarjetas y archivos originales como ZIP",
+    "showTheLatestExport": "Muestra la última exportación",
+    "whereToSaveTheZip": "dónde guardar el ZIP, o - para stdout",
+    "saveTheLatestReadyExport": "Guarda la última exportación lista",
+    "printTheSignInUrl": "mostrar la URL de inicio de sesión en lugar de abrirla",
+    "signInToTeakIn": "Inicia sesión en Teak en tu navegador",
+    "signOutAndDisconnectThe": "Cierra sesión y desconecta la CLI",
+    "checkHowTheCliSigns": "Comprueba cómo inicia sesión la CLI",
+    "showWhichAccountAndCredential": "Muestra qué cuenta y credencial usa la CLI",
+    "showYourAccountPlanAnd": "Muestra tu cuenta, plan y uso de tarjetas",
+    "printAShellCompletionScript": "Muestra un script de autocompletado de shell para teak",
+    "theCommandToExplain": "el comando que explicar",
+    "findCommandsByWhatThey": "busca comandos por lo que hacen",
+    "showHelpForTeakOr": "Muestra la ayuda de teak o de un comando",
+    "commandLineClientForTeak": "Cliente de línea de comandos para Teak",
+    "waitTimeout": "con --wait, deja de esperar pasado este tiempo (por defecto {duration})",
+    "contentKind": "un tipo de texto: {kinds}",
+    "oldWayTo": "forma antigua de {command}",
+    "flagIsNowCommand": "{flag} ahora es un comando propio: {command}",
+    "pinCard": "Fija una tarjeta arriba de la biblioteca (hasta {max})",
+    "thumbnailFile": "una imagen JPEG, PNG, WebP, GIF o AVIF de menos de {size}",
+    "bulk": "Ejecuta una operación en hasta {max} tarjetas desde un archivo JSON",
+    "shortcut": "{description} ({command})"
+  },
+  "help": {
+    "exit": {
+      "success": "éxito",
+      "failed": "la solicitud falló, una espera agotó el tiempo o fallaron algunos elementos de un lote",
+      "usage": "uso: un comando u opción desconocidos, un valor incorrecto o falta --yes",
+      "auth": "sin sesión iniciada, o se rechazó la clave de API",
+      "notFound": "no encontrado",
+      "rateLimited": "límite de solicitudes alcanzado",
+      "stopped": "detenido con Ctrl+C (143 si se termina, 129 al colgar)"
+    },
+    "env": {
+      "apiKey": "una clave de API; se usa en lugar de la sesión guardada",
+      "apiUrl": "la URL base de la API (por defecto https://teakvault.com/api)",
+      "timeout": "cuánto puede tardar una solicitud (por defecto 10000)",
+      "otlp": "envía aquí la traza de cada comando (OTLP/JSON); --trace usa la de Teak",
+      "lang": "el idioma de lectura (en, es, pt-BR, de, fr, ja, ko, zh-Hans); --json, CI y los agentes reciben inglés",
+      "agents": "nunca pedir datos ni abrir un navegador",
+      "noUpdateCheck": "no preguntar a npm una vez al día si hay un teak-cli más reciente"
+    },
+    "exitCodes": "CÓDIGOS DE SALIDA",
+    "environment": "ENTORNO",
+    "json": "Añade --json a cualquier comando para obtener un documento JSON en stdout, y --fields para conservar solo algunas claves.",
+    "jsonError": "Con --json, un error es una línea en stderr: {shape}.",
+    "find": "Busca un comando por lo que hace: {search}. Ayuda en JSON: {json}",
+    "search": {
+      "needsWords": "di qué quieres hacer: {example}",
+      "none": "Ningún comando coincide. Ve todos los comandos con: teak --help"
+    },
+    "shortcuts": "Atajos"
+  }
+}

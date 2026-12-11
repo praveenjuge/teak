@@ -24,6 +24,7 @@ import {
   formatDetail,
   formatTagRows,
 } from "./format";
+import { text } from "./i18n";
 import { authStatus, collectPages, resolveFolder } from "./library";
 import { cursorOption, MAX_ALL_CARDS, queryOptions } from "./options";
 import {
@@ -99,16 +100,18 @@ const emptyListingMessage = (
   // Say what the filters found, not that the whole collection is empty.
   if (kind === "search" || hasFilters(options)) {
     return kind === "search" && !hasFilters({ ...options, query: undefined })
-      ? "No cards match that search."
-      : "No cards match those filters.";
+      ? text("list.empty.search")
+      : text("list.empty.filters");
   }
   if (kind === "favorites") {
-    return "No favorite cards yet.";
+    return text("list.empty.favorites");
   }
   if (kind === "similar") {
-    return "No similar cards yet.";
+    return text("list.empty.similar");
   }
-  return options.trashed === true ? "Trash is empty." : "No cards.";
+  return options.trashed === true
+    ? text("list.empty.trash")
+    : text("list.empty.cards");
 };
 
 export const writeCards = Effect.fn("writeCards")(function* <
@@ -167,16 +170,14 @@ export const writeCards = Effect.fn("writeCards")(function* <
     yield* printList([], emptyListingMessage(mode, options), options);
   }
   if (stoppedEarly && !options.json) {
-    yield* stderr(
-      `Stopped at ${MAX_ALL_CARDS.toLocaleString("en-US")} cards; the listing goes on.\n`
-    );
+    yield* stderr(`${text("list.stoppedAt", { count: MAX_ALL_CARDS })}\n`);
   }
   yield* writeNextPage(page.pageInfo.nextCursor, options);
   if (!options.json && page.similarity && page.similarity !== "ok") {
     yield* stderr(
       page.similarity === "pending"
-        ? "Still learning about this card. Try again in a moment.\n"
-        : "That card is in Trash or was not found.\n"
+        ? `${text("list.similar.pending")}\n`
+        : `${text("list.similar.missing")}\n`
     );
   }
   if (!options.json && meaningSearchSkipped(page, options)) {
@@ -190,7 +191,7 @@ export const writeCards = Effect.fn("writeCards")(function* <
 /** While a listing goes on: the option that continues it, on stderr. */
 export const writeNextPage = (cursor: string | null, options: GlobalOptions) =>
   !options.json && cursor !== null
-    ? stderr(`Next page: --next ${cursor}\n`)
+    ? stderr(`${text("list.nextPage", { cursor })}\n`)
     : Effect.void;
 
 /** One card as a change answers it: JSON, or its line. */
@@ -238,8 +239,8 @@ export const savePdf = Effect.fn("savePdf")(function* (
 ) {
   const saved = yield* (yield* TeakClient).cards.savePdf(id);
   const line = saved.created
-    ? `Saved the PDF as ${saved.cardId}`
-    : `Already saved as ${saved.cardId}`;
+    ? text("cards.savePdf.saved", { id: saved.cardId })
+    : text("cards.savePdf.already", { id: saved.cardId });
   yield* print(options.json ? saved : line, options);
 });
 
@@ -257,7 +258,7 @@ export const createCard = Effect.fn("createCard")(function* (
 ) {
   const result = yield* addCard(content, options);
   yield* print(options.json ? result : formatCreated(result), options);
-  yield* printTip(`Open it with: teak open ${result.cardId}`, options);
+  yield* printTip(text("cards.create.openTip", { id: result.cardId }), options);
 });
 
 export const bulkItems = (input: unknown): unknown[] | null => {
@@ -282,10 +283,11 @@ export const formatBulkResult = (value: unknown, position: number) => {
   const index = typeof item.index === "number" ? item.index : position;
   if (item.status === "success") {
     const resaved =
-      item.resaved === true ? " (already in Teak, moved to the top)" : "";
+      item.resaved === true ? ` ${text("cards.bulk.resaved")}` : "";
     return `[${index}] ${String(item.cardId ?? "ok")}${resaved}`;
   }
-  const message = typeof item.error === "string" ? item.error : "failed";
+  const message =
+    typeof item.error === "string" ? item.error : text("common.failed");
   return `[${index}] ${typeof item.code === "string" ? `${item.code}: ` : ""}${message}`;
 };
 
@@ -296,7 +298,7 @@ export const listTags = Effect.fn("listTags")(function* (
   if (options.json) {
     return yield* print(result, options);
   }
-  yield* printList(formatTagRows(result.items), "No tags yet.", options);
+  yield* printList(formatTagRows(result.items), text("tags.none"), options);
 });
 
 export const showCard = Effect.fn("showCard")(function* (
@@ -371,7 +373,7 @@ export const listChanges = Effect.fn("listChanges")(function* (
         ...(result.items.length ? [formatCardTable(result.items)] : []),
         ...result.deletedIds.map((id) => `deleted ${id}`),
       ],
-      "No changes since then.",
+      text("cards.changes.none"),
       options
     );
   }
@@ -389,7 +391,7 @@ const readBulkInput = (file: string | undefined) =>
           .readFileString(file)
           .pipe(
             Effect.mapError(
-              () => new InvalidArgumentError(`no file at ${file}`)
+              () => new InvalidArgumentError(text("files.noFileAt", { file }))
             )
           );
       });
@@ -402,18 +404,22 @@ export const runBulk = Effect.fn("runBulk")(function* (
     Effect.fail(new InvalidArgumentError(message));
   if (!BULK_OPERATIONS.includes(operation)) {
     return yield* refuse(
-      `operation must be one of: ${BULK_OPERATIONS.join(", ")}`
+      text("cards.bulk.operationOneOf", {
+        operations: BULK_OPERATIONS.join(", "),
+      })
     );
   }
   const items = bulkItems(
     readJson<unknown>(yield* readBulkInput(options.file))
   );
   if (!items) {
-    return yield* refuse('bulk input must be a JSON array or {"items": [...]}');
+    return yield* refuse(
+      text("cards.bulk.badInput", { shape: '{"items": [...]}' })
+    );
   }
   if (items.length === 0 || items.length > PUBLIC_API_MAX_BULK_ITEMS) {
     return yield* refuse(
-      `bulk input must have 1 to ${PUBLIC_API_MAX_BULK_ITEMS} items`
+      text("cards.bulk.itemCount", { max: PUBLIC_API_MAX_BULK_ITEMS })
     );
   }
   if (options.dryRun) {
@@ -421,7 +427,6 @@ export const runBulk = Effect.fn("runBulk")(function* (
       const message = bulkItemProblem(operation as BulkCardsOperation, item);
       return message ? [{ code: "INVALID_INPUT", index, message }] : [];
     });
-    const noun = items.length === 1 ? "item" : "items";
     if (options.json) {
       yield* print(
         { dryRun: true, items: items.length, operation, problems },
@@ -429,7 +434,7 @@ export const runBulk = Effect.fn("runBulk")(function* (
       );
     } else if (problems.length === 0) {
       yield* print(
-        `Would run ${operation} on ${items.length} ${noun}; each has the fields it needs. Nothing changed.`,
+        text("cards.bulk.dryRunOk", { operation, count: items.length }),
         options
       );
     } else {
@@ -439,7 +444,10 @@ export const runBulk = Effect.fn("runBulk")(function* (
             (problem) =>
               `[${problem.index}] ${problem.code}: ${problem.message}`
           ),
-          `${problems.length} of ${items.length} ${noun} would fail. Nothing changed.`,
+          text("cards.bulk.dryRunProblems", {
+            problems: problems.length,
+            count: items.length,
+          }),
         ].join("\n")}\n`
       );
     }
@@ -470,11 +478,18 @@ export const runBulk = Effect.fn("runBulk")(function* (
   yield* stderr(
     `${[
       ...lines.filter((item) => item.failed).map((item) => item.line),
-      `${result.summary.succeeded} of ${result.summary.total} items done${result.summary.failed > 0 ? `; ${result.summary.failed} failed` : ""}.`,
+      result.summary.failed > 0
+        ? text("cards.bulk.summaryFailed", {
+            done: result.summary.succeeded,
+            total: result.summary.total,
+            failed: result.summary.failed,
+          })
+        : text("cards.bulk.summary", {
+            done: result.summary.succeeded,
+            total: result.summary.total,
+          }),
       ...((result.failedIds ?? []).length > 0
-        ? [
-            `Retry just the failed cards (${result.failedIds.join(" ")}) with their items in a new file.`,
-          ]
+        ? [text("cards.bulk.retry", { ids: result.failedIds.join(" ") })]
         : []),
     ]
       .filter(Boolean)

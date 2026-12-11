@@ -1,0 +1,616 @@
+{
+  "errors": {
+    "stopped": "Stopped.",
+    "requestFailed": "Request failed",
+    "requestId": "Request ID: {requestId}",
+    "signIn": {
+      "accountChanged": "The signed-in account changed.",
+      "accountUnverified": "Could not verify your account.",
+      "notCompleted": "Sign-in was not completed.",
+      "previousKept": "Your existing session is still saved. Run teak logout before signing in again.",
+      "providerChanged": "Authentication changed during sign-in. Run teak login again.",
+      "signedOut": "Sign-in was cancelled by logout. Run teak login again.",
+      "tokenRejected": "Could not complete Teak sign-in.",
+      "unexpectedIssuer": "Discovered authentication server does not match TEAK_AUTH_URL."
+    },
+    "wait": {
+      "seconds": "{count, plural, one {# second} other {# seconds}}",
+      "minutes": "{count, plural, one {# minute} other {# minutes}}",
+      "hours": "{count, plural, one {# hour} other {# hours}}"
+    },
+    "next": {
+      "seeOptions": "See the options with: {command}",
+      "seeCommands": "See the commands and options with: teak --help",
+      "signIn": "Sign in with: teak login (or set TEAK_API_KEY)",
+      "tryAgainIn": "Try again in {wait}.",
+      "waitAMoment": "Wait a moment, then try again.",
+      "timeout": "Try again, or allow longer with TEAK_API_REQUEST_TIMEOUT_MS (milliseconds).",
+      "checkConnection": "Check your connection. The CLI is using {apiUrl} (set TEAK_API_URL to change it).",
+      "tryAgainSoon": "Try again in a moment.",
+      "findCardId": "Find a card's id with: {search} (or {trash} for cards in Trash)"
+    }
+  },
+  "batch": {
+    "summary": {
+      "cards": "{done} of {total} cards done; {failed} failed.",
+      "folders": "{done} of {total} folders done; {failed} failed.",
+      "highlights": "{done} of {total} highlights done; {failed} failed."
+    },
+    "retry": "Retry the failed ones: {command}"
+  },
+  "cards": {
+    "delete": {
+      "confirm": "{count, plural, one {Delete this card forever?} other {Delete these # cards forever?}} This can't be undone.",
+      "needsYes": "--permanent can't be undone; add --yes to confirm",
+      "forever": "Deleted {id} forever",
+      "trashed": "Moved {id} to Trash. Undo with: teak restore {id}"
+    },
+    "archive": {
+      "archived": "Archived {id}",
+      "unarchived": "Returned {id} to the library"
+    },
+    "thumbnail": {
+      "fileOrReset": "pass an image file or --reset, not both",
+      "reset": "{id} shows its original image",
+      "needsFile": "pass an image file, or --reset",
+      "replaced": "Replaced the image of {id}"
+    },
+    "refresh": {
+      "started": "Refreshing {id}. Check it with: teak cards get {id}"
+    },
+    "duplicate": {
+      "none": "No card saves this URL"
+    },
+    "content": {
+      "documentCut": "Teak keeps the first 500 pages and 524,288 characters of a document; this one is longer.",
+      "partlyRead": "Only the start of this document's text could be read; try again later for all of it.",
+      "articleCut": "Teak keeps the first 524,288 characters of an article; this one is longer."
+    },
+    "open": {
+      "noBrowser": "Couldn't open a browser here. Open the link above to see the card."
+    },
+    "savePdf": {
+      "saved": "Saved the PDF as {id}",
+      "already": "Already saved as {id}"
+    },
+    "create": {
+      "openTip": "Open it with: teak open {id}",
+      "needsInput": "provide text, a URL, a file path, --url, --file, or stdin"
+    },
+    "bulk": {
+      "resaved": "(already in Teak, moved to the top)",
+      "operationOneOf": "operation must be one of: {operations}",
+      "badInput": "bulk input must be a JSON array or {shape}",
+      "itemCount": "bulk input must have 1 to {max} items",
+      "dryRunOk": "Would run {operation} on {count, plural, one {# item} other {# items}}; each has the fields it needs. Nothing changed.",
+      "dryRunProblems": "{problems} of {count, plural, one {# item} other {# items}} would fail. Nothing changed.",
+      "summary": "{done} of {total, plural, one {# item} other {# items}} done.",
+      "summaryFailed": "{done} of {total, plural, one {# item} other {# items}} done; {failed} failed.",
+      "retry": "Retry just the failed cards ({ids}) with their items in a new file."
+    },
+    "changes": {
+      "none": "No changes since then."
+    },
+    "download": {
+      "noFile": "This card has no file to download"
+    }
+  },
+  "common": {
+    "nothingDeleted": "Nothing deleted.",
+    "none": "(none)",
+    "starting": "Starting…",
+    "cards": "{count, plural, one {# card} other {# cards}}",
+    "notFound": "not found",
+    "nothingChanged": "Nothing changed.",
+    "failed": "failed",
+    "warning": "Warning:"
+  },
+  "files": {
+    "noFileAt": "no file at {file}",
+    "stdinTooBig": "stdin input must be at most 1MB",
+    "stdinUnreadable": "couldn't read stdin",
+    "apiKey": {
+      "pipeIt": "--api-key - reads the key from stdin; pipe it in: {command}",
+      "prompt": "Teak API key:",
+      "empty": "--api-key - read no key from stdin",
+      "oneLine": "--api-key - reads only the key from stdin, on one line"
+    },
+    "tooBig": "file must be at most {max} bytes",
+    "unsupported": "unsupported file type",
+    "sourceNotForFiles": "--source-url and --source-title are for text and links, not files",
+    "exists": "{target} already exists; pass --force to replace it",
+    "output": {
+      "notJson": "-o takes a path to save to; for JSON output add --json (or use -o ./json for a file named json)",
+      "stdoutAndJson": "-o - writes the file to stdout, where --json would print too; use one",
+      "terminal": "-o - would print the file in the terminal; pipe it to a command, or pass {option}"
+    },
+    "saved": "Saved {target}",
+    "download": {
+      "notWebAddress": "Teak returned a download link that isn't a web address",
+      "failed": "Download failed with status {status}"
+    }
+  },
+  "account": {
+    "plan": {
+      "pro": "Pro plan · {cards, plural, one {# card} other {# cards}}",
+      "free": "Free plan · {cards} of {limit, plural, one {# card} other {# cards}}"
+    },
+    "language": "Language: {language}"
+  },
+  "tags": {
+    "edited": {
+      "tags": "tags: {tags}",
+      "aiTags": "ai tags: {tags}"
+    },
+    "operation": {
+      "done": {
+        "rename": "Renamed \"{from}\" to \"{to}\" on {count, plural, one {# card} other {# cards}}.",
+        "merge": "Merged \"{from}\" into \"{to}\" on {count, plural, one {# card} other {# cards}}.",
+        "delete": "Deleted \"{from}\" on {count, plural, one {# card} other {# cards}}."
+      },
+      "failed": {
+        "rename": "Couldn't finish renaming \"{from}\". {changed} of {total, plural, one {# card} other {# cards}} changed.",
+        "merge": "Couldn't finish merging \"{from}\". {changed} of {total, plural, one {# card} other {# cards}} changed.",
+        "delete": "Couldn't finish deleting \"{from}\". {changed} of {total, plural, one {# card} other {# cards}} changed."
+      },
+      "running": {
+        "rename": "Renaming \"{from}\" to \"{to}\": {changed} of {total, plural, one {# card} other {# cards}} changed so far. Check with: teak tags status {id}",
+        "merge": "Merging \"{from}\" into \"{to}\": {changed} of {total, plural, one {# card} other {# cards}} changed so far. Check with: teak tags status {id}",
+        "delete": "Deleting \"{from}\": {changed} of {total, plural, one {# card} other {# cards}} changed so far. Check with: teak tags status {id}"
+      },
+      "keepsGoing": "The tag change keeps going on Teak. Check on it with: teak tags status {id}",
+      "progress": "{changed} of {total, plural, one {# card} other {# cards}} changed",
+      "stoppedWaiting": "Stopped waiting after {waited}. The tag change keeps going.",
+      "check": "Check on it with: teak tags status {id}"
+    },
+    "dryRun": {
+      "delete": "Would remove \"{from}\" from {count, plural, one {# card} other {# cards}} in your library, and from any in Archive and Trash. Nothing changed.",
+      "merge": "Would merge \"{from}\" into \"{to}\" on {count, plural, one {# card} other {# cards}} in your library, and on any in Archive and Trash. Nothing changed.",
+      "rename": "Would rename \"{from}\" to \"{to}\" on {count, plural, one {# card} other {# cards}} in your library, and on any in Archive and Trash. Nothing changed."
+    },
+    "delete": {
+      "confirm": "Remove \"{from}\" from {count, plural, one {# card} other {# cards}} in your library, and from any in Archive and Trash? This can't be undone.",
+      "needsYes": "Deleting a tag changes every card that has it; add --yes to confirm"
+    },
+    "none": "No tags yet."
+  },
+  "export": {
+    "none": "No exports yet. Start one with: teak export",
+    "status": "Export {id}: {status}",
+    "processed": "{count, plural, one {# card processed} other {# cards processed}}",
+    "counts": "{cards, plural, one {# card} other {# cards}}, {files, plural, one {# file} other {# files}}",
+    "readyUntil": "Ready until {when}. Download with: teak export download",
+    "nextAvailable": "Next export available {when}",
+    "check": "Check on it with: teak export status",
+    "keepsGoing": "The export keeps going on Teak. Check on it with: teak export status",
+    "stoppedWaiting": "Stopped waiting after {waited}. The export keeps going.",
+    "noneReady": "No export is ready to download. Check with: teak export status",
+    "weekly": "You can start one export every 7 days.",
+    "waitTip": "Wait for it with: teak export --wait, or save it when ready with: teak export download"
+  },
+  "folders": {
+    "notFound": "Folder not found: {ref}",
+    "rules": {
+      "addsTags": "adds tags: {tags}",
+      "files": "files: {query}",
+      "filesPaused": "files: {query} (paused)",
+      "pauseOrResume": "choose --pause or --resume, not both"
+    },
+    "smart": "smart: {query}",
+    "ruleRun": {
+      "status": "Rule run {id}: {status}",
+      "counts": "filed {filed, plural, one {# card} other {# cards}}, tagged {tagged, plural, one {# card} other {# cards}}",
+      "canUndo": "(can be undone)",
+      "check": "Check on it with: {command}",
+      "keepsGoing": "The rule run keeps going on Teak.",
+      "progress": "Filed {filed, plural, one {# card} other {# cards}}, tagged {tagged, plural, one {# card} other {# cards}}",
+      "stoppedWaiting": "Stopped waiting after {waited}. The rule run keeps going.",
+      "none": "{folder} has no rule run yet"
+    },
+    "none": "No folders yet.",
+    "smartHasNoRules": "smart folders have no rules; drop --query or the rule options",
+    "update": {
+      "needsChange": "give a new name, --color or --query"
+    },
+    "delete": {
+      "confirm": "{count, plural, one {Delete folder \"{name}\"? Its cards are kept.} other {Delete these # folders? Their cards are kept.}} This can't be undone.",
+      "needsYes": "Deleting a folder can't be undone; add --yes to confirm",
+      "done": "Deleted folder {ref}; its cards are kept"
+    },
+    "cards": {
+      "added": "Added {count, plural, one {# card} other {# cards}} to {folder}",
+      "removed": "Removed {count, plural, one {# card} other {# cards}} from {folder}",
+      "atFolderLimit": "already in the most folders a card can be in"
+    }
+  },
+  "highlights": {
+    "notAnchored": "(not found in the saved article yet)",
+    "none": "No highlights on this card.",
+    "note": {
+      "textOrClear": "give the note's text or --clear, not both",
+      "needsText": "give the note's text, or --clear"
+    },
+    "delete": {
+      "confirm": "{count, plural, one {Delete this highlight and its note?} other {Delete these # highlights and their notes?}} This can't be undone.",
+      "needsYes": "Deleting a highlight can't be undone; add --yes to confirm",
+      "done": "Removed highlight {id}"
+    }
+  },
+  "list": {
+    "empty": {
+      "search": "No cards match that search.",
+      "filters": "No cards match those filters.",
+      "favorites": "No favorite cards yet.",
+      "similar": "No similar cards yet.",
+      "trash": "Trash is empty.",
+      "cards": "No cards."
+    },
+    "stoppedAt": "Stopped at {count, plural, one {# card} other {# cards}}; the listing goes on.",
+    "similar": {
+      "pending": "Still learning about this card. Try again in a moment.",
+      "missing": "That card is in Trash or was not found."
+    },
+    "nextPage": "Next page: --next {cursor}"
+  },
+  "table": {
+    "id": "ID",
+    "type": "Type",
+    "content": "Content",
+    "tags": "Tags",
+    "age": "Age"
+  },
+  "card": {
+    "transcript": "Transcript:",
+    "fullTextWithJson": "(full text with --json)",
+    "savedAgain": "saved again: {when}",
+    "resaved": "Already in Teak, moved to the top",
+    "resavedFromArchive": "Already in Teak, moved to the top and out of Archive",
+    "yes": "yes",
+    "hiddenYes": "yes (search #secret or #hidden)",
+    "field": {
+      "id": "id",
+      "type": "type",
+      "title": "title",
+      "created": "created",
+      "updated": "updated",
+      "favorite": "favorite",
+      "pinned": "pinned",
+      "done": "done",
+      "hidden": "hidden",
+      "inTrash": "in trash",
+      "url": "url",
+      "from": "from",
+      "price": "price",
+      "notes": "notes",
+      "tags": "tags",
+      "aiTags": "ai tags",
+      "colors": "colors",
+      "summary": "summary",
+      "open": "open"
+    },
+    "hiddenTag": "hidden"
+  },
+  "links": {
+    "missing": "(missing)",
+    "none": "No links.",
+    "more": "and more (first 100 shown)",
+    "links": "Links",
+    "linkedFrom": "Linked from"
+  },
+  "options": {
+    "limit": {
+      "invalid": "limit must be a positive number",
+      "help": "how many cards to list"
+    },
+    "time": {
+      "invalid": "must be a time such as 2026-01-01, 2026-01-01T09:30:00Z, 3d (3 days ago) or a millisecond timestamp"
+    },
+    "timeout": {
+      "invalid": "timeout must be a duration such as 90s, 10m or 1h"
+    },
+    "oneOf": "{name} must be one of: {values}",
+    "hex": {
+      "invalid": "hex must be a color such as #112233",
+      "help": "exact color, repeatable"
+    },
+    "paletteColor": {
+      "invalid": "a palette color must be a hex code such as #FF5500"
+    },
+    "date": {
+      "invalid": "date must be a phrase such as \"today\", \"last week\", \"march 2026\", or \"2026-01-01 to 2026-02-01\"",
+      "help": "created in a range, such as \"last week\" or \"march 2026\""
+    },
+    "mustBe": "{name} must be {values}",
+    "seed": {
+      "invalid": "seed must be a whole number from 0 to {max}",
+      "help": "with --sort shuffle: the same seed gives the same order"
+    },
+    "cursor": {
+      "help": "old name of --next",
+      "renamed": "--cursor is now --next"
+    },
+    "query": {
+      "quoteDash": "Quote a search with a -: {example}"
+    },
+    "similarTo": {
+      "help": "only the cards closest in meaning to a card"
+    },
+    "type": {
+      "help": "card type; repeat to match any of several"
+    },
+    "tag": {
+      "help": "exact tag; repeat to match any of several"
+    },
+    "favorited": {
+      "help": "favorites only"
+    },
+    "pinned": {
+      "help": "pinned cards only, in their pinned order"
+    },
+    "trashed": {
+      "help": "cards in Trash only"
+    },
+    "archived": {
+      "help": "archived cards only"
+    },
+    "folder": {
+      "help": "cards in this folder, by name or id"
+    },
+    "style": {
+      "help": "visual style, repeatable: {values}"
+    },
+    "hue": {
+      "help": "color family, repeatable: {values}"
+    },
+    "mode": {
+      "help": "how --query finds cards: hybrid (words and meaning, the default), keyword or semantic"
+    },
+    "next": {
+      "help": "continue a listing from where it stopped"
+    },
+    "sort": {
+      "help": "newest, oldest, relevance (best match, with --query), shuffle, title (A–Z), site, updated or opened"
+    },
+    "createdAfter": {
+      "help": "saved at or after a time: 2026-01-01, 3d (3 days ago) or a millisecond timestamp"
+    },
+    "createdBefore": {
+      "help": "saved at or before a time: 2026-01-01, 3d (3 days ago) or a millisecond timestamp"
+    },
+    "include": {
+      "help": "content, metadata, processing"
+    },
+    "all": {
+      "help": "follow every page, up to {count, plural, one {# card} other {# cards}}"
+    }
+  },
+  "global": {
+    "json": "print one JSON document on stdout",
+    "fields": "with --json, keep only these keys, e.g. id,url,tags",
+    "apiKey": "Teak API key, or - to read it from stdin (or set TEAK_API_KEY; a key in a flag is visible to other processes)",
+    "apiUrl": "Teak API base URL (same as TEAK_API_URL)",
+    "trace": "send this command's trace to Teak and print its id (or set TEAK_OTLP_URL)",
+    "fieldsInvalid": "fields must be names such as id,url",
+    "fieldsNeedJson": "--fields works with --json"
+  },
+  "usage": {
+    "unrecognizedFlag": "Unrecognized flag: {flag} in command teak {command}",
+    "missingSubcommand": "Missing subcommand for \"{command}\"",
+    "searchHint": "To leave something out of a search, quote it: {quoted}, or put -- before it: {dashed}"
+  },
+  "update": {
+    "available": "teak-cli {latest} is out (you have {current}). Update with: npm install -g teak-cli@latest"
+  },
+  "credentialLock": {
+    "uncertain": "Credential lock ownership is uncertain; inspect the lock before retrying.",
+    "unsafe": "Unsafe credential lock.",
+    "timedOut": "Timed out waiting for credential lock; inspect uncertain ownership before retrying.",
+    "invalidTimeout": "Invalid credential lock timeout."
+  },
+  "auth": {
+    "signOutFailed": "Could not disconnect Teak CLI. Your credentials are still saved. Check your connection and run teak logout again.",
+    "signedOutHere": "Signed out on this device. To disconnect other installations, use Settings → Security → Connected apps.",
+    "loggedOut": "Logged out of Teak.",
+    "browserTimedOut": "Timed out waiting for browser sign-in.",
+    "callback": {
+      "invalid": "Invalid Teak sign-in callback.",
+      "completing": "Sign-in is already completing.",
+      "returnToTerminal": "Return to your terminal to finish signing in.",
+      "failed": "Teak sign-in could not complete. Run teak login again."
+    },
+    "openLink": "Open the link above to sign in.",
+    "noBrowser": "Couldn't open a browser. Open the link above to sign in.",
+    "noCallbackPort": "Could not bind a local OAuth callback port.",
+    "loggedIn": "Logged in to Teak.",
+    "signedInAs": "Signed in as {email} via {source}."
+  },
+  "fields": {
+    "unknown": "{count, plural, one {unknown field} other {unknown fields}} {names}; fields here: {known}",
+    "changeMade": "The change was made."
+  },
+  "interrupted": {
+    "changeMayFinish": "A change already sent may still finish; check before running the command again."
+  },
+  "program": {
+    "sayHowManyCardsIn": "say how many cards in your library have the tag; change nothing",
+    "donTAskForConfirmation": "don't ask for confirmation",
+    "aCardId": "a card id",
+    "cardIds": "card ids",
+    "searchTextTheSameAs": "search text, the same as --query",
+    "searchCardsEGSite": "Search cards, e.g. 'site:github.com tag:design' or \"design -tag:old\"",
+    "listTheCardsClosestIn": "List the cards closest in meaning to a card",
+    "textAUrlOrA": "text, a URL, or a file path; reads stdin if omitted",
+    "saveALinkAnyText": "save a link; any text becomes its content",
+    "uploadAFile": "upload a file",
+    "commaSeparatedTags": "comma-separated tags",
+    "notesToAddToThe": "notes to add to the card",
+    "thePageTheTextCame": "the page the text came from; it stays text, not a link",
+    "theTitleOfThatPage": "the title of that page",
+    "cardTypeOmitToLet": "card type; omit to let Teak detect links, quotes, and palettes",
+    "saveTextALinkOr": "Save text, a link, or a file as a card",
+    "deleteForeverInsteadOfMoving": "delete forever instead of moving to Trash",
+    "skipTheConfirmationForPermanent": "skip the confirmation for --permanent",
+    "moveCardsToTrashOr": "Move cards to Trash, or delete them forever",
+    "printACardSText": "Print a card's text: its document's text or its transcript, or a link's article with --kind article",
+    "whereToSaveItOr": "where to save it, or - for stdout; defaults to its file name",
+    "replaceAnExistingFile": "replace an existing file",
+    "saveACardSOriginal": "Save a card's original file",
+    "listCards": "List cards",
+    "listCardsInTrash": "List cards in Trash",
+    "restoreCardsFromTrash": "Restore cards from Trash",
+    "refreshSummariesTagsAndLink": "Refresh summaries, tags and link previews for cards",
+    "archiveCardsHideThemFrom": "Archive cards: hide them from the library without deleting",
+    "returnArchivedCardsToThe": "Return archived cards to the library",
+    "listTheCardsACard": "List the cards a card links to with [[…]], and the cards linking to it",
+    "openACardInTeak": "Open a card in Teak on the web",
+    "favoriteACard": "Favorite a card",
+    "removeACardFromFavorites": "Remove a card from favorites",
+    "unpinACard": "Unpin a card",
+    "markALinkReadWatched": "Mark a link read, watched, bought or done",
+    "markALinkNotDone": "Mark a link not done yet",
+    "showACardSDetails": "Show a card's details",
+    "newContentOrToRead": "new content, or - to read stdin",
+    "theCardSNotes": "the card's notes",
+    "theCardSLink": "the card's link",
+    "replacesTheCardSOwn": "replaces the card's own tags",
+    "addAColorToA": "add a color to a palette card; repeatable",
+    "removeAColorFromA": "remove a color from a palette card (before any --add-color); repeatable",
+    "changeACardSContent": "Change a card's content, title, notes, link, tags, or palette colors",
+    "listFavoriteCards": "List favorite cards",
+    "everyPinnedCardSId": "every pinned card's id, first to last",
+    "reorderThePinnedCards": "Reorder the pinned cards",
+    "listTheCardsPinnedTo": "List the cards pinned to the top, first to last",
+    "aLinkCard": "a link card",
+    "goBackToTheImage": "go back to the image Teak found for the link",
+    "replaceALinkCardS": "Replace a link card's image, or reset it with --reset",
+    "theLinkToLookFor": "the link to look for",
+    "printTheIdOfThe": "Print the id of the card that saves this link (ignoring http/https, www., a trailing slash, a #fragment (but not a #/ or #! route) and utm_*, fbclid and gclid parameters); exits not found when none does",
+    "anArxivLinkCardS": "an arXiv link card's id",
+    "saveAnArxivLinkS": "Save an arXiv link's paper as a document card",
+    "jsonItemsOrNoFile": "JSON items; - or no --file reads stdin",
+    "oldNameOfFile": "old name of --file",
+    "checkEachItemHasThe": "check each item has the fields its operation needs; change nothing",
+    "inputIsNowFile": "--input is now --file",
+    "tZDDaysAgo": "2026-01-01, 2026-01-01T09:30:00Z, 3d (3 days ago) or a millisecond timestamp",
+    "continueFromWhereTheLast": "continue from where the last page stopped",
+    "howManyCardsPerPage": "how many cards per page",
+    "listCardsChangedSinceA": "List cards changed since a time",
+    "listSearchCreateAndChange": "List, search, create, and change cards",
+    "listTagsAndAddRemove": "List tags, and add, remove, rename, merge or delete them",
+    "listTagsWithHowMany": "List tags with how many cards use each",
+    "theTagsToAdd": "the tags to add",
+    "addTagsToACard": "Add tags to a card",
+    "theTagsToRemove": "the tags to remove",
+    "removeTagsFromACard": "Remove tags from a card, including tags Teak added",
+    "teakTagsRmIsNow": "teak tags rm is now teak tags remove",
+    "oldNameOfTagsRemove": "Old name of tags remove",
+    "theTagToRenameIn": "the tag to rename, in any capitalization",
+    "theNewNameAsWritten": "the new name, as written",
+    "waitUntilEveryCardHas": "wait until every card has changed",
+    "renameATagOnEvery": "Rename a tag on every card, including Trash and Archive",
+    "theTagToMergeAway": "the tag to merge away",
+    "theTagToKeep": "the tag to keep",
+    "replaceATagWithAnother": "Replace a tag with another on every card",
+    "theTagToRemoveFrom": "the tag to remove from every card",
+    "removeATagFromEvery": "Remove a tag from every card; the cards are kept",
+    "theIdTagsRenameMerge": "the id tags rename, merge or delete printed",
+    "waitUntilItFinishes": "wait until it finishes",
+    "showHowFarATag": "Show how far a tag rename, merge, or delete got",
+    "folderNameOrId": "folder name or id",
+    "aRuleRunIdThe": "a rule run id; the folder's latest by default",
+    "listCreateAndChangeFolders": "List, create, and change folders",
+    "listFoldersWithHowMany": "List folders with how many cards each holds; smart folders show their search",
+    "showOneFolderItsId": "Show one folder: its id, card count, name and smart search",
+    "theFolderSName": "the folder's name",
+    "saveASearchAsA": "save a search as a smart folder, e.g. 'tag:design type:link'",
+    "aTagEveryCardPut": "a tag every card put in the folder gets; repeatable",
+    "fileCardsThatMatchThis": "file cards that match this search into the folder, e.g. 'tag:fonts'",
+    "createAFolderOrWith": "Create a folder, or with --query a smart folder that shows the cards matching a search",
+    "replaceTheFolderSTags": "replace the folder's tags with these; repeatable",
+    "clearTheFolderSTags": "clear the folder's tags",
+    "fileCardsThatMatchThis2": "file cards that match this search",
+    "clearTheAutoFileSearch": "clear the auto-file search",
+    "pauseTheAutoFileSearch": "pause the auto-file search",
+    "resumeTheAutoFileSearch": "resume the auto-file search",
+    "waitUntilTheRuleRun": "wait until the rule run finishes",
+    "showOrChangeAManual": "Show or change a manual folder's rules: tags its cards get, and a search that files cards into it. New rules run over your existing cards",
+    "showHowFarAFolder": "Show how far a folder rule run got and whether it can be undone",
+    "undoAFolderRuleRun": "Undo a folder rule run within a day: take back the cards it filed and the tags it added",
+    "newName": "new name",
+    "aSmartFolderSNew": "a smart folder's new search",
+    "renameAFolderChangeIts": "Rename a folder, change its color, or change a smart folder's search",
+    "folderNamesOrIds": "folder names or ids",
+    "deleteFoldersTheirCardsAre": "Delete folders; their cards are kept",
+    "addCardsToAFolder": "Add cards to a folder (smart folders refuse cards)",
+    "removeCardsFromAFolder": "Remove cards from a folder; the cards are kept",
+    "listAddNoteAndDelete": "List, add, note and delete highlights in a link's article",
+    "aLinkCardSId": "a link card's id",
+    "listALinkSHighlights": "List a link's highlights in article order, with their ids and notes",
+    "textFromTheLinkS": "text from the link's saved article",
+    "aNoteOnTheHighlight": "a note on the highlight",
+    "textJustBeforeTheQuote": "text just before the quote",
+    "textJustAfterTheQuote": "text just after the quote",
+    "highlightAPassageOfA": "Highlight a passage of a link's saved article, found by its text (the first match unless --prefix or --suffix points at another)",
+    "highlightId": "highlight id",
+    "theNote": "the note",
+    "removeTheNote": "remove the note",
+    "writeOrChangeAHighlight": "Write or change a highlight's note, or clear it with --clear",
+    "highlightIds": "highlight ids",
+    "deleteHighlightsAndTheirNotes": "Delete highlights and their notes",
+    "waitThenSaveTheZip": "wait, then save the ZIP here, or - for stdout",
+    "waitUntilTheExportIs": "wait until the export is ready",
+    "exportEveryCardAndOriginal": "Export every card and original file as a ZIP",
+    "showTheLatestExport": "Show the latest export",
+    "whereToSaveTheZip": "where to save the ZIP, or - for stdout",
+    "saveTheLatestReadyExport": "Save the latest ready export",
+    "printTheSignInUrl": "print the sign-in URL instead of opening it",
+    "signInToTeakIn": "Sign in to Teak in your browser",
+    "signOutAndDisconnectThe": "Sign out and disconnect the CLI",
+    "checkHowTheCliSigns": "Check how the CLI signs in",
+    "showWhichAccountAndCredential": "Show which account and credential the CLI uses",
+    "showYourAccountPlanAnd": "Show your account, plan, and card usage",
+    "printAShellCompletionScript": "Print a shell completion script for teak",
+    "theCommandToExplain": "the command to explain",
+    "findCommandsByWhatThey": "find commands by what they do",
+    "showHelpForTeakOr": "Show help for teak or a command",
+    "commandLineClientForTeak": "Command line client for Teak",
+    "waitTimeout": "with --wait, stop waiting after this long (default {duration})",
+    "contentKind": "one kind of text: {kinds}",
+    "oldWayTo": "old way to {command}",
+    "flagIsNowCommand": "{flag} is now its own command: {command}",
+    "pinCard": "Pin a card to the top of the library (up to {max})",
+    "thumbnailFile": "a JPEG, PNG, WebP, GIF or AVIF image under {size}",
+    "bulk": "Run one operation on up to {max} cards from a JSON file",
+    "shortcut": "{description} ({command})"
+  },
+  "help": {
+    "exit": {
+      "success": "success",
+      "failed": "the request failed, a wait timed out, or some items in a batch failed",
+      "usage": "usage: an unknown command or option, a bad value, or a missing --yes",
+      "auth": "not signed in, or the API key was refused",
+      "notFound": "not found",
+      "rateLimited": "rate limited",
+      "stopped": "stopped with Ctrl+C (143 when terminated, 129 on hangup)"
+    },
+    "env": {
+      "apiKey": "an API key; used instead of the saved sign-in",
+      "apiUrl": "the API base URL (default https://teakvault.com/api)",
+      "timeout": "how long one request may take (default 10000)",
+      "otlp": "send each command's trace (OTLP/JSON) here; --trace uses Teak's own",
+      "lang": "the language people read (en, es, pt-BR, de, fr, ja, ko, zh-Hans); --json, CI and agents get English",
+      "agents": "never prompt or open a browser",
+      "noUpdateCheck": "don't ask npm once a day whether a newer teak-cli is out"
+    },
+    "exitCodes": "EXIT CODES",
+    "environment": "ENVIRONMENT",
+    "json": "Add --json to any command for one JSON document on stdout, and --fields to keep only some keys.",
+    "jsonError": "With --json, an error is one line on stderr: {shape}.",
+    "find": "Find a command by what it does: {search}. Help as JSON: {json}",
+    "search": {
+      "needsWords": "say what you want to do: {example}",
+      "none": "No commands match. See every command with: teak --help"
+    },
+    "shortcuts": "Shortcuts"
+  }
+}

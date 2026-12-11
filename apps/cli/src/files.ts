@@ -24,6 +24,7 @@ import { FetchHttpClient, HttpClient } from "effect/http";
 import { type CardType, parseTags, TeakApiError } from "teak-sdk";
 import { TeakClient } from "teak-sdk/effect";
 import { InvalidArgumentError } from "./errors";
+import { text } from "./i18n";
 import { plainOutput } from "./mode";
 import {
   type ClientOptions,
@@ -35,8 +36,7 @@ import { parseWebUrl } from "./webUrl";
 
 const MAX_STDIN_BYTES = 1024 * 1024;
 
-const tooMuchStdin = () =>
-  new InvalidArgumentError("stdin input must be at most 1MB");
+const tooMuchStdin = () => new InvalidArgumentError(text("files.stdinTooBig"));
 
 /** Everything piped in, up to 1MB; nothing at a terminal. */
 export const readStdin = Effect.gen(function* () {
@@ -55,7 +55,7 @@ export const readStdin = Effect.gen(function* () {
     Effect.mapError((error) =>
       error instanceof InvalidArgumentError
         ? error
-        : new InvalidArgumentError("couldn't read stdin")
+        : new InvalidArgumentError(text("files.stdinUnreadable"))
     )
   );
   return new TextDecoder().decode(bytes);
@@ -116,25 +116,25 @@ export const readApiKey = Effect.fn("readApiKey")(function* (canAsk: boolean) {
     if (!canAsk) {
       return yield* Effect.fail(
         new InvalidArgumentError(
-          "--api-key - reads the key from stdin; pipe it in: teak --api-key - <command> < key.txt"
+          text("files.apiKey.pipeIt", {
+            command: "teak --api-key - <command> < key.txt",
+          })
         )
       );
     }
-    key = yield* askHidden("Teak API key: ");
+    key = yield* askHidden(`${text("files.apiKey.prompt")} `);
   } else {
     key = yield* readStdin;
   }
   const trimmed = key.trim();
   if (!trimmed) {
     return yield* Effect.fail(
-      new InvalidArgumentError("--api-key - read no key from stdin")
+      new InvalidArgumentError(text("files.apiKey.empty"))
     );
   }
   if (/\s/.test(trimmed)) {
     return yield* Effect.fail(
-      new InvalidArgumentError(
-        "--api-key - reads only the key from stdin, on one line"
-      )
+      new InvalidArgumentError(text("files.apiKey.oneLine"))
     );
   }
   return trimmed;
@@ -164,7 +164,7 @@ export const getUploadFileInfo = Effect.fn("getUploadFileInfo")(function* (
   const refuse = (message: string) =>
     Effect.fail(new InvalidArgumentError(message));
   if (size.value > MAX_FILE_SIZE) {
-    return yield* refuse(`file must be at most ${MAX_FILE_SIZE} bytes`);
+    return yield* refuse(text("files.tooBig", { max: MAX_FILE_SIZE }));
   }
   const fileName = path.basename(candidate);
   if (isMarkdownFileName(fileName) && size.value > MARKDOWN_CONTENT_MAX_BYTES) {
@@ -173,7 +173,7 @@ export const getUploadFileInfo = Effect.fn("getUploadFileInfo")(function* (
   const inferredMimeType = mimeFor(candidate);
   const format = inferFileFormat({ fileName, mimeType: inferredMimeType });
   if (!format) {
-    return yield* refuse("unsupported file type");
+    return yield* refuse(text("files.unsupported"));
   }
   return {
     fileName,
@@ -231,15 +231,13 @@ export const addCard = Effect.fn("addCard")(function* (
   // saving the other words as a text card.
   if (options.file && !uploadFile) {
     return yield* Effect.fail(
-      new InvalidArgumentError(`no file at ${options.file}`)
+      new InvalidArgumentError(text("files.noFileAt", { file: options.file }))
     );
   }
   if (candidate && uploadFile) {
     if (options.sourceUrl || options.sourceTitle) {
       return yield* Effect.fail(
-        new InvalidArgumentError(
-          "--source-url and --source-title are for text and links, not files"
-        )
+        new InvalidArgumentError(text("files.sourceNotForFiles"))
       );
     }
     const fs = yield* FileSystem.FileSystem;
@@ -262,9 +260,7 @@ export const addCard = Effect.fn("addCard")(function* (
   const content = urlArgument ? undefined : raw || undefined;
   if (!(content || url)) {
     return yield* Effect.fail(
-      new InvalidArgumentError(
-        "provide text, a URL, a file path, --url, --file, or stdin"
-      )
+      new InvalidArgumentError(text("cards.create.needsInput"))
     );
   }
   return yield* api.cards.create(
@@ -292,9 +288,7 @@ export const refuseExisting = (target: string, force?: boolean) =>
     const fs = yield* FileSystem.FileSystem;
     if (yield* fs.exists(target).pipe(Effect.orElseSucceed(() => false))) {
       return yield* Effect.fail(
-        new InvalidArgumentError(
-          `${target} already exists; pass --force to replace it`
-        )
+        new InvalidArgumentError(text("files.exists", { target }))
       );
     }
   });
@@ -313,20 +307,14 @@ export const outputTarget = (
     return Effect.succeed(undefined);
   }
   if (output.toLowerCase() === "json") {
-    return refuse(
-      "-o takes a path to save to; for JSON output add --json (or use -o ./json for a file named json)"
-    );
+    return refuse(text("files.output.notJson"));
   }
   if (output === "-") {
     if (options.json) {
-      return refuse(
-        "-o - writes the file to stdout, where --json would print too; use one"
-      );
+      return refuse(text("files.output.stdoutAndJson"));
     }
     if (!plainOutput()) {
-      return refuse(
-        "-o - would print the file in the terminal; pipe it to a command, or pass -o <PATH>"
-      );
+      return refuse(text("files.output.terminal", { option: "-o <PATH>" }));
     }
   }
   return Effect.succeed(output);
@@ -391,7 +379,10 @@ export const writeNewFile = (
 export const writeSaved = (target: string, options: GlobalOptions) =>
   target === "-"
     ? Effect.void
-    : print(options.json ? { path: target } : `Saved ${target}`, options);
+    : print(
+        options.json ? { path: target } : text("files.saved", { target }),
+        options
+      );
 
 const downloadFailed = (message: string, status?: number) =>
   new TeakApiError("REQUEST_FAILED", message, status ? { status } : undefined);
@@ -402,7 +393,7 @@ export const fetchBytes = (url: string) =>
     const target = parseWebUrl(url);
     if (!target) {
       return yield* Effect.fail(
-        downloadFailed("Teak returned a download link that isn't a web address")
+        downloadFailed(text("files.download.notWebAddress"))
       );
     }
     const http = yield* HttpClient.HttpClient;
@@ -413,7 +404,7 @@ export const fetchBytes = (url: string) =>
     if (response.status < 200 || response.status >= 300) {
       return yield* Effect.fail(
         downloadFailed(
-          `Download failed with status ${response.status}`,
+          text("files.download.failed", { status: response.status }),
           response.status
         )
       );

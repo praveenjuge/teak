@@ -1,0 +1,616 @@
+{
+  "errors": {
+    "stopped": "停止しました。",
+    "requestFailed": "リクエストに失敗しました",
+    "requestId": "リクエスト ID: {requestId}",
+    "signIn": {
+      "accountChanged": "サインイン中のアカウントが変わりました。",
+      "accountUnverified": "アカウントを確認できませんでした。",
+      "notCompleted": "サインインが完了しませんでした。",
+      "previousKept": "既存のセッションは保存されたままです。もう一度サインインする前に teak logout を実行してください。",
+      "providerChanged": "サインイン中に認証が変わりました。もう一度 teak login を実行してください。",
+      "signedOut": "ログアウトによりサインインが取り消されました。もう一度 teak login を実行してください。",
+      "tokenRejected": "Teak へのサインインを完了できませんでした。",
+      "unexpectedIssuer": "見つかった認証サーバーが TEAK_AUTH_URL と一致しません。"
+    },
+    "wait": {
+      "seconds": "{count, plural, other {# 秒}}",
+      "minutes": "{count, plural, other {# 分}}",
+      "hours": "{count, plural, other {# 時間}}"
+    },
+    "next": {
+      "seeOptions": "オプションの確認: {command}",
+      "seeCommands": "コマンドとオプションの確認: teak --help",
+      "signIn": "サインイン: teak login（または TEAK_API_KEY を設定）",
+      "tryAgainIn": "{wait}後にもう一度お試しください。",
+      "waitAMoment": "少し待ってから、もう一度お試しください。",
+      "timeout": "もう一度試すか、TEAK_API_REQUEST_TIMEOUT_MS（ミリ秒）で待ち時間を延ばしてください。",
+      "checkConnection": "接続を確認してください。CLI は {apiUrl} を使っています（変更するには TEAK_API_URL を設定）。",
+      "tryAgainSoon": "少ししてからもう一度お試しください。",
+      "findCardId": "カードの ID の調べ方: {search}（ゴミ箱のカードは {trash}）"
+    }
+  },
+  "batch": {
+    "summary": {
+      "cards": "{total} 件中 {done} 件のカードが完了、{failed} 件が失敗しました。",
+      "folders": "{total} 件中 {done} 件のフォルダが完了、{failed} 件が失敗しました。",
+      "highlights": "{total} 件中 {done} 件のハイライトが完了、{failed} 件が失敗しました。"
+    },
+    "retry": "失敗したものを再実行: {command}"
+  },
+  "cards": {
+    "delete": {
+      "confirm": "{count, plural, one {このカードを完全に削除しますか？} other {これら # 件のカードを完全に削除しますか？}}この操作は元に戻せません。",
+      "needsYes": "--permanent は元に戻せません。確認するには --yes を追加してください",
+      "forever": "{id} を完全に削除しました",
+      "trashed": "{id} をゴミ箱に移動しました。元に戻すには: teak restore {id}"
+    },
+    "archive": {
+      "archived": "{id} をアーカイブしました",
+      "unarchived": "{id} をライブラリに戻しました"
+    },
+    "thumbnail": {
+      "fileOrReset": "画像ファイルか --reset のどちらか一方を指定してください",
+      "reset": "{id} は元の画像を表示します",
+      "needsFile": "画像ファイルか --reset を指定してください",
+      "replaced": "{id} の画像を置き換えました"
+    },
+    "refresh": {
+      "started": "{id} を更新しています。確認: teak cards get {id}"
+    },
+    "duplicate": {
+      "none": "この URL を保存しているカードはありません"
+    },
+    "content": {
+      "documentCut": "Teak はドキュメントの最初の 500 ページと 524,288 文字を保存します。このドキュメントはそれより長いです。",
+      "partlyRead": "このドキュメントのテキストは冒頭しか読み取れませんでした。全文はしばらくしてからもう一度お試しください。",
+      "articleCut": "Teak は記事の最初の 524,288 文字を保存します。この記事はそれより長いです。"
+    },
+    "open": {
+      "noBrowser": "ここではブラウザを開けませんでした。上のリンクを開いてカードを表示してください。"
+    },
+    "savePdf": {
+      "saved": "PDF を {id} として保存しました",
+      "already": "すでに {id} として保存されています"
+    },
+    "create": {
+      "openTip": "開くには: teak open {id}",
+      "needsInput": "テキスト、URL、ファイルパス、--url、--file、または stdin を指定してください"
+    },
+    "bulk": {
+      "resaved": "（すでに Teak にあるため、先頭に移動しました）",
+      "operationOneOf": "操作は次のいずれかにしてください: {operations}",
+      "badInput": "一括入力は JSON 配列か {shape} にしてください",
+      "itemCount": "一括入力の項目数は 1〜{max} 件にしてください",
+      "dryRunOk": "{count, plural, other {# 件}}の項目に {operation} を実行します。どの項目にも必要なフィールドがあります。何も変更していません。",
+      "dryRunProblems": "{count, plural, other {# 件}}中 {problems} 件が失敗します。何も変更していません。",
+      "summary": "{total, plural, other {# 件}}中 {done} 件が完了しました。",
+      "summaryFailed": "{total, plural, other {# 件}}中 {done} 件が完了、{failed} 件が失敗しました。",
+      "retry": "失敗したカード（{ids}）だけを、その項目を新しいファイルに入れて再実行してください。"
+    },
+    "changes": {
+      "none": "それ以降の変更はありません。"
+    },
+    "download": {
+      "noFile": "このカードにはダウンロードできるファイルがありません"
+    }
+  },
+  "common": {
+    "nothingDeleted": "何も削除していません。",
+    "none": "（なし）",
+    "starting": "開始しています…",
+    "cards": "{count, plural, other {# 件のカード}}",
+    "notFound": "見つかりません",
+    "nothingChanged": "何も変更していません。",
+    "failed": "失敗",
+    "warning": "警告:"
+  },
+  "files": {
+    "noFileAt": "{file} にファイルがありません",
+    "stdinTooBig": "stdin からの入力は 1MB 以下にしてください",
+    "stdinUnreadable": "stdin を読み取れませんでした",
+    "apiKey": {
+      "pipeIt": "--api-key - は stdin からキーを読み取ります。パイプで渡してください: {command}",
+      "prompt": "Teak API キー:",
+      "empty": "--api-key - で stdin からキーを読み取れませんでした",
+      "oneLine": "--api-key - は stdin から 1 行のキーだけを読み取ります"
+    },
+    "tooBig": "ファイルは {max} バイト以下にしてください",
+    "unsupported": "対応していないファイル形式です",
+    "sourceNotForFiles": "--source-url と --source-title はテキストとリンク用で、ファイルには使えません",
+    "exists": "{target} はすでに存在します。置き換えるには --force を指定してください",
+    "output": {
+      "notJson": "-o には保存先のパスを指定します。JSON で出力するには --json を追加してください（json という名前のファイルなら -o ./json）",
+      "stdoutAndJson": "-o - はファイルを stdout に書き出しますが、--json も stdout に出力します。どちらか一方を使ってください",
+      "terminal": "-o - ではファイルがターミナルに表示されます。コマンドにパイプで渡すか、{option} を指定してください"
+    },
+    "saved": "{target} を保存しました",
+    "download": {
+      "notWebAddress": "Teak が返したダウンロードリンクがウェブアドレスではありません",
+      "failed": "ダウンロードに失敗しました（ステータス {status}）"
+    }
+  },
+  "account": {
+    "plan": {
+      "pro": "Pro プラン · {cards, plural, other {# 件のカード}}",
+      "free": "無料プラン · {cards} / {limit, plural, other {# 件のカード}}"
+    },
+    "language": "言語: {language}"
+  },
+  "tags": {
+    "edited": {
+      "tags": "タグ: {tags}",
+      "aiTags": "AI タグ: {tags}"
+    },
+    "operation": {
+      "done": {
+        "rename": "{count, plural, other {# 件のカード}}で「{from}」を「{to}」に名前変更しました。",
+        "merge": "{count, plural, other {# 件のカード}}で「{from}」を「{to}」に統合しました。",
+        "delete": "{count, plural, other {# 件のカード}}から「{from}」を削除しました。"
+      },
+      "failed": {
+        "rename": "「{from}」の名前変更を完了できませんでした。{total, plural, other {# 件のカード}}中 {changed} 件を変更しました。",
+        "merge": "「{from}」の統合を完了できませんでした。{total, plural, other {# 件のカード}}中 {changed} 件を変更しました。",
+        "delete": "「{from}」の削除を完了できませんでした。{total, plural, other {# 件のカード}}中 {changed} 件を変更しました。"
+      },
+      "running": {
+        "rename": "「{from}」を「{to}」に名前変更中: これまでに{total, plural, other {# 件のカード}}中 {changed} 件を変更。確認: teak tags status {id}",
+        "merge": "「{from}」を「{to}」に統合中: これまでに{total, plural, other {# 件のカード}}中 {changed} 件を変更。確認: teak tags status {id}",
+        "delete": "「{from}」を削除中: これまでに{total, plural, other {# 件のカード}}中 {changed} 件を変更。確認: teak tags status {id}"
+      },
+      "keepsGoing": "タグの変更は Teak で続いています。確認: teak tags status {id}",
+      "progress": "{total, plural, other {# 件のカード}}中 {changed} 件を変更",
+      "stoppedWaiting": "{waited}待って待機をやめました。タグの変更は続いています。",
+      "check": "確認: teak tags status {id}"
+    },
+    "dryRun": {
+      "delete": "ライブラリの{count, plural, other {# 件のカード}}と、アーカイブとゴミ箱にあるカードから「{from}」を外します。何も変更していません。",
+      "merge": "ライブラリの{count, plural, other {# 件のカード}}と、アーカイブとゴミ箱にあるカードで「{from}」を「{to}」に統合します。何も変更していません。",
+      "rename": "ライブラリの{count, plural, other {# 件のカード}}と、アーカイブとゴミ箱にあるカードで「{from}」を「{to}」に名前変更します。何も変更していません。"
+    },
+    "delete": {
+      "confirm": "ライブラリの{count, plural, other {# 件のカード}}と、アーカイブとゴミ箱にあるカードから「{from}」を外しますか？この操作は元に戻せません。",
+      "needsYes": "タグを削除すると、そのタグが付いたすべてのカードが変わります。確認するには --yes を追加してください"
+    },
+    "none": "タグはまだありません。"
+  },
+  "export": {
+    "none": "エクスポートはまだありません。開始するには: teak export",
+    "status": "エクスポート {id}: {status}",
+    "processed": "{count, plural, other {# 件のカードを処理}}",
+    "counts": "{cards, plural, other {# 件のカード}}、{files, plural, other {# 件のファイル}}",
+    "readyUntil": "{when}までダウンロードできます。ダウンロード: teak export download",
+    "nextAvailable": "次のエクスポートは{when}から可能です",
+    "check": "確認: teak export status",
+    "keepsGoing": "エクスポートは Teak で続いています。確認: teak export status",
+    "stoppedWaiting": "{waited}待って待機をやめました。エクスポートは続いています。",
+    "noneReady": "ダウンロードできるエクスポートはありません。確認: teak export status",
+    "weekly": "エクスポートは 7 日に 1 回開始できます。",
+    "waitTip": "完了を待つには: teak export --wait、準備ができたら保存するには: teak export download"
+  },
+  "folders": {
+    "notFound": "フォルダが見つかりません: {ref}",
+    "rules": {
+      "addsTags": "追加するタグ: {tags}",
+      "files": "振り分け: {query}",
+      "filesPaused": "振り分け: {query}（一時停止中）",
+      "pauseOrResume": "--pause と --resume のどちらか一方を指定してください"
+    },
+    "smart": "スマート: {query}",
+    "ruleRun": {
+      "status": "ルール実行 {id}: {status}",
+      "counts": "{filed, plural, other {# 件のカード}}を振り分け、{tagged, plural, other {# 件のカード}}にタグ付け",
+      "canUndo": "（元に戻せます）",
+      "check": "確認: {command}",
+      "keepsGoing": "ルール実行は Teak で続いています。",
+      "progress": "{filed, plural, other {# 件のカード}}を振り分け、{tagged, plural, other {# 件のカード}}にタグ付け",
+      "stoppedWaiting": "{waited}待って待機をやめました。ルール実行は続いています。",
+      "none": "{folder} にはまだルール実行がありません"
+    },
+    "none": "フォルダはまだありません。",
+    "smartHasNoRules": "スマートフォルダにはルールがありません。--query かルールのオプションを外してください",
+    "update": {
+      "needsChange": "新しい名前、--color、または --query を指定してください"
+    },
+    "delete": {
+      "confirm": "{count, plural, one {フォルダ「{name}」を削除しますか？カードは残ります。} other {これら # 件のフォルダを削除しますか？カードは残ります。}}この操作は元に戻せません。",
+      "needsYes": "フォルダの削除は元に戻せません。確認するには --yes を追加してください",
+      "done": "フォルダ {ref} を削除しました。カードは残っています"
+    },
+    "cards": {
+      "added": "{count, plural, other {# 件のカード}}を {folder} に追加しました",
+      "removed": "{count, plural, other {# 件のカード}}を {folder} から外しました",
+      "atFolderLimit": "1 枚のカードが入れるフォルダの上限に達しています"
+    }
+  },
+  "highlights": {
+    "notAnchored": "（保存した記事の中にまだ見つかりません）",
+    "none": "このカードにハイライトはありません。",
+    "note": {
+      "textOrClear": "メモのテキストか --clear のどちらか一方を指定してください",
+      "needsText": "メモのテキストか --clear を指定してください"
+    },
+    "delete": {
+      "confirm": "{count, plural, one {このハイライトとメモを削除しますか？} other {これら # 件のハイライトとメモを削除しますか？}}この操作は元に戻せません。",
+      "needsYes": "ハイライトの削除は元に戻せません。確認するには --yes を追加してください",
+      "done": "ハイライト {id} を削除しました"
+    }
+  },
+  "list": {
+    "empty": {
+      "search": "その検索に一致するカードはありません。",
+      "filters": "そのフィルタに一致するカードはありません。",
+      "favorites": "お気に入りのカードはまだありません。",
+      "similar": "似ているカードはまだありません。",
+      "trash": "ゴミ箱は空です。",
+      "cards": "カードはありません。"
+    },
+    "stoppedAt": "{count, plural, other {# 件のカード}}で止めました。一覧にはまだ続きがあります。",
+    "similar": {
+      "pending": "このカードをまだ学習中です。少ししてからもう一度お試しください。",
+      "missing": "そのカードはゴミ箱にあるか、見つかりませんでした。"
+    },
+    "nextPage": "次のページ: --next {cursor}"
+  },
+  "table": {
+    "id": "ID",
+    "type": "種類",
+    "content": "内容",
+    "tags": "タグ",
+    "age": "経過"
+  },
+  "card": {
+    "transcript": "文字起こし:",
+    "fullTextWithJson": "（全文は --json で）",
+    "savedAgain": "再保存: {when}",
+    "resaved": "すでに Teak にあるため、先頭に移動しました",
+    "resavedFromArchive": "すでに Teak にあるため、先頭に移動してアーカイブから戻しました",
+    "yes": "はい",
+    "hiddenYes": "はい（#secret または #hidden で検索）",
+    "field": {
+      "id": "ID",
+      "type": "種類",
+      "title": "タイトル",
+      "created": "作成",
+      "updated": "更新",
+      "favorite": "お気に入り",
+      "pinned": "ピン留め",
+      "done": "完了",
+      "hidden": "非表示",
+      "inTrash": "ゴミ箱",
+      "url": "URL",
+      "from": "出典",
+      "price": "価格",
+      "notes": "メモ",
+      "tags": "タグ",
+      "aiTags": "AI タグ",
+      "colors": "色",
+      "summary": "要約",
+      "open": "開く"
+    },
+    "hiddenTag": "非表示"
+  },
+  "links": {
+    "missing": "（見つかりません）",
+    "none": "リンクはありません。",
+    "more": "ほかにもあります（最初の 100 件を表示）",
+    "links": "リンク先",
+    "linkedFrom": "リンク元"
+  },
+  "options": {
+    "limit": {
+      "invalid": "件数は正の数にしてください",
+      "help": "一覧に表示するカードの数"
+    },
+    "time": {
+      "invalid": "2026-01-01、2026-01-01T09:30:00Z、3d（3 日前）、またはミリ秒のタイムスタンプのような時刻にしてください"
+    },
+    "timeout": {
+      "invalid": "タイムアウトは 90s、10m、1h のような長さにしてください"
+    },
+    "oneOf": "{name} は次のいずれかにしてください: {values}",
+    "hex": {
+      "invalid": "hex は #112233 のような色にしてください",
+      "help": "正確な色、複数指定可"
+    },
+    "paletteColor": {
+      "invalid": "パレットの色は #FF5500 のような 16 進コードにしてください"
+    },
+    "date": {
+      "invalid": "日付は \"today\"、\"last week\"、\"march 2026\"、\"2026-01-01 to 2026-02-01\" のような表現にしてください",
+      "help": "作成された期間（\"last week\" や \"march 2026\" など）"
+    },
+    "mustBe": "{name} は {values} にしてください",
+    "seed": {
+      "invalid": "シードは 0〜{max} の整数にしてください",
+      "help": "--sort shuffle で使用: 同じシードなら同じ順序になります"
+    },
+    "cursor": {
+      "help": "--next の旧名",
+      "renamed": "--cursor は --next になりました"
+    },
+    "query": {
+      "quoteDash": "- を含む検索は引用符で囲んでください: {example}"
+    },
+    "similarTo": {
+      "help": "あるカードと意味が最も近いカードのみ"
+    },
+    "type": {
+      "help": "カードの種類。繰り返すといずれかに一致"
+    },
+    "tag": {
+      "help": "完全一致のタグ。繰り返すといずれかに一致"
+    },
+    "favorited": {
+      "help": "お気に入りのみ"
+    },
+    "pinned": {
+      "help": "ピン留めしたカードのみ（ピン留めの順）"
+    },
+    "trashed": {
+      "help": "ゴミ箱のカードのみ"
+    },
+    "archived": {
+      "help": "アーカイブしたカードのみ"
+    },
+    "folder": {
+      "help": "このフォルダのカード（名前または ID）"
+    },
+    "style": {
+      "help": "ビジュアルスタイル、複数指定可: {values}"
+    },
+    "hue": {
+      "help": "色の系統、複数指定可: {values}"
+    },
+    "mode": {
+      "help": "--query の検索方法: hybrid（単語と意味、既定）、keyword、semantic"
+    },
+    "next": {
+      "help": "一覧を止まったところから続ける"
+    },
+    "sort": {
+      "help": "newest、oldest、relevance（最も一致するもの、--query と併用）、shuffle、title（A–Z）、site、updated、opened"
+    },
+    "createdAfter": {
+      "help": "この時刻以降に保存: 2026-01-01、3d（3 日前）、またはミリ秒のタイムスタンプ"
+    },
+    "createdBefore": {
+      "help": "この時刻以前に保存: 2026-01-01、3d（3 日前）、またはミリ秒のタイムスタンプ"
+    },
+    "include": {
+      "help": "content、metadata、processing"
+    },
+    "all": {
+      "help": "すべてのページをたどる（最大{count, plural, other {# 件のカード}}）"
+    }
+  },
+  "global": {
+    "json": "stdout に JSON ドキュメントを 1 つ出力",
+    "fields": "--json と併用し、これらのキーだけを残す（例: id,url,tags）",
+    "apiKey": "Teak API キー、または stdin から読み取る場合は -（または TEAK_API_KEY を設定。フラグで渡したキーはほかのプロセスから見えます）",
+    "apiUrl": "Teak API のベース URL（TEAK_API_URL と同じ）",
+    "trace": "このコマンドのトレースを Teak に送り、その ID を表示（または TEAK_OTLP_URL を設定）",
+    "fieldsInvalid": "fields には id,url のような名前を指定してください",
+    "fieldsNeedJson": "--fields は --json と一緒に使います"
+  },
+  "usage": {
+    "unrecognizedFlag": "不明なフラグ: {flag}（コマンド teak {command}）",
+    "missingSubcommand": "「{command}」のサブコマンドがありません",
+    "searchHint": "検索から除外するには引用符で囲むか: {quoted}、前に -- を置いてください: {dashed}"
+  },
+  "update": {
+    "available": "teak-cli {latest} が公開されています（現在 {current}）。更新するには: npm install -g teak-cli@latest"
+  },
+  "credentialLock": {
+    "uncertain": "認証情報ロックの所有者がはっきりしません。再試行する前にロックを確認してください。",
+    "unsafe": "認証情報ロックが安全ではありません。",
+    "timedOut": "認証情報ロックの待機がタイムアウトしました。再試行する前に所有者を確認してください。",
+    "invalidTimeout": "認証情報ロックのタイムアウトが無効です。"
+  },
+  "auth": {
+    "signOutFailed": "Teak CLI を切断できませんでした。認証情報は保存されたままです。接続を確認して、もう一度 teak logout を実行してください。",
+    "signedOutHere": "このデバイスでサインアウトしました。ほかのインストールを切断するには、設定 → セキュリティ → 接続済みアプリ を使ってください。",
+    "loggedOut": "Teak からログアウトしました。",
+    "browserTimedOut": "ブラウザでのサインインの待機がタイムアウトしました。",
+    "callback": {
+      "invalid": "Teak のサインインコールバックが無効です。",
+      "completing": "サインインはすでに完了処理中です。",
+      "returnToTerminal": "ターミナルに戻ってサインインを完了してください。",
+      "failed": "Teak へのサインインを完了できませんでした。もう一度 teak login を実行してください。"
+    },
+    "openLink": "上のリンクを開いてサインインしてください。",
+    "noBrowser": "ブラウザを開けませんでした。上のリンクを開いてサインインしてください。",
+    "noCallbackPort": "OAuth コールバック用のローカルポートを開けませんでした。",
+    "loggedIn": "Teak にログインしました。",
+    "signedInAs": "{email} として {source} でサインインしています。"
+  },
+  "fields": {
+    "unknown": "{count, plural, other {不明なフィールド}} {names}。使えるフィールド: {known}",
+    "changeMade": "変更しました。"
+  },
+  "interrupted": {
+    "changeMayFinish": "すでに送信した変更は完了する場合があります。コマンドを再実行する前に確認してください。"
+  },
+  "program": {
+    "sayHowManyCardsIn": "ライブラリでこのタグが付いたカードの数を表示します。何も変更しません",
+    "donTAskForConfirmation": "確認しない",
+    "aCardId": "カード ID",
+    "cardIds": "カード ID",
+    "searchTextTheSameAs": "検索テキスト（--query と同じ）",
+    "searchCardsEGSite": "カードを検索します（例: 'site:github.com tag:design' や \"design -tag:old\"）",
+    "listTheCardsClosestIn": "あるカードと意味が最も近いカードを一覧表示します",
+    "textAUrlOrA": "テキスト、URL、またはファイルパス。省略すると stdin を読み取ります",
+    "saveALinkAnyText": "リンクを保存します。テキストはその内容になります",
+    "uploadAFile": "ファイルをアップロードします",
+    "commaSeparatedTags": "カンマ区切りのタグ",
+    "notesToAddToThe": "カードに追加するメモ",
+    "thePageTheTextCame": "テキストの出典ページ。リンクではなくテキストのままです",
+    "theTitleOfThatPage": "そのページのタイトル",
+    "cardTypeOmitToLet": "カードの種類。省略すると Teak がリンク、引用、パレットを判別します",
+    "saveTextALinkOr": "テキスト、リンク、ファイルをカードとして保存します",
+    "deleteForeverInsteadOfMoving": "ゴミ箱に移さずに完全に削除する",
+    "skipTheConfirmationForPermanent": "--permanent の確認を省略する",
+    "moveCardsToTrashOr": "カードをゴミ箱に移すか、完全に削除します",
+    "printACardSText": "カードのテキストを表示します: ドキュメントのテキストや文字起こし、または --kind article でリンクの記事",
+    "whereToSaveItOr": "保存先、または stdout なら -。既定はファイル名",
+    "replaceAnExistingFile": "既存のファイルを置き換える",
+    "saveACardSOriginal": "カードの元のファイルを保存します",
+    "listCards": "カードを一覧表示します",
+    "listCardsInTrash": "ゴミ箱のカードを一覧表示します",
+    "restoreCardsFromTrash": "ゴミ箱からカードを復元します",
+    "refreshSummariesTagsAndLink": "カードの要約、タグ、リンクプレビューを更新します",
+    "archiveCardsHideThemFrom": "カードをアーカイブします: 削除せずにライブラリから隠します",
+    "returnArchivedCardsToThe": "アーカイブしたカードをライブラリに戻します",
+    "listTheCardsACard": "カードが [[…]] でリンクしているカードと、そのカードにリンクしているカードを一覧表示します",
+    "openACardInTeak": "ウェブ版 Teak でカードを開きます",
+    "favoriteACard": "カードをお気に入りにします",
+    "removeACardFromFavorites": "カードをお気に入りから外します",
+    "unpinACard": "カードのピン留めを外します",
+    "markALinkReadWatched": "リンクを既読、視聴済み、購入済み、完了にします",
+    "markALinkNotDone": "リンクを未完了に戻します",
+    "showACardSDetails": "カードの詳細を表示します",
+    "newContentOrToRead": "新しい内容、または stdin を読み取るなら -",
+    "theCardSNotes": "カードのメモ",
+    "theCardSLink": "カードのリンク",
+    "replacesTheCardSOwn": "カード自身のタグを置き換えます",
+    "addAColorToA": "パレットカードに色を追加します。複数指定可",
+    "removeAColorFromA": "パレットカードから色を削除します（--add-color より先に実行）。複数指定可",
+    "changeACardSContent": "カードの内容、タイトル、メモ、リンク、タグ、パレットの色を変更します",
+    "listFavoriteCards": "お気に入りのカードを一覧表示します",
+    "everyPinnedCardSId": "ピン留めしたすべてのカードの ID（先頭から順に）",
+    "reorderThePinnedCards": "ピン留めしたカードを並べ替えます",
+    "listTheCardsPinnedTo": "先頭にピン留めしたカードを順に一覧表示します",
+    "aLinkCard": "リンクカード",
+    "goBackToTheImage": "Teak がリンクで見つけた画像に戻す",
+    "replaceALinkCardS": "リンクカードの画像を置き換えるか、--reset で元に戻します",
+    "theLinkToLookFor": "探すリンク",
+    "printTheIdOfThe": "このリンクを保存しているカードの ID を表示します（http/https、www.、末尾のスラッシュ、#フラグメント（#/ や #! のルートは除く）、utm_*、fbclid、gclid パラメータは無視）。見つからなければ「見つかりません」で終了します",
+    "anArxivLinkCardS": "arXiv リンクカードの ID",
+    "saveAnArxivLinkS": "arXiv リンクの論文をドキュメントカードとして保存します",
+    "jsonItemsOrNoFile": "JSON の項目。- または --file なしで stdin を読み取ります",
+    "oldNameOfFile": "--file の旧名",
+    "checkEachItemHasThe": "各項目に操作に必要なフィールドがあるか確認します。何も変更しません",
+    "inputIsNowFile": "--input は --file になりました",
+    "tZDDaysAgo": "2026-01-01、2026-01-01T09:30:00Z、3d（3 日前）、またはミリ秒のタイムスタンプ",
+    "continueFromWhereTheLast": "前のページが止まったところから続ける",
+    "howManyCardsPerPage": "1 ページあたりのカード数",
+    "listCardsChangedSinceA": "ある時刻以降に変更されたカードを一覧表示します",
+    "listSearchCreateAndChange": "カードの一覧表示、検索、作成、変更",
+    "listTagsAndAddRemove": "タグの一覧表示と、追加、削除、名前変更、統合、削除",
+    "listTagsWithHowMany": "タグと、それぞれを使っているカードの数を一覧表示します",
+    "theTagsToAdd": "追加するタグ",
+    "addTagsToACard": "カードにタグを追加します",
+    "theTagsToRemove": "外すタグ",
+    "removeTagsFromACard": "カードからタグを外します（Teak が付けたタグも含む）",
+    "teakTagsRmIsNow": "teak tags rm は teak tags remove になりました",
+    "oldNameOfTagsRemove": "tags remove の旧名",
+    "theTagToRenameIn": "名前を変えるタグ（大文字小文字は問いません）",
+    "theNewNameAsWritten": "新しい名前（入力どおり）",
+    "waitUntilEveryCardHas": "すべてのカードが変わるまで待つ",
+    "renameATagOnEvery": "すべてのカードでタグの名前を変更します（ゴミ箱とアーカイブを含む）",
+    "theTagToMergeAway": "統合してなくすタグ",
+    "theTagToKeep": "残すタグ",
+    "replaceATagWithAnother": "すべてのカードでタグを別のタグに置き換えます",
+    "theTagToRemoveFrom": "すべてのカードから外すタグ",
+    "removeATagFromEvery": "すべてのカードからタグを外します。カードは残ります",
+    "theIdTagsRenameMerge": "tags rename、merge、delete が表示した ID",
+    "waitUntilItFinishes": "終わるまで待つ",
+    "showHowFarATag": "タグの名前変更、統合、削除の進み具合を表示します",
+    "folderNameOrId": "フォルダ名または ID",
+    "aRuleRunIdThe": "ルール実行の ID。既定はフォルダの最新のもの",
+    "listCreateAndChangeFolders": "フォルダの一覧表示、作成、変更",
+    "listFoldersWithHowMany": "フォルダと、それぞれのカード数を一覧表示します。スマートフォルダは検索条件を表示します",
+    "showOneFolderItsId": "フォルダを 1 つ表示します: ID、カード数、名前、スマート検索",
+    "theFolderSName": "フォルダの名前",
+    "saveASearchAsA": "検索をスマートフォルダとして保存します（例: 'tag:design type:link'）",
+    "aTagEveryCardPut": "フォルダに入れたカードに付けるタグ。複数指定可",
+    "fileCardsThatMatchThis": "この検索に一致するカードをフォルダに振り分けます（例: 'tag:fonts'）",
+    "createAFolderOrWith": "フォルダを作成します。--query を付けると、検索に一致するカードを表示するスマートフォルダになります",
+    "replaceTheFolderSTags": "フォルダのタグをこれらに置き換えます。複数指定可",
+    "clearTheFolderSTags": "フォルダのタグを消去します",
+    "fileCardsThatMatchThis2": "この検索に一致するカードを振り分けます",
+    "clearTheAutoFileSearch": "自動振り分けの検索を消去します",
+    "pauseTheAutoFileSearch": "自動振り分けの検索を一時停止します",
+    "resumeTheAutoFileSearch": "自動振り分けの検索を再開します",
+    "waitUntilTheRuleRun": "ルール実行が終わるまで待つ",
+    "showOrChangeAManual": "手動フォルダのルールを表示または変更します: カードに付けるタグと、カードを振り分ける検索。新しいルールは既存のカードにも適用されます",
+    "showHowFarAFolder": "フォルダのルール実行の進み具合と、元に戻せるかを表示します",
+    "undoAFolderRuleRun": "1 日以内のフォルダのルール実行を元に戻します: 振り分けたカードと追加したタグを取り消します",
+    "newName": "新しい名前",
+    "aSmartFolderSNew": "スマートフォルダの新しい検索",
+    "renameAFolderChangeIts": "フォルダの名前や色、スマートフォルダの検索を変更します",
+    "folderNamesOrIds": "フォルダ名または ID",
+    "deleteFoldersTheirCardsAre": "フォルダを削除します。カードは残ります",
+    "addCardsToAFolder": "フォルダにカードを追加します（スマートフォルダには追加できません）",
+    "removeCardsFromAFolder": "フォルダからカードを外します。カードは残ります",
+    "listAddNoteAndDelete": "リンクの記事のハイライトを一覧表示、追加、メモ、削除します",
+    "aLinkCardSId": "リンクカードの ID",
+    "listALinkSHighlights": "リンクのハイライトを記事の順に、ID とメモ付きで一覧表示します",
+    "textFromTheLinkS": "リンクの保存済み記事のテキスト",
+    "aNoteOnTheHighlight": "ハイライトに付けるメモ",
+    "textJustBeforeTheQuote": "引用の直前のテキスト",
+    "textJustAfterTheQuote": "引用の直後のテキスト",
+    "highlightAPassageOfA": "リンクの保存済み記事の一節を、テキストで探してハイライトします（--prefix や --suffix で別の箇所を指定しない限り、最初に一致した箇所）",
+    "highlightId": "ハイライト ID",
+    "theNote": "メモ",
+    "removeTheNote": "メモを削除する",
+    "writeOrChangeAHighlight": "ハイライトのメモを書くか変更します。--clear で消去します",
+    "highlightIds": "ハイライト ID",
+    "deleteHighlightsAndTheirNotes": "ハイライトとそのメモを削除します",
+    "waitThenSaveTheZip": "待ってから ZIP をここに保存、または stdout なら -",
+    "waitUntilTheExportIs": "エクスポートの準備ができるまで待つ",
+    "exportEveryCardAndOriginal": "すべてのカードと元のファイルを ZIP でエクスポートします",
+    "showTheLatestExport": "最新のエクスポートを表示します",
+    "whereToSaveTheZip": "ZIP の保存先、または stdout なら -",
+    "saveTheLatestReadyExport": "準備ができた最新のエクスポートを保存します",
+    "printTheSignInUrl": "サインイン URL を開かずに表示する",
+    "signInToTeakIn": "ブラウザで Teak にサインインします",
+    "signOutAndDisconnectThe": "サインアウトして CLI を切断します",
+    "checkHowTheCliSigns": "CLI のサインイン方法を確認します",
+    "showWhichAccountAndCredential": "CLI が使っているアカウントと認証情報を表示します",
+    "showYourAccountPlanAnd": "アカウント、プラン、カードの使用状況を表示します",
+    "printAShellCompletionScript": "teak のシェル補完スクリプトを出力します",
+    "theCommandToExplain": "説明するコマンド",
+    "findCommandsByWhatThey": "できることからコマンドを探す",
+    "showHelpForTeakOr": "teak またはコマンドのヘルプを表示します",
+    "commandLineClientForTeak": "Teak のコマンドラインクライアント",
+    "waitTimeout": "--wait と併用し、この時間が過ぎたら待機をやめる（既定 {duration}）",
+    "contentKind": "テキストの種類: {kinds}",
+    "oldWayTo": "{command} の旧形式",
+    "flagIsNowCommand": "{flag} は独立したコマンドになりました: {command}",
+    "pinCard": "カードをライブラリの先頭にピン留めします（最大 {max} 件）",
+    "thumbnailFile": "{size} 未満の JPEG、PNG、WebP、GIF、AVIF 画像",
+    "bulk": "JSON ファイルから最大 {max} 件のカードに 1 つの操作を実行します",
+    "shortcut": "{description}（{command}）"
+  },
+  "help": {
+    "exit": {
+      "success": "成功",
+      "failed": "リクエストの失敗、待機のタイムアウト、または一括処理の一部の失敗",
+      "usage": "使い方の誤り: 不明なコマンドやオプション、不正な値、--yes の不足",
+      "auth": "サインインしていないか、API キーが拒否された",
+      "notFound": "見つからない",
+      "rateLimited": "レート制限",
+      "stopped": "Ctrl+C で停止（終了時は 143、ハングアップ時は 129）"
+    },
+    "env": {
+      "apiKey": "API キー。保存済みのサインインの代わりに使います",
+      "apiUrl": "API のベース URL（既定 https://teakvault.com/api）",
+      "timeout": "1 回のリクエストにかけられる時間（既定 10000）",
+      "otlp": "各コマンドのトレース（OTLP/JSON）の送信先。--trace は Teak 自身のものを使います",
+      "lang": "表示する言語（en、es、pt-BR、de、fr、ja、ko、zh-Hans）。--json、CI、エージェントには英語",
+      "agents": "入力を求めず、ブラウザも開かない",
+      "noUpdateCheck": "新しい teak-cli が出ているか 1 日 1 回 npm に問い合わせない"
+    },
+    "exitCodes": "終了コード",
+    "environment": "環境変数",
+    "json": "どのコマンドにも --json を付けると stdout に JSON ドキュメントを 1 つ出力し、--fields で一部のキーだけを残せます。",
+    "jsonError": "--json では、エラーは stderr に 1 行で出力されます: {shape}。",
+    "find": "できることからコマンドを探す: {search}。JSON のヘルプ: {json}",
+    "search": {
+      "needsWords": "したいことを入力してください: {example}",
+      "none": "一致するコマンドはありません。すべてのコマンドを見るには: teak --help"
+    },
+    "shortcuts": "ショートカット"
+  }
+}

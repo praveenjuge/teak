@@ -7,7 +7,8 @@
     "./locales": "./src/locales.ts",
     "./react": "./src/react.tsx",
     "./messages/*": "./messages/*",
-    "./effect": "./src/effect.ts"
+    "./effect": "./src/effect.ts",
+    "./format": "./src/format.ts"
   },
   "scripts": {
     "test": "bun test src",

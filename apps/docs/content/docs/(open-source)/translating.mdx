@@ -7,7 +7,7 @@ related:
   - /docs/testing
 ---
 
-The web app, browser extension, MCP card view (`apps/core-worker/mcp-app`) and Apple and Android apps are translated into seven languages from the catalogs in `packages/i18n` (`@teak/i18n`). Raycast, these docs and emails are English only. People choose a language as in [Language](/docs/features#language).
+The web app, browser extension, MCP card view (`apps/core-worker/mcp-app`), Apple and Android apps, and what the CLI prints for people are translated into seven languages from the catalogs in `packages/i18n` (`@teak/i18n`). Raycast, these docs and emails are English only. People choose a language as in [Language](/docs/features#language).
 
 ![Settings → Appearance with the language menu open, listing Teak's eight languages](../images/language.webp)
 
@@ -24,6 +24,7 @@ The web app, browser extension, MCP card view (`apps/core-worker/mcp-app`) and A
 | The Schema a translation must fit (`catalogSchema`: English's keys, valid ICU, its placeholders, plurals and tags) | `@teak/i18n/effect`, used by `scripts/repo/i18n-catalog.test.ts` |
 | Server error messages | `errors.*` keys, `apps/web/src/lib/serverErrors.ts`, `hooks/useServerErrors.ts` |
 | The native apps' catalogs (the `native`, `apple` and `android` namespaces) | `packages/i18n/messages/native/<locale>.json` |
+| The CLI's catalogs, read by `text("key")` from `apps/cli/src/i18n.ts` | `packages/i18n/messages/cli/<locale>.json` |
 | Generated native files | Apple: `TeakCore/Resources/Localizable.xcstrings`, `Teak/Resources/InfoPlist.xcstrings`, the Safari extension's `_locales`. Android: `core/i18n/src/main/res/values*/strings.xml`, `locales_config.xml` |
 | The extension's manifest text | `extension.manifest.*` keys, generated into the git-ignored `apps/extension/public/_locales` by the extension's `generate` task, which its build, typecheck and tests run first |
 
@@ -52,6 +53,12 @@ The Apple and Android apps read the same catalogs, converted to each platform's 
   `apps/apple/tests/i18n.test.ts` and `apps/android/tests/i18n.test.ts` fail on drift, missing keys or wrong values.
 - **Dates and numbers** use `AppLanguage.locale` on Apple and the configuration's locale on Android.
 
+## CLI
+
+The CLI reads its own catalog, `packages/i18n/messages/cli/<locale>.json`, through `text("key", values)` in `apps/cli/src/i18n.ts`, a translator from `makeTranslator` in `@teak/i18n/format` (no catalogs of its own, so the CLI bundles only its own) with English filling any gap. It picks the language in this order: English for `--json`; `TEAK_LANG`; English for agents, CI and tests; the account's language, saved in `~/.config/teak/language` (or under `$XDG_CONFIG_HOME`) when `teak whoami` or `teak auth status` sees it; then `LC_ALL`, `LC_MESSAGES` and `LANG`; then English.
+
+Only what people read is translated: help, messages, errors and table headings. `--json` output, ids, command and flag names, and search syntax stay as they are, so scripts and agents never see a change. Effect's own help scaffolding (`USAGE`, `DESCRIPTION`) stays English.
+
 ## Writing messages
 
 - **Whole sentences, never concatenated.** Put values in placeholders, and plurals in ICU: `"Moved {count, plural, one {# card} other {# cards}} to {folder}"`. Japanese, Korean and Chinese only use `other`.
@@ -68,7 +75,7 @@ The Apple and Android apps read the same catalogs, converted to each platform's 
 - Key names in shortcuts (⌘, Shift, Esc, Enter).
 - Phrases people type to confirm, such as "delete account".
 - Text the server stores on cards: link facts, bylines, price labels, import errors.
-- Developer surfaces: the public API, MCP tool descriptions and CLI output.
+- Developer surfaces: the public API, MCP tool descriptions, and CLI output for scripts and agents (`--json`, command and flag names).
 
 ## Dates and numbers
 
