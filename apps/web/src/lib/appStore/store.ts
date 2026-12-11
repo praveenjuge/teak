@@ -525,16 +525,7 @@ export class AppStore {
 
   /** Whether a paginated entry has a page after its last. */
   hasNextPage(entry: Entry): boolean {
-    const options = entry.options;
-    const data = dataOf(entry.state.result) as
-      | InfiniteData<unknown>
-      | undefined;
-    return Boolean(
-      options &&
-        isInfinite(options) &&
-        data &&
-        nextParamOf(options, data) !== undefined
-    );
+    return hasPageAfter(entry.options, dataOf(entry.state.result));
   }
 
   private readOnce<Param>(
@@ -773,6 +764,22 @@ export class AppStore {
     }
   }
 }
+
+/**
+ * Whether `data`, a paginated read's pages, has a page after its last. A
+ * pure function of what the entry holds, so a hook that reads the entry's
+ * state recomputes it when a page arrives.
+ */
+export const hasPageAfter = (
+  options: AnyQueryOptions | undefined,
+  data: unknown
+): boolean =>
+  Boolean(
+    options &&
+      isInfinite(options) &&
+      data &&
+      nextParamOf(options, data as InfiniteData<unknown>) !== undefined
+  );
 
 const nextParamOf = (
   options: InfiniteQueryOptions<unknown, unknown>,

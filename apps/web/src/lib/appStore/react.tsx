@@ -16,6 +16,7 @@ import {
   type AppStore,
   dataOf,
   errorOf,
+  hasPageAfter,
   type InfiniteData,
   type InfiniteQueryOptions,
   type MutationContext,
@@ -209,7 +210,11 @@ export function useInfiniteQuery<
   return {
     ...result,
     fetchNextPage,
-    hasNextPage: !result.isPlaceholderData && store.hasNextPage(entry),
+    // From the state this hook reads, not the store: React Compiler caches
+    // a call on `store` and `entry`, which stay the same as pages arrive.
+    hasNextPage:
+      !result.isPlaceholderData &&
+      hasPageAfter(options as never, dataOf(state.result)),
     isFetchingNextPage: state.fetchingNextPage,
   };
 }
