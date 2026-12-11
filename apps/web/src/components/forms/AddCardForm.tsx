@@ -17,7 +17,7 @@ import { useUpgradeAction } from "@/hooks/useUpgradeAction";
 import { v1Mutation } from "@/lib/appQueries";
 import { useMutation } from "@/lib/appStore";
 import { NEW_NOTE_COMPOSER_ATTRIBUTE } from "@/lib/keyboardShortcuts";
-import { useScoped } from "@/lib/scoped";
+import { fire, useScoped } from "@/lib/scoped";
 import { cn } from "@/lib/utils";
 import { isRefusedWith } from "@/lib/v1Errors";
 import { useCanCreateCard } from "../../hooks/useCanCreateCard";
@@ -118,7 +118,7 @@ export function AddCardForm({
   );
 
   const { saveNote } = useSaveNote({ onOpenCard, onSuccess });
-  const startLinkPaste = useMutation(v1Mutation("startLinkPaste")).mutateAsync;
+  const startLinkPaste = useMutation(v1Mutation("startLinkPaste")).run;
 
   const resetDraft = () => {
     setContent("");
@@ -136,85 +136,92 @@ export function AddCardForm({
   const [savingNotes, setSavingNotes] = useState(0);
   useWarnBeforeUnload(savingNotes > 0 || (hasContent && !draftStored));
 
-  const submitLinkList = async (
+  /** While `save` runs, leaving the page asks first. */
+  const whileSaving = <A,>(save: Effect.Effect<A>) =>
+    Effect.sync(() => setSavingNotes((count) => count + 1)).pipe(
+      Effect.andThen(save),
+      Effect.ensuring(Effect.sync(() => setSavingNotes((count) => count - 1)))
+    );
+
+  const submitLinkList = (
     submittedContent: string,
     links: string[]
-  ): Promise<boolean> => {
-    resetDraft();
-    const urls = links.slice(0, LINK_PASTE_MAX_INPUT);
-    const toastId = toast.loading(
-      tPaste("progress", {
-        done: 0,
-        total: Math.min(links.length, LINK_PASTE_LIMIT),
-      })
-    );
-    captureEvent("card_create_submitted", {
-      card_type: "link",
-      source: "web",
-      via: "link_paste",
+  ): Effect.Effect<boolean> =>
+    Effect.suspend(() => {
+      resetDraft();
+      const urls = links.slice(0, LINK_PASTE_MAX_INPUT);
+      const toastId = toast.loading(
+        tPaste("progress", {
+          done: 0,
+          total: Math.min(links.length, LINK_PASTE_LIMIT),
+        })
+      );
+      captureEvent("card_create_submitted", {
+        card_type: "link",
+        source: "web",
+        via: "link_paste",
+      });
+      return whileSaving(
+        startLinkPaste({ body: { urls } }).pipe(
+          Effect.match({
+            onFailure: (error) => {
+              console.error("Failed to start saving links:", error);
+              restoreDraft(submittedContent);
+              toast.error(
+                isPasteActiveError(error) ? tPaste("active") : tPaste("failed"),
+                { id: toastId }
+              );
+              return false;
+            },
+            onSuccess: ({ id }) => {
+              onSuccess?.();
+              addPasteJob({
+                extraOmitted: links.length - urls.length,
+                jobId: id,
+                toastId,
+              });
+              return true;
+            },
+          })
+        )
+      );
     });
 
-    setSavingNotes((count) => count + 1);
-    try {
-      const { id } = await startLinkPaste({ body: { urls } });
-      onSuccess?.();
-      addPasteJob({
-        extraOmitted: links.length - urls.length,
-        jobId: id,
-        toastId,
-      });
-      return true;
-    } catch (error) {
-      console.error("Failed to start saving links:", error);
-      restoreDraft(submittedContent);
-      toast.error(
-        isPasteActiveError(error) ? tPaste("active") : tPaste("failed"),
-        { id: toastId }
+  const submitTextCard = (): Effect.Effect<boolean> =>
+    Effect.suspend(() => {
+      const submittedContent = latestContent();
+      if (!submittedContent.trim()) {
+        return Effect.succeed(false);
+      }
+      const links = extractLinkList(submittedContent);
+      if (links) {
+        return submitLinkList(submittedContent, links);
+      }
+      if (!canCreateCard) {
+        showUpgradeToast();
+        return Effect.succeed(false);
+      }
+      resetDraft();
+      return whileSaving(
+        saveNote(submittedContent, {
+          onNotSaved: () => restoreDraft(submittedContent),
+          onRestored: () => {
+            if (latestContent().trim() === submittedContent.trim()) {
+              resetDraft();
+            }
+          },
+        })
       );
-      return false;
-    } finally {
-      setSavingNotes((count) => count - 1);
-    }
-  };
+    });
 
-  const submitTextCard = async (): Promise<boolean> => {
-    const submittedContent = latestContent();
-    if (!submittedContent.trim()) {
-      return false;
-    }
-    const links = extractLinkList(submittedContent);
-    if (links) {
-      return await submitLinkList(submittedContent, links);
-    }
-    if (!canCreateCard) {
-      showUpgradeToast();
-      return false;
-    }
-
-    resetDraft();
-    setSavingNotes((count) => count + 1);
-    try {
-      return await saveNote(submittedContent, {
-        onNotSaved: () => restoreDraft(submittedContent),
-        onRestored: () => {
-          if (latestContent().trim() === submittedContent.trim()) {
-            resetDraft();
-          }
-        },
-      });
-    } finally {
-      setSavingNotes((count) => count - 1);
-    }
-  };
-
-  const handleTextSubmit = async (e: React.FormEvent) => {
+  const handleTextSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    await submitTextCard();
+    fire(submitTextCard());
   };
 
-  const handleFocusSave = async () => {
+  const handleFocusSave = () => {
     closeFocus();
-    await submitTextCard();
+    fire(submitTextCard());
   };
 
   return (
@@ -266,7 +273,7 @@ export function AddCardForm({
               onPasteFiles={globalFileDrop?.enqueueFiles}
               onSaveShortcut={() => {
                 if (hasContent) {
-                  void submitTextCard();
+                  fire(submitTextCard());
                 }
               }}
               placeholder={inlinePlaceholderText}

@@ -6,7 +6,7 @@ import { UNDO_TOAST_DURATION_MS } from "@/constants/toast";
 import { skipToken, useQuery } from "@/lib/appStore";
 import { clipFolderName } from "@/lib/clipFolderName";
 import { folderQueries } from "@/lib/queries/folders";
-import { attempt, useScoped } from "@/lib/scoped";
+import { fire, useScoped } from "@/lib/scoped";
 import { useUndoFolderRuleRun } from "./useFolderMutations";
 import { useServerErrors } from "./useServerErrors";
 
@@ -85,11 +85,12 @@ export function useFolderRuleRunToast() {
                   // A toast closes once its action runs; keep this one, so
                   // the undoing and undone updates below replace it in place.
                   event.preventDefault();
-                  Effect.runFork(
-                    attempt(() =>
-                      undoRun({ folderId: followed.folderId, runId: run.id })
-                    ).pipe(
-                      Effect.catch(({ cause: error }) =>
+                  fire(
+                    undoRun({
+                      folderId: followed.folderId,
+                      runId: run.id,
+                    }).pipe(
+                      Effect.catch((error) =>
                         Effect.sync(() =>
                           toast.error(errors.message(error, t("undoFailed")))
                         )

@@ -1,4 +1,5 @@
 import { useTranslations } from "@teak/i18n/react";
+import type { Effect } from "effect";
 import { X } from "vadivam-react";
 import {
   ContextMenu,
@@ -7,6 +8,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import type { ClientCard } from "@/lib/cardTypes";
+import { fire } from "@/lib/scoped";
 import { copyColorHexToClipboard } from "../../lib/clipboard";
 import { AddColorPopover } from "./AddColorPopover";
 
@@ -17,7 +19,7 @@ interface PalettePreviewProps {
    * still saving keeps its popover, so a failed save keeps the typed color.
    */
   isFull?: boolean;
-  onAddColor?: (hex: string) => Promise<boolean>;
+  onAddColor?: (hex: string) => Effect.Effect<boolean>;
   onRemoveColor?: (hex: string) => void;
 }
 
@@ -74,7 +76,7 @@ function PaletteSwatch({ hex, onRemove }: PaletteSwatchProps) {
       <button
         aria-label={t("copy", { hex })}
         className="focus-visible:ring-ring/50 flex size-full cursor-pointer items-end justify-center p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
-        onClick={() => void copyColorHexToClipboard(hex, tClipboard)}
+        onClick={() => fire(copyColorHexToClipboard(hex, tClipboard))}
         style={{ backgroundColor: hex }}
         title={t("copy", { hex })}
         type="button"

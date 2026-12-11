@@ -1,6 +1,7 @@
 import type { V1Input, V1Result } from "@teak/api/operations";
 import type { CardType } from "@teak/shared/constants";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
+import { Effect } from "effect";
 import { useCallback } from "react";
 import { sendV1Write, v1Mutation, v1Write } from "@/lib/appQueries";
 import { type AppStore, useMutation } from "@/lib/appStore";
@@ -80,16 +81,14 @@ const savedNote = (answer: V1Result<"createCard">): SavedNote => {
 
 const createNote = v1Write(
   "createCard",
-  async ({ content, trashedDuplicate, type }: NoteToSave) =>
-    savedNote(
-      await sendV1Write("createCard", {
-        body: {
-          content,
-          ...(type ? { cardType: type } : {}),
-          ...(trashedDuplicate ? { trashedDuplicate } : {}),
-        },
-      } as V1Input<"createCard">)
-    ),
+  ({ content, trashedDuplicate, type }: NoteToSave) =>
+    sendV1Write("createCard", {
+      body: {
+        content,
+        ...(type ? { cardType: type } : {}),
+        ...(trashedDuplicate ? { trashedDuplicate } : {}),
+      },
+    } as V1Input<"createCard">).pipe(Effect.map(savedNote)),
   {
     optimistic: (client, { content }) =>
       addCaptureToSearchQueries(client, {
@@ -101,83 +100,77 @@ const createNote = v1Write(
 );
 
 /** Saves text as a note, shown in the library at once (offline too). */
-export const useCreateNote = () => useMutation(createNote).mutateAsync;
+export const useCreateNote = () => useMutation(createNote).run;
 
 const TEXT_EDITS = new Set(["content", "url", "notes", "metadataTitle"]);
 
-/** Sends one card edit to the `/v1` operation its field names. */
-const sendCardField = async ({
+/** One card edit as the `/v1` write its field names. */
+const cardFieldWrite = ({
   cardId,
   field,
   tagToRemove,
   value,
-}: CardFieldUpdate): Promise<void> => {
+}: CardFieldUpdate): Effect.Effect<unknown, unknown> => {
   const params = { cardId };
   switch (field) {
     case "isFavorited":
-      await sendV1Write("setCardFavorite", {
+      return sendV1Write("setCardFavorite", {
         params,
         body: { isFavorited: value === true },
       });
-      return;
     case "delete":
-      await sendV1Write("deleteCard", { params });
-      return;
+      return sendV1Write("deleteCard", { params });
     case "restore":
-      await sendV1Write("restoreCard", { params });
-      return;
+      return sendV1Write("restoreCard", { params });
     case "done":
-      await sendV1Write("markCardDone", { params });
-      return;
+      return sendV1Write("markCardDone", { params });
     case "undone":
-      await sendV1Write("unmarkCardDone", { params });
-      return;
+      return sendV1Write("unmarkCardDone", { params });
     case "archive":
     case "unarchive":
-      await sendV1Write("updateCard", {
+      return sendV1Write("updateCard", {
         params,
         body: { isArchived: field === "archive" },
       });
-      return;
     case "tags":
-      await sendV1Write("updateCard", {
+      return sendV1Write("updateCard", {
         params,
         body: { tags: Array.isArray(value) ? value : [] },
       });
-      return;
     case "removeAiTag":
-      await sendV1Write("updateCard", {
+      return sendV1Write("updateCard", {
         params,
         body: { removeAiTags: tagToRemove ? [tagToRemove] : [] },
       });
-      return;
     case "addColor":
     case "removeColor":
-      await sendV1Write("updateCard", {
+      return sendV1Write("updateCard", {
         params,
         body:
           field === "addColor"
             ? { addColors: [String(value)] }
             : { removeColors: [String(value)] },
       });
-      return;
     default:
       if (!TEXT_EDITS.has(field)) {
-        throw new Error(`A card's ${field} can't be edited`);
+        return Effect.die(new Error(`A card's ${field} can't be edited`));
       }
-      await sendV1Write("updateCard", {
+      return sendV1Write("updateCard", {
         params,
         body: { [field]: value ?? null } as V1Input<"updateCard">["body"],
       });
   }
 };
 
+/** Sends one card edit to the `/v1` operation its field names. */
+const sendCardField = (update: CardFieldUpdate): Effect.Effect<void, unknown> =>
+  Effect.asVoid(cardFieldWrite(update));
+
 const updateCardField = v1Write("updateCard", sendCardField, {
   optimistic: applyCardFieldUpdate,
 });
 
-export const useUpdateCardField = () =>
-  useMutation(updateCardField).mutateAsync;
+export const useUpdateCardField = () => useMutation(updateCardField).run;
 
 /** What a bulk action did: the cards it changed and the ones it couldn't. */
 export interface BulkUpdateResult {
@@ -220,38 +213,40 @@ const bulkItem = (
   }
 };
 
-const sendBulk = async (update: BulkUpdate): Promise<BulkUpdateResult> => {
-  const answer = await sendV1Write("bulkCards", {
+const sendBulk = (
+  update: BulkUpdate
+): Effect.Effect<BulkUpdateResult, unknown> =>
+  sendV1Write("bulkCards", {
     body: {
       operation: BULK_OPERATIONS[update.action],
       items: update.cardIds.map((cardId) => bulkItem(update, cardId)),
     },
-  });
-  return {
-    failedIds: answer.failedIds,
-    updatedIds: answer.results.flatMap((result) =>
-      result.status === "success" && typeof result.cardId === "string"
-        ? [result.cardId]
-        : []
-    ),
-  };
-};
+  }).pipe(
+    Effect.map((answer) => ({
+      failedIds: answer.failedIds,
+      updatedIds: answer.results.flatMap((result) =>
+        result.status === "success" && typeof result.cardId === "string"
+          ? [result.cardId]
+          : []
+      ),
+    }))
+  );
 
 const bulkUpdateCards = v1Write("bulkCards", sendBulk, {
   optimistic: applyBulkUpdate,
 });
 
-export const useBulkUpdateCards = () =>
-  useMutation(bulkUpdateCards).mutateAsync;
+export const useBulkUpdateCards = () => useMutation(bulkUpdateCards).run;
 
 const permanentDeleteCard = v1Write(
   "deleteCard",
-  async ({ id }: { id: string }) => {
-    await sendV1Write("deleteCard", {
-      params: { cardId: id },
-      query: { permanent: true },
-    });
-  },
+  ({ id }: { id: string }) =>
+    Effect.asVoid(
+      sendV1Write("deleteCard", {
+        params: { cardId: id },
+        query: { permanent: true },
+      })
+    ),
   {
     optimistic: (client, { id }) => {
       updateCardInSearchQueries(client, id, () => null);
@@ -260,7 +255,7 @@ const permanentDeleteCard = v1Write(
 );
 
 export const usePermanentDeleteCard = () =>
-  useMutation(permanentDeleteCard).mutateAsync;
+  useMutation(permanentDeleteCard).run;
 
 const setCardFolders = v1Mutation("setCardFolders", {
   optimistic: (client, { body: { folderIds }, params: { cardId } }) => {
@@ -272,11 +267,11 @@ const setCardFolders = v1Mutation("setCardFolders", {
 });
 
 export const useSetCardFolders = () => {
-  const { mutateAsync } = useMutation(setCardFolders);
+  const { run } = useMutation(setCardFolders);
   return useCallback(
     ({ cardId, folderIds }: { cardId: string; folderIds: string[] }) =>
-      mutateAsync({ params: { cardId }, body: { folderIds } }),
-    [mutateAsync]
+      run({ params: { cardId }, body: { folderIds } }),
+    [run]
   );
 };
 
@@ -290,22 +285,23 @@ const addCardsToFolder = v1Mutation("addCardsToFolder", {
 });
 
 export const useAddCardsToFolder = () => {
-  const { mutateAsync } = useMutation(addCardsToFolder);
+  const { run } = useMutation(addCardsToFolder);
   return useCallback(
     ({ cardIds, folderId }: { cardIds: string[]; folderId: string }) =>
-      mutateAsync({ params: { folderId }, body: { cardIds } }),
-    [mutateAsync]
+      run({ params: { folderId }, body: { cardIds } }),
+    [run]
   );
 };
 
 const setCardPinned = v1Write(
   "setCardPinned",
-  async ({ cardId, pinned }: { cardId: string; pinned: boolean }) => {
-    await sendV1Write("setCardPinned", {
-      params: { cardId },
-      body: { isPinned: pinned },
-    });
-  },
+  ({ cardId, pinned }: { cardId: string; pinned: boolean }) =>
+    Effect.asVoid(
+      sendV1Write("setCardPinned", {
+        params: { cardId },
+        body: { isPinned: pinned },
+      })
+    ),
   {
     optimistic: (client, { cardId, pinned }) => {
       const current = pinnedCards(client);
@@ -332,13 +328,12 @@ const setCardPinned = v1Write(
   }
 );
 
-export const useSetCardPinned = () => useMutation(setCardPinned).mutateAsync;
+export const useSetCardPinned = () => useMutation(setCardPinned).run;
 
 const reorderPinnedCards = v1Write(
   "reorderPinnedCards",
-  async ({ cardIds }: { cardIds: string[] }) => {
-    await sendV1Write("reorderPinnedCards", { body: { cardIds } });
-  },
+  ({ cardIds }: { cardIds: string[] }) =>
+    Effect.asVoid(sendV1Write("reorderPinnedCards", { body: { cardIds } })),
   {
     optimistic: (client, { cardIds }) => {
       updatePinned(client, (cards) => inPinOrder(cards, cardIds));
@@ -357,5 +352,4 @@ const recordCardOpened = v1Mutation("recordCardOpened", {
 
 export const useRecordCardOpened = () => useMutation(recordCardOpened).mutate;
 
-export const useReorderPinnedCards = () =>
-  useMutation(reorderPinnedCards).mutateAsync;
+export const useReorderPinnedCards = () => useMutation(reorderPinnedCards).run;

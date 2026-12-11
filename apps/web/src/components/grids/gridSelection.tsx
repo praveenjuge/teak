@@ -1,7 +1,7 @@
 import { useTranslations } from "@teak/i18n/react";
 import { Effect } from "effect";
 import { useCallback, useState } from "react";
-import { listen, useScoped } from "@/lib/scoped";
+import { fire, listen, useScoped } from "@/lib/scoped";
 import { isSelectAllKey } from "../../lib/gridKeys";
 import { isOverlayOpen, isTypingTarget } from "../../lib/keyboardShortcuts";
 import { ConfirmDialog } from "../ui/confirm-dialog";
@@ -47,7 +47,7 @@ export function useSelectAllCards(
 export function useBulkDeleteForever(
   onConfirm: (
     cardIds: string[]
-  ) => Promise<{ failedIds: readonly string[] }> | undefined,
+  ) => Effect.Effect<{ failedIds: readonly string[] }, unknown> | undefined,
   onFailed: (...failedIds: string[]) => void
 ) {
   const tDialog = useTranslations("cards.deleteForeverDialog");
@@ -70,13 +70,22 @@ export function useBulkDeleteForever(
         setOpen(false);
         // A delete that failed outright keeps every card selected; the
         // delete itself reports the error.
-        onConfirm(cardIds)
-          ?.then(({ failedIds }) => {
-            if (failedIds.length > 0) {
-              onFailed(...failedIds);
-            }
-          })
-          .catch(() => onFailed(...cardIds));
+        const deleting = onConfirm(cardIds);
+        if (deleting) {
+          fire(
+            deleting.pipe(
+              Effect.map(({ failedIds }) => failedIds),
+              Effect.orElseSucceed(() => cardIds),
+              Effect.tap((failedIds) =>
+                Effect.sync(() => {
+                  if (failedIds.length > 0) {
+                    onFailed(...failedIds);
+                  }
+                })
+              )
+            )
+          );
+        }
       }}
       onOpenChange={setOpen}
       open={open}

@@ -1,3 +1,4 @@
+import { Effect, Fiber } from "effect";
 import type { AppStore } from "./appStore";
 import { type FirstLoadQuery, firstLoadQueries } from "./firstLoadQueries";
 import { folderIdForPath } from "./folders";
@@ -24,38 +25,40 @@ const readsDates = ({ queryKey }: FirstLoadQuery): boolean => {
   );
 };
 
-/** Starts one read (or a paginated one's first page) in the store. */
-const prefetch = (client: AppStore) => (query: FirstLoadQuery) => {
-  if (isServer() && readsDates(query)) {
-    return Promise.resolve();
-  }
-  // A paginated read's prefetch reads its first page.
-  return client.prefetch(query as never, PREFETCH_FRESH_MS);
-};
+/** Reads one query (or a paginated one's first page) in the store. */
+const prefetch = (client: AppStore) => (query: FirstLoadQuery) =>
+  isServer() && readsDates(query)
+    ? Effect.void
+    : // A paginated read's prefetch reads its first page.
+      client.prefetch(query as never, PREFETCH_FRESH_MS);
 
-/** Starts a page's first queries (`firstLoadQueries`) in `client`. */
-export async function prefetchPageQueries(
+const all = (reads: readonly Effect.Effect<void>[]) =>
+  Effect.all(reads, { concurrency: "unbounded", discard: true });
+
+/** Reads a page's first queries (`firstLoadQueries`) in `client`. */
+export const prefetchPageQueries = (
   client: AppStore,
   url: Pick<URL, "pathname" | "searchParams">
-): Promise<void> {
-  const folders = client.getQueryData(folderQueries.list().queryKey)?.items;
-  const started = firstLoadQueries(url, { folders }).map(prefetch(client));
-  if (!folderIdForPath(url.pathname) || folders) {
-    await Promise.all(started);
-    return;
-  }
-  // A manual folder's cards are known only once the folders say its kind.
-  const loaded = await client
-    .ensureQueryData(folderQueries.list())
-    .then(({ items }) => items)
-    .catch(() => undefined);
-  // The queries already started are fresh, so prefetching them again is a
-  // no-op.
-  await Promise.all([
-    ...started,
-    ...firstLoadQueries(url, { folders: loaded }).map(prefetch(client)),
-  ]);
-}
+): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const folders = client.getQueryData(folderQueries.list().queryKey)?.items;
+    const started = firstLoadQueries(url, { folders }).map(prefetch(client));
+    if (!folderIdForPath(url.pathname) || folders) {
+      return yield* all(started);
+    }
+    // A manual folder's cards are known only once the folders say its kind,
+    // read alongside the queries that don't wait for it.
+    const forFolder = client.ensureQueryData(folderQueries.list()).pipe(
+      Effect.map(({ items }) => items),
+      Effect.orElseSucceed(() => undefined),
+      // The queries already started are fresh, so prefetching them again is
+      // a no-op.
+      Effect.flatMap((loaded) =>
+        all(firstLoadQueries(url, { folders: loaded }).map(prefetch(client)))
+      )
+    );
+    yield* all([...started, forFolder]);
+  });
 
 /**
  * A signed-in page's loader: it starts the page's first queries. The router
@@ -65,32 +68,38 @@ export async function prefetchPageQueries(
  * query integration (`router.tsx`) hands the answers to the browser, so the
  * first paint shows real content.
  */
-export async function loadPageQueries({
-  context: { store: queryClient },
+export const pageQueriesLoad = (
+  store: AppStore,
+  location: { pathname: string; searchStr: string }
+): Effect.Effect<void> => {
+  const started = prefetchPageQueries(store, {
+    pathname: location.pathname,
+    searchParams: new URLSearchParams(location.searchStr),
+  });
+  if (!isServer()) {
+    return Effect.asVoid(Effect.forkDetach(started));
+  }
+  return Effect.gen(function* () {
+    const reads = yield* Effect.forkDetach(started);
+    yield* Effect.timeoutOrElse(Fiber.join(reads), {
+      duration: FIRST_LOAD_BUDGET_MS,
+      orElse: () => Effect.void,
+    });
+    // The page renders those reads as loading. An answer that came later
+    // would still stream to the browser and fill its cache before React
+    // hydrates, so the first render there wouldn't match the server's HTML
+    // (React #418).
+    yield* store.cancelQueries({
+      predicate: (query) => query.state.status === "pending",
+    });
+  });
+};
+
+/** `pageQueriesLoad` as the router's `loader`. */
+export const loadPageQueries = ({
+  context: { store },
   location,
 }: {
   context: { store: AppStore };
   location: { pathname: string; searchStr: string };
-}): Promise<void> {
-  const started = prefetchPageQueries(queryClient, {
-    pathname: location.pathname,
-    searchParams: new URLSearchParams(location.searchStr),
-  }).catch(() => undefined);
-  if (!isServer()) {
-    return;
-  }
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([
-    started,
-    new Promise((resolve) => {
-      timer = setTimeout(resolve, FIRST_LOAD_BUDGET_MS);
-    }),
-  ]);
-  clearTimeout(timer);
-  // The page renders those reads as loading. An answer that came later would
-  // still stream to the browser and fill its cache before React hydrates, so
-  // the first render there wouldn't match the server's HTML (React #418).
-  await queryClient.cancelQueries({
-    predicate: (query) => query.state.status === "pending",
-  });
-}
+}): Promise<void> => Effect.runPromise(pageQueriesLoad(store, location));

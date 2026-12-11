@@ -1,4 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
+import { Effect } from "effect";
 import { cardCopyKind, cardCopyText, resolveImageCopyUrl } from "../cardCopy";
 
 describe("what a card copies", () => {
@@ -47,13 +48,17 @@ describe("what a card copies", () => {
   });
 });
 
+const runCopyUrl = (
+  options: Parameters<typeof resolveImageCopyUrl<unknown>>[0]
+) => Effect.runPromise(resolveImageCopyUrl(options));
+
 describe("resolveImageCopyUrl", () => {
   test("asks for the original image URL only when copying", async () => {
-    const fileUrl = mock().mockResolvedValue(
-      "https://files.teakvault.com/original.jpg"
+    const fileUrl = mock((_cardId: string) =>
+      Effect.succeed("https://files.teakvault.com/original.jpg")
     );
     await expect(
-      resolveImageCopyUrl({
+      runCopyUrl({
         cardId: "card_123",
         fallbackUrl: "https://files.teakvault.com/grid.jpg",
         fileUrl,
@@ -65,19 +70,19 @@ describe("resolveImageCopyUrl", () => {
 
   test("does not substitute a preview if reading the original URL fails", async () => {
     await expect(
-      resolveImageCopyUrl({
+      runCopyUrl({
         cardId: "card_123",
         fallbackUrl: "https://files.teakvault.com/grid.jpg",
-        fileUrl: mock().mockRejectedValue(new Error("refresh failed")),
+        fileUrl: () => Effect.fail(new Error("refresh failed")),
         saved: true,
       })
     ).rejects.toThrow("refresh failed");
   });
 
   test("copies the image on screen for a card not saved yet", async () => {
-    const fileUrl = mock();
+    const fileUrl = mock((_cardId: string) => Effect.succeed(null));
     await expect(
-      resolveImageCopyUrl({
+      runCopyUrl({
         cardId: "8f2c3a1e-1111-4222-8333-444455556666",
         fallbackUrl: "blob:local-image",
         fileUrl,

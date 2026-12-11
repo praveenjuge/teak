@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { type AppStore, hashKey, type Query } from "./appStore/store";
 
 // The statuses of a job still running: a tag operation, a folder rule run,
@@ -86,7 +87,7 @@ export function refreshWhenWorkSettles(
     scheduled = true;
     queueMicrotask(() => {
       scheduled = false;
-      store.invalidateQueries({ predicate: isAppQuery }).catch(() => undefined);
+      Effect.runFork(store.invalidateQueries({ predicate: isAppQuery }));
     });
   });
 }

@@ -27,7 +27,7 @@ import type { ClientCard } from "@/lib/cardTypes";
 import { clipFolderName } from "@/lib/clipFolderName";
 import { cardQueries, keepSamePage, libraryCards } from "@/lib/queries/cards";
 import { folderQueries } from "@/lib/queries/folders";
-import { useScoped, whenIdle } from "@/lib/scoped";
+import { fire, useScoped, whenIdle } from "@/lib/scoped";
 import {
   LazyConnectedCardModal as ConnectedCardModal,
   preloadCardModal,
@@ -451,7 +451,7 @@ export function CardsScreen({
       if (action === "addTags") {
         setTagManagementCardId(card.id);
       } else {
-        void actions.run(action, card, source);
+        fire(actions.run(action, card, source));
       }
     },
     onCardClick: handleCardClick,

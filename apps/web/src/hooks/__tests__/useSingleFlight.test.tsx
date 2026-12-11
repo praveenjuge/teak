@@ -1,5 +1,6 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 
 if (!GlobalRegistrator.isRegistered) {
@@ -18,8 +19,10 @@ afterEach(async () => {
   root = undefined;
 });
 
-async function renderSingleFlight(action: (value: string) => Promise<void>) {
-  let current = {} as ReturnType<typeof useSingleFlight<[string]>>;
+async function renderSingleFlight(
+  action: (value: string) => Effect.Effect<void, unknown>
+) {
+  let current = {} as ReturnType<typeof useSingleFlight<[string], unknown>>;
   function Harness() {
     current = useSingleFlight(action);
     return null;
@@ -36,51 +39,49 @@ const deferred = () => {
     settle.reject = reject;
   });
   return {
-    promise,
+    effect: Effect.tryPromise({ try: () => promise, catch: (error) => error }),
     reject: (error: Error) => settle.reject?.(error),
     resolve: () => settle.resolve?.(),
   };
 };
 
+const flush = () => act(() => Effect.runPromise(Effect.sleep("1 millis")));
+
 test("ignores a second call while the first is in flight", async () => {
   const pending = deferred();
-  const action = mock((_value: string) => pending.promise);
+  const action = mock((_value: string) => pending.effect);
   const flight = await renderSingleFlight(action);
   const [run] = flight();
 
-  let first: Promise<void> | undefined;
   await act(() => {
-    first = run("a");
-    run("b").catch(() => undefined);
+    run("a");
+    run("b");
   });
   expect(action).toHaveBeenCalledTimes(1);
   expect(action).toHaveBeenCalledWith("a");
   expect(flight()[1]).toBe(true);
 
-  await act(async () => {
-    pending.resolve();
-    await first;
-  });
+  pending.resolve();
+  await flush();
   expect(flight()[1]).toBe(false);
 });
 
 test("runs again once a run has failed", async () => {
   const pending = deferred();
-  const action = mock((_value: string) => pending.promise);
+  const action = mock((_value: string) => pending.effect);
   const flight = await renderSingleFlight(action);
 
-  let first: Promise<void> | undefined;
   await act(() => {
-    first = flight()[0]("a");
+    flight()[0]("a");
   });
-  await act(async () => {
-    pending.reject(new Error("offline"));
-    await expect(first).rejects.toThrow("offline");
-  });
+  pending.reject(new Error("offline"));
+  await flush();
   expect(flight()[1]).toBe(false);
 
-  action.mockImplementation(() => Promise.resolve());
-  await act(() => flight()[0]("b"));
+  action.mockImplementation(() => Effect.void);
+  await act(() => {
+    flight()[0]("b");
+  });
   expect(action).toHaveBeenCalledTimes(2);
   expect(action).toHaveBeenLastCalledWith("b");
 });

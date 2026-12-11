@@ -1,4 +1,5 @@
 import { useTranslations } from "@teak/i18n/react";
+import { Effect } from "effect";
 import { useId, useState } from "react";
 import { SidebarMenuItem } from "@/components/ui/sidebar";
 import { useCreateFolder } from "@/hooks/useFolderMutations";
@@ -23,26 +24,29 @@ export function SidebarNewFolder({ folders, onDone }: SidebarNewFolderProps) {
   const createFolder = useCreateFolder();
   const [name, setName] = useState("");
   const [serverError, setServerError] = useState<string | null>(null);
-  const [create, isSaving] = useSingleFlight(async (folderName: string) => {
-    try {
-      await createFolder({ name: folderName });
-      onDone();
-    } catch (caught) {
-      setServerError(errors.message(caught, t("createFailed")));
-    }
-  });
+  const [create, isSaving] = useSingleFlight((folderName: string) =>
+    createFolder({ name: folderName }).pipe(
+      Effect.matchEffect({
+        onFailure: (caught) =>
+          Effect.sync(() =>
+            setServerError(errors.message(caught, t("createFailed")))
+          ),
+        onSuccess: () => Effect.sync(onDone),
+      })
+    )
+  );
 
   const trimmed = name.trim();
   const problem = isSaving ? null : folderNameProblem(folders, trimmed);
   const error = problem ? errors.byEnglishMessage(problem) : serverError;
 
-  const submit = async () => {
+  const submit = () => {
     if (!trimmed) {
       onDone();
       return;
     }
     if (!problem) {
-      await create(trimmed);
+      create(trimmed);
     }
   };
 
@@ -52,7 +56,7 @@ export function SidebarNewFolder({ folders, onDone }: SidebarNewFolderProps) {
         className="bg-sidebar-accent/70 ring-sidebar-ring/40 flex h-7 items-center gap-2 rounded-md px-[9px] ring-1"
         onSubmit={(event) => {
           event.preventDefault();
-          submit().catch(() => undefined);
+          submit();
         }}
       >
         <span className="flex size-3.5 shrink-0 items-center justify-center">
@@ -73,7 +77,7 @@ export function SidebarNewFolder({ folders, onDone }: SidebarNewFolderProps) {
               }
               return;
             }
-            submit().catch(() => undefined);
+            submit();
           }}
           onChange={(event) => {
             setName(event.target.value);

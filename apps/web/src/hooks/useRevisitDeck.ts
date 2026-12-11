@@ -1,8 +1,8 @@
 import { SEARCH_MAX_OFFSET, SEARCH_MAX_PAGE_SIZE } from "@teak/shared";
 import { captureEvent } from "@teak/shared/analytics";
-import { Effect } from "effect";
+import { Effect, Fiber } from "effect";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { callV1 } from "@/lib/appApi";
+import { appCall } from "@/lib/appApi";
 import type { ClientCard } from "@/lib/cardTypes";
 import { useScoped } from "@/lib/scoped";
 import type { CardWithUrls } from "../components/cards/types";
@@ -23,47 +23,50 @@ export interface RevisitPage {
   page: RevisitCard[];
 }
 
-export type LoadRevisitPage = (cursor: string | null) => Promise<RevisitPage>;
+export type LoadRevisitPage = (
+  cursor: string | null
+) => Effect.Effect<RevisitPage, unknown>;
 
 export interface RevisitDeal {
   cards: RevisitCard[];
   exhausted: boolean;
 }
 
-export async function dealRevisitCards(
+export const dealRevisitCards = (
   loadPage: LoadRevisitPage,
   seen: ReadonlySet<string>
-): Promise<RevisitDeal> {
-  const cards: RevisitCard[] = [];
-  const dealt = new Set<string>();
-  let cursor: string | null = null;
-  let scanned = 0;
-  for (
-    let requests = 0;
-    scanned < REVISIT_WALK_LIMIT && requests < REVISIT_MAX_REQUESTS;
-    requests += 1
-  ) {
-    // react-doctor-disable-next-line react-doctor/async-await-in-loop
-    const { continueCursor, isDone, page } = await loadPage(cursor);
-    for (const [index, card] of page.entries()) {
-      scanned += 1;
-      if (seen.has(card.id) || dealt.has(card.id)) {
-        continue;
+): Effect.Effect<RevisitDeal, unknown> =>
+  Effect.gen(function* () {
+    const cards: RevisitCard[] = [];
+    const dealt = new Set<string>();
+    let cursor: string | null = null;
+    let scanned = 0;
+    for (
+      let requests = 0;
+      scanned < REVISIT_WALK_LIMIT && requests < REVISIT_MAX_REQUESTS;
+      requests += 1
+    ) {
+      const { continueCursor, isDone, page }: RevisitPage =
+        yield* loadPage(cursor);
+      for (const [index, card] of page.entries()) {
+        scanned += 1;
+        if (seen.has(card.id) || dealt.has(card.id)) {
+          continue;
+        }
+        dealt.add(card.id);
+        cards.push(card);
+        if (cards.length === REVISIT_DECK_SIZE) {
+          const lastOfView = isDone && index === page.length - 1;
+          return { cards, exhausted: lastOfView };
+        }
       }
-      dealt.add(card.id);
-      cards.push(card);
-      if (cards.length === REVISIT_DECK_SIZE) {
-        const lastOfView = isDone && index === page.length - 1;
-        return { cards, exhausted: lastOfView };
+      if (isDone || continueCursor === null) {
+        return { cards, exhausted: true };
       }
+      cursor = continueCursor;
     }
-    if (isDone || continueCursor === null) {
-      return { cards, exhausted: true };
-    }
-    cursor = continueCursor;
-  }
-  return { cards, exhausted: true };
-}
+    return { cards, exhausted: true };
+  });
 
 export type RevisitDecision = "archived" | "kept";
 export type RevisitMove = "archive" | "back" | "keep";
@@ -95,11 +98,15 @@ const countOf = (
   Object.values(decisions).filter((value) => value === decision).length;
 
 export interface UseRevisitDeckOptions {
-  onArchive: (cardId: string) => Promise<boolean>;
-  onUnarchive: (cardId: string) => Promise<boolean>;
+  onArchive: (cardId: string) => Effect.Effect<boolean, unknown>;
+  onUnarchive: (cardId: string) => Effect.Effect<boolean, unknown>;
   queryArgs: CardsSearchQueryArgs | null;
 }
 
+/**
+ * The deck's state and moves. `archive` and `undo` answer once they have
+ * landed (for a caller that waits), and can be fired and forgotten.
+ */
 export interface RevisitDeck {
   archive: () => Promise<void>;
   archived: number;
@@ -134,7 +141,7 @@ export function useRevisitDeck({
     key: null,
   });
   const busy = useRef<boolean>(false);
-  const inFlight = useRef<Promise<boolean> | null>(null);
+  const inFlight = useRef<Fiber.Fiber<boolean> | null>(null);
   const archivedStack = useRef<string[]>([]);
   const dealGeneration = useRef(0);
   const session = useRef<{ finished: boolean } | null>(null);
@@ -171,22 +178,22 @@ export function useRevisitDeck({
     const seenIds = seen.current.ids;
     const args = JSON.parse(deal.key) as CardsSearchQueryArgs;
     setState(LOADING);
-    const loadPage: LoadRevisitPage = async (cursor) => {
-      const { items, pageInfo } = await callV1("listLibraryCards", {
+    const loadPage: LoadRevisitPage = (cursor) =>
+      appCall("listLibraryCards", {
         query: {
           ...libraryQuery(args),
           limit: SEARCH_MAX_PAGE_SIZE,
           ...(cursor ? { cursor } : {}),
         },
-      });
-      return {
-        continueCursor: pageInfo.nextCursor,
-        isDone: !pageInfo.hasMore,
-        page: items as RevisitCard[],
-      };
-    };
+      }).pipe(
+        Effect.map(({ items, pageInfo }) => ({
+          continueCursor: pageInfo.nextCursor,
+          isDone: !pageInfo.hasMore,
+          page: items as RevisitCard[],
+        }))
+      );
     // A newer deal interrupts this one.
-    return Effect.tryPromise(() => dealRevisitCards(loadPage, seenIds)).pipe(
+    return dealRevisitCards(loadPage, seenIds).pipe(
       Effect.matchEffect({
         onFailure: () =>
           Effect.sync(() => setState({ ...LOADING, status: "error" })),
@@ -237,72 +244,92 @@ export function useRevisitDeck({
     }));
   }, []);
 
-  const archive = useCallback(async () => {
-    const { cards, index, status } = stateRef.current;
-    const card = cards[index];
-    if (busy.current || !card || status !== "ready") {
-      return;
-    }
-    const generation = dealGeneration.current;
-    busy.current = true;
-    setPending(true);
-    const request = onArchive(card.id).catch(() => false);
-    inFlight.current = request;
-    const archivedOk = await request;
-    inFlight.current = null;
-    busy.current = false;
-    setPending(false);
-    if (!archivedOk || generation !== dealGeneration.current) {
-      return;
-    }
-    archivedStack.current = [...archivedStack.current, card.id];
-    const stack = archivedStack.current;
-    setState((prev) =>
-      prev.cards[prev.index]?.id === card.id
-        ? {
-            ...prev,
-            archivedStack: stack,
-            decisions: { ...prev.decisions, [card.id]: "archived" },
-            index: prev.index + 1,
-            move: "archive",
+  const archive = useCallback(
+    () =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          const { cards, index, status } = stateRef.current;
+          const card = cards[index];
+          if (busy.current || !card || status !== "ready") {
+            return;
           }
-        : prev
-    );
-  }, [onArchive]);
+          const generation = dealGeneration.current;
+          busy.current = true;
+          setPending(true);
+          // Undo waits for it, so it runs on its own.
+          const request = yield* Effect.forkDetach(
+            onArchive(card.id).pipe(Effect.orElseSucceed(() => false))
+          );
+          inFlight.current = request;
+          const archivedOk = yield* Fiber.join(request);
+          inFlight.current = null;
+          busy.current = false;
+          setPending(false);
+          if (!archivedOk || generation !== dealGeneration.current) {
+            return;
+          }
+          archivedStack.current = [...archivedStack.current, card.id];
+          const stack = archivedStack.current;
+          setState((prev) =>
+            prev.cards[prev.index]?.id === card.id
+              ? {
+                  ...prev,
+                  archivedStack: stack,
+                  decisions: { ...prev.decisions, [card.id]: "archived" },
+                  index: prev.index + 1,
+                  move: "archive",
+                }
+              : prev
+          );
+        })
+      ),
+    [onArchive]
+  );
 
-  const undo = useCallback(async () => {
-    if (inFlight.current) {
-      await inFlight.current;
-    }
-    const cardId = archivedStack.current[archivedStack.current.length - 1];
-    if (busy.current || cardId === undefined) {
-      return;
-    }
-    busy.current = true;
-    setPending(true);
-    const restored = await onUnarchive(cardId).catch(() => false);
-    busy.current = false;
-    setPending(false);
-    if (!restored) {
-      return;
-    }
-    archivedStack.current = archivedStack.current.filter((id) => id !== cardId);
-    const stack = archivedStack.current;
-    setState((prev) => {
-      const index = prev.cards.findIndex((card) => card.id === cardId);
-      if (index === -1) {
-        return prev;
-      }
-      const { [cardId]: _undone, ...decisions } = prev.decisions;
-      return {
-        ...prev,
-        archivedStack: stack,
-        decisions,
-        index,
-        move: "back",
-      };
-    });
-  }, [onUnarchive]);
+  const undo = useCallback(
+    () =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          if (inFlight.current) {
+            yield* Fiber.await(inFlight.current);
+          }
+          const cardId =
+            archivedStack.current[archivedStack.current.length - 1];
+          if (busy.current || cardId === undefined) {
+            return;
+          }
+          busy.current = true;
+          setPending(true);
+          const restored = yield* onUnarchive(cardId).pipe(
+            Effect.orElseSucceed(() => false)
+          );
+          busy.current = false;
+          setPending(false);
+          if (!restored) {
+            return;
+          }
+          archivedStack.current = archivedStack.current.filter(
+            (id) => id !== cardId
+          );
+          const stack = archivedStack.current;
+          setState((prev) => {
+            const index = prev.cards.findIndex((card) => card.id === cardId);
+            if (index === -1) {
+              return prev;
+            }
+            const { [cardId]: _undone, ...decisions } = prev.decisions;
+            return {
+              ...prev,
+              archivedStack: stack,
+              decisions,
+              index,
+              move: "back",
+            };
+          });
+        })
+      ),
+    [onUnarchive]
+  );
 
   const more = useCallback(() => {
     report(false);

@@ -17,7 +17,7 @@ export interface UseRevisitModeOptions {
     action: BulkCardAction,
     cardIds: string[],
     options?: BulkActionOptions
-  ) => Promise<BulkRunResult>;
+  ) => Effect.Effect<BulkRunResult>;
   setSort: (sort: LibrarySort, options?: SearchUrlWriteOptions) => void;
 }
 
@@ -71,14 +71,19 @@ export function useRevisitMode({
   }, [reshuffle]);
 
   const onArchive = useCallback(
-    async (cardId: string) =>
-      (await runBulkAction("archive", [cardId])).failedIds.length === 0,
+    (cardId: string) =>
+      Effect.map(
+        runBulkAction("archive", [cardId]),
+        ({ failedIds }) => failedIds.length === 0
+      ),
     [runBulkAction]
   );
   const onUnarchive = useCallback(
-    async (cardId: string) =>
-      (await runBulkAction("unarchive", [cardId], { silent: true })).failedIds
-        .length === 0,
+    (cardId: string) =>
+      Effect.map(
+        runBulkAction("unarchive", [cardId], { silent: true }),
+        ({ failedIds }) => failedIds.length === 0
+      ),
     [runBulkAction]
   );
 

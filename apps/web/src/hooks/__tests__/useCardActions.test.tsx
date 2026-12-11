@@ -1,5 +1,6 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 
 if (!GlobalRegistrator.isRegistered) {
@@ -142,7 +143,7 @@ test("Undo after archiving a pinned card pins it again where it was", async () =
   ];
   await render();
   await act(async () => {
-    await actions.run("archive", card({ isPinned: true }));
+    await Effect.runPromise(actions.run("archive", card({ isPinned: true })));
   });
   await act(async () => {
     toasts[0]?.action?.();
@@ -173,7 +174,7 @@ test("Undo after archiving an unpinned card doesn't pin it", async () => {
   pinnedNow = [{ id: "card_first", isPinned: true }];
   await render();
   await act(async () => {
-    await actions.run("archive", card());
+    await Effect.runPromise(actions.run("archive", card()));
   });
   await act(async () => {
     toasts[0]?.action?.();
@@ -187,7 +188,7 @@ test("a card the server refuses says so, and Retry tries it again", async () => 
   refuse = () => true;
   let happened = true;
   await act(async () => {
-    happened = await actions.run("archive", card());
+    happened = await Effect.runPromise(actions.run("archive", card()));
   });
   expect(happened).toBe(false);
   expect(toasts).toMatchObject([
@@ -205,7 +206,7 @@ test("a done mark the server refuses says so", async () => {
   await render();
   refuse = () => true;
   await act(async () => {
-    await actions.run("done", film({ completedAt: 5 }));
+    await Effect.runPromise(actions.run("done", film({ completedAt: 5 })));
   });
   expect(writes.map(operationOf)).toEqual(["unmarkCardDone"]);
   expect(toasts).toMatchObject([
@@ -219,7 +220,9 @@ test("deleting cards forever counts them in one toast, and names a failure", asy
   refuse = (args) => args.params?.cardId === "card_b";
   let result = { deletedCount: 0, failedIds: [] as string[] };
   await act(async () => {
-    result = await actions.deleteForever(["card_a", "card_b", "card_c"]);
+    result = await Effect.runPromise(
+      actions.deleteForever(["card_a", "card_b", "card_c"])
+    );
   });
   expect(result.deletedCount).toBe(2);
   expect(result.failedIds).toEqual(["card_b"]);

@@ -1,5 +1,6 @@
 import { useTranslations } from "@teak/i18n/react";
 import { parsePaletteHex } from "@teak/shared/utils/colorUtils";
+import { Effect } from "effect";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { Plus } from "vadivam-react";
 import { Button } from "@/components/ui/button";
@@ -11,13 +12,14 @@ import {
 } from "@/components/ui/popover";
 import type { ClientCard } from "@/lib/cardTypes";
 import { paletteHasColor } from "@/lib/paletteColors";
+import { fire } from "@/lib/scoped";
 
 const DEFAULT_PICKER_HEX = "#FF5500";
 
 interface AddColorPopoverProps {
   colors: ClientCard["colors"];
   isFull?: boolean;
-  onAddColor: (hex: string) => Promise<boolean>;
+  onAddColor: (hex: string) => Effect.Effect<boolean>;
 }
 
 export function AddColorPopover({
@@ -49,22 +51,26 @@ export function AddColorPopover({
   }
   const canAdd = hex !== null && !isTaken && !saving && !isFullNow;
 
-  const save = async (value: string) => {
-    setSaving(true);
-    try {
-      if (await onAddColor(value)) {
-        setOpen(false);
-        setText("");
-      }
-    } finally {
-      setSaving(false);
-    }
-  };
+  const save = (value: string) =>
+    Effect.suspend(() => {
+      setSaving(true);
+      return onAddColor(value);
+    }).pipe(
+      Effect.tap((added) =>
+        Effect.sync(() => {
+          if (added) {
+            setOpen(false);
+            setText("");
+          }
+        })
+      ),
+      Effect.ensuring(Effect.sync(() => setSaving(false)))
+    );
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (canAdd && hex) {
-      void save(hex);
+      fire(save(hex));
     }
   };
 

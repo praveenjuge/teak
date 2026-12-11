@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 import type {
   LoadRevisitPage,
@@ -29,7 +30,7 @@ function fakeView(cardIds: string[], pageSize = 7) {
       const list = ordered(seed);
       const offset = Number(cursor ?? 0);
       const isDone = list.length <= offset + pageSize;
-      return Promise.resolve({
+      return Effect.succeed({
         continueCursor: isDone ? null : String(offset + pageSize),
         isDone,
         page: list.slice(offset, offset + pageSize).map(card),
@@ -40,8 +41,8 @@ function fakeView(cardIds: string[], pageSize = 7) {
       _operationId: unknown,
       { query: args }: { query: { cursor?: string; shuffleSeed?: number } }
     ) => {
-      const { continueCursor, isDone, page } = await loadPage(args.shuffleSeed)(
-        args.cursor ?? null
+      const { continueCursor, isDone, page } = await Effect.runPromise(
+        loadPage(args.shuffleSeed)(args.cursor ?? null)
       );
       return {
         items: page,
@@ -59,7 +60,8 @@ const client = {
 const realAppApi = await import("@/lib/appApi");
 mock.module("@/lib/appApi", () => ({
   ...realAppApi,
-  callV1: client.query,
+  appCall: (...args: Parameters<typeof view.query>) =>
+    Effect.promise(() => client.query(...args)),
 }));
 const { configureAnalytics, resetAnalytics } = await import(
   "@teak/shared/analytics"
@@ -77,7 +79,9 @@ const dealt = async (
   loadPage: LoadRevisitPage,
   seen: Iterable<string> = []
 ) => {
-  const { cards, exhausted } = await dealRevisitCards(loadPage, new Set(seen));
+  const { cards, exhausted } = await Effect.runPromise(
+    dealRevisitCards(loadPage, new Set(seen))
+  );
   return { exhausted, ids: cards.map((item) => item.id) };
 };
 
@@ -109,7 +113,7 @@ describe("dealRevisitCards", () => {
       "2": { continueCursor: null, isDone: true, page: [card("b")] },
     };
     const loadPage: LoadRevisitPage = (cursor) =>
-      Promise.resolve(pages[cursor ?? "start"] as RevisitPage);
+      Effect.succeed(pages[cursor ?? "start"] as RevisitPage);
     expect(await dealt(loadPage)).toEqual({
       exhausted: true,
       ids: ["a", "b"],
@@ -120,7 +124,7 @@ describe("dealRevisitCards", () => {
     let requests = 0;
     const empty: LoadRevisitPage = (cursor) => {
       requests += 1;
-      return Promise.resolve({
+      return Effect.succeed({
         continueCursor: String(Number(cursor ?? 0) + 1),
         isDone: false,
         page: [],
@@ -135,7 +139,7 @@ describe("dealRevisitCards", () => {
     const endless: LoadRevisitPage = (cursor) => {
       requests += 1;
       const offset = Number(cursor ?? 0);
-      return Promise.resolve({
+      return Effect.succeed({
         continueCursor: String(offset + 100),
         isDone: false,
         page: ids(`p${offset}-`, 100).map(card),
@@ -144,7 +148,9 @@ describe("dealRevisitCards", () => {
     const seenEverything = {
       has: () => true,
     } as unknown as ReadonlySet<string>;
-    const deal = await dealRevisitCards(endless, seenEverything);
+    const deal = await Effect.runPromise(
+      dealRevisitCards(endless, seenEverything)
+    );
     expect(deal).toEqual({ cards: [], exhausted: true });
     expect(requests).toBe(REVISIT_WALK_LIMIT / 100);
   });
@@ -162,8 +168,8 @@ afterEach(async () => {
 });
 
 function Harness(props: {
-  onArchive: (id: string) => Promise<boolean>;
-  onUnarchive: (id: string) => Promise<boolean>;
+  onArchive: (id: string) => Effect.Effect<boolean>;
+  onUnarchive: (id: string) => Effect.Effect<boolean>;
   seed: number;
 }) {
   deck = useRevisitDeck({
@@ -185,18 +191,23 @@ async function mountDeck(
   configureAnalytics({
     capture: (event, properties) => events.push([event, properties]),
   });
-  const onArchive = mock(async (id: string) => {
-    await archiveGate;
-    if (archiveFails) {
-      return false;
-    }
-    view.archived.add(id);
-    return true;
-  });
-  const onUnarchive = mock((id: string) => {
-    view.archived.delete(id);
-    return Promise.resolve(true);
-  });
+  const onArchive = mock((id: string) =>
+    Effect.promise(() => archiveGate ?? Promise.resolve()).pipe(
+      Effect.map(() => {
+        if (archiveFails) {
+          return false;
+        }
+        view.archived.add(id);
+        return true;
+      })
+    )
+  );
+  const onUnarchive = mock((id: string) =>
+    Effect.sync(() => {
+      view.archived.delete(id);
+      return true;
+    })
+  );
   const render = async (seed: number) => {
     await act(() => {
       root?.render(

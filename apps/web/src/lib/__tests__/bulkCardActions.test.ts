@@ -1,4 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
+import { Effect } from "effect";
 import {
   bulkActionCopy,
   collectCardLinks,
@@ -30,14 +31,16 @@ const card = (overrides: Partial<ClientCard> = {}) =>
   }) as ClientCard;
 
 describe("runBulkInChunks", () => {
-  test("sends 250 cards as three calls of at most 100, in order", async () => {
+  test("sends 250 cards as three calls of at most 100, in order", () => {
     const ids = Array.from({ length: 250 }, (_, index) => `c${index}`);
     const send = mock((chunk: string[]) =>
-      Promise.resolve({ updatedIds: chunk, failedIds: [] })
+      Effect.succeed({ updatedIds: chunk, failedIds: [] as string[] })
     );
     const progress = mock();
 
-    const result = await runBulkInChunks(ids, send, { onProgress: progress });
+    const result = Effect.runSync(
+      runBulkInChunks(ids, send, { onProgress: progress })
+    );
 
     expect(send.mock.calls.map(([chunk]) => chunk.length)).toEqual([
       100, 100, 50,
@@ -50,22 +53,24 @@ describe("runBulkInChunks", () => {
     expect(result).toEqual({ updatedIds: ids, failedIds: [] });
   });
 
-  test("a chunk that fails outright counts its cards as failed and the rest still run", async () => {
+  test("a chunk that fails outright counts its cards as failed and the rest still run", () => {
     const ids = Array.from({ length: 150 }, (_, index) => `c${index}`);
     let call = 0;
     const onError = mock((_error: unknown) => undefined);
-    const result = await runBulkInChunks(
-      ids,
-      (chunk) => {
-        call += 1;
-        return call === 1
-          ? Promise.reject(new Error("offline"))
-          : Promise.resolve({
-              updatedIds: chunk.slice(1),
-              failedIds: [chunk[0] as string],
-            });
-      },
-      { onError }
+    const result = Effect.runSync(
+      runBulkInChunks(
+        ids,
+        (chunk) => {
+          call += 1;
+          return call === 1
+            ? Effect.fail(new Error("offline"))
+            : Effect.succeed({
+                updatedIds: chunk.slice(1),
+                failedIds: [chunk[0] as string],
+              });
+        },
+        { onError }
+      )
     );
 
     expect(onError).toHaveBeenCalledTimes(1);
@@ -73,11 +78,11 @@ describe("runBulkInChunks", () => {
     expect(result.updatedIds).toEqual(ids.slice(101));
   });
 
-  test("repeated IDs are sent once", async () => {
+  test("repeated IDs are sent once", () => {
     const send = mock((chunk: string[]) =>
-      Promise.resolve({ updatedIds: chunk, failedIds: [] })
+      Effect.succeed({ updatedIds: chunk, failedIds: [] as string[] })
     );
-    await runBulkInChunks(["a", "b", "a"], send);
+    Effect.runSync(runBulkInChunks(["a", "b", "a"], send));
     expect(send.mock.calls[0]?.[0]).toEqual(["a", "b"]);
   });
 });

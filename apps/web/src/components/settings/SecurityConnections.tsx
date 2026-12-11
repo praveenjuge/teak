@@ -469,9 +469,7 @@ function WorkosApps({
         <Button
           className="text-muted-foreground h-11 w-full rounded-none"
           disabled={isFetchingNextPage}
-          onClick={() => {
-            fetchNextPage().catch(() => undefined);
-          }}
+          onClick={fetchNextPage}
           variant="ghost"
         >
           {isFetchingNextPage ? <Spinner /> : t("showMoreApps")}

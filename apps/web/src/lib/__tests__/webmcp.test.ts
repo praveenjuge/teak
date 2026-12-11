@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { PublicApiOperationCall } from "@teak/api/contract";
 import { TEAK_V1_TOOLS } from "@teak/api/mcp/catalog";
+import { Effect } from "effect";
 import {
   normalizeTagsToolInput,
   registerTeakWebMcpTools,
@@ -24,21 +25,23 @@ const setup = async (deps: Partial<WebMcpDeps> = {}) => {
   };
   const reads: PublicApiOperationCall[] = [];
   const writes: PublicApiOperationCall[] = [];
-  await registerTeakWebMcpTools(
-    modelContext,
-    {
-      editCardTags: () => Promise.reject(new Error("unexpected tag edit")),
-      read: (call) => {
-        reads.push(call);
-        return Promise.resolve({});
+  await Effect.runPromise(
+    registerTeakWebMcpTools(
+      modelContext,
+      {
+        editCardTags: () => Effect.fail(new Error("unexpected tag edit")),
+        read: (call) => {
+          reads.push(call);
+          return Effect.succeed({});
+        },
+        write: (call) => {
+          writes.push(call);
+          return Effect.succeed(null);
+        },
+        ...deps,
       },
-      write: (call) => {
-        writes.push(call);
-        return Promise.resolve(null);
-      },
-      ...deps,
-    },
-    { logger: () => undefined }
+      { logger: () => undefined }
+    )
   );
   const tool = (name: string) => {
     const found = registered.find((entry) => entry.name === name);
@@ -91,7 +94,7 @@ describe("webmcp tools from the MCP catalog", () => {
     const { tool } = await setup({
       read: (call) => {
         reads.push(call);
-        return Promise.resolve({
+        return Effect.succeed({
           items: [{ id: "a" }, { id: "b" }],
           pageInfo: { hasMore: false, nextCursor: null },
         });
@@ -140,7 +143,7 @@ describe("webmcp tools from the MCP catalog", () => {
     const { tool } = await setup({
       read: () => {
         calls += 1;
-        return new Promise(() => undefined);
+        return Effect.never;
       },
     });
     const controller = new AbortController();
@@ -201,11 +204,11 @@ describe("webmcp tag tool", () => {
     const { tool } = await setup({
       editCardTags: (args) => {
         edits.push(args);
-        return Promise.resolve({ failedIds: [] });
+        return Effect.succeed({ failedIds: [] });
       },
       read: (call) => {
         reads.push(call);
-        return Promise.resolve({ id: "abc", tags: ["b"] });
+        return Effect.succeed({ id: "abc", tags: ["b"] });
       },
     });
     const result = await tool(WEBMCP_TAGS_TOOL_NAME).execute(
@@ -228,7 +231,7 @@ describe("webmcp tag tool", () => {
 
   test("reports a card the edit could not reach as not found", async () => {
     const { tool } = await setup({
-      editCardTags: () => Promise.resolve({ failedIds: ["abc"] }),
+      editCardTags: () => Effect.succeed({ failedIds: ["abc"] }),
     });
     await expect(
       tool(WEBMCP_TAGS_TOOL_NAME).execute(

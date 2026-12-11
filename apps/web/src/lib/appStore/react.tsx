@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { RegistryContext } from "@effect/atom-react/RegistryContext";
-import { Effect } from "effect";
+import { Cause, Effect, Exit } from "effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   createContext,
@@ -25,6 +25,7 @@ import {
   type Query,
   type QueryKey,
   type QueryOptions,
+  runRejecting,
   skipToken,
 } from "./store";
 
@@ -94,7 +95,8 @@ export interface QueryResult<Selected> {
 }
 
 export interface InfiniteQueryResult<Selected> extends QueryResult<Selected> {
-  fetchNextPage: () => Promise<void>;
+  /** Starts reading the next page; a failure shows in the read's state. */
+  fetchNextPage: () => void;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
 }
@@ -208,10 +210,9 @@ export function useInfiniteQuery<
     options as unknown as InfiniteQueryOptions<unknown, unknown> &
       ReadOptions<InfiniteData<Page, Param>, Selected>
   );
-  const fetchNextPage = useCallback(
-    () => store.fetchNextPage(entry).catch(() => undefined),
-    [store, entry]
-  );
+  const fetchNextPage = useCallback(() => {
+    Effect.runFork(store.fetchNextPage(entry));
+  }, [store, entry]);
   return {
     ...result,
     fetchNextPage,
@@ -224,37 +225,59 @@ export function useInfiniteQuery<
   };
 }
 
-/** Runs one write through `store`, its hooks around it. */
-export async function runMutation<Result, Variables, OnMutate>(
+/**
+ * One write through `store`, its hooks around it: the optimistic update
+ * first, then the call in its scope's turn, then success or error (an
+ * interrupted write is undone like a failed one) and settled.
+ */
+export const mutation = <Result, Variables, OnMutate>(
   store: AppStore,
   options: MutationOptions<Result, Variables, OnMutate>,
   variables: Variables
-): Promise<Result> {
-  const context: MutationContext = { client: store };
-  store.mutationStarted(options.meta);
-  let onMutateResult: OnMutate | undefined;
-  try {
-    onMutateResult = await options.onMutate?.(variables, context);
-    const data = await store.inScope(options.scope?.id, () =>
-      options.mutationFn(variables, context)
-    );
-    await options.onSuccess?.(data, variables, onMutateResult, context);
-    store.mutationSettled(options.meta);
-    await options.onSettled?.(data, null, variables, onMutateResult, context);
-    return data;
-  } catch (error) {
-    await options.onError?.(error, variables, onMutateResult, context);
-    store.mutationSettled(options.meta);
-    await options.onSettled?.(
-      undefined,
-      error,
-      variables,
-      onMutateResult,
-      context
-    );
-    throw error;
-  }
-}
+): Effect.Effect<Result, unknown> =>
+  Effect.suspend(() => {
+    const context: MutationContext = { client: store };
+    store.mutationStarted(options.meta);
+    const onMutateResult = options.onMutate?.(variables, context);
+    return store
+      .inScope(
+        options.scope?.id,
+        Effect.suspend(() => options.mutationFn(variables, context))
+      )
+      .pipe(
+        Effect.onExit((exit) =>
+          Effect.sync(() => {
+            if (Exit.isSuccess(exit)) {
+              options.onSuccess?.(
+                exit.value,
+                variables,
+                onMutateResult,
+                context
+              );
+              store.mutationSettled(options.meta);
+              options.onSettled?.(
+                exit.value,
+                null,
+                variables,
+                onMutateResult,
+                context
+              );
+              return;
+            }
+            const error = Cause.squash(exit.cause);
+            options.onError?.(error, variables, onMutateResult, context);
+            store.mutationSettled(options.meta);
+            options.onSettled?.(
+              undefined,
+              error,
+              variables,
+              onMutateResult,
+              context
+            );
+          })
+        )
+      );
+  });
 
 interface MutationState<Result, Variables> {
   data: Result | undefined;
@@ -276,12 +299,22 @@ export interface MutationResult<Result, Variables>
   isIdle: boolean;
   isPending: boolean;
   isSuccess: boolean;
+  /** Sends the write and forgets it: its state shows how it went. */
   mutate: (variables: Variables) => void;
+  /**
+   * `run` for Promise code, rejecting with what the call failed with.
+   * @deprecated Use `run`; this goes once the last caller has moved.
+   */
   mutateAsync: (variables: Variables) => Promise<Result>;
   reset: () => void;
+  /** The write as an Effect, for handlers that act on its answer. */
+  run: (variables: Variables) => Effect.Effect<Result, unknown>;
 }
 
-/** A write, for event handlers: `mutateAsync` runs it and answers its result. */
+/**
+ * A write, for event handlers: `run` is it as an Effect, failing with what
+ * the call failed with; `mutate` fires it.
+ */
 export function useMutation<Result, Variables, OnMutate = unknown>(
   options: MutationOptions<Result, Variables, OnMutate>
 ): MutationResult<Result, Variables> {
@@ -296,30 +329,52 @@ export function useMutation<Result, Variables, OnMutate = unknown>(
   // Only the latest call's outcome shows.
   const latest = useRef(0);
 
-  const mutateAsync = useCallback(
-    async (variables: Variables) => {
-      const call = ++latest.current;
-      setState({ data: undefined, error: null, status: "pending", variables });
-      try {
-        const data = await runMutation(store, optionsRef.current, variables);
-        if (call === latest.current) {
-          setState({ data, error: null, status: "success", variables });
-        }
-        return data;
-      } catch (error) {
-        if (call === latest.current) {
-          setState({ data: undefined, error, status: "error", variables });
-        }
-        throw error;
-      }
-    },
+  const run = useCallback(
+    (variables: Variables) =>
+      Effect.suspend(() => {
+        const call = ++latest.current;
+        setState({
+          data: undefined,
+          error: null,
+          status: "pending",
+          variables,
+        });
+        return mutation(store, optionsRef.current, variables).pipe(
+          Effect.onExit((exit) =>
+            Effect.sync(() => {
+              if (call !== latest.current) {
+                return;
+              }
+              setState(
+                Exit.isSuccess(exit)
+                  ? {
+                      data: exit.value,
+                      error: null,
+                      status: "success",
+                      variables,
+                    }
+                  : {
+                      data: undefined,
+                      error: Cause.squash(exit.cause),
+                      status: "error",
+                      variables,
+                    }
+              );
+            })
+          )
+        );
+      }),
     [store]
   );
   const mutate = useCallback(
     (variables: Variables) => {
-      mutateAsync(variables).catch(() => undefined);
+      Effect.runFork(run(variables));
     },
-    [mutateAsync]
+    [run]
+  );
+  const mutateAsync = useCallback(
+    (variables: Variables) => runRejecting(run(variables)),
+    [run]
   );
   const reset = useCallback(() => {
     latest.current += 1;
@@ -335,5 +390,6 @@ export function useMutation<Result, Variables, OnMutate = unknown>(
     mutate,
     mutateAsync,
     reset,
+    run,
   };
 }

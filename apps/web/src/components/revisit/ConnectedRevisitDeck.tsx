@@ -1,14 +1,15 @@
+import type { Effect } from "effect";
 import { useCallback } from "react";
 import { useRevisitDeck } from "../../hooks/useRevisitDeck";
 import type { CardsSearchQueryArgs } from "../../lib/cardsSearchState";
 import { RevisitDeck } from "./RevisitDeck";
 
 export interface ConnectedRevisitDeckProps {
-  onArchive: (cardId: string) => Promise<boolean>;
+  onArchive: (cardId: string) => Effect.Effect<boolean>;
   onExit: () => void;
   onOpenCard: (cardId: string) => void;
   onStartOver: () => void;
-  onUnarchive: (cardId: string) => Promise<boolean>;
+  onUnarchive: (cardId: string) => Effect.Effect<boolean>;
   queryArgs: CardsSearchQueryArgs | null;
 }
 

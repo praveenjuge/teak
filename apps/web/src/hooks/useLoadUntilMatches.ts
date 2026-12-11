@@ -15,7 +15,7 @@ export function useLoadUntilMatches({
   isFetchingNextPage,
 }: {
   count: number;
-  fetchNextPage: () => Promise<unknown>;
+  fetchNextPage: () => void;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
 }) {
@@ -24,7 +24,7 @@ export function useLoadUntilMatches({
   const requestMore = useCallback(() => {
     countAtLoadMoreRef.current = count;
     if (canLoadMore) {
-      fetchNextPage().catch(() => undefined);
+      fetchNextPage();
     }
   }, [canLoadMore, count, fetchNextPage]);
 

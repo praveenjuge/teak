@@ -32,7 +32,24 @@ mock.module("@/components/ui/toast", () => ({
 }));
 
 const { ImportPanel, importPanelState } = await import("../ImportPanel");
-const { putParts } = await import("../importUpload");
+const { sendImportParts } = await import("../importUpload");
+const { runUpload } = await import("@/lib/upload/pipeline");
+const { Effect } = await import("effect");
+
+/** The upload as the panel runs it, for Promise assertions. */
+const putParts = (
+  file: File,
+  plan: Parameters<typeof sendImportParts>[1],
+  onProgress: (percent: number) => void,
+  signal: AbortSignal,
+  recordPart: (part: unknown) => Promise<unknown>
+) =>
+  runUpload(
+    sendImportParts(file, plan, onProgress, (part) =>
+      Effect.tryPromise({ try: () => recordPart(part), catch: (e) => e })
+    ),
+    signal
+  );
 const { dataQueries } = await import("@/lib/queries/data");
 const { isAbortError } = await import("../../../lib/upload/pipeline");
 

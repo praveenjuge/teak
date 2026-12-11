@@ -105,7 +105,7 @@ interface CardModalProps {
   paletteColors?: PaletteColorsControl;
   returnFocus?: (cardId: string) => boolean;
   /** Runs a card action; true once it has happened. */
-  runAction: (action: RunnableCardActionId) => Promise<boolean>;
+  runAction: (action: RunnableCardActionId) => Effect.Effect<boolean>;
   saveChanges: (options?: { silent?: boolean }) => Promise<boolean>;
   savePdf?: SavePdfControl;
   saveState: CardSaveState;

@@ -12,7 +12,7 @@ import {
 /**
  * A media URL that asks for a fresh signed URL once when it fails to load:
  * signed URLs expire while a page, or a long video, stays open. `retry`
- * takes the URL that failed and resolves true while the fresh one loads,
+ * takes the URL that failed and answers true while the fresh one loads,
  * false once there's nothing left to try. A fresh URL replaces `srcSet`,
  * whose other renditions were signed alongside the one that failed.
  *
@@ -33,7 +33,7 @@ export function useMediaUrlRecovery({
       invalidates: "none",
       ordered: false,
     })
-  ).mutateAsync;
+  ).run;
   const [display, setDisplay] = useState({ src: src ?? undefined, srcSet });
   const retried = useRef<boolean>(false);
   const resumeAt = useRef<{ playing: boolean; time: number } | null>(null);
@@ -48,44 +48,51 @@ export function useMediaUrlRecovery({
   );
 
   const retry = useCallback(
-    async (failedUrl: string) => {
-      if (retried.current || !(cardId && canRetryMedia(failedUrl))) {
-        return false;
-      }
-      retried.current = true;
-      try {
+    (failedUrl: string): Effect.Effect<boolean> =>
+      Effect.suspend(() => {
+        if (retried.current || !(cardId && canRetryMedia(failedUrl))) {
+          return Effect.succeed(false);
+        }
+        retried.current = true;
         const rendition = getMediaRenditionFromUrl(failedUrl);
-        const { url } = await refreshMediaUrl({
+        return refreshMediaUrl({
           params: { cardId },
           body: { url: failedUrl, ...(rendition ? { rendition } : {}) },
-        });
-        if (!url) {
-          return false;
-        }
-        setDisplay({ src: appendMediaRetryParam(url), srcSet: undefined });
-        return true;
-      } catch {
-        return false;
-      }
-    },
+        }).pipe(
+          Effect.map(({ url }) => {
+            if (!url) {
+              return false;
+            }
+            setDisplay({ src: appendMediaRetryParam(url), srcSet: undefined });
+            return true;
+          }),
+          Effect.orElseSucceed(() => false)
+        );
+      }),
     [cardId, refreshMediaUrl]
   );
 
   const onError = useCallback(
-    async (element?: HTMLMediaElement | null, playing?: boolean) => {
-      resumeAt.current =
-        element && element.currentTime > 0
-          ? {
-              playing: playing ?? !element.paused,
-              time: element.currentTime,
+    (
+      element?: HTMLMediaElement | null,
+      playing?: boolean
+    ): Effect.Effect<boolean> =>
+      Effect.suspend(() => {
+        resumeAt.current =
+          element && element.currentTime > 0
+            ? {
+                playing: playing ?? !element.paused,
+                time: element.currentTime,
+              }
+            : null;
+        return Effect.tap(retry(display.src ?? ""), (retrying) =>
+          Effect.sync(() => {
+            if (!retrying) {
+              resumeAt.current = null;
             }
-          : null;
-      const retrying = await retry(display.src ?? "");
-      if (!retrying) {
-        resumeAt.current = null;
-      }
-      return retrying;
-    },
+          })
+        );
+      }),
     [display.src, retry]
   );
 

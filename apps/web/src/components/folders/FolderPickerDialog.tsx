@@ -82,23 +82,27 @@ export function FolderPickerDialog({
     onPick(folder);
   };
 
-  const [create, isCreating] = useSingleFlight(async () => {
+  const [create, isCreating] = useSingleFlight(() => {
     if (!canCreate) {
-      return;
+      return Effect.void;
     }
     setError(null);
-    try {
-      pick(await createFolder({ name: trimmed }));
-    } catch (caught) {
-      setError(errors.message(caught, tList("createFailed")));
-    }
+    return createFolder({ name: trimmed }).pipe(
+      Effect.matchEffect({
+        onFailure: (caught) =>
+          Effect.sync(() =>
+            setError(errors.message(caught, tList("createFailed")))
+          ),
+        onSuccess: (folder) => Effect.sync(() => pick(folder)),
+      })
+    );
   });
 
   const choose = (index: number) => {
     if (index < matches.length) {
       pick(matches[index]);
     } else if (canCreate) {
-      create().catch(() => undefined);
+      create();
     }
   };
 
@@ -222,7 +226,7 @@ export function FolderPickerDialog({
               )}
               disabled={isCreating}
               id={optionId(matches.length)}
-              onClick={() => create().catch(() => undefined)}
+              onClick={() => create()}
               onMouseEnter={() => setActiveIndex(matches.length)}
               role="option"
               tabIndex={-1}

@@ -1,10 +1,12 @@
 import { useTranslations } from "@teak/i18n/react";
+import { Effect } from "effect";
 import { useRef, useState } from "react";
 import { Pause, Play, Sparkles } from "vadivam-react";
 import { useMediaUrlRecovery } from "@/components/media";
 import { Button } from "@/components/ui/button";
 import type { ClientCard } from "@/lib/cardTypes";
 import { formatClockTime } from "@/lib/clockTime";
+import { fire } from "@/lib/scoped";
 import {
   AUDIO_WAVE_BAR_WIDTH_PX,
   AUDIO_WAVE_DETAIL_BARS,
@@ -156,14 +158,17 @@ export function AudioPreview({ card }: AudioPreviewProps) {
               }}
               onError={(event) => {
                 setIsPlaying(false);
-                media
-                  .onError(event.currentTarget, isPlaying)
-                  .then((retrying) => {
-                    if (!retrying) {
-                      setLoadFailed(true);
-                    }
-                  })
-                  .catch(() => setLoadFailed(true));
+                fire(
+                  Effect.tap(
+                    media.onError(event.currentTarget, isPlaying),
+                    (retrying) =>
+                      Effect.sync(() => {
+                        if (!retrying) {
+                          setLoadFailed(true);
+                        }
+                      })
+                  )
+                );
               }}
               onLoadedMetadata={(event) => {
                 syncDuration();

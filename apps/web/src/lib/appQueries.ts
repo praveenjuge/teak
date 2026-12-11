@@ -1,7 +1,7 @@
 import type { PublicApiOperationId } from "@teak/api/contract";
 import type { V1Input, V1QueryParams, V1Result } from "@teak/api/operations";
-import { Schema } from "effect";
-import { callV1 } from "./appApi";
+import { Effect, Schema } from "effect";
+import { appCall } from "./appApi";
 import { APP_QUERY_ROOT, type Invalidates, writeState } from "./appQueryClient";
 import {
   type AppStore,
@@ -64,14 +64,14 @@ export const v1PageInput = <Input extends { query?: object }>(
 export const fetchKey = (
   queryKey: QueryKey,
   pageParam?: unknown
-): Promise<unknown> => {
+): Effect.Effect<unknown, unknown> => {
   const [, name, input] = queryKey as [string, PublicApiOperationId, object];
   // A request takes only `params`, `query` and `body`: `retryKey` stays in
   // the key.
   const v1Input = (
     pageParam === undefined ? input : v1PageInput(input, pageParam as PageParam)
   ) as never;
-  return callV1(name, v1Input);
+  return appCall(name, v1Input);
 };
 
 /**
@@ -85,14 +85,29 @@ export const fetchKey = (
  * read began, dropping anything set since: a server render's answers, an
  * optimistic update. Without it, the read finishes and fills the cache.
  */
-async function readKey(
+const readKey = (
   client: AppStore,
   queryKey: QueryKey,
   pageParam: unknown,
-  load: () => Promise<unknown> = () => fetchKey(queryKey, pageParam)
-) {
-  const before = writeState();
-  const result = await load();
+  load: Effect.Effect<unknown, unknown> = fetchKey(queryKey, pageParam)
+): Effect.Effect<unknown, unknown> =>
+  Effect.suspend(() => {
+    const before = writeState();
+    return load.pipe(
+      Effect.map((result) =>
+        keptAfterWrites(client, queryKey, pageParam, before, result)
+      )
+    );
+  });
+
+/** `result`, unless a write overtook the read that got it (see `readKey`). */
+const keptAfterWrites = (
+  client: AppStore,
+  queryKey: QueryKey,
+  pageParam: unknown,
+  before: ReturnType<typeof writeState>,
+  result: unknown
+) => {
   const after = writeState();
   if (before.running === 0 && before.epoch === after.epoch) {
     return result;
@@ -106,7 +121,7 @@ async function readKey(
     ({ cursor }) => cursor === (pageParam as PageParam).cursor
   );
   return at === -1 ? result : pages[at];
-}
+};
 
 // A skipped read's args in its key, so it never shows another read's answer.
 const SKIPPED = "skipped";
@@ -175,15 +190,20 @@ const v1Read = <Id extends PublicApiOperationId, Result>(
       input === skipToken
         ? skipToken
         : ({ client, queryKey }) =>
-            readKey(client, queryKey, undefined, () =>
-              fetchKey(queryKey).catch((error: unknown) => {
-                const refusal = refusalOf(error);
-                if (refusal && accepts(refusal)) {
-                  return null;
-                }
-                throw error;
-              })
-            ) as Promise<Result>,
+            readKey(
+              client,
+              queryKey,
+              undefined,
+              fetchKey(queryKey).pipe(
+                Effect.catchIf(
+                  (error) => {
+                    const refusal = refusalOf(error);
+                    return refusal !== undefined && accepts(refusal);
+                  },
+                  () => Effect.succeed(null)
+                )
+              )
+            ) as Effect.Effect<Result, unknown>,
   });
 
 /** A `/v1` read, or `skipToken` to not run it. */
@@ -233,7 +253,10 @@ export const v1Pages = <Id extends V1PageOperation>(
       input === skipToken
         ? skipToken
         : ({ client, pageParam, queryKey }) =>
-            readKey(client, queryKey, pageParam) as Promise<V1Result<Id>>,
+            readKey(client, queryKey, pageParam) as Effect.Effect<
+              V1Result<Id>,
+              unknown
+            >,
     initialPageParam: { cursor: null, numItems: limit } as PageParam,
     getNextPageParam: (last: V1Result<Id>): PageParam | undefined => {
       const { pageInfo } = last as V1Page<unknown>;
@@ -252,21 +275,16 @@ export const v1PageItems = <Item>(
  * Sends one `/v1` write, stopped once it has taken `WRITE_TIMEOUT_MS`, as
  * every write in call order is.
  */
-export const sendV1Write = async <Id extends PublicApiOperationId>(
+export const sendV1Write = <Id extends PublicApiOperationId>(
   operationId: Id,
   input: V1Input<Id>
-): Promise<V1Result<Id>> => {
-  try {
-    return await callV1(operationId, input, {
-      signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
-    });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "TimeoutError") {
-      throw new V1WriteTimedOut({ operationId });
-    }
-    throw error;
-  }
-};
+): Effect.Effect<V1Result<Id>, unknown> =>
+  appCall(operationId, input).pipe(
+    Effect.timeoutOrElse({
+      duration: WRITE_TIMEOUT_MS,
+      orElse: () => Effect.fail(new V1WriteTimedOut({ operationId })),
+    })
+  );
 
 /**
  * A write that picks its `/v1` call from what it's given, such as a card
@@ -276,7 +294,7 @@ export const sendV1Write = async <Id extends PublicApiOperationId>(
  */
 export const v1Write = <Variables, Result>(
   name: string,
-  send: (variables: Variables) => Promise<Result>,
+  send: (variables: Variables) => Effect.Effect<Result, unknown>,
   {
     invalidates = "all",
     optimistic,
@@ -320,7 +338,7 @@ export const v1Mutation = <Id extends PublicApiOperationId>(
   mutationOptions<V1Result<Id>, V1Input<Id>, (() => void) | undefined>({
     mutationKey: [APP_QUERY_ROOT, operationId],
     mutationFn: (input) =>
-      ordered ? sendV1Write(operationId, input) : callV1(operationId, input),
+      ordered ? sendV1Write(operationId, input) : appCall(operationId, input),
     ...(ordered ? { scope: WRITES_SCOPE } : {}),
     meta: { invalidates },
     onMutate: optimistic

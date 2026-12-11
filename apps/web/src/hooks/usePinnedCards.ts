@@ -1,11 +1,13 @@
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
 import { captureClientException } from "@teak/shared/clientTelemetry";
+import { Effect } from "effect";
 import { useCallback } from "react";
 import { toast } from "@/components/ui/toast";
 import { skipToken, useQuery } from "@/lib/appStore";
 import type { ClientCard } from "@/lib/cardTypes";
 import { cardQueries } from "@/lib/queries/cards";
+import { fire } from "@/lib/scoped";
 import type { LibraryView } from "../lib/libraryViews";
 import { showsPinnedStrip } from "../lib/pinnedCards";
 import { useReorderPinnedCards } from "./useCardMutations";
@@ -44,18 +46,25 @@ export function usePinnedStrip({
   const pinned = usePinnedCards();
   const reorderPinnedCards = useReorderPinnedCards();
   const reorderPins = useCallback(
-    async (cardIds: string[]) => {
-      try {
-        await reorderPinnedCards({ cardIds });
-        captureEvent("card_pins_reordered", {
-          count: cardIds.length,
-          source: "strip",
-        });
-      } catch (error) {
-        captureClientException(error, { operation: "card.reorder_pins" });
-        toast.error(t("failed.reorder"));
-      }
-    },
+    (cardIds: string[]) =>
+      fire(
+        reorderPinnedCards({ cardIds }).pipe(
+          Effect.match({
+            onFailure: (error) => {
+              captureClientException(error, {
+                operation: "card.reorder_pins",
+              });
+              toast.error(t("failed.reorder"));
+            },
+            onSuccess: () => {
+              captureEvent("card_pins_reordered", {
+                count: cardIds.length,
+                source: "strip",
+              });
+            },
+          })
+        )
+      ),
     [reorderPinnedCards, t]
   );
   return {

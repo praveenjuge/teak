@@ -12,7 +12,11 @@ mock.module("@/components/ui/toast", () => ({
   },
 }));
 
-const { copyCardContentToClipboard } = await import("../useCardClipboard");
+const { Effect } = await import("effect");
+const cardClipboard = await import("../useCardClipboard");
+const copyCardContentToClipboard = (
+  ...args: Parameters<typeof cardClipboard.copyCardContentToClipboard>
+) => Effect.runPromise(cardClipboard.copyCardContentToClipboard(...args));
 
 const originalNavigator = globalThis.navigator;
 const originalFetch = globalThis.fetch;
@@ -156,7 +160,10 @@ describe("copyCardContentToClipboard", () => {
       return Promise.resolve(new Response(png));
     }) as unknown as typeof fetch;
 
-    const copying = copyCardContentToClipboard(url, true);
+    const copying = copyCardContentToClipboard(
+      Effect.promise(() => url),
+      true
+    );
     // Synchronously, within the gesture: the write has begun, the fetch not.
     expect(order).toEqual(["write"]);
     releaseUrl("https://files.test/a.png");

@@ -19,6 +19,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import type { ClientCard } from "@/lib/cardTypes";
 import {
+  fire,
   listen,
   observeIntersection,
   observeResize,
@@ -131,7 +132,7 @@ export interface MasonryGridProps {
   /** Deletes cards in Trash forever, once the person has confirmed. */
   onDeleteForever?: (
     cardIds: string[]
-  ) => Promise<{ failedIds: readonly string[] }>;
+  ) => Effect.Effect<{ failedIds: readonly string[] }>;
   onLoadMore?: () => void;
   ref?: Ref<MasonryGridHandle>;
   /** Changes when the search does, which shows the first cards again. */
@@ -590,7 +591,7 @@ export const MasonryGrid = memo(function MasonryGrid({
   }, [selectedCards]);
 
   const runBulk = useCallback(
-    async (
+    (
       action: BulkCardAction,
       options: { folder?: BulkFolderTarget; tags?: string[] } = {}
     ) => {
@@ -599,30 +600,31 @@ export const MasonryGrid = memo(function MasonryGrid({
         return;
       }
       setIsBulkBusy(true);
-      try {
-        const priorFolderIds = options.folder
-          ? new Map(
-              selectedCards.map((card) => [
-                card.id as string,
-                (card.folderIds ?? []) as string[],
-              ])
-            )
-          : undefined;
-        const { failedIds } = await onBulkAction(action, cardIds, {
-          ...options,
-          priorFolderIds,
-        });
-        if (failedIds.length === 0) {
-          exitSelectionMode();
-          if (addToFolder) {
-            onAddToFolderDone?.(true);
-          }
-        } else {
-          enterSelectionMode(...failedIds);
-        }
-      } finally {
-        setIsBulkBusy(false);
-      }
+      const priorFolderIds = options.folder
+        ? new Map(
+            selectedCards.map((card) => [
+              card.id as string,
+              (card.folderIds ?? []) as string[],
+            ])
+          )
+        : undefined;
+      fire(
+        onBulkAction(action, cardIds, { ...options, priorFolderIds }).pipe(
+          Effect.tap(({ failedIds }) =>
+            Effect.sync(() => {
+              if (failedIds.length === 0) {
+                exitSelectionMode();
+                if (addToFolder) {
+                  onAddToFolderDone?.(true);
+                }
+              } else {
+                enterSelectionMode(...failedIds);
+              }
+            })
+          ),
+          Effect.ensuring(Effect.sync(() => setIsBulkBusy(false)))
+        )
+      );
     },
     [
       addToFolder,
@@ -639,7 +641,7 @@ export const MasonryGrid = memo(function MasonryGrid({
   const pickFolder = useCallback(
     (picked: FolderSummary) => {
       if (folderPickerMode === "move") {
-        void runBulk("moveToFolder", {
+        runBulk("moveToFolder", {
           folder: {
             folderId: picked.id,
             folderName: picked.name,
@@ -650,7 +652,7 @@ export const MasonryGrid = memo(function MasonryGrid({
         });
         return;
       }
-      void runBulk("addToFolder", {
+      runBulk("addToFolder", {
         folder: { folderId: picked.id, folderName: picked.name },
       });
     },
@@ -674,7 +676,7 @@ export const MasonryGrid = memo(function MasonryGrid({
         return;
       }
       if (action === "addToFolder" && addToFolder) {
-        void runBulk("addToFolder", {
+        runBulk("addToFolder", {
           folder: { folderId: addToFolder.id, folderName: addToFolder.name },
         });
         return;
@@ -685,7 +687,7 @@ export const MasonryGrid = memo(function MasonryGrid({
       }
       if (action === "removeFromFolder") {
         if (folder) {
-          void runBulk("removeFromFolder", {
+          runBulk("removeFromFolder", {
             folder: { folderId: folder.id, folderName: folder.name },
           });
         }
@@ -697,17 +699,19 @@ export const MasonryGrid = memo(function MasonryGrid({
           toast(t("noLinks"), { id: COPY_LINKS_TOAST_ID });
           return;
         }
-        void copyText(
-          links.join("\n"),
-          {
-            copied: t("copiedLinks", { count: links.length }),
-            failed: t("copyLinksFailed"),
-          },
-          COPY_LINKS_TOAST_ID
+        fire(
+          copyText(
+            links.join("\n"),
+            {
+              copied: t("copiedLinks", { count: links.length }),
+              failed: t("copyLinksFailed"),
+            },
+            COPY_LINKS_TOAST_ID
+          )
         );
         return;
       }
-      void runBulk(action);
+      runBulk(action);
     },
     [
       addToFolder,
@@ -721,8 +725,8 @@ export const MasonryGrid = memo(function MasonryGrid({
   );
 
   const confirmPermanentDelete = useCallback(() => {
-    if (pendingPermanentDeleteId) {
-      void onDeleteForever?.([pendingPermanentDeleteId]);
+    if (pendingPermanentDeleteId && onDeleteForever) {
+      fire(onDeleteForever([pendingPermanentDeleteId]));
     }
     setPendingPermanentDeleteId(null);
   }, [onDeleteForever, pendingPermanentDeleteId]);
@@ -734,10 +738,12 @@ export const MasonryGrid = memo(function MasonryGrid({
     }
     // The item only shows on cards in this folder, which is all Undo needs.
     return (cardId: string) => {
-      void onBulkAction("removeFromFolder", [cardId], {
-        folder: { folderId: folder.id, folderName: folder.name },
-        priorFolderIds: new Map([[cardId, [folder.id]]]),
-      });
+      fire(
+        onBulkAction("removeFromFolder", [cardId], {
+          folder: { folderId: folder.id, folderName: folder.name },
+          priorFolderIds: new Map([[cardId, [folder.id]]]),
+        })
+      );
     };
   }, [folder, onBulkAction]);
 
@@ -939,7 +945,7 @@ export const MasonryGrid = memo(function MasonryGrid({
         }}
         onSubmit={(tags) => {
           const action = tagsDialogMode === "remove" ? "removeTags" : "addTags";
-          void runBulk(action, { tags });
+          runBulk(action, { tags });
         }}
         open={tagsDialogMode !== null}
         selectedCount={selectedCardIds.size}

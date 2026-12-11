@@ -53,42 +53,36 @@ const restoreFolder = v1Mutation("restoreFolder");
 const undoFolderRuleRun = v1Mutation("undoFolderRuleRun");
 
 export const useCreateFolder = () => {
-  const { mutateAsync } = useMutation(createFolder);
+  const { run } = useMutation(createFolder);
   return useCallback(
-    (body: V1Input<"createFolder">["body"]) => mutateAsync({ body }),
-    [mutateAsync]
+    (body: V1Input<"createFolder">["body"]) => run({ body }),
+    [run]
   );
 };
 
 export const useUpdateFolder = () => {
-  const { mutateAsync } = useMutation(updateFolder);
+  const { run } = useMutation(updateFolder);
   return useCallback(
     ({ folderId, ...body }: FolderPatch & { folderId: string }) =>
-      mutateAsync({ params: { folderId }, body }),
-    [mutateAsync]
+      run({ params: { folderId }, body }),
+    [run]
   );
 };
 
 export const useDeleteFolder = () => {
-  const { mutateAsync } = useMutation(deleteFolder);
-  return useCallback(
-    (params: { folderId: string }) => mutateAsync({ params }),
-    [mutateAsync]
-  );
+  const { run } = useMutation(deleteFolder);
+  return useCallback((params: { folderId: string }) => run({ params }), [run]);
 };
 
 export const useRestoreFolder = () => {
-  const { mutateAsync } = useMutation(restoreFolder);
-  return useCallback(
-    (params: { folderId: string }) => mutateAsync({ params }),
-    [mutateAsync]
-  );
+  const { run } = useMutation(restoreFolder);
+  return useCallback((params: { folderId: string }) => run({ params }), [run]);
 };
 
 export const useUndoFolderRuleRun = () => {
-  const { mutateAsync } = useMutation(undoFolderRuleRun);
+  const { run } = useMutation(undoFolderRuleRun);
   return useCallback(
-    (params: { folderId: string; runId: string }) => mutateAsync({ params }),
-    [mutateAsync]
+    (params: { folderId: string; runId: string }) => run({ params }),
+    [run]
   );
 };

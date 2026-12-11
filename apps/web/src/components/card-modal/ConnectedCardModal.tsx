@@ -110,7 +110,7 @@ export function ConnectedCardModal({
   const actions = useCardActions();
   const runAction = useCallback(
     (action: RunnableCardActionId) =>
-      card ? actions.run(action, card, "dialog") : Promise.resolve(false),
+      card ? actions.run(action, card, "dialog") : Effect.succeed(false),
     [actions, card]
   );
 

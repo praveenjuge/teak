@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
-import { Effect } from "effect";
+import { Effect, Fiber } from "effect";
+import { TestClock } from "effect/testing";
 
 import.meta.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
 const { callV1, runV1, setAppApiTokenSource, v1 } = await import(
@@ -75,23 +76,24 @@ describe("typed /v1 failures", () => {
   });
 
   test("a write that times out is a V1WriteTimedOut", async () => {
-    const realTimeout = AbortSignal.timeout;
-    AbortSignal.timeout = () =>
-      AbortSignal.abort(new DOMException("late", "TimeoutError"));
-    try {
-      answering(() => new Promise<Response>(() => undefined));
-      const error = await sendV1Write(
-        "trashCard" as never,
-        {
-          params: { cardId: "c1" },
-        } as never
-      ).catch((e: unknown) => e);
-      expect(error).toMatchObject({
-        _tag: "V1WriteTimedOut",
-        message: "trashCard took too long to answer",
-      });
-    } finally {
-      AbortSignal.timeout = realTimeout;
-    }
+    answering(() => new Promise<Response>(() => undefined));
+    const error = await Effect.runPromise(
+      Effect.gen(function* () {
+        const write = yield* Effect.forkChild(
+          Effect.flip(
+            sendV1Write(
+              "deleteCard" as never,
+              { params: { cardId: "c1" } } as never
+            )
+          )
+        );
+        yield* TestClock.adjust("1 hour");
+        return yield* Fiber.join(write);
+      }).pipe(Effect.provide(TestClock.layer()))
+    );
+    expect(error).toMatchObject({
+      _tag: "V1WriteTimedOut",
+      message: "deleteCard took too long to answer",
+    });
   });
 });
