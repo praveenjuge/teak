@@ -1,5 +1,5 @@
 import { API_KEY_NAME_MAX_LENGTH } from "@teak/shared/apiKeyName";
-import { z } from "zod";
+import { Schema } from "effect";
 import {
   API_KEY_ACCESS,
   API_KEY_LIST_LIMIT,
@@ -84,7 +84,7 @@ const revoke = async (ctx: AccountContext, ownerId: string, keyId: string) => {
 
 export const API_KEY_WRITES: AccountWrites = {
   "apiKeys:createUserApiKey": accountWrite(
-    z.strictObject({ name: z.string().optional() }),
+    Schema.Struct({ name: Schema.optional(Schema.String) }),
     async (ctx, args) => {
       const { teakUserId } = requireOwner(ctx);
       return await mintKey(
@@ -107,7 +107,7 @@ export const API_KEY_WRITES: AccountWrites = {
     }
   ),
   "apiKeys:revokeUserApiKey": accountWrite(
-    z.strictObject({ keyId: z.string() }),
+    Schema.Struct({ keyId: Schema.String }),
     async (ctx, { keyId }) => {
       const { teakUserId } = requireOwner(ctx);
       await revoke(ctx, teakUserId, keyId);
@@ -116,7 +116,7 @@ export const API_KEY_WRITES: AccountWrites = {
   ),
   // Revokes every page now, and answers as if for the first page of 100.
   "apiKeys:revokeAllUserApiKeys": accountWrite(
-    z.strictObject({}),
+    Schema.Struct({}),
     async (ctx) => {
       const { teakUserId } = requireOwner(ctx);
       let first: { hasMore: boolean; revokedCount: number } | null = null;
@@ -134,7 +134,7 @@ export const API_KEY_WRITES: AccountWrites = {
     }
   ),
   "apiKeys:rotateUserApiKey": accountWrite(
-    z.strictObject({ keyId: z.string() }),
+    Schema.Struct({ keyId: Schema.String }),
     async (ctx, { keyId }) => {
       const { teakUserId } = requireOwner(ctx);
       const existing = (await liveKeys(ctx.global, teakUserId)).find(

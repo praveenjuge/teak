@@ -11,7 +11,7 @@ import {
   importFileMatches,
   importMaxBytes,
 } from "@teak/shared/importSources";
-import { z } from "zod";
+import { Schema } from "effect";
 import {
   type AccountContext,
   type AccountWrites,
@@ -25,7 +25,7 @@ import {
   signedMultipartPartUrl,
 } from "../../../backend/background/core";
 import { bucketedSignatureExpiry } from "../../../backend/cards/fileUrls";
-import { documentId } from "../../../backend/reads/appApi";
+import { DocumentId } from "../../../backend/reads/appApi";
 import type { SessionDoc } from "../../../backend/uploads/multipart";
 import { type AppWrites, appWrite } from "../../../backend/writes/appWrite";
 import { refuse } from "../../../backend/writes/context";
@@ -353,24 +353,24 @@ const getImportReportUrl = async (
   return await signReportUrl(ctx, job.reportKey);
 };
 
-const jobArgs = z.strictObject({ jobId: documentId() });
+const jobArgs = Schema.Struct({ jobId: DocumentId });
 
 /** The import actions, which await R2 through the Core Worker. */
 export const IMPORT_ACCOUNT_WRITES: AccountWrites = {
   "importUpload:createImportUpload": accountWrite(
-    z.strictObject({
-      mode: z.enum(FILES_IMPORT_MODES),
-      fileName: z.string(),
-      fileSize: z.number(),
-      fileLastModified: z.number(),
+    Schema.Struct({
+      mode: Schema.Literals(FILES_IMPORT_MODES),
+      fileName: Schema.String,
+      fileSize: Schema.Finite,
+      fileLastModified: Schema.Finite,
     }),
     createImportUpload
   ),
   "importUpload:resumeImportUpload": accountWrite(
-    z.strictObject({
-      fileName: z.string(),
-      fileSize: z.number(),
-      fileLastModified: z.number(),
+    Schema.Struct({
+      fileName: Schema.String,
+      fileSize: Schema.Finite,
+      fileLastModified: Schema.Finite,
     }),
     resumeImportUpload
   ),
@@ -385,11 +385,11 @@ export const IMPORT_ACCOUNT_WRITES: AccountWrites = {
 /** `dataImport:recordImportPart`, a write in the vault. */
 export const IMPORT_APP_WRITES: AppWrites = {
   "dataImport:recordImportPart": appWrite(
-    z.strictObject({
-      jobId: documentId(),
-      partNumber: z.number(),
-      etag: z.string(),
-      size: z.number(),
+    Schema.Struct({
+      jobId: DocumentId,
+      partNumber: Schema.Finite,
+      etag: Schema.String,
+      size: Schema.Finite,
     }),
     recordImportPart
   ),

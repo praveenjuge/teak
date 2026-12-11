@@ -3,7 +3,7 @@ import { ACCOUNT_WRITES } from "../../account/appWrites";
 import type { V1Write, V1WriteCall } from "../../cards/v1/writes";
 import {
   type AppBacked,
-  parseInput,
+  decodeInput,
   publicShape,
 } from "../../reads/v1/appBacked";
 import { type V1Answer, v1Json } from "../../reads/v1/envelope";
@@ -26,7 +26,7 @@ export const appBackedWrite =
   async (call) => {
     const account = ACCOUNT_WRITES[fn];
     if (account) {
-      const args = parseInput(account.args, input(call));
+      const args = decodeInput(account.args, input(call));
       const ctx = accountContext(call.stores, {
         ...call.prepare,
         requestUrl: call.url,
@@ -38,7 +38,7 @@ export const appBackedWrite =
     if (!write) {
       throw new Error(`the backend has no write ${fn}`);
     }
-    const args = parseInput(write.args, input(call));
+    const args = decodeInput(write.args, input(call));
     const result = await runWrite(call.stores, call.prepare, (ctx) =>
       write.run(ctx, args)
     );

@@ -34,8 +34,7 @@
     "jose": "catalog:",
     "linkedom": "^0.18.15",
     "postal-mime": "4.2.1",
-    "turndown": "^7.2.5",
-    "zod": "catalog:"
+    "turndown": "^7.2.5"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "catalog:",

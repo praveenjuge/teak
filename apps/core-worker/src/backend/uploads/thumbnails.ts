@@ -15,7 +15,7 @@ import {
   toThumbnailMimeType,
 } from "@teak/shared/thumbnails";
 import type { Value } from "@teak/shared/wireValue";
-import { z } from "zod";
+import { Schema } from "effect";
 import type { FilesFinalizeImageResult } from "../../protocol";
 import { type AccountWrites, accountWrite } from "../account/context";
 import { isTeakApp } from "../auth/v1Caller";
@@ -32,7 +32,7 @@ import {
   type V1Write,
   type V1WriteCall,
 } from "../cards/v1/writes";
-import { documentId, ReadError } from "../reads/appApi";
+import { DocumentId, ReadError } from "../reads/appApi";
 import { type V1Answer, V1Error } from "../reads/v1/envelope";
 import { cards } from "../vault/schema";
 import { type AppWrites, appWrite } from "../writes/appWrite";
@@ -382,19 +382,19 @@ export const THUMBNAIL_TASKS: VaultTasks = {
   [DELETE_REPLACED_THUMBNAIL_TASK]: deleteReplacedThumbnail,
 };
 
-const uploadArgs = z.strictObject({
-  cardId: documentId(),
-  fileSize: z.number(),
-  mimeType: z.string(),
+const uploadArgs = Schema.Struct({
+  cardId: DocumentId,
+  fileSize: Schema.Finite,
+  mimeType: Schema.String,
 });
 
 export const THUMBNAIL_APP_WRITES: AppWrites = {
   "card/thumbnailOverride:resetLinkThumbnail": appWrite(
-    z.strictObject({ cardId: documentId() }),
+    Schema.Struct({ cardId: DocumentId }),
     (ctx, { cardId }) => resetThumbnail(ctx, cardId)
   ),
   "card/thumbnailOverride:undoThumbnailChange": appWrite(
-    z.strictObject({ cardId: documentId(), changeId: z.string() }),
+    Schema.Struct({ cardId: DocumentId, changeId: Schema.String }),
     undoThumbnailChange
   ),
 };
@@ -405,7 +405,7 @@ export const THUMBNAIL_ACCOUNT_WRITES: AccountWrites = {
     (ctx, args) => createThumbnailUploadUrl(ownerBackground(ctx), args)
   ),
   "card/thumbnailOverride:setLinkThumbnail": accountWrite(
-    z.strictObject({ cardId: documentId(), fileKey: z.string() }),
+    Schema.Struct({ cardId: DocumentId, fileKey: Schema.String }),
     (ctx, args) => setThumbnail(ownerBackground(ctx), args)
   ),
 };

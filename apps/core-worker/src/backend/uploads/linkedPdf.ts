@@ -8,14 +8,14 @@ import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import { isArxivPdfUrl, parseArxivId } from "@teak/shared/utils/arxiv";
 import type { Value } from "@teak/shared/wireValue";
 import { eq } from "drizzle-orm";
-import { z } from "zod";
+import { Schema } from "effect";
 import type { FilesLinkedPdfResult } from "../../protocol";
 import { type AccountWrites, accountWrite } from "../account/context";
 import { isTeakApp } from "../auth/v1Caller";
 import type { BackgroundContext } from "../background/context";
 import { callCoreOp, isCoreConfigured } from "../background/core";
 import { loadCard, type V1Write } from "../cards/v1/writes";
-import { documentId, ReadError } from "../reads/appApi";
+import { DocumentId, isDocumentId, ReadError } from "../reads/appApi";
 import { V1Error } from "../reads/v1/envelope";
 import { cards, linkedPdfs } from "../vault/schema";
 import {
@@ -104,7 +104,7 @@ const rowForCard = (ctx: WriteContext, cardId: string) => {
 
 /** `claimLinkedPdf`: the paper's card, or a claim to save it. */
 const claimLinkedPdf = (ctx: WriteContext, cardId: string): LinkedPdfClaim => {
-  const card = documentId().safeParse(cardId).success
+  const card = isDocumentId(cardId)
     ? ctx.docs.get<CardDoc>(cards, cardId)
     : null;
   if (!card) {
@@ -302,7 +302,7 @@ export const saveLinkedPdf = async (
 
 export const LINKED_PDF_WRITES: AccountWrites = {
   "card/saveLinkedPdf:saveLinkedPdf": accountWrite(
-    z.strictObject({ cardId: documentId() }),
+    Schema.Struct({ cardId: DocumentId }),
     (ctx, { cardId }) => saveLinkedPdf(ownerBackground(ctx), cardId, "web")
   ),
 };

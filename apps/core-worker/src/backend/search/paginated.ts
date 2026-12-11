@@ -21,7 +21,7 @@ import {
   normalizeCardListSort,
 } from "@teak/shared/search/sort";
 import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
-import { z } from "zod";
+import { Schema } from "effect";
 import {
   type AttachCardUrls,
   type CardDoc,
@@ -30,7 +30,7 @@ import {
 } from "../cards/finish";
 import { keepVisible } from "../cards/list";
 import {
-  documentId,
+  DocumentId,
   InvalidCursorError,
   paginationOpts,
 } from "../reads/appApi";
@@ -82,34 +82,38 @@ import { loadSimilarCards } from "./similar";
 // page through an index range. There is no per-page row budget, so a
 // filtered page is never cut short by one.
 
-export const createdAtRange = z.strictObject({
-  start: z.number(),
-  end: z.number(),
+export const createdAtRange = Schema.Struct({
+  start: Schema.Finite,
+  end: Schema.Finite,
 });
 
-export const searchCardsPaginatedArgs = z.strictObject({
+export const searchCardsPaginatedArgs = Schema.Struct({
   paginationOpts,
-  searchQuery: z.string().optional(),
-  types: z.array(z.enum(cardTypes)).optional(),
-  favoritesOnly: z.boolean().optional(),
-  showTrashOnly: z.boolean().optional(),
-  showArchivedOnly: z.boolean().optional(),
-  styleFilters: z.array(z.string()).optional(),
-  hueFilters: z.array(z.string()).optional(),
-  hexFilters: z.array(z.string()).optional(),
-  createdAtRange: createdAtRange.optional(),
-  sort: z.enum(CARD_LIST_SORTS).optional(),
-  shuffleSeed: z.number().optional(),
-  folderId: documentId().optional(),
-  folderQuery: z.string().optional(),
-  tag: z.string().optional(),
-  mode: z.enum(SEARCH_MODES).optional(),
-  useRelevanceScores: z.boolean().optional(),
-  excludePinned: z.boolean().optional(),
-  retryKey: z.string().optional(),
+  searchQuery: Schema.optional(Schema.String),
+  types: Schema.mutable(Schema.Array(Schema.Literals(cardTypes))).pipe(
+    Schema.optional
+  ),
+  favoritesOnly: Schema.optional(Schema.Boolean),
+  showTrashOnly: Schema.optional(Schema.Boolean),
+  showArchivedOnly: Schema.optional(Schema.Boolean),
+  styleFilters: Schema.mutable(Schema.Array(Schema.String)).pipe(
+    Schema.optional
+  ),
+  hueFilters: Schema.mutable(Schema.Array(Schema.String)).pipe(Schema.optional),
+  hexFilters: Schema.mutable(Schema.Array(Schema.String)).pipe(Schema.optional),
+  createdAtRange: createdAtRange.pipe(Schema.optional),
+  sort: Schema.Literals(CARD_LIST_SORTS).pipe(Schema.optional),
+  shuffleSeed: Schema.optional(Schema.Finite),
+  folderId: Schema.optional(DocumentId),
+  folderQuery: Schema.optional(Schema.String),
+  tag: Schema.optional(Schema.String),
+  mode: Schema.Literals(SEARCH_MODES).pipe(Schema.optional),
+  useRelevanceScores: Schema.optional(Schema.Boolean),
+  excludePinned: Schema.optional(Schema.Boolean),
+  retryKey: Schema.optional(Schema.String),
 });
 
-export type SearchCardsPaginatedArgs = z.infer<typeof searchCardsPaginatedArgs>;
+export type SearchCardsPaginatedArgs = typeof searchCardsPaginatedArgs.Type;
 
 const FOLDER_FILTER_SCAN_BATCH = 200;
 const SHUFFLE_ROW_LIMIT = 2000;

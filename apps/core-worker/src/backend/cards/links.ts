@@ -5,7 +5,7 @@ import {
 } from "@teak/shared/cardLinks";
 import type { Doc } from "@teak/shared/model";
 import { asc, eq } from "drizzle-orm";
-import { documentId } from "../reads/appApi";
+import { isDocumentId } from "../reads/appApi";
 import { cardLinks, cards } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
 
@@ -18,7 +18,7 @@ type CardDoc = Doc<"cards">;
 type LinkDoc = Doc<"cardLinks">;
 
 const DELETE_PAGE_SIZE = 500;
-const isCardId = (value: string) => documentId().safeParse(value).success;
+const isCardId = (value: string) => isDocumentId(value);
 
 const outgoing = (ctx: WriteContext, cardId: string, limit: number) =>
   ctx.docs.decode<LinkDoc>(

@@ -4,7 +4,7 @@ import {
   WORKOS_SESSION_ID,
 } from "@teak/shared/workosIds";
 import { and, eq, isNull } from "drizzle-orm";
-import { z } from "zod";
+import { Schema } from "effect";
 import { users, workosConsents } from "../global/schema";
 import { paginationOpts } from "../reads/appApi";
 import {
@@ -427,7 +427,7 @@ export const disconnectApplication = async (
 
 export const WORKOS_WRITES: AccountWrites = {
   "securitySessions:listAuthkitSessions": accountWrite(
-    z.strictObject({ paginationOpts }),
+    Schema.Struct({ paginationOpts }),
     async (ctx, { paginationOpts: { cursor, numItems } }) => {
       if (cursor && !WORKOS_SESSION_CURSOR.test(cursor)) {
         throw failure("Invalid device page. Please refresh.");
@@ -449,7 +449,7 @@ export const WORKOS_WRITES: AccountWrites = {
     }
   ),
   "securitySessions:revokeAuthkitSession": accountWrite(
-    z.strictObject({ sessionId: z.string() }),
+    Schema.Struct({ sessionId: Schema.String }),
     async (ctx, { sessionId }) => {
       deviceUser(ctx);
       await revokeOne(ctx, sessionId);
@@ -457,11 +457,11 @@ export const WORKOS_WRITES: AccountWrites = {
     }
   ),
   "securitySessions:revokeOtherAuthkitSessions": accountWrite(
-    z.strictObject({}),
+    Schema.Struct({}),
     revokeOthers
   ),
   "workosConsents:disconnectConnection": accountWrite(
-    z.strictObject({ consentId: z.string() }),
+    Schema.Struct({ consentId: Schema.String }),
     async (ctx, { consentId }) => {
       if (
         !(ctx.session && ctx.teakUserId && CONNECT_CONSENT_ID.test(consentId))

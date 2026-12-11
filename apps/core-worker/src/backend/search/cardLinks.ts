@@ -2,9 +2,9 @@ import { MAX_CARD_LINKS, parseCardLinkIds } from "@teak/shared/cardLinks";
 import { cardDisplayTitle, cardPreviewText } from "@teak/shared/cardTitle";
 import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/tags";
 import { desc, eq } from "drizzle-orm";
-import { z } from "zod";
+import { Schema } from "effect";
 import type { CardDoc } from "../cards/finish";
-import { type AppReads, appRead, documentId } from "../reads/appApi";
+import { type AppReads, appRead, DocumentId } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { cardLinks } from "../vault/schema";
 import { loadCard, loadCards } from "./common";
@@ -151,7 +151,7 @@ const loadBacklinks = (
 
 export const CARD_LINK_READS: AppReads = {
   "cards:getCardLinkTargets": appRead(
-    z.strictObject({ cardIds: z.array(z.string()) }),
+    Schema.Struct({ cardIds: Schema.mutable(Schema.Array(Schema.String)) }),
     (ctx, { cardIds }) => {
       const userId = ctx.teakUserId;
       if (!userId) {
@@ -171,9 +171,9 @@ export const CARD_LINK_READS: AppReads = {
   ),
 
   "cards:searchCardLinkSuggestions": appRead(
-    z.strictObject({
-      excludeCardId: z.string().optional(),
-      query: z.string(),
+    Schema.Struct({
+      excludeCardId: Schema.optional(Schema.String),
+      query: Schema.String,
     }),
     (ctx, args) => {
       const userId = ctx.teakUserId;
@@ -203,7 +203,7 @@ export const CARD_LINK_READS: AppReads = {
   ),
 
   "cards:getCardBacklinks": appRead(
-    z.strictObject({ cardId: documentId() }),
+    Schema.Struct({ cardId: DocumentId }),
     (ctx, args) => {
       const userId = ctx.teakUserId;
       const card = userId ? loadCard(ctx, args.cardId) : null;

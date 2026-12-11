@@ -1,14 +1,14 @@
 import type { AppApiFunctionName } from "@teak/shared/appApiContract";
-import type { z } from "zod";
+import type { AppArgs } from "../reads/appApi";
 import type { WriteContext } from "./context";
 
-// An app API mutation the backend runs inside the caller's vault: a strict zod
+// An app API mutation the backend runs inside the caller's vault: a strict
 // schema for its arguments, and the handler, which runs in the vault's write
 // transaction (src/backend/writes/run.ts). Each domain keeps its own map (cards,
 // folders, tags, highlights, settings); src/backend/writes/app.ts joins them.
 
 export interface AppWrite<A = unknown> {
-  args: z.ZodType<A>;
+  args: AppArgs<A>;
   run: (ctx: WriteContext, args: A) => unknown;
   /**
    * What a signed-out call is answered with, where the write doesn't
@@ -18,9 +18,9 @@ export interface AppWrite<A = unknown> {
 }
 
 /** A write with typed arguments. */
-export const appWrite = <S extends z.ZodType>(
+export const appWrite = <S extends AppArgs<unknown>>(
   args: S,
-  run: (ctx: WriteContext, args: z.infer<S>) => unknown,
+  run: (ctx: WriteContext, args: S["Type"]) => unknown,
   options: { signedOut?: unknown } = {}
 ): AppWrite => ({
   args,

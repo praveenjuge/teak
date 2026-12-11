@@ -13,7 +13,7 @@ import type { Doc } from "@teak/shared/model";
 import type { BulkCardOperation } from "@teak/shared/publicApiContract";
 import { isSafeExternalUrl, UnsafeUrlError } from "@teak/shared/utils/safeUrl";
 import { type ApiCardSource, changeSourceFor } from "../../auth/v1Caller";
-import { documentId, ReadError } from "../../reads/appApi";
+import { isDocumentId, ReadError } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { refuse, type WriteContext } from "../../writes/context";
 import { queueBackendEvent, queueCardProcessing } from "../../writes/outbox";
@@ -38,7 +38,7 @@ import {
 
 type CardDoc = Doc<"cards">;
 
-const isCardId = (value: string) => documentId().safeParse(value).success;
+const isCardId = (value: string) => isDocumentId(value);
 
 const bulkItemTags = (payload: Record<string, unknown>) =>
   Array.isArray(payload.tags)

@@ -3,8 +3,8 @@ import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import { clampSearchLimit } from "@teak/shared/search/constants";
 import { isCardHidden } from "@teak/shared/tags";
 import { and, asc, eq, gte, isNotNull } from "drizzle-orm";
-import { z } from "zod";
-import { type AppReads, appRead, documentId } from "../reads/appApi";
+import { Schema } from "effect";
+import { type AppReads, appRead, DocumentId } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { documentFrom, documentsFrom } from "../reads/documents";
 import { cards, folderCards, folders } from "../vault/schema";
@@ -53,10 +53,10 @@ const viewScope = (
 
 export const CARD_READS: AppReads = {
   "cards:getCards": appRead(
-    z.strictObject({
-      type: z.enum(cardTypes).optional(),
-      favoritesOnly: z.boolean().optional(),
-      limit: z.number().optional(),
+    Schema.Struct({
+      type: Schema.Literals(cardTypes).pipe(Schema.optional),
+      favoritesOnly: Schema.optional(Schema.Boolean),
+      limit: Schema.optional(Schema.Finite),
     }),
     async (ctx, args) => {
       if (!ctx.teakUserId) {
@@ -77,17 +77,17 @@ export const CARD_READS: AppReads = {
     }
   ),
 
-  "cards:getCard": appRead(z.strictObject({ id: documentId() }), (ctx, args) =>
+  "cards:getCard": appRead(Schema.Struct({ id: DocumentId }), (ctx, args) =>
     cardDetail(ctx, args.id)
   ),
 
   "cards:getCardByUrlId": appRead(
-    z.strictObject({ id: z.string() }),
+    Schema.Struct({ id: Schema.String }),
     // A URL can hold anything; a string that names no card finds nothing.
     (ctx, args) => cardDetail(ctx, args.id.trim())
   ),
 
-  "cards:getPinnedCards": appRead(z.strictObject({}), async (ctx) => {
+  "cards:getPinnedCards": appRead(Schema.Struct({}), async (ctx) => {
     if (!ctx.teakUserId) {
       return [];
     }
@@ -110,9 +110,11 @@ export const CARD_READS: AppReads = {
   }),
 
   "cards:viewHasHiddenCards": appRead(
-    z.strictObject({
-      view: z.enum(["all", "favorites", "archive", "trash"]).optional(),
-      folderId: documentId().optional(),
+    Schema.Struct({
+      view: Schema.Literals(["all", "favorites", "archive", "trash"]).pipe(
+        Schema.optional
+      ),
+      folderId: Schema.optional(DocumentId),
     }),
     (ctx, args) => {
       if (!ctx.teakUserId) {

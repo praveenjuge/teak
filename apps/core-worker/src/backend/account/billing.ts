@@ -4,7 +4,7 @@ import {
 } from "@teak/shared/polarPlans";
 import { normalizeErrorClass } from "@teak/shared/telemetry";
 import { eq } from "drizzle-orm";
-import { z } from "zod";
+import { Schema } from "effect";
 import { readSetting, settings } from "../../services/config";
 import { log } from "../../services/logging";
 import { requirePolarApi } from "../billing/polar";
@@ -124,7 +124,7 @@ const ensurePolarCustomer = async (
 
 export const BILLING_WRITES: AccountWrites = {
   "billing:createCheckoutLink": accountWrite(
-    z.strictObject({ productId: z.string() }),
+    Schema.Struct({ productId: Schema.String }),
     async (ctx, { productId }) => {
       assertBillingEnabled(ctx);
       let teakUserId: string | undefined;
@@ -156,7 +156,7 @@ export const BILLING_WRITES: AccountWrites = {
     }
   ),
   "billing:createCustomerPortal": accountWrite(
-    z.strictObject({}),
+    Schema.Struct({}),
     async (ctx) => {
       assertBillingEnabled(ctx);
       const user = await billingUser(ctx);

@@ -3,7 +3,6 @@ import { decodeV1Query } from "@teak/api/requestCheck";
 import type { AppApiFunctionName } from "@teak/shared/appApiContract";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import type { Schema } from "effect";
-import type { z } from "zod";
 import type { ReadContext } from "../context";
 import { APP_READS } from "../registry";
 import {
@@ -51,29 +50,6 @@ export const publicShape = (value: unknown): Json => {
   return shaped;
 };
 
-/** A zod failure as the API's 400: the first issue, with its path. */
-export const invalidInput = (error: z.ZodError) => {
-  const [issue] = error.issues;
-  const path = issue?.path.length ? `\`${issue.path.join(".")}\`: ` : "";
-  return new V1Error(
-    400,
-    "INVALID_INPUT",
-    `${path}${issue?.message ?? "Invalid input"}`
-  );
-};
-
-/** `input` checked against `schema`, or the API's 400. */
-export const parseInput = <S extends z.ZodType>(
-  schema: S,
-  input: unknown
-): z.infer<S> => {
-  const parsed = schema.safeParse(input);
-  if (!parsed.success) {
-    throw invalidInput(parsed.error);
-  }
-  return parsed.data;
-};
-
 /** A request checked against its `@teak/api` schema, or the API's 400. */
 export const decodeInput = <A>(
   schema: Schema.Decoder<A>,
@@ -106,7 +82,7 @@ export const appBackedRead =
     if (!read) {
       throw new Error(`the backend has no read ${fn}`);
     }
-    const args = parseInput(read.args, input(call));
+    const args = decodeInput(read.args, input(call));
     return output(publicShape(await read.run(ctx, args)), call);
   };
 

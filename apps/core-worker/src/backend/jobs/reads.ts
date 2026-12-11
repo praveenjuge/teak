@@ -1,8 +1,8 @@
 import type { Doc } from "@teak/shared/model";
 import { and, asc, desc, eq } from "drizzle-orm";
-import { z } from "zod";
+import { Schema } from "effect";
 import { readOwnCard } from "../cards/reads";
-import { type AppReads, appRead, documentId, ReadError } from "../reads/appApi";
+import { type AppReads, appRead, DocumentId, ReadError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { documentFrom, documentsFrom } from "../reads/documents";
 import {
@@ -140,11 +140,11 @@ const linkPaste = (ctx: ReadContext, jobId: string) => {
 };
 
 export const JOBS_READS: AppReads = {
-  "dataExport:getLatestExport": appRead(z.strictObject({}), (ctx) =>
+  "dataExport:getLatestExport": appRead(Schema.Struct({}), (ctx) =>
     ctx.teakUserId ? readLatestExport(ctx) : null
   ),
 
-  "dataImport:getLatestImport": appRead(z.strictObject({}), (ctx) => {
+  "dataImport:getLatestImport": appRead(Schema.Struct({}), (ctx) => {
     if (!ctx.teakUserId) {
       return null;
     }
@@ -165,17 +165,17 @@ export const JOBS_READS: AppReads = {
   }),
 
   "dataImport:getImportFailureSamples": appRead(
-    z.strictObject({ jobId: documentId() }),
+    Schema.Struct({ jobId: DocumentId }),
     (ctx, { jobId }) => importFailureSamples(ctx, jobId)
   ),
 
   "card/linkCheck:getLinkCheck": appRead(
-    z.strictObject({ cardId: documentId() }),
+    Schema.Struct({ cardId: DocumentId }),
     (ctx, { cardId }) => (ctx.teakUserId ? linkCheck(ctx, cardId) : null)
   ),
 
   "card/pasteLinks:getLinkPaste": appRead(
-    z.strictObject({ jobId: documentId() }),
+    Schema.Struct({ jobId: DocumentId }),
     (ctx, { jobId }) => (ctx.teakUserId ? linkPaste(ctx, jobId) : null)
   ),
 };

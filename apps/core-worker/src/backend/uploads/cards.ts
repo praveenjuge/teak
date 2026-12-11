@@ -17,7 +17,7 @@ import {
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import type { Value } from "@teak/shared/wireValue";
-import { z } from "zod";
+import { Schema } from "effect";
 import { type AccountWrites, accountWrite } from "../account/context";
 import { isCoreConfigured, signedUploadUrl } from "../background/core";
 import type { CreateFileCardPayload } from "../cards/v1/payloads";
@@ -43,7 +43,7 @@ import { v1Background } from "./owner";
 // pending key's ownership and the finalize itself are the shared upload core
 // (src/backend/uploads).
 
-const cardType = z.enum(cardTypes as unknown as [string, ...string[]]);
+const cardType = Schema.Literals(cardTypes as unknown as [string, ...string[]]);
 
 /** `PAGE_SNAPSHOT_CONTENT_TYPE`. */
 const PAGE_SNAPSHOT_CONTENT_TYPE = "application/gzip";
@@ -58,13 +58,13 @@ const refusalOf = (error: unknown) =>
 
 /** `uploadAndCreateCard`: a signed URL for a file the app then finalizes. */
 const uploadAndCreateCard = accountWrite(
-  z.strictObject({
-    fileName: z.string(),
-    fileType: z.string(),
-    fileSize: z.number(),
-    cardType: cardType.optional(),
-    content: z.string().optional(),
-    additionalMetadata: z.any().optional(),
+  Schema.Struct({
+    fileName: Schema.String,
+    fileType: Schema.String,
+    fileSize: Schema.Finite,
+    cardType: cardType.pipe(Schema.optional),
+    content: Schema.optional(Schema.String),
+    additionalMetadata: Schema.optional(Schema.Any),
   }),
   async (ctx, args) => {
     const bg = ctx.session && ctx.teakUserId ? ctx.background : undefined;
@@ -125,18 +125,20 @@ const uploadAndCreateCard = accountWrite(
 
 /** `finalizeUploadedCard`: the uploaded file becomes a card. */
 const finalizeUploadedCard = accountWrite(
-  z.strictObject({
-    additionalMetadata: z.any().optional(),
-    cardType: cardType.optional(),
-    content: z.string().optional(),
-    fileEtag: z.string().optional(),
-    fileKey: z.string(),
-    fileName: z.string(),
-    fileSize: z.number().optional(),
-    fileType: z.string().optional(),
-    notes: z.string().nullable().optional(),
-    tags: z.array(z.string()).optional(),
-    source: z.enum(["web", "apple", "android", "share_intent"]).optional(),
+  Schema.Struct({
+    additionalMetadata: Schema.optional(Schema.Any),
+    cardType: cardType.pipe(Schema.optional),
+    content: Schema.optional(Schema.String),
+    fileEtag: Schema.optional(Schema.String),
+    fileKey: Schema.String,
+    fileName: Schema.String,
+    fileSize: Schema.optional(Schema.Finite),
+    fileType: Schema.optional(Schema.String),
+    notes: Schema.optional(Schema.NullOr(Schema.String)),
+    tags: Schema.mutable(Schema.Array(Schema.String)).pipe(Schema.optional),
+    source: Schema.Literals(["web", "apple", "android", "share_intent"]).pipe(
+      Schema.optional
+    ),
   }),
   async (ctx, args) => {
     const bg = ctx.session && ctx.teakUserId ? ctx.background : undefined;

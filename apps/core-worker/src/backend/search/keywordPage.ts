@@ -11,7 +11,6 @@ import {
   compareCardsBySavedAt,
 } from "@teak/shared/search/sort";
 import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
-import type { z } from "zod";
 import type { CardDoc, CardWithUrls } from "../cards/finish";
 import type { ReadContext } from "../reads/context";
 import { encodePageCursor } from "../reads/pagination";
@@ -55,7 +54,7 @@ const withMeaning = (
   matchedByMeaning.has(card._id) ? { ...card, matchedByMeaning: true } : card;
 
 export interface SearchPageInput {
-  args: z.infer<typeof searchCardsPaginatedArgs>;
+  args: typeof searchCardsPaginatedArgs.Type;
   finishPage: (cards: MaybeMeaning[]) => Promise<CardWithUrls[]>;
   offset: number;
   pageSize: number;

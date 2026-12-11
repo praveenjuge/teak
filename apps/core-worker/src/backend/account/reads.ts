@@ -11,7 +11,7 @@ import { OAUTH_SURFACES } from "@teak/shared/oauthSurfaces";
 import { subscriptionStatusOf } from "@teak/shared/polarPlans";
 import { CONNECT_CONSENT_ID, WORKOS_CLIENT_ID } from "@teak/shared/workosIds";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { z } from "zod";
+import { Schema } from "effect";
 import { readSetting, settings } from "../../services/config";
 import { listApiKeys } from "../global/apiKeys";
 import { inboundEmailSettings, workosConsents } from "../global/schema";
@@ -196,14 +196,14 @@ export const authConfig = (ctx: Pick<ReadContext, "env">) => {
 
 export const ACCOUNT_READS: AppReads = {
   // `apiKeys:listUserApiKeys`: the session owner's keys that aren't revoked.
-  "apiKeys:listUserApiKeys": appRead(z.strictObject({}), (ctx) =>
+  "apiKeys:listUserApiKeys": appRead(Schema.Struct({}), (ctx) =>
     ctx.teakUserId ? listApiKeys(ctx.global, ctx.teakUserId) : []
   ),
-  "auth:getAuthMode": appRead(z.strictObject({}), (ctx) => authConfig(ctx)),
+  "auth:getAuthMode": appRead(Schema.Struct({}), (ctx) => authConfig(ctx)),
 
-  "auth:getAuthUser": appRead(z.strictObject({}), (ctx) => sessionProfile(ctx)),
+  "auth:getAuthUser": appRead(Schema.Struct({}), (ctx) => sessionProfile(ctx)),
 
-  "auth:getCurrentUser": appRead(z.strictObject({}), async (ctx) => {
+  "auth:getCurrentUser": appRead(Schema.Struct({}), async (ctx) => {
     const profile = await sessionProfile(ctx);
     if (!profile) {
       return null;
@@ -215,7 +215,7 @@ export const ACCOUNT_READS: AppReads = {
     return { ...profile, hasPremium, cardCount, canCreateCard };
   }),
 
-  "auth:getCardCreationStatus": appRead(z.strictObject({}), async (ctx) => {
+  "auth:getCardCreationStatus": appRead(Schema.Struct({}), async (ctx) => {
     const profile = await sessionProfile(ctx);
     if (!profile) {
       return null;
@@ -229,33 +229,33 @@ export const ACCOUNT_READS: AppReads = {
     };
   }),
 
-  "billing:getBillingStatus": appRead(z.strictObject({}), (ctx) => ({
+  "billing:getBillingStatus": appRead(Schema.Struct({}), (ctx) => ({
     enabled: !billingDisabled(ctx),
   })),
 
-  "billing:getSubscriptionStatus": appRead(z.strictObject({}), async (ctx) =>
+  "billing:getSubscriptionStatus": appRead(Schema.Struct({}), async (ctx) =>
     ctx.teakUserId && !billingDisabled(ctx)
       ? subscriptionStatusOf(await readCurrentSubscription(ctx, ctx.teakUserId))
       : null
   ),
 
-  "settings/preferences:getPreferences": appRead(z.strictObject({}), (ctx) =>
+  "settings/preferences:getPreferences": appRead(Schema.Struct({}), (ctx) =>
     ctx.teakUserId ? { locale: readAccountLocale(ctx) } : null
   ),
 
-  "inbound/settings:getMine": appRead(z.strictObject({}), (ctx) =>
+  "inbound/settings:getMine": appRead(Schema.Struct({}), (ctx) =>
     ctx.teakUserId ? inboundSettings(ctx, ctx.teakUserId) : null
   ),
 
   "workosConsents:listConnections": appRead(
-    z.strictObject({
+    Schema.Struct({
       paginationOpts,
-      retryKey: z.string().optional(),
+      retryKey: Schema.optional(Schema.String),
     }),
     (ctx, args) => listConnections(ctx, args.paginationOpts)
   ),
 
-  "card/vaultSetup:getVaultSetup": appRead(z.strictObject({}), (ctx) => {
+  "card/vaultSetup:getVaultSetup": appRead(Schema.Struct({}), (ctx) => {
     if (!ctx.teakUserId) {
       return null;
     }

@@ -20,7 +20,7 @@ import {
   autoTagsForJoinedFolders,
   readApplication,
 } from "../cards/folderMembership";
-import { documentId } from "../reads/appApi";
+import { isDocumentId } from "../reads/appApi";
 import {
   cards,
   cardTextContents,
@@ -454,7 +454,7 @@ export const undoFolderRuleRun = (
   folderId: string,
   runId: string
 ): FolderRuleRunSummary => {
-  const run = documentId().safeParse(runId).success
+  const run = isDocumentId(runId)
     ? ctx.docs.get<RunDoc>(folderRuleRuns, runId)
     : null;
   if (!run || run.folderId !== folderId) {

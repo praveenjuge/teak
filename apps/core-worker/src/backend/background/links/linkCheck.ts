@@ -2,7 +2,7 @@ import type { Doc } from "@teak/shared/model";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import { eq } from "drizzle-orm";
-import { z } from "zod";
+import { Schema } from "effect";
 import type {
   FilesLinkCheckOutcome,
   FilesLinkCheckResult,
@@ -427,7 +427,7 @@ export const linkCheckWrites = (
   deps: LinkCheckDeps = defaultDeps
 ): AccountWrites => ({
   "card/linkCheck:checkCardLinkForOpen": accountWrite(
-    z.strictObject({ cardId: z.string() }),
+    Schema.Struct({ cardId: Schema.String }),
     async (ctx, { cardId }) => {
       const { teakUserId } = requireOwner(ctx);
       return await checkCardLinkFor(ctx, teakUserId, cardId, deps);

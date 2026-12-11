@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { z } from "zod";
+import { Schema } from "effect";
 import { inboundEmailSettings, users } from "../global/schema";
 import { refuse } from "../writes/context";
 import { queueBackendEvent } from "../writes/outbox";
@@ -105,10 +105,10 @@ const setEnabled = async (ctx: AccountContext, enabled: boolean) => {
 };
 
 export const INBOUND_WRITES: AccountWrites = {
-  "inbound/settings:enable": accountWrite(z.strictObject({}), (ctx) =>
+  "inbound/settings:enable": accountWrite(Schema.Struct({}), (ctx) =>
     setEnabled(ctx, true)
   ),
-  "inbound/settings:disable": accountWrite(z.strictObject({}), (ctx) =>
+  "inbound/settings:disable": accountWrite(Schema.Struct({}), (ctx) =>
     setEnabled(ctx, false)
   ),
 };

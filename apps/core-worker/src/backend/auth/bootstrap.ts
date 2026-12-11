@@ -9,8 +9,8 @@ import {
   workosDisplayName,
 } from "@teak/shared/workosIds";
 import { desc, eq } from "drizzle-orm";
+import { Schema } from "effect";
 import type { JWTPayload } from "jose";
-import { z } from "zod";
 import { globalDb, runThrowingCause, Vaults } from "../../services";
 import { readSetting, settings } from "../../services/config";
 import type { Env } from "../env";
@@ -40,11 +40,11 @@ export type BootstrapResult =
   | { status: "quarantined"; reason: string };
 
 /** `signupContextArgs`. */
-export const signupArgs = z.strictObject({
-  authMethod: z.string().optional(),
-  platform: z.enum(SIGNUP_PLATFORMS).optional(),
+export const signupArgs = Schema.Struct({
+  authMethod: Schema.optional(Schema.String),
+  platform: Schema.Literals(SIGNUP_PLATFORMS).pipe(Schema.optional),
 });
-export type SignupContext = z.infer<typeof signupArgs>;
+export type SignupContext = typeof signupArgs.Type;
 
 /** What a new account's vault is set up with (`UserVault.setUpNewAccount`). */
 export interface NewAccount {

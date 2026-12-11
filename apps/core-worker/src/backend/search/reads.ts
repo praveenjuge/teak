@@ -12,7 +12,7 @@ import { cardUrlHost, hostForDisplay } from "@teak/shared/utils/urlHost";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { documentSize, type Value } from "@teak/shared/wireValue";
 import { and, desc, eq, isNull } from "drizzle-orm";
-import { z } from "zod";
+import { Schema } from "effect";
 import { resolveDownloadUrl } from "../cards/fileUrls";
 import {
   attachCardSummaryUrls,
@@ -25,7 +25,7 @@ import {
   withoutUndefined,
 } from "../cards/finish";
 import { keepVisible, takeCardList } from "../cards/list";
-import { type AppReads, appRead, documentId, ReadError } from "../reads/appApi";
+import { type AppReads, appRead, DocumentId, ReadError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { documentFrom } from "../reads/documents";
 import { cards } from "../vault/schema";
@@ -60,18 +60,26 @@ const savedAtOfRange = (range?: CreatedAtRange) =>
   range ? { gte: range.start, lt: range.end } : undefined;
 
 const searchCards = appRead(
-  z.strictObject({
-    searchQuery: z.string().optional(),
-    types: z.array(z.enum(cardTypes)).optional(),
-    favoritesOnly: z.boolean().optional(),
-    showTrashOnly: z.boolean().optional(),
-    showArchivedOnly: z.boolean().optional(),
-    styleFilters: z.array(z.string()).optional(),
-    hueFilters: z.array(z.string()).optional(),
-    hexFilters: z.array(z.string()).optional(),
-    createdAtRange: createdAtRange.optional(),
-    limit: z.number().optional(),
-    sort: z.enum(["newest", "oldest"]).optional(),
+  Schema.Struct({
+    searchQuery: Schema.optional(Schema.String),
+    types: Schema.mutable(Schema.Array(Schema.Literals(cardTypes))).pipe(
+      Schema.optional
+    ),
+    favoritesOnly: Schema.optional(Schema.Boolean),
+    showTrashOnly: Schema.optional(Schema.Boolean),
+    showArchivedOnly: Schema.optional(Schema.Boolean),
+    styleFilters: Schema.mutable(Schema.Array(Schema.String)).pipe(
+      Schema.optional
+    ),
+    hueFilters: Schema.mutable(Schema.Array(Schema.String)).pipe(
+      Schema.optional
+    ),
+    hexFilters: Schema.mutable(Schema.Array(Schema.String)).pipe(
+      Schema.optional
+    ),
+    createdAtRange: createdAtRange.pipe(Schema.optional),
+    limit: Schema.optional(Schema.Finite),
+    sort: Schema.Literals(["newest", "oldest"]).pipe(Schema.optional),
   }),
   async (ctx, args) => {
     const userId = ctx.teakUserId;
@@ -211,7 +219,7 @@ const TOP_SITES_DEFAULT_LIMIT = 8;
 const TOP_SITES_MAX_LIMIT = 20;
 
 const listTopSites = appRead(
-  z.strictObject({ limit: z.number().optional() }),
+  Schema.Struct({ limit: Schema.optional(Schema.Finite) }),
   (ctx, args) => {
     if (!ctx.teakUserId) {
       return [];
@@ -281,12 +289,12 @@ export const countTrashedCards = (ctx: Pick<ReadContext, "vault">) => {
   }
 };
 
-const trashCount = appRead(z.strictObject({}), (ctx) =>
+const trashCount = appRead(Schema.Struct({}), (ctx) =>
   ctx.teakUserId ? countTrashedCards(ctx) : { count: 0, more: false }
 );
 
 const findDuplicateCard = appRead(
-  z.strictObject({ url: z.string() }),
+  Schema.Struct({ url: Schema.String }),
   async (ctx, args) => {
     const userId = ctx.teakUserId;
     const key = urlKey(args.url);
@@ -313,7 +321,7 @@ const UNAUTHENTICATED_ERROR = {
 };
 
 const getFileDownloadUrl = appRead(
-  z.strictObject({ cardId: documentId() }),
+  Schema.Struct({ cardId: DocumentId }),
   async (ctx: ReadContext, args) => {
     if (!ctx.teakUserId) {
       throw new ReadError(UNAUTHENTICATED_ERROR);

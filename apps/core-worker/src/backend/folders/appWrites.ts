@@ -1,10 +1,10 @@
 import { FOLDER_COLORS } from "@teak/shared/folders";
-import { z } from "zod";
+import { Schema } from "effect";
 import {
   requireFolderForUser,
   setCardFolders,
 } from "../cards/folderMembership";
-import { documentId } from "../reads/appApi";
+import { DocumentId } from "../reads/appApi";
 import { type AppWrites, appWrite } from "../writes/appWrite";
 import {
   createFolder,
@@ -19,47 +19,47 @@ import { undoFolderRuleRun } from "./rules";
 // strict schema for its arguments.
 
 /** `folderColorValidator`. */
-const folderColor = z.enum(FOLDER_COLORS);
+const folderColor = Schema.Literals(FOLDER_COLORS);
 
 /** `folderRuleArgs`. */
 const folderRuleArgs = {
-  autoTags: z.array(z.string()).optional(),
-  autoFileQuery: z.string().nullable().optional(),
-  autoFileEnabled: z.boolean().optional(),
+  autoTags: Schema.mutable(Schema.Array(Schema.String)).pipe(Schema.optional),
+  autoFileQuery: Schema.optional(Schema.NullOr(Schema.String)),
+  autoFileEnabled: Schema.optional(Schema.Boolean),
 };
 
-const folderCards = z.strictObject({
-  folderId: documentId(),
-  cardIds: z.array(documentId()),
+const folderCards = Schema.Struct({
+  folderId: DocumentId,
+  cardIds: Schema.mutable(Schema.Array(DocumentId)),
 });
 
 export const FOLDER_APP_WRITES: AppWrites = {
   "folders:createFolder": appWrite(
-    z.strictObject({
-      name: z.string(),
-      color: folderColor.optional(),
-      kind: z.enum(["manual", "smart"]).optional(),
-      query: z.string().optional(),
+    Schema.Struct({
+      name: Schema.String,
+      color: folderColor.pipe(Schema.optional),
+      kind: Schema.Literals(["manual", "smart"]).pipe(Schema.optional),
+      query: Schema.optional(Schema.String),
       ...folderRuleArgs,
     }),
     (ctx, args) => createFolder(ctx, args)
   ),
   "folders:updateFolder": appWrite(
-    z.strictObject({
-      folderId: z.string(),
-      name: z.string().optional(),
-      color: folderColor.nullable().optional(),
-      query: z.string().optional(),
+    Schema.Struct({
+      folderId: Schema.String,
+      name: Schema.optional(Schema.String),
+      color: Schema.optional(Schema.NullOr(folderColor)),
+      query: Schema.optional(Schema.String),
       ...folderRuleArgs,
     }),
     (ctx, args) => updateFolder(ctx, args)
   ),
   "folders:deleteFolder": appWrite(
-    z.strictObject({ folderId: z.string() }),
+    Schema.Struct({ folderId: Schema.String }),
     (ctx, { folderId }) => deleteFolder(ctx, folderId)
   ),
   "folders:restoreFolder": appWrite(
-    z.strictObject({ folderId: documentId() }),
+    Schema.Struct({ folderId: DocumentId }),
     (ctx, { folderId }) => restoreFolder(ctx, folderId)
   ),
   "folders:addCardsToFolder": appWrite(folderCards, (ctx, args) =>
@@ -69,11 +69,14 @@ export const FOLDER_APP_WRITES: AppWrites = {
     applyFolderMembershipToCards(ctx, { ...args, action: "remove" })
   ),
   "folders:setCardFolders": appWrite(
-    z.strictObject({ cardId: documentId(), folderIds: z.array(documentId()) }),
+    Schema.Struct({
+      cardId: DocumentId,
+      folderIds: Schema.mutable(Schema.Array(DocumentId)),
+    }),
     (ctx, { cardId, folderIds }) => setCardFolders(ctx, cardId, folderIds)
   ),
   "folders:undoFolderRuleRun": appWrite(
-    z.strictObject({ folderId: documentId(), runId: documentId() }),
+    Schema.Struct({ folderId: DocumentId, runId: DocumentId }),
     (ctx, { folderId, runId }) => {
       requireFolderForUser(ctx, folderId);
       return undoFolderRuleRun(ctx, folderId, runId);

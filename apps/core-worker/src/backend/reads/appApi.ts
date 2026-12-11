@@ -6,8 +6,7 @@ import {
   toWireJson,
   type Value,
 } from "@teak/shared/wireValue";
-import { Effect } from "effect";
-import { z } from "zod";
+import { Cause, Effect, Exit, Option, Schema, type SchemaIssue } from "effect";
 import { log } from "../../services/logging";
 import type { ReadContext } from "./context";
 
@@ -15,17 +14,20 @@ import type { ReadContext } from "./context";
 // function's arguments as the JSON body, answered with its result in the
 // app's wire format (`toWireJson`), or `{ code, error, data }` with the
 // status `APP_ERROR_STATUS` gives that code. Each read is registered with a
-// strict zod schema for its arguments and a function that runs it.
+// strict schema for its arguments and a function that runs it.
+
+/** A function's arguments: a schema decoded from the request body. */
+export type AppArgs<A = unknown> = Schema.Decoder<A>;
 
 export interface AppRead<A = unknown> {
-  args: z.ZodType<A>;
+  args: AppArgs<A>;
   run: (ctx: ReadContext, args: A) => unknown;
 }
 
 /** A read with typed arguments. */
-export const appRead = <S extends z.ZodType>(
+export const appRead = <S extends AppArgs<unknown>>(
   args: S,
-  run: (ctx: ReadContext, args: z.infer<S>) => unknown
+  run: (ctx: ReadContext, args: S["Type"]) => unknown
 ): AppRead => ({ args, run: run as AppRead["run"] });
 
 export type AppReads = Partial<Record<AppApiFunctionName, AppRead>>;
@@ -109,29 +111,64 @@ const invalidInput = (error: string) =>
 const isPlainObject = (value: unknown): value is Record<string, Value> =>
   Object.prototype.toString.call(value) === "[object Object]";
 
-/** A zod issue as the first line of the argument error the app reads. */
-const argumentError = (error: z.ZodError): string => {
-  const [issue] = error.issues;
-  let reason = "Value does not match validator.";
-  if (issue?.code === "unrecognized_keys") {
-    reason = `Object contains extra field \`${issue.keys[0]}\` that is not in the validator.`;
-  } else if (
-    issue?.code === "invalid_type" &&
-    issue.input === undefined &&
-    issue.path.length > 0
-  ) {
-    reason = `Object is missing the required field \`${String(issue.path.at(-1))}\`. Consider wrapping the field validator in \`v.optional(...)\` if this is expected.`;
+/** Every leaf of a decoding failure with its path, in the order found. */
+const issueLeaves = (
+  issue: SchemaIssue.Issue,
+  path: readonly PropertyKey[] = []
+): { issue: SchemaIssue.Issue; path: readonly PropertyKey[] }[] => {
+  switch (issue._tag) {
+    case "Composite":
+      return issue.issues.flatMap((inner) => issueLeaves(inner, path));
+    case "Pointer":
+      return issueLeaves(issue.issue, [...path, ...issue.path]);
+    case "Filter":
+    case "Encoding":
+      return issueLeaves(issue.issue, path);
+    default:
+      return [{ issue, path }];
   }
-  const path = issue?.path.length ? `.${issue.path.join(".")}` : ".";
-  return `ArgumentValidationError: ${reason}\n\nPath: ${path}`;
 };
+
+/**
+ * The first issue as the first line of the argument error the app reads.
+ * A field's own problem comes before an extra field, as it always has.
+ */
+const argumentError = (failure: SchemaIssue.Issue): string => {
+  const leaves = issueLeaves(failure);
+  const first =
+    leaves.find((leaf) => leaf.issue._tag !== "UnexpectedKey") ?? leaves[0];
+  let reason = "Value does not match validator.";
+  let path = first?.path ?? [];
+  if (first?.issue._tag === "UnexpectedKey") {
+    reason = `Object contains extra field \`${String(path.at(-1))}\` that is not in the validator.`;
+    path = path.slice(0, -1);
+  } else if (
+    path.length > 0 &&
+    (first?.issue._tag === "MissingKey" ||
+      (first?.issue._tag === "InvalidType" && first.issue.input === undefined))
+  ) {
+    reason = `Object is missing the required field \`${String(path.at(-1))}\`. Consider wrapping the field validator in \`v.optional(...)\` if this is expected.`;
+  }
+  return `ArgumentValidationError: ${reason}\n\nPath: .${path.map(String).join(".")}`;
+};
+
+/** How a body is decoded: extra fields refused, every issue reported. */
+const ARGS_OPTIONS = {
+  errors: "all",
+  onExcessProperty: "error",
+  reportInput: true,
+} as const;
+
+/** `input` decoded by a function's arguments schema. */
+export const decodeAppArgs = <A>(schema: AppArgs<A>, input: unknown) =>
+  Schema.decodeUnknownExit(schema)(input, ARGS_OPTIONS);
 
 /**
  * A request body checked against a function's arguments before the
  * function runs: the arguments, or the 400 that refuses them.
  */
 export const parseAppArgs = <A>(
-  schema: z.ZodType<A>,
+  schema: AppArgs<A>,
   body: string
 ): { args: A } | { answer: ReadResponse } => {
   let args: Value = {};
@@ -153,10 +190,18 @@ export const parseAppArgs = <A>(
   }
   // With the input on each issue, a present value of the wrong type isn't
   // reported as a missing field.
-  const parsed = schema.safeParse(args, { reportInput: true });
-  return parsed.success
-    ? { args: parsed.data }
-    : { answer: invalidInput(argumentError(parsed.error)) };
+  const decoded = decodeAppArgs(schema, args);
+  if (Exit.isSuccess(decoded)) {
+    return { args: decoded.value };
+  }
+  const failure = Cause.findErrorOption(decoded.cause);
+  return Option.isSome(failure)
+    ? { answer: invalidInput(argumentError(failure.value.issue)) }
+    : {
+        answer: invalidInput(
+          "ArgumentValidationError: Value does not match validator.\n\nPath: ."
+        ),
+      };
 };
 
 // RateLimit-Reset and Retry-After are delta-seconds, as the app API sends
@@ -282,14 +327,19 @@ export const runAppRead = (
  * text. The backend checks only the shape, so a well-shaped ID of another table
  * reads as a missing row.
  */
-export const documentId = () => z.string().regex(/^[0-9a-z]{31,37}$/u);
+export const DocumentId = Schema.String.check(
+  Schema.isPattern(/^[0-9a-z]{31,37}$/u)
+);
+
+/** Whether `value` is shaped as a document ID. */
+export const isDocumentId = Schema.is(DocumentId);
 
 /** `paginationOptsValidator`. */
-export const paginationOpts = z.strictObject({
-  numItems: z.number(),
-  cursor: z.string().nullable(),
-  endCursor: z.string().nullable().optional(),
-  id: z.number().optional(),
-  maximumRowsRead: z.number().optional(),
-  maximumBytesRead: z.number().optional(),
+export const paginationOpts = Schema.Struct({
+  numItems: Schema.Finite,
+  cursor: Schema.NullOr(Schema.String),
+  endCursor: Schema.optional(Schema.NullOr(Schema.String)),
+  id: Schema.optional(Schema.Finite),
+  maximumRowsRead: Schema.optional(Schema.Finite),
+  maximumBytesRead: Schema.optional(Schema.Finite),
 });

@@ -11,7 +11,7 @@ import {
 } from "@teak/shared/utils/safeUrl";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { and, asc, eq, inArray, isNull, lt, or } from "drizzle-orm";
-import { z } from "zod";
+import { Schema } from "effect";
 import { createCardForUser } from "../../cards/createCard";
 import { ReadError } from "../../reads/appApi";
 import { linkPasteJobs } from "../../vault/schema";
@@ -295,7 +295,7 @@ export const sweepFinishedLinkPastes = (
 
 export const LINK_PASTE_APP_WRITES: AppWrites = {
   "card/pasteLinks:startLinkPaste": appWrite(
-    z.strictObject({ urls: z.array(z.string()) }),
+    Schema.Struct({ urls: Schema.mutable(Schema.Array(Schema.String)) }),
     (ctx, { urls }) => startLinkPaste(ctx, urls)
   ),
 };

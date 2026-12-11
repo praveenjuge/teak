@@ -18,7 +18,7 @@ import { eq } from "drizzle-orm";
 import { reprocessCardForUser } from "../../../workflows/cardProcessing/vault/reprocess";
 import { type ApiCardSource, changeSourceFor } from "../../auth/v1Caller";
 import { accountStorageObjects } from "../../global/schema";
-import { documentId } from "../../reads/appApi";
+import { isDocumentId } from "../../reads/appApi";
 import { appBaseUrl } from "../../reads/appUrl";
 import type { ReadContext } from "../../reads/context";
 import { decodeInput } from "../../reads/v1/appBacked";
@@ -101,7 +101,7 @@ export const loadCard = (
   options: { includeDeleted?: boolean; precheck?: () => void } = {}
 ): CardDoc => {
   const { cardId } = call.params;
-  if (!(cardId && documentId().safeParse(cardId).success)) {
+  if (!(cardId && isDocumentId(cardId))) {
     throw notFound();
   }
   options.precheck?.();

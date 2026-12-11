@@ -25,7 +25,7 @@ import {
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
 import { codePointLength } from "@teak/shared/utils/codePoints";
 import { asc, eq } from "drizzle-orm";
-import { z } from "zod";
+import { Schema } from "effect";
 import { extractDocumentFileText } from "../../protocol";
 import { saveDocumentText } from "../../workflows/cardProcessing/vault/documentText";
 import { registerOwnedObject } from "../../workflows/cardProcessing/vault/ownership";
@@ -284,14 +284,14 @@ const extractDocumentText = async (bg: BackgroundContext, cardId: string) => {
   }
 };
 
-const paramsSchema = z.object({ createdAt: z.number() });
+const paramsSchema = Schema.Struct({ createdAt: Schema.Finite });
 
 /** `addOnboardingCards`, when the vault's outbox row comes due. */
 export const addOnboardingCards = async (
   bg: BackgroundContext,
   row: Pick<DispatchRow, "params">
 ): Promise<void> => {
-  const { createdAt } = paramsSchema.parse(row.params);
+  const { createdAt } = Schema.decodeUnknownSync(paramsSchema)(row.params);
   const stored = isCoreConfigured(bg.env) ? await storeOnboardingFiles(bg) : [];
   const storedKeys = stored.flatMap(
     (entry) => Object.values(entry.keys) as string[]

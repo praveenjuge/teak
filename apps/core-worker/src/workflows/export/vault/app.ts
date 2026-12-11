@@ -1,5 +1,5 @@
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
-import { z } from "zod";
+import { Schema } from "effect";
 import {
   type AccountWrites,
   accountWrite,
@@ -11,7 +11,7 @@ import {
   DOWNLOAD_URL_TTL_SECONDS,
   exportDownloadUrl,
 } from "../../../backend/jobs/exports";
-import { documentId } from "../../../backend/reads/appApi";
+import { DocumentId } from "../../../backend/reads/appApi";
 import { v1Json } from "../../../backend/reads/v1/envelope";
 import { type AppWrites, appWrite } from "../../../backend/writes/appWrite";
 import { runWrite } from "../../../backend/writes/run";
@@ -27,11 +27,11 @@ import {
 // export and `GET /v1/exports/latest` are reads (src/backend/jobs/exports.ts).
 
 export const EXPORT_APP_WRITES: AppWrites = {
-  "dataExport:startExport": appWrite(z.strictObject({}), (ctx) =>
+  "dataExport:startExport": appWrite(Schema.Struct({}), (ctx) =>
     startExportJob(ctx)
   ),
   "dataExport:cancelExport": appWrite(
-    z.strictObject({ jobId: documentId() }),
+    Schema.Struct({ jobId: DocumentId }),
     (ctx, { jobId }) => cancelExportJob(ctx, jobId)
   ),
 };
@@ -39,7 +39,7 @@ export const EXPORT_APP_WRITES: AppWrites = {
 export const EXPORT_ACCOUNT_WRITES: AccountWrites = {
   /** `readExportDownloadUrl`: a link for the advertised 15 minutes, or null. */
   "dataExport:getExportDownloadUrl": accountWrite(
-    z.strictObject({ jobId: documentId() }),
+    Schema.Struct({ jobId: DocumentId }),
     async (ctx, { jobId }) => {
       const { teakUserId } = requireOwner(ctx);
       const url = await exportDownloadUrl({ ...ctx.read, teakUserId }, jobId);

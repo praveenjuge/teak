@@ -6,7 +6,7 @@ import {
   requireFolderForUser,
   smartFolderMembership,
 } from "../cards/folderMembership";
-import { documentId } from "../reads/appApi";
+import { isDocumentId } from "../reads/appApi";
 import { errorCode, refuse, type WriteContext } from "../writes/context";
 
 // Adding cards to a folder and taking them out, many at once
@@ -94,7 +94,7 @@ export const changeFolderCards = (
   const valid: string[] = [];
   const invalid: string[] = [];
   for (const id of args.cardIds) {
-    (documentId().safeParse(id).success ? valid : invalid).push(id);
+    (isDocumentId(id) ? valid : invalid).push(id);
   }
   if (valid.length === 0) {
     if (requireFolderForUser(ctx, args.folderId).kind === "smart") {

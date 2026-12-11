@@ -8,7 +8,7 @@ import {
 } from "@teak/shared/search/semantic";
 import { asc, eq } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
-import { z } from "zod";
+import { Schema } from "effect";
 import {
   type AccountContext,
   type AccountWrites,
@@ -20,7 +20,7 @@ import {
   fetchSemanticRanking,
   type SearchCacheWriter,
 } from "../cards/v1/cardSemantic";
-import { documentId } from "../reads/appApi";
+import { DocumentId } from "../reads/appApi";
 import {
   cards,
   searchRelevanceResults,
@@ -173,14 +173,14 @@ const semanticSearchFor = (
 };
 
 const { paginationOpts: _paginationOpts, ...gridSearchFields } =
-  searchCardsPaginatedArgs.shape;
+  searchCardsPaginatedArgs.fields;
 
 export const SEARCH_ACTIONS: AccountWrites = {
   "search/semanticActions:requestSemanticResults": accountWrite(
-    z.strictObject({
-      searchQuery: z.string(),
-      folderId: documentId().optional(),
-      folderQuery: z.string().optional(),
+    Schema.Struct({
+      searchQuery: Schema.String,
+      folderId: Schema.optional(DocumentId),
+      folderQuery: Schema.optional(Schema.String),
     }),
     async (ctx, args) => {
       const search = semanticSearchFor(ctx, args);
@@ -195,7 +195,7 @@ export const SEARCH_ACTIONS: AccountWrites = {
     }
   ),
   "search/relevanceActions:requestRelevanceScores": accountWrite(
-    z.strictObject(gridSearchFields),
+    Schema.Struct(gridSearchFields),
     async (ctx, args) => {
       const search = semanticSearchFor(ctx, {
         searchQuery: args.searchQuery ?? "",

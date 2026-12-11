@@ -6,7 +6,7 @@ import {
 } from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import { and, asc, desc, eq, isNull, lt } from "drizzle-orm";
-import { z } from "zod";
+import { Schema } from "effect";
 import { type AccountWrites, accountWrite } from "../account/context";
 import type { BackgroundContext } from "../background/context";
 import {
@@ -15,7 +15,7 @@ import {
   isCoreConfigured,
   signedMultipartPartUrl,
 } from "../background/core";
-import { documentId } from "../reads/appApi";
+import { DocumentId } from "../reads/appApi";
 import { fileUploadSessions } from "../vault/schema";
 import { type AppWrites, appWrite } from "../writes/appWrite";
 import { refuse, type WriteContext } from "../writes/context";
@@ -121,14 +121,14 @@ const sessionForOwner = (ctx: WriteContext, sessionId: string) => {
     : null;
 };
 
-const prepareArgs = z.strictObject({
-  fileName: z.string(),
-  fileSize: z.number(),
-  fileType: z.string(),
-  fileLastModified: z.number(),
+const prepareArgs = Schema.Struct({
+  fileName: Schema.String,
+  fileSize: Schema.Finite,
+  fileType: Schema.String,
+  fileLastModified: Schema.Finite,
 });
 
-type PrepareArgs = z.infer<typeof prepareArgs>;
+type PrepareArgs = typeof prepareArgs.Type;
 
 /** `prepareMultipartUpload`: resumes the file's live session or starts one. */
 const prepareMultipartUpload = async (
@@ -322,11 +322,11 @@ const completeMultipartUpload = async (
 
 export const MULTIPART_APP_WRITES: AppWrites = {
   "fileUploads:recordMultipartPart": appWrite(
-    z.strictObject({
-      sessionId: documentId(),
-      partNumber: z.number(),
-      etag: z.string(),
-      size: z.number(),
+    Schema.Struct({
+      sessionId: DocumentId,
+      partNumber: Schema.Finite,
+      etag: Schema.String,
+      size: Schema.Finite,
     }),
     recordMultipartPart
   ),
@@ -337,7 +337,7 @@ export const MULTIPART_ACCOUNT_WRITES: AccountWrites = {
     prepareMultipartUpload(ownerBackground(ctx), args)
   ),
   "fileUploads:completeMultipartUpload": accountWrite(
-    z.strictObject({ sessionId: documentId() }),
+    Schema.Struct({ sessionId: DocumentId }),
     (ctx, { sessionId }) =>
       completeMultipartUpload(ownerBackground(ctx), sessionId)
   ),

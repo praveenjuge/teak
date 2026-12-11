@@ -1,6 +1,6 @@
 import type { AppApiFunctionName } from "@teak/shared/appApiContract";
-import type { z } from "zod";
 import type { BackgroundContext } from "../background/context";
+import type { AppArgs } from "../reads/appApi";
 import type {
   GlobalDb,
   ReadContext,
@@ -51,14 +51,14 @@ export interface AccountContext {
 }
 
 export interface AccountWrite<A = unknown> {
-  args: z.ZodType<A>;
+  args: AppArgs<A>;
   run: (ctx: AccountContext, args: A) => Promise<unknown>;
 }
 
 /** An account write with typed arguments. */
-export const accountWrite = <S extends z.ZodType>(
+export const accountWrite = <S extends AppArgs<unknown>>(
   args: S,
-  run: (ctx: AccountContext, args: z.infer<S>) => Promise<unknown>
+  run: (ctx: AccountContext, args: S["Type"]) => Promise<unknown>
 ): AccountWrite => ({ args, run: run as AccountWrite["run"] });
 
 export type AccountWrites = Partial<Record<AppApiFunctionName, AccountWrite>>;

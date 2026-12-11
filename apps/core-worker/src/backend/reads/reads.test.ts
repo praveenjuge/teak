@@ -97,6 +97,21 @@ describe("POST /app/<query>", () => {
     expect(found.status).toBe(200);
   });
 
+  test("names an extra field, and a bad field before an extra one", async () => {
+    const errorFor = async (args: unknown) =>
+      (
+        (await (await appCall("/app/cards/getCard", args)).json()) as {
+          error: string;
+        }
+      ).error;
+    expect(await errorFor({ id: newerCard._id, extra: 1 })).toBe(
+      "ArgumentValidationError: Object contains extra field `extra` that is not in the validator.\n\nPath: ."
+    );
+    expect(await errorFor({ id: 5, extra: 1 })).toBe(
+      "ArgumentValidationError: Value does not match validator.\n\nPath: .id"
+    );
+  });
+
   test("answers a CORS preflight as the app API does", async () => {
     const response = await app.request(
       "/app/cards/getCards",

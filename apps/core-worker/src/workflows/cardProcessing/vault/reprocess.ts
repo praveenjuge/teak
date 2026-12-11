@@ -1,6 +1,6 @@
 import type { FilesImageRendition } from "@teak/shared/files/images";
 import type { Doc } from "@teak/shared/model";
-import { z } from "zod";
+import { Schema } from "effect";
 import {
   type AccountWrites,
   accountWrite,
@@ -17,7 +17,7 @@ import {
   loadOwnedCard,
   type ReprocessLimitName,
 } from "../../../backend/cards/updateCard";
-import { documentId, ReadError } from "../../../backend/reads/appApi";
+import { DocumentId, ReadError } from "../../../backend/reads/appApi";
 import { type AppWrites, appWrite } from "../../../backend/writes/appWrite";
 import { refuse, type WriteContext } from "../../../backend/writes/context";
 import { queueCardProcessing } from "../../../backend/writes/outbox";
@@ -128,7 +128,7 @@ const reprocessRefusal = (error: unknown) => {
 
 export const PROCESSING_APP_WRITES: AppWrites = {
   "cards:reprocessCard": appWrite(
-    z.strictObject({ cardId: documentId() }),
+    Schema.Struct({ cardId: DocumentId }),
     (ctx, { cardId }) => {
       try {
         return {
@@ -169,10 +169,12 @@ const cardOwnsMediaKey = (card: CardDoc, key: string): boolean => {
 export const PROCESSING_ACCOUNT_WRITES: AccountWrites = {
   /** `refreshCardMediaUrl`: a fresh signed link to one of a card's objects. */
   "cards:refreshCardMediaUrl": accountWrite(
-    z.strictObject({
-      key: z.string(),
-      cardId: documentId(),
-      rendition: z.enum(["tiny", "compact", "grid", "detail"]).optional(),
+    Schema.Struct({
+      key: Schema.String,
+      cardId: DocumentId,
+      rendition: Schema.Literals(["tiny", "compact", "grid", "detail"]).pipe(
+        Schema.optional
+      ),
     }),
     async (ctx, args) => {
       requireOwner(ctx);

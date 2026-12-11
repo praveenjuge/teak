@@ -2,8 +2,7 @@ import type { AppApiFunctionName } from "@teak/shared/appApiContract";
 import { BULK_CARD_ACTIONS } from "@teak/shared/bulkCardActions";
 import { cardTypes } from "@teak/shared/constants";
 import { toWireJson, type Value } from "@teak/shared/wireValue";
-import { Effect } from "effect";
-import { z } from "zod";
+import { Effect, Schema } from "effect";
 import { PROCESSING_APP_WRITES } from "../../workflows/cardProcessing/vault/reprocess";
 import { EXPORT_APP_WRITES } from "../../workflows/export/vault/app";
 import { IMPORT_APP_WRITES } from "../../workflows/import/vault/app";
@@ -23,7 +22,7 @@ import {
   appAnswer,
   appAttempt,
   appFailureAnswer,
-  documentId,
+  DocumentId,
   parseAppArgs,
   type ReadResponse,
 } from "../reads/appApi";
@@ -40,35 +39,37 @@ import {
 } from "./run";
 
 // The app API's mutations in the backend (`POST /app/<module>/<name>`),
-// each checked with a strict zod schema and answered in the app API's
+// each checked with a strict schema and answered in the app API's
 // envelope.
 
-const cardType = z.enum(cardTypes as unknown as [string, ...string[]]);
+const cardType = Schema.Literals(cardTypes as unknown as [string, ...string[]]);
 
 /** `colorValidator`. */
-const color = z.strictObject({
-  hex: z.string(),
-  name: z.string().optional(),
-  rgb: z
-    .strictObject({ r: z.number(), g: z.number(), b: z.number() })
-    .optional(),
-  hsl: z
-    .strictObject({ h: z.number(), s: z.number(), l: z.number() })
-    .optional(),
+const color = Schema.Struct({
+  hex: Schema.String,
+  name: Schema.optional(Schema.String),
+  rgb: Schema.optional(
+    Schema.Struct({ r: Schema.Finite, g: Schema.Finite, b: Schema.Finite })
+  ),
+  hsl: Schema.optional(
+    Schema.Struct({ h: Schema.Finite, s: Schema.Finite, l: Schema.Finite })
+  ),
 });
 
 /** `sessionCreateCardArgs`. */
 const createCardArgs = {
-  content: z.string(),
-  type: cardType.optional(),
-  url: z.string().optional(),
-  fileKey: z.string().optional(),
-  thumbnailKey: z.string().optional(),
-  tags: z.array(z.string()).optional(),
-  notes: z.string().optional(),
-  metadata: z.any().optional(),
-  colors: z.array(color).optional(),
-  source: z.enum(["web", "apple", "android", "share_intent"]).optional(),
+  content: Schema.String,
+  type: cardType.pipe(Schema.optional),
+  url: Schema.optional(Schema.String),
+  fileKey: Schema.optional(Schema.String),
+  thumbnailKey: Schema.optional(Schema.String),
+  tags: Schema.mutable(Schema.Array(Schema.String)).pipe(Schema.optional),
+  notes: Schema.optional(Schema.String),
+  metadata: Schema.optional(Schema.Any),
+  colors: Schema.mutable(Schema.Array(color)).pipe(Schema.optional),
+  source: Schema.Literals(["web", "apple", "android", "share_intent"]).pipe(
+    Schema.optional
+  ),
 };
 
 const createFor = (
@@ -81,27 +82,29 @@ const createFor = (
     trashedDuplicate,
   });
 
-const bulkAction = z.enum(BULK_CARD_ACTIONS);
+const bulkAction = Schema.Literals(BULK_CARD_ACTIONS);
 
 const CARD_APP_WRITES: AppWrites = {
   "cards:createCard": appWrite(
-    z.strictObject(createCardArgs),
+    Schema.Struct(createCardArgs),
     (ctx, args) => createFor(ctx, args).cardId
   ),
   "cards:createCardWithOutcome": appWrite(
-    z.strictObject({
+    Schema.Struct({
       ...createCardArgs,
-      trashedDuplicate: z.enum(["report", "restore"]).optional(),
+      trashedDuplicate: Schema.Literals(["report", "restore"]).pipe(
+        Schema.optional
+      ),
     }),
     (ctx, { trashedDuplicate, ...args }) =>
       createFor(ctx, args, trashedDuplicate)
   ),
   "cards:updateCardField": appWrite(
-    z.strictObject({
-      cardId: documentId(),
-      field: z.enum(UPDATE_CARD_FIELDS),
-      value: z.any().optional(),
-      tagToRemove: z.string().optional(),
+    Schema.Struct({
+      cardId: DocumentId,
+      field: Schema.Literals(UPDATE_CARD_FIELDS),
+      value: Schema.optional(Schema.Any),
+      tagToRemove: Schema.optional(Schema.String),
     }),
     (ctx, args) => {
       updateCardField(ctx, args, { source: "app" });
@@ -109,12 +112,12 @@ const CARD_APP_WRITES: AppWrites = {
     }
   ),
   "cards:bulkUpdateCards": appWrite(
-    z.strictObject({
-      cardIds: z.array(documentId()),
+    Schema.Struct({
+      cardIds: Schema.mutable(Schema.Array(DocumentId)),
       action: bulkAction,
-      tags: z.array(z.string()).optional(),
-      folderId: documentId().optional(),
-      fromFolderId: documentId().optional(),
+      tags: Schema.mutable(Schema.Array(Schema.String)).pipe(Schema.optional),
+      folderId: Schema.optional(DocumentId),
+      fromFolderId: Schema.optional(DocumentId),
     }),
     (ctx, args) =>
       applyBulkCardAction(ctx, {
@@ -125,22 +128,22 @@ const CARD_APP_WRITES: AppWrites = {
       })
   ),
   "cards:permanentDeleteCard": appWrite(
-    z.strictObject({ id: documentId() }),
+    Schema.Struct({ id: DocumentId }),
     (ctx, { id }) => {
       permanentDeleteCard(ctx, id);
       return null;
     }
   ),
-  "cards:emptyTrash": appWrite(z.strictObject({}), (ctx) => emptyTrash(ctx)),
+  "cards:emptyTrash": appWrite(Schema.Struct({}), (ctx) => emptyTrash(ctx)),
   "cards:setCardPinned": appWrite(
-    z.strictObject({ cardId: documentId(), pinned: z.boolean() }),
+    Schema.Struct({ cardId: DocumentId, pinned: Schema.Boolean }),
     (ctx, { cardId, pinned }) => {
       setCardPinned(ctx, cardId, pinned);
       return null;
     }
   ),
   "cards:reorderPinnedCards": appWrite(
-    z.strictObject({ cardIds: z.array(documentId()) }),
+    Schema.Struct({ cardIds: Schema.mutable(Schema.Array(DocumentId)) }),
     (ctx, { cardIds }) => {
       reorderPinnedCards(ctx, cardIds);
       return null;

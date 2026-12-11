@@ -1,6 +1,5 @@
-import { Effect } from "effect";
+import { Effect, Option, Schema } from "effect";
 import { Hono } from "hono";
-import { z } from "zod";
 import { fromPromise } from "../../boundary/entry";
 import { handle } from "../../boundary/route";
 import { Vaults } from "../../services";
@@ -11,15 +10,20 @@ import { findSeedPack, isLocalDevWorker, unknownPackMessage } from "./packs";
 // user, on a local stack only (`isLocalDevWorker`). Mounted under the
 // admin-token-gated `/internal` routes.
 
-const SeedBody = z.strictObject({
-  workosUserId: z.string().min(1).max(128),
-  pack: z.string().min(1).max(64),
-  page: z.number().int().min(0).max(1000).optional(),
-  origin: z
-    .string()
-    .url()
-    .refine((value) => /^https?:\/\//u.test(value), "an http(s) URL")
-    .optional(),
+const SeedBody = Schema.Struct({
+  workosUserId: Schema.String.check(Schema.isBetweenLength(1, 128)),
+  pack: Schema.String.check(Schema.isBetweenLength(1, 64)),
+  page: Schema.optional(
+    Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1000 }))
+  ),
+  origin: Schema.optional(
+    Schema.String.check(
+      Schema.makeFilter(
+        (value) => URL.canParse(value) && /^https?:\/\//u.test(value),
+        { expected: "an http(s) URL" }
+      )
+    )
+  ),
 });
 
 /** The live account linked to a WorkOS user, from D1 `users`. */
@@ -50,10 +54,10 @@ export const devSeedRoutes = () => {
             403
           );
         }
-        const parsed = SeedBody.safeParse(
+        const parsed = Schema.decodeUnknownOption(SeedBody)(
           yield* fromPromise(() => c.req.json().catch(() => null))
         );
-        if (!parsed.success) {
+        if (Option.isNone(parsed)) {
           return c.json(
             {
               code: "INVALID",
@@ -63,7 +67,7 @@ export const devSeedRoutes = () => {
             400
           );
         }
-        const { workosUserId, pack, page = 0, origin } = parsed.data;
+        const { workosUserId, pack, page = 0, origin } = parsed.value;
         if (!findSeedPack(pack)) {
           return c.json({ code: "INVALID", error: unknownPackMessage() }, 400);
         }

@@ -4,7 +4,7 @@ import {
   type CardListInclude,
 } from "@teak/shared/publicApiContract";
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
-import { contractQuery, parseInput } from "../../reads/v1/appBacked";
+import { contractQuery, decodeInput } from "../../reads/v1/appBacked";
 import type { V1Reads } from "../../reads/v1/envelope";
 import { v1Json } from "../../reads/v1/envelope";
 import {
@@ -69,7 +69,7 @@ export const CARD_LIBRARY_V1_READS: V1Reads = {
       cursor?: string;
       limit?: number;
     };
-    const args = parseInput(searchCardsPaginatedArgs, {
+    const args = decodeInput(searchCardsPaginatedArgs, {
       ...libraryAppArgs(search),
       paginationOpts: { cursor: cursor ?? null, numItems: limit ?? 50 },
       ...(cachedRelevance ? { useRelevanceScores: true } : {}),

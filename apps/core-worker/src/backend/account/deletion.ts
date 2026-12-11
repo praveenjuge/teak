@@ -6,7 +6,6 @@ import type { Doc } from "@teak/shared/model";
 import { WORKOS_USER_ID } from "@teak/shared/workosIds";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { Effect, Schema } from "effect";
-import { z } from "zod";
 import { causeMessage, runRejectingAsThrown } from "../background/causeMessage";
 import { requirePolarApi } from "../billing/polar";
 import { cardStorageObjectKeys } from "../cards/deleteCard";
@@ -157,7 +156,7 @@ const initiate = async (ctx: AccountContext, owner: UserRow) => {
 
 export const DELETION_WRITES: AccountWrites = {
   "accountDeletion:deleteMyAccount": accountWrite(
-    z.strictObject({}),
+    Schema.Struct({}),
     async (ctx) => {
       const { session, teakUserId } = ctx;
       if (!(session && teakUserId)) {

@@ -1,5 +1,5 @@
-import { z } from "zod";
-import { type AppReads, appRead, documentId } from "../reads/appApi";
+import { Schema } from "effect";
+import { type AppReads, appRead, DocumentId } from "../reads/appApi";
 import {
   findRuleRun,
   folderSummary,
@@ -12,12 +12,12 @@ import { previewFolderRule } from "./rulePreview";
 // or `[]` when no one is signed in.
 
 export const FOLDER_READS: AppReads = {
-  "folders:listFolders": appRead(z.strictObject({}), (ctx) =>
+  "folders:listFolders": appRead(Schema.Struct({}), (ctx) =>
     ctx.teakUserId ? listFolders(ctx) : []
   ),
 
   "folders:getFolder": appRead(
-    z.strictObject({ folderId: z.string() }),
+    Schema.Struct({ folderId: Schema.String }),
     (ctx, { folderId }) => {
       if (!ctx.teakUserId) {
         return null;
@@ -28,13 +28,13 @@ export const FOLDER_READS: AppReads = {
   ),
 
   "folders:getFolderRuleRun": appRead(
-    z.strictObject({ folderId: documentId(), runId: documentId() }),
+    Schema.Struct({ folderId: DocumentId, runId: DocumentId }),
     (ctx, { folderId, runId }) =>
       ctx.teakUserId ? findRuleRun(ctx, folderId, runId) : null
   ),
 
   "folders:previewFolderRule": appRead(
-    z.strictObject({ query: z.string() }),
+    Schema.Struct({ query: Schema.String }),
     (ctx, { query }) => (ctx.teakUserId ? previewFolderRule(ctx, query) : null)
   ),
 };

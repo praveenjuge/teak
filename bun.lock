@@ -51,7 +51,6 @@
         "linkedom": "^0.18.15",
         "postal-mime": "4.2.1",
         "turndown": "^7.2.5",
-        "zod": "catalog:",
       },
       "devDependencies": {
         "@modelcontextprotocol/client": "catalog:",
@@ -346,7 +345,6 @@
     "vadivam-react": "^0.0.83",
     "vite": "8.3.8",
     "wrangler": "^4.166.0",
-    "zod": "4.6.7",
   },
   "packages": {
     "@1natsu/wait-element": ["@1natsu/wait-element@5.0.0", "", { "dependencies": { "defu": "^6.1.4", "many-keys-map": "^3.0.0" } }, "sha512-OY5MEgiBNTfpNJvLn1yVYil2HcSfiJfSh3T3urmO96/mlxvm+frDZxZ1ngT0HO3F9usoyNPd0SnEE0SqrVaaEQ=="],

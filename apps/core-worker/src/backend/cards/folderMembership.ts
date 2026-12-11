@@ -5,7 +5,7 @@ import {
 import type { Doc } from "@teak/shared/model";
 import { MAX_CARD_TAGS, tagKey } from "@teak/shared/tags";
 import { and, asc, eq } from "drizzle-orm";
-import { documentId } from "../reads/appApi";
+import { isDocumentId } from "../reads/appApi";
 import { cards, folderRuleApplications, folders } from "../vault/schema";
 import { refuse, type WriteContext } from "../writes/context";
 import { patchCard } from "./cardWrites";
@@ -33,9 +33,7 @@ export const requireFolderForUser = (
   ctx: WriteContext,
   id: string
 ): FolderDoc => {
-  const folder = documentId().safeParse(id).success
-    ? ctx.docs.get<FolderDoc>(folders, id)
-    : null;
+  const folder = isDocumentId(id) ? ctx.docs.get<FolderDoc>(folders, id) : null;
   if (!folder || folder.deletingAt !== undefined) {
     throw folderNotFound();
   }

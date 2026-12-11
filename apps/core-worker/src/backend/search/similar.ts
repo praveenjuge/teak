@@ -7,7 +7,7 @@ import {
 } from "@teak/shared/search/semantic";
 import { tokenizeSearchInput } from "@teak/shared/search/tokenization";
 import { eq } from "drizzle-orm";
-import { z } from "zod";
+import { Schema } from "effect";
 import type { CardDoc } from "../cards/finish";
 import { appRead } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
@@ -103,7 +103,7 @@ const anchorTitle = (card: CardDoc): string =>
 
 /** `cards:similarAnchorSummary`: the card a "like" search starts from. */
 export const similarAnchorSummary = appRead(
-  z.strictObject({ cardId: z.string() }),
+  Schema.Struct({ cardId: Schema.String }),
   (ctx, { cardId }) => {
     const card = ctx.teakUserId ? loadCard(ctx, cardId) : null;
     if (!card || card.isDeleted) {
