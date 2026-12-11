@@ -1582,7 +1582,7 @@
         "rateLimited": "Zu viele Speicherungen auf einmal. Warten Sie einen Moment und versuchen Sie es erneut.",
         "fileTooLarge": "Diese Datei ist leer oder größer als 100 MB.",
         "unsupportedFile": "Teak kann diese Art von Datei nicht speichern.",
-        "downloadFailed": "Die Website hat Teak diese Datei nicht herunterladen lassen. Speichern Sie sie auf Ihrem Computer und laden Sie sie hier hoch.",
+        "downloadFailed": "Teak konnte diese Datei nicht von der Website herunterladen. Speichern Sie sie auf Ihrem Computer und laden Sie sie hier hoch.",
         "unsafeAddress": "Teak kann keine Dateien von dieser Adresse herunterladen."
       },
       "details": {

@@ -1582,7 +1582,7 @@
         "rateLimited": "Demasiados guardados a la vez. Espera un momento e inténtalo de nuevo.",
         "fileTooLarge": "Este archivo está vacío o supera los 100 MB.",
         "unsupportedFile": "Teak no puede guardar este tipo de archivo.",
-        "downloadFailed": "El sitio no permitió que Teak descargara este archivo. Guárdelo en su equipo y súbalo aquí.",
+        "downloadFailed": "Teak no pudo descargar este archivo del sitio. Guárdelo en su equipo y súbalo aquí.",
         "unsafeAddress": "Teak no puede descargar archivos de esta dirección."
       },
       "details": {

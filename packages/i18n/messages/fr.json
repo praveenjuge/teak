@@ -1582,7 +1582,7 @@
         "rateLimited": "Trop d’enregistrements à la fois. Patientez un instant, puis réessayez.",
         "fileTooLarge": "Ce fichier est vide ou dépasse 100 Mo.",
         "unsupportedFile": "Teak ne peut pas enregistrer ce type de fichier.",
-        "downloadFailed": "Le site n’a pas laissé Teak télécharger ce fichier. Enregistrez-le sur votre ordinateur, puis importez-le ici.",
+        "downloadFailed": "Teak n’a pas pu télécharger ce fichier depuis le site. Enregistrez-le sur votre ordinateur, puis importez-le ici.",
         "unsafeAddress": "Teak ne peut pas télécharger de fichiers depuis cette adresse."
       },
       "details": {

@@ -34,9 +34,13 @@ describe("getPopupStatus", () => {
     ["UNSUPPORTED_TYPE", "Teak can't save this kind of file."],
     [
       "ASSET_DOWNLOAD_FAILED",
-      "The site didn't let Teak download this file. Save it to your computer, then upload it here.",
+      "Teak couldn't download this file from the site. Save it to your computer, then upload it here.",
     ],
     ["UNSAFE_ASSET_URL", "Teak can't download files from this address."],
+    [
+      "ASSET_IS_PAGE",
+      "Teak couldn't download this file from the site. Save it to your computer, then upload it here.",
+    ],
   ])("words a %s failure in the popup's language", (code, detail) => {
     const error = { code, error: "Failed to fetch" };
     expect(status({ autoSave: { ...error, state: "error" } })?.detail).toBe(

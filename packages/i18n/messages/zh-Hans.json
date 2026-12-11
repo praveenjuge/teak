@@ -1582,7 +1582,7 @@
         "rateLimited": "保存过于频繁。请稍等片刻后重试。",
         "fileTooLarge": "此文件为空或超过 100 MB。",
         "unsupportedFile": "Teak 无法保存此类文件。",
-        "downloadFailed": "该网站不允许 Teak 下载此文件。请先保存到电脑，再在此处上传。",
+        "downloadFailed": "Teak 无法从该网站下载此文件。请先保存到电脑，再在此处上传。",
         "unsafeAddress": "Teak 无法从此地址下载文件。"
       },
       "details": {

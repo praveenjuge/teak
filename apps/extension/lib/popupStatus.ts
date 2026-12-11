@@ -62,6 +62,8 @@ const DETAIL_BY_CODE: Record<
   | "unsupportedFile"
 > = {
   ASSET_DOWNLOAD_FAILED: "downloadFailed",
+  // An image that answers with a page: a login wall or a bot check.
+  ASSET_IS_PAGE: "downloadFailed",
   FILE_TOO_LARGE: "fileTooLarge",
   NETWORK_ERROR: "unreachable",
   RATE_LIMITED: "rateLimited",
