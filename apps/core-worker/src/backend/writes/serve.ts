@@ -9,6 +9,7 @@ import { applicationDisconnect } from "../account/workos";
 import type { ApiCardSource } from "../auth/v1Caller";
 import type { ReadResponse } from "../reads/appApi";
 import type { ReadEnv, SessionCaller } from "../reads/context";
+import { seenV1Answer } from "../reads/v1/answerWatch";
 import { gatewayHeaders, respond } from "../reads/v1/envelope";
 import { accountContext, appWriteAnswer } from "./app";
 import type { WriteStores } from "./run";
@@ -114,7 +115,7 @@ export const writeAnswer = Effect.fn("writeAnswer")(function* (
     now,
     teakUserId: call.teakUserId,
   };
-  return yield* v1WriteAnswer(call.operationId, {
+  const answer = yield* v1WriteAnswer(call.operationId, {
     body,
     cardSource: call.cardSource,
     idempotencyKey: call.idempotencyKey,
@@ -130,6 +131,7 @@ export const writeAnswer = Effect.fn("writeAnswer")(function* (
     stores,
     url: call.url,
   });
+  return seenV1Answer(call.operationId, answer);
 });
 
 /** `writeAnswer` as a Promise. */

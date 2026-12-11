@@ -3,4 +3,4 @@
 ".sql" = "text"
 
 [test]
-preload = ["./src/test/workersRuntime.ts"]
+preload = ["./src/test/workersRuntime.ts", "./src/test/v1Answers.ts"]

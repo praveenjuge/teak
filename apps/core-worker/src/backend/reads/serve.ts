@@ -11,6 +11,7 @@ import type {
 } from "./context";
 import { APP_READS } from "./registry";
 import { sessionTeakUserId } from "./session";
+import { seenV1Answer } from "./v1/answerWatch";
 import { respond, v1Json, v1ReadAnswer } from "./v1/envelope";
 import { V1_READS } from "./v1/reads";
 
@@ -80,11 +81,14 @@ export const readAnswer = Effect.fn("readAnswer")(function* (
     session: call.session,
     teakUserId: call.teakUserId,
   };
-  return yield* v1ReadAnswer(read, ctx, {
-    params: call.params,
-    query: new URL(call.url).searchParams,
-    url: call.url,
-  });
+  return seenV1Answer(
+    call.operationId,
+    yield* v1ReadAnswer(read, ctx, {
+      params: call.params,
+      query: new URL(call.url).searchParams,
+      url: call.url,
+    })
+  );
 });
 
 /** `readAnswer` as a Promise. */
