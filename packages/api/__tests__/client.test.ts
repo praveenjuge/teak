@@ -138,6 +138,24 @@ describe("makeV1Client", () => {
     expect(drift[0]).toStartWith("getCard: ");
   });
 
+  test("a 2xx status the contract doesn't name comes back as sent", async () => {
+    const drift: string[] = [];
+    const created = { appUrl: null, cardId: "c1", status: "created" };
+    const { exit } = await run(
+      () => json(201, created),
+      (client) =>
+        client
+          .call("createCard", { payload: { content: "hello" } })
+          .pipe(
+            Effect.provideService(V1AnswerDrift, (id, problem) =>
+              drift.push(`${id}: ${problem}`)
+            )
+          )
+    );
+    expect(Exit.isSuccess(exit) ? exit.value : exit).toEqual(created as never);
+    expect(drift).toEqual(["createCard: status 201 isn't in the contract"]);
+  });
+
   test("a body that isn't JSON is unreadable", async () => {
     const { exit } = await run(
       () => new Response("<html>", { status: 200 }),

@@ -9,7 +9,7 @@ related:
   - /docs/cli
 ---
 
-`teak-sdk` is the typed client for the [Teak API](/docs/api), with no runtime dependencies. The [CLI](/docs/cli), browser extension and Raycast use it.
+`teak-sdk` is the typed client for the [Teak API](/docs/api), with no runtime dependencies. Effect programs can use it as Effects from `teak-sdk/effect`. The [CLI](/docs/cli), browser extension and Raycast use it.
 
 ![A TypeScript file using teak-sdk to create a card and search the library](../images/sdk.webp)
 
@@ -58,6 +58,29 @@ Pass `{ idempotencyKey }` to `cards.create`, `cards.createFromFile` or `cards.bu
 Errors are `TeakApiError`s with a `code`, `status`, `retryAt` and `requestId`; `ERROR_CODES` lists every code. A `kind` groups them for wording, such as `auth` (sign in again), `rate_limited` or `network`. A non-JSON response, such as a proxy's error page, gets its code from its status and `retryAt` from `Retry-After`.
 
 Reads, and writes with an `idempotencyKey`, retry up to twice when Teak is busy (`429`, `502`, `503`, `504`, or a `409 IN_PROGRESS` replay) or the network drops, waiting as `Retry-After` asks up to 5 seconds; a longer wait is returned as the error. `retries: 0` turns this off. Writes without a key are never sent twice.
+
+## Use it from Effect
+
+`teak-sdk/effect` is the same client for [Effect](https://effect.website) programs, and the Promise client runs it underneath. Every method returns an `Effect` that fails with a `TeakApiError` (its `_tag` is `"TeakApiError"`), interrupting a call cancels its request, `cards.pages` is a `Stream`, and the waits sleep on Effect's clock. Install `effect` 4.2 or later beside it; this entry uses your copy instead of bundling its own.
+
+```ts
+import { Effect } from "effect";
+import { staticTokenProvider } from "teak-sdk";
+import { TeakClient } from "teak-sdk/effect";
+
+const program = Effect.gen(function* () {
+  const teak = yield* TeakClient;
+  const { cardId } = yield* teak.cards.create({ content: "A note from my script" });
+  return yield* teak.cards.get(cardId);
+}).pipe(
+  Effect.catchTag("TeakApiError", (error) => Effect.logError(error.code)),
+  Effect.provide(
+    TeakClient.layer({ tokenProvider: staticTokenProvider(process.env.TEAK_API_KEY!) })
+  )
+);
+```
+
+`makeTeakClient(options)` returns the same client without the service, and `waitForEffect` polls anything else.
 
 ## Token providers
 

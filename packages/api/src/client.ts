@@ -189,24 +189,41 @@ const decoderOf = (id: PublicApiOperationId): Decoder => {
   return decoder;
 };
 
-/** The answer decoded by the contract, or as sent where it doesn't fit. */
+const isDecodeError = (error: unknown) =>
+  (error as { _tag?: string })._tag === "HttpClientError" &&
+  (error as { reason?: { _tag?: string } }).reason?._tag === "DecodeError";
+
+/** A 2xx status the contract doesn't name for the operation. */
+const isUndeclaredStatus = (error: unknown) =>
+  isDecodeError(error) &&
+  (error as { reason: { description?: string } }).reason.description ===
+    "undeclared status code";
+
+/**
+ * The answer decoded by the contract, or as sent where it doesn't fit: a
+ * body the schema refuses, or a 2xx status it doesn't name.
+ */
 const readAnswer = (
   id: PublicApiOperationId,
   response: HttpClientResponse.HttpClientResponse
 ) =>
   decoderOf(id)(response).pipe(
     Effect.catch((error) =>
-      Schema.isSchemaError(error)
+      Schema.isSchemaError(error) || isUndeclaredStatus(error)
         ? Effect.gen(function* () {
             const report = yield* Effect.service(V1AnswerDrift);
-            report(id, explainFirstIssue(error.issue));
+            report(
+              id,
+              Schema.isSchemaError(error)
+                ? explainFirstIssue(error.issue)
+                : `status ${response.status} isn't in the contract`
+            );
             return yield* response.json;
           })
         : Effect.fail(error)
     ),
     Effect.mapError((error) =>
-      (error as { _tag?: string })._tag === "HttpClientError" &&
-      (error as { reason?: { _tag?: string } }).reason?._tag === "DecodeError"
+      isDecodeError(error)
         ? new V1AnswerUnreadable({ status: response.status })
         : error
     )

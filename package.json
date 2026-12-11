@@ -59,6 +59,7 @@
   },
   "catalog": {
     "@modelcontextprotocol/client": "2.5.0",
+    "@effect/platform-node": "4.2.1",
     "@polar-sh/sdk": "^1.6.0",
     "@cf-wasm/photon": "^0.4.0",
     "@effect/platform-cloudflare": "4.2.1",

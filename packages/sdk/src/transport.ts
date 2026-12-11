@@ -11,7 +11,7 @@ import {
   publicApiOperationSpec,
   publicApiPathParams,
 } from "@teak/shared/publicApiContract";
-import { Duration, Effect, Exit, Option } from "effect";
+import { Duration, Effect, Option } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { errorFromResponse, TeakApiError } from "./errors";
 
@@ -47,7 +47,6 @@ export interface CallInput {
   headers?: Record<string, string>;
   params?: Record<string, string>;
   query?: object;
-  signal?: AbortSignal;
 }
 
 /**
@@ -154,37 +153,6 @@ const cancellableBodies = (fetchImpl: typeof fetch): typeof fetch =>
     });
   }) as typeof fetch;
 
-/** Fails with TIMEOUT once the caller cancels. */
-const cancelled = (signal: AbortSignal | undefined) =>
-  Effect.callback<never, TeakApiError>((resume) => {
-    if (!signal) {
-      return;
-    }
-    const onAbort = () => resume(Effect.fail(new TeakApiError("TIMEOUT")));
-    if (signal.aborted) {
-      onAbort();
-      return;
-    }
-    signal.addEventListener("abort", onAbort, { once: true });
-    return Effect.sync(() => signal.removeEventListener("abort", onAbort));
-  });
-
-/** Runs an SDK call; rejects with the `TeakApiError` it failed with. */
-const runCall = async <A>(effect: Effect.Effect<A, TeakApiError>) => {
-  const exit = await Effect.runPromiseExit(effect);
-  if (Exit.isSuccess(exit)) {
-    return exit.value;
-  }
-  const failure = exit.cause.reasons.find((reason) => reason._tag === "Fail");
-  if (failure) {
-    throw (failure as { error: TeakApiError }).error;
-  }
-  const defect = exit.cause.reasons.find((reason) => reason._tag === "Die");
-  throw defect
-    ? (defect as { defect: unknown }).defect
-    : new Error("Cancelled");
-};
-
 export const createTransport = (options: TransportOptions) => {
   let client: V1Client | undefined;
   const fetchImpl = cancellableBodies(options.fetch);
@@ -203,33 +171,28 @@ export const createTransport = (options: TransportOptions) => {
     input: CallInput,
     token: string
   ): Effect.Effect<unknown, TeakApiError> =>
-    input.signal?.aborted
-      ? Effect.fail(new TeakApiError("TIMEOUT"))
-      : v1()
-          .call(operationId, {
-            ...(input.params ? { params: input.params } : {}),
-            ...(input.query ? { query: definedOnly(input.query) } : {}),
-            ...(input.body === undefined
-              ? {}
-              : { payload: asSent(input.body) }),
-          } as V1CallInput<typeof operationId>)
-          .pipe(
-            Effect.mapError(asTeakError),
-            Effect.timeoutOption(Duration.millis(options.timeoutMs)),
-            Effect.flatMap(
-              Option.match({
-                onNone: () => Effect.fail(new TeakApiError("TIMEOUT")),
-                onSome: Effect.succeed,
-              })
-            ),
-            (sent) => Effect.raceFirst(sent, cancelled(input.signal)),
-            Effect.provideService(V1Bearer, token),
-            Effect.provideService(V1Headers, {
-              ...input.headers,
-              "User-Agent": options.userAgent,
-            }),
-            Effect.provideService(FetchHttpClient.Fetch, fetchImpl)
-          );
+    v1()
+      .call(operationId, {
+        ...(input.params ? { params: input.params } : {}),
+        ...(input.query ? { query: definedOnly(input.query) } : {}),
+        ...(input.body === undefined ? {} : { payload: asSent(input.body) }),
+      } as V1CallInput<typeof operationId>)
+      .pipe(
+        Effect.mapError(asTeakError),
+        Effect.timeoutOption(Duration.millis(options.timeoutMs)),
+        Effect.flatMap(
+          Option.match({
+            onNone: () => Effect.fail(new TeakApiError("TIMEOUT")),
+            onSome: Effect.succeed,
+          })
+        ),
+        Effect.provideService(V1Bearer, token),
+        Effect.provideService(V1Headers, {
+          ...input.headers,
+          "User-Agent": options.userAgent,
+        }),
+        Effect.provideService(FetchHttpClient.Fetch, fetchImpl)
+      );
 
   /** Attempts until one answers, a failure can't be retried, or none are left. */
   const withRetries = (
@@ -269,17 +232,17 @@ export const createTransport = (options: TransportOptions) => {
     operationId: PublicApiOperationId,
     input: CallInput,
     parser: (payload: unknown) => T
-  ): Promise<T> => {
+  ): Effect.Effect<T, TeakApiError> => {
     const missing = publicApiPathParams(operationId).find(
       (name) => !input.params?.[name]
     );
     if (missing) {
-      return Promise.reject(
+      return Effect.fail(
         new TeakApiError("INVALID_INPUT", `${missing} is required.`)
       );
     }
     const { tokenProvider } = options;
-    const program = Effect.gen(function* () {
+    return Effect.gen(function* () {
       const first = yield* token(() => tokenProvider.getAccessToken());
       const answer = yield* withRetries(operationId, input, first).pipe(
         Effect.catchIf(
@@ -305,7 +268,6 @@ export const createTransport = (options: TransportOptions) => {
             : new TeakApiError("PARSE_ERROR"),
       });
     });
-    return runCall(program);
   };
 
   return { call };

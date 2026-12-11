@@ -108,7 +108,12 @@ const defaultErrorMessage = (code: TeakApiErrorCode) => {
   return DEFAULT_MESSAGE[errorKindFor(code)] ?? "The Teak request failed.";
 };
 
+/**
+ * A failed Teak call. Promise callers catch it as an `Error`; Effect
+ * callers (`teak-sdk/effect`) catch it with `catchTag("TeakApiError")`.
+ */
 export class TeakApiError extends Error {
+  readonly _tag = "TeakApiError" as const;
   code: TeakApiErrorCode;
   requestId?: string;
   retryAt?: number;

@@ -7,6 +7,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const sourceRoot = resolve(here, "src");
 const sharedRoot = resolve(here, "../shared");
 const entry = resolve(sourceRoot, "index.ts");
+const effectEntry = resolve(sourceRoot, "effect.ts");
 const output = resolve(here, "dist");
 const typesOutput = resolve(output, "types");
 
@@ -86,6 +87,23 @@ const rewriteSpecifiers: ts.TransformerFactory<ts.SourceFile | ts.Bundle> = (
         node.attributes
       );
     }
+    // Inferred types name other files inline: `import("./model").Card`.
+    if (
+      ts.isImportTypeNode(node) &&
+      ts.isLiteralTypeNode(node.argument) &&
+      ts.isStringLiteral(node.argument.literal)
+    ) {
+      return ts.factory.updateImportTypeNode(
+        node,
+        ts.factory.createLiteralTypeNode(
+          rewrite(node.argument.literal) as ts.StringLiteral
+        ),
+        node.attributes,
+        node.qualifier,
+        node.typeArguments,
+        node.isTypeOf
+      );
+    }
     return ts.visitEachChild(node, visit, context);
   };
   return (root) => {
@@ -98,7 +116,7 @@ const rewriteSpecifiers: ts.TransformerFactory<ts.SourceFile | ts.Bundle> = (
 
 rmSync(output, { recursive: true, force: true });
 
-const program = ts.createProgram([entry], options);
+const program = ts.createProgram([entry, effectEntry], options);
 const unmapped = resolve(output, "unmapped");
 const emitted = program.emit(
   undefined,
@@ -109,7 +127,15 @@ const emitted = program.emit(
     );
     const target = declarationPath(source);
     mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, text);
+    // Types the checker prints late (a heritage clause's inferred type) skip
+    // the transformer; their `import("./x")` needs its extension too.
+    writeFileSync(
+      target,
+      text.replace(
+        /import\("(\.{1,2}\/[^"]+?)(?<!\.js)"\)/g,
+        (_, path: string) => `import("${path}.js")`
+      )
+    );
   },
   undefined,
   true,
@@ -135,12 +161,27 @@ const bundled = await Bun.build({
   naming: "index.js",
   target: "browser",
   format: "esm",
-  // Effect is bundled in (the package has no runtime dependencies), so the
-  // published file is minified; its types ship separately in `types/`.
+  // Effect is bundled in (the default entry has no runtime dependencies),
+  // so the published file is minified; its types ship separately in `types/`.
   minify: true,
 });
 if (!bundled.success) {
   throw new AggregateError(bundled.logs, "SDK bundle failed");
+}
+
+// `teak-sdk/effect` imports `effect` (a peer dependency) rather than
+// carrying its own copy, so its services and errors are the caller's.
+const effectBundle = await Bun.build({
+  entrypoints: [effectEntry],
+  outdir: output,
+  naming: "effect.js",
+  target: "browser",
+  format: "esm",
+  external: ["effect", "effect/*"],
+  minify: true,
+});
+if (!effectBundle.success) {
+  throw new AggregateError(effectBundle.logs, "SDK Effect bundle failed");
 }
 
 const workspace = JSON.parse(
@@ -155,7 +196,10 @@ const published = {
   type: workspace.type,
   exports: {
     ".": { types: "./types/index.d.ts", import: "./index.js" },
+    "./effect": { types: "./types/effect.d.ts", import: "./effect.js" },
   },
+  peerDependencies: workspace.peerDependencies,
+  peerDependenciesMeta: workspace.peerDependenciesMeta,
   publishConfig: workspace.publishConfig,
 };
 writeFileSync(

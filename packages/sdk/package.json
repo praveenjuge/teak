@@ -25,7 +25,8 @@
   "author": "Praveen Juge <hello@praveenjuge.com>",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./effect": "./src/effect.ts"
   },
   "scripts": {
     "build": "bun --no-env-file run build.ts",
@@ -34,12 +35,21 @@
   },
   "devDependencies": {
     "@teak/api": "workspace:*",
+    "@teak/effect-test": "workspace:*",
     "@teak/shared": "workspace:*",
     "@types/bun": "catalog:",
     "@types/node": "catalog:",
     "@typescript/native": "catalog:",
     "effect": "catalog:",
     "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "effect": "^4.2.1"
+  },
+  "peerDependenciesMeta": {
+    "effect": {
+      "optional": true
+    }
   },
   "publishConfig": {
     "access": "public",

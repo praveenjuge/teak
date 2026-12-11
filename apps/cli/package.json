@@ -38,11 +38,13 @@
     "typecheck": "effect-tsgo tsc --noEmit"
   },
   "devDependencies": {
+    "@effect/platform-node": "4.2.1",
     "@teak/i18n": "workspace:*",
     "@teak/shared": "workspace:*",
     "@types/node": "^26.6.12",
     "@typescript/native": "npm:typescript@7.0.2",
     "commander": "^15.0.0",
+    "effect": "4.2.1",
     "teak-sdk": "workspace:*"
   },
   "engines": {
