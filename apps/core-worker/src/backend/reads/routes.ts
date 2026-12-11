@@ -134,23 +134,29 @@ export const readRoutes = (keySet: (env: Env) => JWTVerifyGetKey) => {
         const teakUserId = sessionTeakUserId(session);
         const body = yield* fromPromise(() => c.req.text());
         const answer = yield* Vaults.use((vaults) =>
-          vaults.call(teakUserId ?? NO_USER_VAULT, (vault) =>
+          vaults.call(teakUserId ?? NO_USER_VAULT, (vault, trace) =>
             kind === "query"
-              ? vault.serveRead({
-                  kind: "app",
-                  name: fn.name,
-                  body,
-                  requestUrl: c.req.url,
-                  session,
-                })
-              : vault.serveWrite({
-                  kind: "app",
-                  name: fn.name,
-                  body,
-                  requestUrl: c.req.url,
-                  session,
-                  teakUserId,
-                })
+              ? vault.serveRead(
+                  {
+                    kind: "app",
+                    name: fn.name,
+                    body,
+                    requestUrl: c.req.url,
+                    session,
+                  },
+                  trace
+                )
+              : vault.serveWrite(
+                  {
+                    kind: "app",
+                    name: fn.name,
+                    body,
+                    requestUrl: c.req.url,
+                    session,
+                    teakUserId,
+                  },
+                  trace
+                )
           )
         );
         return fromReadResponse(answer);

@@ -4,6 +4,7 @@ import migrations from "../../../migrations/vault/migrations.js";
 import type { InboundAnswer } from "../../email/ingest";
 import { type InboundCall, serveInboundInVault } from "../../email/serve";
 import type { WorkflowRpcGuard } from "../../protocol";
+import { inVaultTrace } from "../../services/clientTraces";
 import { Vaults } from "../../services/vaults";
 import { CardProcessingVault } from "../../workflows/cardProcessing/vault/rpc";
 import { ExportVault } from "../../workflows/export/vault/rpc";
@@ -60,6 +61,14 @@ const asThrown = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     )
   );
 
+/** What a served call runs: its operation, app function or kind. */
+const operationOf = (call: ReadCall | WriteCall): string => {
+  if (call.kind === "v1") {
+    return call.operationId;
+  }
+  return call.kind === "app" ? call.name : call.kind;
+};
+
 export class UserVault extends DurableObject<Env> {
   /** The vault's services (vaultStorage.ts), built once as it wakes. */
   private readonly runtime: ManagedRuntime.ManagedRuntime<VaultServices, never>;
@@ -81,22 +90,53 @@ export class UserVault extends DurableObject<Env> {
     return this.runtime.runSync(asThrown(effect));
   }
 
-  serveRead(call: ReadCall): Promise<ReadResponse> {
-    return this.run(
-      Effect.gen({ self: this }, function* () {
-        const storage = yield* VaultStorage;
-        const env = yield* VaultEnv;
-        const { global, vault: db } = storage.stores();
-        return yield* readAnswer({ global, vault: db }, env, call);
-      })
+  /**
+   * `effect` as the span `name` for `call`, joined to the app's trace
+   * `trace` names (a `traceparent`) and exported, when there is one.
+   */
+  private traced<A, E, R>(
+    name: string,
+    call: ReadCall | WriteCall,
+    trace: string | undefined,
+    effect: Effect.Effect<A, E, R>
+  ): Effect.Effect<A, E, R> {
+    return effect.pipe(
+      Effect.withSpan(name, {
+        attributes: {
+          "teak.call": call.kind,
+          "teak.operation": operationOf(call),
+        },
+      }),
+      inVaultTrace(trace, this.env, (promise) => this.ctx.waitUntil(promise))
     );
   }
 
-  serveWrite(call: WriteCall): Promise<ReadResponse> {
+  serveRead(call: ReadCall, trace?: string): Promise<ReadResponse> {
     return this.run(
-      vault.asOwner(
-        call.teakUserId,
-        this.withStores((stores, env) => writeAnswer(stores, env, call))
+      this.traced(
+        "UserVault.serveRead",
+        call,
+        trace,
+        Effect.gen({ self: this }, function* () {
+          const storage = yield* VaultStorage;
+          const env = yield* VaultEnv;
+          const { global, vault: db } = storage.stores();
+          return yield* readAnswer({ global, vault: db }, env, call);
+        })
+      )
+    );
+  }
+
+  serveWrite(call: WriteCall, trace?: string): Promise<ReadResponse> {
+    return this.run(
+      this.traced(
+        "UserVault.serveWrite",
+        call,
+        trace,
+        vault.asOwner(
+          call.teakUserId,
+          this.withStores((stores, env) => writeAnswer(stores, env, call))
+        )
       )
     );
   }

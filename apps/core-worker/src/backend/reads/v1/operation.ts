@@ -82,27 +82,33 @@ export const v1Operation = (
   }
   const { teakUserId } = caller;
   return Vaults.use((vaults) =>
-    vaults.call(teakUserId, (vault) =>
+    vaults.call(teakUserId, (vault, trace) =>
       runsAsWrite(call)
-        ? vault.serveWrite({
-            kind: "v1",
-            body: call.body,
-            cardSource: caller.cardSource,
-            idempotencyKey: call.idempotencyKey,
-            operationId: call.operationId,
-            params: call.params,
-            session: caller.session,
-            teakUserId,
-            url: call.url,
-          })
-        : vault.serveRead({
-            kind: "v1",
-            operationId: call.operationId,
-            params: call.params,
-            session: caller.session,
-            teakUserId,
-            url: call.url,
-          })
+        ? vault.serveWrite(
+            {
+              kind: "v1",
+              body: call.body,
+              cardSource: caller.cardSource,
+              idempotencyKey: call.idempotencyKey,
+              operationId: call.operationId,
+              params: call.params,
+              session: caller.session,
+              teakUserId,
+              url: call.url,
+            },
+            trace
+          )
+        : vault.serveRead(
+            {
+              kind: "v1",
+              operationId: call.operationId,
+              params: call.params,
+              session: caller.session,
+              teakUserId,
+              url: call.url,
+            },
+            trace
+          )
     )
   ).pipe(Effect.map(fromReadResponse));
 };

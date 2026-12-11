@@ -1,13 +1,22 @@
 import { withExportableAttributes } from "@teak/api/tracing";
 import { POSTHOG_INGEST_HOST } from "@teak/shared/posthog";
-import { Effect, Exit, Layer, Option, Redacted, Scope, Tracer } from "effect";
+import {
+  Context,
+  Effect,
+  Exit,
+  Layer,
+  Option,
+  Redacted,
+  Scope,
+  Tracer,
+} from "effect";
 import { FetchHttpClient, Headers, HttpTraceContext } from "effect/http";
 import {
   OtlpExporter,
   OtlpSerialization,
   OtlpTracer,
 } from "effect/observability";
-import { TeakConfig } from "./config";
+import { readSecret, settings, TeakConfig } from "./config";
 import type { WaitUntil } from "./errorReporting";
 
 // One trace from a click to the vault, on the Worker's side. An app that
@@ -50,11 +59,44 @@ export const posthogTracerLayer = (
     Layer.provide(FetchHttpClient.layer)
   );
 
+/** Whether this run's spans are exported in an app's sampled trace. */
+export const ClientTrace = Context.Reference<boolean>("teak/ClientTrace", {
+  defaultValue: () => false,
+});
+
+/**
+ * Runs `self` as part of `parent`'s trace, exporting its spans to PostHog
+ * with `token`. The export finishes after the answer, through `waitUntil`.
+ */
+export const exportedUnder =
+  (
+    parent: Tracer.AnySpan,
+    token: Redacted.Redacted<string>,
+    waitUntil: WaitUntil
+  ) =>
+  <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+    Effect.gen(function* () {
+      const scope = yield* Scope.make();
+      const context = yield* Layer.buildWithScope(
+        posthogTracerLayer(token),
+        scope
+      );
+      return yield* self.pipe(
+        Effect.withParentSpan(parent),
+        Effect.provideContext(context),
+        Effect.provideService(ClientTrace, true),
+        Effect.ensuring(
+          Effect.sync(() =>
+            waitUntil(Effect.runPromise(Scope.close(scope, Exit.void)))
+          )
+        )
+      );
+    });
+
 /**
  * Runs `self` in the trace `headers` carry on, exporting its spans to
  * PostHog, when the app sampled that trace and the Worker has a PostHog
- * token. The export finishes after the answer, through `waitUntil`.
- * Otherwise `self` runs as it is.
+ * token. Otherwise `self` runs as it is.
  */
 export const inClientTrace =
   (headers: globalThis.Headers, waitUntil: WaitUntil) =>
@@ -70,18 +112,42 @@ export const inClientTrace =
       if (Option.isNone(config.posthogProjectToken)) {
         return yield* self;
       }
-      const scope = yield* Scope.make();
-      const context = yield* Layer.buildWithScope(
-        posthogTracerLayer(config.posthogProjectToken.value),
-        scope
-      );
       return yield* self.pipe(
-        Effect.withParentSpan(parent.value),
-        Effect.provideContext(context),
-        Effect.ensuring(
-          Effect.sync(() =>
-            waitUntil(Effect.runPromise(Scope.close(scope, Exit.void)))
-          )
-        )
+        exportedUnder(parent.value, config.posthogProjectToken.value, waitUntil)
       );
     });
+
+/**
+ * The `traceparent` to hand a vault call, so the vault's spans join the
+ * app's trace: only inside an exported trace, else undefined.
+ */
+export const traceparentForVault: Effect.Effect<string | undefined> =
+  Effect.gen(function* () {
+    if (!(yield* ClientTrace)) {
+      return;
+    }
+    const span = yield* Effect.option(Effect.currentSpan);
+    return Option.match(span, {
+      onNone: () => undefined,
+      onSome: (current) => `00-${current.traceId}-${current.spanId}-01`,
+    });
+  });
+
+/**
+ * In the vault: runs `self` in the trace `traceparent` names, exporting its
+ * spans to PostHog, when there is one and `env` has a PostHog token.
+ */
+export const inVaultTrace =
+  (traceparent: string | undefined, env: object, waitUntil: WaitUntil) =>
+  <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> => {
+    const token = readSecret(env, settings.posthogProjectToken);
+    if (!(traceparent && token)) {
+      return self;
+    }
+    const parent = HttpTraceContext.w3c(
+      Headers.fromInput({ traceparent })
+    ).pipe(Option.filter((span) => span.sampled));
+    return Option.isNone(parent)
+      ? self
+      : self.pipe(exportedUnder(parent.value, Redacted.make(token), waitUntil));
+  };

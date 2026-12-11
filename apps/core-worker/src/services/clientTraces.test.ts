@@ -7,7 +7,12 @@ import {
   OTLP_TRACES_PATH,
 } from "../backend/tracing/otlpProxy";
 import { handle, type RouteEnv } from "../boundary/route";
-import { POSTHOG_TRACES_URL, sampledParent } from "./clientTraces";
+import {
+  inVaultTrace,
+  POSTHOG_TRACES_URL,
+  sampledParent,
+} from "./clientTraces";
+import { Vaults } from "./vaults";
 
 const TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
 const PARENT_ID = "00f067aa0ba902b7";
@@ -65,13 +70,24 @@ const app = new Hono<RouteEnv>()
       )
     )
   )
+  .get(
+    "/vault",
+    handle(() =>
+      Vaults.use((vaults) =>
+        vaults.call("u1", (_vault, trace) => new Response(trace ?? "none"))
+      )
+    )
+  )
   .post(
     OTLP_TRACES_PATH,
     handle((c) => forwardTraces(c.req.raw))
   );
 
 const env = (token?: string) =>
-  (token ? { POSTHOG_PROJECT_TOKEN: token } : {}) as never;
+  ({
+    USER_VAULT: { getByName: () => ({}) },
+    ...(token ? { POSTHOG_PROJECT_TOKEN: token } : {}),
+  }) as never;
 
 const traceparent = (flags: "00" | "01") =>
   `00-${TRACE_ID}-${PARENT_ID}-${flags}`;
@@ -161,6 +177,69 @@ describe("a route in an app's sampled trace", () => {
       await settled();
     }
     expect(sent.filter((r) => r.url === POSTHOG_TRACES_URL)).toHaveLength(0);
+  });
+});
+
+describe("the trace into the vault", () => {
+  test("a vault call in an exported trace hands the vault its traceparent", async () => {
+    captureFetch();
+    for (const [flags, token, expected] of [
+      ["01", "phc_test", new RegExp(`^00-${TRACE_ID}-[0-9a-f]{16}-01$`)],
+      ["00", "phc_test", /^none$/],
+      ["01", undefined, /^none$/],
+    ] as const) {
+      const { ctx, settled } = invocation();
+      const response = await app.request(
+        "/vault",
+        { headers: { traceparent: traceparent(flags) } },
+        env(token),
+        ctx
+      );
+      const text = await response.text();
+      await settled();
+      expect(text).toMatch(expected);
+      // The vault's parent is the Worker's own span, not the app's.
+      expect(text.includes(PARENT_ID)).toBe(false);
+    }
+  });
+
+  test("the vault exports its spans under the traceparent it was handed", async () => {
+    const sent = captureFetch();
+    const pending: Promise<unknown>[] = [];
+    await Effect.runPromise(
+      Effect.void.pipe(
+        Effect.withSpan("UserVault.serveRead", {
+          attributes: { "teak.operation": "getCard", "card.content": "x" },
+        }),
+        inVaultTrace(
+          traceparent("01"),
+          { POSTHOG_PROJECT_TOKEN: "phc_test" },
+          (promise) => pending.push(promise)
+        )
+      )
+    );
+    await Promise.all(pending);
+    const [span] = exportedSpans(sent);
+    expect(span).toMatchObject({
+      name: "UserVault.serveRead",
+      parentSpanId: PARENT_ID,
+      traceId: TRACE_ID,
+    });
+    expect(span?.attributes.map((a) => a.key)).toEqual(["teak.operation"]);
+    // Without a traceparent or a token, nothing leaves.
+    sent.length = 0;
+    await Effect.runPromise(
+      Effect.void.pipe(
+        Effect.withSpan("quiet"),
+        inVaultTrace(undefined, { POSTHOG_PROJECT_TOKEN: "phc_test" }, () => {
+          throw new Error("nothing to flush");
+        }),
+        inVaultTrace(traceparent("01"), {}, () => {
+          throw new Error("nothing to flush");
+        })
+      )
+    );
+    expect(sent).toHaveLength(0);
   });
 });
 
