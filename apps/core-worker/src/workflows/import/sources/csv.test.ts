@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   detectCsvDelimiter,
   parseCsvRecords,
   parseCsvRows,
   readCsvTable,
+  strictCsvRows,
 } from "./csv";
 import { cleanTags, folderPath, parseSourceDate } from "./sourceItems";
 
@@ -152,5 +155,37 @@ describe("source item helpers", () => {
     expect(parseSourceDate("not a date")).toBeUndefined();
     expect(parseSourceDate("0")).toBeUndefined();
     expect(parseSourceDate("")).toBeUndefined();
+  });
+});
+
+describe("strict CSV first", () => {
+  const fixtures = join(import.meta.dir, "fixtures");
+  const files = [
+    ...readdirSync(join(fixtures, "csv")).map((name) => join("csv", name)),
+    ...readdirSync(fixtures).filter((name) => name.endsWith(".csv")),
+  ];
+
+  test.each(files)("%s reads strictly, as the lenient reader does", (file) => {
+    const text = readFileSync(join(fixtures, file), "utf8").replace(
+      /^\uFEFF/u,
+      ""
+    );
+    const strict = strictCsvRows(text, detectCsvDelimiter(text), 10_000);
+    expect(strict).toEqual(
+      parseCsvRecords(text, {
+        delimiter: detectCsvDelimiter(text),
+      }).rows
+    );
+  });
+
+  test("a file that isn't RFC 4180 falls back to the lenient reader", () => {
+    for (const text of [
+      'title,url\nA 5" screen,https://a.example.com\n',
+      'title,url\n"Quoted" tail,https://a.example.com\n',
+      'title,url\n"https://a,x\n"https://b",y\n',
+    ]) {
+      expect(strictCsvRows(text, ",", 10_000)).toBeNull();
+      expect(parseCsvRows(text)).toEqual(parseCsvRecords(text).rows);
+    }
   });
 });
