@@ -120,6 +120,8 @@ export const exec = Effect.fn("ci.exec")(function* (
   command: readonly string[],
   options?: {
     readonly cwd?: string;
+    /** Print what the command wrote once it ends, for the job log. */
+    readonly echo?: boolean;
     readonly env?: Record<string, string | undefined>;
     readonly failure?: string;
     readonly stdin?: string;
@@ -142,6 +144,9 @@ export const exec = Effect.fn("ci.exec")(function* (
         })
     )
   );
+  if (options?.echo) {
+    yield* Console.log(`${result.stdout}${result.stderr}`.trimEnd());
+  }
   if (result.exitCode !== 0) {
     return yield* new ScriptFailure({
       message:
