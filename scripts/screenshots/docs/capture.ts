@@ -49,19 +49,26 @@ interface Account {
 }
 
 /** Docs show a made-up person, never the stack's account or its devices. */
-const replacements = (email: string): [RegExp, string][] => [
-  [
-    new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"),
-    "alex@example.com",
-  ],
-  [/^Teak Developer$/, "Alex Rivera"],
-  [/^Chrome on Linux$/, "Chrome on macOS"],
-  [/^Unknown device$/, "Safari on iPhone"],
-  [/^verify-teak$/, "Reading list script"],
-  [/^teakapi_secret_live_[0-9a-z]+_/, "teakapi_secret_live_3f8a91c2_"],
-];
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-const scrub = (page: Page, email: string) =>
+const replacements = (email: string): [RegExp, string][] => {
+  const [user = "", domain = ""] = email.split("@");
+  return [
+    [new RegExp(escaped(email), "g"), "alex@example.com"],
+    // Account settings set the address in two spans, so it can be truncated
+    // before the @.
+    [new RegExp(`^${escaped(user)}$`), "alex"],
+    [new RegExp(`^@${escaped(domain)}$`), "@example.com"],
+    // The local stack's dev account (scripts/dev/local-stack/devAccount.ts).
+    [/^Teak Dev(eloper)?$/, "Alex Rivera"],
+    [/^Chrome on Linux$/, "Chrome on macOS"],
+    [/^Unknown device$/, "Safari on iPhone"],
+    [/^verify-teak$/, "Reading list script"],
+    [/^teakapi_secret_live_[0-9a-z]+_/, "teakapi_secret_live_3f8a91c2_"],
+  ];
+};
+
+const scrubOnce = (page: Page, email: string) =>
   page.evaluate(
     (pairs) => {
       const walker = document.createTreeWalker(
@@ -80,7 +87,7 @@ const scrub = (page: Page, email: string) =>
           }
         }
       }
-      return seen;
+      return { seen, text: document.body.textContent ?? "" };
     },
     replacements(email).map(([pattern, to]) => [
       pattern.source,
@@ -88,6 +95,21 @@ const scrub = (page: Page, email: string) =>
       to,
     ])
   );
+
+/**
+ * Replaces the account's details until none are left on the page; the app
+ * can render them again after the first pass (a refetch), so it checks.
+ */
+const scrub = async (page: Page, email: string) => {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const { text } = await scrubOnce(page, email);
+    if (!(text.includes(email) || /\bTeak Dev\b/.test(text))) {
+      return;
+    }
+    await page.waitForTimeout(300);
+  }
+  throw new Error("The account's email or name is still on the page.");
+};
 
 const signIn = async (context: BrowserContext, account: Account) => {
   const page = await context.newPage();
