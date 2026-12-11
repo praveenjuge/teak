@@ -108,6 +108,12 @@ jobs:
           restore-keys: turbo-test-${{ runner.os }}-
       - name: Format and lint (Biome)
         run: bun run check
+      # Counts the Promise-style code left in each workspace (async, new
+      # Promise, .then, try/catch, raw fetch) and fails if a count rises above
+      # scripts/ci/effect-gate.json. Not a Turbo task: a change anywhere can
+      # move a count, and Turbo would replay a cached pass.
+      - name: Promise code only goes down (100% Effect gate)
+        run: bun --no-env-file scripts/ci/effect-gate.ts
       - name: Typecheck every workspace
         run: bun run typecheck
       - name: Run unit tests

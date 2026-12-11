@@ -1,5 +1,5 @@
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
-import { Exit, Schema, SchemaAST, type SchemaIssue } from "effect";
+import { Exit, Option, Schema, SchemaAST, type SchemaIssue } from "effect";
 import {
   PUBLIC_API_BODIES,
   type PublicApiBodyOperationId,
@@ -174,6 +174,10 @@ const explainQueryIssue = (
     : `Query parameter \`${name}\` is invalid`;
 };
 
+const parseJson = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Unknown)
+);
+
 /**
  * The JSON body, refused or not, read as the vault reads it: strict JSON,
  * and a `PUBLIC_API_BODIES` body through `parsePublicApiBody`.
@@ -186,16 +190,15 @@ export const checkV1Body = (
   if (!schema) {
     return null;
   }
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
+  const parsed = parseJson(text);
+  if (Option.isNone(parsed)) {
     return { code: "BAD_REQUEST", error: "Invalid JSON body" };
   }
+  const value = parsed.value;
   if (id in PUBLIC_API_BODIES) {
-    const parsed = parsePublicApiBody(id as PublicApiBodyOperationId, value);
-    return "error" in parsed
-      ? { code: "INVALID_INPUT", error: parsed.error }
+    const body = parsePublicApiBody(id as PublicApiBodyOperationId, value);
+    return "error" in body
+      ? { code: "INVALID_INPUT", error: body.error }
       : null;
   }
   const decoded = decodeRequest(schema as Schema.Decoder<unknown>, value);

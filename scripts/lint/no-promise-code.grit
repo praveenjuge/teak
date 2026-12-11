@@ -1,0 +1,40 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+// Holds a workspace with no Promise code left at zero (scripts/ci/effect-gate.ts
+// counts the same things). A boundary that must stay a Promise says why with
+// `// biome-ignore lint/plugin/no-promise-code: <why>` on the line above.
+or {
+  `new Promise($args)`,
+  `Promise.$method($args)` where {
+    $method <: or {
+      `all`,
+      `allSettled`,
+      `any`,
+      `race`,
+      `reject`,
+      `resolve`,
+      `try`,
+      `withResolvers`
+    }
+  },
+  `$receiver.then($args)`,
+  `try { $body } catch ($error) { $handler }`,
+  `try { $body } catch { $handler }`,
+  `try { $body } finally { $cleanup }`,
+  `fetch($args)`,
+  `globalThis.fetch($args)`,
+  `self.fetch($args)`,
+  `window.fetch($args)`,
+  `async function $name($params) { $body }`,
+  `async ($params) => $body`,
+  `async $param => $body`,
+  or {
+    JsMethodObjectMember(),
+    JsMethodClassMember()
+  } as $method where {
+    $method <: r"^(?:(?:static|public|private|protected|override)\s+)*async\s[\s\S]*"
+  }
+} as $match where {
+  register_diagnostic(span=$match, message="This workspace is all Effect: write this as an Effect (Effect.tryPromise at a real Promise boundary, Effect.fn for functions, HttpClient for fetch, Effect.try/catchTag for errors). See scripts/ci/effect-gate.ts.", severity="error")
+}

@@ -1,0 +1,98 @@
+{
+  ".": {
+    "async": 14,
+    "newPromise": 0,
+    "promiseApi": 0,
+    "thenChain": 0,
+    "tryCatch": 4,
+    "fetch": 5
+  },
+  "apps/cli": {
+    "async": 69,
+    "newPromise": 3,
+    "promiseApi": 1,
+    "thenChain": 1,
+    "tryCatch": 17,
+    "fetch": 1
+  },
+  "apps/core-worker": {
+    "async": 292,
+    "newPromise": 12,
+    "promiseApi": 106,
+    "thenChain": 40,
+    "tryCatch": 195,
+    "fetch": 7
+  },
+  "apps/docs": {
+    "async": 3,
+    "newPromise": 0,
+    "promiseApi": 0,
+    "thenChain": 2,
+    "tryCatch": 4,
+    "fetch": 0
+  },
+  "apps/extension": {
+    "async": 67,
+    "newPromise": 5,
+    "promiseApi": 18,
+    "thenChain": 17,
+    "tryCatch": 37,
+    "fetch": 1
+  },
+  "apps/raycast": {
+    "async": 75,
+    "newPromise": 1,
+    "promiseApi": 7,
+    "thenChain": 10,
+    "tryCatch": 48,
+    "fetch": 2
+  },
+  "apps/web": {
+    "async": 150,
+    "newPromise": 8,
+    "promiseApi": 24,
+    "thenChain": 50,
+    "tryCatch": 101,
+    "fetch": 4
+  },
+  "packages/i18n": {
+    "async": 3,
+    "newPromise": 0,
+    "promiseApi": 0,
+    "thenChain": 0,
+    "tryCatch": 0,
+    "fetch": 0
+  },
+  "packages/sdk": {
+    "async": 27,
+    "newPromise": 0,
+    "promiseApi": 3,
+    "thenChain": 2,
+    "tryCatch": 5,
+    "fetch": 1
+  },
+  "packages/shared": {
+    "async": 12,
+    "newPromise": 0,
+    "promiseApi": 0,
+    "thenChain": 0,
+    "tryCatch": 29,
+    "fetch": 2
+  },
+  "packages/tests": {
+    "async": 65,
+    "newPromise": 5,
+    "promiseApi": 2,
+    "thenChain": 2,
+    "tryCatch": 6,
+    "fetch": 5
+  },
+  "scripts": {
+    "async": 55,
+    "newPromise": 5,
+    "promiseApi": 6,
+    "thenChain": 0,
+    "tryCatch": 14,
+    "fetch": 2
+  }
+}

@@ -317,6 +317,7 @@
         "@typescript/native": "catalog:",
         "fontkitten": "catalog:",
         "happy-dom": "21.0.4",
+        "typescript": "catalog:",
         "vadivam": "catalog:",
       },
     },

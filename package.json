@@ -14,6 +14,7 @@
     "clean": "test ! -d .turbo/daemon || turbo daemon clean && rm -rf node_modules/.cache && find . \\( -name node_modules -o -name .git \\) -prune -o -name .turbo -type d -prune -exec rm -rf {} +",
     "dev": "bun --no-env-file run scripts/lib/launch.ts dev/dev.ts",
     "doctor": "bun --no-env-file run scripts/lib/launch.ts --no-install setup/doctor.ts",
+    "effect-gate": "bun --no-env-file run scripts/ci/effect-gate.ts",
     "fix": "ultracite fix",
     "generate": "turbo run generate",
     "postinstall": "bun --no-env-file run scripts/repo/prune-stale-packages.ts && bun --no-env-file run scripts/repo/postinstall-generate.ts",
