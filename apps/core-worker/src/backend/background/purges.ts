@@ -5,7 +5,7 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { discardBody, vendorHttpClient } from "../../http/safeHttpClient";
 import { readSecret, readText, settings } from "../../services/config";
 import type { BackgroundEnv } from "./context";
-import { callCoreOp } from "./core";
+import { coreOp } from "./core";
 import { type DispatchRow, registerDispatchKind } from "./dispatch";
 
 // The outbox kinds only the backend records, which the vault sends itself when
@@ -30,7 +30,10 @@ const STEPS_AFTER_PERSON_DELETED = new Set([
   "publish_clickhouse_tombstone",
 ]);
 
-const purgeUserVectors = async (env: BackgroundEnv, row: DispatchRow) => {
+const purgeUserVectors = Effect.fn("purges.userVectors")(function* (
+  env: BackgroundEnv,
+  row: DispatchRow
+) {
   const { ids, shard } = (row.params ?? {}) as {
     ids?: string[];
     shard?: number;
@@ -39,7 +42,7 @@ const purgeUserVectors = async (env: BackgroundEnv, row: DispatchRow) => {
     return;
   }
   for (let start = 0; start < ids.length; start += VECTOR_DELETE_MAX_IDS) {
-    const outcome = await callCoreOp(
+    const outcome = yield* coreOp(
       env,
       (core) =>
         core.vectorDelete({
@@ -49,10 +52,10 @@ const purgeUserVectors = async (env: BackgroundEnv, row: DispatchRow) => {
       { timeoutMs: 30_000 }
     );
     if (outcome.kind !== "ok") {
-      throw new Error(`vector_delete_${outcome.code}`);
+      return yield* Effect.fail(new Error(`vector_delete_${outcome.code}`));
     }
   }
-};
+});
 
 /** PostHog refused or lost a person deletion; the outbox retries it. */
 export class AnalyticsDeletionFailed extends Data.TaggedError(
@@ -122,21 +125,24 @@ const deletePostHogPerson = Effect.fn("PostHog.deletePerson")(function* (
 });
 
 /** `deletePostHogPerson`: skipped where analytics aren't captured. */
-export const deleteAnalyticsPerson = async (
-  env: PurgeEnv,
-  row: DispatchRow,
-  fetcher?: typeof fetch
-) => {
-  const { distinctId } = (row.params ?? {}) as { distinctId?: string };
-  if (!(distinctId && readSecret(env, settings.posthogProjectToken)?.trim())) {
-    return;
-  }
-  const apiKey = readSecret(env, settings.posthogPersonDeletionApiKey)?.trim();
-  if (!apiKey) {
-    throw new AnalyticsDeletionFailed({ reason: "unconfigured" });
-  }
-  await Effect.runPromise(
-    deletePostHogPerson(
+export const analyticsPersonDeletion = Effect.fn("purges.analyticsPerson")(
+  function* (env: PurgeEnv, row: DispatchRow, fetcher?: typeof fetch) {
+    const { distinctId } = (row.params ?? {}) as { distinctId?: string };
+    if (
+      !(distinctId && readSecret(env, settings.posthogProjectToken)?.trim())
+    ) {
+      return;
+    }
+    const apiKey = readSecret(
+      env,
+      settings.posthogPersonDeletionApiKey
+    )?.trim();
+    if (!apiKey) {
+      return yield* Effect.fail(
+        new AnalyticsDeletionFailed({ reason: "unconfigured" })
+      );
+    }
+    yield* deletePostHogPerson(
       readText(env, settings.posthogProjectId),
       apiKey,
       distinctId
@@ -146,9 +152,14 @@ export const deleteAnalyticsPerson = async (
         redirect: "manual",
       }),
       Effect.provide(vendorHttpClient(fetcher))
-    )
-  );
-};
+    );
+  }
+);
+
+/** `analyticsPersonDeletion` as a Promise. */
+export const deleteAnalyticsPerson = (
+  ...args: Parameters<typeof analyticsPersonDeletion>
+): Promise<void> => Effect.runPromise(analyticsPersonDeletion(...args));
 
 registerDispatchKind("purgeUserVectors", {
   delivery: "call",
@@ -157,5 +168,5 @@ registerDispatchKind("purgeUserVectors", {
 
 registerDispatchKind("deleteAnalyticsPerson", {
   delivery: "call",
-  run: (bg, row) => deleteAnalyticsPerson(bg.env as PurgeEnv, row),
+  run: (bg, row) => analyticsPersonDeletion(bg.env as PurgeEnv, row),
 });

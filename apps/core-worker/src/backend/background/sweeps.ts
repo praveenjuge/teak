@@ -11,6 +11,7 @@ import { GlobalDatabase, Queues, Vaults } from "../../services";
 import { readSecret, settings } from "../../services/config";
 import { reportBackgroundError } from "../../telemetry";
 import type { BackgroundEnv as WorkerBackgroundEnv } from "../../workflows/runtime";
+import { WorkosCallFailed } from "../account/workos";
 import type { Env } from "../env";
 import { apiIdempotencyKeys, sweepRuns, users } from "../global/schema";
 import { BACKUP_TASK } from "../vault/backup";
@@ -299,30 +300,37 @@ export const cleanUpIdempotencyKeys = Effect.fn("cleanUpIdempotencyKeys")(
 const HOUR_MS = 60 * 60 * 1000;
 
 /** `listWorkosAuthFailures`: WorkOS's failed sign-ins in a range. */
-const listAuthFailures = async (
+const listAuthFailures = Effect.fnUntraced(function* (
   env: Env,
   rangeStart: Date,
   rangeEnd: Date
-): Promise<AuthFailure[]> => {
+) {
   const failures: AuthFailure[] = [];
   const workos = workosClient(env);
   let after: string | undefined;
   for (let page = 0; page < WORKOS_EVENTS_MAX_PAGES; page += 1) {
     // Raw events: the SDK's event types leave out an OAuth failure's
     // `provider`. WorkOS takes either `range_start` or `after`, not both.
-    const { data: payload } = await workos.get<{
-      data?: unknown;
-      list_metadata?: { after?: unknown };
-    } | null>("/events", {
-      query: {
-        events: WORKOS_FAILED_EVENTS,
-        limit: WORKOS_EVENTS_PAGE_LIMIT,
-        range_end: rangeEnd.toISOString(),
-        ...(after ? { after } : { range_start: rangeStart.toISOString() }),
-      },
+    const from = after;
+    const { data: payload } = yield* Effect.tryPromise({
+      try: () =>
+        workos.get<{
+          data?: unknown;
+          list_metadata?: { after?: unknown };
+        } | null>("/events", {
+          query: {
+            events: WORKOS_FAILED_EVENTS,
+            limit: WORKOS_EVENTS_PAGE_LIMIT,
+            range_end: rangeEnd.toISOString(),
+            ...(from
+              ? { after: from }
+              : { range_start: rangeStart.toISOString() }),
+          },
+        }),
+      catch: (cause) => new WorkosCallFailed({ cause }),
     });
     if (!Array.isArray(payload?.data)) {
-      throw new Error("workos_events_invalid");
+      return yield* Effect.fail(new Error("workos_events_invalid"));
     }
     for (const event of payload.data) {
       const failure = parseWorkosAuthFailure(event);
@@ -342,46 +350,49 @@ const listAuthFailures = async (
     after = next;
   }
   return failures;
-};
+});
 
 /**
  * `workosAuthFailures`: the previous whole hour's failed sign-ins, sent to
  * PostHog as `auth_failed`. Skipped without a WorkOS key or analytics.
  */
-export const reportAuthFailures = async (env: Env, scheduledTime: number) => {
-  if (
-    !(
-      readSecret(env, settings.workosApiKey) &&
-      readSecret(env, settings.posthogProjectToken)?.trim()
-    )
-  ) {
-    return 0;
+export const reportAuthFailures = Effect.fn("crons.reportAuthFailures")(
+  function* (env: Env, scheduledTime: number) {
+    if (
+      !(
+        readSecret(env, settings.workosApiKey) &&
+        readSecret(env, settings.posthogProjectToken)?.trim()
+      )
+    ) {
+      return 0;
+    }
+    const end = new Date(Math.floor(scheduledTime / HOUR_MS) * HOUR_MS);
+    const failures = yield* listAuthFailures(
+      env,
+      new Date(end.getTime() - HOUR_MS),
+      end
+    );
+    const items: AnalyticsEventItem[] = failures.map((failure) => ({
+      event: "auth_failed",
+      properties: {
+        error_code: failure.errorCode,
+        error_message: failure.errorMessage,
+        method: failure.method,
+        os: failure.os,
+        surface: "backend",
+        workos_event_id: failure.eventId,
+      },
+      timestamp: failure.createdAt,
+      type: "analytics-event",
+      uuid: crypto.randomUUID(),
+    }));
+    for (let start = 0; start < items.length; start += 100) {
+      const batch = items.slice(start, start + 100);
+      yield* Effect.tryPromise(() => sendCronEvents(env, batch));
+    }
+    return items.length;
   }
-  const end = new Date(Math.floor(scheduledTime / HOUR_MS) * HOUR_MS);
-  const failures = await listAuthFailures(
-    env,
-    new Date(end.getTime() - HOUR_MS),
-    end
-  );
-  const items: AnalyticsEventItem[] = failures.map((failure) => ({
-    event: "auth_failed",
-    properties: {
-      error_code: failure.errorCode,
-      error_message: failure.errorMessage,
-      method: failure.method,
-      os: failure.os,
-      surface: "backend",
-      workos_event_id: failure.eventId,
-    },
-    timestamp: failure.createdAt,
-    type: "analytics-event",
-    uuid: crypto.randomUUID(),
-  }));
-  for (let start = 0; start < items.length; start += 100) {
-    await sendCronEvents(env, items.slice(start, start + 100));
-  }
-  return items.length;
-};
+);
 
 /** What a scheduled run calls, swapped out in tests. */
 export interface CronDeps {
@@ -428,10 +439,7 @@ export const runCrons = (
     jobs.push(["idempotency-cleanup", cleanUpIdempotencyKeys()]);
   }
   if (isDue(HOURLY_30, tick)) {
-    jobs.push([
-      "workos-auth-failures",
-      Effect.tryPromise(() => reportAuthFailures(env, scheduledTime)),
-    ]);
+    jobs.push(["workos-auth-failures", reportAuthFailures(env, scheduledTime)]);
   }
   return Effect.forEach(
     jobs,
