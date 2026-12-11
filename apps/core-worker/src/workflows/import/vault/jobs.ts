@@ -20,6 +20,7 @@ import {
   queueObjectDeletion,
 } from "../../../backend/writes/outbox";
 import { importInstanceId } from "../../../protocol";
+import { uuidUnsafe } from "../../../services/crypto";
 import {
   ACTIVE_IMPORT_STATUSES,
   IMPORT_PART_BYTES,
@@ -278,7 +279,7 @@ export const claimCompletion = (
   if ((job.completionClaim?.expiresAt ?? 0) > ctx.now) {
     throw refuse("UPLOAD_COMPLETING", "This import is already being completed");
   }
-  const token = crypto.randomUUID();
+  const token = uuidUnsafe();
   ctx.docs.patch(importJobs, jobId, {
     completionClaim: { token, expiresAt: ctx.now + COMPLETION_CLAIM_MS },
     updatedAt: ctx.now,

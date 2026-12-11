@@ -30,7 +30,7 @@ import type { SessionDoc } from "../../../backend/uploads/multipart";
 import { type AppWrites, appWrite } from "../../../backend/writes/appWrite";
 import { refuse } from "../../../backend/writes/context";
 import { queueObjectDeletion } from "../../../backend/writes/outbox";
-import { hmacSha256Hex } from "../../../protocol";
+import { hmacSha256HexEffect } from "../../../protocol";
 import { IMPORT_PART_BYTES } from "./constants";
 import {
   claimCompletion,
@@ -353,8 +353,9 @@ const signReportUrl = Effect.fnUntraced(function* (
     contentType: "text/plain; charset=utf-8",
   } as const;
   const exp = String(bucketedSignatureExpiry(Math.floor(ctx.now / 1000)));
-  const sig = yield* Effect.promise(() =>
-    hmacSha256Hex(secret, buildFileSigningPayload({ key, exp, ...response }))
+  const sig = yield* hmacSha256HexEffect(
+    secret,
+    buildFileSigningPayload({ key, exp, ...response })
   );
   const params = new URLSearchParams({ exp, sig });
   params.set("ct", response.contentType);

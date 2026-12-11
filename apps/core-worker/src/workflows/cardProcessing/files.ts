@@ -4,7 +4,6 @@ import {
   searchPrefix,
 } from "@teak/shared/documentText";
 import type { FileFormat, FilePreviewFacts } from "@teak/shared/fileFormats";
-import { sha256Hex } from "@teak/shared/files/hash";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import { Data, Effect } from "effect";
 import { errorMessage } from "../../errors";
@@ -18,6 +17,7 @@ import {
   type FilesProcessAudioResult,
   normalizeImageOcrText,
 } from "../../protocol";
+import { sha256Hex } from "../../services/crypto";
 import { call, isNonRetryable, type StepCallFailed } from "../step";
 import { observeAiGeneration, type WorkflowTelemetry } from "../telemetry";
 import { sanitizeTranscript } from "./aiMetadata";
@@ -302,7 +302,7 @@ export const storeDocumentText = Effect.fn("cardProcessing.storeDocumentText")(
     const key = documentTextObjectKey(
       filesCardKeyPrefix(loaded.keyPrefix, job.origin.vault),
       card._id,
-      yield* call(() => sha256Hex(text))
+      yield* sha256Hex(text)
     );
     const charCount = Array.from(text).length;
     if (card.documentTextKey !== key) {

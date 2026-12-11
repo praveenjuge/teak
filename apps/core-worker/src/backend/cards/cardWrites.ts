@@ -1,4 +1,5 @@
 import type { Doc } from "@teak/shared/model";
+import { randomBytes, runCryptoSync } from "../../services/crypto";
 import { cards } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
 import type { Fields } from "../writes/store";
@@ -35,7 +36,7 @@ export type NewCard = Omit<
 
 /** `newShuffleKey`: a card's place in a shuffled library, in [0, 1). */
 const newShuffleKey = (): number =>
-  (crypto.getRandomValues(new Uint32Array(1))[0] ?? 0) / 2 ** 32;
+  new DataView(runCryptoSync(randomBytes(4)).buffer).getUint32(0) / 2 ** 32;
 
 /**
  * `insertCard`: stores a card, counts it toward the free plan unless it is in

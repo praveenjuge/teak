@@ -10,11 +10,11 @@ import {
   articleTextObjectKey,
 } from "@teak/shared/article";
 import { searchPrefix } from "@teak/shared/documentText";
-import { sha256Hex } from "@teak/shared/files/hash";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import { Effect } from "effect";
 import { withAiUsage } from "../../ai/aiUsage";
 import { FilesBucket } from "../../services";
+import { sha256Hex } from "../../services/crypto";
 import { exponentialStep, type StepConfig } from "../runtime";
 import { call, StepFailed } from "../step";
 import type { WorkflowTelemetry } from "../telemetry";
@@ -126,7 +126,7 @@ export const extractArticle = Effect.fn("cardProcessing.extractArticle")(
     const current = card.article?.status === "ready" ? card.article : null;
     const storedKey = (keys: string[], digest: string) =>
       keys.find((key) => articleObjectDigest(key) === digest);
-    const textDigest = yield* call(() => sha256Hex(result.markdown));
+    const textDigest = yield* sha256Hex(result.markdown);
     const textKey =
       storedKey(current ? [current.textKey] : [], textDigest) ??
       articleTextObjectKey(prefix, card._id, job.rev, textDigest);
@@ -134,7 +134,7 @@ export const extractArticle = Effect.fn("cardProcessing.extractArticle")(
       result.images,
       (image) => {
         const body = fromBase64(image.base64);
-        return call(() => sha256Hex(body.buffer as ArrayBuffer)).pipe(
+        return sha256Hex(body.buffer as ArrayBuffer).pipe(
           Effect.map((digest) => ({
             body,
             key:

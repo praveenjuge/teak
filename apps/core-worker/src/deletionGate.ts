@@ -1,5 +1,6 @@
 import { InvalidOpInput } from "./opFailure";
 import { withRetries } from "./retry";
+import { uuidUnsafe } from "./services/crypto";
 import { isMissingMultipartUpload } from "./storage/missingMultipartUpload";
 import { retryingReads } from "./storage/r2Retry";
 import { ObjectWriteBlockedError } from "./storage/writeBlocked";
@@ -349,7 +350,7 @@ export class ObjectDeletionGate {
       await request.body?.cancel();
       return new Response("invalid_gate_operation", { status: 400 });
     }
-    const token = crypto.randomUUID();
+    const token = uuidUnsafe();
     const admitted = await this.state.storage.transaction(async (txn) => {
       if (
         (op !== "abort" && (await readGate(txn, "frozen"))) ||

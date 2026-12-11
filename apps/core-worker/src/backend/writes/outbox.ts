@@ -7,6 +7,7 @@ import {
   cardProcessingInstanceId,
   MAX_DISPATCH_DELETE_KEYS,
 } from "../../protocol";
+import { uuidUnsafe } from "../../services/crypto";
 import { assertKeyInNamespace } from "../background/core";
 import { cards, workflowDispatches } from "../vault/schema";
 import type { WriteContext } from "./context";
@@ -130,7 +131,7 @@ export const queueBackendEvent = <Name extends ServerEventName>(
       properties: { surface: "backend", ...properties },
       ...(set ? { set } : {}),
       timestamp: new Date(ctx.now).toISOString(),
-      uuid: crypto.randomUUID(),
+      uuid: uuidUnsafe(),
     },
   });
 };

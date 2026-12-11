@@ -13,6 +13,7 @@ import { WORKOS_CLIENT_ID } from "@teak/shared/workosIds";
 import { Data, Effect } from "effect";
 import { Hono } from "hono";
 import { handle } from "../../boundary/route";
+import { uuidUnsafe } from "../../services/crypto";
 import { connectIssuer, connectResources } from "../auth/connect";
 import type { Env } from "../env";
 
@@ -61,7 +62,7 @@ export const withGatewayHeaders = (response: Response): Response => {
     headers.set(key, value);
   }
   if (!headers.has("X-Request-Id")) {
-    headers.set("X-Request-Id", crypto.randomUUID());
+    headers.set("X-Request-Id", uuidUnsafe());
   }
   return new Response(response.body, {
     status: response.status,

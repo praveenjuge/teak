@@ -12,6 +12,7 @@ import {
 import { Reactivity } from "effect/reactivity";
 import type { SqlClient } from "effect/sql";
 import type { TeakConfig } from "../../services/config";
+import type { CryptoServices } from "../../services/crypto";
 import { globalHandle } from "../../services/globalDatabase";
 import { observabilityLayer } from "../../services/observability";
 import type { Env } from "../env";
@@ -223,6 +224,7 @@ export class BackupUploads extends Context.Service<
 /** What every vault program runs with. */
 export type VaultServices =
   | TeakConfig
+  | CryptoServices
   | BackupBucket
   | BackupUploads
   | VaultEnv

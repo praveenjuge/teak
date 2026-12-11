@@ -1,4 +1,3 @@
-import { sha256Hex } from "@teak/shared/files/hash";
 import { Effect } from "effect";
 import {
   FETCHER_PAGE_PATH,
@@ -14,6 +13,7 @@ import {
   type FilesScrapeResult,
   isLinkPageFailureReason,
 } from "../protocol";
+import { runCrypto, sha256Hex } from "../services/crypto";
 import { log } from "../services/logging";
 import { validScrapeSelectors } from "./browserRender";
 import {
@@ -120,7 +120,7 @@ const readFailure = async (
 const LINK_PAGE_CACHE_VERSION = 1;
 
 const cacheKey = async ({ selectors, url }: FilesLinkPageParams) =>
-  `link-page:v${LINK_PAGE_CACHE_VERSION}:${await sha256Hex(JSON.stringify([url, selectors]))}`;
+  `link-page:v${LINK_PAGE_CACHE_VERSION}:${await runCrypto(sha256Hex(JSON.stringify([url, selectors])))}`;
 
 const readCached = async (
   cache: KVNamespace,

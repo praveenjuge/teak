@@ -10,6 +10,7 @@ import {
   queueBackendEvent,
   queueObjectDeletion,
 } from "../backend/writes/outbox";
+import { uuidUnsafe } from "../services/crypto";
 
 // Save by email's attachments in the vault: `inbound/attachmentClaims.ts`
 // and the claim mutations of `inbound/ingest.ts`. Each attachment on a
@@ -178,7 +179,7 @@ export const claimEmailAttachment = (
   ) {
     return { status: "in_progress" };
   }
-  const token = crypto.randomUUID();
+  const token = uuidUnsafe();
   updateAttachment(ctx, receipt, index, {
     claimToken: token,
     claimedAt: ctx.now,

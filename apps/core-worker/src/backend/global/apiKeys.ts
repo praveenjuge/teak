@@ -1,7 +1,7 @@
 import { API_KEY_TOKEN_PREFIX } from "@teak/shared/apiKeyFormat";
-import { sha256Hex } from "@teak/shared/files/hash";
 import { Data, Effect, Schema } from "effect";
 import type { SqlError } from "effect/sql";
+import { randomHex, sha256Hex } from "../../services/crypto";
 import { asGlobalFailure } from "../../services/globalDatabase";
 import type { GlobalDb } from "../reads/context";
 import { newDocumentId } from "../writes/store";
@@ -93,20 +93,12 @@ export const API_KEY_LIST_LIMIT = 100;
 
 const LAST_USED_AT_THROTTLE_MS = 60_000;
 
-const randomHex = (length: number) => {
-  const bytes = new Uint8Array(length / 2);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
-    ""
-  );
-};
-
 /** The component's refusal to revoke a missing or another owner's key. */
 export class ApiKeyRevokeRefused extends Data.TaggedError(
   "ApiKeyRevokeRefused"
 )<{ readonly message: string }> {}
 
-const hashOf = (key: string) => Effect.promise(() => sha256Hex(key));
+const hashOf = (key: string) => sha256Hex(key);
 
 /** `timingSafeEqual` from the component. */
 const sameHash = (a: string, b: string) => {
@@ -142,13 +134,13 @@ export const insertKey = Effect.fn("apiKeys.insert")(function* (
   db: GlobalDb,
   args: { name: string; now: number; ownerId: string; scopes: string[] }
 ) {
-  const lookupPrefix = randomHex(8);
+  const lookupPrefix = yield* randomHex(8);
   const key = [
     API_KEY_TOKEN_PREFIX,
     "secret",
     "live",
     lookupPrefix,
-    randomHex(64),
+    yield* randomHex(64),
   ].join("_");
   const keyId = newDocumentId();
   const hash = yield* hashOf(key);

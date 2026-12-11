@@ -2,13 +2,13 @@ import {
   articleObjectDigest,
   replaceArticleImageTokens,
 } from "@teak/shared/article";
-import { sha256Hex } from "@teak/shared/files/hash";
 import { FILES_EXTRACTED_TEXT_MAX_CHARACTERS } from "@teak/shared/files/limits";
 import { readBodyWithLimit } from "@teak/shared/files/ssrf";
 import type { Doc } from "@teak/shared/model";
 import { codePointLength } from "@teak/shared/utils/codePoints";
 import { Data, Effect } from "effect";
 import { objectIsFrozen } from "../../../deletionGate";
+import { sha256Hex } from "../../../services/crypto";
 import { assertKeyInNamespace } from "../../background/core";
 import type { ReadContext, ReadEnv } from "../../reads/context";
 import { V1Error } from "../../reads/v1/envelope";
@@ -180,7 +180,7 @@ export const storedText = Effect.fn("storedText")(function* (
     catch: (cause) =>
       unreadable(cause instanceof Error ? cause.message : String(cause), cause),
   });
-  if ((yield* Effect.promise(() => sha256Hex(text))) !== digest) {
+  if ((yield* sha256Hex(text)) !== digest) {
     return yield* Effect.fail(unreadable("document_text_hash_mismatch"));
   }
   return text;

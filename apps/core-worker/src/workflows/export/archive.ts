@@ -1,10 +1,10 @@
-import { sha256Hex } from "@teak/shared/files/hash";
 import {
   FILES_EXPORT_MANIFEST_VERSION,
   type FilesExportManifest,
 } from "@teak/shared/files/storage";
 import { downloadZip } from "client-zip";
 import { OpFailure } from "../../opFailure";
+import { runCrypto, sha256Hex } from "../../services/crypto";
 
 const MISSING_FILE_MAX_ATTEMPTS = 2;
 
@@ -241,7 +241,7 @@ export const buildExportIntoBucket = async (
     // differ from the first attempt's (a file that read as missing, say). Reuse
     // a checkpointed part only when its content is identical; otherwise upload
     // the rebuilt part over it.
-    const sha256 = await sha256Hex(bytes);
+    const sha256 = await runCrypto(sha256Hex(bytes));
     const existing = checkpointParts[nextPartNumber - 1];
     if (existing?.sha256 === sha256) {
       uploadedParts.push(existing);

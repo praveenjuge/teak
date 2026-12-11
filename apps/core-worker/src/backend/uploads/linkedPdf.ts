@@ -9,6 +9,7 @@ import { isArxivPdfUrl, parseArxivId } from "@teak/shared/utils/arxiv";
 import type { Value } from "@teak/shared/wireValue";
 import { Effect, Schema } from "effect";
 import type { FilesLinkedPdfResult } from "../../protocol";
+import { uuidUnsafe } from "../../services/crypto";
 import { type AccountWrites, accountWrite } from "../account/context";
 import { isTeakApp } from "../auth/v1Caller";
 import { thrownBy } from "../background/causeMessage";
@@ -139,7 +140,7 @@ const claimLinkedPdf = (ctx: WriteContext, cardId: string): LinkedPdfClaim => {
       retryAt: ctx.now + allowed.retryAfter,
     } as Value);
   }
-  const claimToken = crypto.randomUUID();
+  const claimToken = uuidUnsafe();
   const fileKey =
     row && row.pdfUrl === pdfUrl && row.status !== "done"
       ? row.fileKey

@@ -9,10 +9,12 @@
  * hmacsha256=<hex>`. Without the secret or the GitHub token the route
  * answers 404, as on a self-hosted deployment.
  */
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
+import { Hex } from "effect/encoding";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { vendorHttpClient } from "../../http/safeHttpClient";
 import { readSecret, settings } from "../../services/config";
+import { cryptoLayer, verifyHmacSha256 } from "../../services/crypto";
 
 export interface AppStoreConnectEnv {
   /** The `secret` the App Store Connect webhook was created with. */
@@ -25,40 +27,19 @@ const STATUS_WORKFLOW =
   "https://api.github.com/repos/praveenjuge/teak/actions/workflows/apple-release-status.yml/dispatches";
 const VERSION_STATE_UPDATED = "appStoreVersionAppVersionStateUpdated";
 
-const encoder = new TextEncoder();
-
-const hexToBytes = (hex: string): Uint8Array<ArrayBuffer> | null => {
-  if (!/^(?:[0-9a-f]{2})+$/i.test(hex)) {
-    return null;
-  }
-  const bytes = new Uint8Array(hex.length / 2);
-  for (let index = 0; index < bytes.length; index++) {
-    bytes[index] = Number.parseInt(hex.slice(index * 2, index * 2 + 2), 16);
-  }
-  return bytes;
-};
-
 const signatureMatches = Effect.fnUntraced(function* (
   body: string,
   header: string | null,
   secret: string
 ) {
-  const signature = hexToBytes(header?.replace(/^hmacsha256=/, "") ?? "");
-  if (!signature || header?.startsWith("hmacsha256=") !== true) {
+  if (header?.startsWith("hmacsha256=") !== true) {
     return false;
   }
-  const key = yield* Effect.promise(() =>
-    crypto.subtle.importKey(
-      "raw",
-      encoder.encode(secret),
-      { name: "HMAC", hash: "SHA-256" },
-      false,
-      ["verify"]
-    )
-  );
-  return yield* Effect.promise(() =>
-    crypto.subtle.verify("HMAC", key, signature, encoder.encode(body))
-  );
+  const signature = Hex.decode(header.slice("hmacsha256=".length));
+  if (Result.isFailure(signature) || signature.success.length === 0) {
+    return false;
+  }
+  return yield* verifyHmacSha256(secret, signature.success, body);
 });
 
 const eventType = (body: string): string | null => {
@@ -141,6 +122,6 @@ export const handleAppStoreConnectWebhook = (
 ): Promise<Response> =>
   Effect.runPromise(
     appStoreConnectWebhook(request, env).pipe(
-      Effect.provide(vendorHttpClient(fetcher))
+      Effect.provide([vendorHttpClient(fetcher), cryptoLayer])
     )
   );

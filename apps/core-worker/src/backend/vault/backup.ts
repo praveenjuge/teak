@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { Gunzip, Gzip } from "fflate";
+import { uuidUnsafe } from "../../services/crypto";
 import { newDocumentId } from "../writes/store";
 import { BackupBucket, type BackupBucketError } from "./backupBucket";
 import { VAULT_MIGRATIONS_TABLE } from "./vaultMigrations";
@@ -48,7 +49,7 @@ export class BackupRefused extends Error {
 export const backupPrefix = (teakUserId: string) => `vaults/${teakUserId}/`;
 
 export const backupKey = (teakUserId: string, takenAt: number) =>
-  `${backupPrefix(teakUserId)}${new Date(takenAt).toISOString().replaceAll(":", "-")}-${crypto.randomUUID().slice(0, 8)}.ndjson.gz`;
+  `${backupPrefix(teakUserId)}${new Date(takenAt).toISOString().replaceAll(":", "-")}-${uuidUnsafe().slice(0, 8)}.ndjson.gz`;
 
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 

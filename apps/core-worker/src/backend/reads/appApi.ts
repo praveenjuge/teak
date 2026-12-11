@@ -7,6 +7,7 @@ import {
   type Value,
 } from "@teak/shared/wireValue";
 import { Cause, Effect, Exit, Option, Schema, type SchemaIssue } from "effect";
+import { uuidUnsafe } from "../../services/crypto";
 import { log } from "../../services/logging";
 import { thrownBy } from "../background/causeMessage";
 import type { ReadContext } from "./context";
@@ -92,7 +93,7 @@ export const appApiHeaders = (): [string, string][] => [
     ...PUBLIC_API_CORS_HEADERS,
     "Access-Control-Allow-Methods": "POST, OPTIONS",
   }),
-  ["X-Request-Id", crypto.randomUUID()],
+  ["X-Request-Id", uuidUnsafe()],
 ];
 
 /** A JSON answer with the app API's headers. */

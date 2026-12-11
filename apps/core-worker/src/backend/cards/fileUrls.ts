@@ -11,7 +11,7 @@ import {
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
 import { Data, Effect } from "effect";
-import { buildImageSigningPayload, hmacSha256Hex } from "../../protocol";
+import { buildImageSigningPayload, hmacSha256HexEffect } from "../../protocol";
 import { readSecret, readText, settings } from "../../services/config";
 import type { ReadEnv } from "../reads/context";
 
@@ -89,7 +89,7 @@ const signingConfig = (
 };
 
 const hmac = (secret: string, payload: string) =>
-  Effect.promise(() => hmacSha256Hex(secret, payload));
+  hmacSha256HexEffect(secret, payload);
 
 const signObjectUrl = Effect.fnUntraced(function* (
   env: ReadEnv,

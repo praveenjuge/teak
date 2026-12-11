@@ -1,11 +1,11 @@
 import { CARD_EMBEDDING_VERSION } from "@teak/shared/files/embeddings";
-import { sha256Hex } from "@teak/shared/files/hash";
 import type { Doc } from "@teak/shared/model";
 import {
   type RelevanceScore,
   relevanceSearchKey,
 } from "@teak/shared/search/relevance";
 import { Effect } from "effect";
+import { sha256Hex } from "../../services/crypto";
 import type { ReadContext } from "../reads/context";
 import type { AnyTable } from "../schema/table";
 import { searchRelevanceResults, semanticSearchResults } from "../vault/schema";
@@ -34,9 +34,7 @@ export const cachedSemanticRanking = (
   ctx: Pick<ReadContext, "vault">,
   cacheText: string
 ): Effect.Effect<SemanticRanking | null> =>
-  Effect.promise(() =>
-    sha256Hex(`${CARD_EMBEDDING_VERSION}\n${cacheText}`)
-  ).pipe(
+  sha256Hex(`${CARD_EMBEDDING_VERSION}\n${cacheText}`).pipe(
     Effect.map((key) => {
       const entry = firstEntry<Doc<"semanticSearchResults">>(
         ctx,

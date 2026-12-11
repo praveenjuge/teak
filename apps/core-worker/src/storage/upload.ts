@@ -9,6 +9,7 @@ import {
   verifyUploadUrl,
 } from "../protocol";
 import { readSecret, settings } from "../services/config";
+import { uuidUnsafe } from "../services/crypto";
 import { log } from "../services/logging";
 
 export interface UploadEnv {
@@ -43,8 +44,7 @@ export const handleSignedUpload = async (
   url: URL
 ): Promise<Response> => {
   const requestId =
-    request.headers.get(SIGNED_REQUEST_HEADERS.requestId) ??
-    crypto.randomUUID();
+    request.headers.get(SIGNED_REQUEST_HEADERS.requestId) ?? uuidUnsafe();
   const upload = await verifyUploadUrl(
     readSecret(env, settings.filesSigningSecret) ?? "",
     url,
