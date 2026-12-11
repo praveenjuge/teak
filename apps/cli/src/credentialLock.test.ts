@@ -11,10 +11,32 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import { Effect, FileSystem, Layer, Option } from "effect";
 import { credentialLockPath, withCredentialLock } from "./credentialLock";
+
+/** Node's file system with some operations replaced, to force a race. */
+const fileSystemWith = (
+  change: (files: FileSystem.FileSystem) => Partial<FileSystem.FileSystem>
+) =>
+  Layer.effect(
+    FileSystem.FileSystem,
+    Effect.map(FileSystem.FileSystem, (files) => ({
+      ...files,
+      ...change(files),
+    }))
+  ).pipe(Layer.provide(NodeFileSystem.layer));
+
+const until = async (ready: () => boolean, ms: number) => {
+  const deadline = performance.now() + ms;
+  while (!ready() && performance.now() < deadline) {
+    await Bun.sleep(5);
+  }
+};
 
 const base = mkdtempSync(join(tmpdir(), "teak-lock-test-"));
 const modulePath = new URL("./credentialLock.ts", import.meta.url).pathname;
+const moduleDirectory = new URL(".", import.meta.url).pathname;
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 let count = 0;
 function fixture() {
@@ -231,28 +253,22 @@ test("a contender inspecting metadata as its owner releases waits instead of fai
   );
   // Linux lstat can resolve owner.json just before the owner's release unlinks
   // it, then report the inode with no links. Reproduce that kernel interleaving.
-  const originalLstat = fs.lstatSync;
   let released = false;
-  const probe = spyOn(fs, "lstatSync").mockImplementation(((
-    file: fs.PathLike,
-    options?: fs.StatOptions
-  ) => {
-    const stat = originalLstat(file, options);
-    if (String(file) === join(path, "owner.json") && !released) {
-      released = true;
-      fs.unlinkSync(join(path, "owner.json"));
-      fs.rmdirSync(path);
-      return Object.defineProperty(stat, "nlink", { value: 0 });
-    }
-    return stat;
-  }) as typeof fs.lstatSync);
-  try {
-    expect(
-      await withCredentialLock(path, async () => "after release", 1000)
-    ).toBe("after release");
-  } finally {
-    probe.mockRestore();
-  }
+  const racing = fileSystemWith((files) => ({
+    lstat: (file) =>
+      Effect.map(files.lstat(file), (stat) => {
+        if (file === join(path, "owner.json") && !released) {
+          released = true;
+          fs.unlinkSync(join(path, "owner.json"));
+          fs.rmdirSync(path);
+          return { ...stat, nlink: Option.some(0n) };
+        }
+        return stat;
+      }),
+  }));
+  expect(
+    await withCredentialLock(path, async () => "after release", 1000, racing)
+  ).toBe("after release");
   expect(released).toBe(true);
 });
 
@@ -353,7 +369,6 @@ test("a stale contender cannot republish metadata between dead-owner removal and
       "-e",
       `
     import * as fs from "node:fs";
-    import {spyOn} from "bun:test";
     const [modulePath,path,pid,gate,attempted] = process.argv.slice(1);
     const pause = () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,5);
     const originalKill = process.kill.bind(process);
@@ -365,16 +380,17 @@ test("a stale contender cannot republish metadata between dead-owner removal and
       }
       return originalKill(value,signal);
     };
-    const originalWrite = fs.writeFileSync.bind(fs);
-    spyOn(fs,"writeFileSync").mockImplementation((file,...args) => {
-      if (String(file).includes("reclaim")) {
-        try { return originalWrite(file,...args); }
-        finally { originalWrite(attempted,"attempted"); }
-      }
-      return originalWrite(file,...args);
-    });
+    const {Effect, FileSystem, Layer} = await import("effect");
+    const NodeFileSystem = await import("@effect/platform-node/NodeFileSystem");
+    const noting = Layer.effect(FileSystem.FileSystem, Effect.map(FileSystem.FileSystem, (files) => ({
+      ...files,
+      writeFileString: (file, data, options) => file.includes("reclaim")
+        ? files.writeFileString(file, data, options).pipe(
+            Effect.ensuring(Effect.sync(() => fs.writeFileSync(attempted, "attempted"))))
+        : files.writeFileString(file, data, options),
+    }))).pipe(Layer.provide(NodeFileSystem.layer));
     const {withCredentialLock} = await import(modulePath);
-    await withCredentialLock(path, async () => {}, 2000);
+    await withCredentialLock(path, async () => {}, 2000, noting);
   `,
       modulePath,
       path,
@@ -382,34 +398,29 @@ test("a stale contender cannot republish metadata between dead-owner removal and
       gate,
       attempted,
     ],
-    { stdout: "pipe", stderr: "pipe" }
+    { cwd: moduleDirectory, stdout: "pipe", stderr: "pipe" }
   );
   const reader = contender.stdout.getReader();
   const ready = await reader.read();
   reader.releaseLock();
   expect(new TextDecoder().decode(ready.value)).toContain("snapshot");
-  const originalRemove = fs.rmdirSync;
   let interleaved = false;
-  const remove = spyOn(fs, "rmdirSync").mockImplementation(
-    (directory, options) => {
-      if (String(directory) === path && !interleaved) {
-        interleaved = true;
-        writeFileSync(gate, "resume");
-        const deadline = performance.now() + 1000;
-        while (!fs.existsSync(attempted) && performance.now() < deadline) {
-          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
-        }
-        expect(fs.existsSync(attempted)).toBe(true);
-      }
-      return originalRemove(directory, options);
-    }
-  );
+  const pausing = fileSystemWith((files) => ({
+    remove: (file, options) =>
+      file === path && !interleaved
+        ? Effect.promise(async () => {
+            interleaved = true;
+            writeFileSync(gate, "resume");
+            await until(() => fs.existsSync(attempted), 1000);
+            expect(fs.existsSync(attempted)).toBe(true);
+          }).pipe(Effect.andThen(files.remove(file, options)))
+        : files.remove(file, options),
+  }));
   try {
-    expect(await withCredentialLock(path, async () => "winner", 2000)).toBe(
-      "winner"
-    );
+    expect(
+      await withCredentialLock(path, async () => "winner", 2000, pausing)
+    ).toBe("winner");
   } finally {
-    remove.mockRestore();
     writeFileSync(gate, "resume");
   }
   await successful(contender);
@@ -445,18 +456,18 @@ test("claim cleanup refuses a replaced inode even when its owner metadata matche
 test("contenders never parse partial owner metadata during publication", async () => {
   const path = fixture();
   const result = fixture();
-  const originalWrite = fs.writeFileSync;
   let contender: ReturnType<typeof Bun.spawn> | undefined;
-  const publish = spyOn(fs, "writeFileSync").mockImplementation(
-    (file, data, options) => {
-      if (String(file).startsWith(join(path, "owner"))) {
-        originalWrite(file, '{"pid":', options);
-        contender = Bun.spawn(
-          [
-            process.execPath,
-            "--no-env-file",
-            "-e",
-            `
+  const publishing = fileSystemWith((files) => ({
+    writeFileString: (file, data, options) =>
+      file.startsWith(join(path, "owner"))
+        ? Effect.promise(async () => {
+            writeFileSync(file, '{"pid":', { mode: 0o600 });
+            contender = Bun.spawn(
+              [
+                process.execPath,
+                "--no-env-file",
+                "-e",
+                `
         import {renameSync, writeFileSync} from "node:fs";
         const [modulePath,path,result] = process.argv.slice(1);
         const {withCredentialLock} = await import(modulePath);
@@ -466,30 +477,25 @@ test("contenders never parse partial owner metadata during publication", async (
         writeFileSync(result + ".tmp", message);
         renameSync(result + ".tmp", result);
       `,
-            modulePath,
-            path,
-            result,
-          ],
-          { stdout: "pipe", stderr: "pipe" }
-        );
-        const deadline = performance.now() + 1500;
-        while (!fs.existsSync(result) && performance.now() < deadline) {
-          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
-        }
-        expect(fs.existsSync(result)).toBe(true);
-        expect(readFileSync(result, "utf8")).toContain("Timed out");
-        return originalWrite(file, data, { ...(options as object), flag: "w" });
-      }
-      return originalWrite(file, data, options);
-    }
-  );
-  try {
-    expect(await withCredentialLock(path, async () => "published", 1000)).toBe(
-      "published"
-    );
-  } finally {
-    publish.mockRestore();
-  }
+                modulePath,
+                path,
+                result,
+              ],
+              { cwd: moduleDirectory, stdout: "pipe", stderr: "pipe" }
+            );
+            await until(() => fs.existsSync(result), 1500);
+            expect(fs.existsSync(result)).toBe(true);
+            expect(readFileSync(result, "utf8")).toContain("Timed out");
+          }).pipe(
+            Effect.andThen(
+              files.writeFileString(file, data, { ...options, flag: "w" })
+            )
+          )
+        : files.writeFileString(file, data, options),
+  }));
+  expect(
+    await withCredentialLock(path, async () => "published", 1000, publishing)
+  ).toBe("published");
   expect(contender).toBeDefined();
   if (contender) {
     await successful(contender);

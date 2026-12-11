@@ -1,214 +1,323 @@
 import { randomUUID } from "node:crypto";
-import {
-  lstatSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  rmdirSync,
-  type Stats,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
 import { join } from "node:path";
-import { setTimeout } from "node:timers/promises";
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import {
+  Cause,
+  Clock,
+  Data,
+  Effect,
+  Exit,
+  FileSystem,
+  type Layer,
+  Option,
+} from "effect";
+import { isPlatformError } from "effect/PlatformError";
+
+// One process at a time may change the stored sign-in. The lock is a private
+// directory holding owner.json ({pid, nonce}); a contender waits while its
+// owner lives, reclaims it only once the owner's process is gone, and fails
+// closed on anything it can't be sure of: a link, loose permissions, another
+// user's entry, or metadata it can't read.
 
 interface Owner {
   nonce: string;
   pid: number;
 }
-const code = (error: unknown) => (error as NodeJS.ErrnoException)?.code;
-const uncertain = () =>
-  new Error(
-    "Credential lock ownership is uncertain; inspect the lock before retrying."
-  );
 
-function inspect(path: string, directory: boolean) {
-  const stat = lstatSync(path);
+/** Something about the lock that isn't safe or certain; never retried. */
+export class CredentialLockError extends Data.TaggedError(
+  "CredentialLockError"
+)<{ readonly message: string }> {}
+
+/** A lock entry that disappeared while it was looked at; callers retry. */
+class LockEntryMissing extends Data.TaggedError("LockEntryMissing")<{
+  readonly path: string;
+}> {}
+
+const uncertain = () =>
+  new CredentialLockError({
+    message:
+      "Credential lock ownership is uncertain; inspect the lock before retrying.",
+  });
+const unsafe = () =>
+  new CredentialLockError({ message: "Unsafe credential lock." });
+const timedOut = () =>
+  new CredentialLockError({
+    message:
+      "Timed out waiting for credential lock; inspect uncertain ownership before retrying.",
+  });
+
+const systemReason = (error: unknown) =>
+  isPlatformError(error) && error.reason._tag !== "BadArgument"
+    ? error.reason._tag
+    : undefined;
+
+const isMissing = (error: unknown) =>
+  error instanceof LockEntryMissing || systemReason(error) === "NotFound";
+const isTaken = (error: unknown) => systemReason(error) === "AlreadyExists";
+
+/** The lock directory or a file in it, refused unless private and plain. */
+const inspect = Effect.fnUntraced(function* (path: string, directory: boolean) {
+  const fs = yield* FileSystem.FileSystem;
+  const stat = yield* fs.lstat(path);
+  const links = Option.getOrElse(stat.nlink, () => 1n);
   // lstat can resolve a file just before a concurrent unlink (an owner
   // releasing) and then report the inode with no links left. The path is gone,
   // so report it as missing and let callers retry; hard links stay unsafe.
-  if (!directory && stat.nlink === 0) {
-    throw Object.assign(new Error(`Credential lock entry vanished: ${path}`), {
-      code: "ENOENT",
-    });
+  if (!directory && links === 0n) {
+    return yield* new LockEntryMissing({ path });
   }
+  const uid = Option.getOrUndefined(stat.uid);
   if (
-    stat.isSymbolicLink() ||
-    (directory ? !stat.isDirectory() : !stat.isFile()) ||
+    stat.type === "SymbolicLink" ||
+    stat.type !== (directory ? "Directory" : "File") ||
     (process.platform !== "win32" &&
-      (stat.mode % 0o100 !== 0 || stat.uid !== process.getuid?.())) ||
-    (!directory && (stat.nlink !== 1 || stat.size > 1024))
+      (stat.mode % 0o100 !== 0 || uid !== process.getuid?.())) ||
+    (!directory && (links !== 1n || Number(stat.size) > 1024))
   ) {
-    throw new Error("Unsafe credential lock.");
+    return yield* unsafe();
   }
   return stat;
-}
-function ownerAt(path: string): Owner {
-  inspect(join(path, "owner.json"), false);
-  const value = JSON.parse(readFileSync(join(path, "owner.json"), "utf8"));
+});
+
+type Stat = FileSystem.File.Info;
+
+const sameDirectory = (a: Stat, b: Stat) =>
+  a.dev === b.dev &&
+  Option.getOrUndefined(a.ino) === Option.getOrUndefined(b.ino);
+
+const sameOwner = (a: Owner, b: Owner) =>
+  a.pid === b.pid && a.nonce === b.nonce;
+
+const readOwner = Effect.fnUntraced(function* (file: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const text = yield* fs.readFileString(file);
+  const value = yield* Effect.try({
+    try: () => JSON.parse(text) as Partial<Owner>,
+    catch: uncertain,
+  });
   if (
     !Number.isSafeInteger(value.pid) ||
-    value.pid <= 0 ||
+    (value.pid ?? 0) <= 0 ||
     typeof value.nonce !== "string" ||
     !/^[a-f0-9-]{36}$/.test(value.nonce)
   ) {
-    throw uncertain();
+    return yield* uncertain();
   }
-  return value;
-}
-function dead(pid: number) {
-  try {
-    process.kill(pid, 0);
-    return false;
-  } catch (error) {
-    if (code(error) === "ESRCH") {
-      return true;
+  return value as Owner;
+});
+
+const ownerAt = Effect.fnUntraced(function* (path: string) {
+  yield* inspect(join(path, "owner.json"), false);
+  return yield* readOwner(join(path, "owner.json"));
+});
+
+/** Whether a process is gone. EPERM proves it exists; anything else is unsure. */
+const dead = (pid: number) =>
+  Effect.suspend(() => {
+    try {
+      process.kill(pid, 0);
+      return Effect.succeed(false);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException)?.code;
+      if (code === "ESRCH") {
+        return Effect.succeed(true);
+      }
+      return code === "EPERM"
+        ? Effect.succeed(false)
+        : Effect.fail(uncertain());
     }
-    if (code(error) === "EPERM") {
-      return false;
-    }
-    throw uncertain();
-  }
-}
-function sameOwner(a: Owner, b: Owner) {
-  return a.pid === b.pid && a.nonce === b.nonce;
-}
-function sameDirectory(a: Stats, b: Stats) {
-  return a.dev === b.dev && a.ino === b.ino;
-}
-const isTransientMissing = (error: unknown) => code(error) === "ENOENT";
+  });
 
 declare const lockPathBrand: unique symbol;
 export type CredentialLockPath = string & { [lockPathBrand]: true };
 export const credentialLockPath = (directory: string, account: string) =>
   join(directory, `credentials-${account}.lock`) as CredentialLockPath;
 
-function publishOwner(path: CredentialLockPath, owner: Owner) {
+// Written under a temporary name, then renamed, so a contender never reads
+// half of it.
+const publishOwner = Effect.fnUntraced(function* (
+  path: CredentialLockPath,
+  owner: Owner
+) {
+  const fs = yield* FileSystem.FileSystem;
   const temporary = join(path, `owner-${owner.nonce}.tmp`);
-  writeFileSync(temporary, JSON.stringify(owner), {
+  yield* fs.writeFileString(temporary, JSON.stringify(owner), {
     flag: "wx",
     mode: 0o600,
   });
-  renameSync(temporary, join(path, "owner.json"));
-}
+  yield* fs.rename(temporary, join(path, "owner.json"));
+});
 
-async function tryReclaimDeadOwner(
+const pause = Effect.sleep("25 millis");
+
+const pastDeadline = (deadline: number) =>
+  Effect.map(Clock.currentTimeMillis, (now) => now >= deadline);
+
+/**
+ * Removes a dead owner's lock. One contender at a time holds a claim marker
+ * beside the lock; it removes the lock only if it is still the same directory
+ * with the same owner, and that owner is still gone.
+ */
+const tryReclaimDeadOwner = Effect.fnUntraced(function* (
   path: CredentialLockPath,
-  before: Stats,
+  before: Stat,
   previous: Owner,
   owner: Owner,
   deadline: number
 ) {
+  const fs = yield* FileSystem.FileSystem;
   const marker = `${path}.reclaim-${previous.nonce}`;
-  try {
-    lstatSync(join(path, "reclaim.json"));
-    throw uncertain();
-  } catch (error) {
-    if (code(error) !== "ENOENT") {
-      throw error;
-    }
+  const reclaiming = yield* fs.lstat(join(path, "reclaim.json")).pipe(
+    Effect.as(true),
+    Effect.catchIf(isMissing, () => Effect.succeed(false))
+  );
+  if (reclaiming) {
+    return yield* uncertain();
   }
-  try {
-    writeFileSync(marker, JSON.stringify(owner), {
-      flag: "wx",
-      mode: 0o600,
-    });
-  } catch (error) {
-    if (code(error) !== "EEXIST" && code(error) !== "ENOENT") {
-      throw error;
+  const claimed = yield* fs
+    .writeFileString(marker, JSON.stringify(owner), { flag: "wx", mode: 0o600 })
+    .pipe(
+      Effect.as(true),
+      Effect.catchIf(
+        (error) => isTaken(error) || isMissing(error),
+        () => Effect.succeed(false)
+      )
+    );
+  if (!claimed) {
+    if (yield* pastDeadline(deadline)) {
+      return yield* uncertain();
     }
-    if (performance.now() >= deadline) {
-      throw uncertain();
-    }
-    await setTimeout(25);
-    return;
+    return yield* pause;
   }
-  const claimStat = inspect(marker, false);
-  const releaseClaim = () => {
-    if (!sameDirectory(claimStat, inspect(marker, false))) {
-      throw uncertain();
+  const claimStat = yield* inspect(marker, false);
+  const releaseClaim = Effect.gen(function* () {
+    if (!sameDirectory(claimStat, yield* inspect(marker, false))) {
+      return yield* uncertain();
     }
-    const claim = JSON.parse(readFileSync(marker, "utf8")) as Owner;
-    if (!sameOwner(owner, claim)) {
-      throw uncertain();
+    if (!sameOwner(owner, yield* readOwner(marker))) {
+      return yield* uncertain();
     }
-    unlinkSync(marker);
-  };
-  try {
+    yield* fs.remove(marker);
+  });
+  const reclaim = Effect.gen(function* () {
     if (
-      sameDirectory(before, inspect(path, true)) &&
-      sameOwner(previous, ownerAt(path)) &&
-      dead(previous.pid)
+      sameDirectory(before, yield* inspect(path, true)) &&
+      sameOwner(previous, yield* ownerAt(path)) &&
+      (yield* dead(previous.pid))
     ) {
-      unlinkSync(join(path, "owner.json"));
-      rmdirSync(path);
+      yield* fs.remove(join(path, "owner.json"));
+      yield* fs.remove(path);
     }
-  } finally {
-    releaseClaim();
-  }
-}
+  });
+  yield* finallyThen(reclaim, releaseClaim);
+});
 
-export async function withCredentialLock<T>(
+/** `try { work } finally { after }`: after's failure wins, as a throw would. */
+const finallyThen = <A, E, R, E2, R2>(
+  work: Effect.Effect<A, E, R>,
+  after: Effect.Effect<void, E2, R2>
+) =>
+  Effect.uninterruptibleMask((restore) =>
+    Effect.gen(function* () {
+      const exit = yield* Effect.exit(restore(work));
+      yield* after;
+      return yield* exit;
+    })
+  );
+
+const acquire = Effect.fnUntraced(function* (
+  path: CredentialLockPath,
+  owner: Owner,
+  deadline: number
+) {
+  const fs = yield* FileSystem.FileSystem;
+  while (true) {
+    const acquired = yield* fs.makeDirectory(path, { mode: 0o700 }).pipe(
+      Effect.andThen(inspect(path, true)),
+      Effect.tap(() => publishOwner(path, owner)),
+      Effect.map(Option.some),
+      Effect.catchIf(isTaken, () => Effect.succeedNone)
+    );
+    if (Option.isSome(acquired)) {
+      return acquired.value;
+    }
+    if (yield* pastDeadline(deadline)) {
+      return yield* timedOut();
+    }
+    const reclaimed = yield* Effect.gen(function* () {
+      const before = yield* inspect(path, true);
+      const previous = yield* ownerAt(path);
+      if (yield* dead(previous.pid)) {
+        yield* tryReclaimDeadOwner(path, before, previous, owner, deadline);
+        return true;
+      }
+      return false;
+    }).pipe(Effect.catchIf(isMissing, () => Effect.succeed(false)));
+    if (reclaimed) {
+      continue;
+    }
+    if (yield* pastDeadline(deadline)) {
+      return yield* timedOut();
+    }
+    yield* pause;
+  }
+});
+
+/**
+ * Runs `work` while holding the lock at `path`, waiting up to `timeoutMs`
+ * for it. The lock is released after the work, failed or not; a lock that
+ * is no longer this process's fails as uncertain instead.
+ */
+export const credentialLock = <A, E, R>(
+  path: CredentialLockPath,
+  work: Effect.Effect<A, E, R>,
+  timeoutMs = 30_000
+) =>
+  Effect.gen(function* () {
+    if (!Number.isFinite(timeoutMs) || timeoutMs < 0) {
+      return yield* new CredentialLockError({
+        message: "Invalid credential lock timeout.",
+      });
+    }
+    const fs = yield* FileSystem.FileSystem;
+    const deadline = (yield* Clock.currentTimeMillis) + timeoutMs;
+    const owner: Owner = { pid: process.pid, nonce: randomUUID() };
+    const acquired = yield* acquire(path, owner, deadline);
+    const release = Effect.gen(function* () {
+      if (
+        !(
+          sameDirectory(acquired, yield* inspect(path, true)) &&
+          sameOwner(owner, yield* ownerAt(path))
+        )
+      ) {
+        return yield* uncertain();
+      }
+      yield* fs.remove(join(path, "owner.json"));
+      yield* fs.remove(path);
+    });
+    return yield* finallyThen(work, release);
+  });
+
+/**
+ * The lock for Promise code: rejects with what failed as it is (the work's
+ * own error, a CredentialLockError or the file system's error).
+ */
+export const withCredentialLock = async <T>(
   path: CredentialLockPath,
   work: () => Promise<T>,
-  timeoutMs = 30_000
-): Promise<T> {
-  if (!Number.isFinite(timeoutMs) || timeoutMs < 0) {
-    throw new Error("Invalid credential lock timeout.");
+  timeoutMs = 30_000,
+  fileSystem: Layer.Layer<FileSystem.FileSystem> = NodeFileSystem.layer
+): Promise<T> => {
+  const exit = await Effect.runPromiseExit(
+    credentialLock(
+      path,
+      Effect.tryPromise({ try: work, catch: (error) => error }),
+      timeoutMs
+    ).pipe(Effect.provide(fileSystem))
+  );
+  if (Exit.isSuccess(exit)) {
+    return exit.value;
   }
-  const deadline = performance.now() + timeoutMs;
-  const owner: Owner = { pid: process.pid, nonce: randomUUID() };
-  let acquired: Stats;
-  while (true) {
-    try {
-      mkdirSync(path, { mode: 0o700 });
-      acquired = inspect(path, true);
-      publishOwner(path, owner);
-      break;
-    } catch (error) {
-      if (code(error) !== "EEXIST") {
-        throw error;
-      }
-    }
-    if (performance.now() >= deadline) {
-      throw new Error(
-        "Timed out waiting for credential lock; inspect uncertain ownership before retrying."
-      );
-    }
-    try {
-      const before = inspect(path, true);
-      const previous = ownerAt(path);
-      if (dead(previous.pid)) {
-        await tryReclaimDeadOwner(path, before, previous, owner, deadline);
-        continue;
-      }
-    } catch (error) {
-      if (!isTransientMissing(error)) {
-        throw error;
-      }
-    }
-    if (performance.now() >= deadline) {
-      throw new Error(
-        "Timed out waiting for credential lock; inspect uncertain ownership before retrying."
-      );
-    }
-    await setTimeout(25);
-  }
-  const release = () => {
-    if (
-      !(
-        sameDirectory(acquired, inspect(path, true)) &&
-        sameOwner(owner, ownerAt(path))
-      )
-    ) {
-      throw uncertain();
-    }
-    unlinkSync(join(path, "owner.json"));
-    rmdirSync(path);
-  };
-  try {
-    return await work();
-  } finally {
-    release();
-  }
-}
+  throw Cause.squash(exit.cause);
+};
