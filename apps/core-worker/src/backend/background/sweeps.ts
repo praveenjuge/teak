@@ -407,9 +407,6 @@ export const runCrons = (
     "vault-sweep",
     startVaultSweep(env, dueVaultSweeps(scheduledTime)),
   ]);
-  if (isDue(HOURLY_45, tick)) {
-    jobs.push(["idempotency-cleanup", cleanUpIdempotencyKeys()]);
-  }
   if (isDue(HOURLY_30, tick)) {
     jobs.push(["workos-auth-failures", reportAuthFailures(env, scheduledTime)]);
   }

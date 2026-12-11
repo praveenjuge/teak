@@ -19,6 +19,7 @@ import {
 import { storeObject } from "./backend/background/core";
 import type { Env as BackendEnv } from "./backend/env";
 import { fromPromise, runEntryPoint } from "./boundary/entry";
+import { wakeClusterCrons } from "./cluster";
 import {
   gatedEnv,
   ObjectWriteBlockedError,
@@ -58,6 +59,12 @@ import { handleSignedUpload } from "./storage/upload";
 import { reportServerErrorResponse } from "./telemetry";
 import type { BackgroundEnv } from "./workflows/runtime";
 
+export {
+  ClusterDurableQueue,
+  ClusterEntity,
+  ClusterSingleton,
+  ClusterWorkflow,
+} from "@effect/platform-cloudflare/CloudflareDurableObjects";
 export { UserVault } from "./backend";
 export { ObjectDeletionGate } from "./deletionGate";
 export { LinkFetcher, MediaRenderer } from "./media/mediaRenderer";
@@ -738,6 +745,8 @@ export default {
     runEntryPoint(
       { ctx, env },
       runCrons(env, controller.scheduledTime, ctx).pipe(
+        // The cluster's crons (src/cluster) schedule themselves once woken.
+        Effect.andThen(wakeClusterCrons(env)),
         Effect.annotateLogs({ cron: controller.cron }),
         Effect.withSpan("scheduled")
       )

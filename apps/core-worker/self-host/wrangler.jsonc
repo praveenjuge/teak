@@ -101,6 +101,22 @@
       {
         "name": "USER_VAULT",
         "class_name": "UserVault"
+      },
+      {
+        "name": "CLUSTER_ENTITY",
+        "class_name": "ClusterEntity"
+      },
+      {
+        "name": "CLUSTER_WORKFLOW",
+        "class_name": "ClusterWorkflow"
+      },
+      {
+        "name": "CLUSTER_QUEUE",
+        "class_name": "ClusterDurableQueue"
+      },
+      {
+        "name": "CLUSTER_SINGLETON",
+        "class_name": "ClusterSingleton"
       }
     ]
   },
@@ -118,6 +134,22 @@
       "storage": "sqlite"
     },
     "UserVault": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    },
+    "ClusterEntity": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    },
+    "ClusterWorkflow": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    },
+    "ClusterDurableQueue": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    },
+    "ClusterSingleton": {
       "type": "durable-object",
       "storage": "sqlite"
     }

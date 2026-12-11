@@ -31,7 +31,10 @@ export type AiBackfillMessage = {
 
 export const MAX_DELIVERIES = 11;
 
-/** A queued card (`queueAiBackfill`, src/coreBackground.ts). */
+/**
+ * A queued card. The AI backfill runs on effect/workflow now
+ * (src/cluster/aiBackfill.ts); this consumer drains what was queued before.
+ */
 const AiBackfillBody = Schema.Struct({
   cardId: Schema.NonEmptyString,
   rev: Schema.Int,
@@ -45,7 +48,7 @@ const AiBackfillBody = Schema.Struct({
 const readMessage = (body: unknown): AiBackfillMessage | null =>
   Option.getOrNull(Schema.decodeUnknownOption(AiBackfillBody)(body));
 
-const runMessage = Effect.fn("aiBackfill.card")(function* (
+export const runMessage = Effect.fn("aiBackfill.card")(function* (
   env: BackgroundEnv,
   message: AiBackfillMessage,
   overrides: Partial<CardProcessingDeps>

@@ -90,7 +90,13 @@
       { "name": "LINK_FETCHER", "class_name": "LinkFetcher" },
       // One SQLite Durable Object per account: its vault. Its tables migrate
       // when it wakes (src/backend/vault/userVault.ts), not on deploy.
-      { "name": "USER_VAULT", "class_name": "UserVault" }
+      { "name": "USER_VAULT", "class_name": "UserVault" },
+      // Effect Cluster's objects (src/cluster, @effect/platform-cloudflare):
+      // entities, workflows, durable queues and singletons.
+      { "name": "CLUSTER_ENTITY", "class_name": "ClusterEntity" },
+      { "name": "CLUSTER_WORKFLOW", "class_name": "ClusterWorkflow" },
+      { "name": "CLUSTER_QUEUE", "class_name": "ClusterDurableQueue" },
+      { "name": "CLUSTER_SINGLETON", "class_name": "ClusterSingleton" }
     ]
   },
   // UserVault came over from the teak-api Worker on Dec 6, 2026 (a
@@ -99,7 +105,11 @@
     "ObjectDeletionGate": { "type": "durable-object", "storage": "sqlite" },
     "MediaRenderer": { "type": "durable-object", "storage": "sqlite" },
     "LinkFetcher": { "type": "durable-object", "storage": "sqlite" },
-    "UserVault": { "type": "durable-object", "storage": "sqlite" }
+    "UserVault": { "type": "durable-object", "storage": "sqlite" },
+    "ClusterEntity": { "type": "durable-object", "storage": "sqlite" },
+    "ClusterWorkflow": { "type": "durable-object", "storage": "sqlite" },
+    "ClusterDurableQueue": { "type": "durable-object", "storage": "sqlite" },
+    "ClusterSingleton": { "type": "durable-object", "storage": "sqlite" }
   },
   "containers": [
     {

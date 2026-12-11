@@ -17,11 +17,12 @@ import {
 } from "../../../backend/vault/sqlExpr";
 import { vaultQuery } from "../../../backend/vault/vaultSql";
 import type { WriteContext } from "../../../backend/writes/context";
-import { queueAiBackfill } from "../../../coreBackground";
+import { type ClusterEnv, startAiBackfill } from "../../../cluster";
 
 // The AI backfill (`ai/backfill.ts`, `ai/queries.ts`): cards whose AI output
 // never came are claimed a batch at a time, each attempt counted, and handed
-// to the Core Worker's queue, which runs their AI steps against the vault.
+// to a durable AI backfill run (src/cluster/aiBackfill.ts), which runs
+// their AI steps against the vault.
 // A card that failed every attempt in a day gives up with no tags.
 
 type CardDoc = Doc<"cards">;
@@ -77,7 +78,7 @@ const findCardsMissingAi = (ctx: WriteContext): string[] => {
 };
 
 type AiBackfillClaim =
-  | { outcome: "claimed"; rev: number }
+  | { outcome: "claimed"; attempt: number; rev: number }
   | { outcome: "exhausted" | "skipped" };
 
 /** `claimAiBackfillCard`: counts one more attempt, or gives up. */
@@ -111,11 +112,16 @@ const claimAiBackfillCard = (
     return { outcome: "exhausted" };
   }
   ctx.docs.patch(cards, cardId, { aiBackfillAttempts: attempts + 1 });
-  return { outcome: "claimed", rev: card.processingRev ?? 0 };
+  return {
+    outcome: "claimed",
+    attempt: attempts + 1,
+    rev: card.processingRev ?? 0,
+  };
 };
 
 export interface AiBackfillCards {
-  cards: { cardId: string; rev: number }[];
+  /** `attempt` counts the card's claims, so each claim is its own run. */
+  cards: { attempt: number; cardId: string; rev: number }[];
   exhausted: number;
 }
 
@@ -126,7 +132,7 @@ export const claimAiBackfillCards = (ctx: WriteContext): AiBackfillCards => {
   for (const cardId of findCardsMissingAi(ctx)) {
     const claim = claimAiBackfillCard(ctx, cardId);
     if (claim.outcome === "claimed") {
-      claimed.push({ cardId, rev: claim.rev });
+      claimed.push({ attempt: claim.attempt, cardId, rev: claim.rev });
     } else if (claim.outcome === "exhausted") {
       exhausted += 1;
       console.warn("[ai/backfill] Gave up after repeated failures", {
@@ -152,12 +158,25 @@ export const releaseAiBackfillCards = (
   return null;
 };
 
+/** Hands claimed cards to the AI backfill runs (`startAiBackfill`). */
+export type AiBackfillHandOff = (
+  env: BackgroundContext["env"],
+  vault: string,
+  cards: AiBackfillCards["cards"]
+) => Promise<void>;
+
+const startRuns: AiBackfillHandOff = (env, vault, claimed) =>
+  startAiBackfill(env as unknown as ClusterEnv, vault, claimed);
+
 /**
  * The vault's AI backfill pass (`enqueueAiBackfill`): claims a batch and
- * queues it on the Core Worker, releasing the claims when that fails.
- * Answers how many cards it queued.
+ * starts an `AiBackfill` run for each (src/cluster/aiBackfill.ts),
+ * releasing the claims when that fails. Answers how many cards it handed off.
  */
-export const runAiBackfill = async (bg: BackgroundContext): Promise<number> => {
+export const runAiBackfill = async (
+  bg: BackgroundContext,
+  handOff: AiBackfillHandOff = startRuns
+): Promise<number> => {
   const { cards: claimed, exhausted } = await bg.write(claimAiBackfillCards);
   if (exhausted > 0) {
     console.warn("[aiBackfill] gave up on cards after repeated failures", {
@@ -168,7 +187,7 @@ export const runAiBackfill = async (bg: BackgroundContext): Promise<number> => {
     return 0;
   }
   try {
-    await queueAiBackfill(bg.env, bg.teakUserId, claimed);
+    await handOff(bg.env, bg.teakUserId, claimed);
   } catch (error) {
     await bg
       .write((ctx) =>

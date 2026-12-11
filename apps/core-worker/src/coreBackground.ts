@@ -15,7 +15,6 @@ import {
   MAX_DISPATCH_ITEMS,
 } from "./protocol";
 import type { AiBackfillMessage } from "./queues/aiBackfill";
-import { Queues, runThrowingCause } from "./services";
 import { log } from "./services/logging";
 import { listObjects } from "./storage/objectOps";
 import {
@@ -129,40 +128,4 @@ export const runEndings = async (
     }
   }
   return endings;
-};
-
-/**
- * Queues cards the vault claimed for the AI backfill
- * (`claimAiBackfillCards`); the queue's consumer runs each one against the
- * vault.
- */
-export const queueAiBackfill = async (
-  env: CoreBackgroundEnv,
-  vault: string,
-  cards: { cardId: string; rev: number }[]
-): Promise<void> => {
-  const queue = env.AI_BACKFILL;
-  if (!queue) {
-    throw new Error("ai_backfill_queue_missing");
-  }
-  const name = vaultOf(vault);
-  if (!Array.isArray(cards) || cards.length > MAX_DISPATCH_ITEMS) {
-    throw new InvalidOpInput("invalid_cards");
-  }
-  if (cards.length === 0) {
-    return;
-  }
-  await runThrowingCause(
-    Queues.layer(env),
-    Queues.use((queues) =>
-      queues.sendBatch(
-        "AI_BACKFILL",
-        cards.map(
-          ({ cardId, rev }): MessageSendRequest<AiBackfillMessage> => ({
-            body: { cardId, rev, vault: name },
-          })
-        )
-      )
-    )
-  );
 };

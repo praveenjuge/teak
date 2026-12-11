@@ -325,17 +325,21 @@ describe("the AI backfill", () => {
   test("claims cards AI never reached, queues them, and gives back the claim when queueing fails", async () => {
     const id = await putWaiting();
     await putWaiting({ createdAt: now - 60 * 1000 });
-    const core = fakeCoreBindings();
-    expect(await runAiBackfill(bg(core.env))).toBe(1);
-    expect(core.backfill).toEqual([{ cardId: id, rev: 3, vault: TEAK_USER }]);
+    const started: unknown[] = [];
+    expect(
+      await runAiBackfill(bg(), (_env, vaultName, cards) => {
+        started.push(...cards.map((claimed) => ({ ...claimed, vaultName })));
+        return Promise.resolve();
+      })
+    ).toBe(1);
+    expect(started).toEqual([
+      { attempt: 1, cardId: id, rev: 3, vaultName: TEAK_USER },
+    ]);
     expect(card(id)?.aiBackfillAttempts).toBe(1);
 
-    const down = {
-      sendBatch: () => Promise.reject(new Error("queue down")),
-    } as unknown as BackgroundEnv["AI_BACKFILL"];
-    await expect(runAiBackfill(bg({ AI_BACKFILL: down }))).rejects.toThrow(
-      "queue down"
-    );
+    await expect(
+      runAiBackfill(bg(), () => Promise.reject(new Error("cluster down")))
+    ).rejects.toThrow("cluster down");
     expect(card(id)?.aiBackfillAttempts).toBe(1);
   });
 
