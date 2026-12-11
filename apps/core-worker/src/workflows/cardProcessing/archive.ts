@@ -7,7 +7,13 @@ import {
 import { normalizeUrl } from "../../linkPreview/url";
 import { isSuperseded } from "../errors";
 import type { StepConfig } from "../runtime";
-import { type CardJob, guardOf, loadCard, objectKey } from "./context";
+import {
+  type CardJob,
+  guardOf,
+  loadCard,
+  objectKey,
+  runFilesOp,
+} from "./context";
 
 const ARCHIVE_ATTEMPTS = 4;
 
@@ -106,7 +112,7 @@ export const archivePage = async (
   if (!registered) {
     throw new Error("account_storage_write_denied");
   }
-  const outcome = await job.deps.filesOp({
+  const outcome = await runFilesOp(job, {
     op: "archive-page",
     params: {
       capturedAt: startedAt,
@@ -159,9 +165,10 @@ export const archivePage = async (
   } catch (error) {
     if (isSuperseded(error)) {
       // A newer run or a deleted card: nothing will ever point at this copy.
-      await job.deps
-        .filesOp({ op: "delete-object", params: { key: destinationKey } })
-        .catch(() => undefined);
+      await runFilesOp(job, {
+        op: "delete-object",
+        params: { key: destinationKey },
+      }).catch(() => undefined);
     }
     throw error;
   }

@@ -19,6 +19,7 @@ import {
   guardOf,
   type LoadedCard,
   objectKey,
+  runFilesOp,
 } from "./context";
 import { fetchLinkPageForCard } from "./linkMetadata";
 
@@ -74,7 +75,7 @@ const render = async (
   params: FilesCaptureScreenshotParams
 ): Promise<FilesOpOutcome<FilesCaptureScreenshotResult>> => {
   try {
-    return await job.deps.filesOp({
+    return await runFilesOp(job, {
       op: "capture-screenshot",
       params,
     });

@@ -30,6 +30,7 @@ import {
   type LoadedCard,
   loadCard,
   objectKey,
+  runFilesOp,
 } from "./context";
 import { archiveRawMetadata } from "./rawMetadata";
 import { fetchSpotifyTitle } from "./remote/spotify";
@@ -112,7 +113,7 @@ export const gunzipBase64 = async (value: string): Promise<string> => {
 };
 
 export const fetchLinkPageForCard = (job: CardJob, url: string) =>
-  job.deps.filesOp({
+  runFilesOp(job, {
     op: "fetch-link-page",
     params: {
       ...(job.refresh ? { fresh: true } : {}),
@@ -159,7 +160,7 @@ const storeRemoteAsset = async (
   const key = objectKey(job, loaded, { cardId: job.cardId, role });
   try {
     await ensureObjectOwnership(job, job.origin.vault, key);
-    const outcome = await job.deps.filesOp({
+    const outcome = await runFilesOp(job, {
       op: "store-remote-asset",
       params: {
         destinationKey: key,

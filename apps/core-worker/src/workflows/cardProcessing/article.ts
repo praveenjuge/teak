@@ -22,6 +22,7 @@ import {
   ensureObjectsOwnership,
   guardOf,
   loadCard,
+  runFilesOp,
 } from "./context";
 import { buildLinkContentParts } from "./metadata";
 
@@ -92,7 +93,7 @@ export const extractArticle = async (job: CardJob): Promise<ArticleOutcome> => {
   }
   const archive = card.pageArchive as NonNullable<typeof card.pageArchive>;
   await markStage(job, "in_progress");
-  const outcome = await job.deps.filesOp({
+  const outcome = await runFilesOp(job, {
     op: "extract-article",
     params: { archiveKey: archive.storageKey, pageUrl: archive.sourceUrl },
   });

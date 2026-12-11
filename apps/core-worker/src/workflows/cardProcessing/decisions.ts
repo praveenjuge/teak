@@ -12,7 +12,7 @@ import {
   type WorkflowTelemetry,
   withWorkflowTelemetry,
 } from "../telemetry";
-import type { CardJob } from "./context";
+import { type CardJob, runFilesOp } from "./context";
 
 export const CARD_PROCESSING_DECISION_TIMEOUT_MS = 3000;
 
@@ -73,7 +73,7 @@ export const runDecision = async <T, Op extends DecisionOp = DecisionOp>(
         },
         async () => {
           const outcome = await withTimeout(
-            job.deps.filesOp({ op, params }),
+            runFilesOp(job, { op, params }),
             timeoutMs
           );
           if (outcome.kind === "declined") {

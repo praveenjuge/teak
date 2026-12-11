@@ -16,6 +16,7 @@ import {
   type LoadedCard,
   loadCard,
   objectKey,
+  runFilesOp,
 } from "./context";
 import { transcribeStoredAudio } from "./files";
 import { buildLinkContentParts } from "./metadata";
@@ -253,7 +254,7 @@ export const transcribeFoundEpisode = async (
     // One that couldn't be deleted stays listed, for card deletion.
     let deleted = false;
     try {
-      const outcome = await job.deps.filesOp({
+      const outcome = await runFilesOp(job, {
         op: "delete-object",
         params: { key },
       });

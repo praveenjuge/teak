@@ -22,6 +22,23 @@ export type OpCaller = <Op extends FilesOp>(
   spec: FilesOpCall<Op>
 ) => Promise<FilesOpOutcome<FilesOpResult<Op>>>;
 
+/** Runs an op as an Effect: a step body's `job.deps.filesOp`. */
+export type FilesOpRunner = <Op extends FilesOp>(
+  spec: FilesOpCall<Op>
+) => Effect.Effect<
+  FilesOpOutcome<FilesOpResult<Op>>,
+  FilesOpError | OpReportFailed
+>;
+
+/** A Promise op caller (a test's fake) as a {@link FilesOpRunner}. */
+export const opRunnerOf =
+  (ops: OpCaller): FilesOpRunner =>
+  (spec) =>
+    Effect.tryPromise({
+      try: () => ops(spec),
+      catch: (cause) => asFilesOpError(cause) ?? new OpReportFailed({ cause }),
+    });
+
 /**
  * Runs an op in process. Its writes go through the deletion gate: the
  * Worker's entry points gate the env once, and `gatedEnv` returns that env

@@ -13,7 +13,7 @@ import {
   validateTextMetadata,
 } from "../../protocol";
 import { observeAiGeneration, type WorkflowTelemetry } from "../telemetry";
-import { type CardJob, guardOf } from "./context";
+import { type CardJob, guardOf, runFilesOp } from "./context";
 import type { UpdateCardAiArgs } from "./vault/rpc";
 
 const RASTER_THUMBNAIL_PENDING_ERROR = /waiting for a raster thumbnail/iu;
@@ -84,7 +84,7 @@ const generateWorkerMetadata = async (
       traceId: job.cardId,
     },
     async () => {
-      const outcome = await job.deps.filesOp({
+      const outcome = await runFilesOp(job, {
         op,
         params: { prompt },
       });
@@ -147,7 +147,7 @@ export const generateImageMetadataForStoredKey = async (
     visualStyles?: VisualStyle[];
   }
 > => {
-  const outcome = await job.deps.filesOp({
+  const outcome = await runFilesOp(job, {
     op: "generate-image-metadata",
     params: {
       sourceKey,

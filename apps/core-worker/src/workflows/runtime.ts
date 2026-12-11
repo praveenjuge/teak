@@ -1,5 +1,6 @@
 import type { WorkflowStepConfig } from "cloudflare:workers";
 import { NonRetryableError } from "cloudflare:workflows";
+import { Data, Effect } from "effect";
 import { errorMessage } from "../errors";
 import type { FilesOpsEnv } from "../ops";
 import type {
@@ -8,6 +9,7 @@ import type {
 } from "../protocol";
 import type { TelemetryEnvVars } from "../telemetry";
 import { type Backend, createBackend, type VaultCallsEnv } from "./backend";
+import { runInWorkflow } from "./step";
 
 export interface BackgroundEnv
   extends FilesOpsEnv,
@@ -112,41 +114,62 @@ export const NO_RETRY = (
   timeout: StepConfig["timeout"] = "10 minutes"
 ): StepConfig => ({ retries: { delay: 0, limit: 0 }, timeout });
 
-export const runReported = async <T>(
+/** The run's body failed; the run ends errored with what it threw. */
+class RunFailed extends Data.TaggedError("RunFailed")<{ cause: unknown }> {}
+
+/** Reporting the run's end failed after every try; the run still ends. */
+class CompletionReportFailed extends Data.TaggedError(
+  "CompletionReportFailed"
+)<{ cause: unknown }> {}
+
+/**
+ * Runs the workflow's `body` and reports its end through the gateway, in
+ * the durable step `report complete` or `report errored` (names that are
+ * workflow history). A run whose body fails is reported errored and fails
+ * as the body threw; a report that can't be made is logged, not thrown.
+ */
+export const runReported = <T>(
   run: WorkflowRun<unknown>,
   body: () => Promise<T>,
   backend: Backend = backendFor(run.env, run.params)
 ): Promise<T> => {
-  const report = async (status: WorkflowCompletionStatus, error?: string) => {
-    try {
-      await run.step.do(
-        `report ${status}`,
-        { retries: { backoff: "exponential", delay: "10 seconds", limit: 6 } },
-        async () => {
-          await backend.completeDispatch({
-            instanceId: run.instanceId,
-            status,
-            ...(error ? { error: error.slice(0, 300) } : {}),
-          });
-          return null;
-        }
-      );
-    } catch (reportError) {
-      console.error("[workflows] completion report failed", {
-        error: errorMessage(reportError),
-        instanceId: run.instanceId,
-      });
-    }
-  };
-  let result: T;
-  try {
-    result = await body();
-  } catch (error) {
-    await report("errored", errorMessage(error));
-    throw error;
-  }
-  await report("complete");
-  return result;
+  const report = (status: WorkflowCompletionStatus, error?: string) =>
+    Effect.tryPromise({
+      try: () =>
+        run.step.do(
+          `report ${status}`,
+          {
+            retries: { backoff: "exponential", delay: "10 seconds", limit: 6 },
+          },
+          async () => {
+            await backend.completeDispatch({
+              instanceId: run.instanceId,
+              status,
+              ...(error ? { error: error.slice(0, 300) } : {}),
+            });
+            return null;
+          }
+        ),
+      catch: (cause) => new CompletionReportFailed({ cause }),
+    }).pipe(
+      Effect.catchTag("CompletionReportFailed", ({ cause }) =>
+        Effect.logError("[workflows] completion report failed").pipe(
+          Effect.annotateLogs({ error: errorMessage(cause) })
+        )
+      )
+    );
+  return runInWorkflow(
+    run.env,
+    Effect.tryPromise({
+      try: body,
+      catch: (cause) => new RunFailed({ cause }),
+    }).pipe(
+      Effect.tapError(({ cause }) => report("errored", errorMessage(cause))),
+      Effect.tap(() => report("complete")),
+      Effect.annotateLogs({ instanceId: run.instanceId }),
+      Effect.withSpan("workflow run")
+    )
+  );
 };
 
 export const stopRun = (reason: string): never => {

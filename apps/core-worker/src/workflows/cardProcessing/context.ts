@@ -12,12 +12,13 @@ import {
   createContainerPinnedFetch,
   createContainerStreamingFetch,
 } from "../../media/pinnedHop";
-import type { WorkflowOriginParams } from "../../protocol";
+import type { FilesOp, FilesOpResult } from "../../ops";
+import type { FilesOpOutcome, WorkflowOriginParams } from "../../protocol";
 import { type Backend, createBackend } from "../backend";
-import type { OpCaller } from "../deps";
 import { supersededReason } from "../errors";
-import { callFilesOp } from "../filesOps";
+import { type FilesOpCall, type FilesOpRunner, filesOp } from "../filesOps";
 import type { BackgroundEnv } from "../runtime";
+import { runInWorkflow } from "../step";
 import { EPISODE_DOWNLOAD_TIMEOUT_MS } from "./podcastAudio";
 import { PODCAST_LOOKUP_MAX_BYTES } from "./podcastFeed/resolveEnclosure";
 import type { HeldWrite, LoadedCard } from "./vault/rpc";
@@ -25,7 +26,8 @@ import type { HeldWrite, LoadedCard } from "./vault/rpc";
 export interface CardProcessingDeps {
   aiGate: AiGateReader;
   backend: Backend;
-  filesOp: OpCaller;
+  /** Runs an op in process, as an Effect. */
+  filesOp: FilesOpRunner;
   pinnedFetch: PinnedFetch;
   podcastFetch: { episode: PinnedFetch; feed: PinnedFetch };
   resolveDns: DnsResolver;
@@ -40,7 +42,7 @@ export const createCardProcessingDeps = (
   return {
     aiGate: overrides.aiGate ?? createAiGateReader(env),
     backend,
-    filesOp: overrides.filesOp ?? ((spec) => callFilesOp(env, spec)),
+    filesOp: overrides.filesOp ?? ((spec) => filesOp(env, spec)),
     pinnedFetch: overrides.pinnedFetch ?? createContainerPinnedFetch(env),
     podcastFetch: overrides.podcastFetch ?? {
       episode: createContainerStreamingFetch(env, {
@@ -66,6 +68,16 @@ export interface CardJob {
 }
 
 export type CardDoc = Doc<"cards">;
+
+/**
+ * Runs the job's op from a Promise step body: resolves with its outcome or
+ * rejects with the op's own error (a FilesOpError, or what its report threw).
+ */
+export const runFilesOp = <Op extends FilesOp>(
+  job: Pick<CardJob, "deps" | "env">,
+  spec: FilesOpCall<Op>
+): Promise<FilesOpOutcome<FilesOpResult<Op>>> =>
+  runInWorkflow(job.env, job.deps.filesOp(spec));
 
 export type {
   HeldWrite,

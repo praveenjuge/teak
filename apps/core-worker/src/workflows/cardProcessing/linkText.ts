@@ -1,6 +1,6 @@
 import { runWithAiUsage } from "../../ai/aiUsage";
 import { linkOcrSourceKeys, normalizeImageOcrText } from "../../protocol";
-import { type CardJob, guardOf, loadCard } from "./context";
+import { type CardJob, guardOf, loadCard, runFilesOp } from "./context";
 
 export type LinkTextOutcome =
   | { status: "read"; hasText: boolean }
@@ -29,7 +29,7 @@ export const readLinkImageText = async (
       }
       const texts: string[] = [];
       for (const sourceKey of keys) {
-        const outcome = await job.deps.filesOp({
+        const outcome = await runFilesOp(job, {
           op: "extract-image-text",
           params: { sourceKey },
         });

@@ -19,6 +19,7 @@ import {
   loadAndMark,
   loadCard,
   objectKey,
+  runFilesOp,
 } from "./context";
 import { buildFilePreviewFactsForKey, recordMediaFacts } from "./files";
 import { hasKnownTinyImageDimensions } from "./imageAnalysisKey";
@@ -40,7 +41,7 @@ const runRendering = async <Op extends RenderingOp>(
   op: Op,
   params: FilesOpParams<Op>
 ): Promise<RenderingOutcome<FilesOpResult<Op>>> => {
-  const outcome = await job.deps.filesOp({ op, params });
+  const outcome = await runFilesOp(job, { op, params });
   return outcome.kind === "ok"
     ? outcome
     : {
@@ -76,7 +77,7 @@ const analyzeImage = async (
     return { generated: false, success: true };
   }
   try {
-    const outcome = await job.deps.filesOp({
+    const outcome = await runFilesOp(job, {
       op: "analyze-image",
       params: { sourceKey: card.fileKey },
     });
@@ -436,7 +437,7 @@ export const extractPaletteFromImage = async (job: CardJob): Promise<void> => {
     return;
   }
   try {
-    const outcome = await job.deps.filesOp({
+    const outcome = await runFilesOp(job, {
       op: "analyze-image",
       params: { sourceKey: card.fileKey },
     });

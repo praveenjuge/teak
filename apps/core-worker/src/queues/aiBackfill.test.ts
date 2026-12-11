@@ -16,6 +16,7 @@ import { opError } from "../test/opsHarness";
 import type { FakeBucket } from "../test/testsupport";
 import { createBackend } from "../workflows/backend";
 import type { CardProcessingDeps } from "../workflows/cardProcessing/context";
+import { opRunnerOf } from "../workflows/filesOps";
 import { type AiBackfillMessage, handleAiBackfillBatch } from "./aiBackfill";
 
 interface Outcome {
@@ -68,7 +69,7 @@ const consume = async (
         { USER_VAULT: fakeVaults(backend.binding) },
         { vault: TEST_VAULT }
       ),
-      filesOp: fakes.ops,
+      filesOp: opRunnerOf(fakes.ops),
       ...noNetwork,
       ...extra.deps,
     })

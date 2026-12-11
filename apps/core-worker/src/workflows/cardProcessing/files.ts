@@ -27,6 +27,7 @@ import {
   guardOf,
   isKeyInUserNamespace,
   type LoadedCard,
+  runFilesOp,
 } from "./context";
 
 const positiveNumber = (value: unknown): number | null =>
@@ -50,7 +51,7 @@ export const recordMediaFacts = async (
     return known.duration;
   }
   try {
-    const outcome = await job.deps.filesOp({
+    const outcome = await runFilesOp(job, {
       op: "probe-media",
       params: { sourceKey: card.fileKey },
     });
@@ -117,7 +118,7 @@ export const transcribeStoredAudio = async (
         traceId: job.cardId,
       },
       async () => {
-        const outcome = await job.deps.filesOp({
+        const outcome = await runFilesOp(job, {
           op: "process-audio",
           params: {
             sourceKey,
@@ -224,7 +225,7 @@ export const buildFilePreviewFactsForKey = async (
   if (!mode) {
     return null;
   }
-  const outcome = await job.deps.filesOp({
+  const outcome = await runFilesOp(job, {
     op: "inspect",
     params: {
       formatId: format.id,
@@ -249,7 +250,7 @@ export const extractFileTextForKey = (
 ): Promise<ExtractedDocumentText> =>
   extractDocumentFileText(
     (params) =>
-      job.deps.filesOp({
+      runFilesOp(job, {
         op: "inspect",
         params: { ...params },
       }),
@@ -262,7 +263,7 @@ export const readScannedPdfText = async (
   job: CardJob,
   sourceKey: string
 ): Promise<string> => {
-  const outcome = await job.deps.filesOp({
+  const outcome = await runFilesOp(job, {
     op: "ocr-pdf-pages",
     params: { sourceKey },
   });

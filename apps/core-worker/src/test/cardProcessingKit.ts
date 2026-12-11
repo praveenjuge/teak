@@ -8,6 +8,7 @@ import type {
   CardProcessingDeps,
 } from "../workflows/cardProcessing/context";
 import type { OpCaller } from "../workflows/deps";
+import { opRunnerOf } from "../workflows/filesOps";
 import type { BackgroundEnv } from "../workflows/runtime";
 import {
   createFakeVault,
@@ -463,7 +464,7 @@ export const testDeps = (
   return {
     aiGate: createAiGateReader(env),
     backend,
-    filesOp: ops,
+    filesOp: opRunnerOf(ops),
     ...noNetwork,
     ...extra,
   };
