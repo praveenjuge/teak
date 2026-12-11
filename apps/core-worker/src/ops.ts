@@ -28,6 +28,7 @@ import type {
 } from "@teak/shared/files/pageArchive";
 import { PAGE_ARCHIVE_SCREENSHOT_MAX_BYTES } from "@teak/shared/files/pageArchive";
 import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
+import { Effect } from "effect";
 import type { AiGatewayEnv, WorkersAiBinding } from "./ai/aiGateway";
 import { type AiUsageContext, runWithAiUsage } from "./ai/aiUsage";
 import {
@@ -80,7 +81,7 @@ import {
 import { ocrPdfPages } from "./media/pdfOcr";
 import { parseRemoteAssetParams, storeRemoteAsset } from "./media/remoteAsset";
 import { checkRendererHealth } from "./media/rendererClient";
-import { InvalidOpInput, OpFailure } from "./opFailure";
+import { InvalidOpInput, OpFailure, opError } from "./opFailure";
 import {
   derivedKeyParams,
   objectKeyParam,
@@ -730,40 +731,61 @@ export const runOp = async <Op extends FilesOp>(
   // Who the op's AI calls count against travels beside its params; the op
   // itself never reads it.
   const { aiUsage, ...rest } = params as RawOpParams;
-  try {
-    const handler = OPS[op].run as OpHandler<FilesOpResult<Op>>;
-    const run = () => handler(rest, opContext({ ctx, env, origin, requestId }));
-    const usage = aiUsageParam(aiUsage);
-    return await (usage ? runWithAiUsage(usage, run) : run());
-  } catch (error) {
-    if (error instanceof OpFailure) {
-      const { code, retryable } = error.answer;
+  const handler = OPS[op].run as OpHandler<FilesOpResult<Op>>;
+  const run = () => handler(rest, opContext({ ctx, env, origin, requestId }));
+  const usage = aiUsageParam(aiUsage);
+  // Started here, in the caller's context, so the AI usage store reaches
+  // every await inside the op. A handler that answers without a Promise counts.
+  const started = Promise.resolve().then(() =>
+    usage ? runWithAiUsage(usage, run) : run()
+  );
+  const answered = Effect.tryPromise({
+    try: () => started,
+    catch: opError,
+  }).pipe(
+    Effect.catchTag("OpFailure", (failure) => {
+      const { code, retryable } = failure.answer;
       if (code === "RENDERER_UNAVAILABLE") {
         console.warn("[core-worker] renderer unavailable", {
-          message: error.message,
+          message: failure.message,
           op,
           requestId,
         });
       }
-      throw new FilesOpError({
-        aiFacts: error.aiFacts,
-        code,
-        detail: error.message,
-        retryable,
+      return Effect.fail(
+        new FilesOpError({
+          aiFacts: failure.aiFacts,
+          code,
+          detail: failure.message,
+          retryable,
+        })
+      );
+    }),
+    Effect.catchTag("OpInternal", ({ cause }) => {
+      // Error objects serialize to {} in Workers logs, so log their fields.
+      console.error("[core-worker] operation failed", {
+        message: cause instanceof Error ? cause.message : "internal_error",
+        op,
+        requestId,
+        stack: cause instanceof Error ? cause.stack : undefined,
       });
-    }
-    // Error objects serialize to {} in Workers logs, so log their fields.
-    console.error("[core-worker] operation failed", {
-      message: error instanceof Error ? error.message : "internal_error",
-      op,
-      requestId,
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-    await reportInternalOpError(env, ctx, op, error, getFilesOpObjectKey(rest));
-    throw new FilesOpError({
-      code: "INTERNAL",
-      detail: "internal_operation_failed",
-      retryable: true,
-    });
-  }
+      return Effect.tryPromise({
+        try: () =>
+          reportInternalOpError(env, ctx, op, cause, getFilesOpObjectKey(rest)),
+        // A report that throws answers with its own error, as it always has.
+        catch: (error) => error,
+      }).pipe(
+        Effect.andThen(
+          Effect.fail(
+            new FilesOpError({
+              code: "INTERNAL",
+              detail: "internal_operation_failed",
+              retryable: true,
+            })
+          )
+        )
+      );
+    })
+  );
+  return await Effect.runPromise(answered);
 };

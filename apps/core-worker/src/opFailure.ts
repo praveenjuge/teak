@@ -1,9 +1,11 @@
+import { Data } from "effect";
 import type { FilesAiGenerationFacts, FilesErrorCode } from "./protocol";
 
 /**
  * Every way an op can fail on purpose, and the code each one gets. An op
- * throws `OpFailure` (or one of its named subclasses); anything else is an
- * internal error, reported and thrown as INTERNAL.
+ * fails with `OpFailure` (or one of its named subclasses), thrown from async
+ * code or as the error of an Effect; anything else is an internal error,
+ * reported and answered as INTERNAL.
  */
 const OP_FAILURES = {
   ai_capacity: { code: "AI_CAPACITY", retryable: false },
@@ -60,23 +62,44 @@ export interface OpFailureOptions extends ErrorOptions {
   message?: string;
 }
 
-export class OpFailure extends Error {
+/**
+ * An op's failure on purpose, as an Effect tagged error: `Effect.catchTag(
+ * "OpFailure", ...)` handles it, `yield*` fails with it, and it is still an
+ * `Error` that async code throws and `instanceof` checks.
+ */
+export class OpFailure extends Data.TaggedError("OpFailure")<{
   readonly aiFacts?: FilesAiGenerationFacts;
+  readonly cause?: unknown;
   readonly code: OpFailureCode;
-
+  readonly message: string;
+}> {
   constructor(code: OpFailureCode, options: OpFailureOptions = {}) {
-    const { aiFacts, message, ...errorOptions } = options;
-    super(message ?? code, errorOptions);
-    this.code = code;
-    if (aiFacts) {
-      this.aiFacts = aiFacts;
-    }
+    const { aiFacts, cause, message } = options;
+    super({
+      code,
+      message: message ?? code,
+      ...(aiFacts ? { aiFacts } : {}),
+      ...(cause === undefined ? {} : { cause }),
+    });
   }
 
+  /** The code and retry flag the caller gets, from `OP_FAILURES`. */
   get answer(): OpFailureAnswer {
     return OP_FAILURES[this.code];
   }
 }
+
+/**
+ * Anything an op threw or failed with that isn't an `OpFailure`: a bug or a
+ * binding's own error. The op answers INTERNAL and reports `cause`.
+ */
+export class OpInternal extends Data.TaggedError("OpInternal")<{
+  readonly cause: unknown;
+}> {}
+
+/** Sorts whatever an op threw into the two ways it can fail. */
+export const opError = (error: unknown): OpFailure | OpInternal =>
+  error instanceof OpFailure ? error : new OpInternal({ cause: error });
 
 /** Parameters an op refuses; it answers INVALID_INPUT with the message. */
 export class InvalidOpInput extends OpFailure {

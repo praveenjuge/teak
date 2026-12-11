@@ -109,4 +109,53 @@ describe("signed text/link metadata", () => {
     });
     expect(JSON.stringify(envelope)).not.toContain("Private text");
   });
+  test("keeps the user tag on a validation retry", async () => {
+    const run = mock()
+      .mockResolvedValueOnce({ response: "malformed" })
+      .mockResolvedValueOnce({ response: JSON.stringify(result) });
+    const response = await handleOp(
+      opCall("generate-text-metadata", {
+        prompt: "A note",
+        aiUsage: { userId: "teak_u1" },
+      }),
+      { ...env(run), AI_GATEWAY_ID: "teak-files" }
+    );
+    expect(response.outcome).toBe("ok");
+    expect(run.mock.calls).toHaveLength(2);
+    expect(run.mock.calls[1][2]?.gateway.metadata).toEqual({
+      functionId: "teak.ai.metadata.text",
+      userId: "teak_u1",
+    });
+  });
+  test("retries a schema validation error Workers AI throws", async () => {
+    const run = mock()
+      .mockRejectedValueOnce(new Error("Failed to validate JSON"))
+      .mockResolvedValueOnce({ response: JSON.stringify(result) });
+    const response = await handleOp(
+      opCall("generate-link-metadata", { prompt: "A link" }),
+      env(run)
+    );
+    expect(response.outcome).toBe("ok");
+    expect(response.body.data).toEqual({ ...result, validationRetryCount: 1 });
+  });
+  test("answers AI_CAPACITY with its facts when Workers AI is busy", async () => {
+    const run = mock(() =>
+      Promise.reject(Object.assign(new Error("busy"), { code: 3040 }))
+    );
+    const response = await handleOp(
+      opCall("generate-text-metadata", { prompt: "A note" }),
+      env(run)
+    );
+    expect(response.outcome).toBe("AI_CAPACITY");
+    expect(response.body.error.aiFacts).toEqual({ validationRetryCount: 0 });
+  });
+  test("refuses params it doesn't take", async () => {
+    const run = mock();
+    const response = await handleOp(
+      opCall("generate-text-metadata", { prompt: "A note", extra: 1 }),
+      env(run)
+    );
+    expect(response.outcome).toBe("INVALID_INPUT");
+    expect(run).not.toHaveBeenCalled();
+  });
 });
