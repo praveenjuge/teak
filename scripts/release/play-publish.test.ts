@@ -1,16 +1,17 @@
-import { describe, expect, test } from "bun:test";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { describe, expect, layer, test } from "@teak/effect-test";
+import { Effect, Layer, Redacted } from "effect";
+import { FetchHttpClient } from "effect/http";
+import { ScriptServices } from "../lib/runtime.ts";
 import {
   genericReleaseNotes,
   limits,
   loadConfig,
-  type PlayClient,
-  playClient,
+  PlayApi,
   publish,
   releaseNotesFor,
-  sha256,
   signedAssertion,
   uploadSession,
 } from "./play-publish.ts";
@@ -30,7 +31,11 @@ interface FakeBundle {
 type ImageHashes = Record<string, { id?: string; sha256: string }[]>;
 
 const repoRoot = path.resolve(import.meta.dir, "../..");
-const config = loadConfig(repoRoot);
+const config = await Effect.runPromise(
+  loadConfig(repoRoot).pipe(Effect.provide(ScriptServices))
+);
+const sha256 = (bytes: Uint8Array) =>
+  crypto.createHash("sha256").update(bytes).digest("hex");
 const imageHashes: ImageHashes = Object.fromEntries(
   config.imageSets.map(({ type, files }) => [
     type,
@@ -65,9 +70,9 @@ function fakePlay({
       status,
       headers: { "Content-Type": "application/json", ...headers },
     });
-  const respond = (input: string | URL | Request, init: RequestInit = {}) => {
-    const url = new URL(String(input));
-    const method = init.method ?? "GET";
+  const respond = (request: Request, body: string) => {
+    const url = new URL(request.url);
+    const method = request.method;
     const route = url.pathname.replace(
       /^\/(upload\/)?androidpublisher\/v3\/applications\/com\.praveenjuge\.teak\//,
       ""
@@ -117,13 +122,13 @@ function fakePlay({
     const track = /^\/tracks\/(\w+)$/.exec(rest)?.[1];
     if (track) {
       if (method === "PUT") {
-        state.tracks[track] = JSON.parse(String(init.body)).releases;
+        state.tracks[track] = JSON.parse(body).releases;
       }
       return json({ track, releases: state.tracks[track] });
     }
     if (rest === "/listings/en-US") {
       if (method === "PATCH") {
-        state.listing = JSON.parse(String(init.body));
+        state.listing = JSON.parse(body);
       }
       return json(state.listing);
     }
@@ -144,29 +149,70 @@ function fakePlay({
       404
     );
   };
-  const fetch = (input: string | URL | Request, init?: RequestInit) =>
-    Promise.resolve(respond(input, init));
+  const fetch = async (input: string | URL | Request, init?: RequestInit) => {
+    const request = new Request(input, init);
+    return respond(request, await request.text());
+  };
   return {
     state,
-    client: playClient({ token: "t", packageName: config.packageName, fetch }),
+    layer: PlayApi.layer({
+      token: Redacted.make("t"),
+      packageName: config.packageName,
+    }).pipe(
+      Layer.provide(FetchHttpClient.layer),
+      Layer.provide(
+        Layer.succeed(FetchHttpClient.Fetch, fetch as typeof globalThis.fetch)
+      ),
+      Layer.merge(ScriptServices)
+    ),
   };
 }
 
+/** Publishes 1.0.93 to `play`; answers the result, or the failure's message. */
 const run = (
-  client: PlayClient,
+  play: ReturnType<typeof fakePlay>,
   overrides: Partial<Parameters<typeof publish>[0]> = {}
 ) =>
-  publish({
-    client,
-    config,
-    version: "1.0.93",
-    bundle: Buffer.from("aab"),
-    mapping: Buffer.from("map"),
-    releaseNotes: "Notes",
-    dryRun: false,
-    log: () => undefined,
-    ...overrides,
-  });
+  Effect.runPromise(
+    publish({
+      config,
+      version: "1.0.93",
+      bundle: Buffer.from("aab"),
+      mapping: Buffer.from("map"),
+      releaseNotes: "Notes",
+      dryRun: false,
+      log: () => Effect.void,
+      ...overrides,
+    }).pipe(Effect.provide(play.layer))
+  );
+
+const runFailure = (
+  play: ReturnType<typeof fakePlay>,
+  overrides: Partial<Parameters<typeof publish>[0]> = {}
+) =>
+  Effect.runPromise(
+    publish({
+      config,
+      version: "1.0.93",
+      bundle: Buffer.from("aab"),
+      mapping: Buffer.from("map"),
+      releaseNotes: "Notes",
+      dryRun: false,
+      log: () => Effect.void,
+      ...overrides,
+    }).pipe(
+      Effect.flip,
+      Effect.map((error) => error.message),
+      Effect.provide(play.layer)
+    )
+  );
+
+const notes = (override: string | undefined, whatsNew: string | undefined) =>
+  Effect.runSync(
+    releaseNotesFor(override, { whatsNew }).pipe(
+      Effect.catch((error) => Effect.succeed(`failed: ${error.message}`))
+    )
+  );
 
 describe("Play store config", () => {
   test("the committed config fits Play's limits and every image exists", () => {
@@ -186,16 +232,10 @@ describe("Play store config", () => {
   });
 
   test("release notes: the run's override, then whatsNew, then the generic note", () => {
-    expect(releaseNotesFor(" Run note ", { whatsNew: "Config" })).toBe(
-      "Run note"
-    );
-    expect(releaseNotesFor("", { whatsNew: " Config " })).toBe("Config");
-    expect(releaseNotesFor(undefined, { whatsNew: "  " })).toBe(
-      genericReleaseNotes
-    );
-    expect(() => releaseNotesFor("x".repeat(501), {})).toThrow(
-      "Play allows 500"
-    );
+    expect(notes(" Run note ", "Config")).toBe("Run note");
+    expect(notes("", " Config ")).toBe("Config");
+    expect(notes(undefined, "  ")).toBe(genericReleaseNotes);
+    expect(notes("x".repeat(501), undefined)).toContain("Play allows 500");
   });
 });
 
@@ -204,7 +244,7 @@ describe("Play publish", () => {
     const play = fakePlay({
       production: [{ status: "completed", versionCodes: ["1000092"] }],
     });
-    const result = await run(play.client);
+    const result = await run(play);
     expect(result.committed).toBe(true);
     expect(play.state.committed).toEqual([
       { edit: "edit-1", behavior: "CANCEL_IN_REVIEW_AND_SUBMIT" },
@@ -229,7 +269,7 @@ describe("Play publish", () => {
     const play = fakePlay({
       production: [{ status: "completed", versionCodes: ["1000094"] }],
     });
-    const result = await run(play.client);
+    const result = await run(play);
     expect(result).toMatchObject({
       skipped: true,
       productionVersionCode: 1_000_094,
@@ -245,7 +285,7 @@ describe("Play publish", () => {
     const play = fakePlay({
       bundles: [{ versionCode: 1_000_093, sha256: "someone-elses-build" }],
     });
-    await expect(run(play.client)).rejects.toThrow(
+    expect(await runFailure(play)).toContain(
       "different bundle with version code 1000093"
     );
     expect(play.state.calls.some((call) => call.includes("proguard"))).toBe(
@@ -256,7 +296,7 @@ describe("Play publish", () => {
 
   test("a dry run validates and throws the edit away without committing", async () => {
     const play = fakePlay();
-    const result = await run(play.client, { dryRun: true });
+    const result = await run(play, { dryRun: true });
     expect(result.dryRun).toBe(true);
     expect(play.state.calls).toContain("POST edits/edit-1:validate");
     expect(play.state.committed).toEqual([]);
@@ -265,65 +305,76 @@ describe("Play publish", () => {
 
   test("rejects a bundle whose version code isn't the release's", async () => {
     const play = fakePlay();
-    await expect(run(play.client, { version: "1.0.94" })).rejects.toThrow(
+    expect(await runFailure(play, { version: "1.0.94" })).toContain(
       "version code 1000093, not 1000094"
     );
     expect(play.state.deleted).toEqual(["edit-1"]);
   });
 });
 
-describe("Play sign-in", () => {
-  const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", {
-    modulusLength: 2048,
-  });
-  const serviceAccount = {
-    client_email: "teak-play-publisher@example.iam.gserviceaccount.com",
-    private_key: String(privateKey.export({ type: "pkcs8", format: "pem" })),
-    token_uri: "https://oauth2.googleapis.com/token",
-  };
-
-  test("signs an RS256 assertion for the androidpublisher scope", () => {
-    const [header, claims, signature] = signedAssertion(
-      serviceAccount,
-      1000
-    ).split(".");
-    expect(
-      crypto.verify(
-        "RSA-SHA256",
-        Buffer.from(`${header}.${claims}`),
-        publicKey,
-        Buffer.from(signature, "base64url")
-      )
-    ).toBe(true);
-    expect(JSON.parse(Buffer.from(claims, "base64url").toString())).toEqual({
-      iss: serviceAccount.client_email,
-      scope: "https://www.googleapis.com/auth/androidpublisher",
-      aud: "https://oauth2.googleapis.com/token",
-      iat: 1000,
-      exp: 4600,
+layer(ScriptServices, { excludeTestServices: true })((it) => {
+  describe("Play sign-in", () => {
+    const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", {
+      modulusLength: 2048,
     });
-  });
+    const serviceAccount = {
+      client_email: "teak-play-publisher@example.iam.gserviceaccount.com",
+      private_key: String(privateKey.export({ type: "pkcs8", format: "pem" })),
+      token_uri: "https://oauth2.googleapis.com/token",
+    };
 
-  test("refuses a key that points its token exchange elsewhere", () => {
-    expect(() =>
-      signedAssertion(
-        { ...serviceAccount, token_uri: "https://example.com/token" },
-        1
-      )
-    ).toThrow("token_uri");
-  });
+    it.effect("signs an RS256 assertion for the androidpublisher scope", () =>
+      Effect.gen(function* () {
+        const token = yield* signedAssertion(serviceAccount, 1000);
+        const [header, claims, signature] = Redacted.value(token).split(".");
+        expect(
+          crypto.verify(
+            "RSA-SHA256",
+            Buffer.from(`${header}.${claims}`),
+            publicKey,
+            Buffer.from(signature, "base64url")
+          )
+        ).toBe(true);
+        expect(JSON.parse(Buffer.from(header, "base64url").toString())).toEqual(
+          {
+            alg: "RS256",
+            typ: "JWT",
+          }
+        );
+        expect(JSON.parse(Buffer.from(claims, "base64url").toString())).toEqual(
+          {
+            iss: serviceAccount.client_email,
+            scope: "https://www.googleapis.com/auth/androidpublisher",
+            aud: "https://oauth2.googleapis.com/token",
+            iat: 1000,
+            exp: 4600,
+          }
+        );
+      })
+    );
 
-  test("only sends the token to Google upload hosts", () => {
-    expect(
-      uploadSession("https://androidpublisher.googleapis.com/upload/x")
-    ).not.toBeNull();
-    expect(uploadSession("https://evil.example.com/upload")).toBeNull();
-    expect(
-      uploadSession("https://googleapis.com.evil.example/upload")
-    ).toBeNull();
-    expect(
-      uploadSession("http://androidpublisher.googleapis.com/upload")
-    ).toBeNull();
-    expect(uploadSession(null)).toBeNull();
+    it.effect("refuses a key that points its token exchange elsewhere", () =>
+      Effect.gen(function* () {
+        const error = yield* signedAssertion(
+          { ...serviceAccount, token_uri: "https://example.com/token" },
+          1
+        ).pipe(Effect.flip);
+        expect(error.message).toContain("token_uri");
+      })
+    );
+
+    test("only sends the token to Google upload hosts", () => {
+      expect(
+        uploadSession("https://androidpublisher.googleapis.com/upload/x")
+      ).not.toBeNull();
+      expect(uploadSession("https://evil.example.com/upload")).toBeNull();
+      expect(
+        uploadSession("https://googleapis.com.evil.example/upload")
+      ).toBeNull();
+      expect(
+        uploadSession("http://androidpublisher.googleapis.com/upload")
+      ).toBeNull();
+      expect(uploadSession(null)).toBeNull();
+    });
   });
 });

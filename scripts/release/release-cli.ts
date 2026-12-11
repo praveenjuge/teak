@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { Clock, Duration, Effect, Schedule } from "effect";
 
 /** Helpers the release scripts share. */
 
@@ -52,61 +53,61 @@ export function githubWorkflowUrl(value: string | undefined): string {
   return url.toString();
 }
 
-export interface PollWindow {
+export interface PollWindow<E> {
   /** Most attempts, the first one included. */
-  attempts?: number;
-  /**
-   * Whether one more attempt runs when the pause before it reaches the
-   * deadline. Without it, the failure that started that pause is thrown.
-   */
-  finalAttempt?: boolean;
+  readonly attempts?: number;
   /** Pause between attempts, cut short at the deadline. */
-  intervalMs: number;
-  now?: () => number;
-  /** Called before each pause with the failure being retried. */
-  onRetry?: (error: unknown, attempt: number) => void;
-  /** Which failures are worth another attempt; any other is thrown at once. */
-  retryOn: (error: unknown) => boolean;
+  readonly interval: Duration.Input;
+  /** Runs before each pause with the failure being retried. */
+  readonly onRetry?: (error: E) => Effect.Effect<void>;
+  /** Which failures are worth another attempt; any other fails at once. */
+  readonly retryOn: (error: E) => boolean;
   /** How long to keep trying, from the first attempt. */
-  timeoutMs: number;
-  wait?: (ms: number) => Promise<unknown>;
+  readonly timeout: Duration.Input;
 }
-
-export const sleep = (ms: number): Promise<void> =>
-  new Promise((done) => setTimeout(done, ms));
 
 /**
- * Runs `attempt` until it returns. A failure `retryOn` accepts is retried
- * after `intervalMs` while attempts and time remain; otherwise the failure is
- * thrown. `attempt` receives the milliseconds left before the deadline.
- * Release waits use this so each one states its bounds in one place.
+ * Runs `attempt` until it succeeds. A failure `retryOn` accepts is retried
+ * after `interval` while attempts and time remain, the last pause ending at
+ * the deadline for one final attempt; otherwise the failure is the result.
+ * `attempt` receives the time left before the deadline. Release waits use
+ * this so each one states its bounds in one place.
  */
-export async function pollUntil<T>(
-  attempt: (remainingMs: number) => T | Promise<T>,
+export const pollUntil = <A, E, R>(
+  attempt: (remaining: Duration.Duration) => Effect.Effect<A, E, R>,
   {
     attempts = Number.POSITIVE_INFINITY,
-    finalAttempt = true,
-    intervalMs,
-    now = Date.now,
+    interval,
     onRetry,
     retryOn,
-    timeoutMs,
-    wait = sleep,
-  }: PollWindow
-): Promise<T> {
-  const deadline = now() + timeoutMs;
-  for (let count = 1; ; count++) {
-    try {
-      return await attempt(Math.max(0, deadline - now()));
-    } catch (error) {
-      if (count >= attempts || now() >= deadline || !retryOn(error)) {
-        throw error;
-      }
-      onRetry?.(error, count);
-      await wait(Math.max(0, Math.min(intervalMs, deadline - now())));
-      if (!finalAttempt && now() >= deadline) {
-        throw error;
-      }
-    }
-  }
-}
+    timeout,
+  }: PollWindow<E>
+): Effect.Effect<A, E, R> =>
+  Effect.gen(function* () {
+    const deadline =
+      (yield* Clock.currentTimeMillis) + Duration.toMillis(timeout);
+    const remaining = Effect.map(Clock.currentTimeMillis, (now) =>
+      Duration.millis(Math.max(0, deadline - now))
+    );
+    const schedule = Schedule.spaced(interval).pipe(
+      Schedule.modifyDelay(({ duration }) =>
+        Effect.map(remaining, (left) => Duration.min(duration, left))
+      )
+    );
+    return yield* remaining.pipe(
+      Effect.flatMap(attempt),
+      Effect.retry({
+        schedule,
+        times: Number.isFinite(attempts) ? attempts - 1 : undefined,
+        while: (error: E) =>
+          retryOn(error)
+            ? remaining.pipe(
+                Effect.map(Duration.isGreaterThan(Duration.zero)),
+                Effect.tap((more) =>
+                  more && onRetry ? onRetry(error) : Effect.void
+                )
+              )
+            : Effect.succeed(false),
+      })
+    );
+  });

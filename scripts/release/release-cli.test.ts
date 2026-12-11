@@ -1,80 +1,95 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it, TestClock } from "@teak/effect-test";
+import { Clock, Data, Effect, Fiber } from "effect";
 import { pollUntil } from "./release-cli.ts";
 
-class Pending extends Error {}
+class Pending extends Data.TaggedError("Pending") {}
+class Outage extends Data.TaggedError("Outage") {}
 
-/** A clock that moves only when the poll pauses. */
-const clock = () => {
-  let time = 0;
-  const pauses: number[] = [];
-  return {
-    now: () => time,
-    pauses,
-    wait: (ms: number) => {
-      pauses.push(ms);
-      time += ms;
-      return Promise.resolve();
-    },
-  };
+/**
+ * An attempt that fails with `error` until its `succeedOn`th call; `calls`
+ * holds the clock time of each call.
+ */
+const failing = <E>(error: () => E, succeedOn = Number.POSITIVE_INFINITY) => {
+  const calls: number[] = [];
+  const attempt = () =>
+    Effect.gen(function* () {
+      calls.push(yield* Clock.currentTimeMillis);
+      return calls.length >= succeedOn
+        ? calls.length
+        : yield* Effect.fail(error());
+    });
+  return { attempt, calls };
 };
 
-const failing =
-  (error: () => Error, succeedOn = Number.POSITIVE_INFINITY) =>
-  () => {
-    let calls = 0;
-    const attempt = () => {
-      calls++;
-      if (calls >= succeedOn) {
-        return calls;
-      }
-      throw error();
-    };
-    return { attempt, calls: () => calls };
-  };
+/** Runs `poll` while the test clock moves an hour ahead. */
+const run = <A, E>(poll: Effect.Effect<A, E>) =>
+  Effect.gen(function* () {
+    const fiber = yield* Effect.forkChild(poll);
+    yield* TestClock.adjust("1 hour");
+    return yield* Fiber.await(fiber);
+  });
 
 describe("pollUntil", () => {
-  test("retries a pending failure until the attempt succeeds", async () => {
-    const time = clock();
-    const { attempt, calls } = failing(() => new Pending(), 3)();
-    expect(
-      await pollUntil(attempt, {
-        intervalMs: 10,
-        timeoutMs: 1000,
-        retryOn: (error) => error instanceof Pending,
-        ...time,
-      })
-    ).toBe(3);
-    expect(calls()).toBe(3);
-    expect(time.pauses).toEqual([10, 10]);
-  });
+  it.effect("retries a pending failure until the attempt succeeds", () =>
+    Effect.gen(function* () {
+      const { attempt, calls } = failing(() => new Pending(), 3);
+      const exit = yield* run(
+        pollUntil(attempt, {
+          interval: "10 millis",
+          timeout: "1 second",
+          retryOn: (error) => error._tag === "Pending",
+        })
+      );
+      expect(exit).toMatchObject({ _tag: "Success", value: 3 });
+      expect(calls).toEqual([0, 10, 20]);
+    })
+  );
 
-  test("throws any other failure at once", async () => {
-    const time = clock();
-    const { attempt, calls } = failing(() => new Error("outage"))();
-    await expect(
-      pollUntil(attempt, {
-        intervalMs: 10,
-        timeoutMs: 1000,
-        retryOn: (error) => error instanceof Pending,
-        ...time,
-      })
-    ).rejects.toThrow("outage");
-    expect(calls()).toBe(1);
-    expect(time.pauses).toEqual([]);
-  });
+  it.effect("fails with any other failure at once", () =>
+    Effect.gen(function* () {
+      const { attempt, calls } = failing((): Pending | Outage => new Outage());
+      const exit = yield* run(
+        pollUntil(attempt, {
+          interval: "10 millis",
+          timeout: "1 second",
+          retryOn: (error) => error._tag === "Pending",
+        })
+      );
+      expect(exit._tag).toBe("Failure");
+      expect(calls).toEqual([0]);
+    })
+  );
 
-  test("cuts the last pause at the deadline and makes one final attempt", async () => {
-    const time = clock();
-    const { attempt, calls } = failing(() => new Pending())();
-    await expect(
-      pollUntil(attempt, {
-        intervalMs: 40,
-        timeoutMs: 100,
-        retryOn: () => true,
-        ...time,
+  it.effect(
+    "cuts the last pause at the deadline and makes one final attempt",
+    () =>
+      Effect.gen(function* () {
+        const { attempt, calls } = failing(() => new Pending());
+        const exit = yield* run(
+          pollUntil(attempt, {
+            interval: "40 millis",
+            timeout: "100 millis",
+            retryOn: () => true,
+          })
+        );
+        expect(exit._tag).toBe("Failure");
+        expect(calls).toEqual([0, 40, 80, 100]);
       })
-    ).rejects.toBeInstanceOf(Pending);
-    expect(time.pauses).toEqual([40, 40, 20]);
-    expect(calls()).toBe(4);
-  });
+  );
+
+  it.effect("stops after the given number of attempts", () =>
+    Effect.gen(function* () {
+      const { attempt, calls } = failing(() => new Pending());
+      const exit = yield* run(
+        pollUntil(attempt, {
+          attempts: 3,
+          interval: "5 millis",
+          timeout: "1 minute",
+          retryOn: () => true,
+        })
+      );
+      expect(exit._tag).toBe("Failure");
+      expect(calls).toEqual([0, 5, 10]);
+    })
+  );
 });

@@ -1,7 +1,13 @@
-import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createRelease, waitForRelease } from "./github-release.ts";
+import { describe, expect, it, TestClock, test } from "@teak/effect-test";
+import { Effect, Fiber, Layer } from "effect";
+import {
+  createRelease,
+  Gh,
+  type GhAnswer,
+  waitForRelease,
+} from "./github-release.ts";
 
 const WORKFLOWS = join(import.meta.dir, "../../.github/workflows");
 
@@ -51,100 +57,120 @@ test("Version Tag dispatches every product's release workflow", () => {
   }
 });
 
-const missing = {
+const missing: GhAnswer = {
   status: 1,
   stderr: "release not found",
   stdout: "",
 };
-const ok = { status: 0, stderr: "", stdout: "{}" };
+const ok: GhAnswer = { status: 0, stderr: "", stdout: "{}" };
 
 /** A fake `gh` that answers `release view` from `views` in order. */
-const fakeGh = (
-  views: { status: number; stderr: string; stdout: string }[]
-) => {
-  const calls: string[][] = [];
-  const execute = (_: string, args: string[]) => {
-    calls.push(args);
-    if (args[1] === "view") {
-      return views.shift() ?? ok;
-    }
-    return ok;
-  };
-  return { calls, execute };
+const fakeGh = (views: GhAnswer[]) => {
+  const calls: (readonly string[])[] = [];
+  const layer = Layer.succeed(Gh, {
+    run: (args) =>
+      Effect.sync(() => {
+        calls.push(args);
+        return args[1] === "view" ? (views.shift() ?? ok) : ok;
+      }),
+  });
+  return { calls, layer };
 };
 
 describe("createRelease", () => {
-  test("creates a missing release titled with its tag", () => {
-    const gh = fakeGh([missing]);
-    expect(
-      createRelease("praveenjuge/teak", "v1.0.94", { execute: gh.execute })
-    ).toBe("created");
-    expect(gh.calls[1]).toEqual([
-      "release",
-      "create",
-      "v1.0.94",
-      "--repo",
-      "praveenjuge/teak",
-      "--verify-tag",
-      "--title",
-      "v1.0.94",
-      "--generate-notes",
-    ]);
-  });
+  it.effect("creates a missing release titled with its tag", () =>
+    Effect.gen(function* () {
+      const gh = fakeGh([missing]);
+      expect(
+        yield* createRelease("praveenjuge/teak", "v1.0.94").pipe(
+          Effect.provide(gh.layer)
+        )
+      ).toBe("created");
+      expect(gh.calls[1]).toEqual([
+        "release",
+        "create",
+        "v1.0.94",
+        "--repo",
+        "praveenjuge/teak",
+        "--verify-tag",
+        "--title",
+        "v1.0.94",
+        "--generate-notes",
+      ]);
+    })
+  );
 
-  test("leaves an existing release alone", () => {
-    const gh = fakeGh([ok]);
-    expect(
-      createRelease("praveenjuge/teak", "v1.0.94", { execute: gh.execute })
-    ).toBe("exists");
-    expect(gh.calls).toHaveLength(1);
-  });
+  it.effect("leaves an existing release alone", () =>
+    Effect.gen(function* () {
+      const gh = fakeGh([ok]);
+      expect(
+        yield* createRelease("praveenjuge/teak", "v1.0.94").pipe(
+          Effect.provide(gh.layer)
+        )
+      ).toBe("exists");
+      expect(gh.calls).toHaveLength(1);
+    })
+  );
 
-  test("fails on any other error instead of creating blindly", () => {
-    const gh = fakeGh([{ status: 1, stderr: "HTTP 403", stdout: "" }]);
-    expect(() =>
-      createRelease("praveenjuge/teak", "v1.0.94", { execute: gh.execute })
-    ).toThrow("HTTP 403");
-    expect(gh.calls).toHaveLength(1);
-  });
+  it.effect("fails on any other error instead of creating blindly", () =>
+    Effect.gen(function* () {
+      const gh = fakeGh([{ status: 1, stderr: "HTTP 403", stdout: "" }]);
+      const error = yield* createRelease("praveenjuge/teak", "v1.0.94").pipe(
+        Effect.provide(gh.layer),
+        Effect.flip
+      );
+      expect(error.message).toBe("HTTP 403");
+      expect(gh.calls).toHaveLength(1);
+    })
+  );
 
-  test.each([
+  for (const [repository, tag] of [
     ["../other", "v1.0.94"],
     ["praveenjuge/teak", "--help"],
-  ])("rejects unsafe identity %s %s", (repository, tag) => {
-    expect(() => createRelease(repository, tag)).toThrow(
-      "Invalid GitHub Release identity"
+  ]) {
+    it.effect(`rejects unsafe identity ${repository} ${tag}`, () =>
+      Effect.gen(function* () {
+        const gh = fakeGh([]);
+        const error = yield* createRelease(repository, tag).pipe(
+          Effect.provide(gh.layer),
+          Effect.flip
+        );
+        expect(error.message).toBe("Invalid GitHub Release identity.");
+        expect(gh.calls).toHaveLength(0);
+      })
     );
-  });
+  }
 });
 
 describe("waitForRelease", () => {
-  test("says how to create a release that never appears", async () => {
-    let time = 0;
-    const gh = fakeGh(Array.from({ length: 100 }, () => missing));
-    await expect(
-      waitForRelease("praveenjuge/teak", "v1.0.94", {
-        execute: gh.execute,
-        now: () => time,
-        wait: (ms) => {
-          time += ms;
-          return Promise.resolve();
-        },
-      })
-    ).rejects.toThrow(
-      "bun --no-env-file scripts/release/github-release.ts create praveenjuge/teak v1.0.94"
-    );
-    // It never creates the release itself.
-    expect(gh.calls.every((args) => args[1] === "view")).toBe(true);
-  });
+  it.effect("says how to create a release that never appears", () =>
+    Effect.gen(function* () {
+      const gh = fakeGh(Array.from({ length: 100 }, () => missing));
+      const fiber = yield* waitForRelease("praveenjuge/teak", "v1.0.94").pipe(
+        Effect.provide(gh.layer),
+        Effect.flip,
+        Effect.forkChild
+      );
+      yield* TestClock.adjust("11 minutes");
+      const error = yield* Fiber.join(fiber);
+      expect(error.message).toContain(
+        "bun --no-env-file scripts/release/github-release.ts create praveenjuge/teak v1.0.94"
+      );
+      // It never creates the release itself, and gave up at 10 minutes.
+      expect(gh.calls.every((args) => args[1] === "view")).toBe(true);
+      expect(gh.calls).toHaveLength(41);
+    })
+  );
 
-  test("fails at once when GitHub refuses", async () => {
-    const gh = fakeGh([{ status: 1, stderr: "HTTP 401", stdout: "" }]);
-    await expect(
-      waitForRelease("praveenjuge/teak", "v1.0.94", {
-        execute: gh.execute,
-        wait: () => Promise.reject(new Error("unexpected retry")),
-      })
-    ).rejects.toThrow("HTTP 401");
-  });
+  it.effect("fails at once when GitHub refuses", () =>
+    Effect.gen(function* () {
+      const gh = fakeGh([{ status: 1, stderr: "HTTP 401", stdout: "" }]);
+      const error = yield* waitForRelease("praveenjuge/teak", "v1.0.94").pipe(
+        Effect.provide(gh.layer),
+        Effect.flip
+      );
+      expect(error.message).toBe("HTTP 401");
+      expect(gh.calls).toHaveLength(1);
+    })
+  );
 });
