@@ -1,5 +1,10 @@
 import type { Doc } from "@teak/shared/model";
 import { eq } from "drizzle-orm";
+import { Effect } from "effect";
+import {
+  type GlobalDatabaseFailed,
+  onGlobal,
+} from "../../services/globalDatabase";
 import { users } from "../global/schema";
 import type { GlobalDb, ResolvedOwner, SessionCaller } from "./context";
 import { documentsFrom } from "./documents";
@@ -31,19 +36,21 @@ export const checkSessionOwner = (
 };
 
 /** The session's owner: one `users` row for its WorkOS user, checked. */
-export const resolveSessionOwner = async (
+export const resolveSessionOwner = Effect.fnUntraced(function* (
   db: GlobalDb,
   workosUserId: string,
   emailVerified: boolean
-): Promise<ResolvedOwner> => {
+): Effect.fn.Return<ResolvedOwner, GlobalDatabaseFailed> {
   const rows = documentsFrom<UserDoc>(
     users,
-    await db
-      .select()
-      .from(users)
-      .where(eq(users.workosUserId, workosUserId))
-      .limit(2)
-      .values()
+    yield* onGlobal(db, (global) =>
+      global
+        .select()
+        .from(users)
+        .where(eq(users.workosUserId, workosUserId))
+        .limit(2)
+        .values()
+    )
   );
   const [row] = rows;
   if (rows.length !== 1 || !row) {
@@ -53,7 +60,7 @@ export const resolveSessionOwner = async (
     };
   }
   return checkSessionOwner(row, emailVerified);
-};
+});
 
 /**
  * The Teak user a session's reads are for: the owner, when the token's

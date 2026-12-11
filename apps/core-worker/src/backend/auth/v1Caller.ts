@@ -146,9 +146,8 @@ const authorizeSession = Effect.fnUntraced(function* (
     return refusal(401, "UNAUTHORIZED", "Invalid or expired access token");
   }
   const { emailVerified, workosUserId } = checked.session;
-  const owner = yield* GlobalDatabase.use((global) =>
-    global.query((db) => resolveSessionOwner(db, workosUserId, emailVerified))
-  );
+  const { db } = yield* GlobalDatabase;
+  const owner = yield* resolveSessionOwner(db, workosUserId, emailVerified);
   const session: SessionCaller = {
     ...checked.session,
     claims: checked.claims,

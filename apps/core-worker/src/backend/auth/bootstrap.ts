@@ -262,9 +262,7 @@ export const bootstrapUser = Effect.fn("bootstrap.user")(function* <E>(
       ...(signup.platform ? { platform: signup.platform } : {}),
     });
   }
-  const owner = yield* onGlobal(db, (global) =>
-    resolveSessionOwner(global, workosUserId, true)
-  );
+  const owner = yield* resolveSessionOwner(db, workosUserId, true);
   return owner.status === "ok"
     ? { status: "ok", teakUserId: owner.teakUserId }
     : { status: "quarantined", reason: owner.reason };
@@ -312,12 +310,3 @@ export const bootstrapAnswer = (
     Effect.catch((error) => appFailureAnswer(error, "write"))
   );
 };
-
-/** `bootstrapAnswer` as a Promise, for the app API route. */
-export const serveBootstrap = (
-  env: Env,
-  name: BootstrapFunction,
-  claims: JWTPayload | null,
-  body: string
-): Promise<ReadResponse> =>
-  Effect.runPromise(bootstrapAnswer(env, name, claims, body));

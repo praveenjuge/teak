@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/d1";
+import { Effect } from "effect";
 import { encodeDocument } from "../documents/codec";
 import { codecFor, documentTable } from "../documents/tables";
 import * as globalSchema from "../global/schema";
@@ -39,10 +40,12 @@ const resolveWith = (rows: Record<string, unknown>[], emailVerified = true) => {
       )
       .run(...(Object.values(encoded.row) as (string | number | null)[]));
   }
-  return resolveSessionOwner(
-    drizzle(fakeD1(sqlite), { schema: globalSchema }),
-    WORKOS_USER,
-    emailVerified
+  return Effect.runPromise(
+    resolveSessionOwner(
+      drizzle(fakeD1(sqlite), { schema: globalSchema }),
+      WORKOS_USER,
+      emailVerified
+    )
   );
 };
 

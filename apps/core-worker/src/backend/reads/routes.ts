@@ -11,7 +11,7 @@ import { fromPromise } from "../../boundary/entry";
 import { handle } from "../../boundary/route";
 import { IN_WORKER_BACKEND_ORIGIN } from "../../edge/apiProxy";
 import { GlobalDatabase, Vaults } from "../../services";
-import { isBootstrapFunction, serveBootstrap } from "../auth/bootstrap";
+import { bootstrapAnswer, isBootstrapFunction } from "../auth/bootstrap";
 import type { WorkosSession } from "../auth/workosSession";
 import type { Env } from "../env";
 import { servesAppWrite } from "../writes/app";
@@ -49,10 +49,8 @@ const sessionCaller = (
   claims: JWTPayload
 ) =>
   verified
-    ? GlobalDatabase.use((global) =>
-        global.query((db) =>
-          resolveSessionOwner(db, verified.workosUserId, verified.emailVerified)
-        )
+    ? GlobalDatabase.use(({ db }) =>
+        resolveSessionOwner(db, verified.workosUserId, verified.emailVerified)
       ).pipe(
         Effect.map((owner): SessionCaller => ({ ...verified, claims, owner }))
       )
@@ -101,13 +99,11 @@ export const readRoutes = (keySet: (env: Env) => JWTVerifyGetKey) => {
           const verified = c.get("session") as WorkosSession | undefined;
           const body = yield* fromPromise(() => c.req.text());
           return fromReadResponse(
-            yield* fromPromise(() =>
-              serveBootstrap(
-                c.env,
-                name,
-                verified ? c.get("claims") : null,
-                body
-              )
+            yield* bootstrapAnswer(
+              c.env,
+              name,
+              verified ? c.get("claims") : null,
+              body
             )
           );
         }
