@@ -12,7 +12,7 @@ import { cardUrlHost, hostForDisplay } from "@teak/shared/utils/urlHost";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { documentSize, type Value } from "@teak/shared/wireValue";
 import { and, desc, eq, isNull } from "drizzle-orm";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { resolveDownloadUrl } from "../cards/fileUrls";
 import {
   attachCardSummaryUrls,
@@ -46,7 +46,7 @@ import { cardListRange, takeRange } from "./lists";
 import {
   createdAtRange,
   searchCardsPaginatedArgs,
-  searchCardsPaginatedHandler,
+  searchPaginated,
 } from "./paginated";
 import { type KeyedRange, pageKeyed, type RowPage } from "./paging";
 import { quickCommandList } from "./planner";
@@ -343,18 +343,15 @@ export const SEARCH_READS: AppReads = {
   ...CARD_LINK_READS,
   "cards:searchCards": searchCards,
   "cards:searchCardsPaginated": appRead(searchCardsPaginatedArgs, (ctx, args) =>
-    searchCardsPaginatedHandler(ctx, args, attachGridFileUrls)
+    searchPaginated(ctx, args, attachGridFileUrls)
   ),
   "cards:searchMobileCardSummariesPaginated": appRead(
     searchCardsPaginatedArgs,
-    async (ctx, args) => {
-      const result = await searchCardsPaginatedHandler(
-        ctx,
-        args,
-        attachCardSummaryUrls
-      );
-      return { ...result, page: result.page.map(toMobileCardSummary) };
-    }
+    (ctx, args) =>
+      Effect.map(
+        searchPaginated(ctx, args, attachCardSummaryUrls),
+        (result) => ({ ...result, page: result.page.map(toMobileCardSummary) })
+      )
   ),
   "cards:similarAnchorSummary": similarAnchorSummary,
   "cards:listTopSites": listTopSites,

@@ -31,6 +31,7 @@ import { spendLimit } from "../writes/rateLimits";
 import {
   searchCardsPaginatedArgs,
   searchCardsPaginatedHandler,
+  unsigned,
 } from "./paginated";
 import { expandFolderSearch } from "./planner";
 
@@ -225,7 +226,7 @@ export const SEARCH_ACTIONS: AccountWrites = {
           paginationOpts: { numItems: RELEVANCE_CANDIDATE_LIMIT, cursor: null },
         },
         // Candidates need no signed links.
-        (_env, list) => Promise.resolve(list) as never
+        unsigned
       );
       const { outcome } = await ensureRelevanceScores(ctx.read, {
         cache,

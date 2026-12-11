@@ -122,6 +122,13 @@ describe("the library grid", () => {
       body: { sort: "relevance", type: ["link"] },
     });
     expect(relevance.body).toEqual({ outcome: "skipped" });
+    // A words-only search still reads its candidates, unsigned.
+    const candidates = await writeV1(world, "requestLibraryRelevance", {
+      ...signedIn,
+      body: { sort: "relevance", q: "cozy", mode: "keyword" },
+    });
+    expect(candidates.status).toBe(200);
+    expect(candidates.body).toEqual({ outcome: "skipped" });
     const refused = await writeV1(world, "requestLibraryMeaning", {
       ...signedIn,
       body: { searchQuery: "cozy" },

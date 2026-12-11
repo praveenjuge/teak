@@ -7,6 +7,7 @@ import {
 } from "@teak/shared/search/relevance";
 import { asc, eq } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
+import { Effect } from "effect";
 import type { ReadContext } from "../reads/context";
 import { documentFrom } from "../reads/documents";
 import { searchRelevanceResults, semanticSearchResults } from "../vault/schema";
@@ -33,26 +34,36 @@ const firstEntry = <T>(
       .values()
   );
 
-/** `readSemanticRanking`: a finished meaning ranking, or null. */
-export const readSemanticRanking = async (
+/** `cachedSemanticRanking`: a finished meaning ranking, or null. */
+export const cachedSemanticRanking = (
   ctx: Pick<ReadContext, "vault">,
   cacheText: string
-): Promise<SemanticRanking | null> => {
-  const entry = firstEntry<Doc<"semanticSearchResults">>(
-    ctx,
-    semanticSearchResults,
-    await sha256Hex(`${CARD_EMBEDDING_VERSION}\n${cacheText}`)
+): Effect.Effect<SemanticRanking | null> =>
+  Effect.promise(() =>
+    sha256Hex(`${CARD_EMBEDDING_VERSION}\n${cacheText}`)
+  ).pipe(
+    Effect.map((key) => {
+      const entry = firstEntry<Doc<"semanticSearchResults">>(
+        ctx,
+        semanticSearchResults,
+        key
+      );
+      return entry && (entry.status ?? "ok") === "ok" ? entry.ranking : null;
+    })
   );
-  return entry && (entry.status ?? "ok") === "ok" ? entry.ranking : null;
-};
 
-/** `readRelevanceScores`: stored relevance scores for a search, or null. */
-export const readRelevanceScores = async (
+/** `cachedRelevanceScores`: stored relevance scores for a search, or null. */
+export const cachedRelevanceScores = (
   ctx: Pick<ReadContext, "vault">,
   text: string
-): Promise<RelevanceScore[] | null> =>
-  firstEntry<Doc<"searchRelevanceResults">>(
-    ctx,
-    searchRelevanceResults,
-    await relevanceSearchKey(text)
-  )?.scores ?? null;
+): Effect.Effect<RelevanceScore[] | null> =>
+  Effect.promise(() => relevanceSearchKey(text)).pipe(
+    Effect.map(
+      (key) =>
+        firstEntry<Doc<"searchRelevanceResults">>(
+          ctx,
+          searchRelevanceResults,
+          key
+        )?.scores ?? null
+    )
+  );

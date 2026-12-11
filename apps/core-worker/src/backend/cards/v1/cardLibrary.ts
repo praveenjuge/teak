@@ -4,13 +4,14 @@ import {
   type CardListInclude,
 } from "@teak/shared/publicApiContract";
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
+import { Effect } from "effect";
 import { contractQuery, decodeInput } from "../../reads/v1/appBacked";
 import type { V1Reads } from "../../reads/v1/envelope";
 import { v1Json } from "../../reads/v1/envelope";
 import {
   type SearchCardsPaginatedArgs,
   searchCardsPaginatedArgs,
-  searchCardsPaginatedHandler,
+  searchPaginated,
 } from "../../search/paginated";
 import { attachGridFileUrls, type CardDoc } from "../finish";
 import { serializeListCard } from "./cardSerialize";
@@ -60,7 +61,7 @@ export const libraryAppArgs = (
 });
 
 export const CARD_LIBRARY_V1_READS: V1Reads = {
-  listLibraryCards: async (ctx, call) => {
+  listLibraryCards: Effect.fn("v1.listLibraryCards")(function* (ctx, call) {
     const { cachedRelevance, cursor, limit, ...search } = contractQuery(
       "listLibraryCards",
       call.query
@@ -74,11 +75,7 @@ export const CARD_LIBRARY_V1_READS: V1Reads = {
       paginationOpts: { cursor: cursor ?? null, numItems: limit ?? 50 },
       ...(cachedRelevance ? { useRelevanceScores: true } : {}),
     });
-    const page = await searchCardsPaginatedHandler(
-      ctx,
-      args,
-      attachGridFileUrls
-    );
+    const page = yield* searchPaginated(ctx, args, attachGridFileUrls);
     const parsed = parseSearchQuery(search.q ?? "");
     const highlightMatches = matchHighlights(
       ctx,
@@ -96,5 +93,5 @@ export const CARD_LIBRARY_V1_READS: V1Reads = {
         nextCursor: page.isDone ? null : page.continueCursor,
       },
     });
-  },
+  }),
 };

@@ -22,11 +22,12 @@ import {
 } from "@teak/shared/search/sort";
 import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
 import { Effect, Schema } from "effect";
+import type { FilesNotConfigured } from "../cards/fileUrls";
 import {
   type AttachCardUrls,
   type CardDoc,
   type CardWithUrls,
-  finishCards,
+  finishedCards,
 } from "../cards/finish";
 import { keepVisible } from "../cards/list";
 import {
@@ -36,7 +37,7 @@ import {
 } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { decodePageCursor } from "../reads/pagination";
-import { readSemanticRanking } from "./caches";
+import { cachedSemanticRanking } from "./caches";
 import {
   cardListScope,
   cardSavedAt,
@@ -141,21 +142,21 @@ const decodeOffset = (cursor: string | null): number => {
 };
 
 /** Cards as finished, without signed URLs: the ordered sorts sign only their page. */
-const unsigned: AttachCardUrls = (_env, cards) =>
+export const unsigned: AttachCardUrls = (_env, cards) =>
   Effect.succeed(cards as CardWithUrls[]);
 
 /** A page of `sort=title|site|updated|opened` (`ordered.ts`). */
-const orderedSearchPage = async (
+const orderedSearchPage = Effect.fnUntraced(function* (
   ctx: ReadContext,
   args: SearchCardsPaginatedArgs,
   sort: CardOrderSort,
   attach: AttachCardUrls
-): Promise<SearchPage> => {
+) {
   const offset = decodeOffset(args.paginationOpts.cursor);
   const found = new Map<string, CardWithUrls>();
   let cursor: string | null = null;
   do {
-    const read: SearchPage = await searchCardsPaginatedHandler(
+    const read: SearchPage = yield* searchPaginated(
       ctx,
       {
         ...args,
@@ -175,22 +176,28 @@ const orderedSearchPage = async (
   );
   const numItems = clampPageSize(args.paginationOpts.numItems);
   const isDone = ordered.length <= offset + numItems;
-  return {
-    page: await Effect.runPromise(
-      attach(ctx.env, ordered.slice(offset, offset + numItems))
-    ),
+  const answer: SearchPage = {
+    page: yield* attach(ctx.env, ordered.slice(offset, offset + numItems)),
     isDone,
     continueCursor: offsetCursor(isDone, offset + numItems),
   };
-};
+  return answer;
+});
 
-export const searchCardsPaginatedHandler = async (
+/** A page of the library's search, its links signed by `attach`. */
+export const searchPaginated: (
   ctx: ReadContext,
   args: SearchCardsPaginatedArgs,
   attach: AttachCardUrls
-): Promise<SearchPage> => {
+) => Effect.Effect<SearchPage, FilesNotConfigured> = Effect.fn(
+  "search.searchPaginated"
+)(function* (
+  ctx: ReadContext,
+  args: SearchCardsPaginatedArgs,
+  attach: AttachCardUrls
+) {
   if (isCardOrderSort(args.sort)) {
-    return orderedSearchPage(ctx, args, args.sort, attach);
+    return yield* orderedSearchPage(ctx, args, args.sort, attach);
   }
   const userId = ctx.teakUserId;
   if (!userId) {
@@ -223,7 +230,7 @@ export const searchCardsPaginatedHandler = async (
   const { archived, types, sites, includeHidden } = resolved;
   const scope = cardListScope(archived, showTrashOnly);
   const finishPage = (cards: MaybeMeaning[]) =>
-    finishCards(ctx, keepVisible(cards, includeHidden), attach);
+    finishedCards(ctx, keepVisible(cards, includeHidden), attach);
   const favoritesOnly = resolved.favoritesOnly || undefined;
   const searchQuery = resolved.text;
   const folderId = resolved.folderIds[0];
@@ -246,34 +253,37 @@ export const searchCardsPaginatedHandler = async (
 
   const shuffle = sort === "shuffle";
   const seed = isShuffleSeed(args.shuffleSeed) ? args.shuffleSeed : 0;
-  const offsetPage = async <T>(
+  const offsetPage = <T>(
     ordered: T[],
     load: (items: T[]) => MaybeMeaning[]
-  ): Promise<SearchPage> => {
+  ): Effect.Effect<SearchPage, FilesNotConfigured> => {
     const offset = Math.min(decodeOffset(cursor), ordered.length);
     const cards = load(ordered.slice(offset, offset + numItems));
     const isDone = ordered.length <= offset + numItems;
-    return {
-      page: await finishPage(cards),
+    return Effect.map(finishPage(cards), (page) => ({
+      page,
       isDone,
       continueCursor: offsetCursor(isDone, offset + numItems),
-    };
+    }));
   };
-  const shuffleWalkPage = async (
+  const shuffleWalkPage = (
     walk: Omit<ShuffleWalkOptions, "seed" | "includeHidden">,
     keep?: (cards: CardDoc[]) => CardDoc[]
-  ): Promise<SearchPage> => {
+  ): Effect.Effect<SearchPage, FilesNotConfigured> => {
     const result = pageShuffleWalk(
       ctx,
       { ...walk, includeHidden, seed },
       cursor,
       keep ? Math.max(numItems, FOLDER_FILTER_SCAN_BATCH) : numItems
     );
-    return {
-      page: await finishPage(keep ? keep(result.cards) : result.cards),
-      isDone: result.continueCursor === null,
-      continueCursor: result.continueCursor,
-    };
+    return Effect.map(
+      finishPage(keep ? keep(result.cards) : result.cards),
+      (page) => ({
+        page,
+        isDone: result.continueCursor === null,
+        continueCursor: result.continueCursor,
+      })
+    );
   };
   const inView = (card: CardDoc) => {
     if (showTrashOnly) {
@@ -299,7 +309,7 @@ export const searchCardsPaginatedHandler = async (
         return emptyPage();
       }
     }
-    const ranking = await readSemanticRanking(ctx, request.cacheText);
+    const ranking = yield* cachedSemanticRanking(ctx, request.cacheText);
     if (!ranking) {
       return emptyPage();
     }
@@ -322,7 +332,7 @@ export const searchCardsPaginatedHandler = async (
     } else if (sort !== "relevance") {
       ordered = similar.sort((a, b) => compareCardsBySavedAt(a, b, sort));
     }
-    return offsetPage(ordered, (cards) =>
+    return yield* offsetPage(ordered, (cards) =>
       cards.map((card) => ({ ...card, matchedByMeaning: true as const }))
     );
   }
@@ -344,7 +354,7 @@ export const searchCardsPaginatedHandler = async (
           favoritesOnly: list.favoritesOnly,
         });
       if (shuffle) {
-        return shuffleWalkPage(list.list, keepFiltered);
+        return yield* shuffleWalkPage(list.list, keepFiltered);
       }
       const listed = pageKeyed(ctx, cardListRange(list.list, order), {
         cursor,
@@ -352,12 +362,12 @@ export const searchCardsPaginatedHandler = async (
         numItems,
       });
       return {
-        page: await finishPage(keepFiltered(listed.rows)),
+        page: yield* finishPage(keepFiltered(listed.rows)),
         isDone: listed.isDone,
         continueCursor: listed.continueCursor,
       };
     }
-    return await searchPage(ctx, {
+    return yield* searchPage(ctx, {
       args,
       resolved,
       userId,
@@ -384,7 +394,7 @@ export const searchCardsPaginatedHandler = async (
     if (shuffle) {
       const rows = takeRange(ctx, tagRange("desc"), SHUFFLE_ROW_LIMIT);
       const cardIds = Array.from(new Set(rows.map((row) => row.cardId)));
-      return offsetPage(
+      return yield* offsetPage(
         shuffleBySeed(cardIds, seed, (id) => id),
         (pageIds) => keepTagMatches(loadCards(ctx, pageIds))
       );
@@ -401,7 +411,7 @@ export const searchCardsPaginatedHandler = async (
         : numItems,
     });
     return {
-      page: await finishPage(
+      page: yield* finishPage(
         keepTagMatches(
           loadCards(
             ctx,
@@ -422,7 +432,7 @@ export const searchCardsPaginatedHandler = async (
 
   if (folderId && shuffle) {
     const rows = takeRange(ctx, folderRange("desc"), SHUFFLE_ROW_LIMIT);
-    return offsetPage(
+    return yield* offsetPage(
       shuffleBySeed(
         rows.map((row) => row.cardId),
         seed,
@@ -452,7 +462,7 @@ export const searchCardsPaginatedHandler = async (
       )
     );
     return {
-      page: await finishPage(applyCardLevelFilters(cards, cardFilters)),
+      page: yield* finishPage(applyCardLevelFilters(cards, cardFilters)),
       isDone: rows.isDone,
       continueCursor: rows.continueCursor,
     };
@@ -471,7 +481,7 @@ export const searchCardsPaginatedHandler = async (
     const keepMatches = (cards: CardDoc[]) =>
       applyCardLevelFilters(keepQualified(cards), cardFilters);
     if (shuffle) {
-      return shuffleWalkPage(
+      return yield* shuffleWalkPage(
         { scope, favoritesOnly, types: scanTypes, savedAt: savedAtBounds },
         keepMatches
       );
@@ -508,7 +518,7 @@ export const searchCardsPaginatedHandler = async (
       numItems: exact ? numItems : Math.max(numItems, FOLDER_FILTER_SCAN_BATCH),
     });
     return {
-      page: await finishPage(keepMatches(rows.rows)),
+      page: yield* finishPage(keepMatches(rows.rows)),
       isDone: rows.isDone,
       continueCursor: rows.continueCursor,
     };
@@ -521,7 +531,7 @@ export const searchCardsPaginatedHandler = async (
       numItems,
     });
     return {
-      page: await finishPage(
+      page: yield* finishPage(
         loadCards(
           ctx,
           rows.rows.map((row) => row.cardId)
@@ -533,7 +543,7 @@ export const searchCardsPaginatedHandler = async (
   }
 
   if (shuffle) {
-    return shuffleWalkPage({
+    return yield* shuffleWalkPage({
       scope,
       favoritesOnly,
       types,
@@ -555,8 +565,13 @@ export const searchCardsPaginatedHandler = async (
     ? listed.rows.filter((card) => card.pinPosition === undefined)
     : listed.rows;
   return {
-    page: await finishPage(page),
+    page: yield* finishPage(page),
     isDone: listed.isDone,
     continueCursor: listed.continueCursor,
   };
-};
+});
+
+/** `searchPaginated` as a Promise. */
+export const searchCardsPaginatedHandler = (
+  ...args: Parameters<typeof searchPaginated>
+): Promise<SearchPage> => Effect.runPromise(searchPaginated(...args));

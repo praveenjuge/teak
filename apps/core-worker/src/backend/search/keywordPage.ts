@@ -11,10 +11,12 @@ import {
   compareCardsBySavedAt,
 } from "@teak/shared/search/sort";
 import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
+import { Effect } from "effect";
+import type { FilesNotConfigured } from "../cards/fileUrls";
 import type { CardDoc, CardWithUrls } from "../cards/finish";
 import type { ReadContext } from "../reads/context";
 import { encodePageCursor } from "../reads/pagination";
-import { readRelevanceScores, readSemanticRanking } from "./caches";
+import { cachedRelevanceScores, cachedSemanticRanking } from "./caches";
 import { cardSavedAt, isSavedAtInRange, loadCardMap } from "./common";
 import {
   isSearchTooBroad,
@@ -55,7 +57,9 @@ const withMeaning = (
 
 export interface SearchPageInput {
   args: typeof searchCardsPaginatedArgs.Type;
-  finishPage: (cards: MaybeMeaning[]) => Promise<CardWithUrls[]>;
+  finishPage: (
+    cards: MaybeMeaning[]
+  ) => Effect.Effect<CardWithUrls[], FilesNotConfigured>;
   offset: number;
   pageSize: number;
   parsed: ReturnType<typeof parseSearchQuery>;
@@ -69,10 +73,10 @@ export interface SearchPageInput {
 }
 
 /** A keyword (and meaning) search, ranked, then paged by offset. */
-export const searchPage = async (
+export const searchPage = Effect.fn("search.searchPage")(function* (
   ctx: ReadContext,
   input: SearchPageInput
-): Promise<SearchPage> => {
+) {
   const { args, resolved, userId, sort, offset, pageSize } = input;
   const { visualFilters, readExpressionText, parsed } = input;
   const range = args.createdAtRange;
@@ -100,14 +104,14 @@ export const searchPage = async (
   const mode = args.mode ?? "hybrid";
   const semanticText = mode === "keyword" ? "" : semanticQueryText(parsed);
   const ranking = semanticText
-    ? await readSemanticRanking(ctx, semanticText)
+    ? yield* cachedSemanticRanking(ctx, semanticText)
     : null;
   const keywordSearch = !(mode === "semantic" && ranking);
   const relevanceText = sort === "relevance" ? semanticQueryText(parsed) : "";
-  const pageOf = async (
+  const pageOf = Effect.fnUntraced(function* (
     ordered: SearchCandidate[],
     matchedByMeaning: ReadonlySet<string>
-  ): Promise<SearchPage> => {
+  ) {
     const slice = ordered.slice(offset, offset + pageSize);
     const loaded = loadCardMap(
       ctx,
@@ -118,12 +122,13 @@ export const searchPage = async (
       return card ? [withMeaning(card, matchedByMeaning)] : [];
     });
     const isDone = ordered.length <= offset + pageSize;
-    return {
-      page: await input.finishPage(page),
+    const answer: SearchPage = {
+      page: yield* input.finishPage(page),
       isDone,
       continueCursor: offsetCursor(isDone, offset + pageSize),
     };
-  };
+    return answer;
+  });
   const semanticOptions = (wordsMatched: boolean) => ({
     wordsMatched,
     keep: matchesFilters,
@@ -225,7 +230,7 @@ export const searchPage = async (
         compareCardsBySavedAt(asSaved(left), asSaved(right), sort)
       );
     }
-    return pageOf(ordered, matchedByMeaning);
+    return yield* pageOf(ordered, matchedByMeaning);
   }
 
   const searchTexts = new Map<string, string>();
@@ -312,7 +317,7 @@ export const searchPage = async (
       ? orderByRelevance(
           filteredResults,
           currentRelevanceScores(
-            await readRelevanceScores(ctx, relevanceText),
+            yield* cachedRelevanceScores(ctx, relevanceText),
             filteredResults
           )
         )
@@ -321,8 +326,8 @@ export const searchPage = async (
     sorted = filteredResults.sort((a, b) => compareCardsBySavedAt(a, b, sort));
   }
   const isDone = sorted.length <= offset + pageSize;
-  return {
-    page: await input.finishPage(
+  const answer: SearchPage = {
+    page: yield* input.finishPage(
       sorted
         .slice(offset, offset + pageSize)
         .map((card) => withMeaning(card, matchedByMeaning))
@@ -330,4 +335,5 @@ export const searchPage = async (
     isDone,
     continueCursor: offsetCursor(isDone, offset + pageSize),
   };
-};
+  return answer;
+});

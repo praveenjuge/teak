@@ -29,7 +29,10 @@ import {
 import { type CoreOps, callCoreOp } from "../../background/core";
 import type { ReadContext, ReadEnv } from "../../reads/context";
 import { documentFrom } from "../../reads/documents";
-import { readRelevanceScores, type SemanticRanking } from "../../search/caches";
+import {
+  cachedRelevanceScores,
+  type SemanticRanking,
+} from "../../search/caches";
 import { cards, semanticSearchResults } from "../../vault/schema";
 import type { CardDoc } from "../finish";
 
@@ -312,7 +315,7 @@ export const relevanceScores = Effect.fn("relevanceScores")(function* (
     return answer({ outcome: "skipped", scores: null });
   }
   const userId = ctx.teakUserId ?? "";
-  const cached = yield* Effect.promise(() => readRelevanceScores(ctx, text));
+  const cached = yield* cachedRelevanceScores(ctx, text);
   const current = currentRelevanceScores(cached, list);
   const missing = list.filter((card) => !current.has(card._id));
   if (missing.length === 0) {
