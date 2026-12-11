@@ -1,13 +1,13 @@
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
 import { connect, createServer } from "node:net";
-import { join, resolve } from "node:path";
+import {
+  Data,
+  Effect,
+  FileSystem,
+  Option,
+  Path,
+  Schedule,
+  Schema,
+} from "effect";
 import deployments from "../deployments.json" with { type: "json" };
 import { runCommand } from "./proc.ts";
 
@@ -102,11 +102,21 @@ export const isUsableSlot = (slot: number): boolean =>
   slot < SLOT_COUNT &&
   stackPorts(slotPorts(slot)).every((port) => !RESERVED_PORTS.has(port));
 
-export const pickSlot = async (
+/** Every slot is leased or has a busy port. */
+export class NoFreeSlot extends Data.TaggedError("NoFreeSlot")<{
+  readonly message: string;
+}> {}
+
+/** The shared lease lock stayed taken, or the lease file couldn't be written. */
+export class WorktreeLeaseFailed extends Data.TaggedError(
+  "WorktreeLeaseFailed"
+)<{ readonly message: string; readonly cause?: unknown }> {}
+
+export const pickSlot = Effect.fnUntraced(function* <E, R>(
   root: string,
   leases: Record<string, number>,
-  isBusy: (slot: number) => Promise<boolean>
-): Promise<number> => {
+  isBusy: (slot: number) => Effect.Effect<boolean, E, R>
+) {
   const existing = leases[root];
   if (existing !== undefined && isUsableSlot(existing)) {
     return existing;
@@ -119,41 +129,45 @@ export const pickSlot = async (
   const start = hashPath(root) % SLOT_COUNT;
   for (let i = 0; i < SLOT_COUNT; i++) {
     const slot = (start + i) % SLOT_COUNT;
-    if (isUsableSlot(slot) && !taken.has(slot) && !(await isBusy(slot))) {
+    if (isUsableSlot(slot) && !taken.has(slot) && !(yield* isBusy(slot))) {
       return slot;
     }
   }
-  throw new Error(
-    `All ${SLOT_COUNT} worktree port slots are leased or busy. Remove worktrees you no longer need (git worktree remove) and re-run.`
-  );
-};
+  return yield* new NoFreeSlot({
+    message: `All ${SLOT_COUNT} worktree port slots are leased or busy. Remove worktrees you no longer need (git worktree remove) and re-run.`,
+  });
+});
 
-const accepts = (port: number, host: string): Promise<boolean> =>
-  new Promise((done) => {
+const accepts = (port: number, host: string) =>
+  Effect.callback<boolean>((resume) => {
     const socket = connect({ port, host });
     const finish = (open: boolean) => {
       socket.destroy();
-      done(open);
+      resume(Effect.succeed(open));
     };
     socket.setTimeout(300, () => finish(false));
     socket.once("connect", () => finish(true));
     socket.once("error", () => finish(false));
+    return Effect.sync(() => socket.destroy());
   });
 
-const bindFails = (port: number, host?: string): Promise<boolean> =>
-  new Promise((done) => {
+const bindFails = (port: number, host?: string): Effect.Effect<boolean> =>
+  Effect.callback<boolean>((resume) => {
     const server = createServer();
     server.once("error", (error: NodeJS.ErrnoException) => {
       if (error.code === "EADDRINUSE" || host) {
-        done(true);
+        resume(Effect.succeed(true));
         return;
       }
       // Hosts without IPv6 (cloud VMs) can't bind Bun's default "::"
       // wildcard, so check the IPv4 wildcard instead.
-      bindFails(port, "0.0.0.0").then(done);
+      resume(bindFails(port, "0.0.0.0"));
     });
-    server.once("listening", () => server.close(() => done(false)));
+    server.once("listening", () =>
+      server.close(() => resume(Effect.succeed(false)))
+    );
     server.listen(port, host);
+    return Effect.sync(() => server.close());
   });
 
 /**
@@ -161,123 +175,153 @@ const bindFails = (port: number, host?: string): Promise<boolean> =>
  * listener on macOS doesn't block binding 127.0.0.1, and a loopback-only
  * listener may not answer on the other address family.
  */
-export const isPortInUse = async (port: number): Promise<boolean> =>
-  (await accepts(port, "127.0.0.1")) ||
-  (await accepts(port, "::1")) ||
-  (await bindFails(port));
+export const isPortInUse = (port: number): Effect.Effect<boolean> =>
+  accepts(port, "127.0.0.1").pipe(
+    Effect.flatMap((open) =>
+      open ? Effect.succeed(true) : accepts(port, "::1")
+    ),
+    Effect.flatMap((open) => (open ? Effect.succeed(true) : bindFails(port)))
+  );
 
-const anyPortInUse = async (ports: number[]): Promise<boolean> => {
-  for (const port of ports) {
-    if (await isPortInUse(port)) {
-      return true;
-    }
-  }
-  return false;
-};
+const anyPortInUse = (ports: number[]) =>
+  Effect.findFirst(ports, isPortInUse).pipe(Effect.map(Option.isSome));
 
-const git = async (root: string, args: string[]): Promise<string | null> => {
-  try {
-    const result = await runCommand(["git", ...args], {
-      cwd: root,
-      timeoutMs: 10_000,
-    });
-    return result.exitCode === 0 ? result.stdout.trim() : null;
-  } catch {
-    return null;
-  }
-};
+/** `git <args>` in `root`, trimmed; None when git is missing or fails. */
+const git = (root: string, args: string[]) =>
+  runCommand(["git", ...args], { cwd: root, timeoutMs: 10_000 }).pipe(
+    Effect.map((result) =>
+      result.exitCode === 0 ? Option.some(result.stdout.trim()) : Option.none()
+    ),
+    Effect.orElseSucceed(() => Option.none<string>())
+  );
 
 const LEASE_FILE = "teak-worktree-slots.json";
 
-const readLeases = (path: string): Record<string, number> => {
-  if (!existsSync(path)) {
+const Leases = Schema.Record(Schema.String, Schema.Int);
+const decodeLeases = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Unknown)
+);
+
+/** The lease file's valid entries; a missing or corrupt file leases nothing. */
+const readLeases = Effect.fnUntraced(function* (path: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const text = yield* fs
+    .readFileString(path)
+    .pipe(Effect.orElseSucceed(() => "{}"));
+  const parsed = Option.getOrElse(decodeLeases(text), () => ({}));
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
     return {};
   }
-  try {
-    const parsed = JSON.parse(readFileSync(path, "utf-8")) as unknown;
-    if (typeof parsed !== "object" || parsed === null) {
-      return {};
-    }
-    return Object.fromEntries(
-      Object.entries(parsed).filter(
-        ([key, value]) => typeof key === "string" && Number.isInteger(value)
+  return Object.fromEntries(
+    Object.entries(parsed).filter(([, value]) => Schema.is(Schema.Int)(value))
+  ) as typeof Leases.Type;
+});
+
+/**
+ * Runs `work` holding the lease lock (a directory beside the leases): one
+ * checkout at a time picks a slot. A lock older than 30 seconds was left by
+ * a crashed run and is broken; waiting gives up after 10 seconds.
+ */
+const withLock = <A, E, R>(dir: string, work: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const lock = path.join(dir, "teak-worktree-slots.lock");
+    const take = Effect.gen(function* () {
+      const taken = yield* fs.makeDirectory(lock).pipe(
+        Effect.as(true),
+        Effect.catchReason("PlatformError", "AlreadyExists", () =>
+          Effect.succeed(false)
+        )
+      );
+      if (taken) {
+        return;
+      }
+      const age = yield* fs.stat(lock).pipe(
+        Effect.map((info) =>
+          Option.match(info.mtime, {
+            onNone: () => 0,
+            onSome: (mtime) => Date.now() - mtime.getTime(),
+          })
+        ),
+        Effect.orElseSucceed(() => 0)
+      );
+      if (age > 30_000) {
+        yield* fs.remove(lock, { recursive: true, force: true });
+      }
+      return yield* new WorktreeLeaseFailed({
+        message: `Timed out waiting for ${lock}`,
+      });
+    });
+    yield* take.pipe(
+      Effect.retry({
+        schedule: Schedule.spaced("100 millis"),
+        while: (error) => error._tag === "WorktreeLeaseFailed",
+        times: 100,
+      })
+    );
+    return yield* work.pipe(
+      Effect.ensuring(
+        fs.remove(lock, { recursive: true, force: true }).pipe(Effect.ignore)
       )
-    ) as Record<string, number>;
-  } catch {
-    return {};
-  }
-};
-
-const lockAgeMs = (lock: string): number => {
-  try {
-    return Date.now() - statSync(lock).mtimeMs;
-  } catch {
-    return 0;
-  }
-};
-
-const withLock = async <T>(dir: string, work: () => Promise<T>): Promise<T> => {
-  const lock = join(dir, "teak-worktree-slots.lock");
-  const deadline = Date.now() + 10_000;
-  while (true) {
-    try {
-      mkdirSync(lock);
-      break;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
-        throw error;
-      }
-      if (lockAgeMs(lock) > 30_000) {
-        rmSync(lock, { recursive: true, force: true });
-        continue;
-      }
-      if (Date.now() > deadline) {
-        throw new Error(`Timed out waiting for ${lock}`);
-      }
-      await Bun.sleep(100);
-    }
-  }
-  try {
-    return await work();
-  } finally {
-    rmSync(lock, { recursive: true, force: true });
-  }
-};
-
-const leaseSlot = async (root: string, commonDir: string): Promise<number> =>
-  await withLock(commonDir, async () => {
-    const file = join(commonDir, LEASE_FILE);
-    const leases = Object.fromEntries(
-      Object.entries(readLeases(file)).filter(([path]) => existsSync(path))
     );
-    const slot = await pickSlot(root, leases, (candidate) =>
-      anyPortInUse(stackPorts(slotPorts(candidate)))
-    );
-    leases[root] = slot;
-    writeFileSync(file, `${JSON.stringify(leases, null, 2)}\n`);
-    return slot;
   });
 
-export const resolveWorktree = async (root: string): Promise<WorktreePorts> => {
-  const list = await git(root, ["worktree", "list", "--porcelain"]);
+const leaseSlot = Effect.fnUntraced(function* (
+  root: string,
+  commonDir: string
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  return yield* withLock(
+    commonDir,
+    Effect.gen(function* () {
+      const file = path.join(commonDir, LEASE_FILE);
+      const leases: Record<string, number> = {};
+      for (const [checkout, slot] of Object.entries(yield* readLeases(file))) {
+        if (
+          yield* fs.exists(checkout).pipe(Effect.orElseSucceed(() => false))
+        ) {
+          leases[checkout] = slot;
+        }
+      }
+      const slot = yield* pickSlot(root, leases, (candidate) =>
+        anyPortInUse(stackPorts(slotPorts(candidate)))
+      );
+      leases[root] = slot;
+      yield* fs.writeFileString(file, `${JSON.stringify(leases, null, 2)}\n`);
+      return slot;
+    })
+  );
+});
+
+/**
+ * This checkout's ports: the main checkout's own, or a leased slot for a
+ * linked worktree (git worktree add).
+ */
+export const resolveWorktree = Effect.fn("resolveWorktree")(function* (
+  root: string
+) {
+  const path = yield* Path.Path;
+  const list = yield* git(root, ["worktree", "list", "--porcelain"]);
   // The first entry is the main checkout; without git, assume main.
-  const main = list
+  const main = Option.getOrUndefined(list)
     ?.split("\n")
     .find((line) => line.startsWith("worktree "))
     ?.slice("worktree ".length)
     .trim();
-  if (!main || resolve(main) === resolve(root)) {
+  if (!main || path.resolve(main) === path.resolve(root)) {
     return mainWorktreePorts();
   }
-  const commonDir = await git(root, [
+  const commonDir = yield* git(root, [
     "rev-parse",
     "--path-format=absolute",
     "--git-common-dir",
   ]);
-  if (!commonDir) {
-    throw new Error(
-      "Could not find the shared git directory for this worktree"
-    );
+  if (Option.isNone(commonDir)) {
+    return yield* new WorktreeLeaseFailed({
+      message: "Could not find the shared git directory for this worktree",
+    });
   }
-  return slotPorts(await leaseSlot(resolve(root), commonDir));
-};
+  return slotPorts(yield* leaseSlot(path.resolve(root), commonDir.value));
+});

@@ -1,10 +1,10 @@
 #!/usr/bin/env bun
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { Console, Effect, FileSystem, Option } from "effect";
 import { readWorkosWebConfig } from "../../apps/web/src/lib/workos-config";
+import { runScript } from "../lib/runtime.ts";
 
-const ROOT = join(import.meta.dir, "../..");
-const WEB_ENV_PATH = join(ROOT, "apps/web/.env.local");
+const WEB_ENV_PATH = new URL("../../apps/web/.env.local", import.meta.url)
+  .pathname;
 
 export const REQUIRED_WEB_ENV_KEYS = ["VITE_PUBLIC_API_URL"] as const;
 
@@ -128,23 +128,26 @@ export const formatEnvIssues = (issues: EnvIssue[]): string =>
     .map((issue) => `✗ ${issue.key}: ${issue.problem} — ${issue.hint}`)
     .join("\n");
 
-const main = (): void => {
-  if (!existsSync(WEB_ENV_PATH)) {
-    console.error(
+const main = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const content = yield* fs.readFileString(WEB_ENV_PATH).pipe(Effect.option);
+  if (Option.isNone(content)) {
+    yield* Console.error(
       "✗ apps/web/.env.local missing (bun run dev needs none; it hands the web app its URLs)"
     );
-    process.exitCode = 1;
-    return;
+    return 1;
   }
-  const issues = validateWebEnvContent(readFileSync(WEB_ENV_PATH, "utf-8"));
+  const issues = validateWebEnvContent(content.value);
   if (issues.length > 0) {
-    console.error(formatEnvIssues(issues));
-    process.exitCode = 1;
-    return;
+    yield* Console.error(formatEnvIssues(issues));
+    return 1;
   }
-  console.log("✓ web env: API URL and WorkOS sign-in present and valid.");
-};
+  yield* Console.log(
+    "✓ web env: API URL and WorkOS sign-in present and valid."
+  );
+  return 0;
+});
 
 if (import.meta.main) {
-  main();
+  runScript(main);
 }

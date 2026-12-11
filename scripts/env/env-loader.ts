@@ -1,5 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { Effect, FileSystem, Option, Path } from "effect";
 import { type SupportedTarget, TARGET_DOTENV_FILES } from "./env-targets.ts";
 
 export interface ParsedDotenv {
@@ -34,12 +33,14 @@ export const parseDotenvValue = (
   name: string
 ): string | undefined => parseDotenvContent(content).values.get(name);
 
-export const readDotenvFile = (path: string): ParsedDotenv | null => {
-  if (!existsSync(path)) {
-    return null;
-  }
-  return parseDotenvContent(readFileSync(path, "utf-8"));
-};
+/** The file's variables; None when it doesn't exist or can't be read. */
+export const readDotenvFile = Effect.fnUntraced(function* (path: string) {
+  const fs = yield* FileSystem.FileSystem;
+  return yield* fs.readFileString(path).pipe(
+    Effect.map((content) => Option.some(parseDotenvContent(content))),
+    Effect.orElseSucceed(() => Option.none<ParsedDotenv>())
+  );
+});
 
 export interface LoadedEnvFile {
   exists: boolean;
@@ -53,23 +54,26 @@ export interface TargetEnv {
   values: Map<string, string>;
 }
 
-export const loadTargetEnv = (
+/** Every dotenv file `target` reads, in order; a later file's value wins. */
+export const loadTargetEnv = Effect.fnUntraced(function* (
   target: SupportedTarget,
-  root: string = join(import.meta.dir, "../..")
-): TargetEnv => {
+  root: string
+) {
+  const path = yield* Path.Path;
   const files: LoadedEnvFile[] = [];
   const values = new Map<string, string>();
   for (const rel of TARGET_DOTENV_FILES[target]) {
-    const path = join(root, rel);
-    const parsed = readDotenvFile(path);
+    const parsed = Option.getOrUndefined(
+      yield* readDotenvFile(path.join(root, rel))
+    );
     files.push({
       path: rel,
-      exists: parsed !== null,
+      exists: parsed !== undefined,
       names: parsed?.names ?? [],
     });
     for (const [name, value] of parsed?.values ?? []) {
       values.set(name, value);
     }
   }
-  return { target, files, values };
-};
+  return { target, files, values } satisfies TargetEnv;
+});

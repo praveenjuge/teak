@@ -1,19 +1,21 @@
-import { describe, expect, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
+import { describe, expect, it, test } from "@teak/effect-test";
+import { Effect, Fiber, FileSystem, Layer, Stream } from "effect";
+import { ChildProcessSpawner } from "effect/process";
 import deployed from "../../../apps/core-worker/wrangler.jsonc";
 import { LOCAL_ADMIN_TOKEN } from "../../lib/local-backend.ts";
+import { ScriptServices } from "../../lib/runtime.ts";
 import { slotPorts } from "../worktree-env.ts";
 import {
   type BackendOptions,
-  type CoreWorkerRuntime,
   coreWorkerConfigs,
+  type DeployedWorker,
   E2E_FILES_SIGNING_SECRET,
   localWranglerEnv,
   startCoreWorker,
   WRANGLER_REGISTRY,
 } from "./coreWorker.ts";
+import { StackLog } from "./stackLog.ts";
 
 const ROOT = join(import.meta.dir, "../../..");
 const backend: BackendOptions = {
@@ -65,7 +67,11 @@ const LEFT_OUT: Record<string, string> = {
 };
 
 describe("coreWorkerConfigs matches the deployed Worker", () => {
-  const { worker } = coreWorkerConfigs(slotPorts(3), backend);
+  const { worker } = coreWorkerConfigs(
+    deployed as unknown as DeployedWorker,
+    slotPorts(3),
+    backend
+  );
 
   test("binds everything the deployed Worker binds", () => {
     const local = new Set(bindingNames(worker));
@@ -109,7 +115,11 @@ describe("coreWorkerConfigs matches the deployed Worker", () => {
 
 describe("coreWorkerConfigs keeps the local Worker local", () => {
   const ports = slotPorts(3);
-  const { worker } = coreWorkerConfigs(ports, backend);
+  const { worker } = coreWorkerConfigs(
+    deployed as unknown as DeployedWorker,
+    ports,
+    backend
+  );
 
   test("keeps local D1 apart from any real database", () => {
     const [global] = worker.d1_databases;
@@ -162,36 +172,78 @@ test("local Wrangler runs use no account and this checkout's registry", () => {
   );
 });
 
-test("startCoreWorker never spawns it when the stack stops while it migrates", async () => {
-  const abort = new AbortController();
-  const spawned: string[][] = [];
-  const runtime: CoreWorkerRuntime = {
-    stateRoot: mkdtempSync(join(tmpdir(), "teak-core-worker-test-")),
-    runCommand: () => {
-      abort.abort();
-      return Promise.resolve({
-        exitCode: 0,
-        pid: 1,
-        stderr: "",
-        stdout: "",
-        timedOut: false,
-      });
-    },
-    spawn: ((command: string, args: string[]) => {
-      spawned.push([command, ...args]);
-      return { pid: 2, stdout: null, stderr: null };
-    }) as unknown as CoreWorkerRuntime["spawn"],
-  };
-  const log = { write: () => true } as unknown as NodeJS.WritableStream;
-  await expect(
-    startCoreWorker(
-      slotPorts(3),
-      log,
-      { containers: false, kind: "dev", remote: false },
-      { ...backend, signal: abort.signal },
-      {},
-      runtime
+/**
+ * A spawner that records every command and leaves `wrangler d1 migrations`
+ * running until it is interrupted; everything else exits 0 at once.
+ */
+const recordingSpawner = (spawned: string[][], migrating: () => void) =>
+  Layer.succeed(
+    ChildProcessSpawner.ChildProcessSpawner,
+    ChildProcessSpawner.make((command) =>
+      Effect.sync(() => {
+        const standard = command as unknown as {
+          command: string;
+          args: string[];
+        };
+        const argv = [standard.command, ...standard.args];
+        spawned.push(argv);
+        const migrate = argv.includes("migrations");
+        if (migrate) {
+          migrating();
+        }
+        const exitCode = migrate
+          ? Effect.never
+          : Effect.succeed(ChildProcessSpawner.ExitCode(0));
+        return ChildProcessSpawner.makeHandle({
+          pid: ChildProcessSpawner.ProcessId(1),
+          exitCode,
+          exitStatus: Effect.never,
+          isRunning: Effect.succeed(false),
+          kill: () => Effect.void,
+          stdin: undefined as never,
+          stdout: Stream.empty,
+          stderr: Stream.empty,
+          all: Stream.empty,
+          getInputFd: () => undefined as never,
+          getOutputFd: () => Stream.empty,
+          unref: Effect.succeed(Effect.void),
+        } as never);
+      })
     )
-  ).rejects.toThrow("the stack stopped before the Core Worker started");
-  expect(spawned).toEqual([]);
-});
+  );
+
+it.live(
+  "startCoreWorker never spawns it when the stack stops while it migrates",
+  () =>
+    Effect.gen(function* () {
+      const spawned: string[][] = [];
+      const fs = yield* FileSystem.FileSystem;
+      const stateRoot = yield* fs.makeTempDirectoryScoped({
+        prefix: "teak-core-worker-test-",
+      });
+      let markMigrating: () => void = () => undefined;
+      const migrating = new Promise<void>((resolve) => {
+        markMigrating = resolve;
+      });
+      const fiber = yield* startCoreWorker(
+        slotPorts(3),
+        { containers: false, kind: "dev", remote: false },
+        backend,
+        {},
+        stateRoot
+      ).pipe(
+        Effect.scoped,
+        Effect.provide(
+          Layer.merge(
+            recordingSpawner(spawned, () => markMigrating()),
+            StackLog.discard
+          )
+        ),
+        Effect.forkChild
+      );
+      yield* Effect.promise(() => migrating);
+      yield* Fiber.interrupt(fiber);
+      expect(spawned.some((argv) => argv.includes("migrations"))).toBe(true);
+      expect(spawned.some((argv) => argv.includes("dev"))).toBe(false);
+    }).pipe(Effect.provide(ScriptServices))
+);

@@ -323,8 +323,8 @@ dependencies_changed=false
 # installs them into .agents/skills. A failure leaves agents without them but
 # doesn't stop setup.
 install_agent_skills() {
-  bun --no-env-file scripts/setup/agent-skills.ts ||
-    printf 'Warning: the pinned agent skills did not install; run bun --no-env-file scripts/setup/agent-skills.ts again.\n'
+  bun --no-env-file scripts/lib/launch.ts --no-install setup/agent-skills.ts ||
+    printf 'Warning: the pinned agent skills did not install; run bun run setup again.\n'
 }
 
 install_dependencies() {

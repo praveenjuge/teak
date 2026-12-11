@@ -12,6 +12,7 @@
     "typecheck": "effect-tsgo tsc --noEmit"
   },
   "dependencies": {
+    "@effect/platform-bun": "catalog:",
     "@teak/api": "workspace:*",
     "@teak/i18n": "workspace:*",
     "@teak/shared": "workspace:*",
@@ -26,6 +27,7 @@
     "wrangler": "catalog:"
   },
   "devDependencies": {
+    "@teak/effect-test": "workspace:*",
     "@types/bun": "catalog:",
     "@types/node": "catalog:",
     "@typescript/native": "catalog:",

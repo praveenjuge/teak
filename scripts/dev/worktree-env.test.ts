@@ -1,5 +1,6 @@
-import { describe, expect, test } from "bun:test";
 import { createServer } from "node:net";
+import { describe, expect, it, test } from "@teak/effect-test";
+import { Effect } from "effect";
 import {
   isPortInUse,
   isUsableSlot,
@@ -9,7 +10,7 @@ import {
   stackPorts,
 } from "./worktree-env.ts";
 
-const never = async () => false;
+const never = () => Effect.succeed(false);
 
 describe("worktree-env", () => {
   test("slots that reuse main, macOS AirPlay or fetch-blocked ports are never usable", () => {
@@ -29,47 +30,55 @@ describe("worktree-env", () => {
     expect(isUsableSlot(40)).toBe(false);
   });
 
-  test("a worktree keeps its lease", async () => {
-    expect(await pickSlot("/work/a", { "/work/a": 7 }, never)).toBe(7);
-  });
+  it.effect("a worktree keeps its lease", () =>
+    Effect.gen(function* () {
+      expect(yield* pickSlot("/work/a", { "/work/a": 7 }, never)).toBe(7);
+    })
+  );
 
-  test("two worktrees never share a slot", async () => {
-    const first = await pickSlot("/work/a", {}, never);
-    const second = await pickSlot("/work/b", { "/work/a": first }, never);
-    expect(second).not.toBe(first);
-    expect(isUsableSlot(first) && isUsableSlot(second)).toBe(true);
-  });
+  it.effect("two worktrees never share a slot", () =>
+    Effect.gen(function* () {
+      const first = yield* pickSlot("/work/a", {}, never);
+      const second = yield* pickSlot("/work/b", { "/work/a": first }, never);
+      expect(second).not.toBe(first);
+      expect(isUsableSlot(first) && isUsableSlot(second)).toBe(true);
+    })
+  );
 
-  test("a slot whose ports are busy is skipped", async () => {
-    const preferred = await pickSlot("/work/a", {}, never);
-    const chosen = await pickSlot(
-      "/work/a",
-      {},
-      async (slot) => slot === preferred
-    );
-    expect(chosen).not.toBe(preferred);
-  });
+  it.effect("a slot whose ports are busy is skipped", () =>
+    Effect.gen(function* () {
+      const preferred = yield* pickSlot("/work/a", {}, never);
+      const chosen = yield* pickSlot("/work/a", {}, (slot) =>
+        Effect.succeed(slot === preferred)
+      );
+      expect(chosen).not.toBe(preferred);
+    })
+  );
 
-  test("fails clearly when every slot is taken", async () => {
-    const leases = Object.fromEntries(
-      Array.from({ length: 40 }, (_, slot) => [`/work/${slot}`, slot])
-    );
-    await expect(pickSlot("/work/new", leases, never)).rejects.toThrow(
-      "git worktree remove"
-    );
-  });
+  it.effect("fails clearly when every slot is taken", () =>
+    Effect.gen(function* () {
+      const leases = Object.fromEntries(
+        Array.from({ length: 40 }, (_, slot) => [`/work/${slot}`, slot])
+      );
+      const error = yield* Effect.flip(pickSlot("/work/new", leases, never));
+      expect(error._tag).toBe("NoFreeSlot");
+      expect(error.message).toContain("git worktree remove");
+    })
+  );
 
-  test("isPortInUse detects a listener and a free port", async () => {
-    const server = createServer();
-    await new Promise<void>((resolve) => {
-      server.listen(0, "127.0.0.1", () => resolve());
-    });
-    const address = server.address();
-    const port = typeof address === "object" && address ? address.port : 0;
-    expect(await isPortInUse(port)).toBe(true);
-    await new Promise<void>((resolve) => {
-      server.close(() => resolve());
-    });
-    expect(await isPortInUse(port)).toBe(false);
-  });
+  it.live("isPortInUse detects a listener and a free port", () =>
+    Effect.gen(function* () {
+      const server = createServer();
+      yield* Effect.callback<void>((resume) => {
+        server.listen(0, "127.0.0.1", () => resume(Effect.void));
+      });
+      const address = server.address();
+      const port = typeof address === "object" && address ? address.port : 0;
+      expect(yield* isPortInUse(port)).toBe(true);
+      yield* Effect.callback<void>((resume) => {
+        server.close(() => resume(Effect.void));
+      });
+      expect(yield* isPortInUse(port)).toBe(false);
+    })
+  );
 });

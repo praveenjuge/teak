@@ -5,6 +5,7 @@ import {
   type Server,
 } from "node:http";
 import { createEmulator } from "@workos/emulate";
+import { Data, Effect } from "effect";
 import { emulatorSeed, type StackPorts, stackUrls } from "./config.ts";
 import type { emulatorDevIdentity } from "./devAccount.ts";
 
@@ -77,12 +78,11 @@ const forward = async (
   };
 };
 
-/**
- * Starts the emulator behind its refresh-grace proxy. `dev` pins the dev
- * user and the signing key, so both outlive a restart; without it (the E2E
- * stack) every start is a fresh emulator.
- */
-export const startEmulator = async (
+export class EmulatorStartFailed extends Data.TaggedError(
+  "EmulatorStartFailed"
+)<{ readonly cause: unknown; readonly message: string }> {}
+
+const openEmulator = async (
   ports: StackPorts,
   dev?: ReturnType<typeof emulatorDevIdentity>,
   publicOrigin?: string
@@ -162,3 +162,27 @@ export const startEmulator = async (
     },
   };
 };
+
+/**
+ * Runs the emulator behind its refresh-grace proxy until the scope closes.
+ * `dev` pins the dev user and the signing key, so both outlive a restart;
+ * without it (the E2E stack) every start is a fresh emulator.
+ */
+export const startEmulator = Effect.fn("startEmulator")(function* (
+  ports: StackPorts,
+  dev?: ReturnType<typeof emulatorDevIdentity>,
+  publicOrigin?: string
+) {
+  const running = yield* Effect.acquireRelease(
+    Effect.tryPromise({
+      try: () => openEmulator(ports, dev, publicOrigin),
+      catch: (cause) =>
+        new EmulatorStartFailed({
+          cause,
+          message: `The WorkOS emulator didn't start: ${cause instanceof Error ? cause.message : String(cause)}`,
+        }),
+    }),
+    (emulator) => Effect.promise(() => emulator.close())
+  );
+  return { url: running.url };
+});

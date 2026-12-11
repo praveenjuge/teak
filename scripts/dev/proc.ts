@@ -1,77 +1,22 @@
 /**
- * Bounded subprocess runner for repo scripts.
+ * Bounded subprocess runner for repo scripts, on Effect's ChildProcess.
  *
- * The child runs detached in its own process group so a timeout terminates
- * the whole tree: killing only the direct child would orphan descendants
- * that keep mutating state and holding resources. Readers are cancelled too
- * so a killed tree cannot hang output collection. Timeouts resolve (never
- * throw) with a nonzero exit and the timeout recorded on stderr so existing
- * tail-extraction surfaces it. Spawn failures propagate to the caller.
+ * The child leads its own process group, so the whole tree ends with it: a
+ * timeout, an interrupted script (runMain interrupts on SIGINT and SIGTERM)
+ * or a normal exit all signal the group, SIGTERM first and SIGKILL after
+ * `exitGraceMs`. A CLI that starts a server and exits without waiting for it
+ * would otherwise leave that server holding its port. Only the group created
+ * here is signalled, so a process some other command started is never
+ * touched.
  *
- * A normal exit ends the tree too: a CLI that starts a server and exits
- * without waiting for it would otherwise leave that server holding its port.
- * Only the process group created here is signalled, so a process some other
- * command started is never touched.
+ * Timeouts succeed (never fail) with a nonzero exit and the timeout recorded
+ * on stderr, so existing tail-extraction surfaces it. Spawn failures fail
+ * with the spawner's PlatformError.
  */
+import { Effect, Fiber, Option, Ref, Stream } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 const GROUP_EXIT_GRACE_MS = 5000;
-
-const groupAlive = (pgid: number): boolean => {
-  try {
-    process.kill(-pgid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-const signalQuietly = (send: () => unknown): boolean => {
-  try {
-    send();
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-const waitForGroupExit = async (pgid: number, ms: number): Promise<void> => {
-  const deadline = Date.now() + ms;
-  while (groupAlive(pgid) && Date.now() < deadline) {
-    await Bun.sleep(100);
-  }
-};
-
-const settleGroup = async (pgid: number, graceMs: number): Promise<void> => {
-  if (!groupAlive(pgid)) {
-    return;
-  }
-  try {
-    process.kill(-pgid, "SIGTERM");
-  } catch {
-    return;
-  }
-  await waitForGroupExit(pgid, graceMs);
-  try {
-    process.kill(-pgid, "SIGKILL");
-  } catch {
-    return;
-  }
-  await waitForGroupExit(pgid, 1000);
-};
-
-let exitSignalOwned = false;
-
-export const onExitSignal = (handler: (signal: NodeJS.Signals) => void) => {
-  exitSignalOwned = true;
-  const once = (signal: NodeJS.Signals) => {
-    exitSignalOwned = false;
-    process.removeListener("SIGINT", once);
-    process.removeListener("SIGTERM", once);
-    handler(signal);
-  };
-  process.once("SIGINT", once);
-  process.once("SIGTERM", once);
-};
 
 export interface RunCommandResult {
   exitCode: number;
@@ -81,111 +26,96 @@ export interface RunCommandResult {
   timedOut: boolean;
 }
 
-const readStream = async (
-  reader: ReadableStreamDefaultReader<Uint8Array>
-): Promise<string> => {
-  const chunks: Uint8Array[] = [];
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) {
-        break;
-      }
-      if (value) {
-        chunks.push(value);
-      }
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return new TextDecoder().decode(Buffer.concat(chunks));
-};
+export interface RunCommandOptions {
+  cwd?: string;
+  /**
+   * The child's whole environment. Without it the child gets this process's
+   * environment as it is when the command starts.
+   */
+  env?: Record<string, string | undefined>;
+  /** How long descendants get to stop after SIGTERM before SIGKILL. */
+  exitGraceMs?: number;
+  /** Secrets go through stdin so they never appear in the process list. */
+  stdin?: string;
+  timeoutMs?: number;
+}
 
-export const runCommand = async (
-  command: string[],
-  opts?: {
-    cwd?: string;
-    env?: NodeJS.ProcessEnv;
-    /** How long descendants get to stop after SIGTERM before SIGKILL. */
-    exitGraceMs?: number;
-    stdin?: string;
-    timeoutMs?: number;
-  }
-): Promise<RunCommandResult> => {
+const collect = (
+  stream: Stream.Stream<Uint8Array, unknown>,
+  into: Ref.Ref<string>
+) =>
+  stream.pipe(
+    Stream.decodeText(),
+    Stream.runForEach((chunk) => Ref.update(into, (text) => text + chunk)),
+    Effect.ignore
+  );
+
+/** Runs `command` to completion; see the module comment. */
+export const runCommand = Effect.fn("runCommand")(function* (
+  command: readonly string[],
+  opts?: RunCommandOptions
+) {
+  const [file = "", ...args] = command;
   const timeoutMs = opts?.timeoutMs ?? 180_000;
-  const proc = Bun.spawn(command, {
-    cwd: opts?.cwd,
-    detached: true,
-    env: opts?.env ?? process.env,
-    stderr: "pipe",
-    // Secrets go through stdin so they never appear in the process list.
-    stdin: opts?.stdin === undefined ? "ignore" : Buffer.from(opts.stdin),
-    stdout: "pipe",
-  });
-  const stdoutReader = proc.stdout.getReader();
-  const stderrReader = proc.stderr.getReader();
-  const killTree = () => {
-    signalQuietly(() => process.kill(-proc.pid, 9));
-    signalQuietly(() => proc.kill(9));
-  };
-  // A detached child leaves our process group, so terminal and CI signals
-  // no longer reach it. Prepending runs this before an onExitSignal handler.
-  const forwardSignal = (signal: "SIGINT" | "SIGTERM", own: () => void) => {
-    killTree();
-    process.removeListener(signal, own);
-    if (exitSignalOwned) {
-      return;
-    }
-    signalQuietly(() => process.kill(process.pid, signal));
-  };
-  const onSigint = () => forwardSignal("SIGINT", onSigint);
-  const onSigterm = () => forwardSignal("SIGTERM", onSigterm);
-  process.prependListener("SIGINT", onSigint);
-  process.prependListener("SIGTERM", onSigterm);
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    killTree();
-    stdoutReader.cancel().catch(() => undefined);
-    stderrReader.cancel().catch(() => undefined);
-  }, timeoutMs);
-  // Settle the group as soon as the command exits, not after output EOF: a
-  // leftover descendant holding an inherited pipe would otherwise keep the
-  // readers waiting until the timeout.
-  const exited = proc.exited.then(async (code) => {
-    if (!timedOut) {
-      await settleGroup(proc.pid, opts?.exitGraceMs ?? GROUP_EXIT_GRACE_MS);
-    }
-    return code;
-  });
-  try {
-    const [stdout, stderr, exitCode] = await Promise.all([
-      readStream(stdoutReader),
-      readStream(stderrReader),
-      exited,
-    ]);
-    if (timedOut) {
-      const note = `command timed out after ${timeoutMs}ms`;
-      return {
-        exitCode: exitCode ?? 1,
-        pid: proc.pid,
-        stderr: stderr ? `${stderr}\n${note}` : note,
-        stdout,
-        timedOut,
-      };
-    }
-    return { exitCode: exitCode ?? 1, pid: proc.pid, stderr, stdout, timedOut };
-  } catch {
+  const graceMs = opts?.exitGraceMs ?? GROUP_EXIT_GRACE_MS;
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const handle = yield* spawner.spawn(
+    ChildProcess.make(file, args, {
+      cwd: opts?.cwd,
+      detached: true,
+      env: opts?.env,
+      extendEnv: opts?.env === undefined,
+      forceKillAfter: `${graceMs} millis`,
+      stdin:
+        opts?.stdin === undefined
+          ? "ignore"
+          : Stream.make(new TextEncoder().encode(opts.stdin)),
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+  );
+  const stdout = yield* Ref.make("");
+  const stderr = yield* Ref.make("");
+  const readers = yield* Effect.forkScoped(
+    Effect.all(
+      [collect(handle.stdout, stdout), collect(handle.stderr, stderr)],
+      {
+        concurrency: 2,
+        discard: true,
+      }
+    )
+  );
+  const exited = yield* handle.exitCode.pipe(
+    Effect.timeoutOption(`${timeoutMs} millis`)
+  );
+  const pid = Number(handle.pid);
+  if (Option.isNone(exited)) {
+    yield* handle
+      .kill({ killSignal: "SIGKILL", forceKillAfter: "1 second" })
+      .pipe(Effect.ignore);
+    yield* Fiber.interrupt(readers);
+    const note = `command timed out after ${timeoutMs}ms`;
+    const err = yield* Ref.get(stderr);
     return {
       exitCode: 1,
-      pid: proc.pid,
-      stderr: timedOut ? `command timed out after ${timeoutMs}ms` : "",
-      stdout: "",
-      timedOut,
-    };
-  } finally {
-    clearTimeout(timer);
-    process.removeListener("SIGINT", onSigint);
-    process.removeListener("SIGTERM", onSigterm);
+      pid,
+      stderr: err ? `${err}\n${note}` : note,
+      stdout: yield* Ref.get(stdout),
+      timedOut: true,
+    } satisfies RunCommandResult;
   }
-};
+  // Settle the group as soon as the command exits, not after output EOF:
+  // a leftover descendant holding an inherited pipe would otherwise keep
+  // the readers waiting until the timeout.
+  yield* handle
+    .kill({ forceKillAfter: `${graceMs} millis` })
+    .pipe(Effect.ignore);
+  yield* Fiber.join(readers);
+  return {
+    exitCode: Number(exited.value),
+    pid,
+    stderr: yield* Ref.get(stderr),
+    stdout: yield* Ref.get(stdout),
+    timedOut: false,
+  } satisfies RunCommandResult;
+}, Effect.scoped);

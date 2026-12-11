@@ -14,8 +14,7 @@
  * never fail the report.
  */
 
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { Console, Data, Effect, FileSystem, Option, Path } from "effect";
 import {
   checkBunVersion,
   checkNodeVersion,
@@ -27,9 +26,10 @@ import {
   stackPorts,
 } from "../dev/worktree-env.ts";
 import { validateWebEnvContent } from "../env/validate-env.ts";
+import { runScript } from "../lib/runtime.ts";
 import { currentStack } from "../lib/stack-state.ts";
 
-const ROOT = join(import.meta.dir, "../..");
+const ROOT = new URL("../..", import.meta.url).pathname.replace(/\/$/, "");
 
 export const DOCTOR_VERSION = 1;
 
@@ -65,7 +65,23 @@ export interface DoctorOptions {
   target: DoctorTarget;
 }
 
-export const parseDoctorArgs = (argv: string[]): DoctorOptions => {
+/** `--help`, or an argument the doctor doesn't take. */
+export class DoctorUsage extends Data.TaggedError("DoctorUsage")<{
+  readonly message: string;
+}> {}
+
+export const parseDoctorArgs = (
+  argv: string[]
+): Effect.Effect<DoctorOptions, DoctorUsage> =>
+  Effect.try({
+    try: () => parseArgv(argv),
+    catch: (error) =>
+      new DoctorUsage({
+        message: error instanceof Error ? error.message : String(error),
+      }),
+  });
+
+const parseArgv = (argv: string[]): DoctorOptions => {
   let json = false;
   let target: DoctorTarget = "web";
   const args = argv.slice(2);
@@ -116,24 +132,27 @@ export const findMissingKeys = (content: string, keys: string[]): string[] => {
   });
 };
 
-export const checkDependencyLock = (): DoctorCheck =>
-  isInstallStale(ROOT)
-    ? {
-        detail: "node_modules was not installed from this bun.lock",
-        id: "deps-lock",
-        ok: false,
-        remediation: ["Run bun run setup (it owns installation)"],
-        severity: "error",
-      }
-    : {
-        detail: "node_modules was installed from this bun.lock",
-        id: "deps-lock",
-        ok: true,
-        severity: "error",
-      };
+export const checkDependencyLock = Effect.map(
+  isInstallStale(ROOT),
+  (stale): DoctorCheck =>
+    stale
+      ? {
+          detail: "node_modules was not installed from this bun.lock",
+          id: "deps-lock",
+          ok: false,
+          remediation: ["Run bun run setup (it owns installation)"],
+          severity: "error",
+        }
+      : {
+          detail: "node_modules was installed from this bun.lock",
+          id: "deps-lock",
+          ok: true,
+          severity: "error",
+        }
+);
 
-export const checkPorts = async (): Promise<DoctorCheck> => {
-  const worktree = await resolveWorktree(ROOT);
+export const checkPorts = Effect.gen(function* () {
+  const worktree = yield* resolveWorktree(ROOT);
   const scope =
     worktree.namespace === "main"
       ? "main checkout"
@@ -145,173 +164,187 @@ export const checkPorts = async (): Promise<DoctorCheck> => {
       id: "ports",
       ok: true,
       severity: "warn",
-    };
+    } satisfies DoctorCheck;
   }
   const own = stackPorts(worktree);
   const occupied: number[] = [];
   for (const port of own) {
-    if (await isPortInUse(port)) {
+    if (yield* isPortInUse(port)) {
       occupied.push(port);
     }
   }
-  return occupied.length === 0
-    ? {
-        detail: `local ports ${own.join(", ")} are free (${scope})`,
-        id: "ports",
-        ok: true,
-        severity: "warn",
-      }
-    : {
-        detail: `ports in use: ${occupied.join(", ")} (${scope})`,
-        id: "ports",
-        ok: true,
-        remediation: [
-          "Another process holds this checkout's ports; stop it before bun run dev",
-        ],
-        severity: "warn",
-      };
-};
-
-export const checkTargetReadiness = (target: DoctorTarget): DoctorCheck => {
-  const id = "target-readiness";
-  if (target === "web") {
-    const path = join(ROOT, "apps/web/.env.local");
-    if (!existsSync(path)) {
-      return {
-        detail:
-          "web needs no local dotenv: bun run dev hands it the local stack's URLs",
-        id,
-        ok: true,
-        severity: "error",
-      };
-    }
-    const issues = validateWebEnvContent(readFileSync(path, "utf-8"));
-    if (issues.length > 0) {
-      return {
-        detail: `apps/web/.env.local is invalid: ${issues.map((issue) => `${issue.key} (${issue.problem})`).join("; ")}`,
-        id,
-        ok: false,
-        remediation: [
-          "Fix the listed keys or delete the file; bun run dev needs none",
-        ],
-        severity: "error",
-      };
-    }
-    return {
-      detail: "apps/web/.env.local is valid (bun run dev overrides its URLs)",
-      id,
-      ok: true,
-      severity: "error",
-    };
-  }
-  if (target === "core") {
-    if (!existsSync(join(ROOT, "apps/core-worker/wrangler.jsonc"))) {
-      return {
-        detail: "core worker wrangler.jsonc is missing",
-        id,
-        ok: false,
-        remediation: ["Restore apps/core-worker/wrangler.jsonc"],
-        severity: "error",
-      };
-    }
-    return {
-      detail:
-        "core worker config is present (bun run dev runs it on the local stack)",
-      id,
-      ok: true,
-      severity: "error",
-    };
-  }
-  if (target === "extension") {
-    const path = join(ROOT, `apps/${target}/.env.local`);
-    return existsSync(path)
+  const check: DoctorCheck =
+    occupied.length === 0
       ? {
-          detail: `${target} local dotenv is present`,
-          id,
+          detail: `local ports ${own.join(", ")} are free (${scope})`,
+          id: "ports",
           ok: true,
-          severity: "error",
+          severity: "warn",
         }
       : {
-          detail: `${target} .env.local is missing (bun run dev ${target} and shell-provided values still work)`,
-          id,
+          detail: `ports in use: ${occupied.join(", ")} (${scope})`,
+          id: "ports",
           ok: true,
           remediation: [
-            `Set VITE_PUBLIC_API_URL in apps/${target}/.env.local or the shell for a standalone build`,
+            "Another process holds this checkout's ports; stop it before bun run dev",
           ],
           severity: "warn",
         };
-  }
-  return {
-    detail: `${target} needs no local dotenv (defaults and flags apply)`,
-    id,
-    ok: true,
-    severity: "error",
-  };
-};
+  return check;
+});
 
-export const runDoctor = async (
+export const checkTargetReadiness = Effect.fn("checkTargetReadiness")(
+  function* (
+    target: DoctorTarget
+  ): Effect.fn.Return<DoctorCheck, never, FileSystem.FileSystem | Path.Path> {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const exists = (file: string) =>
+      fs.exists(path.join(ROOT, file)).pipe(Effect.orElseSucceed(() => false));
+    const id = "target-readiness";
+    if (target === "web") {
+      const content = yield* fs
+        .readFileString(path.join(ROOT, "apps/web/.env.local"))
+        .pipe(Effect.option);
+      if (Option.isNone(content)) {
+        return {
+          detail:
+            "web needs no local dotenv: bun run dev hands it the local stack's URLs",
+          id,
+          ok: true,
+          severity: "error",
+        };
+      }
+      const issues = validateWebEnvContent(content.value);
+      if (issues.length > 0) {
+        return {
+          detail: `apps/web/.env.local is invalid: ${issues.map((issue) => `${issue.key} (${issue.problem})`).join("; ")}`,
+          id,
+          ok: false,
+          remediation: [
+            "Fix the listed keys or delete the file; bun run dev needs none",
+          ],
+          severity: "error",
+        };
+      }
+      return {
+        detail: "apps/web/.env.local is valid (bun run dev overrides its URLs)",
+        id,
+        ok: true,
+        severity: "error",
+      };
+    }
+    if (target === "core") {
+      if (!(yield* exists("apps/core-worker/wrangler.jsonc"))) {
+        return {
+          detail: "core worker wrangler.jsonc is missing",
+          id,
+          ok: false,
+          remediation: ["Restore apps/core-worker/wrangler.jsonc"],
+          severity: "error",
+        };
+      }
+      return {
+        detail:
+          "core worker config is present (bun run dev runs it on the local stack)",
+        id,
+        ok: true,
+        severity: "error",
+      };
+    }
+    if (target === "extension") {
+      return (yield* exists(`apps/${target}/.env.local`))
+        ? {
+            detail: `${target} local dotenv is present`,
+            id,
+            ok: true,
+            severity: "error",
+          }
+        : {
+            detail: `${target} .env.local is missing (bun run dev ${target} and shell-provided values still work)`,
+            id,
+            ok: true,
+            remediation: [
+              `Set VITE_PUBLIC_API_URL in apps/${target}/.env.local or the shell for a standalone build`,
+            ],
+            severity: "warn",
+          };
+    }
+    return {
+      detail: `${target} needs no local dotenv (defaults and flags apply)`,
+      id,
+      ok: true,
+      severity: "error",
+    };
+  }
+);
+
+export const runDoctor = Effect.fn("runDoctor")(function* (
   target: DoctorTarget
-): Promise<DoctorReport> => {
-  const checks: DoctorCheck[] = [
+) {
+  const checks: DoctorCheck[] = yield* Effect.all([
     checkBunVersion(),
-    await checkNodeVersion(),
-    checkDependencyLock(),
+    checkNodeVersion(),
+    checkDependencyLock.pipe(Effect.orElseSucceed(staleCheck)),
     checkTargetReadiness(target),
-    await checkPorts(),
-  ];
+    checkPorts,
+  ]);
   return {
     checks,
     ok: !checks.some((check) => !check.ok && check.severity === "error"),
     profile: "local",
     target,
     version: DOCTOR_VERSION,
-  };
-};
+  } satisfies DoctorReport;
+});
 
-const printHuman = (report: DoctorReport): void => {
-  console.log(
-    `\nTeak doctor (target: ${report.target}, profile: ${report.profile})`
-  );
+const staleCheck = (): DoctorCheck => ({
+  detail: "couldn't read bun.lock or node_modules",
+  id: "deps-lock",
+  ok: false,
+  remediation: ["Run bun run setup (it owns installation)"],
+  severity: "error",
+});
+
+export const describeReport = (report: DoctorReport): string => {
+  const lines = [
+    `\nTeak doctor (target: ${report.target}, profile: ${report.profile})`,
+  ];
   for (const check of report.checks) {
     let mark = "✗";
     if (check.ok) {
       mark = check.severity === "warn" ? "~" : "✓";
     }
-    console.log(`  ${mark} ${check.id}: ${check.detail ?? ""}`);
+    lines.push(`  ${mark} ${check.id}: ${check.detail ?? ""}`);
     for (const line of check.remediation ?? []) {
-      console.log(`      → ${line}`);
+      lines.push(`      → ${line}`);
     }
   }
-  console.log(report.ok ? "\ndoctor: ok" : "\ndoctor: failing checks above");
+  lines.push(report.ok ? "\ndoctor: ok" : "\ndoctor: failing checks above");
+  return lines.join("\n");
 };
 
-const main = async (): Promise<void> => {
-  let options: DoctorOptions;
-  try {
-    options = parseDoctorArgs(process.argv);
-  } catch (error) {
-    if (error instanceof Error && error.message === "help") {
-      console.log(DOCTOR_USAGE);
-      return;
+const main = Effect.fn("doctor")(
+  function* (argv: string[]) {
+    const parsed = yield* parseDoctorArgs(argv).pipe(Effect.result);
+    if (parsed._tag === "Failure" && parsed.failure.message === "help") {
+      yield* Console.log(DOCTOR_USAGE);
+      return 0;
     }
-    throw error;
-  }
-  const report = await runDoctor(options.target);
-  if (options.json) {
-    console.log(JSON.stringify(report, null, 2));
-  } else {
-    printHuman(report);
-  }
-  process.exitCode = report.ok ? 0 : 1;
-};
+    const options = yield* Effect.fromResult(parsed);
+    const report = yield* runDoctor(options.target);
+    yield* Console.log(
+      options.json ? JSON.stringify(report, null, 2) : describeReport(report)
+    );
+    return report.ok ? 0 : 1;
+  },
+  Effect.catch((error) =>
+    Console.error(`doctor failed: ${error.message}\n${DOCTOR_USAGE}`).pipe(
+      Effect.as(1)
+    )
+  )
+);
 
 if (import.meta.main) {
-  try {
-    await main();
-  } catch (error) {
-    console.error(
-      `doctor failed: ${error instanceof Error ? error.message : String(error)}\n${DOCTOR_USAGE}`
-    );
-    process.exitCode = 1;
-  }
+  runScript(main(process.argv));
 }

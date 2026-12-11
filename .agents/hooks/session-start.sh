@@ -82,8 +82,8 @@ fi
 # them from skills-lock.json (a file check once they match). Its output goes
 # to stderr; the agent hears only about a failure.
 if command -v bun >/dev/null 2>&1 &&
-  ! bun --no-env-file scripts/setup/agent-skills.ts >&2; then
-  printf 'Warning: the pinned agent skills (skills-lock.json) did not install; run bun --no-env-file scripts/setup/agent-skills.ts.\n'
+  ! bun --no-env-file scripts/lib/launch.ts --no-install setup/agent-skills.ts >&2; then
+  printf 'Warning: the pinned agent skills (skills-lock.json) did not install; run bun run setup.\n'
 fi
 
 # Stdout becomes the agent's context, so every session starts knowing that
@@ -91,4 +91,4 @@ fi
 printf '%s\n' 'Every change ends with proof: follow .agents/skills/principle-prove-it-works, and for anything a user can observe, .agents/skills/verify-teak (launch, doctor, drive the touched features, keep the evidence, update features/ for new or changed features). See AGENTS.md, Verification.'
 
 command -v bun >/dev/null 2>&1 || exit 0
-bun --no-env-file scripts/dev/dev.ts --status 2>/dev/null || true
+bun --no-env-file scripts/lib/launch.ts --no-install dev/dev.ts --status 2>/dev/null || true

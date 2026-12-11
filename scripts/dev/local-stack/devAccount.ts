@@ -1,6 +1,7 @@
 import { generateKeyPairSync, randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { Data, Effect, FileSystem, Option, Schema } from "effect";
+import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { seedDevPack } from "../../lib/local-backend.ts";
 import type { StackState, StackUrls } from "../../lib/stack-state.ts";
 import { waitForTeakAccount } from "../../lib/teak-account.ts";
@@ -20,14 +21,23 @@ const IDENTITY_PATH = join(
   "../../../.agents/.state/local-dev-account.json"
 );
 
-export interface LocalDevIdentity {
-  email: string;
-  password: string;
+const LocalDevIdentity = Schema.Struct({
+  email: Schema.String,
+  password: Schema.String,
   /** The emulator's pinned RSA signing key, PEM. */
-  signingKey: string;
+  signingKey: Schema.String,
   /** The emulator's pinned WorkOS user ID. */
-  userId: string;
-}
+  userId: Schema.String,
+});
+export type LocalDevIdentity = typeof LocalDevIdentity.Type;
+
+const decodeIdentity = Schema.decodeUnknownOption(
+  Schema.fromJsonString(LocalDevIdentity)
+);
+
+export class DevSignInRefused extends Data.TaggedError("DevSignInRefused")<{
+  readonly message: string;
+}> {}
 
 const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
@@ -38,26 +48,17 @@ const workosUserId = () =>
 export const localDevEmail = (namespace: string) =>
   `dev+local-${namespace.replace(/[^a-z0-9-]/gi, "-").toLowerCase()}@example.org`;
 
-const isIdentity = (value: unknown): value is LocalDevIdentity => {
-  const identity = value as Partial<LocalDevIdentity> | null;
-  return (
-    typeof identity?.email === "string" &&
-    typeof identity.password === "string" &&
-    typeof identity.signingKey === "string" &&
-    typeof identity.userId === "string"
-  );
-};
-
 /** This checkout's dev identity, made on first use. */
-export const localDevIdentity = (
+export const localDevIdentity = Effect.fn("localDevIdentity")(function* (
   namespace: string,
-  path = IDENTITY_PATH
-): LocalDevIdentity => {
-  if (existsSync(path)) {
-    const saved: unknown = JSON.parse(readFileSync(path, "utf8"));
-    if (isIdentity(saved)) {
-      return saved;
-    }
+  path: string = IDENTITY_PATH
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const saved = (yield* fs.readFileString(path).pipe(Effect.option)).pipe(
+    Option.flatMap(decodeIdentity)
+  );
+  if (Option.isSome(saved)) {
+    return saved.value;
   }
   const identity: LocalDevIdentity = {
     email: localDevEmail(namespace),
@@ -67,12 +68,12 @@ export const localDevIdentity = (
       .toString(),
     userId: workosUserId(),
   };
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, `${JSON.stringify(identity, null, 2)}\n`, {
+  yield* fs.makeDirectory(dirname(path), { recursive: true });
+  yield* fs.writeFileString(path, `${JSON.stringify(identity, null, 2)}\n`, {
     mode: 0o600,
   });
   return identity;
-};
+});
 
 /** The emulator's seed user and signing key for this identity. */
 export const emulatorDevIdentity = (identity: LocalDevIdentity) => ({
@@ -87,57 +88,73 @@ export const emulatorDevIdentity = (identity: LocalDevIdentity) => ({
   },
 });
 
+const EmulatorSession = Schema.Struct({ access_token: Schema.String });
+
+const errorText = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
 /**
  * Opens the dev user's vault, seeds the sample cards into a new one, and
  * returns the sign-in `bun run dev --status` prints.
  */
-export const seedLocalDevAccount = async (
+export const seedLocalDevAccount = Effect.fn("seedLocalDevAccount")(function* (
   urls: StackUrls,
   identity: LocalDevIdentity
-): Promise<Pick<StackState, "account" | "notes">> => {
+) {
+  const client = yield* HttpClient.HttpClient;
   // The origin is this checkout's local emulator.
-  // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
-  const response = await fetch(
-    new URL("/user_management/authenticate", urls.emulatorOrigin),
-    {
-      body: JSON.stringify({
-        client_id: EMULATOR_CLIENT_ID,
-        client_secret: EMULATOR_API_KEY,
-        email: identity.email,
-        grant_type: "password",
-        password: identity.password,
-      }),
-      headers: { "Content-Type": "application/json" },
-      method: "POST",
-    }
+  const session = yield* HttpClientRequest.post(
+    new URL("/user_management/authenticate", urls.emulatorOrigin)
+  ).pipe(
+    HttpClientRequest.bodyJsonUnsafe({
+      client_id: EMULATOR_CLIENT_ID,
+      client_secret: EMULATOR_API_KEY,
+      email: identity.email,
+      grant_type: "password",
+      password: identity.password,
+    }),
+    client.execute,
+    Effect.flatMap(HttpClientResponse.filterStatusOk),
+    Effect.flatMap(HttpClientResponse.schemaBodyJson(EmulatorSession)),
+    Effect.mapError(
+      (error) =>
+        new DevSignInRefused({
+          message: `The WorkOS emulator refused the dev sign-in: ${errorText(error)}`,
+        })
+    )
   );
-  if (!response.ok) {
-    throw new Error(
-      `The WorkOS emulator refused the dev sign-in: ${response.status}`
-    );
-  }
-  const session = (await response.json()) as { access_token: string };
-  const { call } = await waitForTeakAccount({
-    accessToken: session.access_token,
-    apiOrigin: urls.apiOrigin,
+  const { call } = yield* Effect.tryPromise({
+    try: () =>
+      waitForTeakAccount({
+        accessToken: session.access_token,
+        apiOrigin: urls.apiOrigin,
+      }),
+    catch: (error) => new DevSignInRefused({ message: errorText(error) }),
   });
-  const seeded = await seedDevPack(urls.apiOrigin, {
-    pack: "sample",
-    workosUserId: identity.userId,
-  }).then(
-    (result) =>
-      result.status === "seeded"
-        ? `its vault is seeded with ${result.cards} sample cards`
-        : "its vault is kept from the last run",
-    (error: unknown) =>
-      `seeding skipped (${error instanceof Error ? error.message : String(error)})`
+  const seeded = yield* Effect.tryPromise({
+    try: () =>
+      seedDevPack(urls.apiOrigin, {
+        pack: "sample",
+        workosUserId: identity.userId,
+      }),
+    catch: errorText,
+  }).pipe(
+    Effect.match({
+      onFailure: (reason) => `seeding skipped (${reason})`,
+      onSuccess: (result) =>
+        result.status === "seeded"
+          ? `its vault is seeded with ${result.cards} sample cards`
+          : "its vault is kept from the last run",
+    })
   );
   // Compile the reads the app makes first, so the first page load is quick.
-  await call("GET", "/v1/cards?limit=30").catch(() => undefined);
+  yield* Effect.promise(() =>
+    call("GET", "/v1/cards?limit=30").catch(() => undefined)
+  );
   return {
     account: { email: identity.email, password: identity.password },
     notes: [
       `Sign in as ${identity.email} / ${identity.password} (WorkOS emulator); ${seeded}.`,
     ],
-  };
-};
+  } satisfies Pick<StackState, "account" | "notes">;
+});

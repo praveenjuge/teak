@@ -1,7 +1,6 @@
-import { describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { describe, expect, layer, test } from "@teak/effect-test";
+import { Effect, FileSystem, Result } from "effect";
+import { ScriptServices } from "../lib/runtime.ts";
 import {
   checkRuntimeVersion,
   isInstallStale,
@@ -24,41 +23,49 @@ describe("checkRuntimeVersion", () => {
 
 describe("pinned versions", () => {
   test("engines.node must pin an exact version", () => {
-    expect(requiredNodeVersion({ node: "22.23.2" }, "bun@1.4.0")).toBe(
-      "22.23.2"
+    expect(requiredNodeVersion({ node: "22.23.2" }, "bun@1.4.0")).toEqual(
+      Result.succeed("22.23.2")
     );
-    expect(() => requiredNodeVersion({}, "bun@1.4.0")).toThrow("engines.node");
-    expect(() => requiredNodeVersion({ node: ">=22" }, "bun@1.4.0")).toThrow(
-      "engines.node"
-    );
+    for (const engines of [{}, { node: ">=22" }]) {
+      const pinned = requiredNodeVersion(engines, "bun@1.4.0");
+      expect(Result.isFailure(pinned) && pinned.failure.message).toContain(
+        "engines.node"
+      );
+    }
   });
 });
 
-describe("isInstallStale", () => {
-  const createProject = (): string => {
-    const root = mkdtempSync(join(tmpdir(), "teak-setup-"));
-    writeFileSync(join(root, "bun.lock"), "lock v1");
+layer(ScriptServices)("isInstallStale", (it) => {
+  const createProject = Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "teak-setup-" });
+    yield* fs.writeFileString(`${root}/bun.lock`, "lock v1");
+    yield* fs.makeDirectory(`${root}/node_modules`);
     return root;
-  };
-
-  test("stale when node_modules was not installed by setup", () => {
-    const root = createProject();
-    mkdirSync(join(root, "node_modules"));
-    expect(isInstallStale(root)).toBe(true);
   });
 
-  test("fresh after setup marks the install of this bun.lock", () => {
-    const root = createProject();
-    mkdirSync(join(root, "node_modules"));
-    markInstallFresh(root);
-    expect(isInstallStale(root)).toBe(false);
-  });
+  it.effect("stale when node_modules was not installed by setup", () =>
+    Effect.gen(function* () {
+      const root = yield* createProject;
+      expect(yield* isInstallStale(root)).toBe(true);
+    })
+  );
 
-  test("stale again once bun.lock changes", () => {
-    const root = createProject();
-    mkdirSync(join(root, "node_modules"));
-    markInstallFresh(root);
-    writeFileSync(join(root, "bun.lock"), "lock v2");
-    expect(isInstallStale(root)).toBe(true);
-  });
+  it.effect("fresh after setup marks the install of this bun.lock", () =>
+    Effect.gen(function* () {
+      const root = yield* createProject;
+      yield* markInstallFresh(root);
+      expect(yield* isInstallStale(root)).toBe(false);
+    })
+  );
+
+  it.effect("stale again once bun.lock changes", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* createProject;
+      yield* markInstallFresh(root);
+      yield* fs.writeFileString(`${root}/bun.lock`, "lock v2");
+      expect(yield* isInstallStale(root)).toBe(true);
+    })
+  );
 });

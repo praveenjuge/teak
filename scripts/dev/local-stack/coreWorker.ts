@@ -1,13 +1,20 @@
-import { type ChildProcess, spawn } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { Data, Effect, FileSystem } from "effect";
+import { Jsonc } from "effect/encoding";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { LOCAL_ADMIN_TOKEN } from "../../lib/local-backend.ts";
 import { runCommand } from "../proc.ts";
 import { coreWorkerOrigin, type StackPorts, stackUrls } from "./config.ts";
+import { StackLog } from "./stackLog.ts";
 
 const ROOT = join(import.meta.dir, "../../..");
 const WORKER_DIR = join(ROOT, "apps/core-worker");
 const STATE_ROOT = join(ROOT, ".agents/.state/core-worker");
+
+/** A step of starting the Core Worker failed; the stack log has its output. */
+export class CoreWorkerStartFailed extends Data.TaggedError(
+  "CoreWorkerStartFailed"
+)<{ readonly message: string; readonly cause?: unknown }> {}
 
 /**
  * This checkout's own Wrangler dev registry, which `wrangler dev` sessions
@@ -29,8 +36,8 @@ export const E2E_FILES_SIGNING_SECRET =
  * dev Vectorize index) use the developer's own `wrangler login`.
  */
 export const localWranglerEnv = (
-  env: NodeJS.ProcessEnv
-): NodeJS.ProcessEnv => ({
+  env: Record<string, string | undefined>
+): Record<string, string | undefined> => ({
   ...env,
   CLOUDFLARE_API_TOKEN: "",
   WRANGLER_REGISTRY_PATH: WRANGLER_REGISTRY,
@@ -46,7 +53,7 @@ interface DeployedContainer {
   name: string;
 }
 
-interface DeployedWorker {
+export interface DeployedWorker {
   compatibility_date: string;
   compatibility_flags: string[];
   containers: DeployedContainer[];
@@ -67,10 +74,21 @@ interface DeployedWorker {
   workflows: { binding: string; class_name: string; name: string }[];
 }
 
-const readDeployedWorker = (): DeployedWorker =>
-  Bun.JSONC.parse(
-    readFileSync(join(WORKER_DIR, "wrangler.jsonc"), "utf8")
-  ) as DeployedWorker;
+/** apps/core-worker/wrangler.jsonc, the deployed Worker's config. */
+export const readDeployedWorker = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const text = yield* fs.readFileString(join(WORKER_DIR, "wrangler.jsonc"));
+  const parsed = yield* Effect.fromResult(Jsonc.parse(text));
+  return parsed as DeployedWorker;
+}).pipe(
+  Effect.mapError(
+    (cause) =>
+      new CoreWorkerStartFailed({
+        message: `Couldn't read apps/core-worker/wrangler.jsonc: ${cause.message}`,
+        cause,
+      })
+  )
+);
 
 const localName = (name: string) => name.replace(/^teak-/, "teak-local-");
 
@@ -89,7 +107,6 @@ export interface CoreWorkerOptions {
 export interface BackendOptions {
   appOrigin: string;
   filesBase?: string;
-  signal?: AbortSignal;
   workos: { apiBaseUrl: string; apiKey: string; clientId: string };
 }
 
@@ -102,12 +119,13 @@ export const E2E_CORE_WORKER_OPTIONS: CoreWorkerOptions = {
 export const coreWorkerStateDir = (kind: CoreWorkerOptions["kind"]) =>
   join(STATE_ROOT, kind);
 
+/** The local Core Worker's Wrangler config and its fake AI Worker's. */
 export const coreWorkerConfigs = (
+  deployed: DeployedWorker,
   ports: StackPorts,
   backend: BackendOptions,
   options: CoreWorkerOptions = E2E_CORE_WORKER_OPTIONS
 ) => {
-  const deployed = readDeployedWorker();
   const compatibilityDate = deployed.compatibility_date;
   const urls = stackUrls(ports);
   const worker = {
@@ -255,51 +273,68 @@ export const coreWorkerConfigs = (
 };
 
 export interface RunningCoreWorker {
-  child: ChildProcess;
+  /** The `wrangler dev` process, which the scope stops with its group. */
+  handle: ChildProcessSpawner.ChildProcessHandle;
   origin: string;
 }
 
-export interface CoreWorkerRuntime {
-  runCommand: typeof runCommand;
-  spawn: typeof spawn;
-  stateRoot: string;
-}
-
-const RUNTIME: CoreWorkerRuntime = { runCommand, spawn, stateRoot: STATE_ROOT };
-
-export const startCoreWorker = async (
+/** Builds the MCP card view, migrates local D1, then runs `wrangler dev`. */
+export const startCoreWorker = Effect.fn("startCoreWorker")(function* (
   ports: StackPorts,
-  log: NodeJS.WritableStream,
   options: CoreWorkerOptions,
   backend: BackendOptions,
-  env: NodeJS.ProcessEnv = process.env,
-  runtime: CoreWorkerRuntime = RUNTIME
-): Promise<RunningCoreWorker> => {
-  const stateDir = join(runtime.stateRoot, options.kind);
+  env: Record<string, string | undefined> = process.env,
+  stateRoot: string = STATE_ROOT
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const log = yield* StackLog;
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const stateDir = join(stateRoot, options.kind);
   if (options.kind === "e2e") {
-    rmSync(stateDir, { force: true, recursive: true });
+    yield* fs.remove(stateDir, { force: true, recursive: true });
   }
-  mkdirSync(stateDir, { recursive: true });
-  mkdirSync(WRANGLER_REGISTRY, { recursive: true });
-  const { fakeAi, worker } = coreWorkerConfigs(ports, backend, options);
+  yield* fs.makeDirectory(stateDir, { recursive: true });
+  yield* fs.makeDirectory(WRANGLER_REGISTRY, { recursive: true });
+  const { fakeAi, worker } = coreWorkerConfigs(
+    yield* readDeployedWorker,
+    ports,
+    backend,
+    options
+  );
   const workerConfig = join(stateDir, "wrangler.json");
   const fakeAiConfig = join(stateDir, "fake-ai.wrangler.json");
   const persist = join(stateDir, "state");
-  writeFileSync(workerConfig, `${JSON.stringify(worker, null, 2)}\n`);
-  writeFileSync(fakeAiConfig, `${JSON.stringify(fakeAi, null, 2)}\n`);
+  yield* fs.writeFileString(
+    workerConfig,
+    `${JSON.stringify(worker, null, 2)}\n`
+  );
+  yield* fs.writeFileString(
+    fakeAiConfig,
+    `${JSON.stringify(fakeAi, null, 2)}\n`
+  );
 
-  const built = await runtime.runCommand(["bun", "run", "build:mcp-app"], {
-    cwd: WORKER_DIR,
-    env,
-    timeoutMs: 120_000,
+  const step = Effect.fnUntraced(function* (
+    command: string[],
+    commandEnv: Record<string, string | undefined>,
+    failure: string
+  ) {
+    const result = yield* runCommand(command, {
+      cwd: WORKER_DIR,
+      env: commandEnv,
+      timeoutMs: 120_000,
+    });
+    yield* log.write(result.stdout);
+    yield* log.write(result.stderr);
+    if (result.exitCode !== 0) {
+      return yield* new CoreWorkerStartFailed({ message: failure });
+    }
   });
-  log.write(built.stdout);
-  log.write(built.stderr);
-  if (built.exitCode !== 0) {
-    throw new Error("The MCP card view's build failed; see the stack log");
-  }
-
-  const migrated = await runtime.runCommand(
+  yield* step(
+    ["bun", "run", "build:mcp-app"],
+    env,
+    "The MCP card view's build failed; see the stack log"
+  );
+  yield* step(
     [
       "bunx",
       "wrangler",
@@ -313,53 +348,55 @@ export const startCoreWorker = async (
       "--persist-to",
       persist,
     ],
-    { cwd: WORKER_DIR, env: localWranglerEnv(env), timeoutMs: 120_000 }
+    localWranglerEnv(env),
+    "The local D1 migrations failed; see the stack log"
   );
-  log.write(migrated.stdout);
-  log.write(migrated.stderr);
-  if (migrated.exitCode !== 0) {
-    throw new Error("The local D1 migrations failed; see the stack log");
-  }
-  // The stack stopped while the migrations ran; nothing would stop a Worker
-  // spawned now.
-  if (backend.signal?.aborted) {
-    throw new Error("the stack stopped before the Core Worker started");
-  }
 
-  const child = runtime.spawn(
-    "bunx",
-    [
-      "wrangler",
-      "dev",
-      "--config",
-      workerConfig,
-      "--config",
-      fakeAiConfig,
-      // `--local` turns remote bindings off.
-      ...(options.remote ? [] : ["--local"]),
-      "--ip",
-      "127.0.0.1",
-      "--port",
-      String(ports.coreWorker),
-      "--inspector-port",
-      String(ports.coreWorkerInspector),
-      "--persist-to",
-      persist,
-      "--show-interactive-dev-session=false",
-      // `/__scheduled` runs a Cron Trigger tick on demand (the sweeps).
-      "--test-scheduled",
-    ],
-    {
-      cwd: WORKER_DIR,
-      detached: true,
-      // Its Workers find each other in this checkout's registry, and no
-      // other checkout's Workers do.
-      env: localWranglerEnv(env),
-      stdio: ["ignore", "pipe", "pipe"],
-    }
+  // A stack stopped while the migrations ran interrupts this fiber, so a
+  // Worker is never spawned after it.
+  const handle = yield* spawner.spawn(
+    ChildProcess.make(
+      "bunx",
+      [
+        "wrangler",
+        "dev",
+        "--config",
+        workerConfig,
+        "--config",
+        fakeAiConfig,
+        // `--local` turns remote bindings off.
+        ...(options.remote ? [] : ["--local"]),
+        "--ip",
+        "127.0.0.1",
+        "--port",
+        String(ports.coreWorker),
+        "--inspector-port",
+        String(ports.coreWorkerInspector),
+        "--persist-to",
+        persist,
+        "--show-interactive-dev-session=false",
+        // `/__scheduled` runs a Cron Trigger tick on demand (the sweeps).
+        "--test-scheduled",
+      ],
+      {
+        cwd: WORKER_DIR,
+        detached: true,
+        // Its Workers find each other in this checkout's registry, and no
+        // other checkout's Workers do.
+        env: localWranglerEnv(env),
+        extendEnv: false,
+        // Interrupt the group first, then force-stop whatever remains.
+        killSignal: "SIGINT",
+        forceKillAfter: "15 seconds",
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "pipe",
+      }
+    )
   );
-  for (const stream of [child.stdout, child.stderr]) {
-    stream?.pipe(log, { end: false });
-  }
-  return { child, origin: coreWorkerOrigin(ports) };
-};
+  yield* log.follow(handle.all);
+  return {
+    handle,
+    origin: coreWorkerOrigin(ports),
+  } satisfies RunningCoreWorker;
+});

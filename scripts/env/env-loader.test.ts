@@ -1,7 +1,6 @@
-import { describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { describe, expect, layer, test } from "@teak/effect-test";
+import { Effect, FileSystem } from "effect";
+import { ScriptServices } from "../lib/runtime.ts";
 import {
   loadTargetEnv,
   parseDotenvContent,
@@ -34,22 +33,50 @@ describe("env-loader", () => {
     expect(parseDotenvValue("  B =x\n", "B")).toBe("x");
     expect(parseDotenvValue("A=1\n", "MISSING")).toBeUndefined();
   });
+});
 
-  test("loadTargetEnv reads only declared files", () => {
-    const root = mkdtempSync(join(tmpdir(), "teak-loader-"));
-    mkdirSync(join(root, "apps/web"), { recursive: true });
-    writeFileSync(
-      join(root, "apps/web/.env.local"),
-      "VITE_PUBLIC_API_URL=http://127.0.0.1:3210\n"
-    );
-    writeFileSync(join(root, ".env.local"), "POISON=should-not-load\n");
-    const loaded = loadTargetEnv("web", root);
-    expect(loaded.values.get("VITE_PUBLIC_API_URL")).toBe(
-      "http://127.0.0.1:3210"
-    );
-    expect(loaded.values.has("POISON")).toBe(false);
-    expect(loaded.files.map((file) => file.path)).toEqual([
-      "apps/web/.env.local",
-    ]);
-  });
+layer(ScriptServices)("loadTargetEnv", (it) => {
+  it.effect("reads only declared files", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* fs.makeTempDirectoryScoped({
+        prefix: "teak-loader-",
+      });
+      yield* fs.makeDirectory(`${root}/apps/web`, { recursive: true });
+      yield* fs.writeFileString(
+        `${root}/apps/web/.env.local`,
+        "VITE_PUBLIC_API_URL=http://127.0.0.1:3210\n"
+      );
+      yield* fs.writeFileString(
+        `${root}/.env.local`,
+        "POISON=should-not-load\n"
+      );
+      const loaded = yield* loadTargetEnv("web", root);
+      expect(loaded.values.get("VITE_PUBLIC_API_URL")).toBe(
+        "http://127.0.0.1:3210"
+      );
+      expect(loaded.values.has("POISON")).toBe(false);
+      expect(loaded.files).toEqual([
+        {
+          exists: true,
+          names: ["VITE_PUBLIC_API_URL"],
+          path: "apps/web/.env.local",
+        },
+      ]);
+    })
+  );
+
+  it.effect("a missing file loads nothing", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* fs.makeTempDirectoryScoped({
+        prefix: "teak-loader-",
+      });
+      const loaded = yield* loadTargetEnv("extension", root);
+      expect(loaded.files).toEqual([
+        { exists: false, names: [], path: "apps/extension/.env.local" },
+      ]);
+      expect(loaded.values.size).toBe(0);
+    })
+  );
 });

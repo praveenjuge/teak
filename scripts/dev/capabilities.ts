@@ -1,85 +1,122 @@
-import { createHash } from "node:crypto";
-import {
-  accessSync,
-  constants,
-  existsSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
 import { connect } from "node:net";
-import { join } from "node:path";
+import {
+  Data,
+  Effect,
+  FileSystem,
+  Option,
+  Path,
+  Result,
+  Schema,
+  SemVer,
+} from "effect";
+import { Digest } from "effect/crypto";
 import { loadTargetEnv } from "../env/env-loader.ts";
 import type { SupportedTarget } from "../env/env-targets.ts";
 import { runCommand } from "./proc.ts";
 import { isPortInUse, type WorktreePorts } from "./worktree-env.ts";
 
+const ROOT = new URL("../..", import.meta.url).pathname.replace(/\/$/, "");
+
+/** package.json doesn't pin the runtimes the way setup needs. */
+export class PinnedVersionsInvalid extends Data.TaggedError(
+  "PinnedVersionsInvalid"
+)<{ readonly message: string }> {}
+
 export type VersionStatus = "ok" | "warn" | "mismatch";
 
+/** Same version: ok; same major.minor: warn (patch drift); else mismatch. */
 export const checkRuntimeVersion = (
   actual: string,
   required: string
 ): VersionStatus => {
-  const clean = actual.replace(/^v/, "");
-  if (clean === required) {
+  const have = SemVer.parse(actual.replace(/^v/, ""));
+  const want = SemVer.parse(required);
+  if (Result.isFailure(have) || Result.isFailure(want)) {
+    return "mismatch";
+  }
+  if (SemVer.equals(have.success, want.success)) {
     return "ok";
   }
-  const [actualMajor, actualMinor] = clean.split(".");
-  const [requiredMajor, requiredMinor] = required.split(".");
-  return actualMajor === requiredMajor && actualMinor === requiredMinor
+  return have.success.major === want.success.major &&
+    have.success.minor === want.success.minor
     ? "warn"
     : "mismatch";
 };
 
+const EXACT_VERSION = /^\d+\.\d+\.\d+$/;
+
 export const requiredNodeVersion = (
   engines: unknown,
   packageManager: string
-): string => {
+): Result.Result<string, PinnedVersionsInvalid> => {
   const node = (engines as { node?: unknown } | undefined)?.node;
-  if (typeof node !== "string" || !/^\d+\.\d+\.\d+$/.test(node.trim())) {
-    throw new Error(
-      `package.json engines.node must pin an exact version (found ${JSON.stringify(node)} alongside ${packageManager})`
+  if (typeof node !== "string" || !EXACT_VERSION.test(node.trim())) {
+    return Result.fail(
+      new PinnedVersionsInvalid({
+        message: `package.json engines.node must pin an exact version (found ${JSON.stringify(node)} alongside ${packageManager})`,
+      })
     );
   }
-  return node.trim();
+  return Result.succeed(node.trim());
 };
 
 /**
  * System Node version. Bun's process.version reports Bun's Node
  * compatibility instead, so the real toolchain needs a subprocess.
  */
-export const readNodeVersion = async (): Promise<string | null> => {
-  try {
-    const result = await runCommand(["node", "--version"], {
-      cwd: join(import.meta.dir, "../.."),
-      timeoutMs: 10_000,
-    });
+export const readNodeVersion = runCommand(["node", "--version"], {
+  cwd: ROOT,
+  timeoutMs: 10_000,
+}).pipe(
+  Effect.map((result) => {
     const match = /^v(\d+\.\d+\.\d+)/.exec(result.stdout.trim());
-    return result.exitCode === 0 && match ? match[1] : null;
-  } catch {
-    return null;
-  }
-};
+    return result.exitCode === 0 && match?.[1]
+      ? Option.some(match[1])
+      : Option.none<string>();
+  }),
+  Effect.orElseSucceed(() => Option.none<string>())
+);
 
-export const readPinnedVersions = (
+const PackageJson = Schema.fromJsonString(
+  Schema.Struct({
+    engines: Schema.optional(Schema.Unknown),
+    packageManager: Schema.optional(Schema.String),
+  })
+);
+
+/** The Bun and Node versions package.json pins. */
+export const readPinnedVersions = Effect.fn("readPinnedVersions")(function* (
   root: string
-): { bun: string; node: string } => {
-  const packageJson = JSON.parse(
-    readFileSync(join(root, "package.json"), "utf-8")
-  ) as { engines?: unknown; packageManager?: string };
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const packageJson = yield* fs
+    .readFileString(path.join(root, "package.json"))
+    .pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(PackageJson)),
+      Effect.mapError(
+        (cause) =>
+          new PinnedVersionsInvalid({
+            message: `Couldn't read package.json: ${cause.message}`,
+          })
+      )
+    );
   if (!packageJson.packageManager) {
-    throw new Error("packageManager is not pinned in package.json");
+    return yield* new PinnedVersionsInvalid({
+      message: "packageManager is not pinned in package.json",
+    });
   }
   const bun = packageJson.packageManager.replace(/^bun@/, "");
-  if (!/^\d+\.\d+\.\d+$/.test(bun)) {
-    throw new Error(
-      `Unsupported packageManager "${packageJson.packageManager}" (expected bun@x.y.z)`
-    );
+  if (!EXACT_VERSION.test(bun)) {
+    return yield* new PinnedVersionsInvalid({
+      message: `Unsupported packageManager "${packageJson.packageManager}" (expected bun@x.y.z)`,
+    });
   }
-  return {
-    bun,
-    node: requiredNodeVersion(packageJson.engines, packageJson.packageManager),
-  };
-};
+  const node = yield* Effect.fromResult(
+    requiredNodeVersion(packageJson.engines, packageJson.packageManager)
+  );
+  return { bun, node };
+});
 
 export interface RuntimeVersionCheck {
   detail?: string;
@@ -121,97 +158,117 @@ const versionCheck = (
   };
 };
 
-export const checkBunVersion = (
-  root: string = join(import.meta.dir, "../..")
-): RuntimeVersionCheck => {
-  let pinned: string;
-  try {
-    pinned = readPinnedVersions(root).bun;
-  } catch {
-    return {
-      id: "bun-version",
-      ok: false,
-      severity: "error",
-      detail: "packageManager is not pinned in package.json",
-      remediation: ["Pin packageManager to bun@x.y.z"],
-    };
-  }
-  return versionCheck("bun-version", "Bun", Bun.version, pinned);
-};
+export const checkBunVersion = (root: string = ROOT) =>
+  readPinnedVersions(root).pipe(
+    Effect.map(
+      (pinned): RuntimeVersionCheck =>
+        versionCheck("bun-version", "Bun", Bun.version, pinned.bun)
+    ),
+    Effect.catchTag("PinnedVersionsInvalid", () =>
+      Effect.succeed<RuntimeVersionCheck>({
+        id: "bun-version",
+        ok: false,
+        severity: "error",
+        detail: "packageManager is not pinned in package.json",
+        remediation: ["Pin packageManager to bun@x.y.z"],
+      })
+    )
+  );
 
-export const checkNodeVersion = async (
-  root: string = join(import.meta.dir, "../..")
-): Promise<RuntimeVersionCheck> => {
-  let pinned: string;
-  try {
-    pinned = readPinnedVersions(root).node;
-  } catch {
+export const checkNodeVersion = Effect.fn("checkNodeVersion")(function* (
+  root: string = ROOT
+) {
+  const pinned = yield* readPinnedVersions(root).pipe(
+    Effect.map((versions) => Option.some(versions.node)),
+    Effect.catchTag("PinnedVersionsInvalid", () => Effect.succeedNone)
+  );
+  if (Option.isNone(pinned)) {
     return {
       id: "node-version",
       ok: false,
       severity: "error",
       detail: "engines.node is not pinned in package.json",
       remediation: ["Pin engines.node to an exact version in package.json"],
-    };
+    } satisfies RuntimeVersionCheck;
   }
-  const actual = await readNodeVersion();
-  if (!actual) {
+  const actual = yield* readNodeVersion;
+  if (Option.isNone(actual)) {
     return {
       id: "node-version",
       ok: false,
       severity: "error",
       detail: "Node.js is not installed",
-      remediation: [`Install Node ${pinned} and re-run`],
-    };
+      remediation: [`Install Node ${pinned.value} and re-run`],
+    } satisfies RuntimeVersionCheck;
   }
-  return versionCheck("node-version", "Node", `v${actual}`, pinned);
-};
+  return versionCheck("node-version", "Node", `v${actual.value}`, pinned.value);
+});
 
-const installStampPath = (root: string) =>
-  join(root, "node_modules", ".teak-install");
+const installStampPath = (path: Path.Path, root: string) =>
+  path.join(root, "node_modules", ".teak-install");
 
-const lockHash = (root: string) =>
-  createHash("sha256")
-    .update(readFileSync(join(root, "bun.lock")))
-    .digest("hex");
+/** The sha256 of bun.lock, hex; None without one. */
+const lockHash = Effect.fnUntraced(function* (root: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const digest = yield* Digest.Digest;
+  const lock = yield* fs
+    .readFile(path.join(root, "bun.lock"))
+    .pipe(Effect.option);
+  return Option.isNone(lock)
+    ? Option.none<string>()
+    : Option.some(yield* digest.digestHex(Digest.sha256, lock.value));
+});
 
-export const isInstallStale = (root: string): boolean => {
-  const stamp = installStampPath(root);
-  if (!(existsSync(stamp) && existsSync(join(root, "bun.lock")))) {
-    return true;
+/** Whether node_modules was installed by setup for this exact bun.lock. */
+export const isInstallStale = Effect.fn("isInstallStale")(function* (
+  root: string
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const stamp = yield* fs
+    .readFileString(installStampPath(path, root))
+    .pipe(Effect.option);
+  const hash = yield* lockHash(root);
+  return (
+    Option.isNone(stamp) || Option.isNone(hash) || stamp.value !== hash.value
+  );
+});
+
+/** Records that node_modules matches this bun.lock. */
+export const markInstallFresh = Effect.fn("markInstallFresh")(function* (
+  root: string
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const hash = yield* lockHash(root);
+  if (Option.isSome(hash)) {
+    yield* fs.writeFileString(installStampPath(path, root), hash.value);
   }
-  return readFileSync(stamp, "utf-8") !== lockHash(root);
-};
+});
 
-export const markInstallFresh = (root: string): void => {
-  writeFileSync(installStampPath(root), lockHash(root));
-};
-
-export const checkTcp = (
-  host: string,
-  port: number,
-  timeoutMs = 2000
-): Promise<boolean> =>
-  new Promise((resolve) => {
+export const checkTcp = (host: string, port: number, timeoutMs = 2000) =>
+  Effect.callback<boolean>((resume) => {
     const socket = connect({ host, port });
     const done = (reachable: boolean): void => {
       socket.destroy();
-      resolve(reachable);
+      resume(Effect.succeed(reachable));
     };
     socket.once("connect", () => done(true));
     socket.once("timeout", () => done(false));
     socket.once("error", () => done(false));
     socket.setTimeout(timeoutMs);
+    return Effect.sync(() => socket.destroy());
   });
 
-const isWritable = (path: string): boolean => {
-  try {
-    accessSync(path, constants.W_OK);
-    return true;
-  } catch {
-    return false;
-  }
-};
+const isWritable = (path: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    return yield* fs.access(path, { writable: true }).pipe(
+      Effect.as(true),
+      Effect.orElseSucceed(() => false)
+    );
+  });
 
 export interface FilesystemCapability {
   path: string;
@@ -247,88 +304,97 @@ export interface Capabilities {
   tooling: ToolingCapability[];
 }
 
-export const plannedWritesFor = (
+export const plannedWritesFor = Effect.fnUntraced(function* (
   target: SupportedTarget,
   root: string
-): string[] => {
+) {
   const writes: string[] = [];
-  if (isInstallStale(root)) {
+  if (yield* isInstallStale(root)) {
     writes.push("node_modules/ (bun ci)");
   }
-  const loaded = loadTargetEnv(target, root);
+  const loaded = yield* loadTargetEnv(target, root);
   for (const file of loaded.files) {
     if (!file.exists) {
       writes.push(`${file.path} (generate)`);
     }
   }
   return writes;
-};
+});
 
-export const planCapabilities = async (options: {
-  checkNetwork: boolean;
-  root: string;
-  target: SupportedTarget;
-  worktree: WorktreePorts;
-}): Promise<Capabilities> => {
-  const { root, target, worktree } = options;
-  const pinned = readPinnedVersions(root);
-  const bunStatus = checkRuntimeVersion(Bun.version, pinned.bun);
-  const nodeActual = await readNodeVersion();
-  const nodeStatus: VersionStatus | "missing" = nodeActual
-    ? checkRuntimeVersion(nodeActual, pinned.node)
-    : "missing";
-  const stale = isInstallStale(root);
+export const planCapabilities = Effect.fn("planCapabilities")(
+  function* (options: {
+    checkNetwork: boolean;
+    root: string;
+    target: SupportedTarget;
+    worktree: WorktreePorts;
+  }) {
+    const { root, target, worktree } = options;
+    const path = yield* Path.Path;
+    const pinned = yield* readPinnedVersions(root);
+    const bunStatus = checkRuntimeVersion(Bun.version, pinned.bun);
+    const nodeActual = Option.getOrUndefined(yield* readNodeVersion);
+    const nodeStatus: VersionStatus | "missing" = nodeActual
+      ? checkRuntimeVersion(nodeActual, pinned.node)
+      : "missing";
+    const stale = yield* isInstallStale(root);
 
-  const network: NetworkCapability[] = [
-    {
-      host: "registry.npmjs.org",
-      port: 443,
-      purpose: "bun ci (only when node_modules is stale)",
-      required: stale,
-      reachable: null,
-    },
-  ];
-  if (options.checkNetwork) {
-    for (const entry of network) {
-      entry.reachable = entry.required
-        ? await checkTcp(entry.host, entry.port)
-        : null;
+    const network: NetworkCapability[] = [
+      {
+        host: "registry.npmjs.org",
+        port: 443,
+        purpose: "bun ci (only when node_modules is stale)",
+        required: stale,
+        reachable: null,
+      },
+    ];
+    if (options.checkNetwork) {
+      for (const entry of network) {
+        entry.reachable = entry.required
+          ? yield* checkTcp(entry.host, entry.port)
+          : null;
+      }
     }
-  }
 
-  const ports: PortCapability[] = [
-    { port: worktree.web, purpose: "web app", free: null },
-    { port: worktree.docs, purpose: "docs site", free: null },
-    { port: worktree.extension, purpose: "extension dev server", free: null },
-  ];
-  for (const entry of ports) {
-    entry.free = !(await isPortInUse(entry.port));
-  }
+    const ports: PortCapability[] = [
+      { port: worktree.web, purpose: "web app", free: null },
+      { port: worktree.docs, purpose: "docs site", free: null },
+      { port: worktree.extension, purpose: "extension dev server", free: null },
+    ];
+    for (const entry of ports) {
+      entry.free = !(yield* isPortInUse(entry.port));
+    }
 
-  return {
-    filesystem: [
-      {
-        path: "node_modules/",
-        writable: isWritable(join(root, "node_modules")) || isWritable(root),
-      },
-      { path: "apps/*/.env.local", writable: isWritable(join(root, "apps")) },
-    ],
-    network,
-    tooling: [
-      {
-        name: "bun",
-        required: pinned.bun,
-        actual: Bun.version,
-        status: bunStatus,
-      },
-      {
-        name: "node",
-        required: pinned.node,
-        actual: nodeActual ? `v${nodeActual}` : "missing",
-        status: nodeStatus,
-      },
-    ],
-    ports,
-    plannedWrites: plannedWritesFor(target, root),
-  };
-};
+    const capabilities: Capabilities = {
+      filesystem: [
+        {
+          path: "node_modules/",
+          writable:
+            (yield* isWritable(path.join(root, "node_modules"))) ||
+            (yield* isWritable(root)),
+        },
+        {
+          path: "apps/*/.env.local",
+          writable: yield* isWritable(path.join(root, "apps")),
+        },
+      ],
+      network,
+      tooling: [
+        {
+          name: "bun",
+          required: pinned.bun,
+          actual: Bun.version,
+          status: bunStatus,
+        },
+        {
+          name: "node",
+          required: pinned.node,
+          actual: nodeActual ? `v${nodeActual}` : "missing",
+          status: nodeStatus,
+        },
+      ],
+      ports,
+      plannedWrites: yield* plannedWritesFor(target, root),
+    };
+    return capabilities;
+  }
+);

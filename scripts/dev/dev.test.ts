@@ -85,7 +85,7 @@ describe("dev target filters", () => {
   });
 });
 
-describe("dev.ts before install", () => {
+describe("launch.ts before install", () => {
   const packageImports = (entry: string): string[] => {
     const transpiler = new Bun.Transpiler({ loader: "ts" });
     const seen = new Set<string>();
@@ -114,7 +114,7 @@ describe("dev.ts before install", () => {
   };
 
   test("imports no installed package, so it can install them first", () => {
-    expect(packageImports(join(ROOT, "scripts/dev/dev.ts"))).toEqual([]);
+    expect(packageImports(join(ROOT, "scripts/lib/launch.ts"))).toEqual([]);
   });
 
   test("--help works on its own", () => {
@@ -122,7 +122,9 @@ describe("dev.ts before install", () => {
       [
         process.execPath,
         "--no-env-file",
-        join(ROOT, "scripts/dev/dev.ts"),
+        join(ROOT, "scripts/lib/launch.ts"),
+        "--no-install",
+        "dev/dev.ts",
         "--help",
       ],
       { cwd: ROOT }

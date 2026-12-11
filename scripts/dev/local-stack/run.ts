@@ -4,6 +4,13 @@
 // runs it with `--dev` (kept between runs, with a seeded dev account);
 // packages/tests runs the E2E suite against a fresh one.
 import { join } from "node:path";
+import { Cause, Console, Effect, Exit, Fiber } from "effect";
+import {
+  runScript,
+  ScriptFailure,
+  ScriptServices,
+  type ScriptServices as Services,
+} from "../../lib/runtime.ts";
 import { currentStack } from "../../lib/stack-state.ts";
 import { prepareCheckout } from "../../setup/setup.ts";
 import { resolveWorktree } from "../worktree-env.ts";
@@ -16,71 +23,129 @@ import { STACK_LOG_PATH, startStack } from "./stack.ts";
 
 const ROOT = join(import.meta.dir, "../../..");
 
-export interface LocalStackOptions {
+type Env = Record<string, string | undefined>;
+
+export interface LocalStackOptions<E = never, R = never> {
   /** Keep state, use real services where it can, and seed the dev account. */
   dev?: boolean;
   /**
    * Runs once the stack is up, with the environment it runs under; the stack
-   * stops when it settles and its result is the exit code. Without it, the
+   * stops when it ends and its result is the exit code. Without it, the
    * stack runs until it exits.
    */
-  whileUp?: (env: NodeJS.ProcessEnv) => Promise<number>;
+  whileUp?: (env: Env) => Effect.Effect<number, E, R>;
 }
 
+const errorMessage = (cause: Cause.Cause<unknown>) => {
+  const error = Cause.squash(cause);
+  return error instanceof Error ? error.message : String(error);
+};
+
 /** Starts the stack, runs `whileUp` or waits for it to exit, and stops it. */
-export const runLocalStack = async ({
+export const localStack = <E = never, R = never>({
   dev = false,
   whileUp,
-}: LocalStackOptions = {}): Promise<number> => {
-  const env = process.env;
-  const { phase } = currentStack(ROOT);
-  if (phase === "ready" || phase === "starting") {
-    throw new Error(
-      "This checkout's stack is running. Stop it with `bun run dev --stop`, then re-run."
+}: LocalStackOptions<E, R> = {}) =>
+  Effect.gen(function* () {
+    const env: Env = process.env;
+    const { phase } = currentStack(ROOT);
+    if (phase === "ready" || phase === "starting") {
+      return yield* new ScriptFailure({
+        message:
+          "This checkout's stack is running. Stop it with `bun run dev --stop`, then re-run.",
+      });
+    }
+
+    const prepared = yield* prepareCheckout(ROOT, false);
+    for (const check of prepared.checks) {
+      yield* Console.log(
+        `${check.ok ? "✓" : "✗"} ${check.id}: ${check.detail ?? ""}`
+      );
+    }
+    if (!prepared.ok) {
+      return yield* new ScriptFailure({
+        message: "The pinned runtimes or packages aren't ready; see above",
+      });
+    }
+    const ports = yield* resolveWorktree(ROOT);
+    const identity = dev ? yield* localDevIdentity(ports.namespace) : null;
+
+    const run = Effect.gen(function* () {
+      const stack = yield* startStack({
+        echo: false,
+        env,
+        kind: dev ? "dev" : "e2e",
+        ports,
+        ...(identity
+          ? {
+              beforeReady: (urls) => seedLocalDevAccount(urls, identity),
+              devIdentity: emulatorDevIdentity(identity),
+            }
+          : {}),
+      });
+      yield* Console.log(
+        `${dev ? "Local dev" : "E2E"} stack is up: web ${stack.urls.appOrigin}, API ${stack.urls.apiOrigin}, WorkOS emulator ${stack.urls.emulatorOrigin}. Logs: ${STACK_LOG_PATH}`
+      );
+      if (whileUp) {
+        return yield* whileUp(env);
+      }
+      yield* stack.exited;
+      return 1;
+    });
+    // Closing the scope stops every member and removes the stack's record.
+    return yield* run.pipe(
+      Effect.scoped,
+      Effect.catchCause((cause) =>
+        Cause.hasInterruptsOnly(cause)
+          ? Effect.failCause(cause)
+          : Effect.as(
+              Console.error(
+                `${errorMessage(cause)}\nSee ${STACK_LOG_PATH} for the stack output.`
+              ),
+              1
+            )
+      )
     );
-  }
+  }).pipe(Effect.withSpan("localStack"));
 
-  const prepared = await prepareCheckout(ROOT, false);
-  for (const check of prepared.checks) {
-    console.log(`${check.ok ? "✓" : "✗"} ${check.id}: ${check.detail ?? ""}`);
-  }
-  if (!prepared.ok) {
-    throw new Error("The pinned runtimes or packages aren't ready; see above");
-  }
-  const ports = await resolveWorktree(ROOT);
-  const identity = dev ? localDevIdentity(ports.namespace) : null;
+const SIGNAL_CODES = { SIGINT: 130, SIGTERM: 143 } as const;
 
-  const stack = await startStack({
-    echo: false,
-    env,
-    kind: dev ? "dev" : "e2e",
-    ports,
-    ...(identity
-      ? {
-          beforeReady: (urls) => seedLocalDevAccount(urls, identity),
-          devIdentity: emulatorDevIdentity(identity),
-        }
+/**
+ * `localStack` for Promise callers (packages/tests' e2e runner): resolves
+ * with the exit code. SIGINT or SIGTERM stops the stack first, then resolves
+ * with 130 or 143.
+ */
+export const runLocalStack = async (
+  options: { dev?: boolean; whileUp?: (env: Env) => Promise<number> } = {}
+): Promise<number> => {
+  const { whileUp } = options;
+  const program: Effect.Effect<number, unknown, Services> = localStack({
+    ...(options.dev === undefined ? {} : { dev: options.dev }),
+    ...(whileUp
+      ? { whileUp: (env: Env) => Effect.promise(() => whileUp(env)) }
       : {}),
   });
-  let exitCode = 1;
-  try {
-    console.log(
-      `${dev ? "Local dev" : "E2E"} stack is up: web ${stack.urls.appOrigin}, API ${stack.urls.apiOrigin}, WorkOS emulator ${stack.urls.emulatorOrigin}. Logs: ${STACK_LOG_PATH}`
-    );
-    if (whileUp) {
-      exitCode = await whileUp(env);
-    } else {
-      await stack.exited;
-    }
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    console.error(`See ${STACK_LOG_PATH} for the stack output.`);
-  } finally {
-    await stack.stop();
+  const fiber = Effect.runFork(program.pipe(Effect.provide(ScriptServices)));
+  let signalCode: number | undefined;
+  const onSignal = (signal: keyof typeof SIGNAL_CODES) => {
+    signalCode ??= SIGNAL_CODES[signal];
+    Effect.runFork(Fiber.interrupt(fiber));
+  };
+  process.once("SIGINT", onSignal);
+  process.once("SIGTERM", onSignal);
+  const exit = await Effect.runPromise(Fiber.await(fiber));
+  process.off("SIGINT", onSignal);
+  process.off("SIGTERM", onSignal);
+  if (signalCode !== undefined) {
+    return signalCode;
   }
-  return exitCode;
+  if (Exit.isSuccess(exit)) {
+    return exit.value;
+  }
+  console.error(errorMessage(exit.cause));
+  return 1;
 };
 
 if (import.meta.main) {
-  process.exit(await runLocalStack({ dev: process.argv.includes("--dev") }));
+  runScript(localStack({ dev: process.argv.includes("--dev") }));
 }

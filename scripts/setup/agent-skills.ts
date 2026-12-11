@@ -3,12 +3,12 @@
 // .agents/skills (gitignored). Teak's own skills are committed there beside
 // them. `bun run setup`, .agents/setup and the SessionStart hook run it; it
 // skips the network once the installed set matches the lock.
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { Console, Effect, FileSystem, Option, Path, Schema } from "effect";
+import { Digest } from "effect/crypto";
 import { runCommand } from "../dev/proc.ts";
+import { runScript } from "../lib/runtime.ts";
 
-const ROOT = join(import.meta.dir, "../..");
+const ROOT = new URL("../..", import.meta.url).pathname.replace(/\/$/, "");
 
 export const SKILLS_CLI = "skills@1.10.1";
 const STAMP = ".agents/.state/skills-lock.sha256";
@@ -18,47 +18,69 @@ export interface AgentSkillsResult {
   ok: boolean;
 }
 
-export const lockedSkillNames = (root: string): string[] => {
-  const lock = JSON.parse(
-    readFileSync(join(root, "skills-lock.json"), "utf-8")
-  ) as { skills: Record<string, unknown> };
+const SkillsLock = Schema.fromJsonString(
+  Schema.Struct({ skills: Schema.Record(Schema.String, Schema.Unknown) })
+);
+
+export const lockedSkillNames = Effect.fnUntraced(function* (root: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const lock = yield* fs
+    .readFileString(path.join(root, "skills-lock.json"))
+    .pipe(Effect.flatMap(Schema.decodeUnknownEffect(SkillsLock)));
   return Object.keys(lock.skills).sort();
-};
+});
 
-const lockHash = (root: string): string =>
-  createHash("sha256")
-    .update(readFileSync(join(root, "skills-lock.json")))
-    .digest("hex");
-
-export const agentSkillsAreCurrent = (root: string): boolean => {
-  const stamp = join(root, STAMP);
-  return (
-    existsSync(stamp) &&
-    readFileSync(stamp, "utf-8").trim() === lockHash(root) &&
-    lockedSkillNames(root).every((name) =>
-      existsSync(join(root, ".agents/skills", name, "SKILL.md"))
-    )
+const lockHash = Effect.fnUntraced(function* (root: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const digest = yield* Digest.Digest;
+  return yield* digest.digestHex(
+    Digest.sha256,
+    yield* fs.readFile(path.join(root, "skills-lock.json"))
   );
-};
+});
 
-export const installAgentSkills = async (
+export const agentSkillsAreCurrent = Effect.fnUntraced(function* (
+  root: string
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const stamp = yield* fs
+    .readFileString(path.join(root, STAMP))
+    .pipe(Effect.option);
+  if (Option.isNone(stamp) || stamp.value.trim() !== (yield* lockHash(root))) {
+    return false;
+  }
+  for (const name of yield* lockedSkillNames(root)) {
+    const skill = path.join(root, ".agents/skills", name, "SKILL.md");
+    if (!(yield* fs.exists(skill))) {
+      return false;
+    }
+  }
+  return true;
+});
+
+export const installAgentSkills = Effect.fn("installAgentSkills")(function* (
   root: string = ROOT,
   checkOnly = false
-): Promise<AgentSkillsResult> => {
-  const count = lockedSkillNames(root).length;
-  if (agentSkillsAreCurrent(root)) {
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const count = (yield* lockedSkillNames(root)).length;
+  if (yield* agentSkillsAreCurrent(root)) {
     return {
       ok: true,
       detail: `${count} pinned skills match skills-lock.json`,
-    };
+    } satisfies AgentSkillsResult;
   }
   if (checkOnly) {
     return {
       ok: true,
       detail: `pinned skills are missing or stale (would run npx ${SKILLS_CLI} install)`,
-    };
+    } satisfies AgentSkillsResult;
   }
-  const install = await runCommand(
+  const install = yield* runCommand(
     [
       "npx",
       "-y",
@@ -79,18 +101,29 @@ export const installAgentSkills = async (
     return {
       ok: false,
       detail: `npx ${SKILLS_CLI} install failed: ${output.at(-1) || "unknown error"}`,
-    };
+    } satisfies AgentSkillsResult;
   }
-  mkdirSync(join(root, ".agents/.state"), { recursive: true });
-  writeFileSync(join(root, STAMP), lockHash(root));
-  return { ok: true, detail: `installed ${count} pinned skills` };
-};
+  yield* fs.makeDirectory(path.join(root, ".agents/.state"), {
+    recursive: true,
+  });
+  yield* fs.writeFileString(path.join(root, STAMP), yield* lockHash(root));
+  return {
+    ok: true,
+    detail: `installed ${count} pinned skills`,
+  } satisfies AgentSkillsResult;
+});
 
 if (import.meta.main) {
-  const result = await installAgentSkills(
-    ROOT,
-    process.argv.includes("--check")
+  runScript(
+    Effect.gen(function* () {
+      const result = yield* installAgentSkills(
+        ROOT,
+        process.argv.includes("--check")
+      );
+      yield* Console.log(
+        `${result.ok ? "✓" : "✗"} agent-skills: ${result.detail}`
+      );
+      return result.ok ? 0 : 1;
+    })
   );
-  console.log(`${result.ok ? "✓" : "✗"} agent-skills: ${result.detail}`);
-  process.exitCode = result.ok ? 0 : 1;
 }

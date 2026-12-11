@@ -1,19 +1,23 @@
-import { spawn } from "node:child_process";
+import { join } from "node:path";
 import {
-  createWriteStream,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { dirname, join } from "node:path";
+  Context,
+  Data,
+  Effect,
+  Exit,
+  Fiber,
+  FileSystem,
+  Layer,
+  Option,
+  Schedule,
+  Scope,
+} from "effect";
+import { HttpClient } from "effect/http";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import {
   recordStartingStack,
   type StackState,
   type StackUrls,
   stackStatePath,
-  stopGroup,
-  waitFor,
 } from "../../lib/stack-state.ts";
 import { runCommand } from "../proc.ts";
 import { isPortInUse, type WorktreePorts } from "../worktree-env.ts";
@@ -35,32 +39,43 @@ import {
 } from "./coreWorker.ts";
 import type { emulatorDevIdentity } from "./devAccount.ts";
 import { startEmulator } from "./emulator.ts";
+import { StackLog } from "./stackLog.ts";
 
 const ROOT = join(import.meta.dir, "../../..");
 const WEB_DIR = join(ROOT, "apps/web");
 const STATE_PATH = stackStatePath(ROOT);
-export const STACK_LOG_PATH = join(dirname(STATE_PATH), "stack.log");
+export const STACK_LOG_PATH = join(ROOT, ".agents/.state/stack.log");
 
-export interface StackOptions {
+type Env = Record<string, string | undefined>;
+
+/** Why the stack didn't come up; the stack log has the members' output. */
+export class StackStartFailed extends Data.TaggedError("StackStartFailed")<{
+  readonly message: string;
+}> {}
+
+export interface StackOptions<E = never, R = never> {
+  /** Runs once every member answers, before the stack is marked ready. */
   beforeReady?: (
     urls: StackUrls
-  ) => Promise<Pick<StackState, "account" | "notes">>;
+  ) => Effect.Effect<Pick<StackState, "account" | "notes">, E, R>;
   devIdentity?: ReturnType<typeof emulatorDevIdentity>;
   echo: boolean;
-  env?: NodeJS.ProcessEnv;
+  env?: Env;
   kind: "dev" | "e2e";
   ports: WorktreePorts;
 }
 
 export interface RunningStack {
-  exited: Promise<void>;
-  stop: () => Promise<void>;
+  /** Completes when the web app or the Core Worker exits on its own. */
+  exited: Effect.Effect<void>;
   urls: StackUrls;
 }
 
-const succeeds = async (argv: string[], cwd: string, env: NodeJS.ProcessEnv) =>
-  (await runCommand(argv, { cwd, env, timeoutMs: 60_000 }).catch(() => null))
-    ?.exitCode === 0;
+const succeeds = (argv: string[], cwd: string, env: Env) =>
+  runCommand(argv, { cwd, env, timeoutMs: 60_000 }).pipe(
+    Effect.map((result) => result.exitCode === 0),
+    Effect.orElseSucceed(() => false)
+  );
 
 /**
  * Whether to run the Containers: Docker must run and run their linux/amd64
@@ -69,35 +84,43 @@ const succeeds = async (argv: string[], cwd: string, env: NodeJS.ProcessEnv) =>
  * `TEAK_DEV_CONTAINERS=1` turns them on there; under QEMU alone Bun crashes
  * in their build. `TEAK_DEV_CONTAINERS=0` turns them off anywhere.
  */
-const runsContainers = async (workerDir: string, env: NodeJS.ProcessEnv) => {
+const runsContainers = Effect.fnUntraced(function* (
+  workerDir: string,
+  env: Env
+) {
   if (env.TEAK_DEV_CONTAINERS === "0") {
     return false;
   }
-  const info = await runCommand(
+  const info = yield* runCommand(
     ["docker", "info", "--format", "{{.Architecture}}"],
     { cwd: workerDir, env, timeoutMs: 30_000 }
-  ).catch(() => null);
-  if (info?.exitCode !== 0) {
+  ).pipe(Effect.option);
+  if (Option.isNone(info) || info.value.exitCode !== 0) {
     return false;
   }
-  return env.TEAK_DEV_CONTAINERS === "1" || info.stdout.trim() === "x86_64";
-};
+  return (
+    env.TEAK_DEV_CONTAINERS === "1" || info.value.stdout.trim() === "x86_64"
+  );
+});
 
-export const devCoreWorkerOptions = async (
-  env: NodeJS.ProcessEnv
-): Promise<CoreWorkerOptions> => {
-  const workerDir = join(ROOT, "apps/core-worker");
-  const [containers, remote] = await Promise.all([
-    runsContainers(workerDir, env),
-    // The same login the Core Worker's remote bindings will use.
-    succeeds(
-      ["bunx", "wrangler", "auth", "token"],
-      workerDir,
-      localWranglerEnv(env)
-    ),
-  ]);
-  return { containers, kind: "dev", remote };
-};
+export const devCoreWorkerOptions = Effect.fn("devCoreWorkerOptions")(
+  function* (env: Env) {
+    const workerDir = join(ROOT, "apps/core-worker");
+    const [containers, remote] = yield* Effect.all(
+      [
+        runsContainers(workerDir, env),
+        // The same login the Core Worker's remote bindings will use.
+        succeeds(
+          ["bunx", "wrangler", "auth", "token"],
+          workerDir,
+          localWranglerEnv(env)
+        ),
+      ],
+      { concurrency: "unbounded" }
+    );
+    return { containers, kind: "dev", remote } satisfies CoreWorkerOptions;
+  }
+);
 
 const servicesNote = (
   { containers, remote }: CoreWorkerOptions,
@@ -131,29 +154,28 @@ const E2E_BUILD_STAMP = join(WEB_BUILD_OUTPUT, ".e2e-build.json");
 
 export const isReusableE2eBuild = (
   vars: Record<string, string>,
-  env: NodeJS.ProcessEnv,
+  env: Env,
   stamp: string | null
 ): boolean =>
   env.TEAK_E2E_WEB_PREBUILT === "1" && stamp === JSON.stringify(vars);
 
-const readE2eBuildStamp = (): string | null => {
-  try {
-    return readFileSync(E2E_BUILD_STAMP, "utf8");
-  } catch {
-    return null;
-  }
-};
+const readE2eBuildStamp = FileSystem.FileSystem.pipe(
+  Effect.flatMap((fs) => fs.readFileString(E2E_BUILD_STAMP)),
+  Effect.option,
+  Effect.map(Option.getOrNull)
+);
 
-export const buildWebForE2e = async (
+export const buildWebForE2e = Effect.fn("buildWebForE2e")(function* (
   ports: WorktreePorts,
-  env: NodeJS.ProcessEnv
-) => {
+  env: Env
+) {
+  const fs = yield* FileSystem.FileSystem;
   const buildVars = emulatorWebEnv(ports);
-  if (isReusableE2eBuild(buildVars, env, readE2eBuildStamp())) {
+  if (isReusableE2eBuild(buildVars, env, yield* readE2eBuildStamp)) {
     return;
   }
-  rmSync(E2E_BUILD_STAMP, { force: true });
-  const build = await runCommand(
+  yield* fs.remove(E2E_BUILD_STAMP, { force: true });
+  const build = yield* runCommand(
     ["bunx", "vite", "build", "--mode", "development"],
     {
       cwd: WEB_DIR,
@@ -167,16 +189,99 @@ export const buildWebForE2e = async (
     }
   );
   if (build.exitCode !== 0) {
-    throw new Error(
-      `The web app's build failed:\n${build.stderr || build.stdout}`
-    );
+    return yield* new StackStartFailed({
+      message: `The web app's build failed:\n${build.stderr || build.stdout}`,
+    });
   }
-  writeFileSync(E2E_BUILD_STAMP, JSON.stringify(buildVars));
-};
+  yield* fs.writeFileString(E2E_BUILD_STAMP, JSON.stringify(buildVars));
+});
 
-export const startStack = async (
-  options: StackOptions
-): Promise<RunningStack> => {
+class NotUpYet extends Data.TaggedError("NotUpYet") {}
+
+/**
+ * Polls `url` once a second until it answers 2xx. Fails when `member` exits
+ * first, when it keeps refusing (15 4xx answers in a row), or after
+ * `timeoutMs`. The web app redirects to sign-in, so redirects are followed and
+ * the final page must succeed. Only the stack's own loopback URLs are polled.
+ */
+const waitFor = Effect.fnUntraced(function* (
+  url: string,
+  member: ChildProcessSpawner.ChildProcessHandle,
+  timeoutMs: number
+) {
+  const client = yield* HttpClient.HttpClient;
+  let refusals = 0;
+  const attempt = Effect.gen(function* () {
+    const answer = yield* client.get(url).pipe(
+      Effect.flatMap((response) =>
+        Effect.map(response.text, (body) => ({ body, status: response.status }))
+      ),
+      Effect.option
+    );
+    if (Option.isNone(answer)) {
+      return yield* new NotUpYet();
+    }
+    const { body, status } = answer.value;
+    if (status >= 200 && status < 300) {
+      return;
+    }
+    refusals = status < 500 ? refusals + 1 : 0;
+    if (refusals >= 15) {
+      return yield* new StackStartFailed({
+        message: `${url} keeps answering ${status}: ${body.slice(0, 200).trim()}`,
+      });
+    }
+    return yield* new NotUpYet();
+  });
+  const memberExit = member.exitCode.pipe(
+    Effect.ignore,
+    Effect.andThen(
+      new StackStartFailed({
+        message: `The stack exited before ${url} came up`,
+      })
+    )
+  );
+  yield* attempt.pipe(
+    Effect.retry({
+      schedule: Schedule.spaced("1 second"),
+      while: (error) => error._tag === "NotUpYet",
+    }),
+    Effect.catchTag("NotUpYet", () => Effect.void),
+    Effect.timeoutOrElse({
+      duration: timeoutMs,
+      orElse: () =>
+        Effect.fail(
+          new StackStartFailed({
+            message: `${url} did not come up within ${timeoutMs / 1000}s`,
+          })
+        ),
+    }),
+    Effect.raceFirst(memberExit)
+  );
+});
+
+const busyPorts = (ports: WorktreePorts) =>
+  Effect.filter(
+    [
+      ports.web,
+      ports.emulator,
+      ports.emulatorUpstream,
+      ports.coreWorker,
+      ports.coreWorkerInspector,
+    ],
+    isPortInUse,
+    { concurrency: "unbounded" }
+  );
+
+/**
+ * Starts the stack (the WorkOS emulator, the Core Worker and the web app)
+ * and records it in .agents/.state/stack.json. It runs until the scope closes,
+ * which stops every member and removes the record.
+ */
+export const startStack = Effect.fn("startStack")(function* <E, R>(
+  options: StackOptions<E, R>
+) {
+  const fs = yield* FileSystem.FileSystem;
   const { ports } = options;
   const env = options.env ?? process.env;
   // Only `bun run dev` serves a public origin; E2E stays on localhost.
@@ -185,80 +290,61 @@ export const startStack = async (
       ? devPublicOrigin(env.TEAK_DEV_PUBLIC_URL)
       : undefined;
   const urls = stackUrls(ports, publicOrigin);
-  const busy: number[] = [];
-  for (const port of [
-    ports.web,
-    ports.emulator,
-    ports.emulatorUpstream,
-    ports.coreWorker,
-    ports.coreWorkerInspector,
-  ]) {
-    if (await isPortInUse(port)) {
-      busy.push(port);
-    }
-  }
+  const busy = yield* busyPorts(ports);
   if (busy.length > 0) {
-    throw new Error(
-      `Port ${busy.join(", ")} is in use. If this checkout's stack is already running, stop it with \`bun run dev --stop\`.`
-    );
+    return yield* new StackStartFailed({
+      message: `Port ${busy.join(", ")} is in use. If this checkout's stack is already running, stop it with \`bun run dev --stop\`.`,
+    });
   }
 
-  mkdirSync(dirname(STATE_PATH), { recursive: true });
-  const coreWorkerOptions =
+  yield* fs.makeDirectory(join(ROOT, ".agents/.state"), { recursive: true });
+  // Closed last, so the record outlives every member it names.
+  yield* Effect.addFinalizer(() =>
+    fs.remove(STATE_PATH, { force: true }).pipe(Effect.ignore)
+  );
+  const coreWorkerOptions: CoreWorkerOptions =
     options.kind === "dev"
-      ? await devCoreWorkerOptions(env)
+      ? yield* devCoreWorkerOptions(env)
       : { ...E2E_CORE_WORKER_OPTIONS };
-  const webEnv = {
-    ...env,
-    PORT: String(ports.web),
-    ...emulatorWebEnv(ports, publicOrigin),
-    ...LOCAL_WEB_WORKER_ENV,
-  };
-  const webBuild =
-    options.kind === "e2e" ? buildWebForE2e(ports, env) : Promise.resolve();
-  const emulator = await startEmulator(
-    ports,
-    options.devIdentity,
-    publicOrigin
+  const webBuild = yield* (
+    options.kind === "e2e" ? buildWebForE2e(ports, env) : Effect.void
+  ).pipe(Effect.forkScoped);
+  yield* startEmulator(ports, options.devIdentity, publicOrigin);
+  const logContext = yield* Layer.build(
+    StackLog.layer(STACK_LOG_PATH, { echo: options.echo })
   );
-  const log = createWriteStream(STACK_LOG_PATH);
-  await webBuild.catch(async (error: unknown) => {
-    await emulator.close();
-    throw error;
-  });
-  const web = spawn(
-    "bunx",
-    options.kind === "e2e"
-      ? ["vite", "preview", "--port", String(ports.web), "--strictPort"]
-      : ["vite", "dev"],
-    {
-      cwd: WEB_DIR,
-      detached: true,
-      env: webEnv,
-      stdio: ["ignore", "pipe", "pipe"],
-    }
+  const log = Context.get(logContext, StackLog);
+  yield* Fiber.join(webBuild);
+
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const web = yield* spawner.spawn(
+    ChildProcess.make(
+      "bunx",
+      options.kind === "e2e"
+        ? ["vite", "preview", "--port", String(ports.web), "--strictPort"]
+        : ["vite", "dev"],
+      {
+        cwd: WEB_DIR,
+        detached: true,
+        env: {
+          ...env,
+          PORT: String(ports.web),
+          ...emulatorWebEnv(ports, publicOrigin),
+          ...LOCAL_WEB_WORKER_ENV,
+        },
+        extendEnv: false,
+        killSignal: "SIGINT",
+        forceKillAfter: "15 seconds",
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "pipe",
+      }
+    )
   );
-  const startAbort = new AbortController();
-  const backend: BackendOptions = {
-    appOrigin: urls.appOrigin,
-    ...(publicOrigin ? { filesBase: publicOrigin } : {}),
-    signal: startAbort.signal,
-    workos: {
-      apiBaseUrl: urls.emulatorOrigin,
-      apiKey: EMULATOR_API_KEY,
-      clientId: EMULATOR_CLIENT_ID,
-    },
-  };
-  let coreWorker: RunningCoreWorker | null = null;
-  for (const stream of [web.stdout, web.stderr]) {
-    stream?.pipe(log, { end: false });
-    if (options.echo) {
-      stream?.pipe(process.stdout);
-    }
-  }
+  yield* log.follow(web.all);
 
   const { save: saveState, state } = recordStartingStack(ROOT, {
-    groups: [web.pid].filter((pid): pid is number => pid !== undefined),
+    groups: [web.pid],
     pid: process.pid,
     mode: options.kind,
     ports,
@@ -266,97 +352,76 @@ export const startStack = async (
     logPath: STACK_LOG_PATH,
   });
 
-  let stopping = false;
-  let containersFailed = false;
-  let stopped: Promise<void> | null = null;
-  // Once only: a signal and a failed start can both ask. A Core Worker start
-  // still migrating ends without spawning it.
-  const stop = () => {
-    stopped ??= (async () => {
-      stopping = true;
-      startAbort.abort();
-      await Promise.all([
-        stopGroup(web),
-        ...(coreWorker ? [stopGroup(coreWorker.child)] : []),
-      ]);
-      await emulator.close();
-      rmSync(STATE_PATH, { force: true });
-    })();
-    return stopped;
+  const backend: BackendOptions = {
+    appOrigin: urls.appOrigin,
+    ...(publicOrigin ? { filesBase: publicOrigin } : {}),
+    workos: {
+      apiBaseUrl: urls.emulatorOrigin,
+      apiKey: EMULATOR_API_KEY,
+      clientId: EMULATOR_CLIENT_ID,
+    },
   };
-  const onSignal = (signal: NodeJS.Signals) => {
-    stop().finally(() => process.exit(signal === "SIGINT" ? 130 : 143));
-  };
-  process.once("SIGINT", onSignal);
-  process.once("SIGTERM", onSignal);
-  // The stack ends when the web app or the Core Worker exits.
-  let finish: () => void = () => undefined;
-  const exited = new Promise<void>((resolve) => {
-    finish = resolve;
-  });
-  const memberExited = () => {
-    if (!stopping) {
-      finish();
-    }
-  };
-  web.once("exit", memberExited);
-
-  const startWorker = async () => {
-    const started = await startCoreWorker(
+  const scope = yield* Effect.scope;
+  // Each Core Worker runs in its own scope, so a failed start can stop it
+  // and run another.
+  const startWorker = Effect.fnUntraced(function* () {
+    const workerScope = yield* Scope.fork(scope, "sequential");
+    const started = yield* startCoreWorker(
       ports,
-      log,
       coreWorkerOptions,
       backend,
       env
-    );
-    state.groups.push(...(started.child.pid ? [started.child.pid] : []));
+    ).pipe(Scope.provide(workerScope), Effect.provideContext(logContext));
+    state.groups.push(started.handle.pid);
     saveState();
-    return started;
-  };
+    return { ...started, scope: workerScope };
+  });
 
-  try {
-    coreWorker = await startWorker();
-    // A first dev run with Docker builds both Container images first. Where
-    // they don't build in time (a Docker that can't run linux/amd64 images,
-    // say), the Core Worker runs again without them.
-    try {
-      await waitFor(
-        `${coreWorker.origin}/__health`,
-        coreWorker.child,
-        coreWorkerOptions.containers ? 600_000 : 180_000
-      );
-    } catch (error) {
-      if (!coreWorkerOptions.containers) {
-        throw error;
-      }
-      // A build that crashed can leave Docker waiting; stop it either way.
-      await stopGroup(coreWorker.child);
-      log.write(
-        "\nThe Containers didn't build; starting the Core Worker without them.\n"
-      );
-      coreWorkerOptions.containers = false;
-      containersFailed = true;
-      coreWorker = await startWorker();
-      await waitFor(`${coreWorker.origin}/__health`, coreWorker.child, 180_000);
+  let containersFailed = false;
+  let coreWorker: RunningCoreWorker & { scope: Scope.Closeable } =
+    yield* startWorker();
+  // A first dev run with Docker builds both Container images first. Where
+  // they don't build in time (a Docker that can't run linux/amd64 images,
+  // say), the Core Worker runs again without them.
+  const firstHealth = yield* waitFor(
+    `${coreWorker.origin}/__health`,
+    coreWorker.handle,
+    coreWorkerOptions.containers ? 600_000 : 180_000
+  ).pipe(Effect.exit);
+  if (Exit.isFailure(firstHealth)) {
+    if (!coreWorkerOptions.containers) {
+      return yield* Effect.failCause(firstHealth.cause);
     }
-    coreWorker.child.once("exit", memberExited);
-    await waitFor(`${urls.apiOrigin}/v1/healthz`, coreWorker.child, 180_000);
-    await waitFor(urls.appOrigin, web, 180_000);
-    const ready = await options.beforeReady?.(urls);
-    Object.assign(state, ready, {
-      notes: [
-        ...(ready?.notes ?? []),
-        ...(options.kind === "dev"
-          ? [servicesNote(coreWorkerOptions, containersFailed)]
-          : []),
-      ],
-    });
-  } catch (error) {
-    await stop();
-    throw error;
+    // A build that crashed can leave Docker waiting; stop it either way.
+    yield* Scope.close(coreWorker.scope, Exit.void);
+    yield* log.write(
+      "\nThe Containers didn't build; starting the Core Worker without them.\n"
+    );
+    coreWorkerOptions.containers = false;
+    containersFailed = true;
+    coreWorker = yield* startWorker();
+    yield* waitFor(`${coreWorker.origin}/__health`, coreWorker.handle, 180_000);
   }
-
+  yield* waitFor(`${urls.apiOrigin}/v1/healthz`, coreWorker.handle, 180_000);
+  yield* waitFor(urls.appOrigin, web, 180_000);
+  const ready = options.beforeReady
+    ? yield* options.beforeReady(urls)
+    : undefined;
+  Object.assign(state, ready, {
+    notes: [
+      ...(ready?.notes ?? []),
+      ...(options.kind === "dev"
+        ? [servicesNote(coreWorkerOptions, containersFailed)]
+        : []),
+    ],
+  });
   state.ready = true;
   saveState();
-  return { exited, stop, urls: state.urls };
-};
+  return {
+    exited: Effect.raceFirst(
+      Effect.ignore(web.exitCode),
+      Effect.ignore(coreWorker.handle.exitCode)
+    ),
+    urls: state.urls,
+  } satisfies RunningStack;
+});
