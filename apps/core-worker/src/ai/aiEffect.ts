@@ -1,0 +1,59 @@
+import { Data, Effect } from "effect";
+import { OpFailure } from "../opFailure";
+import { currentAiUsageContext } from "./aiUsage";
+import {
+  WorkersAi,
+  type WorkersAiCall,
+  type WorkersAiEnv,
+  workersAiThrown,
+} from "./workersAi";
+
+/**
+ * Workers AI failed a call for a reason that isn't the op's (not configured,
+ * bad input, a malformed answer). The op answers INTERNAL and reports
+ * `cause`, the error as Workers AI or the parser threw it.
+ */
+export class AiCallFailed extends Data.TaggedError("AiCallFailed")<{
+  readonly cause: unknown;
+}> {}
+
+/**
+ * One Workers AI call through the `WorkersAi` service, failing the way ops
+ * answer: busy or broken is the `ai_capacity` OpFailure (with `aiFacts`),
+ * anything else `AiCallFailed`.
+ */
+export const aiCall = (
+  call: WorkersAiCall
+): Effect.Effect<unknown, OpFailure | AiCallFailed, WorkersAi> =>
+  WorkersAi.use((ai) => ai.run(call)).pipe(
+    Effect.mapError((error) => {
+      const thrown = workersAiThrown(error, call.aiFacts);
+      return thrown instanceof OpFailure
+        ? thrown
+        : new AiCallFailed({ cause: thrown });
+    })
+  );
+
+/**
+ * Runs an AI op's Effect from async code, with `WorkersAi` for `env` and the
+ * caller's AI usage (read now, before the fiber runs) on every call. It
+ * throws an OpFailure as it is and any other failure as its `cause`, which is
+ * what the op threw before it was an Effect.
+ */
+export const runAi = <A>(
+  env: WorkersAiEnv,
+  effect: Effect.Effect<A, OpFailure | { readonly cause: unknown }, WorkersAi>
+): Promise<A> => {
+  const usage = currentAiUsageContext();
+  const ai = WorkersAi.make(env);
+  return Effect.runPromise(
+    effect.pipe(
+      Effect.mapError((error) =>
+        error instanceof OpFailure ? error : error.cause
+      ),
+      Effect.provideService(WorkersAi, {
+        run: (call) => ai.run(call.usage || !usage ? call : { ...call, usage }),
+      })
+    )
+  );
+};

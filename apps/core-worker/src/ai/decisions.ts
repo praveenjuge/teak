@@ -24,12 +24,28 @@ import {
   LINK_CATEGORIES,
   type LinkCategory,
 } from "@teak/shared/linkCategories";
+import { Effect } from "effect";
 import { loadImageForAi } from "../images/imageMetadata";
 import type { CoreEnv as Env } from "../index";
 import { InvalidOpInput, OpFailure } from "../opFailure";
 import type { FilesOpsEnv } from "../ops";
+import { AiCallFailed, aiCall, runAi } from "./aiEffect";
 import { isAiPaused } from "./aiGate";
-import { runWorkersAi } from "./workersAi";
+import type { WorkersAi } from "./workersAi";
+
+/** What a decision fails with: the op's own failure or a failed AI call. */
+export type DecisionError = OpFailure | AiCallFailed;
+
+/** A decision as an Effect, needing only Workers AI. */
+export type Decision<A> = Effect.Effect<A, DecisionError, WorkersAi>;
+
+/** A parser that throws `InvalidOpInput`, as an Effect that fails with it. */
+const parsing = <A>(parse: () => A): Effect.Effect<A, DecisionError> =>
+  Effect.try({
+    try: parse,
+    catch: (error) =>
+      error instanceof OpFailure ? error : new AiCallFailed({ cause: error }),
+  });
 
 /**
  * Clef rejects images over 4 MiB. A larger rendition is no decision, so
@@ -235,21 +251,33 @@ export const parseClefReply = (
   };
 };
 
-export const runClef = async (
+/**
+ * One Clef call, answered as a `ClefReply`. A reply Clef never gives fails
+ * with `AiCallFailed`; an answer that doesn't fit its question is
+ * INVALID_INPUT, as before.
+ */
+export const clef = (request: ClefRequest): Decision<ClefReply> =>
+  Effect.gen(function* () {
+    const questionCount = Object.keys(request.questions).length;
+    if (questionCount === 0 || questionCount > MAX_DECISION_QUESTIONS) {
+      return yield* new InvalidOpInput("invalid_clef_question_count");
+    }
+    const response = yield* aiCall({
+      functionId: "teak.ai.decision",
+      input: { ...request },
+      model: CLEF_MODEL_IDS[request.model],
+    });
+    return yield* Effect.try({
+      try: () => parseClefReply(request, response),
+      catch: (error) =>
+        error instanceof OpFailure ? error : new AiCallFailed({ cause: error }),
+    });
+  });
+
+export const runClef = (
   env: FilesOpsEnv,
   request: ClefRequest
-): Promise<ClefReply> => {
-  const questionCount = Object.keys(request.questions).length;
-  if (questionCount === 0 || questionCount > MAX_DECISION_QUESTIONS) {
-    throw new InvalidOpInput("invalid_clef_question_count");
-  }
-  const response = await runWorkersAi(env, {
-    functionId: "teak.ai.decision",
-    input: { ...request },
-    model: CLEF_MODEL_IDS[request.model],
-  });
-  return parseClefReply(request, response);
-};
+): Promise<ClefReply> => runAi(env, clef(request));
 
 const facts = (
   model: ClefModel,
@@ -350,31 +378,39 @@ export const buildLinkCategoryRequest = (
   };
 };
 
-export const decideLinkCategory = async (
+export const linkCategoryDecision = (
+  params: Record<string, unknown>
+): Decision<FilesLinkCategoryDecisionResult> =>
+  Effect.gen(function* () {
+    const { request, rulesCategory } = yield* parsing(() =>
+      buildLinkCategoryRequest(params)
+    );
+    const { model } = request;
+    const reply = yield* clef(request);
+    const answer = reply.answers.category;
+    const base = facts(model, DECISION_VERSIONS.linkCategory, reply.usage);
+    if (answer?.type !== "choice") {
+      return { ...base, decision: null };
+    }
+    const probability = answer.probabilities[answer.choice] ?? 0;
+    const changes =
+      isLinkCategory(answer.choice) &&
+      answer.choice !== "other" &&
+      answer.choice !== rulesCategory &&
+      probability >= DECISION_THRESHOLDS.linkCategory;
+    return {
+      ...base,
+      decision: changes
+        ? { category: answer.choice, confidence: probability }
+        : null,
+    };
+  });
+
+export const decideLinkCategory = (
   env: FilesOpsEnv,
   params: Record<string, unknown>
-): Promise<FilesLinkCategoryDecisionResult> => {
-  const { request, rulesCategory } = buildLinkCategoryRequest(params);
-  const { model } = request;
-  const reply = await runClef(env, request);
-  const answer = reply.answers.category;
-  const base = facts(model, DECISION_VERSIONS.linkCategory, reply.usage);
-  if (answer?.type !== "choice") {
-    return { ...base, decision: null };
-  }
-  const probability = answer.probabilities[answer.choice] ?? 0;
-  const changes =
-    isLinkCategory(answer.choice) &&
-    answer.choice !== "other" &&
-    answer.choice !== rulesCategory &&
-    probability >= DECISION_THRESHOLDS.linkCategory;
-  return {
-    ...base,
-    decision: changes
-      ? { category: answer.choice, confidence: probability }
-      : null,
-  };
-};
+): Promise<FilesLinkCategoryDecisionResult> =>
+  runAi(env, linkCategoryDecision(params));
 
 const isCardTypeDecisionType = (
   value: unknown
@@ -413,27 +449,36 @@ export const buildCardTypeRequest = (
  * Text, quote or palette for a card with no URL or file. Text is listed first
  * so a tie keeps the card as the person wrote it.
  */
-export const decideCardType = async (
+export const cardTypeDecision = (
+  params: Record<string, unknown>
+): Decision<FilesCardTypeDecisionResult> =>
+  Effect.gen(function* () {
+    const { request, rulesType } = yield* parsing(() =>
+      buildCardTypeRequest(params)
+    );
+    const { model } = request;
+    const reply = yield* clef(request);
+    const answer = reply.answers.type;
+    const base = facts(model, DECISION_VERSIONS.cardType, reply.usage);
+    if (answer?.type !== "choice" || !isCardTypeDecisionType(answer.choice)) {
+      return { ...base, decision: null };
+    }
+    const probability = answer.probabilities[answer.choice] ?? 0;
+    return {
+      ...base,
+      decision:
+        answer.choice !== rulesType &&
+        probability >= DECISION_THRESHOLDS.cardType
+          ? { type: answer.choice, confidence: probability }
+          : null,
+    };
+  });
+
+/** `cardTypeDecision` for async code. */
+export const decideCardType = (
   env: FilesOpsEnv,
   params: Record<string, unknown>
-): Promise<FilesCardTypeDecisionResult> => {
-  const { request, rulesType } = buildCardTypeRequest(params);
-  const { model } = request;
-  const reply = await runClef(env, request);
-  const answer = reply.answers.type;
-  const base = facts(model, DECISION_VERSIONS.cardType, reply.usage);
-  if (answer?.type !== "choice" || !isCardTypeDecisionType(answer.choice)) {
-    return { ...base, decision: null };
-  }
-  const probability = answer.probabilities[answer.choice] ?? 0;
-  return {
-    ...base,
-    decision:
-      answer.choice !== rulesType && probability >= DECISION_THRESHOLDS.cardType
-        ? { type: answer.choice, confidence: probability }
-        : null,
-  };
-};
+): Promise<FilesCardTypeDecisionResult> => runAi(env, cardTypeDecision(params));
 
 export const VISUAL_STYLE_QUESTION_PREFIX = "style.";
 
@@ -458,34 +503,40 @@ export const buildVisualStylesRequest = (
   };
 };
 
-export const decideVisualStylesForImage = async (
+export const visualStylesDecision = (
+  image: { bytes: Uint8Array; dataUrl: string },
+  title?: string | null
+): Decision<FilesVisualStylesDecisionResult> =>
+  Effect.gen(function* () {
+    const model: ClefModel = "clef-flash";
+    if (image.bytes.byteLength > MAX_CLEF_IMAGE_BYTES) {
+      return yield* new AiCallFailed({
+        cause: new Error("clef_image_too_large"),
+      });
+    }
+    const reply = yield* clef(buildVisualStylesRequest(image.dataUrl, title));
+    const styles = VISUAL_STYLE_TAXONOMY.flatMap((style) => {
+      const answer = reply.answers[`${VISUAL_STYLE_QUESTION_PREFIX}${style}`];
+      return answer?.type === "noul" &&
+        answer.noul >= DECISION_THRESHOLDS.visualStyle
+        ? [{ probability: answer.noul, style }]
+        : [];
+    })
+      .sort((left, right) => right.probability - left.probability)
+      .slice(0, MAX_VISUAL_STYLES_PER_CARD)
+      .map(({ style }) => style);
+    return {
+      ...facts(model, DECISION_VERSIONS.visualStyles, reply.usage),
+      styles,
+    };
+  });
+
+export const decideVisualStylesForImage = (
   env: FilesOpsEnv,
   image: { bytes: Uint8Array; dataUrl: string },
   title?: string | null
-): Promise<FilesVisualStylesDecisionResult> => {
-  const model: ClefModel = "clef-flash";
-  if (image.bytes.byteLength > MAX_CLEF_IMAGE_BYTES) {
-    throw new Error("clef_image_too_large");
-  }
-  const reply = await runClef(
-    env,
-    buildVisualStylesRequest(image.dataUrl, title)
-  );
-  const styles = VISUAL_STYLE_TAXONOMY.flatMap((style) => {
-    const answer = reply.answers[`${VISUAL_STYLE_QUESTION_PREFIX}${style}`];
-    return answer?.type === "noul" &&
-      answer.noul >= DECISION_THRESHOLDS.visualStyle
-      ? [{ probability: answer.noul, style }]
-      : [];
-  })
-    .sort((left, right) => right.probability - left.probability)
-    .slice(0, MAX_VISUAL_STYLES_PER_CARD)
-    .map(({ style }) => style);
-  return {
-    ...facts(model, DECISION_VERSIONS.visualStyles, reply.usage),
-    styles,
-  };
-};
+): Promise<FilesVisualStylesDecisionResult> =>
+  runAi(env, visualStylesDecision(image, title));
 
 export const decideVisualStyles = async (
   env: Env,
@@ -556,26 +607,36 @@ export const buildRelevanceRequest = (
   };
 };
 
-export const scoreRelevance = async (
-  env: FilesOpsEnv,
+export const relevanceDecision = (
   params: Record<string, unknown>
-): Promise<FilesRelevanceResult> => {
-  if (isAiPaused(env)) {
-    throw new OpFailure("ai_capacity", { message: "ai_paused" });
-  }
-  const { cardIds, request } = buildRelevanceRequest(params);
-  const { model } = request;
-  const reply = await runClef(env, request);
-  const scores = cardIds.map((id, index) => {
-    const answer = reply.answers[`card.${index}`];
-    const score = answer?.type === "score" ? answer.score : 0;
+): Decision<FilesRelevanceResult> =>
+  Effect.gen(function* () {
+    const { cardIds, request } = yield* parsing(() =>
+      buildRelevanceRequest(params)
+    );
+    const { model } = request;
+    const reply = yield* clef(request);
+    const scores = cardIds.map((id, index) => {
+      const answer = reply.answers[`card.${index}`];
+      const score = answer?.type === "score" ? answer.score : 0;
+      return {
+        id,
+        score: Math.min(Math.max(score, 0), RELEVANCE_MAX_SCORE),
+      };
+    });
     return {
-      id,
-      score: Math.min(Math.max(score, 0), RELEVANCE_MAX_SCORE),
+      ...facts(model, DECISION_VERSIONS.relevance, reply.usage),
+      scores,
     };
   });
-  return {
-    ...facts(model, DECISION_VERSIONS.relevance, reply.usage),
-    scores,
-  };
-};
+
+export const scoreRelevance = (
+  env: FilesOpsEnv,
+  params: Record<string, unknown>
+): Promise<FilesRelevanceResult> =>
+  runAi(
+    env,
+    isAiPaused(env)
+      ? Effect.fail(new OpFailure("ai_capacity", { message: "ai_paused" }))
+      : relevanceDecision(params)
+  );

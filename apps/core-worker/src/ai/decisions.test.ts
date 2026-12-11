@@ -3,12 +3,18 @@ import {
   DECISION_THRESHOLDS,
   DECISION_VERSIONS,
 } from "@teak/shared/files/decisions";
+import { Effect } from "effect";
 import type { FilesOpsEnv } from "../ops";
+import { runAi } from "./aiEffect";
+import { runWithAiUsage } from "./aiUsage";
 import {
   buildCardTypeRequest,
   buildLinkCategoryRequest,
   buildRelevanceRequest,
   buildVisualStylesRequest,
+  clef,
+  decideCardType,
+  decideVisualStylesForImage,
   scoreRelevance,
 } from "./decisions";
 
@@ -48,6 +54,136 @@ describe("relevance", () => {
       )
     ).rejects.toThrow("ai_paused");
     expect(calls).toEqual([]);
+  });
+
+  test("scores each card from Clef's answers", async () => {
+    const result = await scoreRelevance(
+      fakeEnv(() => ({
+        answers: {
+          "card.0": {
+            type: "score",
+            score: 3,
+            confidence: 0.9,
+            probabilities: {},
+          },
+          "card.1": {
+            type: "score",
+            score: 0,
+            confidence: 0.9,
+            probabilities: {},
+          },
+        },
+      })),
+      { query: "soup", cards }
+    );
+    expect(result.scores).toEqual([
+      { id: "card_a", score: 3 },
+      { id: "card_b", score: 0 },
+    ]);
+  });
+});
+
+describe("decision failures", () => {
+  const params = { content: "Hello", rulesType: "text" };
+
+  test("Workers AI at capacity throws the ai_capacity OpFailure", async () => {
+    const busy = Object.assign(new Error("busy"), { code: 3040 });
+    const error = await decideCardType(
+      fakeEnv(() => busy),
+      params
+    ).catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ _tag: "OpFailure", code: "ai_capacity" });
+  });
+
+  test("a reply with no answers throws malformed_clef_response, as before", async () => {
+    await expect(
+      decideCardType(
+        fakeEnv(() => ({})),
+        params
+      )
+    ).rejects.toThrow("malformed_clef_response");
+  });
+
+  test("Workers AI's own rejection is thrown as it was", async () => {
+    const rejected = new Error("5006: bad input");
+    const error = await decideCardType(
+      fakeEnv(() => rejected),
+      params
+    ).catch((caught: unknown) => caught);
+    expect(error).toBe(rejected);
+  });
+
+  test("bad params are INVALID_INPUT without a model call", async () => {
+    const calls: Call[] = [];
+    const error = await decideCardType(
+      fakeEnv(() => ({}), calls),
+      {
+        content: "",
+        rulesType: "text",
+      }
+    ).catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ _tag: "OpFailure", code: "invalid_input" });
+    expect(calls).toEqual([]);
+  });
+
+  test("an image too large for Clef fails before the call", async () => {
+    const calls: Call[] = [];
+    await expect(
+      decideVisualStylesForImage(
+        fakeEnv(() => ({}), calls),
+        {
+          bytes: new Uint8Array(4 * 1024 * 1024 + 1),
+          dataUrl: "data:image/png;base64,",
+        }
+      )
+    ).rejects.toThrow("clef_image_too_large");
+    expect(calls).toEqual([]);
+  });
+
+  test("clef fails typed, so catchTag can handle it", async () => {
+    const env = fakeEnv(() => ({}));
+    const tag = await runAi(
+      env,
+      clef({
+        model: "clef-flash",
+        state: "",
+        questions: { q: { type: "noul", instructions: "?" } },
+      }).pipe(
+        Effect.map(() => "ok"),
+        Effect.catchTag("AiCallFailed", () => Effect.succeed("AiCallFailed"))
+      )
+    );
+    expect(tag).toBe("AiCallFailed");
+  });
+
+  test("tags the call with the caller's AI usage", async () => {
+    const options: unknown[] = [];
+    const env = {
+      AI: {
+        run: (_model: string, _args: unknown, opts: unknown) => {
+          options.push(opts);
+          return Promise.resolve({
+            answers: {
+              type: {
+                type: "choice",
+                choice: "text",
+                confidence: 0.9,
+                probabilities: { text: 0.9 },
+              },
+            },
+          });
+        },
+      },
+      AI_GATEWAY_ID: "teak-files",
+    } as unknown as FilesOpsEnv;
+    await runWithAiUsage({ userId: "teak_u1" }, () =>
+      decideCardType(env, params)
+    );
+    expect(options[0]).toMatchObject({
+      gateway: {
+        metadata: { functionId: "teak.ai.decision", userId: "teak_u1" },
+      },
+    });
   });
 });
 

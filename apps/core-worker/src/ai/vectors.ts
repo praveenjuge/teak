@@ -20,11 +20,30 @@ import {
   VECTOR_TYPE_METADATA_KEY,
   vectorShardBinding,
 } from "@teak/shared/files/embeddings";
+import { Data, Effect } from "effect";
 import { errorMessage } from "../errors";
 import { InvalidOpInput, OpFailure } from "../opFailure";
 import type { FilesOpsEnv } from "../ops";
-import { withRetries } from "../retry";
-import { runWorkersAi } from "./workersAi";
+import { retrying } from "../retry";
+import { AiCallFailed, aiCall, runAi } from "./aiEffect";
+import type { WorkersAi } from "./workersAi";
+
+/** Vectorize failed a read or write; the op answers INTERNAL with `cause`. */
+export class VectorizeFailed extends Data.TaggedError("VectorizeFailed")<{
+  readonly cause: unknown;
+}> {}
+
+/** What a vector op fails with. */
+export type VectorError = OpFailure | AiCallFailed | VectorizeFailed;
+
+/** One Vectorize call, failing with `VectorizeFailed`. */
+const vectorize = <T>(
+  call: () => Promise<T>
+): Effect.Effect<T, VectorizeFailed> =>
+  Effect.tryPromise({
+    try: () => Promise.resolve().then(call),
+    catch: (cause) => new VectorizeFailed({ cause }),
+  });
 
 // Vectorize answers a burst of writes with 429 (`VECTOR_UPSERT_ERROR (code =
 // 40041): Too Many Requests`). It is load, not a fault: answer RATE_LIMITED
@@ -45,24 +64,24 @@ const VECTORIZE_RETRY_DELAY_MS = 100;
 const isVectorizeServerError = (error: unknown) =>
   VECTORIZE_SERVER_ERROR.test(errorMessage(error));
 
-const withVectorizeRateLimit = <T>(write: () => Promise<T>) =>
-  withRetries(
-    async () => {
-      try {
-        return await write();
-      } catch (error) {
-        if (isVectorizeRateLimit(error)) {
-          throw new OpFailure("vector_rate_limited", { cause: error });
-        }
-        throw error;
-      }
-    },
-    {
-      attempts: VECTORIZE_WRITE_ATTEMPTS,
-      delayMs: (attempt) => VECTORIZE_RETRY_DELAY_MS * attempt,
-      isRetryable: (error) =>
-        !(error instanceof OpFailure) && isVectorizeServerError(error),
-    }
+/**
+ * A Vectorize write, retried briefly on its own 5xx. A 429 fails with the
+ * `vector_rate_limited` OpFailure (RATE_LIMITED) and is never retried here.
+ */
+const vectorizeWrite = <T>(
+  write: () => Promise<T>
+): Effect.Effect<T, OpFailure | VectorizeFailed> =>
+  retrying(write, {
+    attempts: VECTORIZE_WRITE_ATTEMPTS,
+    delayMs: (attempt) => VECTORIZE_RETRY_DELAY_MS * attempt,
+    isRetryable: (error) =>
+      !isVectorizeRateLimit(error) && isVectorizeServerError(error),
+  }).pipe(
+    Effect.mapError((cause) =>
+      isVectorizeRateLimit(cause)
+        ? new OpFailure("vector_rate_limited", { cause })
+        : new VectorizeFailed({ cause })
+    )
   );
 
 const MAX_ITEM_TEXT_CHARS = 20_000;
@@ -198,102 +217,132 @@ export const parseVectorSimilarParams = (
   };
 };
 
-const indexForShard = (env: FilesOpsEnv, shard: number): Vectorize => {
+const indexForShard = (
+  env: FilesOpsEnv,
+  shard: number
+): Effect.Effect<Vectorize, OpFailure> => {
   const index = (env as unknown as Record<string, Vectorize | undefined>)[
     vectorShardBinding(shard)
   ];
-  if (!index) {
-    throw new InvalidOpInput("invalid_vector_shard");
-  }
-  return index;
+  return index
+    ? Effect.succeed(index)
+    : Effect.fail(new InvalidOpInput("invalid_vector_shard"));
 };
 
-const embed = async (env: FilesOpsEnv, texts: string[]) => {
-  if (!env.AI) {
-    throw new Error("ai_unavailable");
-  }
-  const response = await runWorkersAi(env, {
-    capacityRetries: 0,
-    functionId: "teak.ai.embedding",
-    input: { input: texts },
-    model: CARD_EMBEDDING_MODEL,
+const embed = (
+  env: FilesOpsEnv,
+  texts: string[]
+): Effect.Effect<number[][], OpFailure | AiCallFailed, WorkersAi> =>
+  Effect.gen(function* () {
+    if (!env.AI) {
+      return yield* new AiCallFailed({ cause: new Error("ai_unavailable") });
+    }
+    const response = yield* aiCall({
+      capacityRetries: 0,
+      functionId: "teak.ai.embedding",
+      input: { input: texts },
+      model: CARD_EMBEDDING_MODEL,
+    });
+    const data = (response as { data?: unknown } | null)?.data;
+    const vectors = Array.isArray(data)
+      ? data.map((item) => (item as { embedding?: unknown } | null)?.embedding)
+      : [];
+    if (
+      vectors.length !== texts.length ||
+      !vectors.every(
+        (vector) =>
+          Array.isArray(vector) &&
+          vector.length === CARD_EMBEDDING_DIMENSIONS &&
+          vector.every((value) => typeof value === "number")
+      )
+    ) {
+      return yield* new AiCallFailed({
+        cause: new Error("embedding_output_invalid"),
+      });
+    }
+    return vectors as number[][];
   });
-  const data = (response as { data?: unknown } | null)?.data;
-  const vectors = Array.isArray(data)
-    ? data.map((item) => (item as { embedding?: unknown } | null)?.embedding)
-    : [];
-  if (
-    vectors.length !== texts.length ||
-    !vectors.every(
-      (vector) =>
-        Array.isArray(vector) &&
-        vector.length === CARD_EMBEDDING_DIMENSIONS &&
-        vector.every((value) => typeof value === "number")
-    )
-  ) {
-    throw new Error("embedding_output_invalid");
-  }
-  return vectors as number[][];
-};
 
-export const embedUpsert = async (
+export const embedUpsertEffect = (
   env: FilesOpsEnv,
   { items, namespace, shard }: FilesEmbedUpsertParams
-): Promise<FilesEmbedUpsertResult> => {
-  const index = indexForShard(env, shard);
-  const vectors = await embed(
-    env,
-    items.map((item) => cardEmbeddingDocument(item.text))
-  );
-  const mutation = await withVectorizeRateLimit(() =>
-    index.upsert(
-      items.map((item, i) => ({
-        id: item.id,
-        namespace,
-        values: vectors[i] as number[],
-        ...(item.type
-          ? { metadata: { [VECTOR_TYPE_METADATA_KEY]: item.type } }
-          : {}),
-      }))
-    )
-  );
-  return { mutationId: mutation.mutationId, upserted: items.length };
-};
+): Effect.Effect<FilesEmbedUpsertResult, VectorError, WorkersAi> =>
+  Effect.gen(function* () {
+    const index = yield* indexForShard(env, shard);
+    const vectors = yield* embed(
+      env,
+      items.map((item) => cardEmbeddingDocument(item.text))
+    );
+    const mutation = yield* vectorizeWrite(() =>
+      index.upsert(
+        items.map((item, i) => ({
+          id: item.id,
+          namespace,
+          values: vectors[i] as number[],
+          ...(item.type
+            ? { metadata: { [VECTOR_TYPE_METADATA_KEY]: item.type } }
+            : {}),
+        }))
+      )
+    );
+    return { mutationId: mutation.mutationId, upserted: items.length };
+  });
 
-export const vectorDelete = async (
+export const embedUpsert = (
+  env: FilesOpsEnv,
+  params: FilesEmbedUpsertParams
+): Promise<FilesEmbedUpsertResult> =>
+  runAi(env, embedUpsertEffect(env, params));
+
+export const vectorDeleteEffect = (
   env: FilesOpsEnv,
   { ids, shard }: FilesVectorDeleteParams
-): Promise<FilesVectorDeleteResult> => {
-  const mutation = await withVectorizeRateLimit(() =>
-    indexForShard(env, shard).deleteByIds(ids)
-  );
-  return { mutationId: mutation.mutationId };
-};
+): Effect.Effect<FilesVectorDeleteResult, OpFailure | VectorizeFailed> =>
+  Effect.gen(function* () {
+    const index = yield* indexForShard(env, shard);
+    const mutation = yield* vectorizeWrite(() => index.deleteByIds(ids));
+    return { mutationId: mutation.mutationId };
+  });
 
-export const vectorSimilar = async (
+export const vectorDelete = (
+  env: FilesOpsEnv,
+  params: FilesVectorDeleteParams
+): Promise<FilesVectorDeleteResult> =>
+  runAi(env, vectorDeleteEffect(env, params));
+
+export const vectorSimilarEffect = (
   env: FilesOpsEnv,
   { id, namespace, shard, topK }: FilesVectorSimilarParams
-): Promise<FilesVectorSimilarResult> => {
-  const index = indexForShard(env, shard);
-  const [stored] = await index.getByIds([id]);
-  const values = stored?.values ? Array.from(stored.values) : [];
-  if (stored?.namespace !== namespace || values.length === 0) {
-    return { found: false, matches: [] };
-  }
-  const result = await index.query(values, {
-    namespace,
-    returnMetadata: "none",
-    returnValues: false,
-    topK: Math.min(topK + 1, VECTOR_QUERY_MAX_TOP_K),
+): Effect.Effect<FilesVectorSimilarResult, OpFailure | VectorizeFailed> =>
+  Effect.gen(function* () {
+    const index = yield* indexForShard(env, shard);
+    const [stored] = yield* vectorize(() => index.getByIds([id]));
+    const values = stored?.values ? Array.from(stored.values) : [];
+    if (stored?.namespace !== namespace || values.length === 0) {
+      return { found: false, matches: [] };
+    }
+    const result = yield* vectorize(() =>
+      index.query(values, {
+        namespace,
+        returnMetadata: "none",
+        returnValues: false,
+        topK: Math.min(topK + 1, VECTOR_QUERY_MAX_TOP_K),
+      })
+    );
+    return {
+      found: true,
+      matches: result.matches
+        .filter((match) => match.id !== id)
+        .slice(0, topK)
+        .map((match) => ({ id: match.id, score: match.score })),
+    };
   });
-  return {
-    found: true,
-    matches: result.matches
-      .filter((match) => match.id !== id)
-      .slice(0, topK)
-      .map((match) => ({ id: match.id, score: match.score })),
-  };
-};
+
+export const vectorSimilar = (
+  env: FilesOpsEnv,
+  params: FilesVectorSimilarParams
+): Promise<FilesVectorSimilarResult> =>
+  runAi(env, vectorSimilarEffect(env, params));
 
 const toMatches = (matches: VectorizeMatch[]) =>
   matches.map((match) => ({ id: match.id, score: match.score }));
@@ -308,62 +357,73 @@ const toMatches = (matches: VectorizeMatch[]) =>
  * read as typed: then the search runs as it did before types. A filter that
  * fails where vectors do carry types is a real failure.
  */
-export const vectorQuery = async (
+export const vectorQueryEffect = (
   env: FilesOpsEnv,
   { namespace, shard, text, topK, type }: FilesVectorQueryParams
-): Promise<FilesVectorQueryResult> => {
-  const index = indexForShard(env, shard);
-  const [vector] = await embed(env, [cardEmbeddingQuery(text)]);
-  const options = {
-    namespace,
-    // The typings accept a boolean, but the production API rejects one
-    // ("returnMetadata: expected value", code 40026). "all" would also cap
-    // topK at 50; "none" and "indexed" allow 100.
-    returnMetadata: "none",
-    returnValues: false,
-    topK,
-  } satisfies VectorizeQueryOptions;
-  if (!type) {
+): Effect.Effect<FilesVectorQueryResult, VectorError, WorkersAi> =>
+  Effect.gen(function* () {
+    const index = yield* indexForShard(env, shard);
+    const [vector] = yield* embed(env, [cardEmbeddingQuery(text)]);
+    const options = {
+      namespace,
+      // The typings accept a boolean, but the production API rejects one
+      // ("returnMetadata: expected value", code 40026). "all" would also cap
+      // topK at 50; "none" and "indexed" allow 100.
+      returnMetadata: "none",
+      returnValues: false,
+      topK,
+    } satisfies VectorizeQueryOptions;
+    if (!type) {
+      const result = yield* vectorize(() =>
+        index.query(vector as number[], options)
+      );
+      return { matches: toMatches(result.matches) };
+    }
+    const [typed, all] = yield* vectorize(() =>
+      Promise.all([
+        index
+          .query(vector as number[], {
+            ...options,
+            filter: { [VECTOR_TYPE_METADATA_KEY]: type },
+          })
+          .then(
+            (result) => result.matches,
+            (error: unknown) => ({ error })
+          ),
+        index.query(vector as number[], {
+          ...options,
+          returnMetadata: "indexed",
+        }),
+      ])
+    );
+    const untyped = all.matches.filter(
+      (match) => match.metadata?.[VECTOR_TYPE_METADATA_KEY] === undefined
+    );
+    let typedMatches: VectorizeMatch[] = [];
+    if (Array.isArray(typed)) {
+      typedMatches = typed;
+    } else {
+      if (untyped.length < all.matches.length) {
+        return yield* new VectorizeFailed({ cause: typed.error });
+      }
+      console.warn("[core-worker] vector type filter failed", {
+        message:
+          typed.error instanceof Error ? typed.error.message.slice(0, 200) : "",
+        shard,
+      });
+    }
+    const typedIds = new Set(typedMatches.map((match) => match.id));
     return {
       matches: toMatches(
-        (await index.query(vector as number[], options)).matches
+        [...typedMatches, ...untyped.filter((match) => !typedIds.has(match.id))]
+          .sort((left, right) => right.score - left.score)
+          .slice(0, topK)
       ),
     };
-  }
-  const [typed, all] = await Promise.all([
-    index
-      .query(vector as number[], {
-        ...options,
-        filter: { [VECTOR_TYPE_METADATA_KEY]: type },
-      })
-      .then(
-        (result) => result.matches,
-        (error: unknown) => ({ error })
-      ),
-    index.query(vector as number[], { ...options, returnMetadata: "indexed" }),
-  ]);
-  const untyped = all.matches.filter(
-    (match) => match.metadata?.[VECTOR_TYPE_METADATA_KEY] === undefined
-  );
-  let typedMatches: VectorizeMatch[] = [];
-  if (Array.isArray(typed)) {
-    typedMatches = typed;
-  } else {
-    if (untyped.length < all.matches.length) {
-      throw typed.error;
-    }
-    console.warn("[core-worker] vector type filter failed", {
-      message:
-        typed.error instanceof Error ? typed.error.message.slice(0, 200) : "",
-      shard,
-    });
-  }
-  const typedIds = new Set(typedMatches.map((match) => match.id));
-  return {
-    matches: toMatches(
-      [...typedMatches, ...untyped.filter((match) => !typedIds.has(match.id))]
-        .sort((left, right) => right.score - left.score)
-        .slice(0, topK)
-    ),
-  };
-};
+  });
+
+export const vectorQuery = (
+  env: FilesOpsEnv,
+  params: FilesVectorQueryParams
+): Promise<FilesVectorQueryResult> =>
+  runAi(env, vectorQueryEffect(env, params));

@@ -263,3 +263,78 @@ describe("vector-delete and vector-query", () => {
     }
   );
 });
+
+describe("vector op failures", () => {
+  const serverError = new Error(
+    "VECTOR_UPSERT_ERROR (code = 50139): Internal Server Error"
+  );
+  const upsertParams = {
+    items: [{ id: "card_1", text: "Teak" }],
+    namespace: NAMESPACE,
+    shard: 0,
+  };
+
+  test("retries a Vectorize 5xx on a write and succeeds", async () => {
+    const { env, upserts, writes } = fakes({
+      writeError: serverError,
+      writeFailures: 2,
+    });
+    const { body, outcome } = await runOp(env, "embed-upsert", upsertParams);
+    expect(outcome).toBe("ok");
+    expect(body.data).toEqual({ mutationId: "m-upsert", upserted: 1 });
+    expect(writes()).toBe(3);
+    expect(upserts).toHaveLength(1);
+  });
+
+  test("answers INTERNAL once a Vectorize 5xx outlasts the retries", async () => {
+    const { env, writes } = fakes({ writeError: serverError });
+    const { outcome } = await runOp(env, "vector-delete", {
+      ids: ["card_1"],
+      shard: 0,
+    });
+    expect(outcome).toBe("INTERNAL");
+    expect(writes()).toBe(3);
+  });
+
+  test("answers AI_CAPACITY when Workers AI is busy embedding", async () => {
+    const { env, upserts } = fakes({
+      aiError: Object.assign(new Error("busy"), { code: 3040 }),
+    });
+    const { outcome } = await runOp(env, "embed-upsert", upsertParams);
+    expect(outcome).toBe("AI_CAPACITY");
+    expect(upserts).toEqual([]);
+  });
+
+  test("answers INTERNAL for embeddings of the wrong size", async () => {
+    const { env, upserts } = fakes({ dimensions: 3 });
+    const { outcome } = await runOp(env, "embed-upsert", upsertParams);
+    expect(outcome).toBe("INTERNAL");
+    expect(upserts).toEqual([]);
+  });
+
+  test("refuses a shard the Worker has no index for", async () => {
+    const { env } = fakes();
+    const { outcome } = await runOp(env, "vector-similar", {
+      id: "card_1",
+      namespace: NAMESPACE,
+      shard: 7,
+      topK: 5,
+    });
+    expect(outcome).toBe("INVALID_INPUT");
+  });
+
+  test("answers INTERNAL when the type filter fails where vectors carry types", async () => {
+    const { env } = fakes({
+      filterError: new Error("filter failed"),
+      ranked: [{ id: "card_1", score: 0.9, type: "image" }],
+    });
+    const { outcome } = await runOp(env, "vector-query", {
+      namespace: NAMESPACE,
+      shard: 0,
+      text: "wood",
+      topK: 5,
+      type: "image",
+    });
+    expect(outcome).toBe("INTERNAL");
+  });
+});
