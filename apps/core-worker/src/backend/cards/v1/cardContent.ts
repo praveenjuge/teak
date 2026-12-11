@@ -8,8 +8,9 @@ import { readBodyWithLimit } from "@teak/shared/files/ssrf";
 import type { Doc } from "@teak/shared/model";
 import { codePointLength } from "@teak/shared/utils/codePoints";
 import { asc, eq } from "drizzle-orm";
+import { Cause, Data, Effect } from "effect";
 import { objectIsFrozen } from "../../../deletionGate";
-import { log } from "../../../services/logging";
+import { causeMessage } from "../../background/causeMessage";
 import { assertKeyInNamespace } from "../../background/core";
 import type { ReadContext, ReadEnv } from "../../reads/context";
 import { documentsFrom } from "../../reads/documents";
@@ -129,97 +130,142 @@ const digestOfStoredTextKey = (key: string): string | null =>
   /\/document-text\/([a-f0-9]{64})\.txt$/.exec(key)?.[1] ??
   articleObjectDigest(key);
 
+/** A stored text object that can't be read; `message` says why. */
+export class StoredTextUnreadable extends Data.TaggedError(
+  "StoredTextUnreadable"
+)<{ message: string; cause?: unknown }> {}
+
+const unreadable = (message: string, cause?: unknown) =>
+  new StoredTextUnreadable({ message, ...(cause ? { cause } : {}) });
+
 /** `readDocumentText`: the stored text object, checked against its digest. */
-export const readStoredText = async (
+export const storedText = Effect.fn("storedText")(function* (
   env: ReadEnv,
   key: string
-): Promise<string> => {
+) {
   const digest = digestOfStoredTextKey(key);
   if (!digest) {
-    throw new Error("document_text_invalid_key");
+    return yield* Effect.fail(unreadable("document_text_invalid_key"));
   }
-  assertKeyInNamespace(env, key);
+  yield* Effect.try({
+    try: () => assertKeyInNamespace(env, key),
+    catch: (cause) =>
+      unreadable(cause instanceof Error ? cause.message : String(cause), cause),
+  });
   const bucket = env.BUCKET;
   if (!bucket) {
-    throw new Error("files_worker_not_configured");
+    return yield* Effect.fail(unreadable("files_worker_not_configured"));
   }
+  const attempt = <T>(run: () => PromiseLike<T>) =>
+    Effect.tryPromise({
+      try: run,
+      catch: (cause) =>
+        cause instanceof Error
+          ? unreadable(cause.message, cause)
+          : unreadable(String(cause), cause),
+    });
+  const gates = env.OBJECT_GATES;
   if (
-    env.OBJECT_GATES &&
-    (await objectIsFrozen(
-      { BUCKET: bucket, OBJECT_GATES: env.OBJECT_GATES },
-      key
+    gates &&
+    (yield* attempt(() =>
+      objectIsFrozen({ BUCKET: bucket, OBJECT_GATES: gates }, key)
     ))
   ) {
-    throw new Error("document_text_read_failed:404");
+    return yield* Effect.fail(unreadable("document_text_read_failed:404"));
   }
-  const object = await bucket.get(key);
+  const object = yield* attempt(() => bucket.get(key));
   if (!object) {
-    throw new Error("document_text_read_failed:404");
+    return yield* Effect.fail(unreadable("document_text_read_failed:404"));
   }
-  const response = new Response(object.body);
-  const text = new TextDecoder("utf-8", {
-    fatal: true,
-    ignoreBOM: false,
-  }).decode(await readBodyWithLimit(response, MAX_TEXT_BYTES));
-  if ((await sha256Hex(text)) !== digest) {
-    throw new Error("document_text_hash_mismatch");
+  const bytes = yield* attempt(() =>
+    readBodyWithLimit(new Response(object.body), MAX_TEXT_BYTES)
+  );
+  const text = yield* Effect.try({
+    try: () =>
+      new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes),
+    catch: (cause) =>
+      unreadable(cause instanceof Error ? cause.message : String(cause), cause),
+  });
+  if ((yield* Effect.promise(() => sha256Hex(text))) !== digest) {
+    return yield* Effect.fail(unreadable("document_text_hash_mismatch"));
   }
   return text;
-};
+});
+
+/** `storedText` as a Promise. */
+export const readStoredText = (env: ReadEnv, key: string): Promise<string> =>
+  Effect.runPromise(storedText(env, key));
 
 /** An article with its `teak-image:<n>` tokens as signed image links. */
-const withSignedArticleImages = async (
+const withSignedArticleImages = (
   env: ReadEnv,
   markdown: string,
   imageKeys: readonly string[]
-): Promise<string> => {
-  const urls = await Promise.all(
-    imageKeys.map((key) =>
-      tryResolveObjectUrl(env, key).catch((error: unknown) => {
+) =>
+  Effect.forEach(
+    imageKeys,
+    (key) =>
+      Effect.tryPromise(() => tryResolveObjectUrl(env, key)).pipe(
         // The article still reads without the image; its token stays a link.
-        log.warn("[publicApi] article image unavailable", {
-          error: error instanceof Error ? error.message : String(error),
-        });
-        return null;
-      })
+        Effect.catch((failed) =>
+          Effect.as(
+            Effect.logWarning("[publicApi] article image unavailable", {
+              error: causeMessage(Cause.fail(failed.cause)),
+            }),
+            null
+          )
+        )
+      ),
+    { concurrency: "unbounded" }
+  ).pipe(
+    Effect.map((urls) =>
+      replaceArticleImageTokens(markdown, (index) => urls[index] ?? undefined)
     )
   );
-  return replaceArticleImageTokens(
-    markdown,
-    (index) => urls[index] ?? undefined
-  );
-};
 
 /** The content answer for a card, or the API's 404 for no stored text. */
-export const cardContent = async (
+export const cardContent = Effect.fn("cardContent")(function* (
   ctx: Pick<ReadContext, "env" | "vault">,
   card: CardDoc,
   kind: CardTextKind | undefined
-) => {
+) {
   const source = cardTextSource(ctx, card, kind);
   if (!source) {
-    throw new V1Error(
-      404,
-      "NO_CONTENT",
-      kind
-        ? `This card has no stored text of kind \`${kind}\``
-        : "This card has no stored text"
+    return yield* Effect.fail(
+      new V1Error(
+        404,
+        "NO_CONTENT",
+        kind
+          ? `This card has no stored text of kind \`${kind}\``
+          : "This card has no stored text"
+      )
     );
   }
   let { text, truncated } = source;
   if (source.sourceKey) {
-    try {
-      text = await readStoredText(ctx.env, source.sourceKey);
-    } catch (error) {
-      log.warn("[publicApi] stored document text unreadable", {
-        cardId: card._id,
-        message: error instanceof Error ? error.message : String(error),
-      });
+    const stored = yield* storedText(ctx.env, source.sourceKey).pipe(
+      Effect.catch((failed) =>
+        Effect.as(
+          Effect.logWarning("[publicApi] stored document text unreadable", {
+            cardId: card._id,
+            message: failed.message,
+          }),
+          null
+        )
+      )
+    );
+    if (stored === null) {
       truncated ||= Array.from(text).length < source.charCount;
+    } else {
+      text = stored;
     }
   }
   if (source.kind === "article") {
-    text = await withSignedArticleImages(ctx.env, text, source.imageKeys ?? []);
+    text = yield* withSignedArticleImages(
+      ctx.env,
+      text,
+      source.imageKeys ?? []
+    );
   }
   return {
     cardId: source.cardId,
@@ -228,4 +274,4 @@ export const cardContent = async (
     charCount: source.charCount,
     truncated,
   };
-};
+});

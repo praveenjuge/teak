@@ -11,6 +11,7 @@ import { type CardOrderSort, isCardOrderSort } from "@teak/shared/search/sort";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { and, asc, desc, eq, gt, gte, isNull, or } from "drizzle-orm";
+import { Effect } from "effect";
 import type { ReadContext } from "../../reads/context";
 import { documentFrom, documentsFrom } from "../../reads/documents";
 import { decodePageCursor, encodePageCursor } from "../../reads/pagination";
@@ -749,23 +750,28 @@ const getCard = async (ctx: ReadContext, call: V1Call) => {
   );
 };
 
-const getCardContent = async (ctx: ReadContext, call: V1Call) => {
+const getCardContent = Effect.fn("v1.getCardContent")(function* (
+  ctx: ReadContext,
+  call: V1Call
+) {
   const kind = call.query.get("kind");
   if (kind !== null && !(CARD_TEXT_KINDS as readonly string[]).includes(kind)) {
-    throw invalidInput(
-      `Query parameter \`kind\` must be one of: ${CARD_CONTENT_KINDS.join(", ")}`
+    return yield* Effect.fail(
+      invalidInput(
+        `Query parameter \`kind\` must be one of: ${CARD_CONTENT_KINDS.join(", ")}`
+      )
     );
   }
   const card = loadCard(ctx, call);
   return v1Json(
     200,
-    await cardContent(
+    yield* cardContent(
       ctx,
       card,
       (kind ?? undefined) as CardTextKind | undefined
     )
   );
-};
+});
 
 export const CARD_V1_READS: V1Reads = {
   listCards,

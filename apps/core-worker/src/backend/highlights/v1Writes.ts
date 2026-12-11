@@ -8,7 +8,7 @@ import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { Effect } from "effect";
 import { isTeakApp } from "../auth/v1Caller";
 import { readOwnCard } from "../cards/reads";
-import { readStoredText } from "../cards/v1/cardContent";
+import { storedText } from "../cards/v1/cardContent";
 import type { V1Write, V1WriteCall } from "../cards/v1/writes";
 import { decodeInput } from "../reads/v1/appBacked";
 import { V1Error } from "../reads/v1/envelope";
@@ -98,14 +98,15 @@ const createCardHighlight: V1Write = Effect.fn("v1.createHighlight")(
       );
     }
     const source = highlightArticle(call, call.params.cardId ?? "");
-    const text = yield* Effect.tryPromise({
-      try: async () =>
-        markdownToReaderText(
-          await readStoredText(call.read.env, source.textKey),
-          { imageCount: source.imageCount, title: source.title }
-        ),
-      catch: (error) => error,
-    }).pipe(
+    const text = yield* storedText(call.read.env, source.textKey).pipe(
+      Effect.flatMap((stored) =>
+        Effect.try(() =>
+          markdownToReaderText(stored, {
+            imageCount: source.imageCount,
+            title: source.title,
+          })
+        )
+      ),
       Effect.catch((error) =>
         Effect.logWarning("[publicApi] article text unreadable", {
           cardId: source.cardId,
