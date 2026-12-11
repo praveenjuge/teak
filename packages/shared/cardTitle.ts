@@ -1,10 +1,11 @@
 import type { Token, Tokens } from "marked";
 import { replaceCardLinkTokens } from "./cardLinks";
+import { MAX_CARD_TITLE_LENGTH } from "./constants";
 import { decodeEntities, lexMarkdown, plainText } from "./markdownTokens";
 import type { Doc } from "./types";
 import { urlHostForDisplay } from "./utils/urlHost";
 
-export const MAX_CARD_TITLE_LENGTH = 512;
+export { MAX_CARD_TITLE_LENGTH } from "./constants";
 
 const LONE_HIGH_SURROGATE = /[\uD800-\uDBFF]$/;
 

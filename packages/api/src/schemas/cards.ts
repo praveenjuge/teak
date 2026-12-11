@@ -2,7 +2,7 @@ import {
   MAX_SOURCE_TITLE_LENGTH,
   MAX_SOURCE_URL_LENGTH,
 } from "@teak/shared/cardSource";
-import { MAX_CARD_TITLE_LENGTH } from "@teak/shared/cardTitle";
+import { MAX_CARD_TITLE_LENGTH } from "@teak/shared/constants";
 import { MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
 import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/shared/highlights/constants";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";

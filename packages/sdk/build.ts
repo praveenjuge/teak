@@ -135,6 +135,9 @@ const bundled = await Bun.build({
   naming: "index.js",
   target: "browser",
   format: "esm",
+  // Effect is bundled in (the package has no runtime dependencies), so the
+  // published file is minified; its types ship separately in `types/`.
+  minify: true,
 });
 if (!bundled.success) {
   throw new AggregateError(bundled.logs, "SDK bundle failed");
