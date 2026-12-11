@@ -2,7 +2,6 @@ import { FREE_TIER_LIMIT } from "@teak/shared/constants";
 import type { Doc } from "@teak/shared/model";
 import { isApprovedActiveSubscription } from "@teak/shared/polarPlans";
 import { workosDisplayName } from "@teak/shared/workosIds";
-import { count, isNull } from "drizzle-orm";
 import { Effect } from "effect";
 import { readSetting, settings } from "../../services/config";
 import {
@@ -15,7 +14,7 @@ import { appBaseUrl as appBaseUrlFor } from "../reads/appUrl";
 import type { ReadContext, ReadEnv } from "../reads/context";
 import { documentsOfRows } from "../reads/documents";
 import { readLocale } from "../vault/locale";
-import { cards } from "../vault/schema";
+import { vaultRow } from "../vault/vaultSql";
 
 // Who the caller is and what their plan allows: `securitySessions.ts`'s
 // session profile, `card/quota.ts`'s card allowance, `billing/polar.ts`'s
@@ -186,11 +185,11 @@ export const readCardEntitlement = (
  */
 export const readFreeCardAllowance = (ctx: Pick<ReadContext, "vault">) => {
   const cardCount =
-    ctx.vault
-      .select({ n: count() })
-      .from(cards)
-      .where(isNull(cards.isDeleted))
-      .get()?.n ?? 0;
+    vaultRow<{ n: number }>(
+      ctx.vault.sql<{
+        n: number;
+      }>`SELECT count(*) AS "n" FROM cards WHERE is_deleted IS NULL`
+    )?.n ?? 0;
   return { cardCount, canCreateCard: cardCount < FREE_TIER_LIMIT };
 };
 

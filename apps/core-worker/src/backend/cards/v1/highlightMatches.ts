@@ -2,9 +2,8 @@ import {
   findHighlightMatch,
   type HighlightSearchMatch,
 } from "@teak/shared/highlights/searchMatch";
-import { asc, inArray } from "drizzle-orm";
 import type { ReadContext } from "../../reads/context";
-import { highlights } from "../../vault/schema";
+import { vaultRows } from "../../vault/vaultSql";
 import type { CardDoc } from "../finish";
 
 /**
@@ -24,17 +23,19 @@ export const matchHighlights = (
   if (!query || ids.length === 0) {
     return matches;
   }
-  const rows = ctx.vault
-    .select({
-      cardId: highlights.cardId,
-      id: highlights.id,
-      note: highlights.note,
-      quote: highlights.quote,
-    })
-    .from(highlights)
-    .where(inArray(highlights.cardId, ids))
-    .orderBy(asc(highlights.createdAt), asc(highlights.creationTime))
-    .all();
+  const rows = vaultRows<{
+    cardId: string;
+    id: string;
+    note: string | null;
+    quote: string;
+  }>(
+    ctx.vault.sql<{
+      cardId: string;
+      id: string;
+      note: string | null;
+      quote: string;
+    }>`SELECT card_id AS "cardId", id, note, quote FROM highlights WHERE card_id IN ${ctx.vault.sql.in(ids)} ORDER BY created_at, creation_time`
+  );
   for (const id of ids) {
     const match = findHighlightMatch(
       rows.filter((row) => row.cardId === id),

@@ -7,7 +7,6 @@ import {
 } from "@teak/shared/inboundEmail";
 import type { Doc } from "@teak/shared/model";
 import { normalizeIdentityEmail } from "@teak/shared/workosIds";
-import { lt } from "drizzle-orm";
 import { Effect } from "effect";
 import { thrownBy } from "../backend/background/causeMessage";
 import type { BackgroundContext } from "../backend/background/context";
@@ -25,6 +24,7 @@ import {
   planPendingUpload,
 } from "../backend/uploads/mint";
 import { inboundEmailReceipts } from "../backend/vault/schema";
+import { vaultRows } from "../backend/vault/vaultSql";
 import { errorCode, type WriteContext } from "../backend/writes/context";
 import { insertDispatch, queueBackendEvent } from "../backend/writes/outbox";
 import { spendLimit } from "../backend/writes/rateLimits";
@@ -581,12 +581,11 @@ registerDispatchKind(RETRY_KIND, {
 export const pruneInboundReceipts = (
   ctx: WriteContext
 ): { deleted: number; hasMore: boolean } => {
-  const expired = ctx.vault
-    .select({ id: inboundEmailReceipts.id })
-    .from(inboundEmailReceipts)
-    .where(lt(inboundEmailReceipts.createdAt, ctx.now - RECEIPT_RETENTION_MS))
-    .limit(PRUNE_BATCH)
-    .all();
+  const expired = vaultRows<{ id: string }>(
+    ctx.vault.sql<{
+      id: string;
+    }>`SELECT id FROM inbound_email_receipts WHERE created_at < ${ctx.now - RECEIPT_RETENTION_MS} LIMIT ${PRUNE_BATCH}`
+  );
   for (const { id } of expired) {
     ctx.docs.delete(inboundEmailReceipts, id);
   }

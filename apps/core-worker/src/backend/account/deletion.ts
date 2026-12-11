@@ -16,17 +16,9 @@ import type { GlobalDb } from "../reads/context";
 import { deleteAccountBackups } from "../vault/backup";
 import { BackupBucket } from "../vault/backupBucket";
 import { clearLocale } from "../vault/locale";
-import {
-  cardEmbeddings,
-  cards,
-  exportJobs,
-  fileUploadSessions,
-  importJobItems,
-  importJobs,
-  rateLimits,
-  vaultMeta,
-} from "../vault/schema";
+import { cards, importJobs, rateLimits, vaultMeta } from "../vault/schema";
 import { claimVaultSetup } from "../vault/setup";
+import { vaultRows } from "../vault/vaultSql";
 import { ignoreNotFound, workosCall } from "../workos/client";
 import { appError, refuse, type WriteContext } from "../writes/context";
 import { insertDispatch, queueObjectDeletion } from "../writes/outbox";
@@ -311,28 +303,31 @@ const deleteStoredRows = (ctx: WriteContext): boolean => {
       ),
     ]);
   }
-  const items = ctx.vault
-    .select({ key: importJobItems.extractedFileKey })
-    .from(importJobItems)
-    .all();
+  const items = vaultRows<{ key: string | null }>(
+    ctx.vault.sql<{
+      key: string | null;
+    }>`SELECT extracted_file_key AS "key" FROM import_job_items`
+  );
   queueObjectDeletion(
     ctx,
     items.map((item) => item.key ?? undefined)
   );
-  const exports = ctx.vault
-    .select({ key: exportJobs.artifactKey })
-    .from(exportJobs)
-    .all();
+  const exports = vaultRows<{ key: string | null }>(
+    ctx.vault.sql<{
+      key: string | null;
+    }>`SELECT artifact_key AS "key" FROM export_jobs`
+  );
   queueObjectDeletion(
     ctx,
     exports.flatMap(({ key }) =>
       key ? [key, `${key}.checkpoint.json`, `${key}.result.json`] : []
     )
   );
-  const uploads = ctx.vault
-    .select({ key: fileUploadSessions.sourceKey })
-    .from(fileUploadSessions)
-    .all();
+  const uploads = vaultRows<{ key: string }>(
+    ctx.vault.sql<{
+      key: string;
+    }>`SELECT source_key AS "key" FROM file_upload_sessions`
+  );
   queueObjectDeletion(
     ctx,
     uploads.map((upload) => upload.key)
@@ -358,10 +353,12 @@ const PURGE_IDS_PER_ROW = 500;
  */
 const queueVectorPurge = (ctx: WriteContext) => {
   const byShard = new Map<number, string[]>();
-  for (const row of ctx.vault
-    .select({ cardId: cardEmbeddings.cardId, shard: cardEmbeddings.shard })
-    .from(cardEmbeddings)
-    .all()) {
+  for (const row of vaultRows<{ cardId: string; shard: number | null }>(
+    ctx.vault.sql<{
+      cardId: string;
+      shard: number | null;
+    }>`SELECT card_id AS "cardId", shard FROM card_embeddings`
+  )) {
     if (row.shard !== null) {
       byShard.set(row.shard, [...(byShard.get(row.shard) ?? []), row.cardId]);
     }

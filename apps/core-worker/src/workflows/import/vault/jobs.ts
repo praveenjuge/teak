@@ -14,6 +14,7 @@ import {
   importJobItems,
   importJobs,
 } from "../../../backend/vault/schema";
+import { vaultRows } from "../../../backend/vault/vaultSql";
 import { refuse, type WriteContext } from "../../../backend/writes/context";
 import {
   insertDispatch,
@@ -548,13 +549,11 @@ export const deleteItemsPage = (
   if (readImportJob(ctx, jobId)) {
     assertAccountNotDeleting(ctx);
   }
-  const items = ctx.vault
-    .select({ id: importJobItems.id })
-    .from(importJobItems)
-    .where(eq(importJobItems.jobId, jobId))
-    .orderBy(asc(importJobItems.sourceIndex), asc(importJobItems.creationTime))
-    .limit(limit)
-    .all();
+  const items = vaultRows<{ id: string }>(
+    ctx.vault.sql<{
+      id: string;
+    }>`SELECT id FROM import_job_items WHERE job_id = ${jobId} ORDER BY source_index, creation_time LIMIT ${limit}`
+  );
   for (const item of items) {
     assertAccountNotDeleting(ctx);
     ctx.docs.delete(importJobItems, item.id);

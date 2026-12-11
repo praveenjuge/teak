@@ -1,6 +1,5 @@
 import { TRASH_RETENTION_MS } from "@teak/shared/constants";
 import type { Doc } from "@teak/shared/model";
-import { asc, eq } from "drizzle-orm";
 import { countTrashedCards } from "../search/reads";
 import {
   cards,
@@ -8,6 +7,7 @@ import {
   folderRuleApplications,
   folderRuleRunChanges,
 } from "../vault/schema";
+import { vaultRows } from "../vault/vaultSql";
 import { appError, refuse, type WriteContext } from "../writes/context";
 import { queueObjectDeletion } from "../writes/outbox";
 import { spendLimit } from "../writes/rateLimits";
@@ -164,13 +164,12 @@ export const emptyTrash = (ctx: WriteContext) => {
   const trash = countTrashedCards(ctx);
   if (trash.count > 0) {
     const startedAt = ctx.now;
-    const trashed = ctx.vault
-      .select({ id: cards.id, deletedAt: cards.deletedAt })
-      .from(cards)
-      .where(eq(cards.isDeleted, true))
-      .orderBy(asc(cards.savedAt), asc(cards.creationTime))
-      .all()
-      .filter((card) => (card.deletedAt ?? 0) <= startedAt);
+    const trashed = vaultRows<{ id: string; deletedAt: number | null }>(
+      ctx.vault.sql<{
+        id: string;
+        deletedAt: number | null;
+      }>`SELECT id, deleted_at AS "deletedAt" FROM cards WHERE is_deleted = 1 ORDER BY saved_at, creation_time`
+    ).filter((card) => (card.deletedAt ?? 0) <= startedAt);
     const deletePage = (offset: number) => {
       for (const { id } of trashed.slice(
         offset,

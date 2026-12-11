@@ -1,12 +1,11 @@
 import { MAX_CARD_LINKS, parseCardLinkIds } from "@teak/shared/cardLinks";
 import { cardDisplayTitle, cardPreviewText } from "@teak/shared/cardTitle";
 import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/tags";
-import { desc, eq } from "drizzle-orm";
 import { Schema } from "effect";
 import type { CardDoc } from "../cards/finish";
 import { type AppReads, appRead, DocumentId } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
-import { cardLinks } from "../vault/schema";
+import { vaultRows } from "../vault/vaultSql";
 import { loadCard, loadCards } from "./common";
 import { searchDocuments } from "./fts";
 import { cardListRange, takeRange } from "./lists";
@@ -130,13 +129,11 @@ const loadBacklinks = (
   limit: number,
   lookup: TitleLookup
 ) => {
-  const rows = ctx.vault
-    .select({ fromCardId: cardLinks.fromCardId })
-    .from(cardLinks)
-    .where(eq(cardLinks.toCardId, cardId))
-    .orderBy(desc(cardLinks.creationTime), desc(cardLinks.id))
-    .limit(BACKLINK_SCAN_LIMIT)
-    .all();
+  const rows = vaultRows<{ fromCardId: string }>(
+    ctx.vault.sql<{
+      fromCardId: string;
+    }>`SELECT from_card_id AS "fromCardId" FROM card_links WHERE to_card_id = ${cardId} ORDER BY creation_time DESC, id DESC LIMIT ${BACKLINK_SCAN_LIMIT}`
+  );
   const visible = loadCards(
     ctx,
     rows.map((row) => row.fromCardId)

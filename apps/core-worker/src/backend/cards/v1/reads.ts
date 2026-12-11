@@ -10,7 +10,7 @@ import {
 import { type CardOrderSort, isCardOrderSort } from "@teak/shared/search/sort";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlKey } from "@teak/shared/utils/urlKey";
-import { and, asc, desc, eq, gt, gte, isNull, or } from "drizzle-orm";
+import { and, asc, eq, gt, gte, or } from "drizzle-orm";
 import { Effect } from "effect";
 
 import type { ReadContext } from "../../reads/context";
@@ -24,7 +24,7 @@ import {
 } from "../../reads/v1/envelope";
 import { ORDERED_SORT_CARD_LIMIT, orderCards } from "../../search/ordered";
 import { cards, cardTombstones, folders } from "../../vault/schema";
-import { vaultDocument, vaultDocuments } from "../../vault/vaultSql";
+import { vaultDocument, vaultDocuments, vaultRows } from "../../vault/vaultSql";
 import { type CardDoc, finishedCardDetail, finishedCards } from "../finish";
 import { readOwnCard } from "../reads";
 import { CARD_TEXT_KINDS, type CardTextKind, cardContent } from "./cardContent";
@@ -716,13 +716,11 @@ const findDuplicateCard = (ctx: ReadContext, call: V1Call) => {
   }
   const key = urlKey(url);
   const [row] = key
-    ? ctx.vault
-        .select({ id: cards.id })
-        .from(cards)
-        .where(and(eq(cards.urlKey, key), isNull(cards.isDeleted)))
-        .orderBy(desc(cards.creationTime), desc(cards.id))
-        .limit(1)
-        .all()
+    ? vaultRows<{ id: string }>(
+        ctx.vault.sql<{
+          id: string;
+        }>`SELECT id FROM cards WHERE url_key = ${key} AND is_deleted IS NULL ORDER BY creation_time DESC, id DESC LIMIT 1`
+      )
     : [];
   return v1Json(200, { cardId: row?.id ?? null });
 };

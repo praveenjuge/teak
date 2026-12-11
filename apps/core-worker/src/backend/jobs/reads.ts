@@ -1,16 +1,10 @@
 import type { Doc } from "@teak/shared/model";
-import { eq } from "drizzle-orm";
 import { Schema } from "effect";
 import { readOwnCard } from "../cards/reads";
 import { type AppReads, appRead, DocumentId, ReadError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
-import {
-  importJobItems,
-  importJobs,
-  linkChecks,
-  linkPasteJobs,
-} from "../vault/schema";
-import { vaultDocument, vaultDocuments } from "../vault/vaultSql";
+import { importJobItems, importJobs, linkPasteJobs } from "../vault/schema";
+import { vaultDocument, vaultDocuments, vaultRows } from "../vault/vaultSql";
 import { readLatestExport } from "./exports";
 
 // Work that runs in the background: the latest export (`dataExport.ts`)
@@ -82,12 +76,12 @@ const linkCheck = (ctx: ReadContext, cardId: string) => {
   if (!readOwnCard(ctx, cardId)) {
     return null;
   }
-  const rows = ctx.vault
-    .select({ outcome: linkChecks.outcome, checkedAt: linkChecks.checkedAt })
-    .from(linkChecks)
-    .where(eq(linkChecks.cardId, cardId))
-    .limit(2)
-    .all();
+  const rows = vaultRows<{ outcome: string | null; checkedAt: number | null }>(
+    ctx.vault.sql<{
+      outcome: string | null;
+      checkedAt: number | null;
+    }>`SELECT outcome, checked_at AS "checkedAt" FROM link_checks WHERE card_id = ${cardId} LIMIT 2`
+  );
   if (rows.length > 1) {
     throw new Error("unique() query returned more than one result");
   }

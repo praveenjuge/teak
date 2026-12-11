@@ -15,6 +15,7 @@ import { Schema } from "effect";
 import { createCardForUser } from "../../cards/createCard";
 import { ReadError } from "../../reads/appApi";
 import { linkPasteJobs } from "../../vault/schema";
+import { vaultRows } from "../../vault/vaultSql";
 import { type AppWrites, appWrite } from "../../writes/appWrite";
 import { errorCode, refuse, type WriteContext } from "../../writes/context";
 import { queueBackendEvent } from "../../writes/outbox";
@@ -216,12 +217,11 @@ export const startLinkPaste = (
       `Paste at most ${LINK_PASTE_MAX_INPUT} lines at a time`
     );
   }
-  const [running] = ctx.vault
-    .select({ id: linkPasteJobs.id })
-    .from(linkPasteJobs)
-    .where(eq(linkPasteJobs.status, "running"))
-    .limit(1)
-    .all();
+  const [running] = vaultRows<{ id: string }>(
+    ctx.vault.sql<{
+      id: string;
+    }>`SELECT id FROM link_paste_jobs WHERE status = ${"running"} LIMIT 1`
+  );
   if (running) {
     throw refuse(
       LINK_PASTE_ACTIVE_CODE,

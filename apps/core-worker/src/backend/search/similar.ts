@@ -6,12 +6,11 @@ import {
   SIMILAR_MIN_SCORE,
 } from "@teak/shared/search/semantic";
 import { tokenizeSearchInput } from "@teak/shared/search/tokenization";
-import { eq } from "drizzle-orm";
 import { Schema } from "effect";
 import type { CardDoc } from "../cards/finish";
 import { appRead } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
-import { cardEmbeddings } from "../vault/schema";
+import { vaultRows } from "../vault/vaultSql";
 import type { SemanticRanking } from "./caches";
 import { loadCard, loadCardMap } from "./common";
 import { movedTranscriptSearchText } from "./documentSearch";
@@ -109,12 +108,11 @@ export const similarAnchorSummary = appRead(
     if (!card || card.isDeleted) {
       return { status: "unavailable" as const };
     }
-    const [embedding] = ctx.vault
-      .select({ hash: cardEmbeddings.hash })
-      .from(cardEmbeddings)
-      .where(eq(cardEmbeddings.cardId, card._id))
-      .limit(1)
-      .all();
+    const [embedding] = vaultRows<{ hash: string | null }>(
+      ctx.vault.sql<{
+        hash: string | null;
+      }>`SELECT hash FROM card_embeddings WHERE card_id = ${card._id} LIMIT 1`
+    );
     return {
       status:
         embedding?.hash === null || embedding?.hash === undefined

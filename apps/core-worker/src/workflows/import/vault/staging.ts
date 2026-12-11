@@ -1,7 +1,6 @@
 import type { CardType } from "@teak/shared/constants";
 import type { Doc } from "@teak/shared/model";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
-import { and, eq } from "drizzle-orm";
 import {
   createCardForUser,
   findCardByUrl,
@@ -14,6 +13,7 @@ import {
   importJobItems,
   importJobs,
 } from "../../../backend/vault/schema";
+import { vaultRows } from "../../../backend/vault/vaultSql";
 import type { WriteContext } from "../../../backend/writes/context";
 import {
   queueBackendEvent,
@@ -109,17 +109,11 @@ export const recordFailures = (
   const { job } = loadStagedJob(ctx, jobId);
   assertAccountNotDeleting(ctx);
   for (const item of items) {
-    const [exists] = ctx.vault
-      .select({ id: importJobItems.id })
-      .from(importJobItems)
-      .where(
-        and(
-          eq(importJobItems.jobId, jobId),
-          eq(importJobItems.sourceIndex, item.sourceIndex)
-        )
-      )
-      .limit(1)
-      .all();
+    const [exists] = vaultRows<{ id: string }>(
+      ctx.vault.sql<{
+        id: string;
+      }>`SELECT id FROM import_job_items WHERE job_id = ${jobId} AND source_index = ${item.sourceIndex} LIMIT 1`
+    );
     if (!exists) {
       insertFailedItem(ctx, job, item);
     }

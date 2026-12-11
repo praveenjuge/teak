@@ -1,9 +1,8 @@
 import type { Value } from "@teak/shared/wireValue";
-import { eq } from "drizzle-orm";
 import { Effect } from "effect";
 import type { WorkflowRpcGuard } from "../../protocol";
 import { ReadError } from "../reads/appApi";
-import { cards } from "../vault/schema";
+import { vaultRows } from "../vault/vaultSql";
 import type { WriteContext } from "../writes/context";
 import type { BackgroundContext } from "./context";
 
@@ -68,12 +67,11 @@ const refusal = (error: unknown): VaultCallError => {
  * write is refused (`WORKFLOW_RPC_ERROR_CODES`) and the run ends as skipped.
  */
 export const checkGuard = (ctx: WriteContext, guard: WorkflowRpcGuard) => {
-  const [row] = ctx.vault
-    .select({ processingRev: cards.processingRev })
-    .from(cards)
-    .where(eq(cards.id, guard.cardId))
-    .limit(1)
-    .all();
+  const [row] = vaultRows<{ processingRev: number | null }>(
+    ctx.vault.sql<{
+      processingRev: number | null;
+    }>`SELECT processing_rev AS "processingRev" FROM cards WHERE id = ${guard.cardId} LIMIT 1`
+  );
   if (!row) {
     throw new VaultCallError("card_missing", { code: "card_missing" });
   }

@@ -1,6 +1,6 @@
 import { TRASH_RETENTION_MS } from "@teak/shared/constants";
 import type { Doc } from "@teak/shared/model";
-import { and, eq, isNotNull, lt } from "drizzle-orm";
+import { lt } from "drizzle-orm";
 import { Effect } from "effect";
 import { listVaultObjects } from "../../coreBackground";
 import { pruneInboundReceipts } from "../../email/ingest";
@@ -27,8 +27,8 @@ import {
   linkedPdfs,
   searchRelevanceResults,
   semanticSearchResults,
-  workflowDispatches,
 } from "../vault/schema";
+import { vaultRows } from "../vault/vaultSql";
 import type { WriteContext } from "../writes/context";
 import { causeMessage, promised } from "./causeMessage";
 import type { BackgroundContext } from "./context";
@@ -70,18 +70,11 @@ const pages = Effect.fnUntraced(function* (
 const cleanUpTrash: VaultSweep = Effect.fn("sweeps.trash")(function* (bg) {
   const cutoff = bg.now() - TRASH_RETENTION_MS;
   const due = yield* bg.writing((ctx) =>
-    ctx.vault
-      .select({ id: cards.id })
-      .from(cards)
-      .where(
-        and(
-          eq(cards.isDeleted, true),
-          isNotNull(cards.deletedAt),
-          lt(cards.deletedAt, cutoff)
-        )
-      )
-      .limit(SWEEP_BATCH * MAX_SWEEP_WRITES)
-      .all()
+    vaultRows<{ id: string }>(
+      ctx.vault.sql<{
+        id: string;
+      }>`SELECT id FROM cards WHERE is_deleted = 1 AND deleted_at IS NOT NULL AND deleted_at < ${cutoff} LIMIT ${SWEEP_BATCH * MAX_SWEEP_WRITES}`
+    )
   );
   for (const { id } of due) {
     yield* bg
@@ -141,12 +134,11 @@ const cleanUpFolderRuleRuns: VaultSweep = (bg) =>
         });
         continue;
       }
-      const changes = ctx.vault
-        .select({ id: folderRuleRunChanges.id })
-        .from(folderRuleRunChanges)
-        .where(eq(folderRuleRunChanges.runId, run._id))
-        .limit(FOLDER_RULE_CLEANUP_BATCH_SIZE)
-        .all();
+      const changes = vaultRows<{ id: string }>(
+        ctx.vault.sql<{
+          id: string;
+        }>`SELECT id FROM folder_rule_run_changes WHERE run_id = ${run._id} LIMIT ${FOLDER_RULE_CLEANUP_BATCH_SIZE}`
+      );
       for (const change of changes) {
         ctx.docs.delete(folderRuleRunChanges, change.id);
       }
@@ -169,17 +161,11 @@ const PENDING_STALL_MS = 15 * 60 * 1000;
 const watchOutbox: VaultSweep = Effect.fn("sweeps.outboxWatch")(function* (bg) {
   const stalled = yield* bg.writing(
     (ctx) =>
-      ctx.vault
-        .select({ id: workflowDispatches.id })
-        .from(workflowDispatches)
-        .where(
-          and(
-            eq(workflowDispatches.state, "pending"),
-            lt(workflowDispatches.notBefore, ctx.now - PENDING_STALL_MS)
-          )
-        )
-        .limit(100)
-        .all().length
+      vaultRows<{ id: string }>(
+        ctx.vault.sql<{
+          id: string;
+        }>`SELECT id FROM workflow_dispatches WHERE state = ${"pending"} AND not_before < ${ctx.now - PENDING_STALL_MS} LIMIT 100`
+      ).length
   );
   if (stalled > 0) {
     yield* Effect.logError("[sweep] workflow_dispatch_stalled", {
@@ -205,11 +191,9 @@ const sweepVectorLedger: VaultSweep = Effect.fn("sweeps.vectorLedger")(
         ctx.docs.sql`LIMIT ${10_000}`
       );
       const cardIds = new Set(
-        ctx.vault
-          .select({ id: cards.id })
-          .from(cards)
-          .all()
-          .map((row) => row.id)
+        vaultRows<{ id: string }>(
+          ctx.vault.sql<{ id: string }>`SELECT id FROM cards`
+        ).map((row) => row.id)
       );
       const counts = {
         exhausted: 0,

@@ -3,8 +3,7 @@ import {
   CARD_ERROR_MESSAGES,
   FREE_TIER_LIMIT,
 } from "@teak/shared/constants";
-import { and, count, isNull, ne } from "drizzle-orm";
-import { cards } from "../vault/schema";
+import { vaultRow } from "../vault/vaultSql";
 import { refuse, type WriteContext } from "../writes/context";
 
 // The free plan's card count: the cards out of Trash, counted
@@ -13,16 +12,11 @@ import { refuse, type WriteContext } from "../writes/context";
 
 /** Cards out of Trash, leaving out `exceptId`. */
 const countActiveCards = (ctx: WriteContext, exceptId?: string): number =>
-  ctx.vault
-    .select({ n: count() })
-    .from(cards)
-    .where(
-      and(
-        isNull(cards.isDeleted),
-        exceptId === undefined ? undefined : ne(cards.id, exceptId)
-      )
-    )
-    .get()?.n ?? 0;
+  vaultRow<{ n: number }>(
+    ctx.vault.sql<{
+      n: number;
+    }>`SELECT count(*) AS "n" FROM cards WHERE is_deleted IS NULL ${exceptId === undefined ? ctx.vault.sql`` : ctx.vault.sql`AND id <> ${exceptId}`}`
+  )?.n ?? 0;
 
 /**
  * Refuses once the free plan is full: before a card starts counting, or

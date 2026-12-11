@@ -5,9 +5,9 @@ import {
   CARD_SEARCH_TEXT_FIELDS,
   highlightSearchText,
 } from "@teak/shared/search/searchText";
-import { asc, eq } from "drizzle-orm";
 import { syncCardTagRows } from "../tags/tagRows";
-import { cardSearchDocuments, cards, highlights } from "../vault/schema";
+import { cardSearchDocuments, cards } from "../vault/schema";
+import { vaultRows } from "../vault/vaultSql";
 import type { WriteContext } from "../writes/context";
 import {
   deleteCardHighlightRows,
@@ -84,13 +84,12 @@ const searchRowOf = (ctx: WriteContext, cardId: string): SearchDoc | null => {
 const highlightTextOf = (ctx: WriteContext, card: CardDoc) =>
   card.hasHighlights
     ? highlightSearchText(
-        ctx.vault
-          .select({ note: highlights.note, quote: highlights.quote })
-          .from(highlights)
-          .where(eq(highlights.cardId, card._id))
-          .orderBy(asc(highlights.createdAt), asc(highlights.creationTime))
-          .limit(MAX_HIGHLIGHTS_PER_CARD * 2)
-          .all()
+        vaultRows<{ note: string | null; quote: string }>(
+          ctx.vault.sql<{
+            note: string | null;
+            quote: string;
+          }>`SELECT note, quote FROM highlights WHERE card_id = ${card._id} ORDER BY created_at, creation_time LIMIT ${MAX_HIGHLIGHTS_PER_CARD * 2}`
+        )
       )
     : undefined;
 
