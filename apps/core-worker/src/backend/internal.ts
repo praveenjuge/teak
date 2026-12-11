@@ -1,9 +1,9 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { Effect } from "effect";
-import { type Context, Hono, type MiddlewareHandler } from "hono";
+import { type Context, Hono } from "hono";
 import { fromPromise } from "../boundary/entry";
-import { answerJson, handle } from "../boundary/route";
+import { answerJson, handle, handleMiddleware } from "../boundary/route";
 import { errorMessage } from "../errors";
 import { GlobalDatabase, type VaultStub, Vaults } from "../services";
 import { readSecret, settings } from "../services/config";
@@ -22,22 +22,26 @@ interface InternalEnv {
 
 const digest = (value: string) => createHash("sha256").update(value).digest();
 
-const requireAdmin: MiddlewareHandler<InternalEnv> = async (c, next) => {
-  const { env } = c;
-  const expected = readSecret(env, settings.teakApiAdminToken);
-  if (!expected) {
-    return c.json({ code: "NOT_FOUND", error: "No such route" }, 404);
-  }
-  const header = c.req.header("Authorization") ?? "";
-  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-  if (!(token && timingSafeEqual(digest(token), digest(expected)))) {
-    return c.json(
-      { code: "UNAUTHENTICATED", error: "Admin token needed" },
-      401
-    );
-  }
-  await next();
-};
+const requireAdmin = handleMiddleware<InternalEnv>((c, next) =>
+  Effect.gen(function* () {
+    const expected = readSecret(c.env, settings.teakApiAdminToken);
+    if (!expected) {
+      return yield* answerJson(
+        { code: "NOT_FOUND", error: "No such route" },
+        404
+      );
+    }
+    const header = c.req.header("Authorization") ?? "";
+    const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+    if (!(token && timingSafeEqual(digest(token), digest(expected)))) {
+      return yield* answerJson(
+        { code: "UNAUTHENTICATED", error: "Admin token needed" },
+        401
+      );
+    }
+    yield* next;
+  })
+);
 
 /**
  * Teak user IDs are `teak_<id>` (older ones other plain IDs). A name with a
@@ -180,7 +184,7 @@ export const internalRoutes = () => {
         }
         const restored = yield* Vaults.use((vaults) =>
           vaults.call(
-            userId,
+            userId, // async: the RPC answer is a union TS can't infer otherwise.
             async (vault) => await vault.restoreFromBackup(userId, key)
           )
         );
@@ -260,6 +264,7 @@ export const internalRoutes = () => {
           .pipe(Effect.ignore);
         const recovered = yield* vaults.call(
           userId,
+          // async: the RPC answer is a union TS can't infer otherwise.
           async (stub) => await stub.reconcileAfterRecovery(before)
         );
         if (!recovered.applied) {
