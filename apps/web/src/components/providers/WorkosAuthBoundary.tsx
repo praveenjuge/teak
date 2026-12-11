@@ -10,11 +10,12 @@ import { AppLoading } from "@/components/app-shell/AppLoading";
 import { Button } from "@/components/ui/button";
 import { useSignOut } from "@/hooks/useSignOut";
 import { v1Mutation } from "@/lib/appQueries";
-import { skipToken, useMutation, useQuery } from "@/lib/appStore";
+import { skipToken, useAppStore, useMutation, useQuery } from "@/lib/appStore";
 import { readAuthMethod } from "@/lib/auth-method";
 import { signInPath } from "@/lib/authUrls";
+import { keepLibrarySnapshot } from "@/lib/librarySnapshot";
 import { accountQueries } from "@/lib/queries/account";
-import { after, useScoped } from "@/lib/scoped";
+import { after, resource, useScoped, useScopedLayout } from "@/lib/scoped";
 import { StatusScreen } from "../StatusScreen";
 import { useAppAuth } from "./AppDataProvider";
 import { AuthUnavailable } from "./AuthUnavailable";
@@ -86,6 +87,15 @@ export function WorkosAuthBoundary({
     setOwner({ identity, teakUserId: profile.id });
   }
   const ownerId = owner?.identity === identity ? owner.teakUserId : null;
+  const store = useAppStore();
+  const snapshotOwner = signedIn && profile?.id === ownerId ? ownerId : null;
+  useScopedLayout(
+    () =>
+      resource(() =>
+        snapshotOwner ? keepLibrarySnapshot(store, snapshotOwner) : undefined
+      ),
+    [store, snapshotOwner]
+  );
   const [bootstrap, setBootstrap] = useState<{
     identity: string;
     result: Bootstrap;
