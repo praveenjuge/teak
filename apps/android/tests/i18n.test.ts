@@ -60,14 +60,17 @@ describe("Android string resources", () => {
       "#FF5500",
       "recordCorner",
     ]);
-    const literals = kotlinFiles(ANDROID).flatMap((file) =>
-      [...readFileSync(file, "utf8").matchAll(ui)]
-        .filter((match) => {
-          const text = (match[1] ?? match[2]) as string;
-          return !allowed.has(text);
-        })
-        .map((match) => `${relative(ANDROID, file)}: ${match[0]}`)
-    );
+    // V1Wire.kt is generated from the /v1 schemas: its enum entries (`Text("text")`) are wire values, not UI.
+    const literals = kotlinFiles(ANDROID)
+      .filter((file) => !file.endsWith("/V1Wire.kt"))
+      .flatMap((file) =>
+        [...readFileSync(file, "utf8").matchAll(ui)]
+          .filter((match) => {
+            const text = (match[1] ?? match[2]) as string;
+            return !allowed.has(text);
+          })
+          .map((match) => `${relative(ANDROID, file)}: ${match[0]}`)
+      );
     expect(literals).toEqual([]);
   });
 

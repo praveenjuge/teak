@@ -5,7 +5,7 @@ import Testing
 /// Reads every sample in `v1Samples.json` (made from the `/v1` Effect Schemas by `packages/api`) into its generated
 /// model, writes it back, and expects what the generator says the model keeps. Android's `V1WireTest` reads the same
 /// samples.
-struct V1WireTests {
+@Suite(.english) struct V1WireTests {
     struct Sample: Decodable, Sendable {
         let sent: JSONValue
         let kept: JSONValue
