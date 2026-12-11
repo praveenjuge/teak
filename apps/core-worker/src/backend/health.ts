@@ -1,5 +1,4 @@
 import { Duration, Effect, Layer } from "effect";
-import globalJournal from "../../migrations/global/meta/_journal.json";
 import { GlobalDatabase, Vaults } from "../services";
 import { log } from "../services/logging";
 import type { Env } from "./env";
@@ -12,8 +11,22 @@ const PROBE_VAULT = "__healthz__";
 // Wrangler's own bookkeeping table for `wrangler d1 migrations apply`.
 const D1_MIGRATIONS = "d1_migrations";
 
-/** The D1 migrations this Worker ships; `bun run deploy` applies them first. */
-export const GLOBAL_MIGRATIONS = globalJournal.entries.length;
+/**
+ * The D1 migrations this Worker ships (migrations/global), in order;
+ * `bun run deploy` applies them first. A test holds it to the folder.
+ */
+export const GLOBAL_MIGRATION_NAMES = [
+  "0000_api_idempotency_keys",
+  "0001_convex_global_tables",
+  "0002_shadow_reads",
+  "0003_users_moved_to_cloudflare",
+  "0004_sweep_runs",
+  "0005_account_router",
+  "0006_drop_shadow_tables",
+  "0007_drop_account_router",
+] as const;
+
+export const GLOBAL_MIGRATIONS = GLOBAL_MIGRATION_NAMES.length;
 
 const CORE_TIMEOUT_MS = 5000;
 

@@ -1,10 +1,12 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { fakeState } from "../test/storage";
+import {
+  fakeState,
+  migrationFiles,
+  migrationStatements,
+} from "../test/storage";
 import {
   appliedVaultMigrations,
   migrateVault,
@@ -13,8 +15,6 @@ import {
   VAULT_MIGRATIONS_TABLE,
 } from "./vaultMigrations";
 import { vaultSqlClient } from "./vaultStorage";
-
-const MIGRATIONS = join(import.meta.dir, "../../../migrations/vault");
 
 const run = <A, E>(
   db: Database,
@@ -37,19 +37,15 @@ const drizzleMigrated = (count: number) => {
   db.run(
     "CREATE TABLE __drizzle_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, hash text NOT NULL, created_at numeric)"
   );
-  const journal = JSON.parse(
-    readFileSync(join(MIGRATIONS, "meta/_journal.json"), "utf8")
-  ) as { entries: { tag: string; when: number }[] };
-  for (const entry of journal.entries.slice(0, count)) {
-    for (const statement of readFileSync(
-      join(MIGRATIONS, `${entry.tag}.sql`),
-      "utf8"
-    ).split("--> statement-breakpoint")) {
+  for (const [at, { name, text }] of migrationFiles("vault")
+    .slice(0, count)
+    .entries()) {
+    for (const statement of migrationStatements(text)) {
       db.run(statement);
     }
     db.run(
       "INSERT INTO __drizzle_migrations (hash, created_at) VALUES (?, ?)",
-      [entry.tag, entry.when]
+      [name, at]
     );
   }
   return db;

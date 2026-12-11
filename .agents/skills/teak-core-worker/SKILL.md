@@ -14,7 +14,7 @@ Read "Rules every change keeps" in `apps/docs/content/docs/(open-source)/archite
 - A `NonRetryableError` reaches the workflow as a plain `Error` whose message starts with `NonRetryableError: `; match step errors with that prefix in mind.
 - After changing `wrangler.jsonc`, run `bun run generate` and commit the regenerated `apps/core-worker/self-host/wrangler.jsonc` with it; never edit that file by hand (`scripts/repo/generated-copies.test.ts` checks).
 - `worker-configuration.d.ts` is git-ignored; `bun install` and the `generate` task that typecheck runs first write it from `wrangler.jsonc` (`bun run generate` by hand).
-- After a D1 or vault schema change run `bun run db:generate` and commit `migrations/`; never edit a shipped migration.
+- A D1 or vault schema change is a new hand-written SQL file in `migrations/global` or `migrations/vault` (statements split by `--> statement-breakpoint`), the table definition in `src/backend/global/schema.ts` or `src/backend/vault/schema/` changed to match (`migrations.test.ts` checks every migrated table against them), and for the vault the file added to `VAULT_MIGRATION_FILES` in `src/backend/vault/vaultMigrations.ts`. Never edit a shipped migration.
 
 ## Prove the change
 

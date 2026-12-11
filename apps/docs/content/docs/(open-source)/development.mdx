@@ -114,7 +114,7 @@ A package two or more workspaces use takes its version from the `catalog` in the
 An override is only for a dependency whose own range keeps out the version we need; a patched version its range already allows stays in the lockfile without one. Each one and why:
 
 - `react`, `react-dom`, `@types/react`, `@types/react-dom`, `playwright-core`: `@raycast/api` and `@e2e-dev/web` pin exact versions, so the pin keeps one copy across the monorepo. Each has the same version in the catalog; move both together (`scripts/repo/repo-hygiene.test.ts` checks).
-- `esbuild`: Wrangler pins one version, and `drizzle-kit`'s `@esbuild-kit` asks for 0.18, which has a dev-server advisory; one patched copy serves all.
+- `esbuild`: Wrangler pins one version, and the override keeps one patched copy for every tool that bundles.
 - `@tiptap/markdown` → `marked`: the editor still asks for marked 17, and has to read notes with the same marked 18 as the rest of Teak, or a note with an empty list item falls back to plain Markdown.
 - Raycast's `minimatch`: ESLint and `typescript-estree` still ask for minimatch 10, and every 10.x has open advisories.
 

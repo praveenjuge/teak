@@ -5,9 +5,9 @@ import {
   type RelevanceScore,
   relevanceSearchKey,
 } from "@teak/shared/search/relevance";
-import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { Effect } from "effect";
 import type { ReadContext } from "../reads/context";
+import type { AnyTable } from "../schema/table";
 import { searchRelevanceResults, semanticSearchResults } from "../vault/schema";
 import { asc, eq, orderBy, sql, whereClause } from "../vault/sqlExpr";
 import { vaultDocument } from "../vault/vaultSql";
@@ -25,7 +25,7 @@ const firstEntry = <T>(
 ): T | null =>
   vaultDocument<T>(
     ctx.vault,
-    table as SQLiteTable,
+    table as AnyTable,
     sql`${whereClause(eq(table.key, key))} ${orderBy(asc(table.creationTime), asc(table.id))} LIMIT ${1}`
   );
 

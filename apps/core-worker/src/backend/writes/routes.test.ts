@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { eq } from "drizzle-orm";
 import { Effect } from "effect";
 import { createApp } from "../app";
 import type { Env } from "../env";
@@ -8,7 +7,7 @@ import * as globalSchema from "../global/schema";
 import type { ReadCall } from "../reads/serve";
 import { serveRead } from "../reads/serve";
 import { CLIENT_ID, fakeAuthKit } from "../test/authKit";
-import { testGlobal } from "../test/storage";
+import { selectRows, testGlobal, updateRows } from "../test/storage";
 import {
   type Scenario,
   scenario,
@@ -17,6 +16,7 @@ import {
 } from "../test/vaultScenario";
 import { documents } from "../test/writeCalls";
 import * as vault from "../vault/schema";
+import { eq } from "../vault/sqlExpr";
 import { serveWrite, type WriteCall } from "./serve";
 
 // The write routes through the whole app, with writes on (as on a local
@@ -103,12 +103,14 @@ describe("/v1 writes", () => {
     );
     expect(created.status).toBe(200);
     const db = testGlobal(world.d1);
-    const [row] = await db.select().from(globalSchema.apiKeys);
+    const [row] = await selectRows(db, globalSchema.apiKeys);
     expect(row?.lastUsedAt).toBeNumber();
-    await db
-      .update(globalSchema.apiKeys)
-      .set({ status: "revoked" })
-      .where(eq(globalSchema.apiKeys.id, row?.id ?? ""));
+    await updateRows(
+      db,
+      globalSchema.apiKeys,
+      { status: "revoked" },
+      eq(globalSchema.apiKeys.id, row?.id ?? "")
+    );
     const refused = await app.request(
       "/v1/cards",
       { headers: { Authorization: `Bearer ${key}` } },

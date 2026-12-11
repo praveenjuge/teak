@@ -1,4 +1,3 @@
-import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { Fragment } from "effect/sql/Statement";
 import {
   decodeRow,
@@ -9,6 +8,7 @@ import {
   tableCodec,
 } from "../documents/codec";
 import type { VaultDb } from "../reads/context";
+import type { AnyTable, FieldOf } from "../schema/table";
 import { vaultRows, vaultRun } from "../vault/vaultSql";
 
 // Document writes on a vault's SQLite: insert, patch, replace and delete whole
@@ -18,9 +18,9 @@ import { vaultRows, vaultRun } from "../vault/vaultSql";
 // text changes). Every call is synchronous: writes run inside the vault's
 // transaction.
 
-const CODECS = new Map<SQLiteTable, TableCodec>();
+const CODECS = new Map<AnyTable, TableCodec>();
 
-const codecOf = (table: SQLiteTable): TableCodec => {
+const codecOf = (table: AnyTable): TableCodec => {
   let codec = CODECS.get(table);
   if (!codec) {
     codec = tableCodec(table);
@@ -65,11 +65,8 @@ export type Fields = Record<string, unknown>;
  * The fields a document of `T` may set: its columns' names, so a field the
  * table has no column for fails to compile.
  */
-export type FieldsOf<T extends SQLiteTable> = {
-  [K in Exclude<
-    keyof T["$inferInsert"],
-    "id" | "creationTime" | "seq"
-  >]?: unknown;
+export type FieldsOf<T extends AnyTable> = {
+  [K in Exclude<FieldOf<T>, "id" | "creationTime" | "seq">]?: unknown;
 };
 
 const withoutUndefined = (document: Fields): StoredDocument =>
@@ -101,7 +98,7 @@ export class VaultDocs {
   }
 
   /** The documents of `table` that `rest` (WHERE, ORDER BY, LIMIT) picks. */
-  all<D = StoredDocument>(table: SQLiteTable, rest?: Fragment): D[] {
+  all<D = StoredDocument>(table: AnyTable, rest?: Fragment): D[] {
     const { sql } = this.db;
     return vaultRows<Row>(
       sql<Row>`SELECT * FROM ${sql(codecOf(table).name)} ${rest ?? sql``}`
@@ -109,12 +106,12 @@ export class VaultDocs {
   }
 
   /** The first document `rest` picks, or null. */
-  first<D = StoredDocument>(table: SQLiteTable, rest?: Fragment): D | null {
+  first<D = StoredDocument>(table: AnyTable, rest?: Fragment): D | null {
     return this.all<D>(table, rest)[0] ?? null;
   }
 
   /** `ctx.db.get`: the document with this ID, or null. */
-  get<D = StoredDocument>(table: SQLiteTable, id: string): D | null {
+  get<D = StoredDocument>(table: AnyTable, id: string): D | null {
     const { sql } = this.db;
     return this.first<D>(
       table,
@@ -123,7 +120,7 @@ export class VaultDocs {
   }
 
   /** `ctx.db.insert`: stores a new document and returns its ID. */
-  insert<T extends SQLiteTable>(table: T, fields: FieldsOf<T>): string {
+  insert<T extends AnyTable>(table: T, fields: FieldsOf<T>): string {
     const codec = codecOf(table);
     const id = newDocumentId();
     const row = encode(codec, {
@@ -141,11 +138,7 @@ export class VaultDocs {
    * a field) and writes the columns that changed. Throws for a missing
    * document.
    */
-  patch<T extends SQLiteTable>(
-    table: T,
-    id: string,
-    fields: FieldsOf<T>
-  ): void {
+  patch<T extends AnyTable>(table: T, id: string, fields: FieldsOf<T>): void {
     const current = this.get(table, id);
     if (!current) {
       throw new Error(`patch on missing document ${id}`);
@@ -154,11 +147,7 @@ export class VaultDocs {
   }
 
   /** `ctx.db.replace`: the document becomes `value`, keeping its system fields. */
-  replace<T extends SQLiteTable>(
-    table: T,
-    id: string,
-    value: FieldsOf<T>
-  ): void {
+  replace<T extends AnyTable>(table: T, id: string, value: FieldsOf<T>): void {
     const current = this.get(table, id);
     if (!current) {
       throw new Error(`replace on missing document ${id}`);
@@ -171,7 +160,7 @@ export class VaultDocs {
   }
 
   /** `ctx.db.delete`. */
-  delete(table: SQLiteTable, id: string): void {
+  delete(table: AnyTable, id: string): void {
     const codec = codecOf(table);
     const { sql } = this.db;
     vaultRun(
@@ -180,7 +169,7 @@ export class VaultDocs {
   }
 
   private write(
-    table: SQLiteTable,
+    table: AnyTable,
     id: string,
     current: StoredDocument,
     next: Fields

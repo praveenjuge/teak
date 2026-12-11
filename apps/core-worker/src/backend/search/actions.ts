@@ -6,7 +6,6 @@ import {
   SEMANTIC_TOP_K,
   semanticRequestFor,
 } from "@teak/shared/search/semantic";
-import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { Effect, Schema } from "effect";
 import {
   type AccountContext,
@@ -20,6 +19,7 @@ import {
   semanticRanking,
 } from "../cards/v1/cardSemantic";
 import { DocumentId } from "../reads/appApi";
+import type { AnyTable } from "../schema/table";
 import {
   cards,
   searchRelevanceResults,
@@ -69,9 +69,9 @@ const writeEntry = (
   row: Record<string, unknown>
 ) => {
   if (existing) {
-    ctx.docs.replace(table as SQLiteTable, existing._id, row);
+    ctx.docs.replace(table as AnyTable, existing._id, row);
   } else {
-    ctx.docs.insert(table as SQLiteTable, row);
+    ctx.docs.insert(table as AnyTable, row);
   }
 };
 

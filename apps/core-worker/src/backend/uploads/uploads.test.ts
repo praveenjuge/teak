@@ -4,6 +4,7 @@ import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import { MARKDOWN_CONTENT_MAX_BYTES } from "@teak/shared/markdown";
 import { accountStorageObjects } from "../global/schema";
 import { backgroundFor, fakeCore } from "../test/fakeCore";
+import { selectRows } from "../test/storage";
 import {
   doc,
   type Scenario,
@@ -51,9 +52,10 @@ beforeEach(async () => {
 
 const owned = async () =>
   (
-    await world.writeStores.global
-      .select({ key: accountStorageObjects.key })
-      .from(accountStorageObjects)
+    await selectRows<{ key: string }>(
+      world.writeStores.global,
+      accountStorageObjects
+    )
   ).map((row) => row.key);
 
 const outbox = () => documents(world, vault.workflowDispatches);

@@ -6,7 +6,6 @@ import {
   expect,
   test,
 } from "bun:test";
-import { eq } from "drizzle-orm";
 import { createApp } from "../app";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
@@ -19,7 +18,7 @@ import {
   fakeConnectIssuer,
   MCP_RESOURCE,
 } from "../test/connectTokens";
-import { testGlobal } from "../test/storage";
+import { selectRows, testGlobal } from "../test/storage";
 import {
   doc,
   type Scenario,
@@ -27,6 +26,7 @@ import {
   TEAK_USER,
   userDoc,
 } from "../test/vaultScenario";
+import { eq } from "../vault/sqlExpr";
 import { serveWrite, type WriteCall } from "../writes/serve";
 
 // WorkOS Connect tokens on `/v1`, checked by the backend itself
@@ -78,10 +78,11 @@ const getMe = async (token: string, extra: Partial<Env> = {}) => {
 };
 
 const consents = () =>
-  testGlobal(world.d1)
-    .select()
-    .from(globalSchema.workosConsents)
-    .where(eq(globalSchema.workosConsents.consentId, CONSENT_ID));
+  selectRows(
+    testGlobal(world.d1),
+    globalSchema.workosConsents,
+    eq(globalSchema.workosConsents.consentId, CONSENT_ID)
+  );
 
 describe("a Connect token on /v1", () => {
   test("is accepted for its owner, and its consent recorded", async () => {

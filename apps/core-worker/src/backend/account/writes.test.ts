@@ -1,13 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { POLAR_PLAN_IDS } from "@teak/shared/polarPlans";
-import { eq } from "drizzle-orm";
 import { Effect } from "effect";
 import { validateKey } from "../global/apiKeys";
 import * as globalSchema from "../global/schema";
 import { USER_ID } from "../test/authKit";
 import { fakeBucket } from "../test/bucket";
 import { callApp } from "../test/readCalls";
-import { testGlobal } from "../test/storage";
+import { selectRows, testGlobal, updateRows } from "../test/storage";
 import {
   doc,
   type Scenario,
@@ -18,6 +17,7 @@ import {
 import { documents, writeApp } from "../test/writeCalls";
 import { backupKey } from "../vault/backup";
 import * as vault from "../vault/schema";
+import { eq } from "../vault/sqlExpr";
 import { vaultRun } from "../vault/vaultSql";
 import { continueAccountDeletion, vaultIsDeleting } from "./deletion";
 
@@ -187,10 +187,12 @@ describe("API keys", () => {
 
 describe("Settings", () => {
   test("Save by email needs a verified sign-in address", async () => {
-    await global()
-      .update(globalSchema.users)
-      .set({ emailVerified: false })
-      .where(eq(globalSchema.users.teakUserId, TEAK_USER));
+    await updateRows(
+      global(),
+      globalSchema.users,
+      { emailVerified: false },
+      eq(globalSchema.users.teakUserId, TEAK_USER)
+    );
     const refused = await writeApp(world, "inbound/settings:enable");
     expect(refused.body.code).toBe("EMAIL_UNVERIFIED");
   });
@@ -288,9 +290,9 @@ describe("Billing", () => {
         return_url: "https://app.teakvault.com/settings/plan",
       },
     });
-    expect(await global().select().from(globalSchema.billingCustomers)).toEqual(
-      [{ id: "cus_new", userId: TEAK_USER, metadata: null }]
-    );
+    expect(await selectRows(global(), globalSchema.billingCustomers)).toEqual([
+      { id: "cus_new", userId: TEAK_USER, metadata: null },
+    ]);
 
     // The second checkout reuses the stored customer.
     await writeApp(
@@ -401,16 +403,17 @@ describe("Account deletion", () => {
   test("starts: the state, the owner marked, the vault set to run it", async () => {
     const answer = await writeApp(world, "accountDeletion:deleteMyAccount");
     expect(answer.status).toBe(200);
-    const [state] = await global()
-      .select()
-      .from(globalSchema.accountDeletionStates);
+    const [state] = await selectRows(
+      global(),
+      globalSchema.accountDeletionStates
+    );
     expect(state).toMatchObject({
       userId: TEAK_USER,
       stage: 0,
       generation: 1,
       workosUserId: USER_ID,
     });
-    const [owner] = await global().select().from(globalSchema.users);
+    const [owner] = await selectRows(global(), globalSchema.users);
     expect(owner?.deletionStartedAt).toBe(state?.startedAt ?? -1);
     expect(vaultIsDeleting(world.writeStores)).toBe(true);
     // A second call while it runs is a no-op.
@@ -462,12 +465,12 @@ describe("Account deletion", () => {
     expect(documents(world, vault.folders)).toEqual([]);
     expect(documents(world, vault.cardSearchDocuments)).toEqual([]);
     expect(
-      await global().select().from(globalSchema.accountStorageObjects)
+      await selectRows(global(), globalSchema.accountStorageObjects)
     ).toEqual([]);
     expect(
-      await global().select().from(globalSchema.accountDeletionStates)
+      await selectRows(global(), globalSchema.accountDeletionStates)
     ).toEqual([]);
-    const [owner] = await global().select().from(globalSchema.users);
+    const [owner] = await selectRows(global(), globalSchema.users);
     expect(owner?.deletedAt).toBeNumber();
     expect(owner?.name).toBeNull();
     expect(vaultIsDeleting(world.writeStores)).toBe(false);
@@ -522,9 +525,10 @@ describe("Account deletion", () => {
     fakeWorkos(() => new Response("down", { status: 500 }));
     const retryAt = await continueAccountDeletion(deps());
     expect(retryAt).toBeGreaterThan(Date.now());
-    const [state] = await global()
-      .select()
-      .from(globalSchema.accountDeletionStates);
+    const [state] = await selectRows(
+      global(),
+      globalSchema.accountDeletionStates
+    );
     expect(state?.stage).toBe(4);
     expect(state?.failureCode).toBe("account_deletion_stage_4_failed");
     // Not before it is due.

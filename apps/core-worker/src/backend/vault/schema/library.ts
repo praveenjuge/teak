@@ -1,5 +1,5 @@
-import { index, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { flag, json, systemFields, whole } from "../../schema/columns";
+import { index, sqliteTable, text } from "../../schema/table";
 
 // Folders, tags, counts, settings and search caches: the rest of a library.
 

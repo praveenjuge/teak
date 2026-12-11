@@ -1,8 +1,8 @@
 import type { AppApiFunctionName } from "@teak/shared/appApiContract";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
-import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { backgroundContext } from "../background/context";
 import { dispatchSpecFor, runTask } from "../background/dispatch";
+import type { AnyTable } from "../schema/table";
 import "../background/kinds";
 import type { ReadEnv, SessionCaller } from "../reads/context";
 import { workflowDispatches } from "../vault/schema";
@@ -102,7 +102,7 @@ export const writeV1 = async (
 /** Every document of a vault table, oldest first. */
 export const documents = <D = Record<string, any>>(
   world: Scenario,
-  table: SQLiteTable
+  table: AnyTable
 ): D[] => {
   const docs = new VaultDocs(world.writeStores.vault);
   return docs.all<D>(table);

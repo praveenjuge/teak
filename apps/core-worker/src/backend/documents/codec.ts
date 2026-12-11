@@ -1,8 +1,7 @@
-import { getTableColumns } from "drizzle-orm";
-import { getTableConfig, type SQLiteTable } from "drizzle-orm/sqlite-core";
+import { type AnyTable, tableConfig } from "../schema/table";
 
-// A document and the row that stores it, both ways, read from the Drizzle
-// schema alone (src/schema/columns.ts has the conventions).
+// A document and the row that stores it, both ways, read from the table
+// definitions alone (src/schema/columns.ts has the conventions).
 //
 // Documents are in the app's wire format (`toWireJson`), as the workflow RPC
 // gateway sends them, so a float JSON has no number for (NaN, ±Infinity, -0)
@@ -40,23 +39,16 @@ export interface TableCodec {
 // ID (`seq`).
 const LOCAL_COLUMNS = new Set(["seq"]);
 
-const KINDS: Record<string, Kind> = {
-  boolean: "boolean",
-  json: "json",
-  number: "number",
-  string: "string",
-};
-
 /**
  * How to turn documents into rows of `table`. A table with `creationTime`
  * holds documents with system fields (`id` is `_id`); one without (billing)
  * holds rows with none, so `id` is their own `id`.
  */
 export const tableCodec = (
-  table: SQLiteTable,
+  table: AnyTable,
   { nullable = [] }: { nullable?: readonly string[] } = {}
 ): TableCodec => {
-  const columns = getTableColumns(table);
+  const { columns, name } = tableConfig(table);
   const system = "creationTime" in columns;
   const fieldFor = (key: string) => {
     if (system && key === "id") {
@@ -72,14 +64,10 @@ export const tableCodec = (
     if (LOCAL_COLUMNS.has(key)) {
       continue;
     }
-    const kind = KINDS[column.dataType];
-    if (!kind) {
-      throw new Error(`${column.name}: no codec for ${column.dataType}`);
-    }
     codec.push({
       column: column.name,
       field: fieldFor(key),
-      kind,
+      kind: column.kind,
       notNull: column.notNull,
       nullIsValue: nullable.includes(key),
     });
@@ -89,7 +77,7 @@ export const tableCodec = (
       throw new Error(`${field}: not a nullable column`);
     }
   }
-  return { columns: codec, key: "id", name: getTableConfig(table).name };
+  return { columns: codec, key: "id", name };
 };
 
 /** JSON with every object's keys sorted, so equal values read the same. */

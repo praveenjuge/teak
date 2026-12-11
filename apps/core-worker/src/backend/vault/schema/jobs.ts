@@ -1,5 +1,5 @@
-import { index, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { flag, json, systemFields, whole } from "../../schema/columns";
+import { index, real, sqliteTable, text } from "../../schema/table";
 
 // Imports, exports, uploads, pasted links and saved emails: work one user
 // starts that runs in the background.

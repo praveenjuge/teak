@@ -1,3 +1,4 @@
+import { flag, json, systemFields, whole } from "../schema/columns";
 import {
   index,
   integer,
@@ -5,8 +6,7 @@ import {
   sqliteTable,
   text,
   uniqueIndex,
-} from "drizzle-orm/sqlite-core";
-import { flag, json, systemFields, whole } from "../schema/columns";
+} from "../schema/table";
 
 // D1 `teak-global`: tables a request reads before it knows whose vault to
 // open, or that a job sweeps across users. Document IDs are opaque text

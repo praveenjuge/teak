@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { setUpNewAccount } from "../account/signup";
 import * as globalSchema from "../global/schema";
 import { USER_ID } from "../test/authKit";
-import { testGlobal } from "../test/storage";
+import { selectRows, testGlobal } from "../test/storage";
 import { type Scenario, scenario, userDoc } from "../test/vaultScenario";
 import { documents } from "../test/writeCalls";
 import * as vault from "../vault/schema";
@@ -54,7 +54,7 @@ describe("bootstrapUser", () => {
       signup: { platform: "web", authMethod: "GoogleOAuth" },
     });
     expect(first.status).toBe("ok");
-    const [row] = await db().select().from(globalSchema.users);
+    const [row] = await selectRows(db(), globalSchema.users);
     expect(row).toMatchObject({
       teakUserId: (first as { teakUserId: string }).teakUserId,
       email: "new.person@example.org",
@@ -75,7 +75,7 @@ describe("bootstrapUser", () => {
     const again = await bootstrap(claims({ name: "Renamed" }));
     expect(again).toEqual(first);
     expect(created).toHaveLength(1);
-    const [renamed] = await db().select().from(globalSchema.users);
+    const [renamed] = await selectRows(db(), globalSchema.users);
     expect(renamed?.name).toBe("Renamed");
   });
 

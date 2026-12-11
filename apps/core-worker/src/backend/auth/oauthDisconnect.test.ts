@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { eq } from "drizzle-orm";
 import { createApp } from "../app";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
@@ -10,13 +9,14 @@ import {
   CONSENT_ID,
   fakeConnectIssuer,
 } from "../test/connectTokens";
-import { testGlobal } from "../test/storage";
+import { selectRows, testGlobal } from "../test/storage";
 import {
   type Scenario,
   scenario,
   TEAK_USER,
   userDoc,
 } from "../test/vaultScenario";
+import { eq } from "../vault/sqlExpr";
 import { serveWrite, type WriteCall } from "../writes/serve";
 
 // `POST /v1/oauth/disconnect` in the backend: a Connect grant disconnects
@@ -98,10 +98,11 @@ const disconnect = async (token: string) =>
   );
 
 const consent = async () => {
-  const [row] = await testGlobal(world.d1)
-    .select()
-    .from(globalSchema.workosConsents)
-    .where(eq(globalSchema.workosConsents.consentId, CONSENT_ID));
+  const [row] = await selectRows(
+    testGlobal(world.d1),
+    globalSchema.workosConsents,
+    eq(globalSchema.workosConsents.consentId, CONSENT_ID)
+  );
   return row;
 };
 

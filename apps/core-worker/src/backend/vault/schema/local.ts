@@ -1,5 +1,5 @@
-import { index, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { flag, json, systemFields, whole } from "../../schema/columns";
+import { index, real, sqliteTable, text } from "../../schema/table";
 
 // Tables the backend keeps for its own upkeep, outside the table map in
 // src/backend/documents/tables.ts.

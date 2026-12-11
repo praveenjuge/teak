@@ -1,20 +1,20 @@
 import { Database } from "bun:sqlite";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { drizzle } from "drizzle-orm/bun-sqlite";
-import { migrate } from "drizzle-orm/bun-sqlite/migrator";
-import { drizzle as drizzleD1 } from "drizzle-orm/d1";
+import { Effect } from "effect";
 import { globalHandle } from "../../services/globalDatabase";
 import type { Row } from "../documents/codec";
 import { vaultStore } from "../documents/store";
 import { codecFor, documentTable } from "../documents/tables";
 import type { Env } from "../env";
-import * as globalSchema from "../global/schema";
-import type { VaultDb } from "../reads/context";
+import type { GlobalDb, VaultDb } from "../reads/context";
+import { type AnyTable, type Column, tableConfig } from "../schema/table";
+import { type Fragment, whereClause } from "../vault/sqlExpr";
 import { UserVault } from "../vault/userVault";
 import { vaultSqlClient } from "../vault/vaultStorage";
 
 // The storage the backend runs on, over bun:sqlite: a Durable Object's state
-// (the SQL cursor and transaction calls Drizzle and the vault make, and the
+// (the SQL cursor and transaction calls Effect SQL and the vault make, and the
 // constructor's blockConcurrencyWhile) and a D1 binding (the prepare, bind,
 // run, all and batch calls the copy makes).
 
@@ -141,7 +141,7 @@ export const fakeD1 = (db: Database) => {
       meta: {},
     }),
     first: async () => db.query(sql).get(...params),
-    // Drizzle's D1 driver reads selected rows as arrays of values.
+    // Rows as arrays of values, as D1 answers `raw()`.
     raw: async () => db.query(sql).values(...params),
     run: async () => ({
       results: [],
@@ -163,18 +163,107 @@ export const fakeD1 = (db: Database) => {
   } as unknown as D1Database;
 };
 
-/**
- * A test's handle on D1 `teak-global`: the backend's `GlobalDb` (Effect SQL)
- * plus Drizzle, for a test to set up and read rows.
- */
-export const testGlobal = (d1: D1Database) =>
-  Object.assign(drizzleD1(d1, { schema: globalSchema }), globalHandle(d1));
+/** A test's handle on D1 `teak-global`: the backend's `GlobalDb`. */
+export const testGlobal = (d1: D1Database): GlobalDb => globalHandle(d1);
 
-/** An empty D1 `teak-global` with every migration applied. */
-export const migratedGlobalDb = () => {
-  const sqlite = new Database(":memory:");
-  migrate(drizzle(sqlite), {
-    migrationsFolder: join(import.meta.dir, "../../../migrations/global"),
-  });
+const fieldValue = (column: Column, value: unknown): unknown => {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (column.kind === "boolean") {
+    return value === 1;
+  }
+  if (column.kind === "json") {
+    return JSON.parse(String(value));
+  }
+  return value;
+};
+
+/**
+ * Every row of `table` that `where` picks, keyed by field name, flags as
+ * booleans and JSON parsed, NULL as null.
+ */
+export const selectRows = async <R = Record<string, unknown>>(
+  db: GlobalDb,
+  table: AnyTable,
+  where?: Fragment
+): Promise<R[]> => {
+  const { sql } = db;
+  const { columns, name } = tableConfig(table);
+  const rows = await Effect.runPromise(
+    sql<
+      Record<string, unknown>
+    >`SELECT * FROM ${sql(name)} ${whereClause(where)}`
+  );
+  return rows.map(
+    (row) =>
+      Object.fromEntries(
+        Object.entries(columns).map(([field, column]) => [
+          field,
+          fieldValue(column, row[column.name]),
+        ])
+      ) as R
+  );
+};
+
+/** Sets fields (by field name) on the rows of `table` that `where` picks. */
+export const updateRows = async (
+  db: GlobalDb,
+  table: AnyTable,
+  fields: Record<string, unknown>,
+  where: Fragment
+): Promise<void> => {
+  const { sql } = db;
+  const { columns, name } = tableConfig(table);
+  const set = Object.fromEntries(
+    Object.entries(fields).map(([field, value]) => {
+      const column = columns[field];
+      if (!column) {
+        throw new Error(`${name} has no field ${field}`);
+      }
+      if (typeof value === "boolean") {
+        return [column.name, Number(value)];
+      }
+      return [
+        column.name,
+        column.kind === "json" ? JSON.stringify(value) : value,
+      ];
+    })
+  );
+  await Effect.runPromise(
+    sql`UPDATE ${sql(name)} SET ${sql.update(set)} WHERE ${where}`
+  );
+};
+
+/** The SQL statements of a migration file, as wrangler applies them. */
+export const migrationStatements = (text: string): string[] =>
+  text
+    .split("--> statement-breakpoint")
+    .map((statement) => statement.trim())
+    .filter((statement) => statement.length > 0);
+
+/** The migration files of `folder` (migrations/global or migrations/vault), in order. */
+export const migrationFiles = (folder: "global" | "vault") => {
+  const dir = join(import.meta.dir, "../../../migrations", folder);
+  return readdirSync(dir)
+    .filter((name) => name.endsWith(".sql"))
+    .sort()
+    .map((name) => ({ name, text: readFileSync(join(dir, name), "utf8") }));
+};
+
+/** Applies every migration of `folder` to `sqlite`, in order. */
+export const applyMigrations = (
+  sqlite: Database,
+  folder: "global" | "vault"
+) => {
+  for (const { text } of migrationFiles(folder)) {
+    for (const statement of migrationStatements(text)) {
+      sqlite.run(statement);
+    }
+  }
   return sqlite;
 };
+
+/** An empty D1 `teak-global` with every migration applied. */
+export const migratedGlobalDb = () =>
+  applyMigrations(new Database(":memory:"), "global");

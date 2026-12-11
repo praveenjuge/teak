@@ -1,4 +1,3 @@
-import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { InvalidCursorError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import {
@@ -6,10 +5,10 @@ import {
   END_CURSOR,
   encodePageCursor,
 } from "../reads/pagination";
+import type { AnyTable, Column } from "../schema/table";
 import {
   and,
   asc,
-  type Column,
   desc,
   type Fragment,
   not,
@@ -37,7 +36,7 @@ export interface KeyedRange<T> {
   columns: readonly Column[];
   keyOf: (row: T) => KeyValue[];
   order: "asc" | "desc";
-  table: SQLiteTable;
+  table: AnyTable;
   where: Fragment | undefined;
 }
 

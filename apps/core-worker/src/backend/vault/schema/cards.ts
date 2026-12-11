@@ -1,3 +1,4 @@
+import { flag, json, systemFields, whole } from "../../schema/columns";
 import {
   index,
   integer,
@@ -5,8 +6,7 @@ import {
   sqliteTable,
   text,
   uniqueIndex,
-} from "drizzle-orm/sqlite-core";
-import { flag, json, systemFields, whole } from "../../schema/columns";
+} from "../../schema/table";
 
 // Cards and the rows that hang off one card. No table names an owner:
 // every row in a vault is its owner's.

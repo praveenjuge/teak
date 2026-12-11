@@ -1,7 +1,7 @@
 import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/shared/highlights/constants";
 import type { Doc } from "@teak/shared/model";
-import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { Fragment } from "effect/sql/Statement";
+import type { AnyTable } from "../schema/table";
 import {
   cardEmbeddings,
   cardTextContents,
@@ -26,7 +26,7 @@ const EMBED_DEBOUNCE_MS = 30_000;
 /** Rows of `table` whose `column` is `value`, oldest first. */
 const rowsWhere = <D>(
   ctx: WriteContext,
-  table: SQLiteTable,
+  table: AnyTable,
   where: Fragment,
   limit: number
 ): (D & { _id: string })[] =>
@@ -37,7 +37,7 @@ const rowsWhere = <D>(
 
 const uniqueRow = <D>(
   ctx: WriteContext,
-  table: SQLiteTable,
+  table: AnyTable,
   where: Fragment
 ): (D & { _id: string }) | null => {
   const rows = rowsWhere<D>(ctx, table, where, 2);

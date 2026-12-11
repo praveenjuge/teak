@@ -1,38 +1,20 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import {
   buildCardSearchText,
   highlightSearchText,
 } from "@teak/shared/search/searchText";
-import {
-  type DrizzleSQLiteSnapshotJSON,
-  generateSQLiteDrizzleJson,
-  generateSQLiteMigration,
-} from "drizzle-kit/api";
-import { drizzle } from "drizzle-orm/bun-sqlite";
-import { migrate } from "drizzle-orm/bun-sqlite/migrator";
-import { getTableConfig, SQLiteTable } from "drizzle-orm/sqlite-core";
 import * as globalSchema from "./global/schema";
+import { GLOBAL_MIGRATION_NAMES } from "./health";
+import { type AnyTable, isTable, tableConfig } from "./schema/table";
+import {
+  applyMigrations,
+  migrationFiles,
+  migrationStatements,
+} from "./test/storage";
 import * as vaultSchema from "./vault/schema";
 import { SEARCH_INDEXES } from "./vault/userVault";
 import { VAULT_MIGRATION_FILES } from "./vault/vaultMigrations";
-
-const MIGRATIONS = join(import.meta.dir, "../../migrations");
-
-const journal = (folder: string) =>
-  JSON.parse(
-    readFileSync(join(MIGRATIONS, folder, "meta/_journal.json"), "utf8")
-  ) as { entries: { idx: number; tag: string }[] };
-
-const latestSnapshot = (folder: string) => {
-  const last = journal(folder).entries.at(-1);
-  const name = `${String(last?.idx ?? 0).padStart(4, "0")}_snapshot.json`;
-  return JSON.parse(
-    readFileSync(join(MIGRATIONS, folder, "meta", name), "utf8")
-  ) as DrizzleSQLiteSnapshotJSON;
-};
 
 const tables = (db: Database) =>
   db
@@ -42,11 +24,8 @@ const tables = (db: Database) =>
     .all()
     .map((row) => (row as { name: string }).name);
 
-const migrated = (folder: string) => {
-  const sqlite = new Database(":memory:");
-  migrate(drizzle(sqlite), { migrationsFolder: join(MIGRATIONS, folder) });
-  return sqlite;
-};
+const migrated = (folder: "global" | "vault") =>
+  applyMigrations(new Database(":memory:"), folder);
 
 // What a table looks like: each column's name, NOT NULL and key, and each
 // index's name, uniqueness and columns.
@@ -82,11 +61,11 @@ const shapeOf = (db: Database, table: string) => ({
     .sort((a, b) => a.name.localeCompare(b.name)),
 });
 
-// The same shape, as the Drizzle schema declares it.
-const declaredShape = (table: SQLiteTable) => {
-  const config = getTableConfig(table);
+// The same shape, as the table definitions declare it.
+const declaredShape = (table: AnyTable) => {
+  const config = tableConfig(table);
   return {
-    columns: config.columns
+    columns: Object.values(config.columns)
       .map((column) => ({
         name: column.name,
         notNull: column.notNull,
@@ -95,20 +74,19 @@ const declaredShape = (table: SQLiteTable) => {
       .sort((a, b) => a.name.localeCompare(b.name)),
     indexes: config.indexes
       .map((index) => ({
-        name: index.config.name,
-        unique: index.config.unique,
-        columns: index.config.columns.map(
-          (column) => (column as { name: string }).name
-        ),
+        name: index.name,
+        unique: index.unique,
+        columns: index.columns.map((column) => column.name),
       }))
       .sort((a, b) => a.name.localeCompare(b.name)),
   };
 };
 
+const definedTables = (schema: Record<string, unknown>) =>
+  Object.values(schema).filter(isTable);
+
 const schemaTables = (schema: Record<string, unknown>) =>
-  Object.values(schema)
-    .filter((table): table is SQLiteTable => table instanceof SQLiteTable)
-    .map((table) => getTableConfig(table).name);
+  definedTables(schema).map((table) => tableConfig(table).name);
 
 // An external-content FTS5 index is a virtual table and four shadow tables.
 const ftsTables = (index: string) =>
@@ -128,32 +106,27 @@ describe.each([
 
   test("build each table as the schema declares it", () => {
     const sqlite = migrated(folder);
-    for (const table of Object.values(schema)) {
-      if (table instanceof SQLiteTable) {
-        expect(shapeOf(sqlite, getTableConfig(table).name)).toEqual(
-          declaredShape(table)
-        );
-      }
+    for (const table of definedTables(schema)) {
+      expect(shapeOf(sqlite, tableConfig(table).name)).toEqual(
+        declaredShape(table)
+      );
     }
-  });
-
-  test("hold every change to the schema (run `bun run db:generate`)", async () => {
-    const current = await generateSQLiteDrizzleJson(schema);
-    const pending = await generateSQLiteMigration(
-      latestSnapshot(folder),
-      current
-    );
-    expect(pending).toEqual([]);
   });
 });
 
+test("the health check counts every D1 migration file, in order", () => {
+  expect(GLOBAL_MIGRATION_NAMES).toEqual(
+    migrationFiles("global").map(({ name }) => name.replace(/\.sql$/, ""))
+  );
+});
+
 test("the vault's Migrator holds every migration file, in order", () => {
-  const tags = journal("vault").entries.map((entry) => entry.tag);
-  expect(VAULT_MIGRATION_FILES).toHaveLength(tags.length);
-  for (const [i, tag] of tags.entries()) {
+  const files = migrationFiles("vault");
+  expect(VAULT_MIGRATION_FILES).toHaveLength(files.length);
+  for (const [i, { name, text }] of files.entries()) {
     expect(VAULT_MIGRATION_FILES[i]).toEqual([
-      tag.replace(/^\d+_/, ""),
-      readFileSync(join(MIGRATIONS, "vault", `${tag}.sql`), "utf8"),
+      name.replace(/^\d+_/, "").replace(/\.sql$/, ""),
+      text,
     ]);
   }
 });
@@ -225,20 +198,17 @@ describe("vault keyword search", () => {
 
 test("the D1 rebuild of api_idempotency_keys keeps phase 8's rows", () => {
   const sqlite = new Database(":memory:");
-  const run = (tag: string) => {
-    for (const statement of readFileSync(
-      join(MIGRATIONS, "global", `${tag}.sql`),
-      "utf8"
-    ).split("--> statement-breakpoint")) {
+  const [first, second] = migrationFiles("global");
+  const run = (file: { text: string } | undefined) => {
+    for (const statement of migrationStatements(file?.text ?? "")) {
       sqlite.run(statement);
     }
   };
-  const [first, second] = journal("global").entries.map((entry) => entry.tag);
-  run(first ?? "");
+  run(first);
   sqlite.run(
     "INSERT INTO api_idempotency_keys (id, user_id, key_hash, method, path, request_hash, state, response_status, response_body, expires_at, created_at, updated_at) VALUES ('k', 'u', 'h', 'POST', '/v1/cards', 'r', 'pending', 0, NULL, 3, 1, 2)"
   );
-  run(second ?? "");
+  run(second);
   expect(
     sqlite
       .query(
@@ -252,10 +222,7 @@ test("the D1 rebuild of api_idempotency_keys keeps phase 8's rows", () => {
 
 // A vault's statements in migration `index`, from the SQL file itself.
 const vaultStatements = (index: number) =>
-  readFileSync(
-    join(MIGRATIONS, "vault", `${journal("vault").entries[index]?.tag}.sql`),
-    "utf8"
-  ).split("--> statement-breakpoint");
+  migrationStatements(migrationFiles("vault")[index]?.text ?? "");
 
 // The vault as it stood before migration `index`.
 const vaultBefore = (index: number) => {

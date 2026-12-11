@@ -1,4 +1,4 @@
-import { integer, real, text } from "drizzle-orm/sqlite-core";
+import { integer, jsonText, real, text } from "./table";
 
 // Column builders for tables that hold documents. Each table's TypeScript
 // keys are the document's field names, so the codec (src/backend/documents/codec.ts)
@@ -27,5 +27,4 @@ export const whole = (name: string) => integer(name, { mode: "number" });
 export const flag = (name: string) => integer(name, { mode: "boolean" });
 
 /** An object, array or untyped field, as JSON text. */
-export const json = <T = unknown>(name: string) =>
-  text(name, { mode: "json" }).$type<T>();
+export const json = <T = unknown>(name: string) => jsonText<T>(name);

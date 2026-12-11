@@ -1,5 +1,5 @@
-import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import * as global from "../global/schema";
+import type { AnyTable } from "../schema/table";
 import * as vault from "../vault/schema";
 import { type TableCodec, tableCodec } from "./codec";
 
@@ -16,7 +16,7 @@ type TableName = string;
 
 interface DocumentTableBase {
   name: TableName;
-  table: SQLiteTable;
+  table: AnyTable;
   why: string;
 }
 
@@ -28,7 +28,7 @@ export type DocumentTable = DocumentTableBase &
 
 const inVault = (
   name: TableName,
-  table: SQLiteTable,
+  table: AnyTable,
   why: string
 ): DocumentTable => ({
   name,
@@ -39,7 +39,7 @@ const inVault = (
 
 const inGlobal = (
   name: TableName,
-  table: SQLiteTable,
+  table: AnyTable,
   why: string,
   nullable?: readonly string[]
 ): DocumentTable => ({

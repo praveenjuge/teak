@@ -3,16 +3,9 @@ import { savedAtOf } from "@teak/shared/search/sort";
 import type { CardDoc } from "../cards/finish";
 import type { CardListScope } from "../cards/list";
 import type { ReadContext } from "../reads/context";
+import type { Column } from "../schema/table";
 import { cards } from "../vault/schema";
-import {
-  and,
-  type Column,
-  eq,
-  type Fragment,
-  isNull,
-  or,
-  sql,
-} from "../vault/sqlExpr";
+import { and, eq, type Fragment, isNull, or, sql } from "../vault/sqlExpr";
 import { vaultDocuments } from "../vault/vaultSql";
 
 // What the search reads share: the archive filters search takes, loading

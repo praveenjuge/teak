@@ -1,4 +1,5 @@
 import * as Statement from "effect/sql/Statement";
+import { type Column, isTable, tableName } from "../schema/table";
 
 // SQL conditions and orderings as Effect SQL fragments, for queries whose
 // parts are built apart from the statement that runs them (search ranges,
@@ -8,43 +9,23 @@ import * as Statement from "effect/sql/Statement";
 
 export type Fragment = Statement.Fragment;
 
-/** A table column, as the table definitions describe one. */
-export interface Column {
-  readonly name: string;
-  readonly table: object;
-}
-
-const TABLE_NAME = Symbol.for("drizzle:Name");
-
 const isColumn = (value: unknown): value is Column =>
   typeof value === "object" &&
   value !== null &&
   !Statement.isFragment(value) &&
   typeof (value as { name?: unknown }).name === "string" &&
-  typeof (value as { table?: unknown }).table === "object";
+  isTable((value as { table?: unknown }).table);
 
 /** The column's name, qualified by its table's. */
-export const columnName = (column: Column): string => {
-  const table = (column.table as Record<symbol, unknown>)[TABLE_NAME];
-  return typeof table === "string" ? `${table}.${column.name}` : column.name;
-};
-
-/** A table's SQL name, for a table definition. */
-const tableNameOf = (value: unknown): string | undefined => {
-  if (typeof value !== "object" || value === null) {
-    return undefined;
-  }
-  const name = (value as Record<symbol, unknown>)[TABLE_NAME];
-  return typeof name === "string" && !("table" in value) ? name : undefined;
-};
+export const columnName = (column: Column): string =>
+  `${tableName(column.table)}.${column.name}`;
 
 const segmentsOf = (value: unknown): readonly Statement.Segment[] => {
   if (Statement.isFragment(value)) {
     return value.segments;
   }
-  const table = tableNameOf(value);
-  if (table !== undefined) {
-    return [Statement.identifier(table)];
+  if (isTable(value)) {
+    return [Statement.identifier(tableName(value))];
   }
   if (isColumn(value)) {
     return [Statement.identifier(columnName(value))];

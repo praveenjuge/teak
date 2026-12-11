@@ -3,7 +3,6 @@ import { articleTextObjectKey } from "@teak/shared/article";
 import { documentTextObjectKey } from "@teak/shared/documentText";
 import { sha256Hex } from "@teak/shared/files/hash";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
-import { eq } from "drizzle-orm";
 import {
   type BackgroundEnv,
   backgroundContext,
@@ -13,6 +12,7 @@ import * as globalSchema from "../../../backend/global/schema";
 import { fakeCoreBindings } from "../../../backend/test/coreBindings";
 import { bucketServing } from "../../../backend/test/coreOps";
 import { serveVault, type VaultRequest } from "../../../backend/test/fakeCore";
+import { selectRows } from "../../../backend/test/storage";
 import {
   doc,
   type Scenario,
@@ -22,6 +22,7 @@ import {
 } from "../../../backend/test/vaultScenario";
 import { documents } from "../../../backend/test/writeCalls";
 import * as vault from "../../../backend/vault/schema";
+import { eq } from "../../../backend/vault/sqlExpr";
 
 // Card processing's vault methods in a test vault, called as a run calls
 // them: on the vault's target, with the run's guard.
@@ -138,10 +139,11 @@ describe("card processing's vault functions", () => {
     expect(card(id)?.processingStatus).toBeUndefined();
     expect(await start(archiveKey)).toEqual({ ok: true, value: true });
     expect(card(id)?.processingStatus.archive.status).toBe("in_progress");
-    const owned = await world.stores.global
-      .select()
-      .from(globalSchema.accountStorageObjects)
-      .where(eq(globalSchema.accountStorageObjects.key, archiveKey));
+    const owned = await selectRows(
+      world.stores.global,
+      globalSchema.accountStorageObjects,
+      eq(globalSchema.accountStorageObjects.key, archiveKey)
+    );
     expect(owned).toMatchObject([{ userId: TEAK_USER, key: archiveKey }]);
   });
 
@@ -194,9 +196,7 @@ describe("card processing's vault functions", () => {
       })
     ).toBe(false);
     expect(
-      await world.stores.global
-        .select()
-        .from(globalSchema.accountStorageObjects)
+      await selectRows(world.stores.global, globalSchema.accountStorageObjects)
     ).toEqual([]);
   });
 });

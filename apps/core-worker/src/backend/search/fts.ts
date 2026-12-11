@@ -1,7 +1,7 @@
 import type { Doc } from "@teak/shared/model";
-import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { ReadContext } from "../reads/context";
 import { documentsOfRows } from "../reads/documents";
+import type { AnyTable } from "../schema/table";
 import { cardSearchDocuments, cardTextContents } from "../vault/schema";
 import { and, eq, type Fragment, raw, sql } from "../vault/sqlExpr";
 import { vaultQuery } from "../vault/vaultSql";
@@ -51,7 +51,7 @@ export const ftsQuery = (column: string, text: string): string | null => {
 const matching = <T>(
   ctx: Pick<ReadContext, "vault">,
   options: {
-    content: SQLiteTable;
+    content: AnyTable;
     fts: "card_search_fts" | "card_text_fts";
     match: string;
     seq: Fragment;

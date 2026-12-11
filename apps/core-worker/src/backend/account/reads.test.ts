@@ -1,6 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { POLAR_PLAN_IDS } from "@teak/shared/polarPlans";
-import { billingProducts } from "../global/schema";
 import { USER_ID } from "../test/authKit";
 import { callApp, callV1, session } from "../test/readCalls";
 import {
@@ -61,16 +60,20 @@ const subscribed = async (fields: Record<string, unknown> = {}) => {
 };
 
 const addProduct = (local: Scenario, id: string) =>
-  local.stores.global.insert(billingProducts).values({
-    id,
-    createdAt: "2026-01-01T00:00:00.000Z",
-    name: "Pro",
-    isRecurring: true,
-    isArchived: false,
-    organizationId: "org_1",
-    prices: [],
-    medias: [],
-  });
+  local.put("polar:products", [
+    {
+      id,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      modifiedAt: null,
+      name: "Pro",
+      description: null,
+      isRecurring: true,
+      isArchived: false,
+      organizationId: "org_1",
+      prices: [],
+      medias: [],
+    },
+  ]);
 
 beforeAll(async () => {
   world = await scenario();

@@ -18,7 +18,6 @@
     "src/**/*.ts",
     "e2e/**/*.ts",
     "waf/**/*.ts",
-    "migrations/vault/migrations.js",
     "worker-configuration.d.ts"
   ],
   "exclude": ["src/**/*.test.ts", "src/test/**", "src/backend/test/**"]

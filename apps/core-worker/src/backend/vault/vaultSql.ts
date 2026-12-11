@@ -1,9 +1,9 @@
-import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { Effect } from "effect";
 import type { Fragment, Statement } from "effect/sql/Statement";
 import type { Row, StoredDocument } from "../documents/codec";
 import type { VaultDb } from "../reads/context";
 import { documentsOfRows, tableNameOf } from "../reads/documents";
+import type { AnyTable } from "../schema/table";
 
 // Vault queries on Effect SQL. A Durable Object's SQLite answers
 // synchronously, so a statement runs in place (`Effect.runSync`), inside the
@@ -47,7 +47,7 @@ export const vaultRow = <A extends object = Row>(
  */
 export const vaultDocuments = <D = StoredDocument>(
   vault: Pick<VaultDb, "sql">,
-  table: SQLiteTable,
+  table: AnyTable,
   rest?: Fragment
 ): D[] => {
   const { sql } = vault;
@@ -62,14 +62,14 @@ export const vaultDocuments = <D = StoredDocument>(
 /** The first document `rest` picks, or null. */
 export const vaultDocument = <D = StoredDocument>(
   vault: Pick<VaultDb, "sql">,
-  table: SQLiteTable,
+  table: AnyTable,
   rest?: Fragment
 ): D | null => vaultDocuments<D>(vault, table, rest)[0] ?? null;
 
 /** The document of `table` with this ID, or null. */
 export const vaultDocumentById = <D = StoredDocument>(
   vault: Pick<VaultDb, "sql">,
-  table: SQLiteTable,
+  table: AnyTable,
   id: string
 ): D | null => {
   const { sql } = vault;

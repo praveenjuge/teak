@@ -4,7 +4,6 @@
   "private": true,
   "scripts": {
     "build:mcp-app": "bun --bun vite build --config mcp-app/vite.config.mts",
-    "db:generate": "drizzle-kit generate --config drizzle.global.config.ts && drizzle-kit generate --config drizzle.vault.config.ts",
     "deploy": "bun run build:mcp-app && wrangler d1 migrations apply teak-global --remote && wrangler deploy",
     "deploy:dry-run": "bun run build:mcp-app && wrangler deploy --dry-run",
     "deploy:self-host": "bun run build:mcp-app && bun --no-env-file run ../../scripts/repo/generated-copies.ts self-host && bun --no-env-file run ../../scripts/cloudflare/self-host-deploy.ts",
@@ -28,7 +27,6 @@
     "@teak/shared": "workspace:*",
     "@workos-inc/node": "catalog:",
     "client-zip": "^2.6.0",
-    "drizzle-orm": "0.45.4",
     "effect": "catalog:",
     "fflate": "catalog:",
     "hono": "^5.0.1",
@@ -47,7 +45,6 @@
     "@types/react-dom": "catalog:",
     "@types/turndown": "^5.0.6",
     "@typescript/native": "catalog:",
-    "drizzle-kit": "0.31.11",
     "preact": "10.29.8",
     "probe-image-size": "7.5.0",
     "react": "catalog:",

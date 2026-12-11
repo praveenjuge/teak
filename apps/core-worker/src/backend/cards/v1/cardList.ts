@@ -9,9 +9,9 @@ import {
 } from "@teak/shared/search/relevance";
 import { shuffleBySeed, shuffleRank } from "@teak/shared/search/shuffle";
 import { savedAtOf } from "@teak/shared/search/sort";
-import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { ReadContext } from "../../reads/context";
 import { decodePageCursor } from "../../reads/pagination";
+import type { Column } from "../../schema/table";
 import { flagEquals, loadCard } from "../../search/common";
 import {
   folderCardRange,
@@ -75,7 +75,7 @@ const anchoredBounds = (
 };
 
 const savedBounds = (
-  column: SQLiteColumn,
+  column: Column,
   bounds: { gte?: number; lte?: number }
 ): Fragment[] => [
   ...(bounds.gte === undefined ? [] : [gte(column, bounds.gte)]),

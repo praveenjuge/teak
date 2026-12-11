@@ -7,6 +7,8 @@ import {
 import { Effect } from "effect";
 import { filesSuccessEnvelope } from "../../protocol";
 import { setUpNewAccount } from "../account/signup";
+import { accountStorageObjects } from "../global/schema";
+import { selectRows } from "../test/storage";
 import {
   type Scenario,
   scenario,
@@ -115,8 +117,10 @@ describe("addOnboardingCards", () => {
       card.files.map((file: any) => file.key)
     );
     expect(keys.every((key: string) => key.startsWith(STORED))).toBe(true);
-    const owned =
-      await world.stores.global.query.accountStorageObjects.findMany();
+    const owned = await selectRows<{ key: string }>(
+      world.stores.global,
+      accountStorageObjects
+    );
     expect(owned.map((row) => row.key).sort()).toEqual([...keys].sort());
 
     const folders = documents(world, vault.folders);

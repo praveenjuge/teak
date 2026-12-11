@@ -6,7 +6,7 @@ import { createApp } from "../app";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import { CLIENT_ID } from "../test/authKit";
-import { testGlobal } from "../test/storage";
+import { selectRows, testGlobal } from "../test/storage";
 import { type Scenario, scenario, TEAK_USER } from "../test/vaultScenario";
 import type { PolarAccountEvent } from "./polar";
 
@@ -148,7 +148,7 @@ const deliver = async (
 };
 
 const subscriptions = () =>
-  testGlobal(world.d1).select().from(globalSchema.billingSubscriptions);
+  selectRows(testGlobal(world.d1), globalSchema.billingSubscriptions);
 
 describe("POST /polar/events", () => {
   test("mirrors a new subscription and reports the checkout", async () => {
