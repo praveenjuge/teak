@@ -326,8 +326,9 @@ public enum V1Wire {
 
     /// A number as JavaScript's `String(number)` writes it, as the API reads it.
     public static func queryNumber(_ value: Double) -> String {
-        if value.rounded() == value, abs(value) < 9e18 { return String(Int64(value)) }
-        let text = "\(value)"
+        if value.rounded() == value, abs(value) < 1e15 { return String(Int64(value)) }
+        // Swift writes a whole number up to 2^53 as `1000000000000000.0`; JavaScript leaves off the `.0`.
+        let text = "\(value)".replacingOccurrences(of: #"\.0$"#, with: "", options: .regularExpression)
         return text.contains("e") ? Decimal(string: text).map { "\($0)" } ?? text : text
     }
 

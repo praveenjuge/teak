@@ -63,6 +63,13 @@ import Testing
         #expect(V1Wire.queryNumber(1.5) == "1.5")
         #expect(V1Wire.queryNumber(1e-5) == "0.00001")
         #expect(V1Wire.queryNumber(-3) == "-3")
+        // Whole numbers past 1e15, as JavaScript's `String(number)` writes them.
+        #expect(V1Wire.queryNumber(1e15) == "1000000000000000")
+        #expect(V1Wire.queryNumber(-1e15) == "-1000000000000000")
+        #expect(V1Wire.queryNumber(1e16) == "10000000000000000")
+        #expect(V1Wire.queryNumber(9_007_199_254_740_994) == "9007199254740994")
+        #expect(V1Wire.queryNumber(0x1p60) == "1152921504606847000")
+        #expect(V1Wire.queryNumber(1e19) == "10000000000000000000")
     }
 
     @Test func aRequestCarriesItsPathParametersQueryAndBody() {
