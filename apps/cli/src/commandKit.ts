@@ -1,5 +1,5 @@
 import type * as NodeServices from "@effect/platform-node/NodeServices";
-import { Data, Effect, Option } from "effect";
+import { Data, Effect, Option, Result } from "effect";
 import { Argument, Flag, GlobalFlag } from "effect/cli";
 import type { TeakClient } from "teak-sdk/effect";
 import { InputProblemsError, InvalidArgumentError } from "./errors";
@@ -38,14 +38,14 @@ const problemFor = (name: string, value: string, error: unknown) =>
 const checking =
   <A>(name: string, parse: (value: string) => A) =>
   (value: string): A | Problem => {
-    try {
-      return parse(value);
-    } catch (error) {
-      if (error instanceof InvalidArgumentError) {
-        return problemFor(name, value, error);
-      }
-      throw error;
+    const result = Result.try(() => parse(value));
+    if (Result.isSuccess(result)) {
+      return result.success;
     }
+    if (result.failure instanceof InvalidArgumentError) {
+      return problemFor(name, value, result.failure);
+    }
+    throw result.failure;
   };
 
 interface FlagHelp {
@@ -250,13 +250,10 @@ const idsOf = (input: Record<string, unknown>) => {
   }
 };
 
-/**
- * A command's work: an Effect (it may ask for the Teak client and the Node
- * services), or a Promise from older handlers.
- */
+/** A command may ask for the Teak client and Node services. */
 type Work<T> = (
   options: GlobalOptions & Plain<T>
-) => Effect.Effect<unknown, unknown, WorkServices> | Promise<unknown>;
+) => Effect.Effect<unknown, unknown, WorkServices>;
 
 /** What a command's work may ask for: the Teak client and Node's services. */
 export type WorkServices = TeakClient | NodeServices.NodeServices;
@@ -292,12 +289,7 @@ export const action =
           Effect.mapError(fail)
         );
       }
-      const run = Effect.suspend(() => {
-        const result = work(options);
-        return Effect.isEffect(result)
-          ? result
-          : Effect.tryPromise({ try: async () => await result, catch: fail });
-      });
+      const run = Effect.suspend(() => work(options));
       yield* run.pipe(
         Effect.provide(teakClientLayer(options)),
         traced(command, options),

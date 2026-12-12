@@ -1,7 +1,7 @@
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { Cause, Effect, Exit, Layer } from "effect";
+import { Cause, Effect, Exit, Fiber, Layer } from "effect";
 import { CliConfig, type CliError, CliOutput, Command } from "effect/cli";
 import { CommandFailed } from "./commandKit";
 import {
@@ -27,7 +27,7 @@ import {
   write,
   writeError,
 } from "./runtime";
-import { startUpdateCheck } from "./update";
+import { updateNotice } from "./update";
 
 export { getUploadFileInfo, mimeFor } from "./files";
 export { formatCardLine } from "./format";
@@ -245,7 +245,7 @@ export const runTeak = (args: readonly string[]) => {
   );
 };
 
-export const run = async (argv = process.argv) => {
+const execute = Effect.fnUntraced(function* (argv: string[]) {
   const args = argv.slice(2);
   // Shell completion asks what comes next; it runs no command.
   if (args[0] === "__complete") {
@@ -257,16 +257,20 @@ export const run = async (argv = process.argv) => {
   }
   const json = wantsJson(args);
   stopOnSignals(json);
-  const notice = startUpdateCheck(json);
-  const code = await Effect.runPromise(runTeak(args));
+  const notice = yield* Effect.forkChild(updateNotice(json));
+  const code = yield* runTeak(args);
   if (code === 0) {
-    const text = await notice;
+    const text = yield* Fiber.join(notice);
     if (text) {
       process.stderr.write(`${text}\n`);
     }
+  } else {
+    yield* Fiber.interrupt(notice);
   }
   process.exit(code);
-};
+});
+
+export const run = (argv = process.argv) => Effect.runPromise(execute(argv));
 
 if (
   process.argv[1] &&

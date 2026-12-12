@@ -48,16 +48,16 @@ import { text as message } from "./i18n";
 import { isInteractive, marksStderr } from "./mode";
 import { terminalText } from "./terminal";
 
-const readPackageVersion = () => {
-  try {
-    const manifest = JSON.parse(
-      readFileSync(new URL("../package.json", import.meta.url), "utf8")
-    ) as { version?: unknown };
-    return typeof manifest.version === "string" ? manifest.version : "0.0.0";
-  } catch {
-    return "0.0.0";
-  }
-};
+const readPackageVersion = () =>
+  Result.getOrElse(
+    Result.try(() => {
+      const manifest = JSON.parse(
+        readFileSync(new URL("../package.json", import.meta.url), "utf8")
+      ) as { version?: unknown };
+      return typeof manifest.version === "string" ? manifest.version : "0.0.0";
+    }),
+    () => "0.0.0"
+  );
 
 export const VERSION = readPackageVersion();
 export const EXIT = { api: 1, auth: 3, notFound: 4, rateLimited: 5, usage: 2 };
@@ -91,13 +91,8 @@ export interface ClientOptions extends GlobalOptions {
   authUrl?: string;
 }
 
-export const readJson = <T>(value: string): T | null => {
-  try {
-    return JSON.parse(value) as T;
-  } catch {
-    return null;
-  }
-};
+export const readJson = <T>(value: string): T | null =>
+  Result.getOrNull(Result.try(() => JSON.parse(value) as T));
 
 const credentialAccount = (options: ClientOptions) =>
   apiBaseUrl(options) === DEFAULT_API_URL
@@ -628,17 +623,10 @@ let interruptNote: string | undefined;
 let progressShown = false;
 
 /** Runs a wait; Ctrl+C during it says the job keeps going and how to check. */
-export const whileWaiting = async <T>(
+export const whileWaiting = <T>(
   note: string,
   work: () => Promise<T>
-): Promise<T> => {
-  interruptNote = note;
-  try {
-    return await work();
-  } finally {
-    interruptNote = undefined;
-  }
-};
+): Promise<T> => Effect.runPromise(waiting(note, Effect.promise(work)));
 
 /** `whileWaiting` for an Effect: the note holds while it runs. */
 export const waiting = <A, E, R>(
@@ -717,16 +705,19 @@ export const browserCommand = (
 export const browse = (url: string): Effect.Effect<boolean> =>
   Effect.callback<boolean>((resume) => {
     const [command, args] = browserCommand(platform(), url);
-    try {
-      const child = spawn(command, args, { detached: true, stdio: "ignore" });
-      child.once("error", () => resume(Effect.succeed(false)));
-      child.once("spawn", () => {
-        child.unref();
-        resume(Effect.succeed(true));
-      });
-    } catch {
+    const spawned = Result.try(() =>
+      spawn(command, args, { detached: true, stdio: "ignore" })
+    );
+    if (Result.isFailure(spawned)) {
       resume(Effect.succeed(false));
+      return;
     }
+    const child = spawned.success;
+    child.once("error", () => resume(Effect.succeed(false)));
+    child.once("spawn", () => {
+      child.unref();
+      resume(Effect.succeed(true));
+    });
   });
 
 export const openBrowser = (url: string): Promise<boolean> =>

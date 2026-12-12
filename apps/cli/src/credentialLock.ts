@@ -1,16 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
-import {
-  Cause,
-  Clock,
-  Data,
-  Effect,
-  Exit,
-  FileSystem,
-  type Layer,
-  Option,
-} from "effect";
+import { Clock, Data, Effect, FileSystem, type Layer, Option } from "effect";
 import { isPlatformError } from "effect/PlatformError";
 import { text } from "./i18n";
 
@@ -113,20 +104,20 @@ const ownerAt = Effect.fnUntraced(function* (path: string) {
 
 /** Whether a process is gone. EPERM proves it exists; anything else is unsure. */
 const dead = (pid: number) =>
-  Effect.suspend(() => {
-    try {
-      process.kill(pid, 0);
-      return Effect.succeed(false);
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException)?.code;
+  Effect.try({
+    try: () => process.kill(pid, 0),
+    catch: (error) => (error as NodeJS.ErrnoException)?.code,
+  }).pipe(
+    Effect.as(false),
+    Effect.catch((code) => {
       if (code === "ESRCH") {
         return Effect.succeed(true);
       }
       return code === "EPERM"
         ? Effect.succeed(false)
         : Effect.fail(uncertain());
-    }
-  });
+    })
+  );
 
 declare const lockPathBrand: unique symbol;
 export type CredentialLockPath = string & { [lockPathBrand]: true };
@@ -228,7 +219,8 @@ const finallyThen = <A, E, R, E2, R2>(
 const acquire = Effect.fnUntraced(function* (
   path: CredentialLockPath,
   owner: Owner,
-  deadline: number
+  deadline: number,
+  wait: Effect.Effect<void>
 ) {
   const fs = yield* FileSystem.FileSystem;
   while (true) {
@@ -259,7 +251,7 @@ const acquire = Effect.fnUntraced(function* (
     if (yield* pastDeadline(deadline)) {
       return yield* timedOut();
     }
-    yield* pause;
+    yield* wait;
   }
 });
 
@@ -282,41 +274,40 @@ export const credentialLock = <A, E, R>(
     const fs = yield* FileSystem.FileSystem;
     const deadline = (yield* Clock.currentTimeMillis) + timeoutMs;
     const owner: Owner = { pid: process.pid, nonce: randomUUID() };
-    const acquired = yield* acquire(path, owner, deadline);
-    const release = Effect.gen(function* () {
-      if (
-        !(
-          sameDirectory(acquired, yield* inspect(path, true)) &&
-          sameOwner(owner, yield* ownerAt(path))
-        )
-      ) {
-        return yield* uncertain();
-      }
-      yield* fs.remove(join(path, "owner.json"));
-      yield* fs.remove(path);
-    });
-    return yield* finallyThen(work, release);
+    return yield* Effect.uninterruptibleMask((restore) =>
+      Effect.gen(function* () {
+        const acquired = yield* acquire(path, owner, deadline, restore(pause));
+        const release = Effect.gen(function* () {
+          if (
+            !(
+              sameDirectory(acquired, yield* inspect(path, true)) &&
+              sameOwner(owner, yield* ownerAt(path))
+            )
+          ) {
+            return yield* uncertain();
+          }
+          yield* fs.remove(join(path, "owner.json"));
+          yield* fs.remove(path);
+        });
+        const exit = yield* Effect.exit(restore(work));
+        yield* release;
+        return yield* exit;
+      })
+    );
   });
 
 /**
  * The lock for Promise code: rejects with what failed as it is (the work's
  * own error, a CredentialLockError or the file system's error).
  */
-export const withCredentialLock = async <T>(
+export const withCredentialLock = <T>(
   path: CredentialLockPath,
   work: () => Promise<T>,
   timeoutMs = 30_000,
   fileSystem: Layer.Layer<FileSystem.FileSystem> = NodeFileSystem.layer
-): Promise<T> => {
-  const exit = await Effect.runPromiseExit(
-    credentialLock(
-      path,
-      Effect.tryPromise({ try: work, catch: (error) => error }),
-      timeoutMs
-    ).pipe(Effect.provide(fileSystem))
+): Promise<T> =>
+  Effect.runPromise(
+    credentialLock(path, Effect.promise(work), timeoutMs).pipe(
+      Effect.provide(fileSystem)
+    )
   );
-  if (Exit.isSuccess(exit)) {
-    return exit.value;
-  }
-  throw Cause.squash(exit.cause);
-};

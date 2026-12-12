@@ -13,7 +13,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { Effect, FileSystem, Layer, Option } from "effect";
-import { credentialLockPath, withCredentialLock } from "./credentialLock";
+import {
+  credentialLock,
+  credentialLockPath,
+  withCredentialLock,
+} from "./credentialLock";
 
 /** Node's file system with some operations replaced, to force a race. */
 const fileSystemWith = (
@@ -95,6 +99,23 @@ test("separate processes serialize critical sections with private metadata", asy
     ).toEqual(["nonce", "pid"]);
     return Promise.resolve();
   });
+});
+
+test("interrupting during owner publication releases the lock", async () => {
+  const path = fixture();
+  const controller = new AbortController();
+  const layer = fileSystemWith((files) => ({
+    rename: (from, to) =>
+      files
+        .rename(from, to)
+        .pipe(Effect.tap(() => Effect.sync(() => controller.abort()))),
+  }));
+  const result = await Effect.runPromiseExit(
+    credentialLock(path, Effect.never).pipe(Effect.provide(layer)),
+    { signal: controller.signal }
+  );
+  expect(result._tag).toBe("Failure");
+  expect(fs.existsSync(path)).toBe(false);
 });
 
 test("thrown work releases the lock without hiding its error", async () => {
