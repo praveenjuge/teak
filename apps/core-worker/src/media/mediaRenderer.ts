@@ -27,11 +27,27 @@ export interface RendererState {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * What an instance answers when it can't take the request now, and the
+ * Worker tries the next one. Not a 5xx: Cloudflare reports every 5xx a
+ * Durable Object answers as an error, and a busy instance is routine.
+ */
+export const INSTANCE_BUSY_STATUS = 429;
+
 export const rendererUnavailable = (message: string): Response =>
   Response.json(
     { error: "unavailable", message },
-    { status: CONTAINER_BUSY_STATUS }
+    { status: INSTANCE_BUSY_STATUS }
   );
+
+/** The container's busy answer (CONTAINER_BUSY_STATUS), as INSTANCE_BUSY_STATUS. */
+const asInstanceAnswer = (response: Response): Response =>
+  response.status === CONTAINER_BUSY_STATUS
+    ? new Response(response.body, {
+        headers: response.headers,
+        status: INSTANCE_BUSY_STATUS,
+      })
+    : response;
 
 export class MediaRenderer {
   protected readonly enableInternet: boolean = false;
@@ -71,7 +87,9 @@ export class MediaRenderer {
       request
     );
     try {
-      return await container.getTcpPort(this.port).fetch(forwarded);
+      return asInstanceAnswer(
+        await container.getTcpPort(this.port).fetch(forwarded)
+      );
     } catch (error) {
       this.ready = null;
       return rendererUnavailable(

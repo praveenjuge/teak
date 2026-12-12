@@ -2,9 +2,10 @@ import {
   FETCHER_HOP_PATH,
   FETCHER_HOP_RESPONSE_HEADERS,
 } from "../fetcher/src/protocol";
+import { rendererUnavailable } from "../src/media/mediaRenderer";
 
 // The link fetcher Container on the E2E stack, which has no Containers. It
-// answers like the missing Container (503 `container_missing`) except for a
+// answers like the missing Container (busy, `container_missing`) except for a
 // hop to `http://<any address>/teak-e2e-forward/<port>/<path>`, which it
 // makes to `http://127.0.0.1:<port>/<path>`: a server the spec runs. The
 // Worker's own checks (the URL's structure, its address, redirects) run as
@@ -29,11 +30,7 @@ export const e2eForwardTarget = (url: string): string | null => {
   return `http://127.0.0.1:${match[1]}${match[2] ?? "/"}${parsed.search}`;
 };
 
-const containerMissing = () =>
-  Response.json(
-    { error: "unavailable", message: "container_missing" },
-    { status: 503 }
-  );
+const containerMissing = () => rendererUnavailable("container_missing");
 
 export class FakeLinkFetcher {
   async fetch(request: Request): Promise<Response> {

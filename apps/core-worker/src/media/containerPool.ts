@@ -1,7 +1,9 @@
 import { Data, Effect } from "effect";
-import { CONTAINER_BUSY_STATUS } from "../../container/src/protocol";
 import { OpFailure, runOpEffect } from "../opFailure";
-import { CONTAINER_READY_TIMEOUT_MS } from "./mediaRenderer";
+import {
+  CONTAINER_READY_TIMEOUT_MS,
+  INSTANCE_BUSY_STATUS,
+} from "./mediaRenderer";
 
 /**
  * The renderer, link fetcher or browser didn't answer: the op answers
@@ -101,7 +103,7 @@ export interface PoolRequest {
   body: () =>
     | Promise<{ body: BodyInit; contentType: string }>
     | { body: BodyInit; contentType: string };
-  /** Why an instance answered CONTAINER_BUSY_STATUS; the next is tried. */
+  /** Why an instance answered INSTANCE_BUSY_STATUS; the next is tried. */
   busyReason?: (response: Response) => Promise<string>;
   /** Sent with the content type, such as a job's parameters. */
   headers?: Record<string, string>;
@@ -152,7 +154,7 @@ export const poolPost = (
             : Effect.void
         )
       );
-      if (response.status !== CONTAINER_BUSY_STATUS) {
+      if (response.status !== INSTANCE_BUSY_STATUS) {
         return response;
       }
       const { busyReason } = request;

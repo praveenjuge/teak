@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Effect, Layer } from "effect";
-import { CONTAINER_BUSY_STATUS } from "../../container/src/protocol";
 import { fetcherJson } from "../media/linkFetcher";
+import { INSTANCE_BUSY_STATUS } from "../media/mediaRenderer";
 import { Containers } from "./containers";
 
 /** A Container namespace whose instances answer from `answer`, by name. */
@@ -33,7 +33,7 @@ describe("Containers", () => {
   test("post tries the next instance while one is busy", async () => {
     const { namespace, seen } = fakeNamespace((name) =>
       name === "fetcher-0"
-        ? new Response(null, { status: CONTAINER_BUSY_STATUS })
+        ? new Response(null, { status: INSTANCE_BUSY_STATUS })
         : new Response("ok")
     );
     const containers = Containers.make(

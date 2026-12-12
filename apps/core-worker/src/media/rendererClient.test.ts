@@ -125,7 +125,7 @@ describe("renderer calls", () => {
 
   test("tries the next instance when one is busy", async () => {
     const { namespace, seen } = namespaceAnswering(
-      status(503, { error: "busy" }),
+      status(429, { error: "busy" }),
       rendererResponse({ facts: null }, [
         { bytes: JPEG_BYTES, name: "frame", type: "image/jpeg" },
       ])
@@ -141,8 +141,8 @@ describe("renderer calls", () => {
 
   test("names the last busy reason once every instance is busy", async () => {
     const { namespace } = namespaceAnswering(
-      status(503, { error: "busy" }),
-      status(503, { error: "warming" })
+      status(429, { error: "busy" }),
+      status(429, { error: "warming" })
     );
     const error = await failure(
       callRenderer(

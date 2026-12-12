@@ -31,12 +31,34 @@ export const declaredLengthOver = (maxBytes: number): string => {
   return `(not starts_with(${length}, "0") and (len(${length}) gt ${max.length} or (len(${length}) eq ${max.length} and ${length} gt "${max}")))`;
 };
 
+/** The files host, served by the Worker as a custom domain. */
+export const FILES_HOST = `files.${WAF_ZONE_NAME}`;
+
+const WORKER_REQUESTS = `(http.host eq "${FILES_HOST}" or (${API_REQUESTS}))`;
+
+/**
+ * Paths no Teak route uses, which vulnerability scanners try: dotfiles
+ * such as `/.env` and `/.git/HEAD` (OAuth discovery under `/.well-known/`
+ * stays open), PHP scripts and WordPress paths. Stored files and image
+ * renditions are never matched, since a file keeps the name it was
+ * uploaded with.
+ */
+export const SCANNER_PATHS = `(not starts_with(http.request.uri.path, "/users/") and not starts_with(http.request.uri.path, "/__images/") and ((http.request.uri.path contains "/." and not http.request.uri.path contains "/.well-known/") or ends_with(http.request.uri.path, ".php") or http.request.uri.path contains "/wp-"))`;
+
 export const WAF_RULES: readonly WafRule[] = [
   {
     ref: `${WAF_RULE_REF_PREFIX}oversized-body`,
     description:
       "Teak API: refuse request bodies declared larger than the edge proxy accepts (managed by scripts/cloudflare/cloudflare-waf.ts)",
     expression: `${API_REQUESTS} and ${declaredLengthOver(API_PROXY_MAX_BODY_BYTES)}`,
+    action: "block",
+    enabled: true,
+  },
+  {
+    ref: `${WAF_RULE_REF_PREFIX}scanner-paths`,
+    description:
+      "Teak API and files: refuse vulnerability-scanner paths before they reach the Worker (managed by scripts/cloudflare/cloudflare-waf.ts)",
+    expression: `${WORKER_REQUESTS} and ${SCANNER_PATHS}`,
     action: "block",
     enabled: true,
   },
