@@ -47,11 +47,17 @@ const clusterCronOf = (job: CronJob) =>
     execute: Effect.gen(function* () {
       const env = yield* ClusterCronEnv;
       const scheduledAt = yield* ClusterCron.CurrentScheduledTime;
-      yield* job
-        .run(env, DateTime.toEpochMillis(scheduledAt))
-        .pipe(
-          Effect.catchCause((cause) => reportCronFailure(env, job.name, cause))
-        );
+      yield* job.run(env, DateTime.toEpochMillis(scheduledAt)).pipe(
+        Effect.andThen(
+          Effect.log("[cluster] cron ran").pipe(
+            Effect.annotateLogs({
+              cron: job.name,
+              scheduledAt: DateTime.formatIso(scheduledAt),
+            })
+          )
+        ),
+        Effect.catchCause((cause) => reportCronFailure(env, job.name, cause))
+      );
     }).pipe(Effect.withSpan(`cron ${job.name}`)),
   });
 
