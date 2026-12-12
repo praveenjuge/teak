@@ -1,6 +1,6 @@
 import { Icon } from "@raycast/api";
 import { useCallback, useRef, useState } from "react";
-import { getCardById, searchCards } from "../lib/api";
+import { getCardById, runTeak, searchCards } from "../lib/api";
 import { getCardTitle } from "../lib/cardDetailModel";
 import { CardsListCommand } from "./CardsListCommand";
 
@@ -18,12 +18,12 @@ export function SimilarCardsView({ cardId, title }: SimilarCardsViewProps) {
     (input: Parameters<typeof searchCards>[0]) => {
       if (!titleRequested.current) {
         titleRequested.current = true;
-        getCardById(cardId, "interactive")
+        runTeak(getCardById(cardId), "interactive")
           .then((card) => setResolvedTitle(getCardTitle(card)))
           .catch(() => undefined);
       }
-      return searchCards(
-        { ...input, limit: 50, similarTo: cardId },
+      return runTeak(
+        searchCards({ ...input, limit: 50, similarTo: cardId }),
         "interactive",
       );
     },

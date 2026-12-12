@@ -4,6 +4,7 @@ import {
   getTagOperation,
   getUserFacingErrorMessage,
   type RaycastTagOperation,
+  runTeak,
   startTagOperation,
 } from "./api";
 
@@ -23,7 +24,7 @@ export const runTagOperation = async (
   change: TagChange,
   options: { onStarted?: () => void; pollIntervalMs?: number } = {},
 ): Promise<RaycastTagOperation> => {
-  let operation = await startTagOperation(change, "interactive");
+  let operation = await runTeak(startTagOperation(change), "interactive");
   options.onStarted?.();
   for (
     let poll = 0;
@@ -31,7 +32,7 @@ export const runTagOperation = async (
     poll += 1
   ) {
     await sleep(options.pollIntervalMs ?? POLL_INTERVAL_MS);
-    operation = await getTagOperation(operation.id, "interactive");
+    operation = await runTeak(getTagOperation(operation.id), "interactive");
   }
   return operation;
 };

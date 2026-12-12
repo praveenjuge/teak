@@ -16,6 +16,7 @@ import { SimilarCardsView } from "./components/SimilarCardsView";
 import {
   getUserFacingErrorMessage,
   type RaycastCard,
+  runTeak,
   searchCards,
 } from "./lib/api";
 import { archiveCard } from "./lib/cardActions";
@@ -61,8 +62,8 @@ export default function RandomCardsCommand() {
     let isCurrent = true;
     setIsLoading(true);
     setError(null);
-    searchCards(
-      { limit: DECK_SIZE, shuffleSeed: seed, sort: "shuffle" },
+    runTeak(
+      searchCards({ limit: DECK_SIZE, shuffleSeed: seed, sort: "shuffle" }),
       "interactive",
     )
       .then((response) => {

@@ -15,6 +15,8 @@ GlobalRegistrator.register();
 Object.assign(globalThis, transportGlobals);
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const { createRoot } = await import("react-dom/client");
+// A registry per render, so one test's Atom answers never reach the next.
+const { RegistryProvider } = await import("@effect/atom-react");
 const originalFetch = globalThis.fetch;
 
 mockRaycastUi();
@@ -62,7 +64,11 @@ const serve = (answer: (url: URL) => unknown[]) => {
   }) as typeof fetch;
 };
 const render = async () => {
-  await act(async () => root.render(createElement(SearchCardsCommand)));
+  await act(async () =>
+    root.render(
+      createElement(RegistryProvider, null, createElement(SearchCardsCommand)),
+    ),
+  );
   await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
 };
 const press = async (title: string) => {

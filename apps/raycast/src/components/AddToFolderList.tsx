@@ -8,17 +8,19 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   addCardToFolder,
   getRecoveryHint,
   getUserFacingErrorMessage,
-  listFolders,
   type RaycastCard,
   type RaycastFolder,
+  runTeak,
 } from "../lib/api";
+import { useTeakRead } from "../lib/atoms";
 import { getCardTitle } from "../lib/cardDetailModel";
 import { folderTint } from "../lib/folderColors";
+import { foldersAtom } from "../lib/reads";
 
 interface AddToFolderListProps {
   card: RaycastCard;
@@ -27,33 +29,9 @@ interface AddToFolderListProps {
 
 export function AddToFolderList({ card, onCardUpdated }: AddToFolderListProps) {
   const { pop } = useNavigation();
-  const [folders, setFolders] = useState<RaycastFolder[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data, error, isLoading } = useTeakRead(foldersAtom);
+  const folders: RaycastFolder[] = useMemo(() => data?.items ?? [], [data]);
   const [addedTo, setAddedTo] = useState<string[]>(card.folderIds ?? []);
-
-  useEffect(() => {
-    let isMounted = true;
-    listFolders("interactive")
-      .then((response) => {
-        if (isMounted) {
-          setFolders(response.items);
-        }
-      })
-      .catch((requestError) => {
-        if (isMounted) {
-          setError(getUserFacingErrorMessage(requestError));
-        }
-      })
-      .finally(() => {
-        if (isMounted) {
-          setIsLoading(false);
-        }
-      });
-    return () => {
-      isMounted = false;
-    };
-  }, []);
 
   const manualFolders = useMemo(
     () => folders.filter((folder) => folder.kind === "manual"),
@@ -66,7 +44,10 @@ export function AddToFolderList({ card, onCardUpdated }: AddToFolderListProps) {
       title: `Adding to ${folder.name}…`,
     });
     try {
-      const result = await addCardToFolder(folder.id, card.id, "interactive");
+      const result = await runTeak(
+        addCardToFolder(folder.id, card.id),
+        "interactive",
+      );
       if (result.folderLimitIds.length > 0 || result.failedIds.length > 0) {
         toast.style = Toast.Style.Failure;
         toast.title = "Couldn't add to folder";

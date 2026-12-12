@@ -22,8 +22,10 @@
     "minimatch": "~11.0.8"
   },
   "dependencies": {
+    "@effect/atom-react": "4.2.1",
     "@raycast/api": "^2.15.1",
-    "teak-sdk": "1.1.0"
+    "effect": "4.2.1",
+    "teak-sdk": "1.1.1"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "21.0.4",

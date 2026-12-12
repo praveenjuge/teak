@@ -1,4 +1,4 @@
-import type { RaycastCardLink } from "./apiParsers";
+import type { RaycastCardLink } from "./apiSchemas";
 import { getTeakCardUrl } from "./constants";
 import { replaceCardLinkTokens } from "./teakCardLinks";
 
