@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
-import { Effect, ErrorReporter, Layer, Option, Redacted, Tracer } from "effect";
+import {
+  Effect,
+  ErrorReporter,
+  Layer,
+  ManagedRuntime,
+  Option,
+  Redacted,
+  Tracer,
+} from "effect";
 import {
   readSecret,
   readSetting,
@@ -10,7 +18,12 @@ import {
 import { reportError, withReportAttributes } from "./errorReporting";
 import { log, loggerLayer } from "./logging";
 import { observabilityLayer } from "./observability";
-import { makeCloudflareTracer, tracerLayer } from "./tracing";
+import {
+  makeCloudflareTracer,
+  sampleRun,
+  TraceEveryRun,
+  tracerLayer,
+} from "./tracing";
 
 const originalConsole = { ...console };
 const originalFetch = globalThis.fetch;
@@ -280,6 +293,33 @@ describe("trace sampling", () => {
       )
     );
     expect([...skipped.spans, ...kept.spans]).toEqual([]);
+  });
+});
+
+describe("trace sampling in a long-lived runtime", () => {
+  const call = Effect.fn("call")(function* () {
+    yield* Effect.void;
+  });
+
+  test("each call through one runtime draws on its own", async () => {
+    const { api, spans } = fakeTracing();
+    const runtime = ManagedRuntime.make(tracerLayer(api, 1));
+    await runtime.runPromise(call().pipe(sampleRun(() => 0.01)));
+    await runtime.runPromise(call().pipe(sampleRun(() => 0.5)));
+    expect(runtime.runSync(call().pipe(sampleRun(() => 0.5)))).toBeUndefined();
+    await runtime.runPromise(call().pipe(sampleRun(() => 0.01)));
+    expect(spans.map((span) => span.name)).toEqual(["call", "call"]);
+    await runtime.dispose();
+  });
+
+  test("with every run traced (bun run dev), each call is", async () => {
+    const { api, spans } = fakeTracing();
+    const runtime = ManagedRuntime.make(
+      Layer.merge(tracerLayer(api, 1), Layer.succeed(TraceEveryRun, true))
+    );
+    await runtime.runPromise(call().pipe(sampleRun(() => 0.5)));
+    expect(spans.map((span) => span.name)).toEqual(["call"]);
+    await runtime.dispose();
   });
 });
 

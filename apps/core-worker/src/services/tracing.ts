@@ -1,4 +1,13 @@
-import { Cause, Effect, Exit, Layer, Option, References, Tracer } from "effect";
+import {
+  Cause,
+  Context,
+  Effect,
+  Exit,
+  Layer,
+  Option,
+  References,
+  Tracer,
+} from "effect";
 
 // Effect spans as Workers custom spans. With `observability.traces` on, every
 // `Effect.withSpan` / `Effect.fn("name")` shows in the invocation's trace in
@@ -229,3 +238,27 @@ export const tracerLayer = (
       )
     )
   );
+
+/** Whether every run is traced: `bun run dev` with Effect DevTools sets it. */
+export const TraceEveryRun = Context.Reference<boolean>("teak/TraceEveryRun", {
+  defaultValue: () => false,
+});
+
+/**
+ * `self` traced in `TRACE_SAMPLE_RATE` of calls, for a runtime built once and
+ * used for many runs (the vault's, built when it wakes): its layer traces
+ * every run (`tracerLayer` at rate 1), and this turns tracing off for the
+ * rest, so the rate holds per call rather than per wake.
+ */
+export const sampleRun =
+  (random: () => number = Math.random) =>
+  <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+    Effect.gen(function* () {
+      if ((yield* TraceEveryRun) || random() < TRACE_SAMPLE_RATE) {
+        return yield* self;
+      }
+      return yield* self.pipe(
+        Effect.provideService(References.TracerEnabled, false),
+        Effect.provideService(Tracer.Tracer, Tracer.nativeTracer)
+      );
+    });
