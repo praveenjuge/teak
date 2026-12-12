@@ -74,7 +74,10 @@ export type { CreateCardInput, UpdateCardInput } from "teak-sdk";
 const teak = <A>(
   call: (
     client: TeakClient["Service"],
-  ) => Effect.Effect<A, import("teak-sdk").TeakApiError | RaycastApiError>,
+  ) => Effect.Effect<
+    A,
+    import("teak-sdk/effect").TeakApiError | RaycastApiError
+  >,
 ) =>
   withRaycastErrors(
     Effect.gen(function* () {
@@ -95,7 +98,10 @@ const onCard = <A>(
   call: (
     client: TeakClient["Service"],
     id: string,
-  ) => Effect.Effect<A, import("teak-sdk").TeakApiError | RaycastApiError>,
+  ) => Effect.Effect<
+    A,
+    import("teak-sdk/effect").TeakApiError | RaycastApiError
+  >,
 ) =>
   Effect.flatMap(requireCardId(cardId), (id) =>
     teak((client) => call(client, id)),

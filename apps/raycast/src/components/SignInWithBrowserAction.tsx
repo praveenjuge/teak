@@ -1,4 +1,5 @@
 import { Action, Icon, showToast, Toast } from "@raycast/api";
+import { Effect } from "effect";
 import { getUserFacingErrorMessage } from "../lib/api";
 import { signInTeak } from "../lib/oauth";
 
@@ -14,7 +15,7 @@ export function SignInWithBrowserAction({
       icon={Icon.Globe}
       onAction={async () => {
         try {
-          await signInTeak();
+          await Effect.runPromise(signInTeak);
           onSignedIn?.();
         } catch (error) {
           await showToast({
