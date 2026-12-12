@@ -3,6 +3,7 @@ import { Effect, Fiber, Stream } from "effect";
 import { Socket } from "effect/socket";
 import { refreshLiveQueries } from "./appQueryClient";
 import type { AppStore, Query } from "./appStore/store";
+import { patchLiveGrid } from "./liveGrid";
 
 // Live library updates: the account's vault says over a WebSocket which
 // cards and tables a write changed (`@teak/api/live`), and the store reads
@@ -116,12 +117,17 @@ export const followLibrary = (
 ) =>
   libraryChanges({ apiBase, token }).pipe(
     Stream.runForEach((change) =>
-      Effect.sync(() => {
+      Effect.gen(function* () {
         // Each connection opens with a resync: the socket is up.
         if (change.resync) {
           onLive(true);
         }
-        refreshLiveQueries(store, showsChange(change));
+        const patched = yield* patchLiveGrid(store, change);
+        const shows = showsChange(change);
+        refreshLiveQueries(
+          store,
+          (query) => query.queryKey !== patched && shows(query)
+        );
       })
     ),
     Effect.ensuring(Effect.sync(() => onLive(false))),
