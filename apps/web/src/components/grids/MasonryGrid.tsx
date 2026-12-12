@@ -845,7 +845,11 @@ export const MasonryGrid = memo(function MasonryGrid({
         onKeyDown={handleGridKeyDown}
         ref={gridRef}
       >
-        <MasonryLayout items={masonryItems} renderItem={renderItem} />
+        <MasonryLayout
+          items={masonryItems}
+          renderItem={renderItem}
+          windowed={visibleCards.length >= 2 * BATCH_SIZE}
+        />
       </div>
       {filteredCards.length > 0 &&
         (visibleCount < filteredCards.length ||

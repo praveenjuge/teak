@@ -1,5 +1,5 @@
-import { type ReactNode, useRef, useState } from "react";
-import { resource, useScopedLayout } from "@/lib/scoped";
+import { type ReactNode, useState } from "react";
+import { resource, useElementScope } from "@/lib/scoped";
 import {
   columnsForWidth,
   GRID_COLUMNS_TEMPLATE,
@@ -7,12 +7,12 @@ import {
 } from "./gridColumns";
 
 interface Position {
-  column: number;
+  height: number;
+  left: number;
   top: number;
 }
 
 interface Layout {
-  columns: number;
   height: number;
   positions: Map<string, Position>;
 }
@@ -20,6 +20,8 @@ interface Layout {
 function placeItems(grid: HTMLDivElement, keys: readonly string[]): Layout {
   const columns = columnsForWidth(grid.clientWidth);
   const heights = Array.from({ length: columns }, () => 0);
+  const gridBox = grid.getBoundingClientRect();
+  const rtl = getComputedStyle(grid).direction === "rtl";
   const positions = new Map<string, Position>();
   for (const [index, cell] of Array.from(grid.children).entries()) {
     const key = keys[index];
@@ -28,11 +30,18 @@ function placeItems(grid: HTMLDivElement, keys: readonly string[]): Layout {
     }
     const top = Math.min(...heights);
     const column = heights.indexOf(top);
-    positions.set(key, { column, top });
-    heights[column] = top + cell.getBoundingClientRect().height + GRID_GUTTER;
+    const height = cell.getBoundingClientRect().height;
+    const stride = (gridBox.width + GRID_GUTTER) / columns;
+    const left = (rtl ? columns - column - 1 : column) * stride;
+    const node = cell as HTMLElement;
+    positions.set(key, {
+      left: left - node.offsetLeft,
+      height,
+      top: top - node.offsetTop,
+    });
+    heights[column] = top + height + GRID_GUTTER;
   }
   return {
-    columns,
     height: Math.max(0, Math.max(...heights) - GRID_GUTTER),
     positions,
   };
@@ -41,7 +50,6 @@ function placeItems(grid: HTMLDivElement, keys: readonly string[]): Layout {
 function sameLayout(previous: Layout | null, next: Layout): boolean {
   if (
     !previous ||
-    previous.columns !== next.columns ||
     previous.height !== next.height ||
     previous.positions.size !== next.positions.size
   ) {
@@ -49,7 +57,11 @@ function sameLayout(previous: Layout | null, next: Layout): boolean {
   }
   for (const [key, position] of next.positions) {
     const old = previous.positions.get(key);
-    if (old?.column !== position.column || old.top !== position.top) {
+    if (
+      old?.left !== position.left ||
+      old.top !== position.top ||
+      old.height !== position.height
+    ) {
       return false;
     }
   }
@@ -60,19 +72,16 @@ function sameLayout(previous: Layout | null, next: Layout): boolean {
 export function MasonryLayout<Item extends { key: string }>({
   items,
   renderItem,
+  windowed,
 }: {
   items: readonly Item[];
+  windowed: boolean;
   renderItem: (item: Item) => ReactNode;
 }) {
-  const gridRef = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<Layout | null>(null);
-  useScopedLayout(
-    () =>
+  const gridRef = useElementScope<HTMLDivElement>(
+    (grid) =>
       resource(() => {
-        const grid = gridRef.current;
-        if (!grid) {
-          return;
-        }
         const keys = items.map(({ key }) => key);
         const measure = () => {
           if (grid.clientWidth === 0) {
@@ -94,12 +103,9 @@ export function MasonryLayout<Item extends { key: string }>({
     [items]
   );
 
-  const stride = layout
-    ? `calc((100% + ${GRID_GUTTER}px) / ${layout.columns})`
-    : undefined;
   return (
     <div
-      className="relative grid items-start"
+      className="relative grid auto-rows-max content-start items-start overflow-clip [overflow-clip-margin:12px]"
       data-slot="masonry-layout"
       ref={gridRef}
       style={{
@@ -110,16 +116,28 @@ export function MasonryLayout<Item extends { key: string }>({
     >
       {items.map((item) => {
         const position = layout?.positions.get(item.key);
+        // Let the browser skip distant subtrees while preserving their exact
+        // scroll space, keyboard targets and accessibility tree.
+        const skipOffscreen =
+          windowed &&
+          item.key !== "add-form" &&
+          position &&
+          position.height > 0;
         return (
           <div
+            className={
+              skipOffscreen
+                ? "[content-visibility:auto] [overflow-clip-margin:8px] focus-within:[content-visibility:visible]"
+                : undefined
+            }
             key={item.key}
             style={
-              position && stride
+              position
                 ? {
-                    insetInlineStart: `calc(${stride} * ${position.column})`,
-                    position: "absolute",
-                    top: position.top,
-                    width: `calc(${stride} - ${GRID_GUTTER}px)`,
+                    containIntrinsicBlockSize: skipOffscreen
+                      ? `auto ${position.height}px`
+                      : undefined,
+                    transform: `translate(${position.left}px,${position.top}px)`,
                   }
                 : undefined
             }

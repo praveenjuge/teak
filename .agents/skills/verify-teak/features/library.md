@@ -205,7 +205,7 @@ The web grid has one layout: a 16 px gap, columns at least 168 px wide and at mo
 - `tile-audio`: play button, waveform, length ("0:17"), no name.
 - `tile-marks`: favorite heart and done check ("Marked as read"…) in round chips at the end of a link's or document's footer, else bottom right; hover never moves them.
 - `tile-states`: hover actions ("Open link", "Favorite", "More actions") top right, "Select" top left, selection and focus rings around the whole card, the processing bar, faded Trash cards; the skeleton uses the same columns.
-- `tile-scroll-stable`: the next 30 cards load at the grid's end with no card jumping; an unplaced card stays hidden for that frame.
+- `tile-scroll-stable`: the next 30 cards load at the grid's end with no card jumping; after two pages, scroll several screens away and back, then open and close a tile with the keyboard. Its focus and scroll position should hold.
 
 **Reach it:**
 

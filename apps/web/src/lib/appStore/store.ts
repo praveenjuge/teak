@@ -508,10 +508,24 @@ export class AppStore {
         | undefined;
       if (
         !(options && isInfinite(options) && data) ||
-        options.queryFn === skipToken ||
-        entry.reading
+        options.queryFn === skipToken
       ) {
-        return joined(entry.reading);
+        return Effect.void;
+      }
+      // A background refresh does not fulfill a scroll request. Wait for
+      // its fresh cursor, joining any other request for that next page.
+      if (entry.reading) {
+        const pending = joined(entry.reading);
+        return entry.state.fetchingNextPage
+          ? pending
+          : Effect.andThen(pending, () => {
+              const refreshed = dataOf(entry.state.result) as
+                | InfiniteData<unknown>
+                | undefined;
+              return refreshed && refreshed.pages.length === data.pages.length
+                ? this.fetchNextPage(entry)
+                : Effect.void;
+            });
       }
       const next = nextParamOf(options, data);
       if (next === undefined) {

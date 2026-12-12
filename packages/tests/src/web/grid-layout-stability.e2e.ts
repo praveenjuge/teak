@@ -68,4 +68,24 @@ test("scrolling the library shows more cards without shifting the layout", async
       })
   );
   expect(shift).toBeLessThan(0.01);
+
+  // Return to a distant tile by keyboard after its contents have left the viewport.
+  const first = browser
+    .locator("[data-slot='card-grid'] [data-card-id]")
+    .first();
+  await first.press("Enter");
+  await expect(screen.getByRole("dialog")).toBeVisible();
+  await browser.keyboard.press("Escape");
+  await expect(screen.getByRole("dialog")).toBeHidden();
+  await expect(first).toBeFocused();
+  await expect
+    .poll(() =>
+      browser.evaluate(() => {
+        const box = document
+          .querySelector("[data-slot='card-grid'] [data-card-id]")
+          ?.getBoundingClientRect();
+        return Boolean(box && box.bottom > 0 && box.top < innerHeight);
+      })
+    )
+    .toBe(true);
 });
