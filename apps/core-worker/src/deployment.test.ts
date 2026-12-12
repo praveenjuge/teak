@@ -6,7 +6,6 @@ import rootPackageJson from "../../../package.json";
 import packageJson from "../package.json";
 import { aiRunOptions } from "./ai/aiGateway";
 import { WORKFLOW_BINDINGS } from "./protocol";
-import { MAX_DELIVERIES } from "./queues/aiBackfill";
 import * as entrypoints from "./workflows/entrypoints";
 
 const CONFIGS = [
@@ -83,16 +82,6 @@ test.each(CONFIGS)("the %s worker traces every invocation", (_name, path) => {
     enabled: true,
     head_sampling_rate: 1,
   });
-});
-
-test("the AI backfill queue delivers a message MAX_DELIVERIES times", () => {
-  const config = unstable_readConfig({
-    config: resolve(import.meta.dir, "../wrangler.jsonc"),
-  });
-  const consumer = config.queues.consumers?.find(
-    (entry) => entry.queue === "teak-ai-backfill"
-  );
-  expect((consumer?.max_retries ?? 0) + 1).toBe(MAX_DELIVERIES);
 });
 
 test("dev:local sends nothing to PostHog", () => {

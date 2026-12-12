@@ -1,7 +1,6 @@
 import { Effect } from "effect";
 import type { TeakConfig } from "../services/config";
 import type { BackgroundEnv } from "../workflows/runtime";
-import { type AiBackfillMessage, handleAiBackfillBatch } from "./aiBackfill";
 import {
   handleObjectDeletionBatch,
   handleObjectDeletionDeadLetters,
@@ -25,11 +24,6 @@ export const handleQueueBatch = (
       return handleObjectDeletionDeadLetters(batch, env, ctx);
     case "r2-events":
       return handleR2EventsBatch(batch, env);
-    case "ai-backfill":
-      return handleAiBackfillBatch(
-        batch as MessageBatch<AiBackfillMessage>,
-        env
-      );
     default:
       return Effect.logError("[queues] no consumer").pipe(
         Effect.annotateLogs({ queue: batch.queue }),

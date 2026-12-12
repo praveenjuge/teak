@@ -14,7 +14,6 @@ import {
   isWorkflowName,
   MAX_DISPATCH_ITEMS,
 } from "./protocol";
-import type { AiBackfillMessage } from "./queues/aiBackfill";
 import { log } from "./services/logging";
 import { listObjects } from "./storage/objectOps";
 import {
@@ -27,13 +26,11 @@ import { type Ending, endingOf } from "./workflows/instanceStatus";
 
 // The Core Worker's background work the backend calls, as plain functions:
 // each account's vault hands its due outbox rows here (`dispatchVaultItems`),
-// asks how its silent runs ended (`runEndings`), and queues cards for the AI
-// backfill. Runs it starts carry `vault`, and reach that vault through
+// and asks how its silent runs ended (`runEndings`). Runs it starts carry `vault`, and reach that vault through
 // src/workflows/backend.ts.
 
 /** The bindings these functions use; each is optional, as in tests. */
 export interface CoreBackgroundEnv extends WorkflowBindingsEnv {
-  AI_BACKFILL?: Queue<AiBackfillMessage>;
   BUCKET?: R2Bucket;
   OBJECT_GATES?: DurableObjectNamespace;
 }

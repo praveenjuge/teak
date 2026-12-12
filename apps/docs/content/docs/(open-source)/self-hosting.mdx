@@ -132,7 +132,7 @@ The first deploy creates the D1 database (`teak-global`), the R2 buckets (`teak-
 - **Queues:**
 
   ```bash
-  for queue in teak-object-deletions teak-object-deletions-dlq teak-ai-backfill teak-r2-events teak-api-sweeps; do
+  for queue in teak-object-deletions teak-object-deletions-dlq teak-r2-events teak-api-sweeps; do
     bunx wrangler queues create "$queue"
   done
   ```
