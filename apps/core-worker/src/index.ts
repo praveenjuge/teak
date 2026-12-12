@@ -10,12 +10,7 @@ import {
   parseCardObjectKey,
 } from "@teak/shared/files/storage";
 import { Effect } from "effect";
-import {
-  backendEdge,
-  backendInbound,
-  handleSweepBatch,
-  runCrons,
-} from "./backend";
+import { backendEdge, backendInbound, handleSweepBatch } from "./backend";
 import { storeObject } from "./backend/background/core";
 import type { Env as BackendEnv } from "./backend/env";
 import { fromPromise, runEntryPoint } from "./boundary/entry";
@@ -745,9 +740,9 @@ export default {
   scheduled: (controller, env, ctx) =>
     runEntryPoint(
       { ctx, env },
-      runCrons(env, controller.scheduledTime, ctx).pipe(
-        // The cluster's crons (src/cluster) schedule themselves once woken.
-        Effect.andThen(wakeClusterCrons(env)),
+      // Every scheduled job is a ClusterCron (src/cluster/crons.ts) that
+      // schedules itself once woken.
+      wakeClusterCrons(env).pipe(
         Effect.annotateLogs({ cron: controller.cron }),
         Effect.withSpan("scheduled")
       )

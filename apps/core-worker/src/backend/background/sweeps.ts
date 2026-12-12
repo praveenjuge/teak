@@ -1,4 +1,4 @@
-import { Effect, Option, Schema } from "effect";
+import { type Cause, Cron, Effect, Option, Schema } from "effect";
 import { failureOf } from "../../boundary/entry";
 import { consumeMessages, QueueVerdict } from "../../boundary/queue";
 import { sendCronEvents } from "../../coreBackground";
@@ -25,8 +25,8 @@ import {
 
 // The Worker's crons (the weekly pending-upload sweep, the dispatch watchdog,
 // WorkOS's failed sign-ins and the per-account sweeps; `CRONS` in
-// @teak/shared/cronSchedules), run from its Cron Trigger (`BACKEND_TICK`
-// every 15 minutes), by the schedule below (`runCrons`). Work
+// @teak/shared/cronSchedules), each a ClusterCron on the schedule below
+// (`CRON_JOBS`, src/cluster/crons.ts) that the Cron Trigger only wakes. Work
 // that spans accounts fans out:
 // each tick that has per-account tasks records a run in D1 `sweep_runs`,
 // queues one `SWEEPS` message per account naming the tasks, and the queue's
@@ -41,30 +41,25 @@ export interface SweepMessage {
   teakUserId: string;
 }
 
+/** A schedule: a UTC cron expression and the name its ClusterCron goes by. */
 interface Schedule {
-  /** Hours of the day (UTC) it runs in; every hour when unset. */
-  hours?: (hour: number) => boolean;
-  /** The quarter-hour it runs at. */
-  minute: 0 | 15 | 30 | 45;
-  /** Day of the week (0 Sunday) it runs on; every day when unset. */
-  weekday?: number;
+  readonly cron: string;
+  readonly name: string;
 }
 
-const HOURLY_30: Schedule = { minute: 30 };
+const schedule = (name: string, cron: string): Schedule => ({ cron, name });
+
+const HOURLY_30 = schedule("hourly-30", "30 * * * *");
 /** 01:00, 07:00, 13:00 and 19:00 UTC: the only ticks that sweep accounts. */
-const EVERY_6H: Schedule = { hours: (hour) => hour % 6 === 1, minute: 0 };
-const DAILY_01: Schedule = { hours: (hour) => hour === 1, minute: 0 };
-const MONDAY_01: Schedule = {
-  hours: (hour) => hour === 1,
-  minute: 0,
-  weekday: 1,
-};
+const EVERY_6H = schedule("every-6h", "0 1,7,13,19 * * *");
+const DAILY_01 = schedule("daily-01", "0 1 * * *");
+const MONDAY_01 = schedule("monday-01", "0 1 * * 1");
 
 /**
- * Each per-account task and when it runs, as `CRONS` schedules it. Every one
- * shares the 6-hourly ticks, the daily and weekly ones the 01:00 tick, so an
- * account gets four sweep messages a day: each round wakes every vault and
- * runs the queue's consumer once more per ten accounts.
+ * Each per-account task and when it runs. Every one shares the 6-hourly
+ * ticks, the daily and weekly ones the 01:00 tick, so an account gets four
+ * sweep messages a day: each round wakes every vault and runs the queue's
+ * consumer once more per ten accounts.
  */
 export const VAULT_SWEEP_SCHEDULE: Record<string, Schedule> = {
   aiMetadataBackfill: EVERY_6H,
@@ -83,10 +78,18 @@ export const VAULT_SWEEP_SCHEDULE: Record<string, Schedule> = {
   workflowDispatchWatchdog: EVERY_6H,
 };
 
-const isDue = (schedule: Schedule, at: Date) =>
-  at.getUTCMinutes() === schedule.minute &&
-  (schedule.hours?.(at.getUTCHours()) ?? true) &&
-  (schedule.weekday === undefined || at.getUTCDay() === schedule.weekday);
+const parsedCrons = new Map<string, Cron.Cron>();
+/** The parsed UTC cron of a schedule. */
+export const cronOf = (expression: string): Cron.Cron => {
+  let parsed = parsedCrons.get(expression);
+  if (!parsed) {
+    parsed = Cron.parseUnsafe(expression, "UTC");
+    parsedCrons.set(expression, parsed);
+  }
+  return parsed;
+};
+
+const isDue = (due: Schedule, at: Date) => Cron.match(cronOf(due.cron), at);
 
 /** The tick a scheduled time falls in, to the quarter-hour. */
 const tickOf = (scheduledTime: number) =>
@@ -371,25 +374,36 @@ export interface CronDeps {
   sweepStalePendingUploads?: typeof sweepStalePendingUploads;
 }
 
+/** One of the Worker's scheduled jobs: its name, schedule and work. */
+export interface CronJob {
+  readonly name: string;
+  readonly run: (
+    env: Env & WorkerBackgroundEnv,
+    scheduledTime: number,
+    deps?: CronDeps
+  ) => Effect.Effect<unknown, unknown, GlobalDatabase | Queues>;
+  readonly schedule: Schedule;
+}
+
 /**
- * The Worker's Cron Triggers, every one: the jobs due at the tick
- * `scheduledTime` falls in, one after another. A job that fails is logged
- * and reported, and the rest still run, so this never fails.
+ * Every scheduled job: the per-account sweep (the tasks due at its tick
+ * fan out to every account), the weekly pending-upload sweep and
+ * WorkOS's failed sign-ins. Each runs as its own `ClusterCron`
+ * (src/cluster/crons.ts); `runCrons` runs the ones due at a tick.
  */
-export const runCrons = (
-  env: Env & WorkerBackgroundEnv,
-  scheduledTime: number,
-  ctx: Pick<ExecutionContext, "waitUntil">,
-  deps: CronDeps = {}
-): Effect.Effect<void, never, GlobalDatabase | Queues> => {
-  const tick = tickOf(scheduledTime);
-  const jobs: [
-    string,
-    Effect.Effect<unknown, unknown, GlobalDatabase | Queues>,
-  ][] = [];
-  if (isDue(MONDAY_01, tick)) {
-    jobs.push([
-      "sweep-stale-pending-uploads",
+export const CRON_JOBS: readonly CronJob[] = [
+  // One sweep per tick, with every task due then, so an account gets one
+  // message a tick.
+  {
+    name: "vault-sweep",
+    schedule: EVERY_6H,
+    run: (env, scheduledTime) =>
+      startVaultSweep(env, dueVaultSweeps(scheduledTime)),
+  },
+  {
+    name: "sweep-stale-pending-uploads",
+    schedule: MONDAY_01,
+    run: (env, _scheduledTime, deps = {}) =>
       Effect.tryPromise(() =>
         (deps.sweepStalePendingUploads ?? sweepStalePendingUploads)(
           gatedEnv(env)
@@ -401,33 +415,55 @@ export const runCrons = (
           )
         )
       ),
-    ]);
-  }
-  jobs.push([
-    "vault-sweep",
-    startVaultSweep(env, dueVaultSweeps(scheduledTime)),
-  ]);
-  if (isDue(HOURLY_30, tick)) {
-    jobs.push(["workos-auth-failures", reportAuthFailures(env, scheduledTime)]);
-  }
+  },
+  {
+    name: "workos-auth-failures",
+    schedule: HOURLY_30,
+    run: (env, scheduledTime) => reportAuthFailures(env, scheduledTime),
+  },
+];
+
+/** Logs and reports a failed job; never fails. */
+export const reportCronFailure = (
+  env: Env & WorkerBackgroundEnv,
+  task: string,
+  cause: Cause.Cause<unknown>,
+  waitUntil?: Pick<ExecutionContext, "waitUntil">
+) => {
+  const failure = failureOf(cause);
+  return Effect.logError("[cron] failed").pipe(
+    Effect.annotateLogs({ error: errorMessage(failure), task }),
+    Effect.andThen(
+      Effect.promise(() =>
+        reportBackgroundError(env, waitUntil, failure, { task }).catch(
+          () => undefined
+        )
+      )
+    )
+  );
+};
+
+/**
+ * The jobs due at the tick `scheduledTime` falls in, one after another. A
+ * job that fails is logged and reported, and the rest still run, so this
+ * never fails. In the Worker each job is its own ClusterCron
+ * (src/cluster/crons.ts); this runs a tick's jobs in one go, for tests.
+ */
+export const runCrons = (
+  env: Env & WorkerBackgroundEnv,
+  scheduledTime: number,
+  ctx: Pick<ExecutionContext, "waitUntil">,
+  deps: CronDeps = {}
+): Effect.Effect<void, never, GlobalDatabase | Queues> => {
+  const tick = tickOf(scheduledTime);
   return Effect.forEach(
-    jobs,
-    ([task, job]) =>
-      job.pipe(
-        Effect.catchCause((cause) => {
-          const failure = failureOf(cause);
-          return Effect.logError("[cron] failed").pipe(
-            Effect.annotateLogs({ error: errorMessage(failure), task }),
-            Effect.andThen(
-              Effect.promise(() =>
-                reportBackgroundError(env, ctx, failure, { task }).catch(
-                  () => undefined
-                )
-              )
-            )
-          );
-        }),
-        Effect.withSpan(`cron ${task}`)
+    CRON_JOBS.filter((job) => isDue(job.schedule, tick)),
+    (job) =>
+      job.run(env, scheduledTime, deps).pipe(
+        Effect.catchCause((cause) =>
+          reportCronFailure(env, job.name, cause, ctx)
+        ),
+        Effect.withSpan(`cron ${job.name}`)
       ),
     { discard: true }
   );
