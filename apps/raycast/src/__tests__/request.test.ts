@@ -45,18 +45,27 @@ const mockRaycastApi = (isDevelopment: boolean) => {
 
 mockRaycastApi(false);
 
-const {
-  addCardToFolder,
-  createCard,
-  createSmartFolder,
-  hasHiddenCards,
-  listFolders,
-  RaycastApiError,
-  saveFileCard,
-  searchCards,
-  startTagOperation,
-  updateCard,
-} = await import("../lib/api");
+const api = await import("../lib/api");
+const { RaycastApiError } = api;
+type Auth = Parameters<typeof api.runTeak>[1];
+
+// The API calls are Effects; run each as the views do, with its sign-in mode last.
+const viaRunTeak =
+  <Args extends unknown[], A, E>(
+    call: (...args: Args) => Parameters<typeof api.runTeak<A, E>>[0],
+  ) =>
+  (...args: [...Args, Auth]) =>
+    api.runTeak(call(...(args.slice(0, -1) as Args)), args.at(-1) as Auth);
+
+const addCardToFolder = viaRunTeak(api.addCardToFolder);
+const createCard = viaRunTeak(api.createCard);
+const createSmartFolder = viaRunTeak(api.createSmartFolder);
+const saveFileCard = viaRunTeak(api.saveFileCard);
+const searchCards = viaRunTeak(api.searchCards);
+const startTagOperation = viaRunTeak(api.startTagOperation);
+const updateCard = viaRunTeak(api.updateCard);
+const hasHiddenCards = (auth: Auth) => api.runTeak(api.hasHiddenCards, auth);
+const listFolders = (auth: Auth) => api.runTeak(api.listFolders, auth);
 const { signOutTeak } = await import("../lib/oauth");
 
 const sampleCard = {
@@ -218,9 +227,9 @@ describe("raycast request handling", () => {
 
   test("uses the local Core Worker for development requests", async () => {
     mockRaycastApi(true);
-    const { searchCards: searchCardsInDev } = await import(
-      `../lib/api?dev-fallback=${crypto.randomUUID()}`
-    );
+    const dev = await import(`../lib/api?dev-fallback=${crypto.randomUUID()}`);
+    const searchCardsInDev = (input: { limit: number }) =>
+      dev.runTeak(dev.searchCards(input), "interactive");
     const capturedUrls: string[] = [];
 
     globalThis.fetch = withDiscovery(
@@ -240,7 +249,13 @@ describe("raycast request handling", () => {
       );
     }
 
-    expect([...new Set(capturedUrls)]).toEqual([
+    // The query's order is the SDK's to choose; what it asks for is fixed.
+    const sorted = (raw: string) => {
+      const url = new URL(raw);
+      url.searchParams.sort();
+      return url.toString();
+    };
+    expect([...new Set(capturedUrls.map(sorted))]).toEqual([
       "http://127.0.0.1:4102/api/v1/cards?include=content%2Cmetadata%2Cprocessing&limit=1",
     ]);
   });

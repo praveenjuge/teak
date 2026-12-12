@@ -16,6 +16,7 @@ import {
   getUserFacingErrorMessage,
   RaycastApiError,
   type RaycastCard,
+  runTeak,
   setCardFavorite,
 } from "../lib/api";
 import {
@@ -158,9 +159,8 @@ export function CardDetail({
         const desiredValue = mutationState.desired;
 
         try {
-          const updated = await setCardFavorite(
-            current.id,
-            desiredValue,
+          const updated = await runTeak(
+            setCardFavorite(current.id, desiredValue),
             "interactive",
           );
           mutationState.lastServer = updated.isFavorited;
@@ -316,7 +316,7 @@ export function CardDetail({
 
   useEffect(() => {
     let isMounted = true;
-    getCardById(card.id, "interactive")
+    runTeak(getCardById(card.id), "interactive")
       .then((full) => {
         if (isMounted) {
           setLinkRefs({ backlinks: full.backlinks, links: full.links });

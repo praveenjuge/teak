@@ -14,7 +14,9 @@ import { SignOutAction } from "./components/SignOutAction";
 import {
   getRecoveryHint,
   getUserFacingErrorMessage,
+  type QuickSaveResponse,
   quickSaveCard,
+  runTeak,
 } from "./lib/api";
 import { parseCaptureExtras, savedToastText } from "./lib/capture";
 import { useTeakAuth } from "./lib/useTeakAuth";
@@ -25,10 +27,7 @@ interface FormValues {
   tags: string;
 }
 
-const addSuccessActions = (
-  toast: Toast,
-  result: Awaited<ReturnType<typeof quickSaveCard>>,
-) => {
+const addSuccessActions = (toast: Toast, result: QuickSaveResponse) => {
   const appUrl = result.appUrl;
   if (appUrl) {
     toast.primaryAction = {
@@ -105,12 +104,12 @@ export default function QuickSaveCommand() {
     });
 
     try {
-      const result = await quickSaveCard(
-        {
+      const result = await runTeak(
+        quickSaveCard({
           content: values.content,
           source: "raycast_quick_save",
           ...parseCaptureExtras(values),
-        },
+        }),
         "interactive",
       );
       addSuccessActions(toast, result);

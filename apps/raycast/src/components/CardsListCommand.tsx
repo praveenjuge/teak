@@ -13,6 +13,7 @@ import {
   type CardsResponse,
   getUserFacingErrorMessage,
   type RaycastCard,
+  runTeak,
   setCardFavorite,
 } from "../lib/api";
 import { failureMessage } from "../lib/cardActions";
@@ -287,7 +288,10 @@ export function CardsListCommand({
 
       try {
         handleCardUpdated(
-          await setCardFavorite(card.id, !previousState, "interactive"),
+          await runTeak(
+            setCardFavorite(card.id, !previousState),
+            "interactive",
+          ),
         );
       } catch (error) {
         handleCardUpdated(card);

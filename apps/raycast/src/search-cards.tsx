@@ -1,6 +1,6 @@
 import { Icon } from "@raycast/api";
 import { CardsListCommand } from "./components/CardsListCommand";
-import { searchCards } from "./lib/api";
+import { runTeak, searchCards } from "./lib/api";
 
 export default function SearchCardsCommand() {
   return (
@@ -9,7 +9,9 @@ export default function SearchCardsCommand() {
       emptyDescription="Try a different keyword, tag, or phrase."
       emptyIcon={Icon.MagnifyingGlass}
       emptyTitle="No cards found"
-      loadCards={(input) => searchCards({ ...input, limit: 50 }, "interactive")}
+      loadCards={(input) =>
+        runTeak(searchCards({ ...input, limit: 50 }), "interactive")
+      }
       searchBarPlaceholder="Search cards, or filter with tag:, fav, is:done, after:…"
       sectionTitle="Recent"
     />

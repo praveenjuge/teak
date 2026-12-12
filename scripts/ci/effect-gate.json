@@ -24,12 +24,12 @@
     "fetch": 7
   },
   "apps/raycast": {
-    "async": 75,
+    "async": 44,
     "newPromise": 1,
     "promiseApi": 7,
-    "thenChain": 10,
-    "tryCatch": 48,
-    "fetch": 2
+    "thenChain": 9,
+    "tryCatch": 41,
+    "fetch": 1
   },
   "apps/web": {
     "async": 31,

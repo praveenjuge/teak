@@ -12,6 +12,7 @@ import {
   createSmartFolder,
   getRecoveryHint,
   getUserFacingErrorMessage,
+  runTeak,
 } from "../lib/api";
 
 interface SmartFolderFormProps {
@@ -40,7 +41,7 @@ export function SmartFolderForm({ query }: SmartFolderFormProps) {
       title: "Creating smart folder…",
     });
     try {
-      await createSmartFolder({ name, query }, "interactive");
+      await runTeak(createSmartFolder({ name, query }), "interactive");
       toast.style = Toast.Style.Success;
       toast.title = "Smart folder created";
       toast.message = name;

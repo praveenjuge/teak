@@ -4,6 +4,7 @@ import {
   getUserFacingErrorMessage,
   type RaycastCard,
   refreshCard,
+  runTeak,
   setCardArchived,
   setCardDone,
 } from "./api";
@@ -25,7 +26,7 @@ export const archiveCard = async (
     title: "Archiving…",
   });
   try {
-    onUpdated(await setCardArchived(card.id, true, "interactive"));
+    onUpdated(await runTeak(setCardArchived(card.id, true), "interactive"));
   } catch (error) {
     toast.style = Toast.Style.Failure;
     toast.title = "Couldn't archive";
@@ -40,7 +41,9 @@ export const archiveCard = async (
     onAction: async (current) => {
       current.hide();
       try {
-        onUpdated(await setCardArchived(card.id, false, "interactive"));
+        onUpdated(
+          await runTeak(setCardArchived(card.id, false), "interactive"),
+        );
         await showToast({ style: Toast.Style.Success, title: "Unarchived" });
       } catch (error) {
         await showToast({
@@ -63,7 +66,7 @@ export const unarchiveCard = async (
     title: "Unarchiving…",
   });
   try {
-    onUpdated(await setCardArchived(card.id, false, "interactive"));
+    onUpdated(await runTeak(setCardArchived(card.id, false), "interactive"));
   } catch (error) {
     toast.style = Toast.Style.Failure;
     toast.title = "Couldn't unarchive";
@@ -85,7 +88,7 @@ export const toggleCardDone = async (
     title: "Updating…",
   });
   try {
-    const updated = await setCardDone(card.id, done, "interactive");
+    const updated = await runTeak(setCardDone(card.id, done), "interactive");
     onUpdated(updated);
     toast.style = Toast.Style.Success;
     toast.title = doneToastTitle(updated);
@@ -104,7 +107,7 @@ export const refreshCardDetails = async (card: RaycastCard): Promise<void> => {
     title: "Refreshing…",
   });
   try {
-    await refreshCard(card.id, "interactive");
+    await runTeak(refreshCard(card.id), "interactive");
     toast.style = Toast.Style.Success;
     toast.title = "Refreshing details";
     toast.message = "The summary, tags and preview update in a moment.";
