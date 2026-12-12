@@ -1,8 +1,4 @@
-import {
-  type FetchAssetDeps,
-  fetchRemoteAsset,
-  parseFetcherRequest,
-} from "./fetchAsset";
+import { fetchRemoteAsset, parseFetcherRequest } from "./fetchAsset";
 import { fetchLinkPage, parseFetcherPageRequest } from "./fetchPage";
 import {
   HOP_LIMITS,
@@ -11,11 +7,24 @@ import {
   performStreamedHop,
 } from "./hop";
 import {
+  type JobDeps,
+  parseArchiveJob,
+  parseArticleJob,
+  runArchiveJob,
+  runArticleJob,
+} from "./jobs";
+import {
+  FETCHER_ARCHIVE_HEADERS,
+  FETCHER_ARCHIVE_PATH,
+  FETCHER_ARTICLE_PATH,
   FETCHER_BUSY_STATUS,
   FETCHER_HEADERS,
   FETCHER_HOP_PATH,
   FETCHER_HOP_RESPONSE_HEADERS,
+  FETCHER_JOB_HEADER,
+  FETCHER_JOB_MAX_BYTES,
   FETCHER_MAX_IN_FLIGHT,
+  FETCHER_MAX_JOBS,
   FETCHER_MAX_STREAMS,
   FETCHER_PAGE_PATH,
   FETCHER_PATH,
@@ -24,6 +33,16 @@ import {
 } from "./protocol";
 
 export const MAX_REQUEST_BYTES = 16 * 1024;
+/** The largest body any path takes: a job's page. */
+export const MAX_BODY_BYTES = FETCHER_JOB_MAX_BYTES;
+
+const readJob = (request: Request): unknown => {
+  try {
+    return JSON.parse(request.headers.get(FETCHER_JOB_HEADER) ?? "");
+  } catch {
+    return null;
+  }
+};
 
 const json = (status: number, body: unknown): Response =>
   Response.json(body, { status });
@@ -54,13 +73,75 @@ const hopHeaders = (
   return headers;
 };
 
-export const createFetcherHandler = (deps: FetchAssetDeps) => {
+export const createFetcherHandler = (deps: JobDeps) => {
   let inFlight = 0;
   let streams = 0;
+  let jobs = 0;
+  /**
+   * An archive or an article: the page is the body and the job is in
+   * FETCHER_JOB_HEADER. Each takes a download slot and a job slot.
+   */
+  const handleJob = async (
+    pathname: string,
+    request: Request
+  ): Promise<Response> => {
+    const raw = readJob(request);
+    const archiveJob =
+      pathname === FETCHER_ARCHIVE_PATH ? parseArchiveJob(raw) : null;
+    const articleJob =
+      pathname === FETCHER_ARTICLE_PATH ? parseArticleJob(raw) : null;
+    if (!(archiveJob || articleJob)) {
+      return json(400, { error: "invalid_request" });
+    }
+    if (inFlight >= FETCHER_MAX_IN_FLIGHT || jobs >= FETCHER_MAX_JOBS) {
+      return json(FETCHER_BUSY_STATUS, { error: "busy" });
+    }
+    inFlight += 1;
+    jobs += 1;
+    try {
+      const body = new Uint8Array(await request.arrayBuffer());
+      if (body.byteLength > MAX_BODY_BYTES) {
+        return json(422, { error: "skipped", reason: "too_large" });
+      }
+      if (articleJob) {
+        return json(200, await runArticleJob(articleJob, body));
+      }
+      const outcome = await runArchiveJob(
+        archiveJob as NonNullable<typeof archiveJob>,
+        body,
+        deps
+      );
+      if (!outcome.ok) {
+        return json(422, { error: "skipped", reason: outcome.reason });
+      }
+      return new Response(outcome.value.html, {
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          [FETCHER_ARCHIVE_HEADERS.baseUrl]: outcome.value.baseUrl,
+          [FETCHER_ARCHIVE_HEADERS.kind]: outcome.value.kind,
+        },
+        status: 200,
+      });
+    } finally {
+      inFlight -= 1;
+      jobs -= 1;
+    }
+  };
   return async (request: Request): Promise<Response> => {
     const { pathname } = new URL(request.url);
     if (request.method === "GET" && pathname === "/health") {
-      return json(200, { inFlight, ok: true, protocol: FETCHER_PROTOCOL });
+      return json(200, {
+        inFlight,
+        jobs,
+        ok: true,
+        protocol: FETCHER_PROTOCOL,
+      });
+    }
+    if (
+      request.method === "POST" &&
+      (pathname === FETCHER_ARCHIVE_PATH || pathname === FETCHER_ARTICLE_PATH)
+    ) {
+      return await handleJob(pathname, request);
     }
     if (
       request.method !== "POST" ||

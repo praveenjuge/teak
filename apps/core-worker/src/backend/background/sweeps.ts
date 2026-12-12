@@ -51,37 +51,36 @@ interface Schedule {
 }
 
 const HOURLY_30: Schedule = { minute: 30 };
-const HOURLY_45: Schedule = { minute: 45 };
+/** 01:00, 07:00, 13:00 and 19:00 UTC: the only ticks that sweep accounts. */
+const EVERY_6H: Schedule = { hours: (hour) => hour % 6 === 1, minute: 0 };
 const DAILY_01: Schedule = { hours: (hour) => hour === 1, minute: 0 };
-const DAILY_02: Schedule = { hours: (hour) => hour === 2, minute: 0 };
-const DAILY_03: Schedule = { hours: (hour) => hour === 3, minute: 0 };
-const EVERY_6H: Schedule = { hours: (hour) => hour % 6 === 0, minute: 0 };
-const MONDAY_04: Schedule = {
-  hours: (hour) => hour === 4,
+const MONDAY_01: Schedule = {
+  hours: (hour) => hour === 1,
   minute: 0,
   weekday: 1,
 };
 
 /**
- * Each per-account task and when it runs, on the quarter-hour nearest its
- * schedule in `CRONS`. Every hourly one shares :45, so each account gets one
- * sweep message an hour, not one per task's quarter-hour.
+ * Each per-account task and when it runs, as `CRONS` schedules it. Every one
+ * shares the 6-hourly ticks, the daily and weekly ones the 01:00 tick, so an
+ * account gets four sweep messages a day: each round wakes every vault and
+ * runs the queue's consumer once more per ten accounts.
  */
 export const VAULT_SWEEP_SCHEDULE: Record<string, Schedule> = {
   aiMetadataBackfill: EVERY_6H,
   // The nightly backup, which the vault writes itself (src/vault/backup.ts).
   [BACKUP_TASK]: DAILY_01,
-  cleanupAbandonedImportUploads: HOURLY_45,
-  cleanupExpiredExports: DAILY_03,
-  cleanupExpiredFolderRuleRuns: HOURLY_45,
-  cleanupExpiredUploadSessions: HOURLY_45,
-  cleanupFinishedLinkPastes: DAILY_03,
-  cleanupInboundEmailReceipts: DAILY_03,
-  cleanupOldDeletedCards: DAILY_02,
-  cleanupSemanticSearchCache: HOURLY_45,
-  sweepOrphanedObjects: MONDAY_04,
-  sweepVectorLedger: MONDAY_04,
-  workflowDispatchWatchdog: HOURLY_45,
+  cleanupAbandonedImportUploads: EVERY_6H,
+  cleanupExpiredExports: DAILY_01,
+  cleanupExpiredFolderRuleRuns: EVERY_6H,
+  cleanupExpiredUploadSessions: EVERY_6H,
+  cleanupFinishedLinkPastes: DAILY_01,
+  cleanupInboundEmailReceipts: DAILY_01,
+  cleanupOldDeletedCards: DAILY_01,
+  cleanupSemanticSearchCache: EVERY_6H,
+  sweepOrphanedObjects: MONDAY_01,
+  sweepVectorLedger: MONDAY_01,
+  workflowDispatchWatchdog: EVERY_6H,
 };
 
 const isDue = (schedule: Schedule, at: Date) =>
@@ -388,7 +387,7 @@ export const runCrons = (
     string,
     Effect.Effect<unknown, unknown, GlobalDatabase | Queues>,
   ][] = [];
-  if (isDue(MONDAY_04, tick)) {
+  if (isDue(MONDAY_01, tick)) {
     jobs.push([
       "sweep-stale-pending-uploads",
       Effect.tryPromise(() =>

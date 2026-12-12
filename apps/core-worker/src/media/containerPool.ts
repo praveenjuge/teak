@@ -30,7 +30,7 @@ export type ContainerError = OpFailure | ContainerCallFailed;
 
 /** `run` as an Effect: an OpFailure stays one, anything else is wrapped. */
 export const containerStep = <A>(
-  run: () => Promise<A>
+  run: () => Promise<A> | A
 ): Effect.Effect<A, ContainerError> =>
   Effect.tryPromise({
     try: () => Promise.resolve().then(run),
@@ -98,9 +98,13 @@ export interface ContainerPool {
 
 export interface PoolRequest {
   /** Read once per instance tried, so a stream is opened fresh each time. */
-  body: () => Promise<{ body: BodyInit; contentType: string }>;
+  body: () =>
+    | Promise<{ body: BodyInit; contentType: string }>
+    | { body: BodyInit; contentType: string };
   /** Why an instance answered CONTAINER_BUSY_STATUS; the next is tried. */
   busyReason?: (response: Response) => Promise<string>;
+  /** Sent with the content type, such as a job's parameters. */
+  headers?: Record<string, string>;
   path: string;
   /** Covers starting the Container and reading the response. */
   timeoutMs: number;
@@ -129,7 +133,7 @@ export const poolPost = (
           namespace.get(namespace.idFromName(name)).fetch(
             new Request(`http://${pool.host}${request.path}`, {
               body,
-              headers: { "content-type": contentType },
+              headers: { ...request.headers, "content-type": contentType },
               method: "POST",
               // Also bounds reading the response, after the fetch answers.
               signal: AbortSignal.timeout(request.timeoutMs),

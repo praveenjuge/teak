@@ -91,13 +91,10 @@ import {
   type RawOpParams,
   requiredString,
 } from "./opParams";
+import { archivePage, parseArchivePageParams } from "./pageArchive/archivePage";
 import {
-  parseArchivePageParams,
-  runArchivePage,
-} from "./pageArchive/archivePage";
-import {
+  extractArticleFromArchive,
   parseExtractArticleParams,
-  runExtractArticle,
 } from "./pageArchive/article";
 import type {
   FilesAnimationPaletteParams,
@@ -538,7 +535,7 @@ const OPS = {
       analyzeImage(env, requiredString(params, "sourceKey"), origin)
   ),
   "archive-page": op<FilesArchivePageParams, FilesArchivePageResult>(
-    (params, { env }) => runArchivePage(env, parseArchivePageParams(params))
+    (params, { env }) => archivePage(env, parseArchivePageParams(params))
   ),
   "build-export": op<FilesBuildExportParams, FilesBuildExportResult>(
     (params, { env }) =>
@@ -583,7 +580,7 @@ const OPS = {
   ),
   "extract-article": op<FilesExtractArticleParams, FilesExtractArticleResult>(
     (params, { env }) =>
-      runExtractArticle(env, parseExtractArticleParams(params))
+      extractArticleFromArchive(env, parseExtractArticleParams(params))
   ),
   "extract-import-files": op<
     FilesExtractImportFilesParams,

@@ -1,4 +1,5 @@
-import { MAX_REQUEST_BYTES } from "./handler";
+import { MAX_BODY_BYTES } from "./handler";
+import { FETCHER_JOB_HEADER } from "./protocol";
 
 const json = (status: number, body: unknown): Response =>
   Response.json(body, { status });
@@ -18,8 +19,10 @@ export const serveFetcher = (
       server.timeout(request, 0);
       try {
         const body = await request.arrayBuffer();
+        const job = request.headers.get(FETCHER_JOB_HEADER);
         return await handle(
           new Request(request.url, {
+            headers: job === null ? {} : { [FETCHER_JOB_HEADER]: job },
             method: request.method,
             ...(request.method === "POST" ? { body } : {}),
           })
@@ -32,8 +35,8 @@ export const serveFetcher = (
       }
     },
     hostname,
-    // The handler's cap answers in JSON; this only stops Bun buffering a body
-    // far past it.
-    maxRequestBodySize: MAX_REQUEST_BYTES * 2,
+    // Each path's own cap answers in JSON; this only stops Bun buffering a
+    // body far past the largest of them.
+    maxRequestBodySize: MAX_BODY_BYTES + 1024 * 1024,
     port,
   });

@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { createFetcherHandler } from "../fetcher/src/handler";
+import { FETCHER_PAGE_PATH } from "../fetcher/src/protocol";
 import { runOp } from "./test/opsHarness";
 import { FakeBucket } from "./test/testsupport";
 
@@ -14,12 +16,21 @@ describe("archive-page", () => {
       ).arrayBuffer()
     );
 
+  /** Pages come from `html`; the archive is built by the real handler. */
   const fetcherAnswering = (html: string, status = 200) => {
     const paths: string[] = [];
+    const handle = createFetcherHandler({
+      pinnedFetch: () => Promise.reject(new Error("offline")),
+      resolveDns: () => Promise.resolve([]),
+    });
     const namespace = {
       get: () => ({
         fetch: (request: Request) => {
-          paths.push(new URL(request.url).pathname);
+          const { pathname } = new URL(request.url);
+          paths.push(pathname);
+          if (pathname !== FETCHER_PAGE_PATH) {
+            return handle(request);
+          }
           return Promise.resolve(
             status === 200
               ? Response.json({
@@ -100,7 +111,7 @@ describe("archive-page", () => {
       storageKey: DESTINATION,
       stored: true,
     });
-    expect(result.fetcher.paths).toEqual([]);
+    expect(result.fetcher.paths).toEqual(["/archive-page"]);
     expect(result.written?.contentType).toBe("text/html; charset=utf-8");
     expect(result.written?.text).toContain("As the browser showed it");
     expect(result.written?.text).not.toContain("<script");
@@ -112,7 +123,7 @@ describe("archive-page", () => {
       source: "server",
       stored: true,
     });
-    expect(result.fetcher.paths).toEqual(["/fetch-page"]);
+    expect(result.fetcher.paths).toEqual(["/fetch-page", "/archive-page"]);
     expect(result.written?.text).toContain("<p>From the server</p>");
   });
 
@@ -146,6 +157,11 @@ describe("archive-page", () => {
       { seed: { [SNAPSHOT]: bomb } }
     );
     expect(result.body.data).toMatchObject({ source: "server", stored: true });
+    expect(result.fetcher.paths).toEqual([
+      "/archive-page",
+      "/fetch-page",
+      "/archive-page",
+    ]);
   });
 
   test("a page the fetcher refuses stores nothing and says why", async () => {

@@ -4,6 +4,11 @@
   "description": "Dependencies of the Core Worker's link fetcher Container, installed only inside its image (see Dockerfile).",
   "type": "module",
   "dependencies": {
-    "probe-image-size": "7.5.0"
+    "@cf-wasm/photon": "0.4.0",
+    "@mozilla/readability": "0.6.0",
+    "htmlparser2": "12.0.0",
+    "linkedom": "0.18.15",
+    "probe-image-size": "7.5.0",
+    "turndown": "7.2.5"
   }
 }
