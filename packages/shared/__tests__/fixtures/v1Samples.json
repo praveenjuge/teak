@@ -5456,23 +5456,40 @@
     "items": []
    },
    {
-    "sent": {},
-    "items": []
-   },
-   {
     "sent": {
      "style": [],
-     "limit": 8,
-     "mode": "semantic"
+     "savedFrom": 1000000000000000,
+     "sort": "title"
     },
     "items": [
      [
-      "mode",
-      "semantic"
+      "savedFrom",
+      "1000000000000000"
      ],
      [
-      "limit",
-      "8"
+      "sort",
+      "title"
+     ]
+    ]
+   },
+   {
+    "sent": {
+     "q": "\t",
+     "favorited": false,
+     "excludePinned": false
+    },
+    "items": [
+     [
+      "q",
+      "\t"
+     ],
+     [
+      "favorited",
+      "false"
+     ],
+     [
+      "excludePinned",
+      "false"
      ]
     ]
    }

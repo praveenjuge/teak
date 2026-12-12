@@ -1479,12 +1479,14 @@ extension V1Wire {
         public var colorHues: [String]?
         /// The styles Teak saw in an image or a link's picture, as the `style` filter names them.
         public var visualStyles: [String]?
+        /// The grid preview holds only the beginning of this card's content.
+        public var contentIsExcerpt: Bool?
         /// True on a search's card that matched by meaning only, not by its words. Only the Teak apps' library list (`GET /v1/cards/library`) sets it.
         public var matchedByMeaning: Bool?
         /// On a keyword search's card, the first highlight whose passage (or else note) holds one of the search's words: an excerpt of about 160 characters around the word, with `…` where it was cut, and the word's UTF-16 offsets in it. Left out when no highlight matched.
         public var highlightMatch: V1Wire.CardListItem.HighlightMatch?
 
-        public init(aiSummary: String? = nil, aiTags: [String], aiTranscript: String? = nil, appUrl: String, archive: V1Wire.Archive? = nil, article: V1Wire.Article? = nil, aspectRatio: Double? = nil, highlightCount: Double? = nil, compactUrl: String? = nil, content: String? = nil, colors: [V1Wire.Color]? = nil, createdAt: Double, detailUrl: String? = nil, fileDuration: Double? = nil, fileName: String? = nil, fileSize: Double? = nil, fileTextLength: Double? = nil, hasFileText: Bool? = nil, hasOcrText: Bool? = nil, hasTranscript: Bool? = nil, mimeType: String? = nil, fileExtension: String? = nil, fileKind: String? = nil, fileLanguage: String? = nil, filePreview: JSONValue? = nil, fileHeight: Double? = nil, fileWidth: Double? = nil, audioWaveform: V1Wire.AudioWaveform? = nil, videoScrub: V1Wire.VideoScrub? = nil, fileUrl: String? = nil, id: String, isDeleted: Bool? = nil, isArchived: Bool, completedAt: Double? = nil, folderIds: [String]? = nil, isFavorited: Bool, isPinned: Bool? = nil, isHidden: Bool? = nil, linkPreviewImageUrl: String? = nil, linkPreviewImageSize: V1Wire.Size? = nil, linkPreviewDescription: String? = nil, linkFacts: [V1Wire.LinkFact]? = nil, linkFaviconUrl: String? = nil, linkPdfUrl: String? = nil, linkPreviewStatus: String? = nil, linkPreviewTitle: String? = nil, linkCategory: String? = nil, linkPrice: V1Wire.LinkPrice? = nil, linkPreviewMedia: [V1Wire.LinkPreviewMedia]? = nil, linkSiteName: String? = nil, linkAuthor: String? = nil, linkPublisher: String? = nil, linkPublishedAt: String? = nil, metadataDescription: String? = nil, metadataTitle: String? = nil, metadataTitleEdited: Bool? = nil, notes: String? = nil, placeholderUrl: String? = nil, previewText: String? = nil, metadataStatus: String? = nil, processingStatus: JSONValue? = nil, savedAt: Double? = nil, screenshotLowDetail: Bool? = nil, screenshotSize: V1Wire.Size? = nil, screenshotUrl: String? = nil, sourceTitle: String? = nil, sourceUrl: String? = nil, tags: [String], thumbnailOverridden: Bool? = nil, thumbnailUrl: String? = nil, title: String, type: String, updatedAt: Double, url: String? = nil, colorHexes: [String]? = nil, colorHues: [String]? = nil, visualStyles: [String]? = nil, matchedByMeaning: Bool? = nil, highlightMatch: V1Wire.CardListItem.HighlightMatch? = nil) {
+        public init(aiSummary: String? = nil, aiTags: [String], aiTranscript: String? = nil, appUrl: String, archive: V1Wire.Archive? = nil, article: V1Wire.Article? = nil, aspectRatio: Double? = nil, highlightCount: Double? = nil, compactUrl: String? = nil, content: String? = nil, colors: [V1Wire.Color]? = nil, createdAt: Double, detailUrl: String? = nil, fileDuration: Double? = nil, fileName: String? = nil, fileSize: Double? = nil, fileTextLength: Double? = nil, hasFileText: Bool? = nil, hasOcrText: Bool? = nil, hasTranscript: Bool? = nil, mimeType: String? = nil, fileExtension: String? = nil, fileKind: String? = nil, fileLanguage: String? = nil, filePreview: JSONValue? = nil, fileHeight: Double? = nil, fileWidth: Double? = nil, audioWaveform: V1Wire.AudioWaveform? = nil, videoScrub: V1Wire.VideoScrub? = nil, fileUrl: String? = nil, id: String, isDeleted: Bool? = nil, isArchived: Bool, completedAt: Double? = nil, folderIds: [String]? = nil, isFavorited: Bool, isPinned: Bool? = nil, isHidden: Bool? = nil, linkPreviewImageUrl: String? = nil, linkPreviewImageSize: V1Wire.Size? = nil, linkPreviewDescription: String? = nil, linkFacts: [V1Wire.LinkFact]? = nil, linkFaviconUrl: String? = nil, linkPdfUrl: String? = nil, linkPreviewStatus: String? = nil, linkPreviewTitle: String? = nil, linkCategory: String? = nil, linkPrice: V1Wire.LinkPrice? = nil, linkPreviewMedia: [V1Wire.LinkPreviewMedia]? = nil, linkSiteName: String? = nil, linkAuthor: String? = nil, linkPublisher: String? = nil, linkPublishedAt: String? = nil, metadataDescription: String? = nil, metadataTitle: String? = nil, metadataTitleEdited: Bool? = nil, notes: String? = nil, placeholderUrl: String? = nil, previewText: String? = nil, metadataStatus: String? = nil, processingStatus: JSONValue? = nil, savedAt: Double? = nil, screenshotLowDetail: Bool? = nil, screenshotSize: V1Wire.Size? = nil, screenshotUrl: String? = nil, sourceTitle: String? = nil, sourceUrl: String? = nil, tags: [String], thumbnailOverridden: Bool? = nil, thumbnailUrl: String? = nil, title: String, type: String, updatedAt: Double, url: String? = nil, colorHexes: [String]? = nil, colorHues: [String]? = nil, visualStyles: [String]? = nil, contentIsExcerpt: Bool? = nil, matchedByMeaning: Bool? = nil, highlightMatch: V1Wire.CardListItem.HighlightMatch? = nil) {
             self.aiSummary = aiSummary
             self.aiTags = aiTags
             self.aiTranscript = aiTranscript
@@ -1562,6 +1564,7 @@ extension V1Wire {
             self.colorHexes = colorHexes
             self.colorHues = colorHues
             self.visualStyles = visualStyles
+            self.contentIsExcerpt = contentIsExcerpt
             self.matchedByMeaning = matchedByMeaning
             self.highlightMatch = highlightMatch
         }
@@ -4234,11 +4237,13 @@ extension V1Wire {
         public var excludePinned: Bool?
         /// With `sort=relevance`: order the best matches by the scores `requestLibraryRelevance` saved
         public var cachedRelevance: Bool?
+        /// Use a smaller first page for displaying the grid. Read a card individually for its complete text and details.
+        public var gridPreview: Bool?
         /// pageInfo.nextCursor from the previous page
         public var cursor: String?
         public var limit: Int?
 
-        public init(q: String? = nil, type: [V1Wire.CardType]? = nil, favorited: Bool? = nil, trashed: Bool? = nil, archived: V1Wire.LibraryArchived? = nil, style: [String]? = nil, hue: [String]? = nil, hex: [String]? = nil, savedFrom: Double? = nil, savedTo: Double? = nil, sort: V1Wire.CardSort? = nil, shuffleSeed: Int? = nil, folder: String? = nil, folderQuery: String? = nil, tag: String? = nil, mode: V1Wire.SearchMode? = nil, excludePinned: Bool? = nil, cachedRelevance: Bool? = nil, cursor: String? = nil, limit: Int? = nil) {
+        public init(q: String? = nil, type: [V1Wire.CardType]? = nil, favorited: Bool? = nil, trashed: Bool? = nil, archived: V1Wire.LibraryArchived? = nil, style: [String]? = nil, hue: [String]? = nil, hex: [String]? = nil, savedFrom: Double? = nil, savedTo: Double? = nil, sort: V1Wire.CardSort? = nil, shuffleSeed: Int? = nil, folder: String? = nil, folderQuery: String? = nil, tag: String? = nil, mode: V1Wire.SearchMode? = nil, excludePinned: Bool? = nil, cachedRelevance: Bool? = nil, gridPreview: Bool? = nil, cursor: String? = nil, limit: Int? = nil) {
             self.q = q
             self.type = type
             self.favorited = favorited
@@ -4257,6 +4262,7 @@ extension V1Wire {
             self.mode = mode
             self.excludePinned = excludePinned
             self.cachedRelevance = cachedRelevance
+            self.gridPreview = gridPreview
             self.cursor = cursor
             self.limit = limit
         }
@@ -5715,6 +5721,7 @@ extension V1Wire.ListLibraryCardsQuery: V1Wire.Query {
         if let value = self.mode { items.append(QueryItem("mode", value.rawValue)) }
         if let value = self.excludePinned { items.append(QueryItem("excludePinned", (value ? "true" : "false"))) }
         if let value = self.cachedRelevance { items.append(QueryItem("cachedRelevance", (value ? "true" : "false"))) }
+        if let value = self.gridPreview { items.append(QueryItem("gridPreview", (value ? "true" : "false"))) }
         if let value = self.cursor { items.append(QueryItem("cursor", value)) }
         if let value = self.limit { items.append(QueryItem("limit", String(value))) }
         return items
