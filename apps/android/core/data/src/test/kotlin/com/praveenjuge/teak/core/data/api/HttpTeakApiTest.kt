@@ -105,7 +105,7 @@ class HttpTeakApiTest {
             "https://teakvault.com/api".toHttpUrl(),
             V1.listCards(listOf("q" to "a&b c", "type" to "image", "type" to "link")).request,
         )
-        assertEquals("https://teakvault.com/api/v1/cards?q=a%26b%20c&type=image&type=link&include=metadata%2Cprocessing", url.toString())
+        assertEquals("https://teakvault.com/api/v1/cards?include=metadata%2Cprocessing&q=a%26b%20c&type=image&type=link", url.toString())
     }
 
     @Test

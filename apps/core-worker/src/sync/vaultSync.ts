@@ -6,7 +6,16 @@ import {
   syncWriteOf,
   TeakSync,
 } from "@teak/api/sync";
-import { Effect, Exit, Fiber, Layer, Queue, Semaphore } from "effect";
+import {
+  Effect,
+  Exit,
+  Fiber,
+  Layer,
+  Option,
+  Queue,
+  Schema,
+  Semaphore,
+} from "effect";
 import {
   EventLog,
   EventLogServerUnencrypted,
@@ -277,18 +286,20 @@ export class VaultSync<R> {
   }
 }
 
+const decodeSyncCaller = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({ cardSource: Schema.String, teakUserId: Schema.String })
+  )
+);
+
 /** The caller the Worker handed over, or null when the header is missing. */
-export const syncCallerOf = (header: string | null): SyncCaller | null => {
-  if (!header) {
-    return null;
-  }
-  try {
-    const parsed = JSON.parse(header) as Partial<SyncCaller>;
-    return typeof parsed.teakUserId === "string" &&
-      typeof parsed.cardSource === "string"
-      ? { cardSource: parsed.cardSource, teakUserId: parsed.teakUserId }
-      : null;
-  } catch {
-    return null;
-  }
-};
+export const syncCallerOf = (header: string | null): SyncCaller | null =>
+  header
+    ? Option.match(decodeSyncCaller(header), {
+        onNone: () => null,
+        onSome: ({ cardSource, teakUserId }) => ({
+          cardSource: cardSource as ApiCardSource,
+          teakUserId,
+        }),
+      })
+    : null;

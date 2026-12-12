@@ -1270,6 +1270,10 @@ object V1Wire {
          */
         val visualStyles: List<String>? = null,
         /**
+         * The grid preview holds only the beginning of this card's content.
+         */
+        val contentIsExcerpt: Boolean? = null,
+        /**
          * True on a search's card that matched by meaning only, not by its words. Only the Teak apps' library list (`GET /v1/cards/library`) sets it.
          */
         val matchedByMeaning: Boolean? = null,
@@ -2993,6 +2997,10 @@ object V1Wire {
          */
         val cachedRelevance: Boolean? = null,
         /**
+         * Use a smaller first page for displaying the grid. Read a card individually for its complete text and details.
+         */
+        val gridPreview: Boolean? = null,
+        /**
          * pageInfo.nextCursor from the previous page
          */
         val cursor: String? = null,
@@ -3018,6 +3026,7 @@ object V1Wire {
                 mode?.let { add("mode" to it.value) }
                 excludePinned?.let { add("excludePinned" to it.toString()) }
                 cachedRelevance?.let { add("cachedRelevance" to it.toString()) }
+                gridPreview?.let { add("gridPreview" to it.toString()) }
                 cursor?.let { add("cursor" to it) }
                 limit?.let { add("limit" to it.toString()) }
             }
