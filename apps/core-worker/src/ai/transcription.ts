@@ -1,5 +1,6 @@
 import { Effect, Layer } from "effect";
 import { AiError, TranscriptionModel } from "effect/ai";
+import { tryCall } from "../boundary/call";
 import { errorMessage } from "../errors";
 import { FILES_TRANSCRIPT_MAX_BYTES } from "../protocol";
 import { isAudioDecodeError } from "./transcript";
@@ -101,13 +102,11 @@ export const WorkersAiTranscriptionModel = {
       transcribe: ({ audio }) =>
         Effect.gen(function* () {
           const input = yield* audioOf(options.openRecording, audio);
-          const answer = yield* Effect.tryPromise({
+          const answer = yield* tryCall({
             try: () =>
-              Promise.resolve().then(() =>
-                options.run(model, {
-                  audio: { body: input.body, contentType: input.contentType },
-                })
-              ),
+              options.run(model, {
+                audio: { body: input.body, contentType: input.contentType },
+              }),
             catch: (cause) =>
               fail(
                 "transcribe",

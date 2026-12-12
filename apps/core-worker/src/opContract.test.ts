@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { Effect } from "effect";
+import { opRun } from "./ops";
 import { runOp } from "./test/opsHarness";
 import { FakeBucket } from "./test/testsupport";
 import { callFilesOp } from "./workflows/filesOps";
@@ -95,6 +97,21 @@ describe("a Workers AI provider at capacity", () => {
     expect(body.error?.code).toBe("AI_CAPACITY");
     expect(retries).toEqual([GATEWAY_RETRIES]);
   });
+});
+
+test("building a deletion does not delete until the op runs", async () => {
+  const bucket = new FakeBucket();
+  const key = "users/u1/cards/c1/file/lazy.png";
+  bucket.objects.set(key, { bytes: new Uint8Array([1]) });
+  const deletion = opRun(
+    { BUCKET: bucket } as never,
+    "delete-object",
+    { key },
+    { origin: undefined }
+  );
+  expect(bucket.objects.has(key)).toBe(true);
+  await Effect.runPromise(deletion);
+  expect(bucket.objects.has(key)).toBe(false);
 });
 
 test("an op takes the AI usage it is attributed to beside its own params", async () => {

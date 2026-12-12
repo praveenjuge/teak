@@ -25,8 +25,8 @@ import {
   LINK_CATEGORIES,
   type LinkCategory,
 } from "@teak/shared/linkCategories";
-import { Effect } from "effect";
-import { loadImageForAi } from "../images/imageMetadata";
+import { Effect, Result } from "effect";
+import { imageForAi } from "../images/imageMetadata";
 import type { CoreEnv as Env } from "../index";
 import { InvalidOpInput, OpFailure } from "../opFailure";
 import type { FilesOpsEnv } from "../ops";
@@ -346,12 +346,11 @@ export const buildLinkCategoryRequest = (
   ) {
     throw new InvalidOpInput("invalid_json_ld_types");
   }
-  let host: string | undefined;
-  try {
-    host = new URL(url).hostname;
-  } catch {
+  const hostResult = Result.try(() => new URL(url).hostname);
+  if (Result.isFailure(hostResult)) {
     throw new InvalidOpInput("invalid_url");
   }
+  const host: string | undefined = hostResult.success;
 
   const state = {
     url,
@@ -544,19 +543,23 @@ export const decideVisualStylesForImage = (
 ): Promise<FilesVisualStylesDecisionResult> =>
   runAi(env, visualStylesDecision(image, title));
 
-export const decideVisualStyles = async (
+export const visualStylesForSource = (
   env: Env,
   {
     origin,
     sourceKey,
     title,
   }: { origin: string; sourceKey: string; title?: string | null }
-): Promise<FilesVisualStylesDecisionResult> =>
-  decideVisualStylesForImage(
-    env,
-    await loadImageForAi(env, origin, sourceKey),
-    title
+) =>
+  imageForAi(env, origin, sourceKey).pipe(
+    Effect.flatMap((image) => visualStylesDecision(image, title))
   );
+
+export const decideVisualStyles = (
+  env: Env,
+  params: Parameters<typeof visualStylesForSource>[1]
+): Promise<FilesVisualStylesDecisionResult> =>
+  runAi(env, visualStylesForSource(env, params));
 
 export const buildRelevanceRequest = (
   params: Record<string, unknown>

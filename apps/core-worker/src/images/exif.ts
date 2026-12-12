@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 export interface ExifFacts {
   exposureTime?: number;
   fNumber?: number;
@@ -320,30 +321,31 @@ export const heifExifPayload = (item: Uint8Array): Uint8Array | null => {
   return 4 + skip < item.length ? item.subarray(4 + skip) : null;
 };
 
-export const readExifFacts = async (
-  read: (offset: number, length: number) => Promise<Uint8Array>,
+export const readExifFacts = <E>(
+  read: (offset: number, length: number) => Effect.Effect<Uint8Array, E>,
   size: number
-): Promise<ExifFacts | null> => {
-  const head = await read(0, Math.min(EXIF_SCAN_BYTES, size));
-  if (head[0] === 0xff && head[1] === 0xd8) {
-    const tiff = jpegExif(head);
-    return tiff ? parseTiffExif(tiff) : null;
-  }
-  if (ascii(head, 4, 4) === "ftyp") {
-    const location = heifExifLocation(head);
-    if (
-      !location ||
-      location.length > EXIF_SCAN_BYTES ||
-      location.offset + location.length > size
-    ) {
-      return null;
+): Effect.Effect<ExifFacts | null, E> =>
+  Effect.gen(function* () {
+    const head = yield* read(0, Math.min(EXIF_SCAN_BYTES, size));
+    if (head[0] === 0xff && head[1] === 0xd8) {
+      const tiff = jpegExif(head);
+      return tiff ? parseTiffExif(tiff) : null;
     }
-    const item =
-      location.offset + location.length <= head.length
-        ? head.subarray(location.offset, location.offset + location.length)
-        : await read(location.offset, location.length);
-    const tiff = heifExifPayload(item);
-    return tiff ? parseTiffExif(tiff) : null;
-  }
-  return null;
-};
+    if (ascii(head, 4, 4) === "ftyp") {
+      const location = heifExifLocation(head);
+      if (
+        !location ||
+        location.length > EXIF_SCAN_BYTES ||
+        location.offset + location.length > size
+      ) {
+        return null;
+      }
+      const item =
+        location.offset + location.length <= head.length
+          ? head.subarray(location.offset, location.offset + location.length)
+          : yield* read(location.offset, location.length);
+      const tiff = heifExifPayload(item);
+      return tiff ? parseTiffExif(tiff) : null;
+    }
+    return null;
+  });

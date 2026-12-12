@@ -28,7 +28,7 @@ export const imagesBindingOutput = <T, E, R, E2>(
     }
     return yield* use(images, object).pipe(
       Effect.catchCause(() =>
-        Effect.promise(() => object.body.cancel().catch(() => undefined)).pipe(
+        Effect.ignore(Effect.tryPromise(() => object.body.cancel())).pipe(
           Effect.as(null)
         )
       )

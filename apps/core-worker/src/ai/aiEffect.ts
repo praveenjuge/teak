@@ -55,6 +55,18 @@ export const aiFailure = (
     : new AiCallFailed({ cause: thrown });
 };
 
+/** Capture the caller before execution can cross a fiber boundary. */
+export const provideAi = <A, E>(
+  env: WorkersAiEnv,
+  effect: Effect.Effect<A, E, WorkersAi>
+) => {
+  const usage = currentAiUsageContext();
+  const ai = WorkersAi.make(env);
+  return Effect.provideService(effect, WorkersAi, {
+    run: (call) => ai.run(call.usage || !usage ? call : { ...call, usage }),
+  });
+};
+
 /**
  * Runs an AI op's Effect from async code, with `WorkersAi` for `env` and the
  * caller's AI usage (read now, before the fiber runs) on every call. It
@@ -64,17 +76,11 @@ export const aiFailure = (
 export const runAi = <A>(
   env: WorkersAiEnv,
   effect: Effect.Effect<A, OpFailure | { readonly cause: unknown }, WorkersAi>
-): Promise<A> => {
-  const usage = currentAiUsageContext();
-  const ai = WorkersAi.make(env);
-  return runObserved(
-    effect.pipe(
+): Promise<A> =>
+  runObserved(
+    provideAi(env, effect).pipe(
       Effect.mapError((error) =>
         error instanceof OpFailure ? error : error.cause
-      ),
-      Effect.provideService(WorkersAi, {
-        run: (call) => ai.run(call.usage || !usage ? call : { ...call, usage }),
-      })
+      )
     )
   );
-};

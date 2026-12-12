@@ -1,4 +1,5 @@
 import { Context, Data, Effect, Layer } from "effect";
+import { tryCall } from "../boundary/call";
 import { errorMessage } from "../errors";
 import { OpFailure } from "../opFailure";
 import type { FilesAiGenerationFacts } from "../protocol";
@@ -168,10 +169,9 @@ export const workersAi = (
       ...(usage?.cardId ? { cardId: usage.cardId } : {}),
     }
   );
-  return Effect.tryPromise({
+  return tryCall({
     // Like `await ai.run()`: a binding that answers without a Promise counts.
-    try: () =>
-      Promise.resolve().then(() => ai.run(call.model, call.input, options)),
+    try: () => ai.run(call.model, call.input, options),
     catch: classify,
   }).pipe(
     Effect.withSpan("WorkersAi.run", {

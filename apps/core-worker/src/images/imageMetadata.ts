@@ -1,10 +1,10 @@
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { AiCallFailed, aiFailure, runAi } from "../ai/aiEffect";
 import { generateText, hasText } from "../ai/models";
 import type { WorkersAi } from "../ai/workersAi";
 import { errorMessage } from "../errors";
 import type { CoreEnv as Env } from "../index";
-import { InvalidOpInput, OpFailure } from "../opFailure";
+import { InvalidOpInput, OpFailure, runOpEffect } from "../opFailure";
 import {
   type FilesImageMetadataResult,
   IMAGE_LANGUAGE_RULES,
@@ -13,10 +13,11 @@ import {
   validateTextMetadata,
 } from "../protocol";
 import {
-  buildImageTransformOptions,
-  fetchPrivateImageSource,
-  IMAGE_RENDITIONS,
-} from "./imageTransform";
+  discardImageResponse,
+  ImageFetchFailed,
+  transformedImage,
+} from "./imageFacts";
+import { buildImageTransformOptions, IMAGE_RENDITIONS } from "./imageTransform";
 
 export const IMAGE_METADATA_MODEL_ID = "@cf/google/gemma-4-26b-a4b-it";
 export const MAX_IMAGE_METADATA_OUTPUT_TOKENS = 2048;
@@ -69,13 +70,8 @@ const stripJsonFences = (text: string): string => {
   return fenced?.[1]?.trim() ?? trimmed;
 };
 
-const parseJson = (raw: string): unknown => {
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-};
+const parseJson = (raw: string): unknown =>
+  Result.try(() => JSON.parse(raw)).pipe(Result.getOrElse(() => null));
 
 export const parseImageMetadata = (raw: string): ImageMetadataResult | null => {
   const value = parseJson(stripJsonFences(raw));
@@ -109,41 +105,48 @@ const imageMediaType = (dataUrl: string): string =>
 export const toDataUrl = (bytes: Uint8Array, mediaType: string): string =>
   `data:${mediaType};base64,${bytes.toBase64()}`;
 
-export const loadImageForAi = async (
+export const imageForAi = (
   env: Env,
   origin: string,
   sourceKey: string,
   now = Math.floor(Date.now() / 1000),
   imageFetch: typeof fetch = fetch as typeof fetch
-): Promise<{ bytes: Uint8Array; contentType: string; dataUrl: string }> => {
-  const renditionResponse = await fetchPrivateImageSource(
-    env,
-    origin,
-    sourceKey,
-    {
-      ...buildImageTransformOptions("detail"),
-      anim: false,
-      format: "jpeg",
-      height: IMAGE_RENDITIONS.detail.edge,
-    },
-    imageFetch as never,
-    now
-  );
-  if (!renditionResponse.ok) {
-    throw new OpFailure("image_transform_failed");
-  }
-  const contentType =
-    renditionResponse.headers.get("content-type")?.split(";")[0]?.trim() ??
-    "image/jpeg";
-  if (!contentType.startsWith("image/")) {
-    throw new OpFailure("image_transform_failed");
-  }
-  const bytes = new Uint8Array(await renditionResponse.arrayBuffer());
-  if (bytes.byteLength === 0) {
-    throw new OpFailure("image_transform_failed");
-  }
-  return { bytes, contentType, dataUrl: toDataUrl(bytes, contentType) };
-};
+) =>
+  Effect.gen(function* () {
+    const renditionResponse = yield* transformedImage(
+      env,
+      origin,
+      sourceKey,
+      {
+        ...buildImageTransformOptions("detail"),
+        anim: false,
+        format: "jpeg",
+        height: IMAGE_RENDITIONS.detail.edge,
+      },
+      imageFetch,
+      now
+    );
+
+    const contentType =
+      renditionResponse.headers.get("content-type")?.split(";")[0]?.trim() ??
+      "image/jpeg";
+    if (!(renditionResponse.ok && contentType.startsWith("image/"))) {
+      yield* discardImageResponse(renditionResponse);
+      return yield* new OpFailure("image_transform_failed");
+    }
+    const bytes = new Uint8Array(
+      yield* Effect.tryPromise({
+        try: () => renditionResponse.arrayBuffer(),
+        catch: (cause) => new ImageFetchFailed({ cause }),
+      })
+    );
+    if (bytes.byteLength === 0) {
+      return yield* new OpFailure("image_transform_failed");
+    }
+    return { bytes, contentType, dataUrl: toDataUrl(bytes, contentType) };
+  });
+export const loadImageForAi = (...args: Parameters<typeof imageForAi>) =>
+  runOpEffect(imageForAi(...args));
 
 interface VisionJsonRequest<T> {
   frequencyPenalty?: number;
@@ -272,7 +275,7 @@ export const imageMetadata = (
     return value;
   });
 
-export const generateImageMetadataForOp = async (
+export const generateImageMetadata = (
   env: Env,
   {
     image,
@@ -287,11 +290,15 @@ export const generateImageMetadataForOp = async (
   },
   now = Math.floor(Date.now() / 1000),
   imageFetch: typeof fetch = fetch as typeof fetch
-): Promise<ImageMetadataResult> => {
-  const { dataUrl: imageDataUrl } =
-    image ?? (await loadImageForAi(env, origin, sourceKey, now, imageFetch));
-  return await runAi(env, imageMetadata(imageDataUrl, title));
-};
+) =>
+  Effect.gen(function* () {
+    const { dataUrl: imageDataUrl } =
+      image ?? (yield* imageForAi(env, origin, sourceKey, now, imageFetch));
+    return yield* imageMetadata(imageDataUrl, title);
+  });
+export const generateImageMetadataForOp = (
+  ...args: Parameters<typeof generateImageMetadata>
+) => runAi(args[0], generateImageMetadata(...args));
 
 export const IMAGE_TEXT_SYSTEM_PROMPT = `You read the text in images. Answer directly without thinking step by step.
 
@@ -339,18 +346,22 @@ export const readImageText = (
   functionId: string
 ): Promise<string> => runAi(env, imageText(imageDataUrl, functionId));
 
-export const extractImageTextForOp = async (
+export const extractImageText = (
   env: Env,
   { origin, sourceKey }: { origin: string; sourceKey: string },
   now = Math.floor(Date.now() / 1000),
   imageFetch: typeof fetch = fetch as typeof fetch
-): Promise<{ text: string }> => {
-  const { dataUrl } = await loadImageForAi(
-    env,
-    origin,
-    sourceKey,
-    now,
-    imageFetch
-  );
-  return { text: await readImageText(env, dataUrl, "teak.ai.ocr.image") };
-};
+) =>
+  Effect.gen(function* () {
+    const { dataUrl } = yield* imageForAi(
+      env,
+      origin,
+      sourceKey,
+      now,
+      imageFetch
+    );
+    return { text: yield* imageText(dataUrl, "teak.ai.ocr.image") };
+  });
+export const extractImageTextForOp = (
+  ...args: Parameters<typeof extractImageText>
+) => runAi(args[0], extractImageText(...args));

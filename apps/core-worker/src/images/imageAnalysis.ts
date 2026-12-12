@@ -5,12 +5,14 @@ import { FilesBucket, type R2ReadFailed } from "../services";
 import { type ExifFacts, readExifFacts } from "./exif";
 import {
   bindingImageInfo,
+  discardImageResponse,
   type ImageFetchFailed,
   transformedImage,
   urlProbeImageInfo,
 } from "./imageFacts";
 import { paletteFromPng } from "./palette";
 import {
+  discardBody,
   isSvgObject,
   type SourceVersion,
   type StoredSvgError,
@@ -24,25 +26,30 @@ export interface ImageAnalysisResult {
   width: number;
 }
 
-const readStoredExif = async (
+const readStoredExif = (
   bucket: R2Bucket,
   sourceKey: string,
   etag: string,
   size: number
-): Promise<ExifFacts | null> => {
-  try {
-    return await readExifFacts(async (offset, length) => {
-      const object = await bucket.get(sourceKey, { range: { offset, length } });
-      if (!object || object.httpEtag !== etag) {
-        await object?.body.cancel();
-        throw new OpFailure("source_changed");
-      }
-      return new Uint8Array(await object.arrayBuffer());
-    }, size);
-  } catch {
-    return null;
-  }
-};
+) =>
+  readExifFacts(
+    (offset, length) =>
+      Effect.gen(function* () {
+        const object = yield* Effect.tryPromise(() =>
+          bucket.get(sourceKey, { range: { offset, length } })
+        );
+        if (!object || object.httpEtag !== etag) {
+          if (object) {
+            yield* discardBody(object);
+          }
+          return yield* new OpFailure("source_changed");
+        }
+        return new Uint8Array(
+          yield* Effect.tryPromise(() => object.arrayBuffer())
+        );
+      }),
+    size
+  ).pipe(Effect.orElseSucceed(() => null));
 
 /** The 64-pixel sample couldn't be read or its palette taken. */
 export class ImageSampleFailed extends Data.TaggedError("ImageSampleFailed")<{
@@ -55,13 +62,10 @@ export type ImageAnalysisError =
   | ImageSampleFailed
   | StoredSvgError;
 
-const samplePalette = (
-  bytes: () => Promise<Uint8Array>
-): Effect.Effect<string[], ImageSampleFailed> =>
-  Effect.tryPromise({
-    try: async () => paletteFromPng(await bytes()),
-    catch: (cause) => new ImageSampleFailed({ cause }),
-  });
+const samplePalette = (bytes: Uint8Array) =>
+  paletteFromPng(bytes).pipe(
+    Effect.mapError(({ cause }) => new ImageSampleFailed({ cause }))
+  );
 
 const svgAnalysis = (
   env: Env,
@@ -71,7 +75,7 @@ const svgAnalysis = (
     const rendered = yield* storedSvg(env.BUCKET, sourceKey, 64);
     return {
       height: rendered.originalHeight,
-      palette: yield* samplePalette(async () => rendered.bytes),
+      palette: yield* samplePalette(rendered.bytes),
       width: rendered.originalWidth,
     };
   });
@@ -130,31 +134,28 @@ export const imageAnalysis = (
     const [dimensions, sampleResponse, exif] = yield* Effect.all(
       [
         rasterDimensions(env, sourceKey, metadata, origin, imageFetch, now),
-        transformedImage(
-          env,
-          origin,
-          sourceKey,
-          {
-            anim: false,
-            fit: "scale-down",
-            format: "png",
-            height: 64,
-            metadata: "none",
-            width: 64,
-          },
-          imageFetch,
-          now
-        ),
-        Effect.promise(() =>
-          readStoredExif(
-            env.BUCKET,
+        Effect.acquireRelease(
+          transformedImage(
+            env,
+            origin,
             sourceKey,
-            metadata.httpEtag,
-            metadata.size
-          )
+            {
+              anim: false,
+              fit: "scale-down",
+              format: "png",
+              height: 64,
+              metadata: "none",
+              width: 64,
+            },
+            imageFetch,
+            now
+          ),
+          discardImageResponse,
+          { interruptible: true }
         ),
+        readStoredExif(env.BUCKET, sourceKey, metadata.httpEtag, metadata.size),
       ],
-      { concurrency: "unbounded" }
+      { concurrency: 3 }
     );
     if (!sampleResponse.ok) {
       return yield* new OpFailure("image_transform_failed");
@@ -163,10 +164,15 @@ export const imageAnalysis = (
       ...dimensions,
       ...(exif ? { exif } : {}),
       palette: yield* samplePalette(
-        async () => new Uint8Array(await sampleResponse.arrayBuffer())
+        new Uint8Array(
+          yield* Effect.tryPromise({
+            try: () => sampleResponse.arrayBuffer(),
+            catch: (cause) => new ImageSampleFailed({ cause }),
+          })
+        )
       ),
     };
-  });
+  }).pipe(Effect.scoped);
 
 /** {@link imageAnalysis} for the `analyze-image` op. */
 export const analyzeImage = (

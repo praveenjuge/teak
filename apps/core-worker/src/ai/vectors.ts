@@ -20,6 +20,7 @@ import {
   VECTOR_TYPE_METADATA_KEY,
 } from "@teak/shared/files/embeddings";
 import { Data, Effect } from "effect";
+import { tryCall } from "../boundary/call";
 import { errorMessage } from "../errors";
 import { InvalidOpInput, OpFailure } from "../opFailure";
 import type { FilesOpsEnv } from "../ops";
@@ -41,8 +42,8 @@ export type VectorError = OpFailure | AiCallFailed | VectorizeFailed;
 const vectorize = <T>(
   call: () => Promise<T>
 ): Effect.Effect<T, VectorizeFailed> =>
-  Effect.tryPromise({
-    try: () => Promise.resolve().then(call),
+  tryCall({
+    try: call,
     catch: (cause) => new VectorizeFailed({ cause }),
   });
 
@@ -393,22 +394,25 @@ export const vectorQueryEffect = (
       );
       return { matches: toMatches(result.matches) };
     }
-    const [typed, all] = yield* vectorize(() =>
-      Promise.all([
-        index
-          .query(vector as number[], {
+    const [typed, all] = yield* Effect.all(
+      [
+        vectorize(() =>
+          index.query(vector as number[], {
             ...options,
             filter: { [VECTOR_TYPE_METADATA_KEY]: type },
           })
-          .then(
-            (result) => result.matches,
-            (error: unknown) => ({ error })
-          ),
-        index.query(vector as number[], {
-          ...options,
-          returnMetadata: "indexed",
-        }),
-      ])
+        ).pipe(
+          Effect.map((result) => result.matches),
+          Effect.catch(({ cause }) => Effect.succeed({ error: cause }))
+        ),
+        vectorize(() =>
+          index.query(vector as number[], {
+            ...options,
+            returnMetadata: "indexed",
+          })
+        ),
+      ],
+      { concurrency: 2 }
     );
     const untyped = all.matches.filter(
       (match) => match.metadata?.[VECTOR_TYPE_METADATA_KEY] === undefined

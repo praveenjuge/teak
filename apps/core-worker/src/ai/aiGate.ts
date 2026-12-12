@@ -6,7 +6,7 @@ import { readSetting, settings } from "../services/config";
  * paused metadata waits for the AI backfill.
  */
 export type AiGate = "allowed" | "paused";
-export type AiGateReader = (userId: string) => Promise<AiGate>;
+export type AiGateReader = (userId: string) => AiGate | Promise<AiGate>;
 
 export interface AiGateEnv {
   AI_PAUSED?: string;
@@ -18,4 +18,4 @@ export const isAiPaused = (env: AiGateEnv): boolean =>
 export const createAiGateReader =
   (env: AiGateEnv): AiGateReader =>
   () =>
-    Promise.resolve(isAiPaused(env) ? "paused" : "allowed");
+    isAiPaused(env) ? "paused" : "allowed";

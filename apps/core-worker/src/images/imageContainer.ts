@@ -1,4 +1,5 @@
 import { PhotonImage } from "@cf-wasm/photon";
+import { Effect } from "effect";
 import type { FilesFinalizeImageResult } from "../protocol";
 
 type ImageFacts = Pick<
@@ -177,7 +178,9 @@ export const MAX_CONTAINER_DECODE_PIXELS = 4 * 1024 * 1024;
  * two decoders reject a compatible edge case. Container parsing identifies
  * the format, but dimensions are trusted only after successful pixel decode.
  */
-export const inspectImageContainer = (bytes: Uint8Array): ImageFacts | null => {
+export const inspectImageContainer = (
+  bytes: Uint8Array
+): Effect.Effect<ImageFacts | null> => {
   const containerFacts =
     inspectPng(bytes) ??
     inspectGif(bytes) ??
@@ -191,19 +194,18 @@ export const inspectImageContainer = (bytes: Uint8Array): ImageFacts | null => {
         MAX_CONTAINER_DECODE_PIXELS
     )
   ) {
-    return null;
+    return Effect.succeed(null);
   }
-  let image: PhotonImage | null = null;
-  try {
-    image = PhotonImage.new_from_byteslice(bytes);
-    const width = image.get_width();
-    const height = image.get_height();
-    return width > 0 && height > 0
-      ? { decodedFormat: containerFacts.decodedFormat, height, width }
-      : null;
-  } catch {
-    return null;
-  } finally {
-    image?.free();
-  }
+  return Effect.acquireUseRelease(
+    Effect.try(() => PhotonImage.new_from_byteslice(bytes)),
+    (image) =>
+      Effect.try(() => {
+        const width = image.get_width();
+        const height = image.get_height();
+        return width > 0 && height > 0
+          ? { decodedFormat: containerFacts.decodedFormat, height, width }
+          : null;
+      }),
+    (image) => Effect.sync(() => image.free())
+  ).pipe(Effect.orElseSucceed(() => null));
 };

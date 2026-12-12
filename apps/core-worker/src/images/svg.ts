@@ -35,14 +35,14 @@ export class SvgRenderFailed extends Data.TaggedError("SvgRenderFailed")<{
   readonly cause: unknown;
 }> {}
 
-export type RenderedSvg = Awaited<ReturnType<typeof renderSvgToPng>>;
+export type RenderedSvg = Effect.Success<ReturnType<typeof renderSvgToPng>>;
 
 /** What reading and drawing a stored SVG fails with. */
 export type StoredSvgError = OpFailure | R2ReadFailed | SvgRenderFailed;
 
 /** Leaves the body unread: cancels it, ignoring a cancel that fails. */
 export const discardBody = (object: R2ObjectBody): Effect.Effect<void> =>
-  Effect.promise(() => object.body.cancel().catch(() => undefined));
+  Effect.ignore(Effect.tryPromise(() => object.body.cancel()));
 
 /**
  * Renders a stored SVG with resvg (at most `edge` pixels on its long side)
@@ -71,7 +71,13 @@ export const storedSvg = (
       return yield* new OpFailure("source_too_large");
     }
     return yield* Effect.tryPromise({
-      try: async () => renderSvgToPng(await object.text(), edge),
+      try: () => object.text(),
       catch: (cause) => new SvgRenderFailed({ cause }),
-    });
+    }).pipe(
+      Effect.flatMap((svg) =>
+        renderSvgToPng(svg, edge).pipe(
+          Effect.mapError(({ cause }) => new SvgRenderFailed({ cause }))
+        )
+      )
+    );
   });

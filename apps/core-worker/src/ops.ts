@@ -29,16 +29,17 @@ import type {
 import { PAGE_ARCHIVE_SCREENSHOT_MAX_BYTES } from "@teak/shared/files/pageArchive";
 import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
 import { Data, Effect } from "effect";
+import { provideAi } from "./ai/aiEffect";
 import type { AiGatewayEnv, WorkersAiBinding } from "./ai/aiGateway";
 import { type AiUsageContext, runWithAiUsage } from "./ai/aiUsage";
 import {
-  decideCardType,
-  decideLinkCategory,
-  decideVisualStyles,
-  decideVisualStylesForImage,
+  cardTypeDecision,
+  linkCategoryDecision,
   scoreRelevance,
+  visualStylesDecision,
+  visualStylesForSource,
 } from "./ai/decisions";
-import { generateTextMetadataForOp } from "./ai/textMetadata";
+import { generateTextMetadata } from "./ai/textMetadata";
 import {
   embedUpsert,
   parseEmbedUpsertParams,
@@ -49,13 +50,14 @@ import {
   vectorQuery,
   vectorSimilar,
 } from "./ai/vectors";
+import { tryCall } from "./boundary/call";
 import { errorMessage } from "./errors";
 import { finalizeImageUpload } from "./images/finalizeImage";
 import { analyzeImage } from "./images/imageAnalysis";
 import {
-  extractImageTextForOp,
-  generateImageMetadataForOp,
-  loadImageForAi,
+  extractImageText,
+  imageForAi,
+  generateImageMetadata as imageMetadataForSource,
 } from "./images/imageMetadata";
 import { checkLinkOp } from "./linkCheck";
 import {
@@ -78,7 +80,7 @@ import {
   processAudio,
   renderPdfPage,
 } from "./media/mediaJobs";
-import { ocrPdfPages } from "./media/pdfOcr";
+import { pdfOcr } from "./media/pdfOcr";
 import { parseRemoteAssetParams, storeRemoteAsset } from "./media/remoteAsset";
 import { checkRendererHealth } from "./media/rendererClient";
 import { InvalidOpInput, OpFailure, opError, runOpEffect } from "./opFailure";
@@ -162,18 +164,17 @@ import {
   isFilesInspectMode,
 } from "./protocol";
 import { uuidUnsafe } from "./services/crypto";
-import { log } from "./services/logging";
 import { runObserved } from "./services/observability";
 import { type InspectRequest, runInspect } from "./storage/inspect";
 import {
-  abortMultipart,
+  abortMultipartOp,
   cleanupStalePendingUploads,
   completeMultipart,
   createMultipart,
   deleteObject,
   deleteObjects,
   finalizeImageKeys,
-  finalizeUpload,
+  finalizeUploadOp,
   freezeObjectOp,
   headObject,
   listObjects,
@@ -187,10 +188,7 @@ import { reportInternalOpError } from "./telemetry";
 import type { VaultCallsEnv } from "./workflows/backend";
 import type { WorkflowBindingsEnv } from "./workflows/dispatch";
 import { buildExportIntoBucket } from "./workflows/export/archive";
-import {
-  indexImportSource,
-  readImportMarkdown,
-} from "./workflows/import/source";
+import { importIndex, importMarkdown } from "./workflows/import/source";
 
 export const getFilesOpObjectKey = (params: unknown): string => {
   if (!params || typeof params !== "object" || Array.isArray(params)) {
@@ -289,33 +287,43 @@ const op = <Params, Result>(
 
 const MAX_INSPECT_BYTES = 64 * 1024 * 1024;
 
-const readArchiveHtml = async (
+const readArchiveHtml = Effect.fnUntraced(function* (
   bucket: R2Bucket,
   key: string
-): Promise<string> => {
-  const object = await bucket.get(key);
+) {
+  const object = yield* tryCall({ try: () => bucket.get(key), catch: opError });
   if (!object) {
-    throw new OpFailure("source_not_found");
+    return yield* new OpFailure("source_not_found");
   }
   if (object.size > PAGE_ARCHIVE_SCREENSHOT_MAX_BYTES) {
-    await object.body.cancel().catch(() => undefined);
-    throw new OpFailure("source_too_large");
+    yield* Effect.tryPromise(() => object.body.cancel()).pipe(Effect.ignore);
+    return yield* new OpFailure("source_too_large");
   }
-  return await object.text();
-};
+  return yield* Effect.tryPromise({ try: () => object.text(), catch: opError });
+});
 
 const browserAcquirer = (env: FilesOpsEnv): AcquireBrowser => {
   const binding = env.BROWSER;
   if (!binding) {
     throw new RendererUnavailable("browser_binding_missing");
   }
-  return async () => {
-    const { default: puppeteer } = await import("@cloudflare/puppeteer");
-    return await createBrowserAcquirer(puppeteer, binding)();
-  };
+  return () =>
+    runOpEffect(
+      Effect.tryPromise({
+        try: () => import("@cloudflare/puppeteer"),
+        catch: opError,
+      }).pipe(
+        Effect.flatMap(({ default: puppeteer }) =>
+          Effect.tryPromise({
+            try: createBrowserAcquirer(puppeteer, binding),
+            catch: opError,
+          })
+        )
+      )
+    );
 };
 
-const inspect: OpHandler<FilesInspectResult> = async (params, { env }) => {
+const inspect: OpHandler<FilesInspectResult> = (params, { env }) => {
   const maxBytes = params.maxBytes;
   const mode = requiredString(params, "mode");
   if (
@@ -328,7 +336,7 @@ const inspect: OpHandler<FilesInspectResult> = async (params, { env }) => {
     throw new InvalidOpInput("invalid_inspect_params");
   }
   if (mode === "pdf") {
-    return await extractPdfTextViaRenderer(
+    return extractPdfTextViaRenderer(
       env,
       objectKeyParam(params, "sourceKey"),
       maxBytes
@@ -345,41 +353,50 @@ const inspect: OpHandler<FilesInspectResult> = async (params, { env }) => {
   } else {
     inspectRequest = { maxBytes, mode, rtf: params.rtf === true };
   }
-  return await runInspect(
+  return runInspect(
     env.BUCKET,
     requiredString(params, "sourceKey"),
     inspectRequest
   );
 };
 
-const generateImageMetadata: OpHandler<FilesImageMetadataOpResult> = async (
+const generateImageMetadata: OpHandler<FilesImageMetadataOpResult> = (
   params,
   { env, origin, requestId }
 ) => {
   const title = optionalTitle(params);
   const sourceKey = requiredString(params, "sourceKey");
-  const image =
-    params.visualStyles === true
-      ? await loadImageForAi(env, origin, sourceKey)
-      : undefined;
-  const [metadata, visualStyles] = await Promise.all([
-    generateImageMetadataForOp(env, { image, origin, sourceKey, title }),
-    image
-      ? decideVisualStylesForImage(env, image, title).catch(
-          (error: unknown) => {
-            log.warn("[core-worker] visual styles failed", {
-              message: errorMessage(error),
-              requestId,
-            });
-            return null;
-          }
-        )
-      : Promise.resolve(null),
-  ]);
-  return { ...metadata, ...(visualStyles ? { visualStyles } : {}) };
+  return provideAi(
+    env,
+    Effect.gen(function* () {
+      const image =
+        params.visualStyles === true
+          ? yield* imageForAi(env, origin, sourceKey)
+          : undefined;
+      const [metadata, visualStyles] = yield* Effect.all(
+        [
+          imageMetadataForSource(env, { image, origin, sourceKey, title }),
+          image
+            ? visualStylesDecision(image, title).pipe(
+                Effect.catch((error) =>
+                  Effect.logWarning("[core-worker] visual styles failed", {
+                    message: errorMessage(
+                      error instanceof OpFailure ? error : error.cause
+                    ),
+                    requestId,
+                  }).pipe(Effect.as(null))
+                )
+              )
+            : Effect.succeed(null),
+        ],
+        { concurrency: 2 }
+      );
+      return { ...metadata, ...(visualStyles ? { visualStyles } : {}) };
+    })
+  );
 };
 
-const ocrPdf: OpHandler<FilesPdfOcrResult> = async (params, { env }) => {
+const ocrPdf: OpHandler<FilesPdfOcrResult> = (params, { env }) => {
   const maxPages = params.maxPages ?? FILES_PDF_OCR_MAX_PAGES;
   if (
     !Number.isInteger(maxPages) ||
@@ -388,35 +405,47 @@ const ocrPdf: OpHandler<FilesPdfOcrResult> = async (params, { env }) => {
   ) {
     throw new InvalidOpInput("invalid_max_pages");
   }
-  return await ocrPdfPages(
+  return provideAi(
     env,
-    requiredString(params, "sourceKey"),
-    maxPages as number
+    pdfOcr(env, requiredString(params, "sourceKey"), maxPages as number)
   );
 };
 
-const captureScreenshot: OpHandler<FilesCaptureScreenshotResult> = async (
+const captureScreenshot: OpHandler<FilesCaptureScreenshotResult> = (
   params,
   { env }
 ) => {
   const destinationKey = objectKeyParam(params, "destinationKey");
   const acquire = browserAcquirer(env);
-  const html =
+  const read =
     params.archiveKey === undefined
-      ? await decodeHtmlParam(params.htmlGzipBase64)
-      : await readArchiveHtml(env.BUCKET, objectKeyParam(params, "archiveKey"));
-  const jpeg = await captureHtmlScreenshot(acquire, html);
-  await env.BUCKET.put(destinationKey, jpeg, {
-    httpMetadata: { contentType: "image/jpeg" },
+      ? Effect.tryPromise({
+          try: () => decodeHtmlParam(params.htmlGzipBase64),
+          catch: opError,
+        })
+      : readArchiveHtml(env.BUCKET, objectKeyParam(params, "archiveKey"));
+  return Effect.gen(function* () {
+    const html = yield* read;
+    const jpeg = yield* Effect.tryPromise({
+      try: () => captureHtmlScreenshot(acquire, html),
+      catch: opError,
+    });
+    yield* Effect.tryPromise({
+      try: () =>
+        env.BUCKET.put(destinationKey, jpeg, {
+          httpMetadata: { contentType: "image/jpeg" },
+        }),
+      catch: opError,
+    });
+    return {
+      ...FILES_SCREENSHOT_SIZE,
+      storedBytes: jpeg.length,
+      storedContentType: "image/jpeg" as const,
+    };
   });
-  return {
-    ...FILES_SCREENSHOT_SIZE,
-    storedBytes: jpeg.length,
-    storedContentType: "image/jpeg",
-  };
 };
 
-const processAudioOp: OpHandler<FilesProcessAudioResult> = async (
+const processAudioOp: OpHandler<FilesProcessAudioResult> = (
   params,
   { env }
 ) => {
@@ -427,7 +456,7 @@ const processAudioOp: OpHandler<FilesProcessAudioResult> = async (
   ) {
     throw new InvalidOpInput("invalid_audio_params");
   }
-  return await processAudio(env, {
+  return processAudio(env, {
     mimeType,
     sourceKey: objectKeyParam(params, "sourceKey"),
     transcribe: params.transcribe,
@@ -441,24 +470,32 @@ const processAudioOp: OpHandler<FilesProcessAudioResult> = async (
  */
 const OPS = {
   capabilities: op<{ checkRenderer?: boolean }, FilesCapabilities>(
-    async (params, { env }) => ({
-      dispatchItems: DISPATCH_ITEM_TYPES,
-      importModes: FILES_IMPORT_MODES,
-      crons: [CRONS.sweepStalePendingUploads.name],
-      ai: Boolean(env.AI),
-      browser: Boolean(env.BROWSER),
-      images: Boolean(env.IMAGES),
-      renderer: Boolean(env.MEDIA_RENDERER),
-      fetcher: Boolean(env.LINK_FETCHER),
-      vectors: Boolean(env.CARD_VECTORS_0),
-      workflows: Boolean(env.USER_VAULT && env.CARD_PROCESSING),
-      vectorTypes: true,
-      onboardingFiles: Boolean(env.ASSETS),
-      ...(params.checkRenderer === true ? await checkRendererHealth(env) : {}),
-    })
+    (params, { env }) =>
+      Effect.gen(function* () {
+        return {
+          dispatchItems: DISPATCH_ITEM_TYPES,
+          importModes: FILES_IMPORT_MODES,
+          crons: [CRONS.sweepStalePendingUploads.name],
+          ai: Boolean(env.AI),
+          browser: Boolean(env.BROWSER),
+          images: Boolean(env.IMAGES),
+          renderer: Boolean(env.MEDIA_RENDERER),
+          fetcher: Boolean(env.LINK_FETCHER),
+          vectors: Boolean(env.CARD_VECTORS_0),
+          workflows: Boolean(env.USER_VAULT && env.CARD_PROCESSING),
+          vectorTypes: true,
+          onboardingFiles: Boolean(env.ASSETS),
+          ...(params.checkRenderer === true
+            ? yield* Effect.tryPromise({
+                try: () => checkRendererHealth(env),
+                catch: opError,
+              })
+            : {}),
+        } as const;
+      })
   ),
   "abort-multipart": op<{ key: string; uploadId: string }, { aborted: true }>(
-    (params, { env }) => abortMultipart(env, params)
+    (params, { env }) => abortMultipartOp(env, params)
   ),
   "check-link": op<FilesLinkCheckParams, FilesLinkCheckResult>(
     (params, { env }) => checkLinkOp(env, params)
@@ -481,10 +518,13 @@ const OPS = {
   ),
   "extract-image-text": op<FilesSourceKeyParams, FilesImageTextResult>(
     (params, { env, origin }) =>
-      extractImageTextForOp(env, {
-        origin,
-        sourceKey: requiredString(params, "sourceKey"),
-      })
+      provideAi(
+        env,
+        extractImageText(env, {
+          origin,
+          sourceKey: requiredString(params, "sourceKey"),
+        })
+      )
   ),
   "finalize-image-upload": op<
     FilesFinalizeImageParams,
@@ -504,7 +544,7 @@ const OPS = {
     )
   ),
   "finalize-upload": op<FilesFinalizeUploadParams, FilesFinalizeUploadResult>(
-    (params, { env }) => finalizeUpload(env, params)
+    (params, { env }) => finalizeUploadOp(env, params)
   ),
   inspect: op<FilesInspectParams, FilesInspectResult>(inspect),
   "score-relevance": op<FilesRelevanceParams, FilesRelevanceResult>(
@@ -557,20 +597,23 @@ const OPS = {
   "decide-card-type": op<
     FilesCardTypeDecisionParams,
     FilesCardTypeDecisionResult
-  >((params, { env }) => decideCardType(env, params)),
+  >((params, { env }) => provideAi(env, cardTypeDecision(params))),
   "decide-link-category": op<
     FilesLinkCategoryDecisionParams,
     FilesLinkCategoryDecisionResult
-  >((params, { env }) => decideLinkCategory(env, params)),
+  >((params, { env }) => provideAi(env, linkCategoryDecision(params))),
   "decide-visual-styles": op<
     FilesVisualStylesDecisionParams,
     FilesVisualStylesDecisionResult
   >((params, { env, origin }) =>
-    decideVisualStyles(env, {
-      origin,
-      sourceKey: requiredString(params, "sourceKey"),
-      title: optionalTitle(params),
-    })
+    provideAi(
+      env,
+      visualStylesForSource(env, {
+        origin,
+        sourceKey: requiredString(params, "sourceKey"),
+        title: optionalTitle(params),
+      })
+    )
   ),
   "extract-animation-palette": op<
     FilesAnimationPaletteParams,
@@ -631,19 +674,23 @@ const OPS = {
     FilesTextMetadataParams,
     FilesTextMetadataOpResult
   >((params, { env }) =>
-    generateTextMetadataForOp(env, "generate-link-metadata", params)
+    generateTextMetadata(env, "generate-link-metadata", params).pipe(
+      Effect.mapError(opError)
+    )
   ),
   "generate-text-metadata": op<
     FilesTextMetadataParams,
     FilesTextMetadataOpResult
   >((params, { env }) =>
-    generateTextMetadataForOp(env, "generate-text-metadata", params)
+    generateTextMetadata(env, "generate-text-metadata", params).pipe(
+      Effect.mapError(opError)
+    )
   ),
   "head-object": op<FilesObjectKeyParams, FilesHeadObjectResult>(
     (params, { env }) => headObject(env, params)
   ),
   "index-import-source": op<FilesImportIndexParams, FilesImportIndexResult>(
-    (params, { env }) => indexImportSource(env.BUCKET, params)
+    (params, { env }) => importIndex(env.BUCKET, params)
   ),
   "list-objects": op<FilesListObjectsParams, FilesListObjectsResult>(
     (params, { env }) => listObjects(env, params)
@@ -659,7 +706,7 @@ const OPS = {
   "read-import-markdown": op<
     FilesImportMarkdownParams,
     FilesImportMarkdownResult
-  >((params, { env }) => readImportMarkdown(env.BUCKET, params)),
+  >((params, { env }) => importMarkdown(env.BUCKET, params)),
   "render-pdf-thumbnail": op<
     FilesRenderThumbnailParams,
     FilesPdfThumbnailResult
@@ -744,21 +791,21 @@ export const opRun = <Op extends FilesOp>(
   // itself never reads it.
   const { aiUsage, ...rest } = params as RawOpParams;
   const handler = OPS[op].run as OpHandler<FilesOpResult<Op>>;
-  // An Effect handler runs here too, so it starts inside the AI usage store.
-  const run = () => {
-    const answer = handler(rest, opContext({ ctx, env, origin, requestId }));
-    return Effect.isEffect(answer) ? runOpEffect(answer) : answer;
-  };
   const usage = aiUsageParam(aiUsage);
-  // Started here, in the caller's context, so the AI usage store reaches
-  // every await inside the op. A handler that answers without a Promise counts.
-  const started = Promise.resolve().then(() =>
-    usage ? runWithAiUsage(usage, run) : run()
-  );
-  const answered = Effect.tryPromise({
-    try: () => started,
-    catch: opError,
+  const run = () => handler(rest, opContext({ ctx, env, origin, requestId }));
+  // Promise handlers start inside the caller's store. Native handlers capture
+  // attribution there, then run in this fiber with its cancellation and scope.
+  const answered = Effect.suspend(() => {
+    const answer = usage ? runWithAiUsage(usage, run) : run();
+    return Effect.isEffect(answer)
+      ? answer.pipe(
+          Effect.mapError((error) =>
+            error instanceof OpFailure ? error : opError(error.cause)
+          )
+        )
+      : Effect.tryPromise({ try: () => answer, catch: opError });
   }).pipe(
+    Effect.catchDefect((opDefect) => Effect.fail(opError(opDefect))),
     Effect.catchTag("OpFailure", (failure) => {
       const { code, retryable } = failure.answer;
       const failed = Effect.fail(

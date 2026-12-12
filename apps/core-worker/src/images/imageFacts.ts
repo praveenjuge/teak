@@ -1,9 +1,9 @@
-import { Data, Effect } from "effect";
+import { Effect } from "effect";
 import type { CoreEnv as Env } from "../index";
 import { OpFailure } from "../opFailure";
 import { FilesBucket, type R2ReadFailed } from "../services";
 import { IMAGES_BINDING_MAX_INPUT_BYTES } from "./imagesBinding";
-import { fetchPrivateImageSource } from "./imageTransform";
+import { ImageFetchFailed, privateImageSource } from "./imageTransform";
 import { discardBody, type SourceVersion, unchanged } from "./svg";
 
 export interface RasterInfo {
@@ -38,10 +38,7 @@ export const readCloudflareImageInfo = (value: unknown): RasterInfo | null => {
   };
 };
 
-/** Image Resizing couldn't be reached, or answered a body it couldn't read. */
-export class ImageFetchFailed extends Data.TaggedError("ImageFetchFailed")<{
-  readonly cause: unknown;
-}> {}
+export { ImageFetchFailed } from "./imageTransform";
 
 /** A private source through Image Resizing, with these `cf.image` options. */
 export const transformedImage = (
@@ -52,11 +49,14 @@ export const transformedImage = (
   imageFetch: typeof fetch,
   now: number
 ): Effect.Effect<Response, ImageFetchFailed> =>
-  Effect.tryPromise({
-    try: () =>
-      fetchPrivateImageSource(env, origin, key, image, imageFetch, now),
-    catch: (cause) => new ImageFetchFailed({ cause }),
-  });
+  privateImageSource(env, origin, key, image, imageFetch, now);
+
+export const discardImageResponse = (response: Response) => {
+  const body = response.body;
+  return body && !response.bodyUsed
+    ? Effect.ignore(Effect.tryPromise(() => body.cancel()))
+    : Effect.void;
+};
 
 /**
  * The free Images binding's info, or null when it is missing, the file is
@@ -80,8 +80,9 @@ export const bindingImageInfo = (
     }
     return yield* unchanged(object, expected).pipe(
       Effect.andThen(
-        Effect.tryPromise(async () =>
-          readCloudflareImageInfo(await images.info(object.body))
+        Effect.map(
+          Effect.tryPromise(() => images.info(object.body)),
+          readCloudflareImageInfo
         )
       ),
       Effect.catch(() => discardBody(object).pipe(Effect.as(null)))
@@ -106,13 +107,11 @@ export const urlProbeImageInfo = (
       now
     );
     if (!response.ok) {
-      yield* Effect.promise(
-        async () => await response.body?.cancel().catch(() => undefined)
-      );
+      yield* discardImageResponse(response);
       return null;
     }
     return yield* Effect.tryPromise({
-      try: async () => readCloudflareImageInfo(await response.json()),
+      try: () => response.json(),
       catch: (cause) => new ImageFetchFailed({ cause }),
-    });
+    }).pipe(Effect.map(readCloudflareImageInfo));
   });

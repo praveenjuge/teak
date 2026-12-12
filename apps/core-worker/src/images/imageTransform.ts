@@ -4,7 +4,7 @@ import {
   parseFilesImagePath,
   parseFilesImageSourcePath,
 } from "@teak/shared/files/images";
-import { Clock, Effect } from "effect";
+import { Clock, Data, Effect } from "effect";
 import { objectIsFrozen } from "../deletionGate";
 import type { CoreEnv as Env } from "../index";
 import {
@@ -43,6 +43,11 @@ export const IMAGE_RENDITIONS = {
   { edge: number; quality: number }
 >;
 
+/** Image Resizing could not be reached, or returned unreadable content. */
+export class ImageFetchFailed extends Data.TaggedError("ImageFetchFailed")<{
+  readonly cause: unknown;
+}> {}
+
 type ImageFetch = (
   input: RequestInfo | URL,
   init?: RequestInit & { cf?: { image?: Record<string, unknown> } }
@@ -69,19 +74,22 @@ export const privateImageSource = Effect.fn("privateImageSource")(function* (
   const sourceUrl = new URL(
     `${origin}${FILES_IMAGE_SOURCE_PATH}/${encodeURIComponent(key)}`
   );
-  return yield* Effect.promise(() =>
-    imageFetch(sourceUrl, {
-      headers: {
-        Authorization: `Teak ${sourceExpiresAt}:${sourceSignature}`,
-      },
-      cf: {
-        image: {
-          ...image,
-          "origin-auth": "share-publicly",
+  return yield* Effect.tryPromise({
+    try: (signal) =>
+      imageFetch(sourceUrl, {
+        signal,
+        headers: {
+          Authorization: `Teak ${sourceExpiresAt}:${sourceSignature}`,
         },
-      },
-    })
-  );
+        cf: {
+          image: {
+            ...image,
+            "origin-auth": "share-publicly",
+          },
+        },
+      }),
+    catch: (cause) => new ImageFetchFailed({ cause }),
+  });
 });
 
 /** `privateImageSource` as a Promise. */
@@ -94,7 +102,9 @@ export const fetchPrivateImageSource = (
   now = Math.floor(Date.now() / 1000)
 ): Promise<Response> =>
   Effect.runPromise(
-    privateImageSource(env, origin, key, image, imageFetch, now)
+    privateImageSource(env, origin, key, image, imageFetch, now).pipe(
+      Effect.mapError((error) => error.cause)
+    )
   );
 
 const renditionBounds = (
@@ -183,15 +193,17 @@ export const bindingRendition = Effect.fn("bindingRendition")(function* (
     sourceSize,
     files.get(key),
     (binding, object) =>
-      Effect.promise(async () => {
+      Effect.gen(function* () {
         const preset = IMAGE_RENDITIONS[rendition];
-        const result = await binding
-          .input(object.body)
-          .transform({
-            ...BINDING_TRANSFORM,
-            ...renditionBounds(rendition),
-          })
-          .output({ ...output, quality: preset.quality });
+        const result = yield* Effect.tryPromise(() =>
+          binding
+            .input(object.body)
+            .transform({
+              ...BINDING_TRANSFORM,
+              ...renditionBounds(rendition),
+            })
+            .output({ ...output, quality: preset.quality })
+        );
         const response = result.response();
         const headers = new Headers(response.headers);
         headers.set("Content-Type", result.contentType());
@@ -274,9 +286,10 @@ const serveSvg = Effect.fn("serveSvg")(function* (
     return status(413);
   }
   const svg = yield* Effect.promise(() => object.text());
-  const rendered = yield* Effect.promise(() =>
-    renderSvgToPng(svg, IMAGE_RENDITIONS[rendition].edge)
-  );
+  const rendered = yield* renderSvgToPng(
+    svg,
+    IMAGE_RENDITIONS[rendition].edge
+  ).pipe(Effect.catch((error) => Effect.die(error.cause)));
   const headers = imageHeaders("image/png");
   headers.set("Content-Length", String(rendered.bytes.byteLength));
   return new Response(method === "HEAD" ? null : rendered.bytes, { headers });
@@ -477,7 +490,7 @@ export const imageResponse = Effect.fn("imageResponse")(function* (
     transformOptions,
     imageFetch,
     at
-  );
+  ).pipe(Effect.catch((error) => Effect.die(error.cause)));
 
   if (!transformed.ok) {
     // URL transformations read AVIF only on Enterprise plans, so an AVIF
@@ -498,9 +511,10 @@ export const imageResponse = Effect.fn("imageResponse")(function* (
     requiresBrowserSafeTranscode &&
     !BROWSER_SAFE_TRANSCODE_TYPES.has(transformedContentType)
   ) {
-    yield* Effect.promise(async () => {
-      await transformed.body?.cancel();
-    });
+    const body = transformed.body;
+    if (body) {
+      yield* Effect.promise(() => body.cancel());
+    }
     return status(415);
   }
 

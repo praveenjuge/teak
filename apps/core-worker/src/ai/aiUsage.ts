@@ -13,8 +13,8 @@ const storage = new AsyncLocalStorage<AiUsageContext>();
 
 export const runWithAiUsage = <T>(
   context: AiUsageContext,
-  callback: () => Promise<T>
-): Promise<T> => storage.run(context, callback);
+  callback: () => T
+): T => storage.run(context, callback);
 
 export const currentAiUsageContext = (): AiUsageContext | undefined =>
   storage.getStore();

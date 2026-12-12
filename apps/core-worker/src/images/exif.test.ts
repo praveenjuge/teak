@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { Effect } from "effect";
 import { heifExifLocation, parseTiffExif, readExifFacts } from "./exif";
 
 const fixture = (name: string) =>
@@ -7,7 +8,7 @@ const fixture = (name: string) =>
 
 const readerOf = (bytes: Uint8Array) => ({
   read: (offset: number, length: number) =>
-    Promise.resolve(bytes.slice(offset, offset + length)),
+    Effect.succeed(bytes.slice(offset, offset + length)),
   size: bytes.length,
 });
 
@@ -98,14 +99,14 @@ describe("readExifFacts", () => {
   test("reads camera, exposure and capture time from a JPEG but never its GPS location", async () => {
     const jpeg = fixture("fixture-exif.jpg");
     const { read, size } = readerOf(jpeg);
-    const facts = await readExifFacts(read, size);
+    const facts = await Effect.runPromise(readExifFacts(read, size));
     expect(facts).toEqual(FIXTURE_FACTS);
   });
 
   test("returns null for images without EXIF", async () => {
     for (const name of ["fixture.png", "fixture.heic"]) {
       const { read, size } = readerOf(fixture(name));
-      expect(await readExifFacts(read, size)).toBeNull();
+      expect(await Effect.runPromise(readExifFacts(read, size))).toBeNull();
     }
   });
 

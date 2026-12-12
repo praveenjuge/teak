@@ -151,3 +151,41 @@ describe("imageAnalysis failures", () => {
     ).rejects.toMatchObject({ _tag: "OpFailure", code: "source_not_found" });
   });
 });
+
+test("a failed dimensions probe releases an unread image sample", async () => {
+  const bucket = new FakeBucket();
+  bucket.objects.set(KEY, {
+    bytes: makePng(20, 20),
+    httpMetadata: { contentType: "image/png" },
+  });
+  const env = {
+    BUCKET: bucket as unknown as R2Bucket,
+    FILES_SIGNING_SECRET: "secret",
+  } as Env;
+  let released = false;
+  const sample = new Response(
+    new ReadableStream({
+      cancel() {
+        released = true;
+      },
+    })
+  );
+  // Make the probe fail after the sample arrives, regardless of which
+  // signature finishes first. Earlier failure can cancel the fetch itself.
+  const fetched = Promise.withResolvers<void>();
+  const imageFetch = (async (
+    _input: RequestInfo | URL,
+    init?: RequestInit & { cf?: { image?: { format?: string } } }
+  ) => {
+    if (init?.cf?.image?.format === "json") {
+      await fetched.promise;
+      return Response.json({});
+    }
+    fetched.resolve();
+    return sample;
+  }) as unknown as typeof fetch;
+  await expect(
+    analyzeImage(env, KEY, "https://files.teakvault.com", imageFetch)
+  ).rejects.toThrow("image_dimensions_missing");
+  expect(released).toBe(true);
+});

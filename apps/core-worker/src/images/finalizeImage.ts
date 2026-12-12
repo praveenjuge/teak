@@ -128,7 +128,7 @@ const validatedContainerFacts = (
       try: () => object.arrayBuffer(),
       catch: (cause) => new R2ReadFailed({ cause, key: sourceKey }),
     });
-    const facts = inspectImageContainer(new Uint8Array(bytes));
+    const facts = yield* inspectImageContainer(new Uint8Array(bytes));
     if (!facts) {
       return yield* new OpFailure("not_an_image");
     }
@@ -208,8 +208,8 @@ export const finalizeImage = (
       Effect.tapError(() => discardBody(source))
     );
     const stored = yield* Effect.tryPromise({
-      try: async () =>
-        await env.BUCKET.put(destinationKey, source.body, {
+      try: () =>
+        env.BUCKET.put(destinationKey, source.body, {
           httpMetadata: {
             ...source.httpMetadata,
             contentType: facts.decodedFormat,
