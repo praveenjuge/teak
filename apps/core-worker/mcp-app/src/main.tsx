@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import { StrictMode, useEffect, useMemo, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { HostBridge } from "./bridge";
@@ -65,7 +66,7 @@ const Root = () => {
     <TeakView
       messages={messages}
       onOpen={(url) => {
-        bridge.openLink(url).catch(() => undefined);
+        Effect.runFork(Effect.ignore(bridge.openLink(url)));
       }}
       t={t}
       view={view}
@@ -82,13 +83,19 @@ if (container) {
   );
 }
 
-bridge
-  .connect({ name: "Teak", version: "1.0.0" })
-  .then((context) => {
-    applyHostContext(context);
-    if (context?.locale) {
-      update({ hostLocale: context.locale });
-    }
-    reportSize(bridge);
-  })
-  .catch(() => update({ view: { kind: "error" } }));
+Effect.runFork(
+  bridge.connect({ name: "Teak", version: "1.0.0" }).pipe(
+    Effect.flatMap((context) =>
+      Effect.sync(() => {
+        applyHostContext(context);
+        if (context?.locale) {
+          update({ hostLocale: context.locale });
+        }
+        reportSize(bridge);
+      })
+    ),
+    Effect.catchCause(() =>
+      Effect.sync(() => update({ view: { kind: "error" } }))
+    )
+  )
+);

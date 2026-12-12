@@ -1,3 +1,5 @@
+import { TaggedError } from "effect/Data";
+import * as Effect from "effect/Effect";
 /**
  * The view's side of the MCP Apps protocol (SEP-1865,
  * https://github.com/modelcontextprotocol/ext-apps): JSON-RPC over
@@ -47,8 +49,12 @@ export interface MessageSource {
     type: "message",
     listener: (event: { data: unknown; source: unknown }) => void
   ) => void;
+  removeEventListener: MessageSource["addEventListener"];
 }
 
+class HostRequestFailed extends TaggedError("HostRequestFailed")<{
+  message: string;
+}> {}
 const REQUEST_TIMEOUT_MS = 10_000;
 
 export class HostBridge {
@@ -56,7 +62,10 @@ export class HostBridge {
   private nextId = 1;
   private readonly pending = new Map<
     number,
-    { reject: (error: Error) => void; resolve: (result: unknown) => void }
+    {
+      reject: (error: HostRequestFailed) => void;
+      resolve: (result: unknown) => void;
+    }
   >();
 
   private readonly handlers: BridgeHandlers;
@@ -73,20 +82,38 @@ export class HostBridge {
     this.source = source;
   }
 
-  async connect(appInfo: { name: string; version: string }) {
-    this.source.addEventListener("message", (event) => {
-      if (event.source === this.host) {
-        this.receive(event.data);
-      }
+  private readonly listen = (event: { data: unknown; source: unknown }) => {
+    if (event.source === this.host) {
+      this.receive(event.data);
+    }
+  };
+
+  private disconnect() {
+    this.source.removeEventListener("message", this.listen);
+    for (const request of this.pending.values()) {
+      request.reject(new HostRequestFailed({ message: "Host disconnected" }));
+    }
+    this.pending.clear();
+  }
+
+  connect(appInfo: { name: string; version: string }) {
+    return Effect.suspend(() => {
+      this.source.addEventListener("message", this.listen);
+      return this.request("ui/initialize", {
+        appCapabilities: {},
+        appInfo,
+        protocolVersion: MCP_APPS_PROTOCOL_VERSION,
+      }).pipe(
+        Effect.map((result) => {
+          this.context = (
+            result as { hostContext?: HostContext } | undefined
+          )?.hostContext;
+          this.notify("ui/notifications/initialized", {});
+          return this.context;
+        }),
+        Effect.onError(() => Effect.sync(() => this.disconnect()))
+      );
     });
-    const result = (await this.request("ui/initialize", {
-      appCapabilities: {},
-      appInfo,
-      protocolVersion: MCP_APPS_PROTOCOL_VERSION,
-    })) as { hostContext?: HostContext } | undefined;
-    this.context = result?.hostContext;
-    this.notify("ui/notifications/initialized", {});
-    return this.context;
   }
 
   get hostContext(): HostContext | undefined {
@@ -109,24 +136,29 @@ export class HostBridge {
     this.post({ method, params });
   }
 
-  private request(method: string, params: unknown): Promise<unknown> {
-    const id = this.nextId++;
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.pending.delete(id);
-        reject(new Error(`${method} timed out`));
-      }, REQUEST_TIMEOUT_MS);
-      this.pending.set(id, {
-        reject: (error) => {
-          clearTimeout(timer);
-          reject(error);
-        },
-        resolve: (value) => {
-          clearTimeout(timer);
-          resolve(value);
-        },
-      });
-      this.post({ id, method, params });
+  private request(method: string, params: unknown) {
+    return Effect.suspend(() => {
+      const id = this.nextId++;
+      return Effect.callback<unknown, HostRequestFailed>((resume) => {
+        this.pending.set(id, {
+          reject: (error) => resume(Effect.fail(error)),
+          resolve: (value) => resume(Effect.succeed(value)),
+        });
+        this.post({ id, method, params });
+      }).pipe(
+        Effect.timeoutOrElse({
+          duration: REQUEST_TIMEOUT_MS,
+          orElse: () =>
+            Effect.fail(
+              new HostRequestFailed({ message: `${method} timed out` })
+            ),
+        }),
+        Effect.ensuring(
+          Effect.sync(() => {
+            this.pending.delete(id);
+          })
+        )
+      );
     });
   }
 
@@ -141,7 +173,9 @@ export class HostBridge {
       if (waiting) {
         this.pending.delete(message.id as number);
         if (message.error) {
-          waiting.reject(new Error(message.error.message));
+          waiting.reject(
+            new HostRequestFailed({ message: message.error.message })
+          );
         } else {
           waiting.resolve(message.result);
         }
@@ -162,6 +196,9 @@ export class HostBridge {
       message.method === "ping"
     ) {
       this.post({ id: message.id, result: {} });
+      if (message.method === "ui/resource-teardown") {
+        this.disconnect();
+      }
       return;
     }
     this.post({

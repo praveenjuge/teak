@@ -58,17 +58,14 @@ const text = (value: unknown): string | null =>
 
 const httpUrl = (value: unknown): string | null => {
   const raw = text(value);
-  if (!raw) {
+  if (!(raw && URL.canParse(raw))) {
     return null;
   }
-  try {
-    const url = new URL(raw);
-    return url.protocol === "https:" || url.protocol === "http:"
-      ? url.href
-      : null;
-  } catch {
-    return null;
-  }
+
+  const url = new URL(raw);
+  return url.protocol === "https:" || url.protocol === "http:"
+    ? url.href
+    : null;
 };
 
 const firstLine = (value: string): string | null => {
@@ -80,14 +77,11 @@ const firstLine = (value: string): string | null => {
 };
 
 const hostOf = (url: string | null): string | null => {
-  if (!url) {
+  if (!(url && URL.canParse(url))) {
     return null;
   }
-  try {
-    return new URL(url).hostname.replace(/^www\./u, "");
-  } catch {
-    return null;
-  }
+
+  return new URL(url).hostname.replace(/^www\./u, "");
 };
 
 const shortUrl = (url: string | null): string | null =>

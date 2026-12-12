@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { AppBridge } from "@modelcontextprotocol/ext-apps/app-bridge";
+import { Effect, Fiber } from "effect";
 import { HostBridge, type ToolResult } from "../bridge";
 
 type Listener = (event: { data: unknown; source: unknown }) => void;
@@ -68,14 +69,20 @@ const connectToSdkHost = async () => {
   const contexts: unknown[] = [];
   const bridge = new HostBridge(
     hostWindow,
-    { addEventListener: (_type, listener) => listeners.push(listener) },
+    {
+      addEventListener: (_type, listener) => listeners.push(listener),
+      removeEventListener: (_type, listener) =>
+        listeners.splice(listeners.indexOf(listener), 1),
+    },
     {
       onHostContextChanged: (context) => contexts.push(context),
       onToolInput: (input) => inputs.push(input),
       onToolResult: (result) => results.push(result),
     }
   );
-  const context = await bridge.connect({ name: "Teak", version: "1.0.0" });
+  const context = await Effect.runPromise(
+    bridge.connect({ name: "Teak", version: "1.0.0" })
+  );
   return {
     bridge,
     context,
@@ -124,7 +131,9 @@ describe("HostBridge against the MCP Apps SDK host", () => {
 
   test("asks the host to open a link and reports its size", async () => {
     const { bridge, opened, sizes } = await connectToSdkHost();
-    await bridge.openLink("https://app.teakvault.com/?card=c1");
+    await Effect.runPromise(
+      bridge.openLink("https://app.teakvault.com/?card=c1")
+    );
     bridge.sendSizeChanged({ height: 320, width: 600 });
     await flush();
     expect(opened).toEqual(["https://app.teakvault.com/?card=c1"]);
@@ -133,7 +142,7 @@ describe("HostBridge against the MCP Apps SDK host", () => {
 });
 
 describe("HostBridge", () => {
-  test("ignores messages from anything but the host window", () => {
+  test("ignores messages from anything but the host window", async () => {
     const listeners: Listener[] = [];
     const posted: unknown[] = [];
     const hostWindow = {
@@ -142,10 +151,16 @@ describe("HostBridge", () => {
     const results: unknown[] = [];
     const bridge = new HostBridge(
       hostWindow,
-      { addEventListener: (_type, listener) => listeners.push(listener) },
+      {
+        addEventListener: (_type, listener) => listeners.push(listener),
+        removeEventListener: (_type, listener) =>
+          listeners.splice(listeners.indexOf(listener), 1),
+      },
       { onToolResult: (result) => results.push(result) }
     );
-    bridge.connect({ name: "Teak", version: "1.0.0" }).catch(() => undefined);
+    const connecting = Effect.runFork(
+      bridge.connect({ name: "Teak", version: "1.0.0" })
+    );
     for (const listener of listeners) {
       listener({
         data: {
@@ -158,5 +173,7 @@ describe("HostBridge", () => {
     }
     expect(results).toEqual([]);
     expect(posted[0]).toMatchObject({ method: "ui/initialize" });
+    await Effect.runPromise(Fiber.interrupt(connecting));
+    expect(listeners).toHaveLength(0);
   });
 });
