@@ -9,6 +9,8 @@ import {
 } from "@teak/i18n";
 import { getAuth, getSignInUrl } from "@workos/authkit-tanstack-react-start";
 import type { AuthKitProviderProps } from "@workos/authkit-tanstack-react-start/client";
+import { Effect } from "effect";
+import { runWeb } from "@/server/runtime";
 import { configureWorkos } from "@/server/workos";
 import { signInPath } from "./authUrls";
 import { localeFromCookie } from "./locale";
@@ -60,45 +62,54 @@ export const loadAppSession = createServerFn({ method: "GET" })
     }
     return { pageLoad: pageLoad === true, path };
   })
-  .handler(async ({ data }): Promise<AppSessionResult> => {
-    let auth: Awaited<ReturnType<typeof getAuth>>;
-    try {
-      auth = await getAuth();
-    } catch {
-      return { unavailable: true };
-    }
-    if (!auth.user) {
-      // A page load goes straight to hosted AuthKit, with its PKCE cookie;
-      // a client navigation can't follow that cross-origin hop, so it goes
-      // through /sign-in as a page load, since only the server answers it.
-      if (data.pageLoad) {
-        throw redirect({
-          href: await getSignInUrl({
-            data: {
-              returnPathname: getSafeNextPath(data.path) ?? "/",
-              redirectUri: configureWorkos().redirectUri,
+  .handler(
+    ({ data }): Promise<AppSessionResult> =>
+      runWeb(
+        Effect.gen(function* () {
+          const auth = yield* Effect.tryPromise(() => getAuth()).pipe(
+            Effect.orElseSucceed(() => null)
+          );
+          if (!auth) {
+            return { unavailable: true } as const;
+          }
+          if (!auth.user) {
+            // A page load goes straight to hosted AuthKit, with its PKCE cookie;
+            // a client navigation can't follow that cross-origin hop, so it goes
+            // through /sign-in as a page load, since only the server answers it.
+            if (data.pageLoad) {
+              throw redirect({
+                href: yield* Effect.promise(() =>
+                  getSignInUrl({
+                    data: {
+                      returnPathname: getSafeNextPath(data.path) ?? "/",
+                      redirectUri: configureWorkos().redirectUri,
+                    },
+                  })
+                ),
+              });
+            }
+            throw redirect({
+              href: signInPath({ next: data.path }),
+              reloadDocument: true,
+            });
+          }
+          const { accessToken, ...initialAuth } = auth;
+          const locale = localeFromCookie(getCookie(LOCALE_COOKIE));
+          const messages = yield* Effect.promise(() => loadMessages(locale));
+          return {
+            accessToken,
+            initialAuth,
+            locale,
+            messages,
+            sidebar: {
+              defaultOpen: sidebarOpenFromCookie(
+                getCookie(SIDEBAR_COOKIE_NAME)
+              ),
+              defaultWidth: sidebarWidthFromCookie(
+                getCookie(SIDEBAR_WIDTH_COOKIE_NAME)
+              ),
             },
-          }),
-        });
-      }
-      throw redirect({
-        href: signInPath({ next: data.path }),
-        reloadDocument: true,
-      });
-    }
-    const { accessToken, ...initialAuth } = auth;
-    const locale = localeFromCookie(getCookie(LOCALE_COOKIE));
-    const messages = await loadMessages(locale);
-    return {
-      accessToken,
-      initialAuth,
-      locale,
-      messages,
-      sidebar: {
-        defaultOpen: sidebarOpenFromCookie(getCookie(SIDEBAR_COOKIE_NAME)),
-        defaultWidth: sidebarWidthFromCookie(
-          getCookie(SIDEBAR_WIDTH_COOKIE_NAME)
-        ),
-      },
-    };
-  });
+          };
+        })
+      )
+  );

@@ -164,8 +164,9 @@ const fileUpload = Effect.fn("upload.file")(function* ({
       })
     );
   }
-  const additionalMetadata = yield* Effect.promise(() =>
-    buildAdditionalFileMetadata(file, options.additionalMetadata)
+  const additionalMetadata = yield* buildAdditionalFileMetadata(
+    file,
+    options.additionalMetadata
   );
   const fileFormat = inferFileFormat({
     fileName: file.name,

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 
 GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -30,10 +31,7 @@ function Dialog({ open }: { open: boolean }) {
 
 describe("on-demand dialogs", () => {
   test("open at once, with no loading state, once preloaded", async () => {
-    const LazyDialog = onDemand(
-      () => Promise.resolve(Dialog),
-      () => <p>loading</p>
-    );
+    const LazyDialog = onDemand(Effect.succeed(Dialog), () => <p>loading</p>);
     await LazyDialog.preload();
     mount();
     act(() => root?.render(<LazyDialog open />));
@@ -43,10 +41,12 @@ describe("on-demand dialogs", () => {
   test("show their fallback when opened before their code arrives", async () => {
     let finish: (component: typeof Dialog) => void = () => undefined;
     const LazyDialog = onDemand(
-      () =>
-        new Promise<typeof Dialog>((resolve) => {
-          finish = resolve;
-        }),
+      Effect.tryPromise(
+        () =>
+          new Promise<typeof Dialog>((resolve) => {
+            finish = resolve;
+          })
+      ),
       ({ open }) => <p>{open ? "loading" : ""}</p>
     );
     mount();
@@ -62,12 +62,12 @@ describe("on-demand dialogs", () => {
   test("keep their fallback while their code fails to load, then open once it loads", async () => {
     let attempts = 0;
     const LazyDialog = onDemand(
-      () => {
+      Effect.tryPromise(() => {
         attempts += 1;
         return attempts === 1
           ? Promise.reject(new Error("offline"))
           : Promise.resolve(Dialog);
-      },
+      }),
       ({ open }) => <p>{open ? "loading" : ""}</p>
     );
     mount();
@@ -82,12 +82,17 @@ describe("on-demand dialogs", () => {
 
   test("try again after a failed load", async () => {
     let attempts = 0;
-    const LazyDialog = onDemand(() => {
-      attempts += 1;
-      return attempts === 1
-        ? Promise.reject(new Error("offline"))
-        : Promise.resolve(Dialog);
-    });
+    const LazyDialog = onDemand(
+      Effect.tryPromise({
+        try: () => {
+          attempts += 1;
+          return attempts === 1
+            ? Promise.reject(new Error("offline"))
+            : Promise.resolve(Dialog);
+        },
+        catch: (error) => error,
+      })
+    );
     await expect(LazyDialog.preload()).rejects.toThrow("offline");
     await LazyDialog.preload();
     mount();

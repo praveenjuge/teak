@@ -1,4 +1,5 @@
 import { useTranslations } from "@teak/i18n/react";
+import { Effect } from "effect";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { onDemand } from "../../lib/lazyWithPreload";
 import { CardModalSkeleton } from "./CardModalSkeleton";
@@ -9,8 +10,10 @@ import {
 } from "./cardModalFrame";
 
 export const LazyConnectedCardModal = onDemand(
-  () =>
-    import("./ConnectedCardModal").then((module) => module.ConnectedCardModal),
+  Effect.map(
+    Effect.tryPromise(() => import("./ConnectedCardModal")),
+    (module) => module.ConnectedCardModal
+  ),
   (props: ConnectedCardModalProps) => (
     <CardModalLoading
       card={props.card}

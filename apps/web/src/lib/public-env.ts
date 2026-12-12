@@ -19,22 +19,21 @@ export const configuredOrigin = (
   if (!value) {
     return null;
   }
-  try {
-    const url = new URL(value.trim());
-    if (url.username || url.password) {
-      return null;
-    }
-    if (url.protocol === "https:") {
-      return url.origin;
-    }
-    return (environment === "development" || environment === "test") &&
-      url.protocol === "http:" &&
-      LOOPBACK_HOSTS.has(url.hostname)
-      ? url.origin
-      : null;
-  } catch {
+  if (!URL.canParse(value)) {
     return null;
   }
+  const url = new URL(value);
+  if (url.username || url.password) {
+    return null;
+  }
+  if (url.protocol === "https:") {
+    return url.origin;
+  }
+  return (environment === "development" || environment === "test") &&
+    url.protocol === "http:" &&
+    LOOPBACK_HOSTS.has(url.hostname)
+    ? url.origin
+    : null;
 };
 
 /**

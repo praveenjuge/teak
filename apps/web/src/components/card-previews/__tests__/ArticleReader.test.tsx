@@ -9,7 +9,7 @@ const renderMarkup = (node: ReactNode) =>
   renderToStaticMarkup(<transport.Provider>{node}</transport.Provider>);
 
 const { ArticleReader, articleReaderState } = await import("../ArticleReader");
-const { requestFileTextPreview } = await import("../fileTextPreviewCache");
+const { prefetchFileTextPreview } = await import("../fileTextPreviewCache");
 
 const TEXT_KEY = "users/u/cards/card_1/article-text/a.md";
 const IMAGE_URL =
@@ -40,7 +40,7 @@ const MARKDOWN = [
 ].join("\n");
 
 const seed = async (key: string, markdown: string) => {
-  await requestFileTextPreview({
+  await prefetchFileTextPreview({
     cacheKey: key,
     fetchImpl: (() =>
       Promise.resolve(new Response(markdown))) as unknown as typeof fetch,

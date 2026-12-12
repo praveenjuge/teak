@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import {
   type ComponentType,
   type LazyExoticComponent,
@@ -6,6 +7,7 @@ import {
   Suspense,
   useState,
 } from "react";
+import { onlineRetry } from "./onlineRetry";
 
 export type PreloadableComponent<P extends object> = LazyExoticComponent<
   ComponentType<P>
@@ -14,9 +16,6 @@ export type PreloadableComponent<P extends object> = LazyExoticComponent<
   preload: () => Promise<unknown>;
 };
 
-const FIRST_RETRY_MS = 1000;
-const MAX_RETRY_MS = 30_000;
-
 /**
  * React.lazy keeps a failed load for good, so this load retries instead
  * while the Suspense fallback stays up. A lazy component also suspends on its
@@ -24,41 +23,32 @@ const MAX_RETRY_MS = 30_000;
  * content for up to 300 ms: render `loaded()` when it is set.
  */
 export function lazyWithPreload<P extends object>(
-  load: () => Promise<ComponentType<P>>
+  load: Effect.Effect<ComponentType<P>, unknown>
 ): PreloadableComponent<P> {
-  let loading: Promise<{ default: ComponentType<P> }> | null = null;
   let component: ComponentType<P> | null = null;
+  let loading: Promise<{ default: ComponentType<P> }> | undefined;
+  // React.lazy and a preload share the same in-flight import. A failed
+  // preload may be attempted again when the component actually opens.
   const preload = () => {
-    loading ??= load().then(
-      (loadedComponent) => {
-        component = loadedComponent;
-        return { default: loadedComponent };
-      },
-      (error: unknown) => {
-        loading = null;
-        throw error;
-      }
+    loading ??= Effect.runPromise(
+      load.pipe(
+        Effect.map((loaded) => {
+          component = loaded;
+          return { default: loaded };
+        }),
+        Effect.tapError(() =>
+          Effect.sync(() => {
+            loading = undefined;
+          })
+        )
+      )
     );
     return loading;
   };
   const loadUntilLoaded = () =>
-    new Promise<{ default: ComponentType<P> }>((resolve) => {
-      const attempt = (delay: number) => {
-        preload().then(resolve, () => {
-          if (typeof window === "undefined") {
-            return;
-          }
-          const retry = () => {
-            window.clearTimeout(timeout);
-            window.removeEventListener("online", retry);
-            attempt(Math.min(delay * 2, MAX_RETRY_MS));
-          };
-          const timeout = window.setTimeout(retry, delay);
-          window.addEventListener("online", retry);
-        });
-      };
-      attempt(FIRST_RETRY_MS);
-    });
+    Effect.runPromise(
+      Effect.tryPromise(preload).pipe(Effect.retry(onlineRetry))
+    );
   return Object.assign(lazy(loadUntilLoaded), {
     loaded: () => component,
     preload,
@@ -66,7 +56,7 @@ export function lazyWithPreload<P extends object>(
 }
 
 export function onDemand<P extends { open: boolean }>(
-  load: () => Promise<ComponentType<P>>,
+  load: Effect.Effect<ComponentType<P>, unknown>,
   fallback?: (props: P) => ReactNode
 ) {
   const Lazy = lazyWithPreload(load);

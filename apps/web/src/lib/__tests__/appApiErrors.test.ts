@@ -7,7 +7,7 @@ const { callV1, runV1, setAppApiTokenSource, v1 } = await import(
   "@/lib/appApi"
 );
 const { sendV1Write } = await import("@/lib/appQueries");
-setAppApiTokenSource(async () => "token");
+setAppApiTokenSource(() => Effect.succeed("token"));
 
 const realFetch = globalThis.fetch;
 const answering = (response: () => Response | Promise<Response>) => {

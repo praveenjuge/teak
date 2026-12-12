@@ -2,6 +2,7 @@
 // entry imports this before the app hydrates.
 import { configureAnalytics } from "@teak/shared/analytics";
 import { configureClientTelemetry } from "@teak/shared/clientTelemetry";
+import { Effect } from "effect";
 import { traceAppApi } from "./appApi";
 import { startPostHog, withPostHog } from "./posthog-client";
 import { releaseProperties } from "./posthog-config";
@@ -33,13 +34,15 @@ const exportTraces = Boolean(
 );
 const devTools = devToolsOrigin();
 if (exportTraces || devTools) {
-  traceAppApi(() =>
-    import("./clientTracing").then(({ webTracing }) =>
-      webTracing({
-        apiBase: exportTraces ? apiBase : null,
-        devTools,
-        version: import.meta.env.VITE_PUBLIC_APP_VERSION,
-      })
+  traceAppApi(
+    Effect.map(
+      Effect.tryPromise(() => import("./clientTracing")),
+      ({ webTracing }) =>
+        webTracing({
+          apiBase: exportTraces ? apiBase : null,
+          devTools,
+          version: import.meta.env.VITE_PUBLIC_APP_VERSION,
+        })
     )
   );
 }

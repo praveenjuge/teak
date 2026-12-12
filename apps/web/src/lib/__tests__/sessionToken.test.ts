@@ -1,8 +1,10 @@
 import { afterAll, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect, Fiber } from "effect";
+import { TestClock } from "effect/testing";
 
 GlobalRegistrator.register();
-const { fetchSessionToken, newerSessionToken } = await import(
+const { fetchSessionToken: sessionToken, newerSessionToken } = await import(
   "@/lib/session-token"
 );
 
@@ -10,6 +12,8 @@ afterAll(async () => {
   await GlobalRegistrator.unregister();
 });
 
+const fetchSessionToken = (load: () => Promise<string | undefined>) =>
+  Effect.runPromise(sessionToken(load));
 const offline = () => new TypeError("Failed to fetch");
 const refused = () => new Error("Failed to refresh access token");
 
@@ -85,3 +89,25 @@ test("refreshes when AuthKit still has the token the app API holds", async () =>
 
   expect(token).toBe("refreshed-token");
 });
+
+test("offline retries stop growing at 30 seconds and stop entirely on interruption", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      let attempts = 0;
+      const load = () => {
+        attempts += 1;
+        return Promise.reject(offline());
+      };
+      const fiber = yield* Effect.forkChild(sessionToken(load));
+      yield* TestClock.adjust("31 seconds");
+      expect(attempts).toBe(6);
+      yield* TestClock.adjust("29 seconds");
+      expect(attempts).toBe(6);
+      yield* TestClock.adjust("1 second");
+      expect(attempts).toBe(7);
+      yield* Fiber.interrupt(fiber);
+      window.dispatchEvent(new Event("online"));
+      yield* TestClock.adjust("2 minutes");
+      expect(attempts).toBe(7);
+    }).pipe(Effect.provide(TestClock.layer()))
+  ));

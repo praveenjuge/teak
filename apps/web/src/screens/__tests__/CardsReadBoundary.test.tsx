@@ -1,5 +1,6 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import type { ReactNode } from "react";
 import type { Root } from "react-dom/client";
 
@@ -16,7 +17,7 @@ const { Component } = await import("react");
 const { callV1, setAppApiTokenSource } = await import("@/lib/appApi");
 
 import.meta.env.VITE_PUBLIC_API_URL = "https://backend.example";
-setAppApiTokenSource(async () => "token");
+setAppApiTokenSource(() => Effect.succeed("token"));
 
 /** What a read gets when the app API fails it. */
 const failedRead = async (name: string): Promise<Error> => {

@@ -23,12 +23,10 @@ export function getSafeNextPath(
     return null;
   }
 
-  let parsed: URL;
-  try {
-    parsed = new URL(rawNext, SENTINEL_ORIGIN);
-  } catch {
+  if (!URL.canParse(rawNext, SENTINEL_ORIGIN)) {
     return null;
   }
+  const parsed = new URL(rawNext, SENTINEL_ORIGIN);
 
   // Dot segments normalize away after the raw check above: `/.//evil.com`
   // parses to the pathname `//evil.com`, which a redirect reads as a host.

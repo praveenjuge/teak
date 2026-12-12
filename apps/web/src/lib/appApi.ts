@@ -14,12 +14,14 @@ import { TEAK_CLIENT_HEADER } from "@teak/shared/publicApiHeaders";
 import {
   Cause,
   Context,
+  Deferred,
   Effect,
   Exit,
   Layer,
   ManagedRuntime,
   Option,
   Predicate,
+  Result,
 } from "effect";
 import { FetchHttpClient, type HttpClient } from "effect/http";
 import { appApiBase } from "./public-env";
@@ -52,13 +54,12 @@ export {
 /** The session's access token, or null when signed out. */
 export type TokenSource = (options: {
   forceRefresh: boolean;
-}) => Promise<string | null>;
-
+}) => Effect.Effect<string | null>;
 let tokenSource: TokenSource | null = null;
-let tokenSourceReady: (source: TokenSource) => void = () => undefined;
-const firstTokenSource = new Promise<TokenSource>((resolve) => {
-  tokenSourceReady = resolve;
-});
+let firstTokenSource = Deferred.makeUnsafe<TokenSource>();
+const currentTokenSource = Effect.suspend(() =>
+  tokenSource ? Effect.succeed(tokenSource) : Deferred.await(firstTokenSource)
+);
 
 /**
  * Called by the auth provider once AuthKit is up. Requests made before then
@@ -67,7 +68,9 @@ const firstTokenSource = new Promise<TokenSource>((resolve) => {
 export const setAppApiTokenSource = (source: TokenSource | null) => {
   tokenSource = source;
   if (source) {
-    tokenSourceReady(source);
+    Deferred.doneUnsafe(firstTokenSource, Effect.succeed(source));
+  } else {
+    firstTokenSource = Deferred.makeUnsafe<TokenSource>();
   }
 };
 
@@ -75,12 +78,10 @@ export const setAppApiTokenSource = (source: TokenSource | null) => {
  * The signed-in person's access token, or null when signed out: the live
  * library socket (`lib/liveLibrary.ts`) offers it on each connection.
  */
-export const appAccessToken: Effect.Effect<string | null> = Effect.promise(
-  async () => {
-    const source = tokenSource ?? (await firstTokenSource);
-    return await source({ forceRefresh: false });
-  }
-);
+export const appAccessToken: Effect.Effect<string | null> =
+  currentTokenSource.pipe(
+    Effect.flatMap((source) => source({ forceRefresh: false }))
+  );
 
 let onSessionRejected: () => void = () => undefined;
 
@@ -109,24 +110,20 @@ export const setWorkerTransport = (transport: WorkerTransport | null) => {
   workerTransport = transport;
 };
 
-/** The browser's own `fetch`, read when each call is sent. */
-const browserFetch = ((input: RequestInfo | URL, init?: RequestInit) =>
-  globalThis.fetch(input, init)) as typeof fetch;
-
 const workerFetch = (transport: WorkerTransport): typeof fetch =>
   ((input: RequestInfo | URL, init?: RequestInit) =>
     transport.fetch(new Request(input, init))) as typeof fetch;
 
 /** A refused call's body, read as JSON when it is. */
 const refusedBody = (text: string): Record<string, unknown> => {
-  try {
-    const body: unknown = JSON.parse(text);
-    return Predicate.isObject(body) && !Array.isArray(body)
-      ? (body as Record<string, unknown>)
-      : {};
-  } catch {
+  const parsed = Result.try(() => JSON.parse(text) as unknown);
+  if (Result.isFailure(parsed)) {
     return {};
   }
+  const body = parsed.success;
+  return Predicate.isObject(body) && !Array.isArray(body)
+    ? (body as Record<string, unknown>)
+    : {};
 };
 
 /** A failed call as the app's typed errors. */
@@ -276,22 +273,18 @@ export class AppApi extends Context.Service<
               workerFetch(transport)
             );
           }
-          const source = yield* Effect.promise(
-            async () => tokenSource ?? (await firstTokenSource)
-          );
-          const token = yield* Effect.promise(() =>
-            source({ forceRefresh: false })
-          );
-          return yield* send(operationId, input, token, browserFetch).pipe(
+          const source = yield* currentTokenSource;
+          const token = yield* source({ forceRefresh: false });
+          return yield* send(operationId, input, token, globalThis.fetch).pipe(
             // An access token can expire between asking for it and using
             // it: try once more with a fresh one, and if the API still
             // refuses the session, ask the person to sign in again.
             Effect.catchIf(
               (error) => unauthorized(error) && token !== null,
               () =>
-                Effect.promise(() => source({ forceRefresh: true })).pipe(
+                source({ forceRefresh: true }).pipe(
                   Effect.flatMap((fresh) =>
-                    send(operationId, input, fresh, browserFetch)
+                    send(operationId, input, fresh, globalThis.fetch)
                   ),
                   Effect.tapError((error) =>
                     unauthorized(error)
@@ -322,7 +315,7 @@ export const v1 = <Id extends PublicApiOperationId>(
 /** What exports the app's spans, when the browser traces (see `traceAppApi`). */
 type TracingLayer = Layer.Layer<never, never, HttpClient.HttpClient>;
 
-let tracing: Promise<TracingLayer> | undefined;
+let tracing: Effect.Effect<TracingLayer> | undefined;
 
 /**
  * Exports the runtime's spans (`v1 <operation>` and anything run in it) and
@@ -331,12 +324,12 @@ let tracing: Promise<TracingLayer> | undefined;
  * loaded on its own (`lib/clientTracing.ts`); a load that fails traces
  * nothing.
  */
-export const traceAppApi = (load: () => Promise<TracingLayer>) => {
-  tracing ??= load().catch(() => Layer.empty);
+export const traceAppApi = (load: Effect.Effect<TracingLayer, unknown>) => {
+  tracing ??= load.pipe(Effect.orElseSucceed(() => Layer.empty));
 };
 
 const tracingLayer = Layer.unwrap(
-  Effect.promise(() => tracing ?? Promise.resolve(Layer.empty as TracingLayer))
+  Effect.suspend(() => tracing ?? Effect.succeed(Layer.empty as TracingLayer))
 ).pipe(Layer.provide(FetchHttpClient.layer));
 
 /** The app's runtime for `/v1` calls, built on first use. */
@@ -361,10 +354,11 @@ const stopped = (signal: AbortSignal | undefined): unknown =>
  * with the typed error it failed with, or an `AbortError` once `signal`
  * stops it.
  */
-export const runV1 = async <A, E>(
+// biome-ignore lint/plugin/no-promise-code: Promise consumers require the original AbortSignal reason after runtime interruption.
+export async function runV1<A, E>(
   effect: Effect.Effect<A, E, AppApi>,
   { signal }: CallOptions = {}
-): Promise<A> => {
+): Promise<A> {
   if (signal?.aborted) {
     throw stopped(signal);
   }
@@ -383,7 +377,7 @@ export const runV1 = async <A, E>(
     throw stopped(signal);
   }
   throw Cause.squash(exit.cause);
-};
+}
 
 /**
  * One `/v1` operation as the signed-in person, as an Effect on the app's

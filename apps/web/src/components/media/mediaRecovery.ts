@@ -7,12 +7,11 @@ import { filesOrigins } from "@/lib/public-env";
 const RETRY_PARAM = "teak_retry";
 
 const filesUrl = (url: string): URL | null => {
-  try {
-    const parsed = new URL(url);
-    return filesOrigins().includes(parsed.origin) ? parsed : null;
-  } catch {
+  if (!URL.canParse(url)) {
     return null;
   }
+  const parsed = new URL(url);
+  return filesOrigins().includes(parsed.origin) ? parsed : null;
 };
 
 export function appendMediaRetryParam(url: string): string {

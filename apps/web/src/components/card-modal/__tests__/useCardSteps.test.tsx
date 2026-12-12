@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 
 if (!GlobalRegistrator.isRegistered) {
@@ -33,7 +34,7 @@ function Harness({ cardId }: { cardId: string }) {
       }
     },
     open,
-    readyToLeave: () => saving ?? Promise.resolve(ready),
+    readyToLeave: () => Effect.promise(() => saving ?? Promise.resolve(ready)),
   });
   return null;
 }

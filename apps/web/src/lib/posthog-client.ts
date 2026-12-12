@@ -1,4 +1,4 @@
-import { Option } from "effect";
+import { Effect, Option, Result } from "effect";
 import { readNow, removeNow, storedKey, Text, writeNow } from "@/lib/storage";
 import { buildPostHogOptions } from "./posthog-config";
 
@@ -12,14 +12,8 @@ let client: PostHog | undefined;
 let enabled = false;
 const pending: PendingCall[] = [];
 
-const callSafely = (posthog: PostHog, call: PendingCall): boolean => {
-  try {
-    call(posthog);
-    return true;
-  } catch {
-    return false;
-  }
-};
+const callSafely = (posthog: PostHog, call: PendingCall): boolean =>
+  Result.isSuccess(Result.try(() => call(posthog)));
 
 export const withPostHog = (call: PendingCall): void => {
   if (client) {
@@ -65,21 +59,30 @@ export const startPostHog = (
   window.addEventListener("unhandledrejection", onRejection);
 
   whenIdle(() => {
-    import("posthog-js")
-      .then(({ default: posthog }) => {
-        posthog.init(token, buildPostHogOptions());
-        posthog.register(superProperties);
-        window.removeEventListener("error", onError);
-        window.removeEventListener("unhandledrejection", onRejection);
-        client = posthog;
-        for (const call of pending.splice(0)) {
-          withPostHog(call);
-        }
-      })
-      .catch(() => {
-        enabled = false;
-        pending.length = 0;
-      });
+    Effect.runFork(
+      Effect.tryPromise(() => import("posthog-js")).pipe(
+        Effect.flatMap(({ default: posthog }) =>
+          Effect.try(() => {
+            posthog.init(token, buildPostHogOptions());
+            posthog.register(superProperties);
+            window.removeEventListener("error", onError);
+            window.removeEventListener("unhandledrejection", onRejection);
+            client = posthog;
+            for (const call of pending.splice(0)) {
+              withPostHog(call);
+            }
+          })
+        ),
+        Effect.catch(() =>
+          Effect.sync(() => {
+            window.removeEventListener("error", onError);
+            window.removeEventListener("unhandledrejection", onRejection);
+            enabled = false;
+            pending.length = 0;
+          })
+        )
+      )
+    );
   });
 };
 

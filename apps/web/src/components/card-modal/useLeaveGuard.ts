@@ -32,17 +32,21 @@ export function useLeaveGuard({
     failedLeaveRef.current = null;
   }, []);
 
-  const readyToLeave = useCallback(async () => {
-    let ready = true;
-    if (hasUnsavedChanges && failedLeaveRef.current?.cardId !== cardId) {
-      ready = await saveChanges({ silent: true });
-      failedLeaveRef.current = ready ? null : { cardId };
-    }
-    if (ready && discardNotice) {
-      toast(discardNotice, { id: EMPTY_CONTENT_TOAST_ID });
-    }
-    return ready;
-  }, [cardId, discardNotice, hasUnsavedChanges, saveChanges]);
+  const readyToLeave = useCallback(
+    () =>
+      Effect.gen(function* () {
+        let ready = true;
+        if (hasUnsavedChanges && failedLeaveRef.current?.cardId !== cardId) {
+          ready = yield* Effect.promise(() => saveChanges({ silent: true }));
+          failedLeaveRef.current = ready ? null : { cardId };
+        }
+        if (ready && discardNotice) {
+          toast(discardNotice, { id: EMPTY_CONTENT_TOAST_ID });
+        }
+        return ready;
+      }),
+    [cardId, discardNotice, hasUnsavedChanges, saveChanges]
+  );
 
   return { noteEdit, readyToLeave };
 }

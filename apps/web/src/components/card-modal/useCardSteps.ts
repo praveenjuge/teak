@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { useCallback, useRef } from "react";
-import { useScoped } from "@/lib/scoped";
+import { fire, useScoped } from "@/lib/scoped";
 
 /**
  * Previous and next, one card per press however fast the presses come.
@@ -18,7 +18,7 @@ export function useCardSteps({
   cardId?: string | null;
   onStep?: (direction: 1 | -1) => void;
   open: boolean;
-  readyToLeave: () => Promise<boolean>;
+  readyToLeave: () => Effect.Effect<boolean>;
 }) {
   const latest = useRef({ cardId, onStep, open, readyToLeave });
   latest.current = { cardId, onStep, open, readyToLeave };
@@ -48,31 +48,36 @@ export function useCardSteps({
     [open]
   );
 
-  const run = useCallback(async () => {
+  const run = useCallback(() => {
     if (running.current) {
       return;
     }
     running.current = true;
-    try {
-      while (queued.current !== 0) {
-        // react-doctor-disable-next-line react-doctor/async-await-in-loop
-        const ready = await latest.current.readyToLeave();
-        // Saving can take a moment, and a closed card stays closed.
-        if (!(ready && latest.current.open)) {
-          queued.current = 0;
-          return;
+    fire(
+      Effect.gen(function* () {
+        while (queued.current !== 0) {
+          const ready = yield* latest.current.readyToLeave();
+          // Saving can take a moment, and a closed card stays closed.
+          if (!(ready && latest.current.open)) {
+            queued.current = 0;
+            return;
+          }
+          // Presses while saving count too: they may have cancelled out.
+          if (queued.current !== 0) {
+            const direction = Math.sign(queued.current) as 1 | -1;
+            queued.current -= direction;
+            landingFrom.current = latest.current.cardId ?? null;
+            latest.current.onStep?.(direction);
+          }
         }
-        // Presses while saving count too: they may have cancelled out.
-        if (queued.current !== 0) {
-          const direction = Math.sign(queued.current) as 1 | -1;
-          queued.current -= direction;
-          landingFrom.current = latest.current.cardId ?? null;
-          latest.current.onStep?.(direction);
-        }
-      }
-    } finally {
-      running.current = false;
-    }
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            running.current = false;
+          })
+        )
+      )
+    );
   }, []);
 
   return useCallback(
@@ -81,7 +86,7 @@ export function useCardSteps({
         return;
       }
       queued.current += direction;
-      void run();
+      run();
     },
     [run]
   );

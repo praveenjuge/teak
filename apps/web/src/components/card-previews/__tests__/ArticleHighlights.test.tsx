@@ -8,9 +8,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 // The reader's text cache reads a Response's stream, which needs Bun's own
 // streams: every article is put in it before happy-dom replaces them.
-const { requestFileTextPreview } = await import("../fileTextPreviewCache");
+const { prefetchFileTextPreview } = await import("../fileTextPreviewCache");
 const seed = async (key: string, markdown: string) => {
-  await requestFileTextPreview({
+  await prefetchFileTextPreview({
     cacheKey: key,
     fetchImpl: (() =>
       Promise.resolve(new Response(markdown))) as unknown as typeof fetch,

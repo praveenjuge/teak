@@ -39,8 +39,9 @@ import {
 } from "../providers/LibraryCommandsProvider";
 import { KeyboardShortcutsDialog } from "./KeyboardShortcutsDialog";
 
-const CommandPalette = onDemand(() =>
-  import("../command-palette/CommandPalette").then(
+const CommandPalette = onDemand(
+  Effect.map(
+    Effect.tryPromise(() => import("../command-palette/CommandPalette")),
     (module) => module.CommandPalette
   )
 );

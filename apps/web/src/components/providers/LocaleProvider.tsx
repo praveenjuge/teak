@@ -51,11 +51,17 @@ export function LocaleProvider({
     },
   });
 
-  const switchLocale = useCallback(async (next: UiLocale) => {
-    const messages = await loadMessages(next);
-    writeLocaleCookie(next);
-    setState({ locale: next, messages });
-  }, []);
+  const switchLocale = useCallback(
+    (next: UiLocale) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          const messages = yield* Effect.promise(() => loadMessages(next));
+          writeLocaleCookie(next);
+          setState({ locale: next, messages });
+        })
+      ),
+    []
+  );
 
   useScoped(
     () =>

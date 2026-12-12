@@ -80,33 +80,34 @@ function useSessionToken() {
     [getAccessToken, refresh]
   );
   return useCallback(
-    async ({ forceRefresh }: { forceRefresh: boolean }) => {
-      const seed = page.current;
-      if (
-        forceRefresh ||
-        accessToken ||
-        seed.userId !== user?.id ||
-        seed.sessionId !== sessionId
-      ) {
-        seed.token = undefined;
-      }
-      if (!user) {
-        return null;
-      }
-      if (seed.token && seed.token !== handedOutPageToken) {
-        handedOutPageToken = seed.token;
-        warmUntil.current = Date.now() + PAGE_TOKEN_WINDOW_MS;
-      }
-      if (seed.token && Date.now() < warmUntil.current) {
-        handedOut.current = seed.token;
-        return seed.token;
-      }
-      const token = await fetchSessionToken(
-        forceRefresh ? nextToken : getAccessToken
-      );
-      handedOut.current = token;
-      return token;
-    },
+    ({ forceRefresh }: { forceRefresh: boolean }) =>
+      Effect.gen(function* () {
+        const seed = page.current;
+        if (
+          forceRefresh ||
+          accessToken ||
+          seed.userId !== user?.id ||
+          seed.sessionId !== sessionId
+        ) {
+          seed.token = undefined;
+        }
+        if (!user) {
+          return null;
+        }
+        if (seed.token && seed.token !== handedOutPageToken) {
+          handedOutPageToken = seed.token;
+          warmUntil.current = Date.now() + PAGE_TOKEN_WINDOW_MS;
+        }
+        if (seed.token && Date.now() < warmUntil.current) {
+          handedOut.current = seed.token;
+          return seed.token;
+        }
+        const token = yield* fetchSessionToken(
+          forceRefresh ? nextToken : getAccessToken
+        );
+        handedOut.current = token;
+        return token;
+      }),
     [user, sessionId, accessToken, nextToken, getAccessToken]
   );
 }
@@ -124,22 +125,29 @@ function AppApiSession({ children }: { children: ReactNode }) {
       resource(() => {
         // No token for a signed-in user means AuthKit gave up refreshing the
         // session, which the backend would refuse too.
-        setAppApiTokenSource(async (options) => {
-          const token = await sessionToken(options);
-          if (token === null && userId !== null) {
-            setRejectedFor(userId);
-          }
-          return token;
-        });
+        setAppApiTokenSource((options) =>
+          sessionToken(options).pipe(
+            Effect.tap((token) =>
+              Effect.sync(() => {
+                if (token === null && userId !== null) {
+                  setRejectedFor(userId);
+                }
+              })
+            )
+          )
+        );
         setAppApiSessionRejectedHandler(() => setRejectedFor(userId));
-        return () => setAppApiSessionRejectedHandler(() => undefined);
+        return () => {
+          setAppApiTokenSource(null);
+          setAppApiSessionRejectedHandler(() => undefined);
+        };
       }),
     [sessionToken, userId]
   );
   useScoped(
     () =>
       userId
-        ? Effect.tryPromise(() => sessionToken({ forceRefresh: false })).pipe(
+        ? sessionToken({ forceRefresh: false }).pipe(
             Effect.flatMap((token) =>
               Effect.sync(() => {
                 if (token) {

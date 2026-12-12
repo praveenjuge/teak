@@ -20,6 +20,7 @@ import TaskItem from "@tiptap/extension-task-item";
 import TaskList from "@tiptap/extension-task-list";
 import { MarkdownManager } from "@tiptap/markdown";
 import StarterKit from "@tiptap/starter-kit";
+import { Result } from "effect";
 import { Marked, type Token, type Tokens, type TokensList } from "marked";
 import { CardLinkNode } from "./CardLinkNode";
 import { LiteralMarkdown } from "./LiteralMarkdown";
@@ -231,12 +232,7 @@ const hasReferenceLinks = (tokens: TokensList) =>
   Object.keys(tokens.links).length > 0;
 
 function hasUnsupportedSyntax(tokens: TokensList): boolean {
-  try {
-    markdownMeaning(tokens);
-    return false;
-  } catch {
-    return true;
-  }
+  return Result.isFailure(Result.try(() => markdownMeaning(tokens)));
 }
 
 function mustStayLiteral(source: string, tokens: TokensList): boolean {
@@ -249,14 +245,14 @@ function mustStayLiteral(source: string, tokens: TokensList): boolean {
 }
 
 export function hasSameMarkdownMeaning(left: string, right: string): boolean {
-  try {
-    return (
-      JSON.stringify(markdownMeaning(lexer.lexer(left))) ===
-      JSON.stringify(markdownMeaning(lexer.lexer(right)))
-    );
-  } catch {
-    return false;
-  }
+  return Result.getOrElse(
+    Result.try(
+      () =>
+        JSON.stringify(markdownMeaning(lexer.lexer(left))) ===
+        JSON.stringify(markdownMeaning(lexer.lexer(right)))
+    ),
+    () => false
+  );
 }
 
 export interface MarkdownDocument {
@@ -272,7 +268,7 @@ export function prepareMarkdownDocument(source: string): MarkdownDocument {
       content: [
         {
           type: "literalMarkdown",
-          content: source ? [{ type: "text", text: source }] : [],
+          content: source.length > 0 ? [{ type: "text", text: source }] : [],
         },
       ],
     },
@@ -286,19 +282,22 @@ export function prepareMarkdownDocument(source: string): MarkdownDocument {
       document: { type: "doc", content: [{ type: "paragraph" }] },
     };
   }
-  try {
-    if (mustStayLiteral(source, lexer.lexer(source))) {
-      return literal;
-    }
-    const document = markdownManager.parse(source);
-    schema.nodeFromJSON(document).check();
-    if (!hasSameMarkdownMeaning(source, markdownManager.serialize(document))) {
-      return literal;
-    }
-    return { literal: false, document };
-  } catch {
-    return literal;
-  }
+  return Result.getOrElse(
+    Result.try(() => {
+      if (mustStayLiteral(source, lexer.lexer(source))) {
+        return literal;
+      }
+      const document = markdownManager.parse(source);
+      schema.nodeFromJSON(document).check();
+      if (
+        !hasSameMarkdownMeaning(source, markdownManager.serialize(document))
+      ) {
+        return literal;
+      }
+      return { literal: false, document };
+    }),
+    () => literal
+  );
 }
 
 export function isWithinMarkdownLimit(value: string): boolean {

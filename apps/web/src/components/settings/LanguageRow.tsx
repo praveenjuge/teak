@@ -5,6 +5,7 @@ import {
   SUPPORTED_LOCALES,
 } from "@teak/i18n";
 import { useTranslations, useUiLocale } from "@teak/i18n/react";
+import { Result } from "effect";
 import { useMemo } from "react";
 import type { LanguageSetting } from "@/hooks/useLanguageSetting";
 import {
@@ -27,23 +28,18 @@ const isLocale = (value: string): value is Locale =>
 export function languageSecondaryNames(
   uiLocale: string
 ): Record<Locale, string | null> {
-  let names: Intl.DisplayNames | null = null;
-  try {
-    names = new Intl.DisplayNames([uiLocale], {
-      type: "language",
-      languageDisplay: "standard",
-    });
-  } catch {
-    names = null;
-  }
+  const names = Result.getOrNull(
+    Result.try(
+      () =>
+        new Intl.DisplayNames([uiLocale], {
+          type: "language",
+          languageDisplay: "standard",
+        })
+    )
+  );
   return Object.fromEntries(
     SUPPORTED_LOCALES.map((option) => {
-      let name: string | undefined;
-      try {
-        name = names?.of(option);
-      } catch {
-        name = undefined;
-      }
+      let name = Result.getOrUndefined(Result.try(() => names?.of(option)));
       // Without Intl.DisplayNames, English is the one name that can't be
       // wrong for an English UI; other UIs show the native name alone.
       if (!name || name === option) {

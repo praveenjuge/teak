@@ -17,6 +17,7 @@ import {
   MAX_FOLDER_NAME_LENGTH,
   MAX_FOLDERS_PER_USER,
 } from "@teak/shared/folders";
+import { Result } from "effect";
 
 export type FoldersTranslator = TeakTranslator<"lib.folders">;
 
@@ -78,13 +79,11 @@ export const folderIdForPath = (
   return match ? decodeFolderSegment(match[1]) : null;
 };
 
-export const decodeFolderSegment = (segment: string): string => {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
-};
+export const decodeFolderSegment = (segment: string): string =>
+  Result.getOrElse(
+    Result.try(() => decodeURIComponent(segment)),
+    () => segment
+  );
 
 export const filterFolders = (
   folders: readonly FolderSummary[],

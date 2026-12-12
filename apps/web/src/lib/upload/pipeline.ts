@@ -237,10 +237,11 @@ export const uploadCancelled = () =>
  * with an `AbortError`; a failure rejects with what it stands for
  * (`uploadFailureOf`).
  */
-export const runUpload = async <A, E>(
+// biome-ignore lint/plugin/no-promise-code: the upload Promise must reject with a DOM AbortError or the original step failure.
+export async function runUpload<A, E>(
   upload: Effect.Effect<A, E, HttpClient.HttpClient>,
   signal?: AbortSignal
-): Promise<A> => {
+): Promise<A> {
   const exit = await Effect.runPromiseExit(
     Effect.provide(upload, FetchHttpClient.layer),
     signal ? { signal } : undefined
@@ -255,4 +256,4 @@ export const runUpload = async <A, E>(
   throw Option.isSome(failure)
     ? uploadFailureOf(failure.value)
     : Cause.squash(exit.cause);
-};
+}

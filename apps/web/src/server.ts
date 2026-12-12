@@ -34,18 +34,20 @@ const serve = Effect.fn("web.request")(
       return withSecurityHeaders(analytics.value);
     }
     const nonce = createNonce();
-    const response = yield* Effect.promise(async () =>
-      handle(request, {
-        context: { nonce },
-        // Cloudflare turns a page's preload and preconnect `Link` headers
-        // into 103 Early Hints for the next visit, so the stylesheet, font
-        // and files host start loading before the page is rendered.
-        responseLinkHeader: {
-          filter: ({ hint }) =>
-            hint.rel === "preload" || hint.rel === "preconnect",
-        },
-      })
-    );
+    const handled = handle(request, {
+      context: { nonce },
+      // Cloudflare turns a page's preload and preconnect `Link` headers
+      // into 103 Early Hints for the next visit, so the stylesheet, font
+      // and files host start loading before the page is rendered.
+      responseLinkHeader: {
+        filter: ({ hint }) =>
+          hint.rel === "preload" || hint.rel === "preconnect",
+      },
+    });
+    const response =
+      handled instanceof Response
+        ? handled
+        : yield* Effect.promise(() => handled);
     yield* Effect.annotateCurrentSpan(
       "http.response.status_code",
       response.status

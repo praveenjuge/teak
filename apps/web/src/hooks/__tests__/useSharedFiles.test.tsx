@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 
 if (!GlobalRegistrator.isRegistered) {
@@ -21,7 +22,7 @@ mock.module("@/components/providers/GlobalFileDropProvider", () => ({
 mock.module("@/lib/share/sharedFiles", () => ({
   discardSharedFiles: (_storage: unknown, id: string) => {
     discarded.push(id);
-    return Promise.resolve();
+    return Effect.void;
   },
   takeSharedFiles: (
     _storage: unknown,
@@ -29,7 +30,7 @@ mock.module("@/lib/share/sharedFiles", () => ({
     { keep = false }: { keep?: boolean } = {}
   ) => {
     takes.push({ id, keep });
-    return Promise.resolve(shared);
+    return Effect.succeed(shared);
   },
 }));
 mock.module("@/components/ui/toast", () => ({

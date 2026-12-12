@@ -1,35 +1,51 @@
+import { Effect } from "effect";
 import { onDemand } from "../lib/lazyWithPreload";
 
-export const BulkTagsDialog = onDemand(() =>
-  import("./selection/BulkTagsDialog").then((module) => module.BulkTagsDialog)
+export const BulkTagsDialog = onDemand(
+  Effect.map(
+    Effect.tryPromise(() => import("./selection/BulkTagsDialog")),
+    (module) => module.BulkTagsDialog
+  )
 );
 
-export const CardFoldersDialog = onDemand(() =>
-  import("./folders/CardFoldersDialog").then(
+export const CardFoldersDialog = onDemand(
+  Effect.map(
+    Effect.tryPromise(() => import("./folders/CardFoldersDialog")),
     (module) => module.CardFoldersDialog
   )
 );
 
-export const EditLinkDialog = onDemand(() =>
-  import("./cards/EditLinkDialog").then((module) => module.EditLinkDialog)
+export const EditLinkDialog = onDemand(
+  Effect.map(
+    Effect.tryPromise(() => import("./cards/EditLinkDialog")),
+    (module) => module.EditLinkDialog
+  )
 );
 
-export const FolderNameDialog = onDemand(() =>
-  import("./folders/FolderNameDialog").then((module) => module.FolderNameDialog)
+export const FolderNameDialog = onDemand(
+  Effect.map(
+    Effect.tryPromise(() => import("./folders/FolderNameDialog")),
+    (module) => module.FolderNameDialog
+  )
 );
 
-export const FolderPickerDialog = onDemand(() =>
-  import("./folders/FolderPickerDialog").then(
+export const FolderPickerDialog = onDemand(
+  Effect.map(
+    Effect.tryPromise(() => import("./folders/FolderPickerDialog")),
     (module) => module.FolderPickerDialog
   )
 );
 
-export const FocusEditor = onDemand(() =>
-  import("./text-editor/FocusEditor").then((module) => module.FocusEditor)
+export const FocusEditor = onDemand(
+  Effect.map(
+    Effect.tryPromise(() => import("./text-editor/FocusEditor")),
+    (module) => module.FocusEditor
+  )
 );
 
-export const TagManagementModal = onDemand(() =>
-  import("./tags/TagManagementModal").then(
+export const TagManagementModal = onDemand(
+  Effect.map(
+    Effect.tryPromise(() => import("./tags/TagManagementModal")),
     (module) => module.TagManagementModal
   )
 );

@@ -1,5 +1,6 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 
 if (!GlobalRegistrator.isRegistered) {
@@ -48,7 +49,7 @@ async function renderGuard(
 const leave = async (guard: () => ReturnType<typeof useLeaveGuard>) => {
   let ready: boolean | undefined;
   await act(async () => {
-    ready = await guard().readyToLeave();
+    ready = await Effect.runPromise(guard().readyToLeave());
   });
   return ready;
 };

@@ -129,9 +129,9 @@ export function FileTextPreview({
       setIsLoading(true);
     }).pipe(
       Effect.andThen(
-        Effect.tryPromise(() =>
-          requestFileTextPreview({ cacheKey, fileUrl })
-        ).pipe(Effect.orElseSucceed(() => null))
+        requestFileTextPreview({ cacheKey, fileUrl }).pipe(
+          Effect.orElseSucceed(() => null)
+        )
       ),
       Effect.flatMap((text) =>
         Effect.sync(() => {

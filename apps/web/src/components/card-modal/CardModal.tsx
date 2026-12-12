@@ -295,11 +295,15 @@ export function CardModal({
     updateTitle(value);
   };
 
-  const handleClose = async () => {
-    if (await readyToLeave()) {
-      onCancel?.();
-    }
-  };
+  const goTo = (show?: () => void) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        if (show && (yield* readyToLeave())) {
+          show();
+        }
+      })
+    );
+  const handleClose = () => goTo(() => onCancel?.());
 
   // An open tooltip is a layer above the dialog and takes the first Escape
   // for itself. Window capture runs before every layer's own listener, so
@@ -332,24 +336,18 @@ export function CardModal({
     return listen(window, "keydown", onKeyDown, { capture: true });
   }, [open]);
 
-  const closeAfterAction = async ({ keepsCard = false } = {}) => {
-    if (hasUnsavedChanges) {
-      await saveChanges({ silent: true });
-    }
-    if (keepsCard && discardNotice) {
-      toast(discardNotice, { id: EMPTY_CONTENT_TOAST_ID });
-    }
-    onCancel?.();
-  };
-
-  const goTo = async (show?: () => void) => {
-    if (!show) {
-      return;
-    }
-    if (await readyToLeave()) {
-      show();
-    }
-  };
+  const closeAfterAction = ({ keepsCard = false } = {}) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        if (hasUnsavedChanges) {
+          yield* Effect.promise(() => saveChanges({ silent: true }));
+        }
+        if (keepsCard && discardNotice) {
+          toast(discardNotice, { id: EMPTY_CONTENT_TOAST_ID });
+        }
+        onCancel?.();
+      })
+    );
 
   const hasNext = Boolean(onStep && steps?.next);
   const hasPrevious = Boolean(onStep && steps?.previous);

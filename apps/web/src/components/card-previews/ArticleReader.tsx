@@ -144,13 +144,11 @@ const useArticleMarkdown = (
     () =>
       !(textKey && url) || cachedFileTextPreview(textKey) !== undefined
         ? Effect.void
-        : Effect.tryPromise(() =>
-            requestFileTextPreview({
-              cacheKey: textKey,
-              fileUrl: url,
-              maxBytes: ARTICLE_MAX_BYTES,
-            })
-          ).pipe(
+        : requestFileTextPreview({
+            cacheKey: textKey,
+            fileUrl: url,
+            maxBytes: ARTICLE_MAX_BYTES,
+          }).pipe(
             Effect.orElseSucceed(() => null),
             Effect.flatMap((markdown) =>
               Effect.sync(() => setLoaded({ key: textKey, markdown }))

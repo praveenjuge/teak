@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { useGlobalFileDrop } from "@/components/providers/GlobalFileDropProvider";
 import { toast } from "@/components/ui/toast";
 import { MANUAL_CLOSE_TOAST_OPTIONS } from "@/constants/toast";
-import { useScoped } from "@/lib/scoped";
+import { fire, useScoped } from "@/lib/scoped";
 import { discardSharedFiles, takeSharedFiles } from "@/lib/share/sharedFiles";
 import { readNow, removeNow, storedKey, Text, writeNow } from "@/lib/storage";
 
@@ -35,7 +35,7 @@ const rememberPendingShare = (id: string | null) => {
 
 const settleShare = (storage: CacheStorage | undefined, id: string) => {
   rememberPendingShare(null);
-  discardSharedFiles(storage, id).catch(() => undefined);
+  fire(Effect.ignore(discardSharedFiles(storage, id)));
 };
 
 export function useSharedFiles(id: string | null) {
@@ -78,9 +78,7 @@ export function useSharedFiles(id: string | null) {
       });
     };
     // Taken once: the share is handled even if this screen moves on.
-    return Effect.tryPromise(() =>
-      takeSharedFiles(storage, shareId, { keep: ask })
-    ).pipe(
+    return takeSharedFiles(storage, shareId, { keep: ask }).pipe(
       Effect.orElseSucceed(() => null),
       Effect.flatMap((files) => Effect.sync(() => offer(files))),
       Effect.forkDetach

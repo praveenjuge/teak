@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { Effect } from "effect";
 import { SHARE_FILE_NAME_HEADER } from "../sharedContent";
 import { discardSharedFiles, takeSharedFiles } from "../sharedFiles";
 
@@ -35,7 +36,7 @@ describe("takeSharedFiles", () => {
     cache.put("/__share/1-a/0", kept("one", "a.png", "image/png"));
     cache.put("/__share/2-b/0", kept("other", "c.txt", "text/plain"));
 
-    const files = await takeSharedFiles(storage, "1-a");
+    const files = await Effect.runPromise(takeSharedFiles(storage, "1-a"));
 
     expect(files?.map((file) => [file.name, file.type])).toEqual([
       ["a.png", "image/png"],
@@ -50,20 +51,28 @@ describe("takeSharedFiles", () => {
     cache.put("/__share/1-a/0", kept("one", "a.png", "image/png"));
     cache.put("/__share/2-b/0", kept("other", "c.txt", "text/plain"));
 
-    const first = await takeSharedFiles(storage, "1-a", { keep: true });
-    const again = await takeSharedFiles(storage, "1-a", { keep: true });
+    const first = await Effect.runPromise(
+      takeSharedFiles(storage, "1-a", { keep: true })
+    );
+    const again = await Effect.runPromise(
+      takeSharedFiles(storage, "1-a", { keep: true })
+    );
     expect(first?.map((file) => file.name)).toEqual(["a.png"]);
     expect(again?.map((file) => file.name)).toEqual(["a.png"]);
 
-    await discardSharedFiles(storage, "1-a");
+    await Effect.runPromise(discardSharedFiles(storage, "1-a"));
     expect([...entries.keys()]).toEqual(["https://teak.test/__share/2-b/0"]);
-    expect(await takeSharedFiles(storage, "1-a")).toBeNull();
+    expect(await Effect.runPromise(takeSharedFiles(storage, "1-a"))).toBeNull();
   });
 
   test("is null when the files are gone or were never kept", async () => {
     const { storage } = fakeStorage();
-    expect(await takeSharedFiles(storage, "9-z")).toBeNull();
-    expect(await takeSharedFiles(storage, "missing")).toBeNull();
-    expect(await takeSharedFiles(undefined, "9-z")).toBeNull();
+    expect(await Effect.runPromise(takeSharedFiles(storage, "9-z"))).toBeNull();
+    expect(
+      await Effect.runPromise(takeSharedFiles(storage, "missing"))
+    ).toBeNull();
+    expect(
+      await Effect.runPromise(takeSharedFiles(undefined, "9-z"))
+    ).toBeNull();
   });
 });

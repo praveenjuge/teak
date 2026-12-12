@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { Suspense, useDeferredValue, useRef, useState } from "react";
 import { lazyWithPreload } from "../../lib/lazyWithPreload";
 import {
@@ -7,8 +8,11 @@ import {
 } from "./MarkdownStandIn";
 import type { MarkdownTextEditorProps } from "./types";
 
-const LoadedMarkdownTextEditor = lazyWithPreload(() =>
-  import("./LoadedMarkdownTextEditor").then((module) => module.default)
+const LoadedMarkdownTextEditor = lazyWithPreload(
+  Effect.map(
+    Effect.tryPromise(() => import("./LoadedMarkdownTextEditor")),
+    (module) => module.default
+  )
 );
 
 export const preloadMarkdownTextEditor = LoadedMarkdownTextEditor.preload;

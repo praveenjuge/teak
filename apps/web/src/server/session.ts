@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import { serializeCookie } from "@/lib/cookie";
 import { sessionHintCookie } from "@/lib/session-hint";
 import { configureWorkos } from "./workos";
@@ -38,12 +39,11 @@ export function signInGuard(request: Request): Response | null {
   const url = new URL(request.url);
   // AuthKit's middleware runs on every path and checks its settings until
   // they pass, so public paths configure it too; only the rest need it.
-  let origin: string;
-  try {
-    ({ origin } = configureWorkos());
-  } catch {
+  const config = Result.try(() => configureWorkos());
+  if (Result.isFailure(config)) {
     return PUBLIC_PATHS.has(url.pathname) ? null : signInUnavailable();
   }
+  const { origin } = config.success;
   if (PUBLIC_PATHS.has(url.pathname)) {
     return null;
   }

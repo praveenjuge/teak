@@ -129,12 +129,10 @@ const maskSearchParams = (value: unknown): unknown => {
   if (typeof value !== "string" || !value.includes("?")) {
     return value;
   }
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
+  if (!URL.canParse(value)) {
     return value;
   }
+  const url = new URL(value);
   const masked = MASKED_URL_PARAMS.filter((param) =>
     url.searchParams.has(param)
   );

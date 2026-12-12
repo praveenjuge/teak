@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { getAuth } from "@workos/authkit-tanstack-react-start";
+import { Effect } from "effect";
 import { setWorkerTransport } from "@/lib/appApi";
 
 /**
@@ -12,8 +13,11 @@ import { setWorkerTransport } from "@/lib/appApi";
 export const readV1ThroughCoreWorker = () =>
   setWorkerTransport({
     fetch: (request) => env.CORE_WORKER.fetch(request),
-    token: async () => {
-      const auth = await getAuth();
-      return auth.user ? auth.accessToken : null;
-    },
+    token: () =>
+      Effect.runPromise(
+        Effect.map(
+          Effect.promise(() => getAuth()),
+          (auth) => (auth.user ? auth.accessToken : null)
+        )
+      ),
   });
