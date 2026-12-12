@@ -15,6 +15,7 @@ import {
 } from "@teak/shared/import/validate";
 import { MAX_TAG_NAME_LENGTH } from "@teak/shared/tags";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
+import { Result } from "effect";
 import type { ParsedBookmarkItem } from "./bookmarks";
 
 export interface SourceLink {
@@ -158,12 +159,11 @@ export function importLinkProblem(
       ? unsafe
       : invalid;
   }
-  let parsed: URL;
-  try {
-    parsed = new URL(rawUrl);
-  } catch {
+  const parsedResult = Result.try(() => new URL(rawUrl));
+  if (Result.isFailure(parsedResult)) {
     return invalid;
   }
+  const parsed: URL = parsedResult.success;
   if (!sanitizeExternalUrl(rawUrl)) {
     return unsafe;
   }

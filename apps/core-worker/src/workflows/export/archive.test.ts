@@ -1,14 +1,18 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { FILES_EXPORT_MANIFEST_VERSION } from "@teak/shared/files/storage";
 import { unzipSync } from "fflate";
+import { runOpEffect } from "../../opFailure";
 import { readZipDirectory, readZipEntry } from "../../storage/zip";
 import { FakeBucket, makePng } from "../../test/testsupport";
 import {
-  buildExportIntoBucket,
+  buildExportIntoBucket as buildExport,
   ExportManifestInvalid,
   ExportTooLarge,
   parseExportManifest,
 } from "./archive";
+
+const buildExportIntoBucket = (...args: Parameters<typeof buildExport>) =>
+  runOpEffect(buildExport(...args));
 
 // The resume tests use small parts, so one part plus a short last part takes
 // kilobytes instead of the 33 MiB the 32 MiB production part size needs.

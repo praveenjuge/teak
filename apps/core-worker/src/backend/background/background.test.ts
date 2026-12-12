@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { WORKFLOW_INSTANCE_MISSING } from "@teak/shared/files/cardProcessing";
 import { Effect, Layer } from "effect";
 import { filesSuccessEnvelope } from "../../protocol";
+import { PendingCleanupFailed } from "../../queues/r2Events";
 import { GlobalDatabase, Queues } from "../../services";
 import type { QueuesEnv } from "../../services/queues";
 import type { Env } from "../env";
@@ -438,7 +439,7 @@ describe("sweeps", () => {
     const deps = {
       sweepStalePendingUploads: () => {
         swept.push(1);
-        return Promise.resolve({ complete: true, deleted: 0 });
+        return Effect.succeed({ complete: true, deleted: 0 });
       },
     };
     const ctx = { waitUntil: () => undefined };
@@ -472,7 +473,9 @@ describe("sweeps", () => {
     await Effect.runPromise(
       runCrons(env, monday01, ctx, {
         sweepStalePendingUploads: () =>
-          Promise.reject(new Error("list failed")),
+          Effect.fail(
+            new PendingCleanupFailed({ cause: new Error("list failed") })
+          ),
       }).pipe(Effect.provide(cronLayer(env)))
     );
     // A failed sweep doesn't stop the backend's jobs.

@@ -1,25 +1,21 @@
 import type { PublicApiOperationId } from "@teak/api/contract";
-import { Schema } from "effect";
+import { Effect, Exit, Schema } from "effect";
 import {
   type AccountWrites,
   accountWrite,
-  requireOwner,
+  owner,
 } from "../../../backend/account/context";
 import { serializeExport } from "../../../backend/account/v1Reads";
 import type { V1Write } from "../../../backend/cards/v1/writes";
 import {
   DOWNLOAD_URL_TTL_SECONDS,
-  exportDownloadUrl,
+  exportDownloadLink,
 } from "../../../backend/jobs/exports";
 import { DocumentId } from "../../../backend/reads/appApi";
 import { v1Json } from "../../../backend/reads/v1/envelope";
 import { type AppWrites, appWrite } from "../../../backend/writes/appWrite";
-import { runWrite } from "../../../backend/writes/run";
-import {
-  cancelExportJob,
-  type StartExportResult,
-  startExportJob,
-} from "./jobs";
+import { vaultWrite } from "../../../backend/writes/run";
+import { cancelExportJob, startExportJob } from "./jobs";
 
 // Starting, canceling and downloading an export as the apps do
 // (`dataExport:startExport|cancelExport|getExportDownloadUrl`) and as
@@ -40,25 +36,30 @@ export const EXPORT_ACCOUNT_WRITES: AccountWrites = {
   /** `readExportDownloadUrl`: a link for the advertised 15 minutes, or null. */
   "dataExport:getExportDownloadUrl": accountWrite(
     Schema.Struct({ jobId: DocumentId }),
-    async (ctx, { jobId }) => {
-      const { teakUserId } = requireOwner(ctx);
-      const url = await exportDownloadUrl({ ...ctx.read, teakUserId }, jobId);
-      return url ? { url, expiresInSeconds: DOWNLOAD_URL_TTL_SECONDS } : null;
-    }
+    (ctx, { jobId }) =>
+      Effect.gen(function* () {
+        const { teakUserId } = yield* owner(ctx);
+        const url = yield* exportDownloadLink(
+          { ...ctx.read, teakUserId },
+          jobId
+        );
+        return url ? { url, expiresInSeconds: DOWNLOAD_URL_TTL_SECONDS } : null;
+      })
   ),
 };
 
 /** POST /v1/exports (`handleStartExportRequest`). */
-const startExport: V1Write = async (call) => {
-  let result: StartExportResult;
-  try {
-    result = await runWrite(call.stores, call.prepare, startExportJob);
-  } catch {
+const startExport: V1Write = Effect.fn("v1.startExport")(function* (call) {
+  const started = yield* Effect.exit(
+    vaultWrite(call.stores, call.prepare, startExportJob)
+  );
+  if (Exit.isFailure(started)) {
     return v1Json(500, {
       code: "INTERNAL_ERROR",
       error: "Failed to start export",
     });
   }
+  const result = started.value;
   if (result.started) {
     return v1Json(202, { job: serializeExport(result.job, null) });
   }
@@ -81,7 +82,7 @@ const startExport: V1Write = async (call) => {
       "Retry-After": String(Math.max(1, Math.ceil(quotaResetMs / 1000))),
     },
   };
-};
+});
 
 export const EXPORT_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> =
   { startExport };

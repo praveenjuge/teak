@@ -1,5 +1,7 @@
+import { Data, Effect } from "effect";
+import { tryCall } from "./boundary/call";
 import { InvalidOpInput } from "./opFailure";
-import { withRetries } from "./retry";
+import { retrying } from "./retry";
 import { uuidUnsafe } from "./services/crypto";
 import { isMissingMultipartUpload } from "./storage/missingMultipartUpload";
 import { retryingReads } from "./storage/r2Retry";
@@ -181,23 +183,30 @@ interface GateState {
 type GateStorage = Pick<DurableObjectTransaction, "get">;
 type GateTransaction = Pick<DurableObjectTransaction, "delete" | "get" | "put">;
 
-const readGate = <K extends keyof GateState>(
-  storage: GateStorage,
-  key: K
-): Promise<GateState[K] | undefined> => storage.get<GateState[K]>(key);
+class GateFailure extends Data.TaggedError("GateFailure")<{ cause: unknown }> {}
+
+const binding = <A>(run: () => PromiseLike<A> | A) =>
+  tryCall({ try: run, catch: (cause) => new GateFailure({ cause }) });
+
+// Durable Object storage awaits a Promise for each transaction attempt.
+const runGate = <A>(effect: Effect.Effect<A, GateFailure>) =>
+  Effect.runPromise(effect.pipe(Effect.mapError((error) => error.cause)));
+
+const readGate = <K extends keyof GateState>(storage: GateStorage, key: K) =>
+  binding(() => storage.get<GateState[K]>(key));
 
 /** The put and part leases still in flight: a day-old one has settled. */
-const openLeases = async (
+const openLeases = Effect.fnUntraced(function* (
   txn: GateTransaction,
   now: number
-): Promise<boolean> => {
-  const failedSince = await readGate(txn, "failedSince");
+) {
+  const failedSince = yield* readGate(txn, "failedSince");
   const failedRecently =
     failedSince !== undefined && now - failedSince < WRITE_LEASE_MS;
   if (failedSince !== undefined && !failedRecently) {
-    await txn.delete("failedSince");
+    yield* binding(() => txn.delete("failedSince"));
   }
-  const leases = await readGate(txn, "leases");
+  const leases = yield* readGate(txn, "leases");
   if (!leases) {
     return failedRecently;
   }
@@ -205,14 +214,14 @@ const openLeases = async (
     ([, since]) => now - since < WRITE_LEASE_MS
   );
   if (open.length === 0) {
-    await txn.delete("leases");
+    yield* binding(() => txn.delete("leases"));
     return failedRecently;
   }
   if (open.length !== Object.keys(leases).length) {
-    await txn.put("leases", Object.fromEntries(open));
+    yield* binding(() => txn.put("leases", Object.fromEntries(open)));
   }
   return true;
-};
+});
 
 const isLeasedWrite = (op: GateWrite): op is "part" | "put" =>
   op === "part" || op === "put";
@@ -230,182 +239,220 @@ export class ObjectDeletionGate {
     this.state = state;
     this.env = env;
   }
-  private async abortUpload(key: string, uploadId: string): Promise<void> {
-    try {
-      await this.env.BUCKET.resumeMultipartUpload(key, uploadId).abort();
-    } catch (error) {
-      if (!isMissingMultipartUpload(error)) {
-        throw error;
-      }
-    }
+  private transaction<A>(
+    work: (txn: GateTransaction) => Effect.Effect<A, GateFailure>
+  ) {
+    return binding(() =>
+      this.state.storage.transaction((txn) => runGate(work(txn)))
+    );
   }
-  private async forgetUpload(uploadId: string): Promise<void> {
-    if ((await readGate(this.state.storage, "uploadId")) === uploadId) {
-      await this.state.storage.delete(["uploadId", "uploadKey"]);
-    }
+  private abortUpload(key: string, uploadId: string) {
+    return binding(() =>
+      this.env.BUCKET.resumeMultipartUpload(key, uploadId).abort()
+    ).pipe(
+      Effect.catchIf(
+        (error) => isMissingMultipartUpload(error.cause),
+        () => Effect.void
+      )
+    );
   }
-  private async freeze(): Promise<Response> {
-    const storage = this.state.storage;
-    const activeWrite = async (txn: GateTransaction): Promise<boolean> => {
-      if (!(await readGate(txn, "active"))) {
-        return false;
+  private forgetUpload(uploadId: string) {
+    const { storage } = this.state;
+    return Effect.gen(function* () {
+      if ((yield* readGate(storage, "uploadId")) === uploadId) {
+        yield* binding(() => storage.delete(["uploadId", "uploadKey"]));
       }
-      const since = await readGate(txn, "activeSince");
-      if (since === undefined) {
-        await txn.put("activeSince", Date.now());
-        return true;
-      }
-      if (Date.now() - since < WRITE_LEASE_MS) {
-        return true;
-      }
-      await txn.delete(["active", "activeSince"]);
-      return false;
-    };
-    const busy = await storage.transaction(async (txn) => {
-      await txn.put("frozen", true);
-      const writing = await activeWrite(txn);
-      const leased = await openLeases(txn, Date.now());
-      return writing || leased;
     });
-    if (!busy) {
-      const uploadId = await readGate(storage, "uploadId");
-      const uploadKey = await readGate(storage, "uploadKey");
-      if (uploadId && uploadKey) {
-        await this.abortUpload(uploadKey, uploadId);
-        await storage.delete(["uploadId", "uploadKey"]);
+  }
+  private freeze() {
+    return Effect.gen({ self: this }, function* () {
+      const storage = this.state.storage;
+      const activeWrite = Effect.fnUntraced(function* (txn: GateTransaction) {
+        if (!(yield* readGate(txn, "active"))) {
+          return false;
+        }
+        const since = yield* readGate(txn, "activeSince");
+        if (since === undefined) {
+          yield* binding(() => txn.put("activeSince", Date.now()));
+          return true;
+        }
+        if (Date.now() - since < WRITE_LEASE_MS) {
+          return true;
+        }
+        yield* binding(() => txn.delete(["active", "activeSince"]));
+        return false;
+      });
+      const busy = yield* this.transaction(
+        Effect.fnUntraced(function* (txn: GateTransaction) {
+          yield* binding(() => txn.put("frozen", true));
+          const writing = yield* activeWrite(txn);
+          const leased = yield* openLeases(txn, Date.now());
+          return writing || leased;
+        })
+      );
+      if (!busy) {
+        const uploadId = yield* readGate(storage, "uploadId");
+        const uploadKey = yield* readGate(storage, "uploadKey");
+        if (uploadId && uploadKey) {
+          yield* this.abortUpload(uploadKey, uploadId);
+          yield* binding(() => storage.delete(["uploadId", "uploadKey"]));
+        }
       }
-    }
-    return Response.json({ frozen: !busy });
+      return Response.json({ frozen: !busy });
+    });
   }
   private readonly writes: Record<
     GateWrite,
-    (key: string, request: Request) => Promise<Response>
+    (key: string, request: Request) => Effect.Effect<Response, GateFailure>
   > = {
-    put: async (key, request) => {
-      const options = deserialize<R2PutOptions>(
-        request.headers.get("x-options") ?? serialize({})
-      );
-      return objectResponse(
-        await this.env.BUCKET.put(key, request.body, options)
-      );
-    },
-    create: async (key, request) => {
-      const options = deserialize<R2MultipartOptions>(
-        request.headers.get("x-options") ?? serialize({})
-      );
-      const previous = await readGate(this.state.storage, "uploadId");
-      if (previous) {
-        return new Response(serialize({ uploadId: previous }));
-      }
-      const upload = await this.env.BUCKET.createMultipartUpload(key, options);
-      await this.state.storage.put({
-        uploadId: upload.uploadId,
-        uploadKey: key,
-      });
-      return new Response(serialize({ uploadId: upload.uploadId }));
-    },
-    part: async (key, request) => {
-      const part = await this.env.BUCKET.resumeMultipartUpload(
-        key,
-        request.headers.get("x-upload-id") ?? ""
-      ).uploadPart(
-        Number(request.headers.get("x-part")),
-        request.body ?? new Uint8Array()
-      );
-      return new Response(
-        serialize({ partNumber: part.partNumber, etag: part.etag })
-      );
-    },
-    complete: async (key, request) => {
-      const uploadId = request.headers.get("x-upload-id") ?? "";
-      const object = await this.env.BUCKET.resumeMultipartUpload(
-        key,
-        uploadId
-      ).complete((await request.json()) as R2UploadedPart[]);
-      await this.forgetUpload(uploadId);
-      return objectResponse(object);
-    },
-    abort: async (key, request) => {
-      const uploadId = request.headers.get("x-upload-id") ?? "";
-      await this.abortUpload(key, uploadId);
-      await this.forgetUpload(uploadId);
-      return new Response(serialize({ ok: true }));
-    },
-  };
-  async fetch(request: Request): Promise<Response> {
-    const op = new URL(request.url).pathname.slice(1);
-    if (op === "status") {
-      return Response.json({
-        frozen: (await readGate(this.state.storage, "frozen")) === true,
-      });
-    }
-    if (op === "freeze") {
-      return await this.freeze();
-    }
-    const key = request.headers.get("x-key");
-    if (!key) {
-      return new Response("missing_key", { status: 400 });
-    }
-    if (!isGateWrite(op)) {
-      await request.body?.cancel();
-      return new Response("invalid_gate_operation", { status: 400 });
-    }
-    const token = uuidUnsafe();
-    const admitted = await this.state.storage.transaction(async (txn) => {
-      if (
-        (op !== "abort" && (await readGate(txn, "frozen"))) ||
-        (await readGate(txn, "active"))
-      ) {
-        return false;
-      }
-      const now = Date.now();
-      if (isLeasedWrite(op)) {
-        const leases = (await readGate(txn, "leases")) ?? {};
-        await txn.put("leases", { ...leases, [token]: now });
-        return true;
-      }
-      await txn.put({ active: token, activeSince: now });
-      return true;
-    });
-    if (!admitted) {
-      await request.body?.cancel();
-      return new Response("object_write_fenced_or_busy", { status: 409 });
-    }
-    // A put or part that throws may still land in R2, so deletion waits a
-    // day from its start; that is kept as one `failedSince`, so retries that
-    // keep failing don't grow the lease map.
-    const settle = (failed: boolean) =>
-      this.state.storage.transaction(async (txn) => {
-        const { [token]: since, ...rest } =
-          (await readGate(txn, "leases")) ?? {};
-        await (Object.keys(rest).length > 0
-          ? txn.put("leases", rest)
-          : txn.delete("leases"));
-        if (failed && since !== undefined) {
-          const previous = (await readGate(txn, "failedSince")) ?? 0;
-          await txn.put("failedSince", Math.max(previous, since));
+    put: (key, request) =>
+      Effect.gen({ self: this }, function* () {
+        const options = deserialize<R2PutOptions>(
+          request.headers.get("x-options") ?? serialize({})
+        );
+        return objectResponse(
+          yield* binding(() => this.env.BUCKET.put(key, request.body, options))
+        );
+      }),
+    create: (key, request) =>
+      Effect.gen({ self: this }, function* () {
+        const options = deserialize<R2MultipartOptions>(
+          request.headers.get("x-options") ?? serialize({})
+        );
+        const previous = yield* readGate(this.state.storage, "uploadId");
+        if (previous) {
+          return new Response(serialize({ uploadId: previous }));
         }
-      });
-    let response: Response;
-    try {
-      response = await this.writes[op](key, request);
-    } catch (error) {
-      if (isLeasedWrite(op)) {
-        // Unrecorded, the lease itself stays and holds deletion off instead.
-        await settle(true).catch(() => undefined);
-      }
-      throw error;
-    }
-    if (isLeasedWrite(op)) {
-      await settle(false);
-      return response;
-    }
-    await this.state.storage.transaction(async (txn) => {
-      if ((await readGate(txn, "active")) === token) {
-        await txn.delete(["active", "activeSince"]);
-      }
-    });
-    return response;
+        const upload = yield* binding(() =>
+          this.env.BUCKET.createMultipartUpload(key, options)
+        );
+        yield* binding(() =>
+          this.state.storage.put({
+            uploadId: upload.uploadId,
+            uploadKey: key,
+          })
+        );
+        return new Response(serialize({ uploadId: upload.uploadId }));
+      }),
+    part: (key, request) =>
+      Effect.gen({ self: this }, function* () {
+        const part = yield* binding(() =>
+          this.env.BUCKET.resumeMultipartUpload(
+            key,
+            request.headers.get("x-upload-id") ?? ""
+          ).uploadPart(
+            Number(request.headers.get("x-part")),
+            request.body ?? new Uint8Array()
+          )
+        );
+        return new Response(
+          serialize({ partNumber: part.partNumber, etag: part.etag })
+        );
+      }),
+    complete: (key, request) =>
+      Effect.gen({ self: this }, function* () {
+        const uploadId = request.headers.get("x-upload-id") ?? "";
+        const parts = yield* binding(() => request.json<R2UploadedPart[]>());
+        const object = yield* binding(() =>
+          this.env.BUCKET.resumeMultipartUpload(key, uploadId).complete(parts)
+        );
+        yield* this.forgetUpload(uploadId);
+        return objectResponse(object);
+      }),
+    abort: (key, request) =>
+      Effect.gen({ self: this }, function* () {
+        const uploadId = request.headers.get("x-upload-id") ?? "";
+        yield* this.abortUpload(key, uploadId);
+        yield* this.forgetUpload(uploadId);
+        return new Response(serialize({ ok: true }));
+      }),
+  };
+  fetch(request: Request): Promise<Response> {
+    return runGate(
+      Effect.gen({ self: this }, function* () {
+        const op = new URL(request.url).pathname.slice(1);
+        if (op === "status") {
+          return Response.json({
+            frozen: (yield* readGate(this.state.storage, "frozen")) === true,
+          });
+        }
+        if (op === "freeze") {
+          return yield* this.freeze();
+        }
+        const key = request.headers.get("x-key");
+        if (!key) {
+          return new Response("missing_key", { status: 400 });
+        }
+        if (!isGateWrite(op)) {
+          yield* binding(() => request.body?.cancel());
+          return new Response("invalid_gate_operation", { status: 400 });
+        }
+        const token = uuidUnsafe();
+        const admitted = yield* this.transaction(
+          Effect.fnUntraced(function* (txn: GateTransaction) {
+            if (
+              (op !== "abort" && (yield* readGate(txn, "frozen"))) ||
+              (yield* readGate(txn, "active"))
+            ) {
+              return false;
+            }
+            const now = Date.now();
+            if (isLeasedWrite(op)) {
+              const leases = (yield* readGate(txn, "leases")) ?? {};
+              yield* binding(() =>
+                txn.put("leases", { ...leases, [token]: now })
+              );
+              return true;
+            }
+            yield* binding(() => txn.put({ active: token, activeSince: now }));
+            return true;
+          })
+        );
+        if (!admitted) {
+          yield* binding(() => request.body?.cancel());
+          return new Response("object_write_fenced_or_busy", { status: 409 });
+        }
+        // A put or part that throws may still land in R2, so deletion waits a
+        // day from its start; that is kept as one `failedSince`, so retries that
+        // keep failing don't grow the lease map.
+        const settle = (failed: boolean) =>
+          this.transaction(
+            Effect.fnUntraced(function* (txn: GateTransaction) {
+              const { [token]: since, ...rest } =
+                (yield* readGate(txn, "leases")) ?? {};
+              if (Object.keys(rest).length > 0) {
+                yield* binding(() => txn.put("leases", rest));
+              } else {
+                yield* binding(() => txn.delete("leases"));
+              }
+              if (failed && since !== undefined) {
+                const previous = (yield* readGate(txn, "failedSince")) ?? 0;
+                yield* binding(() =>
+                  txn.put("failedSince", Math.max(previous, since))
+                );
+              }
+            })
+          );
+        const response = yield* this.writes[op](key, request).pipe(
+          // If settlement fails, the original lease still fences deletion.
+          Effect.onError(() =>
+            isLeasedWrite(op) ? settle(true).pipe(Effect.ignore) : Effect.void
+          )
+        );
+        if (isLeasedWrite(op)) {
+          yield* settle(false);
+          return response;
+        }
+        yield* this.transaction(
+          Effect.fnUntraced(function* (txn: GateTransaction) {
+            if ((yield* readGate(txn, "active")) === token) {
+              yield* binding(() => txn.delete(["active", "activeSince"]));
+            }
+          })
+        );
+        return response;
+      })
+    );
   }
 }
 
@@ -427,40 +474,45 @@ const isRetryableGateError = (error: unknown): boolean => {
   );
 };
 
-async function idempotentGateFetch(
-  gates: DurableObjectNamespace,
-  key: string,
-  path: "freeze" | "status",
-  init?: RequestInit
-): Promise<Response> {
-  return await withRetries(
-    () =>
-      gates
-        .get(gates.idFromName(key))
-        .fetch(`https://object-gate/${path}`, init),
-    {
-      attempts: GATE_ATTEMPTS,
-      delayMs: (attempt) => GATE_RETRY_DELAY_MS * attempt,
-      isRetryable: isRetryableGateError,
-    }
-  );
-}
-
-export async function freezeObject(
+const gateStatus = (
   env: DeletionGateEnv,
-  key: string
-): Promise<boolean> {
-  if (!env.OBJECT_GATES) {
-    throw new Error("object_gate_not_configured");
-  }
-  const response = await idempotentGateFetch(env.OBJECT_GATES, key, "freeze", {
-    method: "POST",
-  });
-  if (!response.ok) {
-    throw new Error("object_gate_unavailable");
-  }
-  return ((await response.json()) as { frozen: boolean }).frozen === true;
-}
+  key: string,
+  path: "freeze" | "status"
+) =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const gates = env.OBJECT_GATES;
+      if (!gates) {
+        throw new Error("object_gate_not_configured");
+      }
+      const response = yield* retrying(
+        () =>
+          gates
+            .get(gates.idFromName(key))
+            .fetch(
+              `https://object-gate/${path}`,
+              path === "freeze" ? { method: "POST" } : undefined
+            ),
+        {
+          attempts: GATE_ATTEMPTS,
+          delayMs: (attempt) => GATE_RETRY_DELAY_MS * attempt,
+          isRetryable: isRetryableGateError,
+        }
+      );
+      if (!response.ok) {
+        throw new Error("object_gate_unavailable");
+      }
+      const status = yield* Effect.promise(() =>
+        response.json<{ frozen: boolean }>()
+      );
+      return status.frozen === true;
+    })
+  );
+
+export const freezeObject = (env: DeletionGateEnv, key: string) =>
+  gateStatus(env, key, "freeze");
+export const objectIsFrozen = (env: DeletionGateEnv, key: string) =>
+  gateStatus(env, key, "status");
 
 const gatedBuckets = new WeakSet<R2Bucket>();
 
@@ -492,70 +544,85 @@ export function gatedBucket(env: DeletionGateEnv): R2Bucket {
   }
   const raw = env.BUCKET;
   const gates = env.OBJECT_GATES;
-  async function write(
+  const write = Effect.fnUntraced(function* (
     key: string,
     op: GateWrite,
     body?: BodyInit | null,
     headers: Record<string, string> = {}
   ) {
-    const response = await gates
-      .get(gates.idFromName(key))
-      .fetch(`https://object-gate/${op}`, {
+    const response = yield* binding(() =>
+      gates.get(gates.idFromName(key)).fetch(`https://object-gate/${op}`, {
         method: "POST",
         body,
         headers: { "x-key": key, ...headers },
-      });
+      })
+    );
     if (response.status === 409) {
-      await response.body?.cancel();
-      throw new ObjectWriteBlockedError();
+      yield* binding(() => response.body?.cancel());
+      return yield* new GateFailure({ cause: new ObjectWriteBlockedError() });
     }
     if (!response.ok) {
       throw new Error(`object_gate_write_${response.status}`);
     }
-    return deserialize<unknown>(await response.text());
-  }
+    return deserialize<unknown>(yield* binding(() => response.text()));
+  });
   const multipart = (key: string, uploadId: string): R2MultipartUpload => ({
     key,
     uploadId,
-    uploadPart: async (number, body) =>
-      (await write(key, "part", body as BodyInit, {
-        "x-upload-id": uploadId,
-        "x-part": String(number),
-      })) as R2UploadedPart,
-    complete: async (parts) => {
-      const object = restoreObject(
-        await write(key, "complete", JSON.stringify(parts), {
-          "x-upload-id": uploadId,
+    uploadPart: (number, body) =>
+      runGate(
+        Effect.gen(function* () {
+          return (yield* write(key, "part", body as BodyInit, {
+            "x-upload-id": uploadId,
+            "x-part": String(number),
+          })) as R2UploadedPart;
         })
-      );
-      if (!object) {
-        throw new Error("completed_object_missing");
-      }
-      return object;
-    },
-    abort: async () => {
-      await write(key, "abort", null, { "x-upload-id": uploadId });
-    },
+      ),
+    complete: (parts) =>
+      runGate(
+        Effect.gen(function* () {
+          const object = restoreObject(
+            yield* write(key, "complete", JSON.stringify(parts), {
+              "x-upload-id": uploadId,
+            })
+          );
+          if (!object) {
+            throw new Error("completed_object_missing");
+          }
+          return object;
+        })
+      ),
+    abort: () =>
+      runGate(
+        write(key, "abort", null, { "x-upload-id": uploadId }).pipe(
+          Effect.asVoid
+        )
+      ),
   });
   return new Proxy(raw, {
     get(target, property) {
       if (property === "put") {
-        return async (
+        return (
           key: string,
           body: BodyInit | null,
           options: R2PutOptions = {}
         ) =>
-          restoreObject(
-            await write(key, "put", body, { "x-options": serialize(options) })
+          runGate(
+            Effect.suspend(() =>
+              write(key, "put", body, { "x-options": serialize(options) })
+            ).pipe(Effect.map(restoreObject))
           );
       }
       if (property === "createMultipartUpload") {
-        return async (key: string, options: R2MultipartOptions = {}) => {
-          const result = (await write(key, "create", null, {
-            "x-options": serialize(options),
-          })) as { uploadId: string };
-          return multipart(key, result.uploadId);
-        };
+        return (key: string, options: R2MultipartOptions = {}) =>
+          runGate(
+            Effect.gen(function* () {
+              const result = (yield* write(key, "create", null, {
+                "x-options": serialize(options),
+              })) as { uploadId: string };
+              return multipart(key, result.uploadId);
+            })
+          );
       }
       if (property === "resumeMultipartUpload") {
         return multipart;
@@ -564,18 +631,4 @@ export function gatedBucket(env: DeletionGateEnv): R2Bucket {
       return typeof value === "function" ? value.bind(target) : value;
     },
   });
-}
-
-export async function objectIsFrozen(
-  env: DeletionGateEnv,
-  key: string
-): Promise<boolean> {
-  if (!env.OBJECT_GATES) {
-    throw new Error("object_gate_not_configured");
-  }
-  const response = await idempotentGateFetch(env.OBJECT_GATES, key, "status");
-  if (!response.ok) {
-    throw new Error("object_gate_unavailable");
-  }
-  return ((await response.json()) as { frozen: boolean }).frozen === true;
 }

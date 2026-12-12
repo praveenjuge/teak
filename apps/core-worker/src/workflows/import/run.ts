@@ -6,13 +6,11 @@ import {
   type ImportMode,
 } from "@teak/shared/import/constants";
 import {
-  type ImportIndexItem,
   importFileKey,
   importReportKey,
   importStagedPartKey,
   importStagedPartKeys,
   importStoredContentType,
-  normalizeIndexItem,
 } from "@teak/shared/import/indexItems";
 import { assertImportCardCount } from "@teak/shared/import/validate";
 import { isMarkdownFileName } from "@teak/shared/markdown";
@@ -24,7 +22,7 @@ import { InvalidOpInput } from "../../opFailure";
 import type { FilesOp } from "../../ops";
 import type { ImportParams } from "../../protocol";
 import { queueObjectDeletions } from "../../queues/objectDeletions";
-import { runCrypto, sha256Hex } from "../../services/crypto";
+import { sha256Hex } from "../../services/crypto";
 import { reportBackgroundError } from "../../telemetry";
 import { isBackendUnavailable } from "../backend";
 import { backendCall, type OpDeps, resolveOpDeps, withinBudget } from "../deps";
@@ -47,6 +45,7 @@ import {
   StepNonRetryable,
   type WorkflowServices,
 } from "../step";
+import { type ImportIndexItem, normalizeIndexItem } from "./indexItems";
 import { importIndexFailureClass } from "./source";
 import type { getWorkflowJob } from "./vault/jobs";
 
@@ -125,8 +124,8 @@ const chunkByBytes = <T>(
   return chunks;
 };
 
-const seenHash = async (key: string) =>
-  (await runCrypto(sha256Hex(key))).slice(0, 32);
+const seenHash = (key: string) =>
+  sha256Hex(key).pipe(Effect.map((hash) => hash.slice(0, 32)));
 const linkSeenHash = (url: string) => seenHash(urlKey(url) ?? url);
 
 const withoutStatus = <T extends { status: string }>({
@@ -310,7 +309,7 @@ export const runImport = (
   });
 
   const seenHashes = (urls: Iterable<string>) =>
-    call(() => Promise.all([...urls].map(seenHash)));
+    Effect.forEach(urls, seenHash, { concurrency: 12 });
 
   const indexing = <T, E>(
     read: Effect.Effect<Outcome<T>, E, WorkflowServices>
@@ -372,7 +371,7 @@ export const runImport = (
           if (
             item.status === "pending" &&
             item.url &&
-            seenBefore.has(yield* call(() => linkSeenHash(item.url as string)))
+            seenBefore.has(yield* linkSeenHash(item.url))
           ) {
             Object.assign(item, {
               failureCode: "SOURCE_DUPLICATE",
@@ -718,7 +717,7 @@ export const runImport = (
         ? importStagedPartKeys(job.userKeyPrefix, jobId, job.stagedItems)
         : []),
     ];
-    yield* call(() => queueObjectDeletions(env, keys, ops));
+    yield* queueObjectDeletions(env, keys, ops);
     if (job.failedCount === 0) {
       return {} as { reportKey?: string };
     }
@@ -787,15 +786,14 @@ export const runImport = (
       ? (failureClass ?? "import_finalization_failed")
       : failureClass;
     yield* steps.run("finish job", BACKEND_STEP, () =>
-      backendCall(async () => {
-        await backend.imports().finishImportJob({
+      backendCall(() =>
+        backend.imports().finishImportJob({
           jobId,
           status,
           ...(reportKey ? { reportKey } : {}),
           ...(finalFailureClass ? { failureClass: finalFailureClass } : {}),
-        });
-        return null;
-      })
+        })
+      ).pipe(Effect.as(null))
     );
     settled = true;
     return { status };

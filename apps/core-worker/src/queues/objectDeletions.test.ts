@@ -104,9 +104,11 @@ describe("queueObjectDeletions", () => {
     const keys = Array.from({ length: 250 }, (_, index) => key(index));
 
     expect(
-      await queueObjectDeletions(
-        { ...env, OBJECT_DELETIONS: queue.queue as never },
-        [...keys, key(0), undefined, "elsewhere/x"]
+      await Effect.runPromise(
+        queueObjectDeletions(
+          { ...env, OBJECT_DELETIONS: queue.queue as never },
+          [...keys, key(0), undefined, "elsewhere/x"]
+        )
       )
     ).toBe(250);
 
@@ -118,7 +120,7 @@ describe("queueObjectDeletions", () => {
   test("without the queue, deletes at once", async () => {
     const { bucket, env } = setup();
 
-    await queueObjectDeletions(env, [key(5)]);
+    await Effect.runPromise(queueObjectDeletions(env, [key(5)]));
 
     expect(bucket.objects.has(key(5))).toBe(false);
   });

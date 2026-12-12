@@ -1,5 +1,6 @@
 import { buildFileSigningPayload } from "@teak/shared/files/storage";
-import { nowInSeconds, type SignatureCheck, verifySignature } from "./protocol";
+import { Effect } from "effect";
+import { nowInSeconds, type SignatureCheck, signatureCheck } from "./protocol";
 
 export interface SignedFileRequestParams {
   cd?: string | null | undefined;
@@ -10,12 +11,12 @@ export interface SignedFileRequestParams {
 }
 
 /** A signed file link: no upper bound on its expiry, unlike requests. */
-export const verifySignedFileRequest = (
+export const signedFileCheck = (
   secret: string,
   { key, exp, sig, ct, cd }: SignedFileRequestParams,
   nowSeconds = nowInSeconds()
-): Promise<SignatureCheck> =>
-  verifySignature(
+): Effect.Effect<SignatureCheck> =>
+  signatureCheck(
     secret,
     {
       expiresAt: key ? exp : null,
@@ -31,3 +32,7 @@ export const verifySignedFileRequest = (
     },
     nowSeconds
   );
+
+export const verifySignedFileRequest = (
+  ...args: Parameters<typeof signedFileCheck>
+) => Effect.runPromise(signedFileCheck(...args));

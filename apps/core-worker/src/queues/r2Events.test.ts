@@ -153,7 +153,9 @@ describe("weekly pending upload sweep", () => {
       uploadedAt: Date.now(),
     });
 
-    expect(await sweepStalePendingUploads(sweepEnv(bucket))).toEqual({
+    expect(
+      await Effect.runPromise(sweepStalePendingUploads(sweepEnv(bucket)))
+    ).toEqual({
       complete: true,
       deleted: 10_051,
     });
@@ -164,13 +166,15 @@ describe("weekly pending upload sweep", () => {
     const bucket = new FakeBucket();
     bucket.objects.set(PENDING, { bytes: new Uint8Array([1]) });
     let time = 0;
-    const summary = await sweepStalePendingUploads(sweepEnv(bucket), {
-      budgetMs: 10,
-      clock: () => {
-        time += 10;
-        return time;
-      },
-    });
+    const summary = await Effect.runPromise(
+      sweepStalePendingUploads(sweepEnv(bucket), {
+        budgetMs: 10,
+        clock: () => {
+          time += 10;
+          return time;
+        },
+      })
+    );
     expect(summary).toEqual({ complete: false, deleted: 0 });
     expect(bucket.objects.has(PENDING)).toBe(true);
   });

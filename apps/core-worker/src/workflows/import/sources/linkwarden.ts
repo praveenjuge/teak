@@ -1,4 +1,5 @@
 import { MAX_IMPORT_CARDS } from "@teak/shared/files/limits";
+import { Result } from "effect";
 import type { ParsedBookmarkItem } from "./bookmarks";
 import {
   folderPath,
@@ -47,10 +48,11 @@ const ids = (value: unknown): Set<unknown> =>
  */
 export function parseLinkwardenJson(json: string): ParsedBookmarkItem[] {
   let parsed: unknown;
-  try {
-    parsed = JSON.parse(json);
-  } catch {
+  const parsedResult = Result.try(() => JSON.parse(json));
+  if (Result.isFailure(parsedResult)) {
     notAnExport(SOURCE);
+  } else {
+    parsed = parsedResult.success;
   }
   const collections = (parsed as { collections?: unknown } | null)?.collections;
   if (!Array.isArray(collections)) {

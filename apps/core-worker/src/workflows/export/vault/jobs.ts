@@ -3,8 +3,10 @@ import {
   filesExportKeyRoot,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
+import { Effect } from "effect";
+import { runRejectingAsThrown } from "../../../backend/background/causeMessage";
 import type { BackgroundContext } from "../../../backend/background/context";
-import { callCoreOp } from "../../../backend/background/core";
+import { coreOp } from "../../../backend/background/core";
 import { registerDispatchKind } from "../../../backend/background/dispatch";
 import {
   ACTIVE_EXPORT_STATUSES,
@@ -22,7 +24,7 @@ import {
   queueObjectDeletion,
 } from "../../../backend/writes/outbox";
 import { exportInstanceId } from "../../../protocol";
-import { runCrypto, sha256Hex } from "../../../services/crypto";
+import { sha256Hex } from "../../../services/crypto";
 
 // A data export's job, from start to expiry (`dataExport.ts`,
 // `export/workflowRun.ts`, `export/artifactKey.ts`): starting one within
@@ -68,17 +70,20 @@ export const readExportJob = (
 ): ExportJobDoc | null => ctx.docs.get<ExportJobDoc>(exportJobs, jobId);
 
 /** `buildArtifactKey`: where the job's ZIP goes. */
-export const buildArtifactKey = async (
+export const buildArtifactKey = (
   env: Pick<ReadEnv, "R2_KEY_PREFIX">,
   userId: string,
   jobId: string,
   nowMs: number
-): Promise<string> => {
-  const hashUserId = (await runCrypto(sha256Hex(userId))).slice(0, 16);
-  const stamp = new Date(nowMs).toISOString().slice(0, 10);
-  const root = filesExportKeyRoot(parseFilesKeyPrefix(env.R2_KEY_PREFIX));
-  return `${root}${hashUserId}/${jobId}-${stamp}.zip`;
-};
+): Promise<string> =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const hashUserId = (yield* sha256Hex(userId)).slice(0, 16);
+      const stamp = new Date(nowMs).toISOString().slice(0, 10);
+      const root = filesExportKeyRoot(parseFilesKeyPrefix(env.R2_KEY_PREFIX));
+      return `${root}${hashUserId}/${jobId}-${stamp}.zip`;
+    })
+  );
 
 /** `exportArtifactObjectKeys`: the ZIP and the sidecars a run writes. */
 export const exportArtifactObjectKeys = (artifactKey: string): string[] => [
@@ -256,42 +261,52 @@ const expireJob = (ctx: WriteContext, jobId: string) => {
  * couldn't be deleted is kept for the next sweep, and the sweep throws so
  * it is counted as failed. Answers how many expired.
  */
-export const cleanupExpiredExports = async (
-  bg: BackgroundContext
-): Promise<number> => {
-  const skipped = new Set<string>();
-  let expired = 0;
-  for (let page = 0; page < EXPORT_CLEANUP_PAGES; page += 1) {
-    const limit = EXPORT_CLEANUP_BATCH + skipped.size;
-    const jobs = await bg.write((ctx) => findExpiredReadyJobs(ctx, limit));
-    for (const job of jobs.filter((row) => !skipped.has(row._id))) {
-      if (job.artifactKey) {
-        const keys = exportArtifactObjectKeys(job.artifactKey);
-        const deleted = await callCoreOp(bg.env, (core) =>
-          core.deleteObjects({ keys })
-        ).catch((error: unknown) => {
-          console.error("[exports] artifact delete failed", {
-            error: error instanceof Error ? error.message : String(error),
-            jobId: job._id,
+export const cleanupExpiredExports = (bg: BackgroundContext): Promise<number> =>
+  runRejectingAsThrown(
+    Effect.gen(function* () {
+      const skipped = new Set<string>();
+      let expired = 0;
+      for (let page = 0; page < EXPORT_CLEANUP_PAGES; page += 1) {
+        const limit = EXPORT_CLEANUP_BATCH + skipped.size;
+        const jobs = yield* bg.writing((ctx) =>
+          findExpiredReadyJobs(ctx, limit)
+        );
+        for (const job of jobs.filter((row) => !skipped.has(row._id))) {
+          if (job.artifactKey) {
+            const keys = exportArtifactObjectKeys(job.artifactKey);
+            const deleted = yield* coreOp(bg.env, (core) =>
+              core.deleteObjects({ keys })
+            ).pipe(
+              Effect.catch(({ cause: error }) =>
+                Effect.sync(() => {
+                  console.error("[exports] artifact delete failed", {
+                    error:
+                      error instanceof Error ? error.message : String(error),
+                    jobId: job._id,
+                  });
+                  return null;
+                })
+              )
+            );
+            if (deleted?.kind !== "ok") {
+              skipped.add(job._id);
+              continue;
+            }
+          }
+          yield* bg.writing((ctx) => {
+            expireJob(ctx, job._id);
           });
-          return null;
-        });
-        if (deleted?.kind !== "ok") {
-          skipped.add(job._id);
-          continue;
+          expired += 1;
+        }
+        if (jobs.length < limit) {
+          break;
         }
       }
-      await bg.write((ctx) => {
-        expireJob(ctx, job._id);
-      });
-      expired += 1;
-    }
-    if (jobs.length < limit) {
-      break;
-    }
-  }
-  if (skipped.size > 0) {
-    throw new Error(`export_artifact_delete_failed:${String(skipped.size)}`);
-  }
-  return expired;
-};
+      if (skipped.size > 0) {
+        throw new Error(
+          `export_artifact_delete_failed:${String(skipped.size)}`
+        );
+      }
+      return expired;
+    })
+  );

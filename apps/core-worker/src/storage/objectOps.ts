@@ -6,6 +6,7 @@ import {
   isValidObjectKey,
 } from "@teak/shared/files/storage";
 import { Data, Effect } from "effect";
+import { tryCall } from "../boundary/call";
 import { freezeObject } from "../deletionGate";
 import { InvalidOpInput, OpFailure, runOpEffect } from "../opFailure";
 import {
@@ -20,8 +21,6 @@ import {
   FILES_PROCESSOR_VERSION,
   type FilesCleanupPendingUploadsResult,
   type FilesFinalizeUploadResult,
-  type FilesHeadObjectResult,
-  type FilesListObjectsResult,
   type FilesStoredObject,
   MAX_DISPATCH_DELETE_KEYS,
 } from "../protocol";
@@ -64,9 +63,8 @@ const r2 = <A>(
   key: string,
   run: () => Promise<A>
 ): Effect.Effect<A, R2WriteFailed> =>
-  Effect.tryPromise({
-    // A test binding can answer synchronously, so always go through a Promise.
-    try: () => Promise.resolve().then(run),
+  tryCall({
+    try: run,
     catch: (cause) => new R2WriteFailed({ cause, key }),
   });
 
@@ -83,16 +81,11 @@ export const multipartCreated = (
     Effect.map((upload) => ({ key: upload.key, uploadId: upload.uploadId }))
   );
 
-export const createMultipart = (
-  env: FilesOpsEnv,
-  params: RawOpParams
-): Promise<{ key: string; uploadId: string }> =>
-  runOpEffect(
-    multipartCreated(
-      env,
-      objectKeyParam(params),
-      optionalString(params, "contentType") ?? "application/octet-stream"
-    )
+export const createMultipart = (env: FilesOpsEnv, params: RawOpParams) =>
+  multipartCreated(
+    env,
+    objectKeyParam(params),
+    optionalString(params, "contentType") ?? "application/octet-stream"
   );
 
 interface CompleteMultipartRequest {
@@ -163,11 +156,8 @@ export const multipartCompleted = (
     return { etag: object.httpEtag, key: object.key, size: object.size };
   });
 
-export const completeMultipart = async (
-  env: FilesOpsEnv,
-  params: RawOpParams
-): Promise<FilesStoredObject> =>
-  await runOpEffect(multipartCompleted(env, completeMultipartRequest(params)));
+export const completeMultipart = (env: FilesOpsEnv, params: RawOpParams) =>
+  multipartCompleted(env, completeMultipartRequest(params));
 
 /** Aborts an upload; one R2 no longer knows counts as aborted. */
 export const multipartAborted = (
@@ -183,24 +173,25 @@ export const multipartAborted = (
     Effect.as({ aborted: true as const })
   );
 
-export const abortMultipart = async (
+export const abortMultipartOp = (env: FilesOpsEnv, params: RawOpParams) =>
+  multipartAborted(
+    env,
+    objectKeyParam(params),
+    requiredString(params, "uploadId")
+  );
+
+export const abortMultipart = (
   env: FilesOpsEnv,
   params: RawOpParams
 ): Promise<{ aborted: true }> =>
-  await runOpEffect(
-    multipartAborted(
-      env,
-      objectKeyParam(params),
-      requiredString(params, "uploadId")
-    )
-  );
+  runOpEffect(Effect.suspend(() => abortMultipartOp(env, params)));
 
-export const freezeObjectOp = async (
-  env: FilesOpsEnv,
-  params: RawOpParams
-): Promise<{ frozen: boolean }> => ({
-  frozen: await freezeObject(env, objectKeyParam(params)),
-});
+export const freezeObjectOp = (env: FilesOpsEnv, params: RawOpParams) => {
+  const key = objectKeyParam(params);
+  return r2(key, () => freezeObject(env, key)).pipe(
+    Effect.map((frozen) => ({ frozen }))
+  );
+};
 
 interface FinalizeUploadRequest {
   destinationKey: string;
@@ -272,18 +263,19 @@ export const uploadFinalized = (
     };
   });
 
-export const finalizeUpload = async (
+export const finalizeUploadOp = (env: FilesOpsEnv, params: RawOpParams) =>
+  uploadFinalized(env, {
+    ...sameUserKeys(params),
+    expectedEtag: optionalString(params, "expectedEtag"),
+    expectedSize: params.expectedSize,
+    readText: params.readText === true,
+  });
+
+export const finalizeUpload = (
   env: FilesOpsEnv,
   params: RawOpParams
 ): Promise<FilesFinalizeUploadResult> =>
-  await runOpEffect(
-    uploadFinalized(env, {
-      ...sameUserKeys(params),
-      expectedEtag: optionalString(params, "expectedEtag"),
-      expectedSize: params.expectedSize,
-      readText: params.readText === true,
-    })
-  );
+  runOpEffect(Effect.suspend(() => finalizeUploadOp(env, params)));
 
 export const finalizeImageKeys = sameUserKeys;
 
@@ -328,106 +320,91 @@ export const stalePendingUploadsCleaned = (
     return { cursor, deleted, pages };
   });
 
-export const cleanupStalePendingUploads = async (
+export const cleanupStalePendingUploads = (
   env: FilesOpsEnv,
   params: RawOpParams
-): Promise<FilesCleanupPendingUploadsResult> => {
-  const prefix = requiredString(params, "prefix");
-  if (!(FILES_USER_KEY_ROOTS as readonly string[]).includes(prefix)) {
-    throw new InvalidOpInput("invalid_cleanup_params");
-  }
-  return await runOpEffect(
-    stalePendingUploadsCleaned(
+) =>
+  Effect.gen(function* () {
+    const prefix = requiredString(params, "prefix");
+    if (!(FILES_USER_KEY_ROOTS as readonly string[]).includes(prefix)) {
+      return yield* new InvalidOpInput("invalid_cleanup_params");
+    }
+    return yield* stalePendingUploadsCleaned(
       env,
       prefix,
       optionalString(params, "cursor"),
       Date.now()
-    )
-  );
-};
+    );
+  });
 
-export const deleteObject = async (
-  env: FilesOpsEnv,
-  params: RawOpParams
-): Promise<{ deleted: true }> => {
-  const key = objectKeyParam(params);
-  return await runOpEffect(
-    r2(key, () => env.BUCKET.delete(key)).pipe(
+export const deleteObject = (env: FilesOpsEnv, params: RawOpParams) =>
+  Effect.gen(function* () {
+    const key = objectKeyParam(params);
+    return yield* r2(key, () => env.BUCKET.delete(key)).pipe(
       Effect.as({ deleted: true as const })
-    )
-  );
-};
+    );
+  });
 
-export const deleteObjects = async (
-  env: FilesOpsEnv,
-  params: RawOpParams
-): Promise<{ deleted: number }> => {
-  const keys = keyList(params.keys);
-  // R2 treats missing objects as success for batch deletes.
-  return await runOpEffect(
-    r2(keys[0] ?? "", () => env.BUCKET.delete(keys)).pipe(
+export const deleteObjects = (env: FilesOpsEnv, params: RawOpParams) =>
+  Effect.gen(function* () {
+    const keys = keyList(params.keys);
+    // R2 treats missing objects as success for batch deletes.
+    return yield* r2(keys[0] ?? "", () => env.BUCKET.delete(keys)).pipe(
       Effect.as({ deleted: keys.length })
-    )
-  );
-};
+    );
+  });
 
-export const headObject = async (
-  env: FilesOpsEnv,
-  params: RawOpParams
-): Promise<FilesHeadObjectResult> => {
-  const key = objectKeyParam(params);
-  const object = await runOpEffect(
-    FilesBucket.use((files) => files.head(key)).pipe(Effect.provide(reads(env)))
-  );
-  if (!object) {
-    return { exists: false };
-  }
-  return {
-    contentType: object.httpMetadata?.contentType,
-    etag: object.httpEtag,
-    exists: true,
-    size: object.size,
-  };
-};
+export const headObject = (env: FilesOpsEnv, params: RawOpParams) =>
+  Effect.gen(function* () {
+    const key = objectKeyParam(params);
+    const object = yield* FilesBucket.use((files) => files.head(key)).pipe(
+      Effect.provide(reads(env))
+    );
+    if (!object) {
+      return { exists: false as const };
+    }
+    return {
+      contentType: object.httpMetadata?.contentType,
+      etag: object.httpEtag,
+      exists: true as const,
+      size: object.size,
+    };
+  });
 
-export const listObjects = async (
-  env: FilesOpsEnv,
-  params: RawOpParams
-): Promise<FilesListObjectsResult> => {
-  const prefix = requiredString(params, "prefix");
-  if (
-    !FILES_USER_KEY_ROOTS.some((root) => prefix.startsWith(root)) ||
-    prefix.includes("\0")
-  ) {
-    throw new InvalidOpInput("invalid_prefix");
-  }
-  const limit = params.limit;
-  if (
-    limit !== undefined &&
-    (typeof limit !== "number" ||
-      !Number.isSafeInteger(limit) ||
-      limit <= 0 ||
-      limit > 1000)
-  ) {
-    throw new InvalidOpInput("invalid_limit");
-  }
-  const cursor = optionalString(params, "cursor");
-  const listed = await runOpEffect(
-    r2(prefix, () =>
+export const listObjects = (env: FilesOpsEnv, params: RawOpParams) =>
+  Effect.gen(function* () {
+    const prefix = requiredString(params, "prefix");
+    if (
+      !FILES_USER_KEY_ROOTS.some((root) => prefix.startsWith(root)) ||
+      prefix.includes("\0")
+    ) {
+      return yield* new InvalidOpInput("invalid_prefix");
+    }
+    const limit = params.limit;
+    if (
+      limit !== undefined &&
+      (typeof limit !== "number" ||
+        !Number.isSafeInteger(limit) ||
+        limit <= 0 ||
+        limit > 1000)
+    ) {
+      return yield* new InvalidOpInput("invalid_limit");
+    }
+    const cursor = optionalString(params, "cursor");
+    const listed = yield* r2(prefix, () =>
       env.BUCKET.list({
         prefix,
         ...(cursor ? { cursor } : {}),
         ...(limit ? { limit } : {}),
       })
-    )
-  );
-  return {
-    cursor: listed.truncated ? (listed.cursor ?? null) : null,
-    objects: listed.objects.map((object) => ({
-      key: object.key,
-      lastModified: object.uploaded.getTime(),
-      size: object.size,
-    })),
-    truncated: listed.truncated,
-  };
-};
+    );
+    return {
+      cursor: listed.truncated ? (listed.cursor ?? null) : null,
+      objects: listed.objects.map((object) => ({
+        key: object.key,
+        lastModified: object.uploaded.getTime(),
+        size: object.size,
+      })),
+      truncated: listed.truncated,
+    };
+  });

@@ -6,6 +6,7 @@ import { isValidObjectKey } from "@teak/shared/files/storage";
 import { isSafeArchivePath } from "@teak/shared/import/validate";
 import { Effect, Stream } from "effect";
 import { Inflate } from "fflate";
+import { tryCall } from "../boundary/call";
 import { InvalidOpInput, OpFailure } from "../opFailure";
 import { R2ReadFailed } from "../services/filesBucket";
 import { R2WriteFailed } from "./objectOps";
@@ -80,9 +81,9 @@ const u64 = (b: Uint8Array, i: number): Effect.Effect<number, OpFailure> => {
 };
 
 const r2Read = <A>(key: string, run: () => A | PromiseLike<A>) =>
-  Effect.tryPromise({
+  tryCall({
     // A test bucket can answer synchronously.
-    try: () => Promise.resolve().then(run),
+    try: run,
     catch: (cause) => new R2ReadFailed({ cause, key }),
   });
 
@@ -429,16 +430,16 @@ export const zipEntryStream = (
       // Feeds one chunk on and answers what it expanded to: a size failure
       // or malformed DEFLATE input fails the read.
       const feed = (chunk: Uint8Array, final: boolean) =>
-        Effect.suspend(() => {
+        Effect.try(() => {
           expanded = [];
-          try {
-            if (inflater) {
-              inflater.push(chunk, final);
-            } else {
-              accept(chunk);
-            }
-            return Effect.succeed(expanded);
-          } catch (error) {
+          if (inflater) {
+            inflater.push(chunk, final);
+          } else {
+            accept(chunk);
+          }
+          return expanded;
+        }).pipe(
+          Effect.catch(({ cause: error }) => {
             if (error instanceof OpFailure) {
               return Effect.fail(error);
             }
@@ -447,8 +448,8 @@ export const zipEntryStream = (
                   new OpFailure("archive_parse_failed", { cause: error })
                 )
               : Effect.die(error);
-          }
-        });
+          })
+        );
       // Small compressed chunks bound even a malicious DEFLATE expansion
       // before the size check runs. Never trust the central directory's
       // declared size.
@@ -624,16 +625,14 @@ export const extractZipEntriesEffect = Effect.fn("extractZipEntries")(
         entry,
         MAX_IMPORT_FILE_BYTES
       );
-      yield* Effect.tryPromise({
+      yield* tryCall({
         try: () =>
-          Promise.resolve().then(() =>
-            bucket.put(item.destinationKey, bytes, {
-              httpMetadata: {
-                contentType: item.contentType ?? "application/octet-stream",
-              },
-              customMetadata: { sourceEtag: directory.sourceEtag },
-            })
-          ),
+          bucket.put(item.destinationKey, bytes, {
+            httpMetadata: {
+              contentType: item.contentType ?? "application/octet-stream",
+            },
+            customMetadata: { sourceEtag: directory.sourceEtag },
+          }),
         catch: (cause) =>
           new R2WriteFailed({ cause, key: item.destinationKey }),
       });

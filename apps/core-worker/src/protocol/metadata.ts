@@ -1,3 +1,4 @@
+import { Result } from "effect";
 export const TEXT_METADATA_MODEL_ID = "@cf/google/gemma-4-26b-a4b-it" as const;
 export const MAX_AI_METADATA_INPUT_CHARS = 6000;
 export const MAX_AI_METADATA_OUTPUT_TOKENS = 768;
@@ -115,14 +116,12 @@ const LANGUAGE_TAG = /^([a-z]{2,3})(?:-[a-z0-9]{1,8})*$/u;
 const NOT_A_LANGUAGE = /^(?:und|mul|mis|zxx|q[a-t][a-z])$/u;
 
 const canonicalLanguage = (code: string): string => {
-  try {
+  return Result.try(() => {
     // `jpn` → `ja`, `iw` → `he`: BCP 47 uses the shortest code.
     return (
       Intl.getCanonicalLocales(code)[0]?.toLowerCase().split("-")[0] ?? code
     );
-  } catch {
-    return code;
-  }
+  }).pipe(Result.getOrElse(() => code));
 };
 
 export const normalizeAiLanguage = (value: unknown): string | undefined => {
@@ -167,13 +166,10 @@ export const validateTextMetadata = (
 };
 export const parseTextMetadata = (
   raw: string
-): FilesTextMetadataResult | null => {
-  try {
-    return validateTextMetadata(JSON.parse(raw));
-  } catch {
-    return null;
-  }
-};
+): FilesTextMetadataResult | null =>
+  Result.try(() => validateTextMetadata(JSON.parse(raw))).pipe(
+    Result.getOrElse(() => null)
+  );
 
 export const readFilesAiGenerationFacts = (
   value: unknown

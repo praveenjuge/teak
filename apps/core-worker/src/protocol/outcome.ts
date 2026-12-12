@@ -148,23 +148,27 @@ export const opOutcome = <T, E>(
     )
   );
 
-export const filesOpOutcome = async <T>(
+class OperationRejected extends Data.TaggedError("OperationRejected")<{
+  cause: unknown;
+}> {}
+export const filesOpOutcome = <T>(
   run: () => Promise<T>,
   declineCodes: readonly FilesErrorCode[] = []
-): Promise<FilesOpOutcome<T>> => {
-  try {
-    return { data: await run(), kind: "ok" };
-  } catch (error) {
-    const failure = asFilesOpError(error);
-    if (!failure) {
-      throw error;
-    }
-    if (isDeclined(failure.code, declineCodes)) {
-      return declined(failure);
-    }
-    throw failure;
-  }
-};
+): Promise<FilesOpOutcome<T>> =>
+  Effect.runPromise(
+    opOutcome(
+      Effect.tryPromise({
+        try: run,
+        catch: (cause) =>
+          asFilesOpError(cause) ?? new OperationRejected({ cause }),
+      }),
+      declineCodes
+    ).pipe(
+      Effect.mapError((error) =>
+        error instanceof OperationRejected ? error.cause : error
+      )
+    )
+  );
 
 /**
  * Codes a later try may clear: a busy or rate-limited provider, or AI output

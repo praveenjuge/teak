@@ -404,10 +404,8 @@ export const CRON_JOBS: readonly CronJob[] = [
     name: "sweep-stale-pending-uploads",
     schedule: MONDAY_01,
     run: (env, _scheduledTime, deps = {}) =>
-      Effect.tryPromise(() =>
-        (deps.sweepStalePendingUploads ?? sweepStalePendingUploads)(
-          gatedEnv(env)
-        )
+      (deps.sweepStalePendingUploads ?? sweepStalePendingUploads)(
+        gatedEnv(env)
       ).pipe(
         Effect.tap((summary) =>
           Effect.log("[cron] pending uploads swept").pipe(

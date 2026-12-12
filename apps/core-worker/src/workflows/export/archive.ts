@@ -2,10 +2,11 @@ import {
   FILES_EXPORT_MANIFEST_VERSION,
   type FilesExportManifest,
 } from "@teak/shared/files/storage";
-import { Stream } from "effect";
+import { Effect, Result, Stream } from "effect";
 import { Zip } from "effect/encoding";
-import { OpFailure } from "../../opFailure";
-import { runCrypto, sha256Hex } from "../../services/crypto";
+import { tryCall } from "../../boundary/call";
+import { OpFailure, opError } from "../../opFailure";
+import { sha256Hex } from "../../services/crypto";
 
 const MISSING_FILE_MAX_ATTEMPTS = 2;
 
@@ -43,12 +44,11 @@ const isValidArchivePath = (path: string): boolean =>
   !path.includes("\0");
 
 export const parseExportManifest = (raw: string): FilesExportManifest => {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
+  const parsedResult = Result.try(() => JSON.parse(raw));
+  if (Result.isFailure(parsedResult)) {
     throw new ExportManifestInvalid();
   }
+  const parsed: unknown = parsedResult.success;
   const manifest = parsed as FilesExportManifest;
   if (
     !manifest ||
@@ -75,29 +75,23 @@ export const parseExportManifest = (raw: string): FilesExportManifest => {
   return manifest;
 };
 
-const readWithRetry = async (
+const storage = <A>(run: () => PromiseLike<A>) =>
+  tryCall({ try: run, catch: opError });
+
+const readWithRetry = Effect.fnUntraced(function* (
   bucket: R2Bucket,
   key: string
-): Promise<R2ObjectBody | null> => {
+) {
   for (let attempt = 0; attempt < MISSING_FILE_MAX_ATTEMPTS; attempt += 1) {
-    const object = await bucket.get(key);
+    const object = yield* storage(() => bucket.get(key));
     if (object) {
       return object;
     }
   }
   return null;
-};
+});
 
-type ZipInput =
-  | { input: Uint8Array; lastModified: Date; name: string }
-  | {
-      input: ReadableStream<Uint8Array>;
-      lastModified: Date;
-      name: string;
-      size: number;
-    };
-
-const collectZipInputs = async function* (
+const collectZipInputs = (
   bucket: R2Bucket,
   manifest: FilesExportManifest,
   lastModified: Date,
@@ -107,103 +101,108 @@ const collectZipInputs = async function* (
     omittedPaths: string[];
     totalBytes: number;
   }
-): AsyncGenerator<ZipInput> {
-  for (const entry of manifest.entries) {
-    if (entry.contentBase64 !== undefined) {
-      const bytes = base64ToBytes(entry.contentBase64);
-      stats.totalBytes += bytes.byteLength;
-      if (stats.totalBytes > manifest.maxBytes) {
-        throw new ExportTooLarge();
-      }
-      yield { name: entry.path, input: bytes, lastModified };
-      continue;
-    }
-
-    const key = entry.storageKey as string;
-    const object = await readWithRetry(bucket, key);
-    if (!object || object.size === 0) {
-      await object?.body.cancel().catch(() => undefined);
-      stats.filesOmitted += 1;
-      stats.omittedPaths.push(entry.path);
-      continue;
-    }
-    stats.totalBytes += object.size;
-    if (stats.totalBytes > manifest.maxBytes) {
-      await object.body.cancel();
-      throw new ExportTooLarge();
-    }
-    stats.filesIncluded += 1;
-    yield {
-      name: entry.path,
-      input: object.body,
-      lastModified,
-      size: object.size,
-    };
-  }
-};
-
-/** A failure while reading an entry, kept as thrown (ExportTooLarge, say). */
-const asThrown = (error: unknown) => error;
-
-/**
- * The archive of `inputs`, on effect/encoding's Zip. Every entry is stored,
- * not compressed: exports are mostly images and PDFs, and stored archives
- * are byte-identical on every attempt, which resuming a part relies on.
- */
-const zipArchive = (
-  inputs: AsyncIterable<ZipInput>
-): ReadableStream<Uint8Array> =>
-  Stream.toReadableStream(
-    Stream.fromAsyncIterable(inputs, asThrown).pipe(
-      Stream.map((zipInput) => {
-        if ("size" in zipInput) {
-          const { input } = zipInput;
-          return Zip.fileStream(
-            zipInput.name,
-            Stream.fromReadableStream({
-              evaluate: () => input,
-              onError: asThrown,
-            }),
-            {
-              method: "Store",
-              mtime: zipInput.lastModified,
-              size: zipInput.size,
-            }
-          );
+) =>
+  Stream.fromIterable(manifest.entries, { chunkSize: 1 }).pipe(
+    Stream.mapEffect(
+      Effect.fnUntraced(function* (
+        entry: FilesExportManifest["entries"][number]
+      ) {
+        if (entry.contentBase64 !== undefined) {
+          const bytes = base64ToBytes(entry.contentBase64);
+          stats.totalBytes += bytes.byteLength;
+          if (stats.totalBytes > manifest.maxBytes) {
+            return yield* new ExportTooLarge();
+          }
+          return { name: entry.path, input: bytes, lastModified };
         }
-        return Zip.file(zipInput.name, zipInput.input, {
-          method: "Store",
-          mtime: zipInput.lastModified,
-        });
-      }),
-      Stream.pipeThroughChannel(Zip.encode())
+
+        const key = entry.storageKey as string;
+        const object = yield* readWithRetry(bucket, key);
+        if (!object || object.size === 0) {
+          if (object) {
+            yield* Effect.ignore(storage(() => object.body.cancel()));
+          }
+          stats.filesOmitted += 1;
+          stats.omittedPaths.push(entry.path);
+          return null;
+        }
+        stats.totalBytes += object.size;
+        if (stats.totalBytes > manifest.maxBytes) {
+          yield* storage(() => object.body.cancel());
+          return yield* new ExportTooLarge();
+        }
+        stats.filesIncluded += 1;
+        return {
+          name: entry.path,
+          input: object.body,
+          lastModified,
+          size: object.size,
+        };
+      })
+    ),
+    Stream.filter((input) => input !== null)
+  );
+
+/** Stored entries keep resumed archives byte-identical across attempts. */
+const zipArchive = (inputs: ReturnType<typeof collectZipInputs>) =>
+  inputs.pipe(
+    Stream.map((zipInput) => {
+      if (zipInput.size !== undefined) {
+        const { input } = zipInput;
+        return Zip.fileStream(
+          zipInput.name,
+          Stream.fromReadableStream({
+            evaluate: () => input,
+            onError: opError,
+          }),
+          {
+            method: "Store",
+            mtime: zipInput.lastModified,
+            size: zipInput.size,
+          }
+        );
+      }
+      return Zip.file(zipInput.name, zipInput.input, {
+        method: "Store",
+        mtime: zipInput.lastModified,
+      });
+    }),
+    Stream.pipeThroughChannel(Zip.encode()),
+    Stream.mapError((error) =>
+      error._tag === "ZipError" ? opError(error) : error
     )
   );
 
-export const buildExportIntoBucket = async (
+export const buildExportIntoBucket = Effect.fnUntraced(function* (
   bucket: R2Bucket,
   manifestKey: string,
   artifactKey: string,
   fileName: string,
   // Tests pass a small size so a few kilobytes span several parts.
   partSize = PART_SIZE
-): Promise<BuildExportResult> => {
-  const manifestObject = await bucket.get(manifestKey);
+) {
+  const manifestObject = yield* storage(() => bucket.get(manifestKey));
   if (!manifestObject) {
-    throw new ExportManifestInvalid();
+    return yield* new ExportManifestInvalid();
   }
-  const manifest = parseExportManifest(await manifestObject.text());
+  const raw = yield* storage(() => manifestObject.text());
+  const manifest = yield* Effect.try({
+    try: () => parseExportManifest(raw),
+    catch: opError,
+  });
   const manifestEtag = manifestObject.httpEtag;
   const checkpointKey = `${artifactKey}.checkpoint.json`;
   const resultKey = `${artifactKey}.result.json`;
-  const cachedResult = await bucket.get(resultKey);
+  const cachedResult = yield* storage(() => bucket.get(resultKey));
   if (cachedResult) {
-    const cached = (await cachedResult.json()) as BuildExportResult & {
+    const cached = (yield* storage(() =>
+      cachedResult.json()
+    )) as BuildExportResult & {
       manifestEtag: string;
     };
     if (
       cached.manifestEtag === manifestEtag &&
-      (await bucket.head(artifactKey))
+      (yield* storage(() => bucket.head(artifactKey)))
     ) {
       return cached;
     }
@@ -221,38 +220,47 @@ export const buildExportIntoBucket = async (
     uploadId: string;
   };
   let checkpoint: Checkpoint | null = null;
-  const checkpointObject = await bucket.get(checkpointKey);
+  const checkpointObject = yield* storage(() => bucket.get(checkpointKey));
   if (checkpointObject) {
-    const candidate = (await checkpointObject.json()) as Checkpoint;
+    const candidate = (yield* storage(() =>
+      checkpointObject.json()
+    )) as Checkpoint;
     if (candidate.manifestEtag === manifestEtag) {
       checkpoint = candidate;
     }
   }
 
-  if (checkpoint?.completeReady && (await bucket.head(artifactKey))) {
+  if (
+    checkpoint?.completeReady &&
+    (yield* storage(() => bucket.head(artifactKey)))
+  ) {
     const result = {
       artifactBytes: checkpoint.artifactBytes,
       filesIncluded: checkpoint.filesIncluded,
       filesOmitted: checkpoint.filesOmitted,
       omittedPaths: checkpoint.omittedPaths,
     };
-    await bucket.put(
-      resultKey,
-      new Blob([JSON.stringify({ ...result, manifestEtag })]),
-      { httpMetadata: { contentType: "application/json" } }
+    yield* storage(() =>
+      bucket.put(
+        resultKey,
+        new Blob([JSON.stringify({ ...result, manifestEtag })]),
+        { httpMetadata: { contentType: "application/json" } }
+      )
     );
-    await bucket.delete(checkpointKey);
+    yield* storage(() => bucket.delete(checkpointKey));
     return result;
   }
 
   const mpu = checkpoint
     ? bucket.resumeMultipartUpload(artifactKey, checkpoint.uploadId)
-    : await bucket.createMultipartUpload(artifactKey, {
-        httpMetadata: {
-          contentType: "application/zip",
-          contentDisposition: `attachment; filename="${fileName.replace(/["\\]/g, "")}"`,
-        },
-      });
+    : yield* storage(() =>
+        bucket.createMultipartUpload(artifactKey, {
+          httpMetadata: {
+            contentType: "application/zip",
+            contentDisposition: `attachment; filename="${fileName.replace(/["\\]/g, "")}"`,
+          },
+        })
+      );
 
   const stats = {
     filesIncluded: 0,
@@ -266,7 +274,6 @@ export const buildExportIntoBucket = async (
     collectZipInputs(bucket, manifest, new Date(lastModified), stats)
   );
 
-  const reader = zipStream.getReader();
   const buffer = new Uint8Array(partSize);
   let fill = 0;
   let artifactBytes = 0;
@@ -274,63 +281,69 @@ export const buildExportIntoBucket = async (
   const uploadedParts: CheckpointPart[] = [];
   let nextPartNumber = 1;
 
-  const flushPart = async (bytes: Uint8Array): Promise<void> => {
+  const flushPart = Effect.fnUntraced(function* (bytes: Uint8Array) {
     // A resumed attempt rebuilds the archive from the start, and its bytes can
     // differ from the first attempt's (a file that read as missing, say). Reuse
     // a checkpointed part only when its content is identical; otherwise upload
     // the rebuilt part over it.
-    const sha256 = await runCrypto(sha256Hex(bytes));
+    const sha256 = yield* sha256Hex(bytes);
     const existing = checkpointParts[nextPartNumber - 1];
     if (existing?.sha256 === sha256) {
       uploadedParts.push(existing);
     } else {
       // uploadPart requires a stable copy; slice() detaches from our scratch
       // buffer so it can be reused immediately afterwards.
-      const part = await mpu.uploadPart(nextPartNumber, bytes.slice());
+      const part = yield* storage(() =>
+        mpu.uploadPart(nextPartNumber, bytes.slice())
+      );
       uploadedParts.push({ ...part, sha256, size: bytes.byteLength });
-      await bucket.put(
-        checkpointKey,
-        new Blob([
-          JSON.stringify({
-            artifactBytes: artifactBytes + bytes.byteLength,
-            completeReady: false,
-            filesIncluded: stats.filesIncluded,
-            filesOmitted: stats.filesOmitted,
-            lastModified,
-            manifestEtag,
-            omittedPaths: stats.omittedPaths,
-            parts: [...uploadedParts, ...checkpointParts.slice(nextPartNumber)],
-            uploadId: mpu.uploadId,
-          } satisfies Checkpoint),
-        ]),
-        { httpMetadata: { contentType: "application/json" } }
+      yield* storage(() =>
+        bucket.put(
+          checkpointKey,
+          new Blob([
+            JSON.stringify({
+              artifactBytes: artifactBytes + bytes.byteLength,
+              completeReady: false,
+              filesIncluded: stats.filesIncluded,
+              filesOmitted: stats.filesOmitted,
+              lastModified,
+              manifestEtag,
+              omittedPaths: stats.omittedPaths,
+              parts: [
+                ...uploadedParts,
+                ...checkpointParts.slice(nextPartNumber),
+              ],
+              uploadId: mpu.uploadId,
+            } satisfies Checkpoint),
+          ]),
+          { httpMetadata: { contentType: "application/json" } }
+        )
       );
     }
     artifactBytes += bytes.byteLength;
     nextPartNumber += 1;
-  };
+  });
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
-    }
-    let offset = 0;
-    while (offset < value.length) {
-      const take = Math.min(partSize - fill, value.length - offset);
-      buffer.set(value.subarray(offset, offset + take), fill);
-      fill += take;
-      offset += take;
-      if (fill === partSize) {
-        await flushPart(buffer.subarray(0, fill));
-        fill = 0;
+  yield* Stream.runForEach(
+    zipStream,
+    Effect.fnUntraced(function* (value: Uint8Array) {
+      let offset = 0;
+      while (offset < value.length) {
+        const take = Math.min(partSize - fill, value.length - offset);
+        buffer.set(value.subarray(offset, offset + take), fill);
+        fill += take;
+        offset += take;
+        if (fill === partSize) {
+          yield* flushPart(buffer.subarray(0, fill));
+          fill = 0;
+        }
       }
-    }
-  }
+    })
+  );
   if (fill > 0) {
-    await flushPart(buffer.subarray(0, fill));
+    yield* flushPart(buffer.subarray(0, fill));
   } else if (uploadedParts.length === 0) {
-    await flushPart(buffer.subarray(0, 0));
+    yield* flushPart(buffer.subarray(0, 0));
   }
 
   const result = {
@@ -339,26 +352,30 @@ export const buildExportIntoBucket = async (
     filesOmitted: stats.filesOmitted,
     omittedPaths: stats.omittedPaths,
   };
-  await bucket.put(
-    checkpointKey,
-    new Blob([
-      JSON.stringify({
-        ...result,
-        completeReady: true,
-        lastModified,
-        manifestEtag,
-        parts: uploadedParts,
-        uploadId: mpu.uploadId,
-      } satisfies Checkpoint),
-    ]),
-    { httpMetadata: { contentType: "application/json" } }
+  yield* storage(() =>
+    bucket.put(
+      checkpointKey,
+      new Blob([
+        JSON.stringify({
+          ...result,
+          completeReady: true,
+          lastModified,
+          manifestEtag,
+          parts: uploadedParts,
+          uploadId: mpu.uploadId,
+        } satisfies Checkpoint),
+      ]),
+      { httpMetadata: { contentType: "application/json" } }
+    )
   );
-  await mpu.complete(uploadedParts);
-  await bucket.put(
-    resultKey,
-    new Blob([JSON.stringify({ ...result, manifestEtag })]),
-    { httpMetadata: { contentType: "application/json" } }
+  yield* storage(() => mpu.complete(uploadedParts));
+  yield* storage(() =>
+    bucket.put(
+      resultKey,
+      new Blob([JSON.stringify({ ...result, manifestEtag })]),
+      { httpMetadata: { contentType: "application/json" } }
+    )
   );
-  await bucket.delete(checkpointKey);
+  yield* storage(() => bucket.delete(checkpointKey));
   return result;
-};
+});

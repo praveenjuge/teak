@@ -9,7 +9,7 @@ import {
   FILES_PRIVATE_CACHE_CONTROL,
   parseCardObjectKey,
 } from "@teak/shared/files/storage";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { backendEdge, backendInbound, handleSweepBatch } from "./backend";
 import { storeObject } from "./backend/background/core";
 import type { Env as BackendEnv } from "./backend/env";
@@ -32,7 +32,7 @@ import {
   handleImageRequest,
   handleImageSourceRequest,
 } from "./images/imageTransform";
-import { verifySignedFileRequest } from "./lib";
+import { signedFileCheck } from "./lib";
 import type { FilesOp, FilesOpParams, FilesOpResult } from "./ops";
 import { runOp } from "./ops";
 import { PAGE_ARCHIVE_CONTENT_SECURITY_POLICY } from "./pageArchive/inline";
@@ -43,8 +43,8 @@ import {
   type FilesErrorCode,
   filesErrorEnvelope,
   multipartPartLimit,
+  multipartPartUrlCheck,
   SIGNED_REQUEST_HEADERS,
-  verifyMultipartPartUrl,
 } from "./protocol";
 import { handleQueueBatch, queueRole } from "./queues";
 import type { Bindings } from "./services";
@@ -75,13 +75,10 @@ export {
 export type CoreEnv = BackgroundEnv & EdgeRateLimitEnv & InboundEmailEnv;
 export type Env = CoreEnv & BackendEnv;
 
-const decodeObjectKey = (pathname: string): string => {
-  try {
-    return decodeURIComponent(pathname.replace(/^\/+/, ""));
-  } catch {
-    return "";
-  }
-};
+const decodeObjectKey = (pathname: string): string =>
+  Result.try(() => decodeURIComponent(pathname.replace(/^\/+/, ""))).pipe(
+    Result.getOrElse(() => "")
+  );
 
 const json = (data: unknown, status = 200): Response =>
   new Response(JSON.stringify(data), {
@@ -147,13 +144,13 @@ const corsPreflight = (): Response => {
 /** The Cache API's largest object; export archives reach 5 GB. */
 const EDGE_CACHE_MAX_BYTES = 512 * 1024 * 1024;
 
-const handleMultipartPart = async (
+const handleMultipartPart = Effect.fnUntraced(function* (
   request: Request,
   env: CoreEnv,
   url: URL
-): Promise<Response> => {
+) {
   const requestId = requestIdOf(request);
-  const part = await verifyMultipartPartUrl(
+  const part = yield* multipartPartUrlCheck(
     readSecret(env, settings.filesSigningSecret) ?? "",
     url
   );
@@ -185,18 +182,20 @@ const handleMultipartPart = async (
       413
     );
   }
-  try {
-    // Pass the original fixed-length request stream to R2. Wrapping it in a
-    // TransformStream discards the runtime's known-length metadata and makes
-    // R2 reject otherwise-valid multipart parts in production.
-    const uploaded = await env.BUCKET.resumeMultipartUpload(
-      key,
-      uploadId
-    ).uploadPart(partNumber, request.body);
-    const headers = new Headers({ ETag: uploaded.etag });
-    allowAnyOriginForSignedUrl(headers);
-    return new Response(null, { status: 204, headers });
-  } catch (error) {
+  const body = request.body;
+  // Pass the original fixed-length request stream to R2. Wrapping it in a
+  // TransformStream discards the runtime's known-length metadata and makes
+  // R2 reject otherwise-valid multipart parts in production.
+  const result = yield* Effect.result(
+    Effect.tryPromise(() =>
+      env.BUCKET.resumeMultipartUpload(key, uploadId).uploadPart(
+        partNumber,
+        body
+      )
+    )
+  );
+  if (Result.isFailure(result)) {
+    const error = result.failure.cause;
     if (error instanceof ObjectWriteBlockedError) {
       return signedUrlError(
         requestId,
@@ -217,7 +216,11 @@ const handleMultipartPart = async (
       true
     );
   }
-};
+  const uploaded = result.success;
+  const headers = new Headers({ ETag: uploaded.etag });
+  allowAnyOriginForSignedUrl(headers);
+  return new Response(null, { status: 204, headers });
+});
 
 const buildCacheKey = (request: Request): Request => {
   const url = new URL(request.url);
@@ -356,216 +359,231 @@ const applyObjectHeaders = (
   allowAnyOriginForSignedUrl(headers);
 };
 
-const handler = {
-  async fetch(request, bindings, ctx): Promise<Response> {
-    const requestMethod = request.method.toUpperCase();
-    const url = new URL(request.url);
+const serve = Effect.fnUntraced(function* (
+  request: Request,
+  bindings: CoreEnv,
+  ctx: ExecutionContext
+) {
+  const requestMethod = request.method.toUpperCase();
+  const url = new URL(request.url);
 
-    const apiResponse = await handleApiProxyRequest(request, bindings, ctx, {
+  const apiResponse = yield* fromPromise(() =>
+    handleApiProxyRequest(request, bindings, ctx, {
       cache: caches.default,
       rateLimit: (apiRequest, authorize) =>
         applyEdgeRateLimit(apiRequest, bindings, authorize),
-    });
-    if (apiResponse) {
-      return apiResponse;
-    }
-    if (bindings.API_PUBLIC_HOST && url.hostname === bindings.API_PUBLIC_HOST) {
-      return await fetch(request);
-    }
+    })
+  );
+  if (apiResponse) {
+    return apiResponse;
+  }
+  if (bindings.API_PUBLIC_HOST && url.hostname === bindings.API_PUBLIC_HOST) {
+    return yield* Effect.promise(() =>
+      // biome-ignore lint/plugin/no-promise-code: Workers must pass the original request through to the public host origin.
+      fetch(request)
+    );
+  }
 
-    if (requestMethod === "OPTIONS") {
-      return corsPreflight();
-    }
+  if (requestMethod === "OPTIONS") {
+    return corsPreflight();
+  }
 
-    if (url.pathname === "/__health") {
-      if (requestMethod !== "GET" && requestMethod !== "HEAD") {
-        return new Response(null, { status: 405 });
-      }
-      return json({ ok: true });
-    }
-
-    if (!bindings.OBJECT_GATES) {
-      return json({ error: "object_gate_not_configured" }, 503);
-    }
-    const env = gatedEnv(bindings);
-
-    if (url.pathname.startsWith(`${FILES_MULTIPART_PART_PATH}/`)) {
-      if (requestMethod !== "PUT") {
-        return methodNotAllowed(request, "PUT");
-      }
-      return await handleMultipartPart(request, env, url);
-    }
-
-    if (url.pathname.startsWith(`${FILES_UPLOAD_PATH}/`)) {
-      if (requestMethod !== "PUT") {
-        return methodNotAllowed(request, "PUT");
-      }
-      return await handleSignedUpload(request, env, url);
-    }
-
-    if (url.pathname.startsWith(`${FILES_IMAGE_SOURCE_PATH}/`)) {
-      if (requestMethod !== "GET" && requestMethod !== "HEAD") {
-        return new Response(null, { status: 405 });
-      }
-      return await handleImageSourceRequest(request, env, url);
-    }
-
-    if (url.pathname.startsWith(`${FILES_IMAGE_PATH}/`)) {
-      if (requestMethod !== "GET" && requestMethod !== "HEAD") {
-        return new Response(null, { status: 405 });
-      }
-      return await handleImageRequest(request, env, fetch, undefined, ctx);
-    }
-
+  if (url.pathname === "/__health") {
     if (requestMethod !== "GET" && requestMethod !== "HEAD") {
       return new Response(null, { status: 405 });
     }
+    return json({ ok: true });
+  }
 
-    const key = decodeObjectKey(url.pathname);
-    if (!key || key.includes("\0")) {
-      return new Response(null, { status: 404 });
+  if (!bindings.OBJECT_GATES) {
+    return json({ error: "object_gate_not_configured" }, 503);
+  }
+  const env = gatedEnv(bindings);
+
+  if (url.pathname.startsWith(`${FILES_MULTIPART_PART_PATH}/`)) {
+    if (requestMethod !== "PUT") {
+      return methodNotAllowed(request, "PUT");
     }
+    return yield* handleMultipartPart(request, env, url);
+  }
 
-    const verification = await verifySignedFileRequest(
-      readSecret(env, settings.filesSigningSecret) ?? "",
-      {
-        key,
-        exp: url.searchParams.get("exp"),
-        sig: url.searchParams.get("sig"),
-        ct: url.searchParams.get("ct"),
-        cd: url.searchParams.get("cd"),
-      },
-      Math.floor(Date.now() / 1000)
+  if (url.pathname.startsWith(`${FILES_UPLOAD_PATH}/`)) {
+    if (requestMethod !== "PUT") {
+      return methodNotAllowed(request, "PUT");
+    }
+    return yield* handleSignedUpload(request, env, url);
+  }
+
+  if (url.pathname.startsWith(`${FILES_IMAGE_SOURCE_PATH}/`)) {
+    if (requestMethod !== "GET" && requestMethod !== "HEAD") {
+      return new Response(null, { status: 405 });
+    }
+    return yield* fromPromise(() =>
+      handleImageSourceRequest(request, env, url)
     );
-    if (!verification.ok) {
-      return new Response(null, { status: verification.status });
+  }
+
+  if (url.pathname.startsWith(`${FILES_IMAGE_PATH}/`)) {
+    if (requestMethod !== "GET" && requestMethod !== "HEAD") {
+      return new Response(null, { status: 405 });
     }
+    return yield* fromPromise(() =>
+      handleImageRequest(request, env, fetch, undefined, ctx)
+    );
+  }
 
-    if (await objectIsFrozen(env, key)) {
-      return new Response(null, { status: 404 });
-    }
+  if (requestMethod !== "GET" && requestMethod !== "HEAD") {
+    return new Response(null, { status: 405 });
+  }
 
-    const isHead = requestMethod === "HEAD";
-    const ranged = !isHead && request.headers.has("range");
+  const key = decodeObjectKey(url.pathname);
+  if (!key || key.includes("\0")) {
+    return new Response(null, { status: 404 });
+  }
 
-    // The edge copy is keyed by path, so it outlives a deleted or replaced
-    // object while a signed link is still valid. A head (one class B read,
-    // no body) checks it still holds the stored object. The Cache API answers
-    // the request's Range and If-None-Match itself (206, 304).
-    if (!isHead) {
-      const cacheKey = buildCacheKey(request);
-      const cached = await caches.default.match(
-        cacheLookup(cacheKey, request.headers)
-      );
-      if (cached) {
-        const current = await env.BUCKET.head(key);
-        if (current && current.httpEtag === cached.headers.get("ETag")) {
-          const headers = new Headers(cached.headers);
-          headers.set("Cache-Control", FILES_PRIVATE_CACHE_CONTROL);
-          allowAnyOriginForSignedUrl(headers);
-          sandboxActiveContent(headers);
-          return new Response(cached.body, {
-            status: cached.status,
-            statusText: cached.statusText,
-            headers,
-          });
-        }
-        await cached.body?.cancel();
-        if (!current) {
-          ctx.waitUntil(caches.default.delete(cacheKey));
-          return new Response(null, { status: 404 });
-        }
-        // Replaced under the same key: the read below caches the new object.
+  const verification = yield* signedFileCheck(
+    readSecret(env, settings.filesSigningSecret) ?? "",
+    {
+      key,
+      exp: url.searchParams.get("exp"),
+      sig: url.searchParams.get("sig"),
+      ct: url.searchParams.get("ct"),
+      cd: url.searchParams.get("cd"),
+    },
+    Math.floor(Date.now() / 1000)
+  );
+  if (!verification.ok) {
+    return new Response(null, { status: verification.status });
+  }
+
+  if (yield* fromPromise(() => objectIsFrozen(env, key))) {
+    return new Response(null, { status: 404 });
+  }
+
+  const isHead = requestMethod === "HEAD";
+  const ranged = !isHead && request.headers.has("range");
+
+  // The edge copy is keyed by path, so it outlives a deleted or replaced
+  // object while a signed link is still valid. A head (one class B read,
+  // no body) checks it still holds the stored object. The Cache API answers
+  // the request's Range and If-None-Match itself (206, 304).
+  if (!isHead) {
+    const cacheKey = buildCacheKey(request);
+    const cached = yield* fromPromise(() =>
+      caches.default.match(cacheLookup(cacheKey, request.headers))
+    );
+    if (cached) {
+      const current = yield* fromPromise(() => env.BUCKET.head(key));
+      if (current && current.httpEtag === cached.headers.get("ETag")) {
+        const headers = new Headers(cached.headers);
+        headers.set("Cache-Control", FILES_PRIVATE_CACHE_CONTROL);
+        allowAnyOriginForSignedUrl(headers);
+        sandboxActiveContent(headers);
+        return new Response(cached.body, {
+          status: cached.status,
+          statusText: cached.statusText,
+          headers,
+        });
       }
+      yield* fromPromise(() => cached.body?.cancel());
+      if (!current) {
+        ctx.waitUntil(caches.default.delete(cacheKey));
+        return new Response(null, { status: 404 });
+      }
+      // Replaced under the same key: the read below caches the new object.
     }
+  }
 
-    let object: R2Object | R2ObjectBody | null;
-    try {
-      object = await env.BUCKET.get(key, {
+  const read = yield* Effect.result(
+    Effect.tryPromise(() =>
+      env.BUCKET.get(key, {
         onlyIf: request.headers,
         ...(ranged ? { range: request.headers } : {}),
-      });
-    } catch (error) {
-      if (!(ranged && isUnsatisfiableRange(error))) {
-        throw error;
-      }
-      const meta = await env.BUCKET.head(key);
-      return meta
-        ? unsatisfiableRange(meta.size)
-        : new Response(null, { status: 404 });
+      })
+    )
+  );
+  if (Result.isFailure(read)) {
+    const error = read.failure.cause;
+    if (!(ranged && isUnsatisfiableRange(error))) {
+      throw error;
     }
-    if (!object) {
-      return new Response(null, { status: 404 });
-    }
+    const meta = yield* fromPromise(() => env.BUCKET.head(key));
+    return meta
+      ? unsatisfiableRange(meta.size)
+      : new Response(null, { status: 404 });
+  }
+  const object = read.success;
+  if (!object) {
+    return new Response(null, { status: 404 });
+  }
 
-    const headers = new Headers();
-    if (!("body" in object)) {
-      applyObjectHeaders(
-        headers,
-        request,
-        key,
-        object.httpMetadata,
-        object.httpEtag,
-        null
-      );
-      return new Response(null, {
-        status: failedPreconditionStatus(request.headers),
-        headers,
-      });
-    }
-
-    const range = ranged ? object.range : undefined;
-    if (range) {
-      const { length, start } = servedRange(range, object.size);
-      if (length <= 0) {
-        await object.body.cancel();
-        return unsatisfiableRange(object.size);
-      }
-      applyObjectHeaders(
-        headers,
-        request,
-        key,
-        object.httpMetadata,
-        object.httpEtag,
-        length
-      );
-      headers.set(
-        "Content-Range",
-        `bytes ${String(start)}-${String(start + length - 1)}/${String(object.size)}`
-      );
-      return new Response(object.body, { status: 206, headers });
-    }
-
+  const headers = new Headers();
+  if (!("body" in object)) {
     applyObjectHeaders(
       headers,
       request,
       key,
       object.httpMetadata,
       object.httpEtag,
-      object.size
+      null
     );
-    if (isHead) {
-      await object.body.cancel();
-      return new Response(null, { status: 200, headers });
-    }
-    // The edge cannot keep it, and an unread second branch of the stream
-    // would only buffer what the client has already read.
-    if (object.size > EDGE_CACHE_MAX_BYTES) {
-      return new Response(object.body, { headers });
-    }
+    return new Response(null, {
+      status: failedPreconditionStatus(request.headers),
+      headers,
+    });
+  }
 
-    const [clientBody, edgeBody] = object.body.tee();
-    const edgeHeaders = new Headers(headers);
-    edgeHeaders.set("Cache-Control", FILES_EDGE_CACHE_CONTROL);
-    ctx.waitUntil(
-      caches.default.put(
-        buildCacheKey(request),
-        new Response(edgeBody, { status: 200, headers: edgeHeaders })
-      )
+  const range = ranged ? object.range : undefined;
+  if (range) {
+    const { length, start } = servedRange(range, object.size);
+    if (length <= 0) {
+      yield* fromPromise(() => object.body.cancel());
+      return unsatisfiableRange(object.size);
+    }
+    applyObjectHeaders(
+      headers,
+      request,
+      key,
+      object.httpMetadata,
+      object.httpEtag,
+      length
     );
-    return new Response(clientBody, { headers });
-  },
-} satisfies ExportedHandler<CoreEnv>;
+    headers.set(
+      "Content-Range",
+      `bytes ${String(start)}-${String(start + length - 1)}/${String(object.size)}`
+    );
+    return new Response(object.body, { status: 206, headers });
+  }
+
+  applyObjectHeaders(
+    headers,
+    request,
+    key,
+    object.httpMetadata,
+    object.httpEtag,
+    object.size
+  );
+  if (isHead) {
+    yield* fromPromise(() => object.body.cancel());
+    return new Response(null, { status: 200, headers });
+  }
+  // The edge cannot keep it, and an unread second branch of the stream
+  // would only buffer what the client has already read.
+  if (object.size > EDGE_CACHE_MAX_BYTES) {
+    return new Response(object.body, { headers });
+  }
+
+  const [clientBody, edgeBody] = object.body.tee();
+  const edgeHeaders = new Headers(headers);
+  edgeHeaders.set("Cache-Control", FILES_EDGE_CACHE_CONTROL);
+  ctx.waitUntil(
+    caches.default.put(
+      buildCacheKey(request),
+      new Response(edgeBody, { status: 200, headers: edgeHeaders })
+    )
+  );
+  return new Response(clientBody, { headers });
+});
 
 /** What an op is sent over `CORE`: its params and who its AI calls count against. */
 type CoreOpParams<Op extends FilesOp> = FilesOpParams<Op> &
@@ -704,12 +722,10 @@ export default {
     runEntryPoint(
       { ctx, env },
       Effect.gen(function* () {
-        const response = yield* fromPromise(() =>
-          handler.fetch(
-            request,
-            { ...env, BACKEND: backendEdge(env, ctx) },
-            ctx
-          )
+        const response = yield* serve(
+          request,
+          { ...env, BACKEND: backendEdge(env, ctx) },
+          ctx
         );
         if (response.status >= 500) {
           yield* fromPromise(() =>

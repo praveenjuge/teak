@@ -34,11 +34,11 @@ const messageKeys = (body: unknown): string[] | null =>
       keys.filter((key): key is string => typeof key === "string"),
   });
 
-export const queueObjectDeletions = async (
+export const queueObjectDeletions = Effect.fnUntraced(function* (
   env: BackgroundEnv,
   keys: readonly (string | undefined)[],
   ops: OpCaller = (spec) => callFilesOp(env, spec)
-): Promise<number> => {
+) {
   const usable = [
     ...new Set(
       keys.filter(
@@ -49,28 +49,22 @@ export const queueObjectDeletions = async (
   const batches = chunk(usable, MAX_DISPATCH_DELETE_KEYS);
   if (env.OBJECT_DELETIONS) {
     const bodies = batches.map((batch) => ({ keys: batch }));
-    const failed = await Effect.runPromise(
-      Queues.use((queues) =>
-        queues.sendInBatches("OBJECT_DELETIONS", bodies)
-      ).pipe(Effect.provide(Queues.layer(env)))
-    );
+    const failed = yield* Queues.use((queues) =>
+      queues.sendInBatches("OBJECT_DELETIONS", bodies)
+    ).pipe(Effect.provide(Queues.layer(env)));
     const [error] = failed.values();
     if (error !== undefined) {
-      throw new Error(`object_deletion_queue_failed:${error}`);
+      return yield* new ObjectDeleteFailed({
+        cause: new Error(`object_deletion_queue_failed:${error}`),
+      });
     }
     return usable.length;
   }
   for (const batch of batches) {
-    const outcome = await ops({
-      op: "delete-objects",
-      params: { keys: batch },
-    });
-    if (outcome.kind !== "ok") {
-      throw new Error(`object_delete_failed:${outcome.code}`);
-    }
+    yield* deleteKeys(ops, batch);
   }
   return usable.length;
-};
+});
 
 /** A delete the op refused or couldn't run; the message is retried. */
 export class ObjectDeleteFailed extends Data.TaggedError("ObjectDeleteFailed")<{

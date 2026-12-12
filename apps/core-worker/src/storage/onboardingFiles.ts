@@ -1,5 +1,6 @@
 import { isValidObjectKey } from "@teak/shared/files/storage";
 import { Effect, Result, Schema } from "effect";
+import { tryCall } from "../boundary/call";
 import { errorMessage } from "../errors";
 import { InvalidOpInput } from "../opFailure";
 import {
@@ -85,9 +86,10 @@ const readAsset = Effect.fnUntraced(function* (
     catch: (cause) => OnboardingFileFailed.of(source, cause),
   });
   if (!response.ok) {
-    yield* Effect.promise(async () => {
-      await response.body?.cancel().catch(() => undefined);
-    });
+    const body = response.body;
+    if (body) {
+      yield* Effect.tryPromise(() => body.cancel()).pipe(Effect.ignore);
+    }
     return yield* OnboardingFileFailed.of(
       source,
       new Error(`onboarding_file_missing:${source}`)
@@ -112,19 +114,17 @@ const storeCard = Effect.fn("storeOnboardingCard")(function* (
     (file) =>
       Effect.gen(function* () {
         const bytes = yield* readAsset(assets, file.source);
-        yield* Effect.tryPromise({
+        yield* tryCall({
           try: () =>
-            Promise.resolve().then(() =>
-              bucket.put(file.key, bytes, {
-                httpMetadata: { contentType: file.contentType },
-              })
-            ),
+            bucket.put(file.key, bytes, {
+              httpMetadata: { contentType: file.contentType },
+            }),
           catch: (cause) => OnboardingFileFailed.of(file.source, cause),
         });
         written.push(file.key);
         return { key: file.key, size: bytes.byteLength };
       }).pipe(Effect.result),
-    { concurrency: "unbounded" }
+    { concurrency: 8 }
   );
   const failure = settled.find(Result.isFailure);
   if (!failure) {
@@ -140,9 +140,7 @@ const storeCard = Effect.fn("storeOnboardingCard")(function* (
   // The backend registered every key first, so account deletion still finds
   // whatever stays if this fails.
   if (written.length > 0) {
-    yield* Effect.tryPromise(() =>
-      Promise.resolve().then(() => bucket.delete(written))
-    ).pipe(Effect.ignore);
+    yield* Effect.tryPromise(() => bucket.delete(written)).pipe(Effect.ignore);
   }
   return {
     error: failure.failure.message,
@@ -164,7 +162,7 @@ export const onboardingFiles = Effect.fn("onboardingFiles")(function* (
     cards: yield* Effect.forEach(
       params.cards,
       (card) => storeCard(assets, env.BUCKET, card),
-      { concurrency: "unbounded" }
+      { concurrency: 8 }
     ),
   };
 });

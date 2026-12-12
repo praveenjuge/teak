@@ -4,6 +4,7 @@ import {
   isPendingUploadKey,
 } from "@teak/shared/files/storage";
 import { Data, Effect, Option, Schema } from "effect";
+import { tryCall } from "../boundary/call";
 import {
   consumeMessages,
   QueueVerdict,
@@ -85,8 +86,8 @@ export class PendingCleanupFailed extends Data.TaggedError(
 )<{ cause: unknown }> {}
 
 const r2 = <A>(run: () => Promise<A>) =>
-  Effect.tryPromise({
-    try: () => Promise.resolve().then(run),
+  tryCall({
+    try: run,
     catch: (cause) => new PendingCleanupFailed({ cause }),
   });
 
@@ -186,10 +187,10 @@ export interface PendingSweepSummary {
   deleted: number;
 }
 
-export const sweepStalePendingUploads = async (
+export const sweepStalePendingUploads = Effect.fnUntraced(function* (
   env: BackgroundEnv,
   deps: { budgetMs?: number; clock?: () => number } = {}
-): Promise<PendingSweepSummary> => {
+) {
   const clock = deps.clock ?? Date.now;
   const deadline = clock() + (deps.budgetMs ?? SWEEP_BUDGET_MS);
   let deleted = 0;
@@ -199,16 +200,20 @@ export const sweepStalePendingUploads = async (
       if (clock() >= deadline) {
         return { complete: false, deleted };
       }
-      const outcome: FilesOpOutcome<CleanupPage> = await callFilesOp(env, {
-        op: "cleanup-stale-pending-uploads",
-        params: { prefix, ...(cursor ? { cursor } : {}) },
-      });
+      const outcome: FilesOpOutcome<CleanupPage> = yield* r2(() =>
+        callFilesOp(env, {
+          op: "cleanup-stale-pending-uploads",
+          params: { prefix, ...(cursor ? { cursor } : {}) },
+        })
+      );
       if (outcome.kind !== "ok") {
-        throw new Error(`pending_upload_sweep_failed:${outcome.code}`);
+        return yield* new PendingCleanupFailed({
+          cause: new Error(`pending_upload_sweep_failed:${outcome.code}`),
+        });
       }
       deleted += outcome.data.deleted;
       cursor = outcome.data.cursor;
     } while (cursor);
   }
   return { complete: true, deleted };
-};
+});

@@ -1,3 +1,4 @@
+import { Result } from "effect";
 /**
  * The Core Worker's signed HTTP boundary: upload, multipart part and file
  * link URLs browsers use, and signed requests to its own routes. Each kind
@@ -148,7 +149,7 @@ const expiryCheck = (
 };
 
 /** Checks a signed request's expiry, then its HMAC over `payload`. */
-export const verifySignature = async (
+export const signatureCheck = Effect.fnUntraced(function* (
   secret: string,
   fields: {
     expiresAt: string | null | undefined;
@@ -157,7 +158,7 @@ export const verifySignature = async (
     signature: string | null | undefined;
   },
   nowSeconds = nowInSeconds()
-): Promise<SignatureCheck> => {
+): Effect.fn.Return<SignatureCheck> {
   const { expiresAt, signature } = fields;
   if (!(expiresAt && signature)) {
     return MISSING;
@@ -166,10 +167,17 @@ export const verifySignature = async (
   if (expiry) {
     return expiry;
   }
-  return (await verifyHmacHex(secret, fields.payload(expiresAt), signature))
+  return (yield* verifyHmacHexEffect(
+    secret,
+    fields.payload(expiresAt),
+    signature
+  ))
     ? { ok: true }
     : REFUSED;
-};
+});
+export const verifySignature = (
+  ...args: Parameters<typeof signatureCheck>
+): Promise<SignatureCheck> => Effect.runPromise(signatureCheck(...args));
 
 export const filesErrorEnvelope = ({
   aiFacts,
@@ -223,7 +231,7 @@ export interface SignedUploadUrl {
  * A PUT URL for one object. A null content type leaves it unbound (the
  * Worker stores the request's own); a null size relies on the Worker's cap.
  */
-export const signUploadUrl = async (
+export const signUploadUrl = (
   {
     base,
     contentType,
@@ -240,37 +248,40 @@ export const signUploadUrl = async (
     ttlSeconds?: number;
   },
   nowSeconds = nowInSeconds()
-): Promise<SignedUploadUrl> => {
-  if (
-    !Number.isSafeInteger(ttlSeconds) ||
-    ttlSeconds <= 0 ||
-    ttlSeconds > FILES_UPLOAD_MAX_TTL_SECONDS
-  ) {
-    throw new Error("invalid_upload_ttl");
-  }
-  const expiresAt = nowSeconds + ttlSeconds;
-  const signature = await hmacSha256Hex(
-    secret,
-    buildUploadSigningPayload({
-      contentType: contentType ?? "",
-      expiresAt: String(expiresAt),
-      key,
-      size,
+): Promise<SignedUploadUrl> =>
+  Effect.runPromise(
+    Effect.gen(function* (): Effect.fn.Return<SignedUploadUrl> {
+      if (
+        !Number.isSafeInteger(ttlSeconds) ||
+        ttlSeconds <= 0 ||
+        ttlSeconds > FILES_UPLOAD_MAX_TTL_SECONDS
+      ) {
+        throw new Error("invalid_upload_ttl");
+      }
+      const expiresAt = nowSeconds + ttlSeconds;
+      const signature = yield* hmacSha256HexEffect(
+        secret,
+        buildUploadSigningPayload({
+          contentType: contentType ?? "",
+          expiresAt: String(expiresAt),
+          key,
+          size,
+        })
+      );
+      const url = new URL(
+        `${withoutTrailingSlash(base)}${FILES_UPLOAD_PATH}/${encodeURIComponent(key)}`
+      );
+      if (contentType !== null) {
+        url.searchParams.set("ct", contentType);
+      }
+      url.searchParams.set("exp", String(expiresAt));
+      url.searchParams.set("sig", signature);
+      if (size !== null) {
+        url.searchParams.set("sz", String(size));
+      }
+      return { expiresAt, key, url: url.toString() };
     })
   );
-  const url = new URL(
-    `${withoutTrailingSlash(base)}${FILES_UPLOAD_PATH}/${encodeURIComponent(key)}`
-  );
-  if (contentType !== null) {
-    url.searchParams.set("ct", contentType);
-  }
-  url.searchParams.set("exp", String(expiresAt));
-  url.searchParams.set("sig", signature);
-  if (size !== null) {
-    url.searchParams.set("sz", String(size));
-  }
-  return { expiresAt, key, url: url.toString() };
-};
 
 type UploadUrlCheck =
   | { contentType: string; key: string; ok: true; size: number | null }
@@ -313,69 +324,77 @@ const authFailure = (check: SignatureFailure) => ({
  * Content-Type header; the stored type is the signed one when the URL binds
  * one.
  */
-export const verifyUploadUrl = async (
+export const uploadUrlCheck = (
   secret: string,
   url: URL,
   requestContentType: string | null,
   nowSeconds = nowInSeconds()
-): Promise<UploadUrlCheck> => {
-  let key = "";
-  try {
-    key = decodeURIComponent(
-      url.pathname.slice(`${FILES_UPLOAD_PATH}/`.length)
+) =>
+  Effect.gen(function* (): Effect.fn.Return<UploadUrlCheck> {
+    let key = "";
+    const keyResult = Result.try(() =>
+      decodeURIComponent(url.pathname.slice(`${FILES_UPLOAD_PATH}/`.length))
     );
-  } catch {
-    key = "";
-  }
-  if (
-    !(url.pathname.startsWith(`${FILES_UPLOAD_PATH}/`) && isValidObjectKey(key))
-  ) {
-    return {
-      code: "INVALID_INPUT",
-      message: "Invalid object key",
-      ok: false,
-      status: 400,
-    };
-  }
-  const expiresAt = url.searchParams.get("exp");
-  const signature = url.searchParams.get("sig");
-  if (!(expiresAt && signature)) {
-    return authFailure(MISSING);
-  }
-  const fromRequest =
-    requestContentType?.split(";")[0]?.trim().toLowerCase() ?? "";
-  const boundContentType = url.searchParams.has("ct");
-  const contentType = boundContentType
-    ? url.searchParams.get("ct") || fromRequest
-    : fromRequest;
-  if (!isValidContentType(contentType)) {
-    return {
-      code: "INVALID_INPUT",
-      message: "A valid Content-Type is required",
-      ok: false,
-      status: 400,
-    };
-  }
-  const sizeText = url.searchParams.get("sz");
-  const size = sizeText ? Number.parseInt(sizeText, 10) : null;
-  const check = await verifySignature(
-    secret,
-    {
-      expiresAt,
-      maxTtlSeconds: FILES_UPLOAD_MAX_TTL_SECONDS,
-      payload: (exp) =>
-        buildUploadSigningPayload({
-          contentType: boundContentType ? contentType : "",
-          expiresAt: exp,
-          key,
-          size,
-        }),
-      signature,
-    },
-    nowSeconds
-  );
-  return check.ok ? { contentType, key, ok: true, size } : authFailure(check);
-};
+    if (Result.isFailure(keyResult)) {
+      key = "";
+    } else {
+      key = keyResult.success;
+    }
+    if (
+      !(
+        url.pathname.startsWith(`${FILES_UPLOAD_PATH}/`) &&
+        isValidObjectKey(key)
+      )
+    ) {
+      return {
+        code: "INVALID_INPUT",
+        message: "Invalid object key",
+        ok: false,
+        status: 400,
+      };
+    }
+    const expiresAt = url.searchParams.get("exp");
+    const signature = url.searchParams.get("sig");
+    if (!(expiresAt && signature)) {
+      return authFailure(MISSING);
+    }
+    const fromRequest =
+      requestContentType?.split(";")[0]?.trim().toLowerCase() ?? "";
+    const boundContentType = url.searchParams.has("ct");
+    const contentType = boundContentType
+      ? url.searchParams.get("ct") || fromRequest
+      : fromRequest;
+    if (!isValidContentType(contentType)) {
+      return {
+        code: "INVALID_INPUT",
+        message: "A valid Content-Type is required",
+        ok: false,
+        status: 400,
+      };
+    }
+    const sizeText = url.searchParams.get("sz");
+    const size = sizeText ? Number.parseInt(sizeText, 10) : null;
+    const check = yield* signatureCheck(
+      secret,
+      {
+        expiresAt,
+        maxTtlSeconds: FILES_UPLOAD_MAX_TTL_SECONDS,
+        payload: (exp) =>
+          buildUploadSigningPayload({
+            contentType: boundContentType ? contentType : "",
+            expiresAt: exp,
+            key,
+            size,
+          }),
+        signature,
+      },
+      nowSeconds
+    );
+    return check.ok ? { contentType, key, ok: true, size } : authFailure(check);
+  });
+
+export const verifyUploadUrl = (...args: Parameters<typeof uploadUrlCheck>) =>
+  Effect.runPromise(uploadUrlCheck(...args));
 
 const multipartTtlLimit = (size: number | null): number =>
   size === null
@@ -397,7 +416,7 @@ const isValidPartSize = (size: number | null): boolean =>
 export const multipartPartLimit = (size: number | null): number =>
   size ?? FILES_MULTIPART_MAX_PART_BYTES;
 
-export const signMultipartPartUrl = async (
+export const signMultipartPartUrl = (
   {
     base,
     key,
@@ -418,38 +437,41 @@ export const signMultipartPartUrl = async (
     uploadId: string;
   },
   nowSeconds = nowInSeconds()
-): Promise<string> => {
-  if (
-    !Number.isSafeInteger(ttlSeconds) ||
-    ttlSeconds <= 0 ||
-    ttlSeconds > multipartTtlLimit(size) ||
-    !isValidPartNumber(partNumber) ||
-    !isValidPartSize(size)
-  ) {
-    throw new Error("invalid_multipart_capability");
-  }
-  const expiresAt = String(nowSeconds + ttlSeconds);
-  const signature = await hmacSha256Hex(
-    secret,
-    buildMultipartPartSigningPayload({
-      expiresAt,
-      key,
-      partNumber,
-      size,
-      uploadId,
+): Promise<string> =>
+  Effect.runPromise(
+    Effect.gen(function* (): Effect.fn.Return<string> {
+      if (
+        !Number.isSafeInteger(ttlSeconds) ||
+        ttlSeconds <= 0 ||
+        ttlSeconds > multipartTtlLimit(size) ||
+        !isValidPartNumber(partNumber) ||
+        !isValidPartSize(size)
+      ) {
+        throw new Error("invalid_multipart_capability");
+      }
+      const expiresAt = String(nowSeconds + ttlSeconds);
+      const signature = yield* hmacSha256HexEffect(
+        secret,
+        buildMultipartPartSigningPayload({
+          expiresAt,
+          key,
+          partNumber,
+          size,
+          uploadId,
+        })
+      );
+      const url = new URL(
+        `${withoutTrailingSlash(base)}${FILES_MULTIPART_PART_PATH}/${encodeURIComponent(uploadId)}/${String(partNumber)}`
+      );
+      if (size !== null) {
+        url.searchParams.set("sz", String(size));
+      }
+      url.searchParams.set("key", key);
+      url.searchParams.set("exp", expiresAt);
+      url.searchParams.set("sig", signature);
+      return url.toString();
     })
   );
-  const url = new URL(
-    `${withoutTrailingSlash(base)}${FILES_MULTIPART_PART_PATH}/${encodeURIComponent(uploadId)}/${String(partNumber)}`
-  );
-  if (size !== null) {
-    url.searchParams.set("sz", String(size));
-  }
-  url.searchParams.set("key", key);
-  url.searchParams.set("exp", expiresAt);
-  url.searchParams.set("sig", signature);
-  return url.toString();
-};
 
 type MultipartPartUrlCheck =
   | {
@@ -464,51 +486,57 @@ type MultipartPartUrlCheck =
 /** `FILES_MULTIPART_PART_PATH/<uploadId>/<partNumber>`; a test keeps the two in step. */
 export const MULTIPART_PART_ROUTE = /^\/__uploads\/v1\/([^/]+)\/(\d+)$/u;
 
-export const verifyMultipartPartUrl = async (
+export const multipartPartUrlCheck = (
   secret: string,
   url: URL,
   nowSeconds = nowInSeconds()
-): Promise<MultipartPartUrlCheck> => {
-  const match = MULTIPART_PART_ROUTE.exec(url.pathname);
-  const key = url.searchParams.get("key");
-  const expiresAt = url.searchParams.get("exp");
-  const signature = url.searchParams.get("sig");
-  const sizeText = url.searchParams.get("sz");
-  if (!(match && key && expiresAt && signature)) {
-    return authFailure(MISSING);
-  }
-  let uploadId = "";
-  try {
-    uploadId = decodeURIComponent(match[1]);
-  } catch {
-    // A malformed escape cannot name a signed upload; refused below.
-  }
-  const partNumber = Number.parseInt(match[2], 10);
-  const size = sizeText === null ? null : Number(sizeText);
-  const sizeMalformed =
-    size !== null && (!isValidPartSize(size) || String(size) !== sizeText);
-  const check = await verifySignature(
-    secret,
-    {
-      expiresAt,
-      maxTtlSeconds: multipartTtlLimit(sizeMalformed ? null : size),
-      payload: (exp) =>
-        buildMultipartPartSigningPayload({
-          expiresAt: exp,
-          key,
-          partNumber,
-          size,
-          uploadId,
-        }),
-      signature,
-    },
-    nowSeconds
-  );
-  if (!check.ok) {
-    return authFailure(check);
-  }
-  if (!(uploadId && isValidPartNumber(partNumber)) || sizeMalformed) {
-    return authFailure(REFUSED);
-  }
-  return { key, ok: true, partNumber, size, uploadId };
-};
+) =>
+  Effect.gen(function* (): Effect.fn.Return<MultipartPartUrlCheck> {
+    const match = MULTIPART_PART_ROUTE.exec(url.pathname);
+    const key = url.searchParams.get("key");
+    const expiresAt = url.searchParams.get("exp");
+    const signature = url.searchParams.get("sig");
+    const sizeText = url.searchParams.get("sz");
+    if (!(match && key && expiresAt && signature)) {
+      return authFailure(MISSING);
+    }
+    let uploadId = "";
+    const uploadIdResult = Result.try(() => decodeURIComponent(match[1]));
+    if (Result.isFailure(uploadIdResult)) {
+      // A malformed escape cannot name a signed upload; refused below.
+    } else {
+      uploadId = uploadIdResult.success;
+    }
+    const partNumber = Number.parseInt(match[2], 10);
+    const size = sizeText === null ? null : Number(sizeText);
+    const sizeMalformed =
+      size !== null && (!isValidPartSize(size) || String(size) !== sizeText);
+    const check = yield* signatureCheck(
+      secret,
+      {
+        expiresAt,
+        maxTtlSeconds: multipartTtlLimit(sizeMalformed ? null : size),
+        payload: (exp) =>
+          buildMultipartPartSigningPayload({
+            expiresAt: exp,
+            key,
+            partNumber,
+            size,
+            uploadId,
+          }),
+        signature,
+      },
+      nowSeconds
+    );
+    if (!check.ok) {
+      return authFailure(check);
+    }
+    if (!(uploadId && isValidPartNumber(partNumber)) || sizeMalformed) {
+      return authFailure(REFUSED);
+    }
+    return { key, ok: true, partNumber, size, uploadId };
+  });
+
+export const verifyMultipartPartUrl = (
+  ...args: Parameters<typeof multipartPartUrlCheck>
+) => Effect.runPromise(multipartPartUrlCheck(...args));

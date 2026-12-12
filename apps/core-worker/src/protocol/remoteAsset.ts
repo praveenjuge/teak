@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import {
   imageTypeForExtension,
   isGenericMediaType,
@@ -68,12 +69,10 @@ export const isRemoteAssetPageUrl = (value: unknown): value is string => {
   ) {
     return false;
   }
-  try {
+  return Result.try(() => {
     const { protocol } = new URL(value);
     return protocol === "http:" || protocol === "https:";
-  } catch {
-    return false;
-  }
+  }).pipe(Result.getOrElse(() => false));
 };
 
 const IMAGE_EXTENSION_REGEX = /\.(png|jpe?g|webp|gif|avif|svg)(?:[?#]|$)/;

@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import type { ParsedBookmarkItem } from "./bookmarks";
 import { parseOmnivoreHighlights } from "./highlightText";
 import { linkItem, notAnExport, parseSourceDate } from "./sourceItems";
@@ -25,10 +26,11 @@ export interface OmnivoreItem {
 
 export function readOmnivoreMetadata(json: string): OmnivoreItem[] {
   let parsed: unknown;
-  try {
-    parsed = JSON.parse(json);
-  } catch {
+  const parsedResult = Result.try(() => JSON.parse(json));
+  if (Result.isFailure(parsedResult)) {
     notAnExport(SOURCE);
+  } else {
+    parsed = parsedResult.success;
   }
   if (
     !(

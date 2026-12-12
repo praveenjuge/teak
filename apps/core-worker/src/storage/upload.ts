@@ -1,4 +1,5 @@
 import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
+import { Effect, Result } from "effect";
 import { ObjectWriteBlockedError } from "../deletionGate";
 import { errorMessage } from "../errors";
 import {
@@ -6,7 +7,7 @@ import {
   filesErrorEnvelope,
   filesSuccessEnvelope,
   SIGNED_REQUEST_HEADERS,
-  verifyUploadUrl,
+  uploadUrlCheck,
 } from "../protocol";
 import { readSecret, settings } from "../services/config";
 import { uuidUnsafe } from "../services/crypto";
@@ -38,14 +39,14 @@ export const uploadError = (
     status
   );
 
-export const handleSignedUpload = async (
+export const handleSignedUpload = Effect.fnUntraced(function* (
   request: Request,
   env: UploadEnv,
   url: URL
-): Promise<Response> => {
+) {
   const requestId =
     request.headers.get(SIGNED_REQUEST_HEADERS.requestId) ?? uuidUnsafe();
-  const upload = await verifyUploadUrl(
+  const upload = yield* uploadUrlCheck(
     readSecret(env, settings.filesSigningSecret) ?? "",
     url,
     request.headers.get("content-type")
@@ -84,22 +85,18 @@ export const handleSignedUpload = async (
     );
   }
 
-  try {
-    // Pass the original fixed-length stream straight to R2; wrapping it would
-    // drop the runtime's known-length metadata and break direct uploads.
-    const stored = await env.BUCKET.put(key, request.body, {
-      httpMetadata: { contentType },
-    });
-    const response = signedUploadResponse(
-      filesSuccessEnvelope(requestId, {
-        etag: stored.httpEtag,
-        key,
-        size: contentLength,
+  const body = request.body;
+  // Pass the original fixed-length stream straight to R2; wrapping it would
+  // drop the runtime's known-length metadata and break direct uploads.
+  const result = yield* Effect.result(
+    Effect.tryPromise(() =>
+      env.BUCKET.put(key, body, {
+        httpMetadata: { contentType },
       })
-    );
-    response.headers.set("ETag", stored.httpEtag);
-    return response;
-  } catch (error) {
+    )
+  );
+  if (Result.isFailure(result)) {
+    const error = result.failure.cause;
     if (error instanceof ObjectWriteBlockedError) {
       return uploadError(
         requestId,
@@ -114,4 +111,14 @@ export const handleSignedUpload = async (
     });
     return uploadError(requestId, "INTERNAL", "Upload failed", 500);
   }
-};
+  const stored = result.success;
+  const response = signedUploadResponse(
+    filesSuccessEnvelope(requestId, {
+      etag: stored.httpEtag,
+      key,
+      size: contentLength,
+    })
+  );
+  response.headers.set("ETag", stored.httpEtag);
+  return response;
+});

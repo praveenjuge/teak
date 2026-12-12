@@ -1,4 +1,5 @@
 import { MAX_IMPORT_CARDS } from "@teak/shared/files/limits";
+import { Effect } from "effect";
 import { InvalidOpInput } from "../../opFailure";
 import {
   FILES_IMPORT_PAGE_BYTES,
@@ -6,11 +7,11 @@ import {
   type FilesImportIndexResult,
 } from "../../protocol";
 import {
-  rangeRead,
-  readZipDirectory,
-  readZipEntry,
   type ZipCentralEntry,
   type ZipDirectory,
+  zipDirectory,
+  zipEntry,
+  zipRange,
 } from "../../storage/zip";
 import {
   OMNIVORE_METADATA_PATTERN,
@@ -26,14 +27,16 @@ const UTF8_MAX_BYTES_PER_CHARACTER = 4;
 const HIGHLIGHTS_LIMIT = MAX_NOTES_LENGTH * UTF8_MAX_BYTES_PER_CHARACTER;
 const PARALLEL_READS = 12;
 
-export async function isZipSource(
+export const isZipSource = Effect.fnUntraced(function* (
   bucket: R2Bucket,
   key: string,
   etag: string
-): Promise<boolean> {
-  const head = await rangeRead(bucket, key, 0, 2, etag).catch(() => null);
+) {
+  const head = yield* zipRange(bucket, key, 0, 2, etag).pipe(
+    Effect.catch(() => Effect.succeed(null))
+  );
   return head !== null && head[0] === 0x50 && head[1] === 0x4b;
-}
+});
 
 interface MetadataFile {
   end: number;
@@ -45,21 +48,6 @@ interface MetadataFile {
 const decode = (bytes: Uint8Array) =>
   new TextDecoder("utf-8", { fatal: false, ignoreBOM: false }).decode(bytes);
 
-async function inBatches<T, R>(
-  values: T[],
-  read: (value: T) => Promise<R>
-): Promise<R[]> {
-  const results: R[] = [];
-  for (let index = 0; index < values.length; index += PARALLEL_READS) {
-    results.push(
-      ...(await Promise.all(
-        values.slice(index, index + PARALLEL_READS).map(read)
-      ))
-    );
-  }
-  return results;
-}
-
 /**
  * Pages through an Omnivore export ZIP. Omnivore names each metadata file by
  * the items it holds, `metadata_<start>_to_<end>.json` (end exclusive), so a
@@ -68,13 +56,13 @@ async function inBatches<T, R>(
  * `highlights/<slug>.md`, beside its metadata file (the ZIP may wrap the
  * export in a folder), becomes its highlights: `omnivoreItem` splits it.
  */
-export async function indexOmnivoreZip(
+export const indexOmnivoreZip = Effect.fn("indexOmnivoreZip")(function* (
   bucket: R2Bucket,
   key: string,
   etag: string,
   cursor: number
-): Promise<FilesImportIndexResult> {
-  const directory: ZipDirectory = await readZipDirectory(bucket, key, etag);
+) {
+  const directory: ZipDirectory = yield* zipDirectory(bucket, key, etag);
   const entries = new Map(
     directory.entries.map((entry) => [entry.name, entry])
   );
@@ -91,7 +79,7 @@ export async function indexOmnivoreZip(
     }
   }
   if (files.length === 0) {
-    throw new InvalidOpInput("invalid_import_source");
+    return yield* new InvalidOpInput("invalid_import_source");
   }
   files.sort((a, b) => a.start - b.start);
   const chained = files.every(
@@ -99,18 +87,13 @@ export async function indexOmnivoreZip(
       file.end > file.start &&
       file.start === (index === 0 ? 0 : files[index - 1]?.end)
   );
-  const readFile = async (file: MetadataFile) => {
-    try {
-      return readOmnivoreMetadata(
-        decode(
-          await readZipEntry(bucket, key, directory, file.entry, METADATA_LIMIT)
-        )
-      );
-    } catch {
-      throw new InvalidOpInput("invalid_import_source");
-    }
-  };
-
+  const readFile = (file: MetadataFile) =>
+    zipEntry(bucket, key, directory, file.entry, METADATA_LIMIT).pipe(
+      Effect.flatMap((bytes) =>
+        Effect.try(() => readOmnivoreMetadata(decode(bytes)))
+      ),
+      Effect.mapError(() => new InvalidOpInput("invalid_import_source"))
+    );
   let total: number;
   let pageItems: Array<{ index: number; item: OmnivoreItem; prefix: string }> =
     [];
@@ -118,16 +101,18 @@ export async function indexOmnivoreZip(
   if (chained) {
     total = files.at(-1)?.end ?? 0;
     if (total > MAX_IMPORT_CARDS) {
-      throw new InvalidOpInput("invalid_bookmark_count");
+      return yield* new InvalidOpInput("invalid_bookmark_count");
     }
     const needed = files.filter(
       (file) => file.end > cursor && file.start < pageEnd
     );
-    const lists = await inBatches(needed, readFile);
-    needed.forEach((file, fileIndex) => {
+    const lists = yield* Effect.forEach(needed, readFile, {
+      concurrency: PARALLEL_READS,
+    });
+    for (const [fileIndex, file] of needed.entries()) {
       const list = lists[fileIndex] ?? [];
       if (list.length !== file.end - file.start) {
-        throw new InvalidOpInput("invalid_import_source");
+        return yield* new InvalidOpInput("invalid_import_source");
       }
       list.forEach((item, offset) => {
         pageItems.push({
@@ -136,15 +121,17 @@ export async function indexOmnivoreZip(
           prefix: file.prefix,
         });
       });
-    });
+    }
   } else {
-    const lists = await inBatches(files, readFile);
+    const lists = yield* Effect.forEach(files, readFile, {
+      concurrency: PARALLEL_READS,
+    });
     const all = files.flatMap((file, fileIndex) =>
       (lists[fileIndex] ?? []).map((item) => ({ item, prefix: file.prefix }))
     );
     total = all.length;
     if (total > MAX_IMPORT_CARDS) {
-      throw new InvalidOpInput("invalid_bookmark_count");
+      return yield* new InvalidOpInput("invalid_bookmark_count");
     }
     pageItems = all.map((entry, index) => ({ index, ...entry }));
   }
@@ -152,22 +139,23 @@ export async function indexOmnivoreZip(
     ({ index }) => index >= cursor && index < pageEnd
   );
 
-  const highlights = await inBatches(pageItems, async ({ item, prefix }) => {
-    const entry =
-      typeof item.slug === "string"
-        ? entries.get(`${prefix}${omnivoreHighlightsPath(item.slug)}`)
-        : undefined;
-    if (!entry || entry.uncompressedSize > HIGHLIGHTS_LIMIT) {
-      return;
-    }
-    return await readZipEntry(
-      bucket,
-      key,
-      directory,
-      entry,
-      HIGHLIGHTS_LIMIT
-    ).then(decode, () => undefined);
-  });
+  const highlights = yield* Effect.forEach(
+    pageItems,
+    ({ item, prefix }) => {
+      const entry =
+        typeof item.slug === "string"
+          ? entries.get(`${prefix}${omnivoreHighlightsPath(item.slug)}`)
+          : undefined;
+      if (!entry || entry.uncompressedSize > HIGHLIGHTS_LIMIT) {
+        return Effect.succeed(undefined);
+      }
+      return zipEntry(bucket, key, directory, entry, HIGHLIGHTS_LIMIT).pipe(
+        Effect.map(decode),
+        Effect.catch(() => Effect.succeed(undefined))
+      );
+    },
+    { concurrency: PARALLEL_READS }
+  );
 
   const items: FilesImportIndexResult["items"] = [];
   let bytes = 0;
@@ -198,4 +186,4 @@ export async function indexOmnivoreZip(
     nextCursor: next < total ? next : null,
     sourceEtag: etag,
   };
-}
+});

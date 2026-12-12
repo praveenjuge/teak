@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
+import { Effect } from "effect";
 import {
   extractDocumentFileText,
   FILES_INSPECT_MAX_ARCHIVE_BYTES,
@@ -15,7 +16,7 @@ const recordingInspect = (outcome: FilesOpOutcome<FilesInspectResult>) => {
     calls,
     inspect: (params: FilesInspectParams) => {
       calls.push(params);
-      return Promise.resolve(outcome);
+      return Effect.succeed(outcome);
     },
   };
 };
@@ -26,11 +27,13 @@ describe("extractDocumentFileText", () => {
       kind: "ok",
       data: { text: "Minutes" },
     });
-    const result = await extractDocumentFileText(
-      inspect,
-      "k",
-      { id: "word", kind: "document" },
-      {}
+    const result = await Effect.runPromise(
+      extractDocumentFileText(
+        inspect,
+        "k",
+        { id: "word", kind: "document" },
+        {}
+      )
     );
     expect(result).toEqual({ text: "Minutes" });
     expect(calls[0]).toMatchObject({
@@ -44,11 +47,8 @@ describe("extractDocumentFileText", () => {
       kind: "ok",
       data: { facts: { pageCount: 3 }, text: "Paper" },
     });
-    const result = await extractDocumentFileText(
-      inspect,
-      "k",
-      { id: "pdf", kind: "pdf" },
-      {}
+    const result = await Effect.runPromise(
+      extractDocumentFileText(inspect, "k", { id: "pdf", kind: "pdf" }, {})
     );
     expect(result).toEqual({ pageCount: 3, text: "Paper" });
     expect(calls[0]).toMatchObject({
@@ -63,11 +63,8 @@ describe("extractDocumentFileText", () => {
       kind: "declined",
       message: "UNSUPPORTED",
     });
-    const result = await extractDocumentFileText(
-      inspect,
-      "k",
-      { id: "png", kind: "image" },
-      {}
+    const result = await Effect.runPromise(
+      extractDocumentFileText(inspect, "k", { id: "png", kind: "image" }, {})
     );
     expect(result).toEqual({ text: "" });
     expect(calls).toEqual([]);
@@ -80,11 +77,13 @@ describe("extractDocumentFileText", () => {
       message: "UNSUPPORTED",
     });
     expect(
-      await extractDocumentFileText(
-        inspect,
-        "k",
-        { id: "markdown", kind: "markdown" },
-        {}
+      await Effect.runPromise(
+        extractDocumentFileText(
+          inspect,
+          "k",
+          { id: "markdown", kind: "markdown" },
+          {}
+        )
       )
     ).toEqual({ text: "" });
   });

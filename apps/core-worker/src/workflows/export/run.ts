@@ -247,17 +247,16 @@ export const runExport = (
   let archiveStarted: string | undefined;
   const fail = (failureClass: ExportFailureClass) =>
     steps.run(`fail export (${failureClass})`, BACKEND_STEP, () =>
-      backendCall(async () => {
-        await backend.exports().failExport({
-          failureClass,
-          jobId,
-        });
-        if (archiveStarted) {
-          await queueObjectDeletions(
-            env,
-            exportArtifactObjectKeys(archiveStarted),
-            ops
-          );
+      Effect.gen(function* () {
+        yield* backendCall(() =>
+          backend.exports().failExport({
+            failureClass,
+            jobId,
+          })
+        );
+        const key = archiveStarted;
+        if (key) {
+          yield* queueObjectDeletions(env, exportArtifactObjectKeys(key), ops);
         }
         return null;
       })
@@ -338,10 +337,8 @@ export const runExport = (
             })
           ).pipe(
             Effect.ensuring(
-              Effect.promise(() =>
-                Promise.resolve()
-                  .then(() => env.BUCKET.delete(manifestKey))
-                  .catch(() => undefined)
+              Effect.tryPromise(() => env.BUCKET.delete(manifestKey)).pipe(
+                Effect.ignore
               )
             )
           )
@@ -477,13 +474,12 @@ export const runExport = (
     }
     const { ok: _ok, ...completed } = archive;
     yield* steps.run("complete export", BACKEND_STEP, () =>
-      backendCall(async () => {
-        await backend.exports().completeExport({
+      backendCall(() =>
+        backend.exports().completeExport({
           ...completed,
           jobId,
-        });
-        return null;
-      })
+        })
+      ).pipe(Effect.as(null))
     );
     settled = true;
     return { status: "ready" } satisfies { status: ExportOutcome };

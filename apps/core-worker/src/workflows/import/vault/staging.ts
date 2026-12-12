@@ -1,6 +1,7 @@
 import type { Doc } from "@teak/api/appApi/model";
 import type { CardType } from "@teak/shared/constants";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
+import { Result } from "effect";
 import {
   createCardForUser,
   findCardByUrl,
@@ -211,9 +212,8 @@ const createImportedCard = (
     return { kind: "duplicate" };
   }
   const cached = snapshotImportFolderCache(folderCache);
-  let cardId: string;
-  try {
-    ({ cardId } = ctx.savepoint(() =>
+  const created = Result.try(() =>
+    ctx.savepoint(() =>
       createCardForUser(
         ctx,
         {
@@ -254,11 +254,14 @@ const createImportedCard = (
           source: "import",
         }
       )
-    ));
-  } catch (error) {
+    )
+  );
+  if (Result.isFailure(created)) {
+    const error = created.failure;
     restoreImportFolderCache(folderCache, cached);
     return { kind: "error", ...errorData(error) };
   }
+  const { cardId } = created.success;
   if (item.highlights?.length) {
     insertImportedHighlights(
       ctx,

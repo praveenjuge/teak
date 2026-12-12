@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import type { ParsedBookmarkItem } from "./bookmarks";
 import { readCsvTable } from "./csv";
 import {
@@ -9,13 +10,8 @@ import {
 
 const SOURCE = "Instapaper";
 
-const parseJsonOrUndefined = (raw: string): unknown => {
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return undefined;
-  }
-};
+const parseJsonOrUndefined = (raw: string): unknown =>
+  Result.try(() => JSON.parse(raw)).pipe(Result.getOrElse(() => undefined));
 
 function parseTags(raw: string): string[] {
   if (!raw) {
