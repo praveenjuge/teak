@@ -51,6 +51,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "@effect/tsgo": "0.76.2",
+    "effect": "catalog:",
     "simple-git-hooks": "^2.14.0",
     "turbo": "^2.11.14",
     "ultracite": "8.3.2"

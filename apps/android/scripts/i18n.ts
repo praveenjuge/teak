@@ -4,13 +4,14 @@
  *   bun --no-env-file run apps/android/scripts/i18n.ts --write
  */
 import { resolve } from "node:path";
+import { Effect } from "effect";
 import {
   type Locale,
   SUPPORTED_LOCALES,
 } from "../../../packages/i18n/src/locales";
 import {
   type Arguments,
-  loadNativeCatalogs,
+  nativeCatalogs,
   parseNativeMessage,
   position,
   type Segment,
@@ -91,10 +92,8 @@ const resourceEntry = (key: string, message: string, args: Arguments) => {
   );
 };
 
-export const renderAndroidResources = async (): Promise<
-  Map<string, string>
-> => {
-  const { messages, arguments: args } = await loadNativeCatalogs(
+const rendered = Effect.gen(function* () {
+  const { messages, arguments: args } = yield* nativeCatalogs(
     MESSAGES_DIR,
     "android"
   );
@@ -159,7 +158,10 @@ ${mapEntries(plural, "plurals")}
     ].join("\n")
   );
   return files;
-};
+});
+
+export const renderAndroidResources = (): Promise<Map<string, string>> =>
+  Effect.runPromise(rendered);
 
 if (import.meta.main) {
   const files = await renderAndroidResources();

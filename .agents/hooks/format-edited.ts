@@ -7,32 +7,36 @@
 // next step, so it never races a later edit. Never fails the tool call.
 import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
+import { Effect } from "effect";
 
 const root = join(import.meta.dir, "../..");
 const biome = join(root, "node_modules/.bin/biome");
 
-try {
-  const input = (await Bun.stdin.json()) as {
+const format = Effect.gen(function* () {
+  const input = (yield* Effect.tryPromise(() => Bun.stdin.json())) as {
     tool_input?: { file_path?: unknown };
-  };
-  const file = input.tool_input?.file_path;
+  } | null;
+  const file = input?.tool_input?.file_path;
   const inside =
     typeof file === "string" &&
     !relative(root, file).startsWith("..") &&
     !relative(root, file).includes("node_modules");
   if (inside && existsSync(file) && existsSync(biome)) {
-    Bun.spawnSync(
-      [
-        biome,
-        "format",
-        "--write",
-        "--no-errors-on-unmatched",
-        "--files-ignore-unknown=true",
-        file,
-      ],
-      { cwd: root, stderr: "ignore", stdout: "ignore", timeout: 15_000 }
+    yield* Effect.try(() =>
+      Bun.spawnSync(
+        [
+          biome,
+          "format",
+          "--write",
+          "--no-errors-on-unmatched",
+          "--files-ignore-unknown=true",
+          file,
+        ],
+        { cwd: root, stderr: "ignore", stdout: "ignore", timeout: 15_000 }
+      )
     );
   }
-} catch {
-  // A malformed payload or a missing Biome leaves the file as it was.
-}
+});
+
+// A malformed payload or a missing Biome leaves the file as it was.
+await Effect.runPromise(Effect.ignore(format));

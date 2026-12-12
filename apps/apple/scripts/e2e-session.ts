@@ -6,13 +6,15 @@
  * apps/apple/scripts/ui-tests.sh instead.
  */
 
+import { Effect } from "effect";
+import { FetchHttpClient } from "effect/http";
 import { EMULATOR_CLIENT_ID } from "../../../scripts/dev/local-stack/config.ts";
 import {
-  createSession,
   type E2eSession,
   type E2eUrls,
   e2eUrls,
   loadE2eStack,
+  makeSession,
 } from "../../../scripts/lib/e2e-session.ts";
 
 export { loopbackUrl } from "../../../scripts/lib/e2e-session.ts";
@@ -46,17 +48,30 @@ export const runnerExports = (
     .join("\n");
 
 if (import.meta.main) {
-  if (process.argv.includes("--runner-env")) {
-    try {
-      console.log(runnerExports(e2eUrls(loadE2eStack())));
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exit(1);
+  const launch = Effect.gen(function* () {
+    if (process.argv.includes("--runner-env")) {
+      const exports = yield* Effect.try({
+        try: () => runnerExports(e2eUrls(loadE2eStack())),
+        catch: (cause) =>
+          cause instanceof Error ? cause.message : String(cause),
+      });
+      console.log(exports);
+      return;
     }
-  } else {
-    const session = await createSession("apple");
+    const session = yield* makeSession("apple");
     for (const [key, value] of Object.entries(launchEnvironment(session))) {
       console.log(`${key}=${value}`);
     }
-  }
+  });
+  await Effect.runPromise(
+    launch.pipe(
+      Effect.provide(FetchHttpClient.layer),
+      Effect.catch((error) =>
+        Effect.sync(() => {
+          console.error(typeof error === "string" ? error : error.message);
+          process.exitCode = 1;
+        })
+      )
+    )
+  );
 }

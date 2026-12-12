@@ -11,6 +11,8 @@
  */
 
 import { join } from "node:path";
+import { Effect } from "effect";
+import { FetchHttpClient, HttpClient } from "effect/http";
 import { coreWorkerOrigin } from "../../../../scripts/dev/local-stack/config.ts";
 import { startsSignIn } from "../../../../scripts/dev/smoke-web-session.ts";
 import { currentStack } from "../../../../scripts/lib/stack-state.ts";
@@ -24,55 +26,56 @@ const report = (level: Level, detail: string) => {
   console.log(`${{ ok: "✓", warn: "!", fail: "✗" }[level]} ${detail}`);
 };
 
-const checkWeb = async (appOrigin: string, authOrigin: string) => {
-  try {
-    const response = await fetch(`${appOrigin}/`, {
-      redirect: "manual",
-      signal: AbortSignal.timeout(30_000),
-    });
-    const location = response.headers.get("location") ?? "";
+const probe = (
+  label: string,
+  url: string,
+  timeoutMs: number,
+  check: (status: number, location: string) => void
+) =>
+  Effect.gen(function* () {
+    const client = yield* HttpClient.HttpClient;
+    const response = yield* client.get(url);
+    yield* Effect.try(() =>
+      check(response.status, response.headers.location ?? "")
+    );
+  }).pipe(
+    Effect.timeout(timeoutMs),
+    Effect.catch((error) =>
+      Effect.sync(() =>
+        report("fail", `${label}: ${url} unreachable (${error.message})`)
+      )
+    )
+  );
+
+const checkWeb = (appOrigin: string, authOrigin: string) =>
+  probe("web", `${appOrigin}/`, 30_000, (status, location) => {
     // No session is sent, so a healthy app sends the page load straight to
     // AuthKit's authorize endpoint, with this app's /callback, or to its own
     // sign-in route.
-    if (startsSignIn(response.status, location, appOrigin, authOrigin)) {
+    if (startsSignIn(status, location, appOrigin, authOrigin)) {
       report(
         "ok",
-        `web: ${appOrigin}/ answered ${response.status}, redirecting anonymous visitors to sign-in`
+        `web: ${appOrigin}/ answered ${status}, redirecting anonymous visitors to sign-in`
       );
     } else {
       report(
         "fail",
-        `web: anonymous ${appOrigin}/ answered ${response.status}${location ? ` to ${location}` : ""}, not a redirect to sign-in`
+        `web: anonymous ${appOrigin}/ answered ${status}${location ? ` to ${location}` : ""}, not a redirect to sign-in`
       );
     }
-  } catch (error) {
-    report(
-      "fail",
-      `web: ${appOrigin}/ unreachable (${error instanceof Error ? error.message : String(error)})`
-    );
-  }
-};
+  }).pipe(
+    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" })
+  );
 
-/**
- * Whether one of the stack's Workers answers its health route. Both reload
- * this checkout's code on save, so a healthy one is serving this tree.
- */
-const checkWorker = async (label: string, url: string) => {
-  try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+const checkWorker = (label: string, url: string) =>
+  probe(label, url, 15_000, (status) =>
     report(
-      response.ok ? "ok" : "fail",
-      `${label}: ${url} answered ${response.status}`
-    );
-  } catch (error) {
-    report(
-      "fail",
-      `${label}: ${url} unreachable (${error instanceof Error ? error.message : String(error)})`
-    );
-  }
-};
+      status >= 200 && status < 300 ? "ok" : "fail",
+      `${label}: ${url} answered ${status}`
+    )
+  );
 
-const main = async () => {
+const main = Effect.gen(function* () {
   const { phase, state } = currentStack(ROOT);
   if (!state) {
     report("fail", "stack: not running. Start it with `bun run dev --detach`.");
@@ -103,13 +106,16 @@ const main = async () => {
     );
   }
   // The stack signs in through the WorkOS emulator it records.
-  await checkWeb(state.urls.appOrigin, state.urls.emulatorOrigin);
-  await checkWorker("backend", `${state.urls.apiOrigin}/v1/healthz`);
-  await checkWorker("core worker", `${coreWorkerOrigin(state.ports)}/__health`);
-};
+  yield* checkWeb(state.urls.appOrigin, state.urls.emulatorOrigin);
+  yield* checkWorker("backend", `${state.urls.apiOrigin}/v1/healthz`);
+  yield* checkWorker(
+    "core worker",
+    `${coreWorkerOrigin(state.ports)}/__health`
+  );
+});
 
 if (import.meta.main) {
-  await main();
+  await Effect.runPromise(main.pipe(Effect.provide(FetchHttpClient.layer)));
   const failed = results.some((result) => result.level === "fail");
   console.log(failed ? "doctor: do not drive this stack" : "doctor: ok");
   process.exit(failed ? 1 : 0);
