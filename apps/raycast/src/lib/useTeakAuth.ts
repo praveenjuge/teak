@@ -3,7 +3,7 @@ import { Cause, Effect } from "effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { getUserFacingErrorMessage } from "./apiErrors";
-import { getTeakAccessToken } from "./oauth";
+import { teakAccessToken } from "./oauth";
 
 export interface TeakAuthState {
   error: string | null;
@@ -16,12 +16,7 @@ export interface TeakAuthState {
  * Whether this Mac has a usable Teak sign-in. One Atom for the command, so
  * every view in it sees a sign-in or sign-out at once.
  */
-export const signedInAtom = Atom.make(
-  Effect.map(
-    Effect.tryPromise({ try: () => getTeakAccessToken(), catch: (e) => e }),
-    Boolean,
-  ),
-);
+export const signedInAtom = Atom.make(Effect.map(teakAccessToken, Boolean));
 
 export function useTeakAuth(): TeakAuthState {
   const result = useAtomValue(signedInAtom);

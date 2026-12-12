@@ -1,6 +1,6 @@
 import { useAtomSubscribe, useAtomValue } from "@effect/atom-react";
 import { Action, ActionPanel, Detail, Icon } from "@raycast/api";
-import { Cause, Effect } from "effect";
+import { Cause } from "effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { useRef, useState } from "react";
@@ -11,10 +11,8 @@ import { hasSignedOutThisRun } from "./SignOutAction";
 
 // Opening the view starts sign-in once; it stays settled while the view is
 // up, so a failed sign-in waits for the person instead of opening again.
-const signInAtom = Atom.make(
-  Effect.tryPromise({ try: () => signInTeak(), catch: (e) => e }),
-);
-const notStarted = Atom.make(AsyncResult.initial<void, unknown>());
+const signInAtom = Atom.make(signInTeak);
+const notStarted = Atom.make(AsyncResult.initial<void, Error>());
 
 interface SignInDetailProps {
   error?: string | null;

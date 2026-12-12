@@ -1,6 +1,7 @@
 import { Cause, Effect, Exit, Layer } from "effect";
-import { TeakApiError } from "teak-sdk";
-import { TeakClient } from "teak-sdk/effect";
+// From the Effect entry: the published SDK bundles each entry on its own, so
+// only this class matches what the Effect client fails with.
+import { TeakApiError, TeakClient } from "teak-sdk/effect";
 import {
   RaycastApiError,
   type RaycastApiErrorCode,

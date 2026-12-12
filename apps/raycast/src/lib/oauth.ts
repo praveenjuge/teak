@@ -1,12 +1,13 @@
 import { LocalStorage, OAuth } from "@raycast/api";
+import { Effect, Fiber, Semaphore } from "effect";
+import type { OAuthSignOutResult, TokenProvider } from "teak-sdk";
 import {
-  createOAuthSession,
+  makeOAuthSession,
   type OAuthCredentials,
-  type OAuthSession,
-  type OAuthSignOutResult,
+  OAuthForeignFailure,
+  type OAuthSessionEffects,
   TeakApiError,
-  type TokenProvider,
-} from "teak-sdk";
+} from "teak-sdk/effect";
 import { RaycastApiError } from "./apiErrors";
 import { getApiBaseUrl } from "./constants";
 
@@ -59,16 +60,20 @@ const legacyClient = (providerId: string) =>
     providerId,
   });
 
-const moveLegacyCredentials = async (): Promise<OAuthCredentials | null> => {
-  const entries = Object.entries(await LocalStorage.allItems()).filter(
-    ([key]) => key.startsWith(legacyPrefix()),
-  );
+// Raycast's storage, as Effects. A failure there is the error Raycast threw.
+const storage = <A>(work: () => Promise<A>) =>
+  Effect.tryPromise({ try: work, catch: (error) => error });
+
+const moveLegacyCredentials = Effect.gen(function* () {
+  const entries = Object.entries(
+    yield* storage(() => LocalStorage.allItems()),
+  ).filter(([key]) => key.startsWith(legacyPrefix()));
   let moved: OAuthCredentials | null = null;
   for (const [key, value] of entries) {
     const connection = parseLegacy(value);
     if (connection) {
       const client = legacyClient(connection.providerId);
-      const tokens = await client.getTokens();
+      const tokens = yield* storage(() => client.getTokens());
       if (!moved && tokens?.refreshToken) {
         moved = {
           accessToken: tokens.accessToken,
@@ -82,147 +87,169 @@ const moveLegacyCredentials = async (): Promise<OAuthCredentials | null> => {
           clientId: connection.clientId,
         };
       }
-      await client.removeTokens();
+      yield* storage(() => client.removeTokens());
     }
-    await LocalStorage.removeItem(key);
+    yield* storage(() => LocalStorage.removeItem(key));
   }
   if (moved) {
-    await LocalStorage.setItem(credentialsKey(), JSON.stringify(moved));
+    const saved = JSON.stringify(moved);
+    yield* storage(() => LocalStorage.setItem(credentialsKey(), saved));
   }
   return moved;
-};
+});
 
-const readCredentials = async (): Promise<OAuthCredentials | null> => {
-  const saved = await LocalStorage.getItem<string>(credentialsKey());
-  if (saved) {
-    try {
-      return JSON.parse(saved) as OAuthCredentials;
-    } catch {
-      await LocalStorage.removeItem(credentialsKey());
-      return null;
-    }
+const readCredentials = Effect.gen(function* () {
+  const saved = yield* storage(() =>
+    LocalStorage.getItem<string>(credentialsKey()),
+  );
+  if (!saved) {
+    return yield* moveLegacyCredentials;
   }
-  return moveLegacyCredentials();
-};
+  try {
+    return JSON.parse(saved) as OAuthCredentials;
+  } catch {
+    yield* storage(() => LocalStorage.removeItem(credentialsKey()));
+    return null;
+  }
+});
+
+const writeCredentials = (credentials: OAuthCredentials | null) =>
+  credentials
+    ? storage(() =>
+        LocalStorage.setItem(credentialsKey(), JSON.stringify(credentials)),
+      )
+    : storage(() => LocalStorage.removeItem(credentialsKey()));
 
 // Credential work runs one at a time: a refresh rotates the refresh token.
-let queue: Promise<unknown> = Promise.resolve();
-const lock = <T>(work: () => Promise<T>): Promise<T> => {
-  const run = queue.then(work, work);
-  queue = run.catch(() => undefined);
-  return run;
-};
+const credentialLock = Semaphore.makeUnsafe(1);
 
-let session: OAuthSession | undefined;
-const teakSession = (): OAuthSession => {
-  session ??= createOAuthSession({
+let session: OAuthSessionEffects | undefined;
+const teakSession = (): OAuthSessionEffects => {
+  session ??= makeOAuthSession({
     apiUrl: getApiBaseUrl(),
     surface: "raycast",
-    lock,
+    // The session hands over work that always settles (its outcome as an
+    // Exit), so holding the permit around the Promise is enough.
+    lock: (work) =>
+      Effect.runPromise(credentialLock.withPermit(Effect.promise(work))),
     store: {
-      read: readCredentials,
+      read: () => Effect.runPromise(readCredentials),
       write: (credentials) =>
-        credentials
-          ? LocalStorage.setItem(credentialsKey(), JSON.stringify(credentials))
-          : LocalStorage.removeItem(credentialsKey()),
+        Effect.runPromise(Effect.asVoid(writeCredentials(credentials))),
     },
   });
   return session;
 };
 
+/** What a session step failed with, as the error that started it. */
+const unwrapped = (error: unknown) =>
+  error instanceof OAuthForeignFailure ? error.cause : error;
+
 /**
  * A failure from sign-in in Raycast's terms: discovery and fetch failures
  * (plain errors) mean Teak couldn't be reached.
  */
-export const asTeakError = (error: unknown): Error =>
-  error instanceof RaycastApiError ||
-  (error instanceof TeakApiError && error.kind !== "network")
-    ? error
+export const asTeakError = (error: unknown): Error => {
+  const cause = unwrapped(error);
+  return cause instanceof RaycastApiError ||
+    (cause instanceof TeakApiError && cause.kind !== "network")
+    ? cause
     : new RaycastApiError("NETWORK_ERROR");
+};
 
-let signingIn: Promise<void> | null = null;
+/** The session's saved access token, or null; failures in Raycast's terms. */
+const savedToken = (rejectedToken?: string) =>
+  Effect.mapError(
+    Effect.suspend(() =>
+      teakSession().accessToken(rejectedToken ? { rejectedToken } : {}),
+    ),
+    asTeakError,
+  );
 
-/** Opens the browser to sign in, once at a time. */
-export const signInTeak = (): Promise<void> => {
-  signingIn ??= (async () => {
-    // Another command may have signed in meanwhile.
-    if (await teakSession().tokenProvider().getAccessToken()) {
-      return;
-    }
-    const { redirectURI } = await browser.authorizationRequest({
+const browserSignIn = Effect.gen(function* () {
+  // Another command may have signed in meanwhile.
+  if (yield* savedToken()) {
+    return;
+  }
+  const { redirectURI } = yield* storage(() =>
+    browser.authorizationRequest({
       endpoint: getApiBaseUrl(),
       clientId: "teak-raycast",
       scope: "",
-    });
-    await teakSession().signIn({
-      redirectUri: redirectURI,
-      // Raycast's redirect page hands back only the code; the state is the
-      // one this request sent, which Raycast matched to it.
-      authorize: async (url) => {
-        const { authorizationCode } = await browser.authorize({
-          url: url.href,
-        });
+    }),
+  );
+  yield* teakSession().signIn({
+    redirectUri: redirectURI,
+    // Raycast's redirect page hands back only the code; the state is the
+    // one this request sent, which Raycast matched to it.
+    authorize: (url) =>
+      browser.authorize({ url: url.href }).then(({ authorizationCode }) => {
         const redirect = new URL(redirectURI);
         redirect.searchParams.set("code", authorizationCode);
         redirect.searchParams.set("state", url.searchParams.get("state") ?? "");
         return redirect;
-      },
-    });
-  })().finally(() => {
-    signingIn = null;
+      }),
   });
-  return signingIn;
-};
+}).pipe(Effect.mapError(asTeakError));
+
+let signingIn: Fiber.Fiber<void, Error> | undefined;
+
+/** Opens the browser to sign in, once at a time. */
+export const signInTeak: Effect.Effect<void, Error> = Effect.suspend(() => {
+  if (!signingIn) {
+    const work = Effect.runFork(browserSignIn);
+    signingIn = work;
+    work.addObserver(() => {
+      if (signingIn === work) {
+        signingIn = undefined;
+      }
+    });
+  }
+  return Fiber.join(signingIn);
+});
 
 export type AuthMode = "interactive" | "silent";
 
 /**
- * The token provider for API calls. `interactive` opens the browser when
- * there is no usable sign-in; `silent` (no-view commands) reports
- * SIGN_IN_REQUIRED instead.
+ * The token for an API call. `interactive` opens the browser when there is
+ * no usable sign-in; `silent` (no-view commands) reports SIGN_IN_REQUIRED.
  */
-export const teakTokenProvider = (mode: AuthMode): TokenProvider => {
-  const provider = teakSession().tokenProvider();
-  const orSignIn = async (token: string | null) => {
-    if (token) {
-      return token;
-    }
-    if (mode !== "silent") {
-      await signInTeak();
-      // Through the provider, so a 401 for this token refreshes it.
-      const signedIn = await provider.getAccessToken();
-      if (signedIn) {
-        return signedIn;
-      }
-    }
-    throw new RaycastApiError("SIGN_IN_REQUIRED", 401);
-  };
-  return {
-    getAccessToken: () =>
-      Promise.resolve(provider.getAccessToken())
-        .then(orSignIn)
-        .catch((error: unknown) => {
-          throw asTeakError(error);
-        }),
-    onUnauthorized: (rejectedToken) =>
-      Promise.resolve(provider.onUnauthorized?.(rejectedToken) ?? null)
-        .then((token) => (mode === "silent" ? token : orSignIn(token)))
-        .catch((error: unknown) => {
-          throw asTeakError(error);
-        }),
-  };
+const tokenOrSignIn = (mode: AuthMode, token: string | null) => {
+  if (token) {
+    return Effect.succeed(token);
+  }
+  const required = Effect.fail(new RaycastApiError("SIGN_IN_REQUIRED", 401));
+  return mode === "silent"
+    ? required
+    : signInTeak.pipe(
+        // Through the session, so a 401 for this token refreshes it.
+        Effect.andThen(savedToken()),
+        Effect.flatMap((signedIn) =>
+          signedIn ? Effect.succeed(signedIn) : required,
+        ),
+      );
 };
 
+/** The token provider the SDK client asks before each request. */
+export const teakTokenProvider = (mode: AuthMode): TokenProvider => ({
+  getAccessToken: () =>
+    Effect.runPromise(
+      Effect.flatMap(savedToken(), (token) => tokenOrSignIn(mode, token)),
+    ),
+  onUnauthorized: (rejectedToken) =>
+    Effect.runPromise(
+      Effect.flatMap(savedToken(rejectedToken), (token) =>
+        mode === "silent" ? Effect.succeed(token) : tokenOrSignIn(mode, token),
+      ),
+    ),
+});
+
 /** A usable sign-in, refreshed if it expired; null when there is none. */
-export const getTeakAccessToken = (): Promise<string | null> =>
-  Promise.resolve(teakSession().tokenProvider().getAccessToken()).catch(
-    (error: unknown) => {
-      throw asTeakError(error);
-    },
-  );
+export const teakAccessToken: Effect.Effect<string | null, Error> =
+  savedToken();
 
 export type SignOutResult = OAuthSignOutResult;
 
 /** Disconnects this Mac from Teak and clears its sign-in. */
-export const signOutTeak = (): Promise<SignOutResult> =>
-  teakSession().signOut();
+export const signOutTeak: Effect.Effect<SignOutResult, unknown> =
+  Effect.suspend(() => teakSession().signOut).pipe(Effect.mapError(unwrapped));

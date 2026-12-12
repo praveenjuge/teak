@@ -1,4 +1,5 @@
 import { Action, Icon, showToast, Toast } from "@raycast/api";
+import { Effect } from "effect";
 import { type SignOutResult, signOutTeak } from "../lib/oauth";
 
 // Raycast runs each command fresh, so this lasts until the command closes.
@@ -22,7 +23,7 @@ export function SignOutAction({
         let result: SignOutResult;
         try {
           await beforeSignOut?.();
-          result = await signOutTeak();
+          result = await Effect.runPromise(signOutTeak);
         } catch (error) {
           await showToast({
             style: Toast.Style.Failure,
