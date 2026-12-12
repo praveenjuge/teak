@@ -11,13 +11,14 @@ import {
 } from "@raycast/api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  getCardById,
   getRecoveryHint,
   getUserFacingErrorMessage,
   RaycastApiError,
   type RaycastCard,
+  runTeak,
   setCardFavorite,
 } from "../lib/api";
+import { useTeakRead } from "../lib/atoms";
 import {
   formatFileSize,
   formatLinkCategory,
@@ -34,6 +35,7 @@ import {
 } from "../lib/cardDetailModel";
 import { formatDate, formatDateTime } from "../lib/dateFormat";
 import { doneStatusLabel, isDone } from "../lib/doneStates";
+import { cardAtom } from "../lib/reads";
 import {
   deleteCardForever,
   moveCardToTrash,
@@ -109,9 +111,7 @@ export function CardDetail({
   const [cardState, setCardState] = useState(card);
   const [isDeleting, setIsDeleting] = useState(false);
   // A list holds cards without their `[[` links; the single-card read has them.
-  const [linkRefs, setLinkRefs] = useState<
-    Pick<RaycastCard, "backlinks" | "links">
-  >({ backlinks: card.backlinks, links: card.links });
+  const fullCard = useTeakRead(cardAtom(card.id)).data;
   const cardStateRef = useRef(card);
   const isOpenRef = useRef<boolean>(true);
   const favoriteMutationRef = useRef<FavoriteMutationState>({
@@ -158,9 +158,8 @@ export function CardDetail({
         const desiredValue = mutationState.desired;
 
         try {
-          const updated = await setCardFavorite(
-            current.id,
-            desiredValue,
+          const updated = await runTeak(
+            setCardFavorite(current.id, desiredValue),
             "interactive",
           );
           mutationState.lastServer = updated.isFavorited;
@@ -314,20 +313,6 @@ export function CardDetail({
     };
   }, [card.id, card]);
 
-  useEffect(() => {
-    let isMounted = true;
-    getCardById(card.id, "interactive")
-      .then((full) => {
-        if (isMounted) {
-          setLinkRefs({ backlinks: full.backlinks, links: full.links });
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      isMounted = false;
-    };
-  }, [card.id]);
-
   // Leaving the detail sends a favorite change still waiting on its debounce,
   // since the list already shows it.
   useEffect(() => {
@@ -353,10 +338,10 @@ export function CardDetail({
     () =>
       getDetailMarkdown({
         ...cardState,
-        backlinks: cardState.backlinks ?? linkRefs.backlinks,
-        links: cardState.links ?? linkRefs.links,
+        backlinks: cardState.backlinks ?? fullCard?.backlinks ?? card.backlinks,
+        links: cardState.links ?? fullCard?.links ?? card.links,
       }),
-    [cardState, linkRefs],
+    [card, cardState, fullCard],
   );
   const byline = getLinkByline(cardState);
   const publishedDate = getLinkPublishedDate(cardState);

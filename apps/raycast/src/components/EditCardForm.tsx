@@ -13,6 +13,7 @@ import type { RaycastCard } from "../lib/api";
 import {
   getRecoveryHint,
   getUserFacingErrorMessage,
+  runTeak,
   updateCard,
 } from "../lib/api";
 import { hiddenAfterTaggingMessage, newlyHiddenTag } from "../lib/hiddenTags";
@@ -95,16 +96,15 @@ export function EditCardForm({ card, onCardUpdated }: EditCardFormProps) {
         canEditContent && values.content !== card.content
           ? values.content
           : undefined;
-      const updated = await updateCard(
-        card.id,
-        {
+      const updated = await runTeak(
+        updateCard(card.id, {
           content,
           notes: values.notes.trim() ? values.notes.trim() : null,
           removeAiTags: removeAiTags.length > 0 ? removeAiTags : undefined,
           removeColors: removeColors.length > 0 ? removeColors : undefined,
           addColors: addColors.length > 0 ? addColors : undefined,
           tags: parseTags(values.tags) ?? [],
-        },
+        }),
         "interactive",
       );
       onCardUpdated(updated);

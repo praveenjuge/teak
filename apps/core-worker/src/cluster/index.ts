@@ -1,8 +1,7 @@
 import * as CloudflareCluster from "@effect/platform-cloudflare/CloudflareCluster";
 import * as CloudflareDurableObjects from "@effect/platform-cloudflare/CloudflareDurableObjects";
-import { Cron, Effect, Layer, ManagedRuntime } from "effect";
-import { ClusterCron } from "effect/cluster";
-import { cleanUpIdempotencyKeys } from "../backend/background/sweeps";
+import { Effect, Layer, ManagedRuntime } from "effect";
+import type { Env } from "../backend/env";
 import { type BindingsEnv, bindingsLayer } from "../services";
 import type { BackgroundEnv } from "../workflows/runtime";
 import {
@@ -11,6 +10,9 @@ import {
   aiBackfillLayer,
   ClusterWorkerEnv,
 } from "./aiBackfill";
+import { CLUSTER_CRONS, ClusterCronEnv, clusterCronsLayer } from "./crons";
+
+export { CLUSTER_CRONS } from "./crons";
 
 // Effect Cluster on Durable Objects (@effect/platform-cloudflare, a pilot):
 // the four cluster classes the Worker re-exports (src/index.ts) hold its
@@ -20,7 +22,8 @@ import {
 // object's alarm.
 
 /** The cluster's Durable Object namespaces. */
-export type ClusterEnv = BindingsEnv &
+export type ClusterEnv = Env &
+  BindingsEnv &
   BackgroundEnv & {
     CLUSTER_ENTITY: DurableObjectNamespace;
     CLUSTER_QUEUE: DurableObjectNamespace;
@@ -28,33 +31,13 @@ export type ClusterEnv = BindingsEnv &
     CLUSTER_WORKFLOW: DurableObjectNamespace;
   };
 
-/**
- * Expired idempotency keys, deleted at :45 every hour (it ran as one of the
- * Worker's crons before, `runCrons`).
- */
-const IdempotencyCleanup = ClusterCron.make({
-  name: "idempotency-cleanup",
-  cron: Cron.parseUnsafe("45 * * * *", "UTC"),
-  execute: cleanUpIdempotencyKeys().pipe(
-    Effect.tap((deleted) =>
-      Effect.log("[cluster] idempotency keys cleaned up").pipe(
-        Effect.annotateLogs({ deleted })
-      )
-    ),
-    Effect.asVoid,
-    Effect.withSpan("cron idempotency-cleanup")
-  ),
-});
-
-/** The `ClusterCron`s the cluster runs, by name. */
-export const CLUSTER_CRONS = ["idempotency-cleanup"] as const;
-
 /** The cluster's entities; `ClusterCron`s bring their own. */
 const ENTITIES = [AiBackfillLane] as const;
 
 export const clusterLayer = (env: ClusterEnv) =>
-  Layer.mergeAll(IdempotencyCleanup, aiBackfillLayer).pipe(
+  Layer.mergeAll(clusterCronsLayer, aiBackfillLayer).pipe(
     Layer.provide(Layer.succeed(ClusterWorkerEnv, env)),
+    Layer.provide(Layer.succeed(ClusterCronEnv, env)),
     Layer.provideMerge(
       CloudflareCluster.layer({
         entities: ENTITIES,

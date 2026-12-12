@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { act, createElement, type ReactNode } from "react";
+import { isolatedRoot } from "./atomRoot";
 import {
   createRaycastApiMock,
   raycastLocalStorageMock,
@@ -65,7 +66,7 @@ beforeEach(async () => {
   await seedTeakSignIn();
   container = document.createElement("div");
   document.body.append(container);
-  root = createRoot(container);
+  root = isolatedRoot(createRoot(container));
   browserCount = 0;
 });
 afterEach(async () => {

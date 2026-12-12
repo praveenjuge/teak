@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import {
   Action,
   ActionPanel,
@@ -8,13 +9,18 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { useEffect, useRef, useState } from "react";
+import { Effect } from "effect";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import { useRef, useState } from "react";
 import { SignInDetail } from "./components/SignInDetail";
 import { SignOutAction } from "./components/SignOutAction";
 import {
   getRecoveryHint,
   getUserFacingErrorMessage,
+  type QuickSaveResponse,
   quickSaveCard,
+  runTeak,
 } from "./lib/api";
 import { parseCaptureExtras, savedToastText } from "./lib/capture";
 import { useTeakAuth } from "./lib/useTeakAuth";
@@ -25,10 +31,7 @@ interface FormValues {
   tags: string;
 }
 
-const addSuccessActions = (
-  toast: Toast,
-  result: Awaited<ReturnType<typeof quickSaveCard>>,
-) => {
+const addSuccessActions = (toast: Toast, result: QuickSaveResponse) => {
   const appUrl = result.appUrl;
   if (appUrl) {
     toast.primaryAction = {
@@ -50,6 +53,15 @@ const addSuccessActions = (
   }
 };
 
+// The clipboard's text, if it holds text. A copied file reads back as its
+// name, so it counts as none; Save Clipboard uploads the file.
+const clipboardTextAtom = Atom.make(
+  Effect.tryPromise(() => Clipboard.read()).pipe(
+    Effect.map((clipboard) => (clipboard.file ? undefined : clipboard.text)),
+    Effect.orElseSucceed(() => undefined),
+  ),
+);
+
 export default function QuickSaveCommand() {
   const [content, setContent] = useState("");
   const [tags, setTags] = useState("");
@@ -65,24 +77,16 @@ export default function QuickSaveCommand() {
     refresh: refreshAuth,
   } = useTeakAuth();
 
-  useEffect(() => {
-    let isMounted = true;
-
-    const loadClipboardText = async () => {
-      const clipboard = await Clipboard.read().catch(() => undefined);
-      // A copied file reads back as its name; Save Clipboard uploads the file.
-      const clipboardText = clipboard?.file ? undefined : clipboard?.text;
-      if (isMounted && clipboardText?.trim()) {
-        setContent((current) => (current.trim() ? current : clipboardText));
-      }
-    };
-
-    void loadClipboardText();
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+  // The clipboard's text fills an empty box once, when it's read.
+  const clipboard = useAtomValue(clipboardTextAtom);
+  const [prefilled, setPrefilled] = useState(false);
+  if (!prefilled && AsyncResult.isSuccess(clipboard)) {
+    setPrefilled(true);
+    const clipboardText = clipboard.value;
+    if (clipboardText?.trim()) {
+      setContent((current) => (current.trim() ? current : clipboardText));
+    }
+  }
 
   const handleSubmit = async (values: FormValues) => {
     if (savingRef.current) {
@@ -105,12 +109,12 @@ export default function QuickSaveCommand() {
     });
 
     try {
-      const result = await quickSaveCard(
-        {
+      const result = await runTeak(
+        quickSaveCard({
           content: values.content,
           source: "raycast_quick_save",
           ...parseCaptureExtras(values),
-        },
+        }),
         "interactive",
       );
       addSuccessActions(toast, result);

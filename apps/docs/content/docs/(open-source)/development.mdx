@@ -116,6 +116,7 @@ An override is only for a dependency whose own range keeps out the version we ne
 - `react`, `react-dom`, `@types/react`, `@types/react-dom`, `playwright-core`: `@raycast/api` and `@e2e-dev/web` pin exact versions, so the pin keeps one copy across the monorepo. Each has the same version in the catalog; move both together (`scripts/repo/repo-hygiene.test.ts` checks).
 - `esbuild`: Wrangler pins one version, and the override keeps one patched copy for every tool that bundles.
 - `@tiptap/markdown` → `marked`: the editor still asks for marked 17, and has to read notes with the same marked 18 as the rest of Teak, or a note with an empty list item falls back to plain Markdown.
+- `teak-sdk` → `workspace:*`: Raycast pins `teak-sdk` from npm for the store build, and in the monorepo it builds and tests against the workspace SDK instead ([Workspaces](/docs/workspaces#raycast-extension-appsraycast) says how the pin moves).
 - Raycast's `minimatch`: ESLint and `typescript-estree` still ask for minimatch 10, and every 10.x has open advisories.
 
 ## The local stack

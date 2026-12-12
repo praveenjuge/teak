@@ -8,6 +8,7 @@ import {
   getUserFacingErrorMessage,
   MAX_UPLOAD_BYTES,
   type QuickSaveResponse,
+  runTeak,
   saveFileCard,
 } from "./api";
 import { getTeakCardUrl } from "./constants";
@@ -140,7 +141,7 @@ export const saveFilesWithFeedback = async (
       toast.message = `${index + 1} of ${paths.length}`;
     }
     try {
-      saved.push(await saveFileCard(path, { source }, "silent"));
+      saved.push(await runTeak(saveFileCard(path, { source }), "silent"));
     } catch (error) {
       lastError = error;
     }
@@ -200,7 +201,7 @@ export const saveCardWithFeedback = async (
   });
 
   try {
-    const result = await createCard(input, "silent");
+    const result = await runTeak(createCard(input), "silent");
 
     const appUrl = result.appUrl;
     if (appUrl) {
