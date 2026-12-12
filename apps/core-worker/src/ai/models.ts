@@ -96,11 +96,7 @@ const imageUrl = (part: Prompt.FilePart): string => {
       ? part.data
       : `data:${part.mediaType};base64,${part.data}`;
   }
-  let binary = "";
-  for (const byte of part.data) {
-    binary += String.fromCharCode(byte);
-  }
-  return `data:${part.mediaType};base64,${btoa(binary)}`;
+  return `data:${part.mediaType};base64,${part.data.toBase64()}`;
 };
 
 type ChatPart =

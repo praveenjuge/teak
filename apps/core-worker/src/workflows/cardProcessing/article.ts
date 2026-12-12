@@ -68,7 +68,7 @@ export const markArticleFailed = Effect.fn("cardProcessing.markArticleFailed")(
 );
 
 const fromBase64 = (base64: string): Uint8Array =>
-  Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+  Uint8Array.fromBase64(base64);
 
 /**
  * The "extract article" step: the article in the link's saved copy, as

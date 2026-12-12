@@ -86,14 +86,7 @@ const gzipBase64 = async (text: string): Promise<string> => {
       new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))
     ).arrayBuffer()
   );
-  let binary = "";
-  const CHUNK = 0x80_00;
-  for (let offset = 0; offset < compressed.length; offset += CHUNK) {
-    binary += String.fromCharCode(
-      ...compressed.subarray(offset, offset + CHUNK)
-    );
-  }
-  return btoa(binary);
+  return compressed.toBase64();
 };
 
 const readFailure = async (

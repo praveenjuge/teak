@@ -570,24 +570,11 @@ const decodeDataUri = (
     return null;
   }
   try {
-    const binary = atob(uri.slice(match[0].length).replace(/\s+/gu, ""));
-    const body = new Uint8Array(binary.length);
-    for (let index = 0; index < binary.length; index += 1) {
-      body[index] = binary.charCodeAt(index);
-    }
+    const body = Uint8Array.fromBase64(uri.slice(match[0].length));
     return { body, contentType: match[1].toLowerCase() };
   } catch {
     return null;
   }
-};
-
-const toBase64 = (bytes: Uint8Array): string => {
-  let binary = "";
-  const chunk = 0x80_00;
-  for (let offset = 0; offset < bytes.length; offset += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunk));
-  }
-  return btoa(binary);
 };
 
 const settleImages = async (
@@ -622,7 +609,7 @@ const settleImages = async (
     totalBytes += encoded.byteLength;
     numbers.set(index, images.length);
     images.push({
-      base64: toBase64(encoded),
+      base64: encoded.toBase64(),
       bytes: encoded.byteLength,
       contentType: "image/webp",
     });

@@ -2,7 +2,7 @@
   "extends": "../../tsconfig.effect.json",
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2022"],
+    "lib": ["ES2022", "ESNext.TypedArrays"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "strict": true,

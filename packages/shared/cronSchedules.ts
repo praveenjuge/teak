@@ -13,7 +13,7 @@ export const CRONS = {
   // Notices outbox rows that never started their Workflow.
   workflowDispatchWatchdog: {
     name: "workflow-dispatch-watchdog",
-    schedule: "35 * * * *",
+    schedule: "45 * * * *",
     everyMs: HOUR_MS,
   },
   // Sends the previous hour's failed WorkOS sign-ins to PostHog as
@@ -32,7 +32,7 @@ export const CRONS = {
   // Folder rule runs a day after they start, when their undo ends.
   cleanupExpiredFolderRuleRuns: {
     name: "cleanup-expired-folder-rule-runs",
-    schedule: "15 * * * *",
+    schedule: "45 * * * *",
     everyMs: HOUR_MS,
   },
   cleanupExpiredIdempotency: {

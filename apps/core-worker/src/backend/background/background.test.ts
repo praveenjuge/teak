@@ -376,9 +376,27 @@ describe("sweeps", () => {
     expect(dueVaultSweeps(Date.UTC(2026, 11, 8, 2, 0, 30))).toContain(
       "cleanupOldDeletedCards"
     );
-    expect(dueVaultSweeps(Date.UTC(2026, 11, 8, 5, 15))).toEqual([
+    expect(dueVaultSweeps(Date.UTC(2026, 11, 8, 5, 15))).toEqual([]);
+    expect(dueVaultSweeps(Date.UTC(2026, 11, 8, 5, 30))).toEqual([]);
+  });
+
+  test("every hourly task shares one round, so each account gets one message an hour", () => {
+    const hourly = [
+      "cleanupAbandonedImportUploads",
       "cleanupExpiredFolderRuleRuns",
-    ]);
+      "cleanupExpiredUploadSessions",
+      "cleanupSemanticSearchCache",
+      "workflowDispatchWatchdog",
+    ];
+    expect([...dueVaultSweeps(Date.UTC(2026, 11, 8, 5, 45))].sort()).toEqual(
+      hourly
+    );
+    const roundsInADay = Array.from({ length: 24 * 4 }, (_, quarter) =>
+      dueVaultSweeps(Date.UTC(2026, 11, 8, 0, quarter * 15))
+    ).filter((tasks) => tasks.length > 0).length;
+    // A Tuesday: 24 hourly rounds, the daily ones at 01:00, 02:00 and 03:00,
+    // and the backfill every 6 hours. Before, the hourly tasks took 72.
+    expect(roundsInADay).toBe(31);
   });
 
   test("fans out to every live account", async () => {

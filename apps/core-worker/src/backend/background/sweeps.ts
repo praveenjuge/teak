@@ -50,7 +50,6 @@ interface Schedule {
   weekday?: number;
 }
 
-const HOURLY_15: Schedule = { minute: 15 };
 const HOURLY_30: Schedule = { minute: 30 };
 const HOURLY_45: Schedule = { minute: 45 };
 const DAILY_01: Schedule = { hours: (hour) => hour === 1, minute: 0 };
@@ -65,7 +64,8 @@ const MONDAY_04: Schedule = {
 
 /**
  * Each per-account task and when it runs, on the quarter-hour nearest its
- * schedule in `CRONS`.
+ * schedule in `CRONS`. Every hourly one shares :45, so each account gets one
+ * sweep message an hour, not one per task's quarter-hour.
  */
 export const VAULT_SWEEP_SCHEDULE: Record<string, Schedule> = {
   aiMetadataBackfill: EVERY_6H,
@@ -73,7 +73,7 @@ export const VAULT_SWEEP_SCHEDULE: Record<string, Schedule> = {
   [BACKUP_TASK]: DAILY_01,
   cleanupAbandonedImportUploads: HOURLY_45,
   cleanupExpiredExports: DAILY_03,
-  cleanupExpiredFolderRuleRuns: HOURLY_15,
+  cleanupExpiredFolderRuleRuns: HOURLY_45,
   cleanupExpiredUploadSessions: HOURLY_45,
   cleanupFinishedLinkPastes: DAILY_03,
   cleanupInboundEmailReceipts: DAILY_03,
@@ -81,7 +81,7 @@ export const VAULT_SWEEP_SCHEDULE: Record<string, Schedule> = {
   cleanupSemanticSearchCache: HOURLY_45,
   sweepOrphanedObjects: MONDAY_04,
   sweepVectorLedger: MONDAY_04,
-  workflowDispatchWatchdog: HOURLY_30,
+  workflowDispatchWatchdog: HOURLY_45,
 };
 
 const isDue = (schedule: Schedule, at: Date) =>

@@ -43,7 +43,7 @@ Preconditions: seed `dead-links` ([README](./README.md), "Seeding a pack"); its 
 User docs: [Features → Saved copies of pages](../../../../apps/docs/content/docs/features.mdx#saved-copies-of-pages).
 
 - `archive-row`: the Details row's states.
-- `archive-retry`: 408, 425, 429 and 5xx retry three times, 30 s apart.
+- `archive-retry`: 408, 425, 429 and 5xx retry three times, 30 s apart; the third and fourth tries build a lean copy (at most 20 assets).
 - `archive-server`: copies from Teak's own fetch.
 - `archive-extension`: the extension's page, sensitive fields cleared.
 - `archive-refresh`: "Refresh details" makes a new copy.

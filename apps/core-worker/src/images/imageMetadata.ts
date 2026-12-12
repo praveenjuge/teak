@@ -106,13 +106,8 @@ export const parseImageMetadata = (raw: string): ImageMetadataResult | null => {
 const imageMediaType = (dataUrl: string): string =>
   /^data:([^;,]+)/u.exec(dataUrl)?.[1] ?? "image/jpeg";
 
-export const toDataUrl = (bytes: Uint8Array, mediaType: string): string => {
-  let binary = "";
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
-  }
-  return `data:${mediaType};base64,${btoa(binary)}`;
-};
+export const toDataUrl = (bytes: Uint8Array, mediaType: string): string =>
+  `data:${mediaType};base64,${bytes.toBase64()}`;
 
 export const loadImageForAi = async (
   env: Env,

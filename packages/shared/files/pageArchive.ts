@@ -34,6 +34,11 @@ export interface FilesArchivePageParams {
   /** Fetch the page again instead of using the 24-hour copy. */
   fresh?: true;
   /**
+   * A late retry: inline far fewer assets, so a page whose full copy ran
+   * out of time or CPU doesn't cost the same again on every try.
+   */
+  lean?: true;
+  /**
    * The browser extension's gzipped page, a pending upload in the same
    * account. A missing or oversized one falls back to fetching the page.
    */

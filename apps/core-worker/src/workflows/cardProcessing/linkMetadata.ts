@@ -113,7 +113,7 @@ export interface LinkMetadataResult {
 type PersistableLinkMedia = SocialPostMedia | InstagramPostMedia;
 
 export const gunzipBase64 = async (value: string): Promise<string> => {
-  const bytes = Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
+  const bytes = Uint8Array.fromBase64(value);
   return await new Response(
     new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))
   ).text();

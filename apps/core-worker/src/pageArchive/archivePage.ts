@@ -37,6 +37,8 @@ import { TEAKBOT_USER_AGENT } from "../userAgent";
 import {
   buildPageArchive,
   type FetchedAsset,
+  PAGE_ARCHIVE_LEAN_MAX_INPUT_BYTES,
+  PAGE_ARCHIVE_LEAN_MAX_REQUESTS,
   PAGE_ARCHIVE_MAX_TEXT_BYTES,
   type PageArchiveDeps,
 } from "./inline";
@@ -62,7 +64,7 @@ const cardsRoot = (key: string): string | null => {
 export const parseArchivePageParams = (
   params: Record<string, unknown>
 ): FilesArchivePageParams => {
-  const { capturedAt, destinationKey, fresh, snapshotKey, url } = params;
+  const { capturedAt, destinationKey, fresh, lean, snapshotKey, url } = params;
   if (
     typeof url !== "string" ||
     !isRemoteAssetPageUrl(url) ||
@@ -99,6 +101,7 @@ export const parseArchivePageParams = (
     destinationKey,
     url,
     ...(fresh === true ? { fresh: true } : {}),
+    ...(lean === true ? { lean: true } : {}),
     ...(typeof snapshotKey === "string" ? { snapshotKey } : {}),
   };
 };
@@ -294,9 +297,8 @@ export const runArchivePage = async (
       return failureFromPage(page.reason, page.status);
     }
     html = await gunzipToText(
-      new Response(
-        Uint8Array.from(atob(page.htmlGzipBase64), (char) => char.charCodeAt(0))
-      ).body as ReadableStream<Uint8Array>,
+      new Response(Uint8Array.fromBase64(page.htmlGzipBase64))
+        .body as ReadableStream<Uint8Array>,
       PAGE_SNAPSHOT_MAX_RAW_BYTES
     );
     pageUrl = page.pageUrl;
@@ -308,6 +310,12 @@ export const runArchivePage = async (
     html,
     pageUrl,
     source,
+    ...(params.lean
+      ? {
+          maxInputBytes: PAGE_ARCHIVE_LEAN_MAX_INPUT_BYTES,
+          maxRequests: PAGE_ARCHIVE_LEAN_MAX_REQUESTS,
+        }
+      : {}),
   });
   await env.BUCKET.put(params.destinationKey, archive.html, {
     httpMetadata: { contentType: "text/html; charset=utf-8" },

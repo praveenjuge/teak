@@ -38,10 +38,10 @@ const network = (
     } as unknown as DurableObjectNamespace,
     LINK_FETCHER_INSTANCES: "1",
   } satisfies ArchivePageEnv;
-  const archive = async () => {
+  const archive = async (options: { lean?: true } = {}) => {
     const result = await runArchivePage(
       env,
-      { capturedAt: 1, destinationKey: DESTINATION, url: PAGE_URL },
+      { capturedAt: 1, destinationKey: DESTINATION, url: PAGE_URL, ...options },
       { resolveDns }
     );
     const stored = bucket.objects.get(DESTINATION)?.bytes;
@@ -122,5 +122,40 @@ describe("archive-page subresources", () => {
 
     expect(archived).not.toContain(".big{color:red}");
     expect(archived).toContain(".ok{color:blue}");
+  });
+
+  test("a lean retry fetches at most 20 assets, and still keeps the page", async () => {
+    const images = Array.from(
+      { length: 30 },
+      (_, index) => `https://cdn.example/${String(index)}.png`
+    );
+    const routes: Record<string, () => Response> = {
+      [PAGE_URL]: () =>
+        new Response(
+          `<html><body><p>Post</p>${images
+            .map((url) => `<img src="${url}" alt="">`)
+            .join("")}</body></html>`,
+          { headers: { "content-type": "text/html" } }
+        ),
+    };
+    for (const url of images) {
+      routes[url] = () =>
+        new Response(ONE_PIXEL_PNG, {
+          headers: { "content-type": "image/png" },
+        });
+    }
+    const fetchedImages = (requested: string[]) =>
+      requested.filter((url) => url.startsWith("https://cdn.example/")).length;
+
+    const full = network(routes);
+    await full.archive();
+    const lean = network(routes);
+    const { html: archived, result } = await lean.archive({ lean: true });
+
+    expect(fetchedImages(full.requested)).toBe(30);
+    expect(fetchedImages(lean.requested)).toBeLessThanOrEqual(20);
+    expect(fetchedImages(lean.requested)).toBeGreaterThan(0);
+    expect(result).toMatchObject({ kind: "full", stored: true });
+    expect(archived).toContain("<p>Post</p>");
   });
 });

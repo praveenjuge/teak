@@ -47,7 +47,7 @@ const contentBytes = (attachment: Attachment): Uint8Array<ArrayBuffer> => {
   const { content } = attachment;
   if (typeof content === "string") {
     if (attachment.encoding === "base64") {
-      return Uint8Array.from(atob(content), (char) => char.charCodeAt(0));
+      return Uint8Array.fromBase64(content);
     }
     // Workers types give encode() an ArrayBufferLike; copy it into its own.
     return Uint8Array.from(new TextEncoder().encode(content));

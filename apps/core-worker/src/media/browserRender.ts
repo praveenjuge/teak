@@ -56,7 +56,7 @@ export const decodeHtmlParam = async (value: unknown): Promise<string> => {
   }
   let compressed: Uint8Array;
   try {
-    compressed = Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
+    compressed = Uint8Array.fromBase64(value);
   } catch {
     throw new InvalidOpInput("invalid_html");
   }

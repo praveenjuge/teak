@@ -18,6 +18,8 @@ import {
 } from "./context";
 
 const ARCHIVE_ATTEMPTS = 4;
+/** Tries from this one on build a lean copy (`lean` on `archive-page`). */
+const LEAN_ARCHIVE_FROM_ATTEMPT = 3;
 
 /**
  * Three retries, 30 seconds apart: what fails here is a busy or missing
@@ -120,6 +122,7 @@ export const archivePage = Effect.fn("cardProcessing.archivePage")(function* (
       destinationKey,
       url: normalizeUrl(url),
       ...(job.refresh ? { fresh: true } : {}),
+      ...(attempt >= LEAN_ARCHIVE_FROM_ATTEMPT ? { lean: true } : {}),
       ...(snapshotKey ? { snapshotKey } : {}),
     },
   });

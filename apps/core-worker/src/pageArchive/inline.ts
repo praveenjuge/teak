@@ -25,9 +25,14 @@ import { buildTextOnlyDocument } from "./textOnly";
 const MIB = 1024 * 1024;
 
 export const PAGE_ARCHIVE_BUDGET_BYTES = 20 * MIB;
-export const PAGE_ARCHIVE_MAX_REQUESTS = 200;
-export const PAGE_ARCHIVE_MAX_INPUT_BYTES = 60 * MIB;
-export const PAGE_ARCHIVE_MAX_STYLESHEETS = 40;
+// Every fetched asset costs Worker CPU (the hop, then base64 into the
+// archive), so the input caps sit well under what the 20 MiB output needs.
+export const PAGE_ARCHIVE_MAX_REQUESTS = 100;
+export const PAGE_ARCHIVE_MAX_INPUT_BYTES = 30 * MIB;
+export const PAGE_ARCHIVE_MAX_STYLESHEETS = 20;
+/** A late retry's caps (`lean`): the page's text and its first images. */
+export const PAGE_ARCHIVE_LEAN_MAX_REQUESTS = 20;
+export const PAGE_ARCHIVE_LEAN_MAX_INPUT_BYTES = 5 * MIB;
 export const PAGE_ARCHIVE_MAX_TEXT_BYTES = 4 * MIB;
 export const PAGE_ARCHIVE_IMAGE_WIDTH = 1600;
 const FETCH_CONCURRENCY = 4;
@@ -463,17 +468,8 @@ const runPool = async <T>(
   await Promise.all(workers);
 };
 
-const toBase64 = (bytes: Uint8Array): string => {
-  let binary = "";
-  const chunk = 0x80_00;
-  for (let offset = 0; offset < bytes.length; offset += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunk));
-  }
-  return btoa(binary);
-};
-
 const dataUri = (asset: FetchedAsset) =>
-  `data:${asset.contentType.split(";")[0]?.trim() || "application/octet-stream"};base64,${toBase64(asset.body)}`;
+  `data:${asset.contentType.split(";")[0]?.trim() || "application/octet-stream"};base64,${asset.body.toBase64()}`;
 
 interface InlineAsset {
   dataUri: string;

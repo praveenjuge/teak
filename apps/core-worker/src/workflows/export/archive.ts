@@ -33,14 +33,8 @@ export interface BuildExportResult {
   omittedPaths: string[];
 }
 
-const base64ToBytes = (base64: string): Uint8Array => {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) {
-    bytes[index] = binary.charCodeAt(index);
-  }
-  return bytes;
-};
+const base64ToBytes = (base64: string): Uint8Array =>
+  Uint8Array.fromBase64(base64);
 
 const isValidArchivePath = (path: string): boolean =>
   path.length > 0 &&
