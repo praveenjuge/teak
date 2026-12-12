@@ -238,7 +238,8 @@ export const vaultLayer = (
   Layer.mergeAll(
     // Config, the Workers Logs logger, spans and error reports, as every
     // Worker run gets them; a report outlives the call through `waitUntil`.
-    observabilityLayer(env, (promise) => state.waitUntil(promise)),
+    // Built once per wake, so each call samples its tracing (`sampleRun`).
+    observabilityLayer(env, (promise) => state.waitUntil(promise), "per-call"),
     BackupBucket.layer(env.VAULT_BACKUPS),
     BackupUploads.layer,
     VaultStorage.layer(state, env.GLOBAL_DB),

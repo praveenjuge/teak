@@ -12,9 +12,13 @@ import {
   type BackupHeader,
   BackupRefused,
   type BackupSummary,
+  backupFingerprint,
   backupKey,
   backupPrefix,
+  backupStillCurrent,
   type EmbeddingReconcile,
+  LAST_BACKUP_KEY,
+  parseLastBackup,
   type RestoreSummary,
   readBackup,
   reconcileEmbeddings,
@@ -197,7 +201,10 @@ export const alarm = Effect.fn("UserVault.alarm")(function* () {
   yield* armAlarm(deletionAt);
 });
 
-/** Backs the vault up to the backups bucket; null when there's nothing to. */
+/**
+ * Backs the vault up to the backups bucket; null when there's nothing to,
+ * or (unless `always`) when nothing changed since a backup under a week old.
+ */
 export const backUp = Effect.fn("UserVault.backUp")(function* (
   teakUserId: string,
   options: { always?: boolean } = {}
@@ -218,11 +225,39 @@ export const backUp = Effect.fn("UserVault.backUp")(function* (
     teakUserId: (yield* owner) ?? teakUserId,
     version: BACKUP_VERSION,
   };
-  const { bytes, rows } = yield* Effect.sync(() =>
-    writeBackup(storage.sql, header)
+  // One moment of the vault: nothing else runs in it while it's read.
+  const written = yield* storage.exclusively(
+    Effect.gen(function* () {
+      const fingerprint = backupFingerprint(storage.sql);
+      const [last] = yield* storage.rows<{ value: string }>(
+        "SELECT value FROM vault_meta WHERE key = ?",
+        LAST_BACKUP_KEY
+      );
+      if (
+        !options.always &&
+        backupStillCurrent(
+          parseLastBackup(last?.value),
+          fingerprint,
+          header.takenAt
+        )
+      ) {
+        return null;
+      }
+      return { ...(yield* writeBackup(storage.sql, header)), fingerprint };
+    })
   );
+  if (!written) {
+    yield* Effect.logInfo("[backup] unchanged since the last one");
+    return null;
+  }
+  const { bytes, fingerprint, rows } = written;
   const key = backupKey(header.teakUserId, header.takenAt);
   yield* (yield* BackupUploads).upload(storeBackup(key, bytes, header));
+  yield* storage.exec(
+    "INSERT INTO vault_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+    LAST_BACKUP_KEY,
+    JSON.stringify({ fingerprint, takenAt: header.takenAt })
+  );
   return {
     bytes: bytes.length,
     key,

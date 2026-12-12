@@ -1,10 +1,24 @@
-import { Cause, Effect, Exit, Layer, Option, Tracer } from "effect";
+import {
+  Cause,
+  Context,
+  Effect,
+  Exit,
+  Layer,
+  Option,
+  References,
+  Tracer,
+} from "effect";
 
 // Effect spans as Workers custom spans. With `observability.traces` on, every
 // `Effect.withSpan` / `Effect.fn("name")` shows in the invocation's trace in
 // the Cloudflare dashboard, and the Workers runtime's own spans (fetch, R2, D1,
 // KV, Durable Object calls) nest under the Effect span that made them: the
 // tracer runs each step of a fiber with its current span made active.
+//
+// That costs CPU on every step, so only TRACE_SAMPLE_RATE of the Worker's
+// runs get the tracer. The rest run with tracing off: their spans are no-ops
+// and no step goes through the tracer. The runtime's own spans and Workers
+// Logs (which carry the invocation's trace ID) cover every run either way.
 
 type CfTracing = Pick<Tracing, "startSpan"> &
   Partial<Pick<Tracing, "withActiveSpan">>;
@@ -182,16 +196,69 @@ const loadRuntimeTracing = (): Promise<CfTracing | undefined> => {
   return runtimeTracing;
 };
 
-const tracerFor = (api: CfTracing | undefined): Layer.Layer<never> =>
-  api ? Layer.succeed(Tracer.Tracer, makeCloudflareTracer(api)) : Layer.empty;
+/**
+ * The share of runs whose Effect spans become Workers custom spans. Workers
+ * can't tell code whether its invocation is head-sampled (`span.isTraced`
+ * ignores sampling), so the Worker samples on its own.
+ */
+export const TRACE_SAMPLE_RATE = 0.05;
 
 /**
- * Effect spans as Workers custom spans, where the runtime has them. Given no
- * `api`, it uses the runtime's `tracing` from `cloudflare:workers`.
+ * Tracing off: spans are no-ops and steps skip the tracer. It sets both
+ * references, as `tracerFor` does, so a run given the logger twice (a
+ * boundary and its bindings) follows the inner choice whole.
  */
-export const tracerLayer = (api?: CfTracing): Layer.Layer<never> =>
+export const untracedLayer: Layer.Layer<never> = Layer.mergeAll(
+  Layer.succeed(References.TracerEnabled, false),
+  Layer.succeed(Tracer.Tracer, Tracer.nativeTracer)
+);
+
+const tracerFor = (api: CfTracing | undefined): Layer.Layer<never> =>
   api
-    ? tracerFor(api)
-    : Layer.unwrap(
-        Effect.promise(loadRuntimeTracing).pipe(Effect.map(tracerFor))
+    ? Layer.mergeAll(
+        Layer.succeed(References.TracerEnabled, true),
+        Layer.succeed(Tracer.Tracer, makeCloudflareTracer(api))
+      )
+    : Layer.empty;
+
+/**
+ * Effect spans as Workers custom spans, where the runtime has them, for
+ * `rate` of the runs that build it; the rest run untraced. Without `api`,
+ * it uses the runtime's `tracing` from `cloudflare:workers`.
+ */
+export const tracerLayer = (
+  api?: CfTracing,
+  rate = TRACE_SAMPLE_RATE,
+  random: () => number = Math.random
+): Layer.Layer<never> =>
+  Layer.unwrap(
+    (api ? Effect.succeed(api) : Effect.promise(loadRuntimeTracing)).pipe(
+      Effect.map((tracing) =>
+        random() < rate ? tracerFor(tracing) : untracedLayer
+      )
+    )
+  );
+
+/** Whether every run is traced: `bun run dev` with Effect DevTools sets it. */
+export const TraceEveryRun = Context.Reference<boolean>("teak/TraceEveryRun", {
+  defaultValue: () => false,
+});
+
+/**
+ * `self` traced in `TRACE_SAMPLE_RATE` of calls, for a runtime built once and
+ * used for many runs (the vault's, built when it wakes): its layer traces
+ * every run (`tracerLayer` at rate 1), and this turns tracing off for the
+ * rest, so the rate holds per call rather than per wake.
+ */
+export const sampleRun =
+  (random: () => number = Math.random) =>
+  <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+    Effect.gen(function* () {
+      if ((yield* TraceEveryRun) || random() < TRACE_SAMPLE_RATE) {
+        return yield* self;
+      }
+      return yield* self.pipe(
+        Effect.provideService(References.TracerEnabled, false),
+        Effect.provideService(Tracer.Tracer, Tracer.nativeTracer)
       );
+    });

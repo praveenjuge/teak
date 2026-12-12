@@ -4,6 +4,7 @@ import type { InboundAnswer } from "../../email/ingest";
 import { type InboundCall, serveInboundInVault } from "../../email/serve";
 import type { WorkflowRpcGuard } from "../../protocol";
 import { inVaultTrace } from "../../services/clientTraces";
+import { sampleRun } from "../../services/tracing";
 import { Vaults } from "../../services/vaults";
 import { CardProcessingVault } from "../../workflows/cardProcessing/vault/rpc";
 import { ExportVault } from "../../workflows/export/vault/rpc";
@@ -93,7 +94,7 @@ export class UserVault extends DurableObject<Env> {
             this.withStores((stores, env) => writeAnswer(stores, env, call))
           )
         ).pipe(asThrown, Effect.orDie),
-      fork: (effect) => this.runtime.runFork(effect),
+      fork: (effect) => this.runtime.runFork(effect.pipe(sampleRun())),
     });
     // A migration that throws resets the object, so the next call retries it.
     ctx.blockConcurrencyWhile(() => this.run(vault.wake()));
@@ -136,12 +137,12 @@ export class UserVault extends DurableObject<Env> {
 
   /** Runs a vault program for an RPC caller. */
   private run<A, E>(effect: Effect.Effect<A, E, VaultServices>): Promise<A> {
-    return this.runtime.runPromise(asThrown(effect));
+    return this.runtime.runPromise(asThrown(effect).pipe(sampleRun()));
   }
 
   /** Runs a vault program that never waits, for a synchronous RPC method. */
   private runSync<A, E>(effect: Effect.Effect<A, E, VaultServices>): A {
-    return this.runtime.runSync(asThrown(effect));
+    return this.runtime.runSync(asThrown(effect).pipe(sampleRun()));
   }
 
   /**

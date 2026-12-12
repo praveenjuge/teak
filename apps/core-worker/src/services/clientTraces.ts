@@ -7,6 +7,7 @@ import {
   Layer,
   Option,
   Redacted,
+  References,
   Scope,
   Tracer,
 } from "effect";
@@ -84,6 +85,8 @@ export const exportedUnder =
       return yield* self.pipe(
         Effect.withParentSpan(parent),
         Effect.provideContext(context),
+        // The run may be one the Worker left untraced (TRACE_SAMPLE_RATE).
+        Effect.provideService(References.TracerEnabled, true),
         Effect.provideService(ClientTrace, true),
         Effect.ensuring(
           Effect.sync(() =>
