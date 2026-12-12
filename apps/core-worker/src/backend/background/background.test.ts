@@ -370,33 +370,41 @@ describe("embeddings", () => {
 
 describe("sweeps", () => {
   test("picks each tick's tasks by schedule", () => {
-    expect(dueVaultSweeps(Date.UTC(2026, 11, 7, 4, 0))).toEqual(
-      expect.arrayContaining(["sweepVectorLedger"])
+    // Monday 2026-12-07 01:00: everything, weekly tasks included.
+    expect(dueVaultSweeps(Date.UTC(2026, 11, 7, 1, 0))).toEqual(
+      expect.arrayContaining([
+        "backupVault",
+        "cleanupOldDeletedCards",
+        "sweepOrphanedObjects",
+        "sweepVectorLedger",
+        "workflowDispatchWatchdog",
+      ])
     );
-    expect(dueVaultSweeps(Date.UTC(2026, 11, 8, 2, 0, 30))).toContain(
-      "cleanupOldDeletedCards"
-    );
-    expect(dueVaultSweeps(Date.UTC(2026, 11, 8, 5, 15))).toEqual([]);
-    expect(dueVaultSweeps(Date.UTC(2026, 11, 8, 5, 30))).toEqual([]);
-  });
-
-  test("every hourly task shares one round, so each account gets one message an hour", () => {
-    const hourly = [
+    // Tuesday 01:00: the daily tasks, no weekly ones.
+    const tuesday = dueVaultSweeps(Date.UTC(2026, 11, 8, 1, 0, 30));
+    expect(tuesday).toContain("cleanupOldDeletedCards");
+    expect(tuesday).not.toContain("sweepVectorLedger");
+    expect(dueVaultSweeps(Date.UTC(2026, 11, 8, 7, 0)).sort()).toEqual([
+      "aiMetadataBackfill",
       "cleanupAbandonedImportUploads",
       "cleanupExpiredFolderRuleRuns",
       "cleanupExpiredUploadSessions",
       "cleanupSemanticSearchCache",
       "workflowDispatchWatchdog",
-    ];
-    expect([...dueVaultSweeps(Date.UTC(2026, 11, 8, 5, 45))].sort()).toEqual(
-      hourly
-    );
-    const roundsInADay = Array.from({ length: 24 * 4 }, (_, quarter) =>
-      dueVaultSweeps(Date.UTC(2026, 11, 8, 0, quarter * 15))
-    ).filter((tasks) => tasks.length > 0).length;
-    // A Tuesday: 24 hourly rounds, the daily ones at 01:00, 02:00 and 03:00,
-    // and the backfill every 6 hours. Before, the hourly tasks took 72.
-    expect(roundsInADay).toBe(31);
+    ]);
+    expect(dueVaultSweeps(Date.UTC(2026, 11, 8, 5, 45))).toEqual([]);
+    expect(dueVaultSweeps(Date.UTC(2026, 11, 7, 4, 0))).toEqual([]);
+  });
+
+  test("every task shares four rounds a day, so each account gets four messages", () => {
+    const rounds = Array.from({ length: 24 * 4 }, (_, quarter) => ({
+      at: quarter * 15,
+      tasks: dueVaultSweeps(Date.UTC(2026, 11, 7, 0, quarter * 15)),
+    })).filter(({ tasks }) => tasks.length > 0);
+    // 01:00, 07:00, 13:00 and 19:00 UTC; before, 79 rounds a day.
+    expect(rounds.map(({ at }) => at / 60)).toEqual([1, 7, 13, 19]);
+    // Every task runs at 01:00 on a Monday.
+    expect(rounds[0]?.tasks.length).toBe(13);
   });
 
   test("fans out to every live account", async () => {
@@ -434,7 +442,7 @@ describe("sweeps", () => {
       },
     };
     const ctx = { waitUntil: () => undefined };
-    const monday04 = Date.UTC(2026, 11, 7, 4, 0, 20);
+    const monday01 = Date.UTC(2026, 11, 7, 1, 0, 20);
     const sent: unknown[] = [];
     const env = {
       GLOBAL_DB: world.d1,
@@ -446,23 +454,23 @@ describe("sweeps", () => {
       },
     } as unknown as Parameters<typeof runCrons>[0];
     await Effect.runPromise(
-      runCrons(env, monday04, ctx, deps).pipe(Effect.provide(cronLayer(env)))
+      runCrons(env, monday01, ctx, deps).pipe(Effect.provide(cronLayer(env)))
     );
     expect(swept).toHaveLength(1);
     await Effect.runPromise(
-      runCrons(env, Date.UTC(2026, 11, 7, 4, 15), ctx, deps).pipe(
+      runCrons(env, Date.UTC(2026, 11, 7, 1, 15), ctx, deps).pipe(
         Effect.provide(cronLayer(env))
       )
     );
     await Effect.runPromise(
-      runCrons(env, Date.UTC(2026, 11, 8, 4, 0), ctx, deps).pipe(
+      runCrons(env, Date.UTC(2026, 11, 8, 1, 0), ctx, deps).pipe(
         Effect.provide(cronLayer(env))
       )
     );
     expect(swept).toHaveLength(1);
     sent.length = 0;
     await Effect.runPromise(
-      runCrons(env, monday04, ctx, {
+      runCrons(env, monday01, ctx, {
         sweepStalePendingUploads: () =>
           Promise.reject(new Error("list failed")),
       }).pipe(Effect.provide(cronLayer(env)))

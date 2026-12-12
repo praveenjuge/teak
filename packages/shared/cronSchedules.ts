@@ -13,8 +13,8 @@ export const CRONS = {
   // Notices outbox rows that never started their Workflow.
   workflowDispatchWatchdog: {
     name: "workflow-dispatch-watchdog",
-    schedule: "45 * * * *",
-    everyMs: HOUR_MS,
+    schedule: "0 1,7,13,19 * * *",
+    everyMs: 6 * HOUR_MS,
   },
   // Sends the previous hour's failed WorkOS sign-ins to PostHog as
   // `auth_failed`.
@@ -26,14 +26,14 @@ export const CRONS = {
   // Pasted link jobs a week after they finish.
   cleanupFinishedLinkPastes: {
     name: "cleanup-finished-link-pastes",
-    schedule: "0 3 * * *",
+    schedule: "0 1 * * *",
     everyMs: DAY_MS,
   },
   // Folder rule runs a day after they start, when their undo ends.
   cleanupExpiredFolderRuleRuns: {
     name: "cleanup-expired-folder-rule-runs",
-    schedule: "45 * * * *",
-    everyMs: HOUR_MS,
+    schedule: "0 1,7,13,19 * * *",
+    everyMs: 6 * HOUR_MS,
   },
   cleanupExpiredIdempotency: {
     name: "cleanup-expired-idempotency",
@@ -42,48 +42,48 @@ export const CRONS = {
   },
   cleanupAbandonedImportUploads: {
     name: "cleanup-abandoned-import-uploads",
-    schedule: "45 * * * *",
-    everyMs: HOUR_MS,
+    schedule: "0 1,7,13,19 * * *",
+    everyMs: 6 * HOUR_MS,
   },
   cleanupExpiredUploadSessions: {
     name: "cleanup-expired-upload-sessions",
-    schedule: "45 * * * *",
-    everyMs: HOUR_MS,
+    schedule: "0 1,7,13,19 * * *",
+    everyMs: 6 * HOUR_MS,
   },
   cleanupSemanticSearchCache: {
     name: "cleanup-semantic-search-cache",
-    schedule: "45 * * * *",
-    everyMs: HOUR_MS,
+    schedule: "0 1,7,13,19 * * *",
+    everyMs: 6 * HOUR_MS,
   },
   cleanupInboundEmailReceipts: {
     name: "cleanup-inbound-email-receipts",
-    schedule: "0 3 * * *",
+    schedule: "0 1 * * *",
     everyMs: DAY_MS,
   },
   cleanupOldDeletedCards: {
     name: "cleanup-old-deleted-cards",
-    schedule: "0 2 * * *",
+    schedule: "0 1 * * *",
     everyMs: DAY_MS,
   },
   cleanupExpiredExports: {
     name: "cleanup-expired-exports",
-    schedule: "0 3 * * *",
+    schedule: "0 1 * * *",
     everyMs: DAY_MS,
   },
   aiMetadataBackfill: {
     name: "ai-metadata-backfill",
-    schedule: "0 */6 * * *",
+    schedule: "0 1,7,13,19 * * *",
     everyMs: 6 * HOUR_MS,
   },
   sweepOrphanedObjects: {
     name: "sweep-orphaned-objects",
-    schedule: "0 4 * * 1",
+    schedule: "0 1 * * 1",
     everyMs: 7 * DAY_MS,
   },
   // Uploads left pending in R2; the one task that runs without the backend.
   sweepStalePendingUploads: {
     name: "sweep-stale-pending-uploads",
-    schedule: "0 4 * * 1",
+    schedule: "0 1 * * 1",
     everyMs: 7 * DAY_MS,
   },
   // Runs on each vault's alarm (apps/core-worker/src/backend/background/dispatch.ts).
