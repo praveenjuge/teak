@@ -30,6 +30,8 @@ or {
   `async ($params) => $body`,
   `async $param => $body`,
   or {
+    JsFunctionDeclaration(),
+    JsFunctionExpression(),
     JsMethodObjectMember(),
     JsMethodClassMember()
   } as $method where {

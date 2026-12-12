@@ -308,10 +308,7 @@ export const canLower = (
 /** Workspaces with nothing left, which Biome holds at zero. */
 export const clean = (current: Record<string, Counts>): string[] =>
   Object.entries(current)
-    .filter(
-      ([workspace, counts]) =>
-        workspace !== ROOT_WORKSPACE && total(counts) === 0
-    )
+    .filter(([, counts]) => total(counts) === 0)
     .map(([workspace]) => workspace)
     .sort();
 
@@ -380,6 +377,13 @@ const BiomeConfig = Schema.Struct({
   ),
 });
 
+const rootIncludes = [
+  "*.{ts,tsx,mts,cts,astro}",
+  ".agents/**",
+  "apps/android/scripts/**",
+  "apps/apple/scripts/**",
+];
+
 /** The workspaces biome.jsonc runs no-promise-code.grit on (`<dir>/**` includes). */
 export const bannedWorkspaces = Effect.fnUntraced(function* (root: string) {
   const { plugins } = yield* decodedWith(BiomeConfig)(readJsonc)(
@@ -388,12 +392,19 @@ export const bannedWorkspaces = Effect.fnUntraced(function* (root: string) {
   const plugin = plugins.find(
     (entry) => typeof entry !== "string" && entry.path === BAN_PLUGIN
   );
-  return typeof plugin === "object"
-    ? (plugin.includes ?? [])
-        .filter((glob) => !glob.startsWith("!") && glob.endsWith("/**"))
-        .map((glob) => glob.slice(0, -3))
-        .sort()
-    : [];
+  const includes = typeof plugin === "object" ? (plugin.includes ?? []) : [];
+  const held = includes
+    .filter(
+      (glob) =>
+        !glob.startsWith("!") &&
+        glob.endsWith("/**") &&
+        !rootIncludes.includes(glob)
+    )
+    .map((glob) => glob.slice(0, -3));
+  if (rootIncludes.every((glob) => includes.includes(glob))) {
+    held.push(ROOT_WORKSPACE);
+  }
+  return held.sort();
 });
 
 /** Clean workspaces Biome doesn't hold yet, and held ones that aren't clean. */
@@ -482,7 +493,7 @@ export const main = Effect.fn("effectGate")(function* (
         "",
         ...drift.missing.map(
           (workspace) =>
-            `${workspace} has no Promise code left: add "${workspace}/**" to the includes of ${BAN_PLUGIN} in biome.jsonc so it stays that way.`
+            `${workspace} has no Promise code left: add ${workspace === ROOT_WORKSPACE ? rootIncludes.join(", ") : `"${workspace}/**"`} to the includes of ${BAN_PLUGIN} in biome.jsonc so it stays that way.`
         ),
         ...drift.unclean.map(
           (workspace) =>

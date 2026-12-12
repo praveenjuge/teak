@@ -103,12 +103,12 @@ describe("the ratchet", () => {
 
   test("clean workspaces must be the ones Biome holds at zero", () => {
     const now = { "apps/a": zero(), "apps/b": counts(1), ".": zero() };
-    expect(clean(now)).toEqual(["apps/a"]);
+    expect(clean(now)).toEqual([".", "apps/a"]);
     expect(banDrift([], clean(now))).toEqual({
-      missing: ["apps/a"],
+      missing: [".", "apps/a"],
       unclean: [],
     });
-    expect(banDrift(["apps/a", "apps/b"], clean(now))).toEqual({
+    expect(banDrift([".", "apps/a", "apps/b"], clean(now))).toEqual({
       missing: [],
       unclean: ["apps/b"],
     });
