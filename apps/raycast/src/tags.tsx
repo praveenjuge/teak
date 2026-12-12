@@ -16,7 +16,7 @@ import {
   MergeTagList,
   RenameTagForm,
 } from "./components/TagForms";
-import { runTeak, searchCards, type TagSummary } from "./lib/api";
+import type { TagSummary } from "./lib/api";
 import { useTeakRead } from "./lib/atoms";
 import { tagsAtom } from "./lib/reads";
 import { useTeakAuth } from "./lib/useTeakAuth";
@@ -27,11 +27,9 @@ function TagCardsView({ tag }: { tag: string }) {
       emptyDescription={`No cards are tagged with "${tag}" right now.`}
       emptyIcon={Icon.Tag}
       emptyTitle={`No cards tagged "${tag}"`}
-      loadCards={(input) =>
-        runTeak(searchCards({ ...input, limit: 50, tag }), "interactive")
-      }
       navigationTitle={`Tag: ${tag}`}
       removeTagFilterFromList
+      scope={{ tag }}
       scopeTag={tag}
       searchBarPlaceholder={`Search within "${tag}", or filter with fav, sort:oldest`}
       sectionTitle={`Tagged "${tag}"`}

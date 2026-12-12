@@ -65,7 +65,10 @@ export const expectHydrated = async (browser: Browser) => {
         browser.evaluate(
           (origin) =>
             location.origin !== origin ||
-            document.documentElement.hasAttribute("data-hydrated"),
+            (document.documentElement.hasAttribute("data-hydrated") &&
+              // The signed-in shell's keys can start a moment later.
+              (document.querySelector('[data-slot="sidebar-inset"]') === null ||
+                document.documentElement.hasAttribute("data-shortcuts-ready"))),
           appOrigin
         ),
       { timeout: 45_000 }

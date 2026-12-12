@@ -135,7 +135,21 @@ export function LibraryShortcuts({
       event.preventDefault();
       closeDialogThen(() => setPaletteOpen(true))();
     };
-    return listen(document, "keydown", onKeyDown);
+    return Effect.andThen(
+      listen(document, "keydown", onKeyDown),
+      // The keys work from here: end-to-end tests wait for this mark on a
+      // page with the app shell (`expectHydrated`), which can hydrate a
+      // moment after the page itself.
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          document.documentElement.dataset.shortcutsReady = "";
+        }),
+        () =>
+          Effect.sync(() => {
+            delete document.documentElement.dataset.shortcutsReady;
+          })
+      )
+    );
   }, [closeDialogThen, setPaletteOpen]);
 
   const goTo = useCallback(

@@ -169,8 +169,7 @@ test("a card still processing reads again until it settles, then stops", async (
   // test says it's done.
   const card: { processing: boolean } = { processing: true };
   let reads = 0;
-  await browser.route(SEARCH, async (route) => {
-    reads += 1;
+  const answerAsProcessing = async (route: WebRoute) => {
     const { headers, method, postData, url } = route.request;
     const response = await fetch(url, { body: postData, headers, method });
     const answer: unknown = await response.json();
@@ -178,7 +177,14 @@ test("a card still processing reads again until it settles, then stops", async (
       status: response.status,
       json: (card.processing ? markProcessing(answer, id) : answer) as never,
     });
+  };
+  await browser.route(SEARCH, async (route) => {
+    reads += 1;
+    await answerAsProcessing(route);
   });
+  // A live change patches the card's tile from its own read, so that read
+  // sees it processing too.
+  await browser.route(`**/v1/cards/${id}?**`, answerAsProcessing);
 
   await gotoApp(browser, "/");
   await expect(cardNamed(screen, before)).toBeVisible({ timeout: 30_000 });

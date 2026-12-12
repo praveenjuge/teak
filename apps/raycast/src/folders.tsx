@@ -6,26 +6,17 @@ import {
   List,
   useNavigation,
 } from "@raycast/api";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { AccountActions } from "./components/AccountActions";
 import { CardsListCommand } from "./components/CardsListCommand";
 import { SignInDetail } from "./components/SignInDetail";
-import { type RaycastFolder, runTeak, searchCards } from "./lib/api";
+import type { RaycastFolder } from "./lib/api";
 import { useTeakRead } from "./lib/atoms";
 import { folderTint } from "./lib/folderColors";
 import { foldersAtom } from "./lib/reads";
 import { useTeakAuth } from "./lib/useTeakAuth";
 
 function FolderCardsView({ folder }: { folder: RaycastFolder }) {
-  // The list reloads when this function changes, so it must stay stable.
-  const loadCards = useCallback(
-    (input: Parameters<typeof searchCards>[0]) =>
-      runTeak(
-        searchCards({ ...input, folder: folder.id, limit: 50 }),
-        "interactive",
-      ),
-    [folder.id],
-  );
   return (
     <CardsListCommand
       emptyDescription={
@@ -35,8 +26,8 @@ function FolderCardsView({ folder }: { folder: RaycastFolder }) {
       }
       emptyIcon={Icon.Folder}
       emptyTitle="No cards in this folder"
-      loadCards={loadCards}
       navigationTitle={`Folder: ${folder.name}`}
+      scope={{ folder: folder.id }}
       searchBarPlaceholder={`Search "${folder.name}", or filter with tag:, sort:oldest`}
       sectionTitle={
         folder.kind === "smart" ? "Matching Cards" : "In This Folder"
