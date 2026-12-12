@@ -201,7 +201,7 @@ export const renderSwiftV1 = (models: V1Models = v1Models()): string => {
     "",
     "    /// A number as JavaScript's `String(number)` writes it, as the API reads it.",
     "    public static func queryNumber(_ value: Double) -> String {",
-    "        if value.rounded() == value, abs(value) < 1e15 { return String(Int64(value)) }",
+    "        if value.rounded() == value, abs(value) < 9e18 { return String(Int64(value)) }",
     '        let text = "\\(value)"',
     '        return text.contains("e") ? Decimal(string: text).map { "\\($0)" } ?? text : text',
     "    }",
