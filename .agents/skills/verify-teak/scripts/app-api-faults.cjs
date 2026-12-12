@@ -18,6 +18,7 @@
 // the backend. Values are the app API's JSON (packages/api/src/appApi/wireValue.ts). Only the browser's requests pass here: a page load's server
 // render seeds its reads from the Worker, and the browser reads them again
 // once the page mounts. Call it before the page's first navigation.
+const { Effect, Result } = require("effect");
 const CORS = { "Access-Control-Allow-Origin": "*" };
 
 const v1PathOf = (url) => {
@@ -36,12 +37,10 @@ const isAppApi = (url) =>
 const requestOf = (request) => {
   const url = new URL(request.url());
   const v1Path = v1PathOf(url);
-  let body = {};
-  try {
-    body = request.postDataJSON() ?? {};
-  } catch {
-    body = {};
-  }
+  const body = Result.getOrElse(
+    Result.try(() => request.postDataJSON() ?? {}),
+    () => ({})
+  );
   if (v1Path === null) {
     return { name: url.pathname.split("/").pop(), args: body };
   }
@@ -51,41 +50,51 @@ const requestOf = (request) => {
   };
 };
 
-async function injectFaults(target, rules) {
+function injectFaults(target, rules) {
   const log = [];
-  await target.route(isAppApi, async (route) => {
+  const intercept = Effect.fnUntraced(function* (route) {
     const request = route.request();
     if (request.method() === "OPTIONS") {
-      await route.fallback();
+      yield* Effect.promise(() => route.fallback());
       return;
     }
     const { name, args } = requestOf(request);
     if (rules.failQuery?.(name) || rules.failRequest?.(name, args)) {
       log.push(`failed ${name}`);
-      await route.fulfill({
-        status: 500,
-        headers: CORS,
-        json: { code: "INTERNAL", error: "Server Error" },
-      });
+      yield* Effect.promise(() =>
+        route.fulfill({
+          status: 500,
+          headers: CORS,
+          json: { code: "INTERNAL", error: "Server Error" },
+        })
+      );
       return;
     }
     if (!(rules.observe || rules.rewriteQuery)) {
-      await route.fallback();
+      yield* Effect.promise(() => route.fallback());
       return;
     }
-    const response = await route.fetch();
+    const response = yield* Effect.promise(() => route.fetch());
     if (!response.ok()) {
-      await route.fulfill({ response });
+      yield* Effect.promise(() => route.fulfill({ response }));
       return;
     }
-    const value = await response.json();
+    const value = yield* Effect.promise(() => response.json());
     rules.observe?.(name, value);
     const replacement = rules.rewriteQuery?.(name, value);
-    await route.fulfill(
-      replacement === undefined ? { response } : { response, json: replacement }
+    yield* Effect.promise(() =>
+      route.fulfill(
+        replacement === undefined
+          ? { response }
+          : { response, json: replacement }
+      )
     );
   });
-  return log;
+  return Effect.runPromise(
+    Effect.promise(() =>
+      target.route(isAppApi, (route) => Effect.runPromise(intercept(route)))
+    ).pipe(Effect.as(log))
+  );
 }
 
 module.exports = { injectFaults };
