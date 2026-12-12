@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { WebConnectOptions } from "@e2e-dev/web";
+import { Data, Effect } from "effect";
 
 /**
  * In a cloud session, against the dev stack, e2e attaches over CDP to a
@@ -17,6 +18,10 @@ import type { WebConnectOptions } from "@e2e-dev/web";
  * this.
  */
 
+class ChromiumLaunchFailed extends Data.TaggedError("ChromiumLaunchFailed")<{
+  message: string;
+  cause?: unknown;
+}> {}
 let running: Promise<string> | undefined;
 
 const KILL_CHROMIUM_ON_STDIN_EOF = `
@@ -55,8 +60,16 @@ export const launchChromium = ({
   prepareProfile,
   profilePrefix = "teak-e2e-chromium-",
   signal,
-}: ChromiumLaunch): Promise<LaunchedChromium> =>
-  new Promise((resolve, reject) => {
+}: ChromiumLaunch) =>
+  Effect.callback<LaunchedChromium, ChromiumLaunchFailed>((resume) => {
+    if (signal.aborted) {
+      resume(
+        Effect.fail(
+          new ChromiumLaunchFailed({ message: "Chromium launch aborted" })
+        )
+      );
+      return;
+    }
     const profile = mkdtempSync(join(tmpdir(), profilePrefix));
     prepareProfile?.(profile);
     const browser = spawn(
@@ -83,7 +96,11 @@ export const launchChromium = ({
     const fail = (error: Error) => {
       signal.removeEventListener("abort", abandon);
       stop();
-      reject(error);
+      resume(
+        Effect.fail(
+          new ChromiumLaunchFailed({ message: error.message, cause: error })
+        )
+      );
     };
     signal.addEventListener("abort", abandon, { once: true });
     browser.stderr?.on("data", (chunk: Buffer) => {
@@ -91,7 +108,7 @@ export const launchChromium = ({
       const endpoint = output.match(/DevTools listening on (ws:\/\/\S+)/)?.[1];
       if (endpoint) {
         signal.removeEventListener("abort", abandon);
-        resolve({ endpoint, stop });
+        resume(Effect.succeed({ endpoint, stop }));
       }
     });
     // A watchdog that never started may emit no exit.
@@ -102,7 +119,17 @@ export const launchChromium = ({
     browser.once("exit", (code) => {
       signal.removeEventListener("abort", abandon);
       rmSync(profile, { force: true, recursive: true });
-      reject(new Error(`${executablePath} exited with ${code}:\n${output}`));
+      resume(
+        Effect.fail(
+          new ChromiumLaunchFailed({
+            message: `${executablePath} exited with ${code}:\n${output}`,
+          })
+        )
+      );
+    });
+    return Effect.sync(() => {
+      signal.removeEventListener("abort", abandon);
+      stop();
     });
   });
 
@@ -133,11 +160,13 @@ export const cloudChromiumConnect = (
 ): WebConnectOptions => ({
   cdpEndpoint: (signal) => {
     if (!running) {
-      const launching = launchChromium({
-        executablePath,
-        profilePrefix: "teak-cloud-chromium-",
-        signal,
-      }).then(({ endpoint }) => endpoint);
+      const launching = Effect.runPromise(
+        launchChromium({
+          executablePath,
+          profilePrefix: "teak-cloud-chromium-",
+          signal,
+        }).pipe(Effect.map(({ endpoint }) => endpoint))
+      );
       running = launching;
       // A failed launch is forgotten, so the next attempt starts another.
       launching.catch(() => {

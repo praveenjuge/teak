@@ -1,14 +1,16 @@
 #!/usr/bin/env bun
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { localStack } from "@teak/scripts/dev/local-stack/run";
+import { runScript } from "@teak/scripts/lib/runtime";
 // `bun run e2e`: starts this checkout's local stack (scripts/dev/local-stack),
 // warms it up while it builds the browser extension, runs the Chromium,
 // extension and WebKit suites (or the e2e arguments given), and stops it.
 // `bun run e2e:stack` (`stack`) only runs the stack. `bun run e2e:explore`
 // (`explore`) runs `e2e explore` on it instead, signed in as the explorer
 // (e2e.explore.config.ts), with any further arguments.
-import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { runLocalStack } from "@teak/scripts/dev/local-stack/run";
+import { Console, Effect } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { buildExtension } from "../config/extension";
 import { readTimings } from "../config/shards";
 import { env as stackEnv } from "../helpers/env";
@@ -66,35 +68,41 @@ const suiteRuns = (): string[][] => {
 const runs = suiteRuns();
 const EXTENSION_CONFIG = "e2e.extension.config.ts";
 
-const e2e = (args: string[], env: NodeJS.ProcessEnv) =>
-  new Promise<number>((resolve) => {
-    const child = spawn("bunx", ["e2e", ...args], {
+const e2e = Effect.fn("e2e")(function* (
+  args: string[],
+  env: NodeJS.ProcessEnv
+) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  return yield* spawner.exitCode(
+    ChildProcess.make("bunx", ["e2e", ...args], {
       cwd: TESTS,
       env: { ...env, E2E_TELEMETRY_DISABLED: "1" },
-      stdio: "inherit",
-    });
-    child.once("exit", (code) => resolve(code ?? 1));
-  });
+      stdin: "inherit",
+      stdout: "inherit",
+      stderr: "inherit",
+    })
+  );
+});
 
-const suite = async (env: NodeJS.ProcessEnv): Promise<number> => {
+const suite = Effect.fn("suite")(function* (env: NodeJS.ProcessEnv) {
   const extensionBuild = runs.some((args) => args.includes(EXTENSION_CONFIG))
-    ? buildExtension(stackEnv.apiUrl).then(
-        () => 0,
-        (error: unknown) => {
-          console.error(error);
-          return 1;
-        }
+    ? buildExtension(stackEnv.apiUrl).pipe(
+        Effect.as(0),
+        Effect.catch((error) => Console.error(error).pipe(Effect.as(1)))
       )
-    : Promise.resolve(0);
-  let exitCode = await e2e(["run", "--config", "e2e.warmup.config.ts"], env);
-  exitCode ||= await extensionBuild;
+    : Effect.succeed(0);
+  const [warmup, build] = yield* Effect.all(
+    [e2e(["run", "--config", "e2e.warmup.config.ts"], env), extensionBuild],
+    { concurrency: 2 }
+  );
+  let exitCode = warmup || build;
   if (exitCode === 0) {
     for (const args of runs) {
-      const code = await e2e(args, env);
+      const code = yield* e2e(args, env);
       exitCode ||= code;
     }
   }
   return exitCode;
-};
+});
 
-process.exit(await runLocalStack(stackOnly ? {} : { whileUp: suite }));
+runScript(localStack(stackOnly ? {} : { whileUp: suite }));

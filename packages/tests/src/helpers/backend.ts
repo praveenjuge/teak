@@ -1,5 +1,9 @@
 import { Effect } from "effect";
-import { createTeakClient, type TeakClient } from "teak-sdk";
+import {
+  createTeakClient,
+  staticTokenProvider,
+  type TeakClient,
+} from "teak-sdk";
 import { runSpec } from "../effect/suite";
 import { as, V1 } from "../effect/v1";
 import { env } from "./env";
@@ -12,15 +16,16 @@ import { env } from "./env";
 export type BackendClient = TeakClient;
 
 /** The stack's `/v1`, signed in with an AuthKit session token. */
-export const backendClient = (token: string): BackendClient =>
-  createTeakClient({
-    baseUrl: env.apiUrl,
-    // A spec's own writes come in bursts; give a busy local Worker time.
-    timeoutMs: 30_000,
-    tokenProvider: { getAccessToken: async () => token },
-    userAgent: "teak-e2e",
-  });
+export const backendOptions = (token: string) => ({
+  baseUrl: env.apiUrl,
+  // A spec's own writes come in bursts; give a busy local Worker time.
+  timeoutMs: 30_000,
+  tokenProvider: staticTokenProvider(token),
+  userAgent: "teak-e2e",
+});
 
+export const backendClient = (token: string): BackendClient =>
+  createTeakClient(backendOptions(token));
 export class V1Error extends Error {
   readonly body: unknown;
   readonly status: number;

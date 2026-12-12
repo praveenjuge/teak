@@ -1,6 +1,8 @@
 import { seedDevPack } from "@teak/scripts/lib/local-backend";
 import { readStackState } from "@teak/scripts/lib/stack-state";
-import { findEmulatorUser } from "./emulator";
+import { Effect, flow } from "effect";
+import { Emulator } from "../effect/emulator";
+import { runSpec } from "../effect/suite";
 
 const ROOT = new URL("../../../../", import.meta.url).pathname;
 
@@ -9,12 +11,13 @@ const ROOT = new URL("../../../../", import.meta.url).pathname;
  * through the local teak-api's `POST /internal/dev/seed`. The account must
  * have signed in once, so its vault exists.
  */
-export const seedScenario = async (
+const seed = Effect.fn("seedScenario")(function* (
   email: string,
   scenario: string,
   options: { origin?: string } = {}
-) => {
-  const user = await findEmulatorUser(email);
+) {
+  const emulator = yield* Emulator;
+  const user = yield* emulator.findUser(email);
   if (!user) {
     throw new Error(`No emulator user for ${email}`);
   }
@@ -22,9 +25,12 @@ export const seedScenario = async (
   if (!apiOrigin) {
     throw new Error("No local stack is running for this checkout.");
   }
-  await seedDevPack(apiOrigin, {
-    pack: scenario,
-    workosUserId: user.id,
-    ...options,
-  });
-};
+  yield* Effect.promise(() =>
+    seedDevPack(apiOrigin, {
+      pack: scenario,
+      workosUserId: user.id,
+      ...options,
+    })
+  );
+});
+export const seedScenario = flow(seed, runSpec);

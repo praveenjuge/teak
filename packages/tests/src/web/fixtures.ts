@@ -1,5 +1,9 @@
-import { signUp } from "../helpers/app";
-import { sessionTokenFor } from "../helpers/emulator";
+import { Effect } from "effect";
+import { purgeCard } from "../effect/cards";
+import { Emulator } from "../effect/emulator";
+import { runSpec } from "../effect/suite";
+import { as } from "../effect/v1";
+import { signUpEffect } from "../helpers/app";
 import { E2E_PASSWORD } from "../helpers/env";
 import { test as base } from "../helpers/test";
 import { EditorLibrary } from "./editor-library";
@@ -8,21 +12,36 @@ export { expect } from "../helpers/test";
 
 export const test = base
   .extend<{ webAccount: string }>({
-    // A fresh account per test, signed in with a sealed session cookie:
-    // the hosted sign-in pages have their own specs (sign-in-entry, 01-signup).
-    webAccount: async ({ browser, screen }, use) => {
-      await use(await signUp({ browser, screen }, "web"));
-    },
+    webAccount: ({ browser, screen }, use) =>
+      runSpec(
+        signUpEffect({ browser, screen }, "web").pipe(
+          Effect.flatMap((email) => Effect.promise(() => use(email)))
+        )
+      ),
   })
   .extend<{ library: EditorLibrary }>({
-    library: async ({ browser, screen, webAccount }, use) => {
-      await use(
-        new EditorLibrary(
-          { browser, screen },
-          await sessionTokenFor(webAccount, E2E_PASSWORD)
-        )
-      );
-    },
+    library: ({ browser, screen, webAccount }, use) =>
+      runSpec(
+        Effect.gen(function* () {
+          const emulator = yield* Emulator;
+          const token = yield* emulator.sessionToken(webAccount, E2E_PASSWORD);
+          const library = new EditorLibrary({ browser, screen }, token);
+          yield* Effect.addFinalizer(() =>
+            Effect.forEach(
+              new Set(library.ids),
+              (id) =>
+                purgeCard(id).pipe(
+                  as(token),
+                  Effect.catchCause((cause) =>
+                    Effect.logWarning(`cleaning up card ${id} failed`, cause)
+                  )
+                ),
+              { concurrency: 4, discard: true }
+            )
+          );
+          yield* Effect.promise(() => use(library));
+        })
+      ),
   });
 
 export const generateTestContent = (prefix = "Test") =>

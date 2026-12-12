@@ -1,7 +1,13 @@
 import { Effect } from "effect";
 import type { CreateCardInput } from "teak-sdk";
-import { gotoApp } from "../helpers/app";
-import { type BackendClient, backendClient } from "../helpers/backend";
+import { makeTeakClient, type TeakEffectClient } from "teak-sdk/effect";
+import { until } from "../effect/waits";
+import { gotoAppEffect } from "../helpers/app";
+import {
+  type BackendClient,
+  backendClient,
+  backendOptions,
+} from "../helpers/backend";
 import {
   type Browser,
   expect,
@@ -14,78 +20,110 @@ const BULK_LIMIT = 100;
 
 /**
  * The test account's library behind the app's back, through `/v1` as the
- * signed-in person. Each test has its own account, so nothing is cleaned up.
+ * signed-in person. The fixture cleans up the cards it tracked.
  */
 export class EditorLibrary {
   /** The cards this test made, first to last. */
   readonly ids: string[] = [];
   readonly client: BackendClient;
+  private readonly cards: TeakEffectClient["cards"];
   readonly surface: Surface;
 
   constructor(surface: Surface, token: string) {
     this.surface = surface;
     this.client = backendClient(token);
+    this.cards = makeTeakClient(backendOptions(token)).cards;
   }
 
   /** Saves a text card with exactly this Markdown. */
-  async create(
+  create(
     content: string,
     extra: Omit<CreateCardInput, "content"> = {}
   ): Promise<string> {
-    const { cardId } = await this.client.cards.create({
-      cardType: "text",
-      content,
-      ...extra,
-    });
-    this.ids.push(cardId);
-    return cardId;
+    return Effect.runPromise(
+      Effect.gen({ self: this }, function* () {
+        const { cardId } = yield* this.cards.create({
+          cardType: "text",
+          content,
+          ...extra,
+        });
+        this.ids.push(cardId);
+        return cardId;
+      })
+    );
   }
 
   /** Saves many cards with as few calls as the bulk API allows, in order. */
-  async createMany(items: CreateCardInput[]): Promise<string[]> {
-    const ids: string[] = [];
-    for (let start = 0; start < items.length; start += BULK_LIMIT) {
-      const batch = items.slice(start, start + BULK_LIMIT);
-      const { results } = await this.client.cards.bulk("create", batch);
-      for (const result of [...results].sort((a, b) => a.index - b.index)) {
-        if (!("cardId" in result && result.cardId)) {
-          throw new Error(`Bulk create failed: ${JSON.stringify(result)}`);
+  createMany(items: CreateCardInput[]): Promise<string[]> {
+    return Effect.runPromise(
+      Effect.gen({ self: this }, function* () {
+        const ids: string[] = [];
+        for (let start = 0; start < items.length; start += BULK_LIMIT) {
+          const batch = items.slice(start, start + BULK_LIMIT);
+          const { results } = yield* this.cards.bulk("create", batch);
+          for (const result of [...results].sort((a, b) => a.index - b.index)) {
+            if (!("cardId" in result && result.cardId)) {
+              throw new Error(`Bulk create failed: ${JSON.stringify(result)}`);
+            }
+            ids.push(result.cardId);
+            this.ids.push(result.cardId);
+          }
         }
-        ids.push(result.cardId);
-      }
-    }
-    this.ids.push(...ids);
-    return ids;
+
+        return ids;
+      })
+    );
   }
 
-  async read(id: string): Promise<string> {
-    return (await this.client.cards.get(id)).content;
+  read(id: string): Promise<string> {
+    return Effect.runPromise(
+      Effect.gen({ self: this }, function* () {
+        return (yield* this.cards.get(id)).content;
+      })
+    );
   }
 
-  async open(id: string): Promise<Locator> {
-    await gotoApp(this.surface.browser, `/?card=${id}`);
-    const dialog = this.surface.screen.getByRole("dialog");
-    await expect(dialog.getByRole("textbox", "Markdown content")).toBeVisible();
-    return dialog;
+  open(id: string): Promise<Locator> {
+    return Effect.runPromise(
+      Effect.gen({ self: this }, function* () {
+        yield* gotoAppEffect(this.surface.browser, `/?card=${id}`);
+        const dialog = this.surface.screen.getByRole("dialog");
+        yield* Effect.promise(() =>
+          expect(dialog.getByRole("textbox", "Markdown content")).toBeVisible()
+        );
+        return dialog;
+      })
+    );
   }
 
   /** Waits until card processing has left these cards alone. */
-  async waitForProcessing(ids: Iterable<string>): Promise<void> {
-    const cardIds = [...ids];
-    const isProcessing = async (id: string) => {
-      const card = await this.client.cards.get(id);
-      const stages = Object.values(card.processingStatus ?? {}) as (
-        | { status?: string }
-        | undefined
-      )[];
-      return stages.some(
-        (stage) =>
-          stage?.status === "pending" || stage?.status === "in_progress"
-      );
-    };
-    const processing = async () =>
-      (await Promise.all(cardIds.map(isProcessing))).filter(Boolean).length;
-    await expect.poll(processing, { timeout: 120_000 }).toBe(0);
+  waitForProcessing(ids: Iterable<string>): Promise<void> {
+    return Effect.runPromise(
+      Effect.gen({ self: this }, function* () {
+        const cardIds = [...ids];
+        const cards = this.cards;
+        const isProcessing = Effect.fnUntraced(function* (id: string) {
+          const card = yield* cards.get(id);
+          const stages = Object.values(card.processingStatus ?? {}) as (
+            | { status?: string }
+            | undefined
+          )[];
+          return stages.some(
+            (stage) =>
+              stage?.status === "pending" || stage?.status === "in_progress"
+          );
+        });
+        const processing = Effect.forEach(cardIds, isProcessing, {
+          concurrency: 4,
+        });
+        yield* until(
+          "card processing",
+          processing,
+          (states) => !states.some(Boolean),
+          { timeout: "120 seconds" }
+        );
+      })
+    );
   }
 }
 
@@ -110,53 +148,69 @@ const activateComposer = (browser: Browser) =>
     );
   });
 
-export async function getBlockEditor(editor: Locator): Promise<Locator> {
-  const textbox = editor.getByRole("textbox", "Markdown content");
-  // An empty composer starts as a plain stand-in (`MarkdownStandIn`) and
-  // turns into the block editor once it has the focus, as a click gives it.
-  await expect(textbox).toBeVisible();
-  if ((await textbox.getAttribute("contenteditable")) !== "true") {
-    await textbox.focus();
-  }
-  await expect(textbox).toHaveAttribute("contenteditable", "true");
-  return textbox;
+export function getBlockEditor(editor: Locator): Promise<Locator> {
+  return Effect.runPromise(
+    Effect.gen(function* () {
+      const textbox = editor.getByRole("textbox", "Markdown content");
+      // An empty composer starts as a plain stand-in (`MarkdownStandIn`) and
+      // turns into the block editor once it has the focus, as a click gives it.
+      yield* Effect.promise(() => expect(textbox).toBeVisible());
+      if (
+        (yield* Effect.promise(() =>
+          textbox.getAttribute("contenteditable")
+        )) !== "true"
+      ) {
+        yield* Effect.promise(() => textbox.focus());
+      }
+      yield* Effect.promise(() =>
+        expect(textbox).toHaveAttribute("contenteditable", "true")
+      );
+      return textbox;
+    })
+  );
 }
 
 /**
  * Dispatches a paste of `markdown` on the editor that `selector` names: a
  * synthetic ClipboardEvent, since a headless browser has no clipboard.
  */
-export async function pasteMarkdown(
+export function pasteMarkdown(
   browser: Browser,
   selector: string,
   markdown: string,
   html?: string
 ): Promise<void> {
-  if (selector === COMPOSER_EDITOR) {
-    await Effect.runPromise(activateComposer(browser));
-  }
-  await browser.locator(selector).focus();
-  await browser.evaluate(
-    ([target, text, markup]) => {
-      const element = document.querySelector(target);
-      if (!element) {
-        throw new Error(`No element for ${target}`);
+  return Effect.runPromise(
+    Effect.gen(function* () {
+      if (selector === COMPOSER_EDITOR) {
+        yield* activateComposer(browser);
       }
-      const data = new DataTransfer();
-      data.setData("text/plain", text);
-      if (markup) {
-        data.setData("text/html", markup);
-      }
-      element.dispatchEvent(
-        new ClipboardEvent("paste", {
-          bubbles: true,
-          cancelable: true,
-          clipboardData: data,
-        })
+      yield* Effect.promise(() => browser.locator(selector).focus());
+      yield* Effect.promise(() =>
+        browser.evaluate(
+          ([target, text, markup]) => {
+            const element = document.querySelector(target);
+            if (!element) {
+              throw new Error(`No element for ${target}`);
+            }
+            const data = new DataTransfer();
+            data.setData("text/plain", text);
+            if (markup) {
+              data.setData("text/html", markup);
+            }
+            element.dispatchEvent(
+              new ClipboardEvent("paste", {
+                bubbles: true,
+                cancelable: true,
+                clipboardData: data,
+              })
+            );
+            return null;
+          },
+          [selector, markdown, html ?? ""] as [string, string, string]
+        )
       );
-      return null;
-    },
-    [selector, markdown, html ?? ""] as [string, string, string]
+    })
   );
 }
 
@@ -165,25 +219,28 @@ export async function pasteMarkdown(
  * the browser selection API, without touching editor state or commands.
  * This avoids platform-specific End key differences.
  */
-export async function goToEnd(
-  browser: Browser,
-  selector: string
-): Promise<void> {
-  if (selector === COMPOSER_EDITOR) {
-    await Effect.runPromise(activateComposer(browser));
-  }
-  await browser.locator(selector).focus();
-  await browser.evaluate((target: string) => {
-    const element = document.querySelector(target);
-    if (!element) {
-      throw new Error(`No element for ${target}`);
-    }
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    range.collapse(false);
-    const selection = window.getSelection();
-    selection?.removeAllRanges();
-    selection?.addRange(range);
-    return null;
-  }, selector);
+export function goToEnd(browser: Browser, selector: string): Promise<void> {
+  return Effect.runPromise(
+    Effect.gen(function* () {
+      if (selector === COMPOSER_EDITOR) {
+        yield* activateComposer(browser);
+      }
+      yield* Effect.promise(() => browser.locator(selector).focus());
+      yield* Effect.promise(() =>
+        browser.evaluate((target: string) => {
+          const element = document.querySelector(target);
+          if (!element) {
+            throw new Error(`No element for ${target}`);
+          }
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          range.collapse(false);
+          const selection = window.getSelection();
+          selection?.removeAllRanges();
+          selection?.addRange(range);
+          return null;
+        }, selector)
+      );
+    })
+  );
 }

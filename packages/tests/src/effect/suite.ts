@@ -61,8 +61,10 @@ const reported = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 
 /** Runs an Effect spec body in its own scope with the harness. */
 export const runSpec = <A, E>(
-  effect: Effect.Effect<A, E, Harness | Scope.Scope>
-): Promise<A> => harnessRuntime().runPromise(reported(Effect.scoped(effect)));
+  effect: Effect.Effect<A, E, Harness | Scope.Scope>,
+  signal?: AbortSignal
+): Promise<A> =>
+  harnessRuntime().runPromise(reported(Effect.scoped(effect)), { signal });
 
 type Body<Fixtures, R> =
   | Effect.Effect<unknown, unknown, R>
@@ -75,15 +77,12 @@ type Body<Fixtures, R> =
  */
 const register = <R>(
   body: Body<Surface, R>,
-  run: (effect: Effect.Effect<unknown, unknown, R>) => Promise<unknown>
+  run: (effect: Effect.Effect<void, unknown, R>) => Promise<void>
 ) =>
   Effect.isEffect(body)
-    ? async () => {
-        await run(body);
-      }
-    : async ({ browser, screen }: Surface) => {
-        await run(body({ browser, screen }));
-      };
+    ? () => run(Effect.asVoid(body))
+    : ({ browser, screen }: Surface) =>
+        run(Effect.asVoid(body({ browser, screen })));
 
 type Fixtures = Surface;
 
@@ -125,9 +124,10 @@ export const withAccount = (label: string, options?: AccountOptions) => {
     );
     return runtime;
   };
-  test.afterAll(async () => {
-    await runtime?.dispose();
+  test.afterAll(() => {
+    const previous = runtime;
     runtime = undefined;
+    return previous?.dispose();
   });
   const run = <A, E>(
     effect: Effect.Effect<A, E, Harness | TestAccount | Scope.Scope>
