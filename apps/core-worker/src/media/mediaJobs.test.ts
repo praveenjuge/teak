@@ -101,7 +101,7 @@ describe("extract-video-frame", () => {
 
   test("answers a retryable RENDERER_UNAVAILABLE when every instance is busy", async () => {
     const { bucket, calls, env } = await setup(() =>
-      rendererError(503, "busy")
+      rendererError(429, "busy")
     );
     const { body, outcome } = await runOp(
       { ...env, MEDIA_RENDERER_INSTANCES: "3" },

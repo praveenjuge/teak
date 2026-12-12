@@ -287,6 +287,9 @@ const customerOwnerId = (customer: {
 
 type WebhookEvent = Awaited<ReturnType<typeof webhooks.validateEvent>>;
 
+/** standardwebhooks' message for a request without its signature headers. */
+const UNSIGNED_WEBHOOK = /missing required headers/i;
+
 /** The signature check's answer: the event, or the response that ends it. */
 const verifiedEvent = (
   body: string,
@@ -299,8 +302,13 @@ const verifiedEvent = (
   }).pipe(
     Effect.catch((error) => {
       if (error instanceof webhooks.PolarWebhookVerificationError) {
+        // A request without the signature headers isn't from Polar; a bad
+        // signature may be a rotated secret, so that one stays an error.
+        const log = UNSIGNED_WEBHOOK.test(error.message)
+          ? Effect.logWarning
+          : Effect.logError;
         return Effect.as(
-          Effect.logError("[polar] webhook verification failed", error.message),
+          log("[polar] webhook verification failed", error.message),
           new Response("Forbidden", { status: 403 })
         );
       }

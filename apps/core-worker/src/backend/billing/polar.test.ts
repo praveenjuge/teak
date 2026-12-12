@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { POLAR_PLAN_IDS } from "@teak/shared/polarPlans";
 import { Webhook } from "standardwebhooks";
 import { readCardEntitlement } from "../account/profile";
@@ -257,5 +257,45 @@ describe("POST /polar/events", () => {
     );
     expect(forged.status).toBe(403);
     expect(await subscriptions()).toEqual([]);
+  });
+
+  // Unsigned requests are scanners, not Polar, so they don't page anyone;
+  // a bad signature may be a rotated secret and stays an error.
+  test("refuses an unsigned request with a warning, not an error", async () => {
+    const warn = spyOn(console, "warn").mockImplementation(() => undefined);
+    const error = spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const unsigned = await app.fetch(
+        new Request("https://teak-api.test/polar/events", {
+          method: "POST",
+          body: "{}",
+        }),
+        env()
+      );
+      expect(unsigned.status).toBe(403);
+      const logged = (calls: unknown[][]) =>
+        calls
+          .flat()
+          .map((part) => Bun.inspect(part))
+          .join(" ");
+      expect(logged(warn.mock.calls)).toContain(
+        "[polar] webhook verification failed"
+      );
+      expect(logged(error.mock.calls)).not.toContain("[polar]");
+      await deliver(
+        {
+          type: "product.created",
+          timestamp: "2026-12-02T00:00:00Z",
+          data: product,
+        },
+        { secret: "someone-else" }
+      );
+      expect(logged(error.mock.calls)).toContain(
+        "[polar] webhook verification failed"
+      );
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+    }
   });
 });

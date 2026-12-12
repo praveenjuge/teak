@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { CONTAINER_BUSY_STATUS } from "../../container/src/protocol";
 import {
+  INSTANCE_BUSY_STATUS,
   MediaRenderer,
   RENDERER_INACTIVITY_TIMEOUT_MS,
   type RendererContainer,
@@ -67,13 +69,26 @@ describe("MediaRenderer", () => {
     ]);
   });
 
-  test("answers 503 when the Container drops the request", async () => {
+  // A busy instance is routine, so it never answers a 5xx: Cloudflare
+  // reports those as errors.
+  test("answers busy when the Container drops the request", async () => {
     const { state } = fakeContainer(() => {
       throw new Error("container exited");
     });
     const response = await new MediaRenderer(state).fetch(
       new Request("http://renderer/probe", { method: "POST" })
     );
-    expect(response.status).toBe(503);
+    expect(response.status).toBe(INSTANCE_BUSY_STATUS);
+  });
+
+  test("passes the Container's busy answer on as busy, with its reason", async () => {
+    const { state } = fakeContainer(() =>
+      Response.json({ error: "busy" }, { status: CONTAINER_BUSY_STATUS })
+    );
+    const response = await new MediaRenderer(state).fetch(
+      new Request("http://renderer/probe", { method: "POST" })
+    );
+    expect(response.status).toBe(INSTANCE_BUSY_STATUS);
+    expect(await response.json()).toEqual({ error: "busy" });
   });
 });

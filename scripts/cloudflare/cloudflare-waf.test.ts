@@ -8,6 +8,8 @@ import {
 } from "../../apps/core-worker/src/edge/apiProxy";
 import {
   declaredLengthOver,
+  FILES_HOST,
+  SCANNER_PATHS,
   WAF_RULE_REF_PREFIX,
   WAF_RULES,
   WAF_ZONE_NAME,
@@ -168,6 +170,28 @@ describe("the managed rules", () => {
     for (const path of ["/apis", "/mcpfoo"]) {
       expect(upstreamPathFor(path)).toBeNull();
     }
+  });
+
+  test("the scanner rule covers the files host the Worker serves", () => {
+    const config = unstable_readConfig({
+      config: resolve(import.meta.dir, "../../apps/core-worker/wrangler.jsonc"),
+    });
+    const patterns = (config.routes ?? []).map((route) =>
+      typeof route === "string" ? route : route.pattern
+    );
+    expect(patterns).toContain(FILES_HOST);
+    const scanner = WAF_RULES.find(
+      (rule) => rule.ref === `${WAF_RULE_REF_PREFIX}scanner-paths`
+    );
+    expect(scanner?.expression).toContain(`http.host eq "${FILES_HOST}"`);
+    expect(scanner?.expression).toContain(SCANNER_PATHS);
+    // OAuth discovery and stored files stay reachable.
+    expect(SCANNER_PATHS).toContain(
+      'not http.request.uri.path contains "/.well-known/"'
+    );
+    expect(SCANNER_PATHS).toContain(
+      'not starts_with(http.request.uri.path, "/users/")'
+    );
   });
 
   test("the body rule blocks at exactly the Worker's own body limit", () => {
