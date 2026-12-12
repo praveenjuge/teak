@@ -43,7 +43,6 @@
     "@teak/i18n": "workspace:*",
     "@teak/shared": "workspace:*",
     "@types/node": "^26.6.12",
-    "@typescript/native": "npm:typescript@7.0.2",
     "effect": "4.2.1",
     "teak-sdk": "workspace:*"
   },

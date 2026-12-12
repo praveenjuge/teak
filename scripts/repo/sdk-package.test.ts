@@ -117,7 +117,8 @@ void client; void surface;
     );
     await run(
       [
-        join(root, "node_modules/.bin/tsc"),
+        join(root, "node_modules/.bin/effect-tsgo"),
+        "tsc",
         "types.ts",
         "--strict",
         "--noEmit",
@@ -133,7 +134,8 @@ void client; void surface;
     );
     await run(
       [
-        join(root, "node_modules/.bin/tsc"),
+        join(root, "node_modules/.bin/effect-tsgo"),
+        "tsc",
         "types.ts",
         "--strict",
         "--noEmit",

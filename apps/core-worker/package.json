@@ -41,7 +41,6 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@types/turndown": "^5.0.6",
-    "@typescript/native": "catalog:",
     "preact": "10.29.8",
     "probe-image-size": "7.5.0",
     "react": "catalog:",
