@@ -1,8 +1,8 @@
-import { Effect, Exit } from "effect";
+import { Cause, Effect, Predicate } from "effect";
 import { TeakApiError } from "./errors";
 
 /** Fails with `reason()` once the signal aborts; never succeeds. */
-export const aborted = <E>(signal: AbortSignal, reason: () => E) =>
+const aborted = <E>(signal: AbortSignal, reason: () => E) =>
   Effect.callback<never, E>((resume) => {
     const onAbort = () => resume(Effect.fail(reason()));
     if (signal.aborted) {
@@ -13,44 +13,38 @@ export const aborted = <E>(signal: AbortSignal, reason: () => E) =>
     return Effect.sync(() => signal.removeEventListener("abort", onAbort));
   });
 
-/**
- * Runs an Effect for a Promise caller: resolves with its value, or rejects
- * with the error it failed with (or the defect it died with) as it is.
- */
-export const runRejecting = async <A, E>(
-  effect: Effect.Effect<A, E>
+/** Consumer callbacks may return a plain value, throw, or reject asynchronously. */
+export const callbackResult = <T>(read: () => T | Promise<T>) =>
+  Effect.suspend((): Effect.Effect<T> => {
+    const value = read();
+    return Predicate.isPromiseLike(value)
+      ? Effect.promise(() => value)
+      : Effect.succeed(value);
+  });
+
+/** Keep the original rejection and never start a call whose signal already fired. */
+export const waiting = <A, E>(
+  effect: Effect.Effect<A, E>,
+  signal?: AbortSignal,
+  reason: () => unknown = () => signal?.reason
 ): Promise<A> => {
-  const exit = await Effect.runPromiseExit(effect);
-  if (Exit.isSuccess(exit)) {
-    return exit.value;
+  if (signal?.aborted) {
+    return Effect.runPromise(Effect.fail(reason()));
   }
-  const failure = exit.cause.reasons.find((reason) => reason._tag === "Fail");
-  if (failure) {
-    throw (failure as { error: E }).error;
-  }
-  const defect = exit.cause.reasons.find((reason) => reason._tag === "Die");
-  throw defect
-    ? (defect as { defect: unknown }).defect
-    : new Error("Cancelled");
+  const task = signal
+    ? Effect.raceFirst(effect, aborted(signal, reason))
+    : effect;
+  return Effect.runPromise(
+    task.pipe(
+      Effect.catchCauseIf(Cause.hasInterruptsOnly, () =>
+        Effect.die(new Error("Cancelled"))
+      )
+    )
+  );
 };
 
-/**
- * Runs one SDK call for a Promise caller. An abort from `signal` ends it
- * with a TIMEOUT `TeakApiError`; one aborted before the call sends nothing.
- */
+/** An abort of a single request is a TIMEOUT for SDK callers. */
 export const runTeak = <A>(
   effect: Effect.Effect<A, TeakApiError>,
   signal?: AbortSignal
-): Promise<A> => {
-  if (signal?.aborted) {
-    return Promise.reject(new TeakApiError("TIMEOUT"));
-  }
-  return runRejecting(
-    signal
-      ? Effect.raceFirst(
-          effect,
-          aborted(signal, () => new TeakApiError("TIMEOUT"))
-        )
-      : effect
-  );
-};
+): Promise<A> => waiting(effect, signal, () => new TeakApiError("TIMEOUT"));

@@ -14,6 +14,7 @@ import {
 import { Duration, Effect, Option } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { errorFromResponse, TeakApiError } from "./errors";
+import { callbackResult } from "./run";
 
 // How the SDK reaches `/v1`: every call goes through the typed client made
 // from the API's contract (`@teak/api/client`, Effect's `HttpApiClient`),
@@ -114,44 +115,54 @@ const asTeakError = (error: V1CallError): TeakApiError => {
   }
 };
 
-/**
- * A fetch whose body stops being read when the request is aborted: a
- * fetch that ignores the abort could otherwise leave a stalled body
- * pending forever, so the body is read through a reader the abort cancels.
- */
-const cancellableBodies = (fetchImpl: typeof fetch): typeof fetch =>
-  (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const response = await fetchImpl(input, init);
-    const signal = init?.signal;
-    if (!(signal && response.body)) {
-      return response;
-    }
-    const reader = response.body.getReader();
-    const stop = () => {
-      reader.cancel().catch(() => undefined);
-    };
-    if (signal.aborted) {
-      stop();
-    }
+/** Cancel even a custom fetcher's stalled body when HttpClient interrupts the request. */
+const cancellableBody = (response: Response, signal?: AbortSignal | null) => {
+  if (!(signal && response.body)) {
+    return response;
+  }
+  const reader = response.body.getReader();
+  const stop = () => {
+    reader.cancel().catch(() => undefined);
+  };
+  const release = () => {
+    signal.removeEventListener("abort", stop);
+    reader.releaseLock();
+  };
+  if (signal.aborted) {
+    stop();
+  } else {
     signal.addEventListener("abort", stop, { once: true });
-    const body = new ReadableStream<Uint8Array>({
-      async pull(controller) {
-        const { done, value } = await reader.read();
-        if (done) {
-          signal.removeEventListener("abort", stop);
-          controller.close();
-          return;
-        }
-        controller.enqueue(value);
-      },
-      cancel: (reason) => reader.cancel(reason),
-    });
-    return new Response(body, {
-      headers: response.headers,
-      status: response.status,
-      statusText: response.statusText,
-    });
-  }) as typeof fetch;
+  }
+  const body = new ReadableStream<Uint8Array>({
+    // biome-ignore lint/plugin/no-promise-code: Web Streams wait for pull to settle before requesting another chunk.
+    async pull(controller) {
+      const chunk = await reader.read().catch((error) => {
+        release();
+        throw error;
+      });
+      if (chunk.done) {
+        release();
+        controller.close();
+      } else {
+        controller.enqueue(chunk.value);
+      }
+    },
+    cancel: (reason) => reader.cancel(reason).finally(release),
+  });
+  return new Response(body, {
+    headers: response.headers,
+    status: response.status,
+    statusText: response.statusText,
+  });
+};
+
+const cancellableBodies = (fetchImpl: typeof fetch): typeof fetch =>
+  // biome-ignore lint/plugin/no-promise-code: FetchHttpClient.Fetch accepts a native fetch implementation returning a Promise<Response>.
+  (async (input: RequestInfo | URL, init?: RequestInit) =>
+    cancellableBody(
+      await fetchImpl(input, init),
+      init?.signal
+    )) as typeof fetch;
 
 export const createTransport = (options: TransportOptions) => {
   let client: V1Client | undefined;
@@ -221,11 +232,8 @@ export const createTransport = (options: TransportOptions) => {
    * defect, which the Promise client rethrows as it is.
    */
   const ask = (from: () => MaybeToken) =>
-    Effect.tryPromise({
-      try: async () => (await from()) ?? null,
-      catch: (error) => error,
-    }).pipe(
-      Effect.catch((error) =>
+    callbackResult(from).pipe(
+      Effect.catchDefect((error) =>
         error instanceof TeakApiError ? Effect.fail(error) : Effect.die(error)
       )
     );

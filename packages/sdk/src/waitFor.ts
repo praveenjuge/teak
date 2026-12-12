@@ -1,5 +1,4 @@
-import { Effect } from "effect";
-import { aborted, runRejecting } from "./run";
+import { callbackResult, waiting } from "./run";
 import { waitForEffect } from "./waitEffect";
 
 export { DEFAULT_WAIT_TIMEOUT_MS } from "./waitDefaults";
@@ -17,10 +16,6 @@ export interface WaitOptions<T> {
   timeoutMs?: number;
 }
 
-// A rejected read is a defect here, so the wait rejects with it unchanged.
-const fromPromise = <T>(read: () => T | Promise<T>) =>
-  Effect.promise(async () => await read());
-
 /**
  * Reads `refresh` until `running` says the work is over, backing off between
  * reads, and gives up at the timeout so no wait runs forever. Returns the
@@ -35,23 +30,14 @@ export const waitFor = <T>(
   } & WaitOptions<T>
 ): Promise<T> => {
   const { signal, ...options } = poll;
-  if (signal?.aborted) {
-    return Promise.reject(signal.reason);
-  }
-  return runRejecting(
+  return waiting(
     waitForEffect(
-      fromPromise(() => start),
+      callbackResult(() => start),
       {
         ...options,
-        refresh: (value) => fromPromise(() => poll.refresh(value)),
+        refresh: (value) => callbackResult(() => poll.refresh(value)),
       }
-    ).pipe((waiting) =>
-      signal
-        ? Effect.raceFirst(
-            waiting,
-            aborted(signal, () => signal.reason)
-          )
-        : waiting
-    )
+    ),
+    signal
   );
 };

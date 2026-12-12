@@ -104,6 +104,25 @@ describe("teak-sdk", () => {
     expect(parseTags("a, b,a,,")).toEqual(["a", "b"]);
   });
 
+  test.each(["throw", "reject"])(
+    "keeps the original token provider error on %s",
+    async (mode) => {
+      const error = new Error("credential store unavailable");
+      const client = createTeakClient({
+        baseUrl: "https://api.example",
+        tokenProvider: {
+          getAccessToken: () => {
+            if (mode === "throw") {
+              throw error;
+            }
+            return Promise.reject(error);
+          },
+        },
+      });
+      await expect(client.tags.list()).rejects.toBe(error);
+    }
+  );
+
   test("refreshes once on unauthorized responses", async () => {
     const calls: string[] = [];
     const client = createTeakClient({

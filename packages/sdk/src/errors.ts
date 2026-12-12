@@ -1,4 +1,5 @@
 import { PUBLIC_API_ERROR_CODES } from "@teak/api/contract";
+import { Result } from "effect";
 
 /** Every `code` a TeakApiError carries: the API's, then the client's own. */
 export const ERROR_CODES = [
@@ -186,12 +187,7 @@ export const retryAtFromHeader = (value: string | null): number | undefined => {
 
 /** The error an API response that isn't ok stands for. */
 export const errorFromResponse = (response: Response, text: string) => {
-  let payload: unknown = null;
-  try {
-    payload = text.trim() ? JSON.parse(text) : null;
-  } catch {
-    payload = null;
-  }
+  const payload: unknown = Result.getOrNull(Result.try(() => JSON.parse(text)));
   const object = isObject(payload) ? payload : {};
   const message =
     typeof object.error === "string" && object.error ? object.error : undefined;

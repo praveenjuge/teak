@@ -1,4 +1,4 @@
-import { readResponseTextWithinLimit } from "@teak/shared/boundedResponse";
+import { readResponseTextWithinLimit } from "@teak/api/boundedResponse";
 import { Cause, Data, Duration, Effect, Option, Result } from "effect";
 import {
   FetchHttpClient,
@@ -63,10 +63,9 @@ export const boundedText = (
   response: Response,
   maxBytes: number
 ): Effect.Effect<string | null, OAuthForeignFailure> =>
-  Effect.tryPromise({
-    try: () => readResponseTextWithinLimit(response, maxBytes),
-    catch: (cause) => new OAuthForeignFailure({ cause }),
-  });
+  readResponseTextWithinLimit(response, maxBytes).pipe(
+    Effect.mapError(({ cause }) => new OAuthForeignFailure({ cause }))
+  );
 
 export interface OAuthRequest {
   readonly body?: URLSearchParams;

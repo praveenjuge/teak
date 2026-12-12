@@ -14,7 +14,7 @@ import type {
   TagOperation,
   TeakClientOptions,
 } from "./model";
-import { aborted, runRejecting, runTeak } from "./run";
+import { callbackResult, runTeak, waiting } from "./run";
 import type { WaitEffectOptions } from "./waitEffect";
 import type { WaitOptions } from "./waitFor";
 
@@ -148,24 +148,6 @@ const promiseWith =
   (...args: Args): Promise<A> =>
     runTeak(traced(method(...args)), signalIn(args));
 
-/** A wait run for a Promise caller: its signal rejects with the signal's reason. */
-const waiting = <T>(
-  wait: Effect.Effect<T, unknown>,
-  signal: AbortSignal | undefined
-): Promise<T> => {
-  if (signal?.aborted) {
-    return Promise.reject(signal.reason);
-  }
-  return runRejecting(
-    signal
-      ? Effect.raceFirst(
-          wait,
-          aborted(signal, () => signal.reason)
-        )
-      : wait
-  );
-};
-
 // A Promise caller's own timedOut error stands in for the TIMEOUT one.
 const waitOptions = <T>({
   signal: _signal,
@@ -195,6 +177,7 @@ export const createTeakClient = (options: TeakClientOptions) => {
    * iterating to stop fetching. `list` picks the listing (`cards.search`,
    * `cards.favorites`...); `cards.list` by default.
    */
+  // biome-ignore lint/plugin/no-promise-code: SDK callers consume a lazy AsyncGenerator and may stop between pages.
   async function* pages(
     input: CardListInput = {},
     list: (page: CardListInput) => Promise<CardsPage> = listCards
@@ -228,7 +211,7 @@ export const createTeakClient = (options: TeakClientOptions) => {
           ? {
               ...rest,
               onUploaded: (uploaded) =>
-                Effect.promise(async () => await onUploaded(uploaded)),
+                callbackResult(() => onUploaded(uploaded)),
             }
           : rest;
         return runTeak(
