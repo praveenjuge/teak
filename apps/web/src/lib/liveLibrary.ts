@@ -83,6 +83,13 @@ export const showsChange =
       return true;
     }
     for (const table of change.tables) {
+      if (table === "card_opens") {
+        const input = args as { query?: { sort?: string } } | undefined;
+        if (CARD_LISTS.includes(operation) && input?.query?.sort === "opened") {
+          return true;
+        }
+        continue;
+      }
       const reads = TABLE_READS[table];
       if (!reads || reads.includes(operation)) {
         return true;

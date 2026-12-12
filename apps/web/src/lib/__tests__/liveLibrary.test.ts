@@ -41,3 +41,20 @@ test("a table the app doesn't know reads everything again", () => {
   const shows = showsChange(change({ tables: ["something_new"] }));
   expect(shows(read("getLatestExport"))).toBe(true);
 });
+
+test("recording an open refreshes only recently opened lists, preserving concurrent edits", () => {
+  const shows = showsChange(change({ tables: ["card_opens"] }));
+  expect(shows(read("listLibraryCards", { query: { sort: "opened" } }))).toBe(
+    true
+  );
+  expect(shows(read("listCards", { query: { sort: "opened" } }))).toBe(true);
+  expect(shows(read("listLibraryCards", { query: { sort: "newest" } }))).toBe(
+    false
+  );
+  expect(shows(read("getCard", { params: { cardId: "a" } }))).toBe(false);
+  expect(
+    showsChange(change({ tables: ["card_opens"], cardIds: ["a"] }))(
+      read("getCard", { params: { cardId: "a" } })
+    )
+  ).toBe(true);
+});

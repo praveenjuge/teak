@@ -192,6 +192,10 @@ export class VaultDocs {
     vaultRun(
       sql`UPDATE ${sql(codec.name)} SET ${sql.update(set)} WHERE ${sql(codec.key)} = ${id}`
     );
-    this.db.changed?.(codec.name, id);
+    const openedOnly =
+      codec.name === "cards" &&
+      changed.length === 1 &&
+      changed[0] === "opened_at";
+    this.db.changed?.(openedOnly ? "card_opens" : codec.name, id);
   }
 }

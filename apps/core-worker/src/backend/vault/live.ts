@@ -48,6 +48,7 @@ const MAX_CARD_IDS = 200;
  */
 const SHOWN_TABLES: ReadonlySet<string> = new Set([
   "card_links",
+  "card_opens",
   "export_jobs",
   "folder_cards",
   "folder_rule_runs",

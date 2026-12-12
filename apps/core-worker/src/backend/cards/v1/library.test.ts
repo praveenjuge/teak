@@ -373,11 +373,24 @@ describe("the new sorts", () => {
 
     // Opening records the time without counting as an edit.
     at(1_020_000);
-    const opened = await writeV1(world, "recordCardOpened", {
+    const notifications: string[] = [];
+    const observed = {
+      ...world,
+      writeStores: {
+        ...world.writeStores,
+        vault: {
+          ...world.writeStores.vault,
+          changed: (name: string) => notifications.push(name),
+        },
+      },
+    };
+    const opened = await writeV1(observed, "recordCardOpened", {
       ...signedIn,
       params: { cardId: cherry10 },
     });
     expect(opened.status).toBe(204);
+    expect(notifications).toContain("card_opens");
+    expect(notifications).not.toContain("cards");
     const row = documents(world, vault.cards).find(
       (card) => card._id === cherry10
     );
