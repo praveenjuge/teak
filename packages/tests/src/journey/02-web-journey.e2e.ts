@@ -24,7 +24,11 @@ describe("web core journey", { serial: true }, () => {
     const api = clientFor(apiKey);
     const marker = `e2e-${Date.now()}`;
     const rawMarkdown = `${marker} <script>alert("xss")</script>`;
-    const expectedMarkdown = `${marker} \\<script>alert("xss")\\</script>`;
+    // The block editor stores typed HTML escaped with backslashes, the plain
+    // stand-in the composer starts as with entities; neither keeps raw HTML.
+    const expectedMarkdown = new RegExp(
+      `^${marker} (\\\\<|&lt;)script(>|&gt;)alert\\("xss"\\)(\\\\<|&lt;)/script(>|&gt;)$`
+    );
     const dialogTrap: string[] = [];
     await browser.onDialog(async (dialog) => {
       dialogTrap.push(dialog.message);
@@ -52,7 +56,7 @@ describe("web core journey", { serial: true }, () => {
           )?.content,
         { timeout: 30_000, interval: 1000 }
       )
-      .toBe(expectedMarkdown);
+      .toMatch(expectedMarkdown);
     await screen.getByPlaceholder("Search everything").fill(marker);
     await browser.keyboard.press("Enter");
     await expect(savedCard).toBeVisible();

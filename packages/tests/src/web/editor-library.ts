@@ -93,8 +93,34 @@ export const DIALOG_EDITOR =
 export const COMPOSER_EDITOR =
   'form[data-card-creation-status] [role="textbox"][aria-label="Markdown content"]';
 
+/** The composer before it's touched: a plain stand-in for the block editor. */
+const COMPOSER_STAND_IN =
+  "form[data-card-creation-status] textarea[data-editor-fallback]";
+
+/**
+ * Focuses the editor `textbox` as a person's click would. An empty composer
+ * starts as a plain stand-in (`MarkdownStandIn`) and turns into the block
+ * editor once it has the focus.
+ */
+async function activate(textbox: Locator): Promise<void> {
+  await expect(textbox).toBeVisible();
+  if ((await textbox.getAttribute("contenteditable")) !== "true") {
+    await textbox.focus();
+  }
+}
+
+/** The composer as the block editor, focusing its stand-in first if need be. */
+async function activateComposer(browser: Browser): Promise<void> {
+  const standIn = browser.locator(COMPOSER_STAND_IN);
+  if ((await standIn.count()) > 0) {
+    await standIn.focus();
+  }
+  await expect(browser.locator(COMPOSER_EDITOR)).toBeVisible();
+}
+
 export async function getBlockEditor(editor: Locator): Promise<Locator> {
   const textbox = editor.getByRole("textbox", "Markdown content");
+  await activate(textbox);
   await expect(textbox).toHaveAttribute("contenteditable", "true");
   return textbox;
 }
@@ -109,6 +135,9 @@ export async function pasteMarkdown(
   markdown: string,
   html?: string
 ): Promise<void> {
+  if (selector === COMPOSER_EDITOR) {
+    await activateComposer(browser);
+  }
   await browser.locator(selector).focus();
   await browser.evaluate(
     ([target, text, markup]) => {
@@ -143,6 +172,9 @@ export async function goToEnd(
   browser: Browser,
   selector: string
 ): Promise<void> {
+  if (selector === COMPOSER_EDITOR) {
+    await activateComposer(browser);
+  }
   await browser.locator(selector).focus();
   await browser.evaluate((target: string) => {
     const element = document.querySelector(target);
