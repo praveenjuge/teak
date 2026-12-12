@@ -11,24 +11,21 @@ const ARXIV_PATH_REGEX = /^\/(?:abs|pdf)\/(.+?)(?:\.pdf)?\/?$/i;
 
 /** The paper id in an arXiv abstract or PDF link, or null. */
 export const parseArxivId = (url: string): string | null => {
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-      return null;
-    }
-    if (!isArxivHost(parsed.hostname)) {
-      return null;
-    }
-    const id = parsed.pathname.match(ARXIV_PATH_REGEX)?.[1];
-    if (!id) {
-      return null;
-    }
-    return NEW_STYLE_ID_REGEX.test(id) || OLD_STYLE_ID_REGEX.test(id)
-      ? id
-      : null;
-  } catch {
+  if (!URL.canParse(url)) {
     return null;
   }
+  const parsed = new URL(url);
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    return null;
+  }
+  if (!isArxivHost(parsed.hostname)) {
+    return null;
+  }
+  const id = parsed.pathname.match(ARXIV_PATH_REGEX)?.[1];
+  if (!id) {
+    return null;
+  }
+  return NEW_STYLE_ID_REGEX.test(id) || OLD_STYLE_ID_REGEX.test(id) ? id : null;
 };
 
 export const arxivPdfUrl = (id: string) => `https://arxiv.org/pdf/${id}`;

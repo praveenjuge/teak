@@ -8,12 +8,10 @@ export function isSafeExternalUrl(value: unknown): value is string {
   if (!trimmed) {
     return false;
   }
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
+  if (!URL.canParse(trimmed)) {
     return false;
   }
+  const parsed = new URL(trimmed);
   return SAFE_URL_PROTOCOLS.has(parsed.protocol);
 }
 
@@ -30,11 +28,7 @@ export function getSafeUrlHostname(value: unknown): string | undefined {
   if (!safe) {
     return;
   }
-  try {
-    return new URL(safe).hostname;
-  } catch {
-    return undefined;
-  }
+  return new URL(safe).hostname;
 }
 
 export class UnsafeUrlError extends Error {

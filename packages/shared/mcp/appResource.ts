@@ -28,29 +28,21 @@ const CLAUDE_SANDBOX_SUFFIX = ".claudemcpcontent.com";
  * Claude serves an MCP App from a sandbox origin named after the server URL:
  * the first 32 hex characters of its SHA-256, under claudemcpcontent.com.
  */
-export const claudeSandboxDomain = async (mcpUrl: string): Promise<string> => {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(mcpUrl)
-  );
-  const hex = Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, "0")
-  ).join("");
-  return `${hex.slice(0, 32)}${CLAUDE_SANDBOX_SUFFIX}`;
-};
+const claudeSandboxDomain = (mcpUrlDigest: string) =>
+  `${mcpUrlDigest.slice(0, 32)}${CLAUDE_SANDBOX_SUFFIX}`;
 
 /**
  * The `resources/read` result for the view. Card images load from the files
  * origin; the view makes no other requests, so nothing else is allowed.
  */
-export const buildAppResourceContents = async ({
+export const buildAppResourceContents = ({
   filesOrigin,
   html,
-  mcpUrl,
+  mcpUrlDigest,
 }: {
   filesOrigin: string;
   html: string;
-  mcpUrl: string;
+  mcpUrlDigest: string;
 }) => ({
   contents: [
     {
@@ -60,7 +52,7 @@ export const buildAppResourceContents = async ({
       _meta: {
         ui: {
           csp: { resourceDomains: [filesOrigin], connectDomains: [] },
-          domain: await claudeSandboxDomain(mcpUrl),
+          domain: claudeSandboxDomain(mcpUrlDigest),
           prefersBorder: true,
         },
       },

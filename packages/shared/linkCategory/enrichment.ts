@@ -224,12 +224,11 @@ export const detectProvider = (
   if (!url) {
     return;
   }
-  try {
-    const hostname = new URL(url).hostname.toLowerCase();
-    return providerForHostname(hostname) ?? hostname;
-  } catch {
+  if (!URL.canParse(url)) {
     return undefined;
   }
+  const hostname = new URL(url).hostname.toLowerCase();
+  return providerForHostname(hostname) ?? hostname;
 };
 
 const optionalString = (value: unknown): string | undefined =>

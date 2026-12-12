@@ -1,3 +1,4 @@
+import { isSafeExternalUrl } from "./safeUrl";
 export interface LinkExtractionResult {
   cleanedContent: string;
   url?: string;
@@ -54,15 +55,6 @@ export function trimTrailingUrlPunctuation(url: string): string {
   return url.slice(0, end);
 }
 
-function isValidHttpUrl(candidate: string): boolean {
-  try {
-    const parsed = new URL(candidate);
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
-}
-
 export function extractUrlFromContent(content: string): LinkExtractionResult {
   const trimmedContent = content.trim();
 
@@ -72,7 +64,7 @@ export function extractUrlFromContent(content: string): LinkExtractionResult {
 
   if (URL_ONLY_PATTERN.test(trimmedContent)) {
     const url = unescapeMarkdownUrl(trimmedContent);
-    if (isValidHttpUrl(url)) {
+    if (isSafeExternalUrl(url)) {
       return {
         url,
         cleanedContent: url,
@@ -85,7 +77,7 @@ export function extractUrlFromContent(content: string): LinkExtractionResult {
   const urlMatch = trimmedContent.match(URL_INLINE_PATTERN);
   if (urlMatch?.[1]) {
     const url = trimTrailingUrlPunctuation(unescapeMarkdownUrl(urlMatch[1]));
-    if (isValidHttpUrl(url)) {
+    if (isSafeExternalUrl(url)) {
       return {
         url,
         cleanedContent: trimmedContent,

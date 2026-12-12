@@ -1,3 +1,5 @@
+import { platformValue } from "./utils/platformValue";
+
 export const MARKDOWN_CONTENT_MAX_BYTES = 512 * 1024;
 export const MARKDOWN_CONTENT_TOO_LARGE_MESSAGE =
   "Text card content must not exceed 512 KiB when encoded as UTF-8.";
@@ -46,13 +48,13 @@ export function validateMarkdownContent(content: string): string {
 }
 
 export function decodeMarkdownUtf8(bytes: Uint8Array): string {
-  let content: string;
-  try {
-    content = new TextDecoder("utf-8", {
+  const content = platformValue(() =>
+    new TextDecoder("utf-8", {
       fatal: true,
       ignoreBOM: true,
-    }).decode(bytes);
-  } catch {
+    }).decode(bytes)
+  );
+  if (content === undefined) {
     throw new MarkdownContentError(
       MARKDOWN_ERROR_CODES.INVALID_UTF8,
       MARKDOWN_INVALID_UTF8_MESSAGE

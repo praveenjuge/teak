@@ -1,4 +1,5 @@
 import { DECISION_TEXT_LIMITS, DECISION_VERSIONS } from "../files/decisions";
+import { sha256Hex } from "../files/hash";
 
 export const RELEVANCE_CANDIDATE_LIMIT = 64;
 
@@ -83,14 +84,7 @@ export const orderByRelevance = <Card extends { _id: string }>(
     })
     .map(({ card }) => card);
 
-export const relevanceSearchKey = async (text: string): Promise<string> => {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(
-      `relevance:${DECISION_VERSIONS.relevance}\n${text.slice(0, DECISION_TEXT_LIMITS.relevanceQuery)}`
-    )
+export const relevanceSearchKey = (text: string): Promise<string> =>
+  sha256Hex(
+    `relevance:${DECISION_VERSIONS.relevance}\n${text.slice(0, DECISION_TEXT_LIMITS.relevanceQuery)}`
   );
-  return Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, "0")
-  ).join("");
-};

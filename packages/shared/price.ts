@@ -1,3 +1,5 @@
+import { platformValue } from "./utils/platformValue";
+
 export interface LinkPrice {
   amount: number;
   currency?: string;
@@ -301,13 +303,14 @@ export const formatLinkPrice = (price: LinkPrice, locale?: string): string => {
     return "Free";
   }
   if (price.currency) {
-    try {
-      return new Intl.NumberFormat(locale, {
+    const formatted = platformValue(() =>
+      new Intl.NumberFormat(locale, {
         style: "currency",
         currency: price.currency,
-      }).format(price.amount);
-    } catch {
-      return formatPlainAmount(price.amount, locale);
+      }).format(price.amount)
+    );
+    if (formatted !== undefined) {
+      return formatted;
     }
   }
   return formatPlainAmount(price.amount, locale);

@@ -453,12 +453,7 @@ export const resolveLinkCategory = (
   url: string,
   options?: { siteName?: string; title?: string }
 ): LinkCategoryResolution => {
-  let parsed: URL | null = null;
-  try {
-    parsed = new URL(url);
-  } catch {
-    parsed = null;
-  }
+  const parsed = URL.canParse(url) ? new URL(url) : null;
 
   const hostname = parsed?.hostname?.toLowerCase();
   const pathname = parsed?.pathname ?? "";

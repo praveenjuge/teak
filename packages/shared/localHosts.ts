@@ -8,9 +8,8 @@ export const isLocalDevelopmentHostname = (hostname: string): boolean => {
 };
 
 export const isLocalDevelopmentUrl = (value: string): boolean => {
-  try {
-    return isLocalDevelopmentHostname(new URL(value).hostname);
-  } catch {
+  if (!URL.canParse(value)) {
     return false;
   }
+  return isLocalDevelopmentHostname(new URL(value).hostname);
 };

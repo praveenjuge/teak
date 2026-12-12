@@ -588,7 +588,10 @@ export const normalizeMimeType: (
   mimeType: string | null | undefined
 ) => string = normalizeMediaType;
 
-export const validateFileName = (fileName: string): string => {
+const normalizedFileName = (fileName: string): string | null => {
+  if (typeof fileName !== "string") {
+    return null;
+  }
   const normalized = fileName.trim();
   if (
     !normalized ||
@@ -599,6 +602,14 @@ export const validateFileName = (fileName: string): string => {
     normalized.includes("\\") ||
     hasControlCharacter(normalized)
   ) {
+    return null;
+  }
+  return normalized;
+};
+
+export const validateFileName = (fileName: string): string => {
+  const normalized = normalizedFileName(fileName);
+  if (!normalized) {
     throw new FileFormatValidationError(
       "INVALID_FILE_NAME",
       `fileName must be 1-${MAX_FILE_NAME_LENGTH} safe characters without path separators`
@@ -669,10 +680,8 @@ export const inferFileFormat = (input: {
   fileName: string;
   mimeType?: string | null;
 }): FileFormat | null => {
-  let fileName: string;
-  try {
-    fileName = validateFileName(input.fileName);
-  } catch {
+  const fileName = normalizedFileName(input.fileName);
+  if (!fileName) {
     return null;
   }
 

@@ -13,12 +13,10 @@ export const normalizeUrlHost = (
   const withScheme = /^[a-z][a-z\d+.-]*:\/\//i.test(trimmed)
     ? trimmed
     : `http://${trimmed}`;
-  let hostname: string;
-  try {
-    hostname = new URL(withScheme).hostname;
-  } catch {
+  if (!URL.canParse(withScheme)) {
     return null;
   }
+  const hostname = new URL(withScheme).hostname;
   let host = hostname.toLowerCase();
   while (host.endsWith(".")) {
     host = host.slice(0, -1);

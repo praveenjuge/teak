@@ -236,18 +236,17 @@ const SENSITIVE_KEY_PATTERN =
   /(?:^|[_.-])(?:authorization|cookie|api[_-]?key|apikey|access[_-]?token|accesstoken|refresh[_-]?token|refreshtoken|session[_-]?token|sessiontoken|client[_-]?secret|clientsecret|password|credential|secret|token)(?:$|[_.-])/iu;
 
 const scrubUrl = (rawUrl: string): string => {
-  try {
-    const url = new URL(rawUrl);
-    const hasSignedValue = [...url.searchParams.keys()].some((key) =>
-      SIGNED_QUERY_KEYS.has(key.toLowerCase())
-    );
-    if (hasSignedValue || url.username || url.password) {
-      return "[REDACTED_SIGNED_URL]";
-    }
-    return rawUrl;
-  } catch {
+  if (!URL.canParse(rawUrl)) {
     return rawUrl;
   }
+  const url = new URL(rawUrl);
+  const hasSignedValue = [...url.searchParams.keys()].some((key) =>
+    SIGNED_QUERY_KEYS.has(key.toLowerCase())
+  );
+  if (hasSignedValue || url.username || url.password) {
+    return "[REDACTED_SIGNED_URL]";
+  }
+  return rawUrl;
 };
 
 const findPrivateKeyLabelEnd = (value: string, start: number): number => {
@@ -356,19 +355,9 @@ export const scrubTelemetryValue = (value: unknown): unknown => {
 };
 
 export const ignoreTelemetryError = (record: () => void): boolean => {
+  // biome-ignore lint/plugin/no-promise-code: A consumer-provided telemetry callback may throw synchronously, even outside an Effect runtime.
   try {
     record();
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-export const ignoreTelemetryErrorAsync = async (
-  record: () => Promise<unknown>
-): Promise<boolean> => {
-  try {
-    await record();
     return true;
   } catch {
     return false;

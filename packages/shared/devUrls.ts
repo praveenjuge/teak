@@ -13,13 +13,10 @@ const normalizeBaseUrl = (
   rawUrl: string,
   { keepPath = false } = {}
 ): string => {
-  let parsedUrl: URL;
-
-  try {
-    parsedUrl = new URL(rawUrl);
-  } catch {
+  if (!URL.canParse(rawUrl)) {
     throw new Error(`Invalid ${label}`);
   }
+  const parsedUrl = new URL(rawUrl);
 
   if (!keepPath) {
     parsedUrl.pathname = "";

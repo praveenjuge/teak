@@ -5,10 +5,11 @@ const hex = (bytes: ArrayBuffer): string =>
 
 const encoder = new TextEncoder();
 
-export const sha256Hex = async (
+// biome-ignore lint/plugin/no-promise-code: Web Crypto exposes digest only as a Promise to these runtime-independent consumers.
+export async function sha256Hex(
   value: string | ArrayBuffer | Uint8Array
-): Promise<string> =>
-  hex(
+): Promise<string> {
+  return hex(
     await crypto.subtle.digest(
       "SHA-256",
       typeof value === "string"
@@ -16,3 +17,4 @@ export const sha256Hex = async (
         : (value as BufferSource)
     )
   );
+}

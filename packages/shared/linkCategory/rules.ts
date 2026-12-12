@@ -13,6 +13,7 @@ import {
   parseStructuredPrice,
   resolveLinkCategory,
 } from "../index";
+import { platformValue } from "../utils/platformValue";
 import {
   buildRawSelectorMap,
   detectProvider,
@@ -125,32 +126,31 @@ export const normalizeUrlForComparison = (
   if (!value) {
     return null;
   }
-  try {
-    const url = new URL(value);
-    url.hash = "";
-    const params = url.searchParams;
-    const trackingParams = [
-      "utm_source",
-      "utm_medium",
-      "utm_campaign",
-      "utm_term",
-      "utm_content",
-      "fbclid",
-      "gclid",
-      "igshid",
-      "mc_cid",
-      "mc_eid",
-      "mkt_tok",
-    ];
-    for (const param of trackingParams) {
-      params.delete(param);
-    }
-    url.search = params.toString();
-    url.pathname = url.pathname.replace(TRAILING_SLASH_REGEX, "");
-    return url.toString();
-  } catch {
+  if (!URL.canParse(value)) {
     return value.trim() || null;
   }
+  const url = new URL(value);
+  url.hash = "";
+  const params = url.searchParams;
+  const trackingParams = [
+    "utm_source",
+    "utm_medium",
+    "utm_campaign",
+    "utm_term",
+    "utm_content",
+    "fbclid",
+    "gclid",
+    "igshid",
+    "mc_cid",
+    "mc_eid",
+    "mkt_tok",
+  ];
+  for (const param of trackingParams) {
+    params.delete(param);
+  }
+  url.search = params.toString();
+  url.pathname = url.pathname.replace(TRAILING_SLASH_REGEX, "");
+  return url.toString();
 };
 
 export const classifyLinkCategory = (
@@ -218,12 +218,11 @@ export interface StructuredDataResult {
 }
 
 const parseJsonLdBlock = (jsonText: string): unknown[] => {
-  try {
-    const parsed: unknown = JSON.parse(jsonText);
-    return Array.isArray(parsed) ? parsed : [parsed];
-  } catch {
+  const parsed = platformValue(() => JSON.parse(jsonText) as unknown);
+  if (parsed === undefined) {
     return [];
   }
+  return Array.isArray(parsed) ? parsed : [parsed];
 };
 
 export const parseStructuredData = (html: string): StructuredDataResult => {

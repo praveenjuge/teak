@@ -1,3 +1,5 @@
+import { platformValue } from "../utils/platformValue";
+
 // The image URLs the Core Worker serves, for clients that recover a
 // rendition whose signed URL expired.
 export const FILES_IMAGE_PATH = "/__images/v1" as const;
@@ -18,12 +20,7 @@ export const isFilesImageRendition = (
   (FILES_IMAGE_RENDITIONS as readonly string[]).includes(value);
 
 const decodeImageKey = (encoded: string): string | null => {
-  let key: string;
-  try {
-    key = decodeURIComponent(encoded);
-  } catch {
-    return null;
-  }
+  const key = platformValue(() => decodeURIComponent(encoded));
   return key && !key.includes("\0") ? key : null;
 };
 

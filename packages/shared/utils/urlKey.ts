@@ -1,13 +1,12 @@
+import { platformValue } from "./platformValue";
+
 const TRACKING_PARAMETERS = new Set(["fbclid", "gclid"]);
 
 const isTrackingParameter = (part: string): boolean => {
   const rawName = part.split("=", 1)[0] ?? "";
-  let name = rawName;
-  try {
-    name = decodeURIComponent(rawName.replaceAll("+", " "));
-  } catch {
-    // A malformed escape stays as written.
-  }
+  const name =
+    platformValue(() => decodeURIComponent(rawName.replaceAll("+", " "))) ??
+    rawName;
   const lower = name.toLowerCase();
   return TRACKING_PARAMETERS.has(lower) || lower.startsWith("utm_");
 };
@@ -20,12 +19,10 @@ const isTrackingParameter = (part: string): boolean => {
  * userinfo do. Anything but an http(s) URL has no key.
  */
 export const urlKey = (url: string): string | undefined => {
-  let parsed: URL;
-  try {
-    parsed = new URL(url.trim());
-  } catch {
+  if (!URL.canParse(url.trim())) {
     return;
   }
+  const parsed = new URL(url.trim());
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     return;
   }

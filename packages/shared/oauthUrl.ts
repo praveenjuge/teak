@@ -21,14 +21,10 @@ const privateHost = (hostname: string) => {
   );
 };
 
-export const validateOAuthUrl = (raw: unknown, local = false): URL => {
-  if (typeof raw !== "string") {
-    throw new Error("Missing OAuth discovery URL");
-  }
-  const url = new URL(raw);
+const isUnsafe = (url: URL, local: boolean) => {
   // "localhost." is the same host as "localhost".
   const hostname = url.hostname.replace(/\.+$/, "");
-  if (
+  return (
     url.username ||
     url.password ||
     url.hash ||
@@ -36,7 +32,15 @@ export const validateOAuthUrl = (raw: unknown, local = false): URL => {
       !(local && url.protocol === "http:" && isLoopbackHostname(hostname))) ||
     (!local && isLoopbackHostname(hostname)) ||
     (privateHost(hostname) && !(local && isLoopbackHostname(hostname)))
-  ) {
+  );
+};
+
+export const validateOAuthUrl = (raw: unknown, local = false): URL => {
+  if (typeof raw !== "string") {
+    throw new Error("Missing OAuth discovery URL");
+  }
+  const url = new URL(raw);
+  if (isUnsafe(url, local)) {
     throw new Error("Unsafe OAuth discovery URL");
   }
   return url;
@@ -47,10 +51,9 @@ export const validateOAuthUrl = (raw: unknown, local = false): URL => {
  * no path, port or credentials, written exactly as its origin.
  */
 export const isWorkosIssuer = (value: string): boolean => {
-  try {
-    const url = validateOAuthUrl(value);
-    return url.protocol === "https:" && url.origin === value && !url.port;
-  } catch {
+  if (typeof value !== "string" || !URL.canParse(value)) {
     return false;
   }
+  const url = new URL(value);
+  return !isUnsafe(url, false) && url.origin === value && !url.port;
 };

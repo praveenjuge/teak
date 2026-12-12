@@ -1,5 +1,4 @@
 import { MAX_FILE_NAME_LENGTH } from "./fileFormats";
-import { sha256Hex } from "./files/hash";
 
 /**
  * The Save by email address, which the backend shows and the Core Worker
@@ -153,22 +152,3 @@ export const parseInboundEmail = (value: unknown): InboundEmail | null => {
     text: optionalText(value.text, INBOUND_EMAIL_MAX_REQUEST_BYTES),
   };
 };
-
-/**
- * One key per delivered email, so a redelivery is recognized: its Message-ID,
- * or, without one, its sender, Date, subject and body. A later resend of the
- * same thing has a new Date and is saved again.
- */
-export const inboundMessageKey = async (userId: string, email: InboundEmail) =>
-  await sha256Hex(
-    email.messageId
-      ? `${userId}\nmessage-id\n${email.messageId}`
-      : [
-          userId,
-          "fallback",
-          email.from,
-          email.date ?? "",
-          email.subjectLine,
-          await sha256Hex(`${email.text ?? ""}\n${email.html ?? ""}`),
-        ].join("\n")
-  );
