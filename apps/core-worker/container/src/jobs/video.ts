@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { Effect } from "effect";
 import {
   animationSampleCommand,
   frameCommand,
@@ -6,6 +7,7 @@ import {
   type SampleSize,
   spriteCommand,
 } from "../args";
+import type { JobError } from "../errors";
 import { toolFailure, unsupported } from "../errors";
 import { run } from "../exec";
 import type { JobResult } from "../manifest";
@@ -55,20 +57,23 @@ export function paletteSampleSize(width: number, height: number): SampleSize {
   return fitWithin(width, height, PALETTE_SAMPLE_MAX);
 }
 
-async function extractFrame(
+const extractFrame = Effect.fn("extractFrame")(function* (
   ctx: JobContext,
   streamIndex: number,
   timeSeconds: number,
   size: { width: number; height: number },
   sample: SampleSize
-): Promise<{
-  bytes: Uint8Array;
-  sample: Uint8Array | null;
-  timeSeconds: number;
-}> {
+): Effect.fn.Return<
+  {
+    bytes: Uint8Array;
+    sample: Uint8Array | null;
+    timeSeconds: number;
+  },
+  JobError
+> {
   const output = join(ctx.dir, "frame.jpg");
-  const attempt = async (at: number) => {
-    const result = await run(
+  const attempt = Effect.fn("extractFrame.attempt")(function* (at: number) {
+    const result = yield* run(
       frameCommand({
         jobDir: ctx.dir,
         input: ctx.input,
@@ -80,39 +85,44 @@ async function extractFrame(
       }),
       { deadlineEpochMs: ctx.deadlineEpochMs }
     );
-    const bytes = result.exitCode === 0 ? await readOutput(output) : null;
+    const bytes = result.exitCode === 0 ? yield* readOutput(output) : null;
     return { result, bytes };
-  };
+  });
 
-  let { result, bytes } = await attempt(timeSeconds);
+  let { result, bytes } = yield* attempt(timeSeconds);
   let usedTime = timeSeconds;
   // A seek past the last decodable frame yields nothing; the start always works.
   if (!(bytes || result.timedOut) && timeSeconds > 0) {
-    ({ result, bytes } = await attempt(0));
+    ({ result, bytes } = yield* attempt(0));
     usedTime = 0;
   }
   if (!bytes) {
-    throw toolFailure(result, "Could not decode a video frame");
+    return yield* Effect.fail(
+      toolFailure(result, "Could not decode a video frame")
+    );
   }
   return {
     bytes,
     sample: sampleFrames(result.stdout, sample),
     timeSeconds: usedTime,
   };
-}
+});
 
-async function buildSprite(
+const buildSprite = Effect.fn("buildSprite")(function* (
   ctx: JobContext,
   streamIndex: number,
   times: number[],
   size: { width: number; height: number },
   sample: SampleSize
-): Promise<{ samples: Uint8Array[]; sprite: Uint8Array | null }> {
+): Effect.fn.Return<
+  { samples: Uint8Array[]; sprite: Uint8Array | null },
+  JobError
+> {
   const tiles: string[] = [];
   const samples: Uint8Array[] = [];
   for (const [index, timeSeconds] of times.entries()) {
     const output = join(ctx.dir, `tile-${index}.mkv`);
-    const result = await run(
+    const result = yield* run(
       keyframeTileCommand({
         jobDir: ctx.dir,
         input: ctx.input,
@@ -124,7 +134,7 @@ async function buildSprite(
       }),
       { deadlineEpochMs: ctx.deadlineEpochMs }
     );
-    if (result.exitCode !== 0 || !(await readOutput(output))) {
+    if (result.exitCode !== 0 || !(yield* readOutput(output))) {
       return { samples, sprite: null };
     }
     const pixels = sampleFrames(result.stdout, sample);
@@ -134,33 +144,35 @@ async function buildSprite(
     tiles.push(output);
   }
   const output = join(ctx.dir, "scrub.jpg");
-  const result = await run(spriteCommand(ctx.dir, tiles, output), {
+  const result = yield* run(spriteCommand(ctx.dir, tiles, output), {
     deadlineEpochMs: ctx.deadlineEpochMs,
   });
   return {
     samples,
-    sprite: result.exitCode === 0 ? await readOutput(output) : null,
+    sprite: result.exitCode === 0 ? yield* readOutput(output) : null,
   };
-}
+});
 
-export async function videoJob(
+export const videoJob = Effect.fn("videoJob")(function* (
   ctx: JobContext,
   params: VideoParams
-): Promise<JobResult> {
-  const probe = await probeMedia(ctx);
+): Effect.fn.Return<JobResult, JobError> {
+  const probe = yield* probeMedia(ctx);
   const { facts, video } = probe;
   if (!(video && facts.width && facts.height)) {
-    throw unsupported("The file has no video stream");
+    return yield* Effect.fail(unsupported("The file has no video stream"));
   }
   if (exceedsFrameLimits(video.codedWidth, video.codedHeight)) {
-    throw unsupported(
-      `Video frames of ${video.codedWidth}×${video.codedHeight} are larger than allowed`
+    return yield* Effect.fail(
+      unsupported(
+        `Video frames of ${video.codedWidth}×${video.codedHeight} are larger than allowed`
+      )
     );
   }
 
   const frameSize = fitWithin(facts.width, facts.height, params.frameMax);
   const sampleSize = paletteSampleSize(facts.width, facts.height);
-  const frame = await extractFrame(
+  const frame = yield* extractFrame(
     ctx,
     video.index,
     frameTimeSeconds(facts.durationSeconds),
@@ -178,7 +190,7 @@ export async function videoJob(
   const duration = facts.durationSeconds;
   if (params.scrubFrames > 0 && duration !== null && duration >= 1) {
     const tileSize = fitWithin(facts.width, facts.height, params.scrubMax);
-    const { samples: tileSamples, sprite } = await buildSprite(
+    const { samples: tileSamples, sprite } = yield* buildSprite(
       ctx,
       video.index,
       scrubTimes(duration, params.scrubFrames),
@@ -205,23 +217,25 @@ export async function videoJob(
       scrub,
     },
   };
-}
+});
 
-export async function animationPaletteJob(
+export const animationPaletteJob = Effect.fn("animationPaletteJob")(function* (
   ctx: JobContext,
   params: AnimationParams
-): Promise<JobResult> {
-  const { facts, video } = await probeMedia(ctx);
+): Effect.fn.Return<JobResult, JobError> {
+  const { facts, video } = yield* probeMedia(ctx);
   if (!(video && facts.width && facts.height)) {
-    throw unsupported("The file has no video stream");
+    return yield* Effect.fail(unsupported("The file has no video stream"));
   }
   if (exceedsFrameLimits(video.codedWidth, video.codedHeight)) {
-    throw unsupported(
-      `Frames of ${video.codedWidth}×${video.codedHeight} are larger than allowed`
+    return yield* Effect.fail(
+      unsupported(
+        `Frames of ${video.codedWidth}×${video.codedHeight} are larger than allowed`
+      )
     );
   }
   const size = paletteSampleSize(facts.width, facts.height);
-  const result = await run(
+  const result = yield* run(
     animationSampleCommand({
       jobDir: ctx.dir,
       input: ctx.input,
@@ -242,7 +256,7 @@ export async function animationPaletteJob(
   const pixels =
     result.exitCode === 0 ? sampleFrames(result.stdout, size) : null;
   if (!pixels) {
-    throw toolFailure(result, "Could not decode a frame");
+    return yield* Effect.fail(toolFailure(result, "Could not decode a frame"));
   }
   return { facts, parts: [], extra: { palette: paletteFromSamples([pixels]) } };
-}
+});

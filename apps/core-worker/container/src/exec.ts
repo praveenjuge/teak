@@ -1,3 +1,4 @@
+import { Duration, Effect, Result } from "effect";
 import type { ToolCommand } from "./args";
 
 export const ADDRESS_SPACE_BYTES = 1_073_741_824;
@@ -41,54 +42,56 @@ export interface RunResult {
   timedOut: boolean;
 }
 
-function killGroup(pid: number): boolean {
-  try {
-    return process.kill(-pid, "SIGKILL");
-  } catch {
-    return false;
-  }
-}
+const killGroup = (pid: number) => {
+  // A tool can exit before cleanup attempts to signal its group.
+  Result.try(() => process.kill(-pid, "SIGKILL"));
+};
 
-async function readBounded(
+const drain = (
+  stream: ReadableStream<Uint8Array>,
+  consume: (chunk: Uint8Array) => void
+) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => stream.getReader()),
+    (reader) =>
+      Effect.gen(function* () {
+        while (true) {
+          const { done, value } = yield* Effect.promise(() => reader.read());
+          if (done) {
+            return;
+          }
+          consume(value);
+        }
+      }),
+    (reader) => Effect.sync(() => reader.releaseLock())
+  );
+
+const readBounded = Effect.fn("readBounded")(function* (
   stream: ReadableStream<Uint8Array>,
   limit: number,
   onOverflow: () => void
-): Promise<{ bytes: Uint8Array; truncated: boolean }> {
+) {
   const chunks: Uint8Array[] = [];
   let kept = 0;
   let truncated = false;
-  for await (const chunk of stream) {
-    if (kept >= limit) {
-      if (!truncated) {
-        truncated = true;
-        onOverflow();
-      }
-      continue;
-    }
+  yield* drain(stream, (chunk) => {
     const take = Math.min(chunk.byteLength, limit - kept);
-    chunks.push(take === chunk.byteLength ? chunk : chunk.subarray(0, take));
-    kept += take;
+    if (take > 0) {
+      chunks.push(take === chunk.byteLength ? chunk : chunk.subarray(0, take));
+      kept += take;
+    }
     if (take < chunk.byteLength && !truncated) {
       truncated = true;
       onOverflow();
     }
-  }
+  });
   return { bytes: Buffer.concat(chunks), truncated };
-}
+});
 
-async function forward(
-  stream: ReadableStream<Uint8Array>,
-  onChunk: (chunk: Uint8Array) => void
-): Promise<void> {
-  for await (const chunk of stream) {
-    onChunk(chunk);
-  }
-}
-
-export async function run(
+export const run = Effect.fn("run")(function* (
   argv: ToolCommand,
   options: RunOptions
-): Promise<RunResult> {
+) {
   const remaining = options.deadlineEpochMs - Date.now();
   if (remaining <= 0) {
     return {
@@ -100,17 +103,34 @@ export async function run(
     };
   }
   const command = limitedCommand(argv, remaining / 1000);
-  const child = Bun.spawn(command, {
-    detached: true,
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
-  });
+  const child = yield* Effect.acquireRelease(
+    Effect.sync(() =>
+      Bun.spawn(command, {
+        detached: true,
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "pipe",
+      })
+    ),
+    (proc) =>
+      Effect.gen(function* () {
+        killGroup(proc.pid);
+        yield* Effect.promise(() => proc.exited);
+      })
+  );
   let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    killGroup(child.pid);
-  }, remaining);
+  yield* Effect.forkScoped(
+    Effect.sleep(
+      Duration.millis(Math.max(0, options.deadlineEpochMs - Date.now()))
+    ).pipe(
+      Effect.andThen(
+        Effect.sync(() => {
+          timedOut = true;
+          killGroup(child.pid);
+        })
+      )
+    )
+  );
 
   const stdout = options.stdout ?? {
     kind: "buffer",
@@ -119,10 +139,12 @@ export async function run(
   };
   const stdoutTask =
     stdout.kind === "stream"
-      ? forward(child.stdout, stdout.onChunk).then(() => ({
-          bytes: new Uint8Array(),
-          truncated: false,
-        }))
+      ? drain(child.stdout, stdout.onChunk).pipe(
+          Effect.as({
+            bytes: new Uint8Array(),
+            truncated: false,
+          })
+        )
       : readBounded(child.stdout, stdout.maxBytes, () => {
           if (stdout.stopAtLimit) {
             killGroup(child.pid);
@@ -132,21 +154,15 @@ export async function run(
     // Keep draining so the child never blocks on a full pipe.
   });
 
-  try {
-    const [stdoutRead, stderrRead, exitCode] = await Promise.all([
-      stdoutTask,
-      stderrTask,
-      child.exited,
-    ]);
-    return {
-      exitCode: timedOut || child.signalCode ? null : exitCode,
-      stdout: stdoutRead.bytes,
-      stderr: new TextDecoder().decode(stderrRead.bytes),
-      timedOut,
-      stdoutTruncated: stdoutRead.truncated,
-    };
-  } finally {
-    clearTimeout(timer);
-    killGroup(child.pid);
-  }
-}
+  const [stdoutRead, stderrRead, exitCode] = yield* Effect.all(
+    [stdoutTask, stderrTask, Effect.promise(() => child.exited)],
+    { concurrency: 3 }
+  );
+  return {
+    exitCode: timedOut || child.signalCode ? null : exitCode,
+    stdout: stdoutRead.bytes,
+    stderr: new TextDecoder().decode(stderrRead.bytes),
+    timedOut,
+    stdoutTruncated: stdoutRead.truncated,
+  };
+}, Effect.scoped);

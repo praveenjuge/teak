@@ -1,4 +1,11 @@
 import { join } from "node:path";
+import { Effect, Option } from "effect";
+import {
+  FetchHttpClient,
+  HttpClient,
+  HttpClientRequest,
+  HttpClientResponse,
+} from "effect/http";
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -55,30 +62,47 @@ export function fixture(name: string): Promise<Uint8Array> {
   return Bun.file(join(import.meta.dir, "fixtures", name)).bytes();
 }
 
-export async function render(
+const renderRequest = Effect.fn("render")(function* (
+  path: string,
+  body: Uint8Array,
+  baseUrl: string
+) {
+  const client = yield* HttpClient.HttpClient;
+  const request = HttpClientRequest.post(rendererEndpoint(path, baseUrl)).pipe(
+    HttpClientRequest.bodyUint8Array(body)
+  );
+  const result = yield* client.execute(request);
+  return yield* decodeResult(
+    Option.getOrThrow(HttpClientResponse.toWeb(result))
+  );
+}, Effect.provide(FetchHttpClient.layer));
+
+export function render(
   path: string,
   body: Uint8Array,
   baseUrl = RENDERER_URL
 ): Promise<RenderResult> {
-  // rendererEndpoint only allows a loopback renderer.
-  // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
-  const response = await fetch(rendererEndpoint(path, baseUrl), {
-    method: "POST",
-    body,
-  });
-  return await readResult(response);
+  return Effect.runPromise(renderRequest(path, body, baseUrl));
 }
 
-export async function renderFixture(
+export function renderFixture(
   path: string,
   name: string,
   baseUrl = RENDERER_URL
 ): Promise<RenderResult> {
-  return await render(path, await fixture(name), baseUrl);
+  return Effect.runPromise(
+    Effect.promise(() => fixture(name)).pipe(
+      Effect.flatMap((bytes) => renderRequest(path, bytes, baseUrl))
+    )
+  );
 }
 
-export async function readResult(response: Response): Promise<RenderResult> {
-  const bytes = new Uint8Array(await response.arrayBuffer());
+const decodeResult = Effect.fn("decodeResult")(function* (
+  response: Response
+): Effect.fn.Return<RenderResult> {
+  const bytes = new Uint8Array(
+    yield* Effect.promise(() => response.arrayBuffer())
+  );
   if (response.status !== 200) {
     return {
       status: response.status,
@@ -102,18 +126,24 @@ export async function readResult(response: Response): Promise<RenderResult> {
     );
   }
   return { status: 200, manifest, parts, error: null };
-}
+});
+export const readResult = (response: Response) =>
+  Effect.runPromise(decodeResult(response));
 
-export async function health(
+export function health(
   baseUrl = RENDERER_URL
 ): Promise<{ ok: boolean; protocol: number; busy: boolean }> {
-  // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
-  const response = await fetch(rendererEndpoint("/health", baseUrl));
-  return (await response.json()) as {
-    ok: boolean;
-    protocol: number;
-    busy: boolean;
-  };
+  return Effect.runPromise(
+    Effect.gen(function* () {
+      const client = yield* HttpClient.HttpClient;
+      const result = yield* client.get(rendererEndpoint("/health", baseUrl));
+      return (yield* result.json) as {
+        ok: boolean;
+        protocol: number;
+        busy: boolean;
+      };
+    }).pipe(Effect.provide(FetchHttpClient.layer))
+  );
 }
 
 export function jpegSize(bytes: Uint8Array): { width: number; height: number } {

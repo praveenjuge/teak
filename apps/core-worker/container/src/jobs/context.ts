@@ -1,13 +1,16 @@
+import { Effect } from "effect";
 export interface JobContext {
   deadlineEpochMs: number;
   dir: string;
   input: string;
 }
 
-export async function readOutput(path: string): Promise<Uint8Array | null> {
+export const readOutput = Effect.fn("readOutput")(function* (
+  path: string
+): Effect.fn.Return<Uint8Array | null> {
   const file = Bun.file(path);
-  if (!(await file.exists()) || file.size === 0) {
+  if (!(yield* Effect.promise(() => file.exists())) || file.size === 0) {
     return null;
   }
-  return await file.bytes();
-}
+  return yield* Effect.promise(() => file.bytes());
+});

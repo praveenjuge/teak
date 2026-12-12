@@ -1,4 +1,6 @@
+import { Effect } from "effect";
 import { ffprobeCommand } from "../args";
+import type { JobError } from "../errors";
 import { toolFailure, unsupported } from "../errors";
 import { run } from "../exec";
 import type { JobResult, MediaFacts } from "../manifest";
@@ -126,28 +128,33 @@ export function describeProbe(
   };
 }
 
-export async function probeMedia(ctx: JobContext): Promise<ProbeResult> {
-  const result = await run(ffprobeCommand(ctx.dir, ctx.input), {
+export const probeMedia = Effect.fn("probeMedia")(function* (
+  ctx: JobContext
+): Effect.fn.Return<ProbeResult, JobError> {
+  const result = yield* run(ffprobeCommand(ctx.dir, ctx.input), {
     deadlineEpochMs: ctx.deadlineEpochMs,
   });
   if (result.exitCode !== 0 || result.stdoutTruncated) {
-    throw toolFailure(result, "Could not read the media");
+    return yield* Effect.fail(toolFailure(result, "Could not read the media"));
   }
-  let output: FfprobeOutput;
-  try {
-    output = JSON.parse(new TextDecoder().decode(result.stdout));
-  } catch {
-    throw unsupported("Could not read the media");
-  }
-  const header = await Bun.file(ctx.input).slice(0, HEADER_BYTES).bytes();
+  const output = yield* Effect.try({
+    try: (): FfprobeOutput =>
+      JSON.parse(new TextDecoder().decode(result.stdout)),
+    catch: () => unsupported("Could not read the media"),
+  });
+  const header = yield* Effect.promise(() =>
+    Bun.file(ctx.input).slice(0, HEADER_BYTES).bytes()
+  );
   const probe = describeProbe(output, header);
   if (!(probe.facts.hasVideo || probe.facts.hasAudio)) {
-    throw unsupported("The file has no audio or video");
+    return yield* Effect.fail(unsupported("The file has no audio or video"));
   }
   return probe;
-}
+});
 
-export async function probeJob(ctx: JobContext): Promise<JobResult> {
-  const probe = await probeMedia(ctx);
+export const probeJob = Effect.fn("probeJob")(function* (
+  ctx: JobContext
+): Effect.fn.Return<JobResult, JobError> {
+  const probe = yield* probeMedia(ctx);
   return { facts: probe.facts, parts: [], extra: {} };
-}
+});

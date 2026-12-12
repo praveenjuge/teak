@@ -92,3 +92,22 @@ describe("MediaRenderer", () => {
     expect(await response.json()).toEqual({ error: "busy" });
   });
 });
+
+test("a disconnected caller leaves the shared startup available to the next job", async () => {
+  const { state, events } = fakeContainer(() => new Response("ok"));
+  const renderer = new MediaRenderer(state);
+  const controller = new AbortController();
+  const first = renderer.fetch(
+    new Request("http://renderer/first", { signal: controller.signal })
+  );
+  const second = renderer.fetch(new Request("http://renderer/second"));
+  controller.abort();
+  const firstResult = await Promise.allSettled([first]);
+  expect(firstResult[0]?.status).toBe("rejected");
+  expect(await (await second).text()).toBe("ok");
+  expect(events).toEqual([
+    { start: { enableInternet: false } },
+    { inactivityTimeout: RENDERER_INACTIVITY_TIMEOUT_MS },
+    { path: "/second", port: 8080 },
+  ]);
+});

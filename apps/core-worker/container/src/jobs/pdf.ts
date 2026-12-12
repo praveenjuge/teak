@@ -1,5 +1,7 @@
 import { join } from "node:path";
+import { Effect } from "effect";
 import { pdfInfoCommand, pdfPageCommand, pdfTextCommand } from "../args";
+import type { JobError } from "../errors";
 import { toolFailure, unsupported } from "../errors";
 import { run } from "../exec";
 import type { JobResult } from "../manifest";
@@ -52,41 +54,45 @@ export function capText(
   };
 }
 
-async function pageCount(ctx: JobContext): Promise<number> {
-  const result = await run(pdfInfoCommand(ctx.dir, ctx.input), {
+const pageCount = Effect.fn("pageCount")(function* (
+  ctx: JobContext
+): Effect.fn.Return<number, JobError> {
+  const result = yield* run(pdfInfoCommand(ctx.dir, ctx.input), {
     deadlineEpochMs: ctx.deadlineEpochMs,
   });
   if (result.exitCode !== 0) {
     if (!result.timedOut && PASSWORD.test(result.stderr)) {
-      throw unsupported("The PDF is password protected");
+      return yield* Effect.fail(unsupported("The PDF is password protected"));
     }
-    throw toolFailure(result, "Could not read the PDF");
+    return yield* Effect.fail(toolFailure(result, "Could not read the PDF"));
   }
   const pages = parsePageCount(new TextDecoder().decode(result.stdout));
   if (!pages) {
-    throw unsupported("The PDF has no pages");
+    return yield* Effect.fail(unsupported("The PDF has no pages"));
   }
   return pages;
-}
+});
 
-export async function pdfPageJob(
+export const pdfPageJob = Effect.fn("pdfPageJob")(function* (
   ctx: JobContext,
   params: PdfPageParams
-): Promise<JobResult> {
-  const pages = await pageCount(ctx);
+): Effect.fn.Return<JobResult, JobError> {
+  const pages = yield* pageCount(ctx);
   if (params.page > pages) {
-    throw unsupported(`The PDF has no page ${params.page}`);
+    return yield* Effect.fail(
+      unsupported(`The PDF has no page ${params.page}`)
+    );
   }
   const prefix = join(ctx.dir, "page");
-  const result = await run(
+  const result = yield* run(
     pdfPageCommand(ctx.dir, ctx.input, params.max, prefix, params.page),
     { deadlineEpochMs: ctx.deadlineEpochMs }
   );
   const bytes =
-    result.exitCode === 0 ? await readOutput(`${prefix}.png`) : null;
+    result.exitCode === 0 ? yield* readOutput(`${prefix}.png`) : null;
   const size = bytes ? pngSize(bytes) : null;
   if (!(bytes && size)) {
-    throw toolFailure(result, "Could not render the PDF");
+    return yield* Effect.fail(toolFailure(result, "Could not render the PDF"));
   }
   return {
     facts: null,
@@ -95,15 +101,15 @@ export async function pdfPageJob(
     // ignores `page` and always draws page 1.
     extra: { page: size, pageNumber: params.page, pages },
   };
-}
+});
 
-export async function pdfTextJob(
+export const pdfTextJob = Effect.fn("pdfTextJob")(function* (
   ctx: JobContext,
   params: PdfTextParams
-): Promise<JobResult> {
-  const pages = await pageCount(ctx);
+): Effect.fn.Return<JobResult, JobError> {
+  const pages = yield* pageCount(ctx);
   const maxBytes = (params.maxChars + 1) * MAX_UTF8_BYTES_PER_CHAR;
-  const result = await run(
+  const result = yield* run(
     pdfTextCommand(ctx.dir, ctx.input, params.maxPages),
     {
       deadlineEpochMs: ctx.deadlineEpochMs,
@@ -111,7 +117,9 @@ export async function pdfTextJob(
     }
   );
   if (result.timedOut || !(result.exitCode === 0 || result.stdoutTruncated)) {
-    throw toolFailure(result, "Could not extract the PDF text");
+    return yield* Effect.fail(
+      toolFailure(result, "Could not extract the PDF text")
+    );
   }
   const { text, cut } = capText(
     new TextDecoder().decode(result.stdout),
@@ -131,4 +139,4 @@ export async function pdfTextJob(
       truncated: cut || result.stdoutTruncated || pages > params.maxPages,
     },
   };
-}
+});

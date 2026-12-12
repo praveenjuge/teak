@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, open, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { Cause, Duration, Effect } from "effect";
 import { errorResponse, JobError, timedOut, tooLarge } from "./errors";
 import { audioJob } from "./jobs/audio";
 import type { JobContext } from "./jobs/context";
@@ -34,8 +35,9 @@ function timeoutScale(raw: string | undefined): number {
 }
 const TIMEOUT_SCALE = timeoutScale(process.env.RENDERER_TIMEOUT_SCALE);
 
+type Job = (ctx: JobContext) => Effect.Effect<JobResult, JobError>;
 interface Route {
-  prepare: (query: URLSearchParams) => (ctx: JobContext) => Promise<JobResult>;
+  prepare: (query: URLSearchParams) => Job;
   wallClockMs: number;
 }
 
@@ -72,112 +74,122 @@ const ROUTES = new Map<string, Route>(
 
 let busy = false;
 
-async function readWithin<T>(read: Promise<T>, deadline: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const expired = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(timedOut()), deadline - Date.now());
-  });
-  try {
-    return await Promise.race([read, expired]);
-  } finally {
-    clearTimeout(timer);
+const spool = Effect.fn("spool")(function* (request: Request, path: string) {
+  const file = yield* Effect.acquireRelease(
+    Effect.promise(() => open(path, "wx", 0o600)),
+    (handle) => Effect.promise(() => handle.close())
+  );
+  const body = request.body;
+  if (!body) {
+    return;
   }
-}
-
-async function spool(request: Request, path: string): Promise<void> {
-  const file = await open(path, "wx", 0o600);
-  try {
-    if (!request.body) {
+  const reader = yield* Effect.acquireRelease(
+    Effect.sync(() => body.getReader()),
+    (r, exit) =>
+      Effect.gen(function* () {
+        if (exit._tag === "Failure") {
+          yield* Effect.ignore(Effect.tryPromise(() => r.cancel()));
+        }
+        r.releaseLock();
+      })
+  );
+  const deadline = Date.now() + SPOOL_TIMEOUT_MS;
+  let total = 0;
+  while (true) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      return yield* Effect.fail(timedOut());
+    }
+    const { done, value } = yield* Effect.promise(() => reader.read()).pipe(
+      Effect.timeoutOrElse({
+        duration: Duration.millis(remaining),
+        orElse: () => Effect.fail(timedOut()),
+      })
+    );
+    if (done) {
       return;
     }
-    const reader = request.body.getReader();
-    const deadline = Date.now() + SPOOL_TIMEOUT_MS;
-    let total = 0;
-    try {
-      while (true) {
-        const { done, value } = await readWithin(reader.read(), deadline);
-        if (done) {
-          return;
-        }
-        total += value.byteLength;
-        if (total > RENDERER_MAX_INPUT_BYTES) {
-          throw tooLarge();
-        }
-        await file.write(value);
-      }
-    } catch (error) {
-      await reader.cancel().catch(() => undefined);
-      throw error;
+    total += value.byteLength;
+    if (total > RENDERER_MAX_INPUT_BYTES) {
+      return yield* Effect.fail(tooLarge());
     }
-  } finally {
-    await file.close();
+    yield* Effect.uninterruptible(Effect.promise(() => file.writeFile(value)));
   }
-}
+}, Effect.scoped);
 
-async function runJob(
+const runJob = Effect.fn("runJob")(function* (
   request: Request,
   route: Route,
-  job: (ctx: JobContext) => Promise<JobResult>
-): Promise<Response> {
+  job: Job
+) {
   const dir = join(WORK_DIR, randomUUID());
-  try {
-    await mkdir(dir, { recursive: true, mode: 0o700 });
-    const input = join(dir, "input");
-    await spool(request, input);
-    const deadlineEpochMs = Date.now() + route.wallClockMs * TIMEOUT_SCALE;
-    return jobResponse(await job({ dir, input, deadlineEpochMs }));
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-}
+  yield* Effect.acquireRelease(
+    Effect.promise(() => mkdir(dir, { recursive: true, mode: 0o700 })),
+    () => Effect.promise(() => rm(dir, { recursive: true, force: true }))
+  );
+  const input = join(dir, "input");
+  yield* spool(request, input);
+  const deadlineEpochMs = Date.now() + route.wallClockMs * TIMEOUT_SCALE;
+  return jobResponse(yield* job({ dir, input, deadlineEpochMs }));
+}, Effect.scoped);
 
-async function handle(
+const handle = Effect.fn("handle")(function* (
   request: Request,
   server: Bun.Server<undefined>
-): Promise<Response> {
+) {
   const url = new URL(request.url);
   if (request.method === "GET" && url.pathname === "/health") {
     return Response.json({ ok: true, protocol: RENDERER_PROTOCOL, busy });
   }
   const route = ROUTES.get(url.pathname);
   if (!(route && request.method === "POST")) {
-    return errorResponse(new JobError("not_found", "Not found"));
+    return yield* Effect.fail(new JobError("not_found", "Not found"));
   }
-  try {
-    const job = route.prepare(url.searchParams);
-    if (busy) {
-      return errorResponse(
-        new JobError("busy", "Another job is running on this instance")
-      );
-    }
-    const declared = Number(request.headers.get("content-length") ?? 0);
-    if (declared > RENDERER_MAX_INPUT_BYTES) {
-      throw tooLarge();
-    }
-    busy = true;
-    try {
-      // Jobs keep their own clocks; don't let idle connections cut them off.
-      server.timeout(request, 0);
-      return await runJob(request, route, job);
-    } finally {
-      busy = false;
-    }
-  } catch (error) {
-    if (error instanceof JobError) {
-      return errorResponse(error);
-    }
-    console.error("renderer job failed", error);
-    return errorResponse(
-      new JobError("internal", "The renderer hit an unexpected error")
+  const job = yield* Effect.try(() => route.prepare(url.searchParams)).pipe(
+    Effect.catch(({ cause }) =>
+      cause instanceof JobError ? Effect.fail(cause) : Effect.die(cause)
+    )
+  );
+  if (busy) {
+    return yield* Effect.fail(
+      new JobError("busy", "Another job is running on this instance")
     );
   }
-}
+  const declared = Number(request.headers.get("content-length") ?? 0);
+  if (declared > RENDERER_MAX_INPUT_BYTES) {
+    return yield* Effect.fail(tooLarge());
+  }
+  // Jobs keep their own clocks; don't let idle connections cut them off.
+  server.timeout(request, 0);
+  busy = true;
+  return yield* runJob(request, route, job).pipe(
+    Effect.ensuring(
+      Effect.sync(() => {
+        busy = false;
+      })
+    )
+  );
+});
 
-const server = Bun.serve({
+const server = Bun.serve<undefined>({
   port: PORT,
   // The spool enforces the real cap; this only stops Bun refusing first.
   maxRequestBodySize: RENDERER_MAX_INPUT_BYTES * 2,
-  fetch: handle,
+  fetch: (request, server) =>
+    Effect.runPromise(
+      handle(request, server).pipe(
+        Effect.catch((error) => Effect.succeed(errorResponse(error))),
+        Effect.catchCause((cause) =>
+          Effect.sync(() => {
+            console.error("renderer job failed", Cause.squash(cause));
+            return errorResponse(
+              new JobError("internal", "The renderer hit an unexpected error")
+            );
+          })
+        )
+      ),
+      { signal: request.signal }
+    ),
 });
 
 console.log(`renderer listening on ${server.port}`);

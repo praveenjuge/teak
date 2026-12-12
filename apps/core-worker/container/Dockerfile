@@ -1,5 +1,7 @@
 FROM --platform=linux/amd64 oven/bun:1.4.5-alpine AS build
 WORKDIR /build
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile --production
 COPY src ./src
 RUN bun build --compile --minify --target=bun-linux-x64-musl src/server.ts --outfile /build/renderer
 

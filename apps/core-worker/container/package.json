@@ -1,0 +1,9 @@
+{
+  "name": "teak-media-renderer",
+  "private": true,
+  "description": "Dependencies installed only in the media renderer build image.",
+  "type": "module",
+  "dependencies": {
+    "effect": "4.2.1"
+  }
+}
