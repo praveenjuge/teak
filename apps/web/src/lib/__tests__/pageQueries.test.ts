@@ -116,3 +116,63 @@ test("a read that answers after the server's budget never reaches the page's cac
   expect(late?.status).toBe("pending");
   expect(late?.data).toBeUndefined();
 });
+
+test("a cold folder starts its grid while the folder metadata is pending", async () => {
+  process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
+  const requests: string[] = [];
+  const grid = Promise.withResolvers<void>();
+  setWorkerTransport({
+    token: async () => "session-token",
+    fetch: async (request) => {
+      const url = new URL(request.url);
+      requests.push(url.pathname);
+      if (url.pathname.endsWith("/folders/manual")) {
+        await grid.promise;
+        return Response.json({
+          id: "manual",
+          name: "Example",
+          kind: "manual",
+          query: null,
+          cardCount: 0,
+          color: null,
+          rules: null,
+          ruleRunId: null,
+          createdAt: 1,
+          updatedAt: 1,
+        });
+      }
+      if (
+        url.pathname.endsWith("/cards/library") &&
+        url.searchParams.get("folder") === "manual"
+      ) {
+        grid.resolve();
+      }
+      if (url.pathname.endsWith("/me")) {
+        return Response.json({
+          data: {
+            id: "user_1",
+            email: "user@example.org",
+            locale: "en",
+            setupStartedAt: null,
+          },
+        });
+      }
+      return Response.json({
+        items: [],
+        pageInfo: { hasMore: false, nextCursor: null },
+      });
+    },
+  });
+  const store = makeAppStore();
+  await Effect.runPromise(
+    pageQueriesLoad(store, { pathname: "/f/manual", searchStr: "" })
+  );
+  expect(requests.some((path) => path.endsWith("/folders"))).toBe(false);
+  expect(
+    store.getQueryState(folderQueries.folder({ folderId: "manual" }).queryKey)
+      ?.status
+  ).toBe("success");
+  expect(
+    store.getQueriesData({ queryKey: ["app", "listLibraryCards"] })[0]?.[1]
+  ).toBeDefined();
+});

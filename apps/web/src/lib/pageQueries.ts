@@ -1,7 +1,6 @@
 import { Effect, Fiber } from "effect";
 import type { AppStore } from "./appStore";
 import { type FirstLoadQuery, firstLoadQueries } from "./firstLoadQueries";
-import { folderIdForPath } from "./folders";
 import { folderQueries } from "./queries/folders";
 
 // A prefetch skips a query it read this recently: hovering a link, then
@@ -40,31 +39,13 @@ export const prefetchPageQueries = (
   client: AppStore,
   url: Pick<URL, "pathname" | "searchParams">
 ): Effect.Effect<void> =>
-  Effect.gen(function* () {
-    const server = isServer();
+  Effect.suspend(() => {
     const folders = client.getQueryData(folderQueries.list().queryKey)?.items;
-    const started = firstLoadQueries(url, { folders, server }).map(
-      prefetch(client)
-    );
-    if (!folderIdForPath(url.pathname) || folders) {
-      return yield* all(started);
-    }
-    // A manual folder's cards are known only once the folders say its kind,
-    // read alongside the queries that don't wait for it.
-    const forFolder = client.ensureQueryData(folderQueries.list()).pipe(
-      Effect.map(({ items }) => items),
-      Effect.orElseSucceed(() => undefined),
-      // The queries already started are fresh, so prefetching them again is
-      // a no-op.
-      Effect.flatMap((loaded) =>
-        all(
-          firstLoadQueries(url, { folders: loaded, server }).map(
-            prefetch(client)
-          )
-        )
+    return all(
+      firstLoadQueries(url, { folders, server: isServer() }).map(
+        prefetch(client)
       )
     );
-    yield* all([...started, forFolder]);
   });
 
 /**

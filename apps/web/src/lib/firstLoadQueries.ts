@@ -43,7 +43,8 @@ export function firstLoadQueries(
   { folders, server }: FirstLoadContext = {}
 ): FirstLoadQuery[] {
   const libraryView = libraryViewForPath(url.pathname);
-  const renderLibrary = server && libraryView !== null;
+  const folderId = folderIdForPath(url.pathname);
+  const renderLibrary = server && (libraryView !== null || folderId !== null);
   const queries: FirstLoadQuery[] = [accountQueries.me()];
   // A library view can paint its grid before the sidebar has its folders.
   if (!renderLibrary) {
@@ -70,7 +71,6 @@ export function firstLoadQueries(
     }
     return queries;
   }
-  const folderId = folderIdForPath(url.pathname);
   const view = folderId ? "all" : libraryView;
   if (!view) {
     return queries;
@@ -78,16 +78,15 @@ export function firstLoadQueries(
   if (folderId) {
     queries.push(folderQueries.folder({ folderId }));
   }
-  const manualFolder =
-    folderId !== null &&
-    folders?.some(({ id, kind }) => id === folderId && kind !== "smart");
-  const cardsArgs =
-    folderId && !manualFolder
-      ? null
-      : initialCardsSearchQueryArgs(
-          view,
-          parseSearchUrlState(url.searchParams)
-        );
+  // A cold folder URL needs only its ID. The backend applies the stored
+  // rule for an unknown smart folder. Known smart folders use the screen's
+  // rule-specific cache key and skip this speculative read.
+  const knownSmart =
+    folderId &&
+    folders?.some(({ id, kind }) => id === folderId && kind === "smart");
+  const cardsArgs = knownSmart
+    ? null
+    : initialCardsSearchQueryArgs(view, parseSearchUrlState(url.searchParams));
   if (cardsArgs) {
     // The plain library shows its pinned cards in a row above the grid, and
     // the grid's own query leaves them out.
