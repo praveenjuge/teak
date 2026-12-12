@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import type { Row, SqlValue, TableCodec } from "./codec";
 
 // Writing encoded rows, to a vault's synchronous SQLite (`ctx.storage.sql`)
@@ -58,10 +58,12 @@ export const vaultStore = {
     const { names, sql: upsert } = upsertStatement(codec);
     const result: WriteResult = { failed: [], written: 0 };
     for (const row of rows) {
-      try {
+      const attempted = Result.try(() => {
         sql.exec(upsert, ...names.map((name) => row[name] ?? null));
         result.written += changes(sql);
-      } catch (error) {
+      });
+      if (Result.isFailure(attempted)) {
+        const error = attempted.failure;
         result.failed.push({ id: rowId(codec, row), error: message(error) });
       }
     }

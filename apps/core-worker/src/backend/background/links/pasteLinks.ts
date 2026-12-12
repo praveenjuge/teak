@@ -10,7 +10,7 @@ import {
   UnsafeUrlError,
 } from "@teak/shared/utils/safeUrl";
 import { urlKey } from "@teak/shared/utils/urlKey";
-import { Schema } from "effect";
+import { Result, Schema } from "effect";
 import { createCardForUser } from "../../cards/createCard";
 import { ReadError } from "../../reads/appApi";
 import { linkPasteJobs } from "../../vault/schema";
@@ -149,14 +149,16 @@ export const runLinkPasteBatch = (ctx: WriteContext, jobId: string): void => {
   let saved = 0;
   while (saved < LINK_PASTE_BATCH && progress.nextIndex < job.urls.length) {
     const url = job.urls[progress.nextIndex] as string;
-    try {
+    const attempted = Result.try(() => {
       const { outcome } = ctx.savepoint(() =>
         createCardForUser(ctx, { content: url, url }, { source: "web" })
       );
       progress[outcome === "resaved" ? "resaved" : "created"] += 1;
       saved += 1;
       next();
-    } catch (error) {
+    });
+    if (Result.isFailure(attempted)) {
+      const error = attempted.failure;
       const code = errorCode(error) ?? undefined;
       const now = ctx.now;
       if (code === CARD_ERROR_CODES.RATE_LIMITED) {

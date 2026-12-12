@@ -95,12 +95,11 @@ type Claim =
 /** How a check waits and tells the time; tests pass their own. */
 export interface LinkCheckDeps {
   now: () => number;
-  sleep: (ms: number) => Promise<void>;
+  sleep?: (ms: number) => Promise<void>;
 }
 
 const defaultDeps: LinkCheckDeps = {
   now: Date.now,
-  sleep: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
 };
 
 const isFresh = (row: LinkCheckDoc | null, now: number) => {
@@ -283,7 +282,10 @@ const waitForCheckInFlight = Effect.fnUntraced(function* (
 ) {
   const deadline = deps.now() + LINK_CHECK_WAIT_MS;
   while (deps.now() < deadline) {
-    yield* Effect.promise(() => deps.sleep(LINK_CHECK_POLL_INTERVAL_MS));
+    const { sleep } = deps;
+    yield* sleep
+      ? Effect.promise(() => sleep(LINK_CHECK_POLL_INTERVAL_MS))
+      : Effect.sleep(LINK_CHECK_POLL_INTERVAL_MS);
     const row = readLinkCheck(docs, cardId, deps.now());
     if (row?.outcome && row.fresh) {
       const answer: CachedAnswer = {

@@ -17,7 +17,7 @@ import {
   MCP_SERVER_INFO,
   MCP_SERVER_INSTRUCTIONS,
 } from "@teak/shared/mcp/protocol";
-import { Cause, type Context, Effect, Layer, Schema } from "effect";
+import { Cause, type Context, Effect, Layer, Result, Schema } from "effect";
 import { McpSchema, McpServer } from "effect/ai";
 import { route } from "../../boundary/router";
 import { API_PROXY_MAX_BODY_BYTES } from "../../edge/apiProxy";
@@ -25,6 +25,7 @@ import { jsonRpcRateLimited } from "../../edge/edgeRateLimit";
 import { errorMessage } from "../../errors";
 import type { Bindings, TeakConfig } from "../../services";
 import { readText, settings } from "../../services/config";
+import { sha256Hex } from "../../services/crypto";
 import { edgeHandoffFor, handedOffCaller } from "../auth/edgeHandoff";
 import { apiRequestLimit, invalidAuthLimit } from "../auth/rateLimits";
 import { authorizedCaller, type V1Caller } from "../auth/v1Caller";
@@ -103,10 +104,16 @@ const readCardView = Effect.fn("mcp.readCardView")(function* (env: Env) {
       catch: (cause) => new CardViewMissing({ cause }),
     });
     if (!response.ok) {
-      yield* Effect.promise(async () => await response.body?.cancel());
+      const body = response.body;
+      if (body) {
+        yield* Effect.ignore(Effect.tryPromise(() => body.cancel()));
+      }
       return yield* new CardViewMissing({ status: response.status });
     }
-    cardViewHtml = yield* Effect.promise(() => response.text());
+    cardViewHtml = yield* Effect.tryPromise({
+      try: () => response.text(),
+      catch: (cause) => new CardViewMissing({ cause }),
+    });
   }
   return cardViewHtml;
 });
@@ -357,20 +364,13 @@ const confirmedCall = (
 /** The card view (MCP Apps); its sandbox origin follows the server's URL. */
 const cardView = (env: Env) =>
   Effect.gen(function* () {
-    const contents = yield* Effect.promise(async () =>
-      buildAppResourceContents({
-        filesOrigin: filesOrigin(env),
-        html: "",
-        mcpUrl: requireResources(env).mcp,
-      })
-    );
+    const mcpUrlDigest = yield* sha256Hex(requireResources(env).mcp);
     const html = yield* readCardView(env);
-    return {
-      contents: contents.contents.map((content) => ({
-        ...content,
-        text: html,
-      })),
-    } as unknown as McpSchema.ReadResourceResult;
+    return buildAppResourceContents({
+      filesOrigin: filesOrigin(env),
+      html,
+      mcpUrlDigest,
+    }) as unknown as McpSchema.ReadResourceResult;
   }).pipe(
     Effect.catchTag("CardViewMissing", (missing) =>
       Effect.logError("[mcp] Card view missing").pipe(
@@ -405,13 +405,11 @@ const registrations = (call: McpCall) =>
 /** The request body, and its JSON; undefined when it isn't JSON. */
 const readMessages = (request: Request) =>
   Effect.promise(() => request.text()).pipe(
-    Effect.map((text) => {
-      try {
-        return { body: JSON.parse(text) as unknown, text };
-      } catch {
-        return { body: undefined, text };
-      }
-    })
+    Effect.map((text) =>
+      Result.try(() => ({ body: JSON.parse(text) as unknown, text })).pipe(
+        Result.getOrElse(() => ({ body: undefined, text }))
+      )
+    )
   );
 
 /** `handleMcpV1Request`. */

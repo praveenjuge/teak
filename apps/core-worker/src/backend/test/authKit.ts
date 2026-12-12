@@ -9,26 +9,31 @@ export const USER_ID = "user_01TEAKAPITEST";
 export const SESSION_ID = "session_01TEAKAPITEST";
 
 /** An AuthKit stand-in: its signing keys, and tokens signed with them. */
-export const fakeAuthKit = async () => {
-  const { jwk, privateKey } = await rsaKeyPair("test");
-  const keySet: KeySet = await Effect.runPromise(localKeySet({ keys: [jwk] }));
-  /** `expiresIn` in seconds from now; null leaves `exp` out. */
-  const sign = (
-    claims: TestClaims = {},
-    {
-      expiresIn = 300 as number | null,
-      issuer = ISSUER,
-      key = privateKey as Jwk.PrivateKey,
-    } = {}
-  ) =>
-    signJwt(key, {
-      sub: USER_ID,
-      sid: SESSION_ID,
-      email_verified: true,
-      iss: issuer,
-      iat: secondsFromNow(0),
-      ...(expiresIn === null ? {} : { exp: secondsFromNow(expiresIn) }),
-      ...claims,
-    });
-  return { keySet, sign };
-};
+export const fakeAuthKit = () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const { jwk, privateKey } = yield* Effect.promise(() =>
+        rsaKeyPair("test")
+      );
+      const keySet: KeySet = yield* localKeySet({ keys: [jwk] });
+      /** `expiresIn` in seconds from now; null leaves `exp` out. */
+      const sign = (
+        claims: TestClaims = {},
+        {
+          expiresIn = 300 as number | null,
+          issuer = ISSUER,
+          key = privateKey as Jwk.PrivateKey,
+        } = {}
+      ) =>
+        signJwt(key, {
+          sub: USER_ID,
+          sid: SESSION_ID,
+          email_verified: true,
+          iss: issuer,
+          iat: secondsFromNow(0),
+          ...(expiresIn === null ? {} : { exp: secondsFromNow(expiresIn) }),
+          ...claims,
+        });
+      return { keySet, sign };
+    })
+  );

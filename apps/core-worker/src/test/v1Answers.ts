@@ -1,5 +1,6 @@
 import { afterEach } from "bun:test";
 import { checkV1Answer } from "@teak/api/answerCheck";
+import { Result } from "effect";
 import { watchV1Answers } from "../backend/reads/v1/answerWatch";
 
 // Preloaded for every test: each `/v1` answer a vault gives is held to the
@@ -13,14 +14,16 @@ watchV1Answers((operationId, answer) => {
   if (answer.status === 204 || !answer.body) {
     return;
   }
-  let body: unknown;
-  try {
-    body = JSON.parse(answer.body);
-  } catch {
+  const body = Result.try((): unknown => JSON.parse(answer.body));
+  if (Result.isFailure(body)) {
     drift.push(`${operationId} ${answer.status}: the body isn't JSON`);
     return;
   }
-  for (const problem of checkV1Answer(operationId, answer.status, body)) {
+  for (const problem of checkV1Answer(
+    operationId,
+    answer.status,
+    body.success
+  )) {
     drift.push(`${operationId} ${answer.status}: ${problem}`);
   }
 });

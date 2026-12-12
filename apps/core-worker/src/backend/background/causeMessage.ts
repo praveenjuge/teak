@@ -1,4 +1,4 @@
-import { Cause, Effect, Exit } from "effect";
+import { Cause, Effect } from "effect";
 
 /**
  * The error a failure stands for: a tagged error that only wraps what a
@@ -24,12 +24,9 @@ export const causeMessage = (cause: Cause.Cause<unknown>): string => {
 export const runRejectingAsThrown = <A, E>(
   effect: Effect.Effect<A, E>
 ): Promise<A> =>
-  Effect.runPromiseExit(effect).then((exit) => {
-    if (Exit.isSuccess(exit)) {
-      return exit.value;
-    }
-    throw thrownBy(exit.cause);
-  });
+  Effect.runPromise(
+    effect.pipe(Effect.catchCause((cause) => Effect.fail(thrownBy(cause))))
+  );
 
 /**
  * Promise code not on Effect yet, failing with what it threw or rejected
@@ -37,6 +34,6 @@ export const runRejectingAsThrown = <A, E>(
  */
 export const promised = <A>(run: () => PromiseLike<A>) =>
   Effect.tryPromise({
-    try: () => Promise.resolve().then(run),
+    try: run,
     catch: (error): unknown => error,
   });

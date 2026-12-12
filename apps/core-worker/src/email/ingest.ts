@@ -2,12 +2,9 @@ import type { Doc } from "@teak/api/appApi/model";
 import type { EmailAttachmentSkipReason } from "@teak/shared/analytics";
 import { CARD_ERROR_CODES } from "@teak/shared/constants";
 import { inferFileFormat } from "@teak/shared/fileFormats";
-import {
-  type InboundEmail,
-  inboundMessageKey,
-} from "@teak/shared/inboundEmail";
+import type { InboundEmail } from "@teak/shared/inboundEmail";
 import { normalizeIdentityEmail } from "@teak/shared/workosIds";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { thrownBy } from "../backend/background/causeMessage";
 import type { BackgroundContext } from "../backend/background/context";
 import {
@@ -28,6 +25,7 @@ import { vaultRows } from "../backend/vault/vaultSql";
 import { errorCode, type WriteContext } from "../backend/writes/context";
 import { insertDispatch, queueBackendEvent } from "../backend/writes/outbox";
 import { spendLimit } from "../backend/writes/rateLimits";
+import { sha256Hex } from "../services/crypto";
 import {
   asGlobalFailure,
   type GlobalDatabaseFailed,
@@ -229,9 +227,12 @@ const ingestWrite = (
 
   const cardIds: string[] = [];
   if (plan.kind !== "empty") {
-    try {
-      cardIds.push(ctx.savepoint(() => createBodyCard(ctx, plan)));
-    } catch (error) {
+    const attempt = Result.try(() =>
+      cardIds.push(ctx.savepoint(() => createBodyCard(ctx, plan)))
+    );
+    if (Result.isFailure(attempt)) {
+      const error = attempt.failure;
+
       if (errorCode(error) !== CARD_ERROR_CODES.CARD_LIMIT_REACHED) {
         // RATE_LIMITED included: nothing is kept, and the sender retries.
         throw error;
@@ -257,12 +258,15 @@ const ingestWrite = (
       skip("limit");
       continue;
     }
-    try {
-      const planned = planPendingUpload(ctx, {
+    const result = Result.try(() =>
+      planPendingUpload(ctx, {
         fileName: attachment.fileName,
         fileSize: attachment.size,
         mimeType: attachment.mimeType,
-      });
+      })
+    );
+    if (Result.isSuccess(result)) {
+      const planned = result.success;
       pending.push({
         fileKey: planned.key,
         fileName: planned.fileName,
@@ -271,7 +275,8 @@ const ingestWrite = (
         size: attachment.size,
         state: "unclaimed",
       });
-    } catch (error) {
+    } else {
+      const error = result.failure;
       const code = errorCode(error);
       if (code === CARD_ERROR_CODES.CARD_LIMIT_REACHED) {
         atLimit = true;
@@ -298,6 +303,29 @@ const ingestWrite = (
   };
 };
 
+/**
+ * One key per delivered email, so a redelivery is recognized: its Message-ID,
+ * or, without one, its sender, Date, subject and body. A later resend of the
+ * same thing has a new Date and is saved again.
+ */
+const inboundMessageKey = Effect.fnUntraced(function* (
+  userId: string,
+  email: InboundEmail
+) {
+  return yield* sha256Hex(
+    email.messageId
+      ? `${userId}\nmessage-id\n${email.messageId}`
+      : [
+          userId,
+          "fallback",
+          email.from,
+          email.date ?? "",
+          email.subjectLine,
+          yield* sha256Hex(`${email.text ?? ""}\n${email.html ?? ""}`),
+        ].join("\n")
+  );
+});
+
 /** One email into the sender's vault: its cards, its pending attachments. */
 export const ingestEmail = Effect.fn("email.ingest")(function* (
   bg: BackgroundContext,
@@ -310,9 +338,7 @@ export const ingestEmail = Effect.fn("email.ingest")(function* (
   if (!settings?.enabled) {
     return answer(404, { error: "unknown_sender" });
   }
-  const messageKey = yield* Effect.promise(() =>
-    inboundMessageKey(userId, email)
-  );
+  const messageKey = yield* inboundMessageKey(userId, email);
   const plan = planEmailCards({
     html: email.html,
     subject: email.subjectLine,

@@ -27,6 +27,7 @@ import {
   parsePaletteHex,
 } from "@teak/shared/utils/colorUtils";
 import { assertSafeExternalUrl } from "@teak/shared/utils/safeUrl";
+import { Result } from "effect";
 import { cards } from "../vault/schema";
 import { appError, refuse, type WriteContext } from "../writes/context";
 import {
@@ -102,16 +103,15 @@ export const HIGHLIGHTED_URL_MESSAGE =
   "Remove this link's highlights before changing its URL";
 
 /** `validateTextCardContent`: a text card's Markdown, checked. */
-export const validateTextCardContent = (content: string): string => {
-  try {
-    return validateMarkdownContent(content);
-  } catch (error) {
-    if (error instanceof MarkdownContentError) {
-      throw refuse(error.code, error.message);
-    }
-    throw error;
-  }
-};
+export const validateTextCardContent = (content: string): string =>
+  Result.try(() => validateMarkdownContent(content)).pipe(
+    Result.getOrElse((error) => {
+      if (error instanceof MarkdownContentError) {
+        throw refuse(error.code, error.message);
+      }
+      throw error;
+    })
+  );
 
 /** `normalizeCardTags`: a card's own tags, cleaned and checked. */
 export const normalizeCardTags = (

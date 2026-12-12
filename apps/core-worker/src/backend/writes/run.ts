@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import {
   asGlobalFailure,
   type GlobalDatabaseFailed,
@@ -91,12 +91,12 @@ const inTransaction = <T>(
       },
       savepoint: (fn) => {
         const scheduled = followUps.length;
-        try {
-          return stores.transactionSync(fn);
-        } catch (error) {
-          followUps.length = scheduled;
-          throw error;
-        }
+        return Result.try(() => stores.transactionSync(fn)).pipe(
+          Result.getOrElse((error) => {
+            followUps.length = scheduled;
+            throw error;
+          })
+        );
       },
     };
     const result = work(ctx);

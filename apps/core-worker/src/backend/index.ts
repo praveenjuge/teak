@@ -35,7 +35,7 @@ export const backendEdge = (env: Env, ctx: ExecutionContext) => ({
     if (handoff) {
       handOff(request, handoff);
     }
-    return Promise.resolve(app.fetch(request, env, ctx));
+    return app.fetch(request, env, ctx);
   },
 });
 

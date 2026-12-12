@@ -1,3 +1,5 @@
+import { Cause, Effect } from "effect";
+import { tryCall } from "../../boundary/call";
 import { type FilesErrorCode, FilesOpError } from "../../protocol";
 
 interface FetchFake {
@@ -19,25 +21,41 @@ export const coreOps = <F extends FetchFake>(fake: F): F =>
     get: (target, property, receiver) =>
       property in target || typeof property !== "string"
         ? Reflect.get(target, property, receiver)
-        : async (params: unknown): Promise<any> => {
-            const response = await target.fetch("https://core-worker/ops", {
-              body: JSON.stringify({ op: opOfMethod(property), params }),
-              method: "POST",
-            });
-            const envelope = (await response.json().catch(() => null)) as {
-              data?: unknown;
-              error?: { code?: string; message?: string; retryable?: boolean };
-              ok?: boolean;
-            } | null;
-            if (envelope?.ok && response.ok) {
-              return envelope.data;
-            }
-            throw new FilesOpError({
-              code: (envelope?.error?.code ?? "INTERNAL") as FilesErrorCode,
-              detail: envelope?.error?.message,
-              retryable: envelope?.error?.retryable ?? true,
-            });
-          },
+        : (params: unknown): Promise<any> =>
+            Effect.runPromise(
+              Effect.gen(function* () {
+                const response = yield* tryCall({
+                  try: () =>
+                    target.fetch("https://core-worker/ops", {
+                      body: JSON.stringify({
+                        op: opOfMethod(property),
+                        params,
+                      }),
+                      method: "POST",
+                    }),
+                  catch: (cause) => new Cause.UnknownError(cause),
+                }).pipe(Effect.catch((error) => Effect.die(error.cause)));
+                const envelope = (yield* Effect.tryPromise(() =>
+                  response.json()
+                ).pipe(Effect.orElseSucceed(() => null))) as {
+                  data?: unknown;
+                  error?: {
+                    code?: string;
+                    message?: string;
+                    retryable?: boolean;
+                  };
+                  ok?: boolean;
+                } | null;
+                if (envelope?.ok && response.ok) {
+                  return envelope.data;
+                }
+                throw new FilesOpError({
+                  code: (envelope?.error?.code ?? "INTERNAL") as FilesErrorCode,
+                  detail: envelope?.error?.message,
+                  retryable: envelope?.error?.retryable ?? true,
+                });
+              })
+            ),
   });
 
 /**
@@ -48,18 +66,24 @@ export const bucketServing = (body = "") => {
   const read: string[] = [];
   const written: string[] = [];
   const bucket = {
-    get: (key: string) => {
-      read.push(key);
-      const bytes = new TextEncoder().encode(body);
-      return Promise.resolve({
-        body: new Response(bytes).body,
-        size: bytes.length,
-      });
-    },
-    put: (key: string, value: ArrayBuffer | Uint8Array) => {
-      written.push(key);
-      return Promise.resolve({ httpEtag: '"e"', key, size: value.byteLength });
-    },
+    get: (key: string) =>
+      Effect.runPromise(
+        Effect.sync(() => {
+          read.push(key);
+          const bytes = new TextEncoder().encode(body);
+          return {
+            body: new Response(bytes).body,
+            size: bytes.length,
+          };
+        })
+      ),
+    put: (key: string, value: ArrayBuffer | Uint8Array) =>
+      Effect.runPromise(
+        Effect.sync(() => {
+          written.push(key);
+          return { httpEtag: '"e"', key, size: value.byteLength };
+        })
+      ),
   } as unknown as R2Bucket;
   return { bucket, read, written };
 };

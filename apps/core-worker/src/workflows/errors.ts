@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import { errorMessage } from "../errors";
 import {
   WORKFLOW_RPC_ERROR_CODES,
@@ -50,10 +51,8 @@ export const decodeStepError = <T extends { type: string }>(
   if (!message.startsWith(prefix)) {
     return null;
   }
-  try {
+  return Result.try(() => {
     const facts = JSON.parse(message.slice(prefix.length)) as T | null;
     return facts && typeof facts.type === "string" ? facts : null;
-  } catch {
-    return null;
-  }
+  }).pipe(Result.getOrElse(() => null));
 };

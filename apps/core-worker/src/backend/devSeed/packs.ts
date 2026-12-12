@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { runRejectingAsThrown } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
 import { isWorkosProductionApi, parseWorkosApiBase } from "../workos/workosApi";
@@ -43,11 +43,9 @@ export const isLocalDevWorker = (env: {
   if (!env.WORKOS_API_BASE_URL) {
     return false;
   }
-  try {
-    return !isWorkosProductionApi(parseWorkosApiBase(env.WORKOS_API_BASE_URL));
-  } catch {
-    return false;
-  }
+  return Result.try(
+    () => !isWorkosProductionApi(parseWorkosApiBase(env.WORKOS_API_BASE_URL))
+  ).pipe(Result.getOrElse(() => false));
 };
 
 export interface DevSeedInput extends SeedOptions {

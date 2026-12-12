@@ -1,4 +1,5 @@
 import { isLocalDevelopmentHostname } from "@teak/shared/localHosts";
+import { Result } from "effect";
 import type { ReadEnv } from "./context";
 
 // The web app links in answers point at: the dev app on a local request
@@ -26,13 +27,12 @@ const selfHostedAppUrl = (raw: string | undefined): string | undefined => {
   if (!value) {
     return;
   }
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
+  const urlResult = Result.try(() => new URL(value));
+  if (Result.isFailure(urlResult)) {
     // A SITE_URL that isn't a URL names no app.
     return;
   }
+  const url: URL = urlResult.success;
   return (url.protocol === "https:" || url.protocol === "http:") &&
     !isTeakHost(url.hostname)
     ? url.origin

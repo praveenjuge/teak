@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { Cause, Effect } from "effect";
+import { tryCall } from "../boundary/call";
 import type { RemoteFetchDeps } from "../workflows/cardProcessing/remote/common";
 
 export const PUBLIC_ADDRESS = "93.184.216.34";
@@ -30,20 +32,38 @@ export const socialFetch = (
 ) => {
   const requests: string[] = [];
   const deps: RemoteFetchDeps = {
-    resolveDns: async () => addresses,
-    pinnedFetch: async (url, _addresses, init) => {
-      requests.push(url);
-      return (
-        (await route(url, init)) ?? new Response("Not found", { status: 404 })
-      );
-    },
+    resolveDns: () => Effect.runPromise(Effect.sync(() => addresses)),
+    pinnedFetch: (url, _addresses, init) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          requests.push(url);
+          return (
+            (yield* tryCall({
+              try: () => route(url, init),
+              catch: (cause) => new Cause.UnknownError(cause),
+            }).pipe(Effect.catch((error) => Effect.die(error.cause)))) ??
+            new Response("Not found", { status: 404 })
+          );
+        })
+      ),
   };
   return { deps, requests };
 };
 
 export const hangUntilAborted = (init: RequestInit) =>
-  new Promise<Response>((_resolve, reject) => {
-    init.signal?.addEventListener("abort", () =>
-      reject(init.signal?.reason ?? new Error("aborted"))
-    );
-  });
+  Effect.runPromise(
+    Effect.callback<Response>((resume) => {
+      const signal = init.signal;
+      if (!signal) {
+        return;
+      }
+      const abort = () =>
+        resume(Effect.die(signal.reason ?? new Error("aborted")));
+      if (signal.aborted) {
+        abort();
+        return;
+      }
+      signal.addEventListener("abort", abort, { once: true });
+      return Effect.sync(() => signal.removeEventListener("abort", abort));
+    })
+  );

@@ -1,7 +1,6 @@
 import type { CardCreationSource } from "@teak/shared/analytics";
 import type { CardType } from "@teak/shared/constants";
 import {
-  type FileFormat,
   FileFormatValidationError,
   fileUploadErrorCode,
   inferFileFormat,
@@ -23,7 +22,7 @@ import {
   buildInitialProcessingStatus,
   stageCompleted,
 } from "@teak/shared/processingStatus";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import {
   checkEmailAttachmentClaim,
   completeEmailAttachment,
@@ -95,12 +94,13 @@ export const validateFinalizeUpload = (
   ownKeyPrefix: string,
   args: FinalizeArgs
 ) => {
-  let fileName: string;
-  try {
-    fileName = validateFileName(args.fileName);
-  } catch (error) {
+  const fileNameResult = Result.try(() => validateFileName(args.fileName));
+  if (Result.isFailure(fileNameResult)) {
+    const error = fileNameResult.failure;
+
     throw error instanceof FileFormatValidationError ? fileError(error) : error;
   }
+  const fileName: string = fileNameResult.success;
   if (!args.fileKey.startsWith(ownKeyPrefix)) {
     throw refuse(
       "INVALID_STORAGE_KEY",
@@ -130,9 +130,12 @@ export const validateFinalizeUpload = (
     );
   }
   const requestedMimeType = normalizeMimeType(args.fileType);
-  try {
-    validateFileFormat({ fileName, mimeType: requestedMimeType });
-  } catch (error) {
+  const attempt = Result.try(() =>
+    validateFileFormat({ fileName, mimeType: requestedMimeType })
+  );
+  if (Result.isFailure(attempt)) {
+    const error = attempt.failure;
+
     throw error instanceof FileFormatValidationError ? fileError(error) : error;
   }
   return { fileEtag, fileName, markdown, requestedMimeType };
@@ -217,20 +220,23 @@ export const createUploadedCard = (
       `Uploaded file must not exceed ${MAX_FILE_SIZE} bytes`
     );
   }
-  let declaredFormat: FileFormat;
-  let storedFormat: FileFormat;
-  try {
-    declaredFormat = validateFileFormat({
+  const { declaredFormat, storedFormat } = Result.try(() => {
+    const declaredFormat = validateFileFormat({
       fileName: args.fileName,
       mimeType: fileType,
     });
-    storedFormat = validateFileFormat({
+    const storedFormat = validateFileFormat({
       fileName: args.fileName,
       mimeType: storedFileType,
     });
-  } catch (error) {
-    throw error instanceof FileFormatValidationError ? fileError(error) : error;
-  }
+    return { declaredFormat, storedFormat };
+  }).pipe(
+    Result.getOrElse((error) => {
+      throw error instanceof FileFormatValidationError
+        ? fileError(error)
+        : error;
+    })
+  );
   if (declaredFormat.id !== storedFormat.id) {
     throw refuse(
       "INVALID_INPUT",
@@ -311,12 +317,13 @@ export const finalizeUploadedCard = (
   if (claimed) {
     return { cardId: claimed, status: "created" };
   }
-  let fileName: string;
-  try {
-    fileName = validateFileName(card.fileName);
-  } catch (error) {
+  const fileNameResult = Result.try(() => validateFileName(card.fileName));
+  if (Result.isFailure(fileNameResult)) {
+    const error = fileNameResult.failure;
+
     throw error instanceof FileFormatValidationError ? fileError(error) : error;
   }
+  const fileName: string = fileNameResult.success;
   const cardId = createUploadedCard(ctx, {
     ...card,
     fileName,

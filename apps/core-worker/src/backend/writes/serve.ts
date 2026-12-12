@@ -1,7 +1,7 @@
 import type { AppApiFunctionName } from "@teak/api/appApi/contract";
 import type { PublicApiOperationId } from "@teak/api/contract";
 import { v1ReadsBody } from "@teak/api/httpApi";
-import { Clock, Effect } from "effect";
+import { Clock, Effect, Result } from "effect";
 import { applicationDisconnect } from "../account/workos";
 import type { ApiCardSource } from "../auth/v1Caller";
 import type { ReadResponse } from "../reads/appApi";
@@ -95,14 +95,14 @@ export const writeAnswer = Effect.fn("writeAnswer")(function* (
   }
   let body: unknown;
   if (v1ReadsBody(call.operationId)) {
-    try {
-      body = JSON.parse(call.body);
-    } catch {
+    const bodyResult = Result.try(() => JSON.parse(call.body));
+    if (Result.isFailure(bodyResult)) {
       return respond({
         status: 400,
         body: { code: "BAD_REQUEST", error: "Invalid JSON body" },
       });
     }
+    body = bodyResult.success;
   }
   const prepare = {
     env,

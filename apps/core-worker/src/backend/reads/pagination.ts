@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import { InvalidCursorError } from "./appApi";
 
 // The backend's pagination cursors: `tk1.` and base64 JSON of where the page
@@ -40,14 +41,13 @@ export const decodePageCursor = <T>(
   if (!cursor.startsWith(PREFIX)) {
     throw new InvalidCursorError();
   }
-  let position: unknown;
-  try {
-    position = JSON.parse(
-      decodeURIComponent(atob(cursor.slice(PREFIX.length)))
-    );
-  } catch {
+  const positionResult = Result.try(() =>
+    JSON.parse(decodeURIComponent(atob(cursor.slice(PREFIX.length))))
+  );
+  if (Result.isFailure(positionResult)) {
     throw new InvalidCursorError();
   }
+  const position: unknown = positionResult.success;
   if (isPosition && !isPosition(position)) {
     throw new InvalidCursorError();
   }

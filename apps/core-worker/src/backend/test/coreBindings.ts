@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import type { WorkflowName } from "../../protocol";
 import type { AiBackfillMessage } from "../../queues/aiBackfill";
 
@@ -19,14 +20,18 @@ export interface CoreBindingsOptions {
 }
 
 const queue = <Body>(into: Body[]) => ({
-  send: (body: Body) => {
-    into.push(body);
-    return Promise.resolve();
-  },
-  sendBatch: (messages: { body: Body }[]) => {
-    into.push(...messages.map((message) => message.body));
-    return Promise.resolve();
-  },
+  send: (body: Body) =>
+    Effect.runPromise(
+      Effect.sync(() => {
+        into.push(body);
+      })
+    ),
+  sendBatch: (messages: { body: Body }[]) =>
+    Effect.runPromise(
+      Effect.sync(() => {
+        into.push(...messages.map((message) => message.body));
+      })
+    ),
 });
 
 export const fakeCoreBindings = (options: CoreBindingsOptions = {}) => {
@@ -40,34 +45,43 @@ export const fakeCoreBindings = (options: CoreBindingsOptions = {}) => {
         instances,
       }: {
         instances: { id: string; params: Record<string, unknown> }[];
-      }) => {
-        const errors: { code: number; index: number; message: string }[] = [];
-        instances.forEach((instance, index) => {
-          const refused = options.refuse?.(instance.id);
-          if (refused) {
-            errors.push({ code: 500, index, message: refused });
-            return;
-          }
-          runs.push({ ...instance, workflow: name });
-          if (!statuses.has(instance.id)) {
-            statuses.set(instance.id, "running");
-          }
-        });
-        return Promise.resolve({ created: [], errors });
-      },
-      get: (id: string) => {
-        const status = statuses.get(id);
-        if (!status) {
-          return Promise.reject(new Error("instance.not_found"));
-        }
-        return Promise.resolve({
-          status: () => Promise.resolve({ status }),
-          terminate: () => {
-            statuses.set(id, "terminated");
-            return Promise.resolve();
-          },
-        });
-      },
+      }) =>
+        Effect.runPromise(
+          Effect.sync(() => {
+            const errors: { code: number; index: number; message: string }[] =
+              [];
+            instances.forEach((instance, index) => {
+              const refused = options.refuse?.(instance.id);
+              if (refused) {
+                errors.push({ code: 500, index, message: refused });
+                return;
+              }
+              runs.push({ ...instance, workflow: name });
+              if (!statuses.has(instance.id)) {
+                statuses.set(instance.id, "running");
+              }
+            });
+            return { created: [], errors };
+          })
+        ),
+      get: (id: string) =>
+        Effect.runPromise(
+          Effect.sync(() => {
+            const status = statuses.get(id);
+            if (!status) {
+              throw new Error("instance.not_found");
+            }
+            return {
+              status: () => Effect.runPromise(Effect.succeed({ status })),
+              terminate: () =>
+                Effect.runPromise(
+                  Effect.sync(() => {
+                    statuses.set(id, "terminated");
+                  })
+                ),
+            };
+          })
+        ),
     }) as unknown as Workflow;
   return {
     backfill,
@@ -93,13 +107,16 @@ export const fakeCoreBindings = (options: CoreBindingsOptions = {}) => {
 export const capturePostHog = () => {
   const original = globalThis.fetch;
   const events: string[] = [];
-  globalThis.fetch = ((_url: string, init: RequestInit) => {
-    const body = JSON.parse(String(init.body)) as {
-      batch: { event: string }[];
-    };
-    events.push(...body.batch.map((entry) => entry.event));
-    return Promise.resolve(new Response("{}"));
-  }) as unknown as typeof fetch;
+  globalThis.fetch = ((_url: string, init: RequestInit) =>
+    Effect.runPromise(
+      Effect.sync(() => {
+        const body = JSON.parse(String(init.body)) as {
+          batch: { event: string }[];
+        };
+        events.push(...body.batch.map((entry) => entry.event));
+        return new Response("{}");
+      })
+    )) as unknown as typeof fetch;
   return {
     events,
     restore: () => {

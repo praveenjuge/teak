@@ -12,6 +12,7 @@ import {
   tagExistsMessage,
   tagKey,
 } from "@teak/shared/tags";
+import { Result } from "effect";
 import { patchCard } from "../cards/cardWrites";
 import { readLiveFolders } from "../folders/queries";
 import { cardSearchTags, cards, folders, tagOperations } from "../vault/schema";
@@ -209,18 +210,14 @@ const parseCursor = (cursor: string | undefined): Position | null => {
   if (cursor === undefined) {
     return null;
   }
-  try {
+  return Result.try(() => {
     const parsed: unknown = JSON.parse(cursor);
     return Array.isArray(parsed) &&
       parsed.length === 3 &&
       parsed.every((value) => typeof value === "number")
       ? (parsed as Position)
       : null;
-  } catch {
-    // A cursor from another backend: the pass starts over, which only
-    // reads rows the operation already changed again.
-    return null;
-  }
+  }).pipe(Result.getOrNull);
 };
 
 const tagRowsPage = (

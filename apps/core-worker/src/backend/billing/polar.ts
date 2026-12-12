@@ -58,14 +58,13 @@ export const polarCall = <T>(
   call: (api: Polar) => PromiseLike<T>
 ): Effect.Effect<T, PolarCallFailed> =>
   Effect.tryPromise({
-    try: () =>
-      Promise.resolve().then(() => {
-        const api = polarApi(env);
-        if (!api) {
-          throw new Error("polar_not_configured");
-        }
-        return call(api);
-      }),
+    try: () => {
+      const api = polarApi(env);
+      if (!api) {
+        throw new Error("polar_not_configured");
+      }
+      return call(api);
+    },
     catch: (cause) => new PolarCallFailed({ cause }),
   }).pipe(Effect.withSpan("Polar.call"));
 
@@ -260,7 +259,7 @@ export const upsertPolarRow = Effect.fn("polar.upsertRow")(function* (
 
 const d1 = <T>(run: () => PromiseLike<T>) =>
   Effect.tryPromise({
-    try: () => Promise.resolve().then(run),
+    try: run,
     catch: (cause) => new GlobalDatabaseFailed({ cause }),
   });
 

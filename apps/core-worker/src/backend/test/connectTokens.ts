@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { USER_ID } from "./authKit";
 import { rsaKeyPair, signJwt, type TestClaims } from "./jwtKit";
 
@@ -22,12 +23,14 @@ export const fakeConnectIssuer = () => {
   /** Serves the issuer's keys; anything else goes to `fallback`. */
   const install = (
     fallback: typeof fetch = () =>
-      Promise.resolve(new Response("not found", { status: 404 }))
+      Effect.runPromise(
+        Effect.succeed(new Response("not found", { status: 404 }))
+      )
   ) => {
     globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
       const url = input instanceof Request ? input.url : String(input);
       return url === `${CONNECT_ISSUER}/oauth2/jwks`
-        ? Promise.resolve(Response.json({ keys: [jwk] }))
+        ? Effect.runPromise(Effect.succeed(Response.json({ keys: [jwk] })))
         : fallback(input, init);
     }) as typeof fetch;
   };

@@ -231,5 +231,4 @@ export const handleEmail = (
 export const emailDeps = (putObject: Deps["putObject"]): Deps => ({
   log: (entry) => console.log(JSON.stringify(entry)),
   putObject,
-  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 });

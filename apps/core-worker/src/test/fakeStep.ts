@@ -1,4 +1,6 @@
 import type { WorkflowBackoff, WorkflowStepConfig } from "cloudflare:workers";
+import { Cause, Effect } from "effect";
+import { tryCall } from "../boundary/call";
 import type { StepConfig, StepContext, Steps } from "../workflows/runtime";
 
 const UNIT_MS: Record<string, number> = {
@@ -57,55 +59,68 @@ export const createFakeStep = (
     ])
   );
 
-  const run = async <T>(
+  const run = <T>(
     name: string,
     config: StepConfig | undefined,
     callback: (ctx: StepContext) => Promise<T>
-  ): Promise<T> => {
-    if (options.results && name in options.results) {
-      records.push({ attempts: 0, name, outcome: "ok" });
-      return options.results[name] as T;
-    }
-    const limit = config?.retries?.limit ?? 5;
-    let attempt = 0;
-    while (true) {
-      attempt += 1;
-      try {
-        const failure = failures.get(name);
-        if (failure && failure.times > 0) {
-          failure.times -= 1;
-          throw failure.error;
+  ): Promise<T> =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        if (options.results && name in options.results) {
+          records.push({ attempts: 0, name, outcome: "ok" });
+          return options.results[name] as T;
         }
-        const result = await callback({ attempt });
+        const limit = config?.retries?.limit ?? 5;
+        let attempt = 0;
+        const execute = Effect.tryPromise(() => {
+          attempt += 1;
+          const failure = failures.get(name);
+          if (failure && failure.times > 0) {
+            failure.times -= 1;
+            throw failure.error;
+          }
+          return callback({ attempt });
+        });
+        const result = yield* execute.pipe(
+          Effect.retry({
+            while: ({ cause: error }) =>
+              Effect.gen(function* () {
+                const nonRetryable =
+                  error instanceof Error && error.name === "NonRetryableError";
+                if (nonRetryable || attempt > limit) {
+                  records.push({ attempts: attempt, name, outcome: "error" });
+                  return false;
+                }
+                const delay = config?.retries?.delay;
+                const base =
+                  typeof delay === "function"
+                    ? yield* tryCall({
+                        try: () =>
+                          delay({
+                            ctx: {
+                              attempt,
+                              config: config as WorkflowStepConfig,
+                              step: { count: 1, name },
+                            },
+                            error: error as Error,
+                          }),
+                        catch: (cause) => new Cause.UnknownError(cause),
+                      })
+                    : delay;
+                delays.push({
+                  attempt,
+                  delay: withBackoff(base, config?.retries?.backoff, attempt),
+                  name,
+                });
+                return true;
+              }),
+          }),
+          Effect.catch((error) => Effect.die(error.cause))
+        );
         records.push({ attempts: attempt, name, outcome: "ok" });
         return result;
-      } catch (error) {
-        const nonRetryable =
-          error instanceof Error && error.name === "NonRetryableError";
-        if (nonRetryable || attempt > limit) {
-          records.push({ attempts: attempt, name, outcome: "error" });
-          throw error;
-        }
-        const delay = config?.retries?.delay;
-        const base =
-          typeof delay === "function"
-            ? await delay({
-                ctx: {
-                  attempt,
-                  config: config as WorkflowStepConfig,
-                  step: { count: 1, name },
-                },
-                error: error as Error,
-              })
-            : delay;
-        delays.push({
-          attempt,
-          delay: withBackoff(base, config?.retries?.backoff, attempt),
-          name,
-        });
-      }
-    }
-  };
+      })
+    );
 
   const step: Steps = {
     do: (<T>(
@@ -116,10 +131,12 @@ export const createFakeStep = (
       typeof configOrCallback === "function"
         ? run(name, undefined, configOrCallback)
         : run(name, configOrCallback, maybeCallback as never)) as Steps["do"],
-    sleep: (name, duration) => {
-      sleeps.push({ duration, name });
-      return Promise.resolve();
-    },
+    sleep: (name, duration) =>
+      Effect.runPromise(
+        Effect.sync(() => {
+          sleeps.push({ duration, name });
+        })
+      ),
   };
 
   return {

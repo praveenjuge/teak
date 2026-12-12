@@ -2,6 +2,7 @@ import {
   extensionForMimeType,
   normalizeMimeType,
 } from "@teak/shared/fileFormats";
+import { Result } from "effect";
 import type { Attachment, Email } from "postal-mime";
 
 export const MAX_ATTACHMENTS = 50;
@@ -32,10 +33,11 @@ const referencedContentIds = (html: string | undefined): Set<string> => {
   for (const match of (html ?? "").matchAll(CID_REFERENCE_REGEX)) {
     if (match[1]) {
       let id = match[1];
-      try {
-        id = decodeURIComponent(id);
-      } catch {
+      const idResult = Result.try(() => decodeURIComponent(id));
+      if (Result.isFailure(idResult)) {
         // A malformed escape keeps the reference as written.
+      } else {
+        id = idResult.success;
       }
       ids.add(id.toLowerCase());
     }

@@ -258,7 +258,7 @@ const recordFailures = (ctx: WriteContext, items: Claimed[], error: string) => {
 /** A Promise from code that isn't on Effect yet, failing with what it threw. */
 const attempt = <A>(run: () => PromiseLike<A>) =>
   Effect.tryPromise({
-    try: () => Promise.resolve().then(run),
+    try: run,
     catch: (e) => e,
   });
 

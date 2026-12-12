@@ -1,4 +1,6 @@
+import { Effect } from "effect";
 import { VaultCallError } from "../backend/background/vaultCall";
+import { tryCall } from "../boundary/call";
 import { errorMessage } from "../errors";
 import type { WorkflowRpcGuard } from "../protocol";
 import type { VaultWorkflowCalls } from "../workflows/backend";
@@ -101,7 +103,10 @@ const refusal = (error: unknown) =>
           : {}
       );
 
-type Run = (name: string, args: Record<string, any>) => Promise<any>;
+type Run = (
+  name: string,
+  args: Record<string, any>
+) => Effect.Effect<any, VaultCallError>;
 
 /**
  * The card-processing calls that make several writes in one transaction,
@@ -111,60 +116,72 @@ type Run = (name: string, args: Record<string, any>) => Promise<any>;
  */
 const COMBINED: Record<
   string,
-  (run: Run, args: Record<string, any>) => unknown
+  (
+    run: Run,
+    args: Record<string, any>
+  ) => Effect.Effect<unknown, VaultCallError>
 > = {
-  loadAndMark: async (run, { cardId, held, stages }) => {
-    for (const write of held ?? []) {
-      await run(
-        write.kind === "link_metadata"
-          ? "updateCardMetadata"
-          : "updateCategorization",
-        write.args
-      );
-    }
-    const loaded = await run("getCardForProcessing", { cardId });
-    if (stages.length > 0) {
-      await run("markStagesInProgress", { cardId, stages });
-    }
-    return loaded;
-  },
-  registerObjects: async (run, { keys, userId }) => {
-    for (const key of new Set(keys as string[])) {
-      if (!(await run("registerObject", { key, userId }))) {
-        return false;
+  loadAndMark: (run, { cardId, held, stages }) =>
+    Effect.gen(function* () {
+      for (const write of held ?? []) {
+        yield* run(
+          write.kind === "link_metadata"
+            ? "updateCardMetadata"
+            : "updateCategorization",
+          write.args
+        );
       }
-    }
-    return true;
-  },
-  getCardForLinkFetch: async (run, { cardId }) => ({
-    card: await run("getCardForLinkFetchFacts", { cardId }),
-    loaded: await run("getCardForProcessing", { cardId }),
-  }),
-  startScreenshot: async (run, { cardId }) => {
-    await run("markStagesInProgress", { cardId, stages: ["screenshot"] });
-    return {
-      card: await run("getCardForScreenshot", { cardId }),
-      loaded: await run("getCardForProcessing", { cardId }),
-    };
-  },
-  saveScreenshot: async (run, args) => {
-    await run("updateCardScreenshot", args);
-    return await run("updateCardProcessing", {
-      cardId: args.cardId,
-      processingStatus: { screenshot: { status: "completed" } },
-    });
-  },
-  startPageArchive: async (run, { cardId, key, userId }) => {
-    await run("markPageArchiveStage", { cardId, status: "in_progress" });
-    return await run("registerObject", { key, userId });
-  },
-  updateCardFileMetadata: async (run, { colors, ...args }) => {
-    await run("updateCardFileMetadataFacts", args);
-    if (colors) {
-      await run("updateCardColors", { cardId: args.cardId, colors });
-    }
-    return null;
-  },
+      const loaded = yield* run("getCardForProcessing", { cardId });
+      if (stages.length > 0) {
+        yield* run("markStagesInProgress", { cardId, stages });
+      }
+      return loaded;
+    }),
+  registerObjects: (run, { keys, userId }) =>
+    Effect.gen(function* () {
+      for (const key of new Set(keys as string[])) {
+        if (!(yield* run("registerObject", { key, userId }))) {
+          return false;
+        }
+      }
+      return true;
+    }),
+  getCardForLinkFetch: (run, { cardId }) =>
+    Effect.gen(function* () {
+      return {
+        card: yield* run("getCardForLinkFetchFacts", { cardId }),
+        loaded: yield* run("getCardForProcessing", { cardId }),
+      };
+    }),
+  startScreenshot: (run, { cardId }) =>
+    Effect.gen(function* () {
+      yield* run("markStagesInProgress", { cardId, stages: ["screenshot"] });
+      return {
+        card: yield* run("getCardForScreenshot", { cardId }),
+        loaded: yield* run("getCardForProcessing", { cardId }),
+      };
+    }),
+  saveScreenshot: (run, args) =>
+    Effect.gen(function* () {
+      yield* run("updateCardScreenshot", args);
+      return yield* run("updateCardProcessing", {
+        cardId: args.cardId,
+        processingStatus: { screenshot: { status: "completed" } },
+      });
+    }),
+  startPageArchive: (run, { cardId, key, userId }) =>
+    Effect.gen(function* () {
+      yield* run("markPageArchiveStage", { cardId, status: "in_progress" });
+      return yield* run("registerObject", { key, userId });
+    }),
+  updateCardFileMetadata: (run, { colors, ...args }) =>
+    Effect.gen(function* () {
+      yield* run("updateCardFileMetadataFacts", args);
+      if (colors) {
+        yield* run("updateCardColors", { cardId: args.cardId, colors });
+      }
+      return null;
+    }),
 };
 
 /**
@@ -177,7 +194,9 @@ const COMBINED: Record<
 export const createFakeVault = (handlers: Record<string, FakeHandler>) => {
   const calls: FakeCall[] = [];
   const vaults: string[] = [];
-  const handle = async (entry: Omit<FakeCall, "kind">): Promise<unknown> => {
+  const handle = Effect.fn("fakeVault.handle")(function* (
+    entry: Omit<FakeCall, "kind">
+  ) {
     const call: FakeCall = {
       ...entry,
       kind: READS.has(entry.name) ? "query" : "mutation",
@@ -185,37 +204,45 @@ export const createFakeVault = (handlers: Record<string, FakeHandler>) => {
     calls.push(call);
     const handler = handlers[call.name];
     if (!handler) {
-      throw new Error(`fake vault: no handler for ${call.name}`);
+      return yield* Effect.fail(
+        refusal(new Error(`fake vault: no handler for ${call.name}`))
+      );
     }
-    return (await handler(call.args, call)) ?? null;
-  };
+    return (
+      (yield* tryCall({
+        try: () => handler(call.args, call),
+        catch: refusal,
+      })) ?? null
+    );
+  });
   const binding: VaultBinding = {
-    call: async (vault, name, args, guard) => {
-      vaults.push(vault);
-      const combined =
-        handlers[name] && !(name in SHARED_NAMES) ? undefined : COMBINED[name];
-      try {
-        if (combined) {
-          return await combined(
-            (part, partArgs) =>
-              handle({
-                args: partArgs,
-                ...(guard ? { guard } : {}),
-                in: name,
-                name: PART_NAMES[part] ?? part,
-              }),
-            args as Record<string, unknown>
-          );
-        }
-        return await handle({
-          args: args as Record<string, unknown>,
-          ...(guard ? { guard } : {}),
-          name,
-        });
-      } catch (error) {
-        throw refusal(error);
-      }
-    },
+    call: (vault, name, args, guard) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          vaults.push(vault);
+          const combined =
+            handlers[name] && !(name in SHARED_NAMES)
+              ? undefined
+              : COMBINED[name];
+          if (combined) {
+            return yield* combined(
+              (part, partArgs) =>
+                handle({
+                  args: partArgs,
+                  ...(guard ? { guard } : {}),
+                  in: name,
+                  name: PART_NAMES[part] ?? part,
+                }),
+              args as Record<string, unknown>
+            );
+          }
+          return yield* handle({
+            args: args as Record<string, unknown>,
+            ...(guard ? { guard } : {}),
+            name,
+          });
+        })
+      ),
   };
   return {
     binding,

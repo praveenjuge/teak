@@ -1,4 +1,5 @@
 import { WORKFLOW_INSTANCE_MISSING } from "@teak/shared/files/cardProcessing";
+import { Effect } from "effect";
 import { errorMessage } from "../errors";
 
 type InstanceState = InstanceStatus["status"];
@@ -21,21 +22,18 @@ export const isMissingInstance = (error: unknown): boolean =>
   /not[\s._-]?found|does not exist/iu.test(errorMessage(error));
 
 /** The instance's status, or null when Workflows has no such instance. */
-export const readInstanceStatus = async (
-  binding: Workflow,
-  instanceId: string
-): Promise<InstanceStatus | null> => {
-  let instance: WorkflowInstance;
-  try {
-    instance = await binding.get(instanceId);
-  } catch (error) {
-    if (isMissingInstance(error)) {
-      return null;
-    }
-    throw error;
-  }
-  return await instance.status();
-};
+const readInstanceStatus = (binding: Workflow, instanceId: string) =>
+  Effect.tryPromise(() => binding.get(instanceId)).pipe(
+    Effect.catchIf(
+      (error) => isMissingInstance(error.cause),
+      () => Effect.succeed(null)
+    ),
+    Effect.flatMap((instance) =>
+      instance
+        ? Effect.tryPromise(() => instance.status())
+        : Effect.succeed(null)
+    )
+  );
 
 /** How a run ended, or that it still runs. */
 export type Ending =
@@ -43,19 +41,31 @@ export type Ending =
   | { status: "complete" }
   | { status: "running" };
 
-export const endingOf = async (
+export const instanceEnding = Effect.fnUntraced(function* (
   binding: Workflow,
   instanceId: string
-): Promise<Ending> => {
-  const instance = await readInstanceStatus(binding, instanceId);
+) {
+  const instance = yield* readInstanceStatus(binding, instanceId);
   if (!instance) {
-    return { error: WORKFLOW_INSTANCE_MISSING, status: "errored" };
+    return { error: WORKFLOW_INSTANCE_MISSING, status: "errored" as const };
   }
   const { error, status } = instance;
   if (!isFinishedState(status)) {
-    return { status: "running" };
+    return { status: "running" as const };
   }
   return status === "complete"
-    ? { status: "complete" }
-    : { error: (error?.message || status).slice(0, 300), status: "errored" };
-};
+    ? { status: "complete" as const }
+    : {
+        error: (error?.message || status).slice(0, 300),
+        status: "errored" as const,
+      };
+});
+export const endingOf = (
+  binding: Workflow,
+  instanceId: string
+): Promise<Ending> =>
+  Effect.runPromise(
+    instanceEnding(binding, instanceId).pipe(
+      Effect.mapError((error) => error.cause)
+    )
+  );

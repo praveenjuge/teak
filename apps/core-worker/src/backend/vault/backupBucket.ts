@@ -1,4 +1,5 @@
 import { Context, Effect, Layer, Schedule, Schema } from "effect";
+import { tryCall } from "../../boundary/call";
 
 // The vault backups bucket, `VAULT_BACKUPS`, as an Effect service. The
 // binding is optional (a self-hosted Teak may not bind one), so every call
@@ -67,9 +68,9 @@ export class BackupBucket extends Context.Service<
       run: (bucket: R2Bucket) => A | PromiseLike<A>
     ): Effect.Effect<A, BackupBucketError> =>
       bucket
-        ? Effect.tryPromise({
+        ? tryCall({
             // A fake bucket answers some calls synchronously.
-            try: () => Promise.resolve().then(() => run(bucket)),
+            try: () => run(bucket),
             catch: (cause) => new BackupBucketFailed({ cause, key, op }),
           })
         : Effect.fail(new NoBackupBucket(NO_BACKUP_BUCKET));

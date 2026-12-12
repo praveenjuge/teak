@@ -6,7 +6,16 @@ import {
   type Value,
 } from "@teak/api/appApi/wireValue";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
-import { Cause, Effect, Exit, Option, Schema, type SchemaIssue } from "effect";
+import {
+  Cause,
+  Effect,
+  Exit,
+  Option,
+  Result,
+  Schema,
+  type SchemaIssue,
+} from "effect";
+import { tryCall } from "../../boundary/call";
 import { uuidUnsafe } from "../../services/crypto";
 import { log } from "../../services/logging";
 import { thrownBy } from "../background/causeMessage";
@@ -175,9 +184,12 @@ export const parseAppArgs = <A>(
 ): { args: A } | { answer: ReadResponse } => {
   let args: Value = {};
   if (body.trim()) {
-    try {
-      args = fromWireJson(JSON.parse(body) as JSONValue);
-    } catch (error) {
+    const argsResult = Result.try(() =>
+      fromWireJson(JSON.parse(body) as JSONValue)
+    );
+    if (Result.isFailure(argsResult)) {
+      const error = argsResult.failure;
+
       return {
         answer: invalidInput(
           error instanceof SyntaxError
@@ -186,6 +198,7 @@ export const parseAppArgs = <A>(
         ),
       };
     }
+    args = argsResult.success;
   }
   if (!isPlainObject(args)) {
     return { answer: invalidInput("The request body must be a JSON object") };
@@ -294,8 +307,8 @@ export const appFailureAnswer = (error: unknown, kind: string) => {
  * is the failure the app API answers.
  */
 export const appAttempt = <A>(run: () => A | PromiseLike<A>) =>
-  Effect.tryPromise({
-    try: () => Promise.resolve().then(run),
+  tryCall({
+    try: run,
     catch: (error): unknown => error,
   });
 

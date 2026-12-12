@@ -122,9 +122,10 @@ export const runTask = (
   spec: Extract<DispatchKindSpec, { delivery: "task" }>
 ) => {
   ctx.docs.delete(workflowDispatches, row._id);
-  try {
-    ctx.savepoint(() => spec.run(ctx, row));
-  } catch (error) {
+  const attempt = Result.try(() => ctx.savepoint(() => spec.run(ctx, row)));
+  if (Result.isFailure(attempt)) {
+    const error = attempt.failure;
+
     console.error("[vault] task failed", {
       error: errorText(error),
       kind: row.kind,
@@ -279,7 +280,7 @@ const markDelivered = (ctx: WriteContext, ids: string[]) => {
 /** A Promise from code that isn't on Effect yet, failing with what it threw. */
 const attempt = <A>(run: () => PromiseLike<A>) =>
   Effect.tryPromise({
-    try: () => Promise.resolve().then(run),
+    try: run,
     catch: (e) => e,
   });
 

@@ -1,4 +1,5 @@
 import { mock } from "bun:test";
+import { Effect } from "effect";
 
 class FixedLengthStream extends TransformStream<Uint8Array, Uint8Array> {
   constructor(_expectedLength: number) {
@@ -7,9 +8,9 @@ class FixedLengthStream extends TransformStream<Uint8Array, Uint8Array> {
 }
 
 const cacheThatNeverHits: Cache = {
-  delete: () => Promise.resolve(false),
-  match: () => Promise.resolve(undefined),
-  put: () => Promise.resolve(),
+  delete: () => Effect.runPromise(Effect.succeed(false)),
+  match: () => Effect.runPromise(Effect.succeed(undefined)),
+  put: () => Effect.runPromise(Effect.void),
 };
 
 const runtime = globalThis as Record<string, unknown>;

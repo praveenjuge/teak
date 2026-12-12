@@ -11,7 +11,7 @@ import {
   compareCardsBySavedAt,
 } from "@teak/shared/search/sort";
 import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import type { FilesNotConfigured } from "../cards/fileUrls";
 import type { CardDoc, CardWithUrls } from "../cards/finish";
 import type { ReadContext } from "../reads/context";
@@ -153,23 +153,25 @@ export const searchPage = Effect.fn("search.searchPage")(function* (
         : candidate.card !== undefined &&
           matchesFilters(candidate.card, candidate.searchableText);
     let candidates: SearchCandidate[] = [];
-    try {
-      if (keywordSearch) {
-        candidates = searchCandidatesByDocument(ctx, {
+    if (keywordSearch) {
+      candidates = Result.try(() =>
+        searchCandidatesByDocument(ctx, {
           ...searchArgs,
           keepDocument,
           resultFilter: matchesFilters,
-        });
-      }
-    } catch (error) {
-      if (!isSearchTooBroad(error)) {
-        throw error;
-      }
-      // Read the index's full 1,024 without filters, then filter.
-      candidates = searchCandidatesByDocument(ctx, {
-        ...searchArgs,
-        limit: SEARCH_INDEX_RESULT_LIMIT,
-      });
+        })
+      ).pipe(
+        Result.getOrElse((error) => {
+          if (!isSearchTooBroad(error)) {
+            throw error;
+          }
+          // Read the index's full 1,024 without filters, then filter.
+          return searchCandidatesByDocument(ctx, {
+            ...searchArgs,
+            limit: SEARCH_INDEX_RESULT_LIMIT,
+          });
+        })
+      );
     }
     const matched = candidates
       .filter(keeps)
@@ -255,19 +257,21 @@ export const searchPage = Effect.fn("search.searchPage")(function* (
     return imageMatches.filter((card) => wordMatches.has(card._id));
   };
   let searchResults: CardDoc[] = [];
-  try {
-    if (keywordSearch) {
-      searchResults = readKeywordMatches({
+  if (keywordSearch) {
+    searchResults = Result.try(() =>
+      readKeywordMatches({
         limit: SEARCH_PAGE_CANDIDATE_LIMIT,
         resultFilter: matchesFilters,
-      });
-    }
-  } catch (error) {
-    if (!isSearchTooBroad(error)) {
-      throw error;
-    }
-    // A retry that is too broad again fails the search.
-    searchResults = readKeywordMatches({ limit: SEARCH_INDEX_RESULT_LIMIT });
+      })
+    ).pipe(
+      Result.getOrElse((error) => {
+        if (!isSearchTooBroad(error)) {
+          throw error;
+        }
+        // A retry that is too broad again fails the search.
+        return readKeywordMatches({ limit: SEARCH_INDEX_RESULT_LIMIT });
+      })
+    );
   }
   const uniqueResults = searchResults
     .filter((card) => matchesFilters(card, searchTexts.get(card._id)))

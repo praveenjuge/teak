@@ -134,14 +134,14 @@ const requestServer = <E>(request: Request, options: McpServeOptions<E>) =>
       for (const [name, value] of Object.entries(headers)) {
         sent.set(name, value);
       }
-      return Effect.promise(async (): Promise<Answer> => {
-        const response = await handler(
-          new Request(url, { body, headers: sent, method: "POST" })
+      return Effect.gen(function* (): Effect.fn.Return<Answer> {
+        const response = yield* Effect.promise(() =>
+          handler(new Request(url, { body, headers: sent, method: "POST" }))
         );
         return {
           headers: response.headers,
           status: response.status,
-          text: await response.text(),
+          text: yield* Effect.promise(() => response.text()),
         };
       });
     };

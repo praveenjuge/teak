@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import { type AnyTable, tableConfig } from "../schema/table";
 
 // A document and the row that stores it, both ways, read from the table
@@ -135,7 +136,7 @@ export const encodeDocument = (
     return { error: `no column for ${unknown.sort().join(", ")}` };
   }
   const row: Row = {};
-  try {
+  return Result.try(() => {
     for (const column of codec.columns) {
       const value = document[column.field];
       if (value === undefined) {
@@ -147,10 +148,8 @@ export const encodeDocument = (
         row[column.column] = encodeValue(column, value);
       }
     }
-  } catch (error) {
-    return { error: (error as Error).message };
-  }
-  return { row };
+    return { row };
+  }).pipe(Result.getOrElse((error) => ({ error: (error as Error).message })));
 };
 
 const decodeValue = (column: Column, value: SqlValue): unknown => {

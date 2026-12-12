@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 export interface SettledMessage {
   body: unknown;
   outcome: "ack" | "pending" | "retry";
@@ -53,24 +54,29 @@ export const createFakeBatch = (
 export const createFakeQueue = (options: { failSend?: boolean } = {}) => {
   const sent: Array<{ body: unknown; delaySeconds?: number }> = [];
   const queue = {
-    send: (body: unknown, sendOptions?: { delaySeconds?: number }) => {
-      if (options.failSend) {
-        return Promise.reject(new Error("queue unavailable"));
-      }
-      sent.push({ body, delaySeconds: sendOptions?.delaySeconds });
-      return Promise.resolve();
-    },
-    sendBatch: (
-      messages: Iterable<{ body: unknown; delaySeconds?: number }>
-    ) => {
-      if (options.failSend) {
-        return Promise.reject(new Error("queue unavailable"));
-      }
-      for (const message of messages) {
-        sent.push({ body: message.body, delaySeconds: message.delaySeconds });
-      }
-      return Promise.resolve();
-    },
+    send: (body: unknown, sendOptions?: { delaySeconds?: number }) =>
+      Effect.runPromise(
+        Effect.sync(() => {
+          if (options.failSend) {
+            throw new Error("queue unavailable");
+          }
+          sent.push({ body, delaySeconds: sendOptions?.delaySeconds });
+        })
+      ),
+    sendBatch: (messages: Iterable<{ body: unknown; delaySeconds?: number }>) =>
+      Effect.runPromise(
+        Effect.sync(() => {
+          if (options.failSend) {
+            throw new Error("queue unavailable");
+          }
+          for (const message of messages) {
+            sent.push({
+              body: message.body,
+              delaySeconds: message.delaySeconds,
+            });
+          }
+        })
+      ),
   } as unknown as Queue<unknown>;
   return { queue, sent };
 };

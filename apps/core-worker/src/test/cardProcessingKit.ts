@@ -1,4 +1,4 @@
-import type { Effect } from "effect";
+import { Effect } from "effect";
 import { createFetcherHandler } from "../../fetcher/src/handler";
 import { createAiGateReader } from "../ai/aiGate";
 import type { FilesOp } from "../ops";
@@ -382,25 +382,28 @@ export const createFakeOps = (
   const ops: OpCaller = <T>(spec: {
     op: FilesOp;
     params: Record<string, unknown>;
-  }): Promise<FilesOpOutcome<T>> => {
-    calls.push({ op: spec.op, params: spec.params });
-    const entry = answers[spec.op];
-    if (!entry) {
-      return Promise.reject(new Error(`fake ops: no answer for ${spec.op}`));
-    }
-    const answer = typeof entry === "function" ? entry(spec.params) : entry;
-    if ("throws" in answer) {
-      return Promise.reject(answer.throws);
-    }
-    if ("declined" in answer) {
-      return Promise.resolve({
-        code: answer.declined,
-        kind: "declined",
-        message: answer.message ?? answer.declined,
-      });
-    }
-    return Promise.resolve({ data: answer.data as T, kind: "ok" });
-  };
+  }): Promise<FilesOpOutcome<T>> =>
+    Effect.runPromise(
+      Effect.sync(() => {
+        calls.push({ op: spec.op, params: spec.params });
+        const entry = answers[spec.op];
+        if (!entry) {
+          throw new Error(`fake ops: no answer for ${spec.op}`);
+        }
+        const answer = typeof entry === "function" ? entry(spec.params) : entry;
+        if ("throws" in answer) {
+          throw answer.throws;
+        }
+        if ("declined" in answer) {
+          return {
+            code: answer.declined,
+            kind: "declined",
+            message: answer.message ?? answer.declined,
+          };
+        }
+        return { data: answer.data as T, kind: "ok" };
+      })
+    );
   return { calls, ops, opsCalled: () => calls.map((call) => call.op) };
 };
 
@@ -419,22 +422,28 @@ export const textMetadataAnswer = (
 export const createMemoryBucket = () => {
   const objects = new Map<string, string>();
   const bucket = {
-    get: (key: string) => {
-      const value = objects.get(key);
-      if (value === undefined) {
-        return Promise.resolve(null);
-      }
-      const bytes = new TextEncoder().encode(value);
-      return Promise.resolve({
-        arrayBuffer: () => Promise.resolve(bytes.buffer),
-        body: new Response(bytes).body,
-        size: bytes.byteLength,
-      });
-    },
-    put: (key: string, value: string) => {
-      objects.set(key, value);
-      return Promise.resolve({ key });
-    },
+    get: (key: string) =>
+      Effect.runPromise(
+        Effect.sync(() => {
+          const value = objects.get(key);
+          if (!objects.has(key)) {
+            return null;
+          }
+          const bytes = new TextEncoder().encode(value);
+          return {
+            arrayBuffer: () => Effect.runPromise(Effect.succeed(bytes.buffer)),
+            body: new Response(bytes).body,
+            size: bytes.byteLength,
+          };
+        })
+      ),
+    put: (key: string, value: string) =>
+      Effect.runPromise(
+        Effect.sync(() => {
+          objects.set(key, value);
+          return { key };
+        })
+      ),
   };
   return { bucket: bucket as unknown as R2Bucket, objects };
 };
@@ -447,12 +456,12 @@ export const testEnv = (fields: Partial<BackgroundEnv> = {}): BackgroundEnv =>
   }) as BackgroundEnv;
 
 const unexpectedRequest = () =>
-  Promise.reject(new Error("unexpected network request"));
+  Effect.runPromise(Effect.die(new Error("unexpected network request")));
 
 export const noNetwork = {
   pinnedFetch: unexpectedRequest,
   podcastFetch: { episode: unexpectedRequest, feed: unexpectedRequest },
-  resolveDns: () => Promise.resolve(["93.184.216.34"]),
+  resolveDns: () => Effect.runPromise(Effect.succeed(["93.184.216.34"])),
 } satisfies Pick<
   CardProcessingDeps,
   "pinnedFetch" | "podcastFetch" | "resolveDns"
@@ -493,14 +502,17 @@ export const createContainerNetwork = (
 ) => {
   const requests: Array<{ addresses: string[]; url: string }> = [];
   const handle = createFetcherHandler({
-    pinnedFetch: (url, addresses, init) => {
-      requests.push({ addresses, url });
-      return Promise.resolve(
-        route(url, init) ?? new Response("Not found", { status: 404 })
-      );
-    },
+    pinnedFetch: (url, addresses, init) =>
+      Effect.runPromise(
+        Effect.sync(() => {
+          requests.push({ addresses, url });
+          return route(url, init) ?? new Response("Not found", { status: 404 });
+        })
+      ),
     resolveDns: () =>
-      Promise.reject(new Error("a hop never resolves names in the Container")),
+      Effect.runPromise(
+        Effect.die(new Error("a hop never resolves names in the Container"))
+      ),
   });
   const namespace = {
     get: () => ({ fetch: (request: Request) => handle(request) }),

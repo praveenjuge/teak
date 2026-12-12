@@ -6,7 +6,7 @@ import {
   type WorkosResources,
   workosResourcesFor,
 } from "@teak/shared/workosResources";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import type { GlobalDatabaseFailed } from "../../services";
 import { asGlobalFailure } from "../../services/globalDatabase";
 import { users, workosConsents } from "../global/schema";
@@ -50,10 +50,11 @@ export const connectResources = (
     return PRODUCTION_WORKOS_RESOURCES;
   }
   let origin: string | undefined;
-  try {
-    origin = validateOAuthUrl(value, true).origin;
-  } catch {
+  const originResult = Result.try(() => validateOAuthUrl(value, true).origin);
+  if (Result.isFailure(originResult)) {
     origin = undefined;
+  } else {
+    origin = originResult.success;
   }
   return origin === value ? workosResourcesFor(value) : undefined;
 };

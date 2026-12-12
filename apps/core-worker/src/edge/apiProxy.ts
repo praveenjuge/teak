@@ -2,8 +2,10 @@ import { APP_API_PATH_PREFIX } from "@teak/api/appApi/contract";
 import { WELL_KNOWN_PATHS } from "@teak/api/contract";
 import { parseBearer } from "@teak/shared/bearer";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
+import { Effect, Result } from "effect";
 import type { EdgeHandoff } from "../backend/auth/edgeHandoff";
 import { claimsSessionIssuer } from "../backend/workos/workosApi";
+import { tryCall } from "../boundary/call";
 import { uuidUnsafe } from "../services/crypto";
 import type { EdgeAuthorize, EdgeRateLimitOutcome } from "./edgeRateLimit";
 
@@ -144,20 +146,20 @@ const declaredBodyTooLarge = (request: Request): boolean => {
  * cut off mid-proxy would surface as a failed fetch, not as this answer.
  * Returns null once the body passes the limit.
  */
-const readBodyWithinLimit = async (
+const readBodyWithinLimit = Effect.fnUntraced(function* (
   body: ReadableStream<Uint8Array>
-): Promise<Uint8Array | null> => {
+) {
   const reader = body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
   while (true) {
-    const { done, value } = await reader.read();
+    const { done, value } = yield* Effect.tryPromise(() => reader.read());
     if (done) {
       break;
     }
     size += value.byteLength;
     if (size > API_PROXY_MAX_BODY_BYTES) {
-      await reader.cancel().catch(() => undefined);
+      yield* Effect.tryPromise(() => reader.cancel()).pipe(Effect.ignore);
       return null;
     }
     chunks.push(value);
@@ -169,7 +171,7 @@ const readBodyWithinLimit = async (
     offset += chunk.byteLength;
   }
   return bytes;
-};
+});
 
 const isEdgeCacheable = (request: Request, url: URL): boolean =>
   request.method === "GET" &&
@@ -189,7 +191,7 @@ const cacheableCopy = (response: Response): Response => {
   return new Response(response.body, { status: response.status, headers });
 };
 
-export const handleApiProxyRequest = async (
+export const handleApiProxyRequest = (
   incoming: Request,
   env: ApiProxyEnv,
   ctx: Pick<ExecutionContext, "waitUntil">,
@@ -200,104 +202,113 @@ export const handleApiProxyRequest = async (
       authorize: EdgeAuthorize
     ) => Promise<EdgeRateLimitOutcome>;
   } = {}
-): Promise<Response | null> => {
-  const publicHost = env.API_PUBLIC_HOST;
-  const backend = env.BACKEND;
-  if (!(publicHost && backend)) {
-    return null;
-  }
-  const url = new URL(incoming.url);
-  if (url.hostname !== publicHost) {
-    return null;
-  }
-  const upstreamPath = upstreamPathFor(url.pathname);
-  if (upstreamPath === null) {
-    return null;
-  }
+): Promise<Response | null> =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const publicHost = env.API_PUBLIC_HOST;
+      const backend = env.BACKEND;
+      if (!(publicHost && backend)) {
+        return null;
+      }
+      const url = new URL(incoming.url);
+      if (url.hostname !== publicHost) {
+        return null;
+      }
+      const upstreamPath = upstreamPathFor(url.pathname);
+      if (upstreamPath === null) {
+        return null;
+      }
 
-  const tooLarge = () =>
-    errorResponse(413, "CONTENT_TOO_LARGE", "Request body is too large");
-  if (declaredBodyTooLarge(incoming)) {
-    return tooLarge();
-  }
+      const tooLarge = () =>
+        errorResponse(413, "CONTENT_TOO_LARGE", "Request body is too large");
+      if (declaredBodyTooLarge(incoming)) {
+        return tooLarge();
+      }
 
-  // Rate-limit first, so a refused caller never makes the Worker buffer a body.
-  // The apps sign in with an AuthKit session, on their app API routes and on
-  // `/v1`, which these limits can't tell from a made-up token; the backend
-  // keeps their limits as it does when the apps call it directly, and limits
-  // a token that isn't a session as any other. A request without one is
-  // limited like any other.
-  const bearer = parseBearer(incoming.headers.get("authorization"));
-  const isAppSession =
-    bearer !== null &&
-    (upstreamPath.startsWith(APP_API_PATH_PREFIX) ||
-      (env.WORKOS_CLIENT_ID !== undefined &&
-        claimsSessionIssuer(bearer, env.WORKOS_CLIENT_ID)));
-  const rateLimit = isAppSession ? undefined : options.rateLimit;
-  let handoff: EdgeHandoff | undefined;
-  if (rateLimit) {
-    const outcome = await rateLimit(incoming, backend.authorize);
-    if ("response" in outcome) {
-      return withSecurityHeaders(outcome.response);
-    }
-    handoff = outcome.handoff;
-  }
+      // Rate-limit first, so a refused caller never makes the Worker buffer a body.
+      // The apps sign in with an AuthKit session, on their app API routes and on
+      // `/v1`, which these limits can't tell from a made-up token; the backend
+      // keeps their limits as it does when the apps call it directly, and limits
+      // a token that isn't a session as any other. A request without one is
+      // limited like any other.
+      const bearer = parseBearer(incoming.headers.get("authorization"));
+      const isAppSession =
+        bearer !== null &&
+        (upstreamPath.startsWith(APP_API_PATH_PREFIX) ||
+          (env.WORKOS_CLIENT_ID !== undefined &&
+            claimsSessionIssuer(bearer, env.WORKOS_CLIENT_ID)));
+      const rateLimit = isAppSession ? undefined : options.rateLimit;
+      let handoff: EdgeHandoff | undefined;
+      if (rateLimit) {
+        const outcome = yield* Effect.tryPromise(() =>
+          rateLimit(incoming, backend.authorize)
+        );
+        if ("response" in outcome) {
+          return withSecurityHeaders(outcome.response);
+        }
+        handoff = outcome.handoff;
+      }
 
-  // A declared length is enforced by the runtime; a chunked body is not.
-  let request = incoming;
-  if (incoming.body && !incoming.headers.has("content-length")) {
-    const body = await readBodyWithinLimit(incoming.body);
-    if (!body) {
-      return tooLarge();
-    }
-    request = new Request(incoming, { body });
-  }
+      // A declared length is enforced by the runtime; a chunked body is not.
+      let request = incoming;
+      if (incoming.body && !incoming.headers.has("content-length")) {
+        const body = yield* readBodyWithinLimit(incoming.body);
+        if (!body) {
+          return tooLarge();
+        }
+        request = new Request(incoming, { body });
+      }
 
-  const cache = options.cache ?? null;
-  const cacheable = cache !== null && isEdgeCacheable(request, url);
-  const cacheKey = new Request(url.toString(), { method: "GET" });
-  if (cacheable) {
-    const cached = await cache.match(cacheKey);
-    if (cached) {
-      const hit = withSecurityHeaders(cached);
-      hit.headers.set("X-Request-Id", uuidUnsafe());
-      return hit;
-    }
-  }
+      const cache = options.cache ?? null;
+      const cacheable = cache !== null && isEdgeCacheable(request, url);
+      const cacheKey = new Request(url.toString(), { method: "GET" });
+      if (cacheable) {
+        const cached = yield* Effect.tryPromise(() => cache.match(cacheKey));
+        if (cached) {
+          const hit = withSecurityHeaders(cached);
+          hit.headers.set("X-Request-Id", uuidUnsafe());
+          return hit;
+        }
+      }
 
-  const target = `${IN_WORKER_BACKEND_ORIGIN}${upstreamPath}${url.search}`;
-  const hasBody = request.method !== "GET" && request.method !== "HEAD";
-  const init: RequestInit = {
-    method: request.method,
-    headers: upstreamHeaders(request, publicHost),
-    body: hasBody ? request.body : undefined,
-    redirect: "manual",
-  };
+      const target = `${IN_WORKER_BACKEND_ORIGIN}${upstreamPath}${url.search}`;
+      const hasBody = request.method !== "GET" && request.method !== "HEAD";
+      const init: RequestInit = {
+        method: request.method,
+        headers: upstreamHeaders(request, publicHost),
+        body: hasBody ? request.body : undefined,
+        redirect: "manual",
+      };
 
-  let upstream: Response;
-  try {
-    upstream = await backend.fetch(new Request(target, init), handoff);
-  } catch {
-    return errorResponse(
-      502,
-      "SERVICE_UNAVAILABLE",
-      "The service is unreachable. Retry the request."
-    );
-  }
+      const fetched = yield* Effect.result(
+        tryCall({
+          try: () => backend.fetch(new Request(target, init), handoff),
+          catch: () => "unreachable" as const,
+        })
+      );
+      if (Result.isFailure(fetched)) {
+        return errorResponse(
+          502,
+          "SERVICE_UNAVAILABLE",
+          "The service is unreachable. Retry the request."
+        );
+      }
 
-  if (cacheable && upstream.status === 200) {
-    const [forClient, forCache] = upstream.body
-      ? upstream.body.tee()
-      : [null, null];
-    ctx.waitUntil(
-      cache.put(cacheKey, cacheableCopy(new Response(forCache, upstream)))
-    );
-    return withSecurityHeaders(new Response(forClient, upstream));
-  }
+      const upstream = fetched.success;
+      if (cacheable && upstream.status === 200) {
+        const [forClient, forCache] = upstream.body
+          ? upstream.body.tee()
+          : [null, null];
+        ctx.waitUntil(
+          cache.put(cacheKey, cacheableCopy(new Response(forCache, upstream)))
+        );
+        return withSecurityHeaders(new Response(forClient, upstream));
+      }
 
-  // A WebSocket's 101 answer carries the socket: copying it would drop it.
-  if (upstream.status === 101) {
-    return upstream;
-  }
-  return withSecurityHeaders(upstream);
-};
+      // A WebSocket's 101 answer carries the socket: copying it would drop it.
+      if (upstream.status === 101) {
+        return upstream;
+      }
+      return withSecurityHeaders(upstream);
+    }).pipe(Effect.mapError((error) => error.cause))
+  );

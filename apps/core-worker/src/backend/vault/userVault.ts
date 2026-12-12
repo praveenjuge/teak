@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { Cause, Clock, Effect, ManagedRuntime } from "effect";
+import { Cause, Clock, Effect, ManagedRuntime, Result } from "effect";
 import type { InboundAnswer } from "../../email/ingest";
 import { type InboundCall, serveInboundInVault } from "../../email/serve";
 import type { WorkflowRpcGuard } from "../../protocol";
@@ -128,11 +128,10 @@ export class UserVault extends DurableObject<Env> {
 
   override webSocketClose(ws: WebSocket, code: number): void {
     // Closing our end too completes the close handshake.
-    try {
-      ws.close(code === 1005 ? 1000 : code, "Closed");
-    } catch {
-      // Already closed.
-    }
+
+    // Already closed.
+
+    Result.try(() => ws.close(code === 1005 ? 1000 : code, "Closed"));
   }
 
   /** Runs a vault program for an RPC caller. */

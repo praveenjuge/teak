@@ -12,6 +12,7 @@ import {
   cardTypes,
 } from "@teak/shared/constants";
 import { isSafeExternalUrl, UnsafeUrlError } from "@teak/shared/utils/safeUrl";
+import { Result } from "effect";
 import { type ApiCardSource, changeSourceFor } from "../../auth/v1Caller";
 import { isDocumentId, ReadError } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
@@ -309,10 +310,12 @@ export const executeBulkCards = (ctx: WriteContext, args: BulkArgs) => {
   let stoppedAtLimit = false;
 
   for (const [index, item] of args.items.entries()) {
-    try {
+    const attempted = Result.try(() => {
       results.push(ctx.savepoint(() => runItem(ctx, args, item, index)));
       succeeded += 1;
-    } catch (error) {
+    });
+    if (Result.isFailure(attempted)) {
+      const error = attempted.failure;
       let message = "Bulk operation failed";
       let code = "INTERNAL_ERROR";
       if (error instanceof ReadError) {

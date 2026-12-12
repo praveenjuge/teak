@@ -1,4 +1,5 @@
 import { MAX_FOLDER_CARD_IDS } from "@teak/shared/folders";
+import { Result } from "effect";
 import {
   applyFolderMembership,
   type FolderMembershipAction,
@@ -61,7 +62,7 @@ export const applyFolderMembershipToCards = (
     folderLimitIds: [],
   };
   for (const cardId of cardIds) {
-    try {
+    const attempted = Result.try(() => {
       ctx.savepoint(() =>
         applyFolderMembership(ctx, {
           action,
@@ -71,7 +72,9 @@ export const applyFolderMembershipToCards = (
         })
       );
       result.updatedIds.push(cardId);
-    } catch (error) {
+    });
+    if (Result.isFailure(attempted)) {
+      const error = attempted.failure;
       result.failedIds.push(cardId);
       if (errorCode(error) === "FOLDER_LIMIT") {
         result.folderLimitIds.push(cardId);

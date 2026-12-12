@@ -34,6 +34,7 @@ import {
 } from "@teak/shared/search/semantic";
 import { parseShuffleSeed } from "@teak/shared/search/shuffle";
 import { tagKey } from "@teak/shared/tags";
+import { Result } from "effect";
 import { V1Error } from "../../reads/v1/envelope";
 import {
   normalizeVisualFilterArgs,
@@ -172,16 +173,17 @@ const checkVisualFilters = (params: URLSearchParams): VisualFilterState => {
       );
     }
   }
-  let visual: VisualFilterState;
-  try {
-    visual = normalizeVisualFilterArgs({
+  const visualResult = Result.try(() =>
+    normalizeVisualFilterArgs({
       styleFilters: params.getAll("style"),
       hueFilters: params.getAll("hue"),
       hexFilters: params.getAll("hex"),
-    });
-  } catch {
+    })
+  );
+  if (Result.isFailure(visualResult)) {
     throw invalidInput("Query parameter `hex` is invalid");
   }
+  const visual: VisualFilterState = visualResult.success;
   for (const [name, normalize, accepted] of [
     ["style", normalizeVisualStyle, VISUAL_STYLE_TAXONOMY],
     ["hue", normalizeColorHueBucket, COLOR_HUE_BUCKETS],

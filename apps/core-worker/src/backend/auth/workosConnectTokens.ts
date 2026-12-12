@@ -48,19 +48,18 @@ function validClientId(value: unknown): value is string {
     return true;
   }
   // CIMD identifies the client by its metadata document URL. This URL is never fetched.
-  try {
-    const url = new URL(value);
-    return (
-      url.protocol === "https:" &&
-      !url.username &&
-      !url.password &&
-      !url.hash &&
-      value.startsWith("https://") &&
-      !/\s/.test(value)
-    );
-  } catch {
+  const url = URL.parse(value);
+  if (!url) {
     return false;
   }
+  return (
+    url.protocol === "https:" &&
+    !url.username &&
+    !url.password &&
+    !url.hash &&
+    value.startsWith("https://") &&
+    !/\s/.test(value)
+  );
 }
 
 const CLOCK_TOLERANCE_SECONDS = 60;

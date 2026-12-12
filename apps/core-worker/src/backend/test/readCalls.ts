@@ -1,8 +1,9 @@
 import type { AppApiFunctionName } from "@teak/api/appApi/contract";
 import type { PublicApiOperationId } from "@teak/api/contract";
+import { Effect } from "effect";
 import type { JwtClaims } from "../auth/jwksCache";
 import type { ReadEnv, SessionCaller } from "../reads/context";
-import { serveRead } from "../reads/serve";
+import { readAnswer } from "../reads/serve";
 import { SESSION_ID, USER_ID } from "./authKit";
 import { type Scenario, TEAK_USER } from "./vaultScenario";
 
@@ -18,7 +19,7 @@ export const session = (claims: JwtClaims = {}): SessionCaller => ({
   workosUserId: USER_ID,
 });
 
-export const callApp = async (
+export const callApp = (
   world: Scenario,
   name: AppApiFunctionName,
   args: unknown = {},
@@ -26,25 +27,28 @@ export const callApp = async (
     caller = session(),
     env = {},
   }: { caller?: SessionCaller | null; env?: Partial<ReadEnv> & object } = {}
-) => {
-  const response = await serveRead(
-    world.stores,
-    { ...world.env, ...env },
-    {
-      kind: "app",
-      name,
-      body: JSON.stringify(args),
-      requestUrl: "https://api.teakvault.com/app",
-      session: caller,
-    }
+) =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const response = yield* readAnswer(
+        world.stores,
+        { ...world.env, ...env },
+        {
+          kind: "app",
+          name,
+          body: JSON.stringify(args),
+          requestUrl: "https://api.teakvault.com/app",
+          session: caller,
+        }
+      );
+      return {
+        status: response.status,
+        body: JSON.parse(response.body) as any,
+      };
+    })
   );
-  return {
-    status: response.status,
-    body: JSON.parse(response.body) as any,
-  };
-};
 
-export const callV1 = async (
+export const callV1 = (
   world: Scenario,
   operationId: PublicApiOperationId,
   params: Record<string, string> = {},
@@ -53,21 +57,24 @@ export const callV1 = async (
     caller = null,
     env = {},
   }: { caller?: SessionCaller | null; env?: Partial<ReadEnv> & object } = {}
-) => {
-  const response = await serveRead(
-    world.stores,
-    { ...world.env, ...env },
-    {
-      kind: "v1",
-      operationId,
-      params,
-      session: caller,
-      teakUserId: TEAK_USER,
-      url,
-    }
+) =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const response = yield* readAnswer(
+        world.stores,
+        { ...world.env, ...env },
+        {
+          kind: "v1",
+          operationId,
+          params,
+          session: caller,
+          teakUserId: TEAK_USER,
+          url,
+        }
+      );
+      return {
+        status: response.status,
+        body: JSON.parse(response.body) as any,
+      };
+    })
   );
-  return {
-    status: response.status,
-    body: JSON.parse(response.body) as any,
-  };
-};

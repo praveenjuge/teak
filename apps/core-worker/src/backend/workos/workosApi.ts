@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import { unverifiedClaims } from "../auth/jwksCache";
 
 const PRODUCTION_ORIGIN = "https://api.workos.com";
@@ -7,12 +8,11 @@ export const parseWorkosApiBase = (value: string | undefined): URL => {
   if (!value) {
     return new URL(PRODUCTION_ORIGIN);
   }
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
+  const urlResult = Result.try(() => new URL(value));
+  if (Result.isFailure(urlResult)) {
     throw new Error("WORKOS_API_BASE_URL must be a URL.");
   }
+  const url: URL = urlResult.success;
   const loopbackEmulator =
     (url.protocol === "http:" || url.protocol === "https:") &&
     LOOPBACK_HOSTS.has(url.hostname);
@@ -35,11 +35,9 @@ export const isLoopbackOrigin = (value: string | undefined) => {
   if (!value) {
     return false;
   }
-  try {
-    return LOOPBACK_HOSTS.has(new URL(value).hostname);
-  } catch {
-    return false;
-  }
+  return Result.try(() => LOOPBACK_HOSTS.has(new URL(value).hostname)).pipe(
+    Result.getOrElse(() => false)
+  );
 };
 
 export const isWorkosProductionApi = (base: URL) =>

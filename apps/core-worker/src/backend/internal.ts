@@ -170,9 +170,9 @@ export const internalRoutes = () =>
             return yield* refused(refusal);
           }
           const restored = yield* Vaults.use((vaults) =>
-            vaults.call(
-              userId, // async: the RPC answer is a union TS can't infer otherwise.
-              async (vault) => await vault.restoreFromBackup(userId, key)
+            vaults.call<Awaited<ReturnType<VaultStub["restoreFromBackup"]>>>(
+              userId,
+              (vault) => vault.restoreFromBackup(userId, key)
             )
           );
           if ("refused" in restored) {
@@ -244,11 +244,9 @@ export const internalRoutes = () =>
           yield* vaults
             .call(userId, (stub) => stub.restart())
             .pipe(Effect.ignore);
-          const recovered = yield* vaults.call(
-            userId,
-            // async: the RPC answer is a union TS can't infer otherwise.
-            async (stub) => await stub.reconcileAfterRecovery(before)
-          );
+          const recovered = yield* vaults.call<
+            Awaited<ReturnType<VaultStub["reconcileAfterRecovery"]>>
+          >(userId, (stub) => stub.reconcileAfterRecovery(before));
           if (!recovered.applied) {
             return yield* answerJson(
               {

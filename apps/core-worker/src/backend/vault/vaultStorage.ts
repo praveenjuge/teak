@@ -5,12 +5,14 @@ import {
   Effect,
   Exit,
   Layer,
+  Result,
   Schema,
   Scope,
   Semaphore,
 } from "effect";
 import { Reactivity } from "effect/reactivity";
 import type { SqlClient } from "effect/sql";
+import { tryCall } from "../../boundary/call";
 import type { TeakConfig } from "../../services/config";
 import type { CryptoServices } from "../../services/crypto";
 import { globalHandle } from "../../services/globalDatabase";
@@ -81,9 +83,9 @@ export interface VaultStorageShape {
 }
 
 const attempt = <A>(op: string, run: () => A | PromiseLike<A>) =>
-  Effect.tryPromise({
+  tryCall({
     // A fake state answers some calls synchronously.
-    try: () => Promise.resolve().then(run),
+    try: run,
     catch: (cause) => new VaultStorageFailed({ cause, op }),
   });
 
@@ -145,20 +147,30 @@ export class VaultStorage extends Context.Service<
         Effect.gen(function* () {
           const context = yield* Effect.context<R>();
           let exit: Exit.Exit<A, E> | undefined;
-          const rejected = yield* Effect.promise(() =>
-            state
-              .blockConcurrencyWhile(async () => {
-                exit = await Effect.runPromiseExitWith(context)(effect);
-                if (Exit.isFailure(exit)) {
-                  throw Cause.squash(exit.cause);
-                }
-              })
-              .then(
-                () => undefined,
-                (error: unknown) => error
+          const gate = yield* Effect.result(
+            Effect.tryPromise(() =>
+              state.blockConcurrencyWhile(() =>
+                Effect.runPromiseWith(context)(
+                  Effect.exit(effect).pipe(
+                    Effect.flatMap((outcome) => {
+                      exit = outcome;
+                      return Exit.isFailure(outcome)
+                        ? Effect.die(Cause.squash(outcome.cause))
+                        : Effect.void;
+                    })
+                  )
+                )
               )
+            )
           );
-          return yield* exit ?? Effect.die(rejected);
+          if (exit) {
+            return yield* exit;
+          }
+          return yield* Effect.die(
+            Result.isFailure(gate)
+              ? gate.failure.cause
+              : new Error("vault_gate_did_not_run")
+          );
         }),
       exec: (query, ...bindings) =>
         attemptSync("exec", () => {

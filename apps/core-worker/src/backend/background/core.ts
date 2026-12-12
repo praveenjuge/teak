@@ -4,6 +4,7 @@ import {
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
 import { Effect, Schema } from "effect";
+import { tryCall } from "../../boundary/call";
 import type { CoreBackgroundEnv } from "../../coreBackground";
 import { type DeletionGateEnv, gatedEnv } from "../../deletionGate";
 import type { CoreOps as CoreOpsEntrypoint } from "../../index";
@@ -192,13 +193,11 @@ export const storeObject = Effect.fn("core.storeObject")(function* (
     },
     catch: (cause) => new CoreCallFailed({ cause }),
   });
-  const stored = yield* Effect.tryPromise({
+  const stored = yield* tryCall({
     try: () =>
-      Promise.resolve().then(() =>
-        BUCKET.put(key, body, {
-          httpMetadata: contentType ? { contentType } : undefined,
-        })
-      ),
+      BUCKET.put(key, body, {
+        httpMetadata: contentType ? { contentType } : undefined,
+      }),
     catch: (cause) => new CoreCallFailed({ cause }),
   });
   return { etag: stored.httpEtag, key, size: stored.size };

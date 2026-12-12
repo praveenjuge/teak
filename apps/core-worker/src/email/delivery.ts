@@ -75,13 +75,16 @@ const tryCall = (
 
 /** Waits before a retry; `deps.sleep` so tests skip the wait. */
 export const pause = (
-  deps: Deps,
+  { sleep }: Deps,
   delays: readonly number[],
   attempt: number
-) =>
-  attempt > 0
-    ? Effect.promise(() => deps.sleep(delays[attempt - 1] ?? 0))
-    : Effect.void;
+) => {
+  if (attempt <= 0) {
+    return Effect.void;
+  }
+  const delay = delays[attempt - 1] ?? 0;
+  return sleep ? Effect.promise(() => sleep(delay)) : Effect.sleep(delay);
+};
 
 export const ingestEmail = Effect.fn("email.ingest")(function* (
   deps: Deps,

@@ -14,7 +14,7 @@ import {
   MarkdownContentError,
   validateMarkdownByteLength,
 } from "@teak/shared/markdown";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { registerOwnedObject } from "../../workflows/cardProcessing/vault/ownership";
 import { readFreeCardAllowance } from "../account/profile";
 import type { BackgroundContext } from "../background/context";
@@ -36,23 +36,24 @@ export const validateUploadRequest = (args: {
   fileName: string;
   fileSize: number;
   mimeType: string;
-}) => {
-  try {
+}) =>
+  Result.try(() => {
     const validated = validateUploadFile(args);
     if (isMarkdownFileName(validated.fileName)) {
       validateMarkdownByteLength(args.fileSize);
     }
     return validated;
-  } catch (error) {
-    if (error instanceof FileFormatValidationError) {
-      throw refuse(fileUploadErrorCode(error), error.message);
-    }
-    if (error instanceof MarkdownContentError) {
-      throw refuse(error.code, error.message);
-    }
-    throw error;
-  }
-};
+  }).pipe(
+    Result.getOrElse((error) => {
+      if (error instanceof FileFormatValidationError) {
+        throw refuse(fileUploadErrorCode(error), error.message);
+      }
+      if (error instanceof MarkdownContentError) {
+        throw refuse(error.code, error.message);
+      }
+      throw error;
+    })
+  );
 
 /**
  * `ensureCardQuotaAvailable`: a free account at its card limit is refused

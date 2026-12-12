@@ -2,9 +2,10 @@ import {
   filesCardKeyPrefix,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
+import { Effect, Result } from "effect";
 import { gatedEnv } from "./deletionGate";
 import { errorMessage } from "./errors";
-import { InvalidOpInput } from "./opFailure";
+import { InvalidOpInput, runOpEffect } from "./opFailure";
 import type { FilesOpsEnv } from "./ops";
 import {
   type DispatchItem,
@@ -23,7 +24,7 @@ import {
   type WorkflowBindingsEnv,
   workflowBinding,
 } from "./workflows/dispatch";
-import { type Ending, endingOf } from "./workflows/instanceStatus";
+import { type Ending, instanceEnding } from "./workflows/instanceStatus";
 
 // The Core Worker's background work the backend calls, as plain functions:
 // each account's vault hands its due outbox rows here (`dispatchVaultItems`),
@@ -77,7 +78,7 @@ export const sendCronEvents = (
  * One page of the objects under the vault's own R2 prefix, for its orphan
  * report: `list-objects`, limited here to the account's own keys.
  */
-export const listVaultObjects = async (
+export const listVaultObjects = (
   env: CoreBackgroundEnv,
   vault: string,
   keyPrefix: string,
@@ -85,47 +86,57 @@ export const listVaultObjects = async (
 ): Promise<{
   cursor: string | null;
   objects: { key: string; lastModified: number; size: number }[];
-}> => {
-  const { BUCKET } = env;
-  if (!BUCKET) {
-    throw new Error("bucket_missing");
-  }
-  const prefix = filesCardKeyPrefix(
-    parseFilesKeyPrefix(keyPrefix),
-    vaultOf(vault)
-  ).replace(/cards$/u, "");
-  return await listObjects(gatedEnv({ ...env, BUCKET }) as FilesOpsEnv, {
-    limit: 1000,
-    prefix,
-    ...(cursor ? { cursor } : {}),
-  });
-};
+}> =>
+  runOpEffect(
+    Effect.suspend(() => {
+      const { BUCKET } = env;
+      if (!BUCKET) {
+        throw new Error("bucket_missing");
+      }
+      const prefix = filesCardKeyPrefix(
+        parseFilesKeyPrefix(keyPrefix),
+        vaultOf(vault)
+      ).replace(/cards$/u, "");
+      return listObjects(gatedEnv({ ...env, BUCKET }) as FilesOpsEnv, {
+        limit: 1000,
+        prefix,
+        ...(cursor ? { cursor } : {}),
+      });
+    })
+  );
 
 /** How each run ended, for the vault's reconcile of its silent runs. */
-export const runEndings = async (
+export const runEndings = (
   env: CoreBackgroundEnv,
   runs: { instanceId: string; workflow: string }[]
-): Promise<RunEnding[]> => {
-  if (!Array.isArray(runs) || runs.length > MAX_DISPATCH_ITEMS) {
-    throw new InvalidOpInput("invalid_runs");
-  }
-  const endings: RunEnding[] = [];
-  for (const { instanceId, workflow } of runs) {
-    const binding = isWorkflowName(workflow)
-      ? workflowBinding(env, workflow)
-      : undefined;
-    if (!(binding && isWorkflowInstanceId(instanceId))) {
-      continue;
-    }
-    try {
-      endings.push({ instanceId, ...(await endingOf(binding, instanceId)) });
-    } catch (error) {
-      log.error("[core-worker] instance lookup failed", {
-        error: errorMessage(error),
-        instanceId,
-      });
-      endings.push({ instanceId, status: "running" });
-    }
-  }
-  return endings;
-};
+): Promise<RunEnding[]> =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      if (!Array.isArray(runs) || runs.length > MAX_DISPATCH_ITEMS) {
+        throw new InvalidOpInput("invalid_runs");
+      }
+      const endings: RunEnding[] = [];
+      for (const { instanceId, workflow } of runs) {
+        const binding = isWorkflowName(workflow)
+          ? workflowBinding(env, workflow)
+          : undefined;
+        if (!(binding && isWorkflowInstanceId(instanceId))) {
+          continue;
+        }
+        const ending = yield* Effect.result(
+          instanceEnding(binding, instanceId)
+        );
+        if (Result.isSuccess(ending)) {
+          endings.push({ instanceId, ...ending.success });
+        } else {
+          const error = ending.failure.cause;
+          log.error("[core-worker] instance lookup failed", {
+            error: errorMessage(error),
+            instanceId,
+          });
+          endings.push({ instanceId, status: "running" });
+        }
+      }
+      return endings;
+    })
+  );

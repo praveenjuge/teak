@@ -1,5 +1,6 @@
 import { Cause, Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
+import { tryCall } from "../../boundary/call";
 import { accountDeletion, vaultIsDeleting } from "../account/deletion";
 import { alarmJobs, nextAlarmJobAt } from "../background/alarm";
 import { backgroundContext } from "../background/context";
@@ -55,7 +56,7 @@ const RECOVERY_PENDING_KEY = "recovery_pending";
  * reaches the RPC caller as it was thrown.
  */
 export const legacy = <A>(run: () => A | PromiseLike<A>): Effect.Effect<A> =>
-  Effect.promise(() => Promise.resolve().then(run));
+  tryCall({ try: run, catch: (cause) => cause }).pipe(Effect.orDie);
 
 /** Migrates the vault and notes when it began; run as the object wakes. */
 export const wake = Effect.fn("UserVault.wake")(function* () {
@@ -317,15 +318,11 @@ export const restoreRefusal = Effect.gen(function* () {
 
 /** `run`, with a `BackupRefused` it throws as a failure. */
 const refusable = <A>(run: () => A): Effect.Effect<A, BackupRefused> =>
-  Effect.suspend(() => {
-    try {
-      return Effect.succeed(run());
-    } catch (error) {
-      return error instanceof BackupRefused
-        ? Effect.fail(error)
-        : Effect.die(error);
-    }
-  });
+  Effect.try(run).pipe(
+    Effect.catch(({ cause }) =>
+      cause instanceof BackupRefused ? Effect.fail(cause) : Effect.die(cause)
+    )
+  );
 
 type Restored = RestoreSummary & { undo: string | null };
 

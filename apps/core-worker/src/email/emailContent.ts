@@ -140,12 +140,11 @@ export const cleanEmailSubject = (subject: string): string => {
 };
 
 const toHttpUrl = (raw: string): URL | null => {
-  try {
-    const url = new URL(raw.trim());
-    return url.protocol === "http:" || url.protocol === "https:" ? url : null;
-  } catch {
+  const url = URL.parse(raw.trim());
+  if (!url) {
     return null;
   }
+  return url.protocol === "http:" || url.protocol === "https:" ? url : null;
 };
 
 // A redirector's own path ("/url", "/r", "/track/click") or a host that only

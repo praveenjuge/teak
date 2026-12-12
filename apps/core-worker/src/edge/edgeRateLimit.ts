@@ -1,4 +1,5 @@
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
+import { Effect, Result } from "effect";
 import type { EdgeHandoff } from "../backend/auth/edgeHandoff";
 import type { V1Caller, V1Refusal } from "../backend/auth/v1Caller";
 import type { WorkosResource } from "../backend/auth/workosConnectTokens";
@@ -100,64 +101,44 @@ const isMcpPath = (request: Request): boolean => {
 const MAX_MCP_BODY_BYTES = 64 * 1024;
 export const MCP_BODY_READ_TIMEOUT_MS = 1000;
 
-const peekBody = async <T>(
-  request: Request,
-  fallback: T,
-  onChunk: (chunk: Uint8Array, done: boolean) => T | undefined
-): Promise<T> => {
-  const reader =
-    request.method === "POST" ? request.clone().body?.getReader() : undefined;
-  if (!reader) {
-    return fallback;
-  }
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timedOut = new Promise<"timeout">((resolve) => {
-    timer = setTimeout(() => resolve("timeout"), MCP_BODY_READ_TIMEOUT_MS);
+const readJsonRpcBody = (request: Request) =>
+  Effect.suspend(() => {
+    const reader =
+      request.method === "POST" ? request.clone().body?.getReader() : undefined;
+    if (!reader) {
+      return Effect.succeed(undefined);
+    }
+    return Effect.gen(function* () {
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      while (true) {
+        const read = yield* Effect.tryPromise(() => reader.read());
+        if (read.done) {
+          return yield* Effect.try(
+            () =>
+              JSON.parse(new TextDecoder().decode(concat(chunks))) as unknown
+          );
+        }
+        size += read.value.byteLength;
+        if (size > MAX_MCP_BODY_BYTES) {
+          return null;
+        }
+        chunks.push(read.value);
+      }
+    }).pipe(
+      Effect.catch(() => Effect.succeed(null)),
+      Effect.timeoutOrElse({
+        duration: MCP_BODY_READ_TIMEOUT_MS,
+        orElse: () => Effect.succeed(undefined),
+      }),
+      // Canceling one tee branch can wait for the other, still unread branch.
+      Effect.ensuring(
+        Effect.sync(() => {
+          reader.cancel().catch(() => undefined);
+        })
+      )
+    );
   });
-  let size = 0;
-  try {
-    while (true) {
-      const read = await Promise.race([reader.read(), timedOut]);
-      if (read === "timeout") {
-        return fallback;
-      }
-      const chunk = read.value ?? new Uint8Array();
-      const result = onChunk(chunk, read.done);
-      if (result !== undefined) {
-        return result;
-      }
-      size += chunk.byteLength;
-      if (read.done || size > MAX_MCP_BODY_BYTES) {
-        return fallback;
-      }
-    }
-  } catch {
-    return fallback;
-  } finally {
-    clearTimeout(timer);
-    reader.cancel().catch(() => undefined);
-  }
-};
-
-const readJsonRpcBody = (request: Request): Promise<unknown> => {
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  return peekBody<unknown>(request, undefined, (chunk, done) => {
-    chunks.push(chunk);
-    size += chunk.byteLength;
-    if (size > MAX_MCP_BODY_BYTES) {
-      return null;
-    }
-    if (!done) {
-      return;
-    }
-    try {
-      return JSON.parse(new TextDecoder().decode(concat(chunks)));
-    } catch {
-      return null;
-    }
-  });
-};
 
 const concat = (chunks: Uint8Array[]): Uint8Array => {
   const out = new Uint8Array(
@@ -224,15 +205,15 @@ export const jsonRpcRateLimited = (
   );
 };
 
-const rateLimitedResponse = async (
+const rateLimitedResponse = Effect.fnUntraced(function* (
   request: Request,
   limit: number
-): Promise<Response> => {
+) {
   const retryAfter = String(EDGE_RATE_LIMIT_PERIOD_SECONDS);
   const retryAt = Date.now() + EDGE_RATE_LIMIT_PERIOD_SECONDS * 1000;
   if (isMcpPath(request)) {
     return jsonRpcRateLimited(
-      await readJsonRpcBody(request),
+      yield* readJsonRpcBody(request),
       { "Retry-After": retryAfter },
       retryAt
     );
@@ -257,78 +238,82 @@ const rateLimitedResponse = async (
       },
     }
   );
-};
+});
 
-const charged = async (
+const charged = Effect.fnUntraced(function* (
   request: Request,
   limiter: RateLimiter | undefined,
   key: string,
   limit: number,
   handoff: EdgeHandoff
-): Promise<EdgeRateLimitOutcome> => {
+): Effect.fn.Return<EdgeRateLimitOutcome> {
   // Without a limiter, or when it fails, nothing is charged here and the
   // backend charges its own limits.
   if (!limiter) {
     return { handoff: { ...handoff, charge: null } };
   }
-  let allowed: boolean;
-  try {
-    ({ success: allowed } = await limiter.limit({ key }));
-  } catch {
+  const limited = yield* Effect.result(
+    Effect.tryPromise(() => limiter.limit({ key }))
+  );
+  if (Result.isFailure(limited)) {
     return { handoff: { ...handoff, charge: null } };
   }
-  return allowed
+  return limited.success.success
     ? { handoff }
-    : { response: await rateLimitedResponse(request, limit) };
-};
+    : { response: yield* rateLimitedResponse(request, limit) };
+});
 
-export const applyEdgeRateLimit = async (
+export const applyEdgeRateLimit = (
   request: Request,
   env: EdgeRateLimitEnv,
   authorize: EdgeAuthorize
-): Promise<EdgeRateLimitOutcome> => {
-  // Preflights carry no credential and are cached by browsers for a day.
-  if (request.method === "OPTIONS") {
-    return { handoff: { charge: null } };
-  }
-  if (!request.headers.has("authorization")) {
-    return await charged(
-      request,
-      env.API_REQUEST_LIMITER,
-      addressKey(request),
-      EDGE_API_REQUEST_LIMIT,
-      { charge: null }
-    );
-  }
-  const resource: WorkosResource = isMcpPath(request) ? "mcp" : "api";
-  let result: V1Caller | V1Refusal;
-  try {
-    result = await authorize(request, resource);
-  } catch {
-    // The backend checks it again, and answers for what failed.
-    return await charged(
-      request,
-      env.UNKNOWN_CREDENTIAL_LIMITER,
-      addressKey(request),
-      EDGE_UNKNOWN_CREDENTIAL_LIMIT,
-      { charge: null }
-    );
-  }
-  const auth = { resource, result };
-  if ("teakUserId" in result) {
-    return await charged(
-      request,
-      env.API_REQUEST_LIMITER,
-      `user:${result.teakUserId}`,
-      EDGE_API_REQUEST_LIMIT,
-      { auth, charge: "owner" }
-    );
-  }
-  return await charged(
-    request,
-    env.UNKNOWN_CREDENTIAL_LIMITER,
-    addressKey(request),
-    EDGE_UNKNOWN_CREDENTIAL_LIMIT,
-    { auth, charge: "unknown_credential" }
+): Promise<EdgeRateLimitOutcome> =>
+  Effect.runPromise(
+    Effect.gen(function* (): Effect.fn.Return<EdgeRateLimitOutcome> {
+      // Preflights carry no credential and are cached by browsers for a day.
+      if (request.method === "OPTIONS") {
+        return { handoff: { charge: null } };
+      }
+      if (!request.headers.has("authorization")) {
+        return yield* charged(
+          request,
+          env.API_REQUEST_LIMITER,
+          addressKey(request),
+          EDGE_API_REQUEST_LIMIT,
+          { charge: null }
+        );
+      }
+      const resource: WorkosResource = isMcpPath(request) ? "mcp" : "api";
+      const authorized = yield* Effect.result(
+        Effect.tryPromise(() => authorize(request, resource))
+      );
+      if (Result.isFailure(authorized)) {
+        // The backend checks it again, and answers for what failed.
+        return yield* charged(
+          request,
+          env.UNKNOWN_CREDENTIAL_LIMITER,
+          addressKey(request),
+          EDGE_UNKNOWN_CREDENTIAL_LIMIT,
+          { charge: null }
+        );
+      }
+      const result = authorized.success;
+      const auth = { resource, result };
+      if ("teakUserId" in result) {
+        return yield* charged(
+          request,
+          env.API_REQUEST_LIMITER,
+          `user:${result.teakUserId}`,
+          EDGE_API_REQUEST_LIMIT,
+          { auth, charge: "owner" }
+        );
+      }
+      return yield* charged(
+        request,
+        env.UNKNOWN_CREDENTIAL_LIMITER,
+        addressKey(request),
+        EDGE_UNKNOWN_CREDENTIAL_LIMIT,
+        { auth, charge: "unknown_credential" }
+      );
+    })
   );
-};

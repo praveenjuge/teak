@@ -1,5 +1,6 @@
 import { shuffleRank } from "@teak/shared/search/shuffle";
 import { savedAtOf } from "@teak/shared/search/sort";
+import { Result } from "effect";
 import type { CardDoc } from "../finish";
 import { invalidInput } from "./cardParams";
 
@@ -29,13 +30,12 @@ export type ApiCursor =
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 
-const parseBase64Json = (cursor: string): Record<string, unknown> | null => {
-  try {
-    return JSON.parse(atob(cursor));
-  } catch {
-    throw invalidCursor();
-  }
-};
+const parseBase64Json = (cursor: string): Record<string, unknown> | null =>
+  Result.try(() => JSON.parse(atob(cursor))).pipe(
+    Result.getOrElse(() => {
+      throw invalidCursor();
+    })
+  );
 
 export const encodeCursor = (cursor: ApiCursor): string =>
   btoa(JSON.stringify(cursor));
@@ -113,12 +113,10 @@ export const relevanceCursorRanked = (
   if (!cursor) {
     return;
   }
-  try {
+  return Result.try(() => {
     const decoded = decodeCursor(cursor);
     return decoded.mode === "relevance" ? decoded.ranked : undefined;
-  } catch {
-    // A cursor that doesn't decode says nothing about ranking.
-  }
+  }).pipe(Result.getOrUndefined);
 };
 
 /** A shuffle walk's place: a segment, and where in it (the backend's cursor). */

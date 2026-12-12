@@ -5,7 +5,7 @@ import {
   LibraryChange,
   WatchLibrary,
 } from "@teak/api/live";
-import { Effect, Option, Schema } from "effect";
+import { Effect, Option, Result, Schema } from "effect";
 
 // Live library updates from the vault (`@teak/api/live`): open apps hold a
 // hibernatable WebSocket to their account's vault, which pushes a
@@ -84,11 +84,9 @@ const attachmentOf = (ws: WebSocket): LiveAttachment =>
 
 const send = (ws: WebSocket, message: unknown) =>
   Effect.sync(() => {
-    try {
-      ws.send(JSON.stringify(message));
-    } catch {
-      // A socket closing as we send: its close handler cleans up.
-    }
+    // A socket closing as we send: its close handler cleans up.
+
+    Result.try(() => ws.send(JSON.stringify(message)));
   });
 
 const chunk = (requestId: string | number, change: LibraryChange) => ({
@@ -132,12 +130,11 @@ export const liveMessage = (ws: WebSocket, data: string | ArrayBuffer) =>
   Effect.gen(function* () {
     const text =
       typeof data === "string" ? data : new TextDecoder().decode(data);
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
+    const decoded = Result.try(() => JSON.parse(text) as unknown);
+    if (Result.isFailure(decoded)) {
       return yield* Effect.sync(() => ws.close(1003, "Not JSON"));
     }
+    const parsed = decoded.success;
     for (const raw of Array.isArray(parsed) ? parsed : [parsed]) {
       const frame = decodeFrame(raw);
       if (Option.isNone(frame)) {

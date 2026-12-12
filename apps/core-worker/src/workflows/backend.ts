@@ -1,5 +1,7 @@
 import { NonRetryableError } from "cloudflare:workflows";
+import { Effect } from "effect";
 import type { completeRun } from "../backend/background/dispatch";
+import { tryCall } from "../boundary/call";
 import { errorMessage } from "../errors";
 import {
   isVaultName,
@@ -75,14 +77,18 @@ export interface VaultCallsEnv {
   USER_VAULT?: { getByName: (name: string) => VaultWorkflowCalls };
 }
 
-/** Lets the vault drop the `RpcTarget` a call was made on. */
-const dispose = (target: unknown) => {
-  Promise.resolve(target)
-    .then((stub) =>
-      (stub as Partial<Disposable> | undefined)?.[Symbol.dispose]?.()
-    )
-    .catch(() => undefined);
-};
+// A pipelined RPC stub can resolve after timeout. Release it when it arrives
+// without making the caller wait on a second, potentially stalled RPC.
+const dispose = (target: unknown) =>
+  tryCall({
+    try: () => target as Partial<Disposable> | PromiseLike<Partial<Disposable>>,
+    catch: () => "unavailable" as const,
+  }).pipe(
+    Effect.flatMap((stub) => Effect.try(() => stub?.[Symbol.dispose]?.())),
+    Effect.ignore,
+    Effect.forkDetach,
+    Effect.asVoid
+  );
 
 /**
  * The calls for a run's vault. A run without one (started for a backend
@@ -93,34 +99,38 @@ export const createBackend = (
   origin: Partial<WorkflowOriginParams>
 ): Backend => {
   const { vault } = origin;
-  const send = async <T>(
+  const send = <T>(
     label: string,
-    request: (stub: VaultWorkflowCalls, owner: string) => Promise<T>
-  ): Promise<T> => {
-    if (!isVaultName(vault)) {
-      throw new NonRetryableError("workflow_rpc_no_vault");
-    }
-    const vaults = env.USER_VAULT;
-    if (!vaults) {
-      throw new NonRetryableError("vault_binding_not_configured");
-    }
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      return await Promise.race([
-        request(vaults.getByName(vault), vault),
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(
-            () => reject(new Error("timed out")),
-            RPC_TIMEOUT_MS
+    request: (
+      stub: VaultWorkflowCalls,
+      owner: string
+    ) => Effect.Effect<T, Error>
+  ): Promise<T> =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        if (!isVaultName(vault)) {
+          return yield* Effect.fail(
+            new NonRetryableError("workflow_rpc_no_vault")
           );
-        }),
-      ]);
-    } catch (error) {
-      throw settle(error, label);
-    } finally {
-      clearTimeout(timer);
-    }
-  };
+        }
+        const vaults = env.USER_VAULT;
+        if (!vaults) {
+          return yield* Effect.fail(
+            new NonRetryableError("vault_binding_not_configured")
+          );
+        }
+        const stub = yield* Effect.try({
+          try: () => vaults.getByName(vault),
+          catch: (error) => settle(error, label),
+        });
+        return yield* request(stub, vault).pipe(
+          Effect.timeoutOrElse({
+            duration: RPC_TIMEOUT_MS,
+            orElse: () => Effect.fail(settle(new Error("timed out"), label)),
+          })
+        );
+      })
+    );
 
   /**
    * Each method of a pipeline's vault target, sent as one pipelined call:
@@ -133,20 +143,32 @@ export const createBackend = (
       get: (_target, method) =>
         typeof method === "string"
           ? (...args: unknown[]) =>
-              send(method, (stub, owner) => {
-                const target = open(stub, owner) as Record<
-                  string,
-                  (...params: unknown[]) => Promise<unknown>
-                >;
-                const call = target[method];
-                if (typeof call !== "function") {
-                  dispose(target);
-                  throw new NonRetryableError(`workflow_rpc_unknown:${method}`);
-                }
-                return (
-                  Reflect.apply(call, target, args) as Promise<unknown>
-                ).finally(() => dispose(target));
-              })
+              send(method, (stub, owner) =>
+                Effect.acquireUseRelease(
+                  Effect.try({
+                    try: () =>
+                      open(stub, owner) as Record<
+                        string,
+                        (...params: unknown[]) => Promise<unknown>
+                      >,
+                    catch: (error) => settle(error, method),
+                  }),
+                  (target) =>
+                    Effect.tryPromise({
+                      try: () => {
+                        const call = target[method];
+                        if (typeof call !== "function") {
+                          throw new NonRetryableError(
+                            `workflow_rpc_unknown:${method}`
+                          );
+                        }
+                        return Reflect.apply(call, target, args);
+                      },
+                      catch: (error) => settle(error, method),
+                    }),
+                  dispose
+                )
+              )
           : undefined,
     });
 
@@ -157,7 +179,10 @@ export const createBackend = (
       ),
     completeDispatch: (args) =>
       send("completeDispatch", (stub, owner) =>
-        stub.completeDispatch(owner, args)
+        Effect.tryPromise({
+          try: () => stub.completeDispatch(owner, args),
+          catch: (error) => settle(error, "completeDispatch"),
+        })
       ),
     exports: () => remote<ExportVault>((stub, owner) => stub.exports(owner)),
     imports: () => remote<ImportVault>((stub, owner) => stub.imports(owner)),

@@ -1,5 +1,5 @@
 import { isValidObjectKey } from "@teak/shared/files/storage";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { InvalidOpInput } from "../opFailure";
 import {
   type AnalyticsEventItem,
@@ -146,126 +146,139 @@ export const parseDispatchItems = (params: Record<string, unknown>) => {
   return items.map(parseItem);
 };
 
-const terminateInstances = async (binding: Workflow, ids: string[]) => {
-  await Promise.allSettled(
-    ids.map(async (id) => {
-      const instance = await binding.get(id);
-      const { status } = await instance.status();
-      if (!isFinishedState(status)) {
-        await instance.terminate();
-      }
-    })
+const terminateInstances = (binding: Workflow, ids: string[]) =>
+  Effect.forEach(
+    ids,
+    (id) =>
+      Effect.gen(function* () {
+        const instance = yield* Effect.tryPromise(() => binding.get(id));
+        const { status } = yield* Effect.tryPromise(() => instance.status());
+        if (!isFinishedState(status)) {
+          yield* Effect.tryPromise(() => instance.terminate());
+        }
+      }).pipe(Effect.ignore),
+    { concurrency: 8, discard: true }
   );
-};
 
 /**
  * Starts the runs, queues the deletions and sends the events a vault
  * handed over; each run's params gain the vault it calls back.
  */
-export const dispatchItems = async (
+export const dispatchItems = (
   env: WorkflowBindingsEnv,
   items: (DispatchItem | null)[],
   origin: WorkflowOriginParams,
   ctx?: Pick<ExecutionContext, "waitUntil">
-): Promise<DispatchResult> => {
-  const results: DispatchItemResult[] = items.map((item, index) => ({
-    index,
-    ok: false,
-    ...(item ? {} : { error: "invalid_item" }),
-  }));
+): Promise<DispatchResult> =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const results: DispatchItemResult[] = items.map((item, index) => ({
+        index,
+        ok: false,
+        ...(item ? {} : { error: "invalid_item" }),
+      }));
 
-  // Each event counts as delivered once handed over; the send is best
-  // effort and runs after the response.
-  const events = items.flatMap((item, index) => {
-    if (item?.type !== "analytics-event") {
-      return [];
-    }
-    results[index] = { index, ok: true };
-    return [item];
-  });
-  if (events.length > 0) {
-    const sent = sendBackendEvents(env, events);
-    if (ctx) {
-      ctx.waitUntil(sent);
-    } else {
-      await sent;
-    }
-  }
-
-  const deletions = items.flatMap((item, index) =>
-    item?.type === "delete-objects" ? [{ index, keys: item.keys }] : []
-  );
-  if (deletions.length > 0) {
-    if (env.OBJECT_DELETIONS) {
-      const bodies = deletions.map(({ keys }) => ({ keys }));
-      const failed = await Effect.runPromise(
-        Queues.use((queues) =>
-          queues.sendInBatches("OBJECT_DELETIONS", bodies)
-        ).pipe(Effect.provide(Queues.layer(env)))
-      );
-      deletions.forEach(({ index }, position) => {
-        const error = failed.get(position);
-        results[index] =
-          error === undefined
-            ? { index, ok: true }
-            : { error, index, ok: false };
+      // Each event counts as delivered once handed over; the send is best
+      // effort and runs after the response.
+      const events = items.flatMap((item, index) => {
+        if (item?.type !== "analytics-event") {
+          return [];
+        }
+        results[index] = { index, ok: true };
+        return [item];
       });
-    } else {
-      for (const { index } of deletions) {
-        results[index] = { error: "queue_missing", index, ok: false };
-      }
-    }
-  }
-
-  const byWorkflow = new Map<
-    WorkflowName,
-    Array<{ index: number; item: Extract<DispatchItem, { type: "workflow" }> }>
-  >();
-  items.forEach((item, index) => {
-    if (item?.type === "workflow") {
-      const group = byWorkflow.get(item.workflow) ?? [];
-      group.push({ index, item });
-      byWorkflow.set(item.workflow, group);
-    }
-  });
-  for (const [name, group] of byWorkflow) {
-    const binding = workflowBinding(env, name);
-    if (!binding) {
-      for (const { index } of group) {
-        results[index] = { error: "workflow_missing", index, ok: false };
-      }
-      continue;
-    }
-    const replaced = group.flatMap(({ item }) => item.terminate ?? []);
-    if (replaced.length > 0) {
-      await terminateInstances(binding, replaced);
-    }
-    try {
-      const { errors } = await binding.createBatch({
-        instances: group.map(({ item }) => ({
-          id: item.id,
-          params: { ...item.params, ...origin },
-        })),
-      });
-      const failed = new Map<number, string>();
-      for (const error of errors) {
-        if (!DUPLICATE_INSTANCE_CODES.has(error.code)) {
-          failed.set(error.index, error.message);
+      if (events.length > 0) {
+        const sent = sendBackendEvents(env, events);
+        if (ctx) {
+          ctx.waitUntil(sent);
+        } else {
+          yield* Effect.promise(() => sent);
         }
       }
-      group.forEach(({ index }, position) => {
-        const error = failed.get(position);
-        results[index] =
-          error === undefined
-            ? { index, ok: true }
-            : { error, index, ok: false };
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "create_failed";
-      for (const { index } of group) {
-        results[index] = { error: message, index, ok: false };
+
+      const deletions = items.flatMap((item, index) =>
+        item?.type === "delete-objects" ? [{ index, keys: item.keys }] : []
+      );
+      if (deletions.length > 0) {
+        if (env.OBJECT_DELETIONS) {
+          const bodies = deletions.map(({ keys }) => ({ keys }));
+          const failed = yield* Queues.use((queues) =>
+            queues.sendInBatches("OBJECT_DELETIONS", bodies)
+          ).pipe(Effect.provide(Queues.layer(env)));
+          deletions.forEach(({ index }, position) => {
+            const error = failed.get(position);
+            results[index] =
+              error === undefined
+                ? { index, ok: true }
+                : { error, index, ok: false };
+          });
+        } else {
+          for (const { index } of deletions) {
+            results[index] = { error: "queue_missing", index, ok: false };
+          }
+        }
       }
-    }
-  }
-  return { results };
-};
+
+      const byWorkflow = new Map<
+        WorkflowName,
+        Array<{
+          index: number;
+          item: Extract<DispatchItem, { type: "workflow" }>;
+        }>
+      >();
+      items.forEach((item, index) => {
+        if (item?.type === "workflow") {
+          const group = byWorkflow.get(item.workflow) ?? [];
+          group.push({ index, item });
+          byWorkflow.set(item.workflow, group);
+        }
+      });
+      for (const [name, group] of byWorkflow) {
+        const binding = workflowBinding(env, name);
+        if (!binding) {
+          for (const { index } of group) {
+            results[index] = { error: "workflow_missing", index, ok: false };
+          }
+          continue;
+        }
+        const replaced = group.flatMap(({ item }) => item.terminate ?? []);
+        if (replaced.length > 0) {
+          yield* terminateInstances(binding, replaced);
+        }
+        const batch = yield* Effect.result(
+          Effect.tryPromise(() =>
+            binding.createBatch({
+              instances: group.map(({ item }) => ({
+                id: item.id,
+                params: { ...item.params, ...origin },
+              })),
+            })
+          )
+        );
+        if (Result.isSuccess(batch)) {
+          const { errors } = batch.success;
+          const failed = new Map<number, string>();
+          for (const error of errors) {
+            if (!DUPLICATE_INSTANCE_CODES.has(error.code)) {
+              failed.set(error.index, error.message);
+            }
+          }
+          group.forEach(({ index }, position) => {
+            const error = failed.get(position);
+            results[index] =
+              error === undefined
+                ? { index, ok: true }
+                : { error, index, ok: false };
+          });
+        } else {
+          const error = batch.failure.cause;
+          const message =
+            error instanceof Error ? error.message : "create_failed";
+          for (const { index } of group) {
+            results[index] = { error: message, index, ok: false };
+          }
+        }
+      }
+      return { results };
+    })
+  );

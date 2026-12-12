@@ -53,7 +53,7 @@ export const workosCall = <T>(
   timeoutMs = DEFAULT_TIMEOUT_MS
 ): Effect.Effect<T, WorkosCallFailed> =>
   Effect.tryPromise({
-    try: () => Promise.resolve().then(() => run(workosClient(env, timeoutMs))),
+    try: () => run(workosClient(env, timeoutMs)),
     catch: (cause) => new WorkosCallFailed({ cause }),
   }).pipe(Effect.withSpan("WorkOS.call"));
 

@@ -1,5 +1,6 @@
 import type { Value } from "@teak/api/appApi/wireValue";
 import { Effect } from "effect";
+import { tryCall } from "../../boundary/call";
 import type { WorkflowRpcGuard } from "../../protocol";
 import { ReadError } from "../reads/appApi";
 import { vaultRows } from "../vault/vaultSql";
@@ -109,8 +110,8 @@ export const vaultCallWrite = <T, P = undefined>(
         new VaultCallError("This call needs the run's guard", {})
       );
     }
-    const prepared = (yield* Effect.tryPromise({
-      try: async () => await prepare?.(call.bg),
+    const prepared = (yield* tryCall({
+      try: () => prepare?.(call.bg),
       catch: refusal,
     })) as P;
     return yield* call.bg

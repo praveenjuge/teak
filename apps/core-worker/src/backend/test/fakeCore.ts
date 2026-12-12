@@ -1,3 +1,5 @@
+import { Cause, Effect } from "effect";
+import { tryCall } from "../../boundary/call";
 import {
   type FilesErrorCode,
   FilesOpError,
@@ -55,28 +57,38 @@ export const fakeCore = (world: () => Scenario): FakeCore => {
           {
             get: (_target, method) =>
               typeof method === "string"
-                ? async (params: Record<string, any>) => {
-                    const op = opOfMethod(method);
-                    core.calls.push({ op, params });
-                    const set = core.answers[op];
-                    const answer =
-                      typeof set === "function" ? await set(params) : set;
-                    if (answer === undefined) {
-                      throw new FilesOpError({
-                        code: "INTERNAL",
-                        detail: "no fake",
-                        retryable: true,
-                      });
-                    }
-                    if (isFailure(answer)) {
-                      throw new FilesOpError({
-                        code: answer.fail as FilesErrorCode,
-                        detail: answer.fail,
-                        retryable: true,
-                      });
-                    }
-                    return answer;
-                  }
+                ? (params: Record<string, any>) =>
+                    Effect.runPromise(
+                      Effect.gen(function* () {
+                        const op = opOfMethod(method);
+                        core.calls.push({ op, params });
+                        const set = core.answers[op];
+                        const answer =
+                          typeof set === "function"
+                            ? yield* tryCall({
+                                try: () => set(params),
+                                catch: (cause) => new Cause.UnknownError(cause),
+                              }).pipe(
+                                Effect.catch((error) => Effect.die(error.cause))
+                              )
+                            : set;
+                        if (answer === undefined) {
+                          throw new FilesOpError({
+                            code: "INTERNAL",
+                            detail: "no fake",
+                            retryable: true,
+                          });
+                        }
+                        if (isFailure(answer)) {
+                          throw new FilesOpError({
+                            code: answer.fail as FilesErrorCode,
+                            detail: answer.fail,
+                            retryable: true,
+                          });
+                        }
+                        return answer;
+                      })
+                    )
                 : undefined,
           }
         ),
@@ -94,13 +106,13 @@ export const backgroundFor = (
 ) => backgroundContext(world.writeStores, core.env(), TEAK_USER, now);
 
 /** A Workflow's call to one of the vault's methods; throws when refused. */
-export const portCall = async <T = any>(
+export const portCall = <T = any>(
   world: Scenario,
   core: FakeCore,
   name: string,
   args: Record<string, unknown>
 ): Promise<T> =>
-  (await callVault(backgroundFor(world, core), { args, name })) as T;
+  callVault(backgroundFor(world, core), { args, name }) as Promise<T>;
 
 /** A Workflow's call in a test: a method of a pipeline's vault target. */
 export interface VaultRequest {
@@ -120,7 +132,7 @@ export const callVault = (
   const call: VaultCall = {
     bg,
     ...(guard ? { guard } : {}),
-    settled: () => Promise.resolve(),
+    settled: () => Effect.runPromise(Effect.void),
   };
   if (name === "completeDispatch") {
     return inVault(call, (ctx) => {
@@ -138,7 +150,7 @@ export const callVault = (
       return Reflect.apply(method, target, [args]) as Promise<unknown>;
     }
   }
-  return Promise.reject(new Error(`No vault method ${name}`));
+  return Effect.runPromise(Effect.die(new Error(`No vault method ${name}`)));
 };
 
 /** A refusal's code and message, as a test reads them. */
@@ -146,18 +158,21 @@ export type Settled =
   | { ok: true; value: any }
   | { error: { code?: string; message: string }; ok: false };
 
-export const settle = async (run: () => Promise<unknown>): Promise<Settled> => {
-  try {
-    return { ok: true, value: await run() };
-  } catch (error) {
-    const { code, message } = error as { code?: string; message: string };
-    return {
-      error: { ...(code === undefined ? {} : { code }), message },
-      ok: false,
-    };
-  }
-};
-
+export const settle = (run: () => Promise<unknown>): Promise<Settled> =>
+  Effect.runPromise(
+    Effect.tryPromise(run).pipe(
+      Effect.match({
+        onSuccess: (value): Settled => ({ ok: true, value }),
+        onFailure: ({ cause }): Settled => {
+          const { code, message } = cause as { code?: string; message: string };
+          return {
+            error: { ...(code === undefined ? {} : { code }), message },
+            ok: false,
+          };
+        },
+      })
+    )
+  );
 /** Runs a request against the vault, settled as `Settled`. */
 export const serveVault = (
   bg: BackgroundContext,

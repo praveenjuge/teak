@@ -42,14 +42,11 @@ const signatureMatches = Effect.fnUntraced(function* (
   return yield* verifyHmacSha256(secret, signature.success, body);
 });
 
-const eventType = (body: string): string | null => {
-  try {
+const eventType = (body: string): string | null =>
+  Result.try(() => {
     const type = JSON.parse(body)?.data?.type;
     return typeof type === "string" ? type : null;
-  } catch {
-    return null;
-  }
-};
+  }).pipe(Result.getOrElse(() => null));
 
 /** Starts the Apple Release Status workflow; false when GitHub refused. */
 const dispatchStatusWorkflow = Effect.fn("GitHub.dispatchReleaseStatus")(

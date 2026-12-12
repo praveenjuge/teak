@@ -10,7 +10,7 @@ import {
 import { type CardOrderSort, isCardOrderSort } from "@teak/shared/search/sort";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlKey } from "@teak/shared/utils/urlKey";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import type { ReadContext } from "../../reads/context";
 import { decodePageCursor, encodePageCursor } from "../../reads/pagination";
 import {
@@ -357,11 +357,13 @@ const orderedPage = (
   searches: boolean
 ): CardsPage => {
   let position: { offset: number; sort: CardOrderSort } | "end" | null;
-  try {
-    position = decodePageCursor(args.options.cursor, isOrderedPosition);
-  } catch {
+  const positionResult = Result.try(() =>
+    decodePageCursor(args.options.cursor, isOrderedPosition)
+  );
+  if (Result.isFailure(positionResult)) {
     throw invalidCursor();
   }
+  position = positionResult.success;
   if (position !== null && position !== "end" && position.sort !== sort) {
     throw invalidCursor();
   }

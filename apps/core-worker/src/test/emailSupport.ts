@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { Effect } from "effect";
+import { tryCall } from "../boundary/call";
 import type {
   BackendInbound,
   Deps,
@@ -51,24 +52,30 @@ export const fakeBackend = (
   const ingested: unknown[] = [];
   const finalized: unknown[] = [];
   const inbound: BackendInbound = {
-    ingest: (payload) => {
-      ingested.push(payload);
-      return Promise.resolve(
-        answers.ingest?.(payload) ?? {
-          status: 200,
-          body: { receiptKey: null, status: "saved", uploads: [] },
-        }
-      );
-    },
-    attachment: (request) => {
-      finalized.push(request);
-      return Promise.resolve(
-        answers.attachment?.(request) ?? {
-          status: 200,
-          body: { cardId: "card", status: "saved" },
-        }
-      );
-    },
+    ingest: (payload) =>
+      Effect.runPromise(
+        Effect.sync(() => {
+          ingested.push(payload);
+          return (
+            answers.ingest?.(payload) ?? {
+              status: 200,
+              body: { receiptKey: null, status: "saved", uploads: [] },
+            }
+          );
+        })
+      ),
+    attachment: (request) =>
+      Effect.runPromise(
+        Effect.sync(() => {
+          finalized.push(request);
+          return (
+            answers.attachment?.(request) ?? {
+              status: 200,
+              body: { cardId: "card", status: "saved" },
+            }
+          );
+        })
+      ),
   };
   return { finalized, inbound, ingested };
 };
@@ -100,21 +107,23 @@ export const fakeDeps = (
   const logs: Record<string, unknown>[] = [];
   const deps: Deps = {
     putObject: (key, body, contentType) =>
-      Effect.tryPromise({
-        try: async () => {
+      tryCall({
+        try: () => {
           const put = { body, contentType, key };
           puts.push(put);
-          await store(put, puts.length - 1);
+          return store(put, puts.length - 1);
         },
         catch: (error): unknown => error,
       }),
     log: (entry) => {
       logs.push(entry);
     },
-    sleep: (ms) => {
-      sleeps.push(ms);
-      return Promise.resolve();
-    },
+    sleep: (ms) =>
+      Effect.runPromise(
+        Effect.sync(() => {
+          sleeps.push(ms);
+        })
+      ),
   };
   return { deps, logs, puts, sleeps };
 };

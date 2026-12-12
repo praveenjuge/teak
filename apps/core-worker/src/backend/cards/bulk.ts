@@ -9,6 +9,7 @@ import {
   MAX_BULK_TAGS,
   normalizeTagList,
 } from "@teak/shared/tags";
+import { Result } from "effect";
 import { log } from "../../services/logging";
 import { cards } from "../vault/schema";
 import { errorCode, refuse, type WriteContext } from "../writes/context";
@@ -231,7 +232,7 @@ export const applyBulkCardAction = (
   const updatedIds: string[] = [];
   const failures: { cardId: string; code: string }[] = [];
   for (const cardId of cardIds) {
-    try {
+    const attempted = Result.try(() => {
       ctx.savepoint(() =>
         applyCardAction(ctx, {
           cardId,
@@ -242,7 +243,9 @@ export const applyBulkCardAction = (
         })
       );
       updatedIds.push(cardId);
-    } catch (error) {
+    });
+    if (Result.isFailure(attempted)) {
+      const error = attempted.failure;
       failures.push({ cardId, code: bulkFailureCode(error, action) });
     }
   }

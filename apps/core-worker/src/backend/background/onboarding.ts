@@ -27,9 +27,9 @@ import { insertFolder } from "../folders/folders";
 import { cards, folders } from "../vault/schema";
 import { claimVaultSetup } from "../vault/setup";
 import type { WriteContext } from "../writes/context";
-import { causeMessage, promised } from "./causeMessage";
+import { causeMessage } from "./causeMessage";
 import type { BackgroundContext } from "./context";
-import { callCoreOp, coreOp, isCoreConfigured, storeObject } from "./core";
+import { coreOp, isCoreConfigured, storeObject } from "./core";
 import { type DispatchRow, registerDispatchKind } from "./dispatch";
 import {
   finishOnboardingCard,
@@ -241,13 +241,11 @@ const extractDocumentText = Effect.fn("onboarding.extractDocumentText")(
     }
     const fileKey = card.fileKey;
     yield* Effect.gen(function* () {
-      const extracted = yield* promised(() =>
-        extractDocumentFileText(
-          (params) => callCoreOp(bg.env, (core) => core.inspect({ ...params })),
-          fileKey,
-          format,
-          card
-        )
+      const extracted = yield* extractDocumentFileText(
+        (params) => coreOp(bg.env, (core) => core.inspect({ ...params })),
+        fileKey,
+        format,
+        card
       );
       // `storeDocumentText`.
       const text = extracted.text.trim();

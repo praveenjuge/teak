@@ -40,5 +40,5 @@ export interface Deps {
     body: Uint8Array,
     contentType: string
   ) => Effect.Effect<void, unknown>;
-  sleep: (ms: number) => Promise<void>;
+  sleep?: (ms: number) => Promise<void>;
 }

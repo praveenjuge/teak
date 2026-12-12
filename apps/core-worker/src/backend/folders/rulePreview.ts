@@ -24,6 +24,7 @@ import { buildCardSearchText } from "@teak/shared/search/searchText";
 import { tokenizeSearchInput } from "@teak/shared/search/tokenization";
 import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/tags";
 import { cardUrlHost } from "@teak/shared/utils/urlHost";
+import { Result } from "effect";
 import type { CardDoc } from "../cards/finish";
 import { ReadError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
@@ -340,10 +341,10 @@ export const previewFolderRule = (
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   query: string
 ): RulePreview => {
-  let canonical: string;
-  try {
-    canonical = normalizeAutoFileQuery(ctx, query);
-  } catch (error) {
+  const canonicalResult = Result.try(() => normalizeAutoFileQuery(ctx, query));
+  if (Result.isFailure(canonicalResult)) {
+    const error = canonicalResult.failure;
+
     const data = error instanceof ReadError ? error.data : undefined;
     const message =
       data && typeof data === "object" && !Array.isArray(data)
@@ -354,6 +355,7 @@ export const previewFolderRule = (
     }
     throw error;
   }
+  const canonical: string = canonicalResult.success;
   const matches = buildRuleMatcher(ctx, canonical);
   const { capped, page } = newestCards(ctx);
   let count = 0;

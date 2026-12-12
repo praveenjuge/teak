@@ -7,6 +7,7 @@ import {
   UndoThumbnailRequest,
 } from "@teak/api/schemas/cardHelpers";
 import { parseFilesImagePath } from "@teak/shared/files/images";
+import { Result } from "effect";
 import { readText, settings } from "../../../services/config";
 import type { ReadEnv } from "../../reads/context";
 import { decodeInput } from "../../reads/v1/appBacked";
@@ -27,15 +28,9 @@ const unknownMediaUrl = () =>
  * The handler still checks that the card owns the key.
  */
 const mediaKeyOf = (env: ReadEnv, url: string) => {
-  let parsed: URL;
-  let base: URL;
-  try {
-    parsed = new URL(url);
-    base = new URL(readText(env, settings.filesBase) ?? "");
-  } catch {
-    throw unknownMediaUrl();
-  }
-  if (parsed.origin !== base.origin) {
+  const parsed = URL.parse(url);
+  const base = URL.parse(readText(env, settings.filesBase) ?? "");
+  if (!(parsed && base) || parsed.origin !== base.origin) {
     throw unknownMediaUrl();
   }
   const image = parseFilesImagePath(parsed.pathname);
@@ -43,14 +38,15 @@ const mediaKeyOf = (env: ReadEnv, url: string) => {
     return image;
   }
   const prefix = `${base.pathname.replace(/\/+$/, "")}/`;
-  let key = "";
-  try {
-    key = parsed.pathname.startsWith(prefix)
+  const keyResult = Result.try(() =>
+    parsed.pathname.startsWith(prefix)
       ? decodeURIComponent(parsed.pathname.slice(prefix.length))
-      : "";
-  } catch {
+      : ""
+  );
+  if (Result.isFailure(keyResult)) {
     throw unknownMediaUrl();
   }
+  const key = keyResult.success;
   if (!key) {
     throw unknownMediaUrl();
   }

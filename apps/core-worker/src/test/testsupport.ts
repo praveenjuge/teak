@@ -1,4 +1,6 @@
 import { crc32, deflateSync } from "node:zlib";
+import { Cause, Effect, Semaphore } from "effect";
+import { tryCall } from "../boundary/call";
 import { ObjectDeletionGate } from "../deletionGate";
 
 const pngChunk = (type: string, data: Uint8Array): Uint8Array => {
@@ -77,13 +79,22 @@ const asBody = (bytes: Uint8Array) => {
   return {
     // A real ReadableStream, as R2 gives: export archives stream it into a zip.
     body: new Response(new Uint8Array(copy)).body as ReadableStream,
-    arrayBuffer: async () =>
-      copy.buffer.slice(
-        copy.byteOffset,
-        copy.byteOffset + copy.byteLength
-      ) as ArrayBuffer,
-    text: async () => new TextDecoder().decode(copy),
-    json: async () => JSON.parse(new TextDecoder().decode(copy)),
+    arrayBuffer: () =>
+      Effect.runPromise(
+        Effect.sync(
+          () =>
+            copy.buffer.slice(
+              copy.byteOffset,
+              copy.byteOffset + copy.byteLength
+            ) as ArrayBuffer
+        )
+      ),
+    text: () =>
+      Effect.runPromise(Effect.sync(() => new TextDecoder().decode(copy))),
+    json: () =>
+      Effect.runPromise(
+        Effect.sync(() => JSON.parse(new TextDecoder().decode(copy)))
+      ),
   };
 };
 
@@ -101,10 +112,8 @@ export const fakeHttpEtag = (bytes: Uint8Array): string => {
   return `"${hash.toString(16)}-${bytes.length.toString(16)}"`;
 };
 
-export const readFixture = async (path: string): Promise<Uint8Array> => {
-  const { readFile } = await import("node:fs/promises");
-  return new Uint8Array(await readFile(path));
-};
+export const readFixture = (path: string): Promise<Uint8Array> =>
+  Bun.file(path).bytes();
 
 export class FakeBucket {
   deleteBatches: string[][] = [];
@@ -168,26 +177,32 @@ export class FakeBucket {
     };
   }
 
-  async put(
+  put(
     key: string,
     value: Blob | Uint8Array | ReadableStream | string,
     options?: { httpMetadata?: Record<string, string> }
   ) {
-    let bytes: Uint8Array;
-    if (typeof value === "string") {
-      bytes = new TextEncoder().encode(value);
-    } else if (value instanceof Uint8Array) {
-      bytes = value.slice();
-    } else {
-      bytes = new Uint8Array(await new Response(value).arrayBuffer());
-    }
-    this.puts.push({ key, bytes, httpMetadata: options?.httpMetadata });
-    this.objects.set(key, { bytes, httpMetadata: options?.httpMetadata });
-    return {
-      get httpEtag() {
-        return fakeHttpEtag(bytes);
-      },
-    };
+    return Effect.runPromise(
+      Effect.gen({ self: this }, function* () {
+        let bytes: Uint8Array;
+        if (typeof value === "string") {
+          bytes = new TextEncoder().encode(value);
+        } else if (value instanceof Uint8Array) {
+          bytes = value.slice();
+        } else {
+          bytes = new Uint8Array(
+            yield* Effect.promise(() => new Response(value).arrayBuffer())
+          );
+        }
+        this.puts.push({ key, bytes, httpMetadata: options?.httpMetadata });
+        this.objects.set(key, { bytes, httpMetadata: options?.httpMetadata });
+        return {
+          get httpEtag() {
+            return fakeHttpEtag(bytes);
+          },
+        };
+      })
+    );
   }
 
   delete(key: string | string[]) {
@@ -251,20 +266,24 @@ export class FakeBucket {
     return {
       key,
       uploadId,
-      uploadPart: async (
-        partNumber: number,
-        value: Uint8Array | ReadableStream
-      ) => {
-        if (this.failMultipartPartOnce.delete(partNumber)) {
-          throw new Error(`multipart_part_${partNumber}_failed`);
-        }
-        const bytes =
-          value instanceof Uint8Array
-            ? value.slice()
-            : new Uint8Array(await new Response(value).arrayBuffer());
-        upload.parts.set(partNumber, bytes);
-        return { partNumber, etag: `etag-${partNumber}` };
-      },
+      uploadPart: (partNumber: number, value: Uint8Array | ReadableStream) =>
+        Effect.runPromise(
+          Effect.gen({ self: this }, function* () {
+            if (this.failMultipartPartOnce.delete(partNumber)) {
+              throw new Error(`multipart_part_${partNumber}_failed`);
+            }
+            const bytes =
+              value instanceof Uint8Array
+                ? value.slice()
+                : new Uint8Array(
+                    yield* Effect.promise(() =>
+                      new Response(value).arrayBuffer()
+                    )
+                  );
+            upload.parts.set(partNumber, bytes);
+            return { partNumber, etag: `etag-${partNumber}` };
+          })
+        ),
       complete: (completed?: Array<{ partNumber: number }>) => {
         const parts = (
           completed ??
@@ -302,7 +321,7 @@ export class FakeBucket {
       },
       abort: () => {
         this.multipartUploads.delete(uploadId);
-        return Promise.resolve();
+        return Effect.runPromise(Effect.void);
       },
     };
   }
@@ -322,10 +341,10 @@ export function withObjectGates<T extends { BUCKET: unknown }>(
       let gate = instances.get(key);
       if (!gate) {
         const values = new Map<string, unknown>();
-        let previous = Promise.resolve();
+        const transactions = Semaphore.makeUnsafe(1);
         const storage = {
           get(name: string) {
-            return Promise.resolve(values.get(name));
+            return Effect.runPromise(Effect.sync(() => values.get(name)));
           },
           put(name: string | Record<string, unknown>, value?: unknown) {
             if (typeof name === "string") {
@@ -335,23 +354,20 @@ export function withObjectGates<T extends { BUCKET: unknown }>(
                 values.set(entry, item);
               }
             }
-            return Promise.resolve();
+            return Effect.runPromise(Effect.void);
           },
           delete(names: string | string[]) {
             for (const name of typeof names === "string" ? [names] : names) {
               values.delete(name);
             }
-            return Promise.resolve();
+            return Effect.runPromise(Effect.void);
           },
           transaction<R>(
             callback: (store: typeof storage) => Promise<R>
           ): Promise<R> {
-            const result = previous.then(() => callback(storage));
-            previous = result.then(
-              () => undefined,
-              () => undefined
+            return Effect.runPromise(
+              transactions.withPermit(Effect.promise(() => callback(storage)))
             );
-            return result;
           },
         };
         gate = new ObjectDeletionGate(
@@ -434,16 +450,23 @@ export const fakeRendererPool = (
   const calls: RendererCall[] = [];
   const namespace = {
     get: (instance: string) => ({
-      fetch: async (request: Request) => {
-        const url = new URL(request.url);
-        const call = {
-          bytes: (await request.arrayBuffer()).byteLength,
-          instance,
-          path: `${url.pathname}${url.search}`,
-        };
-        calls.push(call);
-        return await answer(call);
-      },
+      fetch: (request: Request) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const url = new URL(request.url);
+            const call = {
+              bytes: (yield* Effect.promise(() => request.arrayBuffer()))
+                .byteLength,
+              instance,
+              path: `${url.pathname}${url.search}`,
+            };
+            calls.push(call);
+            return yield* tryCall({
+              try: () => answer(call),
+              catch: (cause) => new Cause.UnknownError(cause),
+            }).pipe(Effect.catch((error) => Effect.die(error.cause)));
+          })
+        ),
     }),
     idFromName: (name: string) => name,
   };

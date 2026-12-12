@@ -1,4 +1,4 @@
-import { Effect, Option, Schema } from "effect";
+import { Effect, Option, Result, Schema } from "effect";
 import { Gunzip } from "fflate";
 import { uuidUnsafe } from "../../services/crypto";
 import { newDocumentId } from "../writes/store";
@@ -373,9 +373,10 @@ export const readBackup = (bytes: Uint8Array): BackupContents => {
       tables.set(value.t, read.current);
     }
   };
-  try {
-    eachLine(bytes, take);
-  } catch (error) {
+  const attempt = Result.try(() => eachLine(bytes, take));
+  if (Result.isFailure(attempt)) {
+    const error = attempt.failure;
+
     if (error instanceof BackupRefused) {
       throw error;
     }
