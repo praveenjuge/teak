@@ -1,22 +1,21 @@
-import { Context, Effect, Layer, Schema } from "effect";
+import { Cause, Context, Effect, Layer, Schema } from "effect";
 import { Entity } from "effect/cluster";
 import { Rpc } from "effect/rpc";
 import { Activity, DurableClock, Workflow } from "effect/workflow";
 import { errorMessage } from "../errors";
 import { isVaultName } from "../protocol";
-import { runMessage } from "../queues/aiBackfill";
 import { reportBackgroundError } from "../telemetry";
 import { isAiProviderCapacityError } from "../workflows/cardProcessing/aiMetadata";
 import { isSuperseded } from "../workflows/errors";
 import type { BackgroundEnv } from "../workflows/runtime";
 import { causeOf, isNonRetryable } from "../workflows/step";
+import { backfillCard } from "./backfillCard";
 
 // The AI backfill on effect/workflow: a card whose AI output never came is
 // one durable `AiBackfill` run, which hands the card to one of two
 // `AiBackfillLane` entities and, while Workers AI is busy, sleeps on a
 // durable clock before trying again. Each lane takes one card at a time, so
-// at most two cards use Workers AI's capacity at once, as the queue it
-// replaces allowed.
+// at most two cards use Workers AI's capacity at once.
 
 /** The Worker's env, for the cluster's handlers (src/cluster/index.ts provides it). */
 export class ClusterWorkerEnv extends Context.Service<
@@ -58,7 +57,9 @@ export const laneOf = (cardId: string): string => {
   return String(hash % AI_BACKFILL_LANES);
 };
 
-const outcomeOf = (failure: unknown): LaneOutcome => {
+/** How a lane attempt that failed with `cause` ended. */
+export const laneOutcomeOf = (cause: Cause.Cause<unknown>): LaneOutcome => {
+  const failure = Cause.squash(cause);
   if (isSuperseded(failure) || isNonRetryable(failure)) {
     return { _tag: "Dropped" };
   }
@@ -73,11 +74,9 @@ export const AiBackfillLaneLive = AiBackfillLane.toLayer(
     const env = yield* ClusterWorkerEnv;
     return AiBackfillLane.of({
       Backfill: ({ payload }) =>
-        runMessage(env, payload, {}).pipe(
+        backfillCard(env, payload, {}).pipe(
           Effect.as<LaneOutcome>({ _tag: "Done" }),
-          Effect.catchCause((cause) =>
-            Effect.succeed(outcomeOf(causeOf(cause)))
-          ),
+          Effect.catchCause((cause) => Effect.succeed(laneOutcomeOf(cause))),
           Effect.annotateLogs({ "card.id": payload.cardId })
         ),
     });
@@ -86,7 +85,7 @@ export const AiBackfillLaneLive = AiBackfillLane.toLayer(
   { concurrency: 1 }
 );
 
-/** Lane attempts before a card is reported; the queue allowed as many deliveries. */
+/** Lane attempts before a card is reported. */
 export const MAX_ATTEMPTS = 11;
 
 export const AiBackfillWorkflow = Workflow.make("AiBackfill", {
@@ -125,7 +124,7 @@ export const AiBackfillWorkflowLive = AiBackfillWorkflow.toLayer(
       if (last._tag === "Done" || last._tag === "Dropped") {
         return;
       }
-      // Busy waits longer each time, as the queue's retries did.
+      // Busy waits longer each time.
       yield* DurableClock.sleep({
         name: `wait-${attempt}`,
         duration: `${last._tag === "Busy" ? 60 * attempt : 60} seconds`,

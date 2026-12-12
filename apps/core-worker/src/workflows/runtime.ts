@@ -16,7 +16,6 @@ export interface BackgroundEnv
   extends FilesOpsEnv,
     VaultCallsEnv,
     TelemetryEnvVars {
-  AI_BACKFILL?: Queue<unknown>;
   R2_EVENTS?: Queue<unknown>;
 }
 

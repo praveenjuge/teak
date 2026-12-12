@@ -11,7 +11,7 @@ import { findPodcastEpisode, transcribeFoundEpisode } from "./podcast";
 import { captureScreenshotStep, SCREENSHOT_STEP } from "./screenshot";
 
 // The stages that follow a card's AI metadata, shared by card processing and
-// the AI backfill queue, which runs them again once metadata it had to wait
+// the AI backfill, which runs them again once metadata it had to wait
 // for has come. Step names are durable history: never rename one.
 
 const PODCAST_STEP = exponentialStep(2, 60_000, "15 minutes");

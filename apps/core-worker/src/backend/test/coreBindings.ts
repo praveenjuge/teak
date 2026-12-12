@@ -1,10 +1,8 @@
 import { Effect } from "effect";
 import type { WorkflowName } from "../../protocol";
-import type { AiBackfillMessage } from "../../queues/aiBackfill";
 
 // The Worker's own bindings the backend's background work reaches
-// (src/coreBackground.ts): the three Workflows, the object-deletion and AI
-// backfill queues, and PostHog over `fetch`. Each records what it was handed.
+// (src/coreBackground.ts): the three Workflows, the object-deletion queue, and PostHog over `fetch`. Each records what it was handed.
 
 export interface FakeRun {
   id: string;
@@ -37,7 +35,6 @@ const queue = <Body>(into: Body[]) => ({
 export const fakeCoreBindings = (options: CoreBindingsOptions = {}) => {
   const runs: FakeRun[] = [];
   const deletions: { keys: string[] }[] = [];
-  const backfill: AiBackfillMessage[] = [];
   const statuses = new Map(Object.entries(options.statuses ?? {}));
   const workflow = (name: WorkflowName) =>
     ({
@@ -84,10 +81,8 @@ export const fakeCoreBindings = (options: CoreBindingsOptions = {}) => {
         ),
     }) as unknown as Workflow;
   return {
-    backfill,
     deletions,
     env: {
-      AI_BACKFILL: queue(backfill) as unknown as Queue<AiBackfillMessage>,
       CARD_PROCESSING: workflow("card-processing"),
       EXPORTS: workflow("export"),
       IMPORTS: workflow("import"),

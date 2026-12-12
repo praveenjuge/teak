@@ -133,7 +133,7 @@ export const isNonRetryable = (failure: unknown): boolean => {
 
 /** A run's durable steps whose bodies are Effects. */
 export interface EffectSteps {
-  /** Each step gets one try, so that try is its last (the backfill queue). */
+  /** Each step gets one try, so that try is its last (the AI backfill lanes). */
   readonly once?: true;
   /**
    * One durable step named `name` (durable history: never renamed). Its
@@ -178,7 +178,7 @@ export const effectSteps = (step: Steps): EffectSteps => ({
 });
 
 /**
- * Runs each step's body once, outside Workflows (the AI backfill queue): a
+ * Runs each step's body once, outside Workflows (the AI backfill lanes): a
  * failure is what that step would have thrown.
  */
 export const onceEffectSteps: EffectSteps = {

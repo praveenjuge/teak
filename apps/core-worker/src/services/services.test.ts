@@ -236,9 +236,9 @@ describe("Queues", () => {
     await expect(
       runThrowingCause(
         Queues.layer({}),
-        Queues.use((queues) => queues.sendBatch("AI_BACKFILL", []))
+        Queues.use((queues) => queues.sendBatch("R2_EVENTS", []))
       )
-    ).rejects.toThrow("ai_backfill_queue_missing");
+    ).rejects.toThrow("r2_events_queue_missing");
   });
 });
 

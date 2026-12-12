@@ -40,7 +40,6 @@
     "@teak/shared": "workspace:*",
     "@types/bun": "catalog:",
     "@types/node": "catalog:",
-    "@typescript/native": "catalog:",
     "effect": "catalog:",
     "typescript": "catalog:"
   },

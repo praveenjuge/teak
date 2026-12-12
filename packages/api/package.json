@@ -15,7 +15,6 @@
     "effect": "catalog:"
   },
   "devDependencies": {
-    "@types/bun": "catalog:",
-    "@typescript/native": "catalog:"
+    "@types/bun": "catalog:"
   }
 }

@@ -3,17 +3,13 @@ import { tryCall } from "../boundary/call";
 import { planSendBatches } from "../queues/sendBatch";
 
 /** The Worker's queue producers, by binding name. */
-export type QueueName =
-  | "AI_BACKFILL"
-  | "OBJECT_DELETIONS"
-  | "R2_EVENTS"
-  | "SWEEPS";
+export type QueueName = "OBJECT_DELETIONS" | "R2_EVENTS" | "SWEEPS";
 
 export type QueuesEnv = Partial<Record<QueueName, Queue<unknown>>>;
 
 /**
  * A send failed, or the queue isn't bound (`cause` is then
- * `<queue>_queue_missing`, as `ai_backfill_queue_missing`).
+ * `<queue>_queue_missing`, as `r2_events_queue_missing`).
  */
 export class QueueSendFailed extends Data.TaggedError("QueueSendFailed")<{
   cause: unknown;
@@ -37,7 +33,7 @@ export interface QueuesShape {
   ) => Effect.Effect<Map<number, string>>;
 }
 
-/** The Worker's queue producers: `AI_BACKFILL`, `R2_EVENTS` and the rest. */
+/** The Worker's queue producers: `R2_EVENTS`, `SWEEPS` and the rest. */
 export class Queues extends Context.Service<Queues, QueuesShape>()(
   "teak/Queues"
 ) {
