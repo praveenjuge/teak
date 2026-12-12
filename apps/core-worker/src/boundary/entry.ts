@@ -3,9 +3,9 @@ import {
   type Bindings,
   type BindingsEnv,
   bindingsLayer,
-  observabilityLayer,
   type TeakConfig,
 } from "../services";
+import { tryCall } from "./call";
 
 // Every way into the Worker (fetch, queue, scheduled, email, a route,
 // a workflow step, a `CORE` op) runs one Effect and leaves Effect here,
@@ -53,10 +53,7 @@ export const runEntryPoint = <A, E>(
   Effect.runPromise(
     effect.pipe(
       Effect.withErrorReporting,
-      Effect.provide(
-        observabilityLayer(env, (promise) => ctx.waitUntil(promise))
-      ),
-      Effect.provide(bindingsLayer(env))
+      Effect.provide(bindingsLayer(env, (promise) => ctx.waitUntil(promise)))
     )
   );
 
@@ -65,4 +62,4 @@ export const runEntryPoint = <A, E>(
  * defect, reported and rethrown by the boundary as it was thrown.
  */
 export const fromPromise = <A>(run: () => PromiseLike<A> | A) =>
-  Effect.promise(() => Promise.resolve().then(run));
+  tryCall({ try: run, catch: (cause) => cause }).pipe(Effect.orDie);

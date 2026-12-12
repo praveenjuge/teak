@@ -1,4 +1,5 @@
 import { Context, Data, Effect, Layer } from "effect";
+import { tryCall } from "../boundary/call";
 import { planSendBatches } from "../queues/sendBatch";
 
 /** The Worker's queue producers, by binding name. */
@@ -51,8 +52,8 @@ export class Queues extends Context.Service<Queues, QueuesShape>()(
           })
         );
       }
-      return Effect.tryPromise({
-        try: () => Promise.resolve().then(() => binding.sendBatch(messages)),
+      return tryCall({
+        try: () => binding.sendBatch(messages),
         catch: (cause) => new QueueSendFailed({ cause, queue }),
       }).pipe(
         Effect.withSpan("Queues.sendBatch", {

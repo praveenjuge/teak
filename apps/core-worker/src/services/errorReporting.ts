@@ -83,7 +83,7 @@ export const postHogReporter = (
         ...(span?.sampled ? { trace_id: span.traceId } : {}),
       }),
     });
-    waitUntil(batch.flush());
+    waitUntil(Effect.runPromise(batch.flush));
   });
 };
 
@@ -112,28 +112,32 @@ export const errorReporterLayer = (
  * Reports `error` through the reporters in `layer` and resolves once every
  * send has finished, for code that isn't on Effect yet.
  */
-export const reportError = async (
+export const reportError = (
   env: object,
   error: unknown,
   attributes: Properties,
   waitUntil?: WaitUntil
-): Promise<void> => {
-  const sends: Promise<unknown>[] = [];
-  const failure = withReportAttributes(
-    error instanceof Error ? error : new Error(String(error)),
-    attributes
+): Promise<void> =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const sends: Promise<unknown>[] = [];
+      const failure = withReportAttributes(
+        error instanceof Error ? error : new Error(String(error)),
+        attributes
+      );
+      yield* ErrorReporter.report(Cause.die(failure)).pipe(
+        Effect.provide(
+          errorReporterLayer(env, (promise) => {
+            sends.push(promise);
+            waitUntil?.(promise);
+          })
+        )
+      );
+      if (!waitUntil) {
+        yield* Effect.forEach(sends, (send) => Effect.promise(() => send), {
+          concurrency: 4,
+          discard: true,
+        });
+      }
+    })
   );
-  Effect.runSync(
-    ErrorReporter.report(Cause.die(failure)).pipe(
-      Effect.provide(
-        errorReporterLayer(env, (promise) => {
-          sends.push(promise);
-          waitUntil?.(promise);
-        })
-      )
-    )
-  );
-  if (!waitUntil) {
-    await Promise.all(sends);
-  }
-};

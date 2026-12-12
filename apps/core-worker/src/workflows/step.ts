@@ -1,5 +1,6 @@
 import { NonRetryableError } from "cloudflare:workflows";
 import { type Cause, Data, Effect } from "effect";
+import { tryCall } from "../boundary/call";
 import { failureOf } from "../boundary/entry";
 import { errorMessage } from "../errors";
 import { observabilityLayer, type TeakConfig } from "../services";
@@ -65,8 +66,8 @@ export class StepCallFailed extends Data.TaggedError("StepCallFailed")<{
 export const call = <T>(
   run: () => PromiseLike<T> | T
 ): Effect.Effect<T, StepCallFailed> =>
-  Effect.tryPromise({
-    try: () => Promise.resolve().then(run),
+  tryCall({
+    try: run,
     catch: (cause) => new StepCallFailed({ cause }),
   });
 

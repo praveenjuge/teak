@@ -1,4 +1,5 @@
 import { Duration, Effect, Schedule } from "effect";
+import { tryCall } from "./boundary/call";
 
 export interface RetryPolicy {
   /** Tries in all, the first included. */
@@ -19,13 +20,12 @@ export const retrying = <T>(
   // Suspended so each run of the Effect counts its tries from 1 again.
   Effect.suspend(() => {
     let attempt = 0;
-    return Effect.tryPromise({
+    return tryCall({
       // Like `await run()`: a value or a synchronous throw counts too, as
       // when `r2Retry` wraps a binding method that answers without a Promise.
       try: () => {
         attempt += 1;
-        const tried = attempt;
-        return Promise.resolve().then(() => run(tried));
+        return run(attempt);
       },
       catch: (error) => error,
     }).pipe(

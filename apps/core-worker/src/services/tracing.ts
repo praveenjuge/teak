@@ -6,6 +6,7 @@ import {
   Layer,
   Option,
   References,
+  Result,
   Tracer,
 } from "effect";
 
@@ -46,11 +47,9 @@ const attributeValue = (value: unknown): AttributeValue | undefined => {
       if (value instanceof Error) {
         return `${value.name}: ${value.message}`;
       }
-      try {
-        return JSON.stringify(value);
-      } catch {
-        return String(value);
-      }
+      return Result.try(() => JSON.stringify(value)).pipe(
+        Result.getOrElse(() => String(value))
+      );
   }
 };
 
@@ -80,15 +79,16 @@ export class CloudflareSpan extends Tracer.NativeSpan {
   ) {
     super(options);
     this.cf = cf;
-    try {
-      const context = cf.spanContext();
+    const spanContext = Result.try(() => cf.spanContext());
+    if (Result.isSuccess(spanContext)) {
+      const context = spanContext.success;
       if (context.traceId) {
         this._traceId = context.traceId;
       }
       if (context.spanId) {
         this._spanId = context.spanId;
       }
-    } catch {
+    } else {
       this._spanId = fallbackId(16);
     }
   }
@@ -97,11 +97,9 @@ export class CloudflareSpan extends Tracer.NativeSpan {
     super.attribute(key, value);
     const cfValue = attributeValue(value);
     if (cfValue !== undefined) {
-      try {
-        this.cf.setAttribute(key, cfValue);
-      } catch {
-        // A span the runtime already closed takes no attributes.
-      }
+      // A span the runtime already closed takes no attributes.
+
+      Result.try(() => this.cf.setAttribute(key, cfValue));
     }
   }
 
@@ -110,7 +108,7 @@ export class CloudflareSpan extends Tracer.NativeSpan {
       return;
     }
     super.end(endTime, exit);
-    try {
+    Result.try(() => {
       if (Exit.isFailure(exit)) {
         if (!Cause.hasInterruptsOnly(exit.cause)) {
           const exception = exceptionOf(exit.cause);
@@ -120,9 +118,7 @@ export class CloudflareSpan extends Tracer.NativeSpan {
       } else {
         this.cf.setStatus({ code: "ok" });
       }
-    } catch {
-      // Status is best effort; ending the span is what matters.
-    }
+    });
     this.cf.end();
   }
 }
@@ -150,12 +146,13 @@ export const makeCloudflareTracer = (api: CfTracing): Tracer.Tracer => {
       if (!options.sampled) {
         return new Tracer.NativeSpan(options);
       }
-      let cf: CfSpan;
-      try {
-        cf = startCfSpan(api, options.name, options.parent);
-      } catch {
+      const cfResult = Result.try(() =>
+        startCfSpan(api, options.name, options.parent)
+      );
+      if (Result.isFailure(cfResult)) {
         return new Tracer.NativeSpan(options);
       }
+      const cf: CfSpan = cfResult.success;
       return new CloudflareSpan(options, cf);
     },
     ...(withActiveSpan
@@ -186,12 +183,14 @@ let runtimeTracing: Promise<CfTracing | undefined> | undefined;
 // A dynamic import, so the module loads outside the Workers runtime (Bun
 // scripts and tests), where there is no `cloudflare:workers`.
 const loadRuntimeTracing = (): Promise<CfTracing | undefined> => {
-  runtimeTracing ??= import("cloudflare:workers").then(
-    (workers) => {
-      const api = (workers as { tracing?: CfTracing }).tracing;
-      return api && typeof api.startSpan === "function" ? api : undefined;
-    },
-    () => undefined
+  runtimeTracing ??= Effect.runPromise(
+    Effect.tryPromise(() => import("cloudflare:workers")).pipe(
+      Effect.map((workers) => {
+        const api = (workers as { tracing?: CfTracing }).tracing;
+        return api && typeof api.startSpan === "function" ? api : undefined;
+      }),
+      Effect.catch(() => Effect.succeed(undefined))
+    )
   );
   return runtimeTracing;
 };

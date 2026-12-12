@@ -1,5 +1,6 @@
 import { Context, Data, Effect, Layer } from "effect";
 import type { UserVault } from "../backend/vault/userVault";
+import { tryCall } from "../boundary/call";
 import { traceparentForVault } from "./clientTraces";
 
 export type VaultStub = DurableObjectStub<UserVault>;
@@ -36,8 +37,8 @@ export class Vaults extends Context.Service<Vaults, VaultsShape>()(
       stub,
       call: (userId, run) =>
         Effect.flatMap(traceparentForVault, (trace) =>
-          Effect.tryPromise({
-            try: () => Promise.resolve().then(() => run(stub(userId), trace)),
+          tryCall({
+            try: () => run(stub(userId), trace),
             catch: (cause) => new VaultCallFailed({ cause, userId }),
           })
         ).pipe(

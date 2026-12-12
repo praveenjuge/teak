@@ -63,23 +63,26 @@ const built = () => application;
 
 /** Waits for the cluster's registrations; also what every cluster object waits for. */
 export const initializeCluster = CloudflareDurableObjects.setInitializer(
-  async (env: ClusterEnv) => {
-    if (application !== undefined) {
-      return application.context();
-    }
-    const runtime = ManagedRuntime.make(clusterLayer(env));
-    const context = await runtime.context().catch(async (error: unknown) => {
-      await runtime.dispose();
-      throw error;
-    });
-    const kept = built();
-    if (kept === undefined) {
-      application = runtime;
-      return context;
-    }
-    await runtime.dispose();
-    return kept.context();
-  }
+  (env: ClusterEnv) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const current = built();
+        if (current) {
+          return yield* current.contextEffect;
+        }
+        const runtime = ManagedRuntime.make(clusterLayer(env));
+        const context = yield* runtime.contextEffect.pipe(
+          Effect.onError(() => runtime.disposeEffect)
+        );
+        const kept = built();
+        if (!kept) {
+          application = runtime;
+          return context;
+        }
+        yield* runtime.disposeEffect;
+        return yield* kept.contextEffect;
+      })
+    )
 );
 
 interface SingletonStub {
@@ -124,22 +127,27 @@ export const wakeClusterCrons = (env: ClusterEnv) =>
  * without waiting for them; a run already started for a claim is not
  * started twice.
  */
-export const startAiBackfill = async (
+export const startAiBackfill = (
   env: ClusterEnv,
   vault: string,
   cards: readonly { attempt: number; cardId: string; rev: number }[]
-): Promise<void> => {
-  await initializeCluster(env);
-  const runtime = built();
-  if (!runtime) {
-    throw new Error("cluster_not_initialized");
-  }
-  await runtime.runPromise(
-    Effect.forEach(
-      cards,
-      (card) =>
-        AiBackfillWorkflow.execute({ ...card, vault }, { discard: true }),
-      { concurrency: 10, discard: true }
-    )
+): Promise<void> =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      yield* Effect.promise(() => initializeCluster(env));
+      const runtime = built();
+      if (!runtime) {
+        throw new Error("cluster_not_initialized");
+      }
+      yield* Effect.promise(() =>
+        runtime.runPromise(
+          Effect.forEach(
+            cards,
+            (card) =>
+              AiBackfillWorkflow.execute({ ...card, vault }, { discard: true }),
+            { concurrency: 10, discard: true }
+          )
+        )
+      );
+    })
   );
-};

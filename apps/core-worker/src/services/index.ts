@@ -53,10 +53,11 @@ export type BindingsEnv = Pick<Env, "BUCKET" | "GLOBAL_DB" | "USER_VAULT"> &
  * config and error reporter (`observabilityLayer`).
  */
 export const bindingsLayer = (
-  env: BindingsEnv
+  env: BindingsEnv,
+  waitUntil?: (promise: Promise<unknown>) => void
 ): Layer.Layer<Bindings | TeakConfig> =>
   Layer.mergeAll(
-    observabilityLayer(env),
+    observabilityLayer(env, waitUntil),
     Containers.layer(env),
     FilesBucket.layer(env.BUCKET),
     GlobalDatabase.layer(env.GLOBAL_DB),
