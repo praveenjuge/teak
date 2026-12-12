@@ -6,10 +6,9 @@ export const parseCardReference = (input: string): string | null => {
   if (CARD_ID.test(value)) {
     return value;
   }
-  try {
-    const fromLink = new URL(value).searchParams.get("card")?.trim() ?? "";
-    return CARD_ID.test(fromLink) ? fromLink : null;
-  } catch {
+  if (!URL.canParse(value)) {
     return null;
   }
+  const fromLink = new URL(value).searchParams.get("card")?.trim() ?? "";
+  return CARD_ID.test(fromLink) ? fromLink : null;
 };

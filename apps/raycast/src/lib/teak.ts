@@ -1,4 +1,4 @@
-import { Cause, Effect, Exit, Layer } from "effect";
+import { Effect, Layer } from "effect";
 // From the Effect entry: the published SDK bundles each entry on its own, so
 // only this class matches what the Effect client fails with.
 import { TeakApiError, TeakClient } from "teak-sdk/effect";
@@ -56,9 +56,8 @@ const loopbackUrl = (url: string): string | null => {
 
 const send = (url: string, init?: RequestInit) =>
   Effect.tryPromise({
-    // Called through, so a test's fetch can change between requests; a
-    // test's fetch may also answer without a Promise.
-    try: () => Promise.resolve().then(() => globalThis.fetch(url, init)),
+    // biome-ignore lint/plugin/no-promise-code: the SDK requests a raw Fetch implementation with its own AbortSignal.
+    try: () => globalThis.fetch(url, init),
     catch: (error) => error,
   });
 
@@ -162,15 +161,7 @@ export const withRaycastErrors = <A, R>(
  * rejects with the error it failed with (a `RaycastApiError` for API
  * failures), as Raycast's callbacks expect.
  */
-export const runTeak = async <A, E>(
+export const runTeak = <A, E>(
   effect: Effect.Effect<A, E, TeakClient>,
   auth: AuthMode,
-): Promise<A> => {
-  const exit = await Effect.runPromiseExit(
-    Effect.provide(effect, teakLayer(auth)),
-  );
-  if (Exit.isSuccess(exit)) {
-    return exit.value;
-  }
-  throw Cause.squash(exit.cause);
-};
+): Promise<A> => Effect.runPromise(Effect.provide(effect, teakLayer(auth)));

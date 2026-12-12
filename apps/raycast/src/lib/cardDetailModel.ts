@@ -61,12 +61,11 @@ export const isHttpUrl = (value: string | null | undefined): boolean => {
     return false;
   }
 
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
-  } catch {
+  if (!URL.canParse(value)) {
     return false;
   }
+  const parsed = new URL(value);
+  return parsed.protocol === "http:" || parsed.protocol === "https:";
 };
 
 export const getOpenableUrl = (card: RaycastCard): string | null =>
@@ -78,11 +77,7 @@ export const getCardDomain = (card: RaycastCard): string | null => {
     return null;
   }
 
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return null;
-  }
+  return new URL(url).hostname.replace(/^www\./, "");
 };
 
 export const getTeakUrl = (card: RaycastCard): string =>
@@ -93,15 +88,11 @@ const isRenderableImageUrl = (value: string | null | undefined): boolean => {
     return false;
   }
 
-  try {
-    const parsed = new URL(value);
-    const pathname = parsed.pathname.toLowerCase();
-    return Array.from(IMAGE_EXTENSIONS).some((extension) =>
-      pathname.endsWith(extension),
-    );
-  } catch {
-    return false;
-  }
+  const parsed = new URL(value);
+  const pathname = parsed.pathname.toLowerCase();
+  return Array.from(IMAGE_EXTENSIONS).some((extension) =>
+    pathname.endsWith(extension),
+  );
 };
 
 export const getHeroMediaUrl = (card: RaycastCard): string | null => {
@@ -143,14 +134,13 @@ export const getDetailStatusChips = (card: RaycastCard): DetailStatusChip[] => [
 
 export const formatLinkPrice = (price: RaycastLinkPrice): string => {
   if (price.currency) {
-    try {
-      return new Intl.NumberFormat("en-US", {
-        currency: price.currency,
-        style: "currency",
-      }).format(price.amount);
-    } catch {
+    if (!/^[a-z]{3}$/i.test(price.currency)) {
       return `${price.currency} ${price.amount}`;
     }
+    return new Intl.NumberFormat("en-US", {
+      currency: price.currency,
+      style: "currency",
+    }).format(price.amount);
   }
   return String(price.amount);
 };
@@ -183,16 +173,12 @@ export const getCardSource = (
     return null;
   }
   const url = card.sourceUrl as string;
-  try {
-    const host = new URL(url).hostname.replace(/^www\./, "");
-    return {
-      label: `From ${host}`,
-      title: card.sourceTitle?.trim() || null,
-      url,
-    };
-  } catch {
-    return null;
-  }
+  const host = new URL(url).hostname.replace(/^www\./, "");
+  return {
+    label: `From ${host}`,
+    title: card.sourceTitle?.trim() || null,
+    url,
+  };
 };
 
 export const formatFileSize = (bytes: number): string => {

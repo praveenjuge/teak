@@ -1,5 +1,5 @@
 import { Action, Icon, showToast, Toast } from "@raycast/api";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { getUserFacingErrorMessage } from "../lib/api";
 import { signInTeak } from "../lib/oauth";
 
@@ -13,18 +13,25 @@ export function SignInWithBrowserAction({
   return (
     <Action
       icon={Icon.Globe}
-      onAction={async () => {
-        try {
-          await Effect.runPromise(signInTeak);
-          onSignedIn?.();
-        } catch (error) {
-          await showToast({
-            style: Toast.Style.Failure,
-            title: "Sign-in failed",
-            message: getUserFacingErrorMessage(error),
-          });
-        }
-      }}
+      onAction={() =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const outcome = yield* Effect.result(signInTeak);
+            if (Result.isSuccess(outcome)) {
+              onSignedIn?.();
+            } else {
+              const error = outcome.failure;
+              yield* Effect.promise(() =>
+                showToast({
+                  style: Toast.Style.Failure,
+                  title: "Sign-in failed",
+                  message: getUserFacingErrorMessage(error),
+                }),
+              );
+            }
+          }),
+        )
+      }
       title="Sign in with Browser"
     />
   );

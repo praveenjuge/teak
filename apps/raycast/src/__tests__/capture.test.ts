@@ -30,6 +30,7 @@ mock.module("@raycast/api", () => ({
 
 const { default: saveCurrentBrowserTab } =
   await import("../save-current-browser-tab");
+const { runTeak } = await import("../lib/api");
 const { saveCardWithFeedback } = await import("../lib/capture");
 
 const card = {
@@ -125,9 +126,15 @@ describe("Save Current Browser Tab", () => {
 describe("saveCardWithFeedback", () => {
   test("says when a re-saved link came back from Archive", async () => {
     answerSaves({ resaved: true, wasArchived: true });
-    const result = await saveCardWithFeedback(
-      { content: "https://example.com/post", url: "https://example.com/post" },
-      { loadingTitle: "Saving clipboard..." },
+    const result = await runTeak(
+      saveCardWithFeedback(
+        {
+          content: "https://example.com/post",
+          url: "https://example.com/post",
+        },
+        { loadingTitle: "Saving clipboard..." },
+      ),
+      "silent",
     );
     expect(result?.resaved).toBe(true);
     expect(toasts.at(-1)).toMatchObject({

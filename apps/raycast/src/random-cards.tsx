@@ -162,9 +162,9 @@ function RandomDeck({ refreshAuth }: { refreshAuth: () => void }) {
   );
 
   const handleKeep = useCallback(
-    async (card: RaycastCard) => {
+    (card: RaycastCard) => {
       handleRemoved(card.id);
-      await showToast({ style: Toast.Style.Success, title: "Kept" });
+      return showToast({ style: Toast.Style.Success, title: "Kept" });
     },
     [handleRemoved],
   );

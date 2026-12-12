@@ -197,5 +197,6 @@ export const confirmation: Tool.Confirmation<Input> = (input) => {
   if (input.addToFolder?.trim()) {
     info.push({ name: "Add to Folder", value: input.addToFolder.trim() });
   }
+  // biome-ignore lint/plugin/no-promise-code: Raycast requires a Promise even for static tool confirmations.
   return Promise.resolve({ info, message: "Update this Teak card?" });
 };

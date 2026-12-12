@@ -1,5 +1,5 @@
 import { LocalStorage, OAuth } from "@raycast/api";
-import { Effect, Fiber, Semaphore } from "effect";
+import { Effect, Fiber, Result, Semaphore } from "effect";
 import type { OAuthSignOutResult, TokenProvider } from "teak-sdk";
 import {
   makeOAuthSession,
@@ -39,18 +39,22 @@ interface LegacyConnection {
 }
 
 const parseLegacy = (value: unknown): LegacyConnection | null => {
-  try {
-    const raw = JSON.parse(String(value)) as Record<string, unknown>;
-    const { clientId, issuer, providerId } = raw;
-    return typeof clientId === "string" &&
-      typeof issuer === "string" &&
-      typeof providerId === "string" &&
-      providerId.startsWith("teak:")
-      ? { clientId, issuer, providerId }
-      : null;
-  } catch {
+  const parsed = Result.try(() => JSON.parse(String(value)) as unknown);
+  if (
+    Result.isFailure(parsed) ||
+    !parsed.success ||
+    typeof parsed.success !== "object"
+  ) {
     return null;
   }
+  const raw = parsed.success as Record<string, unknown>;
+  const { clientId, issuer, providerId } = raw;
+  return typeof clientId === "string" &&
+    typeof issuer === "string" &&
+    typeof providerId === "string" &&
+    providerId.startsWith("teak:")
+    ? { clientId, issuer, providerId }
+    : null;
 };
 
 const legacyClient = (providerId: string) =>
@@ -105,12 +109,12 @@ const readCredentials = Effect.gen(function* () {
   if (!saved) {
     return yield* moveLegacyCredentials;
   }
-  try {
-    return JSON.parse(saved) as OAuthCredentials;
-  } catch {
-    yield* storage(() => LocalStorage.removeItem(credentialsKey()));
-    return null;
+  const credentials = Result.try(() => JSON.parse(saved) as OAuthCredentials);
+  if (Result.isSuccess(credentials)) {
+    return credentials.success;
   }
+  yield* storage(() => LocalStorage.removeItem(credentialsKey()));
+  return null;
 });
 
 const writeCredentials = (credentials: OAuthCredentials | null) =>
@@ -183,12 +187,20 @@ const browserSignIn = Effect.gen(function* () {
     // Raycast's redirect page hands back only the code; the state is the
     // one this request sent, which Raycast matched to it.
     authorize: (url) =>
-      browser.authorize({ url: url.href }).then(({ authorizationCode }) => {
-        const redirect = new URL(redirectURI);
-        redirect.searchParams.set("code", authorizationCode);
-        redirect.searchParams.set("state", url.searchParams.get("state") ?? "");
-        return redirect;
-      }),
+      Effect.runPromise(
+        Effect.map(
+          storage(() => browser.authorize({ url: url.href })),
+          ({ authorizationCode }) => {
+            const redirect = new URL(redirectURI);
+            redirect.searchParams.set("code", authorizationCode);
+            redirect.searchParams.set(
+              "state",
+              url.searchParams.get("state") ?? "",
+            );
+            return redirect;
+          },
+        ),
+      ),
   });
 }).pipe(Effect.mapError(asTeakError));
 

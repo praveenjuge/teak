@@ -160,7 +160,7 @@ const withDiscovery = (transport: typeof fetch): typeof fetch =>
     }
     return metadata
       ? Promise.resolve(Response.json(metadata))
-      : transport(input, init);
+      : Promise.resolve(transport(input, init));
   }) as typeof fetch;
 const originalFetch = globalThis.fetch;
 const originalRequestTimeout = process.env.TEAK_API_REQUEST_TIMEOUT_MS;

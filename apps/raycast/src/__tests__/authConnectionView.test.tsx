@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import { act, createElement, type ReactNode } from "react";
 import { isolatedRoot } from "./atomRoot";
 import {
@@ -236,10 +237,11 @@ test("after Sign Out, the signed-out view waits instead of opening sign-in", asy
   await act(() => {
     root.render(
       createElement(SignOutAction, {
-        beforeSignOut: async () => {
-          await new Promise((resolve) => setTimeout(resolve, 5));
-          steps.push("before");
-        },
+        beforeSignOut: () =>
+          Effect.andThen(
+            Effect.sleep(5),
+            Effect.sync(() => steps.push("before")),
+          ),
         onSignedOut: () => {
           signedOut += 1;
         },

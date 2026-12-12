@@ -32,6 +32,7 @@ export default function tool(input: Input) {
 }
 
 export const confirmation: Tool.Confirmation<Input> = (input) =>
+  // biome-ignore lint/plugin/no-promise-code: Raycast requires a Promise even for static tool confirmations.
   Promise.resolve({
     info: [
       { name: "Card ID", value: input.cardId },

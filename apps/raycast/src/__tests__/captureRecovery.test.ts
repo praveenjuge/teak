@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, mock, test } from "bun:test";
+import { Effect } from "effect";
 import {
   createRaycastApiMock,
   raycastLocalStorageMock,
@@ -31,7 +32,9 @@ test("a no-view command without a sign-in asks to sign in and stops", async () =
   globalThis.fetch = (() => {
     throw new Error("Background capture must not contact Teak");
   }) as typeof fetch;
-  expect(await ensureCredentialsForNoViewCommand()).toBe(false);
+  expect(await Effect.runPromise(ensureCredentialsForNoViewCommand)).toBe(
+    false,
+  );
   expect(toasts).toMatchObject([{ title: "Sign in to Teak" }]);
 });
 
@@ -40,7 +43,7 @@ test("a no-view command with a fresh sign-in goes ahead without the network", as
   globalThis.fetch = (() => {
     throw new Error("A fresh sign-in needs no request");
   }) as typeof fetch;
-  expect(await ensureCredentialsForNoViewCommand()).toBe(true);
+  expect(await Effect.runPromise(ensureCredentialsForNoViewCommand)).toBe(true);
   expect(toasts).toEqual([]);
 });
 
@@ -48,7 +51,9 @@ test("no-view discovery outage shows a connection failure and stops", async () =
   await seedTeakSignIn({ expired: true });
   globalThis.fetch = (() =>
     Promise.reject(new Error("Offline"))) as typeof fetch;
-  expect(await ensureCredentialsForNoViewCommand()).toBe(false);
+  expect(await Effect.runPromise(ensureCredentialsForNoViewCommand)).toBe(
+    false,
+  );
   expect(toasts).toMatchObject([
     {
       title: "Unable to reach Teak",

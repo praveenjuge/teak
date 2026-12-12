@@ -7,6 +7,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
+import { Effect, Result } from "effect";
 import {
   type Dispatch,
   type SetStateAction,
@@ -215,45 +216,61 @@ function CardsList({
     [],
   );
 
-  const loadMore = useCallback(async () => {
-    if (!nextCursor || isLoading) {
-      return;
-    }
-    const from = shown.answer;
-    setLoadingMore(true);
-    try {
-      const response = await runTeak(
-        searchCards({ ...requestInput, cursor: nextCursor }),
+  const loadMore = useCallback(
+    () =>
+      runTeak(
+        Effect.gen(function* () {
+          if (!nextCursor || isLoading) {
+            return;
+          }
+          const from = shown.answer;
+          setLoadingMore(true);
+          yield* Effect.gen(function* () {
+            const outcome = yield* Effect.result(
+              searchCards({ ...requestInput, cursor: nextCursor }),
+            );
+            if (Result.isSuccess(outcome)) {
+              const response = outcome.success;
+              for (const card of response.items) {
+                goneIds.current.delete(card.id);
+              }
+              // A page for a search that has since changed is dropped.
+              setShown((previous) => {
+                if (previous.answer !== from) {
+                  return previous;
+                }
+                const seen = new Set(previous.items.map((card) => card.id));
+                return {
+                  ...previous,
+                  items: [
+                    ...previous.items,
+                    ...response.items.filter((card) => !seen.has(card.id)),
+                  ],
+                  nextCursor: response.nextCursor,
+                };
+              });
+            } else {
+              const requestError = outcome.failure;
+              yield* Effect.promise(() =>
+                showToast({
+                  message: failureMessage(requestError),
+                  style: Toast.Style.Failure,
+                  title: "Couldn't load more cards",
+                }),
+              );
+            }
+          }).pipe(
+            Effect.ensuring(
+              Effect.sync(() => {
+                setLoadingMore(false);
+              }),
+            ),
+          );
+        }),
         "interactive",
-      );
-      for (const card of response.items) {
-        goneIds.current.delete(card.id);
-      }
-      // A page for a search that has since changed is dropped.
-      setShown((previous) => {
-        if (previous.answer !== from) {
-          return previous;
-        }
-        const seen = new Set(previous.items.map((card) => card.id));
-        return {
-          ...previous,
-          items: [
-            ...previous.items,
-            ...response.items.filter((card) => !seen.has(card.id)),
-          ],
-          nextCursor: response.nextCursor,
-        };
-      });
-    } catch (requestError) {
-      await showToast({
-        message: failureMessage(requestError),
-        style: Toast.Style.Failure,
-        title: "Couldn't load more cards",
-      });
-    } finally {
-      setLoadingMore(false);
-    }
-  }, [isLoading, nextCursor, requestInput, shown.answer]);
+      ),
+    [isLoading, nextCursor, requestInput, shown.answer],
+  );
 
   const showsHiddenCards =
     searchNamesHiddenTag(parsedFilters) || isHiddenTag(scopeTag);
@@ -333,26 +350,31 @@ function CardsList({
   }, [setQuery]);
 
   const handleToggleFavorite = useCallback(
-    async (card: RaycastCard) => {
-      const previousState = card.isFavorited;
-      handleCardUpdated({ ...card, isFavorited: !previousState });
+    (card: RaycastCard) =>
+      runTeak(
+        Effect.gen(function* () {
+          const previousState = card.isFavorited;
+          handleCardUpdated({ ...card, isFavorited: !previousState });
 
-      try {
-        handleCardUpdated(
-          await runTeak(
+          const outcome = yield* Effect.result(
             setCardFavorite(card.id, !previousState),
-            "interactive",
-          ),
-        );
-      } catch (error) {
-        handleCardUpdated(card);
-        await showToast({
-          message: failureMessage(error),
-          style: Toast.Style.Failure,
-          title: "Favorite update failed",
-        });
-      }
-    },
+          );
+          if (Result.isSuccess(outcome)) {
+            handleCardUpdated(outcome.success);
+          } else {
+            const error = outcome.failure;
+            handleCardUpdated(card);
+            yield* Effect.promise(() =>
+              showToast({
+                message: failureMessage(error),
+                style: Toast.Style.Failure,
+                title: "Favorite update failed",
+              }),
+            );
+          }
+        }),
+        "interactive",
+      ),
     [handleCardUpdated],
   );
 

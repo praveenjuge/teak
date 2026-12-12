@@ -9,7 +9,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { useRef, useState } from "react";
@@ -88,56 +88,71 @@ export default function QuickSaveCommand() {
     }
   }
 
-  const handleSubmit = async (values: FormValues) => {
-    if (savingRef.current) {
-      return;
-    }
-    if (!values.content.trim()) {
-      await showToast({
-        message: "Enter text or a URL before saving.",
-        style: Toast.Style.Failure,
-        title: "Nothing to save",
-      });
-      return;
-    }
+  const handleSubmit = (values: FormValues) =>
+    runTeak(
+      Effect.gen(function* () {
+        if (savingRef.current) {
+          return;
+        }
+        if (!values.content.trim()) {
+          yield* Effect.promise(() =>
+            showToast({
+              message: "Enter text or a URL before saving.",
+              style: Toast.Style.Failure,
+              title: "Nothing to save",
+            }),
+          );
+          return;
+        }
 
-    savingRef.current = true;
-    setIsSaving(true);
-    const toast = await showToast({
-      style: Toast.Style.Animated,
-      title: "Saving to Teak...",
-    });
+        savingRef.current = true;
+        setIsSaving(true);
+        yield* Effect.gen(function* () {
+          const toast = yield* Effect.promise(() =>
+            showToast({
+              style: Toast.Style.Animated,
+              title: "Saving to Teak...",
+            }),
+          );
 
-    try {
-      const result = await runTeak(
-        quickSaveCard({
-          content: values.content,
-          source: "raycast_quick_save",
-          ...parseCaptureExtras(values),
-        }),
-        "interactive",
-      );
-      addSuccessActions(toast, result);
-      const { message, title } = savedToastText(result);
-      toast.style = Toast.Style.Success;
-      toast.title = title;
-      toast.message = message;
+          const outcome = yield* Effect.result(
+            quickSaveCard({
+              content: values.content,
+              source: "raycast_quick_save",
+              ...parseCaptureExtras(values),
+            }),
+          );
+          if (Result.isSuccess(outcome)) {
+            const result = outcome.success;
+            addSuccessActions(toast, result);
+            const { message, title } = savedToastText(result);
+            toast.style = Toast.Style.Success;
+            toast.title = title;
+            toast.message = message;
 
-      setContent("");
-      setTags("");
-      setNotes("");
-    } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Save failed";
-      const hint = getRecoveryHint(error);
-      toast.message = hint
-        ? `${getUserFacingErrorMessage(error)} ${hint}`
-        : getUserFacingErrorMessage(error);
-    } finally {
-      savingRef.current = false;
-      setIsSaving(false);
-    }
-  };
+            setContent("");
+            setTags("");
+            setNotes("");
+          } else {
+            const error = outcome.failure;
+            toast.style = Toast.Style.Failure;
+            toast.title = "Save failed";
+            const hint = getRecoveryHint(error);
+            toast.message = hint
+              ? `${getUserFacingErrorMessage(error)} ${hint}`
+              : getUserFacingErrorMessage(error);
+          }
+        }).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              savingRef.current = false;
+              setIsSaving(false);
+            }),
+          ),
+        );
+      }),
+      "interactive",
+    );
 
   if (isCheckingAuth) {
     return <Form isLoading navigationTitle="Quick Save to Teak" />;
