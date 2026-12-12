@@ -134,9 +134,8 @@ describe("Markdown editor: drafts and saving", {
     await goToEnd(browser, DIALOG_EDITOR);
     await editor.pressSequentially(" line");
     await expect.poll(() => library.read(id)).toBe(`${original} line`);
-    // Back to the end of the first paragraph.
-    await editor.press("ArrowUp");
-    await editor.press("End");
+    // End scrolls the page on macOS. Set the same caret on every platform.
+    await goToEnd(browser, `${DIALOG_EDITOR} > p:first-child`);
     // Processing (or another device) changes the note; the open card reads
     // it again within seconds of the save.
     await library.client.cards.update(id, {

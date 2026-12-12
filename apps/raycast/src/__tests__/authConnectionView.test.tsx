@@ -10,6 +10,8 @@ import {
 } from "./raycastApiMock";
 
 const transportGlobals = {
+  AbortController,
+  AbortSignal,
   Response,
   Request,
   Headers,
