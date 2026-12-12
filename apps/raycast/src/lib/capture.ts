@@ -1,5 +1,6 @@
 import { statSync } from "node:fs";
 import { open, showToast, Toast } from "@raycast/api";
+import { Effect } from "effect";
 import { parseTags } from "teak-sdk";
 import {
   type CreateCardInput,
@@ -12,7 +13,7 @@ import {
   saveFileCard,
 } from "./api";
 import { getTeakCardUrl } from "./constants";
-import { getTeakAccessToken } from "./oauth";
+import { teakAccessToken } from "./oauth";
 
 export const parseCaptureExtras = (extras: {
   notes?: string;
@@ -31,7 +32,7 @@ const URL_INLINE_PATTERN = /(https?:\/\/[^\s]+)/i;
 export const ensureCredentialsForNoViewCommand = async (): Promise<boolean> => {
   let token: string | null;
   try {
-    token = await getTeakAccessToken();
+    token = await Effect.runPromise(teakAccessToken);
   } catch (error) {
     await showToast({
       title: "Unable to reach Teak",

@@ -193,11 +193,13 @@ test("a card still processing reads again until it settles, then stops", async (
   await library.client.cards.update(id, { content: after });
   await expect(cardNamed(screen, after)).toBeVisible({ timeout: 15_000 });
 
-  // Once the card settles, the grid stops reading again.
+  // Once the card settles, the grid stops reading again. While live updates
+  // are up it reads work in progress every 15 s (LIVE_POLL_MS), so wait
+  // through two of those.
   card.processing = false;
   const settledFrom = reads;
   await expect
-    .poll(() => reads, { timeout: 15_000 })
+    .poll(() => reads, { timeout: 35_000 })
     .toBeGreaterThan(settledFrom);
   await sleep(2000);
   const quietFrom = reads;

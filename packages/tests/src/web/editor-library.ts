@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import type { CreateCardInput } from "teak-sdk";
 import { gotoApp } from "../helpers/app";
 import { type BackendClient, backendClient } from "../helpers/backend";
@@ -97,30 +98,26 @@ export const COMPOSER_EDITOR =
 const COMPOSER_STAND_IN =
   "form[data-card-creation-status] textarea[data-editor-fallback]";
 
-/**
- * Focuses the editor `textbox` as a person's click would. An empty composer
- * starts as a plain stand-in (`MarkdownStandIn`) and turns into the block
- * editor once it has the focus.
- */
-async function activate(textbox: Locator): Promise<void> {
+/** The composer as the block editor, focusing its stand-in first if need be. */
+const activateComposer = (browser: Browser) =>
+  Effect.gen(function* () {
+    const standIn = browser.locator(COMPOSER_STAND_IN);
+    if ((yield* Effect.promise(() => standIn.count())) > 0) {
+      yield* Effect.promise(() => standIn.focus());
+    }
+    yield* Effect.promise(() =>
+      expect(browser.locator(COMPOSER_EDITOR)).toBeVisible()
+    );
+  });
+
+export async function getBlockEditor(editor: Locator): Promise<Locator> {
+  const textbox = editor.getByRole("textbox", "Markdown content");
+  // An empty composer starts as a plain stand-in (`MarkdownStandIn`) and
+  // turns into the block editor once it has the focus, as a click gives it.
   await expect(textbox).toBeVisible();
   if ((await textbox.getAttribute("contenteditable")) !== "true") {
     await textbox.focus();
   }
-}
-
-/** The composer as the block editor, focusing its stand-in first if need be. */
-async function activateComposer(browser: Browser): Promise<void> {
-  const standIn = browser.locator(COMPOSER_STAND_IN);
-  if ((await standIn.count()) > 0) {
-    await standIn.focus();
-  }
-  await expect(browser.locator(COMPOSER_EDITOR)).toBeVisible();
-}
-
-export async function getBlockEditor(editor: Locator): Promise<Locator> {
-  const textbox = editor.getByRole("textbox", "Markdown content");
-  await activate(textbox);
   await expect(textbox).toHaveAttribute("contenteditable", "true");
   return textbox;
 }
@@ -136,7 +133,7 @@ export async function pasteMarkdown(
   html?: string
 ): Promise<void> {
   if (selector === COMPOSER_EDITOR) {
-    await activateComposer(browser);
+    await Effect.runPromise(activateComposer(browser));
   }
   await browser.locator(selector).focus();
   await browser.evaluate(
@@ -173,7 +170,7 @@ export async function goToEnd(
   selector: string
 ): Promise<void> {
   if (selector === COMPOSER_EDITOR) {
-    await activateComposer(browser);
+    await Effect.runPromise(activateComposer(browser));
   }
   await browser.locator(selector).focus();
   await browser.evaluate((target: string) => {

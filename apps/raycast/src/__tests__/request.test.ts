@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
+import { Effect } from "effect";
 import {
   createRaycastApiMock,
   raycastLocalStorageMock,
@@ -466,7 +467,7 @@ describe("Raycast sign out", () => {
         return new Response(null, { status: 204 });
       }) as unknown as typeof fetch,
     );
-    expect(await signOutTeak()).toBe("disconnected");
+    expect(await Effect.runPromise(signOutTeak)).toBe("disconnected");
     expect(disconnects).toEqual(["Bearer oauth-access-token"]);
     expect(await savedCredentials()).toBeUndefined();
   });
@@ -474,7 +475,7 @@ describe("Raycast sign out", () => {
   test("handles an already-cleared session without revoking anything", async () => {
     const fetchMock = mock();
     globalThis.fetch = withDiscovery(fetchMock as unknown as typeof fetch);
-    expect(await signOutTeak()).toBe("disconnected");
+    expect(await Effect.runPromise(signOutTeak)).toBe("disconnected");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
