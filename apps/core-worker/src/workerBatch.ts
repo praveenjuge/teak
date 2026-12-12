@@ -1,4 +1,4 @@
-import { createPostHogBatch } from "@teak/shared/posthog";
+import { createPostHogBatch } from "@teak/api/posthog";
 import packageJson from "../package.json";
 
 /** The env a Worker batch reads its token from. */

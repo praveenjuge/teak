@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { Effect } from "effect";
 import {
   readResponseBlobWithinLimit,
   readResponseTextWithinLimit,
-} from "../boundedResponse";
+} from "../src/boundedResponse";
 
 const streamingResponse = (onCancel: () => void, close = false) =>
   new Response(
@@ -22,9 +23,11 @@ const streamingResponse = (onCancel: () => void, close = false) =>
 describe("bounded response consumers", () => {
   test("reads responses that stay within the byte limit", async () => {
     await expect(
-      readResponseTextWithinLimit(
-        streamingResponse(() => undefined, true),
-        6
+      Effect.runPromise(
+        readResponseTextWithinLimit(
+          streamingResponse(() => undefined, true),
+          6
+        )
       )
     ).resolves.toBe("ABCDEF");
   });
@@ -32,11 +35,13 @@ describe("bounded response consumers", () => {
   test("cancels text streams before buffering past the limit", async () => {
     let cancelled = false;
     await expect(
-      readResponseTextWithinLimit(
-        streamingResponse(() => {
-          cancelled = true;
-        }),
-        5
+      Effect.runPromise(
+        readResponseTextWithinLimit(
+          streamingResponse(() => {
+            cancelled = true;
+          }),
+          5
+        )
       )
     ).resolves.toBeNull();
     expect(cancelled).toBe(true);
@@ -45,11 +50,13 @@ describe("bounded response consumers", () => {
   test("cancels blob streams before buffering past the limit", async () => {
     let cancelled = false;
     await expect(
-      readResponseBlobWithinLimit(
-        streamingResponse(() => {
-          cancelled = true;
-        }),
-        5
+      Effect.runPromise(
+        readResponseBlobWithinLimit(
+          streamingResponse(() => {
+            cancelled = true;
+          }),
+          5
+        )
       )
     ).resolves.toBeNull();
     expect(cancelled).toBe(true);
@@ -57,7 +64,30 @@ describe("bounded response consumers", () => {
 
   test("rejects invalid limits", async () => {
     await expect(
-      readResponseTextWithinLimit(new Response("text"), Number.NaN)
+      Effect.runPromise(
+        readResponseTextWithinLimit(new Response("text"), Number.NaN).pipe(
+          Effect.mapError((error) => error.cause)
+        )
+      )
     ).rejects.toThrow("maxBytes");
   });
+});
+
+test("interrupting a bounded read cancels the original stream", async () => {
+  const abort = new AbortController();
+  let cancelled = false;
+  const response = new Response(
+    new ReadableStream({
+      pull: () => abort.abort(),
+      cancel: () => {
+        cancelled = true;
+      },
+    })
+  );
+  const result = await Effect.runPromiseExit(
+    readResponseTextWithinLimit(response, 20),
+    { signal: abort.signal }
+  );
+  expect(result._tag).toBe("Failure");
+  expect(cancelled).toBe(true);
 });

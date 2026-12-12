@@ -1,5 +1,7 @@
+import { createPostHogBatch } from "@teak/api/posthog";
 import { parseCardObjectKey } from "@teak/shared/files/storage";
-import { BACKEND_POSTHOG_LIB, createPostHogBatch } from "@teak/shared/posthog";
+import { BACKEND_POSTHOG_LIB } from "@teak/shared/posthog";
+import { Effect } from "effect";
 import type { AnalyticsEventItem } from "./protocol";
 import { readSecret, settings } from "./services/config";
 import { reportError } from "./services/errorReporting";
@@ -34,37 +36,41 @@ const sendException = (
  * backend events (`$lib: teak-backend`). A failed request is
  * tried once more; each event's UUID keeps PostHog from counting it twice.
  */
-export const sendBackendEvents = async (
+export const sendBackendEvents = (
   env: TelemetryEnvVars,
   events: AnalyticsEventItem[]
-): Promise<boolean> => {
-  const token = readSecret(env, settings.posthogProjectToken);
-  if (events.length === 0 || !token) {
-    return false;
-  }
-  const send = () => {
-    const batch = createPostHogBatch({
-      lib: BACKEND_POSTHOG_LIB,
-      platform: "node:javascript",
-      token,
-    });
-    for (const item of events) {
-      batch.capture({
-        distinctId: item.distinctId,
-        event: item.event,
-        properties: {
-          ...item.properties,
-          ...(item.appVersion ? { $app_version: item.appVersion } : {}),
-        },
-        set: item.set,
-        timestamp: item.timestamp,
-        uuid: item.uuid,
-      });
-    }
-    return batch.flush();
-  };
-  return (await send()) || (await send());
-};
+): Promise<boolean> =>
+  Effect.runPromise(
+    Effect.gen(function* (): Effect.fn.Return<boolean> {
+      const token = readSecret(env, settings.posthogProjectToken);
+      if (events.length === 0 || !token) {
+        return false;
+      }
+      const send = () => {
+        const batch = createPostHogBatch({
+          lib: BACKEND_POSTHOG_LIB,
+          platform: "node:javascript",
+          token,
+        });
+        for (const item of events) {
+          batch.capture({
+            distinctId: item.distinctId,
+            event: item.event,
+            properties: {
+              ...item.properties,
+              ...(item.appVersion ? { $app_version: item.appVersion } : {}),
+            },
+            set: item.set,
+            timestamp: item.timestamp,
+            uuid: item.uuid,
+          });
+        }
+        return batch.flush;
+      };
+      const attempt = Effect.suspend(send);
+      return (yield* attempt) || (yield* attempt);
+    })
+  );
 
 const MAX_CONTEXT_STRING_LENGTH = 256;
 

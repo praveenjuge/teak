@@ -1,4 +1,5 @@
-import { readResponseTextWithinLimit } from "@teak/shared/boundedResponse";
+import { readResponseTextWithinLimit } from "@teak/api/boundedResponse";
+import { type Cause, Effect, Fiber } from "effect";
 
 const MAX_BROWSER_PREVIEW_BYTES = 1024 * 1024;
 const MAX_MEMORY_CACHE_BYTES = 4 * 1024 * 1024;
@@ -41,28 +42,40 @@ export const textPreviewKey = ({
 }): string => cardId ?? fileUrl;
 
 const previewCache = new Map<string, CachedPreview>();
-const previewRequests = new Map<string, Promise<string | null>>();
+const previewRequests = new Map<
+  string,
+  Fiber.Fiber<string | null, Cause.UnknownError>
+>();
 let previewCacheBytes = 0;
 
-export async function loadFileTextPreview(
+export function loadFileTextPreview(
   fileUrl: string,
   options: LoadFileTextPreviewOptions = {}
-): Promise<string | null> {
-  const maxBytes = options.maxBytes ?? MAX_BROWSER_PREVIEW_BYTES;
-  const response = await (options.fetchImpl ?? fetch)(fileUrl, {
-    credentials: "omit",
-    signal: options.signal,
-  });
-  const contentLength = Number(response.headers.get("content-length"));
-  if (
-    !response.ok ||
-    (Number.isFinite(contentLength) && contentLength > maxBytes)
-  ) {
-    await response.body?.cancel();
-    return null;
-  }
-  return readResponseTextWithinLimit(response, maxBytes);
+) {
+  return Effect.runPromise(readPreview(fileUrl, options));
 }
+const readPreview = (fileUrl: string, options: LoadFileTextPreviewOptions) =>
+  Effect.gen(function* () {
+    const maxBytes = options.maxBytes ?? MAX_BROWSER_PREVIEW_BYTES;
+    const response = yield* Effect.tryPromise((signal) =>
+      (options.fetchImpl ?? fetch)(fileUrl, {
+        credentials: "omit",
+        signal: options.signal ?? signal,
+      })
+    );
+    const contentLength = Number(response.headers.get("content-length"));
+    if (
+      !response.ok ||
+      (Number.isFinite(contentLength) && contentLength > maxBytes)
+    ) {
+      const body = response.body;
+      if (body) {
+        yield* Effect.tryPromise(() => body.cancel());
+      }
+      return null;
+    }
+    return yield* readResponseTextWithinLimit(response, maxBytes);
+  });
 
 const dropCacheEntry = (cacheKey: string) => {
   const existing = previewCache.get(cacheKey);
@@ -112,29 +125,34 @@ export const requestFileTextPreview = ({
   fetchImpl,
   fileUrl,
   maxBytes,
-}: PrefetchFileTextPreviewOptions): Promise<string | null> => {
-  const cached = cachedFileTextPreview(cacheKey);
-  if (cached !== undefined) {
-    return Promise.resolve(cached);
-  }
-
-  const pending = previewRequests.get(cacheKey);
-  if (pending) {
-    return pending;
-  }
-
-  const request = loadFileTextPreview(fileUrl, { fetchImpl, maxBytes })
-    .then((source) => {
-      if (source !== null) {
-        cachePreview(cacheKey, source);
-      }
-      return source;
-    })
-    .finally(() => previewRequests.delete(cacheKey));
-  previewRequests.set(cacheKey, request);
-  return request;
-};
+}: PrefetchFileTextPreviewOptions) =>
+  Effect.suspend(() => {
+    const cached = cachedFileTextPreview(cacheKey);
+    if (cached !== undefined) {
+      return Effect.succeed(cached);
+    }
+    const pending = previewRequests.get(cacheKey);
+    if (pending) {
+      return Fiber.join(pending);
+    }
+    // A prefetch may outlive its initiating view. All views share the same
+    // download and cache entry, even when one stops waiting.
+    const fiber = Effect.runFork(
+      readPreview(fileUrl, { fetchImpl, maxBytes }).pipe(
+        Effect.tap((source) =>
+          Effect.sync(() => {
+            if (source !== null) {
+              cachePreview(cacheKey, source);
+            }
+          })
+        )
+      )
+    );
+    previewRequests.set(cacheKey, fiber);
+    fiber.addObserver(() => previewRequests.delete(cacheKey));
+    return Fiber.join(fiber);
+  });
 
 export const prefetchFileTextPreview = (
   options: PrefetchFileTextPreviewOptions
-): Promise<string | null> => requestFileTextPreview(options);
+): Promise<string | null> => Effect.runPromise(requestFileTextPreview(options));

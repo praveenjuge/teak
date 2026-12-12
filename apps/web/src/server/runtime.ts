@@ -1,4 +1,4 @@
-import { createPostHogBatch } from "@teak/shared/posthog";
+import { createPostHogBatch } from "@teak/api/posthog";
 import {
   Context,
   Effect,
@@ -117,7 +117,7 @@ export const errorReporterLayer: Layer.Layer<never, never, WorkerPlatform> =
             ...(span ? { trace_id: span.traceId } : {}),
           },
         });
-        platform.waitUntil(batch.flush());
+        platform.waitUntil(Effect.runPromise(batch.flush));
       });
       return ErrorReporter.layer([reporter]);
     })

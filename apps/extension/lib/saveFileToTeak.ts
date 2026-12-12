@@ -1,4 +1,4 @@
-import { readResponseBlobWithinLimit } from "@teak/shared/boundedResponse";
+import { readResponseBlobWithinLimit } from "@teak/api/boundedResponse";
 import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
 import { assertUrlStructureSafe } from "@teak/shared/files/ssrf";
 import { Cause, Data, Effect, identity, Option } from "effect";
@@ -206,9 +206,7 @@ export const downloadAssetFile = (
       yield* drop;
       return yield* refuse(fileTooLargeResponse());
     }
-    const bytes = yield* Effect.tryPromise(() =>
-      readResponseBlobWithinLimit(response, MAX_FILE_SIZE)
-    );
+    const bytes = yield* readResponseBlobWithinLimit(response, MAX_FILE_SIZE);
     if (!bytes) {
       return yield* refuse(fileTooLargeResponse());
     }

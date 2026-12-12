@@ -1,5 +1,5 @@
+import type { PostHogBatch } from "@teak/api/posthog";
 import type { ServerEventCatalog } from "@teak/shared/analytics";
-import type { PostHogBatch } from "@teak/shared/posthog";
 import { Effect } from "effect";
 import { estimateWorkersAiCostUsd } from "../ai/aiPricing";
 import { aiUsageNow } from "../ai/aiUsage";
@@ -36,9 +36,7 @@ export const createWorkflowTelemetry = (
 ): WorkflowTelemetry => {
   const batch: PostHogBatch = createWorkerBatch(env, options);
   return {
-    flush: async () => {
-      await batch.flush();
-    },
+    flush: () => Effect.runPromise(batch.flush.pipe(Effect.asVoid)),
     record: (event, properties, distinctId) => {
       batch.capture({
         distinctId,

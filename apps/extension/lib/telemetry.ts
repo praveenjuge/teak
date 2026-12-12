@@ -1,9 +1,9 @@
+import { createPostHogBatch } from "@teak/api/posthog";
 import type {
   ClientEventCatalog,
   ClientEventName,
 } from "@teak/shared/analytics";
-import { createPostHogBatch } from "@teak/shared/posthog";
-import { Data, Effect } from "effect";
+import { Effect } from "effect";
 import { browser } from "wxt/browser";
 import { captureOwner } from "./captureOwner";
 import { getPostHogProjectToken } from "./env";
@@ -12,11 +12,6 @@ type RecordEvents = (
   batch: ReturnType<typeof createPostHogBatch>,
   distinctId: string | undefined
 ) => void;
-
-/** A PostHog batch could not be sent. Telemetry never fails a caller. */
-class TelemetryNotSent extends Data.TaggedError("TelemetryNotSent")<{
-  readonly cause: unknown;
-}> {}
 
 const send = (record: RecordEvents): Effect.Effect<void> =>
   Effect.gen(function* () {
@@ -32,10 +27,7 @@ const send = (record: RecordEvents): Effect.Effect<void> =>
       token,
     });
     record(batch, yield* captureOwner);
-    yield* Effect.tryPromise({
-      try: () => batch.flush(),
-      catch: (cause) => new TelemetryNotSent({ cause }),
-    });
+    yield* batch.flush;
   }).pipe(Effect.ignore({ log: "Debug" }));
 
 export const captureExtensionEvent = <Name extends ClientEventName>(

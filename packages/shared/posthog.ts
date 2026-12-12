@@ -1,8 +1,5 @@
-import {
-  ignoreTelemetryError,
-  scrubTelemetryString,
-  scrubTelemetryValue,
-} from "./telemetry";
+import { scrubTelemetryString, scrubTelemetryValue } from "./telemetry";
+import { platformValue } from "./utils/platformValue";
 
 export const POSTHOG_INGEST_HOST = "https://us.i.posthog.com";
 export const POSTHOG_ASSETS_HOST = "https://us-assets.i.posthog.com";
@@ -17,13 +14,8 @@ export const posthogProjectId = (configured: string | undefined): string =>
   configured?.trim() || POSTHOG_PROJECT_ID;
 export const BACKEND_POSTHOG_LIB = "teak-backend";
 
-const DEFAULT_TIMEOUT_MS = 2000;
 const MAX_FRAMES = 50;
 const MAX_CAUSES = 3;
-// The unknown-user id for server errors with no signed-in owner. Events sent
-// with it skip person processing so they never create a fake person.
-const ANONYMOUS_DISTINCT_ID = "teak-anonymous";
-
 export type PostHogProperties = Record<string, unknown>;
 
 export interface PostHogEvent {
@@ -157,13 +149,8 @@ const describeError = (
   if (typeof error === "string") {
     return { type: "Error", value: error };
   }
-  try {
-    // JSON.stringify returns undefined for undefined, functions and symbols.
-    const json: string | undefined = JSON.stringify(error);
-    return { type: "Error", value: json ?? String(error) };
-  } catch {
-    return { type: "Error", value: String(error) };
-  }
+  const json = platformValue(() => JSON.stringify(error));
+  return { type: "Error", value: json ?? String(error) };
 };
 
 export const buildExceptionProperties = (
@@ -198,116 +185,5 @@ export const buildExceptionProperties = (
     ...(scrubTelemetryValue(options.properties ?? {}) as PostHogProperties),
     $exception_level: "error",
     $exception_list: exceptions,
-  };
-};
-
-export interface PostHogBatchOptions {
-  fetch?: typeof fetch;
-  /**
-   * Lets PostHog geolocate events from the sender's IP. Only a batch sent
-   * from the person's own device (the extension) sets it: from a server, the
-   * IP is the data center's, and GeoIP would write it onto the person.
-   */
-  geoip?: boolean;
-  host?: string;
-  lib: string;
-  libVersion?: string;
-  platform?: string;
-  timeoutMs?: number;
-  token: string | undefined;
-}
-
-export interface PostHogBatch {
-  capture: (input: PostHogCaptureInput) => void;
-  captureException: (error: unknown, input?: PostHogExceptionInput) => void;
-  readonly enabled: boolean;
-  flush: () => Promise<boolean>;
-  readonly size: number;
-}
-
-export const createPostHogBatch = (
-  options: PostHogBatchOptions
-): PostHogBatch => {
-  const token = options.token?.trim();
-  let host = options.host ?? POSTHOG_INGEST_HOST;
-  while (host.endsWith("/")) {
-    host = host.slice(0, -1);
-  }
-  const platform = options.platform ?? "node:javascript";
-  const send = options.fetch ?? ((...args) => fetch(...args));
-  let queue: PostHogEvent[] = [];
-
-  const enqueue = (input: PostHogCaptureInput, raw?: PostHogProperties) => {
-    if (!token) {
-      return;
-    }
-    ignoreTelemetryError(() => {
-      const distinctId = input.distinctId || ANONYMOUS_DISTINCT_ID;
-      queue.push({
-        distinct_id: distinctId,
-        event: input.event,
-        properties: {
-          ...(raw ??
-            (scrubTelemetryValue(input.properties ?? {}) as PostHogProperties)),
-          $lib: options.lib,
-          ...(options.geoip ? {} : { $geoip_disable: true }),
-          ...(options.libVersion ? { $lib_version: options.libVersion } : {}),
-          ...(input.distinctId ? {} : { $process_person_profile: false }),
-          ...(input.set ? { $set: input.set } : {}),
-        },
-        timestamp: input.timestamp ?? new Date().toISOString(),
-        ...(input.uuid ? { uuid: input.uuid } : {}),
-      });
-    });
-  };
-
-  return {
-    capture: (input) => enqueue(input),
-    captureException: (error, input = {}) => {
-      if (!token) {
-        return;
-      }
-      ignoreTelemetryError(() =>
-        enqueue(
-          { distinctId: input.distinctId, event: "$exception" },
-          buildExceptionProperties(error, {
-            handled: input.handled,
-            platform,
-            properties: input.properties,
-          })
-        )
-      );
-    },
-    get enabled() {
-      return Boolean(token);
-    },
-    flush: async () => {
-      if (!token || queue.length === 0) {
-        return false;
-      }
-      const batch = queue;
-      queue = [];
-      const controller = new AbortController();
-      const timer = setTimeout(
-        () => controller.abort(),
-        options.timeoutMs ?? DEFAULT_TIMEOUT_MS
-      );
-      try {
-        const response = await send(`${host}/batch/`, {
-          body: JSON.stringify({ api_key: token, batch }),
-          headers: { "Content-Type": "application/json" },
-          method: "POST",
-          signal: controller.signal,
-        });
-        return response.ok;
-      } catch {
-        return false;
-      } finally {
-        clearTimeout(timer);
-      }
-    },
-    get size() {
-      return queue.length;
-    },
   };
 };
