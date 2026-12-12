@@ -80,7 +80,7 @@ export const postHogReporter = (
         ...propertiesOf(fiber.getRef(References.CurrentLogAnnotations)),
         ...propertiesOf(attributes),
         ...(severity === "Info" ? {} : { "error.severity": severity }),
-        ...(span ? { trace_id: span.traceId } : {}),
+        ...(span?.sampled ? { trace_id: span.traceId } : {}),
       }),
     });
     waitUntil(batch.flush());

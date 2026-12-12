@@ -283,7 +283,9 @@
     // turned it on.
     "issues": { "enabled": true },
     // Every request, queue batch, cron and workflow step is traced (Workers
-    // dashboard, Observability > Traces). `enabled` above only turns on logs.
+    // dashboard, Observability > Traces): the runtime's own spans always,
+    // Effect's spans in TRACE_SAMPLE_RATE of runs (src/services/tracing.ts).
+    // `enabled` above only turns on logs.
     "traces": { "enabled": true, "head_sampling_rate": 1 }
   }
 }

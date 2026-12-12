@@ -126,8 +126,9 @@ export const logRecord = (
   if (cause.reasons.length > 0) {
     record.failure = Cause.pretty(cause).slice(0, MAX_STRING);
   }
+  // An untraced run's spans are no-ops; Workers Logs still carry its trace.
   const span = Context.getOrUndefined(fiber.context, Tracer.ParentSpan);
-  if (span) {
+  if (span?.sampled) {
     record.trace_id = span.traceId;
     record.span_id = span.spanId;
   }

@@ -6,7 +6,15 @@ import { codecFor, documentTable } from "../documents/tables";
 import { fakeBucket } from "../test/bucket";
 import { putVaultRows, wakeVault } from "../test/storage";
 import { doc } from "../test/vaultScenario";
-import { BACKUP_TASK, backupKey, backupPrefix, deleteBackups } from "./backup";
+import {
+  BACKUP_MAX_AGE_MS,
+  BACKUP_TASK,
+  backupKey,
+  backupPrefix,
+  backupStillCurrent,
+  deleteBackups,
+  parseLastBackup,
+} from "./backup";
 import type { UserVault } from "./userVault";
 
 // A vault's backup taken, changed and restored over bun:sqlite, with an
@@ -338,7 +346,7 @@ describe("vault backups", () => {
     expect(dueVaultSweeps(Date.UTC(2026, 11, 8, 2, 0))).not.toContain(
       BACKUP_TASK
     );
-    const { bucket, objects, state, vault } = await setUp();
+    const { bucket, db, objects, state, vault } = await setUp();
 
     state.failPuts = 1;
     expect(await vault.runSweeps(OWNER, [BACKUP_TASK])).toEqual({
@@ -347,11 +355,54 @@ describe("vault backups", () => {
     expect(state.puts).toBe(2);
     expect(objects.size).toBe(1);
 
+    // Nothing changed: no second backup, and nothing to fail.
     state.failPuts = 3;
+    expect(await vault.runSweeps(OWNER, [BACKUP_TASK])).toEqual({
+      failed: [],
+    });
+    expect(state.puts).toBe(2);
+
+    db.run("UPDATE cards SET content = 'Renamed' WHERE content = 'First'");
     expect(await vault.runSweeps(OWNER, [BACKUP_TASK])).toEqual({
       failed: [BACKUP_TASK],
     });
     expect(objects.size).toBe(1);
     expect(await deleteBackups(bucket, OWNER)).toBe(1);
+  });
+
+  test("a nightly backup skips a vault unchanged since one under a week old", async () => {
+    const { db, objects, vault } = await setUp();
+    await backUp(vault);
+    expect(await vault.backUp(OWNER)).toBeNull();
+    expect(objects.size).toBe(1);
+
+    // Each kind of change makes the next night's backup.
+    const changes = [
+      () => put(db, "cards", [doc("cards", { content: "Third" })]),
+      () => db.run("DELETE FROM card_text_contents"),
+      () => db.run("UPDATE cards SET content = 'Fist' WHERE content = 'First'"),
+      () => db.run("UPDATE cards SET updated_at = updated_at + 1"),
+    ];
+    for (const change of changes) {
+      change();
+      await backUp(vault);
+      expect(await vault.backUp(OWNER)).toBeNull();
+    }
+    expect(objects.size).toBe(1 + changes.length);
+    // Asked for, a backup is taken anyway; vault_meta isn't a change.
+    meta(db, "locale", "de");
+    expect(await vault.backUp(OWNER)).toBeNull();
+    expect(await vault.backUp(OWNER, { always: true })).not.toBeNull();
+  });
+
+  test("an unchanged vault is still backed up once its last backup is a week old", () => {
+    const last = { fingerprint: "f", takenAt: 0 };
+    expect(backupStillCurrent(last, "f", BACKUP_MAX_AGE_MS - 1)).toBe(true);
+    expect(backupStillCurrent(last, "f", BACKUP_MAX_AGE_MS)).toBe(false);
+    expect(backupStillCurrent(last, "g", 1)).toBe(false);
+    expect(backupStillCurrent(undefined, "f", 1)).toBe(false);
+    expect(parseLastBackup(JSON.stringify(last))).toEqual(last);
+    expect(parseLastBackup("not json")).toBeUndefined();
+    expect(parseLastBackup(undefined)).toBeUndefined();
   });
 });

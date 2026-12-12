@@ -10,7 +10,7 @@ import {
 import { reportError, withReportAttributes } from "./errorReporting";
 import { log, loggerLayer } from "./logging";
 import { observabilityLayer } from "./observability";
-import { makeCloudflareTracer } from "./tracing";
+import { makeCloudflareTracer, tracerLayer } from "./tracing";
 
 const originalConsole = { ...console };
 const originalFetch = globalThis.fetch;
@@ -218,6 +218,68 @@ describe("Cloudflare tracer", () => {
     expect(byName.parent?.status).toEqual({ code: "error", message: "nope" });
     expect(byName.parent?.exceptions).toMatchObject([{ message: "nope" }]);
     expect(spans.every((span) => span.ended)).toBe(true);
+  });
+});
+
+describe("trace sampling", () => {
+  const traced = Effect.fn("traced")(function* () {
+    yield* Effect.logInfo("inside");
+    return yield* Effect.currentSpan;
+  });
+
+  test("a sampled run's spans reach the runtime; an unsampled run's don't", async () => {
+    const sampled = fakeTracing();
+    const lines = captureConsole();
+    const span = await Effect.runPromise(
+      traced().pipe(
+        Effect.provide(
+          Layer.merge(
+            loggerLayer,
+            tracerLayer(sampled.api, 0.05, () => 0.01)
+          )
+        )
+      )
+    );
+    expect(sampled.spans.map((s) => s.name)).toEqual(["traced"]);
+    expect(lines[0]?.record.trace_id).toBe(span.traceId);
+
+    const unsampled = fakeTracing();
+    lines.length = 0;
+    await Effect.runPromise(
+      traced().pipe(
+        Effect.provide(
+          Layer.merge(
+            loggerLayer,
+            tracerLayer(unsampled.api, 0.05, () => 0.5)
+          )
+        )
+      )
+    );
+    expect(unsampled.spans).toEqual([]);
+    expect(lines[0]?.record.message).toBe("inside");
+    expect(lines[0]?.record).not.toHaveProperty("trace_id");
+  });
+
+  test("a run given two choices follows the inner one whole", async () => {
+    const inner = fakeTracing();
+    const outer = fakeTracing();
+    await Effect.runPromise(
+      traced().pipe(
+        Effect.provide(tracerLayer(inner.api, 1)),
+        Effect.provide(tracerLayer(outer.api, 0))
+      )
+    );
+    expect(inner.spans.map((s) => s.name)).toEqual(["traced"]);
+
+    const skipped = fakeTracing();
+    const kept = fakeTracing();
+    await Effect.runPromise(
+      traced().pipe(
+        Effect.provide(tracerLayer(skipped.api, 0)),
+        Effect.provide(tracerLayer(kept.api, 1))
+      )
+    );
+    expect([...skipped.spans, ...kept.spans]).toEqual([]);
   });
 });
 

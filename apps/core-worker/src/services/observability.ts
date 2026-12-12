@@ -29,7 +29,7 @@ export const observabilityLayer = (
 /**
  * The Workers tracer, mirrored to Effect DevTools in `bun run dev`: the
  * local stack sets `TEAK_DEVTOOLS_URL` to its relay (never deployed), and
- * each run's spans go there when it ends.
+ * every run is traced and its spans go there when it ends.
  */
 const devToolsTracer = (env: object, waitUntil?: WaitUntil) => {
   const relay =
@@ -37,7 +37,9 @@ const devToolsTracer = (env: object, waitUntil?: WaitUntil) => {
       ? env.TEAK_DEVTOOLS_URL
       : undefined;
   return relay && waitUntil
-    ? devToolsBatch(relay, waitUntil).pipe(Layer.provide(tracerLayer()))
+    ? devToolsBatch(relay, waitUntil).pipe(
+        Layer.provide(tracerLayer(undefined, 1))
+      )
     : tracerLayer();
 };
 

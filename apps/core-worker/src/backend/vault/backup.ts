@@ -1,5 +1,5 @@
-import { Effect } from "effect";
-import { Gunzip, Gzip } from "fflate";
+import { Effect, Option, Schema } from "effect";
+import { Gunzip } from "fflate";
 import { uuidUnsafe } from "../../services/crypto";
 import { newDocumentId } from "../writes/store";
 import { BackupBucket, type BackupBucketError } from "./backupBucket";
@@ -124,43 +124,32 @@ const joined = (parts: Uint8Array[], length: number) => {
   return whole;
 };
 
-export const writeBackup = (
+/** The backup's NDJSON in chunks of about CHUNK characters; fills `rows`. */
+function* backupChunks(
   sql: Sql,
-  header: BackupHeader
-): { bytes: Uint8Array; rows: Record<string, number> } => {
-  const parts: Uint8Array[] = [];
-  let length = 0;
-  const gzip = new Gzip({ level: 6 }, (chunk) => {
-    length += chunk.length;
-    if (length > MAX_BACKUP_BYTES) {
-      throw new Error(
-        `The vault's backup is past ${MAX_BACKUP_BYTES} bytes compressed`
-      );
-    }
-    parts.push(chunk);
-  });
-  const encoder = new TextEncoder();
+  header: BackupHeader,
+  rows: Record<string, number>
+): Generator<string> {
   let pending = "";
-  const emit = (value: unknown) => {
+  const line = (value: unknown) => {
     pending += `${JSON.stringify(value)}\n`;
-    if (pending.length >= CHUNK) {
-      gzip.push(encoder.encode(pending));
-      pending = "";
-    }
   };
-  emit(header);
-  const rows: Record<string, number> = {};
+  line(header);
   for (const table of backupTables(sql)) {
     const columns = columnsOf(sql, table);
-    emit({ c: columns, t: table });
+    line({ c: columns, t: table });
     const select = `SELECT rowid AS "__backup_rowid", ${columns.map(quote).join(", ")} FROM ${quote(table)} WHERE "__backup_rowid" > ? ORDER BY "__backup_rowid" LIMIT ${PAGE}`;
     let after = Number.MIN_SAFE_INTEGER;
     let count = 0;
     while (true) {
       const page = Array.from(sql.exec(select, after).raw());
       for (const [rowid, ...cells] of page) {
-        emit(cells.map(encodeCell));
+        line(cells.map(encodeCell));
         after = rowid as number;
+        if (pending.length >= CHUNK) {
+          yield pending;
+          pending = "";
+        }
       }
       count += page.length;
       if (page.length < PAGE) {
@@ -169,10 +158,129 @@ export const writeBackup = (
     }
     rows[table] = count;
   }
-  emit({ end: true, rows });
-  gzip.push(encoder.encode(pending), true);
-  return { bytes: joined(parts, length), rows };
+  line({ end: true, rows });
+  yield pending;
+}
+
+/**
+ * The vault in `sql` as a gzipped NDJSON backup, compressed by the runtime's
+ * own gzip as it's read. It awaits the compressor between chunks, so run it
+ * with the vault's input gate closed for a backup of one moment.
+ */
+export const writeBackup = Effect.fnUntraced(function* (
+  sql: Sql,
+  header: BackupHeader
+) {
+  const gzip = new CompressionStream("gzip");
+  const writer = gzip.writable.getWriter();
+  const reader = gzip.readable.getReader();
+  const encoder = new TextEncoder();
+  const rows: Record<string, number> = {};
+  const compress = Effect.gen(function* () {
+    for (const chunk of backupChunks(sql, header, rows)) {
+      yield* Effect.promise(() => writer.write(encoder.encode(chunk)));
+    }
+    yield* Effect.promise(() => writer.close());
+  });
+  const collect = Effect.gen(function* () {
+    const parts: Uint8Array[] = [];
+    let length = 0;
+    while (true) {
+      const { done, value } = yield* Effect.promise(() => reader.read());
+      if (done) {
+        return joined(parts, length);
+      }
+      length += value.length;
+      if (length > MAX_BACKUP_BYTES) {
+        yield* Effect.promise(() => reader.cancel().catch(() => undefined));
+        return yield* Effect.die(
+          new Error(
+            `The vault's backup is past ${MAX_BACKUP_BYTES} bytes compressed`
+          )
+        );
+      }
+      parts.push(value);
+    }
+  });
+  const [, bytes] = yield* Effect.all([compress, collect], {
+    concurrency: 2,
+  });
+  return { bytes, rows };
+});
+
+/** `vault_meta`'s key for the last nightly backup: its fingerprint and time. */
+export const LAST_BACKUP_KEY = "last_backup";
+
+/**
+ * A nightly backup is taken at least this often, changed or not, so the
+ * bucket's 30-day expiry always leaves several.
+ */
+export const BACKUP_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+const LastBackup = Schema.Struct({
+  fingerprint: Schema.String,
+  takenAt: Schema.Number,
+});
+export type LastBackup = typeof LastBackup.Type;
+
+/**
+ * What would change in a backup, summed up by SQLite itself: each table's
+ * row count and last rowid, the total length of each column, and the totals
+ * of its `*_at` columns (whole milliseconds, so an edit that stamps one moves
+ * its total). No row reaches JavaScript, so it costs far less than writing
+ * the backup. An edit that moves none of these (a value swapped in place for
+ * one as long, with no timestamp) goes unseen until the next change or the
+ * weekly backup (BACKUP_MAX_AGE_MS). `vault_meta` is left out: restores keep
+ * the vault's own, and the last backup is noted there.
+ */
+export const backupFingerprint = (sql: Sql): string => {
+  const withoutRowid = new Set(
+    sql
+      .exec<{ name: string }>(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE '%WITHOUT ROWID%'"
+      )
+      .toArray()
+      .map((table) => table.name)
+  );
+  return backupTables(sql)
+    .filter((table) => !LIVE_TABLES.has(table))
+    .map((table) => {
+      const columns = columnsOf(sql, table);
+      const totals = [
+        "count(*)",
+        ...(withoutRowid.has(table) ? [] : ["max(rowid)"]),
+        ...columns.map((column) => `total(length(${quote(column)}))`),
+        ...columns
+          .filter((column) => column.endsWith("_at"))
+          .map((column) => `total(${quote(column)})`),
+      ];
+      const [values] = Array.from(
+        sql.exec(`SELECT ${totals.join(", ")} FROM ${quote(table)}`).raw()
+      );
+      return `${table}:${(values ?? []).join(",")}`;
+    })
+    .join(";");
 };
+
+/** Whether `last` still covers a vault whose fingerprint is `fingerprint`. */
+export const backupStillCurrent = (
+  last: LastBackup | undefined,
+  fingerprint: string,
+  now: number
+): boolean =>
+  last !== undefined &&
+  last.fingerprint === fingerprint &&
+  now - last.takenAt < BACKUP_MAX_AGE_MS;
+
+/** The last backup `vault_meta` noted, if one is there and readable. */
+export const parseLastBackup = (
+  value: string | undefined
+): LastBackup | undefined =>
+  value === undefined
+    ? undefined
+    : Option.getOrUndefined(
+        Schema.decodeUnknownOption(Schema.fromJsonString(LastBackup))(value)
+      );
 
 /** Stores the backup's bytes with its header as metadata, retried twice. */
 export const storeBackup = (
