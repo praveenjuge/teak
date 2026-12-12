@@ -4,6 +4,7 @@ import {
   resize,
   SamplingFilter,
 } from "@cf-wasm/photon/others";
+import { Effect } from "effect";
 import type { FetchedAsset } from "../../src/pageArchive/inline";
 import type { ResizeImage } from "./jobs";
 
@@ -29,10 +30,10 @@ const hasAlpha = (image: PhotonImage): boolean => {
  * out as JPEG; anything with transparency as PNG. Null keeps the original:
  * an image Photon can't read, one too big to decode, or a result no smaller.
  */
-export const resizeWithPhoton = (
+const resizeEffect = Effect.fn("resizeWithPhoton")(function* (
   asset: FetchedAsset,
   width: number
-): FetchedAsset | null => {
+): Effect.fn.Return<FetchedAsset | null> {
   const contentType = asset.contentType.split(";")[0]?.trim().toLowerCase();
   const sourceWidth = asset.width ?? 0;
   const sourceHeight = asset.height ?? 0;
@@ -45,31 +46,41 @@ export const resizeWithPhoton = (
     return null;
   }
   const height = Math.max(1, Math.round((sourceHeight * width) / sourceWidth));
-  let source: PhotonImage | undefined;
-  let resized: PhotonImage | undefined;
-  try {
-    source = PhotonImage.new_from_byteslice(asset.body);
-    resized = resize(source, width, height, SamplingFilter.Triangle);
-    const png = contentType !== "image/jpeg" && hasAlpha(resized);
-    const body = png
-      ? resized.get_bytes()
-      : resized.get_bytes_jpeg(JPEG_QUALITY);
-    if (body.byteLength === 0 || body.byteLength >= asset.body.byteLength) {
-      return null;
-    }
-    return {
-      body,
-      contentType: png ? "image/png" : "image/jpeg",
-      height,
-      width,
-    };
-  } catch {
-    return null;
-  } finally {
-    resized?.free();
-    source?.free();
-  }
-};
+  return yield* Effect.gen(function* () {
+    const release = (image: PhotonImage) => Effect.sync(() => image.free());
+    const source = yield* Effect.acquireRelease(
+      Effect.try(() => PhotonImage.new_from_byteslice(asset.body)),
+      release
+    );
+    const resized = yield* Effect.acquireRelease(
+      Effect.try(() => resize(source, width, height, SamplingFilter.Triangle)),
+      release
+    );
+    return yield* Effect.try(() => {
+      const png = contentType !== "image/jpeg" && hasAlpha(resized);
+      const body = png
+        ? resized.get_bytes()
+        : resized.get_bytes_jpeg(JPEG_QUALITY);
+      if (body.byteLength === 0 || body.byteLength >= asset.body.byteLength) {
+        return null;
+      }
+      return {
+        body,
+        contentType: png ? "image/png" : "image/jpeg",
+        height,
+        width,
+      };
+    });
+  }).pipe(
+    Effect.scoped,
+    Effect.orElseSucceed(() => null)
+  );
+});
+
+export const resizeWithPhoton = (
+  asset: FetchedAsset,
+  width: number
+): FetchedAsset | null => Effect.runSync(resizeEffect(asset, width));
 
 /**
  * Photon, started from its module's bytes, as the archive's resizer. Every
@@ -81,5 +92,5 @@ export const createPhotonResizer = (
   if (!initPhoton.initialized) {
     initPhoton.sync({ module: new WebAssembly.Module(wasm) });
   }
-  return (asset, width) => Promise.resolve(resizeWithPhoton(asset, width));
+  return (asset, width) => Effect.runPromise(resizeEffect(asset, width));
 };

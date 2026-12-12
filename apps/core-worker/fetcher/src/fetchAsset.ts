@@ -1,10 +1,13 @@
+import { Effect, Result } from "effect";
 import {
   type DnsResolver,
   type PinnedFetch,
-  readBodyWithLimit,
   SsrfError,
-  safeFetch,
 } from "../../../../packages/shared/files/ssrf";
+import {
+  readBodyWithLimitEffect,
+  safeFetchEffect,
+} from "../../src/http/safeFetch";
 import {
   FILES_REMOTE_ASSET_MAX_BYTES,
   FILES_REMOTE_ASSET_MAX_URL_LENGTH,
@@ -87,11 +90,18 @@ const skip = (
   ...(status === undefined ? {} : { status }),
 });
 
-export const fetchRemoteAsset = async (
+export const discardBody = (response: Response) => {
+  const body = response.body;
+  return body
+    ? Effect.ignore(Effect.tryPromise(() => body.cancel()))
+    : Effect.void;
+};
+
+export const fetchRemoteAsset = Effect.fn("fetchRemoteAsset")(function* (
   request: FetcherRequest,
   { pinnedFetch, resolveDns }: FetchAssetDeps,
   signal?: AbortSignal
-): Promise<FetchAssetOutcome> => {
+): Effect.fn.Return<FetchAssetOutcome> {
   const maxBytes = FILES_REMOTE_ASSET_MAX_BYTES[request.kind];
   const fetchHop: PinnedFetch = (url, addresses, init) => {
     const referer = refererFor(request.pageUrl, url);
@@ -101,9 +111,8 @@ export const fetchRemoteAsset = async (
     }
     return pinnedFetch(url, addresses, { ...init, headers });
   };
-  let response: Response;
-  try {
-    ({ response } = await safeFetch(
+  const fetched = yield* Effect.result(
+    safeFetchEffect(
       request.url,
       resolveDns,
       // The browser the page scrape presents as. Some image CDNs block other
@@ -114,22 +123,25 @@ export const fetchRemoteAsset = async (
         ...(signal ? { signal } : {}),
       },
       fetchHop
-    ));
-  } catch (error) {
+    )
+  );
+  if (Result.isFailure(fetched)) {
+    const error = fetched.failure;
     if (error instanceof SsrfError) {
       return skip("blocked_url");
     }
     return skip("fetch_failed");
   }
 
+  const { response } = fetched.success;
   if (!response.ok) {
-    await response.body?.cancel().catch(() => undefined);
+    yield* discardBody(response);
     return skip("http_error", response.status);
   }
 
   const contentLength = Number(response.headers.get("content-length"));
   if (Number.isFinite(contentLength) && contentLength > maxBytes) {
-    await response.body?.cancel().catch(() => undefined);
+    yield* discardBody(response);
     return skip("too_large");
   }
 
@@ -141,18 +153,20 @@ export const fetchRemoteAsset = async (
   if (
     !(contentType && isRemoteAssetContentTypeAllowed(request.kind, contentType))
   ) {
-    await response.body?.cancel().catch(() => undefined);
+    yield* discardBody(response);
     return skip("unsupported_type");
   }
 
-  let bytes: Uint8Array;
-  try {
-    bytes = await readBodyWithLimit(response, maxBytes);
-  } catch (error) {
+  const read = yield* Effect.result(
+    readBodyWithLimitEffect(response, maxBytes)
+  );
+  if (Result.isFailure(read)) {
+    const error = read.failure;
     return error instanceof Error && error.message.startsWith("body_too_large")
       ? skip("too_large")
       : skip("fetch_failed");
   }
+  const bytes = read.success;
   if (!bytes.byteLength) {
     return skip("empty");
   }
@@ -164,4 +178,4 @@ export const fetchRemoteAsset = async (
   return dimensions
     ? { bytes, contentType, ok: true, ...dimensions }
     : skip("invalid_image");
-};
+});

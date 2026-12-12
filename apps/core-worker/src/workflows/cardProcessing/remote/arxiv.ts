@@ -205,10 +205,7 @@ export const arxivDetails = (
       return null;
     }
     const { takeArxivSlot } = deps;
-    if (
-      takeArxivSlot &&
-      !(yield* Effect.promise(async () => await takeArxivSlot()))
-    ) {
+    if (takeArxivSlot && !(yield* Effect.promise(() => takeArxivSlot()))) {
       return null;
     }
     const { text } = yield* remoteText(arxivApiUrl(id), deps, {

@@ -196,11 +196,14 @@ export const transcribeFoundEpisode = Effect.fn(
   const transcribe = Effect.gen(function* () {
     // The run's bucket goes through the deletion gate, so account deletion
     // can fence the key and abort an upload in flight.
-    const download = yield* call(() =>
-      downloadEpisodeToR2(job.env.BUCKET, key, episode.audioUrl, {
+    const download = yield* downloadEpisodeToR2(
+      job.env.BUCKET,
+      key,
+      episode.audioUrl,
+      {
         pinnedFetch: job.deps.podcastFetch.episode,
         resolveDns: job.deps.resolveDns,
-      })
+      }
     );
     if (!download.stored) {
       return miss(download.reason);

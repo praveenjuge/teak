@@ -24,7 +24,7 @@ import {
   isAiProviderCapacityError,
   saveCardAi,
 } from "./aiMetadata";
-import { fetchVideoCaptions, hasCaptionSource } from "./captions/index";
+import { hasCaptionSource, lookupVideoCaptions } from "./captions/index";
 import {
   type CardDoc,
   type CardJob,
@@ -206,12 +206,10 @@ const videoCaptions = Effect.fn(function* (job: CardJob, card: CardDoc) {
     return;
   }
   return (
-    (yield* call(() =>
-      fetchVideoCaptions(card.url as string, {
-        pinnedFetch: job.deps.pinnedFetch,
-        resolveDns: job.deps.resolveDns,
-      })
-    )) ?? undefined
+    (yield* lookupVideoCaptions(card.url as string, {
+      pinnedFetch: job.deps.pinnedFetch,
+      resolveDns: job.deps.resolveDns,
+    })) ?? undefined
   );
 });
 

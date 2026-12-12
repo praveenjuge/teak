@@ -4,11 +4,7 @@
  * third party builds its client here and a breaking minor release touches
  * this file alone.
  */
-import {
-  type DnsResolver,
-  type PinnedFetch,
-  safeFetch,
-} from "@teak/shared/files/ssrf";
+import type { DnsResolver, PinnedFetch } from "@teak/shared/files/ssrf";
 import { Effect, Layer, Option } from "effect";
 import {
   FetchHttpClient,
@@ -17,6 +13,7 @@ import {
   HttpClientResponse,
 } from "effect/http";
 import { TEAKBOT_USER_AGENT } from "../userAgent";
+import { safeFetchEffect } from "./safeFetch";
 
 /** How a request reaches another site: pinned to an address the SSRF rules checked. */
 export interface SafeHttpDeps {
@@ -30,10 +27,14 @@ export interface SafeHttpDeps {
  */
 const checkedFetch =
   ({ pinnedFetch, resolveDns }: SafeHttpDeps): typeof globalThis.fetch =>
-  async (input, init) => {
+  (input, init) => {
     const url = input instanceof Request ? input.url : String(input);
-    const { response } = await safeFetch(url, resolveDns, init, pinnedFetch);
-    return response;
+    return Effect.runPromise(
+      safeFetchEffect(url, resolveDns, init, pinnedFetch).pipe(
+        Effect.map(({ response }) => response)
+      ),
+      { signal: init?.signal ?? undefined }
+    );
   };
 
 /**
@@ -83,6 +84,7 @@ export const vendorHttpClient = (
         FetchHttpClient.Fetch,
         fetcher ??
           ((input: RequestInfo | URL, init?: RequestInit) =>
+            // biome-ignore lint/plugin/no-promise-code: A vendor transport must dispatch through the platform fetch active at request time.
             globalThis.fetch(input, init))
       )
     )
@@ -90,9 +92,11 @@ export const vendorHttpClient = (
 
 /** Cancels an answer's body Teak won't read, so the connection is freed. */
 export const discardBody = (response: HttpClientResponse.HttpClientResponse) =>
-  Effect.promise(
-    () =>
-      Option.getOrUndefined(HttpClientResponse.toWeb(response))
-        ?.body?.cancel()
-        .catch(() => undefined) ?? Promise.resolve()
-  );
+  Effect.suspend(() => {
+    const body = Option.getOrUndefined(
+      HttpClientResponse.toWeb(response)
+    )?.body;
+    return body
+      ? Effect.ignore(Effect.tryPromise(() => body.cancel()))
+      : Effect.void;
+  });

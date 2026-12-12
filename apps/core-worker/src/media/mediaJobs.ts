@@ -33,6 +33,7 @@ import {
 import { FilesBucket, type R2ReadFailed } from "../services";
 import { log } from "../services/logging";
 import { MAX_PDF_TEXT_PAGES, textFacts } from "../storage/inspect";
+import { containerStep } from "./containerPool";
 import {
   RendererDeclined,
   type RendererEnv,
@@ -110,29 +111,32 @@ export const r2SourceOpener = (
   key: string
 ): (() => Promise<RendererSource>) => {
   let etag: string | null = null;
-  return async () => {
-    const object = await bucket.get(key);
-    if (!object) {
-      throw new OpFailure("source_not_found");
-    }
-    if (
-      (etag !== null && object.httpEtag !== etag) ||
-      object.size > FILES_UPLOAD_MAX_BYTES
-    ) {
-      await object.body.cancel();
-      throw new OpFailure(
-        etag !== null && object.httpEtag !== etag
-          ? "source_changed"
-          : "source_too_large"
-      );
-    }
-    etag = object.httpEtag;
-    return {
-      body: object.body,
-      contentType: object.httpMetadata?.contentType,
-      size: object.size,
-    };
-  };
+  return () =>
+    runOpEffect(
+      Effect.gen(function* () {
+        const object = yield* containerStep(() => bucket.get(key));
+        if (!object) {
+          throw new OpFailure("source_not_found");
+        }
+        if (
+          (etag !== null && object.httpEtag !== etag) ||
+          object.size > FILES_UPLOAD_MAX_BYTES
+        ) {
+          yield* containerStep(() => object.body.cancel());
+          throw new OpFailure(
+            etag !== null && object.httpEtag !== etag
+              ? "source_changed"
+              : "source_too_large"
+          );
+        }
+        etag = object.httpEtag;
+        return {
+          body: object.body,
+          contentType: object.httpMetadata?.contentType,
+          size: object.size,
+        };
+      })
+    );
 };
 
 const positiveNumber = (value: unknown): number | null =>
@@ -526,10 +530,18 @@ const transcribe = (
       WorkersAiTranscriptionModel.layer(FILES_TRANSCRIPTION_MODEL, {
         run: (model, whisperInput) =>
           ai.run(model as never, whisperInput as never),
-        openRecording: async (key) => {
-          const source = await r2SourceOpener(env.BUCKET, key)();
-          return { body: source.body, contentType: source.contentType ?? null };
-        },
+        openRecording: (key) =>
+          runOpEffect(
+            Effect.gen(function* () {
+              const source = yield* containerStep(
+                r2SourceOpener(env.BUCKET, key)
+              );
+              return {
+                body: source.body,
+                contentType: source.contentType ?? null,
+              };
+            })
+          ),
       })
     )
   );

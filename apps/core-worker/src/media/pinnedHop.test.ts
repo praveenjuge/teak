@@ -1,12 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { SsrfError, safeFetch } from "@teak/shared/files/ssrf";
+import { SsrfError } from "@teak/shared/files/ssrf";
+import { Effect } from "effect";
 import { createDohResolver } from "../dns";
+import { safeFetchEffect } from "../http/safeFetch";
 import { createContainerNetwork } from "../test/cardProcessingKit";
 import { dohServer } from "../test/dohServer";
 import {
   createContainerPinnedFetch,
   createContainerStreamingFetch,
 } from "./pinnedHop";
+
+const safeFetch = (...args: Parameters<typeof safeFetchEffect>) =>
+  Effect.runPromise(safeFetchEffect(...args));
 
 const PUBLIC = "93.184.216.34";
 

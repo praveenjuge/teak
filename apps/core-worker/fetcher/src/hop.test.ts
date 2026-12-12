@@ -165,6 +165,28 @@ describe("fetcher streamed hop", () => {
     expect(source.state.pulled).toBeLessThan(50);
   });
 
+  test("client cancellation releases a stalled upstream and its streaming slot", async () => {
+    const reasons: unknown[] = [];
+    const { stream } = setup(
+      () =>
+        new Response(
+          new ReadableStream({
+            cancel(reason) {
+              reasons.push(reason);
+            },
+          })
+        )
+    );
+    const first = await stream({});
+    expect(first.status).toBe(200);
+    expect((await stream({})).status).toBe(503);
+    await first.body?.cancel("disconnected");
+    expect(reasons).toEqual(["disconnected"]);
+    const next = await stream({});
+    expect(next.status).toBe(200);
+    await next.body?.cancel();
+  });
+
   test("one stream at a time, and the slot comes back when its body ends", async () => {
     const { hop, stream } = setup(() => new Response(upstream(4).body));
     const first = await stream({ maxBytes: 10 * MiB });

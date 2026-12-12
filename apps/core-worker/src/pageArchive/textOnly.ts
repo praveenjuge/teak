@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { resolveHttpUrl } from "./css";
 import {
   atEndTag,
@@ -61,12 +62,12 @@ interface TextBlock {
 const TEXT_ONLY_STYLE =
   "body{max-width:42rem;margin:2rem auto;padding:0 1rem;font:16px/1.6 system-ui,sans-serif;color:#1a1a1a;background:#fff}header{color:#666;font-size:.875rem;border-bottom:1px solid #e5e5e5;margin-bottom:1.5rem}pre{white-space:pre-wrap}a{color:#0b57d0}blockquote{border-left:3px solid #ddd;margin-left:0;padding-left:1rem;color:#444}";
 
-export const buildTextOnlyDocument = async (
+export const buildTextOnlyDocument = Effect.fnUntraced(function* (
   html: string,
   page: TextOnlyPage,
   header: string,
   budgetBytes: number
-): Promise<string> => {
+) {
   const blocks: TextBlock[] = [];
   let current: TextBlock = { runs: [], tag: "p" };
   let link: string | undefined;
@@ -81,57 +82,59 @@ export const buildTextOnlyDocument = async (
     }
     current = { runs: [], tag: nextTag };
   };
-  await createRewriter()
-    .on(SKIPPED_TEXT, {
-      element(element) {
-        skipDepth += 1;
-        atEndTag(element, () => {
-          skipDepth = Math.max(0, skipDepth - 1);
-        });
-      },
-    })
-    .on("*", {
-      element(element) {
-        const tag = element.tagName.toLowerCase();
-        if (TEXT_BLOCKS.has(tag) || PARAGRAPH_LIKE.has(tag) || tag === "br") {
-          if (tag === "br") {
-            current.runs.push({ text: "\n" });
+  yield* Effect.tryPromise(() =>
+    createRewriter()
+      .on(SKIPPED_TEXT, {
+        element(element) {
+          skipDepth += 1;
+          atEndTag(element, () => {
+            skipDepth = Math.max(0, skipDepth - 1);
+          });
+        },
+      })
+      .on("*", {
+        element(element) {
+          const tag = element.tagName.toLowerCase();
+          if (TEXT_BLOCKS.has(tag) || PARAGRAPH_LIKE.has(tag) || tag === "br") {
+            if (tag === "br") {
+              current.runs.push({ text: "\n" });
+              return;
+            }
+            flush(TEXT_BLOCKS.has(tag) ? tag : "p");
+            atEndTag(element, () => flush("p"));
+          }
+        },
+      })
+      .on("a[href]", {
+        element(element) {
+          const resolved = resolveHttpUrl(
+            readAttribute(element, "href") ?? "",
+            page.baseUrl
+          );
+          link = resolved ?? undefined;
+          atEndTag(element, () => {
+            link = undefined;
+          });
+        },
+      })
+      // The whole document's text, so a page without a <body> tag keeps its
+      // words; the title and other head text are skipped above.
+      .onDocument({
+        text(text) {
+          if (skipDepth > 0 || !text.text) {
             return;
           }
-          flush(TEXT_BLOCKS.has(tag) ? tag : "p");
-          atEndTag(element, () => flush("p"));
-        }
-      },
-    })
-    .on("a[href]", {
-      element(element) {
-        const resolved = resolveHttpUrl(
-          readAttribute(element, "href") ?? "",
-          page.baseUrl
-        );
-        link = resolved ?? undefined;
-        atEndTag(element, () => {
-          link = undefined;
-        });
-      },
-    })
-    // The whole document's text, so a page without a <body> tag keeps its
-    // words; the title and other head text are skipped above.
-    .onDocument({
-      text(text) {
-        if (skipDepth > 0 || !text.text) {
-          return;
-        }
-        const last = current.runs.at(-1);
-        if (last && last.href === link) {
-          last.text += text.text;
-        } else {
-          current.runs.push({ href: link, text: text.text });
-        }
-      },
-    })
-    .transform(htmlResponse(html))
-    .text();
+          const last = current.runs.at(-1);
+          if (last && last.href === link) {
+            last.text += text.text;
+          } else {
+            current.runs.push({ href: link, text: text.text });
+          }
+        },
+      })
+      .transform(htmlResponse(html))
+      .text()
+  );
   flush();
 
   const render = (block: TextBlock) => {
@@ -170,4 +173,4 @@ export const buildTextOnlyDocument = async (
     parts.push(rendered);
   }
   return `${opening}${parts.join("")}${closing}`;
-};
+});

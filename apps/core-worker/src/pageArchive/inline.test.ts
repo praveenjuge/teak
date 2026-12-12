@@ -309,3 +309,39 @@ describe("buildPageArchive: text-only", () => {
     expect(result.html).toContain("default-src 'none'");
   });
 });
+
+test("interrupting an archive cancels the four active downloads and starts no more", async () => {
+  const controller = new AbortController();
+  const started = Promise.withResolvers<void>();
+  const signals: AbortSignal[] = [];
+  const pending = archive(
+    Array.from({ length: 12 }, (_, index) => `<img src="/${index}.png">`).join(
+      ""
+    ),
+    {
+      ...fakeDeps(),
+      fetchAsset: (_url, _kind, signal) => {
+        if (!signal) {
+          throw new Error("Missing signal");
+        }
+        signals.push(signal);
+        if (signals.length === 4) {
+          started.resolve();
+        }
+        return new Promise((resolve) => {
+          signal.addEventListener("abort", () => resolve(null), { once: true });
+        });
+      },
+    },
+    { signal: controller.signal }
+  );
+  await started.promise;
+  controller.abort();
+  await expect(pending).rejects.toThrow();
+  expect(signals.map((signal) => signal.aborted)).toEqual([
+    true,
+    true,
+    true,
+    true,
+  ]);
+});

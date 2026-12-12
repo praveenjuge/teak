@@ -1,7 +1,10 @@
+import { Effect, Result } from "effect";
+import { FetchHttpClient, HttpClient } from "effect/http";
 import {
   FETCHER_HOP_PATH,
   FETCHER_HOP_RESPONSE_HEADERS,
 } from "../fetcher/src/protocol";
+import { discardBody, vendorHttpClientLayer } from "../src/http/safeHttpClient";
 import { rendererUnavailable } from "../src/media/mediaRenderer";
 
 // The link fetcher Container on the E2E stack, which has no Containers. It
@@ -14,12 +17,11 @@ import { rendererUnavailable } from "../src/media/mediaRenderer";
 export const E2E_FORWARD_SEGMENT = "teak-e2e-forward";
 
 export const e2eForwardTarget = (url: string): string | null => {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
+  const parsedResult = Result.try(() => new URL(url));
+  if (Result.isFailure(parsedResult)) {
     return null;
   }
+  const parsed: URL = parsedResult.success;
   const match = new RegExp(
     `^/${E2E_FORWARD_SEGMENT}/(\\d{2,5})(/.*)?$`,
     "u"
@@ -32,15 +34,17 @@ export const e2eForwardTarget = (url: string): string | null => {
 
 const containerMissing = () => rendererUnavailable("container_missing");
 
-export class FakeLinkFetcher {
-  async fetch(request: Request): Promise<Response> {
+const forward = Effect.fn("forward")(
+  function* (request: Request) {
     if (
       request.method !== "POST" ||
       new URL(request.url).pathname !== FETCHER_HOP_PATH
     ) {
       return containerMissing();
     }
-    const hop = (await request.json().catch(() => null)) as {
+    const hop = (yield* Effect.tryPromise(() => request.json()).pipe(
+      Effect.orElseSucceed(() => null)
+    )) as {
       method?: unknown;
       url?: unknown;
     } | null;
@@ -49,26 +53,33 @@ export class FakeLinkFetcher {
     if (!target) {
       return containerMissing();
     }
-    let upstream: Response;
-    try {
-      upstream = await fetch(target, {
-        method: hop?.method === "HEAD" ? "HEAD" : "GET",
-        redirect: "manual",
-      });
-    } catch {
+    const client = yield* HttpClient.HttpClient;
+    const opened = yield* Effect.result(
+      hop?.method === "HEAD" ? client.head(target) : client.get(target)
+    );
+    if (Result.isFailure(opened)) {
       return Response.json(
         { error: "skipped", reason: "fetch_failed" },
         { status: 422 }
       );
     }
-    await upstream.body?.cancel().catch(() => undefined);
+    const upstream = opened.success;
+    yield* discardBody(upstream);
     const headers = new Headers({
       [FETCHER_HOP_RESPONSE_HEADERS.status]: String(upstream.status),
     });
-    const location = upstream.headers.get("location");
+    const location = upstream.headers.location;
     if (location) {
       headers.set(FETCHER_HOP_RESPONSE_HEADERS.location, location);
     }
     return new Response(null, { headers, status: 200 });
+  },
+  Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
+  Effect.provide(vendorHttpClientLayer)
+);
+
+export class FakeLinkFetcher {
+  fetch(request: Request): Promise<Response> {
+    return Effect.runPromise(forward(request), { signal: request.signal });
   }
 }

@@ -1,27 +1,28 @@
+import { type Cause, Effect } from "effect";
 import {
   PAGE_SNAPSHOT_MAX_BYTES,
   PAGE_SNAPSHOT_MAX_RAW_BYTES,
 } from "../../../../packages/shared/files/pageArchive";
 import {
-  readBodyWithLimit,
-  safeFetch,
-} from "../../../../packages/shared/files/ssrf";
+  readBodyWithLimitEffect,
+  safeFetchEffect,
+} from "../../src/http/safeFetch";
+import { parseArticleEffect } from "../../src/pageArchive/articleParse";
 import {
-  type ParsedArticle,
-  parseArticle,
-} from "../../src/pageArchive/articleParse";
-import {
-  buildPageArchive,
-  type FetchedAsset,
   PAGE_ARCHIVE_LEAN_MAX_INPUT_BYTES,
   PAGE_ARCHIVE_LEAN_MAX_REQUESTS,
   PAGE_ARCHIVE_MAX_TEXT_BYTES,
   type PageArchive,
   type PageArchiveDeps,
+  pageArchive,
 } from "../../src/pageArchive/inline";
 import { isRemoteAssetPageUrl } from "../../src/protocol/remoteAsset";
 import { TEAKBOT_USER_AGENT } from "../../src/userAgent";
-import { type FetchAssetDeps, fetchRemoteAsset } from "./fetchAsset";
+import {
+  discardBody,
+  type FetchAssetDeps,
+  fetchRemoteAsset,
+} from "./fetchAsset";
 import {
   FETCHER_ARCHIVE_MAX_TIMEOUT_MS,
   type FetcherArchiveJob,
@@ -103,26 +104,28 @@ export const parseArticleJob = (value: unknown): FetcherArticleJob | null => {
 };
 
 /** The page the extension sent or the Worker fetched, gunzipped. */
-const gunzipPage = async (
+const gunzipPage = Effect.fn("gunzipPage")(function* (
   gzipped: Uint8Array<ArrayBuffer>
-): Promise<JobOutcome<string>> => {
+): Effect.fn.Return<JobOutcome<string>> {
   if (gzipped.byteLength > PAGE_SNAPSHOT_MAX_BYTES) {
     return { ok: false, reason: "too_large" };
   }
-  const unzipped = await readBodyWithLimit(
+  const unzipped = yield* readBodyWithLimitEffect(
     new Response(
       new Blob([gzipped]).stream().pipeThrough(new DecompressionStream("gzip"))
     ),
     PAGE_SNAPSHOT_MAX_RAW_BYTES
-  ).catch((error: unknown) =>
-    error instanceof Error && error.message.startsWith("body_too_large")
-      ? ("too_large" as const)
-      : ("invalid_page" as const)
+  ).pipe(
+    Effect.orElseSucceed((error) =>
+      error instanceof Error && error.message.startsWith("body_too_large")
+        ? ("too_large" as const)
+        : ("invalid_page" as const)
+    )
   );
   return typeof unzipped === "string"
     ? { ok: false, reason: unzipped }
     : { ok: true, value: new TextDecoder("utf-8").decode(unzipped) };
-};
+});
 
 /**
  * The archive's fetches, all under the same checks as every other fetch
@@ -133,36 +136,53 @@ export const createJobFetchers = (
   deps: JobDeps,
   pageUrl: string
 ): PageArchiveDeps => {
-  const fetchTextOrThrow = async (
+  const subresourceSignal = (signal?: AbortSignal) => {
+    const timeout = AbortSignal.timeout(SUBRESOURCE_TIMEOUT_MS);
+    return signal ? AbortSignal.any([signal, timeout]) : timeout;
+  };
+  const fetchTextOrThrow = Effect.fn("fetchText")(function* (
     url: string,
-    accept: string
-  ): Promise<FetchedAsset | null> => {
-    const { finalUrl, response } = await safeFetch(
+    accept: string,
+    signal?: AbortSignal
+  ) {
+    const { finalUrl, response } = yield* safeFetchEffect(
       url,
       deps.resolveDns,
       {
         headers: { accept, "user-agent": TEAKBOT_USER_AGENT },
-        signal: AbortSignal.timeout(SUBRESOURCE_TIMEOUT_MS),
+        signal: subresourceSignal(signal),
       },
       deps.pinnedFetch
     );
     if (!response.ok) {
-      await response.body?.cancel().catch(() => undefined);
+      yield* discardBody(response);
       return null;
     }
     return {
-      body: await readBodyWithLimit(response, PAGE_ARCHIVE_MAX_TEXT_BYTES),
+      body: yield* readBodyWithLimitEffect(
+        response,
+        PAGE_ARCHIVE_MAX_TEXT_BYTES
+      ),
       contentType: response.headers.get("content-type") ?? "",
       finalUrl,
     };
-  };
-  const fetchText = (url: string, accept: string) =>
-    fetchTextOrThrow(url, accept).catch(() => null);
-  const fetchImage = async (url: string): Promise<FetchedAsset | null> => {
-    const outcome = await fetchRemoteAsset(
+  });
+  // PageArchiveDeps accepts Promise callbacks for each subresource.
+  const fetchText = (url: string, accept: string, signal?: AbortSignal) =>
+    Effect.runPromise(
+      fetchTextOrThrow(url, accept, signal).pipe(
+        Effect.orElseSucceed(() => null)
+      ),
+      { signal }
+    );
+  const fetchImage = Effect.fn("fetchImage")(function* (
+    url: string,
+    signal?: AbortSignal
+  ) {
+    const outcome = yield* fetchRemoteAsset(
       { kind: "image", pageUrl, url },
       deps,
-      AbortSignal.timeout(SUBRESOURCE_TIMEOUT_MS)
+      subresourceSignal(signal)
     );
     return outcome.ok
       ? {
@@ -172,31 +192,33 @@ export const createJobFetchers = (
           ...(outcome.height ? { height: outcome.height } : {}),
         }
       : null;
-  };
+  });
   const { resizeImage } = deps;
   return {
-    fetchAsset: (url, kind) =>
+    fetchAsset: (url, kind, signal) =>
       kind === "image"
-        ? fetchImage(url)
-        : fetchText(url, "font/woff2, font/woff, */*;q=0.1"),
-    fetchText: (url) => fetchText(url, "text/css, */*;q=0.1"),
+        ? Effect.runPromise(fetchImage(url, signal), { signal })
+        : fetchText(url, "font/woff2, font/woff, */*;q=0.1", signal),
+    fetchText: (url, signal) => fetchText(url, "text/css, */*;q=0.1", signal),
     ...(resizeImage ? { images: { resize: resizeImage } } : {}),
   };
 };
 
 /** `/archive-page`: the saved copy of the gzipped page in `body`. */
-export const runArchiveJob = async (
+export const runArchiveJob = Effect.fn("runArchiveJob")(function* (
   job: FetcherArchiveJob,
   body: Uint8Array<ArrayBuffer>,
-  deps: JobDeps
-): Promise<JobOutcome<PageArchive>> => {
+  deps: JobDeps,
+  signal?: AbortSignal
+): Effect.fn.Return<JobOutcome<PageArchive>, Cause.UnknownError> {
   const deadline = Date.now() + job.timeoutMs;
-  const page = await gunzipPage(body);
+  const page = yield* gunzipPage(body);
   if (!page.ok) {
     return page;
   }
-  const archive = await buildPageArchive({
+  const archive = yield* pageArchive({
     ...createJobFetchers(deps, job.pageUrl),
+    signal,
     capturedAt: job.capturedAt,
     deadline,
     html: page.value,
@@ -210,14 +232,11 @@ export const runArchiveJob = async (
       : {}),
   });
   return { ok: true, value: archive };
-};
+});
 
 /** `/extract-article`: the article in the saved copy in `body`. */
-export const runArticleJob = (
-  job: FetcherArticleJob,
-  body: Uint8Array
-): Promise<ParsedArticle> =>
-  parseArticle(
+export const runArticleJob = (job: FetcherArticleJob, body: Uint8Array) =>
+  parseArticleEffect(
     new TextDecoder("utf-8").decode(body),
     job.pageUrl,
     job.maxMarkdownChars

@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import {
   FETCHER_PAGE_PATH,
   type FetcherPageRequest,
@@ -13,7 +13,7 @@ import {
   type FilesScrapeResult,
   isLinkPageFailureReason,
 } from "../protocol";
-import { runCrypto, sha256Hex } from "../services/crypto";
+import { sha256Hex } from "../services/crypto";
 import { log } from "../services/logging";
 import { validScrapeSelectors } from "./browserRender";
 import {
@@ -21,7 +21,11 @@ import {
   containerStep,
   RendererUnavailable,
 } from "./containerPool";
-import { fetcherPost, type LinkFetcherEnv } from "./linkFetcher";
+import {
+  discardResponse as discard,
+  fetcherPost,
+  type LinkFetcherEnv,
+} from "./linkFetcher";
 
 export type LinkPageEnv = LinkFetcherEnv & {
   LINK_PAGE_CACHE?: KVNamespace;
@@ -80,19 +84,23 @@ const isPageResponse = (value: unknown): value is FetcherPageResponse => {
 const hasResults = (selectors: FilesScrapeResult["selectors"]) =>
   selectors.some((entry) => entry.results.length > 0);
 
-const gzipBase64 = async (text: string): Promise<string> => {
+const gzipBase64 = Effect.fnUntraced(function* (text: string) {
   const compressed = new Uint8Array(
-    await new Response(
-      new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))
-    ).arrayBuffer()
+    yield* containerStep(() =>
+      new Response(
+        new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))
+      ).arrayBuffer()
+    )
   );
   return compressed.toBase64();
-};
+});
 
-const readFailure = async (
+const readFailure = Effect.fnUntraced(function* (
   response: Response
-): Promise<FilesLinkPageResult> => {
-  const body = (await response.json().catch(() => null)) as {
+): Effect.fn.Return<FilesLinkPageResult> {
+  const body = (yield* Effect.tryPromise(() => response.json()).pipe(
+    Effect.catch(() => Effect.succeed(null))
+  )) as {
     contentType?: unknown;
     reason?: unknown;
     status?: unknown;
@@ -108,76 +116,69 @@ const readFailure = async (
       ? { contentType: body.contentType }
       : {}),
   };
-};
+});
 
 const LINK_PAGE_CACHE_VERSION = 1;
 
-const cacheKey = async ({ selectors, url }: FilesLinkPageParams) =>
-  `link-page:v${LINK_PAGE_CACHE_VERSION}:${await runCrypto(sha256Hex(JSON.stringify([url, selectors])))}`;
-
-const readCached = async (
-  cache: KVNamespace,
-  key: string
-): Promise<Extract<FilesLinkPageResult, { fetched: true }> | null> => {
-  try {
-    const value = await cache.get<FilesLinkPageResult>(key, "json");
-    return value?.fetched === true ? value : null;
-  } catch (error) {
-    log.warn("fetch-link-page: cache read failed", {
-      message: errorMessage(error),
-    });
-    return null;
-  }
-};
-
-const writeCached = async (
+const cacheKey = ({ selectors, url }: FilesLinkPageParams) =>
+  sha256Hex(JSON.stringify([url, selectors])).pipe(
+    Effect.map((hash) => `link-page:v${LINK_PAGE_CACHE_VERSION}:${hash}`)
+  );
+const readCached = (cache: KVNamespace, key: string) =>
+  Effect.tryPromise(() => cache.get<FilesLinkPageResult>(key, "json")).pipe(
+    Effect.map((value) => (value?.fetched === true ? value : null)),
+    Effect.catch(({ cause }) =>
+      Effect.logWarning("fetch-link-page: cache read failed", {
+        message: errorMessage(cause),
+      }).pipe(Effect.as(null))
+    )
+  );
+const writeCached = (
   cache: KVNamespace,
   key: string,
   result: FilesLinkPageResult
-) => {
-  try {
-    await cache.put(key, JSON.stringify(result), {
+) =>
+  Effect.tryPromise(() =>
+    cache.put(key, JSON.stringify(result), {
       expirationTtl: LINK_PAGE_CACHE_TTL_SECONDS,
-    });
-  } catch (error) {
-    log.warn("fetch-link-page: cache write failed", {
-      message: errorMessage(error),
-    });
-  }
-};
-
-/** Cancels a response body that won't be read, ignoring its errors. */
-const discard = (response: Response): Effect.Effect<void> =>
-  Effect.promise(
-    async () => await response.body?.cancel().catch(() => undefined)
+    })
+  ).pipe(
+    Effect.catch(({ cause }) =>
+      Effect.logWarning("fetch-link-page: cache write failed", {
+        message: errorMessage(cause),
+      })
+    )
   );
 
 /**
  * Selectors scraped in the browser when the static page found none. A
  * failed scrape keeps the static ones (and isn't cached) rather than failing.
  */
-const scrapedInBrowser = async (
+const scrapedInBrowser = Effect.fnUntraced(function* (
   page: FetcherPageResponse,
   params: FilesLinkPageParams,
   scrape: NonNullable<LinkPageDeps["scrape"]> | undefined
-): Promise<{
+): Effect.fn.Return<{
   renderFailed: boolean;
   selectors: FilesScrapeResult["selectors"];
   source: "browser" | "static";
-}> => {
+}> {
   if (!(page.html && !hasResults(page.selectors) && scrape)) {
     return { renderFailed: false, selectors: page.selectors, source: "static" };
   }
-  try {
-    const { selectors } = await scrape(page.html, params.selectors);
+  const result = yield* Effect.result(
+    Effect.tryPromise(() => scrape(page.html, params.selectors))
+  );
+  if (Result.isSuccess(result)) {
+    const { selectors } = result.success;
     return { renderFailed: false, selectors, source: "browser" };
-  } catch (error) {
-    log.warn("fetch-link-page: browser scrape failed; keeping static", {
-      message: errorMessage(error),
-    });
-    return { renderFailed: true, selectors: page.selectors, source: "static" };
   }
-};
+  const error = result.failure.cause;
+  log.warn("fetch-link-page: browser scrape failed; keeping static", {
+    message: errorMessage(error),
+  });
+  return { renderFailed: true, selectors: page.selectors, source: "static" };
+});
 
 /**
  * A page through the link fetcher, or from the cache. A page the fetcher
@@ -191,11 +192,9 @@ export const linkPage = (
 ): Effect.Effect<FilesLinkPageResult, ContainerError> =>
   Effect.gen(function* () {
     const cache = env.LINK_PAGE_CACHE;
-    const key = cache ? yield* containerStep(() => cacheKey(params)) : "";
+    const key = cache ? yield* cacheKey(params) : "";
     const cached =
-      cache && !params.fresh
-        ? yield* Effect.promise(() => readCached(cache, key))
-        : null;
+      cache && !params.fresh ? yield* readCached(cache, key) : null;
     if (cached) {
       return cached;
     }
@@ -211,7 +210,7 @@ export const linkPage = (
       deps.random
     );
     if (response.status === 422) {
-      return yield* containerStep(() => readFailure(response));
+      return yield* readFailure(response);
     }
     if (!response.ok) {
       yield* discard(response);
@@ -226,19 +225,21 @@ export const linkPage = (
       return yield* new RendererUnavailable("fetcher_bad_response");
     }
 
-    const { renderFailed, selectors, source } = yield* Effect.promise(() =>
-      scrapedInBrowser(page, params, deps.scrape)
+    const { renderFailed, selectors, source } = yield* scrapedInBrowser(
+      page,
+      params,
+      deps.scrape
     );
     const result: FilesLinkPageResult = {
       charset: page.charset,
       fetched: true,
-      htmlGzipBase64: yield* containerStep(() => gzipBase64(page.html)),
+      htmlGzipBase64: yield* gzipBase64(page.html),
       pageUrl: page.pageUrl,
       selectors,
       source,
     };
     if (cache && page.cacheable && !renderFailed) {
-      yield* Effect.promise(() => writeCached(cache, key, result));
+      yield* writeCached(cache, key, result);
     }
     return result;
   });

@@ -18,7 +18,7 @@ import {
   normalizeImageOcrText,
 } from "../../protocol";
 import { sha256Hex } from "../../services/crypto";
-import { call, isNonRetryable, type StepCallFailed } from "../step";
+import { call, isNonRetryable, StepCallFailed } from "../step";
 import { observeAiGeneration, type WorkflowTelemetry } from "../telemetry";
 import { sanitizeTranscript } from "./aiMetadata";
 import {
@@ -259,19 +259,12 @@ export const extractFileTextForKey = (
   format: FileFormat,
   card: { fileMetadata?: { kind?: string } | null }
 ): Effect.Effect<ExtractedDocumentText, StepCallFailed> =>
-  Effect.flatMap(Effect.context<never>(), (services) =>
-    call(() =>
-      extractDocumentFileText(
-        (params) =>
-          Effect.runPromiseWith(services)(
-            job.deps.filesOp({ op: "inspect", params: { ...params } })
-          ),
-        sourceKey,
-        format,
-        card
-      )
-    )
-  );
+  extractDocumentFileText(
+    (params) => job.deps.filesOp({ op: "inspect", params: { ...params } }),
+    sourceKey,
+    format,
+    card
+  ).pipe(Effect.mapError((cause) => new StepCallFailed({ cause })));
 
 export const readScannedPdfText = Effect.fn(
   "cardProcessing.readScannedPdfText"

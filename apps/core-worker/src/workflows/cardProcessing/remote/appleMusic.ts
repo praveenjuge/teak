@@ -47,15 +47,14 @@ const names = (value: unknown): string[] =>
 
 /** What the URL is: an album URL with `?i=` opens one of its songs. */
 const typeFromUrl = (sourceUrl: string): string | undefined => {
-  try {
-    const url = new URL(sourceUrl);
-    if (url.searchParams.has("i") && /\/album\//i.test(url.pathname)) {
-      return "Song";
-    }
-    return PATH_TYPES.find(([regex]) => regex.test(url.pathname))?.[1];
-  } catch {
+  const url = URL.parse(sourceUrl);
+  if (!url) {
     return undefined;
   }
+  if (url.searchParams.has("i") && /\/album\//i.test(url.pathname)) {
+    return "Song";
+  }
+  return PATH_TYPES.find(([regex]) => regex.test(url.pathname))?.[1];
 };
 
 export const readAppleMusicDetails = (

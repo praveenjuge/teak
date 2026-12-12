@@ -1,6 +1,7 @@
-import { assertUrlIsSafe, SsrfError } from "@teak/shared/files/ssrf";
+import { SsrfError } from "@teak/shared/files/ssrf";
 import { Cause, Effect } from "effect";
 import { errorMessage } from "../../errors";
+import { assertUrlIsSafe } from "../../http/safeFetch";
 import {
   buildErrorPreview,
   buildSuccessPreview,
@@ -112,12 +113,15 @@ export interface LinkMetadataResult {
 
 type PersistableLinkMedia = SocialPostMedia | InstagramPostMedia;
 
-export const gunzipBase64 = async (value: string): Promise<string> => {
-  const bytes = Uint8Array.fromBase64(value);
-  return await new Response(
-    new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))
-  ).text();
-};
+export const gunzipBase64 = (value: string): Promise<string> =>
+  Effect.runPromise(
+    Effect.promise(() => {
+      const bytes = Uint8Array.fromBase64(value);
+      return new Response(
+        new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))
+      ).text();
+    })
+  );
 
 export const fetchLinkPageForCard = (job: CardJob, url: string) =>
   job.deps.filesOp({
@@ -368,7 +372,7 @@ const storeLinkPreviewMedia = (
 
 interface PageScrape {
   blocked?: true;
-  html: () => Promise<string | null>;
+  html: () => Promise<string | null> | null;
   /** A file (a PDF, an image), not a web page: fetching again won't change it. */
   notHtml?: { contentType?: string };
   pageUrl: string;
@@ -417,7 +421,7 @@ const scrapePage = Effect.fn(function* (job: CardJob, url: string) {
       ...(page.reason === "unsupported_type" && isFileType(page.contentType)
         ? { notHtml: { contentType: page.contentType } }
         : {}),
-      html: () => Promise.resolve(null),
+      html: () => null,
       pageUrl: url,
       payload: {
         errors: [
@@ -615,10 +619,10 @@ const fetchAndSave = Effect.fn(function* (
     "blocked_url",
     "URL points to a disallowed destination"
   );
-  const unsafe = yield* Effect.tryPromise({
-    try: () => assertUrlIsSafe(normalizedUrl, job.deps.resolveDns),
-    catch: (error) => error,
-  }).pipe(
+  const unsafe = yield* assertUrlIsSafe(
+    normalizedUrl,
+    job.deps.resolveDns
+  ).pipe(
     Effect.as(null),
     Effect.catch((error) => {
       // A lookup that failed or came back empty says nothing about where the

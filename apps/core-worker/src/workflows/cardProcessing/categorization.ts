@@ -96,16 +96,21 @@ const MAX_ARXIV_WAIT_MS = 10_000;
  * Waits for one of arXiv's API slots (one request every 3 seconds for the
  * whole deployment); false when the queue is full.
  */
-const takeArxivSlot = async (job: CardJob): Promise<boolean> => {
-  const slot = await job.deps.backend.cardProcessing().takeArxivSlot();
-  if (!slot || slot.retryAfter > MAX_ARXIV_WAIT_MS) {
-    return false;
-  }
-  if (slot.retryAfter > 0) {
-    await new Promise((resolve) => setTimeout(resolve, slot.retryAfter));
-  }
-  return true;
-};
+const takeArxivSlot = (job: CardJob): Promise<boolean> =>
+  Effect.runPromise(
+    Effect.gen(function* (): Effect.fn.Return<boolean> {
+      const slot = yield* Effect.promise(() =>
+        job.deps.backend.cardProcessing().takeArxivSlot()
+      );
+      if (!slot || slot.retryAfter > MAX_ARXIV_WAIT_MS) {
+        return false;
+      }
+      if (slot.retryAfter > 0) {
+        yield* Effect.sleep(slot.retryAfter);
+      }
+      return true;
+    })
+  );
 
 const lookUpSiteDetails = (
   job: CardJob,

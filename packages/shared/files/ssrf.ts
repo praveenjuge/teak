@@ -2,8 +2,8 @@
  * Canonical server-side outbound URL policy (SSRF guard).
  *
  * Every server-side fetch or headless-browser navigation that targets a
- * user-controlled URL MUST be routed through this module. It enforces a single
- * policy so we don't have to re-derive the rules at each call site:
+ * user-controlled URL MUST use this policy via the Core Worker's
+ * safeFetchEffect. It enforces the same rules at each call site:
  *
  *   - only `http:` / `https:` schemes are allowed
  *   - embedded credentials (`user:pass@host`) are rejected
@@ -50,7 +50,7 @@ export class RedirectError extends SsrfError {
 
 const ALLOWED_PROTOCOLS = new Set(["http:", "https:"]);
 const ALLOWED_PORTS = new Set(["", "80", "443"]);
-const MAX_REDIRECTS = 5;
+export const MAX_REDIRECTS = 5;
 export const SAFE_FETCH_TIMEOUT_MS = 30_000;
 export const SAFE_FETCH_MAX_DURATION_MS =
   (MAX_REDIRECTS + 1) * SAFE_FETCH_TIMEOUT_MS;
@@ -242,10 +242,8 @@ export const isBlockedIp = (ip: string): boolean => {
 };
 
 export const assertUrlStructureSafe = (rawUrl: string): URL => {
-  let parsed: URL;
-  try {
-    parsed = new URL(rawUrl);
-  } catch {
+  const parsed = URL.parse(rawUrl);
+  if (!parsed) {
     throw new SsrfError("invalid_url", `Could not parse URL: ${rawUrl}`);
   }
 
@@ -280,168 +278,4 @@ export const assertUrlStructureSafe = (rawUrl: string): URL => {
   }
 
   return parsed;
-};
-
-/**
- * Validates structure AND resolves DNS, ensuring every resolved address is a
- * public destination. Throws {@link SsrfError} otherwise. The caller supplies a
- * {@link DnsResolver} so this module stays free of Node.js built-ins.
- */
-export const resolveSafeUrl = async (
-  rawUrl: string,
-  resolveDns: DnsResolver
-): Promise<{ addresses: string[]; url: URL }> => {
-  const parsed = assertUrlStructureSafe(rawUrl);
-  const hostname = parsed.hostname.replace(/^\[|\]$/g, "");
-
-  if (detectIpVersion(hostname) !== 0) {
-    return { addresses: [hostname], url: parsed };
-  }
-
-  let addresses: string[];
-  try {
-    addresses = await resolveDns(hostname);
-  } catch {
-    throw new SsrfError(
-      "dns_resolution_failed",
-      `Could not resolve hostname: ${hostname}`
-    );
-  }
-
-  if (addresses.length === 0) {
-    throw new SsrfError(
-      "dns_resolution_failed",
-      `Hostname did not resolve: ${hostname}`
-    );
-  }
-
-  for (const address of addresses) {
-    if (isBlockedIp(address)) {
-      throw new SsrfError(
-        "blocked_address",
-        `Hostname ${hostname} resolves to a non-public address (${address})`
-      );
-    }
-  }
-
-  return { addresses, url: parsed };
-};
-
-export const assertUrlIsSafe = async (
-  rawUrl: string,
-  resolveDns: DnsResolver
-): Promise<URL> => (await resolveSafeUrl(rawUrl, resolveDns)).url;
-
-/**
- * SSRF-hardened replacement for `fetch`. Validates the target URL (and every
- * redirect hop) against the outbound policy before issuing each request.
- * Redirects are followed manually so that intermediate hops cannot bounce the
- * request to an internal address. The caller supplies a {@link DnsResolver}.
- * `finalUrl` is the URL of the hop that answered without a redirect.
- */
-export const safeFetch = async (
-  rawUrl: string,
-  resolveDns: DnsResolver,
-  init: RequestInit = {},
-  pinnedFetch?: PinnedFetch,
-  /**
-   * Hops to follow; every one is checked. Podcast audio passes more, for the
-   * tracking redirects hosts put in front of an episode.
-   */
-  maxRedirects = MAX_REDIRECTS,
-  /**
-   * Each hop's time limit. It also bounds reading the body, so podcast audio
-   * passes its whole download's limit.
-   */
-  hopTimeoutMs = SAFE_FETCH_TIMEOUT_MS
-): Promise<{ finalUrl: string; response: Response }> => {
-  const request: PinnedFetch =
-    pinnedFetch ?? ((url, _addresses, requestInit) => fetch(url, requestInit));
-  let currentUrl = rawUrl;
-
-  for (let hop = 0; hop <= maxRedirects; hop++) {
-    const { addresses, url } = await resolveSafeUrl(currentUrl, resolveDns);
-    const timeoutSignal = AbortSignal.timeout(hopTimeoutMs);
-    const signal = init.signal
-      ? AbortSignal.any([init.signal, timeoutSignal])
-      : timeoutSignal;
-
-    const response = await request(currentUrl, addresses, {
-      ...init,
-      redirect: "manual",
-      signal,
-    });
-
-    const isRedirect =
-      response.status >= 300 &&
-      response.status < 400 &&
-      response.headers.has("location");
-
-    if (!isRedirect) {
-      return { finalUrl: url.href, response };
-    }
-
-    if (hop === maxRedirects) {
-      throw new RedirectError(
-        "too_many_redirects",
-        `Exceeded ${maxRedirects} redirects starting from ${rawUrl}`
-      );
-    }
-
-    const location = response.headers.get("location") as string;
-    let nextUrl: URL;
-    try {
-      nextUrl = new URL(location, currentUrl);
-    } catch {
-      throw new RedirectError(
-        "invalid_redirect",
-        `Invalid redirect target: ${location}`
-      );
-    }
-    await response.body?.cancel().catch(() => undefined);
-    currentUrl = nextUrl.toString();
-  }
-
-  // Unreachable, but keeps the type checker satisfied.
-  throw new RedirectError("too_many_redirects", "Exceeded redirect limit");
-};
-
-export const readBodyWithLimit = async (
-  response: Response,
-  maxBytes: number
-): Promise<Uint8Array> => {
-  if (!(Number.isSafeInteger(maxBytes) && maxBytes >= 0)) {
-    throw new Error("maxBytes must be a non-negative safe integer");
-  }
-  if (!response.body) {
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.byteLength > maxBytes) {
-      throw new Error(`body_too_large: ${bytes.byteLength}`);
-    }
-    return bytes;
-  }
-
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
-    }
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel().catch(() => undefined);
-      throw new Error(`body_too_large: ${total}`);
-    }
-    chunks.push(value);
-  }
-
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes;
 };

@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import { Parser } from "htmlparser2";
 import {
   extractInstagramPostCode,
@@ -147,12 +148,11 @@ const relayMediaFromScript = (
   text: string,
   shortcode: string
 ): RawMedia[] | undefined => {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
+  const parsedResult = Result.try(() => JSON.parse(text));
+  if (Result.isFailure(parsedResult)) {
     return undefined;
   }
+  const parsed: unknown = parsedResult.success;
   const item = findRelayItem(parsed, shortcode);
   if (!item) {
     return undefined;
@@ -166,18 +166,16 @@ const isAllowedMediaUrl = (value: string | undefined): value is string => {
   if (!value) {
     return false;
   }
-  try {
-    const url = new URL(value);
-    return (
-      url.protocol === "https:" &&
-      ALLOWED_MEDIA_HOST_SUFFIXES.some(
-        (suffix) =>
-          url.hostname === suffix || url.hostname.endsWith(`.${suffix}`)
-      )
-    );
-  } catch {
+  const url = URL.parse(value);
+  if (!url) {
     return false;
   }
+  return (
+    url.protocol === "https:" &&
+    ALLOWED_MEDIA_HOST_SUFFIXES.some(
+      (suffix) => url.hostname === suffix || url.hostname.endsWith(`.${suffix}`)
+    )
+  );
 };
 
 const resolveUrl = (
@@ -187,11 +185,9 @@ const resolveUrl = (
   if (!value?.trim()) {
     return;
   }
-  try {
-    return new URL(value.trim(), pageUrl).toString();
-  } catch {
-    return undefined;
-  }
+  return Result.try(() => new URL(value.trim(), pageUrl).toString()).pipe(
+    Result.getOrElse(() => undefined)
+  );
 };
 
 const pickFromSrcset = (

@@ -3,6 +3,7 @@ import {
   SAFE_FETCH_TIMEOUT_MS,
   SsrfError,
 } from "@teak/shared/files/ssrf";
+import { Effect } from "effect";
 import {
   FETCHER_HOP_PATH,
   FETCHER_HOP_REQUEST_HEADERS,
@@ -10,8 +11,13 @@ import {
   FETCHER_STREAM_PATH,
   type FetcherHopRequest,
 } from "../../fetcher/src/protocol";
+import { OpFailure } from "../opFailure";
 import { CONTAINER_START_ALLOWANCE_MS } from "./containerPool";
-import { type LinkFetcherEnv, postToFetcher } from "./linkFetcher";
+import {
+  discardResponse,
+  fetcherPost,
+  type LinkFetcherEnv,
+} from "./linkFetcher";
 
 const DEFAULT_HOP_MAX_BYTES = 1024 * 1024;
 
@@ -29,32 +35,6 @@ const hopHeaders = (init: RequestInit): FetcherHopRequest["headers"] => {
   return headers;
 };
 
-const abortable = <T>(
-  promise: Promise<T>,
-  signal: AbortSignal | null | undefined
-): Promise<T> => {
-  if (!signal) {
-    return promise;
-  }
-  if (signal.aborted) {
-    return Promise.reject(signal.reason);
-  }
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(signal.reason);
-    signal.addEventListener("abort", onAbort, { once: true });
-    promise.then(
-      (value) => {
-        signal.removeEventListener("abort", onAbort);
-        resolve(value);
-      },
-      (error) => {
-        signal.removeEventListener("abort", onAbort);
-        reject(error);
-      }
-    );
-  });
-};
-
 const containerHop =
   (
     env: LinkFetcherEnv,
@@ -62,71 +42,80 @@ const containerHop =
       | { maxBytes: number; stream: false; timeoutMs?: number }
       | { maxBytes: number; stream: true; timeoutMs: number }
   ): PinnedFetch =>
-  async (url, addresses, init) => {
-    const timeoutMs = mode.timeoutMs ?? SAFE_FETCH_TIMEOUT_MS;
-    const request: FetcherHopRequest = {
-      addresses,
-      headers: hopHeaders(init),
-      maxBytes: mode.maxBytes,
-      ...(init.method?.toUpperCase() === "HEAD"
-        ? { method: "HEAD" as const }
-        : {}),
-      timeoutMs,
-      url,
-    };
-    const response = await abortable(
-      mode.stream
-        ? postToFetcher(
-            env,
-            FETCHER_STREAM_PATH,
-            request,
-            Math.random,
-            timeoutMs + CONTAINER_START_ALLOWANCE_MS
+  (url, addresses, init) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const timeoutMs = mode.timeoutMs ?? SAFE_FETCH_TIMEOUT_MS;
+        const request: FetcherHopRequest = {
+          addresses,
+          headers: hopHeaders(init),
+          maxBytes: mode.maxBytes,
+          ...(init.method?.toUpperCase() === "HEAD"
+            ? { method: "HEAD" as const }
+            : {}),
+          timeoutMs,
+          url,
+        };
+        const response = yield* (
+          mode.stream
+            ? fetcherPost(
+                env,
+                FETCHER_STREAM_PATH,
+                request,
+                Math.random,
+                timeoutMs + CONTAINER_START_ALLOWANCE_MS
+              )
+            : fetcherPost(env, FETCHER_HOP_PATH, request)
+        ).pipe(
+          Effect.mapError((error) =>
+            error instanceof OpFailure ? error : error.cause
           )
-        : postToFetcher(env, FETCHER_HOP_PATH, request),
-      init.signal
-    );
-    if (response.status === 422) {
-      const body = (await response.json().catch(() => null)) as {
-        reason?: unknown;
-      } | null;
-      if (body?.reason === "blocked_url") {
-        throw new SsrfError(
-          "blocked_address",
-          "The link fetcher refused the destination"
         );
-      }
-      throw new TypeError("fetch failed: link fetcher hop failed");
-    }
-    const status = Number(
-      response.headers.get(FETCHER_HOP_RESPONSE_HEADERS.status)
+        if (response.status === 422) {
+          const body = (yield* Effect.tryPromise(() => response.json()).pipe(
+            Effect.catch(() => Effect.succeed(null))
+          )) as {
+            reason?: unknown;
+          } | null;
+          if (body?.reason === "blocked_url") {
+            throw new SsrfError(
+              "blocked_address",
+              "The link fetcher refused the destination"
+            );
+          }
+          throw new TypeError("fetch failed: link fetcher hop failed");
+        }
+        const status = Number(
+          response.headers.get(FETCHER_HOP_RESPONSE_HEADERS.status)
+        );
+        if (!(response.ok && status >= 200 && status <= 599)) {
+          yield* discardResponse(response);
+          throw new TypeError(
+            `fetch failed: link fetcher status ${response.status}`
+          );
+        }
+        const headers = new Headers();
+        for (const [name, header] of [
+          ["content-length", FETCHER_HOP_RESPONSE_HEADERS.contentLength],
+          ["content-type", FETCHER_HOP_RESPONSE_HEADERS.contentType],
+          ["location", FETCHER_HOP_RESPONSE_HEADERS.location],
+        ] as const) {
+          const value = response.headers.get(header);
+          if (value !== null) {
+            headers.set(name, value);
+          }
+        }
+        if (NULL_BODY_STATUSES.has(status)) {
+          yield* discardResponse(response);
+          return new Response(null, { headers, status });
+        }
+        const body = mode.stream
+          ? response.body
+          : yield* Effect.promise(() => response.arrayBuffer());
+        return new Response(body, { headers, status });
+      }),
+      { signal: init.signal ?? undefined }
     );
-    if (!(response.ok && status >= 200 && status <= 599)) {
-      await response.body?.cancel().catch(() => undefined);
-      throw new TypeError(
-        `fetch failed: link fetcher status ${response.status}`
-      );
-    }
-    const headers = new Headers();
-    for (const [name, header] of [
-      ["content-length", FETCHER_HOP_RESPONSE_HEADERS.contentLength],
-      ["content-type", FETCHER_HOP_RESPONSE_HEADERS.contentType],
-      ["location", FETCHER_HOP_RESPONSE_HEADERS.location],
-    ] as const) {
-      const value = response.headers.get(header);
-      if (value !== null) {
-        headers.set(name, value);
-      }
-    }
-    if (NULL_BODY_STATUSES.has(status)) {
-      await response.body?.cancel().catch(() => undefined);
-      return new Response(null, { headers, status });
-    }
-    const body = mode.stream
-      ? response.body
-      : await abortable(response.arrayBuffer(), init.signal);
-    return new Response(body, { headers, status });
-  };
 
 /**
  * A `PinnedFetch` that makes each hop from the link fetcher Container. Only

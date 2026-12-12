@@ -10,7 +10,7 @@ import {
   type RawMetadataKind,
   serializeArchivableRaw,
 } from "@teak/shared/storage/rawMetadataJson";
-import { Cause, Data, Effect } from "effect";
+import { Cause, Data, Effect, Result } from "effect";
 import { errorMessage } from "../../errors";
 import { sha256Hex } from "../../services/crypto";
 import {
@@ -88,11 +88,9 @@ const storedRawJson = (raw: unknown): string | null => {
   if (raw === undefined) {
     return null;
   }
-  try {
-    return serializeArchivableRaw(fromWireJson(toWireJson(raw as Value)));
-  } catch {
-    return null;
-  }
+  return Result.try(() =>
+    serializeArchivableRaw(fromWireJson(toWireJson(raw as Value)))
+  ).pipe(Result.getOrElse(() => null));
 };
 
 /**

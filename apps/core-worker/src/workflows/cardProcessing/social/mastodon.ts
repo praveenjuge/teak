@@ -66,19 +66,18 @@ export interface MastodonStatusRef {
 export const parseMastodonStatusUrl = (
   url: string
 ): MastodonStatusRef | null => {
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol !== "https:") {
-      return null;
-    }
-    const match = parsed.pathname.match(MASTODON_STATUS_PATH_REGEX);
-    if (!(match?.[1] && match[2])) {
-      return null;
-    }
-    return { origin: parsed.origin, user: match[1], id: match[2] };
-  } catch {
+  const parsed = URL.parse(url);
+  if (!parsed) {
     return null;
   }
+  if (parsed.protocol !== "https:") {
+    return null;
+  }
+  const match = parsed.pathname.match(MASTODON_STATUS_PATH_REGEX);
+  if (!(match?.[1] && match[2])) {
+    return null;
+  }
+  return { origin: parsed.origin, user: match[1], id: match[2] };
 };
 
 export const isMastodonStatusUrl = (url: string): boolean =>

@@ -7,6 +7,7 @@ import {
   MAX_COLOR_NAME_WORDS,
   parseColorString,
 } from "@teak/shared/utils/colorUtils";
+import { Result } from "effect";
 
 export interface PaletteSource {
   content?: unknown;
@@ -256,12 +257,10 @@ const fileNameFromUrl = (url?: string): string | undefined => {
   if (!url) {
     return;
   }
-  try {
+  return Result.try(() => {
     const pathname = new URL(url).pathname;
     return pathname.split("/").filter(Boolean).pop();
-  } catch {
-    return undefined;
-  }
+  }).pipe(Result.getOrElse(() => undefined));
 };
 
 const classifyFile = (

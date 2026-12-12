@@ -12,16 +12,15 @@ export interface SubstackNoteRef {
 }
 
 export const parseSubstackNoteUrl = (url: string): SubstackNoteRef | null => {
-  try {
-    const parsed = new URL(url);
-    if (!SUBSTACK_HOST_REGEX.test(parsed.hostname)) {
-      return null;
-    }
-    const match = parsed.pathname.match(SUBSTACK_NOTE_PATH_REGEX);
-    return match ? { handle: match[1] } : null;
-  } catch {
+  const parsed = URL.parse(url);
+  if (!parsed) {
     return null;
   }
+  if (!SUBSTACK_HOST_REGEX.test(parsed.hostname)) {
+    return null;
+  }
+  const match = parsed.pathname.match(SUBSTACK_NOTE_PATH_REGEX);
+  return match ? { handle: match[1] } : null;
 };
 
 export const isSubstackNoteUrl = (url: string): boolean =>

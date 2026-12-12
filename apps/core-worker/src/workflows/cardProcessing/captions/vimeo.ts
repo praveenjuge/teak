@@ -1,4 +1,4 @@
-import { Data, Effect, Schema } from "effect";
+import { Data, Effect, Result, Schema } from "effect";
 import {
   logRemoteFailure,
   looseField,
@@ -44,12 +44,11 @@ const VIDEO_PATH_PREFIXES = [
  * `h=` parameter. Null for any other link.
  */
 export const parseVimeoUrl = (rawUrl: string): VimeoVideoRef | null => {
-  let url: URL;
-  try {
-    url = new URL(rawUrl);
-  } catch {
+  const urlResult = Result.try(() => new URL(rawUrl));
+  if (Result.isFailure(urlResult)) {
     return null;
   }
+  const url: URL = urlResult.success;
   if (url.protocol !== "https:" && url.protocol !== "http:") {
     return null;
   }
@@ -135,15 +134,14 @@ export const vimeoTrackUrl = (raw: string | undefined): string | null => {
   if (!raw) {
     return null;
   }
-  try {
-    const url = new URL(raw, "https://player.vimeo.com");
-    return url.protocol === "https:" &&
-      (url.hostname === "vimeo.com" || url.hostname.endsWith(TRACK_HOST_SUFFIX))
-      ? url.toString()
-      : null;
-  } catch {
+  const url = URL.parse(raw, "https://player.vimeo.com");
+  if (!url) {
     return null;
   }
+  return url.protocol === "https:" &&
+    (url.hostname === "vimeo.com" || url.hostname.endsWith(TRACK_HOST_SUFFIX))
+    ? url.toString()
+    : null;
 };
 
 const blocked = (status: number) =>

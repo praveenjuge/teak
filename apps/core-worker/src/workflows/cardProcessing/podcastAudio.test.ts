@@ -1,13 +1,18 @@
 import { describe, expect, test } from "bun:test";
+import { Effect } from "effect";
 import { createContainerStreamingFetch } from "../../media/pinnedHop";
+import { ObjectWriteBlockedError } from "../../storage/writeBlocked";
 import { createContainerNetwork } from "../../test/cardProcessingKit";
 import { FakeBucket } from "../../test/testsupport";
 import {
-  downloadEpisodeToR2,
+  downloadEpisodeToR2 as download,
   EPISODE_DOWNLOAD_TIMEOUT_MS,
   EPISODE_MAX_REDIRECTS,
   episodeContentType,
 } from "./podcastAudio";
+
+const downloadEpisodeToR2 = (...args: Parameters<typeof download>) =>
+  Effect.runPromise(download(...args));
 
 const KEY = "users/user_1/card_1/podcast-audio/episode";
 const EPISODE = "https://audio.example.com/episode.mp3";
@@ -76,7 +81,12 @@ describe("downloadEpisodeToR2", () => {
     );
 
     expect(
-      await downloadEpisodeToR2(bucket as never, KEY, EPISODE, deps)
+      await downloadEpisodeToR2(
+        bucket as unknown as R2Bucket,
+        KEY,
+        EPISODE,
+        deps
+      )
     ).toEqual({ bytes: 5, contentType: "audio/mpeg", stored: true });
     expect(requests).toEqual([EPISODE]);
     expect(bucket.storedBytes(KEY)).toEqual(body);
@@ -104,7 +114,7 @@ describe("downloadEpisodeToR2", () => {
     );
 
     const result = await downloadEpisodeToR2(
-      bucket as never,
+      bucket as unknown as R2Bucket,
       KEY,
       EPISODE,
       deps
@@ -134,7 +144,12 @@ describe("downloadEpisodeToR2", () => {
     );
 
     expect(
-      await downloadEpisodeToR2(bucket as never, KEY, EPISODE, deps)
+      await downloadEpisodeToR2(
+        bucket as unknown as R2Bucket,
+        KEY,
+        EPISODE,
+        deps
+      )
     ).toEqual({ reason: "too_large", stored: false });
     expect(bucket.multipartUploads.size).toBe(0);
     expect(bucket.objects.size).toBe(0);
@@ -168,7 +183,12 @@ describe("downloadEpisodeToR2", () => {
       );
 
       expect(
-        await downloadEpisodeToR2(bucket as never, KEY, EPISODE, deps)
+        await downloadEpisodeToR2(
+          bucket as unknown as R2Bucket,
+          KEY,
+          EPISODE,
+          deps
+        )
       ).toEqual({ reason: "not_audio", stored: false });
       expect(bucket.multipartUploads.size).toBe(0);
     }
@@ -179,7 +199,12 @@ describe("downloadEpisodeToR2", () => {
     const { deps } = network(() => audio(new Uint8Array(0)));
 
     expect(
-      await downloadEpisodeToR2(bucket as never, KEY, EPISODE, deps)
+      await downloadEpisodeToR2(
+        bucket as unknown as R2Bucket,
+        KEY,
+        EPISODE,
+        deps
+      )
     ).toEqual({ reason: "not_audio", stored: false });
     expect(bucket.multipartUploads.size).toBe(0);
     expect(bucket.objects.has(KEY)).toBe(false);
@@ -191,7 +216,7 @@ describe("downloadEpisodeToR2", () => {
 
     expect(
       await downloadEpisodeToR2(
-        bucket as never,
+        bucket as unknown as R2Bucket,
         KEY,
         "https://tracker.example.com/r?hop=0",
         deps
@@ -206,7 +231,7 @@ describe("downloadEpisodeToR2", () => {
 
     expect(
       await downloadEpisodeToR2(
-        bucket as never,
+        bucket as unknown as R2Bucket,
         KEY,
         "https://tracker.example.com/r?hop=0",
         deps
@@ -225,7 +250,12 @@ describe("downloadEpisodeToR2", () => {
     );
 
     expect(
-      await downloadEpisodeToR2(bucket as never, KEY, EPISODE, deps)
+      await downloadEpisodeToR2(
+        bucket as unknown as R2Bucket,
+        KEY,
+        EPISODE,
+        deps
+      )
     ).toEqual({ reason: "blocked", stored: false });
     expect(requests).toEqual([EPISODE]);
   });
@@ -235,7 +265,7 @@ describe("downloadEpisodeToR2", () => {
     const { deps, requests } = network(() => audio(new Uint8Array([1])));
 
     expect(
-      await downloadEpisodeToR2(bucket as never, KEY, EPISODE, {
+      await downloadEpisodeToR2(bucket as unknown as R2Bucket, KEY, EPISODE, {
         ...deps,
         resolveDns: () => Promise.resolve(["10.0.0.5"]),
       })
@@ -252,7 +282,7 @@ describe("downloadEpisodeToR2", () => {
     );
 
     expect(
-      await downloadEpisodeToR2(bucket as never, KEY, EPISODE, {
+      await downloadEpisodeToR2(bucket as unknown as R2Bucket, KEY, EPISODE, {
         ...deps,
         resolveDns: (hostname) =>
           Promise.resolve(
@@ -282,7 +312,12 @@ describe("downloadEpisodeToR2", () => {
     const { deps } = network(() => audio(body));
 
     expect(
-      await downloadEpisodeToR2(bucket as never, KEY, EPISODE, deps)
+      await downloadEpisodeToR2(
+        bucket as unknown as R2Bucket,
+        KEY,
+        EPISODE,
+        deps
+      )
     ).toEqual({ reason: "blocked", stored: false });
     expect(bucket.multipartUploads.size).toBe(0);
     expect(bucket.objects.has(KEY)).toBe(false);
@@ -316,4 +351,97 @@ describe("downloadEpisodeToR2", () => {
       { addresses: ["93.184.216.34"], url: EPISODE },
     ]);
   });
+});
+
+test("interrupting a stalled episode releases its reader and aborts the upload", async () => {
+  const bucket = new FakeBucket();
+  const controller = new AbortController();
+  let cancelled = false;
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull() {
+        controller.abort();
+      },
+      cancel() {
+        cancelled = true;
+      },
+    },
+    { highWaterMark: 0 }
+  );
+  const { deps } = network(() => audio(body));
+  const result = await Effect.runPromiseExit(
+    download(bucket as unknown as R2Bucket, KEY, EPISODE, deps),
+    { signal: controller.signal }
+  );
+  expect(result._tag).toBe("Failure");
+  expect(cancelled).toBe(true);
+  expect(body.locked).toBe(false);
+  expect(bucket.multipartUploads.size).toBe(0);
+  expect(bucket.objects.has(KEY)).toBe(false);
+});
+
+test("a stalled episode times out even if the source ignores abort", async () => {
+  const bucket = new FakeBucket();
+  const { deps } = network(() => audio(new ReadableStream<Uint8Array>()));
+  expect(
+    await downloadEpisodeToR2(bucket as unknown as R2Bucket, KEY, EPISODE, {
+      ...deps,
+      timeoutMs: 20,
+    })
+  ).toEqual({ stored: false, reason: "blocked" });
+  expect(bucket.multipartUploads.size).toBe(0);
+  expect(bucket.objects.has(KEY)).toBe(false);
+});
+
+test("a frozen key is refused but other multipart creation failures reach the step", async () => {
+  const { deps } = network(() => audio(new Uint8Array([1])));
+  const bucket = (cause: Error) =>
+    ({
+      createMultipartUpload: () => Promise.reject(cause),
+    }) as unknown as R2Bucket;
+  expect(
+    await downloadEpisodeToR2(
+      bucket(new ObjectWriteBlockedError()),
+      KEY,
+      EPISODE,
+      deps
+    )
+  ).toEqual({ stored: false, reason: "blocked" });
+  const cause = new Error("R2 unavailable");
+  await expect(
+    downloadEpisodeToR2(bucket(cause), KEY, EPISODE, deps)
+  ).rejects.toMatchObject({
+    _tag: "StepCallFailed",
+    cause,
+  });
+});
+
+test("interruption waits for the active R2 write before aborting", async () => {
+  const controller = new AbortController();
+  const events: string[] = [];
+  const bucket = {
+    createMultipartUpload: () => ({
+      abort() {
+        events.push("abort");
+      },
+      complete() {
+        events.push("complete");
+      },
+      async uploadPart() {
+        controller.abort();
+        await Bun.sleep(1);
+        events.push("write finished");
+        return { etag: "etag", partNumber: 1 };
+      },
+    }),
+  } as unknown as R2Bucket;
+  const { deps } = network(() => audio(new Uint8Array([1])));
+  const exit = await Effect.runPromiseExit(
+    download(bucket, KEY, EPISODE, deps),
+    {
+      signal: controller.signal,
+    }
+  );
+  expect(exit._tag).toBe("Failure");
+  expect(events).toEqual(["write finished", "abort"]);
 });

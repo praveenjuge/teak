@@ -5,9 +5,11 @@ import {
   type PinnedFetch,
   SsrfError,
 } from "@teak/shared/files/ssrf";
+import { Effect, Result } from "effect";
 import { createDohLookup, DNS_NXDOMAIN, type DnsLookup } from "./dns";
 import { RendererUnavailable } from "./media/containerPool";
 import type { LinkFetcherEnv } from "./media/linkFetcher";
+import { discardResponse } from "./media/linkFetcher";
 import { createContainerPinnedFetch } from "./media/pinnedHop";
 import { InvalidOpInput } from "./opFailure";
 import {
@@ -49,29 +51,32 @@ type HostAnswer =
   | { kind: "gone" }
   | { kind: "unsure"; reason: FilesLinkCheckReason };
 
-const resolveHost = async (
+const resolveHost = Effect.fnUntraced(function* (
   lookup: DnsLookup,
-  hostname: string,
-  signal: AbortSignal
-): Promise<HostAnswer> => {
+  hostname: string
+): Effect.fn.Return<HostAnswer> {
   if (detectIpVersion(hostname) !== 0) {
     return { addresses: [hostname], kind: "addresses" };
   }
-  const answers = await Promise.allSettled([
-    lookup(hostname, "A", signal),
-    lookup(hostname, "AAAA", signal),
-  ]);
+  const answers = yield* Effect.forEach(
+    ["A", "AAAA"] as const,
+    (type) =>
+      Effect.result(
+        Effect.tryPromise((signal) => lookup(hostname, type, signal))
+      ),
+    { concurrency: 2 }
+  );
   if (
     answers.every(
       (answer) =>
-        answer.status === "fulfilled" && answer.value.status === DNS_NXDOMAIN
+        Result.isSuccess(answer) && answer.success.status === DNS_NXDOMAIN
     )
   ) {
     return { kind: "gone" };
   }
   const addresses = answers.flatMap((answer) =>
-    answer.status === "fulfilled" && answer.value.status === 0
-      ? answer.value.addresses
+    Result.isSuccess(answer) && answer.success.status === 0
+      ? answer.success.addresses
       : []
   );
   if (addresses.length === 0) {
@@ -81,7 +86,7 @@ const resolveHost = async (
     return { kind: "unsure", reason: "blocked" };
   }
   return { addresses, kind: "addresses" };
-};
+});
 
 const unsure = (
   reason: FilesLinkCheckReason,
@@ -123,23 +128,20 @@ export interface LinkCheckDeps {
   timeoutMs?: number;
 }
 
-const followLink = async (
+const followLink = Effect.fnUntraced(function* (
   url: string,
-  { hop, lookup }: LinkCheckDeps,
-  signal: AbortSignal
-): Promise<FilesLinkCheckResult> => {
+  { hop, lookup }: LinkCheckDeps
+): Effect.fn.Return<FilesLinkCheckResult> {
   let current = url;
   for (let redirects = 0; ; redirects += 1) {
-    let parsed: URL;
-    try {
-      parsed = assertUrlStructureSafe(current);
-    } catch {
+    const parsedResult = Result.try(() => assertUrlStructureSafe(current));
+    if (Result.isFailure(parsedResult)) {
       return unsure("blocked");
     }
-    const host = await resolveHost(
+    const parsed: URL = parsedResult.success;
+    const host = yield* resolveHost(
       lookup,
-      parsed.hostname.replace(/^\[|\]$/gu, ""),
-      signal
+      parsed.hostname.replace(/^\[|\]$/gu, "")
     );
     if (host.kind === "gone") {
       return { outcome: "dead", reason: "dns" };
@@ -148,82 +150,65 @@ const followLink = async (
       return unsure(host.reason);
     }
     const send = (method: "GET" | "HEAD") =>
-      hop(current, host.addresses, {
-        headers: { accept: "*/*", "user-agent": TEAKBOT_USER_AGENT },
-        method,
-        redirect: "manual",
-        signal,
-      });
-    let response: Response;
-    try {
-      response = await send("HEAD");
-      if (response.status === 405 || response.status === 501) {
-        await response.body?.cancel().catch(() => undefined);
-        response = await send("GET");
-      }
-    } catch (error) {
-      if (signal.aborted) {
-        throw error;
-      }
-      return unsure(failureReason(error));
+      Effect.tryPromise((signal) =>
+        hop(current, host.addresses, {
+          headers: { accept: "*/*", "user-agent": TEAKBOT_USER_AGENT },
+          method,
+          redirect: "manual",
+          signal,
+        })
+      );
+    const answer = yield* Effect.result(
+      send("HEAD").pipe(
+        Effect.flatMap((response) =>
+          response.status === 405 || response.status === 501
+            ? discardResponse(response).pipe(Effect.andThen(send("GET")))
+            : Effect.succeed(response)
+        )
+      )
+    );
+    if (Result.isFailure(answer)) {
+      return unsure(failureReason(answer.failure.cause));
     }
-    await response.body?.cancel().catch(() => undefined);
+    const response = answer.success;
+    yield* discardResponse(response);
     if (!isRedirect(response)) {
       return classifyLinkStatus(response.status);
     }
     if (redirects === FILES_LINK_CHECK_MAX_REDIRECTS) {
       return unsure("redirects", response.status);
     }
-    try {
-      current = new URL(
-        response.headers.get("location") as string,
-        current
-      ).toString();
-    } catch {
+    const currentResult = Result.try(() =>
+      new URL(response.headers.get("location") as string, current).toString()
+    );
+    if (Result.isFailure(currentResult)) {
       return unsure("redirects", response.status);
     }
+    current = currentResult.success;
   }
-};
+});
 
 /**
  * Checks one link within `timeoutMs` (3.5 s): its host, then a HEAD (or a
  * GET where HEAD isn't allowed) through the link fetcher, following up to
  * five redirects, each one checked again.
  */
-export const checkLink = async (
-  { url }: FilesLinkCheckParams,
-  deps: LinkCheckDeps
-): Promise<FilesLinkCheckResult> => {
-  const controller = new AbortController();
-  const timer = setTimeout(
-    () => controller.abort(new Error("link_check_timeout")),
-    deps.timeoutMs ?? FILES_LINK_CHECK_TIMEOUT_MS
+const checkedLink = ({ url }: FilesLinkCheckParams, deps: LinkCheckDeps) =>
+  followLink(url, deps).pipe(
+    Effect.timeoutOrElse({
+      duration: deps.timeoutMs ?? FILES_LINK_CHECK_TIMEOUT_MS,
+      orElse: () => Effect.succeed(unsure("timeout")),
+    })
   );
-  const timedOut = new Promise<FilesLinkCheckResult>((resolve) => {
-    controller.signal.addEventListener(
-      "abort",
-      () => resolve(unsure("timeout")),
-      { once: true }
-    );
-  });
-  try {
-    return await Promise.race([
-      followLink(url, deps, controller.signal).catch(() =>
-        controller.signal.aborted ? unsure("timeout") : unsure("fetch_failed")
-      ),
-      timedOut,
-    ]);
-  } finally {
-    clearTimeout(timer);
-    controller.abort(new Error("link_check_done"));
-  }
-};
+
+export const checkLink = (params: FilesLinkCheckParams, deps: LinkCheckDeps) =>
+  Effect.runPromise(checkedLink(params, deps));
 
 export const checkLinkOp = (
   env: LinkFetcherEnv,
   params: Record<string, unknown>
-): Promise<FilesLinkCheckResult> =>
-  checkLink(parseLinkCheckParams(params), {
+) =>
+  checkedLink(parseLinkCheckParams(params), {
     hop: createContainerPinnedFetch(env, {
       maxBytes: GET_MAX_BYTES,
       timeoutMs: FILES_LINK_CHECK_TIMEOUT_MS,

@@ -131,15 +131,14 @@ export const sanitizeUrl = (
     return undefined;
   }
 
-  try {
-    const resolved = new URL(trimmed, baseUrl);
-    if (!/^https?:/i.test(resolved.protocol)) {
-      return undefined;
-    }
-    return resolved.toString();
-  } catch {
+  const resolved = URL.parse(trimmed, baseUrl);
+  if (!resolved) {
     return undefined;
   }
+  if (!/^https?:/i.test(resolved.protocol)) {
+    return undefined;
+  }
+  return resolved.toString();
 };
 
 export const sanitizeImageUrl = (

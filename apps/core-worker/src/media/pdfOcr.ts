@@ -1,8 +1,10 @@
 import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
+import { Effect } from "effect";
+import { runAi } from "../ai/aiEffect";
 import { errorMessage } from "../errors";
 import {
   INVALID_IMAGE_OUTPUT,
-  readImageText,
+  imageText,
   toDataUrl,
 } from "../images/imageMetadata";
 import type { CoreEnv as Env } from "../index";
@@ -12,8 +14,8 @@ import {
   type FilesPdfOcrResult,
   normalizeImageOcrText,
 } from "../protocol";
-import { FilesBucket, runThrowingCause } from "../services";
-import { renderPdfPageBytes } from "./mediaJobs";
+import { FilesBucket } from "../services";
+import { pdfPageBytes } from "./mediaJobs";
 import { RendererDeclined } from "./rendererClient";
 
 const NOTHING_READ: FilesPdfOcrResult = {
@@ -22,67 +24,66 @@ const NOTHING_READ: FilesPdfOcrResult = {
   text: "",
 };
 
-const readPage = async (env: Env, png: Uint8Array): Promise<string> => {
-  try {
-    return await readImageText(
-      env,
-      toDataUrl(png, "image/png"),
-      "teak.ai.ocr.pdf"
-    );
-  } catch (error) {
-    const message = errorMessage(error);
-    if (
-      message === INVALID_IMAGE_OUTPUT ||
-      message === "malformed_workers_ai_response"
-    ) {
-      return "";
-    }
-    throw error;
-  }
-};
+const readPage = (png: Uint8Array) =>
+  imageText(toDataUrl(png, "image/png"), "teak.ai.ocr.pdf").pipe(
+    Effect.catchIf(
+      (error) => {
+        const message = errorMessage(
+          error instanceof OpFailure ? error : error.cause
+        );
+        return (
+          message === INVALID_IMAGE_OUTPUT ||
+          message === "malformed_workers_ai_response"
+        );
+      },
+      () => Effect.succeed("")
+    )
+  );
 
-export const ocrPdfPages = async (
+export const pdfOcr = (env: Env, sourceKey: string, maxPages: number) =>
+  Effect.gen(function* () {
+    const head = yield* FilesBucket.use((files) => files.head(sourceKey)).pipe(
+      Effect.provide(FilesBucket.layer(env.BUCKET))
+    );
+    if (!head) {
+      return yield* new OpFailure("source_not_found");
+    }
+    if (head.size > FILES_UPLOAD_MAX_BYTES) {
+      return NOTHING_READ;
+    }
+    const limit = Math.min(Math.max(1, maxPages), FILES_PDF_OCR_MAX_PAGES);
+    const texts: string[] = [];
+    let pageCount: number | null = null;
+    let pagesRead = 0;
+    for (let page = 1; page <= Math.min(limit, pageCount ?? 1); page++) {
+      const rendered = yield* pdfPageBytes(env, sourceKey, page).pipe(
+        Effect.catchIf(
+          (error) => error instanceof RendererDeclined,
+          () => Effect.succeed(null)
+        )
+      );
+      if (!rendered) {
+        break;
+      }
+      pageCount = rendered.pageCount ?? page;
+      const text = yield* readPage(rendered.png);
+      pagesRead += 1;
+      if (text) {
+        texts.push(text);
+      }
+    }
+    if (pagesRead === 0) {
+      return NOTHING_READ;
+    }
+    return {
+      pageCount,
+      pagesRead,
+      text: normalizeImageOcrText(texts.join("\n\n")) ?? "",
+    };
+  });
+
+export const ocrPdfPages = (
   env: Env,
   sourceKey: string,
   maxPages: number
-): Promise<FilesPdfOcrResult> => {
-  const head = await runThrowingCause(
-    FilesBucket.layer(env.BUCKET),
-    FilesBucket.use((files) => files.head(sourceKey))
-  );
-  if (!head) {
-    throw new OpFailure("source_not_found");
-  }
-  if (head.size > FILES_UPLOAD_MAX_BYTES) {
-    return NOTHING_READ;
-  }
-  const limit = Math.min(Math.max(1, maxPages), FILES_PDF_OCR_MAX_PAGES);
-  const texts: string[] = [];
-  let pageCount: number | null = null;
-  let pagesRead = 0;
-  for (let page = 1; page <= Math.min(limit, pageCount ?? 1); page++) {
-    let rendered: Awaited<ReturnType<typeof renderPdfPageBytes>>;
-    try {
-      rendered = await renderPdfPageBytes(env, sourceKey, page);
-    } catch (error) {
-      if (error instanceof RendererDeclined) {
-        break;
-      }
-      throw error;
-    }
-    pageCount = rendered.pageCount ?? page;
-    const text = await readPage(env, rendered.png);
-    pagesRead += 1;
-    if (text) {
-      texts.push(text);
-    }
-  }
-  if (pagesRead === 0) {
-    return NOTHING_READ;
-  }
-  return {
-    pageCount,
-    pagesRead,
-    text: normalizeImageOcrText(texts.join("\n\n")) ?? "",
-  };
-};
+): Promise<FilesPdfOcrResult> => runAi(env, pdfOcr(env, sourceKey, maxPages));

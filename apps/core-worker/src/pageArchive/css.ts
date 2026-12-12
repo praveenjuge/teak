@@ -1,3 +1,4 @@
+import { Result } from "effect";
 /**
  * The small amount of CSS reading a page archive needs: the `url()`s a
  * stylesheet points at, its `@import`s, and one source per `@font-face`.
@@ -24,14 +25,10 @@ export const resolveHttpUrl = (value: string, base: string): string | null => {
   if (!trimmed || trimmed.startsWith("#")) {
     return null;
   }
-  try {
-    const url = new URL(trimmed, base);
-    return url.protocol === "http:" || url.protocol === "https:"
-      ? url.href
-      : null;
-  } catch {
-    return null;
-  }
+  const url = URL.parse(trimmed, base);
+  return url && (url.protocol === "http:" || url.protocol === "https:")
+    ? url.href
+    : null;
 };
 
 const urlOf = (match: RegExpExecArray | string[]): string =>
@@ -306,9 +303,7 @@ export const decodeCssText = (
   const label = hasUtf8Bom
     ? "utf-8"
     : (charsetFromContentType(contentType) ?? charsetFromCss(bytes) ?? "utf-8");
-  try {
-    return new TextDecoder(label).decode(bytes);
-  } catch {
-    return new TextDecoder("utf-8").decode(bytes);
-  }
+  return Result.try(() => new TextDecoder(label).decode(bytes)).pipe(
+    Result.getOrElse(() => new TextDecoder("utf-8").decode(bytes))
+  );
 };

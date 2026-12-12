@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { Effect } from "effect";
 import { createFetcherHandler } from "../../fetcher/src/handler";
 import { FakeBucket } from "../test/testsupport";
 import {
@@ -23,7 +24,7 @@ const pngDataUri = (seed: string) =>
   `data:image/png;base64,${btoa(`PNG-${seed}-`.repeat(40))}`;
 
 const encodeImage: EncodeArticleImage = ({ body }) =>
-  Promise.resolve(body.slice(0, 16));
+  Effect.succeed(body.slice(0, 16));
 
 const page = (body: string, attributes = 'lang="en"') =>
   `<!doctype html><html ${attributes}><head><meta charset="utf-8"><meta name="teak-archive" content="{}"><title>A careful guide to notes - Site</title><style>p{color:red}</style></head><body><header><nav><a href="/">Home</a> <a href="/about">About</a></nav></header>${body}<footer>Copyright</footer></body></html>`;
@@ -34,9 +35,11 @@ const extractArticle = async (
   pageUrl: string,
   options: { encodeImage?: EncodeArticleImage; maxMarkdownChars?: number } = {}
 ) =>
-  await settleArticle(
-    await parseArticle(html, pageUrl, options.maxMarkdownChars),
-    options.encodeImage
+  await Effect.runPromise(
+    settleArticle(
+      await parseArticle(html, pageUrl, options.maxMarkdownChars),
+      options.encodeImage
+    )
   );
 
 /** The link fetcher, answering in this process. */

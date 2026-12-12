@@ -1,5 +1,5 @@
 import { formatDate } from "@teak/shared/linkCategory/providers/common";
-import { Effect, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 import {
   buildFacts,
   factValue,
@@ -34,7 +34,7 @@ export interface WikipediaPageRef {
 }
 
 export const parseWikipediaUrl = (url: string): WikipediaPageRef | null => {
-  try {
+  return Result.try(() => {
     const parsed = new URL(url);
     const lang = parsed.hostname.toLowerCase().match(WIKIPEDIA_HOST_REGEX)?.[1];
     if (
@@ -52,9 +52,7 @@ export const parseWikipediaUrl = (url: string): WikipediaPageRef | null => {
       return null;
     }
     return { lang, title };
-  } catch {
-    return null;
-  }
+  }).pipe(Result.getOrElse(() => null));
 };
 
 export const wikipediaSummaryUrl = ({ lang, title }: WikipediaPageRef) =>

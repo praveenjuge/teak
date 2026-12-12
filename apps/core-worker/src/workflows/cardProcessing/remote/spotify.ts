@@ -42,27 +42,26 @@ export interface SpotifyRef {
 }
 
 export const parseSpotifyUrl = (url: string): SpotifyRef | null => {
-  try {
-    const parsed = new URL(url);
-    if (
-      parsed.protocol !== "https:" ||
-      parsed.hostname.toLowerCase() !== "open.spotify.com"
-    ) {
-      return null;
-    }
-    const match = parsed.pathname.match(SPOTIFY_PATH_REGEX);
-    if (!(match?.[1] && match[2])) {
-      return null;
-    }
-    const kind = match[1].toLowerCase();
-    return {
-      id: match[2],
-      kind,
-      url: `https://open.spotify.com/${kind}/${match[2]}`,
-    };
-  } catch {
+  const parsed = URL.parse(url);
+  if (!parsed) {
     return null;
   }
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.hostname.toLowerCase() !== "open.spotify.com"
+  ) {
+    return null;
+  }
+  const match = parsed.pathname.match(SPOTIFY_PATH_REGEX);
+  if (!(match?.[1] && match[2])) {
+    return null;
+  }
+  const kind = match[1].toLowerCase();
+  return {
+    id: match[2],
+    kind,
+    url: `https://open.spotify.com/${kind}/${match[2]}`,
+  };
 };
 
 /**

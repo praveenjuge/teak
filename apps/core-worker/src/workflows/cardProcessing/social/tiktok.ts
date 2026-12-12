@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 import { sanitizeText, sanitizeUrl } from "../../../linkPreview/parsing";
 import type { RemoteFetchDeps } from "../remote/common";
 import type { SocialPostMetadata } from "./socialPost";
@@ -31,30 +31,26 @@ export interface TikTokVideoRef {
 }
 
 export const parseTikTokVideoUrl = (url: string): TikTokVideoRef | null => {
-  try {
-    const parsed = new URL(url);
-    if (!TIKTOK_HOST_REGEX.test(parsed.hostname)) {
-      return null;
-    }
-    const match = parsed.pathname.match(TIKTOK_VIDEO_PATH_REGEX);
-    return match?.[1] && match[2] ? { handle: match[1], id: match[2] } : null;
-  } catch {
+  const parsed = URL.parse(url);
+  if (!parsed) {
     return null;
   }
+  if (!TIKTOK_HOST_REGEX.test(parsed.hostname)) {
+    return null;
+  }
+  const match = parsed.pathname.match(TIKTOK_VIDEO_PATH_REGEX);
+  return match?.[1] && match[2] ? { handle: match[1], id: match[2] } : null;
 };
 
 export const isTikTokVideoUrl = (url: string): boolean =>
   parseTikTokVideoUrl(url) !== null;
 
 /** TikTok ids carry their creation time in seconds in the top 32 bits. */
-export const tikTokIdToIsoDate = (id: string): string | undefined => {
-  try {
+export const tikTokIdToIsoDate = (id: string): string | undefined =>
+  Result.try(() => {
     const seconds = Number(BigInt(id) / BigInt(2 ** 32));
     return seconds > 0 ? toIsoDate(seconds * 1000) : undefined;
-  } catch {
-    return undefined;
-  }
-};
+  }).pipe(Result.getOrElse(() => undefined));
 
 export const tikTokVideo = (
   url: string,

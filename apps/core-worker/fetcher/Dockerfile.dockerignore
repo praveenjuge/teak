@@ -14,6 +14,7 @@ apps/core-worker/fetcher/src/**/*.test.ts
 !apps/core-worker/src/protocol/rendering.ts
 !apps/core-worker/src/protocol/staticHtml.ts
 !apps/core-worker/src/userAgent.ts
+!apps/core-worker/src/http/safeFetch.ts
 !apps/core-worker/src/pageArchive/inline.ts
 !apps/core-worker/src/pageArchive/css.ts
 !apps/core-worker/src/pageArchive/html.ts

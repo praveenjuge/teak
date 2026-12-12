@@ -1,4 +1,5 @@
 import { Data, Effect } from "effect";
+import { tryCall } from "../boundary/call";
 import { OpFailure, runOpEffect } from "../opFailure";
 import {
   CONTAINER_READY_TIMEOUT_MS,
@@ -34,8 +35,8 @@ export type ContainerError = OpFailure | ContainerCallFailed;
 export const containerStep = <A>(
   run: () => Promise<A> | A
 ): Effect.Effect<A, ContainerError> =>
-  Effect.tryPromise({
-    try: () => Promise.resolve().then(run),
+  tryCall({
+    try: run,
     catch: (cause) =>
       cause instanceof OpFailure ? cause : new ContainerCallFailed({ cause }),
   });
@@ -101,10 +102,11 @@ export interface ContainerPool {
 export interface PoolRequest {
   /** Read once per instance tried, so a stream is opened fresh each time. */
   body: () =>
+    | Effect.Effect<{ body: BodyInit; contentType: string }, ContainerError>
     | Promise<{ body: BodyInit; contentType: string }>
     | { body: BodyInit; contentType: string };
   /** Why an instance answered INSTANCE_BUSY_STATUS; the next is tried. */
-  busyReason?: (response: Response) => Promise<string>;
+  busyReason?: (response: Response) => Effect.Effect<string> | Promise<string>;
   /** Sent with the content type, such as a job's parameters. */
   headers?: Record<string, string>;
   path: string;
@@ -129,7 +131,11 @@ export const poolPost = (
     }
     let lastReason = "busy";
     for (const name of containerInstanceOrder(pool.size, random, pool.host)) {
-      const { body, contentType } = yield* containerStep(request.body);
+      const { body, contentType } = yield* containerStep(request.body).pipe(
+        Effect.flatMap((value) =>
+          Effect.isEffect(value) ? value : Effect.succeed(value)
+        )
+      );
       const response = yield* Effect.tryPromise({
         try: () =>
           namespace.get(namespace.idFromName(name)).fetch(
@@ -159,12 +165,19 @@ export const poolPost = (
       }
       const { busyReason } = request;
       if (busyReason) {
-        lastReason = yield* containerStep(() => busyReason(response));
+        lastReason = yield* containerStep<string | Effect.Effect<string>>(() =>
+          busyReason(response)
+        ).pipe(
+          Effect.flatMap((value) =>
+            typeof value === "string" ? Effect.succeed(value) : value
+          )
+        );
       } else {
         lastReason = `${reasonPrefix}busy`;
-        yield* Effect.promise(
-          async () => await response.body?.cancel().catch(() => undefined)
-        );
+        const body = response.body;
+        if (body) {
+          yield* Effect.tryPromise(() => body.cancel()).pipe(Effect.ignore);
+        }
       }
     }
     return yield* new RendererUnavailable(lastReason);

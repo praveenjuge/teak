@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import {
   cssImports,
   cssUrlRefs,
@@ -64,9 +65,13 @@ export interface FetchedAsset {
 export interface PageArchiveDeps {
   fetchAsset: (
     url: string,
-    kind: "font" | "image"
+    kind: "font" | "image",
+    signal?: AbortSignal
   ) => Promise<FetchedAsset | null>;
-  fetchText: (url: string) => Promise<FetchedAsset | null>;
+  fetchText: (
+    url: string,
+    signal?: AbortSignal
+  ) => Promise<FetchedAsset | null>;
   images?: {
     resize: (
       asset: FetchedAsset,
@@ -83,6 +88,7 @@ export interface BuildPageArchiveInput extends PageArchiveDeps {
   maxInputBytes?: number;
   maxRequests?: number;
   pageUrl: string;
+  signal?: AbortSignal;
   source: PageArchiveSource;
 }
 
@@ -291,10 +297,10 @@ const isStylesheetLink = (element: RewriterElement) =>
     .includes("stylesheet") &&
   !(element.getAttribute("rel") ?? "").toLowerCase().includes("alternate");
 
-const collectPage = async (
+const collectPage = Effect.fnUntraced(function* (
   html: string,
   pageUrl: string
-): Promise<CollectedPage> => {
+) {
   const page: CollectedPage = {
     baseUrl: pageUrl,
     html: "",
@@ -309,107 +315,109 @@ const collectPage = async (
   let inPicture = false;
   const linkHrefs: string[] = [];
   let styleText = "";
-  const marked = await createRewriter()
-    .on("html", {
-      element(element) {
-        page.lang = readAttribute(element, "lang") ?? undefined;
-        page.dir = readAttribute(element, "dir") ?? undefined;
-      },
-    })
-    .on("base[href]", {
-      element(element) {
-        if (sawBase) {
-          return;
-        }
-        sawBase = true;
-        const resolved = resolveHttpUrl(
-          readAttribute(element, "href") ?? "",
-          pageUrl
-        );
-        if (resolved) {
-          page.baseUrl = resolved;
-        }
-      },
-    })
-    .on("title", {
-      text(text) {
-        page.title += text.text;
-      },
-    })
-    .on("link[href]", {
-      element(element) {
-        if (isStylesheetLink(element)) {
-          linkHrefs.push(readAttribute(element, "href") ?? "");
-        }
-      },
-    })
-    .on("style", {
-      element(element) {
-        element.setAttribute(STYLE_MARK, String(page.styleBlocks.length));
-        page.styleBlocks.push("");
-      },
-      text(text) {
-        styleText += text.text;
-        if (text.lastInTextNode) {
-          page.styleBlocks[page.styleBlocks.length - 1] = styleText;
-          styleText = "";
-        }
-      },
-    })
-    .on("[style]", {
-      element(element) {
-        element.setAttribute(
-          STYLE_ATTRIBUTE_MARK,
-          String(page.styleAttributes.length)
-        );
-        page.styleAttributes.push(readAttribute(element, "style") ?? "");
-      },
-    })
-    .on("picture", {
-      element(element) {
-        inPicture = true;
-        pictureSources = [];
-        atEndTag(element, () => {
-          inPicture = false;
+  const marked = yield* Effect.tryPromise(() =>
+    createRewriter()
+      .on("html", {
+        element(element) {
+          page.lang = readAttribute(element, "lang") ?? undefined;
+          page.dir = readAttribute(element, "dir") ?? undefined;
+        },
+      })
+      .on("base[href]", {
+        element(element) {
+          if (sawBase) {
+            return;
+          }
+          sawBase = true;
+          const resolved = resolveHttpUrl(
+            readAttribute(element, "href") ?? "",
+            pageUrl
+          );
+          if (resolved) {
+            page.baseUrl = resolved;
+          }
+        },
+      })
+      .on("title", {
+        text(text) {
+          page.title += text.text;
+        },
+      })
+      .on("link[href]", {
+        element(element) {
+          if (isStylesheetLink(element)) {
+            linkHrefs.push(readAttribute(element, "href") ?? "");
+          }
+        },
+      })
+      .on("style", {
+        element(element) {
+          element.setAttribute(STYLE_MARK, String(page.styleBlocks.length));
+          page.styleBlocks.push("");
+        },
+        text(text) {
+          styleText += text.text;
+          if (text.lastInTextNode) {
+            page.styleBlocks[page.styleBlocks.length - 1] = styleText;
+            styleText = "";
+          }
+        },
+      })
+      .on("[style]", {
+        element(element) {
+          element.setAttribute(
+            STYLE_ATTRIBUTE_MARK,
+            String(page.styleAttributes.length)
+          );
+          page.styleAttributes.push(readAttribute(element, "style") ?? "");
+        },
+      })
+      .on("picture", {
+        element(element) {
+          inPicture = true;
           pictureSources = [];
-        });
-      },
-    })
-    .on("picture source[srcset]", {
-      element(element) {
-        const type = (element.getAttribute("type") ?? "").toLowerCase();
-        if (!type || /^image\/(?:avif|webp|jpeg|png|gif)$/u.test(type)) {
-          pictureSources.push(readAttribute(element, "srcset") ?? "");
-        }
-      },
-    })
-    .on("img", {
-      element(element) {
-        element.setAttribute(IMAGE_MARK, String(page.images.length));
-        const src = readAttribute(element, "src");
-        const srcset =
-          readAttribute(element, "srcset") ??
-          (inPicture ? (pictureSources[0] ?? null) : null);
-        // A lazy image's real source wins over an inline placeholder in
-        // `src`; the placeholder stays only when there is nothing else.
-        page.images.push(
-          pickImageCandidate(
-            {
-              dataSrc:
-                readAttribute(element, "data-src") ??
-                readAttribute(element, "data-lazy-src") ??
-                readAttribute(element, "data-original"),
-              dataSrcset: readAttribute(element, "data-srcset"),
-              src: isInlineImage(src) ? null : src,
-              srcset,
-            },
-            page.baseUrl
-          )
-        );
-      },
-    })
-    .transform(htmlResponse(html))
-    .text();
+          atEndTag(element, () => {
+            inPicture = false;
+            pictureSources = [];
+          });
+        },
+      })
+      .on("picture source[srcset]", {
+        element(element) {
+          const type = (element.getAttribute("type") ?? "").toLowerCase();
+          if (!type || /^image\/(?:avif|webp|jpeg|png|gif)$/u.test(type)) {
+            pictureSources.push(readAttribute(element, "srcset") ?? "");
+          }
+        },
+      })
+      .on("img", {
+        element(element) {
+          element.setAttribute(IMAGE_MARK, String(page.images.length));
+          const src = readAttribute(element, "src");
+          const srcset =
+            readAttribute(element, "srcset") ??
+            (inPicture ? (pictureSources[0] ?? null) : null);
+          // A lazy image's real source wins over an inline placeholder in
+          // `src`; the placeholder stays only when there is nothing else.
+          page.images.push(
+            pickImageCandidate(
+              {
+                dataSrc:
+                  readAttribute(element, "data-src") ??
+                  readAttribute(element, "data-lazy-src") ??
+                  readAttribute(element, "data-original"),
+                dataSrcset: readAttribute(element, "data-srcset"),
+                src: isInlineImage(src) ? null : src,
+                srcset,
+              },
+              page.baseUrl
+            )
+          );
+        },
+      })
+      .transform(htmlResponse(html))
+      .text()
+  );
   page.html = marked;
   // Relative URLs follow `<base href>`, which the archive itself drops.
   page.stylesheets = linkHrefs
@@ -417,7 +425,7 @@ const collectPage = async (
     .filter((url): url is string => url !== null);
   page.title = decodeHtmlText(page.title).replace(/\s+/gu, " ").trim();
   return page;
-};
+});
 
 class InputBudget {
   private bytes = 0;
@@ -450,25 +458,6 @@ class InputBudget {
   }
 }
 
-const runPool = async <T>(
-  items: readonly T[],
-  limit: number,
-  work: (item: T) => Promise<void>
-) => {
-  let next = 0;
-  const workers = Array.from(
-    { length: Math.min(limit, items.length) },
-    async () => {
-      while (next < items.length) {
-        const item = items[next] as T;
-        next += 1;
-        await work(item);
-      }
-    }
-  );
-  await Promise.all(workers);
-};
-
 const dataUri = (asset: FetchedAsset) =>
   `data:${asset.contentType.split(";")[0]?.trim() || "application/octet-stream"};base64,${asset.body.toBase64()}`;
 
@@ -493,47 +482,53 @@ interface PageStylesheets {
 const absolutizeCss = (css: string, base: string) =>
   rewriteCssUrls(selectFontSources(css), base, ({ url }) => url);
 
-const loadStylesheets = async (
+const loadStylesheets = Effect.fnUntraced(function* (
   page: CollectedPage,
   budget: InputBudget,
   deps: PageArchiveDeps
-): Promise<PageStylesheets> => {
+) {
   let count = 0;
-  const fetchSheet = async (url: string): Promise<FetchedSheet | null> => {
+  const fetchSheet = Effect.fnUntraced(function* (url: string) {
     if (count >= PAGE_ARCHIVE_MAX_STYLESHEETS || !budget.take()) {
       return null;
     }
     count += 1;
-    try {
-      const fetched = await deps.fetchText(url);
-      if (
-        !fetched ||
-        fetched.body.byteLength > PAGE_ARCHIVE_MAX_TEXT_BYTES ||
-        !budget.spend(fetched.body.byteLength)
-      ) {
-        return null;
-      }
-      return {
-        css: stripCharsetRule(decodeCssText(fetched.body, fetched.contentType)),
-        // A sheet's own references are relative to where it was served from.
-        url: fetched.finalUrl ?? url,
-      };
-    } catch {
-      return null;
-    }
-  };
+    return yield* Effect.tryPromise((signal) =>
+      deps.fetchText(url, signal)
+    ).pipe(
+      Effect.flatMap((fetched) =>
+        Effect.try(() => {
+          if (
+            !fetched ||
+            fetched.body.byteLength > PAGE_ARCHIVE_MAX_TEXT_BYTES ||
+            !budget.spend(fetched.body.byteLength)
+          ) {
+            return null;
+          }
+          return {
+            css: stripCharsetRule(
+              decodeCssText(fetched.body, fetched.contentType)
+            ),
+            // A sheet's own references are relative to where it was served from.
+            url: fetched.finalUrl ?? url,
+          };
+        })
+      ),
+      Effect.catch(() => Effect.succeed(null))
+    );
+  });
   const linked = new Map<string, string>();
   for (const url of page.stylesheets) {
     if (linked.has(url)) {
       continue;
     }
-    const sheet = await fetchSheet(url);
+    const sheet = yield* fetchSheet(url);
     linked.set(
       url,
       sheet === null
         ? ""
         : absolutizeCss(
-            await resolveImports(sheet.css, sheet.url, fetchSheet),
+            yield* resolveImports(sheet.css, sheet.url, fetchSheet),
             sheet.url
           )
     );
@@ -542,27 +537,27 @@ const loadStylesheets = async (
   for (const css of page.styleBlocks) {
     blocks.push(
       absolutizeCss(
-        await resolveImports(css, page.baseUrl, fetchSheet),
+        yield* resolveImports(css, page.baseUrl, fetchSheet),
         page.baseUrl
       )
     );
   }
   return { blocks, linked };
-};
+});
 
 interface FetchedSheet {
   css: string;
   url: string;
 }
 
-const resolveImports = async (
+const resolveImports = Effect.fnUntraced(function* (
   css: string,
   base: string,
-  fetchSheet: (url: string) => Promise<FetchedSheet | null>
-): Promise<string> => {
+  fetchSheet: (url: string) => Effect.Effect<FetchedSheet | null>
+) {
   let resolved = css;
   for (const { conditions, rule, url } of cssImports(css, base)) {
-    const imported = url ? await fetchSheet(url) : null;
+    const imported = url ? yield* fetchSheet(url) : null;
     const inlined = imported
       ? wrapImportedCss(
           rewriteCssUrls(
@@ -576,7 +571,7 @@ const resolveImports = async (
     resolved = resolved.replace(rule, () => inlined ?? "");
   }
   return resolved;
-};
+});
 
 /**
  * The asset's data URI, keeping the reference's fragment: in
@@ -608,157 +603,159 @@ const markIndex = (element: RewriterElement, name: string): number | null => {
 const DOCTYPE = /^\s*<!doctype[^>]*>/iu;
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 
-const renderFull = async (
+const renderFull = Effect.fnUntraced(function* (
   page: CollectedPage,
   stylesheets: PageStylesheets,
   assets: Map<string, InlineAsset>,
   plan: RenderPlan,
   header: string
-): Promise<string> => {
+) {
   let styleBlock: number | null = null;
   let styleText = "";
   let wroteHeader = false;
-  const output = await createRewriter()
-    .on(REMOVED_ELEMENTS, {
-      element(element) {
-        if (element.tagName === "link" && isStylesheetLink(element)) {
-          const url = resolveHttpUrl(
-            readAttribute(element, "href") ?? "",
-            page.baseUrl
-          );
-          const css = url ? stylesheets.linked.get(url) : undefined;
-          if (url && css) {
-            const media = readAttribute(element, "media");
-            element.replace(
-              `<style${
-                media ? ` media="${escapeHtmlAttribute(media)}"` : ""
-              }>${escapeStyleText(rewriteForPlan(css, url, assets, plan))}</style>`,
-              { html: true }
+  const output = yield* Effect.tryPromise(() =>
+    createRewriter()
+      .on(REMOVED_ELEMENTS, {
+        element(element) {
+          if (element.tagName === "link" && isStylesheetLink(element)) {
+            const url = resolveHttpUrl(
+              readAttribute(element, "href") ?? "",
+              page.baseUrl
             );
+            const css = url ? stylesheets.linked.get(url) : undefined;
+            if (url && css) {
+              const media = readAttribute(element, "media");
+              element.replace(
+                `<style${
+                  media ? ` media="${escapeHtmlAttribute(media)}"` : ""
+                }>${escapeStyleText(rewriteForPlan(css, url, assets, plan))}</style>`,
+                { html: true }
+              );
+              return;
+            }
+          }
+          element.remove();
+        },
+      })
+      .on("*", {
+        element(element) {
+          scrubAttributes(element);
+        },
+      })
+      .on("html", {
+        element(element) {
+          // An `<html>` inside SVG or MathML is no document element, and a
+          // `<meta>` there declares nothing.
+          if (element.namespaceURI !== HTML_NAMESPACE) {
             return;
           }
-        }
-        element.remove();
-      },
-    })
-    .on("*", {
-      element(element) {
-        scrubAttributes(element);
-      },
-    })
-    .on("html", {
-      element(element) {
-        // An `<html>` inside SVG or MathML is no document element, and a
-        // `<meta>` there declares nothing.
-        if (element.namespaceURI !== HTML_NAMESPACE) {
-          return;
-        }
-        wroteHeader = true;
-        element.prepend(header, { html: true });
-      },
-    })
-    .on("a[href], area[href]", {
-      element(element) {
-        const href = (readAttribute(element, "href") ?? "").trim();
-        if (href.startsWith("#")) {
-          element.removeAttribute("target");
-          return;
-        }
-        const resolved = resolveHttpUrl(href, page.baseUrl);
-        if (!resolved) {
-          element.removeAttribute("href");
-          return;
-        }
-        writeAttribute(element, "href", resolved);
-        element.setAttribute("target", "_blank");
-        element.setAttribute("rel", "noopener noreferrer");
-      },
-    })
-    .on("form", {
-      element(element) {
-        for (const name of ["action", "method", "target"]) {
-          element.removeAttribute(name);
-        }
-        element.setAttribute("data-teak-inert", "");
-      },
-    })
-    .on("[formaction], [formtarget], [formmethod]", {
-      element(element) {
-        for (const name of ["formaction", "formtarget", "formmethod"]) {
-          element.removeAttribute(name);
-        }
-      },
-    })
-    .on("style", {
-      element(element) {
-        styleBlock = markIndex(element, STYLE_MARK);
-        styleText = "";
-      },
-      text(text) {
-        styleText += text.text;
-        if (!text.lastInTextNode) {
-          text.remove();
-          return;
-        }
-        const block =
-          styleBlock === null ? undefined : stylesheets.blocks[styleBlock];
-        const css =
-          block === undefined
-            ? styleText
-            : rewriteForPlan(block, page.baseUrl, assets, plan);
-        styleText = "";
-        text.replace(escapeStyleText(css), { html: true });
-      },
-    })
-    .on(`[${STYLE_ATTRIBUTE_MARK}]`, {
-      element(element) {
-        const index = markIndex(element, STYLE_ATTRIBUTE_MARK);
-        const value =
-          (index === null ? undefined : page.styleAttributes[index]) ??
-          readAttribute(element, "style") ??
-          "";
-        writeAttribute(
-          element,
-          "style",
-          rewriteForPlan(
-            absolutizeCss(value, page.baseUrl),
-            page.baseUrl,
-            assets,
-            plan
-          )
-        );
-      },
-    })
-    .on("img", {
-      element(element) {
-        const index = markIndex(element, IMAGE_MARK);
-        const url = index === null ? null : (page.images[index] ?? null);
-        for (const name of [
-          "srcset",
-          "sizes",
-          "data-src",
-          "data-srcset",
-          "data-lazy-src",
-          "data-original",
-          "loading",
-        ]) {
-          element.removeAttribute(name);
-        }
-        const src = readAttribute(element, "src");
-        if (url === null && isInlineImage(src)) {
-          return;
-        }
-        const asset = url ? assets.get(url) : undefined;
-        if (url && asset && plan.kept.has(url)) {
-          element.setAttribute("src", asset.dataUri);
-          return;
-        }
-        element.setAttribute("src", DROPPED_IMAGE);
-        element.setAttribute("data-teak-dropped", "");
-      },
-    })
-    .transform(htmlResponse(page.html))
-    .text();
+          wroteHeader = true;
+          element.prepend(header, { html: true });
+        },
+      })
+      .on("a[href], area[href]", {
+        element(element) {
+          const href = (readAttribute(element, "href") ?? "").trim();
+          if (href.startsWith("#")) {
+            element.removeAttribute("target");
+            return;
+          }
+          const resolved = resolveHttpUrl(href, page.baseUrl);
+          if (!resolved) {
+            element.removeAttribute("href");
+            return;
+          }
+          writeAttribute(element, "href", resolved);
+          element.setAttribute("target", "_blank");
+          element.setAttribute("rel", "noopener noreferrer");
+        },
+      })
+      .on("form", {
+        element(element) {
+          for (const name of ["action", "method", "target"]) {
+            element.removeAttribute(name);
+          }
+          element.setAttribute("data-teak-inert", "");
+        },
+      })
+      .on("[formaction], [formtarget], [formmethod]", {
+        element(element) {
+          for (const name of ["formaction", "formtarget", "formmethod"]) {
+            element.removeAttribute(name);
+          }
+        },
+      })
+      .on("style", {
+        element(element) {
+          styleBlock = markIndex(element, STYLE_MARK);
+          styleText = "";
+        },
+        text(text) {
+          styleText += text.text;
+          if (!text.lastInTextNode) {
+            text.remove();
+            return;
+          }
+          const block =
+            styleBlock === null ? undefined : stylesheets.blocks[styleBlock];
+          const css =
+            block === undefined
+              ? styleText
+              : rewriteForPlan(block, page.baseUrl, assets, plan);
+          styleText = "";
+          text.replace(escapeStyleText(css), { html: true });
+        },
+      })
+      .on(`[${STYLE_ATTRIBUTE_MARK}]`, {
+        element(element) {
+          const index = markIndex(element, STYLE_ATTRIBUTE_MARK);
+          const value =
+            (index === null ? undefined : page.styleAttributes[index]) ??
+            readAttribute(element, "style") ??
+            "";
+          writeAttribute(
+            element,
+            "style",
+            rewriteForPlan(
+              absolutizeCss(value, page.baseUrl),
+              page.baseUrl,
+              assets,
+              plan
+            )
+          );
+        },
+      })
+      .on("img", {
+        element(element) {
+          const index = markIndex(element, IMAGE_MARK);
+          const url = index === null ? null : (page.images[index] ?? null);
+          for (const name of [
+            "srcset",
+            "sizes",
+            "data-src",
+            "data-srcset",
+            "data-lazy-src",
+            "data-original",
+            "loading",
+          ]) {
+            element.removeAttribute(name);
+          }
+          const src = readAttribute(element, "src");
+          if (url === null && isInlineImage(src)) {
+            return;
+          }
+          const asset = url ? assets.get(url) : undefined;
+          if (url && asset && plan.kept.has(url)) {
+            element.setAttribute("src", asset.dataUri);
+            return;
+          }
+          element.setAttribute("src", DROPPED_IMAGE);
+          element.setAttribute("data-teak-dropped", "");
+        },
+      })
+      .transform(htmlResponse(page.html))
+      .text()
+  );
   // An `<html>` in an element the archive drops (an `<object>`'s fallback,
   // say) took the header with it.
   if (wroteHeader && output.includes(header)) {
@@ -766,9 +763,9 @@ const renderFull = async (
   }
   const doctype = DOCTYPE.exec(output)?.[0] ?? "";
   return `${doctype}${header}${output.slice(doctype.length)}`;
-};
+});
 
-const fetchAssets = async (
+const fetchAssets = (
   urls: Array<{ kind: "font" | "image"; url: string }>,
   budget: InputBudget,
   deps: PageArchiveDeps,
@@ -784,30 +781,33 @@ const fetchAssets = async (
     seen.add(entry.url);
     return true;
   });
-  await runPool(unique, FETCH_CONCURRENCY, async ({ kind, url }) => {
-    if (!budget.take()) {
-      return;
-    }
-    try {
-      let fetched = await deps.fetchAsset(url, kind);
-      if (!(fetched && budget.spend(fetched.body.byteLength))) {
-        return;
-      }
-      if (
-        kind === "image" &&
-        deps.images &&
-        (fetched.width ?? 0) > PAGE_ARCHIVE_IMAGE_WIDTH
-      ) {
-        fetched =
-          (await deps.images
-            .resize(fetched, PAGE_ARCHIVE_IMAGE_WIDTH)
-            .catch(() => null)) ?? fetched;
-      }
-      assets.set(url, { dataUri: dataUri(fetched), kind, references: 0 });
-    } catch {
-      // A subresource that fails is left out, like one past the budget.
-    }
-  });
+  return Effect.forEach(
+    unique,
+    ({ kind, url }) =>
+      Effect.gen(function* () {
+        if (!budget.take()) {
+          return;
+        }
+        const fetched = yield* Effect.tryPromise((signal) =>
+          deps.fetchAsset(url, kind, signal)
+        );
+        if (!(fetched && budget.spend(fetched.body.byteLength))) {
+          return;
+        }
+        const images = deps.images;
+        const resized =
+          kind === "image" &&
+          images &&
+          (fetched.width ?? 0) > PAGE_ARCHIVE_IMAGE_WIDTH
+            ? yield* Effect.tryPromise(() =>
+                images.resize(fetched, PAGE_ARCHIVE_IMAGE_WIDTH)
+              ).pipe(Effect.catch(() => Effect.succeed(null)))
+            : null;
+        const encoded = yield* Effect.try(() => dataUri(resized ?? fetched));
+        assets.set(url, { dataUri: encoded, kind, references: 0 });
+      }).pipe(Effect.ignore),
+    { concurrency: FETCH_CONCURRENCY, discard: true }
+  );
 };
 
 const countReferences = (
@@ -847,20 +847,22 @@ const savingOf = (asset: InlineAsset) =>
       Math.max(1, asset.references)
   );
 
-export const buildPageArchive = async (
+export const pageArchive = Effect.fnUntraced(function* (
   input: BuildPageArchiveInput
-): Promise<PageArchive> => {
+) {
   const budgetBytes = input.budgetBytes ?? PAGE_ARCHIVE_BUDGET_BYTES;
   const header = archiveHeader(input);
-  const html = await unwrapNoscript(stripCharsetMeta(input.html));
-  const page = await collectPage(html, input.pageUrl);
+  const html = yield* Effect.tryPromise(() =>
+    unwrapNoscript(stripCharsetMeta(input.html))
+  );
+  const page = yield* collectPage(html, input.pageUrl);
   const budget = new InputBudget(
     input.maxRequests ?? PAGE_ARCHIVE_MAX_REQUESTS,
     input.maxInputBytes ?? PAGE_ARCHIVE_MAX_INPUT_BYTES,
     input.deadline ?? Number.POSITIVE_INFINITY
   );
 
-  const stylesheets = await loadStylesheets(page, budget, input);
+  const stylesheets = yield* loadStylesheets(page, budget, input);
 
   const cssRefs = [
     ...stylesheets.blocks.flatMap((css) => cssUrlRefs(css, page.baseUrl)),
@@ -870,7 +872,7 @@ export const buildPageArchive = async (
   const assets = new Map<string, InlineAsset>();
   // Page images first, then fonts, then CSS backgrounds: what the budget
   // reaches first is what the reader misses most.
-  await fetchAssets(
+  yield* fetchAssets(
     page.images
       .filter((url): url is string => url !== null)
       .map((url) => ({ kind: "image" as const, url })),
@@ -878,13 +880,13 @@ export const buildPageArchive = async (
     input,
     assets
   );
-  await fetchAssets(
+  yield* fetchAssets(
     cssRefs.filter((ref) => ref.kind === "font"),
     budget,
     input,
     assets
   );
-  await fetchAssets(
+  yield* fetchAssets(
     cssRefs.filter((ref) => ref.kind === "image"),
     budget,
     input,
@@ -903,8 +905,8 @@ export const buildPageArchive = async (
     inlined: kept,
     kind: "full",
   });
-  const textOnly = async (): Promise<PageArchive> => {
-    const document = await buildTextOnlyDocument(
+  const textOnly = Effect.gen(function* () {
+    const document = yield* buildTextOnlyDocument(
       page.html,
       page,
       header,
@@ -916,17 +918,17 @@ export const buildPageArchive = async (
       dropped: assets.size,
       html: document,
       inlined: 0,
-      kind: "text_only",
+      kind: "text_only" as const,
     };
-  };
+  });
 
-  const whole = await render(new Set(assets.keys()));
+  const whole = yield* render(new Set(assets.keys()));
   const wholeBytes = byteLength(whole);
   if (wholeBytes <= budgetBytes) {
     return full(whole, wholeBytes, assets.size);
   }
-  if (byteLength(await render(new Set())) > budgetBytes) {
-    return await textOnly();
+  if (byteLength(yield* render(new Set())) > budgetBytes) {
+    return yield* textOnly;
   }
 
   const byWeight = (kind: "font" | "image") =>
@@ -945,16 +947,24 @@ export const buildPageArchive = async (
   }
   // The estimate leans low on what a drop saves; the render is the truth.
   while (true) {
-    const archive = await render(kept);
+    const archive = yield* render(kept);
     const bytes = byteLength(archive);
     if (bytes <= budgetBytes) {
       return full(archive, bytes, kept.size);
     }
     const next = dropOrder[dropIndex];
     if (!next) {
-      return await textOnly();
+      return yield* textOnly;
     }
     kept.delete(next[0]);
     dropIndex += 1;
   }
-};
+});
+
+export const buildPageArchive = (
+  input: BuildPageArchiveInput
+): Promise<PageArchive> =>
+  Effect.runPromise(
+    pageArchive(input).pipe(Effect.mapError((error) => error.cause)),
+    { signal: input.signal }
+  );

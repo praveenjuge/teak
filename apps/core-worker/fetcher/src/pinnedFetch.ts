@@ -1,14 +1,17 @@
 import { lookup } from "node:dns/promises";
+import { Effect, Result } from "effect";
 import {
   type DnsResolver,
   detectIpVersion,
   type PinnedFetch,
 } from "../../../../packages/shared/files/ssrf";
 
-export const systemDnsResolver: DnsResolver = async (hostname) => {
-  const records = await lookup(hostname, { all: true, verbatim: true });
-  return records.map((record) => record.address);
-};
+export const systemDnsResolver: DnsResolver = (hostname) =>
+  Effect.runPromise(
+    Effect.promise(() => lookup(hostname, { all: true, verbatim: true })).pipe(
+      Effect.map((records) => records.map((record) => record.address))
+    )
+  );
 
 interface PinnedAddress {
   address: string;
@@ -75,45 +78,56 @@ export interface PinnedFetchOptions {
  */
 export const createPinnedFetch =
   ({ ca }: PinnedFetchOptions = {}): PinnedFetch =>
-  async (url, validatedAddresses, init) => {
-    const attempts = pinnedAttempts(url, validatedAddresses);
-    if (attempts.length === 0) {
-      throw new Error("Validated address set is empty");
-    }
-    const method = (init.method ?? "GET").toUpperCase();
-    const tries = IDEMPOTENT_METHODS.has(method)
-      ? attempts
-      : attempts.slice(0, 1);
-    let lastError: unknown;
-    for (const attempt of tries) {
-      const headers = new Headers(init.headers);
-      headers.set("host", attempt.host);
-      const pinnedInit: BunPinnedInit = {
-        ...init,
-        headers,
-        keepalive: false,
-        // A proxy would resolve the name itself; never use one.
-        proxy: false,
-        // A followed redirect would reach a host the policy never checked;
-        // the caller validates and issues each hop itself.
-        redirect: "manual",
-        tls: {
-          ...(ca ? { ca } : {}),
-          // Overrides NODE_TLS_REJECT_UNAUTHORIZED.
-          rejectUnauthorized: true,
-          ...(attempt.serverName ? { serverName: attempt.serverName } : {}),
-        },
-      };
-      try {
-        return await fetch(attempt.target, pinnedInit);
-      } catch (error) {
-        if (init.signal?.aborted) {
-          throw error;
+  (url, validatedAddresses, init) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const attempts = pinnedAttempts(url, validatedAddresses);
+        if (attempts.length === 0) {
+          throw new Error("Validated address set is empty");
         }
-        lastError = error;
-      }
-    }
-    throw lastError;
-  };
+        const method = (init.method ?? "GET").toUpperCase();
+        const tries = IDEMPOTENT_METHODS.has(method)
+          ? attempts
+          : attempts.slice(0, 1);
+        let lastError: unknown;
+        for (const attempt of tries) {
+          const headers = new Headers(init.headers);
+          headers.set("host", attempt.host);
+          const pinnedInit: BunPinnedInit = {
+            ...init,
+            headers,
+            keepalive: false,
+            // A proxy would resolve the name itself; never use one.
+            proxy: false,
+            // A followed redirect would reach a host the policy never checked;
+            // the caller validates and issues each hop itself.
+            redirect: "manual",
+            tls: {
+              ...(ca ? { ca } : {}),
+              // Overrides NODE_TLS_REJECT_UNAUTHORIZED.
+              rejectUnauthorized: true,
+              ...(attempt.serverName ? { serverName: attempt.serverName } : {}),
+            },
+          };
+          const result = yield* Effect.result(
+            Effect.tryPromise((interrupt) => {
+              pinnedInit.signal = init.signal
+                ? AbortSignal.any([init.signal, interrupt])
+                : interrupt;
+              // biome-ignore lint/plugin/no-promise-code: This Bun transport requires the checked address, TLS serverName and proxy:false on the same socket.
+              return fetch(attempt.target, pinnedInit);
+            })
+          );
+          if (Result.isSuccess(result)) {
+            return result.success;
+          }
+          lastError = result.failure.cause;
+          if (init.signal?.aborted) {
+            break;
+          }
+        }
+        return yield* Effect.die(lastError);
+      })
+    );
 
 export const pinnedFetch: PinnedFetch = createPinnedFetch();

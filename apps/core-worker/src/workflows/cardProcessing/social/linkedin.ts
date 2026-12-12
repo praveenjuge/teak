@@ -10,15 +10,14 @@ const LINKEDIN_TITLE_AUTHOR_REGEX = /^(.+?) on LinkedIn\b/i;
 const LINKEDIN_TITLE_PIPE_REGEX = /\|\s*([^|]+?)\s*\|\s*\d+\s+comments?/i;
 
 export const isLinkedInPostUrl = (url: string): boolean => {
-  try {
-    const parsed = new URL(url);
-    return (
-      LINKEDIN_HOST_REGEX.test(parsed.hostname) &&
-      LINKEDIN_POST_PATH_REGEX.test(parsed.pathname)
-    );
-  } catch {
+  const parsed = URL.parse(url);
+  if (!parsed) {
     return false;
   }
+  return (
+    LINKEDIN_HOST_REGEX.test(parsed.hostname) &&
+    LINKEDIN_POST_PATH_REGEX.test(parsed.pathname)
+  );
 };
 
 const linkedInAuthor = (parsed: ParsedLinkPreview): string | undefined =>

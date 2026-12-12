@@ -3,6 +3,7 @@ import type {
   Browser,
   WorkersLaunchOptions,
 } from "@cloudflare/puppeteer";
+import { Effect } from "effect";
 import { errorMessage } from "../errors";
 import { OpFailure } from "../opFailure";
 import { log } from "../services/logging";
@@ -35,36 +36,36 @@ export const createBrowserAcquirer =
     client: BrowserRunClient<Binding>,
     binding: Binding
   ): AcquireBrowser =>
-  async () => {
-    const connectOrNull = async (sessionId: string) => {
-      try {
-        return await client.connect(binding, sessionId);
-      } catch {
-        return null;
-      }
-    };
-    const running = await client.sessions(binding).catch(() => []);
-    const candidates = [...running]
-      .sort(
-        (a, b) =>
-          Number(Boolean(a.connectionId)) - Number(Boolean(b.connectionId))
-      )
-      .slice(0, MAX_CONNECT_ATTEMPTS);
-    for (const session of candidates) {
-      const browser = await connectOrNull(session.sessionId);
-      if (browser) {
+  () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const running = yield* Effect.tryPromise(() =>
+          client.sessions(binding)
+        ).pipe(Effect.catch(() => Effect.succeed([])));
+        const candidates = [...running]
+          .sort(
+            (a, b) =>
+              Number(Boolean(a.connectionId)) - Number(Boolean(b.connectionId))
+          )
+          .slice(0, MAX_CONNECT_ATTEMPTS);
+        for (const session of candidates) {
+          const browser = yield* Effect.tryPromise(() =>
+            client.connect(binding, session.sessionId)
+          ).pipe(Effect.catch(() => Effect.succeed(null)));
+          if (browser) {
+            return { browser, release: () => browser.disconnect() };
+          }
+        }
+        const browser = yield* Effect.tryPromise({
+          try: () =>
+            client.launch(binding, { keep_alive: BROWSER_KEEP_ALIVE_MS }),
+          catch: (error) => {
+            log.warn("[core-worker] Browser Run unavailable", {
+              message: errorMessage(error),
+            });
+            return new OpFailure("browser_unavailable");
+          },
+        });
         return { browser, release: () => browser.disconnect() };
-      }
-    }
-    try {
-      const browser = await client.launch(binding, {
-        keep_alive: BROWSER_KEEP_ALIVE_MS,
-      });
-      return { browser, release: () => browser.disconnect() };
-    } catch (error) {
-      log.warn("[core-worker] Browser Run unavailable", {
-        message: errorMessage(error),
-      });
-      throw new OpFailure("browser_unavailable");
-    }
-  };
+      })
+    );

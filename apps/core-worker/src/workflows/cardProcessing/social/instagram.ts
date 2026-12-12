@@ -21,16 +21,15 @@ export const isInstagramHostname = (hostname: string): boolean =>
   hostname.endsWith(`.${INSTAGRAM_HOSTNAME}`);
 
 export const extractInstagramPostCode = (url: string): string | undefined => {
-  try {
-    const parsedUrl = new URL(url);
-    if (!isInstagramHostname(parsedUrl.hostname)) {
-      return undefined;
-    }
-
-    return parsedUrl.pathname.match(INSTAGRAM_POST_PATH_REGEX)?.[2];
-  } catch {
+  const parsedUrl = URL.parse(url);
+  if (!parsedUrl) {
     return undefined;
   }
+  if (!isInstagramHostname(parsedUrl.hostname)) {
+    return undefined;
+  }
+
+  return parsedUrl.pathname.match(INSTAGRAM_POST_PATH_REGEX)?.[2];
 };
 
 export const isInstagramPostUrl = (url: string): boolean =>

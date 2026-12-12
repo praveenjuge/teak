@@ -6,6 +6,7 @@
   "dependencies": {
     "@cf-wasm/photon": "0.4.0",
     "@mozilla/readability": "0.6.0",
+    "effect": "4.2.1",
     "htmlparser2": "12.0.0",
     "linkedom": "0.18.15",
     "probe-image-size": "7.5.0",

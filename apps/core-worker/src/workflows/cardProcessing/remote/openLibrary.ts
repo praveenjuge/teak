@@ -2,7 +2,7 @@ import {
   getRawAttribute,
   type RawSelectorMap,
 } from "@teak/shared/linkCategory/providers/common";
-import { Effect, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 import {
   buildFacts,
   factValue,
@@ -81,13 +81,10 @@ const bookIsbns = (entities: unknown[]): unknown[] =>
  * The first valid ISBN on the page: its `books:isbn` tag, JSON-LD
  * `Book.isbn`, or an Amazon `/dp/<ISBN-10>` path.
  */
-const amazonPathIsbn = (sourceUrl: string): string | undefined => {
-  try {
-    return new URL(sourceUrl).pathname.match(AMAZON_ISBN_PATH_REGEX)?.[1];
-  } catch {
-    return undefined;
-  }
-};
+const amazonPathIsbn = (sourceUrl: string): string | undefined =>
+  Result.try(
+    () => new URL(sourceUrl).pathname.match(AMAZON_ISBN_PATH_REGEX)?.[1]
+  ).pipe(Result.getOrElse(() => undefined));
 
 export const findIsbn = ({
   entities,

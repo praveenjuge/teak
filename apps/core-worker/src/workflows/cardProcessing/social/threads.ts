@@ -8,15 +8,14 @@ const THREADS_POST_PATH_REGEX = /^\/@([^/]+)\/post\/[^/]+\/?$/;
 const THREADS_TITLE_REGEX = /^(.+?)\s*\(@[^)]+\)\s+on Threads/i;
 
 export const parseThreadsPostUrl = (url: string): string | null => {
-  try {
-    const parsed = new URL(url);
-    if (!THREADS_HOST_REGEX.test(parsed.hostname)) {
-      return null;
-    }
-    return parsed.pathname.match(THREADS_POST_PATH_REGEX)?.[1] ?? null;
-  } catch {
+  const parsed = URL.parse(url);
+  if (!parsed) {
     return null;
   }
+  if (!THREADS_HOST_REGEX.test(parsed.hostname)) {
+    return null;
+  }
+  return parsed.pathname.match(THREADS_POST_PATH_REGEX)?.[1] ?? null;
 };
 
 export const isThreadsPostUrl = (url: string): boolean =>

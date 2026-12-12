@@ -1,11 +1,12 @@
+import { Result } from "effect";
 import probe from "probe-image-size";
 
 export const MAX_REMOTE_IMAGE_PIXELS = 32 * 1024 * 1024;
 
 export const readRemoteImageDimensions = (
   bytes: Uint8Array
-): { height: number; width: number } | null => {
-  try {
+): { height: number; width: number } | null =>
+  Result.try(() => {
     const result = probe.sync(Buffer.from(bytes));
     if (!result) {
       return null;
@@ -15,7 +16,4 @@ export const readRemoteImageDimensions = (
       return null;
     }
     return { height, width };
-  } catch {
-    return null;
-  }
-};
+  }).pipe(Result.getOrElse(() => null));

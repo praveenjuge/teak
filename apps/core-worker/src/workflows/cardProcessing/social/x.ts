@@ -70,16 +70,15 @@ export const isXHostname = (hostname: string): boolean =>
   );
 
 export const extractXStatusId = (url: string): string | undefined => {
-  try {
-    const parsedUrl = new URL(url);
-    if (!isXHostname(parsedUrl.hostname)) {
-      return undefined;
-    }
-    const pathname = parsedUrl.pathname;
-    return pathname.match(X_STATUS_PATH_REGEX)?.[1];
-  } catch {
+  const parsedUrl = URL.parse(url);
+  if (!parsedUrl) {
     return undefined;
   }
+  if (!isXHostname(parsedUrl.hostname)) {
+    return undefined;
+  }
+  const pathname = parsedUrl.pathname;
+  return pathname.match(X_STATUS_PATH_REGEX)?.[1];
 };
 
 export const isXStatusUrl = (url: string): boolean =>
@@ -126,12 +125,11 @@ const extractAuthorHandle = (
     return undefined;
   }
 
-  try {
-    const pathname = new URL(authorUrl).pathname.replace(/^\/+|\/+$/g, "");
-    return sanitizeText(pathname || undefined, 64);
-  } catch {
+  const pathname = URL.parse(authorUrl)?.pathname.replace(/^\/+|\/+$/g, "");
+  if (!pathname) {
     return undefined;
   }
+  return sanitizeText(pathname || undefined, 64);
 };
 
 const formatPublishedAt = (value: string | undefined): string | undefined => {

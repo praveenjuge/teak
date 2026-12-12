@@ -1,5 +1,5 @@
 import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
-import { Data, Effect } from "effect";
+import { Data, Effect, Result } from "effect";
 import {
   RENDERER_ERROR_STATUS,
   RENDERER_PROTOCOL,
@@ -13,6 +13,7 @@ import {
   RendererUnavailable,
   withFixedLength,
 } from "./containerPool";
+import { discardResponse as discard } from "./linkFetcher";
 
 export interface RendererEnv {
   MEDIA_RENDERER?: DurableObjectNamespace;
@@ -81,26 +82,31 @@ const SIGNATURES: Record<
     ),
 };
 
-const readErrorCode = async (response: Response): Promise<string> => {
-  const body = (await response.json().catch(() => null)) as {
+const readErrorCode = Effect.fnUntraced(function* (
+  response: Response
+): Effect.fn.Return<string> {
+  const body = (yield* Effect.tryPromise(() => response.json()).pipe(
+    Effect.catch(() => Effect.succeed(null))
+  )) as {
     error?: unknown;
     message?: unknown;
   } | null;
   const code = typeof body?.error === "string" ? body.error : "";
   const message = typeof body?.message === "string" ? body.message : "";
   return message ? `${code}:${message}`.slice(0, 200) : code;
-};
+});
 
 const parseManifest = (header: string | null): RendererManifest => {
   if (!header || header.length > MAX_MANIFEST_CHARS) {
     throw new RendererUnavailable("manifest_missing");
   }
-  let manifest: RendererManifest;
-  try {
-    manifest = JSON.parse(header) as RendererManifest;
-  } catch {
+  const manifestResult = Result.try(
+    () => JSON.parse(header) as RendererManifest
+  );
+  if (Result.isFailure(manifestResult)) {
     throw new RendererUnavailable("manifest_invalid");
   }
+  const manifest: RendererManifest = manifestResult.success;
   if (
     !manifest ||
     typeof manifest !== "object" ||
@@ -120,12 +126,6 @@ const parseManifest = (header: string | null): RendererManifest => {
   }
   return manifest;
 };
-
-/** Cancels a response body that won't be read, ignoring its errors. */
-const discard = (response: Response): Effect.Effect<void> =>
-  Effect.promise(
-    async () => await response.body?.cancel().catch(() => undefined)
-  );
 
 const readBodyExactly = (
   response: Response,
@@ -229,25 +229,29 @@ export const rendererJob = (
   Effect.gen(function* () {
     const containers = yield* Containers;
     const response = yield* containers.post("renderer", {
-      body: async () => {
-        const source = await job.openSource();
-        if (source.size > FILES_UPLOAD_MAX_BYTES) {
-          await source.body.cancel().catch(() => undefined);
-          throw new OpFailure("source_too_large");
-        }
-        return {
-          body: withFixedLength(source.body, source.size),
-          contentType: "application/octet-stream",
-        };
-      },
-      busyReason: async (busy) => (await readErrorCode(busy)) || "unavailable",
+      body: () =>
+        Effect.gen(function* () {
+          const source = yield* containerStep(job.openSource);
+          if (source.size > FILES_UPLOAD_MAX_BYTES) {
+            yield* Effect.tryPromise(() => source.body.cancel()).pipe(
+              Effect.ignore
+            );
+            return yield* new OpFailure("source_too_large");
+          }
+          return {
+            body: withFixedLength(source.body, source.size),
+            contentType: "application/octet-stream",
+          };
+        }),
+      busyReason: (busy) =>
+        readErrorCode(busy).pipe(Effect.map((code) => code || "unavailable")),
       path: job.path,
       timeoutMs: job.timeoutMs + CONTAINER_START_ALLOWANCE_MS,
     });
     if (response.ok) {
       return yield* rendererOutputs(response, job.outputs);
     }
-    const reason = yield* containerStep(() => readErrorCode(response));
+    const reason = yield* readErrorCode(response);
     switch (response.status) {
       case RENDERER_ERROR_STATUS.too_large:
         return yield* new OpFailure("source_too_large");

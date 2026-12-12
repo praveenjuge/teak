@@ -1,3 +1,4 @@
+import { Effect, Result } from "effect";
 import {
   assertUrlStructureSafe,
   detectIpVersion,
@@ -101,18 +102,25 @@ export type HopOutcome =
     }
   | { ok: false; reason: FetcherHopFailureReason };
 
-const readAtMost = async (
+const readAtMost = Effect.fn("readAtMost")(function* (
   response: Response,
   limit: number
-): Promise<Uint8Array> => {
-  if (!response.body) {
+) {
+  const body = response.body;
+  if (!body) {
     return new Uint8Array(0);
   }
-  const reader = response.body.getReader();
+  const reader = yield* Effect.acquireRelease(
+    Effect.try(() => body.getReader()),
+    (reader) =>
+      Effect.ignore(Effect.tryPromise(() => reader.cancel())).pipe(
+        Effect.ensuring(Effect.sync(() => reader.releaseLock()))
+      )
+  );
   const chunks: Uint8Array[] = [];
   let total = 0;
   while (total < limit) {
-    const { done, value } = await reader.read();
+    const { done, value } = yield* Effect.tryPromise(() => reader.read());
     if (done) {
       break;
     }
@@ -120,7 +128,7 @@ const readAtMost = async (
     chunks.push(kept);
     total += kept.byteLength;
   }
-  await reader.cancel().catch(() => undefined);
+
   const bytes = new Uint8Array(total);
   let offset = 0;
   for (const chunk of chunks) {
@@ -128,7 +136,7 @@ const readAtMost = async (
     offset += chunk.byteLength;
   }
   return bytes;
-};
+}, Effect.scoped);
 
 interface HopFacts {
   contentLength: string | null;
@@ -144,53 +152,54 @@ const factsOf = (response: Response): HopFacts => ({
   status: response.status,
 });
 
-const openHop = async (
+const openHop = Effect.fn("openHop")(function* (
   request: FetcherHopRequest,
-  { pinnedFetch }: Pick<FetchAssetDeps, "pinnedFetch">
-): Promise<
-  | { ok: true; response: Response }
-  | { ok: false; reason: FetcherHopFailureReason }
-> => {
-  try {
-    assertUrlStructureSafe(request.url);
-  } catch (error) {
-    if (error instanceof SsrfError) {
-      return { ok: false, reason: "blocked_url" };
+  { pinnedFetch }: Pick<FetchAssetDeps, "pinnedFetch">,
+  signal: AbortSignal
+) {
+  const attempt = Result.try(() => assertUrlStructureSafe(request.url));
+  if (Result.isFailure(attempt)) {
+    if (!(attempt.failure instanceof SsrfError)) {
+      return yield* Effect.die(attempt.failure);
     }
-    throw error;
+    return yield* Effect.fail("blocked_url" as const);
   }
   if (request.addresses.some(isBlockedIp)) {
-    return { ok: false, reason: "blocked_url" };
+    return yield* Effect.fail("blocked_url" as const);
   }
-  try {
-    const response = await pinnedFetch(request.url, request.addresses, {
-      headers: request.headers,
-      method: request.method ?? "GET",
-      redirect: "manual",
-      signal: AbortSignal.timeout(request.timeoutMs),
-    });
-    return { ok: true, response };
-  } catch {
-    return { ok: false, reason: "fetch_failed" };
-  }
-};
+  return yield* Effect.tryPromise({
+    try: (interrupt) =>
+      pinnedFetch(request.url, request.addresses, {
+        headers: request.headers,
+        method: request.method ?? "GET",
+        redirect: "manual",
+        signal: AbortSignal.any([signal, interrupt]),
+      }),
+    catch: () => "fetch_failed" as const,
+  });
+});
 
-export const performHop = async (
+export const performHop = Effect.fn("performHop")(function* (
   request: FetcherHopRequest,
-  deps: Pick<FetchAssetDeps, "pinnedFetch">
-): Promise<HopOutcome> => {
-  const opened = await openHop(request, deps);
-  if (!opened.ok) {
-    return opened;
+  deps: Pick<FetchAssetDeps, "pinnedFetch">,
+  signal: AbortSignal
+): Effect.fn.Return<HopOutcome> {
+  const opened = yield* Effect.result(
+    openHop(
+      request,
+      deps,
+      AbortSignal.any([signal, AbortSignal.timeout(request.timeoutMs)])
+    )
+  );
+  if (Result.isFailure(opened)) {
+    return { ok: false, reason: opened.failure };
   }
-  let body: Uint8Array;
-  try {
-    body = await readAtMost(opened.response, request.maxBytes + 1);
-  } catch {
-    return { ok: false, reason: "fetch_failed" };
-  }
-  return { body, ok: true, ...factsOf(opened.response) };
-};
+  const response = opened.success;
+  const read = yield* Effect.result(readAtMost(response, request.maxBytes + 1));
+  return Result.isFailure(read)
+    ? { ok: false, reason: "fetch_failed" }
+    : { body: read.success, ok: true, ...factsOf(response) };
+});
 
 export type StreamedHopOutcome =
   | (HopFacts & { body: ReadableStream<Uint8Array>; ok: true })
@@ -201,64 +210,90 @@ export type StreamedHopOutcome =
  * `maxBytes + 1` bytes, then the upstream is cancelled. `done` runs once,
  * when the body ends, fails, is cancelled, or the hop never opens.
  */
-export const performStreamedHop = async (
+export const performStreamedHop = Effect.fn("performStreamedHop")(function* (
   request: FetcherHopRequest,
   deps: Pick<FetchAssetDeps, "pinnedFetch">,
+  signal: AbortSignal,
   done: () => void
-): Promise<StreamedHopOutcome> => {
-  let finished = false;
-  const finish = () => {
-    if (!finished) {
-      finished = true;
-      done();
-    }
-  };
-  const opened = await openHop(request, deps).catch((error: unknown) => {
-    finish();
-    throw error;
-  });
-  if (!opened.ok) {
-    finish();
-    return opened;
+): Effect.fn.Return<StreamedHopOutcome> {
+  const lifetime = AbortSignal.any([
+    signal,
+    AbortSignal.timeout(request.timeoutMs),
+  ]);
+  const opened = yield* Effect.result(openHop(request, deps, lifetime));
+  if (Result.isFailure(opened)) {
+    done();
+    return { ok: false, reason: opened.failure };
   }
-  const { response } = opened;
+  const response = opened.success;
   if (!response.body) {
-    finish();
+    done();
     return {
       body: new ReadableStream({ start: (c) => c.close() }),
       ok: true,
       ...factsOf(response),
     };
   }
+  // Stream callbacks outlive the request fiber.
+  const context = yield* Effect.context<never>();
+  const runFork = Effect.runForkWith(context);
+  const runPromise = Effect.runPromiseWith(context);
   const reader = response.body.getReader();
   const limit = request.maxBytes + 1;
   let sent = 0;
+  let finished = false;
+  const finish = (reason?: unknown) =>
+    Effect.suspend(() => {
+      if (finished) {
+        return Effect.void;
+      }
+      finished = true;
+      lifetime.removeEventListener("abort", abort);
+      done();
+      return Effect.ignore(Effect.tryPromise(() => reader.cancel(reason))).pipe(
+        Effect.ensuring(Effect.sync(() => reader.releaseLock()))
+      );
+    });
+  let downstream: ReadableStreamDefaultController<Uint8Array>;
+  const abort = () => {
+    downstream.error(lifetime.reason);
+    runFork(finish(lifetime.reason));
+  };
   const body = new ReadableStream<Uint8Array>({
-    async cancel(reason) {
-      finish();
-      await reader.cancel(reason).catch(() => undefined);
-    },
-    async pull(controller) {
-      try {
-        const { done: ended, value } = await reader.read();
-        if (ended) {
-          finish();
-          controller.close();
-          return;
-        }
-        const kept = value.subarray(0, limit - sent);
-        sent += kept.byteLength;
-        controller.enqueue(kept);
-        if (sent >= limit) {
-          finish();
-          controller.close();
-          await reader.cancel().catch(() => undefined);
-        }
-      } catch (error) {
-        finish();
-        controller.error(error);
+    start(controller) {
+      downstream = controller;
+      if (lifetime.aborted) {
+        abort();
+      } else {
+        lifetime.addEventListener("abort", abort, { once: true });
       }
     },
+    cancel: (reason) => runPromise(finish(reason)),
+    pull: (controller) =>
+      runPromise(
+        Effect.gen(function* () {
+          const read = yield* Effect.result(
+            Effect.tryPromise(() => reader.read())
+          );
+          if (finished) {
+            return;
+          }
+          if (Result.isFailure(read)) {
+            controller.error(read.failure.cause);
+            return yield* finish(read.failure.cause);
+          }
+          const { done: ended, value } = read.success;
+          if (!ended) {
+            const kept = value.subarray(0, limit - sent);
+            sent += kept.byteLength;
+            controller.enqueue(kept);
+          }
+          if (ended || sent >= limit) {
+            controller.close();
+            yield* finish();
+          }
+        })
+      ),
   });
   return { body, ok: true, ...factsOf(response) };
-};
+});

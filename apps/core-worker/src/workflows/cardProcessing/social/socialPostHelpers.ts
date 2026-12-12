@@ -1,4 +1,4 @@
-import { Effect, type Schema } from "effect";
+import { Effect, Result, type Schema } from "effect";
 import { Parser } from "htmlparser2";
 import { sanitizeText } from "../../../linkPreview/parsing";
 import {
@@ -149,35 +149,32 @@ export const isDirectMp4Url = (url: string | undefined): url is string => {
   if (!url) {
     return false;
   }
-  try {
-    const parsed = new URL(url);
-    return (
-      (parsed.protocol === "https:" || parsed.protocol === "http:") &&
-      MP4_PATH_REGEX.test(parsed.pathname)
-    );
-  } catch {
+  const parsed = URL.parse(url);
+  if (!parsed) {
     return false;
   }
+  return (
+    (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+    MP4_PATH_REGEX.test(parsed.pathname)
+  );
 };
 
 export const limitSocialMedia = (
   media: SocialPostMedia[]
 ): SocialPostMedia[] | undefined => {
   const kept = media
-    .filter((item) => {
-      try {
+    .filter((item) =>
+      Result.try(() => {
         const { protocol } = new URL(item.url);
         return protocol === "https:" || protocol === "http:";
-      } catch {
-        return false;
-      }
-    })
+      }).pipe(Result.getOrElse(() => false))
+    )
     .slice(0, MAX_SOCIAL_MEDIA_ITEMS);
   return kept.length ? kept : undefined;
 };
 
-export const sameSocialUrl = (left: string, right: string): boolean => {
-  try {
+export const sameSocialUrl = (left: string, right: string): boolean =>
+  Result.try(() => {
     const a = new URL(left);
     const b = new URL(right);
     return (
@@ -185,10 +182,7 @@ export const sameSocialUrl = (left: string, right: string): boolean => {
       a.pathname.replace(TRAILING_SLASH_REGEX, "") ===
         b.pathname.replace(TRAILING_SLASH_REGEX, "")
     );
-  } catch {
-    return false;
-  }
-};
+  }).pipe(Result.getOrElse(() => false));
 
 export const openGraphSocialPost = (
   url: string,

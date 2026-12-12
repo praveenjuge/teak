@@ -1,16 +1,13 @@
 import type { Doc } from "@teak/api/appApi/model";
 import type { FilesImageRendition } from "@teak/shared/files/images";
-import { Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 import {
   type AccountWrites,
   accountWrite,
   failure,
-  requireOwner,
+  owner,
 } from "../../../backend/account/context";
-import {
-  tryResolveImageUrl,
-  tryResolveObjectUrl,
-} from "../../../backend/cards/fileUrls";
+import { imageUrl, objectUrl } from "../../../backend/cards/fileUrls";
 import { readOwnCard } from "../../../backend/cards/reads";
 import {
   assertReprocessAllowed,
@@ -129,20 +126,19 @@ const reprocessRefusal = (error: unknown) => {
 export const PROCESSING_APP_WRITES: AppWrites = {
   "cards:reprocessCard": appWrite(
     Schema.Struct({ cardId: DocumentId }),
-    (ctx, { cardId }) => {
-      try {
-        return {
-          status: "queued" as const,
-          ...reprocessCardForUser(ctx, cardId),
-        };
-      } catch (error) {
-        const refusal = reprocessRefusal(error);
-        if (!refusal) {
-          throw error;
-        }
-        return refusal;
-      }
-    }
+    (ctx, { cardId }) =>
+      Result.try(() => ({
+        status: "queued" as const,
+        ...reprocessCardForUser(ctx, cardId),
+      })).pipe(
+        Result.getOrElse((error) => {
+          const refusal = reprocessRefusal(error);
+          if (!refusal) {
+            throw error;
+          }
+          return refusal;
+        })
+      )
   ),
 };
 
@@ -176,30 +172,33 @@ export const PROCESSING_ACCOUNT_WRITES: AccountWrites = {
         Schema.optional
       ),
     }),
-    async (ctx, args) => {
-      requireOwner(ctx);
-      const card = readOwnCard(ctx.read, args.cardId);
-      if (!card) {
-        throw failure("Unauthorized media refresh");
-      }
-      if (!cardOwnsMediaKey(card, args.key)) {
-        throw failure("File does not belong to the specified card");
-      }
-      const fileName =
-        card.fileKey === args.key
-          ? (card.fileMetadata?.fileName ?? null)
-          : null;
-      const url = args.rendition
-        ? await tryResolveImageUrl(
-            ctx.env,
-            args.key,
-            args.rendition as FilesImageRendition
-          )
-        : await tryResolveObjectUrl(ctx.env, args.key, fileName);
-      if (!url) {
-        throw failure("Media URL unavailable");
-      }
-      return { url };
-    }
+    (ctx, args) =>
+      Effect.gen(function* () {
+        yield* owner(ctx);
+        const card = readOwnCard(ctx.read, args.cardId);
+        if (!card) {
+          return yield* Effect.fail(failure("Unauthorized media refresh"));
+        }
+        if (!cardOwnsMediaKey(card, args.key)) {
+          return yield* Effect.fail(
+            failure("File does not belong to the specified card")
+          );
+        }
+        const fileName =
+          card.fileKey === args.key
+            ? (card.fileMetadata?.fileName ?? null)
+            : null;
+        const url = args.rendition
+          ? yield* imageUrl(
+              ctx.env,
+              args.key,
+              args.rendition as FilesImageRendition
+            )
+          : yield* objectUrl(ctx.env, args.key, fileName);
+        if (!url) {
+          return yield* Effect.fail(failure("Media URL unavailable"));
+        }
+        return { url };
+      })
   ),
 };

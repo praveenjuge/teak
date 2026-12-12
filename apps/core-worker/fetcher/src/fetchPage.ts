@@ -1,16 +1,20 @@
+import { Effect, Result } from "effect";
+
 import {
   RedirectError,
-  readBodyWithLimit,
   SsrfError,
-  safeFetch,
 } from "../../../../packages/shared/files/ssrf";
+import {
+  readBodyWithLimitEffect,
+  safeFetchEffect,
+} from "../../src/http/safeFetch";
 import {
   FILES_LINK_PAGE_MAX_URL_LENGTH,
   type FilesLinkPageFailureReason,
 } from "../../src/protocol/linkPage";
 import { FILES_SCRAPE_LIMITS } from "../../src/protocol/rendering";
 import { buildSelectorResultsFromHtml } from "../../src/protocol/staticHtml";
-import type { FetchAssetDeps } from "./fetchAsset";
+import { discardBody, type FetchAssetDeps } from "./fetchAsset";
 import type { FetcherPageRequest, FetcherPageResponse } from "./protocol";
 import { browserUserAgent } from "./userAgent";
 
@@ -78,16 +82,14 @@ const decoderFor = (label: string | undefined): TextDecoder | null => {
   if (!label) {
     return null;
   }
-  try {
+  return Result.try(() => {
     const decoder = new TextDecoder(label.trim());
     // A page cannot declare UTF-16 in its own ASCII-compatible bytes; HTML
     // treats such a <meta> as UTF-8.
     return decoder.encoding.startsWith("utf-16")
       ? new TextDecoder("utf-8")
       : decoder;
-  } catch {
-    return null;
-  }
+  }).pipe(Result.getOrElse(() => null));
 };
 
 export const decodeHtml = (
@@ -129,20 +131,21 @@ const fail = (
   extra: { contentType?: string; status?: number } = {}
 ): FetchPageOutcome => ({ ok: false, reason, ...extra });
 
-export const fetchLinkPage = async (
+export const fetchLinkPage = Effect.fn("fetchLinkPage")(function* (
   request: FetcherPageRequest,
-  { pinnedFetch, resolveDns }: FetchAssetDeps
-): Promise<FetchPageOutcome> => {
-  let finalUrl: string;
-  let response: Response;
-  try {
-    ({ finalUrl, response } = await safeFetch(
+  { pinnedFetch, resolveDns }: FetchAssetDeps,
+  signal: AbortSignal
+): Effect.fn.Return<FetchPageOutcome> {
+  const fetched = yield* Effect.result(
+    safeFetchEffect(
       request.url,
       resolveDns,
-      { headers: navigationHeaders() },
+      { headers: navigationHeaders(), signal },
       pinnedFetch
-    ));
-  } catch (error) {
+    )
+  );
+  if (Result.isFailure(fetched)) {
+    const error = fetched.failure;
     return fail(
       error instanceof SsrfError &&
         !(error instanceof RedirectError) &&
@@ -152,19 +155,20 @@ export const fetchLinkPage = async (
     );
   }
 
+  const { finalUrl, response } = fetched.success;
   if (isBotChallenge(response.headers)) {
-    await response.body?.cancel().catch(() => undefined);
+    yield* discardBody(response);
     // The site refused the fetcher, whatever status the challenge came with.
     return fail("http_error", { status: 403 });
   }
   if (!response.ok) {
-    await response.body?.cancel().catch(() => undefined);
+    yield* discardBody(response);
     return fail("http_error", { status: response.status });
   }
 
   const contentType = response.headers.get("content-type") ?? "";
   if (!HTML_TYPE_REGEX.test(contentType)) {
-    await response.body?.cancel().catch(() => undefined);
+    yield* discardBody(response);
     return fail("unsupported_type", {
       contentType: contentType.slice(0, MAX_CONTENT_TYPE_LENGTH),
     });
@@ -172,20 +176,21 @@ export const fetchLinkPage = async (
 
   const contentLength = Number(response.headers.get("content-length"));
   if (Number.isFinite(contentLength) && contentLength > MAX_PAGE_BYTES) {
-    await response.body?.cancel().catch(() => undefined);
+    yield* discardBody(response);
     return fail("too_large");
   }
 
-  let bytes: Uint8Array;
-  try {
-    bytes = await readBodyWithLimit(response, MAX_PAGE_BYTES);
-  } catch (error) {
+  const read = yield* Effect.result(
+    readBodyWithLimitEffect(response, MAX_PAGE_BYTES)
+  );
+  if (Result.isFailure(read)) {
+    const error = read.failure;
     return error instanceof Error && error.message.startsWith("body_too_large")
       ? fail("too_large")
       : fail("fetch_failed");
   }
 
-  const { charset, html } = decodeHtml(bytes, contentType);
+  const { charset, html } = decodeHtml(read.success, contentType);
   return {
     cacheable: !UNCACHEABLE.test(response.headers.get("cache-control") ?? ""),
     charset,
@@ -197,4 +202,4 @@ export const fetchLinkPage = async (
       request.selectors.map((selector) => ({ selector }))
     ),
   };
-};
+});

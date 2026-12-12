@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 import { sanitizeText, sanitizeUrl } from "../../../linkPreview/parsing";
 import type { RemoteFetchDeps } from "../remote/common";
 import type { SocialPostMedia, SocialPostMetadata } from "./socialPost";
@@ -85,8 +85,8 @@ export interface BlueskyPostRef {
   rkey: string;
 }
 
-export const parseBlueskyPostUrl = (url: string): BlueskyPostRef | null => {
-  try {
+export const parseBlueskyPostUrl = (url: string): BlueskyPostRef | null =>
+  Result.try(() => {
     const parsed = new URL(url);
     if (!BLUESKY_HOSTS.includes(parsed.hostname.toLowerCase())) {
       return null;
@@ -96,10 +96,7 @@ export const parseBlueskyPostUrl = (url: string): BlueskyPostRef | null => {
       return null;
     }
     return { actor: decodeURIComponent(match[1]), rkey: match[2] };
-  } catch {
-    return null;
-  }
-};
+  }).pipe(Result.getOrElse(() => null));
 
 export const isBlueskyPostUrl = (url: string): boolean =>
   parseBlueskyPostUrl(url) !== null;

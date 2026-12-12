@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import { Parser } from "htmlparser2";
 
 /**
@@ -88,9 +89,7 @@ export const htmlResponse = (html: string) =>
 
 /** Runs `callback` at the element's end tag; void elements have none. */
 export const atEndTag = (element: RewriterElement, callback: () => void) => {
-  try {
-    element.onEndTag(callback);
-  } catch {
+  if (Result.isFailure(Result.try(() => element.onEndTag(callback)))) {
     callback();
   }
 };

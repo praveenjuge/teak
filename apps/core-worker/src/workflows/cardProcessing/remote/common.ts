@@ -365,16 +365,15 @@ export const httpsUrlOn = (
   if (typeof value !== "string") {
     return;
   }
-  try {
-    const url = new URL(value);
-    const hostname = url.hostname.toLowerCase();
-    return url.protocol === "https:" &&
-      (hostname === host || hostname.endsWith(`.${host}`))
-      ? url.toString()
-      : undefined;
-  } catch {
+  const url = URL.parse(value);
+  if (!url) {
     return undefined;
   }
+  const hostname = url.hostname.toLowerCase();
+  return url.protocol === "https:" &&
+    (hostname === host || hostname.endsWith(`.${host}`))
+    ? url.toString()
+    : undefined;
 };
 
 export const formatAuthors = (names: string[]): string | undefined => {

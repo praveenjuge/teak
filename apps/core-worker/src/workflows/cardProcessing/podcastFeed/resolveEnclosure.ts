@@ -2,7 +2,7 @@ import {
   getRawAttribute,
   type RawSelectorMap,
 } from "@teak/shared/linkCategory/providers/common";
-import { Cause, Effect, Option, Schema } from "effect";
+import { Cause, Effect, Option, Result, Schema } from "effect";
 import { errorMessage } from "../../../errors";
 import { runObserved } from "../../../services/observability";
 import {
@@ -53,13 +53,8 @@ const AUDIO_MIME_TYPES = new Map([
   ["wav", "audio/wav"],
 ]);
 
-const parseUrl = (value: string, base?: string): URL | null => {
-  try {
-    return new URL(value, base);
-  } catch {
-    return null;
-  }
-};
+const parseUrl = (value: string, base?: string): URL | null =>
+  Result.try(() => new URL(value, base)).pipe(Result.getOrElse(() => null));
 
 const httpUrl = (value: unknown, base?: string): string | undefined => {
   if (typeof value !== "string" || !value.trim()) {
@@ -130,19 +125,18 @@ export const findJsonLdAudio = (entities: unknown[]): Enclosure | null => {
 export const parseApplePodcastUrl = (
   url: string
 ): { episodeId: string; showId: string } | null => {
-  try {
-    const parsed = new URL(url);
-    if (!APPLE_HOSTS.has(parsed.hostname.toLowerCase())) {
-      return null;
-    }
-    const showId = parsed.pathname.match(APPLE_SHOW_PATH_REGEX)?.[1];
-    const episodeId = parsed.searchParams.get("i");
-    return showId && episodeId && APPLE_EPISODE_ID_REGEX.test(episodeId)
-      ? { episodeId, showId }
-      : null;
-  } catch {
+  const parsed = URL.parse(url);
+  if (!parsed) {
     return null;
   }
+  if (!APPLE_HOSTS.has(parsed.hostname.toLowerCase())) {
+    return null;
+  }
+  const showId = parsed.pathname.match(APPLE_SHOW_PATH_REGEX)?.[1];
+  const episodeId = parsed.searchParams.get("i");
+  return showId && episodeId && APPLE_EPISODE_ID_REGEX.test(episodeId)
+    ? { episodeId, showId }
+    : null;
 };
 
 export const itunesLookupUrl = (showId: string) =>

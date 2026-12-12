@@ -1,8 +1,9 @@
+import { Effect } from "effect";
 import { errorMessage } from "../../../errors";
-import { log } from "../../../services/logging";
+
 import type { RemoteFetchDeps } from "../remote/common";
 import type { VideoCaptions } from "./types";
-import { fetchVimeoCaptions, parseVimeoUrl } from "./vimeo";
+import { parseVimeoUrl, vimeoCaptions } from "./vimeo";
 
 // Captions for a video link, as its transcript. Only Vimeo: YouTube's
 // caption files need a proof-of-origin token servers don't have, so its
@@ -15,18 +16,18 @@ export type { VideoCaptions } from "./types";
 export const hasCaptionSource = (url: string | undefined): boolean =>
   Boolean(url && parseVimeoUrl(url));
 
-export const fetchVideoCaptions = async (
+export const lookupVideoCaptions = (
   url: string,
   deps: RemoteFetchDeps
-): Promise<VideoCaptions | null> => {
-  const ref = parseVimeoUrl(url);
-  if (!ref) {
-    return null;
-  }
-  try {
-    const outcome = await fetchVimeoCaptions(ref, deps);
+): Effect.Effect<VideoCaptions | null> =>
+  Effect.gen(function* () {
+    const ref = parseVimeoUrl(url);
+    if (!ref) {
+      return null;
+    }
+    const outcome = yield* vimeoCaptions(ref, deps);
     if ("captions" in outcome) {
-      log.info("[captions] transcript found", {
+      yield* Effect.logInfo("[captions] transcript found", {
         auto: outcome.captions.auto,
         language: outcome.captions.language,
         length: outcome.captions.text.length,
@@ -34,16 +35,20 @@ export const fetchVideoCaptions = async (
       });
       return outcome.captions;
     }
-    log.info("[captions] no transcript", {
+    yield* Effect.logInfo("[captions] no transcript", {
       reason: outcome.reason,
       site: "vimeo",
     });
-  } catch (error) {
-    log.warn("[captions] no transcript", {
-      message: errorMessage(error),
-      reason: "unreachable",
-      site: "vimeo",
-    });
-  }
-  return null;
-};
+    return null;
+  }).pipe(
+    Effect.catchDefect((error) =>
+      Effect.logWarning("[captions] no transcript", {
+        message: errorMessage(error),
+        reason: "unreachable",
+        site: "vimeo",
+      }).pipe(Effect.as(null))
+    )
+  );
+
+export const fetchVideoCaptions = (url: string, deps: RemoteFetchDeps) =>
+  Effect.runPromise(lookupVideoCaptions(url, deps));

@@ -17,11 +17,14 @@ import {
 } from "../protocol";
 import {
   type ContainerError,
-  containerStep,
   RendererUnavailable,
   withFixedLength,
 } from "./containerPool";
-import { fetcherPost, type LinkFetcherEnv } from "./linkFetcher";
+import {
+  discardResponse as discard,
+  fetcherPost,
+  type LinkFetcherEnv,
+} from "./linkFetcher";
 import { MediaStoreFailed } from "./mediaJobs";
 
 export interface RemoteAssetEnv extends LinkFetcherEnv {
@@ -62,10 +65,12 @@ const positiveDimension = (value: string | null): number | undefined => {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
 };
 
-const readSkip = async (
+const readSkip = Effect.fnUntraced(function* (
   response: Response
-): Promise<FilesRemoteAssetResult> => {
-  const body = (await response.json().catch(() => null)) as {
+): Effect.fn.Return<FilesRemoteAssetResult> {
+  const body = (yield* Effect.tryPromise(() => response.json()).pipe(
+    Effect.catch(() => Effect.succeed(null))
+  )) as {
     reason?: unknown;
     status?: unknown;
   } | null;
@@ -77,13 +82,7 @@ const readSkip = async (
     stored: false,
     ...(typeof body?.status === "number" ? { status: body.status } : {}),
   };
-};
-
-/** Cancels a response body that won't be read, ignoring its errors. */
-const discard = (response: Response): Effect.Effect<void> =>
-  Effect.promise(
-    async () => await response.body?.cancel().catch(() => undefined)
-  );
+});
 
 /**
  * An image or video fetched by the link fetcher and stored in R2. A skip the
@@ -107,7 +106,7 @@ export const remoteAsset = (
     };
     const response = yield* fetcherPost(env, FETCHER_PATH, request, random);
     if (response.status === 422) {
-      return yield* containerStep(() => readSkip(response));
+      return yield* readSkip(response);
     }
     if (!response.ok) {
       yield* discard(response);

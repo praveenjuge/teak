@@ -4,10 +4,10 @@ import {
   replaceArticleImageTokens,
 } from "@teak/shared/article";
 import { FILES_EXTRACTED_TEXT_MAX_CHARACTERS } from "@teak/shared/files/limits";
-import { readBodyWithLimit } from "@teak/shared/files/ssrf";
 import { codePointLength } from "@teak/shared/utils/codePoints";
 import { Data, Effect } from "effect";
 import { objectIsFrozen } from "../../../deletionGate";
+import { readBodyWithLimitEffect } from "../../../http/safeFetch";
 import { sha256Hex } from "../../../services/crypto";
 import { assertKeyInNamespace } from "../../background/core";
 import type { ReadContext, ReadEnv } from "../../reads/context";
@@ -171,9 +171,10 @@ export const storedText = Effect.fn("storedText")(function* (
   if (!object) {
     return yield* Effect.fail(unreadable("document_text_read_failed:404"));
   }
-  const bytes = yield* attempt(() =>
-    readBodyWithLimit(new Response(object.body), MAX_TEXT_BYTES)
-  );
+  const bytes = yield* readBodyWithLimitEffect(
+    new Response(object.body),
+    MAX_TEXT_BYTES
+  ).pipe(Effect.mapError((cause) => unreadable(cause.message, cause)));
   const text = yield* Effect.try({
     try: () =>
       new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes),

@@ -96,15 +96,14 @@ const RedditOEmbed = Schema.Struct({
 });
 
 export const parseRedditPostPath = (url: string): string | null => {
-  try {
-    const parsed = new URL(url);
-    if (!REDDIT_HOST_REGEX.test(parsed.hostname)) {
-      return null;
-    }
-    return parsed.pathname.match(REDDIT_POST_PATH_REGEX)?.[1] ?? null;
-  } catch {
+  const parsed = URL.parse(url);
+  if (!parsed) {
     return null;
   }
+  if (!REDDIT_HOST_REGEX.test(parsed.hostname)) {
+    return null;
+  }
+  return parsed.pathname.match(REDDIT_POST_PATH_REGEX)?.[1] ?? null;
 };
 
 export const isRedditPostUrl = (url: string): boolean =>

@@ -1,4 +1,5 @@
 import { isProbablyReaderable, Readability } from "@mozilla/readability";
+import { type Cause, Effect } from "effect";
 import { parseHTML } from "linkedom";
 import TurndownService from "turndown";
 // Relative, not `@teak/shared`: the link fetcher's image runs this file and
@@ -73,104 +74,106 @@ interface SlimPage {
   tasks: TaskMarks;
 }
 
-const slimArchive = async (
+const slimArchive = Effect.fnUntraced(function* (
   html: string,
   pageUrl: string
-): Promise<SlimPage> => {
+) {
   const candidates: string[] = [];
   const indexes = new Map<string, number>();
   const tasks = taskMarks();
   const page: SlimPage = { candidates, html: "", tasks };
-  const rewritten = await createRewriter()
-    .on('li input[type="checkbox"]', {
-      element(element) {
-        element.replace(
-          `${element.hasAttribute("checked") ? tasks.done : tasks.open} `
-        );
-      },
-    })
-    .on(DROPPED_ELEMENTS, {
-      element(element) {
-        if (!element.removed) {
-          element.remove();
-        }
-      },
-    })
-    .on(DROPPED_CONTROLS, {
-      element(element) {
-        if (!element.removed) {
-          element.remove();
-        }
-      },
-    })
-    .on(DROPPED_WIKI_CHROME, {
-      element(element) {
-        if (!element.removed) {
-          element.remove();
-        }
-      },
-    })
-    .on("html", {
-      element(element) {
-        const lang = element.getAttribute("lang")?.trim();
-        const dir = element.getAttribute("dir")?.trim().toLowerCase();
-        if (lang) {
-          page.lang = lang;
-        }
-        if (dir === "rtl" || dir === "ltr") {
-          page.dir = dir;
-        }
-      },
-    })
-    .on("*", {
-      element(element) {
-        element.removeAttribute("style");
-      },
-    })
-    .on("a[href]", {
-      element(element) {
-        const href = element.getAttribute("href") ?? "";
-        if (href.startsWith("#")) {
-          element.removeAttribute("href");
-          return;
-        }
-        const absolute =
-          resolveHttpUrl(href, pageUrl) ??
-          (/^mailto:/iu.test(href.trim()) ? href.trim() : null);
-        if (absolute && SAFE_LINK.test(absolute)) {
-          element.setAttribute("href", absolute);
-        } else {
-          element.removeAttribute("href");
-        }
-      },
-    })
-    .on("img", {
-      element(element) {
-        const src = element.getAttribute("src")?.trim() ?? "";
-        element.removeAttribute("srcset");
-        element.removeAttribute("sizes");
-        element.removeAttribute("loading");
-        let index = indexes.get(src);
-        if (index === undefined) {
-          if (
-            !RASTER_DATA_URI.test(src) ||
-            candidates.length >= MAX_CANDIDATES
-          ) {
+  const rewritten = yield* Effect.tryPromise(() =>
+    createRewriter()
+      .on('li input[type="checkbox"]', {
+        element(element) {
+          element.replace(
+            `${element.hasAttribute("checked") ? tasks.done : tasks.open} `
+          );
+        },
+      })
+      .on(DROPPED_ELEMENTS, {
+        element(element) {
+          if (!element.removed) {
             element.remove();
+          }
+        },
+      })
+      .on(DROPPED_CONTROLS, {
+        element(element) {
+          if (!element.removed) {
+            element.remove();
+          }
+        },
+      })
+      .on(DROPPED_WIKI_CHROME, {
+        element(element) {
+          if (!element.removed) {
+            element.remove();
+          }
+        },
+      })
+      .on("html", {
+        element(element) {
+          const lang = element.getAttribute("lang")?.trim();
+          const dir = element.getAttribute("dir")?.trim().toLowerCase();
+          if (lang) {
+            page.lang = lang;
+          }
+          if (dir === "rtl" || dir === "ltr") {
+            page.dir = dir;
+          }
+        },
+      })
+      .on("*", {
+        element(element) {
+          element.removeAttribute("style");
+        },
+      })
+      .on("a[href]", {
+        element(element) {
+          const href = element.getAttribute("href") ?? "";
+          if (href.startsWith("#")) {
+            element.removeAttribute("href");
             return;
           }
-          index = candidates.length;
-          indexes.set(src, index);
-          candidates.push(src);
-        }
-        element.setAttribute("src", `${CANDIDATE_SCHEME}${index}`);
-      },
-    })
-    .transform(htmlResponse(html))
-    .text();
+          const absolute =
+            resolveHttpUrl(href, pageUrl) ??
+            (/^mailto:/iu.test(href.trim()) ? href.trim() : null);
+          if (absolute && SAFE_LINK.test(absolute)) {
+            element.setAttribute("href", absolute);
+          } else {
+            element.removeAttribute("href");
+          }
+        },
+      })
+      .on("img", {
+        element(element) {
+          const src = element.getAttribute("src")?.trim() ?? "";
+          element.removeAttribute("srcset");
+          element.removeAttribute("sizes");
+          element.removeAttribute("loading");
+          let index = indexes.get(src);
+          if (index === undefined) {
+            if (
+              !RASTER_DATA_URI.test(src) ||
+              candidates.length >= MAX_CANDIDATES
+            ) {
+              element.remove();
+              return;
+            }
+            index = candidates.length;
+            indexes.set(src, index);
+            candidates.push(src);
+          }
+          element.setAttribute("src", `${CANDIDATE_SCHEME}${index}`);
+        },
+      })
+      .transform(htmlResponse(html))
+      .text()
+  );
   page.html = rewritten;
   return page;
-};
+});
 
 /** The few DOM members this file uses, from linkedom; Workers have no DOM types. */
 interface DomNode {
@@ -604,82 +607,89 @@ const moveStrandedIntoBody = (document: BodyDocument) => {
  * images point at `teak-candidate:<n>`, and the data URIs it points at. The
  * link fetcher runs this; the Worker encodes the images and stores them.
  */
-export const parseArticle = async (
+export const parseArticleEffect = (
   archiveHtml: string,
   pageUrl: string,
   maxMarkdownChars: number = FILES_EXTRACTED_TEXT_MAX_CHARACTERS
-): Promise<ParsedArticle> => {
-  const slim = await slimArchive(archiveHtml, pageUrl);
-  const { document } = parseHTML(slim.html);
-  moveStrandedIntoBody(document as unknown as BodyDocument);
-  dropControlText(document as unknown as DomElement);
-  // Readability reads these for relative links; the archive's are absolute.
-  for (const name of ["baseURI", "documentURI"] as const) {
-    if (!(document as unknown as Record<string, unknown>)[name]) {
-      Object.defineProperty(document, name, { value: pageUrl });
+) =>
+  Effect.gen(function* (): Effect.fn.Return<ParsedArticle, Cause.UnknownError> {
+    const slim = yield* slimArchive(archiveHtml, pageUrl);
+    const { document } = parseHTML(slim.html);
+    moveStrandedIntoBody(document as unknown as BodyDocument);
+    dropControlText(document as unknown as DomElement);
+    // Readability reads these for relative links; the archive's are absolute.
+    for (const name of ["baseURI", "documentURI"] as const) {
+      if (!(document as unknown as Record<string, unknown>)[name]) {
+        Object.defineProperty(document, name, { value: pageUrl });
+      }
     }
-  }
-  const readerable = isProbablyReaderable(
-    document as unknown as ReadabilityDocument
-  );
-  const parsed = new Readability<DomElement>(
-    document as unknown as ReadabilityDocument,
-    {
-      charThreshold: 500,
-      // Code blocks keep `language-*`; Turndown reads it for the fence.
-      keepClasses: true,
-      serializer: (node) => node as unknown as DomElement,
+    const readerable = isProbablyReaderable(
+      document as unknown as ReadabilityDocument
+    );
+    const parsed = new Readability<DomElement>(
+      document as unknown as ReadabilityDocument,
+      {
+        charThreshold: 500,
+        // Code blocks keep `language-*`; Turndown reads it for the fence.
+        keepClasses: true,
+        serializer: (node) => node as unknown as DomElement,
+      }
+    ).parse();
+    const content = parsed?.content;
+    if (!content) {
+      return { kind: "none", reason: "no_content", wordCount: 0 };
     }
-  ).parse();
-  const content = parsed?.content;
-  if (!content) {
-    return { kind: "none", reason: "no_content", wordCount: 0 };
-  }
-  const turndown = createTurndown();
-  const facts = liftInfoboxes(content, (text) => turndown.escape(text));
-  prepareArticle(content);
-  const converted = withFacts(
-    turndown
-      .turndown(content as unknown as TurndownInput)
-      .replace(slim.tasks.pattern, (_mark, task: string) =>
-        task === "done" ? "[x] " : "[ ] "
-      )
-      .trim(),
-    facts
-  );
-  const { markdown: cut, truncated } = truncateMarkdown(
-    converted,
-    maxMarkdownChars
-  );
-  const wordCount = countWords(articlePlainText(cut));
-  if (!isArticleLength(wordCount, readerable)) {
+    const turndown = createTurndown();
+    const facts = liftInfoboxes(content, (text) => turndown.escape(text));
+    prepareArticle(content);
+    const converted = withFacts(
+      turndown
+        .turndown(content as unknown as TurndownInput)
+        .replace(slim.tasks.pattern, (_mark, task: string) =>
+          task === "done" ? "[x] " : "[ ] "
+        )
+        .trim(),
+      facts
+    );
+    const { markdown: cut, truncated } = truncateMarkdown(
+      converted,
+      maxMarkdownChars
+    );
+    const wordCount = countWords(articlePlainText(cut));
+    if (!isArticleLength(wordCount, readerable)) {
+      return {
+        kind: "none",
+        reason: readerable ? "too_short" : "not_readerable",
+        wordCount,
+      };
+    }
+    const candidates: Record<string, string> = {};
+    for (const match of cut.matchAll(/teak-candidate:(\d+)/gu)) {
+      const index = match[1] as string;
+      const uri = slim.candidates[Number(index)];
+      if (uri !== undefined) {
+        candidates[index] = uri;
+      }
+    }
+    const dir = (parsed.dir ?? slim.dir)?.toLowerCase();
+    const title = cleanText(parsed.title);
+    const byline = cleanText(parsed.byline, 200);
+    const lang = languageTag(parsed.lang ?? slim.lang);
     return {
-      kind: "none",
-      reason: readerable ? "too_short" : "not_readerable",
+      candidates,
+      kind: "article",
+      markdown: cut,
+      truncated,
       wordCount,
+      ...(title ? { title } : {}),
+      ...(byline ? { byline } : {}),
+      ...(lang ? { lang } : {}),
+      ...(dir === "rtl" || dir === "ltr" ? { dir } : {}),
     };
-  }
-  const candidates: Record<string, string> = {};
-  for (const match of cut.matchAll(/teak-candidate:(\d+)/gu)) {
-    const index = match[1] as string;
-    const uri = slim.candidates[Number(index)];
-    if (uri !== undefined) {
-      candidates[index] = uri;
-    }
-  }
-  const dir = (parsed.dir ?? slim.dir)?.toLowerCase();
-  const title = cleanText(parsed.title);
-  const byline = cleanText(parsed.byline, 200);
-  const lang = languageTag(parsed.lang ?? slim.lang);
-  return {
-    candidates,
-    kind: "article",
-    markdown: cut,
-    truncated,
-    wordCount,
-    ...(title ? { title } : {}),
-    ...(byline ? { byline } : {}),
-    ...(lang ? { lang } : {}),
-    ...(dir === "rtl" || dir === "ltr" ? { dir } : {}),
-  };
-};
+  });
+export const parseArticle = (
+  ...args: Parameters<typeof parseArticleEffect>
+): Promise<ParsedArticle> =>
+  Effect.runPromise(
+    parseArticleEffect(...args).pipe(Effect.mapError((error) => error.cause))
+  );

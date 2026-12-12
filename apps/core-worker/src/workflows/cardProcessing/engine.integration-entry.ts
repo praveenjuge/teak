@@ -1,4 +1,7 @@
 import { DurableObject, RpcTarget } from "cloudflare:workers";
+import { Effect } from "effect";
+import { HttpClient, HttpClientRequest } from "effect/http";
+import { discardBody, vendorHttpClientLayer } from "../../http/safeHttpClient";
 import { CardProcessingVault } from "./vault/rpc";
 
 // A stand-in vault for engine.test.ts: `cardProcessing` hands out a target
@@ -17,21 +20,28 @@ type Reply =
   | { ok: true; value: unknown }
   | { error: { code?: string; message: string }; ok: false };
 
-const send = async (env: RecorderEnv, body: unknown): Promise<unknown> => {
-  const response = await fetch(env.RECORDER_URL, {
-    body: JSON.stringify(body),
-    method: "POST",
-  });
-  if (!response.ok) {
-    throw new Error(`vault unavailable: ${String(response.status)}`);
+const send = Effect.fn("send")(function* (env: RecorderEnv, body: unknown) {
+  const client = yield* HttpClient.HttpClient;
+  const response = yield* client.execute(
+    HttpClientRequest.post(env.RECORDER_URL).pipe(
+      HttpClientRequest.bodyJsonUnsafe(body)
+    )
+  );
+  if (response.status < 200 || response.status >= 300) {
+    yield* discardBody(response);
+    return yield* Effect.fail(
+      new Error(`vault unavailable: ${String(response.status)}`)
+    );
   }
-  const reply = (await response.json()) as Reply;
+  const reply = (yield* response.json) as Reply;
   if (reply.ok) {
     return reply.value;
   }
   const { code, message } = reply.error;
-  throw Object.assign(new Error(message), { code, name: "VaultCallError" });
-};
+  return yield* Effect.fail(
+    Object.assign(new Error(message), { code, name: "VaultCallError" })
+  );
+}, Effect.provide(vendorHttpClientLayer));
 
 type Record = (name: string, args: unknown) => Promise<unknown>;
 
@@ -53,17 +63,19 @@ for (const name of Object.getOwnPropertyNames(CardProcessingVault.prototype)) {
 export class UserVault extends DurableObject<RecorderEnv> {
   cardProcessing(vault: string, guard?: unknown) {
     const record: Record = (name: string, args: unknown) =>
-      send(this.env, { call: { args, guard, name }, vault });
+      Effect.runPromise(send(this.env, { call: { args, guard, name }, vault }));
     const target = new RecordedCalls();
     recorders.set(target, record);
     return target;
   }
 
   completeDispatch(vault: string, args: unknown) {
-    return send(this.env, {
-      call: { args, name: "completeDispatch" },
-      vault,
-    });
+    return Effect.runPromise(
+      send(this.env, {
+        call: { args, name: "completeDispatch" },
+        vault,
+      })
+    );
   }
 }
 

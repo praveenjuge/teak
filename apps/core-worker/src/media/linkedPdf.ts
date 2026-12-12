@@ -8,12 +8,13 @@ import {
   isArxivPdfUrl,
   parseArxivId,
 } from "@teak/shared/utils/arxiv";
-import { Effect } from "effect";
+import { type Cause, Effect, Result } from "effect";
 import { InvalidOpInput, type OpFailure, runOpEffect } from "../opFailure";
 import type { FilesLinkedPdfParams, FilesLinkedPdfResult } from "../protocol";
 import { FilesBucket, type R2ReadFailed } from "../services";
 import { TEAKBOT_USER_AGENT } from "../userAgent";
 import { withFixedLength } from "./containerPool";
+import { discardResponse } from "./linkFetcher";
 
 const MAX_REDIRECTS = 3;
 const DOWNLOAD_TIMEOUT_MS = 120_000;
@@ -36,57 +37,59 @@ export const parseLinkedPdfParams = (
 const isAllowedHop = (url: URL) =>
   url.protocol === "https:" && isArxivHost(url.hostname);
 
-const fetchPdf = async (
+const fetchPdf = Effect.fnUntraced(function* (
   url: string,
   fetcher: typeof fetch,
   signal: AbortSignal
-): Promise<Response | FilesLinkedPdfResult> => {
+): Effect.fn.Return<Response | FilesLinkedPdfResult, Cause.UnknownError> {
   let current = new URL(url);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
-    const response = await fetcher(current.toString(), {
-      headers: { accept: "application/pdf", "user-agent": TEAKBOT_USER_AGENT },
-      redirect: "manual",
-      signal,
-    });
+    const response = yield* Effect.tryPromise(() =>
+      fetcher(current.toString(), {
+        headers: {
+          accept: "application/pdf",
+          "user-agent": TEAKBOT_USER_AGENT,
+        },
+        redirect: "manual",
+        signal,
+      })
+    );
     if (response.status < 300 || response.status >= 400) {
       return response;
     }
-    await response.body?.cancel().catch(() => undefined);
+    yield* discardResponse(response);
     const location = response.headers.get("location");
-    const next = location ? new URL(location, current) : null;
+    const next = location ? URL.parse(location, current) : null;
     if (!(next && isAllowedHop(next))) {
       return { reason: "fetch_failed", status: response.status, stored: false };
     }
     current = next;
   }
   return { reason: "fetch_failed", stored: false };
-};
+});
 
 /**
  * Downloads the paper's PDF into R2. Never fails: every way the download
  * can go wrong answers `stored: false` with its reason.
  */
-const downloadPdf = async (
+const downloadPdf = Effect.fnUntraced(function* (
   env: { BUCKET: R2Bucket },
   params: FilesLinkedPdfParams,
   id: string,
   fetcher: typeof fetch
-): Promise<FilesLinkedPdfResult> => {
-  let response: Response | FilesLinkedPdfResult;
-  try {
-    response = await fetchPdf(
-      arxivPdfUrl(id),
-      fetcher,
-      AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)
-    );
-  } catch {
+): Effect.fn.Return<FilesLinkedPdfResult> {
+  const read = yield* Effect.result(
+    fetchPdf(arxivPdfUrl(id), fetcher, AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS))
+  );
+  if (Result.isFailure(read)) {
     return { reason: "fetch_failed", stored: false };
   }
+  const response = read.success;
   if (!(response instanceof Response)) {
     return response;
   }
   if (!response.ok) {
-    await response.body?.cancel().catch(() => undefined);
+    yield* discardResponse(response);
     return { reason: "http_error", status: response.status, stored: false };
   }
   const contentType = response.headers
@@ -95,29 +98,31 @@ const downloadPdf = async (
     ?.trim()
     .toLowerCase();
   if (contentType !== "application/pdf") {
-    await response.body?.cancel().catch(() => undefined);
+    yield* discardResponse(response);
     return { reason: "unsupported_type", stored: false };
   }
   const length = Number(response.headers.get("content-length"));
   if (!(response.body && Number.isSafeInteger(length) && length > 0)) {
-    await response.body?.cancel().catch(() => undefined);
+    yield* discardResponse(response);
     return { reason: "fetch_failed", stored: false };
   }
   if (length > FILES_UPLOAD_MAX_BYTES) {
-    await response.body.cancel().catch(() => undefined);
+    yield* discardResponse(response);
     return { reason: "too_large", stored: false };
   }
-  try {
-    await env.BUCKET.put(
-      params.destinationKey,
-      withFixedLength(response.body, length),
-      { httpMetadata: { contentType } }
-    );
-  } catch {
+  const body = response.body;
+  const stored = yield* Effect.result(
+    Effect.tryPromise(() =>
+      env.BUCKET.put(params.destinationKey, withFixedLength(body, length), {
+        httpMetadata: { contentType },
+      })
+    )
+  );
+  if (Result.isFailure(stored)) {
     return { reason: "fetch_failed", stored: false };
   }
   return { contentType, reused: false, size: length, stored: true };
-};
+});
 
 /**
  * The arXiv paper's PDF stored at `destinationKey`, or the one already
@@ -144,7 +149,7 @@ export const linkedPdf = (
     if (!id) {
       return yield* new InvalidOpInput("invalid_linked_pdf_params");
     }
-    return yield* Effect.promise(() => downloadPdf(env, params, id, fetcher));
+    return yield* downloadPdf(env, params, id, fetcher);
   });
 
 /** `linkedPdf` for async code, throwing what it threw before. */

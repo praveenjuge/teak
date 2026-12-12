@@ -9,7 +9,7 @@ import {
   isValidObjectKey,
   parseCardObjectKey,
 } from "@teak/shared/files/storage";
-import { Effect } from "effect";
+import { type Cause, Effect, Result } from "effect";
 import {
   FETCHER_ARTICLE_PATH,
   FETCHER_JOB_MAX_BYTES,
@@ -19,7 +19,6 @@ import { IMAGES_BINDING_MAX_INPUT_BYTES } from "../images/imagesBinding";
 import {
   CONTAINER_START_ALLOWANCE_MS,
   type ContainerError,
-  containerStep,
   RendererUnavailable,
 } from "../media/containerPool";
 import {
@@ -41,7 +40,7 @@ import { resolveHttpUrl } from "./css";
 export type EncodeArticleImage = (image: {
   body: Uint8Array;
   contentType: string;
-}) => Promise<Uint8Array | null>;
+}) => Effect.Effect<Uint8Array | null, Cause.UnknownError>;
 
 export type ExtractArticleEnv = LinkFetcherEnv & {
   BUCKET: R2Bucket;
@@ -61,82 +60,86 @@ const decodeDataUri = (
   if (!match?.[1]) {
     return null;
   }
-  try {
+  return Result.try(() => {
     const body = Uint8Array.fromBase64(uri.slice(match[0].length));
     return { body, contentType: match[1].toLowerCase() };
-  } catch {
-    return null;
-  }
+  }).pipe(Result.getOrElse(() => null));
 };
 
-const settleImages = async (
+const settleImages = (
   markdown: string,
   candidates: Record<string, string>,
   encodeImage: EncodeArticleImage | undefined
-): Promise<{ images: FilesArticleImage[]; markdown: string }> => {
-  const order: number[] = [];
-  for (const match of markdown.matchAll(/teak-candidate:(\d+)/gu)) {
-    const index = Number(match[1]);
-    if (!order.includes(index)) {
-      order.push(index);
+) =>
+  Effect.gen(function* () {
+    const order: number[] = [];
+    for (const match of markdown.matchAll(/teak-candidate:(\d+)/gu)) {
+      const index = Number(match[1]);
+      if (!order.includes(index)) {
+        order.push(index);
+      }
     }
-  }
-  const images: FilesArticleImage[] = [];
-  const numbers = new Map<number, number>();
-  let totalBytes = 0;
-  for (const index of order) {
-    const decoded = decodeDataUri(candidates[String(index)] ?? "");
-    const encoded =
-      decoded && encodeImage
-        ? await encodeImage(decoded).catch(() => null)
-        : null;
-    if (
-      !encoded ||
-      encoded.byteLength === 0 ||
-      encoded.byteLength > ARTICLE_IMAGE_MAX_BYTES ||
-      totalBytes + encoded.byteLength > ARTICLE_IMAGES_MAX_TOTAL_BYTES
-    ) {
-      continue;
+    const images: FilesArticleImage[] = [];
+    const numbers = new Map<number, number>();
+    let totalBytes = 0;
+    for (const index of order) {
+      const decoded = decodeDataUri(candidates[String(index)] ?? "");
+      const encoded =
+        decoded && encodeImage
+          ? yield* encodeImage(decoded).pipe(Effect.orElseSucceed(() => null))
+          : null;
+      if (
+        !encoded ||
+        encoded.byteLength === 0 ||
+        encoded.byteLength > ARTICLE_IMAGE_MAX_BYTES ||
+        totalBytes + encoded.byteLength > ARTICLE_IMAGES_MAX_TOTAL_BYTES
+      ) {
+        continue;
+      }
+      totalBytes += encoded.byteLength;
+      numbers.set(index, images.length);
+      images.push({
+        base64: encoded.toBase64(),
+        bytes: encoded.byteLength,
+        contentType: "image/webp",
+      });
     }
-    totalBytes += encoded.byteLength;
-    numbers.set(index, images.length);
-    images.push({
-      base64: encoded.toBase64(),
-      bytes: encoded.byteLength,
-      contentType: "image/webp",
-    });
-  }
-  // A dropped image goes, and so does a link that only wrapped it, so it
-  // doesn't read as an empty "[](…)".
-  const settled = markdown
-    .replace(
-      CANDIDATE_IMAGE,
-      (match, linked: string | undefined, bare: string | undefined) =>
-        numbers.has(Number(linked ?? bare)) ? match : ""
-    )
-    .replace(/teak-candidate:(\d+)/gu, (_match, index: string) => {
-      const number = numbers.get(Number(index));
-      return number === undefined ? "" : articleImageToken(number);
-    });
-  return { images, markdown: settled.replace(/\n{3,}/gu, "\n\n").trim() };
-};
+    // A dropped image goes, and so does a link that only wrapped it, so it
+    // doesn't read as an empty "[](…)".
+    const settled = markdown
+      .replace(
+        CANDIDATE_IMAGE,
+        (match, linked: string | undefined, bare: string | undefined) =>
+          numbers.has(Number(linked ?? bare)) ? match : ""
+      )
+      .replace(/teak-candidate:(\d+)/gu, (_match, index: string) => {
+        const number = numbers.get(Number(index));
+        return number === undefined ? "" : articleImageToken(number);
+      });
+    return { images, markdown: settled.replace(/\n{3,}/gu, "\n\n").trim() };
+  });
 
 /**
  * The article as the op answers it: each image the Markdown keeps, encoded
  * with `encodeImage` (WebP through the Images binding); one that can't be is
  * dropped, with a link that only wrapped it.
  */
-export const settleArticle = async (
+export const settleArticle = (
   parsed: ParsedArticle,
   encodeImage: EncodeArticleImage | undefined
-): Promise<FilesExtractArticleResult> => {
-  if (parsed.kind === "none") {
-    return parsed;
-  }
-  const { candidates, markdown: raw, ...rest } = parsed;
-  const { images, markdown } = await settleImages(raw, candidates, encodeImage);
-  return { ...rest, images, markdown };
-};
+): Effect.Effect<FilesExtractArticleResult> =>
+  Effect.gen(function* () {
+    if (parsed.kind === "none") {
+      return parsed;
+    }
+    const { candidates, markdown: raw, ...rest } = parsed;
+    const { images, markdown } = yield* settleImages(
+      raw,
+      candidates,
+      encodeImage
+    );
+    return { ...rest, images, markdown };
+  });
 
 const isParsedArticle = (value: unknown): value is ParsedArticle => {
   if (!value || typeof value !== "object") {
@@ -169,16 +172,21 @@ export const imagesBindingEncoder = (
   images: ImagesBinding | undefined
 ): EncodeArticleImage | undefined =>
   images
-    ? async ({ body }) => {
-        if (body.byteLength > IMAGES_BINDING_MAX_INPUT_BYTES) {
-          return null;
-        }
-        const result = await images
-          .input(new Response(body).body as ReadableStream)
-          .transform({ fit: "scale-down", width: ARTICLE_IMAGE_MAX_WIDTH })
-          .output({ format: "image/webp", quality: 82 });
-        return new Uint8Array(await result.response().arrayBuffer());
-      }
+    ? ({ body }) =>
+        Effect.gen(function* () {
+          if (body.byteLength > IMAGES_BINDING_MAX_INPUT_BYTES) {
+            return null;
+          }
+          const result = yield* Effect.tryPromise(() =>
+            images
+              .input(new Response(body).body as ReadableStream)
+              .transform({ fit: "scale-down", width: ARTICLE_IMAGE_MAX_WIDTH })
+              .output({ format: "image/webp", quality: 82 })
+          );
+          return new Uint8Array(
+            yield* Effect.tryPromise(() => result.response().arrayBuffer())
+          );
+        })
     : undefined;
 
 export const parseExtractArticleParams = (
@@ -219,7 +227,7 @@ export const extractArticleFromArchive = (
       return { kind: "missing" } as const;
     }
     if (object.size > FETCHER_JOB_MAX_BYTES) {
-      yield* Effect.promise(() => object.body.cancel().catch(() => undefined));
+      yield* Effect.ignore(Effect.tryPromise(() => object.body.cancel()));
       return { kind: "none", reason: "no_content", wordCount: 0 } as const;
     }
     const html = new Uint8Array(
@@ -242,15 +250,13 @@ export const extractArticleFromArchive = (
         `fetcher_status_${response.status}`
       );
     }
-    const parsed: unknown = yield* Effect.promise(() =>
-      response.json().catch(() => null)
-    );
+    const parsed: unknown = yield* Effect.tryPromise(() =>
+      response.json()
+    ).pipe(Effect.orElseSucceed(() => null));
     if (!isParsedArticle(parsed)) {
       return yield* new RendererUnavailable("fetcher_bad_response");
     }
-    return yield* containerStep(() =>
-      settleArticle(parsed, imagesBindingEncoder(env.IMAGES))
-    );
+    return yield* settleArticle(parsed, imagesBindingEncoder(env.IMAGES));
   });
 
 /** `extractArticleFromArchive` for async code, throwing what it threw. */

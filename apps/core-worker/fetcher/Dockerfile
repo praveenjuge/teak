@@ -7,6 +7,7 @@ RUN bun install --frozen-lockfile --production
 COPY packages/shared/article.ts packages/shared/
 COPY packages/shared/files/ssrf.ts packages/shared/files/mediaTypes.ts packages/shared/files/storage.ts packages/shared/files/pageArchive.ts packages/shared/files/limits.ts packages/shared/files/
 COPY apps/core-worker/src/protocol/remoteAsset.ts apps/core-worker/src/protocol/linkPage.ts apps/core-worker/src/protocol/rendering.ts apps/core-worker/src/protocol/staticHtml.ts apps/core-worker/src/protocol/
+COPY apps/core-worker/src/http/safeFetch.ts apps/core-worker/src/http/
 COPY apps/core-worker/src/userAgent.ts apps/core-worker/src/
 # The page archive and article parser: the Worker only moves their bytes.
 COPY apps/core-worker/src/pageArchive/inline.ts apps/core-worker/src/pageArchive/css.ts apps/core-worker/src/pageArchive/html.ts apps/core-worker/src/pageArchive/textOnly.ts apps/core-worker/src/pageArchive/articleParse.ts apps/core-worker/src/pageArchive/

@@ -61,7 +61,7 @@ export const fetcherJob = (
 export const discardResponse = (response: Response): Effect.Effect<void> => {
   const { body } = response;
   return body
-    ? Effect.promise(() => body.cancel().catch(() => undefined))
+    ? Effect.ignore(Effect.tryPromise(() => body.cancel()))
     : Effect.void;
 };
 

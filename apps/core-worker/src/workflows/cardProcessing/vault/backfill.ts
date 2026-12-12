@@ -1,5 +1,7 @@
 import type { Doc } from "@teak/api/appApi/model";
 import { stageFailed } from "@teak/shared/processingStatus";
+import { Effect } from "effect";
+import { runRejectingAsThrown } from "../../../backend/background/causeMessage";
 import type { BackgroundContext } from "../../../backend/background/context";
 import { patchCard } from "../../../backend/cards/cardWrites";
 import { cardNeedsAiMetadata } from "../../../backend/cards/derived";
@@ -173,38 +175,44 @@ const startRuns: AiBackfillHandOff = (env, vault, claimed) =>
  * starts an `AiBackfill` run for each (src/cluster/aiBackfill.ts),
  * releasing the claims when that fails. Answers how many cards it handed off.
  */
-export const runAiBackfill = async (
+export const runAiBackfill = (
   bg: BackgroundContext,
   handOff: AiBackfillHandOff = startRuns
-): Promise<number> => {
-  const { cards: claimed, exhausted } = await bg.write(claimAiBackfillCards);
-  if (exhausted > 0) {
-    console.warn("[aiBackfill] gave up on cards after repeated failures", {
-      exhausted,
-    });
-  }
-  if (claimed.length === 0) {
-    return 0;
-  }
-  try {
-    await handOff(bg.env, bg.teakUserId, claimed);
-  } catch (error) {
-    await bg
-      .write((ctx) =>
-        releaseAiBackfillCards(
-          ctx,
-          claimed.map(({ cardId }) => cardId)
-        )
-      )
-      .catch((releaseError: unknown) => {
-        console.error("[aiBackfill] could not release claimed cards", {
-          error:
-            releaseError instanceof Error
-              ? releaseError.message
-              : String(releaseError),
+): Promise<number> =>
+  runRejectingAsThrown(
+    Effect.gen(function* () {
+      const { cards: claimed, exhausted } =
+        yield* bg.writing(claimAiBackfillCards);
+      if (exhausted > 0) {
+        console.warn("[aiBackfill] gave up on cards after repeated failures", {
+          exhausted,
         });
-      });
-    throw error;
-  }
-  return claimed.length;
-};
+      }
+      if (claimed.length === 0) {
+        return 0;
+      }
+      yield* Effect.tryPromise(() =>
+        handOff(bg.env, bg.teakUserId, claimed)
+      ).pipe(
+        Effect.onError(() =>
+          bg
+            .writing((ctx) =>
+              releaseAiBackfillCards(
+                ctx,
+                claimed.map(({ cardId }) => cardId)
+              )
+            )
+            .pipe(
+              Effect.catchCause((cause) =>
+                Effect.logError(
+                  "[aiBackfill] could not release claimed cards",
+                  cause
+                )
+              )
+            )
+        ),
+        Effect.mapError((error) => error.cause)
+      );
+      return claimed.length;
+    })
+  );
