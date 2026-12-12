@@ -94,4 +94,39 @@ describe("the JWKS cache", () => {
     await jwtVerify(await first.sign(), keys);
     expect(reads).toHaveLength(2);
   });
+
+  // A Worker can't finish one request's fetch from another, so a read in
+  // flight is never shared: in production a shared one hung the requests
+  // waiting on it.
+  test("requests that miss together each read the set themselves", async () => {
+    const first = await keyPair("one");
+    const { reads, spy } = serve(() => Response.json({ keys: [first.jwk] }));
+    restore = () => spy.mockRestore();
+    const keys = remoteKeySet("https://keys.test/d");
+    const token = await first.sign();
+    await Promise.all([jwtVerify(token, keys), jwtVerify(token, keys)]);
+    expect(reads).toHaveLength(2);
+    await jwtVerify(token, keys);
+    expect(reads).toHaveLength(2);
+  });
+
+  test("a set older than ten minutes is read again", async () => {
+    const first = await keyPair("one");
+    const { reads, spy } = serve(() => Response.json({ keys: [first.jwk] }));
+    const now = spyOn(Date, "now");
+    restore = () => {
+      spy.mockRestore();
+      now.mockRestore();
+    };
+    const start = 1_800_000_000_000;
+    now.mockReturnValue(start);
+    const keys = remoteKeySet("https://keys.test/e");
+    await jwtVerify(await first.sign(), keys);
+    now.mockReturnValue(start + 9 * 60_000);
+    await jwtVerify(await first.sign(), keys);
+    expect(reads).toHaveLength(1);
+    now.mockReturnValue(start + 11 * 60_000);
+    await jwtVerify(await first.sign(), keys);
+    expect(reads).toHaveLength(2);
+  });
 });
