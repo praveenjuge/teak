@@ -1,5 +1,6 @@
 import { SAFE_FETCH_MAX_DURATION_MS } from "@teak/shared/files/ssrf";
 import { Effect } from "effect";
+import { FETCHER_JOB_HEADER } from "../../fetcher/src/protocol";
 import { runOpEffect } from "../opFailure";
 import { Containers } from "../services/containers";
 import {
@@ -26,15 +27,35 @@ export const fetcherJson = (
 ): Effect.Effect<Response, ContainerError, Containers> =>
   Containers.use((containers) =>
     containers.post("fetcher", {
-      body: () =>
-        Promise.resolve({
-          body: JSON.stringify(body),
-          contentType: "application/json",
-        }),
+      body: () => ({
+        body: JSON.stringify(body),
+        contentType: "application/json",
+      }),
       path,
       timeoutMs,
     })
   );
+
+/**
+ * Posts a job to the link fetcher (`FETCHER_ARCHIVE_PATH`,
+ * `FETCHER_ARTICLE_PATH`): `body` is the page, sent again to each instance
+ * tried, and `job` its parameters. `timeoutMs` covers reading the response.
+ */
+export const fetcherJob = (
+  env: LinkFetcherEnv,
+  path: string,
+  job: unknown,
+  body: Uint8Array<ArrayBuffer>,
+  timeoutMs: number
+): Effect.Effect<Response, ContainerError> =>
+  Containers.use((containers) =>
+    containers.post("fetcher", {
+      body: () => ({ body, contentType: "application/octet-stream" }),
+      headers: { [FETCHER_JOB_HEADER]: JSON.stringify(job) },
+      path,
+      timeoutMs,
+    })
+  ).pipe(Effect.provide(Containers.layer(env)));
 
 /** `fetcherJson` with the Containers from `env`. */
 export const fetcherPost = (

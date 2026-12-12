@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test";
+import { createFetcherHandler } from "../../fetcher/src/handler";
 import { FakeBucket } from "../test/testsupport";
 import {
   type EncodeArticleImage,
-  extractArticle,
   parseExtractArticleParams,
   runExtractArticle,
+  settleArticle,
 } from "./article";
+import { parseArticle } from "./articleParse";
 
 const PAGE_URL = "https://site.example/blog/post";
 const ARCHIVE_KEY = "users/u1/cards/c1/page-archive/r1-archive.html";
@@ -25,6 +27,32 @@ const encodeImage: EncodeArticleImage = ({ body }) =>
 
 const page = (body: string, attributes = 'lang="en"') =>
   `<!doctype html><html ${attributes}><head><meta charset="utf-8"><meta name="teak-archive" content="{}"><title>A careful guide to notes - Site</title><style>p{color:red}</style></head><body><header><nav><a href="/">Home</a> <a href="/about">About</a></nav></header>${body}<footer>Copyright</footer></body></html>`;
+
+/** What the op does, in one process: the fetcher's parse, the Worker's images. */
+const extractArticle = async (
+  html: string,
+  pageUrl: string,
+  options: { encodeImage?: EncodeArticleImage; maxMarkdownChars?: number } = {}
+) =>
+  await settleArticle(
+    await parseArticle(html, pageUrl, options.maxMarkdownChars),
+    options.encodeImage
+  );
+
+/** The link fetcher, answering in this process. */
+const linkFetcher = () => {
+  const handle = createFetcherHandler({
+    pinnedFetch: () => Promise.reject(new Error("no network in tests")),
+    resolveDns: () => Promise.resolve([]),
+  });
+  return {
+    LINK_FETCHER: {
+      get: () => ({ fetch: (request: Request) => handle(request) }),
+      idFromName: (name: string) => name,
+    } as unknown as DurableObjectNamespace,
+    LINK_FETCHER_INSTANCES: "1",
+  };
+};
 
 describe("extractArticle", () => {
   test("opens a wiki article on its text, with its infobox as facts after the opening", async () => {
@@ -171,7 +199,7 @@ describe("extract-article op", () => {
     bucket.objects.set(ARCHIVE_KEY, {
       bytes: new TextEncoder().encode(html),
     } as never);
-    const env = { BUCKET: bucket as unknown as R2Bucket };
+    const env = { BUCKET: bucket as unknown as R2Bucket, ...linkFetcher() };
     const result = await runExtractArticle(
       env,
       parseExtractArticleParams({ archiveKey: ARCHIVE_KEY, pageUrl: PAGE_URL })

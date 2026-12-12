@@ -1,0 +1,232 @@
+import {
+  PAGE_SNAPSHOT_MAX_BYTES,
+  PAGE_SNAPSHOT_MAX_RAW_BYTES,
+} from "../../../../packages/shared/files/pageArchive";
+import {
+  readBodyWithLimit,
+  safeFetch,
+} from "../../../../packages/shared/files/ssrf";
+import {
+  type ParsedArticle,
+  parseArticle,
+} from "../../src/pageArchive/articleParse";
+import {
+  buildPageArchive,
+  type FetchedAsset,
+  PAGE_ARCHIVE_LEAN_MAX_INPUT_BYTES,
+  PAGE_ARCHIVE_LEAN_MAX_REQUESTS,
+  PAGE_ARCHIVE_MAX_TEXT_BYTES,
+  type PageArchive,
+  type PageArchiveDeps,
+} from "../../src/pageArchive/inline";
+import { isRemoteAssetPageUrl } from "../../src/protocol/remoteAsset";
+import { TEAKBOT_USER_AGENT } from "../../src/userAgent";
+import { type FetchAssetDeps, fetchRemoteAsset } from "./fetchAsset";
+import {
+  FETCHER_ARCHIVE_MAX_TIMEOUT_MS,
+  type FetcherArchiveJob,
+  type FetcherArticleJob,
+  type FetcherJobFailureReason,
+} from "./protocol";
+
+const MAX_URL_LENGTH = 4096;
+const MAX_MARKDOWN_CHARS = 1_000_000;
+const SUBRESOURCE_TIMEOUT_MS = 15_000;
+
+export type ResizeImage = NonNullable<PageArchiveDeps["images"]>["resize"];
+
+export interface JobDeps extends FetchAssetDeps {
+  /** Scales a wide image down; without it, images keep their size. */
+  resizeImage?: ResizeImage;
+}
+
+export type JobOutcome<T> =
+  | { ok: true; value: T }
+  | { ok: false; reason: FetcherJobFailureReason };
+
+const isPageUrl = (value: unknown): value is string =>
+  typeof value === "string" &&
+  value.length <= MAX_URL_LENGTH &&
+  isRemoteAssetPageUrl(value);
+
+const isPositiveInteger = (value: unknown, max: number): value is number =>
+  typeof value === "number" &&
+  Number.isSafeInteger(value) &&
+  value > 0 &&
+  value <= max;
+
+export const parseArchiveJob = (value: unknown): FetcherArchiveJob | null => {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+  const { capturedAt, lean, pageUrl, source, timeoutMs } = value as Record<
+    string,
+    unknown
+  >;
+  if (
+    typeof capturedAt !== "number" ||
+    !Number.isFinite(capturedAt) ||
+    !(lean === undefined || lean === true) ||
+    !isPageUrl(pageUrl) ||
+    (source !== "extension" && source !== "server") ||
+    !isPositiveInteger(timeoutMs, FETCHER_ARCHIVE_MAX_TIMEOUT_MS)
+  ) {
+    return null;
+  }
+  return {
+    capturedAt,
+    pageUrl,
+    source,
+    timeoutMs,
+    ...(lean ? { lean } : {}),
+  };
+};
+
+export const parseArticleJob = (value: unknown): FetcherArticleJob | null => {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+  const { maxMarkdownChars, pageUrl } = value as Record<string, unknown>;
+  if (
+    !(
+      isPageUrl(pageUrl) &&
+      (maxMarkdownChars === undefined ||
+        isPositiveInteger(maxMarkdownChars, MAX_MARKDOWN_CHARS))
+    )
+  ) {
+    return null;
+  }
+  return {
+    pageUrl,
+    ...(maxMarkdownChars === undefined ? {} : { maxMarkdownChars }),
+  };
+};
+
+/** The page the extension sent or the Worker fetched, gunzipped. */
+const gunzipPage = async (
+  gzipped: Uint8Array<ArrayBuffer>
+): Promise<JobOutcome<string>> => {
+  if (gzipped.byteLength > PAGE_SNAPSHOT_MAX_BYTES) {
+    return { ok: false, reason: "too_large" };
+  }
+  try {
+    const unzipped = await readBodyWithLimit(
+      new Response(
+        new Blob([gzipped])
+          .stream()
+          .pipeThrough(new DecompressionStream("gzip"))
+      ),
+      PAGE_SNAPSHOT_MAX_RAW_BYTES
+    );
+    return { ok: true, value: new TextDecoder("utf-8").decode(unzipped) };
+  } catch (error) {
+    return {
+      ok: false,
+      reason:
+        error instanceof Error && error.message.startsWith("body_too_large")
+          ? "too_large"
+          : "invalid_page",
+    };
+  }
+};
+
+/**
+ * The archive's fetches, all under the same checks as every other fetch
+ * here: stylesheets and fonts as TeakBot, images as the asset fetch does
+ * them (a browser's agent, the page's origin as Referer).
+ */
+export const createJobFetchers = (
+  deps: JobDeps,
+  pageUrl: string
+): PageArchiveDeps => {
+  const fetchText = async (
+    url: string,
+    accept: string
+  ): Promise<FetchedAsset | null> => {
+    try {
+      const { finalUrl, response } = await safeFetch(
+        url,
+        deps.resolveDns,
+        {
+          headers: { accept, "user-agent": TEAKBOT_USER_AGENT },
+          signal: AbortSignal.timeout(SUBRESOURCE_TIMEOUT_MS),
+        },
+        deps.pinnedFetch
+      );
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => undefined);
+        return null;
+      }
+      return {
+        body: await readBodyWithLimit(response, PAGE_ARCHIVE_MAX_TEXT_BYTES),
+        contentType: response.headers.get("content-type") ?? "",
+        finalUrl,
+      };
+    } catch {
+      return null;
+    }
+  };
+  const fetchImage = async (url: string): Promise<FetchedAsset | null> => {
+    const outcome = await fetchRemoteAsset(
+      { kind: "image", pageUrl, url },
+      deps,
+      AbortSignal.timeout(SUBRESOURCE_TIMEOUT_MS)
+    );
+    return outcome.ok
+      ? {
+          body: outcome.bytes,
+          contentType: outcome.contentType,
+          ...(outcome.width ? { width: outcome.width } : {}),
+          ...(outcome.height ? { height: outcome.height } : {}),
+        }
+      : null;
+  };
+  const { resizeImage } = deps;
+  return {
+    fetchAsset: (url, kind) =>
+      kind === "image"
+        ? fetchImage(url)
+        : fetchText(url, "font/woff2, font/woff, */*;q=0.1"),
+    fetchText: (url) => fetchText(url, "text/css, */*;q=0.1"),
+    ...(resizeImage ? { images: { resize: resizeImage } } : {}),
+  };
+};
+
+/** `/archive-page`: the saved copy of the gzipped page in `body`. */
+export const runArchiveJob = async (
+  job: FetcherArchiveJob,
+  body: Uint8Array<ArrayBuffer>,
+  deps: JobDeps
+): Promise<JobOutcome<PageArchive>> => {
+  const deadline = Date.now() + job.timeoutMs;
+  const page = await gunzipPage(body);
+  if (!page.ok) {
+    return page;
+  }
+  const archive = await buildPageArchive({
+    ...createJobFetchers(deps, job.pageUrl),
+    capturedAt: job.capturedAt,
+    deadline,
+    html: page.value,
+    pageUrl: job.pageUrl,
+    source: job.source,
+    ...(job.lean
+      ? {
+          maxInputBytes: PAGE_ARCHIVE_LEAN_MAX_INPUT_BYTES,
+          maxRequests: PAGE_ARCHIVE_LEAN_MAX_REQUESTS,
+        }
+      : {}),
+  });
+  return { ok: true, value: archive };
+};
+
+/** `/extract-article`: the article in the saved copy in `body`. */
+export const runArticleJob = (
+  job: FetcherArticleJob,
+  body: Uint8Array
+): Promise<ParsedArticle> =>
+  parseArticle(
+    new TextDecoder("utf-8").decode(body),
+    job.pageUrl,
+    job.maxMarkdownChars
+  );

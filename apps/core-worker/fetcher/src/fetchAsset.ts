@@ -89,7 +89,8 @@ const skip = (
 
 export const fetchRemoteAsset = async (
   request: FetcherRequest,
-  { pinnedFetch, resolveDns }: FetchAssetDeps
+  { pinnedFetch, resolveDns }: FetchAssetDeps,
+  signal?: AbortSignal
 ): Promise<FetchAssetOutcome> => {
   const maxBytes = FILES_REMOTE_ASSET_MAX_BYTES[request.kind];
   const fetchHop: PinnedFetch = (url, addresses, init) => {
@@ -108,7 +109,10 @@ export const fetchRemoteAsset = async (
       // The browser the page scrape presents as. Some image CDNs block other
       // clients outright: Figma's s3-alpha.figma.com sits behind AWS WAF bot
       // control, which answers 403 to undici's default `node` agent.
-      { headers: { "user-agent": browserUserAgent() } },
+      {
+        headers: { "user-agent": browserUserAgent() },
+        ...(signal ? { signal } : {}),
+      },
       fetchHop
     ));
   } catch (error) {

@@ -1,5 +1,14 @@
 import { Parser } from "htmlparser2";
 
+/**
+ * The element the rewriter hands a handler, named the same way in Workers
+ * and in Bun (where the link fetcher builds the archive): a plain `Element`
+ * is the DOM's under the fetcher's types.
+ */
+export type RewriterElement = Parameters<
+  NonNullable<Parameters<HTMLRewriter["on"]>[1]["element"]>
+>[0];
+
 const encoder = new TextEncoder();
 export const byteLength = (text: string) => encoder.encode(text).byteLength;
 
@@ -42,7 +51,7 @@ export const decodeHtmlText = (value: string): string => {
  * be fetched with a literal `amp;b`.
  */
 export const readAttribute = (
-  element: Element,
+  element: RewriterElement,
   name: string
 ): string | null => {
   const value = element.getAttribute(name);
@@ -65,7 +74,7 @@ export const readAttribute = (
  * written as `&amp;` to keep it from being read as a reference.
  */
 export const writeAttribute = (
-  element: Element,
+  element: RewriterElement,
   name: string,
   value: string
 ) => {
@@ -78,7 +87,7 @@ export const htmlResponse = (html: string) =>
   });
 
 /** Runs `callback` at the element's end tag; void elements have none. */
-export const atEndTag = (element: Element, callback: () => void) => {
+export const atEndTag = (element: RewriterElement, callback: () => void) => {
   try {
     element.onEndTag(callback);
   } catch {
@@ -87,8 +96,8 @@ export const atEndTag = (element: Element, callback: () => void) => {
 };
 
 /**
- * A streaming HTML rewriter: a global in Workers and in Bun, where the tests
- * run.
+ * A streaming HTML rewriter: a global in Workers and in Bun, where the link
+ * fetcher and the tests run.
  */
 // biome-ignore lint/correctness/noUndeclaredVariables: a Workers runtime global
 export const createRewriter = (): HTMLRewriter => new HTMLRewriter();

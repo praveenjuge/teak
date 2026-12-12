@@ -17,6 +17,7 @@ import {
   decodeHtmlText,
   escapeHtmlAttribute,
   htmlResponse,
+  type RewriterElement,
   readAttribute,
   writeAttribute,
 } from "./html";
@@ -182,7 +183,7 @@ const isScriptUrl = (value: string): boolean => {
   );
 };
 
-const scrubAttributes = (element: Element) => {
+const scrubAttributes = (element: RewriterElement) => {
   for (const [name, value] of [...element.attributes]) {
     const lower = name.toLowerCase();
     if (
@@ -283,7 +284,7 @@ const IMAGE_MARK = "data-teak-img";
 const STYLE_MARK = "data-teak-style";
 const STYLE_ATTRIBUTE_MARK = "data-teak-sattr";
 
-const isStylesheetLink = (element: Element) =>
+const isStylesheetLink = (element: RewriterElement) =>
   (element.getAttribute("rel") ?? "")
     .toLowerCase()
     .split(/\s+/u)
@@ -597,7 +598,7 @@ const rewriteForPlan = (
     return asset ? inlinedUrl(url, asset.dataUri) : null;
   });
 
-const markIndex = (element: Element, name: string): number | null => {
+const markIndex = (element: RewriterElement, name: string): number | null => {
   const value = element.getAttribute(name);
   element.removeAttribute(name);
   const index = Number(value);

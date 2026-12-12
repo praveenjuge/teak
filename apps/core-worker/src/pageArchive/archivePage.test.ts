@@ -39,11 +39,12 @@ const network = (
     LINK_FETCHER_INSTANCES: "1",
   } satisfies ArchivePageEnv;
   const archive = async (options: { lean?: true } = {}) => {
-    const result = await runArchivePage(
-      env,
-      { capturedAt: 1, destinationKey: DESTINATION, url: PAGE_URL, ...options },
-      { resolveDns }
-    );
+    const result = await runArchivePage(env, {
+      capturedAt: 1,
+      destinationKey: DESTINATION,
+      url: PAGE_URL,
+      ...options,
+    });
     const stored = bucket.objects.get(DESTINATION)?.bytes;
     return {
       html: stored ? new TextDecoder().decode(stored) : "",

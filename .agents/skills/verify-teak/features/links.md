@@ -44,7 +44,7 @@ User docs: [Features → Saved copies of pages](../../../../apps/docs/content/do
 
 - `archive-row`: the Details row's states.
 - `archive-retry`: 408, 425, 429 and 5xx retry three times, 30 s apart; the third and fourth tries build a lean copy (at most 20 assets).
-- `archive-server`: copies from Teak's own fetch.
+- `archive-server`: copies from Teak's own fetch, built in the link fetcher (wide images scaled to 1,600 px).
 - `archive-extension`: the extension's page, sensitive fields cleared.
 - `archive-refresh`: "Refresh details" makes a new copy.
 - `archive-api`: `archive` on cards and snapshot uploads.
@@ -58,7 +58,7 @@ User docs: [Features → Saved copies of pages](../../../../apps/docs/content/do
 
 *Driving it with e2e MCP and the API.*
 
-Preconditions: seed `page-archive-mix` ([README](./README.md), "Seeding a pack") for **States**; the full and text-only cards store no copy, so only their Details row is real. Without the link-fetch Container (x86-64 Docker or `TEAK_DEV_CONTAINERS=1`) a live save ends "Couldn't save a copy" / "The page couldn't be reached"; extension saves and snapshot uploads still archive.
+Preconditions: seed `page-archive-mix` ([README](./README.md), "Seeding a pack") for **States**; the full and text-only cards store no copy, so only their Details row is real. The link-fetch Container (x86-64 Docker or `TEAK_DEV_CONTAINERS=1`) builds every copy, the extension's included: without it, a save keeps retrying and ends "Couldn't save a copy".
 
 - **Live save.** `https://example.com`: Details goes "Saving a copy…" → "Archived copy"; `GET /v1/cards/<id>` and `bun apps/cli/src/index.ts cards get <id> --json` show `archive.kind: "full"`.
 - **Snapshot.** gzip a page, `POST /v1/page-snapshots/upload` with `{ "bytes": <gzip size> }`, `PUT` it to `uploadUrl` (`Content-Type: application/gzip`), `POST /v1/cards` with `url` and `pageSnapshotKey`: `archive` appears. 20 MiB + 1 answers `413 PAGE_SNAPSHOT_TOO_LARGE`; another account's key saves without it.
@@ -92,7 +92,7 @@ User docs: [Features → Read](../../../../apps/docs/content/docs/features.mdx#r
 
 *Driving it with e2e MCP and the API.*
 
-Preconditions: seed `reader-mix` ([README](./README.md), "Seeding a pack"); no seed makes `reader-search-1000`. Without the link-fetch Container, save through `POST /v1/page-snapshots/upload` ([Saved copies of pages](./links.md#saved-copies-of-pages)).
+Preconditions: seed `reader-mix` ([README](./README.md), "Seeding a pack"); no seed makes `reader-search-1000`. A live article needs the link-fetch Container, which builds the copy and parses the article; `POST /v1/page-snapshots/upload` ([Saved copies of pages](./links.md#saved-copies-of-pages)) avoids reaching the page itself.
 
 Steps:
 
@@ -102,7 +102,7 @@ Steps:
 - **Live save.** A long article by snapshot shows "Preparing the article…", then the article without reload; `article.wordCount` appears.
 - **Search.** `lantern137` and `"amber kestrel lantern" type:link` match article text only.
 - **API.** `GET /v1/cards/<id>/content?kind=article` returns `kind: "article"` with `https://…/article-image/…` URLs; without `kind` an article card answers `404 NO_CONTENT`; `?kind=video` is `400 INVALID_INPUT`. `bun apps/cli/src/index.ts cards content <id> --kind article` prints it.
-- **Wiki articles.** Older articles keep their Markdown until **Refresh details**. To test new extraction undeployed, run `extractArticle` locally on the saved copy (`pageArchive.storageKey`) with an `encodeImage` that returns its input, then serve it with `injectFaults(page, { rewriteQuery })` (`.agents/skills/verify-teak/scripts/app-api-faults.cjs`) pointing `articleUrl` and `articleImageUrls` at the files host with a new `textKey` and `imageKeys`, and `page.route` answering with `access-control-allow-origin: *`. "Tomato soup" shows "Food energy (per 100 g serving): 30 kcal (130 kJ)".
+- **Wiki articles.** Older articles keep their Markdown until **Refresh details**. To test new extraction undeployed, run `parseArticle` (`src/pageArchive/articleParse.ts`) then `settleArticle` locally on the saved copy (`pageArchive.storageKey`) with an `encodeImage` that returns its input, then serve it with `injectFaults(page, { rewriteQuery })` (`.agents/skills/verify-teak/scripts/app-api-faults.cjs`) pointing `articleUrl` and `articleImageUrls` at the files host with a new `textKey` and `imageKeys`, and `page.route` answering with `access-control-allow-origin: *`. "Tomato soup" shows "Food energy (per 100 g serving): 30 kcal (130 kJ)".
 
 **Gotchas:**
 

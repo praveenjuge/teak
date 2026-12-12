@@ -122,7 +122,7 @@ The Core Worker is the backend and handles every file byte, AI call and backgrou
 It needs Workers Paid, for the raised `cpu_ms` and `subrequests` limits exports need, Browser Run and Containers.
 
 - **Media renderer:** ffmpeg and poppler in a Container from `apps/core-worker/container/Dockerfile`, for video and PDF thumbnails, waveforms, PDF text and transcription audio. The deploying machine needs Docker. It runs on `basic` instances (1/4 vCPU, 1 GiB), up to 4 (`max_instances`; keep `MEDIA_RENDERER_INSTANCES` in `vars` equal), one job each, with no internet access.
-- **Link fetcher:** a second Container from `apps/core-worker/fetcher/Dockerfile`, which downloads remote preview images and media into R2 under Teak's SSRF rules.
+- **Link fetcher:** a second Container from `apps/core-worker/fetcher/Dockerfile`, which downloads remote preview images and media under Teak's SSRF rules and builds links' saved copies and reader articles. Without it, links get no saved copy or article.
 - **Observability:** Workers Logs and traces are kept seven days ([pricing](https://developers.cloudflare.com/observability/pricing/)).
 
 #### Resources to create
