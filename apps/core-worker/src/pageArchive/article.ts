@@ -22,7 +22,11 @@ import {
   containerStep,
   RendererUnavailable,
 } from "../media/containerPool";
-import { fetcherJob, type LinkFetcherEnv } from "../media/linkFetcher";
+import {
+  discardResponse,
+  fetcherJob,
+  type LinkFetcherEnv,
+} from "../media/linkFetcher";
 import { InvalidOpInput, runOpEffect } from "../opFailure";
 import {
   FILES_LINK_PAGE_MAX_URL_LENGTH,
@@ -233,9 +237,7 @@ export const extractArticleFromArchive = (
       ARTICLE_TIMEOUT_MS
     );
     if (!response.ok) {
-      yield* Effect.promise(
-        async () => await response.body?.cancel().catch(() => undefined)
-      );
+      yield* discardResponse(response);
       return yield* new RendererUnavailable(
         `fetcher_status_${response.status}`
       );

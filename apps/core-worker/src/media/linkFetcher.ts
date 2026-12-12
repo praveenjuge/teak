@@ -57,6 +57,14 @@ export const fetcherJob = (
     })
   ).pipe(Effect.provide(Containers.layer(env)));
 
+/** Leaves a job's response unread: cancels its body, ignoring a failure. */
+export const discardResponse = (response: Response): Effect.Effect<void> => {
+  const { body } = response;
+  return body
+    ? Effect.promise(() => body.cancel().catch(() => undefined))
+    : Effect.void;
+};
+
 /** `fetcherJson` with the Containers from `env`. */
 export const fetcherPost = (
   env: LinkFetcherEnv,

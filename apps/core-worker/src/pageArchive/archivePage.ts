@@ -22,7 +22,7 @@ import {
   containerStep,
   RendererUnavailable,
 } from "../media/containerPool";
-import { fetcherJob } from "../media/linkFetcher";
+import { discardResponse, fetcherJob } from "../media/linkFetcher";
 import { type LinkPageEnv, linkPage } from "../media/linkPage";
 import { InvalidOpInput, runOpEffect } from "../opFailure";
 import {
@@ -166,9 +166,7 @@ const buildInFetcher = (
       } as const;
     }
     if (!response.ok) {
-      yield* Effect.promise(
-        async () => await response.body?.cancel().catch(() => undefined)
-      );
+      yield* discardResponse(response);
       return yield* new RendererUnavailable(
         `fetcher_status_${response.status}`
       );
@@ -180,9 +178,7 @@ const buildInFetcher = (
       pageUrl.length > FILES_LINK_PAGE_MAX_URL_LENGTH ||
       !isRemoteAssetPageUrl(pageUrl)
     ) {
-      yield* Effect.promise(
-        async () => await response.body?.cancel().catch(() => undefined)
-      );
+      yield* discardResponse(response);
       return yield* new RendererUnavailable("fetcher_bad_response");
     }
     const bytes = new Uint8Array(

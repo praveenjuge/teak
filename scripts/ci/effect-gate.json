@@ -16,11 +16,11 @@
     "fetch": 1
   },
   "apps/core-worker": {
-    "async": 280,
+    "async": 283,
     "newPromise": 12,
-    "promiseApi": 104,
+    "promiseApi": 105,
     "thenChain": 40,
-    "tryCatch": 191,
+    "tryCatch": 192,
     "fetch": 7
   },
   "apps/raycast": {

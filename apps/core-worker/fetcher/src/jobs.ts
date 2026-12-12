@@ -109,25 +109,19 @@ const gunzipPage = async (
   if (gzipped.byteLength > PAGE_SNAPSHOT_MAX_BYTES) {
     return { ok: false, reason: "too_large" };
   }
-  try {
-    const unzipped = await readBodyWithLimit(
-      new Response(
-        new Blob([gzipped])
-          .stream()
-          .pipeThrough(new DecompressionStream("gzip"))
-      ),
-      PAGE_SNAPSHOT_MAX_RAW_BYTES
-    );
-    return { ok: true, value: new TextDecoder("utf-8").decode(unzipped) };
-  } catch (error) {
-    return {
-      ok: false,
-      reason:
-        error instanceof Error && error.message.startsWith("body_too_large")
-          ? "too_large"
-          : "invalid_page",
-    };
-  }
+  const unzipped = await readBodyWithLimit(
+    new Response(
+      new Blob([gzipped]).stream().pipeThrough(new DecompressionStream("gzip"))
+    ),
+    PAGE_SNAPSHOT_MAX_RAW_BYTES
+  ).catch((error: unknown) =>
+    error instanceof Error && error.message.startsWith("body_too_large")
+      ? ("too_large" as const)
+      : ("invalid_page" as const)
+  );
+  return typeof unzipped === "string"
+    ? { ok: false, reason: unzipped }
+    : { ok: true, value: new TextDecoder("utf-8").decode(unzipped) };
 };
 
 /**
@@ -139,33 +133,31 @@ export const createJobFetchers = (
   deps: JobDeps,
   pageUrl: string
 ): PageArchiveDeps => {
-  const fetchText = async (
+  const fetchTextOrThrow = async (
     url: string,
     accept: string
   ): Promise<FetchedAsset | null> => {
-    try {
-      const { finalUrl, response } = await safeFetch(
-        url,
-        deps.resolveDns,
-        {
-          headers: { accept, "user-agent": TEAKBOT_USER_AGENT },
-          signal: AbortSignal.timeout(SUBRESOURCE_TIMEOUT_MS),
-        },
-        deps.pinnedFetch
-      );
-      if (!response.ok) {
-        await response.body?.cancel().catch(() => undefined);
-        return null;
-      }
-      return {
-        body: await readBodyWithLimit(response, PAGE_ARCHIVE_MAX_TEXT_BYTES),
-        contentType: response.headers.get("content-type") ?? "",
-        finalUrl,
-      };
-    } catch {
+    const { finalUrl, response } = await safeFetch(
+      url,
+      deps.resolveDns,
+      {
+        headers: { accept, "user-agent": TEAKBOT_USER_AGENT },
+        signal: AbortSignal.timeout(SUBRESOURCE_TIMEOUT_MS),
+      },
+      deps.pinnedFetch
+    );
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
       return null;
     }
+    return {
+      body: await readBodyWithLimit(response, PAGE_ARCHIVE_MAX_TEXT_BYTES),
+      contentType: response.headers.get("content-type") ?? "",
+      finalUrl,
+    };
   };
+  const fetchText = (url: string, accept: string) =>
+    fetchTextOrThrow(url, accept).catch(() => null);
   const fetchImage = async (url: string): Promise<FetchedAsset | null> => {
     const outcome = await fetchRemoteAsset(
       { kind: "image", pageUrl, url },
