@@ -2,7 +2,7 @@ import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
 import { doneActionLabel } from "@teak/shared/linkCategories";
 import type { DragEvent, KeyboardEvent } from "react";
-import { memo, use, useRef } from "react";
+import { memo, useRef } from "react";
 import {
   ArrowUpRight,
   Check,
@@ -85,7 +85,6 @@ import {
 } from "./CardMenu";
 import { CARD_MARK, isCardProcessing } from "./cardDisplay";
 import { CARD_ID_ATTRIBUTE } from "./cardElement";
-import { FirstPaintCopyContext } from "./firstPaintCopy";
 import { useLinkCardImage } from "./linkCardImage";
 import type { CardProps, CardWithUrls } from "./types";
 import { isOptimisticCard } from "./types";
@@ -143,14 +142,13 @@ export const Card = memo(function Card({
   const { copy: copyCard } = useCopyCard();
   const { pendingCardId: reprocessingCardId, reprocess } = useReprocessCard();
   const isOptimistic = isOptimisticCard(card.id);
-  const isFirstPaintCopy = use(FirstPaintCopyContext);
   const cardRef = useRef<HTMLDivElement>(null);
   const store = useAppStore();
   const detailTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined
   );
   const canPrefetchDetail = Boolean(
-    onClick && !(isOptimistic || isFirstPaintCopy || isSelectionMode)
+    onClick && !(isOptimistic || isSelectionMode)
   );
   const fileFormat = card.type === "document" ? cardFileFormat(card) : null;
 
@@ -450,8 +448,7 @@ export const Card = memo(function Card({
                 card.isDeleted && "opacity-60"
               )}
               {...{
-                [CARD_ID_ATTRIBUTE]:
-                  isOptimistic || isFirstPaintCopy ? undefined : card.id,
+                [CARD_ID_ATTRIBUTE]: isOptimistic ? undefined : card.id,
               }}
               draggable={canDrag}
               onClick={handleClick}

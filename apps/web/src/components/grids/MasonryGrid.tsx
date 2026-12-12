@@ -1,8 +1,6 @@
-import { useHydrated } from "@tanstack/react-router";
 import { useTranslations } from "@teak/i18n/react";
 import { SEARCH_DEFAULT_CARD_LIMIT } from "@teak/shared";
 import type { BulkCardAction } from "@teak/shared/bulkCardActions";
-import { ConfigProvider, Masonry, type ThemeConfig } from "antd";
 import { Effect } from "effect";
 import type { FocusEvent, KeyboardEvent, ReactNode, Ref } from "react";
 import {
@@ -22,7 +20,6 @@ import {
   fire,
   listen,
   observeIntersection,
-  observeResize,
   resource,
   useScoped,
   useScopedLayout,
@@ -48,7 +45,6 @@ import { copyText } from "../../lib/clipboard";
 import type { FolderSummary } from "../../lib/folders";
 import { gridKeyAction } from "../../lib/gridKeys";
 import { nextCardIndex } from "../../lib/gridNavigation";
-import { cn } from "../../lib/utils";
 import { type CardOpenOrigin, isOptimisticCard } from "../cards/types";
 import {
   BulkTagsDialog,
@@ -58,13 +54,8 @@ import {
 } from "../lazyDialogs";
 import { BulkActionBar, type BulkBarFolder } from "../selection/BulkActionBar";
 import { ConfirmDialog } from "../ui/confirm-dialog";
-import { FirstPaintGrid } from "./FirstPaintGrid";
-import {
-  columnsForWidth,
-  GRID_COLUMNS_TEMPLATE,
-  GRID_GUTTER,
-} from "./gridColumns";
 import { useBulkDeleteForever, useSelectAllCards } from "./gridSelection";
+import { MasonryLayout } from "./MasonryLayout";
 
 type MasonryCell = "add-form" | { card: ClientCard; isPriority: boolean };
 interface MasonryItem {
@@ -75,35 +66,9 @@ interface MasonryItem {
 /** Cards shown at first, and how many more each scroll to the end shows. */
 const BATCH_SIZE = SEARCH_DEFAULT_CARD_LIMIT;
 const COPY_LINKS_TOAST_ID = "copy-links";
-const MEASURING_STYLE = {
-  insetInline: 0,
-  opacity: 0,
-  pointerEvents: "none",
-  position: "absolute",
-  top: 0,
-} as const;
-// With no stand-in grid there is nothing to keep focus for, so the cards are
-// out of the tab order and the accessibility tree until they are placed.
-const MEASURING_ALONE_STYLE = {
-  ...MEASURING_STYLE,
-  visibility: "hidden",
-} as const;
-
-// antd renders a card it hasn't measured yet at the grid's top left with no
-// `top`, then moves it into place a frame later. Shown, that move is a layout
-// shift every time scrolling adds cards, so the card stays hidden until placed.
-const UNPLACED_HIDDEN = "[&>.ant-masonry-item:not([style*='top:'])]:invisible";
-
-const FALLBACK_COLUMNS = { xs: 2, sm: 3, md: 4, lg: 5, xl: 5, xxl: 5 };
 /** How far below the screen the next cards start to load. */
 const LOAD_MORE_ROOT_MARGIN = "200px 0px";
 const PRIORITY_CARD_COUNT = 10;
-
-// antd animates items in and out. Its motion forgets it has mounted while
-// React hides the page in <Activity>, so any re-render there (a card
-// changing while Settings is open) unmounts every item, the composer
-// included. Without motion the items stay mounted.
-const STILL_MASONRY_THEME: ThemeConfig = { token: { motion: false } };
 
 const sameOrder = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((id, index) => id === b[index]);
@@ -198,29 +163,6 @@ export const MasonryGrid = memo(function MasonryGrid({
   const gridFocusedRef = useRef(false);
   const lastActiveIndexRef = useRef(0);
   const openedFromGridRef = useRef<boolean>(false);
-  const [measuredColumns, setMeasuredColumns] = useState<number | null>(null);
-  useScoped(() => {
-    const grid = gridRef.current;
-    return grid
-      ? observeResize(grid, (entry) =>
-          setMeasuredColumns(columnsForWidth(entry.contentRect.width))
-        )
-      : Effect.void;
-  }, []);
-  const resolvedColumns = measuredColumns ?? FALLBACK_COLUMNS;
-  // The masonry stacks every item in one corner until it has measured them,
-  // so it stays out of sight until its first layout. On a server-rendered
-  // page the plain grid stands in meanwhile; a grid first made in the browser
-  // (a search, a smart folder, a page whose cards came late) shows nothing for
-  // that frame instead of a pile of cards that then jump apart.
-  const hydrated = useHydrated();
-  const [serverRendered] = useState(!hydrated);
-  const [measuring, setMeasuring] = useState(true);
-  const endMeasuring = useCallback(() => setMeasuring(false), []);
-  const firstPaint = measuring && serverRendered;
-  const measuringStyle = serverRendered
-    ? MEASURING_STYLE
-    : MEASURING_ALONE_STYLE;
   const loadMoreRequestedRef = useRef(false);
   const resetKeyRef = useRef(resetKey);
   const prevCardsLengthRef = useRef(filteredCards.length);
@@ -443,8 +385,7 @@ export const MasonryGrid = memo(function MasonryGrid({
             Math.min(lastActiveIndexRef.current, navigableIds.length - 1)
           ];
         setActiveCardId(fallbackId ?? null);
-        // antd's masonry removes the card's element after this render, so focus
-        // may still be on it here, or already back on the page.
+        // Focus can still be on the removed card or already back on the page.
         const focused = document.activeElement;
         const focusLeft =
           focused === null ||
@@ -898,32 +839,13 @@ export const MasonryGrid = memo(function MasonryGrid({
       {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: keys reach this wrapper from the focused card, which is the interactive element */}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: as above */}
       <div
-        className={measuring ? "relative" : undefined}
+        className={isSelectionMode ? "select-none" : undefined}
         data-slot="card-grid"
         onFocus={handleGridFocus}
         onKeyDown={handleGridKeyDown}
         ref={gridRef}
       >
-        {firstPaint ? (
-          <FirstPaintGrid
-            gridTemplateColumns={GRID_COLUMNS_TEMPLATE}
-            gutter={GRID_GUTTER}
-            items={masonryItems}
-            renderItem={renderItem}
-          />
-        ) : null}
-        <ConfigProvider theme={STILL_MASONRY_THEME}>
-          <Masonry
-            className={cn(UNPLACED_HIDDEN, isSelectionMode && "select-none")}
-            columns={resolvedColumns}
-            fresh
-            gutter={GRID_GUTTER}
-            itemRender={renderItem}
-            items={masonryItems}
-            onLayoutChange={measuring ? endMeasuring : undefined}
-            style={measuring ? measuringStyle : undefined}
-          />
-        </ConfigProvider>
+        <MasonryLayout items={masonryItems} renderItem={renderItem} />
       </div>
       {filteredCards.length > 0 &&
         (visibleCount < filteredCards.length ||

@@ -1,6 +1,6 @@
 /**
  * A card tile marks its element with its id, so a grid or row can find and
- * focus it. Optimistic cards and the first paint's copies carry no id: they
+ * focus it. Optimistic cards carry no id: they
  * can't be focused or opened yet.
  */
 export const CARD_ID_ATTRIBUTE = "data-card-id";

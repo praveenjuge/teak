@@ -29,7 +29,7 @@ Preconditions: `open_session` starts signed out; credentials are `account.email`
 - **Search and empty views.** `/?q=<word>` and an empty `/archive` log neither "Switched to client rendering because the server rendering errored" nor "Hydration failed"; with `/assets/**.js` blocked, `/archive` shows "Nothing archived. Archive a card to keep it out of your library.".
 - **Early input.** Six reloads of `/`: after `html[data-hydrated]`, fill "Search everything" at once; 3 s later it's kept.
 - **Slow AuthKit startup.** When the signed-in document supplied a token, the library can start its first reads while AuthKit's browser token request is still pending. A rejected token still goes through a refresh before the app gives up on the session.
-- **Loading frame.** Serve the HTML burst with `data-slot="app-loading-shell"` with `/assets/**.js` blocked: sidebar, header, search, placeholders, no spinner (48 px rail with `sidebar_state=false`). Loading `/` normally, `[data-card-id]` never exceeds 30, and the first-paint grid is `aria-hidden="true"` and `inert`.
+- **Loading frame.** Serve the HTML burst with `data-slot="app-loading-shell"` with `/assets/**.js` blocked: sidebar, header, search, placeholders, no spinner (48 px rail with `sidebar_state=false`). With cards in the HTML, their first CSS grid and the interactive masonry use the same tile elements. The first batch renders each card once.
 - **Slow session check.** After a warm load, hang API calls with ``context.route(`${apiOrigin}/v1/**`, () => {})`` and reload: the grid stays 12 s, no "We couldn't check your session."
 - **Sign out (palette).** Control+k, "sign out", Enter: the emulator page.
 

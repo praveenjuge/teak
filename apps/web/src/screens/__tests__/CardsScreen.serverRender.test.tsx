@@ -21,7 +21,18 @@ afterAll(async () => {
 
 // The server never reads the app API itself, so what it renders must come
 // from the page's seeds alone, as the browser hydrates it.
-test("server-renders an empty Archive's seeded page as empty, not loading", async () => {
+async function renderArchive(
+  items: {
+    id: string;
+    type: string;
+    content: string;
+    createdAt: number;
+    updatedAt: number;
+    isArchived: boolean;
+    tags: string[];
+    aiTags: string[];
+  }[]
+) {
   const transport = await createAppTransport();
   const { client } = transport;
   client.setQueryData(cardQueries.vaultSetup().queryKey, {
@@ -35,9 +46,9 @@ test("server-renders an empty Archive's seeded page as empty, not loading", asyn
   );
   client.setQueryData(archive?.queryKey ?? [], {
     pageParams: [archive?.initialPageParam],
-    pages: [{ items: [], pageInfo: { hasMore: false, nextCursor: null } }],
+    pages: [{ items, pageInfo: { hasMore: false, nextCursor: null } }],
   });
-  const rendered = renderToString(
+  return renderToString(
     <TestRouter router={testRouter("/archive")}>
       <transport.Provider>
         <ComposerProvider>
@@ -52,6 +63,25 @@ test("server-renders an empty Archive's seeded page as empty, not loading", asyn
       </transport.Provider>
     </TestRouter>
   );
+}
+
+test("server-renders an empty Archive's seeded page as empty, not loading", async () => {
+  const rendered = await renderArchive([]);
   expect(rendered).toContain("Nothing archived.");
   expect(rendered).not.toContain('role="status"');
+});
+test("the seeded archive has one addressable tile per card before hydration", async () => {
+  const html = await renderArchive([
+    {
+      id: "example",
+      type: "text",
+      content: "Archive note",
+      createdAt: 1,
+      updatedAt: 2,
+      isArchived: true,
+      tags: [],
+      aiTags: [],
+    },
+  ]);
+  expect(html.match(/data-card-id="example"/g)).toHaveLength(1);
 });
