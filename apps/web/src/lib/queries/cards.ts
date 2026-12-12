@@ -6,7 +6,13 @@ import {
   type SkipToken,
   skipToken,
 } from "@/lib/appStore";
-import { inputOf, v1Pages, v1Query, v1QueryOrNull } from "../appQueries";
+import {
+  inputOf,
+  PAGE_FRESH_MS,
+  v1Pages,
+  v1Query,
+  v1QueryOrNull,
+} from "../appQueries";
 import type { ClientCard } from "../cardTypes";
 import {
   type LibraryArgs,
@@ -104,12 +110,14 @@ export type HiddenCardsView =
 /** Reads of cards, their links and their processing. */
 export const cardQueries = {
   /** The library's grid and every card list, a page at a time. */
-  search: (args: LibraryArgs | SkipToken, numItems = LIBRARY_PAGE_SIZE) =>
-    v1Pages(
+  search: (args: LibraryArgs | SkipToken, numItems = LIBRARY_PAGE_SIZE) => ({
+    staleTimeMs: PAGE_FRESH_MS,
+    ...v1Pages(
       "listLibraryCards",
       args === skipToken ? skipToken : libraryInput(args),
       numItems
     ),
+  }),
   card: oneCard,
   /** A card a link names; the link may hold anything. */
   byUrlId: oneCard,
@@ -133,6 +141,7 @@ export const cardQueries = {
         ? skipToken
         : { query: { pinned: true, include: "content,metadata,processing" } }
     ),
+    staleTimeMs: PAGE_FRESH_MS,
     select: selectPinned,
   }),
   topSites: (input: { limit: number } | SkipToken) => ({

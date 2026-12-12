@@ -623,7 +623,8 @@ export const initialCardsSearchState = (
 
 export function initialCardsSearchQueryArgs(
   view: LibraryView,
-  urlState?: SearchUrlState
+  urlState?: SearchUrlState,
+  folderQuery?: string
 ): CardsSearchQueryArgs | null {
   if (urlState && isSeededSort(urlState.sort) && urlState.seed === undefined) {
     return null;
@@ -636,7 +637,7 @@ export function initialCardsSearchQueryArgs(
     ...orderQueryArgs(
       effectiveCardsOrder(
         orderFromUrl(urlState),
-        semanticSearchText(urlState?.q ?? "") !== "",
+        semanticSearchText(urlState?.q ?? "", folderQuery) !== "",
         urlState?.sortPicked === true
       )
     ),

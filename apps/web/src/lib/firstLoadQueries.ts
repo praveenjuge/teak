@@ -30,7 +30,7 @@ export interface FirstLoadQuery {
 }
 
 export interface FirstLoadContext {
-  folders?: readonly Pick<FolderSummary, "id" | "kind">[];
+  folders?: readonly Pick<FolderSummary, "id" | "kind" | "query">[];
   server?: boolean;
 }
 
@@ -78,15 +78,16 @@ export function firstLoadQueries(
   if (folderId) {
     queries.push(folderQueries.folder({ folderId }));
   }
-  // A cold folder URL needs only its ID. The backend applies the stored
-  // rule for an unknown smart folder. Known smart folders use the screen's
-  // rule-specific cache key and skip this speculative read.
-  const knownSmart =
-    folderId &&
-    folders?.some(({ id, kind }) => id === folderId && kind === "smart");
-  const cardsArgs = knownSmart
-    ? null
-    : initialCardsSearchQueryArgs(view, parseSearchUrlState(url.searchParams));
+  const folder = folderId
+    ? folders?.find((item) => item.id === folderId)
+    : undefined;
+  const folderQuery =
+    folder?.kind === "smart" ? (folder.query ?? "") : undefined;
+  const cardsArgs = initialCardsSearchQueryArgs(
+    view,
+    parseSearchUrlState(url.searchParams),
+    folderQuery
+  );
   if (cardsArgs) {
     // The plain library shows its pinned cards in a row above the grid, and
     // the grid's own query leaves them out.
@@ -102,6 +103,7 @@ export function firstLoadQueries(
     queries.push(
       cardQueries.search({
         ...gridCardsQueryArgs(cardsArgs, pinnedStrip),
+        ...(folderQuery === undefined ? {} : { folderQuery }),
         ...(folderId ? { folderId: folderId as Id<"folders"> } : {}),
       })
     );

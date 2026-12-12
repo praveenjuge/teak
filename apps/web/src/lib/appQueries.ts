@@ -27,6 +27,9 @@ import { refusalOf, type V1Refusal } from "./v1Errors";
  * <page size>]`.
  */
 
+// A route preload and the screen that follows it share one freshness window.
+export const PAGE_FRESH_MS = 5000;
+
 const queryKeyOf = <Name extends string, A>(name: Name, args: A) =>
   [APP_QUERY_ROOT, name, args] as const;
 

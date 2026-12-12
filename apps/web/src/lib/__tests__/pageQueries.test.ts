@@ -1,15 +1,19 @@
 import { afterEach, expect, test } from "bun:test";
+import type { Id } from "@teak/api/appApi/model";
 import { Effect } from "effect";
 import { setWorkerTransport } from "../appApi";
 import { makeAppStore } from "../appQueryClient";
+import { firstLoadQueries, readsPages } from "../firstLoadQueries";
 import {
   FIRST_LOAD_BUDGET_MS,
   loadPageQueries,
   pageQueriesLoad,
+  prefetchPageQueries,
 } from "../pageQueries";
 import { accountQueries } from "../queries/account";
 import { cardQueries } from "../queries/cards";
 import { folderQueries } from "../queries/folders";
+import { tagQueries } from "../queries/tags";
 
 // No DOM here: the loader runs as it does in the Worker's server render.
 
@@ -175,4 +179,58 @@ test("a cold folder starts its grid while the folder metadata is pending", async
   expect(
     store.getQueriesData({ queryKey: ["app", "listLibraryCards"] })[0]?.[1]
   ).toBeDefined();
+});
+
+test("opening a prefetched tag list reads once until it is invalidated", () => {
+  process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
+  let reads = 0;
+  setWorkerTransport({
+    token: () => Promise.resolve("session-token"),
+    fetch: (request) => {
+      const path = new URL(request.url).pathname;
+      if (path.endsWith("/tags/summary")) {
+        reads++;
+        return Promise.resolve(Response.json({ summary: null }));
+      }
+      if (path.endsWith("/me")) {
+        return Promise.resolve(
+          Response.json({
+            data: {
+              id: "user_1",
+              email: "user@example.org",
+              locale: "en",
+              setupStartedAt: null,
+            },
+          })
+        );
+      }
+      return Promise.resolve(Response.json({ items: [] }));
+    },
+  });
+  return Effect.runPromise(
+    Effect.gen(function* () {
+      const store = makeAppStore();
+      const tags = tagQueries.summary();
+      yield* prefetchPageQueries(store, new URL("https://app.example/tags"));
+      const stop = store.observe(store.entry(tags.queryKey, tags));
+      yield* Effect.yieldNow;
+      expect(reads).toBe(1);
+      yield* store.invalidateQueries({ queryKey: tags.queryKey });
+      expect(reads).toBe(2);
+      stop();
+      store.dispose();
+    })
+  );
+});
+
+test("a known smart folder preloads the grid under its current rule", () => {
+  const queries = firstLoadQueries(new URL("https://app.example/f/mood"), {
+    folders: [{ id: "mood", kind: "smart", query: "type:image" }],
+  });
+  expect(queries.find(readsPages)?.queryKey).toEqual(
+    cardQueries.search({
+      folderId: "mood" as Id<"folders">,
+      folderQuery: "type:image",
+    }).queryKey
+  );
 });

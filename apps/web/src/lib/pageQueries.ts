@@ -3,10 +3,6 @@ import type { AppStore } from "./appStore";
 import { type FirstLoadQuery, firstLoadQueries } from "./firstLoadQueries";
 import { folderQueries } from "./queries/folders";
 
-// A prefetch skips a query it read this recently: hovering a link, then
-// following it, runs the loader twice.
-const PREFETCH_FRESH_MS = 5000;
-
 // A server render waits this long at most for the page's first queries;
 // whatever hasn't answered by then loads in the browser.
 export const FIRST_LOAD_BUDGET_MS = 600;
@@ -29,7 +25,7 @@ const prefetch = (client: AppStore) => (query: FirstLoadQuery) =>
   isServer() && readsDates(query)
     ? Effect.void
     : // A paginated read's prefetch reads its first page.
-      client.prefetch(query as never, PREFETCH_FRESH_MS);
+      client.prefetch(query as never);
 
 const all = (reads: readonly Effect.Effect<void>[]) =>
   Effect.all(reads, { concurrency: "unbounded", discard: true });

@@ -20,6 +20,9 @@ export function getRouter() {
     context: { store },
     scrollRestoration: true,
     defaultPreload: "intent",
+    defaultPreloadDelay: 20,
+    // The app store decides which page queries need a refresh.
+    defaultPreloadStaleTime: 0,
     defaultErrorComponent: PageError,
     parseSearch,
     stringifySearch,
