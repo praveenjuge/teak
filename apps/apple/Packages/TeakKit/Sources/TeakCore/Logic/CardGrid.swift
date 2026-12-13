@@ -205,6 +205,18 @@ public enum CardEdit {
         return result
     }
 
+    /// A card's whole tag list as an edit sends it: trimmed, lowercased and
+    /// unique, with each `#` kept, so a saved `#secret` stays itself. The
+    /// server drops leading `#`s from the tags that are new.
+    public static func listedTags(_ tags: [String]) -> [String] {
+        var result: [String] = []
+        for part in tags.joined(separator: ",").split(separator: ",") {
+            let tag = part.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if !tag.isEmpty, !result.contains(tag) { result.append(tag) }
+        }
+        return result
+    }
+
     public static func canEditContent(_ type: CardType) -> Bool { type == .text || type == .quote }
 
     public static func draft(for card: Card) -> CardEditDraft {

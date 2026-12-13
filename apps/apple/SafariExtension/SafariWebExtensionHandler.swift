@@ -138,7 +138,7 @@ struct SafariRequests {
         guard let id = fields.cardId, !id.isEmpty, fields.tags != nil || fields.notes != nil else {
             return ["status": "error", "code": "invalidRequest"]
         }
-        let tags = fields.tags.map { CardEdit.adding($0.joined(separator: ","), to: []) }
+        let tags = fields.tags.map(CardEdit.listedTags)
         if tags?.contains(where: { $0.utf16.count > TagOperations.maxNameLength }) == true {
             return ["status": "error", "code": "tagsFailed"]
         }
