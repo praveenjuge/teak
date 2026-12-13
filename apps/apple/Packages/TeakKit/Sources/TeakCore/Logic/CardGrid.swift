@@ -205,14 +205,15 @@ public enum CardEdit {
         return result
     }
 
-    /// A card's whole tag list as an edit sends it: trimmed, lowercased and
-    /// unique, with each `#` kept, so a saved `#secret` stays itself. The
-    /// server drops leading `#`s from the tags that are new.
+    /// A card's whole tag list as an edit sends it: trimmed and unique by key,
+    /// each in its own case and with its `#`, so a saved `#Secret` stays
+    /// itself. The server drops leading `#`s from the tags that are new.
     public static func listedTags(_ tags: [String]) -> [String] {
         var result: [String] = []
+        var seen = Set<String>()
         for part in tags.joined(separator: ",").split(separator: ",") {
-            let tag = part.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            if !tag.isEmpty, !result.contains(tag) { result.append(tag) }
+            let tag = part.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !tag.isEmpty, seen.insert(tag.lowercased()).inserted { result.append(tag) }
         }
         return result
     }

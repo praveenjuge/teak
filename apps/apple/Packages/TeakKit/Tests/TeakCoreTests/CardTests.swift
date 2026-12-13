@@ -191,7 +191,7 @@ private func card(_ type: CardType, content: String = "", url: String? = nil, no
         #expect(CardEdit.normalizeTag("c#") == "c#")
         #expect(CardEdit.normalizeTag("#").isEmpty)
         #expect(CardEdit.adding("Moodboard, keep ,", to: ["keep"]) == ["keep", "moodboard"])
-        #expect(CardEdit.listedTags(["#secret", " New ", "new", ""]) == ["#secret", "new"])
+        #expect(CardEdit.listedTags(["#Reading", " New ", "new", ""]) == ["#Reading", "New"])
     }
 
     @Test func rejectsAnEmptyQuote() {

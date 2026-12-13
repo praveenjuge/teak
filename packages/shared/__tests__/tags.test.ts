@@ -168,6 +168,8 @@ describe("card tag lists", () => {
 
   test("keeps a # tag the card already has as written", () => {
     expect(normalizeTagList(["#x", "#new"], ["#x"])).toEqual(["#x", "new"]);
+    // A client that lowercases still names the saved tag, so it keeps its #.
+    expect(normalizeTagList(["#reading"], ["#Reading"])).toEqual(["#reading"]);
   });
 
   test("refuses a tag over 64 characters", () => {

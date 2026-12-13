@@ -64,20 +64,20 @@ export const typedTagName = (name: string): string =>
   name.trim().replace(/^[#\s]+/, "");
 
 /**
- * Trimmed, deduplicated by key, blanks dropped. A tag in `existing` (one the
- * card already has, or one being removed) stays as written; any other loses
- * its leading `#`s (`typedTagName`).
+ * Trimmed, deduplicated by key, blanks dropped. A tag matching one in
+ * `existing` (one the card already has, or one being removed) in any case
+ * stays as written; any other loses its leading `#`s (`typedTagName`).
  */
 export const normalizeTagList = (
   tags: readonly string[],
   existing: readonly string[] = []
 ): string[] => {
-  const kept = new Set(existing);
+  const kept = new Set(existing.map(tagKey));
   const seen = new Set<string>();
   const normalized: string[] = [];
   for (const raw of tags) {
     const trimmed = raw.trim();
-    const tag = kept.has(trimmed) ? trimmed : typedTagName(trimmed);
+    const tag = kept.has(tagKey(trimmed)) ? trimmed : typedTagName(trimmed);
     const key = tag.toLowerCase();
     if (tag && !seen.has(key)) {
       seen.add(key);
