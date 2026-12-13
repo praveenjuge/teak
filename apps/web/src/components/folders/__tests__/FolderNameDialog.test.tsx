@@ -127,6 +127,23 @@ describe("FolderNameDialog rules", () => {
     );
   });
 
+  test("reads a typed #Secret as the tag secret, as the server saves it", async () => {
+    await render();
+    await act(() => {
+      button("Add a rule")?.click();
+    });
+    await typeInto(labelled("Add these tags"), "#Secret");
+    expect(text()).toContain(
+      "Cards in this folder will be hidden from your library, because of the tag Secret."
+    );
+  });
+
+  test("a saved #secret auto-tag isn't a hidden tag, so it doesn't warn", async () => {
+    await render(folder({ autoTags: ["#secret"], autoFile: null }));
+    expect(text()).toContain("#secret");
+    expect(text()).not.toContain("will be hidden from your library");
+  });
+
   test("renaming alone leaves the rules out of the change", async () => {
     await render(folder({ autoTags: ["type"], autoFile: null }));
     await typeInto(labelled("Name"), "Type");
