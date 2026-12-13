@@ -1,21 +1,10 @@
 # Browser extension and Raycast
 
-The Chrome and Firefox extension and the Raycast extension.
-
 ## Browser extension
 
 User docs: [Browser extension](../../../../apps/docs/content/docs/%28apps%29/extension.mdx).
 
-Each id's expected results are in the step named after it.
-
-- `ext-sign-in`: popup sign-in through AuthKit; `teak-sdk` (`createTeakClient`, `createOAuthSession`) refreshes a minute before expiry and on a 401; only a refused refresh signs out.
-- `ext-shortcut`: saves without the popup; opens the popup when signed out or at the limit; two quick presses make one card.
-- `ext-resave`: one `POST /v1/cards`, no duplicate check; the card moves to the top and out of Archive.
-- `ext-api-url`: the API at `VITE_PUBLIC_API_URL` (production `https://teakvault.com/api`).
-- `ext-errors`, `ext-tooltips` (strings in `extension.toolbar`, `packages/i18n`; the manifest's `actionTitle` shows only until the first paint), `ext-font`.
-- `ext-badge`: checked on tab activation, load and focus, cached five minutes per address; `#fragment`s dropped (`#/`, `#!` kept); never in incognito or browser pages; sign-out clears badges.
-- `ext-context-menu`: **Save Page to Teak**, **Save Text to Teak**, **Save Asset to Teak**, then the popup (saves without it when `chrome.action.openPopup` is missing, as in Chrome before 127). A failed asset save words its reason in the popup's language: `FILE_TOO_LARGE`, `UNSUPPORTED_TYPE`, `UNSAFE_ASSET_URL`, and `ASSET_DOWNLOAD_FAILED` or `ASSET_IS_PAGE` for an image (`DETAIL_BY_CODE` in `apps/extension/lib/popupStatus.ts`).
-- `ext-inline-poll`: inline Save buttons (X, Hacker News, Instagram, Pinterest…) ask for sign-in state every 15 s only while visible.
+- `ext-sign-in`, `ext-shortcut`, `ext-resave`, `ext-api-url`, `ext-errors`, `ext-tooltips`, `ext-font`, `ext-badge`, `ext-context-menu`, `ext-inline-poll`
 
 **Reach it:**
 
@@ -53,19 +42,7 @@ Preconditions: dev stack and doctor pass; `bun run setup --target extension`, th
 
 User docs: [Raycast](../../../../apps/docs/content/docs/%28apps%29/raycast.mdx).
 
-- `ray-search`: qualifiers and Filters actions.
-- `ray-card-actions`: archive and the other ⌘K actions.
-- `ray-folders`: manual and smart folders as card lists.
-- `ray-random`: 20 shuffled cards with Keep and Archive.
-- `ray-similar`: similar cards.
-- `ray-detail`: `[[` links, Linked from, link facts.
-- `ray-tags`: rename, merge, delete tags.
-- `ray-save`: Quick Save and Save to Teak with tags and a note.
-- `ray-resave`: a re-save is one `POST /v1/cards` that moves the link to the top.
-- `ray-trash-undo`: trashed stays gone until the toast's Undo.
-- `ray-hidden`: help for hidden-card lists.
-- `ray-ui`: layout, empty and failed lists, sign-in prompts.
-- `ray-ai`: `search-cards`, `list-folders`, `update-card`.
+- `ray-search`, `ray-card-actions`, `ray-folders`, `ray-random`, `ray-similar`, `ray-detail`, `ray-tags`, `ray-save`, `ray-resave`, `ray-trash-undo`, `ray-hidden`, `ray-ui`, `ray-ai`
 
 **Reach it:**
 

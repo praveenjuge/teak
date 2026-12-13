@@ -1,30 +1,10 @@
 # Library
 
-Finding, organizing and acting on cards on the web: search and its operators, views, tags, folders and their rules, pinned cards, card tiles and the card dialog's actions.
-
 ## Find
 
 User docs: [Features → Smart search](../../../../apps/docs/content/docs/features.mdx#smart-search), [Sort and share a search](../../../../apps/docs/content/docs/features.mdx#sort-and-share-a-search), [Sidebar](../../../../apps/docs/content/docs/features.mdx#sidebar).
 
-- `find-search`: live filtering, query in `?q=` (box stops at 500 characters).
-- `find-url`: the URL is the search's only record. Words, chips, types, tag, colors, date and sort read from it and write to it; a new sort, type, tag or filter is a history step, typing replaces the entry.
-- `find-word-match`: a card holding the typed words is never `matchedByMeaning`.
-- `find-slash`: `/` focuses search ("Find a tag" on Tags).
-- `find-qualifiers`: `tag:`, `type:` (everyday words too), `is:`, `site:`, `folder:`, quoted phrases become chips.
-- `find-enter`: Enter makes keyword chips and color, style and time filters; `fav`, `trash`, `archive` navigate.
-- `find-clear`: "Clear all", chip remove, Backspace, "Clear filters" / "Clear search".
-- `find-view`: View menu types, sorts (Newest, Oldest, Shuffle, Revisit, "Title A–Z", "Site", "Recently updated", "Recently opened"), "Save as smart folder…", and the Revisit deck.
-- `find-order`: `sort=title|site|updated|opened` in the URL, the API, MCP, SDK and CLI; "Recently opened" lists cards opened in Teak, newest first, then the rest by save date.
-- `find-highlights`: words in a highlight's quote or note find its link; the tile shows "Matched highlight" or "Matched note" with the passage, the word kept in view.
-- `find-saved-order`: sorts and time words use when a card was last saved.
-- `find-results`: "N cards match", "· M related by meaning", "Hide related".
-- `find-nav`: Favorites, Archive, Trash, Tags, folders, smart folders, collapsible sidebar.
-- `find-header`: at 640 px+, the search sits in a fixed middle slot.
-- `find-palette`: "Search all for “…”" from two characters; localized list name.
-- `find-empty`: empty states, "Did you mean …?", a "Remove …" per filter.
-- `find-save-note`: "Save as a note" for a words-only miss in Everything.
-- `find-live`: with the library open, a card saved elsewhere (API, MCP, another tab) shows within a second, without a reload; the page holds one WebSocket to `/api/app/live` whose first frame is a `resync`, and while it's up a processing card re-reads about every 15 s, not every 2.5 s.
-- `find-search-everything`: "Search everything" for a miss in other views.
+- `find-search`, `find-url`, `find-word-match`, `find-slash`, `find-qualifiers`, `find-enter`, `find-clear`, `find-view`, `find-order`, `find-highlights`, `find-saved-order`, `find-results`, `find-nav`, `find-header`, `find-palette`, `find-empty`, `find-save-note`, `find-live`, `find-search-everything`
 
 **Reach it:**
 
@@ -77,15 +57,7 @@ Precondition: a card holding this run's marker ([capture](./capture.md#capture) 
 
 User docs: [Features → Smart search](../../../../apps/docs/content/docs/features.mdx#smart-search).
 
-- `ops-exclude`: `-` before a word, phrase or filter; not inside a word (`to-do`) or after a colon.
-- `ops-or`: uppercase `OR` matches either side; lowercase `or` is a word.
-- `ops-groups`: parentheses, auto-closed, at most 4 deep.
-- `ops-suggest`: "Exclude" suggestions after `-`, and `OR` after a word.
-- `ops-pills`: operators become pills ("−figma", "Tag −design") kept in the URL.
-- `ops-hidden`: hidden cards show only through a positive `tag:hidden`.
-- `ops-smart-folders`: operators saved in a smart folder, intersected with a typed search.
-- `ops-shortcuts`: the `?` sheet's "Search" group lists the syntax.
-- `ops-api`: the same in `GET /v1/cards?q=`, MCP `teak_v1_search_cards` and `teak search`.
+- `ops-exclude`, `ops-or`, `ops-groups`, `ops-suggest`, `ops-pills`, `ops-hidden`, `ops-smart-folders`, `ops-shortcuts`, `ops-api`
 
 **Reach it:**
 
@@ -128,15 +100,7 @@ Steps:
 
 User docs: [Features → Pinned cards](../../../../apps/docs/content/docs/features.mdx#pinned-cards).
 
-- `pin-toggle`: "Pin to top" / "Unpin" in card menus, or `P`; not for archived or trashed cards.
-- `pin-strip`: the "Pinned" row on Everything with Newest sort and no search or filter.
-- `pin-mark`: a corner pin on pinned cards outside the row.
-- `pin-reorder`: drag, or `Alt+←` / `Alt+→`, announced and kept on reload.
-- `pin-limit`: a 13th pin is refused with a toast.
-- `pin-lifecycle`: archive or Trash unpins; that toast's Undo re-pins in place.
-- `pin-search`: `is:pinned` (`is:pin`, `is:pins`) and `-is:pinned`, suggested after `is:` on every app.
-- `pin-api`: `PATCH /v1/cards/:id/pin`, `GET /v1/cards?pinned=true`, `PUT /v1/cards/pinned/order`; MCP `teak_v1_set_card_pinned`, `teak_v1_list_pinned_cards`, `teak_v1_reorder_pinned_cards`; `teak pin`, `teak cards pins`; WebMCP `teak_v1_set_card_pinned` (the same catalog tool, in the web app).
-- `pin-export`: `isPinned` and `pinPosition` in exports; archive imports re-pin up to 12.
+- `pin-toggle`, `pin-strip`, `pin-mark`, `pin-reorder`, `pin-limit`, `pin-lifecycle`, `pin-search`, `pin-api`, `pin-export`
 
 **Reach it:**
 
@@ -164,12 +128,7 @@ Steps:
 
 User docs: [Features → Folder rules](../../../../apps/docs/content/docs/features.mdx#folder-rules).
 
-- `folder-rules-edit`: "Add a rule", tags and an auto-file search.
-- `folder-rules-tags`: tags for current and future cards.
-- `folder-rules-autofile`: matches filed now and after AI tagging.
-- `folder-rules-run-undo`: Undo on the toast and "Undo last run".
-- `folder-rules-guards`: `like:`/`mood:` refused, hidden-tag warning, hand removals stick.
-- `folder-rules-api`: rules in the API, CLI and MCP ([API, CLI and MCP](./api-cli-mcp.md#api-cli-and-mcp), "Folder rules").
+- `folder-rules-edit`, `folder-rules-tags`, `folder-rules-autofile`, `folder-rules-run-undo`, `folder-rules-guards`, `folder-rules-api`
 
 **Reach it:**
 
@@ -197,16 +156,7 @@ User docs: [Features → Grid](../../../../apps/docs/content/docs/features.mdx#g
 
 The web grid has one layout: a 16 px gap, columns at least 168 px wide and at most five. Notes, quotes, palettes and audio are uncaptioned 4:3 tiles with a gray border. Images and videos keep their shape (3:4 to 16:9), unframed. Links and documents are framed cards with a footer: an icon, the name, one short detail (a price, a file type) and the card's marks. No card shows a pin; the Pinned row hides the footer.
 
-- `tile-note`: first line as a 17 px heading (two lines max), the rest 13 px fading out; a short note with no heading (≤80 characters) is 17 px; a clipped note names its site; empty reads "Empty note".
-- `tile-quote`: one size (17 px, four lines max) after a red opening quote mark; a sourced quote names its site.
-- `tile-link`: the preview image in its own shape (wider than 1.4:1 centered, taller keeps its top); no image: a gray cover with the favicon (or a globe) and address. Footer: favicon, name (the address until titled), price ("$79.00"). Notes and description only in the card view.
-- `tile-document`: first-page thumbnail on gray, or a file icon and type; footer: icon, file name, type ("PDF").
-- `tile-media`: a faint edge on images and videos; a video's play pill with its length ("0:29") only while hovered and playing.
-- `tile-palette`: the palette's colors; a swatch widens and shows its hex on hover.
-- `tile-audio`: play button, waveform, length ("0:17"), no name.
-- `tile-marks`: favorite heart and done check ("Marked as read"…) in round chips at the end of a link's or document's footer, else bottom right; hover never moves them.
-- `tile-states`: hover actions ("Open link", "Favorite", "More actions") top right, "Select" top left, selection and focus rings around the whole card, the processing bar, faded Trash cards; the skeleton uses the same columns.
-- `tile-scroll-stable`: the next 30 cards load at the grid's end with no card jumping; after two pages, scroll several screens away and back, then open and close a tile with the keyboard. Its focus and scroll position should hold.
+- `tile-note`, `tile-quote`, `tile-link`, `tile-document`, `tile-media`, `tile-palette`, `tile-audio`, `tile-marks`, `tile-states`, `tile-scroll-stable`
 
 **Reach it:**
 
@@ -232,14 +182,7 @@ The web grid has one layout: a 16 px gap, columns at least 168 px wide and at mo
 
 User docs: [Features → Grid](../../../../apps/docs/content/docs/features.mdx#grid), [Archive](../../../../apps/docs/content/docs/features.mdx#archive), [Trash](../../../../apps/docs/content/docs/features.mdx#trash).
 
-Each id's expected results are in the step named after it.
-
-- `card-open`, `card-code-preview` (**Source file preview**), `card-details-always` (**Details stay**), `card-photo-details`, `card-saved-again`, `card-dialog-size`, `card-dialog-media-loading` (**Media placeholder**), `card-audio-length`, `card-dialog-media-resume` (**Video resume**), `grid-video-release` (**Hover video release**), `card-touch`, `card-keyboard-focus`, `card-archive`, `card-trash`, `card-restore`, `card-delete-forever`, `empty-trash`, `edit-link`, `menu-release` (**Right-click release**), `dialog-escape` (**Escape over a tooltip**), `card-favorite` (**Favorite**), `card-bulk` and `trash-bulk` (**Bulk**, **Select all**, **Trash in bulk**), `card-menu-keys` (**Keys in the menu**; keys from `lib/cardActions.ts`, run via `runMenuItemShortcut` in `lib/menuShortcuts.ts`).
-- `card-dialog-layout`: no header; arrows and "Close" outside the card (**Open**, **Sidebar for a link**, **Rapid next**, **Right then left**, **Phone note**, **Done caption**). "More actions" holds only "Download" (a link with a file), "Save PDF", "More like this", "Refresh details", "Pin to top"/"Unpin" ([pinning](./library.md#pinned-cards)), "Archive", "Move to Trash". Media are named by text, description or file name, never "Image". Phones: bottom bar "Card actions" with arrows, "Favorite", "More actions" (favorite, done, "Add to folder…", copy) and the main action.
-- `card-notes` (**Notes**, **Leave right after typing**, **Empty note**); `card-tags` (**Tags**, **Quick tag edits**; Teak's tags follow the card's own in the same row, dashed, with "Keep tag …" / "Remove Teak tag …" and no label above them).
-- `card-folders` (**Folders section**, **Add to folder and back**, **Remove from this folder**): "Create folder “<name>”" only for a new name; at 500: "You can have up to 500 folders".
-- `card-copy` (**Copy text**, **Copy image**): `cardCopyKind` in `lib/cardCopy.ts`: image → picture (SVG → link), link → link, note/quote → text, Trash → nothing; ⌘C on a Mac, Ctrl+C elsewhere, `c` in the dialog. The dialog's "Copy text" ("Copied text"), "Copy link" ("Copied link") and bulk "Copy links" ("Copied 1 link") don't retry: "Failed to copy to clipboard" / "Couldn't copy the links".
-- `link-image`: "Replace image" ("Replace") in the "Image" row; "Reset to original image" ("Reset"). Over `/v1`: `POST /v1/cards/<id>/thumbnail/upload`, `PUT` or `DELETE /v1/cards/<id>/thumbnail` (answering `thumbnailChange`), and the toast's Undo `POST /v1/cards/<id>/thumbnail/undo`. "Save PDF" is `POST /v1/cards/<id>/save-pdf`.
+- `card-open`, `card-code-preview`, `card-details-always`, `card-photo-details`, `card-saved-again`, `card-dialog-size`, `card-dialog-media-loading`, `card-audio-length`, `card-dialog-media-resume`, `grid-video-release`, `card-touch`, `card-keyboard-focus`, `card-archive`, `card-trash`, `card-restore`, `card-delete-forever`, `empty-trash`, `edit-link`, `menu-release`, `dialog-escape`, `card-favorite`, `card-bulk`, `trash-bulk`, `card-menu-keys`, `card-dialog-layout`, `card-notes`, `card-tags`, `card-folders`, `card-copy`, `link-image`
 
 **Reach it:**
 

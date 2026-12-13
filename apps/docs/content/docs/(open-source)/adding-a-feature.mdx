@@ -61,7 +61,7 @@ Text people read in the web app and browser extension comes from the message cat
 
 ## Docs
 
-A feature people can use updates its docs page and, once it ships, its month's [changelog](/changelog) entry, in the same pull request:
+Use these pages for product documentation.
 
 | When you change | Update |
 | --- | --- |
@@ -86,14 +86,6 @@ Describe the product as it is now; history belongs in the changelog or the pull 
 
 <Visibility for="agents">
 
-**Awkward data**
-
-On `bun run dev` or the end-to-end stack, seed an account through the backend's `POST /internal/dev/seed` (`/api/internal/dev/seed` on the stack's Core Worker), or call `seedDevPack` from `scripts/lib/local-backend.ts`. Every pack is one entry in `DEV_SEED_PACKS` (`apps/core-worker/src/backend/devSeed/packs.ts`), and `scripts/repo/seed-packs-docs.test.ts` checks this list names each one:
-
-Packs: `sample` (the dev account's sample cards, seeded only while every card is a getting-started card), `ordering` (1,000 cards saved over ten years, inserted in shuffled order; pass `"page"` 0 to 4), `reader-mix` (links for the Read tab in every state), `dead-links` (links with saved copies whose pages are gone or not; pass `origin` for your own status server), `page-archive-mix` (links in every state of the Details row's saved copy) and `link-transcripts` (episodes and videos with transcripts to search, and a YouTube video's facts). A pack run twice adds nothing.
-
-Add a pack when a feature needs data none of these cover.
-
-A user-facing feature also adds or updates its recipe in `.agents/skills/verify-teak/features/` and is driven once in the running app.
+For local fixtures call `seedDevPack` in `scripts/lib/local-backend.ts`. See `DEV_SEED_PACKS` in `apps/core-worker/src/backend/devSeed/packs.ts` for supported scenarios.
 
 </Visibility>

@@ -2,12 +2,7 @@
 
 teakvault.com's docs, built from `apps/docs/content` with Blume. Every page has a Markdown mirror at its URL plus `.md`, and `llms.txt` and `llms-full.txt` list the site for agents.
 
-- `docs-sidebar` (**Sidebar**): groups in `meta.ts` order; labels from `sidebar.label` or the title.
-- `docs-images`: a framed 1600 × 1000 image on every page but Legal, Raycast, Mac and iPhone and iPad, and one per main section of Features; a click enlarges it. `scripts/screenshots` (docs target) makes them ([README](../../../../scripts/screenshots/README.md)); `bun test scripts/screenshots` checks each page has one with matching alt text.
-- `docs-related`: two **Related pages** cards (`related` frontmatter). `docs-page` (**Page**). `docs-agent-visibility` (**Agent text**): `<Visibility for="agents">` text only in the `.md` mirror and `llms-full.txt`.
-- `docs-header` (**Header**, on marketing, docs, changelog and API reference): the build fails if a page ships it without its script and CSS (`apps/docs/scripts/check-header-visibility.ts`).
-- `docs-links` (**Links**): `blume validate --strict`, `blume audit`.
-- `docs-blog` (**Blog**): posts are `content/blog/*.mdx` (`type: blog`, `mode: center`), byline from `components/BlogPostHeader.astro` (Blume's `PageHeader` slot); `bun test scripts/screenshots` checks covers.
+- `docs-sidebar`, `docs-images`, `docs-related`, `docs-page`, `docs-agent-visibility`, `docs-header`, `docs-links`, `docs-blog`
 
 **Reach it:**
 

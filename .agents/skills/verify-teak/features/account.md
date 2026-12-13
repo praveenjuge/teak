@@ -1,21 +1,10 @@
 # Account, settings and the app shell
 
-Signing in and out, Settings, the language, the installed web app, and how the web app behaves when reads, saves or the connection fail.
-
 ## Sign in and sign out
 
 A signed-out visitor to any app route signs in with email and password on Teak's hosted WorkOS page and lands back in their library. A signed-in visitor goes from a sign-in or sign-up link straight into the app, and teakvault.com shows them "Open Teak". Signing out from Settings or the command palette returns to the hosted sign-in page.
 
-- `auth-redirect`: anonymous app routes go to the hosted page (`loadAppSession`).
-- `auth-sign-in`: email step, then password step.
-- `auth-return` lands on `next`, or `/`.
-- `auth-signed-in-entry`: signed in, `/sign-in` and `/sign-up` skip to `next`; `?reauth=1` and `?renew=1` don't.
-- `app-loading-frame`: a wordless frame, never a spinner, sized by the `sidebar_state` and `sidebar_width` cookies.
-- `auth-site-hint`: cookie `teak_session_hint=1` makes teakvault.com show "Open Teak".
-- `auth-sign-out-settings` signs out from Settings.
-- `auth-sign-out-palette` signs out from the command palette.
-- `auth-first-sign-in`: the first sign-in creates the account from the session's claims.
-- `auth-first-paint`: page loads are server-rendered and hydrate without losing input.
+- `auth-redirect`, `auth-sign-in`, `auth-return`, `auth-signed-in-entry`, `app-loading-frame`, `auth-site-hint`, `auth-sign-out-settings`, `auth-sign-out-palette`, `auth-first-sign-in`, `auth-first-paint`
 
 **Reach it:**
 
@@ -53,24 +42,7 @@ Preconditions: `open_session` starts signed out; credentials are `account.email`
 
 Settings is pages under `/settings`: **Account** (`/settings`), **Plan** (`/settings/plan`), **Appearance** (`/settings/appearance`), **Integrations** (`/settings/integrations`), **Security** (`/settings/security`) and **Import & export** (`/settings/data`), each rows of name and control. API keys are created, shown once, and revoked on Integrations.
 
-- `settings-open`: the Account page with "Signed in as" and "Sign out".
-- `settings-account`: Plan and Cards used rows, Keyboard shortcuts, Help links, Version.
-- `settings-overview`: below 768 px, "All settings" with a summary per page.
-- `settings-nav`: "Settings pages", the breadcrumb, localized headings and titles.
-- `app-shell-skip`: "Skip to content" is the first Tab stop.
-- `focus-ring`: an instant navy ring (pale blue in dark) on focus.
-- `settings-shortcut`: `G` `S` and the palette's "Settings: <page>".
-- `settings-theme`: system, light and dark on Appearance.
-- `settings-devices`: signed-in devices, 25 at a time, each sign-out-able.
-- `settings-data-scope`: each page loads only its own data.
-- `settings-apps`: store links for every app and extension.
-- `settings-api-key-create`: a named key shown once, with Copy.
-- `settings-api-key-revoke`: revoking stops a key and keeps other reveals.
-- `settings-api-key-regenerate` replaces a key after a confirmation.
-- `settings-plan`: current plan, upgrade or billing, and checkout's return.
-- `settings-delete-account` asks for "delete account" in a field that starts empty.
-- `settings-legacy-link`: `/settings?dialog=import|export` goes to `/settings/data#import|#export`.
-- `not-found`: "Page not found" for unknown URLs, themed.
+- `settings-open`, `settings-account`, `settings-overview`, `settings-nav`, `app-shell-skip`, `focus-ring`, `settings-shortcut`, `settings-theme`, `settings-devices`, `settings-data-scope`, `settings-apps`, `settings-api-key-create`, `settings-api-key-revoke`, `settings-api-key-regenerate`, `settings-plan`, `settings-delete-account`, `settings-legacy-link`, `not-found`
 
 **Reach it:**
 
@@ -106,16 +78,7 @@ Preconditions: signed in ([sign-in](./account.md#sign-in-and-sign-out)); no key 
 
 User docs: [Features → Language](../../../../apps/docs/content/docs/features.mdx#language).
 
-- `language-row`: eight languages in their own names.
-- `language-switch`: in-place switch, `<html lang>`, Undo.
-- `language-persist`: saved to the account, beating a stale `teak-locale` cookie.
-- `language-formats`: localized dates, counts and plurals.
-- `language-errors`: known server errors translated.
-- `language-pseudo`: `en-XA` in development, exposing misses and overflow.
-- `language-api`: read-only `locale` in `/v1/me`, the SDK and `teak whoami`.
-- `language-sign-out`: sign-out clears the cookie.
-- `apple-language`: the same on Apple, synced both ways, honoring the system per-app language.
-- `android-language`: the same on Android, honoring Android 13+'s per-app language.
+- `language-row`, `language-switch`, `language-persist`, `language-formats`, `language-errors`, `language-pseudo`, `language-api`, `language-sign-out`, `apple-language`, `android-language`
 
 **Reach it:**
 
@@ -153,12 +116,7 @@ Steps:
 
 User docs: [Features → Install the web app](../../../../apps/docs/content/docs/features.mdx#install-the-web-app).
 
-- `web-install-manifest`: static `/manifest.webmanifest` (from `apps/web/src/lib/installFiles.ts`): name "Teak", scope "/", standalone, four icons, `share_target` to `/share`, light and dark `theme-color`.
-- `web-install-worker`: static `/sw.js` (`Service-Worker-Allowed: /`, `no-cache`) handling only POST `/share`: files into cache `teak-share`, 303 to `/?compose=1&…&share=<id>`; entries expire after an hour.
-- `web-install-share-text`: `title`, `text`, `url` fill the composer and leave the URL.
-- `web-install-share-files`: installed, files upload at once; in a tab only after "Save" on "Save the shared file to Teak?" (sessionStorage `teak:pending-share` asks again on reload); missing files say "Shared files couldn't be found. Share them again."
-- `web-install-share-fallback`: `/share` without a worker keeps the text, adds `share=missing` for files, never sends to sign-in first.
-- `web-install-signed-out`: a signed-out share survives sign-in.
+- `web-install-manifest`, `web-install-worker`, `web-install-share-text`, `web-install-share-files`, `web-install-share-fallback`, `web-install-signed-out`
 
 **Reach it:**
 
@@ -184,10 +142,7 @@ User docs: [Features → Saving while offline or when a save fails](../../../../
 
 When a read or save fails or the connection drops, Teak says what happened where it happened and keeps what the person made: errors stay inside the app, an unsaved recording stays in its dialog, images retry with a fresh link, and failed deletes, sign-outs and going offline are reported.
 
-Each id's expected results are in its step.
-
-- `errors-page` (**Page**; Settings shows it under its header), `errors-sidebar-folders` (**Folders**; nothing in the collapsed rail), `errors-tags-summary` (**Tags summary**: two failed attempts, each a failed request or 45 s without a summary, 5 s apart, so ~95 s for a hung one; a later summary replaces the error), `errors-recording-save` (**Recording**), `errors-media-refresh` (**Link image**, **Dialog image**: one fresh-link retry, then link tiles show their screenshot), `errors-bulk-delete-forever`, `errors-sign-out`, `errors-offline`, `errors-theme-toggle` (steps of those names).
-- `errors-delete-account`: a deletion that went through is never reported failed (a failed sign-out after it lands on sign-in); reopening "Delete account" clears the last error.
+- `errors-page`, `errors-sidebar-folders`, `errors-tags-summary`, `errors-recording-save`, `errors-media-refresh`, `errors-bulk-delete-forever`, `errors-sign-out`, `errors-offline`, `errors-theme-toggle`, `errors-delete-account`
 
 **Reach it:**
 

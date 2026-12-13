@@ -1,18 +1,10 @@
 # API, CLI and MCP
 
-Every programmatic surface: the REST API, the CLI, the MCP server and Teak in Claude, plus the old app API kept for older store builds.
-
 ## API, CLI and MCP
 
 User docs: [API](../../../../apps/docs/content/docs/%28developers%29/api.mdx), [MCP](../../../../apps/docs/content/docs/%28developers%29/mcp.mdx), [CLI](../../../../apps/docs/content/docs/%28apps%29/cli.mdx).
 
-Each id's expected results are in the steps named here.
-
-- `api-auth` (**Unauthenticated**, **Key state**); `api-cards` (**REST create**, **REST search**, **REST delete**, **REST bulk**, **REST bulk rules**, **REST bulk fields and AI tags**); `api-tag-ops` (**REST tag ops**; existing tags up to 256 characters, new names 64); `api-tag-limits` (**REST tag limits**); `api-uploads`, `api-transcripts`, `api-limits`, `api-errors`, `api-folder-rules` (**Uploads from each client**, **REST transcript**, **REST limit**, **REST errors**, **Folder rules**).
-- `api-duplicate` (**Duplicate check**; also `teak_v1_check_duplicate_url` and the extension's badge): ignores scheme, leading `www.`, host case, default port, one trailing slash, fragment, `utm_*`, `fbclid`, `gclid`; counts other parameters and order, path case, `#/` or `#!` routes, other ports. Archived matches, Trash doesn't; newest wins; keyless (`/l/`) cards match only exactly.
-- `api-resave` (**Re-save**): the existing card returns with `resaved: true`, out of Archive, sent tags and notes ignored; every card (and an export's `cards.json`) has `savedAt`.
-- `mcp-tools`, `mcp-validation` (**MCP**, **MCP notifications**, **MCP validation**): `content` is a one-line summary ("1 card") then JSON equal to `structuredContent`; list and search return `content` regardless of `include`.
-- `cli-cards`, `cli-changes`, `cli-empty`, `cli-reliability`, `cli-design`, `cli-guidelines` (**CLI**, **CLI changes**, **CLI empty listing**, **CLI reliability**, **CLI design**, **CLI guidelines**; the [CLI guidelines](https://vercel.com/design/cli)). `AI_AGENT`, `CI` and `CLAUDECODE` never prompt; `--all` stops at 10,000; `todo` undoes `done`; the update notice shows only at a terminal (`TEAK_NO_UPDATE_CHECK=1` off).
+- `api-auth`, `api-cards`, `api-tag-ops`, `api-tag-limits`, `api-uploads`, `api-transcripts`, `api-limits`, `api-errors`, `api-folder-rules`, `api-duplicate`, `api-resave`, `mcp-tools`, `mcp-validation`, `cli-cards`, `cli-changes`, `cli-empty`, `cli-reliability`, `cli-design`, `cli-guidelines`
 
 **Reach it:**
 
@@ -111,10 +103,7 @@ User docs: [Architecture → Public API and MCP](../../../../apps/docs/content/d
 
 The web, Apple and Android apps call every backend function they use over plain HTTP with their AuthKit session: `POST /app/<module>/<name>` with the function's arguments as the JSON body, answered by the Core Worker's backend in the wire format of `packages/api/src/appApi/wireValue.ts`. Requests arrive at `/api/app/...` on the API host.
 
-- `app-api-parity` (**Parity**): every route in `APP_API_ROUTES` (`packages/api/src/appApi/contract.ts`) answers as it did for pre-1.1.0 store builds.
-- `app-api-writes` (**Write**), `app-api-signed-out` (**Signed out**), `app-api-edge` (**Edge proxy**: a bearer skips edge rate limits).
-- `app-api-errors` (**Errors**; also a bad cursor 400 `INVALID_CURSOR`, a `RATE_LIMITED` error 429 with `Retry-After`).
-- `app-api-clients-through-edge`: the web app (browser and server-side loads) and native release builds call only `https://teakvault.com/api` (`VITE_PUBLIC_API_URL`, `TEAK_APP_API_URL`, `APP_API_URL`), the CSP allows it. Locally the web app calls the Core Worker's `/api` (`VITE_PUBLIC_API_URL` = `urls.apiOrigin`) and native E2E launches the Core Worker (`http://localhost:<coreWorker port>/api`). Native Debug builds take theirs from the same build settings.
+- `app-api-parity`, `app-api-writes`, `app-api-signed-out`, `app-api-edge`, `app-api-errors`, `app-api-clients-through-edge`
 
 **Reach it:**
 
@@ -152,11 +141,7 @@ Steps (save each to `$E/app-<step>.txt`):
 
 User docs: [MCP → Connect your client](../../../../apps/docs/content/docs/%28developers%29/mcp.mdx#connect-your-client), [AI agents → Is there an Agent Skill?](../../../../apps/docs/content/docs/%28developers%29/ai-agents.mdx#is-there-an-agent-skill).
 
-- `mcp-app-resource`: `resources/list` has one resource, `ui://teak/cards.html` (`text/html;profile=mcp-app`). `resources/read` returns its HTML with `_meta.ui`: `csp.resourceDomains` only the deployment's files origin (`https://files.teakvault.com` in production, the local Core Worker on a stack), `connectDomains` empty, `prefersBorder: true`, and `domain` the first 32 hex characters of the MCP URL's SHA-256 plus `.claudemcpcontent.com`. Any other `uri`: `-32602` (invalid params), naming the `uri`.
-- `mcp-app-tools` (**Tools**): exactly `teak_v1_search_cards`, `teak_v1_list_cards`, `teak_v1_list_favorite_cards`, `teak_v1_get_card`, `teak_v1_create_card` carry `_meta.ui.resourceUri` (and `ui/resourceUri`).
-- `mcp-app-views`: "Results for “<q>”" with a count, "Favorites", "Recent cards", one card (image, summary, notes, tags, "Open in Teak", "Visit source"), and "Saved to Teak" (or "Already in Teak, moved to the top"). Notes and quotes show plain text without a repeated title; palettes their colors; untitled cards their type or site. A click or "Open in Teak" sends `ui/open-link` with the card's `appUrl`.
-- `mcp-app-host`: follows the host's theme and language (the eight; `pt-PT` → Portuguese (Brazil), `zh-CN` → Simplified Chinese, others → English) and reports its height.
-- `claude-plugin` (**Plugin**), `demo-seed` (**Seed**: `bun run seed demo --apply` adds ~45 cards, six images, three folders, a smart folder and favorites; `bun run seed showcase --apply` the screenshot library).
+- `mcp-app-resource`, `mcp-app-tools`, `mcp-app-views`, `mcp-app-host`, `claude-plugin`, `demo-seed`
 
 **Reach it:**
 

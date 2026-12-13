@@ -1,18 +1,10 @@
 # Capture and notes
 
-Saving notes, links, quotes, palettes, files and recordings, and editing notes: palette colors, tables and `[[` card links.
-
 ## Capture
 
 User docs: [Features → Card types](../../../../apps/docs/content/docs/features.mdx#card-types), [Saving](../../../../apps/docs/content/docs/features.mdx#saving).
 
-Each id's expected results are in its step.
-
-- `capture-text`, `capture-link`, `capture-quote`, `capture-palette` (**Text**, **Link**, **Quote**, **Palette**); `capture-resave` (**Save a link again**); `capture-paste-links` (**Paste a list of links**); `capture-focus` (**Focus editor**); `capture-upload` (**Upload**, **Paste an image**, **File links**); `capture-audio` (**Record audio**; a failed save stays to retry or download, [errors](./account.md#errors-and-resilience)).
-- `capture-draft` (**Draft**, **Esc**): kept per account across reloads and pages; N from a page without a composer opens Everything with it focused.
-- `capture-new-menu`, `capture-narrow` (**New menu**, **Phones and narrow windows**): a recording from the drawer's menu keeps going after it closes.
-- `capture-composer-focus`: the focused composer has the `--ring` colour (3 px soft ring), not brand red.
-- `capture-composer-search`: only on Everything with no search or filter; `N` during a search goes to `/` and focuses it.
+- `capture-text`, `capture-link`, `capture-quote`, `capture-palette`, `capture-resave`, `capture-paste-links`, `capture-focus`, `capture-upload`, `capture-audio`, `capture-draft`, `capture-new-menu`, `capture-narrow`, `capture-composer-focus`, `capture-composer-search`
 
 **Reach it:**
 
@@ -59,11 +51,7 @@ Preconditions: signed in on `/` ([sign-in](./account.md#sign-in-and-sign-out)), 
 
 User docs: [Features → Card types](../../../../apps/docs/content/docs/features.mdx#card-types).
 
-- `palette-add`: "Add color" takes `#RGB` or `#RRGGBB`, saved as `#RRGGBB`.
-- `palette-remove`: "Remove #…" or right-click, with Undo; every copy goes.
-- `palette-limits`: 1–12 colors; trashed cards and non-palettes can't change.
-- `palette-search`: an added color finds the card, a removed one doesn't.
-- `palette-api`: `addColors` / `removeColors` on `PATCH /v1/cards/<id>`, MCP `teak_v1_update_card`, SDK `cards.update`, `teak cards update --add-color/--remove-color`; removes apply first.
+- `palette-add`, `palette-remove`, `palette-limits`, `palette-search`, `palette-api`
 
 **Reach it:**
 
@@ -89,13 +77,7 @@ User docs: [Features → Card types](../../../../apps/docs/content/docs/features
 
 User docs: [Features → Tables in notes](../../../../apps/docs/content/docs/features.mdx#tables-in-notes).
 
-- `table-insert`: "Table" in the slash menu adds a 3×3 table after the current block.
-- `table-keys`: Tab moves and adds rows, Enter moves down, Backspace removes an empty table.
-- `table-menu`: ⋯ ("Table options", Alt+F10) adds and deletes rows and columns, up to 20 × 200.
-- `table-paste` joins pasted lines into one cell and puts a pasted table after the table.
-- `table-roundtrip` opens GFM tables unchanged and keeps aligned, ragged, quoted and listed tables literal.
-- `table-tiles` shows tables on tiles as "a · b / c · d".
-- `table-native`: Apple and Android show tables read-only and tick checklists (`apple-note-tables`, `apple-tasks`, `android-note-tables`, `android-tasks`).
+- `table-insert`, `table-keys`, `table-menu`, `table-paste`, `table-roundtrip`, `table-tiles`, `table-native`
 
 **Reach it:**
 
@@ -126,8 +108,7 @@ Steps:
 
 User docs: [Features → Link cards](../../../../apps/docs/content/docs/features.mdx#link-cards).
 
-- `link-insert` (**Insert**, **Ranking and room for Save**), `link-pills` (**Live title**, **Open**, **Missing**), `linked-from` (**Linked from**), `link-tiles` (**Tiles**, **Copy text**).
-- `links-api` (**API, CLI, MCP**): `links` and `backlinks` on `GET /v1/cards/:id`, `teak_v1_get_card_links`, the SDK's `cards.links`, `teak links <id>`; not in the changes feed.
+- `link-insert`, `link-pills`, `linked-from`, `link-tiles`, `links-api`
 
 **Reach it:**
 

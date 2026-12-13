@@ -24,7 +24,7 @@ Delete this section for changes with nothing to show, such as docs or CI.
 
 ## Verification
 
-<!-- The commands you ran and their result, the verify-teak features you drove and what you observed (themes, 390px and 1440px for UI), and the feature map files you added or updated. Say what you could not check and why. -->
+<!-- The commands you ran and their result, the verify-teak features you drove and what you observed (themes, 390px and 1440px for UI). Say what you could not check and why. -->
 
 - [ ]
 

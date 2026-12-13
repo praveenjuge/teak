@@ -68,9 +68,6 @@ Turbo replays a cached pass until the workspace's files change. A test that read
 
 **Browser tests:**
 - Use `getByRole` and `getByLabel` locators and web-first `expect` assertions. Names match exactly and case-sensitively; pass `{ exact: false }` only when a fragment is the point.
-- No agent steps (`agent.act`, `agent.assert`): only the explore suite has a model, so every step is a locator or an exact `expect`.
-- Never `waitForTimeout` or wait for `networkidle`.
-- Never `test.skip` a missing element; that's a failure. Only credential-gated skips are allowed.
 
 **Data against real backends:**
 - Use unique markers per run (`generateTestContent` in `packages/tests/src/web/fixtures.ts`).
@@ -204,6 +201,6 @@ A spec file that shares one account calls `withAccount(label)` and registers its
 - `bun test` prints failures only when it detects an agent (`CLAUDECODE=1` or `AGENT=1`).
 - The `e2e` agent skill, which `bun run setup` installs, covers writing and running specs; the full docs ship in `node_modules/e2e/docs`.
 - Never run `e2e feedback`, even though the skill suggests it: it reports to the e2e maintainers. Tell the person instead. Keep `E2E_TELEMETRY_DISABLED=1` set, as the package scripts and `.mcp.json` do.
-- The `e2e` MCP server in `.mcp.json` opens live browser sessions on the running app at `http://localhost:3000`. Pass `packages/tests/e2e.config.ts` as `open_session`'s `config` (cloud sessions: [Development](/docs/development#cloud-agents)). Its `locate` tool checks a `screen.getBy…` locator and returns the line for a spec. Run specs as in [Run it](#run-it).
+- The `e2e` MCP server in `.mcp.json` opens live browser sessions on the running app. Pass `packages/tests/e2e.config.ts` as `open_session`'s `config` (cloud sessions: [Development](/docs/development#cloud-agents)). Its `locate` tool checks a `screen.getBy…` locator and returns the line for a spec. Run specs as in [Run it](#run-it).
 
 </Visibility>

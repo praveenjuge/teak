@@ -1,29 +1,12 @@
 # Backend and background work
 
-The Core Worker behind every surface: health, sessions, card processing, crons and backups, Save by email, and self-hosting it.
-
 ## Backend
 
 User docs: [Architecture](../../../../apps/docs/content/docs/%28open-source%29/architecture.mdx).
 
 The Core Worker's backend (`apps/core-worker/src/backend`) serves every account, on Teak and on the local stack: D1 `teak-global`, per-user UserVault Durable Objects, and the Core Worker's ops over its `CORE` self-binding. It answers at `/api` on the API host (`teakvault.com/api` in production).
 
-- `backend-healthz`: `/v1/healthz` checks D1, a probe vault (`__healthz__`) and Core.
-- `backend-public-healthz`: public `GET /healthz`, also through the edge.
-- `backend-session`: `/v1/me` answers an AuthKit session token as its user; `/app/session` still names the token's user for older store builds.
-- `backend-local`: the checkout's Core Worker in workerd, at `urls.apiOrigin` (its `/api`).
-- `backend-web`: the web reads and writes cards (the grid, search, the dialog, pins, Trash, bulk actions and saving) through `/v1` with its session, file uploads (`POST /v1/uploads` then `POST /v1/cards` with `fileFacts`) included; it makes no app API call, so a stack log of a web session has no `/api/app/` line.
-- `backend-writes`: every app API mutation, action and `/v1` write.
-- `backend-keys`: `/v1` keys checked by SHA-256 in D1 `api_keys`.
-- `backend-deletion`: Delete account empties the vault and removes the WorkOS user, objects, vectors and PostHog person.
-- `backend-background`: Workflows process saves through the vault's gateway, then embed.
-- `backend-new-accounts`: D1 row, onboarding cards, working search.
-- `backend-mcp`: `/mcp`, OAuth discovery, `POST /v1/oauth/disconnect`.
-- `backend-edge-limits`: the edge proxy checks a key's or WorkOS token's owner with the backend's `authorizeV1` (read-only, D1), charges that owner's limit (120 a minute, then 429 `RATE_LIMITED`) or, for a refused credential, the address's (60 a minute), and hands both to the backend in-process (`EdgeHandoff`), so `/v1` doesn't check the credential twice. The backend still charges each key or Connect request to the caller's exact vault bucket (120 a minute), since the edge bindings count per location; past it REST answers 429 `RATE_LIMITED` and a lone MCP message a JSON-RPC 429 (`-31429`), each with `Retry-After`. A revoked key is refused on its next request.
-- `backend-crons`: 15-minute sweeps via the `teak-api-sweeps` queue (its name kept) into D1 `sweep_runs`.
-- `backend-backups`: nightly backups to R2 `teak-vault-backups`, with operator restore routes.
-- `backend-polar`: Polar webhooks at `POST /polar/events`; forged 403, no `POLAR_WEBHOOK_SECRET` 404.
-- `backend-deployed`: the same healthz at `https://teakvault.com/api`.
+- `backend-healthz`, `backend-public-healthz`, `backend-session`, `backend-local`, `backend-web`, `backend-writes`, `backend-keys`, `backend-deletion`, `backend-background`, `backend-new-accounts`, `backend-mcp`, `backend-edge-limits`, `backend-crons`, `backend-backups`, `backend-polar`, `backend-deployed`
 
 **Reach it:**
 
@@ -67,15 +50,7 @@ Steps:
 
 User docs: [Architecture → How a saved card moves](../../../../apps/docs/content/docs/%28open-source%29/architecture.mdx#how-a-saved-card-moves), [Features → AI enrichment](../../../../apps/docs/content/docs/features.mdx#ai-enrichment).
 
-- `processing-stages` (**Save**, **Second view**): classify, categorize, metadata, renderables go pending → completed.
-- `processing-on-screen` (**On screen**): while a card shows a stage pending or in progress, the web app reads it again every few seconds, and stops once it settles.
-- `ai-language` (**Language**): tags and summary in the content's main language (English when none), stored as `cards.aiLanguage`.
-- `ai-unreachable-link` (**Unreachable link**): no AI summary or tags unless a site summary, article or transcript gave text; an unpreviewed link is still described from its URL.
-- `processing-run` (**Run**): one Workflow instance per revision, `card-<cardId>-<rev>`.
-- `link-fetch-gave-up`: after "fetch link metadata" uses its 5 tries (renderer down, 5xx, 429, timeout), "save failed link preview" stores a failed preview, "categorize" and "generate metadata" still run, the run ends `complete`; a refresh keeps the stored preview ("keep link preview after refresh").
-- `processing-files` (**Files**, **Deleted files**): objects under the account's key prefix; a preview image refused with 429 or 5xx retries in "store link preview image" for ~7½ minutes (into `linkPreview.imageStorageKey`), a 404 or non-image doesn't.
-- `link-low-detail-screenshot` (**Low-detail screenshots**): under 32 KB for 1280×720 (`linkPreview.screenshotBytes`, `isLowDetailScreenshot` in `apps/core-worker/src/backend/cards/v1/screenshotDetail.ts`) the tile uses the text layout or the page's image, and the side panel leaves it out (`shownScreenshotUrl` in `apps/web/src/components/cards/linkCardImage.ts`); no size: kept. Screenshots keep the page's own body margin and padding (`SCREENSHOT_CLEANUP_CSS`), so `https://example.com/` renders centered.
-- `processing-logs` (**Logs**, **Traces on the dev deployment**), `processing-crons` (**Crons**).
+- `processing-stages`, `processing-on-screen`, `ai-language`, `ai-unreachable-link`, `processing-run`, `link-fetch-gave-up`, `processing-files`, `link-low-detail-screenshot`, `processing-logs`, `processing-crons`
 
 **Reach it:**
 
@@ -115,11 +90,7 @@ Preconditions: a local stack (dev, or E2E via `bun run dev --stop` then `bun run
 
 User docs: [Features → Save by email](../../../../apps/docs/content/docs/features.mdx#save-by-email).
 
-- `email-settings`: switch, address, sender, last email.
-- `email-note`: a clean note from a newsletter.
-- `email-link`: a one-link email as a link card.
-- `email-attachments`: each attachment a card.
-- `email-refused`: refusals and once-only redelivery.
+- `email-settings`, `email-note`, `email-link`, `email-attachments`, `email-refused`
 
 **Reach it:**
 
@@ -143,13 +114,7 @@ Preconditions: no seed makes the `email-in` and `email-attachments` packs ([READ
 
 User docs: [Self-hosting](../../../../apps/docs/content/docs/%28open-source%29/self-hosting.mdx).
 
-- `self-host-plan` checks `self-host/.env` and turns it into `--var`, `--domain` and `--route` flags.
-- `self-host-secrets` uploads `self-host/.env.secrets` only with `--with-secrets`.
-- `self-host-copy` deploys the ignored `self-host/wrangler.deploy.jsonc`, leaving the committed config untouched.
-- `self-host-boot` serves `/__health` and a signed `capabilities` answer.
-- `self-host-ai-gateway` routes Workers AI through `default`, or `AI_GATEWAY_ID`, with logging off.
-- `self-host-billing-off`: `BILLING_DISABLED=true` (Core Worker vars) gives everyone Pro and hides Plan.
-- `self-host-telemetry`: silent without the self-hoster's own PostHog token and `TEAK_ANALYTICS_ENABLED=true`.
+- `self-host-plan`, `self-host-secrets`, `self-host-copy`, `self-host-boot`, `self-host-ai-gateway`, `self-host-billing-off`, `self-host-telemetry`
 
 **Reach it:**
 

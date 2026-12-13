@@ -7,7 +7,11 @@ import {
   readFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { DEV_SEED_PACKS } from "../../apps/core-worker/src/backend/devSeed/packs";
+import {
+  DEV_SEED_PACKS,
+  findSeedPack,
+  unknownPackMessage,
+} from "../../apps/core-worker/src/backend/devSeed/packs";
 
 const ROOT = join(import.meta.dir, "../..");
 const SKILL = join(ROOT, ".agents/skills/verify-teak");
@@ -144,23 +148,18 @@ describe("verify-teak feature map", () => {
   });
 
   test.each(featureFiles())(
-    "%s has a title, a summary, and feature IDs in every feature",
+    "%s has a title, entry points and feature IDs",
     (file) => {
       const text = readFileSync(join(FEATURES, file), "utf-8");
       expect(text, `${file} must start with an H1`).toMatch(/^# \S/);
       const firstH2 = text.indexOf("\n## ");
-      const intro = text.slice(
-        text.indexOf("\n"),
-        firstH2 === -1 ? text.indexOf("\n- `") : firstH2
-      );
-      expect(
-        intro.trim(),
-        `${file} needs a summary paragraph before its first feature`
-      ).not.toBe("");
       const features =
         firstH2 === -1 ? [text] : text.slice(firstH2).split(/^## /m).slice(1);
       for (const feature of features) {
         const name = feature.split("\n")[0];
+        expect(feature, `${file} › ${name} needs an entry point`).toContain(
+          "**Reach it:**"
+        );
         expect(feature, `${file} › ${name} needs feature ID bullets`).toMatch(
           /^- `[a-z0-9-]+`/m
         );
@@ -220,6 +219,41 @@ describe("verify-teak feature map", () => {
         hardCodedPorts(readFileSync(file, "utf-8")),
         `${file} hard-codes a loopback port`
       ).toEqual([]);
+    }
+  });
+
+  test("proof commands name runnable specs in their workspace", () => {
+    const commands = recipeFiles().flatMap((file) =>
+      readFileSync(file, "utf8")
+        .split("\n")
+        .filter((line) => line.startsWith("**Proved by**"))
+    );
+    expect(commands.length).toBeGreaterThan(0);
+    for (const command of commands) {
+      const match = command.match(
+        /^\*\*Proved by\*\* `(bunx e2e run|bun test) (.*?)` from `([^`]+)`/
+      );
+      expect(match, command).toBeTruthy();
+      if (!match) {
+        continue;
+      }
+      const [, runner, specs, workspace] = match;
+      const e2e = runner === "bunx e2e run";
+      expect(workspace).toBe(e2e ? "packages/tests" : "apps/core-worker");
+      for (const spec of specs.split(" ")) {
+        expect(spec).toMatch(
+          e2e ? /^src\/[\w/-]+\.e2e\.ts$/ : /^src\/[\w/-]+\.test\.ts$/
+        );
+        expect(existsSync(join(ROOT, workspace, spec)), command).toBe(true);
+      }
+    }
+  });
+
+  test("each advertised local fixture resolves to its own seeder", () => {
+    const help = unknownPackMessage();
+    for (const pack of DEV_SEED_PACKS) {
+      expect(findSeedPack(pack.name)).toBe(pack);
+      expect(help).toContain(`${pack.name}: ${pack.description}`);
     }
   });
 

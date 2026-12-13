@@ -5,7 +5,7 @@ description: Drive the real Teak web app, REST API, CLI and MCP server the way a
 
 # Verify Teak
 
-Prove a change in the running app: launch, doctor, drive the touched features through their user entry points, keep evidence, clean up. Recipes are in [`features/`](features/README.md); read its README first. Each feature links its user docs page for what it does, and keeps only its IDs, entry points, steps and gotchas. Take every URL and port from `bun run dev --status` (`--json`: `stack.urls`, `ports`), never from a recipe: each worktree has its own.
+Prove a change in the running app: launch, doctor, drive the touched features through their user entry points, keep evidence, clean up. Recipes are in [`features/`](features/README.md); read its README first. Take every URL and port from `bun run dev --status` (`--json`: `stack.urls`, `ports`), never from a recipe: each worktree has its own.
 
 ## Launch
 
@@ -13,7 +13,7 @@ Prove a change in the running app: launch, doctor, drive the touched features th
 bun run dev --detach
 ```
 
-It starts the Core Worker (backend included) in workerd, the WorkOS emulator and the web app ("The local stack" in `apps/docs/content/docs/(open-source)/development.mdx`). The first signed-in load can show "Loading cards" for up to a minute.
+It starts the Core Worker (backend included) in workerd, the WorkOS emulator and the web app. The first signed-in load can show "Loading cards" for up to a minute.
 
 - The account is in `.agents/.state/stack.json` (`account.email`, `account.password`; kept in `.agents/.state/local-dev-account.json`), seeded once with about 30 sample cards.
 - Both Workers reload on save.
@@ -79,8 +79,6 @@ PR media show only the seeded account and seeded or marked cards ("Pull requests
 When another agent asked you to verify, you verify; you don't change product code. Meet "What counts as proof" above, then return the run id, the doctor output, one line per step (feature id, entry point, action, what you observed), the evidence paths, and every step you could not reach with its missing precondition.
 
 ## Keeping the map honest
-
-A user-facing feature change updates its feature file in the same PR and drives the new recipe once. If the app changed on purpose, fix the recipe; if the app is wrong, report the bug.
 
 To audit the whole map (when recipes drift, before a release, or every fourth Monday per `.agents/runbooks/self-driving.md`), end in one of three outcomes and say which: **clean** (every feature covered, nothing to ship), **changed** (one PR of proven corrections) or **blocked** (what stopped it). Edit only this skill's folder; a behavior the map describes that the app no longer does is either drift (fix the map) or a regression (report it, keep it out of the PR).
 
