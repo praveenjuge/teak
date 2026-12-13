@@ -18,7 +18,6 @@ interface Dependencies {
 
 const RATE_LIMITED_MESSAGE = "Too many requests. Try again in a moment";
 
-/** A failed request as the save details panel shows it. */
 const failure = (
   error: unknown,
   offline: string,
@@ -44,7 +43,6 @@ const failure = (
   };
 };
 
-/** Saves the notes and tags edited in the popup. */
 export const patchCard = (
   { cardId, notes, tags }: PatchCardPayload,
   { client = teakEffectClient() }: Dependencies = {}
@@ -68,7 +66,6 @@ export const patchCard = (
       Effect.withSpan("cardDetails.patch")
     );
 
-/** The library's tags, and the card's own when it was saved before. */
 export const loadSaveDetails = (
   { alreadySaved, cardId }: { alreadySaved: boolean; cardId: string },
   { client = teakEffectClient() }: Dependencies = {}
@@ -76,7 +73,6 @@ export const loadSaveDetails = (
   Effect.all(
     [
       client.tags.list().pipe(
-        // The library's tags are a convenience; the card's own are not.
         Effect.catchIf(
           (error) => !isSignedOut(error),
           () =>
@@ -112,10 +108,6 @@ export const loadSaveDetails = (
     Effect.withSpan("cardDetails.load")
   );
 
-/**
- * Sends edits one card at a time, in order: a later edit to a card waits
- * for the one before it, while edits to other cards go at once.
- */
 export const makePatchQueue = (send: typeof patchCard = patchCard) =>
   Effect.gen(function* () {
     const locks = new Map<
@@ -145,7 +137,6 @@ export const makePatchQueue = (send: typeof patchCard = patchCard) =>
       );
   });
 
-/** Keeps the popup's unsaved edits, so closing it still saves them. */
 export function createDraftKeeper(
   send: (payload: PatchCardPayload) => Effect.Effect<CardPatchResponse>
 ) {

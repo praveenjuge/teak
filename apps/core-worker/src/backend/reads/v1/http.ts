@@ -51,17 +51,13 @@ import {
 // on an input, the vault's answer stands and the disagreement is logged
 // (`[v1] contract drift`), so the contract can take over the parsing.
 
-/** The request being served, and what the handlers need beside it. */
 interface V1RequestState {
-  /** The caller `V1Auth` authorized, once it has. */
   caller?: V1Caller;
   readonly env: Env;
-  /** A failure a handler raised, handed back to the route as it was. */
   failure?: Cause.Cause<unknown>;
   readonly keySet: KeySet;
   readonly operationId: PublicApiOperationId;
   readonly params: Readonly<Record<string, string>>;
-  /** The Worker's own `Request`: the edge's handoff is keyed by it. */
   readonly request: Request;
 }
 
@@ -69,21 +65,14 @@ class V1Request extends Context.Service<V1Request, V1RequestState>()(
   "teak/V1Request"
 ) {}
 
-/**
- * The request served now. The router is built once per isolate, so
- * per-request services reach the handlers through the fiber, not the
- * router's layer.
- */
 const currentRequest = Effect.serviceOption(V1Request).pipe(
   Effect.map(Option.getOrThrow)
 );
 
-/** An effect whose services `runEntryPoint` provides with every request. */
 const perRequest = <A, E>(
   effect: Effect.Effect<A, E, Bindings | TeakConfig>
 ): Effect.Effect<A, E> => effect as Effect.Effect<A, E>;
 
-/** Operations that run before, or without, a Teak account. */
 const NO_CALLER = new Set<PublicApiOperationId>([
   "bootstrapAccount",
   "disconnectOAuthConsent",
@@ -222,7 +211,6 @@ export const CONTRACT_DECODES: ReadonlySet<PublicApiOperationId> = new Set([
   "updateMe",
 ]);
 
-/** Logs where the contract and the vault judged an input differently. */
 const noteDrift = (
   operationId: PublicApiOperationId,
   refusal: V1Refusal | null,
@@ -259,7 +247,6 @@ const noteDrift = (
     }
   });
 
-/** One answer in this many is checked against the contract. */
 const ANSWER_CHECK_RATE = 0.05;
 
 /**
@@ -305,14 +292,11 @@ const serveOperation = (state: V1RequestState) =>
   Effect.gen(function* () {
     const { env, keySet, operationId, request } = state;
     switch (operationId) {
-      // A Connect grant's disconnect answers with no body and needs no
-      // live token, so it runs outside the vault.
       case "disconnectOAuthConsent":
         return yield* oauthDisconnect(env, request).pipe(Effect.orDie);
       // Sign-in's settings need no credential and no vault.
       case "getAuthConfig":
         return v1Answer(200, authConfig({ env }));
-      // A new sign-in has no account, so no vault, until this links one.
       case "bootstrapAccount":
         return yield* v1Bootstrap(env, request, keySet);
       default:
@@ -348,10 +332,6 @@ const serveOperation = (state: V1RequestState) =>
     return response;
   });
 
-/**
- * A handler: the vault's answer, or the failure kept for the route, so it
- * reaches `runEntryPoint` as the vault raised it.
- */
 const handler = () =>
   Effect.gen(function* () {
     const state = yield* currentRequest;
@@ -390,7 +370,6 @@ type V1App = Effect.Effect<
 
 let built: V1App | undefined;
 
-/** The router, built once per isolate; its scope lives as long. */
 const v1App = (): V1App => {
   built ??= Effect.runSync(
     HttpRouter.toHttpEffect(V1ApiLive as Layer.Layer<never>).pipe(
@@ -400,7 +379,6 @@ const v1App = (): V1App => {
   return built;
 };
 
-/** Whether `HttpApiBuilder` stopped at the contract's decoding. */
 const refusedByContract = (cause: Cause.Cause<unknown>) =>
   cause.reasons.some(
     (reason) =>
@@ -410,11 +388,6 @@ const refusedByContract = (cause: Cause.Cause<unknown>) =>
         HttpApiError.HttpApiSchemaError.is(reason.error))
   );
 
-/**
- * Serves one `/v1` request for an operation the contract lists, through
- * `TeakApi`. Where `HttpApiBuilder` refuses the query, the
- * request is judged again as the vault reads it.
- */
 export const serveV1 = (options: {
   env: Env;
   keySet: KeySet;
@@ -439,23 +412,18 @@ export const serveV1 = (options: {
     if (exit._tag === "Success") {
       return HttpServerResponse.toWeb(exit.value);
     }
-    // The builder reads a repeated parameter as a list where the vault
-    // takes its first value: judge the request as the vault reads it.
     if (!refusedByContract(exit.cause)) {
       return yield* Effect.failCause(exit.cause);
     }
     return yield* serveOperation(state);
   });
 
-/** The body isn't JSON. */
 class InvalidJsonBody extends Data.TaggedError("InvalidJsonBody") {}
 
-/** Setting up the account failed. */
 class BootstrapFailed extends Data.TaggedError("BootstrapFailed")<{
   cause: unknown;
 }> {}
 
-/** `bootstrapAccount`: the session checks out, with or without an account. */
 const v1Bootstrap = (env: Env, request: Request, keys: KeySet) =>
   Effect.gen(function* () {
     const token = bearerToken(

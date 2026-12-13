@@ -16,7 +16,6 @@ const hasControl = (text: string) => {
   return false;
 };
 
-/** The text with control characters taken out; a carriage return becomes a newline. */
 export const terminalText = (text: string) => {
   if (!hasControl(text)) {
     return text;

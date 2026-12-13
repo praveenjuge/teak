@@ -146,7 +146,6 @@ const readOptional = Effect.fnUntraced(function* (
 const releaseWorkflows = new Set(["apple-release.yml"]);
 const applePlatforms = new Set(["ios", "macos", "both"]);
 
-/** The issue text for a failed run; `status` and `doctor` are the redacted asc output. */
 export function failureBody(
   values: Flags,
   {

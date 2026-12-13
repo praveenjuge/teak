@@ -68,10 +68,6 @@ import {
 } from "../../packages/i18n/src/locales";
 import { VECTOR_QUERY_MAX_CHARS } from "../../packages/shared/files/embeddings";
 
-/**
- * The swatch each color filter shows. The web shows colors by name only, so
- * the native apps keep this table here rather than in `packages/shared`.
- */
 export const COLOR_HUE_SWATCHES: Record<ColorHueBucket, string> = {
   red: "#EF4444",
   orange: "#F97316",

@@ -23,7 +23,6 @@ const Fields = Schema.Struct({
   tags: Schema.Array(Schema.String),
 });
 
-/** A change the popup sent, as `changeBetween` makes it. */
 const Change = Schema.Struct({
   addedTags: Schema.optionalKey(Schema.Array(Schema.String)),
   cardId: Schema.String,
@@ -32,7 +31,6 @@ const Change = Schema.Struct({
 });
 type Change = typeof Change.Type;
 
-/** How a patch ended, as the popup words it. */
 const PatchOutcome = Schema.Literals([
   "updated",
   "unauthenticated",
@@ -69,13 +67,11 @@ export const SaveDetailsMessage = UiSchema.TaggedEnum({
 
 export const SaveDetailsEvents = UiSchema.TaggedEnum({ KeptOpen: {} });
 
-/** Failures the popup words itself, in its own language. */
 const OUTCOME_BY_CODE: Record<string, "rateLimited" | "unreachable"> = {
   NETWORK: "unreachable",
   RATE_LIMITED: "rateLimited",
 };
 
-/** Loads the card's tags and note, and the library's tags to suggest. */
 export class LoadDetails extends Command.Service<LoadDetails>()(
   "teak/extension/popup/LoadDetails",
   {
@@ -144,7 +140,6 @@ const outcomeOf = (answer: unknown): typeof PatchOutcome.Type => {
   return OUTCOME_BY_CODE[code] ?? "failed";
 };
 
-/** Saves a change to the card's tags or note. Saves go one at a time, in order. */
 export class PatchCard extends Command.Service<PatchCard>()(
   "teak/extension/popup/PatchCard",
   { args: { change: Change }, mode: "queue", success: SaveDetailsMessage }
@@ -176,7 +171,6 @@ const toPayload = (change: Change): PatchCardPayload => ({
   ...(change.tags ? { tags: [...change.tags] } : {}),
 });
 
-/** This card's open draft port, one per details panel. */
 class SaveDetailsPort extends Context.Service<SaveDetailsPort, DraftPort>()(
   "teak/extension/popup/SaveDetailsPort"
 ) {
@@ -189,10 +183,6 @@ class SaveDetailsPort extends Context.Service<SaveDetailsPort, DraftPort>()(
   );
 }
 
-/**
- * Hands the background the unsaved draft, so it can save the draft if the
- * popup closes first.
- */
 export class PostDraft extends Command.Service<PostDraft>()(
   "teak/extension/popup/PostDraft",
   { args: { draft: Schema.NullOr(Change) } }
@@ -209,19 +199,16 @@ const SaveDetailsDef = Html.component({
   events: SaveDetailsEvents,
   message: SaveDetailsMessage,
   model: Schema.Struct({
-    /** What Teak holds, what went out last, and what the fields show. */
     confirmed: Fields,
     current: Fields,
     highlighted: Schema.Number,
     libraryTags: Schema.Array(Schema.String),
     load: Schema.Literals(["loading", "error", "ready"]),
-    /** Counts the note's saves, so each one shows "Saved" for a second. */
     noteSaves: Schema.Number,
     noteSaved: Schema.Boolean,
     recentTags: Schema.Array(Schema.String),
     saveError: Schema.NullOr(Schema.String),
     sent: Fields,
-    /** Teak changed the card while the popup had edits; read it once they save. */
     staleElsewhere: Schema.Boolean,
     tagError: Schema.NullOr(Schema.String),
     tagFocused: Schema.Boolean,
@@ -259,7 +246,6 @@ const sameFields = (a: CardFields, b: CardFields) =>
   a.tags.length === b.tags.length &&
   a.tags.every((tag, index) => tag === b.tags[index]);
 
-/** Nothing typed that isn't saved, and no save on its way. */
 const settled = (model: Model) =>
   sameFields(model.current, model.confirmed) &&
   sameFields(model.sent, model.confirmed);
@@ -337,8 +323,6 @@ export const SaveDetailsNoDeps = SaveDetailsDef.make({
       ),
   update: ($, message) => {
     const props = $.props;
-    // Every edit hands the background the new draft. Once the edits have
-    // saved, a change from elsewhere that waited for them is read in.
     const edited = (model: Model) => {
       const reread =
         model.staleElsewhere && model.load === "ready" && settled(model);
@@ -352,7 +336,6 @@ export const SaveDetailsNoDeps = SaveDetailsDef.make({
           )
         : set;
     };
-    // Sends what changed since the last send.
     const saved = (model: Model) => {
       const change =
         model.load === "ready"
@@ -379,8 +362,6 @@ export const SaveDetailsNoDeps = SaveDetailsDef.make({
         };
         return saved(addTag(blurred, blurred.tagInput) ?? blurred);
       },
-      // Teak changed this card (processing, another app): read it again now,
-      // or once the popup's own edits have saved.
       ChangedElsewhere: () => {
         if ($.model.load !== "ready") {
           return $.model;
@@ -446,8 +427,6 @@ export const SaveDetailsNoDeps = SaveDetailsDef.make({
         ),
       HidNoteSaved: () => $.set({ ...$.model, noteSaved: false }),
       LoadedDetails: ({ card, libraryTags }) => {
-        // Edits typed while the card loaded win over what it held; it is
-        // read again once they save.
         const fields: CardFields | null =
           card && ($.model.load !== "ready" || settled($.model)) ? card : null;
         return $.set({
@@ -718,9 +697,7 @@ export const SaveDetailsNoDeps = SaveDetailsDef.make({
   },
 });
 
-/** The details panel with its own draft port, opened while it shows. */
 export const SaveDetails = SaveDetailsNoDeps.pipe(
-  // A function of props builds the Layers once per panel, port included.
   Component.provide((_props: Props) =>
     Layer.mergeAll(
       LoadDetails.layer,

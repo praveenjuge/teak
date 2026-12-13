@@ -47,7 +47,6 @@ export type ExtractArticleEnv = LinkFetcherEnv & {
   IMAGES?: ImagesBinding;
 };
 
-/** Parsing a saved copy is CPU work at a quarter vCPU; a minute is plenty. */
 const ARTICLE_TIMEOUT_MS = 60_000 + CONTAINER_START_ALLOWANCE_MS;
 
 const CANDIDATE_IMAGE =
@@ -210,11 +209,6 @@ export const parseExtractArticleParams = (
   return { archiveKey, pageUrl };
 };
 
-/**
- * `extract-article`: the article in a link's saved copy. The link fetcher
- * parses the copy; the Worker reads it, encodes the images it keeps, and
- * writes nothing.
- */
 export const extractArticleFromArchive = (
   env: ExtractArticleEnv,
   params: FilesExtractArticleParams
@@ -259,7 +253,6 @@ export const extractArticleFromArchive = (
     return yield* settleArticle(parsed, imagesBindingEncoder(env.IMAGES));
   });
 
-/** `extractArticleFromArchive` for async code, throwing what it threw. */
 export const runExtractArticle = (
   env: ExtractArticleEnv,
   params: FilesExtractArticleParams

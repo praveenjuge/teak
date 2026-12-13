@@ -101,7 +101,6 @@ const pathFor = (id: PublicApiOperationId) =>
 interface Probe {
   body?: string;
   query: string;
-  /** Several bad parameters: each side may name a different one first. */
   several?: boolean;
 }
 
@@ -148,7 +147,6 @@ const probesFor = (id: PublicApiOperationId): Probe[] => {
   return probes;
 };
 
-/** Where the contract and the vault judged a probe differently. */
 const disagreements = async (id: PublicApiOperationId) => {
   await seed();
   const { method } = PUBLIC_API_OPERATIONS[id];
@@ -208,7 +206,6 @@ const disagreements = async (id: PublicApiOperationId) => {
   return found;
 };
 
-/** A fresh vault for each operation, so one's writes don't change the next's answers. */
 const seed = async () => {
   world = await scenario();
   await world.put("users", [userDoc()]);

@@ -39,7 +39,6 @@ export interface AppSidebarProps {
   onNavigate?: () => void;
 }
 
-/** A place's name with its `G` key, as its tooltip shows them. */
 const goToTooltip = (target: GoToTarget, label: string) => ({
   className: "flex items-center gap-2",
   children: (
@@ -62,7 +61,6 @@ export function AppSidebar({
   const tViews = useTranslations("lib.libraryViews");
   const { isMobile, openMobile, setOpenMobile, state, toggleSidebar } =
     useSidebar();
-  // Closing the phone's sheet gives focus back to whatever had it.
   const returnFocus = useReturnFocus(isMobile && openMobile);
   const apple = useIsApplePlatform();
 

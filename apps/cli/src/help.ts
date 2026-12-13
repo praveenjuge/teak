@@ -168,7 +168,6 @@ const table = (rows: readonly (readonly [string, string])[]) => {
   return rows.map(([key, text]) => `  ${key.padEnd(width)}  ${text}`);
 };
 
-/** Below the root help: what exits mean, the environment, and output modes. */
 export const rootHelpFooter = () =>
   [
     message("help.exitCodes"),
@@ -187,14 +186,12 @@ export const rootHelpFooter = () =>
     }),
   ].join("\n");
 
-/** A command's examples for its help: the canonical command's, by path. */
 export const examplesFor = (path: string) =>
   (EXAMPLES[path] ?? (path === "" ? ROOT_EXAMPLES : [])).map((command) => ({
     command,
   }));
 type AnyCommand = Command.Command.Any;
 
-/** Built-in flags every command has; help lists them once, at the top. */
 const BUILT_IN_FLAGS = new Set(["help", "old-version"]);
 
 const specAt = (root: AnyCommand, names: readonly string[]) =>
@@ -204,7 +201,6 @@ const specAt = (root: AnyCommand, names: readonly string[]) =>
     })
   );
 
-/** Finds the command a list of words names, following aliases. */
 export const findCommand = (root: AnyCommand, words: readonly string[]) => {
   const names: string[] = [];
   let spec = specAt(root, names);
@@ -230,7 +226,6 @@ type FlagSpec = CommandSpec.Flag;
 const visibleChildren = (spec: Spec) =>
   spec.subcommands.filter((child) => !child.unlisted);
 
-/** A command's own flags; the root's are the global ones. */
 const ownFlags = (spec: Spec, root: boolean) =>
   spec.flags.filter(
     (flag) =>
@@ -245,7 +240,6 @@ const shortAlias = (flag: FlagSpec) =>
 const flagValue = (flag: FlagSpec) =>
   flag.type._tag === "Boolean" ? null : `<${flag.metavar ?? flag.typeName}>`;
 
-/** A flag as one usage string, such as `-n, --limit <NUMBER>`. */
 export const flagUsage = (flag: FlagSpec) => {
   const short = shortAlias(flag);
   const value = flagValue(flag);
@@ -259,11 +253,6 @@ const argumentUsage = (argument: CommandSpec.Argument) => {
     : `[${argument.name}${variadic}]`;
 };
 
-/**
- * What can come next on a command line: subcommands, or with a leading dash
- * the flags of the command so far and the global ones. `words` ends with the
- * word being completed, which may be empty.
- */
 export const completions = (root: AnyCommand, words: string[]) => {
   const current = words.at(-1) ?? "";
   const before = words.slice(0, -1).filter((word) => !word.startsWith("-"));
@@ -338,17 +327,12 @@ const describeAt = (
   };
 };
 
-/**
- * A command and everything under it, from the same metadata `--help` prints:
- * what `teak help --json` and `teak <command> --help --json` show.
- */
 export const describeCommand = (
   root: AnyCommand,
   path: string,
   shortcuts: Record<string, string> = {}
 ) => describeAt(root, path ? path.split(" ") : [], shortcuts);
 
-/** The whole CLI as data: every command, the exit codes and the environment. */
 export const describeCli = (
   root: AnyCommand,
   shortcuts: Record<string, string> = {}
@@ -358,7 +342,6 @@ export const describeCli = (
   exitCodes: Object.fromEntries(EXIT_CODES),
 });
 
-/** Every visible command path, such as "cards list", parents first. */
 export const commandPaths = (root: AnyCommand) => {
   const paths: string[] = [];
   const visit = (names: string[]) => {
@@ -376,16 +359,9 @@ export const commandPaths = (root: AnyCommand) => {
 export interface CommandMatch {
   command: string;
   description: string;
-  /** The top-level shortcut that runs the same command, such as `teak rm`. */
   shortcut?: string;
 }
 
-/**
- * The commands that do what some words describe, best match first: each word
- * is looked for at the start of a word in a command's name, aliases,
- * description, options and examples. Shortcuts show beside the command they
- * run, not as commands of their own.
- */
 export const searchCommands = (
   root: AnyCommand,
   query: string,
@@ -422,7 +398,6 @@ export const searchCommands = (
       .join(" ")
       .toLowerCase()
       .split(/[^a-z0-9]+/);
-    // A word in the command's own name counts double.
     const name = path.split(/[^a-z0-9]+/);
     const score = words.reduce(
       (total, word) =>
@@ -453,7 +428,6 @@ export const searchCommands = (
     .map(({ depth: _depth, score: _score, ...match }) => match);
 };
 
-/** `teak help --search <words>`: commands found by what they do. */
 export const writeCommandSearch = (
   root: AnyCommand,
   query: string,

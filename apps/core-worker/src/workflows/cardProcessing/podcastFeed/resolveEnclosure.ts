@@ -34,7 +34,6 @@ export interface EnclosureLookupInput {
   title?: string;
 }
 
-/** A show's feed or iTunes lookup of 200 episodes stays well under this. */
 export const PODCAST_LOOKUP_MAX_BYTES = 2 * 1024 * 1024;
 const APPLE_HOSTS = new Set(["podcasts.apple.com", "itunes.apple.com"]);
 const APPLE_SHOW_PATH_REGEX = /\/podcast\/(?:[^/]+\/)?id(\d{1,15})\/?$/;
@@ -69,7 +68,6 @@ const httpUrl = (value: unknown, base?: string): string | undefined => {
 const hostOf = (url: string): string | undefined =>
   parseUrl(url)?.hostname.toLowerCase();
 
-/** The page's own audio: `og:audio:secure_url`, then `og:audio`. */
 export const findPageAudio = (rawMap: RawSelectorMap): Enclosure | null => {
   const url =
     httpUrl(
@@ -89,14 +87,12 @@ export const findPageAudio = (rawMap: RawSelectorMap): Enclosure | null => {
 
 const SCHEMA_PREFIX_REGEX = /^(?:schema:|https?:\/\/schema\.org\/)/i;
 
-/** A node's types, with `schema:` and schema.org IRI prefixes dropped. */
 const typesOf = (node: unknown): string[] =>
   [(node as Record<string, unknown> | null)?.["@type"]]
     .flat()
     .filter((type): type is string => typeof type === "string")
     .map((type) => type.replace(SCHEMA_PREFIX_REGEX, ""));
 
-/** A `PodcastEpisode`'s `associatedMedia` or `audio` file, in or under `@graph`. */
 export const findJsonLdAudio = (entities: unknown[]): Enclosure | null => {
   for (const node of jsonLdNodes(entities)) {
     if (!typesOf(node).some((type) => EPISODE_TYPES.includes(type))) {
@@ -150,7 +146,6 @@ const ItunesEpisode = Schema.Struct({
   wrapperType: looseField(Schema.String),
 });
 
-/** iTunes lookup results: the show, then its episodes. Other kinds are skipped. */
 const ItunesLookup = Schema.Struct({
   results: Schema.Array(Schema.Unknown),
 });
@@ -222,10 +217,6 @@ const comparableUrl = (url: string | undefined): string | undefined => {
 const comparableTitle = (title: string | undefined) =>
   title?.trim().replace(/\s+/g, " ").toLowerCase() || undefined;
 
-/**
- * The feed item for this episode: the same link, then a guid equal to the
- * URL, then the same title. Only an item with an http(s) audio file counts.
- */
 export const matchFeedItem = (
   items: FeedItem[],
   { sourceUrl, title }: { sourceUrl: string; title?: string }

@@ -56,7 +56,6 @@ export function CardMenuEntries({
         <Icon className={entry.iconClassName} />
         {entry.label}
         {entry.shortcut ? (
-          // Key hints mean nothing without a keyboard.
           <Shortcut aria-hidden className="pointer-coarse:hidden">
             {entry.shortcut.label}
           </Shortcut>

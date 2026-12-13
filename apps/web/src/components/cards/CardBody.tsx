@@ -26,7 +26,6 @@ interface CardBodyProps {
     onImageError: (failedUrl: string) => void;
     title: string;
   };
-  /** The card's marks, for the footer of a card that has one. */
   marks?: ReactNode;
 }
 
@@ -68,7 +67,6 @@ export function CardBody({ card, isPriority, link, marks }: CardBodyProps) {
   return <PlainCardBody card={card} />;
 }
 
-/** Words in a tile: 17px for a heading or a short line, 13px for the rest. */
 const WORDS_TILE = `${CARD_TILE} flex flex-col p-4`;
 
 function TextCardBody({ card }: { card: CardWithUrls }) {
@@ -121,7 +119,6 @@ function TextCardBody({ card }: { card: CardWithUrls }) {
   );
 }
 
-/** A note this short and without a heading line is set large. */
 const SHORT_NOTE = 80;
 
 function SourceFooter({ sourceUrl }: { sourceUrl?: string }) {

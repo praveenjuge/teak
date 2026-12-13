@@ -1,8 +1,6 @@
 engine biome(1.0)
 language js(typescript, jsx)
 
-// The web app runs work that outlives a render as an Effect in a Scope:
-// useScoped, useScopedLayout or useElementScope (apps/web/src/lib/scoped).
 or {
   `useEffect($args)`,
   `useLayoutEffect($args)`,

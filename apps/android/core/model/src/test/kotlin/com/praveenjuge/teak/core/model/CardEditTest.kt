@@ -157,7 +157,6 @@ class EmptyTrashTest {
     fun `confirmation counts the cards`() {
         assertEquals(UiText.of("native.trash.emptyMessage", count = 1), EmptyTrash.message(1, more = false))
         assertEquals(UiText.of("native.trash.emptyMessage", count = 3), EmptyTrash.message(3, more = false))
-        // The count stops early on large notes and says so.
         assertEquals(UiText.of("native.trash.emptyMessageMore", count = 40), EmptyTrash.message(40, more = true))
     }
 

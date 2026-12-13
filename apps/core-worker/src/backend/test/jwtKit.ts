@@ -21,7 +21,6 @@ export interface TestKeyPair {
   readonly privateKey: Jwk.PrivateKey;
 }
 
-/** A fresh RS256 key pair named `kid`. */
 export const rsaKeyPair = (kid: string): Promise<TestKeyPair> =>
   run(
     Effect.gen(function* () {
@@ -36,7 +35,6 @@ export const rsaKeyPair = (kid: string): Promise<TestKeyPair> =>
 
 const Claims = Schema.Record(Schema.String, Schema.Unknown);
 
-/** Signs `claims` (undefined values dropped) with `key`. */
 export const signJwt = (key: Jwk.PrivateKey, claims: TestClaims) =>
   run(
     Jwt.sign(
@@ -48,7 +46,6 @@ export const signJwt = (key: Jwk.PrivateKey, claims: TestClaims) =>
     ).pipe(Effect.map(Redacted.value))
   );
 
-/** Unix seconds `offset` seconds from now. */
 export const secondsFromNow = (offset: number) =>
   Math.floor(Date.now() / 1000) + offset;
 

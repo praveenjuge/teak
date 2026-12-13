@@ -19,7 +19,6 @@ export const DEFAULT_MINIMUM_APP_VERSIONS: MinimumAppVersions = {
 const VERSION_PART = /^\d{1,6}$/;
 const MAX_VERSION_PARTS = 4;
 
-/** "1.0.97" → [1, 0, 97]; null for anything but 1–4 dot-separated numbers. */
 export const parseAppVersion = (value: string): number[] | null => {
   const parts = value.trim().split(".");
   if (
@@ -48,10 +47,6 @@ export const isAppVersionBelow = (
   return sortKey(have) < sortKey(need);
 };
 
-/**
- * Four parts, each zero-padded to six digits, so comparing two keys as
- * strings compares the versions part by part.
- */
 const sortKey = (parts: number[]): string =>
   [...parts, 0, 0, 0]
     .slice(0, MAX_VERSION_PARTS)

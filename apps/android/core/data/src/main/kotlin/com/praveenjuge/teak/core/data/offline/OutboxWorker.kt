@@ -15,9 +15,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
-/**
- * Sends the [Outbox]'s writes through [OutboxSender] once an account is signed in and the device is online.
- */
 @HiltWorker
 class OutboxWorker @AssistedInject constructor(
     @Assisted context: Context,
@@ -42,7 +39,6 @@ class OutboxWorker @AssistedInject constructor(
     }
 }
 
-/** The signed-in account's user id, once someone is signed in and the device is online. */
 internal suspend fun signedInOnline(session: Flow<SessionState>, online: Flow<Boolean>): String =
     combine(session, online) { state, connected -> (state as? SessionState.SignedIn)?.user?.id?.takeIf { connected } }
         .filterNotNull()

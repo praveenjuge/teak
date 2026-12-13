@@ -1,4 +1,3 @@
-// Earlier builds of the API reference named each operation's page after its
 // lowercased operationId (`deletecard`) or its method and path
 // (`patch-v1-cards-cardid`). Blume names it after the operationId in kebab
 // case (`delete-card`). Search engines still crawl the old addresses, so each
@@ -27,7 +26,6 @@ const methodPathSlug = (method: string, path: string): string =>
     .replace(/[{}]/g, "")
     .toLowerCase();
 
-// Operations that no longer exist, pointed at the one that took their place.
 const RETIRED: Record<string, string> = {
   "get-v1-cards-search": "listCards",
   searchcards: "listCards",

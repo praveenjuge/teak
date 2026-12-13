@@ -28,7 +28,6 @@ test("settings loads without shifting its layout", async ({
   await expect(screen.getByText(email)).toBeVisible();
   await expect(screen.getByRole("progressbar", "Cards used")).toBeVisible();
 
-  // Layout-shift entries are delivered after the frame that caused them.
   const shift = await browser.evaluate(
     () =>
       new Promise<number>((resolve) => {

@@ -1,4 +1,3 @@
-# Models decoded with kotlinx.serialization.
 -keepclassmembers @kotlinx.serialization.Serializable class com.praveenjuge.teak.** {
     *** Companion;
     kotlinx.serialization.KSerializer serializer(...);

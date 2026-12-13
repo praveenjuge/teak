@@ -4,19 +4,11 @@ import { writeMeta } from "../vault/meta";
 import { cardSearchTags } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
 
-// A card's tag rows (`cardSearchTags`): one per tag on the card, its own or
-// AI's, with the card fields tag filters read. They are written with the
-// card, in its write, and the tag list counts them
-// (src/backend/tags/queries.ts). A row keeps the casing its tag was typed in (`label`);
-// an AI tag has none.
-
 type CardDoc = Doc<"cards">;
 type TagDoc = Doc<"cardSearchTags">;
 
-/** The `vault_meta` key that holds when any tag row last changed. */
 export const TAGS_CHANGED_KEY = "tags_changed_at";
 
-/** Each tag key on the card, with the casing it was first typed in. */
 const wantedTags = (card: CardDoc) => {
   const wanted = new Map<string, string | undefined>();
   for (const tag of card.tags ?? []) {
@@ -44,15 +36,10 @@ const rowFieldsOf = (card: CardDoc) => ({
   sourceUpdatedAt: card.updatedAt,
 });
 
-/** Records that the tag list changed, for its `computedAt`. */
 export const markTagsChanged = (ctx: WriteContext) => {
   writeMeta(ctx.vault, TAGS_CHANGED_KEY, String(ctx.now));
 };
 
-/**
- * Brings the card's tag rows in step with the card as it is now, or takes
- * them away with a card that is gone.
- */
 export const syncCardTagRows = (
   ctx: WriteContext,
   cardId: string,
@@ -84,7 +71,6 @@ export const syncCardTagRows = (
     if (label !== undefined && label !== row.label) {
       patch.label = label;
     }
-    // A row moves only with its tag's card fields or casing, not each edit.
     if (Object.keys(patch).length > 0) {
       patch.sourceUpdatedAt = fields.sourceUpdatedAt;
       ctx.docs.patch(cardSearchTags, row._id, patch);

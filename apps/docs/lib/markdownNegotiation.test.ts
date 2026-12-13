@@ -12,12 +12,10 @@ import { SITE_HEADERS } from "./siteHeaders";
 
 const MARKDOWN_CT = "text/markdown; charset=utf-8";
 
-/** The Worker's ASSETS binding, as the tests fake it. */
 interface AssetsBinding {
   fetch: (input: Request) => Promise<Response>;
 }
 
-/** negotiateMarkdown against a fake binding; null for no answer. */
 const negotiate = (request: Request, assets: AssetsBinding) =>
   Effect.runPromise(
     negotiateMarkdown(request).pipe(

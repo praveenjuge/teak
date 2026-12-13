@@ -56,7 +56,6 @@ export const renderExtensionLocales = Effect.fn("renderExtensionLocales")(
     const files = new Map<string, string>();
     for (const locale of SUPPORTED_LOCALES) {
       const catalog = flattenCatalog(
-        // The catalog's own shape is checked by packages/i18n's tests.
         (yield* readJsonc(
           join(ROOT, `packages/i18n/messages/${locale}.json`)
         )) as Parameters<typeof flattenCatalog>[0]

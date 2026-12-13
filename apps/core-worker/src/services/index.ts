@@ -32,7 +32,6 @@ export { VectorIndexes } from "./vectorIndexes";
 // `env`; tests provide fakes with `Layer.succeed(Service, ...)` instead.
 // Code that isn't on Effect yet keeps using the bindings directly.
 
-/** Every binding service. */
 export type Bindings =
   | Containers
   | CryptoServices
@@ -48,10 +47,6 @@ export type BindingsEnv = Pick<Env, "BUCKET" | "GLOBAL_DB" | "USER_VAULT"> &
   ContainersEnv &
   Parameters<typeof WorkersAi.layer>[0];
 
-/**
- * Every binding service, from one request's `env`, with the logger, tracer,
- * config and error reporter (`observabilityLayer`).
- */
 export const bindingsLayer = (
   env: BindingsEnv,
   waitUntil?: (promise: Promise<unknown>) => void
@@ -96,11 +91,9 @@ export const callVault = <T>(
     Vaults.use((vaults) => vaults.call(userId, run))
   );
 
-/** The global database handle (`GlobalDb`) over `GLOBAL_DB`. */
 export const globalDb = (env: Pick<Env, "GLOBAL_DB">): GlobalDb =>
   GlobalDatabase.make(env.GLOBAL_DB).db;
 
-/** Runs `effect` with the binding services from `env`, as a Promise. */
 export const runWithBindings = <A, E>(
   env: BindingsEnv,
   effect: Effect.Effect<A, E, Bindings | TeakConfig>

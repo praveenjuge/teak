@@ -44,7 +44,6 @@ export interface WorkflowRun<Params> {
   step: Steps;
 }
 
-/** Only the origin field of a run's params: its vault. */
 export const workflowOrigin = (
   params: WorkflowOriginParams
 ): WorkflowOriginParams => ({ vault: params.vault });
@@ -59,10 +58,6 @@ export const BACKEND_STEP: StepConfig = {
   timeout: "2 minutes",
 };
 
-/**
- * A step Workflows tries `attempts` times in all, waiting `delayMs` before
- * the second try and doubling the wait after each one.
- */
 export const exponentialStep = (
   attempts: number,
   delayMs: number,

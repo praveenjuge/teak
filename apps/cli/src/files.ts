@@ -38,7 +38,6 @@ const MAX_STDIN_BYTES = 1024 * 1024;
 
 const tooMuchStdin = () => new InvalidArgumentError(text("files.stdinTooBig"));
 
-/** Everything piped in, up to 1MB; nothing at a terminal. */
 export const readStdin = Effect.gen(function* () {
   const stdio = yield* Stdio.Stdio;
   if (yield* stdio.stdinIsTerminal) {
@@ -68,12 +67,10 @@ const concatBytes = (a: Uint8Array, b: Uint8Array) => {
   return joined;
 };
 
-/** Ctrl+C at a question stops the command like anywhere else. */
 export const interruptSelf = Effect.sync(() => {
   process.kill(process.pid, "SIGINT");
 }).pipe(Effect.andThen(Effect.never));
 
-// Reads a line at a terminal without echoing it. Ctrl+C stops the command.
 const askHidden = (question: string) =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -143,7 +140,6 @@ export const readApiKey = Effect.fn("readApiKey")(function* (canAsk: boolean) {
 export const mimeFor = (filePath: string) =>
   mimeTypeForFileName(path.basename(filePath));
 
-/** The file's size when a regular file is at the path, else nothing. */
 export const fileSize = (candidate: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -153,7 +149,6 @@ export const fileSize = (candidate: string) =>
       : Option.none<number>();
   });
 
-/** What an upload of the file sends, or nothing when no file is there. */
 export const getUploadFileInfo = Effect.fn("getUploadFileInfo")(function* (
   candidate: string
 ) {
@@ -320,7 +315,6 @@ export const outputTarget = (
   return Effect.succeed(output);
 };
 
-/** `-o` checked, and when it names a file, that file isn't there yet. */
 export const checkedOutput = (
   output: string | undefined,
   options: GlobalOptions & { force?: boolean }
@@ -331,9 +325,6 @@ export const checkedOutput = (
       : Effect.void
   );
 
-// The file appears whole or not at all: it's written beside the target and
-// moved into place, so a failed or stopped download leaves no half a file.
-// Without --force, linking refuses a file that appeared in the meantime.
 export const writeNewFile = (
   target: string,
   bytes: Uint8Array,
@@ -387,7 +378,6 @@ export const writeSaved = (target: string, options: GlobalOptions) =>
 const downloadFailed = (message: string, status?: number) =>
   new TeakApiError("REQUEST_FAILED", message, status ? { status } : undefined);
 
-/** The bytes at a download link Teak gave. */
 export const fetchBytes = (url: string) =>
   Effect.gen(function* () {
     const target = parseWebUrl(url);

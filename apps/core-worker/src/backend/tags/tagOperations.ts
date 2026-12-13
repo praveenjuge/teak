@@ -22,12 +22,6 @@ import { refuse, type WriteContext } from "../writes/context";
 import type { Fields } from "../writes/store";
 import { getTagOperation, type TagOperationSummary } from "./queries";
 
-// Renaming, merging and deleting a tag across the library
-// (`tag/tagOperations.ts`). An operation pages through the tag's rows 25 cards
-// at a time; the next batch is one of the write's follow-ups
-// (`ctx.schedule`), so a pass runs whole inside the write. The next pass, 2 s
-// later, is a vault task (`ctx.later`).
-
 type CardDoc = Doc<"cards">;
 type FolderDoc = Doc<"folders">;
 type OperationDoc = Doc<"tagOperations">;
@@ -37,7 +31,6 @@ export const TAG_OPERATION_BATCH_SIZE = 25;
 export const TAG_OPERATION_MAX_PASSES = 4;
 export const TAG_OPERATION_PASS_DELAY_MS = 2000;
 
-/** The vault task that runs a later pass (src/backend/tags/tasks.ts). */
 export const TAG_OPERATION_BATCH_TASK = "tags.runTagOperationBatch";
 
 export interface StartTagOperationArgs {
@@ -108,7 +101,6 @@ const rewriteFolderTagRules = (
   }
 };
 
-/** `startTagOperationForUser`: the operation's row, and its first batch. */
 export const startTagOperation = (
   ctx: WriteContext,
   args: StartTagOperationArgs
@@ -200,11 +192,6 @@ export const startTagOperation = (
   return operation;
 };
 
-// A page of the tag's rows in `by_user_tag_deleted_saved` order (undefined
-// `isDeleted` first, then `cardSavedAt`, then creation). The cursor is the last
-// row's place in that order, so rows that leave the tag as their cards change
-// don't shift it.
-
 type Position = [number, number, number];
 
 const positionOf = (row: TagDoc): Position => [
@@ -250,7 +237,6 @@ const tagRowsPage = (
   };
 };
 
-/** `runTagOperationBatchHandler`: one batch of an operation's pass. */
 export const runTagOperationBatch = (
   ctx: WriteContext,
   operationId: string
@@ -337,8 +323,4 @@ export const runTagOperationBatch = (
   return { done: false };
 };
 
-/**
- * `requestTagSummary`: kept for apps that ask for a first tag summary. The
- * tags are counted as they are read, so there's nothing to do.
- */
 export const requestTagSummary = (_ctx: WriteContext): null => null;

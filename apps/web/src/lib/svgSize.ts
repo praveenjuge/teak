@@ -1,7 +1,6 @@
 const SVG_ROOT_TAG = /<svg\b[^>]*>/i;
 const PIXEL_LENGTH = /^\s*\d+(?:\.\d+)?(?:px)?\s*$/i;
 
-// Leading whitespace keeps `stroke-width` from matching `width`.
 const ROOT_ATTRIBUTE = {
   width: /(\swidth\s*=\s*)(["'])(.*?)\2/i,
   height: /(\sheight\s*=\s*)(["'])(.*?)\2/i,

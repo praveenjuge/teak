@@ -14,7 +14,6 @@ import { type AscResource, rejectedStates } from "./apple-release-proof.ts";
 import { attempt, pollUntil } from "./release-cli.ts";
 import { parseVersion } from "./release-version.ts";
 
-/** What `asc ... --output json` prints for the commands this script runs. */
 export interface AscReply {
   data?: AscResource | AscResource[];
   state?: string;
@@ -25,10 +24,6 @@ export class AscFailed extends Data.TaggedError("AscFailed")<{
   readonly message: string;
 }> {}
 
-/**
- * asc prints JSON:API documents; this script reads only the fields
- * `AscReply` names, so any JSON object is accepted and read through it.
- */
 const AscJson = Schema.fromJsonString(
   Schema.Record(Schema.String, Schema.Unknown)
 );
@@ -38,7 +33,6 @@ export class Asc extends Context.Service<
   Asc,
   { readonly run: (args: string[]) => Effect.Effect<AscReply, AscFailed> }
 >()("@teak/scripts/release/Asc") {
-  /** `asc` on PATH, asked for JSON. */
   static readonly layer = Layer.effect(
     Asc,
     Effect.gen(function* () {
@@ -250,7 +244,6 @@ export function planLatestReviewVersion(
   };
 }
 
-/** Not there yet; asked again in 15 seconds, for up to 10 minutes. */
 class NotYet extends Data.TaggedError("NotYet") {}
 
 const waitUntil = <A>(

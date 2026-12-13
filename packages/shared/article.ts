@@ -27,7 +27,6 @@ export const READ_FIRST_CATEGORIES: readonly string[] = [
 export const opensOnRead = (category: string | undefined): boolean =>
   category !== undefined && READ_FIRST_CATEGORIES.includes(category);
 
-/** `teak-image:<n>`: the n-th (from 0) entry of `cards.article.imageKeys`. */
 export const ARTICLE_IMAGE_SCHEME = "teak-image:";
 
 export const articleImageToken = (index: number): string =>
@@ -236,14 +235,6 @@ export interface ArticleCandidate {
   type: string;
 }
 
-/**
- * Why the "extract article" step leaves a card alone, or null to extract its
- * article from the saved copy. A card keeps an article made from the copy it
- * has, unless Refresh details asked for it again. A card with highlights
- * keeps the article they were made in whatever asks (`frozen`), the same way
- * `pageArchiveSkipReason` keeps its copy; an imported highlight's card still
- * gets its first article.
- */
 export const articleSkipReason = (
   card: ArticleCandidate,
   options: { refresh?: boolean } = {}

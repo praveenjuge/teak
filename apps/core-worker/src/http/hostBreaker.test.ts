@@ -10,7 +10,6 @@ import {
 class Down extends Data.TaggedError("Down")<{ down: boolean }> {}
 class Paused extends Data.TaggedError("Paused") {}
 
-/** One call through `url`'s circuit; "ran" when it reached the host. */
 const call = (url: string, down: boolean | null) =>
   Effect.runPromise(
     Effect.result(

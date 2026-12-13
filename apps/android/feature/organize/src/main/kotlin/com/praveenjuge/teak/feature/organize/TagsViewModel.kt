@@ -31,7 +31,6 @@ data class TagEditor(val kind: TagOperationKind, val tag: TagCount) {
             TagOperationKind.Delete -> UiText.of("native.tags.deleteTitle", tag.name)
         }
 
-    /** Rename and delete state their reach: the tag's cards, plus any in Archive or Trash. */
     val message: UiText
         get() = when (kind) {
             TagOperationKind.Rename -> UiText.of("native.tags.renameMessage", tag.name, count = tag.cards)
@@ -42,18 +41,15 @@ data class TagEditor(val kind: TagOperationKind, val tag: TagCount) {
 
 data class TagsUiState(
     val isLoading: Boolean = true,
-    /** The summary couldn't load, so the list shows a way to try again instead of "No tags yet". */
     val failed: Boolean = false,
     val tags: List<TagCount> = emptyList(),
     val isComplete: Boolean = true,
     val query: String = "",
     val editor: TagEditor? = null,
     val editorError: UiText? = null,
-    /** A change is being started, so the dialog can't send it twice. */
     val isSaving: Boolean = false,
     val operation: TagOperation? = null,
 ) {
-    /** The list with a running or finished change already applied, since the summary catches up a little later. */
     val shown: List<TagCount>
         get() {
             val op = operation?.takeIf { it.status != TagOperationStatus.Failed } ?: return tags
@@ -99,7 +95,6 @@ class TagsViewModel @Inject constructor(
         loading = repository.summary.onEach { result ->
             val summary = result.getOrNull()
             if (result.isFailure) {
-                // Try again asks for the summary again, even when the last request itself went through.
                 requested = false
                 _state.update { it.copy(isLoading = false, failed = it.tags.isEmpty()) }
                 return@onEach
@@ -108,7 +103,6 @@ class TagsViewModel @Inject constructor(
                 _state.update { it.copy(isLoading = true, failed = false) }
                 if (!requested) {
                     requested = true
-                    // A failed request is asked for again on the next reload, instead of spinning forever.
                     catchingFailures { repository.requestSummary() }.onFailure { _ ->
                         requested = false
                         _state.update { it.copy(isLoading = false, failed = it.tags.isEmpty()) }
@@ -133,7 +127,6 @@ class TagsViewModel @Inject constructor(
 
     fun closeEditor() = _state.update { it.copy(editor = null, editorError = null) }
 
-    /** Why [name] can't be the new name, checked as the user types. */
     fun renameError(name: String): UiText? {
         val editor = _state.value.editor ?: return null
         Tags.invalidNameText(name)?.let { return it }
@@ -155,13 +148,11 @@ class TagsViewModel @Inject constructor(
         start(editor.kind, editor.tag.name, to)
     }
 
-    /** Takes the rename's suggestion: merge into [target], the tag that already has that name. */
     fun mergeInstead(target: String) {
         val editor = _state.value.editor ?: return
         start(TagOperationKind.Merge, editor.tag.name, target)
     }
 
-    /** The tag already named [name], other than the one being renamed. */
     fun existingTag(name: String): String? {
         val editor = _state.value.editor ?: return null
         return _state.value.tags.firstOrNull { Tags.key(it.name) == Tags.key(name) && Tags.key(it.name) != Tags.key(editor.tag.name) }?.name
@@ -190,7 +181,6 @@ class TagsViewModel @Inject constructor(
         }
     }
 
-    /** Follows the running change until it completes or fails; the tag list updates on its own. */
     private fun follow(id: String) {
         following?.cancel()
         following = repository.operation(id)

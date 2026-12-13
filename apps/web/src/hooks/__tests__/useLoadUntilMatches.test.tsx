@@ -10,7 +10,6 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { useLoadUntilMatches } = await import("../useLoadUntilMatches");
-// The pagination states as `useInfiniteQuery` reports them.
 type PaginationStatus = "CanLoadMore" | "Exhausted" | "LoadingMore";
 const fieldsFor = (status: PaginationStatus) => ({
   hasNextPage: status !== "Exhausted",

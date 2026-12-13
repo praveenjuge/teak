@@ -1,4 +1,3 @@
-// How the SDK reads the API's answers and writes its queries; internal.
 import {
   CARD_LIST_PARAM_NAMES,
   CARD_LIST_PARAMS,
@@ -61,7 +60,6 @@ export const paramValues = (
   if (param === "limit") {
     return [String(normalizeLimit(input.limit))];
   }
-  // A seed means nothing without the order it seeds.
   if (param === "shuffleSeed" && input.sort !== "shuffle") {
     return [];
   }
@@ -73,7 +71,6 @@ export const paramValues = (
     case "timestamp":
       return typeof value === "number" ? [String(value)] : [];
     default:
-      // Text and enums: trimmed, blank ones and the API's default left out.
       return asList(value as string | readonly string[] | undefined)
         .filter((entry) => typeof entry === "string")
         .map((entry) => entry.trim())

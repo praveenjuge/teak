@@ -8,7 +8,6 @@ GlobalRegistrator.register({ url: "http://localhost:3000" });
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const { TestRouter } = await import("@/__tests__/helpers/router");
-// The real hooks, over a fake app API: the account can save cards.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 transport.seed("getMe", {
@@ -157,7 +156,6 @@ test("closing the dialog while the microphone prompt is open never starts a reco
 
   expect(recorderStarts).not.toHaveBeenCalled();
   expect(stopTrack).toHaveBeenCalledTimes(1);
-  // Nothing is left running, so a new recording can start.
   expect(pressRecordAudio()).toBe(true);
   expect(document.querySelector("[data-dialog]")).toBeNull();
 });
@@ -263,11 +261,9 @@ test("while a recording saves it can be downloaded, and closing the dialog doesn
   expect(button("Download").disabled).toBe(false);
   expect(button("Try again").disabled).toBe(true);
 
-  // Close it while the save waits, as offline it can wait a long time.
   await act(async () => button("Dismiss").click());
   expect(dialog()).toBeNull();
 
-  // Record audio (or R) brings it back rather than starting another.
   await act(() => {
     pressRecordAudio();
   });

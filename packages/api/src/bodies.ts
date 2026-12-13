@@ -85,8 +85,6 @@ const checkedString = (
         return limits.prefix ? `${code(name)}: ${reason}` : reason;
       },
       {
-        // The rule counts characters its own way; the JSON Schema states
-        // the limits it documents.
         toJsonSchema: () => ({ minLength: 1, maxLength: limits.maxLength }),
       }
     )
@@ -286,7 +284,6 @@ export const PUBLIC_API_BODIES = {
     fileSize: size("fileSize").annotate({
       description: `Bytes; at most ${THUMBNAIL_MAX_BYTES} (20 MB).`,
     }),
-    // The type is checked with the upload, which answers UNSUPPORTED_TYPE.
     mimeType: filledString("mimeType", {
       description: THUMBNAIL_TYPES_DESCRIPTION,
       keywords: { enum: [...THUMBNAIL_MIME_TYPES] },

@@ -8,7 +8,6 @@ public typealias JSONObject = [String: JSONValue]
 public enum V1 {
     private typealias Req = V1Wire.Requests
 
-    // MARK: Account
 
     public static let authConfig = call(Req.getAuthConfig()).map { AuthMode($0) }
     public static let currentUser = me.map(\.data.currentUser)
@@ -27,9 +26,7 @@ public enum V1 {
         write(Req.revokeSession(sessionId: sessionId))
     }
 
-    // MARK: Cards
 
-    /// The fields a library page shows, and each card's processing so a live view knows to keep reading.
     static let listInclude = "metadata,processing"
 
     public static func listCards(_ query: QueryParams) -> APIRequest<CardPage> {
@@ -130,7 +127,6 @@ public enum V1 {
             .map { UploadPipeline.Target(fileKey: $0.fileKey, uploadUrl: $0.uploadUrl) }
     }
 
-    // MARK: Folders
 
     public static let folders = call(Req.listFolders()).map { $0.items.map { Folder($0) } }
 
@@ -164,7 +160,6 @@ public enum V1 {
         write(Req.setCardFolders(cardId: cardId, body: V1Wire.SetCardFoldersBody(folderIds: folderIds)))
     }
 
-    // MARK: Tags
 
     public static let tagSummary = call(Req.getTagSummary()).map { $0.summary.map { TagSummary($0) } }
     public static let requestTagSummary = write(Req.requestTagSummary())
@@ -183,28 +178,22 @@ public enum V1 {
         optional(Req.getTagOperation(operationId: id)).map { $0.map { TagOperation($0) } }
     }
 
-    // MARK: Requests
 
     private static let me = call(Req.getMe())
 
-    /// A request whose answer reads as its operation's generated model. `query` adds to the request's own, such
-    /// as a library view's search.
     static func call<Body, Answer>(_ request: V1Wire.Request<Body, Answer>, query: QueryParams = [:]) -> APIRequest<Answer> {
         APIRequest(request.operation.method, path(request), query: QueryParams(request.query).adding(query),
                    body: encoded(request.body))
     }
 
-    /// Like `call`, for an answer that may be gone: a `404` reads as nil.
     static func optional<Body, Answer>(_ request: V1Wire.Request<Body, Answer>) -> APIRequest<Answer?> {
         APIRequest(request.operation.method, path(request), query: QueryParams(request.query), notFoundIsNull: true)
     }
 
-    /// A write whose answer the app doesn't read.
     static func write<Body, Answer>(_ request: V1Wire.Request<Body, Answer>) -> APIRequest<NoContent> {
         APIRequest(request.operation.method, path(request), query: QueryParams(request.query), body: encoded(request.body))
     }
 
-    /// The request's path under the API's base (`v1/cards/abc`), each id one percent-encoded segment.
     private static func path<Body, Answer>(_ request: V1Wire.Request<Body, Answer>) -> String {
         String(request.path.dropFirst())
     }

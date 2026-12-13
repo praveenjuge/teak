@@ -27,8 +27,6 @@ export const buildContentSecurityPolicy = (
   const filesHosts = filesOrigins(environment);
   const apiBase = appApiBase(environment);
   const apiOrigin = apiBase ? new URL(apiBase).origin : null;
-  // The live library socket (`lib/liveLibrary.ts`) is on the same origin,
-  // over ws(s):.
   const apiOrigins = apiOrigin
     ? [apiOrigin, apiOrigin.replace(/^http/u, "ws")]
     : [];
@@ -55,7 +53,6 @@ export const buildContentSecurityPolicy = (
       "script-src 'self'",
       "blob:",
       ...(nonce ? [`'nonce-${nonce}'`] : []),
-      // Eval stays limited to development tooling.
       ...(environment === "development" ? ["'unsafe-eval'"] : []),
     ].join(" "),
     [
@@ -90,7 +87,6 @@ export const buildContentSecurityPolicy = (
   ].join("; ");
 };
 
-/** Every header but the CSP, which carries each request's nonce. */
 export const staticSecurityHeaders: { key: string; value: string }[] = [
   {
     key: "Permissions-Policy",

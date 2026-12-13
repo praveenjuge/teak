@@ -3,8 +3,6 @@ import CoreSpotlight
 import TeakCore
 import UniformTypeIdentifiers
 
-/// A card in Shortcuts, Siri and Spotlight. Spotlight indexes this same
-/// entity, so a Spotlight result and a card in a shortcut are one thing.
 struct CardEntity: IndexedEntity {
     static let typeDisplayRepresentation = TypeDisplayRepresentation(
         name: LocalizedStringResource("intents.cardEntity", table: "AppIntents"))
@@ -62,7 +60,6 @@ struct CardEntityQuery: EntityStringQuery {
         var cards: [CardEntity] = []
         for id in identifiers where TeakLink.isCardId(id) {
             let card = try await http.send(V1.card(id))
-            // Search Teak can return archived cards, so a later action still finds them.
             if let indexed = card.flatMap({ IndexedCard($0, includeArchived: true) }) { cards.append(CardEntity(indexed)) }
         }
         return cards

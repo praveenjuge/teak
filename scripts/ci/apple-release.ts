@@ -86,7 +86,6 @@ const STEPS = {
   status,
 } as const;
 
-/** What the steps run with. */
 type Step =
   | Actions
   | Asc

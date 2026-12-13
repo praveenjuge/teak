@@ -65,10 +65,8 @@ const footnoteExtensions: TokenizerAndRendererExtension[] = [
 
 const marked = new Marked({ extensions: footnoteExtensions, gfm: true });
 
-/** The Markdown's block tokens. */
 export const lexMarkdown = (source: string): Token[] => marked.lexer(source);
 
-/** A numeric character reference, with CommonMark's invalid code points. */
 const decodeNumeric = (value: string, base: number): string => {
   const code = Number.parseInt(value, base);
   const masked = code % 65_536;
@@ -89,10 +87,8 @@ const decodeNumeric = (value: string, base: number): string => {
 };
 
 // The character references CommonMark decodes: every HTML5 named entity
-// and decimal or hex references.
 const ENTITY = /&(#(?:\d{1,7}|x[\da-f]{1,6})|[\da-z]{1,31});/giu;
 
-/** A text token's text with its character references decoded. */
 export const decodeEntities = (text: string): string =>
   text.replace(ENTITY, (match, reference: string) => {
     if (reference.startsWith("#")) {
@@ -109,15 +105,12 @@ const hasScheme = (url: string, allowed: readonly string[]): boolean => {
   return scheme === undefined || allowed.includes(scheme.toLowerCase());
 };
 
-/** A link kept as a link: http, https, mailto or a relative address. */
 export const isSafeHref = (href: string) =>
   hasScheme(href.trim(), ["http", "https", "mailto"]);
-/** An image shown: http, https or a relative address. */
 export const isSafeSrc = (src: string) =>
   hasScheme(src.trim(), ["http", "https"]);
 
 // GFM matches a footnote reference to its definition ignoring case and runs
-// of whitespace.
 export const footnoteKey = (label: string) =>
   label
     .replace(/[\t\n\r ]+/gu, " ")
@@ -151,10 +144,6 @@ export const footnoteDefinitions = (
   return definitions;
 };
 
-/**
- * Inline tokens' text, without raw HTML or footnote marks. Images drop out
- * unless `imageAlt` keeps their alt text, as card previews do.
- */
 export const plainText = (
   tokens: Token[] | undefined,
   imageAlt = false
@@ -185,10 +174,6 @@ export const plainText = (
 const normalizeTitle = (text: string) =>
   text.replace(/\s+/gu, " ").trim().toLocaleLowerCase();
 
-/**
- * The blocks to show: without an opening heading that repeats `title`,
- * which the page shows already.
- */
 export const withoutOpeningTitle = (
   tokens: Token[],
   title: string | undefined

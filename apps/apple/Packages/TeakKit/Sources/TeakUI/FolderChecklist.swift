@@ -5,7 +5,6 @@ import TeakCore
 /// Lists manual folders with a checkmark each, and a search field once there are more than
 /// `FolderChoice.searchThreshold`. Present it in a sheet: Done dismisses it, and the presenter saves.
 public struct FolderChecklist: View {
-    /// The user's folders; nil while they load.
     let folders: [Folder]?
     let loadError: String?
     @Binding var selection: [String]

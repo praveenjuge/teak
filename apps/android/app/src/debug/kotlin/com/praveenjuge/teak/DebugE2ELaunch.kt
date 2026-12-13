@@ -18,11 +18,6 @@ import java.util.Base64
 import javax.inject.Provider
 import javax.inject.Singleton
 
-/**
- * Debug builds only: `apps/android/scripts/e2e-session.ts` writes `files/e2e/launch.json` through
- * `adb shell run-as`, pointing the app at the local E2E stack with a signed-in emulator account.
- * Endpoints must be on this device (reached over `adb reverse`); anything else is ignored.
- */
 @Serializable
 private data class LaunchFile(
     val appApiUrl: String,
@@ -46,7 +41,6 @@ private class FileE2ELaunch(
         val session = SessionParser.parseResponse(clientId, String(Base64.getDecoder().decode(encoded)))
         bootstrap.get().ensureUser(session.accessToken)
         store.get().saveSession(session)
-        // Adopt once: later launches restore the saved session and refresh it like a real one.
         write(file, launch.copy(clientId = null, session = null))
     }
 }

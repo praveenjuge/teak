@@ -6,8 +6,6 @@ import { useMutation } from "@/lib/appStore";
 import { fire, resource, useScoped } from "@/lib/scoped";
 import type { DeviceSession } from "../lib/securitySessions";
 
-// Actions do not subscribe: pages stay local, and a response for a
-// previous account is discarded.
 export function useDeviceSessions(identityKey: string | undefined) {
   const t = useTranslations("hooks.deviceSessions");
   const list = useMutation(

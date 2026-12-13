@@ -22,12 +22,6 @@ export const assetSaveFor = (info: {
 export const isWebPageFile = (file: Pick<FileUploadInput, "mimeType">) =>
   WEB_PAGE_TYPE.test(file.mimeType ?? "");
 
-/**
- * Whether a plain link's download means the link itself is the thing to
- * save: it was a page (even one refusing an anonymous fetch), or it
- * redirected (as most page links do). Any other
- * failure stays a failure, so a retry can still fetch the file.
- */
 export const savesLinkInstead = (
   download: FileUploadInput | TeakSaveResponse
 ): boolean =>

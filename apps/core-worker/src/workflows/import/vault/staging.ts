@@ -39,7 +39,6 @@ import { assertAccountNotDeleting, type ImportJobDoc } from "./jobs";
 type ImportItemDoc = Doc<"importJobItems">;
 type Color = NonNullable<ImportItemDoc["colors"]>[number];
 
-/** One item as the Workflow sends it (`importItemFields`). */
 export interface ImportItem {
   colors?: Color[];
   content: string;
@@ -122,11 +121,6 @@ export const recordFailures = (
   return null;
 };
 
-/**
- * `recordPage`: counts one source page and the staged parts it writes next,
- * before they are written, so every cleanup knows their keys. Pages come in
- * order; a replayed page changes nothing.
- */
 export const recordPage = (
   ctx: WriteContext,
   args: {
@@ -169,7 +163,6 @@ type ImportCardOutcome =
   | { kind: "duplicate" }
   | { code?: string; kind: "error"; message?: string; retryAt?: number };
 
-/** `errorData`: a refusal's code, message and retry time. */
 const errorData = (error: unknown) => {
   if (
     error instanceof ReadError &&
@@ -182,10 +175,6 @@ const errorData = (error: unknown) => {
   return { message: error instanceof Error ? error.message : "Import failed" };
 };
 
-/**
- * `restoreImportedPin`: a Teak archive's pinned card is pinned where it was,
- * while there's room.
- */
 const restoreImportedPin = (
   ctx: WriteContext,
   cardId: string,
@@ -280,12 +269,6 @@ export interface CreateBatchResult {
   retryAt?: number;
 }
 
-/**
- * `createBatch`: cards for a batch of staged items, all from part `part`
- * starting at `offset`. It runs only while the job is still at `from`, so a
- * replayed batch creates nothing twice, and moves the job past the items it
- * handled. An item that arrives with a failure is recorded as failed.
- */
 export const createBatch = (
   ctx: WriteContext,
   {

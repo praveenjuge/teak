@@ -2,10 +2,6 @@ package com.praveenjuge.teak.core.model
 
 import java.text.BreakIterator
 
-/**
- * `[[Title|teak:<cardId>]]` links between cards. A port of `packages/shared/cardLinks.ts`;
- * keep them in step. The id is the link; the stored title is only a fallback.
- */
 object CardLinks {
     val PATTERN = Regex(CARD_LINK_TOKEN_PATTERN)
     private val TITLE_UNSAFE = Regex("[|\\]\\r\\n]+")
@@ -20,7 +16,6 @@ object CardLinks {
     private const val ELLIPSIS = "…"
     private const val FALLBACK_TITLE = "Card"
 
-    /** A link inside a note: [start] and [end] index the original text. */
     data class Match(val start: Int, val end: Int, val id: String, val title: String)
 
     fun mayHaveLinks(markdown: String?): Boolean = markdown?.contains("|teak:") == true
@@ -57,11 +52,8 @@ object CardLinks {
 
     private fun blank(text: String): String = text.replace(Regex("[^\\n]"), " ")
 
-    /** Inline code spans in one line replaced by spaces, keeping every index. */
     private fun maskCodeSpans(line: String): String {
         val runs = BACKTICK_RUN.findAll(line).toList()
-        // Each run's next run of the same length, found in one pass from the end: searching forward from every
-        // run, and rebuilding the line for every span, took tens of seconds on a long line of backticks.
         val nextSameLength = IntArray(runs.size) { -1 }
         val laterByLength = HashMap<Int, Int>()
         for (index in runs.indices.reversed()) {
@@ -88,7 +80,6 @@ object CardLinks {
         return masked.append(line, cursor, line.length).toString()
     }
 
-    /** [markdown] with code blocks and inline code replaced by spaces, so every index still points at the original. */
     private fun maskCode(markdown: String): String {
         var fence: String? = null
         var previousBlank = true
@@ -125,7 +116,6 @@ object CardLinks {
         }
     }
 
-    /** Every link outside code, in order. */
     fun find(markdown: String): List<Match> {
         if (!mayHaveLinks(markdown)) return emptyList()
         return PATTERN.findAll(maskCode(markdown)).map { match ->
@@ -139,7 +129,6 @@ object CardLinks {
         }.toList()
     }
 
-    /** Linked card ids in order, unique, at most [MAX_CARD_LINKS]; code excluded. */
     fun parseIds(markdown: String?): List<String> {
         val ids = LinkedHashSet<String>()
         for (match in find(markdown.orEmpty())) {
@@ -163,13 +152,8 @@ object CardLinks {
 
     fun tokensToText(markdown: String): String = replaceTokens(markdown) { title, _ -> title }
 
-    /** A `[[` being typed: it starts at [start], the cursor is at [end], and [query] is the text between, trimmed. */
     data class OpenQuery(val start: Int, val end: Int, val query: String)
 
-    /**
-     * The `[[` the cursor is typing after, on the same line, or null. A link can't start inside code, a table row
-     * or another link, and the text after `[[` can't hold the `]` or `|` a token is made of.
-     */
     fun openQuery(text: String, cursor: Int): OpenQuery? {
         if (cursor < 2 || cursor > text.length) return null
         val lineStart = text.lastIndexOf('\n', cursor - 1) + 1
@@ -183,10 +167,8 @@ object CardLinks {
         return OpenQuery(start, cursor, typed.trim())
     }
 
-    /** A note with the typed `[[query` swapped for a link to the card, and where the cursor goes next. */
     data class Insertion(val text: String, val cursor: Int)
 
-    /** [text] with [open] replaced by a link to the card, then a space unless whitespace follows already. */
     fun insertingLink(text: String, open: OpenQuery, title: String, id: String): Insertion {
         val after = text.substring(open.end)
         val inserted = formatToken(title, id) + if (after.firstOrNull()?.isWhitespace() == true) "" else " "

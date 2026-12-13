@@ -53,8 +53,6 @@ const addSuccessActions = (toast: Toast, result: QuickSaveResponse) => {
   }
 };
 
-// The clipboard's text, if it holds text. A copied file reads back as its
-// name, so it counts as none; Save Clipboard uploads the file.
 const clipboardTextAtom = Atom.make(
   Effect.tryPromise(() => Clipboard.read()).pipe(
     Effect.map((clipboard) => (clipboard.file ? undefined : clipboard.text)),
@@ -77,7 +75,6 @@ export default function QuickSaveCommand() {
     refresh: refreshAuth,
   } = useTeakAuth();
 
-  // The clipboard's text fills an empty box once, when it's read.
   const clipboard = useAtomValue(clipboardTextAtom);
   const [prefilled, setPrefilled] = useState(false);
   if (!prefilled && AsyncResult.isSuccess(clipboard)) {

@@ -47,7 +47,6 @@ export type Counts = Record<Kind, number>;
 
 const ROOT = join(import.meta.dir, "../..");
 export const BASELINE_PATH = "scripts/ci/effect-gate.json";
-/** Code outside every workspace, such as root config files. */
 export const ROOT_WORKSPACE = ".";
 
 const Baseline = Schema.Record(
@@ -87,7 +86,6 @@ const SKIPPED = [
   /(^|\/)testing\//,
 ];
 
-/** Whether a tracked file is source the gate counts, not a test or declaration. */
 export const counted = (path: string): boolean =>
   /\.([cm]?tsx?|astro)$/.test(path) &&
   !SKIPPED.some((pattern) => pattern.test(path));
@@ -151,7 +149,6 @@ export const astroFrontmatter = (source: string): string => {
     .join("\n");
 };
 
-/** The Promise-style code in one file's source. */
 export const countSource = (path: string, text: string): Counts => {
   const counts = zero();
   const source = path.endsWith(".astro") ? astroFrontmatter(text) : text;
@@ -218,7 +215,6 @@ export const add = (into: Counts, from: Counts): Counts => {
 export const total = (counts: Counts): number =>
   KINDS.reduce((sum, kind) => sum + counts[kind], 0);
 
-/** The workspace a path belongs to: the longest workspace folder it sits in. */
 export const workspaceOf =
   (workspaces: readonly string[]) =>
   (path: string): string =>
@@ -245,7 +241,6 @@ const trackedFiles = Effect.fnUntraced(function* (root: string) {
   return lines.filter(counted);
 });
 
-/** Counts every tracked source file under `root`, grouped by workspace. */
 export const scan = Effect.fn("effectGate.scan")(function* (root: string) {
   const fs = yield* FileSystem.FileSystem;
   const workspaces = workspaceDirectories(root);
@@ -259,10 +254,9 @@ export const scan = Effect.fn("effectGate.scan")(function* (root: string) {
   const sources = yield* Effect.forEach(
     files,
     (path) =>
-      fs.readFileString(join(root, path)).pipe(
-        // A tracked file deleted in the working tree has nothing to count.
-        Effect.catchTag("PlatformError", () => Effect.succeed(""))
-      ),
+      fs
+        .readFileString(join(root, path))
+        .pipe(Effect.catchTag("PlatformError", () => Effect.succeed(""))),
     { concurrency: 32 }
   );
   files.forEach((path, index) => {
@@ -282,7 +276,6 @@ export interface Rise {
   readonly workspace: string;
 }
 
-/** Every count that went up from the baseline. A new workspace starts at 0. */
 export const rises = (
   baseline: Baseline,
   current: Record<string, Counts>
@@ -296,7 +289,6 @@ export const rises = (
     })
   );
 
-/** Whether any count is below the baseline, so the baseline can be lowered. */
 export const canLower = (
   baseline: Baseline,
   current: Record<string, Counts>
@@ -384,7 +376,6 @@ const rootIncludes = [
   "apps/apple/scripts/**",
 ];
 
-/** The workspaces biome.jsonc runs no-promise-code.grit on (`<dir>/**` includes). */
 export const bannedWorkspaces = Effect.fnUntraced(function* (root: string) {
   const { plugins } = yield* decodedWith(BiomeConfig)(readJsonc)(
     join(root, "biome.jsonc")
@@ -459,7 +450,6 @@ export const main = Effect.fn("effectGate")(function* (
   const baseline = yield* readBaseline(root).pipe(
     Effect.catchTag("PlatformError", () => Effect.succeed(undefined))
   );
-  // The first --update starts the baseline at today's counts.
   const found =
     baseline === undefined && args.includes("--update")
       ? []

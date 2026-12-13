@@ -24,14 +24,12 @@ const appleCards = Array.from({ length: MATCHES }, (_, index) =>
     updatedAt: FIRST_SAVED + index,
   })
 );
-// The newest few, which rank first among equal matches.
 const recent = appleCards.slice(-IN_RANGE);
 const recentRange = {
   start: FIRST_SAVED + MATCHES - IN_RANGE,
   end: FIRST_SAVED + MATCHES,
 };
 
-// Found only by its file's text, and saved within the range.
 const fileCard = doc("cards", {
   type: "document",
   content: "",

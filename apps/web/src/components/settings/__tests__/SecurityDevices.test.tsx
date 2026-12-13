@@ -2,8 +2,6 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import de from "@teak/i18n/messages/de.json";
 
-// The device list itself (order, "This device", sign out the others) is
-// proved by settings-account.e2e.ts against a real account.
 if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
 }

@@ -28,13 +28,6 @@ import { tagOperations } from "./openapi/tags";
 import { transferOperations } from "./openapi/transfers";
 import { ApiError } from "./schemas/meta";
 
-// The public API as an Effect `HttpApi`: one group per area, one endpoint per
-// operation, built from the same declarations as the OpenAPI document
-// (`PUBLIC_API_OPERATIONS` for the method and path, `PUBLIC_API_BODIES` or
-// the area's `body` for the JSON body, and the area's `query` and
-// `response`). The Core Worker serves `/v1` from it with `HttpApiBuilder`;
-// an `HttpApiClient` made from it calls `/v1` typed end to end.
-
 /**
  * A key, OAuth token or Teak app session, sent as `Authorization: Bearer`.
  * Every operation but the four that take no credential (or WorkOS Connect's

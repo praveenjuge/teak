@@ -5,9 +5,6 @@ import type { ReadContext } from "../reads/context";
 import { highlights } from "../vault/schema";
 import { vaultDocuments } from "../vault/vaultSql";
 
-// A card's highlights, as `highlight/highlights.ts` lists them: in the
-// order they sit in the article, unanchored ones last.
-
 type HighlightDoc = Doc<"highlights">;
 
 const isAnchored = (
@@ -22,10 +19,6 @@ const inArticleOrder = (rows: HighlightDoc[]): HighlightDoc[] =>
     return aStart === bStart ? a.createdAt - b.createdAt : aStart - bStart;
   });
 
-/**
- * `listHighlightsForUser`: the card's highlights, or null when the card
- * isn't the caller's.
- */
 export const listCardHighlights = (
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   cardId: string

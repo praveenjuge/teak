@@ -26,7 +26,6 @@ const UserList = Schema.Struct({ data: Schema.Array(EmulatorUser) });
 
 const Session = Schema.Struct({ access_token: Schema.String });
 
-/** What WorkOS would email: the address and the code or token it carries. */
 export type EmailedEvent =
   | "email_verification.created"
   | "magic_auth.created"
@@ -42,7 +41,6 @@ const Events = Schema.Struct({
   ),
 });
 
-/** A response's JSON body, decoded by `schema`. */
 export const readJson =
   <S extends Schema.Top>(schema: S) =>
   (response: HttpClientResponse.HttpClientResponse) =>
@@ -57,7 +55,6 @@ export interface EmulatorShape {
     emailVerified: boolean;
     password: string;
   }) => Effect.Effect<EmulatorUser>;
-  /** The newest event of this kind for `email`, waiting up to 15 s for it. */
   readonly emailed: (
     event: EmailedEvent,
     email: string
@@ -67,14 +64,12 @@ export interface EmulatorShape {
     email: string,
     password: string
   ) => Effect.Effect<void>;
-  /** An AuthKit access token for the account, signed in by password. */
   readonly sessionToken: (
     email: string,
     password: string
   ) => Effect.Effect<string>;
 }
 
-/** The emulator's management API. Its failures are defects: specs stop. */
 export class Emulator extends Context.Service<Emulator, EmulatorShape>()(
   "@teak/tests/effect/Emulator"
 ) {
@@ -154,7 +149,6 @@ export class Emulator extends Context.Service<Emulator, EmulatorShape>()(
         return session.access_token;
       });
 
-      // Newest events come first.
       const emailed = (event: EmailedEvent, email: string) =>
         eventually(
           `${event} for ${email}`,

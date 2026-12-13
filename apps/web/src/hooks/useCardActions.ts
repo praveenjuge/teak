@@ -40,7 +40,6 @@ import { usePinnedCards } from "./usePinnedCards";
 export interface BulkActionOptions {
   folder?: BulkFolderTarget;
   priorFolderIds?: ReadonlyMap<string, readonly string[]>;
-  /** No progress or success toast: the card on screen shows the change. */
   silent?: boolean;
   tags?: string[];
 }
@@ -58,7 +57,6 @@ type ActionTarget = Pick<
 
 type DoneTarget = Pick<ClientCard, "id" | "completedAt" | "linkCategory">;
 
-/** Archiving or trashing a card unpins it; their Undo pins it again. */
 const UNPINNING_ACTIONS: ReadonlySet<BulkCardAction> = new Set([
   "archive",
   "delete",
@@ -73,11 +71,6 @@ const nextToastId = () => {
   return `card-action-${toastCount}`;
 };
 
-/**
- * Runs the card actions `lib/cardActions` lists, the same way from every
- * surface: one mutation each, its optimistic update, its toast and Undo, and
- * the analytics event the action has.
- */
 export function useCardActions() {
   const client = useAppStore();
   const bulkUpdate = useBulkUpdateCards();
@@ -99,10 +92,6 @@ export function useCardActions() {
     [pinned]
   );
 
-  /**
-   * Pins `cardIds` again where they were in `before`, the pinned row as it
-   * was when an archive or trash unpinned them.
-   */
   const restorePins = useCallback(
     (before: readonly string[], cardIds: readonly string[]) =>
       Effect.gen(function* () {
@@ -110,7 +99,6 @@ export function useCardActions() {
         const current = pinnedRef.current
           ?.map((card) => card.id as string)
           .filter((id) => !restoring.has(id));
-        // A new pin goes first, so the last one goes back first.
         for (const cardId of [...cardIds].reverse()) {
           yield* setCardPinned({ cardId: cardId as string, pinned: true });
         }
@@ -262,7 +250,6 @@ export function useCardActions() {
     [bulkUpdate, restorePins, t, tc]
   );
 
-  /** Deletes cards in Trash forever, with one toast for all. */
   const deleteForever = useCallback(
     (cardIds: string[]): Effect.Effect<BulkDeleteResult> =>
       Effect.gen(function* () {
@@ -297,10 +284,6 @@ export function useCardActions() {
     [permanentDeleteCard, tActions]
   );
 
-  /**
-   * `source` is where the person pinned it, for `card_pin_toggled`; a pin
-   * from no surface the event catalog names sends no event.
-   */
   const togglePin = useCallback(
     (
       card: Pick<ActionTarget, "id" | "isPinned">,
@@ -388,18 +371,12 @@ export function useCardActions() {
       succeeded(runBulk("delete", cardIds));
     const restore = (cardIds: string[]) =>
       succeeded(runBulk("restore", cardIds));
-    /**
-     * Runs one action on one card; true once it has happened. `source` is
-     * where it was asked for, for the analytics event the action has.
-     */
     const run = (
       id: RunnableCardActionId,
       shown: ActionTarget & DoneTarget,
       source?: CardPinSource
     ): Effect.Effect<boolean> =>
       Effect.suspend(() => {
-        // A toggle builds on the card as it is now: a second press can come
-        // before the screen shows the first.
         const card = { ...shown, ...cachedCard(client, shown.id) };
         switch (id) {
           case "favorite":
@@ -434,17 +411,13 @@ export function useCardActions() {
   }, [client, deleteForever, runBulk, setDone, togglePin]);
 }
 
-/** Runs a bulk action on cards, with its toasts and Undo. */
 export type RunBulkCardAction = ReturnType<typeof useCardActions>["runBulk"];
 
-/** Where a grid card's action was asked for: its menu, or its key. */
 export type CardGridSource = Extract<CardPinSource, "grid" | "shortcut">;
 
-/** The actions the runner does itself; a surface handles the rest. */
 export type RunnableCardActionId = Exclude<
   CardActionId,
   "addTags" | "copy" | "select"
 >;
 
-/** What a grid hands up: it selects cards and confirms deletes itself. */
 export type GridCardAction = Exclude<CardActionId, "copy" | "done" | "select">;

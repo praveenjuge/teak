@@ -6,7 +6,6 @@ import { AppStoreProvider, type DehydratedEntry } from "@/lib/appStore";
 import { parseSearch, stringifySearch } from "@/lib/routerSearch";
 import { routeTree } from "./routeTree.gen";
 
-// A page that fails renders inside the app shell, so the sidebar still works.
 function PageError({ error }: ErrorComponentProps) {
   return <PageErrorScreen boundary="app" error={error as Error} />;
 }
@@ -53,7 +52,6 @@ declare module "@tanstack/react-router" {
 
 declare module "@tanstack/react-start" {
   interface Register {
-    // What server.ts hands Start with every request.
     server: { requestContext: { nonce: string } };
   }
 }

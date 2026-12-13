@@ -273,7 +273,6 @@ struct SuggestedTagActions {
     var remove: (String) -> Void
 }
 
-/// The card's own tags, then Teak's suggestions (dashed, with Keep) in the same wrapping row.
 private struct TagRow: View {
     let tags: [String]
     let suggested: [String]
@@ -349,7 +348,6 @@ struct ChipRow: View {
     }
 }
 
-/// Lays chips left to right and starts a new line when the next one doesn't fit.
 private struct WrappingRow: Layout {
     var spacing: CGFloat = 6
     var lineSpacing: CGFloat = 8

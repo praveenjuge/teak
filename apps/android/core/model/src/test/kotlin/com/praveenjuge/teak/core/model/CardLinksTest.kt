@@ -6,7 +6,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Runs the rows in `cardLinks.json`, which `packages/shared/__tests__/cardLinks.test.ts` runs too. */
 class CardLinksTest {
     @Serializable
     private data class ParseRow(val name: String, val markdown: String, val ids: List<String>)
@@ -54,8 +53,6 @@ class CardLinksTest {
 
     @Test
     fun `reads a long line of code spans in linear time`() {
-        // 400 KB of backticks on one line: masking its code spans used to take
-        // tens of seconds, past any function's time limit.
         val spans = "`a` ".repeat(50_000)
         val unclosed = "``a ".repeat(50_000)
         val markdown = "$spans[[Plan|teak:$idA]] $unclosed`[[B|teak:$idB]]`"

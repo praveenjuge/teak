@@ -1,9 +1,3 @@
-/**
- * Turns a Teak tool result into what the view shows. The result is the
- * tool's `structuredContent`: the public API's card JSON (see
- * apps/core-worker/src/backend/cards/v1/cardSerialize.ts).
- */
-
 import type { TeakToolName } from "@teak/api/mcp/catalog";
 import { type CardType, cardTypes } from "@teak/shared/constants";
 import type { Card } from "teak-sdk";
@@ -92,7 +86,6 @@ const shortUrl = (url: string | null): string | null =>
         .slice(0, 140) || null
     : null;
 
-/** The title a card shows, the way the web app picks it, or null. */
 const cardTitle = (card: ApiCard, type: CardType): string | null => {
   if (type === "link") {
     return (
@@ -211,8 +204,6 @@ export const viewFromToolResult = ({
     };
   }
   if (payload.status === "created") {
-    // A card saved from an upload comes back as just its id and address,
-    // so the confirmation names it from what the call sent.
     const card = toTeakCard(
       isObject(payload.card)
         ? { appUrl: payload.appUrl, ...payload.card }

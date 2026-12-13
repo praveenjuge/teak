@@ -45,16 +45,11 @@ const ScriptsTsconfig = Schema.Struct({
   exclude: Schema.Array(Schema.String),
 });
 
-/** The repo-relative globs among a task's inputs. */
 const rootGlobs = (inputs: readonly string[]) =>
   inputs
     .filter((input) => input.startsWith("$TURBO_ROOT$/"))
     .map((input) => Glob.make(input.slice("$TURBO_ROOT$/".length)));
 
-/**
- * The `../apps` or `../packages` imports in scripts/ files (`files`, relative
- * to scripts/) that no input glob covers, as `file → target`.
- */
 const uncoveredImports = Effect.fnUntraced(function* (
   files: readonly string[],
   globs: readonly Glob.Glob[],
@@ -93,9 +88,6 @@ const scriptFiles = FileSystem.FileSystem.pipe(
 );
 
 layer(ScriptServices, { excludeTestServices: true })((it) => {
-  // The scripts typecheck reads other apps' source, which are not workspace
-  // dependencies, so a change there only reruns it if its inputs name that
-  // source.
   it.effect(
     "the scripts typecheck reruns when an app file it imports changes",
     () =>

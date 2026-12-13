@@ -11,9 +11,7 @@ export interface FakeRun {
 }
 
 export interface CoreBindingsOptions {
-  /** Refuses a new run with this message, by instance ID. */
   refuse?: (id: string) => string | undefined;
-  /** Runs Workflows knows, by instance ID; a run started here is `running`. */
   statuses?: Record<string, string>;
 }
 

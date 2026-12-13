@@ -86,7 +86,6 @@ export function ConnectedCardModal({
     onOpenCard,
     value: card?.type === "text" ? (getCurrentValue("content") ?? "") : "",
   });
-  // Only a server-confirmed card: an optimistic one has no real id yet.
   const backlinks = useQuery(
     cardQueries.backlinks(
       canHydrateCard && hydratedCard?.id
@@ -95,8 +94,6 @@ export function ConnectedCardModal({
     )
   ).data;
 
-  // A link with an article, or with highlights an import brought: only a
-  // server-confirmed card, as with backlinks.
   const highlights = useCardHighlights(
     hydratedCard?.id,
     canHydrateCard &&
@@ -115,7 +112,6 @@ export function ConnectedCardModal({
     [actions, card]
   );
 
-  // Once per card shown: stepping to the next card opens another.
   const openedCardIdRef = useRef<string | null>(null);
   const openedCard = open && card?.id ? card : null;
   useScoped(

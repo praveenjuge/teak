@@ -50,10 +50,6 @@ class SessionManager @Inject constructor(
         return url
     }
 
-    /**
-     * The account is linked with `ensureUser` before anything is saved, so a failed bootstrap
-     * leaves the app signed out.
-     */
     suspend fun completeSignIn(code: String?, state: String?, error: String?): SignInOutcome {
         val pending = store.loadPending()
         store.clearPending()
@@ -67,10 +63,6 @@ class SessionManager @Inject constructor(
         return SignInOutcome.SignedIn
     }
 
-    /**
-     * A valid access token, refreshing first when it expires within a minute or [forceRefresh] is
-     * set. Returns null when signed out. Throws [IOException] when offline, keeping the session.
-     */
     suspend fun accessToken(forceRefresh: Boolean = false): String? = mutex.withLock {
         val current = session ?: return null
         if (!forceRefresh && current.expiresAtMillis - clock.now() > REFRESH_MARGIN_MS) {

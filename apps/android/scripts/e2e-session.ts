@@ -1,10 +1,3 @@
-/**
- * Signs the Debug app ("Teak Dev") in to the local E2E stack as a fresh emulator account:
- *   bun --no-env-file run apps/android/scripts/e2e-session.ts
- * Set ANDROID_SERIAL to pick a device. It reverses the stack's ports so localhost works on the
- * device, writes files/e2e/launch.json through `adb shell run-as` (debuggable builds only), and
- * restarts the app. Prints the account's email and WorkOS user id for seeding.
- */
 import { spawnSync } from "node:child_process";
 import { EMULATOR_CLIENT_ID } from "../../../scripts/dev/local-stack/config.ts";
 import {
@@ -16,7 +9,6 @@ import {
 export const DEBUG_PACKAGE = "com.praveenjuge.teak.debug";
 const LAUNCH_PATH = "files/e2e/launch.json";
 
-/** The ports the app reaches: teak-api, the WorkOS emulator, the Core Worker and the web app. */
 export const reversePorts = (ports: Record<string, unknown>): number[] =>
   ["teakApi", "emulator", "coreWorker", "web"]
     .map((key) => ports[key])
@@ -27,7 +19,6 @@ export const launchFile = (session: E2eSession) => {
     loopbackUrl("/", url);
   }
   return {
-    // The app API through the stack's edge proxy, as release builds call it.
     appApiUrl: session.urls.edgeApiUrl,
     workosUrl: session.urls.emulatorOrigin,
     clientId: EMULATOR_CLIENT_ID,

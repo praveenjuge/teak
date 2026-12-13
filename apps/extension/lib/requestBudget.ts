@@ -10,8 +10,6 @@ import * as RateLimiter from "effect/persistence/RateLimiter";
 const API_LIMIT_PER_MINUTE = 120;
 const KEY = "teak-api";
 
-// The memory store is synchronous, so the counts read without a fiber hop. An
-// MV3 worker that is shut down starts with a full bucket, as Teak's does.
 const limiter = Effect.runSync(
   RateLimiter.make.pipe(Effect.provide(RateLimiter.layerStoreMemory))
 );
@@ -32,7 +30,6 @@ export function recordApiRequest() {
   take(1);
 }
 
-/** About how many requests the last minute spent of the API's budget. */
 export function apiRequestsInLastMinute() {
   return Math.max(0, Math.round(API_LIMIT_PER_MINUTE - take(0).remaining));
 }

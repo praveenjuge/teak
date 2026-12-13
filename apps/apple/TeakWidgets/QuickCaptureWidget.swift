@@ -3,9 +3,6 @@ import TeakCore
 import TeakUI
 import WidgetKit
 
-/// One tap to start saving: a note, a voice memo, photos, the camera or
-/// files. Each button is a `teak://` link the app follows once it opens.
-/// It shows no cards, so it reads nothing and never changes.
 struct QuickCaptureWidget: Widget {
     static let kind = "com.praveenjuge.teak.widgets.quick-capture"
 
@@ -46,7 +43,6 @@ struct QuickCaptureEntry: TimelineEntry {
 
 private struct CaptureAction: Identifiable {
     let link: TeakLink
-    /// What VoiceOver reads; the tile itself shows only the symbol.
     let title: String
     let symbol: String
 
@@ -78,7 +74,6 @@ struct QuickCaptureView: View {
         let actions = CaptureAction.all
         switch family {
         case .systemMedium:
-            // A large New Note beside the rest, two to a row.
             HStack(spacing: WidgetTiles.gap) {
                 CaptureTile(action: actions[0], large: true)
                     .aspectRatio(1, contentMode: .fit)
@@ -93,7 +88,6 @@ struct QuickCaptureView: View {
             .padding(WidgetTiles.inset)
         #if os(iOS)
         case .accessoryCircular:
-            // A Lock Screen widget has one tap target: a new note.
             ZStack {
                 AccessoryWidgetBackground()
                 Image("square-pen")
@@ -103,7 +97,6 @@ struct QuickCaptureView: View {
             .accessibilityLabel(actions[0].title)
         #endif
         default:
-            // The four most used, two by two.
             VStack(spacing: WidgetTiles.gap) {
                 ForEach(Self.rows(Array(actions.prefix(4))), id: \.first?.id) { row in
                     HStack(spacing: WidgetTiles.gap) {
@@ -115,7 +108,6 @@ struct QuickCaptureView: View {
         }
     }
 
-    /// Two to a row; with an odd count, the first row holds one, as wide as two.
     private static func rows(_ actions: [CaptureAction]) -> [[CaptureAction]] {
         var rest = actions
         var rows: [[CaptureAction]] = []

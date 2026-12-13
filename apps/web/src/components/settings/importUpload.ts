@@ -14,11 +14,6 @@ export interface UploadedPart {
   size: number;
 }
 
-/**
- * Sends an import file's remaining parts, three at a time, and records each
- * one as it lands. The first failure stops the rest; interrupting it stops
- * every part in flight.
- */
 export const sendImportParts = (
   file: File,
   plan: UploadPlan,

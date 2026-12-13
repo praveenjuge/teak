@@ -1,9 +1,5 @@
 package com.praveenjuge.teak.core.model
 
-/**
- * Tags typed for many cards at once ("design, inspiration"), or why they can't be added:
- * `cards:bulkUpdateCards` takes at most [MAX_BULK_TAGS]. Apple's `BulkTags` reads the same fixture rows.
- */
 data class BulkTags(val tags: List<String>, val error: UiText? = null) {
     val canAdd: Boolean get() = error == null && tags.isNotEmpty()
 

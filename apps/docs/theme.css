@@ -1,8 +1,3 @@
-/*
- * Teak's own neutrals (apps/web/src/styles/theme.css): cool slate text,
- * surfaces and borders instead of Blume's pure grays, so the docs, the site
- * and the app read as one product. Backgrounds keep Blume's values.
- */
 :root {
   --blume-accent: oklch(0.58 0.22 27);
   --blume-radius: 1rem;
@@ -60,9 +55,6 @@ details[data-playground][open] > summary::before {
   transform: rotate(45deg);
 }
 
-/* Pill polish — align Blume docs chrome with the site header's rounded-full buttons.
-   Latest Blume uses rounded-full for pills (search, tabs, badges); make the
-   remaining small controls pill-shaped while keeping cards/code at --blume-radius. */
 [data-blume-copy],
 blume-prompt button,
 blume-prompt a {

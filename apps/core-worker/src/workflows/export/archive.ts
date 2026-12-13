@@ -143,7 +143,6 @@ const collectZipInputs = (
     Stream.filter((input) => input !== null)
   );
 
-/** Stored entries keep resumed archives byte-identical across attempts. */
 const zipArchive = (inputs: ReturnType<typeof collectZipInputs>) =>
   inputs.pipe(
     Stream.map((zipInput) => {
@@ -178,7 +177,6 @@ export const buildExportIntoBucket = Effect.fnUntraced(function* (
   manifestKey: string,
   artifactKey: string,
   fileName: string,
-  // Tests pass a small size so a few kilobytes span several parts.
   partSize = PART_SIZE
 ) {
   const manifestObject = yield* storage(() => bucket.get(manifestKey));

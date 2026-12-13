@@ -20,11 +20,6 @@ import { errorCode, refuse, type WriteContext } from "../../writes/context";
 import { queueBackendEvent } from "../../writes/outbox";
 import type { VaultTasks } from "../../writes/taskTypes";
 
-// Pasted links, saved one by one (`card/pasteLinks.ts`): the paste starts a job
-// that saves ten links per write, then continues as a vault task (each a write
-// of its own), waiting out the card rate limit and retrying a link that failed
-// for no stated reason. The job's progress is what `getLinkPaste` reads.
-
 type LinkPasteDoc = Doc<"linkPasteJobs">;
 
 export const LINK_PASTE_BATCH = 10;
@@ -32,7 +27,6 @@ export const LINK_PASTE_RETRY_DELAYS_MS = [5000, 30_000, 120_000] as const;
 export const LINK_PASTE_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 const SWEEP_PAGE = 200;
 
-/** The vault task that saves a job's next batch (`processLinkPaste`). */
 export const LINK_PASTE_TASK = "links.processLinkPaste";
 
 const FINISHED_STATUSES = ["done", "stopped_at_limit", "failed"] as const;
@@ -51,7 +45,6 @@ export interface NormalizedLinkPaste {
   urls: string[];
 }
 
-/** `normalizePastedUrls`: safe links, each once, up to the limit. */
 export const normalizePastedUrls = (lines: string[]): NormalizedLinkPaste => {
   const seen = new Set<string>();
   const kept: string[] = [];
@@ -82,7 +75,6 @@ export const normalizePastedUrls = (lines: string[]): NormalizedLinkPaste => {
   };
 };
 
-/** The `retryAt` a refusal carries, if any. */
 const retryAtOf = (error: unknown): number | undefined => {
   if (!(error instanceof ReadError)) {
     return;
@@ -123,11 +115,6 @@ const finish = (
   }
 };
 
-/**
- * `runLinkPasteBatch`: saves up to ten of the job's links, each in a
- * savepoint so a refused save leaves nothing behind while the batch goes on,
- * then finishes the job or queues its next batch.
- */
 export const runLinkPasteBatch = (ctx: WriteContext, jobId: string): void => {
   const job = ctx.docs.get<LinkPasteDoc>(linkPasteJobs, jobId);
   if (job?.status !== "running") {
@@ -207,7 +194,6 @@ export const runLinkPasteBatch = (ctx: WriteContext, jobId: string): void => {
   });
 };
 
-/** `startLinkPaste`: records the paste and saves its first batch. */
 export const startLinkPaste = (
   ctx: WriteContext,
   urls: string[]
@@ -249,11 +235,6 @@ export const startLinkPaste = (
   return { jobId };
 };
 
-/**
- * `sweepFinishedLinkPastes`, for one vault: deletes up to a page of each
- * finished status a week after it finished. `more` says a page filled, so
- * the sweep should run again.
- */
 export const sweepFinishedLinkPastes = (
   ctx: WriteContext
 ): { deleted: number; more: boolean } => {
@@ -262,7 +243,6 @@ export const sweepFinishedLinkPastes = (
   let deleted = 0;
   let more = false;
   for (const status of FINISHED_STATUSES) {
-    // A missing `finished_at` counts as older than any time.
     const page = vaultRows<{ id: string }>(
       sql`SELECT id FROM link_paste_jobs WHERE status = ${status} AND (finished_at IS NULL OR finished_at < ${cutoff}) ORDER BY finished_at, creation_time LIMIT ${SWEEP_PAGE}`
     );
@@ -284,7 +264,6 @@ export const LINK_PASTE_APP_WRITES: AppWrites = {
   ),
 };
 
-/** The paste's next batch, once due (`processLinkPaste`). */
 export const LINK_TASKS: VaultTasks = {
   [LINK_PASTE_TASK]: (ctx, { jobId }: { jobId: string }) => {
     runLinkPasteBatch(ctx, jobId);

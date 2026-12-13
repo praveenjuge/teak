@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** What the device tells Teak: whether it has a network to reach the server over, and whether Teak is on screen. */
 interface DeviceState {
     val online: StateFlow<Boolean>
     val foreground: StateFlow<Boolean>

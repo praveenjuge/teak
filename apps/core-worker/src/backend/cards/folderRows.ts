@@ -3,10 +3,6 @@ import { MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
 import { folderCards, folders } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
 
-// A card's folder rows (`folder/folderRows.ts`): one `folderCards` row per
-// folder a card is in, with the card fields a folder's list filters by and
-// its count reads (`readFolderCardCount`).
-
 type CardDoc = Doc<"cards">;
 type FolderCardDoc = Doc<"folderCards">;
 
@@ -50,7 +46,6 @@ export const cardFolderRowsMayChange = (
 export const deletedCardMayHaveFolderRows = (previous: CardDoc | undefined) =>
   !previous || hasFolders(previous);
 
-/** `syncCardFolderRows`: the card's folder rows, as it is now. */
 export const syncCardFolderRows = (
   ctx: WriteContext,
   cardId: string,

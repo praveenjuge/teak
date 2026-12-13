@@ -170,8 +170,6 @@ test("a failed dimensions probe releases an unread image sample", async () => {
       },
     })
   );
-  // Make the probe fail after the sample arrives, regardless of which
-  // signature finishes first. Earlier failure can cancel the fetch itself.
   const fetched = Promise.withResolvers<void>();
   const imageFetch = (async (
     _input: RequestInfo | URL,

@@ -38,16 +38,13 @@ export const LINK_CHECK_DEAD_TTL_MS = 6 * HOUR;
 export const LINK_CHECK_CLAIM_MS = 5000;
 export const LINK_CHECK_WAIT_MS = 4000;
 const LINK_CHECK_POLL_INTERVAL_MS = 250;
-/** The Worker answers within 3.5 s; this covers the request around it. */
 export const LINK_CHECK_WORKER_TIMEOUT_MS = 4000;
 export const LINK_CHECK_ALIVE_REWRITE_MS = HOUR;
 
 type StoredOutcome = "alive" | "dead";
 
-/** What the open told analytics (`dead_link_checked`). */
 type OpenOutcome = "alive" | "dead" | "unsure" | "cached_alive" | "cached_dead";
 
-/** `linkOpenTargetValidator`. */
 export type LinkOpenTarget =
   | { target: "unavailable" }
   | {
@@ -92,7 +89,6 @@ type Claim =
   | { kind: "claimed" | "busy" | "rate_limited" | "unavailable" }
   | ({ kind: "cached" } & CachedAnswer);
 
-/** How a check waits and tells the time; tests pass their own. */
 export interface LinkCheckDeps {
   now: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -111,7 +107,6 @@ const isFresh = (row: LinkCheckDoc | null, now: number) => {
   return now - row.checkedAt < ttl;
 };
 
-/** The card's check row (`by_cardId`, `.unique()`). */
 const readRow = (
   docs: Pick<VaultDocs, "all" | "sql">,
   cardId: string
@@ -131,7 +126,6 @@ const storedOutcome = (row: LinkCheckDoc): CachedAnswer => ({
   ...(row.reason === undefined ? {} : { reason: row.reason }),
 });
 
-/** `readLinkCheckState`: what opening the card needs to know. */
 export const readLinkCheckState = (
   docs: VaultDocs,
   { cardId }: { cardId: string },
@@ -162,7 +156,6 @@ export const readLinkCheckState = (
   };
 };
 
-/** `claimLinkCheck`: the right to check the card now, or why not. */
 export const claimLinkCheck = (
   ctx: WriteContext,
   { cardId, userId }: { cardId: string; userId: string }
@@ -190,11 +183,6 @@ export const claimLinkCheck = (
   return { kind: "claimed" };
 };
 
-/**
- * `finishLinkCheck`: records what the check found, at `now`. An unsure
- * answer only releases the claim; a link edited or deleted meanwhile
- * keeps no row for the old link.
- */
 export const finishLinkCheck = (
   ctx: WriteContext,
   {
@@ -209,7 +197,6 @@ export const finishLinkCheck = (
     outcome: FilesLinkCheckOutcome;
     reason?: string;
     url: string;
-    /** Sent by older callers; a vault has one owner. */
     userId?: string;
   },
   now: number
@@ -261,7 +248,6 @@ export const finishLinkCheck = (
   return null;
 };
 
-/** `readLinkCheck`: the row a waiting open polls. */
 const readLinkCheck = (docs: VaultDocs, cardId: string, now: number) => {
   const row = readRow(docs, cardId);
   return row
@@ -274,7 +260,6 @@ const readLinkCheck = (docs: VaultDocs, cardId: string, now: number) => {
     : null;
 };
 
-/** `waitForCheckInFlight`: another open's answer, if it lands in time. */
 const waitForCheckInFlight = Effect.fnUntraced(function* (
   docs: VaultDocs,
   cardId: string,
@@ -316,7 +301,6 @@ const askWorker = (env: ReadEnv, url: string): Effect.Effect<CheckAnswer> =>
           ? answer.data
           : { outcome: "unsure", reason: "worker_declined" }
     ),
-    // Unreachable, slow, or a Worker deployed before `check-link`.
     Effect.catchCause(() =>
       Effect.succeed<CheckAnswer>({ outcome: "unsure", reason: "worker_error" })
     )
@@ -329,7 +313,6 @@ const signedArchiveUrl = (env: ReadEnv, key: string) =>
     Effect.orElseSucceed(() => undefined)
   );
 
-/** `checkCardLinkFor`: where opening the card should go. */
 export const checkCardLinkFor = Effect.fn("links.checkCardLink")(function* (
   ctx: AccountContext,
   userId: string,
@@ -411,7 +394,6 @@ export const checkCardLinkFor = Effect.fn("links.checkCardLink")(function* (
         deps.now()
       )
     );
-  // An interrupted check still ends its claim, as `aborted`.
   const result = yield* askWorker(ctx.env, url).pipe(
     Effect.onInterrupt(() =>
       finish({ outcome: "unsure", reason: "aborted" }).pipe(Effect.ignoreCause)
@@ -423,7 +405,6 @@ export const checkCardLinkFor = Effect.fn("links.checkCardLink")(function* (
     : original(result.outcome, result.reason);
 });
 
-/** The app API's link check, with the clock and wait it runs on. */
 export const linkCheckWrites = (
   deps: LinkCheckDeps = defaultDeps
 ): AccountWrites => ({

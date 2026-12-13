@@ -6,7 +6,6 @@ import { TestRouter, testRouter } from "@/__tests__/helpers/router";
 
 const { PlanSettings } = await import("../PlanSettings");
 
-// Settings pages render inside the app's router, on /settings.
 const renderSettings = (ui: ReactNode) =>
   renderToStaticMarkup(
     <TestRouter router={testRouter("/settings")}>{ui}</TestRouter>

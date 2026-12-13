@@ -21,13 +21,11 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 export const isWorkosApiConfigured = (env: WorkosEnv) =>
   readSecret(env, settings.workosApiKey) !== undefined;
 
-/** A WorkOS API call threw, or no API key is configured. */
 export class WorkosCallFailed extends Schema.TaggedError<WorkosCallFailed>()(
   "WorkosCallFailed",
   { cause: Schema.Defect() }
 ) {}
 
-/** A client for one call, built per call so tests can fake fetch. */
 const workosClient = (env: WorkosEnv, timeoutMs: number) => {
   const apiKey = readSecret(env, settings.workosApiKey);
   if (!apiKey) {

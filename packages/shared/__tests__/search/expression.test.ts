@@ -59,7 +59,6 @@ describe("matchesExpression leaves", () => {
   test.each([
     ["-figma", note({ text: "Design notes" }), true],
     ["-figma", note({ text: "Figma file" }), false],
-    // A word matches inside a longer word, ignoring edge punctuation.
     ["-design", note({ text: "Designer portfolio" }), false],
     ["-design,", note({ text: "Design" }), false],
     ['-"brand guide"', note({ text: "Our Brand Guide" }), false],

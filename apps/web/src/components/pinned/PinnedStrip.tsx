@@ -41,7 +41,6 @@ const STRIP_KEY_CONTEXT: GridKeyContext = {
   view: "library",
 };
 
-// Drags announce through the row's own status line, after the drop.
 const SILENT: Announcements = {
   onDragStart: () => undefined,
   onDragOver: () => undefined,
@@ -60,10 +59,6 @@ export interface PinnedStripProps {
   onReorder: (cardIds: string[]) => void;
 }
 
-/**
- * The pinned cards in one row above the library, first to last. Drag a
- * card to move it, or focus it and press Alt with an arrow key.
- */
 export function PinnedStrip({
   cards,
   onCardAction,
@@ -74,15 +69,12 @@ export function PinnedStrip({
   const ids = useMemo(() => cards.map((card) => card.id as string), [cards]);
   const listRef = useRef<HTMLUListElement>(null);
   const [announcement, setAnnouncement] = useState("");
-  // The grid's Folders and Edit link dialogs don't reach cards here.
   const [foldersCardId, setFoldersCardId] = useState<string | null>(null);
   const [editLinkCardId, setEditLinkCardId] = useState<string | null>(null);
   const foldersCard = cards.find((card) => card.id === foldersCardId);
   const editLinkCard = cards.find((card) => card.id === editLinkCardId);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    // A touch has to rest on a card before it moves it, so a swipe still
-    // scrolls the row.
     useSensor(TouchSensor, {
       activationConstraint: { delay: 250, tolerance: 8 },
     })
@@ -103,9 +95,6 @@ export function PinnedStrip({
     }
   };
 
-  // Cards here aren't in the grid, so the grid's keys don't reach them;
-  // the same keys act on the focused card here, and Alt with an arrow key
-  // moves it in the row.
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const cardId = (event.target as HTMLElement).dataset?.cardId;
     if (!cardId || event.defaultPrevented || event.repeat) {
@@ -164,8 +153,6 @@ export function PinnedStrip({
   }
 
   return (
-    // A soft panel with a pin badge on its edge marks the row, so its cards
-    // don't each show a pin.
     <section
       aria-labelledby="pinned-strip-title"
       className="bg-muted/50 relative mt-3 mb-6 rounded-2xl px-4 pt-2 pb-0 sm:px-5 sm:pt-3 sm:pb-1 [&_[data-pin-mark]]:hidden"
@@ -262,9 +249,6 @@ function PinnedStripItem({
     <li
       className={cn(
         "relative w-48 shrink-0 cursor-grab touch-pan-x snap-start sm:w-56",
-        // Every card here is one tile of the same height: pictures crop to
-        // it, and links and documents drop their footer, so nothing here has
-        // a caption.
         "[--card-tile-height:10.5rem] [&_[data-card-footer]]:hidden",
         isDragging && "z-30 cursor-grabbing opacity-80"
       )}

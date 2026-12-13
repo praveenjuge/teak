@@ -6,7 +6,6 @@ export interface ExifFacts {
   iso?: number;
   make?: string;
   model?: string;
-  /** The camera's clock time as epoch ms, read as if that clock were UTC. */
   takenAtClock?: number;
   /** Minutes east of UTC from the EXIF offset, when the camera recorded one. */
   takenAtOffset?: number;
@@ -122,7 +121,6 @@ const clockTime = (original: string | undefined): number | undefined => {
 const offsetMinutes = (offset: string | undefined): number | undefined => {
   const match = offset?.match(OFFSET);
   const minutes = match ? Number(match[2]) * 60 + Number(match[3]) : Number.NaN;
-  // Real zones run from UTC-12:00 to UTC+14:00.
   if (!match || Number(match[3]) > 59 || minutes > 14 * 60) {
     return;
   }

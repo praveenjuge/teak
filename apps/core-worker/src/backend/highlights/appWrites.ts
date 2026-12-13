@@ -7,8 +7,6 @@ import {
   updateHighlightNote,
 } from "./highlights";
 
-// The app API's highlights mutations in the backend (`highlight/highlights.ts`),
-// made in the reader.
 export const HIGHLIGHT_APP_WRITES: AppWrites = {
   "highlight/highlights:create": appWrite(
     Schema.Struct({

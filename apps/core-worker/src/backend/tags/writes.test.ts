@@ -16,12 +16,6 @@ import { runWrite } from "../writes/run";
 import { VaultDocs } from "../writes/store";
 import { listTagSummary } from "./queries";
 
-// Renaming, merging and deleting tags across the library, in a test vault:
-// the cards each operation rewrites (user and AI tags, in Trash and Archive
-// too), the tag rows, counts and summary they leave, folders that follow the
-// tag, the operation's progress through its passes (the second one a vault
-// task, 2 s later), and how the app API and `/v1` answer.
-
 let world: Scenario;
 
 beforeEach(async () => {
@@ -29,7 +23,6 @@ beforeEach(async () => {
   await world.put("users", [userDoc()]);
 });
 
-/** A card stored as `insertCard` stores one, with its tag rows. */
 const insert = (fields: Partial<NewCard>) =>
   runWrite(
     world.writeStores,
@@ -64,7 +57,6 @@ const start = (
     ...(to === undefined ? {} : { to }),
   });
 
-/** Runs the vault tasks due a minute from now: an operation's next pass. */
 const nextPass = () => runTasks(world, Date.now() + 60_000);
 
 const card = (id: string) =>
@@ -277,7 +269,6 @@ describe("tag operations", () => {
     ]);
     expect(operation(body._id)).toMatchObject({ pass: 2, changed: 1 });
     await nextPass();
-    // The second pass finds the rows already in the new casing.
     expect(operation(body._id)).toMatchObject({
       status: "completed",
       processed: 1,

@@ -11,7 +11,6 @@ interface SimilarCardsViewProps {
   title?: string;
 }
 
-// The card the list is like is read only for its title, when none was given.
 const titleGiven = Atom.make(AsyncResult.initial<never, never>());
 
 export function SimilarCardsView({ cardId, title }: SimilarCardsViewProps) {

@@ -10,8 +10,6 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const refreshMediaUrl = mock(() =>
   Promise.resolve({ url: "https://files.teakvault.com/cards/clip-fresh.mp4" })
 );
-// The real hooks, over a fake app API: `refreshCardMediaUrl` answers with
-// `refreshMediaUrl`.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 transport.onCall(() => refreshMediaUrl());
@@ -94,7 +92,6 @@ test("a video whose link expired mid-playback carries on from the same moment", 
   expect(fresh.currentTime).toBe(42.5);
   expect(play).toHaveBeenCalled();
 
-  // Only once: a later reload of the same link starts where it's told to.
   fresh.currentTime = 3;
   await act(() => {
     fresh.dispatchEvent(new Event("loadedmetadata"));

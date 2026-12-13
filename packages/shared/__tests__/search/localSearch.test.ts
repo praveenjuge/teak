@@ -893,7 +893,6 @@ describe("filterLocalCards hidden cards", () => {
         );
       expect(ids("-confidential")).toEqual(["note"]);
       expect(ids("-tag:old")).toEqual(["pdf", "note"]);
-      // A card the server returned for this search keeps its answer.
       expect(ids("-confidential", { textMatchedByServer: true })).toEqual([
         "pdf",
         "note",

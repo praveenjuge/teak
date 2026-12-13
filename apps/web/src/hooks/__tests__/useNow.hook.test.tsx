@@ -30,7 +30,6 @@ afterEach(async () => {
 });
 
 test("a deadline still ahead when its timer fires is waited for again", async () => {
-  // The clock stands still, so the first timer fires before the deadline.
   const start = Date.now();
   setSystemTime(start);
   root = createRoot(document.createElement("div"));

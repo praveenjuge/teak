@@ -43,7 +43,6 @@ import {
 type CardDoc = Doc<"cards">;
 type SearchDoc = Doc<"cardSearchDocuments">;
 
-/** The card fields a card's tag rows copy. */
 const TAG_ROW_CARD_FIELDS = [
   "tags",
   "aiTags",
@@ -55,7 +54,6 @@ const TAG_ROW_CARD_FIELDS = [
   "savedAt",
 ] as const satisfies readonly (keyof CardDoc)[];
 
-/** `CARD_CHANGE_FIELDS`: a write that changes none of these skips the hook. */
 export const CARD_CHANGE_FIELDS: ReadonlySet<string> = new Set([
   ...CARD_SEARCH_TEXT_FIELDS,
   ...TAG_ROW_CARD_FIELDS,
@@ -64,7 +62,6 @@ export const CARD_CHANGE_FIELDS: ReadonlySet<string> = new Set([
   "url",
   "sourceUrl",
   "aiTranscriptCharCount",
-  // Highlight writes set these; a note edit runs the hook itself.
   "hasHighlights",
   "highlightCount",
 ]);
@@ -80,7 +77,6 @@ const searchRowOf = (ctx: WriteContext, cardId: string): SearchDoc | null => {
   return rows[0] ?? null;
 };
 
-/** The card's highlights as search text, in the order the reader made them. */
 const highlightTextOf = (ctx: WriteContext, card: CardDoc) =>
   card.hasHighlights
     ? highlightSearchText(

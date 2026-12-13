@@ -189,7 +189,6 @@ describe("createPendingHighlightIds", () => {
 
 describe("optimisticHighlightId", () => {
   test("names a new highlight by its passage, so a replayed update keeps the id", () => {
-    // A pending optimistic update runs again whenever results arrive.
     const span = { start: 2, end: 5 };
     expect(optimisticHighlightId(span)).toBe(optimisticHighlightId(span));
     expect(optimisticHighlightId({ start: 2, end: 6 })).not.toBe(

@@ -36,7 +36,6 @@ const KEYWORDS = new Set([
   "while",
 ]);
 
-/** A JSON key as a Kotlin property name. */
 export const kotlinIdentifier = (raw: string): string => {
   const name = /^[A-Za-z_][A-Za-z0-9_]*$/.test(raw) ? raw : Str.camelCase(raw);
   const safe = /^[A-Za-z_]/.test(name) ? name : `v${name}`;
@@ -60,11 +59,8 @@ export const kdoc = (doc: string | undefined, indent: string) =>
     : [];
 
 export interface KotlinOptions {
-  /** Structs that write a null they hold (bodies), by path. */
   readonly encodesNulls?: ReadonlySet<string>;
-  /** The object every type is nested in. */
   readonly namespace: string;
-  /** Query structs, by path: the lines of their `items`. */
   readonly queryItems?: ReadonlyMap<string, readonly string[]>;
 }
 
@@ -190,7 +186,6 @@ const printNode = (
   ];
 };
 
-/** Every declaration, nested as its path says, under the namespace object. */
 export const kotlinDeclarations = (
   declarations: readonly NativeDeclaration[],
   options: KotlinOptions
@@ -202,7 +197,6 @@ export const kotlinDeclarations = (
 
 type Struct = Extract<NativeDeclaration, { _tag: "Struct" }>;
 
-/** How a query parameter's one value is written, as a Kotlin expression. */
 const kotlinQueryValue = (
   type: NativeType,
   value: string,
@@ -224,10 +218,6 @@ const kotlinQueryValue = (
     })
   );
 
-/**
- * A query struct's `items`: its fields as query parameters, in the schema's
- * order, a list as one pair per value and an absent field as none.
- */
 export const kotlinQueryItems = (
   declaration: Struct,
   isEnum: (path: readonly string[]) => boolean
@@ -262,7 +252,6 @@ export interface KotlinRequest {
     | undefined;
 }
 
-/** A function that builds one operation's `Request` from typed arguments. */
 export const kotlinRequestFunction = (request: KotlinRequest): string => {
   const parameters = [
     ...request.parameters.map((name) => `${kotlinIdentifier(name)}: String`),

@@ -6,7 +6,6 @@ import { useMutation } from "@/lib/appStore";
 import { useScoped } from "@/lib/scoped";
 import { semanticSearchText } from "../lib/cardsSearchState";
 
-// What it stores reaches the screen through the card search it ranks.
 const SEARCH_RESULTS = {
   invalidates: [[APP_QUERY_ROOT, "listLibraryCards"]],
   ordered: false,
@@ -20,10 +19,6 @@ const SEARCH_RESULTS = {
  * "Nothing found" before its matches landed.
  */
 export const SEMANTIC_EMPTY_STATE_WAIT_MS = 6000;
-/**
- * An action answers without waiting for the grid's query to read the ranking
- * it stored, so a found ranking gets this long to reach the grid.
- */
 export const SEMANTIC_RESULTS_LAND_MS = 500;
 
 export type SemanticSearchOutcome =

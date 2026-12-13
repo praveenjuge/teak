@@ -1,11 +1,3 @@
-/**
- * Prints the launch environment that signs the app in to this checkout's
- * running E2E stack as a fresh emulator account:
- *   bun --no-env-file run apps/apple/scripts/e2e-session.ts
- * With `--runner-env`, prints the stack's URLs as shell exports for
- * apps/apple/scripts/ui-tests.sh instead.
- */
-
 import { Effect } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { EMULATOR_CLIENT_ID } from "../../../scripts/dev/local-stack/config.ts";
@@ -32,10 +24,6 @@ export const launchEnvironment = (session: E2eSession) => ({
 
 const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
-/**
- * The XCUITest runner's environment: the stack's URLs, as shell exports. The
- * app calls the app API through the stack's edge proxy, as release builds do.
- */
 export const runnerExports = (
   urls: Pick<E2eUrls, "appOrigin" | "edgeApiUrl" | "emulatorOrigin">
 ): string =>

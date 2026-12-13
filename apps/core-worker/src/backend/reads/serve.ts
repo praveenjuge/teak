@@ -48,10 +48,6 @@ export const notServedBody = (what: string) => ({
   error: `the backend doesn't serve ${what} yet`,
 });
 
-/**
- * The answer to one read in the caller's vault. A ported read's own
- * failure is already its answer; anything it throws stays a defect.
- */
 export const readAnswer = Effect.fn("readAnswer")(function* (
   stores: ReadStores,
   env: ReadEnv,
@@ -91,7 +87,6 @@ export const readAnswer = Effect.fn("readAnswer")(function* (
   );
 });
 
-/** `readAnswer` as a Promise. */
 export const serveRead = (
   stores: ReadStores,
   env: ReadEnv,

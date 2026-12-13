@@ -1,11 +1,6 @@
 engine biome(1.0)
 language js(typescript, jsx)
 
-// Words people read come from the @teak/i18n catalog (the Translating docs page).
-// noJsxLiterals covers text between tags; this covers the attributes,
-// toasts and locale literals it can't see.
-
-// "Teak" is the product's name in every language, and a URL reads the same.
 pattern words() {
   and { r"(?s).*[A-Za-z]{2,}.*",
   not r"[\x22'`]?Teak[\x22'`]?",
@@ -33,7 +28,6 @@ pattern string_with_words() {
 pattern attribute_with_words() {
   JsxAttribute(name=$name, initializer=$value) where {
     $name <: read_aloud_attribute(),
-    // A t("key") call or a comparison inside the value isn't text.
     $value <: contains string_with_words() until or {
       JsCallExpression(),
       JsBinaryExpression()

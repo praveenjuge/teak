@@ -1,6 +1,3 @@
-// The text a card is embedded from and its hash (search by meaning): pure,
-// so every caller builds the same text.
-
 import type { Doc } from "@teak/api/appApi/model";
 import { ARTICLE_EMBEDDING_OPENING_CHARS } from "@teak/shared/article";
 import { cardLinkTokensToText } from "@teak/shared/cardLinks";
@@ -11,7 +8,6 @@ import { runCrypto, sha256Hex } from "../../services/crypto";
 const BODY_CHARS = 2000;
 const MAX_TEXT_CHARS = 8000;
 
-/** The card fields `buildEmbeddingText` reads. */
 const EMBEDDING_TEXT_FIELDS = [
   "aiOcrText",
   "aiSummary",
@@ -26,16 +22,10 @@ const EMBEDDING_TEXT_FIELDS = [
   "visualStyles",
 ] as const satisfies readonly (keyof Doc<"cards">)[];
 
-/** Its transcript, when there is one, is read in from `cardTextContents`. */
 export type EmbeddableCard = WithTranscript<
   Pick<Doc<"cards">, (typeof EMBEDDING_TEXT_FIELDS)[number]>
 >;
 
-/**
- * Every card field a card's embedding depends on: the text fields, the type
- * the hash includes, and the fields that say which extracted text (and
- * transcript) the embedding job reads with them.
- */
 export const EMBEDDING_INPUT_FIELDS = [
   ...EMBEDDING_TEXT_FIELDS,
   "type",
@@ -49,12 +39,10 @@ const embeddingInputOf = (
   card: Doc<"cards">,
   field: (typeof EMBEDDING_INPUT_FIELDS)[number]
 ) =>
-  // Only a ready article's text is read, so its other states embed alike.
   field === "article"
     ? card.article?.status === "ready" && card.article.textKey
     : card[field];
 
-/** Whether a write changed anything the card's embedding is built from. */
 export const embeddingInputsChanged = (
   previous: Doc<"cards">,
   card: Doc<"cards">

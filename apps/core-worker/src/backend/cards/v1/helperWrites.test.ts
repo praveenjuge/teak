@@ -10,9 +10,6 @@ import {
 import { testSession, writeV1 } from "../../test/writeCalls";
 import { startVaultSetup } from "../../vault/setup";
 
-// The `/v1` helpers behind Teak's app screens, as a Teak app's session
-// calls them: Trash, top sites, card links, link checks and link pastes.
-
 let world: Scenario;
 
 beforeEach(async () => {

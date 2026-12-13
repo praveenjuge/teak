@@ -101,7 +101,6 @@ export function CardPreview({
 
 export const READ_STAGE_CLASS = "px-5 py-8 md:px-10 md:py-12";
 
-/** Preview · Read: the chosen one is filled, so it reads at a glance. */
 const STAGE_VIEW_ITEM_CLASS =
   "px-3 data-pressed:bg-foreground data-pressed:text-background data-pressed:hover:bg-foreground/90 data-pressed:hover:text-background";
 
@@ -182,7 +181,6 @@ export const useStageView = (
   };
 };
 
-/** The sticky Preview · Read switch over a card that has a reader view. */
 export function StageViewToggle({
   stage,
 }: {
@@ -216,7 +214,6 @@ export function StageViewToggle({
   );
 }
 
-/** The card itself, left of the sidebar: its preview, or its reader view. */
 export function CardStageMain({
   card,
   cardLinks,

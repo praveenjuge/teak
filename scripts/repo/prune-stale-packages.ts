@@ -51,7 +51,6 @@ const prune = Effect.fn("pruneStalePackages")(function* (root: string) {
     yield* Console.log(
       `Removed ${path}: bun.lock no longer installs it there.`
     );
-    // Drop the commands it linked, which now point nowhere.
     const bin = join(
       root,
       path.slice(0, path.indexOf("/node_modules/")),

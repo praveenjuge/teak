@@ -10,7 +10,6 @@ const shareTextParams = Object.fromEntries(
   SHARE_TEXT_FIELDS.map((field) => [field, field])
 ) as Record<ShareTextField, ShareTextField>;
 
-// The PWA manifest, served at /manifest.webmanifest.
 export function webManifest() {
   return {
     name: "Teak",

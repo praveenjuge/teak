@@ -51,7 +51,6 @@ export const filled = (
 export const nonEmptyString = filled();
 
 const ID_PATTERN = /^[A-Za-z0-9_-]+$/;
-// Teak ids are letters, digits, `_` and `-`.
 /** A Teak id; `description` says which one, in the tool's JSON Schema. */
 export const teakId = (description?: string) =>
   filled({ pattern: ID_PATTERN.source }, description).check(
@@ -206,8 +205,6 @@ const crossFieldIssues = (
   if (failure._tag === "None") {
     return [];
   }
-  // A field's own check already failed on the tool's fields; only the
-  // body's rules across fields (issues at its root) are new here.
   return leaves(failure.value.issue)
     .filter((leaf) => leaf._tag !== "Pointer")
     .map(leafMessage);

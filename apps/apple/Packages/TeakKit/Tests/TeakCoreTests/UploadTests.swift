@@ -207,7 +207,6 @@ private func pipeline(_ transport: ScriptedTransport) -> UploadPipeline {
         }
     }
 
-    /// Android's API client test checks the same codes.
     @Test func wordsKnownCodesInTheAppsLanguage() async {
         await #expect(throws: TeakError(code: "DUPLICATE_NAME", message: "A folder with this name already exists")) {
             try await call(409, ["code": "DUPLICATE_NAME", "error": "Server words"])

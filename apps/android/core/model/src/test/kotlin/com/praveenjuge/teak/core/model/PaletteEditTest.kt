@@ -5,7 +5,6 @@ import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Runs the rows in `palette.json`, which the server's `parsePaletteHex`, the web's `paletteEditing` and Apple's `PaletteEdit` run too. */
 class PaletteEditTest {
     @Serializable
     private data class Typed(val input: String, val hex: String?)

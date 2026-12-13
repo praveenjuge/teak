@@ -87,8 +87,6 @@ export const AUTH_ERROR_CODES = ERROR_CODES.filter(
   (code) => errorKindFor(code) === "auth"
 );
 
-// Each client says what to do in its own words (`teak login`, Sign In, the
-// extension popup); these name none of them.
 const DEFAULT_MESSAGE: Partial<Record<TeakErrorKind, string>> = {
   auth: "Sign in to Teak again, or use a valid API key.",
   network: "Unable to reach Teak.",

@@ -8,7 +8,6 @@ import { useScoped } from "@/lib/scoped";
 import { semanticSearchText } from "../lib/cardsSearchState";
 import { type LibraryArgs, libraryQuery } from "../lib/librarySearch";
 
-// What it stores reaches the screen through the card search it ranks.
 const SEARCH_RESULTS = {
   invalidates: [[APP_QUERY_ROOT, "listLibraryCards"]],
   ordered: false,
@@ -40,7 +39,6 @@ export function useRelevanceRanking(
           }).pipe(
             Effect.map(({ outcome }) => outcome === "ok"),
             Effect.orElseSucceed(() => false),
-            // Held no longer than this: then the plain order shows.
             Effect.timeoutOrElse({
               duration: RELEVANCE_HOLD_MS,
               orElse: () => Effect.succeed(false),

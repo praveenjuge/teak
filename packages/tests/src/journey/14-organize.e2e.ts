@@ -91,7 +91,6 @@ test("organize a library across the web, API, CLI and MCP", {
       .toEqual(["inspiration"]);
 
     await gotoApp(browser, "/?q=tag%3Ainspiration");
-    // The grid's first paint keeps a hidden measuring copy of each card.
     await expect(screen.getByText(first, { exact: false }).first()).toBeVisible(
       {
         timeout: 30_000,
@@ -153,8 +152,6 @@ test("organize a library across the web, API, CLI and MCP", {
     await screen.getByRole("link", "Archive").click();
     await expect(onScreenText(screen, first)).toBeVisible({ timeout: 30_000 });
 
-    // Trash takes a card off the folder's count and the plan's; restoring
-    // puts it back on both.
     const used = (await api.me()).cardCount;
     await api.cards.delete(secondCard.cardId);
     await expect

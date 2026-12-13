@@ -32,7 +32,6 @@ struct TimeSearchRows: Decodable, Sendable {
 @Suite(.english) struct TimeSearchTests {
     static let fixture = Fixtures.load("timeSearch", as: TimeSearchRows.self)
 
-    /// `timeSearch.json`'s `now` and zone, which match `tuesdayNoon` in New York.
     @Test func theFixtureIsTuesdayNoonInNewYork() throws {
         let fixture = Self.fixture
         let zone = try #require(TimeZone(identifier: fixture.timeZone))
@@ -284,7 +283,6 @@ struct TimeSearchRows: Decodable, Sendable {
         let columns: [Row]
     }
 
-    /// `cardGrid.json`, which Android's `CardGrid` reads too.
     @Test func usesMoreColumnsAsTheWindowWidens() {
         for row in Fixtures.load("cardGrid", as: ColumnRows.self).columns {
             #expect(CardGrid.columnCount(width: row.width) == row.columns, "\(row.width) points")
@@ -292,16 +290,13 @@ struct TimeSearchRows: Decodable, Sendable {
     }
 
     @Test func keepsColumnsOffTheFold() {
-        // Whole inner display, fold at its center: two even columns each side.
         #expect(CardGrid.foldedColumns(width: 951, foldMinX: 460, foldMaxX: 490)
                 == .init(leading: 2, trailing: 2, columnWidth: 208, leadingInset: 16, foldSpacing: 62))
-        // Beside the sidebar the fold is off-center: one column before it, two after, all as narrow as the narrowest.
         #expect(CardGrid.foldedColumns(width: 570, foldMinX: 160, foldMaxX: 190)
                 == .init(leading: 1, trailing: 2, columnWidth: 128, leadingInset: 16, foldSpacing: 62))
         // What the iPhone Duo simulator reports beside the sidebar: the wider side fits two columns of the narrow side's width.
         #expect(CardGrid.foldedColumns(width: 567, foldMinX: 175.5, foldMaxX: 215.5)
                 == .init(leading: 1, trailing: 2, columnWidth: 143, leadingInset: 16.5, foldSpacing: 72))
-        // A sliver before the fold gets no column; the grid starts after it.
         #expect(CardGrid.foldedColumns(width: 570, foldMinX: 40, foldMaxX: 70)
                 == .init(leading: 0, trailing: 2, columnWidth: 228, leadingInset: 86, foldSpacing: 62))
         #expect(CardGrid.foldedColumns(width: 200, foldMinX: 90, foldMaxX: 110) == nil)
@@ -331,7 +326,6 @@ struct TimeSearchRows: Decodable, Sendable {
         #expect(CardGrid.estimatedHeight(matched, columnWidth: 180) == plain + 44, "a matched highlight adds its two lines")
     }
 
-    /// Reference values from `getAudioWaveHeight("k17abc123", i)` in packages/shared/audioWave.ts.
     @Test func drawsTheSameWaveformAsTheWeb() {
         let heights = CardGrid.waveformHeights(seed: "k17abc123")
         #expect(heights.count == 45)

@@ -18,9 +18,6 @@ import {
 import { extractPaletteColors } from "@teak/shared/utils/colorUtils";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 
-// The public API's write bodies: each check returns why an input is
-// refused, or the cleaned value.
-
 const FILE_CARD_TYPES = ["image", "video", "audio", "document"] as const;
 const NOTES_MAX_BYTES = 256 * 1024;
 
@@ -104,7 +101,6 @@ interface CreateCardFields {
   tags?: string[];
 }
 
-/** What the uploader measured: a video's size, a recording's length and time. */
 export interface FileFacts {
   duration?: number;
   height?: number;
@@ -155,10 +151,6 @@ export interface CreateContentCardPayload extends CreateCardFields {
   pageSnapshotKey?: string;
   sourceTitle?: string;
   sourceUrl?: string;
-  /**
-   * When the link's card is in Trash: `report` saves nothing and answers
-   * `inTrash`; `restore` brings that card back.
-   */
   trashedDuplicate?: "report" | "restore";
   url?: string;
 }

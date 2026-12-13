@@ -7,12 +7,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.praveenjuge.teak.core.model.UiText
 
-/**
- * Teak's text for a catalog key, in the app's language: `tr("native.library.title")`.
- * The resources come from `packages/i18n` through `apps/android/scripts/i18n.ts`.
- * A message with a plural takes its [count]; [args] fill the other placeholders, in the
- * order the English message first uses them.
- */
 fun Resources.tr(key: String, vararg args: Any, count: Int? = null): String {
     val values = buildList {
         count?.let(::add)
@@ -33,7 +27,6 @@ fun Resources.text(text: UiText): String = when (text) {
 @Composable
 @ReadOnlyComposable
 fun tr(key: String, vararg args: Any, count: Int? = null): String {
-    // Reading the configuration recomposes this text when the language changes.
     LocalConfiguration.current
     return LocalContext.current.resources.tr(key, *args, count = count)
 }

@@ -29,7 +29,6 @@ import type { useCardSteps } from "./useCardSteps";
 interface CardCommandsOptions {
   card: ClientCard | null | undefined;
   cardId?: string | null;
-  /** Saves what's unsaved, then closes the card. */
   closeAfterAction: (options?: { keepsCard?: boolean }) => Promise<void>;
   contentRef: RefObject<HTMLDivElement | null>;
   copyImage?: () => void;
@@ -51,11 +50,6 @@ interface CardCommandsOptions {
   tagInputRef: RefObject<HTMLInputElement | null>;
 }
 
-/**
- * What the open card can do, and the ways to do it: its keys, its sidebar
- * cells, its main button and its "More actions" menu all run the same
- * commands.
- */
 export function useCardCommands({
   card,
   cardId,
@@ -92,8 +86,6 @@ export function useCardCommands({
       openCardRef.current = cardId;
     })
   );
-  // Archive closes at once: the card stays in the library. Trash, Restore and
-  // Delete forever close once they have happened, if the card is still open.
   const act = (action: RunnableCardActionId) => {
     if (!can(action)) {
       return;
@@ -124,8 +116,6 @@ export function useCardCommands({
     fire(done);
   };
   const canDownload = Boolean(card?.fileName && isFileCardType(card.type));
-  // What C and "Copy" copy: the same as the card in a grid (cardCopyKind),
-  // with a note's text as it is being edited.
   const copyKind = card ? cardCopyKind(card) : null;
   const copyableText =
     card && copyKind !== "image"
@@ -169,13 +159,9 @@ export function useCardCommands({
     (field === "notes" ? notesRef : tagInputRef).current?.focus();
   };
 
-  // Add to folder opens once the menu has closed. Opened at once, the
-  // closing menu took focus back from it and then unmounted, leaving focus
-  // on the page, so every card key went dead after the dialog closed.
   const { finalFocus: menuFinalFocus, runAfterClose } = useRunAfterClose();
   const openFoldersFromMenu = () =>
     runAfterClose(() => {
-      // The dialog gives focus back to what had it when it opened: the card.
       contentRef.current?.focus();
       openFolders();
     });

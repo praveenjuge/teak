@@ -22,14 +22,8 @@ const MAX_TAGS = 50;
 const MAX_TAG_LENGTH = 64;
 const NOTE_SAVED_MS = 1000;
 
-// The popup can't know the account's language before sign-in, so it follows the
-// browser's: every label comes from `_locales` (generated from packages/i18n).
 const t = (name) => browser.i18n.getMessage(name) || name;
 
-/**
- * The saved card: what Teak has, and what the person has typed since.
- * `failed` holds the change that failed, so Retry sends it again.
- */
 const emptyCard = () => ({
   failed: undefined,
   id: "",
@@ -79,7 +73,6 @@ const hostOf = (url) => {
   }
 };
 
-/** A native reply's text: Teak's own `code` in the popup's language, or the backend's `message`. */
 const detail = (response, fallback) => {
   const known =
     typeof response.code === "string"
@@ -99,9 +92,6 @@ const sameTags = (a, b) =>
 const strings = (value) =>
   Array.isArray(value) ? value.filter((item) => typeof item === "string") : [];
 
-// MARK: The toolbar icon
-
-/** Marks the tab's toolbar icon with ✓ while it shows a page in Teak. */
 const markTab = async (tabId, alreadySaved) => {
   if (tabId === undefined) {
     return;
@@ -114,8 +104,6 @@ const markTab = async (tabId, alreadySaved) => {
     }),
   ]).catch(() => undefined);
 };
-
-// MARK: The saved page
 
 const showPage = (tab) => {
   const host = hostOf(tab.url);
@@ -158,7 +146,6 @@ const renderTags = () => {
   renderSuggestions();
 };
 
-/** The library's tags that start with what's typed (or contain it), minus ones on the card. */
 const suggestions = () => {
   const query = tagInput.value.trim().toLowerCase();
   const taken = new Set(card.tags.map((tag) => tag.toLowerCase()));
@@ -185,7 +172,6 @@ const renderSuggestions = () => {
     option.tabIndex = -1;
     option.dir = "auto";
     option.textContent = tag;
-    // Keeps focus in the field, so it doesn't blur and save first.
     option.addEventListener("mousedown", (event) => event.preventDefault());
     option.addEventListener("click", () => {
       addTag(tag);
@@ -216,10 +202,8 @@ const showError = (text) => {
   document.body.classList.toggle("has-detail-error", Boolean(text));
 };
 
-/** Sends one change to Teak, keeping it for Retry when it fails. */
 const sendChange = async (change) => {
   showError("");
-  // Counted as sent right away, so a second Return or blur doesn't send it twice.
   if (change.tags) {
     card.savedTags = change.tags;
   }
@@ -285,8 +269,6 @@ const showSaved = (reply, tab) => {
   return markTab(tab.id, alreadySaved);
 };
 
-// MARK: Flow
-
 const saveCurrentPage = async () => {
   setState("checking", "Teak", t("checkingSession"));
 
@@ -332,7 +314,6 @@ const saveCurrentPage = async () => {
 
 const openLink = async (response) => {
   if (response.status === "open-url" && typeof response.url === "string") {
-    // iPhone and iPad: Safari opens Teak from a tab.
     await browser.tabs.create({ url: response.url });
   }
 };
@@ -379,8 +360,6 @@ const run = async () => {
   }
 };
 
-// MARK: Wiring
-
 if (document.documentElement) {
   document.documentElement.lang = browser.i18n.getUILanguage();
 }
@@ -421,7 +400,6 @@ tagInput.addEventListener("keydown", (event) => {
 note.addEventListener("blur", () => {
   saveNote();
 });
-// Retry shows only while a change has failed.
 detailRetry.addEventListener("click", () => {
   sendChange(card.failed);
 });

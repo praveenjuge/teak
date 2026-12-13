@@ -84,7 +84,6 @@ class LibraryViewModelTest {
     @Test
     fun `cards kept on screen while Trash loads can't be selected or deleted`() = runTest {
         repository.summaries.value = listOf(summary("a"), summary("b"))
-        // Trash never answers here, like a slow first page on a bad connection.
         val slowTrash = object : CardsRepository by repository {
             override fun page(query: CardQuery, cursor: String?, numItems: Int) =
                 if (query.filters.trashOnly) emptyFlow() else repository.page(query, cursor, numItems)
@@ -110,7 +109,6 @@ class LibraryViewModelTest {
     fun `cards stay usable during a pull to refresh, not after switching views`() = runTest {
         repository.summaries.value = listOf(summary("a"))
         var answered = false
-        // Only the first page ever answers, so the refresh and the new view both stay loading.
         val slowAfterFirst = object : CardsRepository by repository {
             override fun page(query: CardQuery, cursor: String?, numItems: Int) =
                 if (answered) emptyFlow() else repository.page(query, cursor, numItems).also { answered = true }
@@ -127,7 +125,6 @@ class LibraryViewModelTest {
         advanceUntilIdle()
         assertFalse(viewModel.state.value.canActOnCards)
 
-        // A pull to refresh before Trash answers still shows Home's cards, so they stay out of reach.
         viewModel.refresh()
         advanceUntilIdle()
         assertTrue(viewModel.state.value.paged.isRefreshing)
@@ -177,7 +174,6 @@ class LibraryViewModelTest {
         viewModel.onSearchChange("design")
         advanceTimeBy(LibraryViewModel.SEARCH_DEBOUNCE_MS + 1)
 
-        // The pinned row's own query aside.
         assertEquals(listOf("", "design"), repository.queries.map { it.search } - "is:pinned")
     }
 

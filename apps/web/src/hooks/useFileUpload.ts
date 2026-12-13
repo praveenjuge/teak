@@ -11,7 +11,6 @@ import {
   useFileUploadCore,
 } from "./useFileUploadCore";
 
-/** A refused `/v1` call as the upload steps report it. */
 const refusal = (error: unknown) => {
   const refused = refusalOf(error);
   return refused

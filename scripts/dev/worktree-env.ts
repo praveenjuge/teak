@@ -102,12 +102,10 @@ export const isUsableSlot = (slot: number): boolean =>
   slot < SLOT_COUNT &&
   stackPorts(slotPorts(slot)).every((port) => !RESERVED_PORTS.has(port));
 
-/** Every slot is leased or has a busy port. */
 export class NoFreeSlot extends Data.TaggedError("NoFreeSlot")<{
   readonly message: string;
 }> {}
 
-/** The shared lease lock stayed taken, or the lease file couldn't be written. */
 export class WorktreeLeaseFailed extends Data.TaggedError(
   "WorktreeLeaseFailed"
 )<{ readonly message: string; readonly cause?: unknown }> {}

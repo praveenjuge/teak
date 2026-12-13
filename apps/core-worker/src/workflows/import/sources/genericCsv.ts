@@ -19,11 +19,6 @@ const ROW_PROBLEMS: Record<CsvRowProblem, string> = {
 
 export type CsvField = "url" | "title" | "tags" | "folder" | "note" | "created";
 
-/**
- * The header names each field answers to. Headers match after trimming,
- * lowercasing and dropping `_`, `-` and spaces, so "Date_Added" and
- * " date added " both mean `created`.
- */
 export const CSV_HEADER_ALIASES: Record<CsvField, readonly string[]> = {
   url: ["url", "link", "href", "address", "website"],
   title: ["title", "name"],
@@ -67,13 +62,6 @@ export function splitCsvTags(cell: string): string[] {
   return cell.split(separator).map((tag) => tag.trim().replace(/^#+/, ""));
 }
 
-/**
- * Any comma-, semicolon- or tab-separated CSV (the header line decides) with
- * a header row naming its columns (see
- * `CSV_HEADER_ALIASES`). Unknown columns are ignored; every row becomes a
- * link. Rows are numbered as a spreadsheet shows them, the header being
- * row 1 and blank lines counting.
- */
 export function parseGenericCsv(csv: string): ParsedBookmarkItem[] {
   const text = csv.charCodeAt(0) === 0xfe_ff ? csv.slice(1) : csv;
   const {

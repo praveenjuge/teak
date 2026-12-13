@@ -93,7 +93,6 @@ describe("web security headers", () => {
         .find((directive) => directive.startsWith("connect-src "))
         ?.split(" ");
       expect(connect).toContain("https://teakvault.com");
-      // The live library socket, on that origin only.
       expect(connect).toContain("wss://teakvault.com");
     } finally {
       if (previous === undefined) {
@@ -265,7 +264,6 @@ describe("configured local backend security policy", () => {
         .split("; ")
         .find((d) => d.startsWith("connect-src "))!;
       expect(connect.split(" ")).toContain(url);
-      // The app API's own live library socket, and no other.
       expect(connect.split(" ")).toContain(url.replace("http:", "ws:"));
       expect(connect.split(" ")).not.toContain("ws:");
       for (const directive of [

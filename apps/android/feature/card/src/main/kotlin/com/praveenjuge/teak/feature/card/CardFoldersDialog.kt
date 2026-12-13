@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import com.praveenjuge.teak.core.i18n.tr
 import com.praveenjuge.teak.core.model.Folder
 
-/** The folders one card is in: check to add, uncheck to remove, or type a name to make a new one. */
 @Composable
 internal fun CardFoldersDialog(
     folders: List<Folder>,

@@ -3,10 +3,6 @@ import type { AnyTable } from "../schema/table";
 import * as vault from "../vault/schema";
 import { type TableCodec, tableCodec } from "./codec";
 
-/**
- * A table's name in the app's data model (`Doc<"cards">`), or
- * `<group>:<table>` for billing and API keys.
- */
 type TableName = string;
 
 // Where each table of a user's documents lives, a vault or D1, and why, and
@@ -54,10 +50,6 @@ const PER_USER = "One user's rows; nothing reads them across users.";
 const PER_USER_SWEPT =
   "One user's rows; the vault's own alarm sweeps them by expiry.";
 
-/**
- * Every table of a user's documents, a parent before its children (billing's
- * subscriptions follow its customers).
- */
 export const DOCUMENT_TABLES: readonly DocumentTable[] = [
   inGlobal(
     "users",
@@ -169,7 +161,6 @@ const codecs = new Map<string, TableCodec>(
   ])
 );
 
-/** The codec for a mapped table's rows. */
 export const codecFor = (spec: DocumentTable): TableCodec => {
   const codec = codecs.get(spec.name);
   if (!codec) {
@@ -178,6 +169,5 @@ export const codecFor = (spec: DocumentTable): TableCodec => {
   return codec;
 };
 
-/** The spec for a table name, if the map has it. */
 export const documentTable = (name: string): DocumentTable | undefined =>
   DOCUMENT_TABLES.find((spec) => spec.name === name);

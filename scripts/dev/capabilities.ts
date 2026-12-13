@@ -24,7 +24,6 @@ export class PinnedVersionsInvalid extends Data.TaggedError(
 
 export type VersionStatus = "ok" | "warn" | "mismatch";
 
-/** Same version: ok; same major.minor: warn (patch drift); else mismatch. */
 export const checkRuntimeVersion = (
   actual: string,
   required: string
@@ -84,7 +83,6 @@ const PackageJson = Schema.fromJsonString(
   })
 );
 
-/** The Bun and Node versions package.json pins. */
 export const readPinnedVersions = Effect.fn("readPinnedVersions")(function* (
   root: string
 ) {
@@ -220,7 +218,6 @@ const lockHash = Effect.fnUntraced(function* (root: string) {
     : Option.some(yield* digest.digestHex(Digest.sha256, lock.value));
 });
 
-/** Whether node_modules was installed by setup for this exact bun.lock. */
 export const isInstallStale = Effect.fn("isInstallStale")(function* (
   root: string
 ) {

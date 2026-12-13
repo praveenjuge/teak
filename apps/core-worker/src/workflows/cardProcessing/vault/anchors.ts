@@ -19,7 +19,6 @@ import { insertDispatch } from "../../../backend/writes/outbox";
 
 const ANCHOR_KIND = "anchorPendingHighlights";
 
-/** Queues the anchoring of a card's waiting highlights. */
 export const queueHighlightAnchoring = (ctx: WriteContext, cardId: string) => {
   insertDispatch(ctx, {
     key: `highlights:${cardId}`,
@@ -49,7 +48,6 @@ registerDispatchKind(ANCHOR_KIND, {
                 {
                   highlightId,
                   ...anchor,
-                  // The text as found, so the quote matches its offsets.
                   quote: text.slice(anchor.start, anchor.end),
                 },
               ]

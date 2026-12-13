@@ -31,7 +31,6 @@ import kotlinx.coroutines.launch
 
 data class EditAlert(val title: UiText, val message: UiText)
 
-/** The `[[` picker for a note: the cards found for [query], null while the first search runs. */
 data class LinkPickerState(val query: String, val cards: List<LinkedCard>? = null, val failed: Boolean = false) {
     val isLoading: Boolean get() = cards == null && !failed
 }
@@ -39,17 +38,13 @@ data class LinkPickerState(val query: String, val cards: List<LinkedCard>? = nul
 data class CardEditUiState(
     val isLoading: Boolean = true,
     val card: Card? = null,
-    /** The card never loaded because its subscription failed, so it's an error, not a deleted card. */
     val loadFailed: Boolean = false,
     val draft: CardEditDraft? = null,
     val newTag: String = "",
     val isSaving: Boolean = false,
     val alert: EditAlert? = null,
-    /** Shown after adding a tag that hides the card: "Hidden. Search #secret to see it." */
     val hiddenHint: UiText? = null,
-    /** Open while a `[[` is being typed in a note. */
     val linkPicker: LinkPickerState? = null,
-    /** Where the note's cursor goes after a link is put in; null leaves it where the person put it. */
     val contentCursor: Int? = null,
 ) {
     val changes: List<CardFieldChange>
@@ -72,7 +67,6 @@ class CardEditViewModel @AssistedInject constructor(
     init {
         viewModelScope.launch {
             repository.card(cardId).collect { result ->
-                // A failed subscription keeps the card and the draft; only the server saying it's gone shows it missing.
                 if (result.isFailure) {
                     _uiState.update { state -> if (state.isLoading) state.copy(isLoading = false, loadFailed = true) else state }
                     return@collect
@@ -95,11 +89,9 @@ class CardEditViewModel @AssistedInject constructor(
     }
 
     private var openLink: CardLinks.OpenQuery? = null
-    /** Where the `[[` the picker was closed on starts: it stays closed until that `[[` goes. */
     private var dismissedLinkStart: Int? = null
     private var linkSearch: Job? = null
 
-    /** A typed change or a cursor move in the note or quote field; [cursor] is where the caret is. */
     fun updateContent(value: String, cursor: Int = value.length) {
         updateDraft { it.copy(editableContent = value) }
         _uiState.update { it.copy(contentCursor = null) }
@@ -117,7 +109,6 @@ class CardEditViewModel @AssistedInject constructor(
         _uiState.update { it.copy(contentCursor = result.cursor) }
     }
 
-    /** Escape, Back or a tap outside: closed until this `[[` is deleted. */
     fun dismissLinkPicker() {
         dismissedLinkStart = openLink?.start
         showLinkPicker(null)
@@ -132,7 +123,6 @@ class CardEditViewModel @AssistedInject constructor(
             return
         }
         if (previous?.query == open.query && _uiState.value.linkPicker != null) return
-        // The last answer stays up while the next one loads, so the list doesn't flash.
         _uiState.update { it.copy(linkPicker = it.linkPicker?.copy(query = open.query) ?: LinkPickerState(open.query)) }
         linkSearch?.cancel()
         linkSearch = viewModelScope.launch {
@@ -196,7 +186,6 @@ class CardEditViewModel @AssistedInject constructor(
     }
 
     private companion object {
-        /** As on the web: search once typing pauses. */
         const val LINK_SEARCH_DEBOUNCE_MS = 150L
     }
 

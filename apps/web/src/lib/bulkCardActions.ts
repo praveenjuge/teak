@@ -16,7 +16,6 @@ export interface BulkFolderTarget {
   fromFolderName?: string;
 }
 
-/** One request per this many cards: the most the server takes at once. */
 export const BULK_CHUNK_SIZE = MAX_BULK_CARD_IDS;
 
 export const UNDO_BULK_ACTION: Partial<Record<BulkCardAction, BulkCardAction>> =
@@ -109,10 +108,6 @@ const doneMessage = (
     : t(`done.${UNNAMED_FOLDER_DONE[action]}`, { count });
 };
 
-/**
- * Toast text for a bulk action. A folder action without a folder name says
- * "the folder".
- */
 export const bulkActionCopy = {
   progress: (
     action: BulkCardAction,
@@ -189,6 +184,5 @@ export const collectCardLinks = (cards: readonly ClientCard[]): string[] =>
     )
   );
 
-/** Whether there are cards and every one is a favorite. */
 export const allFavorited = (cards: readonly { isFavorited?: boolean }[]) =>
   cards.length > 0 && cards.every((card) => card.isFavorited === true);

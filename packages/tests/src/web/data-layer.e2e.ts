@@ -9,7 +9,6 @@ import { expect, test } from "./fixtures";
 // card still processing is read again until it settles.
 
 const BULK = "**/v1/cards/bulk";
-// The grid's pages, read with a query (`?limit=`), not meaning or relevance.
 const SEARCH = "**/v1/cards/library?**";
 
 const sleep = (ms: number) =>
@@ -17,13 +16,11 @@ const sleep = (ms: number) =>
     setTimeout(resolve, ms);
   });
 
-/** A write the test holds: the handler waits until the test lets it go. */
 interface HeldWrite {
   fail: () => void;
   send: () => void;
 }
 
-/** Holds every bulk card write until the test sends or fails it. */
 const holdWrites = async (browser: Browser) => {
   const held: HeldWrite[] = [];
   await browser.route(BULK, async (route: WebRoute) => {
@@ -43,7 +40,6 @@ const holdWrites = async (browser: Browser) => {
 const cardNamed = (screen: Screen, title: string) =>
   screen.getByRole("button", `Text: ${title}`, { exact: false });
 
-/** Whether the card's menu offers Unfavorite, as a favorited card's does. */
 const expectFavoritedOnScreen = async (
   { browser, screen }: { browser: Browser; screen: Screen },
   title: string,
@@ -75,7 +71,6 @@ test("a favorite shows before the server answers, and goes back when the write f
   const card = cardNamed(screen, title);
   await expect(card).toBeVisible({ timeout: 30_000 });
 
-  // Each write waits here until the test lets it through.
   const held = await holdWrites(browser);
 
   await card.focus();
@@ -86,7 +81,6 @@ test("a favorite shows before the server answers, and goes back when the write f
   held[0]?.send();
   await expect.poll(favoritedOnServer, { timeout: 15_000 }).toBe(true);
 
-  // Unfavorite, and have the server refuse it: the card is a favorite again.
   await card.focus();
   await browser.keyboard.press("f");
   await expect.poll(() => held.length).toBe(2);
@@ -113,13 +107,11 @@ test("writes reach the server one at a time, in the order they were made", async
 
   const sent = await holdWrites(browser);
 
-  // Favorite, then unfavorite at once.
   await card.focus();
   await browser.keyboard.press("f");
   await expect.poll(() => sent.length).toBe(1);
   await browser.keyboard.press("f");
   await expectFavoritedOnScreen({ browser, screen }, title, false);
-  // The unfavorite waits for the favorite to land.
   await sleep(1500);
   expect(sent.length).toBe(1);
 
@@ -128,13 +120,11 @@ test("writes reach the server one at a time, in the order they were made", async
   sent[1]?.send();
   await expect.poll(favoritedOnServer, { timeout: 15_000 }).toBe(false);
 
-  // Once the reads after both writes are in, the screen still agrees.
   await sleep(3000);
   await expectFavoritedOnScreen({ browser, screen }, title, false);
   expect(await favoritedOnServer()).toBe(false);
 });
 
-/** The search answer with the card shown as still being processed. */
 const markProcessing = (value: unknown, id: string): unknown => {
   if (Array.isArray(value)) {
     return value.map((item) => markProcessing(item, id));
@@ -182,20 +172,14 @@ test("a card still processing reads again until it settles, then stops", async (
     reads += 1;
     await answerAsProcessing(route);
   });
-  // A live change patches the card's tile from its own read, so that read
-  // sees it processing too.
   await browser.route(`**/v1/cards/${id}?**`, answerAsProcessing);
 
   await gotoApp(browser, "/");
   await expect(cardNamed(screen, before)).toBeVisible({ timeout: 30_000 });
 
-  // What processing writes shows up without a reload.
   await library.client.cards.update(id, { content: after });
   await expect(cardNamed(screen, after)).toBeVisible({ timeout: 15_000 });
 
-  // Once the card settles, the grid stops reading again. While live updates
-  // are up it reads work in progress every 15 s (LIVE_POLL_MS), so wait
-  // through two of those.
   card.processing = false;
   const settledFrom = reads;
   await expect

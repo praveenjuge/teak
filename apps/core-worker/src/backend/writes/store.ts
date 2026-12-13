@@ -30,14 +30,9 @@ const codecOf = (table: AnyTable): TableCodec => {
   return codec;
 };
 
-// The ID alphabet: lowercase base32 without i, l, o and u.
 const ID_ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";
 const ID_LENGTH = 32;
 
-/**
- * A new document ID, shaped as stored IDs are (32 characters of base32), so
- * every client and stored reference keeps treating IDs as opaque text.
- */
 export const newDocumentId = (): string => {
   const bytes = runCryptoSync(randomBytes(ID_LENGTH));
   let id = "";
@@ -47,9 +42,6 @@ export const newDocumentId = (): string => {
   return id;
 };
 
-// The clock stands still while a Worker computes, so every insert of one
-// write sees the same `Date.now()`. Creation times still have to order
-// inserts: each one is a little past the last.
 const CREATION_STEP = 1 / 1024;
 let lastCreationTime = 0;
 
@@ -58,13 +50,8 @@ const nextCreationTime = (now: number) => {
   return lastCreationTime;
 };
 
-/** A document's fields, with `undefined` for a field the write removes. */
 export type Fields = Record<string, unknown>;
 
-/**
- * The fields a document of `T` may set: its columns' names, so a field the
- * table has no column for fails to compile.
- */
 export type FieldsOf<T extends AnyTable> = {
   [K in Exclude<FieldOf<T>, "id" | "creationTime" | "seq">]?: unknown;
 };
@@ -82,7 +69,6 @@ const encode = (codec: TableCodec, document: StoredDocument): Row => {
   return encoded.row;
 };
 
-/** The documents in one vault, read and written whole. */
 export class VaultDocs {
   readonly db: VaultDb;
   private readonly now: () => number;
@@ -92,12 +78,10 @@ export class VaultDocs {
     this.now = now;
   }
 
-  /** Effect SQL over the vault, for the fragments `all` and `first` take. */
   get sql() {
     return this.db.sql;
   }
 
-  /** The documents of `table` that `rest` (WHERE, ORDER BY, LIMIT) picks. */
   all<D = StoredDocument>(table: AnyTable, rest?: Fragment): D[] {
     const { sql } = this.db;
     return vaultRows<Row>(
@@ -105,12 +89,10 @@ export class VaultDocs {
     ).map((row) => decodeRow(codecOf(table), row) as D);
   }
 
-  /** The first document `rest` picks, or null. */
   first<D = StoredDocument>(table: AnyTable, rest?: Fragment): D | null {
     return this.all<D>(table, rest)[0] ?? null;
   }
 
-  /** `ctx.db.get`: the document with this ID, or null. */
   get<D = StoredDocument>(table: AnyTable, id: string): D | null {
     const { sql } = this.db;
     return this.first<D>(
@@ -119,7 +101,6 @@ export class VaultDocs {
     );
   }
 
-  /** `ctx.db.insert`: stores a new document and returns its ID. */
   insert<T extends AnyTable>(table: T, fields: FieldsOf<T>): string {
     const codec = codecOf(table);
     const id = newDocumentId();
@@ -134,11 +115,6 @@ export class VaultDocs {
     return id;
   }
 
-  /**
-   * `ctx.db.patch`: merges `fields` into the document (`undefined` removes
-   * a field) and writes the columns that changed. Throws for a missing
-   * document.
-   */
   patch<T extends AnyTable>(table: T, id: string, fields: FieldsOf<T>): void {
     const current = this.get(table, id);
     if (!current) {
@@ -147,7 +123,6 @@ export class VaultDocs {
     this.write(table, id, current, { ...current, ...fields });
   }
 
-  /** `ctx.db.replace`: the document becomes `value`, keeping its system fields. */
   replace<T extends AnyTable>(table: T, id: string, value: FieldsOf<T>): void {
     const current = this.get(table, id);
     if (!current) {
@@ -160,7 +135,6 @@ export class VaultDocs {
     });
   }
 
-  /** `ctx.db.delete`. */
   delete(table: AnyTable, id: string): void {
     const codec = codecOf(table);
     const { sql } = this.db;

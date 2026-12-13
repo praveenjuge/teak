@@ -11,11 +11,6 @@ const asCardErrorCode = (code: unknown): CardErrorCode | null =>
     ? (code as CardErrorCode)
     : null;
 
-/**
- * The card error a call failed with: an app error's `data.code`, the
- * `code` of an error the client made itself, or a failed upload's
- * `errorCode`. `null` for anything else.
- */
 export function cardErrorCode(error: unknown): CardErrorCode | null {
   if (!error || typeof error !== "object") {
     return null;

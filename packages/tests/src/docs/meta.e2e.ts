@@ -62,9 +62,6 @@ const LiveSpec = Schema.Struct({
   ),
 });
 
-// The docs site builds its API reference from the committed `openapi.json`
-// and deploys on its own: this catches a docs deploy that lags the API, so
-// an operation the live API documents has no reference page.
 test("every operation the live API documents has its reference page", async () => {
   const missing = await Effect.gen(function* () {
     const http = (yield* HttpClient.HttpClient).pipe(

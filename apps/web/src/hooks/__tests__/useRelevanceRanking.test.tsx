@@ -25,8 +25,6 @@ const requestRelevanceScores = mock(
     })
 );
 
-// The real hooks, over a fake app API: asking for scores goes to
-// `requestRelevanceScores`.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 transport.onCall((call) => requestRelevanceScores(call.args));

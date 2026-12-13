@@ -156,7 +156,6 @@ export const PopupNoDeps = Html.component({
   }),
   name: "Popup",
   props: Schema.Struct({
-    /** Draws the pseudo-locale switch, in development builds. */
     dev: Schema.Boolean,
     i18n: I18n,
     uploadWindow: Schema.Boolean,
@@ -337,7 +336,6 @@ export const PopupNoDeps = Html.component({
   },
 });
 
-/** The toolbar popup, with what it runs; only `Extension` is left to provide. */
 export const Popup = PopupNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(

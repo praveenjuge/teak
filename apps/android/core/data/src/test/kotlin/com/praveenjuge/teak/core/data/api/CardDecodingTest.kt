@@ -7,7 +7,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class CardDecodingTest {
-    /** The fields every `/v1` card has. */
     private fun card(id: String, extra: String) =
         """{ "id": "$id", "appUrl": "https://app.teakvault.com/cards/$id", "createdAt": 1782000000000, "updatedAt": 1782000000000, "title": "", "aiTags": [], "tags": [], "isArchived": false, "isFavorited": false, $extra }"""
 

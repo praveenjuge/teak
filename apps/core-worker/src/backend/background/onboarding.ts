@@ -59,7 +59,6 @@ const deleteObjects = (bg: BackgroundContext, keys: string[]) =>
         Effect.ignore
       );
 
-/** `storeOnboardingFiles`: the files that stored, by card. */
 const storeOnboardingFiles = Effect.fn("onboarding.storeFiles")(function* (
   bg: BackgroundContext
 ) {
@@ -141,7 +140,6 @@ const storeOnboardingFiles = Effect.fn("onboarding.storeFiles")(function* (
   );
 });
 
-/** `ensureFolder`: the account's folder of that name, made if it has none. */
 const ensureFolder = (
   ctx: WriteContext,
   folder: { color: FolderColor; name: string; query?: string },
@@ -175,10 +173,6 @@ const hasOnboardingCards = (ctx: WriteContext) =>
     .all<CardDoc>(cards, ctx.docs.sql`ORDER BY created_at LIMIT 50`)
     .some((card) => card.onboarding !== undefined);
 
-/**
- * `insertOnboardingCards`: the folders and the cards, once per account, with
- * the stored files. Answers how many were added and which documents to read.
- */
 export const insertOnboardingCards = (
   ctx: WriteContext,
   { createdAt, stored }: { createdAt: number; stored: OnboardingStored[] }
@@ -216,10 +210,6 @@ export const insertOnboardingCards = (
   };
 };
 
-/**
- * `extractDocumentText` for one card: the Core Worker reads the stored
- * file's text, which is stored beside it and made the card's search text.
- */
 const extractDocumentText = Effect.fn("onboarding.extractDocumentText")(
   function* (bg: BackgroundContext, cardId: string) {
     const card = yield* bg.writing((ctx) =>
@@ -247,7 +237,6 @@ const extractDocumentText = Effect.fn("onboarding.extractDocumentText")(
         format,
         card
       );
-      // `storeDocumentText`.
       const text = extracted.text.trim();
       if (!text) {
         return;
@@ -289,7 +278,6 @@ const extractDocumentText = Effect.fn("onboarding.extractDocumentText")(
 
 const paramsSchema = Schema.Struct({ createdAt: Schema.Finite });
 
-/** `addOnboardingCards`, when the vault's outbox row comes due. */
 export const addOnboardingCards = Effect.fn("onboarding.addCards")(function* (
   bg: BackgroundContext,
   row: Pick<DispatchRow, "params">

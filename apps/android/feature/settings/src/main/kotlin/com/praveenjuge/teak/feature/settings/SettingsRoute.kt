@@ -137,7 +137,6 @@ fun SettingsScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        // The whole width scrolls, so a drag in a tablet's margins moves the list too.
         Box(
             Modifier
                 .padding(padding)
@@ -186,7 +185,6 @@ fun SettingsScreen(
                     )
                 }
                 Text(
-                    // The author's handle stays as it is in every language.
                     tr("native.settings.madeBy", "@praveenjuge"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -243,7 +241,6 @@ fun SettingsScreen(
     }
 }
 
-/** Email, plan and usage, like the account row at the top of Android's Settings. */
 @Composable
 private fun AccountCard(email: String?, plan: UiText?, usage: UiText?) {
     val colors = MaterialTheme.colorScheme
@@ -285,7 +282,6 @@ private fun AccountCard(email: String?, plan: UiText?, usage: UiText?) {
     }
 }
 
-/** Settings → Appearance: Auto, Light or Dark, picked in a dialog like Language. */
 @Composable
 private fun AppearanceSetting(selected: ThemePreference, onChange: (ThemePreference) -> Unit) {
     var picking by remember { mutableStateOf(false) }

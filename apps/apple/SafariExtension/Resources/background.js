@@ -1,9 +1,3 @@
-// Right-click items and the keyboard shortcut save without opening the popup, and
-// show how it went on the toolbar icon: … while saving, ✓ once the page is in
-// Teak, ! for a few seconds when it failed. Safari on iPhone and iPad has no
-// extension context menus, so there `browser.contextMenus` is missing and only
-// the popup and, on iPad with a keyboard, the shortcut save.
-
 const SAVE_PAGE_COMMAND = "save-page";
 const ERROR_BADGE_MS = 4000;
 const MENUS = [
@@ -36,7 +30,6 @@ const paint = (tabId, text, title) =>
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Runs one save for a tab, painting its toolbar icon as it goes. */
 const saveFromTab = async (tab, payload) => {
   const tabId = tab?.id;
   if (tabId === undefined) {
@@ -45,7 +38,6 @@ const saveFromTab = async (tab, payload) => {
   await paint(tabId, "…", t("toolbarSaving"));
   const result = await sendNative(payload);
   if (result.status === "saved" || result.status === "duplicate") {
-    // Selected text is a card of its own; only a page or link save marks the page.
     const marksPage =
       payload.type === "saveCurrentPage" && payload.url === tab.url;
     if (marksPage) {
@@ -134,7 +126,6 @@ browser.commands?.onCommand.addListener(async (command, tab) => {
   await savePage(active);
 });
 
-// The ✓ belongs to the page that was saved: a new page in the tab clears it.
 browser.tabs.onUpdated.addListener((tabId, changeInfo) => {
   if (changeInfo.status === "loading") {
     paint(tabId, "", t("actionTitle"));

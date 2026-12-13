@@ -92,7 +92,6 @@ export const privateImageSource = Effect.fn("privateImageSource")(function* (
   });
 });
 
-/** `privateImageSource` as a Promise. */
 export const fetchPrivateImageSource = (
   env: Env,
   origin: string,
@@ -295,7 +294,6 @@ const serveSvg = Effect.fn("serveSvg")(function* (
   return new Response(method === "HEAD" ? null : rendered.bytes, { headers });
 });
 
-/** The status refusing a rendition URL's signature, or null when it's good. */
 const outerSignatureRefusal = Effect.fn("outerSignatureRefusal")(function* (
   env: Env,
   url: URL,
@@ -376,7 +374,6 @@ export const imageSourceResponse = Effect.fn("imageSourceResponse")(function* (
   return yield* serveR2Object(key, request.method.toUpperCase());
 });
 
-/** A signed rendition of a stored image. */
 export const imageResponse = Effect.fn("imageResponse")(function* (
   request: Request,
   env: Env,
@@ -415,7 +412,6 @@ export const imageResponse = Effect.fn("imageResponse")(function* (
       .toLowerCase() ?? "";
   const requiresBrowserSafeTranscode =
     contentType === "image/heic" || contentType === "image/heif";
-  // Kept warm in the edge cache after the response is sent.
   const keep = (cacheKey: Request, response: Response) => {
     if (request.method === "GET" && response.ok && edgeCache && ctx) {
       ctx.waitUntil(edgeCache.put(cacheKey, edgeCacheResponse(response)));
@@ -542,7 +538,6 @@ const respond = (
   effect: Effect.Effect<Response, R2ReadFailed, FilesBucket>
 ): Promise<Response> => runThrowingCause(FilesBucket.layer(env.BUCKET), effect);
 
-/** `imageSourceResponse` as a Promise, for the Worker's fetch handler. */
 export const handleImageSourceRequest = (
   request: Request,
   env: Env,
@@ -551,7 +546,6 @@ export const handleImageSourceRequest = (
 ): Promise<Response> =>
   respond(env, imageSourceResponse(request, env, url, now));
 
-/** `imageResponse` as a Promise, for the Worker's fetch handler. */
 export const handleImageRequest = (
   request: Request,
   env: Env,

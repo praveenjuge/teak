@@ -15,7 +15,6 @@ export const HOST_FAILURES_TO_OPEN = 5;
 export const HOST_OPEN_FOR = "1 minute";
 /** The longest a site's Retry-After keeps its circuit open. */
 const HOST_MAX_OPEN_FOR = "10 minutes";
-/** A circuit nobody used for this long is forgotten, a stuck probe included. */
 const HOST_IDLE_FOR = "15 minutes";
 
 export const hostBreakerLayer: Layer.Layer<CircuitBreaker.CircuitBreaker> =
@@ -34,18 +33,11 @@ const hostBreaker = Context.get(
   CircuitBreaker.CircuitBreaker
 );
 
-/** The circuit key for `url`: its host name, or the URL when it has none. */
 export const hostKey = (url: string): string =>
   URL.parse(url)?.hostname.toLowerCase() ?? url;
 
-/** Whether a call's failure says the host is down, as opposed to the request. */
 export type HostDown<E> = (error: E) => boolean;
 
-/**
- * Runs `effect` through `url`'s host circuit. A failure `isDown` says came
- * from the host counts against it; every other failure, and a defect, is
- * ignored. A call the open circuit turns away fails with `refused(error)`.
- */
 export const throughHostCircuit =
   <E, E2>(
     url: string,
@@ -73,6 +65,5 @@ export const throughHostCircuit =
       )
     );
 
-/** The circuit's state for `url`'s host, for tests and logs. */
 export const hostCircuitState = (url: string) =>
   hostBreaker.state(hostKey(url));

@@ -61,6 +61,5 @@ const isAppOperation = (id: OperationId): boolean =>
 export const publicOperationsTable = (spec: OpenApiSpec): string =>
   table(spec, (id) => !isAppOperation(id));
 
-/** Operations only Teak's own apps call (`session`, or `forApps`). */
 export const appOperationsTable = (spec: OpenApiSpec): string =>
   table(spec, isAppOperation);

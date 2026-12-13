@@ -6,10 +6,6 @@ import {
   INSTANCE_BUSY_STATUS,
 } from "./mediaRenderer";
 
-/**
- * The renderer, link fetcher or browser didn't answer: the op answers
- * RENDERER_UNAVAILABLE, as `browser_unavailable` does.
- */
 export class RendererUnavailable extends OpFailure {
   readonly reason: string;
   constructor(reason: string) {
@@ -20,18 +16,12 @@ export class RendererUnavailable extends OpFailure {
   }
 }
 
-/**
- * Something around a Container call threw on its own: opening the body to
- * send, or reading the answer. The op answers INTERNAL and reports `cause`.
- */
 export class ContainerCallFailed extends Data.TaggedError(
   "ContainerCallFailed"
 )<{ readonly cause: unknown }> {}
 
-/** What a Container call fails with. */
 export type ContainerError = OpFailure | ContainerCallFailed;
 
-/** `run` as an Effect: an OpFailure stays one, anything else is wrapped. */
 export const containerStep = <A>(
   run: () => Promise<A> | A
 ): Effect.Effect<A, ContainerError> =>
@@ -94,31 +84,21 @@ export const withFixedLength = (
 export interface ContainerPool {
   host: "fetcher" | "renderer";
   namespace: DurableObjectNamespace | undefined;
-  /** Prefixes each unavailable reason. */
   reasonPrefix: "" | "fetcher_";
   size: number;
 }
 
 export interface PoolRequest {
-  /** Read once per instance tried, so a stream is opened fresh each time. */
   body: () =>
     | Effect.Effect<{ body: BodyInit; contentType: string }, ContainerError>
     | Promise<{ body: BodyInit; contentType: string }>
     | { body: BodyInit; contentType: string };
-  /** Why an instance answered INSTANCE_BUSY_STATUS; the next is tried. */
   busyReason?: (response: Response) => Effect.Effect<string> | Promise<string>;
-  /** Sent with the content type, such as a job's parameters. */
   headers?: Record<string, string>;
   path: string;
-  /** Covers starting the Container and reading the response. */
   timeoutMs: number;
 }
 
-/**
- * Posts to the pool's instances in turn until one isn't busy and
- * answers its response. Fails with `RendererUnavailable` when the binding is
- * missing, a request fails or times out, or every instance is busy.
- */
 export const poolPost = (
   pool: ContainerPool,
   request: PoolRequest,
@@ -143,7 +123,6 @@ export const poolPost = (
               body,
               headers: { ...request.headers, "content-type": contentType },
               method: "POST",
-              // Also bounds reading the response, after the fetch answers.
               signal: AbortSignal.timeout(request.timeoutMs),
             })
           ),
@@ -183,7 +162,6 @@ export const poolPost = (
     return yield* new RendererUnavailable(lastReason);
   });
 
-/** `poolPost` for async code, throwing what it threw before. */
 export const postToPool = (
   pool: ContainerPool,
   request: PoolRequest,

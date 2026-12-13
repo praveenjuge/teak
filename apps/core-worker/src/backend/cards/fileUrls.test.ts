@@ -27,7 +27,6 @@ const env: ReadEnv = {
 };
 const KEY = "dev/users/u1/cards/c1/photo.png";
 const WINDOW = 6 * 60 * 60;
-// One second into a 6-hour window.
 const NOW = (Math.floor(1_792_000_000 / WINDOW) * WINDOW + 1) * 1000;
 const EXP = String(
   Math.floor(NOW / 1000 / WINDOW + 1) * WINDOW +

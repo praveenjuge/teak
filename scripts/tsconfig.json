@@ -27,7 +27,6 @@
     "node_modules",
     "cloudflare/cloudflare-waf.ts",
     "cloudflare/cloudflare-waf.test.ts",
-    "repo/seed-packs-docs.test.ts",
     "repo/verify-feature-map.test.ts"
   ]
 }

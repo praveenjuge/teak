@@ -64,7 +64,6 @@ export function shouldOpenPalette(
   );
 }
 
-/** The app actions the palette offers on this page: Empty Trash in Trash. */
 export const paletteActions = (pathname: string | null | undefined) => {
   const view = libraryViewForPath(pathname);
   return APP_ACTION_IDS.filter((id) => {
@@ -79,7 +78,6 @@ export function isLibraryRoute(pathname: string | null | undefined): boolean {
   );
 }
 
-/** A card opens over the library page it was found from, or over Everything. */
 export const paletteCardHref = (
   cardId: string,
   pathname: string | null | undefined,
@@ -89,7 +87,6 @@ export const paletteCardHref = (
     ? cardHref(cardId, pathname, search)
     : cardHref(cardId);
 
-/** Searching everything searches the Archive from the Archive. */
 const paletteSearchView = (pathname: string | null | undefined) =>
   libraryViewFlags(libraryViewForPath(pathname) ?? "all").showArchivedOnly
     ? "archive"
@@ -114,7 +111,6 @@ export function paletteShuffleHref(
 
 export type SettingsDialogTab = "import" | "export";
 
-/** The tab an old `/settings?dialog=` link asked for. */
 export function parseSettingsDialogParam(
   value: string | null | undefined
 ): SettingsDialogTab | null {

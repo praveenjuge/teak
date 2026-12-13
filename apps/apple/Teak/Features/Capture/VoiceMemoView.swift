@@ -9,7 +9,6 @@ final class VoiceRecorder {
 
     private(set) var isRecording = false
     private(set) var elapsed: TimeInterval = 0
-    /// The system stopped the recording: a call, Siri, the screen locking, or the hour running out.
     private(set) var stoppedOnItsOwn = false
     @ObservationIgnored private var recorder: AVAudioRecorder?
     @ObservationIgnored private var timer: Task<Void, Never>?
@@ -41,7 +40,6 @@ final class VoiceRecorder {
         isRecording = true
         timer = Task {
             while !Task.isCancelled, let recorder = self.recorder {
-                // A stopped recorder reads 0, so the last time read is the length.
                 guard recorder.isRecording else {
                     stoppedOnItsOwn = true
                     break
@@ -164,17 +162,14 @@ struct VoiceMemoView: View {
         .frame(minWidth: 360, minHeight: 420)
         .interactiveDismissDisabled(isBusy)
         #if os(macOS)
-        // The Mac's window closes only through Cancel while there's audio to lose.
         .windowDismissBehavior(isBusy ? .disabled : .automatic)
         .onChange(of: app.user == nil) { _, signedOut in
             if signedOut { discard() }
         }
-        // The window isn't the router's sheet, so it says it's open: the main window's alert stands down meanwhile.
         .onAppear { router.isRecording = true }
         .onDisappear { router.isRecording = false }
         #endif
         .captureAlert()
-        // Signing out can take the sheet away mid-recording: stop the mic and drop the file.
         .onDisappear {
             recorder.cancel()
             if let recording, !isSaving { VoiceRecorder.discard(recording) }
@@ -242,7 +237,6 @@ struct VoiceMemoView: View {
 
     private func close() {
         #if os(macOS)
-        // The window's close button is off while busy, which blocks a plain dismiss too.
         withTransaction(\.dismissBehavior, .destructive) { dismiss() }
         #else
         dismiss()

@@ -5,7 +5,6 @@ import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Mirrors `apps/web/src/lib/__tests__/linkByline.test.ts` and the web's detail rows. */
 class CardDetailsTest {
     @Test
     fun `formats the server's published time as a date in UTC`() {

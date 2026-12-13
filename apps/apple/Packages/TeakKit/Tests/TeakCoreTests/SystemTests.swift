@@ -52,7 +52,6 @@ private func summary(_ id: String = cardId, type: CardType = .link, title: Strin
         palette.colors = ["#ff8800", "abc", "#11223380", "not a color", "#000000", "#FFFFFF", "#123456", "#654321"]
         #expect(FavoritesSnapshot.Card.from(summary(archived: true)) == nil)
         let (card, thumbnail) = try #require(FavoritesSnapshot.Card.from(palette))
-        // Stored as #RRGGBB, alpha dropped, bad values skipped, at most five.
         #expect(card.colors == ["#FF8800", "#AABBCC", "#112233", "#000000", "#FFFFFF"])
         #expect(card.image == nil && thumbnail == nil)
 

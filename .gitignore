@@ -60,8 +60,6 @@ todo/
 
 .claude/worktrees/
 
-# Upstream agent skills pinned in skills-lock.json; scripts/setup/agent-skills.ts
-# installs them.
 /.agents/skills/cloudflare-email-service/
 /.agents/skills/durable-objects/
 /.agents/skills/e2e/

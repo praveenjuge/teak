@@ -30,9 +30,6 @@ import { cardSearchDocuments, folders } from "../vault/schema";
 import { vaultDocument, vaultDocuments } from "../vault/vaultSql";
 import type { ArchivedFilter } from "./common";
 
-// What a search asks of each card once its query is parsed and the folders
-// and tags it names are found.
-
 type FolderDoc = Doc<"folders">;
 type SearchDocument = Doc<"cardSearchDocuments">;
 
@@ -41,7 +38,6 @@ export interface QuickCommandList {
   list: { favoritesOnly?: true; scope?: CardListScope };
 }
 
-/** The list a bare `favorites`, `trash` or `archive` opens. */
 export const quickCommandList = (
   command: NonNullable<SearchQuickCommand>,
   favoritesOnly: boolean | undefined
@@ -52,10 +48,6 @@ export const quickCommandList = (
 
 const EXPRESSION_TEXT_READ_BUDGET_CHARS = 2 * 1024 * 1024;
 
-/**
- * `expressionTextReader`: a card's search document text when an
- * expression checks words and the card's own fields leave some of it out.
- */
 export const expressionTextReader = (
   ctx: Pick<ReadContext, "vault">,
   expression: SearchExpression | undefined
@@ -80,7 +72,6 @@ export const expressionTextReader = (
   };
 };
 
-/** A card's search document, if it has one. */
 export const readSearchDocument = (
   ctx: Pick<ReadContext, "vault">,
   cardId: string
@@ -96,7 +87,6 @@ export const cardHasTag = (card: CardDoc, key: string) =>
     (cardTag) => tagKey(cardTag) === key
   );
 
-/** What a search asks of each card (`CardSearchFilter`). */
 export interface CardSearchFilter {
   archivedInTrash: boolean;
   done: boolean;
@@ -116,7 +106,6 @@ export interface CardSearchFilter {
   types?: readonly CardType[];
 }
 
-/** `matchesCardSearch`. */
 export const matchesCardSearch = (
   card: CardDoc,
   filter: CardSearchFilter,
@@ -176,7 +165,6 @@ export const matchesCardSearch = (
   );
 };
 
-/** One of the caller's folders by ID, unless it is being deleted. */
 export const readLiveFolder = (
   ctx: Pick<ReadContext, "vault">,
   folderId: string
@@ -189,7 +177,6 @@ export const readLiveFolder = (
   return folder && folder.deletingAt === undefined ? folder : null;
 };
 
-/** `resolveFolderNames`: manual folders by name key, or null for any miss. */
 export const resolveFolderNames = (
   ctx: Pick<ReadContext, "vault">,
   nameKeys: readonly string[]
@@ -220,7 +207,6 @@ const resolveExpressionFolders = (
   return named;
 };
 
-/** `expandFolderSearch`: a smart folder's query joins the search. */
 export const expandFolderSearch = (
   ctx: Pick<ReadContext, "vault">,
   folderId: string | undefined,
@@ -244,7 +230,6 @@ export const expandFolderSearch = (
   return combined === null ? null : { searchQuery: combined };
 };
 
-/** `narrowTypesForQuery`: null when the query and the view exclude all. */
 export const narrowTypesForQuery = (
   parsed: Pick<
     ParsedSearchQuery,
@@ -310,7 +295,6 @@ export interface ResolvedSearch {
   types?: CardType[];
 }
 
-/** `resolveSearch`: null when the search can match nothing. */
 export const resolveSearch = (
   ctx: Pick<ReadContext, "vault">,
   parsed: ParsedSearchQuery,

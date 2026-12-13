@@ -81,7 +81,6 @@ import com.praveenjuge.teak.core.model.parseHexArgb
 private val TileShape = RoundedCornerShape(16.dp)
 private val TilePadding = 14.dp
 
-/** Room the favorite heart takes at a text tile's top end, so words never run under it. */
 private val FavoriteInset = 18.dp
 
 private fun firstText(vararg values: String?, fallback: UiText): UiText =
@@ -98,14 +97,12 @@ internal fun tileTitle(card: CardSummary): UiText = when (card.type) {
     CardType.Text -> firstText(card.previewText, card.title, fallback = UiText.of("native.card.note"))
 }
 
-/** A card's kind as a tile or caption names it: notes are "Note", not "Text". */
 @Composable
 internal fun tileKind(card: CardSummary): String =
     if (card.type == CardType.Text) tr("native.card.note") else card.type.labelText.resolve()
 
 enum class TileSelection { NotSelecting, Unselected, Selected }
 
-/** [highlighted] marks the card open beside the grid on wide windows. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun CardTile(
@@ -156,7 +153,6 @@ internal fun CardTile(
     ) {
         Column(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
             TileContent(card, title, badgeInset = if (!selecting && favorite) FavoriteInset else 0.dp)
-            // A link shows its match above its title; other cards under what they show.
             if (card.type != CardType.Link) card.highlightMatch?.let { HighlightExcerpt(it) }
         }
         when {
@@ -166,7 +162,6 @@ internal fun CardTile(
     }
 }
 
-/** A link's price in the app's language: "Free", or the amount written its way. */
 @Composable
 private fun linkPriceText(card: CardSummary): String? =
     card.linkPrice?.let { LinkState.priceText(it, LocalConfiguration.current.locales[0]).resolve() }
@@ -224,15 +219,10 @@ private fun TileContent(card: CardSummary, title: String, badgeInset: Dp) {
     }
 }
 
-/** The web's `--highlight` yellow, light and dark. */
 @Composable
 private fun highlightColor(): Color =
     if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0x9961490C) else Color(0xFFFFEB94)
 
-/**
- * The highlight a search matched, in search results only: two lines of its passage or its note, with the matched
- * word marked in highlight yellow, as on the web.
- */
 @Composable
 private fun HighlightExcerpt(match: HighlightMatch) {
     val mark = highlightColor()
@@ -406,7 +396,6 @@ private fun Waveform(seed: String) {
     }
 }
 
-/** The red heart on a favorite, on a small backdrop so it shows on any photo. */
 @Composable
 private fun FavoriteMark(modifier: Modifier = Modifier) {
     Surface(modifier = modifier, shape = CircleShape, color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {

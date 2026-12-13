@@ -15,7 +15,6 @@ import { flagEquals } from "./common";
 export type CardSearchDocument = Doc<"cardSearchDocuments">;
 export type CardTextContent = Doc<"cardTextContents">;
 
-/** How many documents one search reads at most. */
 export const SEARCH_INDEX_RESULT_LIMIT = 1024;
 
 const MAX_TERMS = 16;
@@ -29,10 +28,6 @@ const utf8 = new TextEncoder();
 // isn't Alphabetic and splits it, as there.
 const TERM_SEPARATOR = /[^\p{Alphabetic}\p{N}]+/u;
 
-/**
- * The FTS5 query for a search string, or null when it has no terms (the
- * search finds nothing then).
- */
 export const ftsQuery = (column: string, text: string): string | null => {
   const terms = text
     .split(TERM_SEPARATOR)
@@ -68,9 +63,7 @@ const matching = <T>(
   return documentsOfRows<T>(options.content, rows);
 };
 
-/** The search index's filter fields (`filterSearchIndex`). */
 export interface SearchDocumentFilters {
-  /** `"any"` leaves the archive state out of the filter. */
   archived: true | undefined | "any";
   includeHidden?: boolean;
   isDeleted?: boolean;
@@ -108,11 +101,6 @@ const documentFilters = (filters: SearchDocumentFilters) =>
       : [flagEquals(cardSearchDocuments.isHidden, undefined)])
   );
 
-/**
- * Search documents whose `searchableText` (or `ocrText`) holds a term of
- * `text`, in relevance order, as `search_searchableText` (`search_ocrText`)
- * finds them.
- */
 export const searchDocuments = (
   ctx: Pick<ReadContext, "vault">,
   field: "searchableText" | "ocrText",
@@ -138,10 +126,6 @@ export const searchDocuments = (
   });
 };
 
-/**
- * Text rows (documents', articles', transcripts') holding a term of `text`,
- * as `search_text` and `search_text_by_kind` find them.
- */
 export const searchTextContents = (
   ctx: Pick<ReadContext, "vault">,
   text: string,

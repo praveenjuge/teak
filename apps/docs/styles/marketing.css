@@ -6,8 +6,6 @@
 @source "../../../node_modules/blume/src/components/Icon.astro";
 @source "../../../node_modules/blume/src/components/content/**/*.{astro,ts,tsx,js,jsx}";
 
-/* Marketing pages skip Blume's layout, so they load Allo themselves.
-   Docs pages get it from theme.fonts in blume.config.ts. */
 @font-face {
   font-family: "Allo";
   src: url("/fonts/AlloVariableFriendly.woff2") format("woff2");

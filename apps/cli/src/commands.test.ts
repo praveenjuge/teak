@@ -752,7 +752,6 @@ describe("teak design rules", () => {
     expect((await teak("bogus")).stderr).toContain(
       "See the commands and options with: teak --help"
     );
-    // After -- every word is an operand, so `get` isn't a command there.
     expect((await teak("cards", "--", "get")).stderr).toBe(
       'Unexpected positional argument: "get"\nSee the options with: teak cards --help\n'
     );
@@ -969,7 +968,6 @@ describe("teak CLI guidelines", () => {
     expect(highlight.stderr).toContain(
       "Deleting a highlight can't be undone; add --yes to confirm"
     );
-    // Refused before any request.
     expect(requests).toHaveLength(0);
   });
 
@@ -1017,7 +1015,6 @@ describe("teak CLI guidelines", () => {
     const { error } = JSON.parse(result.stderr);
     expect(error.reason).toBe("invalid_usage");
     expect(error.problems).toHaveLength(2);
-    // In the order the command declares its flags.
     expect(error.problems[0]).toStartWith(
       'Invalid value for flag --type: "spaceship". type must be one of:'
     );
@@ -1027,7 +1024,6 @@ describe("teak CLI guidelines", () => {
     expect(requests).toHaveLength(0);
     const text = await teak("ls", "--limit", "zero", "--type", "spaceship");
     expect(text.stderr).toContain("limit must be a whole number of 1 or more");
-    // 1.5 is positive but not whole, so the message names the real rule.
     const fraction = await teak("ls", "--limit", "1.5");
     expect(fraction.code).toBe(EXIT.usage);
     expect(fraction.stderr).toContain(
@@ -1068,7 +1064,6 @@ describe("teak CLI guidelines", () => {
     const params = new URL(`http://x${requests.at(-1)?.path}`).searchParams;
     expect(params.get("tag")).toBeNull();
     expect(params.get("q")).toBe('(fonts) (tag:design OR tag:"web type")');
-    // The tags hold for every branch of a search with OR in it.
     await teak("search", "alpha OR beta", "--tag", "red", "--tag", "blue");
     expect(
       new URL(`http://x${requests.at(-1)?.path}`).searchParams.get("q")

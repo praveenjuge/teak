@@ -17,14 +17,12 @@ class OutboxSenderTest {
     private val outbox = FakeOutbox()
     private val api = FakeTeakApi()
 
-    /** The minimum the app has cached or last heard live. */
     private val cached = MutableStateFlow<AuthMode?>(null)
     private val sender = OutboxSender(outbox, api, FakeOfflineCopies(), UpdateGate(cached, "1.0.97"))
 
     private fun minimum(android: String) =
         AuthMode(primary = "workos", signupsDisabled = false, minimumAppVersions = AuthMode.MinimumAppVersions(android = android))
 
-    /** What `auth:getAuthMode` answers right now. */
     private fun serverMinimum(android: String) {
         api.responses["getAuthConfig"] = {
             V1Answers.authConfig(android)

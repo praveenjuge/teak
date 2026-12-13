@@ -7,8 +7,6 @@ import {
 import type { Email } from "postal-mime";
 import type { SelectedAttachment } from "./attachments";
 
-// The request the backend receives for a message.
-
 export const DEFAULT_MAX_BODY_BYTES = 1024 * 1024;
 
 /**

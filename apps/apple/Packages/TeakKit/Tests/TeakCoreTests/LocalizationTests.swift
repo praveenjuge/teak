@@ -4,7 +4,6 @@ import Synchronization
 import Testing
 @testable import TeakCore
 
-// Android's core:i18n tests check the same cases.
 
 @Suite(.english) struct LocalizationTests {
     @Test(arguments: [

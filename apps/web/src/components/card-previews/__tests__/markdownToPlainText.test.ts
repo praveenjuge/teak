@@ -106,7 +106,6 @@ describe("markdownToPlainText", () => {
     expect(markdownToPlainText("![alt text](https://example.com/x.png)")).toBe(
       "alt text"
     );
-    // The editor writes a URL's parentheses as they are.
     expect(
       markdownToPlainText(
         "See [Mercury](https://en.wikipedia.org/wiki/Mercury_(planet)) for details"

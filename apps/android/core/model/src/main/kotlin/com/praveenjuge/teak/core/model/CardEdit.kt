@@ -3,10 +3,6 @@ package com.praveenjuge.teak.core.model
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/**
- * One edit to a card (`V1.editCard`). Each one sets a value rather than toggling it, so sending one twice
- * leaves the card the same: an edit made offline can be sent again after a lost reply.
- */
 @Serializable
 sealed interface CardFieldChange {
     @Serializable @SerialName("content")
@@ -27,11 +23,9 @@ sealed interface CardFieldChange {
     @Serializable @SerialName("url")
     data class Url(val value: String) : CardFieldChange
 
-    /** Appends a color to a palette; the server ignores one it already has. */
     @Serializable @SerialName("addColor")
     data class AddColor(val hex: String) : CardFieldChange
 
-    /** Removes every copy of a color from a palette. */
     @Serializable @SerialName("removeColor")
     data class RemoveColor(val hex: String) : CardFieldChange
 
@@ -58,14 +52,12 @@ data class CardEditDraft(
     val aiTags: List<String>,
 )
 
-/** Why a draft can't be saved, as an alert's title and message. */
 data class CardEditProblem(val title: UiText, val message: UiText)
 
 object CardEdit {
     /** Trimmed, lowercased and without leading `#`s, as the server keeps a new tag. */
     fun normalizeTag(value: String): String = value.trim().trimStart { it == '#' || it.isWhitespace() }.lowercase()
 
-    /** A quote needs its words. Apple's `CardEdit.validationError` is the same rule. */
     fun validationError(card: Card, draft: CardEditDraft?): CardEditProblem? =
         if (card.type == CardType.Quote && draft?.editableContent.isNullOrBlank()) {
             CardEditProblem(UiText.of("native.card.edit.quoteEmptyTitle"), UiText.of("native.card.edit.quoteEmptyMessage"))
@@ -82,11 +74,6 @@ object CardEdit {
         aiTags = card.aiTags.orEmpty(),
     )
 
-    /**
-     * The draft once [card] replaces [previous]: a field the person hasn't touched takes the new value, so
-     * saving doesn't write an old copy over an edit made elsewhere, and Teak's tags that arrived since join
-     * it, so saving doesn't remove tags the person never saw.
-     */
     fun rebased(draft: CardEditDraft, previous: Card, card: Card): CardEditDraft {
         val base = draftFor(previous)
         val latest = draftFor(card)
@@ -116,20 +103,17 @@ object CardEdit {
         }
     }
 
-    /** Teak's tags the card doesn't already have as its own, shown after them in the Tags row. */
     fun suggestedTags(card: Card): List<String> {
         val own = card.tags.orEmpty().map(Tags::key).toSet()
         return card.aiTags.orEmpty().filter { tag -> Tags.key(tag).let { it.isNotEmpty() && it !in own } }
     }
 
-    /** Keep: the card's tags plus a tag Teak suggested, as the web writes them. Null when the card has it already. */
     fun keeping(aiTag: String, tags: List<String>): CardFieldChange.Tags? {
         val key = Tags.key(aiTag)
         if (key.isEmpty() || tags.any { Tags.key(it) == key }) return null
         return CardFieldChange.Tags(tags + aiTag)
     }
 
-    /** A link title typed in the header. Null when it's blank, so the title stays, or unchanged. */
     fun titleChange(input: String, current: String): CardFieldChange.MetadataTitle? {
         val title = input.trim()
         if (title.isEmpty() || title == current.trim()) return null
@@ -138,15 +122,12 @@ object CardEdit {
 }
 
 object LinkEdit {
-    // An http or https scheme, then a host: what the server's `new URL` check needs, without spaces.
     private val link = Regex("""https?://([^/?#\s@]+@)?[^/?#\s:@]+(:\d*)?([/?#]\S*)?""", RegexOption.IGNORE_CASE)
 
-    /** The server's words for an address it refuses. */
     val invalidMessage: UiText get() = UiText.of("native.card.editLink.invalid")
 
     fun validationError(input: String): UiText? = if (link.matches(input.trim())) null else invalidMessage
 
-    /** The write saving [input] makes, or null when it isn't a link or is the address the card has. */
     fun change(input: String, current: String?): CardFieldChange.Url? {
         val address = input.trim()
         if (validationError(address) != null || address == current) return null
@@ -155,18 +136,15 @@ object LinkEdit {
 }
 
 object EmptyTrash {
-    /** The confirmation: the count from `cards:trashCount`, as "or more" when Trash holds more. */
     fun message(count: Int, more: Boolean): UiText =
         if (more) UiText.of("native.trash.emptyMessageMore", count = count) else UiText.of("native.trash.emptyMessage", count = count)
 
-    /** What `cards:emptyTrash` said it will delete. */
     fun done(trash: TrashCount): UiText = when {
         trash.cardCount <= 0 -> UiText.of("native.trash.alreadyEmpty")
         trash.more -> UiText.of("native.trash.emptyingMore", count = trash.cardCount)
         else -> UiText.of("native.trash.emptying", count = trash.cardCount)
     }
 
-    /** Why emptying failed: the server's limit in the app's language, else its words or a general failure. */
     fun failure(code: String?, serverText: UiText?): UiText = when {
         code == "RATE_LIMITED" -> UiText.of("native.trash.rateLimited")
         else -> serverText ?: UiText.of("native.trash.emptyFailed")

@@ -1,6 +1,4 @@
 @import "tailwindcss";
-/* The web app's theme tokens the popup uses, generated from
-   apps/web/src/styles/theme.css (`bun run generate`). */
 @import "./theme.css";
 
 /* Test strings are not styles; AMO's rebuild from the sources zip has no tests. */
@@ -118,7 +116,6 @@ html body {
     "Noto Sans SC", system-ui, sans-serif;
 }
 
-/* The saving bar under a page or file preview in the popup. */
 @keyframes teak-progress {
   from {
     transform: translateX(-100%);

@@ -83,8 +83,6 @@ if ! jq -e --slurpfile config "$config" --arg notes "$notes" --arg first "$FIRST
 fi
 echo "- Verified $PLATFORM listing ($locale) from $config; app info $app_info_note" >> "$GITHUB_STEP_SUMMARY"
 
-# App Review notes and contact email come from the repo on every version, so
-# the iPhone/iPad and Mac submissions never drift apart.
 review_notes_file=apps/apple/store/review-notes.txt
 asc review details-for-version --version-id "$VERSION_ID" --output json > "$prefix-review-detail.json"
 review_detail_id="$(jq -er '.data.id // .id' "$prefix-review-detail.json")"

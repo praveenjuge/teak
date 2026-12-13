@@ -29,7 +29,6 @@ const encodeImage: EncodeArticleImage = ({ body }) =>
 const page = (body: string, attributes = 'lang="en"') =>
   `<!doctype html><html ${attributes}><head><meta charset="utf-8"><meta name="teak-archive" content="{}"><title>A careful guide to notes - Site</title><style>p{color:red}</style></head><body><header><nav><a href="/">Home</a> <a href="/about">About</a></nav></header>${body}<footer>Copyright</footer></body></html>`;
 
-/** What the op does, in one process: the fetcher's parse, the Worker's images. */
 const extractArticle = async (
   html: string,
   pageUrl: string,
@@ -42,7 +41,6 @@ const extractArticle = async (
     )
   );
 
-/** The link fetcher, answering in this process. */
 const linkFetcher = () => {
   const handle = createFetcherHandler({
     pinnedFetch: () => Promise.reject(new Error("no network in tests")),
@@ -89,12 +87,10 @@ describe("extractArticle", () => {
     expect(markdown).not.toContain("From Wikipedia");
     expect(markdown).not.toContain("Soup made with tomatoes");
     expect(markdown).not.toContain("| Type |");
-    // The picture stays on top; the text comes before the facts.
     expect(markdown.indexOf("teak-image:0")).toBeLessThan(
       markdown.indexOf("LEADMARK")
     );
     expect(markdown).toContain('"A bowl of it"');
-    // A logo in the infobox is an icon, not a picture for the top.
     expect(markdown).not.toContain("Commons logo");
     expect(markdown).not.toContain("teak-image:1");
     const facts = markdown.indexOf("### Tomato soup");

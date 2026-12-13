@@ -56,7 +56,6 @@ describe("collapseRollingCaptions", () => {
       ["so today we talk", "we talk about leaves"],
       ["so today we talk", "about leaves"],
     ],
-    // A cue that only shares part of a word with the last one is new text.
     [
       ["the category", "gory details"],
       ["the category", "gory details"],

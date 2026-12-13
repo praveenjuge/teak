@@ -1,20 +1,10 @@
 # Import and export
 
-Bringing cards in from other apps or a Teak archive, and exporting every card and file as a ZIP.
-
 ## Import
 
 User docs: [Import](../../../../apps/docs/content/docs/%28data%29/import.mdx).
 
-- `import-picker`: the source list.
-- `import-csv`: known columns and aliases; comma, semicolon or tab.
-- `import-csv-missing-url`: no url column stops the import.
-- `import-csv-malformed`: a broken row fails alone.
-- `import-links`: one link per line, optionally " | Title".
-- `import-report`: failed rows, copyable and downloadable.
-- `import-last`: the last import's summary.
-- `import-duplicates`: saved or repeated links skipped by URL key.
-- `import-archive-partial`: one bad archive file fails only its card.
+- `import-picker`, `import-csv`, `import-csv-missing-url`, `import-csv-malformed`, `import-links`, `import-report`, `import-last`, `import-duplicates`, `import-archive-partial`
 
 **Reach it:**
 
@@ -64,10 +54,7 @@ Steps:
 
 User docs: [Export](../../../../apps/docs/content/docs/%28data%29/export.mdx).
 
-- `export-start`: "Start export" becomes "Cancel export"; clicks in the first second are ignored, so a double-click never cancels.
-- `export-progress`: "Preparing your export…", "Snapshotting your cards" with a count, "Building your archive…".
-- `export-ready`: "Your export is ready" with count, size, files left out, "available until <date>", "Download archive", and "Next export available <date>" while the weekly limit holds ("One export per week, available for 7 days after it's ready." after).
-- `export-quota`: with no archive and the week not over, a disabled "Available in <countdown>" and "You've used this week's export."
+- `export-start`, `export-progress`, `export-ready`, `export-quota`
 
 **Reach it:**
 

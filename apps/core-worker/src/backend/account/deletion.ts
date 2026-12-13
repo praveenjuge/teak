@@ -40,7 +40,6 @@ import {
 // account's vectors, its PostHog person) is queued in the vault's outbox, which
 // sends it; WorkOS and Polar are called directly.
 
-/** The `account_deletion_states` columns a deletion reads. */
 interface StateRow {
   failureCode: string | null;
   id: string;
@@ -50,7 +49,6 @@ interface StateRow {
   workosUserId: string | null;
 }
 
-/** The `users` columns a deletion reads. */
 interface UserRow {
   deletedAt: number | null;
   id: string;
@@ -59,7 +57,6 @@ interface UserRow {
   workosUserId: string | null;
 }
 
-/** `ACCOUNT_DELETION_STAGES`: a state's `stage` is its index here. */
 export const ACCOUNT_DELETION_STAGES = [
   "accessAndBilling",
   "retiredProviderSessions",
@@ -73,11 +70,9 @@ const PROGRESS_GRACE_MS = 60_000;
 const RETRY_BASE_MS = 5 * 60 * 1000;
 const RETRY_MAX_MS = 6 * 60 * 60 * 1000;
 
-/** `accountDeletionRetryDelayMs`. */
 export const retryDelayMs = (failures: number) =>
   Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** Math.max(0, failures - 1));
 
-/** The vault meta key that says a deletion runs here. */
 const DELETING_KEY = "account_deletion";
 
 const readState = (db: GlobalDb, userId: string) =>
@@ -100,14 +95,12 @@ const ownerRows = (
     db.sql<UserRow>`SELECT id, teak_user_id AS "teakUserId", workos_user_id AS "workosUserId", identity_origin AS "identityOrigin", deleted_at AS "deletedAt" FROM users WHERE ${db.sql(column === "teakUserId" ? "teak_user_id" : "workos_user_id")} = ${value} LIMIT 2`
   );
 
-/** Whether a deletion runs in this vault (the alarm asks). */
 export const vaultIsDeleting = (stores: Pick<WriteStores, "vault">) =>
   readMeta(stores.vault, DELETING_KEY) !== undefined;
 
 const markVaultDeleting = (ctx: WriteContext) =>
   addMeta(ctx.vault, DELETING_KEY, String(ctx.now));
 
-/** `initiateAccountDeletion`. */
 const initiate = Effect.fn("accountDeletion.initiate")(function* (
   ctx: AccountContext,
   owner: UserRow
@@ -134,7 +127,6 @@ const initiate = Effect.fn("accountDeletion.initiate")(function* (
         generation: 1,
         next_attempt_at: startedAt + PROGRESS_GRACE_MS,
       })}`,
-      // `markOwnerDeleting`: sign-in reads only the owner's row.
       d1`UPDATE users SET deletion_started_at = ${startedAt} WHERE teak_user_id = ${owner.teakUserId} AND deletion_started_at IS NULL`,
     ])
   );
@@ -187,8 +179,6 @@ export const DELETION_WRITES: AccountWrites = {
   ),
 };
 
-// The stages -----------------------------------------------------------------
-
 export interface DeletionDeps {
   env: AccountEnv;
   global: GlobalDb;
@@ -217,7 +207,6 @@ const deletionWrite = <T>(deps: DeletionDeps, work: (ctx: WriteContext) => T) =>
     )
   );
 
-/** `revokeDeletionKeysPage` and `revokeConsentPage`, then `closeBillingCustomer`. */
 const accessAndBilling = Effect.fn("accountDeletion.accessAndBilling")(
   function* (deps: DeletionDeps) {
     const { global, teakUserId } = deps;
@@ -247,7 +236,6 @@ const accessAndBilling = Effect.fn("accountDeletion.accessAndBilling")(
       yield* polarCall(deps.env, (api) =>
         api.customers.delete(customer.id, { anonymize: true })
       ).pipe(
-        // Already gone is done.
         Effect.catchIf(
           (failed) =>
             (failed.cause as { statusCode?: number }).statusCode === 404,
@@ -258,14 +246,8 @@ const accessAndBilling = Effect.fn("accountDeletion.accessAndBilling")(
   }
 );
 
-/** Cards one vault write deletes, each with its stored objects queued. */
 const CARD_BATCH = 200;
 
-/**
- * One batch of the account's cards and jobs: their stored objects are
- * queued for deletion in the same write that deletes their rows. Answers
- * whether any was left.
- */
 const deleteStoredRows = (ctx: WriteContext): boolean => {
   const cardDocs = ctx.docs.all<Doc<"cards">>(
     cards,
@@ -326,7 +308,6 @@ const deleteStoredRows = (ctx: WriteContext): boolean => {
   return false;
 };
 
-/** Every vault table that holds the account's documents, and its rate limits. */
 const VAULT_DATA_TABLES = [
   ...DOCUMENT_TABLES.filter((spec) => spec.home === "vault").map(
     (spec) => spec.table
@@ -334,14 +315,8 @@ const VAULT_DATA_TABLES = [
   rateLimits,
 ];
 
-/** How many vector IDs one purge row carries. */
 const PURGE_IDS_PER_ROW = 500;
 
-/**
- * `purgeVectors`: every vector the ledger knows, by shard, queued for
- * deletion before the ledger goes with the rest of the vault
- * (src/background/purges.ts sends them).
- */
 const queueVectorPurge = (ctx: WriteContext) => {
   const byShard = new Map<number, string[]>();
   for (const row of vaultRows<{ cardId: string; shard: number | null }>(
@@ -417,7 +392,6 @@ const accountData = Effect.fn("accountDeletion.accountData")(function* (
   );
 });
 
-/** `deleteWorkosUser`. */
 const workosUser = Effect.fn("accountDeletion.workosUser")(function* (
   deps: DeletionDeps,
   state: StateRow
@@ -441,7 +415,6 @@ const workosUser = Effect.fn("accountDeletion.workosUser")(function* (
   );
 });
 
-/** `deletePostHogPerson`, queued (src/background/purges.ts sends it). */
 const analytics = (deps: DeletionDeps) =>
   deletionWrite(deps, (ctx) =>
     insertDispatch(ctx, {
@@ -470,7 +443,6 @@ const runStage = (
   }
 };
 
-/** `finalize`: the owner row keeps its ID and deletion date, not the name. */
 const finalize = Effect.fn("accountDeletion.finalize")(function* (
   deps: DeletionDeps,
   state: StateRow
@@ -502,11 +474,6 @@ const finalize = Effect.fn("accountDeletion.finalize")(function* (
   yield* Effect.sync(() => deleteMeta(deps.stores.vault, DELETING_KEY));
 });
 
-/**
- * Runs the account's deletion from where its state stands, stage by stage,
- * until it is done (null) or a stage fails: then the failure is recorded,
- * and the answer is when to try again.
- */
 export const accountDeletion = Effect.fn("accountDeletion")(function* (
   deps: DeletionDeps
 ) {

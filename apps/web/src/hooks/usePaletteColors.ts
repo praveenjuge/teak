@@ -25,8 +25,6 @@ export function usePaletteColors(
 
   const write = useCallback(
     (field: PaletteField, value: string) => {
-      // An added color is saved as the server saves it (alpha kept, so Undo
-      // restores a removed color exactly); a removed one goes by its RGB.
       const hex =
         field === "addColor"
           ? paletteColorFromHex(value)?.hex

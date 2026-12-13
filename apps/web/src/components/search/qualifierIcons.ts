@@ -10,7 +10,6 @@ import {
   Tag,
 } from "vadivam-react";
 
-/** The icon a search qualifier's chip or suggestion shows: `tag:`, `site:`… */
 export const QUALIFIER_ICONS = {
   tag: Tag,
   site: Globe,

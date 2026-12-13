@@ -6,7 +6,6 @@ import { normalizeHexColor } from "../utils/colorUtils";
 import { expressionIndexWords } from "./expression";
 import type { ParsedSearchQuery, SearchSimilarity } from "./qualifiers";
 
-/** How a search finds cards: words and meaning, words only, meaning only. */
 export const SEARCH_MODES = ["hybrid", "keyword", "semantic"] as const;
 export type SearchMode = (typeof SEARCH_MODES)[number];
 
@@ -30,9 +29,6 @@ export const SEMANTIC_MIN_SCORE = 0.75;
 // keeps near words and drops nonsense on any card with real text; a bare URL
 // or one-line note can still match nonsense.
 export const SEMANTIC_FALLBACK_MIN_SCORE = 0.69;
-// `like:` compares two cards' vectors, which run higher than a search's
-// (medians 0.62 to 0.69 per card): cards that share a subject scored 0.71 to
-// 0.86. Results rank closest first, so the floor only trims the long tail.
 export const SIMILAR_MIN_SCORE = 0.7;
 export const SEMANTIC_TOP_K = VECTOR_QUERY_MAX_TOP_K;
 export const RRF_K = 60;

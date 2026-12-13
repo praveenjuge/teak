@@ -1,4 +1,3 @@
-/** A Cloudflare API stand-in for the WAF and R2 script tests. */
 import { Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { CloudflareApi } from "./cloudflare-client.ts";
@@ -9,11 +8,6 @@ export interface RecordedCall {
   path: string;
 }
 
-/**
- * `CloudflareApi` over a fake fetch: `answer` gets each call (its path
- * without the API origin) and returns the `result` to wrap in a successful
- * envelope, or a Response to send as it is. Every call is recorded.
- */
 export const fakeCloudflare = (
   answer: (call: RecordedCall) => unknown
 ): { calls: RecordedCall[]; layer: Layer.Layer<CloudflareApi> } => {

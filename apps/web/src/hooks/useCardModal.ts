@@ -50,7 +50,6 @@ export function getUnsavedUpdates(
     );
 }
 
-/** How long "Saved" shows after edits are written. */
 const SAVED_CONFIRMATION_MS = 2000;
 
 export function useCardModal(
@@ -72,7 +71,6 @@ export function useCardModal(
     }
   }, []);
   useScoped(() => resource(() => stopSavedTimer), [stopSavedTimer]);
-  // Saves still in flight, for this card or one left meanwhile.
   const [savesInFlight, setSavesInFlight] = useState(0);
   const isSaving = savesInFlight > 0;
   const [saveFailed, setSaveFailed] = useState(false);
@@ -80,7 +78,6 @@ export function useCardModal(
   const [editsCardId, setEditsCardId] = useState(cardId);
 
   const recordOpened = useRecordCardOpened();
-  // Each card opened counts once, for Recently opened; a failure is quiet.
   useScoped(
     () =>
       Effect.sync(() => {
@@ -129,10 +126,6 @@ export function useCardModal(
     [cardId, unsavedUpdates]
   );
 
-  // Every way off a card (a tag or type link, Back, a swipe, the dialog
-  // unmounting) resets the edits above, so whatever wasn't saved yet is
-  // sent now rather than dropped. Saving first, as the arrows and Close
-  // do, leaves nothing here.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the cleanup must run when the open card changes, and its calls work for any card
   useScoped(
     () =>
@@ -198,7 +191,6 @@ export function useCardModal(
     [card, savedValues]
   );
 
-  /** Sends the edits not saved yet; true once they are (or none were). */
   const saveEdits = useCallback(
     ({ silent = false }: { silent?: boolean } = {}): Effect.Effect<boolean> => {
       if (!(cardId && unsavedUpdates.length > 0)) {
@@ -265,7 +257,6 @@ export function useCardModal(
       t,
     ]
   );
-  // For the dialog's handlers, which wait for it.
   const saveChanges = useCallback(
     (options?: { silent?: boolean }) => Effect.runPromise(saveEdits(options)),
     [saveEdits]
@@ -301,7 +292,6 @@ export function useCardModal(
     }
   }, [card, onOpenLink, t]);
 
-  // A saved file card names its file; one still uploading has none yet.
   const hasFileObject = Boolean(
     card && isFileCardType(card.type) && card.fileName
   );

@@ -6,8 +6,6 @@
 
 export const SESSION_HINT_COOKIE = "teak_session_hint";
 
-// The app renews the hint on any page load that finds it missing, so this
-// only needs to outlast a normal gap between visits.
 export const SESSION_HINT_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 
 export function sessionHintDomain(hostname: string): string | undefined {

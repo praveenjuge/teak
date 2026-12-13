@@ -33,7 +33,6 @@ describe("Android string resources", () => {
         drifted.push(path);
       }
     }
-    // Regenerate with: bun --no-env-file run apps/android/scripts/i18n.ts --write
     expect(drifted).toEqual([]);
   });
 
@@ -49,10 +48,8 @@ describe("Android string resources", () => {
   });
 
   test("screens take their text from the catalog, not string literals", () => {
-    // A literal here would be English in every language; read it with tr() or UiText.of().
     const ui =
       /\bText\("([^"$]*[A-Za-z][^"]*)"|\b(?:label|title|text|contentDescription|message|confirmLabel|dismissLabel|supporting|placeholder|actionLabel)\s*=\s*"([^"]*[A-Za-z][^"]*)"/g;
-    // Names, key caps, search syntax and hex codes people type, and animation labels nobody reads.
     const allowed = new Set([
       "Teak",
       "E",
@@ -60,7 +57,6 @@ describe("Android string resources", () => {
       "#FF5500",
       "recordCorner",
     ]);
-    // V1Wire.kt is generated from the /v1 schemas: its enum entries (`Text("text")`) are wire values, not UI.
     const literals = kotlinFiles(ANDROID)
       .filter((file) => !file.endsWith("/V1Wire.kt"))
       .flatMap((file) =>

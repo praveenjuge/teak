@@ -13,7 +13,6 @@ import { as as asKey, V1 } from "./v1";
 // (stack, emulator, `/v1` client) is built once per worker process; a
 // suite's shared account once per spec file, and released after it.
 
-/** What every spec body may use. */
 export type Harness = TeakStack | HttpClient.HttpClient | Emulator | V1;
 
 export const HarnessLayer: Layer.Layer<Harness> = Layer.mergeAll(
@@ -59,7 +58,6 @@ export const specFailure = (error: unknown): unknown => {
 const reported = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.catch(effect, (error) => Effect.die(specFailure(error)));
 
-/** Runs an Effect spec body in its own scope with the harness. */
 export const runSpec = <A, E>(
   effect: Effect.Effect<A, E, Harness | Scope.Scope>,
   signal?: AbortSignal
@@ -86,10 +84,6 @@ const register = <R>(
 
 type Fixtures = Surface;
 
-/**
- * Registers an e2e test whose body is an Effect (or a function of the
- * test's fixtures answering one), run by {@link runSpec}.
- */
 export function effectTest(
   title: string,
   body: Body<Fixtures, Harness | Scope.Scope>

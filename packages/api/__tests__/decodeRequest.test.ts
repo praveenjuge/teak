@@ -2,10 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { Schema } from "effect";
 import { decodeRequest } from "../src/issues";
 
-// How `decodeRequest` words a refusal: a filter's own message first, then
-// the `refusal` of the field (or body) it is under, then `path: message`;
-// and how `bodyReading` reads the body before judging it.
-
 const Body = Schema.Struct({
   name: Schema.String.check(
     Schema.makeFilter((name) => (name.trim() ? undefined : "Name is blank"))

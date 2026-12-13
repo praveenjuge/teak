@@ -115,7 +115,6 @@ const isRecent = (state: ContextMenuSaveState) =>
   state.timestamp !== undefined &&
   Date.now() - state.timestamp < RECENT_CONTEXT_MENU_SAVE_MS;
 
-/** Reads the last context-menu save, which may still be showing. */
 export class ReadContextMenu extends Command.Service<ReadContextMenu>()(
   "teak/extension/popup/ReadContextMenu",
   { success: SignedInMessage }
@@ -177,7 +176,6 @@ export class ReadActiveTab extends Command.Service<ReadActiveTab>()(
   );
 }
 
-/** Saves the current page's address as a link card. */
 export class SaveTab extends Command.Service<SaveTab>()(
   "teak/extension/popup/SaveTab",
   {
@@ -389,7 +387,6 @@ type SignedInProps = typeof SignedInDef.props.Type;
 
 const orUndefined = <A>(value: A | null): A | undefined => value ?? undefined;
 
-/** Where the save stands, what to preview, and which card's details to show. */
 const screenOf = (model: SignedInModel, props: SignedInProps) => {
   const statusStrings = translate(props.i18n, "extension.popup.status");
   const isRecentSave = model.recentMenuSave && !props.uploadWindow;

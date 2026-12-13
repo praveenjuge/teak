@@ -1,11 +1,3 @@
-/**
- * An article's Markdown as the text Teak's reader shows, with whitespace
- * collapsed. Highlights' offsets point into this text. It walks the same
- * marked tokens the web reader renders (apps/web/src/components/
- * card-previews/MarkdownRenderer.tsx) and puts a line break wherever the
- * renderer does; the reader's tests check both give the same text.
- */
-
 import type { Token, Tokens } from "marked";
 import { parseArticleImageToken } from "../article";
 import {
@@ -20,7 +12,6 @@ import {
 import { normalizeReaderText } from "./anchor";
 
 const NEWLINE = "\n";
-// The renderer's footnotes heading and back-reference arrow.
 const FOOTNOTES_LABEL = "Footnotes";
 const BACK_ARROW = "↩";
 
@@ -47,7 +38,6 @@ const footnoteReference = (token: FootnoteRefToken, context: Context) => {
   return String(index + 1);
 };
 
-// Only the article's own images show, with their caption.
 const imageText = ({ href, title }: Tokens.Image, context: Context) => {
   const index = parseArticleImageToken(href);
   return index !== null && index < context.imageCount ? (title ?? "") : "";
@@ -112,14 +102,12 @@ const listItemText = (item: Tokens.ListItem, context: Context): string => {
   return text;
 };
 
-// Table cells sit side by side: the page has no whitespace between them.
 const tableText = (table: Tokens.Table, context: Context): string =>
   [table.header, ...table.rows]
     .flat()
     .map((cell) => inlineText(cell.tokens, context))
     .join("");
 
-/** A block's text, or null for one the renderer leaves out. */
 function blockText(token: Token, context: Context): string | null {
   switch (token.type) {
     case "paragraph":
@@ -181,7 +169,6 @@ const backReferences = (label: string, context: Context) => {
 
 const footnotesText = (context: Context): string => {
   let items = "";
-  // Rendering a note can reference another, which grows the order.
   // biome-ignore lint/style/useForOf: the order grows while it is walked
   for (let index = 0; index < context.footnoteOrder.length; index++) {
     const label = context.footnoteOrder[index];

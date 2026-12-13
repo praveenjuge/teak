@@ -18,10 +18,6 @@ import {
 } from ".";
 import { asGlobalFailure } from "./globalDatabase";
 
-// The Effect services over the Worker's bindings: each wraps the binding the
-// request's `env` holds, fails with a tagged error that keeps the cause, and
-// can be swapped for a fake with `Layer.succeed`.
-
 const failureOf = <A, E>(exit: Exit.Exit<A, E>): E => {
   if (Exit.isSuccess(exit)) {
     throw new Error("expected a failure");

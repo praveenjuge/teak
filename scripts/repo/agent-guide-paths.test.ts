@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -10,11 +10,11 @@ const UNCHECKED =
   /[*<>{}…]|\.\.\.|\.agents\/\.state\/|\/(?:\.output|\.e2e|node_modules|dist)(?:\/|$)|\.env|\.dev\.vars/;
 
 const trackedFiles = (pattern: string): string[] => {
-  const result = spawnSync("git", ["ls-files", pattern], {
+  const result = execFileSync("git", ["ls-files", "-z", pattern], {
     cwd: ROOT,
     encoding: "utf-8",
   });
-  return result.stdout.split("\n").filter(Boolean);
+  return result.split("\0").filter(Boolean);
 };
 
 const guideFiles = (): string[] =>
@@ -47,6 +47,35 @@ describe("agent guide paths", () => {
         "Read `apps/web/AGENTS.md`, `.agents/plans/<file>.md`, `src/index.ts`, `packages/tests/.e2e/x` and `packages/sdk/dist`."
       )
     ).toEqual(["apps/web/AGENTS.md"]);
+  });
+
+  test("the root guide fits in 4.5 KiB and resolves its docs pointers", () => {
+    const router = readFileSync(join(ROOT, "AGENTS.md"), "utf8");
+    expect(Buffer.byteLength(router)).toBeLessThanOrEqual(4608);
+    for (const [, page] of router.matchAll(/`([\w-]+\.mdx)`/g)) {
+      expect(
+        existsSync(join(ROOT, "apps/docs/content/docs/(open-source)", page)),
+        page
+      ).toBe(true);
+    }
+  });
+
+  test("the agent index links each guide, runbook, agent and skill", () => {
+    const index = readFileSync(join(ROOT, ".agents/README.md"), "utf8");
+    const links = new Set(
+      [...index.matchAll(/\]\(([^)]+)\)/g)].map((match) => match[1])
+    );
+    const pages = trackedFiles(":(glob).agents/**/*.md").filter(
+      (path) => !path.includes("/features/") && path !== ".agents/README.md"
+    );
+    expect(
+      pages.filter((path) => !links.has(path.slice(".agents/".length)))
+    ).toEqual([]);
+    for (const link of links) {
+      if (link && !link.includes("://")) {
+        expect(existsSync(join(ROOT, ".agents", link)), link).toBe(true);
+      }
+    }
   });
 
   test("finds the guides that record a review date", () => {

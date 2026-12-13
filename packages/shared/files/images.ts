@@ -24,10 +24,6 @@ const decodeImageKey = (encoded: string): string | null => {
   return key && !key.includes("\0") ? key : null;
 };
 
-/**
- * The rendition and storage key an image URL's path asks for
- * (`/__images/v1/<rendition>/<key>`), or null for any other path.
- */
 export const parseFilesImagePath = (
   pathname: string
 ): { key: string; rendition: FilesImageRendition } | null => {
@@ -39,10 +35,6 @@ export const parseFilesImagePath = (
   return isFilesImageRendition(rendition) && key ? { key, rendition } : null;
 };
 
-/**
- * The storage key an image source URL's path asks for
- * (`/__image-source/v1/<key>`), or null for any other path.
- */
 export const parseFilesImageSourcePath = (pathname: string): string | null => {
   const prefix = `${FILES_IMAGE_SOURCE_PATH}/`;
   return pathname.startsWith(prefix)

@@ -70,8 +70,6 @@ export {
   ImportWorkflow,
 } from "./workflows/entrypoints";
 
-// One Worker, two halves: the Core Worker's files, processing, email and edge
-// (this folder), and the backend every account lives on (src/backend).
 export type CoreEnv = BackgroundEnv & EdgeRateLimitEnv & InboundEmailEnv;
 export type Env = CoreEnv & BackendEnv;
 
@@ -490,7 +488,6 @@ const serve = Effect.fnUntraced(function* (
         ctx.waitUntil(caches.default.delete(cacheKey));
         return new Response(null, { status: 404 });
       }
-      // Replaced under the same key: the read below caches the new object.
     }
   }
 
@@ -756,14 +753,11 @@ export default {
   scheduled: (controller, env, ctx) =>
     runEntryPoint(
       { ctx, env },
-      // Every scheduled job is a ClusterCron (src/cluster/crons.ts) that
-      // schedules itself once woken.
       wakeClusterCrons(env).pipe(
         Effect.annotateLogs({ cron: controller.cron }),
         Effect.withSpan("scheduled")
       )
     ),
-  // Save by email (src/email). Attachments go straight to the bucket.
   email: (message, env, ctx) => {
     const store: Deps["putObject"] = (key, body, contentType) =>
       storeObject(env, { body, contentType, key }).pipe(

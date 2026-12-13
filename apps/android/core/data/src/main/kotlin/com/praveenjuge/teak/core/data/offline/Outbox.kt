@@ -40,10 +40,6 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * A write made while offline, waiting to be sent. [ownerId] is the signed-in account's user id when it was made,
- * so it's only ever sent into that account.
- */
 @Serializable
 sealed interface OutboxItem {
     val id: String
@@ -76,19 +72,13 @@ sealed interface OutboxItem {
     }
 }
 
-/**
- * Writes made offline, kept in order in a file outside the cache (and out of backups) until [OutboxWorker] sends
- * them. Edits still waiting show on top of what the server sends ([pendingEdits]), so the app shows them at once.
- */
 interface Outbox {
     val items: StateFlow<List<OutboxItem>>
 
-    /** Each card's edits that are still waiting, oldest first. */
     val pendingEdits: StateFlow<Map<String, List<CardFieldChange>>>
 
     suspend fun add(items: List<OutboxItem>)
 
-    /** The oldest waiting write, once the saved ones are read. */
     suspend fun next(): OutboxItem?
 
     suspend fun hasPending(): Boolean = next() != null
@@ -123,16 +113,12 @@ class FileOutbox @Inject constructor(
                 loaded.complete(Unit)
             }
         }
-        // A session can end without signing out (a refresh token the server refused). Writes made in it stay for
-        // that account, and go as soon as someone else signs in, so none reaches the wrong vault.
         scope.launch {
             sessions.state.filterIsInstance<SessionState.SignedIn>().collect { signedIn ->
                 loaded.await()
                 if (_items.value.any { it.ownerId != signedIn.user.id }) update { items -> items.filter { it.ownerId == signedIn.user.id } }
             }
         }
-        // WorkManager waits for the network too; the network coming back also schedules another attempt for what's
-        // waiting.
         scope.launch {
             combine(api.isConnected.distinctUntilChanged(), _items) { connected, items -> connected && items.isNotEmpty() }
                 .distinctUntilChanged()
@@ -143,7 +129,6 @@ class FileOutbox @Inject constructor(
 
     override suspend fun add(items: List<OutboxItem>) {
         if (items.isEmpty()) return
-        // A write needs an account to go into; one without would be dropped unseen when someone signs in.
         val owner = (sessions.state.value as? SessionState.SignedIn)?.user?.id
             ?: throw IllegalStateException("No signed-in account to save the change for")
         update { it + items.map { item -> item.withOwner(owner) } }
@@ -213,6 +198,5 @@ internal fun OutboxWorker.Companion.request() =
         .build()
 
 internal fun OutboxWorker.Companion.schedule(context: Context) {
-    // A worker that's already sending loops until the outbox is empty; the appended one finds it empty and ends.
     WorkManager.getInstance(context).enqueueUniqueWork(QUEUE, ExistingWorkPolicy.APPEND_OR_REPLACE, request())
 }

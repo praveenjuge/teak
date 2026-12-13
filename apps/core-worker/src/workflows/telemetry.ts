@@ -22,7 +22,6 @@ export const WORKERS_AI_PROVIDER = "cloudflare";
 
 export interface WorkflowTelemetry {
   flush: () => Promise<void>;
-  /** `distinctId` is the card's owner, the Teak user id people are identified by. */
   record: <Name extends "$ai_generation" | "card_processing_completed">(
     event: Name,
     properties: ServerEventCatalog[Name],
@@ -63,7 +62,6 @@ export const withWorkflowTelemetry = <A, E, R>(
   );
 
 interface AiUsage {
-  /** Seconds of audio a speech-to-text model was sent; it bills by the minute. */
   audioSeconds?: number;
   inputTokens?: number;
   outputTokens?: number;
@@ -81,7 +79,6 @@ const failureUsage = (error: unknown): AiUsage | undefined => {
     : undefined;
 };
 
-/** `generate`, recorded as one `$ai_generation`: latency, tokens, cost. */
 export const observeAiGeneration = <A, E, R>(
   telemetry: WorkflowTelemetry,
   input: { functionId: string; model: string; traceId?: string },
@@ -89,7 +86,6 @@ export const observeAiGeneration = <A, E, R>(
 ): Effect.Effect<A, E, R> =>
   Effect.gen(function* () {
     const startedAt = Date.now();
-    // Every AI call runs inside the owner's AI usage context.
     const owner = (yield* aiUsageNow)?.userId;
     const record = (usage: AiUsage | undefined, error?: unknown) =>
       telemetry.record(
@@ -148,7 +144,6 @@ export const emitCardProcessingCompleted = (
     )
   );
 
-/** An op error is judged by its code; anything else by its message. */
 export const isRetryableBackgroundError = (error: unknown): boolean => {
   const code = filesOpErrorCode(error);
   if (code) {

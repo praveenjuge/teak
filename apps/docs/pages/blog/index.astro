@@ -22,7 +22,6 @@ interface PostCard {
   title: string;
 }
 
-// Each post's cover is the image named after it in content/blog/images.
 const covers = import.meta.glob<{ default: ImageMetadata }>(
   "../../content/blog/images/*.webp",
   { eager: true }

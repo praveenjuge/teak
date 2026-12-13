@@ -33,7 +33,6 @@ settings:
     SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
     SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
     TARGETED_DEVICE_FAMILY: "1,2"
-    # Apple silicon only.
     "ARCHS[sdk=macosx*]": arm64
     "ARCHS[sdk=iphonesimulator*]": arm64
     ENABLE_HARDENED_RUNTIME: YES
@@ -41,15 +40,12 @@ settings:
     TEAK_POSTHOG_TOKEN: ""
   configs:
     Debug:
-      # The main checkout's local stack (`bun run dev`, ports in
-      # scripts/deployments.json): its edge proxy and WorkOS emulator.
       TEAK_APP_API_URL: http://localhost:4102/api
       TEAK_WORKOS_URL: http://localhost:4100
       TEAK_WEB_URL: http://localhost:3000
       TEAK_ENVIRONMENT: development
       TEAK_DISPLAY_NAME: Teak Dev
     Release:
-      # Teak's edge proxy, which routes each account to its backend.
       TEAK_APP_API_URL: https://teakvault.com/api
       TEAK_WORKOS_URL: https://api.workos.com
       TEAK_WEB_URL: https://app.teakvault.com
@@ -170,7 +166,6 @@ targets:
         "CODE_SIGN_ENTITLEMENTS[sdk=iphone*]": TeakWidgets/TeakWidgets-iOS.entitlements
         "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": TeakWidgets/TeakWidgets-macOS.entitlements
         APPLICATION_EXTENSION_API_ONLY: YES
-        # OpenAppIntents.swift routes in the app only.
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) TEAK_WIDGETS"
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks @executable_path/../../../../Frameworks"

@@ -21,7 +21,6 @@ type StoredLinkPreview = NonNullable<CardMetadata["linkPreview"]>;
 const cardOf = (ctx: WriteContext, cardId: string) =>
   ctx.docs.get<CardDoc>(cards, cardId);
 
-/** `buildR2UserPrefix`: where a card owner's objects live. */
 export const ownerKeyPrefix = (ctx: WriteContext, userId: string) =>
   filesCardKeyPrefix(parseFilesKeyPrefix(ctx.env.R2_KEY_PREFIX), userId);
 
@@ -58,7 +57,6 @@ export const assertArchivedRawReference = (
   }
 };
 
-/** `commitCardStorageSwap`. */
 export const commitCardStorageSwap = (
   ctx: WriteContext,
   cardId: string,
@@ -143,7 +141,6 @@ const carryStoredObjects = (
   return replaced;
 };
 
-/** `updateCardMetadataHandler`. */
 export const updateCardMetadata = (
   ctx: WriteContext,
   {
@@ -227,7 +224,6 @@ export const updateCardMetadata = (
   });
 };
 
-/** `updateCardScreenshotHandler`. */
 export const updateCardScreenshot = (
   ctx: WriteContext,
   {
@@ -260,8 +256,6 @@ export const updateCardScreenshot = (
       : undefined;
   const { screenshotBytes: previousBytes, ...keptLinkPreview } =
     existingLinkPreview;
-  // A new screenshot's size says nothing about the old one's, so the old
-  // size goes unless the same file is being recorded again.
   const sameScreenshot =
     existingLinkPreview.screenshotStorageKey === screenshotStorageKey;
   const bytes = screenshotBytes ?? (sameScreenshot ? previousBytes : undefined);
@@ -290,7 +284,6 @@ export const updateCardScreenshot = (
   return null;
 };
 
-/** `updateCardPreviewImageHandler`. */
 export const updateCardPreviewImage = (
   ctx: WriteContext,
   args: {
@@ -365,7 +358,6 @@ export const getCardForScreenshot = (
     type: card.type,
     url: card.url,
     userId: ctx.teakUserId,
-    // A text-only copy has no styles left to show; the page is better.
     ...(card.pageArchive?.kind === "full"
       ? { archiveKey: card.pageArchive.storageKey }
       : {}),

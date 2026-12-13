@@ -4,15 +4,10 @@ import { useCallback } from "react";
 
 export interface UseCardModalFilterActionsOptions {
   addFilter: (filter: CardType) => void;
-  /** Adds a search qualifier chip, as typing it into the search box does. */
   addQualifier: (qualifier: string) => void;
   onCloseModal: () => void;
 }
 
-/**
- * The `tag:` qualifier for a tag, quoted when it holds spaces or quotes, so a
- * tag chip filters by that exact tag rather than searching its words.
- */
 export const tagQualifier = (tag: string) =>
   formatSearchQualifier({ key: "tag", value: tag.trim() });
 

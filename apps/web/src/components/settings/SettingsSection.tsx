@@ -3,7 +3,6 @@ import { ArrowUpRight, ChevronRight, type VadivamIcon } from "vadivam-react";
 import { AppLink } from "@/components/AppLink";
 import { cn } from "../../lib/utils";
 
-/** The page's own heading, under the header's "Settings › Page" breadcrumb. */
 export function SettingsPageIntro({ title }: { title: string }) {
   return (
     <h2 className="pb-6 text-[22px] leading-7 font-semibold tracking-tight">
@@ -12,7 +11,6 @@ export function SettingsPageIntro({ title }: { title: string }) {
   );
 }
 
-/** A rounded card of rows, divided by hairlines. */
 export function SettingsGroup({
   children,
   className,
@@ -33,7 +31,6 @@ export function SettingsGroup({
   );
 }
 
-/** The small label above a group, with an optional action at its end. */
 export function SettingsCaption({
   action,
   id,
@@ -72,7 +69,6 @@ const TILE_TONES = {
 
 export type SettingsTileTone = keyof typeof TILE_TONES;
 
-/** A small rounded square holding a row's icon, like macOS settings. */
 export function SettingsTile({
   className,
   icon: Icon,
@@ -99,7 +95,6 @@ export function SettingsTile({
   );
 }
 
-/** A brand mark, such as Chrome's, on a white tile in both themes. */
 export function SettingsLogoTile({ src }: { src: string }) {
   return (
     <span
@@ -129,7 +124,6 @@ interface SettingsRowProps {
   tone?: "default" | "destructive";
 }
 
-/** One setting: its name on the left, its control on the right. */
 export function SettingsRow({
   action,
   className,
@@ -245,19 +239,13 @@ export function SettingsLinkRow({
 
 interface SettingsSectionProps {
   action?: ReactNode;
-  /** Extra rows, or a padded body below the title row. */
   children?: ReactNode;
   className?: string;
   description?: ReactNode;
-  /** Children fill the card edge to edge (rows and lists bring their own padding). */
   flush?: boolean;
   footer?: ReactNode;
   icon?: ReactNode;
   id: string;
-  /**
-   * `row`: the title is the card's first row, its action on the right.
-   * `list`: the title is a caption above a card of rows.
-   */
   layout?: "row" | "list";
   title?: string;
   tone?: "default" | "destructive";

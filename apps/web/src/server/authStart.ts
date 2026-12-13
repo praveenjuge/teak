@@ -11,9 +11,6 @@ import { getSafeNextPath } from "@/lib/safe-next-path";
 import { runWeb } from "./runtime";
 import { configureWorkos } from "./workos";
 
-// The admin pause switch changes rarely, so every sign-up click shouldn't wait
-// on a backend round trip to read it: an open-or-closed answer is kept for a
-// minute. A failed read isn't kept, and counts as closed.
 const signupsMode = Effect.runSync(
   Cache.makeWith(
     (_: "signups") =>

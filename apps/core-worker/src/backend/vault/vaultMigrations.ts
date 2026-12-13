@@ -24,7 +24,6 @@ import m0012 from "../../../migrations/vault/0012_card_opened_at.sql";
 // first wake under Effect copies it over (`adoptDrizzleLedger`), since Drizzle
 // applied its migrations in order, so its count names the ones done.
 
-/** The vault's migrations, in order: id `n` is the `n`th file. */
 export const VAULT_MIGRATION_FILES: readonly (readonly [
   name: string,
   sql: string,
@@ -44,10 +43,8 @@ export const VAULT_MIGRATION_FILES: readonly (readonly [
   ["card_opened_at", m0012],
 ];
 
-/** How many migrations this Worker carries. */
 export const VAULT_MIGRATIONS = VAULT_MIGRATION_FILES.length;
 
-/** The Migrator's ledger table. */
 export const VAULT_MIGRATIONS_TABLE = "effect_sql_migrations";
 
 /** Drizzle's ledger, which older vaults still have. */
@@ -112,13 +109,11 @@ const adoptDrizzleLedger = Effect.gen(function* () {
   }
 });
 
-/** Brings the vault's schema up to date; answers the migrations it ran. */
 export const migrateVault = adoptDrizzleLedger.pipe(
   Effect.andThen(SqliteMigrator.run({ loader, table: VAULT_MIGRATIONS_TABLE })),
   Effect.withSpan("vault.migrate")
 );
 
-/** How many migrations the vault has run. */
 export const appliedVaultMigrations = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   if (!(yield* tableExists(sql, VAULT_MIGRATIONS_TABLE))) {

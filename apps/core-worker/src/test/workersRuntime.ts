@@ -16,7 +16,6 @@ const cacheThatNeverHits: Cache = {
 const runtime = globalThis as Record<string, unknown>;
 runtime.FixedLengthStream ??= FixedLengthStream;
 runtime.caches ??= { default: cacheThatNeverHits };
-// The live socket's keep-alive pair (vault/live.ts); tests only build it.
 runtime.WebSocketRequestResponsePair ??= class {
   readonly request: string;
   readonly response: string;
@@ -48,10 +47,8 @@ class WorkflowEntrypoint<Env = unknown> {
 }
 
 mock.module("cloudflare:workflows", () => ({ NonRetryableError }));
-// The same `ctx` and `env` fields.
 class WorkerEntrypoint<Env = unknown> extends WorkflowEntrypoint<Env> {}
 class DurableObject<Env = unknown> extends WorkflowEntrypoint<Env> {}
-// The vault hands each pipeline's methods to its run as an RpcTarget.
 class RpcTarget {}
 
 mock.module("cloudflare:workers", () => ({

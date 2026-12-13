@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import TeakCore
 
-// The `[[` picker's rules. Android's CardLinkPickerTest has the same rows:
-// keep them in step. `^` marks the cursor.
 
 private let linkId = "k17a8m9x2p3q4r5s6t7u8v9w0y1z2a3b"
 

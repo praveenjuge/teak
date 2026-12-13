@@ -83,7 +83,6 @@ export interface GlobalOptions {
   apiUrl?: string;
   fields?: string[];
   json?: boolean;
-  /** Send this command's trace to Teak and print its id (`--trace`). */
   trace?: boolean;
 }
 
@@ -302,7 +301,6 @@ const credentialOperation = <T>(
     work
   );
 };
-/** The CLI's sign-in: kept in the keychain or a file, one process at a time. */
 const sessionOptions = (options: ClientOptions): OAuthSessionOptions => {
   const authUrl = explicitAuthUrl(options);
   const localIssuer =
@@ -320,12 +318,10 @@ const sessionOptions = (options: ClientOptions): OAuthSessionOptions => {
     ...(localIssuer ? { localIssuer } : {}),
   };
 };
-/** A sign-in failure as the CLI reports it: a transport's own error, as sent. */
 const signInError = (error: unknown) =>
   error instanceof OAuthForeignFailure ? error.cause : error;
 const logoutMarker = (options: ClientOptions) =>
   path.join(configDir(), `logout-${credentialAccount(options)}`);
-// Read inside the session's save check, a plain callback.
 const readLogoutMarker = (options: ClientOptions) =>
   existsSync(logoutMarker(options))
     ? readFileSync(logoutMarker(options), "utf8")
@@ -342,7 +338,6 @@ export const logout = Effect.fn("logout")(function* (
 ) {
   const fs = yield* FileSystem.FileSystem;
   yield* Effect.sync(ensureConfigDir);
-  // A sign-in finishing in another process sees this and drops its grant.
   yield* fs.writeFileString(
     logoutMarker(options),
     randomBytes(16).toString("hex"),
@@ -380,13 +375,6 @@ export const traceUrl = (options: ClientOptions): string | undefined =>
   process.env.TEAK_OTLP_URL ||
   (options.trace ? `${apiBaseUrl(options)}/otlp/v1/traces` : undefined);
 
-/**
- * Runs a command in a `teak <command>` span and, when tracing is on,
- * exports every span of it (the SDK's `/v1` calls carry the trace on to
- * the Core Worker) before the command ends. `--trace` prints the trace id
- * on stderr. Only exportable attributes leave the device
- * (`isExportableAttribute` in `@teak/api/tracing`).
- */
 export const traced =
   (command: string, options: ClientOptions) =>
   <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> => {
@@ -416,10 +404,6 @@ export const traced =
     );
   };
 
-/**
- * The SDK's Effect client for a command's options. Built when a command
- * first asks for `TeakClient`, so commands that send nothing build nothing.
- */
 export const teakClientLayer = (options: ClientOptions) =>
   Layer.suspend(() => TeakService.layer(clientOptions(options)));
 
@@ -435,10 +419,6 @@ const pickFields = (value: unknown, fields: string[]) => {
   );
 };
 
-/**
- * `--fields id,url` keeps those keys: of each item in a listing (its paging
- * stays), of each element of an array, or of a single result.
- */
 export const selectFields = (value: unknown, fields?: string[]): unknown => {
   if (!fields?.length) {
     return value;
@@ -456,8 +436,6 @@ export const selectFields = (value: unknown, fields?: string[]): unknown => {
   return pickFields(value, fields);
 };
 
-// The records `--fields` picks keys from: a listing's items, an array's
-// elements, or one result.
 const fieldRecords = (value: unknown): Record<string, unknown>[] => {
   const records = (list: unknown[]) =>
     list.filter(
@@ -474,7 +452,6 @@ const fieldRecords = (value: unknown): Record<string, unknown>[] => {
   return record && typeof record === "object" ? [record] : [];
 };
 
-/** The `--fields` names no record in the result has, and the ones it does. */
 export const unknownFields = (value: unknown, fields: string[]) => {
   const records = fieldRecords(value);
   if (records.length === 0) {
@@ -487,8 +464,6 @@ export const unknownFields = (value: unknown, fields: string[]) => {
   };
 };
 
-// Set once the command is known: a read can refuse an unknown --fields name
-// before it prints, while a change has already happened by then.
 let commandChangesData = false;
 export const setCommandChangesData = (changes: boolean) => {
   commandChangesData = changes;
@@ -508,8 +483,6 @@ const checkFields = (value: unknown, fields: string[]) => {
   if (!commandChangesData) {
     throw new InvalidArgumentError(problem);
   }
-  // The change went through, so the result still prints; the warning is one
-  // JSON line like every other message in --json mode.
   process.stderr.write(
     `${JSON.stringify({ warning: { fields: known, message: `${problem}. ${message("fields.changeMade")}`, reason: "unknown_fields", unknownFields: unknown } })}\n`
   );
@@ -535,10 +508,6 @@ export const writeStatus = (text: string, options: GlobalOptions) => {
   }
 };
 
-/**
- * A warning on stderr: something worked but needs attention. Marked with !
- * for a person, "Warning:" in a log, and left out of --json output.
- */
 export const warn = (text: string, options: { json?: boolean }) => {
   if (!options.json) {
     process.stderr.write(
@@ -589,7 +558,6 @@ export const writeError = (
   );
 };
 
-// The writers above as Effects, for command handlers.
 const effectful =
   <A extends unknown[]>(writer: (...args: A) => void) =>
   (...args: A): Effect.Effect<void, InvalidArgumentError> =>
@@ -598,37 +566,30 @@ const effectful =
       catch: (error) => error as InvalidArgumentError,
     });
 
-/** `write` as an Effect: fails when a read's --fields names nothing. */
 export const print = effectful(write);
 export const printList = effectful(writeList);
 export const printStatus = effectful(writeStatus);
 export const printTip = effectful(writeTip);
 export const printWarning = effectful(warn);
 
-/** Text on stderr as it is. */
 export const stderr = (text: string) =>
   Effect.sync(() => {
     process.stderr.write(text);
   });
 
-/** The exit code the command ends with unless it fails. */
 export const setExitCode = (code: number) =>
   Effect.sync(() => {
     process.exitCode = code;
   });
 
-// What is still true if the command is stopped now: a wait leaves its job
-// running on Teak, and says how to check on it.
 let interruptNote: string | undefined;
 let progressShown = false;
 
-/** Runs a wait; Ctrl+C during it says the job keeps going and how to check. */
 export const whileWaiting = <T>(
   note: string,
   work: () => Promise<T>
 ): Promise<T> => Effect.runPromise(waiting(note, Effect.promise(work)));
 
-/** `whileWaiting` for an Effect: the note holds while it runs. */
 export const waiting = <A, E, R>(
   note: string,
   work: Effect.Effect<A, E, R>
@@ -649,10 +610,6 @@ export const setProgressShown = (shown: boolean) => {
   progressShown = shown;
 };
 
-/**
- * What to say when the command is stopped: a wait's note, or for a change
- * that may already have reached Teak, that its outcome isn't known.
- */
 export const interruptedNext = () => {
   if (interruptNote) {
     return interruptNote;
@@ -809,7 +766,6 @@ const awaitRedirect = (
     })
   );
 
-/** One sign-in attempt on `port`, with its own loopback server. */
 const signInOn = (
   port: number,
   options: ClientOptions & { browser?: boolean },

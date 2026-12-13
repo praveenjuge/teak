@@ -21,7 +21,6 @@ import type { TagSummaryItem } from "../lib/tags";
 import { timeFilterLabel } from "../lib/timeFilterLabel";
 import type { UseCardsSearchControllerResult } from "./useCardsSearchController";
 
-/** A word that is search syntax rather than text: `-word`, `#tag`, `key:value`, `(`, `OR`. */
 const SEARCH_SYNTAX = /^[-#(]|^[a-z]+:|^OR$/i;
 
 /**
@@ -65,7 +64,6 @@ export const searchNoteText = (
   return words;
 };
 
-// The cards earlier library reads answered with, still in the cache.
 const seenCards = (client: AppStore): ClientCard[] =>
   client
     .getQueriesData<InfiniteData<V1Page<ClientCard>>>({
@@ -73,13 +71,6 @@ const seenCards = (client: AppStore): ClientCard[] =>
     })
     .flatMap(([, data]) => data?.pages.flatMap((page) => page.items) ?? []);
 
-/**
- * What the empty state of a search offers: each of its filters as a chip to
- * drop, a "Did you mean" built from the person's own tags, folder names
- * and card titles, and the words themselves to save as a note when the
- * search is nothing but words. The tags are read only once a search has
- * found nothing.
- */
 export function useNoResultsHelp({
   controller,
   foundNothing,

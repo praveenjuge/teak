@@ -39,7 +39,6 @@ export interface ChromiumLaunch {
   executablePath: string;
   /** Writes into the fresh profile before Chromium starts. */
   prepareProfile?: (profile: string) => void;
-  /** Names the profile directory in the system temp directory. */
   profilePrefix?: string;
   signal: AbortSignal;
 }
@@ -168,7 +167,6 @@ export const cloudChromiumConnect = (
         }).pipe(Effect.map(({ endpoint }) => endpoint))
       );
       running = launching;
-      // A failed launch is forgotten, so the next attempt starts another.
       launching.catch(() => {
         if (running === launching) {
           running = undefined;

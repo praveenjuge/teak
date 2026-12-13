@@ -4,7 +4,6 @@ import kotlinx.serialization.Serializable
 import org.junit.Test
 import kotlin.test.assertEquals
 
-/** Runs the rows in `tags.json`, which `packages/shared` and the web's tag tests and Apple's `HiddenTags` run too. */
 class TagsTest {
     @Serializable
     private data class Hidden(val tags: List<String>, val hidden: Boolean)

@@ -2,12 +2,6 @@ import { Effect } from "effect";
 import { useEffectEvent } from "react";
 import { listen, useScoped } from "@/lib/scoped";
 
-/**
- * While `active`, asks before the tab closes or reloads. `onLeave` runs as
- * the prompt opens, so the pending write is on its way whichever button the
- * user picks, and when the tab is hidden, the last moment a phone that
- * discards the tab without a prompt still lets it run.
- */
 export function useWarnBeforeUnload(active: boolean, onLeave?: () => void) {
   // Reads the latest callback when the page goes, so a callback that changes
   // with every keystroke doesn't take the listeners down and up each time.

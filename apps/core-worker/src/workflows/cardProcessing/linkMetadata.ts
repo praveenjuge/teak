@@ -104,9 +104,7 @@ export const saveFailedLinkPreview = (
 
 export interface LinkMetadataResult {
   errorType?: string;
-  /** The preview's write, for the next step to make (`hold`). */
   held?: HeldWrite[];
-  /** The held preview has no image left to store. */
   previewImageDone?: true;
   status: "failed" | "skipped" | "success";
 }
@@ -457,11 +455,9 @@ export const isDefinitiveHttpClientError = (status: number | undefined) =>
 const scrapeHttpStatus = (payload: ScrapeResponse): number | undefined =>
   payload.errors?.find((error) => typeof error?.code === "number")?.code;
 
-/** `LINK_FETCH_PAUSED=true` on the Worker defers every link fetch. */
 const isLinkFetchPaused = (env: { LINK_FETCH_PAUSED?: string }): boolean =>
   env.LINK_FETCH_PAUSED?.trim().toLowerCase() === "true";
 
-/** What the link fetch reads before it starts, in one call and snapshot. */
 export const readLinkFetch = (job: CardJob) =>
   cardReads(job)
     .getCardForLinkFetch({ cardId: job.cardId })
@@ -499,10 +495,6 @@ export const fetchLinkMetadata = Effect.fn("cardProcessing.fetchLinkMetadata")(
   }
 );
 
-/**
- * A preview whose image is already stored, or that has none: "store link
- * preview image" would find nothing to do.
- */
 const storesNoPreviewImage = (write: HeldWrite) => {
   if (write.kind !== "link_metadata") {
     return false;
@@ -528,7 +520,6 @@ const fetchAndSave = Effect.fn(function* (
     }
     return loaded;
   });
-  // Without the card's key prefix in the reads, the full card read gives it.
   const rawOwner =
     card?.keyPrefix === undefined
       ? owner.pipe(
@@ -721,7 +712,6 @@ const fetchAndSave = Effect.fn(function* (
       });
     }
 
-    // The page's relative links resolve against where redirects landed.
     const scraped = parseLinkPreview(pageUrl, payload.result?.selectors);
     const title = yield* spotifyTitle(normalizedUrl, scraped.title, remoteDeps);
     const parsed = title ? { ...scraped, title } : scraped;
@@ -789,7 +779,6 @@ const fetchAndSave = Effect.fn(function* (
       const failure = Cause.squash(cause);
       const error = causeOf(failure);
       const { message, name } = errorFields(error);
-      // A backend call that didn't reach the backend says nothing about the link.
       if (
         isBackendUnavailable(error) ||
         message?.startsWith(LINK_METADATA_RETRYABLE_PREFIX) ||

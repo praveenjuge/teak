@@ -23,8 +23,6 @@ runs:
       uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
       with:
         node-version-file: package.json
-    # No download cache: restoring its ~480 MB took longer than a clean
-    # install from the registry (about 11 s).
     - if: inputs.install == 'true'
       shell: bash
       env:

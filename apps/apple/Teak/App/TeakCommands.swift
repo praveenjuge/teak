@@ -21,7 +21,6 @@ struct TeakCommands: Commands {
     private var signedIn: Bool { services.app.user != nil }
 
     var body: some Commands {
-        // Reading the language here rebuilds the menus when it changes.
         commands(language: services.language.code)
     }
 

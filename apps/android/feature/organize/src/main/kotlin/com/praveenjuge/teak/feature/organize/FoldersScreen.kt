@@ -104,7 +104,6 @@ internal data class FoldersActions(
     val onReload: () -> Unit = {},
 )
 
-/** The Scaffold's padding on every side but the bottom, which a list scrolls under through its content padding instead. */
 @Composable
 internal fun PaddingValues.withoutBottom(): PaddingValues {
     val direction = LocalLayoutDirection.current
@@ -120,7 +119,6 @@ internal fun FoldersScreen(state: FoldersUiState, actions: FoldersActions) {
     val resources = LocalContext.current.resources
     LaunchedEffect(state.note) {
         val note = state.note ?: return@LaunchedEffect
-        // Dismiss even when leaving the screen cuts the snackbar short, so it doesn't come back later.
         try {
             val result = snackbarHostState.showSnackbar(
                 resources.text(note.text),
@@ -205,7 +203,6 @@ internal fun FoldersScreen(state: FoldersUiState, actions: FoldersActions) {
 @Composable
 private fun FolderRow(folder: Folder, actions: FoldersActions) {
     var menu by remember { mutableStateOf(false) }
-    // The label replaces the row's text for TalkBack, so it carries the search too.
     val smartLabel = listOf(tr("native.folders.smartLabel", folder.name), folder.query.orEmpty())
         .filter { it.isNotBlank() }
         .joinToString(", ")

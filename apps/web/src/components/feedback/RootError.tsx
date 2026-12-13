@@ -17,10 +17,6 @@ function RootErrorScreen({ retry }: { retry: () => void }) {
   );
 }
 
-/**
- * The whole page failed: the root route's error screen. It reports the
- * error, and Try again re-runs the loaders that failed.
- */
 export function RootError({ error }: ErrorComponentProps) {
   const router = useRouter();
   useScoped(

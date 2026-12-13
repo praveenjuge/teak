@@ -7,7 +7,6 @@ import { useMutation } from "@/lib/appStore";
 import { useScoped } from "@/lib/scoped";
 import { getModelContext } from "@/lib/webmcpContext";
 
-/** A catalog tool's call as `appCall` takes it; it sends no extra headers. */
 const v1InputOf = ({ body, params, query }: PublicApiOperationCall) =>
   ({
     ...(params ? { params } : {}),
@@ -15,14 +14,11 @@ const v1InputOf = ({ body, params, query }: PublicApiOperationCall) =>
     ...(body === undefined ? {} : { body }),
   }) as never;
 
-// In call order with the app's own writes, and the library reads again after.
 const webMcpWrite = v1Write("webmcp", (call: PublicApiOperationCall) =>
   sendV1Write(call.operationId, v1InputOf(call))
 );
 
 export function WebMcpTools() {
-  // The app's own tag edit, so a tag an agent adds shows at once, as the
-  // same change made by hand does.
   const bulkUpdateCards = useBulkUpdateCards();
   const write = useMutation(webMcpWrite).run;
 
@@ -32,7 +28,6 @@ export function WebMcpTools() {
       return Effect.void;
     }
     return Effect.gen(function* () {
-      // The tools come off the page when the Scope closes.
       const controller = yield* Effect.acquireRelease(
         Effect.sync(() => new AbortController()),
         (aborted) => Effect.sync(() => aborted.abort())

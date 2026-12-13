@@ -72,7 +72,6 @@ const SYSTEM_NAMES: Record<AgentOs, string> = {
   linux: "Linux",
 };
 
-/** `describeSessionAgent`. */
 const describeAgent = (agent: string | null): SessionAgent => {
   if (!agent) {
     return { kind: "unknown" };
@@ -101,7 +100,6 @@ const displayName = (agent: SessionAgent): string => {
   return agent.os ? `${browser} on ${SYSTEM_NAMES[agent.os]}` : browser;
 };
 
-/** `displaySession`. */
 const displaySession = (session: WorkosSession, currentSessionId: string) => {
   const agent = describeAgent(session.userAgent);
   return {
@@ -118,8 +116,6 @@ const displaySession = (session: WorkosSession, currentSessionId: string) => {
 
 const isLiveSession = (session: WorkosSession, now: number) =>
   session.status === "active" && session.expiresAt > now;
-
-/** A WorkOS API call threw or rejected. */
 
 /** `requireDeviceUser`: the signed-in owner the device actions act for. */
 const deviceUser = (ctx: AccountContext) => {
@@ -138,7 +134,6 @@ const deviceUser = (ctx: AccountContext) => {
   });
 };
 
-/** `chargeWorkosRequest`. */
 const chargeWorkos = Effect.fn("workos.charge")(function* (
   ctx: AccountContext,
   teakUserId: string
@@ -262,9 +257,6 @@ const revokeOthers = Effect.fn("workos.revokeOthers")(function* (
   };
 });
 
-// Connected apps -------------------------------------------------------------
-
-/** The `workos_consents` columns disconnecting reads. */
 interface ConsentRow {
   clientId: string;
   firstSeenAt: number;
@@ -319,8 +311,6 @@ export const consentCheck = Effect.fn("workos.consentCheck")(function* (
   if (known) {
     return { status: "ok", userId: known.userId } as ConsentCheck;
   }
-  // `resolveOwner` for a Connect principal: one live owner whose stored
-  // address is verified.
   const { sql } = ctx.global;
   const owners = yield* asGlobalFailure(
     sql<{
@@ -342,10 +332,6 @@ export const consentCheck = Effect.fn("workos.consentCheck")(function* (
     : denied;
 });
 
-/**
- * `applicationDisconnect.revoke`: the consent (and every earlier one for the
- * same app) is revoked and its disconnect done.
- */
 const recordRevocation = Effect.fn("workos.recordRevocation")(function* (
   ctx: Pick<AccountContext, "global">,
   args: {
@@ -443,7 +429,6 @@ export const applicationDisconnect = Effect.fn("workos.disconnectApplication")(
   }
 );
 
-/** `applicationDisconnect` as a Promise. */
 export const disconnectApplication = (
   ctx: AccountContext,
   principal: { clientId: string; consentId: string; workosUserId: string }

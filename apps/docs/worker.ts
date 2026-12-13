@@ -1,10 +1,3 @@
-/**
- * The docs site's Worker. It runs before the static assets
- * (run_worker_first) so Markdown clients get content negotiation; every
- * other request goes straight to the assets (lib/markdownNegotiation.ts).
- * It is an HttpEffect: the ASSETS binding is provided per request as
- * SiteAssets, and the web Response it answers is passed through untouched.
- */
 import { Context, Effect } from "effect";
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
 import {

@@ -12,8 +12,6 @@ import type { CompletedCardDef } from "../cards/completedCards";
 import { cards } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
 
-// What the dev seed packs share.
-
 export interface SeedResult {
   cards: number;
   folders?: number;
@@ -21,13 +19,11 @@ export interface SeedResult {
 }
 
 export interface SeedOptions {
-  /** A server answering `/status/<code>` and `/delay/<s>` (dead-links). */
   origin?: string;
   /** Large packs seed 200 cards a page, from 0 until `already_seeded`. */
   page: number;
 }
 
-/** One pack `POST /internal/dev/seed` can seed, found by its name. */
 export interface SeedPack {
   description: string;
   name: string;
@@ -37,14 +33,9 @@ export interface SeedPack {
   ) => Effect.Effect<SeedResult, unknown>;
 }
 
-/** A Core Worker or vault call a seed makes, failing with what it threw. */
 export const seedCall = <T>(run: () => PromiseLike<T>) =>
   Effect.tryPromise({ try: run, catch: (error): unknown => error });
 
-/**
- * Stores a seed's objects through the Core Worker; a failure is logged and
- * stops the rest, and the seeded cards stay.
- */
 export const storeSeedObjects = (
   bg: BackgroundContext,
   what: string,
@@ -69,11 +60,6 @@ export const SCENARIO_MARKER = "teak-scenario";
 
 type CardDoc = Doc<"cards">;
 
-/**
- * `seededCardByUrl`: the vault's card saved from exactly `url`, live or not.
- * Seed markers differ only in their `#fragment`, which the URL key drops, so
- * the key narrows the read and the address decides.
- */
 export const seededCardByUrl = (
   ctx: WriteContext,
   url: string
@@ -111,10 +97,6 @@ export const palette = (
   ...extra,
 });
 
-/**
- * `buildR2ObjectKey`: a key under the vault owner's card objects, from a
- * write's context or background work's.
- */
 export const seedObjectKey = (
   owner: { env: { R2_KEY_PREFIX?: string }; teakUserId: string },
   args: { cardId: string; fileName: string; objectId: string; role: string }

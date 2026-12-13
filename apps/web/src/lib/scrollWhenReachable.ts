@@ -2,7 +2,6 @@
 // that the person has moved on and a jump would surprise them.
 export const SCROLL_RESTORE_GIVE_UP_MS = 5000;
 
-// Input that means the person is scrolling or acting on the page themselves.
 const USER_INPUT_EVENTS = [
   "wheel",
   "touchstart",

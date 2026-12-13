@@ -22,7 +22,6 @@ const privateHost = (hostname: string) => {
 };
 
 const isUnsafe = (url: URL, local: boolean) => {
-  // "localhost." is the same host as "localhost".
   const hostname = url.hostname.replace(/\.+$/, "");
   return (
     url.username ||

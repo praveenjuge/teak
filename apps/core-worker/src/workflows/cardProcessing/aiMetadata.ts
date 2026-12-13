@@ -23,11 +23,9 @@ export const METADATA_UNAVAILABLE = "files_worker_metadata_unavailable";
 const INVALID_DIAGNOSTICS = "failed to validate JSON metadata diagnostics";
 const INVALID_RESPONSE = "failed to validate JSON metadata response";
 
-/** The AI provider was busy; the op said so with `AI_CAPACITY`. */
 export const isAiProviderCapacityError = (error: unknown): boolean =>
   filesOpErrorCode(causeOf(error)) === "AI_CAPACITY";
 
-/** AI that may still come: it was busy, answered badly or isn't ready. */
 export const isAiMetadataDeferredError = (failure: unknown): boolean => {
   const error = causeOf(failure);
   const code = filesOpErrorCode(error);
@@ -68,7 +66,6 @@ const languageOf = (value: unknown): Pick<GeneratedMetadata, "aiLanguage"> => {
 
 type CardAiWrite = UpdateCardAiArgs;
 
-/** Saves AI output to the card under the run's revision. */
 export const saveCardAi = (job: CardJob, args: CardAiWrite) =>
   cardWrites(job).updateCardAI(args);
 
@@ -172,8 +169,6 @@ export const generateImageMetadataForStoredKey = Effect.fn(
         outcome.data.visualStyles
       )
     : undefined;
-  // The op already tidies the text. It sends none when its answer ran past
-  // the output cap, so the image counts as read only when `text` came back.
   const text =
     typeof outcome.data.text === "string" ? outcome.data.text : undefined;
   const aiOcrText =

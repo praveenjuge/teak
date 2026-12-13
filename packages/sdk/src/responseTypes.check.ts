@@ -48,7 +48,6 @@ export const checks = {
   cardKeys: true as SameKeys<ApiCard, Card>,
   cardFits: true as Fits<ApiCard, Card>,
   listCardFits: true as Fits<ApiListCard, CardListItem>,
-  // The API's folder kind and statuses are plain strings; the SDK names them.
   folderKeys: true as SameKeys<ApiFolder, Folder>,
   ruleRunKeys: true as SameKeys<ApiRuleRun, FolderRuleRun>,
   highlightKeys: true as SameKeys<ApiHighlight, Highlight>,

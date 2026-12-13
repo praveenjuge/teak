@@ -21,7 +21,6 @@ export { CLUSTER_CRONS } from "./crons";
 // (`wakeClusterCrons`); after that every run schedules the next with the
 // object's alarm.
 
-/** The cluster's Durable Object namespaces. */
 export type ClusterEnv = Env &
   BindingsEnv &
   BackgroundEnv & {
@@ -31,7 +30,6 @@ export type ClusterEnv = Env &
     CLUSTER_WORKFLOW: DurableObjectNamespace;
   };
 
-/** The cluster's entities; `ClusterCron`s bring their own. */
 const ENTITIES = [AiBackfillLane] as const;
 
 export const clusterLayer = (env: ClusterEnv) =>
@@ -50,9 +48,6 @@ export const clusterLayer = (env: ClusterEnv) =>
     Layer.provide(bindingsLayer(env))
   );
 
-// Built once per isolate, the first time a cluster object or the Worker
-// needs it. A build that finishes after a replacement is disposed: the
-// first runtime to finish is kept.
 type ClusterLayer = ReturnType<typeof clusterLayer>;
 type ClusterRuntime = ManagedRuntime.ManagedRuntime<
   Layer.Success<ClusterLayer>,
@@ -61,7 +56,6 @@ type ClusterRuntime = ManagedRuntime.ManagedRuntime<
 let application: ClusterRuntime | undefined;
 const built = () => application;
 
-/** Waits for the cluster's registrations; also what every cluster object waits for. */
 export const initializeCluster = CloudflareDurableObjects.setInitializer(
   (env: ClusterEnv) =>
     Effect.runPromise(
@@ -89,11 +83,6 @@ interface SingletonStub {
   wake: () => Promise<{ _tag: string; message?: string }>;
 }
 
-/**
- * Wakes every `ClusterCron`'s seed singleton, from the Cron Trigger. Safe on
- * every tick: a run already scheduled is deduplicated, and a lost schedule
- * starts again.
- */
 export const wakeClusterCrons = (env: ClusterEnv) =>
   Effect.forEach(
     CLUSTER_CRONS,
@@ -122,11 +111,6 @@ export const wakeClusterCrons = (env: ClusterEnv) =>
     { discard: true }
   );
 
-/**
- * Starts one `AiBackfill` run per claimed card (src/cluster/aiBackfill.ts),
- * without waiting for them; a run already started for a claim is not
- * started twice.
- */
 export const startAiBackfill = (
   env: ClusterEnv,
   vault: string,

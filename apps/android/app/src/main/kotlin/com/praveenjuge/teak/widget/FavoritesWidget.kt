@@ -57,18 +57,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/**
- * The newest favorites, from the snapshot [FavoritesWidgetWriter] keeps, as Apple's Favorites widget: one card
- * edge to edge when small, a 2×2 grid when wide and 2×3 when tall too. Each card shows as itself, with no
- * caption; tapping one opens it in Teak.
- */
 class FavoritesWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val first = load(context)
         provideContent {
-            // A widget already on screen reloads when the snapshot changes, without waiting for its session to end.
             val favorites by remember { changes.drop(1).map { load(context) } }.collectAsState(first)
             GlanceTheme { FavoritesContent(favorites) }
         }
@@ -77,7 +71,6 @@ class FavoritesWidget : GlanceAppWidget() {
     companion object {
         private val changes = MutableStateFlow(0)
 
-        /** Redraws every Favorites widget from the snapshot as it is now. */
         suspend fun redraw(context: Context) {
             changes.value++
             FavoritesWidget().updateAll(context)
@@ -114,7 +107,6 @@ private fun FavoritesContent(favorites: Favorites) {
     val first = favorites.tiles.firstOrNull()
     when {
         first == null -> Empty(favorites.emptyText)
-        // One favorite, edge to edge.
         size.width < WidgetTiles.wide ->
             Box(GlanceModifier.widgetSurface().clickable(openCard(first.id))) {
                 Tile(first, fillsWidget = true, lines = linesThatFit(size.height - WIDGET_PADDING * 2, WIDGET_LINE))
@@ -143,10 +135,8 @@ private val TILE_LINE = 18.dp
 private val WIDGET_PADDING = 16.dp
 private val WIDGET_LINE = 22.dp
 
-/** Whole lines only, so a tile's words never end in a clipped half line. */
 private fun linesThatFit(height: Dp, line: Dp): Int = (height / line).toInt().coerceIn(1, 8)
 
-/** A card as itself: its picture, its palette as bands, or its words on a quiet tile. */
 @Composable
 private fun Tile(tile: FavoriteTile, fillsWidget: Boolean, lines: Int) {
     when {

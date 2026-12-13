@@ -152,7 +152,6 @@ export const linkedPdf = (
     return yield* downloadPdf(env, params, id, fetcher);
   });
 
-/** `linkedPdf` for async code, throwing what it threw before. */
 export const storeLinkedPdf = (
   env: { BUCKET: R2Bucket },
   params: FilesLinkedPdfParams,

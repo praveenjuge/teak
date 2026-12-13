@@ -55,7 +55,6 @@ const Key = Schema.Struct({
   keyPrefix: Schema.String,
 });
 
-/** Sign in against this checkout's emulator and open the seeded account. */
 const signIn = Effect.gen(function* () {
   const { phase, state } = currentStack(ROOT);
   if (!(state && phase === "ready")) {
@@ -95,7 +94,6 @@ const signIn = Effect.gen(function* () {
   return { accessToken, apiUrl };
 });
 
-/** Session-only `/v1` operations sign in with the session itself, as the apps do. */
 const session = Effect.gen(function* () {
   const { accessToken, apiUrl } = yield* signIn;
   mkdirSync(dirname(SESSION_PATH), { recursive: true });

@@ -30,8 +30,6 @@ export function AddColorPopover({
   const t = useTranslations("cardPreviews.palette");
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
-  // The color being saved shows in the palette at once, so it isn't a
-  // duplicate while its save is on its way.
   const [saving, setSaving] = useState(false);
   const problemId = useId();
   const hexInputRef = useRef<HTMLInputElement>(null);

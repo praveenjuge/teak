@@ -29,11 +29,6 @@ import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * Keeps the Favorites widget's snapshot in the app's files, as Apple's `FavoritesWidgetWriter`: while signed in it
- * follows the newest favorites, saves them with small thumbnails and redraws the widget. Signing out deletes it,
- * so the widget never shows another account's cards.
- */
 @Singleton
 class FavoritesWidgetWriter @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -46,8 +41,6 @@ class FavoritesWidgetWriter @Inject constructor(
 
     fun start() {
         scope.launch {
-            // collectLatest stops following the last account, and waits for it, before it clears or follows the
-            // next one, so nothing saved late lands in another account's widget.
             account.session
                 .distinctUntilChangedBy { (it as? SessionState.SignedIn)?.user?.id ?: it }
                 .collectLatest { session ->
@@ -64,7 +57,6 @@ class FavoritesWidgetWriter @Inject constructor(
         while (true) {
             catchingFailures {
                 api.subscribe(V1.listCards(FavoritesSnapshot.filters.toListParams() + ("limit" to FavoritesSnapshot.PAGE_SIZE.toString()))).collect { result ->
-                    // A page that comes back after signing out isn't the account's.
                     val page = result.getOrNull()?.page ?: return@collect
                     if (!api.authenticatedNow) return@collect
                     if (save(page)) FavoritesWidget.redraw(context)
@@ -78,7 +70,6 @@ class FavoritesWidgetWriter @Inject constructor(
         if (withContext(Dispatchers.IO) { FavoritesSnapshot.clear(folder) }) FavoritesWidget.redraw(context)
     }
 
-    /** Writes the favorites, fetching only thumbnails not saved yet. False when nothing changed. */
     private suspend fun save(page: List<CardSummary>): Boolean = withContext(Dispatchers.IO) {
         val favorites = page.mapNotNull(FavoritesSnapshot.Card::from).take(FavoritesSnapshot.LIMIT)
         val images = buildMap {
@@ -88,7 +79,6 @@ class FavoritesWidgetWriter @Inject constructor(
                 thumbnail(url)?.let { put(name, it) }
             }
         }
-        // A thumbnail that failed to load shows the card's words until the next try.
         val cards = favorites.map { (card, _) ->
             val name = card.image
             if (name != null && name !in images && !File(folder, name).exists()) card.copy(image = null) else card
@@ -100,7 +90,6 @@ class FavoritesWidgetWriter @Inject constructor(
         true
     }
 
-    /** The image at [url] as a JPEG no larger than [THUMBNAIL_PX] on its longer side, or null when it won't load. */
     private fun thumbnail(url: String): ByteArray? = runCatching {
         val bytes = httpClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
             if (!response.isSuccessful) return null
@@ -121,7 +110,6 @@ class FavoritesWidgetWriter @Inject constructor(
     }.getOrNull()
 
     private companion object {
-        /** Large tiles are about 160dp wide, at up to 3x. */
         const val THUMBNAIL_PX = 480
         const val JPEG_QUALITY = 85
         const val RETRY_MS = 5_000L

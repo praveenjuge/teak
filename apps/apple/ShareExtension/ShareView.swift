@@ -17,7 +17,6 @@ final class ShareModel {
     private(set) var thumbnails: [URL: CGImage] = [:]
     private(set) var isSavingDetails = false
     var detailsError: String?
-    /// Nothing saved because this version is older than the server's minimum.
     private(set) var updateRequired = false
     private(set) var folders: [Folder]?
     private(set) var foldersError: String?
@@ -119,7 +118,6 @@ final class ShareModel {
         guard !items.isEmpty else { return phase = .empty }
         let preview = SharePreview(items: items)
         self.preview = preview
-        // An upload deletes its file once saved, so each one waits for its own thumbnail first.
         let drawing = Dictionary(preview.files.map { file in
             (file, Task { await SharePreview.thumbnail(of: file, size: thumbnailSize, scale: scale) })
         }, uniquingKeysWith: { first, _ in first })
@@ -133,7 +131,6 @@ final class ShareModel {
         let user = try? await session.restore()
         let api = TeakServices.http(session: session, client: TeakAPI.shareClient)
         self.api = api
-        // Refreshes the cached minimum the imports below and the detail saves check.
         if user != nil { try? await TeakServices.requireCurrentVersion(using: api) }
         let pipeline = UploadPipeline(api: api)
         let importer = ShareImporter(
@@ -180,7 +177,6 @@ struct ShareView: View {
     private static let badgeSize: CGFloat = 24
     #endif
 
-    /// Teak red, the app's AccentColor; the extension has no asset catalog of its own.
     private static let teak = Color(red: 0.863, green: 0.149, blue: 0.149)
 
     var body: some View {
@@ -216,7 +212,6 @@ struct ShareView: View {
             }
     }
 
-    // MARK: Layout
 
     #if os(iOS)
     private var layout: some View {
@@ -326,7 +321,6 @@ struct ShareView: View {
         }
     }
 
-    // MARK: Status text
 
     private var isSaved: Bool {
         if case let .done(result) = model.phase { return result.isComplete }
@@ -350,7 +344,6 @@ struct ShareView: View {
             if result.needsSignIn {
                 tr("native.share.signInRequired")
             } else if model.updateRequired {
-                // A partial save keeps its count; the message below says why the rest stopped.
                 result.isPartial ? Self.partialSummary(result) : tr("native.app.updateRequired.title")
             } else if result.isComplete {
                 Self.savedSummary(result)
@@ -397,7 +390,6 @@ struct ShareView: View {
         return failure.message
     }
 
-    // MARK: Actions
 
     @ViewBuilder private var actions: some View {
         if case let .done(result) = model.phase, result.needsSignIn {
@@ -543,7 +535,6 @@ struct ShareView: View {
         .accessibilityIdentifier("share.done")
     }
 
-    // MARK: Closing
 
     private func startEditing() {
         isEditing = true

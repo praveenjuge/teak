@@ -61,7 +61,6 @@ describe("VaultStorage", () => {
     );
     expect(failed).toBeInstanceOf(Refused);
     expect(failed.reason).toBe("late");
-    // A throw from blockConcurrencyWhile resets the object, as it always has.
     expect(blocked).toHaveLength(1);
     await expect(blocked[0]).rejects.toBeInstanceOf(Refused);
     expect(

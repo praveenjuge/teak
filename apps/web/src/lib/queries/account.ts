@@ -3,7 +3,6 @@ import { type SkipToken, skipToken } from "@/lib/appStore";
 import { PAGE_FRESH_MS, v1Pages, v1Query, v1QueryOrNull } from "../appQueries";
 import type { V1Refusal } from "../v1Errors";
 
-/** How many connected apps a page of Settings shows. */
 export const CONNECTIONS_PAGE_SIZE = 25;
 
 /** The signed-in account, as `GET /v1/me` answers it. */
@@ -16,7 +15,6 @@ const noAccountYet = ({ code, details }: V1Refusal) =>
 const selectMe = (answer: V1Result<"getMe"> | null): Me | null =>
   answer?.data ?? null;
 
-/** Reads of the signed-in account, its plan and its settings. */
 export const accountQueries = {
   /**
    * The signed-in account: profile, plan, card allowance and language;
@@ -38,7 +36,6 @@ export const accountQueries = {
     staleTimeMs: PAGE_FRESH_MS,
     select: (answer: V1Result<"listApiKeys">) => answer.items,
   }),
-  /** Save by email's settings; `null` for an account that has none. */
   emailSaving: (input: Record<string, never> | SkipToken = {}) => ({
     staleTimeMs: PAGE_FRESH_MS,
     ...v1QueryOrNull(
@@ -47,7 +44,6 @@ export const accountQueries = {
       ({ code }) => code === "NOT_FOUND"
     ),
   }),
-  /** The apps connected to Teak, a page at a time. */
   connections: (query: { retryKey?: string } = {}) =>
     v1Pages(
       "listConnections",

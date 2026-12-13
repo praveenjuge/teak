@@ -28,15 +28,11 @@ import {
 import { flagEquals, flagNotTrue, typeList } from "./common";
 import { type KeyedRange, pageKeyed } from "./paging";
 
-// The index ranges search pages through, each as a keyed range in its
-// index's order.
-
 type FolderCardDoc = Doc<"folderCards">;
 type CardSearchTagDoc = Doc<"cardSearchTags">;
 
 const cardKey = (card: CardDoc) => [card.savedAt, card._creationTime, card._id];
 
-/** `buildCardListQuery`: a card list, hidden cards left out unless asked. */
 export const cardListRange = (
   options: CardListOptions,
   order: "asc" | "desc"
@@ -48,7 +44,6 @@ export const cardListRange = (
   order,
 });
 
-/** `buildHostCardListQuery`: library or archive cards from one site. */
 export const hostCardListRange = (
   options: {
     host: string;
@@ -77,7 +72,6 @@ export const hostCardListRange = (
   order,
 });
 
-/** `buildFolderCardListQuery`: a folder's card rows. */
 export const folderCardRange = (
   options: {
     folderId: string;
@@ -106,10 +100,6 @@ const savedBetween = (bounds?: SavedAtBounds): Fragment[] => [
     : []),
 ];
 
-/**
- * `buildTagCardListQuery`: the tag rows of one tag. Hidden cards are in it;
- * callers drop them.
- */
 export const tagCardRange = (
   options: {
     favoritesOnly?: boolean;
@@ -145,7 +135,6 @@ export const tagCardRange = (
   };
 };
 
-/** Up to `limit` rows of a range from its start, in order. */
 export const takeRange = <T>(
   ctx: Pick<ReadContext, "vault">,
   range: KeyedRange<T>,
@@ -162,7 +151,6 @@ export interface ShuffleWalkOptions {
 }
 
 interface WalkPosition {
-  /** Where the segment's last page stopped, or null for its start. */
   after: string | null;
   segment: number;
 }
@@ -194,7 +182,6 @@ const shuffleSegmentRange = (
       ...(!options.favoritesOnly && singleType
         ? [eq(cards.type, singleType)]
         : []),
-      // A card without a shuffle key sorts before every key.
       upperRange
         ? gte(cards.shuffleKey, start)
         : sql`(${cards.shuffleKey} IS NULL OR ${cards.shuffleKey} < ${start})`,
@@ -239,12 +226,6 @@ const decodeWalk = (seed: number, cursor: string | null): WalkPosition => {
   return { segment: walk.segment, after: walk.after };
 };
 
-/**
- * `pageShuffleWalk`: the next page of a seeded walk through the cards, one
- * segment of their shuffle keys at a time. A page stays inside one segment,
- * so it can come back short with more to read. The cursor is
- * null once the walk ends.
- */
 export const pageShuffleWalk = (
   ctx: Pick<ReadContext, "vault">,
   options: ShuffleWalkOptions,

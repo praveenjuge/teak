@@ -25,10 +25,6 @@ const ENGLISH: I18nState = {
 
 const I18nContext = createContext<I18nState | null>(null);
 
-/**
- * The UI language for everything below it. Without a provider (tests, a
- * screen outside the app shell) components render English.
- */
 export function I18nProvider({
   children,
   locale,

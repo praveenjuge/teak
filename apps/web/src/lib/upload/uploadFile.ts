@@ -32,7 +32,6 @@ export interface FileUploadError {
   message: string;
 }
 
-/** A refusal the upload decided on itself, with the code it shows. */
 export class UploadRejected extends Error {
   readonly code?: CardErrorCode;
 
@@ -88,7 +87,6 @@ export interface FileUploadDependencies
   ) => Effect.Effect<UploadAndCreateCardResult, unknown>;
 }
 
-/** The words a refusal shows, already translated. */
 export interface FileUploadMessages {
   createFailed: string;
   prepareFailed: string;
@@ -105,19 +103,11 @@ export interface FileUploadInput {
   report: (progress: number) => void;
 }
 
-/** How one upload ended. */
 export type FileUploadOutcome =
   | { readonly cardId: string; readonly outcome: "uploaded" }
   | { readonly outcome: "cancelled" }
   | { readonly error: unknown; readonly outcome: "failed" };
 
-/**
- * Uploads one file and makes its card: checks it, reads its metadata, sends
- * it (in parts when it's large), then creates the card. Interrupting it
- * stops every request still in flight. A failure answers what it stands
- * for: a step's own error (a `/v1` refusal), an `UploadRejected`, or one of
- * the pipeline's tagged errors.
- */
 export const fileUploadOutcome = (
   input: FileUploadInput
 ): Effect.Effect<FileUploadOutcome> =>

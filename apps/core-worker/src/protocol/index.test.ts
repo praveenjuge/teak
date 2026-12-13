@@ -218,8 +218,6 @@ describe("file storage contract", () => {
   });
 
   test("an object with no card stays out of the stale-upload sweep", () => {
-    // An import's source archive is built with no card and may be read for
-    // longer than a day, so only real uploads land under `upload-pending-v2`.
     const importSource = buildCardObjectKey({
       envPrefix: "",
       userId: "user_1",
@@ -257,7 +255,6 @@ describe("file storage contract", () => {
   });
 
   test("a pending upload's key names no card", () => {
-    // The backend writes uploads that have no card yet under `upload-pending-v2`.
     expect(
       parseCardObjectKey(
         "users/1l7d0vx/cards/upload-pending-v2/page-snapshot/s1"

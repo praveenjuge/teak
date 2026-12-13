@@ -18,7 +18,6 @@ const Assets = Schema.fromJsonString(
   })
 );
 
-/** The asset names on the release for `tag`; none when there's no release yet. */
 export const releaseAssets = Effect.fn("releaseAssets")(function* (
   repository: string,
   tag: string
@@ -41,10 +40,6 @@ export const releaseAssets = Effect.fn("releaseAssets")(function* (
   return decoded.assets.map((asset) => asset.name);
 });
 
-/**
- * Waits for Version Tag's release for the tag (TAG_NAME unless given), then
- * uploads `files` to it.
- */
 export const uploadAssets = Effect.fn("uploadAssets")(function* (
   files: readonly string[],
   releaseTag?: string
@@ -59,7 +54,6 @@ export const uploadAssets = Effect.fn("uploadAssets")(function* (
   );
 });
 
-/** Fails naming every one of `names` that is unset or empty. */
 export const requireSecrets = Effect.fn("requireSecrets")(function* (
   label: string,
   names: readonly string[]
@@ -77,7 +71,6 @@ export const requireSecrets = Effect.fn("requireSecrets")(function* (
   }
 });
 
-/** The version a v* tag names. */
 export const tagVersion = env("TAG_NAME").pipe(
   Effect.map((tag) => tag.replace(/^v/, ""))
 );
@@ -115,7 +108,6 @@ export const refusal = (
   return `A real release may run only from ${tag} or current main, not ${run.ref}.`;
 };
 
-/** The ref and commit this workflow run is on. */
 export const currentRun = Effect.all({
   ref: env("GITHUB_REF"),
   refName: env("GITHUB_REF_NAME"),

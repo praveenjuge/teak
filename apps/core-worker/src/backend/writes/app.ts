@@ -41,13 +41,8 @@ import {
   type WriteStores,
 } from "./run";
 
-// The app API's mutations in the backend (`POST /app/<module>/<name>`),
-// each checked with a strict schema and answered in the app API's
-// envelope.
-
 const cardType = Schema.Literals(cardTypes as unknown as [string, ...string[]]);
 
-/** `colorValidator`. */
 const color = Schema.Struct({
   hex: Schema.String,
   name: Schema.optional(Schema.String),
@@ -59,7 +54,6 @@ const color = Schema.Struct({
   ),
 });
 
-/** `sessionCreateCardArgs`. */
 const createCardArgs = {
   content: Schema.String,
   type: cardType.pipe(Schema.optional),
@@ -167,10 +161,8 @@ const APP_WRITES: AppWrites = {
   ...UPLOAD_APP_WRITES,
 };
 
-/** The vault write that answers an app function, if any. */
 export const appWriteFor = (name: AppApiFunctionName) => APP_WRITES[name];
 
-/** Whether the backend serves this app mutation or action. */
 export const servesAppWrite = (name: AppApiFunctionName) =>
   Object.hasOwn(APP_WRITES, name) || Object.hasOwn(ACCOUNT_WRITES, name);
 
@@ -181,7 +173,6 @@ export type AppWritePrepare = Omit<PrepareContext, "teakUserId"> & {
   teakUserId: string | null;
 };
 
-/** An account write's context (src/backend/account) for the caller. */
 export const accountContext = (
   stores: WriteStores,
   prepare: AppWritePrepare
@@ -219,7 +210,6 @@ export const accountContext = (
   };
 };
 
-/** An account write (src/backend/account) for the session. */
 const accountWriteAnswer = Effect.fn("accountWriteAnswer")(function* (
   stores: WriteStores,
   prepare: AppWritePrepare,
@@ -292,7 +282,6 @@ export const appWriteAnswer = Effect.fn("appWriteAnswer")(function* (
   );
 });
 
-/** `appWriteAnswer` as a Promise. */
 export const runAppWrite = (
   stores: WriteStores,
   prepare: AppWritePrepare,

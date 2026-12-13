@@ -19,7 +19,6 @@ export const parseDotenvContent = (content: string): ParsedDotenv => {
       continue;
     }
     const raw = trimmed.slice(index + 1).trim();
-    // Unquoted values end at an inline comment (`NAME=value # note`).
     const value = (
       /^['"]/.test(raw) ? raw : raw.replace(/\s+#.*$/, "")
     ).replace(/^(['"])(.*)\1$/, "$2");
@@ -54,7 +53,6 @@ export interface TargetEnv {
   values: Map<string, string>;
 }
 
-/** Every dotenv file `target` reads, in order; a later file's value wins. */
 export const loadTargetEnv = Effect.fnUntraced(function* (
   target: SupportedTarget,
   root: string

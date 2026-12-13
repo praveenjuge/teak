@@ -161,8 +161,6 @@ public enum ExifFacts {
         return formatter.string(from: Date(timeIntervalSince1970: milliseconds / 1000))
     }
 
-    /// `takenAtClock` holds the camera's clock time encoded as UTC, so it's formatted in UTC: a photo taken at
-    /// 09:00 reads 09:00 wherever it's viewed.
     private static func takenAt(_ exif: ImageExif, locale: Locale) -> String? {
         guard let milliseconds = positive(exif.takenAtClock) else { return nil }
         let clock = format(milliseconds, in: TimeZone(identifier: "UTC")!, locale: locale)

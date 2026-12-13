@@ -7,10 +7,6 @@ import {
 import { cardTextContents } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";
 
-// A card's stored text rows (`card/textContents.ts`): a document's or an
-// article's searchable text, and a transcript split into parts. Rows read in
-// `by_cardId` order.
-
 type CardDoc = Doc<"cards">;
 export type TextRow = Doc<"cardTextContents">;
 type NewTextRow = Omit<TextRow, "_id" | "_creationTime">;
@@ -66,7 +62,6 @@ const cardTextRows = (ctx: WriteContext, cardId: string): TextRow[] =>
       .sql`WHERE card_id = ${cardId} ORDER BY creation_time, id LIMIT ${MAX_TEXT_ROWS_PER_CARD}`
   );
 
-/** `getDocumentTextRow` / `getArticleTextRow`. */
 export const textRowOf = (
   ctx: WriteContext,
   cardId: string,
@@ -74,10 +69,6 @@ export const textRowOf = (
 ): TextRow | null =>
   cardTextRows(ctx, cardId).find((row) => row.kind === kind) ?? null;
 
-/**
- * A document's or an article's text row: inserted, or replaced when what it
- * holds changed.
- */
 export const writeTextRow = (
   ctx: WriteContext,
   existing: TextRow | null,
@@ -97,7 +88,6 @@ export const writeTextRow = (
   }
 };
 
-/** `deleteCardTranscriptRows`. */
 const deleteTranscriptRows = (
   ctx: WriteContext,
   card: Pick<CardDoc, "_id" | "aiTranscriptCharCount">
@@ -117,7 +107,6 @@ export const CLEARED_TRANSCRIPT = {
   aiTranscriptPreview: undefined,
 } as const;
 
-/** `clearCardTranscript`: the transcript's rows go; the fields to patch. */
 export const clearCardTranscript = (
   ctx: WriteContext,
   card: Pick<CardDoc, "_id" | "aiTranscriptCharCount">
@@ -126,10 +115,6 @@ export const clearCardTranscript = (
   return CLEARED_TRANSCRIPT;
 };
 
-/**
- * `storeCardTranscript`: replaces the transcript's rows (at most 32 parts)
- * and answers the card fields that describe it.
- */
 export const storeCardTranscript = (
   ctx: WriteContext,
   card: Pick<CardDoc, "_id" | "aiTranscriptCharCount">,

@@ -68,7 +68,6 @@ function sameLayout(previous: Layout | null, next: Layout): boolean {
   return true;
 }
 
-/** Uses the same tile elements for the first CSS grid and the measured masonry. */
 export function MasonryLayout<Item extends { key: string }>({
   items,
   renderItem,

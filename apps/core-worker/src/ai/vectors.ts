@@ -35,7 +35,6 @@ export class VectorizeFailed extends Data.TaggedError("VectorizeFailed")<{
   readonly cause: unknown;
 }> {}
 
-/** What a vector op fails with. */
 export type VectorError = OpFailure | AiCallFailed | VectorizeFailed;
 
 /** One Vectorize call, failing with `VectorizeFailed`. */
@@ -230,7 +229,6 @@ const indexForShard = (
       : Effect.fail(new InvalidOpInput("invalid_vector_shard"));
   });
 
-/** `effect` with the request's vector indexes (`VectorIndexes`). */
 const withVectorIndexes = <A, E, R>(
   env: FilesOpsEnv,
   effect: Effect.Effect<A, E, R>

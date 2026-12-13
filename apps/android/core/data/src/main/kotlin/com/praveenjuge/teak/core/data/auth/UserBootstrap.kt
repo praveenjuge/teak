@@ -16,14 +16,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 interface UserBootstrap {
-    /**
-     * Returns normally once the account is ready; throws [SignInException] with a message to show. [authMethod] is
-     * WorkOS's `authentication_method` from the code exchange, for a new account's `user_signed_up`.
-     */
     suspend fun ensureUser(accessToken: String, authMethod: String? = null)
 }
 
-/** `POST /v1/me/bootstrap` with the token the sign-in just got, before the session is saved. */
 @Singleton
 class DefaultUserBootstrap @Inject constructor(
     private val httpClient: OkHttpClient,

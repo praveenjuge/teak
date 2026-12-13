@@ -45,7 +45,6 @@ const renderedEntries = await Effect.runPromise(
   )
 );
 
-// Months grouped by year for the sticky month list.
 const years: { months: { id: string; month: string }[]; year: string }[] = [];
 for (const { entry, id } of renderedEntries) {
   const [month = entry.data.title, year = ""] = entry.data.title.split(" ");
@@ -124,7 +123,6 @@ for (const { entry, id } of renderedEntries) {
   </main>
 
 <script>
-  // Highlight the month in view in the sticky month list.
   const links = new Map(
     [...document.querySelectorAll<HTMLAnchorElement>("a[data-month-link]")].map(
       (link) => [link.hash.slice(1), link]
@@ -149,7 +147,6 @@ for (const { entry, id } of renderedEntries) {
 </script>
 
 <style>
-  /* End the hero's meadow before the first month so text never sits on it. */
   :global(.meadow-band-top) {
     height: 26rem;
   }

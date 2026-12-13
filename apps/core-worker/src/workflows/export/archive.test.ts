@@ -136,7 +136,6 @@ describe("build-export op", () => {
     expect(result.artifactBytes).toBeGreaterThan(big.length);
     expect(unzipSync(zip!.bytes)["files/big.bin"]).toEqual(big);
 
-    // Teak's own import reader reads it back too.
     bucket.objects.set("imports/export.zip", { bytes: zip!.bytes });
     const directory = await readZipDirectory(
       bucket as never,

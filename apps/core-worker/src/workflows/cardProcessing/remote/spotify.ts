@@ -37,7 +37,6 @@ const SpotifyOEmbed = Schema.Struct({
 export interface SpotifyRef {
   id: string;
   kind: string;
-  /** The page without its locale prefix or query, as oEmbed expects it. */
   url: string;
 }
 

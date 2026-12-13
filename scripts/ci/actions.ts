@@ -18,19 +18,14 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { runCommand } from "../dev/proc.ts";
 import { ScriptFailure } from "../lib/runtime.ts";
 
-/** A workflow step's outputs and its job summary. */
 export class Actions extends Context.Service<
   Actions,
   {
-    /** Sets step outputs (`steps.<id>.outputs.<name>`). */
     readonly output: (values: Record<string, string>) => Effect.Effect<void>;
-    /** Appends Markdown to the job summary. */
     readonly summary: (markdown: string) => Effect.Effect<void>;
-    /** Sets environment variables for the job's later steps ($GITHUB_ENV). */
     readonly exportEnv: (values: Record<string, string>) => Effect.Effect<void>;
   }
 >()("@teak/scripts/ci/Actions") {
-  /** $GITHUB_OUTPUT and $GITHUB_STEP_SUMMARY, or the console without them. */
   static readonly layer = Layer.effect(
     Actions,
     Effect.gen(function* () {
@@ -77,7 +72,6 @@ export class Actions extends Context.Service<
     })
   );
 
-  /** Collects outputs and summary lines in memory, for tests. */
   static readonly memory = (into: {
     env?: Record<string, string>;
     outputs: Record<string, string>;
@@ -99,7 +93,6 @@ export class Actions extends Context.Service<
     });
 }
 
-/** One output in $GITHUB_OUTPUT's format; a multiline value gets a heredoc. */
 export const outputLine = (name: string, value: string): string => {
   if (!value.includes("\n")) {
     return `${name}=${value}\n`;
@@ -111,21 +104,17 @@ export const outputLine = (name: string, value: string): string => {
   return `${name}<<${delimiter}\n${value}\n${delimiter}\n`;
 };
 
-/** Sets step outputs. */
 export const output = (values: Record<string, string>) =>
   Actions.use((actions) => actions.output(values));
 
-/** Appends Markdown to the job summary. */
 export const summary = (markdown: string) =>
   Actions.use((actions) => actions.summary(markdown));
 
-/** A required environment variable the workflow passes, as a ScriptFailure when missing. */
 export const env = (name: string) =>
   Config.NonEmptyString(name).pipe(
     Effect.mapError(() => new ScriptFailure({ message: `${name} is not set.` }))
   );
 
-/** An optional environment variable; empty counts as unset. */
 export const optionalEnv = (name: string) =>
   Config.option(Config.NonEmptyString(name)).pipe(
     Effect.map(Option.getOrUndefined),
@@ -140,7 +129,6 @@ export const exec = Effect.fn("ci.exec")(function* (
   command: readonly string[],
   options?: {
     readonly cwd?: string;
-    /** Print what the command wrote once it ends, for the job log. */
     readonly echo?: boolean;
     readonly env?: Record<string, string | undefined>;
     readonly failure?: string;
@@ -177,10 +165,6 @@ export const exec = Effect.fn("ci.exec")(function* (
   return result.stdout;
 });
 
-/**
- * Runs a long command with its output streaming to the job log as it comes,
- * and answers all of it; a nonzero exit fails as a ScriptFailure.
- */
 export const execStreaming = Effect.fn("ci.execStreaming")(
   function* (
     command: readonly string[],

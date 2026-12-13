@@ -23,7 +23,6 @@ export function SignInDetail({ onSignedIn, error }: SignInDetailProps) {
   const [signedOut] = useState(hasSignedOutThisRun);
   const attempt = error || signedOut ? notStarted : signInAtom;
   const result = useAtomValue(attempt);
-  // Once per sign-in, though a new onSignedIn subscribes again.
   const reported = useRef<unknown>(null);
   useAtomSubscribe(
     attempt,

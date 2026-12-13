@@ -122,7 +122,6 @@ test("a session the backend refuses even with a fresh token reads as signed out,
   await act(async () => {
     await callV1("getMe", {}).catch(() => undefined);
   });
-  // It asked again with a fresh token before giving up.
   expect(tokens).toEqual(["Bearer token_old", "Bearer token_new"]);
   expect(container.textContent).toBe("signed out");
 });

@@ -149,7 +149,6 @@ test("keeps the draft through a reload, for the signed-in account", async () => 
 });
 
 test("keeps the draft when another composer takes the first one's place", async () => {
-  // The empty library's composer gives way to the grid's once a card shows.
   await mount();
   await type("Half a thought");
   await act(() =>
@@ -229,7 +228,6 @@ test("a link in Trash isn't saved again, and the toast offers to restore it", as
   ];
   expect(message).toBe("This link is in Trash");
   expect(options.action.label).toBe("Restore");
-  // Nothing was saved, so the draft stays.
   expect(textarea()?.value).toBe("https://example.com/trashed");
 
   await act(async () => {

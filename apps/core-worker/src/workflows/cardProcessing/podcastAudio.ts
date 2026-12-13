@@ -7,7 +7,6 @@ import { safeFetchEffect } from "../../http/safeFetch";
 import { TEAKBOT_USER_AGENT } from "../../userAgent";
 import { call, type StepCallFailed } from "../step";
 
-/** Tracking redirects stack up in front of episodes; each hop is checked. */
 export const EPISODE_MAX_REDIRECTS = 8;
 const PART_BYTES = 8 * 1024 * 1024;
 export const EPISODE_DOWNLOAD_TIMEOUT_MS = FETCHER_STREAM_MAX_TIMEOUT_MS;

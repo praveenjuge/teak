@@ -23,7 +23,6 @@ export function useReprocessCard() {
       inFlight.current.add(cardId);
       setPendingCardId(cardId);
       fire(
-        // A refusal (in Trash, too often) answers an error with its message.
         reprocessCard({ params: { cardId } }).pipe(
           Effect.match({
             onFailure: (error) =>

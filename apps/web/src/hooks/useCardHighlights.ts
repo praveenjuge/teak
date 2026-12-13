@@ -31,10 +31,8 @@ import {
 export type { CardHighlight, NewHighlight } from "./cardHighlights";
 
 export interface CardHighlightsControl {
-  /** Highlights the passage; true when it was saved. */
   create: (input: NewHighlight) => Effect.Effect<boolean>;
   highlights: CardHighlight[] | undefined;
-  /** The card has `MAX_HIGHLIGHTS_PER_CARD` highlights and takes no more. */
   isFull: boolean;
   remove: (highlight: CardHighlight) => Effect.Effect<void>;
   updateNote: (highlight: CardHighlight, note: string) => Effect.Effect<void>;
@@ -44,7 +42,6 @@ const HIGHLIGHT_TOAST_ID = "card-highlight";
 
 type HighlightList = V1Result<"listHighlights">;
 
-/** Changes every cached highlight list that holds the highlight. */
 const updateListsWith = (
   client: AppStore,
   highlightId: string,
@@ -217,8 +214,6 @@ export function useCardHighlights(
                   onFailure: showProblem,
                   onSuccess: () => {
                     const input = undoRemovalInput(highlight);
-                    // Through `create`, so a note typed on the restored
-                    // highlight while it saves waits for its real id too.
                     const undo = input ? () => fire(create(input)) : undefined;
                     toast(t("removed"), {
                       id: HIGHLIGHT_TOAST_ID,

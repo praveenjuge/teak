@@ -2,19 +2,13 @@ import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { Button } from "@/components/ui/button";
 
 export interface SearchResultsSummaryProps {
-  /** Cards that hold the search's words. */
   exactCount: number;
   hasMore: boolean;
   onShowRelatedChange: (show: boolean) => void;
-  /** Cards matched by meaning rather than by the words. */
   relatedCount: number;
   showRelated: boolean;
 }
 
-/**
- * How many cards a search found, and how many of them only share its
- * meaning, with a switch to leave those out.
- */
 export function SearchResultsSummary({
   exactCount,
   hasMore,
@@ -30,8 +24,6 @@ export function SearchResultsSummary({
   const related =
     relatedCount > 0 ? t("related", { count: relatedCount }) : null;
   let summary = matches;
-  // When no card holds the words, the related ones are the whole answer,
-  // not a footnote to "0 cards match".
   if (related) {
     summary = exactCount === 0 ? related : `${matches} · ${related}`;
   }

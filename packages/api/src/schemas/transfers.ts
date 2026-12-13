@@ -2,9 +2,6 @@ import { FILES_IMPORT_MODES } from "@teak/shared/files/limits";
 import { Schema } from "effect";
 import { strictStruct } from "../schema";
 
-// What Teak's apps send and get back moving files: large uploads in parts,
-// imports from other apps, and exports. All are `access: "session"`.
-
 const fileFacts = {
   fileName: Schema.String,
   fileSize: Schema.Finite,

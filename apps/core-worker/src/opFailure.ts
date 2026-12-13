@@ -2,12 +2,6 @@ import { Data, Effect } from "effect";
 import type { FilesAiGenerationFacts, FilesErrorCode } from "./protocol";
 import { baseObservabilityLayer } from "./services/observability";
 
-/**
- * Every way an op can fail on purpose, and the code each one gets. An op
- * fails with `OpFailure` (or one of its named subclasses), thrown from async
- * code or as the error of an Effect; anything else is an internal error,
- * reported and answered as INTERNAL.
- */
 const OP_FAILURES = {
   ai_capacity: { code: "AI_CAPACITY", retryable: false },
   ai_invalid_output: {
@@ -57,9 +51,7 @@ export type OpFailureCode = keyof typeof OP_FAILURES;
 export type OpFailureAnswer = (typeof OP_FAILURES)[OpFailureCode];
 
 export interface OpFailureOptions extends ErrorOptions {
-  /** What the AI call had done when it failed, for the caller's telemetry. */
   aiFacts?: FilesAiGenerationFacts;
-  /** The answer's message; the code when left out. */
   message?: string;
 }
 
@@ -84,7 +76,6 @@ export class OpFailure extends Data.TaggedError("OpFailure")<{
     });
   }
 
-  /** The code and retry flag the caller gets, from `OP_FAILURES`. */
   get answer(): OpFailureAnswer {
     return OP_FAILURES[this.code];
   }
@@ -98,11 +89,6 @@ export class OpInternal extends Data.TaggedError("OpInternal")<{
   readonly cause: unknown;
 }> {}
 
-/**
- * Runs an op's Effect from async code. An OpFailure is thrown as it is and
- * any other failure as its `cause`: what the code threw before it was an
- * Effect, so callers and `runOp` see no change.
- */
 export const runOpEffect = <A>(
   effect: Effect.Effect<A, OpFailure | { readonly cause: unknown }>
 ): Promise<A> =>
@@ -115,11 +101,9 @@ export const runOpEffect = <A>(
     )
   );
 
-/** Sorts whatever an op threw into the two ways it can fail. */
 export const opError = (error: unknown): OpFailure | OpInternal =>
   error instanceof OpFailure ? error : new OpInternal({ cause: error });
 
-/** Parameters an op refuses; it answers INVALID_INPUT with the message. */
 export class InvalidOpInput extends OpFailure {
   constructor(message: `invalid_${string}`, options?: ErrorOptions) {
     super("invalid_input", { ...options, message });

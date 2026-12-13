@@ -18,7 +18,6 @@ const CardId = Schema.String;
 export const CardWrites = EventGroup.empty
   .add({
     tag: "CardSaved",
-    // A new card has no id yet: the device names the save.
     primaryKey: (payload) => payload.saveId,
     payload: Schema.Struct({ saveId: Schema.String, card: Body }),
   })

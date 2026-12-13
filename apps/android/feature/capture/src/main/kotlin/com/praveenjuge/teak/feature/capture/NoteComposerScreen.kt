@@ -78,7 +78,6 @@ internal fun NoteComposerScreen(
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
-    // Leaving asks first when there's text to lose, and waits while the note saves.
     fun leave() {
         when {
             state.isSaving -> Unit

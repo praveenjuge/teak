@@ -20,7 +20,6 @@ const events: SyncEvent[] = [
   { event: "CardRestored", payload: { cardId: "c1" } },
 ];
 
-/** `/v1/cards/{cardId}` with `params` filled in. */
 const filled = (template: string, params: Record<string, string>) =>
   template.replace(/\{(\w+)\}/gu, (_, name: string) =>
     encodeURIComponent(params[name] ?? "")

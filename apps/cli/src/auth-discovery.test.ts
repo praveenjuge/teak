@@ -177,7 +177,6 @@ const login = async (
       timeout: 10_000,
     }
   );
-  // The sign-in link is status, not the answer: it's always on stderr.
   const urlReader = child.stderr.getReader();
   let urlText = "";
   while (!urlText.includes("\n")) {

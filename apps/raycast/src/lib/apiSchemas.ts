@@ -30,7 +30,6 @@ export type { FolderCardsResult, TagSummary } from "teak-sdk";
 export type RaycastCardLink = CardLinkRef;
 export type RaycastLinkPrice = NonNullable<Card["linkPrice"]>;
 
-/** The fields every card view reads; a list asks for them with its includes. */
 const VIEW_FIELDS = [
   "aiSummary",
   "aiTags",
@@ -51,7 +50,6 @@ const VIEW_FIELDS = [
   "url",
 ] as const satisfies readonly (keyof Card)[];
 
-/** Fields newer servers send; a card from an older one leaves them out. */
 const NEWER_FIELDS = [
   "aiTranscript",
   "archivedAt",
@@ -81,21 +79,15 @@ const NEWER_FIELDS = [
 type ViewField = (typeof VIEW_FIELDS)[number];
 type NewerField = (typeof NEWER_FIELDS)[number];
 
-/** A card as Raycast shows it: the SDK's card, with what the views read. */
 export type RaycastCard = Pick<Card, ViewField> &
   Partial<Pick<Card, NewerField>> & { appUrl: string | null };
 
-/** A card field's own schema: required, whatever the API's `Card` says. */
 type FieldSchema = Schema.Codec<unknown, unknown>;
 const fieldSchema = (field: keyof Card): FieldSchema => {
   const schema = CardSchema.fields[field as keyof typeof CardSchema.fields];
   return ("schema" in schema ? schema.schema : schema) as FieldSchema;
 };
 
-/**
- * The view fields, each required. `appUrl` may be null here: a card made
- * by a quick save on an older server has none yet.
- */
 const ViewCard = Schema.Struct({
   ...Object.fromEntries(
     VIEW_FIELDS.map((field) => [field, fieldSchema(field)]),
@@ -103,7 +95,6 @@ const ViewCard = Schema.Struct({
   appUrl: Schema.NullOr(Schema.String),
 } as Record<string, FieldSchema>);
 
-/** Newer lists that keep their readable entries and drop the rest. */
 const ENTRY_LISTS: ReadonlySet<NewerField> = new Set([
   "backlinks",
   "colors",
@@ -111,7 +102,6 @@ const ENTRY_LISTS: ReadonlySet<NewerField> = new Set([
   "links",
 ]);
 
-/** A list's readable entries, or none when the value isn't a list. */
 const readableEntries = (list: FieldSchema) => {
   const entry = Schema.decodeUnknownOption(
     (list as unknown as { value: FieldSchema }).value,
@@ -127,7 +117,6 @@ const readableEntries = (list: FieldSchema) => {
       : Option.none();
 };
 
-/** One decoder per newer field, for its value alone. */
 const newerDecoders = Object.fromEntries(
   NEWER_FIELDS.map((field) => [
     field,
@@ -139,10 +128,6 @@ const newerDecoders = Object.fromEntries(
 
 const decodeView = Schema.decodeUnknownOption(ViewCard);
 
-/**
- * A card from the SDK as the views show it. A view field of the wrong type
- * fails with REQUEST_FAILED; a newer field of the wrong type is left out.
- */
 export const decodeRaycastCard = (
   card: CardListItem | Card | unknown,
 ): Effect.Effect<RaycastCard, RaycastApiError> => {
@@ -239,10 +224,6 @@ export const decodeQuickSave = (
     }),
   );
 
-/**
- * A required text value in an AI tool's input: trimmed, and refused with
- * `message` when missing, not text, or blank.
- */
 export const RequiredText = (message: string) =>
   Schema.String.annotate({ message })
     .pipe(
@@ -253,15 +234,12 @@ export const RequiredText = (message: string) =>
     )
     .annotateKey({ messageMissingKey: message });
 
-/** An AI tool's card id, trimmed. */
 export const ToolCardId = RequiredText("cardId is required");
 
-/** What an AI tool was given, refused in the words of its first problem. */
 export class ToolInputError extends Data.TaggedError("ToolInputError")<{
   readonly message: string;
 }> {}
 
-/** Decodes an AI tool's input with its Schema. */
 export const decodeToolInput =
   <S extends Schema.Decoder<unknown>>(schema: S) =>
   (input: unknown): Effect.Effect<S["Type"], ToolInputError> =>

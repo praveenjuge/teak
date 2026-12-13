@@ -4,10 +4,6 @@ import SwiftUI
 import TeakCore
 import TeakUI
 
-/// Keeps the app on the account's language, as the web does. Settings → Language
-/// saves a new one to the account; a language picked in the system's per-app list
-/// (iOS Settings → Teak, or macOS Language & Region → Applications) is saved to
-/// the account on the next launch.
 @MainActor @Observable
 final class LanguageModel {
     private(set) var code = AppLanguage.current
@@ -48,7 +44,6 @@ final class LanguageModel {
 
     private func accept(_ value: String?, backend: TeakBackend) async {
         guard let account = value.flatMap(AppLanguage.supported) else { return }
-        // A system pick wins until the account has it; each update retries the save.
         if let pending = pendingSystemChoice {
             var saved = pending == account
             if !saved { saved = (try? await save(pending, backend: backend)) != nil }
@@ -58,7 +53,6 @@ final class LanguageModel {
             }
             return
         }
-        // Acting only when the account's value changes never undoes a save still in flight.
         guard account != lastSeen else { return }
         lastSeen = account
         if account != code, !isSaving { apply(account) }
@@ -103,8 +97,6 @@ final class LanguageModel {
         }
     }
 
-    /// Uses `next` for Teak's text, the extensions and the system's own controls,
-    /// which follow the per-app language from the next launch.
     private func apply(_ next: String) {
         AppLanguage.use(next)
         defaults.set([next], forKey: "AppleLanguages")
@@ -140,7 +132,6 @@ struct LanguagePicker: View {
 }
 
 struct LanguageFooter: View {
-    /// Off on iPhone and iPad, whose Settings keep only the error and Undo here.
     var showsDescription = true
     @Environment(LanguageModel.self) private var language
     @Environment(AppModel.self) private var app

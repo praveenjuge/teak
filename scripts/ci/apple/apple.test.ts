@@ -48,7 +48,6 @@ import {
 const withEnv = (values: Record<string, string>) =>
   Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord(values)));
 
-/** An asc that answers from `reply`, recording each call's arguments. */
 const fakeAsc = (
   reply: (args: readonly string[]) => unknown,
   calls: string[][] = []
@@ -63,7 +62,6 @@ const fakeAsc = (
     },
   });
 
-/** A gh that answers `status` 0 with `stdout`, recording calls. */
 const fakeGh = (
   reply: (args: readonly string[]) => { status: number; stdout?: string },
   calls: string[][] = []

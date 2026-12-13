@@ -35,10 +35,8 @@ export interface ToastOptions {
   description?: ReactNode;
   /** Swiping it away; off for toasts that must stay, like an upload's. */
   dismissible?: boolean;
-  /** Milliseconds; `Infinity` keeps it until it's closed. */
   duration?: number;
   id?: string;
-  /** Called when the toast closes, however it closes. */
   onDismiss?: () => void;
 }
 
@@ -216,7 +214,6 @@ const ToastList = () => {
   ));
 };
 
-/** Mount once, at the root; `toast()` works anywhere after that. */
 export const Toaster = () => (
   <ToastPrimitive.Provider timeout={DEFAULT_DURATION_MS} toastManager={manager}>
     <ToastPrimitive.Portal>

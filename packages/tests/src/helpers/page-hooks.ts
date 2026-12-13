@@ -45,7 +45,6 @@ export const capturePageErrors = (browser: Browser) =>
         }, HOOK_PATH)
       );
       return {
-        /** The messages so far; reports from a page still unloading may follow. */
         get errors(): readonly string[] {
           return errors;
         },

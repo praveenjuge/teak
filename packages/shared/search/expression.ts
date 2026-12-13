@@ -91,11 +91,6 @@ export const cardMatchesQualifier = (
   }
 };
 
-/**
- * Whether a card meets an expression. A word matches as a substring of the
- * card's searchable text, ignoring case and edge punctuation, so `-design`
- * also leaves out "designer".
- */
 export const matchesExpression = (
   expression: SearchExpression,
   card: ExpressionCard,

@@ -32,7 +32,6 @@ import { dueVaultSweeps, runCrons, startVaultSweep } from "./sweeps";
 import { guarded, type inVault } from "./vaultCall";
 import { runVaultSweeps } from "./vaultSweeps";
 
-/** What the crons run against: D1 and the queues of `env`. */
 const cronLayer = (env: Pick<Env, "GLOBAL_DB"> & QueuesEnv) =>
   Layer.mergeAll(GlobalDatabase.layer(env.GLOBAL_DB), Queues.layer(env));
 
@@ -47,7 +46,6 @@ let now: number;
 beforeEach(async () => {
   world = await scenario();
   await world.put("users", [userDoc()]);
-  // A little ahead of the writes the tests make, so their rows are due.
   now = Date.now() + 5000;
 });
 
@@ -172,7 +170,6 @@ describe("outbox dispatcher", () => {
     await flushOutbox(bg(fakeCoreBindings().env));
     const row = outbox().find((entry) => entry.kind === "cardProcessing");
     now += 2 * 60 * 60 * 1000;
-    // Workflows no longer knows the run.
     await reconcileStaleRuns(bg(fakeCoreBindings().env));
     expect(outbox().find((entry) => entry._id === row?._id)).toMatchObject({
       error: WORKFLOW_INSTANCE_MISSING,
@@ -206,7 +203,6 @@ describe("outbox dispatcher", () => {
       })
     );
     const id = outbox()[0]?._id as string;
-    // Claimed and sent, then the vault was evicted before it settled.
     await bg().write((ctx) => {
       ctx.docs.patch(vault.workflowDispatches, id, {
         attempts: 1,
@@ -336,7 +332,6 @@ describe("embeddings", () => {
     now += 31_000;
     const ops = fakeOps((op) => {
       if (op === "embed-upsert") {
-        // The card goes while its first vector is written.
         const { sql } = world.writeStores.vault;
         vaultRun(sql`DELETE FROM card_embeddings WHERE card_id = ${id}`);
         vaultRun(sql`DELETE FROM cards WHERE id = ${id}`);
@@ -381,7 +376,6 @@ describe("sweeps", () => {
         "workflowDispatchWatchdog",
       ])
     );
-    // Tuesday 01:00: the daily tasks, no weekly ones.
     const tuesday = dueVaultSweeps(Date.UTC(2026, 11, 8, 1, 0, 30));
     expect(tuesday).toContain("cleanupOldDeletedCards");
     expect(tuesday).not.toContain("sweepVectorLedger");
@@ -402,9 +396,7 @@ describe("sweeps", () => {
       at: quarter * 15,
       tasks: dueVaultSweeps(Date.UTC(2026, 11, 7, 0, quarter * 15)),
     })).filter(({ tasks }) => tasks.length > 0);
-    // 01:00, 07:00, 13:00 and 19:00 UTC; before, 79 rounds a day.
     expect(rounds.map(({ at }) => at / 60)).toEqual([1, 7, 13, 19]);
-    // Every task runs at 01:00 on a Monday.
     expect(rounds[0]?.tasks.length).toBe(13);
   });
 

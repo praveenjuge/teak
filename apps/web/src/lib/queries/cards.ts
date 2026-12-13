@@ -21,31 +21,25 @@ import {
 } from "../librarySearch";
 import type { V1Refusal } from "../v1Errors";
 
-/** How many cards a page of the library holds. */
 export const LIBRARY_PAGE_SIZE = SEARCH_DEFAULT_CARD_LIMIT;
 
 const selectHighlights = (answer: V1Result<"listHighlights">) => answer.items;
 
 const notFound = ({ code }: V1Refusal) => code === "NOT_FOUND";
 
-/** A card ID from a link or a stale list: one that names no card finds none. */
 const noSuchCard = ({ code }: V1Refusal) =>
   code === "NOT_FOUND" || code === "INVALID_INPUT";
 
-/** A new vault still being set up, or null once it's ready. */
 const selectVaultSetup = ({ startedAt, status }: V1Result<"getVaultSetup">) =>
   status === "running" && startedAt !== null ? { startedAt } : null;
 
 const selectCard = (card: V1Result<"getCard"> | null) =>
   card as ClientCard | null;
 
-/** Every loaded page's cards in order, for a library read's `select`. */
 export const libraryCards = (
   data: InfiniteData<V1Result<"listLibraryCards">, unknown>
 ): ClientCard[] => data.pages.flatMap((page) => page.items as ClientCard[]);
 
-// The same page of the library: the same view and folder, whatever the
-// search.
 const samePage = (
   previous: Record<string, unknown> | undefined,
   next: Record<string, unknown> | undefined
@@ -86,7 +80,6 @@ const selectTopSites = ({ items }: V1Result<"listTopSites">) => items;
 
 const selectHidden = ({ hidden }: V1Result<"getHiddenCards">) => hidden;
 
-/** One card by its ID, in Trash or not, or null for one that isn't there. */
 const oneCard = (input: { id: string } | SkipToken) => ({
   ...v1QueryOrNull(
     "getCard",
@@ -102,14 +95,11 @@ const oneCard = (input: { id: string } | SkipToken) => ({
   staleTimeMs: 5000,
 });
 
-/** The view an empty screen asks about: a folder or a library view. */
 export type HiddenCardsView =
   | { folderId: string }
   | { view: "all" | "favorites" | "archive" | "trash" };
 
-/** Reads of cards, their links and their processing. */
 export const cardQueries = {
-  /** The library's grid and every card list, a page at a time. */
   search: (args: LibraryArgs | SkipToken, numItems = LIBRARY_PAGE_SIZE) => ({
     staleTimeMs: PAGE_FRESH_MS,
     ...v1Pages(
@@ -119,7 +109,6 @@ export const cardQueries = {
     ),
   }),
   card: oneCard,
-  /** A card a link names; the link may hold anything. */
   byUrlId: oneCard,
   backlinks: (input: { cardId: string } | SkipToken) =>
     v1Query(
@@ -133,7 +122,6 @@ export const cardQueries = {
     ),
     select: selectLinkTargets,
   }),
-  /** The pinned cards in pin order, as the grid lists them. */
   pinned: (input: Record<string, never> | SkipToken = {}) => ({
     ...v1Query(
       "listCards",
@@ -158,7 +146,6 @@ export const cardQueries = {
     ),
   trashCount: (input: Record<string, never> | SkipToken = {}) =>
     v1Query("getTrashCount", input === skipToken ? skipToken : {}),
-  /** Whether an empty view hides cards, such as hidden-tag ones. */
   viewHasHiddenCards: (input: HiddenCardsView | SkipToken) => ({
     ...v1Query(
       "getHiddenCards",
@@ -173,7 +160,6 @@ export const cardQueries = {
     ),
     select: selectHidden,
   }),
-  /** A card's highlights; the cache holds the answer's `items`. */
   highlights: (input: { cardId: string } | SkipToken) => ({
     ...v1Query(
       "listHighlights",
@@ -181,7 +167,6 @@ export const cardQueries = {
     ),
     select: selectHighlights,
   }),
-  /** Whether a link was found dead: the answer's `check`, or null. */
   linkCheck: (input: { cardId: string } | SkipToken) => ({
     ...v1Query(
       "getCardLinkCheck",
@@ -189,7 +174,6 @@ export const cardQueries = {
     ),
     select: (answer: V1Result<"getCardLinkCheck">) => answer.check,
   }),
-  /** How a paste of many links is going, or null once it's gone. */
   linkPaste: (input: { pasteId: string } | SkipToken) =>
     v1QueryOrNull(
       "getLinkPaste",

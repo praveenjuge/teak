@@ -1,9 +1,6 @@
 import Foundation
 import Observation
 
-/// Infinite scroll over `GET /v1/cards`. The pages shown are one live view: each read fetches them in order,
-/// every page from the cursor the one before it just gave, so a card added or removed moves the cards after it
-/// along instead of being skipped or shown twice. Loading more reads one page further.
 @MainActor @Observable
 public final class CardPager {
     nonisolated public static let pageSize = 20
@@ -24,7 +21,6 @@ public final class CardPager {
     @ObservationIgnored private var pageCount = 1
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
-    /// Bumps when the query starts over, not when it reads one page further.
     @ObservationIgnored private var queryGeneration = 0
     @ObservationIgnored private var loadedIds: (generation: Int, ids: Set<String>)?
     @ObservationIgnored private var keepsCards = false
@@ -101,7 +97,6 @@ public final class CardPager {
         }
     }
 
-    /// Reads the first `pages` pages, each from the cursor the one before it gave, as one answer.
     nonisolated static func read(_ query: QueryParams, pages: Int, api: TeakAPI)
         -> @Sendable () async throws -> (Data, @Sendable (Data) throws -> [CardPage]) {
         {

@@ -5,15 +5,6 @@ import { startVaultSetup } from "../vault/setup";
 import type { WriteContext } from "../writes/context";
 import { insertDispatch, queueBackendEvent } from "../writes/outbox";
 
-// A new account's first write in its vault (`linkWorkosUser`'s tail):
-// `startVaultSetup`, `queueUserCreated`, and the onboarding cards, added once
-// the Core Worker has stored their files. Those go through the outbox
-// (src/background/onboarding.ts).
-
-/**
- * `isInternalAccount`: Teak's E2E accounts and the addresses or `@domain`s
- * in `POSTHOG_INTERNAL_ACCOUNTS`.
- */
 const isInternalAccount = (ctx: WriteContext, email: string) => {
   const address = email.trim().toLowerCase();
   if (address.startsWith("e2e-")) {

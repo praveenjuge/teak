@@ -58,7 +58,6 @@ const INVALID: V1Refusal = {
   headers: {},
 };
 
-/** The backend's `authorizeV1`: both keys belong to one user. */
 const backend = () => {
   const checked: string[] = [];
   const authorize: EdgeAuthorize = (request, resource) => {

@@ -38,7 +38,6 @@ const UpdateStateJson = Schema.fromJsonString(
   })
 );
 
-/** Whether `candidate` is a later release than `current`, by semver order. */
 export const isNewer = (candidate: string, current: string) => {
   const next = SemVer.parse(candidate);
   const now = SemVer.parse(current);
@@ -117,7 +116,6 @@ const writeState = (state: UpdateState) =>
 
 const LatestVersion = Schema.Struct({ version: Schema.String });
 
-/** The registry's latest teak-cli version, or nothing within 1.5 seconds. */
 export const fetchLatest = Effect.gen(function* () {
   const client = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk);
   const response = yield* client.get(REGISTRY_URL);
@@ -138,7 +136,6 @@ const updateLayer = Layer.mergeAll(
   FetchHttpClient.layer
 );
 
-/** The day's check, when one is due and someone will read it. */
 export const updateNotice = (json: boolean) =>
   Effect.gen(function* () {
     if (
@@ -162,9 +159,5 @@ export const updateNotice = (json: boolean) =>
     Effect.provide(updateLayer)
   );
 
-/**
- * Starts the day's check beside the command; resolves to the notice to print
- * once the command is done.
- */
 export const startUpdateCheck = (json: boolean) =>
   Effect.runPromise(updateNotice(json));

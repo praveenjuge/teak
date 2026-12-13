@@ -11,7 +11,6 @@ import com.praveenjuge.teak.feature.auth.WelcomeRoute
 import com.praveenjuge.teak.feature.capture.CapturePick
 import kotlinx.coroutines.flow.StateFlow
 
-/** What a launcher shortcut or a widget opens the app on. */
 sealed interface LaunchRequest {
     data object NewNote : LaunchRequest
     data object VoiceMemo : LaunchRequest

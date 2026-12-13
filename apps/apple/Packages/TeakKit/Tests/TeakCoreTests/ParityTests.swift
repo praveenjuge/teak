@@ -2,10 +2,6 @@ import Foundation
 import Testing
 @testable import TeakCore
 
-// Rows for card links and search come from the fixtures in
-// packages/shared/__tests__/fixtures, which the TypeScript and Android
-// tests read too. The other tables mirror the TypeScript tests there (and
-// apps/web/src/lib/__tests__/ for EXIF and publish dates).
 
 private let idA = "k17a8m9x2p3q4r5s6t7u8v9w0y1z2a3b"
 private let idB = "k27a8m9x2p3q4r5s6t7u8v9w0y1z2a3b"
@@ -291,7 +287,6 @@ struct SearchQualifierRows: Decodable, Sendable {
         }
     }
 
-    /// Android's LinkStateTest checks the same: a new verb needs its own catalog keys.
     @Test func everyDoneVerbHasItsOwnSentences() throws {
         for verb in Set(SharedConstants.shared.linkCategoryDoneVerbs.values) {
             let words = try #require(LinkDone.words(verb: verb), "no sentences for \(verb)")
@@ -330,7 +325,7 @@ struct SearchQualifierRows: Decodable, Sendable {
         func taken(_ clock: Double, _ offset: Double? = nil) -> String? {
             ExifFacts.rows(ImageExif(takenAtClock: clock, takenAtOffset: offset)).first?.value
         }
-        let nine = 1_779_008_400_000.0 // 2026-05-17T09:00:00Z
+        let nine = 1_779_008_400_000.0
         #expect(taken(1_778_977_800_000) == "May 17, 2026, 12:30 AM")
         #expect(taken(1_779_061_500_000) == "May 17, 2026, 11:45 PM")
         #expect(taken(nine, 330) == "May 17, 2026, 09:00 AM UTC+5:30")

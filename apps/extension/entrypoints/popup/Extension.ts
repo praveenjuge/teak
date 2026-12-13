@@ -38,7 +38,6 @@ import {
 // file with it, so there "Upload file" opens this page in a window of its own.
 export const UPLOAD_HASH = "#upload";
 
-/** The language the popup draws in and its messages. */
 export interface PopupLocale {
   readonly locale: UiLocale;
   readonly messages: Messages;
@@ -56,28 +55,21 @@ export interface StorageChange {
   readonly changes: Readonly<Record<string, Browser.storage.StorageChange>>;
 }
 
-/** The background didn't answer: it threw, or the channel closed. */
 export class ExtensionMessageFailed extends Data.TaggedError(
   "ExtensionMessageFailed"
 )<{ readonly cause: unknown }> {}
 
-/** The port that hands the popup's unsaved tag and note draft to the background. */
 export interface DraftPort {
   readonly post: (draft: PatchCardPayload | null) => Effect.Effect<void>;
 }
 
 const MAX_PORT_RECONNECTS = 3;
 
-/**
- * Opens the draft port, and reconnects it up to three times when the
- * background restarts, posting the last draft again each time.
- */
 const openDraftPort = Effect.acquireRelease(
   Effect.sync(() => {
     let port: Browser.runtime.Port | undefined;
     let last: PatchCardPayload | null = null;
     let reconnectsLeft = MAX_PORT_RECONNECTS;
-    // A closed port reconnects below and posts the draft again.
     const post = () => postQuietly(port, { draft: last });
     const connect = () => {
       const connection = browser.runtime.connect({ name: SAVE_DETAILS_PORT });
@@ -132,7 +124,6 @@ const loadLocale = Effect.gen(function* () {
 export class Extension extends Context.Service<
   Extension,
   {
-    /** Sends the background a message and returns its answer. */
     readonly send: (
       request: TeakRuntimeRequest
     ) => Effect.Effect<unknown, ExtensionMessageFailed>;
@@ -148,7 +139,6 @@ export class Extension extends Context.Service<
     }) => Effect.Effect<boolean, ExtensionMessageFailed>;
     readonly readLocal: (key: string) => Effect.Effect<unknown>;
     readonly storageChanges: Stream.Stream<StorageChange>;
-    /** Cards changed elsewhere, from the background's live socket. */
     readonly libraryChanges: Stream.Stream<LibraryLiveMessage>;
     readonly activeTab: Effect.Effect<ActiveTab | undefined>;
     readonly recentTags: (userId: string) => Effect.Effect<readonly string[]>;

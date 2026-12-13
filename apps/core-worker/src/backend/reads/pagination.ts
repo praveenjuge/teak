@@ -9,7 +9,6 @@ import { InvalidCursorError } from "./appApi";
 
 const PREFIX = "tk1.";
 
-/** The cursor of a list read to its end. */
 export const END_CURSOR = `${PREFIX}end`;
 
 export interface Page<T> {
@@ -18,7 +17,6 @@ export interface Page<T> {
   page: T[];
 }
 
-/** A cursor holding `position`, which a read decodes with `decodePageCursor`. */
 export const encodePageCursor = (position: unknown): string =>
   `${PREFIX}${btoa(encodeURIComponent(JSON.stringify(position)))}`;
 
@@ -54,14 +52,12 @@ export const decodePageCursor = <T>(
   return position as T;
 };
 
-/** A page that ends the list. */
 export const lastPage = <T>(page: T[]): Page<T> => ({
   page,
   isDone: true,
   continueCursor: END_CURSOR,
 });
 
-/** A page with more after it, continuing from `position`. */
 export const nextPage = <T>(page: T[], position: unknown): Page<T> => ({
   page,
   isDone: false,

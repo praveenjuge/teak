@@ -219,11 +219,9 @@ describe("vault backups", () => {
     expect(await vault.restoreToBookmark("a-bookmark")).toEqual({
       undo: "undo-bookmark",
     });
-    // The fake storage restores nothing, so the restart left the mark.
     expect(await vault.reconcileAfterRecovery(before)).toEqual({
       applied: false,
     });
-    // A restore that applied takes the mark with it.
     await vault.restoreToBookmark("a-bookmark");
     db.run("DELETE FROM vault_meta WHERE key = 'recovery_pending'");
     expect(await vault.reconcileAfterRecovery(before)).toEqual({
@@ -327,7 +325,6 @@ describe("vault backups", () => {
       "user_preferences",
       "vault_tasks",
     ]);
-    // The language is the vault's own now, so the live one stays.
     expect(
       db.query("SELECT value FROM vault_meta WHERE key = 'locale'").get()
     ).toEqual({ value: "fr" });
@@ -355,7 +352,6 @@ describe("vault backups", () => {
     expect(state.puts).toBe(2);
     expect(objects.size).toBe(1);
 
-    // Nothing changed: no second backup, and nothing to fail.
     state.failPuts = 3;
     expect(await vault.runSweeps(OWNER, [BACKUP_TASK])).toEqual({
       failed: [],
@@ -376,7 +372,6 @@ describe("vault backups", () => {
     expect(await vault.backUp(OWNER)).toBeNull();
     expect(objects.size).toBe(1);
 
-    // Each kind of change makes the next night's backup.
     const changes = [
       () => put(db, "cards", [doc("cards", { content: "Third" })]),
       () => db.run("DELETE FROM card_text_contents"),
@@ -389,7 +384,6 @@ describe("vault backups", () => {
       expect(await vault.backUp(OWNER)).toBeNull();
     }
     expect(objects.size).toBe(1 + changes.length);
-    // Asked for, a backup is taken anyway; vault_meta isn't a change.
     meta(db, "locale", "de");
     expect(await vault.backUp(OWNER)).toBeNull();
     expect(await vault.backUp(OWNER, { always: true })).not.toBeNull();

@@ -67,7 +67,6 @@ data class TagOperation(
 ) {
     private val changedCount: Int get() = minOf(changed, total).toInt()
 
-    /** The progress line, as the web's tag toasts word it, in the app's language. */
     val titleText: UiText
         get() {
             val target = to.orEmpty()
@@ -91,7 +90,6 @@ data class TagOperation(
             }
         }
 
-    /** How many cards the change has reached, in the app's language. */
     val detailText: UiText
         get() = when (status) {
             TagOperationStatus.Running -> UiText.of("native.tags.progress", changedCount.toString(), count = total.toInt())
@@ -100,7 +98,6 @@ data class TagOperation(
         }
 }
 
-/** A `[[` link's target, with its current title, or `missing` when it's gone or not yours. */
 @Serializable
 data class CardLinkTarget(val id: String, val missing: Boolean, val title: String? = null, val type: CardType? = null)
 
@@ -118,10 +115,6 @@ sealed interface RefreshOutcome {
     data class Refused(val message: String?) : RefreshOutcome
 }
 
-/**
- * `cards:trashCount`, and what `cards:emptyTrash` will delete: the cards in Trash. [more] means Trash
- * holds more than [count], so the count reads "this many or more".
- */
 @Serializable
 data class TrashCount(val count: Double, val more: Boolean = false) {
     val cardCount: Int get() = count.toInt()

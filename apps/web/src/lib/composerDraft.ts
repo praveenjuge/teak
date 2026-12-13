@@ -20,7 +20,6 @@ export function readComposerDraft(accountId: string): string {
   return Option.getOrElse(readNow(draftOf(accountId)), () => "");
 }
 
-/** Stores the draft, or clears it once it holds no text. True when kept. */
 export function storeComposerDraft(
   accountId: string,
   content: string

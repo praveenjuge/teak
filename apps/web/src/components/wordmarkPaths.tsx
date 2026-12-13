@@ -18,7 +18,6 @@ const WORDMARK_PATHS = [
   },
 ] as const;
 
-/** The wordmark's path elements, for the app's logo and its social image. */
 export const wordmarkPaths = () =>
   WORDMARK_PATHS.map(({ d, evenOdd }) =>
     evenOdd ? (

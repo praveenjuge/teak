@@ -9,8 +9,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import com.praveenjuge.teak.core.designsystem.R
 
-// Allo by Josh Puckett (SIL OFL 1.1), the web app's font: the variable face
-// with roundness fixed at 50, with weight 100 to 900 and optical size 9 to 32.
 private val ALLO_WEIGHTS = (100..900 step 100).toList()
 private const val ALLO_MIN_OPTICAL_SIZE = 9f
 private const val ALLO_MAX_OPTICAL_SIZE = 32f
@@ -45,13 +43,10 @@ internal fun alloFamily(opticalSize: Float): FontFamily = alloFamilies.getOrPut(
     )
 }
 
-/** Allo at text size, for text that sets its own size outside the type scale. */
 val Allo: FontFamily = alloFamily(ALLO_TEXT_OPTICAL_SIZE)
 
-// The single-story "a", as the web app, docs and extension set it.
 private const val ALLO_FEATURES = "ss01"
 
-/** Adds Allo's `ss01` to a style's own feature settings, keeping theirs. */
 internal fun withAlloFeatures(settings: String?): String = when {
     settings.isNullOrBlank() -> ALLO_FEATURES
     ALLO_FEATURES in settings -> settings
@@ -63,11 +58,6 @@ private fun TextStyle.allo() = copy(
     fontFeatureSettings = withAlloFeatures(fontFeatureSettings),
 )
 
-/**
- * Re-picks Allo's optical size for this style's own font size, keeping `ss01`.
- * Use it after changing the size of a type-scale style, such as a Markdown
- * heading grown from body text. A style in another family is returned as it is.
- */
 fun TextStyle.withAlloOpticalSize(): TextStyle =
     if (fontFamily in alloFamilies.values) allo() else this
 

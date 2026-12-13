@@ -15,23 +15,19 @@ import { ScriptFailure } from "../lib/runtime.ts";
 
 export const ROOT = path.resolve(import.meta.dir, "../..");
 
-/** The meadow wallpaper behind every store and docs image. */
 export const WALLPAPER = path.join(import.meta.dir, "wallpaper.jpg");
 
-/** The showcase library's files (scripts/seed/cards.ts). */
 export const SEED_DIR = path.join(ROOT, "scripts/seed/files");
 
 const MAC_CHROME =
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
-/** A capture or render step that failed; `message` says which and why. */
 export class ScreenshotFailed extends Data.TaggedError("ScreenshotFailed")<{
   readonly message: string;
 }> {}
 
 export const failed = (message: string) => new ScreenshotFailed({ message });
 
-/** A screenshot step's main: a ScreenshotFailed prints its message alone. */
 export const screenshotScript = <A, E, R>(program: Effect.Effect<A, E, R>) =>
   program.pipe(
     Effect.catchIf(
@@ -71,7 +67,6 @@ export const launchBrowser = Effect.fnUntraced(function* (
   );
 });
 
-/** A page for the scope, closed when it closes. */
 export const scopedPage = (
   owner: Browser | BrowserContext,
   options?: BrowserContextOptions

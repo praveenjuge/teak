@@ -50,7 +50,6 @@ const api = await import("../lib/api");
 const { RaycastApiError } = api;
 type Auth = Parameters<typeof api.runTeak>[1];
 
-// The API calls are Effects; run each as the views do, with its sign-in mode last.
 const viaRunTeak =
   <Args extends unknown[], A, E>(
     call: (...args: Args) => Parameters<typeof api.runTeak<A, E>>[0],
@@ -250,7 +249,6 @@ describe("raycast request handling", () => {
       );
     }
 
-    // The query's order is the SDK's to choose; what it asks for is fixed.
     const sorted = (raw: string) => {
       const url = new URL(raw);
       url.searchParams.sort();
@@ -309,8 +307,6 @@ describe("raycast request handling", () => {
     }
   });
 
-  // The pinned teak-sdk's types predate palette edits, so this pins that the
-  // fields still reach the API in the body.
   test("updateCard sends palette color edits in the body", async () => {
     let capturedBody: unknown = null;
 

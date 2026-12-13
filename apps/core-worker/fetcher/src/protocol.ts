@@ -7,10 +7,6 @@ export const FETCHER_PORT = 8080;
 export const FETCHER_PROTOCOL = 4;
 export const FETCHER_PATH = "/fetch";
 export const FETCHER_PAGE_PATH = "/fetch-page";
-/**
- * One request to addresses the Worker already checked, for `safeFetch`
- * running in the Worker: redirects come back unfollowed.
- */
 export const FETCHER_HOP_PATH = "/hop";
 /**
  * A hop like FETCHER_HOP_PATH whose body streams back as it arrives instead
@@ -36,17 +32,8 @@ export const FETCHER_JOB_HEADER = "x-teak-job";
 /** Must equal CONTAINER_BUSY_STATUS in container/src/protocol.ts. */
 export const FETCHER_BUSY_STATUS = 503;
 
-/** At most this many downloads at once; the next gets FETCHER_BUSY_STATUS. */
 export const FETCHER_MAX_IN_FLIGHT = 4;
-/**
- * Of those, at most this many streamed hops, which hold their slot until the
- * body ends, so page fetches always keep the rest.
- */
 export const FETCHER_MAX_STREAMS = 1;
-/**
- * Of those, at most this many archives and articles: each holds a page and
- * its assets in memory, and works the instance's CPU.
- */
 export const FETCHER_MAX_JOBS = 2;
 /** A job's body: a snapshot (20 MiB gzipped) or a saved copy. */
 export const FETCHER_JOB_MAX_BYTES = PAGE_ARCHIVE_SCREENSHOT_MAX_BYTES;
@@ -54,11 +41,9 @@ export const FETCHER_ARCHIVE_MAX_TIMEOUT_MS = 3 * 60 * 1000;
 
 export interface FetcherArchiveJob {
   capturedAt: number;
-  /** A late retry: far fewer assets (`lean` on `archive-page`). */
   lean?: true;
   pageUrl: string;
   source: "extension" | "server";
-  /** When to stop fetching assets and write what it has. */
   timeoutMs: number;
 }
 
@@ -78,7 +63,6 @@ export type FetcherJobFailureReason = "invalid_page" | "too_large";
 export interface FetcherRequest {
   fallbackContentType?: string;
   kind: FilesRemoteAssetKind;
-  /** Its origin is sent as the Referer on every request for the asset. */
   pageUrl?: string;
   url: string;
 }
@@ -94,7 +78,6 @@ export interface FetcherPageRequest {
   url: string;
 }
 
-/** A 200 from FETCHER_PAGE_PATH. Failures are 422 `{error, reason, ...}`. */
 export interface FetcherPageResponse {
   /**
    * False when the page's Cache-Control says `no-store` or `private`, so the
@@ -108,17 +91,11 @@ export interface FetcherPageResponse {
 }
 
 export const FETCHER_HOP_REQUEST_HEADERS = ["accept", "user-agent"] as const;
-/** The most bytes a hop returns, plus one so the caller can tell it was cut. */
 export const FETCHER_HOP_MAX_BYTES = 4 * 1024 * 1024;
 export const FETCHER_HOP_MAX_TIMEOUT_MS = 30_000;
-/** A streamed hop carries a file the Worker then stores, so the same cap. */
 export const FETCHER_STREAM_MAX_BYTES = FILES_UPLOAD_MAX_BYTES;
 export const FETCHER_STREAM_MAX_TIMEOUT_MS = 5 * 60 * 1000;
 
-/**
- * The methods a hop may send. HEAD is for the link check; a fetcher built
- * before it ignores `method` and sends GET, which answers the same question.
- */
 export const FETCHER_HOP_METHODS = ["GET", "HEAD"] as const;
 
 export interface FetcherHopRequest {

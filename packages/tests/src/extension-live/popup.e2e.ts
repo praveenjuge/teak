@@ -30,7 +30,6 @@ const signInExtension = async (browser: Browser, screen: Screen) => {
   const userId = me.data?.id ?? me.id ?? "";
   expect(userId, "the account's id from /v1/me").toBeTruthy();
   await openPopup();
-  // A development build keys its sign-in by the API origin it was built for.
   await browser.evaluate(
     async ({ apiKey: accessToken, site, issuer, userId: owner }) => {
       await chrome.storage.local.set({
@@ -55,7 +54,6 @@ const signInExtension = async (browser: Browser, screen: Screen) => {
     {
       apiKey,
       issuer: new URL(env.emulatorUrl).origin,
-      // The API base, path included (`teakSite` in the extension).
       site: env.apiUrl.replace(/\/+$/u, ""),
       userId,
     }
@@ -70,18 +68,12 @@ const signInExtension = async (browser: Browser, screen: Screen) => {
   return apiKey;
 };
 
-/** Answers example.com pages from the test, so no save needs the internet. */
 const serveExamplePages = () =>
   serveHtml(
     /^https:\/\/example\.com\//,
     "<!doctype html><title>Example page</title><h1>Example page</h1>"
   );
 
-/**
- * Opens `url` in a new active tab and, once the tab shows it, reloads the
- * popup's own tab behind it, so the popup, as when its toolbar icon is
- * clicked, saves that active tab.
- */
 const openPopupOn = async (browser: Browser, url: string) => {
   const tabId = await browser.evaluate(async (target) => {
     const tab: { id: number } = await chrome.tabs.create({

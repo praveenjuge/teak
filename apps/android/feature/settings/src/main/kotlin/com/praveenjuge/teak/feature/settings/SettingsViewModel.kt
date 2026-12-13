@@ -27,7 +27,6 @@ import javax.inject.Inject
 enum class DeleteStep { None, Warning, Confirm }
 
 sealed interface LanguageNotice {
-    /** Saved; Undo switches back to [undoTo]. */
     data class Changed(val undoTo: String) : LanguageNotice
 
     data object Failed : LanguageNotice
@@ -49,7 +48,6 @@ data class SettingsUiState(
     val error: UiText? = null,
 )
 
-/** "12 cards", or "12 of 200 cards" on the Free plan. */
 internal fun usageText(user: CurrentUser): UiText {
     val count = user.cardCount.toInt()
     return if (user.hasPremium) {
@@ -72,8 +70,6 @@ class SettingsViewModel @Inject constructor(
 
     private val appearance = combine(preferences.theme, preferences.useWallpaperColors, ::Pair)
 
-    // The subscription says nothing until the server answers, so start from "loading": otherwise the
-    // whole screen, theme and language included, would wait on the network.
     private val user: Flow<Result<CurrentUser?>?> = account.currentUser.onStart<Result<CurrentUser?>?> { emit(null) }
 
     val uiState: StateFlow<SettingsUiState> = combine(
@@ -111,7 +107,6 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { preferences.setUseWallpaperColors(enabled) }
     }
 
-    /** Switches the app's language now and saves it to the account, with Undo. */
     fun chooseLanguage(code: String) {
         val previous = language.current.value
         if (code == previous || local.value.isChangingLanguage) return
@@ -167,7 +162,6 @@ class SettingsViewModel @Inject constructor(
     fun dismissError() = local.update { it.copy(error = null) }
 
     companion object {
-        /** What the person types to delete their account. It stays English in every language. */
         const val DELETE_PHRASE = "delete account"
     }
 }

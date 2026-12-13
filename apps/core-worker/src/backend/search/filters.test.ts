@@ -48,11 +48,9 @@ const ids = (cards: { _id: string }[]) => cards.map((card) => card._id);
 
 describe("findVisualMatches", () => {
   test("stops each type's scan at 1,000 rows, in the sort's order", () => {
-    // Newest first, the images' scan ends in the filler: only the palette.
     expect(
       ids(findVisualMatches(ctx, { visualFilters: red, limit: 10 }))
     ).toEqual(ids([redPalette]));
-    // Oldest first reaches the red images before the filler.
     expect(
       ids(
         findVisualMatches(ctx, {

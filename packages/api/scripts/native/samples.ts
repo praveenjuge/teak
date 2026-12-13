@@ -113,7 +113,6 @@ const wellFormed = (value: unknown): unknown => {
     : value;
 };
 
-/** What a native model reading `value` as `type` writes back. */
 const kept = (
   value: unknown,
   type: NativeType,

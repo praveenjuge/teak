@@ -41,7 +41,6 @@ interface AudioWavePreviewProps {
   waveformGrid?: number[];
 }
 
-/** A recording is its play button, waveform and length, with no name. */
 export function AudioWavePreview({
   cardId,
   durationLabel,

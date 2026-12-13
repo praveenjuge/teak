@@ -19,12 +19,6 @@ import {
 import { vaultDocuments } from "../vault/vaultSql";
 import { type KeyValue, keyedAfter } from "./common";
 
-// Pagination over one index range, with the backend's cursors: a page holds
-// the next `numItems` rows the range orders by its fields, then
-// `_creationTime` and `_id`. A page that comes back full says
-// there may be more (`isDone: false`) without looking for it, and a cursor
-// at the end reads an empty, done page.
-
 export interface PaginationArgs {
   cursor: string | null;
   endCursor?: string | null;
@@ -32,7 +26,6 @@ export interface PaginationArgs {
 }
 
 export interface KeyedRange<T> {
-  /** The range's sort fields, then `creation_time` and `id`. */
   columns: readonly Column[];
   keyOf: (row: T) => KeyValue[];
   order: "asc" | "desc";
@@ -54,7 +47,6 @@ const isKey = (value: unknown, length: number): value is KeyValue[] =>
       part === null || typeof part === "number" || typeof part === "string"
   );
 
-/** A cursor's sort key, `"end"`, or null for the start of the range. */
 export const decodeKey = (
   cursor: string | null | undefined,
   length: number
@@ -69,7 +61,6 @@ export const decodeKey = (
   return position;
 };
 
-/** The next page of a keyed range, as `.paginate()` reads it. */
 export const pageKeyed = <T>(
   ctx: Pick<ReadContext, "vault">,
   range: KeyedRange<T>,
@@ -93,7 +84,6 @@ export const pageKeyed = <T>(
   const base = sql`${whereClause(where)} ${orderBy(
     ...range.columns.map((column) => by(column))
   )}`;
-  // A page with an `endCursor` holds every row up to it.
   if (end && args.endCursor) {
     return {
       rows: vaultDocuments<T>(ctx.vault, range.table, base),

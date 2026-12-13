@@ -35,21 +35,17 @@ export const isCI = (input: ModeInput = current()) => isSet(input.env.CI);
 
 const unattended = (input: ModeInput) => isAgent(input) || isCI(input);
 
-/** Someone can answer a (y/N) question. */
 export const canPrompt = (input: ModeInput = current()) =>
   input.stdinTTY && input.stderrTTY && !unattended(input);
 
-/** A person is at the terminal: open a browser, show tips. */
 export const isInteractive = (input: ModeInput = current()) =>
   input.stdoutTTY && input.stderrTTY && !unattended(input);
 
-/** Redraw a progress line on stderr. */
 export const showsProgress = (input: ModeInput = current()) =>
   input.stderrTTY && !unattended(input);
 
 /** stdout goes to a pipe or a file: print tab-separated fields, in full. */
 export const plainOutput = (input: ModeInput = current()) => !input.stdoutTTY;
 
-/** Mark errors (✗) and warnings (!) for a person reading stderr. */
 export const marksStderr = (input: ModeInput = current()) =>
   input.stderrTTY && !unattended(input);

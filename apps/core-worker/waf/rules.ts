@@ -31,7 +31,6 @@ export const declaredLengthOver = (maxBytes: number): string => {
   return `(not starts_with(${length}, "0") and (len(${length}) gt ${max.length} or (len(${length}) eq ${max.length} and ${length} gt "${max}")))`;
 };
 
-/** The files host, served by the Worker as a custom domain. */
 export const FILES_HOST = `files.${WAF_ZONE_NAME}`;
 
 const WORKER_REQUESTS = `(http.host eq "${FILES_HOST}" or (${API_REQUESTS}))`;

@@ -103,10 +103,6 @@ export interface UseRevisitDeckOptions {
   queryArgs: CardsSearchQueryArgs | null;
 }
 
-/**
- * The deck's state and moves. `archive` and `undo` answer once they have
- * landed (for a caller that waits), and can be fired and forgotten.
- */
 export interface RevisitDeck {
   archive: () => Promise<void>;
   archived: number;
@@ -192,7 +188,6 @@ export function useRevisitDeck({
           page: items as RevisitCard[],
         }))
       );
-    // A newer deal interrupts this one.
     return dealRevisitCards(loadPage, seenIds).pipe(
       Effect.matchEffect({
         onFailure: () =>
@@ -256,7 +251,6 @@ export function useRevisitDeck({
           const generation = dealGeneration.current;
           busy.current = true;
           setPending(true);
-          // Undo waits for it, so it runs on its own.
           const request = yield* Effect.forkDetach(
             onArchive(card.id).pipe(Effect.orElseSucceed(() => false))
           );

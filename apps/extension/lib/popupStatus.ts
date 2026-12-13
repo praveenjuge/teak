@@ -50,10 +50,6 @@ export interface PopupStatusInput {
 const isCardLimitError = (code?: string) =>
   code === CARD_ERROR_CODES.CARD_LIMIT_REACHED;
 
-/**
- * The detail line in the popup's language for failures the extension can word
- * itself; anything else keeps the message it came with.
- */
 const DETAIL_BY_CODE: Record<
   string,
   | "downloadFailed"
@@ -64,7 +60,6 @@ const DETAIL_BY_CODE: Record<
   | "unsupportedFile"
 > = {
   ASSET_DOWNLOAD_FAILED: "downloadFailed",
-  // An image that answers with a page: a login wall or a bot check.
   ASSET_IS_PAGE: "downloadFailed",
   FILE_TOO_LARGE: "fileTooLarge",
   NETWORK_ERROR: "unreachable",
@@ -250,7 +245,6 @@ function baseStatus(
   }
 }
 
-/** What the popup is saving or just saved: the current page, or a chosen file. */
 export type SavedItem =
   | { kind: "page"; favIconUrl?: string; title?: string; url: string }
   | { kind: "file"; mimeType: string; name: string; size: number };

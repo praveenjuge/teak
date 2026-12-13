@@ -7,14 +7,10 @@ import {
 } from "use-intl/core";
 import { htmlLang, type UiLocale } from "./locales";
 
-// A translator over any catalog, with no catalogs of its own: what the CLI
-// bundles. `@teak/i18n/effect` builds its `Translator` service on this.
-
 export interface Catalog {
   readonly [key: string]: string | Catalog;
 }
 
-/** A leaf key of a catalog, dotted: `common.save`. */
 export type MessageKey<M> = MessageKeys<M, NestedKeyOf<M>>;
 
 export interface TranslatorShape<M> {
@@ -29,7 +25,6 @@ export interface TranslatorShape<M> {
  */
 const quiet = (_error: IntlError): void => undefined;
 
-/** A translator over one catalog, already filled in from English. */
 export const makeTranslator = <M extends Catalog>(
   locale: UiLocale,
   messages: M
@@ -42,7 +37,6 @@ export const makeTranslator = <M extends Catalog>(
   return { locale, t: (key, values) => t(key as string, values) };
 };
 
-/** A catalog with English's every key, its own message where it has one. */
 export const withFallback = <M extends Catalog>(
   english: M,
   catalog: unknown

@@ -83,13 +83,11 @@ class TeakApplication : Application(), Configuration.Provider, SingletonImageLoa
         TilePrefetchWorker.schedule(this)
     }
 
-    /** A new app language relabels the launcher shortcuts. */
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         publishShortcuts()
     }
 
-    /** The widgets' labels and empty text follow the app's language. */
     private suspend fun relabelWidgets() {
         QuickCaptureWidget().updateAll(this)
         FavoritesWidget.redraw(this)

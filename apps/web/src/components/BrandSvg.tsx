@@ -1,7 +1,5 @@
 import type { SVGProps } from "react";
 
-// Shared by the wordmark and the mark. Each lives in its own module so a
-// screen that shows one does not ship the other's path data.
 export function BrandSvg({
   children,
   title,

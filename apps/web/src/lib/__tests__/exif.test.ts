@@ -91,8 +91,6 @@ describe("formatExifFields", () => {
   });
 });
 
-// takenAtClock is the camera's clock time encoded as UTC. Run these in zones
-// far from UTC, where reading it as an instant moves the hour and the date.
 const VIEWER_ZONES = ["America/Los_Angeles", "Pacific/Auckland"];
 const originalTz = process.env.TZ;
 

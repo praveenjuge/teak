@@ -217,8 +217,6 @@ describe("op outcomes", () => {
   });
 
   test("a failure that crossed RPC keeps its fields, not its class", async () => {
-    // What Workers RPC hands the caller: a new Error with the thrower's own
-    // serializable fields.
     const crossed = Object.assign(new Error("AI_CAPACITY: busy"), {
       aiFacts: {
         usage: { inputTokens: 3, outputTokens: 1 },

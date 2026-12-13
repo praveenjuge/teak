@@ -10,10 +10,6 @@ sealed interface MarkdownBlock {
     data class Paragraph(val text: String) : MarkdownBlock
 }
 
-/**
- * A list item. [checked] is a task item's state (`- [x]` is true, `- [ ]` false) and null for a plain one;
- * [line] is the item's line in the note, counting from 0: the line a tap on its checkbox flips.
- */
 data class MarkdownListItem(
     val depth: Int,
     val marker: String,
@@ -22,7 +18,6 @@ data class MarkdownListItem(
     val line: Int = 0,
 )
 
-/** A GFM table: a header row and body rows of inline Markdown, every row as wide as the header. */
 data class MarkdownTable(val header: List<String>, val rows: List<List<String>>)
 
 object MarkdownBlocks {
@@ -35,7 +30,6 @@ object MarkdownBlocks {
     private val fence = Regex("^\\s{0,3}(`{3,}|~{3,})")
     private val delimiterRow = Regex("^\\s{0,3}\\|?\\s*:?-+:?\\s*(\\|\\s*:?-+:?\\s*)*\\|?\\s*$")
 
-    /** The note's lines, split the same way for rendering and for ticking a task. */
     internal fun lines(markdown: String): List<String> = markdown.replace(Regex("\r\n?"), "\n").split("\n")
 
     private fun listItem(line: String, index: Int = 0): MarkdownListItem? {
@@ -55,22 +49,16 @@ object MarkdownBlocks {
         fence.containsMatchIn(line) || heading.matches(line) || quote.matches(line) ||
             rule.matches(line) || listItem(line) != null
 
-    /**
-     * Whether [line] closes a fence opened with [marker]: the same character, at least as many times, and nothing
-     * else, so a shorter fence inside a longer one stays part of the code.
-     */
     private fun closesFence(line: String, marker: String): Boolean {
         val trimmed = line.trim()
         return trimmed.length >= marker.length && trimmed.all { it == marker.first() }
     }
 
-    /** Whether `lines[index]` runs on as paragraph text: not blank, and not the start of another block or a table. */
     internal fun continuesParagraph(lines: List<String>, index: Int): Boolean =
         lines[index].isNotBlank() && !startsBlock(lines[index]) && table(lines, index) == null
 
     private fun indent(line: String): Int = line.takeWhile { it == ' ' || it == '\t' }.length
 
-    /** A row's cells, split on unescaped pipes after dropping the outer ones, as the web counts them. */
     internal fun cells(line: String): List<String> {
         var row = line.trim()
         if (row.startsWith("|")) row = row.drop(1)
@@ -93,10 +81,6 @@ object MarkdownBlocks {
 
     private data class FoundTable(val table: MarkdownTable?, val end: Int)
 
-    /**
-     * The table whose header row is `lines[index]`, and the line after it. `table` is null for one the web keeps
-     * literal: aligned columns, or a row with a different number of cells.
-     */
     private fun table(lines: List<String>, index: Int): FoundTable? {
         if (index + 1 >= lines.size || lines[index].isBlank() || indent(lines[index]) >= 4) return null
         val delimiter = lines[index + 1]
@@ -119,7 +103,6 @@ object MarkdownBlocks {
         val text = when (block) {
             is MarkdownBlock.Heading -> block.text
             is MarkdownBlock.ListBlock -> block.items.joinToString("\n") { "${it.marker} ${it.text}" }
-            // As the web's tiles read a table: cells joined by " · ", rows by " / ", empty ones left out.
             is MarkdownBlock.Table -> (listOf(block.table.header) + block.table.rows)
                 .map { row -> row.filter(String::isNotEmpty).joinToString(" · ") }
                 .filter(String::isNotEmpty)
@@ -129,7 +112,6 @@ object MarkdownBlocks {
             MarkdownBlock.Rule -> ""
             is MarkdownBlock.Paragraph -> block.text
         }
-        // Emphasis goes again until nothing changes, so nested markers (`***both***`, `**~~gone~~**`) all go.
         generateSequence(text.replace(inlineLink, "$1")) { plain -> plain.replace(emphasis, "$2").takeIf { it != plain } }.last()
     }.trim()
 
@@ -137,7 +119,6 @@ object MarkdownBlocks {
         val blocks = mutableListOf<MarkdownBlock>()
         val lines = lines(markdown)
         var index = 0
-        // Where the last list ended: a table right after it, or indented under it, is nested in it.
         var listEnd: Int? = null
         while (index < lines.size) {
             val line = lines[index]
@@ -210,7 +191,6 @@ object MarkdownBlocks {
                 blocks += if (found.table != null && !nested) {
                     MarkdownBlock.Table(found.table)
                 } else {
-                    // The web shows these as literal Markdown, so they keep their pipes here too.
                     MarkdownBlock.Code(lines.subList(index, found.end).joinToString("\n"))
                 }
                 index = found.end

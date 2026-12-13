@@ -361,7 +361,6 @@ const isExternal = (href?: string) => href?.startsWith("http") ?? false;
     );
     if (card) {
       card.dataset.current = "";
-      // Move it in the DOM, not just visually, so focus order matches.
       card.parentElement?.prepend(card);
       card.querySelector<HTMLElement>("[data-current-pill]")?.removeAttribute("hidden");
     }

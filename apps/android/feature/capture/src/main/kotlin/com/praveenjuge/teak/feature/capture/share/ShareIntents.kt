@@ -20,10 +20,6 @@ object ShareIntents {
         else -> emptyList()
     }
 
-    /**
-     * The reply for an editable text selection: the same text, so the other app keeps it as it was.
-     * Null for anything else, including read-only selections.
-     */
     fun processTextReply(intent: Intent): Intent? {
         if (intent.action != Intent.ACTION_PROCESS_TEXT) return null
         if (intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false)) return null
@@ -38,7 +34,6 @@ object ShareIntents {
         return listOfNotNull(text?.textItem()) + files
     }
 
-    // Some apps send SEND_MULTIPLE text as a list, one entry per item.
     private fun sharedText(intent: Intent): String? =
         intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
             ?: intent.getCharSequenceArrayListExtra(Intent.EXTRA_TEXT)?.joinToString("\n")
@@ -50,7 +45,6 @@ object ShareIntents {
             listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
         }
         val fromClip = intent.clipData?.let { clip -> (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri } }.orEmpty()
-        // A file:// URI passes through, so staging can refuse it unread and the sheet can say a file was skipped.
         return (fromExtras + fromClip).distinct()
     }
 

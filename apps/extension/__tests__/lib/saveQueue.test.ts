@@ -15,7 +15,6 @@ const signedIn: OAuthState = {
   user: { email: "a@example.com", id: "user_1" },
 };
 
-/** The background as one wake of its worker sees it. */
 const boot = (options: {
   request: ApiRequest;
   state?: () => OAuthState;

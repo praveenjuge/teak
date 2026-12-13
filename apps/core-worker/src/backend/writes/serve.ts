@@ -40,17 +40,12 @@ export type WriteCall =
       url: string;
     }
   | {
-      /** A Connect grant's disconnect (src/auth/oauthDisconnect.ts). */
       kind: "oauthDisconnect";
       principal: { clientId: string; consentId: string; workosUserId: string };
       requestUrl: string;
       teakUserId: string;
     };
 
-/**
- * The answer to one write in the caller's vault. A refused write is already
- * its answer; anything a write throws stays a defect.
- */
 export const writeAnswer = Effect.fn("writeAnswer")(function* (
   stores: WriteStores,
   env: ReadEnv,
@@ -129,7 +124,6 @@ export const writeAnswer = Effect.fn("writeAnswer")(function* (
   return seenV1Answer(call.operationId, answer);
 });
 
-/** `writeAnswer` as a Promise. */
 export const serveWrite = (
   stores: WriteStores,
   env: ReadEnv,

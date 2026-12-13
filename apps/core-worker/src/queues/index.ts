@@ -7,11 +7,9 @@ import {
 } from "./objectDeletions";
 import { handleR2EventsBatch } from "./r2Events";
 
-/** A queue's role, whichever deployment named it: production, `-dev` or the local stack's `teak-local-`. */
 export const queueRole = (queue: string): string =>
   queue.replace(/^teak-(?:e2e-|local-)?/u, "").replace(/-dev$/u, "");
 
-/** A queue's consumer, by its role; a queue no consumer takes is acked. */
 export const handleQueueBatch = (
   batch: MessageBatch<unknown>,
   env: BackgroundEnv,

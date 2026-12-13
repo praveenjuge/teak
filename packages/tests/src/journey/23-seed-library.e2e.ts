@@ -106,7 +106,6 @@ test("the showcase set leads the library, its first card newest", async () => {
   await runSeed(["showcase", "--apply"], apiKey);
   const first = await allCards(teak);
   const newest = first.slice(0, showcase.cards.length);
-  // The set's first card is the newest, so screenshots show it first.
   const lead = showcase.cards[0];
   expect(lead.kind).toBe("file");
   expect(newest[0].fileName).toBe(lead.kind === "file" ? lead.file : "");

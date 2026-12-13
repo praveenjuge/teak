@@ -20,7 +20,6 @@ import { mcpRoutes } from "./mcp/server";
 import { readRoutes } from "./reads/routes";
 import { handleAppStoreConnectWebhook } from "./releases/appStoreConnect";
 
-/** Every error answers `{ code, error }`. */
 const errorBody = (code: string, error: string) => ({ code, error });
 
 export interface AppOptions {
@@ -57,11 +56,9 @@ const sessionOf = (
     : Effect.succeed(null);
 };
 
-/** `{ code, error }` as a JSON Response. */
 const jsonError = (code: string, error: string, status: number) =>
   Response.json(errorBody(code, error), { status });
 
-/** Every answer is about one caller or one moment: no cache keeps any. */
 const withNoStore = (request: Request, response: Response): Response => {
   // A WebSocket's 101 answer carries the socket; its headers are fixed. OAuth
   // discovery's documents say themselves how long caches may keep them.
@@ -101,7 +98,6 @@ export const createApp = ({
       liveSocket(request, env, keySet(env))
     ),
 
-    // The offline sync socket (src/sync/route.ts), checked the same way.
     route("GET", "/app/sync", ({ env, request }) =>
       syncSocket(request, env, keySet(env))
     ),
@@ -141,15 +137,12 @@ export const createApp = ({
     // The MCP server (src/mcp).
     ...mcpRoutes(),
 
-    // Operator routes (src/backend/internal.ts), behind the admin token.
     ...internalRoutes(),
 
     route("POST", "/app-store-connect/events", ({ env, request }) =>
       fromPromise(() => handleAppStoreConnectWebhook(request, env))
     ),
 
-    // The app API and `/v1` (src/backend/reads), checking the session
-    // themselves.
     ...readRoutes(keySet, (request, env) =>
       sessionOf(request.headers.get("Authorization") ?? undefined, env, keySet)
     ),
@@ -180,7 +173,6 @@ export const createApp = ({
 
   return {
     fetch: serve,
-    /** A path or URL, as Hono's `app.request` took it: for tests. */
     request: (input: string | Request, init?: RequestInit, env?: Env) =>
       serve(
         input instanceof Request
@@ -191,7 +183,6 @@ export const createApp = ({
   };
 };
 
-/** Tests' requests have no `ctx`: background work just runs. */
 const NO_CTX = {
   passThroughOnException: () => undefined,
   props: {},

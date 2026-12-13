@@ -28,7 +28,6 @@ describe("Reads that fail", () => {
     screen,
     webAccount: _signedIn,
   }) => {
-    // No summary yet, and every request for one fails.
     await routeSummary(browser, {
       get: { json: { summary: null } },
       post: INTERNAL,
@@ -41,8 +40,6 @@ describe("Reads that fail", () => {
     await expect(failure.getByRole("button", "Try again")).toBeVisible();
     await expect(screen.getByRole("list", "Loading tags")).toHaveCount(0);
 
-    // A summary that arrives later replaces the message. A read the page
-    // makes on its own (live updates, focus) can bring it before the click.
     await browser.unroute(SUMMARY);
     const tryAgain = failure.getByRole("button", "Try again");
     if ((await tryAgain.count()) > 0) {

@@ -17,7 +17,6 @@ const triggers = (name: string): Triggers =>
     }
   ).on;
 
-/** Every path a workflow's push or pull request trigger filters on. */
 const filteredPaths = (name: string): string[] => {
   const on = triggers(name);
   return [
@@ -40,7 +39,6 @@ const transpilerFor = (file: string) => {
   return transpilers.js;
 };
 
-/** Every repository file `entries` load through static imports, JSON included. */
 const loadedFiles = (entries: string[]): string[] => {
   const seen = new Set<string>();
   const visit = (file: string) => {

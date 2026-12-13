@@ -14,7 +14,6 @@ const installFile = (path: string) => {
   return file;
 };
 
-// The headers public/_headers gives one exact path.
 const staticHeaders = async (path: string) => {
   const rules = await Bun.file(
     new URL("../../public/_headers", import.meta.url)

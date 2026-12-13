@@ -8,7 +8,6 @@ export const ISSUER = `https://api.workos.com/user_management/${CLIENT_ID}`;
 export const USER_ID = "user_01TEAKAPITEST";
 export const SESSION_ID = "session_01TEAKAPITEST";
 
-/** An AuthKit stand-in: its signing keys, and tokens signed with them. */
 export const fakeAuthKit = () =>
   Effect.runPromise(
     Effect.gen(function* () {
@@ -16,7 +15,6 @@ export const fakeAuthKit = () =>
         rsaKeyPair("test")
       );
       const keySet: KeySet = yield* localKeySet({ keys: [jwk] });
-      /** `expiresIn` in seconds from now; null leaves `exp` out. */
       const sign = (
         claims: TestClaims = {},
         {

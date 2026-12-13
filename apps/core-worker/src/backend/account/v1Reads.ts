@@ -23,7 +23,6 @@ import {
 const failure = (message: string) =>
   v1Json(500, { code: "INTERNAL_ERROR", error: message });
 
-/** `profileForUser` with usage. */
 const profileFor = Effect.fn("v1.profileFor")(function* (
   ctx: ReadContext,
   teakUserId: string
@@ -51,7 +50,6 @@ const profileFor = Effect.fn("v1.profileFor")(function* (
   };
 });
 
-/** A failure logged, answered as a 500 with `message`. */
 const loggedFailure =
   (log: string, message: string) =>
   <A, E>(effect: Effect.Effect<A, E>) =>
@@ -64,7 +62,6 @@ const loggedFailure =
       )
     );
 
-/** `serializeExport`. */
 export const serializeExport = (
   job: ExportSummary,
   downloadUrl: string | null

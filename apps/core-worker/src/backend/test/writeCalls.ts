@@ -13,10 +13,6 @@ import { VaultDocs } from "../writes/store";
 import { SESSION_ID, USER_ID } from "./authKit";
 import { type Scenario, TEAK_USER } from "./vaultScenario";
 
-// Runs ported writes in a test vault the way the routes do: an app API
-// mutation for the vault's owner (or no one), and a `/v1` write for it.
-
-/** A verified session for the vault's owner, as the routes resolve one. */
 export const testSession = (teakUserId: string): SessionCaller => ({
   claims: { sub: USER_ID, sid: SESSION_ID, email_verified: true },
   emailVerified: true,
@@ -76,7 +72,6 @@ export const writeV1 = (
     env?: Partial<ReadEnv> & object;
     idempotencyKey?: string | null;
     params?: Record<string, string>;
-    /** A Teak app's session; null for an API key. */
     session?: SessionCaller | null;
     url?: string;
   } = {}
@@ -106,7 +101,6 @@ export const writeV1 = (
     })
   );
 
-/** Every document of a vault table, oldest first. */
 export const documents = <D = Record<string, any>>(
   world: Scenario,
   table: AnyTable
@@ -115,7 +109,6 @@ export const documents = <D = Record<string, any>>(
   return docs.all<D>(table);
 };
 
-/** The cards whose search row matches an FTS5 query, through the index. */
 export const searchHits = (world: Scenario, match: string): string[] => {
   const { sql } = world.writeStores.vault;
   return vaultRows<{ card_id: string }>(
@@ -123,7 +116,6 @@ export const searchHits = (world: Scenario, match: string): string[] => {
   ).map((row) => row.card_id);
 };
 
-/** The vault tasks waiting in the outbox, oldest first. */
 export const queuedTasks = (world: Scenario) =>
   documents(world, workflowDispatches)
     .filter((row) => row.kind === "vaultTask" && row.state === "pending")
@@ -134,10 +126,6 @@ export const queuedTasks = (world: Scenario) =>
       runAt: row.notBefore,
     }));
 
-/**
- * Runs the vault tasks due by `now` as the outbox flush does, oldest first,
- * until none is due (a task may queue the next). Other outbox rows stay.
- */
 export const runTasks = (world: Scenario, now: number = Date.now()) =>
   Effect.runPromise(
     Effect.gen(function* () {

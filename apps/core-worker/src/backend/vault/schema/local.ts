@@ -1,9 +1,6 @@
 import { flag, json, systemFields, whole } from "../../schema/columns";
 import { index, real, sqliteTable, text } from "../../schema/table";
 
-// Tables the backend keeps for its own upkeep, outside the table map in
-// src/backend/documents/tables.ts.
-
 /**
  * The vault's workflow dispatch outbox: work a write starts outside the
  * vault (a card-processing run, stored objects to delete, an analytics
@@ -38,10 +35,6 @@ export const workflowDispatches = sqliteTable(
   ]
 );
 
-/**
- * Rate limits on writes (`shared/rateLimits.ts`): one token bucket per limit
- * and key, each one row.
- */
 export const rateLimits = sqliteTable(
   "rate_limits",
   {

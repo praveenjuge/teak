@@ -116,7 +116,6 @@ const Runs = Schema.Struct({
   ),
 });
 
-/** The run that already covers this release: one still going, or a green one. */
 export const keptRun = (
   runs: typeof Runs.Type,
   title: string | undefined

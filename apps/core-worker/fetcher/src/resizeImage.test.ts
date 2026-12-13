@@ -5,7 +5,6 @@ import { createPhotonResizer, RESIZE_MAX_PIXELS } from "./resizeImage";
 
 const resizeImage = createPhotonResizer(await Bun.file(photonWasm).bytes());
 
-/** A PNG of noise, which compresses badly, so a smaller JPEG is a real saving. */
 const noisyPng = (width: number, height: number, alpha = 255) => {
   const pixels = new Uint8Array(width * height * 4);
   let seed = 7;

@@ -60,10 +60,7 @@ const fetchStructuredData = (job: CardJob, url: string) =>
     );
     parsed.meta = { fetchedAt: Date.now() };
     return parsed as StructuredDataResult | null;
-  }).pipe(
-    // A page without readable structured data is just a page without it.
-    Effect.catchCause(() => Effect.succeed(null))
-  );
+  }).pipe(Effect.catchCause(() => Effect.succeed(null)));
 
 const reviewLinkCategoryWithClef = Effect.fn(function* (
   job: CardJob,
@@ -158,15 +155,10 @@ const storeSiteImage = Effect.fn(function* (
 export interface CategorizationResult {
   category: string;
   confidence: number;
-  /** The category's write, for the next step to make (`hold`). */
   held?: HeldWrite[];
   mode: "categorized" | "missing";
 }
 
-/**
- * Categorizes the link, first making the writes the step before it held.
- * With `hold`, a category write that fits is returned for the next step.
- */
 export const categorizeLink = Effect.fn("cardProcessing.categorizeLink")(
   function* (
     job: CardJob,
@@ -246,7 +238,6 @@ export const categorizeLink = Effect.fn("cardProcessing.categorizeLink")(
       return yield* save(existingMetadata);
     }
 
-    // Read back first: the page's own audio, in its archived scrape, counts.
     const hydratedCard = yield* hydrateArchivedMetadata(
       job.env,
       { keyPrefix: loaded.keyPrefix, userId: job.origin.vault },

@@ -24,8 +24,6 @@ describe("web core journey", { serial: true }, () => {
     const api = clientFor(apiKey);
     const marker = `e2e-${Date.now()}`;
     const rawMarkdown = `${marker} <script>alert("xss")</script>`;
-    // The block editor stores typed HTML escaped with backslashes, the plain
-    // stand-in the composer starts as with entities; neither keeps raw HTML.
     const expectedMarkdown = new RegExp(
       `^${marker} (\\\\<|&lt;)script(>|&gt;)alert\\("xss"\\)(\\\\<|&lt;)/script(>|&gt;)$`
     );

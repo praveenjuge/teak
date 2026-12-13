@@ -295,10 +295,6 @@ export function createInputThrottle(
   };
 }
 
-/**
- * Up to five cards matching `text` by keyword. Interrupting it cancels the
- * request; a failure becomes the outcome the address bar shows.
- */
 const outcomeOfApiError = (kind: string): OmniboxOutcome => {
   if (kind === "auth") {
     return { kind: "signedOut" };
@@ -354,7 +350,6 @@ export function createOmniboxSearch({
   show,
 }: {
   clock?: Clock;
-  /** Starts an Effect from an address-bar event. */
   runFork: <A>(effect: Effect.Effect<A>) => Fiber.Fiber<A>;
   search: (text: string) => Effect.Effect<OmniboxOutcome>;
   show: (text: string, outcome: OmniboxOutcome) => void;

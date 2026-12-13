@@ -74,7 +74,6 @@ export const parseTimestamp = (value: string) => parseTime(value);
 
 const DURATION_REGEX = /^(\d+)\s*(s|m|h)?$/i;
 
-/** How long to wait: 90s, 10m, 1h, or a number of seconds. */
 export const parseDuration = (value: string) => {
   const match = DURATION_REGEX.exec(value.trim());
   const ms = match
@@ -181,7 +180,6 @@ export const parseSeed = (value: string): number => {
 /** `--all` stops here and says how to continue, so a listing can't run forever. */
 export const MAX_ALL_CARDS = 10_000;
 
-/** `--cursor` is the old name of `--next`; it still works, unlisted. */
 export const hiddenCursorFlag = () =>
   text("cursor", message("options.cursor.help"), {
     hidden: true,
@@ -203,11 +201,6 @@ export const cursorOption = (input: object) => {
 const strings = (value: unknown): string[] | undefined =>
   Array.isArray(value) && value.length > 0 ? value : undefined;
 
-/**
- * `--tag` once is the API's exact tag filter. Repeated, it matches any of the
- * tags, so the tags join the search as `(tag:a OR tag:b)`, which the API
- * reads the same way everywhere.
- */
 const tagFilter = (options: Record<string, unknown>) => {
   const tags = strings(options.tag) ?? [];
   const query = typeof options.query === "string" ? options.query : undefined;
@@ -340,7 +333,6 @@ const listFlags = () => ({
   }),
 });
 
-/** The long flag of each card list parameter, such as `--next` for `cursor`. */
 export const CARD_LIST_FLAG_NAMES: Record<CardListParam, string> = {
   q: "--query",
   similarTo: "--similar-to",
@@ -364,11 +356,9 @@ export const CARD_LIST_FLAG_NAMES: Record<CardListParam, string> = {
   include: "--include",
 };
 
-/** The long flag a card list parameter has, such as `--next` for `cursor`. */
 export const listFlagFor = (param: CardListParam): string =>
   CARD_LIST_FLAG_NAMES[param];
 
-/** Every card listing's flags: the contract's parameters, --date and --all. */
 export const listOptions = () => ({
   ...listFlags(),
   date: parsed(

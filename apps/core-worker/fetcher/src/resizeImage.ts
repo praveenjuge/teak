@@ -82,10 +82,6 @@ export const resizeWithPhoton = (
   width: number
 ): FetchedAsset | null => Effect.runSync(resizeEffect(asset, width));
 
-/**
- * Photon, started from its module's bytes, as the archive's resizer. Every
- * entry point shares one module, so one already started is used as it is.
- */
 export const createPhotonResizer = (
   wasm: Uint8Array<ArrayBuffer>
 ): ResizeImage => {

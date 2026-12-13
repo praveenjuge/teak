@@ -2,10 +2,6 @@ import { useTranslations } from "@teak/i18n/react";
 
 export const MAIN_CONTENT_ID = "main-content";
 
-/**
- * The first stop for Tab: jumps past the sidebar's links and folders to the
- * page itself. Hidden until focused.
- */
 export function SkipToContent() {
   const t = useTranslations("appShell");
   return (

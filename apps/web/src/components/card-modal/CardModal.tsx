@@ -81,7 +81,6 @@ interface CardModalProps {
   card?: ClientCard | null;
   cardId?: string | null;
   cardLinks?: CardLinkOptions;
-  /** Copies an image card's picture, as the card's menu in a grid does. */
   copyImage?: () => void;
   downloadFile: () => void;
   getCurrentValue: GetCurrentValue;
@@ -95,21 +94,17 @@ interface CardModalProps {
   onMoreLikeThis?: (cardId: string) => void;
   onOpenCard?: (cardId: string) => void;
   onReprocess?: () => void;
-  /** Moves to the next (1) or previous (-1) card from the last one shown. */
   onStep?: (direction: 1 | -1) => void;
   onTagClick?: (tag: string) => void;
   open: boolean;
   openLink: () => void;
-  /** Where the card was on screen when a click opened it. */
   openOrigin?: { x: number; y: number };
   paletteColors?: PaletteColorsControl;
   returnFocus?: (cardId: string) => boolean;
-  /** Runs a card action; true once it has happened. */
   runAction: (action: RunnableCardActionId) => Effect.Effect<boolean>;
   saveChanges: (options?: { silent?: boolean }) => Promise<boolean>;
   savePdf?: SavePdfControl;
   saveState: CardSaveState;
-  /** Whether the card on screen has a card after it and before it. */
   steps?: { next: boolean; previous: boolean };
   tags: Omit<CardTagsControl, "inputRef">;
   updateContent: (value: string) => void;
@@ -226,9 +221,6 @@ export function CardModal({
     [open, hasUnsavedChanges, saveChanges]
   );
 
-  // The pinned bar leaves as the actions scroll back in. A control in it
-  // that had focus goes with it, so focus returns to the card, keeping its
-  // keys alive.
   useScoped(
     () =>
       Effect.sync(() => {
@@ -358,8 +350,6 @@ export function CardModal({
     readyToLeave,
   });
 
-  // A pill or a Linked from row opens its card through goTo, so unsaved
-  // edits save first, as they do before each step.
   const linkHandlers = useStableHandlers({
     openBacklink: (linkedCardId: string) => {
       void goTo(() => onOpenCard?.(linkedCardId));
@@ -488,7 +478,6 @@ export function CardModal({
     <>
       <Dialog
         onOpenChange={(nextOpen, details) => {
-          // Escape first leaves an open highlight note, not the card.
           if (
             details.reason === "escape-key" &&
             readerControls.current?.dismiss()
@@ -509,7 +498,6 @@ export function CardModal({
             openOrigin &&
               "md:data-open:zoom-in-[0.7] md:data-open:duration-200 md:data-open:ease-out"
           )}
-          // Back to the card in the grid when it's there to take focus.
           finalFocus={() => !(card && returnFocus?.(card.id))}
           initialFocus={contentRef}
           onKeyDown={handleKeyDown}

@@ -37,7 +37,6 @@ export const errorFields = (error: Error): Fields => ({
   ...(error.cause === undefined ? {} : { cause: loggable(error.cause) }),
 });
 
-/** A value as something JSON can carry: errors become their fields. */
 export const loggable = (value: unknown, depth = 0): unknown => {
   if (value instanceof Error) {
     return depth > 3 ? String(value) : errorFields(value);
@@ -81,7 +80,6 @@ const consoleFor = (level: LogLevel.LogLevel) => {
   }
 };
 
-/** The structured record one log call writes. */
 export const logRecord = (
   options: Logger.Options<unknown>
 ): Fields & { level: string; message: string } => {
@@ -140,7 +138,6 @@ export const WorkersLogger = Logger.make((options) => {
   consoleFor(options.logLevel)(logRecord(options));
 });
 
-/** Replaces Effect's default logger with `WorkersLogger`. */
 export const loggerLayer: Layer.Layer<never> = Logger.layer([WorkersLogger]);
 
 const write =

@@ -11,7 +11,6 @@ import type { CoreEnv } from "./core";
 // other services, and changes the vault only through `write`, each call one
 // transaction.
 
-/** The deployment values background work reads beside a write's. */
 export interface BackgroundEnv extends ReadEnv, CoreEnv {
   /**
    * Set where backend analytics are captured (`isBackendCaptureEnabled`):
@@ -22,13 +21,10 @@ export interface BackgroundEnv extends ReadEnv, CoreEnv {
 
 export interface BackgroundContext {
   env: BackgroundEnv;
-  /** The time now, in ms (background work runs across many writes). */
   now: () => number;
   stores: WriteStores;
   teakUserId: string;
-  /** Runs `work` as one write in the vault, as an action's `runMutation`. */
   write: <T>(work: (ctx: WriteContext) => T) => Promise<T>;
-  /** `write` as an Effect (`vaultWrite`). */
   writing: <T>(
     work: (ctx: WriteContext) => T
   ) => Effect.Effect<T, GlobalDatabaseFailed>;

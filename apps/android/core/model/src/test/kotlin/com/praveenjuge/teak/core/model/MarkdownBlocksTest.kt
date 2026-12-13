@@ -4,7 +4,6 @@ import kotlinx.serialization.Serializable
 import org.junit.Test
 import kotlin.test.assertEquals
 
-/** Runs the rows in `markdownBlocks.json`, which Apple's `MarkdownBlocks` runs too. */
 class MarkdownBlocksTest {
     @Serializable
     private data class Item(val depth: Int, val marker: String, val text: String, val checked: Boolean? = null, val line: Int)

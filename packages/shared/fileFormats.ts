@@ -69,7 +69,6 @@ export interface FilePreviewFacts {
 export const MAX_FILE_NAME_LENGTH = 240;
 export const MAX_FILE_SIZE = FILES_UPLOAD_MAX_BYTES;
 
-/** Types that say nothing about the bytes; see files/mediaTypes.ts. */
 export const GENERIC_MIME_TYPES: ReadonlySet<string> = GENERIC_MEDIA_TYPES;
 
 export const isGenericMimeType = (
@@ -543,8 +542,6 @@ export const FILE_FORMATS = [
 
 export type FileFormatId = (typeof FILE_FORMATS)[number]["id"];
 
-/** What `validateUploadFile` says, word for word, so clients can tell the
- * failures apart and explain them in the person's language. */
 export const FILE_VALIDATION_MESSAGES = {
   INVALID_FILE_SIZE: "fileSize must be a positive number",
   MIME_MISMATCH: "File extension does not match the provided MIME type",
@@ -787,12 +784,6 @@ export const validateUploadFile = (input: {
 export const mimeTypeForFileName = (fileName: string): string =>
   inferFileFormat({ fileName })?.mimeType ?? "application/octet-stream";
 
-/**
- * The usual file extension for a media type, when the registry knows the
- * type: the format it is the main type of first, then any format that
- * takes it. Formats whose `extension` is a family name ("audio", "video")
- * name none.
- */
 export const extensionForMimeType = (
   mimeType: string | null | undefined
 ): string | undefined => {

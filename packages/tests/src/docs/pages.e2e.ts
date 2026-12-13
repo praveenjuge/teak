@@ -48,8 +48,6 @@ test("changelog renders Blume release notes", async ({
     "href",
     /^\/changelog\/[a-z0-9-]+\/?$/
   );
-  // The list items of the first release note, in one selector since a
-  // locator has no nested CSS query.
   await expect(
     browser.locator("[data-blume-update] >> nth=0 >> li")
   ).not.toHaveCount(0);

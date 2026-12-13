@@ -6,11 +6,6 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> => {
   return prototype === Object.prototype || prototype === null;
 };
 
-/**
- * `next`, keeping every part of `previous` it equals: an answer read again
- * that didn't change keeps its objects, so screens and effects that compare
- * by reference don't run again.
- */
 export function replaceEqualDeep<T>(previous: unknown, next: T): T {
   if (previous === next) {
     return next;

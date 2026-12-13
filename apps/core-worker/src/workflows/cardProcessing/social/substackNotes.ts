@@ -4,7 +4,6 @@ import { openGraphSocialPost } from "./socialPostHelpers";
 
 const SUBSTACK_HOST_REGEX = /(^|\.)substack\.com$/i;
 const SUBSTACK_NOTE_PATH_REGEX = /^\/(?:@([^/]+)\/)?note\/[^/]+\/?$/i;
-// og:title reads "Ada Lovelace (@ada) on Substack" or "Ada Lovelace on Substack".
 const SUBSTACK_TITLE_REGEX = /^(.+?)\s*(?:\(@[^)]+\)\s*)?on Substack/i;
 
 export interface SubstackNoteRef {
@@ -26,7 +25,6 @@ export const parseSubstackNoteUrl = (url: string): SubstackNoteRef | null => {
 export const isSubstackNoteUrl = (url: string): boolean =>
   parseSubstackNoteUrl(url) !== null;
 
-// Substack has no documented unauthenticated JSON for notes.
 export const mapSubstackNoteOpenGraph = (
   url: string,
   parsed: ParsedLinkPreview

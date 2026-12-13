@@ -1,13 +1,6 @@
 import { Schema, SchemaAST, SchemaRepresentation } from "effect";
 import { type PublicApiOperationId, publicApiPathParams } from "../contract";
 
-// Each `/v1` operation is declared once: its method, path and access in
-// `PUBLIC_API_OPERATIONS`, its JSON body in `PUBLIC_API_BODIES` (the one the
-// Core Worker decodes with), and what it does and answers in an area's map,
-// in Effect Schema. `TeakApi` (`../httpApi.ts`) is built from them, and
-// `OpenApi.fromApi` writes the OpenAPI document from it (`./document.ts`),
-// with the helpers here for what Teak's document says its own way.
-
 /** Who may call an operation. */
 export type OperationSecurity =
   /** An API key or OAuth token: the default. */
@@ -123,9 +116,6 @@ export const tidy = (schema: unknown): unknown => {
       node.allOf = kept;
     }
   }
-  // A struct with a rest record (`looseStruct`) compiles to
-  // `allOf: [{ type: "object", additionalProperties: {} }]` beside its
-  // properties: say "other keys allowed" directly.
   if (
     Array.isArray(node.allOf) &&
     node.allOf.length === 1 &&
@@ -134,14 +124,10 @@ export const tidy = (schema: unknown): unknown => {
     node.allOf = undefined;
     node.additionalProperties = true;
   }
-  // An `example` annotation compiles to `examples: [value]`; OpenAPI
-  // readers (and the docs site) look for `example`.
   if (Array.isArray(node.examples) && node.examples.length === 1) {
     node.example = node.examples[0];
     node.examples = undefined;
   }
-  // Every integer gets the safe-integer bounds; they say nothing a client
-  // needs.
   if (node.type === "integer") {
     if (node.maximum === Number.MAX_SAFE_INTEGER) {
       node.maximum = undefined;

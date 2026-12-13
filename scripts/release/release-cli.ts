@@ -1,8 +1,6 @@
 import { Clock, Duration, Effect, FileSystem, Schedule, Schema } from "effect";
 import { ScriptFailure } from "../lib/runtime.ts";
 
-/** Helpers the release scripts share. */
-
 export function required(value: unknown, label: string): string {
   const normalized = String(value ?? "").trim();
   if (!normalized) {
@@ -11,7 +9,6 @@ export function required(value: unknown, label: string): string {
   return normalized;
 }
 
-/** Parses `--name value` pairs; every flag needs a value. */
 export function parseArguments(
   args: readonly string[]
 ): Record<string, string | undefined> {
@@ -31,7 +28,6 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** Runs one of the throwing helpers here; what it throws is a ScriptFailure. */
 export const attempt = <A>(run: () => A) =>
   Effect.try({
     try: run,
@@ -42,10 +38,6 @@ const JsonObject = Schema.fromJsonString(
   Schema.Record(Schema.String, Schema.Unknown)
 );
 
-/**
- * A JSON object file the workflow wrote and passed by flag. Its fields are
- * checked by the script that reads it, so it comes back as `T` unchecked.
- */
 export const readJson = <T = Record<string, unknown>>(
   path: string | undefined,
   label: string
@@ -74,15 +66,10 @@ export function githubWorkflowUrl(value: string | undefined): string {
 }
 
 export interface PollWindow<E> {
-  /** Most attempts, the first one included. */
   readonly attempts?: number;
-  /** Pause between attempts, cut short at the deadline. */
   readonly interval: Duration.Input;
-  /** Runs before each pause with the failure being retried. */
   readonly onRetry?: (error: E) => Effect.Effect<void>;
-  /** Which failures are worth another attempt; any other fails at once. */
   readonly retryOn: (error: E) => boolean;
-  /** How long to keep trying, from the first attempt. */
   readonly timeout: Duration.Input;
 }
 

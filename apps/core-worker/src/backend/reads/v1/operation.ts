@@ -16,14 +16,12 @@ import { respond } from "./envelope";
 // One `/v1` operation for a caller already authorized, run in its vault:
 // the `/v1` routes' (./http.ts) and the MCP server's (src/mcp) way in.
 
-/** A {@link ReadResponse} as the Worker answers it. */
 export const fromReadResponse = (response: ReadResponse) =>
   new Response(response.status === 204 ? null : response.body, {
     status: response.status,
     headers: response.headers as [string, string][],
   });
 
-/** A JSON answer with the public API gateway's headers. */
 export const v1Answer = (
   status: number,
   body: unknown,
@@ -32,7 +30,6 @@ export const v1Answer = (
 
 /** One `/v1` operation, as a route or an MCP tool call asks for it. */
 export interface V1OperationCall {
-  /** The request's JSON body, `""` for a GET. */
   body: string;
   idempotencyKey: string | null;
   method: string;
@@ -41,7 +38,6 @@ export interface V1OperationCall {
   url: string;
 }
 
-/** Whether the backend answers the operation: every read, and the writes it has ported. */
 export const servesV1Operation = (
   call: Pick<V1OperationCall, "method" | "operationId">
 ): boolean => call.method === "GET" || servesV1Write(call.operationId);

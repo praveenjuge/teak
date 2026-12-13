@@ -34,7 +34,6 @@ export const workflowBinding = (
   name: WorkflowName
 ): Workflow | undefined => env[WORKFLOW_BINDINGS[name]];
 
-/** createBatch reports an ID that already exists, or repeats, with these. */
 export const DUPLICATE_INSTANCE_CODES = new Set([10_405, 10_415]);
 
 const EVENT_NAME = /^[a-z][a-z0-9_]{0,99}$/u;
@@ -160,10 +159,6 @@ const terminateInstances = (binding: Workflow, ids: string[]) =>
     { concurrency: 8, discard: true }
   );
 
-/**
- * Starts the runs, queues the deletions and sends the events a vault
- * handed over; each run's params gain the vault it calls back.
- */
 export const dispatchItems = (
   env: WorkflowBindingsEnv,
   items: (DispatchItem | null)[],
@@ -178,8 +173,6 @@ export const dispatchItems = (
         ...(item ? {} : { error: "invalid_item" }),
       }));
 
-      // Each event counts as delivered once handed over; the send is best
-      // effort and runs after the response.
       const events = items.flatMap((item, index) => {
         if (item?.type !== "analytics-event") {
           return [];

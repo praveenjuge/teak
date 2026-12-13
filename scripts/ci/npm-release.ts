@@ -43,7 +43,6 @@ const Manifest = Schema.fromJsonString(
   Schema.Struct({ version: Schema.String })
 );
 
-/** The version a run releases: a v* tag's, or the root one for a dry run. */
 export const releaseVersionOf = (
   ref: { readonly type?: string; readonly name?: string },
   dry: boolean,
@@ -112,8 +111,6 @@ const sdkPack = Effect.fn("npmRelease.sdkPack")(function* () {
     ],
     { cwd: ROOT, echo: true }
   );
-  // The consumer test installs the exact tarball that is published into a
-  // project outside the monorepo and type-checks and runs it there.
   yield* exec(
     ["bun", "--no-env-file", "test", "scripts/repo/sdk-package.test.ts"],
     {

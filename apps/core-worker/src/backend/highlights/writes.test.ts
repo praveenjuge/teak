@@ -23,11 +23,6 @@ import { documents, writeApp, writeV1 } from "../test/writeCalls";
 import * as vault from "../vault/schema";
 import { runWrite } from "../writes/run";
 
-// Highlights in a test vault: the rows each write leaves, the card's count,
-// flag and `updatedAt` kept in step, merges, the caps and refusals, the
-// outbox's analytics events and object deletions, and `/v1`'s answers,
-// which find a quote in the card's article read from storage.
-
 const ARTICLE = [
   "# Gardens",
   "",
@@ -80,7 +75,6 @@ const insert = (fields: Partial<NewCard>) =>
       )
   );
 
-/** The passage's offsets and context in the reader's text. */
 const span = (quote: string, nth = 0) => {
   let start = -1;
   for (let seen = 0; seen <= nth; seen += 1) {
@@ -118,7 +112,6 @@ const events = (name: string) =>
     .filter((row) => row.kind === "analyticsEvent" && row.params.event === name)
     .map((row) => row.params.properties);
 
-/** The bucket, serving `body` for every stored object. */
 const serveArticle = (body = ARTICLE) => {
   world.env.BUCKET = bucketServing(body).bucket;
 };
@@ -326,7 +319,6 @@ describe("notes and removal", () => {
       });
       expect(refused.headers.get("Retry-After")).toBe("1");
       expect(rows()[0]?.note).toBe("note 119");
-      // Half a second later one token is back, and only one.
       setSystemTime(new Date(start + 500));
       expect((await updateNote(highlightId, "refilled")).status).toBe(200);
       expect((await updateNote(highlightId, "too soon")).status).toBe(429);
@@ -499,7 +491,6 @@ describe("searching highlights", () => {
       text: "Mulch keeps the soil cool",
     });
 
-    // A note alone is searchable too, and a passage beats it.
     await updateNote(highlight._id, "Try compost before summer");
     const byNote = await search("compost");
     expect(byNote.map((card) => card.id)).toEqual([id]);
@@ -509,7 +500,6 @@ describe("searching highlights", () => {
       matchEnd: 11,
       text: "Try compost before summer",
     });
-    // A card found by other words names no passage.
     expect((await search("gardens"))[0]).not.toHaveProperty("highlightMatch");
 
     await updateNote(highlight._id, null);

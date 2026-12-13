@@ -27,17 +27,14 @@ const SECTION_ICONS: Record<SettingsSectionId, VadivamIcon> = {
   data: ArrowDownUp,
 };
 
-/** Every Settings page, in the order the nav lists them. */
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = (
   Object.keys(SETTINGS_PATHS) as SettingsSectionId[]
 ).map((id) => ({ id, href: SETTINGS_PATHS[id], icon: SECTION_ICONS[id] }));
 
-/** Settings or one of its pages. */
 export const isSettingsPath = (pathname: string | null | undefined) =>
   pathname === SETTINGS_PATHS.account ||
   Boolean(pathname?.startsWith(`${SETTINGS_PATHS.account}/`));
 
-/** The Settings pages this deployment shows: Plan only where it sells plans. */
 export const visibleSettingsSections = (
   billingEnabled: boolean
 ): readonly SettingsSection[] =>
@@ -45,7 +42,6 @@ export const visibleSettingsSections = (
     ? SETTINGS_SECTIONS
     : SETTINGS_SECTIONS.filter(({ id }) => id !== "plan");
 
-/** Extra English words the command palette matches for each page. */
 export const SETTINGS_SECTION_KEYWORDS: Record<
   SettingsSectionId,
   readonly string[]
@@ -93,7 +89,6 @@ export const ALL_SETTINGS_DATA: SettingsData = {
 };
 
 const SETTINGS_DATA_BY_SECTION: Record<SettingsSectionId, SettingsData> = {
-  // The overview sums up keys, Save by email, devices and the last export.
   account: { ...ALL_SETTINGS_DATA, importState: false },
   plan: NO_SETTINGS_DATA,
   appearance: NO_SETTINGS_DATA,

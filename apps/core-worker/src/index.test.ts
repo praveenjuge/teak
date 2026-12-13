@@ -519,7 +519,6 @@ describe("API paths on the marketing host", () => {
         apiEnv(),
         {} as ExecutionContext
       );
-      // The backend's own answer to a call without credentials.
       expect(response.status).toBe(401);
       expect(await response.json()).toMatchObject({ code: "UNAUTHORIZED" });
       expect(fetchedUrls).toEqual([]);

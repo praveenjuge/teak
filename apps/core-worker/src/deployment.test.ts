@@ -31,9 +31,6 @@ test("the container images build with the repo's pinned Bun on one Alpine", asyn
   expect(fetcher).toEqual(renderer);
 });
 
-// The Worker was renamed in place (from teak-files-proxy, then
-// teak-files-prod). Its container apps keep their old names, and a deploy
-// that asks for new ones fails.
 test("the production worker keeps its existing container apps", () => {
   const config = unstable_readConfig({
     config: resolve(import.meta.dir, "../wrangler.jsonc"),
@@ -72,8 +69,6 @@ test("the production worker keeps Issues on and signed links out of its logs", (
   expect(config.observability?.redact_query_string).toBe(true);
 });
 
-// `observability.enabled` turns on logs only, so tracing needs its own key,
-// and a deploy without it turns tracing off.
 test.each(CONFIGS)("the %s worker traces every invocation", (_name, path) => {
   const config = unstable_readConfig({
     config: resolve(import.meta.dir, path),
@@ -132,8 +127,6 @@ test("the self-host config sends Workers AI calls through the default gateway", 
   ).toEqual({ gateway: { collectLog: false, id: "default", skipCache: true } });
 });
 
-// Each workflow runs under the binding WORKFLOW_BINDINGS names, in every
-// config the Worker is deployed from.
 test.each(CONFIGS)(
   "the %s config binds each workflow by its protocol name",
   (_name, path) => {
@@ -150,7 +143,6 @@ test.each(CONFIGS)(
 );
 
 test("the production worker names its own public origin", () => {
-  // The Worker signs its image URLs to this origin, and has no default.
   expect(readWorkerConfig("../wrangler.jsonc").vars.FILES_BASE).toBe(
     "https://files.teakvault.com"
   );

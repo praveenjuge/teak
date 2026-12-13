@@ -72,7 +72,6 @@ export const textSource = ({
   return title ? { sourceTitle: title, sourceUrl: url } : { sourceUrl: url };
 };
 
-/** A failed save as the popup and context menu show it. */
 export const saveFailure = (
   error: unknown,
   fallback = "Failed to save content"
@@ -95,7 +94,6 @@ export const saveFailure = (
   };
 };
 
-/** A created card as a save result: a link already in Teak is a duplicate. */
 export const savedResult = (created: {
   cardId: string;
   resaved?: true;
@@ -104,7 +102,6 @@ export const savedResult = (created: {
     ? { status: "duplicate", cardId: created.cardId }
     : { status: "saved", cardId: created.cardId };
 
-/** Saves a link or text as a card; a failure becomes the save's result. */
 export const saveToTeak = (
   input: SaveToTeakInput,
   dependencies: SaveToTeakDependencies = {}

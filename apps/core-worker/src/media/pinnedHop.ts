@@ -133,11 +133,6 @@ export const createContainerPinnedFetch = (
     ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {}),
   });
 
-/**
- * The same hops, with each body streamed back as it arrives rather than
- * held: for a download larger than a hop may carry, like podcast audio.
- * `timeoutMs` bounds the whole hop, body included.
- */
 export const createContainerStreamingFetch = (
   env: LinkFetcherEnv,
   options: { maxBytes: number; timeoutMs: number }

@@ -22,7 +22,6 @@ data class AuthSession(
     val expiresAtMillis: Long,
     val sessionId: String,
     val user: SessionUser,
-    /** How the code exchange authenticated (`GoogleOAuth`, `Password`…), for a new account's signup. Never stored. */
     @Transient val authMethod: String? = null,
 ) {
     override fun toString(): String = "AuthSession(user=${user.id}, sessionId=$sessionId)"
@@ -52,7 +51,6 @@ sealed interface SessionState {
     data class SignedIn(val user: SessionUser) : SessionState
 }
 
-/** [message] stays English for logs; [text] is what to show. */
 class SignInException(
     message: String,
     cause: Throwable? = null,

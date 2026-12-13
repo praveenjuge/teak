@@ -127,7 +127,6 @@ internal fun LibraryTopBar(
     onRevisit: () -> Unit,
     onBack: (() -> Unit)?,
     onSaveSearch: (() -> Unit)? = null,
-    /** Asks before emptying Trash; set only in Trash. */
     onEmptyTrash: (() -> Unit)? = null,
     canEmptyTrash: Boolean = false,
 ) {
@@ -202,7 +201,6 @@ internal fun LibraryTopBar(
     )
 }
 
-/** The sort button's spoken name, like the web's "View: oldest first". */
 @Composable
 internal fun sortLabel(sort: CardSort): String = when (sort) {
     CardSort.Newest -> tr("native.library.sort.newest")
@@ -243,10 +241,6 @@ internal fun LibrarySearchField(state: TextFieldState, modifier: Modifier = Modi
     )
 }
 
-/**
- * Which Favorites, Archive and Trash chips the filter row shows: all of them on phones, only one that's on
- * where the tablet rail has them (so it can be turned off), and none on those views' own pages.
- */
 internal enum class ViewChips {
     All, Selected, None;
 
@@ -363,15 +357,10 @@ private fun ColorChip(hue: ColorHue?, onSelectHue: (ColorHue) -> Unit) {
     }
 }
 
-/**
- * Hints for the word being typed, under the search field, as the web offers them: filters to start or
- * leave out ("Exclude"), `OR` ("Combine"), types and `is:` values. Picking one writes it into the search.
- */
 @Composable
 internal fun SearchSuggestionList(suggestions: List<SearchSuggestion>, onPick: (SearchSuggestion) -> Unit, modifier: Modifier = Modifier) {
     if (suggestions.isEmpty()) return
     val title = tr("native.search.suggestions")
-    // Scrolls within a capped height, so a long list never pushes the cards off screen.
     Column(
         modifier
             .fillMaxWidth()
@@ -419,7 +408,6 @@ internal fun SearchSuggestionList(suggestions: List<SearchSuggestion>, onPick: (
     }
 }
 
-/** Filters typed in the search, as removable chips: "Show · Archived", "Similar to · Desk lamp". */
 @Composable
 internal fun QualifierChipRow(chips: List<QualifierChip>, onRemove: (SearchQualifier) -> Unit, modifier: Modifier = Modifier) {
     if (chips.isEmpty()) return

@@ -65,10 +65,6 @@ const resource = <A extends { free: () => void }>(make: () => A) =>
   );
 
 const MAX_SVG_RENDER_EDGE = 2048;
-/**
- * The longest a one-pixel strip may be drawn: a thin rule's long side, at
- * four bytes a pixel.
- */
 const MAX_SVG_STRIP_EDGE = 65_536;
 
 export const renderSvgToPng = (

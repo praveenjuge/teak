@@ -28,33 +28,22 @@ export interface PasteJob {
   toastId: string;
 }
 
-/**
- * What every composer on the page shares: the unsaved note, pasted lists of
- * links still saving, and a focus request waiting for a composer to show.
- * The empty library's composer and the grid's swap when the first card
- * arrives, so none of this can live in a composer.
- */
 export interface ComposerState extends ComposerRequests {
   addPasteJob: (job: PasteJob) => void;
   content: string;
   /** False once the browser refused to keep the draft. */
   draftStored: boolean;
-  /** A composer took focus. */
   focusHandled: () => void;
   focusPending: boolean;
-  /** The draft as last set, ahead of the next render. */
   latestContent: () => string;
   pasteInProgress: boolean;
-  /** A paste's own toast already said the card limit was reached. */
   pasteReachedLimit: boolean;
   setContent: (content: string) => void;
 }
 
 /** What a page asks of the composer; these never change, unlike the draft. */
 export interface ComposerRequests {
-  /** Puts text shared into Teak after the draft. */
   addSharedText: (text: string) => void;
-  /** Focuses the composer on screen, or the next one to show. */
   requestFocus: () => void;
 }
 
@@ -74,7 +63,6 @@ export const useComposer = (): ComposerState =>
 export const useComposerRequests = (): ComposerRequests =>
   required(useContext(ComposerRequestsContext));
 
-/** `text` after `draft`, a blank line between them when both have words. */
 const appendText = (draft: string, text: string) => {
   if (!draft.trim()) {
     return text;
@@ -159,8 +147,6 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // Brings the account's draft back after mount (the server render has no
-  // storage), or keeps what was typed before the account loaded.
   const restoredForRef = useRef<string | null>(null);
   useScoped(
     () =>
@@ -172,7 +158,6 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
         const current = latestContentRef.current;
         const stored = readComposerDraft(accountId);
         if (stored.trim() && !current.includes(stored)) {
-          // Text shared into Teak goes after the draft rather than over it.
           setContent(appendText(stored, current));
           return;
         }
@@ -206,8 +191,6 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
       job,
     ]);
   }, []);
-  // A paste that stops at the limit says so in its own toast, so the
-  // composer's upgrade toast stays quiet until cards can be made again.
   const [pasteReachedLimit, setPasteReachedLimit] = useState(false);
   const canCreateCard = useCanCreateCard();
   if (canCreateCard && pasteReachedLimit) {

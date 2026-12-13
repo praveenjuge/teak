@@ -11,7 +11,6 @@ import {
 } from "./fakeVault";
 import { FakeBucket } from "./testsupport";
 
-/** Wraps the fake vault's calls, to fail or delay some of them. */
 export type WrapVault = (binding: VaultBinding) => VaultBinding;
 
 export const createTestRun = <Params>(

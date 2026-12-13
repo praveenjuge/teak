@@ -16,14 +16,12 @@ import { Queues } from "../services";
 import { callFilesOp } from "../workflows/filesOps";
 import type { BackgroundEnv } from "../workflows/runtime";
 
-/** An R2 event notification, as far as this consumer reads it. */
 const R2EventNotification = Schema.Struct({
   action: Schema.String,
   eventTime: Schema.Unknown,
   object: Schema.Struct({ key: Schema.String }),
 });
 
-/** A pending upload re-queued to be checked once it may be stale. */
 const PendingUploadCheck = Schema.Struct({
   key: Schema.String,
   kind: Schema.Literal("pending-upload-check"),
@@ -35,7 +33,6 @@ const decodeR2Message = Schema.decodeUnknownOption(
   Schema.Union([PendingUploadCheck, R2EventNotification])
 );
 
-/** Queues delays a message by at most 12 hours. */
 export const MAX_QUEUE_DELAY_SECONDS = 12 * 60 * 60;
 
 const CREATE_ACTIONS = new Set([
@@ -91,7 +88,6 @@ const r2 = <A>(run: () => Promise<A>) =>
     catch: (cause) => new PendingCleanupFailed({ cause }),
   });
 
-/** Deletes the pending upload once it's stale; a newer one is left alone. */
 const deleteIfStale = (bucket: R2Bucket, key: string, now: number) =>
   Effect.gen(function* () {
     const head = yield* r2(() => bucket.head(key));
@@ -105,10 +101,8 @@ const deleteIfStale = (bucket: R2Bucket, key: string, now: number) =>
     return true;
   });
 
-/** A minute, for R2 or the queue to come back. */
 const RETRY_IN_A_MINUTE = QueueVerdict.retry(60);
 
-/** Stale uploads checked at once, each a head and maybe a delete. */
 const CLEANUP_CONCURRENCY = 5;
 
 /**

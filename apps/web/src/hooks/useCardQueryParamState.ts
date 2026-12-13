@@ -56,7 +56,6 @@ export function useCardQueryParamState({
       Effect.sync(() => {
         const urlCardId = normalizeCardQueryId(cardIdFromUrl);
         if (urlCardId !== expectedCardIdRef.current) {
-          // Back, Forward or a link moved the URL: what's behind it is unknown.
           expectedCardIdRef.current = urlCardId;
           openedOverListRef.current = false;
         }
@@ -83,8 +82,6 @@ export function useCardQueryParamState({
   const switchCard = useCallback(
     (cardId: string) => {
       const nextCardId = normalizeCardQueryId(cardId);
-      // Compared with the card last asked for, not the one rendered: two
-      // quick steps run before the first one renders.
       if (!nextCardId || expectedCardIdRef.current === nextCardId) {
         return;
       }

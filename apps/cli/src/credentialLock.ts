@@ -21,7 +21,6 @@ export class CredentialLockError extends Data.TaggedError(
   "CredentialLockError"
 )<{ readonly message: string }> {}
 
-/** A lock entry that disappeared while it was looked at; callers retry. */
 class LockEntryMissing extends Data.TaggedError("LockEntryMissing")<{
   readonly path: string;
 }> {}
@@ -46,7 +45,6 @@ const isMissing = (error: unknown) =>
   error instanceof LockEntryMissing || systemReason(error) === "NotFound";
 const isTaken = (error: unknown) => systemReason(error) === "AlreadyExists";
 
-/** The lock directory or a file in it, refused unless private and plain. */
 const inspect = Effect.fnUntraced(function* (path: string, directory: boolean) {
   const fs = yield* FileSystem.FileSystem;
   const stat = yield* fs.lstat(path);

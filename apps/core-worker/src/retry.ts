@@ -2,9 +2,7 @@ import { Duration, Effect, Schedule } from "effect";
 import { tryCall } from "./boundary/call";
 
 export interface RetryPolicy {
-  /** Tries in all, the first included. */
   attempts: number;
-  /** The wait after failed try `attempt` (1-based). */
   delayMs: (attempt: number) => number;
   isRetryable: (error: unknown) => boolean;
 }
@@ -17,7 +15,6 @@ export const retrying = <T>(
   run: (attempt: number) => Promise<T>,
   policy: RetryPolicy
 ): Effect.Effect<T, unknown> =>
-  // Suspended so each run of the Effect counts its tries from 1 again.
   Effect.suspend(() => {
     let attempt = 0;
     return tryCall({
@@ -40,10 +37,6 @@ export const retrying = <T>(
     );
   });
 
-/**
- * Runs `run` until it succeeds, throws an error `isRetryable` refuses, or
- * has used every attempt; the last error is thrown as it was.
- */
 export const withRetries = <T>(
   run: (attempt: number) => Promise<T>,
   policy: RetryPolicy

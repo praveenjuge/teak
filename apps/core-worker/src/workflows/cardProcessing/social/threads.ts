@@ -4,7 +4,6 @@ import { openGraphSocialPost } from "./socialPostHelpers";
 
 const THREADS_HOST_REGEX = /(^|\.)threads\.(net|com)$/i;
 const THREADS_POST_PATH_REGEX = /^\/@([^/]+)\/post\/[^/]+\/?$/;
-// og:title reads "Ada Lovelace (@ada) on Threads".
 const THREADS_TITLE_REGEX = /^(.+?)\s*\(@[^)]+\)\s+on Threads/i;
 
 export const parseThreadsPostUrl = (url: string): string | null => {
@@ -21,7 +20,6 @@ export const parseThreadsPostUrl = (url: string): string | null => {
 export const isThreadsPostUrl = (url: string): boolean =>
   parseThreadsPostUrl(url) !== null;
 
-// Threads' oEmbed needs an app token.
 export const mapThreadsOpenGraph = (
   url: string,
   parsed: ParsedLinkPreview

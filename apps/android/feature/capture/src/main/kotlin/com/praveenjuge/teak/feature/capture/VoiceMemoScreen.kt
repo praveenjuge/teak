@@ -205,7 +205,6 @@ internal fun VoiceMemoScreen(
 @Composable
 private fun RecordButton(recording: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val corner by animateDpAsState(if (recording) 28.dp else 48.dp, label = "recordCorner")
-    // A FAB has no disabled state, so a saving recording dims the button and reports it as disabled.
     LargeFloatingActionButton(
         onClick = { if (enabled) onClick() },
         modifier = Modifier

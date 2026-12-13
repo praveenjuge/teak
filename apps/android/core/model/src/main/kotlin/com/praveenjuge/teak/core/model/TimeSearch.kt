@@ -15,15 +15,8 @@ data class CreatedAtRange(
     override val endExclusive: EpochMillis,
 ) : OpenEndRange<EpochMillis>
 
-/** A created-at range and its label in the app's language: "Last week", "Jun 5, 2024". */
 data class TimeFilter(val labelText: UiText, val range: CreatedAtRange)
 
-/**
- * Turns searches like "last week", "monday", "June 2024" or "2024-06-05 to 2024-07-01" into a
- * created-at range, so the library filters by date instead of searching text. Port of
- * `parseTimeSearchQuery` in packages/shared/utils/timeSearch.ts; weeks start on Sunday.
- * The words people type stay English; only the label follows the app's language.
- */
 object TimeSearch {
     private data class DayRange(val start: LocalDate, val end: LocalDate, val text: UiText)
 
@@ -45,10 +38,8 @@ object TimeSearch {
     private val monthYear = Regex("^([a-z]+)\\s+(\\d{4})$")
     private val year = Regex("^(\\d{4})$")
 
-    /** A bare number counts as a year from 1900 to ten years ahead, as `isSearchYear` decides. */
     private fun isSearchYear(year: Int, today: LocalDate): Boolean = year >= 1900 && year <= today.year + 10
 
-    /** Sunday = 0, like JavaScript's `Date.getDay()`. */
     private fun LocalDate.weekdayIndex(): Int = dayOfWeek.value % 7
 
     private fun relative(query: String, today: LocalDate): DayRange? = when (query) {

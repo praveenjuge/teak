@@ -31,7 +31,6 @@ export interface EmailAttachmentClaim {
   receiptId: string;
 }
 
-/** `queueInboundEmailEvent`, as `recordInboundEmailEvent` words each. */
 export const queueInboundEvent = (
   ctx: WriteContext,
   args:
@@ -71,10 +70,6 @@ const loadAttachment = (ctx: WriteContext, claim: EmailAttachmentClaim) => {
   return { attachment, attachments, position, receipt };
 };
 
-/**
- * `checkEmailAttachmentClaim`: the attachment's card when it has one, null
- * while this claim still holds it; another finalize's hold is refused.
- */
 export const checkEmailAttachmentClaim = (
   ctx: WriteContext,
   claim: EmailAttachmentClaim
@@ -92,7 +87,6 @@ export const checkEmailAttachmentClaim = (
   return null;
 };
 
-/** `completeEmailAttachment`: done, with its card, in the card's write. */
 export const completeEmailAttachment = (
   ctx: WriteContext,
   claim: EmailAttachmentClaim,
@@ -112,7 +106,6 @@ export const completeEmailAttachment = (
   });
 };
 
-/** One attachment changed; a field set to undefined is dropped. */
 const updateAttachment = (
   ctx: WriteContext,
   receipt: ReceiptDoc,
@@ -145,11 +138,6 @@ export type ClaimResult =
       userId: string;
     };
 
-/**
- * `claimEmailAttachment`: takes the one claim on an uploaded attachment. A
- * claim older than two minutes is taken over; a retry scheduled for the card
- * limit's refill passes its own token back.
- */
 export const claimEmailAttachment = (
   ctx: WriteContext,
   {
@@ -196,7 +184,6 @@ export const claimEmailAttachment = (
   };
 };
 
-/** `releaseEmailAttachment`: gives a claim back after a failure before its card. */
 export const releaseEmailAttachment = (
   ctx: WriteContext,
   { claimToken, index, receiptId }: EmailAttachmentClaim

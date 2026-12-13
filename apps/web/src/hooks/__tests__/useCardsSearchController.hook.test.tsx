@@ -19,8 +19,6 @@ type Controller = ReturnType<typeof useCardsSearchController>;
 let root: Root | undefined;
 let controller: Controller;
 let shown: ClientCard[] = [];
-// The page's URL: the search it holds, and the server's answer for it, or
-// the last answer while it loads.
 let url: SearchUrlState = EMPTY_SEARCH_URL_STATE;
 let moveUrl: (next: SearchUrlState) => void = () => undefined;
 let answer: { cards: ClientCard[]; for: string | undefined } = {

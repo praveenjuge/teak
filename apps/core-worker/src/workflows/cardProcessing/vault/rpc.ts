@@ -63,11 +63,6 @@ export type HeldWrite =
   | { args: UpdateCardMetadataArgs; kind: "link_metadata" }
   | { args: UpdateCategorizationArgs; kind: "categorization" };
 
-/**
- * The vault's methods a card-processing run calls (and the AI backfill's
- * runs). With the run's guard, every call first checks that the card is
- * still on the run's revision; a write that needs it is refused without it.
- */
 export class CardProcessingVault extends RpcTarget {
   readonly #call: VaultCall;
 
@@ -80,10 +75,6 @@ export class CardProcessingVault extends RpcTarget {
     return inVault(this.#call, (ctx) => getCardForProcessing(ctx, args));
   }
 
-  /**
-   * The writes an earlier step held, then the card, then `stages` marked in
-   * progress, in one transaction.
-   */
   loadAndMark({
     cardId,
     held,
@@ -117,10 +108,6 @@ export class CardProcessingVault extends RpcTarget {
     return guarded(this.#call, (ctx) => updateCardProcessing(ctx, args));
   }
 
-  /**
-   * Registers keys the run is about to upload as the owner's: false when the
-   * account is closed or closing, so nothing may be uploaded.
-   */
   registerObjects({
     keys,
     userId,
@@ -130,13 +117,11 @@ export class CardProcessingVault extends RpcTarget {
   }) {
     return inVault(
       this.#call,
-      // The account may have started closing since the keys were registered.
       (ctx, registered: boolean) => registered && !ctx.account.closed,
       { prepare: (bg) => registerKeys(bg, keys, userId) }
     );
   }
 
-  /** The card and what the link fetch reads, in one snapshot. */
   getCardForLinkFetch(args: { cardId: string }) {
     return inVault(this.#call, (ctx) => ({
       card: getCardForLinkFetch(ctx, args),
@@ -148,7 +133,6 @@ export class CardProcessingVault extends RpcTarget {
     return guarded(this.#call, (ctx) => updateCardMetadata(ctx, args));
   }
 
-  /** Marks the screenshot stage in progress and reads what the capture needs. */
   startScreenshot({ cardId }: { cardId: string }) {
     return guarded(this.#call, (ctx) => {
       markStagesInProgress(ctx, { cardId, stages: ["screenshot"] });
@@ -159,7 +143,6 @@ export class CardProcessingVault extends RpcTarget {
     });
   }
 
-  /** The screenshot and its stage's completion, in one write. */
   saveScreenshot(args: ArgsOf<typeof updateCardScreenshot>) {
     return guarded(this.#call, (ctx) => {
       updateCardScreenshot(ctx, args);
@@ -178,7 +161,6 @@ export class CardProcessingVault extends RpcTarget {
     return guarded(this.#call, (ctx) => updateCategorization(ctx, args));
   }
 
-  /** The saved copy's stage in progress and its key registered, in one call. */
   startPageArchive({
     cardId,
     key,
@@ -267,7 +249,6 @@ export class CardProcessingVault extends RpcTarget {
     return inVault(this.#call, (ctx) => takePodcastTranscriptSlot(ctx, args));
   }
 
-  /** Forgetting a deleted file is right whichever run owns the card. */
   trackPodcastAudio(args: ArgsOf<typeof trackPodcastAudio>) {
     return inVault(this.#call, (ctx) => trackPodcastAudio(ctx, args), {
       guarded: args.stored !== false,

@@ -1,14 +1,9 @@
 import type { CardActionId } from "../../lib/cardActions";
 import type { ClientCard } from "../../lib/cardTypes";
 
-/** A video's hover strip: its frames' sheet and their size. */
 export type ScrubMetadata = NonNullable<ClientCard["videoScrub"]>;
 export type WaveformMetadata = NonNullable<ClientCard["audioWaveform"]>;
 
-/**
- * A card as a grid, the pinned row or Revisit shows it: what the server
- * sends (`ClientCard`), any of which an optimistic card may not have yet.
- */
 export type CardWithUrls = Omit<Partial<ClientCard>, "id"> & { id: string };
 
 /** Where a card was on screen when it was opened, in viewport pixels. */
@@ -28,7 +23,6 @@ export interface CardProps {
   isSelected?: boolean;
   isSelectionMode?: boolean;
   isTabStop?: boolean;
-  /** False where the card moves another way (the pinned row's drag). */
   nativeDrag?: boolean;
   onAction?: (action: CardActionId, card: CardWithUrls) => void;
   onClick?: (card: CardWithUrls, origin?: CardOpenOrigin) => void;

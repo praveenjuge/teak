@@ -51,7 +51,6 @@ final class AppRouter {
 
     func compose(_ text: String = "") {
         #if os(macOS)
-        // The Mac writes every note in the Quick Capture window.
         QuickCapturePanel.shared.show(draft: text)
         #else
         composerText = text
@@ -61,7 +60,6 @@ final class AppRouter {
 
     func record() {
         #if os(macOS)
-        // The Mac records in its own floating window, like Quick Capture.
         AppServices.shared.showVoiceMemo()
         #else
         isRecording = true
@@ -120,7 +118,6 @@ final class AppRouter {
         case .photos: isPickingPhotos = true
         case .files: isImportingFiles = true
         case .camera:
-            // The Mac has no camera here, nor do some iPads and the Simulator.
             #if os(iOS)
             if UIImagePickerController.isSourceTypeAvailable(.camera) { isUsingCamera = true }
             #endif

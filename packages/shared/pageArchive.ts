@@ -33,7 +33,6 @@ const GONE_STATUSES = new Set([404, 410]);
 /** Login walls, paywalls, bot filters and rate limits that never let up. */
 const REFUSED_STATUSES = new Set([401, 402, 403, 429, 451]);
 
-/** The stage's reason for a failure, from the Worker's reason and HTTP status. */
 export const pageArchiveFailureFor = (
   reason: string | undefined,
   httpStatus?: number
@@ -66,14 +65,6 @@ export interface PageArchiveCandidate {
   url?: string;
 }
 
-/**
- * Why the "archive page" step leaves a card alone, or null to archive it.
- * A card keeps the copy it has, unless Refresh details asked for a new one or
- * the extension sent the page again since. A card with highlights keeps its
- * copy whatever asks (`frozen`): its highlights were made in the article
- * taken from it. Its first copy is still made, for highlights an import
- * brought before there was one.
- */
 export const pageArchiveSkipReason = (
   card: PageArchiveCandidate,
   options: { refresh?: boolean } = {}

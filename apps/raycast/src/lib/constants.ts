@@ -46,7 +46,6 @@ const DEV_API_URL = resolveDevUrl(
 );
 const PROD_API_URL = "https://teakvault.com/api";
 
-/** The API's base URL, without `/v1`: the SDK adds each operation's path. */
 export const getApiBaseUrl = (): string =>
   environment.isDevelopment ? DEV_API_URL : PROD_API_URL;
 

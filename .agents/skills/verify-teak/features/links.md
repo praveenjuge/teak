@@ -1,19 +1,12 @@
 # Links and reading
 
-What a saved link offers after processing: opening it through `/open`, its saved copy, the reader, highlights, and transcripts and video facts.
-
 ## Opening links
 
 User docs: [Features → Saved copies of pages](../../../../apps/docs/content/docs/features.mdx#saved-copies-of-pages).
 
 On the web, every way to open a link card's page goes one path. A link with an archived copy opens a new tab at `/open/<cardId>`, which checks the page: alive or unsure goes on to the original; gone (404, 410, dead domain) shows Teak's archived copy. A link without a copy opens directly. A page found gone gets an "Archived copy" chip in the card dialog.
 
-- `open-link-route`: `/open/<cardId>` for links with a copy; middle-click keeps the original URL.
-- `open-check`: the check, cached 24 h alive and 6 h dead.
-- `archive-view`: the archived-copy bar over a sandboxed copy.
-- `archive-missing`: "Teak’s copy couldn’t be loaded."
-- `open-unavailable`: "This card isn’t available."
-- `dead-chip`: "Archived copy" chip in the dialog ("The original page was gone when last checked on <date>").
+- `open-link-route`, `open-check`, `archive-view`, `archive-missing`, `open-unavailable`, `dead-chip`
 
 **Reach it:**
 
@@ -42,13 +35,7 @@ Preconditions: seed `dead-links` ([README](./README.md), "Seeding a pack"); its 
 
 User docs: [Features → Saved copies of pages](../../../../apps/docs/content/docs/features.mdx#saved-copies-of-pages).
 
-- `archive-row`: the Details row's states.
-- `archive-retry`: 408, 425, 429 and 5xx retry three times, 30 s apart; the third and fourth tries build a lean copy (at most 20 assets).
-- `archive-server`: copies from Teak's own fetch, built in the link fetcher (wide images scaled to 1,600 px).
-- `archive-extension`: the extension's page, sensitive fields cleared.
-- `archive-refresh`: "Refresh details" makes a new copy.
-- `archive-api`: `archive` on cards and snapshot uploads.
-- `archive-object`: served under a sandbox CSP.
+- `archive-row`, `archive-retry`, `archive-server`, `archive-extension`, `archive-refresh`, `archive-api`, `archive-object`
 
 **Reach it:**
 
@@ -76,13 +63,7 @@ Preconditions: seed `page-archive-mix` ([README](./README.md), "Seeding a pack")
 
 User docs: [Features → Read](../../../../apps/docs/content/docs/features.mdx#read).
 
-- `reader-toggle`: shown for links with an article; opens on Read for articles, news and research; `R` toggles.
-- `reader-render`: tables, code, quotes and images render; scripts, frames and `javascript:` links are stripped.
-- `reader-states`: preparing, failed to prepare, failed to load, and shortened.
-- `reader-extract`: "extract article" stores Markdown and images, dropping page controls and wiki chrome.
-- `reader-summary` rewrites `aiSummary` from an article of 200+ words.
-- `reader-search` finds a link by a phrase only in its article.
-- `reader-api`: `article` on cards and `GET /v1/cards/<id>/content?kind=article` in the API, CLI, MCP and SDK.
+- `reader-toggle`, `reader-render`, `reader-states`, `reader-extract`, `reader-summary`, `reader-search`, `reader-api`
 
 **Reach it:**
 
@@ -114,16 +95,7 @@ Steps:
 
 User docs: [Features → Highlights](../../../../apps/docs/content/docs/features.mdx#highlights).
 
-- `highlight-create`: **Highlight** or `H` over a body selection, widened to whole words; `Esc` drops it.
-- `highlight-touch`: a bottom bar and note sheet on touch or under 768 px.
-- `highlight-note`: a popover note (up to 2,000 characters) saved on blur; **Remove highlight** with Undo.
-- `highlight-merge`: overlapping selections merge into one ("Merged with an existing highlight").
-- `highlight-limits`: 5,000-character quotes, 200 per card, 120 writes a minute; a failed write rolls back.
-- `highlight-panel`: "Highlights · N" in Details; a click scrolls Read to it and flashes it.
-- `reading-time`: Details lists "Reading time" ("8 min") for a link with a saved article, from `article.wordCount` at 238 words a minute; tiles never show it. Web, iOS, Mac and Android.
-- `highlight-freeze`: a highlighted link keeps its copy and article on refresh; a URL edit answers `409 CONFLICT`.
-- `highlight-import`: Instapaper, Omnivore and Raindrop.io highlights import, anchored once the article is saved; Teak archives carry `highlights`.
-- `highlight-api`: `GET`/`POST /v1/cards/<id>/highlights`, `PATCH`/`DELETE /v1/highlights/<id>`, MCP `teak_v1_*_highlight(s)`, SDK `highlights.*`, `teak highlights list|add|note|rm`. The web reader uses the same operations, sending the span it measured (`articleKey`, `start`, `end`).
+- `highlight-create`, `highlight-touch`, `highlight-note`, `highlight-merge`, `highlight-limits`, `highlight-panel`, `reading-time`, `highlight-freeze`, `highlight-import`, `highlight-api`
 
 **Reach it:**
 
@@ -158,11 +130,7 @@ Steps:
 
 User docs: [Features → AI enrichment](../../../../apps/docs/content/docs/features.mdx#ai-enrichment).
 
-- `transcript-vimeo`: captions of public or unlisted videos, any language; none for private ones.
-- `transcript-podcast`: a transcript minutes after saving, from page audio, Apple Podcasts or the feed; none for Spotify or over 100 MB.
-- `transcript-search`: a spoken phrase finds the card, CJK and late lines included.
-- `video-facts`: Channel, Length and Uploaded under a YouTube card's title.
-- `transcript-refresh`: "Refresh details" reads captions or audio again.
+- `transcript-vimeo`, `transcript-podcast`, `transcript-search`, `video-facts`, `transcript-refresh`
 
 **Reach it:**
 

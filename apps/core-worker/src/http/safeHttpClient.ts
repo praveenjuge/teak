@@ -15,16 +15,11 @@ import {
 import { TEAKBOT_USER_AGENT } from "../userAgent";
 import { safeFetchEffect } from "./safeFetch";
 
-/** How a request reaches another site: pinned to an address the SSRF rules checked. */
 export interface SafeHttpDeps {
   pinnedFetch?: PinnedFetch;
   resolveDns: DnsResolver;
 }
 
-/**
- * A `fetch` that only reaches public addresses: every hop is resolved and
- * checked by `safeFetch`, which follows redirects itself.
- */
 const checkedFetch =
   ({ pinnedFetch, resolveDns }: SafeHttpDeps): typeof globalThis.fetch =>
   (input, init) => {
@@ -71,10 +66,6 @@ export const vendorHttpClientLayer: Layer.Layer<HttpClient.HttpClient> =
     Layer.provide(Layer.succeed(HttpClient.TracerPropagationEnabled, false))
   );
 
-/**
- * `vendorHttpClientLayer` over a given `fetch` (a test's fake server), or
- * over whatever `globalThis.fetch` is when each request is sent.
- */
 export const vendorHttpClient = (
   fetcher?: typeof globalThis.fetch
 ): Layer.Layer<HttpClient.HttpClient> =>

@@ -43,7 +43,6 @@ test("scrolling the library shows more cards without shifting the layout", async
   await expect.poll(() => visibleCardCount(browser)).toBe(30);
 
   for (const shown of [60, 90]) {
-    // Scrolling isn't input, so a card that jumps here counts as a shift.
     await browser.evaluate(() => {
       const cards = document.querySelectorAll(
         "[data-slot='card-grid'] [data-card-id]"
@@ -56,7 +55,6 @@ test("scrolling the library shows more cards without shifting the layout", async
       .toBeGreaterThanOrEqual(shown);
   }
 
-  // Layout-shift entries are delivered after the frame that caused them.
   const shift = await browser.evaluate(
     () =>
       new Promise<number>((resolve) => {

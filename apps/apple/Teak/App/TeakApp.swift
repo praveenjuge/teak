@@ -20,7 +20,6 @@ final class AppServices {
 
     private init() {
         PostHogReporting.start()
-        // Nothing uploads or shares yet, so files a past run left behind can go.
         for folder in [ItemProviders.uploadsFolder, CardFiles.sharedFolder] {
             try? FileManager.default.removeItem(at: folder)
         }
@@ -80,8 +79,6 @@ struct TeakApp: App {
 
     var body: some Scene {
         #if os(macOS)
-        // One library window: its sheets follow the app-wide router, so a
-        // second window would show (and save) each sheet twice.
         Window("Teak", id: "main") { mainWindow }
             .commands { TeakCommands(services: services) }
             .windowResizability(.contentSize)
@@ -100,7 +97,6 @@ struct TeakApp: App {
         }
         .defaultSize(width: 900, height: 700)
         .commandsRemoved()
-        // File addresses expire, so an image window isn't reopened at the next launch.
         .restorationBehavior(.disabled)
 
         Window(tr("native.capture.voiceMemo"), id: VoiceMemoView.windowID) {

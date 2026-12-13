@@ -62,7 +62,6 @@ export function UsageMeter({ count, limit }: UsageMeterProps) {
   );
 }
 
-/** "M cards left", or "Limit reached" in red once the plan is full. */
 export function UsageRemaining({ count, limit }: UsageMeterProps) {
   const t = useTranslations("settings.plan");
   return count >= limit ? (
@@ -103,7 +102,6 @@ interface PlanSettingsProps {
   checkout: PlanCheckout;
   /** When a cancelled Pro plan stops (ISO 8601), or null while it renews. */
   endsAt?: string | null;
-  /** Back from checkout, waiting for the account to turn Pro. */
   finishingUpgrade?: boolean;
   hasPremium?: boolean;
   onCreateCustomerPortal: () => Effect.Effect<void>;

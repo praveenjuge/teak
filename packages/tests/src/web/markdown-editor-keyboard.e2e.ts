@@ -55,8 +55,6 @@ describe("Markdown editor: keyboard and slash commands", {
     const blocks = await getBlockEditor(dialog);
     await goToEnd(browser, DIALOG_EDITOR);
     await blocks.pressSequentially(" edited");
-    // e2e reads rendered text (innerText), so the three paragraphs read with
-    // a separator.
     await expect(blocks).toHaveText(`${marker} First Second edited`);
     await blocks.press("ControlOrMeta+z");
     await expect(blocks).toHaveText(`${marker} First Second`);

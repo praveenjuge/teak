@@ -31,8 +31,6 @@ const LIMITS: Partial<Record<ErrorKey, number>> = {
   "cards.TOO_MANY_FILES": MAX_FILES_PER_UPLOAD,
 };
 
-// Messages that name what they're about, such as the tag in
-// `tagExistsMessage`. The server fills in `{name}`.
 const NAMED_KEYS: ReadonlySet<ErrorKey> = new Set(["tags.TAG_EXISTS"]);
 
 export const translateErrorKey = (
@@ -48,15 +46,12 @@ const errorKeys = Object.entries(englishMessages.errors).flatMap(
 
 const english = englishTranslator("errors");
 
-// The server sends these messages in English, word for word. Matching the
-// text tells the domains apart where codes repeat (NOT_FOUND, RATE_LIMITED).
 const keyByEnglishMessage = new Map(
   errorKeys
     .filter((key) => !NAMED_KEYS.has(key))
     .map((key) => [translateErrorKey(english, key), key])
 );
 
-// A named message is recognized by the English around its `{name}`.
 const NAME_MARK = "\u0000";
 const namedMessages = [...NAMED_KEYS].map((key) => {
   const [prefix = "", suffix = ""] = translateErrorKey(english, key, {
@@ -101,7 +96,6 @@ export const translateServerMessage = (
 
 const CARD_CODES = new Set(Object.keys(englishMessages.errors.cards));
 
-/** The `code` and `message` of a `/v1` refusal (`V1Refusal`), else none. */
 export const appErrorData = (
   error: unknown
 ): { code?: string; message?: string } => {

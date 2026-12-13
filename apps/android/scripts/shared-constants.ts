@@ -1,8 +1,3 @@
-/**
- * Regenerate after changing a value in scripts/repo/native-constants.ts or the
- * `packages/shared` code it reads:
- *   bun --no-env-file run apps/android/scripts/shared-constants.ts --write
- */
 import { resolve } from "node:path";
 import type { SearchSuggestionHint } from "../../../packages/shared/search/suggestionHints";
 import {
@@ -15,7 +10,6 @@ export const SHARED_CONSTANTS_PATH = resolve(
   "../core/model/src/main/kotlin/com/praveenjuge/teak/core/model/SharedConstants.kt"
 );
 
-/** Kotlin names that don't follow from the manifest key. */
 const KOTLIN_NAMES: Record<string, string> = {
   "limits.freeTierCards": "FREE_TIER_LIMIT",
   "messages.signupsPaused": "SIGNUPS_PAUSED_MESSAGE",
@@ -28,7 +22,6 @@ const KOTLIN_NAMES: Record<string, string> = {
   locales: "LOCALE_NAMES",
 };
 
-/** Byte counts the app compares with file sizes, which are `Long`. */
 const LONG_VALUES = new Set(["limits.maxFileSize"]);
 
 const GROUPS = new Set(["limits", "messages", "searchSuggestionHints"]);
@@ -97,7 +90,6 @@ const isListRecord = (
       Array.isArray(entry) && entry.every((item) => typeof item === "string")
   );
 
-/** One Kotlin declaration for a manifest value, chosen by the value's shape. */
 const declaration = (path: string, value: unknown): string => {
   const name =
     KOTLIN_NAMES[path] ?? screamingSnake(path.split(".").at(-1) ?? path);

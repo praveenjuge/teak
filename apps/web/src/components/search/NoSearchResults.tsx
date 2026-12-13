@@ -11,28 +11,16 @@ export interface RemovableSearchChip {
 export interface NoSearchResultsProps {
   chips: readonly RemovableSearchChip[];
   onClearAll: () => void;
-  /** Saves the words searched for as a note; offered when given. */
   onSaveAsNote?: () => void;
-  /**
-   * Runs the same search in the whole library; offered when given, on a page
-   * that searches only part of it (Archive, Trash, Favorites, a folder).
-   */
   onSearchEverything?: () => void;
   onUseSuggestion?: (search: string) => void;
-  /** The words searched for, shown in the message when there are any. */
   query: string;
   /** A save from "Save as a note" is in flight, so it can't start twice. */
   savingNote?: boolean;
-  /** A spelling the person's own cards use, offered as "Did you mean". */
   suggestion?: string | null;
-  /** The search lists to-do links, so nothing left reads as done. */
   todo?: boolean;
 }
 
-/**
- * The empty state of a search: what was searched for, a "Did you mean"
- * from the person's own words, and each filter as a button that drops it.
- */
 export function NoSearchResults({
   chips,
   onClearAll,

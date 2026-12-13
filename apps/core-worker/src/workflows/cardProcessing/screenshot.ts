@@ -92,7 +92,6 @@ const save = (
   screenshotKey: string,
   { height, storedBytes, width }: FilesCaptureScreenshotResult
 ) =>
-  // The screenshot and its stage's completion land in one write.
   cardWrites(job)
     .saveScreenshot({
       cardId: job.cardId,
@@ -122,10 +121,6 @@ const screenshotTarget = Effect.fn(function* (
   return key;
 });
 
-/**
- * Marks the stage in progress and reads what the capture needs, in one
- * call: the screenshot facts and the card, for its object key.
- */
 const markAndRead = (job: CardJob) =>
   cardWrites(job).startScreenshot({ cardId: job.cardId });
 

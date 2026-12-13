@@ -9,7 +9,6 @@ const PDF = Buffer.from(
   "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n"
 ).toString("base64");
 
-/** A message as Email Routing delivers it, with Cloudflare's DMARC verdict. */
 const message = (from: string, marker: string, dmarc = "pass") => {
   const domain = from.split("@")[1];
   const raw = [

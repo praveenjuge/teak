@@ -7,7 +7,6 @@ export const MAX_FOLDER_CARD_IDS = 100;
 export const MAX_SMART_FOLDER_QUERY_LENGTH = 500;
 export const MAX_FOLDER_RULES = 50;
 export const MAX_FOLDER_AUTO_TAGS = 10;
-/** How long a rule run's changes are kept, so it can be undone. */
 export const FOLDER_RULE_RUN_UNDO_MS = 24 * 60 * 60 * 1000;
 
 export type FolderKind = "manual" | "smart";

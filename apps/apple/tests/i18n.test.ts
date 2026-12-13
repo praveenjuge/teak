@@ -32,7 +32,6 @@ describe("Apple string catalogs", () => {
         drifted.push(path);
       }
     }
-    // Regenerate with: bun --no-env-file run apps/apple/scripts/i18n.ts --write
     expect(drifted).toEqual([]);
   });
 

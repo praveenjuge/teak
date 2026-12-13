@@ -56,12 +56,6 @@ export function ActionCell({
   );
 }
 
-/**
- * True once `target` has scrolled out of the top of `root`: the sidebar
- * then pins a one-line copy of its actions. `target` is the element itself
- * (from a callback ref), so observing starts whenever it mounts, such as
- * when a card finishes loading.
- */
 export function useScrolledPast(
   root: RefObject<HTMLElement | null>,
   target: HTMLElement | null

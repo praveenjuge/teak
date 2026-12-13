@@ -10,14 +10,9 @@ import type { WriteContext } from "../writes/context";
 import { buildRuleMatcher } from "./rulePreview";
 import { ruleTextFor } from "./rules";
 
-// Filing one card by the folders' auto-file searches (`autoFileCard` and
-// `applyAutoFileRulesToCard` in `folder/rules.ts`), as card processing does
-// once a card's AI output is in.
-
 type CardDoc = Doc<"cards">;
 type FolderDoc = Doc<"folders">;
 
-/** `activeFilingFolders`: folders whose search files cards now, oldest first. */
 const activeFilingFolders = (ctx: WriteContext): FolderDoc[] => {
   const found: FolderDoc[] = [];
   const rows = ctx.docs.all<FolderDoc>(
@@ -57,7 +52,6 @@ export interface AutoFileResult {
 export const autoFileCard = (
   ctx: WriteContext,
   card: CardDoc,
-  /** A transcript the caller is writing now, which the card no longer holds. */
   transcript?: string
 ): AutoFileResult => {
   if (card.isDeleted === true) {
@@ -95,10 +89,6 @@ export const autoFileCard = (
   return { filedFolderIds, folderIds: next, ...(tags ? { tags } : {}) };
 };
 
-/**
- * `applyAutoFileRulesToCard`: runs the auto-file rules on a card already
- * saved, and writes what they decide.
- */
 export const applyAutoFileRulesToCard = (
   ctx: WriteContext,
   cardId: string

@@ -3,7 +3,6 @@ import { Effect, Queue, Stream } from "effect";
 import { useState } from "react";
 import { useScoped } from "@/lib/scoped";
 
-// Long enough for the new page's head and any title set in an effect to land.
 const SETTLE_MS = 100;
 
 /**
@@ -38,10 +37,6 @@ export function RouteAnnouncer() {
             })
         )
       ).pipe(
-        // Compared with the path last announced, kept here: the router's own
-        // `pathChanged` compares with the last resolved location, which a
-        // quick run of replaced URLs (typing in a search field) can leave
-        // behind.
         Stream.prepend([router.state.location.pathname]),
         Stream.changes,
         Stream.drop(1),

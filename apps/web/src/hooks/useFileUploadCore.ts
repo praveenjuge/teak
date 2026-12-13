@@ -56,7 +56,6 @@ export interface FileUploadTranslators {
 const shouldCaptureUploadError = (errorCode?: CardErrorCode) =>
   errorCode !== CARD_ERROR_CODES.FILE_TOO_LARGE;
 
-// A `/v1` refusal's message is the server's English: translated if known.
 const toFileUploadError = (
   error: unknown,
   t: UploadTranslator,
@@ -208,9 +207,6 @@ export function useFileUploadCore(
             errorCode: fileError.code,
           };
         };
-        // The upload's code loads on first use. Cancelling (a new upload,
-        // unmounting) interrupts it, which aborts every request still in
-        // flight; nothing after it runs.
         return Effect.tryPromise({
           try: () => import("@/lib/upload/uploadFile"),
           catch: (error) => error,

@@ -5,7 +5,6 @@ import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Runs the rows in `searchSuggestions.json`, which the web's `buildSearchSuggestions` and Apple's `SearchSuggestions` run too. */
 class SearchSuggestionsTest {
     @Serializable
     private data class Suggested(val group: String, val insert: String, val complete: Boolean)

@@ -6,7 +6,6 @@ import { StepNonRetryable } from "./step";
 
 export type { OpCaller } from "./filesOps";
 
-/** A workflow's backend and op callers; tests pass their own. */
 export interface OpDeps {
   backend?: Backend;
   ops?: OpCaller;
@@ -40,7 +39,6 @@ export const backendCall = <T>(
         : new BackendCallFailed({ cause }),
   });
 
-/** A backend call failed in a way another try may fix. */
 export class BackendCallFailed extends Data.TaggedError("BackendCallFailed")<{
   cause: unknown;
 }> {}

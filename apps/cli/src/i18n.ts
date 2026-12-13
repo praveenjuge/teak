@@ -25,10 +25,6 @@ import { Effect } from "effect";
 import { configDir } from "./configDir";
 import { isAgent, isCI } from "./mode";
 
-// The CLI's text in the person's language. `--json` output and what scripts
-// parse (ids, tab-separated `plain` rows) stay as they are; everything a
-// person reads comes from `packages/i18n/messages/cli/<locale>.json`.
-
 export type CliMessages = typeof en;
 export type CliKey = MessageKey<CliMessages>;
 
@@ -84,21 +80,11 @@ export const rememberAccountLanguage = (locale: string | null | undefined) =>
     }
   }).pipe(Effect.ignore);
 
-/**
- * Agents, CI and tests read English, the words they are written against,
- * whatever the machine's language.
- */
 const unattended = (env: Record<string, string | undefined>) =>
   env.NODE_ENV === "test" ||
   isAgent({ env, stderrTTY: false, stdinTTY: false, stdoutTTY: false }) ||
   isCI({ env, stderrTTY: false, stdinTTY: false, stdoutTTY: false });
 
-/**
- * English for `--json` (its messages and errors are what scripts parse),
- * then `TEAK_LANG`, then English for agents, CI and tests, then the
- * account's language from the last time the CLI saw it, then the system's
- * (`LC_ALL`, `LC_MESSAGES`, `LANG`), then English.
- */
 export const cliLocale = (
   env = process.env,
   argv: readonly string[] = process.argv
@@ -117,10 +103,6 @@ export const cliTranslator = (locale: Locale): TranslatorShape<CliMessages> =>
 
 let shared: TranslatorShape<CliMessages> | undefined;
 
-/**
- * Text for what is built before any Effect runs (command and flag help):
- * one translator per run, in `cliLocale()`.
- */
 export const text = (
   key: CliKey,
   values?: Parameters<TranslatorShape<CliMessages>["t"]>[1]
@@ -129,7 +111,6 @@ export const text = (
   return shared.t(key, values);
 };
 
-/** A time as the run's language writes it (the system's way in English). */
 export const dateTimeText = (ms: number): string => {
   const locale = cliLocale();
   return new Date(ms).toLocaleString(

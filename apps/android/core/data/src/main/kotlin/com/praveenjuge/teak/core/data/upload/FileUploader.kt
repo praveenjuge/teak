@@ -31,7 +31,6 @@ data class StagedFile(
     val mimeType: String,
     val size: Long,
     val metadata: Map<String, Double> = emptyMap(),
-    /** The card's `source`: the app's own, or the share sheet's. */
     val source: String = CARD_SOURCE,
 )
 
@@ -40,7 +39,6 @@ class FileUploader @Inject constructor(
     private val api: TeakApi,
     private val httpClient: OkHttpClient,
 ) {
-    /** Returns the new card's ID. Throws [TeakException] with the server's code on failure. */
     suspend fun upload(file: StagedFile, onProgress: (Float) -> Unit = {}): String {
         if (file.size > MAX_FILE_SIZE) {
             throw TeakException(TeakException.FILE_TOO_LARGE, "File is too large. Maximum file size is 100MB.")

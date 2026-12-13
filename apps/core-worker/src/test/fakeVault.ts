@@ -5,11 +5,6 @@ import { errorMessage } from "../errors";
 import type { WorkflowRpcGuard } from "../protocol";
 import type { VaultWorkflowCalls } from "../workflows/backend";
 
-/**
- * A vault's calls, faked as one funnel: each method of a pipeline's vault
- * target (`cardProcessing`, `imports`, `exports`) and `completeDispatch`
- * arrive by name. `fakeVaults` turns it into a `USER_VAULT`.
- */
 export interface VaultBinding {
   call: (
     vault: string,
@@ -19,7 +14,6 @@ export interface VaultBinding {
   ) => Promise<unknown>;
 }
 
-/** Every method by name, as the real target's stub answers it. */
 const target = (
   binding: VaultBinding,
   vault: string,
@@ -28,7 +22,6 @@ const target = (
   new Proxy(
     {},
     {
-      // Not a thenable: the caller awaits the target to drop it.
       get: (_target, name) =>
         typeof name === "string" && name !== "then"
           ? (args: unknown) => binding.call(vault, name, args ?? {}, guard)
@@ -36,7 +29,6 @@ const target = (
     }
   ) as never;
 
-/** A fake `USER_VAULT` whose every vault answers through `binding`. */
 export const fakeVaults = (binding: VaultBinding) => ({
   getByName: (): VaultWorkflowCalls => ({
     cardProcessing: (vault, guard) => target(binding, vault, guard),
@@ -55,7 +47,6 @@ export const fakeVaultEnv = {
   FILES_SIGNING_SECRET: TEST_SIGNING_SECRET,
 };
 
-/** The calls that only read; every other call writes. */
 const READS = new Set([
   "getCardForLinkFetch",
   "getCardForProcessing",
@@ -72,7 +63,6 @@ const READS = new Set([
 export interface FakeCall {
   args: Record<string, unknown>;
   guard?: WorkflowRpcGuard;
-  /** The call the op ran in, when one call made several (`loadAndMark`). */
   in?: string;
   kind: "mutation" | "query";
   name: string;
@@ -83,7 +73,6 @@ export type FakeHandler = (
   call: FakeCall
 ) => unknown | Promise<unknown>;
 
-/** A function's refusal, carrying a code as a `ReadError` does. */
 export class FakeVaultError extends Error {
   readonly code: string | undefined;
   constructor(message: string, code?: string) {
@@ -92,7 +81,6 @@ export class FakeVaultError extends Error {
   }
 }
 
-/** What the vault throws for a refusal, as it crosses RPC. */
 const refusal = (error: unknown) =>
   error instanceof VaultCallError
     ? error
@@ -184,13 +172,6 @@ const COMBINED: Record<
     }),
 };
 
-/**
- * The vault's workflow calls for tests: answers each call from `handlers`
- * and keeps every one it ran in `calls`, with the run's guard. A combined
- * call without its own handler runs as its parts, each kept in `calls`.
- * `binding` is what a vault's stub answers (`fakeVaults` turns it into a
- * `USER_VAULT`).
- */
 export const createFakeVault = (handlers: Record<string, FakeHandler>) => {
   const calls: FakeCall[] = [];
   const vaults: string[] = [];
@@ -252,10 +233,6 @@ export const createFakeVault = (handlers: Record<string, FakeHandler>) => {
   };
 };
 
-/**
- * Parts named as the call they are part of: their handler answers the part,
- * so the call always runs as its parts.
- */
 const PART_NAMES: Record<string, string> = {
   getCardForLinkFetchFacts: "getCardForLinkFetch",
   updateCardFileMetadataFacts: "updateCardFileMetadata",

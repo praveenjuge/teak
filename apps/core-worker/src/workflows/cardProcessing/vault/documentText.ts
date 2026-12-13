@@ -7,16 +7,11 @@ import { queueObjectDeletion } from "../../../backend/writes/outbox";
 import { ownerKeyPrefix } from "./linkMetadata";
 import { textRowOf, writeTextRow } from "./textContents";
 
-// A document's extracted text (`card/documentText.ts`): the Core Worker
-// stores the whole text under a key named by its digest, and this records
-// the search text row and points the card at it.
-
 type CardDoc = Doc<"cards">;
 
 const digestOfKey = (key: string): string | null =>
   /\/document-text\/([a-f0-9]{64})\.txt$/.exec(key)?.[1] ?? null;
 
-/** `saveDocumentTextHandler` (onboarding calls it too: src/background/onboarding.ts). */
 export const saveDocumentText = (
   ctx: WriteContext,
   args: {

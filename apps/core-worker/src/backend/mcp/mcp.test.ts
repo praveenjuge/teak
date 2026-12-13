@@ -44,7 +44,6 @@ const CONNECT_CLIENTS = {
   WORKOS_CONNECT_CHROME_CLIENT_ID: "client_01TEAKAPICHROMECONNECT",
   WORKOS_CONNECT_FIREFOX_CLIENT_ID: "client_01TEAKAPIFIREFOXCONNECT",
 };
-// Some settings are read from `process.env`.
 const PROCESS_SETTINGS = {
   WORKOS_AUTHKIT_DOMAIN: CONNECT_ISSUER,
   FILES_BASE: "https://files.example.test",
@@ -92,7 +91,6 @@ afterEach(() => {
   delete process.env.PUBLIC_ORIGIN;
 });
 
-/** The built card view, as the Worker's assets serve it. */
 const CARD_VIEW = "<!doctype html><title>Teak</title>";
 const ASSETS = {
   fetch: (url: string) =>
@@ -188,7 +186,6 @@ describe("OAuth discovery", () => {
     expect(ours.status).toBe(500);
   });
 
-  // The edge sends a request that names no account here.
   test("GET /healthz answers without an account", async () => {
     const ours = await fetchApp("/healthz");
     expect(ours.status).toBe(200);
@@ -207,10 +204,6 @@ describe("OAuth discovery", () => {
 
 let nextId = 1;
 
-/**
- * The JSON-RPC answers in a response: Streamable HTTP's SSE events, or a
- * JSON body. A batch's answers come back in the order of their ids.
- */
 const answersIn = (text: string, contentType: string | null): any[] => {
   if (!text) {
     return [];
@@ -534,7 +527,6 @@ describe("MCP clients", () => {
           name: "teak_v1_get_card",
           arguments: { cardId },
         });
-        // A trashed card reads as not found.
         expect(card.isError === true).toBe(!kept);
       } finally {
         await client.close();

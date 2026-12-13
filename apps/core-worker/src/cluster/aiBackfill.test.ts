@@ -26,7 +26,6 @@ const CARD = {
   vault: "user_1",
 };
 
-/** Runs one backfill with a lane that answers `outcomes` in turn. */
 const backfill = (outcomes: Outcome[]) => {
   const seen: { lane: string; cardId: string }[] = [];
   const lane = AiBackfillLane.toLayer({
@@ -45,7 +44,6 @@ const backfill = (outcomes: Outcome[]) => {
   );
   return Effect.gen(function* () {
     const run = yield* Effect.forkChild(AiBackfillWorkflow.execute(CARD));
-    // Every wait is at most 60 s × the attempt number.
     for (let step = 0; step < MAX_ATTEMPTS + 2; step++) {
       yield* TestClock.adjust(`${60 * MAX_ATTEMPTS} seconds`);
     }

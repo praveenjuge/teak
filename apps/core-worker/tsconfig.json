@@ -10,8 +10,6 @@
     "resolveJsonModule": true,
     "allowJs": true,
     "noEmit": true,
-    // node:crypto, which nodejs_compat provides; the vault's document codec
-    // hashes with it.
     "types": ["node"]
   },
   "include": [

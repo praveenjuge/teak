@@ -50,7 +50,6 @@ final class AppModel {
         defaults = TeakServices.sharedDefaults(config: config)
     }
 
-    /// This version is older than the oldest one the backend still serves.
     var updateRequired: Bool { authMode?.requiresUpdate(appVersion: config.version) ?? false }
 
     var phase: AppPhase {
@@ -101,7 +100,6 @@ final class AppModel {
                 sessionLoaded = true
                 if user != nil { authenticateBackend() }
             } catch {
-                // Locked before the first unlock: read again on foreground. Anything else shows an error to retry.
                 let locked = (error as? KeychainError)?.status == errSecInteractionNotAllowed
                 keychainUnavailable = locked
                 keychainFailed = !locked
@@ -123,10 +121,8 @@ final class AppModel {
     #endif
 
     func becameActive() {
-        // `restoreSession` also signs the backend in once the session reads.
         if keychainUnavailable || keychainFailed { restoreSession() }
         Task { await session.reloadIfChanged() }
-        // Nothing is pushed: what's on screen reads again as the app comes back.
         backend.refresh()
         if isBackendAuthenticated { refreshSpotlight() }
     }
@@ -263,9 +259,6 @@ final class AppModel {
         authenticateBackend()
     }
 
-    /// Signs out on this device, offline too. Ending the session on the
-    /// server is best-effort, with a token taken (refreshed if it must be,
-    /// for up to a few seconds) before the session is cleared.
     func signOut() async throws {
         let token = await firstOrNil(within: .seconds(4)) { [session] in try? await session.accessToken() }
         guard let sessionId = await session.clear(), let token else { return }

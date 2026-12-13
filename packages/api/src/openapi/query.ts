@@ -2,10 +2,6 @@ import { PUBLIC_API_MAX_LIMIT } from "@teak/shared/publicApiLimits";
 import { Schema, SchemaTransformation } from "effect";
 import type { QueryReading } from "../requestCheck";
 
-// Query parameters several areas share, each with the one sentence the API
-// refuses it with (its `message`) and how the vault reads it before judging
-// it (its `queryReading`).
-
 /** A query parameter's one refusal, whatever is wrong with it. */
 export const refused = (name: string, problem: string) =>
   `Query parameter \`${name}\` ${problem}`;

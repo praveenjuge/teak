@@ -42,8 +42,6 @@ const withoutCard = (cardIds: ReadonlySet<string>, cardId: string) => {
 export function useSaveLinkedPdf(onOpenCard?: (cardId: string) => void) {
   const t = useTranslations("hooks.savePdf");
   const errors = useTranslations("errors");
-  // Downloading the PDF can take a while: it runs at once, not in write
-  // order.
   const savePdf = useMutation(
     v1Mutation("saveCardPdf", { ordered: false })
   ).run;

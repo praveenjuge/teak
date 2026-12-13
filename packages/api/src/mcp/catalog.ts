@@ -144,8 +144,6 @@ const definedOnly = (
 
 const FULL_CARD_INCLUDE = "content,metadata";
 
-// Content always comes back: a note or quote card is its content, and the
-// card view has nothing else to show for it.
 const cardsQuery = ({ include, ...filters }: JsonObject) =>
   definedOnly({
     ...filters,
@@ -633,8 +631,6 @@ export const TEAK_TOOLS = [
     title: "Upload a link's image",
     description: `Start replacing a link card's image: returns uploadUrl and fileKey. PUT the image bytes to uploadUrl with the same Content-Type, then call teak_v1_set_card_thumbnail. JPEG, PNG, WebP, GIF or AVIF, under ${formatBytes(THUMBNAIL_MAX_BYTES)}.`,
     annotations: WRITES,
-    // The API answers an unsupported type or an image too large itself;
-    // the tool refuses them before calling it.
     schema: bodyToolSchema("createThumbnailUpload", {
       cardId: idSchema,
       mimeType: Schema.Literals(THUMBNAIL_MIME_TYPES),
@@ -948,8 +944,6 @@ const fieldsOf = (schema: Schema.Top): Record<string, unknown> =>
 
 /** A tool's arguments as the JSON Schema `tools/list` sends. */
 export const toolInputSchema = (schema: Schema.Top): JsonObject => {
-  // A tool without arguments: Schema compiles an empty struct as "anything
-  // but null".
   if (Object.keys(fieldsOf(schema)).length === 0) {
     return {
       type: "object",

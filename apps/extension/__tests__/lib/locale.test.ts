@@ -182,7 +182,6 @@ describe("toolbar tooltips", () => {
       );
       yield* Effect.gen(function* () {
         const locale = yield* BackgroundLocale;
-        // What the worker holds before the stored language has loaded.
         expect((yield* locale.current).toolbar("alreadySaved")).toBe(
           "Already in Teak"
         );

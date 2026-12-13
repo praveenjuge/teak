@@ -14,22 +14,13 @@ export interface ContainersEnv {
   MEDIA_RENDERER_INSTANCES?: string;
 }
 
-/** The Worker's two Containers: the media renderer and the link fetcher. */
 export type ContainerHost = ContainerPool["host"];
 
 export interface ContainersShape {
-  /**
-   * Posts to the host's instances in turn until one isn't busy (`poolPost`),
-   * failing with `RendererUnavailable` when none answers.
-   */
   readonly post: (
     host: ContainerHost,
     request: PoolRequest
   ) => Effect.Effect<Response, ContainerError>;
-  /**
-   * `GET path` on the host's first instance, or `undefined` when the binding
-   * is missing or the request failed. For health checks.
-   */
   readonly probe: (
     host: ContainerHost,
     path: string,
@@ -54,11 +45,6 @@ const poolsFor = (
   },
 });
 
-/**
- * The Containers (`MEDIA_RENDERER`, `LINK_FETCHER`) as one Effect service:
- * each host is a pool of `*_INSTANCES` Durable Objects that take one job at
- * a time. `random` picks the first instance tried.
- */
 export class Containers extends Context.Service<Containers, ContainersShape>()(
   "teak/Containers"
 ) {
@@ -95,7 +81,6 @@ export class Containers extends Context.Service<Containers, ContainersShape>()(
     };
   };
 
-  /** Built per request, from that request's `env`. */
   static readonly layer = (
     env: ContainersEnv,
     random: () => number = Math.random

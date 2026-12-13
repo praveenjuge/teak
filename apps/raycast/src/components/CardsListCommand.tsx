@@ -57,13 +57,10 @@ import { SignInDetail } from "./SignInDetail";
 
 const PAGE_SIZE = 50;
 
-// The first page of a search, one Atom per search. The key is the search as
-// JSON, so the same search typed again reads the same Atom.
 const firstPageAtom = teakAtomFamily((search: string) =>
   searchCards(JSON.parse(search) as CardSearchInput),
 );
 
-/** What a list is always narrowed to, whatever is typed in its search. */
 export type CardsScope = Pick<
   CardSearchInput,
   "favorited" | "folder" | "similarTo" | "tag"
@@ -84,7 +81,6 @@ interface CardsListCommandProps {
   serverOrder?: boolean;
 }
 
-/** The cards on screen and the answer they came from. */
 interface ShownCards {
   readonly answer: CardsResponse | null | undefined;
   readonly items: RaycastCard[];
@@ -153,9 +149,6 @@ function CardsList({
   const [shuffleSeed, setShuffleSeed] = useState(newShuffleSeed);
   const [loadingMore, setLoadingMore] = useState(false);
   const removedAt = useRef(new Map<string, number>());
-  // Cards moved to Trash, deleted or gone. A save still answering for one,
-  // like a favorite flushed on leaving its details, mustn't put it back;
-  // only Undo does.
   const goneIds = useRef(new Set<string>());
 
   const parsedFilters = useMemo(() => parseSearchFilters(query), [query]);
@@ -187,8 +180,6 @@ function CardsList({
   const error = firstPage.error;
   const isLoading = firstPage.isLoading || loadingMore;
 
-  // A new answer, or a failure, replaces the cards on screen; while a new
-  // search runs the last cards stay up.
   const answer = error ? null : firstPage.data;
   const [shown, setShown] = useState<ShownCards>({
     answer: undefined,
@@ -197,8 +188,6 @@ function CardsList({
   });
   if (answer !== undefined && answer !== shown.answer) {
     removedAt.current.clear();
-    // A trashed card isn't in a fresh page, so it stays blocked; one
-    // restored elsewhere is back in the page and takes updates again.
     for (const card of answer?.items ?? []) {
       goneIds.current.delete(card.id);
     }
@@ -234,7 +223,6 @@ function CardsList({
               for (const card of response.items) {
                 goneIds.current.delete(card.id);
               }
-              // A page for a search that has since changed is dropped.
               setShown((previous) => {
                 if (previous.answer !== from) {
                   return previous;

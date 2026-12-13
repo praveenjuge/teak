@@ -27,7 +27,6 @@ import type { ReadContext } from "./context";
 // status `APP_ERROR_STATUS` gives that code. Each read is registered with a
 // strict schema for its arguments and a function that runs it.
 
-/** A function's arguments: a schema decoded from the request body. */
 export type AppArgs<A = unknown> = Schema.Decoder<A>;
 
 export interface AppRead<A = unknown> {
@@ -35,7 +34,6 @@ export interface AppRead<A = unknown> {
   run: (ctx: ReadContext, args: A) => unknown;
 }
 
-/** A read with typed arguments. */
 export const appRead = <S extends AppArgs<unknown>>(
   args: S,
   run: (ctx: ReadContext, args: S["Type"]) => unknown
@@ -43,10 +41,6 @@ export const appRead = <S extends AppArgs<unknown>>(
 
 export type AppReads = Partial<Record<AppApiFunctionName, AppRead>>;
 
-/**
- * An expected failure a read or write throws: its data (usually `{ code,
- * message }`) reaches the app as the error's code, message and data.
- */
 export class ReadError extends Error {
   readonly data: Value;
 
@@ -69,8 +63,6 @@ export class InvalidCursorError extends Error {
   }
 }
 
-// The public API's statuses (`V1_ERROR_STATUS`), and the codes only
-// the apps' functions throw.
 export const APP_ERROR_STATUS = new Map<string, number>([
   ["CONFLICT", 409],
   ["FOLDER_LIMIT", 409],
@@ -89,14 +81,12 @@ export const APP_ERROR_STATUS = new Map<string, number>([
   ["UNAUTHENTICATED", 401],
 ]);
 
-/** An answer as it crosses back out of the Durable Object. */
 export interface ReadResponse {
   body: string;
   headers: string[][];
   status: number;
 }
 
-/** The headers every app API answer carries (`withAppHeaders`). */
 export const appApiHeaders = (): [string, string][] => [
   ...Object.entries({
     ...PUBLIC_API_CORS_HEADERS,
@@ -105,7 +95,6 @@ export const appApiHeaders = (): [string, string][] => [
   ["X-Request-Id", uuidUnsafe()],
 ];
 
-/** A JSON answer with the app API's headers. */
 export const appAnswer = (status: number, body: unknown): ReadResponse => ({
   status,
   body: JSON.stringify(body),
@@ -122,7 +111,6 @@ const invalidInput = (error: string) =>
 const isPlainObject = (value: unknown): value is Record<string, Value> =>
   Object.prototype.toString.call(value) === "[object Object]";
 
-/** Every leaf of a decoding failure with its path, in the order found. */
 const issueLeaves = (
   issue: SchemaIssue.Issue,
   path: readonly PropertyKey[] = []
@@ -140,10 +128,6 @@ const issueLeaves = (
   }
 };
 
-/**
- * The first issue as the first line of the argument error the app reads.
- * A field's own problem comes before an extra field, as it always has.
- */
 const argumentError = (failure: SchemaIssue.Issue): string => {
   const leaves = issueLeaves(failure);
   const first =
@@ -163,14 +147,12 @@ const argumentError = (failure: SchemaIssue.Issue): string => {
   return `ArgumentValidationError: ${reason}\n\nPath: .${path.map(String).join(".")}`;
 };
 
-/** How a body is decoded: extra fields refused, every issue reported. */
 const ARGS_OPTIONS = {
   errors: "all",
   onExcessProperty: "error",
   reportInput: true,
 } as const;
 
-/** `input` decoded by a function's arguments schema. */
 export const decodeAppArgs = <A>(schema: AppArgs<A>, input: unknown) =>
   Schema.decodeUnknownExit(schema)(input, ARGS_OPTIONS);
 
@@ -203,8 +185,6 @@ export const parseAppArgs = <A>(
   if (!isPlainObject(args)) {
     return { answer: invalidInput("The request body must be a JSON object") };
   }
-  // With the input on each issue, a present value of the wrong type isn't
-  // reported as a missing field.
   const decoded = decodeAppArgs(schema, args);
   if (Exit.isSuccess(decoded)) {
     return { args: decoded.value };
@@ -233,10 +213,6 @@ const rateLimitHeaders = (retryAt: unknown): string[][] => {
   ];
 };
 
-/**
- * What the app API answers for a function that threw, and whether that was
- * an internal failure (logged by the caller).
- */
 const failureAnswer = (
   error: unknown
 ): { answer: ReadResponse; internal: boolean } => {
@@ -280,7 +256,6 @@ const failureAnswer = (
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-/** What the app API answers for a function that threw (logs an internal one). */
 export const appFailure = (error: unknown, kind: string): ReadResponse => {
   const { answer, internal } = failureAnswer(error);
   if (internal) {
@@ -312,12 +287,6 @@ export const appAttempt = <A>(run: () => A | PromiseLike<A>) =>
     catch: (error): unknown => error,
   });
 
-/**
- * An app function's handler run as an Effect, whether it answers a value, a
- * Promise or a program: its result, or what it failed with or threw. A
- * tagged error that only wraps what a binding or client threw
- * (`GlobalDatabaseFailed`, ...) stands for that.
- */
 export const appOutcome = (
   run: () => unknown
 ): Effect.Effect<unknown, unknown> =>
@@ -331,7 +300,6 @@ export const appOutcome = (
     Effect.catchDefect((defect) => Effect.fail(defect))
   );
 
-/** One app read on its request body, answered as the app API answers. */
 export const appReadAnswer = Effect.fn("appReadAnswer")(function* (
   read: AppRead,
   ctx: ReadContext,
@@ -349,26 +317,18 @@ export const appReadAnswer = Effect.fn("appReadAnswer")(function* (
   );
 });
 
-/** `appReadAnswer` as a Promise. */
 export const runAppRead = (
   read: AppRead,
   ctx: ReadContext,
   body: string
 ): Promise<ReadResponse> => Effect.runPromise(appReadAnswer(read, ctx, body));
 
-/**
- * A document ID argument: 31 to 37 lowercase letters and digits, kept as
- * text. The backend checks only the shape, so a well-shaped ID of another table
- * reads as a missing row.
- */
 export const DocumentId = Schema.String.check(
   Schema.isPattern(/^[0-9a-z]{31,37}$/u)
 );
 
-/** Whether `value` is shaped as a document ID. */
 export const isDocumentId = Schema.is(DocumentId);
 
-/** `paginationOptsValidator`. */
 export const paginationOpts = Schema.Struct({
   numItems: Schema.Finite,
   cursor: Schema.NullOr(Schema.String),

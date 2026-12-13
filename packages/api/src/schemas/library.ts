@@ -11,10 +11,6 @@ import { TAG_OPERATION_COUNT_LIMIT } from "@teak/shared/tags";
 import { Schema } from "effect";
 import { intersect } from "../schema";
 
-// Tags, folders, highlights and exports as the public API answers them, and
-// the highlight bodies the Core Worker parses by hand. The OpenAPI document
-// is written from these (`../openapi`).
-
 export const TagOperation = Schema.Struct({
   id: Schema.String,
   kind: Schema.Literals(["rename", "merge", "delete"]),

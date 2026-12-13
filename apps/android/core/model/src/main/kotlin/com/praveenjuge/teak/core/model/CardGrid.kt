@@ -11,7 +11,6 @@ object CardGrid {
     private const val MEDIA_FALLBACK_RATIO = 4.0 / 3.0
     private const val DOCUMENT_FALLBACK_RATIO = 3.0 / 4.0
 
-    /** Rows in `cardGrid.json`, which Apple's `CardGrid` reads too. */
     fun columnCount(widthDp: Float): Int = when {
         widthDp >= 1300 -> 5
         widthDp >= 1000 -> 4
@@ -49,7 +48,6 @@ object CardGrid {
         return result
     }
 
-    /** Port of `getAudioWaveHeight` in packages/shared/audioWave.ts, so a recording looks the same everywhere. */
     fun waveformHeights(seed: String): List<Float> = List(WAVEFORM_BAR_COUNT) { index ->
         var hash = index
         for (char in seed) {

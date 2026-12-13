@@ -1,6 +1,7 @@
 import type { Doc } from "@teak/api/appApi/model";
 import { resolveSizeBucket } from "@teak/shared/analytics";
 import { cardTypeStages } from "@teak/shared/files/cardProcessing";
+import type { LinkCategoryMetadata } from "@teak/shared/linkCategories";
 import {
   type PAGE_ARCHIVE_FAILURE_REASONS,
   pageArchiveFailureFor,
@@ -48,13 +49,6 @@ const durationBucket = (ms: number): string => {
   return ">2m";
 };
 
-/**
- * `recordPageArchive`: the single write path for `pageArchive`. The copy it
- * replaces is deleted unless it is the same object, and so is the
- * extension's snapshot it was made from. A card highlighted since the run
- * began keeps its copy, and the new one is deleted. A snapshot sent after
- * this run read the card stays, and gets a run of its own.
- */
 export const recordPageArchive = (
   ctx: WriteContext,
   {
@@ -85,8 +79,6 @@ export const recordPageArchive = (
     pageArchiveSkipReason(card) === "frozen" &&
     card.pageArchive?.storageKey !== archive.storageKey
   ) {
-    // Highlighted while this run archived the page: the copy they were made
-    // against stays, and this one goes.
     queueObjectDeletion(ctx, archive.storageKey);
     patchCard(ctx, cardId, {
       processingStatus: mergeProcessingStages(card.processingStatus, {
@@ -171,7 +163,6 @@ export const markPageArchiveStage = (
   return true;
 };
 
-/** `updateCategorization`: a link's category and the preview image it found. */
 export const updateCategorization = (
   ctx: WriteContext,
   {
@@ -180,8 +171,7 @@ export const updateCategorization = (
     previewImage,
   }: {
     cardId: string;
-    // biome-ignore lint/suspicious/noExplicitAny: any value, stored as JSON.
-    metadata: any;
+    metadata: LinkCategoryMetadata;
     previewImage?: {
       imageHeight: number;
       imageStorageKey: string;
@@ -212,7 +202,7 @@ export const updateCategorization = (
     }),
     updatedAt: ctx.now,
   });
-  const archivedRawKey: string | undefined = metadata.rawStorageKey;
+  const archivedRawKey = metadata.rawStorageKey;
   if (
     !committed &&
     archivedRawKey &&
@@ -223,10 +213,6 @@ export const updateCategorization = (
   return null;
 };
 
-/**
- * `trackPodcastAudio`: records (or, once it is deleted, forgets) the episode
- * audio stored for a card's transcription among the card's own objects.
- */
 export const trackPodcastAudio = (
   ctx: WriteContext,
   { cardId, key, stored }: { cardId: string; key: string; stored: boolean }
@@ -235,8 +221,6 @@ export const trackPodcastAudio = (
   if (!(card && key.startsWith(`${ownerKeyPrefix(ctx, ctx.teakUserId)}/`))) {
     return false;
   }
-  // Account deletion owns the card's rows; the key is registered to the
-  // account, so the deletion removes the object anyway.
   if (ctx.account.deleting) {
     return false;
   }
@@ -249,7 +233,6 @@ export const trackPodcastAudio = (
   return true;
 };
 
-/** `recordClassification`: the card's type, and the stages that type runs. */
 export const recordClassification = (
   ctx: WriteContext,
   {
@@ -308,7 +291,6 @@ export const takeArxivSlot = (ctx: WriteContext) => {
   return status.ok ? { retryAfter: status.retryAfter ?? 0 } : null;
 };
 
-/** One of the owner's podcast transcriptions this hour; false past the limit. */
 export const takePodcastTranscriptSlot = (
   ctx: WriteContext,
   { userId }: { userId: string }

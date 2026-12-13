@@ -32,7 +32,6 @@ import com.praveenjuge.teak.core.designsystem.component.ListRow
 import com.praveenjuge.teak.core.i18n.tr
 import com.praveenjuge.teak.core.model.LOCALE_NAMES
 
-/** Settings → Language. Each language is listed in its own name. */
 @Composable
 internal fun LanguageSetting(language: String, enabled: Boolean, onChoose: (String) -> Unit) {
     var picking by remember { mutableStateOf(false) }
@@ -57,7 +56,6 @@ internal fun LanguageSetting(language: String, enabled: Boolean, onChoose: (Stri
     }
 }
 
-/** A dialog of radio buttons, like Android's own list settings; choosing one closes it. */
 @Composable
 internal fun <T> ChoiceDialog(
     title: String,
@@ -89,7 +87,6 @@ internal fun <T> ChoiceDialog(
     )
 }
 
-/** "Language changed" with Undo, or why it couldn't change. */
 @Composable
 internal fun LanguageNoticeEffect(
     notice: LanguageNotice?,

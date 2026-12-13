@@ -76,8 +76,6 @@ public struct TeakConfig: Sendable {
         return nil
     }
 
-    /// Teak's edge proxy, or (debug builds) the local stack's backend or edge proxy (`/api`); anything
-    /// else is ignored.
     static func trustedAPIURL(_ value: String) -> URL? {
         guard let components = URLComponents(string: value), let host = components.host?.lowercased(),
               let scheme = components.scheme?.lowercased(),

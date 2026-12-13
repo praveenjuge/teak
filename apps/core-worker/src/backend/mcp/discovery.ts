@@ -36,7 +36,6 @@ const MCP_TRANSPORT = "streamable-http";
 const PROD_PUBLIC_MCP_URL = "https://teakvault.com/mcp";
 const OAUTH_SCOPES_SUPPORTED = ["profile", "email", "offline_access"];
 
-/** The documents change only with a deployment's settings, so caches may keep them briefly. */
 export const DISCOVERY_CACHE_CONTROL = "public, max-age=300";
 
 /** `json` in `publicApi/http/shared.ts`. */
@@ -83,7 +82,6 @@ export const withMcpCors = (response: Response): Response => {
   });
 };
 
-/** `readPublicOrigin`: a self-hosted deployment's public origin. */
 const publicOrigin = (env: Env): string | undefined => {
   const raw = env.PUBLIC_ORIGIN?.trim();
   if (!raw) {
@@ -98,9 +96,6 @@ const publicOrigin = (env: Env): string | undefined => {
   return origin === "null" ? undefined : origin;
 };
 
-/**
- * The dev deployment's own API origin, when one is set.
- */
 const devApiOrigin = (env: Env): string | undefined => {
   const raw = env.TEAK_DEV_API_URL?.trim();
   if (!raw) {
@@ -125,7 +120,6 @@ export const publicMcpUrl = (env: Env, requestUrl: string): string => {
     : PROD_PUBLIC_MCP_URL;
 };
 
-/** `getProtectedResourceUrl`: the metadata document for that server. */
 export const protectedResourceUrl = (env: Env, requestUrl: string): string => {
   const mcpUrl = new URL(publicMcpUrl(env, requestUrl));
   return `${mcpUrl.origin}${OAUTH_PROTECTED_RESOURCE_PATH}${mcpUrl.pathname}`;
@@ -201,15 +195,10 @@ export const teakOAuthClients = (env: Env) => {
 const v1Preflight = () =>
   withGatewayHeaders(new Response(null, { status: 204 }));
 
-/** The deployment's discovery settings are missing or malformed. */
 class DiscoveryMisconfigured extends Data.TaggedError(
   "DiscoveryMisconfigured"
 )<{ cause: unknown }> {}
 
-/**
- * A discovery document's route: `build` reads the deployment's settings,
- * and one that's missing or malformed answers 500.
- */
 const discoveryDocument =
   (build: (env: Env) => Response): RouteHandler =>
   ({ env }) =>
@@ -286,7 +275,6 @@ export const discoveryRoutes = () => [
     )
   ),
 
-  // `healthzV1`: the public API's health check (`getHealth`).
   route(
     "GET",
     "/healthz",

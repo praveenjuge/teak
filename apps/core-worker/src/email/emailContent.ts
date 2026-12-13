@@ -50,8 +50,6 @@ const HIDDEN_STYLE_REGEX =
 const HEADING_TAG_REGEX = /^h([1-6])$/u;
 const INLINE_BREAKS_REGEX = /[\ue000\ue001\n]+/gu;
 const DOUBLE_SPACES_REGEX = / {2,}/gu;
-// A run of spaces or whitespace is only tried from its start (the
-// lookbehinds): tried from every space, a long run took minutes.
 const BR_REGEX = /(?<! ) *\ue000 */gu;
 const EDGE_WHITESPACE_REGEX = /^\s+|\s+$/gu;
 const URL_UNSAFE_REGEX = /[()\s]/gu;
@@ -147,9 +145,6 @@ const toHttpUrl = (raw: string): URL | null => {
   return url.protocol === "http:" || url.protocol === "https:" ? url : null;
 };
 
-// A redirector's own path ("/url", "/r", "/track/click") or a host that only
-// wraps links. A share link (`/sharer.php?u=`, `/intent/tweet?url=`) or any
-// other page with a URL in its query keeps its own destination.
 const REDIRECT_PATH_REGEX =
   /^\/(?:url|r|redir|redirect|click|track|link|links|out|go|c|l|ls|t|e|wf|ss|trk)(?:\/|$)/iu;
 const REDIRECT_HOST_REGEX =
@@ -367,7 +362,6 @@ const renderTableRow = (node: DomNode, depth: number): string => {
     )
     .map((cell) => finalize(renderChildren(cell, depth + 1)))
     .filter((cell) => cell.length > 0);
-  // A row of short cells is data; cells holding paragraphs are layout.
   if (cells.every((cell) => !cell.includes("\n"))) {
     return block(cells.join(" | "));
   }
@@ -493,7 +487,6 @@ const nextContentLine = (lines: string[], from: number): number => {
   return index;
 };
 
-/** Whether an Outlook header run (From, then Sent or Date, and Subject) starts here. */
 const isOutlookHeaderRun = (lines: string[], start: number): boolean => {
   const first = HEADER_LINE_REGEX.exec(unquoted(lines[start] as string));
   if (first?.[1]?.toLowerCase() !== "from") {
@@ -513,10 +506,6 @@ const isOutlookHeaderRun = (lines: string[], start: number): boolean => {
   return (names.has("sent") || names.has("date")) && names.has("subject");
 };
 
-/**
- * The forwarded-message header blocks (Gmail, Apple Mail, Outlook,
- * Thunderbird) and phone signatures, removed line by line.
- */
 const removeForwardHeaders = (body: string): string => {
   const lines = body.split("\n");
   const kept: string[] = [];

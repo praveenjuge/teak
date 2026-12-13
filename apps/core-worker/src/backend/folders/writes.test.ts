@@ -20,11 +20,6 @@ import * as vault from "../vault/schema";
 import { FOLDER_DELETE_UNDO_MS } from "./folders";
 import { FOLDER_RULE_BATCH_SIZE } from "./rules";
 
-// The folder writes in a test vault: the folder rows,
-// card rows, folder rows and counts a change keeps in step, a rule run from
-// start to done and its undo, and a delete that can be undone until its
-// delayed batch detaches the cards.
-
 let world: Scenario;
 
 beforeEach(async () => {
@@ -152,7 +147,6 @@ describe("creating and editing a folder", () => {
     expect(folderRow(smart._id)?.query).toContain("folder:Books");
     expect(folderRow(smart._id)?.query).not.toContain("Reading");
     expect(folderRow(inbox._id)?.autoFileQuery).toContain("folder:Books");
-    // Nothing to change answers the folder as it is.
     const same = await app("folders:updateFolder", {
       folderId: reading._id,
       name: "Books",
@@ -248,7 +242,6 @@ describe("folder rules", () => {
       autoFileQuery: "tag:fonts",
     });
     const runId = saved.body.ruleRunId as string;
-    // Someone swaps the rule's tag for one of their own, then undoes.
     await app("cards:updateCardField", {
       cardId: retagged,
       field: "tags",
@@ -274,10 +267,8 @@ describe("folder rules", () => {
     ]);
     expect(documents(world, vault.folderRuleRunChanges)).toEqual([]);
     expect(activeCount(folder._id)).toBe(0);
-    // Undoing again answers the run as it is.
     expect((await undo()).body.status).toBe("undone");
 
-    // Turning the search off and on runs it again; it files neither card.
     await app("folders:updateFolder", {
       folderId: folder._id,
       autoFileEnabled: false,
@@ -338,7 +329,6 @@ describe("folder rules", () => {
     expect(limited.status).toBe(409);
     expect(limited.body.code).toBe("RULE_LIMIT");
     expect(folderRow(folder._id)?.hasRules).toBeUndefined();
-    // Clearing every rule of a folder frees its place.
     await app("folders:updateFolder", {
       folderId: fonts._id,
       autoTags: [],
@@ -389,7 +379,6 @@ describe("deleting a folder", () => {
     });
     expect(restored.body).toMatchObject({ name: "Trip", activeCardCount: 1 });
     expect(await listed()).toEqual(["Trip"]);
-    // The batch left behind sees the delete was undone.
     await runTasks(world, Date.now() + FOLDER_DELETE_UNDO_MS + 1000);
     expect(folderRow(folder._id)).toBeDefined();
     expect(cardOf(id)?.folderIds).toEqual([folder._id]);
@@ -406,7 +395,6 @@ describe("deleting a folder", () => {
     expect(documents(world, vault.folderRuleApplications)).toHaveLength(55);
     const deletedAt = Date.now();
     await app("folders:deleteFolder", { folderId: folder._id });
-    // Not due yet.
     await runTasks(world, deletedAt + FOLDER_DELETE_UNDO_MS - 1000);
     expect(folderRow(folder._id)).toBeDefined();
     await runTasks(world, Date.now() + FOLDER_DELETE_UNDO_MS + 1000);
@@ -441,7 +429,6 @@ describe("deleting a folder", () => {
     setSystemTime(new Date(first + 5000));
     await app("folders:deleteFolder", { folderId: folder._id });
     await runTasks(world, first + FOLDER_DELETE_UNDO_MS + 1000);
-    // The second delete can still be undone.
     expect(folderRow(folder._id)?.deletingAt).toBe(first + 5000);
     await runTasks(world, first + 5000 + FOLDER_DELETE_UNDO_MS + 1000);
     expect(folderRow(folder._id)).toBeUndefined();

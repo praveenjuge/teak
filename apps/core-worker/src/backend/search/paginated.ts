@@ -125,7 +125,6 @@ const emptyPage = (): SearchPage => ({
   continueCursor: null,
 });
 
-/** An offset cursor's offset; past the end for a cursor at the end. */
 const decodeOffset = (cursor: string | null): number => {
   const position = decodePageCursor<{ offset?: unknown }>(cursor);
   if (position === null) {
@@ -145,7 +144,6 @@ const decodeOffset = (cursor: string | null): number => {
 export const unsigned: AttachCardUrls = (_env, cards) =>
   Effect.succeed(cards as CardWithUrls[]);
 
-/** A page of `sort=title|site|updated|opened` (`ordered.ts`). */
 const orderedSearchPage = Effect.fnUntraced(function* (
   ctx: ReadContext,
   args: SearchCardsPaginatedArgs,
@@ -184,7 +182,6 @@ const orderedSearchPage = Effect.fnUntraced(function* (
   return answer;
 });
 
-/** A page of the library's search, its links signed by `attach`. */
 export const searchPaginated: (
   ctx: ReadContext,
   args: SearchCardsPaginatedArgs,
@@ -325,7 +322,6 @@ export const searchPaginated: (
       text: parsed.text,
       readText: readExpressionText,
     });
-    // Best match keeps the closest first; the other sorts reorder them.
     let ordered = similar;
     if (shuffle) {
       ordered = shuffleBySeed(similar, seed, (card) => card._id);
@@ -559,8 +555,6 @@ export const searchPaginated: (
     ),
     { cursor, endCursor, numItems }
   );
-  // A pinned card only drops out of what's returned, so a page can come back
-  // up to the pin cap short.
   const page = args.excludePinned
     ? listed.rows.filter((card) => card.pinPosition === undefined)
     : listed.rows;

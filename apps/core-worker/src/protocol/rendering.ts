@@ -4,8 +4,6 @@ export const FILES_SCRUB_FRAMES = 10;
 
 export const FILES_SCREENSHOT_SIZE = { height: 720, width: 1280 } as const;
 
-// Hides scrollbars and overlays only. The body's margin and padding are the
-// page's layout (many center their content with `margin: auto`), so they stay.
 export const SCREENSHOT_CLEANUP_CSS = `
   html, body { overflow: hidden !important; scrollbar-width: none !important; -ms-overflow-style: none !important; }
   html::-webkit-scrollbar, body::-webkit-scrollbar { display: none !important; }

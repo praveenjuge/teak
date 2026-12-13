@@ -4,7 +4,6 @@ import { cn } from "../../lib/utils";
 
 type Stage = "media" | "reading" | "note" | "compact";
 
-/** A note up to this long opens in a smaller frame that fits it. */
 export const SHORT_NOTE_MAX_CHARS = 280;
 const SHORT_NOTE_MAX_LINES = 6;
 
@@ -58,10 +57,6 @@ export function cardModalFrameClass(
   );
 }
 
-/**
- * The frame for the open card, sized once per card: a short note keeps its
- * smaller frame while it grows under the cursor, until another card opens.
- */
 export function useCardModalFrameClass(
   card?: (FramedCard & { id: string }) | null
 ): string {
@@ -78,11 +73,6 @@ export function useCardModalFrameClass(
   return cardModalFrameClass(card, short);
 }
 
-/**
- * Half the widest card (link, image, video, document). Every card is centered,
- * so the controls beside it measure from the center by this much and stay in
- * one place as narrower cards come and go, ready for the next quick click.
- */
 const WIDEST_HALF_WIDTH = "min(41rem, 50vw - 4rem)";
 const TALLEST_HALF_HEIGHT = "min(28rem, 50dvh - 2rem)";
 
@@ -101,10 +91,6 @@ export const CARD_MODAL_SURFACE_CLASS =
 export const CARD_MODAL_OVERLAY_CLASS =
   "data-open:duration-150 data-closed:!animate-none";
 
-/**
- * The dialog's `transform-origin` as it opens from a card at `origin`, kept
- * on screen for a card scrolled partly out of view.
- */
 export function openOriginStyle(
   origin: { x: number; y: number } | undefined,
   viewport: { height: number; width: number }

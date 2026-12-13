@@ -62,7 +62,6 @@ import com.praveenjuge.teak.core.i18n.tr
 private val MaxPageWidth = 840.dp
 private val PageShape = RoundedCornerShape(4.dp)
 
-/** A card's PDF, page by page, in the app; "Open in another app" hands it to a PDF reader. */
 @Composable
 fun PdfViewerRoute(cardId: String, onBack: () -> Unit) {
     val viewModel = hiltViewModel<PdfViewerViewModel, PdfViewerViewModel.Factory>(
@@ -162,7 +161,6 @@ private fun PdfPages(pages: List<PdfPageSize>, renderPage: suspend (index: Int, 
     }
 }
 
-/** One page, rendered once it's on screen at the width it's shown, so memory stays at a few pages. */
 @Composable
 private fun PdfPage(index: Int, count: Int, size: PdfPageSize, renderPage: suspend (index: Int, widthPx: Int) -> Bitmap?) {
     val label = tr("native.media.pdfPage", (index + 1).toString(), count.toString())
@@ -192,7 +190,6 @@ private fun Context.openPdfElsewhere(localUri: Uri?, remoteUrl: String?) {
             startActivity(intent)
             return
         } catch (_: ActivityNotFoundException) {
-            // No PDF app: the browser can still show the file.
         }
     }
     val url = safeExternalUrl(remoteUrl) ?: return

@@ -28,15 +28,10 @@ export class RendererDeclined extends OpFailure {
   }
 }
 
-/**
- * The renderer refused the request as malformed (400): a bug on this side.
- * The op answers INTERNAL and reports `cause`.
- */
 export class RendererBadRequest extends Data.TaggedError("RendererBadRequest")<{
   readonly cause: Error;
 }> {}
 
-/** What a renderer call fails with. */
 export type RendererError = ContainerError | RendererBadRequest;
 
 export interface RendererSource {
@@ -159,7 +154,6 @@ const readBodyExactly = (
     return bytes;
   });
 
-/** The renderer's answer, split into the parts `specs` allows and checked. */
 export const rendererOutputs = (
   response: Response,
   specs: Record<string, RendererPartSpec>
@@ -205,7 +199,6 @@ export const rendererOutputs = (
     return { manifest, parts };
   });
 
-/** `rendererOutputs` for async code, throwing what it threw before. */
 export const readRendererOutputs = (
   response: Response,
   specs: Record<string, RendererPartSpec>
@@ -270,7 +263,6 @@ export const rendererJob = (
     }
   });
 
-/** `rendererJob` with the Containers from `env`. */
 export const renderer = (
   env: RendererEnv,
   job: RendererJob,
@@ -278,7 +270,6 @@ export const renderer = (
 ): Effect.Effect<RendererResult, RendererError> =>
   rendererJob(job).pipe(Effect.provide(Containers.layer(env, random)));
 
-/** `renderer` for async code, throwing what it threw before. */
 export const callRenderer = (
   env: RendererEnv,
   job: RendererJob,

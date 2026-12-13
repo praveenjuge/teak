@@ -16,15 +16,12 @@ import {
 export class StackLog extends Context.Service<
   StackLog,
   {
-    /** Appends text or bytes. */
     readonly write: (chunk: string | Uint8Array) => Effect.Effect<void>;
-    /** Appends everything `stream` emits, until it ends or the scope closes. */
     readonly follow: <E>(
       stream: Stream.Stream<Uint8Array, E>
     ) => Effect.Effect<void, never, Scope.Scope>;
   }
 >()("@teak/scripts/dev/local-stack/StackLog") {
-  /** Truncates `path` and logs to it while the layer's scope is open. */
   static readonly layer = (path: string, options?: { echo?: boolean }) =>
     Layer.effect(
       StackLog,
@@ -60,7 +57,6 @@ export class StackLog extends Context.Service<
       })
     );
 
-  /** Drops everything, for tests. */
   static readonly discard = Layer.succeed(
     StackLog,
     StackLog.of({

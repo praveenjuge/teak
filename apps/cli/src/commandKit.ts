@@ -13,12 +13,6 @@ import {
   traced,
 } from "./runtime";
 
-// What every command is built from: the global flags, flags whose values are
-// checked by the CLI's own parsers, and `action`, which turns a command's
-// parsed input into the plain options its work reads and reports failures
-// with the command that ran.
-
-/** A value the CLI's parser refused; every one is reported together. */
 export class Problem {
   readonly message: string;
 
@@ -27,7 +21,6 @@ export class Problem {
   }
 }
 
-/** Effect's own wording for a bad flag value, with the parser's reason. */
 const problemFor = (name: string, value: string, error: unknown) =>
   new Problem(
     `Invalid value for flag --${name}: "${value}". ${
@@ -69,11 +62,9 @@ const described = <A>(
   return help.hidden ? result.pipe(Flag.withHidden) : result;
 };
 
-/** `--name <value>`, optional. */
 export const text = (name: string, description: string, help: FlagHelp = {}) =>
   described(Flag.String(name), description, help).pipe(Flag.optional);
 
-/** `--name`, off unless given. */
 export const toggle = (
   name: string,
   description: string,
@@ -85,7 +76,6 @@ export const toggle = (
     help
   ).pipe(Flag.withDefault(false));
 
-/** `--name <value>` read by one of the CLI's parsers, optional. */
 export const parsed = <A>(
   name: string,
   description: string,
@@ -98,7 +88,6 @@ export const parsed = <A>(
     help
   ).pipe(Flag.optional);
 
-/** `--name <value>`, repeatable; each value read by `parse`. */
 export const repeated = <A = string>(
   name: string,
   description: string,
@@ -111,15 +100,12 @@ export const repeated = <A = string>(
     help
   ).pipe(Flag.atLeast(0));
 
-/** `<name>`: a required argument. */
 export const required = (name: string, description: string) =>
   Argument.String(name).pipe(Argument.withDescription(description));
 
-/** `[name]`: an argument that can be left out. */
 export const optionalArgument = (name: string, description: string) =>
   required(name, description).pipe(Argument.optional);
 
-/** `<name...>`: one or more. */
 export const variadic = (name: string, description: string) =>
   required(name, description).pipe(Argument.atLeast(1));
 
@@ -141,8 +127,6 @@ export const ApiKey = GlobalFlag.Setting("api-key")({
   flag: text("api-key", message("global.apiKey"), { metavar: "key" }),
 });
 
-// No default here: TEAK_API_URL is read where the URL is used, so apiUrl is
-// set only when someone passed --api-url.
 export const ApiUrl = GlobalFlag.Setting("api-url")({
   flag: text("api-url", message("global.apiUrl"), {
     metavar: "URL",
@@ -159,7 +143,6 @@ export const Trace = GlobalFlag.Setting("trace")({
 
 export const GLOBAL_SETTINGS = [Json, Fields, ApiKey, ApiUrl, Trace] as const;
 
-/** A parsed input as plain values: no Options, no refused values. */
 export type Plain<T> = {
   -readonly [K in keyof T]: PlainValue<T[K]>;
 };
@@ -200,7 +183,6 @@ const fieldNames = (value: string) =>
     .map((field) => field.trim())
     .filter(Boolean);
 
-/** The global flags as the options every command's work reads. */
 const globalOptions = Effect.gen(function* () {
   const problems: string[] = [];
   const json = yield* Json;
@@ -228,12 +210,9 @@ const globalOptions = Effect.gen(function* () {
   return { options, problems };
 });
 
-/** What a failing command reports beside its error. */
 export class CommandFailed extends Data.TaggedError("CommandFailed")<{
   readonly cause: unknown;
-  /** The command that ran, such as "cards get". */
   readonly command: string;
-  /** The ids it was given, when its first argument takes ids. */
   readonly ids?: string[];
   readonly options: GlobalOptions;
 }> {}
@@ -250,19 +229,12 @@ const idsOf = (input: Record<string, unknown>) => {
   }
 };
 
-/** A command may ask for the Teak client and Node services. */
 type Work<T> = (
   options: GlobalOptions & Plain<T>
 ) => Effect.Effect<unknown, unknown, WorkServices>;
 
-/** What a command's work may ask for: the Teak client and Node's services. */
 export type WorkServices = TeakClient | NodeServices.NodeServices;
 
-/**
- * A command's handler: its input as plain options merged with the global
- * ones, every refused value reported at once before any request, then the
- * work, whose failure carries the command and the ids it was given.
- */
 export const action =
   <T extends object>(command: string, work: Work<T>, changesData = false) =>
   (input: T) =>
@@ -279,7 +251,6 @@ export const action =
           ids: idsOf(values as Record<string, unknown>),
           options,
         });
-      // Bad values first, in the order they were declared, then --fields.
       problems.push(...problems.splice(0, global.problems.length));
       if (problems.length > 0) {
         return yield* fail(new InputProblemsError(problems));

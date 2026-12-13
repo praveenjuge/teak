@@ -145,7 +145,6 @@ export const runImport = (
   const bucket = () => env.BUCKET;
   const filesOp = <Op extends FilesOp>(spec: FilesOpCall<Op>) =>
     call(() => ops(spec));
-  // A failure the run chose: its message is what the step records.
   const failWith = (message: string) =>
     Effect.fail(new StepFailed({ message }));
 
@@ -236,11 +235,6 @@ export const runImport = (
     return outcome.data;
   });
 
-  /**
-   * Reads one source page as import items. `seen` holds the URLs of the
-   * page's items that were importable before any Markdown was read: a later
-   * item with one of them is a duplicate.
-   */
   const readPage = Effect.fn(function* (
     job: WorkflowJob,
     sourceEtag: string,
@@ -421,8 +415,6 @@ export const runImport = (
           : { nextCursor: read.nextCursor, ok: true as const, urls };
       })
     );
-    // Outside `indexing`, so a failed write is retried rather than failing
-    // the import.
     for (const [index, items] of (indexed.ok ? parts : []).entries()) {
       yield* call(() =>
         bucket().put(
@@ -512,12 +504,6 @@ export const runImport = (
     );
   };
 
-  /**
-   * Extracts a batch's files; returns the ones that failed, by destination
-   * key, with why. The archive op extracts all of a batch or none of it, so a
-   * batch it refuses is tried again one file at a time: one bad entry fails
-   * only its own card, not the others beside it.
-   */
   const extractStagedFiles = Effect.fn(function* (
     job: WorkflowJob,
     entries: ExtractEntry[]
@@ -543,7 +529,6 @@ export const runImport = (
     return failed;
   });
 
-  // The stored reason is for people; the failure class goes to the logs.
   const logExtractFailure = (failureClass: string, count: number) =>
     Effect.logWarning("[workflows/import] file extraction failed").pipe(
       Effect.annotateLogs({ count, failureClass, jobId })
@@ -700,7 +685,6 @@ export const runImport = (
               item.filePath ? [stagedFileKey(job, item)] : []
             )
           ),
-          // A finalize retried after its parts were deleted.
           Effect.orElseSucceed((): string[] => [])
         )
       : Effect.succeed<string[]>([]);
@@ -825,7 +809,6 @@ export const runImport = (
       cursor = resumed.cursor;
       page -= 1;
     }
-    // One durable step per source page, `index page N`: names are history.
     for (let pageNumber = page + 1; ; pageNumber += 1) {
       const indexed = yield* steps.run(
         `index page ${pageNumber}`,

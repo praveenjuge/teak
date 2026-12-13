@@ -28,7 +28,6 @@ import { parseUrl } from "../../lib/restrictedUrl";
 import { cn } from "../../lib/utils";
 import type { PopupLocale } from "./Extension";
 
-/** The popup's language as a Schema field: its messages aren't plain data to log. */
 export const I18n = Schema.declare(
   (value: unknown): value is PopupLocale =>
     typeof value === "object" &&
@@ -39,7 +38,6 @@ export const I18n = Schema.declare(
 
 const translators = new WeakMap<object, Map<string, unknown>>();
 
-/** The translator for one namespace, made once per catalog. */
 export const translate = <const N extends TeakNamespace>(
   i18n: PopupLocale,
   namespace: N
@@ -59,7 +57,6 @@ export const translate = <const N extends TeakNamespace>(
   return made;
 };
 
-/** A vadivam icon drawn with `h`: an outline at 24px, in the text's color. */
 export const Icon = <M>(
   h: Html.H<M>,
   icon: IconNode,
@@ -111,7 +108,6 @@ export const buttonVariants = cva(
   }
 );
 
-/** A `<button type="button">` in the popup's button style. */
 export const Button = <M>(
   h: Html.H<M>,
   options: VariantProps<typeof buttonVariants> & { readonly class?: string }
@@ -123,7 +119,6 @@ export const Button = <M>(
       options.class
     );
 
-/** Each shape of the wordmark: its path, and whether it fills even-odd. */
 const WORDMARK_SHAPES: ReadonlyArray<readonly [string, boolean]> = [
   [
     "M257.77 35.98C257.77 33.36 257.32 31.17 256.48 29.35L256.48 29.34L256.47 29.33C255.61 27.42 254.41 25.86 252.87 24.62L252.86 24.61L252.84 24.59C251.3 23.31 249.36 22.31 246.96 21.64L246.94 21.63L246.91 21.63C244.54 20.92 241.82 20.54 238.72 20.54C238.37 20.54 237.83 20.59 237.06 20.71L237 20.72L236.95 20.73C236.23 20.81 235.44 20.93 234.57 21.09L234.52 21.1L234.48 21.11C234.28 21.14 234.07 21.17 233.87 21.2L233.85 21.21C233.64 21.24 233.43 21.28 233.22 21.31C232.8 21.39 232.38 21.47 231.96 21.55L231.91 21.56L231.87 21.57C231.8 21.58 231.74 21.59 231.67 21.6L231.55 21.61C231.5 21.62 231.44 21.63 231.38 21.64C231.35 21.65 231.32 21.65 231.29 21.66C230.89 23.15 230.48 24.58 230.06 25.94C229.8 26.76 229.54 27.55 229.28 28.32C229.17 28.63 229.07 28.93 228.96 29.24C228.21 31.37 227.35 33.38 226.38 35.28L226.38 35.29L226.37 35.3C225.25 37.44 223.97 39.44 222.53 41.31C221.12 43.18 219.48 44.98 217.6 46.72L216.4 47.83L214.93 47.1C213.52 46.39 212.04 45.1 212.04 43.01C212.04 42.64 212.1 42.29 212.18 41.98L212.25 41.76C212.4 41.26 212.64 40.8 212.89 40.38C212.96 40.28 213.02 40.17 213.1 40.05C213.59 39.33 214.13 38.59 214.74 37.84L214.77 37.8L214.8 37.77C215.12 37.41 215.43 37.06 215.74 36.71C216.06 36.36 216.37 36.02 216.69 35.68C217.15 35.19 217.46 34.8 217.67 34.51C218.46 32.3 219.12 29.87 219.65 27.24L219.65 27.22L219.65 27.2C219.97 25.74 220.2 24.21 220.34 22.6C220.43 21.65 220.48 20.67 220.51 19.67V19.65C220.52 19.27 220.52 18.89 220.52 18.5V11.54C220.52 9.58 220.08 8.08 219.32 6.92L219.31 6.88L219.29 6.85C218.49 5.53 217.41 4.47 216.03 3.66L216 3.64L215.97 3.62C214.75 2.85 213.32 2.24 211.68 1.81L210.91 1.62C208.95 1.19 206.92 0.96 204.82 0.96C201.93 0.96 199.1 1.35 196.33 2.13L196.31 2.13L196.3 2.13C194.09 2.73 192.21 3.42 190.63 4.21V79.44L190.64 79.87C190.65 80.15 190.66 80.41 190.69 80.67C190.75 81.31 190.87 81.91 191.02 82.46C191.22 83.17 191.51 83.82 191.87 84.42C192.05 84.72 192.24 85 192.45 85.28C193.22 86.34 194.14 87.26 195.22 88.05C196.65 89.03 198.25 89.77 200.01 90.27C200.98 90.54 201.93 90.73 202.87 90.86C203.5 90.95 204.12 91 204.74 91.02L205.44 91.03C209.13 91.03 212.31 90.46 215.05 89.36L215.06 89.36C217.19 88.52 218.97 87.49 220.42 86.31C219.97 85.53 219.53 84.72 219.12 83.86C218.37 82.33 217.72 80.75 217.17 79.13L217.15 79.09L217.14 79.05C216.97 78.5 216.82 77.95 216.67 77.39C216.43 76.48 216.21 75.56 216.02 74.64L216.01 74.59L215.9 74C215.78 73.38 215.68 72.76 215.6 72.15C215.55 71.72 215.51 71.29 215.47 70.87L215.45 70.52C215.44 70.42 215.44 70.32 215.43 70.21C215.43 70.2 215.43 70.19 215.43 70.17L215.43 70.15L215.43 70.1L215.42 70.04C215.42 69.98 215.42 69.92 215.41 69.85L215.4 69.52C215.4 69.51 215.4 69.51 215.4 69.5C215.4 69.49 215.4 69.48 215.4 69.48L215.4 69.49L215.4 69.46C215.4 69.27 215.4 69.08 215.4 68.9V67.35L222.96 64.04L223.28 67.28C223.65 71.1 224.41 74.49 225.51 77.47C226.61 80.45 228.01 82.92 229.69 84.91C231.37 86.9 233.3 88.42 235.47 89.49C237.53 90.45 239.81 90.97 242.35 91.03C242.52 91.03 242.69 91.03 242.86 91.03C245.56 91.03 247.85 90.66 249.76 89.97L250.13 89.82C252.22 88.97 253.87 87.86 255.14 86.52C256.48 85.11 257.46 83.47 258.1 81.6L258.1 81.58L258.11 81.56C258.76 79.77 259.11 77.86 259.15 75.83L259.15 75.4L259.15 75.04C259.12 73.24 258.85 71.38 258.32 69.46L258.31 69.44L258.31 69.42C258.12 68.67 257.89 67.93 257.62 67.19C257.29 66.26 256.89 65.33 256.43 64.41C255.17 64.19 254 63.96 252.92 63.72L252.9 63.71C252.54 63.63 252.17 63.54 251.81 63.45C251.16 63.28 250.52 63.1 249.9 62.91C249.58 62.81 249.26 62.71 248.95 62.6C247.71 62.19 246.49 61.73 245.29 61.22L245.26 61.21L245.22 61.19C244 60.63 242.77 59.98 241.52 59.24L237.16 56.65L241.95 54.97C243.32 54.48 244.65 53.92 245.92 53.28C246.44 53.02 246.96 52.74 247.47 52.46C247.71 52.32 247.95 52.18 248.18 52.03C250.11 50.83 251.77 49.44 253.19 47.86C253.73 47.27 254.23 46.64 254.68 45.99C255.35 45.02 255.93 43.98 256.42 42.87C256.42 42.87 256.42 42.86 256.43 42.85L256.43 42.84L256.57 42.5C257.25 40.86 257.65 39.04 257.75 37.02C257.76 36.82 257.76 36.63 257.77 36.44C257.77 36.43 257.77 36.43 257.77 36.42L257.77 35.98Z",
@@ -143,7 +138,6 @@ const WORDMARK_SHAPES: ReadonlyArray<readonly [string, boolean]> = [
   ],
 ];
 
-/** The Teak wordmark in brand red, as an image named "Teak". */
 export const Wordmark = <M>(h: Html.H<M>, className: string) =>
   h.svg
     .attrs({
@@ -163,10 +157,6 @@ export const Wordmark = <M>(h: Html.H<M>, className: string) =>
       )
     );
 
-/**
- * How each status tone looks: `chip` for the round badge of a status with
- * nothing to preview, `text` for the status line above a saved page or file.
- */
 export const TONES: Record<
   PopupTone,
   { chip: string; icon: IconNode; text: string }
@@ -203,7 +193,6 @@ export const TONES: Record<
   },
 };
 
-/** A status with nothing to preview: a round badge, its title and detail. */
 export const StatusView = <M>(h: Html.H<M>, status: PopupStatus) => {
   const { chip, icon } = TONES[status.tone];
   return h.div
@@ -235,7 +224,6 @@ export const StatusView = <M>(h: Html.H<M>, status: PopupStatus) => {
     );
 };
 
-/** One line that says where the save stands: an icon in the status's tone, then its title. */
 export const StatusLine = <M>(h: Html.H<M>, status: PopupStatus) => {
   const { chip, icon, text } = TONES[status.tone];
   return h.p
@@ -331,10 +319,6 @@ export const PageThumb = Html.component({
           .on("error", PageThumbMessage.FailedIcon()),
 });
 
-/**
- * The page or file being saved, drawn like a card in the library, with its
- * tags and note under a divider in the same card when there are any.
- */
 export const SavedItemCard = <M>(
   h: Html.H<M>,
   options: {

@@ -10,10 +10,6 @@ import {
 const SOURCE = "mymind";
 const MAX_NOTES_LENGTH = 100_000;
 
-/**
- * mymind's CSV export: `id, type, title, url, content, note, tags, created`.
- * Tags are comma-separated.
- */
 export function parseMymindCsv(csv: string): ParsedBookmarkItem[] {
   const table = readCsvTable(csv);
   if (!(table.has("url") && table.has("content") && table.has("tags"))) {

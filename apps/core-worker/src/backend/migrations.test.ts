@@ -27,8 +27,6 @@ const tables = (db: Database) =>
 const migrated = (folder: "global" | "vault") =>
   applyMigrations(new Database(":memory:"), folder);
 
-// What a table looks like: each column's name, NOT NULL and key, and each
-// index's name, uniqueness and columns.
 const shapeOf = (db: Database, table: string) => ({
   columns: (
     db.query(`PRAGMA table_info(${table})`).all() as {
@@ -61,7 +59,6 @@ const shapeOf = (db: Database, table: string) => ({
     .sort((a, b) => a.name.localeCompare(b.name)),
 });
 
-// The same shape, as the table definitions declare it.
 const declaredShape = (table: AnyTable) => {
   const config = tableConfig(table);
   return {
@@ -220,11 +217,9 @@ test("the D1 rebuild of api_idempotency_keys keeps phase 8's rows", () => {
   ]);
 });
 
-// A vault's statements in migration `index`, from the SQL file itself.
 const vaultStatements = (index: number) =>
   migrationStatements(migrationFiles("vault")[index]?.text ?? "");
 
-// The vault as it stood before migration `index`.
 const vaultBefore = (index: number) => {
   const db = new Database(":memory:");
   for (let at = 0; at < index; at += 1) {
@@ -241,8 +236,6 @@ const runVaultMigration = (db: Database, index: number) => {
   }
 };
 
-// A row with `values`, and a zero or empty string in each other NOT NULL
-// column.
 const insertRow = (
   db: Database,
   table: string,
@@ -288,7 +281,6 @@ describe("vault migration 0006", () => {
     ] as const) {
       insertRow(db, "folder_cards", { id, folder_id: folder, ...flags });
     }
-    // Shards that drifted: f1 sums to 7, f2 to -1, f3 has no cards.
     for (const [id, folder, shard, count] of [
       ["k1", "f1", 0, 4],
       ["k2", "f1", 1, 3],

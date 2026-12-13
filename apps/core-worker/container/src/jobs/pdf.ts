@@ -97,8 +97,6 @@ export const pdfPageJob = Effect.fn("pdfPageJob")(function* (
   return {
     facts: null,
     parts: [{ name: "page", type: "image/png", bytes }],
-    // The page drawn, so a caller can tell this renderer apart from one that
-    // ignores `page` and always draws page 1.
     extra: { page: size, pageNumber: params.page, pages },
   };
 });

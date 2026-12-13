@@ -77,12 +77,10 @@ sealed interface Selection {
     }
 }
 
-/** A change that can be taken back: the inverse action on the cards that changed. */
 data class Undo(val action: BulkAction, val ids: List<String>)
 
 data class LibraryMessage(val id: Long, val text: UiText, val undo: Undo? = null)
 
-/** The filters a library view always has: Favorites, Archive or Trash from the tablet rail, or none. */
 internal fun LibraryView?.baseFilters(): LibraryFilters = when (this) {
     LibraryView.Favorites -> LibraryFilters(favoritesOnly = true)
     LibraryView.Archive -> LibraryFilters(archivedOnly = true)
@@ -91,63 +89,44 @@ internal fun LibraryView?.baseFilters(): LibraryFilters = when (this) {
 }
 
 data class LibraryUiState(
-    /** Favorites, Archive or Trash shown as their own page, whose filter can't be turned off. */
     val fixedView: LibraryView? = null,
     val filters: LibraryFilters = fixedView.baseFilters(),
     val search: String = "",
     val timeFilter: TimeFilter? = null,
-    /** The search without the date words [timeFilter] came from: "figma" for "figma last week". */
     val searchWithoutDate: String = "",
     val paged: PagedCards = PagedCards(),
-    /** The pinned cards, in pin order, while [showsPinnedRow]. */
     val pinned: List<CardSummary> = emptyList(),
     val selection: Selection = Selection.None,
     val isRunningBulkAction: Boolean = false,
     val folderId: String? = null,
     val folder: Folder? = null,
-    /** The folder this view opened was deleted, or was never yours. */
     val folderMissing: Boolean = false,
     val folders: List<Folder> = emptyList(),
     val anchorTitle: String? = null,
-    /** The `like:` card is in Trash, deleted or not yours. */
     val anchorUnavailable: Boolean = false,
     val anchorPending: Boolean = false,
     val hasHiddenCards: Boolean = false,
     val message: LibraryMessage? = null,
     val isEmptyingTrash: Boolean = false,
-    /** Every card in Trash, from `cards:trashCount`, while this view is Trash. */
     val trashCount: TrashCount? = null,
-    /** Teak has been offline for a few seconds: the cards shown are the last ones loaded, and edits wait. */
     val isOffline: Boolean = false,
 ) {
     val isSelecting: Boolean get() = selection is Selection.Active
 
-    /**
-     * While a new view loads, the last one's cards stay on screen so the grid doesn't blink, but nothing may act
-     * on them: switching to Trash would otherwise offer Delete forever for cards that were never in Trash. A pull
-     * to refresh reloads the same view, so its cards stay usable, unless they were still the last view's.
-     */
     val canActOnCards: Boolean get() = !paged.showsOtherQuery
 
-    /** Filters beyond the view's own, which Clear takes off. */
     val canClearFilters: Boolean
         get() = filters.copy(sort = CardSort.Newest, shuffleSeed = 0) != fixedView.baseFilters()
 
-    /** Trash has cards to empty, hidden ones included; the shown cards stand in until the count arrives. */
     val canEmptyTrash: Boolean
         get() = filters.trashOnly && !isEmptyingTrash && (trashCount?.let { it.cardCount > 0 } ?: (canActOnCards && paged.cards.isNotEmpty()))
 
     val emptyTrashMessage: UiText get() = EmptyTrash.message(trashCount?.cardCount ?: paged.cards.size, more = trashCount?.more == true)
 
-    /**
-     * The Pinned row shows on the plain library, as on the web: All, with no search, filter, folder or sort other
-     * than Newest. Anywhere else pinned cards list where they'd rank.
-     */
     val showsPinnedRow: Boolean
         get() = (fixedView == null || fixedView == LibraryView.All) && folderId == null && search.isEmpty() &&
             timeFilter == null && filters == LibraryFilters.Empty
 
-    /** The grid's cards: without the pinned ones while the Pinned row shows them. */
     val gridCards: List<CardSummary>
         get() = if (showsPinnedRow) paged.cards.filterNot(CardSummary::pinned) else paged.cards
 
@@ -155,34 +134,25 @@ data class LibraryUiState(
 
     private val parsed get() = SearchQuery.parse(search)
 
-    /** A search for #secret or #hidden shows the cards those tags hide. */
     val showsHiddenCards: Boolean get() = parsed.tags.any(Tags::isHidden)
 
     val showsDone: Boolean get() = parsed.done
     val showsTodo: Boolean get() = parsed.todo
 
-    /**
-     * Filters typed in the search, as chips; Done and To do have their own toggles in the filter row.
-     * [unavailableCard] names a `like:` card that can't be shown.
-     */
     fun chips(unavailableCard: String): List<QualifierChip> =
         QualifierChips.of(search, anchorTitle ?: unavailableCard.takeIf { anchorUnavailable }).filterNot {
             it.qualifier == SearchQualifier.Is(SearchIsValue.Done) || it.qualifier == SearchQualifier.Is(SearchIsValue.Todo)
         }
 
-    /** Folders a card can be added to: smart folders show a search, so they take no cards. */
     val manualFolders: List<Folder> get() = folders.filterNot(Folder::isSmart)
 
-    /** The view Revisit deals its deck from: this one, as it is now. */
     val revisitQuery: CardQuery
         get() = timeFilter?.let { CardQuery(search = searchWithoutDate, range = it.range, filters = filters, folderId = folderId) }
             ?: CardQuery(search = search, filters = filters, folderId = folderId)
 
-    /** What Save as smart folder would save: the typed search plus the filters it can keep. */
     val smartFolderQuery: String?
         get() = if (folderId != null || timeFilter != null || search.isBlank()) null else filters.smartFolderQuery(search)
 
-    /** The Archive view, a search for `is:archived`, or a smart folder that saves one, as on Apple. */
     val isArchive: Boolean
         get() = !filters.trashOnly &&
             (filters.archivedOnly || parsed.archived || folder?.takeIf { it.isSmart }?.query?.let { SearchQuery.parse(it).archived } == true)
@@ -318,10 +288,6 @@ class LibraryViewModel @AssistedInject constructor(
         watchTrashCount()
     }
 
-    /**
-     * Sends `search_performed` once per search, as the web does, once its first results are in. The search text is
-     * never sent.
-     */
     private fun reportSearch() {
         val query = loadedQuery ?: return
         if (_state.value.search.isBlank()) {
@@ -334,7 +300,6 @@ class LibraryViewModel @AssistedInject constructor(
         Analytics.capture("search_performed", mapOf("zero_result" to paged.cards.isEmpty(), "result_count" to paged.cards.size))
     }
 
-    /** Follows `cards:trashCount` while this view is Trash, for Empty Trash. */
     private fun watchTrashCount() {
         _state.map { it.filters.trashOnly }
             .distinctUntilChanged()
@@ -343,7 +308,6 @@ class LibraryViewModel @AssistedInject constructor(
             .launchIn(viewModelScope)
     }
 
-    /** The `like:` card's title, for its chip. */
     private fun watchSimilarAnchor() {
         _state.map { (SearchQuery.parse(it.search).similarity as? SearchSimilarity.Like)?.cardId }
             .distinctUntilChanged()
@@ -360,7 +324,6 @@ class LibraryViewModel @AssistedInject constructor(
             .launchIn(viewModelScope)
     }
 
-    /** The Pinned row's cards, live while it shows. `/v1` lists them in pin order for a bare `is:pinned`. */
     private fun watchPinned() {
         _state.map { it.showsPinnedRow }
             .distinctUntilChanged()
@@ -401,7 +364,6 @@ class LibraryViewModel @AssistedInject constructor(
 
     fun toggleArchive() = updateViewFilter { it.toggleArchive() }
 
-    /** Favorites, Archive and Trash pages keep their own filter. */
     private fun updateViewFilter(transform: (LibraryFilters) -> LibraryFilters) {
         if (fixedView == null) updateFilters(transform)
     }
@@ -419,7 +381,6 @@ class LibraryViewModel @AssistedInject constructor(
         savedState[FILTERS_KEY] = Json.encodeToString(LibraryFilters.serializer(), _state.value.filters)
     }
 
-    /** The filters picked before Android ended the app in the background, so they come back with it. */
     private fun savedFilters(): LibraryFilters? = savedState.get<String>(FILTERS_KEY)?.let { saved ->
         runCatching { Json.decodeFromString(LibraryFilters.serializer(), saved) }.getOrNull()
     }
@@ -446,7 +407,6 @@ class LibraryViewModel @AssistedInject constructor(
 
     fun endSelection() = _state.update { it.copy(selection = Selection.None) }
 
-    /** One action on the picked cards through `bulkUpdateCards`, then a note of what changed. */
     fun runOnSelected(action: BulkAction, tags: List<String> = emptyList(), folder: Folder? = null) {
         val current = _state.value
         val ids = current.pickedIds
@@ -462,7 +422,6 @@ class LibraryViewModel @AssistedInject constructor(
         val current = _state.value
         val ids = current.pickedIds
         if (name.isBlank() || ids.isEmpty() || current.isRunningBulkAction || !current.canActOnCards) return
-        // Busy from the start, so nothing else runs on the selection while the folder is made.
         _state.update { it.copy(isRunningBulkAction = true) }
         viewModelScope.launch {
             catchingFailures { folders.create(name.trim()) }
@@ -477,7 +436,6 @@ class LibraryViewModel @AssistedInject constructor(
         }
     }
 
-    /** Saves the current search as a smart folder: it shows every card that matches, as you save them. */
     fun saveSearchAsFolder(name: String) {
         val query = _state.value.smartFolderQuery ?: return
         viewModelScope.launch {
@@ -490,11 +448,9 @@ class LibraryViewModel @AssistedInject constructor(
     private fun folderFailure(error: Throwable): UiText =
         error.teakText(UiText.of("native.folders.createFailed"))
 
-    /** Archive or unarchive one card from its tile, with Undo. */
     fun setArchived(cardId: String, archived: Boolean) =
         viewModelScope.launch { perform(if (archived) BulkAction.Archive else BulkAction.Unarchive, listOf(cardId)) }
 
-    /** Pins a card to the top of the library, or unpins it; over the limit, says how many can be pinned. */
     fun setPinned(cardId: String, pinned: Boolean) = viewModelScope.launch {
         catchingFailures { repository.setPinned(cardId, pinned) }.onFailure { error ->
             post(error.teakText(UiText.of(if (pinned) "native.actions.pinFailed" else "native.actions.unpinFailed")))
@@ -511,7 +467,6 @@ class LibraryViewModel @AssistedInject constructor(
         post(BulkCopy.result(action, updated.size, failed, folder?.name), undo)
     }
 
-    /** Delete forever has no bulk endpoint: one call per card, counting the ones that fail. */
     fun deleteSelectedForever() {
         val current = _state.value
         val ids = current.pickedIds
@@ -533,7 +488,6 @@ class LibraryViewModel @AssistedInject constructor(
         }
     }
 
-    /** Deletes every card in Trash forever. The server deletes them in pages, and the view follows live. */
     fun emptyTrash() {
         if (!_state.value.canEmptyTrash) return
         _state.update { it.copy(isEmptyingTrash = true) }

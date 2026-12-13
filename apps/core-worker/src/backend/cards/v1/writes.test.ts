@@ -12,9 +12,6 @@ import * as vault from "../../vault/schema";
 import { serveWrite } from "../../writes/serve";
 import { respondIdempotently } from "./idempotency";
 
-// The `/v1` card writes in a test vault: statuses, error codes, bodies,
-// idempotent replays.
-
 let world: Scenario;
 
 beforeEach(async () => {
@@ -42,8 +39,6 @@ describe("POST /v1/cards", () => {
       code: "INVALID_INPUT",
       error: "Unknown field `colour`",
     });
-    // An uploaded file needs the Core Worker (src/backend/uploads tests
-    // save one); without it the save fails.
     const upload = await writeV1(world, "createCard", {
       body: { fileKey: "k", fileName: "a.png", mimeType: "image/png" },
     });

@@ -26,10 +26,6 @@ import { type CardListSort, keepsServerOrder, savedAtOf } from "./sort";
 import { tokenizeSearchInput } from "./tokenization";
 import { matchesVisualFilters } from "./visualFilters";
 
-// Search on the device, over the cards an app already holds, as `/v1`
-// lists them: the web's search box answers from them while the server's
-// answer is on its way.
-
 export interface LocalSearchFilters {
   createdAtRange?: CreatedAtRange;
   favoritesOnly?: boolean;
@@ -54,7 +50,6 @@ export interface LocalSearchFilters {
   types?: CardType[];
 }
 
-/** A card as a `/v1` list gives it, with the fields search reads. */
 export interface LocalSearchCard {
   aiSummary?: string | null;
   aiTags: string[];
@@ -89,10 +84,8 @@ export interface LocalSearchCard {
   visualStyles?: string[];
 }
 
-// A list leaves out a card's image text, so only the server can match it.
 const lacksOcrText = (card: LocalSearchCard) => card.hasOcrText === true;
 
-// Highlights are search text too, and a list leaves them out.
 const lacksMatchedText = (card: LocalSearchCard) =>
   card.hasFileText === true ||
   (card.highlightCount ?? 0) > 0 ||
@@ -103,7 +96,6 @@ const lacksMatchedText = (card: LocalSearchCard) =>
 export const tokenizeSearchQuery = (query: string) =>
   tokenizeSearchInput(query).map((term) => term.toLowerCase());
 
-/** The fields the server's qualifiers read, in the server's shape. */
 const expressionCardOf = (card: LocalSearchCard): ExpressionCard => ({
   completedAt: card.completedAt ?? undefined,
   isArchived: card.isArchived,
@@ -123,7 +115,6 @@ const expressionCardOf = (card: LocalSearchCard): ExpressionCard => ({
 const fieldTextCache = new WeakMap<LocalSearchCard, string>();
 const searchableTextCache = new WeakMap<LocalSearchCard, string>();
 
-/** The server's search text for a card: each field on its own line. */
 const cardFieldText = (card: LocalSearchCard) => {
   let text = fieldTextCache.get(card);
   if (text === undefined) {
@@ -165,10 +156,6 @@ const buildTagKeys = (card: LocalSearchCard) => {
   return keys;
 };
 
-/**
- * Newest or oldest by when each card was last saved, then by when it was
- * made, then by id, so cards saved the same moment keep one order.
- */
 const compareBySavedAt = (
   left: LocalSearchCard,
   right: LocalSearchCard,
@@ -295,7 +282,6 @@ export const filterLocalCards = <Card extends LocalSearchCard>(
         return false;
       }
 
-      // Date words bound when the card was last saved.
       if (
         createdAtRange &&
         (savedAtOf(card) < createdAtRange.start ||

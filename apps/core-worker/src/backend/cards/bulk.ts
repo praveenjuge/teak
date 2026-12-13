@@ -26,10 +26,6 @@ import {
   updateCardFields,
 } from "./updateCard";
 
-// `card/bulkActions.ts`: one action on many cards (`bulkUpdateCards`). Each
-// card runs in a savepoint of its own: one that fails is rolled back and
-// reported, and the rest still change.
-
 type CardDoc = Doc<"cards">;
 type FolderDoc = Doc<"folders">;
 
@@ -45,7 +41,6 @@ const FOLDER_ACTIONS: Partial<Record<BulkCardAction, FolderMembershipAction>> =
     moveToFolder: "move",
   };
 
-/** `normalizeBulkTags`. */
 export const normalizeBulkTags = (
   tags: readonly string[] | undefined,
   action: "addTags" | "removeTags" = "addTags"
@@ -99,7 +94,6 @@ const tagEdits = (
   return edits;
 };
 
-/** `applyCardAction`: one bulk action on one card. */
 export const applyCardAction = (
   ctx: WriteContext,
   {
@@ -189,7 +183,6 @@ const bulkFailureCode = (error: unknown, action: BulkCardAction): string => {
   return "INTERNAL";
 };
 
-/** `applyBulkCardAction`. */
 export const applyBulkCardAction = (
   ctx: WriteContext,
   args: {

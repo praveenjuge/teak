@@ -86,7 +86,6 @@ public struct IndexedCard: Hashable, Sendable {
         candidates.lazy.compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }
     }
 
-    /// FNV-1a, which stays the same from one launch to the next.
     private static func hash(_ text: String) -> String {
         var value: UInt64 = 0xcbf2_9ce4_8422_2325
         for byte in text.utf8 {

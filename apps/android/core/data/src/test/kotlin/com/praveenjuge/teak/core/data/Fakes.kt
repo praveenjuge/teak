@@ -29,18 +29,14 @@ import kotlinx.serialization.json.jsonObject
 import java.io.File
 import java.util.Base64
 
-/** `/v1` without a server: each call is recorded, and answered by [responses], by the call's `operationId`. */
 class FakeTeakApi : TeakApi {
     val calls = mutableListOf<V1Request>()
     val responses = mutableMapOf<String, (V1Request) -> JsonElement>()
 
-    /** Writes fail as they do offline. */
     var offline = false
 
-    /** The device is online, but each call's connection drops before the reply comes. */
     var dropsMidCall = false
 
-    /** Reads fail as they do offline, too. */
     var readsOffline = false
 
     override fun subscribe(request: V1Request): Flow<Result<JsonElement>> {
@@ -65,21 +61,16 @@ class FakeTeakApi : TeakApi {
 
     override val connectedNow: Boolean get() = !offline
 
-    /** Whether calls are signed in as the account. */
     var authenticated = true
     override val authenticatedNow: Boolean get() = authenticated
 }
 
-/** The value of query parameter [name], or null. */
 fun V1Request.param(name: String): String? = query.firstOrNull { it.first == name }?.second
 
-/** Every value of query parameter [name]. */
 fun V1Request.params(name: String): List<String> = query.filter { it.first == name }.map { it.second }
 
-/** The JSON body as an object; empty when there's none. */
 val V1Request.json: JsonObject get() = body as? JsonObject ?: JsonObject(emptyMap())
 
-/** `/v1`'s 404, as [HttpTeakApi] reports it. */
 fun notFound() = HttpTeakApi.failure(404, """{"code":"NOT_FOUND","error":"Card not found"}""")
 
 class InMemorySessionStore : SessionStore {
@@ -90,7 +81,6 @@ class InMemorySessionStore : SessionStore {
         this.session = session
     }
     override suspend fun clearSession() {
-        // The real store suspends here (it moves to the IO dispatcher), so a cancelled caller stops before clearing.
         yield()
         session = null
     }
@@ -182,10 +172,6 @@ class FakeOfflineCopies : OfflineCopies {
     }
 }
 
-/**
- * `/v1` answers as Teak writes them, built from the generated `V1Wire` models so each carries every field the
- * contract requires. [fields] go over the required ones, for what a test is about.
- */
 object V1Answers {
     fun <A> json(serializer: KSerializer<A>, value: A): JsonElement = teakJson.encodeToJsonElement(serializer, value)
 

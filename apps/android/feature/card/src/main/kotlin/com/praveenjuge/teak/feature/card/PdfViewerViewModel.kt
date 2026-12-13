@@ -28,7 +28,6 @@ import java.io.Closeable
 import java.io.File
 import java.io.IOException
 
-/** A page's size in PDF points, for laying out the page before it's rendered. */
 data class PdfPageSize(val width: Int, val height: Int) {
     val ratio: Float get() = width.coerceAtLeast(1).toFloat() / height.coerceAtLeast(1)
 }
@@ -41,17 +40,11 @@ sealed interface PdfLoad {
 
 data class PdfViewerUiState(
     val title: UiText? = null,
-    /** The card's file, which "Open in another app" falls back to before the download finishes. */
     val fileUrl: String? = null,
-    /** The downloaded PDF, shared with other apps through a content URI. */
     val file: File? = null,
     val load: PdfLoad = PdfLoad.Loading,
 )
 
-/**
- * Reads a card's PDF in the app: downloads it to the cache once, then renders pages on demand at the width
- * they're shown, off the main thread.
- */
 @HiltViewModel(assistedFactory = PdfViewerViewModel.Factory::class)
 class PdfViewerViewModel @AssistedInject constructor(
     @Assisted private val cardId: String,
@@ -71,7 +64,6 @@ class PdfViewerViewModel @AssistedInject constructor(
         if (_uiState.value.load == PdfLoad.Failed) load()
     }
 
-    /** Renders page [index] [widthPx] wide, or null when the PDF is closed or the page can't render. */
     suspend fun render(index: Int, widthPx: Int): Bitmap? = withContext(Dispatchers.IO) {
         runCatching { document?.render(index, widthPx) }.getOrNull()
     }
@@ -107,7 +99,6 @@ class PdfViewerViewModel @AssistedInject constructor(
     }
 }
 
-/** An open PDF. PdfRenderer has one page open at a time, so rendering and closing take turns. */
 private class OpenPdf(private val descriptor: ParcelFileDescriptor, private val renderer: PdfRenderer) : Closeable {
     val pages: List<PdfPageSize> = (0 until renderer.pageCount).map { index ->
         renderer.openPage(index).use { PdfPageSize(it.width, it.height) }
@@ -116,7 +107,6 @@ private class OpenPdf(private val descriptor: ParcelFileDescriptor, private val 
 
     fun render(index: Int, widthPx: Int): Bitmap? = synchronized(this) {
         if (closed || index !in pages.indices) return null
-        // Rendered no wider than a large phone screen, so a few pages stay well inside the memory budget.
         val width = widthPx.coerceIn(1, MAX_PAGE_WIDTH_PX)
         val height = (width / pages[index].ratio).toInt().coerceIn(1, MAX_PAGE_WIDTH_PX * 4)
         val bitmap = createBitmap(width, height)
@@ -142,8 +132,6 @@ private class OpenPdf(private val descriptor: ParcelFileDescriptor, private val 
             var renderer: PdfRenderer? = null
             var opened: OpenPdf? = null
             try {
-                // A damaged or locked PDF throws here, or a damaged page while its size is read: the renderer
-                // and the file are closed and the error goes to the caller.
                 renderer = PdfRenderer(descriptor)
                 opened = OpenPdf(descriptor, renderer)
                 return opened

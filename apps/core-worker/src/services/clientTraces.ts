@@ -32,7 +32,6 @@ export const POSTHOG_TRACES_URL = `${POSTHOG_INGEST_HOST}/i/v1/traces`;
 
 export const CORE_WORKER_SERVICE = "teak-core-worker";
 
-/** The app's span a request carries on, if the app sampled its trace. */
 export const sampledParent = (
   headers: globalThis.Headers
 ): Option.Option<Tracer.ExternalSpan> =>
@@ -40,7 +39,6 @@ export const sampledParent = (
     Option.filter((span) => span.sampled)
   );
 
-/** An OTLP tracer whose spans go to PostHog with `token`. */
 export const posthogTracerLayer = (
   token: Redacted.Redacted<string>
 ): Layer.Layer<never> =>
@@ -49,7 +47,6 @@ export const posthogTracerLayer = (
     OtlpTracer.make({
       url: POSTHOG_TRACES_URL,
       headers: { Authorization: `Bearer ${Redacted.value(token)}` },
-      // One request's spans leave in one batch, when its scope closes.
       exportInterval: "1 minute",
       resource: { serviceName: CORE_WORKER_SERVICE, attributes: {} },
       sampler: { ratio: 0, parentBased: true },
@@ -60,7 +57,6 @@ export const posthogTracerLayer = (
     Layer.provide(FetchHttpClient.layer)
   );
 
-/** Whether this run's spans are exported in an app's sampled trace. */
 export const ClientTrace = Context.Reference<boolean>("teak/ClientTrace", {
   defaultValue: () => false,
 });
@@ -85,7 +81,6 @@ export const exportedUnder =
       return yield* self.pipe(
         Effect.withParentSpan(parent),
         Effect.provideContext(context),
-        // The run may be one the Worker left untraced (TRACE_SAMPLE_RATE).
         Effect.provideService(References.TracerEnabled, true),
         Effect.provideService(ClientTrace, true),
         Effect.ensuring(
@@ -120,10 +115,6 @@ export const inClientTrace =
       );
     });
 
-/**
- * The `traceparent` to hand a vault call, so the vault's spans join the
- * app's trace: only inside an exported trace, else undefined.
- */
 export const traceparentForVault: Effect.Effect<string | undefined> =
   Effect.gen(function* () {
     if (!(yield* ClientTrace)) {

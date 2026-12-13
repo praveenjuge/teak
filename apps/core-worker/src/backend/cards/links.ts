@@ -46,11 +46,6 @@ export const cardLinksMayChange = (
   return mayHaveCardLinks(previous.content) || mayHaveCardLinks(card.content);
 };
 
-/**
- * `syncCardLinks`: rebuilds the card's outgoing rows from its content as it
- * is when the follow-up runs, so the last write wins. Only the owner's other
- * cards get rows.
- */
 const syncCardLinks = (ctx: WriteContext, cardId: string) => {
   const card = ctx.docs.get<CardDoc>(cards, cardId);
   const existing = outgoing(ctx, cardId, MAX_CARD_LINKS * 2);
@@ -91,12 +86,10 @@ const syncCardLinks = (ctx: WriteContext, cardId: string) => {
   }
 };
 
-/** `scheduleCardLinkSync`. */
 export const scheduleCardLinkSync = (ctx: WriteContext, cardId: string) => {
   ctx.schedule(() => syncCardLinks(ctx, cardId));
 };
 
-/** `deleteCardLinksForCard`: a deleted card's rows, both ways. */
 const deleteCardLinksForCard = (ctx: WriteContext, cardId: string) => {
   const out = outgoing(ctx, cardId, DELETE_PAGE_SIZE);
   const into = incoming(ctx, cardId, DELETE_PAGE_SIZE - out.length);
@@ -108,7 +101,6 @@ const deleteCardLinksForCard = (ctx: WriteContext, cardId: string) => {
   }
 };
 
-/** `scheduleDeletedCardLinkCleanup`. */
 export const scheduleDeletedCardLinkCleanup = (
   ctx: WriteContext,
   cardId: string

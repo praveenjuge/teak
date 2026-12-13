@@ -13,7 +13,6 @@ const EXTENSION_ROOT = fileURLToPath(
 const BUILD_DIR = join(EXTENSION_ROOT, ".output/chrome-mv3-dev");
 const STAMP = join(BUILD_DIR, "teak-e2e-api-origin.txt");
 
-/** The id `key` in `apps/extension/wxt.config.ts` pins. */
 export const EXTENSION_ID = "negnmfifahnnagnbnfppmlgfajngdpob";
 export const extensionPage = (page: string) =>
   `chrome-extension://${EXTENSION_ID}/${page}`;
@@ -94,7 +93,6 @@ const extensionContext = () => {
   return current.cdp;
 };
 
-/** Opens one of the extension's pages in the attempt's active tab. */
 export const openExtensionPage = (page: string) =>
   Effect.runPromise(
     Effect.gen(function* () {
@@ -106,7 +104,6 @@ export const openExtensionPage = (page: string) =>
     })
   );
 
-/** Answers every tab's requests for `pattern` with a small HTML page. */
 export const serveHtml = (pattern: RegExp, html: string) =>
   Effect.runPromise(
     Effect.gen(function* () {

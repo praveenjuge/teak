@@ -30,7 +30,6 @@ export const parseArxivId = (url: string): string | null => {
 
 export const arxivPdfUrl = (id: string) => `https://arxiv.org/pdf/${id}`;
 
-/** True only for the canonical PDF link of a paper, the one Save PDF stores. */
 export const isArxivPdfUrl = (url: string): boolean => {
   const id = parseArxivId(url);
   return id !== null && url === arxivPdfUrl(id);

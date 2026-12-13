@@ -39,8 +39,6 @@ export function parseBookmarksHtml(html: string): ParsedBookmarkItem[] {
           return;
         }
         if (name === "dl") {
-          // Exports leave <DT> and <p> open, so only folder lists count as
-          // nesting.
           if (lists.length >= 128) {
             throw new Error("Bookmark HTML nesting exceeds its limit");
           }

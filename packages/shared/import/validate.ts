@@ -51,18 +51,12 @@ export interface ImportCardInput {
   createdAt?: number;
   file?: ImportFileInput;
   folders?: string[];
-  /**
-   * Passages highlighted in the source, for a link: they become highlights,
-   * found in the article once Teak has it.
-   */
   highlights?: ImportHighlightInput[];
   isArchived?: boolean;
   isFavorited?: boolean;
   metadataTitle?: string;
   notes?: string;
-  /** A pinned card's place among the pins; only pinned cards have it. */
   pinPosition?: number;
-  /** When the card was last saved; exports before re-saves have none. */
   savedAt?: number;
   tags?: string[];
   type: ImportCardType;
@@ -162,11 +156,6 @@ function importFolderNames(raw: unknown): string[] | undefined {
   return names.length ? names : undefined;
 }
 
-/**
- * `text` trimmed, then cut to `max` characters. Overlapping highlights merge
- * into one that can run past the quote limit, and Teak's export writes it as
- * it is: the passage's start still finds it in the article.
- */
 const clipHighlightText = (text: string, max: number): string => {
   const trimmed = text.trim();
   return highlightLength(trimmed) > max

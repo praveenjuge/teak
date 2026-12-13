@@ -61,7 +61,6 @@ export const handoffProblem = (
   }
 };
 
-/** Checks the downloaded package against the build job's descriptor. */
 export const checkHandoff = Effect.fn("apple.checkHandoff")(function* () {
   const fs = yield* FileSystem.FileSystem;
   const platform = yield* currentPlatform;
@@ -265,7 +264,6 @@ export const appInfoId = (infos: unknown) => {
   return pick(inFlight ?? rows[0], ["id"]);
 };
 
-/** Whether the age rating declares no social media. */
 export const declaresNoSocialMedia = (rating: unknown) =>
   pick(rating, ["data", "attributes", "socialMedia"]) === "false" &&
   pick(rating, ["data", "attributes", "socialMediaAgeRestricted"]) === "false";
@@ -310,7 +308,6 @@ export const ageRating = Effect.fn("apple.ageRating")(function* () {
   }
 });
 
-/** Why asc's submit reply isn't a submission of `versionId`, if it isn't. */
 export const submitProblem = (
   reply: unknown,
   versionId: string,
@@ -328,11 +325,6 @@ export const submitProblem = (
   }
 };
 
-/**
- * Uploads the package, waits for it to be VALID, attaches it and submits it
- * for review (asc publish); a manifest-proven build is already uploaded, so
- * it only needs review submit.
- */
 export const submit = Effect.fn("apple.submit")(function* () {
   const platform = yield* currentPlatform;
   const appId = yield* env("ASC_APP_ID");
@@ -394,7 +386,6 @@ export const submit = Effect.fn("apple.submit")(function* () {
   );
 });
 
-/** The version isn't in review yet. */
 class NotInReview extends Data.TaggedError("NotInReview") {}
 
 /**
@@ -538,7 +529,6 @@ export const prove = Effect.fn("apple.prove")(function* () {
       mode: 0o600,
     })
     .pipe(Effect.orDie);
-  // Version Tag creates the release with the tag.
   yield* uploadAssets([path], tag);
   yield* summary(
     [
@@ -550,7 +540,6 @@ export const prove = Effect.fn("apple.prove")(function* () {
   );
 });
 
-/** The job names that failed in this run, from the Actions API. */
 export const failedJobs = Effect.fn("apple.failedJobs")(function* () {
   const platform = yield* currentPlatform;
   const names = (yield* gh([
@@ -573,7 +562,6 @@ export const failedJobs = Effect.fn("apple.failedJobs")(function* () {
   yield* output({ failed: String(failed) });
 });
 
-/** asc's status and review doctor, saved for the release issue (redacted there). */
 export const diagnostics = Effect.fn("apple.diagnostics")(function* () {
   const fs = yield* FileSystem.FileSystem;
   const platform = yield* currentPlatform;

@@ -34,10 +34,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
-// How each `/v1` answer, read into its generated model (`V1Wire`, from the Effect Schemas in packages/api), becomes
-// one of the app's own models. A list's card carries the fields `include=metadata,processing` adds; the rest stay null.
 
-/** The app's card type, or null for one this version doesn't know yet. */
 internal fun cardType(wire: String): CardType? = CardType.fromWire(wire)
 
 internal fun V1Wire.CardListItem.toSummary(): CardSummary? = CardSummary(
@@ -66,7 +63,6 @@ internal fun V1Wire.CardListItem.toSummary(): CardSummary? = CardSummary(
     },
 )
 
-/** A page of cards; a card of a type this version doesn't know yet is left out. */
 internal fun V1Wire.CardsPageResponse.toSummaryPage() = CardSummaryPage(
     items.mapNotNull { it.toSummary() },
     isDone = !pageInfo.hasMore,
@@ -133,12 +129,10 @@ private fun V1Wire.Card.fileMetadata(): FileMetadata? {
     return facts.takeUnless { it == FileMetadata() }
 }
 
-/** `filePreview` is an open object; the app reads the counts it shows. */
 private fun filePreviewFacts(json: JsonElement): FilePreviewFacts? =
     runCatching { teakJson.decodeFromJsonElement(FilePreviewFacts.serializer(), json) }.getOrNull()
 
 private fun V1Wire.Card.metadata(): CardMetadata? {
-    // `/v1` gives a link preview's fields only once it was read, which the app calls a successful preview.
     val preview = LinkPreview(
         title = linkPreviewTitle,
         description = linkPreviewDescription,
@@ -178,7 +172,6 @@ private fun V1Wire.TagOperationKind.toKind() = when (this) {
     else -> TagOperationKind.Rename
 }
 
-/** A status this version doesn't know yet reads as still running, so the app keeps following it. */
 private fun V1Wire.TagOperationStatus.toStatus() = when (this) {
     V1Wire.TagOperationStatus.Completed -> TagOperationStatus.Completed
     V1Wire.TagOperationStatus.Failed -> TagOperationStatus.Failed
@@ -212,7 +205,6 @@ internal fun linkedCard(id: String, title: String?, type: String) = cardType(typ
 internal fun V1Wire.GetAuthConfigAnswer.toAuthMode() =
     AuthMode(primary, signupsDisabled, authKitClientId, AuthMode.MinimumAppVersions(minimumAppVersions.android))
 
-/** `/v1/me`'s account, as the app shows it. */
 val V1Wire.GetMeAnswer.Data.currentUser: CurrentUser
     get() = CurrentUser(
         id = id,

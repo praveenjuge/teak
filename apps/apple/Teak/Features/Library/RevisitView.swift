@@ -23,7 +23,6 @@ final class RevisitModel {
     @ObservationIgnored private var cursor: String?
     @ObservationIgnored private var seed = ShuffleSeed.next(after: nil)
     @ObservationIgnored private var history: [(id: String, archived: Bool)] = []
-    /// A dealt deck that hasn't sent `revisit_finished` yet.
     @ObservationIgnored private var isReporting = false
 
     init(backend: TeakBackend, library: LibraryModel) {
@@ -41,7 +40,6 @@ final class RevisitModel {
     }
 
     func deal(startOver: Bool = false) async {
-        // An archive or undo under way still points into this deck's history.
         guard !isPending else { return }
         finish(completed: false)
         if startOver {
@@ -106,7 +104,6 @@ final class RevisitModel {
         if current == nil { finish(completed: true) }
     }
 
-    /// Reports the deck once, as the web does: `completed` when it reached its end, otherwise when it closed early.
     func finish(completed: Bool) {
         guard isReporting else { return }
         isReporting = false
@@ -181,7 +178,6 @@ struct RevisitView: View {
                 }
         }
         #if os(macOS)
-        // Shorter than the library window's least height, so the sheet and its Close button stay inside it.
         .frame(minWidth: 460, minHeight: 440, idealHeight: 520)
         #endif
         .focusable()
@@ -238,8 +234,6 @@ struct RevisitView: View {
             GeometryReader { proxy in
                 let width = min(proxy.size.width, 380)
                 VStack(spacing: 10) {
-                    // The tile's own height, capped to the room: the grid's estimate
-                    // is shorter than a note, quote or link and cut their last line off.
                     CardTile(card: card, width: width)
                         .frame(maxHeight: max(proxy.size.height - 40, 80), alignment: .top)
                         .fixedSize(horizontal: false, vertical: true)

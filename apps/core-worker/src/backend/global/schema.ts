@@ -73,7 +73,6 @@ export const apiIdempotencyKeys = sqliteTable(
     state: text("state", { enum: ["pending", "completed"] }).notNull(),
     leaseToken: text("lease_token"),
     responseStatus: integer("response_status").notNull(),
-    // Any value, `null` stored as the JSON text `null`.
     responseBody: text("response_body", { mode: "json" }).notNull(),
     expiresAt: integer("expires_at").notNull(),
     createdAt: integer("created_at").notNull(),
@@ -88,7 +87,6 @@ export const apiIdempotencyKeys = sqliteTable(
   ]
 );
 
-/** `accountDeletionStates`: an account deletion's progress. */
 export const accountDeletionStates = sqliteTable(
   "account_deletion_states",
   {
@@ -132,10 +130,6 @@ export const accountStorageObjects = sqliteTable(
   ]
 );
 
-/**
- * `inboundEmailSettings`: whether mail from an account's sign-in
- * address to save@ becomes cards, checked before the sender's vault opens.
- */
 export const inboundEmailSettings = sqliteTable(
   "inbound_email_settings",
   {
@@ -259,7 +253,6 @@ export const apiKeys = sqliteTable(
     index("api_keys_lookup_prefix").on(t.lookupPrefix),
     index("api_keys_owner_status").on(t.ownerId, t.status),
     index("api_keys_owner_env_status").on(t.ownerId, t.env, t.status),
-    // A `/v1` call's key is looked up by its hash.
     index("api_keys_hash").on(t.hash),
   ]
 );
@@ -273,10 +266,8 @@ export const sweepRuns = sqliteTable(
   "sweep_runs",
   {
     id: text("id").primaryKey(),
-    /** The tasks every account runs, as JSON text. */
     tasks: text("tasks", { mode: "json" }).$type<string[]>().notNull(),
     startedAt: whole("started_at").notNull(),
-    /** Accounts queued; set once every message is sent. */
     enqueued: whole("enqueued").notNull(),
     done: whole("done").notNull(),
     failed: whole("failed").notNull(),

@@ -40,7 +40,6 @@ export type NewSave =
   | { kind: "content"; input: SaveToTeakInput }
   | { kind: "asset"; assetUrl: string; link?: true };
 
-/** What the background does once a link or text reaches Teak. */
 export class SaveHooks extends Context.Service<
   SaveHooks,
   {
@@ -63,22 +62,17 @@ export class SaveHooks extends Context.Service<
 export class SaveQueue extends Context.Service<
   SaveQueue,
   {
-    /** Stores a new save and sends it. */
     readonly enqueue: (
       save: NewSave,
       options?: { interactive?: boolean; pageSnapshot?: PageSnapshot | null }
     ) => Effect.Effect<TeakSaveResponse>;
-    /** Sends a stored save, or joins the send already running for it. */
     readonly run: (
       save: PendingSave,
       interactive: boolean,
       pageSnapshot?: PageSnapshot | null
     ) => Effect.Effect<TeakSaveResponse>;
-    /** Sends every stored save; the first that didn't finish, if any. */
     readonly resume: Effect.Effect<TeakSaveResponse | undefined>;
-    /** Saves waiting in the queue that aren't being sent right now. */
     readonly waitingIds: Effect.Effect<string[]>;
-    /** Drops every waiting save. */
     readonly discardWaiting: Effect.Effect<void>;
   }
 >()("teak/extension/SaveQueue") {
@@ -90,7 +84,6 @@ export class SaveQueue extends Context.Service<
       const hooks = yield* SaveHooks;
       const running = yield* FiberMap.make<string, TeakSaveResponse, never>();
       const owner = captureOwner;
-      // A store that fails leaves the save where it was; the send still answers.
       const quietly = <E>(effect: Effect.Effect<void, E>) =>
         Effect.ignore(effect, { log: "Warn" });
 

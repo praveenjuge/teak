@@ -22,12 +22,7 @@ import {
   sweepFinishedLinkPastes,
 } from "./pasteLinks";
 
-// `card/pasteLinks.ts` in the backend: a paste saves its first ten links in
-// the write that starts it, then batch by batch as vault tasks; its answers
-// and the job's counts match.
-
 let world: Scenario;
-// Real time: writes made through the routes (`writeApp`) run at it.
 const NOW = Date.now();
 
 beforeEach(async () => {
@@ -42,7 +37,6 @@ const prepare = (now: number) => ({
   teakUserId: TEAK_USER,
 });
 
-/** Runs the app write as `runAppWrite` does, answered in the app envelope. */
 const callApp = async (name: AppApiFunctionName, args: unknown, now = NOW) => {
   const write = LINK_PASTE_APP_WRITES[name];
   if (!write) {
@@ -216,7 +210,6 @@ describe("saving batches", () => {
       attempts: 0,
       status: "running",
     });
-    // A token refills every 2 s at 30 a minute.
     expect(tasks()).toMatchObject([
       {
         name: LINK_PASTE_TASK,
@@ -234,7 +227,6 @@ describe("saving batches", () => {
   });
 
   test("retries a link that failed for no stated reason, then gives up on it", async () => {
-    // A trigger makes every new card's insert throw a plain Error.
     vaultRun(
       world.stores.vault
         .sql`CREATE TRIGGER refuse_cards BEFORE INSERT ON cards BEGIN SELECT RAISE(ABORT, 'no'); END`

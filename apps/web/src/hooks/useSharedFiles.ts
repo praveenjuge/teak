@@ -8,23 +8,17 @@ import { fire, useScoped } from "@/lib/scoped";
 import { discardSharedFiles, takeSharedFiles } from "@/lib/share/sharedFiles";
 import { readNow, removeNow, storedKey, Text, writeNow } from "@/lib/storage";
 
-// The share sheet opens the installed app in its own window. Any other page
-// can also post a form to `/share`, so outside that window the files wait
-// for the person to say they meant to save them.
 const isInstalledAppWindow = () =>
   typeof window !== "undefined" &&
   window.matchMedia?.("(display-mode: standalone)").matches === true;
 
 const shareStorage = () => (typeof caches === "undefined" ? undefined : caches);
 
-// The library drops `share=<id>` from the address as it opens, so a share
-// that waits for Save is remembered for this tab, where a reload finds it.
 const pendingShare = storedKey("session", "teak:pending-share", Text);
 
 const readPendingShare = (): string | null =>
   Option.getOrNull(readNow(pendingShare));
 
-// Without storage, a reload before Save loses the share.
 const rememberPendingShare = (id: string | null) => {
   if (id) {
     writeNow(pendingShare, id);
@@ -77,7 +71,6 @@ export function useSharedFiles(id: string | null) {
         onDismiss: settle,
       });
     };
-    // Taken once: the share is handled even if this screen moves on.
     return takeSharedFiles(storage, shareId, { keep: ask }).pipe(
       Effect.orElseSucceed(() => null),
       Effect.flatMap((files) => Effect.sync(() => offer(files))),

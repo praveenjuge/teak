@@ -24,7 +24,6 @@ const originalEnvironment = Object.fromEntries(
 );
 const cookiePassword = "test-session-password-for-fixtures-only";
 process.env.WORKOS_CLIENT_ID = "client_web123";
-// The web app signs in as a public client, without an API key.
 Reflect.deleteProperty(process.env, "WORKOS_API_KEY");
 process.env.WORKOS_COOKIE_PASSWORD = cookiePassword;
 process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI = "http://localhost:3142/callback";
@@ -57,7 +56,6 @@ mock.module("@workos/authkit-tanstack-react-start", () => ({
   getSignUpUrl: authorizeUrl("createSignUp"),
 }));
 
-// The Core Worker's service binding, as the API at its public URL.
 mock.module("cloudflare:workers", () => ({
   env: {
     CORE_WORKER: {
@@ -96,7 +94,6 @@ const authorizeParams = (response: Response) => {
   return authorize.searchParams;
 };
 
-// The sign-up pause is cached for a minute; each test starts past it.
 let clock = Date.parse("2026-11-21T00:00:00Z");
 beforeEach(() => {
   clock += 10 * 60_000;

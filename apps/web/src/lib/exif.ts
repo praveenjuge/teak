@@ -10,7 +10,6 @@ export interface ImageExif {
   longitude?: number;
   make?: string;
   model?: string;
-  /** The camera's clock time as epoch ms, read as if that clock were UTC. */
   takenAtClock?: number;
   /** Minutes east of UTC the camera recorded, when the EXIF has an offset. */
   takenAtOffset?: number;
@@ -103,8 +102,6 @@ const formatTakenAt = (
   exif: ImageExif,
   locale: string | undefined
 ): string | null => {
-  // takenAtClock is the camera's clock time encoded as UTC, so it's formatted
-  // in UTC: a photo taken at 09:00 reads 09:00 wherever it's viewed.
   const clock = formatDate(
     exif.takenAtClock,
     { ...TAKEN_AT_FORMAT, timeZone: "UTC" },

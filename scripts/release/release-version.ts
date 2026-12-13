@@ -20,10 +20,6 @@ export class ReleaseVersionInvalid extends Data.TaggedError(
   "ReleaseVersionInvalid"
 )<{ readonly message: string }> {}
 
-/**
- * A release version: a stable semantic version, three components and
- * nothing more (no prerelease, no build).
- */
 export const releaseVersion = (
   value: string
 ): Result.Result<SemVer.SemVer, ReleaseVersionInvalid> => {
@@ -42,13 +38,11 @@ export const releaseVersion = (
   );
 };
 
-/** `[major, minor, patch]`; throws on anything but a release version. */
 export function parseVersion(value: string): number[] {
   const version = Result.getOrThrow(releaseVersion(value));
   return [version.major, version.minor, version.patch];
 }
 
-/** The next release: one more patch, or a new minor or major starting at 0. */
 export function assertNextRelease(previous: string, next: string) {
   const from = Result.getOrThrow(releaseVersion(previous));
   const to = Result.getOrThrow(releaseVersion(next));
@@ -64,22 +58,16 @@ export function assertNextRelease(previous: string, next: string) {
   }
 }
 
-/**
- * The package.json files whose version ships or labels something that ships.
- * Every other workspace is internal and carries no version.
- */
 export const releasedPackageFiles = [
   // The product version: tags, Android's versionName, Apple's release checks.
   "package.json",
   // teak-cli on npm.
   "apps/cli/package.json",
-  // The deployed Worker's telemetry ($app_version).
   "apps/core-worker/package.json",
   // Chrome Web Store and Firefox Add-ons (WXT reads it).
   "apps/extension/package.json",
   // The Raycast Store.
   "apps/raycast/package.json",
-  // The deployed web app's telemetry and sourcemap releases.
   "apps/web/package.json",
   // teak-sdk on npm.
   "packages/sdk/package.json",
@@ -189,7 +177,6 @@ export const lockstepMismatches = Effect.fn("lockstepMismatches")(function* (
     }
   }
   for (const relative of appleVersionSources) {
-    // A fixed list of version files inside the repository.
     const contents = yield* readIfThere(path.join(repoRoot, relative));
     if (contents === undefined) {
       mismatches.push(`${relative}: missing`);
@@ -208,7 +195,6 @@ export const lockstepMismatches = Effect.fn("lockstepMismatches")(function* (
   return mismatches;
 });
 
-/** Fails with `LockstepBroken` unless every version source is `expectedVersion`. */
 export const assertLockstep = Effect.fn("assertLockstep")(function* (
   repoRoot: string,
   expectedVersion: string

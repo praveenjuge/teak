@@ -8,9 +8,7 @@ import { useAppStore } from "@/lib/appStore";
 import { accountQueries } from "@/lib/queries/account";
 import { after, every, useScoped } from "@/lib/scoped";
 
-/** How often Plan reads the account again while it waits for Pro. */
 const POLL_MS = 2000;
-/** How long Plan waits for Pro before it stops reading. */
 const GIVE_UP_MS = 120_000;
 
 const CURRENT_USER_KEY = accountQueries.me().queryKey;
@@ -42,7 +40,6 @@ export function useCheckoutReturn(hasPremium: boolean | undefined): boolean {
         finish();
       });
     }
-    // Until the plan shows up, or the wait runs out.
     return Effect.all([
       every(POLL_MS, () => {
         Effect.runFork(

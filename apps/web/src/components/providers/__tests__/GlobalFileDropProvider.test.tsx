@@ -8,8 +8,6 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const realSonner = await import("@/components/ui/toast");
 
 let finalizeResult: Record<string, unknown>;
-// The real hooks, over a fake API: `createUpload` hands out an upload URL,
-// and `createCard` answers with `finalizeResult`, or refuses with its code.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const { refused } = await import("@/__tests__/helpers/v1Refusal");
 const transport = await createAppTransport();

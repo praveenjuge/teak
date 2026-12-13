@@ -40,7 +40,6 @@ class UploadWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result {
         val path = inputData.getString(KEY_PATH) ?: return Result.failure()
-        // Below the server's minimum version, or until the server says what it is, the staged file waits.
         if (gate.serverHoldsWrites(api)) return Result.retry()
         val name = inputData.getString(KEY_NAME) ?: File(path).name
         val file = StagedFile(
@@ -99,10 +98,6 @@ class UploadWorker @AssistedInject constructor(
     private fun continueQueue(name: String, error: TeakException): Result =
         Result.success(failureOutput(name, UploadOutcome.Failed, error))
 
-    /**
-     * The failure, with its catalog message when it has one, so the row reads in whatever language
-     * the app is in when it's shown. [Output.ERROR] keeps the message as it was thrown.
-     */
     private fun failureOutput(name: String, outcome: UploadOutcome, error: TeakException): Data {
         val message = (error.text as? UiText.Message)?.takeIf { text -> text.count == null && text.args.all { it is String } }
         return workDataOf(
@@ -147,7 +142,6 @@ class UploadWorker @AssistedInject constructor(
             ?.let { runCatching { it.readText().trim().toInt() }.getOrNull() }
             ?: 0
 
-    /** False when the count couldn't be saved. */
     private fun recordOfflineFailures(path: String, count: Int): Boolean {
         val file = StagingArea.slotOf(path)?.let(StagingArea::failuresOf) ?: return false
         return runCatching {
@@ -172,7 +166,6 @@ class UploadWorker @AssistedInject constructor(
             .setProgress(100, (progress * 100).toInt(), progress <= 0f)
             .build()
 
-    /** Creating the channel again only renames it, so its name follows the app's language. */
     private fun ensureChannel() {
         notifications.createNotificationChannel(
             NotificationChannel(

@@ -146,7 +146,6 @@ class MainActivity : ComponentActivity() {
 
         private val cardId = Regex("[a-z0-9]{16,64}")
 
-        /** The screen a shortcut's or a widget's intent asks for, or null for any other intent. */
         fun launchRequest(intent: Intent?): LaunchRequest? = when (intent?.action) {
             ACTION_NEW_NOTE -> LaunchRequest.NewNote
             ACTION_VOICE_MEMO -> LaunchRequest.VoiceMemo

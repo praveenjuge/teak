@@ -12,10 +12,6 @@ export interface TeakAuthState {
   refresh: () => void;
 }
 
-/**
- * Whether this Mac has a usable Teak sign-in. One Atom for the command, so
- * every view in it sees a sign-in or sign-out at once.
- */
 export const signedInAtom = Atom.make(Effect.map(teakAccessToken, Boolean));
 
 export function useTeakAuth(): TeakAuthState {

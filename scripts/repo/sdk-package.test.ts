@@ -32,7 +32,6 @@ ciTest(
           PATH: process.env.PATH,
           HOME: process.env.HOME,
           NPM_CONFIG_USERCONFIG: config,
-          // A proxy and its certificate, where the network needs them.
           ...Object.fromEntries(
             Object.entries(process.env).filter(
               ([key, value]) =>
@@ -65,8 +64,6 @@ ciTest(
     if (tarball) {
       tarball = resolve(tarball);
     } else {
-      // The build type-checks two entries and minifies Effect into the default
-      // one: seconds alone, far longer beside the rest of CI's tests.
       await run(
         [process.execPath, "--no-env-file", "run", "build"],
         workspace,

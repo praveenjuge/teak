@@ -158,7 +158,6 @@ export const fetchLinkPage = Effect.fn("fetchLinkPage")(function* (
   const { finalUrl, response } = fetched.success;
   if (isBotChallenge(response.headers)) {
     yield* discardBody(response);
-    // The site refused the fetcher, whatever status the challenge came with.
     return fail("http_error", { status: 403 });
   }
   if (!response.ok) {

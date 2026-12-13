@@ -186,7 +186,6 @@ export const rewriteCssUrls = (
 };
 
 export interface CssImport {
-  /** What follows the URL: `layer`, `supports()` and a media query list. */
   conditions: string;
   rule: string;
   url: string;
@@ -270,14 +269,9 @@ export const wrapImportedCss = (
 export const stripCssImports = (css: string): string =>
   css.replace(IMPORT_PATTERN, "");
 
-/** Drops a leading `@charset`, which means nothing inside `<style>`. */
 export const stripCharsetRule = (css: string): string =>
   css.replace(CHARSET_RULE, "");
 
-/**
- * Keeps `</style` and the like from ending the `<style>` element the CSS is
- * inlined into.
- */
 export const escapeStyleText = (css: string): string =>
   css.replace(/<\/(style)/giu, "<\\/$1").replace(/<!--/gu, "<\\!--");
 

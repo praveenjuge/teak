@@ -10,10 +10,6 @@ interface ImagePreviewProps {
 
 const TALL_IMAGE_RATIO = 1.5;
 
-/**
- * What the image shows, for its alt text: the card's own text, then Teak's
- * description of it, then its file name. "Image" only when there is none.
- */
 export const imageAltText = (
   card: Pick<ClientCard, "aiSummary" | "content" | "fileName">,
   fallback: string
@@ -22,7 +18,6 @@ export const imageAltText = (
     .map((value) => value?.trim())
     .find(Boolean) ?? fallback;
 
-/** Pulses where the media will be until it has loaded. */
 export const MEDIA_LOADING_CLASS = "animate-pulse bg-muted";
 
 // An image that hasn't loaded has no size yet (it's sized by its pixels), so

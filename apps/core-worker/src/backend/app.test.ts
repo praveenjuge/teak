@@ -17,7 +17,6 @@ interface Stubs {
 
 const vaultNames: string[] = [];
 
-// Each binding answers the way the real one does for the call the backend makes.
 const stubEnv = ({
   core = async () => ({ ai: true }),
   d1Migrations = async () => GLOBAL_MIGRATIONS,
@@ -26,7 +25,6 @@ const stubEnv = ({
   const env = {
     WORKOS_CLIENT_ID: CLIENT_ID,
     GLOBAL_DB: {
-      // Effect SQL binds, then reads every row.
       prepare: () => {
         const statement = {
           bind: () => statement,

@@ -35,13 +35,11 @@ export interface ConnectEnv {
   WORKOS_RESOURCE_ORIGIN?: string;
 }
 
-/** `findWorkosConnectIssuer`: the issuer, when it is one Teak trusts. */
 export const connectIssuer = (env: ConnectEnv): string | undefined => {
   const value = env.WORKOS_AUTHKIT_DOMAIN;
   return value && isWorkosIssuer(value) ? value : undefined;
 };
 
-/** `findWorkosResources`: the token audiences, Teak's when unset. */
 export const connectResources = (
   env: ConnectEnv
 ): WorkosResources | undefined => {
@@ -89,16 +87,9 @@ export const connectOwner = Effect.fnUntraced(function* (
       reason: rows.length ? "duplicate_mapping" : "missing_mapping",
     } satisfies ConsentAuthorization;
   }
-  // A session token's own claim stands in for the stored one there; here
-  // only the stored address counts, so an unset one is unverified.
   return checkSessionOwner(row, row.emailVerified === true);
 });
 
-/**
- * `checkConsent` then `authorizeConnectConsent`, without the rate limit: the
- * owner a verified token acts as. It writes the consent's first and latest
- * use.
- */
 export const consentAuthorization = Effect.fn("auth.consentAuthorization")(
   function* (
     db: GlobalDb,
@@ -155,7 +146,6 @@ export const consentAuthorization = Effect.fn("auth.consentAuthorization")(
         })}`
       );
     } else if (now - existing.lastSeenAt >= LAST_SEEN_INTERVAL_MS) {
-      // `touchConsent`: a parallel request may have moved it on already.
       yield* asGlobalFailure(
         sql`UPDATE workos_consents SET last_seen_at = ${now} WHERE id = ${existing._id} AND last_seen_at < ${now}`
       );
@@ -179,10 +169,6 @@ const TOKEN_REFUSALS = {
   jwks_unavailable: "jwks_unavailable",
 } as const;
 
-/**
- * A bearer that has a Connect token's shape, checked for `resource`: the
- * owner and client it acts as, or why it is refused.
- */
 export const connectCheck = Effect.fn("auth.connectCheck")(function* (
   env: ConnectEnv,
   db: GlobalDb,

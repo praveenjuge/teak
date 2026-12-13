@@ -11,7 +11,6 @@ const ROOT = join(import.meta.dir, "../../..");
 const WORKER_DIR = join(ROOT, "apps/core-worker");
 const STATE_ROOT = join(ROOT, ".agents/.state/core-worker");
 
-/** A step of starting the Core Worker failed; the stack log has its output. */
 export class CoreWorkerStartFailed extends Data.TaggedError(
   "CoreWorkerStartFailed"
 )<{ readonly message: string; readonly cause?: unknown }> {}
@@ -78,7 +77,6 @@ export interface DeployedWorker {
 export const readDeployedWorker = readJsonc(
   join(WORKER_DIR, "wrangler.jsonc")
 ).pipe(
-  // Only the fields this file reads are typed; the rest pass through.
   Effect.map((parsed) => parsed as DeployedWorker),
   Effect.mapError(
     (cause) =>
@@ -120,7 +118,6 @@ export const E2E_CORE_WORKER_OPTIONS: CoreWorkerOptions = {
 export const coreWorkerStateDir = (kind: CoreWorkerOptions["kind"]) =>
   join(STATE_ROOT, kind);
 
-/** The local Core Worker's Wrangler config and its fake AI Worker's. */
 export const coreWorkerConfigs = (
   deployed: DeployedWorker,
   ports: StackPorts,
@@ -167,7 +164,6 @@ export const coreWorkerConfigs = (
     },
     ...(options.containers
       ? {
-          // The deployed Containers, built from this checkout, one each.
           containers: deployed.containers.map((container) => ({
             ...container,
             name: `${LOCAL_CORE_WORKER}-${container.class_name.toLowerCase()}`,
@@ -275,12 +271,10 @@ export const coreWorkerConfigs = (
 };
 
 export interface RunningCoreWorker {
-  /** The `wrangler dev` process, which the scope stops with its group. */
   handle: ChildProcessSpawner.ChildProcessHandle;
   origin: string;
 }
 
-/** Builds the MCP card view, migrates local D1, then runs `wrangler dev`. */
 export const startCoreWorker = Effect.fn("startCoreWorker")(function* (
   ports: StackPorts,
   options: CoreWorkerOptions,
@@ -366,7 +360,6 @@ export const startCoreWorker = Effect.fn("startCoreWorker")(function* (
         workerConfig,
         "--config",
         fakeAiConfig,
-        // `--local` turns remote bindings off.
         ...(options.remote ? [] : ["--local"]),
         "--ip",
         "127.0.0.1",
@@ -377,17 +370,13 @@ export const startCoreWorker = Effect.fn("startCoreWorker")(function* (
         "--persist-to",
         persist,
         "--show-interactive-dev-session=false",
-        // `/__scheduled` runs a Cron Trigger tick on demand (the sweeps).
         "--test-scheduled",
       ],
       {
         cwd: WORKER_DIR,
         detached: true,
-        // Its Workers find each other in this checkout's registry, and no
-        // other checkout's Workers do.
         env: localWranglerEnv(env),
         extendEnv: false,
-        // Interrupt the group first, then force-stop whatever remains.
         killSignal: "SIGINT",
         forceKillAfter: "15 seconds",
         stdin: "ignore",

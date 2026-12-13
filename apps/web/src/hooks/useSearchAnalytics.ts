@@ -9,10 +9,6 @@ import { useMemo, useRef } from "react";
 import { useScoped } from "@/lib/scoped";
 import type { CardsSearchQueryArgs } from "../lib/cardsSearchState";
 
-/**
- * Reports each search once its answer has settled: how many cards it found,
- * and which qualifiers and operators it used.
- */
 export function useSearchAnalytics({
   active,
   cardsPending,
@@ -26,7 +22,6 @@ export function useSearchAnalytics({
   queryArgs: CardsSearchQueryArgs;
   resultCount: number;
   seekingFirstMatch: boolean;
-  /** A search by meaning can still add cards to an empty answer. */
   semanticPending: boolean;
 }) {
   const pending =

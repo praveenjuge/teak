@@ -11,7 +11,6 @@ import { LocaleProvider } from "./LocaleProvider";
 import { OfflineSync } from "./OfflineSync";
 import { WorkosAuthBoundary } from "./WorkosAuthBoundary";
 
-/** The providers every signed-in page sits in, fed by `loadAppSession`. */
 export default function AuthenticatedAppProvider({
   children,
   loading,

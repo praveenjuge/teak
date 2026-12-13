@@ -14,12 +14,8 @@ import type { WriteContext } from "../../../backend/writes/context";
 import { queueBackendEvent } from "../../../backend/writes/outbox";
 import { clearCardTranscript } from "./textContents";
 
-// A card's processing state across runs (`card/processingLifecycle.ts`): the
-// fresh state a reset run starts from, and the stages a dead run fails.
-
 type CardDoc = Doc<"cards">;
 
-/** `queueCardProcessingFailed`: the `card_processing_failed` event. */
 export const queueCardProcessingFailed = (
   ctx: WriteContext,
   args: {
@@ -57,10 +53,6 @@ const archiveStageAfterReset = (
   return { ...(archive ? { archive } : {}), ...(article ? { article } : {}) };
 };
 
-/**
- * `initializeCardProcessingState`: clears the card's AI output and starts
- * its stages over, for a run that resets it.
- */
 export const initializeCardProcessingState = (
   ctx: WriteContext,
   cardId: string,
@@ -97,7 +89,6 @@ export const initializeCardProcessingState = (
 
 const UNFINISHED_STAGE_STATUSES = new Set(["pending", "in_progress"]);
 
-/** `markUnfinishedCardStagesFailed`: the stages still waiting fail. */
 export const markUnfinishedCardStagesFailed = (
   ctx: WriteContext,
   context: { cardId: string; stages: readonly ProcessingStageKey[] },

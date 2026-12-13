@@ -55,7 +55,6 @@ const fakeWorkos = (
 
 const outbox = () => documents(world, vault.workflowDispatches);
 
-/** A call the Core Worker made to Polar's API. */
 interface PolarCall {
   body: unknown;
   method: string;
@@ -159,7 +158,6 @@ describe("API keys", () => {
 
   test("stops at ten active keys, and at the minting limit", async () => {
     for (let i = 0; i < 10; i++) {
-      // Each mint spends the minting limit; let it refill between them.
       vaultRun(world.writeStores.vault.sql`DELETE FROM rate_limits`);
       expect(
         (await writeApp(world, "apiKeys:createUserApiKey", {})).status
@@ -294,7 +292,6 @@ describe("Billing", () => {
       { id: "cus_new", userId: TEAK_USER, metadata: null },
     ]);
 
-    // The second checkout reuses the stored customer.
     await writeApp(
       world,
       "billing:createCheckoutLink",
@@ -416,7 +413,6 @@ describe("Account deletion", () => {
     const [owner] = await selectRows(global(), globalSchema.users);
     expect(owner?.deletionStartedAt).toBe(state?.startedAt ?? -1);
     expect(vaultIsDeleting(world.writeStores)).toBe(true);
-    // A second call while it runs is a no-op.
     expect(
       (await writeApp(world, "accountDeletion:deleteMyAccount")).status
     ).toBe(200);
@@ -452,7 +448,6 @@ describe("Account deletion", () => {
 
     expect(await continueAccountDeletion(deps())).toBeNull();
 
-    // Its backups went with it; another account's stayed.
     expect([...backups.objects.keys()]).toEqual([
       expect.stringContaining("teak_someone_else"),
     ]);
@@ -474,7 +469,6 @@ describe("Account deletion", () => {
     expect(owner?.deletedAt).toBeNumber();
     expect(owner?.name).toBeNull();
     expect(vaultIsDeleting(world.writeStores)).toBe(false);
-    // Beside what the card's save queued, the deletion's own work.
     expect(outbox().map((row) => row.kind)).toEqual(
       expect.arrayContaining([
         "deleteAnalyticsPerson",
@@ -531,7 +525,6 @@ describe("Account deletion", () => {
     );
     expect(state?.stage).toBe(4);
     expect(state?.failureCode).toBe("account_deletion_stage_4_failed");
-    // Not before it is due.
     expect(await continueAccountDeletion(deps())).toBe(retryAt);
     fakeWorkos(() =>
       Response.json(

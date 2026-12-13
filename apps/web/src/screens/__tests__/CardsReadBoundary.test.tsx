@@ -19,7 +19,6 @@ const { callV1, setAppApiTokenSource } = await import("@/lib/appApi");
 import.meta.env.VITE_PUBLIC_API_URL = "https://backend.example";
 setAppApiTokenSource(() => Effect.succeed("token"));
 
-/** What a read gets when the app API fails it. */
 const failedRead = async (name: string): Promise<Error> => {
   const realFetch = globalThis.fetch;
   globalThis.fetch = mock(() =>

@@ -123,7 +123,6 @@ export function SettingsList({
 }: {
   children: ReactNode;
   className?: string;
-  /** The list's accessible name, read before its items. */
   label?: string;
 }) {
   return (

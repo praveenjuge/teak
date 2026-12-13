@@ -43,29 +43,20 @@ import type { WriteCall } from "../backend/writes/serve";
 // Sync sockets are accepted, not hibernated: an app opens one only while it
 // has entries to send, and closes it once they're acknowledged.
 
-/** Who the Worker checked: the account and the app behind the socket. */
 export interface SyncCaller {
   readonly cardSource: ApiCardSource;
   readonly teakUserId: string;
 }
 
-/** How the vault applies one write: `UserVault.serveWrite`'s own path. */
 export type ApplyWrite<R> = (
   call: Extract<WriteCall, { kind: "v1" }>
 ) => Effect.Effect<ReadResponse, never, R>;
 
-/** How long one sync socket may stay open. */
 const MAX_SOCKET_MS = 10 * 60 * 1000;
 
-/**
- * Whether a write's answer means "try again later": the vault or a store
- * failed, or the account is rate limited. Anything else, a refusal included
- * (the card was deleted meanwhile, say), is the entry's outcome.
- */
 export const retriesLater = (status: number): boolean =>
   status >= 500 || status === 429;
 
-/** The sockets the Worker hands over, served by RpcServer as they arrive. */
 const socketServer = (sockets: Queue.Dequeue<Socket.Socket>) =>
   SocketServer.SocketServer.of({
     address: NetAddress.unixPathAddress("teak-sync"),
@@ -82,7 +73,6 @@ const socketServer = (sockets: Queue.Dequeue<Socket.Socket>) =>
       ),
   });
 
-/** Every client is the vault's owner: the Worker checked it at the upgrade. */
 const ownerOnly = Layer.succeed(
   EventLogServerUnencrypted.EventLogServerAuthorization,
   EventLogServerUnencrypted.EventLogServerAuthorization.of({
@@ -129,7 +119,6 @@ const handlersFor = <R>(caller: () => SyncCaller, apply: ApplyWrite<R>) => {
         url: `https://sync.invalid${write.path}`,
       });
       if (retriesLater(answer.status)) {
-        // The batch fails and the app sends it again later.
         return yield* Effect.die(
           new Error(`Sync write ${write.operationId} answered ${answer.status}`)
         );
@@ -168,7 +157,6 @@ const handlersFor = <R>(caller: () => SyncCaller, apply: ApplyWrite<R>) => {
   );
 };
 
-/** The sync server's layer: RpcServer over the handed-over sockets. */
 export const syncServerLayer = <R>(options: {
   readonly apply: ApplyWrite<R>;
   readonly caller: () => SyncCaller;
@@ -194,7 +182,6 @@ export const syncServerLayer = <R>(options: {
       Layer.effect(SqlClient.SqlClient)(
         Effect.map(
           VaultStorage,
-          // `vaultSqlClient` builds it as a `SqlClient` too.
           (storage) => storage.stores().vault.sql as VaultSqlClient
         )
       )
@@ -203,16 +190,11 @@ export const syncServerLayer = <R>(options: {
 
 export interface VaultSyncOptions<R> {
   readonly apply: ApplyWrite<R>;
-  /** Runs the server for as long as the object lives. */
   readonly fork: (
     effect: Effect.Effect<never, unknown, R | VaultStorage>
   ) => Fiber.Fiber<never, unknown>;
 }
 
-/**
- * One vault's sync server, started with the first socket and kept while the
- * object is awake.
- */
 export class VaultSync<R> {
   private caller: SyncCaller | null = null;
   private readonly sockets = Effect.runSync(Queue.unbounded<Socket.Socket>());
@@ -224,7 +206,6 @@ export class VaultSync<R> {
     this.options = options;
   }
 
-  /** Accepts a sync upgrade the Worker checked for `caller`. */
   accept(caller: SyncCaller): Response {
     this.caller = caller;
     this.start();
@@ -278,7 +259,6 @@ export class VaultSync<R> {
     this.server = fiber;
   }
 
-  /** Stops the server; sockets it held close with it. */
   close(): Effect.Effect<void> {
     const server = this.server;
     this.server = null;
@@ -292,7 +272,6 @@ const decodeSyncCaller = Schema.decodeUnknownOption(
   )
 );
 
-/** The caller the Worker handed over, or null when the header is missing. */
 export const syncCallerOf = (header: string | null): SyncCaller | null =>
   header
     ? Option.match(decodeSyncCaller(header), {

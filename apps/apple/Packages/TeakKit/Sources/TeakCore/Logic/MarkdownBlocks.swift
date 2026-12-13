@@ -112,8 +112,6 @@ public enum MarkdownBlocks {
         return cells.map { $0.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "\\|", with: "|") }
     }
 
-    /// The table whose header row is `lines[index]`, and the line after it. `table` is nil for one the web keeps
-    /// literal: aligned columns, or a row with a different number of cells.
     private static func table(_ lines: [String], at index: Int) -> (table: MarkdownTable?, end: Int)? {
         guard index + 1 < lines.count, !isBlank(lines[index]), indent(lines[index]) < 4 else { return nil }
         let delimiter = lines[index + 1]
@@ -137,7 +135,6 @@ public enum MarkdownBlocks {
         var blocks: [MarkdownBlock] = []
         let lines = lines(markdown)
         var index = 0
-        // Where the last list ended: a table right after it, or indented under it, is nested in it.
         var listEnd: Int?
         while index < lines.count {
             let line = lines[index]
@@ -205,7 +202,6 @@ public enum MarkdownBlocks {
                 if let table = found.table, !nested {
                     blocks.append(.table(table))
                 } else {
-                    // The web shows these as literal Markdown, so they keep their pipes here too.
                     blocks.append(.code(lines[index ..< found.end].joined(separator: "\n")))
                 }
                 index = found.end
@@ -228,7 +224,6 @@ public enum MarkdownBlocks {
             case let .heading(_, text): text
             case let .list(items): items.map { "\($0.marker) \($0.text)" }.joined(separator: "\n")
             case let .table(table):
-                // As the web's tiles read a table: cells joined by " · ", rows by " / ", empty ones left out.
                 ([table.header] + table.rows)
                     .map { $0.filter { !$0.isEmpty }.joined(separator: " · ") }
                     .filter { !$0.isEmpty }
@@ -239,7 +234,6 @@ public enum MarkdownBlocks {
             case let .paragraph(text): text
             }
             var plain = text.replacing(/\[([^\]]+)\]\([^)]*\)/) { String($0.1) }
-            // Again until nothing changes, so nested markers (`***both***`, `**~~gone~~**`) all go.
             var previous: String
             repeat {
                 previous = plain

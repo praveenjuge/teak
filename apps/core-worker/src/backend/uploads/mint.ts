@@ -31,7 +31,6 @@ import { appError, refuse, type WriteContext } from "../writes/context";
 
 export const UPLOAD_URL_EXPIRES_IN_SECONDS = 60 * 10;
 
-/** `validateUploadRequest`: Teak takes the file, by name, type and size. */
 export const validateUploadRequest = (args: {
   fileName: string;
   fileSize: number;
@@ -55,10 +54,6 @@ export const validateUploadRequest = (args: {
     })
   );
 
-/**
- * `ensureCardQuotaAvailable`: a free account at its card limit is refused
- * before anything is uploaded; Pro (or billing off) always passes.
- */
 export const ensureCardQuotaAvailable = (ctx: WriteContext): void => {
   if (ctx.account.deleting) {
     throw refuse(
@@ -78,15 +73,10 @@ export const ensureCardQuotaAvailable = (ctx: WriteContext): void => {
 };
 
 export interface PendingUpload {
-  /** The file's name as Teak keeps it. */
   fileName: string;
   key: string;
 }
 
-/**
- * `mintPendingUpload`'s checks, in a write: the file and the plan, and the
- * pending key it goes to. Throws a refusal with the app's codes.
- */
 export const planPendingUpload = (
   ctx: WriteContext,
   args: { fileName: string; fileSize: number; mimeType: string }
@@ -105,7 +95,6 @@ export const planPendingUpload = (
   };
 };
 
-/** `signPendingUpload`: the URL to PUT the file to, for ten minutes. */
 export const signPendingUpload = (
   env: CoreEnv,
   args: { fileSize: number; key: string; mimeType: string }
@@ -123,7 +112,6 @@ export const signPendingUpload = (
     }))
   );
 
-/** `ensureObjectOwnership` for a pending key a write planned. */
 export const pendingUploadRegistered = Effect.fn("uploads.registerPending")(
   function* (bg: BackgroundContext, key: string) {
     const registered = yield* registerOwnedObject(bg, {
@@ -136,7 +124,6 @@ export const pendingUploadRegistered = Effect.fn("uploads.registerPending")(
   }
 );
 
-/** `mintPendingUpload`: checks, registers and signs one file's upload. */
 export const mintPendingUpload = Effect.fn("uploads.mintPending")(function* (
   bg: BackgroundContext,
   args: { fileName: string; fileSize: number; mimeType: string }

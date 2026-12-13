@@ -10,20 +10,12 @@ import {
 import { isDocumentId } from "../reads/appApi";
 import { errorCode, refuse, type WriteContext } from "../writes/context";
 
-// Adding cards to a folder and taking them out, many at once
-// (`applyFolderMembershipToCards` in `folder/membership.ts`, and the API's
-// `changeFolderCardsForUser` in `publicApi/folders.ts`).
-
 export interface FolderMembershipResult {
   failedIds: string[];
   folderLimitIds: string[];
   updatedIds: string[];
 }
 
-/**
- * `applyFolderMembershipToCards`: each card in a savepoint of its own, so
- * one that fails is reported and the rest go on.
- */
 export const applyFolderMembershipToCards = (
   ctx: WriteContext,
   args: {

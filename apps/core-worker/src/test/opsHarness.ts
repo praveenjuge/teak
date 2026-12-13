@@ -11,20 +11,17 @@ import { runObserved } from "../services/observability";
 export const TEST_SECRET = "test-secret";
 export const TEST_ORIGIN = "https://files.teakvault.com";
 
-/** An op's result, or the `FilesOpError` it threw, flattened for asserts. */
 export interface OpTestResult {
   body: {
     data?: any;
     error?: {
       aiFacts?: FilesAiGenerationFacts;
       code: FilesErrorCode;
-      /** The failure's detail, without its code. */
       message: string;
       retryable: boolean;
     };
     ok: boolean;
   };
-  /** `"ok"`, or the failure's code. */
   outcome: "ok" | FilesErrorCode;
 }
 
@@ -53,7 +50,6 @@ const settle = (
     })
   );
 
-/** Runs an op in process, the way the Worker's workflows and queues do. */
 export const runOp = (
   env: Partial<FilesOpsEnv>,
   op: FilesOp | (string & {}),
@@ -71,7 +67,6 @@ export const runOp = (
     )
   );
 
-/** An op for `handleOp`. */
 export interface OpCall {
   op: FilesOp | (string & {});
   params: unknown;
@@ -82,7 +77,6 @@ export const opCall = (op: OpCall["op"], params: unknown): OpCall => ({
   params,
 });
 
-/** Runs an op in process with an execution context. */
 export const handleOp = (
   call: OpCall | Promise<OpCall>,
   env: FilesOpsEnv,
@@ -101,7 +95,6 @@ export const handleOp = (
     })
   );
 
-/** An op failure as an op throws it. */
 export const opError = (
   code: FilesErrorCode,
   { retryable = false } = {}

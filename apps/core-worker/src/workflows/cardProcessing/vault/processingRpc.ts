@@ -10,15 +10,11 @@ import { type CardPatch, patchCard } from "../../../backend/cards/cardWrites";
 import { cards } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";
 
-// A run's own reads and its stage marks (`card/processingRpc.ts`) and the
-// processing status it writes as it goes (`ai/mutations.ts`).
-
 type CardDoc = Doc<"cards">;
 
 const cardOf = (ctx: WriteContext, cardId: string) =>
   ctx.docs.get<CardDoc>(cards, cardId);
 
-/** `getR2KeyPrefix`: `""` in production, `dev/` in development. */
 export const keyPrefixOf = (ctx: WriteContext) =>
   parseFilesKeyPrefix(ctx.env.R2_KEY_PREFIX);
 

@@ -79,7 +79,6 @@ type SdkCall = (client: ReturnType<typeof createTeakClient>) => unknown;
 const running = (id: string) =>
   ({ id, status: "running", updatedAt: Date.now() }) as never;
 
-// One call of each member, or several when its arguments pick the operation.
 const SDK_SAMPLES = new Map<string, SdkCall | SdkCall[]>(
   Object.entries({
     "cards.bulk": (c) => c.cards.bulk("create", [{ content: "x" }]),
@@ -179,8 +178,6 @@ const UPLOAD_OPERATIONS = new Set([
   "createPageSnapshotUpload",
 ]);
 
-// Records the operation each request reaches. An upload is answered as one,
-// so the call goes on to its next step; the storage PUT is no operation.
 const recordingFetch = (reached: string[]) =>
   ((input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
@@ -235,7 +232,6 @@ const sdkMembers = () => {
   );
 };
 
-// Listed commands only: a renamed command kept for old scripts is hidden.
 const raycastTools = () => {
   const manifest = JSON.parse(
     readFileSync(

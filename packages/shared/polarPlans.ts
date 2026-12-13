@@ -58,7 +58,6 @@ interface PolarSubscriptionDates extends PolarSubscriptionLike {
   endsAt?: unknown;
 }
 
-/** What Settings › Plan shows about a Pro subscription. */
 export interface SubscriptionStatus {
   /** When a cancelled subscription stops (ISO 8601); null while it renews. */
   endsAt: string | null;
@@ -87,7 +86,6 @@ export const subscriptionStatusOf = (
   };
 };
 
-/** The query param Settings › Plan opens with after a finished checkout. */
 export const CHECKOUT_DONE_PARAM = "checkout";
 
 /**

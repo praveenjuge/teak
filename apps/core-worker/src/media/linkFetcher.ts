@@ -16,10 +16,6 @@ export interface LinkFetcherEnv {
 const DEFAULT_TIMEOUT_MS =
   SAFE_FETCH_MAX_DURATION_MS + CONTAINER_START_ALLOWANCE_MS;
 
-/**
- * Posts JSON to the link fetcher (`Containers`). `timeoutMs` covers reading
- * the response.
- */
 export const fetcherJson = (
   path: string,
   body: unknown,
@@ -36,11 +32,6 @@ export const fetcherJson = (
     })
   );
 
-/**
- * Posts a job to the link fetcher (`FETCHER_ARCHIVE_PATH`,
- * `FETCHER_ARTICLE_PATH`): `body` is the page, sent again to each instance
- * tried, and `job` its parameters. `timeoutMs` covers reading the response.
- */
 export const fetcherJob = (
   env: LinkFetcherEnv,
   path: string,
@@ -57,7 +48,6 @@ export const fetcherJob = (
     })
   ).pipe(Effect.provide(Containers.layer(env)));
 
-/** Leaves a job's response unread: cancels its body, ignoring a failure. */
 export const discardResponse = (response: Response): Effect.Effect<void> => {
   const { body } = response;
   return body
@@ -65,7 +55,6 @@ export const discardResponse = (response: Response): Effect.Effect<void> => {
     : Effect.void;
 };
 
-/** `fetcherJson` with the Containers from `env`. */
 export const fetcherPost = (
   env: LinkFetcherEnv,
   path: string,
@@ -77,7 +66,6 @@ export const fetcherPost = (
     Effect.provide(Containers.layer(env, random))
   );
 
-/** `fetcherPost` for async code, throwing what it threw before. */
 export const postToFetcher = (
   env: LinkFetcherEnv,
   path: string,

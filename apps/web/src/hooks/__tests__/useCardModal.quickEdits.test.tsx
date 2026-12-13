@@ -17,10 +17,8 @@ const write = (args: unknown) => {
   writes.push(args as Write);
   return new Promise<null>((resolve) => settles.push(() => resolve(null)));
 };
-// The real hooks, over a fake app API: every write goes to `write`.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
-// Opening a card records it for Recently opened, apart from the edits.
 const opened: unknown[] = [];
 transport.onCall((call) => {
   if (call.path === "recordCardOpened") {
@@ -79,7 +77,6 @@ async function renderHook(card: Record<string, unknown>) {
   return () => hook;
 }
 
-// Writes go out one at a time, a tick after they're made.
 const settleAll = () =>
   act(async () => {
     await transport.settle();

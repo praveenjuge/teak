@@ -62,13 +62,11 @@ export const THUMBNAIL_PENDING_ROLE = "thumbnail-override-pending";
 const UPLOAD_URL_EXPIRES_IN_SECONDS = 10 * 60;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
-/** The vault task that deletes a replaced image (`deleteReplacedThumbnail`). */
 export const DELETE_REPLACED_THUMBNAIL_TASK = "uploads.deleteReplacedThumbnail";
 
 const userPrefix = (env: WriteContext["env"], userId: string) =>
   filesCardKeyPrefix(parseFilesKeyPrefix(env.R2_KEY_PREFIX), userId);
 
-/** `buildPendingThumbnailKey`. */
 const pendingThumbnailKey = (ctx: WriteContext, cardId: string) =>
   buildCardObjectKey({
     envPrefix: parseFilesKeyPrefix(ctx.env.R2_KEY_PREFIX),
@@ -78,7 +76,6 @@ const pendingThumbnailKey = (ctx: WriteContext, cardId: string) =>
     fileName: `card-${cardId}`,
   });
 
-/** `isPendingThumbnailKeyFor`: an upload this card's own upload URL made. */
 const isPendingThumbnailKeyFor = (
   env: WriteContext["env"],
   userId: string,
@@ -100,7 +97,6 @@ const isPendingThumbnailKeyFor = (
 const isCardThumbnailKey = (cardId: string, key: string) =>
   key.includes(`/cards/${cardId}/${THUMBNAIL_ROLE}/`);
 
-/** `assertReplaceable`: the caller's link card, outside Trash. */
 const replaceableCard = (ctx: WriteContext, cardId: string): CardDoc => {
   const card = ctx.docs.get<CardDoc>(cards, cardId);
   if (!card) {
@@ -145,7 +141,6 @@ const rateLimited = (ctx: WriteContext, retryAfter?: number) =>
       : {}),
   } as Value);
 
-/** `consumeThumbnailChange`. */
 const consumeThumbnailChange = (ctx: WriteContext) => {
   const result = spendLimit(ctx, "thumbnailReplace", { key: ctx.teakUserId });
   if (!result.ok) {
@@ -153,7 +148,6 @@ const consumeThumbnailChange = (ctx: WriteContext) => {
   }
 };
 
-/** `createThumbnailUploadUrlHandler`: a URL to PUT the new image to. */
 const createThumbnailUploadUrl = Effect.fn("thumbnails.createUploadUrl")(
   function* (
     bg: BackgroundContext,
@@ -194,7 +188,6 @@ type ThumbnailChange =
   | { changeId: string; status: "written"; undoUntil: number }
   | { status: "accountDeleting" };
 
-/** `changeThumbnail`: the new image (or none), the old one kept for Undo. */
 const changeThumbnail = (
   ctx: WriteContext,
   card: CardDoc,
@@ -239,7 +232,6 @@ const refuseDecodedImage = (
 const deleteFinalizedObject = (bg: BackgroundContext, key: string) =>
   coreOp(bg.env, (core) => core.deleteObject({ key })).pipe(Effect.ignore);
 
-/** `setThumbnailForUser`: the uploaded image becomes the card's. */
 const setThumbnail = Effect.fn("thumbnails.set")(function* (
   bg: BackgroundContext,
   { cardId, fileKey }: { cardId: string; fileKey: string }
@@ -250,7 +242,6 @@ const setThumbnail = Effect.fn("thumbnails.set")(function* (
   if (!isCoreConfigured(bg.env)) {
     return yield* Effect.fail(new Error("files_worker_not_configured"));
   }
-  // `reserveThumbnailChange`.
   yield* bg.writing((ctx) => {
     replaceableCard(ctx, cardId);
     consumeThumbnailChange(ctx);
@@ -283,7 +274,6 @@ const setThumbnail = Effect.fn("thumbnails.set")(function* (
     yield* deleteFinalizedObject(bg, destinationKey);
     return yield* Effect.fail(refuse(refusal[0], refusal[1]));
   }
-  // `applyThumbnailOverride`.
   return yield* Effect.gen(function* () {
     const result = yield* bg.writing((ctx) => {
       const card = replaceableCard(ctx, cardId);
@@ -305,7 +295,6 @@ const setThumbnail = Effect.fn("thumbnails.set")(function* (
   }).pipe(Effect.onError(() => deleteFinalizedObject(bg, destinationKey)));
 });
 
-/** `resetThumbnailHandler`: back to the page's own image. */
 const resetThumbnail = (ctx: WriteContext, cardId: string) => {
   const card = replaceableCard(ctx, cardId);
   if (!card.thumbnailOverride) {
@@ -318,7 +307,6 @@ const resetThumbnail = (ctx: WriteContext, cardId: string) => {
     : { changeId: null, undoUntil: null };
 };
 
-/** `undoThumbnailChangeHandler`: the image before the last change, while Undo lasts. */
 const undoThumbnailChange = (
   ctx: WriteContext,
   { cardId, changeId }: { cardId: string; changeId: string }
@@ -356,7 +344,6 @@ const undoThumbnailChange = (
   return { status: "restored" as const };
 };
 
-/** `deleteReplacedThumbnail`: an image no longer shown nor kept for Undo goes. */
 const deleteReplacedThumbnail = (
   ctx: WriteContext,
   { cardId, storageKey }: { cardId: string; storageKey: string }

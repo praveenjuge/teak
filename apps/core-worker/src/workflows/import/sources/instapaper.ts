@@ -43,8 +43,6 @@ export function parseInstapaperCsv(csv: string): ParsedBookmarkItem[] {
     return linkItem(SOURCE, {
       url: table.cell(row, "url"),
       title: table.cell(row, "title"),
-      // The highlighted passage: a highlight, found once Teak has the
-      // article.
       highlights: [{ quote: table.cell(row, "selection") }],
       tags: parseTags(table.cell(row, "tags")),
       folders: name ? [name] : undefined,

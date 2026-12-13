@@ -9,8 +9,6 @@ import { after, useScoped } from "@/lib/scoped";
 import type { SearchSuggestionSources } from "../components/search/searchSuggestions";
 import { type FolderSummary, manualFolders } from "../lib/folders";
 
-// A failed request for a first tag summary is asked again this often, this
-// many times in all.
 const SUMMARY_RETRY_MS = 30_000;
 const SUMMARY_REQUESTS = 3;
 
@@ -22,7 +20,6 @@ export function useSearchSuggestionSources(
   // Someone who never opened Tags has no summary yet: ask for it, as Tags
   // does, and the reads that follow a write pick it up once it's built.
   const requestSummary = useMutation(v1Mutation("requestTagSummary")).run;
-  // A failed request is asked again a little later, a few times at most.
   const [request, setRequest] = useState<{
     sent: number;
     status: "failed" | "idle" | "sent";
@@ -37,7 +34,6 @@ export function useSearchSuggestionSources(
             setRequest(({ sent }) => ({ sent: sent + 1, status: "sent" }))
           ).pipe(
             Effect.andThen(
-              // The request outlives this step: "sent" ends it at once.
               requestSummary({}).pipe(
                 Effect.catch(() =>
                   Effect.sync(() =>

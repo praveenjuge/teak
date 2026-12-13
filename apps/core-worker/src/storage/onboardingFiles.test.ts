@@ -8,7 +8,6 @@ const SECRET = "test-secret";
 const ASSETS_DIR = join(import.meta.dir, "../../assets");
 const PREFIX = "users/1l7d0vx/cards/stored";
 
-// The assets server answers by path alone, like env.ASSETS.
 const assetsFromDisk = (): Fetcher =>
   ({
     fetch: async (input: RequestInfo | URL) => {

@@ -28,7 +28,6 @@ describe("Settings: plan and devices", () => {
         .getByRole("button", "Continue to checkout")
     ).toBeVisible();
 
-    // Another client saves a card; the page reads usage again on load.
     await library.create(`plan-usage ${Date.now()}`);
     await reloadApp(browser);
     await expect(current.getByText(`${before + 1} of 200 cards`)).toBeVisible({

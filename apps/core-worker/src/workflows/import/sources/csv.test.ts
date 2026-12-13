@@ -142,7 +142,6 @@ describe("source item helpers", () => {
     expect(parseSourceDate("2024-03-01 10:30:00+00:00")).toBe(
       Date.parse("2024-03-01T10:30:00+00:00")
     );
-    // Postgres and Rails write the zone after a space.
     expect(parseSourceDate("2024-01-02 10:00:00+00")).toBe(
       Date.UTC(2024, 0, 2, 10)
     );

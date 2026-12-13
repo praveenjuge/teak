@@ -72,10 +72,6 @@ class ShareActivity : ComponentActivity() {
         whenCurrent { viewModel.startAgain(items) }
     }
 
-    /**
-     * Saves only while this version may still sync. Below the server's minimum, Teak opens on its
-     * "Update Teak" screen instead, and nothing shared is saved.
-     */
     private fun whenCurrent(save: () -> Unit) {
         lifecycleScope.launch {
             updateGate.awaitAuthMode(UPDATE_CHECK_MS)
@@ -84,7 +80,6 @@ class ShareActivity : ComponentActivity() {
     }
 
     private companion object {
-        /** The cached minimum loads at once; a first launch waits this long for the live one. */
         const val UPDATE_CHECK_MS = 2_000L
     }
 

@@ -13,17 +13,11 @@ import type { ReadContext } from "../reads/context";
 import { exportJobs } from "../vault/schema";
 import { vaultDocuments } from "../vault/vaultSql";
 
-// The latest data export and whether another may start, as `dataExport.ts`
-// answers it, and its download link (`readExportDownloadUrl`).
-
 type ExportJobDoc = Doc<"exportJobs">;
 type VaultReader = Pick<ReadContext, "vault">;
 
-/** `RECENT_JOBS_SCAN`. */
 const RECENT_JOBS_SCAN = 50;
-/** `EXPORT_QUOTA_WINDOW_MS`: one export a week. */
 export const EXPORT_QUOTA_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
-/** `DOWNLOAD_URL_TTL_SECONDS`. */
 export const DOWNLOAD_URL_TTL_SECONDS = 15 * 60;
 export const ACTIVE_EXPORT_STATUSES: readonly string[] = ["pending", "running"];
 
@@ -66,10 +60,6 @@ export const newestJobs = (ctx: VaultReader, status?: string) =>
       .sql`${status ? ctx.vault.sql`WHERE status = ${status}` : ctx.vault.sql``} ORDER BY created_at DESC, creation_time DESC, id DESC LIMIT ${RECENT_JOBS_SCAN}`
   );
 
-/**
- * `readLastSuccessfulAt`: when the quota was last spent, from the recent
- * jobs and the recent ready ones.
- */
 export const lastSuccessfulAt = (ctx: VaultReader, recent: ExportJobDoc[]) => {
   const byStatus = vaultDocuments<ExportJobDoc>(
     ctx.vault,
@@ -89,7 +79,6 @@ export const lastSuccessfulAt = (ctx: VaultReader, recent: ExportJobDoc[]) => {
   return latest;
 };
 
-/** `readLatestExport`. */
 export const readLatestExport = (ctx: Pick<ReadContext, "now" | "vault">) => {
   const { now } = ctx;
   const jobs = newestJobs(ctx);
@@ -153,7 +142,6 @@ export const exportDownloadLink = Effect.fn("jobs.exportDownloadLink")(
   }
 );
 
-/** `exportDownloadLink` as a Promise. */
 export const exportDownloadUrl = (
   ...args: Parameters<typeof exportDownloadLink>
 ): Promise<string | null> => runRejectingAsThrown(exportDownloadLink(...args));

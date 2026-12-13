@@ -234,7 +234,6 @@ export const performStreamedHop = Effect.fn("performStreamedHop")(function* (
       ...factsOf(response),
     };
   }
-  // Stream callbacks outlive the request fiber.
   const context = yield* Effect.context<never>();
   const runFork = Effect.runForkWith(context);
   const runPromise = Effect.runPromiseWith(context);

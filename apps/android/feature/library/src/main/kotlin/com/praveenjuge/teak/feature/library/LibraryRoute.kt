@@ -155,7 +155,6 @@ fun LibraryRoute(
             onToggleFavorites = viewModel::toggleFavorites,
             onToggleArchive = viewModel::toggleArchive,
             onToggleTrash = viewModel::toggleTrash,
-            // Read from the field, not the state, which follows typing a moment later: a quick second tap turns it off.
             onToggleDone = {
                 toggleQualifier(SearchQualifier.Is(SearchIsValue.Done), !SearchQuery.parse(searchState.text.toString()).done)
             },
@@ -206,7 +205,6 @@ internal data class LibraryActions(
     val onOpenCard: (String) -> Unit = {},
     val onWriteNote: () -> Unit = {},
     val onBack: (() -> Unit)? = null,
-    /** Shows the Favorites, Archive and Trash chips; off where the rail has them. */
     val viewChips: Boolean = true,
     val onToggleFavorites: () -> Unit = {},
     val onToggleArchive: () -> Unit = {},
@@ -258,7 +256,6 @@ internal fun LibraryScreen(
     val undoLabel = tr("common.undo")
     LaunchedEffect(state.message) {
         val message = state.message ?: return@LaunchedEffect
-        // Dismiss even when leaving the screen cuts the snackbar short, so it doesn't come back later.
         try {
             val result = snackbarHostState.showSnackbar(
                 messageText.orEmpty(),
@@ -297,7 +294,6 @@ internal fun LibraryScreen(
             Column(Modifier.fillMaxSize()) {
                 var searchFocused by remember { mutableStateOf(false) }
                 val focusManager = LocalFocusManager.current
-                // Back hides the keyboard first; the next Back closes the suggestions instead of the screen.
                 BackHandler(enabled = searchFocused) { focusManager.clearFocus() }
                 LibrarySearchField(searchState, onFocusChange = { searchFocused = it })
                 val typed = searchState.text.toString()
@@ -434,7 +430,6 @@ private fun LibraryContent(state: LibraryUiState, selectedCardId: String?, actio
             modifier = Modifier.fillMaxSize(),
         ) {
             if (paged.cards.isEmpty()) {
-                // Scrollable so pull to refresh still works on an empty screen; at least as tall as it, so it's centered.
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     Column(
                         Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().heightIn(min = maxHeight),
@@ -456,7 +451,6 @@ private fun LibraryContent(state: LibraryUiState, selectedCardId: String?, actio
             } else {
                 LibraryGrid(state, selectedCardId, actions)
             }
-            // A new search or filter: the last cards stay while the first page of the new one comes.
             if (paged.isLoading && !paged.isRefreshing) {
                 LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
             }
@@ -550,7 +544,6 @@ private fun LibraryGrid(state: LibraryUiState, selectedCardId: String?, actions:
 
 private const val PINNED_ROW_KEY = "pinned-row"
 
-/** The pinned cards above the grid, in pin order, scrolling sideways, as on the web. */
 @Composable
 private fun PinnedRow(state: LibraryUiState, selectedCardId: String?, actions: LibraryActions, modifier: Modifier = Modifier) {
     val label = tr("native.library.pinned")
@@ -569,14 +562,12 @@ private fun PinnedRow(state: LibraryUiState, selectedCardId: String?, actions: L
 
 private val PinnedTileWidth = 156.dp
 
-/** A card's tile with its long-press menu. */
 @Composable
 private fun MenuTile(card: CardSummary, state: LibraryUiState, selectedCardId: String?, actions: LibraryActions, modifier: Modifier = Modifier) {
     val haptics = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
     var menuOpen by remember { mutableStateOf(false) }
     val selecting = state.isSelecting
-    // Cards kept on screen while a new view loads get no menu: its actions are for the new view.
     val menu = if (state.canActOnCards) tileMenu(card, inTrash = state.filters.trashOnly, actions) else emptyList()
     Box(modifier) {
         CardTile(
@@ -627,14 +618,12 @@ private fun LoadMoreFailed(onRetry: () -> Unit) {
 
 internal class TileMenuItem(val label: UiText, val icon: ImageVector, val onClick: () -> Unit)
 
-/** A tile's long-press menu, also offered to TalkBack as custom actions. */
 internal fun tileMenu(card: CardSummary, inTrash: Boolean, actions: LibraryActions): List<TileMenuItem> = buildList {
     add(TileMenuItem(UiText.of("native.actions.select"), Icons.Outlined.CheckCircle) { actions.onBeginSelection(card.id) })
     if (inTrash) {
         add(TileMenuItem(UiText.of("native.actions.restore"), Icons.Outlined.Restore) { actions.onRestoreCard(card.id) })
         return@buildList
     }
-    // Archived cards can't be pinned, as on the web.
     if (card.pinned) {
         add(TileMenuItem(UiText.of("native.actions.unpin"), Icons.Outlined.PushPin) { actions.onPinCard(card.id, false) })
     } else if (!card.archived) {

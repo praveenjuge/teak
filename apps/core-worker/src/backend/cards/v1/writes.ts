@@ -61,16 +61,13 @@ import {
 // mutations in `publicApi/cardsForUser.ts` and `publicApi/cards.ts`). A card
 // in an answer is read once the write has committed.
 
-/** One authorized `/v1` write. */
 export interface V1WriteCall {
-  /** The request's JSON body, for operations that take one. */
   body: unknown;
   cardSource: ApiCardSource;
   idempotencyKey: string | null;
   params: Readonly<Record<string, string>>;
   prepare: PrepareContext;
   query: URLSearchParams;
-  /** What answers are built from, once the write is in. */
   read: ReadContext;
   stores: WriteStores;
   url: string;
@@ -84,11 +81,6 @@ const notFound = () => new V1Error(404, "NOT_FOUND", "Card not found");
 const invalid = (message: string, code = "INVALID_INPUT") =>
   new V1Error(400, code, message);
 
-/**
- * Whether the backend records a pin, done or pin order change for
- * analytics: the web app captures those itself, with where it happened
- * (`useCardActions`, `usePinnedCards`).
- */
 const recordsChangeEvents = (call: V1WriteCall) => call.cardSource !== "web";
 
 const write = <T>(call: V1WriteCall, work: (ctx: WriteContext) => T) =>
@@ -114,7 +106,6 @@ export const loadCard = (
   return card;
 };
 
-/** The caller's card as `/v1` serializes one, with its links. */
 const serializedCard = Effect.fn("v1.serializedCard")(function* (
   call: V1WriteCall,
   cardId: string
@@ -588,7 +579,6 @@ const recordCardOpened: V1Write = Effect.fn("v1.recordCardOpened")(
   }
 );
 
-/** Every `/v1` card write the backend serves, by operation ID. */
 export const CARD_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> = {
   createCard,
   bulkCards,
@@ -604,7 +594,6 @@ export const CARD_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> = {
   recordCardOpened,
 };
 
-/** The message a write answers with when it fails for no stated reason. */
 export const V1_FAILURE_MESSAGES: Partial<
   Record<PublicApiOperationId, string>
 > = {

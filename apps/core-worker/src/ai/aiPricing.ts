@@ -8,7 +8,6 @@ import { FILES_TRANSCRIPTION_MODEL } from "../protocol";
 const ONE_MILLION = 1_000_000;
 
 export const WORKERS_AI_PRICING_USD_PER_MILLION = {
-  // Clef decision models bill input tokens only (images count as input).
   [CLEF_MODEL_ID]: {
     input: CLEF_INPUT_USD_PER_MILLION[CLEF_MODEL_ID],
     output: 0,
@@ -23,7 +22,6 @@ export const WORKERS_AI_PRICING_USD_PER_MILLION = {
 export type PricedWorkersAiModel =
   keyof typeof WORKERS_AI_PRICING_USD_PER_MILLION;
 
-// Speech-to-text models bill each minute of audio sent.
 export const WORKERS_AI_PRICING_USD_PER_AUDIO_MINUTE: Record<string, number> = {
   [FILES_TRANSCRIPTION_MODEL]: 0.0005,
 };

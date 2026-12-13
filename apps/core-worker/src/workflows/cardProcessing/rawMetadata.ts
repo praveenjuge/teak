@@ -157,7 +157,6 @@ export const archiveRawMetadata = <T extends ArchivablePart>(
   );
 };
 
-/** The card with each archived raw payload read back from R2. */
 export const hydrateArchivedMetadata = <
   T extends {
     _id: string;

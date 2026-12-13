@@ -22,7 +22,6 @@ import { Effect, Result, Schedule } from "effect";
 import type { WorktreePorts } from "../dev/worktree-env.ts";
 
 export interface StackUrls {
-  /** The Core Worker's API, which every client calls (`/v1/healthz`). */
   apiOrigin: string;
   appOrigin: string;
   emulatorOrigin: string;
@@ -78,13 +77,14 @@ const isStackState = (value: unknown): value is StackState => {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return false;
   }
-  const state = value as Partial<StackState>;
+  const state = value as Record<string, unknown>;
   return (
     typeof state.pid === "number" &&
     (state.mode === "dev" || state.mode === "e2e") &&
     typeof state.urls === "object" &&
-    // biome-ignore lint/suspicious/noUnnecessaryConditions: the state file is parsed JSON, and typeof null is "object".
     state.urls !== null &&
+    "appOrigin" in state.urls &&
+    "apiOrigin" in state.urls &&
     typeof state.urls.appOrigin === "string" &&
     typeof state.urls.apiOrigin === "string"
   );
@@ -135,7 +135,6 @@ const commands = ():
 const STACK_OWNERS = [
   "scripts/dev/dev.ts",
   "scripts/dev/local-stack/run.ts",
-  // The e2e suite runs the stack in its own process.
   "run-local-suite.ts",
 ];
 const STACK_MEMBERS = ["vite", "workerd"];
@@ -203,7 +202,6 @@ const signalGroup = (group: number, signal: NodeJS.Signals): boolean =>
     () => false
   );
 
-/** Interrupts a group, waits up to 15s for it to go, then force-stops it. */
 const stopStackGroup = (group: number) =>
   Effect.gen(function* () {
     signalGroup(group, "SIGINT");
@@ -219,10 +217,6 @@ const stopStackGroup = (group: number) =>
     }
   });
 
-/**
- * Stops what a stack left running when its owner died without cleaning up,
- * and forgets its state. False when there was nothing orphaned.
- */
 export const stopOrphanedStack = (root: string) =>
   Effect.gen(function* () {
     const state = readStackState(root);

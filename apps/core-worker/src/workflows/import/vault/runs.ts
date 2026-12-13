@@ -26,16 +26,6 @@ import {
   readImportJob,
 } from "./jobs";
 
-// How an import's background work is sent and settled
-// (`import/workflowRun.ts`, `import/runImport.ts`): the import Workflow,
-// the cleanup of a finished job when the next one starts, and the hourly
-// expiry of uploads nobody finished (`expireImportUploads`).
-
-/**
- * `failImportRun`: an import whose Workflow died fails, and the parts it
- * staged are deleted. While the account is being deleted the job is left to
- * account deletion, which cancels it.
- */
 const failImportRun = (ctx: WriteContext, row: DispatchRow) => {
   const { jobId } = row.params as { jobId: string };
   const job = readImportJob(ctx, jobId);
@@ -84,7 +74,6 @@ const abortImportUpload = Effect.fnUntraced(function* (
   }
 });
 
-/** How many of a job's items one cleanup write deletes. */
 const CLEANUP_PAGE = 200;
 
 /**
@@ -126,15 +115,8 @@ registerDispatchKind(CLEANUP_IMPORT_KIND, {
   run: (bg, row) => cleanup(bg, (row.params as { jobId: string }).jobId),
 });
 
-/** `EXPIRED_PAGE`: how many expired uploads one read finds. */
 const EXPIRED_PAGE = 50;
 
-/**
- * The hourly cron's `expireImportUploads`, for one vault: each upload past
- * its time is aborted, then its job fails and its source is queued for
- * deletion. Answers how many expired; throws when one couldn't be, so the
- * sweep runs again.
- */
 export const expireAbandonedImportUploads = (
   bg: BackgroundContext
 ): Promise<number> =>

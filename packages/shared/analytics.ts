@@ -64,13 +64,6 @@ export type ThumbnailReplaceSource = "drop" | "paste" | "pick" | "api";
 
 type NoProperties = Record<string, never>;
 
-/**
- * Where a free account was asked to upgrade: the toast after a save the card
- * limit refused (`save_toast`), the toast the composer shows when it opens at
- * the limit (`composer_toast`), a link paste that stopped at the limit
- * (`paste_toast`), or the Upgrade button in Settings (`settings`, clicks
- * only).
- */
 export type UpgradePlacement =
   | "save_toast"
   | "composer_toast"
@@ -90,11 +83,9 @@ export type CardChangeSource =
   | "extension"
   | "mcp";
 
-/** The app a new account signed up in (`workosBootstrap:ensureUserWithSignup`). */
 export const SIGNUP_PLATFORMS = ["web", "apple", "android"] as const;
 export type SignupPlatform = (typeof SIGNUP_PLATFORMS)[number] | "unknown";
 
-/** How a new account signed in, from WorkOS's `authenticationMethod`. */
 export const SIGNUP_METHODS = [
   "google",
   "apple",
@@ -141,9 +132,7 @@ export interface ClientEventCatalog {
     via?: string;
   };
   card_done_toggled: CardDoneToggled;
-  /** A save the free card limit refused, seen by the app that tried it. */
   card_limit_reached: { source: CardCreationSource };
-  /** A card's detail view opened. */
   card_opened: { card_type: string; surface: "web" | "apple" | "android" };
   card_pin_toggled: CardPinToggled;
   card_pins_reordered: CardPinsReordered;
@@ -183,7 +172,6 @@ export interface ClientEventCatalog {
   search_operator_used: { groups: boolean; negation: boolean; or: boolean };
   search_performed: {
     qualifiers?: SearchQualifierKey[];
-    /** Cards in the first page of results, so it stops at the page size. */
     result_count: number;
     zero_result: boolean;
   };
@@ -242,10 +230,8 @@ export interface ServerEventCatalog {
     source: string;
   };
   card_created: { card_type: string; source: string };
-  /** A card moved to Trash. */
   card_deleted: { source: CardChangeSource };
   card_done_toggled: CardDoneToggled;
-  /** A save the free card limit refused, where the backend saw it. */
   card_limit_reached: { source: string };
   card_pin_toggled: CardPinToggled;
   card_pins_reordered: CardPinsReordered;
@@ -291,7 +277,6 @@ export interface ServerEventCatalog {
   page_archive_failed: {
     reason: string;
     source: "extension" | "server";
-    /** The page's HTTP status, when the site answered with an error. */
     status?: number;
   };
   page_archived: {

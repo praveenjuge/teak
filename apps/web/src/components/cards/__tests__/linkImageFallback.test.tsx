@@ -8,8 +8,6 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const refreshMediaUrl = mock(() => Promise.reject(new Error("expired")));
-// The real hooks, over a fake app API: `refreshCardMediaUrl` answers with
-// `refreshMediaUrl`.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 transport.onCall(() => refreshMediaUrl());

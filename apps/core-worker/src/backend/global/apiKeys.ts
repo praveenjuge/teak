@@ -10,7 +10,6 @@ import { newDocumentId } from "../writes/store";
 // `teakapi_secret_live_<lookup>_<secret>`, and only its SHA-256 is stored,
 // found by its 8-character lookup prefix.
 
-/** An `api_keys` row as SQL stores it. */
 const ApiKeySqlRow = Schema.Struct({
   creation_time: Schema.Number,
   env: Schema.String,
@@ -34,7 +33,6 @@ const ApiKeySqlRow = Schema.Struct({
 });
 const decodeKeyRows = Schema.decodeUnknownEffect(Schema.Array(ApiKeySqlRow));
 
-/** A stored API key. */
 export interface ApiKeyRow {
   creationTime: number;
   env: string;
@@ -88,19 +86,16 @@ export type ApiKeyStatus =
   | "expired"
   | "exhausted";
 
-/** The component's `list` page size, and Teak's `LIST_LIMIT`. */
 export const API_KEY_LIST_LIMIT = 100;
 
 const LAST_USED_AT_THROTTLE_MS = 60_000;
 
-/** The component's refusal to revoke a missing or another owner's key. */
 export class ApiKeyRevokeRefused extends Data.TaggedError(
   "ApiKeyRevokeRefused"
 )<{ readonly message: string }> {}
 
 const hashOf = (key: string) => sha256Hex(key);
 
-/** `timingSafeEqual` from the component. */
 const sameHash = (a: string, b: string) => {
   if (a.length !== b.length) {
     return false;
@@ -113,10 +108,6 @@ const sameHash = (a: string, b: string) => {
   return result === 0;
 };
 
-/**
- * The component's `list` for one status: at most 100, in the index's order
- * (`by_owner_status`, then creation).
- */
 export const listKeysByStatus = (
   db: GlobalDb,
   ownerId: string,
@@ -164,11 +155,6 @@ export const insertKey = Effect.fn("apiKeys.insert")(function* (
   return { key, keyId, lookupPrefix };
 });
 
-/**
- * The component's `revoke`: the owner's key becomes revoked (a no-op when it
- * already is). Throws as the component does for another owner's or a
- * missing key. Answers the revoked key's hash, or null when nothing changed.
- */
 export const revokeKey = Effect.fn("apiKeys.revoke")(function* (
   db: GlobalDb,
   args: { keyId: string; now: number; ownerId: string }
@@ -221,11 +207,6 @@ export const findKey = Effect.fnUntraced(function* (
   return candidates.find((candidate) => sameHash(candidate.hash, hash)) ?? null;
 });
 
-/**
- * Why the component's `validate` refuses a stored key at `now`, or null when
- * it accepts it: `expired` and `exhausted` are statuses `validate` then
- * writes, `inactive` a status the key already has.
- */
 export const keyRefusal = (
   key: ApiKeyRow,
   now: number
@@ -329,7 +310,6 @@ export const storedOwnerIsLive = Effect.fnUntraced(function* (
   );
 });
 
-/** Teak's one key scope. */
 export const API_KEY_ACCESS = "full_access";
 
 const LIVE_KEY_STATUSES = [
@@ -340,7 +320,6 @@ const LIVE_KEY_STATUSES = [
   "exhausted",
 ] as const;
 
-/** `getComponentKeysForOwner`: every key that isn't revoked. */
 export const liveKeys = (db: GlobalDb, ownerId: string) =>
   Effect.forEach(
     LIVE_KEY_STATUSES,
@@ -348,7 +327,6 @@ export const liveKeys = (db: GlobalDb, ownerId: string) =>
     { concurrency: "unbounded" }
   ).pipe(Effect.map((pages) => pages.flat()));
 
-/** `mapComponentKey`: a key as Settings lists it. */
 export const listedApiKey = (key: ApiKeyRow) => ({
   id: key.id,
   name: key.name,
@@ -361,7 +339,6 @@ export const listedApiKey = (key: ApiKeyRow) => ({
   ...(key.lastUsedAt === null ? {} : { lastUsedAt: key.lastUsedAt }),
 });
 
-/** `listUserApiKeys`: newest first. */
 export const listApiKeys = (db: GlobalDb, ownerId: string) =>
   liveKeys(db, ownerId).pipe(
     Effect.map((keys) =>

@@ -49,7 +49,6 @@ interface NewDispatch {
   rev?: number;
 }
 
-/** `insertDispatch`: one pending row, due after `delayMs`. */
 export const insertDispatch = (
   ctx: WriteContext,
   { delayMs = 0, ...fields }: NewDispatch
@@ -66,10 +65,6 @@ export interface VaultTaskParams {
   name: string;
 }
 
-/**
- * `ctx.later`: vault task `name` (src/backend/writes/tasks.ts) runs with `args`
- * once `delayMs` has passed; one already overdue runs at the next flush.
- */
 export const queueVaultTask = (
   ctx: WriteContext,
   delayMs: number,
@@ -84,10 +79,6 @@ export const queueVaultTask = (
   });
 };
 
-/**
- * `queueObjectDeletion`: queues stored objects to delete, in batches the
- * Core Worker takes. Missing and repeated keys are skipped.
- */
 export const queueObjectDeletion = (
   ctx: WriteContext,
   keys: string | undefined | readonly (string | undefined)[]
@@ -119,7 +110,6 @@ export const queueBackendEvent = <Name extends ServerEventName>(
   event: Name,
   distinctId: string | undefined,
   properties: ServerEventCatalog[Name],
-  /** Person properties to set with the event (`{ set: { plan } }`). */
   set?: Record<string, unknown>
 ): void => {
   insertDispatch(ctx, {
@@ -136,7 +126,6 @@ export const queueBackendEvent = <Name extends ServerEventName>(
   });
 };
 
-/** `queueCardOutcome`: `card_created` or `card_create_failed`. */
 export const queueCardOutcome = (
   ctx: WriteContext,
   args: {
@@ -191,11 +180,6 @@ interface CardRunParams {
   rev: number;
 }
 
-/**
- * `queueCardProcessing`: bumps the card's processing revision (which stops
- * any older run's writes) and records the run that processes it. A run that
- * takes over a pending one keeps the work that one asked for.
- */
 export const queueCardProcessing = (
   ctx: WriteContext,
   cardId: string,
@@ -258,7 +242,6 @@ export const queueCardProcessing = (
   return { instanceId, rev };
 };
 
-/** The outbox's pending rows for one card, oldest first (for tests and checks). */
 export const pendingCardRuns = (
   ctx: Pick<WriteContext, "docs">,
   cardId: string

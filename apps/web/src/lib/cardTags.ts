@@ -49,7 +49,6 @@ export const findTag = (
 ): string | undefined =>
   (tags ?? []).find((current) => tagKey(current) === tagKey(tag));
 
-/** A card's tags once these are added; the tags it had come first. */
 export const tagsWithAdded = (
   current: readonly string[] | undefined,
   added: readonly string[]
@@ -74,11 +73,6 @@ export type AddTagResult =
   | { kind: "invalid"; message: string }
   | { hides: boolean; kind: "add"; tag: string; tags: string[] };
 
-/**
- * What adding a typed tag to a card does. `invalid` carries the server's
- * English message, which `useServerErrors().byEnglishMessage` translates.
- * `hides` says the tag hides a card that was showing.
- */
 export const addTagToCard = (card: TaggedCard, input: string): AddTagResult => {
   const tag = typedTag(input);
   if (!tag) {
@@ -110,7 +104,6 @@ export const explainInvalidTagEdit = (
   if (tags.length > MAX_BULK_TAGS) {
     return { kind: "tooMany" };
   }
-  // Removing names tags a card already has, older long ones included.
   if (mode === "add" && explainInvalidCardTags(tags) !== null) {
     return { kind: "tooLong" };
   }

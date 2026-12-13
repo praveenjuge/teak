@@ -36,14 +36,6 @@ export function useSelectAllCards(
   }, [cardIds, isSelectionMode, select]);
 }
 
-/**
- * "Delete forever" for the cards selected in Trash: asks first, naming how
- * many, then deletes them all.
- */
-/**
- * Asks before deleting the selected cards forever. When `onConfirm` reports
- * cards it couldn't delete, `onFailed` gets them, to keep them selected.
- */
 export function useBulkDeleteForever(
   onConfirm: (
     cardIds: string[]
@@ -51,7 +43,6 @@ export function useBulkDeleteForever(
   onFailed: (...failedIds: string[]) => void
 ) {
   const tDialog = useTranslations("cards.deleteForeverDialog");
-  // Kept after closing, so the dialog's count holds while it fades out.
   const [cardIds, setCardIds] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
 
@@ -68,8 +59,6 @@ export function useBulkDeleteForever(
       description={tDialog("bulkDescription", { count: cardIds.length })}
       onConfirm={() => {
         setOpen(false);
-        // A delete that failed outright keeps every card selected; the
-        // delete itself reports the error.
         const deleting = onConfirm(cardIds);
         if (deleting) {
           fire(

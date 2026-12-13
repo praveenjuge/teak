@@ -17,7 +17,6 @@ import com.praveenjuge.teak.core.model.LOCALE_NAMES
  * app keeps the choice and [wrap] applies it to each activity.
  */
 object AppLanguage {
-    /** Teak's languages, in the order the Language setting lists them. */
     val codes: List<String> = LOCALE_NAMES.keys.toList()
 
     private const val PREFS = "teak_language"
@@ -43,11 +42,6 @@ object AppLanguage {
         }
     }
 
-    /**
-     * A language picked in the system's per-app list that the account hasn't taken yet, or null.
-     * It stays pending until [systemChoiceSaved], so a failed save is retried rather than lost.
-     * Picking "System default" there counts as the device's language.
-     */
     fun systemChoice(context: Context): String? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val applied = prefs(context).getString(APPLIED, null)
@@ -92,13 +86,8 @@ object AppLanguage {
         return prefs(context).getString(CHOSEN, null)?.takeIf { it in codes }
     }
 
-    /** The device's languages, which a per-app language doesn't change. */
     private fun systemLocales(): LocaleList = Resources.getSystem().configuration.locales
 
-    /**
-     * The first of [locales] Teak speaks, else English. A language matches in the same script and
-     * any region: Portuguese (Portugal) gets pt-BR, and Chinese (Taiwan) doesn't get zh-Hans.
-     */
     fun match(locales: LocaleList): String {
         for (index in 0 until locales.size()) {
             val wanted = ULocale.addLikelySubtags(ULocale.forLocale(locales[index]))

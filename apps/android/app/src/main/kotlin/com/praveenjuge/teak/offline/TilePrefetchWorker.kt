@@ -23,10 +23,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/**
- * On Wi-Fi with battery to spare, loads the images of the newest cards into Coil's disk cache, so Home's tiles
- * show offline even for cards that haven't been scrolled to yet.
- */
 @HiltWorker
 class TilePrefetchWorker @AssistedInject constructor(
     @Assisted context: Context,
@@ -46,7 +42,6 @@ class TilePrefetchWorker @AssistedInject constructor(
                     .memoryCachePolicy(CachePolicy.DISABLED)
                     .build(),
             )
-            // A dropped connection retries soon instead of failing the rest; a broken image waits for the next run.
             if ((result as? ErrorResult)?.throwable is IOException) return Result.retry()
         }
         return Result.success()

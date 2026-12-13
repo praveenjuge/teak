@@ -40,17 +40,13 @@ import { sweepFinishedLinkPastes } from "./links/pasteLinks";
 // time, so one bad row never stops the rest, and reads nothing outside the
 // vault but the Core Worker.
 
-/** One sweep task; whatever it fails with is logged and named as failed. */
 export type VaultSweep = (
   bg: BackgroundContext
 ) => Effect.Effect<void, unknown>;
 
-/** Rows a sweep write handles before it commits and starts the next. */
 const SWEEP_BATCH = 100;
-/** Writes one task makes in one sweep, so a huge backlog spans sweeps. */
 const MAX_SWEEP_WRITES = 50;
 
-/** Runs `page` until it reports nothing left, or the write budget ends. */
 const pages = Effect.fnUntraced(function* (
   bg: BackgroundContext,
   page: (ctx: WriteContext) => boolean
@@ -62,11 +58,6 @@ const pages = Effect.fnUntraced(function* (
   }
 });
 
-/**
- * `cleanupOldDeletedCards` (`card/trashCleanup.ts`): cards in Trash longer
- * than the retention go for good, each on its own, so one that fails to
- * delete stays for the next run without stopping the others.
- */
 const cleanUpTrash: VaultSweep = Effect.fn("sweeps.trash")(function* (bg) {
   const cutoff = bg.now() - TRASH_RETENTION_MS;
   const due = yield* bg.writing((ctx) =>
@@ -89,7 +80,6 @@ const cleanUpTrash: VaultSweep = Effect.fn("sweeps.trash")(function* (bg) {
   }
 });
 
-/** `search/*Cache:cleanupExpired`: expired meaning and best-match caches. */
 const cleanUpSearchCaches: VaultSweep = Effect.fn("sweeps.searchCaches")(
   function* (bg) {
     for (const table of [semanticSearchResults, searchRelevanceResults]) {
@@ -107,14 +97,9 @@ const cleanUpSearchCaches: VaultSweep = Effect.fn("sweeps.searchCaches")(
   }
 );
 
-/** A run or undo that wrote a batch within this long is still going. */
 const FOLDER_RULE_RUN_STALL_MS = 60 * 60 * 1000;
 const FOLDER_RULE_CLEANUP_BATCH_SIZE = 100;
 
-/**
- * `deleteExpiredFolderRuleRuns` (`folder/rules.ts`): rule runs whose Undo
- * window closed go with their recorded changes.
- */
 const cleanUpFolderRuleRuns: VaultSweep = (bg) =>
   pages(bg, (ctx) => {
     const runs = ctx.docs.all<Doc<"folderRuleRuns">>(
@@ -149,13 +134,8 @@ const cleanUpFolderRuleRuns: VaultSweep = (bg) =>
     return runs.length === 10 || rowsLeft;
   });
 
-/** A due outbox row this old means the vault's alarm stopped taking rows. */
 const PENDING_STALL_MS = 15 * 60 * 1000;
 
-/**
- * `workflowDispatchWatchdog`: a vault whose due rows sat unsent is reported,
- * and the sweep's own call re-arms its alarm (`UserVault.runSweeps`).
- */
 const watchOutbox: VaultSweep = Effect.fn("sweeps.outboxWatch")(function* (bg) {
   const stalled = yield* bg.writing(
     (ctx) =>
@@ -173,14 +153,8 @@ const watchOutbox: VaultSweep = Effect.fn("sweeps.outboxWatch")(function* (bg) {
   }
 });
 
-/** Exhausted embeds and stuck deletes are reported this long after. */
 const LOST_EMBED_JOB_MS = 60 * 60 * 1000;
 
-/**
- * `sweepVectorLedger` (`embedding/sweep.ts`), for one vault: reports
- * stuck vector deletes, rows without cards, exhausted embeds and lost jobs.
- * Report only.
- */
 const sweepVectorLedger: VaultSweep = Effect.fn("sweeps.vectorLedger")(
   function* (bg) {
     const report = yield* bg.writing((ctx) => {
@@ -228,12 +202,10 @@ const sweepVectorLedger: VaultSweep = Effect.fn("sweeps.vectorLedger")(
   }
 );
 
-/** Objects newer than this aren't counted: their rows may still be coming. */
 const ORPHAN_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 const LINKED_PDF_CLAIM_LIVE_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_ORPHAN_LIST_PAGES = 200;
 
-/** Every R2 key the vault's rows still hold (`pageSweepCards` and others). */
 const referencedKeys = (ctx: WriteContext, userPrefix: string) => {
   const keys = new Set<string>();
   const add = (list: readonly (string | undefined | null)[]) => {
@@ -325,10 +297,6 @@ const sweepOrphanedObjects: VaultSweep = Effect.fn("sweeps.orphanedObjects")(
   }
 );
 
-/**
- * Every per-account task a sweep can name. Other domains add theirs here
- * (imports, exports, uploads, link pastes, receipts, the AI backfill).
- */
 export const VAULT_SWEEPS: Record<string, VaultSweep> = {
   aiMetadataBackfill: (bg) => Effect.asVoid(promised(() => runAiBackfill(bg))),
   cleanupAbandonedImportUploads: (bg) =>
@@ -338,10 +306,8 @@ export const VAULT_SWEEPS: Record<string, VaultSweep> = {
   cleanupExpiredFolderRuleRuns: cleanUpFolderRuleRuns,
   cleanupExpiredUploadSessions: (bg) =>
     Effect.asVoid(expiredUploadSessionsCleanup(bg)),
-  // `card/pasteLinks:sweepFinishedLinkPastes`.
   cleanupFinishedLinkPastes: (bg) =>
     pages(bg, (ctx) => sweepFinishedLinkPastes(ctx).more),
-  // `inbound/ingest.ts:pruneReceipts`: Save by email's old receipts.
   cleanupInboundEmailReceipts: (bg) =>
     pages(bg, (ctx) => pruneInboundReceipts(ctx).hasMore),
   cleanupOldDeletedCards: cleanUpTrash,
@@ -351,7 +317,6 @@ export const VAULT_SWEEPS: Record<string, VaultSweep> = {
   workflowDispatchWatchdog: watchOutbox,
 };
 
-/** Runs the named tasks in the vault, each on its own; the ones that failed. */
 export const vaultSweeps = Effect.fn("vaultSweeps")(function* (
   bg: BackgroundContext,
   tasks: readonly string[]
@@ -375,7 +340,6 @@ export const vaultSweeps = Effect.fn("vaultSweeps")(function* (
   return { failed };
 });
 
-/** `vaultSweeps` as a Promise. */
 export const runVaultSweeps = (
   bg: BackgroundContext,
   tasks: readonly string[]

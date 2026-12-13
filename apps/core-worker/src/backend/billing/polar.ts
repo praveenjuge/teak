@@ -23,7 +23,6 @@ export interface PolarEnv {
   POLAR_WEBHOOK_SECRET?: string;
 }
 
-/** A Polar API call threw, or no access token is configured. */
 export class PolarCallFailed extends Schema.TaggedError<PolarCallFailed>()(
   "PolarCallFailed",
   { cause: Schema.Defect() }
@@ -43,7 +42,6 @@ const polarApi = (env: PolarEnv): Polar | null => {
         environment:
           env.POLAR_SERVER === "production" ? "production" : "sandbox",
         timeout: POLAR_TIMEOUT_SECONDS,
-        // Teak sends no usage events, so no in-memory event queue.
         eventQueue: null,
       })
     : null;
@@ -73,7 +71,6 @@ export const polarCall = <T>(
 const iso = (date: string | null | undefined) =>
   date ? new Date(date).toISOString() : null;
 
-/** The component's `convertToDatabaseSubscription`. */
 export const subscriptionRow = (subscription: Subscription) => ({
   id: subscription.id,
   customerId: subscription.customer_id,
@@ -105,7 +102,6 @@ export const subscriptionRow = (subscription: Subscription) => ({
 
 type ProductPrice = Product["prices"][number];
 
-/** One price, as the component's `convertToDatabaseProduct` keeps it. */
 const priceRow = (product: Product, price: ProductPrice) => {
   const base = {
     id: price.id,
@@ -157,7 +153,6 @@ const priceRow = (product: Product, price: ProductPrice) => {
   }
 };
 
-/** The component's `convertToDatabaseProduct`. */
 export const productRow = (product: Product) => ({
   id: product.id,
   organizationId: product.organization_id,
@@ -205,7 +200,6 @@ export const productRow = (product: Product) => ({
   })),
 });
 
-/** JSON-safe: drops `undefined` fields, so they are stored as missing. */
 const plain = (value: unknown) =>
   JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
 
@@ -263,7 +257,6 @@ const d1 = <T>(run: () => PromiseLike<T>) =>
     catch: (cause) => new GlobalDatabaseFailed({ cause }),
   });
 
-/** What a verified webhook asks of the account its customer belongs to. */
 export interface PolarAccountEvent {
   event: "checkout_completed" | "subscription_ended";
   plan: "pro" | "free";
@@ -286,10 +279,8 @@ const customerOwnerId = (customer: {
 
 type WebhookEvent = Awaited<ReturnType<typeof webhooks.validateEvent>>;
 
-/** standardwebhooks' message for a request without its signature headers. */
 const UNSIGNED_WEBHOOK = /missing required headers/i;
 
-/** The signature check's answer: the event, or the response that ends it. */
 const verifiedEvent = (
   body: string,
   headers: Record<string, string>,

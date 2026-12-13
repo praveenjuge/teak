@@ -15,7 +15,6 @@ import AppKit
 public enum Allo {
     static let upright = "AlloVariable-Regular"
 
-    /// Registers the fonts for this process once. Every font made here reads it first.
     private static let registered: Void = {
         for file in ["Allo.ttf", "Allo-Oblique.otf", "Allo-MediumOblique.otf", "Allo-SemiBoldOblique.otf", "Allo-BoldOblique.otf"] {
             guard let url = Bundle.module.url(forResource: file, withExtension: nil) else { continue }
@@ -83,7 +82,6 @@ public enum Allo {
         return CTFontCreateWithFontDescriptor(descriptor, size, nil)
     }
 
-    /// The weight the system font gives `style`: headlines are heavier.
     static func weight(_ style: Font.TextStyle) -> Font.Weight? {
         guard style == .headline else { return nil }
         #if os(macOS)
@@ -100,19 +98,15 @@ public enum Allo {
 }
 
 public extension Font {
-    /// Allo at a text style's size and weight, growing and shrinking with Dynamic Type as the system font does.
     static func allo(_ style: TextStyle) -> Font {
         let font = Allo.custom(Allo.pointSize(style), relativeTo: style)
         return Allo.weight(style).map { font.weight($0) } ?? font
     }
 
-    /// Allo at a fixed size, like `.system(size:weight:)`: it doesn't follow Dynamic Type.
     static func allo(fixedSize size: CGFloat, weight: Weight = .regular) -> Font {
         Allo.custom(size, relativeTo: nil).weight(weight)
     }
 
-    /// Allo's oblique nearest `weight` at `size`, for italics. `size` is fixed, so pass one that already follows
-    /// Dynamic Type, such as `Allo.pointSize(_:at:)` for the view's `dynamicTypeSize`.
     static func alloOblique(size: CGFloat, weight: Weight = .regular) -> Font {
         Font(Allo.oblique(size: size, weight: weight))
     }

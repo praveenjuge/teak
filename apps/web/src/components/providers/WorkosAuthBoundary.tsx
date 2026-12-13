@@ -41,11 +41,6 @@ const signInHere = () =>
   );
 const signIn = () => window.location.replace(signInPath({ renew: true }));
 
-/**
- * How long the session check may take before the app offers Try again. The
- * first request after a deploy wakes a cold backend and has taken over 10 s
- * (`/v1/me` once took 10.3 s), so this is the same budget a write gets.
- */
 const SESSION_CHECK_TIMEOUT_MS = 30_000;
 
 export function WorkosAuthBoundary({
@@ -71,8 +66,6 @@ export function WorkosAuthBoundary({
     identity !== null &&
     established.current !== identity;
   const signedIn = auth.isAuthenticated && identity !== null && !changed;
-  // While the session token is on its way, the profile the server fetched
-  // for this page (its seed) opens the app at once.
   const awaitingToken =
     auth.isLoading && !loading && identity !== null && !changed;
   const profile = useQuery(
@@ -154,7 +147,6 @@ export function WorkosAuthBoundary({
     },
     [ensureWithSignup]
   );
-  // A newer identity interrupts the older one's answer.
   useScoped(
     () =>
       needsBootstrap && identity

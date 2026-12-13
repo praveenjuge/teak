@@ -1,17 +1,11 @@
 import { Context, Effect, Layer, Schedule, Schema } from "effect";
 import { tryCall } from "../../boundary/call";
 
-// The vault backups bucket, `VAULT_BACKUPS`, as an Effect service. The
-// binding is optional (a self-hosted Teak may not bind one), so every call
-// first fails with `NoBackupBucket` when it isn't there.
-
-/** No backup bucket is bound. Its message is what callers have always seen. */
 export class NoBackupBucket extends Schema.TaggedError<NoBackupBucket>()(
   "NoBackupBucket",
   { message: Schema.String }
 ) {}
 
-/** The message `NoBackupBucket` has always carried. */
 export const NO_BACKUP_BUCKET = { message: "No backup bucket is bound" };
 
 /** A call on the backup bucket threw or rejected, after any retries. */
@@ -29,21 +23,16 @@ export interface StoredBackup {
 }
 
 export interface BackupBucketShape {
-  /** Whether a bucket is bound at all. */
   readonly bound: boolean;
-  /** Every object under `prefix`, page by page. */
   readonly list: (
     prefix: string
   ) => Effect.Effect<StoredBackup[], BackupBucketError>;
-  /** The object's bytes, or null when there's none. */
   readonly read: (
     key: string
   ) => Effect.Effect<Uint8Array | null, BackupBucketError>;
-  /** Deletes `keys`, a thousand to a call. */
   readonly remove: (
     keys: readonly string[]
   ) => Effect.Effect<void, BackupBucketError>;
-  /** Stores `bytes` at `key`, retried twice (after 250ms, then 1s). */
   readonly write: (
     key: string,
     bytes: Uint8Array,
@@ -69,7 +58,6 @@ export class BackupBucket extends Context.Service<
     ): Effect.Effect<A, BackupBucketError> =>
       bucket
         ? tryCall({
-            // A fake bucket answers some calls synchronously.
             try: () => run(bucket),
             catch: (cause) => new BackupBucketFailed({ cause, key, op }),
           })
@@ -126,7 +114,6 @@ export class BackupBucket extends Context.Service<
     });
   };
 
-  /** From `env.VAULT_BACKUPS`, which may not be bound. */
   static readonly layer = (bucket: R2Bucket | undefined) =>
     Layer.succeed(BackupBucket, BackupBucket.make(bucket));
 }

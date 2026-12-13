@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import TeakCore
 
-/// A card list that pages like `GET /v1/cards`: a cursor is the last card a page read, and a page holds `limit`
-/// cards from just after it.
 private final class PagedCards: @unchecked Sendable {
     private let lock = NSLock()
     private var ids: [String]
@@ -30,7 +28,6 @@ private final class PagedCards: @unchecked Sendable {
     }
 }
 
-/// Waits, a little at a time, until `condition` holds.
 @MainActor private func waitUntil(_ condition: () -> Bool) async {
     for _ in 0..<200 where !condition() {
         try? await Task.sleep(for: .milliseconds(10))

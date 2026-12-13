@@ -4,10 +4,6 @@ import { listen, useScoped } from "@/lib/scoped";
 import { isTypingTarget, OVERLAY_SELECTOR } from "../lib/keyboardShortcuts";
 
 export interface KeyboardShortcut {
-  /**
-   * An attribute marking the dialogs this shortcut still works over. With
-   * any other overlay open, a menu included, it waits like the rest.
-   */
   alsoOver?: string;
   keys: string;
   run: () => void;

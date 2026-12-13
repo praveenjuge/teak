@@ -31,7 +31,6 @@ const brokenStorage = {
   },
 };
 
-// The draft reads `window.localStorage`; each test puts its own there.
 const useStorage = (storage: unknown) => {
   Object.defineProperty(globalThis, "window", {
     configurable: true,

@@ -80,14 +80,10 @@ export const parseImageMetadata = (raw: string): ImageMetadataResult | null => {
   if (!(metadata?.tags.length && summary)) {
     return null;
   }
-  // `text` is optional, so an older prompt's answer still parses; any other
-  // type fails validation and is retried.
   const rawText = (value as { text?: unknown }).text;
   if (rawText !== undefined && typeof rawText !== "string") {
     return null;
   }
-  // A read that found nothing is `""`, so callers can tell it from an
-  // answer without `text` (an older Worker).
   const text =
     rawText === undefined ? undefined : (normalizeImageOcrText(rawText) ?? "");
   return {
@@ -98,7 +94,6 @@ export const parseImageMetadata = (raw: string): ImageMetadataResult | null => {
   };
 };
 
-/** The media type a data URL names; images the AI reads are JPEG or PNG. */
 const imageMediaType = (dataUrl: string): string =>
   /^data:([^;,]+)/u.exec(dataUrl)?.[1] ?? "image/jpeg";
 
@@ -159,19 +154,11 @@ interface VisionJsonRequest<T> {
 
 const MALFORMED_RESPONSE = "malformed_workers_ai_response";
 
-/** What an image AI call fails with. */
 export type ImageAiError = OpFailure | AiCallFailed;
 
-/** The message the failure is thrown with, which decides a retry. */
 const thrownMessage = (error: ImageAiError): string =>
   errorMessage(error instanceof AiCallFailed ? error.cause : error);
 
-/**
- * One vision call for JSON, tried again (up to
- * `MAX_IMAGE_METADATA_VALIDATION_RETRIES` more times) when its answer is
- * malformed or fails `parse`. Out of tries, a malformed answer fails with
- * `AiCallFailed` (INTERNAL) and an unparseable one with INVALID_INPUT.
- */
 const visionJson = <T>(
   request: VisionJsonRequest<T>
 ): Effect.Effect<
@@ -256,9 +243,6 @@ export const imageMetadata = (
         : "Analyze this image, generate tags and summary, and read its text:"
     );
     const { validationAttempt, value } = yield* visionJson({
-      // Some images send it repeating one line of `text` until the cap cuts
-      // the JSON off. A light penalty stops that and still keeps text that
-      // really repeats; 0.6 started dropping it.
       frequencyPenalty: 0.3,
       functionId: "teak.ai.metadata.image",
       imageDataUrl,
@@ -327,7 +311,6 @@ export const parseImageText = (raw: string): { text: string } | null => {
     : null;
 };
 
-/** The text in an image, as an Effect. */
 export const imageText = (
   imageDataUrl: string,
   functionId: string

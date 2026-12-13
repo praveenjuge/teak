@@ -4,7 +4,6 @@ import { type Browser, describe } from "../helpers/test";
 import type { EditorLibrary } from "./editor-library";
 import { expect, test } from "./fixtures";
 
-// A 1×1 PNG, small enough to share inline.
 const PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
 

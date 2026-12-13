@@ -1,21 +1,13 @@
 import Foundation
 
 public enum TeakLink: Hashable, Sendable {
-    /// `teak://save?text=…`: saves the text, as the Save to Teak shortcut does.
     case save(String)
-    /// `teak://connect`: back from connecting an app on the web.
     case connect
-    /// `teak://card/<id>`: opens a card.
     case card(String)
-    /// `teak://new-note`: opens the note composer.
     case newNote
-    /// `teak://voice-memo`: opens the voice memo recorder.
     case voiceMemo
-    /// `teak://photos`: opens the photo picker to upload photos and videos.
     case photos
-    /// `teak://camera`: opens the camera, on iPhone and iPad.
     case camera
-    /// `teak://files`: opens the file picker to upload files.
     case files
 
     public static let scheme = "teak"

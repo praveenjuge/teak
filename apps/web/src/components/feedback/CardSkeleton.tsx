@@ -37,7 +37,6 @@ const SKELETON_OPACITIES = [
   "opacity-5",
 ];
 
-/** Stands in for the masonry with the same columns, so nothing jumps. */
 export function CardsGridSkeleton() {
   const t = useTranslations("feedback.cardsGrid");
   return (

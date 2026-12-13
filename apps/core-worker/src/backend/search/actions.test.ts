@@ -5,9 +5,6 @@ import { type Scenario, scenario, userDoc } from "../test/vaultScenario";
 import { documents, writeApp } from "../test/writeCalls";
 import * as vault from "../vault/schema";
 
-// The app's search actions: each fills the cache its card query reads from
-// the Core Worker and spends the caller's `semanticSearch` token.
-
 let world: Scenario;
 
 beforeEach(async () => {

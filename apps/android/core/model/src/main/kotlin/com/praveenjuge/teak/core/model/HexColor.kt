@@ -1,6 +1,5 @@
 package com.praveenjuge.teak.core.model
 
-/** "#RGB", "#RRGGBB" or "#RRGGBBAA" (CSS order) as a 0xAARRGGBB value, or null. */
 fun parseHexArgb(value: String): Long? {
     val hex = value.trim().removePrefix("#")
     val rgba = when (hex.length) {

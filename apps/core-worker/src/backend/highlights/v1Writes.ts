@@ -33,16 +33,11 @@ import { serializeHighlight } from "./v1Reads";
 const sourceOf = (call: V1WriteCall) =>
   isTeakApp(call.cardSource) ? "reader" : "api";
 
-/** A create's answer: the highlight, and whether it merged with others. */
 const createdAnswer = (result: CreateHighlightResult) => ({
   status: result.created ? 201 : 200,
   body: { ...serializeHighlight(result.highlight), merged: result.merged },
 });
 
-/**
- * `getHighlightArticleForUser`: the card's article to find a quote in, or
- * NOT_FOUND / NO_ARTICLE.
- */
 const highlightArticle = (call: V1WriteCall, cardId: string) => {
   const card = readOwnCard(call.read, cardId);
   if (!card) {
@@ -53,7 +48,6 @@ const highlightArticle = (call: V1WriteCall, cardId: string) => {
     cardId: card._id,
     imageCount: article.imageKeys.length,
     textKey: article.textKey,
-    // `readerTitleOf`: what the reader shows as the title.
     title:
       article.title ??
       card.metadataTitle ??
@@ -139,8 +133,6 @@ const createCardHighlight: V1Write = Effect.fn("v1.createHighlight")(
         ctx,
         {
           cardId: source.cardId,
-          // The text the quote was found in: a card whose article changed
-          // since refuses the offsets.
           articleKey: source.textKey,
           quote: text.slice(anchor.start, anchor.end),
           prefix: anchor.prefix,
@@ -182,7 +174,6 @@ const deleteHighlight: V1Write = Effect.fn("v1.deleteHighlight")(
   }
 );
 
-// The `/v1` highlights writes in the backend.
 export const HIGHLIGHT_V1_WRITES: Partial<
   Record<PublicApiOperationId, V1Write>
 > = {

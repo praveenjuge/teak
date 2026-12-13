@@ -14,18 +14,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * The app's language, which follows the account's Language setting as the web does. A language
- * picked in Android's per-app list (Settings → Apps → Teak → Language) is saved to the account.
- */
 interface LanguageRepository {
-    /** The language the app shows now, a BCP 47 code. */
     val current: StateFlow<String>
 
-    /** Shows the app in [code] now and saves it to the account; switches back and throws if saving fails. */
     suspend fun choose(code: String)
 
-    /** Follows the account's language until cancelled. */
     suspend fun follow()
 }
 
@@ -37,7 +30,6 @@ class DefaultLanguageRepository @Inject constructor(
     private val _current = MutableStateFlow(AppLanguage.current(context))
     override val current: StateFlow<String> = _current.asStateFlow()
 
-    // The account's value last acted on, so a save still in flight is never undone.
     private var lastSeen: String? = null
 
     override suspend fun choose(code: String) {
@@ -56,7 +48,6 @@ class DefaultLanguageRepository @Inject constructor(
         AppLanguage.systemChoice(context)?.let { _current.value = it }
         api.subscribe(V1.getMe()).collect { result ->
             val code = result.getOrNull()?.locale?.takeIf { it in AppLanguage.codes } ?: return@collect
-            // A language picked in the system's list wins until the account has it; each update retries.
             AppLanguage.systemChoice(context)?.let { picked ->
                 if (code == picked || catchingFailures { save(picked) }.isSuccess) {
                     AppLanguage.systemChoiceSaved(context)

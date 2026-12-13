@@ -1,10 +1,5 @@
 package com.praveenjuge.teak.core.model
 
-/**
- * Edits saved on the device that the server hasn't confirmed yet, laid over what the server last sent, so a
- * card changed offline shows the change at once. They apply in the order they were made, as the server will
- * apply them; [now] stands in for the server's time on a card marked done.
- */
 object PendingEdits {
     fun apply(card: Card, changes: List<CardFieldChange>, now: Double): Card =
         changes.fold(card) { current, change -> apply(current, change, now) }
@@ -12,7 +7,6 @@ object PendingEdits {
     fun apply(summary: CardSummary, changes: List<CardFieldChange>, now: Double): CardSummary =
         changes.fold(summary) { current, change -> apply(current, change, now) }
 
-    /** Whether a card with [changes] still belongs in a library view filtered by [filters]. */
     fun keepsInView(changes: List<CardFieldChange>, filters: LibraryFilters): Boolean {
         var trashed: Boolean? = null
         var archived: Boolean? = null
@@ -65,11 +59,9 @@ object PendingEdits {
             summary.copy(colors = summary.colors.orEmpty().filterNot { PaletteEdit.storedHex(CardColor(it)) == change.hex })
         is CardFieldChange.Content -> summary.copy(previewText = previewText(change.value))
         is CardFieldChange.MetadataTitle -> summary.copy(title = change.value)
-        // A tile shows none of the other fields.
         else -> summary
     }
 
-    /** A note's preview as the server's `cardPreviewText` makes it: links as their titles, trimmed, at most 280 characters. */
     private fun previewText(content: String): String? =
         content.replace(CardLinks.PATTERN) { it.groupValues[1] }.trim().take(PREVIEW_LENGTH).ifEmpty { null }
 

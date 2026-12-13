@@ -33,10 +33,6 @@ public enum LinkDetection {
     private static let trailingPunctuation: Set<Character> = [".", ",", ";", ":", "!", "?", "'", "\""]
     private static let openingBracket: [Character: Character] = [")": "(", "]": "[", "}": "{", ">": "<"]
 
-    /// A URL written inside a sentence, less the punctuation that ends the
-    /// sentence or closes a bracket around it: `(https://x.com/a).` is
-    /// `https://x.com/a`. A closing bracket the URL opened stays, as in
-    /// `https://en.wikipedia.org/wiki/Teak_(wood)`. Port of `trimTrailingUrlPunctuation`.
     static func trimTrailingPunctuation(_ url: String) -> String {
         var head = Substring(url)
         while let last = head.last {

@@ -24,7 +24,6 @@ import {
   versionState,
 } from "./shared.ts";
 
-/** The versions a run checks: the one asked for, or main's plus open issues'. */
 export const versionsToCheck = (
   requested: string | undefined,
   automatic: boolean,
@@ -39,7 +38,6 @@ export const versionsToCheck = (
     : [rootVersion];
 };
 
-/** Whether a Mac release for `version` already ran, by run title. */
 export const macReleaseRan = (titles: readonly string[], version: string) =>
   titles.some(
     (title) =>
@@ -53,7 +51,6 @@ const Lookup = Schema.Struct({
   ),
 });
 
-/** The version Apple's public lookup shows on the US storefront. */
 export const storefrontVersion = Effect.fn("apple.storefrontVersion")(
   function* (appId: string) {
     const client = (yield* HttpClient.HttpClient).pipe(
@@ -93,7 +90,6 @@ const validVersion = (version: string) =>
     )
   );
 
-/** Checks every pending Apple release. */
 export const status = Effect.fn("apple.status")(function* () {
   const iosAppId = yield* env("IOS_APP_ID");
   const macAppId = yield* env("SAFARI_APP_ID");

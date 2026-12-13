@@ -2,8 +2,6 @@ import { isProbablyReaderable, Readability } from "@mozilla/readability";
 import { type Cause, Effect } from "effect";
 import { parseHTML } from "linkedom";
 import TurndownService from "turndown";
-// Relative, not `@teak/shared`: the link fetcher's image runs this file and
-// installs no workspace packages.
 import {
   ARTICLE_MAX_IMAGES,
   articlePlainText,
@@ -14,7 +12,6 @@ import { FILES_EXTRACTED_TEXT_MAX_CHARACTERS } from "../../../../packages/shared
 import { resolveHttpUrl } from "./css";
 import { createRewriter, htmlResponse } from "./html";
 
-/** What `parseArticle` finds; `candidates` maps each image index to its data URI. */
 export type ParsedArticle =
   | {
       kind: "none";
@@ -371,14 +368,10 @@ const liftInfoboxes = (
     const pictures = table.ownerDocument.createElement("div");
     for (const row of tableRows(table)) {
       const cells = cellsOf(row);
-      // A one-cell row is a picture and its caption; in a label and value
-      // row the picture sits beside a fact, which stays a fact.
       const isPictureRow = cells.length === 1;
       const images = [...row.querySelectorAll("img")].filter(
         (image) => !isIcon(image)
       );
-      // Readability turns the caption's element into a plain <p>, so the
-      // row's own words are the caption.
       const pictureCaption = isPictureRow ? spacedText(row) : "";
       for (const image of images) {
         if (pictureCaption && !image.getAttribute("title")) {
@@ -477,8 +470,6 @@ const createTurndown = () => {
       return `![${alt}](${src}${title ? ` "${escapeTitle(title)}"` : ""})`;
     },
   });
-  // "- item" and "1. item", indented to match, rather than Turndown's
-  // three spaces after the marker.
   service.addRule("listItem", {
     filter: "li",
     replacement: (content, node) => {
@@ -575,13 +566,6 @@ interface BodyDocument {
   documentElement: { childNodes: Iterable<DomNode> };
 }
 
-/**
- * linkedom keeps what a page puts outside `<body>` (a page without the tag,
- * or content after `</body>`) beside it, and Readability walks up to `BODY`
- * and past the document when it finds its article there. That content moves
- * into the body, in reading order: what came before it goes in front of its
- * own content, what came after goes behind.
- */
 const moveStrandedIntoBody = (document: BodyDocument) => {
   const { body } = document;
   if (!body) {
@@ -602,11 +586,6 @@ const moveStrandedIntoBody = (document: BodyDocument) => {
   }
 };
 
-/**
- * The article in a saved copy, before its images are settled: Markdown whose
- * images point at `teak-candidate:<n>`, and the data URIs it points at. The
- * link fetcher runs this; the Worker encodes the images and stores them.
- */
 export const parseArticleEffect = (
   archiveHtml: string,
   pageUrl: string,
@@ -617,7 +596,6 @@ export const parseArticleEffect = (
     const { document } = parseHTML(slim.html);
     moveStrandedIntoBody(document as unknown as BodyDocument);
     dropControlText(document as unknown as DomElement);
-    // Readability reads these for relative links; the archive's are absolute.
     for (const name of ["baseURI", "documentURI"] as const) {
       if (!(document as unknown as Record<string, unknown>)[name]) {
         Object.defineProperty(document, name, { value: pageUrl });
@@ -630,7 +608,6 @@ export const parseArticleEffect = (
       document as unknown as ReadabilityDocument,
       {
         charThreshold: 500,
-        // Code blocks keep `language-*`; Turndown reads it for the fence.
         keepClasses: true,
         serializer: (node) => node as unknown as DomElement,
       }

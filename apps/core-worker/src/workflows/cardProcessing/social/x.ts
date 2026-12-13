@@ -183,10 +183,6 @@ class XLookupFailed extends Data.TaggedError("XLookupFailed")<{
   cause: unknown;
 }> {}
 
-/**
- * JSON from X's public endpoints, decoded with `schema`; null when X turned
- * the request away. Each lookup gives up after `X_FETCH_TIMEOUT_MS`.
- */
 const xJsonBody = (url: string): Effect.Effect<unknown, XLookupFailed> =>
   Effect.gen(function* () {
     const client = HttpClient.withScope(yield* HttpClient.HttpClient);
@@ -205,7 +201,6 @@ const xJsonBody = (url: string): Effect.Effect<unknown, XLookupFailed> =>
     }),
     Effect.mapError((cause) => new XLookupFailed({ cause })),
     Effect.provide(vendorHttpClientLayer),
-    // No answer, or no answer in time, counts against X's host.
     throughHostCircuit(
       url,
       () => true,
@@ -213,10 +208,6 @@ const xJsonBody = (url: string): Effect.Effect<unknown, XLookupFailed> =>
     )
   );
 
-/**
- * JSON from X's public endpoints, decoded with `schema`; null when X turned
- * the request away. Each lookup gives up after `X_FETCH_TIMEOUT_MS`.
- */
 const xJson = <S extends Schema.Decoder<unknown>>(
   schema: S,
   url: string

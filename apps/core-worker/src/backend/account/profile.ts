@@ -21,7 +21,6 @@ import { vaultRow } from "../vault/vaultSql";
 // premium check and the account's locale.
 
 type UserDoc = Doc<"users">;
-/** The fields of a Polar subscription the premium check reads. */
 export interface SubscriptionDoc {
   cancelAtPeriodEnd?: boolean;
   currentPeriodEnd?: string | null;
@@ -38,11 +37,9 @@ export interface SubscriptionDoc {
  */
 export const accountEnv = (ctx: Pick<ReadContext, "env">): ReadEnv => ctx.env;
 
-/** `readBillingDisabled`. */
 export const billingDisabled = (ctx: Pick<ReadContext, "env">) =>
   readSetting(accountEnv(ctx), settings.billingDisabled);
 
-/** The owner row for a Teak user ID (`by_teakUserId`, unique). */
 export const ownerRow = Effect.fn("profile.ownerRow")(function* (
   ctx: Pick<ReadContext, "global">,
   teakUserId: string
@@ -62,7 +59,6 @@ export const ownerRow = Effect.fn("profile.ownerRow")(function* (
   return rows[0] ?? null;
 });
 
-/** `ownerRow` as a Promise. */
 export const readOwnerRow = (
   ctx: Pick<ReadContext, "global">,
   teakUserId: string
@@ -106,7 +102,6 @@ export const profileOf = Effect.fn("profile.session")(function* (
   return profile;
 });
 
-/** `profileOf` as a Promise. */
 export const sessionProfile = (
   ctx: Pick<ReadContext, "global" | "session" | "teakUserId">
 ): Promise<SessionProfileUser | null> => runRejectingAsThrown(profileOf(ctx));
@@ -154,14 +149,12 @@ export const currentSubscription = Effect.fn("profile.currentSubscription")(
   }
 );
 
-/** `currentSubscription` as a Promise. */
 export const readCurrentSubscription = (
   ctx: Pick<ReadContext, "global" | "now">,
   userId: string
 ): Promise<SubscriptionDoc | null> =>
   runRejectingAsThrown(currentSubscription(ctx, userId));
 
-/** `readCardEntitlement`: Pro, or everyone while billing is off. */
 export const cardEntitlement = (
   ctx: Pick<ReadContext, "env" | "global" | "now">,
   userId: string
@@ -173,16 +166,11 @@ export const cardEntitlement = (
         isApprovedActiveSubscription
       );
 
-/** `cardEntitlement` as a Promise. */
 export const readCardEntitlement = (
   ctx: Pick<ReadContext, "env" | "global" | "now">,
   userId: string
 ): Promise<boolean> => runRejectingAsThrown(cardEntitlement(ctx, userId));
 
-/**
- * The free plan's card allowance: how many cards are out of Trash and
- * whether one more fits.
- */
 export const readFreeCardAllowance = (ctx: Pick<ReadContext, "vault">) => {
   const cardCount =
     vaultRow<{ n: number }>(
@@ -193,7 +181,6 @@ export const readFreeCardAllowance = (ctx: Pick<ReadContext, "vault">) => {
   return { cardCount, canCreateCard: cardCount < FREE_TIER_LIMIT };
 };
 
-/** `readCardAllowance`: what the user's plan allows. */
 export const cardAllowance = Effect.fn("profile.cardAllowance")(function* (
   ctx: Pick<ReadContext, "env" | "global" | "now" | "vault">,
   userId: string
@@ -208,17 +195,14 @@ export const cardAllowance = Effect.fn("profile.cardAllowance")(function* (
   };
 });
 
-/** `cardAllowance` as a Promise. */
 export const readCardAllowance = (
   ctx: Pick<ReadContext, "env" | "global" | "now" | "vault">,
   userId: string
 ) => runRejectingAsThrown(cardAllowance(ctx, userId));
 
-/** `readAccountLocale`: the chosen language, or English. */
 export const readAccountLocale = (ctx: Pick<ReadContext, "vault">): string =>
   readLocale(ctx.vault);
 
-/** `getAppBaseUrl`: the web app links in answers point at. */
 export const appBaseUrl = (
   ctx: Pick<ReadContext, "env">,
   requestUrl: string

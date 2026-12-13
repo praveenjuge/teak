@@ -4,8 +4,6 @@ import TeakCore
 import TeakUI
 import WidgetKit
 
-/// The newest favorites, from the snapshot the app keeps in the app group.
-/// The app reloads it when they change; tapping a card opens it in Teak.
 struct FavoritesWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: FavoritesSnapshot.widgetKind, provider: FavoritesProvider()) { entry in
@@ -14,7 +12,6 @@ struct FavoritesWidget: Widget {
         .configurationDisplayName(tr("native.filters.favorites"))
         .description(tr("native.widgets.favoritesDescription"))
         .supportedFamilies(Self.families)
-        // The tiles set their own inset, so their corners follow the widget's.
         .contentMarginsDisabled()
     }
 
@@ -47,7 +44,6 @@ struct FavoritesEntry: TimelineEntry {
         return FavoritesEntry(date: .now, cards: snapshot.cards, images: images)
     }
 
-    /// Shown redacted while the widget loads.
     static var placeholder: FavoritesEntry {
         let cards = [CardType.link, .image, .text, .palette, .quote, .document].enumerated().map { index, type in
             FavoritesSnapshot.Card(id: "placeholder\(index)", type: type, title: type.label)
@@ -98,7 +94,6 @@ struct FavoritesView: View {
                     .widgetURL(first.link)
             #endif
             default:
-                // One favorite, edge to edge.
                 FavoriteTile(card: first, image: entry.image(first), fillsWidget: true)
                     .widgetURL(first.link)
             }
@@ -107,7 +102,6 @@ struct FavoritesView: View {
         }
     }
 
-    /// Equal tiles, inset and spaced alike, with corners that follow the widget's.
     private func grid(columns: Int, rows: Int) -> some View {
         VStack(spacing: WidgetTiles.gap) {
             ForEach(0..<rows, id: \.self) { row in
@@ -190,7 +184,6 @@ private struct FavoriteTile: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                // Only the small widget has room for the type's symbol; a tile gives it to the words.
                 if fillsWidget {
                     Image(card.type.symbol)
                         .font(.allo(.body).weight(.semibold))
@@ -206,7 +199,6 @@ private struct FavoriteTile: View {
         }
     }
 
-    /// The snapshot stores colors as `#RRGGBB`.
     private func color(_ hex: String) -> Color {
         guard let value = UInt32(hex.dropFirst(), radix: 16) else { return .gray }
         return Color(red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255,

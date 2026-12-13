@@ -1,7 +1,6 @@
 import { cardLinkTokensToText } from "../cardLinks";
 import { tagKey } from "../tags";
 
-/** The card fields keyword search reads, besides tags and extracted text. */
 export const CARD_SEARCH_TEXT_FIELDS = [
   "content",
   "notes",
@@ -12,7 +11,6 @@ export const CARD_SEARCH_TEXT_FIELDS = [
   "metadataDescription",
 ] as const;
 
-/** The fields of a card keyword search reads. */
 interface TaggedCard {
   aiTags?: readonly string[];
   tags?: readonly string[];
@@ -26,7 +24,6 @@ type SearchTextCard = Partial<
 > &
   TaggedCard;
 
-/** A card's highlights as search text: each quote, then its note. */
 export const highlightSearchText = (
   highlights: readonly { note?: string | null; quote: string }[]
 ): string | undefined =>

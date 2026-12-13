@@ -112,7 +112,6 @@ export function CardDetail({
   const { pop } = useNavigation();
   const [cardState, setCardState] = useState(card);
   const [isDeleting, setIsDeleting] = useState(false);
-  // A list holds cards without their `[[` links; the single-card read has them.
   const fullCard = useTeakRead(cardAtom(card.id)).data;
   const cardStateRef = useRef(card);
   const isOpenRef = useRef<boolean>(true);
@@ -185,8 +184,6 @@ export function CardDetail({
           }
 
           mutationState.desired = mutationState.lastServer;
-          // Straight to the list too: a commit flushed on the way out has no
-          // detail left to patch.
           emitCardUpdate({
             ...cardStateRef.current,
             isFavorited: mutationState.lastServer,
@@ -379,7 +376,6 @@ export function CardDetail({
   const source = getCardSource(cardState);
   const inTrash = Boolean(cardState.isDeleted);
   const colors = cardState.colors ?? [];
-  // Teak's tags follow the card's own in one Tags list, dimmed as suggestions.
   const suggestedTags = cardState.aiTags.filter(
     (tag) => !cardState.tags.includes(tag),
   );

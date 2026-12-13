@@ -21,8 +21,6 @@ let saving: Promise<boolean> | null = null;
 let step: ReturnType<typeof useCardSteps> = () => undefined;
 const visited: string[] = [];
 
-// Steps from the card the last step went to, as the library does, while
-// the card on screen (`cardId`) changes only when `land` renders it.
 function Harness({ cardId }: { cardId: string }) {
   step = useCardSteps({
     cardId,

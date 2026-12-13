@@ -20,7 +20,6 @@ const createCard = mock(
       pendingSaves.push({ content: args.content, resolve });
     })
 );
-// The real hooks, over a fake app API: every mutation goes to `createCard`.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const answerCalls = () => {
@@ -129,8 +128,6 @@ test("saves a second note with the shortcut while the first is still saving", as
 
   await type("second note");
   await pressSaveShortcut();
-  // A client's mutations reach the server in order: the second note is sent
-  // once the first has answered.
   expect(pendingSaves.map((save) => save.content)).toEqual(["first note"]);
   await act(async () => {
     pendingSaves[0]?.resolve();

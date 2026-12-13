@@ -21,9 +21,6 @@ import type { ReadContext } from "../reads/context";
 import { type CreatedAtRange, cardSavedAt, isSavedAtInRange } from "./common";
 import { cardListRange, takeRange } from "./lists";
 
-// Style, hue and hex filters, and the card-level checks every search
-// applies after its read.
-
 export interface VisualFilterState {
   hasVisualFilters: boolean;
   hexFilters?: string[];
@@ -36,7 +33,6 @@ const capped = <T>(values: T[]): T[] | undefined => {
   return kept.length > 0 ? kept : undefined;
 };
 
-/** `normalizeVisualFilterArgs`; an invalid hex throws. */
 export const normalizeVisualFilterArgs = (args: {
   hexFilters?: string[];
   hueFilters?: string[];
@@ -57,7 +53,6 @@ export const normalizeVisualFilterArgs = (args: {
   };
 };
 
-/** `applyCardLevelFilters`. */
 export const applyCardLevelFilters = (
   cards: CardDoc[],
   options: {
@@ -89,7 +84,6 @@ const visualTypesWithin = (
     : visualTypes;
 };
 
-/** `visualFilterTypes`: the types a visual filter can match. */
 export const visualFilterTypes = (
   types: readonly CardType[] | undefined,
   visualFilters: VisualFilterState
@@ -103,7 +97,6 @@ export const visualFilterTypes = (
 
 const VISUAL_SCAN_LIMIT = 1000;
 
-/** `findVisualMatches`: cards of each type that can match, in date order. */
 export const findVisualMatches = (
   ctx: Pick<ReadContext, "vault">,
   options: {
@@ -122,8 +115,6 @@ export const findVisualMatches = (
   const sort = options.sort ?? "newest";
   const perType = visualTypesWithin(options.types, options.visualFilters).map(
     (type) => {
-      // Every row counts against the scan limit, flagged-hidden ones too;
-      // hidden cards are dropped after.
       const rows = takeRange(
         ctx,
         cardListRange(

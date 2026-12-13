@@ -1,10 +1,5 @@
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 
-// Every place on the web that opens a link card's page goes through here. A
-// link with an archived copy opens `/open/<cardId>`, which checks the page
-// first and shows Teak's copy when the original is gone; any other card
-// opens its address directly.
-
 export const OPEN_CARD_PATH = "/open";
 
 export interface OpenableCard {
@@ -47,10 +42,6 @@ const browserOrigin = () =>
 const browserOpen: OpenWindow = (url, target, features) =>
   window.open(url, target, features);
 
-/**
- * Opens the card's page in a new tab, at once in the click handler so a
- * popup blocker allows it. Returns false when the card has no safe address.
- */
 export const openCardLink = (
   card: OpenableCard,
   { appOrigin = browserOrigin(), open = browserOpen }: OpenOptions = {}

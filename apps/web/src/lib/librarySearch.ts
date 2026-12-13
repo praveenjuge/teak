@@ -1,18 +1,12 @@
 import type { V1QueryParams } from "@teak/api/operations";
 import type { CardsSearchQueryArgs } from "./cardsSearchState";
 
-/**
- * What a library read asks for, in the screens' own words: the search box,
- * filters and view (`CardsSearchQueryArgs`), plus what the grid adds.
- */
 export interface LibraryArgs extends Omit<CardsSearchQueryArgs, "sort"> {
-  /** Leave out pinned cards, which the strip above the grid shows. */
   excludePinned?: boolean;
   mode?: "hybrid" | "keyword" | "semantic";
   /** Read again after an error, instead of the failed cache entry. */
   retryKey?: string;
   sort?: CardsSearchQueryArgs["sort"] | "newest";
-  /** Order by Best match scores already found (`requestLibraryRelevance`). */
   useRelevanceScores?: boolean;
 }
 
@@ -22,7 +16,6 @@ export type LibraryQuery = Omit<
   "cursor" | "limit"
 >;
 
-/** The search box, filters and view as `/v1`'s library search names them. */
 export const libraryQuery = (args: LibraryArgs): LibraryQuery => {
   const query: LibraryQuery = {};
   if (args.searchQuery !== undefined) {
@@ -80,7 +73,6 @@ export const libraryQuery = (args: LibraryArgs): LibraryQuery => {
   return query;
 };
 
-/** A library read's input as its cache key holds it. */
 export const libraryInput = (args: LibraryArgs) => ({
   query: {
     ...libraryQuery(args),

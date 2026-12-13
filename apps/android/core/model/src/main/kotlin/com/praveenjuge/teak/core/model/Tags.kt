@@ -1,6 +1,5 @@
 package com.praveenjuge.teak.core.model
 
-/** A port of `packages/shared/tags.ts`; keep them in step. */
 object Tags {
     private val hiddenKeys = HIDDEN_TAG_KEYS.toSet()
 
@@ -10,7 +9,6 @@ object Tags {
 
     fun isHiddenList(tags: List<String>?): Boolean = tags.orEmpty().any(::isHidden)
 
-    /** Why [name] can't be a tag, in the words the backend's error codes use; null when it can. */
     fun invalidNameText(name: String): UiText? {
         val trimmed = name.trim()
         return when {
@@ -20,13 +18,8 @@ object Tags {
         }
     }
 
-    /**
-     * The note shown after adding [tag] to a card that had [previousTags]: only when the tag hides a
-     * card that was visible, as the web's tag input does.
-     */
     fun hiddenHintText(previousTags: List<String>, tag: String): UiText? =
         if (isHidden(tag) && !isHiddenList(previousTags)) UiText.of("native.tags.card.hiddenAdded", key(tag)) else null
 
-    /** The hint a library view shows when its only cards are hidden ones. */
     val hiddenCardsHint: UiText get() = UiText.of("native.tags.card.hiddenCards")
 }

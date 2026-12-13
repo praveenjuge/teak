@@ -174,12 +174,9 @@ const chromePublish = Effect.fn("extensionRelease.chromePublish")(function* (
   });
 });
 
-/** Whether a failed web-ext sign only says AMO already has this version. */
 export const amoAlreadyHas = (log: string) =>
   /version .* already exists/i.test(log);
 
-// Every listed version ships its sources for AMO's review. web-ext returns
-// once AMO accepts the upload; review continues on AMO.
 const amoSubmit = Effect.fn("extensionRelease.amoSubmit")(function* (
   sources: string
 ) {

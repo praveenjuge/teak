@@ -8,19 +8,13 @@ import { cards } from "../vault/schema";
 import { and, eq, type Fragment, isNull, or, sql } from "../vault/sqlExpr";
 import { vaultDocuments } from "../vault/vaultSql";
 
-// What the search reads share: the archive filters search takes, loading
-// cards by ID, date ranges, and the null-aware ordering a keyset cursor
-// resumes from.
-
 export type ArchivedFilter = "exclude" | "only" | "include";
 
-/** A date word's range, named `createdAtRange` for clients. */
 export interface CreatedAtRange {
   end: number;
   start: number;
 }
 
-/** `cardListScope`: the list an archive filter and Trash read. */
 export const cardListScope = (
   archived: ArchivedFilter | undefined,
   trash?: boolean
@@ -34,7 +28,6 @@ export const cardListScope = (
   return archived === "include" ? "libraryAndArchive" : "library";
 };
 
-/** `isSavedAtInRange`. */
 export const isSavedAtInRange = (
   savedAt: number,
   range?: CreatedAtRange
@@ -47,21 +40,17 @@ export const ensureValidRange = (range?: CreatedAtRange) => {
   }
 };
 
-/** A flag column that is `true`, or missing for `undefined`. */
 export const flagEquals = (column: Column, value: true | undefined) =>
   value === undefined ? isNull(column) : eq(column, true);
 
-/** A flag column that isn't `true`: false or missing. */
 export const flagNotTrue = (column: Column) =>
   or(isNull(column), eq(column, false)) as Fragment;
 
-/** A card's saved date: `savedAt`, or `createdAt` on an older row. */
 export const cardSavedAt = (card: CardDoc) => savedAtOf(card);
 
 // Durable Object SQLite and D1 bind at most 100 parameters per statement.
 const ID_BATCH = 90;
 
-/** Cards by ID, in the order asked, without the ones that don't exist. */
 export const loadCards = (
   ctx: Pick<ReadContext, "vault">,
   cardIds: readonly string[]
@@ -73,7 +62,6 @@ export const loadCards = (
   });
 };
 
-/** Cards by ID, as a map. */
 export const loadCardMap = (
   ctx: Pick<ReadContext, "vault">,
   cardIds: readonly string[]
@@ -93,7 +81,6 @@ export const loadCardMap = (
   return byId;
 };
 
-/** One card by ID, whoever owns it, or null. */
 export const loadCard = (
   ctx: Pick<ReadContext, "vault">,
   cardId: string
@@ -101,10 +88,6 @@ export const loadCard = (
 
 export type KeyValue = number | string | null;
 
-/**
- * Rows ordered after `values` on `columns`, in `order`. A missing value
- * (Fragment NULL) sorts first, before any number.
- */
 export const keyedAfter = (
   columns: readonly Column[],
   values: readonly KeyValue[],
@@ -134,7 +117,6 @@ export const keyedAfter = (
   ) as Fragment;
 };
 
-/** Types a list keeps: none means every type. */
 export const typeList = (
   types: readonly CardType[] | undefined
 ): CardType[] | undefined => (types?.length ? [...new Set(types)] : undefined);

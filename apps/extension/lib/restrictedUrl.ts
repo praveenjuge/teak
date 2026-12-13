@@ -28,7 +28,6 @@ const EXTENSION_STORES: { host: string; path?: string }[] = [
   { host: "addons.mozilla.org" },
 ];
 
-/** The URL a string names, if it names one. */
 export const parseUrl = Option.liftThrowable((value: string) => new URL(value));
 
 const urlOf = (url: string): URL | null => Option.getOrNull(parseUrl(url));

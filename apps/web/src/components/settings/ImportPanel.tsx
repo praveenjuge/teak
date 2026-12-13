@@ -68,7 +68,6 @@ const getImportReportUrl = v1Mutation("getImportReportUrl", {
   invalidates: "none",
 });
 
-/** What the progress shows, all an upload has before its job exists. */
 type ImportProgress = Pick<
   ImportJob,
   | "createdCount"
@@ -87,7 +86,6 @@ interface ImportPanelProps {
 
 type ImportTranslator = TeakTranslator<"settings.import">;
 
-// The server writes each phase in English; these are the ones it writes.
 const PHASE_KEYS: Record<
   string,
   keyof typeof englishMessages.settings.import.phases
@@ -108,8 +106,6 @@ const phaseLabel = (t: ImportTranslator, phase: string) => {
   return key ? t(`phases.${key}`) : phase;
 };
 
-// Column names and sample values people copy into a spreadsheet; they stay
-// English like the header names Teak reads.
 const CSV_EXAMPLE = [
   "url,title,tags,folder,note,created",
   'https://example.com,Example,"design, type",Work/Design,A note,2024-05-01',
@@ -464,7 +460,6 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
           observedImportIdRef.current = null;
         })
       ),
-      // Cancelled: the import is called off on the server too (`cancel`).
       Effect.onInterrupt(() =>
         Effect.sync(() => {
           observedImportIdRef.current = null;
@@ -540,7 +535,6 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
     );
   };
 
-  /** The report's text, read from where the server signed it. */
   const reportText = (importId: string) =>
     getReportUrl({ params: { importId } }).pipe(
       Effect.flatMap(({ url }) => HttpClient.get(url)),
@@ -652,7 +646,6 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
           <SettingsRow
             action={
               <Select
-                // Lets the trigger show the chosen source's name, not its id.
                 items={IMPORT_PICKER_MODES.map((mode) => ({
                   label: t(`sources.${mode}.title`),
                   value: mode,

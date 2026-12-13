@@ -67,7 +67,6 @@ const forward = Effect.fn("emulator.forward")(function* (
       headers[name] = value;
     }
   }
-  // Only the path and query come from the request; the origin is fixed.
   const response = yield* HttpClient.execute(
     HttpClientRequest.make(request.method as "GET")(`${upstream}${path}`).pipe(
       HttpClientRequest.setHeaders(headers),
@@ -96,7 +95,6 @@ const forward = Effect.fn("emulator.forward")(function* (
   } satisfies Forwarded;
 });
 
-/** A request's whole body, or undefined when it has none. */
 const readBody = (request: IncomingMessage) =>
   Effect.callback<string | undefined, Error>((resume) => {
     const chunks: Buffer[] = [];
@@ -179,7 +177,6 @@ export const startEmulator = Effect.fn("startEmulator")(
       response: ServerResponse
     ) {
       const body = yield* readBody(request);
-      // Keep only the path and query, even for an absolute-form request target.
       const incoming = new URL(request.url ?? "/", upstream);
       const path = `${incoming.pathname}${incoming.search}`;
       const refreshToken =

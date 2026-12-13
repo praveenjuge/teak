@@ -1,7 +1,6 @@
 import { tagKey } from "@teak/shared/tags";
 import type { PatchCardPayload } from "../types/messages";
 
-/** The parts of a card the popup edits: its tags and its note. */
 export interface CardFields {
   readonly notes: string;
   readonly tags: readonly string[];
@@ -12,7 +11,6 @@ export const EMPTY_FIELDS: CardFields = { notes: "", tags: [] };
 const sameTags = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((tag, index) => tag === b[index]);
 
-/** The patch that turns `base` into `next`, or null when they match. */
 export const changeBetween = (
   cardId: string,
   next: CardFields,
@@ -35,7 +33,6 @@ export const changeBetween = (
     : change;
 };
 
-/** The card as Teak holds it once `change` was saved. */
 export const confirmChange = (
   confirmed: CardFields,
   change: PatchCardPayload
@@ -44,11 +41,6 @@ export const confirmChange = (
   tags: change.tags ?? confirmed.tags,
 });
 
-/**
- * What still counts as sent once `change` failed: each field the failed
- * change carried goes back to the saved value, unless a later send already
- * moved it on, so the next save sends it again.
- */
 export const unsendFailedChange = (
   sent: CardFields,
   change: PatchCardPayload,

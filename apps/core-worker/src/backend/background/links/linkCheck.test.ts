@@ -39,7 +39,6 @@ let world: Scenario;
 let clock: number;
 let workerCalls: unknown[];
 let workerAnswer: () => Response | Promise<Response>;
-/** What happens while an open waits: another open's check landing. */
 let duringWait: (() => Promise<void>) | undefined;
 const NOW = Date.now();
 const ARCHIVE_KEY = "users/abc123/cards/card1/page-archive/page.html.gz";
@@ -107,7 +106,6 @@ const accountContext = (env: ReadEnv, signedIn: boolean): AccountContext => {
   };
 };
 
-/** Runs the account write as `runAccountWrite` does, in the app envelope. */
 const open = async (
   cardId: unknown,
   { env = world.env, signedIn = true } = {}

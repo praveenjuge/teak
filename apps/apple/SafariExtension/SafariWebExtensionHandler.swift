@@ -24,11 +24,7 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
     }
 }
 
-/// Replies to the popup and the background page. Teak's own messages go as a `code`, which the
-/// extension reads from its `_locales` so it stays in the browser's language; error text from the
-/// backend goes as `message`.
 struct SafariRequests {
-    /// The values a request carries, read once so the request can cross into a task.
     struct Fields: Sendable {
         var url: String?
         var text: String?
@@ -47,7 +43,6 @@ struct SafariRequests {
         }
     }
 
-    /// How many of the library's tags the popup gets to suggest from.
     static let suggestedTagLimit = 200
 
     let session = TeakServices.session()
@@ -89,8 +84,6 @@ struct SafariRequests {
         #endif
     }
 
-    /// Runs a call that needs the signed-in account, answering signed-out and failed calls the
-    /// same way for every request.
     private func signedIn(_ body: (TeakAPI) async throws -> [String: Any]) async -> [String: Any] {
         do {
             guard try await session.restore() != nil else { return ["status": "unauthenticated"] }
@@ -103,8 +96,6 @@ struct SafariRequests {
         }
     }
 
-    /// Saves a page or link, unless it's already in the library: then it answers with the card
-    /// that has it, and its tags and note to edit, and the card keeps its place.
     private func savePage(_ raw: String?) async -> [String: Any] {
         guard let url = SafeURL.sanitize(raw)?.absoluteString else {
             return ["status": "error", "code": "openRegularWebsite"]
@@ -126,7 +117,6 @@ struct SafariRequests {
         }
     }
 
-    /// Saves selected text as a text card that remembers the page it came from.
     private func saveText(_ fields: Fields) async -> [String: Any] {
         guard let text = fields.text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
             return ["status": "error", "code": "invalidRequest"]
@@ -144,7 +134,6 @@ struct SafariRequests {
         }
     }
 
-    /// Replaces a card's tags or note, whichever the request carries.
     private func updateCard(_ fields: Fields) async -> [String: Any] {
         guard let id = fields.cardId, !id.isEmpty, fields.tags != nil || fields.notes != nil else {
             return ["status": "error", "code": "invalidRequest"]
@@ -165,8 +154,6 @@ struct SafariRequests {
         }
     }
 
-    /// The library's tags, most used first, for the popup to suggest. A failure only costs the
-    /// suggestions.
     private func libraryTags(_ api: TeakAPI) async -> [String] {
         let items = (try? await api.send(V1.tags)) ?? []
         return items.sorted { $0.count > $1.count }.prefix(Self.suggestedTagLimit).map(\.name)

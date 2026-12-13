@@ -14,12 +14,6 @@ import { attachGridFileUrls, type CardDoc } from "../finish";
 import { serializeListCard } from "./cardSerialize";
 import { matchHighlights } from "./highlightMatches";
 
-// The library grid on `/v1` (`listLibraryCards`): the same search, paging
-// and grid-sized images as the app's `searchCardsPaginated`, with each card
-// in the public list shape. Meaning search and Best match run beside it as
-// writes (`requestLibraryMeaning`, `requestLibraryRelevance`), so the
-// grid's words show at once and the meaning matches join on the next read.
-
 type LibrarySearchInput = typeof LibrarySearch.Type;
 
 const ALL_INCLUDES = new Set<CardListInclude>(CARD_LIST_INCLUDES);
@@ -50,7 +44,6 @@ const gridPreviewOf = (card: ReturnType<typeof serializeListCard>) => {
   };
 };
 
-/** The grid's search in the app search's own arguments. */
 export const libraryAppArgs = (
   search: LibrarySearchInput
 ): Omit<SearchCardsPaginatedArgs, "paginationOpts"> => ({

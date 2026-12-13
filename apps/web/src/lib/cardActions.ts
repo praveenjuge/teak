@@ -69,7 +69,6 @@ export const CARD_ACTIONS: Record<CardActionId, CardActionDefinition> = {
       return allSelectedFavorited ? "unfavorite" : "favorite";
     },
   },
-  // Pins are one card at a time, and nothing in Trash or Archive is pinned.
   pin: {
     available: (card) => !(card.isDeleted || card.isArchived),
     key: "p",
@@ -134,8 +133,6 @@ export const CARD_ACTIONS: Record<CardActionId, CardActionDefinition> = {
     keySurfaces: ["dialog"],
     menus: [],
   },
-  // C in the open card; a focused card in a grid takes ⌘C or Ctrl+C
-  // (`copyCardShortcut`), as anything selected on a page does.
   copy: {
     available: (card) => cardCopyKind(card) !== null,
     key: "c",
@@ -221,7 +218,6 @@ export const cardActionKeyName = (id: CardActionId): string | undefined => {
   return key && key.length === 1 ? key.toUpperCase() : key;
 };
 
-/** The browser calls the Mac's Delete key (⌫) Backspace. */
 export function cardActionShortcut(
   id: CardActionId,
   apple = isApplePlatform()

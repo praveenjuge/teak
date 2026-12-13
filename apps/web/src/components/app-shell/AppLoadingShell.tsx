@@ -9,12 +9,6 @@ import { SettingsPageSkeleton } from "../settings/SettingsPageSkeleton";
 
 const NAV_ROWS = ["new", "all", "favorites", "revisit", "archive", "tags"];
 
-/**
- * The page a document request paints first, before the server has read the
- * session: the app's own frame (sidebar column, header, placeholder cards)
- * with no words in it, so it matches the frame that replaces it in any
- * language and nothing swaps from a spinner to a skeleton.
- */
 export function AppLoadingShell() {
   const isSettings = isSettingsPath(
     useLocation({ select: (location) => location.pathname })

@@ -1,10 +1,6 @@
 import { appBackedRead, contractQuery } from "../../reads/v1/appBacked";
 import { type V1Reads, v1Json } from "../../reads/v1/envelope";
 
-// The `/v1` reads behind Teak's app screens (`@teak/api/schemas/cardHelpers`
-// and `transfers`),
-// each run by its app read's handler. All are `access: "session"`.
-
 const notFound = (error: string) => v1Json(404, { code: "NOT_FOUND", error });
 
 export const CARD_HELPER_V1_READS: V1Reads = {

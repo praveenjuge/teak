@@ -36,15 +36,12 @@ import {
 } from "./release-cli.ts";
 import { releaseVersion } from "./release-version.ts";
 
-/** A release this script refuses to publish, or a store config it refuses. */
 export class PlayPublishFailed extends Data.TaggedError("PlayPublishFailed")<{
   readonly message: string;
 }> {}
 
-/** A Play Developer API or Google sign-in call that failed. */
 export class PlayCallFailed extends Data.TaggedError("PlayCallFailed")<{
   readonly message: string;
-  /** The HTTP status, when Play answered. */
   readonly status?: number;
 }> {}
 
@@ -109,7 +106,6 @@ const PlayRelease = Schema.Struct({
 
 type PlayRelease = typeof PlayRelease.Type;
 
-/** The fields of Play Developer API replies this script reads. */
 const PlayReply = Schema.StructWithRest(
   Schema.Struct({
     bundles: Schema.optional(
@@ -135,7 +131,6 @@ export type PlayReply = typeof PlayReply.Type;
 
 type Method = "DELETE" | "GET" | "PATCH" | "POST" | "PUT";
 
-/** The Play Developer API for one app, signed in. */
 export class PlayApi extends Context.Service<
   PlayApi,
   {
@@ -152,7 +147,6 @@ export class PlayApi extends Context.Service<
     ) => Effect.Effect<PlayReply, PlayCallFailed>;
   }
 >()("@teak/scripts/release/PlayApi") {
-  /** Play for `packageName`, authorized with `token`. */
   static readonly layer = ({
     packageName,
     token,
@@ -216,7 +210,6 @@ export class PlayApi extends Context.Service<
           return yield* reply(response, `${method} ${route}`);
         });
 
-        /** One resumable upload: start a session, then send the bytes to it. */
         const resumableUpload = Effect.fnUntraced(function* (
           route: string,
           bytes: Uint8Array,
@@ -292,7 +285,6 @@ export class PlayApi extends Context.Service<
     );
 }
 
-/** The upload session refused the bytes. */
 class UploadSessionFailed extends Data.TaggedError("UploadSessionFailed")<{
   readonly failure: PlayCallFailed;
 }> {}
@@ -338,7 +330,6 @@ export const versionCodeFor = (version: string) =>
     Effect.mapError((error) => refused(error.message))
   );
 
-/** The store config, checked against Play's limits, with its image files. */
 export const loadConfig = Effect.fn("loadConfig")(function* (repoRoot: string) {
   const fs = yield* FileSystem.FileSystem;
   const config = yield* fs.readFileString(path.join(repoRoot, configPath)).pipe(
@@ -413,7 +404,6 @@ export const loadConfig = Effect.fn("loadConfig")(function* (repoRoot: string) {
   } satisfies PlayConfig;
 });
 
-/** This run's release notes: its override, then whatsNew, then the generic note. */
 export const releaseNotesFor = (
   override: string | undefined,
   config: { whatsNew?: string }
@@ -439,7 +429,6 @@ const AssertionClaims = Schema.Struct({
   scope: Schema.String,
 });
 
-/** The RS256 JWT that trades the service account's key for an access token. */
 export const signedAssertion = Effect.fn("signedAssertion")(
   function* (serviceAccount: ServiceAccount | undefined, nowSeconds: number) {
     if (!(serviceAccount?.client_email && serviceAccount.private_key)) {
@@ -482,7 +471,6 @@ const TokenAnswer = Schema.Struct({
   error_description: Schema.optional(Schema.String),
 });
 
-/** Signs in as the service account; answers a Play access token. */
 export const accessToken = Effect.fn("accessToken")(function* (
   serviceAccount: ServiceAccount
 ) {
@@ -530,7 +518,6 @@ const PlayErrorBody = Schema.fromJsonString(
   })
 );
 
-/** Play's refusal, with its own message when it gave one. */
 const playError = (
   response: HttpClientResponse.HttpClientResponse,
   what: string
@@ -720,7 +707,6 @@ export const publish = Effect.fn("publish")(function* ({
       (item) => Number(item.versionCode) === versionCode
     );
     if (existing) {
-      // The mapping only fits the exact bundle it came from.
       if (existing.sha256 !== (yield* sha256(bundle))) {
         return yield* refused(
           `Play already has a different bundle with version code ${versionCode}; its mapping wouldn't match. Ship the next patch version instead.`
@@ -822,7 +808,6 @@ export const publish = Effect.fn("publish")(function* ({
   );
 });
 
-/** Reads both tracks back in a throwaway edit and checks they serve this version. */
 export const readProof = Effect.fn("readProof")(function* ({
   version,
   releaseNotes,
@@ -870,8 +855,6 @@ export const readProof = Effect.fn("readProof")(function* ({
   };
 });
 
-// Play has the release by now, so a failed read-back is a warning, not a
-// failed release: the run stays green and no proof is attached.
 const writeProof = Effect.fn("writeProof")(function* ({
   version,
   releaseNotes,

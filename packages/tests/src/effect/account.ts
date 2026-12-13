@@ -9,19 +9,15 @@ import { eventually, NotYet, until } from "./waits";
 // key for it. Every spec gets its own, so specs never share a library.
 
 export interface Account {
-  /** An API key for the account (`teakapi_...`). */
   readonly apiKey: string;
   readonly email: string;
   readonly password: string;
-  /** An AuthKit session token, as the web app signs in with. */
   readonly session: string;
   readonly teakUserId: string;
 }
 
 export interface AccountOptions {
-  /** Whether the emulator marks the address verified. Default true. */
   readonly emailVerified?: boolean;
-  /** Skip making an API key (specs that make one in Settings). */
   readonly withoutKey?: boolean;
 }
 
@@ -87,7 +83,6 @@ export const openVault = Effect.fn("openVault")(function* (
   return { session, teakUserId: bootstrap.teakUserId ?? "" };
 });
 
-/** A new API key for the account, made as Settings makes one. */
 export const createApiKey = Effect.fn("createApiKey")(function* (
   session: string,
   name = "E2E"
@@ -106,7 +101,6 @@ export const createApiKey = Effect.fn("createApiKey")(function* (
   );
 });
 
-/** A new account with an open vault and, unless asked not to, an API key. */
 export const makeAccount = Effect.fn("makeAccount")(function* (
   label: string,
   options: AccountOptions = {}
@@ -124,7 +118,6 @@ export const makeAccount = Effect.fn("makeAccount")(function* (
   return { apiKey, email, password, session, teakUserId } satisfies Account;
 });
 
-/** The account a spec file shares across its tests. */
 export class TestAccount extends Context.Service<TestAccount, Account>()(
   "@teak/tests/effect/TestAccount"
 ) {
@@ -132,7 +125,6 @@ export class TestAccount extends Context.Service<TestAccount, Account>()(
     Layer.effect(TestAccount, makeAccount(label, options));
 }
 
-/** Runs `effect` signed in with the spec's account's API key. */
 export const asTestAccount = <A, E, R>(
   effect: Effect.Effect<A, E, R>
 ): Effect.Effect<A, E, R | TestAccount> =>

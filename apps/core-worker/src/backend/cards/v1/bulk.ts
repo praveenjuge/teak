@@ -167,7 +167,6 @@ const bulkItemFolders = (
 };
 
 interface BulkArgs {
-  /** The page snapshots the caller may attach (`acceptPendingPageSnapshot`). */
   acceptedSnapshots: ReadonlySet<string>;
   cardSource: ApiCardSource;
   items: unknown[];
@@ -302,7 +301,6 @@ const runItem = (
   }
 };
 
-/** `executeBulkCardsForUser`. */
 export const executeBulkCards = (ctx: WriteContext, args: BulkArgs) => {
   const results: Record<string, unknown>[] = [];
   const failedIds: string[] = [];

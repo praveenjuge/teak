@@ -36,7 +36,6 @@ class FavoritesSnapshotTest {
             colors = listOf("#ff8800", "abc", "#11223380", "not a color", "#000000", "#FFFFFF", "#123456"),
         )
         val (card, thumbnail) = FavoritesSnapshot.Card.from(palette)!!
-        // Stored as #RRGGBB, alpha dropped, bad values skipped, at most five.
         assertEquals(listOf("#FF8800", "#AABBCC", "#112233", "#000000", "#FFFFFF"), card.colors)
         assertNull(card.image)
         assertNull(thumbnail)

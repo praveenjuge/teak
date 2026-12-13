@@ -28,12 +28,10 @@ import { useTeakAuth } from "./lib/useTeakAuth";
 
 const DECK_SIZE = 20;
 
-// One deck per shuffle seed; a new seed deals a new deck.
 const deckAtom = teakAtomFamily((seed: number) =>
   searchCards({ limit: DECK_SIZE, shuffleSeed: seed, sort: "shuffle" }),
 );
 
-/** What happened to the dealt cards since: kept, trashed, edited, saved. */
 interface DeckChanges {
   added: RaycastCard[];
   changed: ReadonlyMap<string, RaycastCard>;

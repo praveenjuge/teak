@@ -17,13 +17,11 @@ export const CLEF_MODEL_IDS: Record<ClefModel, string> = {
   "clef-flash": CLEF_FLASH_MODEL_ID,
 };
 
-/** Clef bills no output tokens. */
 export const CLEF_INPUT_USD_PER_MILLION: Record<string, number> = {
   [CLEF_MODEL_ID]: 0.24,
   [CLEF_FLASH_MODEL_ID]: 0.038,
 };
 
-/** Clef accepts 1 to 64 questions per request. */
 export const MAX_DECISION_QUESTIONS = 64;
 
 export const DECISION_VERSIONS = {
@@ -90,7 +88,6 @@ export interface FilesLinkCategoryDecisionParams {
 }
 
 export interface FilesLinkCategoryDecisionResult extends FilesDecisionFacts {
-  /** `null` keeps the rules' answer. */
   decision: { category: string; confidence: number } | null;
 }
 
@@ -100,7 +97,6 @@ export interface FilesCardTypeDecisionParams {
 }
 
 export interface FilesCardTypeDecisionResult extends FilesDecisionFacts {
-  /** `null` keeps the rules' answer. */
   decision: { confidence: number; type: CardTypeDecisionType } | null;
 }
 
@@ -110,7 +106,6 @@ export interface FilesVisualStylesDecisionParams {
 }
 
 export interface FilesVisualStylesDecisionResult extends FilesDecisionFacts {
-  /** Most likely first, at most `MAX_VISUAL_STYLES_PER_CARD`. */
   styles: string[];
 }
 

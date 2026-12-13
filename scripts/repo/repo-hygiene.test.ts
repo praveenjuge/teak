@@ -120,7 +120,6 @@ describe("repo hygiene", () => {
 
   test("a package both pinned in overrides and in the catalog has one version", () => {
     const { catalog = {}, overrides = {} } = rootManifest();
-    // A nested override (`"miniflare": { "undici": "…" }`) pins its package too.
     const pins = (tree: object): [string, string][] =>
       Object.entries(tree).flatMap(([name, value]): [string, string][] =>
         typeof value === "string" ? [[name, value]] : pins(value)

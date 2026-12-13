@@ -6,15 +6,12 @@ import { Cause, Effect, Exit } from "effect";
 // retries on the queue's own schedule (and its dead-letter queue after the
 // last try). No consumer calls `ack` or `retry` itself.
 
-/** What a failed message gets. */
 export type QueueVerdict =
   | { readonly _tag: "Ack" }
   | { readonly _tag: "Retry"; readonly delaySeconds?: number };
 
 export const QueueVerdict = {
-  /** Done with it: the failure is final, or someone else's to retry. */
   ack: { _tag: "Ack" } as QueueVerdict,
-  /** Again later: after `delaySeconds`, or on the queue's schedule. */
   retry: (delaySeconds?: number): QueueVerdict =>
     delaySeconds === undefined
       ? { _tag: "Retry" }
@@ -64,19 +61,13 @@ export const settleMessages = <E, R>(
   );
 
 export interface ConsumeOptions<Body, E, R> {
-  /** At most this many messages at once; 1 takes them in order. */
   readonly concurrency: number;
-  /** The verdict for a message whose Effect failed with `error`. */
   readonly onFailure: (
     error: E,
     message: Message<Body>
   ) => Effect.Effect<QueueVerdict, never, R>;
 }
 
-/**
- * A queue consumer's boundary: runs `handle` for each message of `batch`
- * and settles each by its own Exit ({@link settleMessages}).
- */
 export const consumeMessages = <Body, E, R>(
   messages: readonly Message<Body>[],
   handle: (message: Message<Body>) => Effect.Effect<void, E, R>,

@@ -5,10 +5,6 @@ import { pollUntil } from "./release-cli.ts";
 class Pending extends Data.TaggedError("Pending") {}
 class Outage extends Data.TaggedError("Outage") {}
 
-/**
- * An attempt that fails with `error` until its `succeedOn`th call; `calls`
- * holds the clock time of each call.
- */
 const failing = <E>(error: () => E, succeedOn = Number.POSITIVE_INFINITY) => {
   const calls: number[] = [];
   const attempt = () =>
@@ -21,7 +17,6 @@ const failing = <E>(error: () => E, succeedOn = Number.POSITIVE_INFINITY) => {
   return { attempt, calls };
 };
 
-/** Runs `poll` while the test clock moves an hour ahead. */
 const run = <A, E>(poll: Effect.Effect<A, E>) =>
   Effect.gen(function* () {
     const fiber = yield* Effect.forkChild(poll);

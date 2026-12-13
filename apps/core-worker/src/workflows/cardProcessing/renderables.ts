@@ -68,7 +68,6 @@ const updateColors = (job: CardJob, palette: string[]) =>
     colors: palette.map((hex) => ({ hex })),
   });
 
-/** A failure that ends the run passes; any other becomes `orElse`. */
 const unlessStale =
   <A, B>(orElse: (error: unknown) => Effect.Effect<B>) =>
   <E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A | B, E, R> =>
@@ -78,7 +77,6 @@ const unlessStale =
       )
     );
 
-/** The renderer's failure: logged, and the step tries the part again. */
 const renderFailed = (job: CardJob, label: string) => (error: unknown) => {
   const message = errorMessage(error);
   return Effect.logWarning(label, { cardId: job.cardId, error: message }).pipe(

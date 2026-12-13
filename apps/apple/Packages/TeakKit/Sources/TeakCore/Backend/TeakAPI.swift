@@ -55,9 +55,7 @@ public struct APIRequest<Value: Sendable>: Sendable, Equatable {
     public let path: String
     public let query: QueryParams
     public let body: JSONValue?
-    /// A `404` reads as `null`, for a value that may be gone.
     let notFoundIsNull: Bool
-    /// A write that changes nothing a view shows leaves them as they are.
     var refreshesViews = true
     let decode: @Sendable (Data) throws -> Value
 
@@ -78,7 +76,6 @@ public struct APIRequest<Value: Sendable>: Sendable, Equatable {
         lhs.method == rhs.method && lhs.path == rhs.path && lhs.query == rhs.query && lhs.body == rhs.body
     }
 
-    /// The same request, read through `transform` instead.
     func map<Other: Sendable>(_ transform: @escaping @Sendable (Value) throws -> Other) -> APIRequest<Other> {
         let decode = self.decode
         return APIRequest<Other>(method, path, query: query, body: body, notFoundIsNull: notFoundIsNull) {
@@ -88,7 +85,6 @@ public struct APIRequest<Value: Sendable>: Sendable, Equatable {
 }
 
 extension APIRequest where Value: Decodable {
-    /// A request whose answer reads as `Value`.
     init(_ method: String, _ path: String, query: QueryParams = [:], body: JSONValue? = nil,
          notFoundIsNull: Bool = false) {
         self.init(method, path, query: query, body: body, notFoundIsNull: notFoundIsNull) {
@@ -209,14 +205,11 @@ public struct TeakAPI: TeakCaller {
         (try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])) as? [String: Any]
     }
 
-    /// The session's WorkOS user has no Teak account yet.
     static func needsBootstrap(_ status: Int, _ data: Data) -> Bool {
         guard status == 403, let body = errorBody(data) else { return false }
         return body["code"] as? String == "ACCOUNT_UNAVAILABLE" && body["reason"] as? String == "missing_mapping"
     }
 
-    /// The app's error for an answer `/v1` refused: a code the app words itself in the app's language,
-    /// otherwise the server's own words for a refusal of the request, and the general message for a failure.
     static func failure(_ status: Int, _ data: Data) -> TeakError {
         let body = errorBody(data)
         let code = body?["code"] as? String

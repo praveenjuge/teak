@@ -1,13 +1,11 @@
 import { Schema } from "effect";
 
-/** The signed-in account, as the background reports it. */
 export const User = Schema.Struct({
   email: Schema.String,
   id: Schema.String,
   name: Schema.optional(Schema.String),
 });
 
-/** The `message` of a background answer, when it has one. */
 export const messageOf = (answer: unknown): string | null =>
   typeof answer === "object" &&
   answer !== null &&
@@ -17,7 +15,6 @@ export const messageOf = (answer: unknown): string | null =>
     ? answer.message
     : null;
 
-/** Whether the background answered with `status: "error"`. */
 export const isErrorAnswer = (answer: unknown) =>
   typeof answer === "object" &&
   answer !== null &&

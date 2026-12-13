@@ -214,7 +214,6 @@ const paletteMarkdown = (hexes: string[]): string => {
 
 const SAFE_HEX = /^#[0-9a-f]{3,8}$/i;
 
-// Every line, blank ones too, so a quote of several paragraphs stays one quote.
 const asBlockquote = (text: string): string =>
   text
     .split("\n")

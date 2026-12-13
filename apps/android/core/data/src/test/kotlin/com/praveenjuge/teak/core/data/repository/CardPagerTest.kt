@@ -169,7 +169,6 @@ class CardPagerTest {
         assertEquals(listOf("card_1"), pager.state.value.cards.map { it.id })
 
         assertTrue(pager.state.value.showsOtherQuery)
-        // Refreshing before the new search answers doesn't make the old cards its own.
         pager.refresh()
         assertTrue(pager.state.value.showsOtherQuery)
 
@@ -199,17 +198,14 @@ class CardPagerTest {
             pager.loadMore()
             assertEquals(listOf(null, "c1"), reads)
 
-            // The same end again doesn't re-read the next page.
             first.emit(Result.success(CardSummaryPage(listOf(DeployedRepository.Card1), isDone = false, continueCursor = "c1")))
             assertEquals(listOf(null, "c1"), reads)
 
-            // A card added at the top moves the first page's end: the next page reads from the new end.
             val added = CardSummary(id = "card_0", creationTime = 0.0, type = CardType.Text, title = "Zero")
             first.emit(Result.success(CardSummaryPage(listOf(added, DeployedRepository.Card1), isDone = false, continueCursor = "c2")))
             assertEquals(listOf(null, "c1", "c2"), reads)
             assertEquals(listOf("card_0", "card_1", "card_2"), pager.state.value.cards.map { it.id })
 
-            // A first page that now holds everything drops the pages after it.
             first.emit(Result.success(CardSummaryPage(listOf(added, DeployedRepository.Card1), isDone = true)))
             assertEquals(listOf("card_0", "card_1"), pager.state.value.cards.map { it.id })
             assertTrue(pager.state.value.isDone)
@@ -229,5 +225,4 @@ class CardPagerTest {
     }
 }
 
-/** `/v1`'s answer for a cursor it no longer accepts. */
 private fun invalidCursor() = HttpTeakApi.failure(400, """{"code":"INVALID_INPUT","error":"Invalid cursor"}""")

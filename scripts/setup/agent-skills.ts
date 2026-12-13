@@ -1,6 +1,5 @@
 #!/usr/bin/env bun
 // Installs the upstream agent skills pinned in skills-lock.json into
-// .agents/skills (gitignored). Teak's own skills are committed there beside
 // them. `bun run setup`, .agents/setup and the SessionStart hook run it; it
 // skips the network once the installed set matches the lock.
 import { Console, Effect, FileSystem, Option, Path, Schema } from "effect";

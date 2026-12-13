@@ -70,7 +70,6 @@ export interface ParsedSearchQuery {
   folders: string[];
   ocrTexts: string[];
   phrases: string[];
-  /** `is:pinned`: only cards pinned to the top of the library. */
   pinned: boolean;
   prices: PriceBound[];
   qualifiers: SearchQualifier[];
@@ -85,7 +84,6 @@ export interface ParsedSearchQuery {
 
 const QUOTE_CHARACTERS = new Set(['"', "“", "”"]);
 
-/** The words each `is:` value accepts. The Apple and Android ports read this table. */
 export const SEARCH_IS_WORDS: Readonly<
   Record<SearchIsValue, readonly string[]>
 > = {
@@ -616,8 +614,6 @@ const parseSearchTree = (input: string): SearchExpression | null => {
   if (!joined) {
     return null;
   }
-  // Similarity picks the ranking, so it counts only as a top-level filter;
-  // inside a group or an OR it is a plain word.
   const topLevel = joined.op === "and" ? joined.items : [joined];
   const demoted = topLevel.map((item) =>
     item.op === "qualifier" ? item : demoteSimilarity(item)
@@ -680,7 +676,6 @@ const formatExpression = (
   }
 };
 
-/** Prints an expression so that parsing the text gives it back. */
 export const formatSearchExpression = (expression: SearchExpression): string =>
   formatExpression(expression, null);
 
@@ -985,7 +980,6 @@ export const renameFolderInSearchQuery = (
   toName: string
 ): string => renameQualifierInSearchQuery(query, "folder", fromNameKey, toName);
 
-/** Points a search's `tag:` qualifiers for `fromKey` (any case) at `toTag`. */
 export const renameTagInSearchQuery = (
   query: string,
   fromKey: string,
@@ -1008,11 +1002,6 @@ export const matchesSearchPhrases = (
 
 const WHITESPACE_RUNS = /\s+/g;
 
-/**
- * `is:done` and `is:todo`. Only links can be marked done, so both match
- * links only, wherever the search runs: a card brought in done from an
- * import is still not a link to finish.
- */
 export const matchesDoneState = (
   card: {
     completedAt?: number;

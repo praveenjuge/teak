@@ -71,7 +71,6 @@ const wordSegmenter =
   typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
     ? new Intl.Segmenter(undefined, { granularity: "word" })
     : null;
-/** Text read on each side of an offset to find the word around it. */
 const WORD_WINDOW = 64;
 
 /** The word (as `Intl.Segmenter` splits words, in any script) holding `text[offset]`. */

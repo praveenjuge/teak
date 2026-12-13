@@ -11,7 +11,6 @@ import { env } from "../helpers/env";
 import { connectMcp } from "../helpers/mcp";
 import { expect, test } from "../helpers/test";
 
-// The card view the local Worker's build wrote into its assets.
 const CARD_VIEW = new URL(
   "../../../../apps/core-worker/assets/mcp-app/index.html",
   import.meta.url
@@ -57,8 +56,6 @@ test("Raycast shuffles, re-saves, marks done, hides and reorganizes cards", asyn
   }
   const ids = [link.cardId, ...notes.map((note) => note.cardId)];
 
-  // Shuffle: one seed always gives one order. New accounts start with
-  // onboarding cards too, so only this test's cards are compared.
   const shuffled = async (shuffleSeed: number) =>
     (await api.cards.list({ limit: 50, sort: "shuffle", shuffleSeed })).items
       .map((card) => card.id)
@@ -67,7 +64,6 @@ test("Raycast shuffles, re-saves, marks done, hides and reorganizes cards", asyn
   expect([...first].sort()).toEqual([...ids].sort());
   expect(await shuffled(42)).toEqual(first);
 
-  // Re-saving an archived link brings it back to the top of the library.
   await api.cards.setArchived(link.cardId, true);
   const again = await api.cards.create({ content: url });
   expect(again).toMatchObject({

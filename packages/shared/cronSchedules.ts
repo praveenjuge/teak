@@ -2,11 +2,6 @@ const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
-/**
- * The Core Worker's Cron Trigger: every task runs from it, on the
- * quarter-hour nearest its schedule
- * (`runCrons`, apps/core-worker/src/backend/background/sweeps.ts).
- */
 export const BACKEND_TICK = "*/15 * * * *";
 
 export const CRONS = {
@@ -23,13 +18,11 @@ export const CRONS = {
     schedule: "20 * * * *",
     everyMs: HOUR_MS,
   },
-  // Pasted link jobs a week after they finish.
   cleanupFinishedLinkPastes: {
     name: "cleanup-finished-link-pastes",
     schedule: "0 1 * * *",
     everyMs: DAY_MS,
   },
-  // Folder rule runs a day after they start, when their undo ends.
   cleanupExpiredFolderRuleRuns: {
     name: "cleanup-expired-folder-rule-runs",
     schedule: "0 1,7,13,19 * * *",
@@ -86,7 +79,6 @@ export const CRONS = {
     schedule: "0 1 * * 1",
     everyMs: 7 * DAY_MS,
   },
-  // Runs on each vault's alarm (apps/core-worker/src/backend/background/dispatch.ts).
   reconcileWorkflows: {
     name: "reconcile-workflows",
     schedule: "45 * * * *",

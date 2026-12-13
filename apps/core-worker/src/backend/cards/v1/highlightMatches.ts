@@ -6,10 +6,6 @@ import type { ReadContext } from "../../reads/context";
 import { vaultRows } from "../../vault/vaultSql";
 import type { CardDoc } from "../finish";
 
-/**
- * For a keyword search, the highlight each highlighted card matched, so its
- * card can show the passage.
- */
 export const matchHighlights = (
   ctx: Pick<ReadContext, "vault">,
   items: CardDoc[],

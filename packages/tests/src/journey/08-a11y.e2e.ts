@@ -33,9 +33,6 @@ const waitForReadySurface = async (
     // loaded value, so the fade below is the one axe must not catch.
     await expect(screen.getByRole("progressbar", "Cards used")).toBeVisible();
   }
-  // Loaded values fade in, and axe blends mid-fade opacity into the colors
-  // it measures, reporting contrast the settled page does not have. Scan
-  // only once every animation on the page has finished.
   await expect
     .poll(
       () =>

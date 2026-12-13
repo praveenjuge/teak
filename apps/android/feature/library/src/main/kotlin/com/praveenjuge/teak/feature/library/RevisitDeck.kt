@@ -94,7 +94,6 @@ import kotlin.math.abs
 
 private val SwipeThreshold = 96.dp
 
-/** What a key does in the deck, as on the web: ← or A archives, → or K keeps, Space opens, Z undoes. */
 internal enum class RevisitKey { Archive, Keep, Open, Undo }
 
 internal fun revisitKeyAction(key: Key): RevisitKey? = when (key) {
@@ -115,7 +114,6 @@ internal fun RevisitRoute(view: CardQuery, onOpenCard: (String) -> Unit, onClose
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        // The dialog draws behind the status bar; give it icons that read on the deck's background.
         val view = LocalView.current
         val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
         SideEffect {

@@ -4,14 +4,9 @@ export type PublicEnvironment = "development" | "production" | "test";
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-/** A self-hosted deployment's files host; Teak's own when unset. */
 const readFilesBase = (): string | undefined =>
   import.meta.env.VITE_PUBLIC_FILES_BASE;
 
-/**
- * The origin of a configured URL the page may talk to: https, or plain http
- * on this machine in development and test (the local stack).
- */
 export const configuredOrigin = (
   value: string | undefined,
   environment: PublicEnvironment | undefined
@@ -36,10 +31,6 @@ export const configuredOrigin = (
     : null;
 };
 
-/**
- * Every origin card files load from, the one in use first: a self-hosted
- * deployment's or the local stack's files host, then Teak's own.
- */
 export const filesOrigins = (
   environment: PublicEnvironment | undefined = process.env.NODE_ENV
 ): string[] => [
@@ -61,7 +52,6 @@ export const devToolsOrigin = (
     ? configuredOrigin(import.meta.env.VITE_PUBLIC_DEVTOOLS_URL, environment)
     : null;
 
-/** The origin card files load from, for the page to connect to early. */
 export const filesOrigin = (): string => filesOrigins()[0] ?? TEAK_FILES_ORIGIN;
 
 /**

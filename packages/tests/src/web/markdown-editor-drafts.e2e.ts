@@ -27,7 +27,6 @@ describe("Markdown editor: drafts and saving", {
     await goToEnd(browser, DIALOG_EDITOR);
     await fullscreen.pressSequentially(" continued");
     await dialog.getByRole("button", "Close").click();
-    // Focus mode stays in the page, with its own editor, while it animates out.
     await expect(dialog).toBeHidden();
     await expect(await getBlockEditor(composer)).toHaveText(
       `${marker} continued`
@@ -136,8 +135,6 @@ describe("Markdown editor: drafts and saving", {
     await expect.poll(() => library.read(id)).toBe(`${original} line`);
     // End scrolls the page on macOS. Set the same caret on every platform.
     await goToEnd(browser, `${DIALOG_EDITOR} > p:first-child`);
-    // Processing (or another device) changes the note; the open card reads
-    // it again within seconds of the save.
     await library.client.cards.update(id, {
       content: `${original} line, changed elsewhere`,
     });
@@ -159,7 +156,6 @@ describe("Markdown editor: drafts and saving", {
     await goToEnd(browser, DIALOG_EDITOR);
     await editor.pressSequentially(" a > b & c < d");
     await expect.poll(() => library.read(id)).toBe(`${original} a > b & c < d`);
-    // A line that starts with ">" is text, not a quote, once undone.
     await editor.press("Enter");
     await editor.pressSequentially("> ");
     await editor.press("ControlOrMeta+z");
@@ -194,8 +190,6 @@ describe("Markdown editor: drafts and saving", {
     webAccount: _signedIn,
   }) => {
     const marker = generateTestContent("Failed save restore");
-    // The app's save is held, then refused for the card limit, and from
-    // then on the account has no card left.
     let held: (() => void) | undefined;
     let refused = false;
     // The composer saves with `POST /v1/cards`.

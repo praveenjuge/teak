@@ -5,9 +5,7 @@ on:
   push:
     branches: [ main ]
   schedule:
-    # Daily: WebKit, the docs and production suite, and explore.
     - cron: "23 4 * * *"
-    # Every 6 hours: the production endpoints check alone.
     - cron: "0 */6 * * *"
   workflow_dispatch:
     inputs:
@@ -24,9 +22,6 @@ permissions:
   contents: read
 
 jobs:
-  # Whether a pull request changes anything the suites run. One that touches
-  # only the docs site's pages, .agents, Markdown or the native apps skips
-  # them, and a skipped job counts as passing. Every push to main runs them.
   changes:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -54,11 +49,6 @@ jobs:
               - "!apps/apple/**"
               - "!apps/android/**"
 
-  # Every pull request that changes what it tests, and every push to main.
-  # Chromium runs in six shards, each on its own stack, and retries a failed
-  # test once. E2E_SHARD splits the spec files by their measured time
-  # (packages/tests/src/config/shards.ts). If the changes job fails, the
-  # suites run.
   pull-request:
     needs: changes
     if: ${{ !cancelled() && (github.event_name == 'push' || (github.event_name == 'pull_request' && (needs.changes.result == 'failure' || needs.changes.outputs.e2e == 'true'))) }}
@@ -71,8 +61,6 @@ jobs:
     env:
       TURBO_UI: "false"
       E2E_SHARD: ${{ matrix.shard }}/6
-      # Serve a cached E2E web build made from the same sources, instead of
-      # building it in every shard (scripts/dev/local-stack/stack.ts).
       TEAK_E2E_WEB_PREBUILT: "1"
     strategy:
       fail-fast: false
@@ -86,10 +74,6 @@ jobs:
         with:
           node: "true"
           install: "true"
-      # The web app's E2E build depends only on these sources, the lockfile
-      # and the stack's settings; a hit skips the build in the stack. The
-      # build is the Cloudflare plugin's Build Output, which vite preview
-      # serves.
       - name: Restore the E2E web build
         id: web-build
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -99,9 +83,7 @@ jobs:
       - uses: ./.github/actions/e2e-suite
         with:
           args: --config e2e.config.ts --retries 1
-          # The shards would overwrite each other's pull request comment.
           artifact: e2e-pr-shard-${{ matrix.shard }}
-      # One shard saves a build it made; the stamp says the build finished.
       - name: Save the E2E web build
         if: ${{ !cancelled() && matrix.shard == 1 && steps.web-build.outputs.cache-hit != 'true' && hashFiles('apps/web/.cloudflare/output/.e2e-build.json') != '' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -109,9 +91,6 @@ jobs:
           path: apps/web/.cloudflare/output
           key: ${{ steps.web-build.outputs.cache-primary-key }}
 
-  # Three short suites share one runner and one install, and still finish
-  # before the shards. Each starts its own stack (or none), and each later
-  # suite runs even when an earlier one fails.
   extension-and-smoke:
     needs: changes
     if: ${{ !cancelled() && (github.event_name == 'push' || (github.event_name == 'pull_request' && (needs.changes.result == 'failure' || needs.changes.outputs.e2e == 'true'))) }}
@@ -127,7 +106,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # A clean checkout: no dotenv files, and setup passes without secrets.
       - name: Assert clean dotenv state
         run: |
           test ! -e .env.local
@@ -140,16 +118,12 @@ jobs:
           install: "true"
       - name: Setup check passes without secrets
         run: bun run setup --check
-      # Sign-up, create and search on a fresh stack from the clean checkout,
-      # before any other suite runs here.
       - name: Clean container smoke
         uses: ./.github/actions/e2e-suite
         with:
           args: src/matrix
           token: ${{ github.token }}
           artifact: clean-smoke-results
-      # The WorkOS consent flow and the extension's OAuth module, with every
-      # request answered by fixtures; no stack.
       - name: Extension OAuth runtime
         if: ${{ !cancelled() }}
         uses: ./.github/actions/e2e-suite
@@ -157,7 +131,6 @@ jobs:
           script: e2e:hermetic
           token: ${{ github.token }}
           artifact: hermetic-oauth-runtime
-      # The runner builds the extension against the stack it starts.
       - name: Browser extension
         if: ${{ !cancelled() }}
         uses: ./.github/actions/e2e-suite
@@ -165,9 +138,6 @@ jobs:
           args: --config e2e.extension.config.ts --retries 1
           artifact: e2e-pr-extension
 
-  # Every 6 hours: production's public endpoints, MCP challenge, legacy API
-  # redirects and security headers (src/docs/extra-prod-surfaces.e2e.ts).
-  # The daily job runs the same spec with the rest of the docs suite.
   production:
     if: github.event.schedule == '0 */6 * * *'
     name: Production endpoints
@@ -191,9 +161,6 @@ jobs:
           token: ${{ github.token }}
           artifact: e2e-production-results
 
-  # Daily and on demand: the WebKit matrix, and the read-only checks of the
-  # published site and production endpoints. Chromium already runs on every
-  # push to main.
   daily:
     if: github.event.schedule == '23 4 * * *' || github.event_name == 'workflow_dispatch'
     name: ${{ matrix.name }}
@@ -207,7 +174,6 @@ jobs:
         include:
           - name: WebKit
             full: true
-            # The warmup before every suite runs in Chromium.
             browsers: chromium webkit
             args: --config e2e.webkit.config.ts
             artifact: e2e-results
@@ -234,10 +200,6 @@ jobs:
           token: ${{ github.token }}
           artifact: ${{ matrix.artifact }}
 
-  # Nightly: an agent explores what changed on main in the last day and
-  # reports bugs with screenshots (`bun run e2e:explore`, e2e.explore.config.ts).
-  # It needs a model, so it runs only once the AI_GATEWAY_API_KEY secret is
-  # set, and its findings never fail the workflow.
   explore:
     if: github.event.schedule == '23 4 * * *' || github.event_name == 'workflow_dispatch'
     name: Explore the last day's changes
@@ -255,7 +217,6 @@ jobs:
         if: env.AI_GATEWAY_API_KEY != ''
         with:
           persist-credentials: false
-          # explore diffs against the commit main was at a day ago.
           fetch-depth: 0
       - name: Find the last day's changes
         id: since

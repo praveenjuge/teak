@@ -20,10 +20,6 @@ import * as vault from "../../../backend/vault/schema";
 import { importUserKeyPrefix } from "./constants";
 import { queueImportWorkflow } from "./jobs";
 
-// The import Workflow's calls into the vault (`ImportVault`,
-// src/workflows/import/vault/rpc.ts) and the `import` outbox kind's
-// failure.
-
 const kit = setUpImportWorld();
 
 describe("the Workflow's vault calls", () => {

@@ -11,7 +11,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-// Apple's LocalizationTests check the same cases.
 @RunWith(RobolectricTestRunner::class)
 class StringsTest {
     private fun resources(code: String): Resources {

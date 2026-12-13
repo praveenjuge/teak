@@ -42,7 +42,6 @@ import type { CardDoc } from "../finish";
 // those caches or spend the `semanticSearch` rate limit; the app's search
 // actions do both (`SearchCacheWriter`).
 
-/** How long the API waits on the Core Worker (`API_SEARCH_TIMEOUT_MS`). */
 const API_SEARCH_TIMEOUT_MS = 1500;
 
 export type SemanticOutcome =
@@ -53,7 +52,6 @@ export type SemanticOutcome =
   | "pending"
   | "anchor_unavailable";
 
-/** A card `similarTo` can start from: the caller's, outside Trash. */
 export const isSimilarAnchorAvailable = (
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   cardId: string
@@ -73,32 +71,23 @@ const isCoreConfigured = (env: ReadEnv) =>
       readSecret(env, settings.filesSigningSecret)
   );
 
-/**
- * What an app action adds to a search (`requestSemanticResults`,
- * `requestRelevanceScores`): it spends the caller's `semanticSearch` token
- * and stores what the Core Worker found. Reads leave both alone.
- */
 export interface SearchCacheWriter {
-  /** Spends a `semanticSearch` token; false when none is left. */
   spend: () => Promise<boolean>;
   storeRanking: (
     key: string,
     matches: { id: string; score: number }[],
     pending: boolean
   ) => Promise<SemanticRanking>;
-  /** False when the account is being deleted. */
   storeScores: (
     key: string,
     scores: { cardId: string; cardUpdatedAt: number; score: number }[]
   ) => Promise<boolean>;
 }
 
-/** A Core Worker search op declined, failed or threw; `message` says which. */
 export class CoreSearchFailed extends Data.TaggedError("CoreSearchFailed")<{
   message: string;
 }> {}
 
-/** Runs one op on the Core Worker; a decline or failure fails. */
 const callCore = <Result>(
   env: ReadEnv,
   name: string,
@@ -121,7 +110,6 @@ const callCore = <Result>(
     )
   );
 
-/** A cached meaning ranking for a key (`getCachedRanking`), or null. */
 const cachedRanking = (ctx: Pick<ReadContext, "vault">, key: string) =>
   vaultDocument<Doc<"semanticSearchResults">>(
     ctx.vault,
@@ -171,7 +159,6 @@ interface RankingAnswer {
   spentToken?: true;
 }
 
-/** `semanticRanking`: the meaning ranking for a search, and how it went. */
 export const semanticRanking = Effect.fn("semanticRanking")(function* (
   ctx: Pick<ReadContext, "env" | "now" | "teakUserId" | "vault">,
   request: SemanticRequest | null,
@@ -269,10 +256,6 @@ interface ScoresAnswer {
   scores: RelevanceScore[] | null;
 }
 
-/**
- * `relevanceScores`: best-match scores for a search's candidates,
- * from the cache, with the ones it lacks scored by the Core Worker.
- */
 export const relevanceScores = Effect.fn("relevanceScores")(function* (
   ctx: Pick<ReadContext, "env" | "teakUserId" | "vault">,
   {

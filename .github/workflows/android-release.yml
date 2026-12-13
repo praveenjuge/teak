@@ -1,9 +1,6 @@
 name: Android Release
 run-name: Android ${{ inputs.version || github.ref_name }}${{ github.ref_type != 'tag' && inputs.dry_run && ' (dry run)' || '' }}
 
-# Each version tag builds the signed bundle once, then submits it to Google
-# Play: the internal and production tracks at full rollout, with the listing
-# from apps/android/store/store.config.json. See "Android" in .agents/runbooks/releases.md.
 on:
   push:
     tags:
@@ -25,8 +22,6 @@ on:
         type: boolean
 
 concurrency:
-  # A tag push and a dispatch naming the same version share one group, so
-  # the tag never builds twice at once.
   group: android-release-${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}
   cancel-in-progress: false
 
@@ -38,8 +33,6 @@ env:
   POSTHOG_CLI_VERSION: "0.18.10"
   POSTHOG_CLI_HOST: https://us.posthog.com
 
-# The steps' logic is scripts/ci/android-release.ts (the upload
-# certificate's fingerprint is UPLOAD_CERT_SHA256 there).
 jobs:
   resolve:
     runs-on: ubuntu-latest
@@ -54,9 +47,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Every commit, for the tag and ancestry checks, without the
-          # trees and files of past commits: full history of every branch
-          # is several times the size of one checkout.
           fetch-depth: 0
           filter: tree:0
 
@@ -66,8 +56,6 @@ jobs:
           install: "true"
           filter: "@teak/scripts"
 
-      # A tag always publishes. A dispatch publishes only from that tag or
-      # from current main that contains it; a dry run may start anywhere.
       - name: Resolve version
         id: version
         env:
@@ -122,7 +110,6 @@ jobs:
         if: steps.check.outputs.should_run == 'true'
         uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0
         with:
-          # A release build starts clean, so nothing from a cache reaches the bundle.
           cache-disabled: true
 
       - name: Install the Android SDK
@@ -174,7 +161,6 @@ jobs:
           TAG_NAME: ${{ needs.resolve.outputs.tag }}
           VERSION: ${{ needs.resolve.outputs.version }}
           OUT: ${{ steps.bundle.outputs.dir }}
-        # Version Tag creates the release with the tag; this waits for it.
         run: bun --no-env-file scripts/ci/android-release.ts upload "$OUT"
 
       - name: Remove the upload key
@@ -193,8 +179,6 @@ jobs:
       cancel-in-progress: false
 
     steps:
-      # The listing and release notes come from this ref: the tag for a tag
-      # push, current main (or a branch, for a dry run) for a dispatch.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -214,8 +198,6 @@ jobs:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: bun --no-env-file scripts/ci/android-release.ts play-secret
 
-      # Play gets the exact bundle on the GitHub Release, the one whose
-      # mapping PostHog has.
       - name: Download and check the release bundle
         id: assets
         env:
@@ -248,8 +230,6 @@ jobs:
           VERSION: ${{ needs.resolve.outputs.version }}
           PROOF: ${{ steps.assets.outputs.dir }}/teak-android-${{ needs.resolve.outputs.version }}-play.json
           WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        # No proof means production already served a newer version, or the
-        # read-back failed after Play accepted the release (a warning).
         run: bun --no-env-file scripts/ci/android-release.ts attach-proof
 
       - name: Keep the error for the release issue

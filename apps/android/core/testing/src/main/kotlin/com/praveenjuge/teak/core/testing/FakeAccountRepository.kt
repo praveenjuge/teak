@@ -22,7 +22,6 @@ class FakeAccountRepository(
     override val authMode = MutableStateFlow<AuthMode?>(
         AuthMode(primary = "workos", signupsDisabled = false, authKitClientId = "client_123"),
     )
-    /** null stands for a server that hasn't answered yet, like a subscription before its first result. */
     val currentUserFlow = MutableStateFlow<Result<CurrentUser?>?>(
         Result.success(CurrentUser(id = "teak_1", email = "ada@example.com", cardCount = 12.0)),
     )

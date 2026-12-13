@@ -24,7 +24,6 @@ export function useCardTagEditor(card: TagCard | null) {
   const updateCardField = useUpdateCardField();
   const cardId = card?.id ?? null;
   const [input, setInputValue] = useState("");
-  // Why the last tag typed wasn't added, shown until the text changes.
   const [error, setError] = useState<string | null>(null);
   const [editsCardId, setEditsCardId] = useState(cardId);
   if (editsCardId !== cardId) {
@@ -37,9 +36,6 @@ export function useCardTagEditor(card: TagCard | null) {
     setError(null);
   }, []);
 
-  // The tags the card has once the writes on their way land. A second edit
-  // before the card's query catches up builds on the first, so quick edits
-  // all stick.
   const writes = useRef<{
     cardId: string | null;
     pending?: string[];
@@ -138,7 +134,6 @@ export function useCardTagEditor(card: TagCard | null) {
               if (writes.current.cardId === addedTo) {
                 fire(writeTags(tagsWithout(currentTags(), [tag])));
               } else {
-                // Another card is open now; this one's tags aren't tracked.
                 fire(
                   write(
                     addedTo,
@@ -176,8 +171,6 @@ export function useCardTagEditor(card: TagCard | null) {
 
   const removeTag = useCallback(
     (tag: string) => {
-      // A full card has room again, so the reason the typed tag wasn't added
-      // no longer holds; Enter says so again if it still applies.
       setError(null);
       fire(writeTags(tagsWithout(currentTags(), [tag])));
     },

@@ -131,9 +131,6 @@ export function moveToggledTaskItem(
     Fragment.fromArray(order.slice(first, last + 1).map((at) => items[at]))
   );
 
-  // The replace maps any position inside the run to its edge, so a text
-  // selection inside one of its items (the ticked one, or a sibling the
-  // caret sat in while a checkbox was clicked) moves with that item.
   const { anchor, head } = state.selection;
   const ownerOf = (pos: number) => {
     let start = from;

@@ -1,9 +1,5 @@
 package com.praveenjuge.teak.core.model
 
-/**
- * The words of a search that name a visual style ("minimal"), a color ("blue") or a hex color ("#3B82F6"),
- * which search as filters rather than text, as on the web and Apple. [text] is what's left to search.
- */
 data class SearchFacets(
     val text: String,
     val hues: List<String> = emptyList(),
@@ -23,7 +19,6 @@ data class SearchFacets(
         private val WORD = Regex("\\S+")
         private val QUOTES = setOf('"', '“', '”')
 
-        /** A word less the punctuation around it, as `normalizeSearchToken` trims it. */
         fun normalizeToken(token: String): String =
             token.trim().trim { it in SEARCH_TOKEN_TRIM_CHARACTERS }
 
@@ -37,7 +32,6 @@ data class SearchFacets(
 
         fun hue(value: String): String? = facetWord(value).replace("-", "").ifEmpty { null }?.let(COLOR_HUE_ALIASES::get)
 
-        /** "#RGB", "#RGBA", "#RRGGBB" or "#RRGGBBAA" as "#RRGGBB", as `normalizeHexColor` reads a search word. */
         fun hex(value: String): String? {
             val digits = value.trim().removePrefix("#")
             if (!HEX_DIGITS.matches(digits)) return null
@@ -49,7 +43,6 @@ data class SearchFacets(
             return "#${rgb.uppercase()}"
         }
 
-        /** Port of `classifySearchToken` (`packages/shared/search/tokenization.ts`). */
         fun classify(raw: String): Token? {
             val token = normalizeToken(raw).ifEmpty { return null }
             style(token)?.let { return Token(Kind.Style, it) }
@@ -59,7 +52,6 @@ data class SearchFacets(
             return Token(Kind.Keyword, token.lowercase())
         }
 
-        /** Whether a quote is still open after [word], skipping `\"` and `\\` inside quotes as `SearchQuery.tokenize` does. */
         private fun quotesOpenAfter(word: String, openBefore: Boolean): Boolean {
             var open = openBefore
             var index = 0
@@ -76,10 +68,6 @@ data class SearchFacets(
             return open
         }
 
-        /**
-         * Lifts the plain words that [classify] reads as a style, color or hex out of [search]. Words in
-         * quotes, qualifiers and searches with operators stay as typed, and so does the spacing of what's left.
-         */
         fun split(search: String): SearchFacets {
             val trimmed = search.trim()
             if (trimmed.isEmpty() || SearchQuery.hasOperators(trimmed)) return SearchFacets(trimmed)
@@ -106,7 +94,6 @@ data class SearchFacets(
             return SearchFacets(withoutRanges(trimmed, lifted), hues, styles, hexes)
         }
 
-        /** [text] less each range and the spaces after it, so what's left keeps its own spacing. */
         private fun withoutRanges(text: String, ranges: List<IntRange>): String {
             if (ranges.isEmpty()) return text
             val kept = StringBuilder()

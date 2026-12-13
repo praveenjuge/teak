@@ -7,25 +7,18 @@ import { importJobItems, importJobs, linkPasteJobs } from "../vault/schema";
 import { vaultDocument, vaultDocuments, vaultRows } from "../vault/vaultSql";
 import { readLatestExport } from "./exports";
 
-// Work that runs in the background: the latest export (`dataExport.ts`)
-// and import (`dataImport.ts`), a link's dead-link check
-// (`card/linkCheck.ts`) and a paste of links (`card/pasteLinks.ts`).
-
 type ImportJobDoc = Doc<"importJobs">;
 type ImportItemDoc = Doc<"importJobItems">;
 type LinkPasteDoc = Doc<"linkPasteJobs">;
 
-/** `IMPORT_FAILURE_SAMPLE_LIMIT`. */
 const IMPORT_FAILURE_SAMPLE_LIMIT = 25;
 
-/** `UNAUTHENTICATED_ERROR`, from `requireSessionUser`. */
 const unauthenticated = () =>
   new ReadError({
     code: "UNAUTHENTICATED",
     message: "User must be authenticated",
   });
 
-/** `summarize` in `dataImport.ts`. */
 const importSummary = (job: ImportJobDoc) => ({
   id: job._id,
   mode: job.mode,
@@ -71,7 +64,6 @@ const importFailureSamples = (ctx: ReadContext, jobId: string) => {
   }));
 };
 
-/** `getLinkCheck`: a dead link's last check, or null. */
 const linkCheck = (ctx: ReadContext, cardId: string) => {
   if (!readOwnCard(ctx, cardId)) {
     return null;

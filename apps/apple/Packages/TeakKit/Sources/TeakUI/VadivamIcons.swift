@@ -9,12 +9,9 @@ import SwiftUI
 // icon, such as the voice memo's record button, stays `Image(_:)`, which
 // scales. Widgets keep SwiftUI's own `image:` initializers, which draw them.
 
-/// How many points taller than its natural size a small Vadivam icon draws:
-/// Vadivam's open outlines read smaller than SF Symbols at the same size.
 private let iconGrowth: CGFloat = 2
 
 public extension Image {
-    /// A Vadivam symbol, as a template so tints and foreground styles apply.
     init(icon name: String) {
         #if os(macOS)
         let image = NSImage(named: name) ?? NSImage()
@@ -43,7 +40,6 @@ public extension Label where Title == Text, Icon == Image {
 }
 
 public extension Button where Label == SwiftUI.Label<Text, Image> {
-    /// Takes the same plain action SwiftUI's `systemImage:` initializer does, such as a view's method.
     init(_ title: String, icon: String, role: ButtonRole? = nil, action: @escaping () -> Void) {
         // A button runs its action on the main actor, where the view made it.
         nonisolated(unsafe) let action = action

@@ -18,9 +18,7 @@ import {
  * `color=red,ff6b6b` read and write the same.
  */
 export interface AppSearch {
-  /** Color buckets and hex colors without `#`, as the URL names them. */
   color?: string[];
-  /** The time filter's label, read again on load. */
   date?: string;
   q?: string;
   seed?: number;
@@ -36,8 +34,6 @@ const UNSET = Object.fromEntries(
   SEARCH_URL_PARAMS.map((name) => [name, undefined])
 );
 
-// A param as the URL wrote it. The router also hands this the search a
-// navigation built, whose lists and numbers are typed already.
 const urlText = (value: unknown): string | undefined => {
   if (value === undefined || value === null) {
     return;
@@ -56,8 +52,6 @@ const typedSearch = (state: SearchUrlState): AppSearch => {
     // validator leaves out.
     ...UNSET,
     ...(state.q ? { q: state.q } : {}),
-    // Newest is the default unless it was picked over a search's Best
-    // match; Best match is a search's default.
     ...((state.sort === "newest" && !state.sortPicked) ||
     state.sort === "relevance"
       ? {}
@@ -71,7 +65,6 @@ const typedSearch = (state: SearchUrlState): AppSearch => {
   };
 };
 
-/** The signed-in layout's `validateSearch`. */
 export const validateAppSearch = (
   search: Record<string, unknown>
 ): AppSearch => {
@@ -91,7 +84,6 @@ export const validateAppSearch = (
   return { ...others, ...typedSearch(parseSearchUrlState(params)) };
 };
 
-/** A param that isn't the library's search, such as `card`. */
 export const textParam = (
   search: AppSearch,
   name: string
@@ -100,7 +92,6 @@ export const textParam = (
   return typeof value === "string" ? value : undefined;
 };
 
-/** The library's search as the screens work with it. */
 export const searchUrlStateOf = (search: AppSearch): SearchUrlState => {
   const { hexes, hues } = parseColorParam(urlText(search.color) ?? null);
   const sort = search.sort ?? "newest";
@@ -121,7 +112,6 @@ export const searchUrlStateOf = (search: AppSearch): SearchUrlState => {
   };
 };
 
-/** `search` with the library's search replaced by `state`; the rest stays. */
 export const withSearchUrlState = (
   search: AppSearch,
   state: SearchUrlState
@@ -136,7 +126,6 @@ export const withSearchUrlState = (
   };
 };
 
-/** The same params as `URLSearchParams`, as the URL writes them. */
 export const appSearchParams = (search: AppSearch): URLSearchParams => {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(search)) {

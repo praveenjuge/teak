@@ -1,4 +1,3 @@
-/** Sorts the server orders in full before paging: the card list's own order, not a saved date. */
 export const CARD_ORDER_SORTS = ["title", "site", "updated", "opened"] as const;
 
 export type CardOrderSort = (typeof CARD_ORDER_SORTS)[number];
@@ -31,10 +30,6 @@ export const normalizeCardListSort = (value: unknown): CardListSort => {
 export const keepsServerOrder = (sort: CardListSort | undefined): boolean =>
   sort === "shuffle" || sort === "relevance" || isCardOrderSort(sort);
 
-/**
- * When a card was last saved: `savedAt`, which a re-save moves, or
- * `createdAt` on a row written before `savedAt` existed.
- */
 export const savedAtOf = (card: {
   createdAt: number;
   savedAt?: number;
@@ -57,7 +52,6 @@ export const compareCardsBySavedAt = (
   return sort === "oldest" ? byDate : -byDate;
 };
 
-/** What `compareCardsByOrder` reads from a card, with the title Teak shows it under. */
 export interface OrderedCard extends SavedCard {
   _id: string;
   openedAt?: number;
@@ -66,7 +60,6 @@ export interface OrderedCard extends SavedCard {
   urlHost?: string;
 }
 
-// Case, accents and digits as numbers: "Élan" beside "elan", "Item 2" before "Item 10".
 const collator = new Intl.Collator("en", {
   numeric: true,
   sensitivity: "base",
@@ -77,7 +70,6 @@ const newestFirst = (left: OrderedCard, right: OrderedCard): number =>
   compareCardsBySavedAt(left, right, "newest") ||
   Number(left._id > right._id) - Number(left._id < right._id);
 
-/** A time sort: latest first, cards without the time last. */
 const latestFirst = (left?: number, right?: number): number => {
   if (left === right) {
     return 0;

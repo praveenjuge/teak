@@ -9,10 +9,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Mirrors `packages/shared/__tests__/linkCategories.test.ts`, `price.test.ts` (formatLinkPrice),
- * `tags.test.ts` (names and hidden tags) and `apps/web/src/lib/__tests__/exif.test.ts`.
- */
 class LinkStateTest {
     @Test
     fun `done verbs follow the category`() {
@@ -32,7 +28,6 @@ class LinkStateTest {
         assertEquals(UiText.of("native.done.markedAsNot.read"), LinkState.toggledText("book", isDone = false))
     }
 
-    /** Apple's TeakCoreTests check the same: a new verb needs its own catalog keys. */
     @Test
     fun `every done verb has its own sentences`() {
         for (verb in LINK_CATEGORY_DONE_VERBS.values.toSet()) {
@@ -114,8 +109,6 @@ class LinkStateTest {
         )
     }
 
-    // takenAtClock is the camera's clock time encoded as UTC. Read as an instant in a zone far from UTC,
-    // it would move the hour and the date.
     @Test
     fun `shows the camera's clock time wherever it's viewed`() {
         val original = TimeZone.getDefault()
@@ -179,5 +172,4 @@ class LinkStateTest {
     }
 }
 
-/** The text a detail row shows when it isn't a catalog message. */
 internal val DetailRow.text: String get() = (value as UiText.Verbatim).text

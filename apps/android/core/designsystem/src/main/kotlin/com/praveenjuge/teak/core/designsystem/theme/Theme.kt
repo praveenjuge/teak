@@ -10,10 +10,6 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
-/**
- * Teak's red schemes, or the wallpaper's (Material You) when [wallpaperColors] is on. minSdk is 31,
- * so dynamic color is always there. [dynamic] builds the wallpaper scheme for a dark or light theme.
- */
 fun teakColorScheme(darkTheme: Boolean, wallpaperColors: Boolean, dynamic: (dark: Boolean) -> ColorScheme): ColorScheme = when {
     wallpaperColors -> dynamic(darkTheme)
     darkTheme -> darkScheme

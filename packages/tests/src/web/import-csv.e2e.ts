@@ -3,7 +3,6 @@ import { gotoApp } from "../helpers/app";
 import { type Browser, describe } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
-// Paths are relative to packages/tests, the e2e project root.
 const FIXTURES = "src/web/import-fixtures";
 
 const importCsv = async (

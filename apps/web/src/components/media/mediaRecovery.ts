@@ -20,7 +20,6 @@ export function appendMediaRetryParam(url: string): string {
   return parsed.toString();
 }
 
-/** A card files URL that hasn't been refreshed once already. */
 export function canRetryMedia(url: string): boolean {
   const parsed = filesUrl(url);
   return parsed !== null && !parsed.searchParams.has(RETRY_PARAM);

@@ -17,9 +17,7 @@ import { readSecret, settings } from "../../services/config";
 import { cryptoLayer, verifyHmacSha256 } from "../../services/crypto";
 
 export interface AppStoreConnectEnv {
-  /** The `secret` the App Store Connect webhook was created with. */
   APP_STORE_CONNECT_WEBHOOK_SECRET?: string;
-  /** A fine-grained GitHub token with Actions: write on praveenjuge/teak. */
   GITHUB_RELEASE_DISPATCH_TOKEN?: string;
 }
 
@@ -77,7 +75,6 @@ const dispatchStatusWorkflow = Effect.fn("GitHub.dispatchReleaseStatus")(
   }
 );
 
-/** The webhook, as an Effect: checks Apple's signature, then dispatches. */
 export const appStoreConnectWebhook = Effect.fn("AppStoreConnect.webhook")(
   function* (request: Request, env: AppStoreConnectEnv) {
     const secret = readSecret(env, settings.appStoreConnectWebhookSecret);

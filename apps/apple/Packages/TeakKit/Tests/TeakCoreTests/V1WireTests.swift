@@ -2,9 +2,6 @@ import Foundation
 import Testing
 @testable import TeakCore
 
-/// Reads every sample in `v1Samples.json` (made from the `/v1` Effect Schemas by `packages/api`) into its generated
-/// model, writes it back, and expects what the generator says the model keeps. Android's `V1WireTest` reads the same
-/// samples.
 @Suite(.english) struct V1WireTests {
     struct Sample: Decodable, Sendable {
         let sent: JSONValue
@@ -13,7 +10,6 @@ import Testing
 
     struct QuerySample: Decodable, Sendable {
         let sent: JSONValue
-        /// `[name, value]` pairs, as the API's own string-tree codec writes the query.
         let items: [[String]]
     }
 

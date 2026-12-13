@@ -7,11 +7,6 @@ export type StoreId =
   | "raycast";
 
 export interface Shot {
-  /**
-   * Short and catchy. render.ts sets every headline in exactly two balanced
-   * lines, so write it as one sentence with no line break; wrap a phrase in
-   * keep() when it mustn't split across the lines.
-   */
   headline: string;
   name: string;
   overlay?: string;
@@ -177,7 +172,6 @@ export const STORES: Record<StoreId, Store> = {
   },
 };
 
-/** The Chrome Web Store promo tiles, rendered with the extension set. */
 export const PROMO_TILES = {
   outputDir: "apps/extension/store-listing/images",
   headline: "Save anything. Organize nothing.",

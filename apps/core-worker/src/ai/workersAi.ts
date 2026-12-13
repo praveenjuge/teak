@@ -113,7 +113,6 @@ export class WorkersAiRejected extends Data.TaggedError("WorkersAiRejected")<{
   cause: unknown;
 }> {}
 
-/** The Worker has no AI binding. */
 export class WorkersAiMissing extends Data.TaggedError("WorkersAiMissing") {}
 
 export type WorkersAiError =
@@ -128,11 +127,6 @@ export interface WorkersAiCall {
   functionId: string;
   input: Record<string, unknown>;
   model: string;
-  /**
-   * Whose call it is, for the AI Gateway's usage metadata. Left out, it's
-   * read from `runWithAiUsage` where `workersAi` is called; code that runs
-   * the call later, on an Effect fiber, captures it first.
-   */
   usage?: AiUsageContext;
 }
 
@@ -158,7 +152,6 @@ export const workersAi = (
   if (!ai) {
     return Effect.fail(new WorkersAiMissing());
   }
-  // Read now, in the caller's context, not later on the Effect's fiber.
   const usage = call.usage ?? currentAiUsageContext();
   const options = aiRunOptions(
     env,
@@ -170,7 +163,6 @@ export const workersAi = (
     }
   );
   return tryCall({
-    // Like `await ai.run()`: a binding that answers without a Promise counts.
     try: () => ai.run(call.model, call.input, options),
     catch: classify,
   }).pipe(
@@ -200,7 +192,6 @@ export class WorkersAi extends Context.Service<WorkersAi, WorkersAiShape>()(
     run: (call) => Effect.suspend(() => workersAi(env, call)),
   });
 
-  /** Built per request, from that request's `env`. */
   static readonly layer = (env: WorkersAiEnv) =>
     Layer.succeed(WorkersAi, WorkersAi.make(env));
 }
@@ -239,7 +230,6 @@ export const runWorkersAi = (
   env: WorkersAiEnv,
   call: WorkersAiCall
 ): Promise<unknown> => {
-  // Read now, in the caller's `runWithAiUsage`, before the fiber runs.
   const usage = call.usage ?? currentAiUsageContext();
   return runObserved(
     WorkersAi.use((ai) => ai.run(usage ? { ...call, usage } : call)).pipe(

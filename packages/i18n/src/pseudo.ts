@@ -85,11 +85,6 @@ const visibleLength = (elements: MessageFormatElement[]): number =>
     return length;
   }, 0);
 
-/**
- * One message in the pseudo-locale: letters accented, about 40% longer, and
- * wrapped in brackets, so text that skipped the catalog stands out.
- * Placeholders, plurals and tags keep working.
- */
 export const pseudoLocalize = (message: string): string => {
   const ast = parse(message, { ignoreTag: false });
   const printed = printAST(pseudoElements(ast));

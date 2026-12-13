@@ -11,11 +11,6 @@ import {
 } from "../../test/vaultScenario";
 import { plausiblePublishedAt } from "./cardSerialize";
 
-// The `/v1` card reads on a seeded vault, as an API client sees them: which
-// cards a listing and its filters keep, that a cursor continues where a page
-// stopped, keyword search, shuffles, the changes feed, the duplicate check,
-// one card with its links, its stored text, and the API's refusals.
-
 let world: Scenario;
 let saved = 10_000;
 
@@ -326,7 +321,6 @@ describe("GET /v1/cards/{cardId}/content from storage", () => {
       kind,
       ...fields,
     });
-  /** The bucket, serving `body` for every stored object. */
   const coreServing = (body: string): ReadEnv => ({
     ...world.env,
     BUCKET: bucketServing(body).bucket,

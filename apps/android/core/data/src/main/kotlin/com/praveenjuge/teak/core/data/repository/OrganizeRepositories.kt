@@ -19,11 +19,9 @@ interface FoldersRepository {
 
     fun folder(id: String): Flow<Result<Folder?>>
 
-    /** A manual folder, or a smart one when [query] is set: a saved search. */
     suspend fun create(name: String, query: String? = null): Folder
     suspend fun update(id: String, name: String, query: String? = null): Folder
 
-    /** Deletes the folder; its cards stay in the library. [restore] brings it back for a short while. */
     suspend fun delete(id: String)
     suspend fun restore(id: String): Folder
 
@@ -31,7 +29,6 @@ interface FoldersRepository {
 }
 
 interface TagsRepository {
-    /** Every tag with its card count; null until the summary is first computed. */
     val summary: Flow<Result<TagSummary?>>
 
     suspend fun requestSummary()

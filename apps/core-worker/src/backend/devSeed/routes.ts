@@ -23,7 +23,6 @@ const SeedBody = Schema.Struct({
   ),
 });
 
-/** The live account linked to a WorkOS user, from D1 `users`. */
 const accountFor = (workosUserId: string) =>
   GlobalDatabase.use(
     ({ sql }) =>

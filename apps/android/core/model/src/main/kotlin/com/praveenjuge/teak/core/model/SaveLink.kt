@@ -16,7 +16,6 @@ object SaveLink {
             if (key != "text") continue
             val value = if (separator == -1) "" else pair.substring(separator + 1)
             return try {
-                // URLDecoder already turns + into a space; it rejects malformed escapes like %E0%A4%A.
                 strictDecode(value).trim()
             } catch (_: IllegalArgumentException) {
                 ""

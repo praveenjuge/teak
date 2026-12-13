@@ -16,7 +16,6 @@ describe("archive-page", () => {
       ).arrayBuffer()
     );
 
-  /** Pages come from `html`; the archive is built by the real handler. */
   const fetcherAnswering = (html: string, status = 200) => {
     const paths: string[] = [];
     const handle = createFetcherHandler({

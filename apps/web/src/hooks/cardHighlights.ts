@@ -11,7 +11,6 @@ import { appErrorData } from "@/lib/serverErrors";
 export type CardHighlight = V1Schema<"Highlight">;
 
 export interface NewHighlight extends HighlightSpan {
-  /** The article the offsets were measured in (`cards.article.textKey`). */
   articleKey: string;
   note?: string;
 }
@@ -21,7 +20,6 @@ export const isAnchored = (
 ): highlight is CardHighlight & { end: number; start: number } =>
   highlight.anchored && highlight.start !== null && highlight.end !== null;
 
-/** A highlight's span, with the context `anchor` takes. */
 const spanOf = (row: CardHighlight & { end: number; start: number }) => ({
   start: row.start,
   end: row.end,
@@ -38,11 +36,6 @@ const inArticleOrder = (list: CardHighlight[]): CardHighlight[] =>
       a.createdAt - b.createdAt
   );
 
-/**
- * The list as it will be once a highlight is made, as the server makes it:
- * the same passage again changes nothing, and one that overlaps others
- * merges with them into the oldest, which keeps the first note.
- */
 export const withNewHighlight = (
   list: readonly CardHighlight[],
   input: NewHighlight,
@@ -149,7 +142,6 @@ export const undoRemovalInput = (
   };
 };
 
-/** The highlight whose note is open, and the text it covered when opened. */
 export interface OpenedHighlight {
   end: number;
   id: string;
@@ -201,7 +193,6 @@ export const optimisticHighlightId = (span: {
 export const createPendingHighlightIds = () => {
   const pending = new Map<string, Deferred.Deferred<string | null>>();
   return {
-    /** `saving`, with its id kept for `tempId` once it's saved. */
     track<A extends { id: string }, E, R>(
       tempId: string,
       saving: Effect.Effect<A, E, R>

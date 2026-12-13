@@ -20,11 +20,8 @@ import { cardQueries } from "@/lib/queries/cards";
 import { after, useScoped } from "@/lib/scoped";
 import { cn } from "@/lib/utils";
 
-/** A redirect quicker than this shows nothing at all. */
 export const OPEN_LINK_FADE_IN_MS = 120;
-/** After this, "Open the original now" appears. */
 export const OPEN_LINK_SLOW_MS = 1500;
-/** After this, the original opens whatever the check says. */
 export const OPEN_LINK_LIMIT_MS = 4000;
 
 type LinkOpenTarget = V1Result<"checkCardLink">;
@@ -122,7 +119,6 @@ function UnavailableCard() {
 
 export function OpenLinkScreen({ cardId }: { cardId: string }) {
   const t = useTranslations("screens.openLink");
-  // A check changes nothing on screen and may be slow: it runs at once.
   const checkLink = useMutation(
     v1Mutation("checkCardLink", { ordered: false })
   ).run;
@@ -183,7 +179,6 @@ export function OpenLinkScreen({ cardId }: { cardId: string }) {
         });
       }
     };
-    // Checked once, whatever the screen does meanwhile.
     return checkLink({ params: { cardId } }).pipe(
       Effect.matchEffect({
         onSuccess: (target) => Effect.sync(() => follow(target)),

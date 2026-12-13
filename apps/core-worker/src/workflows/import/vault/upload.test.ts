@@ -26,11 +26,6 @@ import { testSession, writeV1 } from "../../../backend/test/writeCalls";
 import { IMPORT_PART_BYTES, importUserKeyPrefix } from "./constants";
 import { expireAbandonedImportUploads } from "./runs";
 
-// An import's upload in the backend (`importUpload.ts`, `recordImportPart`):
-// resume, refusals, failed setup and completion, and cancel, and the outbox
-// work around a job (the cleanup of the job
-// before it, the hourly expiry). The e2e suite runs a whole CSV import.
-
 const kit = setUpImportWorld();
 
 describe("upload", () => {

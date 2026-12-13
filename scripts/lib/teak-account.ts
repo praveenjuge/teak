@@ -17,7 +17,6 @@ export type V1Call = <T = unknown>(
   body?: unknown
 ) => Promise<T>;
 
-/** A `/v1` call that answered outside 2xx. */
 export class V1CallRefused extends Schema.TaggedError<V1CallRefused>()(
   "V1CallRefused",
   { message: Schema.String, status: Schema.Number }
@@ -85,7 +84,6 @@ const Bootstrap = Schema.Struct({
   teakUserId: Schema.optional(Schema.String),
 });
 
-/** The bootstrap hasn't opened the vault yet: what it last answered. */
 export class VaultNotOpen extends Schema.TaggedError<VaultNotOpen>()(
   "VaultNotOpen",
   { message: Schema.String }
@@ -143,10 +141,6 @@ export const openTeakAccount = Effect.fn("openTeakAccount")(
   }
 );
 
-/**
- * {@link openTeakAccount}, answering a `/v1` caller for the session with the
- * Teak user id. Sends with `fetch`.
- */
 export const waitForTeakAccount = (options: {
   accessToken: string;
   apiOrigin: string;
@@ -166,7 +160,6 @@ export const waitForTeakAccount = (options: {
     Effect.provide(FetchHttpClient.layer)
   );
 
-/** {@link waitForTeakAccount} for Promise callers (the verify-teak skill's scripts). */
 export const teakAccountReady = (
   options: Parameters<typeof waitForTeakAccount>[0]
 ) => Effect.runPromise(waitForTeakAccount(options));

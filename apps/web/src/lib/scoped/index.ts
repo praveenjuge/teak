@@ -24,7 +24,6 @@ import { whenIdle as idleCallback } from "@/lib/lazyWithPreload";
  * `runFork` is an Effect program's door into the outside world.
  */
 
-/** An Effect that may hold resources until its Scope closes. */
 export type Scoped = Effect.Effect<unknown, never, Scope.Scope>;
 
 /**
@@ -51,10 +50,6 @@ export function useScopedLayout(
   useLayoutEffect(() => runInScope(make()), deps);
 }
 
-/**
- * A ref callback that runs `make(element)` while the element is attached,
- * and again when `deps` change.
- */
 export function useElementScope<E extends Element>(
   make: (element: E) => Scoped,
   deps: DependencyList
@@ -65,7 +60,6 @@ export function useElementScope<E extends Element>(
   return useCallback(scoped, deps);
 }
 
-/** Runs `effect` in a new Scope now; the answer closes that Scope. */
 export const runInScope = (effect: Scoped): (() => void) => {
   const scope = Effect.runSync(Scope.make());
   Effect.runFork(
@@ -76,12 +70,6 @@ export const runInScope = (effect: Scoped): (() => void) => {
   };
 };
 
-/**
- * Runs `effect` from an event handler or callback, on its own: it carries
- * on after the component that started it unmounts, as a click's save
- * should. Handle the failures the person should hear about inside `effect`;
- * one left over is logged.
- */
 export const fire = <A, E>(effect: Effect.Effect<A, E>): void => {
   Effect.runFork(
     effect.pipe(
@@ -92,7 +80,6 @@ export const fire = <A, E>(effect: Effect.Effect<A, E>): void => {
   );
 };
 
-/** Listens to `type` on `target` until the Scope closes. */
 export const listen = <T extends EventTarget, Ev extends Event = Event>(
   target: T,
   type: string,
@@ -109,7 +96,6 @@ export const listen = <T extends EventTarget, Ev extends Event = Event>(
       Effect.sync(() => target.removeEventListener(type, listener, options))
   ).pipe(Effect.asVoid);
 
-/** Runs `f` once, after `millis`, unless the Scope closes first. */
 export const after = (
   millis: number,
   f: () => void
@@ -120,7 +106,6 @@ export const after = (
     Effect.asVoid
   );
 
-/** Runs `f` every `millis` until the Scope closes. */
 export const every = (
   millis: number,
   f: () => void
@@ -132,7 +117,6 @@ export const every = (
     Effect.asVoid
   );
 
-/** Runs `f` until the Scope closes, then its cleanup, as a plain resource. */
 export const resource = (
   f: () => (() => void) | undefined
 ): Effect.Effect<void, never, Scope.Scope> =>
@@ -140,11 +124,6 @@ export const resource = (
     Effect.sync(() => cleanup?.())
   ).pipe(Effect.asVoid);
 
-/**
- * Watches `target` with an IntersectionObserver until the Scope closes.
- * Reports batched into one callback arrive oldest first, so `onEntry` gets
- * the newest: where the target is now.
- */
 export const observeIntersection = (
   target: Element,
   onEntry: (entry: IntersectionObserverEntry) => void,
@@ -163,7 +142,6 @@ export const observeIntersection = (
         (observer) => observer.observe(target)
       );
 
-/** Watches `target`'s size until the Scope closes. */
 export const observeResize = (
   target: Element,
   onResize: (entry: ResizeObserverEntry) => void,
@@ -182,7 +160,6 @@ export const observeResize = (
         (observer) => observer.observe(target, options)
       );
 
-/** Watches changes under `target` until the Scope closes. */
 export const observeMutations = (
   target: Node,
   onChange: (records: MutationRecord[]) => void,
@@ -206,11 +183,6 @@ const observing = <O extends { disconnect: () => void }>(
     (observer) => Effect.sync(() => observer.disconnect())
   ).pipe(Effect.asVoid);
 
-/**
- * A function that runs `f` once in the next animation frame however often
- * it is called before then. A frame still waiting when the Scope closes is
- * cancelled.
- */
 export const inNextFrame = (
   f: () => void
 ): Effect.Effect<() => void, never, Scope.Scope> =>
@@ -242,12 +214,10 @@ export const whenIdle = (
 ): Effect.Effect<void, never, Scope.Scope> =>
   resource(() => idleCallback(() => Effect.runFork(Effect.ignore(effect))));
 
-/** A promise the app called that rejected, with what it rejected with. */
 export class Rejected extends Data.TaggedError("Rejected")<{
   readonly cause: unknown;
 }> {}
 
-/** `f()`'s promise as an Effect, failing with `Rejected`. */
 export const attempt = <A>(
   f: () => PromiseLike<A>
 ): Effect.Effect<A, Rejected> =>

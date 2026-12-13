@@ -19,7 +19,6 @@ class CardSheetTest {
 
     private val fileFacts = Fixtures.load<FileFacts>("fileFacts")
 
-    /** `fileFacts.json`, which the web's `formatBytes` and `formatClockTime` and Apple's `CardSheet` run too. */
     @Test
     fun `shows file sizes as the web does`() {
         for (row in fileFacts.sizes) {

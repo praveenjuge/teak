@@ -23,7 +23,6 @@ import {
 import { gutterNavStyle } from "./cardModalFrame";
 import { HeaderIconButton } from "./HeaderIconButton";
 
-/** One of the card's own actions, shown as a cell or an icon button. */
 export interface SidebarAction {
   caption: string;
   icon: ReactNode;
@@ -35,7 +34,6 @@ export interface SidebarAction {
   tone?: "primary";
 }
 
-/** The card's main action: open its link, or download its file. */
 export interface PrimaryAction {
   canDownload: boolean;
   card: ClientCard;
@@ -44,10 +42,8 @@ export interface PrimaryAction {
   openLink: () => void;
 }
 
-/** Wraps a trigger in the card's "More actions" menu. */
 export type RenderMenu = (trigger: ReactElement) => ReactNode;
 
-// `quiet` is the trash sidebar's secondary Download, under Restore.
 export function PrimaryCardButton({
   canDownload,
   card,
@@ -100,7 +96,6 @@ export function PrimaryCardButton({
   return null;
 }
 
-/** The sidebar's main button and action cells, under the title. */
 export function SidebarActionCells({
   actions,
   actionsRef,
@@ -141,7 +136,6 @@ export function SidebarActionCells({
   );
 }
 
-/** The same actions in a bar pinned to the sidebar's top once scrolled past. */
 export function PinnedCardActions({
   actions,
   primary,
@@ -184,7 +178,6 @@ export function PinnedCardActions({
   );
 }
 
-/** What a card in the trash offers: Restore, Download and Delete forever. */
 export function TrashActions({
   isMobile,
   onDeleteForever,
@@ -224,7 +217,6 @@ export function TrashActions({
   );
 }
 
-/** A previous or next arrow in the gutter beside the card. */
 export function GutterNavButton({
   direction,
   enabled,
@@ -255,7 +247,6 @@ export function GutterNavButton({
   );
 }
 
-/** A phone's bar under the card: the arrows, Favorite, More and Open. */
 export function MobileCardActionBar({
   favoriteLabel,
   hasNext,

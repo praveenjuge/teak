@@ -37,21 +37,15 @@ const storageOf = (area: BrowserStorageArea): Storage | undefined => {
   return area === "local" ? window.localStorage : window.sessionStorage;
 };
 
-// Reading `window.localStorage` itself throws where site data is blocked.
 const areaOf = (area: BrowserStorageArea) =>
   Option.liftThrowable(storageOf)(area).pipe(
     Option.flatMap(Option.fromNullishOr)
   );
 
-/** The KeyValueStore over one of the browser's storage areas, opened now. */
 export const browserStore = (
   area: BrowserStorageArea
 ): KeyValueStore.KeyValueStore => storeOver(areaOf(area));
 
-/**
- * The KeyValueStore over `storage`, when there is one: a page's own, or a
- * test's.
- */
 export const storeOver = (
   storage: Option.Option<Storage>
 ): KeyValueStore.KeyValueStore =>
@@ -68,9 +62,7 @@ export const storeOver = (
       ),
   });
 
-/** One key of a storage area, holding a string a Schema reads. */
 export interface StoredKey<A> {
-  /** What the key holds, none when unset, unreadable or not a valid value. */
   readonly read: Effect.Effect<Option.Option<A>>;
   readonly remove: Effect.Effect<void, KeyValueStore.KeyValueStoreError>;
   readonly write: (
@@ -78,7 +70,6 @@ export interface StoredKey<A> {
   ) => Effect.Effect<void, KeyValueStore.KeyValueStoreError>;
 }
 
-/** `key` in `area`, its stored string decoded and encoded by `schema`. */
 export const storedKey = <A>(
   area: BrowserStorageArea,
   key: string,
@@ -86,7 +77,6 @@ export const storedKey = <A>(
 ): StoredKey<A> => {
   const decode = Schema.decodeUnknownOption(schema);
   const encode = Schema.encodeSync(schema);
-  // Opened on each use: a test or a page can swap storage after load.
   const store = Effect.sync(() => browserStore(area));
   return {
     read: store.pipe(
@@ -100,11 +90,9 @@ export const storedKey = <A>(
   };
 };
 
-/** A stored key read now, for code that runs during render. */
 export const readNow = <A>(stored: StoredKey<A>): Option.Option<A> =>
   Effect.runSync(stored.read);
 
-/** Writes now; true when storage kept it. */
 export const writeNow = <A>(stored: StoredKey<A>, value: A): boolean =>
   Effect.runSync(
     stored.write(value).pipe(
@@ -113,7 +101,6 @@ export const writeNow = <A>(stored: StoredKey<A>, value: A): boolean =>
     )
   );
 
-/** Removes now; true when storage let it go. */
 export const removeNow = <A>(stored: StoredKey<A>): boolean =>
   Effect.runSync(
     stored.remove.pipe(
@@ -122,10 +109,8 @@ export const removeNow = <A>(stored: StoredKey<A>): boolean =>
     )
   );
 
-/** A string stored as it is. */
 export const Text: Schema.Codec<string, string> = Schema.String;
 
-/** A yes-or-no stored as "1" or "0"; anything else reads as no. */
 export const Flag: Schema.Codec<boolean, string> = Schema.String.pipe(
   Schema.decodeTo(
     Schema.Boolean,

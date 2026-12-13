@@ -39,11 +39,6 @@ import {
   storeSeedObjects,
 } from "./cards";
 
-// `reader-mix`: links for the Read tab in every state. One write adds the cards with their saved copies and article
-// states; then the copies, each ready article's Markdown and images are
-// stored through the Core Worker, and the article is recorded as the
-// workflow records it (`saveArticleText`).
-
 type CardDoc = Doc<"cards">;
 
 export const READER_MIX_TAG = "scenario-reader";
@@ -69,8 +64,6 @@ const longForm = (): string => {
       parts.push('![Rows of tulips in spring](teak-image:0 "Tulips in April")');
     }
     if (index === 12) {
-      // A table's rows sit on consecutive lines: the parts are joined by
-      // blank lines, so the table is one part.
       parts.push(
         "## Planting calendar",
         [
@@ -289,11 +282,6 @@ interface ArticleToStore {
   index: number;
 }
 
-/**
- * The mix's cards with their saved copies and article states, in one write:
- * a ready article starts pending, to be recorded once its objects are
- * stored. Null when the pack is already seeded.
- */
 const insertReaderMix = (
   bg: BackgroundContext
 ): Effect.Effect<
@@ -370,7 +358,6 @@ const insertReaderMix = (
 
 const encoder = new TextEncoder();
 
-/** Registers `key` as the owner's, then stores `body` there. */
 const storeOwned = Effect.fn("devSeed.storeOwned")(function* (
   bg: BackgroundContext,
   key: string,
@@ -384,7 +371,6 @@ const storeOwned = Effect.fn("devSeed.storeOwned")(function* (
   return true;
 });
 
-/** One ready article's Markdown and images, stored, then recorded. */
 const storeArticle = Effect.fn("devSeed.storeArticle")(function* (
   bg: BackgroundContext,
   { cardId, index }: ArticleToStore
@@ -434,10 +420,6 @@ const storeArticle = Effect.fn("devSeed.storeArticle")(function* (
   );
 });
 
-/**
- * `writeReaderMixObjects`: the copies, then each ready article. A failure
- * is logged and stops the rest: the cards stay, their articles pending.
- */
 const writeReaderMixObjects = (
   bg: BackgroundContext,
   {

@@ -76,7 +76,6 @@ export const startsSignIn = (
   );
 };
 
-/** Where `url` answers, without following a redirect, within 60 s. */
 const fetchStatus = (url: string, headers: Record<string, string> = {}) =>
   Effect.gen(function* () {
     const client = yield* HttpClient.HttpClient;
@@ -163,8 +162,6 @@ export const runSmoke = Effect.fn("runSmoke")(function* (state: StackState) {
   });
 
   const anonymous = yield* fetchStatus(`${baseUrl}/`);
-  // With TEAK_DEV_PUBLIC_URL, the app's own origin serves the emulator's
-  // sign-in (scripts/dev/local-stack/config.ts).
   steps.push(
     [state.urls.emulatorOrigin, baseUrl].some((authOrigin) =>
       startsSignIn(anonymous.status, anonymous.location, baseUrl, authOrigin)

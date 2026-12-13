@@ -115,10 +115,6 @@ export const IMPORT_FAILURE = {
   MISSING_URL_COLUMN: "missing_url_column",
 } as const;
 
-/**
- * What to tell someone whose import failed. Failure classes that are codes
- * (no spaces) get a sentence; ones already written for people pass through.
- */
 export const describeImportFailure = (
   mode: ImportMode,
   failureClass: string | undefined

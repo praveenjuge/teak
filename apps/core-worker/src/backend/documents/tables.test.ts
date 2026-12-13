@@ -8,8 +8,6 @@ import {
 } from "./codec";
 import { codecFor, DOCUMENT_TABLES } from "./tables";
 
-// Every field of a stored table has a column that gives it back unchanged.
-
 const shaped = new Set(shapedTables);
 const fromSchema = DOCUMENT_TABLES.filter((spec) => shaped.has(spec.name));
 

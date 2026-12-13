@@ -4,7 +4,6 @@
 // and client.tsx reloads the page when a chunk fails to load.
 const ASSETS_PREFIX = "/assets/";
 
-/** The answer for a missing `/assets` file, or null for any other request. */
 export function missingAssetResponse(request: Request): Response | null {
   if (!new URL(request.url).pathname.startsWith(ASSETS_PREFIX)) {
     return null;

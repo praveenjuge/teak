@@ -7,7 +7,6 @@ import { readYaml } from "./files.ts";
 
 const ROOT = join(import.meta.dir, "../..");
 
-/** Every workflow and composite action, relative to the repository root. */
 const ACTION_FILES = await Effect.runPromise(
   FileSystem.FileSystem.pipe(
     Effect.flatMap((fs) =>

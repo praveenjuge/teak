@@ -19,8 +19,6 @@ afterAll(async () => {
   await GlobalRegistrator.unregister();
 });
 
-// The library at `search`, with a router on the window's history as in the
-// app, so navigations land in real history entries.
 const render = async (search: string) => {
   window.history.replaceState(null, "", search ? `/?${search}` : "/");
   router = appTestRouter({ browser: true });

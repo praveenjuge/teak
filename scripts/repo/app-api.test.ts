@@ -14,8 +14,6 @@ import {
 
 const REPO = join(import.meta.dir, "../..");
 const APP_SOURCES = ["apps/web/src", "apps/apple", "apps/android"];
-// A path string that starts with `/app/`, a native AppFunction, or the web
-// importing the app API's function references.
 const APP_API_CALL =
   /["'`]\/app\/[a-z]|\bAppFunction\b|@teak\/shared\/appApi["']/;
 
@@ -44,7 +42,6 @@ describe("app API", () => {
         name,
       });
     }
-    // A function only `/v1` runs is not served on its old path.
     expect(appApiFunctionFor(appApiPath("apiKeys:listUserApiKeys"))).toBeNull();
     expect(appApiFunctionFor("/app/cards")).toBeNull();
     expect(appApiFunctionFor("/app/cards/getCard/")).toBeNull();

@@ -16,7 +16,6 @@ import { assertCardCapacity } from "./usage";
 
 type CardDoc = Doc<"cards">;
 
-/** A card patch: a field set to `undefined` is removed. */
 export type CardPatch = Partial<Omit<CardDoc, "_id" | "_creationTime">>;
 
 export type NewCard = Omit<
@@ -34,16 +33,9 @@ export type NewCard = Omit<
   shuffleKey?: number;
 };
 
-/** `newShuffleKey`: a card's place in a shuffled library, in [0, 1). */
 const newShuffleKey = (): number =>
   new DataView(runCryptoSync(randomBytes(4)).buffer).getUint32(0) / 2 ** 32;
 
-/**
- * `insertCard`: stores a card, counts it toward the free plan unless it is in
- * Trash, and runs the hook. A refusal at the limit leaves nothing behind:
- * the write (or the bulk item's savepoint) rolls back. `finish` adds fields
- * that need the card's id (an import's folders) before the hook runs.
- */
 export const insertCard = (
   ctx: WriteContext,
   card: NewCard,
@@ -81,11 +73,6 @@ export const insertCard = (
   return cardId;
 };
 
-/**
- * `patchCard`: patches a card with its derived fields kept in step, and runs
- * the hook when the patch touches a field it reads. False when an account
- * deletion owns the card's rows and nothing was written.
- */
 export const patchCard = (
   ctx: WriteContext,
   cardId: string,

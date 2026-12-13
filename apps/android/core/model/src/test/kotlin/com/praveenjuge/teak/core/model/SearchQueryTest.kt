@@ -9,7 +9,6 @@ import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Runs the rows in `searchQualifiers.json`, as `packages/shared/__tests__/search/qualifiers.test.ts` does,. */
 class SearchQueryTest {
     private fun parse(input: String) = SearchQuery.parse(input)
 
@@ -229,7 +228,6 @@ class SearchQueryTest {
         assertEquals("is:done lamp", QualifierChips.add("is:done lamp", SearchQualifier.Is(SearchIsValue.Done)))
     }
 
-    /** The same cases as Apple's `findsOperators`. */
     @Test
     fun `finds search operators outside quotes`() {
         val cases = listOf(
@@ -267,7 +265,6 @@ class SearchQueryTest {
         assertNull(SearchQuery.splitDate("-figma last week", now, Locale.US))
         assertNull(SearchQuery.splitDate("figma", now, Locale.US))
         assertNull(SearchQuery.splitDate("top 100 bad sites", now, Locale.US))
-        // Numbers outside the years search reads aren't a date range.
         assertNull(SearchQuery.splitDate("notes 1234 to 2037", now, Locale.US))
     }
 }

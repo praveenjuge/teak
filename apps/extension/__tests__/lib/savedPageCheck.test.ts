@@ -16,7 +16,6 @@ import { apiEffectClient, TEAK_API } from "../helpers/teakClient";
 const SAVED_URL = "https://example.com/saved";
 const NEW_URL = "https://example.com/new";
 
-/** Moves the TestClock, then lets the requests it started answer. */
 const advance = (ms: number) =>
   Effect.gen(function* () {
     yield* TestClock.adjust(ms);

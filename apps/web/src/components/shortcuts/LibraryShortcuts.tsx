@@ -53,7 +53,6 @@ interface LibraryShortcutsProps {
   pathname: string | null;
 }
 
-/** The actions a single key runs; the palette's key and `?` work apart. */
 const KEY_ACTIONS = [
   "search",
   "newNote",
@@ -87,8 +86,6 @@ export function LibraryShortcuts({
   }, []);
   const returnShortcutsFocus = useReturnFocus(isDialogOpen);
   const shortcutsDialog = useRunAfterClose(returnShortcutsFocus);
-  // A shortcut pressed in the list closes it first and runs once it has
-  // closed (see useRunAfterClose).
   const { runAfterClose: runAfterDialogCloses } = shortcutsDialog;
   const closeDialogThen = useCallback(
     (action: () => void) => () => {
@@ -118,7 +115,6 @@ export function LibraryShortcuts({
   const { resolvedTheme, setTheme, systemTheme } = useTheme();
   const runLibraryCommand = useRunLibraryCommand();
 
-  // Its own listener: shortcuts ignore keys held with Cmd or Ctrl. It
   // listens in the bubble phase so a text editor's Cmd+K (edit a link)
   // runs first and prevents it.
   useScoped(() => {
@@ -138,9 +134,6 @@ export function LibraryShortcuts({
     };
     return Effect.andThen(
       listen(document, "keydown", onKeyDown),
-      // The keys work from here: end-to-end tests wait for this mark on a
-      // page with the app shell (`expectHydrated`), which can hydrate a
-      // moment after the page itself.
       Effect.acquireRelease(
         Effect.sync(() => {
           document.documentElement.dataset.shortcutsReady = "";
@@ -164,7 +157,6 @@ export function LibraryShortcuts({
     [onGoToView, onNavigate]
   );
 
-  // What each app action does, whether a key or the palette ran it.
   const runAction = useCallback(
     (id: AppActionId) => {
       switch (id) {
@@ -278,8 +270,6 @@ export function LibraryShortcuts({
     [closeDialogThen, goTo, runAction, setDialogOpen]
   );
 
-  // The open palette's dialog holds the keys back, but on a first open its
-  // code may still be loading, with no dialog in the page yet.
   useKeyboardShortcuts(shortcuts, { enabled: !isPaletteOpen });
 
   useLibraryCommand("openShortcuts", () => {

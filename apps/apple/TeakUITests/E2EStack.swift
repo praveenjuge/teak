@@ -11,7 +11,6 @@ enum E2EStack {
         let web: String
     }
 
-    /// From `TEAK_E2E_*` (xcodebuild passes them as `TEST_RUNNER_TEAK_E2E_*`).
     static func urls() throws -> Urls {
         let environment = ProcessInfo.processInfo.environment
         guard let appAPI = environment["TEAK_E2E_APP_API_URL"], let emulator = environment["TEAK_E2E_EMULATOR_URL"]
@@ -97,7 +96,6 @@ extension XCUIElement {
             return secure ? current.count == text.count : current == text
         }
         for _ in 0..<3 {
-            // At the trailing edge, so the caret lands after any earlier attempt.
             coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
             if let current = value as? String, !current.isEmpty, current != placeholderValue {
                 typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2))

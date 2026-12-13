@@ -180,7 +180,6 @@ export function mp3FrameInfo(bytes: Uint8Array): {
 } {
   let offset = 0;
   if (bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) {
-    // ID3v2: 10-byte header plus a syncsafe size.
     offset =
       10 + bytes[6] * 2_097_152 + bytes[7] * 16_384 + bytes[8] * 128 + bytes[9];
   }

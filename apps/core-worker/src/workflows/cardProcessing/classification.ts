@@ -18,10 +18,6 @@ import { runDecision } from "./decisions";
 
 const MAX_PALETTE_COLORS = 12;
 
-/**
- * What the card turned out to be. The stages it runs next come from its
- * type (`cardTypeStages`).
- */
 export interface CompletedClassification {
   confidence: number;
   mode: "completed";
@@ -132,7 +128,6 @@ const decideClassification = Effect.fn(function* (job: CardJob, card: CardDoc) {
   const { type: resultType, confidence: resultConfidence } =
     reviewed ?? deterministicClassify(card);
 
-  // The same test the save made: text that is only the link, in any form.
   const urlOnlyCard =
     !!card.url &&
     !card.fileKey &&

@@ -17,11 +17,9 @@ const FINISHED: ReadonlySet<InstanceState> = new Set([
 export const isFinishedState = (state: InstanceState): boolean =>
   FINISHED.has(state);
 
-/** Workflows' `get` throws for an ID it has no instance for. */
 export const isMissingInstance = (error: unknown): boolean =>
   /not[\s._-]?found|does not exist/iu.test(errorMessage(error));
 
-/** The instance's status, or null when Workflows has no such instance. */
 const readInstanceStatus = (binding: Workflow, instanceId: string) =>
   Effect.tryPromise(() => binding.get(instanceId)).pipe(
     Effect.catchIf(
@@ -35,7 +33,6 @@ const readInstanceStatus = (binding: Workflow, instanceId: string) =>
     )
   );
 
-/** How a run ended, or that it still runs. */
 export type Ending =
   | { error: string; status: "errored" }
   | { status: "complete" }

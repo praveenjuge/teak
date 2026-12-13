@@ -4,8 +4,6 @@ import { openGraphSocialPost } from "./socialPostHelpers";
 
 const LINKEDIN_HOST_REGEX = /(^|\.)linkedin\.com$/i;
 const LINKEDIN_POST_PATH_REGEX = /^\/(?:posts\/[^/]+|feed\/update\/[^/]+)/i;
-// og:title reads "Ada Lovelace on LinkedIn: <the post>" or
-// "<the post> | Ada Lovelace | N comments".
 const LINKEDIN_TITLE_AUTHOR_REGEX = /^(.+?) on LinkedIn\b/i;
 const LINKEDIN_TITLE_PIPE_REGEX = /\|\s*([^|]+?)\s*\|\s*\d+\s+comments?/i;
 
@@ -28,7 +26,6 @@ const linkedInAuthor = (parsed: ParsedLinkPreview): string | undefined =>
     128
   );
 
-// LinkedIn has no public API for posts.
 export const mapLinkedInOpenGraph = (
   url: string,
   parsed: ParsedLinkPreview

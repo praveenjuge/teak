@@ -259,8 +259,6 @@ const offerPrice = (offer: unknown, depth: number): LinkPrice | null => {
   ]);
 };
 
-// Shopify stores describe a product with sizes or colours as a schema.org
-// `ProductGroup`, whose `hasVariant` products carry the offers.
 export const parseStructuredPrice = (entity: unknown): LinkPrice | null => {
   if (!entity || typeof entity !== "object") {
     return null;

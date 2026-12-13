@@ -10,13 +10,11 @@ import { SITE_HEADERS } from "./siteHeaders";
 const MARKDOWN = "text/markdown";
 const MARKDOWN_CONTENT_TYPE = "text/markdown; charset=utf-8";
 
-/** The site's static assets: the Worker's ASSETS binding. */
 export class SiteAssets extends Context.Service<
   SiteAssets,
   { readonly fetch: (input: Request) => Effect.Effect<Response> }
 >()("teak-site/SiteAssets") {}
 
-/** The ASSETS binding as SiteAssets. A binding that throws is a defect. */
 export const siteAssetsFrom = (binding: {
   fetch: (input: Request) => Promise<Response>;
 }): SiteAssets["Service"] => ({
@@ -113,9 +111,6 @@ function markdownMiss(pageExists: boolean, method: string): Response {
   });
 }
 
-// Answers an `Accept: text/markdown` request from the page's Markdown twin.
-// None for anything else (other methods, asset paths with an extension,
-// redirects) so the caller serves the assets as usual.
 export const negotiateMarkdown = Effect.fn("negotiateMarkdown")(function* (
   request: Request
 ) {

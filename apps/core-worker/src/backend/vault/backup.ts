@@ -124,7 +124,6 @@ const joined = (parts: Uint8Array[], length: number) => {
   return whole;
 };
 
-/** The backup's NDJSON in chunks of about CHUNK characters; fills `rows`. */
 function* backupChunks(
   sql: Sql,
   header: BackupHeader,
@@ -208,13 +207,8 @@ export const writeBackup = Effect.fnUntraced(function* (
   return { bytes, rows };
 });
 
-/** `vault_meta`'s key for the last nightly backup: its fingerprint and time. */
 export const LAST_BACKUP_KEY = "last_backup";
 
-/**
- * A nightly backup is taken at least this often, changed or not, so the
- * bucket's 30-day expiry always leaves several.
- */
 export const BACKUP_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 const LastBackup = Schema.Struct({
@@ -262,7 +256,6 @@ export const backupFingerprint = (sql: Sql): string => {
     .join(";");
 };
 
-/** Whether `last` still covers a vault whose fingerprint is `fingerprint`. */
 export const backupStillCurrent = (
   last: LastBackup | undefined,
   fingerprint: string,
@@ -272,7 +265,6 @@ export const backupStillCurrent = (
   last.fingerprint === fingerprint &&
   now - last.takenAt < BACKUP_MAX_AGE_MS;
 
-/** The last backup `vault_meta` noted, if one is there and readable. */
 export const parseLastBackup = (
   value: string | undefined
 ): LastBackup | undefined =>
@@ -282,7 +274,6 @@ export const parseLastBackup = (
         Schema.decodeUnknownOption(Schema.fromJsonString(LastBackup))(value)
       );
 
-/** Stores the backup's bytes with its header as metadata, retried twice. */
 export const storeBackup = (
   key: string,
   bytes: Uint8Array,
@@ -522,11 +513,9 @@ export const restoreBackup = (
   };
 };
 
-/** The account's backups, oldest first. */
 export const accountBackups = (teakUserId: string) =>
   BackupBucket.use((bucket) => bucket.list(backupPrefix(teakUserId)));
 
-/** Deletes every backup of the account; how many there were. */
 export const deleteAccountBackups = Effect.fn("deleteAccountBackups")(
   function* (teakUserId: string) {
     const bucket = yield* BackupBucket;
@@ -552,10 +541,8 @@ const runOnBucket = <A>(
     )
   );
 
-/** `accountBackups`, for code that isn't on Effect yet. */
 export const listBackups = (bucket: R2Bucket, teakUserId: string) =>
   runOnBucket(bucket, accountBackups(teakUserId));
 
-/** `deleteAccountBackups`, for code that isn't on Effect yet. */
 export const deleteBackups = (bucket: R2Bucket, teakUserId: string) =>
   runOnBucket(bucket, deleteAccountBackups(teakUserId));

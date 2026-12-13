@@ -6,14 +6,11 @@
 // check every migrated table against them. Migrations are hand-written SQL
 // (migrations/global, migrations/vault).
 
-/** What a column holds, as the document codec stores it. */
 export type ColumnKind = "boolean" | "json" | "number" | "string";
 
 const TABLE = Symbol.for("teak/schema/table");
 
-/** A column of a defined table. */
 export interface Column<T = unknown, NotNull extends boolean = boolean> {
-  /** Type only: the value a document field of this column holds. */
   readonly "~value"?: NotNull extends true ? T : T | null;
   readonly kind: ColumnKind;
   readonly name: string;
@@ -22,7 +19,6 @@ export interface Column<T = unknown, NotNull extends boolean = boolean> {
   readonly table: AnyTable;
 }
 
-/** A column as a table definition declares it. */
 export class ColumnBuilder<T, NotNull extends boolean = false> {
   declare readonly "~type": T;
   declare readonly "~notNull": NotNull;
@@ -43,17 +39,14 @@ export class ColumnBuilder<T, NotNull extends boolean = false> {
     this.isPrimary = isPrimary;
   }
 
-  /** The column is NOT NULL. */
   notNull(): ColumnBuilder<T, true> {
     return new ColumnBuilder(this.name, this.kind, true, this.isPrimary);
   }
 
-  /** The column is the table's primary key (and NOT NULL). */
   primaryKey(): ColumnBuilder<T, true> {
     return new ColumnBuilder(this.name, this.kind, true, true);
   }
 
-  /** The value's TypeScript type, for a JSON column. */
   $type<U>(): ColumnBuilder<U, NotNull> {
     return new ColumnBuilder(
       this.name,
@@ -72,7 +65,6 @@ type ColumnsOf<B extends Builders> = {
     : never;
 };
 
-/** An index as a table definition declares it. */
 export interface Index {
   readonly columns: readonly Column[];
   readonly name: string;
@@ -85,20 +77,16 @@ interface TableConfig {
   readonly name: string;
 }
 
-/** A defined table: its columns by field name. */
 export type Table<B extends Builders = Builders> = ColumnsOf<B> & {
   readonly [TABLE]: TableConfig;
 };
 
-/** Any defined table. */
 export interface AnyTable {
   readonly [TABLE]: TableConfig;
 }
 
-/** The field names of a table's columns. */
 export type FieldOf<T extends AnyTable> = Exclude<keyof T, typeof TABLE>;
 
-/** A text column; `mode: "json"` holds JSON text, `enum` narrows its type. */
 export function text<const E extends readonly string[]>(
   name: string,
   options: { enum: E }
@@ -115,7 +103,6 @@ export function text(
   return new ColumnBuilder(name, options?.mode === "json" ? "json" : "string");
 }
 
-/** A number column; `mode: "boolean"` stores a flag as 0 or 1. */
 export function integer(
   name: string,
   options?: { mode: "number" }
@@ -135,7 +122,6 @@ export function integer(
 
 export const real = (name: string) => new ColumnBuilder<number>(name, "number");
 
-/** A column holding JSON text. */
 export const jsonText = <T = unknown>(name: string) =>
   new ColumnBuilder<T>(name, "json");
 
@@ -146,7 +132,6 @@ const indexOn =
 export const index = (name: string) => ({ on: indexOn(name, false) });
 export const uniqueIndex = (name: string) => ({ on: indexOn(name, true) });
 
-/** Defines a table: its SQL name, columns by field name and indexes. */
 export const sqliteTable = <B extends Builders>(
   name: string,
   builders: B,
@@ -174,12 +159,9 @@ export const sqliteTable = <B extends Builders>(
   return table as Table<B>;
 };
 
-/** Whether `value` is a defined table. */
 export const isTable = (value: unknown): value is AnyTable =>
   typeof value === "object" && value !== null && TABLE in value;
 
-/** A table's SQL name, columns by field name and indexes. */
 export const tableConfig = (table: AnyTable): TableConfig => table[TABLE];
 
-/** A table's SQL name. */
 export const tableName = (table: AnyTable): string => table[TABLE].name;

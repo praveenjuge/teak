@@ -202,8 +202,6 @@ export function RichMarkdownEditor({
               .toLowerCase()
               .includes(query.toLowerCase());
           }),
-        // A cell holds one line of text, so block commands (and a table in a
-        // table) don't apply there.
         allow: ({ editor: current }) =>
           !(
             current.isActive("codeBlock") ||
@@ -305,7 +303,6 @@ export function RichMarkdownEditor({
     Extension.create({
       name: "teakMarkdownSafety",
       addKeyboardShortcuts() {
-        // An open slash or `[[` menu closes on Esc first.
         const leaveOnEscape = () => {
           if (
             !callbacks.current.blurOnEscape ||
@@ -313,8 +310,6 @@ export function RichMarkdownEditor({
           ) {
             return false;
           }
-          // At once, not a frame later as the blur command does, so the
-          // next key already goes to the page's shortcuts.
           this.editor.view.dom.blur();
           return true;
         };
@@ -470,8 +465,6 @@ export function RichMarkdownEditor({
       },
     },
     onUpdate({ editor: current, transaction, appendedTransactions }) {
-      // A plugin's appended change (a ticked item moving down) comes last,
-      // and carries the Markdown of the final document.
       const markdown: string =
         (
           appendedTransactions[appendedTransactions.length - 1] ?? transaction
@@ -488,9 +481,6 @@ export function RichMarkdownEditor({
     },
   });
 
-  // Effects can run with an editor useEditor has already destroyed: it
-  // destroys the instance when a hidden <Activity> disconnects its effects
-  // and makes a new one when they reconnect, after this render.
   useScoped(
     () =>
       Effect.sync(() => {
@@ -560,7 +550,6 @@ export function RichMarkdownEditor({
     if (linkQuery === undefined || !search) {
       return Effect.void;
     }
-    // A newer query interrupts this one, waiting or searching.
     const searched = Effect.sleep(CARD_LINK_SEARCH_DEBOUNCE_MS).pipe(
       Effect.andThen(Effect.tryPromise(() => search(linkQuery.trim()))),
       Effect.matchEffect({

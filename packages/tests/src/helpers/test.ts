@@ -45,7 +45,6 @@ export const firstVisibleEffect = (
     "a visible locator",
     Effect.gen(function* () {
       for (const [index, locator] of locators.entries()) {
-        // A query that briefly matches twice (a hidden twin) is not visible yet.
         if (
           yield* Effect.tryPromise(() => locator.isVisible()).pipe(
             Effect.catch(() => Effect.succeed(false))

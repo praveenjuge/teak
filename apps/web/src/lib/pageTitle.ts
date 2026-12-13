@@ -8,7 +8,6 @@ import {
   withEnglishFallback,
 } from "@teak/i18n";
 
-// Every tab title reads "<page> · Teak"; pages without one read "Teak".
 export const pageTitle = (title?: string): string =>
   title ? `${title} · Teak` : "Teak";
 
@@ -36,11 +35,6 @@ function headTranslator(matches: readonly HeadMatch[]): TeakTranslator {
   return createTeakTranslator("en", englishMessages);
 }
 
-/**
- * A route's `head` naming the tab in the person's language. The router
- * writes it before the route announcer reads `document.title`, and again
- * when a language change reloads the layout.
- */
 export const titleHead =
   (title?: (t: TeakTranslator) => string) =>
   ({ matches }: { matches: readonly HeadMatch[] }) => ({

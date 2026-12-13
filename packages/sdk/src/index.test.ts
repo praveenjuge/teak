@@ -257,8 +257,6 @@ describe("teak-sdk", () => {
   });
 
   test("create reads a re-save: still created, with resaved and the card's savedAt", async () => {
-    // A re-save keeps `status: "created"`, which is all `cards.create` checks,
-    // so SDKs and CLIs released before re-saves parse it as a plain create.
     const body = {
       appUrl: "https://app.example/?card=card_1",
       card: { createdAt: 1, id: "card_1", savedAt: 2 },

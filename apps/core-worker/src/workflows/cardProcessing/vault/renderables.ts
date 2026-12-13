@@ -10,9 +10,6 @@ import { FILES_WAVEFORM_BARS } from "../../../protocol";
 import { colorFields } from "./aiMetadata";
 import { queueCardProcessingFailed } from "./lifecycle";
 
-// What a run learns from a card's file (`workflows/steps/renderables/
-// mutations.ts`): its size, preview facts, media facts and thumbnail.
-
 type CardDoc = Doc<"cards">;
 type FileMetadata = NonNullable<CardDoc["fileMetadata"]>;
 
@@ -25,7 +22,6 @@ const isWaveformBars = (values: number[], count: number) =>
     (value) => Number.isInteger(value) && value >= 0 && value <= 100
   );
 
-/** `updateCardMediaFacts`: fills in the facts the file didn't have yet. */
 export const updateCardMediaFacts = (
   ctx: WriteContext,
   args: {
@@ -70,7 +66,6 @@ export const updateCardMediaFacts = (
   return null;
 };
 
-/** `updateCardThumbnail`: the thumbnail, its scrub strip, and their facts. */
 export const updateCardThumbnail = (
   ctx: WriteContext,
   args: {

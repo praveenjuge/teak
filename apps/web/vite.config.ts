@@ -37,7 +37,6 @@ const publicOriginServer = (env: Record<string, string | undefined>) => {
     hmr: { clientPort: 443 },
     proxy: {
       "/api/": api,
-      // Stored objects are served at their key, which starts with `users/`.
       "/users": files,
       "/__images/": files,
       "/__image-source/": files,
@@ -86,8 +85,6 @@ export default defineConfig(({ mode }) => {
     ),
     resolve: {
       alias: [{ find: /^@\//, replacement: `${path.resolve("src")}/` }],
-      // Resolved from the app root through each package's exports map, so a
-      // package that moves its files still works.
       dedupe: [...singletons],
     },
     build: {

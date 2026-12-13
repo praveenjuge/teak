@@ -203,7 +203,6 @@ public enum SearchTokens {
             return SearchToken(kind: .type, value: value, label: type.label)
         }
         let constants = SharedConstants.shared
-        // As `classifySearchToken` reads a word: without the punctuation around it.
         let word = value.trimmingCharacters(in: CharacterSet(charactersIn: constants.searchTokenTrimCharacters))
         let facet = word.filter { $0.isLetter || $0.isNumber }
         if let style = constants.visualStyleAliases[facet] {
@@ -214,7 +213,6 @@ public enum SearchTokens {
         }
         let hex = word.hasPrefix("#") ? String(word.dropFirst()) : word
         if isHex(hex), word.hasPrefix("#") || hex.count == 6 {
-            // "#RGB(A)" and "#RRGGBB(AA)" search as "#RRGGBB", as `normalizeHexColor` reads them.
             let rgb = hex.count <= 4 ? hex.prefix(3).map { "\($0)\($0)" }.joined() : String(hex.prefix(6))
             let full = rgb.uppercased()
             return SearchToken(kind: .hex, value: "#" + full, label: "#" + full)
@@ -334,8 +332,6 @@ public enum SearchTokens {
         func add(_ token: SearchToken) {
             if !tokens.contains(where: { $0.id == token.id }) { tokens.append(token) }
         }
-        // A picked value becomes a chip only when it's the whole search: the field clears its text as it takes a
-        // chip, so after other words it writes into the text instead.
         let before = SearchQualifiers.currentWord(text).before
         let asChip = before.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         func value(_ qualifier: SearchQualifier) -> SearchToken {
@@ -494,7 +490,6 @@ public struct LibraryQuery: Hashable, Sendable {
         args[all: "style"] = styles
         args[all: "hex"] = hexes
         if let range {
-            // The range ends before its upper bound; `createdBefore` is the last moment in it.
             args["createdAfter"] = Self.milliseconds(range.lowerBound)
             args["createdBefore"] = Self.milliseconds(range.upperBound - 1)
         }

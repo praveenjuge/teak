@@ -3,8 +3,6 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 let importQueryResult: unknown = null;
-// The real hooks, over a fake app API. A server render reads nothing, so
-// the last import and its failures come from the page's seeds.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 mock.module("../../ui/button", () => ({
@@ -36,7 +34,6 @@ const { sendImportParts } = await import("../importUpload");
 const { runUpload } = await import("@/lib/upload/pipeline");
 const { Effect } = await import("effect");
 
-/** The upload as the panel runs it, for Promise assertions. */
 const putParts = (
   file: File,
   plan: Parameters<typeof sendImportParts>[1],

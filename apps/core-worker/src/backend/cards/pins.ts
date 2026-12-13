@@ -8,13 +8,8 @@ import { isCardHidden } from "@teak/shared/tags";
 import { cards } from "../vault/schema";
 import { appError, refuse, type WriteContext } from "../writes/context";
 
-// `card/pins.ts`: pinning a card to the top of the library, and the order of
-// the pins. Archiving or trashing a card unpins it, so every pin is an active
-// card.
-
 type CardDoc = Doc<"cards">;
 
-/** `readPinnedCards`: the pins, first to last, at most one past the cap. */
 export const readPinnedCards = (ctx: WriteContext): CardDoc[] =>
   ctx.docs.all<CardDoc>(
     cards,
@@ -22,7 +17,6 @@ export const readPinnedCards = (ctx: WriteContext): CardDoc[] =>
       .sql`WHERE pin_position >= ${Number.NEGATIVE_INFINITY} ORDER BY pin_position, creation_time LIMIT ${MAX_PINNED_CARDS + 1}`
   );
 
-/** `setCardPinnedForUser`. */
 export const setCardPinned = (
   ctx: WriteContext,
   cardId: string,

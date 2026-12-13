@@ -26,7 +26,6 @@ import {
 
 const API_KEY_NAME_DEFAULT = "Default API key";
 const MAX_ACTIVE_KEYS_PER_OWNER = 10;
-/** `cleanApiKeyName`: one line within 64 characters, or the default. */
 export const cleanApiKeyName = (name: string | undefined): string =>
   Array.from(name?.replace(/\s+/g, " ").trim() ?? "")
     .slice(0, API_KEY_NAME_MAX_LENGTH)
@@ -80,7 +79,6 @@ const mintKey = Effect.fn("apiKeys.mint")(function* (
   };
 });
 
-/** `revokeComponentKey`: revokes the key; its next request is refused. */
 const revoke = (ctx: AccountContext, ownerId: string, keyId: string) =>
   revokeKey(ctx.global, { keyId, now: ctx.now, ownerId });
 

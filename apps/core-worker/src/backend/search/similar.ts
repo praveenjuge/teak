@@ -15,9 +15,6 @@ import type { SemanticRanking } from "./caches";
 import { loadCard, loadCardMap } from "./common";
 import { movedTranscriptSearchText } from "./documentSearch";
 
-// Cards like another card, or matching a mood, from a cached meaning
-// ranking.
-
 /**
  * `loadSimilarCards`: cards that pass `keep` and clear the floor, closest
  * first, up to 100.
@@ -100,7 +97,6 @@ const anchorTitle = (card: CardDoc): string =>
     "Untitled card"
   ).slice(0, ANCHOR_TITLE_MAX);
 
-/** `cards:similarAnchorSummary`: the card a "like" search starts from. */
 export const similarAnchorSummary = appRead(
   Schema.Struct({ cardId: Schema.String }),
   (ctx, { cardId }) => {

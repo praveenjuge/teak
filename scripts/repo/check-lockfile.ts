@@ -14,7 +14,6 @@ import { runCommand } from "../dev/proc.ts";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
 
 const ROOT = join(import.meta.dir, "../..");
-// Patches are part of the install: `patchedDependencies` names them.
 const SNAPSHOT_FILE_RE =
   /(^|\/)package\.json$|^bun\.lock$|^bunfig\.toml$|^patches\/.+\.patch$/;
 export const FROZEN_CHECK = ["install", "--frozen-lockfile", "--lockfile-only"];
@@ -42,7 +41,6 @@ const git = Effect.fnUntraced(function* (args: string[]) {
   return result.stdout;
 });
 
-/** Writes the staged (index) copy of every install input under `dir`. */
 export const writeStagedSnapshot = Effect.fn("writeStagedSnapshot")(function* (
   dir: string
 ) {
@@ -77,7 +75,6 @@ export const runFrozenCheck = Effect.fn("runFrozenCheck")(function* (
   } satisfies FrozenCheckResult;
 });
 
-/** A scoped temporary copy of the staged install inputs. */
 export const stagedSnapshot = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const dir = yield* fs.makeTempDirectoryScoped({

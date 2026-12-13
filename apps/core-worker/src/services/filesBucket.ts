@@ -13,13 +13,10 @@ export class R2ReadFailed extends Data.TaggedError("R2ReadFailed")<{
 }> {}
 
 export interface FilesBucketShape {
-  /** The raw binding. Writes go through the deletion gate, not here. */
   readonly bucket: R2Bucket;
-  /** The object's body, or null when there's none; transient errors retried. */
   readonly get: (
     key: string
   ) => Effect.Effect<R2ObjectBody | null, R2ReadFailed>;
-  /** The object's metadata, or null when there's none; transient errors retried. */
   readonly head: (key: string) => Effect.Effect<R2Object | null, R2ReadFailed>;
 }
 
@@ -47,7 +44,6 @@ export class FilesBucket extends Context.Service<
     head: (key) => read("FilesBucket.head", key, () => bucket.head(key)),
   });
 
-  /** Built per request, from that request's `env.BUCKET`. */
   static readonly layer = (bucket: R2Bucket) =>
     Layer.succeed(FilesBucket, FilesBucket.make(bucket));
 }

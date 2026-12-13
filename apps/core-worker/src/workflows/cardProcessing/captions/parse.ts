@@ -38,8 +38,6 @@ export const parseWebVtt = (vtt: string): string[] => {
     throw new Error("not_webvtt");
   }
   const cues: string[] = [];
-  // Blocks are separated by blank lines; the header, NOTE, STYLE and REGION
-  // blocks have no timing line.
   for (const block of body.split(/\r?\n\s*\r?\n/)) {
     const lines = block.split(/\r?\n/);
     const timing = lines.findIndex((line) => line.includes(TIMING_ARROW));
@@ -54,12 +52,6 @@ export const parseWebVtt = (vtt: string): string[] => {
   return cues;
 };
 
-/**
- * Drops the repeats of rolling captions, where each cue shows the end of the
- * last one and adds a few words: a cue equal to the last, or already inside
- * it, adds nothing; a cue that starts with the end of the last keeps only
- * its new words.
- */
 export const collapseRollingCaptions = (cues: string[]): string[] => {
   const kept: string[] = [];
   for (const cue of cues) {
@@ -100,7 +92,6 @@ export const cutTranscript = (
   if (bytes.byteLength <= maxBytes) {
     return text;
   }
-  // A character split by the cut decodes as U+FFFD; drop it.
   const cut = decoder.decode(bytes.slice(0, maxBytes)).replace(/\uFFFD+$/, "");
   const space = cut.lastIndexOf(" ");
   return (space > 0 ? cut.slice(0, space) : cut).trimEnd();

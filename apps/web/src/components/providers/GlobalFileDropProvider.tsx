@@ -70,7 +70,6 @@ const GlobalFileDropContext = createContext<GlobalFileDropContextValue | null>(
   null
 );
 
-/** Each file a picker, drop or paste sends to be made into a card. */
 const reportSubmittedFiles = (files: readonly File[]) => {
   for (const file of files) {
     captureEvent("card_create_submitted", {
@@ -92,7 +91,6 @@ export function GlobalFileDropProvider({ children }: { children: ReactNode }) {
   const { isOnline } = useNetworkStatus();
   const { uploadMultipleFiles } = useFileUpload();
 
-  // Track drag depth so nested elements don't make the overlay flicker.
   const dragDepthRef = useRef(0);
   const pasteClaimsRef = useRef<PasteClaim[]>([]);
   const claimPaste = useCallback((claim: PasteClaim) => {
@@ -136,7 +134,6 @@ export function GlobalFileDropProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      // The card limit first: upgrading is what makes the rest go through.
       const failedWith = (code: string) =>
         summary.failures.find(
           (failure) => !failure.success && failure.errorCode === code
@@ -153,8 +150,6 @@ export function GlobalFileDropProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      // Known failures read as friendly sentences naming every file; others
-      // keep the server's reason, translated where Teak knows it.
       const failures = summary.failures.map((failure) =>
         failure.success
           ? failure

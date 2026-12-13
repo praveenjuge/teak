@@ -56,7 +56,6 @@ import {
 } from "../lib/searchUrlState";
 import { useDebouncedValue } from "./useDebouncedValue";
 
-/** A change to the URL's search, made from the search it has now. */
 export type SearchUrlUpdate = (current: SearchUrlState) => SearchUrlState;
 
 export interface SearchUrlWriteOptions {
@@ -71,17 +70,11 @@ export interface UseCardsSearchControllerOptions {
   folderId?: Id<"folders">;
   folderQuery?: string;
   onNavigateView?: (view: LibraryView) => void;
-  /** Writes a change to the URL's search. */
   onUrlStateChange: (
     update: SearchUrlUpdate,
     options?: SearchUrlWriteOptions
   ) => void;
-  /**
-   * The URL's search right now, which leads `urlState` while a write is on
-   * its way to the page.
-   */
   readUrlState: () => SearchUrlState;
-  /** The search the URL holds, as the page last rendered it. */
   urlState: SearchUrlState;
   view?: LibraryView;
   weekStart?: 0 | 1;
@@ -100,7 +93,6 @@ export interface UseCardsSearchControllerResult {
   hasNoSearchFilters: boolean;
   hexFilters: string[];
   hueFilters: ColorHueBucket[];
-  /** Typed words the URL, and so the results, don't hold yet. */
   isSearchPending: boolean;
   keywordTags: string[];
   librarySort: LibrarySort;
@@ -110,14 +102,12 @@ export interface UseCardsSearchControllerResult {
   reshuffle: (options?: SearchUrlWriteOptions) => void;
   searchBarProps: SearchBarProps;
   searchQuery: string;
-  /** Everything the search box holds, typed words included. */
   searchState: CardsSearchState;
   searchTerms: string;
   setSort: (sort: LibrarySort, options?: SearchUrlWriteOptions) => void;
   setTimeFilter: (timeFilter: TimeFilter | null) => void;
   showArchivedOnly: boolean;
   showFavoritesOnly: boolean;
-  /** Shows another search on this page, such as `like:` a card. */
   showSearch: (search: Partial<SearchUrlState>) => void;
   showTrashOnly: boolean;
   shuffleSeed?: number;
@@ -140,7 +130,6 @@ interface SearchDraft {
   searchQuery: string;
 }
 
-// The URL search as the page compares it: a `type:` moves into the types.
 const comparableQ = (q: string): string =>
   comparableSearch({ ...EMPTY_SEARCH_URL_STATE, q }).q;
 
@@ -150,7 +139,6 @@ const draftFromUrl = (q: string): SearchDraft => ({
   q,
 });
 
-/** The URL with its search words set to `q`, any `type:` as a picked type. */
 const withSearchWords = (state: SearchUrlState, q: string): SearchUrlState => ({
   ...state,
   ...comparableSearch({ ...state, q }),
@@ -204,14 +192,11 @@ export function useCardsSearchController(
   );
 
   const isSearchQueryEmpty = draft.searchQuery.trim() === "";
-  // Clearing the search shows everything at once.
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useDebouncedValue(
     draft.searchQuery,
     isSearchQueryEmpty ? 0 : REMOTE_SEARCH_DEBOUNCE_MS
   );
 
-  // Back, Forward or a link moved the URL to another search: show it. The
-  // page's own write is on its way when the URL right now already holds it.
   if (urlSearch.q !== draft.q && comparableQ(readUrlState().q) !== draft.q) {
     setDraft(draftFromUrl(urlSearch.q));
     setDebouncedSearchQuery("");
@@ -264,7 +249,6 @@ export function useCardsSearchController(
     [onUrlStateChange, readUrlState, setDebouncedSearchQuery, view, weekStart]
   );
 
-  // Typed words reach the URL once typing pauses, replacing its entry.
   const typedText = isSearchQueryEmpty ? "" : debouncedSearchQuery;
   useScopedLayout(
     () =>
@@ -290,8 +274,6 @@ export function useCardsSearchController(
     [onUrlStateChange, readUrlState, typedText]
   );
 
-  // A URL write after a navigation has started cancels that navigation, so
-  // a click applies the typed text before its own handlers run.
   useScoped(
     () =>
       isSearchQueryEmpty || debouncedSearchQuery === draft.searchQuery
@@ -320,7 +302,6 @@ export function useCardsSearchController(
   const canSortByRelevance =
     semanticSearchText(urlSearch.q, folderQuery) !== "";
   const sortPicked = urlState.sortPicked === true;
-  // Newest over Best match means nothing once there's nothing to match.
   useScoped(
     () =>
       Effect.sync(() => {
@@ -333,8 +314,6 @@ export function useCardsSearchController(
     [canSortByRelevance, onUrlStateChange, sortPicked]
   );
 
-  // A shuffle the URL gives no seed for gets one, named in the URL so a
-  // reload keeps the same order.
   const [fallbackSeed] = useState(() => nextShuffleSeed());
   const seededWithoutSeed =
     isSeededSort(urlState.sort) && urlState.seed === undefined;
@@ -410,7 +389,6 @@ export function useCardsSearchController(
     [onUrlStateChange]
   );
 
-  // What the results are for: the URL's search, not the words still typed.
   const queryArgs = useMemo(
     () => ({
       ...buildCardsSearchQueryArgs({

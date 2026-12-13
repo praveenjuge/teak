@@ -25,12 +25,6 @@ import {
 } from "./workflows/dispatch";
 import { type Ending, instanceEnding } from "./workflows/instanceStatus";
 
-// The Core Worker's background work the backend calls, as plain functions:
-// each account's vault hands its due outbox rows here (`dispatchVaultItems`),
-// and asks how its silent runs ended (`runEndings`). Runs it starts carry `vault`, and reach that vault through
-// src/workflows/backend.ts.
-
-/** The bindings these functions use; each is optional, as in tests. */
 export interface CoreBackgroundEnv extends WorkflowBindingsEnv {
   BUCKET?: R2Bucket;
   OBJECT_GATES?: DurableObjectNamespace;
@@ -43,10 +37,8 @@ const vaultOf = (value: unknown): string => {
   return value;
 };
 
-/** How a run a vault sent ended, or that it still runs. */
 export type RunEnding = Ending & { instanceId: string };
 
-/** Starts a vault's runs, queues its deletions and sends its events. */
 export const dispatchVaultItems = (
   env: CoreBackgroundEnv,
   vault: string,
@@ -54,10 +46,6 @@ export const dispatchVaultItems = (
 ): Promise<DispatchResult> =>
   dispatchItems(env, parseDispatchItems({ items }), { vault: vaultOf(vault) });
 
-/**
- * Sends backend analytics events the crons record outside any vault
- * (WorkOS's failed sign-ins), as a vault's are sent.
- */
 export const sendCronEvents = (
   env: CoreBackgroundEnv,
   items: DispatchItem[]
@@ -67,7 +55,6 @@ export const sendCronEvents = (
     parseDispatchItems({ items }).map((item) =>
       item?.type === "analytics-event" ? item : null
     ),
-    // Events start no runs, so no vault takes this origin.
     { vault: "crons" }
   );
 
@@ -102,7 +89,6 @@ export const listVaultObjects = (
     })
   );
 
-/** How each run ended, for the vault's reconcile of its silent runs. */
 export const runEndings = (
   env: CoreBackgroundEnv,
   runs: { instanceId: string; workflow: string }[]

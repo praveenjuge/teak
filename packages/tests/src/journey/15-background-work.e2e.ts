@@ -3,14 +3,10 @@ import { FetchHttpClient, HttpClient } from "effect/http";
 import { eventually, scopedCard, until, V1, withAccount } from "../effect";
 import { expect } from "../helpers/test";
 
-// The Workflows behind a save: card processing tags and summarizes a note
-// (and starts over when it's edited), and an export builds a ZIP.
-
 const suite = withAccount("background-work");
 
 type Stages = Record<string, { status?: string } | undefined>;
 
-/** The card's processing stages, as `/v1` reports them. */
 const stagesOf = (card: { processingStatus?: unknown }): Stages =>
   (card.processingStatus ?? {}) as Stages;
 
@@ -89,7 +85,6 @@ suite.test(
     );
     expect(archive.status).toBe(200);
     const bytes = new Uint8Array(yield* archive.arrayBuffer);
-    // A ZIP starts with the local file header signature "PK\x03\x04".
     expect([...bytes.slice(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04]);
   })
 );

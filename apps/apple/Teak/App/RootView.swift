@@ -100,7 +100,6 @@ struct MainView: View {
         @Bindable var router = router
         let services = AppServices.shared
         TabView(selection: $router.tab) {
-            // The selected tab shows its icon's solid twin, at the small icons' size.
             Tab(value: AppTab.home) {
                 LibraryTab(library: services.home, path: $router.homePath, namespace: namespace)
             } label: { tabLabel(tr("native.filters.home"), "house", .home) }
@@ -272,13 +271,10 @@ struct SaveRequestView: View {
             default: nil
             }
         }
-        // On a cold launch the link can come before the session is read and
-        // sent to the backend. Waiting is cut short when that takes too long.
         .task(id: isReady) {
             if !isReady { try? await Task.sleep(for: .seconds(10)) }
             guard !Task.isCancelled, !started else { return }
             started = true
-            // Its own task, so `isReady` changing later can't cancel the save.
             Task { await save() }
         }
     }

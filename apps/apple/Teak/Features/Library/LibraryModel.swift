@@ -35,7 +35,6 @@ final class LibraryModel {
     private(set) var isRunningBulkAction = false
     private(set) var isEmptyingTrash = false
     private(set) var trashCount: TrashCount?
-    /// The pinned cards, in pin order, while `showsPinnedRow`.
     private(set) var pinned: [CardSummary] = []
     private(set) var status: StatusMessage?
     private(set) var hasHiddenCards = false
@@ -99,11 +98,8 @@ final class LibraryModel {
         }
     }
 
-    /// The grid's cards: without the pinned ones while the Pinned row shows them.
     var gridCards: [CardSummary] { showsPinnedRow ? cards.filter { !$0.pinned } : cards }
 
-    /// The Pinned row shows on the plain library, as on the web: Home, with no search, filter, folder or sort other
-    /// than Newest. Anywhere else pinned cards list where they'd rank.
     var showsPinnedRow: Bool { !query.hasSearch && filters == .empty && sort == .newest }
 
     func start() {
@@ -127,8 +123,6 @@ final class LibraryModel {
         }
     }
 
-    /// With `like:` or `mood:`: `pending` while the card is still being read, `anchor_unavailable` for a card
-    /// in Trash or not found.
     var semanticOutcome: String? {
         switch pager.similarity {
         case "pending": "pending"
@@ -137,8 +131,6 @@ final class LibraryModel {
         }
     }
 
-    /// Sends `search_performed` once per search, as the web does, once its first
-    /// results are in. The search text is never sent.
     private func reportSearch() {
         var search = query
         search.sort = .newest
@@ -168,9 +160,6 @@ final class LibraryModel {
         }
     }
 
-    /// Puts a picked hint in place of the word being typed. The search field
-    /// may clear its text as it takes a token, so this works from the text as
-    /// last typed and writes it on the next turn, after the field's own change.
     private func applyHint(_ hint: SearchToken) {
         let next = SearchTokens.applying(hint, to: text.isEmpty ? typedText : text)
         Task { @MainActor [weak self] in self?.text = next }
@@ -241,7 +230,6 @@ final class LibraryModel {
         let message = StatusMessage(text: text, isError: isError, isCardLimit: isCardLimit, undo: undo)
         status = message
         statusTask = Task {
-            // An Undo stays 10 seconds, as on the web.
             try? await Task.sleep(for: .seconds(isError ? 5 : undo == nil ? 3 : 10))
             if status?.id == message.id { status = nil }
         }
@@ -309,7 +297,6 @@ final class LibraryModel {
         _ = try await backend.send(change.request(cardId: id))
     }
 
-    /// Follows `GET /v1/trash/count` while this view is Trash; the view runs it in a task keyed by `isTrash`.
     func followTrashCount() async {
         trashCount = nil
         guard isTrash else { return }
@@ -318,8 +305,6 @@ final class LibraryModel {
         } catch {}
     }
 
-    /// Follows the pinned cards while the Pinned row shows; the view runs it in a task keyed by `showsPinnedRow`.
-    /// `/v1` lists them in pin order for a bare `is:pinned`.
     func followPinned() async {
         pinned = []
         guard showsPinnedRow else { return }
@@ -328,7 +313,6 @@ final class LibraryModel {
         } catch {}
     }
 
-    /// Pins a card to the top of the library, or unpins it; over the limit, says how many cards can be pinned.
     func setPinned(_ card: CardSummary, _ pin: Bool) async {
         do {
             _ = try await backend.send(V1.setPinned(card.id, pin))
@@ -504,7 +488,6 @@ final class LibraryModel {
         return (updated, failed)
     }
 
-    /// One chunk of a bulk change: cards go into a folder through the folder, the rest through `POST /v1/cards/bulk`.
     private static func send(_ action: BulkCardAction, _ ids: [String], tags: [String], folder: Folder?,
                              backend: TeakBackend) async throws -> (updated: [String], failed: [String]) {
         if action == .addToFolder, let folder {

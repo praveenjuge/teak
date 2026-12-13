@@ -3,7 +3,6 @@ import en from "../../../i18n/messages/en.json";
 import { gotoApp, reloadApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
-// The German catalog has the same keys as English (scripts/repo/i18n-catalog.test.ts).
 const de = deCatalog as typeof en;
 
 const htmlLang = (browser: Parameters<typeof gotoApp>[0]) =>
@@ -14,7 +13,6 @@ test("Settings → Language switches in place, saves to the account and survives
   library,
   screen,
 }) => {
-  // The page speaks the new language before setLocale reaches the account.
   const savedPreferences = () =>
     library.client.me().then(({ locale }) => ({ locale }));
   await gotoApp(browser, "/settings/appearance");

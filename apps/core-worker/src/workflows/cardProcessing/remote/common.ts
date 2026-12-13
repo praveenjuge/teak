@@ -16,7 +16,6 @@ import {
 import { sanitizeText } from "../../../linkPreview/parsing";
 import { runObserved } from "../../../services/observability";
 
-/** How the Worker reaches another site: pinned to a checked address. */
 export interface RemoteFetchDeps extends SafeHttpDeps {
   takeArxivSlot?: () => Promise<boolean>;
   timeoutMs?: number;
@@ -32,7 +31,6 @@ export interface RemoteResponse {
   text: string | null;
 }
 
-/** The site refused the request: an HTTP status that isn't 2xx. */
 export class RemoteRefused extends Data.TaggedError("RemoteRefused")<{
   status: number;
   url: string;
@@ -50,13 +48,11 @@ export class RemoteTooLarge extends Data.TaggedError("RemoteTooLarge")<{
   url: string;
 }> {}
 
-/** The SSRF rules refused the address or a redirect (`SsrfError.reason`). */
 export class RemoteBlocked extends Data.TaggedError("RemoteBlocked")<{
   reason: string;
   url: string;
 }> {}
 
-/** No answer within the lookup's time, body included. */
 export class RemoteTimedOut extends Data.TaggedError("RemoteTimedOut")<{
   timeoutMs: number;
   url: string;
@@ -68,13 +64,11 @@ export class RemoteUnreachable extends Data.TaggedError("RemoteUnreachable")<{
   url: string;
 }> {}
 
-/** The site answered, but not with JSON. */
 export class RemoteBadJson extends Data.TaggedError("RemoteBadJson")<{
   status: number;
   url: string;
 }> {}
 
-/** The site answered JSON, but not in the shape Teak reads. */
 export class RemoteBadShape extends Data.TaggedError("RemoteBadShape")<{
   issue: string;
   status: number;
@@ -105,7 +99,6 @@ export interface RemoteTextOptions {
   maxBytes?: number;
 }
 
-/** Turns the client's failure into why the lookup failed. */
 const requestFailure =
   (url: string) =>
   (error: HttpClientError.HttpClientError): RemoteFetchError => {
@@ -116,7 +109,6 @@ const requestFailure =
       : new RemoteUnreachable({ cause, url });
   };
 
-/** The body's bytes, failing as soon as they pass `maxBytes`. */
 const readLimited = (
   response: HttpClientResponse.HttpClientResponse,
   url: string,
@@ -219,7 +211,6 @@ export const remoteText = (
   );
 };
 
-/** JSON from another site: site details, social posts, oEmbed answers. */
 export const remoteJson = <T>(
   url: string,
   deps: RemoteFetchDeps,
@@ -267,10 +258,6 @@ export const looseField = <S extends Schema.Top>(schema: S) =>
     schema.pipe(Schema.catchDecoding(() => Effect.succeed(Option.none())))
   );
 
-/**
- * The status the Promise helpers answer for a failure: the site's when it
- * answered and was turned away, 0 when no answer was usable.
- */
 export const remoteFailureStatus = (error: RemoteJsonError): number => {
   switch (error._tag) {
     case "RemoteRefused":
@@ -295,7 +282,6 @@ const failureMessage = (error: RemoteJsonError): string => {
   }
 };
 
-/** Logs the failures that had no HTTP answer, as the lookups always have. */
 export const logRemoteFailure = (
   error: RemoteJsonError
 ): Effect.Effect<void> =>
@@ -306,7 +292,6 @@ export const logRemoteFailure = (
       })
     : Effect.void;
 
-/** `effect`'s value, or `fallback` (logged as above) when the lookup failed. */
 export const orRemoteFallback =
   <B>(fallback: B) =>
   <A, E extends RemoteJsonError>(

@@ -16,7 +16,6 @@ import {
 // a sender's vault. A change spends the owner's `inboundEmailSettings` limit
 // and queues `email_save_toggled`, both in the vault.
 
-/** `signInEmail`'s verification: mail is accepted only from a verified address. */
 const senderVerified = Effect.fn("inbound.senderVerified")(function* (
   ctx: AccountContext,
   teakUserId: string
@@ -81,13 +80,11 @@ const setEnabled = Effect.fn("inbound.setEnabled")(function* (
   }
   const [existing] = rows;
   if (existing ? (existing.enabled === 1) === enabled : !enabled) {
-    // The token is spent even when nothing changes.
     yield* ctx.writing((w) =>
       spendLimit(w, "inboundEmailSettings", { key: teakUserId })
     );
     return null;
   }
-  // The token and the event commit together; the switch follows.
   const spent = yield* ctx.writing((w) => {
     const limit = spendLimit(w, "inboundEmailSettings", { key: teakUserId });
     if (limit.ok) {

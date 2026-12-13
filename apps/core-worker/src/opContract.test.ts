@@ -16,7 +16,6 @@ const imageEnv = (run: (...args: unknown[]) => unknown) => {
     bytes: new Uint8Array([1]),
     httpMetadata: { contentType: "image/png" },
   });
-  // The image's AI rendition, fetched through the Images transform.
   globalThis.fetch = (() =>
     Promise.resolve(
       new Response(new Uint8Array([1, 2, 3]), {
@@ -30,7 +29,6 @@ const imageEnv = (run: (...args: unknown[]) => unknown) => {
   };
 };
 
-/** The AI Gateway tries a busy call twice more before the op gives up. */
 const GATEWAY_RETRIES = {
   backoff: "exponential",
   maxAttempts: 3,

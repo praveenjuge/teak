@@ -18,7 +18,6 @@ const tablesDir = join(root, "content/docs/(developers)/_generated");
 export const buildSpecJson = (spec: unknown): string =>
   `${JSON.stringify(spec, null, 2)}\n`;
 
-/** Writes `content` unless the file already holds it, so mtimes stay put. */
 export const writeIfChanged = Effect.fn("writeIfChanged")(function* (
   path: string,
   content: string

@@ -9,7 +9,6 @@ import { runCommand } from "./proc.ts";
 const PROC_MODULE = join(import.meta.dir, "proc.ts");
 const RUNTIME_MODULE = join(import.meta.dir, "../lib/runtime.ts");
 
-/** Runs a script that uses runScript, SIGTERMs it once it prints "ready". */
 const signalWhileRunning = (body: string) =>
   Effect.promise(async () => {
     const dir = mkdtempSync(join(tmpdir(), "proc-signal-"));
@@ -62,7 +61,6 @@ const groupGone = (pgid: number): boolean => {
   }
 };
 
-/** Init may take a moment to reap a killed group where it is slow. */
 const eventuallyGone = (pgid: number) =>
   Effect.gen(function* () {
     for (let i = 0; i < 30 && !groupGone(pgid); i++) {
@@ -86,8 +84,6 @@ const anyProcessMatches = (pattern: string) =>
     })
   );
 
-// The process-tree tests wait for whole process groups to end, which can
-// take seconds where init is slow to reap them, as in containers.
 layer(ScriptServices, { excludeTestServices: true })("runCommand", (it) => {
   it.effect("passes stdin to the child instead of argv", () =>
     Effect.gen(function* () {
@@ -117,8 +113,6 @@ layer(ScriptServices, { excludeTestServices: true })("runCommand", (it) => {
 
   it.effect("timeout terminates descendant processes with the tree", () =>
     Effect.gen(function* () {
-      // A duration no other process on the machine is likely sleeping for,
-      // so pgrep below finds only this test's sleeper.
       const sleeper = `sleep 30.${process.pid}`;
       const result = yield* runCommand(["sh", "-c", `${sleeper} & wait`], {
         timeoutMs: 500,
@@ -168,7 +162,6 @@ layer(ScriptServices, { excludeTestServices: true })("runCommand", (it) => {
     Effect.gen(function* () {
       const result = yield* runCommand(
         ["sh", "-c", "(trap '' TERM; exec sleep 32) > /dev/null 2>&1 & exit 0"],
-        // The escalation is what's under test, not the default grace's length.
         { exitGraceMs: 200 }
       );
       expect(result.exitCode).toBe(0);

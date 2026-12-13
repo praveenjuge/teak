@@ -10,20 +10,14 @@ import { cards } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";
 import { storeCardTranscript } from "./textContents";
 
-// A card's AI output and colors (`workflows/aiMetadata/mutations.ts`). New
-// AI output is when a card is ready for folder rules: it is filed with what
-// it now holds in the same write.
-
 type CardDoc = Doc<"cards">;
 
-/** A card's colors and the facets search filters them by. */
 export const colorFields = (colors: CardDoc["colors"]) => {
   const { colorHexes, colorHues } = buildColorFacets(colors);
   return { colors, colorHexes, colorHues };
 };
 
 export interface UpdateCardAiArgs {
-  /** The language of `aiSummary` and `aiTags`; sent with them or not at all. */
   aiLanguage?: string;
   aiOcrText?: string;
   aiSummary?: string;
@@ -51,8 +45,6 @@ export const updateCardAI = (
   if (!card || ctx.account.deleting) {
     return false;
   }
-  // New AI tags or a new summary bring their language, or clear the old
-  // one: a stored language always describes the stored output.
   const writesAiOutput =
     args.aiTags !== undefined || args.aiSummary !== undefined;
   const updates: CardPatch = {
@@ -63,9 +55,6 @@ export const updateCardAI = (
       ? {}
       : storeCardTranscript(ctx, card, aiTranscript)),
   };
-  // Text that arrives after the AI ran (read from a link's screenshot,
-  // or a podcast's transcript) checks the rules again; an early write
-  // files nothing.
   const aiDone =
     writesAiOutput ||
     ((aiOcrText !== undefined || aiTranscript !== undefined) &&

@@ -11,7 +11,6 @@ import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
-/** The outbox worker sends only for a signed-in account, and only once the device is online. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class OutboxGateTest {
     private val user = SessionUser(id = "user_1", email = "a@example.org", emailVerified = true, name = "A")

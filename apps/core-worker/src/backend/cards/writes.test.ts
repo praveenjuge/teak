@@ -124,8 +124,6 @@ describe("creating a card", () => {
   });
 
   test("spends the creation limit: the 31st save in a minute is refused", async () => {
-    // The bucket refills a token every 2 s; a frozen clock keeps the saves in
-    // one instant however slowly the machine runs them.
     setSystemTime(new Date(Date.now()));
     try {
       for (let index = 0; index < 30; index += 1) {
@@ -151,7 +149,6 @@ describe("editing a card", () => {
     expect(searchHits(world, "draft")).toEqual([]);
     expect(runs(id).map((run) => run.rev)).toEqual([1, 2]);
     expect(runs(id)[1]).toMatchObject({ reset: true });
-    // The next refresh is reserved a minute out; one after that rides on it.
     await edit(id, "content", "lime curd");
     const [, now, reserved] = runs(id);
     expect(reserved?.notBefore).toBeGreaterThan((now?.notBefore ?? 0) + 59_000);
@@ -206,7 +203,6 @@ describe("editing a card", () => {
 describe("deleting for good", () => {
   test("takes the card's rows with it and leaves a tombstone", async () => {
     const id = await create({ content: "gone soon", tags: ["x"] });
-    // Embedded once, so its vector has to go too.
     const [ledger] = documents(world, vault.cardEmbeddings);
     new VaultDocs(world.writeStores.vault).patch(
       vault.cardEmbeddings,
@@ -223,7 +219,6 @@ describe("deleting for good", () => {
     expect(documents(world, vault.cardTombstones)).toMatchObject([
       { cardId: id },
     ]);
-    // The vector's row stays until the embedding job deletes the vector.
     const embeddings = documents(world, vault.cardEmbeddings);
     expect(embeddings.filter((row) => row.pendingVectorDeleteAt)).toHaveLength(
       1

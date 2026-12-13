@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 const realCardUi = await import("@/components/ui/card");
 
-// The real hooks, over a fake app API.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const renderMarkup = (node: ReactNode) =>

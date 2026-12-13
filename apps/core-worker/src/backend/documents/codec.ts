@@ -12,10 +12,8 @@ import { type AnyTable, tableConfig } from "../schema/table";
 /** A document in the app's wire format. */
 export type StoredDocument = Record<string, unknown>;
 
-/** A value SQLite stores for one column. */
 export type SqlValue = number | string | null;
 
-/** A row, keyed by SQL column name. */
 export type Row = Record<string, SqlValue>;
 
 type Kind = "boolean" | "json" | "number" | "string";
@@ -31,20 +29,12 @@ interface Column {
 
 export interface TableCodec {
   columns: Column[];
-  /** The SQL column that holds the document's ID: the upsert's key. */
   key: string;
   name: string;
 }
 
-// Columns that are the table's own, not part of the document: the FTS5 row
-// ID (`seq`).
 const LOCAL_COLUMNS = new Set(["seq"]);
 
-/**
- * How to turn documents into rows of `table`. A table with `creationTime`
- * holds documents with system fields (`id` is `_id`); one without (billing)
- * holds rows with none, so `id` is their own `id`.
- */
 export const tableCodec = (
   table: AnyTable,
   { nullable = [] }: { nullable?: readonly string[] } = {}
@@ -81,7 +71,6 @@ export const tableCodec = (
   return { columns: codec, key: "id", name };
 };
 
-/** JSON with every object's keys sorted, so equal values read the same. */
 export const canonicalJson = (value: unknown): string =>
   JSON.stringify(value, (_key, inner: unknown) =>
     inner && typeof inner === "object" && !Array.isArray(inner)
@@ -165,7 +154,6 @@ const decodeValue = (column: Column, value: SqlValue): unknown => {
   }
 };
 
-/** The document a stored row holds: `encodeDocument` undone. */
 export const decodeRow = (codec: TableCodec, row: Row): StoredDocument => {
   const document: StoredDocument = {};
   for (const column of codec.columns) {
@@ -181,7 +169,6 @@ export const decodeRow = (codec: TableCodec, row: Row): StoredDocument => {
   return document;
 };
 
-/** A document's ID, which every mapped table's rows have. */
 export const documentId = (codec: TableCodec, document: StoredDocument) => {
   const field = codec.columns.find((column) => column.column === codec.key);
   const id = field ? document[field.field] : undefined;

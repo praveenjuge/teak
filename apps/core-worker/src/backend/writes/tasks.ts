@@ -7,10 +7,6 @@ import { UPLOAD_TASKS } from "../uploads/registry";
 import type { VaultTaskParams } from "./outbox";
 import type { VaultTasks } from "./taskTypes";
 
-// The vault's delayed work (`ctx.later`): each task is an outbox row of kind
-// `vaultTask`, and the dispatcher runs it in the write that claims the row
-// (the `task` delivery, src/background/dispatch.ts), so it runs once.
-
 export const VAULT_TASKS: VaultTasks = {
   ...FOLDER_TASKS,
   ...TAG_TASKS,

@@ -211,7 +211,6 @@ const stagedBackend = (job: Record<string, unknown> = {}) => {
   };
 };
 
-/** Runs the call, then loses the backend's answer to the first `name` call. */
 const loseResponseOnce =
   (name: string): WrapVault =>
   (binding) => {

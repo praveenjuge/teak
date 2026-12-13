@@ -81,7 +81,6 @@ export function KeyboardShortcutsDialog({
   );
 }
 
-/** A row's keys, read out as words; the same keys ShortcutKeys shows. */
 function ShortcutRowKeys({ row }: { row: ShortcutRow }) {
   const t = useTranslations("modals.shortcuts");
   const apple = useIsApplePlatform();

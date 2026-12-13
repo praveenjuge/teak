@@ -172,7 +172,6 @@ export const WRITE_LEASE_MS = 24 * 60 * 60 * 1000;
 interface GateState {
   active: string;
   activeSince: number;
-  /** When the latest failed put or part started: one value, not a lease each. */
   failedSince: number;
   frozen: true;
   leases: Record<string, number>;
@@ -195,7 +194,6 @@ const runGate = <A>(effect: Effect.Effect<A, GateFailure>) =>
 const readGate = <K extends keyof GateState>(storage: GateStorage, key: K) =>
   binding(() => storage.get<GateState[K]>(key));
 
-/** The put and part leases still in flight: a day-old one has settled. */
 const openLeases = Effect.fnUntraced(function* (
   txn: GateTransaction,
   now: number
@@ -434,7 +432,6 @@ export class ObjectDeletionGate {
             })
           );
         const response = yield* this.writes[op](key, request).pipe(
-          // If settlement fails, the original lease still fences deletion.
           Effect.onError(() =>
             isLeasedWrite(op) ? settle(true).pipe(Effect.ignore) : Effect.void
           )
@@ -524,7 +521,6 @@ const gatedBuckets = new WeakSet<R2Bucket>();
  * nothing. Without OBJECT_GATES (some tests) writes go unfenced.
  */
 export const gatedEnv = <Env extends DeletionGateEnv>(env: Env): Env => {
-  // The Workflows engine tests run without a bucket.
   if (!env.BUCKET || gatedBuckets.has(env.BUCKET)) {
     return env;
   }

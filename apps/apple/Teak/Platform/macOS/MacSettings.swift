@@ -36,7 +36,6 @@ struct MacSettingsView: View {
         }
         .scrollDisabled(true)
         .task { await account.watch(app.backend) }
-        // Closes on signing out, not on a dropped connection, which leaves the account signed in.
         .onChange(of: app.user == nil) { _, signedOut in
             if signedOut { dismiss() }
         }

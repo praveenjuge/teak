@@ -34,14 +34,12 @@ import {
 // and counts it done. Work outside any vault (expired idempotency keys,
 // WorkOS's events) runs in the cron itself.
 
-/** One sweep message: an account and the tasks it runs. */
 export interface SweepMessage {
   runId: string;
   tasks: string[];
   teakUserId: string;
 }
 
-/** A schedule: a UTC cron expression and the name its ClusterCron goes by. */
 interface Schedule {
   readonly cron: string;
   readonly name: string;
@@ -50,20 +48,12 @@ interface Schedule {
 const schedule = (name: string, cron: string): Schedule => ({ cron, name });
 
 const HOURLY_30 = schedule("hourly-30", "30 * * * *");
-/** 01:00, 07:00, 13:00 and 19:00 UTC: the only ticks that sweep accounts. */
 const EVERY_6H = schedule("every-6h", "0 1,7,13,19 * * *");
 const DAILY_01 = schedule("daily-01", "0 1 * * *");
 const MONDAY_01 = schedule("monday-01", "0 1 * * 1");
 
-/**
- * Each per-account task and when it runs. Every one shares the 6-hourly
- * ticks, the daily and weekly ones the 01:00 tick, so an account gets four
- * sweep messages a day: each round wakes every vault and runs the queue's
- * consumer once more per ten accounts.
- */
 export const VAULT_SWEEP_SCHEDULE: Record<string, Schedule> = {
   aiMetadataBackfill: EVERY_6H,
-  // The nightly backup, which the vault writes itself (src/vault/backup.ts).
   [BACKUP_TASK]: DAILY_01,
   cleanupAbandonedImportUploads: EVERY_6H,
   cleanupExpiredExports: DAILY_01,
@@ -79,7 +69,6 @@ export const VAULT_SWEEP_SCHEDULE: Record<string, Schedule> = {
 };
 
 const parsedCrons = new Map<string, Cron.Cron>();
-/** The parsed UTC cron of a schedule. */
 export const cronOf = (expression: string): Cron.Cron => {
   let parsed = parsedCrons.get(expression);
   if (!parsed) {
@@ -91,11 +80,9 @@ export const cronOf = (expression: string): Cron.Cron => {
 
 const isDue = (due: Schedule, at: Date) => Cron.match(cronOf(due.cron), at);
 
-/** The tick a scheduled time falls in, to the quarter-hour. */
 const tickOf = (scheduledTime: number) =>
   new Date(Math.floor(scheduledTime / (15 * 60_000)) * 15 * 60_000);
 
-/** The per-account tasks due at a tick. */
 export const dueVaultSweeps = (scheduledTime: number): string[] => {
   const tick = tickOf(scheduledTime);
   return Object.entries(VAULT_SWEEP_SCHEDULE)
@@ -105,7 +92,6 @@ export const dueVaultSweeps = (scheduledTime: number): string[] => {
 
 const SEND_BATCH = 100;
 
-/** The accounts a sweep visits: every live owner D1 knows. */
 const sweepAccounts = (after: string | null) =>
   GlobalDatabase.use(({ sql }) =>
     asGlobalFailure(
@@ -117,7 +103,6 @@ const sweepAccounts = (after: string | null) =>
     )
   );
 
-/** Queues the tick's per-account tasks, one message per account. */
 export const startVaultSweep = Effect.fn("startVaultSweep")(function* (
   env: Pick<Env, "SWEEPS">,
   tasks: string[],
@@ -170,7 +155,6 @@ export const startVaultSweep = Effect.fn("startVaultSweep")(function* (
   return runId;
 });
 
-/** Counts one account's sweep done or failed, and closes the run. */
 const recordSweep = (runId: string, ok: boolean) =>
   GlobalDatabase.use(({ sql }) =>
     asGlobalFailure(
@@ -185,7 +169,6 @@ const recordSweep = (runId: string, ok: boolean) =>
     )
   );
 
-/** One `SWEEPS` message (`SweepMessage`). */
 const SweepMessageBody = Schema.Struct({
   runId: Schema.String,
   tasks: Schema.Array(Schema.String),
@@ -193,13 +176,10 @@ const SweepMessageBody = Schema.Struct({
 });
 const decodeSweepMessage = Schema.decodeUnknownOption(SweepMessageBody);
 
-/** Deliveries an account's sweep gets before it counts as failed. */
 const SWEEP_ATTEMPTS = 3;
 
-/** Accounts swept at once, each in its own vault. */
 const SWEEP_CONCURRENCY = 5;
 
-/** The `SWEEPS` consumer: runs each account's tasks in its vault. */
 export const handleSweepBatch = (
   batch: MessageBatch<unknown>
 ): Effect.Effect<void, never, GlobalDatabase | Vaults> =>
@@ -207,7 +187,6 @@ export const handleSweepBatch = (
     batch.messages,
     (message) =>
       Option.match(decodeSweepMessage(message.body), {
-        // Not a sweep message: nothing to run.
         onNone: () => Effect.void,
         onSome: ({ runId, tasks, teakUserId }) =>
           Vaults.use((vaults) =>
@@ -369,12 +348,10 @@ export const reportAuthFailures = Effect.fn("crons.reportAuthFailures")(
   }
 );
 
-/** What a scheduled run calls, swapped out in tests. */
 export interface CronDeps {
   sweepStalePendingUploads?: typeof sweepStalePendingUploads;
 }
 
-/** One of the Worker's scheduled jobs: its name, schedule and work. */
 export interface CronJob {
   readonly name: string;
   readonly run: (
@@ -392,8 +369,6 @@ export interface CronJob {
  * (src/cluster/crons.ts); `runCrons` runs the ones due at a tick.
  */
 export const CRON_JOBS: readonly CronJob[] = [
-  // One sweep per tick, with every task due then, so an account gets one
-  // message a tick.
   {
     name: "vault-sweep",
     schedule: EVERY_6H,

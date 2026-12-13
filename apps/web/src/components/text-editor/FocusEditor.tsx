@@ -25,11 +25,6 @@ import { MarkdownTextEditor } from "./MarkdownTextEditor";
 import type { CardLinkOptions } from "./types";
 import { countWords, formatWordCount } from "./wordCount";
 
-/**
- * While the slash menu or the link editor is open, Esc is theirs: Focus
- * steps aside. The menus close themselves on that same Esc before the
- * dialog's handler runs, so Focus asks in the capture phase, first.
- */
 export function editorPopupOwnsEscape(
   dialog: ParentNode,
   active: Element | null
@@ -112,9 +107,6 @@ export function FocusEditor({
     [open, scheduleWordCount]
   );
 
-  // Count a note that arrives or changes from outside the editor (opening
-  // it, or its content loading after a reload) right away; typing is
-  // counted once the editor is idle.
   useScoped(
     () =>
       Effect.sync(() => {
@@ -147,7 +139,6 @@ export function FocusEditor({
   return (
     <Dialog
       onOpenChange={(nextOpen, details) => {
-        // An editor popup (link, slash menu) takes Escape before the dialog.
         if (
           details.reason === "escape-key" &&
           details.event === popupEscapeRef.current

@@ -13,7 +13,6 @@ import {
 import { readText, settings } from "../services/config";
 import { runObserved } from "../services/observability";
 
-/** One op call: the op, its params, and the codes the caller takes as a no. */
 export interface FilesOpCall<Op extends FilesOp> {
   declineCodes?: readonly FilesErrorCode[];
   op: Op;
@@ -24,7 +23,6 @@ export type OpCaller = <Op extends FilesOp>(
   spec: FilesOpCall<Op>
 ) => Promise<FilesOpOutcome<FilesOpResult<Op>>>;
 
-/** Runs an op as an Effect: a step body's `job.deps.filesOp`. */
 export type FilesOpRunner = <Op extends FilesOp>(
   spec: FilesOpCall<Op>
 ) => Effect.Effect<
@@ -32,7 +30,6 @@ export type FilesOpRunner = <Op extends FilesOp>(
   FilesOpError | OpReportFailed
 >;
 
-/** A Promise op caller (a test's fake) as a {@link FilesOpRunner}. */
 export const opRunnerOf =
   (ops: OpCaller): FilesOpRunner =>
   (spec) =>
@@ -41,14 +38,6 @@ export const opRunnerOf =
       catch: (cause) => asFilesOpError(cause) ?? new OpReportFailed({ cause }),
     });
 
-/**
- * Runs an op in process. Its writes go through the deletion gate: the
- * Worker's entry points gate the env once, and `gatedEnv` returns that env
- * unchanged, so this covers only a caller that built its own env (tests that
- * drive a workflow's functions). The Worker's own origin is FILES_BASE;
- * without it an op that signs image URLs fails rather than sign them for
- * another deployment.
- */
 export const filesOp = <Op extends FilesOp>(
   env: FilesOpsEnv,
   spec: FilesOpCall<Op>
@@ -61,7 +50,6 @@ export const filesOp = <Op extends FilesOp>(
       opRun(
         gatedEnv(env),
         spec.op,
-        // Whose AI calls the op makes travels beside its params.
         usage ? { ...spec.params, aiUsage: usage } : spec.params,
         { origin: readText(env, settings.filesBase) }
       ),
@@ -69,7 +57,6 @@ export const filesOp = <Op extends FilesOp>(
     )
   );
 
-/** {@link filesOp} for a Promise caller, a workflow step's `deps.filesOp`. */
 export const callFilesOp = <Op extends FilesOp>(
   env: FilesOpsEnv,
   spec: FilesOpCall<Op>
@@ -82,6 +69,5 @@ export const callFilesOp = <Op extends FilesOp>(
     )
   );
 
-/** The op said another try may work; known only inside the calling step. */
 export const isRetryableFilesError = (error: unknown): boolean =>
   asFilesOpError(error)?.retryable === true;

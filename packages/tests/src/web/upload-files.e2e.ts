@@ -2,11 +2,6 @@ import type { CardListItem } from "teak-sdk";
 import { gotoApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
-/**
- * e2e has no file-chooser fixture, and "Upload files" makes its file input on
- * demand. Stands in for the person picking a file: the next file input that
- * opens gets `fileName`, a small PNG drawn here, and announces the change.
- */
 const pickImageOnNextChooser = (fileName: string) => async () => {
   const canvas = new OffscreenCanvas(64, 48);
   const context = canvas.getContext("2d");

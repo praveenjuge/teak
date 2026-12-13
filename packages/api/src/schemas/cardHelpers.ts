@@ -4,10 +4,6 @@ import { Schema } from "effect";
 import { SEARCH_MODES } from "../contract";
 import { looseStruct, strictStruct } from "../schema";
 
-// What the card helpers Teak's apps call take and answer: a new vault's
-// setup, Trash, top sites, card links, media links, link checks and pasting many links. All
-// are `access: "session"`.
-
 const cardType = Schema.Literals(cardTypes);
 
 export const VaultSetup = Schema.Struct({

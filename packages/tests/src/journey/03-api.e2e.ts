@@ -15,16 +15,10 @@ import {
 import { seedScenario } from "../helpers/seed";
 import { expect } from "../helpers/test";
 
-// The public REST API, driven through the contract: typed calls go through
-// the same `HttpApiClient` the web app, SDK and CLI use, raw ones are held
-// to the contract too, and every card a test saves is deleted for good
-// when it ends.
-
 const suite = withAccount("service-api");
 
 const json = <T = Record<string, any>>(answer: V1Answer) => answer.body as T;
 
-/** A raw `/v1` request with a JSON body. */
 const send = (
   method: "DELETE" | "GET" | "PATCH" | "POST" | "PUT",
   path: string,
@@ -46,7 +40,6 @@ const createCard = (body: Record<string, unknown>) =>
     return answer;
   });
 
-/** The cards a bulk create saved. */
 const bulkCardIds = (answer: { results: readonly unknown[] }) =>
   answer.results.map((result) => (result as { cardId?: string }).cardId ?? "");
 
@@ -380,7 +373,6 @@ suite.test(
   })
 );
 
-/** A new account seeded with the reader pack, and its card at `urlPrefix`. */
 const readerCard = (label: string, urlPrefix: string, minWords: number) =>
   Effect.gen(function* () {
     const v1 = yield* V1;
@@ -426,7 +418,6 @@ suite.test(
       );
       expect(article.text).not.toContain("teak-image:");
 
-      // Without kind, a link's article is the answer.
       const plain = yield* v1.call("getCardContent", { params: { cardId } });
       expect(plain).toMatchObject({ kind: "article" });
       const video = yield* send(
@@ -555,7 +546,6 @@ suite.test(
     yield* expectNotModified(etag);
     yield* expectRanges;
 
-    // A full read fills the edge cache; the same answers come from it.
     const full = yield* read({});
     expect(full.status).toBe(200);
     expect(full.headers.etag).toBe(etag);

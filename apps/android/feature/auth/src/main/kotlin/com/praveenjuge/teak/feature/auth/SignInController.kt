@@ -19,10 +19,6 @@ data class SignInProgress(
     val error: UiText? = null,
 )
 
-/**
- * Tracks one sign-in from the button press to the `teak://auth/callback` redirect, which arrives
- * in the activity rather than the screen that started it.
- */
 @Singleton
 class SignInController @Inject constructor(
     private val account: AccountRepository,

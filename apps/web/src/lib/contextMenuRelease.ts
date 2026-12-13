@@ -1,7 +1,3 @@
-/**
- * How long after a context menu opens a pointer release is still treated as
- * the end of the press that opened it.
- */
 export const CONTEXT_MENU_RELEASE_GRACE_MS = 300;
 
 const SECONDARY_BUTTON = 2;
@@ -11,7 +7,6 @@ let lastOpenedAt: number | null = null;
 const now = () =>
   typeof performance === "undefined" ? Date.now() : performance.now();
 
-/** Notes that a context menu just opened, from its trigger's `contextmenu`. */
 export function markContextMenuOpened(at: number = now()) {
   lastOpenedAt = at;
 }

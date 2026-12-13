@@ -60,8 +60,6 @@ export function LanguageRow({ locale, onChange, pending }: LanguageSetting) {
   const t = useTranslations("settings.language");
   const uiLocale = htmlLang(useUiLocale());
   const secondary = useMemo(() => languageSecondaryNames(uiLocale), [uiLocale]);
-  // The development pseudo-locale isn't a choice: it reads as English, and
-  // nothing is selected, so picking English turns it off.
   const selected = isLocale(locale) ? locale : "";
   const value = selected || "en";
   return (

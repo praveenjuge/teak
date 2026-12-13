@@ -34,10 +34,6 @@ const whenIdle = (callback: () => void) => {
   setTimeout(callback, IDLE_TIMEOUT_MS);
 };
 
-/**
- * `superProperties` ride on every event, the first pageview and early
- * exceptions included: they're registered before the SDK sends anything.
- */
 export const startPostHog = (
   token: string | undefined,
   superProperties: Record<string, string> = {}

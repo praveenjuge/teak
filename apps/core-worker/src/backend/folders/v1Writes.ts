@@ -113,7 +113,6 @@ const setCardFoldersV1: V1Write = Effect.fn("v1.setCardFolders")(
   }
 );
 
-// The `/v1` folders writes in the backend.
 export const FOLDER_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> =
   {
     createFolder: createFolderV1,

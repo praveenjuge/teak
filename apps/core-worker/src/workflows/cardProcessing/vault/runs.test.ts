@@ -22,10 +22,6 @@ import {
   runAiBackfill,
 } from "./backfill";
 
-// A card's processing run from the vault's side: what happens as it is sent
-// (a reset), when it dies or ends (failed stages, the saved copy, filing by
-// folder rules), Refresh details that starts one, and the AI backfill.
-
 let world: Scenario;
 let now: number;
 
@@ -93,7 +89,6 @@ const events = (name: string) =>
     (row) => row.kind === "analyticsEvent" && row.params.event === name
   );
 
-/** Sends the due runs, then reports how the card's current run ended. */
 const endRun = async (
   id: string,
   status: "complete" | "errored",
@@ -147,7 +142,6 @@ describe("a card's run", () => {
     expect(runs(id)).toMatchObject([
       { params: { cardId: id, rev: 2, refresh: true }, reset: true },
     ]);
-    // The card keeps what it has until the run is sent.
     expect(card(id)?.aiTags).toEqual(["dessert"]);
 
     await flushOutbox(bg());
@@ -247,7 +241,6 @@ describe("filing by folder rules", () => {
     expect(documents(world, vault.folderRuleApplications)).toMatchObject([
       { cardId: id, folderId, filed: true },
     ]);
-    // Taken out by hand, it stays out when AI writes again.
     await app("folders:setCardFolders", { cardId: id, folderIds: [] });
     await mutate(
       "updateCardAI",

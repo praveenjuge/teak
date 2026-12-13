@@ -64,8 +64,6 @@ export interface SearchSuggestionResult {
 export const SEARCH_SUGGESTION_GROUP_LIMIT = 8;
 const WORD_GROUP_LIMIT = 4;
 
-// The hints are shared with the native apps. Their inserts are search syntax
-// and stay English; what each does is translated.
 type SharedHint =
   | (typeof SEARCH_QUALIFIER_HINTS)[number]
   | (typeof SEARCH_EXCLUDE_HINTS)[number]
@@ -454,11 +452,6 @@ export function describeQualifierChip(
 
 const UNKNOWN_TYPE_WORD = /^type:(.+)$/i;
 
-/**
- * The value of a `type:` word that names no card type, such as `banana` in
- * `type:banana`: the search reads it as a plain word, which matches nothing,
- * so its chip says so.
- */
 const unknownTypeOf = (word: string): string | undefined => {
   const value = UNKNOWN_TYPE_WORD.exec(word)?.[1];
   return value && !parseCardTypeWord(value) ? value : undefined;

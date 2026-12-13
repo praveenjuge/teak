@@ -180,11 +180,6 @@ const scrapedInBrowser = Effect.fnUntraced(function* (
   return { renderFailed: true, selectors: page.selectors, source: "static" };
 });
 
-/**
- * A page through the link fetcher, or from the cache. A page the fetcher
- * couldn't read answers `fetched: false`; a fetcher that didn't answer, or
- * answered nonsense, fails with RENDERER_UNAVAILABLE.
- */
 export const linkPage = (
   env: LinkPageEnv,
   params: FilesLinkPageParams,
@@ -244,7 +239,6 @@ export const linkPage = (
     return result;
   });
 
-/** `linkPage` for async code, throwing what it threw before. */
 export const fetchLinkPage = (
   env: LinkPageEnv,
   params: FilesLinkPageParams,

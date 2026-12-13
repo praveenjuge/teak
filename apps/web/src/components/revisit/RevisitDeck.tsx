@@ -42,7 +42,6 @@ export const REVISIT_SWIPE_THRESHOLD = 96;
 
 export type RevisitKeyAction = "archive" | "details" | "keep" | "undo";
 
-/** Controls that Space activates on its own. */
 const SPACE_CONTROL_SELECTOR =
   "button, a[href], summary, select, [role='button'], [role='link'], [role='checkbox'], [role='switch'], [role='menuitem'], [role='tab'], [role='radio'], [role='option']";
 
@@ -98,11 +97,6 @@ export function focusRevisitDeck(): boolean {
   return deck !== null;
 }
 
-/**
- * A deck card is as wide as its tile can be without passing the deck's
- * height: an image or video at its own shape, any other card at the grid's
- * 4:3 tile, leaving a link room for its name line under the tile.
- */
 const DECK_TILE_RATIO = 4 / 3;
 const deckCardWidth = (card: CardWithUrls): string => {
   if (card.type === "image" || card.type === "video") {
@@ -440,8 +434,6 @@ export function RevisitDeck({
   };
 
   const showActions = deck.status === "ready" && !deck.done && deck.total > 0;
-  // What a screen reader hears as the deck changes: the position and which
-  // card it is (its label, as the grid names it), or why there's no card.
   let statusText: string | null = null;
   if (deck.status === "error") {
     statusText = t("loadFailed");

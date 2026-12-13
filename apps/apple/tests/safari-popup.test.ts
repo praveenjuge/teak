@@ -28,7 +28,6 @@ const settle = async () => {
   }
 };
 
-/** Fakes the parts of Safari's `browser` the extension uses, recording what it does. */
 function fakeBrowser(replies: Replies, tab: Reply) {
   const sent: Reply[] = [];
   const opened: string[] = [];
@@ -299,8 +298,6 @@ test("shows native errors as plain text", async () => {
   expect(view.$("message").textContent).toBe(notice);
   expect(view.document.querySelector("img[src=x]")).toBeNull();
 });
-
-// MARK: Right-click items and the shortcut
 
 function background(replies: Replies, tab: Reply = TAB) {
   const fake = fakeBrowser(replies, tab);

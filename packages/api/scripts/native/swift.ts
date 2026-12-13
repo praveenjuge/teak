@@ -63,7 +63,6 @@ const KEYWORDS = new Set([
   "while",
 ]);
 
-/** A JSON key or enum value as a Swift identifier. */
 export const swiftIdentifier = (raw: string): string => {
   const name = /^[A-Za-z_][A-Za-z0-9_]*$/.test(raw) ? raw : Str.camelCase(raw);
   const safe = /^[A-Za-z_]/.test(name) ? name : `v${name}`;
@@ -83,13 +82,9 @@ export const docLines = (doc: string | undefined, indent: string) =>
     : [];
 
 export interface SwiftOptions {
-  /** Structs that write a null they hold (bodies), by path. */
   readonly encodesNulls?: ReadonlySet<string>;
-  /** What `Json` fields hold. */
   readonly jsonType: string;
-  /** `let` for structs only read; `var` for ones the app builds. */
   readonly mutable?: boolean;
-  /** The enum every type is nested in. */
   readonly namespace: string;
 }
 
@@ -132,7 +127,6 @@ const struct = (
     type: fieldType(field, writesNull, options),
   }));
   const keyword = options.mutable ? "var" : "let";
-  // A key sent as null reads as `.clear`, not as absent.
   const clears = fields.filter(
     ({ field }) => writesNull && field.nullable && field.optionalKey
   );
@@ -236,7 +230,6 @@ const enumeration = (
   ];
 };
 
-/** One declaration, in an extension of the type it's nested in. */
 export const swiftDeclaration = (
   declaration: NativeDeclaration,
   options: SwiftOptions
@@ -259,7 +252,6 @@ export const swiftDeclarations = (
 
 type Struct = Extract<NativeDeclaration, { _tag: "Struct" }>;
 
-/** How a query parameter's one value is written, as a Swift expression. */
 const swiftQueryValue = (
   type: NativeType,
   value: string,
@@ -281,10 +273,6 @@ const swiftQueryValue = (
     })
   );
 
-/**
- * A query struct's conformance to `Query`: its fields as query items, in the
- * schema's order, a list as one item per value and an absent field as none.
- */
 export const swiftQueryConformance = (
   declaration: Struct,
   options: SwiftOptions,
@@ -326,7 +314,6 @@ export interface SwiftRequest {
     | undefined;
 }
 
-/** A function that builds one operation's `Request` from typed arguments. */
 export const swiftRequestFunction = (
   request: SwiftRequest,
   namespace: string

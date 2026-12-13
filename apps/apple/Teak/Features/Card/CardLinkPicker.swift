@@ -17,7 +17,6 @@ final class CardLinkPickerModel {
     @ObservationIgnored private var dismissedStart: Int?
     @ObservationIgnored private var search: Task<Void, Never>?
 
-    /// As on the web: search once typing pauses.
     private static let debounce = Duration.milliseconds(150)
 
     init(cardId: String, backend: TeakBackend) {
@@ -41,8 +40,6 @@ final class CardLinkPickerModel {
         }
     }
 
-    /// A typed change or a cursor move; `cursor` is a UTF-16 offset, or nil
-    /// when text is selected.
     func update(text: String, cursor: Int?) {
         let next = cursor.flatMap { CardLinks.openQuery(in: text, cursor: $0) }
         if next?.start != dismissedStart { dismissedStart = nil }
@@ -54,8 +51,6 @@ final class CardLinkPickerModel {
         show(nil)
     }
 
-    /// `text` with the typed `[[query` swapped for a link to `card`, and
-    /// where the cursor goes (a UTF-16 offset).
     func pick(_ card: LinkedCard, in text: String) -> (text: String, cursor: Int)? {
         guard let open else { return nil }
         show(nil)
@@ -99,13 +94,10 @@ final class CardLinkPickerModel {
     }
 }
 
-/// The note's text and selection, watched together so the picker sees both
-/// after a change.
 struct LinkEditPoint: Equatable {
     let text: String
     let selection: TextSelection?
 
-    /// The caret as a UTF-16 offset, or nil when text is selected.
     var cursor: Int? {
         guard case .selection(let range)? = selection?.indices, range.isEmpty, range.upperBound <= text.endIndex else {
             return nil

@@ -3,11 +3,6 @@ import { isHiddenTagList } from "@teak/shared/tags";
 import { cardSiteHost } from "@teak/shared/utils/urlHost";
 import { urlKey } from "@teak/shared/utils/urlKey";
 
-// `card/derivedFields.ts`: the fields every card stores only so an index can
-// find it (its site, its link's key for duplicate checks, whether a hidden
-// tag hides it, whether it still waits for AI metadata). Every card write
-// sets them from the rest of the card.
-
 type CardDoc = Doc<"cards">;
 
 export type DerivedCardFields = Pick<
@@ -47,7 +42,6 @@ export const deriveCardFields = (
   urlKey: card.url ? urlKey(card.url) : undefined,
 });
 
-/** The derived fields whose value `next` changes on `card` (`changedDerivedFields`). */
 export const changedDerivedFields = (
   card: Partial<CardDoc>,
   next: DerivedCardFields

@@ -11,7 +11,6 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let release: () => void = () => undefined;
 let fail: (error: Error) => void = () => undefined;
 const started = mock();
-// Each run waits until the test releases or fails it.
 const signOut = Effect.callback<void, Error>((resume) => {
   started();
   release = () => resume(Effect.void);
@@ -45,7 +44,6 @@ test("a failed sign-out says so, and a second press while one runs does nothing"
 
   await act(() => {
     api?.signOut();
-    // A second press while the first is still running.
     api?.signOut();
   });
   expect(started).toHaveBeenCalledTimes(1);
@@ -60,7 +58,6 @@ test("a failed sign-out says so, and a second press while one runs does nothing"
   );
   expect(api?.signingOut).toBe(false);
 
-  // It can be tried again.
   await act(async () => {
     api?.signOut();
     release();

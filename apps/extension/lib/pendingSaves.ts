@@ -100,13 +100,11 @@ const FileSave = Schema.Struct({
   input: FileInput,
 });
 
-/** A save that hasn't reached Teak yet, as the queue keeps it. */
 export const PendingSaveSchema = Schema.Union([
   ContentSave,
   AssetSave,
   FileSave,
 ]);
-/** The saves `browser.storage` can hold: everything but a file. */
 const StorableSave = Schema.Union([ContentSave, AssetSave]);
 
 const decodeSave = Schema.decodeUnknownEffect(PendingSaveSchema);
@@ -140,7 +138,6 @@ class PendingSavesDb extends IndexedDbDatabase.make(
 export class PendingSaves extends Context.Service<
   PendingSaves,
   {
-    /** Adds a save, unless 20 are already waiting. */
     readonly add: (
       save: PendingSave
     ) => Effect.Effect<void, TooManyPendingSaves | PendingSaveStoreFailed>;
@@ -154,7 +151,6 @@ export class PendingSaves extends Context.Service<
     readonly remove: (
       id: string
     ) => Effect.Effect<void, PendingSaveStoreFailed>;
-    /** Whether a file outlives the popup and a restart of the background. */
     readonly retainsFiles: boolean;
   }
 >()("teak/extension/PendingSaves") {

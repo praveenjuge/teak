@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Claude Code SessionStart hook (.claude/settings.json). Tells the agent how to
-# run this checkout's dev stack. In Claude Code on the web it first prepares a
-# fresh VM with .agents/setup, once.
 set -euo pipefail
 
 root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
@@ -18,17 +15,12 @@ if [[ "${CLAUDE_CODE_REMOTE:-}" == "true" ]]; then
     # Setup output goes to stderr; stdout becomes the agent's context.
     .agents/setup >&2
   elif [[ "$(cat node_modules/.teak-install 2>/dev/null)" != "$(sha256sum bun.lock | cut -c1-64)" ]]; then
-    # The cached snapshot predates this checkout's bun.lock. About 15
-    # seconds. A failure doesn't stop the session, but the agent hears about
-    # it.
     mkdir -p .agents/.state
     setup_log=.agents/.state/session-setup.log
     if ! .agents/setup --session 2>&1 | tee "$setup_log" >&2; then
       printf 'Warning: .agents/setup --session failed, so packages may be stale; see %s and run it again before bun run dev.\n' "$setup_log"
     fi
   fi
-  # A cold typecheck takes about three minutes, so fill the Turbo cache in the
-  # background, once per VM, rather than make setup wait for it.
   if [[ ! -f .turbo/teak-warm ]] && command -v bun >/dev/null 2>&1; then
     mkdir -p .turbo
     setsid nohup nice -n 19 .agents/setup --warm \
@@ -56,7 +48,6 @@ if [[ "${CLAUDE_CODE_REMOTE:-}" == "true" ]]; then
   if [[ -n "${CLAUDE_ENV_FILE:-}" && " ${NODE_OPTIONS:-} " != *" --use-openssl-ca "* ]]; then
     printf '%s\n' 'case " $NODE_OPTIONS " in *" --use-openssl-ca "*) ;; *) export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--use-openssl-ca" ;; esac' >>"$CLAUDE_ENV_FILE"
   fi
-  # Exports win over the dotenv files bun run dev and the E2E suite manage.
   stray=()
   for name in WORKOS_CLIENT_ID WORKOS_API_KEY WORKOS_COOKIE_PASSWORD \
     VITE_PUBLIC_API_URL VITE_PUBLIC_WORKOS_REDIRECT_URI; do
@@ -78,17 +69,10 @@ if [[ "${CLAUDE_CODE_REMOTE:-}" == "true" ]]; then
   fi
 fi
 
-# Upstream agent skills are gitignored, so a fresh clone or worktree installs
-# them from skills-lock.json (a file check once they match). Its output goes
-# to stderr; the agent hears only about a failure.
 if command -v bun >/dev/null 2>&1 &&
   ! bun --no-env-file scripts/lib/launch.ts --no-install setup/agent-skills.ts >&2; then
   printf 'Warning: the pinned agent skills (skills-lock.json) did not install; run bun run setup.\n'
 fi
-
-# Stdout becomes the agent's context, so every session starts knowing that
-# work ends with proof (AGENTS.md, Verification).
-printf '%s\n' 'Every change ends with proof: follow .agents/skills/principle-prove-it-works, and for anything a user can observe, .agents/skills/verify-teak (launch, doctor, drive the touched features, keep the evidence, update features/ for new or changed features). See AGENTS.md, Verification.'
 
 command -v bun >/dev/null 2>&1 || exit 0
 bun --no-env-file scripts/lib/launch.ts --no-install dev/dev.ts --status 2>/dev/null || true

@@ -75,7 +75,6 @@ function setup(
         saved,
         savedFrom,
         start,
-        /** Presses the shortcut and waits it out, error badge included. */
         shortcut: (target: Browser.tabs.Tab | undefined) =>
           Effect.gen(function* () {
             const fiber = yield* start(target);

@@ -17,6 +17,5 @@ export const ownerBackground = (ctx: AccountContext): BackgroundContext => {
   return ctx.background;
 };
 
-/** A `/v1` caller's background work. */
 export const v1Background = (call: V1WriteCall): BackgroundContext =>
   backgroundContext(call.stores, call.prepare.env, call.prepare.teakUserId);

@@ -15,13 +15,8 @@ import {
 import { applyFolderMembershipToCards } from "./membership";
 import { undoFolderRuleRun } from "./rules";
 
-// The app API's folders mutations in the backend (`folders.ts`), each with a
-// strict schema for its arguments.
-
-/** `folderColorValidator`. */
 const folderColor = Schema.Literals(FOLDER_COLORS);
 
-/** `folderRuleArgs`. */
 const folderRuleArgs = {
   autoTags: Schema.mutable(Schema.Array(Schema.String)).pipe(Schema.optional),
   autoFileQuery: Schema.optional(Schema.NullOr(Schema.String)),

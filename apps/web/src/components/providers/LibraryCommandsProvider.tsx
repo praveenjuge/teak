@@ -9,12 +9,6 @@ import {
 } from "react";
 import { resource, useScoped } from "@/lib/scoped";
 
-/**
- * What a shortcut or the command palette can ask of a part of the page that
- * isn't its child: the composer uploads or records, Trash empties, the shell
- * opens the shortcuts list. Whatever offers the command registers a handler;
- * the latest one mounted answers.
- */
 export type LibraryCommand =
   | "emptyTrash"
   | "openShortcuts"
@@ -57,7 +51,6 @@ export function LibraryCommandsProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Answers `command` while this component is mounted. */
 export function useLibraryCommand(
   command: LibraryCommand,
   handler: CommandHandler
@@ -76,7 +69,6 @@ export function useLibraryCommand(
   );
 }
 
-/** Runs a command; false when nothing on the page answers it now. */
 export function useRunLibraryCommand(): (command: LibraryCommand) => boolean {
   const commands = useContext(LibraryCommandsContext);
   return useCallback(

@@ -19,7 +19,6 @@ import { env } from "./env";
 
 const isV1 = (path: string) => /^\/v1(\/|$|\?)/.test(path);
 
-// Hermetic suites answer every request with their own fakes, not the API.
 const hermetic = process.env.TEAK_E2E_HERMETIC === "1";
 
 /** Throws when a `/v1` answer doesn't fit the contract. */
@@ -45,7 +44,6 @@ const checkAnswer = Effect.fn("checkApiAnswer")(function* (
 });
 export const checkApiAnswer = flow(checkAnswer, Effect.runPromise);
 
-// Keep the original web Response for specs that inspect headers or read it twice.
 export const requestWeb = Effect.fn("requestWeb")(function* (
   url: string,
   init: RequestInit = {}
@@ -63,7 +61,6 @@ export const requestWeb = Effect.fn("requestWeb")(function* (
     )
     .pipe(
       Effect.provideService(FetchHttpClient.RequestInit, options),
-      // Hermetic fetch handlers assert on the request. Surface their original assertion.
       Effect.catch((error) =>
         hermetic && error.cause !== undefined
           ? Effect.die(error.cause)

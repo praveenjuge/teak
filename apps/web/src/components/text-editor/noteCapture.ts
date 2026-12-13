@@ -112,7 +112,6 @@ function lineUrl(parts: LinePart[]): string | null {
       .join("")
       .replace(MARKDOWN_ESCAPE, "$1")
       .trim()
-      // A backslash ending a line is a hard break, not part of the URL.
       .replace(/\\$/, "")
   );
   return URL_ONLY.test(text) && isSafeExternalUrl(text) ? text : null;
@@ -211,8 +210,6 @@ export function extractLinkList(markdown: string): string[] | null {
   return links.length >= 2 ? uniqueLinks(links) : null;
 }
 
-/** Drops repeats the way the server does (`normalizePastedUrls`), so the
- * Save button and progress count the links that will be saved. */
 function uniqueLinks(links: string[]): string[] {
   const seen = new Set<string>();
   return links.filter((link) => {

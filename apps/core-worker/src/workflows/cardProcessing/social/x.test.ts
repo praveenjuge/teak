@@ -201,7 +201,6 @@ describe("fetchXStatusMetadata", () => {
         const lookup = yield* Effect.forkChild(
           xStatusMetadata("https://x.com/jack/status/20")
         );
-        // Each hung endpoint waits out its own limit.
         for (const _endpoint of ["publish.x.com", "publish.twitter.com"]) {
           yield* Effect.yieldNow;
           yield* TestClock.adjust(Duration.millis(X_FETCH_TIMEOUT_MS));

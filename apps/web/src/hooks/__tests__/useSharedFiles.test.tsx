@@ -53,9 +53,6 @@ function Harness({ id }: { id: string | null }) {
   return null;
 }
 
-// Each call mounts afresh, as a page load does. The library has already
-// dropped `share=<id>` from the address by the time a reload happens, so a
-// reload is a load with no id.
 const share = async (id: string | null) => {
   await act(() => root?.unmount());
   root = createRoot(document.createElement("div"));

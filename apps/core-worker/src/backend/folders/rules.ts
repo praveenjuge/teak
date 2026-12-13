@@ -242,8 +242,6 @@ export const startFolderRuleRun = (
         updatedAt: now,
         completedAt: now,
       });
-      // The run it replaces may not have finished: run whatever it still had
-      // to do, with the folder's rules as they are now.
       plan = {
         runTags:
           plan.runTags ||
@@ -328,7 +326,6 @@ const tagFolderCards = (
     if (!card || card.isDeleted === true) {
       continue;
     }
-    // Tag the card as if it joined the folder now.
     const result = autoTagsForJoinedFolders(ctx, card, [folder._id], []);
     const addedTags = result.added.get(folder._id) ?? [];
     if (result.tags && addedTags.length > 0) {
@@ -457,7 +454,6 @@ export const undoFolderRuleRun = (
     throw runNotFound();
   }
   if (run.status !== "undoing" && run.status !== "undone") {
-    // A pass still running stops where it is: the batch sees the new status.
     if (run.status !== "running" && ctx.now >= run.expiresAt) {
       throw refuse("CONFLICT", FOLDER_ERROR_MESSAGES.RULE_RUN_EXPIRED);
     }
@@ -515,7 +511,6 @@ export const undoFolderRuleBatch = (ctx: WriteContext, runId: string): void => {
     });
     return;
   }
-  // Cleanup keeps an undo that wrote within the hour.
   ctx.docs.patch(folderRuleRuns, runId, { updatedAt: ctx.now });
   ctx.schedule(() => undoFolderRuleBatch(ctx, runId));
 };

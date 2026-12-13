@@ -37,18 +37,6 @@ import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/**
- * Teak's backend over its public API, `/v1`: each [V1Request] goes to `<baseUrl><path>`, signed in with the session's
- * access token and naming the app in `Teak-Client`. A refusal answers `{ code, error, ...extras }`.
- *
- * A new sign-in has no Teak account behind it until `POST /v1/me/bootstrap` runs; a call that meets that
- * (`403 ACCOUNT_UNAVAILABLE` with `reason: "missing_mapping"`) bootstraps once and is sent again.
- *
- * Nothing is pushed. A live view ([subscribe]) reads when it starts and again whenever Teak comes to the foreground,
- * the network comes back, someone signs in or out, or a call finishes. While Teak is on screen it also reads every
- * [pollIntervalMs] for [afterWriteWindowMs] after a write, and while what it shows is still being worked on (a card
- * being processed, a job running, a summary being rebuilt). Writes go out one at a time, in the order they were made.
- */
 class HttpTeakApi(
     baseUrl: String,
     httpClient: OkHttpClient,
@@ -81,12 +69,9 @@ class HttpTeakApi(
 
     override val authenticatedNow: Boolean get() = signedIn()
 
-    /** Makes every live view read again. */
     fun refresh() = generation.update { it + 1 }
 
     override fun subscribe(request: V1Request): Flow<Result<JsonElement>> = flow {
-        // What was shown last: the answer's JSON, or a failure's code, and whether it was read signed in, so an
-        // unchanged answer isn't passed on again, but the same one signed in and out is.
         var shown: String? = null
         var working = false
         while (true) {
@@ -100,8 +85,6 @@ class HttpTeakApi(
                 shown = key
             }
             val stillWorking = outcome.getOrNull()?.let(WorkInProgress::holds) ?: working
-            // The work this view watched has settled, and what it changed can show in other views too (a linked
-            // card's title), so they read again. This view has just read, so it doesn't count the refresh.
             if (working && !stillWorking) {
                 refresh()
                 seen = generation.value
@@ -121,16 +104,13 @@ class HttpTeakApi(
         } catch (e: SignInException) {
             Result.failure(e)
         } catch (e: IllegalArgumentException) {
-            // An answer that isn't JSON.
             Result.failure(e)
         }
 
-    /** How long a view waits before reading on its own; null waits until something asks it to. */
     private fun nextReadAfter(outcome: Result<JsonElement>, working: Boolean): Long? {
         if (!device.foreground.value || !device.online.value) return null
         if (outcome.isFailure) {
             val failure = outcome.exceptionOrNull() as? TeakException
-            // Signed out, a view waits for the next sign-in; something not found stays so until a change.
             if (failure?.code == UNAUTHENTICATED || failure?.isNotFound == true) return null
             return retryMs
         }
@@ -160,7 +140,6 @@ class HttpTeakApi(
             }
         }
 
-    /** The answer's JSON (null for an empty one); throws [TeakException] for a refusal and [IOException] offline. */
     internal suspend fun raw(request: V1Request): JsonElement {
         var (status, text) = signedSend(request)
         if (status == 403 && request.operation != BOOTSTRAP_OPERATION && needsBootstrap(text) && bootstrap()) {
@@ -172,7 +151,6 @@ class HttpTeakApi(
         return if (text.isBlank()) JsonNull else teakJson.parseToJsonElement(text)
     }
 
-    /** Sends with the session's token, and once more with a fresh one when it expired on the way. */
     private suspend fun signedSend(request: V1Request): Pair<Int, String> {
         val sent = token(false)
         val first = send(request, sent)
@@ -183,7 +161,6 @@ class HttpTeakApi(
         return first
     }
 
-    /** Makes the session's Teak account; true once it's ready. */
     private suspend fun bootstrap(): Boolean {
         val (status, text) = signedSend(bootstrapRequest())
         if (status !in 200..299) return false
@@ -221,7 +198,6 @@ class HttpTeakApi(
         private const val BOOTSTRAP_OPERATION = "bootstrapAccount"
         const val UNAUTHENTICATED = "UNAUTHENTICATED"
 
-        /** `POST /v1/me/bootstrap` for this app, with the sign-in method WorkOS reported when there is one. */
         fun bootstrapRequest(authMethod: String? = null) = V1Request(
             BOOTSTRAP_OPERATION,
             "POST",
@@ -232,7 +208,6 @@ class HttpTeakApi(
             },
         )
 
-        /** `<root>/v1/...?query`, each path segment and query value encoded. */
         fun urlFor(root: HttpUrl, request: V1Request): HttpUrl {
             val builder = root.newBuilder()
             request.path.trim('/').split('/').forEach { builder.addPathSegment(it) }
@@ -249,7 +224,6 @@ class HttpTeakApi(
             return body.string("code") == "ACCOUNT_UNAVAILABLE" && body.string("reason") == "missing_mapping"
         }
 
-        /** The app's error for an answer `/v1` refused. */
         fun failure(status: Int, text: String): TeakException {
             val body = runCatching { teakJson.parseToJsonElement(text) }.getOrNull() as? JsonObject
             val code = body?.string("code")
@@ -257,17 +231,14 @@ class HttpTeakApi(
             return when {
                 status == 401 -> TeakException(UNAUTHENTICATED, error ?: "User must be authenticated", status = status)
                 code == TeakException.RATE_LIMITED -> TeakException(code, error ?: GENERIC_FAILURE, status = status)
-                // A refusal the app has words for, by its code or a folder's English message.
                 code != null && (TeakException.textFor(code) != null || error?.let(TeakException::textForFolderMessage) != null) ->
                     TeakException(code, error ?: GENERIC_FAILURE, status = status)
-                // The server's own words for a request it refused (a bad cursor, invalid arguments) aren't for people.
                 else -> TeakException(code, error ?: GENERIC_FAILURE, text = UiText.of("native.errors.generic"), status = status)
             }
         }
     }
 }
 
-/** Runs the call on OkHttp's threads; cancelling the coroutine cancels the request. */
 private suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
     enqueue(
         object : Callback {

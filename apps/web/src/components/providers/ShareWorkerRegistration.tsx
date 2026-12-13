@@ -11,7 +11,6 @@ export function ShareWorkerRegistration() {
     if (!("serviceWorker" in navigator)) {
       return Effect.void;
     }
-    // Without it, shares still reach /share, which keeps their text.
     const register = Effect.tryPromise(() =>
       navigator.serviceWorker.register("/sw.js", { scope: "/" })
     ).pipe(Effect.ignore);

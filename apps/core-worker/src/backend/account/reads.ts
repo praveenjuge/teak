@@ -32,20 +32,16 @@ import {
   readFreeCardAllowance,
 } from "./profile";
 
-// The account's reads: sign-in and plan (`auth.ts`, `billing.ts`), language
-// (`settings/preferences.ts`), Save by email (`inbound/settings.ts`), apps
 // connected through WorkOS Connect (`workosConsents.ts`) and the sample
 // cards' setup (`card/vaultSetup.ts`).
 
 type ConsentDoc = Doc<"workosConsents">;
 
-/** `minimumAppVersionOr`: a configured version, or the default. */
 const minimumVersion = (raw: string | undefined, fallback: string) => {
   const value = raw?.trim();
   return value && parseAppVersion(value) ? value : fallback;
 };
 
-/** `readWorkosConnectClients`: each surface's client; throws when one is missing. */
 const connectClients = (ctx: Pick<ReadContext, "env">) => {
   const { env } = ctx;
   const configured: Record<string, string | undefined> = {
@@ -72,7 +68,6 @@ const CONNECTION_NAMES: Record<string, string> = {
   firefox: "Firefox extension",
 };
 
-/** Where a page of connections stopped: the last row's index key. */
 type ConsentPosition = [firstSeenAt: number, creationTime: number, id: string];
 
 const listConnections = Effect.fn("account.listConnections")(function* (
@@ -124,7 +119,6 @@ const listConnections = Effect.fn("account.listConnections")(function* (
       lastUsedAt: row.lastSeenAt,
     }));
   const last = rows.at(-1);
-  // A full page may have more after it.
   return last && rows.length >= numItems
     ? nextPage(page, [last.firstSeenAt, last._creationTime, last._id])
     : lastPage(page);
@@ -167,7 +161,6 @@ const inboundSettings = Effect.fn("account.inboundSettings")(function* (
   };
 });
 
-/** How the apps sign in, which needs no sign-in (`auth:getAuthMode`). */
 export const authConfig = (ctx: Pick<ReadContext, "env">) => {
   const env = accountEnv(ctx);
   return {
@@ -189,7 +182,6 @@ export const authConfig = (ctx: Pick<ReadContext, "env">) => {
 };
 
 export const ACCOUNT_READS: AppReads = {
-  // `apiKeys:listUserApiKeys`: the session owner's keys that aren't revoked.
   "apiKeys:listUserApiKeys": appRead(Schema.Struct({}), (ctx) => {
     const { teakUserId } = ctx;
     return teakUserId
