@@ -299,7 +299,7 @@
   },
   "options": {
     "limit": {
-      "invalid": "la limite doit être un nombre positif",
+      "invalid": "la limite doit être un nombre entier supérieur ou égal à 1",
       "help": "combien de fiches lister"
     },
     "time": {
