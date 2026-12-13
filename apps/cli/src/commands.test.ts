@@ -233,7 +233,8 @@ describe("teak parity commands", () => {
       "teak search -- -tag:old"
     );
     expect(requests).toHaveLength(2);
-  });
+    // Five CLI processes: past Bun's 5 s default when CI runs other suites alongside.
+  }, 20_000);
 
   test("permanent delete needs --yes when there is no terminal to ask", async () => {
     routes.set("POST /v1/cards/bulk", bulkAnswers());
