@@ -78,7 +78,7 @@ const tagCounts = () =>
   Object.fromEntries(summary().map((item) => [item.name, item.count]));
 
 describe("tags saved with a leading #", () => {
-  test("stay on edits, can be bulk removed, and rename to the name without #", async () => {
+  test("stay on edits, bulk removes and merges name them, a rename drops the #", async () => {
     const id = await insert({ tags: ["#x", "old"] });
     await writeApp(world, "cards:updateCardField", {
       cardId: id,
@@ -93,8 +93,14 @@ describe("tags saved with a leading #", () => {
     });
     expect(card(id)?.tags).toEqual(["old", "new"]);
     await start("rename", "old", "#Fresh");
+    await nextPass();
     expect(card(id)?.tags).toEqual(["Fresh", "new"]);
-    expect(await start("rename", "new", "#")).toMatchObject({
+    const other = await insert({ tags: ["#keep"] });
+    await start("merge", "new", "#keep");
+    await nextPass();
+    expect(card(id)?.tags).toEqual(["Fresh", "#keep"]);
+    expect(card(other)?.tags).toEqual(["#keep"]);
+    expect(await start("rename", "Fresh", "#")).toMatchObject({
       status: 400,
       body: { code: "INVALID_INPUT", error: "Name the tag" },
     });

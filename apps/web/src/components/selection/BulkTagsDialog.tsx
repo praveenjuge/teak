@@ -49,7 +49,15 @@ export function BulkTagsDialog({
     [open]
   );
 
-  const tags = parseTagList([...picked, input].join(","), picked);
+  // Removing names tags as cards have them, so a typed `#old` stays `#old`.
+  const typed = input
+    .split(",")
+    .map((tag) => tag.trim())
+    .filter(Boolean);
+  const tags = parseTagList(
+    [...picked, input].join(","),
+    mode === "remove" ? [...picked, ...typed] : picked
+  );
   const invalid = explainInvalidTagEdit(tags, mode);
   let problem: string | null = null;
   if (invalid?.kind === "tooLong") {

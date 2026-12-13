@@ -76,6 +76,13 @@ describe("a bulk tag edit", () => {
     ]);
   });
 
+  test("keeps typed tags as written when they name tags to remove", () => {
+    expect(parseTagList("#old, keep", ["#old", "keep"])).toEqual([
+      "#old",
+      "keep",
+    ]);
+  });
+
   test("adds after the tags a card has, keeping the one it has", () => {
     expect(tagsWithAdded(["Design"], ["design", "Later"])).toEqual([
       "Design",

@@ -1,10 +1,20 @@
 {
-  "$comment": "Tags typed for many cards at once, split at commas and lowercased as the apps send them: normalizeBulkTags (apps/core-worker/src/backend/cards/bulk.ts) on the backend, parseTagList and explainInvalidTagEdit (apps/web/src/lib/cardTags.ts) on the web, BulkTags on Apple and Android. `error` is null, EMPTY, NAME_TOO_LONG or TOO_MANY_TAGS.",
+  "$comment": "Tags typed for many cards at once, split at commas, lowercased and without leading `#`s as the apps send them: normalizeBulkTags (apps/core-worker/src/backend/cards/bulk.ts) on the backend, parseTagList and explainInvalidTagEdit (apps/web/src/lib/cardTags.ts) on the web, BulkTags on Apple and Android. `error` is null, EMPTY, NAME_TOO_LONG or TOO_MANY_TAGS.",
   "rows": [
     {
       "text": "design, Inspiration ,design",
       "tags": ["design", "inspiration"],
       "error": null
+    },
+    {
+      "text": "#Reading, ## web, reading, c#",
+      "tags": ["reading", "web", "c#"],
+      "error": null
+    },
+    {
+      "text": "#, ##",
+      "tags": [],
+      "error": "EMPTY"
     },
     {
       "text": "",

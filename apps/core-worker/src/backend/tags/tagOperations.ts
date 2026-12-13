@@ -120,7 +120,13 @@ export const startTagOperation = (
   const from = tagKey(args.from);
   let to: string | undefined;
   if (args.kind !== "delete") {
-    to = typedTagName(args.to ?? "");
+    // Merging into a tag the library has keeps its name, `#` and all; a
+    // new name loses its leading `#`s.
+    const named = (args.to ?? "").trim();
+    to =
+      args.kind === "merge" && named && hasTagRow(ctx, tagKey(named))
+        ? named
+        : typedTagName(named);
     const toError = explainInvalidTagName(to);
     if (toError) {
       throw refuse("INVALID_INPUT", toError);
