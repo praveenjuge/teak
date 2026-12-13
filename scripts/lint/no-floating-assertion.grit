@@ -1,0 +1,11 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+JsExpressionStatement(expression=or {
+  `expect($args).rejects.$matcher($values)`,
+  `expect($args).resolves.$matcher($values)`,
+  `expect($args).rejects.not.$matcher($values)`,
+  `expect($args).resolves.not.$matcher($values)`
+}) as $assertion where {
+  register_diagnostic(span=$assertion, message="Await the rejects or resolves assertion so a failure fails the test.", severity="error")
+}

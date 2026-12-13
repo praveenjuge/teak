@@ -27,6 +27,10 @@ test("plans and archives stay out of the tracked tree", () => {
   ).toEqual(["plans/x", ".agents/Archive/x", "docs/.plans/x"]);
 });
 
+test("use AGENTS.md for agent instructions so both clients read the same rules", () => {
+  expect(tracked.filter((path) => /(^|\/)CLAUDE\.md$/i.test(path))).toEqual([]);
+});
+
 const shared = "packages/shared/";
 const externalImports = (path: string, source: string) =>
   preProcessFile(source, true, true)
@@ -65,4 +69,14 @@ test("shared helpers stay portable across browsers, Workers and the CLI", () => 
       )
     )
   ).toEqual([]);
+});
+
+test("put web unit tests in a __tests__ folder under apps/web/src", () => {
+  const misplaced = tracked.filter(
+    (path) =>
+      path.startsWith("apps/web/") &&
+      /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(path) &&
+      !/^apps\/web\/src\/(?:.*\/)?__tests__\//.test(path)
+  );
+  expect(misplaced).toEqual([]);
 });

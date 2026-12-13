@@ -21,6 +21,15 @@
   },
   "plugins": [
     {
+      "path": "./scripts/lint/no-floating-assertion.grit",
+      "includes": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.e2e.*",
+        "**/__tests__/**"
+      ]
+    },
+    {
       "path": "./scripts/lint/no-remove-child.grit",
       "includes": ["**/apps/web/src/**"]
     },

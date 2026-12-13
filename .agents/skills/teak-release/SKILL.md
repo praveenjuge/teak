@@ -16,7 +16,7 @@ Work in a fresh branch from `origin/main`. Never `--auto` merge (`main` has no r
 
 ## 2. The release PR
 
-1. `bun run release:prepare <version>`: the next patch, or the next minor or major when asked. It sets the version only in what ships (`releaseManifestFiles` and `appleVersionSources` in `scripts/release/release-version.ts`) and syncs both lockfiles; internal workspaces carry no version, and the lockstep check fails if one gains one.
+1. Run `bun run release:prepare <version>`. Default to a patch unless asked for a minor or major release.
 2. Write real notes from user-visible changes in `version.whatsNew` (`apps/apple/store/store.config.json`) and `whatsNew` (`apps/android/store/store.config.json`, 500 characters). Never leave Android's empty.
 3. In `apps/raycast/CHANGELOG.md`, add `## [<title>] - {PR_MERGE_DATE}` for what the store lacks, and give the previous entry its real merge date from the store's copy.
 4. Prove Raycast outside the monorepo (if it needs a `teak-sdk` newer than its pin, this waits for section 4's pin bump): copy `apps/raycast` to the scratchpad, then `npm ci`, `npx --no-install tsc --noEmit`, `bun test src/__tests__ --isolate`, `npx --no-install ray build -e dist`, `npx --no-install ray lint` (`--no-install` pins the lockfile's versions).

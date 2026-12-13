@@ -106,7 +106,7 @@ describe("verifyWorkosSession", () => {
   });
 
   test("throws when the client ID isn't one", async () => {
-    expect(verify(await authKit.sign(), "teak")).rejects.toThrow(
+    await expect(verify(await authKit.sign(), "teak")).rejects.toThrow(
       "WORKOS_CLIENT_ID"
     );
   });

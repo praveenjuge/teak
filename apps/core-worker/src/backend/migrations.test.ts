@@ -111,6 +111,19 @@ describe.each([
   });
 });
 
+test.each(["global", "vault"] as const)(
+  "%s migrations append in ledger order",
+  (folder) => {
+    for (const [index, { name }] of migrationFiles(folder).entries()) {
+      const prefix = String(index).padStart(4, "0");
+      expect(
+        name.startsWith(`${prefix}_`),
+        `Expected ${prefix}_ before the name in ${name}`
+      ).toBe(true);
+    }
+  }
+);
+
 test("the health check counts every D1 migration file, in order", () => {
   expect(GLOBAL_MIGRATION_NAMES).toEqual(
     migrationFiles("global").map(({ name }) => name.replace(/\.sql$/, ""))

@@ -82,7 +82,7 @@ When another agent asked you to verify, you verify; you don't change product cod
 
 To audit the whole map (when recipes drift, before a release, or every fourth Monday per `.agents/runbooks/self-driving.md`), end in one of three outcomes and say which: **clean** (every feature covered, nothing to ship), **changed** (one PR of proven corrections) or **blocked** (what stopped it). Edit only this skill's folder; a behavior the map describes that the app no longer does is either drift (fix the map) or a regression (report it, keep it out of the PR).
 
-1. **Index.** `bun test scripts/repo/verify-feature-map.test.ts` checks the shape, links, anchors, ports, packs and paths. Fix what it names.
+1. **Index.** Run `bun test scripts/repo/verify-feature-map.test.ts`.
 2. **Source.** For each feature file, read the code behind each feature and its user docs page, and note drift with a source path. Subagents may read in parallel; they never drive or edit.
 3. **Live.** Drive every feature at least once in one stack, doctor first and again after anything surprising. Run its **Proved by** specs instead of the steps they cover. A feature you can't reach is reported with the route tried and the missing precondition; if the map omits that precondition, that's drift.
 4. **Triage and ship.** Wrong description: fix it. Working behavior the scripts can't drive: fix the script and drive it again. Broken app: report it. Re-read every changed file, then open the PR.
