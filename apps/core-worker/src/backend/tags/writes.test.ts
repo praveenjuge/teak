@@ -77,6 +77,30 @@ const summary = () => listTagSummary(world.stores).items;
 const tagCounts = () =>
   Object.fromEntries(summary().map((item) => [item.name, item.count]));
 
+describe("tags saved with a leading #", () => {
+  test("stay on edits, can be bulk removed, and rename to the name without #", async () => {
+    const id = await insert({ tags: ["#x", "old"] });
+    await writeApp(world, "cards:updateCardField", {
+      cardId: id,
+      field: "tags",
+      value: ["#x", "old", "#new"],
+    });
+    expect(card(id)?.tags).toEqual(["#x", "old", "new"]);
+    await writeApp(world, "cards:bulkUpdateCards", {
+      cardIds: [id],
+      action: "removeTags",
+      tags: ["#x"],
+    });
+    expect(card(id)?.tags).toEqual(["old", "new"]);
+    await start("rename", "old", "#Fresh");
+    expect(card(id)?.tags).toEqual(["Fresh", "new"]);
+    expect(await start("rename", "new", "#")).toMatchObject({
+      status: 400,
+      body: { code: "INVALID_INPUT", error: "Name the tag" },
+    });
+  });
+});
+
 describe("tag operations", () => {
   test("progress is recorded, and the next pass, 2 s later, completes it", async () => {
     const count = 30;

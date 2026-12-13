@@ -187,6 +187,9 @@ private func card(_ type: CardType, content: String = "", url: String? = nil, no
 
     @Test func tagsAreTrimmedLowercaseAndUnique() {
         #expect(CardEdit.normalizeTag("  Inspiration ") == "inspiration")
+        #expect(CardEdit.normalizeTag("## Reading") == "reading")
+        #expect(CardEdit.normalizeTag("c#") == "c#")
+        #expect(CardEdit.normalizeTag("#").isEmpty)
         #expect(CardEdit.adding("Moodboard, keep ,", to: ["keep"]) == ["keep", "moodboard"])
     }
 

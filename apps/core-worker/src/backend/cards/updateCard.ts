@@ -121,7 +121,7 @@ export const normalizeCardTags = (
   if (tags.some((tag) => typeof tag !== "string")) {
     throw refuse("INVALID_INPUT", "Tags must be strings");
   }
-  const normalized = normalizeTagList(tags as string[]);
+  const normalized = normalizeTagList(tags as string[], previousTags);
   const problem = explainInvalidCardTags(normalized, previousTags);
   if (problem) {
     throw refuse("INVALID_INPUT", problem);

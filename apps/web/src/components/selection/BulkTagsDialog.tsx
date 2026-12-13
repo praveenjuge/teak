@@ -49,7 +49,7 @@ export function BulkTagsDialog({
     [open]
   );
 
-  const tags = parseTagList([...picked, input].join(","));
+  const tags = parseTagList([...picked, input].join(","), picked);
   const invalid = explainInvalidTagEdit(tags, mode);
   let problem: string | null = null;
   if (invalid?.kind === "tooLong") {

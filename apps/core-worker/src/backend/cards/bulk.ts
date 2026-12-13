@@ -50,7 +50,11 @@ export const normalizeBulkTags = (
   tags: readonly string[] | undefined,
   action: "addTags" | "removeTags" = "addTags"
 ) => {
-  const normalized = normalizeTagList(tags ?? []);
+  // Removing names tags as cards have them, `#` and all.
+  const normalized = normalizeTagList(
+    tags ?? [],
+    action === "removeTags" ? (tags ?? []).map((tag) => tag.trim()) : []
+  );
   if (normalized.length === 0) {
     throw refuse("INVALID_INPUT", "Name at least one tag");
   }

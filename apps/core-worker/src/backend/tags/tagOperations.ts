@@ -11,6 +11,7 @@ import {
   type TagRewrite,
   tagExistsMessage,
   tagKey,
+  typedTagName,
 } from "@teak/shared/tags";
 import { Result } from "effect";
 import { patchCard } from "../cards/cardWrites";
@@ -119,11 +120,11 @@ export const startTagOperation = (
   const from = tagKey(args.from);
   let to: string | undefined;
   if (args.kind !== "delete") {
-    const toError = explainInvalidTagName(args.to ?? "");
+    to = typedTagName(args.to ?? "");
+    const toError = explainInvalidTagName(to);
     if (toError) {
       throw refuse("INVALID_INPUT", toError);
     }
-    to = (args.to ?? "").trim();
     if (args.kind === "merge" && tagKey(to) === from) {
       throw refuse("INVALID_INPUT", TAG_ERROR_MESSAGES.SAME_TAG);
     }

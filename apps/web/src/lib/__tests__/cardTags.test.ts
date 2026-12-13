@@ -19,6 +19,18 @@ describe("adding a typed tag to a card", () => {
     });
   });
 
+  test("drops leading #s, so #Reading is the tag reading", () => {
+    expect(addTagToCard({ tags: [] }, " #Reading")).toMatchObject({
+      kind: "add",
+      tag: "reading",
+    });
+    expect(addTagToCard({ tags: ["Reading"] }, "##reading")).toEqual({
+      existing: "Reading",
+      kind: "exists",
+    });
+    expect(addTagToCard({ tags: [] }, "#")).toEqual({ kind: "empty" });
+  });
+
   test("names the tag the card already has, whatever its case", () => {
     expect(addTagToCard({ tags: ["Design"] }, "design")).toEqual({
       existing: "Design",
@@ -53,6 +65,14 @@ describe("a bulk tag edit", () => {
     expect(parseTagList(" Design, later ,design,, Later")).toEqual([
       "design",
       "later",
+    ]);
+  });
+
+  test("drops a typed tag's leading #s but keeps a picked tag as cards have it", () => {
+    expect(parseTagList("#Later, ## soon, #x", ["#x"])).toEqual([
+      "later",
+      "soon",
+      "#x",
     ]);
   });
 

@@ -189,8 +189,13 @@ public struct CardEditDraft: Hashable, Sendable {
 }
 
 public enum CardEdit {
+    /// Trimmed, lowercased and without leading `#`s, as the server keeps a
+    /// new tag (`typedTagName` in packages/shared/tags.ts).
     public static func normalizeTag(_ value: String) -> String {
-        value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return String(trimmed.drop(while: { $0 == "#" }))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
     }
 
     public static func adding(_ input: String, to tags: [String]) -> [String] {

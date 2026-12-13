@@ -62,7 +62,8 @@ data class CardEditDraft(
 data class CardEditProblem(val title: UiText, val message: UiText)
 
 object CardEdit {
-    fun normalizeTag(value: String): String = value.trim().lowercase()
+    /** Trimmed, lowercased and without leading `#`s, as the server keeps a new tag. */
+    fun normalizeTag(value: String): String = value.trim().trimStart('#').trim().lowercase()
 
     /** A quote needs its words. Apple's `CardEdit.validationError` is the same rule. */
     fun validationError(card: Card, draft: CardEditDraft?): CardEditProblem? =

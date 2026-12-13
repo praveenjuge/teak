@@ -4,6 +4,7 @@ import {
   TAG_OPERATION_STALL_MS,
   tagKey,
   tagNameProblem,
+  typedTagName,
 } from "@teak/shared/tags";
 import { type ErrorsTranslator, translateErrorKey } from "./serverErrors";
 
@@ -113,7 +114,7 @@ export const explainTagNameInput = (
   name: string,
   t: ErrorsTranslator
 ): string | null => {
-  const problem = tagNameProblem(name);
+  const problem = tagNameProblem(typedTagName(name));
   return problem ? translateErrorKey(t, `tags.${problem}`) : null;
 };
 

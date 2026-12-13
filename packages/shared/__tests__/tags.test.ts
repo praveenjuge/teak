@@ -11,6 +11,7 @@ import {
   tagExistsMessage,
   tagKey,
   tagNameProblem,
+  typedTagName,
 } from "../tags";
 import { loadFixture } from "./loadFixture.test-utils";
 
@@ -151,6 +152,21 @@ describe("card tag lists", () => {
       "Design",
       "web",
     ]);
+  });
+
+  test("drops a new tag's leading # so it is the tag #name searches for", () => {
+    expect(typedTagName(" #Reading ")).toBe("Reading");
+    expect(typedTagName("## reading")).toBe("reading");
+    expect(typedTagName("#")).toBe("");
+    expect(typedTagName("c#")).toBe("c#");
+    expect(normalizeTagList(["#reading", "reading", "#", "#web"])).toEqual([
+      "reading",
+      "web",
+    ]);
+  });
+
+  test("keeps a # tag the card already has as written", () => {
+    expect(normalizeTagList(["#x", "#new"], ["#x"])).toEqual(["#x", "new"]);
   });
 
   test("refuses a tag over 64 characters", () => {

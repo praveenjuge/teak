@@ -5,11 +5,12 @@ import {
   MAX_BULK_TAGS,
   normalizeTagList,
   tagKey,
+  typedTagName,
 } from "@teak/shared/tags";
 
 /**
- * Every tag edit in the web app goes through here. A typed tag is trimmed and
- * lowercased, as the Apple and Android apps type it (`CardEdit.normalizeTag`),
+ * Every tag edit in the web app goes through here. A typed tag is trimmed,
+ * loses its leading `#`s and is lowercased, as the Apple and Android apps type it (`CardEdit.normalizeTag`),
  * and a tag that differs from one the card has only in case is the one it has,
  * as the server compares them.
  */
@@ -23,11 +24,24 @@ interface TaggedCard {
 const hasTag = (list: readonly string[], tag: string) =>
   list.some((item) => tagKey(item) === tagKey(tag));
 
-export const typedTag = (value: string): string => tagKey(value);
+export const typedTag = (value: string): string => tagKey(typedTagName(value));
 
-/** Comma-separated tags as one edit names them. */
-export const parseTagList = (value: string): string[] =>
-  normalizeTagList(value.split(",").map(typedTag));
+/**
+ * Comma-separated tags as one edit names them. `existing` (tags picked from a
+ * card or being removed) stay as written.
+ */
+export const parseTagList = (
+  value: string,
+  existing: readonly string[] = []
+): string[] =>
+  normalizeTagList(
+    value
+      .split(",")
+      .map((tag) =>
+        existing.includes(tag.trim()) ? tag.trim() : typedTag(tag)
+      ),
+    existing
+  );
 
 export const findTag = (
   tags: readonly string[] | undefined,

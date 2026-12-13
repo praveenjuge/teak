@@ -86,6 +86,9 @@ class CardEditTest {
     @Test
     fun `tags are trimmed and lowercase`() {
         assertEquals("inspiration", CardEdit.normalizeTag("  Inspiration "))
+        assertEquals("reading", CardEdit.normalizeTag("## Reading"))
+        assertEquals("c#", CardEdit.normalizeTag("c#"))
+        assertEquals("", CardEdit.normalizeTag("#"))
     }
 
     @Test

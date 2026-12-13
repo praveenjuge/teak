@@ -12,6 +12,7 @@ import {
   explainInvalidTagName,
   normalizeTagList,
   tagKey,
+  typedTagName,
 } from "@teak/shared/tags";
 import { patchCard } from "../cards/cardWrites";
 import {
@@ -58,7 +59,7 @@ const hasRules = (fields: Pick<FolderDoc, "autoFileQuery" | "autoTags">) =>
 
 const normalizeAutoTags = (tags: readonly string[]): string[] => {
   for (const tag of tags) {
-    const reason = explainInvalidTagName(tag);
+    const reason = explainInvalidTagName(typedTagName(tag));
     if (reason) {
       throw invalidInput(reason);
     }
