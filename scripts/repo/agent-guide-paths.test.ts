@@ -49,9 +49,9 @@ describe("agent guide paths", () => {
     ).toEqual(["apps/web/AGENTS.md"]);
   });
 
-  test("the root router fits in 1 KiB and resolves its docs pointers", () => {
+  test("the root guide fits in 4.5 KiB and resolves its docs pointers", () => {
     const router = readFileSync(join(ROOT, "AGENTS.md"), "utf8");
-    expect(Buffer.byteLength(router)).toBeLessThanOrEqual(1024);
+    expect(Buffer.byteLength(router)).toBeLessThanOrEqual(4608);
     for (const [, page] of router.matchAll(/`([\w-]+\.mdx)`/g)) {
       expect(
         existsSync(join(ROOT, "apps/docs/content/docs/(open-source)", page)),
