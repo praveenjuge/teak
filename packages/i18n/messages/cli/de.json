@@ -299,7 +299,7 @@
   },
   "options": {
     "limit": {
-      "invalid": "limit muss eine positive Zahl sein",
+      "invalid": "limit muss eine ganze Zahl ab 1 sein",
       "help": "wie viele Karten aufgelistet werden"
     },
     "time": {

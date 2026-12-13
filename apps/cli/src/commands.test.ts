@@ -1022,11 +1022,17 @@ describe("teak CLI guidelines", () => {
       'Invalid value for flag --type: "spaceship". type must be one of:'
     );
     expect(error.problems[1]).toBe(
-      'Invalid value for flag --limit: "zero". limit must be a positive number'
+      'Invalid value for flag --limit: "zero". limit must be a whole number of 1 or more'
     );
     expect(requests).toHaveLength(0);
     const text = await teak("ls", "--limit", "zero", "--type", "spaceship");
-    expect(text.stderr).toContain("limit must be a positive number");
+    expect(text.stderr).toContain("limit must be a whole number of 1 or more");
+    // 1.5 is positive but not whole, so the message names the real rule.
+    const fraction = await teak("ls", "--limit", "1.5");
+    expect(fraction.code).toBe(EXIT.usage);
+    expect(fraction.stderr).toContain(
+      'Invalid value for flag --limit: "1.5". limit must be a whole number of 1 or more'
+    );
     expect(text.stderr).toContain("type must be one of");
   });
 
