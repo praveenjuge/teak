@@ -62,8 +62,10 @@ const normalizeAutoTags = (
   tags: readonly string[],
   saved: readonly string[] = []
 ): string[] => {
+  const savedKeys = new Set(saved.map(tagKey));
   for (const tag of tags) {
-    const name = saved.includes(tag.trim()) ? tag.trim() : typedTagName(tag);
+    // The name storage keeps (`normalizeTagList`), checked before it's saved.
+    const name = savedKeys.has(tagKey(tag)) ? tag.trim() : typedTagName(tag);
     const reason = explainInvalidTagName(name);
     if (reason) {
       throw invalidInput(reason);

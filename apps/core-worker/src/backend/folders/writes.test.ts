@@ -356,6 +356,11 @@ describe("folder auto-tags with a #", () => {
       autoTags: ["#reading", "#web"],
     });
     expect(folderRow(saved)?.autoTags).toEqual(["#reading", "web"]);
+    await app("folders:updateFolder", {
+      folderId: saved,
+      autoTags: ["#Reading", "web"],
+    });
+    expect(folderRow(saved)?.autoTags).toEqual(["#Reading", "web"]);
   });
 });
 

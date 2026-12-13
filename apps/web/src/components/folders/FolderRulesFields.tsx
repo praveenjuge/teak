@@ -103,7 +103,8 @@ export function useFolderRulesForm(
 
   // A new auto-tag loses its leading `#`s, as the server saves it.
   const pendingTag = typedTagName(tagInput);
-  const tagProblem = pendingTag ? explainInvalidTagName(pendingTag) : null;
+  // Typed text that cleans to nothing ("#") says "Name the tag" and blocks Save.
+  const tagProblem = tagInput.trim() ? explainInvalidTagName(pendingTag) : null;
   const atTagLimit = tags.length >= MAX_FOLDER_AUTO_TAGS;
   const nextTags =
     pendingTag && !tagProblem && !atTagLimit ? withTag(tags, pendingTag) : tags;

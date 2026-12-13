@@ -137,6 +137,15 @@ describe("FolderNameDialog rules", () => {
     );
   });
 
+  test("a typed # alone says to name the tag", async () => {
+    await render();
+    await act(() => {
+      button("Add a rule")?.click();
+    });
+    await typeInto(labelled("Add these tags"), "#");
+    expect(text()).toContain("Name the tag");
+  });
+
   test("a saved #secret auto-tag isn't a hidden tag, so it doesn't warn", async () => {
     await render(folder({ autoTags: ["#secret"], autoFile: null }));
     expect(text()).toContain("#secret");

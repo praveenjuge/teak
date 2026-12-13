@@ -222,7 +222,7 @@ function TagManagerForm({
                 : {
                     kind: mode,
                     from: tag.name,
-                    to: mode === "merge" ? mergeTo : trimmed,
+                    to: mode === "merge" ? mergeTo : typedTagName(trimmed),
                   }
             );
           }
