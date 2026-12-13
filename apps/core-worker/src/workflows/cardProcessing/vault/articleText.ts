@@ -113,7 +113,6 @@ interface SaveArticleTextArgs {
   truncated: boolean;
 }
 
-/** `saveArticleTextHandler`. */
 export const saveArticleText = (
   ctx: WriteContext,
   args: SaveArticleTextArgs
@@ -190,7 +189,6 @@ export const saveArticleText = (
   return true;
 };
 
-/** `recordNoArticle`: the saved copy holds no article. */
 export const recordNoArticle = (
   ctx: WriteContext,
   { cardId, wordCount }: { cardId: string; wordCount?: number }
@@ -265,7 +263,6 @@ export const markArticleStage = (
   return true;
 };
 
-/** `saveArticleSummary`: the AI's summary of a ready article. */
 export const saveArticleSummary = (
   ctx: WriteContext,
   { aiSummary, cardId }: { aiSummary: string; cardId: string }

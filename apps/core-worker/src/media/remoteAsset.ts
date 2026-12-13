@@ -159,7 +159,6 @@ export const remoteAsset = (
     };
   });
 
-/** `remoteAsset` for async code, throwing what it threw before. */
 export const storeRemoteAsset = (
   env: RemoteAssetEnv,
   params: FilesRemoteAssetParams,

@@ -197,7 +197,6 @@ const ReaderImagesContext = createContext<ReaderImages>({
 function ReaderImage({ alt, src, title: caption }: MarkdownImage) {
   const { cardId, imageUrls } = useContext(ReaderImagesContext);
   // Only the article's own images: a reference to an image it doesn't have,
-  // or any other address, renders nothing.
   const index = parseArticleImageToken(src);
   const url = index === null ? undefined : imageUrls[index];
   if (!url || index === null) {
@@ -271,7 +270,6 @@ export function ArticleReader({
   );
 
   const markdown = loaded.status === "ready" ? loaded.markdown : undefined;
-  // A long article is lexed in the text preview worker (`offThread.ts`).
   const tokens = useMarkdownTokens(markdown);
   const body = useMemo(
     () =>

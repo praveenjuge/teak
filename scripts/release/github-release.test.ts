@@ -57,7 +57,6 @@ const missing: GhAnswer = {
 };
 const ok: GhAnswer = { status: 0, stderr: "", stdout: "{}" };
 
-/** A fake `gh` that answers `release view` from `views` in order. */
 const fakeGh = (views: GhAnswer[]) => {
   const calls: (readonly string[])[] = [];
   const layer = Layer.succeed(Gh, {

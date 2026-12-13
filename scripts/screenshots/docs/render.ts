@@ -139,7 +139,6 @@ const webHtml = Effect.fnUntraced(function* (
   return `<div class="panel" style="left:${left}px;top:${top}px;width:${w}px;height:${h}px"><img class="shot" src="${src}"></div>${markers(meta, left, top, scale)}`;
 });
 
-/** Waits for fonts, images and CSS background images to load. */
 const settle = (page: Page) =>
   promised(
     "waiting for images and fonts",

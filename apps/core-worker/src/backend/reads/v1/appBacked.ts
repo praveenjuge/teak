@@ -15,10 +15,6 @@ import { type V1Answer, type V1Call, V1Error, v1Json } from "./envelope";
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
-/**
- * A handler's result in the public shape: `_id` becomes `id`, and
- * `_creationTime` becomes `createdAt` unless the document has its own.
- */
 export const publicShape = (value: unknown): Json => {
   if (Array.isArray(value)) {
     return value.map(publicShape);
@@ -58,15 +54,12 @@ export const decodeInput = <A>(
 };
 
 export interface AppBacked<C> {
-  /** The handler's arguments, from the call's path, query and body. */
   input?: (call: C) => Record<string, unknown>;
-  /** The answer, from the handler's result in the public shape. */
   output?: (result: Json, call: C) => V1Answer;
 }
 
 const ok = (result: Json): V1Answer => v1Json(200, result);
 
-/** A `/v1` read run by an app read's handler. */
 export const appBackedRead =
   (
     fn: AppApiFunctionName,
@@ -98,7 +91,6 @@ export const contractQuery = (
   return decoded.value;
 };
 
-/** `?cursor=` and `?limit=`, decoded, as the app's pagination options. */
 export const pageArgs = (
   id: PublicApiOperationId,
   query: URLSearchParams,
@@ -113,7 +105,6 @@ export const pageArgs = (
   };
 };
 
-/** A handler's `{ page, isDone, continueCursor }` as the API's page. */
 export const pageAnswer = (result: unknown): V1Answer => {
   const { page, isDone, continueCursor } = result as {
     continueCursor: string | null;

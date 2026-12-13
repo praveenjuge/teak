@@ -20,7 +20,6 @@ import { vaultSqlClient } from "../vault/vaultStorage";
 
 type Params = (string | number | null)[];
 
-/** A Durable Object's state over `db`. */
 export const fakeState = (db: Database) => {
   let woken: Promise<unknown> = Effect.runPromise(Effect.void);
   let alarm: number | null = null;
@@ -99,14 +98,12 @@ export const fakeState = (db: Database) => {
       woken = fn();
       return woken;
     },
-    // No live sockets in tests (vault/live.ts).
     getWebSockets: (): WebSocket[] => [],
     setWebSocketAutoResponse: () => undefined,
   };
   return { alarm: () => alarm, state, woken: () => woken };
 };
 
-/** Writes rows of a vault table straight into a woken vault's `db`. */
 export const putVaultRows = (db: Database, table: string, rows: Row[]) => {
   const spec = documentTable(table);
   if (spec?.home !== "vault") {
@@ -121,7 +118,6 @@ export const putVaultRows = (db: Database, table: string, rows: Row[]) => {
   }
 };
 
-/** A UserVault over `db` and its state, once it has woken and migrated. */
 export const wakeVaultState = Effect.fn("wakeVaultState")(function* (
   db: Database,
   env: Partial<Env> = {}
@@ -137,20 +133,17 @@ export const wakeVaultState = Effect.fn("wakeVaultState")(function* (
 export const wakeVaultWithState = (db: Database, env: Partial<Env> = {}) =>
   Effect.runPromise(wakeVaultState(db, env));
 
-/** A UserVault over `db`, once it has woken and migrated. */
 export const wakeVault = (db: Database, env: Partial<Env> = {}) =>
   Effect.runPromise(
     Effect.map(wakeVaultState(db, env), (state) => state.vault)
   );
 
-/** The vault handle reads and writes use, over a woken vault's `db`. */
 export const testVault = (db: Database): VaultDb => ({
   sql: vaultSqlClient(
     fakeState(db).state.storage as unknown as DurableObjectStorage
   ),
 });
 
-/** A D1 database over `db`. A batch is one transaction, as on D1. */
 export const fakeD1 = (db: Database) => {
   const statement = (sql: string, params: Params = []) => ({
     sql,
@@ -196,7 +189,6 @@ export const fakeD1 = (db: Database) => {
   } as unknown as D1Database;
 };
 
-/** A test's handle on D1 `teak-global`: the backend's `GlobalDb`. */
 export const testGlobal = (d1: D1Database): GlobalDb => globalHandle(d1);
 
 const fieldValue = (column: Column, value: unknown): unknown => {
@@ -212,10 +204,6 @@ const fieldValue = (column: Column, value: unknown): unknown => {
   return value;
 };
 
-/**
- * Every row of `table` that `where` picks, keyed by field name, flags as
- * booleans and JSON parsed, NULL as null.
- */
 export const selectRows = <R = Record<string, unknown>>(
   db: GlobalDb,
   table: AnyTable,
@@ -240,7 +228,6 @@ export const selectRows = <R = Record<string, unknown>>(
     })
   );
 
-/** Sets fields (by field name) on the rows of `table` that `where` picks. */
 export const updateRows = (
   db: GlobalDb,
   table: AnyTable,
@@ -270,14 +257,12 @@ export const updateRows = (
     })
   );
 
-/** The SQL statements of a migration file, as wrangler applies them. */
 export const migrationStatements = (text: string): string[] =>
   text
     .split("--> statement-breakpoint")
     .map((statement) => statement.trim())
     .filter((statement) => statement.length > 0);
 
-/** The migration files of `folder` (migrations/global or migrations/vault), in order. */
 export const migrationFiles = (folder: "global" | "vault") => {
   const dir = join(import.meta.dir, "../../../migrations", folder);
   return readdirSync(dir)
@@ -299,6 +284,5 @@ export const applyMigrations = (
   return sqlite;
 };
 
-/** An empty D1 `teak-global` with every migration applied. */
 export const migratedGlobalDb = () =>
   applyMigrations(new Database(":memory:"), "global");

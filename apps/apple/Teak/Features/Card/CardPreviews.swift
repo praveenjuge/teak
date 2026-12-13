@@ -125,8 +125,6 @@ struct AnimatedImage: View {
         }
     }
 
-    /// Every frame decoded once at up to 1,200 pixels, off the main thread: a full-size animation can be
-    /// hundreds of megabytes otherwise.
     nonisolated private static func frames(_ data: Data) -> [(CGImage, Double)] {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return [] }
         let options = [kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -155,8 +153,6 @@ struct VideoPreview: View {
                     .aspectRatio(ratio, contentMode: .fit)
                     .frame(maxHeight: 520)
                     .clipShape(.rect(cornerRadius: 16))
-                    // One player for the card, started from its controls: opening or returning to a card
-                    // doesn't cut off other audio or restart the video.
                     .onAppear {
                         guard player == nil else { return }
                         #if os(iOS)
@@ -203,7 +199,6 @@ final class AudioPlayback {
             player.pause()
         } else {
             #if os(iOS)
-            // Plays even when the ring switch is on silent.
             try? AVAudioSession.sharedInstance().setCategory(.playback)
             try? AVAudioSession.sharedInstance().setActive(true)
             #endif
@@ -525,7 +520,6 @@ struct PalettePreview: View {
         }
     }
 
-    /// A compact width shows the popover as a sheet.
     private var isCompact: Bool {
         #if os(iOS)
         sizeClass == .compact
@@ -629,7 +623,6 @@ private struct AddColorSheet: View {
         }
     }
 
-    /// The picked color as `#RRGGBB` in sRGB, clamping wide-gamut picks to the nearest sRGB color.
     private static func hex(_ color: CGColor) -> String? {
         guard let srgb = CGColorSpace(name: CGColorSpace.sRGB),
               let components = color.converted(to: srgb, intent: .defaultIntent, options: nil)?.components,

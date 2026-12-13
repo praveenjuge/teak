@@ -38,31 +38,18 @@ export const queryOrder = (state: {
     : { sort: normalizeCardListSort(state.sort) };
 
 export interface SearchUrlState {
-  /**
-   * The time filter's label (`date=This Week`), read again on load, so a
-   * relative date keeps meaning the current week, month or day.
-   */
   date?: string;
   hexes?: string[];
   hues?: ColorHueBucket[];
   q: string;
   seed?: number;
   sort: LibrarySort;
-  /**
-   * Newest was picked over a search's default Best match, so the URL names
-   * it (`sort=newest`) and a reload keeps it.
-   */
   sortPicked?: boolean;
   styles?: VisualStyle[];
   tag?: string;
   types: CardType[];
 }
 
-/**
- * Longest tag the URL keeps. A tag has at most 64 characters, but some
- * letters grow when lowercased (a capital İ becomes two), so the lowercased
- * name the tag list uses can be longer.
- */
 const MAX_URL_TAG_LENGTH = 256;
 
 export function parseTagParam(value: string | null): string {
@@ -146,10 +133,6 @@ export function parseColorParam(value: string | null): {
   return { hexes, hues };
 }
 
-/**
- * Reads a `date=` label back into a time filter. A range's label joins its
- * ends with an en dash, which the time parser reads as "to".
- */
 export function timeFilterFromUrl(
   date: string | undefined,
   options: { now?: Date; weekStart?: 0 | 1 } = {}
@@ -170,7 +153,6 @@ export function parseDateParam(value: string | null): string {
 export const parseLibrarySort = (value: string | null): LibrarySort =>
   value === "revisit" ? value : normalizeCardListSort(value);
 
-/** The URL params a search is read from and written to. */
 export const SEARCH_URL_PARAMS = [
   "q",
   "sort",
@@ -267,10 +249,6 @@ export function serializeSearchUrlState(
   return libraryQuery(next);
 }
 
-/**
- * A link to a library page showing this search: `/?tag=design`. Every link
- * into a search writes it this way, so it reads back the same.
- */
 export const librarySearchHref = (
   pathname: string,
   search: Partial<SearchUrlState>
@@ -296,14 +274,6 @@ export const sameMembers = <T>(
 ): boolean =>
   left.length === right.length && left.every((item) => right.includes(item));
 
-/**
- * The search a URL state asks for, as the page compares it: the search text
- * as the URL keeps it (trimmed and cut to its limit), with any `type:`
- * qualifier moved into the types. The search box turns a `type:` qualifier
- * into the View menu's type filter, so `?q=type:image` and `?type=image` are
- * the same search, and so are a typed search and the shorter one the URL
- * echoes back.
- */
 export function comparableSearch(state: SearchUrlState): {
   q: string;
   types: CardType[];
@@ -361,11 +331,6 @@ export const isSameSearchUrlState = (
   );
 };
 
-/**
- * Whether going from `previous` to `next` is a step Back returns from: a new
- * sort, type, tag or filter. Typing only replaces the entry, and so does a
- * `type:` typed into the search box turning into the same picked type.
- */
 export const isSearchUrlStep = (
   previous: SearchUrlState,
   next: SearchUrlState

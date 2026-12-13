@@ -1,11 +1,6 @@
 name: Apple Release Status
 
 on:
-  # App Store Connect's webhook starts a run on each version state change
-  # (POST /app-store-connect/events on the Core Worker, source
-  # app-store-connect), so the Mac release starts soon after iOS goes live.
-  # The daily run catches anything a webhook missed. A run only comments on
-  # a release issue when a state changes.
   schedule:
     - cron: "17 6 * * *"
   workflow_dispatch:
@@ -72,8 +67,6 @@ jobs:
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
         run: bun --no-env-file scripts/ci/apple-release.ts asc-key
 
-      # The schedule and the webhook ship the Mac once iOS is live
-      # (scripts/ci/apple/status.ts).
       - name: Check every pending Apple release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

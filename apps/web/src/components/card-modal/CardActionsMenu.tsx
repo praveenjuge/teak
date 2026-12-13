@@ -55,7 +55,6 @@ interface CardActionsMenuProps {
   trigger: ReactElement;
 }
 
-/** The open card's "More actions" menu, or nothing when it has no items. */
 export function CardActionsMenu({
   canCopy,
   canDownload,
@@ -93,8 +92,6 @@ export function CardActionsMenu({
   const favoriteLabel = actionLabel("favorite");
   const copyLabel = actionLabel("copy");
 
-  // On a wide screen the sidebar's icon row holds favorite, done, copy and
-  // folders, so the menu keeps only what's left. Phones keep them all.
   const menuGroups: ReactNode[][] = [];
   if (isMobile && !isDeleted) {
     menuGroups.push([

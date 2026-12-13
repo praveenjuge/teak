@@ -16,13 +16,9 @@ import type { ReadContext } from "../context";
 // the API's JSON 500. Every answer carries the gateway's CORS headers and a
 // request ID (`withPublicApiGatewayHeaders`).
 
-/** One authorized `/v1` read, as its handler receives it. */
 export interface V1Call {
-  /** Decoded path parameters, by the names in the operation's path. */
   params: Readonly<Record<string, string>>;
-  /** The query string. */
   query: URLSearchParams;
-  /** The request's URL: answers build links from it. */
   url: string;
 }
 
@@ -39,7 +35,6 @@ export type V1Read = (
 
 export type V1Reads = Partial<Record<PublicApiOperationId, V1Read>>;
 
-/** A refusal with the public API's code, status and extra fields. */
 export class V1Error extends Error {
   readonly code: string;
   readonly extras: Record<string, unknown>;
@@ -64,13 +59,11 @@ export const v1Json = (status: number, body: unknown): V1Answer => ({
   body,
 });
 
-/** The headers every `/v1` answer carries (`withPublicApiGatewayHeaders`). */
 export const gatewayHeaders = (): [string, string][] => [
   ...Object.entries(PUBLIC_API_CORS_HEADERS),
   ["X-Request-Id", uuidUnsafe()],
 ];
 
-/** A `/v1` answer as it leaves the backend, with the gateway's headers. */
 export const respond = (answer: V1Answer): ReadResponse => ({
   status: answer.status,
   body: JSON.stringify(answer.body),
@@ -82,7 +75,6 @@ export const respond = (answer: V1Answer): ReadResponse => ({
   ],
 });
 
-/** A `/v1` read's failure as the public API answers it. */
 const v1ReadFailure = (error: unknown): Effect.Effect<ReadResponse> => {
   if (error instanceof V1Error) {
     return Effect.succeed(
@@ -128,7 +120,6 @@ const v1ReadFailure = (error: unknown): Effect.Effect<ReadResponse> => {
   );
 };
 
-/** Runs one `/v1` read and answers it as the public API does. */
 export const v1ReadAnswer = Effect.fn("v1ReadAnswer")(function* (
   read: V1Read,
   ctx: ReadContext,
@@ -140,7 +131,6 @@ export const v1ReadAnswer = Effect.fn("v1ReadAnswer")(function* (
   );
 });
 
-/** `v1ReadAnswer` as a Promise. */
 export const runV1Read = (
   read: V1Read,
   ctx: ReadContext,

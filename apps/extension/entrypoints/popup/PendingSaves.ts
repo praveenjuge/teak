@@ -7,9 +7,6 @@ import { causeMessage, isErrorAnswer, messageOf } from "./answers";
 import { Extension } from "./Extension";
 import { Button, I18n, translate } from "./view";
 
-// ---------------------------------------------------------------------------
-// Pending saves: the saves that wait for the account, with retry and discard.
-
 const PendingSavesMessage = UiSchema.TaggedEnum({
   ClickedDiscard: {},
   ClickedRetry: {},

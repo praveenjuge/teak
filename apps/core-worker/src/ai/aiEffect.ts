@@ -55,7 +55,6 @@ export const aiFailure = (
     : new AiCallFailed({ cause: thrown });
 };
 
-/** Capture the caller before execution can cross a fiber boundary. */
 export const provideAi = <A, E>(
   env: WorkersAiEnv,
   effect: Effect.Effect<A, E, WorkersAi>

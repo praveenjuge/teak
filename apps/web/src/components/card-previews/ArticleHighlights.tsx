@@ -107,8 +107,6 @@ function NoteEditor({
 }) {
   const t = useTranslations("cardPreviews.highlights");
   const [draft, setDraft] = useState(highlight.note ?? "");
-  // A note the reader has not touched follows the saved one, which another
-  // session, or a merged highlight, can change while this is open.
   const touched = useRef<boolean>(false);
   const savedNote = highlight.note ?? "";
   useScoped(
@@ -122,7 +120,6 @@ function NoteEditor({
   );
   const used = highlightLength(draft);
   const save = () => onSave(draft);
-  // Closing with Esc or a click outside unmounts the field without a blur.
   const latest = useRef({ draft, onSave });
   latest.current = { draft, onSave };
   useScoped(
@@ -252,13 +249,8 @@ export function ArticleHighlights({
   const placedRef = useRef<PlacedHighlight[]>([]);
   const creating = useRef(false);
   const highlights = control.highlights ?? [];
-  // A highlight opened while its save is still going keeps its note open
-  // when the server's row replaces the temporary one.
   const open = findOpenHighlight(highlights, opened);
   const openId = open?.id ?? null;
-  // Once its text is no longer highlighted the note is closed for good: a
-  // highlight made there later does not open it again. Other article text
-  // closes it too, since the span points into the old one.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `articleKey` is the article's text changing
   useScoped(
     () =>
@@ -566,7 +558,6 @@ export function ArticleHighlights({
             anchor={anchor}
             aria-label={t("noteLabel")}
             className={cn("w-80 p-3")}
-            // Focus moves into the editor only for a new note.
             initialFocus={!open?.note}
             side="bottom"
           >

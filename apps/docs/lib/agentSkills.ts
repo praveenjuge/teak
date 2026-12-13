@@ -8,16 +8,11 @@ import { Yaml } from "effect/encoding";
 
 const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const SKILL_NAME_MAX = 64;
-/** The Agent Skills spec caps `description` at 1,024 characters. */
 export const SKILL_DESCRIPTION_MAX = 1024;
 const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u;
 
 export interface PublicSkillCheck {
   errors: string[];
-  /**
-   * How Blume publishes it: a lone `SKILL.md` verbatim, or a skill with
-   * other files as a `.tar.gz` archive.
-   */
   type: "archive" | "skill-md";
 }
 

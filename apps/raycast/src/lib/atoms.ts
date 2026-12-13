@@ -26,23 +26,18 @@ export const teakAtom = <A, E>(
   auth: AuthMode = "interactive",
 ) => runtimes[auth].atom(effect);
 
-/** A family of Teak reads keyed by a value (a card id, a search). */
 export const teakAtomFamily = <Arg, A, E>(
   read: (arg: Arg) => Effect.Effect<A, E, TeakClient>,
   auth: AuthMode = "interactive",
 ) => Atom.family((arg: Arg) => teakAtom(read(arg), auth));
 
 export interface TeakRead<A> {
-  /** The last answer, kept while a reload runs. */
   readonly data: A | undefined;
-  /** What went wrong, in words for the person, or null. */
   readonly error: string | null;
   readonly isLoading: boolean;
-  /** Runs the read again. */
   readonly reload: () => void;
 }
 
-/** A Teak read's state for a view. */
 export const useTeakRead = <A, E>(
   atom: Atom.Atom<AsyncResult.AsyncResult<A, E>>,
 ): TeakRead<A> => {

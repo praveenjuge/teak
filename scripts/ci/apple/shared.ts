@@ -1,7 +1,3 @@
-/**
- * What the Apple release steps share: the app's identity, each platform's
- * build settings, and asc and file helpers.
- */
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { Effect, FileSystem, Schema } from "effect";
@@ -63,7 +59,6 @@ export const PLATFORMS: Record<Platform["slug"], Platform> = {
   },
 };
 
-/** The workflow's platforms input as its job matrix. */
 const MATRIX: Record<string, readonly Platform[]> = {
   ios: [PLATFORMS.ios],
   macos: [PLATFORMS.macos],
@@ -77,7 +72,6 @@ export const matrixFor = (platforms: string) => {
   return include && { include };
 };
 
-/** The job's platform, from its PLATFORM variable. */
 export const currentPlatform = env("PLATFORM").pipe(
   Effect.flatMap((name) => {
     const found = Object.values(PLATFORMS).find(
@@ -91,14 +85,9 @@ export const currentPlatform = env("PLATFORM").pipe(
   })
 );
 
-/** A file in the job's temporary folder. */
 export const temp = (name: string) =>
   env("RUNNER_TEMP").pipe(Effect.map((dir) => join(dir, name)));
 
-/**
- * The first of `paths` in `value` that holds a string or number, as a
- * string, like jq's `.a.b // .c // empty`.
- */
 export const pick = (
   value: unknown,
   ...paths: readonly (readonly (string | number)[])[]
@@ -120,7 +109,6 @@ export const pick = (
   }
 };
 
-/** A JSON:API reply's `data` rows. */
 export const rowsOf = (value: unknown): readonly Record<string, unknown>[] => {
   const data =
     value !== null && typeof value === "object"
@@ -133,7 +121,6 @@ export const rowsOf = (value: unknown): readonly Record<string, unknown>[] => {
 export const versionState = (row: unknown) =>
   pick(row, ["attributes", "appVersionState"], ["attributes", "appStoreState"]);
 
-/** Runs `asc ... --output json` and answers what it printed. */
 export const asc = (args: readonly string[]) =>
   Asc.use((service) => service.run([...args])).pipe(
     Effect.map((reply) => reply as Record<string, unknown>),
@@ -146,7 +133,6 @@ export const ascMaybe = (args: readonly string[]) =>
 
 const Json = Schema.fromJsonString(Schema.Unknown);
 
-/** Parses JSON a command printed, failing with `label` in the message. */
 export const parseJson = (text: string, label: string) =>
   Schema.decodeUnknownEffect(Json)(text).pipe(
     Effect.mapError(
@@ -154,7 +140,6 @@ export const parseJson = (text: string, label: string) =>
     )
   );
 
-/** Reads a JSON file the workflow or an earlier step wrote. */
 export const readJsonFile = Effect.fn("apple.readJsonFile")(function* (
   path: string
 ) {
@@ -184,7 +169,6 @@ export const sha256File = Effect.fn("apple.sha256File")(function* (
   return createHash("sha256").update(bytes).digest("hex");
 });
 
-/** The release manifest a run attached for `platform`, named for the version. */
 export const manifestName = (slug: string, version: string) =>
   `teak-apple-${slug}-${version}-app-store.json`;
 
@@ -215,7 +199,6 @@ export const priorManifest = Effect.fn("apple.priorManifest")(function* (
   return yield* readJsonFile(path);
 });
 
-/** `asc auth status --validate`, printed as a table for the job log. */
 export const validateAsc = (keyPath?: string) =>
   exec(["asc", "auth", "status", "--validate", "--output", "table"], {
     echo: true,

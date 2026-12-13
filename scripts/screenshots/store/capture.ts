@@ -59,8 +59,6 @@ const demo = (command: string, extras: Record<string, string> = {}) => [
 const prepare = Effect.fn("prepareStatusBar")(function* (store: StoreId) {
   if (STORES[store].simulator) {
     const udid = yield* simulatorUdid(store);
-    // A 12-hour clock shows "9:41" rather than "09:41". It applies after the
-    // simulator restarts, so the first prepare reboots it.
     const defaults = ["xcrun", "simctl", "spawn", udid, "defaults"];
     const global = yield* execText([...defaults, "read", "-g"]);
     if (
@@ -121,7 +119,6 @@ const prepare = Effect.fn("prepareStatusBar")(function* (store: StoreId) {
       "1",
     ]);
     yield* exec(demo("enter"));
-    // SystemUI drops commands sent before it finishes entering demo mode.
     yield* Effect.sleep("500 millis");
     for (const step of [
       demo("clock", { hhmm: "0941" }),
@@ -187,8 +184,6 @@ const capture = Effect.fn("capture")(function* (
     const id = yield* macWindow(store, argv);
     yield* exec(["screencapture", "-x", "-o", `-l${id}`, file]);
   } else if (argv.includes("--as-is")) {
-    // asc brings Teak to the front first, which closes a share sheet or any
-    // other app's screen; this takes the screen exactly as it is.
     yield* exec([
       "xcrun",
       "simctl",

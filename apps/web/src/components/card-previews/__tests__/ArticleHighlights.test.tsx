@@ -20,7 +20,6 @@ const seed = async (key: string, markdown: string) => {
 const keyOf = (name: string) =>
   `users/u/cards/card_1/article-text/r1-${name.replace(/\W/gu, "")}.md`;
 
-// The real hooks, over a fake app API.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 

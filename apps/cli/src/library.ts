@@ -69,10 +69,6 @@ const mergeSearchMode = (
   page: CardsPage["searchMode"]
 ) => (page === "keyword" ? "keyword" : listing);
 
-/**
- * The first page of a listing, or with `all` every page up to `maxItems`
- * cards, read from the SDK's page stream.
- */
 export const collectPages = <E, R>(
   pages: Stream.Stream<CardsPage, E, R>,
   all: boolean,
@@ -80,8 +76,6 @@ export const collectPages = <E, R>(
 ): Effect.Effect<CardsPage, E, R> =>
   Effect.gen(function* () {
     let count = 0;
-    // The stream stops at the page that reaches the cap, so no page past
-    // it is asked for.
     const read = yield* pages.pipe(
       Stream.takeUntil((page) => {
         count += page.items.length;
@@ -108,7 +102,6 @@ const mergePages = (pages: readonly CardsPage[], all: boolean): CardsPage => {
   }
   return {
     items,
-    // Stopped at the cap: the listing says it isn't complete and where to go on.
     pageInfo: { hasMore: cursor !== null, nextCursor: cursor },
     ...(searchMode ? { searchMode } : {}),
     ...(first.relevanceRanked === undefined
@@ -118,14 +111,12 @@ const mergePages = (pages: readonly CardsPage[], all: boolean): CardsPage => {
   };
 };
 
-// A (y/N) question on stderr; stopping the command closes it.
 const confirm = (question: string) =>
   Effect.callback<boolean>((resume) => {
     const prompt = createInterface({
       input: process.stdin,
       output: process.stderr,
     });
-    // Ctrl+C at the question stops the command like anywhere else.
     prompt.on("SIGINT", () => {
       prompt.close();
       process.kill(process.pid, "SIGINT");
@@ -164,7 +155,6 @@ interface CardFailure {
   id: string;
 }
 
-/** Runs `run` on each id in turn, keeping going past failures. */
 const eachCard = <E, R>(
   ids: string[],
   run: (id: string) => Effect.Effect<unknown, E, R>
@@ -183,10 +173,6 @@ const eachCard = <E, R>(
     return { failed, succeeded };
   });
 
-/**
- * Runs one bulk operation over the ids, a hundred at a time, and sorts out
- * which worked: the same report `eachCard` gives, in one request per hundred.
- */
 const bulkEach = (
   api: TeakEffectClient,
   operation: BulkCardsOperation,
@@ -242,14 +228,11 @@ const failureJson = ({ error, id }: CardFailure) => ({
   message: failureMessage(error),
 });
 
-// Quotes an argument for a command people can paste back into a shell.
 export const shellArg = (value: string) =>
   /^[\w.:/@%+=-]+$/.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
 
 interface BatchReport {
-  /** What the items are, for the summary: "cards", "folders", "highlights". */
   noun: "cards" | "folders" | "highlights";
-  /** The command, after `teak`, that tries the failed items again. */
   retry: (ids: string[]) => string;
   total: number;
 }
@@ -331,8 +314,6 @@ export const deleteCards = Effect.fn("deleteCards")(function* (
     );
   }
   const api = yield* TeakClient;
-  // Only a card in Trash can be deleted forever, so every card goes there
-  // first; one already in Trash stays.
   const trashed = yield* bulkEach(api, "delete", ids);
   const forever = options.permanent
     ? yield* eachCard(trashed.succeeded, (id) =>
@@ -614,8 +595,6 @@ export const editTags = Effect.fn("editTags")(function* (
   options: GlobalOptions
 ) {
   const api = yield* TeakClient;
-  // Tags keep the case they're typed in, as `add --tags` saves them; only
-  // the comparison ignores case.
   const typed = names.map((name) => name.trim()).filter(Boolean);
   const wanted = typed.map((name) => name.toLowerCase());
   const card = yield* api.cards.get(id);
@@ -701,10 +680,6 @@ const EXPORT_KEEPS_GOING = text("export.keepsGoing");
 const isActive = (job: ExportJob | null) =>
   job?.status === "pending" || job?.status === "running";
 
-/**
- * Shows a wait's progress on one line of stderr while it runs, for a person
- * at a terminal, and clears it after.
- */
 const progressLine = <T, A, E, R>(
   describe: (value: T) => string | null,
   wait: (onProgress?: (value: T) => void) => Effect.Effect<A, E, R>
@@ -721,7 +696,6 @@ const progressLine = <T, A, E, R>(
   }).pipe(Effect.ensuring(Effect.sync(clearProgress)));
 };
 
-/** The SDK's wait options from the CLI's flags: 10 minutes unless --timeout. */
 const waitOptions = (
   options: { intervalMs?: number; timeout?: number },
   timedOut: (waited: string) => CliError
@@ -801,7 +775,6 @@ export const startExport = Effect.fn("startExport")(function* (
   const api = yield* TeakClient;
   yield* api.exports.start().pipe(
     Effect.catchTag("TeakApiError", (error) => {
-      // One already running is the one to wait for.
       if (error.code === "CONFLICT") {
         return Effect.void;
       }
@@ -1275,9 +1248,6 @@ const reportTagOperation = (operation: TagOperation, options: GlobalOptions) =>
     operation.status === "failed" ? setExitCode(EXIT.api) : Effect.void
   );
 
-// How many cards in the library carry a tag, matched ignoring case. The tag
-// list counts neither Archive nor Trash, while a tag change covers both, so
-// every message that shows this count says so.
 const tagCardCount = (api: TeakEffectClient, name: string) =>
   Effect.map(api.tags.list(), ({ items }) => {
     const wanted = name.trim().toLowerCase();
@@ -1306,7 +1276,6 @@ export const startTagOperation = Effect.fn("startTagOperation")(function* (
             dryRun: true,
             from,
             kind,
-            // Archive and Trash change too but aren't in this count.
             libraryCards: count,
             ...(to === undefined ? {} : { to }),
           }

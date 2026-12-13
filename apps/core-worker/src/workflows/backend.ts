@@ -22,11 +22,9 @@ const RPC_TIMEOUT_MS = 60_000;
 
 const BACKEND_UNAVAILABLE = "workflow_rpc_unavailable";
 
-/** The vault didn't answer: worth another try. */
 export const isBackendUnavailable = (error: unknown): boolean =>
   error instanceof Error && error.message.startsWith(BACKEND_UNAVAILABLE);
 
-/** The vault refused the call. */
 export class BackendError extends Error {
   readonly code: string | undefined;
   readonly data: unknown;
@@ -38,7 +36,6 @@ export class BackendError extends Error {
   }
 }
 
-/** A vault `RpcTarget`'s methods, as its stub answers them. */
 export type Remote<T> = {
   [K in keyof T as T[K] extends (...args: never[]) => unknown
     ? K
@@ -50,7 +47,6 @@ export type Remote<T> = {
 export type CompleteDispatchArgs = Parameters<typeof completeRun>[1];
 
 export interface Backend {
-  /** A card-processing run's calls; with `guard`, every call checks it. */
   cardProcessing: (options?: {
     guard?: WorkflowRpcGuard;
   }) => Remote<CardProcessingVault>;
@@ -59,7 +55,6 @@ export interface Backend {
   imports: () => Remote<ImportVault>;
 }
 
-/** An account's vault (src/backend/vault/userVault.ts), as a run sees it. */
 export interface VaultWorkflowCalls {
   cardProcessing: (
     vault: string,
@@ -132,10 +127,6 @@ export const createBackend = (
       })
     );
 
-  /**
-   * Each method of a pipeline's vault target, sent as one pipelined call:
-   * the target is opened, called and dropped together.
-   */
   const remote = <T extends object>(
     open: (stub: VaultWorkflowCalls, owner: string) => unknown
   ): Remote<T> =>

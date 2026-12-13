@@ -10,6 +10,5 @@
     "types": ["bun", "node"]
   },
   "include": ["src", "build.ts"],
-  // Checked against the Workers runtime's types (tsconfig.api-types.json).
   "exclude": ["src/responseTypes.check.ts"]
 }

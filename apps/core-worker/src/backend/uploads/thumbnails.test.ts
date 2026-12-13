@@ -13,10 +13,6 @@ import {
 import { documents, runTasks, writeApp, writeV1 } from "../test/writeCalls";
 import * as vault from "../vault/schema";
 
-// A link card's own image (`card/thumbnailOverride.ts`) and Save PDF
-// (`card/saveLinkedPdf.ts`, `card/linkedPdfs.ts`) in the backend, through the
-// app API and `/v1`.
-
 let world: Scenario;
 const core = fakeCore(() => world);
 const PREFIX = `${filesCardKeyPrefix("", TEAK_USER)}/`;
@@ -78,7 +74,6 @@ const events = () =>
     .filter((row) => row.kind === "analyticsEvent")
     .map((row) => (row.params as { event: string }).event);
 
-/** An image uploaded for the link, then set as its image. */
 const replaceImage = async () => {
   const upload = await writeApp(
     world,
@@ -123,7 +118,6 @@ describe("a link's own image", () => {
       override: { storageKey: override.storageKey },
       changeId: second.set.changeId,
     });
-    // Until Undo's window closes, the replaced image stays.
     await runTasks(world, Date.now());
     expect(deletedKeys()).not.toContain(override.storageKey);
     await runTasks(world, Date.now() + THUMBNAIL_UNDO_WINDOW_MS + 1000);

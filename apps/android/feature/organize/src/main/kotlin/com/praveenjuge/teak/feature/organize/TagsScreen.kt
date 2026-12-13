@@ -121,7 +121,6 @@ internal data class TagsActions(
 private fun formatCount(value: Int): String =
     NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(value)
 
-/** What a tag change says while it runs, once it's done, and when it fails. */
 @Composable
 private fun TagOperation.titleText(): String {
     val target = to.orEmpty()

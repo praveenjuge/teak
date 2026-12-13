@@ -8,12 +8,6 @@ import type { ClientCard } from "@/lib/cardTypes";
 import { relatedOnlyCardIds } from "../lib/relatedResults";
 import type { UseCardsSearchControllerResult } from "./useCardsSearchController";
 
-/**
- * The cards a search shows. `cards` is the server's answer for the URL's
- * search, or, while that loads, the answer before it (`isPlaceholderData`).
- * Either way they go through the search box's own checks, so words still
- * being typed narrow the grid at once.
- */
 export function useSearchResults(
   controller: UseCardsSearchControllerResult,
   cards: ClientCard[],
@@ -29,10 +23,6 @@ export function useSearchResults(
         : combineSearchQueries(folderQuery, searchTerms),
     [folderQuery, searchTerms]
   );
-  // A smart folder's own query narrows the list even before anything is
-  // typed, so its results go through the same checks a search's do: the
-  // server's word index matches any word, and only these checks keep the
-  // cards that hold every one.
   const filtersResults =
     hasActiveSearch ||
     (folderQuery !== undefined &&
@@ -69,8 +59,6 @@ export function useSearchResults(
     return filterOptions === null ? [] : filterLocalCards(cards, filterOptions);
   }, [cards, filterOptions, filtersResults]);
 
-  // Cards found only by meaning. Only the current answer says so: an older
-  // one's mark is for another search.
   const relatedIds = useMemo(
     () =>
       filtersResults && isCurrent && filterOptions
@@ -93,7 +81,6 @@ export function useSearchResults(
 
   return {
     displayCards,
-    /** Cards that hold the search's words, out of the ones shown or hidden. */
     exactCount: matchedCards.length - relatedCount,
     relatedCount,
     setShowRelated,

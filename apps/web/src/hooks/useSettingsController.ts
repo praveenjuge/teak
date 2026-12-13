@@ -17,21 +17,17 @@ import { ALL_SETTINGS_DATA, type SettingsData } from "../lib/settingsSections";
 import { useDeviceSessions } from "./useDeviceSessions";
 import { useServerErrors } from "./useServerErrors";
 
-/** The export has no download link (yet). */
 export class ExportUnavailable extends Data.TaggedError("ExportUnavailable") {
   override readonly message = "Download is not available.";
 }
 
-/** The account changed while a disconnect was on its way. */
 export class AccountChanged extends Data.TaggedError("AccountChanged") {
   override readonly message = "This account changed. Please try again.";
 }
 
 interface UseSettingsControllerOptions {
-  /** What to load beyond the account. Everything when left out. */
   load?: SettingsData;
   onDeleteAccount: Effect.Effect<void, unknown>;
-  /** `window.open` after an await is rejected by the popup blocker. */
   onDownloadFile?: (url: string) => void;
   onOpenExternal: (url: string) => void;
   onSignOut: Effect.Effect<void, unknown>;
@@ -195,7 +191,6 @@ export function useSettingsController({
       );
   };
 
-  // A new attempt starts without the last one's error.
   const openDeleteDialog = (open: boolean) => {
     if (open) {
       setDeleteError(null);

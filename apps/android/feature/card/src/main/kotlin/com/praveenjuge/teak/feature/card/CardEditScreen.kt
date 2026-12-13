@@ -161,7 +161,6 @@ private fun EditForm(
         modifier = Modifier
             .widthIn(max = 720.dp)
             .fillMaxWidth()
-            // Before the scroll, so the keyboard shrinks the viewport and the focused field scrolls above it.
             .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),

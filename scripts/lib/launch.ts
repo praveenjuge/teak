@@ -19,7 +19,6 @@ import { join } from "node:path";
 
 const ROOT = join(import.meta.dir, "../..");
 
-/** Whether node_modules holds what every script needs to load. */
 export const packagesInstalled = (root: string = ROOT): boolean =>
   existsSync(join(root, "node_modules/effect/package.json")) &&
   existsSync(join(root, "node_modules/@effect/platform-bun/package.json"));

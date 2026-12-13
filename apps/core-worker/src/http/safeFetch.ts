@@ -24,7 +24,6 @@ const asFailure = (cause: unknown) =>
         message: cause instanceof Error ? cause.message : String(cause),
       });
 
-/** A host is safe only if *every* address the resolver returns is public. */
 const resolveSafeUrl = Effect.fnUntraced(function* (
   rawUrl: string,
   resolveDns: DnsResolver
@@ -69,7 +68,6 @@ const resolveSafeUrl = Effect.fnUntraced(function* (
 export const assertUrlIsSafe = (url: string, resolveDns: DnsResolver) =>
   Effect.map(resolveSafeUrl(url, resolveDns), (resolved) => resolved.url);
 
-/** Follow redirects manually, checking every hop and keeping its deadline through body reads. */
 export const safeFetchEffect = Effect.fnUntraced(function* (
   rawUrl: string,
   resolveDns: DnsResolver,

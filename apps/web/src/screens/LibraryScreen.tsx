@@ -8,7 +8,6 @@ import type { LibraryView } from "../lib/libraryViews";
 import { CardsReadBoundary } from "./CardsReadBoundary";
 import { CardsScreen } from "./CardsScreen";
 
-/** The library, a view of it or a folder, driven by its URL. */
 export function LibraryScreen({
   folderId,
   view = "all",

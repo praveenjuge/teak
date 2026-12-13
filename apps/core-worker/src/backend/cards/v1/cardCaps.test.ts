@@ -77,7 +77,6 @@ beforeAll(async () => {
       })
     )
   );
-  // A tag on more rows than a search may read, on cards no longer there.
   await world.put(
     "cardSearchTags",
     Array.from({ length: 4100 }, (_, index) =>
@@ -209,7 +208,6 @@ describe("a listing's words read file text", () => {
     const big = (content: string) =>
       card({ type: "text", content, aiTranscriptCharCount: 1_200_000 });
     const filler = () => card({ type: "text", content: "filler" });
-    // Newest first: one big card, 99 fillers, then another, then 5 more.
     saved = 5_000_000;
     const older = [filler(), filler(), filler(), filler(), filler()];
     const second = big("second transcript");

@@ -6,10 +6,6 @@ import type { Row, SqlValue, TableCodec } from "./codec";
 
 const quote = (name: string) => `"${name}"`;
 
-/**
- * Inserts a row, or updates the stored one only where a column differs, so
- * writing the same document again changes nothing (`changes()` stays 0).
- */
 const upsertStatement = (codec: TableCodec) => {
   const names = codec.columns.map((column) => column.column);
   const table = quote(codec.name);
@@ -20,7 +16,6 @@ const upsertStatement = (codec: TableCodec) => {
   };
 };
 
-/** A row that couldn't be written, and why. */
 export interface FailedRow {
   error: string;
   id: string;
@@ -28,7 +23,6 @@ export interface FailedRow {
 
 export interface WriteResult {
   failed: FailedRow[];
-  /** Rows inserted or changed; 0 when every row was already stored. */
   written: number;
 }
 
@@ -37,7 +31,6 @@ const message = (error: unknown) =>
 
 const rowId = (codec: TableCodec, row: Row) => String(row[codec.key]);
 
-/** The part of `ctx.storage.sql` a vault write uses. */
 export interface SyncSql {
   exec: (
     query: string,
@@ -71,7 +64,6 @@ export const vaultStore = {
   },
 };
 
-/** The part of a D1 binding a global write uses. */
 export type GlobalDb = Pick<D1Database, "batch" | "prepare">;
 
 // D1 runs a batch as one transaction, so a refused row fails the batch; the

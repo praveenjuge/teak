@@ -64,7 +64,6 @@ const asThrown = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     )
   );
 
-/** What a served call runs: its operation, app function or kind. */
 const operationOf = (call: ReadCall | WriteCall): string => {
   if (call.kind === "v1") {
     return call.operationId;
@@ -73,10 +72,8 @@ const operationOf = (call: ReadCall | WriteCall): string => {
 };
 
 export class UserVault extends DurableObject<Env> {
-  /** The vault's services (vaultStorage.ts), built once as it wakes. */
   private readonly runtime: ManagedRuntime.ManagedRuntime<VaultServices, never>;
 
-  /** Offline sync (`src/sync/vaultSync.ts`), started by the first socket. */
   private readonly sync: VaultSync<VaultServices>;
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -100,12 +97,6 @@ export class UserVault extends DurableObject<Env> {
     ctx.blockConcurrencyWhile(() => this.run(vault.wake()));
   }
 
-  /**
-   * The live socket (`./live.ts`) and the sync socket
-   * (`src/sync/vaultSync.ts`): the Worker's `/app/live` and `/app/sync`
-   * routes checked the caller and named this vault, so only upgrades reach
-   * here.
-   */
   override fetch(request: Request): Response {
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
       return new Response("Expected a WebSocket upgrade", { status: 426 });
@@ -127,14 +118,9 @@ export class UserVault extends DurableObject<Env> {
   }
 
   override webSocketClose(ws: WebSocket, code: number): void {
-    // Closing our end too completes the close handshake.
-
-    // Already closed.
-
     Result.try(() => ws.close(code === 1005 ? 1000 : code, "Closed"));
   }
 
-  /** Runs a vault program for an RPC caller. */
   private run<A, E>(effect: Effect.Effect<A, E, VaultServices>): Promise<A> {
     return this.runtime.runPromise(asThrown(effect).pipe(sampleRun()));
   }
@@ -144,10 +130,6 @@ export class UserVault extends DurableObject<Env> {
     return this.runtime.runSync(asThrown(effect).pipe(sampleRun()));
   }
 
-  /**
-   * `effect` as the span `name` for `call`, joined to the app's trace
-   * `trace` names (a `traceparent`) and exported, when there is one.
-   */
   private traced<A, E, R>(
     name: string,
     call: ReadCall | WriteCall,
@@ -213,8 +195,6 @@ export class UserVault extends DurableObject<Env> {
   }
 
   setUpNewAccount(account: NewAccount): Promise<void> {
-    // Its onboarding cards and `user_signed_up` wait in the outbox, which
-    // only the alarm sends: a new account may make no write for a while.
     return this.run(
       vault.asOwner(
         account.teakUserId,
@@ -284,7 +264,6 @@ export class UserVault extends DurableObject<Env> {
             new Error("Dev seeding runs only on a local stack")
           );
         }
-        // What a seed failed with reaches the caller as it was thrown.
         return yield* vault.asOwner(
           teakUserId,
           Effect.flatMap(vault.background(teakUserId), (bg) =>
@@ -381,7 +360,6 @@ export class UserVault extends DurableObject<Env> {
     return this.runSync(vault.checkSearchIndexes);
   }
 
-  /** `run` as one vault write for the account (`vaultWrite`). */
   private write<A>(teakUserId: string, run: (ctx: WriteContext) => A) {
     return Effect.gen(function* () {
       const storage = yield* VaultStorage;
@@ -401,7 +379,6 @@ export class UserVault extends DurableObject<Env> {
     });
   }
 
-  /** `run` with the account's background context. */
   private inBackground<A>(
     teakUserId: string,
     run: (bg: BackgroundContext) => A | PromiseLike<A> | Effect.Effect<A>
@@ -416,7 +393,6 @@ export class UserVault extends DurableObject<Env> {
     );
   }
 
-  /** `run` with the vault's stores and `env`. */
   private withStores<A, E>(
     run: (stores: WriteStores, env: Env) => Effect.Effect<A, E>
   ) {
@@ -428,6 +404,5 @@ export class UserVault extends DurableObject<Env> {
   }
 }
 
-/** The account's vault stub (`Vaults.stub`), for code off Effect. */
 export const vaultFor = (env: Pick<Env, "USER_VAULT">, userId: string) =>
   Vaults.make(env.USER_VAULT).stub(userId);

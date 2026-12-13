@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import TeakCore
 
-// Tables and task lists in notes. How notes split into blocks is in markdownBlocks.json and how tasks tick is in
-// taskLists.json (SharedFixtureTests and TaskListRows below); these cover what the rows can't.
 
 private let linkId = "k17a8m9x2p3q4r5s6t7u8v9w0y1z2a3b"
 
@@ -55,7 +53,6 @@ private func toggled(_ markdown: String, line: Int) -> String? {
     return TaskLists.toggle(markdown, item: item)
 }
 
-/// Rows from `packages/shared/__tests__/fixtures/taskLists.json`, which the web and Android run too.
 struct TaskListRows: Decodable, Sendable {
     struct Order: Decodable, Sendable, CustomTestStringConvertible {
         let checked: [Bool]

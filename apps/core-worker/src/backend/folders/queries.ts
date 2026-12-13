@@ -8,8 +8,6 @@ import type { ReadContext } from "../reads/context";
 import { folderRuleRuns, folders } from "../vault/schema";
 import { vaultDocumentById, vaultDocuments, vaultRow } from "../vault/vaultSql";
 
-// Folders and their rule runs.
-
 export type FolderDoc = Doc<"folders">;
 type RuleRunDoc = Doc<"folderRuleRuns">;
 type VaultReader = Pick<ReadContext, "vault">;
@@ -19,7 +17,6 @@ export interface FolderRules {
   autoTags: string[];
 }
 
-/** `FolderSummary`: a folder as the apps and `/v1` read it. */
 export interface FolderSummary {
   _id: string;
   activeCardCount: number;
@@ -33,7 +30,6 @@ export interface FolderSummary {
   updatedAt: number;
 }
 
-/** One vault row by ID, or null. */
 const vaultDoc = <D>(
   ctx: VaultReader,
   table: typeof folders | typeof folderRuleRuns,
@@ -51,10 +47,6 @@ const folderRulesOf = (folder: FolderDoc): FolderRules => ({
         },
 });
 
-/**
- * A folder's cards out of Archive and Trash, counted from its rows
- * (`folder_cards_folder_deleted_archived_saved`).
- */
 const readFolderCardCount = (ctx: VaultReader, folderId: string): number => {
   const { sql } = ctx.vault;
   return (
@@ -64,7 +56,6 @@ const readFolderCardCount = (ctx: VaultReader, folderId: string): number => {
   );
 };
 
-/** `loadFolderSummary`. */
 export const folderSummary = (
   ctx: VaultReader,
   folder: FolderDoc
@@ -82,10 +73,6 @@ export const folderSummary = (
   updatedAt: folder.updatedAt,
 });
 
-/**
- * `readLiveFolders`: folders not being deleted, oldest first, one past the
- * limit at most.
- */
 export const readLiveFolders = (ctx: VaultReader): FolderDoc[] => {
   const { sql } = ctx.vault;
   return vaultDocuments<FolderDoc>(
@@ -95,7 +82,6 @@ export const readLiveFolders = (ctx: VaultReader): FolderDoc[] => {
   );
 };
 
-/** `listFoldersForUser`: by name, ignoring case and accents, then age. */
 export const listFolders = (ctx: VaultReader): FolderSummary[] =>
   readLiveFolders(ctx)
     .sort(
@@ -105,7 +91,6 @@ export const listFolders = (ctx: VaultReader): FolderSummary[] =>
     )
     .map((folder) => folderSummary(ctx, folder));
 
-/** `getFolderForUser`: the user's folder, unless it is being deleted. */
 export const getOwnFolder = (
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   folderId: string
@@ -114,7 +99,6 @@ export const getOwnFolder = (
   return folder && folder.deletingAt === undefined ? folder : null;
 };
 
-/** `requireFolderForUser`. */
 export const requireOwnFolder = (
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   folderId: string
@@ -129,7 +113,6 @@ export const requireOwnFolder = (
   return folder;
 };
 
-/** `FolderRuleRunSummary`. */
 export interface FolderRuleRunSummary {
   _id: string;
   canUndo: boolean;
@@ -142,7 +125,6 @@ export interface FolderRuleRunSummary {
   taggedCount: number;
 }
 
-/** `toFolderRuleRunSummary`. */
 const ruleRunSummary = (
   run: RuleRunDoc,
   now: number
@@ -161,7 +143,6 @@ const ruleRunSummary = (
     now < run.expiresAt,
 });
 
-/** The user's run of the folder's rules, or null. */
 export const findRuleRun = (
   ctx: Pick<ReadContext, "now" | "teakUserId" | "vault">,
   folderId: string,
@@ -171,7 +152,6 @@ export const findRuleRun = (
   return run && run.folderId === folderId ? ruleRunSummary(run, ctx.now) : null;
 };
 
-/** `getFolderRuleRunForUser`: the run, or NOT_FOUND. */
 export const requireRuleRun = (
   ctx: Pick<ReadContext, "now" | "teakUserId" | "vault">,
   folderId: string,

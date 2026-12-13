@@ -39,10 +39,6 @@ export const parseCardTitle = (value: unknown): ParsedCardTitle => {
   return title ? { kind: "title", title } : { kind: "clear" };
 };
 
-/**
- * A card's own title, by precedence: one the person typed, its link
- * preview's, then the stored one. Each surface adds its own fallbacks.
- */
 export const cardOwnTitle = (card: {
   metadataTitle?: string | null;
   metadataTitleEdited?: boolean;
@@ -56,7 +52,6 @@ export const cardOwnTitle = (card: {
 const CONTENT_PREVIEW_LENGTH = 280;
 const LINE_BREAK = /\r?\n/;
 
-/** The fields of a card its title is read from. */
 interface TitledCard {
   aiTranscriptPreview?: string;
   content?: string;
@@ -102,20 +97,10 @@ const blockText = (token: Token): string => {
   }
 };
 
-/**
- * One line of Markdown as the words it shows: `# Plan` reads `Plan`,
- * `- **Buy** milk` reads `Buy milk`. A line that shows no words stays as
- * typed.
- */
 const lineText = (line: string): string =>
   lexMarkdown(line).map(blockText).join(" ").replace(/\s+/g, " ").trim() ||
   line.trim();
 
-/**
- * The title the server gives a card (search summaries, card links): its own
- * title, its file name, its site, then its first line of text, without
- * its Markdown.
- */
 export const cardDisplayTitle = (
   card: TitledCard,
   previewText = cardPreviewText(card)

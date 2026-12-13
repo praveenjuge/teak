@@ -26,13 +26,11 @@ export const OTHER_USER = "teak_someone_else";
 
 let counter = 0;
 
-/** A new document ID: 32 characters of lowercase base32. */
 export const newId = () => {
   counter += 1;
   return `k${counter.toString(32).padStart(31, "0")}`;
 };
 
-/** A required-fields document of `table`, with `fields` on top. */
 export const doc = (
   table: string,
   fields: Record<string, unknown>
@@ -46,7 +44,6 @@ export const doc = (
   } as StoredDocument & { _id: string };
 };
 
-/** The user row a session resolves to. */
 export const userDoc = (overrides: Record<string, unknown> = {}) =>
   doc("users", {
     teakUserId: TEAK_USER,
@@ -60,16 +57,12 @@ export const userDoc = (overrides: Record<string, unknown> = {}) =>
 export interface Scenario {
   /** D1 `teak-global`, as a binding. */
   d1: D1Database;
-  /** The values the backend's reads take from its environment. */
   env: ReadEnv;
-  /** Writes documents where the copy would: the vault or D1. */
   put: (table: string, documents: StoredDocument[]) => Promise<void>;
   stores: ReadStores;
-  /** The same stores with the vault's transactions, for writes. */
   writeStores: WriteStores;
 }
 
-/** An empty vault and D1, migrated, with the backend's environment. */
 export const scenario = (): Promise<Scenario> =>
   Effect.runPromise(
     Effect.gen(function* () {
@@ -123,7 +116,6 @@ export const scenario = (): Promise<Scenario> =>
     })
   );
 
-/** `count` cards out of Trash, which the free plan counts. */
 export const putActiveCards = (world: Pick<Scenario, "put">, count: number) =>
   world.put(
     "cards",

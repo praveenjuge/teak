@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-    # The root version is the one that tags a release.
     paths:
       - "package.json"
 
@@ -30,9 +29,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Every commit, for the tag and ancestry checks, without the
-          # trees and files of past commits: full history of every branch
-          # is several times the size of one checkout.
           fetch-depth: 0
           filter: tree:0
       - name: Set up Bun and the release scripts' packages
@@ -40,9 +36,6 @@ jobs:
         with:
           install: "true"
 
-      # Reads the root version, checks every release manifest is lockstep,
-      # and whether this push moved it to the next release
-      # (scripts/ci/version-tag.ts).
       - name: Read, check and compare the root version
         id: version
         run: bun --no-env-file scripts/ci/version-tag.ts detect
@@ -55,8 +48,6 @@ jobs:
           TAG_NAME: ${{ steps.version.outputs.tag }}
         run: bun --no-env-file scripts/ci/version-tag.ts tag
 
-      # The one place a version's GitHub Release is created; the release
-      # workflows only upload their assets to it.
       - name: Create GitHub Release
         if: steps.tag.outputs.release_ready == 'true'
         env:
@@ -82,8 +73,6 @@ jobs:
         uses: ./.github/actions/setup-bun
         with:
           install: "true"
-      # The products and their workflows are PRODUCTS in
-      # scripts/ci/version-tag.ts.
       - name: Start each product's release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

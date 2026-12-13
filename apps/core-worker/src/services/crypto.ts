@@ -23,18 +23,15 @@ export const cryptoLayer: Layer.Layer<CryptoServices> = Layer.mergeAll(
   Signature.layerWebCrypto
 ).pipe(Layer.provideMerge(SecureRandom.layerWebCrypto));
 
-/** The WebCrypto-backed services, built once for the isolate. */
 export const cryptoContext = Effect.runSync(
   Layer.buildWithScope(cryptoLayer, Scope.makeUnsafe())
 );
 
-/** Runs a crypto Effect for code that is still Promise-based. */
 export const runCrypto = <A>(
   effect: Effect.Effect<A, never, CryptoServices>
 ): Promise<A> =>
   Effect.runPromise(Effect.provideContext(effect, cryptoContext));
 
-/** Runs a synchronous crypto Effect, such as one that only draws randomness. */
 export const runCryptoSync = <A>(
   effect: Effect.Effect<A, never, CryptoServices>
 ): A => Effect.runSync(Effect.provideContext(effect, cryptoContext));
@@ -110,7 +107,6 @@ const secureRandom: Effect.Effect<SecureRandom.SecureRandom["Service"]> =
     )
   );
 
-/** `length` lowercase hex characters of secure randomness. */
 export const randomHex = (length: number): Effect.Effect<string> =>
   Effect.flatMap(secureRandom, (random) =>
     Effect.map(random.randomBytes(Math.ceil(length / 2)), (bytes) =>
@@ -118,11 +114,9 @@ export const randomHex = (length: number): Effect.Effect<string> =>
     )
   );
 
-/** Secure random bytes. */
 export const randomBytes = (size: number): Effect.Effect<Uint8Array> =>
   Effect.flatMap(secureRandom, (random) => random.randomBytes(size));
 
-/** A random UUIDv4 string. */
 export const randomUuid: Effect.Effect<string> = Effect.flatMap(
   secureRandom,
   (random) => random.uuidV4()

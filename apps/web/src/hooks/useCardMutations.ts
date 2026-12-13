@@ -51,14 +51,12 @@ const updatePinned = (
 const pinnedCards = (client: AppStore) =>
   client.getQueryData<PinnedList>(PINNED)?.items as ClientCard[] | undefined;
 
-/** A note or link saved from the composer. */
 export interface NoteToSave {
   content: string;
   trashedDuplicate?: "report" | "restore";
   type?: CardType;
 }
 
-/** How a save went: a new card, a card saved again, or one in Trash. */
 export interface SavedNote {
   cardId: string;
   outcome: "created" | "inTrash" | "resaved";
@@ -90,8 +88,6 @@ const createNote = v1Write(
       ...(trashedDuplicate ? { trashedDuplicate } : {}),
     };
     const saveId = crypto.randomUUID();
-    // Offline, the save waits in the journal; it has no card id yet. A
-    // failed attempt isn't journaled: the card may have been saved.
     return offlineCapable(
       { event: "CardSaved", payload: { card: body, saveId } },
       sendV1Write("createCard", { body } as V1Input<"createCard">).pipe(
@@ -111,12 +107,10 @@ const createNote = v1Write(
   }
 );
 
-/** Saves text as a note, shown in the library at once (offline too). */
 export const useCreateNote = () => useMutation(createNote).run;
 
 const TEXT_EDITS = new Set(["content", "url", "notes", "metadataTitle"]);
 
-/** One card edit as the `/v1` write its field names. */
 const cardFieldWrite = ({
   cardId,
   field,
@@ -174,7 +168,6 @@ const cardFieldWrite = ({
   }
 };
 
-/** A card edit as the journal's event, when it can wait offline. */
 const cardFieldEvent = ({
   cardId,
   field,
@@ -241,7 +234,6 @@ export const useUpdateCardField = () => {
   );
 };
 
-/** What a bulk action did: the cards it changed and the ones it couldn't. */
 export interface BulkUpdateResult {
   failedIds: string[];
   updatedIds: string[];

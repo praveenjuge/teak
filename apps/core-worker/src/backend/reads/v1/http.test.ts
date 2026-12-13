@@ -6,9 +6,6 @@ import { type Scenario, scenario, userDoc } from "../../test/vaultScenario";
 import { serveWrite, type WriteCall } from "../../writes/serve";
 import { type ReadCall, serveRead } from "../serve";
 
-// `/v1` through `TeakApi` and `HttpApiBuilder` (./http.ts): the contract
-// routes and checks each request, and the vault answers it.
-
 const authKit = await fakeAuthKit();
 let world: Scenario;
 let failRead = false;
@@ -81,8 +78,6 @@ describe("/v1 through the HttpApi contract", () => {
       },
     });
     expect((await call("GET", "/v1/cards?limit=5")).status).toBe(200);
-    // Read as the vault reads them: a blank mode is no mode, a repeated
-    // parameter its first value, a limit above the most is the most.
     for (const query of ["mode=", "sort=%20", "limit=500", "q=a&q=b"]) {
       expect((await call("GET", `/v1/cards?${query}`)).status).toBe(200);
     }

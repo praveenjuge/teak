@@ -37,7 +37,6 @@ const CAPTURED_AT = Date.UTC(2026, 9, 19, 9);
 const markedUrl = (base: string, scenario: string) =>
   `${base}#${SCENARIO_MARKER}-${scenario}`;
 
-/** Inserts `defs` and patches each card's processing, unless seeded before. */
 const seedLinks = (
   bg: Parameters<SeedPack["seed"]>[0],
   defs: readonly CompletedCardDef[],
@@ -130,7 +129,6 @@ const archivePatch = (
       processingStatus: { archive: stageFailed(CAPTURED_AT, state.reason) },
     };
   }
-  // Only the Details row reads the copy, so none is stored.
   return {
     pageArchive: {
       bytes: state.bytes,

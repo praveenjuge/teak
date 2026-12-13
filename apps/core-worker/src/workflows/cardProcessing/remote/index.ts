@@ -36,7 +36,6 @@ export const remoteSourceFor = (
   return input.category === "book" && findIsbn(input) ? "open_library" : null;
 };
 
-/** The details a link's own site gives; null when it has none or failed. */
 export const remoteDetails = (
   input: RemoteLookupInput,
   deps: RemoteFetchDeps

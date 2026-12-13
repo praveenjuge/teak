@@ -6,7 +6,6 @@ import { extractFirstHttpUrl } from "../lib/capture";
 const Content = RequiredText("Provide text or a URL to save.");
 
 const save = Effect.fn("tools.saveCard")(function* (raw: unknown) {
-  // The text is saved as typed; the check only refuses a blank one.
   yield* decodeToolInput(Content)(raw);
   const content = String(raw);
   const url = extractFirstHttpUrl(content);

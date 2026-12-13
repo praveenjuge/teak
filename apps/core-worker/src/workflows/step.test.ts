@@ -48,7 +48,6 @@ describe("effectSteps", () => {
     expect(calls).toEqual([{ config, name: "load card" }]);
   });
 
-  // Only the message crosses a step: Workflows records what the body threw.
   test("a failed body throws what its call threw into the step", async () => {
     const { step } = recordingSteps();
     const error = new Error("Superseded: newer revision");

@@ -4,7 +4,6 @@ import { Csv } from "effect/encoding";
 import { ImportLimitExceeded } from "./sourceItems";
 
 const MAX_CSV_COLUMNS = 256;
-/** Rows re-read after an unclosed quote before every quote ends at its line. */
 const MAX_QUOTE_RECOVERIES = 3;
 
 export type CsvDelimiter = "," | ";" | "\t";
@@ -14,12 +13,10 @@ export interface CsvLimits {
   maxRows?: number;
 }
 
-/** What made a row unreliable; the row is still returned. */
 export type CsvRowProblem = "unclosed_quote" | "text_after_quote";
 
 export interface CsvRecords {
   numbers: number[];
-  /** Row index (into `rows`) to what was wrong with that row. */
   problems: Map<number, CsvRowProblem>;
   rows: string[][];
 }
@@ -51,7 +48,6 @@ export const strictCsvRows = (
       Stream.make(input).pipe(
         Stream.pipeThroughChannel(Csv.decodeString({ delimiter })),
         Stream.filter(kept),
-        // The header and `maxRows` rows, and one more to tell it's over.
         Stream.take(maxRows + 2),
         Stream.runCollect
       )
@@ -87,17 +83,10 @@ export function parseCsvRows(input: string, limits?: CsvLimits): string[][] {
 
 interface ScanOptions {
   delimiter: CsvDelimiter;
-  /** `first`: the first row's quotes end at its line; `all`: every row's. */
   lineQuotes: false | "first" | "all";
   maxRows: number;
 }
 
-/**
- * Reads records from `from`. When a quote is still open at the end of the
- * input, or closes across lines with text right after it, returns where its
- * row started, so the caller can read that row again with the quote ended at
- * its line.
- */
 function scanCsv(
   input: string,
   from: number,
@@ -116,7 +105,6 @@ function scanCsv(
   let rowStart = from;
   let inQuotes = false;
   let quoted = false;
-  // The open quote ran past the end of its line.
   let quoteSpannedLine = false;
   let index = from;
   const endField = () => {

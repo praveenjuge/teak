@@ -106,7 +106,6 @@ export const listAnchorOf = (card: CardDoc): ListAnchor => ({
   savedAt: savedAtOf(card),
 });
 
-/** Whether a relevance cursor continues a ranked search; undefined for none. */
 export const relevanceCursorRanked = (
   cursor: string | undefined
 ): boolean | undefined => {
@@ -119,7 +118,6 @@ export const relevanceCursorRanked = (
   }).pipe(Result.getOrUndefined);
 };
 
-/** A shuffle walk's place: a segment, and where in it (the backend's cursor). */
 export interface ShuffleWalkPosition {
   page: string | null;
   segment: number;

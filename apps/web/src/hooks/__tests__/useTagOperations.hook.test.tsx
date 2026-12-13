@@ -21,8 +21,6 @@ const toastError = mock(
   (_title: string, _options?: { action?: { onClick: () => void } }) => undefined
 );
 
-// The real hooks, over a fake app API: starting a change goes to
-// `startMutation`.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 
@@ -77,7 +75,6 @@ const render = async () => {
     )
   );
   await act(transport.settle);
-  // A running change is followed once it shows, and read on its own.
   await act(transport.settle);
 };
 

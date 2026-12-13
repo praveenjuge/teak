@@ -112,7 +112,6 @@ describe("withRetries", () => {
       })
     );
     expect(asked).toEqual([1, 2]);
-    // Timers can fire a little early or late; only the lower bound matters.
     expect(startedAt[1] - startedAt[0]).toBeGreaterThanOrEqual(25);
     expect(startedAt[2] - startedAt[1]).toBeGreaterThanOrEqual(55);
   });

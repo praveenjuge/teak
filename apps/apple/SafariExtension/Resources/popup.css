@@ -87,8 +87,6 @@ textarea::placeholder {
   color: var(--secondary, GrayText);
 }
 
-/* MARK: Status screens (checking, signed out, errors) */
-
 .popup {
   display: flex;
   flex-direction: column;
@@ -263,8 +261,6 @@ body:not(
   .actions {
   display: none;
 }
-
-/* MARK: The saved page, with its tags and note */
 
 .saved,
 .footer {

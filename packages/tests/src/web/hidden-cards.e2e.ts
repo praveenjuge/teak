@@ -14,7 +14,6 @@ test("a secret tag hides a card, Undo brings it back, and #secret shows it", asy
 
   await gotoApp(browser, "/");
   const grid = screen.getByRole("main");
-  // A tile's button is named after its text, so match the button alone.
   const hiddenTile = grid.getByRole("button", `Text: ${hidden}`);
   const shownTile = grid.getByRole("button", `Text: ${shown}`);
   await expect(hiddenTile).toBeVisible({ timeout: 30_000 });

@@ -22,10 +22,6 @@ import * as vault from "../../../backend/vault/schema";
 import { vaultRows } from "../../../backend/vault/vaultSql";
 import { cleanupExpiredExports, exportArtifactObjectKeys } from "./jobs";
 
-// A data export in the backend (`dataExport.ts`, `export/workflowRun.ts`):
-// canceling it, a dead run, `/v1`'s one-at-a-time and weekly limits, and the
-// weekly expiry. The e2e suite runs an export from start to a downloaded ZIP.
-
 const DAY = 24 * 60 * 60 * 1000;
 let world: Scenario;
 const core = fakeCore(() => world);
@@ -84,7 +80,6 @@ describe("the export Workflow's calls", () => {
     expect(
       (await writeApp(world, "dataExport:cancelExport", { jobId })).body
     ).toEqual({ canceled: false });
-    // Another account's job (or none) is not found.
     const missing = await writeApp(world, "dataExport:cancelExport", {
       jobId: "k0000000000000000000000000000zzz",
     });

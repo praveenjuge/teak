@@ -295,7 +295,6 @@ describe("search qualifiers in the controller", () => {
 });
 
 describe("a date phrase beside words", () => {
-  // A Tuesday, so `last week` is the week before.
   const now = new Date(2026, 0, 27, 12);
   const enter = (searchQuery: string) =>
     applyEnterToCardsSearchState({ ...baseState(), searchQuery }, { now });

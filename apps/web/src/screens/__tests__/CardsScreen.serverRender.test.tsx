@@ -40,7 +40,6 @@ async function renderArchive(
     startedAt: null,
   });
   client.setQueryData(folderQueries.list().queryKey, []);
-  // The Archive's first page, under the key the page loader prefetches.
   const archive = firstLoadQueries(new URL("https://app.example/archive")).find(
     readsPages
   );

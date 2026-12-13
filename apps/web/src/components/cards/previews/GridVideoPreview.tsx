@@ -158,12 +158,10 @@ function ScrubPreview({
   );
 }
 
-/** Someone who asked for less motion keeps the still and the play button. */
 const prefersReducedMotion = () =>
   typeof window !== "undefined" &&
   window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
-/** Long enough that moving back onto the card plays on without reloading. */
 export const HOVER_VIDEO_RELEASE_MS = 2000;
 
 function HoverVideoPreview({
@@ -200,7 +198,6 @@ function HoverVideoPreview({
       return Effect.void;
     }
     if (isHovering) {
-      // A refused play (autoplay rules) leaves the still in place.
       return Effect.tryPromise(() => video.play()).pipe(
         Effect.ignore,
         Effect.forkDetach

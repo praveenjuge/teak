@@ -1,10 +1,5 @@
 import type { ReactNode } from "react";
 
-/**
- * The row along the bottom of a link or document card, inside its frame:
- * icon, name, one short detail (a price, a file type) and the card's marks.
- * The Pinned row hides it by its `data-card-footer` attribute.
- */
 export function CardFooter({
   detail,
   icon,

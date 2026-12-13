@@ -89,7 +89,6 @@ class DefaultAccountRepositoryTest {
 
         account.start()
         advanceUntilIdle()
-        // Nothing reached the server: no sign-in settings came, and the stored session still stands.
         assertEquals(null, account.authMode.value)
         assertIs<SessionState.SignedIn>(account.session.value)
 

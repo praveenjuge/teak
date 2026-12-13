@@ -30,7 +30,6 @@ export class ContractDrift extends Error {
   override readonly name = "ContractDrift";
 }
 
-/** One raw answer: its status, headers and JSON body (null when empty). */
 export interface V1Answer {
   readonly body: unknown;
   readonly headers: Readonly<Record<string, string>>;
@@ -49,7 +48,6 @@ export interface SendOptions {
 
 type Method = "DELETE" | "GET" | "OPTIONS" | "PATCH" | "POST" | "PUT";
 
-/** The success statuses an operation documents. */
 export const documentedSuccess = (id: PublicApiOperationId): number[] => {
   const operation = API_OPERATIONS[id] as ApiOperation | undefined;
   if (!operation) {
@@ -84,12 +82,10 @@ export const contractProblems = (
 };
 
 export interface V1Shape {
-  /** One operation through the typed client, answered as the contract decodes it. */
   readonly call: <Id extends PublicApiOperationId>(
     operationId: Id,
     input: V1CallInput<Id>
   ) => Effect.Effect<V1CallAnswer<Id>, V1CallError>;
-  /** One raw request to `path` (`/v1/...`), its answer held to the contract. */
   readonly send: (
     method: Method,
     path: string,
@@ -172,6 +168,5 @@ export class V1 extends Context.Service<V1, V1Shape>()(
   );
 }
 
-/** Runs `effect` signed in with `credential` (an API key or session token). */
 export const as = (credential: string) =>
   Effect.provideService(V1Bearer, credential);

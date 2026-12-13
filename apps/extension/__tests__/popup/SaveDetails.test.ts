@@ -29,7 +29,6 @@ const ready = () =>
     SaveDetailsMessage.LoadedDetails({ card: null, libraryTags: ["design"] })
   );
 
-/** Settles the drafts handed to the background, and returns the last one. */
 const lastDraft = (s: Cursor) => {
   let draft: unknown;
   while (true) {
@@ -82,7 +81,6 @@ describe("SaveDetails", () => {
 
   test("a note saves when it loses focus, then shows Saved for a moment", () => {
     const s = ready().send(SaveDetailsMessage.ChangedNotes({ notes: "Later" }));
-    // The background holds the draft before anything is saved.
     expect(lastDraft(s)).toEqual({ cardId: "card_1", notes: "Later" });
     s.send(SaveDetailsMessage.BlurredNotes());
     const change = { cardId: "card_1", notes: "Later" };
@@ -113,7 +111,6 @@ describe("SaveDetails", () => {
     );
     expect(s.model.current.notes).toBe("Offline note");
     expect(s.model.saveError).toBe(status.unreachable);
-    // The failed change goes back to the background's draft.
     expect(lastDraft(s)).toEqual(change);
     s.send(SaveDetailsMessage.ClickedRetrySave());
     expect(patchArgs(s)).toEqual({ change });
@@ -164,7 +161,6 @@ describe("SaveDetails", () => {
     );
     expect(s.model.load).toBe("ready");
     expect(s.model.current).toEqual({ notes: "Mine", tags: ["kept"] });
-    // Nothing changed, so leaving the note saves nothing.
     s.send(SaveDetailsMessage.BlurredNotes());
     expect(lastDraft(s)).toBeNull();
     expect(patchArgs(s)).toBeUndefined();
@@ -227,7 +223,6 @@ describe("SaveDetails", () => {
     );
     s.send(SaveDetailsMessage.ChangedNotes({ notes: "Mine" }));
     lastDraft(s);
-    // "gone" is removed in another app while the note is being typed.
     s.subscription(
       'changedElsewhere:"card_1"',
       SaveDetailsMessage.ChangedElsewhere()
@@ -255,7 +250,6 @@ describe("SaveDetails", () => {
     );
     expect(s.model.current.tags).toEqual(["to read"]);
     expect(s.model.staleElsewhere).toBe(false);
-    // The next tag edit sends the list without the removed tag.
     s.send(SaveDetailsMessage.ClickedRemoveTag({ tag: "to read" }));
     expect(patchArgs(s)).toEqual({ change: { cardId: "card_1", tags: [] } });
     lastDraft(s);

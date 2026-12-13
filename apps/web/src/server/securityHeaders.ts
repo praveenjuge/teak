@@ -3,7 +3,6 @@ import {
   staticSecurityHeaders,
 } from "@/lib/security-headers";
 
-/** A fresh CSP nonce for one request: 128 random bits, base64. */
 export function createNonce(): string {
   return btoa(
     String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))

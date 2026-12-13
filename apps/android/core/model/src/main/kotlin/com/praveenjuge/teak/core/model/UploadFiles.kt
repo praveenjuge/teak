@@ -1,6 +1,5 @@
 package com.praveenjuge.teak.core.model
 
-/** The name and type an upload is sent with, so the backend takes it (`packages/shared/fileFormats.ts`). */
 object UploadFiles {
     private val SEPARATORS = Regex("[/\\\\]+")
     private val CONTROL = Regex("[\\u0000-\\u001F\\u007F]")
@@ -14,11 +13,9 @@ object UploadFiles {
     fun isGenericMimeType(value: String?): Boolean =
         normalizeMimeType(value).let { it in GENERIC_MIME_TYPES || it in RESOLVER_PLACEHOLDERS }
 
-    /** The type a resolver [reported], or the one the file's name implies when the report says nothing. */
     fun mimeType(reported: String?, fromName: String?): String =
         reported?.takeUnless(::isGenericMimeType) ?: fromName ?: reported?.takeIf(String::isNotBlank) ?: "application/octet-stream"
 
-    /** Port of `validateFileName`: the trimmed name, or null when the backend would refuse it. */
     fun validName(name: String): String? {
         val trimmed = name.trim()
         val refused = trimmed.isEmpty() || trimmed.length > MAX_FILE_NAME_LENGTH || trimmed == "." || trimmed == ".." ||
@@ -26,10 +23,6 @@ object UploadFiles {
         return trimmed.takeUnless { refused }
     }
 
-    /**
-     * [name] made into one the backend takes: path separators and control characters become "_", and a name
-     * past [MAX_FILE_NAME_LENGTH] is shortened before its extension. [fallback] when nothing usable is left.
-     */
     fun safeName(name: String, fallback: String): String {
         val cleaned = name.replace(SEPARATORS, "_").replace(CONTROL, "_").trim()
         return validName(fit(cleaned)) ?: fallback

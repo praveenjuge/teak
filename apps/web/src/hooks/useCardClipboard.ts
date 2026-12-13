@@ -40,7 +40,6 @@ class ImageConversionFailed extends Data.TaggedError("ImageConversionFailed")<{
   readonly cause: unknown;
 }> {}
 
-/** The image request answered something that isn't an image to copy. */
 class NotAnImage extends Data.TaggedError("NotAnImage")<{
   readonly message: string;
 }> {}
@@ -99,7 +98,6 @@ function getSvgDimensions(svgText: string): { width: number; height: number } {
   return { width: 500, height: 500 };
 }
 
-/** The image at `url` as a PNG, the one image type every browser copies. */
 const fetchImageAsPng = (url: string) =>
   Effect.gen(function* () {
     const response = yield* HttpClient.get(url);
@@ -177,8 +175,6 @@ export const copyCardContentToClipboard = (
       return write.pipe(
         Effect.matchEffect({
           onSuccess: () => Effect.sync(() => toast.success(t("copied"))),
-          // A write refused mid-gesture (the page lost focus) often works
-          // again.
           onFailure: (error) => {
             console.error("Failed to copy, trying again:", error);
             return copyText(content, {
@@ -191,8 +187,6 @@ export const copyCardContentToClipboard = (
       );
     }
     toast.loading(t("copyingImage"), { id: imageToastId });
-    // The clipboard takes the PNG as a promise it waits for, so the write
-    // starts within the gesture.
     const png = Effect.runPromise(
       Effect.flatMap(contentOf(content), fetchImageAsPng)
     );
@@ -243,25 +237,17 @@ interface CopyableCard extends CardToCopy {
   thumbnailUrl?: string | null;
 }
 
-/** A fresh link to a card's original file. */
 const originalFileUrl = (cardId: string) =>
   Effect.map(
     appCall("getCardFileUrl", { params: { cardId } }),
     ({ url }) => url
   );
 
-/**
- * Copies a card from the press that asked: an image card's original
- * picture, or the text or link `cardCopyKind` names. The open card copies an
- * image the same way (`copyImage`).
- */
 export function useCopyCard() {
   const store = useAppStore();
   const { handleCopyImage } = useCardClipboard();
   const copyImage = useCallback(
     (card: CopyableCard) => {
-      // Started straight from the press: the clipboard write has to begin
-      // before any await (see copyCardContentToClipboard).
       handleCopyImage(
         resolveImageCopyUrl({
           cardId: card.id,

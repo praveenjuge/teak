@@ -17,8 +17,6 @@ const requestSemanticResults = mock(
     })
 );
 
-// The real hooks, over a fake app API: asking for meaning matches goes to
-// `requestSemanticResults`.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 transport.onCall((call) => requestSemanticResults(call.args));
@@ -85,11 +83,9 @@ test("asks for meaning matches only when the search has free words", async () =>
       body: { q: "cozy reading nook" },
     });
     expect(pending).toBe(true);
-    // A cold meaning search takes about 2 s: the empty state waits for it.
     await act(() => jest.advanceTimersByTime(2500));
     expect(pending).toBe(true);
     await answer(() => answers[0]?.resolve());
-    // The stored ranking reaches the grid's query just after the answer.
     expect(pending).toBe(true);
     await act(() => jest.advanceTimersByTime(SEMANTIC_RESULTS_LAND_MS));
     expect(pending).toBe(false);

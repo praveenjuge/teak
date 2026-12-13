@@ -1,12 +1,6 @@
 package com.praveenjuge.teak.core.model
 
-/**
- * Ticking a task in a note as the web's editor does (`taskListSort.ts`): flip that one line, then move the item
- * within its own list, below the open items when ticked or to the end of them when unticked. Children move with
- * their item, and every other line stays as written. A port of TeakCore's `TaskLists`.
- */
 object TaskLists {
-    /** The list's new order after the item at [index] changed to `checked[index]`. */
     fun sortedOrder(checked: List<Boolean>, index: Int): List<Int> {
         val others = checked.indices.filter { it != index }
         var target = 0
@@ -14,7 +8,6 @@ object TaskLists {
         return others.take(target) + index + others.drop(target)
     }
 
-    /** The note with [item] ticked or unticked and moved, or null when its line no longer holds that task. */
     fun toggle(markdown: String, item: MarkdownListItem): String? {
         val checked = item.checked ?: return null
         val lines = MarkdownBlocks.lines(markdown).toMutableList()
@@ -28,7 +21,6 @@ object TaskLists {
         return lines.joinToString(if (markdown.contains("\r\n")) "\r\n" else "\n")
     }
 
-    /** A list item line: its indent, its bullet (or `.`/`)` for a numbered one), and its task state if it's a task. */
     private data class Line(val indent: Int, val bullet: String, val checked: Boolean?, val flipped: String)
 
     private fun parseLine(text: String): Line? {
@@ -39,7 +31,6 @@ object TaskLists {
             val box = MarkdownBlocks.task.matchEntire(match.groupValues[3])
                 ?: return Line(indent, bullet, null, text)
             val isChecked = box.groupValues[1] != " "
-            // Only the character between the brackets changes.
             val at = match.groups[3]!!.range.first + 1
             val flipped = text.substring(0, at) + (if (isChecked) " " else "x") + text.substring(at + 1)
             return Line(indent, bullet, isChecked, flipped)
@@ -52,14 +43,7 @@ object TaskLists {
 
     private class Siblings(val span: IntRange, val starts: List<Int>)
 
-    /**
-     * The items sharing a list with the one on [line]: same indent and bullet, with only their children, the text
-     * indented under them, and blank lines between them. Null unless every one of them is a task and there are at
-     * least two, or when unindented paragraph text runs on from the list's last line, which Markdown joins to that
-     * item. A heading, quote, fence, rule or table there ends the list.
-     */
     private fun siblings(lines: List<String>, line: Int, task: Line): Siblings? {
-        // True for a sibling, false for a line inside an item, null for a line that ends the list.
         fun belongs(index: Int): Boolean? {
             val item = parseLine(lines[index])
                 ?: return if (lines[index].takeWhile { it.isWhitespace() }.length > task.indent) false else null
@@ -96,7 +80,6 @@ object TaskLists {
         return Siblings(start until end, starts)
     }
 
-    /** The items in their new order. Blank lines between items stay where they were, so a loose list stays loose. */
     private fun reordered(lines: List<String>, group: Siblings, toggled: Int): List<String> {
         val starts = group.starts
         val items = mutableListOf<List<String>>()

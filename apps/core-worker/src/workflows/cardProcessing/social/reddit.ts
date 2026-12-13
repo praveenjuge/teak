@@ -17,7 +17,6 @@ const REDDIT_HOST_REGEX = /(^|\.)reddit\.com$/i;
 const REDDIT_POST_PATH_REGEX =
   /^((?:\/r\/[^/]+)?\/comments\/[a-z0-9]+)(?:\/[^/]*)?\/?$/i;
 const REDDIT_ORIGIN = "https://www.reddit.com";
-/** Reddit refuses some server traffic; oEmbed answers more often. */
 const REDDIT_OEMBED_STATUSES = new Set([403, 429]);
 
 const RedditImageSource = Schema.Struct({
@@ -77,7 +76,6 @@ const RedditPost = Schema.Struct({
 });
 type RedditPost = typeof RedditPost.Type;
 
-/** A post's JSON: the post listing, then its comments. */
 const RedditListing = Schema.Array(
   Schema.Struct({
     data: looseField(

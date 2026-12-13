@@ -33,12 +33,7 @@ import com.praveenjuge.teak.R
 import com.praveenjuge.teak.core.i18n.AppLanguage
 import com.praveenjuge.teak.core.i18n.tr
 
-/**
- * One tap to start saving: a note, a voice memo, photos, the camera or files, as Apple's Quick Capture widget.
- * Each tile is only its icon; its label is what TalkBack reads. It shows no cards, so it reads nothing.
- */
 class QuickCaptureWidget : GlanceAppWidget() {
-    // The note tile is square, so it needs the widget's real height.
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -65,7 +60,6 @@ private fun QuickCaptureContent(labels: Map<CaptureAction, String>) {
     val size = LocalSize.current
     Box(GlanceModifier.widgetSurface().padding(WidgetTiles.inset)) {
         if (size.width >= WidgetTiles.wide) {
-            // A large New Note beside the rest, two by two.
             Row(GlanceModifier.fillMaxSize()) {
                 val side = size.height - WidgetTiles.inset * 2
                 CaptureTile(CaptureAction.Note, labels, GlanceModifier.width(side).fillMaxHeight(), large = true)
@@ -76,7 +70,6 @@ private fun QuickCaptureContent(labels: Map<CaptureAction, String>) {
                 }
             }
         } else {
-            // The four most used, two by two.
             val four = listOf(CaptureAction.Note, CaptureAction.Voice, CaptureAction.Photos, CaptureAction.Files)
             TileGrid(2, 2, GlanceModifier.fillMaxSize()) { index, modifier ->
                 CaptureTile(four[index], labels, modifier)

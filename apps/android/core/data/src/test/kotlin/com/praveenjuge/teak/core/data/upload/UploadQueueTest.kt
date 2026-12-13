@@ -54,7 +54,6 @@ class UploadQueueTest {
             UploadWorker(appContext, workerParameters, uploader, UpdateGate(authMode, "1.0.97"), api)
     }
 
-    /** What `GET /v1/auth/config` answers right now. */
     private fun serverMinimum(android: String) {
         api.responses["getAuthConfig"] = {
             V1Answers.authConfig(android)
@@ -84,7 +83,6 @@ class UploadQueueTest {
         return StagedFile(file.path, name, mime, file.length())
     }
 
-    /** A retry count for [file]'s slot, as a network failure leaves it. */
     private fun failureCount(file: StagedFile): File =
         StagingArea.failuresOf(File(file.path).parentFile!!).apply { parentFile!!.mkdirs(); writeText("1") }
 
@@ -137,7 +135,6 @@ class UploadQueueTest {
             UploadWorker.KEY_MIME to file.mimeType,
             UploadWorker.KEY_SIZE to file.size,
         )
-        // As if held for five runs, then run by the updated app while offline.
         val worker = TestListenableWorkerBuilder<UploadWorker>(context, input)
             .setRunAttemptCount(5)
             .setWorkerFactory(factory)

@@ -91,7 +91,6 @@ export interface CardFieldEdit {
 
 interface UpdateOptions {
   deferPipelineSchedule?: boolean;
-  /** Who archived or deleted the card, for `card_archived`/`card_deleted`. */
   source?: CardChangeSource;
 }
 
@@ -102,7 +101,6 @@ interface UpdateResult {
 export const HIGHLIGHTED_URL_MESSAGE =
   "Remove this link's highlights before changing its URL";
 
-/** `validateTextCardContent`: a text card's Markdown, checked. */
 export const validateTextCardContent = (content: string): string =>
   Result.try(() => validateMarkdownContent(content)).pipe(
     Result.getOrElse((error) => {
@@ -113,7 +111,6 @@ export const validateTextCardContent = (content: string): string =>
     })
   );
 
-/** `normalizeCardTags`: a card's own tags, cleaned and checked. */
 export const normalizeCardTags = (
   tags: readonly unknown[],
   previousTags: readonly string[] = []
@@ -252,11 +249,9 @@ const assertPaletteSize = (
   }
 };
 
-/** `readyArticle`: the card's article, when its text was saved. */
 const readyArticle = (card: CardDoc) =>
   card.article?.status === "ready" ? card.article : undefined;
 
-/** `droppedArticleFields`: a new URL's card has no article yet. */
 const droppedArticleFields = (card: CardDoc): Record<string, unknown> => {
   if (!card.article) {
     return {};
@@ -275,7 +270,6 @@ const droppedArticleFields = (card: CardDoc): Record<string, unknown> => {
   };
 };
 
-/** `discardArticleObjects`: the old page's article text and images go. */
 const discardArticleObjects = (ctx: WriteContext, card: CardDoc) => {
   const previous = readyArticle(card);
   if (!previous) {
@@ -472,7 +466,6 @@ const assertCanMarkDone = (card: CardDoc) => {
   }
 };
 
-/** `loadOwnedCard`: the caller's card, or NOT_FOUND. */
 export const loadOwnedCard = (ctx: WriteContext, cardId: string): CardDoc => {
   const card = ctx.docs.get<CardDoc>(cards, cardId);
   if (!card) {
@@ -481,7 +474,6 @@ export const loadOwnedCard = (ctx: WriteContext, cardId: string): CardDoc => {
   return card;
 };
 
-/** `updateCardFieldsForUserHandler`: several edits in one write. */
 export const updateCardFields = (
   ctx: WriteContext,
   cardId: string,
@@ -544,7 +536,6 @@ export const updateCardFields = (
   return { pipelineDelayMs };
 };
 
-/** `updateCardFieldForUserHandler`: one edit or move. */
 export const updateCardField = (
   ctx: WriteContext,
   {

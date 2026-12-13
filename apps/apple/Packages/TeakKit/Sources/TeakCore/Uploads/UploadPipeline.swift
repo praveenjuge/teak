@@ -38,7 +38,6 @@ public struct URLSessionFileUpload: FileUploadTransport {
 /// Saves a file as a card: `POST /v1/uploads` says where to put it, the file goes there, and `POST /v1/cards`
 /// makes the card from it. Teak reads the file's size, length and pictures itself once it's saved.
 public struct UploadPipeline: Sendable {
-    /// Where to put the file, and the key that names it once it's there.
     struct Target: Sendable {
         let fileKey: String
         let uploadUrl: String

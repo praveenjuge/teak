@@ -17,8 +17,6 @@ import { env as stackEnv } from "../helpers/env";
 
 const TESTS = join(import.meta.dir, "../..");
 
-// e2e starts the slowest files first from its timings history, which a fresh
-// CI checkout lacks; seed it from the committed per-file seconds.
 const CHROMIUM_HISTORY = join(TESTS, ".e2e/chromium/timings.json");
 if (!existsSync(CHROMIUM_HISTORY)) {
   const files = Object.fromEntries(

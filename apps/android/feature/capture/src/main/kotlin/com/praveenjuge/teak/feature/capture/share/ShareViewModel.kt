@@ -24,7 +24,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** Tags and a note for the card a share just made, filled in on the sheet after "Saved". */
 data class ShareDetails(
     val tags: List<String> = emptyList(),
     val tagInput: String = "",
@@ -38,7 +37,6 @@ sealed interface ShareUiState {
     data object Resolving : ShareUiState
     data object Saving : ShareUiState
 
-    /** [cardId] is the one text or link card the share made, which can take tags and a note. */
     data class Saved(val cardId: String? = null, val details: ShareDetails? = null) : ShareUiState
     data object Empty : ShareUiState
     data object SignInRequired : ShareUiState
@@ -61,17 +59,12 @@ class ShareViewModel @Inject constructor(
     private var started = false
     private var dismissal: Job? = null
 
-    /** Saves the items once; later calls, like after a rotation, do nothing. */
     fun start(items: List<ShareItem>) {
         if (started) return
         started = true
         import(items)
     }
 
-    /**
-     * A new share arrived while the sheet is still open (Android delivers it to the open sheet).
-     * Saves it unless the previous save is still running, which must finish first.
-     */
     fun startAgain(items: List<ShareItem>) {
         if (_uiState.value == ShareUiState.Saving) return
         started = true
@@ -95,7 +88,6 @@ class ShareViewModel @Inject constructor(
                 is ShareResult.Failed -> ShareUiState.Failed(result.detail)
             }
             if (result is ShareResult.Saved) {
-                // Quick save still closes on its own; a card that can take tags waits a little longer for a tap.
                 val wait = if (result.cardIds.size == 1) DETAILS_OFFER_MILLIS else SAVED_DISMISS_MILLIS
                 dismissal = viewModelScope.launch {
                     delay(wait)
@@ -105,7 +97,6 @@ class ShareViewModel @Inject constructor(
         }
     }
 
-    /** Opens the tags and note fields, and keeps the sheet open until the user is done. */
     fun addDetails() {
         dismissal?.cancel()
         updateDetails { it }
@@ -123,7 +114,6 @@ class ShareViewModel @Inject constructor(
 
     fun updateNote(value: String) = updateDetails { it.copy(note = value) }
 
-    /** Writes the tags and note to the saved card, then closes. The write outlives the sheet. */
     fun saveDetails() {
         val saved = _uiState.value as? ShareUiState.Saved ?: return
         val cardId = saved.cardId ?: return

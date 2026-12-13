@@ -17,13 +17,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
-/**
- * Reads every sample in `v1Samples.json` (made from the `/v1` Effect Schemas by `packages/api`) into its generated
- * model, writes it back, and expects what the generator says the model keeps. Apple's `V1WireTests` reads the same
- * samples.
- */
 class V1WireTest {
-    // The app's own settings (`teakJson` in core:data).
     private val json = Json {
         ignoreUnknownKeys = true
         explicitNulls = false
@@ -135,15 +129,13 @@ class V1WireTest {
         assertEquals(V1Wire.ErrorCode.Unknown, unknown.code)
     }
 
-    @Suppress("UNCHECKED_CAST")
-    private fun roundTrip(serializer: KSerializer<*>, sent: JsonElement, label: String): JsonElement {
-        val typed = serializer as KSerializer<Any?>
+    private fun <T> roundTrip(serializer: KSerializer<T>, sent: JsonElement, label: String): JsonElement {
         val value = try {
-            json.decodeFromJsonElement(typed, sent)
+            json.decodeFromJsonElement(serializer, sent)
         } catch (error: Exception) {
             fail("$label didn't read: ${error.message}\n$sent")
         }
-        return json.encodeToJsonElement(typed, value)
+        return json.encodeToJsonElement(serializer, value)
     }
 
     private fun assertSameJson(expected: JsonElement, actual: JsonElement, label: String) {

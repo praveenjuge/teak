@@ -14,7 +14,6 @@ interface ThemeToggleProps {
   onThemeChange?: (theme: ThemeValue) => void;
 }
 
-/** System, Light and Dark as one segmented control. */
 export function ThemeToggle({ onThemeChange }: ThemeToggleProps) {
   const t = useTranslations("settings.theme");
   const tAppearance = useTranslations("settings.appearance");
@@ -34,8 +33,7 @@ export function ThemeToggle({ onThemeChange }: ThemeToggleProps) {
               "focus-visible:ring-ring inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[13px] transition-colors outline-none focus-visible:ring-[3px]",
               selected
                 ? "bg-background text-foreground dark:bg-input font-medium shadow-xs"
-                : // Muted text on the muted track is under 4.5:1.
-                  "text-foreground/70 hover:text-foreground [&>svg]:text-foreground [&>svg]:opacity-70 hover:[&>svg]:opacity-100"
+                : "text-foreground/70 hover:text-foreground [&>svg]:text-foreground [&>svg]:opacity-70 hover:[&>svg]:opacity-100"
             )}
             key={value}
             onClick={() => {

@@ -8,7 +8,6 @@ import {
 } from "./api";
 
 const POLL_INTERVAL_MS = 1000;
-// Teak gives up on a tag change that makes no progress for two minutes.
 const MAX_POLLS = 150;
 
 export type TagChange =

@@ -51,7 +51,6 @@ import com.praveenjuge.teak.core.model.PaletteEdit
 import com.praveenjuge.teak.core.model.parseHexArgb
 import kotlinx.coroutines.launch
 
-/** Quick picks, since Material 3 has no color picker. Any hex code can be typed instead. */
 private val PRESETS = listOf("#E63946", "#F4A261", "#E9C46A", "#2A9D8F", "#4ECDC4", "#457B9D", "#6D597A", "#264653")
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -97,7 +96,6 @@ internal fun AddColorSheet(card: Card, onAdd: (String) -> Unit, onDismiss: () ->
                     placeholder = { Text("#FF5500") },
                     singleLine = true,
                     isError = error != null,
-                    // Blank, the hint says what to type; anything else that isn't a new color says why.
                     supportingText = { Text(error ?: tr("native.card.palette.invalidHex").takeIf { input.isBlank() }.orEmpty()) },
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Characters,

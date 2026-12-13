@@ -68,8 +68,6 @@ describe("browser rendering against a real Chrome", () => {
   }, 60_000);
 
   test("keeps a page's own body margin and padding, so centered content stays centered", async () => {
-    // Like example.com: a narrow body centered with `margin: auto`, pushed
-    // down by its padding.
     const html = `<!doctype html><html style="background:#1e40af"><body
       style="width:400px;height:100px;margin:0 auto;padding-top:200px;background:#dc2626">
     </body></html>`;

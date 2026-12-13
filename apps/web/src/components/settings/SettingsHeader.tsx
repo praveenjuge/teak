@@ -17,8 +17,6 @@ export function SettingsHeader() {
   const heading = (
     <PageTitle>
       {subpage ? (
-        // The sub-page's name is part of the heading, so a screen reader
-        // reading headings hears "Settings, Appearance".
         <span className="flex min-w-0 items-center gap-2">
           <AppLink
             className="text-muted-foreground hover:text-foreground shrink-0 transition-colors"

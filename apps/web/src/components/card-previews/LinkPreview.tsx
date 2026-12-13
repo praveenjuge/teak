@@ -194,8 +194,6 @@ export function LinkPreview({
   const linkMedia = card.linkPreviewMedia ?? [];
 
   const safeUrl = useMemo(() => sanitizeExternalUrl(card.url), [card.url]);
-  // The anchor keeps the page's own address for middle-click and "Copy link
-  // address"; a click on a link with an archived copy checks it first.
   const openThroughCheck = (event: React.MouseEvent<HTMLAnchorElement>) =>
     handleCardLinkClick(event, card);
 

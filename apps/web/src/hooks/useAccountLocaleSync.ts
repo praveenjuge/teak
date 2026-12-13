@@ -34,7 +34,6 @@ export function useAccountLocaleSync() {
     }
     lastSeen.current = accountLocale;
     setPostHogPersonProperties({ locale: accountLocale });
-    // The development pseudo-locale is a local override.
     if (current === accountLocale || current === PSEUDO_LOCALE) {
       return Effect.void;
     }

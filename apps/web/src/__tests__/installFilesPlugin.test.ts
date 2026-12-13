@@ -11,7 +11,6 @@ type Middleware = (
   next: () => void
 ) => void;
 
-// The dev server's answer for one path, through the plugin's middleware.
 function devRequest(url: string) {
   let middleware: Middleware | undefined;
   const plugin = installFilesPlugin() as unknown as {
@@ -42,7 +41,6 @@ function devRequest(url: string) {
   return { body, headers, passed };
 }
 
-// The files the plugin adds to an environment's build output.
 function built(environment: string) {
   const emitted: { fileName: string; source: string }[] = [];
   const plugin = installFilesPlugin() as unknown as {

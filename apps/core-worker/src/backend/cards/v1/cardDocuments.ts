@@ -28,7 +28,6 @@ import { invalidInput } from "./cardParams";
 export const searchTooBroad = () =>
   invalidInput("Search is too broad. Add a type or date filter.");
 
-/** One search's read budget, shared by its type groups. */
 export interface ScanBudget {
   hitSearchLimit?: boolean;
   remaining: number;
@@ -67,7 +66,6 @@ const indexFilters = (args: BudgetedSearch) => ({
   includeHidden: args.includeHidden,
 });
 
-/** `matchesSearchIndexFilters`: a card as the search index filters it. */
 const matchesIndexFilters = (card: CardDoc, args: BudgetedSearch): boolean => {
   const archived = archiveOf(args);
   return (
@@ -88,7 +86,6 @@ interface Found {
   matchLimit: number;
 }
 
-/** `keepSearchDocuments`: a budgeted read, kept while its cards pass. */
 const keepSearchDocuments = (
   ctx: Pick<ReadContext, "vault">,
   args: BudgetedSearch,
@@ -135,7 +132,6 @@ const keepSearchDocuments = (
   return { cards: found, matchLimit };
 };
 
-/** `addCardsFoundByFileText`: matches in a document's or article's text. */
 const addCardsFoundByFileText = (
   ctx: Pick<ReadContext, "vault">,
   args: BudgetedSearch,
@@ -179,7 +175,6 @@ const addCardsFoundByFileText = (
   }
 };
 
-/** `searchCardsByDocument`: keyword matches, then matches in file text. */
 export const searchCardsByDocument = (
   ctx: Pick<ReadContext, "vault">,
   args: BudgetedSearch
@@ -199,7 +194,6 @@ export const searchCardsByDocument = (
   return [...found.cards.values()];
 };
 
-/** `searchCardsByOcrText`: matches in the text read off images. */
 export const searchCardsByOcrText = (
   ctx: Pick<ReadContext, "vault">,
   args: BudgetedSearch

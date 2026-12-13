@@ -1,11 +1,6 @@
 import { TABLES, type TableName } from "@teak/api/appApi/model";
 import { SchemaAST } from "effect";
 
-// Documents built from each table's Schema (`TABLES` in @teak/api), so a
-// test covers every field of every table without restating them. A field
-// the backend adds goes into the Schema, or the table tests
-// (src/backend/documents/tables.test.ts) fail.
-
 interface Validator {
   element?: Validator;
   fields?: Record<string, Validator>;
@@ -15,7 +10,6 @@ interface Validator {
   value?: unknown;
 }
 
-/** A field's schema as the shape the samples below are built from. */
 const validatorOf = (
   ast: SchemaAST.AST,
   isOptional: Validator["isOptional"] = "required"
@@ -72,17 +66,14 @@ const validatorOf = (
   }
 };
 
-/** The fields of a table's document, without `_id` and `_creationTime`. */
 const shapeOf = (table: TableName): Validator => {
   const { fields = {}, ...shape } = validatorOf(TABLES[table].ast);
   const { _id, _creationTime, ...rest } = fields;
   return { ...shape, fields: rest };
 };
 
-/** The names of every table with a schema. */
 export const shapedTables = Object.keys(TABLES) as TableName[];
 
-/** A table's document shape. */
 export const tableShape = (table: string) => {
   if (!(table in TABLES)) {
     throw new Error(`no table schema for ${table}`);
@@ -90,13 +81,6 @@ export const tableShape = (table: string) => {
   return shapeOf(table as TableName);
 };
 
-/**
- * How a document fills its fields:
- * - `full`: every field, booleans true, a union's first member, fractions.
- * - `other`: every field, booleans false, a union's last member, large whole
- *   numbers and text outside ASCII.
- * - `sparse`: required fields only.
- */
 export type Variant = "full" | "other" | "sparse";
 
 const sample = (
@@ -138,7 +122,6 @@ const sample = (
   }
 };
 
-// Only the top level is sparse: a nested object always gets every field.
 const fill = (
   validator: Validator,
   path: string,
@@ -170,7 +153,6 @@ export const sampleDocument = (
   ...overrides,
 });
 
-/** Every field of `table`, and whether it is optional. */
 export const tableFields = (table: string) =>
   Object.entries(tableShape(table).fields ?? {}).map(([field, validator]) => ({
     field,

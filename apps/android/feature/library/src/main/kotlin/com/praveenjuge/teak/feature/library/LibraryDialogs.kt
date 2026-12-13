@@ -68,7 +68,6 @@ internal fun AddTagsDialog(count: Int, onAdd: (List<String>) -> Unit, onDismiss:
     )
 }
 
-/** Picks a manual folder for the selection, or makes one from the typed name. */
 @Composable
 internal fun FolderPickerDialog(
     count: Int,

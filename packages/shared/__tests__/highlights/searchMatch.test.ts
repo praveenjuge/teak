@@ -57,7 +57,6 @@ describe("findHighlightMatch", () => {
     );
     expect(marked(late)).toBe("compounding");
     expect(late?.matchStart).toBeLessThanOrEqual(21);
-    // A match near the start keeps the passage whole.
     expect(findHighlightMatch([{ id: "a", quote }], "returns")?.text).toBe(
       quote
     );

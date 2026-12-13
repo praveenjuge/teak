@@ -107,7 +107,6 @@ test("a read that answers after the server's budget never reaches the page's cac
     context: { store: queryClient },
     location: { pathname: "/settings/integrations", searchStr: "" },
   });
-  // Long enough for the late answer to have come back.
   await sleep(LATE_MS - FIRST_LOAD_BUDGET_MS + 100);
 
   // What answered in time is handed to the browser with the page…

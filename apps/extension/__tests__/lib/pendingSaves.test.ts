@@ -22,7 +22,6 @@ const fileSave = (id: string): PendingSave => ({
   input: { bytes: new Blob(["x"]), fileName: "x.txt", source: "popup-file" },
 });
 
-/** A fresh runtime stands in for a woken worker or a reopened popup. */
 const boot = (layer: Layer.Layer<PendingSaves, unknown>) => {
   const runtime = ManagedRuntime.make(layer);
   const run = <A, E>(effect: Effect.Effect<A, E, PendingSaves>) =>

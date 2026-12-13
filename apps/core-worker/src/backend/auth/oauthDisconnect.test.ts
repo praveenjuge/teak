@@ -122,7 +122,6 @@ describe("POST /v1/oauth/disconnect", () => {
     });
     expect((await consent())?.revokedAt).toBeNumber();
 
-    // A second disconnect finds it done.
     workos.length = 0;
     expect((await disconnect(await issuer.sign())).status).toBe(204);
     expect(workos).toEqual([]);

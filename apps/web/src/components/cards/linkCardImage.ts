@@ -19,11 +19,6 @@ const sizeOf = (width: unknown, height: unknown): ImageSize | undefined =>
 const stringOrUndefined = (value: unknown): string | undefined =>
   typeof value === "string" ? value : undefined;
 
-/**
- * The link's screenshot, unless it shows next to nothing: a near-blank page
- * reads as an empty grey image, and the tile's text layout or the side
- * panel's details say more. Tiles and the side panel both use this.
- */
 export function shownScreenshotUrl(
   card: Pick<CardWithUrls, "screenshotLowDetail" | "screenshotUrl">
 ): string | undefined {
@@ -36,7 +31,6 @@ export function resolveLinkCardImage(
   card: CardWithUrls,
   useScreenshot: boolean
 ): LinkCardImage | undefined {
-  // A picture someone chose replaces the page's own pictures.
   const media = card.thumbnailOverridden ? [] : (card.linkPreviewMedia ?? []);
   const attachedMedia =
     media.find((item) => item.type === "image") ??
@@ -82,7 +76,6 @@ export function useLinkCardImage(card: CardWithUrls): {
       : undefined;
   const screenshotUrl = stringOrUndefined(card.screenshotUrl);
 
-  // When the screenshot fails too, the image shows its blank fallback.
   const onImageError = (failedUrl: string) => {
     if (!useScreenshot && screenshotUrl && failedUrl !== screenshotUrl) {
       setUseScreenshot(true);

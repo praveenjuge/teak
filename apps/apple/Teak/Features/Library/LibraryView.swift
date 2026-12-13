@@ -44,7 +44,6 @@ struct LibraryView: View {
                 Label(token.label, icon: token.symbol)
             }
             #if os(iOS)
-            // Searches are mostly lowercase qualifiers and tags: `is:todo`, not `Is:todo`.
             .textInputAutocapitalization(.never)
             #endif
             // Suggestions, not suggested tokens: iOS shows those only while the field is empty.
@@ -108,8 +107,6 @@ struct LibraryView: View {
             .sheet(isPresented: $revisiting) {
                 RevisitView(model: RevisitModel(backend: app.backend, library: library))
             }
-            // The menu command asks the main library, never a folder's.
-            // `initial`: the command can switch to Home first, so this view may start out already asked.
             .onChange(of: router.isRevisiting, initial: true) { _, asked in
                 guard asked, library === services.home else { return }
                 router.isRevisiting = false
@@ -158,8 +155,6 @@ struct LibraryView: View {
         #endif
     }
 
-    /// iPhone Duo's hinge while it's partly open, when it runs down this view.
-    /// Fully open or closed there's no active division, and the grid lays out as usual.
     private static func fold(in proxy: GeometryProxy) -> ClosedRange<Double>? {
         #if os(iOS)
         if #available(iOS 27.1, *) {
@@ -187,8 +182,6 @@ struct LibraryView: View {
         } else if cards.isEmpty, !library.pager.isLoading {
             emptyState
         } else {
-            // One scroll view for the skeleton and the grid, so the large title
-            // keeps tracking it when the first page arrives.
             ScrollView {
                 if library.query.revealsHiddenCards {
                     Label(HiddenTags.searchHint, icon: "eye-off")
@@ -215,7 +208,6 @@ struct LibraryView: View {
             }
             .scrollDisabled(cards.isEmpty)
             .cardSwipeContainer()
-            // Offline, a refresh would wait for the connection with the spinner showing.
             .refreshable { if app.isOnline { await library.refresh() } }
         }
     }
@@ -238,7 +230,6 @@ struct LibraryView: View {
                     }
                 }
                 .frame(width: columnWidth)
-                // The first column after the fold starts clear of it.
                 .padding(.leading, index > 0 && index == folded?.leading ? (folded?.foldSpacing ?? 0) - CardGrid.gap : 0)
             }
         }
@@ -249,7 +240,6 @@ struct LibraryView: View {
         .padding(.bottom, library.isSelecting ? 96 : 24)
     }
 
-    /// The pinned cards above the grid, in pin order, scrolling sideways, as on the web.
     private var pinnedRow: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label(tr("native.library.pinned"), icon: "pin")
@@ -269,7 +259,6 @@ struct LibraryView: View {
         .accessibilityLabel(tr("native.library.pinned"))
     }
 
-    /// A little narrower than a column, so the next pinned card shows at the edge.
     private var pinnedTileWidth: Double { (min(columnWidth, 220) * 0.85).rounded() }
 
     private func layout(_ cards: [CardSummary]) -> [[CardSummary]] {
@@ -562,7 +551,6 @@ struct LibraryMenu: View {
                 }
             }
         } label: {
-            // A toolbar shows a custom symbol's Label as its title, so the icon stands alone.
             Image(icon: narrowed || library.sort != .newest ? "circle-ellipsis-solid" : "circle-ellipsis")
         }
         .accessibilityLabel(tr("common.more"))

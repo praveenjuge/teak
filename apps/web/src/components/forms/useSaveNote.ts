@@ -19,19 +19,11 @@ export interface SaveNoteOptions {
 }
 
 export interface SaveNoteCallbacks {
-  /** Nothing was saved (an error, or the same note is in Trash). */
   onNotSaved?: () => void;
-  /** The note in Trash came back after "Restore". */
   onRestored?: () => void;
-  /** Where the save came from, for analytics. */
   via?: "text_form" | "empty_search";
 }
 
-/**
- * Saves text as a note the way the composer does: shown at once (offline
- * too), with a toast for each outcome — saved, already in Teak, in Trash
- * (with Restore), over the card limit (with Upgrade) or failed.
- */
 export function useSaveNote({ onOpenCard, onSuccess }: SaveNoteOptions = {}) {
   const t = useTranslations("forms.addCard");
   const tEditor = useTranslations("textEditor");
@@ -74,8 +66,6 @@ export function useSaveNote({ onOpenCard, onSuccess }: SaveNoteOptions = {}) {
             onSuccess: (saved) => {
               onRestored?.();
               onSuccess?.();
-              // The card may have left Trash (or been deleted) since the
-              // first save.
               let message = noteCaptureSavedMessage(capture, tEditor);
               if (saved.wasTrashed) {
                 message = t("restoredFromTrash");
@@ -93,14 +83,12 @@ export function useSaveNote({ onOpenCard, onSuccess }: SaveNoteOptions = {}) {
     [createCard, failed, onSuccess, openAction, t, tEditor]
   );
 
-  /** Saves `text`; true once it is saved. A failure shows in its toast. */
   const saveNote = useCallback(
     (
       text: string,
       { onNotSaved, onRestored, via = "text_form" }: SaveNoteCallbacks = {}
     ): Effect.Effect<boolean> =>
       Effect.suspend(() => {
-        // Offline, the note still shows at once and saves on reconnecting.
         const toastId = toast.loading(
           navigator.onLine ? tc("saving") : t("savingOffline")
         );

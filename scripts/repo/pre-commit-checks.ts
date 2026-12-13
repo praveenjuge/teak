@@ -19,7 +19,6 @@ const ROOT = join(import.meta.dir, "../..");
 // which is in no workspace of its own.
 const SCRIPTS_OWNED = /^apps\/(?:apple|android)\/(?:scripts|tests)\//;
 
-/** The workspace directories that hold at least one of these paths. */
 export const stagedWorkspaces = (
   paths: string[],
   workspaces: string[]
@@ -52,7 +51,6 @@ const stagedPaths = Effect.gen(function* () {
   return result.stdout.split("\0").filter(Boolean);
 });
 
-/** Runs Turbo through turbo-affected.sh, its output on this terminal. */
 const turbo = Effect.fnUntraced(function* (args: string[]) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const exitCode = yield* spawner.exitCode(

@@ -28,7 +28,6 @@ const TRANSLATED_BY_CODE: ReadonlySet<unknown> = new Set([
   pins.PIN_ERROR_MESSAGES,
 ]);
 
-/** Every `*_ERROR_MESSAGES` table the shared modules export, new ones too. */
 const serverMessageTables = [constants, folders, pins, tags, thumbnails]
   .flatMap((module) => Object.entries(module))
   .filter(([name]) => name.endsWith("_ERROR_MESSAGES"))
@@ -121,8 +120,6 @@ describe("appErrorData", () => {
 });
 
 describe("folder dialog errors", () => {
-  // The folder dialogs keep the server's English message, to tell which field
-  // it is about, and translate it where they show it.
   const de = createTeakTranslator("de", german as never, "errors");
 
   test.each(Object.entries(FOLDER_ERROR_MESSAGES))(

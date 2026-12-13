@@ -172,7 +172,6 @@ export function AudioPreview({ card }: AudioPreviewProps) {
               }}
               onLoadedMetadata={(event) => {
                 syncDuration();
-                // A refreshed link carries on from where the old one stopped.
                 media.resume(event.currentTarget);
               }}
               onPause={() => setIsPlaying(false)}

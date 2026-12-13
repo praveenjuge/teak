@@ -1,21 +1,17 @@
-/** The GitHub CLI as an Effect service, for the release scripts. */
 import { Context, Data, Effect, Layer, Schema } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { runCommand } from "../dev/proc.ts";
 
-/** What one `gh` run answered. */
 export interface GhAnswer {
   readonly status: number;
   readonly stderr: string;
   readonly stdout: string;
 }
 
-/** A `gh` run that failed, or answered something unexpected. */
 export class GhFailed extends Data.TaggedError("GhFailed")<{
   readonly message: string;
 }> {}
 
-/** The GitHub CLI. */
 export class Gh extends Context.Service<
   Gh,
   { readonly run: (args: readonly string[]) => Effect.Effect<GhAnswer> }
@@ -57,7 +53,6 @@ export const gh = Effect.fnUntraced(function* (args: readonly string[]) {
   return answer.stdout;
 });
 
-/** Runs `gh` and decodes its JSON stdout (empty is `fallback`) with `schema`. */
 export const ghJson = <A>(
   args: readonly string[],
   schema: Schema.Decoder<A>,
@@ -78,7 +73,6 @@ export const ghJson = <A>(
     )
   );
 
-/** A GitHub issue as `gh issue list --json number,title,state,url,body` prints it. */
 export const ReleaseIssue = Schema.Struct({
   body: Schema.optional(Schema.String),
   number: Schema.optional(Schema.Number),

@@ -1,9 +1,5 @@
 name: npm Release
 
-# Publishes teak-sdk and teak-cli to npm and com.teakvault/mcp to the MCP
-# Registry for a version tag. Version Tag dispatches it on the tag; a rerun
-# skips whatever that version already has. Dispatch with dry_run from any
-# branch to build, pack and test everything without publishing.
 on:
   push:
     tags:
@@ -40,7 +36,6 @@ jobs:
         with:
           install: "true"
 
-      # The steps' logic is scripts/ci/npm-release.ts.
       - name: Resolve the version and check every manifest carries it
         id: version
         run: bun --no-env-file scripts/ci/npm-release.ts version
@@ -73,8 +68,6 @@ jobs:
         id: check
         run: bun --no-env-file scripts/ci/npm-release.ts npm-check teak-sdk
 
-      # The consumer test installs the exact tarball that is published into a
-      # project outside the monorepo and type-checks and runs it there.
       - name: Build, pack and test the tarball outside the monorepo
         run: bun --no-env-file scripts/ci/npm-release.ts sdk-pack
 
@@ -139,7 +132,6 @@ jobs:
       - name: Install cosign
         uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
 
-      # The mcp-publisher version is pinned in scripts/ci/npm-release.ts.
       - name: Download and verify mcp-publisher
         run: bun --no-env-file scripts/ci/npm-release.ts mcp-publisher
 

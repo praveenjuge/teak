@@ -11,7 +11,6 @@ import { serializeTagOperation } from "./v1Reads";
 // The `/v1` tags writes in the backend (`publicApi/http/tags.ts`): each starts
 // a tag operation and answers 202 with it.
 
-/** `tagChangeOf`: the tag a change starts from and the one it ends at. */
 const tagChangeOf = (
   kind: TagOperationKind,
   body: unknown
@@ -51,12 +50,10 @@ const startOperation = (kind: TagOperationKind): V1Write =>
     return { status: 202, body: { operationId: serialized.id, ...serialized } };
   });
 
-// The `/v1` tags writes in the backend.
 export const TAG_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> = {
   renameTag: startOperation("rename"),
   mergeTags: startOperation("merge"),
   deleteTag: startOperation("delete"),
-  // A Teak app's session only.
   requestTagSummary: (call) =>
     Effect.as(
       vaultWrite(call.stores, call.prepare, (ctx) => requestTagSummary(ctx)),

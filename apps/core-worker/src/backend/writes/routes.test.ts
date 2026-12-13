@@ -19,10 +19,6 @@ import * as vault from "../vault/schema";
 import { eq } from "../vault/sqlExpr";
 import { serveWrite, type WriteCall } from "./serve";
 
-// The write routes through the whole app, with writes on (as on a local
-// an app mutation runs in the session's vault, a `/v1` write in the vault of
-// the API key's owner.
-
 const authKit = await fakeAuthKit();
 let world: Scenario;
 const vaults: string[] = [];

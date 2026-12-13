@@ -8,7 +8,6 @@ import { expect } from "../helpers/test";
 
 const suite = withAccount("teak-api");
 
-/** Runs `effect` with no credential. */
 const signedOut = as("");
 
 // A JWT-shaped bearer AuthKit didn't sign is checked as a Connect token,
@@ -20,7 +19,6 @@ suite.test(
   "healthz reports teak-api and each dependency healthy",
   Effect.gen(function* () {
     const v1 = yield* V1;
-    // `/v1/healthz` checks the dependencies; the contract lists `/healthz`.
     const health = yield* v1.send("GET", "/v1/healthz", { offContract: true });
     expect(health.status).toBe(200);
     expect(health.headers["cache-control"]).toBe("private, no-store");
@@ -145,7 +143,6 @@ suite.test(
       .call("deleteCard", { params: { cardId }, query: {} })
       .pipe(as(session));
     expect(yield* trashCount).toBe(inTrashBefore + 1);
-    // /v1 reads only cards outside Trash.
     const afterTrash = yield* v1.send("GET", `/v1/cards/${cardId}`);
     expect(afterTrash.status).toBe(404);
   })

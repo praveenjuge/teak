@@ -29,7 +29,6 @@ export const lastPassingCommit = Effect.fn("lastPassingCommit")(function* (
     '{"workflow_runs":[]}'
   ).pipe(
     Effect.map((runs) => Option.fromNullishOr(runs.workflow_runs[0]?.head_sha)),
-    // No answer from the API means the push's own commits, as before.
     Effect.orElseSucceed(() => Option.none<string>())
   );
   if (Option.isNone(sha)) {

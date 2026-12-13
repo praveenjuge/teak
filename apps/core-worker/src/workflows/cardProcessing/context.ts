@@ -26,7 +26,6 @@ import type { HeldWrite, LoadedCard } from "./vault/rpc";
 export interface CardProcessingDeps {
   aiGate: AiGateReader;
   backend: Backend;
-  /** Runs an op in process, as an Effect. */
   filesOp: FilesOpRunner;
   pinnedFetch: PinnedFetch;
   podcastFetch: { episode: PinnedFetch; feed: PinnedFetch };
@@ -61,7 +60,6 @@ export interface CardJob {
   cardId: Id<"cards">;
   deps: CardProcessingDeps;
   env: BackgroundEnv;
-  /** The vault the run reads and writes. */
   origin: WorkflowOriginParams;
   refresh?: boolean;
   rev: number;
@@ -78,11 +76,9 @@ export const guardOf = (job: CardJob) => ({
   guard: { cardId: job.cardId, rev: job.rev },
 });
 
-/** The run's vault calls as Effects; every write checks the run's revision. */
 export const cardWrites = (job: CardJob) =>
   effectful(job.deps.backend.cardProcessing(guardOf(job)));
 
-/** The run's vault reads as Effects (no revision check). */
 export const cardReads = (job: CardJob) =>
   effectful(job.deps.backend.cardProcessing());
 
@@ -134,7 +130,6 @@ export const objectKey = (
 export const isKeyInUserNamespace = (keyPrefix: string, key: string) =>
   key.startsWith(filesUserKeyRoot(keyPrefix));
 
-/** The account refused new objects: it is being deleted. */
 export class StorageWriteDenied extends Data.TaggedError("StorageWriteDenied")<{
   readonly message: "account_storage_write_denied";
 }> {}
@@ -145,11 +140,6 @@ export const ensureObjectOwnership = (
   key: string
 ) => ensureObjectsOwnership(job, userId, [key]);
 
-/**
- * Registers the keys a step is about to upload, all in one call, before
- * any upload: an account being deleted refuses them, and deletion finds
- * every object registered here.
- */
 export const ensureObjectsOwnership = Effect.fn(function* (
   job: CardJob,
   userId: string,

@@ -1,11 +1,6 @@
 import { github } from "@e2e-dev/github";
 import type { E2EConfig } from "e2e";
 
-/**
- * Settings every suite config shares. Each config writes its own results
- * directory, since a run empties `results/` when it starts, and posts its own
- * pull request comment, keyed by suite.
- */
 export const suiteConfig = (
   suite: string,
   overrides: Omit<E2EConfig, "reporters" | "output" | "cache"> &

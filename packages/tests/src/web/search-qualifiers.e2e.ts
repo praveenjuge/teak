@@ -187,7 +187,6 @@ test("on a phone, a search chip gets the room its placeholder had", async ({
     timeout: 60_000,
   });
   const phone = await measure();
-  // Most of the chip reads, its × isn't cut off, and no placeholder shows.
   expect(phone?.shown ?? 0).toBeGreaterThan((phone?.full ?? 0) / 2);
   expect(phone?.chipRight ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(
     (phone?.inputLeft ?? 0) + 1

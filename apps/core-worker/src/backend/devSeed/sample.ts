@@ -10,10 +10,6 @@ import {
 import { cards } from "../vault/schema";
 import { ALREADY_SEEDED, link, palette, type SeedPack } from "./cards";
 
-// `sample`: the dev account's sample cards. Seeded once, on an account
-// holding only its getting-started cards; the links are queued for
-// processing.
-
 export const DEV_SEED_CARDS: CompletedCardDef[] = [
   {
     type: "text",

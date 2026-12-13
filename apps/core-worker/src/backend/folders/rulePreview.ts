@@ -32,25 +32,15 @@ import { cards, folders } from "../vault/schema";
 import { vaultDocuments } from "../vault/vaultSql";
 import type { FolderDoc } from "./queries";
 
-// `folders:previewFolderRule`: how many of the newest cards an auto-file
-// search matches, as `folder/rules.ts` counts them with the rule's own
-// matcher. The matcher is the part of `search/searchPlanner.ts`'s
-// `resolveSearch` and `matchesCardSearch` a rule uses (no view filters, no
-// trash), ported here.
-
 type VaultReader = Pick<ReadContext, "vault">;
 
-/** `FOLDER_RULE_PREVIEW_LIMIT`. */
 const PREVIEW_LIMIT = 500;
-/** `FOLDER_RULE_PREVIEW_BYTES`: the page's `maximumBytesRead`. */
 const PREVIEW_BYTES = 4 * 1024 * 1024;
-/** How many cards the preview decodes at a time. */
 const PREVIEW_READ_BATCH = 50;
 
 const invalidInput = (message: string) =>
   new ReadError({ code: "INVALID_INPUT", message });
 
-/** The first live folder with this name key (`by_userId_and_nameKey`). */
 const folderNamed = (
   ctx: VaultReader,
   nameKey: string
@@ -61,7 +51,6 @@ const folderNamed = (
     ctx.vault.sql`WHERE name_key = ${nameKey} ORDER BY creation_time, id`
   ).find((folder) => folder.deletingAt === undefined);
 
-/** `normalizeSmartFolderQuery`. */
 export const normalizeSmartFolderQuery = (
   ctx: VaultReader,
   query: string
@@ -105,7 +94,6 @@ export const normalizeSmartFolderQuery = (
   return parsed.canonical;
 };
 
-/** `normalizeAutoFileQuery`. */
 export const normalizeAutoFileQuery = (
   ctx: VaultReader,
   raw: string
@@ -123,7 +111,6 @@ export const normalizeAutoFileQuery = (
   return normalizeSmartFolderQuery(ctx, raw);
 };
 
-/** `narrowTypesForQuery` with no view types. */
 const narrowTypes = (
   parsed: ParsedSearchQuery
 ): CardType[] | null | undefined => {
@@ -149,7 +136,6 @@ const narrowTypes = (
   return narrowed;
 };
 
-/** `resolveFolderNames`: each name's manual folder, or null if one is missing. */
 const resolveFolderNames = (
   ctx: VaultReader,
   nameKeys: readonly string[]
@@ -172,10 +158,6 @@ const cardHasTag = (card: CardDoc, key: string) =>
 
 export type RuleMatcher = (card: CardDoc, text: string) => boolean;
 
-/**
- * `buildRuleMatcher`: `resolveSearch` with `{ archived: "include" }` and
- * `matchesCardSearch`, or null when the search matches nothing.
- */
 export const buildRuleMatcher = (
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   autoFileQuery: string
@@ -213,7 +195,6 @@ export const buildRuleMatcher = (
     word.toLowerCase()
   );
 
-  // `matchesCardSearch`, with the card's own text.
   const matchesCard = (card: CardDoc, text: string): boolean => {
     const hidden = isCardHidden(card);
     if (
@@ -296,19 +277,11 @@ export const buildRuleMatcher = (
     matchesWords(text);
 };
 
-/**
- * The newest cards not in Trash, as the preview's page reads them: up to
- * `PREVIEW_LIMIT`, and no more once `PREVIEW_BYTES` are read. Each
- * document's size counts as it is read, and the page ends after the one that
- * reaches the budget, so a library of large cards previews fewer of them.
- * `capped` says the page stopped before the end of the cards.
- */
 const newestCards = (
   ctx: VaultReader
 ): { capped: boolean; page: CardDoc[] } => {
   const page: CardDoc[] = [];
   let bytes = 0;
-  // A batch at a time, so the budget ends the read.
   while (page.length < PREVIEW_LIMIT) {
     const want = Math.min(PREVIEW_READ_BATCH, PREVIEW_LIMIT - page.length);
     const batch = vaultDocuments<CardDoc>(
@@ -328,7 +301,6 @@ const newestCards = (
       return { capped: false, page };
     }
   }
-  // A full page may have more after it.
   return { capped: true, page };
 };
 

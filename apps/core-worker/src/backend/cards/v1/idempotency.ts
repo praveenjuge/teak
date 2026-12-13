@@ -25,24 +25,20 @@ const IDEMPOTENCY_NAMESPACES = {
 
 export type IdempotentOperation = keyof typeof IDEMPOTENCY_NAMESPACES;
 
-/** How long a pending reservation holds its key. */
 const IDEMPOTENCY_PENDING_LEASE_MS = 10 * 60 * 1000;
 
-/** The `api_idempotency_keys` columns a request reads back. */
 const KeyRow = Schema.Struct({
   expires_at: Schema.Number,
   id: Schema.String,
   method: Schema.String,
   path: Schema.String,
   request_hash: Schema.String,
-  // Any value, a stored `null` as the JSON text `null`.
   response_body: Schema.fromJsonString(Schema.Unknown),
   response_status: Schema.Number,
   state: Schema.Literals(["pending", "completed"]),
 });
 const decodeKeyRows = Schema.decodeUnknownEffect(Schema.Array(KeyRow));
 
-/** `response_body` as stored: JSON text, `null` included. */
 const bodyText = (value: unknown) => JSON.stringify(value ?? null);
 
 interface Reservation {
@@ -65,7 +61,6 @@ const recordFor = ({ sql }: GlobalDb, userId: string, keyHash: string) =>
     )
   );
 
-/** `beginIdempotencyRequestForUser`: a reservation, or the answer to give. */
 const begin = Effect.fn("idempotency.begin")(function* (
   db: GlobalDb,
   args: { keyHash: string; path: string; requestHash: string; userId: string }
@@ -108,8 +103,6 @@ const begin = Effect.fn("idempotency.begin")(function* (
     updated_at: now,
   };
   const { sql } = db;
-  // A request of the same key racing this one takes the key first or finds
-  // it taken: either way only one reservation holds it.
   const claimed = yield* asGlobalFailure(
     existing
       ? sql`UPDATE api_idempotency_keys SET ${sql.update(pending)} WHERE id = ${existing.id} AND expires_at <= ${now} RETURNING id`
@@ -216,7 +209,6 @@ export const idempotently = <A, E>(
     return { status: 200, body };
   }).pipe(Effect.withSpan("idempotently"));
 
-/** `idempotently` for a Promise-returning `run`, as a Promise. */
 export const respondIdempotently = (
   db: GlobalDb,
   args: Parameters<typeof idempotently>[1],

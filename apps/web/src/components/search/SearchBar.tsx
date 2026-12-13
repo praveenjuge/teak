@@ -133,7 +133,6 @@ const suggestionIcon = (suggestion: SearchSuggestion) => {
 };
 
 const MAX_INLINE_CHIPS = 3;
-/** A phone's field fits one readable chip; the rest go under "+N". */
 const MAX_INLINE_CHIPS_PHONE = 1;
 
 const VISUAL_STYLE_MESSAGE_KEYS = {
@@ -219,7 +218,6 @@ function FilterChipButton({ chip }: { chip: FilterChip }) {
 // Declarative WebMCP attributes (draft spec:
 // https://webmachinelearning.github.io/webmcp/); browsers without WebMCP
 // ignore them. WebMCP rejects duplicate tool names, so this one must differ
-// from the imperative tools in apps/web.
 const webMcpSearchAttributes = {
   toolname: "teak_search_form",
   tooldescription:
@@ -292,7 +290,6 @@ export function SearchBar({
   useAdoptTypedValue(inputRef, searchQuery, onSearchChange);
   const [focused, setFocused] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  // The phone's search field shows once it opens, and takes focus then.
   useScoped(
     () =>
       Effect.sync(() => {
@@ -558,8 +555,6 @@ export function SearchBar({
   const overflowChips = chips.slice(maxInlineChips);
   const canClear = hasAnyFilters || searchQuery.length > 0;
   const fieldShown = mobileOpen || canClear;
-  // On a phone the field is too narrow for chips and the placeholder both:
-  // the chips get the room, and the input keeps enough of it to type in.
   const hasChips = chips.length > 0 || Boolean(lockedChips);
 
   const clearAll = () => {

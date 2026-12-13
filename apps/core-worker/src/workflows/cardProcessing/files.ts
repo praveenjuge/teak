@@ -87,12 +87,10 @@ export const recordMediaFacts = Effect.fn("cardProcessing.recordMediaFacts")(
   }
 );
 
-/** The renderer declined the audio. */
 class AudioDeclined extends Data.TaggedError("AudioDeclined")<{
   readonly message: string;
 }> {}
 
-/** The audio was processed but has no transcript. */
 class TranscriptUnavailable extends Data.TaggedError("TranscriptUnavailable")<{
   readonly message: string;
 }> {}

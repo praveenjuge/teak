@@ -57,11 +57,6 @@ export const localChromePath = (): string => {
 // The address ends its line, so a chunk cut mid-address doesn't match.
 const DEVTOOLS_URL = /ws:\/\/\S+(?=\s)/u;
 
-/**
- * Reads a stream until `pattern` shows up or `timeoutMs` passes, whichever
- * comes first, even if the stream goes quiet. Returns the first match, or
- * null with everything read so far.
- */
 const readMatch = Effect.fn("readMatch")(function* (
   stream: ReadableStream<Uint8Array>,
   pattern: RegExp,

@@ -35,10 +35,6 @@ const DIRECTIONS: Record<string, GridDirection> = {
   k: "previous",
 };
 
-/**
- * What a key pressed on a focused card in a grid does. A key that acts on a
- * selection is taken, and does nothing, while choosing cards for a folder.
- */
 export function gridKeyAction(
   key: string,
   context: GridKeyContext,
@@ -76,13 +72,11 @@ export function gridKeyAction(
   return id ? { type: "card", action: id } : null;
 }
 
-/** ⌘A on a Mac, Ctrl+A elsewhere: in selection mode it picks every card. */
 export const isSelectAllKey = (
   event: GridModKeyEvent,
   apple = isApplePlatform()
 ): boolean => isModLetter(event, "a", apple);
 
-/** ⌘C on a Mac, Ctrl+C elsewhere: a focused card's copy. */
 export const isCopyCardKey = (
   event: GridModKeyEvent,
   apple = isApplePlatform()

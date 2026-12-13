@@ -20,7 +20,6 @@ import { currentAiUsageContext } from "./aiUsage";
 import { generateText, hasText, workersAiFailureOf } from "./models";
 import { WorkersAi, workersAiThrown } from "./workersAi";
 
-/** Provider errors can echo the request, so this one carries none of theirs. */
 export class WorkersAiProviderFailed extends Data.TaggedError(
   "WorkersAiProviderFailed"
 )<{ readonly message: string }> {
@@ -38,7 +37,6 @@ const invalidOutput = (aiFacts: FilesAiGenerationFacts): OpFailure =>
 const VALIDATION_ERROR =
   /failed to validate json|failed_generation|no (?:object|output) generated|response did not match schema|type validation failed/iu;
 
-/** The answer's token counts, added to the op's AI facts. */
 const addUsage = (
   facts: FilesAiGenerationFacts,
   usage: Response.Usage
@@ -71,7 +69,6 @@ export const generateTextMetadata = (
   FilesTextMetadataOpResult,
   OpFailure | WorkersAiProviderFailed
 > => {
-  // Read now, in the caller's `runWithAiUsage`, before the fiber runs.
   const usage = currentAiUsageContext();
   return Effect.gen(function* () {
     const prompt = params.prompt;
@@ -152,7 +149,6 @@ export const generateTextMetadata = (
   });
 };
 
-/** `generateTextMetadata` for `runOp`, which throws what the Effect fails with. */
 export const generateTextMetadataForOp = (
   env: FilesOpsEnv,
   op: "generate-text-metadata" | "generate-link-metadata",

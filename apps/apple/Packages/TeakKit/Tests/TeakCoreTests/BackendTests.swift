@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import TeakCore
 
-/// A backend signed in with a stored session; WorkOS refuses to refresh it, so a refused token signs out.
 func signedInBackend(_ transport: ScriptedTransport, pollInterval: Duration = .seconds(60)) async throws
     -> TeakBackend {
     let storage = MemoryStorage(Fixture.stored(expiry: Date().addingTimeInterval(3600)))
@@ -14,7 +13,6 @@ func signedInBackend(_ transport: ScriptedTransport, pollInterval: Duration = .s
                        pollInterval: pollInterval)
 }
 
-/// Waits, a little at a time, until `condition` holds.
 private func eventually(_ condition: @Sendable () -> Bool) async {
     for _ in 0..<200 where !condition() {
         try? await Task.sleep(for: .milliseconds(10))
@@ -49,7 +47,6 @@ private struct Page: Decodable, Equatable {
         backend.refresh()
         await eventually { transport.count == 2 }
         backend.refresh()
-        // The second read answered the same, so the next value is the third's.
         #expect(try await view.next() == Count(count: 2))
         #expect(transport.count == 3)
     }
@@ -173,7 +170,6 @@ private struct Page: Decodable, Equatable {
     }
 }
 
-/// Holds whoever waits until it's released.
 private actor Hold {
     private var isOpen = false
     private var waiters: [CheckedContinuation<Void, Never>] = []

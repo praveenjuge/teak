@@ -38,7 +38,6 @@ import {
   validateAsc,
 } from "./shared.ts";
 
-/** The job matrix for the workflow's platforms input. */
 export const plan = Effect.fn("apple.plan")(function* () {
   const platforms = yield* env("PLATFORMS");
   const matrix = matrixFor(platforms);
@@ -121,10 +120,6 @@ export const verify = Effect.fn("apple.verify")(function* () {
   }
 });
 
-/**
- * A real release needs its tag, and runs on that tag or on current main
- * descending from it (a recovery release).
- */
 const releaseRef = Effect.fn("apple.releaseRef")(function* (version: string) {
   const tag = `v${version}`;
   const tagCommit = yield* exec(["git", "rev-list", "-n", "1", tag], {
@@ -230,7 +225,6 @@ export const allocateBuildNumber = (
   return { number: history };
 };
 
-/** Whether the release's manifest proves `build` is the one it shipped. */
 export const manifestProves = (
   manifest: unknown,
   build: { readonly id: string; readonly number: string }
@@ -239,10 +233,6 @@ export const manifestProves = (
   pick(manifest, ["build", "number"]) === build.number &&
   pick(manifest, ["artifact", "sha256"]) !== undefined;
 
-/**
- * Reuses a VALID build of this version that the release's manifest proves,
- * or allocates the next build number.
- */
 export const buildNumber = Effect.fn("apple.buildNumber")(function* () {
   const platform = yield* currentPlatform;
   const version = yield* env("VERSION");
@@ -333,7 +323,6 @@ const STATE_KEYS = [
   ["target_state", "TARGET_STATE"],
 ] as const;
 
-/** Writes what the submit job needs to know about this build. */
 export const recordState = Effect.fn("apple.recordState")(function* () {
   const fs = yield* FileSystem.FileSystem;
   const dir = yield* temp("apple-state");
@@ -350,7 +339,6 @@ export const recordState = Effect.fn("apple.recordState")(function* () {
     .pipe(Effect.orDie);
 });
 
-/** Reads the build job's state for this version and platform as step outputs. */
 export const readState = Effect.fn("apple.readState")(function* () {
   const record = yield* readJsonFile(yield* temp("apple-state/state.json"));
   const version = yield* env("VERSION");

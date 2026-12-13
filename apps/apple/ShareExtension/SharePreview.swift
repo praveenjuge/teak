@@ -123,7 +123,6 @@ struct ShareStatusBadge: View {
             if status == .saving {
                 Spinner(lineWidth: size * 0.08).padding(size * 0.24)
             } else {
-                // Vadivam has no bare exclamation point, so a partial save writes one.
                 Group {
                     if let symbol { Image(symbol) } else { Text(verbatim: "!") }
                 }
@@ -158,7 +157,6 @@ struct ShareStatusBadge: View {
     }
 }
 
-/// An arc that turns at a steady pace, drawn from the clock so it never stutters on a state change.
 private struct Spinner: View {
     let lineWidth: CGFloat
 

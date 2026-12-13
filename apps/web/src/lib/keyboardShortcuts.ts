@@ -22,7 +22,6 @@ export interface ShortcutRow {
   keys: string[];
   label: string;
   sequence?: boolean;
-  /** Text typed in the search box rather than keys pressed. */
   syntax?: boolean;
 }
 
@@ -39,7 +38,6 @@ type ShortcutRowDefinition = Omit<ShortcutRow, "id" | "label"> & {
 export const SAVE_NOTE_KEYS = ["Mod", "Enter"] as const;
 export const FOCUS_NOTE_KEYS = ["Mod", "E"] as const;
 
-/** Revisit's own keys, besides ← (archive), → (keep), Space and Escape. */
 export const REVISIT_KEYS = { archive: "a", keep: "k", undo: "z" } as const;
 
 const appKey = (id: AppActionId) => appActionKeys(id);
@@ -49,7 +47,6 @@ const cardKey = (id: CardActionId) => {
   return name ? [name] : [];
 };
 
-// Keys and search syntax stay as typed; titles and labels are translated.
 const SHORTCUT_GROUPS: {
   id: ShortcutGroupId;
   rows: ShortcutRowDefinition[];
@@ -231,7 +228,6 @@ export function isTypingTarget(target: EventTarget | null): boolean {
   return role !== null && TYPING_ROLES.has(role);
 }
 
-/** Anything open over the page that takes keys: a dialog, a menu, a list. */
 export const OPEN_OVERLAYS = [
   "[role='dialog'][data-open]",
   "[role='alertdialog'][data-open]",
@@ -239,7 +235,6 @@ export const OPEN_OVERLAYS = [
   "[role='listbox'][data-open]",
 ] as const;
 
-/** An open overlay, the shortcuts list aside: shortcuts work over that. */
 export const OVERLAY_SELECTOR = OPEN_OVERLAYS.map(
   (selector) => `${selector}:not([${SHORTCUTS_DIALOG_ATTRIBUTE}])`
 ).join(", ");
@@ -279,10 +274,6 @@ export function focusNewNoteComposer(): boolean {
   return true;
 }
 
-/**
- * New note, from N, the palette or the New menu: the composer on screen,
- * or Everything's, which takes focus once it shows.
- */
 export function startNewNote(
   goToView: (view: LibraryView, options?: GoToViewOptions) => void
 ) {

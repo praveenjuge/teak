@@ -26,7 +26,6 @@ export const isHiddenTagList = (
   tags: readonly string[] | null | undefined
 ): boolean => (tags ?? []).some((tag) => hiddenTagKeys.has(tagKey(tag)));
 
-// The tag check covers cards the `isHidden` backfill hasn't reached.
 export const isCardHidden = (card: {
   isHidden?: boolean;
   tags?: readonly string[];
@@ -48,10 +47,8 @@ export const explainInvalidTagName = (name: string): string | null => {
   return problem ? TAG_ERROR_MESSAGES[problem] : null;
 };
 
-// The extension caps a card's tags at the same number; imports keep 50.
 export const MAX_CARD_TAGS = 100;
 
-/** Most tags one bulk add or remove names. */
 export const MAX_BULK_TAGS = 20;
 
 export const CARD_TAG_ERROR_MESSAGES = {

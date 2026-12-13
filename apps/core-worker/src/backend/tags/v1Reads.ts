@@ -29,7 +29,6 @@ export const serializeTagOperation = (operation: TagOperationSummary) => ({
 export const TAG_V1_READS: V1Reads = {
   listTags: (ctx) => v1Json(200, listTags(ctx)),
 
-  // A Teak app's session only, with each tag's casing for the tag screen.
   getTagSummary: (ctx) =>
     v1Json(200, { summary: ctx.teakUserId ? listTagSummary(ctx) : null }),
 

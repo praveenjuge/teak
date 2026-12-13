@@ -1,9 +1,5 @@
 import { Cause, Effect } from "effect";
 
-/**
- * The error a failure stands for: a tagged error that only wraps what a
- * binding threw (`GlobalDatabaseFailed`, ...) stands for that.
- */
 export const thrownBy = (cause: Cause.Cause<unknown>): unknown => {
   const error = Cause.squash(cause);
   return error instanceof Error &&
@@ -14,7 +10,6 @@ export const thrownBy = (cause: Cause.Cause<unknown>): unknown => {
     : error;
 };
 
-/** What failed, as one line for a log: the error's message or the value. */
 export const causeMessage = (cause: Cause.Cause<unknown>): string => {
   const error = thrownBy(cause);
   return error instanceof Error ? error.message : String(error);

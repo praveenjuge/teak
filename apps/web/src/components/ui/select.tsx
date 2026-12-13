@@ -42,7 +42,6 @@ function SelectTrigger({
   );
 }
 
-// Opens below the trigger, at least as wide as it, rather than over it.
 function SelectContent({
   align = "center",
   alignOffset,

@@ -4,40 +4,22 @@ import { processingStage } from "@/lib/cardTypes";
 import { formatClockTime } from "@/lib/clockTime";
 import { startsWithTable } from "@/lib/markdownToPlainText";
 
-/**
- * Keyboard focus and selection ring the whole card, the footer of a link or
- * document included. Selection wins while the card also has focus.
- */
 const CARD_RINGS =
   "group-has-[[data-slot=card]:focus-visible]/card:ring-2 group-has-[[data-slot=card]:focus-visible]/card:ring-ring group-has-[[data-slot=card]:focus-visible]/card:ring-offset-2 group-has-[[data-slot=card]:focus-visible]/card:ring-offset-background group-data-[selected]/card:ring-2 group-data-[selected]/card:ring-primary! group-data-[selected]/card:ring-offset-2 group-data-[selected]/card:ring-offset-background";
 
-/**
- * A row that sets --card-tile-height, such as the pinned row, gives every
- * tile and picture that one height; elsewhere it is unset and they keep
- * their shape.
- */
 const ROW_HEIGHT = "h-(--card-tile-height)";
 
-/** Every card that isn't a bare picture sits in this frame. */
 export const CARD_FRAME = `relative w-full overflow-hidden rounded-xl border border-border/80 bg-card transition-colors duration-200 group-hover/card:border-foreground/20 ${CARD_RINGS}`;
 
-/** Notes, quotes, palettes and audio: one 4:3 tile, words fit inside it. */
 export const CARD_TILE = `${CARD_FRAME} aspect-[4/3] ${ROW_HEIGHT}`;
 
-/**
- * The top of a link or document card, above its footer; 4:3 unless the
- * picture in it has a shape of its own.
- */
 export const CARD_PREVIEW = `relative aspect-[4/3] w-full overflow-hidden ${ROW_HEIGHT}`;
 
-/** Images and videos have no frame: the picture is the card. */
 export const MEDIA_SURFACE = `relative w-full overflow-hidden ${ROW_HEIGHT} rounded-xl bg-muted outline-1 outline-black/5 -outline-offset-1 dark:outline-white/10 ${CARD_RINGS}`;
 
-/** A video's play icon and length, bottom left, while the pointer is on it. */
 export const CARD_BADGE =
   "pointer-events-none absolute bottom-2.5 left-2.5 flex h-[22px] max-w-[calc(100%-1.25rem)] items-center gap-1.5 truncate whitespace-nowrap rounded-full bg-gray-950/60 px-2 font-semibold text-[11.5px] text-white tabular-nums tracking-[0.01em] backdrop-blur-md";
 
-/** One mark (favorite, done) in the bottom right corner of every card. */
 export const CARD_MARK =
   "flex size-6 items-center justify-center rounded-full bg-background/90 shadow-sm ring-1 ring-black/5 backdrop-blur-md dark:ring-white/10 [&_svg]:size-3";
 

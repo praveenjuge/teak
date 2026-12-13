@@ -99,11 +99,6 @@ export const WEBMCP_CATALOG_TOOL_NAMES = [
   "teak_v1_set_card_pinned",
 ] as const satisfies readonly TeakToolName[];
 
-/**
- * Adds and removes named tags on one card. The catalog has no such tool:
- * `teak_v1_update_card` replaces the whole tag list and `teak_v1_bulk_cards`
- * is a batch tool that can also move cards to Trash.
- */
 export const WEBMCP_TAGS_TOOL_NAME = "teak_update_tags";
 
 export const WEBMCP_TOOL_NAMES = [
@@ -135,7 +130,6 @@ const TAGS_INPUT_SCHEMA: WebMcpToolInputSchema = {
   additionalProperties: false,
 };
 
-/** What an agent hears when it stops a tool's call. */
 const cancelled = (toolName: string) =>
   new DOMException(`${toolName}: tool execution was cancelled`, "AbortError");
 
@@ -219,15 +213,12 @@ export const normalizeTagsToolInput = (input: unknown): WebMcpTagsArgs => {
 };
 
 export interface WebMcpDeps {
-  /** Adds or removes tags on one card through the app's own bulk edit. */
   editCardTags: (args: {
     action: "addTags" | "removeTags";
     cardId: string;
     tags: string[];
   }) => Effect.Effect<{ failedIds: string[] }, unknown>;
-  /** Runs a read-only `/v1` operation; interrupting it stops the request. */
   read: (call: PublicApiOperationCall) => Effect.Effect<unknown, unknown>;
-  /** Runs a `/v1` write in order with the app's others; the app reads again. */
   write: (call: PublicApiOperationCall) => Effect.Effect<unknown, unknown>;
 }
 
@@ -347,7 +338,6 @@ const tagsTool = (deps: WebMcpDeps): WebMcpToolDefinition => ({
     ),
 });
 
-/** Registers Teak's tools on the page's `modelContext`, one after another. */
 export const registerTeakWebMcpTools = (
   modelContext: WebMcpModelContext,
   deps: WebMcpDeps,

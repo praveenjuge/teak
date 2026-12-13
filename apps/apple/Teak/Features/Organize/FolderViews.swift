@@ -380,8 +380,6 @@ struct FolderPickerView: View {
         switch mode {
         case let .card(id, _):
             if let index = checked.firstIndex(of: folder.id) { checked.remove(at: index) } else { checked.append(folder.id) }
-            // One save at a time, each sending the whole list: a tap during a
-            // save is sent when it finishes, so the last tap always wins.
             guard !isSaving else { return }
             isSaving = true
             defer { isSaving = false }

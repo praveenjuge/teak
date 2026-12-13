@@ -31,7 +31,6 @@ export const mergeRecentTags = (
   return merged.slice(0, MAX_RECENT_TAGS);
 };
 
-/** The tags this user used last, newest first; none if unreadable. */
 export const readRecentTags = (userId: string): Effect.Effect<string[]> =>
   readStored(browser.storage.local, recentTagsKey()).pipe(
     Effect.map((value) => {
@@ -43,7 +42,6 @@ export const readRecentTags = (userId: string): Effect.Effect<string[]> =>
     Effect.orElseSucceed((): string[] => [])
   );
 
-/** Puts the tags just added (oldest first) at the front of this user's list. */
 export const rememberTags = Effect.fn("recentTags.remember")(function* (
   userId: string,
   addedOldestFirst: readonly string[]

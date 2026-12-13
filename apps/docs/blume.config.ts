@@ -48,8 +48,6 @@ function teakDevProxy(api: string) {
   };
 }
 
-// Allo by Josh Puckett (SIL OFL 1.1, public/fonts/Allo-OFL.txt). The upright
-// face is variable; italics use Allo's drawn obliques, as in the web app.
 const ALLO = {
   name: "Allo",
   variants: [
@@ -173,7 +171,6 @@ export default defineConfig({
     sitemap: true,
     // public/robots.txt replaces Blume's allow-all file: it also keeps
     // crawlers off the Core Worker's signed-in API and MCP routes, which the
-    // API reference's code samples print as plain URLs, and off the
     // addresses Google reads out of Blume's page data (the playground's
     // `/v1/...` path templates and this file's `./public/fonts/...` paths).
     robots: false,

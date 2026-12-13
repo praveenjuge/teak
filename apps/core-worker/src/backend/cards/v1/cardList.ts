@@ -59,7 +59,6 @@ import {
 
 type Ctx = Pick<ReadContext, "teakUserId" | "vault">;
 
-/** Bounds on the saved date, narrowed to a list anchor's side. */
 const anchoredBounds = (
   options: SearchOptions,
   anchor: ListAnchor | undefined
@@ -82,12 +81,6 @@ const savedBounds = (
   ...(bounds.lte === undefined ? [] : [lte(column, bounds.lte)]),
 ];
 
-/**
- * A page over an index range with a filter: it reads at most `cap` rows of
- * the range
- * and keeps the ones `keep` passes, so a page of filtered-out rows comes
- * back short, or empty, with a cursor to read on from.
- */
 const pageCapped = <T>(
   ctx: Pick<ReadContext, "vault">,
   range: KeyedRange<T>,
@@ -256,7 +249,6 @@ const scanFolderCards = (
   };
 };
 
-/** `scanCardsWithBaseQuery`: one page of a listing's rows, filtered. */
 export const scanCards = (
   ctx: Ctx,
   options: SearchOptions,
@@ -319,7 +311,6 @@ export const scanCards = (
   };
 };
 
-/** `pinnedCardsPageForUser`: pinned cards in pin order, filtered. */
 export const pinnedCards = (ctx: Ctx, options: SearchOptions): CardDoc[] =>
   vaultDocuments<CardDoc>(
     ctx.vault,
@@ -338,7 +329,6 @@ const page = (items: CardDoc[], nextCursor: string | null): CardsPage => ({
   pageInfo: { nextCursor, hasMore: nextCursor !== null },
 });
 
-/** `relevancePage`: a search in best-match order, by offset. */
 const relevancePage = (
   ctx: Ctx,
   options: SearchOptions,
@@ -378,7 +368,6 @@ const relevancePage = (
   );
 };
 
-/** `searchCardsPageForUser`: a page of a search's or tag's matches. */
 export const searchPage = (
   ctx: Ctx,
   options: SearchOptions,
@@ -434,10 +423,6 @@ export const searchPage = (
 
 const SHUFFLE_SET_ROWS = 2000;
 
-/**
- * The segment an app search walk cursor holds (src/backend/search/lists.ts),
- * or null. A page cursor the backend didn't write throws as invalid.
- */
 const walkSegment = (cursor: string): number | null => {
   const position = decodePageCursor<{ walk?: { segment?: unknown } }>(cursor);
   const segment =
@@ -445,7 +430,6 @@ const walkSegment = (cursor: string): number | null => {
   return typeof segment === "number" ? segment : null;
 };
 
-/** `shuffleCardsPageForUser`: one read of a shuffled listing. */
 export const shufflePage = (
   ctx: Ctx,
   options: SearchOptions,
@@ -462,7 +446,6 @@ export const shufflePage = (
     cursor.mode === "after"
       ? ids.filter((id) => isAfterShuffleAnchor(seed, id, cursor))
       : ids;
-  /** A whole set, shuffled by the seed, read a page at a time. */
   const setPage = (ids: readonly string[], loaded?: Map<string, CardDoc>) => {
     if (cursor.mode === "walk") {
       throw invalidCursor();
@@ -536,9 +519,6 @@ export const shufflePage = (
   const segments = scopeArchivedMatch(scope) === "any" ? 4 : 2;
   const position =
     cursor.mode === "walk" ? cursor.position : { segment: 0, page: null };
-  // The backend's walk cursors always hold its own page cursor, in the segment
-  // they name; any other (`page: null`, or a page from another segment) is
-  // refused.
   if (
     position.segment >= segments ||
     (cursor.mode === "walk" &&

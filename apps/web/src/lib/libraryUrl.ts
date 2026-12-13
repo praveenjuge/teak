@@ -1,14 +1,7 @@
-/**
- * The library's URL: which card is open (`card`), and the query string every
- * library link writes. The search's own params (`q`, `sort`, `type`...) are
- * read and written by `searchUrlState`; this keeps the rest in one place.
- */
-
 import { CARD_PARAM } from "@teak/shared/webRoutes";
 
 export const ADD_TO_FOLDER_PARAM = "addTo";
 
-/** A query string as the library writes it: commas between values stay. */
 export const libraryQuery = (params: URLSearchParams): string =>
   params.toString().replace(/%2C/g, ",");
 
@@ -31,10 +24,6 @@ export const searchWithout = (
   return params;
 };
 
-/**
- * The URL with this card open, or none: `search` keeps its search and
- * filters, so closing the card shows the same list.
- */
 export const cardHref = (
   cardId: string | null,
   pathname = "/",

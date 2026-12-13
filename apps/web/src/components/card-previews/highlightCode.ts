@@ -23,17 +23,14 @@ const GRAMMARS: Record<string, string> = {
   typescript: "typescript",
 };
 
-/** The grammar a language highlights with, if Teak highlights it. */
 export const grammarFor = (language?: string): string | undefined =>
   language && Object.hasOwn(GRAMMARS, language)
     ? GRAMMARS[language]
     : undefined;
 
-/** A highlighted node: text, or an element with its classes and children. */
 export type HighlightNode = ReturnType<
   typeof highlighter.highlight
 >["children"][number];
 
-/** `code`'s highlighted tree under `grammar`. */
 export const highlightCode = (grammar: string, code: string): HighlightNode[] =>
   highlighter.highlight(grammar, code).children;

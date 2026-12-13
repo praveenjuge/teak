@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import TeakCore
 
-// Rows from packages/shared/__tests__/fixtures, which the TypeScript
-// tests and Android's core:model tests run too.
 
 struct LinkDetectionRows: Decodable, Sendable {
     struct Row: Decodable, Sendable, CustomTestStringConvertible {
@@ -196,7 +194,6 @@ struct SearchSuggestionRows: Decodable, Sendable {
     static let shared = Fixtures.load("searchSuggestions", as: SearchSuggestionRows.self)
 }
 
-/// A block as `markdownBlocks.json` writes it: `type` and only the fields that kind has.
 struct BlockRow: Codable, Sendable, Equatable {
     struct Item: Codable, Sendable, Equatable {
         var depth: Int

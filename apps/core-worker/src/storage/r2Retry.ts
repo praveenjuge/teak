@@ -8,7 +8,6 @@ import { withRetries } from "../retry";
 
 const TRANSIENT_R2_ERROR = /\((?:10001|10043|10058)\)$/u;
 const RETRIED_METHODS = new Set<PropertyKey>(["get", "head"]);
-/** Tries per read, the first included. */
 export const R2_READ_ATTEMPTS = 3;
 const BASE_DELAY_MS = 50;
 

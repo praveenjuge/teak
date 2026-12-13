@@ -31,7 +31,6 @@ const CLEANUP_LIST_PAGE_SIZE = 1000;
 const CLEANUP_MAX_PAGES = 10;
 const CLEANUP_DELETE_BATCH_SIZE = 100;
 
-/** Two keys in the same user's folder. */
 const sameUserKeys = (params: RawOpParams) => {
   const sourceKey = objectKeyParam(params, "sourceKey");
   const destinationKey = objectKeyParam(params, "destinationKey");
@@ -128,7 +127,6 @@ const completeMultipartRequest = (
   };
 };
 
-/** Completes an upload, or answers the object a past completion stored. */
 export const multipartCompleted = (
   env: FilesOpsEnv,
   request: CompleteMultipartRequest
@@ -201,7 +199,6 @@ interface FinalizeUploadRequest {
   sourceKey: string;
 }
 
-/** Copies an upload from its pending key to its card's stored key. */
 export const uploadFinalized = (
   env: FilesOpsEnv,
   request: FinalizeUploadRequest
@@ -279,7 +276,6 @@ export const finalizeUpload = (
 
 export const finalizeImageKeys = sameUserKeys;
 
-/** Deletes stale pending uploads under `prefix`, a few pages at a time. */
 export const stalePendingUploadsCleaned = (
   env: FilesOpsEnv,
   prefix: string,

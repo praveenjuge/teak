@@ -238,7 +238,6 @@ export interface FilesOpsEnv
   POSTHOG_PROJECT_TOKEN?: string;
 }
 
-/** What every op handler runs with besides its params. */
 interface OpContext {
   ctx?: Pick<ExecutionContext, "waitUntil">;
   env: FilesOpsEnv;
@@ -264,10 +263,6 @@ const opContext = ({
 });
 
 /** Reads one op's params, refusing what it can't take, and runs the op. */
-/**
- * An op's handler: a Promise, or an Effect that fails with `OpFailure` or
- * with an error carrying the `cause` an internal failure reports.
- */
 type OpHandler<Result> = (
   params: RawOpParams,
   context: OpContext
@@ -463,11 +458,6 @@ const processAudioOp: OpHandler<FilesProcessAudioResult> = (
   });
 };
 
-/**
- * Every op the Worker runs, with its params and result: the backend's, which
- * `CoreOps` (src/index.ts) serves over the `CORE` self-binding, and the ones
- * only the Worker's own workflows, queues and crons run, in process.
- */
 const OPS = {
   capabilities: op<{ checkRenderer?: boolean }, FilesCapabilities>(
     (params, { env }) =>
@@ -716,17 +706,14 @@ const OPS = {
   ),
 } as const;
 
-/** Every op the Worker runs. */
 export type FilesOp = keyof typeof OPS;
 
-/** What an op is sent (for a union of ops, any one of theirs). */
 export type FilesOpParams<Op extends FilesOp> = Op extends unknown
   ? (typeof OPS)[Op] extends OpDefinition<infer Params, unknown>
     ? Params
     : never
   : never;
 
-/** What an op answers with (for a union of ops, any one of theirs). */
 export type FilesOpResult<Op extends FilesOp> = Op extends unknown
   ? (typeof OPS)[Op] extends OpDefinition<never, infer Result>
     ? Result
@@ -748,11 +735,9 @@ const aiUsageParam = (value: unknown): AiUsageContext | null => {
 
 export interface RunOpOptions {
   ctx?: Pick<ExecutionContext, "waitUntil">;
-  /** The Worker's own origin (FILES_BASE), for its signed image URLs. */
   origin: string | undefined;
 }
 
-/** Reporting an internal op failure threw; the op answers with that error. */
 export class OpReportFailed extends Data.TaggedError("OpReportFailed")<{
   readonly cause: unknown;
 }> {}
@@ -793,8 +778,6 @@ export const opRun = <Op extends FilesOp>(
   const handler = OPS[op].run as OpHandler<FilesOpResult<Op>>;
   const usage = aiUsageParam(aiUsage);
   const run = () => handler(rest, opContext({ ctx, env, origin, requestId }));
-  // Promise handlers start inside the caller's store. Native handlers capture
-  // attribution there, then run in this fiber with its cancellation and scope.
   const answered = Effect.suspend(() => {
     const answer = usage ? runWithAiUsage(usage, run) : run();
     return Effect.isEffect(answer)
@@ -842,7 +825,6 @@ export const opRun = <Op extends FilesOp>(
                 cause,
                 getFilesOpObjectKey(rest)
               ),
-            // A report that throws answers with its own error, as it always has.
             catch: (cause) => new OpReportFailed({ cause }),
           }).pipe(
             Effect.andThen(

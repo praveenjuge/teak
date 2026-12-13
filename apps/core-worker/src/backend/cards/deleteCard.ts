@@ -13,9 +13,6 @@ import { queueObjectDeletion } from "../writes/outbox";
 import { spendLimit } from "../writes/rateLimits";
 import { onCardChanged } from "./onCardChanged";
 
-// `card/deleteCard.ts` and `card/emptyTrash.ts`: deleting a card for good,
-// with everything kept for it, and emptying Trash.
-
 type CardDoc = Doc<"cards">;
 
 const CARD_TOMBSTONE_RETENTION_MS = 3 * TRASH_RETENTION_MS;
@@ -26,7 +23,6 @@ const EMPTY_TRASH_PAGE_SIZE = 25;
 export const EMPTY_TRASH_RATE_LIMITED_MESSAGE =
   "Trash was emptied a few times just now. Try again in a minute.";
 
-/** `recordCardTombstone`: the API's changes feed reports the deletion. */
 const recordCardTombstone = (ctx: WriteContext, cardId: string) => {
   ctx.docs.insert(cardTombstones, {
     cardId,
@@ -42,7 +38,6 @@ const recordCardTombstone = (ctx: WriteContext, cardId: string) => {
   }
 };
 
-/** `deleteCardFolderRuleRows`: what folder rules recorded about the card. */
 const deleteCardFolderRuleRows = (ctx: WriteContext, cardId: string) => {
   const applications = ctx.docs.all<Doc<"folderRuleApplications">>(
     folderRuleApplications,
@@ -68,7 +63,6 @@ const deleteCardFolderRuleRows = (ctx: WriteContext, cardId: string) => {
   }
 };
 
-/** `cardStorageObjectKeys`: every stored object the card owns. */
 export const cardStorageObjectKeys = (card: CardDoc): string[] => {
   const metadata = card.metadata as
     | {
@@ -117,10 +111,6 @@ export const cardStorageObjectKeys = (card: CardDoc): string[] => {
   );
 };
 
-/**
- * `deleteCardForever`: the card, its rule rows, its derived rows (through
- * the hook) and its stored objects go; a tombstone stays for API sync.
- */
 const deleteCardForever = (ctx: WriteContext, card: CardDoc) => {
   ctx.docs.delete(cards, card._id);
   deleteCardFolderRuleRows(ctx, card._id);
@@ -129,7 +119,6 @@ const deleteCardForever = (ctx: WriteContext, card: CardDoc) => {
   queueObjectDeletion(ctx, cardStorageObjectKeys(card));
 };
 
-/** `permanentDeleteCardForUserHandler`. */
 export const permanentDeleteCard = (
   ctx: WriteContext,
   cardId: string,
@@ -148,10 +137,6 @@ export const permanentDeleteCard = (
   deleteCardForever(ctx, card);
 };
 
-/**
- * `emptyTrash`: deletes every card in Trash for good, a page at a time, the
- * pages as follow-ups of this write. A card trashed after it started stays.
- */
 export const emptyTrash = (ctx: WriteContext) => {
   const limited = spendLimit(ctx, "emptyTrash", { key: ctx.teakUserId });
   if (!limited.ok) {

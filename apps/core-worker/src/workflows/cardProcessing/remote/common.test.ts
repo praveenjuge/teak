@@ -18,7 +18,6 @@ import {
 const URL = "https://example.com/data.json";
 const TEXT = { accept: "text/plain" } as const;
 
-/** The tag remoteJson fails with, or "ok". */
 const outcome = async (deps: RemoteFetchDeps, maxBytes?: number) => {
   const result = await Effect.runPromise(
     Effect.result(remoteJson(URL, deps, { maxBytes }))

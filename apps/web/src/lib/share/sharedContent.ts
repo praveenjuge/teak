@@ -7,20 +7,15 @@ import { FOCUS_COMPOSER_PARAM } from "../libraryViews";
  * from the text fields and queues any files.
  */
 
-/** Where the manifest's `share_target` posts, and the route that answers. */
 export const SHARE_ACTION_PATH = "/share";
-/** The form field the shared files arrive in. */
 export const SHARE_FILES_FIELD = "files";
-/** The text fields a share carries, as the manifest's `share_target` names them. */
 export const SHARE_TEXT_FIELDS = ["title", "text", "url"] as const;
 export type ShareTextField = (typeof SHARE_TEXT_FIELDS)[number];
 export type SharedText = Partial<Record<ShareTextField, string>>;
 
 export const SHARE_FILES_PARAM = "share";
-/** The id when files were shared but couldn't be kept. */
 export const SHARE_FILES_MISSING = "missing";
 export const SHARE_CACHE = "teak-share";
-/** Each kept file sits at `${SHARE_FILE_PREFIX}<id>/<index>` in that cache. */
 export const SHARE_FILE_PREFIX = "/__share/";
 export const SHARE_FILES_MAX_AGE_MS = 60 * 60 * 1000;
 export const SHARE_FILE_NAME_HEADER = "x-teak-file-name";

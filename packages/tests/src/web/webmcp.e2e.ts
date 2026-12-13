@@ -48,10 +48,6 @@ type ToolOutcome =
   | { ok: true; result: JsonValue }
   | { error: string; ok: false };
 
-/**
- * Runs a registered tool in the page and reports how its promise settled, so
- * a rejection keeps its own message rather than the evaluate wrapper's.
- */
 const settleTool = (browser: Browser, name: string, input: JsonValue) =>
   browser.evaluate(
     async ([toolName, toolInput]: [

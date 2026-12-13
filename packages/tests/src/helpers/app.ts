@@ -396,7 +396,6 @@ export const signUpEffect = Effect.fn("signUp")(function* (
 });
 export const signUp = flow(signUpEffect, runSpec);
 
-/** A new API key for the account, made as Settings makes one. */
 const createApiKeyForEffect = Effect.fn("createApiKeyFor")(function* (
   email: string,
   password = E2E_PASSWORD

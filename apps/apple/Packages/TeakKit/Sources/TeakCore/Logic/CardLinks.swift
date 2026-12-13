@@ -90,13 +90,11 @@ public enum CardLinks {
         return tokenRegex.matches(in: masked as String, range: NSRange(location: 0, length: masked.length)).compactMap { result in
             let titleRange = result.range(at: 1)
             guard titleRange.length <= titleMaxLength else { return nil }
-            // The title comes from the original: masking blanks backticks in it.
             return Match(start: result.range.location, end: result.range.location + result.range.length,
                          title: source.substring(with: titleRange), id: masked.substring(with: result.range(at: 2)))
         }
     }
 
-    // MARK: - Titles
 
     private static func truncate(_ title: String, max: Int) -> String {
         guard title.utf16.count > max else { return title }
@@ -117,7 +115,6 @@ public enum CardLinks {
         return result
     }
 
-    // MARK: - Masking code
 
     private static func replace(_ regex: NSRegularExpression, in value: String, with template: String) -> String {
         regex.stringByReplacingMatches(in: value, range: NSRange(location: 0, length: (value as NSString).length),
@@ -138,9 +135,6 @@ public enum CardLinks {
 
     private static func maskCodeSpans(_ line: String) -> String {
         let runs = backtickRunRegex.matches(in: line, range: NSRange(location: 0, length: (line as NSString).length)).map(\.range)
-        // Each run's next run of the same length, found in one pass from the
-        // end: searching forward from every run took tens of seconds on a
-        // long line of backticks.
         var nextSameLength = [Int](repeating: -1, count: runs.count)
         var laterByLength: [Int: Int] = [:]
         for index in runs.indices.reversed() {
@@ -174,8 +168,6 @@ public enum CardLinks {
         var fence: String?
         var previousBlank = true
         var inIndented = false
-        // Where the open list item's text starts; its lines indented less
-        // than four more than that are the item's paragraphs, not code.
         var listContent = 0
         let lines = markdown.components(separatedBy: "\n").map { line -> String in
             let nsLine = line as NSString
@@ -209,7 +201,6 @@ public enum CardLinks {
     }
 }
 
-// MARK: - The `[[` picker
 
 extension CardLinks {
     /// A `[[` the person is typing a card's name after: `[[` starts at

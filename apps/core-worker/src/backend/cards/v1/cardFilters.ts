@@ -29,10 +29,6 @@ import { scopeArchived } from "../list";
 import type { MatchAnchor } from "./cardCursors";
 import { invalidInput } from "./cardParams";
 
-// Which cards a `/v1/cards` listing keeps: the search's qualifiers, checked as app search checks them
-// (`matchesCardSearch`, from src/backend/search), and the filters only the API
-// takes; and the order lists and searches return cards in.
-
 export type { SemanticRanking } from "../../search/caches";
 export { cardListScope } from "../../search/common";
 
@@ -73,13 +69,11 @@ export interface SearchOptions {
   types?: CardType[];
 }
 
-/** Which archive state a listing reads: archived, not, or either. */
 export const scopeArchivedMatch = scopeArchived;
 
 export const normalizeSort = (value?: string): ApiCardSort =>
   value === "oldest" ? "oldest" : "newest";
 
-/** A tag filter's key, or undefined for none. */
 export const normalizeTag = (value?: string): string | undefined =>
   (value && tagKey(value)) || undefined;
 
@@ -88,7 +82,6 @@ const finiteOrUndefined = (value?: number) =>
 
 type SortedCard = Pick<CardDoc, "_id" | "createdAt" | "savedAt">;
 
-/** `sort=newest|oldest`: by saved date, then ID in code-unit order. */
 export const compareCards = (
   left: SortedCard,
   right: SortedCard,
@@ -126,7 +119,6 @@ export const isAfterMatchAnchor = (
     sort
   ) > 0;
 
-/** `normalizeCardsQueryOptions` (publicApi/search.ts). */
 export const normalizeCardsQueryOptions = (
   args: Omit<
     SearchOptions,
@@ -191,11 +183,9 @@ export const normalizeCardsQueryOptions = (
   return normalized;
 };
 
-// One filter, and one text reader (so one read budget), per search.
 const searchFilters = new WeakMap<SearchOptions, CardSearchFilter>();
 const textReaders = new WeakMap<SearchOptions, TextReader>();
 
-/** `searchFilterOf`: what `matchesCardSearch` checks for these options. */
 const searchFilterOf = (options: SearchOptions): CardSearchFilter => {
   let filter = searchFilters.get(options);
   if (!filter) {
@@ -226,11 +216,6 @@ const searchFilterOf = (options: SearchOptions): CardSearchFilter => {
   return filter;
 };
 
-/**
- * Whether a card belongs in an API listing: the search's qualifiers, and
- * the filters only the API takes (`favorited=false`, the saved-date range,
- * the archive and Trash scope, visual filters).
- */
 export const matchesStructuredFilters = (
   card: CardDoc,
   options: SearchOptions,
@@ -266,7 +251,6 @@ export const matchesStructuredFilters = (
 
 export type TextReader = (card: CardDoc) => string | undefined;
 
-/** The search's text reader (`expressionTextReader`), one per search. */
 export const readTextFor = (
   ctx: Pick<ReadContext, "vault">,
   options: SearchOptions
@@ -286,13 +270,11 @@ export const matchesStructuredFiltersWithText = (
 ): boolean =>
   matchesStructuredFilters(card, options, readTextFor(ctx, options)(card));
 
-/** `resolveFolderNames` for the caller: manual folders, or null for a miss. */
 export const resolveFolderNames = (
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   nameKeys: readonly string[]
 ): string[] | null => resolveFolderNamesFor(ctx, nameKeys);
 
-/** The expression a query holds, and the folders it names (null for none). */
 export const resolveQueryExpression = (
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   text: string | undefined

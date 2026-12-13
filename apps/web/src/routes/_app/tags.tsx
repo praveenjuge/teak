@@ -16,8 +16,6 @@ function TagsPage() {
   const initialQuery = Route.useSearch({
     select: (search) => search[TAGS_QUERY_PARAM] ?? "",
   });
-  // The query is only the screen's starting value, so replacing the URL as
-  // someone types keeps the same screen mounted and the caret where it is.
   const navigate = useNavigate();
   const keepQuery = useCallback(
     (query: string) => {

@@ -12,7 +12,6 @@ const WIDE =
 const ZERO_WIDTH = /^(?:\p{M}|[\u200B-\u200F]|\p{Variation_Selector})+$/u;
 const segmenter = new Intl.Segmenter();
 
-/** How many terminal columns a string takes, so wide text still lines up. */
 export const displayWidth = (text: string) => {
   let width = 0;
   for (const { segment } of segmenter.segment(text)) {
@@ -52,10 +51,6 @@ type CardLineInput =
       type: string;
     };
 
-/**
- * What a listing shows for a card: its text, or for a file card, which has
- * none, its title or file name, so an image or PDF isn't a blank row.
- */
 const cardText = (card: CardLineInput) =>
   [card.content, card.metadataTitle, card.fileName]
     .map((value) => (value ?? "").replace(/\s+/g, " ").trim())
@@ -128,10 +123,6 @@ const cardHeaders = () => [
   message("table.age"),
 ];
 
-/**
- * A listing for a person: a header row, then one card per row in aligned
- * columns. A pipe (`plain`) gets the tab-separated lines with no header.
- */
 export const formatCardTable = (
   cards: CardLineInput[],
   plain = plainOutput()
@@ -158,10 +149,6 @@ export const formatCardTable = (
     .join("\n");
 };
 
-/**
- * Tags with how many cards carry each: names padded and counts right-aligned
- * for a person, tab-separated for a pipe, so `cut -f` works.
- */
 export const formatTagRows = (
   tags: { count: number; name: string }[],
   plain = plainOutput()

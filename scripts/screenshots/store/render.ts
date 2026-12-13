@@ -19,7 +19,6 @@ const root = ROOT;
 const cache = path.join(import.meta.dir, ".cache");
 const ink = "#253529";
 
-/** A file as a data: URI, for pages set from HTML. */
 const dataURI = Effect.fnUntraced(function* (file: string, type = "image/png") {
   const fs = yield* FileSystem.FileSystem;
   if (!(yield* fs.exists(file))) {
@@ -28,7 +27,6 @@ const dataURI = Effect.fnUntraced(function* (file: string, type = "image/png") {
   return `data:${type};base64,${Base64.encode(yield* fs.readFile(file))}`;
 });
 
-/** Frames a store's captures in its device with `asc screenshots frame`. */
 const frameCaptures = Effect.fnUntraced(function* (id: StoreId) {
   const fs = yield* FileSystem.FileSystem;
   const store = STORES[id];
@@ -110,9 +108,6 @@ const base = (
 const escapeHtml = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 
-// Every headline sets in exactly two lines. data-max is the widest a
-// headline may run; fitHeadline narrows it to the least width that still
-// fits two lines, and text-wrap: balance evens them.
 const headline = (text: string, max: number, tag = "h1") =>
   `<${tag} data-max="${max}">${escapeHtml(text)}</${tag}>`;
 
@@ -130,8 +125,6 @@ const pageFor = {
     </style>
     ${headline(text, 1000)}
     <div class="shot"><img src="${capture}">${overlay ? `<img class="panel" src="${overlay}">` : ""}</div>`,
-  // A captured page with the popup hanging from its top-right corner, where
-  // the toolbar button opens it, or a single capture of the web app.
   extension: (text: string, capture: string, overlay?: string) => `
     <style>
       h1 { top: 26px; font-size: 34px; font-weight: 600; }
@@ -280,7 +273,6 @@ const fitHeadline = Effect.fnUntraced(function* (
   }
 });
 
-/** Waits for every image to decode and every font to load. */
 const settle = (page: Page) =>
   promised("waiting for images and fonts", () =>
     page.$$eval("img", (images) =>
@@ -311,7 +303,6 @@ const apple: Partial<Record<StoreId, string>> = {
   "apple-mac": "APP_DESKTOP",
 };
 
-/** Sets `html` on `page`, fits its headline and writes the PNG to `output`. */
 const shoot = (
   page: Page,
   html: string,

@@ -114,7 +114,6 @@ const workerFetch = (transport: WorkerTransport): typeof fetch =>
   ((input: RequestInfo | URL, init?: RequestInit) =>
     transport.fetch(new Request(input, init))) as typeof fetch;
 
-/** A refused call's body, read as JSON when it is. */
 const refusedBody = (text: string): Record<string, unknown> => {
   const parsed = Result.try(() => JSON.parse(text) as unknown);
   if (Result.isFailure(parsed)) {
@@ -126,7 +125,6 @@ const refusedBody = (text: string): Record<string, unknown> => {
     : {};
 };
 
-/** A failed call as the app's typed errors. */
 const failureOf = (operationId: string, error: V1CallError): V1Failure => {
   switch (error._tag) {
     case "V1Refused": {
@@ -174,7 +172,6 @@ const failureOf = (operationId: string, error: V1CallError): V1Failure => {
   }
 };
 
-/** The query without the parameters left out. */
 const definedOnly = (query: object) =>
   Object.fromEntries(
     Object.entries(query).filter(
@@ -182,7 +179,6 @@ const definedOnly = (query: object) =>
     )
   );
 
-/** The body as JSON carries it: a key set to `undefined` isn't sent. */
 const asSent = (body: unknown): unknown => JSON.parse(JSON.stringify(body));
 
 /** An answer the contract doesn't describe still reaches the screen. */
@@ -190,7 +186,6 @@ const reportAnswerDrift = (operationId: string, problem: string) => {
   console.warn(`[v1] ${operationId} answered outside the contract: ${problem}`);
 };
 
-/** The client made from the API's contract, signed in per call. */
 export class AppApi extends Context.Service<
   AppApi,
   {
@@ -276,9 +271,6 @@ export class AppApi extends Context.Service<
           const source = yield* currentTokenSource;
           const token = yield* source({ forceRefresh: false });
           return yield* send(operationId, input, token, globalThis.fetch).pipe(
-            // An access token can expire between asking for it and using
-            // it: try once more with a fresh one, and if the API still
-            // refuses the session, ask the person to sign in again.
             Effect.catchIf(
               (error) => unauthorized(error) && token !== null,
               () =>
@@ -332,12 +324,10 @@ const tracingLayer = Layer.unwrap(
   Effect.suspend(() => tracing ?? Effect.succeed(Layer.empty as TracingLayer))
 ).pipe(Layer.provide(FetchHttpClient.layer));
 
-/** The app's runtime for `/v1` calls, built on first use. */
 export const appRuntime = ManagedRuntime.make(
   Layer.mergeAll(AppApi.layer, tracingLayer)
 );
 
-/** How a call can be stopped, such as a write that waited too long. */
 export interface CallOptions {
   signal?: AbortSignal;
 }
@@ -392,7 +382,6 @@ export const appCall = <Id extends PublicApiOperationId>(
     Effect.flatMap((context) => Effect.provide(v1(operationId, input), context))
   );
 
-/** Runs one `/v1` operation as the signed-in person and returns its answer. */
 export const callV1 = <Id extends PublicApiOperationId>(
   operationId: Id,
   input: V1Input<Id>,

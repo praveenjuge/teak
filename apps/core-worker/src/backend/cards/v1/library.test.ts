@@ -18,9 +18,6 @@ import {
 import { documents, testSession, writeV1 } from "../../test/writeCalls";
 import * as vault from "../../vault/schema";
 
-// What the web app's library, card saves and bulk folder moves call on
-// `/v1` as a Teak app's session.
-
 let world: Scenario;
 
 beforeEach(async () => {
@@ -139,7 +136,6 @@ describe("the library grid", () => {
       body: { sort: "relevance", type: ["link"] },
     });
     expect(relevance.body).toEqual({ outcome: "skipped" });
-    // A words-only search still reads its candidates, unsigned.
     const candidates = await writeV1(world, "requestLibraryRelevance", {
       ...signedIn,
       body: { sort: "relevance", q: "cozy", mode: "keyword" },
@@ -347,11 +343,9 @@ describe("the new sorts", () => {
     at(1_005_000);
     const cherry9 = await create({ content: "cherry 9" });
 
-    // Accents and case don't count, and numbers sort as numbers.
     const titles = await library("?sort=title&type=text");
     expect(ids(titles)).toEqual([apple, banana, cherry9, cherry10]);
 
-    // Sites A–Z, then the cards without one, newest first.
     expect(ids(await library("?sort=site"))).toEqual([
       alpha,
       zeta,
@@ -371,7 +365,6 @@ describe("the new sorts", () => {
       banana,
     ]);
 
-    // Opening records the time without counting as an edit.
     at(1_020_000);
     const notifications: string[] = [];
     const observed = {
@@ -408,7 +401,6 @@ describe("the new sorts", () => {
     expect(ids(rest)).toEqual([banana]);
     expect(rest.body.pageInfo).toEqual({ hasMore: false, nextCursor: null });
 
-    // A search orders its matches the same way.
     expect(ids(await library("?q=cherry&sort=title"))).toEqual([
       cherry9,
       cherry10,

@@ -21,10 +21,6 @@ export interface BatchSummary {
   total: number;
 }
 
-/**
- * Folder detection needs `webkitGetAsEntry`: a directory entry yields
- * `isDirectory === true` or a null file from `getAsFile()`.
- */
 export function isDataTransferItemFolder(item: DataTransferItem): boolean {
   if (item.kind !== "file") {
     return false;
@@ -59,7 +55,6 @@ export function extractFilesFromDataTransfer(
   let rejectedFolder = false;
   const files: File[] = [];
 
-  // Prefer items: it's the only API that can distinguish folders.
   if (dataTransfer.items && dataTransfer.items.length > 0) {
     for (const item of Array.from(dataTransfer.items)) {
       if (item.kind !== "file") {
@@ -86,7 +81,6 @@ export function extractFilesFromDataTransfer(
   return { files, rejectedFolder };
 }
 
-/** `types` is populated during the `dragover` phase on every major engine. */
 export function dataTransferHasFiles(
   dataTransfer: DataTransfer | null | undefined
 ): boolean {
@@ -187,9 +181,6 @@ export type UploadFailureKind =
   | "tooLarge"
   | "unsupported";
 
-/** Tells known upload failures apart by code, or by the server's own words
- * where codes repeat (an empty and an unsupported file are both
- * INVALID_INPUT). */
 export function uploadFailureKind(failure: {
   error?: string;
   errorCode?: string;
@@ -221,7 +212,6 @@ export function uploadFailureKind(failure: {
 
 const NAMED_FILES = 3;
 
-/** "a.txt, b.txt, c.txt and 2 more", in the reader's language. */
 export function formatFileNames(
   names: string[],
   t: UploadMessagesTranslator,
@@ -302,10 +292,6 @@ export function formatPartialFailureMessage(
     : t("partialFailure", { successCount, total });
 }
 
-/**
- * The file picker's `accept`: every extension and specific media type Teak
- * saves (`FILE_FORMATS`), so the picker greys out the rest.
- */
 export function uploadAcceptAttribute(): string {
   const accepted = new Set<string>();
   for (const format of FILE_FORMATS) {

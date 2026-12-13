@@ -28,7 +28,6 @@ import { TEAKBOT_USER_AGENT } from "./userAgent";
 // "dead" would hide a live page behind an old copy. It never reads R2 and
 // never uses Browser Rendering.
 
-/** A GET only needs the headers; the hop reads at most one byte past this. */
 const GET_MAX_BYTES = 1;
 
 export const parseLinkCheckParams = (
@@ -188,11 +187,6 @@ const followLink = Effect.fnUntraced(function* (
   }
 });
 
-/**
- * Checks one link within `timeoutMs` (3.5 s): its host, then a HEAD (or a
- * GET where HEAD isn't allowed) through the link fetcher, following up to
- * five redirects, each one checked again.
- */
 const checkedLink = ({ url }: FilesLinkCheckParams, deps: LinkCheckDeps) =>
   followLink(url, deps).pipe(
     Effect.timeoutOrElse({

@@ -21,7 +21,6 @@ import { expect } from "../helpers/test";
 // the backend in the same invocation. Connect tokens for the API and MCP
 // resources are in auth-runtime/consent.e2e.ts; MCP tools in 05-mcp.
 
-/** A signed-in account: its AuthKit session and a key named Edge. */
 const edgeAccount = (label: string) =>
   Effect.gen(function* () {
     const account = yield* makeAccount(label, { withoutKey: true });
@@ -73,7 +72,6 @@ effectTest(
     );
     expect(tools.tools.length).toBeGreaterThan(40);
 
-    // A well-formed key nobody holds, and a token that isn't one.
     const unknown = yield* me(`teakapi_secret_live_abcd9999_${"e".repeat(64)}`);
     expect(unknown.status).toBe(401);
     expect(unknown.body).toMatchObject({ code: "INVALID_API_KEY" });
@@ -122,8 +120,6 @@ const burstUntilLimited = <A extends Answered, R>(
       true
     );
     expect(limited?.status).toBe(429);
-    // The edge's coarse limit says a minute; the caller's exact limit, in
-    // their vault, says when its next token is due.
     const retryAfter = Number(limited?.headers["retry-after"]);
     expect(Number.isInteger(retryAfter)).toBe(true);
     expect(retryAfter).toBeGreaterThanOrEqual(1);
@@ -147,7 +143,6 @@ effectTest(
   "past 120 requests a minute, MCP answers a JSON-RPC 429 with when to retry",
   Effect.gen(function* () {
     const { key } = yield* edgeAccount("edge-limit-mcp");
-    // Only the limited answer's body is read; the rest are left unread.
     const limited: HttpClientResponse.HttpClientResponse =
       yield* burstUntilLimited(mcpPing(key));
     expect(yield* Effect.orDie(limited.json)).toMatchObject({

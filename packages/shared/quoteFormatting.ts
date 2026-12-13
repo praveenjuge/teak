@@ -76,12 +76,6 @@ const isAllowedTrailingText = (text: string): boolean => {
 const WORD_CHAR = /[\p{L}\p{N}_]/u;
 const SPACE_CHAR = /\s/;
 
-/**
- * Whether `inner` closes the quote and opens another, as in `"Yes" and "No"`,
- * so the outer marks belong to two quotes. Balanced quotes inside, as in
- * `"He called it "fast" and "safe"."`, are nested. A quote between letters,
- * as in "it's", or escaped with a backslash is not a quote mark.
- */
 const closesAndReopens = (
   inner: string,
   opening: string,
@@ -148,11 +142,6 @@ const findClosingIndex = (
 // space or tab (CommonMark). Four spaces start a code block instead.
 const BLOCKQUOTE_MARKER = /^ {0,3}>[ \t]?/;
 
-/**
- * Drops the `>` markers of text that is wholly a Markdown blockquote, as
- * `> a` or `> a\n>\n> b`, one level at a time. Text with any non-blank line
- * outside the blockquote keeps its markers.
- */
 const stripBlockquoteMarkers = (value: string): string => {
   let working = value;
   while (true) {
@@ -171,11 +160,6 @@ const stripBlockquoteMarkers = (value: string): string => {
   }
 };
 
-/**
- * Quote text without its wrapping: a Markdown blockquote's `>` markers, then
- * the quote marks around it. `removedQuotes` says whether quote marks were
- * removed; `text` is the content unchanged when there was nothing to remove.
- */
 export const normalizeQuoteContent = (
   content?: string | null
 ): QuoteNormalizationResult => {
@@ -217,7 +201,6 @@ export const normalizeQuoteContent = (
   };
 };
 
-/** The fields of a card quote formatting reads. */
 interface QuotableCard {
   content?: string;
   type: string;

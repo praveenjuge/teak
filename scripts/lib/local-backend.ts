@@ -10,11 +10,8 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 export const LOCAL_ADMIN_TOKEN = "teak-local-admin-token-0001";
 
 export interface DevSeedRequest {
-  /** An http(s) origin some packs point their links at (`dead-links`). */
   origin?: string;
-  /** A seed pack the backend knows (apps/core-worker/src/backend/devSeed/packs.ts). */
   pack: string;
-  /** Which page of a paged pack (`ordering`); 0 by default. */
   page?: number;
   workosUserId: string;
 }
@@ -25,7 +22,6 @@ const SeedAnswer = Schema.Struct({
   status: Schema.optional(Schema.Literals(["already_seeded", "seeded"])),
 });
 
-/** The backend refused to seed a pack. */
 export class SeedRefused extends Schema.TaggedError<SeedRefused>()(
   "SeedRefused",
   { message: Schema.String }
@@ -65,7 +61,6 @@ export const seedPack = Effect.fn("seedPack")(function* (
   return { cards: body.cards ?? 0, status: body.status };
 });
 
-/** The Promise form of {@link seedPack}. */
 export const seedDevPack = (
   apiOrigin: string,
   request: DevSeedRequest

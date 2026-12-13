@@ -1,4 +1,3 @@
-/** A minimal Cloudflare v4 API client shared by the WAF and R2 scripts. */
 import { Context, Data, Effect, Layer, Schedule, Schema } from "effect";
 import {
   HttpClient,
@@ -8,10 +7,8 @@ import {
 
 const API = "https://api.cloudflare.com/client/v4";
 
-/** The Cloudflare account that holds Teak's Workers, R2 buckets and Workers AI. */
 export const CLOUDFLARE_ACCOUNT_ID = "dd19e45b8f2f3cc0393cc2deb51fa27d";
 
-/** A call the API refused, or whose answer wasn't the documented shape. */
 export class CloudflareCallFailed extends Data.TaggedError(
   "CloudflareCallFailed"
 )<{ readonly message: string }> {}
@@ -28,7 +25,6 @@ export interface CallOptions<A> {
   /** Answers `result: null` on a 404 instead of failing. */
   readonly allowMissing?: boolean;
   readonly body?: unknown;
-  /** The shape of the envelope's `result`. */
   readonly result: Schema.Decoder<A>;
 }
 
@@ -132,5 +128,4 @@ export class CloudflareApi extends Context.Service<
     );
 }
 
-/** Ignores what a write answers. */
 export const AnyResult = Schema.Unknown;

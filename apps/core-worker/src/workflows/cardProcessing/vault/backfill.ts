@@ -37,11 +37,6 @@ const AI_BACKFILL_BATCH_SIZE = 50;
 const AI_BACKFILL_GRACE_MS = 5 * 60 * 1000;
 const AI_BACKFILL_SCAN_LIMIT = 5 * AI_BACKFILL_BATCH_SIZE;
 
-/**
- * `findCardsMissingAiCandidates`: cards still waiting for AI output five
- * minutes after they were saved, half of each pass from the oldest and half
- * from the newest, outside Trash.
- */
 const findCardsMissingAi = (ctx: WriteContext): string[] => {
   if (ctx.account.deleting) {
     return [];
@@ -83,7 +78,6 @@ type AiBackfillClaim =
   | { outcome: "claimed"; attempt: number; rev: number }
   | { outcome: "exhausted" | "skipped" };
 
-/** `claimAiBackfillCard`: counts one more attempt, or gives up. */
 const claimAiBackfillCard = (
   ctx: WriteContext,
   cardId: string
@@ -122,12 +116,10 @@ const claimAiBackfillCard = (
 };
 
 export interface AiBackfillCards {
-  /** `attempt` counts the card's claims, so each claim is its own run. */
   cards: { attempt: number; cardId: string; rev: number }[];
   exhausted: number;
 }
 
-/** `claimAiBackfillCards`. */
 export const claimAiBackfillCards = (ctx: WriteContext): AiBackfillCards => {
   const claimed: AiBackfillCards["cards"] = [];
   let exhausted = 0;
@@ -145,7 +137,6 @@ export const claimAiBackfillCards = (ctx: WriteContext): AiBackfillCards => {
   return { cards: claimed, exhausted };
 };
 
-/** `releaseAiBackfillCards`: hands back attempts a failed hand-off took. */
 export const releaseAiBackfillCards = (
   ctx: WriteContext,
   cardIds: readonly string[]
@@ -160,7 +151,6 @@ export const releaseAiBackfillCards = (
   return null;
 };
 
-/** Hands claimed cards to the AI backfill runs (`startAiBackfill`). */
 export type AiBackfillHandOff = (
   env: BackgroundContext["env"],
   vault: string,
@@ -170,11 +160,6 @@ export type AiBackfillHandOff = (
 const startRuns: AiBackfillHandOff = (env, vault, claimed) =>
   startAiBackfill(env as unknown as ClusterEnv, vault, claimed);
 
-/**
- * The vault's AI backfill pass (`enqueueAiBackfill`): claims a batch and
- * starts an `AiBackfill` run for each (src/cluster/aiBackfill.ts),
- * releasing the claims when that fails. Answers how many cards it handed off.
- */
 export const runAiBackfill = (
   bg: BackgroundContext,
   handOff: AiBackfillHandOff = startRuns

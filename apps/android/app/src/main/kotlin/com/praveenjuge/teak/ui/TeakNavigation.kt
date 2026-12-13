@@ -70,11 +70,9 @@ fun TeakNavigation(launchRequest: LaunchRequest?, onLaunchRequestHandled: () -> 
     var capturePick by rememberSaveable { mutableStateOf<CapturePick?>(null) }
     val width = currentWindowAdaptiveInfo().windowSizeClass.windowWidth()
     val tabs = navigationTabs(width)
-    // Narrowing the window drops Favorites, Archive and Trash from the bar; their chips are back on Home.
     LaunchedEffect(tab, tabs) { if (tab !in tabs) tab = Tab.Home }
     val backStack = stacks.getValue(tab)
     val activity = LocalActivity.current
-    // The rail has Favorites, Archive and Trash, so the library leaves out their chips.
     val viewChips = Tab.Trash !in tabs
 
     LaunchedEffect(launchRequest) {
@@ -91,7 +89,6 @@ fun TeakNavigation(launchRequest: LaunchRequest?, onLaunchRequestHandled: () -> 
                 tab = Tab.Add
                 val add = stacks.getValue(Tab.Add)
                 add.resetUnlessCapturing(Add)
-                // Over a note or voice memo in progress, the picker waits for no one: it isn't opened later.
                 if (add.lastOrNull() == Add) capturePick = launchRequest.pick
             }
             is LaunchRequest.OpenCard -> {
@@ -127,9 +124,6 @@ fun TeakNavigation(launchRequest: LaunchRequest?, onLaunchRequestHandled: () -> 
             }
         },
     ) {
-        // Each tab's screens are decorated on their own, as in Navigation 3's multiple back stacks
-        // recipe: switching tabs then keeps a tab's ViewModels and saved state (search, scroll, a draft
-        // or a recording) instead of treating its screens as popped.
         val entries = stacks.mapValues { (stackTab, stack) ->
             key(stackTab) {
                 rememberDecoratedNavEntries(
@@ -245,24 +239,15 @@ private fun destinations(
     }
 }
 
-/** Replaces the stack's contents, keeping at least one entry so NavDisplay always has a screen. */
 private fun NavBackStack<NavKey>.resetTo(vararg keys: NavKey) {
     addAll(keys)
     repeat(size - keys.size) { removeAt(0) }
 }
 
-/**
- * Adds [key] unless it's already showing, so a double tap can't stack two copies of a screen.
- * Two equal keys would also share saved state, so closing one would leave the other on screen.
- */
 private fun NavBackStack<NavKey>.push(key: NavKey) {
     if (lastOrNull() != key) add(key)
 }
 
-/**
- * Re-tapping a tab or a launcher shortcut starts over at [keys], except over a note or voice memo in
- * progress: leaving one has its own discard question, and popping it would throw the work away.
- */
 private fun NavBackStack<NavKey>.resetUnlessCapturing(vararg keys: NavKey) {
     if (lastOrNull() is NoteComposer || lastOrNull() is VoiceMemo) return
     resetTo(*keys)

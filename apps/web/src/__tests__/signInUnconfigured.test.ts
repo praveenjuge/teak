@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
 
-// Its own file: the first configuration that works is kept for the process.
 const keys = [
   "WORKOS_CLIENT_ID",
   "WORKOS_COOKIE_PASSWORD",

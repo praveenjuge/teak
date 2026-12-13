@@ -1,6 +1,3 @@
-// Pure rules for archiving raw provider metadata, shared by the backend and
-// its Workflows so both decide alike which payloads leave the card.
-
 export const RAW_METADATA_MAX_BYTES = 512 * 1024;
 export const RAW_METADATA_KINDS = ["linkPreview", "linkCategory"] as const;
 export type RawMetadataKind = (typeof RAW_METADATA_KINDS)[number];
@@ -46,11 +43,6 @@ export const serializeArchivableRaw = (raw: unknown): string | null => {
     : null;
 };
 
-/**
- * The fields an archived part keeps in place of its raw payload: categorization
- * still needs to know, without reading the archive, whether structured data
- * was stored and when it was fetched.
- */
 export const archivedRawSummary = (
   kind: RawMetadataKind,
   raw: unknown

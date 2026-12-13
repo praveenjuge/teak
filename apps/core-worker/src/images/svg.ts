@@ -21,7 +21,6 @@ export interface SourceVersion {
   size: number;
 }
 
-/** The same check as an Effect: fails with `source_changed`. */
 export const unchanged = (
   object: SourceVersion,
   expected: SourceVersion
@@ -40,7 +39,6 @@ export type RenderedSvg = Effect.Success<ReturnType<typeof renderSvgToPng>>;
 /** What reading and drawing a stored SVG fails with. */
 export type StoredSvgError = OpFailure | R2ReadFailed | SvgRenderFailed;
 
-/** Leaves the body unread: cancels it, ignoring a cancel that fails. */
 export const discardBody = (object: R2ObjectBody): Effect.Effect<void> =>
   Effect.ignore(Effect.tryPromise(() => object.body.cancel()));
 

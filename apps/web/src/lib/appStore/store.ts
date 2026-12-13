@@ -20,20 +20,17 @@ import { replaceEqualDeep } from "./replaceEqualDeep";
  * it, and one that a newer read or a cancel overtook is dropped.
  */
 
-/** A read's key: `["app", <operation ID>, <input>, ...]`. */
 export type QueryKey = readonly unknown[];
 
 /** Marks a read that doesn't run, such as one waiting for its input. */
 export const skipToken: unique symbol = Symbol.for("@teak/web/skipToken");
 export type SkipToken = typeof skipToken;
 
-/** A paginated read's answer: its pages and what each page was read with. */
 export interface InfiniteData<Page, Param = unknown> {
   pageParams: Param[];
   pages: Page[];
 }
 
-/** What a read's function gets: the store, its key and, for pages, its page. */
 export interface QueryFunctionContext<Param = unknown> {
   client: AppStore;
   pageParam: Param;
@@ -44,14 +41,12 @@ export type QueryFunction<Data, Param = unknown> = (
   context: QueryFunctionContext<Param>
 ) => Effect.Effect<Data, unknown>;
 
-/** One read: its key and how to fetch it (or `skipToken`). */
 export interface QueryOptions<Data> {
   queryFn: QueryFunction<Data, undefined> | SkipToken;
   queryKey: QueryKey;
   staleTimeMs?: number;
 }
 
-/** A read answered a page at a time. */
 export interface InfiniteQueryOptions<Page, Param> {
   getNextPageParam: (
     lastPage: Page,
@@ -74,7 +69,6 @@ const isInfinite = (
 ): options is InfiniteQueryOptions<unknown, unknown> =>
   "getNextPageParam" in options;
 
-/** What a write's hooks get besides its variables: the store. */
 export interface MutationContext {
   client: AppStore;
 }
@@ -111,15 +105,12 @@ export interface MutationOptions<Result, Variables, OnMutate> {
 
 declare const dataTag: unique symbol;
 
-/** A key that remembers what its entry holds, so reads of it are typed. */
 export type DataTag<Key, Data> = Key & { readonly [dataTag]?: Data };
 
-/** What a key tagged by `queryOptions` holds. */
 export type DataOf<Key> = Key extends { readonly [dataTag]?: infer Data }
   ? Data
   : unknown;
 
-/** One read's options, its key tagged with what it holds. */
 export const queryOptions = <Data, const Key extends QueryKey>(options: {
   queryFn: QueryFunction<Data, undefined> | SkipToken;
   queryKey: Key;
@@ -129,7 +120,6 @@ export const queryOptions = <Data, const Key extends QueryKey>(options: {
     queryKey: DataTag<Key, Data>;
   };
 
-/** A paginated read's options, its key tagged with its pages. */
 export const infiniteQueryOptions = <Page, Param, const Key extends QueryKey>(
   options: Omit<InfiniteQueryOptions<Page, Param>, "queryKey"> & {
     queryKey: Key;
@@ -139,25 +129,20 @@ export const infiniteQueryOptions = <Page, Param, const Key extends QueryKey>(
     queryKey: DataTag<Key, InfiniteData<Page, Param>>;
   };
 
-/** A write's options, typed. */
 export const mutationOptions = <Result, Variables, OnMutate = unknown>(
   options: MutationOptions<Result, Variables, OnMutate>
 ) => options;
 
-/** An entry's state, as screens read it from its Atom. */
 export interface QueryState<Data = unknown> {
-  /** Reading the next page of a paginated read. */
   readonly fetchingNextPage: boolean;
   readonly result: AsyncResult.AsyncResult<Data, unknown>;
 }
 
-/** What `invalidate`, `cancel` and `findAll` take: a key prefix or a test. */
 export interface QueryFilter {
   predicate?: (query: Query) => boolean;
   queryKey?: QueryKey;
 }
 
-/** An entry as filters and policies see it. */
 export interface Query {
   readonly queryKey: QueryKey;
   readonly state: {
@@ -167,17 +152,12 @@ export interface Query {
   };
 }
 
-/** When the store reads again and keeps what it read. */
 export interface StorePolicies {
-  /** How long an entry no screen shows is kept. */
   readonly gcTimeMs: number;
-  /** While an entry is shown, how soon it reads again, if at all. */
   readonly refetchInterval: (query: Query) => number | false;
-  /** Whether a read that failed `failures` times tries again. */
   readonly retry: (failures: number, error: unknown) => boolean;
 }
 
-/** What the store tells its listeners. */
 export type StoreEvent =
   | { readonly type: "mutationStarted"; readonly meta: unknown }
   | { readonly type: "mutationSettled"; readonly meta: unknown }
@@ -190,7 +170,6 @@ const byKey = (a: string, b: string) => {
   return a < b ? -1 : 1;
 };
 
-// Serializes a key the same way whatever order its objects' fields are in.
 export const hashKey = (queryKey: QueryKey): string =>
   JSON.stringify(queryKey, (_, value: unknown) =>
     value && typeof value === "object" && !Array.isArray(value)
@@ -202,12 +181,10 @@ export const hashKey = (queryKey: QueryKey): string =>
       : value
   );
 
-/** Whether `queryKey` starts with `prefix`. */
 const startsWith = (queryKey: QueryKey, prefix: QueryKey) =>
   prefix.length <= queryKey.length &&
   prefix.every((part, index) => hashKey([part]) === hashKey([queryKey[index]]));
 
-/** What `result` holds, a failure keeping its last success. */
 export const dataOf = <Data>(
   result: AsyncResult.AsyncResult<Data, unknown>
 ): Data | undefined => {
@@ -220,7 +197,6 @@ export const dataOf = <Data>(
   return undefined;
 };
 
-/** The error a failed `result` holds. */
 export const errorOf = (result: AsyncResult.AsyncResult<unknown, unknown>) =>
   AsyncResult.isFailure(result) ? Cause.squash(result.cause) : null;
 
@@ -238,7 +214,6 @@ const INITIAL: QueryState = {
   result: AsyncResult.initial(),
 };
 
-/** A read the store stopped waiting for (`cancel`, or a newer read). */
 class ReadDropped {
   readonly _tag = "ReadDropped";
 }
@@ -248,7 +223,6 @@ class Entry {
   readonly hash: string;
   options: AnyQueryOptions | undefined;
   observers = 0;
-  /** Bumped by each read and cancel; an older read's answer is dropped. */
   generation = 0;
   reading: Fiber.Fiber<void, unknown> | undefined;
   pollTimer: ReturnType<typeof setTimeout> | undefined;
@@ -289,7 +263,6 @@ class Entry {
   }
 }
 
-/** Collects the transferable outline of what an entry read, for SSR. */
 export interface DehydratedEntry {
   readonly data: unknown;
   readonly queryKey: QueryKey;
@@ -334,13 +307,11 @@ export class AppStore {
         { immediate: true }
       )
     );
-    // Back online after a drop, every screen reads again.
     const online = () => this.refetchObserved();
     window.addEventListener("online", online);
     this.cleanups.push(() => window.removeEventListener("online", online));
   }
 
-  /** Stops watching the window and drops every entry. */
   dispose() {
     for (const cleanup of this.cleanups.splice(0)) {
       cleanup();
@@ -359,7 +330,6 @@ export class AppStore {
     }
   }
 
-  /** The entry for `queryKey`, made on first use. */
   entry(queryKey: QueryKey, options?: AnyQueryOptions): Entry {
     const hash = hashKey(queryKey);
     let entry = this.entries.get(hash);
@@ -374,7 +344,6 @@ export class AppStore {
     return entry;
   }
 
-  /** Every entry whose key starts with the filter's, or passes its test. */
   findAll(filter: QueryFilter = {}): Entry[] {
     return [...this.entries.values()].filter(
       (entry) =>
@@ -390,7 +359,6 @@ export class AppStore {
     return entry ? (dataOf(entry.state.result) as never) : undefined;
   }
 
-  /** An entry's status, answer and error, if there is an entry. */
   getQueryState(queryKey: QueryKey): Query["state"] | undefined {
     return this.entries.get(hashKey(queryKey))?.query.state;
   }
@@ -402,11 +370,6 @@ export class AppStore {
     ]);
   }
 
-  /**
-   * Sets what an entry holds, as if it had just been read: an optimistic
-   * update, or a test's answer. An updater answering `undefined` changes
-   * nothing.
-   */
   setQueryData<
     Data = never,
     Key extends QueryKey = QueryKey,
@@ -434,7 +397,6 @@ export class AppStore {
     return next;
   }
 
-  /** A screen starts showing `entry`: it reads again unless it already is. */
   observe(entry: Entry): () => void {
     entry.observers += 1;
     clearTimeout(entry.gcTimer);
@@ -479,7 +441,6 @@ export class AppStore {
     entry.pollTimer = setTimeout(() => this.start(entry), interval);
   }
 
-  /** Starts reading `entry` again (all its pages), or the read already out. */
   private start(entry: Entry): Fiber.Fiber<void, unknown> | undefined {
     if (entry.reading) {
       return entry.reading;
@@ -494,12 +455,10 @@ export class AppStore {
     return this.run(entry, read);
   }
 
-  /** Reads `entry` again (all its pages); joins a read already out. */
   fetch(entry: Entry): Effect.Effect<void, unknown> {
     return Effect.suspend(() => joined(this.start(entry)));
   }
 
-  /** Reads the page after the last one of a paginated entry. */
   fetchNextPage(entry: Entry): Effect.Effect<void, unknown> {
     return Effect.suspend(() => {
       const options = entry.options;
@@ -512,8 +471,6 @@ export class AppStore {
       ) {
         return Effect.void;
       }
-      // A background refresh does not fulfill a scroll request. Wait for
-      // its fresh cursor, joining any other request for that next page.
       if (entry.reading) {
         const pending = joined(entry.reading);
         return entry.state.fetchingNextPage
@@ -545,7 +502,6 @@ export class AppStore {
     });
   }
 
-  /** Whether a paginated entry has a page after its last. */
   hasNextPage(entry: Entry): boolean {
     return hasPageAfter(entry.options, dataOf(entry.state.result));
   }
@@ -560,7 +516,6 @@ export class AppStore {
       queryFn({ client: this, pageParam, queryKey: entry.queryKey })
     ).pipe(
       Effect.retry({
-        // 1 s, then 2 s, as long as `retry` allows.
         schedule: Schedule.exponential("1 second"),
         while: (error) => {
           failures += 1;
@@ -570,7 +525,6 @@ export class AppStore {
     );
   }
 
-  /** Reads every page a paginated entry holds, from its first. */
   private readPages(
     entry: Entry,
     options: InfiniteQueryOptions<unknown, unknown>
@@ -598,7 +552,6 @@ export class AppStore {
     });
   }
 
-  /** Runs one read of `entry`, keeping its answer unless it was overtaken. */
   private run(entry: Entry, read: Effect.Effect<unknown, unknown>) {
     const generation = ++entry.generation;
     const before = entry.state;
@@ -614,8 +567,6 @@ export class AppStore {
       entry.reading = undefined;
       this.schedulePoll(entry);
     };
-    // Detached from whoever asked: a read outlives the screen that started
-    // it, and fills the store for the next one.
     const reading = Effect.runFork(
       read.pipe(
         Effect.flatMap((value) =>
@@ -641,7 +592,6 @@ export class AppStore {
               entry.updatedAt = Date.now();
               settle({
                 fetchingNextPage: false,
-                // An answer that didn't change keeps its objects.
                 result: AsyncResult.success(
                   replaceEqualDeep(dataOf(entry.state.result), value)
                 ),
@@ -660,7 +610,6 @@ export class AppStore {
     return reading;
   }
 
-  /** Reads `options` unless it was read within `staleTimeMs`. */
   prefetch(
     options: AnyQueryOptions,
     staleTimeMs = options.staleTimeMs
@@ -674,7 +623,6 @@ export class AppStore {
     });
   }
 
-  /** What `options` holds, read first if nothing is there yet. */
   ensureQueryData<Data>(
     options: QueryOptions<Data>
   ): Effect.Effect<Data, unknown> {
@@ -689,10 +637,6 @@ export class AppStore {
     });
   }
 
-  /**
-   * Reads again every matching entry on screen; the rest when next shown.
-   * Its reads start when it runs, and it waits for them, failed or not.
-   */
   invalidateQueries(filter: QueryFilter = {}): Effect.Effect<void> {
     return Effect.suspend(() => {
       const shown = this.findAll(filter).filter((entry) => {
@@ -700,8 +644,6 @@ export class AppStore {
         return entry.observers > 0;
       });
       const reads = shown.flatMap((entry) => {
-        // A newer read replaces one already out, as its answer may predate
-        // what was invalidated.
         entry.reading = undefined;
         const read = this.start(entry);
         return read ? [read] : [];
@@ -721,10 +663,6 @@ export class AppStore {
     }
   }
 
-  /**
-   * Stops waiting for the matching reads still out: each goes back to what
-   * it held before, and a late answer is dropped.
-   */
   cancelQueries(filter: QueryFilter = {}): Effect.Effect<void> {
     return Effect.sync(() => {
       for (const entry of this.findAll(filter)) {
@@ -741,7 +679,6 @@ export class AppStore {
     });
   }
 
-  /** Drops every entry. */
   clear() {
     for (const entry of this.entries.values()) {
       clearTimeout(entry.pollTimer);
@@ -752,20 +689,14 @@ export class AppStore {
     this.entries.clear();
   }
 
-  /** Tells the store's listeners a write started (`meta` says what it changes). */
   mutationStarted(meta: unknown) {
     this.emit({ meta, type: "mutationStarted" });
   }
 
-  /** Tells the store's listeners a write settled, failed or not. */
   mutationSettled(meta: unknown) {
     this.emit({ meta, type: "mutationSettled" });
   }
 
-  /**
-   * Sends a write once every earlier write of its scope has settled, so
-   * writes reach the server in call order; without a scope, at once.
-   */
   inScope<A, E>(
     scope: string | undefined,
     write: Effect.Effect<A, E>
@@ -783,7 +714,6 @@ export class AppStore {
     });
   }
 
-  /** What every entry with an answer holds, for the page's HTML. */
   dehydrate(): DehydratedEntry[] {
     return [...this.entries.values()]
       .filter((entry) => AsyncResult.isSuccess(entry.state.result))
@@ -794,7 +724,6 @@ export class AppStore {
       }));
   }
 
-  /** Takes in what the server read, unless something newer is here. */
   hydrate(entries: readonly DehydratedEntry[]) {
     for (const { data, queryKey, updatedAt } of entries) {
       const entry = this.entry(queryKey);
@@ -814,11 +743,6 @@ const isFresh = (entry: Entry, staleTimeMs = 0) =>
   AsyncResult.isSuccess(entry.state.result) &&
   Date.now() - entry.updatedAt < staleTimeMs;
 
-/**
- * Whether `data`, a paginated read's pages, has a page after its last. A
- * pure function of what the entry holds, so a hook that reads the entry's
- * state recomputes it when a page arrives.
- */
 export const hasPageAfter = (
   options: AnyQueryOptions | undefined,
   data: unknown
@@ -845,7 +769,6 @@ const nextParamOf = (
       );
 };
 
-/** `result` without its waiting flag. */
 const stopWaiting = (result: AsyncResult.AsyncResult<unknown, unknown>) => {
   if (AsyncResult.isSuccess(result)) {
     return AsyncResult.success(result.value, { timestamp: result.timestamp });
@@ -858,6 +781,5 @@ const stopWaiting = (result: AsyncResult.AsyncResult<unknown, unknown>) => {
   return AsyncResult.initial();
 };
 
-/** Waits for `read`, if there is one. */
 const joined = (read: Fiber.Fiber<void, unknown> | undefined) =>
   read ? Fiber.join(read) : Effect.void;

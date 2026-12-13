@@ -69,9 +69,6 @@ const themeChanges = Effect.suspend(() => {
   ]);
 });
 
-// One set of listeners for every component that reads the theme: the
-// system's color scheme, and a choice made in another tab. They come off
-// when the last reader goes, whichever one it is.
 let stopListening: (() => void) | undefined;
 
 function subscribe(listener: () => void) {
@@ -88,7 +85,6 @@ function subscribe(listener: () => void) {
 
 export function setThemePreference(preference: ThemePreference) {
   chosen = preference;
-  // Storage can be refused; `chosen` keeps the theme for this page.
   writeNow(storedTheme, preference);
   withoutTransitions(() =>
     applyTheme(resolveTheme(preference, systemPrefersDark()))
@@ -97,12 +93,9 @@ export function setThemePreference(preference: ThemePreference) {
 }
 
 export interface Theme {
-  /** What the page shows; unknown while the server renders. */
   resolvedTheme: ResolvedTheme | undefined;
   setTheme: (preference: ThemePreference) => void;
-  /** What the system uses; unknown while the server renders. */
   systemTheme: ResolvedTheme | undefined;
-  /** What the person picked. */
   theme: ThemePreference;
 }
 

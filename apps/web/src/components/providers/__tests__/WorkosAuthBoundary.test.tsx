@@ -189,7 +189,6 @@ test("waits for a cold backend that answers the session check after 10 s", async
   } finally {
     setTimeoutSpy.mockRestore();
   }
-  // 12 s pass: every timer due by then fires.
   await act(() => {
     for (const { callback, delay } of timers) {
       if (delay <= 12_000) {

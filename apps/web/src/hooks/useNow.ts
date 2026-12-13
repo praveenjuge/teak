@@ -2,7 +2,6 @@ import { Clock, Effect } from "effect";
 import { useState } from "react";
 import { every as everyMillis, useScoped } from "@/lib/scoped";
 
-// setTimeout runs a longer delay at once, so a far deadline waits in steps.
 const MAX_TIMEOUT_MS = 2_147_483_647;
 
 export function nextDeadline(
@@ -40,8 +39,6 @@ export function useNow({
   );
 
   const next = nextDeadline(until, now);
-  // A timer can fire before the clock reaches the deadline (it ran early, or
-  // the clock was set back), so wait again until it really has passed.
   useScoped(() => {
     if (next === null) {
       return Effect.void;

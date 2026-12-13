@@ -9,7 +9,6 @@ afterEach(() => {
 const page = () =>
   Response.json({ items: [], pageInfo: { hasMore: false, nextCursor: null } });
 
-/** The span names of every OTLP export the global fetch received. */
 const otlpSpans = () => {
   const exports: { traceId: string; name: string; keys: string[] }[] = [];
   globalThis.fetch = ((_input: unknown, init?: RequestInit) => {

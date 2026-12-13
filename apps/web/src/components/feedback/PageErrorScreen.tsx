@@ -6,10 +6,6 @@ import { Button } from "@/components/ui/button";
 import { useScoped } from "@/lib/scoped";
 import { reloadingForStaleChunk } from "@/lib/staleChunkReload";
 
-/**
- * A page that failed to render, shown inside the app shell so the sidebar
- * (or, on phones, its toggle) still works.
- */
 export function PageErrorScreen({
   boundary,
   error,
@@ -17,11 +13,9 @@ export function PageErrorScreen({
 }: {
   boundary: string;
   error: Error;
-  /** Off where the page around it already has the phone's sidebar toggle. */
   withSidebarToggle?: boolean;
 }) {
   const t = useTranslations();
-  // A deploy's missing files fail the page as it reloads into new ones.
   const reloading = reloadingForStaleChunk();
   useScoped(
     () =>

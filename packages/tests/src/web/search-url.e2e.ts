@@ -8,8 +8,6 @@ const TAG = "urlstate-tag";
 const paramOf = async (url: Promise<string>, name: string) =>
   new URL(await url).searchParams.get(name);
 
-// The library's search lives in the URL alone: a link opens it, every chip,
-// filter and sort writes it, and Back and Forward show what it held.
 test("the URL holds the library's search: deep links, chips, sort, Back and Forward", async ({
   browser,
   screen,
@@ -36,22 +34,18 @@ test("the URL holds the library's search: deep links, chips, sort, Back and Forw
     );
   const historyLength = () => browser.evaluate(() => window.history.length);
 
-  // A link with words opens them as chips, and only what they match.
   await gotoApp(browser, "/?q=urlstate%20kestrel");
   await expect(card(OLDER)).toBeVisible({ timeout: 30_000 });
   await expect(card(NEWER)).toBeHidden();
   await expect(screen.getByRole("button", "Remove kestrel")).toBeVisible();
   await expect(search).toHaveValue("");
 
-  // Dropping a chip only replaces the entry.
   const entries = await historyLength();
   await screen.getByRole("button", "Remove kestrel").click();
   await expect.poll(() => paramOf(browser.url(), "q")).toBe("urlstate");
   await expect(card(NEWER)).toBeVisible({ timeout: 30_000 });
   expect(await historyLength()).toBe(entries);
 
-  // A sort is a step: Back undoes it, Forward brings it back. Newest over a
-  // search's Best match is named in the URL too.
   const pickSort = async (label: string) => {
     await screen.getByRole("button", "View", { exact: false }).click();
     await screen.getByRole("menuitemradio", label).click();
@@ -70,7 +64,6 @@ test("the URL holds the library's search: deep links, chips, sort, Back and Forw
   await expect.poll(() => paramOf(browser.url(), "sort")).toBe("oldest");
   await expect.poll(order).toBe("older,newer");
 
-  // Typed words reach the URL once typing pauses, in the same entry.
   const beforeTyping = await historyLength();
   await search.fill("heron");
   await expect.poll(() => paramOf(browser.url(), "q")).toBe("urlstate heron");
@@ -78,7 +71,6 @@ test("the URL holds the library's search: deep links, chips, sort, Back and Forw
   await expect(card(NEWER)).toBeVisible();
   expect(await historyLength()).toBe(beforeTyping);
 
-  // A reload reads the whole search back: the words as chips, the sort.
   await reloadApp(browser);
   await expect(card(NEWER)).toBeVisible({ timeout: 30_000 });
   await expect(card(OLDER)).toBeHidden();
@@ -86,8 +78,6 @@ test("the URL holds the library's search: deep links, chips, sort, Back and Forw
   await expect(search).toHaveValue("");
   expect(await paramOf(browser.url(), "sort")).toBe("oldest");
 
-  // A tag link is a filter chip of its own; Back returns to the search
-  // before it, chips and all.
   await gotoApp(browser, `/?tag=${TAG}`);
   await expect(card(OLDER)).toBeVisible({ timeout: 30_000 });
   await expect(card(NEWER)).toBeHidden();
@@ -105,7 +95,6 @@ test("the URL holds the library's search: deep links, chips, sort, Back and Forw
   await expect(card(NEWER)).toBeVisible();
   await expect(card(OLDER)).toBeHidden();
 
-  // Removing the tag filter from the chip is a step too.
   await browser.forward();
   await expect(
     screen.getByRole("button", `Remove tag filter ${TAG}`)
@@ -137,9 +126,6 @@ test("a search after one that found nothing waits for its own answer", async ({
     { timeout: 30_000 }
   );
 
-  // From here every other read answers at once with no cards, so the stand-in
-  // is always an empty answer, and the read for the new words waits until
-  // the test lets it go.
   let release: () => void = () => undefined;
   const held = new Promise<void>((resolve) => {
     release = resolve;

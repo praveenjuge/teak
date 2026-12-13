@@ -1,9 +1,3 @@
-/**
- * The public API operations each CLI command calls, and why the others call
- * none. A top-level shortcut (`teak ls`) calls what its `teak cards` command
- * does. The parity table (scripts/repo/public-parity.ts) reads its CLI
- * column from here, and its test checks every listed command is here.
- */
 import type { PublicApiOperationId } from "@teak/api/contract";
 
 export const CLI_OPERATIONS: Record<string, readonly PublicApiOperationId[]> = {

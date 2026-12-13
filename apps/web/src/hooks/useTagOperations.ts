@@ -94,7 +94,6 @@ export function useTagOperations(): UseTagOperationsResult {
         from: operation.from,
         ...(operation.to === null ? {} : { to: operation.to }),
       };
-      // A rename onto a tag that exists now merges into it.
       return start(input).pipe(
         Effect.catchIf(
           (error) =>

@@ -12,23 +12,15 @@ import kotlinx.coroutines.launch
 
 data class PagedCards(
     val cards: List<CardSummary> = emptyList(),
-    /** The first page is on its way. [cards] then holds what the last load showed, if anything. */
     val isLoading: Boolean = true,
-    /** [cards] are still another query's, kept on screen while this one loads: nothing should act on them. */
     val showsOtherQuery: Boolean = false,
     val isLoadingMore: Boolean = false,
     val isRefreshing: Boolean = false,
     val isDone: Boolean = false,
     val error: Throwable? = null,
-    /** The first page's `similarity`, for a `like:` search. */
     val similarity: String? = null,
 )
 
-/**
- * Infinite scroll over `GET /v1/cards`. Each page is its own live view, from the cursor the page before it ended
- * with. When a page reads again and ends somewhere else (a card was added or removed), the page after it starts over
- * from the new end, so pages never overlap or leave a gap between them.
- */
 class CardPager(
     private val repository: CardsRepository,
     private val scope: CoroutineScope,
@@ -46,17 +38,14 @@ class CardPager(
     private var refreshing = false
     private var restartedForCursor = false
 
-    /** What showed before a new load or a refresh, kept until its first page comes, so the grid doesn't blink. */
     private var previous: List<CardSummary> = emptyList()
 
-    /** The query the cards on screen came from. A refresh keeps it; a new query, or a refresh before it loads, doesn't. */
     private var shownQuery: CardQuery? = null
     private val _state = MutableStateFlow(PagedCards())
     val state: StateFlow<PagedCards> = _state.asStateFlow()
 
     fun load(newQuery: CardQuery) {
         query = newQuery
-        // A new query is a new view, not a refresh of the one on screen.
         refreshing = false
         restartedForCursor = false
         restart()
@@ -75,7 +64,6 @@ class CardPager(
         subscribe(Slot(next))
     }
 
-    /** Tries the page that failed again, keeping the pages before it; a failed first page starts over. */
     fun retry() {
         val failed = slots.indexOfFirst { it.error != null }
         if (failed < 0) return
@@ -103,8 +91,6 @@ class CardPager(
             repository.page(query, slot.cursor, pageSize).collect { result ->
                 val error = result.exceptionOrNull()
                 if (slot.cursor != null && error.isInvalidCursor() && !restartedForCursor) {
-                    // The cursor no longer reads (a backend deploy): start over, once per load, so a cursor that
-                    // keeps failing shows its error instead.
                     restartedForCursor = true
                     restart()
                     return@collect
@@ -120,10 +106,6 @@ class CardPager(
         }
     }
 
-    /**
-     * The page after [slot] reads from where [slot] now ends, keeping what it shows until then; when it reads, the
-     * page after it follows the same way. A page that is now the last drops the ones after it.
-     */
     private fun followOn(slot: Slot, page: CardSummaryPage) {
         val index = slots.indexOf(slot)
         val after = slots.getOrNull(index + 1) ?: return
@@ -162,7 +144,6 @@ class CardPager(
     companion object {
         const val PAGE_SIZE = 20
 
-        /** `/v1` refuses a cursor it can't read with `400 INVALID_INPUT`. */
         private fun Throwable?.isInvalidCursor() = (this as? TeakException)?.let { it.status == 400 && it.code == "INVALID_INPUT" } == true
     }
 }

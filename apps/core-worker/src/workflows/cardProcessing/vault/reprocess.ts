@@ -20,10 +20,6 @@ import { refuse, type WriteContext } from "../../../backend/writes/context";
 import { queueCardProcessing } from "../../../backend/writes/outbox";
 import { checkLimit, spendLimit } from "../../../backend/writes/rateLimits";
 
-// The app functions that start a card over or refresh its media's link
-// (`reprocessCard` in `card/updateCard.ts`, `refreshCardMediaUrl` in
-// `card/getFileUrl.ts`).
-
 type CardDoc = Doc<"cards">;
 
 const RERUN_AI_LIMIT_MESSAGES: Record<ReprocessLimitName, string> = {
@@ -33,10 +29,6 @@ const RERUN_AI_LIMIT_MESSAGES: Record<ReprocessLimitName, string> = {
     "You've refreshed a lot of cards. Wait a minute and try again.",
 };
 
-/**
- * `spendCardReprocessLimits`: both buckets are checked before either is
- * spent, so a refusal from the account's budget leaves the card's alone.
- */
 const spendCardReprocessLimits = (ctx: WriteContext, cardId: string) => {
   const perCard = { key: cardId };
   const account = { key: ctx.teakUserId };
@@ -67,10 +59,6 @@ const spendCardReprocessLimits = (ctx: WriteContext, cardId: string) => {
   );
 };
 
-/**
- * `reprocessCardForUserHandler`: Refresh details. The card's AI output is
- * cleared and its run starts over when it is sent, its page fetched again.
- */
 export const reprocessCardForUser = (
   ctx: WriteContext,
   cardId: string
@@ -142,7 +130,6 @@ export const PROCESSING_APP_WRITES: AppWrites = {
   ),
 };
 
-/** `cardOwnsMediaKey`: a key the card shows. */
 const cardOwnsMediaKey = (card: CardDoc, key: string): boolean => {
   const preview = card.metadata?.linkPreview;
   return (

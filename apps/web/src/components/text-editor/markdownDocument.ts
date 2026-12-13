@@ -57,7 +57,6 @@ export function documentExtensions({
     cardLinkNode,
     Table.extend({
       group: "topLevelBlock",
-      // The block join already puts a blank line around the table.
       renderMarkdown: (node, h) => renderTableToMarkdown(node, h).trim(),
     }).configure({ resizable: false }),
     TableRow,
@@ -128,7 +127,6 @@ const encodeTiptapText =
   tiptapEncoding.encodeTextForMarkdown.bind(markdownManager);
 tiptapEncoding.encodeTextForMarkdown = (text, node, parentNode) => {
   const encoded = encodeTiptapText(text, node, parentNode);
-  // Text in code comes back as it is, and stays so.
   return encoded === text ? text : escapeMarkdownText(text);
 };
 
@@ -204,7 +202,6 @@ function markdownMeaning(
   );
 }
 
-/** Adjacent text reads as one, however it was escaped ("\\>" or "&gt;"). */
 function joinText(meaning: unknown[]): unknown[] {
   const joined: unknown[] = [];
   for (const item of meaning) {

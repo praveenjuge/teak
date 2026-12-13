@@ -27,7 +27,6 @@ export const smartFolderMembership = () =>
 const folderLimit = () =>
   refuse("FOLDER_LIMIT", FOLDER_ERROR_MESSAGES.TOO_MANY_FOLDERS_ON_CARD);
 
-/** `requireFolderForUser`: the caller's folder, not being deleted. */
 export const requireFolderForUser = (
   ctx: WriteContext,
   id: string
@@ -50,7 +49,6 @@ const requireOwnedCard = (ctx: WriteContext, cardId: string): CardDoc => {
   return card;
 };
 
-/** The rule record for a card and folder (`by_cardId_and_folderId`). */
 export const readApplication = (
   ctx: WriteContext,
   cardId: string,
@@ -168,7 +166,6 @@ const foldersBeingDeleted = (ctx: WriteContext, folderIds: readonly string[]) =>
     (id) => ctx.docs.get<FolderDoc>(folders, id)?.deletingAt !== undefined
   );
 
-/** `setCardFoldersForUser`: the card's folders become `folderIds`. */
 export const setCardFolders = (
   ctx: WriteContext,
   cardId: string,
@@ -199,7 +196,6 @@ export const setCardFolders = (
 
 export type FolderMembershipAction = "add" | "remove" | "move";
 
-/** `applyFolderMembership`: one card into, out of, or over to a folder. */
 export const applyFolderMembership = (
   ctx: WriteContext,
   args: {

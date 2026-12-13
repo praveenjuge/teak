@@ -14,10 +14,8 @@ import { Effect, Schedule, type Scope } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { Socket } from "effect/socket";
 
-/** Where the Effect VS Code extension's DevTools panel listens. */
 export const DEVTOOLS_PANEL = "ws://localhost:34437";
 
-/** Whether `bun run dev` streams spans to Effect DevTools (on unless TEAK_DEVTOOLS=0). */
 export const devToolsOn = (env: Record<string, string | undefined>) =>
   env.TEAK_DEVTOOLS !== "0";
 
@@ -34,7 +32,6 @@ const text = (frame: Frame) =>
 export const startDevToolsRelay = Effect.fn("startDevToolsRelay")(function* (
   panel: string = DEVTOOLS_PANEL
 ) {
-  /** The open panel's writer, while there is one. */
   let toPanel: Socket.Writer | undefined;
   const clients = new Set<Socket.Writer>();
 
@@ -45,8 +42,6 @@ export const startDevToolsRelay = Effect.fn("startDevToolsRelay")(function* (
           (toPanel as Socket.Writer).write(text(frame))
         ).pipe(Effect.ignore);
 
-  // The panel: connect, pass what it sends (metrics requests, pongs) to
-  // every client, and connect again once it closes or isn't there.
   const connectToPanel = Effect.gen(function* () {
     const socket = yield* Socket.makeWebSocket(panel, {
       openTimeout: "2 seconds",
@@ -78,7 +73,6 @@ export const startDevToolsRelay = Effect.fn("startDevToolsRelay")(function* (
   );
   yield* Effect.forkScoped(connectToPanel);
 
-  // One app's connection: everything it sends goes to the panel.
   const client = Effect.fn("devToolsRelay.client")(function* (
     socket: Socket.Socket
   ) {
@@ -114,7 +108,6 @@ export const startDevToolsRelay = Effect.fn("startDevToolsRelay")(function* (
   return `http://127.0.0.1:${address.port}`;
 });
 
-/** The relay for `bun run dev`, unless TEAK_DEVTOOLS=0: its origin, or undefined. */
 export const devToolsRelay = (
   env: Record<string, string | undefined>
 ): Effect.Effect<string | undefined, never, Scope.Scope> =>

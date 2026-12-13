@@ -1,9 +1,6 @@
 engine biome(1.0)
 language js(typescript, jsx)
 
-// Holds a workspace with no Promise code left at zero (scripts/ci/effect-gate.ts
-// counts the same things). A boundary that must stay a Promise says why with
-// `// biome-ignore lint/plugin/no-promise-code: <why>` on the line above.
 or {
   `new Promise($args)`,
   `Promise.$method($args)` where {

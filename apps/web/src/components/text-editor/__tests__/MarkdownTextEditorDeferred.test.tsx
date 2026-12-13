@@ -16,7 +16,6 @@ const { createRoot } = await import("react-dom/client");
 const { MarkdownTextEditor, preloadMarkdownTextEditor } = await import(
   "../MarkdownTextEditor"
 );
-// The editor's code is already here, as on any page after the first.
 await preloadMarkdownTextEditor();
 
 let root: Root | undefined;
@@ -27,7 +26,6 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-/** What the page shows in the click that opens it, then once it settles. */
 function renderEditor(value: string, variant?: "compact") {
   const container = document.createElement("div");
   document.body.append(container);

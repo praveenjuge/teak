@@ -6,7 +6,6 @@ import type { ClientCard } from "@/lib/cardTypes";
 
 export type PaletteField = "addColor" | "removeColor";
 
-/** A palette's colors once one is added or removed, as the server does it. */
 export const editPaletteColors = (
   colors: ClientCard["colors"],
   field: PaletteField,
@@ -27,7 +26,6 @@ const distinctHexes = (colors: ClientCard["colors"]) =>
     (colors ?? []).map((color) => normalizeHexColor(color.hex) ?? color.hex)
   );
 
-/** Whether a palette has `hex` (a normalized `#RRGGBB`) already. */
 export const paletteHasColor = (
   colors: ClientCard["colors"],
   hex: string

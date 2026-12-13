@@ -10,13 +10,11 @@ const readLines = (file: string) =>
     .split("\n")
     .map((line) => line.trim());
 
-/** Source paths the build stage copies, relative to the repository root. */
 const copiedPaths = (): string[] =>
   readLines("Dockerfile")
     .filter((line) => line.startsWith("COPY ") && !line.includes("--from"))
     .flatMap((line) => line.split(/\s+/).slice(1, -1));
 
-/** Paths the build context keeps (`!path` after a leading `*`). */
 const contextPaths = (): string[] =>
   readLines("Dockerfile.dockerignore")
     .filter((line) => line.startsWith("!"))

@@ -29,7 +29,6 @@ import { liveFeed } from "./live";
 // wakes and runs every RPC method on it; tests build the layer over a fake
 // state (`fakeState` in src/backend/test/storage.ts).
 
-/** A call on the vault's own storage threw or rejected. */
 export class VaultStorageFailed extends Schema.TaggedError<VaultStorageFailed>()(
   "VaultStorageFailed",
   { cause: Schema.Defect(), op: Schema.String }
@@ -38,40 +37,27 @@ export class VaultStorageFailed extends Schema.TaggedError<VaultStorageFailed>()
 type SqlValue = ArrayBuffer | string | number | null;
 
 export interface VaultStorageShape {
-  /** The alarm's time, or null when none is set. */
   readonly alarm: Effect.Effect<number | null, VaultStorageFailed>;
-  /** The point-in-time recovery bookmark for now, or for `at`. */
   readonly bookmark: (at?: number) => Effect.Effect<string, VaultStorageFailed>;
-  /**
-   * `effect` with the input gate closed (`blockConcurrencyWhile`): nothing
-   * else runs in the vault until it ends. A failure still resets the object,
-   * as a throw from `blockConcurrencyWhile` always has.
-   */
   readonly exclusively: <A, E, R>(
     effect: Effect.Effect<A, E, R>
   ) => Effect.Effect<A, E, R>;
-  /** Runs `query` for its effect. */
   readonly exec: (
     query: string,
     ...bindings: SqlValue[]
   ) => Effect.Effect<void, VaultStorageFailed>;
-  /** Ends the object, so it starts again on its next call. */
   readonly restart: (reason: string) => Effect.Effect<void>;
-  /** Restores to `bookmark` when the object next starts; the undo bookmark. */
   readonly restoreOnRestart: (
     bookmark: string
   ) => Effect.Effect<string, VaultStorageFailed>;
-  /** Every row `query` answers. */
   readonly rows: <T extends Record<string, SqlStorageValue>>(
     query: string,
     ...bindings: SqlValue[]
   ) => Effect.Effect<T[], VaultStorageFailed>;
   readonly setAlarm: (at: number) => Effect.Effect<void, VaultStorageFailed>;
-  /** The raw SQL cursor, for code that isn't on Effect yet. */
   readonly sql: SqlStorage;
   /** Effect SQL over the vault's SQLite (`vaultSqlClient`). */
   readonly sqlClient: VaultSqlClient;
-  /** The stores a write or a background job runs against. */
   readonly stores: () => WriteStores;
   /**
    * `run` in one SQLite transaction (`transactionSync`): a throw rolls its
@@ -84,7 +70,6 @@ export interface VaultStorageShape {
 
 const attempt = <A>(op: string, run: () => A | PromiseLike<A>) =>
   tryCall({
-    // A fake state answers some calls synchronously.
     try: run,
     catch: (cause) => new VaultStorageFailed({ cause, op }),
   });
@@ -110,14 +95,9 @@ export const vaultSqlClient = (storage: DurableObjectStorage): VaultSqlClient =>
       storage: storage as unknown as NonNullable<
         SqliteClient.SqliteClientConfig["storage"]
       >,
-    }).pipe(
-      Effect.provide(Reactivity.layer),
-      // Nothing in the client needs closing: it lives as long as the object.
-      Scope.provide(Scope.makeUnsafe())
-    )
+    }).pipe(Effect.provide(Reactivity.layer), Scope.provide(Scope.makeUnsafe()))
   );
 
-/** The vault's own storage. */
 export class VaultStorage extends Context.Service<
   VaultStorage,
   VaultStorageShape
@@ -197,30 +177,22 @@ export class VaultStorage extends Context.Service<
     });
   };
 
-  /** The vault's storage, from the object's state and the request's D1. */
   static readonly layer = (state: DurableObjectState, globalDb: D1Database) =>
     Layer.sync(VaultStorage, () => VaultStorage.make(state, globalDb));
 }
 
-/** The `env` the vault was started with, for code that isn't on Effect yet. */
 export class VaultEnv extends Context.Service<VaultEnv, Env>()(
   "teak/backend/vault/VaultEnv"
 ) {
   static readonly layer = (env: Env) => Layer.succeed(VaultEnv, env);
 }
 
-/**
- * Backup uploads in flight. The account deletion's last stage deletes the
- * account's backups, so it waits for them (`settled`): none lands after it.
- */
 export class BackupUploads extends Context.Service<
   BackupUploads,
   {
-    /** Runs `effect` as an upload the deletion waits for. */
     readonly upload: <A, E, R>(
       effect: Effect.Effect<A, E, R>
     ) => Effect.Effect<A, E, R>;
-    /** Done once no upload is in flight. */
     readonly settled: Effect.Effect<void>;
   }
 >()("teak/backend/vault/BackupUploads") {
@@ -233,7 +205,6 @@ export class BackupUploads extends Context.Service<
   });
 }
 
-/** What every vault program runs with. */
 export type VaultServices =
   | TeakConfig
   | CryptoServices
@@ -242,7 +213,6 @@ export type VaultServices =
   | VaultEnv
   | VaultStorage;
 
-/** The vault's services, built once when the object wakes. */
 export const vaultLayer = (
   state: DurableObjectState,
   env: Env

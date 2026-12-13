@@ -1,18 +1,10 @@
 import { parseSearchQuery } from "@teak/shared";
 
-/**
- * "Did you mean" for a search that found nothing: each word that isn't in the
- * person's own vocabulary (their tags, folder names and card titles) is
- * swapped for the closest word that is, within a typo or two. Pure, and only
- * run on an empty result, so it costs nothing while results show.
- */
-
 const MIN_WORD_LENGTH = 3;
 const MAX_VOCABULARY_WORDS = 5000;
 
 const WORD_SPLIT = /[^\p{L}\p{N}'-]+/u;
 
-/** Words from the given texts, each weighted by how often it appears. */
 export function buildSearchVocabulary(
   texts: Iterable<string | undefined>
 ): Map<string, number> {
@@ -103,11 +95,6 @@ const closestWord = (
   return best?.word ?? null;
 };
 
-/**
- * The search with its misspelled words corrected, or null when every word
- * is already known or nothing close enough is. Only plain words change;
- * qualifiers, phrases, exclusions and groups stay as they are.
- */
 export function suggestSearchSpelling(
   search: string,
   vocabulary: ReadonlyMap<string, number>

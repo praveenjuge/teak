@@ -52,7 +52,6 @@ struct CardContextMenu: View {
             }
             Section {
                 Button(tr("native.actions.addTags"), icon: "tag") { actions.edit(card) }
-                // Archived cards can't be pinned, as on the web.
                 if card.pinned || !card.archived {
                     Button(card.pinned ? tr("native.actions.unpin") : tr("native.actions.pin"), icon: card.pinned ? "pin-off" : "pin") {
                         Task { await library.setPinned(card, !card.pinned) }
@@ -156,7 +155,6 @@ struct CardSwipeActions: ViewModifier {
     let actions: CardMenuActions
 
     func body(content: Content) -> some View {
-        // Selecting hides the actions inside one branch, so the tiles keep their identity.
         if #available(iOS 27, macOS 27, *) {
             content
                 .swipeActions(edge: .leading) {

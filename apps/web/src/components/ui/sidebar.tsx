@@ -222,7 +222,6 @@ function Sidebar({
   side?: "left" | "right";
   variant?: "sidebar" | "floating" | "inset";
   collapsible?: "offcanvas" | "icon" | "none";
-  /** Where focus goes when the phone's sheet closes. */
   mobileFinalFocus?: () => HTMLElement | boolean;
 }) {
   const t = useTranslations("ui");

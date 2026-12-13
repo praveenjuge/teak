@@ -42,18 +42,12 @@ export {
 export { changesData, SHORTCUTS } from "./program";
 export { bulkItems, formatBulkResult, listingJson } from "./work";
 
-/** The whole command tree, as effect/cli describes it. */
 export const program = teak;
 
-// Before anything parses, --json decides how usage errors are written.
 const wantsJson = (argv: readonly string[]) => {
   const end = argv.indexOf("--");
   return (end === -1 ? argv : argv.slice(0, end)).includes("--json");
 };
-
-// A search that leaves something out (`teak search -tag:old`) reads as flags
-// to the shell and to the parser, so the search commands' error says how to
-// pass it.
 
 const exclusionWord = (args: readonly string[]) => {
   const end = args.indexOf("--");
@@ -67,7 +61,6 @@ const isMissing = (error: CliError.CliError) =>
   error._tag === "MissingOption" ||
   (error._tag === "InvalidValue" && error.value === "");
 
-/** effect/cli's parse errors as one usage error, in its own words. */
 const usageError = (
   errors: readonly CliError.CliError[],
   command: string,
@@ -107,12 +100,6 @@ const colors = () =>
   !process.env.NO_COLOR &&
   process.env.TERM !== "dumb";
 
-/**
- * How help and the version reach the terminal: the version bare, help as
- * effect/cli formats it (with the exit codes and environment under the
- * root's), or with --json as data. Parse errors are written by `run`, like
- * every other error.
- */
 const presenter = (json: boolean): CliOutput.Presenter => ({
   present: (event) =>
     Effect.sync(() => {
@@ -140,8 +127,6 @@ const presenter = (json: boolean): CliOutput.Presenter => ({
         formatter.formatHelpDoc(event.helpDoc),
         ...(path === "" ? ["", rootHelpFooter()] : []),
       ].join("\n");
-      // A group run without a subcommand is a usage error: its help is the
-      // error, on stderr.
       (event.reason === "Requested" ? process.stdout : process.stderr).write(
         `${text}\n`
       );
@@ -154,8 +139,6 @@ const SIGNAL_EXIT_CODES: Partial<Record<NodeJS.Signals, number>> = {
   SIGTERM: 143,
 };
 
-// Ctrl+C (or a terminal closing) stops the command with what is still true:
-// a wait's job keeps going on Teak, and a change already sent may finish.
 const stopOnSignals = (json: boolean) => {
   for (const [signal, code] of Object.entries(SIGNAL_EXIT_CODES)) {
     process.once(signal as NodeJS.Signals, () => {
@@ -171,7 +154,6 @@ const isShowHelp = (error: unknown): error is CliError.ShowHelp =>
   error !== null &&
   (error as { _tag?: unknown })._tag === "ShowHelp";
 
-/** Writes why the command failed and answers the exit code it means. */
 const report = (error: unknown, args: readonly string[], json: boolean) => {
   if (isShowHelp(error)) {
     const command = error.commandPath.slice(1).join(" ");
@@ -222,11 +204,8 @@ const layer = (json: boolean) =>
     Layer.succeed(CliOutput.Presenter, presenter(json))
   );
 
-/** Runs teak with a command line, answering the exit code. */
 export const runTeak = (args: readonly string[]) => {
   const json = wantsJson(args);
-  // Shortcuts are built as Command.Any, so the tree's own requirements are
-  // effect/cli's environment, which the layer provides.
   const parse = Command.runWith(teak, { version: VERSION })(
     args
   ) as Effect.Effect<void, unknown, Command.Environment>;
@@ -247,7 +226,6 @@ export const runTeak = (args: readonly string[]) => {
 
 const execute = Effect.fnUntraced(function* (argv: string[]) {
   const args = argv.slice(2);
-  // Shell completion asks what comes next; it runs no command.
   if (args[0] === "__complete") {
     const candidates = completions(teak, args.slice(1));
     if (candidates.length > 0) {

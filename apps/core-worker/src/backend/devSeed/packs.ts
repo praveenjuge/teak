@@ -9,9 +9,6 @@ import { orderingPack } from "./ordering";
 import { readerMixPack } from "./readerMix";
 import { samplePack } from "./sample";
 
-// The dev seed packs the backend seeds, for local stacks only: a new pack is
-// one entry here, its cards in the module beside it.
-
 export const DEV_SEED_PACKS: readonly SeedPack[] = [
   samplePack,
   orderingPack,
@@ -52,10 +49,6 @@ export interface DevSeedInput extends SeedOptions {
   pack: string;
 }
 
-/**
- * Seeds one pack into the vault's account, in its vault
- * (`UserVault.runDevSeed`, which checks `isLocalDevWorker` first).
- */
 export const devSeed = (
   bg: BackgroundContext,
   { pack: name, ...options }: DevSeedInput

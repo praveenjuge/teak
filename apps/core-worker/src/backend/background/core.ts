@@ -33,7 +33,6 @@ import { runRejectingAsThrown } from "./causeMessage";
  */
 export type CoreOps = Omit<CoreOpsEntrypoint, "ctx" | "env" | "fetch">;
 
-/** How long the backend waits for an op that names no timeout of its own. */
 export const CORE_OP_TIMEOUT_MS = 120_000;
 
 export interface CoreEnv
@@ -44,7 +43,6 @@ export interface CoreEnv
     Partial<DeletionGateEnv>,
     CoreBackgroundEnv {}
 
-/** `assertR2KeyInNamespace`: Teak only signs and deletes keys it built. */
 export const assertKeyInNamespace = (
   env: Pick<ReadEnv, "R2_KEY_PREFIX">,
   key: string
@@ -72,7 +70,6 @@ const coreWorker = (env: CoreEnv) => {
   return { base: FILES_BASE, core: CORE, secret: FILES_SIGNING_SECRET };
 };
 
-/** A Core Worker call or signature threw; `cause` is what it threw. */
 export class CoreCallFailed extends Schema.TaggedError<CoreCallFailed>()(
   "CoreCallFailed",
   { cause: Schema.Defect() }
@@ -111,12 +108,10 @@ export const coreOp = <Result>(
     })
   );
 
-/** `coreOp` as a Promise, rejecting with what the call threw. */
 export const callCoreOp = <Result>(
   ...args: Parameters<typeof coreOp<Result>>
 ): Promise<FilesOpOutcome<Result>> => runRejectingAsThrown(coreOp(...args));
 
-/** `signedUploadUrl`: a URL a client PUTs one object to. */
 export const uploadUrl = Effect.fn("core.uploadUrl")(function* (
   env: CoreEnv,
   args: {
@@ -134,7 +129,6 @@ export const uploadUrl = Effect.fn("core.uploadUrl")(function* (
   });
 });
 
-/** `signedMultipartPartUrl`: a URL a client PUTs one part to. */
 export const multipartPartUrl = Effect.fn("core.multipartPartUrl")(function* (
   env: CoreEnv,
   args: {
@@ -153,7 +147,6 @@ export const multipartPartUrl = Effect.fn("core.multipartPartUrl")(function* (
   });
 });
 
-/** The Core Worker's signing config, once `key` is one Teak built. */
 const inNamespace = (env: CoreEnv, key: string) =>
   Effect.try({
     try: () => {
@@ -164,10 +157,6 @@ const inNamespace = (env: CoreEnv, key: string) =>
     catch: (cause) => new CoreCallFailed({ cause }),
   });
 
-/**
- * Stores bytes the backend holds (an onboarding file, an email attachment)
- * straight in the bucket, through the deletion gate.
- */
 export const storeObject = Effect.fn("core.storeObject")(function* (
   env: CoreEnv,
   {

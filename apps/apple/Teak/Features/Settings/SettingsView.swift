@@ -83,7 +83,6 @@ struct TagsLink: View {
     }
 }
 
-/// The account at the top of Settings, like the Apple Account row in iOS Settings.
 struct AccountHeader: View {
     let account: AccountModel
     @Environment(AppModel.self) private var app
@@ -218,7 +217,6 @@ struct ProfileSection: View {
     }
 }
 
-/// Sign out, with any rows and footer that share its group, then Delete account on its own.
 struct AccountActions<Rows: View, Footer: View>: View {
     private let rows: Rows
     private let footer: Footer
@@ -315,7 +313,6 @@ extension AccountActions where Rows == EmptyView, Footer == EmptyView {
 }
 
 enum AccountText {
-    /// What the person types to delete their account. It stays English in every language.
     static let deletePhrase = "delete account"
 
     static func usage(_ user: CurrentUser) -> String {

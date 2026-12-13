@@ -34,7 +34,6 @@ const DOCUMENT = [
 
 describe("Markdown prepared in the worker", () => {
   test("tokens sent from the worker render the same page", () => {
-    // The worker's answer arrives as a structured clone of its tokens.
     const sent = structuredClone(lexMarkdown(DOCUMENT));
     expect(renderToStaticMarkup(<div>{renderMarkdownTokens(sent)}</div>)).toBe(
       renderToStaticMarkup(<div>{renderMarkdown(DOCUMENT)}</div>)

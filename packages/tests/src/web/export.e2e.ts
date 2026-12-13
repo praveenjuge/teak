@@ -27,7 +27,6 @@ test("an export started in Settings becomes a downloadable ZIP and uses the week
   });
   await expect(panel.getByText(/^\d+ cards$/)).toBeVisible();
   await expect(panel.getByText(/^available until /)).toBeVisible();
-  // The weekly limit holds while this archive waits to be downloaded.
   await expect(panel.getByText(/^Next export available /)).toBeVisible();
   await expect(panel.getByRole("button", "Start export")).toHaveCount(0);
   await expect(screen.getByText("Export canceled.")).toHaveCount(0);
@@ -46,6 +45,5 @@ test("an export started in Settings becomes a downloadable ZIP and uses the week
   expect(response.status).toBe(200);
   const bytes = new Uint8Array(await response.arrayBuffer());
   expect(bytes.length).toBeGreaterThan(1024);
-  // A ZIP starts with the local file header signature "PK\x03\x04".
   expect([...bytes.subarray(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04]);
 });

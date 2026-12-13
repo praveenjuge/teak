@@ -62,12 +62,7 @@ public enum TaskLists {
         let starts: [Int]
     }
 
-    /// The items sharing a list with the one on `line`: same indent and bullet, with only their children, the text
-    /// indented under them, and blank lines between them. Nil unless every one of them is a task and there are at
-    /// least two, or when unindented paragraph text runs on from the list's last line, which Markdown joins to that
-    /// item. A heading, quote, fence, rule or table there ends the list.
     private static func siblings(_ lines: [String], of line: Int, indent: Int, bullet: String) -> Siblings? {
-        /// True for a sibling, false for a line inside an item, nil for a line that ends the list.
         func belongs(_ index: Int) -> Bool? {
             guard let item = Line(lines[index]) else {
                 return lines[index].prefix(while: \.isWhitespace).count > indent ? false : nil
@@ -105,7 +100,6 @@ public enum TaskLists {
         return Siblings(span: start ..< end, starts: starts)
     }
 
-    /// The items in their new order. Blank lines between items stay where they were, so a loose list stays loose.
     private static func reordered(_ lines: [String], range: Siblings, toggled: Int) -> [String] {
         let starts = range.starts
         var items: [[String]] = []

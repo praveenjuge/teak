@@ -45,16 +45,13 @@ import {
 } from "./cardDetails";
 import { PageArchiveRow, pageArchiveRowState } from "./PageArchiveRow";
 
-/** The card's tag editor (`useCardTagEditor`), and the field it types in. */
 export interface CardTagsControl
   extends Omit<CardTagEditor, "acceptAiTag" | "error"> {
   acceptAiTag?: CardTagEditor["acceptAiTag"];
-  /** Why the typed tag wasn't added; shown under the field. */
   error?: string | null;
   inputRef?: RefObject<HTMLInputElement | null>;
 }
 
-/** The cards that link to this one, as `listCardBacklinks` answers. */
 export interface CardBacklinks {
   hasMore: boolean;
   items: { id: string; title: string | null; type: string }[];
@@ -78,7 +75,6 @@ export interface CardHighlightsPanelControl {
 }
 
 interface CardMetadataPanelProps {
-  /** The dialog's top line already shows when the card was added. */
   addedInHeader?: boolean;
   backlinks?: CardBacklinks;
   card: ClientCard;
@@ -421,8 +417,6 @@ export function CardMetadataPanel({
   const safeUrl = sanitizeExternalUrl(card.url);
   const safeSourceUrl = sanitizeExternalUrl(card.sourceUrl);
   const sourceHost = normalizeUrlHost(safeSourceUrl);
-  // A note whose date sits on the dialog's top line can have nothing left
-  // to list; then there's no empty "Details" heading.
   const hasDetails =
     Boolean(safeSourceUrl && sourceHost) ||
     Boolean(safeUrl) ||

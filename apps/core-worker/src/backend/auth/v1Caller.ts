@@ -32,7 +32,6 @@ import { checkSessionToken } from "./workosSession";
 // invalid-credential rate limits are charged by the caller. The edge proxy
 // runs this once per request and hands the answer on (`EdgeHandoff`).
 
-/** The client behind a public API call: `cardSourceForCaller`. */
 export type ApiCardSource =
   | "api"
   | "mcp"
@@ -41,11 +40,9 @@ export type ApiCardSource =
   | "extension"
   | TeakClientSource;
 
-/** Whether a caller is one of Teak's own apps, signed in with a session. */
 export const isTeakApp = (source: ApiCardSource): source is TeakClientSource =>
   (TEAK_CLIENT_SOURCES as readonly string[]).includes(source);
 
-/** How card-change analytics names a caller: the Teak apps are all `app`. */
 export const changeSourceFor = (source: ApiCardSource): CardChangeSource =>
   isTeakApp(source) ? "app" : (source as CardChangeSource);
 
@@ -77,7 +74,6 @@ const refusal = (status: number, code: string, error: string): V1Refusal => ({
 const INVALID_API_KEY = () =>
   refusal(401, "INVALID_API_KEY", "Invalid or revoked API key");
 
-/** A key `/v1` accepts: a live secret key with full access, of a live owner. */
 const keyIsUsable = (
   db: GlobalDb,
   key: Pick<ValidatedKey, "env" | "ownerId" | "scopes" | "type">
@@ -102,7 +98,6 @@ const keyOwner = Effect.fnUntraced(function* (token: string) {
   return { keyId: key.keyId, teakUserId: usable ? key.ownerId : null };
 });
 
-/** The app a session call names, or `web`. */
 const clientSource = (request: Request): TeakClientSource => {
   const named = request.headers.get(TEAK_CLIENT_HEADER)?.trim().toLowerCase();
   return (
@@ -204,7 +199,6 @@ export const authorizedCaller = Effect.fn("auth.authorizedCaller")(function* (
   );
 });
 
-/** The credential's caller by its kind, or its refusal. */
 const callerFor = (
   env: Env,
   request: Request,
@@ -227,7 +221,6 @@ const callerFor = (
     : connectCaller(env, token, resource);
 };
 
-/** A WorkOS Connect token's caller, or its refusal. */
 const connectCaller = Effect.fnUntraced(function* (
   env: Env,
   token: string,
@@ -248,7 +241,6 @@ const connectCaller = Effect.fnUntraced(function* (
     : refusal(401, "UNAUTHORIZED", "Invalid or expired access token");
 });
 
-/** An API key's caller, or its refusal. */
 const keyCaller = Effect.fnUntraced(function* (
   env: Env,
   token: string,

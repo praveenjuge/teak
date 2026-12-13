@@ -102,7 +102,6 @@ export interface ZipInspection {
   text: string;
 }
 
-/** Facts (and Word or PowerPoint text) of a stored zip-based file. */
 export const zipInspection = Effect.fn("zipInspection")(function* (
   bucket: R2Bucket,
   key: string,
@@ -188,10 +187,8 @@ export const inspectZipRanged = (
   formatId: string
 ): Promise<ZipInspection> => runOpEffect(zipInspection(bucket, key, formatId));
 
-/** What inspecting a stored file fails with. */
 export type InspectError = OpFailure | R2ReadFailed;
 
-/** Facts (and text) of a stored zip-based, CSS or text file. */
 export const inspection = (
   bucket: R2Bucket,
   key: string,
@@ -223,7 +220,6 @@ export const inspection = (
     return { facts: textFacts(text), text };
   });
 
-/** {@link inspection} for the `inspect` op. */
 export const runInspect = (
   bucket: R2Bucket,
   key: string,

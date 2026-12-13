@@ -30,7 +30,6 @@ const validated = (repository: string, tag: string) =>
         new GitHubReleaseFailed({ message: "Invalid GitHub Release identity." })
       );
 
-/** Succeeds when the release exists; a missing one is a `ReleaseMissing`. */
 const viewRelease = Effect.fnUntraced(function* (
   repository: string,
   tag: string
@@ -54,7 +53,6 @@ const viewRelease = Effect.fnUntraced(function* (
   return yield* failure(answer, `Could not read GitHub Release ${tag}.`);
 });
 
-/** The release's title and notes, the same for every version. */
 export const releaseCreateArgs = (repository: string, tag: string) => [
   "release",
   "create",
@@ -67,7 +65,6 @@ export const releaseCreateArgs = (repository: string, tag: string) => [
   "--generate-notes",
 ];
 
-/** Creates the tag's release unless it exists. */
 export const createRelease = Effect.fn("createRelease")(function* (
   repository: string,
   tag: string
@@ -87,7 +84,6 @@ export const createRelease = Effect.fn("createRelease")(function* (
   return "created" as const;
 });
 
-/** Waits for Version Tag to create the tag's release. */
 export const waitForRelease = Effect.fn("waitForRelease")(function* (
   repository: string,
   tag: string,

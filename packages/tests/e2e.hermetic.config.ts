@@ -2,9 +2,6 @@ import { web } from "@e2e-dev/web";
 import { suiteConfig } from "./src/config/suite.ts";
 import { FIXTURE_URLS } from "./src/helpers/env.ts";
 
-// Every request in these specs is routed to a fixture, so they need no stack
-// (src/helpers/env.ts). e2e imports this config again in every worker, so the
-// workers see it too.
 process.env.TEAK_E2E_HERMETIC = "1";
 
 export default suiteConfig("hermetic", {

@@ -11,8 +11,6 @@ const FRESH = "https://files.teakvault.com/__images/v1/grid/u/c/a.jpg?sig=new";
 const refresh = mock((_args: Record<string, unknown>) =>
   Promise.resolve({ url: FRESH })
 );
-// The real hooks, over a fake app API: `refreshCardMediaUrl` answers with
-// `refresh`.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 transport.onCall((call) => refresh(call.args));

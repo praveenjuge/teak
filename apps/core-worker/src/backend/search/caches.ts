@@ -29,7 +29,6 @@ const firstEntry = <T>(
     sql`${whereClause(eq(table.key, key))} ${orderBy(asc(table.creationTime), asc(table.id))} LIMIT ${1}`
   );
 
-/** `cachedSemanticRanking`: a finished meaning ranking, or null. */
 export const cachedSemanticRanking = (
   ctx: Pick<ReadContext, "vault">,
   cacheText: string
@@ -45,7 +44,6 @@ export const cachedSemanticRanking = (
     })
   );
 
-/** `cachedRelevanceScores`: stored relevance scores for a search, or null. */
 export const cachedRelevanceScores = (
   ctx: Pick<ReadContext, "vault">,
   text: string

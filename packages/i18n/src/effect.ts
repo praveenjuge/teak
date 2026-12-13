@@ -24,12 +24,10 @@ export {
   withFallback,
 } from "./format";
 
-/** The app catalog's translator (`messages/<locale>.json`). */
 export class Translator extends Context.Service<
   Translator,
   TranslatorShape<Messages>
 >()("@teak/i18n/Translator") {
-  /** The app catalog in one language, English filling any gaps. */
   static readonly layer = (locale: UiLocale): Layer.Layer<Translator> =>
     Layer.effect(
       Translator,
@@ -41,7 +39,6 @@ export class Translator extends Context.Service<
     );
 }
 
-/** One app message in the current language. */
 export const translate = (
   key: MessageKey<Messages>,
   values?: TranslationValues
@@ -52,7 +49,6 @@ export const translate = (
 // same keys, no others, and each message valid ICU with English's
 // placeholders, plurals, selects and tags (plural categories may differ).
 
-/** What a message keeps from English, or why it isn't valid ICU. */
 const signatureOf = (message: string) =>
   Result.try({
     try: () => messageSignature(message).join(", ") || "no arguments",

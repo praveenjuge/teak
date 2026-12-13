@@ -66,7 +66,6 @@ const mimeType = (file: string) => {
 const normalizeText = (value: string) =>
   value.replace(/["“”]/gu, "").replace(/\s+/gu, " ").trim();
 
-/** What makes a card the same as one already saved. */
 export const seedKey = (card: SeedCard): string => {
   if (card.kind === "file") {
     return `file:${card.file}`;
@@ -90,7 +89,6 @@ const savedKeys = (card: SavedCard): string[] => [
   ...(card.content ? [`text:${normalizeText(card.content)}`] : []),
 ];
 
-/** The whole library, newest first. */
 const readLibrary = Effect.fnUntraced(function* () {
   const teak = yield* TeakClient;
   const pages = yield* teak.cards
@@ -112,10 +110,6 @@ const createInput = (
   return { ...base, cardType: card.kind, content: card.content };
 };
 
-/**
- * Runs a write again when a limit says to wait, for as long as it says: the
- * account's card creation limit (30 a minute) or the API's request limit.
- */
 const whenAllowed = <A, R>(
   write: Effect.Effect<A, TeakApiError, R>
 ): Effect.Effect<A, TeakApiError, R> =>
@@ -134,7 +128,6 @@ const saveCard = Effect.fnUntraced(function* (card: SeedCard) {
   const teak = yield* TeakClient;
   const fs = yield* FileSystem.FileSystem;
   if (card.kind === "file") {
-    // A retry creates the card from the finished upload.
     let uploaded: UploadedFile | undefined;
     const bytes = yield* fs.readFile(seedFilePath(card));
     const type = yield* mimeType(card.file);
@@ -201,7 +194,6 @@ export const seed = Effect.fn("seed")(function* (
   let toSave = missing;
   if (mode === "refresh") {
     const old = library.filter(inSet).map((card) => card.id);
-    // One bulk request per 50: a delete per card hits the request limit.
     for (let start = 0; start < old.length; start += 50) {
       const batch = old.slice(start, start + 50);
       const { failedIds } = yield* whenAllowed(
@@ -234,7 +226,6 @@ export const seed = Effect.fn("seed")(function* (
     }
   }
 
-  // The first card in the set ends up newest.
   const byFolder = new Map<string, string[]>();
   for (const card of [...toSave].reverse()) {
     const cardId = yield* saveCard(card);
@@ -274,7 +265,6 @@ const FOLDER_IMAGES = [
 const HIGHLIGHT =
   "The house includes multiple outdoor terraces, which are cantilevered, extending outward from a chimney without support at the opposite end.";
 
-/** What the docs Features shots add on top of the showcase. */
 export const seedDocsExtras = Effect.fn("seedDocsExtras")(function* (
   articleTries = 30
 ) {
@@ -363,7 +353,6 @@ export const seedDocsExtras = Effect.fn("seedDocsExtras")(function* (
     yield* Console.log(`added    link ${DOCS_ARTICLE}`);
   }
   const id = articleId;
-  // The article is read in the background; poll every 5 seconds.
   const article = yield* teak.cards.get(id).pipe(
     Effect.repeat({
       schedule: Schedule.spaced("5 seconds"),

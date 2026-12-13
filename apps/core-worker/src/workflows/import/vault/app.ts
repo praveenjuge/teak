@@ -54,7 +54,6 @@ import {
 // upload can be resumed, completed (which queues the import Workflow) or
 // canceled, and a finished import's report downloaded.
 
-/** How long a part's upload URL lasts. */
 const URL_TTL_SECONDS = 24 * 60 * 60;
 
 interface UploadResult {
@@ -64,7 +63,6 @@ interface UploadResult {
   uploadedParts: number[];
 }
 
-/** `validateSource`: a file of the source's kind, under its limit. */
 const validateSource = (
   mode: ImportMode,
   fileName: string,
@@ -101,7 +99,6 @@ const validateSource = (
 const totalParts = (fileSize: number) =>
   Math.ceil(fileSize / IMPORT_PART_BYTES);
 
-/** `signMissingParts`: an upload URL for each part not yet recorded. */
 const signMissingParts = (
   env: CoreEnv,
   args: { fileSize: number; key: string; uploaded: number[]; uploadId: string }
@@ -163,7 +160,6 @@ const createImportUpload = Effect.fn("import.createUpload")(function* (
     return yield* Effect.fail(new Error("R2 did not return an upload ID"));
   }
   const { uploadId } = creation.data;
-  // A refusal thrown in the write is a defect, so this aborts on any end.
   const jobId = yield* ctx
     .writing((write) =>
       reserveJob(write, { ...args, fileType, sourceKey, uploadId })
@@ -189,7 +185,6 @@ const createImportUpload = Effect.fn("import.createUpload")(function* (
   } satisfies UploadResult;
 });
 
-/** `resumeImportUpload`: the parts still missing from the same file. */
 const resumeImportUpload = Effect.fn("import.resumeUpload")(function* (
   ctx: AccountContext,
   args: { fileLastModified: number; fileName: string; fileSize: number }
@@ -307,7 +302,6 @@ const completeImportUpload = Effect.fn("import.completeUpload")(function* (
   return null;
 });
 
-/** `cancelImport`: stops an active import, aborting an upload in flight. */
 const cancelImport = Effect.fn("import.cancel")(function* (
   ctx: AccountContext,
   { jobId }: { jobId: string }
@@ -334,7 +328,6 @@ const cancelImport = Effect.fn("import.cancel")(function* (
   return { canceled: true };
 });
 
-/** `getR2Url` with the report's download headers. */
 const signReportUrl = Effect.fnUntraced(function* (
   ctx: AccountContext,
   key: string
@@ -363,7 +356,6 @@ const signReportUrl = Effect.fnUntraced(function* (
   return `${base.replace(/\/+$/, "")}/${key}?${params.toString()}`;
 });
 
-/** `getImportReportUrl`: a link to download the failed items' report. */
 const getImportReportUrl = Effect.fn("import.reportUrl")(function* (
   ctx: AccountContext,
   { jobId }: { jobId: string }
@@ -378,7 +370,6 @@ const getImportReportUrl = Effect.fn("import.reportUrl")(function* (
 
 const jobArgs = Schema.Struct({ jobId: DocumentId });
 
-/** The import actions, which await R2 through the Core Worker. */
 export const IMPORT_ACCOUNT_WRITES: AccountWrites = {
   "importUpload:createImportUpload": accountWrite(
     Schema.Struct({
@@ -405,7 +396,6 @@ export const IMPORT_ACCOUNT_WRITES: AccountWrites = {
   "importUpload:getImportReportUrl": accountWrite(jobArgs, getImportReportUrl),
 };
 
-/** `dataImport:recordImportPart`, a write in the vault. */
 export const IMPORT_APP_WRITES: AppWrites = {
   "dataImport:recordImportPart": appWrite(
     Schema.Struct({

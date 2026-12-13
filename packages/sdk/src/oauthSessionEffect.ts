@@ -63,10 +63,7 @@ export const makeOAuthSession = (options: OAuthSessionOptions) => {
   const read = foreign(() => store.read());
   const write = (credentials: OAuthCredentials | null) =>
     foreign(() => store.write(credentials)).pipe(Effect.asVoid);
-  // Bumped by sign-out, so work that started before it saves nothing.
   let signOutEpoch = 0;
-  // Discovery has approved every endpoint used after it, loopback ones
-  // included only for a local deployment or the named local issuer.
   const local = true;
 
   const discover = (forceRefresh = false) =>
@@ -80,8 +77,6 @@ export const makeOAuthSession = (options: OAuthSessionOptions) => {
           : Effect.succeed(auth)
       )
     );
-  // After a failure, discovery is read again so a moved client registration
-  // is picked up by the next attempt; that read failing changes nothing.
   const rediscover = discover(true).pipe(Effect.ignore);
   const rediscoverOnFailure = <A, E>(effect: Effect.Effect<A, E>) =>
     Effect.tapError(effect, () => rediscover);
@@ -93,8 +88,6 @@ export const makeOAuthSession = (options: OAuthSessionOptions) => {
       issuer: auth.issuer,
       clientId: clientId(auth),
     });
-  // Issued for this deployment (and the issuer the client was told to use),
-  // so a fresh token can be sent without asking discovery first.
   const boundHere = (credentials: OAuthCredentials) =>
     isBound(credentials) &&
     credentials.origin === apiUrl &&
@@ -128,8 +121,6 @@ export const makeOAuthSession = (options: OAuthSessionOptions) => {
       })
     );
 
-  // A refresh rotates the refresh token and invalidates the one sent, so the
-  // replacement is saved before anything else can lose it.
   const refresh = (credentials: OAuthCredentials, auth: AuthDiscovery) =>
     Effect.gen(function* () {
       const renewed = yield* rediscoverOnFailure(
@@ -168,7 +159,6 @@ export const makeOAuthSession = (options: OAuthSessionOptions) => {
     OAuthSessionFailure | OAuthForeignFailure
   > =>
     Effect.gen(function* () {
-      // An unbound sign-in has no grant to disconnect.
       if (!isBound(credentials)) {
         return "disconnected" as const;
       }
@@ -229,7 +219,6 @@ export const makeOAuthSession = (options: OAuthSessionOptions) => {
         if (!matches(current, auth)) {
           return null;
         }
-        // Another request already replaced the rejected token.
         const replaced =
           force &&
           (current.accessToken !== rejectedToken ||

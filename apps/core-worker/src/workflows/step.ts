@@ -19,7 +19,6 @@ export class StepNonRetryable extends Data.TaggedError("StepNonRetryable")<{
   readonly message: string;
 }> {}
 
-/** What a workflow's Effects may use: config, logs, spans, error reports. */
 export type WorkflowServices = TeakConfig;
 
 /**
@@ -62,7 +61,6 @@ export class StepCallFailed extends Data.TaggedError("StepCallFailed")<{
   }
 }
 
-/** `run`'s Promise as an Effect; a sync throw fails it the same way. */
 export const call = <T>(
   run: () => PromiseLike<T> | T
 ): Effect.Effect<T, StepCallFailed> =>
@@ -78,7 +76,6 @@ export type Effectful<T> = {
     : never;
 };
 
-/** {@link Effectful} over `api`: every method call goes through {@link call}. */
 export const effectful = <T extends object>(api: T): Effectful<T> =>
   new Proxy({} as Effectful<T>, {
     get:
@@ -95,11 +92,6 @@ export const effectful = <T extends object>(api: T): Effectful<T> =>
         ),
   });
 
-/**
- * What a failure carries underneath its tagged wrappers (`StepCallFailed`,
- * `OpReportFailed`, ...): the error a binding or Promise threw, or the
- * failure itself. Same unwrapping as what crosses a step.
- */
 export const causeOf = (error: unknown): unknown => {
   let current = error;
   while (
@@ -114,10 +106,6 @@ export const causeOf = (error: unknown): unknown => {
   return current;
 };
 
-/**
- * A step failed with a message another try, or the run, reads: the
- * message is all that crosses the step (`decodeStepError`).
- */
 export class StepFailed extends Data.TaggedError("StepFailed")<{
   readonly message: string;
 }> {}
@@ -131,9 +119,7 @@ export const isNonRetryable = (failure: unknown): boolean => {
   return error instanceof Error && error.name === "NonRetryableError";
 };
 
-/** A run's durable steps whose bodies are Effects. */
 export interface EffectSteps {
-  /** Each step gets one try, so that try is its last (the AI backfill lanes). */
   readonly once?: true;
   /**
    * One durable step named `name` (durable history: never renamed). Its
@@ -147,14 +133,8 @@ export interface EffectSteps {
   ) => Effect.Effect<T, StepCallFailed, WorkflowServices>;
 }
 
-/** A failed body as Workflows records it: the error its step throws. */
 const stepThrown = <E>(cause: Cause.Cause<E>) => thrownByStep(failureOf(cause));
 
-/**
- * A run's steps as {@link EffectSteps}. Each body runs on the run's own
- * services, under a `step <name>` span with the step's name and attempt on
- * its logs.
- */
 export const effectSteps = (step: Steps): EffectSteps => ({
   run: (name, config, body) =>
     Effect.flatMap(Effect.context<WorkflowServices>(), (services) =>
@@ -177,10 +157,6 @@ export const effectSteps = (step: Steps): EffectSteps => ({
     ),
 });
 
-/**
- * Runs each step's body once, outside Workflows (the AI backfill lanes): a
- * failure is what that step would have thrown.
- */
 export const onceEffectSteps: EffectSteps = {
   once: true,
   run: (name, _config, body) =>

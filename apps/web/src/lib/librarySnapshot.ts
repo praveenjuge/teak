@@ -51,7 +51,6 @@ const validPage = Schema.is(CardsPageResponse);
 
 export const clearLibrarySnapshot = () => removeNow(snapshot);
 
-/** Restore private data only after the API confirms the active account. */
 export function keepLibrarySnapshot(
   store: AppStore,
   owner: string

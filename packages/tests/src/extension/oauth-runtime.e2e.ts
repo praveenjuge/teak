@@ -29,8 +29,6 @@ const extensionModule = (name: string) =>
   fileURLToPath(
     new URL(`../../../../apps/extension/lib/${name}.ts`, import.meta.url)
   );
-// The page calls the module's Effects as Promises, as the popup's runtime
-// does.
 const effectModule = fileURLToPath(import.meta.resolve("effect"));
 const moduleEntry = `import { Effect } from ${JSON.stringify(effectModule)};
 import * as auth from ${JSON.stringify(extensionModule("oauthAuth"))};
@@ -83,7 +81,6 @@ const setSystemTime = (browser: Browser, time: number) =>
 const waitForAuth = (browser: Browser) =>
   expect.poll(() => browser.evaluate(() => Boolean(window.auth))).toBe(true);
 
-/** `getCaptureOwner`, keeping `undefined` apart from a value across JSON. */
 const captureOwner = (browser: Browser) =>
   browser.evaluate(async () => {
     const value = await window.auth.getCaptureOwner();
@@ -209,8 +206,6 @@ for (const mode of ["production", "development"] as const) {
         throw new Error(`Unexpected fixture request: ${url}`);
       }
     });
-    // Registered after the catch-all, so its route runs first (routes run
-    // newest first) and answers the page-error hook itself.
     const pageErrors = await capturePageErrors(browser);
     await browser.addInitScript(() => {
       const read = () =>

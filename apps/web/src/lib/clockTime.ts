@@ -1,9 +1,3 @@
-/**
- * A length or position as a media player shows it: "0:05", "3:07",
- * "1:15:00". Whole seconds, rounded down; anything unknown reads "0:00".
- * Cards, the audio player and the recorder all use it, so a recording's
- * length reads the same everywhere.
- */
 export function formatClockTime(seconds: number): string {
   const whole =
     Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;

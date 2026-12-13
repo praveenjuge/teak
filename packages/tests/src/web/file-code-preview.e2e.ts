@@ -48,7 +48,6 @@ describe("File code previews and native labels", () => {
   test("an uploaded source file keeps highlighted, inert code after reload", {
     timeout: 180_000,
   }, async ({ browser, library }) => {
-    // e2e has no file-chooser fixture; send the same DataTransfer as a drop.
     await browser.evaluate((source: string) => {
       const dataTransfer = new DataTransfer();
       dataTransfer.items.add(

@@ -199,8 +199,6 @@ export function ExportPanel({
         ) : null}
       </span>
     );
-    // The weekly limit still applies while the archive waits to be
-    // downloaded, so say when the next export can start.
     if (!canStartNew && formatDate) {
       footnote = t("nextAvailable", { date: formatDate(resetAt) });
     } else if (canStartNew) {

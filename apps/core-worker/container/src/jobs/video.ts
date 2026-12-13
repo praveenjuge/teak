@@ -91,7 +91,6 @@ const extractFrame = Effect.fn("extractFrame")(function* (
 
   let { result, bytes } = yield* attempt(timeSeconds);
   let usedTime = timeSeconds;
-  // A seek past the last decodable frame yields nothing; the start always works.
   if (!(bytes || result.timedOut) && timeSeconds > 0) {
     ({ result, bytes } = yield* attempt(0));
     usedTime = 0;

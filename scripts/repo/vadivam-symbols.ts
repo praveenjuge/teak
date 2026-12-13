@@ -6,8 +6,6 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { create } from "fontkitten";
 
-// The SF Symbols template's medium scale: its cap height is 70.46 units, and a
-// 24-unit Vadivam canvas spans 94, so the 2px stroke lands near SF's regular weight.
 const SIZE = 94;
 const BASELINE = 1126;
 const CAPLINE = 1055.54;
@@ -41,7 +39,6 @@ function loadStyle(file: string) {
       throw new Error(`Vadivam has no ${file} icon named ${name}`);
     }
     const scale = SIZE / font.unitsPerEm;
-    // Font units run up from the baseline; the template's run down.
     const point = (x: number, y: number) =>
       `${round(LEFT + x * scale)} ${round(MIDDLE + (font.unitsPerEm / 2 - y) * scale)}`;
     return font
@@ -96,7 +93,6 @@ const template = (path: string) => `<?xml version="1.0" encoding="UTF-8"?>
 </svg>
 `;
 
-/** Every file the catalog holds, by path relative to it. */
 export function renderSymbolCatalog(
   outline: string[],
   solid: string[]

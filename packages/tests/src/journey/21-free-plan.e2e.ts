@@ -17,7 +17,6 @@ const me = Effect.gen(function* () {
   return data;
 });
 
-/** The code a call refused with; fails if it went through. */
 const refusalCode = <A, E, R>(call: Effect.Effect<A, E | V1Refused, R>) =>
   call.pipe(
     Effect.flip,

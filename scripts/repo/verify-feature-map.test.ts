@@ -77,9 +77,6 @@ const seedPacks = (markdown: string): string[] => [
   ),
 ];
 
-// Repository paths in backticks. Ones with a placeholder (`<run-id>`) or a
-// glob are patterns, and runtime files (.agents/.state, dotenv files,
-// local.properties) exist only on a machine that ran the stack.
 const repoPaths = (markdown: string): string[] =>
   [
     ...markdown.matchAll(
@@ -133,7 +130,6 @@ describe("verify-teak feature map", () => {
   });
 
   test("the index names each feature by its title", () => {
-    // `- [Title](./file.md) covers …`: the title is the feature file's H1.
     const index = readFileSync(join(FEATURES, "README.md"), "utf-8");
     const entries = [
       ...index.matchAll(/^- \[([^\]]+)\]\(\.\/([^)]+\.md)\) covers \S/gm),

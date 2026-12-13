@@ -17,7 +17,6 @@ enum PostHogReporting {
         options.flushIntervalSeconds = 30
         #if os(iOS)
         options.sessionReplay = false
-        // Shows the feedback survey PostHog targets at the app, such as the one after a finished Revisit.
         options.surveys = true
         #endif
         options.errorTrackingConfig.autoCapture = true
@@ -35,7 +34,6 @@ enum PostHogReporting {
         PostHogSDK.shared.reset()
     }
 
-    /// Sends an event from `ClientEventCatalog` (`packages/shared/analytics.ts`), by the same name and properties.
     static func capture(event: String, _ properties: [String: Any] = [:]) {
         guard started else { return }
         PostHogSDK.shared.capture(event, properties: properties)

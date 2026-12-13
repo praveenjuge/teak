@@ -1,9 +1,5 @@
 import Foundation
 
-/// Whether an answer shows work that can still change it, so a live view keeps reading: a card with a
-/// processing stage pending or in progress (its saved copy too), in a page's `items` or alone, a job running (on
-/// its own or under `job`, as an export is), or a summary about to be rebuilt (`isRefreshing`). The web's `lib/workInProgress.ts` reads
-/// answers the same way.
 enum WorkInProgress {
     static let runningStatuses: Set<String> = [
         "importing", "in_progress", "parsing", "pending", "queued", "running", "undoing", "uploading",

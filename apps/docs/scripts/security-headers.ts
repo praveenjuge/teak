@@ -15,8 +15,6 @@ const ATTRIBUTES = {
 const attribute = (tag: string, name: keyof typeof ATTRIBUTES) =>
   tag.match(ATTRIBUTES[name])?.[1];
 
-// One page's font and stylesheets as `Link` preload values, which Early Hints
-// sends before the page itself.
 function pagePreloads(html: string): string[] {
   const links: string[] = [];
   for (const [tag] of html.matchAll(/<link\b[^>]*>/g)) {
@@ -37,10 +35,6 @@ function pagePreloads(html: string): string[] {
   return links;
 }
 
-/**
- * The preloads every styled page shares, in the first page's order. Redirect
- * stubs load nothing, so they don't count.
- */
 export function sharedPreloads(pages: string[]): string[] {
   const [first, ...rest] = pages
     .map(pagePreloads)
@@ -126,7 +120,6 @@ export function withSiteHeaders(file: string, preloads: Rule[] = []): string {
     .join("\n")}\n`;
 }
 
-/** Adds the site-wide headers and the Early Hints preloads to dist/_headers. */
 export const writeSiteHeaders = Effect.fn("writeSiteHeaders")(function* (
   dist: string
 ) {

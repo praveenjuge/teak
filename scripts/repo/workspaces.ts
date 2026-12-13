@@ -1,10 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 
-/**
- * The workspace directories the root package.json declares, such as
- * `apps/web` for `apps/*`, that hold a package.json.
- */
 export function workspaceDirectories(repoRoot: string): string[] {
   const { workspaces = [] } = JSON.parse(
     // The repository's own root manifest.

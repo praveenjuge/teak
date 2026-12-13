@@ -30,7 +30,6 @@ export type CardListScope =
   | "libraryAndArchive"
   | "trash";
 
-/** Bounds on a card's `savedAt` (`cardSavedAt` on folder and tag rows). */
 export interface SavedAtBounds {
   gte?: number;
   lt?: number;
@@ -39,14 +38,12 @@ export interface SavedAtBounds {
 
 export interface CardListOptions {
   favoritesOnly?: boolean;
-  /** Keeps cards flagged hidden; callers still drop tag-hidden ones. */
   includeHidden?: boolean;
   savedAt?: SavedAtBounds;
   scope?: CardListScope;
   types?: readonly CardType[];
 }
 
-/** Which archive state a scope reads: archived, not archived, or both. */
 export const scopeArchived = (scope: CardListScope = "library") => {
   if (scope === "trash" || scope === "libraryAndArchive") {
     return "any" as const;
@@ -58,7 +55,6 @@ export const scopeArchived = (scope: CardListScope = "library") => {
 export const scopeDeleted = (scope: CardListScope = "library") =>
   scope === "trash" ? (true as const) : undefined;
 
-/** A flag column that equals `value`, or is missing for `undefined`. */
 const flagIs = (
   column: typeof cards.isDeleted | typeof folderCards.isArchived,
   value: true | undefined
@@ -75,7 +71,6 @@ const savedAtBounds = (
     : []),
 ];
 
-/** The WHERE clause of a card list (`buildCardListQuery`). */
 export const cardListWhere = (
   options: CardListOptions
 ): Fragment | undefined => {
@@ -93,13 +88,11 @@ export const cardListWhere = (
   );
 };
 
-/** Card-list order: by saved date, then creation time and ID. */
 export const cardListOrder = (order: "asc" | "desc") => {
   const by = order === "asc" ? asc : desc;
   return [by(cards.savedAt), by(cards.creationTime), by(cards.id)];
 };
 
-/** `takeCardList`: up to `limit` cards of a list, in order. */
 export const takeCardList = (
   ctx: Pick<ReadContext, "vault">,
   options: CardListOptions,
@@ -112,13 +105,11 @@ export const takeCardList = (
     sql`${whereClause(cardListWhere(options))} ${orderBy(...cardListOrder(order))} LIMIT ${limit}`
   );
 
-/** `keepVisible`: cards without the hidden ones, flagged or tagged. */
 export const keepVisible = <T extends Pick<CardDoc, "isHidden" | "tags">>(
   list: T[],
   includeHidden?: boolean
 ): T[] => (includeHidden ? list : list.filter((card) => !isCardHidden(card)));
 
-/** A folder's card rows (`buildFolderCardListQuery`), in saved-date order. */
 export const folderCardRowsWhere = (
   folderId: string,
   options: Pick<CardListOptions, "savedAt" | "scope" | "types">

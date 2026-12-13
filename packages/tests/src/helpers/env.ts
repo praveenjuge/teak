@@ -53,7 +53,6 @@ export const stackAppUrl = (): string =>
 
 export const stackMode = () => readStackState(ROOT)?.mode;
 
-/** The local Core Worker's origin, which wrangler serves its handlers on. */
 export const coreWorkerUrl = (): string => {
   const ports = readStackState(ROOT)?.ports;
   if (!ports) {

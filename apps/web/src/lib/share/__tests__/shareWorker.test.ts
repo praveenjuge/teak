@@ -14,7 +14,6 @@ const startWorker = ({ fullAfter = Number.POSITIVE_INFINITY } = {}) => {
   const cache = {
     keys: () =>
       Promise.resolve([...entries.keys()].map((url) => new Request(url))),
-    // Like Cache Storage, it takes a request or a path.
     delete: (request: Request | string) =>
       Promise.resolve(
         entries.delete(

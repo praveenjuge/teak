@@ -29,7 +29,6 @@ const card = (overrides: Partial<TestCard> = {}): ClientCard =>
 
 type GridArgs = Parameters<typeof cardQueries.search>[0] & object;
 
-/** A cache holding card grids as the library reads them, a page at a time. */
 const cacheWith = (
   grids: { args: GridArgs; pages: ClientCard[][] }[],
   { cards = [] as ClientCard[], urlCards = [] as unknown[] } = {}
@@ -209,7 +208,6 @@ describe("card query optimistic updates", () => {
   });
 });
 
-/** A cache holding one grid page and the card's own query. */
 const storeWith = (cards: ClientCard[]) => {
   const { client, grid } = cacheWith([{ args: {}, pages: [cards] }], {
     cards: cards.slice(0, 1),

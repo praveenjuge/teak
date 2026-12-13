@@ -6,7 +6,6 @@ import {
   SHORT_NOTE,
 } from "../lib/home-demo-cards";
 
-/** A tag in the card view, as in the web app's card details. */
 const tagClass =
   "inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md bg-muted px-2 text-[13px] whitespace-nowrap text-foreground hover:bg-accent [&_svg]:size-3 [&_svg]:text-muted-foreground";
 const activeChipClass =

@@ -54,7 +54,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 
 private enum class CameraAlert { PermissionDenied, Unavailable }
 
-/** A picker the Add screen opens as it shows, for a widget's button. */
 enum class CapturePick { Photos, Camera, Files }
 
 private val UriListSaver = listSaver<List<Uri>?, String>(
@@ -127,7 +126,6 @@ fun AddRoute(
     fun pickPhotos() = pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
 
     fun takePhoto() {
-        // Teak declares the camera permission, so the camera app only opens once it's granted.
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             launchCamera()
         } else {

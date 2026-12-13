@@ -15,8 +15,6 @@ export const leaves = (issue: SchemaIssue.Issue): SchemaIssue.Issue[] => {
           : new SchemaIssue.Pointer(issue.path, leaf)
       );
     case "Filter":
-      // A filter that reports problems at paths (one argument needing
-      // another, say) wraps them; a plain one is a leaf with its message.
       return issue.issue._tag === "Composite" || issue.issue._tag === "Pointer"
         ? leaves(issue.issue)
         : [issue];
@@ -71,8 +69,6 @@ const readingOf = (ast: SchemaAST.AST): BodyReading =>
 
 /** A schema's `refusal`: the one sentence the vault refuses it with. */
 const refusalOf = (ast: SchemaAST.AST): string | undefined => {
-  // Annotated after the schema's checks it sits on the last one; before
-  // them, on the schema itself.
   const refusal =
     SchemaAST.resolveAt<unknown>("refusal")(ast) ?? ast.annotations?.refusal;
   return typeof refusal === "string" ? refusal : undefined;

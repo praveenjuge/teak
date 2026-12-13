@@ -10,9 +10,6 @@ import {
   userDoc,
 } from "../test/vaultScenario";
 
-// The card reads outside search, through the app API envelope, on a seeded
-// vault.
-
 const authKit = await fakeAuthKit();
 let world: Scenario;
 let session: SessionCaller;
@@ -31,7 +28,6 @@ const KEY_ROOT = "users/teak_reader/cards";
 const seeded = {
   plain: card(100),
   favorite: card(200, { isFavorited: true, pinPosition: 2 }),
-  // The newest favorite, hidden by its tag.
   hiddenFavorite: card(250, { isFavorited: true, tags: ["secret"] }),
   quote: card(300, { type: "quote", content: "“Stay curious.”" }),
   flaggedHidden: card(400, { isHidden: true }),

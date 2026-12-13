@@ -20,7 +20,6 @@ const TAG_CHIP_CLASS =
 
 interface TagManagementModalProps {
   aiTags: string[];
-  /** The card's tag editor (`useCardTagEditor`). */
   editor: Pick<
     CardTagEditor,
     "addTag" | "error" | "input" | "removeAiTag" | "removeTag" | "setInput"

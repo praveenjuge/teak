@@ -39,7 +39,6 @@ export interface FileUploadInput {
 
 export const ASSET_REDIRECTED = "ASSET_REDIRECTED";
 export const ASSET_IS_PAGE = "ASSET_IS_PAGE";
-/** The site refused or broke off the download of a file. */
 export const ASSET_DOWNLOAD_FAILED = "ASSET_DOWNLOAD_FAILED";
 
 export const WEB_PAGE_TYPE = /^\s*(?:text\/html|application\/xhtml\+xml)\b/iu;
@@ -73,7 +72,6 @@ export const isSafeDownloadableAssetUrl = (value: string): boolean => {
 };
 
 const decodeComponent = Option.liftThrowable(decodeURIComponent);
-/** The name with its %-escapes read, or as it is when they are broken. */
 const decodedOr = (name: string) =>
   Option.getOrElse(decodeComponent(name), () => name);
 
@@ -92,7 +90,6 @@ const fileNameFromResponse = (response: Response, assetUrl: string): string => {
   return "download";
 };
 
-/** Uploads a file and saves it as a card; a failure becomes the result. */
 export const saveFileToTeak = (
   input: FileUploadInput,
   dependencies: FileUploadDependencies = {}
@@ -121,7 +118,6 @@ export const saveFileToTeak = (
     Effect.withSpan("saveFileToTeak")
   );
 
-/** The site's answer was not a file the extension can save. */
 class AssetRefused extends Data.TaggedError("AssetRefused")<{
   readonly result: TeakSaveResponse;
 }> {}
@@ -178,8 +174,6 @@ export const downloadAssetFile = (
         )
       );
     }
-    // A page that refuses an anonymous fetch (a login wall, a bot check)
-    // answers with HTML, which says the link is a page, not a file.
     if (
       !response.ok &&
       WEB_PAGE_TYPE.test(response.headers.get("content-type") ?? "")
@@ -234,7 +228,6 @@ export const downloadAssetFile = (
   );
 };
 
-/** Downloads a file a page shows and saves it as a card. */
 export const saveAssetUrlToTeak = (
   assetUrl: string,
   dependencies: FileUploadDependencies & DownloadDependencies = {}

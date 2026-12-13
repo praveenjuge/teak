@@ -7,7 +7,6 @@ interface ProjectSpec {
 
 const APPLE = join(import.meta.dir, "..");
 
-// What XcodeGen writes on the scheme's BuildAction for each value.
 const GENERATED: Record<string, string | null> = {
   matchRunDestination: "Automatic",
   useTargetSettings: null,

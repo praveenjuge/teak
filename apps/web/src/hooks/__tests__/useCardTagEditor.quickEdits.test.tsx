@@ -17,12 +17,9 @@ const write = (args: unknown) => {
   writes.push(args as Write);
   return new Promise<null>((resolve) => settles.push(() => resolve(null)));
 };
-// The real hooks, over a fake app API: every write goes to `write`.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 transport.onCall((call) => write(call.args));
-// Writes go out one at a time, each once the one before has landed: lands
-// them all, so every write made has gone out.
 const landAll = () =>
   act(async () => {
     await transport.settle();

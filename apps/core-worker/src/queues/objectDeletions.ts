@@ -20,13 +20,11 @@ const chunk = <T>(items: T[], size: number): T[][] => {
   return chunks;
 };
 
-/** An `OBJECT_DELETIONS` message: the keys to delete (`ObjectDeletionMessage`). */
 const ObjectDeletionBody = Schema.Struct({
   keys: Schema.Array(Schema.Unknown),
 });
 const decodeObjectDeletion = Schema.decodeUnknownOption(ObjectDeletionBody);
 
-/** The message's string keys, or null for a body that isn't a deletion. */
 const messageKeys = (body: unknown): string[] | null =>
   Option.match(decodeObjectDeletion(body), {
     onNone: () => null,
@@ -66,7 +64,6 @@ export const queueObjectDeletions = Effect.fnUntraced(function* (
   return usable.length;
 });
 
-/** A delete the op refused or couldn't run; the message is retried. */
 export class ObjectDeleteFailed extends Data.TaggedError("ObjectDeleteFailed")<{
   cause: unknown;
 }> {}
@@ -87,7 +84,6 @@ const deleteKeys = (ops: OpCaller, keys: string[]) =>
     )
   );
 
-/** Deletes one message's keys, skipping any outside the storage namespace. */
 const deleteMessageKeys = (message: Message<unknown>, ops: OpCaller) =>
   Effect.gen(function* () {
     const keys = messageKeys(message.body);
@@ -137,7 +133,6 @@ export const handleObjectDeletionBatch = (
     }
   );
 
-/** A dead-lettered deletion: logged without its keys, reported, then acked. */
 export const handleObjectDeletionDeadLetters = (
   batch: MessageBatch<unknown>,
   env: BackgroundEnv,

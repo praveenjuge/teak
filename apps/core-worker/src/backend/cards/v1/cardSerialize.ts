@@ -85,10 +85,6 @@ export const plausiblePublishedAt = (
 const sizeOf = (width?: number, height?: number) =>
   width && height ? { height, width } : null;
 
-/**
- * The size of the image `linkPreviewImageUrl` shows (the chosen image's,
- * when the link has one) and of the screenshot, from a preview that worked.
- */
 const serializeLinkImageSizes = (card: CardWithUrls) => {
   const preview = card.metadata?.linkPreview;
   const found = preview?.status === "success" ? preview : undefined;
@@ -104,7 +100,6 @@ const serializeLinkImageSizes = (card: CardWithUrls) => {
   };
 };
 
-/** What the apps' search on the device matches a card on, beside its text. */
 const serializeSearchFacets = (card: CardWithUrls) => ({
   colorHexes: card.colorHexes ?? [],
   colorHues: card.colorHues ?? [],
@@ -160,7 +155,6 @@ const serializeDisplayMetadata = (card: CardWithUrls) => {
   };
 };
 
-/** How the apps title and size a card: the title Teak shows, the start of its text and its image's shape. */
 const serializeDisplay = (card: CardWithUrls) => {
   const previewText = cardPreviewText(card as unknown as CardDoc);
   return {
@@ -194,7 +188,6 @@ export interface CardLinks {
   linksTruncated: boolean;
 }
 
-/** `serializeCard`: one card, with its links on single-card answers. */
 export const serializeCard = (
   env: ReadEnv,
   card: CardWithUrls,
@@ -251,7 +244,6 @@ export const serializeCard = (
   ...(links ?? {}),
 });
 
-/** `serializeListCard`: a list's card, with the parts `include` asks for. */
 export const serializeListCard = (
   env: ReadEnv,
   card: CardWithUrls,
@@ -313,7 +305,6 @@ export const serializeListCard = (
     : {}),
 });
 
-/** `withTranscripts`: each card with its transcript, where it has one. */
 export const withTranscripts = <T extends CardWithUrls>(
   ctx: Pick<ReadContext, "vault">,
   list: T[]
@@ -336,7 +327,6 @@ const readCard = (ctx: Pick<ReadContext, "vault">, id: string) =>
     ctx.vault.sql`WHERE id = ${id} LIMIT 1`
   );
 
-/** `getCardLinksHandler`: a card's `[[…]]` links and the cards linking to it. */
 export const loadCardLinks = (
   ctx: Pick<ReadContext, "vault">,
   card: CardDoc

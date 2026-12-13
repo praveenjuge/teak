@@ -87,11 +87,9 @@ import {
   isSupportedInlineSaveHost,
 } from "../types/social";
 
-/** The popup, or in Firefox its upload window (`popup.html#upload`). */
 const isPopupPage = (url: string | undefined) =>
   url?.split("#")[0] === browser.runtime.getURL("/popup.html");
 
-/** The page as the tab shows it, for a link save; none if the tab moved on. */
 const snapshotTabPage = (tabId: number, url: string) =>
   browserCall("tabs.get", () => browser.tabs.get(tabId)).pipe(
     Effect.flatMap((tab) =>
@@ -102,7 +100,6 @@ const snapshotTabPage = (tabId: number, url: string) =>
     Effect.orElseSucceed((): PageSnapshot | null => null)
   );
 
-/** Exports a share of the background's spans, where telemetry is on. */
 const tracingLayer = Layer.suspend(() =>
   extensionTracing({
     apiBase: teakSite(),
@@ -111,10 +108,6 @@ const tracingLayer = Layer.suspend(() =>
   })
 );
 
-/**
- * The toolbar badge's moving parts: the saved-page check, the save
- * shortcut, the context menus and the edits queue, made once per wake.
- */
 class Badges extends Context.Service<
   Badges,
   {
@@ -215,10 +208,8 @@ class Badges extends Context.Service<
   );
 }
 
-/** Fills in once the badge services exist, so saves can repaint them. */
 const badgesRef: { current?: Badges["Service"] } = {};
 
-/** The popup's offline edits (`lib/editJournal.ts`), once the worker starts. */
 const editJournalRef: { current?: ReturnType<typeof makeEditJournal> } = {};
 
 const saveHooks = Layer.succeed(
@@ -231,7 +222,6 @@ const saveHooks = Layer.succeed(
           return;
         }
         yield* badges.pages.markSaved(save.input.content, save.ownerId);
-        // The shortcut paints its own "Saved to Teak".
         if (save.input.source !== "shortcut") {
           yield* Effect.forkDetach(badges.refreshActiveTabs);
         }
@@ -264,7 +254,6 @@ type BackgroundServices =
   | PendingSaves
   | SaveQueue;
 
-/** Everything the background's Effect code runs on, built once per wake. */
 const makeRuntime = () =>
   ManagedRuntime.make(Layer.mergeAll(tracingLayer, backgroundServices));
 
@@ -293,7 +282,6 @@ const buildContextMenuErrorMessage = (result: TeakSaveResponse): string => {
   return "Failed to save content";
 };
 
-/** The text or URL a context-menu click saves. */
 const extractContextMenuContent = (
   action: ContextMenuAction,
   info: Browser.contextMenus.OnClickData,
@@ -353,7 +341,6 @@ class ContextMenuFailed extends Data.TaggedError("ContextMenuFailed")<{
   readonly code?: string;
 }> {}
 
-/** A context-menu click: saves, and tells the popup through storage. */
 const handleContextMenuClick = (
   info: Browser.contextMenus.OnClickData,
   tab: Browser.tabs.Tab | undefined
@@ -455,13 +442,11 @@ type RuntimeResponse =
   | SaveDetailsResponse
   | TeakSaveResponse;
 
-/** The first failure in a cause, as the message a save shows. */
 const failureMessage = (cause: Cause.Cause<unknown>) => {
   const error = Cause.squash(cause);
   return error instanceof Error ? error.message : "Unexpected save failure";
 };
 
-/** The background's answer to a popup's or a page's message. */
 function answer(
   message: TeakRuntimeRequest,
   sender: Browser.runtime.MessageSender
@@ -669,12 +654,9 @@ function answer(
 export default defineBackground(() => {
   reportUncaughtErrors(self, "background");
   const runtime = makeRuntime();
-  /** Runs a listener's work; an MV3 worker registers listeners up front. */
   const run = (effect: Effect.Effect<unknown, unknown, BackgroundServices>) =>
     runtime.runFork(effect.pipe(Effect.ignore({ log: "Debug" })));
 
-  // A woken worker sends the saves it was shut down in the middle of, builds
-  // its menus, and follows the account's language.
   run(
     Effect.gen(function* () {
       yield* (yield* Auth).initialize;
@@ -696,7 +678,6 @@ export default defineBackground(() => {
         Stream.runForEach((strings) =>
           Effect.gen(function* () {
             yield* badges.buildMenus(strings);
-            // The tooltips repaint in the new language.
             const tabs = yield* browserCall("tabs.query", () =>
               browser.tabs.query({ active: true })
             );
@@ -881,13 +862,11 @@ export default defineBackground(() => {
     });
   }
 
-  // The live socket stays open only while a popup holds a port for it.
   const libraryLive = makeLibraryLive({
     apiBase: teakSite,
     onChange: (change) =>
       change.resync || change.cardIds.length > 0
-        ? // A card saved or trashed elsewhere changes what the badge says.
-          Effect.suspend(() => {
+        ? Effect.suspend(() => {
             const badges = badgesRef.current;
             return badges
               ? Effect.andThen(
@@ -936,7 +915,6 @@ export default defineBackground(() => {
         if (journal) {
           runtime.runFork(journal.kick);
         }
-        // The popup's unsaved edits are sent when it closes.
         const keeper = createDraftKeeper((payload) =>
           Effect.suspend(
             () => badgesRef.current?.patchCard(payload) ?? patchCardNow(payload)
@@ -946,7 +924,6 @@ export default defineBackground(() => {
         port.onDisconnect.addListener(() => run(keeper.flush));
       } else if (port.name === LIBRARY_LIVE_PORT) {
         const leave = libraryLive.add({
-          // The popup may have closed; its disconnect removes it.
           post: (change) => postQuietly(port, change),
         });
         port.onDisconnect.addListener(leave);

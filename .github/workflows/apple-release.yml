@@ -43,9 +43,6 @@ env:
   ASC_VERSION: "5.14.0"
   RELEASE_NOTES: ${{ inputs.release_notes }}
   VERSION: ${{ inputs.version }}
-# Every step's logic is in scripts/ci/apple-release.ts (and scripts/ci/apple/),
-# tested with a fake asc and gh; the App Store identity and bundle IDs live
-# there too.
 jobs:
   plan:
     runs-on: ubuntu-24.04
@@ -79,12 +76,8 @@ jobs:
       - name: Checkout release ref
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Every commit, for the tag and ancestry checks, without the
-          # trees and files of past commits: full history of every branch
-          # is several times the size of one checkout.
           fetch-depth: 0
           filter: tree:0
-      # npx runs the PostHog CLI for the dSYM upload.
       - name: Set up Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:

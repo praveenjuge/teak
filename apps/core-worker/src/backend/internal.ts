@@ -67,7 +67,6 @@ const recoveryTime = (value: unknown): number | undefined | null => {
   return Number.isFinite(at) ? at : null;
 };
 
-/** Point-in-time recovery reaches back 30 days. */
 const RECOVERY_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
 const outsideRecoveryWindow = (at: number | undefined) =>
@@ -96,20 +95,17 @@ const accountRefusal = (teakUserId: string) =>
 const invalid = (error: string) => answerJson({ code: "INVALID", error }, 400);
 const refused = (error: string) => answerJson({ code: "REFUSED", error }, 409);
 
-/** The route's user ID, or a 400. */
 const userIdOf = Effect.flatMap(pathParam("userId"), (userId) =>
   TEAK_USER_ID.test(userId)
     ? Effect.succeed(userId)
     : invalid("Not a Teak user ID")
 );
 
-/** The backup bucket, or a 503. */
 const backupBucket = (env: Env) =>
   env.VAULT_BACKUPS
     ? Effect.succeed(env.VAULT_BACKUPS)
     : answerJson({ code: "UNAVAILABLE", error: "No backup bucket" }, 503);
 
-/** A vault call whose refusal (a thrown Error) answers 400 with its message. */
 const vaultInvalid = <T>(
   userId: string,
   run: (vault: VaultStub) => PromiseLike<T> | T
@@ -120,12 +116,10 @@ const vaultInvalid = <T>(
     )
   );
 
-/** The operator routes, under `/internal`, all behind the admin token. */
 export const internalRoutes = () =>
   prefixed(
     "/internal",
     guarded(requireAdmin, [
-      /** The account's vault backups in `VAULT_BACKUPS`, oldest first. */
       route("GET", "/accounts/:userId/backups", ({ env }) =>
         Effect.gen(function* () {
           const userId = yield* userIdOf;
@@ -135,7 +129,6 @@ export const internalRoutes = () =>
         })
       ),
 
-      /** Backs up the account's vault now, as the nightly sweep does. */
       route("POST", "/accounts/:userId/backups", ({ env }) =>
         Effect.gen(function* () {
           const userId = yield* userIdOf;
@@ -238,9 +231,6 @@ export const internalRoutes = () =>
           const { undo } = yield* vaultInvalid(userId, (stub) =>
             stub.restoreToBookmark(bookmark)
           );
-          // The restart ends the vault's current run, so the call itself
-          // fails; the next call reaches the vault as restored, or says it
-          // wasn't.
           yield* vaults
             .call(userId, (stub) => stub.restart())
             .pipe(Effect.ignore);

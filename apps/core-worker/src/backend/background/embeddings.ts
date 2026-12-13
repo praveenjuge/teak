@@ -34,7 +34,6 @@ const MAX_EMBED_ATTEMPTS = 5;
 const MAX_VECTOR_DELETE_ATTEMPTS = 5;
 const EMBED_CLAIM_MAX_CARDS = EMBED_UPSERT_MAX_ITEMS * 2;
 const EMBED_CLAIM_LEASE_MS = 10 * 60_000;
-/** A tombstone whose deletes ran out waits for the weekly ledger sweep. */
 const PARKED_DELETE_MS = 7 * 24 * 60 * 60 * 1000;
 
 const rows = (
@@ -50,11 +49,9 @@ const rows = (
 const rowFor = (ctx: Pick<WriteContext, "docs">, cardId: string) =>
   rows(ctx, ctx.docs.sql`card_id = ${cardId}`, 1)[0] ?? null;
 
-/** The user's vector namespace (`userVectorNamespace`). */
 const namespaceFor = (env: BackgroundEnv, userId: string) =>
   vectorNamespaceForUser(`${parseFilesKeyPrefix(env.R2_KEY_PREFIX)}${userId}`);
 
-/** Rows due to be embedded by `at`, not leased, not tombstoned. */
 const dueRows = (ctx: Pick<WriteContext, "docs">, at: number, limit: number) =>
   rows(
     ctx,
@@ -63,7 +60,6 @@ const dueRows = (ctx: Pick<WriteContext, "docs">, at: number, limit: number) =>
     limit
   );
 
-/** Tombstones whose delete is due (`leaseUntil` holds a retry's wait). */
 const dueTombstones = (ctx: Pick<WriteContext, "docs">, at: number) =>
   rows(
     ctx,
@@ -84,7 +80,6 @@ interface Claimed {
   userId: string;
 }
 
-/** The card's extracted text and first transcript part (`loadForEmbedding`). */
 const textOf = (ctx: WriteContext, card: CardDoc) => {
   const texts = ctx.docs.all<Doc<"cardTextContents">>(
     cardTextContents,
@@ -108,10 +103,8 @@ const textOf = (ctx: WriteContext, card: CardDoc) => {
   );
 };
 
-/** `claimDueEmbeddings` + `loadForEmbedding`, for the vault's due rows. */
 const claimDue = (ctx: WriteContext): Claimed[] => {
   if (ctx.account.deleting) {
-    // The deletion removes the ledger; hold its rows off until then.
     for (const row of dueRows(ctx, ctx.now + 1000, EMBED_CLAIM_MAX_CARDS)) {
       ctx.docs.patch(cardEmbeddings, row._id, {
         leaseUntil: ctx.now + EMBED_CLAIM_LEASE_MS,
@@ -126,7 +119,6 @@ const claimDue = (ctx: WriteContext): Claimed[] => {
     });
     const card = ctx.docs.get<CardDoc>(cards, row.cardId);
     if (!card) {
-      // Settled as gone when its result is recorded.
       claimed.push({
         cardId: row.cardId,
         dueAt: row.dueAt,
@@ -152,11 +144,6 @@ const claimDue = (ctx: WriteContext): Claimed[] => {
   return claimed;
 };
 
-/**
- * `handOffStaleJob`: the row moved on while the job ran. If the job wrote
- * a vector, the stored hash no longer says what the index holds: forget it
- * so the next job embeds for real.
- */
 const handOffStale = (
   ctx: WriteContext,
   row: EmbeddingRow,
@@ -168,7 +155,6 @@ const handOffStale = (
   });
 };
 
-/** `recordEmbedded`: settles a row whose job finished. */
 const recordEmbedded = (
   ctx: WriteContext,
   args: {
@@ -183,7 +169,6 @@ const recordEmbedded = (
   const card = ctx.docs.get<CardDoc>(cards, args.cardId);
   if (!(row && card) || row.pendingVectorDeleteAt !== undefined) {
     if (row && !card && row.pendingVectorDeleteAt === undefined) {
-      // The card went while it was embedded: delete what was written.
       const shard = args.shard ?? row.shard;
       if (shard === undefined) {
         ctx.docs.delete(cardEmbeddings, row._id);
@@ -197,9 +182,6 @@ const recordEmbedded = (
         });
       }
     } else if (args.hash !== undefined && args.shard !== undefined) {
-      // This job wrote a vector the ledger no longer accounts for: a card
-      // deleted mid-upsert (its unsharded row went with it) or a tombstone
-      // without a shard. A tombstone with the shard deletes it.
       if (row) {
         if (row.shard === undefined) {
           ctx.docs.patch(cardEmbeddings, row._id, { shard: args.shard });
@@ -230,7 +212,6 @@ const recordEmbedded = (
   });
 };
 
-/** `recordEmbedFailures`: back off, or give up after five tries. */
 const recordFailures = (ctx: WriteContext, items: Claimed[], error: string) => {
   for (const item of items) {
     const row = rowFor(ctx, item.cardId);
@@ -255,7 +236,6 @@ const recordFailures = (ctx: WriteContext, items: Claimed[], error: string) => {
   }
 };
 
-/** A Promise from code that isn't on Effect yet, failing with what it threw. */
 const attempt = <A>(run: () => PromiseLike<A>) =>
   Effect.tryPromise({
     try: run,
@@ -285,7 +265,6 @@ const deleteVectorIds = Effect.fnUntraced(function* (
   }
 });
 
-/** `embedDue`: embeds the vault's due cards. */
 export const dueCardsEmbedding = Effect.fn("dueCardsEmbedding")(function* (
   bg: BackgroundContext
 ) {
@@ -294,7 +273,6 @@ export const dueCardsEmbedding = Effect.fn("dueCardsEmbedding")(function* (
   for (const item of claimed) {
     yield* Effect.gen(function* () {
       if (!item.text) {
-        // Nothing to embed: drop a vector it had, and settle.
         if (item.embeddedAt !== undefined && item.shard !== undefined) {
           yield* deleteVectorIds(bg.env, item.shard, [item.cardId]);
         }
@@ -390,11 +368,9 @@ export const dueCardsEmbedding = Effect.fn("dueCardsEmbedding")(function* (
   }
 });
 
-/** `dueCardsEmbedding` as a Promise. */
 export const embedDueCards = (bg: BackgroundContext): Promise<void> =>
   runRejectingAsThrown(dueCardsEmbedding(bg));
 
-/** `deleteVectors`: deletes tombstoned vectors, then forgets their rows. */
 export const tombstonedVectorsDeletion = Effect.fn("tombstonedVectorsDeletion")(
   function* (bg: BackgroundContext) {
     const tombstones = yield* bg.writing((ctx) => dueTombstones(ctx, ctx.now));
@@ -440,7 +416,6 @@ export const tombstonedVectorsDeletion = Effect.fn("tombstonedVectorsDeletion")(
         )
       );
     }
-    // A tombstone with no shard holds no vector.
     yield* bg.writing((ctx) => {
       for (const row of tombstones) {
         if (row.shard === undefined) {
@@ -451,11 +426,9 @@ export const tombstonedVectorsDeletion = Effect.fn("tombstonedVectorsDeletion")(
   }
 );
 
-/** `tombstonedVectorsDeletion` as a Promise. */
 export const deleteTombstonedVectors = (bg: BackgroundContext): Promise<void> =>
   runRejectingAsThrown(tombstonedVectorsDeletion(bg));
 
-/** When the ledger next needs the alarm. */
 const nextEmbeddingAt = (ctx: AlarmReadContext): number | null => {
   if (!isCoreConfigured(ctx.env)) {
     return null;
@@ -479,7 +452,6 @@ const nextEmbeddingAt = (ctx: AlarmReadContext): number | null => {
   return times.length > 0 ? Math.min(...times) : null;
 };
 
-/** The ledger's alarm job; it does nothing without a Core Worker. */
 export const EMBEDDING_ALARM_JOB: AlarmJob = {
   name: "embeddings",
   nextAt: nextEmbeddingAt,

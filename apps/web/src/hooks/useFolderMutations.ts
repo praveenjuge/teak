@@ -4,11 +4,6 @@ import { v1Mutation } from "@/lib/appQueries";
 import { useMutation } from "@/lib/appStore";
 import { folderQueries } from "@/lib/queries/folders";
 
-/**
- * The web app's only bindings of the folder writes. A rename, a color or
- * a delete shows in every folder list before the server answers.
- */
-
 type FolderPatch = V1Input<"updateFolder">["body"];
 
 const updateFolder = v1Mutation("updateFolder", {

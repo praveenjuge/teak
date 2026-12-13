@@ -119,10 +119,6 @@ const mastodonMedia = (
   return null;
 };
 
-/**
- * Any host can answer `/api/v1/statuses/:id`: the answer only counts when it
- * names this very URL as the status's own.
- */
 export const mastodonStatus = (
   url: string,
   deps: RemoteFetchDeps

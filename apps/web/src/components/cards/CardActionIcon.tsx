@@ -18,7 +18,6 @@ import { cn } from "../../lib/utils";
 
 type IconComponent = ComponentType<{ className?: string }>;
 
-/** The icon each card action shows, for the card's state now. */
 export function cardActionIcon(
   action: CardActionId,
   card: ActionCard & { completedAt?: number | null }
@@ -48,7 +47,6 @@ export function cardActionIcon(
   }
 }
 
-/** A favorite's heart is filled in red. */
 export const cardActionIconClass = (
   action: CardActionId,
   card: ActionCard

@@ -57,11 +57,9 @@ export const MAX_QUERY_SCAN = 400;
 
 export interface QueryMatches {
   cards: CardDoc[];
-  /** A read filled its cap, so the matches may not be all of them. */
   hitScanBudget: boolean;
 }
 
-/** `searchCardsByQuery`: a search's cards, by words, image text or meaning. */
 export const searchCardsByQuery = (
   ctx: Ctx,
   options: SearchOptions
@@ -145,8 +143,6 @@ export const searchCardsByQuery = (
       hitScanBudget,
     };
   }
-  // Keyword matches by rank across the type groups, then blended with the
-  // meaning ranking.
   const keywordOrder: string[] = [];
   const longest = Math.max(0, ...found.map((group) => group.length));
   for (let rank = 0; rank < longest; rank += 1) {
@@ -183,13 +179,8 @@ export const searchCardsByQuery = (
   };
 };
 
-/** How many of a tag's cards load at once while its rows are walked. */
 const TAG_CARD_CHUNK = 64;
 
-/**
- * `searchCardsByExactTag`: one tag's cards from its tag rows, in the tag
- * index's order (saved date, card, then creation time and ID).
- */
 const searchCardsByExactTag = (
   ctx: Pick<ReadContext, "vault">,
   args: {
@@ -217,8 +208,6 @@ const searchCardsByExactTag = (
     cardListScope(args.archived, args.isDeleted === true)
   );
   const t = cardSearchTags;
-  // The index range takes the type and favourite only within one archive
-  // state; across both the rows read are filtered.
   const indexed = archived !== "any";
   const by = args.sort === "oldest" ? asc : desc;
   const rows = vaultQuery<{
@@ -261,7 +250,6 @@ const searchCardsByExactTag = (
   };
   const found = new Map<string, CardDoc>();
   for (const [index, row] of rows.entries()) {
-    // Every row read counts, even one the archive-wide range filters out.
     if (args.scanBudget.remaining <= 0) {
       throw searchTooBroad();
     }
@@ -288,7 +276,6 @@ const searchCardsByExactTag = (
   return [...found.values()];
 };
 
-/** `searchCardsByTag`: a page of a tag's cards after the anchor. */
 export const searchCardsByTag = (
   ctx: Pick<ReadContext, "vault">,
   options: SearchOptions,

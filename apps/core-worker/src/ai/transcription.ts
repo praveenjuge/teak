@@ -12,26 +12,22 @@ import { isAudioDecodeError } from "./transcript";
 // A recording is bytes, or a file in Teak's bucket named by `bucketRecording`,
 // streamed from R2 so a long recording never sits whole in memory.
 
-/** Opens a stored file's body, for `r2:` recordings. */
 export type OpenRecording = (
   key: string
 ) => Promise<{ body: ReadableStream; contentType: string | null }>;
 
 export interface WorkersAiTranscriptionOptions {
   readonly openRecording: OpenRecording;
-  /** The AI binding's `run`, Whisper's input in, its answer out. */
   readonly run: (model: string, input: Record<string, unknown>) => unknown;
 }
 
 const BUCKET_PROTOCOL = "r2:";
 
-/** A recording stored in Teak's bucket at `key`, as `Recording.data`. */
 export const bucketRecording = (key: string): URL =>
   new URL(`${BUCKET_PROTOCOL}${encodeURIComponent(key)}`);
 
 const reasonFor = new WeakMap<object, unknown>();
 
-/** What Whisper threw, for a failure that came from its call. */
 export const transcriptionFailureOf = (error: AiError.AiError): unknown =>
   reasonFor.get(error.reason);
 

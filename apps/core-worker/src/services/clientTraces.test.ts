@@ -75,7 +75,6 @@ const router = makeRouter([
   route("POST", OTLP_TRACES_PATH, ({ request }) => forwardTraces(request)),
 ]);
 
-/** The routes above, run as the app runs a request. */
 const app = {
   request: (
     path: string,
@@ -209,7 +208,6 @@ describe("the trace into the vault", () => {
       const text = await response.text();
       await settled();
       expect(text).toMatch(expected);
-      // The vault's parent is the Worker's own span, not the app's.
       expect(text.includes(PARENT_ID)).toBe(false);
     }
   });
@@ -237,7 +235,6 @@ describe("the trace into the vault", () => {
       traceId: TRACE_ID,
     });
     expect(span?.attributes.map((a) => a.key)).toEqual(["teak.operation"]);
-    // Without a traceparent or a token, nothing leaves.
     sent.length = 0;
     await Effect.runPromise(
       Effect.void.pipe(

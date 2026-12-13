@@ -19,7 +19,6 @@ import { vaultWrite } from "../run";
 
 const ok = (result: unknown): V1Answer => v1Json(200, result);
 
-/** A `/v1` write run by an app write's handler. */
 export const appBackedWrite =
   (
     fn: AppApiFunctionName,
@@ -49,7 +48,6 @@ export const appBackedWrite =
       return output(publicShape(result), call);
     }).pipe(Effect.withSpan("appBackedWrite", { attributes: { fn } }));
 
-/** The JSON body as an object, for spreading into a handler's arguments. */
 export const bodyObject = (call: V1WriteCall): Record<string, unknown> =>
   call.body !== null &&
   typeof call.body === "object" &&

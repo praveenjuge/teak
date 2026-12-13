@@ -29,8 +29,6 @@ test("the library works from the keyboard", async ({
   await search.pressSequentially("g t");
   expect(await pathOf(browser.url())).toBe("/");
   await search.fill("");
-  // Clearing the search re-queries asynchronously; wait for the full list
-  // before the keyboard handoff, or keys land in the stale filtered list.
   await expect(card(FIRST)).toBeVisible({ timeout: 30_000 });
   await expect(card(SECOND)).toBeVisible({ timeout: 30_000 });
   await expect(card(THIRD)).toBeVisible({ timeout: 30_000 });
@@ -131,9 +129,6 @@ test("the library works from the keyboard", async ({
   await expect(
     screen.getByRole("textbox", "Markdown content", { exact: false })
   ).toBeFocused({ timeout: 30_000 });
-  // The composer starts as a plain stand-in and hands its focus to the block
-  // editor a render later; wait for that, or the editor takes the focus back
-  // after the blur below and swallows U.
   await expect
     .poll(() =>
       browser.evaluate(

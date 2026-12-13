@@ -31,7 +31,6 @@ import alloFont from "@/styles/fonts/AlloVariableFriendly.woff2?url";
 import appCss from "@/styles/globals.css?url";
 
 const FILES_ORIGIN = filesOrigin();
-// Link previews need an absolute image URL.
 const APP_URL = "https://app.teakvault.com";
 const DESCRIPTION =
   "Teak is a personal knowledge hub designed to help creative minds effortlessly collect, remember, and rediscover their most important ideas and inspirations";
@@ -42,12 +41,9 @@ const DESCRIPTION =
 // from the start.
 const HTML_LANG_FROM_COOKIE = `try{var m=document.cookie.match(/(?:^|; )${LOCALE_COOKIE}=([^;]+)/);if(m&&${JSON.stringify(SUPPORTED_LOCALES)}.indexOf(m[1])>-1)document.documentElement.lang=m[1]}catch(e){}`;
 
-// Same for the sidebar: the app's loading frame reads these to draw the
-// column at the width, and in the state, people left it.
 const SIDEBAR_FROM_COOKIE = `try{var d=document.documentElement,c=document.cookie;if(/(?:^|; )${SIDEBAR_COOKIE_NAME}=false(?:;|$)/.test(c))d.setAttribute("data-sidebar-collapsed","");var w=c.match(/(?:^|; )${SIDEBAR_WIDTH_COOKIE_NAME}=(\\d+)/);d.style.setProperty("--app-loading-sidebar-width",Math.min(${SIDEBAR_MAX_WIDTH},Math.max(${SIDEBAR_MIN_WIDTH},w?+w[1]:${SIDEBAR_DEFAULT_WIDTH}))+"px")}catch(e){}`;
 
 export interface RouterContext {
-  /** The app's data store (`lib/appQueryClient.ts`), which loaders fill. */
   store: AppStore;
 }
 
@@ -144,9 +140,6 @@ function RootComponent() {
   return <Outlet />;
 }
 
-// Unmatched URLs render inside the document, so the page follows the theme
-// the person picked. The tab title stays English: the page renders before
-// the language is known.
 function NotFound() {
   return (
     <main className="fixed inset-0 grid place-items-center p-6">

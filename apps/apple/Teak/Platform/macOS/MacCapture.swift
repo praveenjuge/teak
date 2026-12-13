@@ -41,7 +41,6 @@ enum PasteboardReader {
 
 @MainActor
 enum BackgroundCapture {
-    /// `finished` gets whether everything saved.
     static func save(_ items: [SharedItem], finished: (@MainActor (Bool) -> Void)? = nil) {
         let services = AppServices.shared
         guard !items.isEmpty else {
@@ -66,7 +65,6 @@ enum BackgroundCapture {
                 CaptureHUD.show(failure.isCardLimit ? tr("native.capture.cardLimitMessage") : failure.message, isError: true)
                 finished?(false)
             } else {
-                // No failure and nothing saved: signing out cut the save short.
                 let saved = services.capture.savedCount > before
                 if saved {
                     CaptureHUD.show(services.capture.lastSaved ?? tr("native.capture.savedToTeak"))
@@ -318,7 +316,6 @@ final class MenuBarItem: NSObject, NSMenuDelegate, NSDraggingDestination, NSWind
     private var resetTask: Task<Void, Never>?
 
     private final class StateIconView: NSImageView {
-        // Clicks and drops belong to the button underneath.
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
 
@@ -382,8 +379,6 @@ final class MenuBarItem: NSObject, NSMenuDelegate, NSDraggingDestination, NSWind
             .withSymbolConfiguration(.init(pointSize: 15, weight: .medium))
     }
 
-    // Saving bounces an upload arrow; when every drop is done the icon shows
-    // a check (or a warning) for a moment, then goes back to Teak's.
     private func showSaving() {
         savingCount += 1
         resetTask?.cancel()
@@ -495,8 +490,6 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// `teak://` links land here rather than in a window's `onOpenURL`, so
-    /// they work while the main window is closed: it opens, then follows them.
     func application(_ application: NSApplication, open urls: [URL]) {
         MainActor.assumeIsolated {
             let services = AppServices.shared

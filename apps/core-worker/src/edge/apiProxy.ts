@@ -9,11 +9,6 @@ import { tryCall } from "../boundary/call";
 import { uuidUnsafe } from "../services/crypto";
 import type { EdgeAuthorize, EdgeRateLimitOutcome } from "./edgeRateLimit";
 
-/**
- * The backend half of this Worker, as the edge calls it (`backendEdge` in
- * src/backend/index.ts): its app, handed what the edge settled about a
- * request, and the caller check the edge limits by.
- */
 export interface BackendEdge {
   authorize: EdgeAuthorize;
   fetch: (request: Request, handoff?: EdgeHandoff) => Promise<Response>;
@@ -22,8 +17,6 @@ export interface BackendEdge {
 export const isMcpPathname = (pathname: string): boolean =>
   pathname === "/mcp" || pathname.startsWith("/mcp/");
 
-// Every request goes to the backend; a deployment without `API_PUBLIC_HOST`
-// serves no API.
 export interface ApiProxyEnv {
   API_PUBLIC_HOST?: string;
   BACKEND?: BackendEdge;
@@ -37,7 +30,6 @@ export interface ApiProxyEnv {
  */
 export const IN_WORKER_BACKEND_ORIGIN = "https://backend.internal";
 
-/** The largest request body the proxy hands the backend. */
 export const API_PROXY_MAX_BODY_BYTES = 20_000_000;
 
 export const API_PROXY_DOCUMENT_TTL_SECONDS = 300;

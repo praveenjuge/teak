@@ -59,7 +59,6 @@ export interface CreateCardArgs {
   fileKey?: string;
   metadata?: unknown;
   notes?: string;
-  /** The caller's own pending page snapshot, already checked. */
   pageSnapshotKey?: string;
   sourceTitle?: string;
   sourceUrl?: string;
@@ -71,7 +70,6 @@ export interface CreateCardArgs {
 
 export interface CreateCardOutcome {
   cardId: string;
-  /** `inTrash`: nothing was saved, since the link's card is in Trash. */
   outcome: "created" | "inTrash" | "resaved";
   wasArchived?: boolean;
   wasTrashed?: boolean;
@@ -79,7 +77,6 @@ export interface CreateCardOutcome {
 
 export type TrashedDuplicate = "report" | "restore" | undefined;
 
-/** What an import keeps from its source (`ImportedVisibleFields`). */
 export interface ImportedVisibleFields {
   completedAt?: number;
   createdAt?: number;
@@ -136,7 +133,6 @@ export const resolveCreatedCardType = ({
   return hasUrl ? "link" : "text";
 };
 
-/** `buildR2UserPrefix`: where the caller's stored objects live. */
 export const userKeyPrefix = (ctx: WriteContext) =>
   filesCardKeyPrefix(
     parseFilesKeyPrefix(ctx.env.R2_KEY_PREFIX),
@@ -158,7 +154,6 @@ const assertClientKeysInUserNamespace = (
   }
 };
 
-/** `authorizeCardSave`: spends a card creation token and reads the plan. */
 export const authorizeCardSave = (ctx: WriteContext) => {
   const limited = spendLimit(ctx, "cardCreation", { key: ctx.teakUserId });
   if (!limited.ok) {
@@ -177,7 +172,6 @@ export const authorizeCardSave = (ctx: WriteContext) => {
   return { hasPremium: ctx.account.hasPremium };
 };
 
-/** `findLiveCardByUrl` / `findTrashedCardByUrl`: the newest card of a link. */
 export const findCardByUrl = (
   ctx: WriteContext,
   url: string,
@@ -196,12 +190,6 @@ export const findCardByUrl = (
   );
 };
 
-/**
- * `resaveCard`: moves a saved card to the top of "Newest first" and back
- * from Archive. A page the extension sent replaces the saved copy (unless
- * highlights froze it): at once, unless a run is in flight, which picks the
- * page up when it ends.
- */
 const resaveCard = (
   ctx: WriteContext,
   card: CardDoc,
@@ -262,13 +250,11 @@ const resaveCard = (
   };
 };
 
-/** `createCardForUserHandler`. */
 export const createCardForUser = (
   ctx: WriteContext,
   args: CreateCardArgs,
   options: {
     importedVisibleFields?: ImportedVisibleFields;
-    /** Runs once the card is counted, so a refused card makes no folders. */
     resolveFolderIds?: () => string[];
     skipResave?: boolean;
     source?: CardCreationSource;

@@ -22,7 +22,6 @@ const AMAZON_ISBN_PATH_REGEX = /\/(?:dp|gp\/product)\/(\d{9}[\dXx])(?:[/?]|$)/;
 const AUTHOR_KEY_REGEX = /^\/authors\/OL\d+A$/;
 const MAX_AUTHOR_LOOKUPS = 2;
 
-/** The fields Teak reads from an Open Library edition. */
 const OpenLibraryEdition = Schema.Struct({
   authors: looseField(
     Schema.Array(Schema.Struct({ key: looseField(Schema.String) }))
@@ -120,7 +119,6 @@ const authorNames = (
     const keys = (edition.authors ?? [])
       .map((author) => author?.key)
       .filter((key): key is string => !!key && AUTHOR_KEY_REGEX.test(key));
-    // A missing author leaves a gap ("et al."), not a failed lookup.
     const authors = yield* Effect.all(
       keys
         .slice(0, MAX_AUTHOR_LOOKUPS)

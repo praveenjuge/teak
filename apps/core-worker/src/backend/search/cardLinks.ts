@@ -10,10 +10,6 @@ import { loadCard, loadCards } from "./common";
 import { searchDocuments } from "./fts";
 import { cardListRange, takeRange } from "./lists";
 
-// Links between text cards: what a card's
-// `[[…]]` links point at, the cards that link to one, and the cards to
-// offer after `[[`.
-
 const SUGGESTION_LIMIT = 8;
 const SUGGESTION_SCAN_LIMIT = 40;
 const BACKLINK_SCAN_LIMIT = 500;
@@ -69,7 +65,6 @@ const normalizedTitle = (value: string) =>
 
 const WORD_CHARACTER = /[\p{L}\p{N}]/u;
 
-/** `rankCardLinkSuggestions`: exact titles, whole-word starts, then starts. */
 const rankCardLinkSuggestions = <T extends { title: string }>(
   items: T[],
   query: string
@@ -101,7 +96,6 @@ const suggestionCandidates = (
   includeHidden: boolean
 ): CardDoc[] => {
   if (!text) {
-    // The newest library cards, hidden ones too: the caller drops them.
     return takeRange(
       ctx,
       cardListRange({ scope: "library", includeHidden: true }, "desc"),

@@ -48,7 +48,6 @@ export function appTestRouter({ browser = false } = {}) {
   });
 }
 
-/** Renders `children` inside `router`, or a fresh one at `/`. */
 export function TestRouter({
   children,
   router,

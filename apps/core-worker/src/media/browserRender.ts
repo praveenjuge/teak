@@ -51,8 +51,6 @@ const withPage = <T>(
             }
           })
         );
-        // The script above only applies to new documents, and setContent writes
-        // into the current one; WebSockets also bypass request interception.
         yield* Effect.tryPromise(() => page.goto("about:blank"));
         yield* Effect.tryPromise(() => page.setViewport(viewport));
         return yield* run(page);

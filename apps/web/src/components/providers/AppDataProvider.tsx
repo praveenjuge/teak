@@ -25,7 +25,6 @@ const PageTokenContext = createContext<string | undefined>(undefined);
 const PAGE_TOKEN_WINDOW_MS = 10_000;
 
 interface AppAuth {
-  /** A session token is in hand for the signed-in user. */
   isAuthenticated: boolean;
   /** AuthKit or the first token is still on its way. */
   isLoading: boolean;
@@ -36,10 +35,8 @@ const AppAuthContext = createContext<AppAuth>({
   isLoading: true,
 });
 
-/** Whether the app API is signed in. */
 export const useAppAuth = () => useContext(AppAuthContext);
 
-/** Sets the sign-in state directly, for tests of what reads it. */
 export const AppAuthProvider = AppAuthContext.Provider;
 
 /**
@@ -65,7 +62,6 @@ export default function AppDataProvider({
   );
 }
 
-// Claim the page token once per document; a later mount may have old loader data.
 let handedOutPageToken: string | undefined;
 
 function useSessionToken() {
@@ -112,12 +108,10 @@ function useSessionToken() {
   );
 }
 
-/** Hands the session token to the app API and says whether there is one. */
 function AppApiSession({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   const sessionToken = useSessionToken();
   const [tokenFor, setTokenFor] = useState<string | null>(null);
-  // The user whose session the backend refused even with a fresh token.
   const [rejectedFor, setRejectedFor] = useState<string | null>(null);
   const userId = user?.id ?? null;
   useScoped(
@@ -165,7 +159,6 @@ function AppApiSession({ children }: { children: ReactNode }) {
   const isAuthenticated = userId !== null && tokenFor === userId && !rejected;
   const auth: AppAuth = {
     isAuthenticated,
-    // A refused session is settled, so the boundary asks to sign in again.
     isLoading: loading || (userId !== null && !isAuthenticated && !rejected),
   };
   return (

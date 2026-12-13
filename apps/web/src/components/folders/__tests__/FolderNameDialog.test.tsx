@@ -8,7 +8,6 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const writes: { args: unknown; name: string }[] = [];
-// The real hooks, over a fake app API: every write is recorded.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 

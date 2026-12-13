@@ -52,10 +52,6 @@ import { type KeyedRange, pageKeyed, type RowPage } from "./paging";
 import { quickCommandList } from "./planner";
 import { similarAnchorSummary } from "./similar";
 
-// Search and the card reads around it: search, mobile summaries, similar
-// cards, card links, top sites, the Trash count, duplicate checks and file
-// links.
-
 const savedAtOfRange = (range?: CreatedAtRange) =>
   range ? { gte: range.start, lt: range.end } : undefined;
 
@@ -184,7 +180,6 @@ const isProcessing = (card: CardWithUrls) =>
       RUNNING_STAGES.has(String(stage.status))
   );
 
-/** `toMobileCardSummary`: the fields the phone apps' grids show. */
 const toMobileCardSummary = (card: CardWithUrls) => {
   const previewText = cardPreviewText(card as unknown as CardDoc);
   const linkCategory = card.metadata?.linkCategory;

@@ -41,7 +41,6 @@ type CardDoc = Doc<"cards">;
 type LinkedPdfDoc = Doc<"linkedPdfs">;
 
 /** `LINKED_PDF_CLAIM_TTL_MS`: the download's timeout and a margin. */
-/** How long the Core Worker gets to download and store the paper. */
 const STORE_LINKED_PDF_TIMEOUT_MS = 150_000;
 const LINKED_PDF_CLAIM_TTL_MS = STORE_LINKED_PDF_TIMEOUT_MS + 30_000;
 
@@ -75,7 +74,6 @@ type LinkedPdfClaim =
       pdfUrl: string;
     };
 
-/** `existingDocument`: the paper's card, saved and outside Trash. */
 const existingDocument = (
   ctx: WriteContext,
   row: LinkedPdfDoc
@@ -87,7 +85,6 @@ const existingDocument = (
   return card && !card.isDeleted ? card._id : null;
 };
 
-/** The link's `linkedPdfs` row (`by_sourceCardId`, unique). */
 const rowForCard = (ctx: WriteContext, cardId: string) => {
   const rows = ctx.docs.all<LinkedPdfDoc>(
     linkedPdfs,
@@ -99,7 +96,6 @@ const rowForCard = (ctx: WriteContext, cardId: string) => {
   return rows[0] ?? null;
 };
 
-/** `claimLinkedPdf`: the paper's card, or a claim to save it. */
 const claimLinkedPdf = (ctx: WriteContext, cardId: string): LinkedPdfClaim => {
   const card = isDocumentId(cardId)
     ? ctx.docs.get<CardDoc>(cards, cardId)
@@ -179,7 +175,6 @@ const claimLinkedPdf = (ctx: WriteContext, cardId: string): LinkedPdfClaim => {
   return { claimToken, fileKey, kind: "claimed", linkedPdfId, pdfUrl };
 };
 
-/** `completeLinkedPdf`: the stored paper becomes a document card. */
 const completeLinkedPdf = (
   ctx: WriteContext,
   args: {
@@ -219,7 +214,6 @@ const completeLinkedPdf = (
   return { cardId, created: true };
 };
 
-/** `failLinkedPdf`: a save that failed releases its claim. */
 const failLinkedPdf = (
   ctx: WriteContext,
   args: { claimToken: string; fileKey: string; linkedPdfId: string }
@@ -249,7 +243,6 @@ const downloadFailure = (
   return downloadFailed("SERVICE_UNAVAILABLE");
 };
 
-/** `saveLinkedPdfFor`: the paper's card, saved now or before. */
 export const saveLinkedPdf = Effect.fn("uploads.saveLinkedPdf")(function* (
   bg: BackgroundContext,
   cardId: string,
@@ -324,7 +317,6 @@ const saveCardPdf: V1Write = Effect.fn("v1.saveCardPdf")(function* (call) {
     card._id,
     fromApp ? "web" : "api"
   ).pipe(
-    // A refusal thrown inside a vault write is a defect: read the cause.
     Effect.catchCause((cause) => {
       const error = thrownBy(cause);
       const code = errorCode(error);

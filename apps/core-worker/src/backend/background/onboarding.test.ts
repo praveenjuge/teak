@@ -34,7 +34,6 @@ beforeEach(async () => {
 const STORED = `${filesCardKeyPrefix("", TEAK_USER)}/stored/`;
 const PDF_TEXT = "Search by color, type, tag and site.";
 
-/** The Core Worker: stores every file, or declines, and reads the PDF. */
 const fakeCore = ({ declines = false } = {}) => {
   const ops: { op: string; params: any }[] = [];
   const storage = bucketServing();
@@ -80,7 +79,6 @@ const fakeCore = ({ declines = false } = {}) => {
 const bg = (env: Partial<BackgroundEnv> = {}) =>
   backgroundContext(world.writeStores, { ...world.env, ...env }, TEAK_USER);
 
-/** A new account's first write, then its outbox row's call. */
 const signUpAndRun = async (env: Partial<BackgroundEnv>) => {
   const context = bg(env);
   await context.write((ctx) =>
@@ -100,7 +98,6 @@ const signUpAndRun = async (env: Partial<BackgroundEnv>) => {
 const cardsBy = () =>
   new Map(documents(world, vault.cards).map((card) => [card.onboarding, card]));
 
-/** A call kind's run, a Promise or a program, awaited. */
 const runDispatchCall = (ran: Promise<void> | Effect.Effect<void, unknown>) =>
   Effect.isEffect(ran) ? Effect.runPromise(ran) : ran;
 
@@ -141,7 +138,6 @@ describe("addOnboardingCards", () => {
     expect(
       cards.get("link")?.metadata.linkPreview.screenshotStorageKey
     ).toStartWith(`${STORED}screenshot/`);
-    // The document's text was read and stored, so it is found by it.
     const document = cards.get("document");
     expect(document?.hasExtractedText).toBe(true);
     expect(core.puts).toHaveLength(1);

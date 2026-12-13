@@ -18,8 +18,6 @@ let checkAnswer: () => Promise<unknown> = () => new Promise(() => undefined);
 let cardAnswer: unknown = CARD;
 const checkedIds: string[] = [];
 
-// The real hooks, over a fake app API: the card reads as `cardAnswer`, and
-// the link check answers with `checkAnswer`.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 
@@ -65,8 +63,6 @@ afterEach(async () => {
   jest.useRealTimers();
 });
 
-// Lets the card's read reach the screen. On a fake clock, the cache's
-// timers run by moving it on by nothing.
 const settle = () => transport.settle();
 
 const open = async (answer: () => Promise<unknown>) => {

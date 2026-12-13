@@ -19,16 +19,13 @@ export interface IntentionalGap {
 export type Surface = readonly string[] | IntentionalGap;
 
 export interface PublicParityGaps {
-  /** Why no CLI command calls the operation; the commands that do declare it. */
   cliGap?: IntentionalGap;
   /**
    * Why no MCP tool calls the operation. The tools that do are read from
    * the MCP catalog, which names each tool's operation.
    */
   mcp?: IntentionalGap;
-  /** The Raycast AI tools (`apps/raycast/src/tools`) that call it. */
   raycast?: readonly string[];
-  /** Why no SDK member calls the operation; the members that do declare it. */
   sdkGap?: IntentionalGap;
 }
 
@@ -129,7 +126,6 @@ export const PUBLIC_PARITY: Partial<
   bootstrapAccount: appSignIn,
 };
 
-/** Every public operation with its gaps, in contract order. */
 export const PUBLIC_PARITY_ROWS: readonly PublicParityRow[] =
   PUBLIC_API_OPERATION_IDS.map((operationId) => ({
     operationId,
@@ -148,10 +144,6 @@ export const APP_ONLY_CHANGES: readonly AppOnlyChange[] = [];
 
 type JsonSchema = Record<string, unknown>;
 
-/**
- * The smallest arguments a JSON Schema describes: each required property
- * with its first allowed value. Enough to see which operation a tool calls.
- */
 export const sampleFromSchema = (schema: JsonSchema): unknown => {
   if ("const" in schema) {
     return schema.const;
@@ -191,7 +183,6 @@ export const sampleFromSchema = (schema: JsonSchema): unknown => {
 const operationOf = (tool: TeakTool<unknown>): PublicApiOperationId =>
   tool.call(sampleFromSchema(toolInputSchema(tool.schema))).operationId;
 
-/** The MCP tools that call each operation. */
 export const mcpToolsByOperation = (): Map<PublicApiOperationId, string[]> => {
   const byOperation = new Map<PublicApiOperationId, string[]>();
   for (const tool of TEAK_TOOLS) {
@@ -207,7 +198,6 @@ export const mcpToolsByOperation = (): Map<PublicApiOperationId, string[]> => {
 export const mcpSurface = (row: PublicParityRow): Surface =>
   row.mcp ?? mcpToolsByOperation().get(row.operationId) ?? [];
 
-/** The names in `declared` whose operations include `operationId`. */
 const calling = (
   declared: Readonly<Record<string, readonly PublicApiOperationId[]>>,
   operationId: PublicApiOperationId
@@ -216,7 +206,6 @@ const calling = (
     .filter(([, operations]) => operations.includes(operationId))
     .map(([name]) => name);
 
-/** Each CLI command's operations, its top-level shortcuts included. */
 export const cliOperations = (): Record<
   string,
   readonly PublicApiOperationId[]

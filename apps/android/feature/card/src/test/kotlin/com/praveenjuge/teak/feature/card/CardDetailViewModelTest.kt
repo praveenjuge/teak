@@ -321,7 +321,6 @@ class CardDetailViewModelTest {
         })
         assertTrue(viewModel.uiState.value.loadFailed)
 
-        // The server answers again and says the card is gone: that reads as deleted, not as an error.
         results.value = Result.success(null)
 
         assertFalse(viewModel.uiState.value.loadFailed)

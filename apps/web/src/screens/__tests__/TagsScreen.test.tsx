@@ -12,8 +12,6 @@ interface Summary {
 let summary: Summary | null | undefined;
 const requestSummary = mock(async () => null);
 
-// The real hooks, over a fake app API: the tag list reads as `summary`, and
-// asking for a new one goes to `requestSummary`.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 
@@ -28,8 +26,6 @@ const { TagsScreen } = await import("../TagsScreen");
 
 let root: Root | undefined;
 
-// Lets the tag list's read reach the screen. On a fake clock, the cache's
-// timers run by moving it on by nothing.
 const settle = () => transport.settle();
 
 const render = async (
@@ -106,7 +102,6 @@ test("says the tags couldn't load once asking for them keeps failing, and Try ag
     expect(requestSummary).toHaveBeenCalledTimes(3);
   } finally {
     requestSummary.mockImplementation(async () => null);
-    // What the last write set off runs on the fake clock before it goes.
     await act(settle);
     jest.useRealTimers();
   }

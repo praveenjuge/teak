@@ -50,7 +50,6 @@ export const normalizeDecodedFormat = (
   );
 };
 
-/** The facts of a raster `info`, or null when it isn't a decodable image. */
 const rasterFacts = (
   info: RasterInfo,
   sourceKey: string
@@ -61,7 +60,6 @@ const rasterFacts = (
     : null;
 };
 
-/** What finalizing an image upload fails with. */
 export type FinalizeImageError =
   | ImageFetchFailed
   | MediaStoreFailed
@@ -135,7 +133,6 @@ const validatedContainerFacts = (
     return facts;
   });
 
-/** The stored source's body, or `source_not_found`. */
 const readSource = (
   bucket: R2Bucket,
   key: string
@@ -149,10 +146,6 @@ const readSource = (
     )
   );
 
-/**
- * Checks an uploaded image (its real format and dimensions) and copies it to
- * its destination with that format as its type.
- */
 export const finalizeImage = (
   env: Env,
   params: FilesFinalizeImageParams,
@@ -236,7 +229,6 @@ export const finalizeImage = (
     };
   });
 
-/** {@link finalizeImage} for the `finalize-image-upload` op. */
 export const finalizeImageUpload = (
   env: Env,
   params: FilesFinalizeImageParams,

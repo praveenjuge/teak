@@ -18,7 +18,6 @@ import {
 } from "./context";
 
 const ARCHIVE_ATTEMPTS = 4;
-/** Tries from this one on build a lean copy (`lean` on `archive-page`). */
 const LEAN_ARCHIVE_FROM_ATTEMPT = 3;
 
 /**
@@ -35,7 +34,6 @@ export const ARCHIVE_STEP: StepConfig = {
   timeout: "5 minutes",
 };
 
-/** A site's answer that often turns into the page on a later try. */
 const TRANSIENT_HTTP_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
 
 export type ArchiveOutcome =
@@ -104,7 +102,6 @@ export const archivePage = Effect.fn("cardProcessing.archivePage")(function* (
     objectId: `r${job.rev}`,
     role: PAGE_ARCHIVE_ROLE,
   });
-  // The stage's in-progress mark and the copy's registration, in one call.
   const registered = yield* cardWrites(job).startPageArchive({
     cardId: job.cardId,
     key: destinationKey,
@@ -141,7 +138,6 @@ export const archivePage = Effect.fn("cardProcessing.archivePage")(function* (
       TRANSIENT_HTTP_STATUSES.has(httpStatus) &&
       attempt < ARCHIVE_ATTEMPTS
     ) {
-      // The step tries again in 30 seconds; its last try records the status.
       return yield* new StepFailed({
         message: `archive_page_http_${httpStatus}`,
       });
@@ -171,8 +167,7 @@ export const archivePage = Effect.fn("cardProcessing.archivePage")(function* (
     .pipe(
       Effect.tapError((error) =>
         isSuperseded(error)
-          ? // A newer run or a deleted card: nothing will ever point at this copy.
-            job.deps
+          ? job.deps
               .filesOp({ op: "delete-object", params: { key: destinationKey } })
               .pipe(Effect.ignore)
           : Effect.void

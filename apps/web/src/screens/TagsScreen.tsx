@@ -53,7 +53,6 @@ const TAG_PAGE_SIZE = 150;
 const SUMMARY_RETRY_MS = 5000;
 // A request that never brings a summary counts as failed after this long.
 const SUMMARY_WAIT_MS = 45_000;
-// Requests tried without asking, before saying the tags couldn't load.
 const SUMMARY_AUTO_ATTEMPTS = 2;
 const SKELETON_WIDTHS = ["42%", "28%", "56%", "34%", "48%", "24%"];
 const SORT_LABELS = {
@@ -66,9 +65,7 @@ const libraryTagHref = (tag: string) =>
 
 export interface TagsScreenProps {
   headerLeading?: ReactNode;
-  /** The Find a tag text to start with, such as the URL's `q`. */
   initialQuery?: string;
-  /** Called as the Find a tag text changes, so the page can keep it. */
   onQueryChange?: (query: string) => void;
   tagHref?: (name: string) => string;
 }
@@ -90,9 +87,6 @@ const TagRow = memo(function TagRow({
 }: TagRowProps) {
   const t = useTranslations("screens.tags");
   const intlLocale = useIntlLocale();
-  // The menu mounts only while open, so closing it swaps in a new button and
-  // focus has nowhere to go back to. Refocus that button unless an item was
-  // picked: an item opens its own dialog, which takes focus.
   const triggerRef = useRef<HTMLButtonElement>(null);
   const refocusTriggerRef = useRef(false);
   useScoped(
@@ -254,9 +248,6 @@ export function TagsScreen({
   const findRef = useRef<HTMLInputElement>(null);
   const [sort, setSort] = useState<TagSort>("count");
   const [limit, setLimit] = useState(TAG_PAGE_SIZE);
-  // The URL's `q` values this box wrote that the page hasn't passed back yet.
-  // Those echo typing; any other `q`, such as the sidebar's plain Tags link or
-  // Back, replaces the box's text.
   const pendingQueries = useRef<string[]>([]);
   const changeQuery = (next: string) => {
     setQuery(next);
@@ -297,7 +288,6 @@ export function TagsScreen({
             setAttempts((count) => count + 1);
           }).pipe(
             Effect.andThen(
-              // The request outlives this step: "pending" ends it at once.
               requestSummary({}).pipe(
                 Effect.catch(() => Effect.sync(() => setRequest("failed"))),
                 Effect.forkDetach
@@ -320,7 +310,6 @@ export function TagsScreen({
         : after(SUMMARY_RETRY_MS, () => setRequest("idle")),
     [attempts, request]
   );
-  // The summary can still arrive later, which replaces this.
   const summaryFailed =
     summary === null &&
     request === "failed" &&

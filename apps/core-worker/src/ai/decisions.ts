@@ -35,13 +35,11 @@ import { isAiPaused } from "./aiGate";
 import { WorkersAiCloudflareClient, withWorkersAiCall } from "./models";
 import type { WorkersAi } from "./workersAi";
 
-/** What a decision fails with: the op's own failure or a failed AI call. */
 export type DecisionError = OpFailure | AiCallFailed;
 
 /** A decision as an Effect, needing only Workers AI. */
 export type Decision<A> = Effect.Effect<A, DecisionError, WorkersAi>;
 
-/** A parser that throws `InvalidOpInput`, as an Effect that fails with it. */
 const parsing = <A>(parse: () => A): Effect.Effect<A, DecisionError> =>
   Effect.try({
     try: parse,
@@ -450,10 +448,6 @@ export const buildCardTypeRequest = (
   };
 };
 
-/**
- * Text, quote or palette for a card with no URL or file. Text is listed first
- * so a tie keeps the card as the person wrote it.
- */
 export const cardTypeDecision = (
   params: Record<string, unknown>
 ): Decision<FilesCardTypeDecisionResult> =>
@@ -479,7 +473,6 @@ export const cardTypeDecision = (
     };
   });
 
-/** `cardTypeDecision` for async code. */
 export const decideCardType = (
   env: FilesOpsEnv,
   params: Record<string, unknown>

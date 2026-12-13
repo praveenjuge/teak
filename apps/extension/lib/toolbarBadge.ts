@@ -25,9 +25,6 @@ export const BADGES: Record<
 
 export const ERROR_BADGE_MS = 4000;
 
-/** Paints a tab's toolbar icon. Without a `title`, the state's own tooltip
- * shows, in the account's language. A tab that closed meanwhile has nothing
- * left to paint, so a failure is dropped. */
 export const setTabBadge = (
   t: ToolbarTranslator,
   tabId: number,
@@ -63,16 +60,9 @@ export const setTabBadge = (
   );
 };
 
-/**
- * Rewrites a tab's tooltip, and only its tooltip, in `t`'s language from the
- * badge it shows, with no API request, so a language change reaches every
- * tab. "…" and "!" carry a save's own message and clear within seconds, so
- * they are left alone.
- */
 export const repaintTitle = (
   t: ToolbarTranslator,
   tabId: number,
-  /** False while a save owns the tab's tooltip, such as the shortcut's. */
   free: (tabId: number) => boolean = () => true
 ): Effect.Effect<void> =>
   Effect.gen(function* () {
@@ -101,7 +91,6 @@ export type ShortcutOutcome =
   | { badge: BadgeState; saved?: true; title: string }
   | { openPopup: true; title: string };
 
-/** The tooltip at the card limit, in the account's language. */
 export const cardLimitTitle = (t: TeakTranslator<"extension.popup.status">) =>
   `${t("freeLimitReached")}\n${t("upgradeForUnlimited")}`;
 

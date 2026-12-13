@@ -43,7 +43,6 @@ const LANGUAGE_NAMES = new Map(
 export interface SettingsOverviewProps {
   accountLoading: boolean;
   apiKeyCount?: number;
-  /** False where this deployment sells no plans: Plan isn't linked. */
   billingEnabled?: boolean;
   cardCount: number;
   deviceCount?: number;

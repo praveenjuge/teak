@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
-# Runs the XCUITest flows against this checkout's local E2E stack.
-#   bun run --cwd packages/tests e2e:stack    # in another terminal
-#   apps/apple/scripts/ui-tests.sh ios|ipad|mac [extra xcodebuild args]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# Fails with "Start the E2E stack first" unless this checkout's E2E stack is ready.
 runner_env="$(bun --no-env-file run scripts/e2e-session.ts --runner-env)"
 eval "$runner_env"
 case "${1:-ios}" in

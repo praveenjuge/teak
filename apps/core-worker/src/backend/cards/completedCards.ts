@@ -12,19 +12,13 @@ import { queueCardProcessing } from "../writes/outbox";
 import { insertCard, type NewCard } from "./cardWrites";
 import { assertCardCapacity } from "./usage";
 
-// `insertCompletedCards`: finished cards,
-// shown complete at once, for a new account's getting-started set
-// (src/background/onboarding.ts) and the dev seed packs (src/devSeed).
-
 type CardDoc = Doc<"cards">;
 
-/** A card to insert finished. */
 export interface CompletedCardDef extends DefaultCardDef {
   aiOcrText?: string;
   completedAt?: number;
   folderIds?: string[];
   pageArchive?: CardDoc["pageArchive"];
-  /** Pinned at this place; ignored on an archived card. */
   pinPosition?: number;
   savedAt?: number;
   shuffleKey?: number;
@@ -42,16 +36,9 @@ const withoutUndefined = <T extends object>(value: T): T =>
     Object.entries(value).filter(([, field]) => field !== undefined)
   ) as T;
 
-/**
- * Inserts finished cards: processed already (unless `runProcessing`, which
- * queues the card's run), a transcript stored with its card. Answers the new
- * cards' IDs, and those of the document cards whose text is still to read
- * (`extractDocumentText`).
- */
 export const insertCompletedCards = (
   ctx: WriteContext,
   defs: readonly CompletedCardDef[],
-  /** Count the cards as on Pro, past the free plan's cap. */
   options: { hasPremium?: boolean } = {}
 ): { documents: string[]; ids: string[] } => {
   assertCardCapacity(ctx, options.hasPremium ?? ctx.account.hasPremium);

@@ -46,7 +46,6 @@ object StagingArea {
 
     internal fun slotOf(path: String): File? = File(path).parentFile?.takeIf { it.parentFile?.name == DIRECTORY }
 
-    /** A slot's count of network failures, kept outside every slot so no staged file name can match it. */
     internal fun failuresOf(slot: File): File = File(File(slot.parentFile?.parentFile, FAILURES), slot.name)
 
     internal fun failuresRoot(context: Context): File = File(context.noBackupFilesDir, FAILURES)
@@ -82,13 +81,8 @@ interface UploadRepository {
 
     fun clearFinished()
 
-    /** Cancels every queued upload and deletes the staged copies, so none reaches the next account. */
     suspend fun discardAll()
 
-    /**
-     * Deletes staged copies no upload owns: a recording or a copy the process died in the middle of. Only ones
-     * older than a day go, so a recording or copy still in progress stays.
-     */
     suspend fun sweepAbandoned()
 }
 
@@ -104,7 +98,6 @@ class WorkManagerUploadRepository @Inject constructor(
             val skipped = mutableListOf<SkippedFile>()
             for (uri in uris) {
                 var name = uri.lastPathSegment ?: uri.toString()
-                // Only content URIs: a file:// URI from another app could point at Teak's own private files.
                 if (uri.scheme != ContentResolver.SCHEME_CONTENT) {
                     skipped += SkippedFile.unreadable(name)
                     continue
@@ -119,7 +112,6 @@ class WorkManagerUploadRepository @Inject constructor(
                     }
                     val slot = StagingArea.newSlot(context).also { directory = it }
                     val target = File(slot, safeName(name))
-                    // A provider can leave out the size or report it wrong, so the copy stops one byte past the limit.
                     val copied = context.contentResolver.openInputStream(uri)?.use { input ->
                         target.outputStream().use { output -> input.copyAtMost(output, MAX_FILE_SIZE + 1) }
                     } ?: throw IOException("Unreadable")
@@ -266,10 +258,6 @@ private fun InputStream.copyAtMost(output: OutputStream, limit: Long): Long {
     return copied
 }
 
-/**
- * What a failed upload says: the catalog message the worker recorded, else the words for its code,
- * else its message as the server wrote it (rows from before the worker recorded messages).
- */
 internal fun failureText(output: Data): UiText? {
     output.getString(UploadWorker.Output.ERROR_KEY)?.let { key ->
         return UiText.Message(key, args = output.getStringArray(UploadWorker.Output.ERROR_ARGS).orEmpty().toList())
@@ -278,10 +266,6 @@ internal fun failureText(output: Data): UiText? {
         ?: output.getString(UploadWorker.Output.ERROR)?.let(UiText::verbatim)
 }
 
-/**
- * Rows a worker wrote before [UploadWorker.Output.OUTCOME] existed can outlive an app update,
- * so their outcome is read from the error they carry and the state the old worker ended in.
- */
 internal fun uploadOutcome(state: WorkInfo.State, output: Data): UploadOutcome? {
     output.getString(UploadWorker.Output.OUTCOME)?.let { return UploadOutcome.valueOf(it) }
     val hasError = output.getString(UploadWorker.Output.ERROR) != null

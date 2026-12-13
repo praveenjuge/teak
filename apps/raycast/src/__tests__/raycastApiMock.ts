@@ -11,7 +11,6 @@ export const raycastLocalStorageMock = {
   },
   allItems: () => Promise.resolve(Object.fromEntries(localItems)),
 };
-/** A Raycast sign-in saved by teak-sdk's session, as Raycast keeps it. */
 export const seedTeakSignIn = ({
   accessToken = "saved",
   expired = false,

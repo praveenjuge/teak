@@ -23,10 +23,6 @@ export interface EditLinkTarget {
   url: string;
 }
 
-/**
- * The address to save, or null when it isn't an http or https link: the
- * server refuses those too.
- */
 export const editedLinkUrl = (value: string): string | null => {
   const trimmed = value.trim();
   return isSafeExternalUrl(trimmed) ? trimmed : null;

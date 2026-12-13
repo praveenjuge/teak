@@ -13,7 +13,6 @@ concurrency:
 permissions:
   contents: write
 
-# The steps' logic is scripts/ci/extension-release.ts.
 jobs:
   build-and-publish:
     runs-on: ubuntu-latest
@@ -64,8 +63,6 @@ jobs:
           CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
         run: bun --no-env-file scripts/ci/extension-release.ts secrets chrome
 
-      # A clean slate before the upload: a pending review is cancelled, and
-      # nothing to cancel is fine.
       - name: Cancel any pending Chrome Web Store submission
         if: steps.check.outputs.should_run == 'true'
         env:
@@ -86,7 +83,6 @@ jobs:
           RELEASE_ZIP: ${{ steps.zip.outputs.release_zip_path }}
         run: bun --no-env-file scripts/ci/extension-release.ts chrome-publish "$RELEASE_ZIP"
 
-      # Version Tag creates the release with the tag; this waits for it.
       - name: Publish GitHub release asset
         if: steps.check.outputs.should_run == 'true'
         env:
@@ -154,7 +150,6 @@ jobs:
           SOURCES_ZIP: ${{ steps.zip.outputs.sources_zip_path }}
         run: bun --no-env-file scripts/ci/extension-release.ts amo-submit "$SOURCES_ZIP"
 
-      # Version Tag creates the release with the tag; this waits for it.
       - name: Publish GitHub release assets
         if: steps.check.outputs.should_run == 'true'
         env:

@@ -1,13 +1,10 @@
 ---
 interface Props {
-  /** The month, as the disclosure names it ("October 2026"). */
   label: string;
 }
 
 const { label } = Astro.props;
 
-// A month shows its first sections in full and folds the rest, but only when
-// folding hides enough to be worth a click.
 const VISIBLE_SECTIONS = 6;
 const MIN_FOLDED_SECTIONS = 3;
 
@@ -41,8 +38,6 @@ const folded = [
 )}
 
 <script>
-  // Open a folded month before jumping to one of its sections, from the
-  // index under the disclosure or from a link that arrives with the hash.
   const reveal = (id: string) => {
     const target = id ? document.getElementById(id) : null;
     const details = target?.closest<HTMLDetailsElement>("details[data-changelog-more]");

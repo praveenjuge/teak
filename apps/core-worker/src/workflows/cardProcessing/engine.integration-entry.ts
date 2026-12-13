@@ -49,7 +49,6 @@ class RecordedCalls extends RpcTarget {}
 
 const recorders = new WeakMap<RecordedCalls, Record>();
 
-// Every method of the real target, recorded by name.
 for (const name of Object.getOwnPropertyNames(CardProcessingVault.prototype)) {
   if (name !== "constructor") {
     Object.defineProperty(RecordedCalls.prototype, name, {

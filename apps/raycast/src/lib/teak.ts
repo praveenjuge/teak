@@ -1,6 +1,4 @@
 import { Effect, Layer } from "effect";
-// From the Effect entry: the published SDK bundles each entry on its own, so
-// only this class matches what the Effect client fails with.
 import { TeakApiError, TeakClient } from "teak-sdk/effect";
 import {
   RaycastApiError,
@@ -89,7 +87,6 @@ const fetchWithLoopbackFallback = ((
   );
 }) as typeof fetch;
 
-/** The Teak client for one way of signing in. */
 export const teakLayer = (auth: AuthMode) =>
   Layer.suspend(() =>
     TeakClient.layer({
@@ -115,7 +112,6 @@ const raycastCodeFor = (error: TeakApiError): RaycastApiErrorCode => {
   }
 };
 
-/** An SDK failure in Raycast's terms. */
 const asRaycastError = (
   error: TeakApiError | RaycastApiError,
 ): Effect.Effect<RaycastApiError> => {

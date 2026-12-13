@@ -13,10 +13,8 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import java.io.IOException
 
-/** The `Teak-Client` every call from the app names. */
 const val ANDROID_CLIENT = "android"
 
-/** The `Teak-Client` of calls made from the system share sheet. */
 const val SHARE_INTENT_CLIENT = "share_intent"
 
 /**
@@ -60,7 +58,6 @@ class TeakException(
     message: String,
     cause: Throwable? = null,
     val text: UiText = code?.let(::textFor) ?: textForFolderMessage(message) ?: UiText.verbatim(message),
-    /** The HTTP status the server refused with, when it did. */
     val status: Int? = null,
 ) : Exception(message, cause) {
     val isNotFound: Boolean get() = status == 404
@@ -72,12 +69,6 @@ class TeakException(
         const val OFFLINE = "OFFLINE"
         const val PIN_LIMIT_REACHED = "PIN_LIMIT_REACHED"
 
-        /**
-         * The web's text for a code the backend throws (`errors.<group>.<CODE>`), as Apple's
-         * `TeakError.localizedMessage` maps them. Codes more than one group throws with different words
-         * (`NOT_FOUND`, `RATE_LIMITED`, `EMPTY_NAME`, `NAME_TOO_LONG`), and ones whose limit the app
-         * doesn't know, keep the server's message.
-         */
         fun textFor(code: String): UiText? = when (code) {
             OFFLINE -> UiText.of("native.errors.offline")
             CARD_LIMIT_REACHED -> UiText.of("errors.cards.CARD_LIMIT_REACHED")
@@ -105,10 +96,6 @@ class TeakException(
             else -> null
         }
 
-        /**
-         * A folder error the server sends in English with a general code (`INVALID_INPUT`, `CONFLICT`), matched by
-         * its words as the web's `byEnglishMessage` does. A limit in it, like "at most 500 characters", carries over.
-         */
         fun textForFolderMessage(message: String): UiText? {
             val code = FOLDER_ERROR_MESSAGES.entries.firstOrNull { it.value == message }?.key ?: return null
             val limit = Regex("""\d+""").find(message)?.value
@@ -137,10 +124,6 @@ fun offlineException(cause: Throwable? = null) = TeakException(TeakException.OFF
 
 val Throwable.isOffline: Boolean get() = (this as? TeakException)?.code == TeakException.OFFLINE
 
-/**
- * A write that can go through later unchanged: Teak was offline, the session wasn't signed in to the server yet, the
- * server asked to slow down, or it was too busy to take the write (two writes to the same rows at once).
- */
 val Throwable.isRetryable: Boolean
     get() = (this as? TeakException)?.code in RETRYABLE_CODES
 

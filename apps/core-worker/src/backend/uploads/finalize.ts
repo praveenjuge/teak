@@ -44,19 +44,10 @@ import {
   queueObjectDeletion,
 } from "../writes/outbox";
 
-// An uploaded file becomes a card: `finalizeForUser`
-// (`card/uploadCardAction.ts`), `finalizeUploadedCardForUser`
-// (`publicApi/uploads.ts`) and `createUploadedCardForUser`
-// (`card/uploadCard.ts`). The Core Worker moves the upload to the card's own
-// key and says what it really is; the card is made in one vault write, which
-// for an email's attachment also checks and completes its claim
-// (src/inbound/claims.ts). A stored object no card took is deleted.
-
 export interface FinalizeArgs {
   additionalMetadata?: unknown;
   cardType?: CardType;
   content?: string;
-  /** A fixed id for the stored key, so a retried finalize writes one object. */
   destinationObjectId?: string;
   emailAttachment?: EmailAttachmentClaim;
   fileEtag?: string;
@@ -189,7 +180,6 @@ export interface UploadedCardArgs {
   tags?: string[];
 }
 
-/** `createUploadedCardForUser`: the card for a stored file, queued to process. */
 export const createUploadedCard = (
   ctx: WriteContext,
   args: UploadedCardArgs
@@ -302,10 +292,6 @@ export const createUploadedCard = (
   return cardId;
 };
 
-/**
- * `finalizeUploadedCardForUser`: an email's attachment finalized before (a
- * retry) keeps its card, and one another finalize now holds is refused.
- */
 export const finalizeUploadedCard = (
   ctx: WriteContext,
   args: UploadedCardArgs & { emailAttachment?: EmailAttachmentClaim }
@@ -335,7 +321,6 @@ export const finalizeUploadedCard = (
   return { cardId, status: "created" };
 };
 
-/** `consumeSessionBySourceKey`: the upload's session ends; its source goes. */
 const consumeUploadSession = (ctx: WriteContext, sourceKey: string) => {
   vaultRun(
     ctx.vault
@@ -344,15 +329,12 @@ const consumeUploadSession = (ctx: WriteContext, sourceKey: string) => {
   queueObjectDeletion(ctx, sourceKey);
 };
 
-/** Deletes an object no card took; a failure is left for the sweeps. */
 const deleteObject = (bg: BackgroundContext, key: string) =>
   coreOp(bg.env, (core) => core.deleteObject({ key })).pipe(Effect.ignore);
 
-/** A synchronous check, failing with the refusal (or error) it threw. */
 const checked = <A>(check: () => A) =>
   Effect.try({ try: check, catch: (error): unknown => error });
 
-/** The file format a check reads, its refusal in the app's codes. */
 const formatChecked = <A>(check: () => A) =>
   checked(check).pipe(
     Effect.mapError((error) =>
@@ -360,10 +342,6 @@ const formatChecked = <A>(check: () => A) =>
     )
   );
 
-/**
- * `finalizeForUser`: moves the vault owner's upload to its card's key, checks
- * it is what it claimed, and makes the card. Refusals carry the app's codes.
- */
 export const finalizeUpload = Effect.fn("uploads.finalize")(function* (
   bg: BackgroundContext,
   args: FinalizeArgs
@@ -471,8 +449,6 @@ export const finalizeUpload = Effect.fn("uploads.finalize")(function* (
     )
     .pipe(
       Effect.tapCause((cause) =>
-        // Another finalize holds this attachment and may already point a
-        // card at the same fixed key; the object is theirs.
         errorCode(thrownBy(cause)) === "IN_PROGRESS"
           ? Effect.void
           : deleteObject(bg, destinationKey)

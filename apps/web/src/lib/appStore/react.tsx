@@ -38,7 +38,6 @@ import {
 
 const AppStoreContext = createContext<AppStore | null>(null);
 
-/** Gives the screens below `store`, and its Atom registry. */
 export function AppStoreProvider({
   children,
   store,
@@ -55,7 +54,6 @@ export function AppStoreProvider({
   );
 }
 
-/** The app's data store. */
 export function useAppStore(): AppStore {
   const store = useContext(AppStoreContext);
   if (!store) {
@@ -94,13 +92,11 @@ export interface QueryResult<Selected> {
 }
 
 export interface InfiniteQueryResult<Selected> extends QueryResult<Selected> {
-  /** Starts reading the next page; a failure shows in the read's state. */
   fetchNextPage: () => void;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
 }
 
-/** Reads one entry: its state, the screen counted as showing it. */
 function useEntry<Data, Selected>(
   options: (QueryOptions<Data> | InfiniteQueryOptions<unknown, unknown>) &
     ReadOptions<Data, Selected>
@@ -116,7 +112,6 @@ function useEntry<Data, Selected>(
   );
 
   const raw = dataOf(state.result) as Data | undefined;
-  // The last answer this screen showed, for `placeholderData`.
   const last = useRef<{ data: Data; queryKey: QueryKey } | undefined>(
     undefined
   );
@@ -189,14 +184,12 @@ function useEntry<Data, Selected>(
   return { entry, result, state, store };
 }
 
-/** One read, re-rendering as its answer changes. */
 export function useQuery<Data, Selected = Data>(
   options: QueryOptions<Data> & ReadOptions<Data, Selected>
 ): QueryResult<Selected> {
   return useEntry(options).result;
 }
 
-/** A read answered a page at a time. */
 export function useInfiniteQuery<
   Page,
   Param,
@@ -224,11 +217,6 @@ export function useInfiniteQuery<
   };
 }
 
-/**
- * One write through `store`, its hooks around it: the optimistic update
- * first, then the call in its scope's turn, then success or error (an
- * interrupted write is undone like a failed one) and settled.
- */
 export const mutation = <Result, Variables, OnMutate>(
   store: AppStore,
   options: MutationOptions<Result, Variables, OnMutate>,
@@ -298,17 +286,11 @@ export interface MutationResult<Result, Variables>
   isIdle: boolean;
   isPending: boolean;
   isSuccess: boolean;
-  /** Sends the write and forgets it: its state shows how it went. */
   mutate: (variables: Variables) => void;
   reset: () => void;
-  /** The write as an Effect, for handlers that act on its answer. */
   run: (variables: Variables) => Effect.Effect<Result, unknown>;
 }
 
-/**
- * A write, for event handlers: `run` is it as an Effect, failing with what
- * the call failed with; `mutate` fires it.
- */
 export function useMutation<Result, Variables, OnMutate = unknown>(
   options: MutationOptions<Result, Variables, OnMutate>
 ): MutationResult<Result, Variables> {
@@ -320,7 +302,6 @@ export function useMutation<Result, Variables, OnMutate = unknown>(
       optionsRef.current = options;
     })
   );
-  // Only the latest call's outcome shows.
   const latest = useRef(0);
 
   const run = useCallback(

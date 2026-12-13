@@ -59,7 +59,6 @@ install_system_packages() {
   local -a packages=()
   command -v curl >/dev/null 2>&1 || packages+=(curl)
   command -v git >/dev/null 2>&1 || packages+=(git)
-  # bun run dev checks its processes' command lines with ps.
   command -v ps >/dev/null 2>&1 || packages+=(procps)
   command -v tar >/dev/null 2>&1 || packages+=(tar)
   command -v unzip >/dev/null 2>&1 || packages+=(unzip)
@@ -249,11 +248,8 @@ EOF
   fi
 }
 
-# Downloads the pinned Gradle and the build's plugins, so the first
-# `./gradlew` in an orb doesn't.
 warm_gradle() {
   (cd apps/android && JAVA_HOME="$jdk_dir" ./gradlew help --quiet --console=plain)
-  # Gradle's daemon would otherwise be stopped when setup exits.
   (cd apps/android && JAVA_HOME="$jdk_dir" ./gradlew --stop --quiet) || true
 }
 
@@ -319,9 +315,6 @@ lock_hash() {
 
 dependencies_changed=false
 
-# The upstream agent skills pinned in skills-lock.json are gitignored; this
-# installs them into .agents/skills. A failure leaves agents without them but
-# doesn't stop setup.
 install_agent_skills() {
   bun --no-env-file scripts/lib/launch.ts --no-install setup/agent-skills.ts ||
     printf 'Warning: the pinned agent skills did not install; run bun run setup again.\n'
@@ -377,12 +370,6 @@ link_image_browsers() {
   done
 }
 
-# Every cloud VM starts with an empty Turbo cache, so the first typecheck
-# takes about three minutes on 4 vCPUs (one second once cached). Setup used to
-# warm it in line, which more than doubled its run time; now the SessionStart
-# hook runs `.agents/setup --warm` in the background, at the lowest priority,
-# once per VM. Turbo saves each finished task, so a typecheck started before
-# it ends reuses whatever is already cached.
 turbo_warm_marker=.turbo/teak-warm
 
 warm_turbo_cache() {
@@ -394,7 +381,6 @@ warm_turbo_cache() {
   fi
   [[ -f "$turbo_warm_marker" ]] && return
   local started=$SECONDS
-  # A failed task isn't cached, but the rest are; don't try again this VM.
   TURBO_UI=false bun x turbo run typecheck --output-logs=errors-only || true
   date -u +%FT%TZ >"$turbo_warm_marker"
   printf 'Warmed the Turbo cache in %ss.\n' "$((SECONDS - started))"
@@ -441,12 +427,8 @@ node_version="$(read_pin node)"
 arch="$(platform_arch)"
 
 step "Install required system packages" install_system_packages
-# Before the Android chain starts, which also appends to ~/.bash_profile.
 persist_path
 
-# The Android chain (about two minutes cold, mostly Gradle's first run) needs
-# none of the JavaScript toolchain, so it runs alongside it; its output is
-# printed once it ends.
 android_pid=""
 if [[ "${AMP_ORB:-}" == 1 ]]; then
   android_log="$(mktemp)"

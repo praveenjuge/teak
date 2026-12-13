@@ -15,23 +15,19 @@ import type { FolderColor } from "../../packages/sdk/src/index.ts";
 
 export type SeedCard = {
   favorite?: boolean;
-  /** A folder of the set, by name. */
   folder?: string;
   notes?: string;
   tags?: string[];
 } & (
   | {
       kind: "file";
-      /** The name the card gets. */
       file: string;
-      /** Where the file is, from the repository root; `files/<file>` if left out. */
       path?: string;
       source?: string;
       license?: string;
     }
   | { kind: "link"; url: string }
   | {
-      /** `text` is saved without a type, so Teak detects quotes and palettes. */
       kind: "text" | "quote" | "palette";
       content: string;
       title?: string;
@@ -205,7 +201,6 @@ const DEMO_CARDS: SeedCard[] = [
   text("#14532D #16A34A #86EFAC #F0FDF4", ["palette", "nature"]),
   text("#3F3F46 #A1A1AA #E4E4E7 #FAFAFA", ["palette", "neutral"]),
   text("#7C2D12 #EA580C #FACC15 #FEF3C7 #1C1917", ["palette", "autumn"]),
-  // Images from the docs home page demo.
   {
     kind: "file",
     file: "Concrete tower.webp",

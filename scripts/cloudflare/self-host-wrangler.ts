@@ -17,7 +17,6 @@ export const SELF_HOST_WRANGLER_PATH =
 const PRODUCTION_WRANGLER_PATH = "apps/core-worker/wrangler.jsonc";
 
 const NAME = "teak-core-worker";
-/** Vars every self-hosted deployment shares; the deploy adds the rest. */
 const SHARED_VARS = [
   "MEDIA_RENDERER_INSTANCES",
   "LINK_FETCHER_INSTANCES",
@@ -61,7 +60,6 @@ type Config = Record<string, unknown> & {
   vars: Record<string, string>;
 };
 
-/** A path relative to apps/core-worker, made relative to self-host/. */
 const up = (path: string) => `../${path.replace(/^\.\//, "")}`;
 
 export const selfHostConfig = (production: Config): Config => {
@@ -118,7 +116,6 @@ export const selfHostConfig = (production: Config): Config => {
 
 export const renderSelfHostWrangler = Effect.fn("renderSelfHostWrangler")(
   function* () {
-    // Only the fields selfHostConfig reads are typed; the rest pass through.
     const production = (yield* readJsonc(
       join(ROOT, PRODUCTION_WRANGLER_PATH)
     )) as Config;

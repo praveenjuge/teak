@@ -11,11 +11,8 @@ import type { VaultDocs } from "./store";
 
 /** Facts from D1 a write needs, read before its transaction. */
 export interface WriteAccount {
-  /** The account is deleted or being deleted (`accountClosedOrClosing`). */
   closed: boolean;
-  /** An account deletion is running (`accountDeletionStates`). */
   deleting: boolean;
-  /** Pro, or billing is off (`readCardEntitlement`). */
   hasPremium: boolean;
 }
 
@@ -30,7 +27,6 @@ export interface WriteContext {
    * follow-up with no delay is `schedule`.
    */
   later: (delayMs: number, task: string, args: Value) => void;
-  /** The time the write runs at, in ms, the same for the whole write. */
   now: number;
   /**
    * Runs `fn` in a nested transaction: if it throws, its writes are undone
@@ -48,17 +44,11 @@ export interface WriteContext {
   vault: VaultDb;
 }
 
-/**
- * An app error: a refusal whose data (usually `{ code, message }`) reaches
- * the caller as the app API's or `/v1`'s error.
- */
 export const appError = (data: Value) => new ReadError(data);
 
-/** A refusal with `{ code, message }`. */
 export const refuse = (code: string, message: string, extra = {}) =>
   appError({ code, message, ...extra });
 
-/** The error code a refusal carries, or null for anything else. */
 export const errorCode = (error: unknown): string | null => {
   if (!(error instanceof ReadError)) {
     return null;
@@ -69,5 +59,4 @@ export const errorCode = (error: unknown): string | null => {
     : null;
 };
 
-/** The D1 database a write's preparation reads. */
 export type WriteGlobal = GlobalDb;

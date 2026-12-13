@@ -18,7 +18,6 @@ export const RENDERERS = [
   },
 ] as const;
 
-/** Waits up to about 30 s for `url` to answer 2xx. */
 export const waitForHealth = (url: string) =>
   HttpClient.get(url).pipe(
     Effect.flatMap(HttpClientResponse.filterStatusOk),

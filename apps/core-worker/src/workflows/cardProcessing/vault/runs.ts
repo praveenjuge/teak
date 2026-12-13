@@ -23,11 +23,6 @@ import {
   markUnfinishedCardStagesFailed,
 } from "./lifecycle";
 
-// How a card's processing run is sent and settled: a reset starts its card over
-// as it is sent, a run that dies fails its unfinished stages, and a run that
-// ends files its card when AI left it untagged and starts the saved copy a
-// page sent meanwhile asks for.
-
 type CardDoc = Doc<"cards">;
 
 const paramsOf = (row: DispatchRow) => row.params as CardProcessingParams;
@@ -35,7 +30,6 @@ const paramsOf = (row: DispatchRow) => row.params as CardProcessingParams;
 const cardOf = (ctx: WriteContext, row: DispatchRow) =>
   row.cardId ? ctx.docs.get<CardDoc>(cards, row.cardId) : null;
 
-/** Earlier runs of the same card the Worker may still be running. */
 const previousSentInstances = (ctx: WriteContext, row: DispatchRow) =>
   ctx.docs
     .all<DispatchRow>(
@@ -51,13 +45,6 @@ const previousSentInstances = (ctx: WriteContext, row: DispatchRow) =>
     )
     .map((other) => other.instanceId as string);
 
-/**
- * `takeSnapshotWaitingAfterRun`: a page the extension sent while a run was
- * going gets its saved copy once that run ends, when the run didn't make the
- * copy from it. An archive-only run gets one too when the page came after it
- * was sent. Answers the card to queue an archive-only run for, its archive
- * and article stages set back to pending.
- */
 const takeSnapshotWaitingAfterRun = (
   ctx: WriteContext,
   row: DispatchRow
@@ -71,8 +58,6 @@ const takeSnapshotWaitingAfterRun = (
   ) {
     return null;
   }
-  // An archive-only run already tried every page that came before it was
-  // sent; only one that came later gets another run.
   if (
     paramsOf(row).archiveOnly === true &&
     (card.pendingPageSnapshotAt ?? 0) <= (row.sentAt ?? row._creationTime)
@@ -88,12 +73,6 @@ const takeSnapshotWaitingAfterRun = (
   return card._id;
 };
 
-/**
- * `failCardRun`: a run that died fails its unfinished stages. A link whose
- * run ended before its last step still gets its saved copy, or the article
- * in a copy it didn't reach, from a run of its own. A narrowed run that
- * fails just fails its stages.
- */
 const failCardRun = (ctx: WriteContext, row: DispatchRow, error: string) => {
   const params = paramsOf(row);
   const card = cardOf(ctx, row);
@@ -129,11 +108,6 @@ const failCardRun = (ctx: WriteContext, row: DispatchRow, error: string) => {
   }
 };
 
-/**
- * `fileCardWithoutAiTags`: folder rules run when a card's AI tags are
- * written (`updateCardAI`). A card whose run ended without them is filed
- * here with what it has; one waiting on the AI backfill isn't.
- */
 const fileCardWithoutAiTags = (ctx: WriteContext, row: DispatchRow) => {
   const params = paramsOf(row);
   if (params.archiveOnly === true || params.articleOnly === true) {
@@ -143,8 +117,6 @@ const fileCardWithoutAiTags = (ctx: WriteContext, row: DispatchRow) => {
   if (
     !card ||
     card.isDeleted === true ||
-    // A failed run may have queued an archive or article run after it,
-    // which moves the revision on but leaves AI as it was.
     (card.processingRev ?? 0) < (row.rev ?? 0) ||
     card.aiTags !== undefined
   ) {

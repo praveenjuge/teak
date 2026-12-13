@@ -23,17 +23,14 @@ import {
 // Worker once the cards are in.
 
 export const DEAD_LINKS_TAG = "scenario-dead-links";
-/** Answers `/status/<code>` with that status and `/delay/<s>` after s seconds. */
 export const DEAD_LINKS_PUBLIC_ORIGIN = "https://httpbin.org";
 /** `.invalid` never resolves (RFC 6761), so its A and AAAA are NXDOMAIN. */
 export const DEAD_LINKS_NXDOMAIN_URL =
   "https://teak-dead-links.invalid/article";
-/** When the copies were captured: a fixed date, so the bar's text is known. */
 export const DEAD_LINKS_CAPTURED_AT = Date.UTC(2026, 9, 19, 9);
 
 interface DeadLinkCase {
   archive: "full" | "text_only" | null;
-  /** A path on the origin, or a whole URL. */
   path: string;
   slug: string;
   title: string;
@@ -94,7 +91,6 @@ export const DEAD_LINK_CASES: readonly DeadLinkCase[] = [
   },
 ];
 
-/** The origin the links point at; refuses anything but an http(s) URL. */
 export const deadLinksOrigin = (origin?: string): string => {
   if (origin === undefined) {
     return DEAD_LINKS_PUBLIC_ORIGIN;
@@ -141,7 +137,6 @@ export const stubArchiveHtml = ({ kind, title, url }: StubArchive): string => {
 
 const encoder = new TextEncoder();
 
-/** The pack's cards and the copies to store, for the vault's owner. */
 export const deadLinksScenario = (bg: BackgroundContext, origin: string) => {
   const archives: StubArchive[] = [];
   const defs = DEAD_LINK_CASES.map((item, index): CompletedCardDef => {
@@ -179,7 +174,6 @@ export const deadLinksScenario = (bg: BackgroundContext, origin: string) => {
   return { archives, defs };
 };
 
-/** `writeStubPageArchives`: stores each copy the account may still own. */
 const writeStubPageArchives = (
   bg: BackgroundContext,
   archives: StubArchive[]

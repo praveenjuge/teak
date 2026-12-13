@@ -15,7 +15,6 @@ final class TagsModel {
     @ObservationIgnored private let backend: TeakBackend
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var operationTask: Task<Void, Never>?
-    /// Changes on `reset()`, so a change started by the last account can't land after it.
     @ObservationIgnored private var epoch = 0
 
     init(backend: TeakBackend) {

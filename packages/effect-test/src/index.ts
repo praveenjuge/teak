@@ -47,21 +47,17 @@ export {
 } from "bun:test";
 export { TestClock, TestConsole } from "effect/testing";
 
-/** The services `it.effect` provides on top of the test's own. */
 export type TestServices = TestClock.TestClock | TestConsole.TestConsole;
 
-/** TestClock (starting at 0) and TestConsole. */
 export const TestEnv: Layer.Layer<TestServices> = Layer.mergeAll(
   TestConsole.layer,
   TestClock.layer()
 );
 
-/** A test body: an Effect, or a function that returns one. */
 export type TestFunction<A, E, R, Args extends unknown[] = []> = (
   ...args: Args
 ) => Effect.Effect<A, E, R>;
 
-/** A test's timeout in milliseconds, as bun:test takes it. */
 export type Timeout = number | { timeout?: number; retry?: number };
 
 class EffectTestFailure extends Error {
@@ -88,7 +84,6 @@ export const runTest = <A, E>(effect: Effect.Effect<A, E>): Promise<A> =>
     )
   );
 
-/** One `it.effect`-style tester: the test fn and its modifiers. */
 export interface Tester<R> {
   each: <T>(
     cases: readonly T[]
@@ -97,11 +92,9 @@ export interface Tester<R> {
     self: TestFunction<A, E, R | Scope.Scope, [T]>,
     timeout?: Timeout
   ) => void;
-  /** Runs only when the condition holds. */
   if: (condition: unknown) => Tester<R>;
   only: Tester<R>;
   skip: Tester<R>;
-  /** Skips when the condition holds. */
   skipIf: (condition: unknown) => Tester<R>;
   todo: Tester<R>;
   <A, E>(
@@ -190,20 +183,16 @@ export const flakyTest = <A, E, R>(
   );
 
 export interface Methods<R = never> {
-  /** Scoped, with TestClock and TestConsole (and the block's layer). */
   readonly effect: Tester<R>;
   readonly flakyTest: typeof flakyTest;
-  /** A nested layer block, built on top of this one. */
   readonly layer: <R2, E2>(
     nested: Layer.Layer<R2, E2, R>,
     options?: LayerOptions
   ) => LayerBlock<R | R2>;
-  /** Scoped, on the real clock and console. */
   readonly live: Tester<R>;
 }
 
 export interface LayerOptions {
-  /** Leave out TestClock and TestConsole, for a block that needs real time. */
   readonly excludeTestServices?: boolean;
 }
 
@@ -291,5 +280,4 @@ export const it: BunTest & Methods = Object.assign(
 
 export const test = it;
 
-/** Builds `layer` once for the block's tests; see the module comment. */
 export const layer = makeLayer;

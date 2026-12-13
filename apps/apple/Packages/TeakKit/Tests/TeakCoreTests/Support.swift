@@ -38,7 +38,6 @@ final class ScriptedTransport: HTTPTransport, FileUploadTransport, @unchecked Se
     }
 }
 
-/// A card as `/v1` answers it: every field the contract requires, then `fields`.
 func wireCard(_ id: String, type: String = "text", _ fields: [String: Any] = [:]) -> [String: Any] {
     let required: [String: Any] = [
         "id": id, "type": type, "title": id, "content": "", "createdAt": 1, "updatedAt": 1, "aiTags": [String](),
@@ -47,13 +46,10 @@ func wireCard(_ id: String, type: String = "text", _ fields: [String: Any] = [:]
     return required.merging(fields) { _, field in field }
 }
 
-/// Reads `json` as `/v1` answers it, through the generated model.
 func wire<Answer: Decodable>(_ type: Answer.Type, _ json: [String: Any]) throws -> Answer {
     try JSONDecoder().decode(Answer.self, from: JSONSerialization.data(withJSONObject: json))
 }
 
-/// The `/v1` route a request calls: `GET https://api.example.test/v1/trash/count` → "GET v1/trash/count".
-/// Empty for a request outside `/v1`, such as a file upload.
 func route(_ request: URLRequest) -> String {
     let path = request.url?.path() ?? ""
     guard let start = path.range(of: "/v1/") else { return "" }
@@ -162,8 +158,6 @@ enum Fixture {
 
     private static let probe = NSLock()
 
-    /// Checks by taking the lock for a moment, so two checks at once would see each
-    /// other: a test's own check races the one `ScriptedActivity` makes as it ends.
     static func isLocked(_ directory: URL) -> Bool {
         probe.withLock {
             let path = directory.appending(path: "workos-session.test.lock").path
@@ -215,17 +209,15 @@ enum Fixture {
     }
 }
 
-/// The repository's root, found from this file: `swift test` runs from the checkout.
 let repositoryRoot = URL(fileURLWithPath: #filePath)
-    .deletingLastPathComponent() // TeakCoreTests
-    .deletingLastPathComponent() // Tests
-    .deletingLastPathComponent() // TeakKit
-    .deletingLastPathComponent() // Packages
-    .deletingLastPathComponent() // apple
-    .deletingLastPathComponent() // apps
+    .deletingLastPathComponent()
+    .deletingLastPathComponent()
+    .deletingLastPathComponent()
+    .deletingLastPathComponent()
+    .deletingLastPathComponent()
+    .deletingLastPathComponent()
     .deletingLastPathComponent()
 
-/// A fixture value: a flag, a word or a list of words.
 enum FixtureValue: Decodable, Equatable, Sendable {
     case bool(Bool)
     case string(String)
@@ -243,8 +235,6 @@ enum FixtureValue: Decodable, Equatable, Sendable {
     }
 }
 
-/// Test cases the TypeScript tests in `packages/shared/__tests__/` and
-/// Android's `core:model` tests read too, so every port runs the same rows.
 enum Fixtures {
     static func load<T: Decodable>(_ name: String, as type: T.Type = T.self) -> T {
         let url = repositoryRoot.appending(path: "packages/shared/__tests__/fixtures/\(name).json")

@@ -4,11 +4,6 @@ import { Effect } from "effect";
 // Teak's upload ceiling.
 export const IMAGES_BINDING_MAX_INPUT_BYTES = 20 * 1024 * 1024;
 
-/**
- * What `use` makes of the source through the Images binding: null when the binding is missing,
- * the source is over its limit or gone, or `use` fails (its body is then
- * cancelled). Only a failure to open the source fails.
- */
 export const imagesBindingOutput = <T, E, R, E2>(
   images: ImagesBinding | undefined,
   sourceSize: number,

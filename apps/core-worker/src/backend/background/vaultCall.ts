@@ -14,19 +14,11 @@ import type { BackgroundContext } from "./context";
 // the run's guard checked first.
 
 export interface VaultCall {
-  /** The context a call runs with in the vault. */
   bg: BackgroundContext;
-  /** Set for a card-processing run: every write checks it first. */
   guard?: WorkflowRpcGuard;
-  /** After every call, done or refused: the vault arms its alarm. */
   settled: () => Promise<void>;
 }
 
-/**
- * Why the vault refused a call, as it crosses RPC: Workers RPC keeps an
- * error's own properties but not its class, so the caller reads `name` and
- * `code`.
- */
 export class VaultCallError extends Error {
   readonly code: string | undefined;
   readonly data: unknown;
@@ -41,7 +33,6 @@ export class VaultCallError extends Error {
   }
 }
 
-/** A refusal's code and data (a `ReadError`'s), or an error's message. */
 const refusal = (error: unknown): VaultCallError => {
   if (error instanceof VaultCallError) {
     return error;
@@ -63,10 +54,6 @@ const refusal = (error: unknown): VaultCallError => {
   );
 };
 
-/**
- * The card still exists and is on the run's processing revision, else the
- * write is refused (`WORKFLOW_RPC_ERROR_CODES`) and the run ends as skipped.
- */
 export const checkGuard = (ctx: WriteContext, guard: WorkflowRpcGuard) => {
   const [row] = vaultRows<{ processingRev: number | null }>(
     ctx.vault.sql<{
@@ -84,7 +71,6 @@ export const checkGuard = (ctx: WriteContext, guard: WorkflowRpcGuard) => {
 };
 
 export interface InVaultOptions<P> {
-  /** The run's guard is required: a call without one is refused. */
   guarded?: boolean;
   /**
    * Work that must await (D1) before the transaction opens; `work` gets
@@ -137,7 +123,6 @@ export const inVault = <T, P = undefined>(
   options: InVaultOptions<P> = {}
 ): Promise<T> => Effect.runPromise(vaultCallWrite(call, work, options));
 
-/** `inVault` for a write that needs the run's guard. */
 export const guarded = <T, P = undefined>(
   call: VaultCall,
   work: (ctx: WriteContext, prepared: P) => T,

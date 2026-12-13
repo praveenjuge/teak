@@ -46,8 +46,6 @@ const MAX_ATTACHMENTS = 50;
 const MAX_SENDER_ROWS = 20;
 export const RECEIPT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const PRUNE_BATCH = 200;
-// Follow-ups for a claim another finalize holds, or for a failed scheduled
-// finalize; every retry of one attachment, rate-limit waits included.
 const MAX_FOLLOW_UPS = 3;
 const MAX_SCHEDULED_RETRIES = 30;
 const RETRY_KIND = "retryEmailAttachment";
@@ -91,13 +89,10 @@ const readSettings = (global: GlobalDb, userId: string) =>
     })
   );
 
-/** The live, verified account an address belongs to, with Save by email on. */
 export const findSender = Effect.fn("email.findSender")(function* (
   global: GlobalDb,
   email: string
 ): Effect.fn.Return<string | null, GlobalDatabaseFailed> {
-  // A deleted account keeps its row and its email; only the live one counts,
-  // and two live ones are ambiguous. Newest first.
   const rows = yield* asGlobalFailure(
     global.sql`SELECT * FROM users WHERE email = ${normalizeIdentityEmail(email)} ORDER BY creation_time DESC LIMIT ${MAX_SENDER_ROWS}`
   );
@@ -113,7 +108,6 @@ export const findSender = Effect.fn("email.findSender")(function* (
     : null;
 });
 
-/** A failure's error code, and a name for the log when it has none. */
 const failureCode = (error: unknown) =>
   errorCode(error) ?? (error instanceof Error ? error.name : "unknown");
 
@@ -160,8 +154,6 @@ const createBodyCard = (
           tags: [EMAIL_TAG],
           type: "text",
         },
-    // An email with words around its link keeps them as a new card's notes;
-    // only a bare link moves an existing card to the top.
     {
       source: "email",
       ...(plan.kind === "link" && plan.notes ? { skipResave: true } : {}),
@@ -303,11 +295,6 @@ const ingestWrite = (
   };
 };
 
-/**
- * One key per delivered email, so a redelivery is recognized: its Message-ID,
- * or, without one, its sender, Date, subject and body. A later resend of the
- * same thing has a new Date and is saved again.
- */
 const inboundMessageKey = Effect.fnUntraced(function* (
   userId: string,
   email: InboundEmail
@@ -326,7 +313,6 @@ const inboundMessageKey = Effect.fnUntraced(function* (
   );
 });
 
-/** One email into the sender's vault: its cards, its pending attachments. */
 export const ingestEmail = Effect.fn("email.ingest")(function* (
   bg: BackgroundContext,
   email: InboundEmail
@@ -371,7 +357,6 @@ export const ingestEmail = Effect.fn("email.ingest")(function* (
       uploads,
     });
   }).pipe(
-    // A refusal thrown in a write is a defect; both answer the same.
     Effect.catchCause((cause) => {
       const error = thrownBy(cause);
       if (errorCode(error) === CARD_ERROR_CODES.RATE_LIMITED) {
@@ -458,10 +443,6 @@ const followUp = Effect.fnUntraced(function* (
   return { status: "in_progress" } as FinalizeOutcome;
 });
 
-/**
- * Finalizes one stored attachment as a card, under the receipt's claim. Its
- * failure is what was thrown (`thrownBy`), the claim released first.
- */
 export const finalizeAttachment = Effect.fn("email.finalizeAttachment")(
   function* (
     bg: BackgroundContext,
@@ -516,7 +497,6 @@ export const finalizeAttachment = Effect.fn("email.finalizeAttachment")(
   }
 );
 
-/** What a failed finalize does: follow up, reschedule, drop, or release. */
 const failedFinalize = Effect.fnUntraced(function* (
   bg: BackgroundContext,
   args: FinalizeAttachmentArgs,
@@ -535,7 +515,6 @@ const failedFinalize = Effect.fnUntraced(function* (
       yield* bg.writing((ctx) => releaseEmailAttachment(ctx, held));
       return { status: "in_progress" } as FinalizeOutcome;
     }
-    // The card bucket refills within a minute; the object stays pending.
     yield* scheduleRetry(
       bg,
       (retryAtOf(error) ?? bg.now() + 60_000) - bg.now(),
@@ -556,7 +535,6 @@ const failedFinalize = Effect.fnUntraced(function* (
   return yield* Effect.fail(error);
 });
 
-/** `finalizeAttachment` as the email handler's answer. */
 export const finalizeAttachmentAnswer = (
   bg: BackgroundContext,
   args: FinalizeAttachmentArgs

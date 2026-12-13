@@ -14,17 +14,10 @@ import { useReorderPinnedCards } from "./useCardMutations";
 
 type PinnedCard = ClientCard;
 
-/** The pinned cards, first to last; undefined while they load. */
 export function usePinnedCards(enabled = true): PinnedCard[] | undefined {
   return useQuery(cardQueries.pinned(enabled ? {} : skipToken)).data;
 }
 
-/**
- * The library's pinned row: whether it shows, its cards, and how a drag
- * reorders them. The grid's own list leaves pinned cards out on the server
- * (`excludePinned`), and a pin's optimistic update takes the card out of it
- * at once.
- */
 export function usePinnedStrip({
   addToFolderId,
   folderId,

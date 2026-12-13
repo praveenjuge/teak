@@ -117,8 +117,6 @@ export const buildTextOnlyDocument = Effect.fnUntraced(function* (
           });
         },
       })
-      // The whole document's text, so a page without a <body> tag keeps its
-      // words; the title and other head text are skipped above.
       .onDocument({
         text(text) {
           if (skipDepth > 0 || !text.text) {

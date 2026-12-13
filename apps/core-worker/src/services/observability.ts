@@ -54,10 +54,6 @@ const devToolsTracer = (
   return tracerLayer(undefined, sampling === "per-call" ? 1 : undefined);
 };
 
-/**
- * The logger and tracer alone, for runs that have no `env` at hand. Their
- * errors still need a boundary with `observabilityLayer` to be reported.
- */
 export const baseObservabilityLayer: Layer.Layer<never> = Layer.mergeAll(
   loggerLayer,
   tracerLayer()

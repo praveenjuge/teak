@@ -8,12 +8,9 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 let write = mock(async (_args: unknown) => null as unknown);
-// The real hooks, over a fake app API: every write goes to `write`. Writes
-// go out one at a time, so one a test leaves waiting is let go after it.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const waiting = new Set<() => void>();
-// Opening a card records it for Recently opened; only edits are under test.
 transport.onCall((call) =>
   call.path === "recordCardOpened"
     ? Promise.resolve(null)

@@ -44,7 +44,6 @@ interface TextSource {
   truncated: boolean;
 }
 
-/** A card's text row of one kind (`getDocumentTextRow`, `getArticleTextRow`). */
 const textRow = (
   ctx: Pick<ReadContext, "vault">,
   cardId: string,
@@ -57,7 +56,6 @@ const textRow = (
       .sql`WHERE card_id = ${cardId} ORDER BY creation_time, id LIMIT ${MAX_TEXT_ROWS_PER_CARD}`
   ).find((row) => row.kind === kind) ?? null;
 
-/** `getCardTextSource`: which stored text a card answers with. */
 const cardTextSource = (
   ctx: Pick<ReadContext, "vault">,
   card: CardDoc,
@@ -132,7 +130,6 @@ export class StoredTextUnreadable extends Data.TaggedError(
 const unreadable = (message: string, cause?: unknown) =>
   new StoredTextUnreadable({ message, ...(cause ? { cause } : {}) });
 
-/** `readDocumentText`: the stored text object, checked against its digest. */
 export const storedText = Effect.fn("storedText")(function* (
   env: ReadEnv,
   key: string
@@ -187,11 +184,9 @@ export const storedText = Effect.fn("storedText")(function* (
   return text;
 });
 
-/** `storedText` as a Promise. */
 export const readStoredText = (env: ReadEnv, key: string): Promise<string> =>
   Effect.runPromise(storedText(env, key));
 
-/** An article with its `teak-image:<n>` tokens as signed image links. */
 const withSignedArticleImages = (
   env: ReadEnv,
   markdown: string,
@@ -201,7 +196,6 @@ const withSignedArticleImages = (
     imageKeys,
     (key) =>
       objectUrl(env, key).pipe(
-        // The article still reads without the image; its token stays a link.
         Effect.catch((failed) =>
           Effect.as(
             Effect.logWarning("[publicApi] article image unavailable", {
@@ -218,7 +212,6 @@ const withSignedArticleImages = (
     )
   );
 
-/** The content answer for a card, or the API's 404 for no stored text. */
 export const cardContent = Effect.fn("cardContent")(function* (
   ctx: Pick<ReadContext, "env" | "vault">,
   card: CardDoc,

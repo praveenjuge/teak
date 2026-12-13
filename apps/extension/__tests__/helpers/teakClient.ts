@@ -38,7 +38,6 @@ export const apiClient = (
     }) as typeof fetch,
   });
 
-/** `apiClient`, as the Effect client the background's Effect code uses. */
 export const apiEffectClient = (
   request: ApiRequest,
   fetchImpl: (
@@ -63,7 +62,6 @@ export const apiEffectClient = (
     }) as typeof fetch,
   });
 
-/** What the API answers for a card, with the fields a test cares about. */
 export const apiCard = (fields: Record<string, unknown> = {}) => ({
   aiTags: [],
   appUrl: "https://app.teak.test/?card=card_1",
@@ -78,7 +76,6 @@ export const apiCard = (fields: Record<string, unknown> = {}) => ({
   ...fields,
 });
 
-/** What the API answers for a signed upload. */
 export const apiUpload = (fileKey: string, uploadUrl: string) => ({
   expiresIn: 600,
   fileKey,

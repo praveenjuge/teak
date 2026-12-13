@@ -17,7 +17,6 @@ import type { TagSummary } from "../lib/api";
 import { runTeak } from "../lib/api";
 import { changeTagWithFeedback } from "../lib/tagOperations";
 
-// Teak's own limit on a tag's length.
 const MAX_TAG_LENGTH = 64;
 
 interface TagChangeProps {

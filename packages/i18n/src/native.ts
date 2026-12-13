@@ -32,11 +32,6 @@ export type NativeMessage =
   | { kind: "plain"; segments: Segment[] }
   | { kind: "plural"; forms: Record<string, Segment[]> };
 
-/**
- * How a message's values are passed in code, fixed by the English message:
- * the plural count first (when there is one), then each other placeholder in
- * the order English first uses it. Translations reorder them by position.
- */
 export interface Arguments {
   count?: string;
   names: string[];
@@ -156,7 +151,6 @@ export interface NativeCatalogs {
 const readJson = (path: string) =>
   Effect.promise(() => Bun.file(path).json()).pipe(Effect.map(flattenCatalog));
 
-/** Every language's web and native messages one platform shows. */
 export const nativeCatalogs = (
   messagesDir: string,
   platform: "apple" | "android"
@@ -182,14 +176,12 @@ export const nativeCatalogs = (
     return { messages, arguments: args };
   });
 
-/** `nativeCatalogs` for the scripts that still await it. */
 export const loadNativeCatalogs = (
   messagesDir: string,
   platform: "apple" | "android"
 ): Promise<NativeCatalogs> =>
   Effect.runPromise(nativeCatalogs(messagesDir, platform));
 
-/** Where a placeholder sits in the values code passes: 1-based. */
 export const position = (args: Arguments, segment: Segment): number => {
   const offset = args.count ? 1 : 0;
   if ("count" in segment) {
@@ -212,7 +204,6 @@ export interface TranslationCall {
   values: number;
 }
 
-/** The end of a string literal starting at `start`, past any `\(…)` or `${…}` inside it. */
 const skipString = (source: string, start: number): number => {
   let index = start + 1;
   while (index < source.length && source[index] !== '"') {

@@ -87,10 +87,6 @@ export function nextRevealedKeys(
   }
 }
 
-/**
- * Where focus goes once a revoked key leaves the list: the key that took its
- * place, else the one above it, else `null` (no keys left).
- */
 export function focusIndexAfterRemoval(
   removedIndex: number,
   remaining: number
@@ -101,7 +97,6 @@ export function focusIndexAfterRemoval(
   return Math.min(removedIndex, remaining - 1);
 }
 
-/** The API answered without the new key. */
 class NoKeyReturned extends Data.TaggedError("NoKeyReturned") {}
 
 interface ApiKeysPanelProps {

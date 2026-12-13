@@ -46,7 +46,6 @@ interface CardsEmptyStateProps {
   hasNoSearchFilters: boolean;
   hiddenCardsHint: ReactNode;
   isFolderView: boolean;
-  /** The cards, or the answer that decides there are none, still load. */
   isLoading: boolean;
   listsTodo: boolean;
   noResults: NoSearchResultsProps;
@@ -55,7 +54,6 @@ interface CardsEmptyStateProps {
   onGoToEverything: () => void;
   onOpenCard: (cardId: string) => void;
   showArchivedOnly: boolean;
-  /** A `like:` or mood search, and how its search by meaning went. */
   similar: {
     anchorPending: boolean;
     like: boolean;

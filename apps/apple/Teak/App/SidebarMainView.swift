@@ -54,7 +54,6 @@ struct SidebarMainView: View {
                 Label(tr("native.tags.title"), icon: "hash").tag(SidebarItem.tags)
                 Label(tr("native.filters.trash"), icon: "trash").tag(SidebarItem.trash)
                 #if os(iOS)
-                // The Mac keeps Settings in its own window, from the app menu and ⌘,.
                 Label(tr("native.settings.title"), icon: "settings").tag(SidebarItem.settings)
                 #endif
                 Section {
@@ -64,7 +63,6 @@ struct SidebarMainView: View {
                             .contextMenu { FolderMenu(folder: folder, prompt: $prompt, actions: actions) }
                     }
                     #if os(macOS)
-                    // A row in Folders: pinned to the sidebar's foot, the Types rows scrolled under it.
                     Button(tr("native.folders.newFolder"), icon: "folder-plus") { prompt = .create }
                         .buttonStyle(.borderless)
                         .foregroundStyle(.secondary)

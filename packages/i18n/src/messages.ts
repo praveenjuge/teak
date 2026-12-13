@@ -30,10 +30,6 @@ const catalogLoaders: Record<
   "zh-Hans": () => import("../messages/zh-Hans.json"),
 };
 
-/**
- * The catalog for a UI locale. A language's catalog may lack a key while a
- * change is in review; English fills it in at render time.
- */
 export const messagesFor = (
   locale: UiLocale
 ): Effect.Effect<PartialMessages> => {

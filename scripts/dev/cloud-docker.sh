@@ -44,7 +44,6 @@ if [[ "${CLAUDE_CODE_REMOTE:-}" != "true" || ! -f "$ca" || "${1:-}" != "build" ]
 fi
 shift
 
-# Take the Dockerfile out of the arguments; the context is the last one.
 original=("$@")
 args=()
 dockerfile=""
@@ -86,8 +85,6 @@ if [[ "$dockerfile" == "-" ]]; then
   cat >"$tmp/Dockerfile.in"
 else
   cp "$dockerfile" "$tmp/Dockerfile.in"
-  # The Dockerfile's own ignore file, so the context is filtered exactly as a
-  # plain build filters it.
   if [[ -f "$dockerfile.dockerignore" ]]; then
     cp "$dockerfile.dockerignore" "$tmp/Dockerfile.dockerignore"
   fi

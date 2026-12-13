@@ -16,7 +16,6 @@ interface Server {
   disconnects: number;
   discoveries: number;
   grants: URLSearchParams[];
-  /** The token endpoint's answer to a refresh. */
   refreshAnswer: () => Response;
 }
 let server: Server;

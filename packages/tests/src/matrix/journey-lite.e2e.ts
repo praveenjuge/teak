@@ -11,13 +11,11 @@ test("signup, create, and search", { timeout: 180_000 }, async ({
   screen,
 }) => {
   const surface = { browser, screen };
-  // Each engine signs up through the hosted pages.
   const account = await createAccount(surface, "matrix", {
     hostedSignIn: true,
   });
   const marker = `matrix-${Date.now()}`;
   await gotoApp(browser, "/");
-  // The card's text, not its button's name, which repeats it.
   await expect(
     screen
       .getByRole("main")
@@ -40,8 +38,6 @@ test("signup, create, and search", { timeout: 180_000 }, async ({
   const savedCard = screen.getByRole("main").getByText(marker).first();
   await expect(savedCard).toBeVisible();
   const search = screen.getByPlaceholder("Search everything");
-  // A phone-sized window folds the search box behind the header's Search
-  // button.
   if (!(await search.isVisible())) {
     await screen.getByRole("button", "Search").click();
   }

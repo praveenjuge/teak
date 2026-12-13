@@ -6,7 +6,6 @@ export interface ReaderTextMap {
   textToRaw: number[];
 }
 
-/** Collapses `raw` the way the server collapses the article's text. */
 export const buildReaderTextMap = (raw: string): ReaderTextMap => {
   let text = "";
   const textToRaw: number[] = [];

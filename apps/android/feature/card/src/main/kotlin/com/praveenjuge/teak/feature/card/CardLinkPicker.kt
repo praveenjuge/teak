@@ -38,10 +38,6 @@ import androidx.compose.ui.unit.dp
 import com.praveenjuge.teak.core.i18n.tr
 import com.praveenjuge.teak.core.model.LinkedCard
 
-/**
- * The note or quote field. In a note, typing `[[` opens a dropdown of cards under it; picking one puts in
- * `[[Title|teak:<id>]]`. Escape, Back or a tap outside closes it.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ContentField(
@@ -54,7 +50,6 @@ internal fun ContentField(
     onDismissPicker: () -> Unit,
 ) {
     var field by remember { mutableStateOf(TextFieldValue(content, TextRange(content.length))) }
-    // A link put in by the ViewModel replaces the text; the cursor goes where it says.
     LaunchedEffect(content, cursor) {
         if (field.text != content) {
             val at = (cursor ?: content.length).coerceIn(0, content.length)

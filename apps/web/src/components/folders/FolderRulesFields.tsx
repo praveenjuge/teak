@@ -166,9 +166,7 @@ export function FolderRulesFields({
   onUndone,
 }: {
   form: FolderRulesForm;
-  /** Any edit, so the dialog can clear a stale save error. */
   onChange: () => void;
-  /** Undo of the last run started; the dialog closes and follows it. */
   onUndone: (runId: NonNullable<FolderRulesForm["lastRun"]>["id"]) => void;
 }) {
   const t = useTranslations("folders.rules");
@@ -215,7 +213,6 @@ export function FolderRulesFields({
   } else if (form.atTagLimit) {
     tagHelp = t("tagsLimit", { max: MAX_FOLDER_AUTO_TAGS });
   }
-  // Counts a tag still being typed, since Save adds it too.
   const hiddenTag = hiddenTagIn(form.nextTags);
   const lastRunText = lastRun ? lastRunSummary(t, lastRun) : null;
 
@@ -398,7 +395,6 @@ export function FolderRulesFields({
 
 type RulesTranslator = TeakTranslator<"folders.rules">;
 
-/** What the last run did, in one sentence. */
 const lastRunSummary = (
   t: RulesTranslator,
   run: NonNullable<FolderRulesForm["lastRun"]>

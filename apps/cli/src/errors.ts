@@ -7,7 +7,6 @@ import {
 } from "teak-sdk";
 import { type CliKey, text } from "./i18n";
 
-/** A failure the CLI itself raises, with the command that gets past it. */
 export class CliError extends TeakApiError {
   next?: string;
 
@@ -23,12 +22,9 @@ export class CliError extends TeakApiError {
 
 export interface ErrorContext {
   apiUrl: string;
-  /** The command that ran, such as "cards get". */
   command?: string;
-  /** The ids the command was given, when its first argument takes ids. */
   ids?: string[];
   now?: number;
-  /** A command's own next step for a usage error, such as search's quoting. */
   usageNext?: string;
 }
 
@@ -36,19 +32,13 @@ export interface ErrorReport {
   code: string;
   message: string;
   next?: string;
-  /** Every bad value, when a command was given more than one. */
   problems?: string[];
-  /** What kind of failure, for a script or agent to branch on. */
   reason: ErrorReason;
   requestId?: string;
   retryAt?: number;
   status?: number;
 }
 
-/**
- * Why a command failed, one stable word a script can branch on without
- * reading the message. `code` stays the API's or the CLI's own code.
- */
 export const ERROR_REASONS = [
   "cancelled",
   "confirmation_required",
@@ -83,13 +73,10 @@ export class InvalidArgumentError extends Data.TaggedError(
   }
 }
 
-/** A required argument, flag or flag value that wasn't given. */
 export class MissingInputError extends InvalidArgumentError {}
 
-/** A destructive command ran where no one can answer its (y/N) question. */
 export class ConfirmationRequiredError extends InvalidArgumentError {}
 
-/** Several bad values at once, reported together. */
 export class InputProblemsError extends InvalidArgumentError {
   problems: string[];
 
@@ -141,7 +128,6 @@ const waitText = (retryAt: number, now: number) => {
   return text("errors.wait.hours", { count: Math.ceil(minutes / 60) });
 };
 
-// Commands whose ids name cards, so a missing one can point at search.
 const takesCardIds = (command?: string) =>
   Boolean(command) &&
   !/^(highlights|tags|folders|export)\b/.test(command ?? "") &&
@@ -289,7 +275,6 @@ export const describeError = (
   };
 };
 
-/** The headline, then the request id to quote, then what to do next. */
 export const formatErrorText = (report: ErrorReport) =>
   [
     report.message,

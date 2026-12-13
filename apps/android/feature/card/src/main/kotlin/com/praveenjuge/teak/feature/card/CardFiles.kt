@@ -52,7 +52,6 @@ class CardFiles @Inject constructor(
         runCatching {
             open(url).use { response ->
                 val source = response.body?.source() ?: return@use null
-                // request() is false once the whole body is buffered, so anything larger is skipped.
                 if (source.request(TEXT_PREVIEW_LIMIT + 1L)) null else source.buffer.readUtf8()
             }
         }.getOrNull()
@@ -70,10 +69,6 @@ class CardFiles @Inject constructor(
         FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     }
 
-    /**
-     * A card's document in the cache, for reading in the app. It's kept while that card is the one being read,
-     * so reopening it doesn't download again; opening another card's document replaces it.
-     */
     suspend fun cachedDocument(url: String, cardId: String, extension: String): File = withContext(Dispatchers.IO) {
         val directory = File(context.cacheDir, DOCUMENTS_DIRECTORY).apply { mkdirs() }
         val name = "${cardId.replace(unsafeNameCharacters, "_")}.$extension"

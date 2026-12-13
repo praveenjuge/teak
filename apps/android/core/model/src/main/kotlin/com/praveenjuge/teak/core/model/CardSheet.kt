@@ -21,7 +21,6 @@ sealed interface ShareTarget {
 object CardSheet {
     private val sizeUnits = listOf("B", "KB", "MB", "GB")
 
-    /** As `formatBytes` (`packages/shared/utils/formatBytes.ts`): 1024 steps, one decimal under 10 of a unit past bytes. */
     fun formatFileSize(bytes: Double, locale: Locale = Locale.getDefault()): String {
         if (!(bytes.isFinite() && bytes > 0)) return "0 B"
         var value = bytes
@@ -40,7 +39,6 @@ object CardSheet {
         return "$number ${sizeUnits[unit]}"
     }
 
-    /** As `formatClockTime` (`apps/web/src/lib/clockTime.ts`): "1:05", and "1:02:05" past an hour. */
     fun formatDuration(seconds: Double): String {
         val whole = if (seconds.isFinite() && seconds > 0) floor(seconds).toLong() else 0L
         val hours = whole / 3600
@@ -52,7 +50,6 @@ object CardSheet {
     fun isPdf(card: Card): Boolean =
         card.fileMetadata?.mimeType == "application/pdf" || card.fileMetadata?.fileName?.lowercase()?.endsWith(".pdf") == true
 
-    /** The site a link is on, as search's `site:` reads it, shown in Unicode: "例え.jp", not "xn--r8jz45g.jp". */
     fun hostname(url: String?): String? = UrlHost.normalize(url)?.let(UrlHost::forDisplay)
 
     private fun sanitizeFileName(name: String): String? {
@@ -74,11 +71,9 @@ object CardSheet {
         return "download-$now${extension?.let { ".$it" }.orEmpty()}"
     }
 
-    /** A file's language and kind as the server writes them, then counts: "12 slides", "1 folder". */
     fun fileFacts(card: Card): List<UiText> {
         val file = card.fileMetadata ?: return emptyList()
         val preview = file.preview
-        // The server writes `kind` in English, so it's compared with the type's English name.
         val written = listOfNotNull(file.language, file.kind).filter { it.isNotEmpty() && it.lowercase() != card.type.wireName }
         return written.map(UiText::verbatim) + listOfNotNull(
             preview?.slideCount?.let { UiText.of("native.details.slides", count = it.toInt()) },
@@ -134,7 +129,6 @@ object CardSheet {
         } ?: ShareTarget.None
     }
 
-    /** A title someone typed first, then the page's own, as the web's `resolveLinkTitle`. */
     fun linkTitle(card: Card): UiText {
         val preview = card.metadata?.linkPreview?.takeIf { it.status == "success" }
         val edited = card.metadataTitle.takeIf { card.metadataTitleEdited == true }

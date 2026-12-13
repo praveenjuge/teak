@@ -45,7 +45,6 @@ export const parseTikTokVideoUrl = (url: string): TikTokVideoRef | null => {
 export const isTikTokVideoUrl = (url: string): boolean =>
   parseTikTokVideoUrl(url) !== null;
 
-/** TikTok ids carry their creation time in seconds in the top 32 bits. */
 export const tikTokIdToIsoDate = (id: string): string | undefined =>
   Result.try(() => {
     const seconds = Number(BigInt(id) / BigInt(2 ** 32));

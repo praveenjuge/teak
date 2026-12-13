@@ -15,15 +15,12 @@ import { Effect, Option, Result, Schema } from "effect";
 // object hibernates, and the keep-alive pings are answered by the runtime
 // itself (`setWebSocketAutoResponse`) without waking it.
 
-/** What a live socket remembers across hibernation. */
 interface LiveAttachment {
   /** When the socket opened, ms: sockets older than `LIVE_MAX_AGE_MS` close. */
   readonly openedAt: number;
-  /** The open `WatchLibrary` requests' ids. */
   readonly watches: ReadonlyArray<string | number>;
 }
 
-/** The tag every live socket is accepted with. */
 const LIVE_TAG = "live";
 
 /**
@@ -32,13 +29,10 @@ const LIVE_TAG = "live";
  */
 export const LIVE_MAX_AGE_MS = 60 * 60 * 1000;
 
-/** At most this many live sockets per account (open tabs, extension). */
 export const LIVE_MAX_SOCKETS = 32;
 
-/** How long writes are gathered into one change. */
 const FLUSH_DELAY_MS = 50;
 
-/** The most card ids one change names; past it, a change asks for a resync. */
 const MAX_CARD_IDS = 200;
 
 /**
@@ -63,7 +57,6 @@ const encodeChange = Schema.encodeSync(LibraryChange);
 
 const RequestId = Schema.Union([Schema.String, Schema.Number]);
 
-/** The client frames the vault acts on; others (`Ack`, `Eof`) are ignored. */
 const ClientFrame = Schema.Union([
   Schema.Struct({
     _tag: Schema.tag("Request"),
@@ -84,8 +77,6 @@ const attachmentOf = (ws: WebSocket): LiveAttachment =>
 
 const send = (ws: WebSocket, message: unknown) =>
   Effect.sync(() => {
-    // A socket closing as we send: its close handler cleans up.
-
     Result.try(() => ws.send(JSON.stringify(message)));
   });
 
@@ -95,7 +86,6 @@ const chunk = (requestId: string | number, change: LibraryChange) => ({
   values: [encodeChange(change)],
 });
 
-/** Makes the runtime answer keep-alive pings itself, without waking the object. */
 export const answerLivePings = (state: DurableObjectState) => {
   state.setWebSocketAutoResponse(
     new WebSocketRequestResponsePair(LIVE_PING_FRAME, LIVE_PONG_FRAME)
@@ -109,7 +99,6 @@ export const answerLivePings = (state: DurableObjectState) => {
 export const acceptLive = (state: DurableObjectState): Response => {
   const open = state.getWebSockets(LIVE_TAG);
   if (open.length >= LIVE_MAX_SOCKETS) {
-    // The oldest goes; its app reconnects only if it is still open.
     open[0]?.close(4008, "Too many live connections");
   }
   const { 0: client, 1: server } = new WebSocketPair();
@@ -125,7 +114,6 @@ export const acceptLive = (state: DurableObjectState): Response => {
   });
 };
 
-/** A frame from a live socket: subscribe, unsubscribe or ping. */
 export const liveMessage = (ws: WebSocket, data: string | ArrayBuffer) =>
   Effect.gen(function* () {
     const text =
@@ -178,7 +166,6 @@ const onFrame = (
             watches: [...attachment.watches, frame.id],
           } satisfies LiveAttachment);
         }),
-        // Anything may have changed while the app wasn't listening.
         send(
           ws,
           chunk(
@@ -193,16 +180,10 @@ const onFrame = (
   }
 };
 
-/** What the vault gathers between flushes. */
 export interface LiveFeed {
-  /** A document of `table` was written; flushed to subscribers shortly. */
   readonly note: (table: string, id: string) => void;
 }
 
-/**
- * The vault's live feed: writes are noted as they happen (rolled-back ones
- * too, which only costs a needless read) and sent as one change per burst.
- */
 export const liveFeed = (state: DurableObjectState): LiveFeed => {
   const cardIds = new Set<string>();
   const tables = new Set<string>();

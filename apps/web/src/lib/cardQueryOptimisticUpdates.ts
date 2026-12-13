@@ -50,9 +50,6 @@ export function cardMatchesSearchQuery(
       showTrashOnly: query.trashed,
       styleFilters: query.style as VisualStyle[] | undefined,
       tag: query.tag,
-      // Every card here came back from the server for this search, so a
-      // match on text the client lacks (a PDF's text, a meaning match)
-      // still holds.
       textMatchedByServer: true,
       types: query.type,
     }).length === 1
@@ -421,8 +418,6 @@ const listsNewestFirst = (sort: LibraryQuery["sort"]) =>
   sort === undefined || sort === "newest";
 
 export function addCardToSearchQueries(client: AppStore, newCard: ClientCard) {
-  // The grid reads pages; a new card belongs on the first page of a list
-  // ordered newest first, not inside a ranked search.
   for (const { query, data, queryKey } of searchesIn(client)) {
     const [first, ...rest] = data.pages;
     if (

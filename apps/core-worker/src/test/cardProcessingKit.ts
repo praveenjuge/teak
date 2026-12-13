@@ -22,7 +22,6 @@ import {
   type VaultBinding,
 } from "./fakeVault";
 
-/** Runs a card-processing step Effect the way a workflow step does. */
 export const runStep = <A, E>(effect: Effect.Effect<A, E, WorkflowServices>) =>
   runInWorkflow({}, effect);
 
@@ -292,7 +291,6 @@ export const createCardVault = (
       record(processingStatus as Record<string, unknown>);
       merge(card as FakeCard, processingStatus as Record<string, unknown>);
       Object.assign(card as FakeCard, fields);
-      // The backend keeps the transcript in its text rows and its length on the card.
       if (typeof fields.aiTranscript === "string") {
         Object.assign(card as FakeCard, {
           aiTranscriptCharCount: fields.aiTranscript.length,

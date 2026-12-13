@@ -50,7 +50,6 @@ const GRID_SEMANTIC_TIMEOUT_MS = 5000;
 
 type CacheTable = typeof searchRelevanceResults | typeof semanticSearchResults;
 
-/** `findCachedResult`. */
 const findEntry = <T>(
   ctx: WriteContext,
   table: CacheTable,
@@ -61,7 +60,6 @@ const findEntry = <T>(
     sql`${whereClause(eq(table.key, key))} ${orderBy(asc(table.creationTime), asc(table.id))} LIMIT 1`
   );
 
-/** `writeCachedResult`. */
 const writeEntry = (
   ctx: WriteContext,
   table: CacheTable,
@@ -75,7 +73,6 @@ const writeEntry = (
   }
 };
 
-/** `storeRanking`. */
 const storeRanking = (
   ctx: WriteContext,
   key: string,
@@ -102,7 +99,6 @@ const storeRanking = (
   return ranking;
 };
 
-/** `storeScores`: false while the account is being deleted. */
 const storeScores = (
   ctx: WriteContext,
   key: string,
@@ -140,7 +136,6 @@ const storeScores = (
   return true;
 };
 
-/** The cache writes a search action makes, each a write of its own. */
 const cacheWriter = (ctx: AccountContext): SearchCacheWriter => ({
   spend: () =>
     ctx.vault((w) => spendLimit(w, "semanticSearch", { key: w.teakUserId }).ok),
@@ -149,7 +144,6 @@ const cacheWriter = (ctx: AccountContext): SearchCacheWriter => ({
   storeScores: (key, scores) => ctx.vault((w) => storeScores(w, key, scores)),
 });
 
-/** `semanticSearchFor`: the caller's meaning request, or null. */
 const semanticSearchFor = (
   ctx: AccountContext,
   args: { folderId?: string; folderQuery?: string; searchQuery: string }

@@ -73,8 +73,6 @@ public struct FileCredentialLock: CredentialLock {
 }
 
 private final class LockHold: @unchecked Sendable {
-    /// How long expiry waits for a cancelled operation to unlock on its own. An
-    /// expiry handler has about a second before the watchdog steps in.
     static let grace: TimeInterval = 0.5
 
     enum Attempt { case locked, busy, failed }

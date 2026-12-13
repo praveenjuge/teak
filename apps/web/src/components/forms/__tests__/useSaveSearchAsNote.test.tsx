@@ -10,7 +10,6 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const saves: unknown[] = [];
 let finishSave: (() => void) | undefined;
 const { TestRouter } = await import("@/__tests__/helpers/router");
-// The real hooks, over a fake app API: a save waits for `finishSave`.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 transport.onCall((call) => {

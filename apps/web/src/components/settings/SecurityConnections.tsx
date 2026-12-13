@@ -24,7 +24,6 @@ import {
   type SettingsTileTone,
 } from "./SettingsSection";
 
-// Product names, the same in every language.
 const BROWSER_NAMES: Record<string, string> = {
   chrome: "Chrome",
   edge: "Edge",
@@ -41,7 +40,6 @@ const SYSTEM_NAMES: Record<string, string> = {
 };
 const MOBILE_SYSTEMS = new Set(["android", "ios", "ipados"]);
 
-/** A device's name in the UI's language, from the parts the server sends. */
 export function deviceName(
   session: Pick<DeviceSession, "agent" | "name">,
   t: ConnectionsTranslator
@@ -62,7 +60,6 @@ export function deviceName(
   return os ? t("deviceOn", { browser, os }) : browser;
 }
 
-/** This device first, then the rest in the server's order (newest first). */
 function orderDeviceSessions<T extends { current: boolean }>(
   sessions: T[]
 ): T[] {

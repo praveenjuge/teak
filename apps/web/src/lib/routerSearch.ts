@@ -6,8 +6,6 @@ import { libraryQuery } from "./libraryUrl";
 export const parseSearch = (search: string): Record<string, string> =>
   Object.fromEntries(new URLSearchParams(search));
 
-// Written the way the library writes its links (`libraryQuery`), so the URL
-// the router commits matches the one the page compares it with.
 export const stringifySearch = (search: Record<string, unknown>): string => {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(search)) {

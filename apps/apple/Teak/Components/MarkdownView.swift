@@ -48,7 +48,6 @@ struct MarkdownView: View {
             Divider()
         case let .list(items):
             VStack(alignment: .leading, spacing: 6) {
-                // Keyed by text rather than position, so a ticked task moves to its new place.
                 ForEach(KeyedItem.keyed(items)) { keyed in
                     let item = keyed.item
                     if let checked = item.checked {
@@ -73,8 +72,6 @@ struct MarkdownView: View {
             Button {
                 toggleTask?(item)
             } label: {
-                // The box alone is a small target, so the button takes the gap up to the text, and on iOS a little
-                // above and below too (macOS hit-tests a button within its frame).
                 Image(icon: checked ? "square-check-solid" : "square")
                     .foregroundStyle(checked ? Color.accentColor : .secondary)
                     .contentTransition(.symbolEffect(.replace))
@@ -98,7 +95,6 @@ struct MarkdownView: View {
         .accessibilityAction { toggleTask?(item) }
     }
 
-    /// `weight` is the weight the surrounding text is set in, which runs with a font of their own keep.
     private func inline(_ text: String, _ style: Font.TextStyle, weight: Font.Weight? = nil) -> Text {
         guard let cardLinks, CardLinks.mayHaveCardLinks(text) else { return Text(attributed(text, style, weight)) }
         let source = text as NSString
@@ -116,8 +112,6 @@ struct MarkdownView: View {
     private func attributed(_ text: String, _ style: Font.TextStyle, _ weight: Font.Weight?) -> AttributedString {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         var result = (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
-        // A text style's italic and monospaced design don't reach a custom font, so emphasis and code name their
-        // font at the text style's size: Allo's oblique for the weight around it, and SF Mono.
         for run in result.runs {
             guard let intent = run.inlinePresentationIntent, !intent.isDisjoint(with: [.emphasized, .code]) else { continue }
             let code = intent.contains(.code)
@@ -125,7 +119,6 @@ struct MarkdownView: View {
             let bold = intent.contains(.stronglyEmphasized)
             let font: Font
             if code {
-                // SF Mono sets larger than Allo at one size, so code steps down, as on the web.
                 let mono = Font.system(size: size * 0.9, design: .monospaced)
                 font = bold ? mono.bold() : weight.map { mono.weight($0) } ?? mono
             } else {
@@ -139,8 +132,6 @@ struct MarkdownView: View {
 
     private static let pieceLength = 40000
 
-    /// `text` in pieces of at most `pieceLength` characters, split at a line break, a sentence or a word: a single
-    /// Text taller than the largest layer the system draws comes out blank.
     private static func pieces(_ text: String) -> [String] {
         guard text.utf16.count > pieceLength else { return [text] }
         var pieces: [String] = []
@@ -191,7 +182,6 @@ private struct KeyedItem: Identifiable {
     let id: String
     let item: MarkdownListItem
 
-    /// Each item keyed by its depth and text, numbered when the same text repeats.
     static func keyed(_ items: [MarkdownListItem]) -> [KeyedItem] {
         var seen: [String: Int] = [:]
         return items.map { item in
@@ -231,7 +221,6 @@ private struct MarkdownTableView: View {
     }
 
     private func cellView(_ text: String, weight: Font.Weight?) -> some View {
-        // Filling the column's width lets the header row's fill run edge to edge.
         CappedWidth(maxWidth: 280) { cell(text, weight) }
             .frame(minWidth: 48, maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12)
@@ -239,8 +228,6 @@ private struct MarkdownTableView: View {
     }
 }
 
-/// Gives its content its own width up to `maxWidth`, wrapping longer text, even where the width on offer is
-/// unlimited, as inside a sideways scroll.
 private struct CappedWidth: Layout {
     let maxWidth: CGFloat
 

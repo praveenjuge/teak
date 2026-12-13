@@ -1,5 +1,4 @@
 export interface VideoCaptions {
-  /** Made by the site's speech recognition rather than a person. */
   auto: boolean;
   language: string;
   text: string;

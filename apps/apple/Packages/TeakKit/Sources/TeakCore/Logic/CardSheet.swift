@@ -80,7 +80,6 @@ public enum CardSheet {
             preview?.archiveFileCount.map { tr("native.details.files", count: Int($0)) },
             preview?.archiveDirectoryCount.map { tr("native.details.folders", count: Int($0)) },
         ].compactMap { $0 }.filter { !$0.isEmpty }
-        // The server writes `kind` in English, so it's compared with the type's English name.
         return facts.filter { $0.lowercased() != card.type.rawValue }
     }
 

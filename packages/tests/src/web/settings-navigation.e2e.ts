@@ -22,7 +22,6 @@ test("keeps home's draft, search and scroll through settings round trips from si
   await expect(
     screen.getByText("Saved while settings was open").first()
   ).toBeVisible();
-  // Home remounts on the way back; the composer restores its stored draft.
   await expect(draft).toHaveText("Navigation draft — do not save");
 
   for (let index = 0; index < 10; index++) {
@@ -54,8 +53,6 @@ test("keeps home's draft, search and scroll through settings round trips from si
   });
   await expect(screen.getByRole("heading", "Settings")).toBeVisible();
   await browser.back();
-  // Home remounts and reads the search from its URL, which shows its words
-  // as chips.
   await expect(screen.getByRole("button", "Remove navigation")).toBeVisible();
   await expect(screen.getByRole("button", "Remove search")).toBeVisible();
   await screen.getByRole("button", "Clear all").click();
@@ -116,7 +113,6 @@ test("Settings pages link to each other and back through the breadcrumb", async 
   webAccount: _signedIn,
 }) => {
   await gotoApp(browser, "/");
-  // The loading skeleton has a main landmark too, before the shortcuts listen.
   await expectVault({ browser, screen });
   await browser.keyboard.press("g");
   await browser.keyboard.press("s");

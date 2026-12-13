@@ -8,10 +8,6 @@ import {
   uniqueIndex,
 } from "../../schema/table";
 
-// Cards and the rows that hang off one card. No table names an owner:
-// every row in a vault is its owner's.
-
-/** A user's cards. */
 export const cards = sqliteTable(
   "cards",
   {
@@ -77,7 +73,6 @@ export const cards = sqliteTable(
     createdAt: whole("created_at").notNull(),
     savedAt: whole("saved_at").notNull(),
     updatedAt: whole("updated_at").notNull(),
-    /** When someone last opened the card in a Teak app, for `sort=opened`. */
     openedAt: whole("opened_at"),
   },
   (t) => [
@@ -146,11 +141,6 @@ const ftsContentFields = () => ({
   creationTime: real("creation_time").notNull(),
 });
 
-/**
- * `cardSearchDocuments`: the text a card is found by. FTS5 indexes
- * `searchable_text` and `ocr_text` as `card_search_fts` (migration
- * 0002_card_search_fts), kept in step by triggers on this table.
- */
 export const cardSearchDocuments = sqliteTable(
   "card_search_documents",
   {
@@ -175,10 +165,6 @@ export const cardSearchDocuments = sqliteTable(
   ]
 );
 
-/**
- * `cardTextContents`: a document's, article's or transcript part's
- * text. FTS5 indexes `text` as `card_text_fts`, kept in step by triggers.
- */
 export const cardTextContents = sqliteTable(
   "card_text_contents",
   {
@@ -198,7 +184,6 @@ export const cardTextContents = sqliteTable(
   ]
 );
 
-/** `cardSearchTags`: one row per tag on a card, for tag filters and counts. */
 export const cardSearchTags = sqliteTable(
   "card_search_tags",
   {
@@ -279,7 +264,6 @@ export const cardEmbeddings = sqliteTable(
   ]
 );
 
-/** `cardLinks`: `[[Title|teak:<id>]]` links between text cards. */
 export const cardLinks = sqliteTable(
   "card_links",
   {
@@ -294,7 +278,6 @@ export const cardLinks = sqliteTable(
   ]
 );
 
-/** `highlights`: passages highlighted in a link's article. */
 export const highlights = sqliteTable(
   "highlights",
   {
@@ -315,7 +298,6 @@ export const highlights = sqliteTable(
   (t) => [index("highlights_card_created").on(t.cardId, t.createdAt)]
 );
 
-/** `linkedPdfs`: a PDF a link points at, saved as its own card. */
 export const linkedPdfs = sqliteTable(
   "linked_pdfs",
   {
@@ -336,7 +318,6 @@ export const linkedPdfs = sqliteTable(
   ]
 );
 
-/** `linkChecks`: whether a link's page is still there. */
 export const linkChecks = sqliteTable(
   "link_checks",
   {
@@ -351,7 +332,6 @@ export const linkChecks = sqliteTable(
   (t) => [index("link_checks_card").on(t.cardId)]
 );
 
-/** `cardTombstones`: cards deleted for good, for API change feeds. */
 export const cardTombstones = sqliteTable(
   "card_tombstones",
   {

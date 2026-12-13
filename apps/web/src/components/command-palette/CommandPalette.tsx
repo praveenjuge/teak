@@ -71,13 +71,11 @@ export type PaletteCardsState =
   | { status: "error" }
   | { status: "ready"; cards: PaletteCard[] };
 
-// Key hints mean nothing on a touch screen without a keyboard.
 export const SHORTCUT_HINT_CLASS = "ml-auto pointer-coarse:hidden";
 
 const CARD_SCORE = 0.5;
 const SEARCH_ALL_SCORE = 0.01;
 
-/** Whether `search`'s characters appear in `text` in order. */
 const isSubsequence = (text: string, search: string): boolean => {
   let at = 0;
   for (const char of text) {
@@ -91,11 +89,6 @@ const isSubsequence = (text: string, search: string): boolean => {
   return false;
 };
 
-/**
- * How well `search` matches a row's label, then its other keywords: 1 for the
- * label itself, less for a prefix, a word's prefix, a substring, a keyword,
- * and least for the letters in order ("stg" finds Settings). 0 hides it.
- */
 export function scorePaletteMatch(
   label: string,
   search: string,
@@ -173,10 +166,6 @@ interface RankedGroup {
   score: number;
 }
 
-/**
- * The groups with only the rows the query matches, best first, and the
- * groups ordered by their best row. An empty query keeps every row in place.
- */
 export function rankPaletteGroups(
   groups: readonly PaletteGroup[],
   query: string
@@ -219,7 +208,6 @@ interface CommandPaletteResultsProps {
   onSelect: (command: CommandPaletteCommand) => void;
   pathname?: string | null;
   query: string;
-  /** The Settings pages to offer; Plan is left out where billing is off. */
   settingsSections?: readonly SettingsSection[];
 }
 
@@ -479,7 +467,6 @@ function usePaletteCards(query: string, pathname: string | null) {
     () => (active ? paletteCardSearchArgs(debounced, pathname) : skipToken),
     [active, debounced, pathname]
   );
-  // Only the first page shows; a failure shows in place.
   const {
     data: firstPage,
     error,

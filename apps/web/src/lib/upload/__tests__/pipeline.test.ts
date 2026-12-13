@@ -27,7 +27,6 @@ const stall: Fetch = (_input, init) =>
 const ok = (headers: Record<string, string> = {}) =>
   Promise.resolve(new Response(null, { status: 200, headers }));
 
-/** `effect` sending over `fetch`. */
 const withFetch = <A, E>(
   fetch: Fetch,
   effect: Effect.Effect<A, E, HttpClient.HttpClient>

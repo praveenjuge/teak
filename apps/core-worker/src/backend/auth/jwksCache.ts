@@ -27,7 +27,6 @@ const MAX_KEY_SETS = 16;
 const REFETCH_COOLDOWN_MS = 30_000;
 const FETCH_TIMEOUT = Duration.seconds(5);
 
-/** The keys couldn't be read: not the token's fault. */
 export class JwksUnavailable extends Data.TaggedError("JwksUnavailable")<{
   readonly cause: unknown;
   readonly url: string;
@@ -37,10 +36,8 @@ export class JwksUnavailable extends Data.TaggedError("JwksUnavailable")<{
   }
 }
 
-/** Where a token's verification key comes from. */
 export type KeySet = Jwks.Jwks["Service"];
 
-/** A verified token's claims, every one of them. */
 export type JwtClaims = Readonly<Record<string, unknown>>;
 
 interface CachedKeySet {
@@ -81,12 +78,10 @@ const readKeySet = Effect.fn("Jwks.read")(function* (
 
 const keySets = new Map<string, CachedKeySet>();
 
-/** Forgets every cached key set (tests). */
 export const clearKeySets = () => {
   keySets.clear();
 };
 
-/** Reads the set at `url` in this request and keeps it on success. */
 const freshKeySet = (url: string) =>
   readKeySet(url).pipe(
     Effect.provide(vendorHttpClient()),
@@ -147,11 +142,9 @@ export const remoteKeySet = (url: string): KeySet =>
       }).pipe(Effect.withSpan("Jwks.key")),
   });
 
-/** A fixed key set (tests, and keys handed over in configuration). */
 export const localKeySet = (keySet: Jwks.KeySet): Effect.Effect<KeySet> =>
   Jwks.makeLocal(keySet);
 
-/** True when the keys couldn't be read, so no token can be checked. */
 export const isKeySetUnavailable = (error: unknown): boolean =>
   error instanceof JoseError.JoseError &&
   error.reason._tag === "KeySetUnavailable";

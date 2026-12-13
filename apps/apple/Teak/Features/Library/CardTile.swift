@@ -12,7 +12,6 @@ struct CardTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             content
-            // A link shows its match above its title; other cards under what they show.
             if card.type != .link, let match = card.highlightMatch { HighlightExcerpt(match: match).padding(.bottom, 12) }
         }
             .frame(width: width, alignment: .leading)
@@ -185,8 +184,6 @@ private struct PricePill: View {
     }
 }
 
-/// The highlight a search matched, in search results only: two lines of its passage or its note, with the matched
-/// word marked in highlight yellow, as on the web.
 private struct HighlightExcerpt: View {
     let match: HighlightMatch
     @Environment(\.colorScheme) private var colorScheme
@@ -208,7 +205,6 @@ private struct HighlightExcerpt: View {
     private var excerpt: AttributedString {
         let parts = match.parts
         var word = AttributedString(parts.match)
-        // The web's `--highlight`, light and dark.
         word.backgroundColor = colorScheme == .dark
             ? Color(red: 0x61 / 255, green: 0x49 / 255, blue: 0x0C / 255).opacity(0.6)
             : Color(red: 1, green: 0xEB / 255, blue: 0x94 / 255)

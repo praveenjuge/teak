@@ -58,7 +58,6 @@ function DialogContent({
       <DialogPrimitive.Popup
         className={cn(
           "data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 bg-background data-closed:animate-out data-open:animate-in data-closed:fill-mode-forwards fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-2xl border p-6 shadow-lg duration-200 outline-none sm:max-w-lg",
-          // The title leaves room for the Close button in the corner.
           showCloseButton && "[&_[data-slot=dialog-title]]:pr-8",
           className
         )}

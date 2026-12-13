@@ -11,7 +11,6 @@ import { as, V1 } from "./v1";
 // a spec saved is left behind (the prod checks rely on it). A card the spec
 // already deleted is fine.
 
-/** Moves the card to Trash, then deletes it for good, ignoring "gone". */
 export const purgeCard = Effect.fn("purgeCard")(function* (cardId: string) {
   const v1 = yield* V1;
   const path = `/v1/cards/${encodeURIComponent(cardId)}`;
@@ -29,10 +28,6 @@ export const purgeCard = Effect.fn("purgeCard")(function* (cardId: string) {
   }
 });
 
-/**
- * Removes the card when the scope closes, as the caller now: for a card
- * made some other way (the web app, the CLI, bulk create).
- */
 export const cleanUpCard = (
   cardId: string
 ): Effect.Effect<void, never, V1 | Scope.Scope> =>
@@ -50,10 +45,6 @@ export const cleanUpCard = (
     );
   });
 
-/**
- * A card made with `createCard`, removed when the scope closes: the
- * contract's answer.
- */
 export const scopedCard = (
   input: V1CallInput<"createCard">
 ): Effect.Effect<V1CallAnswer<"createCard">, never, V1 | Scope.Scope> =>

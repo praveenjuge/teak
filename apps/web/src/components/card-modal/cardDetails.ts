@@ -49,14 +49,12 @@ const editedAfterProcessing = (card: {
   updatedAt: number;
 }) => card.updatedAt - card.createdAt > PROCESSING_WINDOW_MS;
 
-/** Saving a link you already have moves `savedAt` (and `updatedAt`) to now. */
 const savedAgainAt = (card: { createdAt: number; savedAt?: number }) =>
   card.savedAt !== undefined &&
   card.savedAt - card.createdAt > PROCESSING_WINDOW_MS
     ? card.savedAt
     : undefined;
 
-/** An edit date that is only the save again's own write isn't an edit. */
 const editedAt = (card: {
   createdAt: number;
   savedAt?: number;

@@ -52,7 +52,6 @@ class DiskOfflineCopiesTest {
         store.session = Tokens.session(userId = userId, expiresAtMillis = Long.MAX_VALUE / 2)
         val sessions = SessionManager(store, NoAuthApi, NoBootstrap, backgroundScope, Clock { 0 }).apply { restore() }
         return DiskOfflineCopies(context, OkHttpClient(), sessions, backgroundScope).also { copies ->
-            // Nothing is kept or read until the signed-in account claims the copies.
             eventually { copies.changes.value > 0 }
         }
     }
@@ -108,7 +107,6 @@ class DiskOfflineCopiesTest {
         copies.update(pdf("/files/b.pdf", signature = "two"))
         eventually { server.requestCount == 2 && copies.file("c1")?.readText() == "%PDF-1.7 old" }
 
-        // Later updates (new signatures, as the server sends) keep trying until the new file is in.
         eventually {
             copies.update(pdf("/files/b.pdf", signature = "three"))
             copies.file("c1")?.readText() == "%PDF-1.7 new"
@@ -140,7 +138,6 @@ class DiskOfflineCopiesTest {
         store.session = Tokens.session(userId = "user_1", expiresAtMillis = Long.MAX_VALUE / 2)
         val sessions = SessionManager(store, NoAuthApi, NoBootstrap, backgroundScope, Clock { 0 }).apply { restore() }
 
-        // Read straight away, before the claim has had a chance to run.
         val copies = DiskOfflineCopies(context, OkHttpClient(), sessions, backgroundScope)
 
         assertEquals("Kept", copies.card("c5")?.content)

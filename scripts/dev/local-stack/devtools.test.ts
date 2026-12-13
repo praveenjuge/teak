@@ -3,7 +3,6 @@ import type { ServerWebSocket } from "bun";
 import { Effect, Exit, Scope } from "effect";
 import { devToolsOn, startDevToolsRelay } from "./devtools.ts";
 
-/** A stand-in for the DevTools panel: records what it gets, can talk back. */
 const panelGot: string[] = [];
 let panelSocket: ServerWebSocket<unknown> | undefined;
 const panel = Bun.serve({

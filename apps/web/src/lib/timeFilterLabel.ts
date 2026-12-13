@@ -15,10 +15,6 @@ const RELATIVE_KEYS = {
 const isRelativeLabel = (label: string): label is keyof typeof RELATIVE_KEYS =>
   Object.hasOwn(RELATIVE_KEYS, label);
 
-/**
- * The date pill for a search's date words, in the UI language. People type
- * the words in English ("this week"); English keeps the parser's label.
- */
 export const timeFilterLabel = (
   filter: TimeFilter,
   t: TeakTranslator<"search.dates">,

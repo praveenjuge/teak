@@ -59,7 +59,6 @@
 }
 
 @custom-variant dark (&:is(.dark *));
-/* A card in the main grid, not the Pinned strip. */
 @custom-variant card-grid (:where([data-slot="card-grid"]) &);
 
 @theme inline {
@@ -196,19 +195,11 @@
   }
 }
 
-/*
- * Keyboard focus. Components draw their ring with `focus-visible:ring-*`
- * utilities, mostly at half opacity in a pale grey that vanishes on white and
- * on red buttons. These rules sit outside every layer, so they win over those
- * utilities: the ring takes the full-strength focus colour, and shows at once
- * instead of fading in with `transition-all`.
- */
 :focus-visible {
   --tw-ring-color: var(--focus-ring);
   outline-color: var(--focus-ring);
 }
 
-/* A selected card keeps its red selection ring (drawn thicker) while focused. */
 [data-card-id][aria-pressed="true"]:focus-visible {
   --tw-ring-color: var(--primary);
 }
@@ -247,8 +238,6 @@
   --teak-toast-error: oklch(0.704 0.191 22.216);
 }
 
-/* Highlights in the reader: one calm color, a step stronger for the one
-   flashed or open. Body text keeps AA contrast on both, in both themes. */
 :root {
   --highlight: oklch(0.94 0.11 95);
   --highlight-active: oklch(0.87 0.15 92);

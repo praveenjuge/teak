@@ -234,7 +234,6 @@ describe("an upload in parts", () => {
       error: "Upload has incomplete parts",
     });
 
-    // The same file again resumes the session, with only the missing parts.
     const resumed = await writeApp(
       world,
       "fileUploads:prepareMultipartUpload",
@@ -293,7 +292,6 @@ describe("an upload in parts", () => {
       success: true,
       cardId: expect.any(String),
     });
-    // The session ends with its card, and the joined source goes.
     expect(documents(world, vault.fileUploadSessions)).toEqual([]);
     expect(deletedKeys()).toEqual([uploadKey]);
   });

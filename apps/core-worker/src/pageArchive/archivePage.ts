@@ -33,11 +33,8 @@ import { FilesBucket, R2ReadFailed } from "../services/filesBucket";
 
 export type ArchivePageEnv = LinkPageEnv & { BUCKET: R2Bucket };
 
-/** Leaves the step's 5 minutes room to write and record the copy. */
 const ARCHIVE_DEADLINE_MS = 3 * 60 * 1000;
-/** The least time the fetcher gets, however long the page took to read. */
 const ARCHIVE_MIN_TIMEOUT_MS = 30_000;
-/** Past the fetcher's own deadline: the fetches it started, and the render. */
 const ARCHIVE_RENDER_ALLOWANCE_MS = 45_000;
 
 const cardsRoot = (key: string): string | null => {
@@ -69,7 +66,6 @@ export const parseArchivePageParams = (
     const root = cardsRoot(destinationKey);
     const parsed =
       typeof snapshotKey === "string" ? parseCardObjectKey(snapshotKey) : {};
-    // Only the same account's pending snapshot uploads may be read.
     if (
       typeof snapshotKey !== "string" ||
       !isValidObjectKey(snapshotKey) ||
@@ -112,7 +108,6 @@ const failureFromPage = (
   }
 };
 
-/** The extension's gzipped page, or null when it's gone or too big. */
 const readSnapshot = (
   bucket: R2Bucket,
   key: string
@@ -142,7 +137,6 @@ type FetcherArchive =
     }
   | { reason: string; skipped: true };
 
-/** The copy the link fetcher builds from `gzipped`, or why it read nothing. */
 const buildInFetcher = (
   env: ArchivePageEnv,
   job: FetcherArchiveJob,
@@ -263,7 +257,6 @@ export const archivePage = (
     };
   });
 
-/** `archivePage` for async code, throwing what it threw before. */
 export const runArchivePage = (
   env: ArchivePageEnv,
   params: FilesArchivePageParams

@@ -16,7 +16,6 @@ import { currentStack, type StackState } from "./stack-state.ts";
 
 const ROOT = join(import.meta.dir, "../..");
 
-/** The running E2E stack, or an error that says how to start one. */
 export const loadE2eStack = (root = ROOT): StackState => {
   const { phase, state } = currentStack(root);
   if (phase !== "ready" || state?.mode !== "e2e") {
@@ -39,13 +38,11 @@ export const loopbackUrl = (path: string, origin: string) => {
   return url;
 };
 
-/** The emulator refused a management call. */
 export class EmulatorRefused extends Schema.TaggedError<EmulatorRefused>()(
   "EmulatorRefused",
   { message: Schema.String }
 ) {}
 
-/** One call to the emulator's management API on this machine. */
 const emulator = Effect.fn("emulator")(function* (
   origin: string,
   path: string,
@@ -78,12 +75,10 @@ const emulator = Effect.fn("emulator")(function* (
 
 export interface E2eUrls {
   appOrigin: string;
-  /** The Core Worker's edge proxy, where the apps call the app API. */
   edgeApiUrl: string;
   emulatorOrigin: string;
 }
 
-/** The URLs the native apps use against a running E2E stack. */
 export const e2eUrls = (stack: StackState): E2eUrls => ({
   appOrigin: stack.urls.appOrigin,
   edgeApiUrl: edgeApiUrl(stack.ports),
@@ -97,7 +92,6 @@ export interface E2eSession {
   urls: E2eUrls;
 }
 
-/** A fresh, verified emulator account, signed in by password. */
 export const makeSession = Effect.fn("makeSession")(function* (label: string) {
   const stack = loadE2eStack();
   const urls = e2eUrls(stack);

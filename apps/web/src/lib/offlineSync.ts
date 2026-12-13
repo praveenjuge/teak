@@ -8,14 +8,12 @@ import { V1Failed } from "./v1Errors";
 // its own by `OfflineSync`). This part is what the writes need: it holds
 // none of the journal's code.
 
-/** The device's journal, while one is open for the signed-in person. */
 export interface OfflineJournal {
   readonly write: (event: SyncEvent) => Effect.Effect<void, unknown>;
 }
 
 let journal: OfflineJournal | null = null;
 
-/** Opens writes to `next`; the answer closes them again. */
 export const setOfflineJournal = (next: OfflineJournal) => {
   journal = next;
   return () => {
@@ -25,7 +23,6 @@ export const setOfflineJournal = (next: OfflineJournal) => {
   };
 };
 
-/** Whether the browser says it has no network. */
 const browserOffline = () =>
   typeof navigator !== "undefined" && navigator.onLine === false;
 

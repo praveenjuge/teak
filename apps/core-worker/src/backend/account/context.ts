@@ -20,13 +20,11 @@ import { refuse, type WriteContext } from "../writes/context";
 // statement and a vault write commit separately, so each handler orders them so
 // a failure leaves nothing half done that a retry can't finish.
 
-/** Deployment values these writes read beyond the reads' own. */
 export interface AccountEnv extends ReadEnv {
   POLAR_ACCESS_TOKEN?: string;
   /** `sandbox` or `production`. */
   POLAR_SERVER?: string;
   POLAR_WEBHOOK_SECRET?: string;
-  /** Where the vault's backups are, which deletion removes. */
   VAULT_BACKUPS?: R2Bucket;
   WORKOS_API_BASE_URL?: string;
   WORKOS_API_KEY?: string;
@@ -41,14 +39,11 @@ export interface AccountContext {
   env: AccountEnv;
   global: GlobalDb;
   now: number;
-  /** The owner's reads, for answers built as the ported reads build them. */
   read: ReadContext;
   requestUrl: string;
   /** The verified session; null for a signed-out call. */
   session: SessionCaller | null;
-  /** The session's Teak owner; null when it resolves to none. */
   teakUserId: string | null;
-  /** Runs `work` as one write in the owner's vault. */
   vault: <T>(work: (ctx: WriteContext) => T) => Promise<T>;
   /**
    * `vault` as an Effect: refused signed out, failing with D1's error when
@@ -59,7 +54,6 @@ export interface AccountContext {
   ) => Effect.Effect<T, ReadError | GlobalDatabaseFailed>;
 }
 
-/** What an account write answers with: a Promise, or a program. */
 export type AccountOutcome = Promise<unknown> | Effect.Effect<unknown, unknown>;
 
 export interface AccountWrite<A = unknown> {
@@ -67,7 +61,6 @@ export interface AccountWrite<A = unknown> {
   run: (ctx: AccountContext, args: A) => AccountOutcome;
 }
 
-/** An account write with typed arguments. */
 export const accountWrite = <S extends AppArgs<unknown>>(
   args: S,
   run: (ctx: AccountContext, args: S["Type"]) => AccountOutcome
@@ -95,7 +88,6 @@ export const requireOwner = (
   return { session: ctx.session, teakUserId: ctx.teakUserId };
 };
 
-/** `requireOwner` as an Effect, failing with the refusal. */
 export const owner = (
   ctx: AccountContext
 ): Effect.Effect<{ session: SessionCaller; teakUserId: string }, ReadError> =>
@@ -103,5 +95,4 @@ export const owner = (
     ? Effect.succeed({ session: ctx.session, teakUserId: ctx.teakUserId })
     : Effect.fail(refuse("UNAUTHENTICATED", "User must be authenticated"));
 
-/** A plain `Error`: the app API answers it with a 500. */
 export const failure = (message: string) => new Error(message);

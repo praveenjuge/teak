@@ -14,18 +14,9 @@ export const EMULATOR_COOKIE_PASSWORD =
 export const coreWorkerOrigin = (ports: Pick<StackPorts, "coreWorker">) =>
   `http://127.0.0.1:${ports.coreWorker}`;
 
-/**
- * The API every client of the stack calls: the local Core Worker's edge
- * proxy, as teakvault.com/api. It answers on the web app's host name (its
- * API_PUBLIC_HOST), so it is reached as `localhost`.
- */
 export const edgeApiUrl = (ports: Pick<StackPorts, "coreWorker">) =>
   `http://localhost:${ports.coreWorker}/api`;
 
-/**
- * `TEAK_DEV_PUBLIC_URL`'s origin: an https URL that forwards to this
- * checkout's web port, such as an Amp orb portal. Anything else is refused.
- */
 export const devPublicOrigin = (value: string | undefined) => {
   if (!value) {
     return;

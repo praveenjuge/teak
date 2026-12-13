@@ -9,8 +9,6 @@ import {
 } from "../test/vaultScenario";
 import { exportDownloadUrl } from "./exports";
 
-// Export download links and import failure samples.
-
 const DAY = 24 * 60 * 60 * 1000;
 let world: Scenario;
 

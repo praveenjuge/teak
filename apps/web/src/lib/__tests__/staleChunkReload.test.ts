@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { reloadOnStaleChunk } from "../staleChunkReload";
 
-// `stored` is the tab's session storage, which a reload keeps.
 function fakeWindow({
   storageBlocked = false,
   stored = new Map<string, string>(),
@@ -47,7 +46,6 @@ describe("a code-split file missing after a deploy", () => {
     const page = fakeWindow();
     let time = 1000;
     reloadOnStaleChunk(page.target, () => time);
-    // A route's component and its error screen are two files.
     expect(page.failChunk()).toBe(true);
     time += 30;
     expect(page.failChunk()).toBe(true);
@@ -59,7 +57,6 @@ describe("a code-split file missing after a deploy", () => {
     let time = 1000;
     reloadOnStaleChunk(first.target, () => time);
     first.failChunk();
-    // The reloaded page fails too.
     const reloaded = fakeWindow({ stored: first.stored });
     reloadOnStaleChunk(reloaded.target, () => time);
     time += 2000;
@@ -84,7 +81,6 @@ describe("a code-split file missing after a deploy", () => {
     page.leave();
     expect(page.failChunk()).toBe(false);
     expect(page.reloads()).toBe(0);
-    // The person stayed (they cancelled the unsaved-draft prompt).
     time += 10_000;
     expect(page.failChunk()).toBe(true);
     expect(page.reloads()).toBe(1);

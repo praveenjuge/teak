@@ -16,7 +16,6 @@ import { HttpAnswer } from "./route";
 // the app turns a failure into its 500. The router is built once, when the
 // app is created.
 
-/** The request as the Worker got it, with its `env` and `ctx`. */
 export class WorkerRequest extends Context.Service<
   WorkerRequest,
   {
@@ -26,14 +25,12 @@ export class WorkerRequest extends Context.Service<
   }
 >()("teak/WorkerRequest") {}
 
-/** What a route may use: the request, the bindings and config. */
 export type RouteServices =
   | Bindings
   | HttpRouter.RouteContext
   | TeakConfig
   | WorkerRequest;
 
-/** A route's handler: the request in, a Response out. */
 export type RouteHandler = (
   request: WorkerRequest["Service"]
 ) => Effect.Effect<Response, unknown, RouteServices>;
@@ -47,7 +44,6 @@ const rawResponses = new WeakMap<
   Response
 >();
 
-/** The route's answer, `HttpAnswer` included, as the router serves it. */
 const served = (
   method: string,
   path: string,
@@ -82,7 +78,6 @@ const served = (
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS" | "*";
 
-/** A route: method, path (`/v1/cards/:cardId`, `/app/*`) and handler. */
 export interface WebRoute {
   readonly handler: RouteHandler;
   readonly method: Method;
@@ -95,7 +90,6 @@ export const route = (
   handler: RouteHandler
 ): WebRoute => ({ handler, method, path });
 
-/** `routes` under `prefix`: `/dev` + `/seed` is `/dev/seed`. */
 export const prefixed = (
   prefix: `/${string}`,
   routes: readonly WebRoute[]
@@ -117,11 +111,9 @@ export const guarded = (
     handler: (request) => Effect.andThen(guard(request), each.handler(request)),
   }));
 
-/** The request's query parameter `name`, if it has one. */
 export const queryParam = (request: Request, name: string) =>
   new URL(request.url).searchParams.get(name) ?? undefined;
 
-/** The request's JSON body, or null when it has none or isn't JSON. */
 export const jsonBody = <A = Record<string, unknown>>(request: Request) =>
   Effect.tryPromise(() => request.json() as Promise<A>).pipe(
     Effect.orElseSucceed(() => null)
@@ -134,7 +126,6 @@ const withoutBody = (response: Response) =>
     statusText: response.statusText,
   });
 
-/** Registers `routes` with the router. */
 export const routesLayer = (routes: readonly WebRoute[]) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
@@ -145,14 +136,9 @@ export const routesLayer = (routes: readonly WebRoute[]) =>
     })
   );
 
-/** The request's path parameter `name`. */
 export const pathParam = (name: string) =>
   Effect.map(HttpRouter.params, (params) => params[name] ?? "");
 
-/**
- * The app's routes as one Effect per request; built once. Answers null for
- * a request no route took.
- */
 export const makeRouter = (routes: readonly WebRoute[]) => {
   const httpEffect = Effect.runSync(
     HttpRouter.toHttpEffect(routesLayer(routes)).pipe(
@@ -174,7 +160,6 @@ export const makeRouter = (routes: readonly WebRoute[]) => {
       Effect.map((response) => {
         const answered =
           rawResponses.get(response) ?? HttpServerResponse.toWeb(response);
-        // HEAD runs the GET route (HttpRouter), without its body.
         return request.request.method === "HEAD"
           ? withoutBody(answered)
           : answered;

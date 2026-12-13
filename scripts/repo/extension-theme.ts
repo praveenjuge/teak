@@ -11,7 +11,6 @@ const ROOT = join(import.meta.dir, "../..");
 export const EXTENSION_THEME_PATH = "apps/extension/theme.css";
 const WEB_THEME_PATH = "apps/web/src/styles/theme.css";
 
-/** The tokens the popup's `@theme` block reads. */
 const TOKENS = [
   "--radius",
   "--background",
@@ -39,7 +38,6 @@ const BLOCKS = {
   ".dark": /^\.dark \{\n([\s\S]*?)^\}/gm,
 } as const;
 
-/** The custom properties every top-level `:root` or `.dark` block declares. */
 const tokens = (css: string, selector: keyof typeof BLOCKS) => {
   const values = new Map<string, string>();
   for (const [, body] of css.matchAll(BLOCKS[selector])) {

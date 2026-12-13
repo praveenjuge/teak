@@ -40,7 +40,6 @@ describe("UserVault", () => {
       "INSERT INTO card_text_contents (id, creation_time, card_id, kind, text, char_count, truncated) VALUES ('t', 1, 'c', 'document', 'some text', 9, 0)"
     );
     expect(vault.checkSearchIndexes()).toBeNull();
-    // A write that went around the triggers.
     db.run("DROP TRIGGER card_text_contents_fts_delete");
     db.run("DELETE FROM card_text_contents");
     expect(vault.checkSearchIndexes()).toMatch(/^card_text_fts: /);
@@ -86,8 +85,6 @@ describe("UserVault", () => {
       platform: "web",
       teakUserId: "teak_born_here",
     });
-    // The onboarding cards wait in the outbox: the alarm that sends them is
-    // set now, not at the account's first write.
     expect(alarm()).toBeGreaterThanOrEqual(before);
     expect(alarm()).toBeLessThanOrEqual(Date.now() + 1000);
   });

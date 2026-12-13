@@ -60,8 +60,6 @@ export const parseVimeoUrl = (rawUrl: string): VimeoVideoRef | null => {
       id = segments[1];
     }
   } else if (isVimeoHost(url.hostname, "vimeo.com")) {
-    // Only the paths that name one video; a showcase, album or channel page
-    // also ends in digits.
     for (const prefix of VIDEO_PATH_PREFIXES) {
       const rest = segments.slice(prefix.length);
       if (
@@ -94,7 +92,6 @@ const VimeoTextTrack = Schema.Struct({
 });
 export type VimeoTextTrack = typeof VimeoTextTrack.Type;
 
-/** The part of the player config that lists the video's text tracks. */
 const VimeoPlayerConfig = Schema.fromJsonString(
   Schema.Struct({
     request: looseField(
@@ -110,11 +107,6 @@ const isAuto = (track: VimeoTextTrack) =>
 const isEnglish = (track: VimeoTextTrack) =>
   (track.lang ?? "").toLowerCase().split("-")[0] === "en";
 
-/**
- * The track to read: one a person made before an automatic one; captions
- * (usually the spoken language) before subtitles (usually translations);
- * then English, then the uploader's default, then the first.
- */
 export const chooseVimeoTrack = (
   tracks: readonly VimeoTextTrack[]
 ): VimeoTextTrack | undefined => {
@@ -161,12 +153,10 @@ const languageRank = (track: VimeoTextTrack): number => {
   return track.default ? 1 : 2;
 };
 
-/** Why a video has no captions here; ends the lookup with that reason. */
 class CaptionMiss extends Data.TaggedError("CaptionMiss")<{
   reason: CaptionMissReason;
 }> {}
 
-/** A failed fetch as a miss: the site's status says which, when it answered. */
 const missFor =
   (reasonOf: (status: number) => CaptionMissReason) =>
   (error: RemoteFetchError) =>

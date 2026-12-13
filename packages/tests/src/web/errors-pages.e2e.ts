@@ -44,7 +44,6 @@ describe("Pages that can't be shown", () => {
     screen,
     webAccount: _signedIn,
   }) => {
-    // Each page load, and every error screen it shows, as the tab sees them.
     await browser.addInitScript(() => {
       const log = (entry: string) => {
         const seen = JSON.parse(sessionStorage.getItem("e2e:pages") ?? "[]");
@@ -60,9 +59,6 @@ describe("Pages that can't be shown", () => {
       }).observe(document, { childList: true, subtree: true });
     });
     await gotoApp(browser, "/settings");
-    // Import & export's code-split files, a component and its error screen,
-    // are gone the first time they're asked for, as after a deploy; the
-    // reloaded page gets them.
     const asked = new Set<string>();
     await browser.route(/\/assets\/data-[^/]+\.js$/, (route) => {
       const first = !asked.has(route.request.url);

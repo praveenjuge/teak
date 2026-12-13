@@ -15,7 +15,6 @@ import { type DispatchRow, registerDispatchKind } from "./dispatch";
 // - `deleteAnalyticsPerson`: a deleted account's PostHog person, events and
 //   recordings (`accountDeletion/analytics.ts`).
 
-/** Values only these sends read. */
 export interface PurgeEnv extends BackgroundEnv {
   POSTHOG_PERSON_DELETION_API_KEY?: string;
   POSTHOG_PROJECT_ID?: string;
@@ -66,7 +65,6 @@ export class AnalyticsDeletionFailed extends Data.TaggedError(
   }
 }
 
-/** The part of `bulk_delete`'s answer Teak reads. */
 const BulkDeleteAnswer = Schema.Struct({
   deletion_errors: Schema.optional(
     Schema.Array(Schema.Struct({ step: Schema.optional(Schema.Unknown) }))
@@ -124,7 +122,6 @@ const deletePostHogPerson = Effect.fn("PostHog.deletePerson")(function* (
   }
 });
 
-/** `deletePostHogPerson`: skipped where analytics aren't captured. */
 export const analyticsPersonDeletion = Effect.fn("purges.analyticsPerson")(
   function* (env: PurgeEnv, row: DispatchRow, fetcher?: typeof fetch) {
     const { distinctId } = (row.params ?? {}) as { distinctId?: string };
@@ -156,7 +153,6 @@ export const analyticsPersonDeletion = Effect.fn("purges.analyticsPerson")(
   }
 );
 
-/** `analyticsPersonDeletion` as a Promise. */
 export const deleteAnalyticsPerson = (
   ...args: Parameters<typeof analyticsPersonDeletion>
 ): Promise<void> => Effect.runPromise(analyticsPersonDeletion(...args));

@@ -17,7 +17,6 @@ const DOTS_ONLY_REGEX = /^\.+$/;
 
 const WikipediaImage = Schema.Struct({ source: looseField(Schema.String) });
 
-/** The fields Teak reads from the REST API's page summary. */
 const WikipediaSummary = Schema.Struct({
   description: looseField(Schema.String),
   extract: looseField(Schema.String),
@@ -79,7 +78,6 @@ export const readWikipediaSummary = (
     ]),
     summary: summaryText(summary.extract),
   };
-  // A disambiguation page lists other pages; it has no picture of its own.
   const imageUrl = disambiguation
     ? undefined
     : (httpsUrlOn(summary.originalimage?.source, "wikimedia.org") ??

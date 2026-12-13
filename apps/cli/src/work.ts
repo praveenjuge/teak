@@ -40,9 +40,6 @@ import {
   stderr,
 } from "./runtime";
 
-// The work behind the card, tag and auth commands that isn't in library.ts:
-// each takes the command's plain options and writes its answer.
-
 type ListMode = "list" | "search" | "favorites" | "pinned" | "similar";
 
 export const listingJson = <T extends object>(
@@ -51,8 +48,6 @@ export const listingJson = <T extends object>(
 ): T | (T & { seed: number }) =>
   seed === undefined ? page : { ...page, seed };
 
-// Only search text someone typed can miss meaning search; repeated --tag
-// filters join the search too, but have no meaning to look for.
 const meaningSearchSkipped = (
   page: CardsPage,
   options: Record<string, unknown>
@@ -89,15 +84,12 @@ const emptyListingMessage = (
   mode: ListMode,
   options: Record<string, unknown>
 ) => {
-  // `list --favorited` and `list --similar-to` are the favorites and similar
-  // listings by another name.
   let kind = mode;
   if (mode === "list" && options.similarTo) {
     kind = "similar";
   } else if (mode === "list" && options.favorited === true) {
     kind = "favorites";
   }
-  // Say what the filters found, not that the whole collection is empty.
   if (kind === "search" || hasFilters(options)) {
     return kind === "search" && !hasFilters({ ...options, query: undefined })
       ? text("list.empty.search")
@@ -188,13 +180,11 @@ export const writeCards = Effect.fn("writeCards")(function* <
   }
 });
 
-/** While a listing goes on: the option that continues it, on stderr. */
 export const writeNextPage = (cursor: string | null, options: GlobalOptions) =>
   !options.json && cursor !== null
     ? stderr(`${text("list.nextPage", { cursor })}\n`)
     : Effect.void;
 
-/** One card as a change answers it: JSON, or its line. */
 const printCard = (card: Card, options: GlobalOptions) =>
   print(options.json ? card : formatCardLines([card]), options);
 

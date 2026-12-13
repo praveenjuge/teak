@@ -69,7 +69,6 @@ let ids = 0;
 const fallbackId = (length: number) =>
   (++ids).toString(16).padStart(length, "0");
 
-/** An Effect span backed by a Workers custom span. */
 export class CloudflareSpan extends Tracer.NativeSpan {
   readonly cf: CfSpan;
 
@@ -97,8 +96,6 @@ export class CloudflareSpan extends Tracer.NativeSpan {
     super.attribute(key, value);
     const cfValue = attributeValue(value);
     if (cfValue !== undefined) {
-      // A span the runtime already closed takes no attributes.
-
       Result.try(() => this.cf.setAttribute(key, cfValue));
     }
   }
@@ -135,10 +132,6 @@ const startCfSpan = (
   return api.startSpan(name);
 };
 
-/**
- * The tracer over `api` (the runtime's `tracing`). Unsampled spans and a
- * runtime without custom spans fall back to Effect's own in-memory spans.
- */
 export const makeCloudflareTracer = (api: CfTracing): Tracer.Tracer => {
   const withActiveSpan = api.withActiveSpan?.bind(api);
   return Tracer.make({
@@ -202,11 +195,6 @@ const loadRuntimeTracing = (): Promise<CfTracing | undefined> => {
  */
 export const TRACE_SAMPLE_RATE = 0.05;
 
-/**
- * Tracing off: spans are no-ops and steps skip the tracer. It sets both
- * references, as `tracerFor` does, so a run given the logger twice (a
- * boundary and its bindings) follows the inner choice whole.
- */
 export const untracedLayer: Layer.Layer<never> = Layer.mergeAll(
   Layer.succeed(References.TracerEnabled, false),
   Layer.succeed(Tracer.Tracer, Tracer.nativeTracer)
@@ -238,17 +226,10 @@ export const tracerLayer = (
     )
   );
 
-/** Whether every run is traced: `bun run dev` with Effect DevTools sets it. */
 export const TraceEveryRun = Context.Reference<boolean>("teak/TraceEveryRun", {
   defaultValue: () => false,
 });
 
-/**
- * `self` traced in `TRACE_SAMPLE_RATE` of calls, for a runtime built once and
- * used for many runs (the vault's, built when it wakes): its layer traces
- * every run (`tracerLayer` at rate 1), and this turns tracing off for the
- * rest, so the rate holds per call rather than per wake.
- */
 export const sampleRun =
   (random: () => number = Math.random) =>
   <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>

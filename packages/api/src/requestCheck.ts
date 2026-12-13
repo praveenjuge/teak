@@ -9,10 +9,6 @@ import { v1Endpoint } from "./httpApi";
 import { decodeRequest, leafMessage, leaves } from "./issues";
 import { API_OPERATIONS } from "./openapi/document";
 
-// What the `/v1` contract makes of a request's query and JSON body, decoded
-// as `HttpApiBuilder` decodes them: `null` when it takes them, or the
-// refusal the API answers with.
-
 export interface V1Refusal {
   code: "BAD_REQUEST" | "INVALID_INPUT";
   error: string;

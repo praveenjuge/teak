@@ -32,7 +32,6 @@ import {
   userDoc,
 } from "./vaultScenario";
 import { documents, testSession } from "./writeCalls";
-// Registers the `import` and `cleanupImport` outbox kinds.
 import "../../workflows/import/vault/runs";
 import { fakeCoreBindings } from "./coreBindings";
 import { coreOps } from "./coreOps";
@@ -45,7 +44,6 @@ import { coreOps } from "./coreOps";
 export const NOW = Date.now();
 
 export interface ImportWorld {
-  /** What the outbox handed the Core Worker (test/coreBindings.ts). */
   bindings: ReturnType<typeof fakeCoreBindings>;
   coreAnswers: Record<string, (params: Record<string, unknown>) => unknown>;
   coreCalls: { op: string; params: Record<string, unknown> }[];
@@ -54,7 +52,6 @@ export interface ImportWorld {
 
 export const kit = {} as ImportWorld;
 
-/** Gives every test a fresh world; call it once at a test file's top. */
 export const setUpImportWorld = (): ImportWorld => {
   beforeEach(() =>
     Effect.runPromise(
@@ -78,7 +75,6 @@ export const setUpImportWorld = (): ImportWorld => {
   return kit;
 };
 
-/** The Core Worker's ops over `CORE`, answering what each test sets. */
 const fakeCore = coreOps({
   fetch: (_url: string, init?: RequestInit) =>
     Effect.runPromise(
@@ -134,7 +130,6 @@ const asResponse = (response: ReturnType<typeof appAnswer>) => ({
   body: JSON.parse(response.body) as any,
 });
 
-/** An import action, run as `runAccountWrite` runs it for the owner. */
 export const action = (name: AppApiFunctionName, args: unknown, now = NOW) =>
   Effect.runPromise(
     Effect.gen(function* () {
@@ -165,7 +160,6 @@ export const action = (name: AppApiFunctionName, args: unknown, now = NOW) =>
     })
   );
 
-/** `dataImport:recordImportPart`, run as `runAppWrite` runs it. */
 export const recordPart = (args: unknown, now = NOW) =>
   Effect.runPromise(
     Effect.gen(function* () {
@@ -190,11 +184,9 @@ export const recordPart = (args: unknown, now = NOW) =>
 export const background = (now = NOW) =>
   backgroundContext(kit.world.writeStores, env(), TEAK_USER, () => now);
 
-/** The import Workflow's call to one of the vault's methods, settled. */
 export const call = (name: string, args: Record<string, unknown>, now = NOW) =>
   settle(() => callVault(background(now), { args, name }));
 
-/** A call's value; throws its message when it was refused. */
 export const value = <T = any>(answer: Settled): T => {
   if (!answer.ok) {
     throw new Error(answer.error.message);
@@ -248,7 +240,6 @@ export const recordBothParts = (jobId: string) =>
     })
   );
 
-/** A job the Workflow is running, staged as `markQueued` leaves it. */
 export const stagedJob = (fields: Record<string, unknown> = {}) =>
   Effect.runPromise(
     Effect.gen(function* () {

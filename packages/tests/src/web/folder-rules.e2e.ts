@@ -17,8 +17,6 @@ test("folder rules tag a folder's cards with Undo, and file new matching cards",
   // composers while the page swaps.
   await expectVault({ browser, screen });
 
-  // A folder without rules shows only "Add a rule"; tags saved there go on
-  // the cards already in it, and Undo takes them back.
   await screen.getByRole("link", "Start here").click();
   await screen.getByRole("button", "Edit folder").click();
   const dialog = screen.getByRole("dialog", "Edit folder");
@@ -44,8 +42,6 @@ test("folder rules tag a folder's cards with Undo, and file new matching cards",
   await expect(dialog.getByRole("button", "Save")).toBeDisabled();
   await dialog.getByRole("button", "Cancel").click();
 
-  // An auto-file rule files a note saved later, once Teak has read it, and
-  // gives it the folder's tags.
   await screen.getByRole("button", "New folder").first().click();
   await screen.getByLabel("New folder name").fill("Birds");
   await screen.getByLabel("New folder name").press("Enter");
@@ -66,16 +62,11 @@ test("folder rules tag a folder's cards with Undo, and file new matching cards",
     "A kestrel hovering over the meadow"
   );
   await screen.getByRole("link", "Birds").click();
-  // The new card shows on Everything too, so it can match before the folder
-  // page loads; wait for the folder's own search box first. The Birds page
-  // visited earlier can stay mounted but hidden, so match the visible box.
   await expect(
     screen.getByPlaceholder("Search Birds", { visible: true })
   ).toBeVisible({
     timeout: 30_000,
   });
-  // The card is a button named by its type and text; clicking the bare text
-  // can resolve to a hidden copy of it while the list settles.
   const filed = screen.getByRole(
     "button",
     "Text: A kestrel hovering over the meadow"

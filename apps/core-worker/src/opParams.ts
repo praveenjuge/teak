@@ -22,7 +22,6 @@ export const optionalString = (
   return typeof value === "string" && value ? value : null;
 };
 
-/** An object key under one of the bucket's roots, or INVALID_INPUT. */
 export const objectKeyParam = (params: RawOpParams, name = "key"): string => {
   const key = requiredString(params, name);
   if (!isValidObjectKey(key)) {
@@ -31,7 +30,6 @@ export const objectKeyParam = (params: RawOpParams, name = "key"): string => {
   return key;
 };
 
-/** A source and a different destination in the same user's folder. */
 export const derivedKeyParams = (params: RawOpParams) => {
   const sourceKey = objectKeyParam(params, "sourceKey");
   const destinationKey = objectKeyParam(params, "destinationKey");
@@ -44,7 +42,6 @@ export const derivedKeyParams = (params: RawOpParams) => {
   return { destinationKey, sourceKey };
 };
 
-/** One more destination beside `derivedKeyParams`', when it is set. */
 export const optionalDerivedKey = (
   params: RawOpParams,
   name: string,
@@ -66,7 +63,6 @@ export const optionalDerivedKey = (
   return value;
 };
 
-/** A title the AI ops read, at most 2,000 characters. */
 export const optionalTitle = (params: RawOpParams): string | null => {
   const title = optionalString(params, "title");
   if (title !== null && title.length > 2000) {

@@ -43,7 +43,6 @@ const main = Effect.fn("appleBuildNumber")(function* (filePaths: string[]) {
         "Usage: bun scripts/release/apple-build-number.ts <builds.json> [more-builds.json...]",
     });
   }
-  // The workflow's own asc output files, passed as arguments.
   const responses = yield* Effect.forEach(filePaths, (filePath) =>
     readJson<AppleBuildsResponse>(filePath, filePath)
   );

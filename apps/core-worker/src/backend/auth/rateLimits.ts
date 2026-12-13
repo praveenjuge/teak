@@ -21,7 +21,6 @@ export interface RateLimitRefusal {
   status: 429;
 }
 
-/** `RATE_LIMITED_ERROR`, with `buildRateLimitHeaders`. */
 export const rateLimited = (
   retryAt: number | undefined,
   limit: number
@@ -45,7 +44,6 @@ export const rateLimited = (
   };
 };
 
-/** The shared bucket's key (`INVALID_API_AUTH_BUCKET_KEY`). */
 const INVALID_API_AUTH_KEY = "public-api-invalid-auth";
 
 /** The invalid-credential limiter's `limit` threw. */
@@ -75,10 +73,6 @@ export const invalidAuthLimit = Effect.fn("auth.invalidAuthLimit")(function* (
     : rateLimited(Date.now() + 1000, RATE_LIMIT_CONFIG.invalidApiAuth.capacity);
 });
 
-/**
- * `limitApiRequests`: charges one request to its caller's own limit, in
- * their vault. Null while it holds.
- */
 export const apiRequestLimit = Effect.fn("auth.apiRequestLimit")(
   function* (caller: { rateLimitKey: string; teakUserId: string }) {
     const vaults = yield* Vaults;

@@ -30,13 +30,11 @@ public final class TeakBackend: TeakCaller, @unchecked Sendable {
                 pollInterval: Duration = TeakBackend.pollInterval, bootstrap: TeakAPI.Bootstrap? = nil) {
         self.session = session
         self.pollInterval = pollInterval
-        // Signed out, calls go without a token: the sign-in settings answer anyone, and the rest answer 401.
         api = TeakAPI(baseURL: apiURL, transport: transport, bootstrap: bootstrap) {
             try await session.accessToken(forceRefresh: $0)
         }
     }
 
-    /// Whether the stored session can sign calls in.
     @discardableResult
     public func authenticate() async throws -> AuthOutcome {
         do {
@@ -93,8 +91,6 @@ public final class TeakBackend: TeakCaller, @unchecked Sendable {
         subscribe { [api] in (try await api.raw(request), request.decode) }
     }
 
-    /// A live view over any read: `read` answers the JSON it got, which the view compares with the last, and how
-    /// to read it.
     func subscribe<T: Sendable>(_ read: @escaping @Sendable () async throws -> (Data, @Sendable (Data) throws -> T))
         -> AsyncThrowingStream<T, any Error> {
         AsyncThrowingStream { continuation in
@@ -134,7 +130,6 @@ public final class TeakBackend: TeakCaller, @unchecked Sendable {
     }
 }
 
-/// Wakes the live views that wait on it.
 actor RefreshSignal {
     private(set) var generation = 0
     private var waiters: [UUID: CheckedContinuation<Void, Never>] = [:]
@@ -146,8 +141,6 @@ actor RefreshSignal {
         for waiter in woken.values { waiter.resume() }
     }
 
-    /// Returns once fired after `seen`, after `atMost` when given, or when the task is cancelled. The wait is
-    /// registered before anything can release it, since this actor runs one step at a time.
     func wait(since seen: Int, atMost limit: Duration?) async {
         guard generation == seen else { return }
         let id = UUID()
@@ -171,8 +164,6 @@ actor RefreshSignal {
     }
 }
 
-/// Runs writes one at a time, in the order they were made. Each request gives up after the API's timeout, so
-/// one that never answers fails before the next goes, and no two overlap.
 actor WriteQueue {
     private var last: Task<Void, Never>?
     private var endedAt = Date.distantPast
@@ -193,7 +184,6 @@ actor WriteQueue {
     }
 }
 
-/// Tells each listener whether calls are signed in, and each new one the current answer.
 actor AuthBroadcast {
     private var current = false
     private var listeners: [UUID: AsyncStream<Bool>.Continuation] = [:]

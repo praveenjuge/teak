@@ -43,9 +43,7 @@ export function VideoPreview({ card }: VideoPreviewProps) {
       controls
       // A new URL needs a new element: a <source> change doesn't reload.
       key={fileUrl}
-      // A link that expires mid-playback fails here, not on <source>.
       onError={(event) => fire(media.onError(event.currentTarget))}
-      // A refreshed link carries on from where the old one stopped.
       onLoadedMetadata={(event) => media.resume(event.currentTarget)}
       preload="metadata"
       ref={videoRef}

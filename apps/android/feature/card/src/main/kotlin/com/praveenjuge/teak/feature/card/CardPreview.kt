@@ -73,7 +73,6 @@ private val SWATCH_HEIGHT = 128.dp
 internal fun CardPreview(
     card: Card,
     documentText: String?,
-    /** The card's file kept on the device, as a content link, played or shown instead of the server's. */
     offlineFile: String?,
     onCopyColor: (String) -> Unit,
     onViewDocument: (String) -> Unit,
@@ -100,7 +99,6 @@ internal fun CardPreview(
         CardType.Video -> VideoPreview(card, offlineFile, ratio, modifier)
         CardType.Audio -> AudioPlayer(card.id, offlineFile ?: card.fileUrl, file?.duration, modifier)
         CardType.Text -> TextSurface(modifier) {
-            // The untrimmed note, so a task's line number points at its line in the stored Markdown.
             if (content.isEmpty()) NoContent() else MarkdownText(card.content, onToggleTask = onToggleTask)
         }
         CardType.Quote -> QuotePreview(content.ifEmpty { tr("native.card.noContent") }, modifier)
@@ -185,7 +183,6 @@ private fun QuotePreview(text: String, modifier: Modifier) {
     }
 }
 
-/** Adding and removing a palette's colors from the open card; null in Trash. */
 internal class PaletteEdits(val onAdd: (String) -> Unit, val onRemove: (String) -> Unit)
 
 @Composable
@@ -198,7 +195,6 @@ private fun PaletteSwatches(card: Card, onCopy: (String) -> Unit, edits: Palette
         MediaPlaceholder(Icons.Outlined.Palette, tr("native.card.preview.noColors"), modifier)
         return
     }
-    // The add tile takes the slot after the last swatch, so rows stay even.
     val tiles: List<CardColor?> = if (canAdd) colors + null else colors
     BoxWithConstraints(modifier.fillMaxWidth().clip(MediaShape)) {
         val maxPerRow = (maxWidth / SWATCH_MIN_WIDTH).toInt().coerceIn(1, tiles.size)
@@ -211,7 +207,6 @@ private fun PaletteSwatches(card: Card, onCopy: (String) -> Unit, edits: Palette
                         if (color == null) {
                             AddColorTile(onClick = { adding = true }, modifier = Modifier.weight(1f))
                         } else {
-                            // The view model removes it by its RGB and keeps the stored value for Undo.
                             val remove: (() -> Unit)? = PaletteEdit.storedHex(color)?.takeIf { canRemove }
                                 ?.let { { edits?.onRemove?.invoke(color.hex) } }
                             Swatch(color.hex, onCopy, remove, Modifier.weight(1f))

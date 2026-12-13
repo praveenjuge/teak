@@ -82,7 +82,6 @@ const u64 = (b: Uint8Array, i: number): Effect.Effect<number, OpFailure> => {
 
 const r2Read = <A>(key: string, run: () => A | PromiseLike<A>) =>
   tryCall({
-    // A test bucket can answer synchronously.
     try: run,
     catch: (cause) => new R2ReadFailed({ cause, key }),
   });
@@ -91,7 +90,6 @@ const r2Read = <A>(key: string, run: () => A | PromiseLike<A>) =>
 const cancelBody = (object: R2ObjectBody) =>
   Effect.promise(() => object.body.cancel().catch(() => undefined));
 
-/** `length` bytes of the object from `offset`, all of them or a failure. */
 export const zipRange = Effect.fnUntraced(function* (
   bucket: R2Bucket,
   key: string,
@@ -127,7 +125,6 @@ export const zipRange = Effect.fnUntraced(function* (
   return bytes;
 });
 
-/** The end of central directory record in an archive's `tail`, if any. */
 export const zipEocd = Effect.fnUntraced(function* (
   tail: Uint8Array
 ): Effect.fn.Return<EocdRecord | null, OpFailure> {
@@ -159,7 +156,6 @@ export const zipEocd = Effect.fnUntraced(function* (
   return null;
 });
 
-/** The `count` entries of a central directory. */
 export const zipCentralDirectory = Effect.fnUntraced(function* (
   bytes: Uint8Array,
   count: number
@@ -253,7 +249,6 @@ export interface ZipDirectory {
   sourceEtag: string;
 }
 
-/** The archive's directory, every entry checked as safe to read. */
 export const zipDirectory = Effect.fn("zipDirectory")(function* (
   bucket: R2Bucket,
   key: string,
@@ -416,7 +411,6 @@ export const zipEntryStream = (
         return yield* parseFailed();
       }
       let total = 0;
-      // What the last fed chunk expanded to, handed on before the next.
       let expanded: Uint8Array[] = [];
       const accept = (chunk: Uint8Array) => {
         total += chunk.length;
@@ -427,8 +421,6 @@ export const zipEntryStream = (
       };
       const inflater =
         entry.compressionMethod === 8 ? new Inflate(accept) : null;
-      // Feeds one chunk on and answers what it expanded to: a size failure
-      // or malformed DEFLATE input fails the read.
       const feed = (chunk: Uint8Array, final: boolean) =>
         Effect.try(() => {
           expanded = [];
@@ -505,11 +497,6 @@ export const zipEntryStream = (
     })
   );
 
-/**
- * Hands the entry's expanded bytes to `consume`, chunk by chunk. What
- * `consume` throws ends the read as a defect, so a Promise caller sees it
- * as thrown.
- */
 export const zipEntryChunks = Effect.fn("zipEntryChunks")(function* (
   bucket: R2Bucket,
   key: string,
@@ -524,7 +511,6 @@ export const zipEntryChunks = Effect.fn("zipEntryChunks")(function* (
   );
 });
 
-/** The entry's expanded bytes, at most `limit` of them. */
 export const zipEntry = Effect.fn("zipEntry")(function* (
   bucket: R2Bucket,
   key: string,
@@ -559,7 +545,6 @@ export interface ExtractZipEntryRequest {
   path: string;
 }
 
-/** Copies up to 50 of the archive's entries to their own objects. */
 export const extractZipEntriesEffect = Effect.fn("extractZipEntries")(
   function* (
     bucket: R2Bucket,
@@ -660,7 +645,6 @@ const run = <A>(
     )
   );
 
-/** `zipRange` as a Promise. */
 export const rangeRead = (
   bucket: R2Bucket,
   key: string,
@@ -669,24 +653,20 @@ export const rangeRead = (
   etag?: string
 ): Promise<Uint8Array> => run(zipRange(bucket, key, offset, length, etag));
 
-/** `zipEocd`, run synchronously: it throws the `OpFailure`. */
 export const findEocd = (tail: Uint8Array): EocdRecord | null =>
   Effect.runSync(zipEocd(tail));
 
-/** `zipCentralDirectory`, run synchronously: it throws the `OpFailure`. */
 export const parseCentralDirectory = (
   bytes: Uint8Array,
   count: number
 ): ZipCentralEntry[] => Effect.runSync(zipCentralDirectory(bytes, count));
 
-/** `zipDirectory` as a Promise. */
 export const readZipDirectory = (
   bucket: R2Bucket,
   key: string,
   expectedEtag?: string
 ): Promise<ZipDirectory> => run(zipDirectory(bucket, key, expectedEtag));
 
-/** `zipEntryChunks` as a Promise. */
 export const consumeZipEntry = (
   bucket: R2Bucket,
   key: string,
@@ -698,7 +678,6 @@ export const consumeZipEntry = (
 ): Promise<void> =>
   run(zipEntryChunks(bucket, key, directory, entry, limit, consume, maxRatio));
 
-/** `zipEntry` as a Promise. */
 export const readZipEntry = (
   bucket: R2Bucket,
   key: string,
@@ -709,7 +688,6 @@ export const readZipEntry = (
 ): Promise<Uint8Array> =>
   run(zipEntry(bucket, key, directory, entry, limit, maxRatio));
 
-/** `extractZipEntriesEffect` as a Promise. */
 export const extractZipEntries = (
   bucket: R2Bucket,
   archiveKey: string,

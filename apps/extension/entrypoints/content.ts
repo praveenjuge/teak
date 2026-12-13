@@ -260,7 +260,6 @@ const refreshLabels = async () => {
     ".teak-save-button"
   )) {
     const state = button.dataset.state as ButtonState | undefined;
-    // A failure's reason is gone; it returns to idle in a moment anyway.
     if (state && state !== "error") {
       labelButton(button, labels[state]);
     }

@@ -28,27 +28,20 @@ import type { StoredKey } from "./storage";
 export interface OfflineJournalOptions {
   /** The API base, such as `https://teakvault.com/api`. */
   readonly apiBase: string;
-  /** Where the device's identity is kept (`newSyncIdentity`). */
   readonly identityKey: StoredKey<string>;
-  /** Called after entries reached the vault, to read the library again. */
   readonly onSynced: () => void;
-  /** Opens the app's writes to the journal (`setOfflineJournal`). */
   readonly open: (journal: OfflineJournal) => () => void;
   /** The signed-in person's access token, or null when signed out. */
   readonly token: Effect.Effect<string | null>;
-  /** Whether the journal holds entries the vault hasn't acknowledged. */
   readonly unsentKey: StoredKey<boolean>;
-  /** The signed-in WorkOS user, naming the journal. */
   readonly userId: string;
 }
 
-/** How long to wait before trying an unfinished sync again. */
 const RETRY = Schedule.min([
   Schedule.exponential("5 seconds", 2),
   Schedule.spaced("5 minutes"),
 ]);
 
-/** Starts the journal; the answer stops it. */
 export const startOfflineJournal = (options: OfflineJournalOptions) => {
   const { identityKey, unsentKey } = options;
   const identity = Effect.gen(function* () {

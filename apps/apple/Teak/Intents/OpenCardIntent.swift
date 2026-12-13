@@ -1,7 +1,6 @@
 import AppIntents
 import TeakCore
 
-/// Opens a card in Teak. Spotlight runs this when you pick a card there.
 struct OpenCardIntent: OpenIntent {
     static let title = LocalizedStringResource("intents.openCardTitle", table: "AppIntents")
     static let description = IntentDescription(LocalizedStringResource("intents.openCardDescription", table: "AppIntents"))

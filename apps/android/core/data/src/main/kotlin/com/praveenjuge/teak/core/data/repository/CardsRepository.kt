@@ -54,7 +54,6 @@ import javax.inject.Singleton
 
 internal const val CARD_SOURCE = "android"
 
-/** The `source` of a card saved from the system share sheet. */
 const val SHARE_INTENT_SOURCE = "share_intent"
 
 private const val SERVER_CHECK_TIMEOUT_MS = 5_000L
@@ -66,49 +65,34 @@ data class CardQuery(
     val folderId: String? = null,
 )
 
-/** The library views `GET /v1/cards/hidden` knows. */
 enum class LibraryView(val wireName: String) { All("all"), Favorites("favorites"), Archive("archive"), Trash("trash") }
 
-/**
- * Cards on the server, with edits made offline laid over them until they're sent. Single-card edits, and bulk ones
- * that act on each card alone, wait in the [Outbox] when Teak is offline instead of failing; anything else that
- * needs the server fails offline with [TeakException.OFFLINE].
- */
 interface CardsRepository {
-    /** One page of [numItems] cards from [cursor]. */
     fun page(query: CardQuery, cursor: String?, numItems: Int): Flow<Result<CardSummaryPage>>
 
-    /** The full card, or null when it's gone or belongs to someone else. A card kept offline shows at once. */
     fun card(id: String): Flow<Result<Card?>>
 
     suspend fun setFavorite(id: String, favorite: Boolean)
     suspend fun setArchived(id: String, archived: Boolean)
     suspend fun setDone(id: String, done: Boolean)
 
-    /** Pins or unpins a card. It needs the server, which may refuse with `PIN_LIMIT_REACHED`. */
     suspend fun setPinned(id: String, pinned: Boolean)
 
-    /** Notes that the card was opened, for the Recently opened sort; best-effort, so it never fails. */
     suspend fun recordOpened(id: String)
     suspend fun moveToTrash(id: String)
     suspend fun restore(id: String)
     suspend fun deleteForever(id: String)
 
-    /** Deletes every card in Trash forever, page by page on the server. Returns how many it will delete. */
     suspend fun emptyTrash(): TrashCount
 
-    /** Every card in Trash, hidden ones too, live; `more` when the count stopped before the end. */
     fun trashCount(): Flow<Result<TrashCount>>
 
-    /** One action on many cards, in batches the backend accepts. Cards that failed come back in `failedIds`. */
     suspend fun bulk(action: BulkAction, ids: List<String>, tags: List<String> = emptyList(), folderId: String? = null): BulkResult
 
-    /** Runs the card's processing again for fresh details, or says why it can't right now. */
     suspend fun refresh(id: String): RefreshOutcome
 
     suspend fun apply(id: String, changes: List<CardFieldChange>)
 
-    /** The new card's id, or null when Teak is offline and the text waits to be saved. */
     suspend fun createFromText(text: String, source: String = CARD_SOURCE): String?
 
     val keptOffline: Flow<Set<String>>
@@ -119,13 +103,11 @@ interface CardsRepository {
 
     fun offlineFile(id: String): File?
 
-    /** Goes up whenever a kept card or its file changes, so a screen showing [offlineFile] reads it again. */
     val offlineChanges: Flow<Long>
 
     fun linkTargets(ids: List<String>): Flow<Result<List<CardLinkTarget>>>
     fun backlinks(id: String): Flow<Result<CardBacklinks>>
 
-    /** Cards the `[[` picker offers for [query]: never Trash or [excludeCardId]; hidden ones only for a revealing tag. */
     fun linkSuggestions(query: String, excludeCardId: String): Flow<Result<List<LinkedCard>>>
     fun similarAnchor(id: String): Flow<Result<SimilarAnchor>>
     fun viewHasHiddenCards(view: LibraryView, folderId: String?): Flow<Result<Boolean>>
@@ -145,7 +127,6 @@ class DefaultCardsRepository @Inject constructor(
             query.folderId?.let { add("folder" to it) }
             query.range?.let {
                 add("createdAfter" to it.start.toLong().toString())
-                // `createdBefore` includes its moment; the range ends just before its end.
                 add("createdBefore" to (it.endExclusive.toLong() - 1).toString())
             }
         }
@@ -159,12 +140,10 @@ class DefaultCardsRepository @Inject constructor(
             copies.card(id)?.let { emit(Result.success(it)) }
             emitAll(
                 api.subscribe(V1.getCard(id)).notFoundAsNull()
-                    // Refreshing the kept copy is best-effort: a full disk mustn't stop the card's updates.
                     .onEach { result ->
                         if (result.isFailure) return@onEach
                         val card = result.getOrNull()
                         try {
-                            // "Not found" means it was deleted for good, so is its copy.
                             if (card != null) copies.update(card) else copies.remove(id)
                         } catch (_: IOException) {
                         }
@@ -203,8 +182,6 @@ class DefaultCardsRepository @Inject constructor(
 
     override suspend fun emptyTrash(): TrashCount {
         val count = api.send(V1.emptyTrash())
-        // Kept cards in Trash are being deleted for good, so their copies go too. A saved copy can be out of date (a
-        // card restored on another device), so the server says which ones are still in Trash.
         for (id in copies.kept.value) {
             if (copies.card(id)?.deleted != true) continue
             val result = withTimeoutOrNull(SERVER_CHECK_TIMEOUT_MS) {
@@ -212,7 +189,6 @@ class DefaultCardsRepository @Inject constructor(
             } ?: continue
             if (result.isFailure) continue
             val card = result.getOrNull()
-            // Trash is already empty on the server, so a disk error here mustn't report it as failed.
             try {
                 if (card == null || card.deleted) copies.remove(id) else copies.update(card)
             } catch (_: IOException) {
@@ -244,7 +220,6 @@ class DefaultCardsRepository @Inject constructor(
         BulkResult(updated, failed)
     }
 
-    /** Offline, an action that changes each card on its own waits as one edit per card. */
     private suspend fun queueBulk(change: CardFieldChange, ids: List<String>, updated: List<String>, failed: List<String>): BulkResult {
         outbox.add(ids.map { OutboxItem.Edit(OutboxItem.newId(), it, change) })
         return BulkResult(updated + ids, failed)
@@ -254,7 +229,6 @@ class DefaultCardsRepository @Inject constructor(
         val result = try {
             api.send(V1.refreshCard(id))
         } catch (e: TeakException) {
-            // Refused with words for people, such as a card that can't be refreshed yet.
             if (e.isOffline || e.status == null || e.status >= 500) throw e
             return RefreshOutcome.Refused(e.message)
         }
@@ -276,10 +250,6 @@ class DefaultCardsRepository @Inject constructor(
     private suspend fun queue(id: String, changes: List<CardFieldChange>) =
         outbox.add(changes.map { OutboxItem.Edit(OutboxItem.newId(), id, it) })
 
-    /**
-     * Text waits only when the device is offline before it's sent. Making a card isn't safe to send twice, so one whose
-     * connection drops mid-call fails as offline instead of waiting: the server may already have saved it.
-     */
     override suspend fun createFromText(text: String, source: String): String? {
         if (api.connectedNow) {
             return try {
@@ -293,13 +263,8 @@ class DefaultCardsRepository @Inject constructor(
         return null
     }
 
-    /**
-     * An edit waits while the device is offline, as it's sent the moment it's back, and behind an edit that's still
-     * waiting, so the server gets them in the order they were made.
-     */
     private suspend fun mustQueue(): Boolean = !api.connectedNow || outbox.hasPending()
 
-    /** Edits go one at a time, so two made together reach the server, or the outbox, in the order they were made. */
     private val edits = Mutex()
 
     override val keptOffline: Flow<Set<String>> = copies.kept
@@ -338,10 +303,6 @@ class DefaultCardsRepository @Inject constructor(
     }
 }
 
-/**
- * `POST /v1/cards` for typed or shared text: a link when it's just an address, a note otherwise. Text from the share
- * sheet names it as its `Teak-Client`.
- */
 internal fun textCardCall(text: String, source: String = CARD_SOURCE) = V1.createCard(textCardBody(text, source), clientFor(source))
 
 internal fun textCardBody(text: String, source: String = CARD_SOURCE): V1Wire.CreateCardRequest {
@@ -355,10 +316,8 @@ internal fun textCardBody(text: String, source: String = CARD_SOURCE): V1Wire.Cr
     )
 }
 
-/** The `Teak-Client` a card saved from [source] names. */
 internal fun clientFor(source: String) = if (source == SHARE_INTENT_SOURCE) SHARE_INTENT_CLIENT else ANDROID_CLIENT
 
-/** `POST /v1/cards/bulk` for one batch, or `POST /v1/folders/{id}/cards` to add it to a folder. */
 private fun bulkCall(action: BulkAction, cardIds: List<String>, tags: List<String>, folderId: String?) = when (action) {
     BulkAction.AddToFolder -> V1.addCardsToFolder(requireNotNull(folderId) { "Adding to a folder needs its id" }, cardIds)
     else -> {
@@ -383,7 +342,6 @@ private fun bulkCall(action: BulkAction, cardIds: List<String>, tags: List<Strin
     }
 }
 
-/** The single-card edit a bulk action makes on each card, when it makes the same one on every card. */
 private fun BulkAction.perCardChange(): CardFieldChange? = when (this) {
     BulkAction.Favorite -> CardFieldChange.Favorite(true)
     BulkAction.Unfavorite -> CardFieldChange.Favorite(false)

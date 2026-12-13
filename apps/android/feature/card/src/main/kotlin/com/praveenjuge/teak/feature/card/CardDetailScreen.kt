@@ -141,7 +141,6 @@ internal class CardDetailCallbacks(
     val onShareFile: () -> Unit = {},
     val onDownload: () -> Unit = {},
     val onToggleKeepOffline: () -> Unit = {},
-    /** Opens a kept document's file in another app, for when it can't load from the server. */
     val onOpenKeptDocument: () -> Unit = {},
     val onToggleDone: () -> Unit = {},
     val onToggleArchived: () -> Unit = {},
@@ -162,7 +161,6 @@ internal class CardDetailCallbacks(
     val onRemoveColor: (String) -> Unit = {},
 )
 
-/** What a hardware key does on an open card: E archives, D marks done, R refreshes details, F favorites. */
 internal enum class DetailKey { Archive, Done, Refresh, Favorite }
 
 internal fun detailKeyAction(key: Key): DetailKey? = when (key) {
@@ -325,14 +323,11 @@ internal fun CardDetailScreen(
     }
 }
 
-/** A link's title in the top bar, renamed in place as on the web. A blank title puts the old one back. */
 @Composable
 private fun LinkTitleField(title: String, onSave: (String) -> Unit) {
     var draft by rememberSaveable { mutableStateOf(title) }
-    // The card's title the draft last followed, and the title last sent until the card reports it.
     var followed by rememberSaveable { mutableStateOf(title) }
     var sent by rememberSaveable { mutableStateOf<String?>(null) }
-    // Follows a saved title unless newer typing is still waiting to be saved.
     LaunchedEffect(title) {
         if (draft == followed || draft == sent) draft = title
         if (sent == title) sent = null
@@ -350,8 +345,6 @@ private fun LinkTitleField(title: String, onSave: (String) -> Unit) {
             onSave(draft)
         }
     }
-    // Leaving the card while still typing saves it too. It reads the latest state, and marks it handled so a
-    // focus change that arrives as the field goes doesn't send it again.
     val save by rememberUpdatedState(onSave)
     DisposableEffect(Unit) {
         onDispose {
@@ -386,7 +379,6 @@ private fun LinkTitleField(title: String, onSave: (String) -> Unit) {
     )
 }
 
-/** Edit link…: a new address for a link card. Saving refreshes its preview. */
 @Composable
 private fun EditLinkDialog(address: String, error: UiText?, saving: Boolean, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var text by rememberSaveable { mutableStateOf(address) }
@@ -439,7 +431,6 @@ private fun CardDetailContent(
                 documentText = documentText,
                 offlineFile = state.offlineFile,
                 onCopyColor = { hex -> actions.copy(hex, UiText.of("native.card.copiedValue", hex)) },
-                // PDFs open in the app's reader; other documents open in the browser.
                 onViewDocument = when {
                     CardSheet.isPdf(card) -> { _ -> callbacks.onViewPdf() }
                     state.isOffline && state.offlineFile != null -> { _ -> callbacks.onOpenKeptDocument() }
@@ -462,7 +453,6 @@ private fun CardDetailContent(
     }
 }
 
-/** "Mark as read" under a link's preview, filled once it's done. It sits here so the top bar keeps room for the title. */
 @Composable
 private fun DoneButton(isDone: Boolean, label: String, onToggle: () -> Unit) {
     val content: @Composable () -> Unit = {
@@ -674,7 +664,6 @@ private fun Context.shareText(target: ShareTarget.Text) {
     startActivity(Intent.createChooser(send, null))
 }
 
-/** Opens a file the app keeps in another app; false when no app can open it. */
 internal fun Context.openFile(event: CardDetailEvent.OpenFile): Boolean {
     val view = Intent(Intent.ACTION_VIEW)
         .setDataAndType(event.uri, event.mimeType)
@@ -704,7 +693,6 @@ private fun Context.openInBrowser(url: String): Boolean = try {
     false
 }
 
-/** False when there's no browser to show it. */
 internal fun Context.openInCustomTab(url: String): Boolean = try {
     CustomTabsIntent.Builder().build().launchUrl(this, url.toUri())
     true

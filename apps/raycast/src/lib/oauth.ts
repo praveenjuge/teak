@@ -82,7 +82,6 @@ const moveLegacyCredentials = Effect.gen(function* () {
         moved = {
           accessToken: tokens.accessToken,
           refreshToken: tokens.refreshToken,
-          // Unknown lifetimes count as expired, so the first use refreshes.
           expiresAt: tokens.expiresIn
             ? tokens.updatedAt.getTime() + tokens.expiresIn * 1000
             : 0,
@@ -132,8 +131,6 @@ const teakSession = (): OAuthSessionEffects => {
   session ??= makeOAuthSession({
     apiUrl: getApiBaseUrl(),
     surface: "raycast",
-    // The session hands over work that always settles (its outcome as an
-    // Exit), so holding the permit around the Promise is enough.
     lock: (work) =>
       Effect.runPromise(credentialLock.withPermit(Effect.promise(work))),
     store: {
@@ -145,14 +142,9 @@ const teakSession = (): OAuthSessionEffects => {
   return session;
 };
 
-/** What a session step failed with, as the error that started it. */
 const unwrapped = (error: unknown) =>
   error instanceof OAuthForeignFailure ? error.cause : error;
 
-/**
- * A failure from sign-in in Raycast's terms: discovery and fetch failures
- * (plain errors) mean Teak couldn't be reached.
- */
 export const asTeakError = (error: unknown): Error => {
   const cause = unwrapped(error);
   return cause instanceof RaycastApiError ||
@@ -206,7 +198,6 @@ const browserSignIn = Effect.gen(function* () {
 
 let signingIn: Fiber.Fiber<void, Error> | undefined;
 
-/** Opens the browser to sign in, once at a time. */
 export const signInTeak: Effect.Effect<void, Error> = Effect.suspend(() => {
   if (!signingIn) {
     const work = Effect.runFork(browserSignIn);
@@ -242,7 +233,6 @@ const tokenOrSignIn = (mode: AuthMode, token: string | null) => {
       );
 };
 
-/** The token provider the SDK client asks before each request. */
 export const teakTokenProvider = (mode: AuthMode): TokenProvider => ({
   getAccessToken: () =>
     Effect.runPromise(
@@ -256,12 +246,10 @@ export const teakTokenProvider = (mode: AuthMode): TokenProvider => ({
     ),
 });
 
-/** A usable sign-in, refreshed if it expired; null when there is none. */
 export const teakAccessToken: Effect.Effect<string | null, Error> =
   savedToken();
 
 export type SignOutResult = OAuthSignOutResult;
 
-/** Disconnects this Mac from Teak and clears its sign-in. */
 export const signOutTeak: Effect.Effect<SignOutResult, unknown> =
   Effect.suspend(() => teakSession().signOut).pipe(Effect.mapError(unwrapped));

@@ -38,12 +38,10 @@ class FakeCardsRepository : CardsRepository {
     var refreshOutcome: RefreshOutcome = RefreshOutcome.Queued
     var linkTargets: List<CardLinkTarget> = emptyList()
     var backlinks = CardBacklinks()
-    /** Cards the `[[` picker can find; a query matches a title containing it. */
     var linkableCards: List<LinkedCard> = emptyList()
     val linkSuggestionQueries = mutableListOf<String>()
     var linkSuggestionError: Exception? = null
     var hiddenCards = false
-    /** The `similarity` each page reports, as `/v1` does for a `like:` search. */
     var similarity: String? = null
 
     override fun page(query: CardQuery, cursor: String?, numItems: Int): Flow<Result<CardSummaryPage>> {
@@ -79,7 +77,6 @@ class FakeCardsRepository : CardsRepository {
         it.copy(completedAt = if (done) 1.0 else null)
     }
 
-    /** What `setPinned` throws, such as the server's `PIN_LIMIT_REACHED`. */
     var pinError: Exception? = null
 
     override suspend fun setPinned(id: String, pinned: Boolean) {
@@ -104,13 +101,11 @@ class FakeCardsRepository : CardsRepository {
         summaries.value = summaries.value.filterNot { it.id == id }
     }
 
-    /** Trash's count: the summaries stand for the Trash view, plus [hiddenTrashCount] cards it doesn't show. */
     var hiddenTrashCount = 0
 
     override fun trashCount(): Flow<Result<TrashCount>> =
         summaries.map { Result.success(TrashCount((it.size + hiddenTrashCount).toDouble())) }
 
-    /** Empties Trash: the summaries stand for the Trash view, so they all go. */
     override suspend fun emptyTrash(): TrashCount {
         emptyTrashError?.let { throw it }
         val count = summaries.value.size + hiddenTrashCount
@@ -144,10 +139,8 @@ class FakeCardsRepository : CardsRepository {
         }
     }
 
-    /** Saves as if offline: the text waits and no card id comes back. */
     var queuesCreates = false
 
-    /** The `source` each [created] text was saved with. */
     val createdSources = mutableListOf<String>()
 
     override suspend fun createFromText(text: String, source: String): String? {

@@ -24,7 +24,6 @@ const tokenKey = () => siteStorageKey("teakOAuthCredentials");
 export const UNREACHABLE_MESSAGE =
   "Couldn't reach Teak. Check your connection and try again.";
 
-/** What went wrong signing in, in the extension's words. */
 const SIGN_IN_WORDS: Record<OAuthFailure, string> = {
   account_changed:
     "Your account changed. Sign in to the original account to finish this save.",
@@ -289,7 +288,6 @@ const writeCredentials = (credentials: Credentials | null) =>
     );
   });
 
-// The saved shape stays as it was, so an update signs nobody out.
 const fromSaved = (saved: Credentials | null): OAuthCredentials | null =>
   saved && {
     accessToken: saved.accessToken,
@@ -311,7 +309,6 @@ const toSaved = (credentials: OAuthCredentials): Credentials => ({
 });
 
 let session: OAuthSession | undefined;
-/** The extension's sign-in: kept in protected storage, one change at a time. */
 const oauthSession = (): OAuthSession => {
   session ??= createOAuthSession({
     apiUrl: teakSite(),
@@ -321,7 +318,6 @@ const oauthSession = (): OAuthSession => {
       ? { localIssuer: resolveTeakDevAppUrl(import.meta.env) }
       : {}),
     lock: (work) => navigator.locks.request("teak-oauth-credentials", work),
-    // The SDK's session keeps its store as Promises.
     store: {
       read: () => Effect.runPromise(Effect.map(readCredentials, fromSaved)),
       write: (credentials) =>
@@ -375,7 +371,6 @@ export const currentAccessToken: Effect.Effect<string | null> = browserCall(
   Effect.orElseSucceed(() => null)
 );
 
-/** Whether a failure means there is no usable sign-in. */
 export const isSignedOut = (error: unknown) =>
   error instanceof TeakApiError &&
   error.kind === "auth" &&
@@ -461,7 +456,6 @@ const signedOutState = Effect.gen(function* () {
   } satisfies OAuthState;
 });
 
-/** Whether someone is signed in, and who. */
 export const getOAuthState: Effect.Effect<OAuthState, AuthFailed> = Effect.gen(
   function* () {
     const user = yield* teakEffectClient().me();
@@ -477,8 +471,6 @@ export const getOAuthState: Effect.Effect<OAuthState, AuthFailed> = Effect.gen(
     } satisfies OAuthState;
   }
 ).pipe(
-  // The SDK's Effect client lets a refused token refresh through as a
-  // defect, so the whole cause is read.
   Effect.catchCause((cause) => {
     const error = Cause.squash(cause);
     const failure = inExtensionWords(error);

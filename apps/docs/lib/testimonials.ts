@@ -1,4 +1,3 @@
-// The first quote leads the homepage section.
 export const testimonials = [
   {
     quote:

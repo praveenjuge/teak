@@ -21,7 +21,6 @@ import { Result } from "effect";
 
 export type FoldersTranslator = TeakTranslator<"lib.folders">;
 
-/** A folder as `/v1` answers it. */
 export type FolderSummary = V1Schema<"Folder">;
 
 export const manualFolders = <T extends Pick<FolderSummary, "kind">>(

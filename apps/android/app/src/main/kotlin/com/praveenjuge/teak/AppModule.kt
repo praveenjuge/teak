@@ -8,16 +8,10 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import java.util.Optional
 
-/**
- * The local E2E stack's endpoints and a signed-in test session. Only the Debug source set binds
- * one (`app/src/debug`); every other build leaves the Optional empty.
- */
 interface E2ELaunch {
-    /** The stack's edge proxy, where the app calls `/v1` as release builds do under teakvault.com/api. */
     val appApiUrl: String?
     val workosUrl: String?
 
-    /** Saves the test session before the app restores its own. */
     suspend fun adoptSession()
 }
 

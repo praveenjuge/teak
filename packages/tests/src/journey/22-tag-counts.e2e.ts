@@ -2,9 +2,6 @@ import { Effect } from "effect";
 import { scopedCard, until, V1, withAccount } from "../effect";
 import { expect } from "../helpers/test";
 
-// Tag counts come from the cards as they are now: an edit, Archive or a
-// rename moves them in the same request, with no summary to wait for.
-
 const suite = withAccount("tag-counts");
 
 const tagCounts = Effect.gen(function* () {

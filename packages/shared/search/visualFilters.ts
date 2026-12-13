@@ -6,7 +6,6 @@ export interface VisualFilters {
   styleFilters?: readonly string[];
 }
 
-/** The fields of a card the visual filters read. */
 interface VisualCard {
   colorHexes?: readonly string[];
   colorHues?: readonly string[];
@@ -22,11 +21,6 @@ const holdsAny = (
   return wanted.some((value) => held.has(value));
 };
 
-/**
- * Whether a card matches the style, hue and hex filters (normalized first):
- * any one value within each filter given, and every filter given. Only
- * visual-style cards carry styles and only color cards carry hues and hexes.
- */
 export const matchesVisualFilters = (
   card: VisualCard,
   { styleFilters, hueFilters, hexFilters }: VisualFilters

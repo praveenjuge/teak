@@ -66,7 +66,6 @@ export class MediaStoreFailed extends Data.TaggedError("MediaStoreFailed")<{
   readonly key: string;
 }> {}
 
-/** What a media job fails with. */
 export type MediaJobError = RendererError | MediaStoreFailed;
 
 const store = (
@@ -88,7 +87,6 @@ const mediaFacts = (
     ? Effect.succeed(readMediaFacts(facts))
     : Effect.fail(new RendererDeclined("no_media_facts"));
 
-/** A renderer job that answers `fallback` when the renderer declines it. */
 const unlessDeclined = <A, B, E>(
   job: Effect.Effect<A, E>,
   fallback: () => B
@@ -358,10 +356,6 @@ export const renderPdfPage = (
 
 const noText = () => ({ facts: textFacts(""), text: "" });
 
-/**
- * The text of a PDF, read by the renderer. Too large a file, or one the
- * renderer declines, has no text rather than failing.
- */
 export const pdfText = (
   env: MediaJobsEnv,
   sourceKey: string,

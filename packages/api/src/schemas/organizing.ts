@@ -1,10 +1,6 @@
 import { Schema } from "effect";
 import { strictStruct } from "../schema";
 
-// What Teak's apps send and get back organizing cards beyond the public
-// folder and tag operations: a smart folder's preview, a card's folders, and
-// the tag summary. All are `access: "session"`.
-
 export const RulePreview = Schema.Union([
   Schema.Struct({
     matches: Schema.Finite.check(Schema.isInt()),

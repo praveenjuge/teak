@@ -77,9 +77,6 @@ import {
 } from "./cardSerialize";
 import { matchHighlights } from "./highlightMatches";
 
-// `/v1` card reads: the card list and its search, the changes feed, the
-// duplicate check, one card and its stored text.
-
 const MAX_SHUFFLE_READS = 4;
 
 const notFound = () => new V1Error(404, "NOT_FOUND", "Card not found");
@@ -91,7 +88,6 @@ const emptyList = (extras: Record<string, unknown> = {}) =>
     ...extras,
   });
 
-/** The caller's card for `{cardId}`, outside Trash, or the API's 404. */
 const loadCard = (
   ctx: ReadContext,
   call: V1Call,
@@ -104,14 +100,12 @@ const loadCard = (
   return card;
 };
 
-/** The arguments every page of a listing shares (`queryArgs`). */
 interface ListArgs {
   folderId?: string;
   options: CardsQueryOptions;
   semanticRanking?: SemanticRanking;
 }
 
-/** A page query's options: `normalizeCardsQueryOptions`'s inputs. */
 const searchOptions = (
   ctx: ReadContext,
   { folderId, options, semanticRanking }: ListArgs,
@@ -162,7 +156,6 @@ const searchOptions = (
   };
 };
 
-/** `searchCardsPageForUser`'s arguments: the folders named, then the page. */
 const searchCardsPage = (
   ctx: ReadContext,
   args: ListArgs,
@@ -190,7 +183,6 @@ const searchCardsPage = (
   );
 };
 
-/** `relevanceForPage`: best-match scores for a `sort=relevance` search. */
 const relevanceForPage = Effect.fn("v1.relevanceForPage")(function* (
   ctx: ReadContext,
   args: ListArgs,
@@ -222,7 +214,6 @@ const relevanceForPage = Effect.fn("v1.relevanceForPage")(function* (
   return answer(outcome === "ok" ? { scores: scores ?? [] } : {});
 });
 
-/** The plain listing: rows scanned in saved-date order, up to 400 a request. */
 const scannedPage = (ctx: ReadContext, args: ListArgs): CardsPage => {
   const named = resolveFolderNames(
     ctx,
@@ -249,8 +240,6 @@ const scannedPage = (ctx: ReadContext, args: ListArgs): CardsPage => {
       PUBLIC_API_MAX_LIMIT,
       MAX_QUERY_SCAN - scannedRows
     );
-    // Each window is its own scan, with its own options and its own budget
-    // for the text words read.
     const scan = scanCards(
       ctx,
       { ...options },
@@ -294,7 +283,6 @@ const scannedPage = (ctx: ReadContext, args: ListArgs): CardsPage => {
   };
 };
 
-/** Up to four shuffle reads, until the page fills or the shuffle ends. */
 const shuffledPage = (
   ctx: ReadContext,
   args: ListArgs,
@@ -422,7 +410,6 @@ const orderedPage = (
   };
 };
 
-/** The pinned cards in pin order, filtered, as one page. */
 const pinnedPage = (ctx: ReadContext, args: ListArgs): CardsPage => {
   const empty = { items: [], pageInfo: { nextCursor: null, hasMore: false } };
   if (args.options.showTrashOnly || args.options.archived === "only") {
@@ -442,7 +429,6 @@ const pinnedPage = (ctx: ReadContext, args: ListArgs): CardsPage => {
   };
 };
 
-/** A smart folder's query joined to the caller's, or the manual folder's ID. */
 const resolveFolder = (
   ctx: ReadContext,
   call: V1Call,
@@ -584,7 +570,6 @@ const listCards = Effect.fn("v1.listCards")(function* (
   });
 });
 
-/** Cards changed since a time, in update order (the backend's own cursor). */
 type ChangesPosition = [number, number, string];
 
 const isChangesPosition = (value: unknown): value is ChangesPosition =>
@@ -650,7 +635,6 @@ const listCardChanges = Effect.fn("v1.listCardChanges")(function* (
       }
     }
     const last = rows.at(-1);
-    // A full page says there may be more.
     if (rows.length === limit && last) {
       return yield* respond({
         hasMore: true,
@@ -675,8 +659,6 @@ const listCardChanges = Effect.fn("v1.listCardChanges")(function* (
     });
   }
   const lowerBound = Math.max(since, tombstoneAfter?.deletedAt ?? since);
-  // As `listCardTombstonesSince` streams them: past the cursor, and one
-  // more than the page needs, so a page reads only what it may return.
   const tombstones = vaultDocuments<Doc<"cardTombstones">>(
     ctx.vault,
     cardTombstones,
@@ -702,7 +684,6 @@ const listCardChanges = Effect.fn("v1.listCardChanges")(function* (
   );
 });
 
-/** Rows after a changes position, in (updatedAt, creation time, ID) order. */
 const changesAfter = ([updatedAt, creationTime, id]: ChangesPosition) =>
   or(
     gt(cards.updatedAt, updatedAt),

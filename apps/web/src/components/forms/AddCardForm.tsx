@@ -43,7 +43,6 @@ const isPasteActiveError = (err: unknown): boolean =>
   isRefusedWith(err, LINK_PASTE_ACTIVE_CODE);
 
 export interface AddCardFormProps {
-  /** Focus on mount; the composer also takes a pending new-note request. */
   autoFocus?: boolean;
   onOpenCard?: (cardId: string) => void;
   onSuccess?: () => void;
@@ -101,8 +100,6 @@ export function AddCardForm({
     () =>
       Effect.sync(() => {
         if (accountCanCreateCard === false) {
-          // Wait for a paste to finish, so its toast can say it first. A paste
-          // that stopped at the limit already said so.
           if (!(hasShownBlockedToastRef.current || pasteInProgress)) {
             if (!pasteReachedLimit) {
               showUpgradeToast(undefined, { placement: "composer_toast" });
@@ -136,7 +133,6 @@ export function AddCardForm({
   const [savingNotes, setSavingNotes] = useState(0);
   useWarnBeforeUnload(savingNotes > 0 || (hasContent && !draftStored));
 
-  /** While `save` runs, leaving the page asks first. */
   const whileSaving = <A,>(save: Effect.Effect<A>) =>
     Effect.sync(() => setSavingNotes((count) => count + 1)).pipe(
       Effect.andThen(save),

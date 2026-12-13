@@ -1,7 +1,3 @@
-/**
- * The files the native apps' models are generated into, and how each is
- * rendered. `generate-native.ts` writes them; the test compares them.
- */
 import { join } from "node:path";
 import { Match } from "effect";
 import type { NativeDeclaration, NativeType } from "./ir";
@@ -48,7 +44,6 @@ const operationName = (id: string) => id;
 
 type Struct = Extract<NativeDeclaration, { _tag: "Struct" }>;
 
-/** The query structs, and whether a path names an enum. */
 const queryShapes = (models: V1Models) => {
   const byPath = new Map(
     models.declarations.map((declaration) => [
@@ -461,7 +456,6 @@ export const renderKotlinV1 = (models: V1Models = v1Models()): string => {
 export const renderV1Samples = (models: V1Models = v1Models()): string =>
   `${JSON.stringify(v1Samples(models), null, 1)}\n`;
 
-/** Every generated file, rendered from one read of the schemas. */
 export const nativeFiles = () => {
   const models = v1Models();
   return [

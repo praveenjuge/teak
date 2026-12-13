@@ -63,7 +63,6 @@ describe("the JWKS cache", () => {
     const keys = remoteKeySet("https://keys.test/b");
     await jwtVerify(await first.sign(), keys);
     served = [first.jwk, second.jwk];
-    // Within the cooldown, an unknown key is refused without a reread.
     await expect(jwtVerify(await second.sign(), keys)).rejects.toThrow();
     expect(reads).toHaveLength(1);
     now.mockReturnValue(start + 31_000);
@@ -73,7 +72,6 @@ describe("the JWKS cache", () => {
 
   test("keys that can't be read fail as unavailable, and aren't cached", async () => {
     const first = await keyPair("one");
-    // Down for the first read, up for the next.
     const answers = [
       () => new Response("down", { status: 503 }),
       () => Response.json({ keys: [first.jwk] }),

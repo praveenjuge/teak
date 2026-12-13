@@ -13,7 +13,6 @@ export type AudienceSlug = (typeof AUDIENCE_SLUGS)[number];
 
 export interface AudienceFeature {
   description: string;
-  /** A Lucide icon name, rendered decoratively by blume's Icon. */
   icon: string;
   title: string;
 }
@@ -36,7 +35,6 @@ export interface AudiencePage {
   navLabel: string;
   slug: AudienceSlug;
   summary: string;
-  /** Meta title without the " | Teak" suffix the layout adds. */
   title: string;
 }
 

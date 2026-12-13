@@ -144,7 +144,6 @@ export const SEARCH_OR_HINT = {
 export interface SearchIsOption {
   readonly messageKey: `search.suggestions.isOptions.${SearchIsValue}`;
   readonly value: SearchIsValue;
-  /** What people type after `is:`, so they stay English. */
   readonly words: readonly string[];
 }
 

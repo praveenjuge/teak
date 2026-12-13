@@ -87,14 +87,12 @@ interface CardsScreenProps {
   onOpenFolder: (folderId: string) => void;
   /** Runs this page's search in the whole library instead. */
   onSearchEverything: () => void;
-  /** Writes a change to the URL's search. */
   onSearchUrlStateChange: (
     update: SearchUrlUpdate,
     options?: SearchUrlWriteOptions
   ) => void;
   onSwitchCard: (cardId: string) => void;
   queryRetryKey?: string;
-  /** The URL's search now, ahead of `searchUrlState` during a write. */
   readSearchUrlState: () => SearchUrlState;
   searchUrlState: SearchUrlState;
   selectedCardId: string | null;
@@ -191,8 +189,6 @@ export function CardsScreen({
     select: libraryCards,
     placeholderData: keepSamePage(libraryRead.queryKey),
   });
-  // The last search's cards stand in while this one loads, so they say
-  // nothing about this search's answer: an empty one isn't "Nothing found".
   const cardsPending = cardsStatus === "pending" || isPlaceholderData;
   const cardsLoaded = cardsStatus === "success" && !isPlaceholderData;
   const semanticSearch = useSemanticSearch({
@@ -373,8 +369,6 @@ export function CardsScreen({
 
   const tagEditor = useCardTagEditor(tagManagementCard);
 
-  // Where the card opened from, so the dialog grows out of it. Only a click
-  // on a card has one; a card opened any other way grows from the middle.
   const [openOrigin, setOpenOrigin] = useState<{
     cardId: string;
     origin: CardOpenOrigin;
@@ -468,9 +462,6 @@ export function CardsScreen({
       !searchController.isSearchPending &&
       !semanticSearch.isPending,
   });
-  // Words a search found nothing for can become a note, which the same
-  // search then finds. Only where a new note shows: not Trash, Archive,
-  // Favorites or a folder.
   const searchNote = useSaveSearchAsNote({
     noteText:
       showTrashOnly || showArchivedOnly || view === "favorites" || isFolderView
@@ -517,7 +508,6 @@ export function CardsScreen({
   const content = (
     <>
       {folderMissing ? (
-        // Nothing to search or arrange in a folder that isn't there.
         <PageHeader leading={headerLeading} title={title} />
       ) : (
         <CardsSearchHeader
@@ -548,8 +538,6 @@ export function CardsScreen({
       )}
 
       {folder && isSmartFolder ? (
-        // Phones hide the search box behind its button, and the folder's
-        // search with it; show the search the folder runs below the header.
         <SmartFolderQuery
           className="mb-3 sm:hidden"
           folderNames={folderNames}
@@ -577,7 +565,6 @@ export function CardsScreen({
       {!showVaultSetup && displayCards.length > 0 && (
         <MasonryGrid
           addCardForm={
-            // Hidden during a search, so the results start at the top.
             hasNoSearchFilters &&
             !(
               showTrashOnly ||

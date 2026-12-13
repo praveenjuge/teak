@@ -22,7 +22,6 @@ final class CaptureModel {
 
     @ObservationIgnored private let backend: TeakBackend
     @ObservationIgnored private var uploadQueue: Task<Void, Never>?
-    /// Moves on at each sign-out, so batches queued before it are dropped.
     @ObservationIgnored private var epoch = 0
 
     init(backend: TeakBackend) {
@@ -31,8 +30,6 @@ final class CaptureModel {
 
     var isUploading: Bool { upload != nil }
 
-    /// Set while this version is older than the server's minimum (from the auth mode the app keeps cached),
-    /// so every capture path, the Mac's own windows included, saves nothing.
     private var updateRequiredAlert: Alert? {
         TeakServices.requiresUpdate()
             ? Alert(title: tr("native.app.updateRequired.title"), message: tr("native.app.updateRequired.message"))
@@ -41,7 +38,6 @@ final class CaptureModel {
 
     @discardableResult
     func saveText(_ raw: String) async -> String? {
-        // A second Return or ⌘Return can queue before the first save sets the flag; it saves nothing.
         guard !isSavingText else { return nil }
         let result = await createText(raw)
         if case let .failure(failure) = result { alert = failure }
@@ -92,7 +88,6 @@ final class CaptureModel {
     }
 
     private func run(_ items: [UploadItem], queuedIn: Int) async -> Alert? {
-        // A batch queued before signing out never starts, so it can't bring back the progress `reset()` cleared.
         guard queuedIn == epoch else { return nil }
         // Background time on iOS, so leaving the app doesn't cut an upload off.
         let finish = await SystemActivity().begin(reason: "Uploading to Teak") {}
@@ -111,9 +106,7 @@ final class CaptureModel {
         var lastError: TeakError?
         var stoppedForUpdate: Alert?
         for file in files {
-            // Signing out drops the rest: they belong to the account that queued them.
             guard queuedIn == epoch, !Task.isCancelled else { return nil }
-            // Checked before each file, so a minimum raised mid-batch keeps the rest from saving.
             if let updateRequiredAlert {
                 stoppedForUpdate = updateRequiredAlert
                 break
@@ -214,8 +207,6 @@ final class CaptureModel {
 }
 
 extension View {
-    /// Shows what went wrong saving or uploading, while `active`. Only one
-    /// view at a time can present it: the one on top.
     func captureAlert(when active: Bool = true) -> some View {
         modifier(CaptureAlert(active: active))
     }

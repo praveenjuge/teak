@@ -3,9 +3,6 @@ import { Effect } from "effect";
 import { makeLibraryLive } from "../../lib/libraryLive";
 import type { LibraryLiveMessage } from "../../types/messages";
 
-// A stand-in for the vault's live socket: it answers `WatchLibrary` the way
-// apps/core-worker/src/backend/vault/live.ts does, with a resync chunk, then
-// sends one change.
 const servers: ReturnType<typeof Bun.serve>[] = [];
 afterEach(() => {
   for (const server of servers.splice(0)) {

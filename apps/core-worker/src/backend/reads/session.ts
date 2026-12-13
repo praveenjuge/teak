@@ -13,7 +13,6 @@ import { documentsOfRows } from "./documents";
 
 type UserDoc = Doc<"users">;
 
-/** `checkOwnerRow` for a session token, which carries its own verification. */
 export const checkSessionOwner = (
   row: UserDoc,
   emailVerified: boolean
@@ -34,7 +33,6 @@ export const checkSessionOwner = (
   return { status: "ok", teakUserId: row.teakUserId };
 };
 
-/** The session's owner: one `users` row for its WorkOS user, checked. */
 export const resolveSessionOwner = Effect.fnUntraced(function* (
   db: GlobalDb,
   workosUserId: string,
@@ -57,10 +55,6 @@ export const resolveSessionOwner = Effect.fnUntraced(function* (
   return checkSessionOwner(row, emailVerified);
 });
 
-/**
- * The Teak user a session's reads are for: the owner, when the token's
- * address is verified and the owner resolves.
- */
 export const sessionTeakUserId = (session: SessionCaller | null) =>
   session?.emailVerified === true && session.owner.status === "ok"
     ? session.owner.teakUserId

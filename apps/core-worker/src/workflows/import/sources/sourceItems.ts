@@ -30,7 +30,6 @@ export interface SourceLink {
   url: string;
 }
 
-// Imports keep fewer tags than a card may hold (`MAX_CARD_TAGS`).
 const MAX_TAGS = 50;
 export const MAX_NOTES_LENGTH = 100_000;
 
@@ -202,7 +201,6 @@ export function linkItem(source: string, link: SourceLink): ParsedBookmarkItem {
   };
 }
 
-/** `MAX_IMPORT_CARDS` as the limit errors write it. */
 export const IMPORT_LIMIT_TEXT = MAX_IMPORT_CARDS.toLocaleString("en-US");
 
 export class ImportLimitExceeded extends Error {

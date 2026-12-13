@@ -28,8 +28,6 @@ final class CardDetailModel {
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
     @ObservationIgnored private var taskSaves = 0
     @ObservationIgnored private var keepSaves = 0
-    /// Sends `card_opened`, and records the open for Recently opened, when the card first loads; the editor's
-    /// model doesn't.
     @ObservationIgnored private var reportsOpen: Bool
 
     init(id: String, backend: TeakBackend, spotlight: SpotlightIndexer? = nil, reportsOpen: Bool = false) {
@@ -51,7 +49,6 @@ final class CardDetailModel {
                         if reportsOpen, let value {
                             reportsOpen = false
                             PostHogReporting.capture(event: "card_opened", ["card_type": value.type.rawValue, "surface": "apple"])
-                            // For the Recently opened sort; Trash isn't sorted, and the server refuses cards there.
                             if !value.deleted { Task { [backend, id] in _ = try? await backend.send(V1.recordOpened(id)) } }
                         }
                         if favoriteOverride == value?.isFavorited { favoriteOverride = nil }
@@ -94,7 +91,6 @@ final class CardDetailModel {
     func toggleTask(_ item: MarkdownListItem) async {
         guard let card = displayedCard, card.type == .text, !card.deleted,
               let next = TaskLists.toggle(card.content, item: item) else { return }
-        // Animated, so the ticked item slides to its new place instead of the rows changing text under the finger.
         withAnimation(.snappy) { contentOverride = next }
         message = nil
         taskSaves += 1
@@ -136,7 +132,6 @@ final class CardDetailModel {
         noticeTask?.cancel()
         notice = LibraryModel.StatusMessage(text: text, isError: false, isCardLimit: false, undo: undo)
         noticeTask = Task {
-            // An Undo stays 10 seconds, as in the library.
             try? await Task.sleep(for: .seconds(undo == nil ? 3 : 10))
             if !Task.isCancelled { notice = nil }
         }
@@ -227,7 +222,6 @@ final class CardDetailModel {
         }
     }
 
-    /// Keeps a tag Teak suggested as one of the card's own. Quick Keeps build on each other before the card catches up.
     func keepTag(_ tag: String) async {
         guard let change = CardEdit.keeping(tag, tags: tagsOverride ?? card?.tags ?? []),
               case let .tags(tags) = change else { return }

@@ -64,8 +64,6 @@ export const registerDispatchKind = (kind: string, spec: DispatchKindSpec) => {
 export const dispatchSpecFor = (kind: string): DispatchKindSpec | null =>
   kinds.get(kind) ?? null;
 
-// Best effort, like an event an action sends itself: the row goes when it
-// is handed over, so delivery needs no second write.
 registerDispatchKind("analyticsEvent", { delivery: "analytics-event" });
 
 // Keys a deletion gave up on are queued again this much later, so a Worker
@@ -153,7 +151,6 @@ const claimRow = (
   }
   if (spec.delivery === "analytics-event") {
     ctx.docs.delete(workflowDispatches, row._id);
-    // Without capture, the event is dropped.
     return captureEvents && row.params
       ? {
           id: row._id,
@@ -277,7 +274,6 @@ const markDelivered = (ctx: WriteContext, ids: string[]) => {
   }
 };
 
-/** A Promise from code that isn't on Effect yet, failing with what it threw. */
 const attempt = <A>(run: () => PromiseLike<A>) =>
   Effect.tryPromise({
     try: run,
@@ -291,7 +287,6 @@ const sendItems = Effect.fnUntraced(function* (
   if (claimed.length === 0) {
     return;
   }
-  // Claiming removed the analytics rows, so only the rest can be retried.
   const retryable = (accepted?: Set<number>) =>
     claimed
       .filter(
@@ -372,7 +367,6 @@ const reclaimInterruptedCalls = (ctx: WriteContext) => {
   );
 };
 
-/** Sends the outbox's due items and runs its due calls, a few rounds. */
 export const outboxFlush = Effect.fn("outboxFlush")(function* (
   bg: BackgroundContext
 ) {
@@ -468,7 +462,6 @@ const staleRuns = (ctx: WriteContext): DispatchRow[] =>
     );
   });
 
-/** Ends the outbox's runs whose workflow ended without reporting. */
 export const staleRunsReconcile = Effect.fn("staleRunsReconcile")(function* (
   bg: BackgroundContext
 ) {
@@ -506,7 +499,6 @@ export const staleRunsReconcile = Effect.fn("staleRunsReconcile")(function* (
   });
 });
 
-/** `staleRunsReconcile` as a Promise. */
 export const reconcileStaleRuns = (bg: BackgroundContext): Promise<void> =>
   runRejectingAsThrown(staleRunsReconcile(bg));
 

@@ -1,8 +1,6 @@
 import { Effect } from "effect";
 import { type AppStore, hashKey, type Query } from "./appStore/store";
 
-// The statuses of a job still running: a tag operation, a folder rule run,
-// an import or export, a link check or paste.
 const RUNNING_STATUSES = new Set([
   "importing",
   "in_progress",
@@ -28,12 +26,6 @@ const cardStillChanging = (processingStatus: unknown): boolean =>
     (stage) => stage?.status !== undefined && STAGE_RUNNING.has(stage.status)
   );
 
-/**
- * Whether a query's answer shows work that can still change it: a card being
- * processed (in a list's `items` or a page's), a job running (on its own or
- * under `job`, as an export is), or a summary about to be rebuilt
- * (`isRefreshing`).
- */
 export const holdsWorkInProgress = (value: unknown, depth = 0): boolean => {
   if (depth > 4 || !value || typeof value !== "object") {
     return false;
@@ -56,12 +48,6 @@ export const holdsWorkInProgress = (value: unknown, depth = 0): boolean => {
   );
 };
 
-/**
- * When an answer that showed work in progress settles, everything else on
- * screen reads again too: the work may have changed it (vault setup adds the
- * first cards; a finished import adds many), and those reads had nothing
- * of their own to poll for.
- */
 export function refreshWhenWorkSettles(
   store: AppStore,
   isAppQuery: (query: Query) => boolean
@@ -83,7 +69,6 @@ export function refreshWhenWorkSettles(
     if (!before || now || scheduled) {
       return;
     }
-    // One refresh for every answer that settles in the same moment.
     scheduled = true;
     queueMicrotask(() => {
       scheduled = false;

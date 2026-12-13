@@ -11,13 +11,6 @@ const isTrackingParameter = (part: string): boolean => {
   return TRACKING_PARAMETERS.has(lower) || lower.startsWith("utm_");
 };
 
-/**
- * The key two saved links share when they are the same page: the scheme, a
- * leading `www.`, a default port, one trailing slash, a fragment and the
- * `utm_*`, `fbclid` and `gclid` parameters don't count. `#/` and `#!` hash
- * routes, every other parameter in its order, the path's case and any
- * userinfo do. Anything but an http(s) URL has no key.
- */
 export const urlKey = (url: string): string | undefined => {
   if (!URL.canParse(url.trim())) {
     return;

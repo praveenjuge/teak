@@ -21,7 +21,6 @@ import com.praveenjuge.teak.core.i18n.tr
 
 private const val PLAY_PACKAGE = "com.praveenjuge.teak"
 
-/** Shown instead of everything else when this version is older than the oldest one the backend serves. */
 @Composable
 fun UpdateRequiredScreen() {
     val context = LocalContext.current
@@ -41,7 +40,6 @@ fun UpdateRequiredScreen() {
     }
 }
 
-/** Teak's Play listing in the Play Store app, or on the web without it. */
 private fun openPlayListing(context: Context) {
     val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$PLAY_PACKAGE"))
     try {

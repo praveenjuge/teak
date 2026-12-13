@@ -38,7 +38,6 @@ describe("a link whose screenshot shows next to nothing", () => {
       screenshotLowDetail: true,
     });
     expect(resolveLinkCardImage(card, false)?.src).toBe(IMAGE);
-    // useScreenshot: the page's image failed to load.
     expect(resolveLinkCardImage(card, true)).toBeUndefined();
   });
 

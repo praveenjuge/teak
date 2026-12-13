@@ -55,7 +55,6 @@ const V1_ERROR_STATUS: Partial<Record<string, number>> = {
   BILLING_DISABLED: 409,
 };
 
-/** `buildRateLimitHeaders`. */
 const rateLimitHeaders = (retryAt?: number, limit?: number) => {
   if (!(typeof retryAt === "number" && Number.isFinite(retryAt))) {
     return {};
@@ -144,11 +143,9 @@ const FAILURE_MESSAGES: Partial<Record<PublicApiOperationId, string>> = {
   ...UPLOAD_V1_FAILURE_MESSAGES,
 };
 
-/** Whether the backend serves this `/v1` write. */
 export const servesV1Write = (operationId: PublicApiOperationId) =>
   V1_WRITES.has(operationId);
 
-/** Runs one `/v1` write and answers it as the public API does. */
 export const v1WriteAnswer = Effect.fn("v1WriteAnswer")(function* (
   operationId: PublicApiOperationId,
   call: V1WriteCall
@@ -174,7 +171,6 @@ export const v1WriteAnswer = Effect.fn("v1WriteAnswer")(function* (
   );
 });
 
-/** `v1WriteAnswer` as a Promise. */
 export const runV1Write = (
   operationId: PublicApiOperationId,
   call: V1WriteCall

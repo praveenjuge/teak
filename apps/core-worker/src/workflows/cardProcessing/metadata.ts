@@ -112,10 +112,6 @@ export const buildLinkContentParts = (
       contentParts.push(`${label}${trimmed.slice(0, room)}`);
     }
   }
-  // A page that was fetched and couldn't be read (or read empty), with no
-  // summary, article or transcript, leaves only its URL, and a model asked
-  // about a URL alone invents a summary and tags. Nothing to say is the
-  // honest answer. A preview not fetched yet still describes the URL.
   if (
     card.metadata?.linkPreview &&
     !fromPage &&
@@ -145,7 +141,6 @@ const linkSiteSummary = (job: CardJob, loaded: LoadedCard) => {
       const raw = hydrated.metadata.linkCategory?.raw as
         | { remote?: { sourceUrl?: unknown; summary?: unknown } }
         | undefined;
-      // Details a site gave for the link's earlier URL describe another page.
       if (raw?.remote?.sourceUrl !== (card.url || linkCategory.sourceUrl)) {
         return undefined;
       }
@@ -182,10 +177,8 @@ const nothing = (mode: MetadataResult["mode"]): MetadataResult => ({
 
 export interface MetadataOptions {
   capacity: "defer" | "retry";
-  /** Writes the steps before held, made first, in the call that reads. */
   held?: readonly HeldWrite[];
   lastAttempt?: boolean;
-  /** Mark the metadata stage in progress, in the same call as the read. */
   markInProgress?: boolean;
   restorePendingOnDefer: boolean;
 }

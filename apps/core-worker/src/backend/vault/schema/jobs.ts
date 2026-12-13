@@ -1,10 +1,6 @@
 import { flag, json, systemFields, whole } from "../../schema/columns";
 import { index, real, sqliteTable, text } from "../../schema/table";
 
-// Imports, exports, uploads, pasted links and saved emails: work one user
-// starts that runs in the background.
-
-/** Export jobs. */
 export const exportJobs = sqliteTable(
   "export_jobs",
   {
@@ -34,7 +30,6 @@ export const exportJobs = sqliteTable(
   ]
 );
 
-/** Import jobs. */
 export const importJobs = sqliteTable(
   "import_jobs",
   {
@@ -69,7 +64,6 @@ export const importJobs = sqliteTable(
   ]
 );
 
-/** `importJobItems`: one item of an import (failed ones, lately). */
 export const importJobItems = sqliteTable(
   "import_job_items",
   {
@@ -137,7 +131,6 @@ export const fileUploadSessions = sqliteTable(
     expiresAt: whole("expires_at").notNull(),
     createdAt: whole("created_at").notNull(),
     updatedAt: whole("updated_at").notNull(),
-    /** The import whose source this uploads; none for a card's file. */
     importJobId: text("import_job_id"),
   },
   (t) => [
@@ -152,7 +145,6 @@ export const fileUploadSessions = sqliteTable(
   ]
 );
 
-/** `linkPasteJobs`: pasted links, saved one by one. */
 export const linkPasteJobs = sqliteTable(
   "link_paste_jobs",
   {
@@ -178,7 +170,6 @@ export const linkPasteJobs = sqliteTable(
   ]
 );
 
-/** `inboundEmailReceipts`: one per email saved, so none saves twice. */
 export const inboundEmailReceipts = sqliteTable(
   "inbound_email_receipts",
   {

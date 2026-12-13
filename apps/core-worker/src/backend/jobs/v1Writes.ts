@@ -10,10 +10,6 @@ import { decodeInput } from "../reads/v1/appBacked";
 import { V1Error, v1Json } from "../reads/v1/envelope";
 import { appBackedWrite, noContent } from "../writes/v1/appBacked";
 
-// The `/v1` writes that move files for Teak's apps: large uploads in parts,
-// imports and exports, each run by its app function's handler. All are
-// `access: "session"`.
-
 const importUpload = (result: unknown) => {
   const { jobId, ...rest } = result as { jobId: string };
   return v1Json(200, { id: jobId, ...rest });

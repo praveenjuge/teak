@@ -16,7 +16,6 @@ for _ in $(seq 1 30); do
     printf 'Docker is running (log: %s).\n' "$log" >&2
     exit 0
   fi
-  # Start one daemon once no other is starting or shutting down.
   if [[ "$started" == false ]] && ! pgrep -x dockerd >/dev/null; then
     nohup dockerd >"$log" 2>&1 &
     started=true

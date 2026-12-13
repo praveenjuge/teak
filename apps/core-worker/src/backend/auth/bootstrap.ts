@@ -42,14 +42,12 @@ export type BootstrapResult =
   | { status: "frozen" }
   | { status: "quarantined"; reason: string };
 
-/** `signupContextArgs`. */
 export const signupArgs = Schema.Struct({
   authMethod: Schema.optional(Schema.String),
   platform: Schema.Literals(SIGNUP_PLATFORMS).pipe(Schema.optional),
 });
 export type SignupContext = typeof signupArgs.Type;
 
-/** What a new account's vault is set up with (`UserVault.setUpNewAccount`). */
 export interface NewAccount {
   email: string;
   method?: string;
@@ -91,7 +89,6 @@ const emailHeldByLiveOwner = Effect.fnUntraced(function* (
 
 type UserRow = Doc<"users">;
 
-/** The users row of a WorkOS user, or none. */
 const userOf = (db: GlobalDb, workosUserId: string) =>
   asGlobalFailure(
     db.sql`SELECT * FROM users WHERE workos_user_id = ${workosUserId} LIMIT 1`
@@ -277,7 +274,6 @@ export type BootstrapFunction = keyof typeof BOOTSTRAP_ARGS;
 export const isBootstrapFunction = (name: string): name is BootstrapFunction =>
   Object.hasOwn(BOOTSTRAP_ARGS, name);
 
-/** Links or makes the session's Teak account (`bootstrapUser`). */
 export const bootstrap = (
   env: Env,
   claims: JwtClaims | null,
@@ -294,7 +290,6 @@ export const bootstrap = (
       ).pipe(Effect.provide(Vaults.layer(env.USER_VAULT))),
   });
 
-/** Answers `ensureUserWithSignup` as the app API does. */
 export const bootstrapAnswer = (
   env: Env,
   name: BootstrapFunction,

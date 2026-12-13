@@ -4,18 +4,9 @@ import ImageIO
 import TeakCore
 import UniformTypeIdentifiers
 
-/// Puts the cards the app has seen into Spotlight, as `CardEntity`, so a
-/// search on the device finds them and opens them in Teak.
-///
-/// Cards go in as library pages load and when the app opens (the newest 500),
-/// and come out when the library sees them go to Trash, the Archive or a
-/// hidden tag. Notes and full text never go in. Signing out empties it all.
-/// A ledger of what's indexed, by account, keeps unchanged cards from being
-/// sent again and lets a refresh find the ones that left while Teak was closed.
 actor SpotlightIndexer {
     private static let domain = "cards"
     static let thumbnailSize = 300
-    /// Cards indexed together, so a first refresh doesn't fetch 500 thumbnails at once.
     private static let batchSize = 50
     private static let refreshInterval: Duration = .seconds(300)
 
@@ -34,7 +25,6 @@ actor SpotlightIndexer {
     private let file = URL.applicationSupportDirectory.appending(path: "Spotlight.json")
     private var loaded: Ledger?
     private var inFlight: Set<String> = []
-    /// Cards removed while their batch was being indexed; the batch leaves them out.
     private var withdrawn: Set<String> = []
     private var lastRefresh: ContinuousClock.Instant?
     /// The latest sign-out's delete. Indexing waits for it, so a delete that
@@ -54,7 +44,6 @@ actor SpotlightIndexer {
         }
     }
 
-    // MARK: From the app
 
     nonisolated func apply(_ changes: CardIndex.Changes) {
         guard !changes.isEmpty else { return }
@@ -92,7 +81,6 @@ actor SpotlightIndexer {
             return
         }
         await index(newest)
-        // What the read shows has left only counts while its account is still signed in.
         guard let owner = await session.user?.id, ledger().owner == owner else { return }
         await remove(CardIndex.stale(indexed: ledger().cards.mapValues(\.created), newest: newest, complete: complete))
     }
@@ -110,7 +98,6 @@ actor SpotlightIndexer {
         await clear.value
     }
 
-    // MARK: Indexing
 
     private func index(_ cards: [IndexedCard]) async {
         await clearing?.value
@@ -130,9 +117,7 @@ actor SpotlightIndexer {
 
     private func index(_ changed: [IndexedCard], as owner: String) async {
         let thumbnails = await Self.thumbnails(for: changed)
-        // Signing out while thumbnails load empties the index; nothing goes back in.
         guard await session.user?.id == owner, ledger().owner == owner else { return }
-        // Nor does a card removed meanwhile.
         let changed = changed.filter { !withdrawn.contains($0.id) }
         guard !changed.isEmpty else { return }
         let items = changed.map { card in
@@ -141,7 +126,6 @@ actor SpotlightIndexer {
                                         attributeSet: entity.attributeSet)
             item.associateAppEntity(entity)
             item.attributeSet.thumbnailData = thumbnails[card.id]
-            // The ledger skips unchanged cards, so they mustn't expire on their own.
             item.expirationDate = .distantFuture
             return item
         }
@@ -150,7 +134,6 @@ actor SpotlightIndexer {
         } catch {
             return
         }
-        // A card removed while this went in comes straight back out.
         let late = changed.map(\.id).filter(withdrawn.contains)
         if !late.isEmpty { try? await searchIndex.deleteSearchableItems(withIdentifiers: late) }
         for card in changed where !withdrawn.contains(card.id) {
@@ -172,16 +155,13 @@ actor SpotlightIndexer {
         save()
     }
 
-    /// Another account's cards never stay indexed for this one.
     private func adopt(_ owner: String) async -> Bool {
-        // Until the old account's items are gone, the ledger stays theirs and the next index tries again.
         guard (try? await searchIndex.deleteSearchableItems(withDomainIdentifiers: [Self.domain])) != nil else { return false }
         loaded = Ledger(owner: owner)
         save()
         return true
     }
 
-    // MARK: Ledger
 
     private func ledger() -> Ledger {
         if let loaded { return loaded }
@@ -196,7 +176,6 @@ actor SpotlightIndexer {
         try? data.write(to: file, options: .atomic)
     }
 
-    // MARK: Thumbnails
 
     private static func thumbnails(for cards: [IndexedCard]) async -> [String: Data] {
         await withTaskGroup(of: (String, Data?).self) { group in
@@ -210,7 +189,6 @@ actor SpotlightIndexer {
         }
     }
 
-    /// A JPEG of the image at `url`, no larger than `maxPixelSize` on its longer side.
     static func thumbnail(_ url: URL, maxPixelSize: Int = thumbnailSize) async -> Data? {
         guard let (data, response) = try? await URLSession.shared.data(from: url),
               (response as? HTTPURLResponse)?.statusCode == 200,

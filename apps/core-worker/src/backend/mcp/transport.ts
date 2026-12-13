@@ -14,7 +14,6 @@ import { HttpEffect, HttpRouter, type HttpServerRequest } from "effect/http";
 // and the session id never leaves the request. A batch runs each message on
 // its own in that session and answers them as one JSON array, as before.
 
-/** Every revision Teak speaks, newest first. */
 const PROTOCOLS = [
   McpProtocol.v2026_07_28,
   McpProtocol.v2025_11_25,
@@ -41,7 +40,6 @@ const DEFAULT_SESSIONFUL_VERSION = McpProtocol.v2025_11_25.protocolVersion;
 const SESSION_HEADER = "mcp-session-id";
 const VERSION_HEADER = "mcp-protocol-version";
 
-/** Who the server says it is. */
 export interface McpServerInfo {
   readonly icons?: ReadonlyArray<{
     readonly mimeType?: string;
@@ -56,14 +54,11 @@ export interface McpServerInfo {
 }
 
 export interface McpServeOptions<E> {
-  /** The most bytes a request body may carry. */
   readonly maxBodyBytes: number;
-  /** The tools, resources and prompts, built for this request. */
   readonly registrations: Layer.Layer<never, E, McpServer.McpServer>;
   readonly server: McpServerInfo;
 }
 
-/** One answer from the request's server, read whole. */
 interface Answer {
   readonly headers: Headers;
   readonly status: number;
@@ -82,7 +77,6 @@ const isMessage = (value: unknown): value is Record<string, unknown> =>
 const isInitialize = (value: unknown): boolean =>
   isMessage(value) && value.method === "initialize";
 
-/** The JSON-RPC messages in an answer: a JSON body or SSE `data:` lines. */
 const messagesIn = ({ headers, text }: Answer): unknown[] => {
   if (!text.trim()) {
     return [];
@@ -97,7 +91,6 @@ const messagesIn = ({ headers, text }: Answer): unknown[] => {
   return Array.isArray(body) ? body : [body];
 };
 
-/** The answer as the client gets it: without the request's own session. */
 const toResponse = ({ headers, status, text }: Answer): Response => {
   const out = new Headers(headers);
   out.delete(SESSION_HEADER);
@@ -105,10 +98,6 @@ const toResponse = ({ headers, status, text }: Answer): Response => {
   return new Response(text || null, { headers: out, status });
 };
 
-/**
- * A request's own MCP server: sends one POST to it and reads the answer.
- * Lives in the surrounding scope.
- */
 const requestServer = <E>(request: Request, options: McpServeOptions<E>) =>
   Effect.gen(function* () {
     const app = yield* HttpRouter.toHttpEffect(
@@ -147,7 +136,6 @@ const requestServer = <E>(request: Request, options: McpServeOptions<E>) =>
     };
   });
 
-/** Opens a session inside the request for a sessionful revision. */
 const openSession = (
   send: (
     body: string,

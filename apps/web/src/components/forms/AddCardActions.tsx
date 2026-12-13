@@ -118,12 +118,6 @@ interface AddCardControls {
 
 const AddCardContext = createContext<AddCardControls | null>(null);
 
-/**
- * Owns uploading and recording, the U and R shortcuts, and the composer's
- * draft (ComposerProvider) for everything inside it. The app shell mounts it
- * once so they work while the phone's menu, which holds the New button, is
- * closed, and so a draft or a paste outlives the page it started on.
- */
 export function AddCardProvider({
   children,
   onNewNote,
@@ -136,9 +130,6 @@ export function AddCardProvider({
   const [isRecording, setIsRecording] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  // The recording until it's saved, so it can be downloaded meanwhile (a
-  // save can wait a long time offline) and saved again if it fails. `error`
-  // is null while the save runs.
   const [unsaved, setUnsaved] = useState<{
     blob: Blob;
     error: string | null;
@@ -150,8 +141,6 @@ export function AddCardProvider({
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  // Counts recording starts; closing the dialog while the microphone prompt
-  // is open moves it on, so the start that was waiting is dropped.
   const startAttemptRef = useRef(0);
 
   const { uploadFile } = useFileUpload();
@@ -179,7 +168,6 @@ export function AddCardProvider({
   const autoSaveAudio = useCallback(
     (blob: Blob, extension: string) => {
       const toastId = toast.loading(t("savingRecording"));
-      // A failed save shows again even if the dialog was closed meanwhile.
       const keep = (error: string) => {
         setUnsaved({ blob, error, extension });
         setIsRecordingDialogOpen(true);
@@ -224,8 +212,6 @@ export function AddCardProvider({
                 return;
               }
 
-              // The dialog stays open with the recording and says it wasn't
-              // saved.
               toast.dismiss(toastId);
               keep(t("recordingNotSaved"));
             })
@@ -344,9 +330,6 @@ export function AddCardProvider({
       return;
     }
 
-    // The dialog stays open, saying "Saving recording…", until it's saved.
-    // Set before stopping: the recorder can hand over the recording, and
-    // its save can end, before `stop` returns.
     setIsSubmitting(true);
     setIsRecording(false);
     const recorder = mediaRecorderRef.current;
@@ -405,8 +388,6 @@ export function AddCardProvider({
       setIsRecordingDialogOpen(true);
       return;
     }
-    // A save under way carries on with the dialog closed; it reopens if the
-    // save fails.
     if (isSubmitting) {
       setIsRecordingDialogOpen(false);
       return;
@@ -430,13 +411,11 @@ export function AddCardProvider({
     input.accept = uploadAcceptAttribute();
     input.multiple = true;
     input.style.display = "none";
-    // Cancelling the picker fires `cancel`, not `change`.
     input.addEventListener("cancel", () => input.remove(), { once: true });
 
     input.onchange = (event) => {
       const files = Array.from((event.target as HTMLInputElement).files || []);
       input.remove();
-      // Picked files upload like dropped ones, through the one upload queue.
       if (files.length > 0) {
         globalFileDrop?.enqueueFiles(files);
       }
@@ -568,7 +547,6 @@ export function AddCardProvider({
   );
 }
 
-// The New menu's items, each with its app action's key.
 const NEW_NOTE_KEY = appActionKeys("newNote")[0];
 const UPLOAD_KEY = appActionKeys("uploadFiles")[0];
 const RECORD_KEY = appActionKeys("recordAudio")[0];
@@ -582,7 +560,6 @@ function NewMenuItems({
   runAfterClose: (action: () => void) => void;
 }) {
   const t = useTranslations("forms.addCardActions");
-  // Key hints mean nothing without a keyboard.
   const hint = (key: string) => (
     <DropdownMenuShortcut aria-hidden className="pointer-coarse:hidden">
       {key}
@@ -598,7 +575,6 @@ function NewMenuItems({
         <DropdownMenuItem
           aria-keyshortcuts={NEW_NOTE_KEY}
           onClick={() => {
-            // The composer takes focus once the menu has let go of it.
             runAfterClose(newNote);
           }}
         >
@@ -612,7 +588,6 @@ function NewMenuItems({
         disabled={controls.isUploading}
         onClick={() => {
           keepFocus();
-          // The file picker opens only straight from the person's press.
           controls.uploadFiles();
         }}
       >
@@ -662,10 +637,6 @@ function NewMenu({
   );
 }
 
-/**
- * The sidebar's New menu. It uses the AddCardProvider the app shell mounts,
- * which owns uploading and recording.
- */
 export function AddCardActions() {
   const controls = useContext(AddCardContext);
   if (!controls) {
@@ -674,10 +645,6 @@ export function AddCardActions() {
   return <NewMenu controls={controls} trigger={<NewMenuTrigger />} />;
 }
 
-/**
- * The phone header's "+": the New menu where the sidebar, and its New
- * button, is hidden. Wider screens don't show it.
- */
 export function AddCardButton({ className }: { className?: string }) {
   const t = useTranslations("forms.addCardActions");
   const controls = useContext(AddCardContext);

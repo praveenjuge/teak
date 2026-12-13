@@ -2,10 +2,6 @@ import type { Doc } from "@teak/api/appApi/model";
 import type { CardType } from "@teak/shared/constants";
 import { AUDIO_TRANSCRIPT, AUDIO_WAVEFORM } from "./onboardingProcessed";
 
-// The getting-started cards a new account gets, and how the files some of
-// them carry are stored. The backend adds them
-// (apps/core-worker/src/backend/background/onboarding.ts).
-
 const createColor = (
   hex: string,
   name?: string
@@ -389,7 +385,6 @@ export const finishOnboardingCard = (
   };
 };
 
-/** The role in its stored key of each file slot (`buildCardObjectKey`). */
 export const ONBOARDING_SLOT_ROLES: Record<OnboardingSlot, string> = {
   file: "file",
   linkImage: "link-preview-image",
@@ -398,10 +393,6 @@ export const ONBOARDING_SLOT_ROLES: Record<OnboardingSlot, string> = {
   thumbnail: "thumbnail",
 };
 
-/**
- * The files to store for the cards that carry some, each under the key
- * `objectKey` gives its role and name in the new account.
- */
 export const planOnboardingFiles = (
   objectKey: (file: { fileName: string; role: string }) => string
 ) =>

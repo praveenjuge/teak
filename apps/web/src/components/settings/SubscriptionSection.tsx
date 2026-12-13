@@ -51,7 +51,6 @@ function planOptions(
   ];
 }
 
-/** The two Pro plans to pick from. */
 export function SubscriptionSection({
   disabled = false,
   monthlyPlanId,

@@ -63,10 +63,8 @@ interface MasonryItem {
   key: string;
 }
 
-/** Cards shown at first, and how many more each scroll to the end shows. */
 const BATCH_SIZE = SEARCH_DEFAULT_CARD_LIMIT;
 const COPY_LINKS_TOAST_ID = "copy-links";
-/** How far below the screen the next cards start to load. */
 const LOAD_MORE_ROOT_MARGIN = "200px 0px";
 const PRIORITY_CARD_COUNT = 10;
 
@@ -78,7 +76,6 @@ export interface MasonryGridHandle {
 }
 
 export interface MasonryGridProps {
-  /** The composer, first in the grid; none during a search or in Trash. */
   addCardForm?: ReactNode;
   addToFolder?: BulkBarFolder;
   filteredCards: ClientCard[];
@@ -87,20 +84,17 @@ export interface MasonryGridProps {
   isLoadingMore?: boolean;
   onAddToFolderDone?: (added: boolean) => void;
   onBulkAction?: RunBulkCardAction;
-  /** A card action from a card's menu (`grid`) or its key (`shortcut`). */
   onCardAction?: (
     action: GridCardAction,
     card: ClientCard,
     source: CardGridSource
   ) => void;
   onCardClick: (card: CardWithUrls, origin?: CardOpenOrigin) => void;
-  /** Deletes cards in Trash forever, once the person has confirmed. */
   onDeleteForever?: (
     cardIds: string[]
   ) => Effect.Effect<{ failedIds: readonly string[] }>;
   onLoadMore?: () => void;
   ref?: Ref<MasonryGridHandle>;
-  /** Changes when the search does, which shows the first cards again. */
   resetKey: string;
   view?: CardView;
 }
@@ -216,9 +210,6 @@ export const MasonryGrid = memo(function MasonryGrid({
     [resetKey, filteredCards.length]
   );
 
-  // A finished page clears the request even when it showed no new cards: a
-  // search merges cached cards with the server's pages, so a page of cards
-  // already on screen leaves the count unchanged.
   const wasLoadingMoreRef = useRef(isLoadingMore);
   useScoped(
     () =>
@@ -232,8 +223,6 @@ export const MasonryGrid = memo(function MasonryGrid({
   );
 
   useScoped(() => {
-    // A settled page re-observes, so a sentinel still in view reports again
-    // and asks for the next page.
     const canGrow = visibleCount < filteredCards.length || hasMore !== false;
     const sentinel = loadMoreRef.current;
     if (!(sentinel && canGrow)) {
@@ -385,7 +374,6 @@ export const MasonryGrid = memo(function MasonryGrid({
             Math.min(lastActiveIndexRef.current, navigableIds.length - 1)
           ];
         setActiveCardId(fallbackId ?? null);
-        // Focus can still be on the removed card or already back on the page.
         const focused = document.activeElement;
         const focusLeft =
           focused === null ||
@@ -425,7 +413,6 @@ export const MasonryGrid = memo(function MasonryGrid({
     [focusCard]
   );
 
-  // Also keeps the cards a bulk action couldn't change selected, to retry.
   const enterSelectionMode = useCallback((...cardIds: string[]) => {
     setIsSelectionMode(true);
     if (cardIds.length > 0) {
@@ -487,7 +474,6 @@ export const MasonryGrid = memo(function MasonryGrid({
       } else if (action === "deleteForever") {
         setPendingPermanentDeleteId(card.id);
       } else if (action !== "done" && action !== "copy") {
-        // A card copies itself; done belongs to the open card.
         onCardAction?.(action, card, source);
       }
     },
@@ -672,12 +658,10 @@ export const MasonryGrid = memo(function MasonryGrid({
     setPendingPermanentDeleteId(null);
   }, [onDeleteForever, pendingPermanentDeleteId]);
 
-  // "Remove from this folder" on one card, while its manual folder is open.
   const removeCardFromFolder = useMemo(() => {
     if (!(folder && onBulkAction)) {
       return;
     }
-    // The item only shows on cards in this folder, which is all Undo needs.
     return (cardId: string) => {
       fire(
         onBulkAction("removeFromFolder", [cardId], {

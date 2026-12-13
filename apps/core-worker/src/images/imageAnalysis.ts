@@ -51,12 +51,10 @@ const readStoredExif = (
     size
   ).pipe(Effect.orElseSucceed(() => null));
 
-/** The 64-pixel sample couldn't be read or its palette taken. */
 export class ImageSampleFailed extends Data.TaggedError("ImageSampleFailed")<{
   readonly cause: unknown;
 }> {}
 
-/** What analyzing an image fails with. */
 export type ImageAnalysisError =
   | ImageFetchFailed
   | ImageSampleFailed
@@ -174,7 +172,6 @@ export const imageAnalysis = (
     };
   }).pipe(Effect.scoped);
 
-/** {@link imageAnalysis} for the `analyze-image` op. */
 export const analyzeImage = (
   env: Env,
   sourceKey: string,

@@ -22,7 +22,6 @@ import packageJson from "../../package.json" with { type: "json" };
 // `process.env`: Workers put the string vars and secrets there, and AuthKit
 // reads the same place.
 
-/** What the Workers runtime hands every invocation. */
 export class WorkerPlatform extends Context.Service<
   WorkerPlatform,
   {
@@ -111,8 +110,6 @@ export const errorReporterLayer: Layer.Layer<never, never, WorkerPlatform> =
             ...fiber.getRef(References.CurrentLogAnnotations),
             ...attributes,
             surface: "web",
-            // The Worker version that failed, as Workers Issues and traces
-            // show it.
             worker_version: platform.env.CF_VERSION_METADATA?.id,
             ...(span ? { trace_id: span.traceId } : {}),
           },
@@ -123,7 +120,6 @@ export const errorReporterLayer: Layer.Layer<never, never, WorkerPlatform> =
     })
   );
 
-/** Everything a web Worker Effect may use. */
 export const WebServerLive = Layer.mergeAll(
   loggerLayer,
   tracerLayer,
@@ -131,10 +127,8 @@ export const WebServerLive = Layer.mergeAll(
   errorReporterLayer
 ).pipe(Layer.provideMerge(WorkerPlatform.layer));
 
-/** The services `WebServerLive` provides. */
 export type WebServer = Layer.Success<typeof WebServerLive>;
 
-/** Built once per isolate, on first use. */
 export const webRuntime = ManagedRuntime.make(WebServerLive);
 
 /**

@@ -4,8 +4,6 @@ import type {
   FilesScrapeSelectorResult,
 } from "./rendering";
 
-// `meta` or `link` with one or more `[attr='value']` conditions, like
-// `meta[itemprop='duration']` or `link[rel='alternate'][type='...']`.
 const TAG_SELECTOR_REGEX = /^(meta|link)((?:\[[\w:-]+=['"][^'"]+['"]\])+)$/i;
 const CONDITION_REGEX = /\[([\w:-]+)=['"]([^'"]+)['"]\]/g;
 
@@ -120,7 +118,6 @@ const readTags = (html: string, start: RegExp): FilesScrapeResultItem[] => {
   let open = start.exec(html);
   while (open !== null) {
     const end = html.indexOf(">", open.index);
-    // No `>` after this tag means none after any later one either.
     if (end === -1) {
       break;
     }

@@ -23,7 +23,6 @@ const fakeGh = (
 const ok = (stdout = ""): GhAnswer => ({ status: 0, stderr: "", stdout });
 const notFound: GhAnswer = { status: 1, stderr: "not found", stdout: "" };
 
-/** Runs `effect` with `values` as its environment. */
 const withEnv = <A, E, R>(
   values: Record<string, string>,
   effect: Effect.Effect<A, E, R>

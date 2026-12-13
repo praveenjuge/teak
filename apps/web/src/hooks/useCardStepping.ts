@@ -6,10 +6,6 @@ import { getAdjacentCardIdsKeepingPlace } from "../lib/cardNeighbors";
 import type { ClientCard } from "../lib/cardTypes";
 import { useStableHandlers } from "./useStableHandlers";
 
-/**
- * The card dialog's previous and next: through the Pinned row, then the
- * grid, keeping the open card's place after an edit takes it out of view.
- */
 export function useCardStepping({
   cards,
   onSwitchCard,
@@ -28,8 +24,6 @@ export function useCardStepping({
         .filter((id) => !isOptimisticCard(id)),
     [cards, pinnedCards]
   );
-  // The last list that held the open card, so the arrows still step from
-  // its place after an edit takes it out of the view.
   const [placeIds, setPlaceIds] = useState<readonly string[]>();
   if (
     selectedCardId &&
@@ -46,8 +40,6 @@ export function useCardStepping({
     () => ({ next: Boolean(nextCardId), previous: Boolean(previousCardId) }),
     [nextCardId, previousCardId]
   );
-  // The card the dialog's last step went to, until the URL shows it: quick
-  // presses step on from there, not from the card still on screen.
   const steppingToRef = useRef<string | null>(null);
   useScoped(
     () =>

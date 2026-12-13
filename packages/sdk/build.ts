@@ -95,7 +95,6 @@ const rewriteSpecifiers: ts.TransformerFactory<ts.SourceFile | ts.Bundle> = (
         node.attributes
       );
     }
-    // Inferred types name other files inline: `import("./model").Card`.
     if (
       ts.isImportTypeNode(node) &&
       ts.isLiteralTypeNode(node.argument) &&
@@ -135,8 +134,6 @@ const emitted = program.emit(
     );
     const target = declarationPath(source);
     mkdirSync(dirname(target), { recursive: true });
-    // Types the checker prints late (a heritage clause's inferred type) skip
-    // the transformer; their `import("./x")` needs its extension too.
     writeFileSync(
       target,
       text.replace(
@@ -169,16 +166,12 @@ const bundled = await Bun.build({
   naming: "index.js",
   target: "browser",
   format: "esm",
-  // Effect is bundled in (the default entry has no runtime dependencies),
-  // so the published file is minified; its types ship separately in `types/`.
   minify: true,
 });
 if (!bundled.success) {
   throw new AggregateError(bundled.logs, "SDK bundle failed");
 }
 
-// `teak-sdk/effect` imports `effect` (a peer dependency) rather than
-// carrying its own copy, so its services and errors are the caller's.
 const effectBundle = await Bun.build({
   entrypoints: [effectEntry],
   outdir: output,
@@ -192,7 +185,6 @@ if (!effectBundle.success) {
   throw new AggregateError(effectBundle.logs, "SDK Effect bundle failed");
 }
 
-// `teak-sdk/schema` is the API's Schemas, on the caller's `effect` too.
 const schemaBundle = await Bun.build({
   entrypoints: [schemaEntry],
   outdir: output,

@@ -5,11 +5,6 @@ import type { Token } from "marked";
 import type { HighlightNode } from "@/components/card-previews/highlightCode";
 import { TextPreviewRpcs } from "@/workers/textPreviewRpcs";
 
-/**
- * The text preview worker (`workers/textPreview.worker.ts`) as an Effect
- * RPC client: one worker, started on first use, that lexes Markdown and
- * highlights code off the main thread.
- */
 export class TextPreviewWorker extends Context.Service<
   TextPreviewWorker,
   RpcClient.FromGroup<typeof TextPreviewRpcs, RpcClientError.RpcClientError>
@@ -33,7 +28,6 @@ export class TextPreviewWorker extends Context.Service<
 
 const runtime = ManagedRuntime.make(TextPreviewWorker.layer);
 
-/** Markdown's tokens, lexed in the worker. */
 export const lexMarkdownInWorker = (source: string): Promise<Token[]> =>
   runtime.runPromise(
     TextPreviewWorker.use((worker) => worker.LexMarkdown({ source })).pipe(
@@ -42,7 +36,6 @@ export const lexMarkdownInWorker = (source: string): Promise<Token[]> =>
     )
   );
 
-/** `code`'s highlighted tree under `grammar`, made in the worker. */
 export const highlightCodeInWorker = (
   grammar: string,
   code: string

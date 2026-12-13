@@ -16,15 +16,10 @@ import { VaultDocs } from "./store";
 
 export interface WriteStores {
   global: GlobalDb;
-  /**
-   * The vault's `ctx.storage.transactionSync`. A nested call is a savepoint:
-   * its writes roll back alone when it throws.
-   */
   transactionSync: <T>(fn: () => T) => T;
   vault: VaultDb;
 }
 
-/** What a write's preparation can read: D1 and the environment, no vault. */
 export interface PrepareContext {
   env: ReadEnv;
   global: GlobalDb;

@@ -90,7 +90,6 @@ export const makeTeakClient = (options: TeakClientOptions) => {
   const fetchImpl = options.fetch ?? fetch;
   const { call } = createTransport({
     baseUrl,
-    // Called through, so a test's or app's own fetch can change later.
     fetch: ((input, init) => fetchImpl(input, init)) as FetchLike,
     retries: Math.max(0, Math.floor(options.retries ?? 2)),
     timeoutMs: options.timeoutMs ?? 10_000,

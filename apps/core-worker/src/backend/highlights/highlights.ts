@@ -321,8 +321,6 @@ export const createHighlight = (
     (row) => isAnchored(row) && row.start === args.start && row.end === args.end
   );
   if (same) {
-    // The passage again: it keeps its note, as a merge keeps the oldest one,
-    // and takes the one sent only when it has none.
     if (note === undefined || cleanHighlightNote(same.note) !== undefined) {
       return { created: false, highlight: same, merged: false };
     }
@@ -340,8 +338,6 @@ export const createHighlight = (
       merged: false,
     };
   }
-  // The context finds the passage again; only the characters next to it
-  // count (`anchorContext`), so a longer one from a client isn't stored.
   const span: HighlightSpan = {
     start: args.start,
     end: args.end,
@@ -399,7 +395,6 @@ export const updateHighlightNote = (
   ctx.docs.patch(highlights, row._id, { note, updatedAt: now });
   if (ctx.docs.get<CardDoc>(cards, row.cardId)) {
     patchCard(ctx, row.cardId, { updatedAt: now });
-    // Notes are search text; a note alone moves no field the hook watches.
     onCardChanged(ctx, row.cardId);
   }
   queueBackendEvent(ctx, "highlight_note_saved", ctx.teakUserId, {
@@ -484,7 +479,6 @@ export const applyAnchors = (
       source: row.source,
     });
     placedCount += 1;
-    // Only a merge deletes rows; an anchoring changes just its own.
     if (placed.merged) {
       rows = loadCardHighlights(ctx, cardId);
     } else {
@@ -528,7 +522,6 @@ export const insertImportedHighlights = (
       ...(note ? { note } : {}),
       unanchored: true,
       source: "import",
-      // Imported in their order: one millisecond apart keeps it.
       createdAt: now + written,
       updatedAt: now,
     });

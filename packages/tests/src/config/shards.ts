@@ -4,7 +4,6 @@ import { join } from "node:path";
 const TESTS_ROOT = join(import.meta.dirname, "../..");
 const TIMINGS_PATH = join(import.meta.dirname, "shard-timings.json");
 
-/** The Chromium suite's spec files, which `E2E_SHARD` splits. */
 export const CHROMIUM_TESTS = [
   "src/journey/**/*.e2e.ts",
   "src/web/**/*.e2e.ts",

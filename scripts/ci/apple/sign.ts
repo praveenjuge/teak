@@ -58,20 +58,17 @@ export const certificateKeyHash = (der: Uint8Array) =>
     new X509Certificate(der).publicKey.export({ type: "spki", format: "der" })
   );
 
-/** A certificate's common name. */
 export const commonName = (der: Uint8Array) =>
   new X509Certificate(der).subject
     .split("\n")
     .find((line) => line.startsWith("CN="))
     ?.slice(3);
 
-/** Runs a throwing certificate parse; a throw answers undefined. */
 const tryParse = <A>(parse: () => A) =>
   Effect.try({ try: parse, catch: () => undefined }).pipe(
     Effect.orElseSucceed(() => undefined)
   );
 
-/** The row among asc's certificates whose key is `keyHash`'s. */
 export const matchingCertificate = Effect.fn("apple.matchingCertificate")(
   function* (rows: unknown, keyHash: string) {
     for (const row of rowsOf(rows)) {
@@ -170,7 +167,6 @@ export const ensureCertificate = Effect.fn("apple.ensureCertificate")(
   }
 );
 
-/** The certificates each platform signs with. */
 export const certificatesFor = (platform: Platform) =>
   platform.platform === "IOS"
     ? [
@@ -193,7 +189,6 @@ export const certificatesFor = (platform: Platform) =>
         },
       ];
 
-/** Distribution certificates from asc, imported into a temporary keychain. */
 export const signing = Effect.fn("apple.signing")(function* () {
   const fs = yield* FileSystem.FileSystem;
   const platform = yield* currentPlatform;
@@ -283,7 +278,6 @@ export const signing = Effect.fn("apple.signing")(function* () {
   ]);
 });
 
-/** The bundles a release signs, each with its profile's label and output prefix. */
 export const PROFILES = [
   { identifier: APP_BUNDLE_ID, label: "App", prefix: "app" },
   {
@@ -309,7 +303,6 @@ const appIdentifierKey = (platform: Platform) =>
     ? "application-identifier"
     : "com.apple.application-identifier";
 
-/** The registered bundle ID for `identifier` on the platform (or universal). */
 export const bundleIdFor = (
   bundleIds: unknown,
   identifier: string,
@@ -326,14 +319,12 @@ export const bundleIdFor = (
     .map((row) => pick(row, ["id"]))
     .find(Boolean);
 
-/** The profile name for a bundle, tied to the certificate it signs with. */
 export const profileName = (
   platform: Platform,
   label: string,
   certificateId: string
 ) => `Teak Apple ${platform.label} ${label} ${certificateId.slice(-8)}`;
 
-/** One value from a plist, by PlistBuddy key path. */
 const plistValue = (path: string, key: string) =>
   exec(["/usr/libexec/PlistBuddy", "-c", `Print :${key}`, path]).pipe(
     Effect.map((text) => text.trim())
@@ -354,7 +345,6 @@ const profilePlist = Effect.fn("apple.profilePlist")(function* (
   return into;
 });
 
-/** Whether PlistBuddy's printed array lists `value`. */
 export const arrayHas = (printed: string, value: string) =>
   printed.split("\n").some((line) => line.trim() === value);
 
@@ -460,7 +450,6 @@ export const profiles = Effect.fn("apple.profiles")(function* () {
   }
 });
 
-/** The profile names the archive and export steps get from `profiles`. */
 const profileNames = Effect.all({
   app: env("APP_PROFILE_NAME"),
   share: env("SHARE_PROFILE_NAME"),
@@ -605,7 +594,6 @@ export const exportPackage = Effect.fn("apple.export")(function* () {
   yield* output({ path: release });
 });
 
-/** What a bundle's Info.plist says, as `bundleProblem` checks it. */
 export interface BundleInfo {
   readonly appApiUrl: string;
   readonly buildNumber: string;
@@ -653,7 +641,6 @@ const plistRaw = (path: string, key: string) =>
     Effect.map((text) => text.trim())
   );
 
-/** Directories `find` lists under `root` matching `args`. */
 const findDirectories = (root: string, args: readonly string[]) =>
   exec(["find", root, ...args, "-type", "d"]).pipe(
     Effect.map((text) => text.split("\n").filter(Boolean))
@@ -865,7 +852,6 @@ export const dsyms = Effect.fn("apple.dsyms")(function* () {
   );
 });
 
-/** The handoff descriptor the submit job checks the package against. */
 export interface Handoff {
   readonly buildNumber: string;
   readonly fileName: string;
@@ -874,7 +860,6 @@ export interface Handoff {
   readonly version: string;
 }
 
-/** Puts the verified package and its descriptor in one folder to upload. */
 export const handoff = Effect.fn("apple.handoff")(function* () {
   const fs = yield* FileSystem.FileSystem;
   const packagePath = yield* env("PACKAGE_PATH");

@@ -16,7 +16,6 @@ const isColumn = (value: unknown): value is Column =>
   typeof (value as { name?: unknown }).name === "string" &&
   isTable((value as { table?: unknown }).table);
 
-/** The column's name, qualified by its table's. */
 export const columnName = (column: Column): string =>
   `${tableName(column.table)}.${column.name}`;
 
@@ -36,10 +35,6 @@ const segmentsOf = (value: unknown): readonly Statement.Segment[] => {
   return [Statement.parameter(value)];
 };
 
-/**
- * A fragment: columns interpolate as identifiers, fragments inline, other
- * values as parameters.
- */
 export const sql = (
   strings: TemplateStringsArray,
   ...args: readonly unknown[]
@@ -56,11 +51,9 @@ export const sql = (
   return Statement.fragment(segments);
 };
 
-/** Raw SQL text, such as a table name the code chose. */
 export const raw = (text: string): Fragment =>
   Statement.fragment([Statement.literal(text)]);
 
-/** The empty fragment. */
 export const empty: Fragment = Statement.fragment([]);
 
 type Clause = Fragment | undefined;
@@ -89,11 +82,9 @@ const joined = (
   return Statement.fragment(segments);
 };
 
-/** Every clause holds; undefined clauses are left out, none is undefined. */
 export const and = (...clauses: readonly Clause[]): Fragment | undefined =>
   joined(clauses, " AND ");
 
-/** Some clause holds; undefined clauses are left out, none is undefined. */
 export const or = (...clauses: readonly Clause[]): Fragment | undefined =>
   joined(clauses, " OR ");
 
@@ -115,7 +106,6 @@ export const isNull = (column: Column): Fragment => sql`${column} IS NULL`;
 export const isNotNull = (column: Column): Fragment =>
   sql`${column} IS NOT NULL`;
 
-/** The column is one of `values`; none matches no row. */
 export const inArray = (
   column: Column,
   values: readonly unknown[]
@@ -132,11 +122,9 @@ export const asc = (column: Column | Fragment): Fragment => sql`${column}`;
 export const desc = (column: Column | Fragment): Fragment =>
   sql`${column} DESC`;
 
-/** `WHERE clause`, or nothing for an undefined clause. */
 export const whereClause = (clause: Clause): Fragment =>
   clause ? sql`WHERE ${clause}` : empty;
 
-/** `ORDER BY` the orderings. */
 export const orderBy = (...orderings: readonly Fragment[]): Fragment => {
   const segments: Statement.Segment[] = [Statement.literal("ORDER BY ")];
   for (const [index, ordering] of orderings.entries()) {

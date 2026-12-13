@@ -44,12 +44,6 @@ import type {
 } from "./useCardsSearchController";
 import { useSharedFiles } from "./useSharedFiles";
 
-/**
- * Everything the library reads from its URL and writes back to it: the open
- * card, the search, the folder being added to and a new-note request. The
- * URL is the search's only record: the page shows what it says, and every
- * change to the search is a navigation.
- */
 export function useLibraryUrl({ folderId }: { folderId?: string } = {}) {
   const router = useRouter();
   const navigate = useNavigate();
@@ -65,7 +59,6 @@ export function useLibraryUrl({ folderId }: { folderId?: string } = {}) {
     return shared ? sharedDraft(shared) : undefined;
   });
   useSharedFiles(textParam(search, SHARE_FILES_PARAM) ?? null);
-  // Only the search's own params, so opening a card keeps the same state.
   const searchKey = serializeSearchUrlState(searchUrlStateOf(search));
   // biome-ignore lint/correctness/useExhaustiveDependencies: the key names the search
   const searchUrlState = useMemo(() => searchUrlStateOf(search), [searchKey]);
@@ -91,8 +84,6 @@ export function useLibraryUrl({ folderId }: { folderId?: string } = {}) {
       if (isSameSearchUrlState(current, next)) {
         return;
       }
-      // A new sort, type, tag or filter is a step Back returns from, and
-      // starts at the top; typing only replaces the entry.
       const step = !options?.replace && isSearchUrlStep(current, next);
       navigate({
         to: ".",
@@ -110,7 +101,6 @@ export function useLibraryUrl({ folderId }: { folderId?: string } = {}) {
 
   const onNavigateView = useCallback(
     (nextView: LibraryView) => {
-      // The search text belongs to the page being left; its filters stay.
       onSearchUrlStateChange((current) => ({ ...current, q: "" }), {
         replace: true,
       });
@@ -119,8 +109,6 @@ export function useLibraryUrl({ folderId }: { folderId?: string } = {}) {
     [navigate, onSearchUrlStateChange]
   );
 
-  // The same search in the whole library, from a view that found nothing.
-  // This page's entry keeps its search, so Back returns to it.
   const onSearchEverything = useCallback(() => {
     const query = serializeSearchUrlState(readSearchUrlState());
     navigate({

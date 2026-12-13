@@ -70,7 +70,6 @@ const MAX_TOKEN_LIFETIME_SECONDS = 900;
 /** Why a Connect token was refused: not signed right, expired, or keys unreadable. */
 export type ConnectTokenRefusal = "invalid" | "expired" | "jwks_unavailable";
 
-/** A Connect token's principal, or why it was refused. */
 export type ConnectTokenCheck<P> =
   | { status: "ok"; principal: P }
   | { status: "refused"; reason: ConnectTokenRefusal };
@@ -86,7 +85,6 @@ export const connectTokenPrincipal = (
 ): Effect.Effect<ConnectTokenCheck<WorkosConnectPrincipal>> =>
   connectTokenCheck(token, config, false);
 
-/** `connectTokenPrincipal` that also takes an expired token, for revoking it. */
 export const revocableConnectTokenPrincipal = (
   token: string,
   config: ConnectTokenConfig
@@ -100,10 +98,6 @@ const refusalOf = (error: unknown): ConnectTokenRefusal => {
   return isTokenExpired(error) ? "expired" : "invalid";
 };
 
-/**
- * Verifies an expired token with just enough clock tolerance to cover how
- * late it is, so every other check still applies.
- */
 const verifyExpired = (
   token: string,
   keys: KeySet,
@@ -152,7 +146,6 @@ function connectTokenCheck(
       issuer: config.issuer,
       audience: config.audience,
       algorithms: ["RS256"],
-      // sid, client_id and scope are checked in `principalOf`.
       requiredClaims: ["sub", "aud", "iss", "exp", "iat"],
     };
     const payload = yield* verifyJwt(token, keys, options).pipe(
@@ -186,7 +179,6 @@ function connectTokenCheck(
   );
 }
 
-/** The principal of verified claims, or null when a claim isn't Connect's. */
 const principalOf = (
   payload: JwtClaims,
   audience: string,

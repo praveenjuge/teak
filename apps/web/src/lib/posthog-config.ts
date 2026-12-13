@@ -29,11 +29,6 @@ export const resolveAnalyticsProxyTarget = (url: URL): URL | null => {
 
 export { resolvePostHogToken } from "./analyticsGate";
 
-/**
- * The release every web event reports: `$app_version` is the lockstep
- * version the apps, the Core Worker and the backend send too, and
- * `commit_sha` the deploy's commit, shortened like the backend's.
- */
 export const releaseProperties = (build: {
   commitSha?: string;
   version?: string;
@@ -219,14 +214,11 @@ export const filterPostHogEvent = (
 export const FEEDBACK_TAB_CSS =
   '.ph-survey-widget-tab[style*="right"]{top:calc(100% - 11rem)!important}@media (max-width:767px){.ph-survey-widget-tab{display:none!important}}';
 
-/** The SDK passes each stylesheet it injects, the survey widget's included, through here. */
 export const lowerFeedbackTab = (style: HTMLStyleElement): HTMLStyleElement => {
   style.append(FEEDBACK_TAB_CSS);
   return style;
 };
 
-// Teak uses no feature flags, but the /flags response still carries the
-// feedback survey's targeting, so it stays on (after the deferred load).
 export const buildPostHogOptions = (): Partial<PostHogConfig> => ({
   api_host: POSTHOG_PROXY_PATH,
   autocapture: false,

@@ -24,7 +24,6 @@ export interface EdgeRateLimitEnv extends ApiProxyEnv {
   UNKNOWN_CREDENTIAL_LIMITER?: RateLimiter;
 }
 
-/** The backend's caller check (`backendEdge(...).authorize`). */
 export type EdgeAuthorize = (
   request: Request,
   resource: WorkosResource
@@ -92,7 +91,6 @@ export const addressBucket = (address: string): string => {
 export const addressKey = (request: Request): `ip:${string}` =>
   `ip:${addressBucket(request.headers.get("cf-connecting-ip") ?? "unknown")}`;
 
-/** Whether the request reaches MCP: `/mcp`, or `/api/mcp` on the API host. */
 const isMcpPath = (request: Request): boolean => {
   const upstream = upstreamPathFor(new URL(request.url).pathname);
   return upstream !== null && isMcpPathname(upstream);
@@ -131,7 +129,6 @@ const readJsonRpcBody = (request: Request) =>
         duration: MCP_BODY_READ_TIMEOUT_MS,
         orElse: () => Effect.succeed(undefined),
       }),
-      // Canceling one tee branch can wait for the other, still unread branch.
       Effect.ensuring(
         Effect.sync(() => {
           reader.cancel().catch(() => undefined);
@@ -247,8 +244,6 @@ const charged = Effect.fnUntraced(function* (
   limit: number,
   handoff: EdgeHandoff
 ): Effect.fn.Return<EdgeRateLimitOutcome> {
-  // Without a limiter, or when it fails, nothing is charged here and the
-  // backend charges its own limits.
   if (!limiter) {
     return { handoff: { ...handoff, charge: null } };
   }
@@ -288,7 +283,6 @@ export const applyEdgeRateLimit = (
         Effect.tryPromise(() => authorize(request, resource))
       );
       if (Result.isFailure(authorized)) {
-        // The backend checks it again, and answers for what failed.
         return yield* charged(
           request,
           env.UNKNOWN_CREDENTIAL_LIMITER,

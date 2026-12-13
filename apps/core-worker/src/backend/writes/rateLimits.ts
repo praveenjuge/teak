@@ -2,11 +2,6 @@ import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import { rateLimits } from "../vault/schema";
 import type { WriteContext } from "./context";
 
-// The write limits card functions spend, as token buckets in the vault: a
-// bucket refills at `rate` per `period` up to
-// `capacity`, and a reserving call may take it below zero by `maxReserved`.
-// A vault runs one write at a time, so each bucket is one unsharded row.
-
 type LimitName = keyof typeof RATE_LIMIT_CONFIG;
 
 interface TokenBucket {
@@ -73,7 +68,6 @@ const evaluate = (
   return { status: { ok: true, retryAfter } as LimitResult, value };
 };
 
-/** `rateLimiter.check`: whether a token is there, spending nothing. */
 export const checkLimit = (
   ctx: WriteContext,
   name: LimitName,
@@ -82,7 +76,6 @@ export const checkLimit = (
   evaluate(bucketOf(ctx, name, key), bucketConfig(name), ctx.now, reserve)
     .status;
 
-/** `rateLimiter.limit` with `throws: false`: spends a token when one is there. */
 export const spendLimit = (
   ctx: WriteContext,
   name: LimitName,

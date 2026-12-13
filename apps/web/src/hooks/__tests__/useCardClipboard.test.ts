@@ -164,7 +164,6 @@ describe("copyCardContentToClipboard", () => {
       Effect.promise(() => url),
       true
     );
-    // Synchronously, within the gesture: the write has begun, the fetch not.
     expect(order).toEqual(["write"]);
     releaseUrl("https://files.test/a.png");
     await copying;

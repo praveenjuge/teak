@@ -67,7 +67,6 @@ export const parseStoreOnboardingFilesParams = (
   return { cards: parsed };
 };
 
-/** One onboarding file couldn't be read from the assets or stored. */
 export class OnboardingFileFailed extends Schema.TaggedError<OnboardingFileFailed>()(
   "OnboardingFileFailed",
   { cause: Schema.Defect(), message: Schema.String, source: Schema.String }
@@ -107,8 +106,6 @@ const storeCard = Effect.fn("storeOnboardingCard")(function* (
   card: FilesStoreOnboardingFilesParams["cards"][number]
 ): Effect.fn.Return<FilesOnboardingCardResult> {
   const written: string[] = [];
-  // Every file settles before the card does, so the clean-up below sees
-  // each one that landed.
   const settled = yield* Effect.forEach(
     card.files,
     (file) =>
@@ -136,9 +133,6 @@ const storeCard = Effect.fn("storeOnboardingCard")(function* (
       stored: true,
     };
   }
-  // A card shows all of its files or none, so drop the ones that landed.
-  // The backend registered every key first, so account deletion still finds
-  // whatever stays if this fails.
   if (written.length > 0) {
     yield* Effect.tryPromise(() => bucket.delete(written)).pipe(Effect.ignore);
   }
@@ -149,7 +143,6 @@ const storeCard = Effect.fn("storeOnboardingCard")(function* (
   };
 });
 
-/** Copies each card's onboarding files from the assets into the bucket. */
 export const onboardingFiles = Effect.fn("onboardingFiles")(function* (
   env: OnboardingFilesEnv,
   params: FilesStoreOnboardingFilesParams
@@ -167,7 +160,6 @@ export const onboardingFiles = Effect.fn("onboardingFiles")(function* (
   };
 });
 
-/** `onboardingFiles` as a Promise. */
 export const storeOnboardingFiles = (
   env: OnboardingFilesEnv,
   params: FilesStoreOnboardingFilesParams

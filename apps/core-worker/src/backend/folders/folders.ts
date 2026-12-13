@@ -29,16 +29,10 @@ import {
   startFolderRuleRun,
 } from "./rules";
 
-// Making, editing, deleting and restoring a folder (`folder/folders.ts`).
-// A delete hides the folder at once and detaches its cards once Undo's
-// window has passed, in a vault task (`folders.deleteFolderBatch`) whose
-// later batches are follow-ups of the same write.
-
 type FolderDoc = Doc<"folders">;
 
 export const FOLDER_DELETE_BATCH_SIZE = 50;
 export const FOLDER_DELETE_UNDO_MS = 10_000;
-/** The task that detaches a deleted folder's cards. */
 export const DELETE_FOLDER_TASK = "folders.deleteFolderBatch";
 
 const assertValidName = (name: string) => {
@@ -48,7 +42,6 @@ const assertValidName = (name: string) => {
   }
 };
 
-/** Every folder with this name key (`by_userId_and_nameKey`). */
 const foldersNamed = (ctx: WriteContext, nameKey: string): FolderDoc[] =>
   ctx.docs.all<FolderDoc>(
     folders,
@@ -73,7 +66,6 @@ const assertFolderLimit = (ctx: WriteContext) => {
   }
 };
 
-/** `insertFolder`: the folder and its card count. */
 export const insertFolder = (
   ctx: WriteContext,
   name: string,
@@ -108,7 +100,6 @@ export type CreateFolderArgs = FolderRuleInput & {
   query?: string;
 };
 
-/** `createFolderForUser`. */
 export const createFolder = (
   ctx: WriteContext,
   args: CreateFolderArgs
@@ -130,7 +121,6 @@ export const createFolder = (
   if (Object.keys(rulePlan.patch).length > 0) {
     ctx.docs.patch(folders, folderId, rulePlan.patch);
   }
-  // A new folder has no cards to tag yet; only its search can file some.
   startFolderRuleRun(ctx, readFolder(ctx, folderId), {
     runFile: rulePlan.runFile,
     runTags: false,
@@ -145,10 +135,6 @@ export type UpdateFolderArgs = FolderRuleInput & {
   query?: string;
 };
 
-/**
- * `updateFolderForUser`. A manual folder's new name is written into every
- * search that names it: smart folders' and other folders' rules.
- */
 export const updateFolder = (
   ctx: WriteContext,
   args: UpdateFolderArgs
@@ -192,7 +178,6 @@ export const updateFolder = (
   ) {
     for (const other of readLiveFolders(ctx)) {
       const otherPatch: Partial<FolderDoc> = {};
-      // Read after this update's patch, so a folder's own new search counts.
       const { autoFileQuery } = other;
       if (other.kind === "smart" && other.query !== undefined) {
         const query = renameFolderInSearchQuery(
@@ -226,10 +211,6 @@ export const updateFolder = (
   return folderSummary(ctx, readFolder(ctx, folder._id));
 };
 
-/**
- * `deleteFolderForUser`: hides the folder now; its cards are detached once
- * Undo's window has passed.
- */
 export const deleteFolder = (ctx: WriteContext, folderId: string): string => {
   const folder = requireFolderForUser(ctx, folderId);
   const deletingAt = ctx.now;
@@ -241,7 +222,6 @@ export const deleteFolder = (ctx: WriteContext, folderId: string): string => {
   return folder._id;
 };
 
-/** `restoreFolderForUser`: Undo for a delete, within its window. */
 export const restoreFolder = (
   ctx: WriteContext,
   folderId: string
@@ -265,11 +245,6 @@ export const restoreFolder = (
   return folderSummary(ctx, { ...folder, deletingAt: undefined });
 };
 
-/**
- * `deleteFolderBatch`: takes the deleted folder off a batch of its cards,
- * then its rule rows and counts, then the folder. A delete that was undone
- * (or undone and made again) leaves this batch with nothing to do.
- */
 export const deleteFolderBatch = (
   ctx: WriteContext,
   folderId: string,

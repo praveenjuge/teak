@@ -184,9 +184,6 @@ export const classifyLinkCategory = (
     };
   }
 
-  // A page that carries its own audio, where only the path or a guess put
-  // it elsewhere, is a podcast episode: hosts serve them at /episodes/<slug>,
-  // which reads as TV. Sites known by domain, and songs, keep their category.
   if (
     resolution.reason !== "domain_rule" &&
     resolution.category !== "music" &&

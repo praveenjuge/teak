@@ -82,7 +82,6 @@ data class CardSummary(
     val linkCategory: String? = null,
     val linkPrice: LinkPrice? = null,
     val isPinned: Boolean? = null,
-    /** On a search's card, the highlight that matched it. */
     val highlightMatch: HighlightMatch? = null,
 ) {
     val archived: Boolean get() = isArchived == true
@@ -90,10 +89,6 @@ data class CardSummary(
     val pinned: Boolean get() = isPinned == true
 }
 
-/**
- * The highlight a keyword search matched on a card: an excerpt of its passage ([part] `quote`) or its note, with
- * the matched word at [matchStart] until [matchEnd], as UTF-16 offsets into [text].
- */
 @Serializable
 data class HighlightMatch(
     @SerialName("field") val part: String,
@@ -110,7 +105,6 @@ data class CardSummaryPage(
     val page: List<CardSummary>,
     val isDone: Boolean,
     val continueCursor: String? = null,
-    /** With a `like:` search: `pending` while the card is still being read, `unavailable` when it's gone. */
     val similarity: String? = null,
 )
 
@@ -186,10 +180,6 @@ data class LinkPreviewMedia(
     val posterUrl: String? = null,
 )
 
-/**
- * A card as the app shows it, read from `/v1` (`V1Wire.Card`, mapped in `core.data.api.V1Models`). The `_id` and `_creationTime` names are only
- * how cards kept offline are written on this device, so copies saved by earlier versions still read.
- */
 @Serializable
 data class Card(
     @SerialName("_id") val id: String,
@@ -203,7 +193,6 @@ data class Card(
     val aiSummary: String? = null,
     val aiTranscript: String? = null,
     val metadataTitle: String? = null,
-    /** Someone typed this title, so a refreshed preview keeps it. */
     val metadataTitleEdited: Boolean? = null,
     val metadataDescription: String? = null,
     val isFavorited: Boolean? = null,
@@ -227,7 +216,6 @@ data class Card(
     val sourceUrl: String? = null,
     val sourceTitle: String? = null,
     val folderIds: List<String>? = null,
-    /** A link's article's minutes to read, once Teak has read the article. */
     val readingMinutes: Int? = null,
 ) {
     val favorited: Boolean get() = isFavorited == true
@@ -238,7 +226,6 @@ data class Card(
     val linkCategoryName: String? get() = metadata?.linkCategory?.category
 }
 
-/** The account's display preferences: its language, as a BCP 47 code. */
 @Serializable
 data class AccountPreferences(val locale: String)
 
@@ -251,10 +238,8 @@ data class CurrentUser(
     val cardCount: Double = 0.0,
     val canCreateCard: Boolean = true,
 ) {
-    /** The plan's name: "Pro" stays as it is. */
     val planText: UiText get() = if (hasPremium) UiText.verbatim("Pro") else UiText.of("native.card.plan.free")
 
-    /** "3 cards", or "3 of 200 cards" on Free. */
     fun usageText(locale: java.util.Locale = java.util.Locale.getDefault()): UiText {
         val count = cardCount.toInt()
         return if (hasPremium) {
@@ -275,11 +260,9 @@ data class AuthMode(
     val validClientId: String?
         get() = authKitClientId?.takeIf { primary == "workos" && WORKOS_CLIENT_ID.matches(it) }
 
-    /** True when this app is older than the oldest version the backend serves. */
     fun requiresUpdate(appVersion: String): Boolean =
         minimumAppVersions?.android?.let { AppVersion.isBelow(appVersion, it) } ?: false
 
-    /** The oldest app versions the backend still serves. */
     @Serializable
     data class MinimumAppVersions(val android: String? = null)
 }
@@ -302,7 +285,6 @@ enum class ColorHue {
 
     val wireName: String get() = name.lowercase()
 
-    /** The swatch's 0xAARRGGBB color, from the generated `COLOR_HUE_SWATCHES`. */
     val hex: Long get() = parseHexArgb(COLOR_HUE_SWATCHES.getValue(wireName)) ?: error("No swatch for $wireName")
 
     companion object {

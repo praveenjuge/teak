@@ -1,4 +1,3 @@
-/** Where the popup's save of the current page stands. */
 export type AutoSaveState =
   | "idle"
   | "loading"
@@ -7,7 +6,6 @@ export type AutoSaveState =
   | "invalid-url"
   | "duplicate";
 
-/** The popup waits this long for the tab before it reads it. */
 export const TAB_READ_DELAY_MS = 300;
 
 const INVALID_URL_PATTERNS = [
@@ -21,7 +19,6 @@ const INVALID_URL_PATTERNS = [
   /^edge-extension:/,
 ];
 
-/** Whether the popup can save a tab's address as a link. */
 export const isValidUrl = (url: string): boolean => {
   if (!url) {
     return false;

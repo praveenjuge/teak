@@ -25,7 +25,6 @@ struct FolderEntity: AppEntity {
 }
 
 struct FolderEntityQuery: EntityStringQuery {
-    /// Every folder, smart ones too, so a shortcut can show any folder it holds.
     func entities(for identifiers: [FolderEntity.ID]) async throws -> [FolderEntity] {
         try await folders().filter { identifiers.contains($0.id) }.map(FolderEntity.init)
     }

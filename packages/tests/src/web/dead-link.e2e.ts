@@ -6,12 +6,6 @@ import { seedScenario } from "../helpers/seed";
 import { describe, retry } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
-/**
- * A site whose pages are gone: `/status/<code>` answers with that status.
- * The E2E stack's link fetcher forwards `/teak-e2e-forward/<port>/…` hops
- * here (apps/core-worker/e2e/fakeLinkFetcher.ts), so the Core Worker's
- * real link check reaches it.
- */
 const startGoneSite = async () => {
   const requests: string[] = [];
   const server: Server = createServer((request, response) => {
@@ -47,7 +41,6 @@ describe("Opening a link card", () => {
       expect(gone).toBeDefined();
       const cardId = gone?.id ?? "";
 
-      // The copy is written right after the cards; open again until it is.
       await retry(
         async () => {
           await gotoApp(browser, `/open/${cardId}`);
@@ -137,7 +130,6 @@ describe("Opening a link card", () => {
         [noCopyUrl, "_blank", "noopener,noreferrer"],
       ]);
 
-      // The check finds the page alive, so /open replaces itself with it.
       const left = await blockAndRecordRequests(
         browser,
         /\/teak-e2e-forward\/\d+\/status\/200$/u

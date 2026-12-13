@@ -404,7 +404,6 @@ export const runExport = (
     let cursor: string | null = null;
     let totalCount = 0;
     let totalBytes = 0;
-    // One durable step per page, `snapshot page N`: names are history.
     for (let page = 1; ; page += 1) {
       const recorded: SnapshotPage = yield* steps.run(
         `snapshot page ${page}`,

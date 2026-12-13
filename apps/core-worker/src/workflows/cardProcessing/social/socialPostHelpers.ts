@@ -27,11 +27,6 @@ const MP4_PATH_REGEX = /\.mp4$/i;
 const HIDDEN_TAGS = new Set(["script", "style"]);
 const TRAILING_SLASH_REGEX = /\/+$/;
 
-/**
- * A post's JSON from its site, at most `MAX_SOCIAL_JSON_BYTES`. A failed
- * lookup answers null data (logged when no answer came) with the status the
- * site gave, 0 when none was usable; readers decide from that.
- */
 export const socialJson = <S extends Schema.Decoder<unknown>>(
   schema: S,
   url: string,

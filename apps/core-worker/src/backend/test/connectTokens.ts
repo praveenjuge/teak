@@ -12,15 +12,12 @@ export const CONSENT_ID = "app_consent_01TEAKAPITEST";
 export const API_RESOURCE = "https://teakvault.com/api";
 export const MCP_RESOURCE = "https://teakvault.com/mcp";
 
-// One key pair for every test file: the token check keeps the issuer's
-// keys for the isolate's life, as a Worker does.
 const keys = await rsaKeyPair("connect");
 const { jwk } = keys;
 
 export const fakeConnectIssuer = () => {
   const { privateKey } = keys;
   const realFetch = globalThis.fetch;
-  /** Serves the issuer's keys; anything else goes to `fallback`. */
   const install = (
     fallback: typeof fetch = () =>
       Effect.runPromise(

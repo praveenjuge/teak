@@ -1,7 +1,5 @@
 import Foundation
 
-// The app's own models, read from the generated `/v1` models (`V1Wire`). A card of a type this version of the
-// app doesn't know is left out of lists, and fails to open on its own.
 
 extension CardType {
     init?(wire: String?) {
@@ -113,7 +111,6 @@ extension Card {
 }
 
 extension FilePreviewFacts {
-    /// A file's preview facts, an open object in the contract: only the ones the app shows.
     init?(_ wire: JSONValue) {
         guard case let .object(fields) = wire else { return nil }
         func number(_ key: String) -> Double? {
@@ -134,7 +131,6 @@ extension Folder {
 }
 
 extension BulkUpdateResult {
-    /// The cards an item changed (`status` `success`), and the ones that failed.
     init(_ wire: V1Wire.BulkCardsResponse) {
         let updated = wire.results.compactMap { result -> String? in
             guard case let .object(fields) = result, fields["status"] == "success",

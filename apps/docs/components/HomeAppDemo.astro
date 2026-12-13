@@ -11,7 +11,6 @@ import {
 } from "../lib/home-demo-cards";
 
 interface Props {
-  /** Cards to show, one array per column. Defaults to the homepage set. */
   columns?: DemoCard[][];
 }
 
@@ -44,7 +43,6 @@ const cardsById = Object.fromEntries(
   columns.flat().map((card) => [card.id, card])
 );
 
-// The web app's sidebar (apps/web/src/components/sidebar/AppSidebar.tsx).
 const sidebarTop = [
   { icon: "plus", label: "New" },
   { icon: "layout-grid", label: "Everything", active: true },
@@ -66,9 +64,6 @@ const sidebarBottom = [
   { icon: "settings", label: "Settings" },
 ];
 
-// The web app's cards (apps/web/src/components/cards/cardDisplay.ts): one
-// frame; links and documents name themselves in a footer inside it, every
-// other card is just its tile.
 const frameClass =
   "relative block w-full overflow-hidden rounded-[14px] border border-border/80 bg-card";
 const tileClass = `${frameClass} aspect-[4/3]`;
@@ -390,7 +385,6 @@ const chipClass =
 </script>
 
 <style is:global>
-  /* The hero behind it already fades into the meadow, so the window sits on it directly. */
   .app-demo {
     position: relative;
     isolation: isolate;
@@ -533,7 +527,6 @@ const chipClass =
     }
   }
 
-  /* The web app's grid: one 16px gap at every width. */
   .demo-grid {
     --demo-gap: 1rem;
     display: flex;
@@ -614,8 +607,6 @@ const chipClass =
     outline-offset: 2px;
   }
 
-  /* The favorite mark: a small round chip in the card's bottom right corner,
-     or at the end of a link's or document's footer. */
   .demo-heart {
     display: flex;
     width: 1.5rem;
@@ -648,7 +639,6 @@ const chipClass =
     display: none;
   }
 
-  /* Lucide hearts are outlines; the favorite marker is filled like the app's. */
   .demo-heart svg *,
   .demo-filled * {
     fill: currentColor;
@@ -658,7 +648,6 @@ const chipClass =
     transform-origin: 50% 40%;
   }
 
-  /* A video shows its length only while the pointer is on it. */
   .demo-card[data-type="video"]:not(:hover) .demo-play {
     display: none;
   }
@@ -712,7 +701,6 @@ const chipClass =
     animation: demo-zoom 180ms ease-out;
   }
 
-  /* The web app's card view: the card on a soft ground, its details beside it. */
   .demo-modal-preview {
     display: flex;
     min-height: 0;

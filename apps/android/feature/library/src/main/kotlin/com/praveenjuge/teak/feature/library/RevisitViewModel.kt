@@ -20,7 +20,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** What happened to a card in the deck, so Undo can take it back. */
 data class RevisitStep(val cardId: String, val archived: Boolean)
 
 data class RevisitUiState(
@@ -30,7 +29,6 @@ data class RevisitUiState(
     val position: Int = 0,
     val steps: List<RevisitStep> = emptyList(),
     val archivingId: String? = null,
-    /** Set after an archive, for the "Archived 1 card" note with Undo. */
     val archivedNote: Long? = null,
     val error: UiText? = null,
 ) {
@@ -42,10 +40,6 @@ data class RevisitUiState(
     val summary: UiText get() = UiText.of("native.revisit.summary", steps.count { it.archived }, steps.count { !it.archived })
 }
 
-/**
- * Revisit: up to [DECK_SIZE] cards from the current view, shuffled, one at a time. Archive takes a
- * card out of the library; Keep moves on. Undo takes back the last step.
- */
 @HiltViewModel
 class RevisitViewModel @Inject constructor(
     private val repository: CardsRepository,
@@ -55,13 +49,8 @@ class RevisitViewModel @Inject constructor(
     private var query: CardQuery? = null
     private var loading: Job? = null
 
-    /**
-     * How many steps the deck had when it last sent `revisit_started`, or null once `revisit_finished` went. Closing
-     * the deck sends `revisit_finished`, and reopening it on the same view starts reporting again from where it is.
-     */
     private var reportingFrom: Int? = null
 
-    /** Deals a deck from [view]; a later call with the same view keeps the deck in progress. */
     fun start(view: CardQuery) {
         if (query == view) {
             val state = _state.value
@@ -93,7 +82,6 @@ class RevisitViewModel @Inject constructor(
         Analytics.capture("revisit_started")
     }
 
-    /** Sends `revisit_finished` once, as the web does: [completed] when the deck reached its end, otherwise on close. */
     fun finish(completed: Boolean) {
         val from = reportingFrom ?: return
         reportingFrom = null
@@ -108,7 +96,6 @@ class RevisitViewModel @Inject constructor(
         if (_state.value.isFinished) finish(completed = true)
     }
 
-    /** A shuffled page can come back short, so read on until the deck is full or the view runs out. */
     private suspend fun readDeck(deck: CardQuery): List<CardSummary> {
         val cards = LinkedHashMap<String, CardSummary>()
         var cursor: String? = null
@@ -124,9 +111,7 @@ class RevisitViewModel @Inject constructor(
     fun keep() {
         val state = _state.value
         val card = state.current ?: return
-        // While an archive is saving, the card on screen is still the one being archived.
         if (state.archivingId != null) return
-        // The "Archived" note's Undo would now take back this Keep instead, so it goes.
         _state.update {
             it.copy(position = it.position + 1, steps = it.steps + RevisitStep(card.id, archived = false), archivedNote = null)
         }
@@ -155,7 +140,6 @@ class RevisitViewModel @Inject constructor(
         }
     }
 
-    /** Takes back the last step: an archived card goes back to the library. */
     fun undo() {
         val state = _state.value
         val last = state.steps.lastOrNull() ?: return

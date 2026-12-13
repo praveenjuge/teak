@@ -38,7 +38,6 @@ const takeEnclosure = (
   item.enclosureLength ??= positiveInteger(attributes.length);
 };
 
-/** One `<item>` or `<entry>`, read the way `parseFeedLoosely` reads it. */
 const feedItemOf = (element: Xml.Element): FeedItem => {
   const item: FeedItem = {};
   for (const child of childElements(element)) {
@@ -100,8 +99,6 @@ export const feedItems = (xml: string): Effect.Effect<FeedItem[]> =>
 export const parseFeedLoosely = (xml: string): FeedItem[] => {
   const items: FeedItem[] = [];
   const stack: string[] = [];
-  // Each open element's text, nested markup's included (an Atom title can
-  // be XHTML), kept only inside an item.
   const texts: string[] = [];
   let itemDepth = -1;
   let item: FeedItem | null = null;
@@ -126,7 +123,6 @@ export const parseFeedLoosely = (xml: string): FeedItem[] => {
           item.enclosureType ??= attributes.type || undefined;
           item.enclosureLength ??= positiveInteger(attributes.length);
         } else if (name === "link" && attributes.href) {
-          // Atom: the episode page, or its audio as rel="enclosure".
           const rel = (attributes.rel || "alternate").toLowerCase();
           if (rel === "enclosure") {
             item.enclosureUrl ??= attributes.href;

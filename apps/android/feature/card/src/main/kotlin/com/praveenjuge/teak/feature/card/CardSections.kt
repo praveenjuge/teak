@@ -82,7 +82,6 @@ import java.util.Locale
 
 private const val MAX_LINK_MEDIA = 4
 private val SectionShape = RoundedCornerShape(20.dp)
-/** Rows that open something are at least this tall, so they're easy to tap. */
 private val MinTouchHeight = 48.dp
 
 @Composable
@@ -139,7 +138,6 @@ internal fun LinkDetailsSections(card: Card, onOpenImage: (String) -> Unit) {
 
 internal class SuggestedTagActions(val keep: (String) -> Unit, val remove: (String) -> Unit)
 
-/** [suggested] is null in Trash, where Teak's tags show without Keep and Remove. */
 @Composable
 internal fun NotesAndTagsSections(card: Card, onSearchTag: (String) -> Unit, suggested: SuggestedTagActions? = null) {
     val notes = card.notes?.trim().orEmpty()
@@ -167,7 +165,6 @@ internal fun NotesAndTagsSections(card: Card, onSearchTag: (String) -> Unit, sug
     }
 }
 
-/** A tag Teak added, after the card's own tags, with Keep and Remove like the web's card details. */
 @Composable
 private fun SuggestedTagChip(tag: String, actions: SuggestedTagActions?, onPressTag: (String) -> Unit) {
     val outline = Modifier.dashedChipOutline(MaterialTheme.colorScheme.outline, InputChipDefaults.shape)
@@ -177,7 +174,6 @@ private fun SuggestedTagChip(tag: String, actions: SuggestedTagActions?, onPress
     }
     val keepLabel = tr("native.tags.keepTag", tag)
     val suggestedLabel = tr("native.tags.suggested")
-    // Remove sits beside the chip, not inside it, so it gets a full-size target apart from Keep.
     Row(verticalAlignment = Alignment.CenterVertically) {
         InputChip(
             selected = false,
@@ -203,11 +199,6 @@ private fun SuggestedTagChip(tag: String, actions: SuggestedTagActions?, onPress
     }
 }
 
-/**
- * The dashed outline that marks a suggestion, as on iOS and the web; chip borders are solid only.
- * A chip draws centered in its 48dp touch target, so the outline keeps to the chip's own height,
- * and the minimum width keeps a short tag's chip as wide as its target.
- */
 private fun Modifier.dashedChipOutline(color: Color, shape: Shape) = defaultMinSize(minWidth = 48.dp).drawBehind {
     val stroke = 1.dp.toPx()
     val height = minOf(size.height, InputChipDefaults.Height.toPx())
@@ -254,7 +245,6 @@ internal fun InfoSection(card: Card, folders: List<Folder>, onOpenSource: (Strin
     }
 }
 
-/** "From example.com": where a text card was saved from, opening the page. */
 @Composable
 private fun SourceRow(source: CardSource, onOpen: (String) -> Unit) {
     Row(
@@ -314,7 +304,6 @@ private fun RowChevron() {
     )
 }
 
-/** Cards whose notes link here with `[[`, newest first; hidden when there are none. */
 @Composable
 internal fun LinkedFromSection(backlinks: CardBacklinks, onOpenCard: (String) -> Unit) {
     if (backlinks.backlinks.isEmpty()) return
@@ -355,7 +344,6 @@ private fun DetailRows(rows: List<DetailRow>) {
     rows.forEachIndexed { index, row ->
         if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         BoxWithConstraints {
-            // A long label wraps at half the row, so large text never squeezes the value to a sliver.
             val labelWidth = maxWidth / 2
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(row.label.resolve(), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = labelWidth))

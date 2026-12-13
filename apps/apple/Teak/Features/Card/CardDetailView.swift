@@ -61,9 +61,6 @@ struct CardDetailView: View {
         #if os(macOS)
         true
         #else
-        // A regular width isn't always room for the card beside its Info
-        // inspector: beside the sidebar on an open iPhone Duo the card gets
-        // 587 points, and the inspector then covered the card, dimmed.
         sizeClass == .regular && width >= 700
         #endif
     }
@@ -235,10 +232,6 @@ struct CardDetailView: View {
         }
     }
 
-    /// A phone's bar can't fit a link's title menu, Share, Favorite, Done, Edit
-    /// and More: iOS folds Done and More into its own overflow. Share and Edit
-    /// move into More instead, so Done stays one tap away. A title too long for
-    /// the bar still wins the room; iOS gives the title priority.
     private func linkActionsInMenu(_ card: Card) -> Bool { !isWide && card.type == .link }
 
     @ViewBuilder private func moreMenu(_ card: Card, _ model: CardDetailModel) -> some View {

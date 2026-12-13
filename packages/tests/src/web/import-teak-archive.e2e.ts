@@ -6,7 +6,6 @@ import { clientFor, createApiAccount, gotoApp } from "../helpers/app";
 import { retry } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
-/** Exports another account's vault through the API and saves its ZIP. */
 const exportArchiveOf = async (apiKey: string) => {
   const started = await apiFetch("/v1/exports", apiKey, { method: "POST" });
   expect(started.status).toBe(202);

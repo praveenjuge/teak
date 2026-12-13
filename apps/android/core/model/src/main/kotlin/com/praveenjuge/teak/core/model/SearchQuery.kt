@@ -6,7 +6,6 @@ import java.text.DecimalFormatSymbols
 import java.time.ZonedDateTime
 import java.util.Locale
 
-/** A port of `packages/shared/search/qualifiers.ts` and `semantic.ts`; keep them in step. */
 enum class PriceComparison(val symbol: String) {
     Less("<"),
     Greater(">"),
@@ -78,7 +77,6 @@ object SearchQuery {
     private val PRICE_BOUND = Regex("^(<=|>=|<|>|=)(\\d{1,12}(?:\\.\\d{1,6})?)$")
     private val WHITESPACE = Regex("\\s+")
 
-    /** [source] is the token as it was typed, quotes and escapes included. */
     private data class RawToken(val prefix: String, val quoted: Boolean, val text: String, val source: String = "")
 
     private fun tokenize(input: String): List<RawToken> {

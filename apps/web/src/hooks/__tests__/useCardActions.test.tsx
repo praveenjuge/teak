@@ -36,7 +36,6 @@ const write = (args: Write) => {
   );
 };
 const operationOf = ({ body, path }: Write) => body?.operation ?? path;
-// The real hooks, over a fake app API: every write goes to `write`.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 transport.onCall((call) =>

@@ -35,7 +35,6 @@ export const resolveBump = (
   return "fresh";
 };
 
-/** What a failed atomic write threw, kept as it was thrown. */
 class AtomicWriteFailed extends Data.TaggedError("AtomicWriteFailed")<{
   readonly cause: unknown;
 }> {}
@@ -57,7 +56,6 @@ export const writeFileAtomically = (
     )
   );
   if (Exit.isFailure(written)) {
-    // A half-written temporary file goes; the write's own error is the one thrown.
     rmSync(temporaryPath, { force: true });
     const failure = Cause.squash(written.cause);
     throw failure instanceof AtomicWriteFailed ? failure.cause : failure;
@@ -68,7 +66,6 @@ export const setManifestVersion = (
   manifestPath: string,
   version: string
 ): void => {
-  // Replace only the value, so the file keeps the formatter's layout.
   const source = readFileSync(manifestPath, "utf-8");
   const versionField = /("version"\s*:\s*)"[^"]*"/g;
   if (source.match(versionField)?.length !== 1) {
@@ -118,7 +115,6 @@ export const updateManifestVersions = (
   return updated;
 };
 
-/** Runs `command` in `cwd` with the terminal attached; fails unless it exits 0. */
 const run = Effect.fn("run")(function* (command: string[], cwd: string) {
   const [executable, ...args] = command;
   yield* Console.log(`$ (in ${cwd}) ${command.join(" ")}`);

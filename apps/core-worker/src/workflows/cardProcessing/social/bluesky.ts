@@ -35,7 +35,6 @@ interface BlueskyEmbedView {
   readonly $type?: string;
   readonly aspectRatio?: typeof AspectRatio.Type;
   readonly images?: readonly (typeof BlueskyImageView.Type)[];
-  /** A recordWithMedia embed keeps its images or video here. */
   readonly media?: BlueskyEmbedView;
   readonly thumbnail?: string;
 }

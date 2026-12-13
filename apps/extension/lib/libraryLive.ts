@@ -3,20 +3,16 @@ import { Effect, Fiber, Stream } from "effect";
 import { Socket } from "effect/socket";
 import type { LibraryLiveMessage } from "../types/messages";
 
-/** Someone who wants the library's changes: an open popup. */
 export interface LiveListener {
   readonly post: (change: LibraryLiveMessage) => void;
 }
 
 export interface LibraryLiveOptions {
-  /** The API base, read when the socket opens. */
   readonly apiBase: () => string;
-  /** What the background does itself with each change. */
   readonly onChange: (change: LibraryChange) => Effect.Effect<void>;
   readonly runFork: (
     effect: Effect.Effect<unknown, unknown>
   ) => Fiber.Fiber<unknown, unknown>;
-  /** The signed-in user's token, read again on every reconnect. */
   readonly token: Effect.Effect<string | null>;
 }
 
@@ -53,7 +49,6 @@ export const makeLibraryLive = (options: LibraryLiveOptions) => {
   );
 
   return {
-    /** Adds a listener; returns a function that removes it. */
     add: (listener: LiveListener): (() => void) => {
       listeners.add(listener);
       watching ??= options.runFork(watch);
@@ -66,7 +61,6 @@ export const makeLibraryLive = (options: LibraryLiveOptions) => {
         }
       };
     },
-    /** Whether the socket's fiber runs. */
     isWatching: () => watching !== undefined,
   };
 };

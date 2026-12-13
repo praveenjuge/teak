@@ -12,11 +12,6 @@ const ERROR_NAME_PREFIX = /^[A-Za-z]*Error:\s*/u;
 const messageOf = (error: unknown): string =>
   errorMessage(error).replace(ERROR_NAME_PREFIX, "");
 
-/**
- * Why the vault refused a guarded write (src/workflows/backend.ts throws
- * the code first in the message): the card is gone, or newer work replaced
- * the run. Null for any other error.
- */
 export const supersededReason = (
   error: unknown
 ): WorkflowRpcErrorCode | null => {
@@ -36,10 +31,6 @@ export const rethrowSuperseded = (error: unknown): void => {
   }
 };
 
-/**
- * Only an error's message crosses a step, so a step that wants its caller or
- * its retry `delay` to know more puts the facts in the message as JSON.
- */
 export const encodeStepError = (prefix: string, facts: object): Error =>
   new Error(`${prefix}${JSON.stringify(facts)}`);
 

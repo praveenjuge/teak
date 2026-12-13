@@ -24,7 +24,6 @@ import {
  * a link.
  */
 export interface FirstLoadQuery {
-  /** Set on a paginated read, whose first page is what's read. */
   initialPageParam?: unknown;
   queryKey: QueryKey;
 }
@@ -34,7 +33,6 @@ export interface FirstLoadContext {
   server?: boolean;
 }
 
-/** Whether a first query reads pages, so it's prefetched as one. */
 export const readsPages = (query: FirstLoadQuery): boolean =>
   "initialPageParam" in query;
 
@@ -46,7 +44,6 @@ export function firstLoadQueries(
   const folderId = folderIdForPath(url.pathname);
   const renderLibrary = server && (libraryView !== null || folderId !== null);
   const queries: FirstLoadQuery[] = [accountQueries.me()];
-  // A library view can paint its grid before the sidebar has its folders.
   if (!renderLibrary) {
     queries.push(folderQueries.list());
   }
@@ -55,7 +52,6 @@ export function firstLoadQueries(
     return queries;
   }
   if (settingsSectionForPath(url.pathname)) {
-    // Only what the page shows, as SettingsProvider loads it.
     const data = settingsDataForPath(url.pathname);
     if (data.apiKeys) {
       queries.push(accountQueries.apiKeys());
@@ -89,8 +85,6 @@ export function firstLoadQueries(
     folderQuery
   );
   if (cardsArgs) {
-    // The plain library shows its pinned cards in a row above the grid, and
-    // the grid's own query leaves them out.
     const pinnedStrip = showsPinnedStrip({
       isAddingToFolder: Boolean(url.searchParams.get(ADD_TO_FOLDER_PARAM)),
       isFolderView: folderId !== null,

@@ -189,7 +189,6 @@ export class HostBridge {
     this.handle(message.method, message.params);
   }
 
-  /** The host's requests: teardown and ping need only an empty result. */
   private answer(message: Message) {
     if (
       message.method === "ui/resource-teardown" ||

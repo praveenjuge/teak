@@ -954,7 +954,6 @@ describe("archive page", () => {
     const result = await run();
 
     expect(archiveCalls(ops)).toHaveLength(4);
-    // The first two tries build the full copy; later ones a lean one.
     expect(archiveCalls(ops).map((call) => call.params.lean)).toEqual([
       undefined,
       undefined,

@@ -13,7 +13,6 @@ import {
 export const SAVE_PAGE_COMMAND = "save-page";
 
 export interface SaveShortcutDependencies {
-  /** The card-limit tooltip, read when needed so it follows the language. */
   cardLimitTitle: Effect.Effect<string>;
   currentUrl: (tabId: number) => Effect.Effect<string | undefined>;
   hold: (tabId: number) => () => void;
@@ -26,7 +25,6 @@ export interface SaveShortcutDependencies {
   ) => Effect.Effect<void>;
   refresh: (tab: Browser.tabs.Tab) => Effect.Effect<void>;
   save: (url: string, tabId: number) => Effect.Effect<TeakSaveResponse>;
-  /** The tooltips, read when needed so they follow the language. */
   toolbar: Effect.Effect<ToolbarTranslator>;
 }
 
@@ -69,7 +67,6 @@ export const makeSaveShortcut = ({
         return yield* Fiber.join(fiber);
       });
 
-    /** What the shortcut did: whether the tab's badge needs a fresh check. */
     const run = (tab: Browser.tabs.Tab & { id: number }) =>
       Effect.gen(function* () {
         const url = checkableUrl(tab.url);

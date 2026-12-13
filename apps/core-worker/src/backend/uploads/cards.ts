@@ -46,21 +46,14 @@ import { v1Background } from "./owner";
 
 const cardType = Schema.Literals(cardTypes as unknown as [string, ...string[]]);
 
-/** `PAGE_SNAPSHOT_CONTENT_TYPE`. */
 const PAGE_SNAPSHOT_CONTENT_TYPE = "application/gzip";
-/** `UPLOAD_URL_EXPIRES_IN_SECONDS` for a page snapshot. */
 const SNAPSHOT_URL_EXPIRES_IN_SECONDS = 60 * 10;
 
-/** A refusal's `{ code, message }`, as the upload answers report one. */
 const refusalOf = (error: unknown) =>
   error instanceof ReadError && error.data && typeof error.data === "object"
     ? (error.data as { code?: string; message?: string })
     : null;
 
-/**
- * An app upload's answer when it fails: a refusal's code and message, or
- * what threw's message (`fallback` for a value that isn't an error).
- */
 interface FailedUpload {
   error?: string;
   errorCode?: string;
@@ -140,7 +133,6 @@ const uploadAndCreateCard = accountWrite(
   }
 );
 
-/** `finalizeUploadedCard`: the uploaded file becomes a card. */
 const finalizeUploadedCard = accountWrite(
   Schema.Struct({
     additionalMetadata: Schema.optional(Schema.Any),

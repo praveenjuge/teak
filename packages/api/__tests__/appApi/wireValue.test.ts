@@ -7,8 +7,6 @@ import {
   WireValueFromJson,
 } from "../../src/appApi/wireValue";
 
-// Every kind of value, and the JSON builds older than 1.1.0 read for it,
-// written by the hand-coded encoder this replaced.
 const EVERY_KIND = {
   z: 1,
   a: [

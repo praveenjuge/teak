@@ -49,13 +49,11 @@ export const STACK_LOG_PATH = join(ROOT, ".agents/.state/stack.log");
 
 type Env = Record<string, string | undefined>;
 
-/** Why the stack didn't come up; the stack log has the members' output. */
 export class StackStartFailed extends Data.TaggedError("StackStartFailed")<{
   readonly message: string;
 }> {}
 
 export interface StackOptions<E = never, R = never> {
-  /** Runs once every member answers, before the stack is marked ready. */
   beforeReady?: (
     urls: StackUrls
   ) => Effect.Effect<Pick<StackState, "account" | "notes">, E, R>;
@@ -67,7 +65,6 @@ export interface StackOptions<E = never, R = never> {
 }
 
 export interface RunningStack {
-  /** Completes when the web app or the Core Worker exits on its own. */
   exited: Effect.Effect<void>;
   urls: StackUrls;
 }
@@ -110,7 +107,6 @@ export const devCoreWorkerOptions = Effect.fn("devCoreWorkerOptions")(
     const [containers, remote] = yield* Effect.all(
       [
         runsContainers(workerDir, env),
-        // The same login the Core Worker's remote bindings will use.
         succeeds(
           ["bunx", "wrangler", "auth", "token"],
           workerDir,
@@ -147,10 +143,8 @@ const LOCAL_WEB_WORKER_ENV = {
   CLOUDFLARE_DEV_REGISTRY_PATH: WRANGLER_REGISTRY,
 };
 
-/** The Cloudflare plugin's Build Output, which `vite preview` serves. */
 const WEB_BUILD_OUTPUT = join(WEB_DIR, ".cloudflare/output");
 
-/** What an E2E web build was made with, inside its Build Output. */
 const E2E_BUILD_STAMP = join(WEB_BUILD_OUTPUT, ".e2e-build.json");
 
 export const isReusableE2eBuild = (
@@ -299,7 +293,6 @@ export const startStack = Effect.fn("startStack")(function* <E, R>(
   }
 
   yield* fs.makeDirectory(join(ROOT, ".agents/.state"), { recursive: true });
-  // Closed last, so the record outlives every member it names.
   yield* Effect.addFinalizer(() =>
     fs.remove(STATE_PATH, { force: true }).pipe(Effect.ignore)
   );
@@ -371,8 +364,6 @@ export const startStack = Effect.fn("startStack")(function* <E, R>(
     },
   };
   const scope = yield* Effect.scope;
-  // Each Core Worker runs in its own scope, so a failed start can stop it
-  // and run another.
   const startWorker = Effect.fnUntraced(function* () {
     const workerScope = yield* Scope.fork(scope, "sequential");
     const started = yield* startCoreWorker(

@@ -28,10 +28,6 @@ export interface RunCommandResult {
 
 export interface RunCommandOptions {
   cwd?: string;
-  /**
-   * The child's whole environment. Without it the child gets this process's
-   * environment as it is when the command starts.
-   */
   env?: Record<string, string | undefined>;
   /** How long descendants get to stop after SIGTERM before SIGKILL. */
   exitGraceMs?: number;
@@ -50,7 +46,6 @@ const collect = (
     Effect.ignore
   );
 
-/** Runs `command` to completion; see the module comment. */
 export const runCommand = Effect.fn("runCommand")(function* (
   command: readonly string[],
   opts?: RunCommandOptions

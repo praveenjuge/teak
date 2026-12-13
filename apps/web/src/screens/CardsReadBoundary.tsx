@@ -11,7 +11,6 @@ interface CardsReadBoundaryProps {
   resetKey: string;
 }
 
-/** A failure of the cards read itself, of any kind. */
 export const isCardsReadError = (error: unknown): boolean =>
   failedFunctionOf(error) === "listLibraryCards";
 

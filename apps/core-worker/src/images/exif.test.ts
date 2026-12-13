@@ -30,7 +30,6 @@ const tiffFromJpeg = (jpeg: Uint8Array): Uint8Array => {
   return jpeg.slice(marker + 6, marker - 2 + length);
 };
 
-// Same length as "+05:30", so every later TIFF offset stays valid.
 const withOffset = (offset: string): Uint8Array => {
   expect(offset).toHaveLength(6);
   const tiff = tiffFromJpeg(fixture("fixture-exif.jpg"));

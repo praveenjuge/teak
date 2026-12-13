@@ -18,10 +18,6 @@ interface FollowedRun {
 
 const toastId = (runId: string) => `folder-rule-run-${runId}`;
 
-/**
- * Follows a folder rule run once its rules are saved: a toast while it runs,
- * then what it filed and tagged, with Undo. Undo shows its own progress.
- */
 export function useFolderRuleRunToast() {
   const t = useTranslations("folders.ruleRun");
   const tc = useTranslations("common");
@@ -82,8 +78,6 @@ export function useFolderRuleRunToast() {
             ? {
                 label: tc("undo"),
                 onClick: (event) => {
-                  // A toast closes once its action runs; keep this one, so
-                  // the undoing and undone updates below replace it in place.
                   event.preventDefault();
                   fire(
                     undoRun({

@@ -43,12 +43,9 @@ extension Trait where Self == LanguageTrait {
     static var switchesLanguage: Self { LanguageTrait(exclusive: true) }
 }
 
-/// A readers-writer lock that grants in arrival order, so a waiting `.switchesLanguage`
-/// suite isn't starved by `.english` suites that start after it.
 actor LanguageLock {
     static let shared = LanguageLock()
 
-    /// Whether this task holds the lock, and exclusively.
     @TaskLocal static var held: Bool?
 
     private var readers = 0
@@ -80,7 +77,6 @@ actor LanguageLock {
         return true
     }
 
-    /// Where `AppLanguage` saves the language when there's no app config, as in tests.
     private static var defaults: UserDefaults? { UserDefaults(suiteName: "group.com.praveenjuge.teak") }
     private static let key = "teak.language"
 }

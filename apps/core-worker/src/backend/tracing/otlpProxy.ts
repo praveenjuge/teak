@@ -22,7 +22,6 @@ export const OTLP_TRACES_PATH = "/otlp/v1/traces";
 
 export const OTLP_MAX_BODY_BYTES = 512 * 1024;
 
-/** The preflight and answer headers: any origin may post spans. */
 export const otlpCorsHeaders = (): Record<string, string> => ({
   ...PUBLIC_API_CORS_HEADERS,
   "Access-Control-Allow-Methods": "POST, OPTIONS",

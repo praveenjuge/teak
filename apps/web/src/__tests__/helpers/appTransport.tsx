@@ -15,18 +15,10 @@ interface Pending extends Request {
   resolve: (value: unknown) => void;
 }
 
-// `/v1` GETs the app runs as writes, read afresh each time.
 const V1_GET_WRITES = new Set(["listSessions", "getImportReportUrl"]);
 
-// Taken as the helper loads: a test may hold setTimeout to fire it later.
 const realSetTimeout = globalThis.setTimeout.bind(globalThis);
 
-/**
- * `/v1` for screens under test: GETs, by operation ID with the call's input
- * as their args, answer with a `seed` at once, or wait for the test to
- * `reply`; other calls go to `onCall`. Install it before importing what you
- * test.
- */
 export async function createAppTransport() {
   const realAppApi = await import("@/lib/appApi");
   const { makeAppStore } = await import("@/lib/appQueryClient");
@@ -34,8 +26,6 @@ export async function createAppTransport() {
   // The app's own store and policies, without retries.
   const client = makeAppStore({ retry: false });
   const seeds = new Map<string, unknown>();
-  // A reply is the server's answer from then on (see `reply`): the newest
-  // that matches a read wins. An error only fails the reads waiting for it.
   const rules: {
     match: (args: Record<string, unknown>) => boolean;
     path: string;
@@ -70,7 +60,6 @@ export async function createAppTransport() {
       pending.push({ path, args, reject, resolve });
     });
   };
-  // The store's reads and writes run `appCall`; other code calls `callV1`.
   const appCall = (path: string, args: Record<string, unknown> = {}) =>
     Effect.tryPromise({
       try: () => callV1(path, args),
@@ -78,8 +67,6 @@ export async function createAppTransport() {
     });
   mock.module("@/lib/appApi", () => ({ ...realAppApi, appCall, callV1 }));
 
-  // Resolves once the cache has told its readers, so `await act(() =>
-  // reply(...))` renders the answer.
   const reply = async (
     path: string,
     result: unknown,
@@ -98,7 +85,6 @@ export async function createAppTransport() {
         pending.push(entry);
       }
     }
-    // A plain query on screen takes the new answer. A page list only changes when it reads its pages again.
     for (const query of client.findAll({ queryKey: ["app", path] })) {
       const [, , args, pages] = query.queryKey as [
         string,
@@ -120,8 +106,6 @@ export async function createAppTransport() {
     if (result instanceof Error) {
       return await new Promise((resolve) => realSetTimeout(resolve, 0));
     }
-    // Remembered for the reads it answered, or, when it answered none yet,
-    // for the next reads it matches.
     if (answered.length === 0) {
       rules.push({ match, path, result });
     }
@@ -146,7 +130,6 @@ export async function createAppTransport() {
     onCall: (handler: typeof invoke) => {
       invoke = handler;
     },
-    /** Forgets every answer, call and waiting read, for the next test. */
     reset: () => {
       client.clear();
       seeds.clear();
@@ -159,16 +142,9 @@ export async function createAppTransport() {
     seed: (path: string, result: unknown) => {
       seeds.set(path, result);
     },
-    /**
-     * Waits until answered queries, and what they set off (an effect's write,
-     * its refetch), have reached their readers.
-     */
     settle: async () => {
       for (let tick = 0; tick < 10; tick += 1) {
         if (jest.isFakeTimers()) {
-          // Fake timers hold every timer, the real one taken above too, so
-          // each step runs what's due and then lets a chain of promises
-          // (a write, its refresh, the render) run through.
           jest.advanceTimersByTime(0);
           for (let turn = 0; turn < 20; turn += 1) {
             await Promise.resolve();

@@ -211,10 +211,6 @@ internal fun ImageViewer(url: String, contentDescription: String?, onDismiss: ()
     }
 }
 
-/**
- * Keeps a zoomed image's edges at or past the screen's, so it can't be dragged off. [image] is its own size; it's
- * fitted into [viewport] and scaled around the center.
- */
 private fun clampPan(offset: Offset, scale: Float, image: Size, viewport: Size): Offset {
     val fit = if (image.isSpecified && image.width > 0 && image.height > 0) {
         minOf(viewport.width / image.width, viewport.height / image.height)
@@ -227,10 +223,6 @@ private fun clampPan(offset: Offset, scale: Float, image: Size, viewport: Size):
     return Offset(offset.x.coerceIn(-maxX, maxX), offset.y.coerceIn(-maxY, maxY))
 }
 
-/**
- * A player for [url]. It loads nothing until it's prepared: a video on its first play, a recording once it's shown.
- * Turning the screen picks up where it was, still playing if it was.
- */
 @OptIn(UnstableApi::class)
 @Composable
 private fun rememberPlayer(url: String): ExoPlayer {
@@ -248,7 +240,6 @@ private fun rememberPlayer(url: String): ExoPlayer {
         }
     }
     DisposableEffect(player) { onDispose { player.release() } }
-    // Stopping comes before the state is saved, so this is what a rotation restores.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         resumeAt = player.currentPosition
         resumePlaying = player.playWhenReady && activity?.isChangingConfigurations == true
@@ -260,7 +251,6 @@ private fun rememberPlayer(url: String): ExoPlayer {
 @OptIn(UnstableApi::class)
 @Composable
 internal fun VideoPlayer(url: String, posterUrl: String?, ratio: Float?, modifier: Modifier = Modifier) {
-    // Its play button prepares it, so opening a card doesn't start buffering the video.
     val player = rememberPlayer(url)
     var failed by remember(player) { mutableStateOf(false) }
     DisposableEffect(player) {
@@ -322,14 +312,12 @@ private fun UnplayableVideo(url: String, posterUrl: String?, modifier: Modifier)
 
 private fun Context.openMediaElsewhere(url: String, type: String) {
     try {
-        // A kept file is a content link to the app's FileProvider, which the other app may read.
         startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(url.toUri(), type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(this, resources.tr("android.card.noAppForLink"), Toast.LENGTH_SHORT).show()
     }
 }
 
-/** The audio player's place when the recording won't load, as the video player does. */
 @Composable
 private fun UnplayableAudio(url: String, modifier: Modifier) {
     val context = LocalContext.current
@@ -375,7 +363,6 @@ internal fun AudioPlayer(cardId: String, url: String?, savedDuration: Double?, m
             }
         }
         player.addListener(listener)
-        // Loaded once it's shown, so its length is known and Play is ready.
         player.prepare()
         onDispose { player.removeListener(listener) }
     }
@@ -388,7 +375,6 @@ internal fun AudioPlayer(cardId: String, url: String?, savedDuration: Double?, m
     }
 
     val totalSeconds = if (duration > 0) duration / 1000.0 else savedDuration ?: 0.0
-    // Where a drag on the waveform is, until it lets go and seeks there.
     var scrub by remember(player) { mutableStateOf<Float?>(null) }
     val playedProgress = if (totalSeconds > 0) (position / 1000.0 / totalSeconds).coerceIn(0.0, 1.0).toFloat() else 0f
     val progress = scrub ?: playedProgress
@@ -454,10 +440,6 @@ internal fun AudioPlayer(cardId: String, url: String?, savedDuration: Double?, m
     }
 }
 
-/**
- * The waveform as a seek bar, like the web's: tap or drag to move through the recording. [onScrub] follows a
- * drag (null when it's cancelled), and [onSeek] gets where it ended. TalkBack reads it as an adjustable bar.
- */
 @Composable
 private fun SeekableWaveform(
     seed: String,
@@ -474,7 +456,6 @@ private fun SeekableWaveform(
     val playedBars = (progress * heights.size).roundToInt()
     val label = tr("native.media.seek")
     var width by remember { mutableFloatStateOf(1f) }
-    // The gesture handlers outlive a recomposition, so they read the latest callbacks, which know the duration.
     val scrubTo by rememberUpdatedState(onScrub)
     val seekTo by rememberUpdatedState(onSeek)
     fun fraction(x: Float) = (x / width).coerceIn(0f, 1f)

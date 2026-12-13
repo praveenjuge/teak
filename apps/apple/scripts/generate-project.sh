@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Regenerates Teak.xcodeproj from project.yml. With --check, fails when the
-# committed project differs from what project.yml produces.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 xcodegen generate --quiet

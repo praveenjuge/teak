@@ -182,7 +182,6 @@ const stopOrphans = stopOrphanedStack(ROOT).pipe(
   )
 );
 
-/** Polls `done` every `interval` until it holds or `timeoutMs` passes. */
 const pollUntil = <E, R>(
   done: Effect.Effect<boolean, E, R>,
   interval: string,
@@ -258,7 +257,6 @@ export const statusReport = (
         ? {
             ...stack,
             account: { email: stack.account.email },
-            // The sign-in note the text status prints carries it too.
             notes: stack.notes?.map((note) =>
               note.replaceAll(password, "<in .agents/.state/stack.json>")
             ),
@@ -267,7 +265,6 @@ export const statusReport = (
   };
 };
 
-// The E2E workflow waited this long for a cold stack before --wait existed.
 const STATUS_WAIT_MS = 360_000;
 
 const printStatus = Effect.fn("printStatus")(function* (args: DevArgs) {
@@ -320,10 +317,6 @@ export const localStackCommand = (): string[] => [
   "--dev",
 ];
 
-/**
- * Starts the local dev stack in the background, or finds it running, and
- * returns once it is ready.
- */
 const runDetached = Effect.fn("runDetached")(function* () {
   const fs = yield* FileSystem.FileSystem;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -342,8 +335,6 @@ const runDetached = Effect.fn("runDetached")(function* () {
     }
   } else {
     yield* fs.makeDirectory(join(ROOT, ".agents/.state"), { recursive: true });
-    // The child gets its own copy of the descriptor, so this one closes
-    // with the scope.
     const log = yield* Effect.acquireRelease(
       Effect.sync(() => openSync(DETACHED_LOG, "w")),
       (fd) => Effect.sync(() => closeSync(fd))
@@ -431,9 +422,7 @@ const surfaceEnv = Effect.fn("surfaceEnv")(function* () {
       ? {
           // The docs site and Raycast.
           TEAK_DEV_API_URL: api,
-          // The CLI.
           TEAK_API_URL: api,
-          // The extension.
           VITE_PUBLIC_API_URL: api,
         }
       : {}),

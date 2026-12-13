@@ -45,7 +45,6 @@ export const readYaml = reader(Yaml.parse);
 export const readJsonc = reader(Json5.parse);
 export const readToml = reader(Toml.parse);
 
-/** `read(path)` decoded with `schema`. */
 export const decodedWith =
   <A>(schema: Schema.Decoder<A>) =>
   <R>(read: (path: string) => Effect.Effect<unknown, ConfigFileInvalid, R>) =>

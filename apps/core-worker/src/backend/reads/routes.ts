@@ -35,7 +35,6 @@ import { fromReadResponse, v1Answer } from "./v1/operation";
 // Teak apps' AuthKit session tokens (src/auth/v1Caller.ts). The MCP server
 // (src/mcp) runs its tool calls through `serveV1Operation`, as its caller.
 
-/** The request's verified AuthKit session and its claims, if it has one. */
 export type SessionCheck = (
   request: Request,
   env: Env
@@ -49,14 +48,11 @@ export type SessionCheck = (
 const preflight = (headers: () => HeadersInit) => () =>
   Effect.sync(() => new Response(null, { status: 204, headers: headers() }));
 
-/** A vault no user owns, for a session with no Teak user: every read is empty. */
 const NO_USER_VAULT = "__no_user__";
 
-/** A JSON answer with the app API's headers. */
 const appJson = (status: number, body: unknown) =>
   fromReadResponse(appAnswer(status, body));
 
-/** The verified session and the Teak owner it resolves to, if any. */
 const sessionCaller = (verified: WorkosSession, claims: JwtClaims) =>
   GlobalDatabase.use(({ db }) =>
     resolveSessionOwner(db, verified.workosUserId, verified.emailVerified)
@@ -76,9 +72,6 @@ export const readRoutes = (
   route("OPTIONS", OTLP_TRACES_PATH, preflight(otlpCorsHeaders)),
   route("POST", OTLP_TRACES_PATH, ({ request }) => forwardTraces(request)),
 
-  // The public API's OpenAPI document, listing this origin as its
-  // development server. Through the edge (Teak's own API) it
-  // lists the public servers alone.
   route("GET", "/openapi.json", ({ request }) =>
     Effect.sync(() => {
       const origin = new URL(request.url).origin;

@@ -128,10 +128,6 @@ type ExecuteScript = (injection: {
 
 export interface CapturePageSnapshotDependencies {
   executeScript?: ExecuteScript;
-  /**
-   * The link being saved: a tab that moved on to another page before the
-   * script ran gives no snapshot, so no card keeps another page's copy.
-   */
   expectedUrl?: string;
   timeoutMs?: number;
 }

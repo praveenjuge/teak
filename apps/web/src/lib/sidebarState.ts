@@ -1,5 +1,3 @@
-// Shared by the sidebar, the session loader on the server and the pre-paint
-// script in the root route, so none of them pulls in the sidebar's UI.
 export const SIDEBAR_COOKIE_NAME = "sidebar_state";
 export const SIDEBAR_WIDTH_COOKIE_NAME = "sidebar_width";
 

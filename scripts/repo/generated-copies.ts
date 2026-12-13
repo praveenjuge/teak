@@ -87,7 +87,6 @@ export type CopyGroup = keyof typeof GROUPS;
 
 const isGroup = (name: string): name is CopyGroup => name in GROUPS;
 
-/** The groups whose files are committed rather than git-ignored. */
 export const COMMITTED_GROUPS = [
   "raycast",
   "self-host",
@@ -95,7 +94,6 @@ export const COMMITTED_GROUPS = [
 
 const LOCALES_DIR = "apps/extension/public/_locales";
 
-/** Every generated file, by path from the repository root, as it should read. */
 export const renderCopies = Effect.fn("renderCopies")(function* (
   groups: readonly CopyGroup[] = Object.keys(GROUPS).filter(isGroup)
 ) {
@@ -118,7 +116,6 @@ const readCurrent = (path: string) =>
     Effect.orElseSucceed(() => "")
   );
 
-/** Committed copies whose text differs from what their source renders. */
 export const staleCopies = Effect.fn("staleCopies")(function* (
   groups: readonly CopyGroup[] = COMMITTED_GROUPS
 ) {
@@ -131,7 +128,6 @@ export const staleCopies = Effect.fn("staleCopies")(function* (
   return stale.sort();
 });
 
-/** Drops a _locales folder for a language Teak no longer translates. */
 const removeStrayLocales = Effect.fnUntraced(function* (
   files: Map<string, string>
 ) {

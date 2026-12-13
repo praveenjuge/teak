@@ -155,13 +155,11 @@ describe("AI metadata generation", () => {
     expect(isAiProviderCapacityError(capacity)).toBe(true);
     expect(isAiProviderCapacityError(invalid)).toBe(false);
     expect(isAiMetadataDeferredError(invalid)).toBe(true);
-    // Past a workflow step only the message is left, with a prefix.
     expect(
       isAiProviderCapacityError(
         new Error(`NonRetryableError: ${capacity.message}`)
       )
     ).toBe(true);
-    // A provider's own text no longer stands in for the code.
     expect(
       isAiProviderCapacityError(
         new Error("Rate limit reached on tokens per day (TPD), status code 429")

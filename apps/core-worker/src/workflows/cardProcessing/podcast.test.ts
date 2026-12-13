@@ -103,7 +103,6 @@ const setup = (
   const backend = createCardVault(card, handlers);
   const fakes = createFakeOps({ "process-audio": processAudio });
   const bucket = new FakeBucket();
-  // Gated as a workflow run's env is (`workflows/entrypoints.ts`).
   const env = gatedEnv(
     withObjectGates(
       testEnv({

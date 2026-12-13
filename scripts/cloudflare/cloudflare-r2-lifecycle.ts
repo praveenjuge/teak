@@ -39,7 +39,6 @@ interface AgeCondition {
   type: "Age";
 }
 
-// A type, not an interface, so a desired rule fits where live rules go.
 // biome-ignore lint/style/useConsistentTypeDefinitions: an interface has no implicit index signature, which live rules need.
 export type LifecycleRule = {
   abortMultipartUploadsTransition?: { condition: AgeCondition };
@@ -197,10 +196,6 @@ export const planLifecycle = (
   return plan;
 };
 
-/**
- * The whole rule set to PUT: rules the script does not own, as they are,
- * then the desired ones. The lifecycle API replaces every rule at once.
- */
 export const lifecycleRulesToPut = (
   live: readonly LiveLifecycleRule[],
   desired: readonly LifecycleRule[]

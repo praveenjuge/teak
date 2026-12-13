@@ -18,7 +18,6 @@ const positiveDimension = (value: unknown): number | null =>
     ? value
     : null;
 
-/** Reads the Images binding's `info` and the `format=json` transform alike. */
 export const readCloudflareImageInfo = (value: unknown): RasterInfo | null => {
   if (typeof value !== "object" || value === null) {
     return null;
@@ -40,7 +39,6 @@ export const readCloudflareImageInfo = (value: unknown): RasterInfo | null => {
 
 export { ImageFetchFailed } from "./imageTransform";
 
-/** A private source through Image Resizing, with these `cf.image` options. */
 export const transformedImage = (
   env: Env,
   origin: string,
@@ -89,7 +87,6 @@ export const bindingImageInfo = (
     );
   });
 
-/** Image Resizing's `format=json` info, or null when it answers an error. */
 export const urlProbeImageInfo = (
   env: Env,
   key: string,

@@ -32,7 +32,6 @@ export const failureOf = (cause: Cause.Cause<unknown>): unknown => {
   return error;
 };
 
-/** One invocation of the Worker: its `env` and what outlives the answer. */
 export interface Invocation {
   readonly ctx: { waitUntil: (promise: Promise<unknown>) => void };
   readonly env: BindingsEnv;
@@ -57,9 +56,5 @@ export const runEntryPoint = <A, E>(
     )
   );
 
-/**
- * A Promise from code not on Effect yet, inside a boundary: a rejection is a
- * defect, reported and rethrown by the boundary as it was thrown.
- */
 export const fromPromise = <A>(run: () => PromiseLike<A> | A) =>
   tryCall({ try: run, catch: (cause) => cause }).pipe(Effect.orDie);

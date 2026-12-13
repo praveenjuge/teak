@@ -10,14 +10,9 @@ import { isCardLimitError, isRateLimitError } from "@/lib/cardErrors";
 export type CreateFailureKind = "cardLimit" | "rateLimited";
 
 export interface CreateFailureToast extends ToastOptions {
-  /** Said after the reason, such as which files were skipped. */
   note?: string;
 }
 
-/**
- * Why the upgrade toast shows: a save the card limit refused (the default),
- * or the composer opening at the limit.
- */
 type UpgradeToastPlacement = Extract<
   UpgradePlacement,
   "save_toast" | "composer_toast"
@@ -26,12 +21,6 @@ type UpgradeToastPlacement = Extract<
 const withNote = (message: string, note?: string) =>
   note ? `${message} ${note}` : message;
 
-/**
- * Opening the plan page, and what a card that wasn't made says when a limit
- * stopped it: the free card limit (with an Upgrade button) or too many cards
- * made at once. Every way of making a card (the composer, uploads,
- * recordings, Save PDF) says these the same way.
- */
 export function useUpgradeAction() {
   const navigate = useNavigate();
   const tLimits = useTranslations("forms.limits");
@@ -70,10 +59,6 @@ export function useUpgradeAction() {
     [handleUpgrade, tLimits]
   );
 
-  /**
-   * Says why a card wasn't made when a limit stopped it, and returns which
-   * limit; `null`, with nothing shown, for any other failure.
-   */
   const showCreateFailure = useCallback(
     (
       failure: unknown,

@@ -1,39 +1,23 @@
-/**
- * Which of a card's highlights a keyword search matched, as a short excerpt
- * the card shows in search results. Words match as keyword search does:
- * whole words, the last one as a prefix, ignoring case and accents.
- */
-
 export interface HighlightSearchMatch {
-  /** Where the excerpt comes from: the highlighted passage or its note. */
   field: "note" | "quote";
   highlightId: string;
   /** The matched word's place in `text`, as UTF-16 offsets. */
   matchEnd: number;
   matchStart: number;
-  /** The passage or note around the match, with "…" where it was cut. */
   text: string;
 }
 
-/** How many characters an excerpt keeps around its match. */
 export const HIGHLIGHT_EXCERPT_CHARS = 160;
-/**
- * How many characters an excerpt keeps before its match, so the word stays in
- * the two lines a phone's narrow tile shows.
- */
 const LEAD_CHARS = 20;
 const ELLIPSIS = "…";
 const WORD = /[\p{Alphabetic}\p{N}]+/gu;
 
-/** One character folded the way the search index folds it. */
 const fold = (char: string) =>
   char.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-/** The search's words, folded, the last kept as a prefix. */
 export const highlightSearchTerms = (query: string): string[] =>
   [...query.matchAll(WORD)].map(([word]) => [...word].map(fold).join(""));
 
-/** The first word of `text` a term matches, as offsets into `text`. */
 const firstMatch = (
   text: string,
   terms: readonly string[]
@@ -60,7 +44,6 @@ const excerpt = (
   match: { end: number; start: number }
 ): Pick<HighlightSearchMatch, "matchEnd" | "matchStart" | "text"> => {
   const clean = text.replace(/\s+/g, " ");
-  // Collapsing spaces only shortens runs, so map the match through it.
   const shift = (offset: number) =>
     text.slice(0, offset).replace(/\s+/g, " ").length;
   const start = shift(match.start);
@@ -84,10 +67,6 @@ const excerpt = (
   };
 };
 
-/**
- * The first highlight, in reading order, whose passage or note holds a word
- * of `query`; a passage beats a note. Null when none does.
- */
 export const findHighlightMatch = (
   highlights: readonly { id: string; note?: string | null; quote: string }[],
   query: string

@@ -11,12 +11,9 @@ data class LinkPrice(val amount: Double, val currency: String? = null)
 /** Every sentence for one done verb, one catalog key each: the web words these with a select, which native text can't use. */
 data class DoneWords(val markAs: UiText, val markAsNot: UiText, val state: UiText, val markedAs: UiText, val markedAsNot: UiText)
 
-/** Ports of `doneActionLabel` (`shared/linkCategories.ts`) and `formatLinkPrice` (`shared/price.ts`). */
 object LinkState {
-    /** The verb for marking a link done: "read" for an article, "watched" for a film, "done" otherwise. */
     fun doneVerb(category: String?): String = category?.let(LINK_CATEGORY_DONE_VERBS::get) ?: "done"
 
-    /** The sentences for [verb], or null for a verb this list doesn't know yet. */
     fun words(verb: String): DoneWords? = when (verb) {
         "read" -> DoneWords(
             UiText.of("native.done.markAs.read"), UiText.of("native.done.markAsNot.read"), UiText.of("native.done.state.read"),
@@ -51,13 +48,10 @@ object LinkState {
 
     private fun wordsFor(category: String?): DoneWords = words(doneVerb(category)) ?: requireNotNull(words("done"))
 
-    /** The done toggle's label, as the web's `doneActionLabel` words it: "Mark as read" before, "Read" after. */
     fun toggleText(category: String?, isDone: Boolean): UiText = wordsFor(category).let { if (isDone) it.state else it.markAs }
 
-    /** The note after toggling, also the tile badge's spoken label: "Marked as read" or "Marked as not read". */
     fun toggledText(category: String?, isDone: Boolean): UiText = wordsFor(category).let { if (isDone) it.markedAs else it.markedAsNot }
 
-    /** A link's price in the app's language: "Free" from the catalog, else the amount written the [locale]'s way. */
     fun priceText(price: LinkPrice, locale: Locale = Locale.getDefault()): UiText =
         if (price.amount == 0.0) UiText.of("native.details.free") else UiText.verbatim(formatAmount(price, locale))
 

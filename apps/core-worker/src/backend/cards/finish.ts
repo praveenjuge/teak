@@ -47,13 +47,11 @@ export type CardWithUrls = Omit<
   thumbnailUrl?: string;
 };
 
-/** Signs a list's links; the search reads pass the size they show. */
 export type AttachCardUrls = (
   env: ReadEnv,
   cards: CardDoc[]
 ) => Effect.Effect<CardWithUrls[], FilesNotConfigured>;
 
-/** Runs every lookup at once, as `Promise.all` did, into a Map. */
 const mapAll = <K, V>(
   keys: Iterable<K>,
   resolve: (key: K) => Effect.Effect<V, FilesNotConfigured>
@@ -75,7 +73,6 @@ export const withoutUndefined = <T extends Record<string, unknown>>(
 const ratio = (width?: number, height?: number) =>
   width && height && width > 0 && height > 0 ? width / height : undefined;
 
-/** The width over height of the image a card shows: a link's chosen or found image, or its screenshot, or a file's own size. */
 export const mediaAspectRatio = (card: CardWithUrls) => {
   if (card.type === "link") {
     const override = card.hasThumbnailOverride
@@ -92,10 +89,6 @@ export const mediaAspectRatio = (card: CardWithUrls) => {
   return ratio(card.fileMetadata?.width, card.fileMetadata?.height);
 };
 
-/**
- * A card without its image text, which only its detail shows;
- * `hasOcrText` says it has some.
- */
 export const omitCardText = <
   T extends { aiOcrText?: string; aiTranscript?: string },
 >(
@@ -146,7 +139,6 @@ interface CardStorageKeys {
   thumbnailOverrideKey?: string;
 }
 
-/** `attachFileUrls`: every link a card shows, full size unless `gridOnly`. */
 export const attachFileUrls = Effect.fn("cards.attachFileUrls")(function* (
   env: ReadEnv,
   cards: CardDoc[],
@@ -313,7 +305,6 @@ export const attachFileUrls = Effect.fn("cards.attachFileUrls")(function* (
   });
 });
 
-/** `attachGridFileUrls`: grid links, and link metadata without its raw fields. */
 export const attachGridFileUrls: AttachCardUrls = (env, cards) =>
   attachFileUrls(
     env,
@@ -335,7 +326,6 @@ export const attachGridFileUrls: AttachCardUrls = (env, cards) =>
     { gridOnly: true }
   );
 
-/** `attachCardSummaryUrls`: the few links a card summary shows. */
 export const attachCardSummaryUrls: AttachCardUrls = Effect.fn(
   "cards.attachCardSummaryUrls"
 )(function* (env: ReadEnv, cards: CardDoc[]) {
@@ -423,7 +413,6 @@ export const finishedCards = (
 
 const MAX_TEXT_ROWS_PER_CARD = 33;
 
-/** A card's transcript, its parts joined in order (`readCardTranscript`). */
 export const readCardTranscript = (
   ctx: Pick<ReadContext, "vault">,
   card: Pick<CardDoc, "_id" | "aiTranscriptCharCount">
@@ -442,7 +431,6 @@ export const readCardTranscript = (
   return rows.length ? rows.map((row) => row.text).join("") : undefined;
 };
 
-/** A ready article's Markdown link and image links, in order. */
 const articleUrls = (
   env: ReadEnv,
   card: CardDoc
@@ -466,7 +454,6 @@ const articleUrls = (
   );
 };
 
-/** `finishCardDetail`: a card's detail, with its full text and article. */
 export const finishedCardDetail = Effect.fn("cards.finishedCardDetail")(
   function* (ctx: Pick<ReadContext, "env" | "vault">, card: CardDoc) {
     const [withUrls] = yield* finishedCards(ctx, [card]);

@@ -2,7 +2,6 @@ import { traceExport } from "@teak/api/tracing";
 import { Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 
-/** The share of the extension's traces kept. */
 export const EXTENSION_TRACE_SAMPLE_RATE = 0.1;
 
 /**

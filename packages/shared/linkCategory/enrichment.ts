@@ -47,7 +47,6 @@ const STRUCTURED_DATA_FIELDS = [
   "applicationCategory",
   "gamePlatform",
   "isbn",
-  // A podcast episode's audio file, for its transcript.
   "associatedMedia",
   "audio",
 ];
@@ -210,10 +209,6 @@ const jsonLdDate = (value: unknown): string | undefined => {
   return typeof value === "string" ? formatDate(value) : undefined;
 };
 
-/**
- * The provider a link's details come from: the classifier's hint, else the
- * site its host belongs to (`providerForHostname`), else the host itself.
- */
 export const detectProvider = (
   url?: string,
   hint?: string
@@ -588,7 +583,6 @@ export const enrichWithStructuredData = (
         break;
       }
       applyImage(place);
-      // A listing usually describes the home it offers rather than itself.
       const subject = [place, place.about, place.mainEntity, place.itemOffered]
         .filter(isJsonLdEntity)
         .find((candidate) => candidate.address);

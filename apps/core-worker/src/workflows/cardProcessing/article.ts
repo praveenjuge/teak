@@ -36,7 +36,6 @@ export const EXTRACT_ARTICLE_STEP: StepConfig = {
   timeout: "5 minutes",
 };
 
-/** The summary step: the AI provider's capacity is what fails it. */
 export const SUMMARIZE_ARTICLE_STEP = exponentialStep(4, 30_000);
 
 export type ArticleOutcome =

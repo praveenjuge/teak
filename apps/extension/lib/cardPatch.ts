@@ -17,10 +17,8 @@ const Tag = Schema.String.check(
   })
 );
 
-/** A card id as the Teak API writes it. */
 export const CardId = Schema.String.check(Schema.isPattern(CARD_ID));
 
-/** The popup's change to a saved card's tags or note. */
 export const PatchCardPayloadSchema = Schema.Struct({
   addedTags: Schema.optionalKey(
     Schema.Array(Schema.String).check(Schema.isMaxLength(MAX_PATCH_TAGS))
@@ -38,7 +36,6 @@ export const PatchCardPayloadSchema = Schema.Struct({
   Schema.makeFilter(
     ({ addedTags, notes, tags }) =>
       (tags !== undefined || notes !== undefined) &&
-      // Each added tag is one of the card's tags.
       (addedTags === undefined ||
         (tags !== undefined &&
           addedTags.every((tag) =>

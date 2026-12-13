@@ -68,7 +68,6 @@ fun TypedConfirmDialog(
         },
         confirmButton = {
             TextButton(onClick = onConfirm, enabled = matches) {
-                // Until the phrase matches, the button's own disabled color shows.
                 Text(confirmLabel, color = if (matches) MaterialTheme.colorScheme.error else Color.Unspecified)
             }
         },

@@ -68,7 +68,6 @@ export type ParsedLinkPreview = Partial<
   >
 >;
 
-/** The post a social link points at, from its site's API; null when none. */
 export const socialPostMetadata = (
   url: string,
   deps: RemoteFetchDeps

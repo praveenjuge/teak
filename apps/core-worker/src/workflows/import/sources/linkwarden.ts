@@ -40,12 +40,6 @@ const ids = (value: unknown): Set<unknown> =>
       : []
   );
 
-/**
- * Linkwarden's JSON backup: `{ collections: [{ id, name, parentId, links:
- * [{ name, url, description, tags: [{ name }], createdAt }] }] }`. The backup
- * is the exporting user's record, so a link they pinned is in their
- * `pinnedLinks`, or has them in its `pinnedBy`.
- */
 export function parseLinkwardenJson(json: string): ParsedBookmarkItem[] {
   let parsed: unknown;
   const parsedResult = Result.try(() => JSON.parse(json));

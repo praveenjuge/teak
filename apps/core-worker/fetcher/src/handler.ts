@@ -34,7 +34,6 @@ import {
 } from "./protocol";
 
 export const MAX_REQUEST_BYTES = 16 * 1024;
-/** The largest body any path takes: a job's page. */
 export const MAX_BODY_BYTES = FETCHER_JOB_MAX_BYTES;
 
 const readJob = (request: Request): unknown =>
@@ -75,10 +74,6 @@ export const makeFetcher = (deps: JobDeps) => {
   let inFlight = 0;
   let streams = 0;
   let jobs = 0;
-  /**
-   * An archive or an article: the page is the body and the job is in
-   * FETCHER_JOB_HEADER. Each takes a download slot and a job slot.
-   */
   const handleJob = Effect.fn("handleJob")(function* (
     pathname: string,
     request: Request
@@ -279,7 +274,6 @@ export const makeFetcher = (deps: JobDeps) => {
   }, Effect.scoped);
 };
 
-// Worker tests supply the same Promise-returning fetch interface as a Container stub.
 export const createFetcherHandler = (deps: JobDeps) => {
   const handle = makeFetcher(deps);
   return (request: Request) =>

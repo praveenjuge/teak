@@ -23,7 +23,7 @@ export const makePng = (
   const raw = new Uint8Array(rowLength * height);
   for (let y = 0; y < height; y += 1) {
     const rowStart = y * rowLength;
-    raw[rowStart] = 0; // filter type: none
+    raw[rowStart] = 0;
     for (let x = 0; x < width; x += 1) {
       const offset = rowStart + 1 + x * 4;
       raw[offset] = rgba[0];
@@ -37,8 +37,8 @@ export const makePng = (
   const view = new DataView(ihdr.buffer);
   view.setUint32(0, width);
   view.setUint32(4, height);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // color type: truecolor + alpha
+  ihdr[8] = 8;
+  ihdr[9] = 6;
 
   const signature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
   const parts = [

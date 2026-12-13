@@ -32,7 +32,6 @@ test("a theme picked in Appearance stays after a reload and on every page", asyn
   ).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
   expect(await documentTheme(browser)).toEqual({ dark: true, scheme: "dark" });
 
-  // The not-found page follows the chosen theme too.
   await gotoApp(browser, `/no-such-page-${Date.now()}`);
   await expect(screen.getByRole("heading", "Page not found")).toBeVisible({
     timeout: 30_000,

@@ -15,7 +15,6 @@ export const DNS_NXDOMAIN = 3;
 
 export interface DnsAnswer {
   addresses: string[];
-  /** The DoH response's `Status`. */
   status: number;
 }
 
@@ -25,7 +24,6 @@ export type DnsLookup = (
   signal: AbortSignal
 ) => Promise<DnsAnswer>;
 
-/** A DoH query that got no usable answer. */
 export class DohFailed extends Data.TaggedError("DohFailed")<{
   readonly reason: string;
 }> {
@@ -34,7 +32,6 @@ export class DohFailed extends Data.TaggedError("DohFailed")<{
   }
 }
 
-/** The part of a DoH JSON answer Teak reads. */
 const DohAnswer = Schema.Struct({
   Status: Schema.Number,
   Answer: Schema.optional(
@@ -47,7 +44,6 @@ const DohAnswer = Schema.Struct({
   ),
 });
 
-/** One DoH query; keeps NXDOMAIN apart from a lookup that failed. */
 export const dohQuery = Effect.fn("Dns.query")(function* (
   hostname: string,
   type: keyof typeof DNS_TYPES
@@ -79,7 +75,6 @@ export const dohQuery = Effect.fn("Dns.query")(function* (
   return { addresses, status: body.Status } satisfies DnsAnswer;
 });
 
-/** One DoH query as a Promise, over `fetcher` (global `fetch` by default). */
 export const createDohLookup =
   (fetcher?: typeof fetch): DnsLookup =>
   (hostname, type, signal) =>
@@ -88,7 +83,6 @@ export const createDohLookup =
       { signal }
     );
 
-/** Every A and AAAA address of a name; fails only when neither query answered. */
 export const dohAddresses = (hostname: string) =>
   Effect.forEach(
     ["A", "AAAA"] as const,

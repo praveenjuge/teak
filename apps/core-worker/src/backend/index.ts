@@ -39,10 +39,6 @@ export const backendEdge = (env: Env, ctx: ExecutionContext) => ({
   },
 });
 
-/**
- * Save by email's backend half (src/email/serve.ts), as the email handler (src/email/index.ts)
- * calls it: an email or a stored attachment in, an HTTP status and body out.
- */
 export const backendInbound = (env: Env) => ({
   attachment: (request: unknown): Promise<InboundAnswer> =>
     serveInboundAttachment(env, request),

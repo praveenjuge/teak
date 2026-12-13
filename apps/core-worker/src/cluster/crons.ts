@@ -16,7 +16,6 @@ import type { BackgroundEnv } from "../workflows/runtime";
 // in a 15-minute fan-out. The Worker's Cron Trigger only wakes them
 // (`wakeClusterCrons`), which also restarts a lost schedule.
 
-/** The Worker's `env`, as the jobs read it. */
 export class ClusterCronEnv extends Context.Service<
   ClusterCronEnv,
   Env & BackgroundEnv
@@ -39,7 +38,6 @@ const idempotencyCleanup = ClusterCron.make({
   ),
 });
 
-/** One `CRON_JOBS` job as a ClusterCron; a failure is logged and reported. */
 const clusterCronOf = (job: CronJob) =>
   ClusterCron.make({
     name: job.name,
@@ -61,13 +59,11 @@ const clusterCronOf = (job: CronJob) =>
     }).pipe(Effect.withSpan(`cron ${job.name}`)),
   });
 
-/** Every ClusterCron's name, for the Cron Trigger to wake. */
 export const CLUSTER_CRONS: readonly string[] = [
   IDEMPOTENCY_CLEANUP,
   ...CRON_JOBS.map((job) => job.name),
 ];
 
-/** Every ClusterCron, registered with the cluster. */
 export const clusterCronsLayer = Layer.mergeAll(
   idempotencyCleanup,
   ...CRON_JOBS.map(clusterCronOf)

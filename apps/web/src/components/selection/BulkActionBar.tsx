@@ -95,8 +95,6 @@ export function BulkActionBar({
       : selectionShortcut(action, { allSelectedFavorited: allFavorited, view });
   const primaryShortcut = shortcutFor(primary.action);
   const primaryKeys = primaryShortcut ? [primaryShortcut.label] : undefined;
-  // Archive and Restore are everyday actions, so they stay neutral; the
-  // brand red is kept for adding picked cards to a folder.
   const primaryButton = (
     <Button
       aria-keyshortcuts={primaryShortcut?.keys}

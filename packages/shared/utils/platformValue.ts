@@ -9,6 +9,6 @@ export function platformValue<A>(
   try {
     return read();
   } catch {
-    // Invalid input has no decoded value.
+    return undefined;
   }
 }

@@ -62,15 +62,11 @@ export function formatAddedDate(
     today.getMonth(),
     today.getDate()
   ).getTime();
-  // The local calendar day before, not 24 hours before: days around a
-  // daylight saving change are 23 or 25 hours long.
   const startOfYesterday = new Date(
     today.getFullYear(),
     today.getMonth(),
     today.getDate() - 1
   ).getTime();
-  // The time is part of the visible line: it's the only place a note's dialog
-  // says when the card was added, so it has to reach touch and keyboard too.
   const time = saved.toLocaleTimeString(locale, {
     hour: "numeric",
     minute: "2-digit",

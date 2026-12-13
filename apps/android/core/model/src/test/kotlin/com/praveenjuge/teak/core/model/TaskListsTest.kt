@@ -5,7 +5,6 @@ import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Rows from `taskLists.json`, which TeakCore's TaskListTests and the web's taskListSort test run too. */
 @Serializable
 private data class TaskListRows(val order: List<Order>, val toggle: List<Toggle>) {
     @Serializable
@@ -15,7 +14,6 @@ private data class TaskListRows(val order: List<Order>, val toggle: List<Toggle>
     data class Toggle(val name: String, val markdown: String, val line: Int, val result: String?)
 }
 
-/** The task on [line] ticked or unticked through the item the renderer shows. */
 private fun toggled(markdown: String, line: Int): String? {
     val item = MarkdownBlocks.parse(markdown)
         .flatMap { (it as? MarkdownBlock.ListBlock)?.items.orEmpty() }
@@ -43,7 +41,6 @@ class TaskListsTest {
         val note = "    - [ ] example A\n    - [ ] example B"
         assertEquals(listOf<MarkdownBlock>(MarkdownBlock.Code("- [ ] example A\n- [ ] example B")), MarkdownBlocks.parse(note))
         assertNull(toggled(note, 0))
-        // Indented under a list item, the same lines are still a nested list.
         val items = (MarkdownBlocks.parse("- [ ] P\n    - [ ] child").first() as MarkdownBlock.ListBlock).items
         assertEquals(listOf(false, false), items.map { it.checked })
     }

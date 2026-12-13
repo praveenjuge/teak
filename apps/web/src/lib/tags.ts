@@ -31,7 +31,6 @@ export const tagOperationTitle = (
   operation: TagOperationView,
   t: TagsTranslator
 ) => {
-  // Tags shows a renamed or merged tag as it was typed, so the toast does too.
   const values = { from: operation.from, to: (operation.to ?? "").trim() };
   if (operation.status === "completed") {
     return t(`completed.${operation.kind}`, values);
@@ -87,7 +86,6 @@ export const applyTagOperationToSummary = (
   const toKey = tagKey(operation.to);
   const label = operation.to.trim();
   if (toKey === fromKey) {
-    // A rename that only changes the case keeps the tag and its new casing.
     return items.map((item) =>
       item.name === fromKey && operation.kind === "rename"
         ? { ...item, label }
@@ -119,10 +117,6 @@ export const explainTagNameInput = (
 
 export const TAGS_QUERY_PARAM = "q";
 
-/**
- * The Tags page's URL with its Find a tag text as `q`, or without `q` when
- * the box is empty, so a reload or a shared link keeps the filter.
- */
 export const tagsPageUrl = (href: string, query: string): string => {
   const url = new URL(href);
   if (query.trim()) {

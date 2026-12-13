@@ -41,7 +41,6 @@ export const createConnectAuthorizeUrl = (
 export interface ConnectTokens {
   accessToken: string;
   expiresAt: number;
-  // Seconds, as issued; expiresAt is derived from it at receipt.
   expiresIn: number;
   refreshToken: string;
 }

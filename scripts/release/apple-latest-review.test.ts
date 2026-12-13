@@ -8,7 +8,6 @@ import {
   planLatestReviewVersion,
 } from "./apple-latest-review.ts";
 
-/** A fake asc that answers with `answer`. */
 const fakeAsc = (answer: (args: string[]) => AscReply) =>
   Layer.succeed(Asc, { run: (args) => Effect.sync(() => answer(args)) });
 

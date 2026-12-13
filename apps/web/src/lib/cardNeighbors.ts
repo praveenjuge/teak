@@ -12,12 +12,6 @@ export function getAdjacentCardIds(
   };
 }
 
-/**
- * The open card's neighbours in `ids`. An edit can take the open card out of
- * the view (unfavoriting it in Favorites, removing the tag a tag view shows),
- * and then its neighbours come from `lastIds`, the last list that held it:
- * the nearest cards on either side that `ids` still has.
- */
 export function getAdjacentCardIdsKeepingPlace(
   ids: readonly string[],
   lastIds: readonly string[] | undefined,
@@ -37,11 +31,6 @@ export function getAdjacentCardIdsKeepingPlace(
   };
 }
 
-/**
- * The cards nearest `cardId` in `previous` that `current` still has: those
- * after it first, then those before it, nearest first. Where focus goes once
- * a card leaves a grid.
- */
 export function nearestRemainingCardIds(
   previous: readonly string[],
   current: readonly string[],

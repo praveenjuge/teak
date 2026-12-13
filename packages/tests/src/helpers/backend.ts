@@ -15,7 +15,6 @@ import { env } from "./env";
 
 export type BackendClient = TeakClient;
 
-/** The stack's `/v1`, signed in with an AuthKit session token. */
 export const backendOptions = (token: string) => ({
   baseUrl: env.apiUrl,
   // A spec's own writes come in bursts; give a busy local Worker time.

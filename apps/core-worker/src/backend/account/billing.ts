@@ -67,7 +67,6 @@ const billingEnabled = (ctx: AccountContext) =>
       )
     : Effect.void;
 
-/** `getUserInfo`: the session's owner and address. */
 const billingUser = Effect.fn("billing.user")(function* (ctx: AccountContext) {
   const profile = yield* profileOf(ctx);
   if (!profile) {

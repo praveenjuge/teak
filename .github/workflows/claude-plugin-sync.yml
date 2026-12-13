@@ -36,8 +36,6 @@ jobs:
         with:
           install: "true"
           filter: "@teak/scripts"
-      # git subtree split of plugins/teak, pushed with the mirror's deploy
-      # key (scripts/ci/claude-plugin-sync.ts).
       - name: Push plugins/teak to praveenjuge/teak-plugin
         env:
           DEPLOY_KEY: ${{ secrets.TEAK_PLUGIN_DEPLOY_KEY }}

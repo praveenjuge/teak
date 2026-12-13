@@ -24,9 +24,7 @@ const IDENTITY_PATH = join(
 const LocalDevIdentity = Schema.Struct({
   email: Schema.String,
   password: Schema.String,
-  /** The emulator's pinned RSA signing key, PEM. */
   signingKey: Schema.String,
-  /** The emulator's pinned WorkOS user ID. */
   userId: Schema.String,
 });
 export type LocalDevIdentity = typeof LocalDevIdentity.Type;
@@ -48,7 +46,6 @@ const workosUserId = () =>
 export const localDevEmail = (namespace: string) =>
   `dev+local-${namespace.replace(/[^a-z0-9-]/gi, "-").toLowerCase()}@example.org`;
 
-/** This checkout's dev identity, made on first use. */
 export const localDevIdentity = Effect.fn("localDevIdentity")(function* (
   namespace: string,
   path: string = IDENTITY_PATH
@@ -75,7 +72,6 @@ export const localDevIdentity = Effect.fn("localDevIdentity")(function* (
   return identity;
 });
 
-/** The emulator's seed user and signing key for this identity. */
 export const emulatorDevIdentity = (identity: LocalDevIdentity) => ({
   signingKey: { privateKey: identity.signingKey },
   user: {
@@ -93,16 +89,11 @@ const EmulatorSession = Schema.Struct({ access_token: Schema.String });
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-/**
- * Opens the dev user's vault, seeds the sample cards into a new one, and
- * returns the sign-in `bun run dev --status` prints.
- */
 export const seedLocalDevAccount = Effect.fn("seedLocalDevAccount")(function* (
   urls: StackUrls,
   identity: LocalDevIdentity
 ) {
   const client = yield* HttpClient.HttpClient;
-  // The origin is this checkout's local emulator.
   const session = yield* HttpClientRequest.post(
     new URL("/user_management/authenticate", urls.emulatorOrigin)
   ).pipe(
@@ -147,7 +138,6 @@ export const seedLocalDevAccount = Effect.fn("seedLocalDevAccount")(function* (
           : "its vault is kept from the last run",
     })
   );
-  // Compile the reads the app makes first, so the first page load is quick.
   yield* Effect.promise(() =>
     call("GET", "/v1/cards?limit=30").catch(() => undefined)
   );

@@ -24,7 +24,6 @@ import {
 import { type Browser, browser } from "wxt/browser";
 import { browserCall, readStored } from "./browserCall";
 
-/** The account's language, as `/v1/me` last reported it. Kept after sign-out. */
 export const LOCALE_KEY = "teakLocale";
 export const LOCALE_OVERRIDE_KEY = "teakLocaleOverride";
 
@@ -34,7 +33,6 @@ interface LocaleOptions {
   allowPseudo?: boolean;
 }
 
-/** The language the extension shows; English when nothing is stored. */
 export const readUiLocale = ({
   allowPseudo = IS_DEV,
 }: LocaleOptions = {}): Effect.Effect<UiLocale> =>
@@ -53,7 +51,6 @@ export const readUiLocale = ({
     );
   }).pipe(Effect.orElseSucceed((): UiLocale => DEFAULT_LOCALE));
 
-/** Keeps the account's language from `/v1/me`; writes only a change. */
 export const rememberAccountLocale = Effect.fn("locale.remember")(function* (
   value: unknown
 ) {
@@ -62,7 +59,6 @@ export const rememberAccountLocale = Effect.fn("locale.remember")(function* (
   }
   const locale = isSupportedLocale(value) ? value : DEFAULT_LOCALE;
   const stored = yield* readStored(browser.storage.local, LOCALE_KEY);
-  // Writing only a change keeps the menus from rebuilding on every popup.
   if (stored !== locale) {
     yield* browserCall("storage.set", () =>
       browser.storage.local.set({ [LOCALE_KEY]: locale })
@@ -70,7 +66,6 @@ export const rememberAccountLocale = Effect.fn("locale.remember")(function* (
   }
 });
 
-/** Turns the development pseudo-locale on or off. */
 export const setPseudoLocale = (on: boolean) =>
   on
     ? browserCall("storage.set", () =>
@@ -87,7 +82,6 @@ export const isLocaleChange = (
   areaName === "local" &&
   (LOCALE_KEY in changes || LOCALE_OVERRIDE_KEY in changes);
 
-/** Each change to the stored language, for as long as the stream runs. */
 export const localeChanges: Stream.Stream<void> = Stream.callback<void>(
   (queue) =>
     Effect.acquireRelease(
@@ -113,7 +107,6 @@ export class LocaleMessagesUnavailable extends Data.TaggedError(
   "LocaleMessagesUnavailable"
 )<{ readonly locale: UiLocale; readonly cause: unknown }> {}
 
-/** A language's messages, with English for any it lacks. */
 export const localeMessages = (
   locale: UiLocale
 ): Effect.Effect<Messages, LocaleMessagesUnavailable> =>
@@ -150,24 +143,15 @@ export const ENGLISH_STRINGS = backgroundStrings(
 
 interface LocaleState {
   readonly loaded: number;
-  /** The last load started; `loaded` catches up when it ends. */
   readonly started: number;
   readonly strings: BackgroundStrings;
 }
 
-/**
- * The background's strings in the account's language. They start in
- * English, load the stored language, and reload whenever it changes; the
- * latest change wins even when an earlier load ends after it.
- */
 export class BackgroundLocale extends Context.Service<
   BackgroundLocale,
   {
-    /** The strings held now, English until the stored language loads. */
     readonly current: Effect.Effect<BackgroundStrings>;
-    /** The strings once the latest load has ended. */
     readonly ready: Effect.Effect<BackgroundStrings>;
-    /** The strings after each language change. */
     readonly changes: Stream.Stream<BackgroundStrings>;
   }
 >()("teak/extension/BackgroundLocale") {
@@ -191,13 +175,11 @@ export class BackgroundLocale extends Context.Service<
             Effect.option
           );
           yield* SubscriptionRef.update(state, (now) =>
-            // A later change may have finished first; it wins.
             mine < now.loaded
               ? now
               : {
                   ...now,
                   loaded: mine,
-                  // A failed load keeps the strings already shown.
                   strings: Option.getOrElse(next, () => now.strings),
                 }
           );

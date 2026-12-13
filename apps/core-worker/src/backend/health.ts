@@ -40,8 +40,6 @@ export interface Health {
   ok: boolean;
 }
 
-// The route is public, so a failure answers a fixed label and only the log
-// keeps what went wrong.
 const unreachable = (check: string, error: unknown): Check => {
   log.error(`[healthz] ${check} unreachable`, error);
   return { ok: false, error: "unreachable" };
@@ -72,7 +70,6 @@ const checkVault: Effect.Effect<Check, never, Vaults> = Vaults.use((vaults) =>
   Effect.catch((error) => Effect.succeed(unreachable("vault", error.cause)))
 );
 
-// The file ops answer over the `CORE` self-binding.
 const checkCore = (core: Env["CORE"]): Effect.Effect<Check> => {
   if (!core) {
     return Effect.succeed({ ok: null, reason: "not bound" });
@@ -90,7 +87,6 @@ const checkCore = (core: Env["CORE"]): Effect.Effect<Check> => {
   );
 };
 
-/** `checkHealth`, on the binding services. */
 export const health = (
   core: Env["CORE"]
 ): Effect.Effect<Health, never, GlobalDatabase | Vaults> =>

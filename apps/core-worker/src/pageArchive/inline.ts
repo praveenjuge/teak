@@ -32,7 +32,6 @@ export const PAGE_ARCHIVE_BUDGET_BYTES = 20 * MIB;
 export const PAGE_ARCHIVE_MAX_REQUESTS = 100;
 export const PAGE_ARCHIVE_MAX_INPUT_BYTES = 30 * MIB;
 export const PAGE_ARCHIVE_MAX_STYLESHEETS = 20;
-/** A late retry's caps (`lean`): the page's text and its first images. */
 export const PAGE_ARCHIVE_LEAN_MAX_REQUESTS = 20;
 export const PAGE_ARCHIVE_LEAN_MAX_INPUT_BYTES = 5 * MIB;
 export const PAGE_ARCHIVE_MAX_TEXT_BYTES = 4 * MIB;
@@ -419,7 +418,6 @@ const collectPage = Effect.fnUntraced(function* (
       .text()
   );
   page.html = marked;
-  // Relative URLs follow `<base href>`, which the archive itself drops.
   page.stylesheets = linkHrefs
     .map((href) => resolveHttpUrl(href, page.baseUrl))
     .filter((url): url is string => url !== null);
@@ -509,7 +507,6 @@ const loadStylesheets = Effect.fnUntraced(function* (
             css: stripCharsetRule(
               decodeCssText(fetched.body, fetched.contentType)
             ),
-            // A sheet's own references are relative to where it was served from.
             url: fetched.finalUrl ?? url,
           };
         })
@@ -756,8 +753,6 @@ const renderFull = Effect.fnUntraced(function* (
       .transform(htmlResponse(page.html))
       .text()
   );
-  // An `<html>` in an element the archive drops (an `<object>`'s fallback,
-  // say) took the header with it.
   if (wroteHeader && output.includes(header)) {
     return output;
   }
@@ -771,8 +766,6 @@ const fetchAssets = (
   deps: PageArchiveDeps,
   assets: Map<string, InlineAsset>
 ) => {
-  // A Set, not a search per entry: a stylesheet can hold tens of thousands
-  // of `url()`s, and comparing each with every other took tens of seconds.
   const seen = new Set<string>();
   const unique = urls.filter((entry) => {
     if (assets.has(entry.url) || seen.has(entry.url)) {
@@ -870,8 +863,6 @@ export const pageArchive = Effect.fnUntraced(function* (
     ...page.styleAttributes.flatMap((style) => cssUrlRefs(style, page.baseUrl)),
   ];
   const assets = new Map<string, InlineAsset>();
-  // Page images first, then fonts, then CSS backgrounds: what the budget
-  // reaches first is what the reader misses most.
   yield* fetchAssets(
     page.images
       .filter((url): url is string => url !== null)
@@ -945,7 +936,6 @@ export const pageArchive = Effect.fnUntraced(function* (
     estimate -= savingOf(asset);
     dropIndex += 1;
   }
-  // The estimate leans low on what a drop saves; the render is the truth.
   while (true) {
     const archive = yield* render(kept);
     const bytes = byteLength(archive);

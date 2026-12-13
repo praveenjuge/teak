@@ -89,7 +89,6 @@ export const describeWorkosError = (error: unknown): string => {
 /** A signed-in existing account is the caller's, so there is nothing to delete. */
 const keepAccount = () => Effect.runPromise(Effect.void);
 
-/** What a WorkOS call threw, as it was thrown. */
 class WorkosCallFailed extends Data.TaggedError("WorkosCallFailed")<{
   readonly cause: unknown;
 }> {}
@@ -101,7 +100,6 @@ const workosCall = <A>(call: () => Promise<A>) =>
     catch: (cause) => new WorkosCallFailed({ cause }),
   });
 
-/** Runs an Effect here for Promise callers, rejecting with what WorkOS threw. */
 const runForCaller = <A>(effect: Effect.Effect<A, WorkosCallFailed>) =>
   Effect.runPromise(
     effect.pipe(
@@ -215,10 +213,6 @@ const workosTestSession = Effect.fn("workosTestSession")(function* (
   }).pipe(Effect.onError(() => Effect.ignore(deleteUser)));
 });
 
-/**
- * A signed-in WorkOS session for tests: the given account's, or a new user's
- * that `cleanup` deletes.
- */
 export const createWorkosTestSession = (
   options: WorkosTestSessionOptions
 ): Promise<WorkosTestSession> => runForCaller(workosTestSession(options));

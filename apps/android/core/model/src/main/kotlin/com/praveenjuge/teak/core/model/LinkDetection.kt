@@ -2,7 +2,6 @@ package com.praveenjuge.teak.core.model
 
 data class TextCardInput(val content: String, val type: CardType, val url: String? = null)
 
-/** Port of `resolveTextCardInput` in packages/shared/utils/linkDetection.ts. */
 object LinkDetection {
     /**
      * JavaScript's `\s`. Java's `\s` is ASCII only, so a URL followed by a no-break space ran on into
@@ -29,11 +28,6 @@ object LinkDetection {
     private val trailingPunctuation = setOf('.', ',', ';', ':', '!', '?', '\'', '"')
     private val openingBracket = mapOf(')' to '(', ']' to '[', '}' to '{', '>' to '<')
 
-    /**
-     * A URL written inside a sentence, less the punctuation that ends the sentence or closes a bracket
-     * around it: `(https://x.com/a).` is `https://x.com/a`. A closing bracket the URL opened stays, as in
-     * `https://en.wikipedia.org/wiki/Teak_(wood)`. Port of `trimTrailingUrlPunctuation`.
-     */
     private fun trimTrailingUrlPunctuation(url: String): String {
         var end = url.length
         while (end > 0) {

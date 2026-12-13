@@ -104,7 +104,6 @@ export const createPinnedFetch =
             redirect: "manual",
             tls: {
               ...(ca ? { ca } : {}),
-              // Overrides NODE_TLS_REJECT_UNAUTHORIZED.
               rejectUnauthorized: true,
               ...(attempt.serverName ? { serverName: attempt.serverName } : {}),
             },

@@ -38,13 +38,9 @@ import { ownerBackground } from "./owner";
 
 export type SessionDoc = Doc<"fileUploadSessions">;
 
-/** `MULTIPART_PART_SIZE`. */
 export const MULTIPART_PART_SIZE = 8 * 1024 * 1024;
-/** `SESSION_TTL_MS`. */
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
-/** Expired sessions one sweep page handles (`EXPIRED_PAGE`). */
 const EXPIRED_PAGE = 50;
-/** Pages one sweep reads before it stops (`MAX_PAGES`). */
 const MAX_PAGES = 100;
 
 /** Opaque part ETags: R2's MD5s, or Miniflare's longer tokens. */
@@ -61,7 +57,6 @@ interface SessionResponse {
 const readSession = (ctx: Pick<WriteContext, "docs">, sessionId: string) =>
   ctx.docs.get<SessionDoc>(fileUploadSessions, sessionId);
 
-/** `signMissingParts`: an upload URL for each part not yet recorded. */
 const signMissingParts = (
   env: CoreEnv,
   session: Pick<
@@ -85,7 +80,6 @@ const signMissingParts = (
   );
 };
 
-/** `findActiveSession`: the newest live session for the same file. */
 const findActiveSession = (
   ctx: WriteContext,
   file: { fileLastModified: number; fileName: string; fileSize: number }
@@ -102,7 +96,6 @@ const findActiveSession = (
     : null;
 };
 
-/** `getSessionForUser`: the caller's session, or null. */
 const sessionForOwner = (ctx: WriteContext, sessionId: string) => {
   const session = readSession(ctx, sessionId);
   return session?.teakUserId === ctx.teakUserId && !session.importJobId
@@ -119,7 +112,6 @@ const prepareArgs = Schema.Struct({
 
 type PrepareArgs = typeof prepareArgs.Type;
 
-/** `prepareMultipartUpload`: resumes the file's live session or starts one. */
 const prepareMultipartUpload = Effect.fn("uploads.prepareMultipart")(function* (
   bg: BackgroundContext,
   args: PrepareArgs
@@ -163,7 +155,6 @@ const prepareMultipartUpload = Effect.fn("uploads.prepareMultipart")(function* (
     return yield* Effect.fail(new Error("multipart_create_rejected"));
   }
   const { uploadId } = created.data;
-  // `insertSession`.
   const sessionId = yield* bg
     .writing((ctx) => {
       ensureCardQuotaAvailable(ctx);
@@ -203,11 +194,6 @@ const prepareMultipartUpload = Effect.fn("uploads.prepareMultipart")(function* (
   return started;
 });
 
-/**
- * One part the client PUT, checked against the session's part size and
- * recorded in place of a retried one. The caller checks the session is
- * still uploading.
- */
 export const recordSessionPart = (
   ctx: WriteContext,
   session: SessionDoc,
@@ -237,7 +223,6 @@ export const recordSessionPart = (
   });
 };
 
-/** `recordMultipartPart`: one part the app PUT, checked against the session. */
 const recordMultipartPart = (
   ctx: WriteContext,
   args: { etag: string; partNumber: number; sessionId: string; size: number }
@@ -256,7 +241,6 @@ const recordMultipartPart = (
   return null;
 };
 
-/** `completeMultipartUpload`: the Core Worker joins the recorded parts. */
 const completeMultipartUpload = Effect.fn("uploads.completeMultipart")(
   function* (bg: BackgroundContext, sessionId: string) {
     const session = yield* bg.writing((ctx) => sessionForOwner(ctx, sessionId));
@@ -294,7 +278,6 @@ const completeMultipartUpload = Effect.fn("uploads.completeMultipart")(
     if (completed.kind !== "ok" || completed.data.size !== session.fileSize) {
       return yield* Effect.fail(new Error("multipart_complete_failed"));
     }
-    // `markSessionCompleted`.
     yield* bg.writing((ctx) =>
       ctx.docs.patch(fileUploadSessions, sessionId, {
         completedEtag: completed.data.etag,
@@ -345,7 +328,6 @@ export const expiredUploadSessionsCleanup = Effect.fn(
 )(function* (bg: BackgroundContext) {
   let cleaned = 0;
   for (let page = 0; page < MAX_PAGES; page += 1) {
-    // `findExpiredSessions`.
     const sessions = yield* bg.writing((ctx) =>
       ctx.docs.all<SessionDoc>(
         fileUploadSessions,
@@ -362,7 +344,6 @@ export const expiredUploadSessionsCleanup = Effect.fn(
           })
         ).pipe(Effect.ignore);
       }
-      // `deleteSession`.
       yield* bg.writing((ctx) =>
         ctx.docs.delete(fileUploadSessions, session._id)
       );
@@ -375,7 +356,6 @@ export const expiredUploadSessionsCleanup = Effect.fn(
   return cleaned;
 });
 
-/** `expiredUploadSessionsCleanup` as a Promise. */
 export const cleanupExpiredUploadSessions = (
   bg: BackgroundContext
 ): Promise<number> => runRejectingAsThrown(expiredUploadSessionsCleanup(bg));

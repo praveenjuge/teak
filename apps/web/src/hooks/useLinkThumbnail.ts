@@ -32,7 +32,6 @@ export function useLinkThumbnail(
   const tc = useTranslations("common");
   const errors = useTranslations("errors");
   const createUploadUrl = useMutation(v1Mutation("createThumbnailUpload")).run;
-  // Checking the new image can be slow: it runs at once, not in write order.
   const setLinkThumbnail = useMutation(
     v1Mutation("setCardThumbnail", { ordered: false })
   ).run;

@@ -16,17 +16,13 @@ import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.width
 
-/** The inset, spacing and breakpoints every Teak widget's tiles share, as Apple's `WidgetTiles`. */
 internal object WidgetTiles {
     val inset = 12.dp
     val gap = 8.dp
-    /** From this width a widget lays out as Apple's medium one: about three cells. */
     val wide = 240.dp
-    /** From this height a wide widget has room for a third row: about three cells. */
     val tall = 240.dp
 }
 
-/** The widget's own surface, with the launcher's corner. */
 @Composable
 internal fun GlanceModifier.widgetSurface(): GlanceModifier =
     fillMaxSize()
@@ -34,10 +30,8 @@ internal fun GlanceModifier.widgetSurface(): GlanceModifier =
         .background(GlanceTheme.colors.widgetBackground)
         .cornerRadius(android.R.dimen.system_app_widget_background_radius)
 
-/** A tile's corner, which follows the widget's. */
 internal fun GlanceModifier.tileCorner(): GlanceModifier = cornerRadius(android.R.dimen.system_app_widget_inner_radius)
 
-/** Equal cells, [rows] by [columns], spaced alike. */
 @Composable
 internal fun TileGrid(
     rows: Int,

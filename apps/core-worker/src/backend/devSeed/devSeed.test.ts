@@ -16,11 +16,6 @@ import * as vault from "../vault/schema";
 import { type DevSeedInput, isLocalDevWorker, runDevSeed } from "./packs";
 import { DEV_SEED_CARDS } from "./sample";
 
-// The dev seed's local-only guard, `POST /internal/dev/seed`'s refusals with
-// the vault faked by a test vault's stores, and the sample pack. The e2e suite
-// seeds the ordering, reader-mix, dead-links, page-archive-mix and
-// link-transcripts packs and checks what they make.
-
 const TOKEN = "admin-token-for-tests";
 const LOCAL = {
   WORKOS_API_BASE_URL: "http://localhost:8085",
@@ -41,7 +36,6 @@ const seed = (input: DevSeedInput, env: BackgroundEnv = localEnv()) =>
 
 const cards = () => documents(world, vault.cards);
 
-/** A first sign-in's getting-started cards, without their files. */
 const signUp = async () => {
   await backgroundContext(world.writeStores, localEnv(), TEAK_USER).write(
     (ctx) => {

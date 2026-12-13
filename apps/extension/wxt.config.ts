@@ -65,7 +65,6 @@ export default defineConfig({
     commands: {
       [SAVE_PAGE_COMMAND]: {
         suggested_key: { default: "Alt+Shift+S", mac: "Alt+Shift+S" },
-        // From `public/_locales`, like the name and description.
         description: "__MSG_saveCommand__",
       },
     },

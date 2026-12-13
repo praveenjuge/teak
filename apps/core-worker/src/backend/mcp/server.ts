@@ -62,25 +62,19 @@ const STANDALONE_OPERATIONS = new Set<PublicApiOperationId>([
   "getHealth",
 ]);
 
-/** What one MCP request's tool calls run as. */
 interface McpCall {
   caller: V1Caller;
-  /** Whether the request was charged already: a lone message is. */
   charged: boolean;
   env: Env;
-  /** The request's origin, which the operations' URLs are built on. */
   origin: string;
-  /** The request's services, which tool calls run with. */
   services: Context.Context<Bindings | TeakConfig>;
 }
 
-/** Where card images in the view load from: `FILES_BASE`. */
 const filesOrigin = (env: Env): string => {
   const base = readText(env, settings.filesBase);
   return base && URL.canParse(base) ? new URL(base).origin : TEAK_FILES_ORIGIN;
 };
 
-/** The card view (mcp-app/), which the build puts in the Worker's assets. */
 // The directory, not index.html: asset routing redirects .html paths.
 const CARD_VIEW_URL = "https://assets.local/mcp-app/";
 
@@ -118,7 +112,6 @@ const readCardView = Effect.fn("mcp.readCardView")(function* (env: Env) {
   return cardViewHtml;
 });
 
-/** `executePublicApiOperation`: runs an operation for a tool, as the caller. */
 const executeOperation = (
   { caller, charged, origin }: McpCall,
   call: PublicApiOperationCall
@@ -172,7 +165,6 @@ const TOOL_CALL_FAILED = {
   },
 } as const;
 
-/** One tool call; any failure answers as a tool error, not a protocol one. */
 const callTool = (
   call: McpCall,
   name: string,
@@ -184,8 +176,6 @@ const callTool = (
         executeOperation(call, operation)
       ).pipe(
         Effect.map((result) => result as unknown as McpSchema.CallToolResult),
-        // One failed call answers as a tool error; the rest of a batch, and
-        // the writes it already made, keep their own answers.
         Effect.catchCause((cause) =>
           Effect.logError("[mcp] Tool call failed").pipe(
             Effect.annotateLogs({
@@ -205,7 +195,6 @@ const callTool = (
 // and the client's next call carries the answer. Every other client still
 // has to pass `confirm: true` itself.
 
-/** The confirmation form's key in `inputRequests` / `inputResponses`. */
 const CONFIRM_INPUT = "confirm";
 
 interface ListedTool {
@@ -220,14 +209,12 @@ interface ListedTool {
 
 const LISTED_TOOLS = TEAK_V1_TOOLS as unknown as readonly ListedTool[];
 
-/** The tools that take `confirm`, by name. */
 const CONFIRMED_TOOLS: ReadonlyMap<string, ListedTool> = new Map(
   LISTED_TOOLS.filter(
     (tool) => tool.inputSchema.properties?.confirm !== undefined
   ).map((tool) => [tool.name, tool])
 );
 
-/** Whether this request's client can be asked to confirm. */
 const canAskToConfirm = Effect.map(
   Effect.serviceOption(McpSchema.McpRequestContext),
   (context) =>
@@ -236,7 +223,6 @@ const canAskToConfirm = Effect.map(
     context.value.clientCapabilities.elicitation !== undefined
 );
 
-/** The tool list, with `confirm` optional for a client that can be asked. */
 const listTools = Effect.map(
   canAskToConfirm,
   (askable) =>
@@ -258,7 +244,6 @@ const listTools = Effect.map(
       : LISTED_TOOLS) as unknown as McpSchema.Tool[]
 );
 
-/** Whether a call to `name` with `input` still needs a yes from the person. */
 const needsConfirmation = (
   name: string,
   input: Readonly<Record<string, unknown>>
@@ -293,10 +278,6 @@ const CONFIRMATION_DECLINED = {
   },
 } as unknown as McpSchema.CallToolResult;
 
-/**
- * The person's answer to the confirmation form, when this call carries one:
- * true for a yes, false for a no or a dismissal, undefined when not asked.
- */
 const confirmationAnswer = Effect.map(
   Effect.serviceOption(McpSchema.McpRequestContext),
   (context): boolean | undefined => {
@@ -384,7 +365,6 @@ const cardView = (env: Env) =>
     )
   );
 
-/** The tools, the card view and the Teak skill, for one request's server. */
 const registrations = (call: McpCall) =>
   Layer.mergeAll(
     skillRegistrations,
@@ -402,7 +382,6 @@ const registrations = (call: McpCall) =>
     })
   );
 
-/** The request body, and its JSON; undefined when it isn't JSON. */
 const readMessages = (request: Request) =>
   Effect.promise(() => request.text()).pipe(
     Effect.map((text) =>
@@ -412,7 +391,6 @@ const readMessages = (request: Request) =>
     )
   );
 
-/** `handleMcpV1Request`. */
 export const mcpRequest = (env: Env, request: Request) =>
   Effect.gen(function* () {
     if (request.method === "OPTIONS") {
@@ -445,7 +423,6 @@ export const mcpRequest = (env: Env, request: Request) =>
       }
       return refused;
     }
-    // Stateless: no stream to open with GET, no session to end with DELETE.
     if (request.method !== "POST") {
       return withMcpCors(
         apiJson(

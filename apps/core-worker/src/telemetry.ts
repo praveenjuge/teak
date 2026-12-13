@@ -16,8 +16,6 @@ interface WaitUntil {
 
 export { createWorkerBatch, workerEventProperties } from "./workerBatch";
 
-// Exceptions go through Effect's ErrorReporter (services/errorReporting.ts),
-// the same reporter an Effect boundary reports to.
 const sendException = (
   env: TelemetryEnvVars,
   ctx: WaitUntil | undefined,
@@ -129,7 +127,6 @@ export const reportServerErrorResponse = (
   const path = new URL(request.url).pathname;
   const method = request.method.toUpperCase();
   return sendException(env, ctx, error, {
-    // One issue per status and resource (`/api/v1/cards`), not per card id.
     $exception_fingerprint: `http-${response.status}-${method}-${path.split("/").slice(0, 4).join("/")}`,
     "cf.ray": request.headers.get("cf-ray") ?? undefined,
     "http.method": method,

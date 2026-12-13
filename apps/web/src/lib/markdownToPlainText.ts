@@ -12,18 +12,13 @@ import { trimTrailingUrlPunctuation } from "@teak/shared/utils/linkDetection";
 import type { Token, Tokens } from "marked";
 
 const MAX_PREVIEW_LENGTH = 500;
-/** Text this far past `maxLength` shows the read window was enough. */
 const WINDOW_MARGIN = 256;
-/** Characters a card link's title escapes, so it reads as typed. */
 const MARKDOWN_PUNCTUATION = /[\\`*_{}[\]()#+\-.!~|<>&]/g;
 const HTML_COMMENT = /<!--[\s\S]*?-->/g;
 const HTML_TAG = /<\/?[a-zA-Z][^>]*>/g;
-/** A run of `#` an import left mid-line, as in `# AGENTS.md ## Overview`. */
 const MID_LINE_HEADING = /\s+#{1,6}\s+/g;
-/** Text that already ends a sentence, past any closing emphasis. */
 const ENDS_SENTENCE = /(?:[.!?…:;。！？]|\p{Extended_Pictographic})$/u;
 
-/** One block's text; a heading or list item reads as its own sentence. */
 interface Line {
   block: boolean;
   text: string;
@@ -32,7 +27,6 @@ interface Line {
 const cellText = (cell: Tokens.TableCell) =>
   plainText(cell.tokens, true).trim();
 
-/** A table's cells joined by ` · `, its rows by ` / `. */
 const tableText = (table: Tokens.Table) =>
   [table.header, ...table.rows]
     .map((row) => row.map(cellText).filter(Boolean).join(" · "))
@@ -83,7 +77,6 @@ function blockLines(tokens: readonly Token[], lines: Line[] = []): Line[] {
         });
         break;
       default:
-        // space, hr, def and the like show nothing.
         break;
     }
   }
@@ -93,12 +86,6 @@ function blockLines(tokens: readonly Token[], lines: Line[] = []): Line[] {
 const endsSentence = (text: string) =>
   ENDS_SENTENCE.test(text.replace(/[\s*_~`]+$/, ""));
 
-/**
- * The blocks as one line of text. Lines of a paragraph join with a space, as
- * Markdown wraps them; a heading or list item is its own sentence, so
- * `## Save anything` then `- Paste a link` reads "Save anything. Paste a
- * link" rather than running together.
- */
 function joinLines(lines: readonly Line[]): string {
   const filled = lines.filter((line) => line.text.trim());
   return filled
@@ -114,7 +101,6 @@ function joinLines(lines: readonly Line[]): string {
     .trim();
 }
 
-/** `[[Title|teak:<id>]]` card links as their titles, kept literal. */
 const withCardLinkTitles = (source: string) =>
   mayHaveCardLinks(source)
     ? replaceCardLinkTokens(source, (title) =>
@@ -157,7 +143,6 @@ export function markdownToPlainText(
   return withoutLoneHighSurrogate(text.slice(0, maxLength)).trimEnd();
 }
 
-/** Whether the Markdown opens with a table, as its first two lines. */
 export const startsWithTable = (markdown: string): boolean =>
   lexMarkdown(markdown.trim().split(/\r?\n/, 2).join("\n"))[0]?.type ===
   "table";

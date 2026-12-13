@@ -31,17 +31,11 @@ export interface MarkdownImage {
 }
 
 export interface MarkdownRenderOptions {
-  /** A fenced or indented code block. `code` ends with a newline. */
   codeBlock?: (block: { code: string; language?: string }) => ReactNode;
-  /** Moves a level-one heading down to level two. */
   demoteH1?: boolean;
-  /** Renders an image; the default only keeps http, https and relative src. */
   image?: (image: MarkdownImage) => ReactNode;
-  /** Renders a link whose href is already known to be safe. */
   link?: (link: { children: ReactNode; href: string }) => ReactNode;
-  /** Drops an opening heading that repeats this title. */
   openingTitle?: string;
-  /** Wraps a finished `<table>`. */
   table?: (table: ReactNode) => ReactNode;
 }
 
@@ -360,7 +354,6 @@ function renderBackReferences(label: string, context: Context): ReactNode[] {
 
 function renderFootnotes(context: Context): ReactNode {
   const items: ReactNode[] = [];
-  // Rendering a note can reference another, which grows the order.
   // biome-ignore lint/style/useForOf: the order grows while it is walked
   for (let index = 0; index < context.footnoteOrder.length; index++) {
     const label = context.footnoteOrder[index];

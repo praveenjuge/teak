@@ -42,7 +42,6 @@ export const messageOf = (
   return { message, rejections };
 };
 
-/** The backend's `InboundEmail` entrypoint, answering what each call is given. */
 export const fakeBackend = (
   answers: {
     attachment?: (request: unknown) => InboundAnswer;
@@ -94,10 +93,6 @@ export interface RecordedPut {
   key: string;
 }
 
-/**
- * Deps whose bucket records each attachment and runs `store` for it, which
- * may throw to refuse or fail the write.
- */
 export const fakeDeps = (
   store: (put: RecordedPut, nth: number) => void | Promise<void> = () =>
     undefined

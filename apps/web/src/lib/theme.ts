@@ -25,7 +25,6 @@ export const resolveTheme = (
   return systemDark ? "dark" : "light";
 };
 
-/** Puts the theme on the document: its class and the native color scheme. */
 export function applyTheme(theme: ResolvedTheme) {
   const root = document.documentElement;
   root.classList.remove(theme === "dark" ? "light" : "dark");
@@ -33,9 +32,5 @@ export function applyTheme(theme: ResolvedTheme) {
   root.style.colorScheme = theme;
 }
 
-// The same as applyTheme(resolveTheme(...)), as a script that runs in the
-// document's head before the first paint. It is a fixed string, with the
-// storage key and the media query written out; a test keeps them in step.
-// Storage that refuses to be read still leaves the system's scheme to follow.
 export const THEME_FROM_STORAGE =
   '(function(){var t;try{t=localStorage.getItem("theme")}catch(_){}try{var r=t==="light"||t==="dark"?t:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light",e=document.documentElement;e.classList.remove(r==="dark"?"light":"dark");e.classList.add(r);e.style.colorScheme=r}catch(_){}})();';

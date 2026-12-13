@@ -21,7 +21,6 @@ import { loggable } from "./logging";
 
 type Properties = Record<string, unknown>;
 
-/** Where a report's network send is handed so the invocation waits for it. */
 export type WaitUntil = (promise: Promise<unknown>) => void;
 
 const MAX_STRING = 256;
@@ -108,10 +107,6 @@ export const errorReporterLayer = (
   return ErrorReporter.layer(reporter ? [reporter] : []);
 };
 
-/**
- * Reports `error` through the reporters in `layer` and resolves once every
- * send has finished, for code that isn't on Effect yet.
- */
 export const reportError = (
   env: object,
   error: unknown,

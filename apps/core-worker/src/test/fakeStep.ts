@@ -10,11 +10,6 @@ const UNIT_MS: Record<string, number> = {
 };
 const DURATION = /^(\d+) (second|minute|hour)s?$/u;
 
-/**
- * The wait Workflows applies after a failed attempt: the step's delay, or
- * what its delay function returned, scaled by `backoff` (exponential when
- * unset). Durations come back as they were given when nothing scales them.
- */
 const withBackoff = (
   delay: unknown,
   backoff: WorkflowBackoff | undefined,

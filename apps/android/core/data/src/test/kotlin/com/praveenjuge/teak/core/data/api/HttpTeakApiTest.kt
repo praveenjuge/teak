@@ -44,7 +44,6 @@ class HttpTeakApiTest {
     }
     private val refreshes = ConcurrentLinkedQueue<Boolean>()
 
-    /** Answers each request by its method and path, like `GET /v1/trash/count`. */
     private fun answering(answer: (String, RecordedRequest) -> MockResponse) {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest) =
@@ -231,7 +230,6 @@ class HttpTeakApiTest {
     fun `refused answers become the app's errors`() {
         fun failure(status: Int, body: String) = HttpTeakApi.failure(status, body)
 
-        // A known code, or a folder's English message, shows the catalog's words.
         val duplicate = failure(409, """{"code":"CONFLICT","error":"A folder with this name already exists"}""")
         assertEquals(UiText.of("errors.folders.DUPLICATE_NAME"), duplicate.text)
         assertEquals(409, duplicate.status)
@@ -241,7 +239,6 @@ class HttpTeakApiTest {
             failure(400, """{"code":"PIN_LIMIT_REACHED","error":"You can pin up to 12 cards. Unpin one first."}""").text,
         )
         assertTrue(failure(404, """{"code":"NOT_FOUND","error":"Card not found"}""").isNotFound)
-        // A request /v1 refused for its shape isn't for people to read.
         val badCursor = failure(400, """{"code":"INVALID_INPUT","error":"Invalid cursor"}""")
         assertEquals("INVALID_INPUT", badCursor.code)
         assertEquals(UiText.of("native.errors.generic"), badCursor.text)
@@ -249,7 +246,6 @@ class HttpTeakApiTest {
         assertEquals(UiText.of("native.errors.generic"), failure(500, """{"code":"INTERNAL_ERROR","error":"Something went wrong"}""").text)
         assertEquals(UiText.of("native.errors.generic"), failure(502, "<html>Bad gateway</html>").text)
         assertFalse(failure(500, """{"code":"INTERNAL_ERROR"}""").isRetryable)
-        // Two writes to the same rows at once: the server asks for the write again, so the outbox keeps it.
         assertTrue(failure(503, """{"code":"SERVICE_UNAVAILABLE","error":"The service is busy. Retry the request."}""").isRetryable)
     }
 
@@ -275,7 +271,6 @@ class HttpTeakApiTest {
         waitFor { reads.get() == 2 }
         api.refresh()
 
-        // The second read answered the same, so the next value is the third's.
         assertEquals("2", view.receive().getOrThrow().jsonObject["count"].toString())
         view.cancel()
     }
@@ -331,7 +326,6 @@ class HttpTeakApiTest {
         card.receive()
         card.receive()
 
-        // The link targets carry no work of their own, yet read again once the card settled.
         assertTrue(links.receive().getOrThrow().toString().contains("Title 2"))
         delay(150)
         assertEquals(2, linkReads.get(), "and only once")

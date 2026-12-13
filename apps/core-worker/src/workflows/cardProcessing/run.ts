@@ -95,12 +95,9 @@ export const METADATA_STEP = computedBackoff(
 interface InitialFacts {
   classification: CompletedClassification | null;
   creationTime: number;
-  /** The link has an article, which a metadata-only run summarizes again. */
   hasArticle?: true;
-  /** The link's stored category, for a metadata-only run's podcast check. */
   linkCategory?: string;
   rev: number;
-  /** The owner, for analytics. Optional: a run already past this step stored none. */
   userId?: string;
 }
 
@@ -158,7 +155,6 @@ export const runCardProcessing = (
   );
 };
 
-/** A step whose failure, once final, is reported to error tracking. */
 const reported =
   (job: CardJob) =>
   <T, E, R>(
@@ -256,22 +252,18 @@ const processCard = Effect.fn("cardProcessing.run")(function* (
 
   if (metadataOnly) {
     const metadata = yield* runMetadataStep(job, steps, cardType);
-    // An episode whose first run had no AI metadata wasn't transcribed.
     if (
       isPodcastLink(cardType, initial.linkCategory) &&
       metadata.mode === "completed"
     ) {
       yield* podcastTranscriptSteps(job, steps, { keepTranscript: true });
     }
-    // The metadata just written summarized the page without its article.
     if (initial.hasArticle && metadata.mode === "completed") {
       yield* summarizeArticleStep(job, steps);
     }
     return completedResult(classified, cardType, metadata, null);
   }
 
-  // The preview and the category aren't written by their own steps: each
-  // rides in the next step's first call, before it reads the card.
   let held: HeldWrite[] = [];
   let previewImageDone = false;
   if (cardType === "link") {
@@ -408,8 +400,6 @@ const processCard = Effect.fn("cardProcessing.run")(function* (
       ],
       { concurrency: "unbounded" }
     );
-    // A newer run took over: that ends this one as superseded, whatever else
-    // failed beside it.
     if (Result.isFailure(metadataRun) && isSuperseded(metadataRun.failure)) {
       return yield* Effect.fail(metadataRun.failure);
     }
@@ -449,10 +439,6 @@ const processCard = Effect.fn("cardProcessing.run")(function* (
     yield* podcastTranscriptSteps(job, steps);
   }
 
-  // Whether or not AI metadata finished: the page's saved copy (a failure
-  // fails only its own stage), its screenshot, then the article in it and a
-  // summary written from that. Last, a preview image its host refused: a
-  // host that keeps refusing holds up nothing else.
   if (cardType === "link") {
     yield* archivePageStep(job, steps);
     if (metadata.mode === "completed") {

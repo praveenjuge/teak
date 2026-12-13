@@ -34,9 +34,7 @@ const referencedContentIds = (html: string | undefined): Set<string> => {
     if (match[1]) {
       let id = match[1];
       const idResult = Result.try(() => decodeURIComponent(id));
-      if (Result.isFailure(idResult)) {
-        // A malformed escape keeps the reference as written.
-      } else {
+      if (Result.isSuccess(idResult)) {
         id = idResult.success;
       }
       ids.add(id.toLowerCase());
@@ -51,7 +49,6 @@ const contentBytes = (attachment: Attachment): Uint8Array<ArrayBuffer> => {
     if (attachment.encoding === "base64") {
       return Uint8Array.fromBase64(content);
     }
-    // Workers types give encode() an ArrayBufferLike; copy it into its own.
     return Uint8Array.from(new TextEncoder().encode(content));
   }
   return new Uint8Array(content);

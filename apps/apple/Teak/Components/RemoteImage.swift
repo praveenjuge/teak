@@ -38,7 +38,6 @@ actor ImagePipeline {
         let key = "\(cacheKeyIgnoringSignature(url))#\(maxPixelSize)"
         if let cached = memory.object(forKey: key as NSString) { return cached.image }
         if let task = inFlight[key] { return await task.value }
-        // Detached, so images download and decode side by side instead of one at a time on the actor.
         let task = Task<CGImage?, Never>.detached(priority: Task.currentPriority) { [session] in
             guard let (data, response) = try? await session.data(from: url),
                   (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true
@@ -140,7 +139,6 @@ struct RemoteImage: View {
         }
     }
 
-    /// The decode size in steps of 256 pixels, so a window resize reloads a few times, not every frame.
     private func pixels(for size: CGSize) -> Int {
         if let maxPixelSize { return max(maxPixelSize, 64) }
         let exact = max(size.width, size.height) * displayScale
@@ -150,7 +148,6 @@ struct RemoteImage: View {
     private func load(pixels: Int) async {
         if let loaded, image != nil, loaded.urls == urls {
             guard pixels > loaded.pixels else { return }
-            // Wait for a live resize to settle before decoding a sharper copy.
             try? await Task.sleep(for: .milliseconds(250))
             if Task.isCancelled { return }
         }
@@ -160,7 +157,6 @@ struct RemoteImage: View {
         }
         for url in urls {
             if let decoded = await ImagePipeline.shared.image(for: url, maxPixelSize: pixels) {
-                // A request a resize replaced can finish last; it mustn't swap a sharper image for its smaller one.
                 guard !Task.isCancelled else { return }
                 withAnimation(.easeOut(duration: 0.15)) { image = decoded }
                 loaded = Request(urls: urls, pixels: pixels)

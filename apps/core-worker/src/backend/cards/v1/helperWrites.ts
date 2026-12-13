@@ -16,9 +16,6 @@ import { appBackedWrite } from "../../writes/v1/appBacked";
 import { libraryAppArgs } from "./cardLibrary";
 import type { V1Write } from "./writes";
 
-// The `/v1` writes behind Teak's app screens, each run by its app
-// function's handler. All are `access: "session"`.
-
 const unknownMediaUrl = () =>
   new V1Error(400, "INVALID_INPUT", "`url` is not one of Teak's file links");
 

@@ -6,7 +6,6 @@ interface FetchFake {
   fetch: (url: string, init: RequestInit) => Response | Promise<Response>;
 }
 
-/** The op a `CoreOps` method runs: `embedUpsert` runs `embed-upsert`. */
 export const opOfMethod = (method: string): string =>
   method.replace(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`);
 
@@ -58,10 +57,6 @@ export const coreOps = <F extends FetchFake>(fake: F): F =>
             ),
   });
 
-/**
- * A bucket that answers `body` for every key it is asked for, recording the
- * keys read and written.
- */
 export const bucketServing = (body = "") => {
   const read: string[] = [];
   const written: string[] = [];

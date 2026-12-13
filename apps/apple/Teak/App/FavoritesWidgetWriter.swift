@@ -2,13 +2,8 @@ import Foundation
 import TeakCore
 import WidgetKit
 
-/// Keeps the Favorites widget's snapshot in the app group: while the backend
-/// is signed in it follows the newest favorites, saves them with small
-/// thumbnails and asks WidgetKit to redraw. Signing out empties it, so the
-/// widget never shows another account's cards.
 @MainActor
 final class FavoritesWidgetWriter {
-    /// Large tiles are about 160 points wide, at up to 3x.
     private nonisolated static let thumbnailSize = 480
 
     private let backend: TeakBackend
@@ -58,7 +53,6 @@ final class FavoritesWidgetWriter {
         }
     }
 
-    /// Writes the favorites, fetching only thumbnails not saved yet. False when nothing changed.
     private nonisolated static func save(_ page: [CardSummary], to container: URL) async -> Bool {
         let folder = FavoritesSnapshot.folder(in: container)
         let favorites = Array(page.compactMap(FavoritesSnapshot.Card.from).prefix(FavoritesSnapshot.limit))
@@ -74,7 +68,6 @@ final class FavoritesWidgetWriter {
         }
         let cards = favorites.map { card, _ in
             var card = card
-            // A thumbnail that failed to load shows as the card's type until the next try.
             if let name = card.image, images[name] == nil,
                !FileManager.default.fileExists(atPath: folder.appending(path: name).path()) {
                 card.image = nil
@@ -82,7 +75,6 @@ final class FavoritesWidgetWriter {
             return card
         }
         let snapshot = FavoritesSnapshot(cards: cards)
-        // A sign-out while thumbnails loaded wins.
         guard !Task.isCancelled, snapshot != FavoritesSnapshot.read(from: container) || !images.isEmpty else { return false }
         return (try? snapshot.write(to: container, images: images)) != nil
     }

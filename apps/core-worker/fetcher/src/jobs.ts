@@ -37,7 +37,6 @@ const SUBRESOURCE_TIMEOUT_MS = 15_000;
 export type ResizeImage = NonNullable<PageArchiveDeps["images"]>["resize"];
 
 export interface JobDeps extends FetchAssetDeps {
-  /** Scales a wide image down; without it, images keep their size. */
   resizeImage?: ResizeImage;
 }
 
@@ -103,7 +102,6 @@ export const parseArticleJob = (value: unknown): FetcherArticleJob | null => {
   };
 };
 
-/** The page the extension sent or the Worker fetched, gunzipped. */
 const gunzipPage = Effect.fn("gunzipPage")(function* (
   gzipped: Uint8Array<ArrayBuffer>
 ): Effect.fn.Return<JobOutcome<string>> {
@@ -167,7 +165,6 @@ export const createJobFetchers = (
       finalUrl,
     };
   });
-  // PageArchiveDeps accepts Promise callbacks for each subresource.
   const fetchText = (url: string, accept: string, signal?: AbortSignal) =>
     Effect.runPromise(
       fetchTextOrThrow(url, accept, signal).pipe(
@@ -204,7 +201,6 @@ export const createJobFetchers = (
   };
 };
 
-/** `/archive-page`: the saved copy of the gzipped page in `body`. */
 export const runArchiveJob = Effect.fn("runArchiveJob")(function* (
   job: FetcherArchiveJob,
   body: Uint8Array<ArrayBuffer>,
@@ -234,7 +230,6 @@ export const runArchiveJob = Effect.fn("runArchiveJob")(function* (
   return { ok: true, value: archive };
 });
 
-/** `/extract-article`: the article in the saved copy in `body`. */
 export const runArticleJob = (job: FetcherArticleJob, body: Uint8Array) =>
   parseArticleEffect(
     new TextDecoder("utf-8").decode(body),

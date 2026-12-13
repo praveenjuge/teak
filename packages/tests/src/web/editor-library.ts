@@ -15,7 +15,6 @@ import {
   type Surface,
 } from "../helpers/test";
 
-/** The bulk API's most items a call. */
 const BULK_LIMIT = 100;
 
 /**
@@ -23,7 +22,6 @@ const BULK_LIMIT = 100;
  * signed-in person. The fixture cleans up the cards it tracked.
  */
 export class EditorLibrary {
-  /** The cards this test made, first to last. */
   readonly ids: string[] = [];
   readonly client: BackendClient;
   private readonly cards: TeakEffectClient["cards"];
@@ -35,7 +33,6 @@ export class EditorLibrary {
     this.cards = makeTeakClient(backendOptions(token)).cards;
   }
 
-  /** Saves a text card with exactly this Markdown. */
   create(
     content: string,
     extra: Omit<CreateCardInput, "content"> = {}
@@ -53,7 +50,6 @@ export class EditorLibrary {
     );
   }
 
-  /** Saves many cards with as few calls as the bulk API allows, in order. */
   createMany(items: CreateCardInput[]): Promise<string[]> {
     return Effect.runPromise(
       Effect.gen({ self: this }, function* () {
@@ -96,7 +92,6 @@ export class EditorLibrary {
     );
   }
 
-  /** Waits until card processing has left these cards alone. */
   waitForProcessing(ids: Iterable<string>): Promise<void> {
     return Effect.runPromise(
       Effect.gen({ self: this }, function* () {
@@ -132,11 +127,9 @@ export const DIALOG_EDITOR =
 export const COMPOSER_EDITOR =
   'form[data-card-creation-status] [role="textbox"][aria-label="Markdown content"]';
 
-/** The composer before it's touched: a plain stand-in for the block editor. */
 const COMPOSER_STAND_IN =
   "form[data-card-creation-status] textarea[data-editor-fallback]";
 
-/** The composer as the block editor, focusing its stand-in first if need be. */
 const activateComposer = (browser: Browser) =>
   Effect.gen(function* () {
     const standIn = browser.locator(COMPOSER_STAND_IN);
@@ -152,8 +145,6 @@ export function getBlockEditor(editor: Locator): Promise<Locator> {
   return Effect.runPromise(
     Effect.gen(function* () {
       const textbox = editor.getByRole("textbox", "Markdown content");
-      // An empty composer starts as a plain stand-in (`MarkdownStandIn`) and
-      // turns into the block editor once it has the focus, as a click gives it.
       yield* Effect.promise(() => expect(textbox).toBeVisible());
       if (
         (yield* Effect.promise(() =>

@@ -14,10 +14,6 @@ import { AddColorPopover } from "./AddColorPopover";
 
 interface PalettePreviewProps {
   card: ClientCard;
-  /**
-   * Hides "Add color" while the palette holds its most colors. An add that is
-   * still saving keeps its popover, so a failed save keeps the typed color.
-   */
   isFull?: boolean;
   onAddColor?: (hex: string) => Effect.Effect<boolean>;
   onRemoveColor?: (hex: string) => void;
@@ -32,8 +28,6 @@ export function PalettePreview({
   const t = useTranslations("cardPreviews.palette");
   const colors = card.colors || [];
 
-  // One layout for an empty palette and a filled one, so the popover stays the
-  // same instance (with its typed color) while the first color saves.
   return (
     <div className="flex min-h-full flex-col items-center justify-center gap-4">
       {colors.length === 0 ? (

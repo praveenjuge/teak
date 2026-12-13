@@ -188,7 +188,6 @@ function TagManagerForm({
     delete: t("deleteDescription", { name: shownName, count: tag.count }),
   };
   const targetItem = tags.find((item) => item.name === target);
-  // Merged cards take the target as Tags shows it, so they keep its casing.
   const mergeTo = targetItem ? tagDisplayName(targetItem) : (target ?? "");
   const submitLabels: Record<TagManagerMode, string> = {
     rename: tc("rename"),
@@ -285,8 +284,6 @@ function TagManagerForm({
                     activeTarget &&
                     activeTarget.name !== target
                   ) {
-                    // The first Enter picks the highlighted tag; the next
-                    // one merges into it, as the button then says.
                     event.preventDefault();
                     setTarget(activeTarget.name);
                     setServerError(null);

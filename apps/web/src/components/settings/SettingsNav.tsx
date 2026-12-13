@@ -20,7 +20,6 @@ const SECTION_TONES: Record<SettingsSectionId, SettingsTileTone> = {
   data: "cyan",
 };
 
-/** A settings page's icon on its own colored tile. */
 export function SettingsSectionTile({
   id,
   size = "sm",
@@ -37,8 +36,6 @@ export function SettingsSectionTile({
   );
 }
 
-// Labels wrap rather than truncate: "Import & export" runs long in German,
-// French and the pseudo-locale.
 const NAV_LINK =
   "flex min-h-8 items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm leading-5 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring";
 

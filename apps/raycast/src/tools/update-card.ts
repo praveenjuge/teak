@@ -84,7 +84,6 @@ const update = Effect.fn("tools.updateCard")(function* (raw: unknown) {
   }
 
   let card = yield* getCardById(cardId);
-  // Checked before anything changes, so a refusal leaves the card as it was.
   if (input.done !== undefined && card.type !== "link") {
     return yield* refuse("Only link cards can be marked done.");
   }
@@ -105,7 +104,6 @@ const update = Effect.fn("tools.updateCard")(function* (raw: unknown) {
     ? findManualFolder((yield* listFolders).items, input.addToFolder)
     : null;
 
-  // Tags, notes and colors go in one request, so they save or fail together.
   if (changesTagsOrNotes || changesColors) {
     const tags = Array.from(new Set([...card.tags, ...addTags])).filter(
       (tag) => !isRemoved(tag),

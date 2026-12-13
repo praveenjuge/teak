@@ -2,11 +2,6 @@ import { cardLinkTokensToText } from "@teak/shared/cardLinks";
 import { Effect } from "effect";
 import { hasEditableText } from "./cardTypes";
 
-/**
- * What copying a card puts on the clipboard. The card's menu, its ⌘C or
- * Ctrl+C in the grid, and C or "Copy" in the card dialog all read this, so
- * a card copies the same thing wherever it is copied from.
- */
 export type CardCopyKind = "image" | "link" | "text";
 
 export interface CopyableCard {
@@ -21,10 +16,6 @@ export interface CopyableCard {
 const copiesImageFile = (card: CopyableCard) =>
   card.type === "image" && card.mimeType !== "image/svg+xml";
 
-/**
- * An image copies its picture; anything else with a link copies the link;
- * a note or quote copies its text. A card in Trash copies nothing.
- */
 export function cardCopyKind(card: CopyableCard): CardCopyKind | null {
   if (card.isDeleted) {
     return null;
@@ -41,11 +32,6 @@ export function cardCopyKind(card: CopyableCard): CardCopyKind | null {
   return null;
 }
 
-/**
- * The text a link or note copies: its link, or its text with card links
- * written as plain titles. `content` is the text being edited, when it is
- * newer than the card's. Empty for an image, or for nothing to copy.
- */
 export function cardCopyText(
   card: CopyableCard,
   content: string | undefined = card.content

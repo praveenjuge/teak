@@ -20,17 +20,14 @@ const readsDates = ({ queryKey }: FirstLoadQuery): boolean => {
   );
 };
 
-/** Reads one query (or a paginated one's first page) in the store. */
 const prefetch = (client: AppStore) => (query: FirstLoadQuery) =>
   isServer() && readsDates(query)
     ? Effect.void
-    : // A paginated read's prefetch reads its first page.
-      client.prefetch(query as never);
+    : client.prefetch(query as never);
 
 const all = (reads: readonly Effect.Effect<void>[]) =>
   Effect.all(reads, { concurrency: "unbounded", discard: true });
 
-/** Reads a page's first queries (`firstLoadQueries`) in `client`. */
 export const prefetchPageQueries = (
   client: AppStore,
   url: Pick<URL, "pathname" | "searchParams">
@@ -79,7 +76,6 @@ export const pageQueriesLoad = (
   });
 };
 
-/** `pageQueriesLoad` as the router's `loader`. */
 export const loadPageQueries = ({
   context: { store },
   location,

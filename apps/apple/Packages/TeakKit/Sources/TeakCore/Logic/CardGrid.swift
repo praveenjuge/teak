@@ -9,7 +9,6 @@ public enum CardGrid {
     private static let mediaFallbackRatio = 4.0 / 3.0
     private static let documentFallbackRatio = 3.0 / 4.0
     private static let footerHeight = 44.0
-    /// The two lines of a highlight a search matched, above a link's title.
     private static let highlightMatchHeight = 44.0
 
     public static func columnCount(width: Double) -> Int {
@@ -144,7 +143,6 @@ public enum LinkEdit {
     public static var invalidMessage: String { tr("native.card.editLink.invalid") }
 
     public static func validationError(_ input: String) -> String? {
-        // An http or https scheme, then a host: what the server's `new URL` check needs, without spaces.
         let link = /(?i)https?:\/\/([^\/?#\s@]+@)?[^\/?#\s:@]+(:\d*)?([\/?#]\S*)?/
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.wholeMatch(of: link) == nil ? invalidMessage : nil

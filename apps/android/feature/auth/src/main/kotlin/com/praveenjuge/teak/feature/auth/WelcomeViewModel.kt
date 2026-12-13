@@ -23,7 +23,6 @@ data class WelcomeUiState(
     val signupsDisabled: Boolean = false,
     val pending: SignInMethod? = null,
     val error: UiText? = null,
-    /** Offline before the sign-in setup ever loaded, so the buttons can't show yet. */
     val isOffline: Boolean = false,
 )
 
@@ -32,8 +31,6 @@ class WelcomeViewModel @Inject constructor(
     account: AccountRepository,
     private val controller: SignInController,
 ) : ViewModel() {
-    // A short grace period keeps the message from flashing while the connection is still opening. It
-    // starts as online, so the rest of the screen never waits on that grace period.
     private val offline = account.isConnected.mapLatest { connected ->
         if (!connected) delay(OFFLINE_GRACE_MS)
         !connected

@@ -165,8 +165,6 @@ describe.skipIf(!openssl)("pinnedFetch over the network", () => {
     ).rejects.toThrow();
   });
 
-  // The environment cases run in a child process, so the runner's own
-  // environment stays as it was for every other test.
   const probe = async (
     variables: Record<string, string>,
     url: string,

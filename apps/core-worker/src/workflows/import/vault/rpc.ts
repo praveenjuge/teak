@@ -10,7 +10,6 @@ import {
 } from "./jobs";
 import { createBatch, recordFailures, recordPage } from "./staging";
 
-/** The vault's methods the import Workflow calls, for one account's run. */
 export class ImportVault extends RpcTarget {
   readonly #call: VaultCall;
 

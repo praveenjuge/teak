@@ -44,21 +44,13 @@ import {
   VaultStorageFailed,
 } from "./vaultStorage";
 
-// What `UserVault`'s RPC methods do, as Effects over the vault's services
-// (vaultStorage.ts). The object itself only runs them.
-
 export const SEARCH_INDEXES = ["card_search_fts", "card_text_fts"] as const;
 
 const RECOVERY_PENDING_KEY = "recovery_pending";
 
-/**
- * Runs code that isn't on Effect yet. What it throws stays a defect, so it
- * reaches the RPC caller as it was thrown.
- */
 export const legacy = <A>(run: () => A | PromiseLike<A>): Effect.Effect<A> =>
   tryCall({ try: run, catch: (cause) => cause }).pipe(Effect.orDie);
 
-/** Migrates the vault and notes when it began; run as the object wakes. */
 export const wake = Effect.fn("UserVault.wake")(function* () {
   const { sqlClient } = yield* VaultStorage;
   yield* migrateVault.pipe(
@@ -72,7 +64,6 @@ export const wake = Effect.fn("UserVault.wake")(function* () {
   );
 });
 
-/** The account this vault belongs to, once a call has named it. */
 export const owner = Effect.gen(function* () {
   const storage = yield* VaultStorage;
   const [row] = yield* storage.rows<{ value: string }>(
@@ -81,7 +72,6 @@ export const owner = Effect.gen(function* () {
   return row?.value;
 });
 
-/** Notes the vault's account; the first call to name one keeps it. */
 export const rememberOwner = Effect.fn("UserVault.rememberOwner")(function* (
   teakUserId: string
 ) {
@@ -92,13 +82,11 @@ export const rememberOwner = Effect.fn("UserVault.rememberOwner")(function* (
   );
 });
 
-/** Whether the account is being deleted. */
 export const deleting = Effect.gen(function* () {
   const storage = yield* VaultStorage;
   return yield* Effect.sync(() => vaultIsDeleting(storage.stores()));
 });
 
-/** How many vault migrations have run. */
 export const appliedMigrations = Effect.gen(function* () {
   const { sqlClient } = yield* VaultStorage;
   return yield* appliedVaultMigrations.pipe(
@@ -115,7 +103,6 @@ const hasCards = Effect.gen(function* () {
   return row?.found === 1;
 });
 
-/** The background context a job or workflow call runs with. */
 export const background = Effect.fn("UserVault.background")(function* (
   teakUserId: string
 ) {
@@ -124,11 +111,6 @@ export const background = Effect.fn("UserVault.background")(function* (
   return backgroundContext(storage.stores(), env, teakUserId);
 });
 
-/**
- * Sets the alarm for the vault's next job or deletion stage, if it is
- * sooner than the one set. `deletionAt` is when the deletion next runs;
- * null when it has ended.
- */
 export const armAlarm = Effect.fn("UserVault.armAlarm")(function* (
   deletionAt?: number | null
 ) {
@@ -158,10 +140,6 @@ export const armAlarm = Effect.fn("UserVault.armAlarm")(function* (
   }
 });
 
-/**
- * Notes `teakUserId` as the owner, runs `work`, then arms the alarm for
- * whatever the work queued.
- */
 export const asOwner = <A, E, R>(
   teakUserId: string | null | undefined,
   work: Effect.Effect<A, E, R>
@@ -175,7 +153,6 @@ export const asOwner = <A, E, R>(
     return answer;
   });
 
-/** Runs every alarm job, then the deletion's next stage while deleting. */
 export const alarm = Effect.fn("UserVault.alarm")(function* () {
   const teakUserId = yield* owner;
   if (!teakUserId) {
@@ -202,10 +179,6 @@ export const alarm = Effect.fn("UserVault.alarm")(function* () {
   yield* armAlarm(deletionAt);
 });
 
-/**
- * Backs the vault up to the backups bucket; null when there's nothing to,
- * or (unless `always`) when nothing changed since a backup under a week old.
- */
 export const backUp = Effect.fn("UserVault.backUp")(function* (
   teakUserId: string,
   options: { always?: boolean } = {}
@@ -226,7 +199,6 @@ export const backUp = Effect.fn("UserVault.backUp")(function* (
     teakUserId: (yield* owner) ?? teakUserId,
     version: BACKUP_VERSION,
   };
-  // One moment of the vault: nothing else runs in it while it's read.
   const written = yield* storage.exclusively(
     Effect.gen(function* () {
       const fingerprint = backupFingerprint(storage.sql);
@@ -267,7 +239,6 @@ export const backUp = Effect.fn("UserVault.backUp")(function* (
   } satisfies BackupSummary;
 });
 
-/** The sweeps `tasks` names, the nightly backup among them. */
 export const runSweeps = Effect.fn("UserVault.runSweeps")(function* (
   teakUserId: string,
   tasks: readonly string[]
@@ -292,7 +263,6 @@ export const runSweeps = Effect.fn("UserVault.runSweeps")(function* (
       Effect.catchCause((cause) => {
         result.failed.push(BACKUP_TASK);
         const squashed = Cause.squash(cause);
-        // A bucket or storage failure logs the binding's own error.
         const error =
           squashed instanceof BackupBucketFailed ||
           squashed instanceof VaultStorageFailed
@@ -316,7 +286,6 @@ export const restoreRefusal = Effect.gen(function* () {
     : null;
 });
 
-/** `run`, with a `BackupRefused` it throws as a failure. */
 const refusable = <A>(run: () => A): Effect.Effect<A, BackupRefused> =>
   Effect.try(run).pipe(
     Effect.catch(({ cause }) =>
@@ -326,7 +295,6 @@ const refusable = <A>(run: () => A): Effect.Effect<A, BackupRefused> =>
 
 type Restored = RestoreSummary & { undo: string | null };
 
-/** Replaces the vault's rows with the backup at `key`. */
 export const restoreFromBackup = Effect.fn("UserVault.restoreFromBackup")(
   function* (
     teakUserId: string,
@@ -364,16 +332,12 @@ export const restoreFromBackup = Effect.fn("UserVault.restoreFromBackup")(
             "The backup is from a newer vault than this one: deploy that version first",
         };
       }
-      // Nothing else runs in the vault from the undo bookmark to the end of
-      // the restore, so the bookmark undoes exactly the restore.
       return yield* storage.exclusively(
         Effect.gen(function* () {
           const late = yield* restoreRefusal;
           if (late) {
             return { refused: late };
           }
-          // Without a bookmark there'd be no undo: this fails before any
-          // row changes. Local runs answer a placeholder bookmark.
           const undo = yield* storage.bookmark();
           const now = yield* Clock.currentTimeMillis;
           const summary = yield* refusable(() =>
@@ -403,16 +367,10 @@ export const restoreFromBackup = Effect.fn("UserVault.restoreFromBackup")(
   }
 );
 
-/**
- * Restores the vault to `bookmark` when it next starts; the bookmark that
- * undoes it.
- */
 export const restoreToBookmark = Effect.fn("UserVault.restoreToBookmark")(
   function* (bookmark: string) {
     const storage = yield* VaultStorage;
     const undo = yield* storage.restoreOnRestart(bookmark);
-    // Written after the bookmark, so the restore takes it away: if it is
-    // still here after the restart, the restore didn't happen.
     const now = String(yield* Clock.currentTimeMillis);
     yield* Effect.sync(() =>
       writeMeta({ sql: storage.sqlClient }, RECOVERY_PENDING_KEY, now)
@@ -421,13 +379,11 @@ export const restoreToBookmark = Effect.fn("UserVault.restoreToBookmark")(
   }
 );
 
-/** The vault's embeddings ledger, before a point-in-time recovery. */
 export const ledger = Effect.gen(function* () {
   const storage = yield* VaultStorage;
   return yield* Effect.sync(() => vectorLedger(storage.sql));
 });
 
-/** After a recovery restart: whether it applied, and the embeddings to fix. */
 export const reconcileAfterRecovery = Effect.fn(
   "UserVault.reconcileAfterRecovery"
 )(function* (before: ReturnType<typeof vectorLedger>) {
@@ -446,7 +402,6 @@ export const reconcileAfterRecovery = Effect.fn(
   return { applied: true, embeddings } as const;
 });
 
-/** The first search index out of step with its table, or null. */
 export const checkSearchIndexes = Effect.gen(function* () {
   const storage = yield* VaultStorage;
   for (const index of SEARCH_INDEXES) {

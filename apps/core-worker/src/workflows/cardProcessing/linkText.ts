@@ -8,7 +8,6 @@ export type LinkTextOutcome =
   | { status: "read"; hasText: boolean }
   | { status: "skipped" };
 
-/** Reads the text in a link's preview images (OCR) and saves it on the card. */
 export const readLinkImageText = Effect.fn("cardProcessing.readLinkImageText")(
   function* (job: CardJob) {
     const loaded = yield* loadCard(job);

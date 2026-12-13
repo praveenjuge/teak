@@ -12,7 +12,6 @@ interface Sent {
 
 const EXPORT_URL = "https://teak.test/api/otlp/v1/traces";
 
-/** Lists cards inside a span, with or without `traceExport`, recording every request. */
 const listCards = async (traced: boolean) => {
   const sent: Sent[] = [];
   const fakeFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -75,7 +74,6 @@ describe("traceExport", () => {
     }>;
     const names = spans.map((span) => span.name);
     expect(names).toContain("library.search");
-    // Every span is in the trace the request carried.
     const traceId = traceparent.split("-")[1];
     expect(spans.every((span) => span.traceId === traceId)).toBe(true);
     // Nothing that could hold what someone searched for leaves the device.

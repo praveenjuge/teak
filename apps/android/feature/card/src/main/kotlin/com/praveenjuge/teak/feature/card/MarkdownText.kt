@@ -77,7 +77,6 @@ import androidx.compose.ui.unit.Constraints
 
 private val headingSteps = listOf(7, 4, 2)
 
-/** A note's Markdown. [onToggleTask] ticks or unticks a task; without it, checkboxes are read-only. */
 @Composable
 internal fun MarkdownText(
     text: String,
@@ -147,7 +146,6 @@ private fun MarkdownBlockView(block: MarkdownBlock, style: TextStyle, inline: In
     }
 }
 
-/** A task with its checkbox; done ones read muted and struck through, as on the web. The whole row ticks it. */
 @Composable
 private fun TaskRow(
     item: MarkdownListItem,
@@ -174,7 +172,6 @@ private fun TaskRow(
     }
 }
 
-/** A read-only GFM table with a header row. A wide one scrolls sideways; long cells wrap. */
 @Composable
 private fun TableView(table: MarkdownTable, style: TextStyle, inline: InlineStyles) {
     val colors = MaterialTheme.colorScheme
@@ -209,7 +206,6 @@ private fun TableView(table: MarkdownTable, style: TextStyle, inline: InlineStyl
 
 private val MaxCellWidth = 280.dp
 
-/** Cells in columns as wide as their widest cell (up to [MaxCellWidth], wrapping past it) and rows as tall as their tallest. */
 @Composable
 private fun TableGrid(columns: Int, modifier: Modifier, content: @Composable () -> Unit) {
     val maxCell = with(LocalDensity.current) { MaxCellWidth.roundToPx() }
@@ -234,14 +230,12 @@ private fun TableGrid(columns: Int, modifier: Modifier, content: @Composable () 
     }
 }
 
-/** The live titles of `[[` links on this screen, and how to open one. Without it, links read as their stored titles. */
 internal class CardLinkContext(val targets: Map<String, CardLinkTarget>, val onOpen: (String) -> Unit)
 
 internal val LocalCardLinks = staticCompositionLocalOf<CardLinkContext?> { null }
 
 private val WORD = Regex("\\S+\\s*")
 
-/** A line of inline Markdown; `[[` links in it become pills that wrap with the words around them. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun InlineText(text: String, style: TextStyle, inline: InlineStyles, modifier: Modifier = Modifier) {
@@ -266,10 +260,6 @@ private fun InlineText(text: String, style: TextStyle, inline: InlineStyles, mod
     }
 }
 
-/**
- * The text between `[[` links, styled as one run so bold or a link spanning words keeps its style, then split into
- * words that wrap around the pills.
- */
 @Composable
 private fun InlineWords(run: String, style: TextStyle, inline: InlineStyles) {
     val styled = remember(run, inline) { inlineMarkdown(run, inline) }

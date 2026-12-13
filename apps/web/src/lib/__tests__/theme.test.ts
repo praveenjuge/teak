@@ -32,8 +32,6 @@ test("an unknown stored value follows the system", () => {
   expect(resolveTheme("light", true)).toBe("light");
 });
 
-// Runs the head script as the page does, with a saved value and the system's
-// scheme, and reports what it left on the document.
 const runHeadScript = (saved: string | null, systemDark: boolean) => {
   localStorage.clear();
   if (saved !== null) {

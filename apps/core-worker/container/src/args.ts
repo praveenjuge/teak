@@ -24,7 +24,6 @@ export const FORMAT_WHITELIST = [
   "ogg",
   "flac",
   "aac",
-  // Animated GIFs, for their palette. The GIF demuxer reads one file.
   "gif",
 ].join(",");
 

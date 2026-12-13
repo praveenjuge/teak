@@ -6,7 +6,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The `[[` picker's rules; Apple's CardLinkPickerTests has the same rows. `^` marks the cursor. */
 class CardLinkPickerTest {
     private val linkId = "k17a8m9x2p3q4r5s6t7u8v9w0y1z2a3b"
 

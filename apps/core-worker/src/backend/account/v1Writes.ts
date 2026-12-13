@@ -78,7 +78,6 @@ export const ACCOUNT_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> =
       yield* appBackedWrite(
         enabled ? "inbound/settings:enable" : "inbound/settings:disable"
       )(call);
-      // The settings as they now are.
       return yield* appBackedRead("inbound/settings:getMine")(call.read, call);
     }),
   };

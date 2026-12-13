@@ -19,15 +19,9 @@ import {
   readExportJob,
 } from "./jobs";
 
-// What the export Workflow calls while it runs (`dataExport.ts`'s internal
-// functions): marking the job running, a page
-// of its cards at a time, the cards and their highlights in batches, the
-// folder names, progress, a cancel check, and the end.
-
 type CardDoc = Doc<"cards">;
 type HighlightDoc = Doc<"highlights">;
 
-/** `MAX_EXPORT_CARDS_PER_READ`. */
 const MAX_EXPORT_CARDS_PER_READ = 200;
 /**
  * `EXPORT_HIGHLIGHT_READ_UNITS`: highlight text one read gathers before it
@@ -43,7 +37,6 @@ const defined = <T extends Record<string, unknown>>(row: T): T =>
     Object.entries(row).filter(([, value]) => value !== undefined)
   ) as T;
 
-/** `toExportCardRow`, with `hasHighlights` when it is set. */
 const exportCardRow = (card: CardDoc) =>
   defined({
     _id: card._id,
@@ -76,7 +69,6 @@ const exportCardRow = (card: CardDoc) =>
 const readCard = (ctx: WriteContext, cardId: string) =>
   ctx.docs.get<CardDoc>(cards, cardId);
 
-/** Where a snapshot page stopped: the last card in `by_created` order. */
 interface SnapshotPosition {
   createdAt: number;
   creationTime: number;
@@ -92,10 +84,6 @@ const isSnapshotPosition = (value: unknown): value is SnapshotPosition => {
   );
 };
 
-/**
- * `getExportSnapshotPage`: one page of the account's cards, newest first,
- * with the IDs of those outside Trash and the bytes of their files.
- */
 const snapshotPage = (
   ctx: WriteContext,
   {
@@ -143,7 +131,6 @@ const snapshotPage = (
   };
 };
 
-/** `loadCardHighlights`: a card's highlights, oldest first. */
 const loadCardHighlights = (ctx: WriteContext, cardId: string) =>
   ctx.docs.all<HighlightDoc>(
     highlights,
@@ -151,10 +138,6 @@ const loadCardHighlights = (ctx: WriteContext, cardId: string) =>
       .sql`WHERE card_id = ${cardId} ORDER BY created_at, creation_time LIMIT ${MAX_HIGHLIGHTS_PER_CARD * 2}`
   );
 
-/**
- * `getExportHighlights`: the highlights of a batch of cards, stopping once
- * the text read passes its budget; `read` says how many cards it covered.
- */
 const exportHighlights = (
   ctx: WriteContext,
   { cardIds, jobId }: { cardIds: string[]; jobId: string }
@@ -206,7 +189,6 @@ const isCanceled = (ctx: WriteContext, jobId: string) => {
   );
 };
 
-/** The vault's methods the export Workflow calls, for one account's run. */
 export class ExportVault extends RpcTarget {
   readonly #call: VaultCall;
 
@@ -215,7 +197,6 @@ export class ExportVault extends RpcTarget {
     this.#call = call;
   }
 
-  /** Marks the job running; the artifact's key hashes the owner's ID. */
   markExportRunning({
     jobId,
     workflowId,

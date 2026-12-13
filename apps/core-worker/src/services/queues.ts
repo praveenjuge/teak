@@ -2,15 +2,10 @@ import { Context, Data, Effect, Layer } from "effect";
 import { tryCall } from "../boundary/call";
 import { planSendBatches } from "../queues/sendBatch";
 
-/** The Worker's queue producers, by binding name. */
 export type QueueName = "OBJECT_DELETIONS" | "R2_EVENTS" | "SWEEPS";
 
 export type QueuesEnv = Partial<Record<QueueName, Queue<unknown>>>;
 
-/**
- * A send failed, or the queue isn't bound (`cause` is then
- * `<queue>_queue_missing`, as `r2_events_queue_missing`).
- */
 export class QueueSendFailed extends Data.TaggedError("QueueSendFailed")<{
   cause: unknown;
   queue: QueueName;
@@ -33,7 +28,6 @@ export interface QueuesShape {
   ) => Effect.Effect<Map<number, string>>;
 }
 
-/** The Worker's queue producers: `R2_EVENTS`, `SWEEPS` and the rest. */
 export class Queues extends Context.Service<Queues, QueuesShape>()(
   "teak/Queues"
 ) {
@@ -86,7 +80,6 @@ export class Queues extends Context.Service<Queues, QueuesShape>()(
     };
   };
 
-  /** Built per request, from that request's `env`. */
   static readonly layer = (env: QueuesEnv) =>
     Layer.succeed(Queues, Queues.make(env));
 }

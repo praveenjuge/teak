@@ -291,10 +291,6 @@ const videoCandidate = (
   };
 };
 
-/**
- * Instagram embeds relay JSON in script tags that can describe other posts:
- * only the item whose shortcode matches the URL is this post.
- */
 export const extractInstagramMediaFromHtml = (
   pageUrl: string,
   html: string

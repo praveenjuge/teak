@@ -16,7 +16,6 @@ interface ResilientMediaImageProps
   /** Shown once the image can't load; a blank block by default. */
   fallback?: ReactNode;
   fallbackStyle?: CSSProperties;
-  /** Called with the URL that failed once no retry is left. */
   onPermanentError?: (failedUrl: string) => void;
   src: string;
 }
@@ -34,7 +33,6 @@ export function ResilientMediaImage({
   ...imageProps
 }: ResilientMediaImageProps) {
   const media = useMediaUrlRecovery({ cardId, src, srcSet });
-  // The source that couldn't load, so a new one gets its own try.
   const source = `${src} ${srcSet ?? ""}`;
   const [failedSource, setFailedSource] = useState<string | null>(null);
   const failed = failedSource === source;

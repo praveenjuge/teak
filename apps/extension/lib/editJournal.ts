@@ -18,7 +18,6 @@ import type { PatchCardPayload } from "../types/messages";
 // (`./pendingSaves.ts`), which also holds files.
 
 export interface EditJournalOptions {
-  /** The API base, read when a sync starts. */
   readonly apiBase: () => string;
   /** The account edits are for; none when signed out. */
   readonly owner: Effect.Effect<string | undefined>;
@@ -27,17 +26,14 @@ export interface EditJournalOptions {
   ) => Fiber.Fiber<unknown, unknown>;
   /** Where the identity and the unsent mark are kept (`browser.storage.local`). */
   readonly store: KeyValueStore.KeyValueStore;
-  /** The signed-in user's token. */
   readonly token: Effect.Effect<string | null>;
 }
 
-/** How long to wait before trying an unfinished sync again. */
 const RETRY = Schedule.min([
   Schedule.exponential("5 seconds", 2),
   Schedule.spaced("5 minutes"),
 ]);
 
-/** The journal's event for one popup edit. */
 export const editEvent = ({
   cardId,
   notes,
@@ -53,7 +49,6 @@ export const editEvent = ({
   },
 });
 
-/** One account's journal, with the socket constructor syncs need. */
 const journalRuntime = <E>(identity: Effect.Effect<string, E>, owner: string) =>
   ManagedRuntime.make(
     Layer.unwrap(
@@ -105,7 +100,6 @@ export const makeEditJournal = (options: EditJournalOptions) => {
     return runtime;
   };
 
-  /** Sends what the journal holds for `owner`, trying again until it goes. */
   const syncFor = (owner: string) =>
     Effect.gen(function* () {
       const runtime = runtimeFor(owner);
@@ -120,7 +114,6 @@ export const makeEditJournal = (options: EditJournalOptions) => {
       yield* store.remove(unsentKey(owner));
     }).pipe(Effect.retry(RETRY), Effect.withSpan("EditJournal.sync"));
 
-  /** Starts a sync when the account has unsent edits and none is running. */
   const kick: Effect.Effect<void> = Effect.gen(function* () {
     const owner = yield* options.owner;
     if (!owner || syncing) {
@@ -141,7 +134,6 @@ export const makeEditJournal = (options: EditJournalOptions) => {
     );
   }).pipe(Effect.ignore);
 
-  /** Keeps an edit to send later; false when there is no account to keep it for. */
   const write = (payload: PatchCardPayload): Effect.Effect<boolean> =>
     Effect.gen(function* () {
       const owner = yield* options.owner;

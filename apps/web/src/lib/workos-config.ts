@@ -9,7 +9,6 @@ import {
   Schema,
 } from "effect";
 
-/** Sign-in settings are missing or too weak to use. */
 export class SignInNotConfigured extends Schema.TaggedError<SignInNotConfigured>()(
   "SignInNotConfigured",
   { message: Schema.String }
@@ -39,7 +38,6 @@ const optional = (name: string) =>
     Config.map(Option.filter((value) => value.length > 0))
   );
 
-/** The raw settings, as Effect `Config` (Workers put them on `process.env`). */
 const settings = Config.all({
   clientId: optional("WORKOS_CLIENT_ID"),
   cookiePassword: Config.option(Config.Redacted("WORKOS_COOKIE_PASSWORD")),
@@ -104,10 +102,6 @@ const definedOnly = (environment: NodeJS.ProcessEnv) =>
     )
   );
 
-/**
- * `workosWebConfig` read from `environment`, for code that isn't on
- * Effect: throws an `Error` with the failure's message.
- */
 export function readWorkosWebConfig(
   environment: NodeJS.ProcessEnv = process.env
 ): WorkosWebConfig {

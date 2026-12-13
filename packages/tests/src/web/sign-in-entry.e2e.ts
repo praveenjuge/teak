@@ -114,7 +114,6 @@ describe("Web sign-in entry", () => {
     browser,
     screen,
   }) => {
-    // No account yet: the app's first sign-in bootstraps it.
     const email = uniqueEmail("first-visit");
     await createEmulatorUser({
       email,

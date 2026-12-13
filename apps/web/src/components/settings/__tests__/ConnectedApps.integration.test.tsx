@@ -101,7 +101,6 @@ async function mount() {
       </transport.Provider>
     )
   );
-  // The account arrives, then its devices load.
   await act(transport.settle);
   await act(transport.settle);
 }

@@ -58,7 +58,6 @@ import kotlinx.coroutines.withContext
 data class CardDetailUiState(
     val isLoading: Boolean = true,
     val card: Card? = null,
-    /** The card never loaded because its subscription failed, so it's an error, not a deleted card. */
     val loadFailed: Boolean = false,
     val favoriteOverride: Boolean? = null,
     val doneOverride: Boolean? = null,
@@ -68,36 +67,25 @@ data class CardDetailUiState(
     val linkTargets: Map<String, CardLinkTarget> = emptyMap(),
     val backlinks: CardBacklinks = CardBacklinks(),
     val folders: List<Folder> = emptyList(),
-    /** A note's content with a ticked task, shown until the saved card catches up. */
     val contentOverride: String? = null,
-    /** The card's tags with a kept suggestion that's still saving. */
     val tagsOverride: List<String>? = null,
-    /** Edit link… is open; [linkError] says why the last address wasn't saved. */
     val isEditingLink: Boolean = false,
     val linkError: UiText? = null,
     val isSavingLink: Boolean = false,
-    /** Teak has been offline for a few seconds, so a card that hasn't loaded yet won't until it's back. */
     val isOffline: Boolean = false,
     val isKeptOffline: Boolean = false,
-    /**
-     * The kept file as a content link through the app's FileProvider, which the preview shows or plays instead of
-     * downloading and "Open in another app" can hand on (another app can't read a `file://` link).
-     */
     val offlineFile: String? = null,
 ) {
-    /** The card as shown, with any task tick or kept tag that's still saving. */
     val displayedCard: Card?
         get() = card?.let { saved ->
             saved.copy(content = contentOverride ?: saved.content, tags = tagsOverride ?: saved.tags)
         }
 
-    /** A link's title is renamed in the header, as on the web. */
     val editsTitle: Boolean get() = card?.type == CardType.Link && !card.deleted
 
     val isFavorited: Boolean get() = favoriteOverride ?: (card?.favorited == true)
     val isDone: Boolean get() = doneOverride ?: (card?.isDone == true)
 
-    /** Links can be marked done; a card in Trash has to come back first. */
     val canMarkDone: Boolean get() = card?.type == CardType.Link && card.deleted.not()
 
     val doneText: UiText get() = LinkState.toggleText(card?.linkCategoryName, isDone)
@@ -136,7 +124,6 @@ class CardDetailViewModel @AssistedInject constructor(
     init {
         viewModelScope.launch {
             repository.card(cardId).collect { result ->
-                // A failed subscription keeps the card on screen; only the server saying it's gone shows it missing.
                 if (result.isFailure) {
                     _uiState.update { state -> if (state.isLoading) state.copy(isLoading = false, loadFailed = true) else state }
                     return@collect
@@ -161,12 +148,10 @@ class CardDetailViewModel @AssistedInject constructor(
                 if (card != null && !reportedOpen) {
                     reportedOpen = true
                     Analytics.capture("card_opened", mapOf("card_type" to card.type.wireName, "surface" to "android"))
-                    // For the Recently opened sort; Trash isn't sorted, and the server refuses cards there.
                     if (!card.deleted) launch { repository.recordOpened(cardId) }
                 }
             }
         }
-        // One subscription for every `[[` link on the card, renewed only when the set of ids changes.
         _uiState.map { state -> state.card?.let { CardLinks.parseIds(it.content) + CardLinks.parseIds(it.notes) }?.distinct() }
             .filterNotNull()
             .distinctUntilChanged()
@@ -180,7 +165,6 @@ class CardDetailViewModel @AssistedInject constructor(
             .onEach { result -> result.onSuccess { list -> _uiState.update { it.copy(folders = list) } } }
             .launchIn(viewModelScope)
         account.isOffline.onEach { offline -> _uiState.update { it.copy(isOffline = offline) } }.launchIn(viewModelScope)
-        // A kept file can be replaced or dropped while the card is open, so follow every change, not just keeping.
         combine(repository.keptOffline.map { cardId in it }, repository.offlineChanges) { kept, _ -> kept }
             .onEach { kept ->
                 val file = if (kept) repository.offlineFile(cardId)?.let(::versionedUri) else null
@@ -201,10 +185,6 @@ class CardDetailViewModel @AssistedInject constructor(
         }
     }
 
-    /**
-     * Ticks or unticks one task in a note at once, moving it as the web does, and saves the note. A failed save puts
-     * the note back and says so.
-     */
     fun toggleTask(item: MarkdownListItem) {
         val card = _uiState.value.displayedCard ?: return
         if (card.type != CardType.Text || card.deleted) return
@@ -227,7 +207,6 @@ class CardDetailViewModel @AssistedInject constructor(
         }
     }
 
-    /** Marks a link done (read, watched…) at once, and takes it back if the change fails. */
     fun toggleDone() {
         val state = _uiState.value
         val card = state.card ?: return
@@ -258,7 +237,6 @@ class CardDetailViewModel @AssistedInject constructor(
 
     fun toggleArchived() {
         val card = _uiState.value.card ?: return
-        // A second tap or E while the first is saving would send it again and stack another snackbar.
         if (archiving) return
         archiving = true
         val archive = !card.archived
@@ -281,7 +259,6 @@ class CardDetailViewModel @AssistedInject constructor(
         }
     }
 
-    /** Runs processing again for fresh details; the server may refuse, with a reason to show. */
     fun refreshDetails() {
         val card = _uiState.value.card ?: return
         if (_uiState.value.isRefreshing) return
@@ -300,13 +277,11 @@ class CardDetailViewModel @AssistedInject constructor(
         }
     }
 
-    /** Saves a link title typed in the header. A blank title leaves the one the card has. */
     fun saveTitle(input: String) {
         val card = _uiState.value.card ?: return
         val current = (CardSheet.linkTitle(card) as? UiText.Verbatim)?.text.orEmpty()
         val change = CardEdit.titleChange(input, current) ?: return
         viewModelScope.launch {
-            // A title committed as the card closes still reaches the server after this screen's scope ends.
             withContext(NonCancellable) { catchingFailures { repository.apply(card.id, listOf(change)) } }.onFailure { error ->
                 _events.send(CardDetailEvent.Message(error.teakText(UiText.of("native.card.failed.title"))))
             }
@@ -317,7 +292,6 @@ class CardDetailViewModel @AssistedInject constructor(
 
     fun closeEditLink() = _uiState.update { it.copy(isEditingLink = false, linkError = null) }
 
-    /** Saves a link's new address, which refreshes its preview. A non-link is refused here with the server's words. */
     fun saveLink(input: String) {
         val card = _uiState.value.card ?: return
         if (_uiState.value.isSavingLink) return
@@ -336,7 +310,6 @@ class CardDetailViewModel @AssistedInject constructor(
         }
     }
 
-    /** Keeps a tag Teak suggested as one of the card's own. Quick Keeps build on each other before the card catches up. */
     fun keepTag(tag: String) {
         val state = _uiState.value
         val card = state.card ?: return
@@ -366,7 +339,6 @@ class CardDetailViewModel @AssistedInject constructor(
         }
     }
 
-    /** Adds a typed color to a palette. The swatch shows once the card catches up. */
     fun addColor(input: String) {
         val card = _uiState.value.card ?: return
         val hex = PaletteEdit.normalizedHex(input) ?: return
@@ -378,10 +350,6 @@ class CardDetailViewModel @AssistedInject constructor(
         }
     }
 
-    /**
-     * Removes a stored color from a palette by its RGB, with Undo, which adds the stored color (alpha and all) back
-     * at the end. A palette keeps at least one color.
-     */
     fun removeColor(stored: String) {
         val card = _uiState.value.card ?: return
         val hex = PaletteEdit.storedHex(CardColor(stored)) ?: return
@@ -444,10 +412,6 @@ class CardDetailViewModel @AssistedInject constructor(
         }
     }
 
-    /**
-     * The kept file's content link, marked with when it was written: a replaced file keeps its path, and the mark makes
-     * the preview load the new one. The FileProvider ignores the query.
-     */
     private fun versionedUri(file: java.io.File): String =
         files.contentUri(file).buildUpon().appendQueryParameter("v", file.lastModified().toString()).build().toString()
 

@@ -27,7 +27,6 @@ import {
 // vault.
 
 const MAX_ATTACHMENT_REQUEST_BYTES = 8 * 1024;
-/** A user ID, a colon and a receipt ID. */
 const MAX_RECEIPT_KEY_LENGTH = 256;
 
 export type InboundCall =
@@ -42,7 +41,6 @@ const json = (status: number, body: unknown): InboundAnswer => ({
 const byteLength = (value: unknown) =>
   new TextEncoder().encode(JSON.stringify(value ?? null)).byteLength;
 
-/** `POST /inbound/email`: one verified email the Core Worker read. */
 export const inboundEmail = Effect.fn("email.inbound")(function* (
   payload: unknown
 ) {
@@ -64,7 +62,6 @@ export const inboundEmail = Effect.fn("email.inbound")(function* (
   );
 });
 
-/** `POST /inbound/email/attachments`: one attachment the Core Worker stored. */
 export const inboundAttachment = Effect.fn("email.inboundAttachment")(
   function* (body: unknown) {
     if (byteLength(body) > MAX_ATTACHMENT_REQUEST_BYTES) {
@@ -120,19 +117,16 @@ const withInboundServices = <A, E>(
     )
   );
 
-/** `inboundEmail` as the `InboundEmail` entrypoint answers it. */
 export const serveInboundEmail = (
   env: Env,
   payload: unknown
 ): Promise<InboundAnswer> => withInboundServices(env, inboundEmail(payload));
 
-/** `inboundAttachment` as the `InboundEmail` entrypoint answers it. */
 export const serveInboundAttachment = (
   env: Env,
   body: unknown
 ): Promise<InboundAnswer> => withInboundServices(env, inboundAttachment(body));
 
-/** The vault's half of a call (`UserVault.serveInbound`). */
 export const serveInboundInVault = (
   bg: BackgroundContext,
   call: InboundCall

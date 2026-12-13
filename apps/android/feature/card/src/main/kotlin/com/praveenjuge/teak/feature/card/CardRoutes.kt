@@ -50,7 +50,6 @@ fun CardDetailRoute(
     val lifecycleOwner = LocalLifecycleOwner.current
 
     LaunchedEffect(viewModel, lifecycleOwner) {
-        // Events wait in the ViewModel's channel while the app is in the background, so a share sheet never opens behind it.
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             viewModel.events.collect { event ->
                 when (event) {

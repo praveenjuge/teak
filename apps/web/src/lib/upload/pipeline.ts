@@ -22,7 +22,6 @@ import {
 // time; and cancelling is interruption, which aborts every request still in
 // flight (the HttpClient hands each fetch the fiber's signal).
 
-/** An attempt that stopped responding before its deadline. */
 export class UploadTimedOut extends Schema.TaggedError<UploadTimedOut>()(
   "UploadTimedOut",
   {}
@@ -32,7 +31,6 @@ export class UploadTimedOut extends Schema.TaggedError<UploadTimedOut>()(
   }
 }
 
-/** Storage answered the PUT with a status outside 2xx. */
 export class UploadRefused extends Schema.TaggedError<UploadRefused>()(
   "UploadRefused",
   { status: Schema.Number }
@@ -64,7 +62,6 @@ export class UploadUnreachable extends Schema.TaggedError<UploadUnreachable>()(
   }
 }
 
-/** A step around the PUTs (signing, recording, finishing) failed. */
 export class UploadStepFailed extends Schema.TaggedError<UploadStepFailed>()(
   "UploadStepFailed",
   { cause: Schema.Defect(), step: Schema.String }
@@ -72,7 +69,6 @@ export class UploadStepFailed extends Schema.TaggedError<UploadStepFailed>()(
 
 export type PutError = UploadTimedOut | UploadRefused | UploadUnreachable;
 
-/** Whether `error` (or what it wraps) is a browser abort. */
 export const isAbortError = (error: unknown): boolean => {
   let current = error;
   for (let depth = 0; depth < 4 && Predicate.isObject(current); depth += 1) {
@@ -90,7 +86,6 @@ export const isAbortError = (error: unknown): boolean => {
 const ATTEMPT_BASE = Duration.minutes(1);
 const SLOWEST_BYTES_PER_SECOND = 50_000;
 
-/** How long one attempt to send `bytes` may take. */
 export const uploadAttemptTimeout = (bytes: number): Duration.Duration =>
   Duration.sum(
     ATTEMPT_BASE,
@@ -108,7 +103,6 @@ const retriable = (error: PutError) =>
 /** Two more tries after the first, 300 ms then 900 ms later. */
 export const uploadRetrySchedule = Schedule.exponential("300 millis", 3);
 
-/** The ETag storage gave a PUT, if any. */
 export const uploadEtag = (
   response: HttpClientResponse.HttpClientResponse
 ): string | undefined => response.headers.etag;
@@ -161,7 +155,6 @@ export interface PartTarget {
   readonly url: string;
 }
 
-/** A part storage took, ready to record. */
 export interface SentPart {
   readonly etag: string;
   readonly partNumber: number;
@@ -212,7 +205,6 @@ export const putParts = Effect.fn("upload.parts")(function* <E, R>(options: {
   );
 });
 
-/** A Promise step (a `/v1` mutation) as an Effect that fails typed. */
 export const uploadStep = <A, E>(
   step: string,
   run: () => Effect.Effect<A, E>
@@ -221,7 +213,6 @@ export const uploadStep = <A, E>(
     Effect.mapError((cause) => new UploadStepFailed({ cause, step }))
   );
 
-/** What a failed upload stands for: the step's own error, or the failure. */
 export const uploadFailureOf = (error: unknown): unknown =>
   Predicate.isTagged(error, "UploadStepFailed")
     ? (error as UploadStepFailed).cause

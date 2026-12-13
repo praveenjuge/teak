@@ -1,9 +1,6 @@
 import { flag, json, systemFields, whole } from "../../schema/columns";
 import { index, sqliteTable, text } from "../../schema/table";
 
-// Folders, tags, counts, settings and search caches: the rest of a library.
-
-/** Folders. */
 export const folders = sqliteTable(
   "folders",
   {
@@ -29,7 +26,6 @@ export const folders = sqliteTable(
   ]
 );
 
-/** `folderCards`: a card in a manual folder. */
 export const folderCards = sqliteTable(
   "folder_cards",
   {
@@ -59,7 +55,6 @@ export const folderCards = sqliteTable(
   ]
 );
 
-/** `folderRuleApplications`: what a folder's rules did to a card. */
 export const folderRuleApplications = sqliteTable(
   "folder_rule_applications",
   {
@@ -75,7 +70,6 @@ export const folderRuleApplications = sqliteTable(
   ]
 );
 
-/** `folderRuleRuns`: a pass of a folder's rules over the library. */
 export const folderRuleRuns = sqliteTable(
   "folder_rule_runs",
   {
@@ -98,7 +92,6 @@ export const folderRuleRuns = sqliteTable(
   ]
 );
 
-/** `folderRuleRunChanges`: what one rule run changed, for undo. */
 export const folderRuleRunChanges = sqliteTable(
   "folder_rule_run_changes",
   {
@@ -114,7 +107,6 @@ export const folderRuleRunChanges = sqliteTable(
   ]
 );
 
-/** `tagOperations`: a rename, merge or delete across the library. */
 export const tagOperations = sqliteTable(
   "tag_operations",
   {
@@ -140,7 +132,6 @@ export const tagOperations = sqliteTable(
   ]
 );
 
-/** `semanticSearchResults`: a search-by-meaning ranking, cached. */
 export const semanticSearchResults = sqliteTable(
   "semantic_search_results",
   {
@@ -157,7 +148,6 @@ export const semanticSearchResults = sqliteTable(
   ]
 );
 
-/** `searchRelevanceResults`: a relevance ranking, cached. */
 export const searchRelevanceResults = sqliteTable(
   "search_relevance_results",
   {

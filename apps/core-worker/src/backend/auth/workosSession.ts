@@ -13,14 +13,12 @@ import {
   verifyJwt,
 } from "./jwksCache";
 
-/** A verified AuthKit session token's caller. */
 export interface WorkosSession {
   emailVerified: boolean;
   sessionId: string;
   workosUserId: string;
 }
 
-/** A verified session and every claim of its token. */
 export interface VerifiedSession {
   claims: JwtClaims;
   session: WorkosSession;
@@ -78,7 +76,6 @@ export const checkSessionToken = Effect.fn("auth.checkSessionToken")(function* (
   const claims = yield* verifyJwt(token, keySet, {
     algorithms: ["RS256"],
     issuer: workosIssuer(clientId),
-    // Expiry is checked only when the claim is there.
     requiredClaims: ["exp"],
   }).pipe(
     Effect.catch((error) =>
@@ -114,7 +111,6 @@ export const checkSessionToken = Effect.fn("auth.checkSessionToken")(function* (
   };
 });
 
-/** The bearer token of an `Authorization` header, if it has one. */
 export const bearerToken = (header: string | undefined): string | null => {
   const match = header?.match(/^Bearer\s+(\S+)\s*$/i);
   return match?.[1] ?? null;

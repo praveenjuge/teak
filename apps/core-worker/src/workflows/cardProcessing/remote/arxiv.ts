@@ -22,7 +22,6 @@ import {
 
 const VERSION_SUFFIX_REGEX = /v\d+$/;
 const WITHDRAWN_REGEX = /\bwithdrawn\b/i;
-/** A paper with 3,000 authors is about 250 KB of Atom. */
 const ARXIV_MAX_BYTES = 1024 * 1024;
 
 export const arxivApiUrl = (id: string) =>
@@ -39,7 +38,6 @@ export interface ArxivEntry {
   title?: string;
 }
 
-/** An `<entry>`'s fields, read the way `parseArxivAtomLoosely` reads them. */
 const arxivEntryOf = (element: Xml.Element): ArxivEntry => {
   const entry: ArxivEntry = { authors: [] };
   for (const child of childElements(element)) {
@@ -174,7 +172,6 @@ export const readArxivEntry = (
   id: string,
   entry: ArxivEntry
 ): RemoteDetails | null => {
-  // An unknown id answers with an entry whose id is an error page.
   if (!entry.id || entry.id.includes("/api/errors") || !entry.title) {
     return null;
   }
@@ -188,7 +185,6 @@ export const readArxivEntry = (
     ]),
     summary: summaryText(entry.summary),
   };
-  // A withdrawn paper's PDF is only the withdrawal notice.
   if (!isWithdrawn(entry)) {
     details.pdfUrl = arxivPdfUrl(id.replace(VERSION_SUFFIX_REGEX, ""));
   }

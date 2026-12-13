@@ -8,7 +8,6 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 let write = mock(async (_args: unknown) => null as unknown);
-// The real hooks, over a fake app API: every write goes to `write`.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 transport.onCall((call) => write(call.args));

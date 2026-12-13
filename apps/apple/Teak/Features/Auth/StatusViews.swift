@@ -44,8 +44,6 @@ struct FailedView: View {
     }
 }
 
-/// Shown instead of everything else when this version is older than the
-/// oldest one the backend still serves.
 struct UpdateRequiredView: View {
     @Environment(\.openURL) private var openURL
 

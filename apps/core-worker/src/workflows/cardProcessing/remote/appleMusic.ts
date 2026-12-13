@@ -45,7 +45,6 @@ const names = (value: unknown): string[] =>
     })
     .filter((name): name is string => typeof name === "string");
 
-/** What the URL is: an album URL with `?i=` opens one of its songs. */
 const typeFromUrl = (sourceUrl: string): string | undefined => {
   const url = URL.parse(sourceUrl);
   if (!url) {

@@ -17,7 +17,6 @@ const titleFor = (
   return linked?.title?.trim() || storedTitle.trim() || "Card";
 };
 
-/** Links outside code, the ones Teak indexes; tokens in code stay as written. */
 export const renderCardLinks = (
   markdown: string,
   links: readonly RaycastCardLink[] = [],

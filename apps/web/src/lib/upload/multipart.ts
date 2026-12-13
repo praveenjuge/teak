@@ -30,14 +30,8 @@ interface MultipartUploadSession {
   uploadKey: string;
 }
 
-/** Parts in flight at once for one large file. */
 export const MULTIPART_CONCURRENCY = 3;
 
-/**
- * Sends a large file in parts: opens (or resumes) its session, sends the
- * parts still missing three at a time, each retried on its own and recorded
- * as it lands, then joins them. Progress runs from 10 to 75.
- */
 export const uploadMultipartFile = Effect.fn("upload.multipartFile")(
   function* ({
     dependencies,

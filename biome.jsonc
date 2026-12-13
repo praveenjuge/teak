@@ -60,9 +60,6 @@
       "includes": ["**/*.tsx"]
     },
     {
-      // Workspaces with no Promise-style code left stay that way. The
-      // 100% Effect gate (scripts/ci/effect-gate.ts) fails until a newly
-      // clean workspace is listed here. Tests may use async freely.
       "path": "./scripts/lint/no-promise-code.grit",
       "includes": [
         "*.{ts,tsx,mts,cts,astro}",
@@ -95,10 +92,8 @@
       "defineBackground",
       "defineContentScript",
       "__DEV__",
-      // Workers runtime globals the Core Worker's Durable Objects use.
       "WebSocketPair",
       "WebSocketRequestResponsePair",
-      // Safari app + WebExtension runtime globals (committed Safari bundles).
       "browser",
       "webkit"
     ]
@@ -119,8 +114,6 @@
             "noExplicitAny": "off"
           },
           "correctness": {
-            // Tests render a hook inside a small probe component built in the
-            // test body.
             "noComponentHookFactories": "off"
           },
           "performance": {
@@ -141,9 +134,6 @@
       }
     },
     {
-      // Raycast views push each other: a card's detail opens its similar
-      // cards, whose list opens a card's detail. Each one uses the others
-      // only when it renders, after every module has loaded.
       "includes": ["apps/raycast/src/components/**"],
       "linter": {
         "rules": {
@@ -152,9 +142,6 @@
       }
     },
     {
-      // Every word people read comes from the @teak/i18n catalog
-      // (apps/docs/content/docs/(open-source)/translating.mdx): JSX text by
-      // noJsxLiterals, props and strings by no-ui-string.grit.
       "includes": [
         "apps/web/src/**/*.ts",
         "apps/web/src/**/*.tsx",
@@ -205,9 +192,6 @@
       }
     },
     {
-      // The web app's dependency direction: routes render screens, screens
-      // compose components, and components, hooks and lib never reach back
-      // up (workspaces.mdx, "Web app").
       "includes": [
         "apps/web/src/components/**",
         "apps/web/src/hooks/**",
@@ -438,8 +422,6 @@
       }
     },
     {
-      // Content scripts run in every page; Effect stays in the background
-      // and the popup so it never ships in them.
       "includes": [
         "apps/extension/entrypoints/content.ts",
         "apps/extension/entrypoints/content/**",
@@ -484,7 +466,6 @@
         "useDestructuring": "off",
         "noIncrementDecrement": "off",
         "useAtIndex": "off",
-        // Requires threading the caught error through every rethrow.
         "useErrorCause": "off",
         // Ultracite 8 rules that would rewrite most files in the repo for no
         // behavior change: separated `import type` lines (keep inline
@@ -493,15 +474,12 @@
         "useImportType": { "level": "error", "options": { "style": "auto" } },
         "useUnicodeRegex": "off",
         "useNamedCaptureGroup": "off",
-        // Methods that implement an interface or a fake often don't need
-        // `this`, and error class families belong in one file.
         "useThisInClassMethods": "off",
         "noExcessiveClassesPerFile": "off",
         // getElementById needs no CSS escaping of the id.
         "useDomQuerySelector": "off"
       },
       "complexity": {
-        // Many functions are over the threshold.
         "noExcessiveCognitiveComplexity": "off"
       },
       "performance": {
@@ -510,8 +488,6 @@
         "useTopLevelRegex": "off"
       },
       "correctness": {
-        // The web app's scoped-Effect hooks (apps/web/src/lib/scoped) take
-        // deps like an effect, so they are checked like one.
         "useExhaustiveDependencies": {
           "level": "error",
           "options": {
@@ -542,18 +518,11 @@
         "useImportExtensions": "off"
       },
       "suspicious": {
-        // Shadowed loop/parameter names; renaming risks churn across many
-        // files for a readability-only win.
         "noShadow": "off",
         // Biome flags any Astro file without script-y frontmatter (and
         // comment-only generated bundles) as an empty source.
         "noEmptySource": "off",
-        // Teak declares no `var`; closures made in a loop capture that
-        // iteration's `const` and `let` bindings.
         "noLoopFunc": "off",
-        // Stylesheets keep each feature's custom properties in its own
-        // `:root` block, and use newer CSS (margin-trim, ::marker,
-        // accent-color) where older browsers just skip it.
         "noDuplicateSelectors": "off",
         "useBaseline": "off"
       }

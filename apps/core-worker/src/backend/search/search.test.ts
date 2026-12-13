@@ -27,7 +27,6 @@ const card = (fields: Record<string, unknown>) => {
   });
 };
 
-/** A card's search document, as the search sync writes it. */
 const searchDocument = (
   of: ReturnType<typeof card>,
   extra: Record<string, unknown> = {}
@@ -95,8 +94,6 @@ const meaningOnly = card({ content: "Gazpacho, served chilled" });
 // which "यह" (this) starts with.
 const hindi = card({ content: "नमस्ते दुनिया" });
 const hindiDecoy = card({ content: "यह किताब" });
-// Link suggestions for "sketch": an exact title, a whole-word start, a plain
-// prefix and a match inside, saved newest first in the reverse order.
 const sketchInside = card({ content: "A quick sketch" });
 const sketchPrefix = card({ content: "Sketchbook ideas" });
 const sketchWord = card({ content: "Sketch of the porch" });
@@ -171,7 +168,6 @@ beforeAll(async () => {
       createdAt: 1,
       expiresAt: 2,
     }),
-    // Nonsense: EmbeddingGemma 2 still scores cards 0.6 to 0.68.
     doc("semanticSearchResults", {
       key: await sha256Hex(`${CARD_EMBEDDING_VERSION}\nzxqvbnm`),
       ranking: [
@@ -183,7 +179,6 @@ beforeAll(async () => {
       createdAt: 1,
       expiresAt: 2,
     }),
-    // A word no card holds, near one card's meaning.
     doc("semanticSearchResults", {
       key: await sha256Hex(`${CARD_EMBEDDING_VERSION}\nfrosty`),
       ranking: [
@@ -193,8 +188,6 @@ beforeAll(async () => {
       createdAt: 1,
       expiresAt: 2,
     }),
-    // Cards like the soup: the soup itself ranks first, as a ranking can,
-    // and is left out.
     doc("semanticSearchResults", {
       key: await sha256Hex(`${CARD_EMBEDDING_VERSION}\nlike\n${soup._id}`),
       ranking: [
@@ -208,7 +201,6 @@ beforeAll(async () => {
       createdAt: 1,
       expiresAt: 2,
     }),
-    // A "like:" card with no vector yet: no ranking to use.
     doc("semanticSearchResults", {
       key: await sha256Hex(`${CARD_EMBEDDING_VERSION}\nwarm soup`),
       status: "pending",
@@ -288,7 +280,6 @@ describe("keyword search", () => {
     expect(ids(await search({ searchQuery: "sourdough balcony" }))).toEqual(
       sorted(bread, tomatoes)
     );
-    // "tomat" is a prefix only as the last term.
     expect(ids(await search({ searchQuery: "tomat bread" }))).toEqual(
       sorted(bread)
     );
@@ -324,7 +315,6 @@ describe("meaning matches", () => {
     expect(ids(page)).toEqual(sorted(soup, meaningOnly));
     const byMeaning = page.page.find((entry) => entry._id === meaningOnly._id);
     expect(byMeaning?.matchedByMeaning).toBe(true);
-    // A keyword-only search reads no ranking.
     expect(
       ids(await search({ searchQuery: "cold soup", mode: "keyword" }))
     ).toEqual(sorted(soup));

@@ -13,7 +13,6 @@ export interface ScreenshotSize {
   screenshotWidth?: number;
 }
 
-/** True when the screenshot is known to show next to nothing. */
 export function isLowDetailScreenshot(
   preview?: ScreenshotSize | null
 ): boolean {

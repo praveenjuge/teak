@@ -24,10 +24,6 @@ interface CachedPreview {
   source: string;
 }
 
-/**
- * Whether the open card reads a document's file as text (Markdown or source
- * code), so a card about to open can fetch it early.
- */
 export const previewsAsText = (
   format: { preview: string } | null | undefined
 ): boolean => format?.preview === "markdown" || format?.preview === "source";
@@ -135,8 +131,6 @@ export const requestFileTextPreview = ({
     if (pending) {
       return Fiber.join(pending);
     }
-    // A prefetch may outlive its initiating view. All views share the same
-    // download and cache entry, even when one stops waiting.
     const fiber = Effect.runFork(
       readPreview(fileUrl, { fetchImpl, maxBytes }).pipe(
         Effect.tap((source) =>

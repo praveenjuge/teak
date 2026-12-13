@@ -78,10 +78,6 @@ const readDocument = (
     Effect.flatMap(object)
   );
 
-// One document from the Teak deployment names the issuer, its endpoints,
-// the clients and the resource. The deployment already chose the issuer, so
-// trusting it for the endpoints too gives it no new reach as long as they
-// sit on the issuer's origin: codes and refresh tokens only ever go there.
 const readAuthServer = Effect.fn("teak.oauth.discovery")(function* (
   site: URL,
   validateUrl: (raw: unknown) => URL,

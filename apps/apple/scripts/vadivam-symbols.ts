@@ -1,11 +1,3 @@
-/**
- * Writes the Vadivam icons the Apple apps use as custom symbols into
- * `Shared/Vadivam.xcassets`, from the fonts in the pinned `vadivam` package.
- * Outline icons keep their Vadivam name (`heart`); solid ones, used only for
- * selected and on states, add `-solid` (`heart-solid`). After adding a name
- * below or updating `vadivam`, run:
- *   bun --no-env-file run apps/apple/scripts/vadivam-symbols.ts --write
- */
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { renderSymbolCatalog } from "../../../scripts/repo/vadivam-symbols";
@@ -114,7 +106,6 @@ export const CATALOG_PATH = resolve(
   "../Shared/Vadivam.xcassets"
 );
 
-/** Every file the catalog holds, by path relative to it. */
 export const renderCatalog = () => renderSymbolCatalog(OUTLINE, SOLID);
 
 if (import.meta.main) {

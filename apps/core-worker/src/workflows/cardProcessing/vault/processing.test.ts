@@ -24,9 +24,6 @@ import { documents } from "../../../backend/test/writeCalls";
 import * as vault from "../../../backend/vault/schema";
 import { eq } from "../../../backend/vault/sqlExpr";
 
-// Card processing's vault methods in a test vault, called as a run calls
-// them: on the vault's target, with the run's guard.
-
 let world: Scenario;
 let now: number;
 
@@ -252,7 +249,6 @@ describe("a run's writes", () => {
         .map((row) => row.text)
     ).toEqual(["Hello and welcome to the show"]);
 
-    // Forgetting a deleted file needs no guard; recording one does.
     const audio = `${PREFIX}/${id}/podcast-audio/a.mp3`;
     const track = (stored: boolean, withGuard?: Guard) =>
       call("trackPodcastAudio", { cardId: id, key: audio, stored }, withGuard);
@@ -366,7 +362,6 @@ describe("a run's writes", () => {
   test("keep arXiv and transcription within their slots", async () => {
     const arxiv = () => mutate("takeArxivSlot", {});
     expect(await arxiv()).toEqual({ retryAfter: 0 });
-    // One request every three seconds, three of them queued at most.
     for (const wait of [3000, 6000, 9000]) {
       expect((await arxiv()).retryAfter).toBeCloseTo(wait);
     }

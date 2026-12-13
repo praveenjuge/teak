@@ -68,7 +68,6 @@ export function createUploadQueue(
       handlers().onFinish(results, skippedCount);
     }
   }).pipe(
-    // A batch that failed is dropped, not retried with the next drop.
     Effect.ensuring(
       Effect.gen(function* () {
         const waiting = yield* Queue.size(files);

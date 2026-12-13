@@ -20,8 +20,6 @@ const plainGrid = (key: QueryKey) => {
   );
 };
 
-/** A loaded row can change without shifting page boundaries in the newest grid.
- * Unknown IDs, filtered lists and moves still need the authoritative pages. */
 export const patchLiveGrid = (store: AppStore, change: LibraryChange) =>
   Effect.gen(function* () {
     const [id] = change.cardIds;
@@ -83,8 +81,6 @@ export const patchLiveGrid = (store: AppStore, change: LibraryChange) =>
     ) {
       return;
     }
-    // Keep the grid's field set and image sizes. A new media URL or an
-    // excerpt needs the grid serializer to supply the correct preview.
     if (
       previous.contentIsExcerpt ||
       (card.content?.length ?? 0) > 1200 ||

@@ -70,7 +70,6 @@ fun WelcomeRoute(viewModel: WelcomeViewModel = hiltViewModel()) {
     WelcomeScreen(state = state, onSignIn = viewModel::signIn, onDismissError = viewModel::dismissError)
 }
 
-/** False when nothing on the device can open the page. */
 private fun openAuthKit(context: Context, url: String): Boolean =
     try {
         CustomTabsIntent.Builder()
@@ -92,7 +91,6 @@ fun WelcomeScreen(
 ) {
     Scaffold(containerColor = MaterialTheme.colorScheme.surface) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
-            // At least a screen tall, so the spacer's weight pushes the buttons to the bottom; taller content still scrolls.
             Column(
                 modifier = Modifier
                     .widthIn(max = 440.dp)

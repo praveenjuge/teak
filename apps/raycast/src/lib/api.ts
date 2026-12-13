@@ -92,7 +92,6 @@ const requireCardId = (cardId: string) => {
     : Effect.fail(new RaycastApiError("INVALID_INPUT"));
 };
 
-/** A call on one card, by its trimmed id; a blank id fails INVALID_INPUT. */
 const onCard = <A>(
   cardId: string,
   call: (
@@ -125,7 +124,6 @@ export const searchCards = (
     ),
   );
 
-/** Whether any card carries a hidden tag; the hidden-tag searches run together. */
 export const hasHiddenCards: Effect.Effect<
   boolean,
   RaycastApiError,
@@ -218,7 +216,6 @@ const requireWebUrl = (url: string) => {
     : Effect.fail(new RaycastApiError("REQUEST_FAILED"));
 };
 
-/** A local file's size and bytes; a missing file is the caller's to report. */
 const fileSizeOf = (filePath: string) =>
   Effect.tryPromise({
     try: () => stat(filePath),
@@ -321,7 +318,6 @@ export const createSmartFolder = (input: {
   teak((client) =>
     Effect.map(client.folders.create({ ...input, kind: "smart" }), folderView),
   ).pipe(
-    // Creating a folder conflicts only with a folder of the same name.
     Effect.mapError((error) =>
       error.code === "CONFLICT"
         ? new RaycastApiError("FOLDER_EXISTS", 409)

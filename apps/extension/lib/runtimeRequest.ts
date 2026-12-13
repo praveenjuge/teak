@@ -29,7 +29,6 @@ export const RuntimeRequest = Schema.Union([
     type: Schema.Literal(MESSAGE_TYPES.SAVE_FILE),
     payload: Schema.Union([
       Schema.Struct({ id: bounded(128), file: Schema.instanceOf(File) }),
-      // A file that isn't a File is refused, not dropped.
       Schema.Struct({
         id: bounded(128),
         file: Schema.optionalKey(Schema.Never),
@@ -67,7 +66,6 @@ export const RuntimeRequest = Schema.Union([
   }),
 ]);
 
-/** The message as the background acts on it, or none for anything else. */
 export const decodeRuntimeRequest = Schema.decodeUnknownOption(
   RuntimeRequest
 ) as (message: unknown) => Option.Option<TeakRuntimeRequest>;

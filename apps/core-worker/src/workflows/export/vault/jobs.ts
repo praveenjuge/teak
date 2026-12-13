@@ -26,12 +26,6 @@ import {
 import { exportInstanceId } from "../../../protocol";
 import { sha256Hex } from "../../../services/crypto";
 
-// A data export's job, from start to expiry (`dataExport.ts`,
-// `export/workflowRun.ts`, `export/artifactKey.ts`): starting one within
-// the weekly quota queues the export Workflow in the outbox, a cancel or a
-// dead run ends it, and a ready artifact expires a week after it was made
-// (`cleanupExpiredExports`, the hourly sweep).
-
 export type ExportJobDoc = Doc<"exportJobs">;
 
 export const EXPORT_STATUS = {
@@ -53,23 +47,18 @@ export const EXPORT_FAILURE_CLASSES = [
 
 export type ExportFailureClass = (typeof EXPORT_FAILURE_CLASSES)[number];
 
-/** `EXPORT_RETENTION_MS`: a ready artifact lasts a week. */
 const EXPORT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
-/** Expired jobs one sweep write handles (`EXPORT_CLEANUP_BATCH`). */
 const EXPORT_CLEANUP_BATCH = 50;
-/** Pages one sweep reads before it stops (`MAX_PAGES`). */
 const EXPORT_CLEANUP_PAGES = 20;
 
 export const isActiveExport = (status: string) =>
   ACTIVE_EXPORT_STATUSES.includes(status);
 
-/** The job with this ID, or null. */
 export const readExportJob = (
   ctx: Pick<WriteContext, "docs">,
   jobId: string
 ): ExportJobDoc | null => ctx.docs.get<ExportJobDoc>(exportJobs, jobId);
 
-/** `buildArtifactKey`: where the job's ZIP goes. */
 export const buildArtifactKey = (
   env: Pick<ReadEnv, "R2_KEY_PREFIX">,
   userId: string,
@@ -85,7 +74,6 @@ export const buildArtifactKey = (
     })
   );
 
-/** `exportArtifactObjectKeys`: the ZIP and the sidecars a run writes. */
 export const exportArtifactObjectKeys = (artifactKey: string): string[] => [
   artifactKey,
   `${artifactKey}.checkpoint.json`,
@@ -93,7 +81,6 @@ export const exportArtifactObjectKeys = (artifactKey: string): string[] => [
   `${artifactKey}.manifest.json`,
 ];
 
-/** `queueExportWorkflow`: the run, recorded in the outbox. */
 const queueExportWorkflow = (
   ctx: WriteContext,
   jobId: string,
@@ -114,7 +101,6 @@ export type StartExportResult =
   | { started: false; reason: "already_active"; job: ExportSummary }
   | { started: false; reason: "quota_exceeded"; quotaResetMs: number };
 
-/** `startExportJob`: a new export, unless one runs or the quota is spent. */
 export const startExportJob = (ctx: WriteContext): StartExportResult => {
   const jobs = newestJobs(ctx);
   const active = jobs.find((job) => isActiveExport(job.status));
@@ -148,7 +134,6 @@ export const startExportJob = (ctx: WriteContext): StartExportResult => {
   return { started: true, job: summarizeJob(job, ctx.now) };
 };
 
-/** `cancelExport`: a pending or running export ends as canceled. */
 export const cancelExportJob = (ctx: WriteContext, jobId: string) => {
   const job = readExportJob(ctx, jobId);
   if (!job) {
@@ -167,7 +152,6 @@ export const cancelExportJob = (ctx: WriteContext, jobId: string) => {
   return { canceled: true };
 };
 
-/** `failExportJob`: the export ends as canceled or failed. */
 export const failExportJob = (
   ctx: WriteContext,
   jobId: string,
@@ -187,7 +171,6 @@ export const failExportJob = (
   });
 };
 
-/** `completeExport`: ready for a week, or its files go if it was canceled. */
 export const completeExportJob = (
   ctx: WriteContext,
   args: {
@@ -222,7 +205,6 @@ export const completeExportJob = (
   return null;
 };
 
-// `exportDispatch`: an export whose Workflow died fails, unless it finished.
 registerDispatchKind("export", {
   delivery: "workflow",
   onFailure: (ctx, row) => {
@@ -236,7 +218,6 @@ registerDispatchKind("export", {
   workflow: "export",
 });
 
-/** `findExpiredReadyJobs`: ready exports past their expiry. */
 const findExpiredReadyJobs = (ctx: WriteContext, limit: number) =>
   ctx.docs
     .all<ExportJobDoc>(
@@ -246,7 +227,6 @@ const findExpiredReadyJobs = (ctx: WriteContext, limit: number) =>
     )
     .map((job) => ({ _id: job._id, artifactKey: job.artifactKey }));
 
-/** `expireJob`: the export can no longer be downloaded. */
 const expireJob = (ctx: WriteContext, jobId: string) => {
   ctx.docs.patch(exportJobs, jobId, {
     status: EXPORT_STATUS.EXPIRED,
@@ -255,12 +235,6 @@ const expireJob = (ctx: WriteContext, jobId: string) => {
   });
 };
 
-/**
- * `expireExportArtifacts` (the Core Worker's maintenance run): each expired
- * export's files are deleted, then the job expires. A job whose files
- * couldn't be deleted is kept for the next sweep, and the sweep throws so
- * it is counted as failed. Answers how many expired.
- */
 export const cleanupExpiredExports = (bg: BackgroundContext): Promise<number> =>
   runRejectingAsThrown(
     Effect.gen(function* () {

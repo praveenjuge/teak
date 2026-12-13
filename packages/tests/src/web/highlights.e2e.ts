@@ -22,8 +22,6 @@ describe("Highlighting a saved article", () => {
           item.url?.startsWith("https://example.com/reader/research")
         );
         expect(seeded?.id).toBeTruthy();
-        // A link's article shows once its saved copy is read; only a single
-        // card's answer carries it.
         research = await library.client.cards.get(seeded?.id ?? "");
         expect(research.article).toBeTruthy();
       },

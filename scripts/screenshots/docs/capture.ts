@@ -41,7 +41,6 @@ interface Prepared {
 }
 
 const stack = currentStack(ROOT);
-/** The local stack's web app, which every shot opens. */
 const app = stack.state?.urls.appOrigin ?? "";
 
 interface Account {
@@ -56,11 +55,8 @@ const replacements = (email: string): [RegExp, string][] => {
   const [user = "", domain = ""] = email.split("@");
   return [
     [new RegExp(escaped(email), "g"), "alex@example.com"],
-    // Account settings set the address in two spans, so it can be truncated
-    // before the @.
     [new RegExp(`^${escaped(user)}$`), "alex"],
     [new RegExp(`^@${escaped(domain)}$`), "@example.com"],
-    // The local stack's dev account (scripts/dev/local-stack/devAccount.ts).
     [/^Teak Dev(eloper)?$/, "Alex Rivera"],
     [/^Chrome on Linux$/, "Chrome on macOS"],
     [/^Unknown device$/, "Safari on iPhone"],
@@ -103,16 +99,11 @@ const step = <A>(run: () => Promise<A>) => promised("in the browser", run);
 /** Waits a fixed time for an animation or a debounce to finish. */
 const pause = (page: Page, ms: number) => step(() => page.waitForTimeout(ms));
 
-/** Waits for a locator to appear (or reach `state`). */
 const appear = (
   locator: Locator,
   options?: Parameters<Locator["waitFor"]>[0]
 ) => step(() => locator.waitFor(options));
 
-/**
- * Replaces the account's details until none are left on the page; the app
- * can render them again after the first pass (a refetch), so it checks.
- */
 const scrub = (page: Page, email: string) =>
   step(() => scrubOnce(page, email)).pipe(
     Effect.flatMap(({ text }) =>
@@ -239,7 +230,6 @@ const settingsColumn = (page: Page, heading: string, last: Locator) =>
 
 const library = (page: Page) => open(page, "/", "Everything");
 
-/** Types `query` into search and lets the results settle. */
 const typeSearch = (page: Page, query: string, delay: number, wait: number) =>
   Effect.gen(function* () {
     yield* open(page, "/", "Everything");
@@ -253,7 +243,6 @@ const typeSearch = (page: Page, query: string, delay: number, wait: number) =>
 const search = (page: Page) =>
   typeSearch(page, SEARCH_QUERY, 40, 2500).pipe(Effect.andThen(settle(page)));
 
-/** Clicks a card open and waits for its dialog. */
 const openDialog = (page: Page, card: Locator) =>
   Effect.gen(function* () {
     yield* step(() => card.click());
@@ -283,11 +272,9 @@ const findAndOpen = (page: Page, query: string, card: RegExp) =>
 const fallingwater = (page: Page) =>
   findAndOpen(page, "Fallingwater", /^Link: Fallingwater/);
 
-/** Opens the View menu and picks or waits for Revisit. */
 const viewMenu = (page: Page, name: RegExp | string) =>
   step(() => page.getByRole("button", { name, exact: true }).first().click());
 
-/** Gets a page ready for its shot; nothing returned means the full page. */
 type Prepare = (
   page: Page
   // biome-ignore lint/suspicious/noConfusingVoidType: steps that only prepare the page succeed with void.
@@ -423,8 +410,6 @@ const PREPARE: Record<string, Prepare> = {
     Effect.gen(function* () {
       yield* library(page);
       const strip = page.locator("[data-pinned-strip] [data-card-id]");
-      // Strip cards come first in the page, so the first grid card is the one
-      // after them.
       let pinned = yield* step(() => strip.count());
       while (pinned < 3) {
         const next = pinned;
@@ -544,7 +529,6 @@ const PREPARE: Record<string, Prepare> = {
     }),
 };
 
-/** Where each marker sits, relative to the clip. */
 const markerSpots = (prepared: Prepared) =>
   Effect.forEach(prepared.markers ?? [], (marker, index) =>
     Effect.map(boxOf(marker), (box) => ({

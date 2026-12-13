@@ -17,7 +17,6 @@ describe("Core Worker Cron Triggers", () => {
       triggers?: { crons?: string[] };
     };
 
-  // Every cron runs from the backend tick.
   test.each([
     "apps/core-worker/wrangler.jsonc",
     "apps/core-worker/self-host/wrangler.jsonc",

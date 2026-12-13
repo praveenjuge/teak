@@ -34,7 +34,6 @@ export function reserveCheckoutTab({
 }): ReservedCheckoutTab {
   const tab = openWindow("", "_blank");
   if (tab) {
-    // The blank tab is same-origin until it navigates; cut its way back.
     tab.opener = null;
   }
 

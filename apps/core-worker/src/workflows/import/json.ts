@@ -14,26 +14,20 @@ import {
   zipEntryStream,
 } from "../../storage/zip";
 
-/** The most a JSON file in an archive may expand to. */
 const MAX_ENTRY_BYTES = 64 * 1024 * 1024;
-/** No card in an export nests deeper than this. */
 const MAX_JSON_DEPTH = 64;
-/** The longest top-level scalar the version scan keeps. */
 const MAX_SCALAR_LENGTH = 256;
 
 export interface ImportJsonPage {
-  /** Whether the file holds the cards: a root array, or a `cards` array. */
   hasCards: boolean;
   items: FilesImportIndexItem[];
   total: number;
   version: unknown;
 }
 
-/** The keys the scan keeps, as written in the JSON, quotes included. */
 const VERSION_KEYS = new Set(['"version"', '"exportVersion"']);
 const JSON_NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/u;
 
-/** A JSON number's value; anything else (versions are numbers) is undefined. */
 const numberOf = (raw: string): number | undefined => {
   const text = raw.trim();
   return JSON_NUMBER.test(text) ? Number(text) : undefined;
@@ -47,10 +41,8 @@ const numberOf = (raw: string): number | undefined => {
 class TopLevelScan {
   readonly values = new Map<string, unknown>();
   private depth = 0;
-  /** Outside a string, inside one, or just past a backslash in one. */
   private string: "outside" | "inside" | "escape" = "outside";
   private text = "";
-  /** The last top-level key read, while its value is still to come. */
   private key: string | undefined;
   private scalar: string | undefined;
 
@@ -133,7 +125,6 @@ class TopLevelScan {
   }
 }
 
-/** Why JsonArray refused the file, as the import reports it. */
 const refusal = (error: JsonArray.JsonArrayError) => {
   if (error.kind === "Limit") {
     return new InvalidOpInput(
@@ -148,11 +139,9 @@ const refusal = (error: JsonArray.JsonArrayError) => {
   return new OpFailure("archive_parse_failed", { cause: error });
 };
 
-/** No `cards` array where one was looked for: not this file's cards. */
 const noCards = (error: JsonArray.JsonArrayError) =>
   error.kind === "Pointer" && !error.message.startsWith("Duplicate key");
 
-/** The file's first text that isn't whitespace, and the rest of it. */
 const peelStart = Effect.fnUntraced(function* (
   text: Stream.Stream<string, ZipError>
 ) {
@@ -172,13 +161,6 @@ const peelStart = Effect.fnUntraced(function* (
   }
 });
 
-/**
- * One page of an archive's cards from a JSON file in it: the cards of a root
- * array, or of the `cards` array of a root object (with its `version`).
- * Cards stream through effect/encoding's JsonArray, so a file of any size
- * holds at most one card in memory; the page keeps cards from `cursor` on,
- * up to its byte and item limits, and counts them all.
- */
 export const importJsonPage = (
   bucket: R2Bucket,
   key: string,

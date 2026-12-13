@@ -2,10 +2,6 @@ package com.praveenjuge.teak.core.model
 
 import kotlinx.serialization.json.Json
 
-/**
- * Test cases in `packages/shared/__tests__/fixtures`, which the TypeScript tests and Apple's
- * TeakCore tests read too, so every port runs the same rows. Gradle puts them on the test classpath.
- */
 object Fixtures {
     val json = Json { ignoreUnknownKeys = true }
 

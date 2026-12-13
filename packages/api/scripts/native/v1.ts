@@ -1,8 +1,3 @@
-/**
- * The `/v1` models the native apps read and send: every operation's answer
- * and JSON body, in `TeakApi`'s order, read from the same Effect Schemas
- * the Core Worker serves `/v1` with.
- */
 import { cardTypes } from "@teak/shared/constants";
 import { FOLDER_COLORS } from "@teak/shared/folders";
 import { Array as Arr, SchemaAST } from "effect";
@@ -27,23 +22,17 @@ export interface V1OperationModel {
   readonly body: NativeType | undefined;
   readonly id: string;
   readonly method: string;
-  /** The path parameters, in the order the path names them. */
   readonly parameters: readonly string[];
-  /** With `{name}` for each path parameter. */
   readonly path: string;
-  /** Its query parameters, as one struct. */
   readonly query: NativeType | undefined;
   /** Whether the query has a parameter that must be sent. */
   readonly queryRequired: boolean;
 }
 
 export interface V1Models extends NativeModels {
-  /** Structs a body holds, which write a null they hold rather than leave it out. */
   readonly bodyStructs: ReadonlySet<string>;
-  /** The error body, with its `code` read as an `ErrorCode`. */
   readonly error: NativeType;
   readonly operations: readonly V1OperationModel[];
-  /** Query structs, by path: each also turns itself into query items. */
   readonly queryStructs: ReadonlySet<string>;
 }
 
@@ -52,7 +41,6 @@ const ERROR_ROOT = "ApiError";
 const enumKey = (values: readonly string[]) =>
   `enum:${[...values].sort().join("|")}`;
 
-/** Names for shapes several operations share, where the derived one reads badly. */
 const SHARED_NAMES: Record<string, string> = {
   [enumKey(cardTypes)]: "CardType",
   [enumKey(FOLDER_COLORS)]: "FolderColor",
@@ -183,7 +171,6 @@ export const v1Models = (): V1Models => {
   return { ...models, operations: resolved, bodyStructs, error, queryStructs };
 };
 
-/** A sample `/v1` value, and the JSON a native model writes back after reading it. */
 export interface V1Sample {
   readonly kept: unknown;
   readonly sent: unknown;

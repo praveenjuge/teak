@@ -5,10 +5,6 @@ on:
   push:
     branches: [ main ]
 
-# A newer push cancels the older run, on a pull request and on main, so a
-# burst of pushes ends in one result rather than a failure email per commit.
-# On main the path filter compares against the last commit whose run passed,
-# so a cancelled run's changes are still tested by the next one.
 concurrency:
   group: unit-tests-${{ github.ref }}
   cancel-in-progress: true
@@ -35,16 +31,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The last passing commit can be several pushes back.
           fetch-depth: ${{ github.event_name == 'push' && '0' || '1' }}
       - uses: ./.github/actions/setup-bun
         if: github.event_name == 'push'
         with:
           install: "true"
           filter: "@teak/scripts"
-      # On main: the newest commit whose Unit Tests run passed, so changes in
-      # runs a newer push cancelled are counted too. Empty means the push's
-      # own commits, as before (scripts/ci/last-passing-commit.ts).
       - name: Find the last passing commit on main
         id: base
         if: github.event_name == 'push'
@@ -97,9 +89,6 @@ jobs:
         with:
           node: "true"
           install: "true"
-      # Turbo replays a task whose inputs haven't changed since a cached pass,
-      # as it does locally. Each run saves under its own key and restores the
-      # newest one.
       - name: Restore the Turbo cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -118,7 +107,6 @@ jobs:
         run: bun run typecheck
       - name: Run unit tests
         run: bun run test
-      # Entries a week old are dropped, so the cache doesn't grow forever.
       - name: Prune the Turbo cache
         if: ${{ !cancelled() }}
         run: find .turbo/cache -type f -mtime +7 -delete 2>/dev/null || true
@@ -129,8 +117,6 @@ jobs:
           path: .turbo/cache
           key: turbo-test-${{ runner.os }}-${{ github.sha }}
 
-  # Production builds of every workspace but the docs (docs-site builds
-  # those), so a change that breaks one is caught here rather than on commit.
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -251,14 +237,9 @@ jobs:
           filter: "@teak/scripts"
       - name: Build the renderer image
         run: docker build --platform linux/amd64 -t teak-renderer container
-      # Two renderers at Cloudflare's basic size, one with every timeout
-      # scaled down, both answering /health (scripts/ci/renderer.ts).
       - name: Start the renderer (Cloudflare basic size)
         working-directory: .
         run: bun --no-env-file scripts/ci/renderer.ts start teak-renderer
-      # From the container folder, so the Worker suite's preloads (which need
-      # the installed workspace packages) don't load: these tests only call
-      # the renderer over HTTP.
       - name: Run the renderer integration tests
         working-directory: apps/core-worker/container
         env:

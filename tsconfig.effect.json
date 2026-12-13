@@ -1,9 +1,4 @@
 {
-  // The Effect language service (@effect/tsgo). Every workspace's tsconfig
-  // extends this, and its `typecheck` runs `effect-tsgo tsc`, the Effect-
-  // patched TypeScript-Go, so Effect mistakes fail typecheck like type errors.
-  // Errors fail the run; warnings print but pass until each workspace has
-  // burned them down. Editors pick the same rules up through the plugin.
   "compilerOptions": {
     "plugins": [
       {
@@ -27,7 +22,6 @@
           "promiseInEffectSuccess": "error",
           "runEffectInsideEffect": "warning",
           "multipleEffectProvide": "warning",
-          // apps/core-worker vault/backupBucket.ts NoBackupBucket still has one.
           "overriddenSchemaConstructor": "error"
         }
       }

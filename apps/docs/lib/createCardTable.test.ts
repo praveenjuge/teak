@@ -5,8 +5,6 @@ import { CARD_TYPES } from "teak-sdk";
 
 const docsRoot = path.join(import.meta.dir, "..");
 
-// The API guide renders this table with
-// <AutoTypeTable path="types/create-card.ts" name="CreateCardBody" />.
 const createCardRows = () =>
   extractTypeTable({
     name: "CreateCardBody",

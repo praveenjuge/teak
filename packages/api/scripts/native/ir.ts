@@ -24,13 +24,11 @@ import {
   String as Str,
 } from "effect";
 
-/** What a field holds, as both languages spell it. */
 export type NativeType =
   | { readonly _tag: "String" }
   | { readonly _tag: "Double" }
   | { readonly _tag: "Int" }
   | { readonly _tag: "Bool" }
-  /** Any JSON value: a field that grows without notice. */
   | { readonly _tag: "Json" }
   | { readonly _tag: "Named"; readonly path: readonly string[] }
   | { readonly _tag: "List"; readonly item: NativeType }
@@ -38,11 +36,8 @@ export type NativeType =
 
 export interface NativeField {
   readonly doc: string | undefined;
-  /** The JSON key. */
   readonly key: string;
-  /** The value may be null. */
   readonly nullable: boolean;
-  /** The key may be left out. */
   readonly optionalKey: boolean;
   readonly type: NativeType;
 }
@@ -50,7 +45,6 @@ export interface NativeField {
 export type NativeDeclaration =
   | {
       readonly _tag: "Struct";
-      /** Its name, with the names of the types it's nested in first. */
       readonly path: readonly string[];
       readonly fields: readonly NativeField[];
       readonly doc: string | undefined;
@@ -58,19 +52,16 @@ export type NativeDeclaration =
   | {
       readonly _tag: "Enum";
       readonly path: readonly string[];
-      /** The JSON strings it takes, in the schema's order. */
       readonly values: readonly string[];
       readonly doc: string | undefined;
     };
 
 export interface NativeRoot {
-  /** The name a root's type is printed under. */
   readonly name: string;
   readonly schema: SchemaAST.AST;
 }
 
 export interface NativeModels {
-  /** Sorted by path, so a nested type follows the type it's nested in. */
   readonly declarations: readonly NativeDeclaration[];
   readonly roots: readonly {
     readonly name: string;
@@ -86,7 +77,6 @@ export interface NativeModelOptions {
   readonly sharedNames?: Readonly<Record<string, string>>;
 }
 
-/** A struct's or enum's name in the native apps, set on its schema. */
 export const NATIVE_NAME = "nativeName";
 
 /**
@@ -135,7 +125,6 @@ const docOf = (annotations: unknown) => annotation(annotations, "description");
 const annotationsOf = (representation: Representation): unknown =>
   "annotations" in representation ? representation.annotations : undefined;
 
-/** A key or literal as a type name: `text_only` → `TextOnly`. */
 export const typeName = (value: string): string => {
   const name = Str.pascalCase(value);
   return /^[A-Za-z]/.test(name) ? name : `V${name}`;
@@ -164,7 +153,6 @@ const literalType = (literal: SchemaAST.LiteralValue): NativeType => {
   return Primitive.String;
 };
 
-/** A list's item type is named after the list, singular where it reads so. */
 const itemPath = (path: readonly string[]): readonly string[] => {
   const last = path.at(-1) ?? "Item";
   const singular = Match.value(last).pipe(
@@ -179,13 +167,11 @@ const itemPath = (path: readonly string[]): readonly string[] => {
   return [...path.slice(0, -1), singular];
 };
 
-/** The name a field's own type takes, nested in the struct at `path`. */
 const nestedPath = (path: readonly string[], key: string) => {
   const name = typeName(key);
   return [...path, RESERVED.has(name) ? `${path.at(-1)}${name}` : name];
 };
 
-/** A declaration's shape, the same wherever the same shape is declared. */
 export const shapeKey = (
   declaration: NativeDeclaration,
   byPath: ReadonlyMap<string, NativeDeclaration>
@@ -212,10 +198,6 @@ export const shapeKey = (
         .join(",")}`;
 };
 
-/**
- * Reads the roots' schemas into declarations. A root whose schema has no
- * identifier is named by its `NativeRoot`.
- */
 export const nativeModels = (
   roots: readonly [NativeRoot, ...NativeRoot[]],
   options: NativeModelOptions = {}
@@ -249,14 +231,12 @@ export const nativeModels = (
       : representation;
   };
 
-  /** A union's members, with nested unions and references opened. */
   const members = (union: SchemaRepresentation.Union): Representation[] =>
     union.types.flatMap((type) => {
       const resolved = resolve(type);
       return resolved._tag === "Union" ? members(resolved) : [type];
     });
 
-  /** The fields of a union of objects: one struct that reads every member. */
   const mergedFields = (
     objects: readonly SchemaRepresentation.Objects[]
   ): SchemaRepresentation.PropertySignature[] =>
@@ -300,7 +280,6 @@ export const nativeModels = (
     if (declarations.has(key)) {
       return { _tag: "Named", path };
     }
-    // Claimed first, so a type that holds itself refers back by name.
     declarations.set(key, { _tag: "Struct", path, fields: [], doc });
     const fields = properties.map((property): NativeField => {
       const name = String(property.name);
@@ -465,10 +444,6 @@ const renamed = (path: readonly string[], annotations: unknown) =>
     onSome: (name) => name.split("."),
   });
 
-/**
- * Moves each shape declared in more than one place to one top-level type
- * (or to the top-level type it matches), and points every field at it.
- */
 const shareShapes = (
   models: NativeModels,
   sharedNames: Readonly<Record<string, string>>
@@ -502,8 +477,6 @@ const shareShapes = (
     Arr.groupBy(keyOf)
   );
 
-  // Each shared shape's new home: the top-level type it matches, or a name
-  // of its own, from its last path segment outward until no other takes it.
   const homes = new Map<string, readonly string[]>();
   const taken = new Set(topLevel.map((declaration) => declaration.path[0]));
   const pending: { key: string; path: readonly string[]; depth: number }[] = [];
@@ -542,8 +515,6 @@ const shareShapes = (
     pending.splice(0, pending.length, ...next);
   }
 
-  // A declaration's new path: its shape's home, or its old path under its
-  // parent's new path.
   const moved = new Map<string, readonly string[]>();
   const newPath = (path: readonly string[]): readonly string[] => {
     const key = path.join(".");

@@ -32,7 +32,6 @@ class WelcomeViewModelTest {
 
     private val account = FakeAccountRepository(signedIn = false)
     private val controller = SignInController(account)
-    // Built lazily so viewModelScope picks up the test main dispatcher, which the rule sets after construction.
     private val viewModel by lazy { WelcomeViewModel(account, controller) }
 
     @Test

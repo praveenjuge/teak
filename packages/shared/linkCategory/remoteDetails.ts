@@ -1,7 +1,6 @@
 import type { LinkCategory, LinkCategoryDetail } from "../linkCategories";
 import type { RawSelectorMap } from "./providers/common";
 
-/** The sites the Core Worker asks for a link's details. */
 export type RemoteSource =
   | "apple_music"
   | "arxiv"
@@ -9,7 +8,6 @@ export type RemoteSource =
   | "spotify"
   | "wikipedia";
 
-/** What a site told the Core Worker about a link, kept on its card. */
 export interface RemoteDetails {
   facts?: LinkCategoryDetail[];
   imageUrl?: string;

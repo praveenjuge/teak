@@ -15,13 +15,11 @@ import { type BackgroundEnv, workflowOrigin } from "../workflows/runtime";
 import { onceEffectSteps } from "../workflows/step";
 import { withWorkflowTelemetry } from "../workflows/telemetry";
 
-/** A card the vault claimed for its AI backfill, at its claimed revision. */
 export type BackfillCard = {
   cardId: string;
   rev: number;
 } & WorkflowOriginParams;
 
-/** Runs a claimed card's AI steps: one `AiBackfillLane` attempt. */
 export const backfillCard = Effect.fn("aiBackfill.card")(function* (
   env: BackgroundEnv,
   message: BackfillCard,
@@ -41,8 +39,6 @@ export const backfillCard = Effect.fn("aiBackfill.card")(function* (
     })
   );
   if (result.mode === "completed" && result.cardType === "link") {
-    // A podcast episode, which card processing left untranscribed while its
-    // AI metadata waited, then the screenshot and the text in its images.
     yield* podcastTranscriptSteps(job, onceEffectSteps, {
       keepTranscript: true,
     });

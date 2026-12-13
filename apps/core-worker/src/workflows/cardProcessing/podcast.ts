@@ -116,7 +116,6 @@ const loadEligibleCard = Effect.fn(function* (
   ) {
     return miss("not_podcast") as EligibleCard | PodcastOutcome;
   }
-  // The backend keeps a transcript in its text rows, with only its length on the card.
   if (options.keepTranscript && card.aiTranscriptCharCount) {
     return miss("already_transcribed") as EligibleCard | PodcastOutcome;
   }
@@ -185,8 +184,6 @@ export const transcribeFoundEpisode = Effect.fn(
     fileName: "episode",
     role: "podcast-audio",
   });
-  // Registered and on the card before anything is written, so account and
-  // card deletion find it while it exists.
   yield* ensureObjectOwnership(job, job.origin.vault, key);
   yield* cardWrites(job).trackPodcastAudio({
     cardId: job.cardId,
@@ -194,8 +191,6 @@ export const transcribeFoundEpisode = Effect.fn(
     stored: true,
   });
   const transcribe = Effect.gen(function* () {
-    // The run's bucket goes through the deletion gate, so account deletion
-    // can fence the key and abort an upload in flight.
     const download = yield* downloadEpisodeToR2(
       job.env.BUCKET,
       key,

@@ -55,7 +55,6 @@ test("open a tag's cards, then rename, merge and delete it everywhere", async ({
     screen.getByText("Renamed “design” to “Design Systems”", { exact: true })
   ).toBeVisible({ timeout: 30_000 });
   await expect(tagRow("design systems")).toBeVisible();
-  // Tags lists it as it was typed, while its link narrows by the key.
   await expect(
     screen.getByText("Design Systems", { exact: true })
   ).toBeVisible();
@@ -70,7 +69,6 @@ test("open a tag's cards, then rename, merge and delete it everywhere", async ({
     screen.getByText("Merged “web” into “Design Systems”", { exact: true })
   ).toBeVisible({ timeout: 30_000 });
   expect(await tagsOf(alpha)).toEqual(["Design Systems"]);
-  // Merged cards take the target's casing.
   expect(await tagsOf(gamma)).toEqual(["Design Systems"]);
 
   await screen.getByRole("button", "More for Design Systems").click();

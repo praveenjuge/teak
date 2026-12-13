@@ -50,7 +50,6 @@ export type ArchivedFilter = (typeof ARCHIVED_FILTERS)[number];
 export const invalidInput = (message: string) =>
   new V1Error(400, "INVALID_INPUT", message);
 
-/** `parseOptionalString` (publicApi/validation.ts): trimmed, or undefined. */
 export const parseOptionalString = (value: unknown): string | undefined => {
   if (typeof value !== "string") {
     return;
@@ -59,7 +58,6 @@ export const parseOptionalString = (value: unknown): string | undefined => {
   return trimmed ? trimmed : undefined;
 };
 
-/** A missing `limit` takes the default; one above the maximum is clamped. */
 export const parseLimit = (raw: string | null): number => {
   if (raw === null) {
     return PUBLIC_API_DEFAULT_LIMIT;
@@ -230,7 +228,6 @@ const checkDates = (params: URLSearchParams) => {
   return { createdAfter, createdBefore };
 };
 
-/** `parseCardsQueryOptions`: every check, in order. */
 export const parseCardsQueryOptions = (
   params: URLSearchParams
 ): CardsQueryOptions => {

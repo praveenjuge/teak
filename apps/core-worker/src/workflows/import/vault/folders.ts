@@ -11,12 +11,6 @@ import { readLiveFolders } from "../../../backend/folders/queries";
 import { folders } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";
 
-// The folders an imported card names (`newImportFolderCache` and
-// `getOrCreateImportFolderIds` in `folder/folders.ts`): a live manual folder
-// of that name, or a new one while the account has room. A smart folder of
-// the name, or a name past the cap, files nothing. One batch keeps a cache
-// so its cards don't look a folder up twice.
-
 type FolderDoc = Doc<"folders">;
 
 export interface ImportFolderCache {
@@ -28,7 +22,6 @@ export const newImportFolderCache = (): ImportFolderCache => ({
   ids: new Map(),
 });
 
-/** A copy of the cache, to put back when the card it served rolls back. */
 export const snapshotImportFolderCache = (
   cache: ImportFolderCache
 ): ImportFolderCache => ({
@@ -44,7 +37,6 @@ export const restoreImportFolderCache = (
   cache.count = snapshot.count;
 };
 
-/** The first live folder with this name key (`by_userId_and_nameKey`). */
 const liveFolderNamed = (
   ctx: WriteContext,
   nameKey: string
@@ -56,7 +48,6 @@ const liveFolderNamed = (
     )
     .find((folder) => folder.deletingAt === undefined);
 
-/** `getOrCreateImportFolderIds`. */
 export const getOrCreateImportFolderIds = (
   ctx: WriteContext,
   names: readonly string[],

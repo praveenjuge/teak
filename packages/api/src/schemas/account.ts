@@ -1,11 +1,6 @@
 import { Schema } from "effect";
 import { strictStruct } from "../schema";
 
-// What the account operations take and answer, as Effect Schema: the backend
-// checks request bodies with them and the OpenAPI document describes both
-// from them. Every one is `access: "session"` but
-// `getAuthConfig`, which needs no sign-in.
-
 export const AuthConfig = Schema.Struct({
   primary: Schema.Literal("workos"),
   signupsDisabled: Schema.Boolean,

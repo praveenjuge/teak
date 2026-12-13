@@ -103,7 +103,6 @@ describe("coreWorkerConfigs matches the deployed Worker", () => {
     ].filter(Boolean);
     expect(names.length).toBeGreaterThan(0);
     expect(names.every((name) => name.startsWith("teak-local-"))).toBe(true);
-    // Every consumer's dead-letter queue is one the Worker also consumes.
     const consumed = new Set(worker.queues.consumers.map((c) => c.queue));
     for (const consumer of worker.queues.consumers) {
       if (consumer.dead_letter_queue) {

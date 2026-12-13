@@ -183,7 +183,6 @@ const requireUploadKey = Effect.fn("requireUploadKey")(function* (
   }
 });
 
-/** The PostHog map ID in a bundle's posthog-meta.properties. */
 export const mapIdOf = (properties: string) =>
   /^io\.posthog\.proguard\.mapid=(.*)$/m.exec(properties)?.[1]?.trim() ?? "";
 
@@ -202,7 +201,6 @@ const verify = Effect.fn("androidRelease.verify")(function* () {
     BUNDLE,
     "base/manifest/AndroidManifest.xml",
   ]);
-  // The proto manifest keeps the version code as text, which is all this reads.
   if (!manifest.includes(code)) {
     return yield* new ScriptFailure({
       message: `The bundle's manifest doesn't carry version code ${code}.`,
@@ -299,8 +297,6 @@ const download = Effect.fn("androidRelease.download")(function* () {
   yield* output({ dir });
 });
 
-// No proof means production already served a newer version, or the
-// read-back failed after Play accepted the release (a warning).
 const attachProof = Effect.fn("androidRelease.attachProof")(function* () {
   const fs = yield* FileSystem.FileSystem;
   const proof = yield* env("PROOF");

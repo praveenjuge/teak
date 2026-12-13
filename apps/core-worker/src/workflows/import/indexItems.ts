@@ -13,7 +13,6 @@ export function normalizeIndexItem(
 ) {
   return Result.try(() => {
     const card = validateImportCard(raw);
-    // Two addresses for one page (`www.`, tracking parameters) count once.
     const seenKey = card.url ? (urlKey(card.url) ?? card.url) : undefined;
     if (seenKey && seenUrls.has(seenKey)) {
       return {
@@ -56,19 +55,15 @@ export function normalizeIndexItem(
       isArchived: card.isArchived,
       metadataTitle: card.metadataTitle,
       folders: card.folders,
-      // Only a link with highlights carries them.
       ...(card.highlights ? { highlights: card.highlights } : {}),
       colors: card.colors,
       importedCreatedAt: card.createdAt,
-      // Only a card saved again carries it; no archive made before re-saves
-      // existed has one.
       ...(card.savedAt !== undefined &&
       card.createdAt !== undefined &&
       card.savedAt > card.createdAt
         ? { importedSavedAt: card.savedAt }
         : {}),
       importedCompletedAt: card.completedAt,
-      // Only a pinned card carries it.
       ...(card.pinPosition === undefined
         ? {}
         : { importedPinPosition: card.pinPosition }),

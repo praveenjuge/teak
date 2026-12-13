@@ -53,10 +53,8 @@ private func request() -> AuthKitRequest {
         let mode = try AuthMode.parse(current)
         #expect(mode.requiresUpdate(appVersion: "1.0.97"))
         #expect(!mode.requiresUpdate(appVersion: "1.0.98"))
-        // A cached or older response without minimums never blocks the app.
         let older = Data(#"{"primary":"workos","signupsDisabled":false,"authKitClientId":"\#(Fixture.clientId)"}"#.utf8)
         #expect(try !AuthMode.parse(older).requiresUpdate(appVersion: "0.0.1"))
-        // The cache round trip keeps the minimum.
         #expect(try AuthMode.parse(JSONEncoder().encode(mode)) == mode)
     }
 }
@@ -335,7 +333,6 @@ private let bootstrapURL = URL(string: "https://api.example.test")!
         #expect(transport.count == 1)
     }
 
-    // The messages are closures: arguments are evaluated before `.english` applies.
     @Test(arguments: [("verify_email", { @Sendable in TeakMessages.verifyEmail }),
                       ("frozen", { @Sendable in TeakMessages.signupsPaused }),
                       ("quarantined", { @Sendable in TeakMessages.vaultUnavailable })])
@@ -406,7 +403,6 @@ final class Counter: @unchecked Sendable {
                    "minimumAppVersions": ["android": "1.0.0", "apple": minimum]])
         }
         let api = TeakAPI(baseURL: config.apiURL, transport: transport) { _ in nil }
-        // Nothing cached yet, so only the server's answer can stop the save.
         await #expect(throws: TeakError.self) { try await TeakServices.requireCurrentVersion(using: api, config: config) }
         #expect(TeakServices.requiresUpdate(config: config), "the answer is cached for the app and the extensions")
         minimum = "1.0.97"

@@ -26,10 +26,6 @@ mock.module("react", () => ({
 
 const originalFetch = global.fetch;
 
-/**
- * `fetch` answering with what `impl` resolves to: tests describe answers
- * as `{ ok, status, headers }`, and the upload reads them as `Response`s.
- */
 export const answeringWith =
   (impl: (...args: any[]) => any) =>
   async (...args: any[]): Promise<Response> => {
@@ -107,7 +103,6 @@ afterAll(() => {
   global.URL = originalURL;
 });
 
-/** Upload steps over Promise mocks, as the Effects the hook takes. */
 export const viaPromises = <D extends object>(dependencies: D): any =>
   Object.fromEntries(
     Object.entries(dependencies).map(([name, step]) => [

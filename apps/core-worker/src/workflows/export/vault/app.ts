@@ -33,7 +33,6 @@ export const EXPORT_APP_WRITES: AppWrites = {
 };
 
 export const EXPORT_ACCOUNT_WRITES: AccountWrites = {
-  /** `readExportDownloadUrl`: a link for the advertised 15 minutes, or null. */
   "dataExport:getExportDownloadUrl": accountWrite(
     Schema.Struct({ jobId: DocumentId }),
     (ctx, { jobId }) =>

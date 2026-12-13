@@ -8,7 +8,6 @@ export const CARD_EMBEDDING_MODEL = "@cf/google/embeddinggemma-2";
 export const CARD_EMBEDDING_DIMENSIONS = 768;
 export const CARD_EMBEDDING_VERSION = 2;
 
-/** Rough per-token costs, measured on EmbeddingGemma's tokenizer. */
 const ASCII_TOKEN_COST = 1 / 3;
 const OTHER_TOKEN_COST = 1.2;
 /**
@@ -50,12 +49,6 @@ export const VECTOR_DELETE_MAX_IDS = 100;
  * back with values or full metadata, so queries ask for neither.
  */
 export const VECTOR_QUERY_MAX_TOP_K = 100;
-/**
- * The card type each vector carries as `type` metadata. The index needs a
- * string metadata index on `type` for queries to filter on it, and a vector
- * written before that index existed is filtered only once it is upserted
- * again (architecture.mdx, "Search by meaning in detail").
- */
 export const VECTOR_TYPE_METADATA_KEY = "type";
 export const isVectorCardType = (value: unknown): value is string =>
   typeof value === "string" && /^[a-z]{1,32}$/.test(value);
@@ -64,10 +57,6 @@ export const VECTOR_ID_MAX_BYTES = 64;
 export const VECTOR_QUERY_MAX_CHARS = 500;
 
 export interface FilesEmbedUpsertParams {
-  /**
-   * Card ids and the card text to embed, already built by the backend, with the
-   * card's type to store as metadata (absent from callers that predate it).
-   */
   items: Array<{ id: string; text: string; type?: string }>;
   namespace: string;
   shard: number;
@@ -101,7 +90,6 @@ export interface FilesVectorQueryResult {
 
 export interface FilesVectorSimilarParams {
   id: string;
-  /** Its owner's namespace; a vector in any other namespace is not found. */
   namespace: string;
   shard: number;
   topK: number;
@@ -109,7 +97,6 @@ export interface FilesVectorSimilarParams {
 
 export interface FilesVectorSimilarResult {
   found: boolean;
-  /** Closest first, without the card itself. */
   matches: Array<{ id: string; score: number }>;
 }
 

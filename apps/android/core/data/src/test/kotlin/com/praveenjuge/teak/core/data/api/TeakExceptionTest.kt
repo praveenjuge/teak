@@ -7,7 +7,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Apple's AppAPITests check the same codes. */
 class TeakExceptionTest {
     @Test
     fun `known codes use the catalog's words`() {
@@ -23,7 +22,6 @@ class TeakExceptionTest {
         assertEquals(UiText.verbatim("Plain"), TeakException(null, "Plain").text)
     }
 
-    /** Folder errors come as `INVALID_INPUT` with English words; they're matched by those words, as on the web. */
     @Test
     fun `folder errors sent with a general code use the catalog's words`() {
         assertEquals(

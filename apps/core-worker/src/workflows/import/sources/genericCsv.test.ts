@@ -40,7 +40,6 @@ describe("parseGenericCsv", () => {
       "Row 4 has no url",
       "https://example.com/safe",
     ]);
-    // The label names the row's title, so the error carries the row number.
     expect(items[2]?.label).toBe("No link");
   });
 

@@ -11,7 +11,6 @@ export interface DemoCard {
   aiTags?: string[];
   colors?: string[];
   content?: string;
-  /** A video's or a recording's length, shown in its badge. */
   duration?: string;
   favicon?: string;
   favorite?: boolean;
@@ -24,10 +23,8 @@ export interface DemoCard {
   url?: string;
 }
 
-/** A note this short and without a heading line is set large, as in the web app. */
 export const SHORT_NOTE = 80;
 
-/** A note's first line is its heading, as in the web app's grid. */
 export const noteParts = (content = "") => {
   const breakAt = content.indexOf("\n");
   return breakAt === -1

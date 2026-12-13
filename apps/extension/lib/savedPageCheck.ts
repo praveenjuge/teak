@@ -60,12 +60,6 @@ const badgeUrl = (url?: string): string | null => {
   return parsed.toString();
 };
 
-/**
- * The saved-page badge: whether each tab's page is in Teak, checked a moment
- * after the tab settles, cached per account for a few minutes, and kept
- * within a request budget so saves and the popup keep the rest. Time runs on
- * Effect's Clock, so tests move it with TestClock.
- */
 export const makeSavedPageCheck = ({
   owner,
   paint,
@@ -75,7 +69,6 @@ export const makeSavedPageCheck = ({
 }: SavedPageCheckDependencies) =>
   Effect.gen(function* () {
     const scope = yield* Effect.scope;
-    // One pending check per tab: a newer one interrupts it.
     const timers = yield* FiberMap.make<number>();
     const generations = new Map<number, number>();
     const shownUrls = new Map<number, string>();
@@ -247,7 +240,6 @@ export const makeSavedPageCheck = ({
           ? writeCache(account, key, true).pipe(Effect.ignore)
           : Effect.void;
       },
-      /** Whether a save holds the tab's badge, as the shortcut does. */
       isHeld: (tabId: number) => Boolean(holds.get(tabId)),
       hold: (tabId: number) => {
         holds.set(tabId, (holds.get(tabId) ?? 0) + 1);
@@ -271,10 +263,6 @@ export const makeSavedPageCheck = ({
           generations.delete(tabId);
           shownUrls.delete(tabId);
         }),
-      /**
-       * Drops every cached answer, so the next check asks Teak again: the
-       * library changed somewhere else.
-       */
       dropAnswers,
       clear: (tabIds: number[]) =>
         Effect.andThen(

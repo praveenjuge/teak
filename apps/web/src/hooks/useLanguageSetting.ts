@@ -58,7 +58,6 @@ export function useLanguageSetting(): LanguageSetting | null {
             Effect.ignore,
             Effect.andThen(
               Effect.sync(() => {
-                // `t` still speaks the language the person came from.
                 toast.error(t("changeFailed"), { id: TOAST_IDS.language });
                 return false;
               })

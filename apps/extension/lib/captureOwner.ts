@@ -9,10 +9,8 @@ const baseUrl = (url: string) => {
   return `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
 };
 
-/** The Teak API base URL: an origin, or an origin and a path such as `/api`. */
 export const teakSite = () => baseUrl(getApiUrl());
 
-/** Development builds keep each API's sign-in apart in storage. */
 export const siteStorageKey = (name: string) =>
   import.meta.env.DEV ? `${name}:${teakSite()}` : name;
 export const captureOwnerKey = () => siteStorageKey("teakOAuthOwner");

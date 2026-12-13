@@ -118,7 +118,6 @@ class FoldersViewModel @Inject constructor(
         }
     }
 
-    /** Deletes right away, as the web does, with Undo in the note. */
     fun delete(folder: Folder) {
         viewModelScope.launch {
             catchingFailures { repository.delete(folder.id) }

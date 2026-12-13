@@ -39,7 +39,6 @@ export const rendererUnavailable = (message: string): Response =>
     { status: INSTANCE_BUSY_STATUS }
   );
 
-/** The container's busy answer (CONTAINER_BUSY_STATUS), as INSTANCE_BUSY_STATUS. */
 const asInstanceAnswer = (response: Response): Response =>
   response.status === CONTAINER_BUSY_STATUS
     ? new Response(response.body, {

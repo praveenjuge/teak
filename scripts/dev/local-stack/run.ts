@@ -26,13 +26,7 @@ const ROOT = join(import.meta.dir, "../../..");
 type Env = Record<string, string | undefined>;
 
 export interface LocalStackOptions<E = never, R = never> {
-  /** Keep state, use real services where it can, and seed the dev account. */
   dev?: boolean;
-  /**
-   * Runs once the stack is up, with the environment it runs under; the stack
-   * stops when it ends and its result is the exit code. Without it, the
-   * stack runs until it exits.
-   */
   whileUp?: (env: Env) => Effect.Effect<number, E, R>;
 }
 
@@ -41,7 +35,6 @@ const errorMessage = (cause: Cause.Cause<unknown>) => {
   return error instanceof Error ? error.message : String(error);
 };
 
-/** Starts the stack, runs `whileUp` or waits for it to exit, and stops it. */
 export const localStack = <E = never, R = never>({
   dev = false,
   whileUp,
@@ -92,7 +85,6 @@ export const localStack = <E = never, R = never>({
       yield* stack.exited;
       return 1;
     });
-    // Closing the scope stops every member and removes the stack's record.
     return yield* run.pipe(
       Effect.scoped,
       Effect.catchCause((cause) =>

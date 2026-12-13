@@ -53,8 +53,6 @@ export default defineConfig(({ mode }) => ({
       issues: { enabled: true },
     },
     env: {
-      // Put with `cf workers secrets put`; a deploy fails while one is
-      // missing. Locally they come from the process environment.
       VITE_PUBLIC_WORKOS_REDIRECT_URI: bindings.secret(),
       WORKOS_CLIENT_ID: bindings.secret(),
       WORKOS_COOKIE_PASSWORD: bindings.secret(),
@@ -65,7 +63,6 @@ export default defineConfig(({ mode }) => ({
       CORE_WORKER: bindings.worker({
         worker: CORE_WORKERS[mode ?? ""] ?? "core-worker",
       }),
-      // Error reports name the Worker version that failed.
       CF_VERSION_METADATA: bindings.versionMetadata(),
       ...(mode === "development" ? localWorkosApi() : {}),
     },

@@ -1,7 +1,3 @@
-/*
- * Teak's tokens (apps/web/src/styles/theme.css), under the host's own style
- * variables when it sends them, so cards sit in Claude or ChatGPT natively.
- */
 :root {
   --teak-bg: var(--color-background-primary, oklch(1 0 0));
   --teak-surface: var(--color-background-secondary, oklch(0.985 0.002 264));

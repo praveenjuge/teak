@@ -1,12 +1,8 @@
 import type { VaultDb } from "../reads/context";
 import { vaultRow, vaultRun } from "./vaultSql";
 
-// `vault_meta`: facts about the vault itself, one text value per key
-// (`created_at`, `locale`, `setup_started_at`, …).
-
 type Vault = Pick<VaultDb, "sql">;
 
-/** The value stored under `key`, or undefined. */
 export const readMeta = (vault: Vault, key: string): string | undefined => {
   const { sql } = vault;
   return vaultRow<{ value: string }>(
@@ -14,7 +10,6 @@ export const readMeta = (vault: Vault, key: string): string | undefined => {
   )?.value;
 };
 
-/** Stores `value` under `key`, replacing what was there. */
 export const writeMeta = (vault: Vault, key: string, value: string) => {
   const { sql } = vault;
   vaultRun(
@@ -22,7 +17,6 @@ export const writeMeta = (vault: Vault, key: string, value: string) => {
   );
 };
 
-/** Stores `value` under `key` unless something is there already. */
 export const addMeta = (vault: Vault, key: string, value: string) => {
   const { sql } = vault;
   vaultRun(
@@ -30,7 +24,6 @@ export const addMeta = (vault: Vault, key: string, value: string) => {
   );
 };
 
-/** Removes `key`: whether it was there. */
 export const deleteMeta = (vault: Vault, key: string): boolean => {
   const { sql } = vault;
   return (

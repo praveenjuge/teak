@@ -9,15 +9,10 @@ import teakSkillMarkdown from "../../../../../plugins/teak/skills/teak/SKILL.md"
  */
 export const TEAK_SKILL_URI = "skill://teak/SKILL.md";
 
-/** The plugin's skill, validated: frontmatter, name and paths. */
 export const teakSkill: Effect.Effect<Skill.Skill> = Skill.fromFiles({
   "SKILL.md": teakSkillMarkdown,
 }).pipe(Effect.orDie);
 
-/**
- * Registers the Teak skill on a request's server. The file is served as the
- * plugin has it, byte for byte, once `teakSkill` has checked it.
- */
 export const skillRegistrations: Layer.Layer<
   never,
   never,

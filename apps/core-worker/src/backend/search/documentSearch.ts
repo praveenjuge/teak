@@ -34,7 +34,6 @@ import {
 
 const SEARCH_TOO_BROAD = "search_too_broad";
 
-/** `searchTooBroad()`: clients see `INVALID_INPUT` and the message. */
 export const searchTooBroad = () =>
   new ReadError({
     code: "INVALID_INPUT",
@@ -82,7 +81,6 @@ const indexFilters = (
 const matchLimitOf = (limit: number) =>
   Math.min(SEARCH_INDEX_RESULT_LIMIT, Math.max(1, limit));
 
-/** Cards for documents, in order, kept while they pass, up to the limit. */
 const keepSearchDocuments = (
   ctx: Pick<ReadContext, "vault">,
   args: DocumentSearchArgs,
@@ -119,7 +117,6 @@ const keepSearchDocuments = (
   return { cardsById, matchLimit };
 };
 
-/** `searchCardsByDocument`: cards whose search text holds a query term. */
 export const searchCardsByDocument = (
   ctx: Pick<ReadContext, "vault">,
   args: DocumentSearchArgs
@@ -169,10 +166,6 @@ export const searchCandidateOf = (
   searchableText,
 });
 
-/**
- * `searchCandidatesByDocument`: matches decided from their search
- * documents, so only a page's own cards are loaded.
- */
 export const searchCandidatesByDocument = (
   ctx: Pick<ReadContext, "vault">,
   args: Omit<DocumentSearchArgs, "searchTexts"> & {
@@ -221,7 +214,6 @@ export const searchCandidatesByDocument = (
   return Array.from(found.values());
 };
 
-/** `searchCardsByOcrText`: cards whose image text holds a query term. */
 export const searchCardsByOcrText = (
   ctx: Pick<ReadContext, "vault">,
   args: DocumentSearchArgs
@@ -244,10 +236,6 @@ export const searchCardsByOcrText = (
 
 const TRANSCRIPT_SEARCH_READ_BUDGET_CHARS = 2 * 1024 * 1024;
 
-/**
- * `movedTranscriptSearchText`: the search text of a card whose transcript
- * moved to `cardTextContents`, which the card's own fields miss.
- */
 export const movedTranscriptSearchText = (ctx: Pick<ReadContext, "vault">) => {
   let remaining = TRANSCRIPT_SEARCH_READ_BUDGET_CHARS;
   return (card: CardDoc): string | undefined => {
@@ -260,7 +248,6 @@ export const movedTranscriptSearchText = (ctx: Pick<ReadContext, "vault">) => {
   };
 };
 
-/** `matchesSearchIndexFilters`: a card as the search index filters it. */
 const matchesSearchIndexFilters = (
   card: CardDoc,
   args: Pick<
@@ -279,10 +266,6 @@ const matchesSearchIndexFilters = (
   (args.urlHost === undefined ||
     (cardSiteHost(card) ?? undefined) === args.urlHost);
 
-/**
- * `loadSemanticMatches`: cards a meaning ranking names that pass the
- * search's filters, added to `cardsById` when they score high enough.
- */
 export const loadSemanticMatches = (
   ctx: Pick<ReadContext, "vault">,
   args: Pick<
@@ -354,7 +337,6 @@ const FILE_TEXT_SEARCH_LIMIT = (4 * 1024 * 1024) / SEARCH_PREFIX_MAX_BYTES;
 const TEXT_KIND_BY_CARD_TYPE: Partial<Record<string, "article" | "document">> =
   { document: "document", link: "article" };
 
-/** `addCardsFoundByFileText`: cards found by a file's or article's text. */
 const addCardsFoundByFileText = (
   ctx: Pick<ReadContext, "vault">,
   args: DocumentSearchArgs,

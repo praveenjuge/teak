@@ -97,7 +97,6 @@ describe("applyTagOperationToSummary", () => {
       { name: "web", count: 3 },
       { name: "ux", count: 2 },
     ]);
-    // A merge into itself is refused, so it changes nothing here.
     expect(
       applyTagOperationToSummary(
         items,

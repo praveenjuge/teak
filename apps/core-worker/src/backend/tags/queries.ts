@@ -5,14 +5,9 @@ import { tagOperations } from "../vault/schema";
 import { vaultDocument, vaultDocumentById, vaultRows } from "../vault/vaultSql";
 import { TAGS_CHANGED_KEY } from "./tagRows";
 
-// Tags: each tag's cards out of Archive and Trash, counted from their tag
-// rows (`card_search_tags_tag_deleted_archived_saved`), tag operations
-// (`tag/tagOperations.ts`) and `/v1`'s tag listing.
-
 type VaultReader = Pick<ReadContext, "vault">;
 type TagOperationDoc = Doc<"tagOperations">;
 
-/** The most tags a list holds; past it the list says it is incomplete. */
 const MAX_TAGS_LISTED = 3000;
 
 export interface TagCountItem {
@@ -21,14 +16,8 @@ export interface TagCountItem {
   name: string;
 }
 
-/**
- * Every tag with its active cards, most first, then by name, and the casing
- * it was last typed in where that differs from its key.
- */
 const countTags = (ctx: VaultReader) => {
   const { sql } = ctx.vault;
-  // Each row's label is that of the tag's most recently changed row that
-  // has one.
   const rows = vaultRows<{ count: number; label: string | null; name: string }>(
     sql`SELECT tag AS name, count(*) AS count, (SELECT l.label FROM card_search_tags l WHERE l.tag = card_search_tags.tag AND l.label IS NOT NULL AND l.is_deleted IS NULL AND l.is_archived IS NULL ORDER BY l.source_updated_at DESC, l.creation_time DESC LIMIT 1) AS label FROM card_search_tags WHERE is_deleted IS NULL AND is_archived IS NULL GROUP BY tag`
   );
@@ -49,20 +38,17 @@ const countTags = (ctx: VaultReader) => {
   };
 };
 
-/** When a tag row last changed: the list's `computedAt`. */
 const tagsChangedAt = (ctx: VaultReader): number => {
   const value = readMeta(ctx.vault, TAGS_CHANGED_KEY);
   return value === undefined ? 0 : Number(value);
 };
 
-/** `tags:listTagSummary`: the tag list, counted now. */
 export const listTagSummary = (ctx: VaultReader) => ({
   ...countTags(ctx),
   computedAt: tagsChangedAt(ctx),
   isRefreshing: false,
 });
 
-/** `/v1/tags`: each tag's name and count. */
 export const listTags = (ctx: VaultReader) => {
   const { items, isComplete } = countTags(ctx);
   return {
@@ -71,7 +57,6 @@ export const listTags = (ctx: VaultReader) => {
   };
 };
 
-/** `TagOperationSummary`. */
 export interface TagOperationSummary {
   _id: string;
   changed: number;
@@ -87,7 +72,6 @@ export interface TagOperationSummary {
   updatedAt: number;
 }
 
-/** `toTagOperationSummary`. */
 const tagOperationSummary = (
   operation: TagOperationDoc
 ): TagOperationSummary => ({
@@ -107,7 +91,6 @@ const tagOperationSummary = (
     : { completedAt: operation.completedAt }),
 });
 
-/** `getTagOperationForUser`. */
 export const getTagOperation = (
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   operationId: string

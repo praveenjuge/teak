@@ -19,10 +19,6 @@ import {
   takeCardList,
 } from "./list";
 
-// The card reads the apps make outside search: the latest cards, one card,
-// pinned cards, and whether an empty view hides cards.
-
-/** One of the caller's cards, by ID, or null. */
 export const readOwnCard = (
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   cardId: string
@@ -84,7 +80,6 @@ export const CARD_READS: AppReads = {
 
   "cards:getCardByUrlId": appRead(
     Schema.Struct({ id: Schema.String }),
-    // A URL can hold anything; a string that names no card finds nothing.
     (ctx, args) => cardDetail(ctx, args.id.trim())
   ),
 
@@ -112,8 +107,6 @@ export const CARD_READS: AppReads = {
       if (!ctx.teakUserId) {
         return false;
       }
-      // Asked only when the view shows no cards, so the newest card left in
-      // the range, if any, is a hidden one.
       if (args.folderId) {
         const folder = vaultDocument<{ userId: string }>(
           ctx.vault,

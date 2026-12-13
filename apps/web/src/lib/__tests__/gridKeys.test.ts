@@ -6,8 +6,6 @@ import {
   gridKeyAction as keyActionOn,
 } from "../gridKeys";
 
-// A grid lists the cards of its view: Trash holds deleted cards, Archive
-// archived ones.
 const cardIn = (context: GridKeyContext): ActionCard => ({
   isArchived: context.view === "archive" || undefined,
   isDeleted: context.view === "trash" || undefined,

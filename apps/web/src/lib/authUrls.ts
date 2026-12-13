@@ -5,7 +5,6 @@ export const SIGN_IN_ROUTES: ReadonlySet<string> = new Set([
   SIGN_UP_PATH,
 ]);
 
-/** Where sign-in returns to: a path on this origin. */
 export const NEXT_PARAM = "next";
 
 /**
@@ -37,10 +36,8 @@ const signInSearch = ({ next, reauth, renew }: SignInOptions) => {
   return search ? `?${search}` : "";
 };
 
-/** The sign-in route as a path, such as `/sign-in?renew=1&next=%2Fsettings`. */
 export const signInPath = (options: SignInOptions = {}): string =>
   `${SIGN_IN_PATH}${signInSearch(options)}`;
 
-/** The sign-in route on `origin`. */
 export const signInUrl = (origin: string, options: SignInOptions = {}): URL =>
   new URL(signInPath(options), origin);

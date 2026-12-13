@@ -11,10 +11,6 @@ import type { CardWithUrls } from "./types";
 
 const URL_SCHEME_REGEX = /^https?:\/\/(www\.)?/;
 
-/**
- * A picture much wider than its tile, such as an OG image, stays centered;
- * a taller one, such as a page screenshot, keeps its top.
- */
 const WIDE_IMAGE = 1.4;
 const isWide = ({ size }: LinkCardImage) =>
   Boolean(size && size.height > 0 && size.width / size.height > WIDE_IMAGE);
@@ -35,7 +31,6 @@ export function LinkCardBody({
   title: string;
 }) {
   const hostname = urlHostForDisplay(card.url);
-  // The server checked the price; a page that named no currency sends null.
   const price = card.linkPrice;
   const priceLabel = price
     ? formatLinkPrice({

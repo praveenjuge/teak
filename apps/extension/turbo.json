@@ -5,8 +5,6 @@
       "env": ["VITE_PUBLIC_API_URL", "WXT_POSTHOG_PROJECT_TOKEN"],
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.local"]
     },
-    // public/_locales and theme.css, git-ignored, from packages/i18n and the
-    // web app's theme (scripts/repo/extension-*.ts).
     "generate": {
       "inputs": [
         "$TURBO_ROOT$/packages/i18n/**",

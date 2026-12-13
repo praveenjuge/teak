@@ -12,7 +12,6 @@ import { asGlobalFailure } from "../../../services/globalDatabase";
 // (`account_storage_objects`), so it is registered before the vault's
 // transaction opens (`prepare`); the transaction answers.
 
-/** A key another account owns, or a registration for someone else. */
 export class StorageOwnerConflict extends Schema.TaggedError<StorageOwnerConflict>()(
   "StorageOwnerConflict",
   { message: Schema.String }
@@ -21,7 +20,6 @@ export class StorageOwnerConflict extends Schema.TaggedError<StorageOwnerConflic
 const ownerConflict = () =>
   Effect.fail(new StorageOwnerConflict({ message: "storage_owner_conflict" }));
 
-/** `accountClosedOrClosing`. */
 const accountClosedOrClosing = Effect.fnUntraced(function* (
   bg: BackgroundContext
 ) {
@@ -40,11 +38,6 @@ const accountClosedOrClosing = Effect.fnUntraced(function* (
   return (owner?.deletedAt ?? null) !== null;
 });
 
-/**
- * `registerOwnedObject`: records that the vault's owner owns `key`, unless
- * the account is closed or closing (false). A key another account owns is
- * refused.
- */
 export const registerOwnedObject = Effect.fn("storage.registerOwnedObject")(
   function* (
     bg: BackgroundContext,
@@ -58,7 +51,6 @@ export const registerOwnedObject = Effect.fn("storage.registerOwnedObject")(
       try: () => assertKeyInNamespace(bg.env, key),
       catch: (error): unknown => error,
     });
-    // A vault registers keys for its own owner only.
     if (userId !== bg.teakUserId) {
       return yield* ownerConflict();
     }
@@ -89,11 +81,6 @@ export const registerOwnedObject = Effect.fn("storage.registerOwnedObject")(
   }
 );
 
-/**
- * A run's registration of a key it is about to upload: false when the
- * account is closed or closing (it may have started closing since the key
- * was registered), so nothing may be uploaded.
- */
 export const registerObjectInVault = (
   call: VaultCall,
   args: Parameters<typeof registerOwnedObject>[1]

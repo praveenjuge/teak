@@ -6,7 +6,6 @@ import { Yaml } from "effect/encoding";
 
 const ROOT = join(import.meta.dir, "../..");
 
-/** What Agent Skills tools need from a SKILL.md's frontmatter. */
 const Frontmatter = Schema.Struct({
   description: Schema.String,
   name: Schema.String,

@@ -298,8 +298,6 @@ export const Card = memo(function Card({
   const copyLabel = cardActionLabel("copy", card);
   const copyMenuLabel = copyLabel ? t(`menu.${copyLabel}`) : "";
 
-  // While cards are selected, F, T, E and Delete act on the selection, so
-  // only the keys that still act on this card show.
   const shortcutFor = (action: CardActionId) =>
     isSelectionMode && !actsWhileSelecting(action)
       ? undefined
@@ -441,8 +439,6 @@ export const Card = memo(function Card({
               aria-label={getCardAccessibleLabel(card, tLabel, tLinkTitle)}
               aria-pressed={isSelectionMode ? Boolean(isSelected) : undefined}
               className={cn(
-                // The focus and selection rings sit on the tile itself (see
-                // CARD_SURFACE), so a link's name line stays outside them.
                 "relative scroll-my-20 rounded-2xl border-0 bg-transparent p-0 contain-layout contain-style outline-none",
                 isOptimistic ? "cursor-default opacity-70" : "cursor-pointer",
                 card.isDeleted && "opacity-60"
@@ -589,11 +585,6 @@ export const Card = memo(function Card({
   );
 });
 
-/**
- * A card's favorite and done marks, in one spot on every card: its bottom
- * right corner, or the end of a link's or document's footer. Pinned cards
- * have their own row, so they carry no mark.
- */
 function CardMarks({
   doneLabel,
   isFavorited,

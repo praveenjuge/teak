@@ -25,9 +25,6 @@ import {
   TeakSync,
 } from "./sync";
 
-// An app's end of offline sync (`./sync.ts`): the journal on the device and
-// the short-lived connection that sends it to the vault.
-
 /**
  * The device's own handlers do nothing: the vault applies each entry, and
  * the live socket (`./live.ts`) tells every app what changed.
@@ -123,7 +120,6 @@ export const syncOnce = (options: SyncOptions) =>
           remoteLayer(options.apiBase, token)
         );
         const remote = Context.get(services, EventLogRemote.EventLogRemote);
-        // The registry pushes unsent entries as soon as the remote joins.
         yield* hasUnsent(remote).pipe(
           Effect.repeat({
             schedule: Schedule.spaced("250 millis"),

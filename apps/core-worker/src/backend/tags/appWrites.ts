@@ -2,7 +2,6 @@ import { Schema } from "effect";
 import { type AppWrites, appWrite } from "../writes/appWrite";
 import { requestTagSummary, startTagOperation } from "./tagOperations";
 
-// The app API's tags mutations in the backend (`tags.ts`).
 export const TAG_APP_WRITES: AppWrites = {
   "tags:startTagOperation": appWrite(
     Schema.Struct({

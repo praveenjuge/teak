@@ -109,7 +109,6 @@ import {
 // function, so `teak cards <name>` and its top-level shortcut (`teak ls`,
 // `teak rm`…) can't drift apart.
 
-/** The top-level shortcuts and the `teak cards` command each one runs. */
 export const SHORTCUTS: Record<string, string> = {
   ls: "list",
   search: "search",
@@ -133,18 +132,14 @@ export const SHORTCUTS: Record<string, string> = {
   todo: "todo",
 };
 
-/** The `teak cards` command a path names: `rm` is `cards delete`. */
 const canonicalPath = (path: string) =>
   SHORTCUTS[path] ? `cards ${SHORTCUTS[path]}` : path;
 
-/** Whether a command can change the library: it calls more than reads. */
 export const changesData = (path: string) =>
   (CLI_OPERATIONS[canonicalPath(path)] ?? []).some(
     (operation) => !/^(get|list|find)/.test(operation)
   );
 
-/** A command's handler, knowing its path for errors and its kind of work. */
-/** A command's work as an Effect. */
 type Job = Effect.Effect<unknown, unknown, WorkServices>;
 
 const act = <T extends object>(
@@ -152,11 +147,9 @@ const act = <T extends object>(
   work: Parameters<typeof action<T>>[1]
 ) => action<T>(path, work, changesData(path));
 
-/** A renamed command or flag: still works, says its new name to a person. */
 const warnDeprecated = (message: string, options: GlobalOptions) =>
   warn(message, options);
 
-/** Description, then the examples of the command a path names. */
 const describe =
   (description: string, path: string) =>
   <C extends Command.Command.Any>(command: C): C =>
@@ -417,7 +410,6 @@ const CARD_COMMANDS: Record<string, Build> = {
   }),
 };
 
-// The cards group's own aliases, so `teak cards ls` works like `teak ls`.
 const CARD_ALIASES: Record<string, string> = {
   create: "add",
   delete: "rm",
@@ -1022,7 +1014,6 @@ const whoamiCommand = Command.make(
   act("whoami", (options) => whoami(options))
 ).pipe(describe(message("program.showYourAccountPlanAnd"), "whoami"));
 
-/** `teak completion <shell>`: effect/cli's script for the whole tree. */
 const completion = Command.make(
   "completion",
   { name: required("shell", SHELLS.join(", ")) },
@@ -1058,7 +1049,6 @@ const OldVersion = GlobalFlag.Action({
     }),
 });
 
-/** The built-in flags teak keeps: --help and --version (-v). */
 export const BUILT_INS = [GlobalFlag.Help, GlobalFlag.Version, OldVersion];
 
 const shortcuts = Object.entries(SHORTCUTS).map(([shortcut, name]) => {
@@ -1077,11 +1067,6 @@ const shortcuts = Object.entries(SHORTCUTS).map(([shortcut, name]) => {
   );
 });
 
-/**
- * `teak help [command…]` prints a command's help like `--help`; with --json
- * it's the command as data, and `--search <words>` finds commands by what
- * they do. Like --help, it reads no credentials and makes no request.
- */
 const helpCommand = Command.make(
   "help",
   {
@@ -1116,7 +1101,6 @@ const helpCommand = Command.make(
     })
 ).pipe(describe(message("program.showHelpForTeakOr"), "help"));
 
-/** Help for the command some words name, as text or with --json as data. */
 export const showHelp = (
   root: Command.Command.Any,
   names: readonly string[],
@@ -1141,10 +1125,8 @@ export const showHelp = (
 
 type Environment = Command.Environment | GlobalFlag.Setting.Identifier<"json">;
 
-/** The finished tree, for commands that look through it. */
 const tree = (): Command.Command.Any => teak;
 
-/** The `teak` command: every command, the shortcuts, and the global flags. */
 export const teak = Command.make("teak").pipe(
   Command.withDescription(message("program.commandLineClientForTeak")),
   Command.withExamples(examplesFor("")),

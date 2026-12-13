@@ -14,7 +14,6 @@ import { type HighlightNode, highlightCode } from "./highlightCode";
  * prepared here after all.
  */
 
-/** From how many characters text is prepared in the worker. */
 export const OFF_THREAD_FROM = 32 * 1024;
 
 const inWorker = (text: string) =>
@@ -24,7 +23,6 @@ const inWorker = (text: string) =>
 
 const worker = Effect.tryPromise(() => import("@/lib/textPreviewWorker"));
 
-// The last few answers, so reopening a document shows it at once.
 const MAX_REMEMBERED = 4;
 
 const remembered = <A>() => {
@@ -47,10 +45,6 @@ const remembered = <A>() => {
 const lexed = remembered<Token[]>();
 const highlighted = remembered<HighlightNode[]>();
 
-/**
- * `prepare(text)` at once for short text, else from `offThread(text)`, with
- * `undefined` until it answers.
- */
 const usePrepared = <A>(
   key: string | undefined,
   text: string | undefined,
@@ -77,7 +71,6 @@ const usePrepared = <A>(
     ) {
       return Effect.void;
     }
-    // The answer is remembered even when the screen has moved on.
     const prepared = offThread(text).pipe(
       Effect.catch(() => Effect.sync(() => prepare(text))),
       Effect.tap((value) => Effect.sync(() => cache.set(offThreadKey, value)))
@@ -107,7 +100,6 @@ const lexInWorker = (source: string) =>
     Effect.tryPromise(() => lexMarkdownInWorker(source))
   );
 
-/** Markdown's tokens; `undefined` while a long document is lexed. */
 export const useMarkdownTokens = (source: string | undefined) =>
   usePrepared(source, source, lexMarkdown, lexInWorker, lexed);
 

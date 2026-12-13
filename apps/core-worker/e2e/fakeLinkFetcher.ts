@@ -55,7 +55,6 @@ const invalidRequest = () =>
 /** Every asset of a page, which the fake never fetches. */
 const noAsset = () => Effect.runPromise(Effect.succeed(null));
 
-/** `/archive-page`: the gzipped page's saved copy, its assets left out. */
 const archiveJob = (request: Request) =>
   Effect.gen(function* () {
     const job = yield* jobOf<FetcherArchiveJob>(request);
@@ -91,7 +90,6 @@ const archiveJob = (request: Request) =>
     });
   });
 
-/** `/extract-article`: the article in the saved copy. */
 const articleJob = (request: Request) =>
   Effect.gen(function* () {
     const job = yield* jobOf<FetcherArticleJob>(request);

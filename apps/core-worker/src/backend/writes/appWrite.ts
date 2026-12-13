@@ -17,7 +17,6 @@ export interface AppWrite<A = unknown> {
   signedOut?: { value: unknown };
 }
 
-/** A write with typed arguments. */
 export const appWrite = <S extends AppArgs<unknown>>(
   args: S,
   run: (ctx: WriteContext, args: S["Type"]) => unknown,

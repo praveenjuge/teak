@@ -49,7 +49,6 @@ const isUpload = (value: unknown): value is PlannedUpload => {
 const recordOf = (body: unknown): Record<string, unknown> =>
   (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
 
-/** The backend's answer for a saved message. */
 const acceptedResult = (body: unknown): IngestResult => {
   const record = recordOf(body);
   const receiptKey =
@@ -67,13 +66,11 @@ const acceptedResult = (body: unknown): IngestResult => {
   };
 };
 
-/** One backend call; `null` when the binding itself failed (unreachable). */
 const tryCall = (
   call: () => Promise<InboundAnswer>
 ): Effect.Effect<InboundAnswer | null> =>
   Effect.tryPromise(call).pipe(Effect.orElseSucceed(() => null));
 
-/** Waits before a retry; `deps.sleep` so tests skip the wait. */
 export const pause = (
   { sleep }: Deps,
   delays: readonly number[],
@@ -119,7 +116,6 @@ export const ingestEmail = Effect.fn("email.ingest")(function* (
   return yield* new DeliveryError({ message: lastProblem });
 });
 
-/** Asks the backend to make the attachment's card; answers its outcome. */
 export const finalizeAttachment = Effect.fn("email.finalizeAttachment")(
   function* (
     deps: Deps,

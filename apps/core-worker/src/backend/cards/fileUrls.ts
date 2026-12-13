@@ -130,7 +130,6 @@ export const objectUrl = (
       )
     : Effect.succeed(null);
 
-/** A signed download link that saves under the file's name. */
 export const downloadUrl = (
   env: ReadEnv,
   key: string,
@@ -158,7 +157,6 @@ const signImageUrl = Effect.fnUntraced(function* (
   return `${base}${FILES_IMAGE_PATH}/${rendition}/${encodeURIComponent(key)}?${params.toString()}`;
 });
 
-/** A signed link to an image rendition, or null as `objectUrl`. */
 export const imageUrl = (
   env: ReadEnv,
   key: string | undefined,
@@ -168,17 +166,14 @@ export const imageUrl = (
     ? signImageUrl(env, key, rendition)
     : Effect.succeed(null);
 
-/** `objectUrl` as a Promise (`tryResolveObjectUrl`). */
 export const tryResolveObjectUrl = (
   ...args: Parameters<typeof objectUrl>
 ): Promise<string | null> => Effect.runPromise(objectUrl(...args));
 
-/** `downloadUrl` as a Promise. */
 export const resolveDownloadUrl = (
   ...args: Parameters<typeof downloadUrl>
 ): Promise<string | null> => Effect.runPromise(downloadUrl(...args));
 
-/** `imageUrl` as a Promise (`tryResolveImageUrl`). */
 export const tryResolveImageUrl = (
   ...args: Parameters<typeof imageUrl>
 ): Promise<string | null> => Effect.runPromise(imageUrl(...args));

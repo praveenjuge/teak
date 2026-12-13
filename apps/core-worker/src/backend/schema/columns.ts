@@ -14,17 +14,13 @@ import { integer, jsonText, real, text } from "./table";
 // (SQLite stores it as REAL), so integers are for whole-number fields
 // (timestamps, counts) and `real` for the rest.
 
-/** A document's `_id` and `_creationTime`. */
 export const systemFields = () => ({
   id: text("id").primaryKey(),
   creationTime: real("creation_time").notNull(),
 });
 
-/** A whole-number field: a timestamp in ms, a count, an index. */
 export const whole = (name: string) => integer(name, { mode: "number" });
 
-/** A boolean field, stored as 0 or 1. */
 export const flag = (name: string) => integer(name, { mode: "boolean" });
 
-/** An object, array or untyped field, as JSON text. */
 export const json = <T = unknown>(name: string) => jsonText<T>(name);

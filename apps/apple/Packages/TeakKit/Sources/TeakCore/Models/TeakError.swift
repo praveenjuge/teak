@@ -29,9 +29,6 @@ public struct TeakError: Error, LocalizedError, Sendable, Equatable {
         return TeakError(code: code, message: known ?? message?.nonEmpty ?? tooFast ?? fallback)
     }
 
-    /// The web's text for a code the backend throws (`errors.<group>.<CODE>`). Codes more than one group
-    /// throws with different words (`NOT_FOUND`, `RATE_LIMITED`, `EMPTY_NAME`, `NAME_TOO_LONG`), and ones
-    /// whose limit the app doesn't know, keep the server's message.
     static func localizedMessage(_ code: String) -> String? {
         switch code {
         case cardLimitReached: tr("errors.cards.CARD_LIMIT_REACHED")
@@ -60,8 +57,6 @@ public struct TeakError: Error, LocalizedError, Sendable, Equatable {
         }
     }
 
-    /// A folder error the server sends in English with a general code (`INVALID_INPUT`, `CONFLICT`), matched by
-    /// its words as the web's `byEnglishMessage` does. A limit in it, like "at most 500 characters", carries over.
     static func localizedFolderMessage(_ message: String) -> String? {
         guard let code = SharedConstants.shared.folderErrorMessages.first(where: { $0.value == message })?.key
         else { return nil }

@@ -14,7 +14,6 @@ describe("Reading a saved article", () => {
     webAccount,
   }) => {
     await seedScenario(webAccount, "reader-mix");
-    // The Markdown is written right after the cards; wait for the article.
     let longRead: Card | undefined;
     await retry(
       async () => {
@@ -23,8 +22,6 @@ describe("Reading a saved article", () => {
           item.url?.startsWith("https://example.com/reader/long-form")
         );
         expect(seeded?.id).toBeTruthy();
-        // A link's article shows once its saved copy is read; only a single
-        // card's answer carries it.
         longRead = await library.client.cards.get(seeded?.id ?? "");
         expect(longRead.article).toBeTruthy();
       },
@@ -37,8 +34,6 @@ describe("Reading a saved article", () => {
     await expect(read).toHaveAttribute("aria-pressed", "true", {
       timeout: 15_000,
     });
-    // The dialog's own title is a hidden heading with the same name, so the
-    // reader's heading is looked for inside the article.
     const reader = screen.getByRole("article");
     await expect(reader.getByRole("heading", LONG_READ)).toBeVisible({
       timeout: 15_000,

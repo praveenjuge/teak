@@ -159,7 +159,6 @@ const handle = Effect.fn("handle")(function* (
   if (declared > RENDERER_MAX_INPUT_BYTES) {
     return yield* Effect.fail(tooLarge());
   }
-  // Jobs keep their own clocks; don't let idle connections cut them off.
   server.timeout(request, 0);
   busy = true;
   return yield* runJob(request, route, job).pipe(

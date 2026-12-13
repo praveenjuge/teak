@@ -95,7 +95,6 @@ describe("vault migrations", () => {
 
   test("a failed migration leaves nothing behind", async () => {
     const db = drizzleMigrated(VAULT_MIGRATIONS - 1);
-    // The last migration adds `cards.opened_at`; with it already there, it fails.
     db.run("ALTER TABLE cards ADD COLUMN opened_at integer");
     await expect(run(db, migrateVault)).rejects.toThrow();
     expect(ledger(db).map((row) => row.migration_id)).toEqual(

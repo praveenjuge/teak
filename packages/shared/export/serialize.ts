@@ -70,7 +70,6 @@ export interface SerializedCardFile {
   fileSize?: number;
   height?: number;
   mimeType?: string;
-  /** Archive-relative path, e.g. files/<cardId>-<name>. Present only when included. */
   path: string;
   width?: number;
 }
@@ -83,19 +82,14 @@ export interface SerializedHighlight {
 }
 
 export interface SerializedCard {
-  /** The language AI wrote `aiSummary` and `aiTags` in (`ja`, `es`), when known. */
   aiLanguage?: string;
-  /** Present when AI wrote a summary (schema v2). */
   aiSummary?: string;
-  /** Tags AI added, apart from the user's own `tags` (schema v2). */
   aiTags: string[];
   colors?: Array<{ hex: string; name?: string }>;
-  /** When a link was marked read, watched, bought or done, if it was. */
   completedAt?: DualTimestamp;
   content: string;
   createdAt: DualTimestamp;
   file?: SerializedCardFile;
-  /** Names of the folders the card is in, in the card's order (schema v2). */
   folders: string[];
   /**
    * Passages highlighted in a link's article, oldest first, each with its
@@ -106,26 +100,13 @@ export interface SerializedCard {
   id: string;
   isArchived: boolean;
   isFavorited: boolean;
-  /** A reserved tag (`secret`, `hidden`) hides it in Teak's lists. */
   isHidden: boolean;
-  /** Pinned to the top of the library. */
   isPinned: boolean;
-  /** The card's title, when it has one (schema v2). */
   metadataTitle?: string;
   notes?: string;
-  /**
-   * Where a pinned card sits among the pinned cards; lower comes first.
-   * Only pinned cards have it.
-   */
   pinPosition?: number;
-  /**
-   * When the card was last saved: its `createdAt`, or later when the link was
-   * saved again. Lists order by it. Archives before it was added leave it out.
-   */
   savedAt: DualTimestamp;
-  /** The page's title, beside `sourceUrl`, when it had one. */
   sourceTitle?: string;
-  /** The page a text card was saved from. */
   sourceUrl?: string;
   tags: string[];
   type: string;
@@ -154,11 +135,6 @@ const cleanFilenamePart = (value: string): string =>
     .replace(/[^a-zA-Z0-9._-]+/g, "-")
     .replace(/-+/g, "-");
 
-/**
- * A file's name made safe for a ZIP path. Its extension is kept apart, so a
- * name in another script (`日本語.pdf`) or one cut to length still opens
- * with the right app.
- */
 export function sanitizeFilename(rawName: string | undefined): string {
   const fallback = "file";
   if (!rawName) {

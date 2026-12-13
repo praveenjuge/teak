@@ -4,7 +4,6 @@ import { fetcherJson } from "../media/linkFetcher";
 import { INSTANCE_BUSY_STATUS } from "../media/mediaRenderer";
 import { Containers } from "./containers";
 
-/** A Container namespace whose instances answer from `answer`, by name. */
 const fakeNamespace = (
   answer: (name: string, request: Request) => Response
 ) => {

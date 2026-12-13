@@ -29,10 +29,6 @@ export const buildFileSigningPayload = ({
   key: string;
 }): string => [key, exp, contentType, contentDisposition].join("\n");
 
-/**
- * Key prefix of the development deployment's objects. The Worker serves only
- * the production (`""`) and development prefixes.
- */
 export const FILES_DEV_KEY_PREFIX = "dev/";
 export const FILES_KEY_PREFIXES = ["", FILES_DEV_KEY_PREFIX] as const;
 export type FilesKeyPrefix = (typeof FILES_KEY_PREFIXES)[number];
@@ -68,7 +64,6 @@ export const FILES_OBJECT_KEY_ROOTS = FILES_KEY_PREFIXES.flatMap(
 
 const MAX_OBJECT_KEY_LENGTH = 1024;
 
-/** A key under a known root with no empty, `..` or NUL segments. */
 export const isValidObjectKey = (key: string): boolean =>
   key.length > 0 &&
   key.length <= MAX_OBJECT_KEY_LENGTH &&
@@ -86,7 +81,6 @@ const userSegmentOf = (key: string): string | null => {
     : key.slice(root.length).split("/")[0] || null;
 };
 
-/** Both keys sit under the same user's folder, whatever their prefix. */
 export const isSameUserNamespace = (left: string, right: string): boolean => {
   const user = userSegmentOf(left);
   return user !== null && user === userSegmentOf(right);
@@ -100,21 +94,11 @@ const hashUserId = (userId: string): string =>
 export const filesCardKeyPrefix = (envPrefix: string, userId: string): string =>
   `${filesUserKeyRoot(envPrefix)}${hashUserId(userId)}/cards`;
 
-/**
- * The card segment of an object uploaded before its card exists. The
- * Worker's stale-upload cleanup deletes what stays here past a day.
- */
 export const FILES_PENDING_CARD_SEGMENT = "upload-pending-v2";
-/** How long an upload may wait for its card before the Worker deletes it. */
 export const FILES_PENDING_UPLOAD_STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 
-/**
- * The card segment of an object that belongs to no card, such as an import's
- * source archive. Nothing deletes it by age: its owner (the import job) does.
- */
 export const FILES_NO_CARD_SEGMENT = "pending";
 
-/** A user's object still waiting under the pending card segment. */
 export const isPendingUploadKey = (key: string): boolean =>
   FILES_USER_KEY_ROOTS.some((root) => key.startsWith(root)) &&
   key.includes(`/cards/${FILES_PENDING_CARD_SEGMENT}/`) &&

@@ -11,7 +11,6 @@ export const clientDisconnected = (error: unknown, request: Request) =>
   request.signal.aborted ||
   (error instanceof Error && error.name === "AbortError");
 
-/** The fields every log line and error report of a request carries. */
 export const requestAnnotations = (request: Request) => ({
   method: request.method,
   route: new URL(request.url).pathname,

@@ -72,7 +72,6 @@ export interface SearchPageInput {
   visualFilters: ReturnType<typeof normalizeVisualFilterArgs>;
 }
 
-/** A keyword (and meaning) search, ranked, then paged by offset. */
 export const searchPage = Effect.fn("search.searchPage")(function* (
   ctx: ReadContext,
   input: SearchPageInput
@@ -268,7 +267,6 @@ export const searchPage = Effect.fn("search.searchPage")(function* (
         if (!isSearchTooBroad(error)) {
           throw error;
         }
-        // A retry that is too broad again fails the search.
         return readKeywordMatches({ limit: SEARCH_INDEX_RESULT_LIMIT });
       })
     );

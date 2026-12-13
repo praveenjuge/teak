@@ -43,11 +43,6 @@ export const unlessSuperseded =
       )
     );
 
-/**
- * "capture screenshot" from the saved copy (so it keeps the page's styles),
- * then "read link image text" from the preview image or that screenshot.
- * Only a superseded run's failure escapes.
- */
 export const linkScreenshotSteps = Effect.fn("cardProcessing.screenshotSteps")(
   function* (job: CardJob, steps: EffectSteps) {
     yield* steps

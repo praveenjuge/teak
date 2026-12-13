@@ -43,7 +43,6 @@ const imageHashes: ImageHashes = Object.fromEntries(
   ])
 );
 
-/** An in-memory Play app behind fetch, recording every call. */
 function fakePlay({
   production = [],
   bundles = [],
@@ -168,7 +167,6 @@ function fakePlay({
   };
 }
 
-/** Publishes 1.0.93 to `play`; answers the result, or the failure's message. */
 const run = (
   play: ReturnType<typeof fakePlay>,
   overrides: Partial<Parameters<typeof publish>[0]> = {}

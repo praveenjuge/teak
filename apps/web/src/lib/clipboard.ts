@@ -9,12 +9,10 @@ export interface CopyTextMessages {
   failed: string;
 }
 
-/** The browser refused a clipboard write (no focus, no permission). */
 export class ClipboardRefused extends Data.TaggedError("ClipboardRefused")<{
   readonly cause: unknown;
 }> {}
 
-/** Writes `text` to the clipboard. */
 export const writeClipboardText = (
   text: string
 ): Effect.Effect<void, ClipboardRefused> =>
@@ -23,11 +21,6 @@ export const writeClipboardText = (
     catch: (cause) => new ClipboardRefused({ cause }),
   });
 
-/**
- * Copies text and says so in a toast, or that it couldn't; answers whether
- * it copied. `text` may still be on its way, so a caller can start the copy
- * within the click.
- */
 export const copyText = <E>(
   text: string | Effect.Effect<string, E>,
   { copied, failed }: CopyTextMessages,

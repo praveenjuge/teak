@@ -3,8 +3,6 @@ package com.praveenjuge.teak.core.model
 import org.junit.Test
 import kotlin.test.assertEquals
 
-// Tables in notes. How notes split into blocks is in markdownBlocks.json (MarkdownBlocksTest); these cover what the
-// rows can't. Apple's NoteTableTests has the same two.
 
 private const val LINK_ID = "k17a8m9x2p3q4r5s6t7u8v9w0y1z2a3b"
 

@@ -90,7 +90,6 @@ class RevisitViewModelTest {
         assertEquals(1, viewModel.state.value.position)
         assertEquals(UiText.of("native.revisit.summary", 1, 0), viewModel.state.value.summary)
 
-        // Keeping clears the "Archived" note, so its Undo can't take back the Keep instead.
         viewModel.keep()
         assertNull(viewModel.state.value.archivedNote)
         assertEquals(2, viewModel.state.value.position)

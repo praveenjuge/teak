@@ -88,7 +88,6 @@ const REPO_PATH: Pick<RegExp, "test"> = {
     );
   },
 };
-// sourcehut owners start with `~`.
 const SOURCEHUT_REPO_PATH = /^\/~[^/]+\/[^/]+/;
 const MASTODON_STATUS_PATH = /^\/@[^/]+\/\d+\/?$/;
 const X_STATUS_PATH = /\/status(?:es)?\/\d+/i;
@@ -413,11 +412,6 @@ const pickPathRule = (pathname: string | undefined): PathRule | null => {
   return null;
 };
 
-/**
- * The site a link is on, by its host: the provider of the first domain
- * rule that names one, whatever the link's path. The resolver, provider
- * enrichment and the remote detail lookups all read it from here.
- */
 export const providerForHostname = (hostname: string): string | undefined =>
   DOMAIN_RULES.find(
     (rule) =>

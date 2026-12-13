@@ -8,13 +8,10 @@ import { Cause, Duration, Effect, Schedule, Schema } from "effect";
 // last attempt's error, named after what it waited for.
 
 export interface WaitOptions {
-  /** The longest pause between attempts. 1 second by default. */
   readonly maxInterval?: Duration.Input;
-  /** How long to keep trying. 15 seconds by default. */
   readonly timeout?: Duration.Input;
 }
 
-/** The pauses between attempts: 250 ms, doubling, capped, until `timeout`. */
 export const waitSchedule = (options: WaitOptions = {}) =>
   Schedule.max([
     Schedule.min([
@@ -24,7 +21,6 @@ export const waitSchedule = (options: WaitOptions = {}) =>
     Schedule.during(options.timeout ?? "15 seconds"),
   ]);
 
-// A wrapped throw reports as what was thrown.
 const failureOf = (cause: Cause.Cause<unknown>): unknown => {
   const error = Cause.squash(cause);
   return error instanceof NotYet && error.cause !== undefined
@@ -32,12 +28,10 @@ const failureOf = (cause: Cause.Cause<unknown>): unknown => {
     : error;
 };
 
-/** An attempt that found the stack not there yet, and why. */
 export class NotYet extends Schema.TaggedError<NotYet>()("NotYet", {
   cause: Schema.optional(Schema.Defect()),
   message: Schema.String,
 }) {
-  /** A thrown error (a failed `expect`) as a failed attempt. */
   static fromThrown(error: unknown): NotYet {
     return new NotYet({
       cause: error,
@@ -46,7 +40,6 @@ export class NotYet extends Schema.TaggedError<NotYet>()("NotYet", {
   }
 }
 
-/** A wait that ran out of time: what it waited for and its last failure. */
 export class StillWaiting extends Error {
   override readonly name = "StillWaiting";
 
@@ -84,7 +77,6 @@ export const eventually = <A, E, R>(
     Effect.withSpan(`wait ${label}`)
   );
 
-/** `effect`'s answer once `done` holds for it, read again on {@link waitSchedule}. */
 export const until = <A, E, R>(
   label: string,
   effect: Effect.Effect<A, E, R>,

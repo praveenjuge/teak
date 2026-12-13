@@ -24,7 +24,6 @@ export type BulkCardOperation = (typeof BULK_CARD_OPERATIONS)[number];
 const nonEmptyString = (value: unknown) =>
   typeof value === "string" && value.trim() !== "";
 
-/** The fields each item of these operations may carry, as POST and PATCH take. */
 const ITEM_FIELDS: Partial<Record<BulkCardOperation, ReadonlySet<string>>> = {
   create: new Set([
     "content",
@@ -48,7 +47,6 @@ const FOLDER_OPERATIONS: ReadonlySet<BulkCardOperation> = new Set([
   "moveToFolder",
 ]);
 
-/** The problem with one bulk item, or null when its shape is right. */
 export const bulkItemProblem = (
   operation: BulkCardOperation,
   item: unknown
@@ -64,8 +62,6 @@ export const bulkItemProblem = (
   if (unknownKey !== undefined) {
     return `Unknown field \`${unknownKey}\``;
   }
-  // A field of the wrong type fails the item, as POST and PATCH refuse it,
-  // rather than being dropped while the rest of the item saves.
   if (allowed) {
     const wrongType = [...allowed].find(
       (key) =>
@@ -96,7 +92,6 @@ export const bulkItemProblem = (
     }
   }
   if (operation === "create") {
-    // Empty content is fine on an explicit text card.
     const content =
       typeof payload.content === "string" ? payload.content : undefined;
     const hasUrl = nonEmptyString(payload.url);

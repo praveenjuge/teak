@@ -278,7 +278,6 @@ describe("edge rate limits", () => {
       iss: "https://api.workos.com/user_management/client_TEAK",
     });
     expect(await limited(session)).toBe(200);
-    // A Connect token or API key is limited here as before.
     expect(await limited(jwt({ iss: "https://auth.example/connect" }))).toBe(
       429
     );

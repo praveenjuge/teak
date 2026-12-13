@@ -29,7 +29,6 @@ const createDependencies = () => {
       )
     ) as unknown as typeof fetch,
   };
-  // Uploads and asset downloads both go through whatever fetchImpl is now.
   dependencies.client = apiEffectClient(request, (input, init) =>
     dependencies.fetchImpl(input, init)
   );

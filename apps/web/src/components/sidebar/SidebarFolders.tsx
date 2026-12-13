@@ -207,7 +207,6 @@ export function SidebarFolders({
   };
 
   const openCreate = () => {
-    // The collapsed rail has no room to type a name in.
     if (state === "collapsed" && !isMobile) {
       setDialog({ folder: null });
       return;

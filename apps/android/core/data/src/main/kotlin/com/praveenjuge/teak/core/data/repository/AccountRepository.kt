@@ -118,7 +118,6 @@ class DefaultAccountRepository @Inject constructor(
         if (stored.clientId != clientId) clearLocalSession()
     }
 
-    /** Signing out doesn't wait on the server for long: offline, the request could hang until it times out. */
     private suspend fun revokeOnServerBestEffort(session: AuthSession) {
         withTimeoutOrNull(REVOKE_TIMEOUT_MS) {
             catchingFailures {
@@ -154,10 +153,6 @@ internal suspend fun signOutLocally(discardQueued: suspend () -> Unit, clearSess
         clearSession()
     }
 
-/**
- * The device has been offline for a few seconds: long enough not to flash while the network switches, short enough
- * to say so before someone wonders why nothing loads.
- */
 @OptIn(ExperimentalCoroutinesApi::class)
 val AccountRepository.isOffline: Flow<Boolean>
     get() = isConnected.distinctUntilChanged()

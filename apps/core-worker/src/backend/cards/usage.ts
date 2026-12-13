@@ -10,7 +10,6 @@ import { refuse, type WriteContext } from "../writes/context";
 // (`cards_deleted_saved`). A vault runs one write at a time, so the count
 // can't race another write.
 
-/** Cards out of Trash, leaving out `exceptId`. */
 const countActiveCards = (ctx: WriteContext, exceptId?: string): number =>
   vaultRow<{ n: number }>(
     ctx.vault.sql<{
@@ -18,10 +17,6 @@ const countActiveCards = (ctx: WriteContext, exceptId?: string): number =>
     }>`SELECT count(*) AS "n" FROM cards WHERE is_deleted IS NULL ${exceptId === undefined ? ctx.vault.sql`` : ctx.vault.sql`AND id <> ${exceptId}`}`
   )?.n ?? 0;
 
-/**
- * Refuses once the free plan is full: before a card starts counting, or
- * as one does (a new card or one back from Trash, left out as `cardId`).
- */
 export const assertCardCapacity = (
   ctx: WriteContext,
   hasPremium: boolean | undefined,

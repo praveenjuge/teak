@@ -4,10 +4,6 @@ import type { ClientCard } from "@/lib/cardTypes";
 
 type Match = NonNullable<ClientCard["highlightMatch"]>;
 
-/**
- * The highlight a keyword search matched, between a link card's picture and
- * its footer, with the matched word marked as the reader marks highlights.
- */
 export function HighlightMatch({ match }: { match: Match }) {
   const t = useTranslations("cards.highlightMatch");
   const Icon = match.field === "note" ? MessageSquareText : Highlighter;

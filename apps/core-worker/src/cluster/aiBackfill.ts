@@ -17,7 +17,6 @@ import { backfillCard } from "./backfillCard";
 // durable clock before trying again. Each lane takes one card at a time, so
 // at most two cards use Workers AI's capacity at once.
 
-/** The Worker's env, for the cluster's handlers (src/cluster/index.ts provides it). */
 export class ClusterWorkerEnv extends Context.Service<
   ClusterWorkerEnv,
   BackgroundEnv
@@ -29,9 +28,7 @@ const CardRef = {
   vault: Schema.String.pipe(Schema.refine(isVaultName)),
 };
 
-/** How one lane attempt ended. */
 const LaneOutcome = Schema.Union([
-  /** Its AI steps ran. */
   Schema.Struct({ _tag: Schema.tag("Done") }),
   /** Newer work replaced it, or it can never succeed. */
   Schema.Struct({ _tag: Schema.tag("Dropped") }),
@@ -45,10 +42,8 @@ export const AiBackfillLane = Entity.make("AiBackfillLane", [
   Rpc.make("Backfill", { payload: CardRef, success: LaneOutcome }),
 ]);
 
-/** The lanes cards are spread over: Workers AI calls at once, at most. */
 export const AI_BACKFILL_LANES = 2;
 
-/** A card's lane, the same every time. */
 export const laneOf = (cardId: string): string => {
   let hash = 0;
   for (const char of cardId) {
@@ -57,7 +52,6 @@ export const laneOf = (cardId: string): string => {
   return String(hash % AI_BACKFILL_LANES);
 };
 
-/** How a lane attempt that failed with `cause` ended. */
 export const laneOutcomeOf = (cause: Cause.Cause<unknown>): LaneOutcome => {
   const failure = Cause.squash(cause);
   if (isSuperseded(failure) || isNonRetryable(failure)) {
@@ -81,17 +75,13 @@ export const AiBackfillLaneLive = AiBackfillLane.toLayer(
         ),
     });
   }),
-  // One card at a time per lane.
   { concurrency: 1 }
 );
 
-/** Lane attempts before a card is reported. */
 export const MAX_ATTEMPTS = 11;
 
 export const AiBackfillWorkflow = Workflow.make("AiBackfill", {
   payload: { ...CardRef, attempt: Schema.Int },
-  // A claim is one run: the vault claims a card again, with its next
-  // attempt number, if this one leaves it without AI output.
   idempotencyKey: ({ attempt, cardId, rev, vault }) =>
     `${vault}/${cardId}/${rev}/${attempt}`,
 });
@@ -124,7 +114,6 @@ export const AiBackfillWorkflowLive = AiBackfillWorkflow.toLayer(
       if (last._tag === "Done" || last._tag === "Dropped") {
         return;
       }
-      // Busy waits longer each time.
       yield* DurableClock.sleep({
         name: `wait-${attempt}`,
         duration: `${last._tag === "Busy" ? 60 * attempt : 60} seconds`,
@@ -141,7 +130,6 @@ export const AiBackfillWorkflowLive = AiBackfillWorkflow.toLayer(
   })
 );
 
-/** The AI backfill's entity and workflow, for the cluster's layer. */
 export const aiBackfillLayer = Layer.mergeAll(
   AiBackfillLaneLive,
   AiBackfillWorkflowLive

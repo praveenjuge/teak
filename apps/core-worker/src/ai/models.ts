@@ -24,30 +24,21 @@ import { WorkersAi, type WorkersAiError } from "./workersAi";
 // failure it came from (`workersAiFailureOf`), so ops still answer busy or
 // broken as AI_CAPACITY and anything else as Workers AI threw it.
 
-/** Who a call is for and what else it sends: read by every model call. */
 export interface WorkersAiCallOptions {
   /** The facts an AI_CAPACITY failure carries (validation retries, usage). */
   readonly aiFacts?: FilesAiGenerationFacts;
   /** AI Gateway retries before the call fails as busy. */
   readonly capacityRetries?: number;
-  /** The AI Gateway's `functionId` for the call. */
   readonly functionId: string;
-  /**
-   * Extra model input sent with the messages: `max_tokens`,
-   * `response_format`, `chat_template_kwargs`, `frequency_penalty`.
-   */
   readonly input?: Readonly<Record<string, unknown>>;
-  /** Whose call it is; read from `runWithAiUsage` when left out. */
   readonly usage?: AiUsageContext;
 }
 
-/** The current call's options; set with `withWorkersAiCall`. */
 export const WorkersAiCall = Context.Reference<WorkersAiCallOptions>(
   "teak/ai/WorkersAiCall",
   { defaultValue: () => ({ functionId: "teak.ai" }) }
 );
 
-/** Runs `effect`'s model calls with `options`. */
 export const withWorkersAiCall =
   (options: WorkersAiCallOptions) =>
   <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
@@ -207,7 +198,6 @@ const NO_STREAMING = new AiError.InvalidRequestError({
   description: "Teak doesn't stream Workers AI answers",
 });
 
-/** A Workers AI chat model (Gemma) as Effect's `LanguageModel`. */
 export const WorkersAiLanguageModel = {
   make: (model: string) =>
     Effect.gen(function* () {
@@ -254,12 +244,10 @@ export const WorkersAiLanguageModel = {
       WorkersAiLanguageModel.make(model)
     ),
 
-  /** The model as an `effect/ai` `Model`, named for spans and plans. */
   model: (model: string) =>
     Model.make("workers-ai", model, WorkersAiLanguageModel.layer(model)),
 };
 
-/** A Workers AI embedding model (EmbeddingGemma) as `EmbeddingModel`. */
 export const WorkersAiEmbeddingModel = {
   make: (model: string) =>
     Effect.gen(function* () {
@@ -324,7 +312,6 @@ export const WorkersAiEmbeddingModel = {
     Model.make("workers-ai", model, WorkersAiEmbeddingModel.layer(model)),
 };
 
-/** A chat answer with no tools. */
 export type TextResponse = LanguageModel.GenerateTextResponse<
   Record<string, never>
 >;
@@ -357,7 +344,6 @@ export const embedMany = (
     Effect.provide(WorkersAiEmbeddingModel.layer(model))
   );
 
-/** Whether the answer carried any text at all (`""` counts). */
 export const hasText = (response: TextResponse) =>
   response.content.some((part) => part.type === "text");
 

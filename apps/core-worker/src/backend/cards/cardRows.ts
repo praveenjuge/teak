@@ -20,10 +20,8 @@ import { queueObjectDeletion } from "../writes/outbox";
 type CardDoc = Doc<"cards">;
 
 const MAX_TEXT_ROWS_PER_CARD = 33;
-/** `EMBED_DEBOUNCE_MS`: how long an edited card waits before it is embedded. */
 const EMBED_DEBOUNCE_MS = 30_000;
 
-/** Rows of `table` whose `column` is `value`, oldest first. */
 const rowsWhere = <D>(
   ctx: WriteContext,
   table: AnyTable,
@@ -47,7 +45,6 @@ const uniqueRow = <D>(
   return rows[0] ?? null;
 };
 
-/** `deleteCardTextRows`: a document's, article's and transcript's text. */
 export const deleteCardTextRows = (ctx: WriteContext, cardId: string) => {
   for (const row of rowsWhere(
     ctx,
@@ -59,7 +56,6 @@ export const deleteCardTextRows = (ctx: WriteContext, cardId: string) => {
   }
 };
 
-/** The article's text row (`getArticleTextRow`). */
 export const deleteArticleTextRow = (ctx: WriteContext, cardId: string) => {
   const row = rowsWhere<Doc<"cardTextContents">>(
     ctx,
@@ -72,7 +68,6 @@ export const deleteArticleTextRow = (ctx: WriteContext, cardId: string) => {
   }
 };
 
-/** `deleteLinkCheckRows`. */
 export const deleteLinkCheckRows = (ctx: WriteContext, cardId: string) => {
   const row = uniqueRow(ctx, linkChecks, ctx.docs.sql`card_id = ${cardId}`);
   if (row) {
@@ -80,7 +75,6 @@ export const deleteLinkCheckRows = (ctx: WriteContext, cardId: string) => {
   }
 };
 
-/** `deleteLinkedPdfRowsAsLink`: the PDF this link saved, unless it is done. */
 export const deleteLinkedPdfRowsAsLink = (
   ctx: WriteContext,
   cardId: string
@@ -99,7 +93,6 @@ export const deleteLinkedPdfRowsAsLink = (
   ctx.docs.delete(linkedPdfs, row._id);
 };
 
-/** `deleteLinkedPdfRowsAsDocument`: the row that made this PDF's card. */
 export const deleteLinkedPdfRowsAsDocument = (
   ctx: WriteContext,
   cardId: string
@@ -110,7 +103,6 @@ export const deleteLinkedPdfRowsAsDocument = (
   }
 };
 
-/** `deleteCardHighlightRows`. */
 export const deleteCardHighlightRows = (ctx: WriteContext, cardId: string) => {
   for (const row of ctx.docs.all<Doc<"highlights">>(
     highlights,
@@ -128,11 +120,6 @@ const embeddingRow = (ctx: WriteContext, cardId: string) =>
     ctx.docs.sql`card_id = ${cardId}`
   );
 
-/**
- * `markCardForEmbedding`: the card is due to be embedded once edits settle.
- * The ledger row is the record: the vault's embedding job
- * (src/background/embeddings.ts) claims due rows.
- */
 export const markCardForEmbedding = (ctx: WriteContext, cardId: string) => {
   const row = embeddingRow(ctx, cardId);
   if (row?.pendingVectorDeleteAt !== undefined) {
@@ -170,7 +157,6 @@ export const tombstoneCardEmbedding = (ctx: WriteContext, cardId: string) => {
   });
 };
 
-/** The fields `buildEmbeddingText` reads (`embedding/text.ts`). */
 const EMBEDDING_TEXT_FIELDS = [
   "aiOcrText",
   "aiSummary",
@@ -185,7 +171,6 @@ const EMBEDDING_TEXT_FIELDS = [
   "visualStyles",
 ] as const satisfies readonly (keyof CardDoc)[];
 
-/** `EMBEDDING_INPUT_FIELDS`: every card field an embedding depends on. */
 export const EMBEDDING_INPUT_FIELDS = [
   ...EMBEDDING_TEXT_FIELDS,
   "type",
@@ -203,7 +188,6 @@ const embeddingInputOf = (
     ? card.article?.status === "ready" && card.article.textKey
     : card[field];
 
-/** `embeddingInputsChanged`. */
 export const embeddingInputsChanged = (
   previous: CardDoc,
   card: CardDoc

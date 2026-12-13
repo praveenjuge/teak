@@ -18,7 +18,6 @@ class FakeFoldersRepository : FoldersRepository {
     val cardFolders = mutableMapOf<String, List<String>>()
     val deleted = mutableListOf<Folder>()
     var error: Exception? = null
-    /** Set to fail the folder list each time it's subscribed to. */
     var loadError: Exception? = null
 
     override val folders: Flow<Result<List<Folder>>> = all.map { list -> loadError?.let { Result.failure(it) } ?: Result.success(list) }
@@ -69,10 +68,8 @@ class FakeTagsRepository : TagsRepository {
     val started = mutableListOf<Triple<TagOperationKind, String, String?>>()
     var summaryRequests = 0
     var startError: Exception? = null
-    /** Set to fail the summary each time it's subscribed to. */
     var summaryError: Exception? = null
     var requestSummaryError: Exception? = null
-    /** Set to hold [start] until it completes, as a slow network would. */
     var startGate: CompletableDeferred<Unit>? = null
 
     override val summary: Flow<Result<TagSummary?>> = summaryState.map { summary -> summaryError?.let { Result.failure(it) } ?: Result.success(summary) }
