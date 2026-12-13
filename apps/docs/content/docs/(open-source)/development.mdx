@@ -57,9 +57,9 @@ bun run dev --detach     # Start in the background and return once ready
 bun run dev --status     # This checkout's ports, URLs and sign-in
 bun run dev --status --json  # For scripts; --wait waits for a starting stack
 bun run dev --stop       # Stop this checkout's stack
-bun run setup            # Set up only (--target for other surfaces)
+bun run setup            # Set up only (--target for other apps)
 bun run doctor           # Validate the environment (--json --target for agents)
-bun run dev --all        # The stack and every surface
+bun run dev --all        # The stack and all apps
 bun run smoke:web        # Headless sign-in check against the running stack
 
 bun run dev extension    # Chrome extension, on the local stack
@@ -93,7 +93,7 @@ Two checks run in the hook only when their own inputs change, because Turbo repl
 - The docs typecheck (it regenerates the OpenAPI and skills pages, then runs `blume check` and `blume validate`, about 20 seconds) runs only when `apps/docs` changed. A change to `packages/shared` or the SDK that breaks the docs shows in CI's Unit Tests and docs-site jobs.
 - The `scripts/` tests are two Turbo tasks. `test` runs the scripts' own tests and lists in `scripts/turbo.json` the files outside `scripts/` they read; a test that starts reading another file adds it there (`scripts/repo/turbo-affected.test.ts` checks the imports). `test:repo` runs the repo-wide checks in `scripts/repo/` (committed generated copies, parity, guide paths) with the whole repo as input.
 
-Workspaces use `effect-tsgo tsc` for TypeScript 7 with Effect diagnostics. Raycast uses plain TypeScript 6 because it also builds outside the monorepo. Tools that import the TypeScript JavaScript API, including the SDK declaration build and Blume, use the catalog’s `typescript` alias for `@typescript/typescript6`.
+Workspaces use `effect-tsgo tsc` for TypeScript 7 with Effect diagnostics. Raycast uses plain TypeScript 6 because it also builds outside the monorepo. Tools that import the TypeScript JavaScript API, including the SDK declaration build and Blume, use the catalog's `typescript` alias for `@typescript/typescript6`.
 
 Each test in `scripts/` has Bun's 5-second limit, and the hook runs them while other work loads the machine, so keep them well under a second: fake a CLI with a small `sh` script rather than a `bun` one, and do several git steps in one shell. A check that needs real seconds (building and installing a package, say) runs only in CI: wrap it in `test.skipIf(!process.env.CI)`, as `scripts/repo/sdk-package.test.ts` does.
 
@@ -123,7 +123,7 @@ An override is only for a dependency whose own range keeps out the version we ne
 
 `bun run dev` runs one stack per checkout from `scripts/dev/local-stack/`, the same one the [end-to-end suite](/docs/testing#end-to-end-suite) uses:
 
-- **The Core Worker** in workerd under `wrangler dev`, with its own D1 database and Durable Objects: the backend every surface calls at `/api`, card processing, Save by email and files.
+- **The Core Worker** in workerd under `wrangler dev`, with its own D1 database and Durable Objects: the backend all clients call at `/api`, card processing, Save by email and files.
 - **The WorkOS emulator**, which signs you in.
 - **The web app** under Vite.
 
@@ -152,7 +152,7 @@ Every linked worktree leases its own block of ports on first run (`scripts/dev/w
 
 ## Supported targets and limitations
 
-`bun run setup --target <name>` prepares one surface; `bun run dev` needs none.
+`bun run setup --target <name>` prepares one target. You can run `bun run dev` without setup.
 
 | Target | Needs | Limitations |
 | --- | --- | --- |
@@ -219,7 +219,7 @@ Values are never committed, printed, or pasted into docs.
 2. The dotenv files declared for the command's target in `scripts/env/env-targets.ts`, read through `scripts/env/env-loader.ts`.
 3. Provider stores: Cloudflare (Wrangler and Workers Builds), GitHub.
 
-Setup never overwrites a value a person set. `bun run dev` hands every surface the stack's URLs and sign-in values itself, over any dotenv file. Because shell exports win, don't export `WORKOS_*` or `VITE_PUBLIC_*`. Supported commands ignore root `.env*` files, and Teak never deletes or rewrites your dotenv files.
+Setup never overwrites a value a person set. `bun run dev` passes the stack's URLs and sign-in values to each app. These values override dotenv files. Because shell exports win, don't export `WORKOS_*` or `VITE_PUBLIC_*`. Supported commands ignore root `.env*` files, and Teak never deletes or rewrites your dotenv files.
 
 A standalone web build reads its `VITE_PUBLIC_*` values, such as `VITE_PUBLIC_API_URL`, from the shell or `apps/web/.env.local`, which Vite inlines. `bun run doctor --target <t> --json` prints redacted readiness checks with fixes; paste it when reporting a setup problem.
 
@@ -244,6 +244,6 @@ Re-read the title and body as a stranger would, and tick the template's "Safe to
 
 <Visibility for="agents">
 
-Keep the attribution lines your harness adds and nothing else about the session. Agents can't upload GitHub attachments: publish screenshots and video as a private artifact page linked under Proof (the text must stand without it), or send them to the owner. When in doubt about a detail, leave it out and tell the owner.
+Keep the attribution lines your coding tool adds and nothing else about the session. Agents can't upload GitHub attachments: publish screenshots and video as a private artifact page linked under Proof (the text must stand without it), or send them to the owner. When in doubt about a detail, leave it out and tell the owner.
 
 </Visibility>

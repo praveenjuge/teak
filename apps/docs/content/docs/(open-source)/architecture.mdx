@@ -28,7 +28,7 @@ Teak is a Turborepo monorepo. Every account lives on the [Core Worker](/docs/wor
 
 | Path | What it is |
 | --- | --- |
-| `packages/shared` | `@teak/shared`: the plain TypeScript every surface imports (constants, search, Markdown, the public API contract, the MCP catalog, and in `files/` the storage keys, upload limits, media types, processing stages and SSRF rules), the app API and workflow RPC contract, and the wire codec |
+| `packages/shared` | `@teak/shared`: TypeScript shared by the apps and Workers (constants, search, Markdown, the public API contract, the MCP catalog, and in `files/` the storage keys, upload limits, media types, processing stages and SSRF rules), the app API and workflow RPC contract, and the wire codec |
 | `packages/api` | `@teak/api`: the `/v1` contract in Effect Schema, moving here from `packages/shared` (request bodies so far) |
 | `packages/sdk` | `teak-sdk`, the public TypeScript client ([SDK](/docs/sdk)). The CLI and the browser extension build it from source; Raycast pins the published version |
 | `packages/i18n` | The message catalogs ([Translating](/docs/translating)) |
@@ -76,12 +76,12 @@ Mail to `save@in.teakvault.com` arrives through Cloudflare Email Routing at the 
 
 ## Card types
 
-Teak has eight card types: text, link, image, video, audio, document, palette and quote. Every surface handles all eight and tolerates values it doesn't know ([Adding a Feature](/docs/adding-a-feature#data)).
+Teak has eight card types: text, link, image, video, audio, document, palette and quote. Each client handles all eight types and accepts unknown values ([Adding a Feature](/docs/adding-a-feature#data)).
 
 ## Rules every change keeps
 
-- Nothing is pushed to the apps. A query whose answer changes in the background says so (a card's `processingStatus`, a job's `status`, or `isRefreshing: true`; `holdsWorkInProgress` in `lib/workInProgress.ts`), and the query's `refetchInterval` rereads it every few seconds until it settles, then every query on screen rereads.
-- The web app owns its UI in `apps/web/src`; the extension keeps its own copies of the button and wordmark (as `effect/ui` view functions in `entrypoints/popup/view.ts`), and its theme tokens are generated from the web app's (`apps/extension/theme.css`). Pure helpers several surfaces share go in `packages/shared`.
+- Apps poll for background updates. Queries that can change in the background report whether work is still in progress (a card's `processingStatus`, a job's `status`, or `isRefreshing: true`; `holdsWorkInProgress` in `lib/workInProgress.ts`). The query's `refetchInterval` triggers a refresh every few seconds until the work finishes. All visible queries then refresh.
+- The web app owns its UI in `apps/web/src`; the extension keeps its own copies of the button and wordmark (as `effect/ui` view functions in `entrypoints/popup/view.ts`), and its theme tokens are generated from the web app's (`apps/extension/theme.css`). Put pure helpers shared by multiple apps in `packages/shared`.
 - The Apple and Android apps port the same pure logic (Apple's `TeakCore`, Android's `core:model`: filters, card edits, Markdown blocks, save links, date search, grid rules). Shared test cases live as JSON in `packages/shared/__tests__/fixtures`, read by TypeScript, Swift Testing and JUnit; add cases there. A behavior change on one app is ported to the other.
 - Card processing keeps its workflow retries, the processing-revision guard on every write, and a consistent `processingStatus`.
 - Workflow step names are durable history: never rename a step, and add new ones after the existing ones.

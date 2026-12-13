@@ -10,7 +10,8 @@ import { buildPageSchemas } from "../lib/jsonld";
 const faqs = [
   {
     question: "What can I save?",
-    answer: "Images, links, notes, files, audio, and videos.",
+    answer:
+      "You can save images, links, notes, documents, audio, videos, quotes and color palettes.",
   },
   {
     question: "Is my data private?",
@@ -19,47 +20,50 @@ const faqs = [
   {
     question: "Where can I use Teak?",
     answer:
-      "Teak works on the web, iPhone, iPad and Mac, Chrome, Firefox and Safari extensions, and Raycast.",
+      "Use Teak on the web, iPhone, iPad, Mac or Android. You can also save from Chrome, Firefox, Safari and Raycast.",
   },
   {
     question: "How is this different from Pinterest?",
-    answer: "Teak is for personal workflow, not social feeds or algorithms.",
+    answer:
+      "Your Teak library is private. You search your own saves and choose how to sort them.",
   },
   {
     question: "What if I hit 200 cards?",
-    answer: "Your cards stay safe. Upgrade or self-host to add more.",
+    answer:
+      "You can still open and search your cards. Upgrade to Pro or self-host to add more.",
   },
   {
     question: "Can I export and leave?",
-    answer: "Yes. Export anytime with no lock-in.",
+    answer:
+      "Yes. Download your library as a ZIP file that includes your original files.",
   },
 ];
 
 const jsonLd = buildPageSchemas({
-  title: "Save Anything. Organize Nothing. | Teak",
+  title: "A searchable library for design references | Teak",
   description:
-    "Save links, images, notes and files in one click. Teak tags them for you, so you find any idea again in seconds.",
+    "Save links, images, notes and files to a private library. Teak adds tags automatically so you can search by subject, color or text in an image.",
   url: "https://teakvault.com",
   faqs,
 });
 ---
 
 <MarketingLayout
-  title="Save Anything. Organize Nothing."
-  description="Save links, images, notes and files in one click. Teak tags them for you, so you find any idea again in seconds."
+  title="A searchable library for design references"
+  description="Save links, images, notes and files to a private library. Teak adds tags automatically so you can search by subject, color or text in an image."
   canonical="https://teakvault.com"
-  ogTitle="Save Anything. Organize Nothing."
-  ogDescription="Save links, images, notes and files in one click. Teak tags them for you, so you find any idea again in seconds."
+  ogTitle="A searchable library for design references"
+  ogDescription="Save links, images, notes and files to a private library. Teak adds tags automatically so you can search by subject, color or text in an image."
   keywords="design bookmarking, visual inspiration, design organization, creative workflow, designer tools, bookmark manager"
   jsonLd={jsonLd}
 >
   <section class="relative -mt-20 overflow-hidden px-6 pt-30 pb-18 max-md:px-4 max-md:pt-26 max-md:pb-16">
     <div class="mx-auto flex max-w-[44rem] flex-col items-center text-center">
-      <h1 class="max-w-xl text-[clamp(2.125rem,4.4vw,3.125rem)] leading-[1.04] font-bold tracking-[-0.04em] text-balance">Never lose that perfect design again.</h1>
+      <h1 class="max-w-xl text-[clamp(2.125rem,4.4vw,3.125rem)] leading-[1.04] font-bold tracking-[-0.04em] text-balance">Find a design by color or style.</h1>
       <p class="mx-auto mt-4 mb-6 max-w-xl text-base leading-[1.6] text-balance text-muted-foreground">
-        Save inspiration in one click and find it in seconds.
+        Save screenshots and links in one private library. Search for a word in an image or describe what you saw.
       </p>
-      <a class="inline-flex h-10 items-center justify-center rounded-full bg-primary px-7 text-sm font-medium whitespace-nowrap text-primary-foreground no-underline transition-colors hover:bg-primary/90" data-app-entry href={SIGN_UP_URL} rel="noopener noreferrer" target="_blank">Start Saving →</a>
+      <a class="inline-flex h-10 items-center justify-center rounded-full bg-primary px-7 text-sm font-medium whitespace-nowrap text-primary-foreground no-underline transition-colors hover:bg-primary/90" data-app-entry href={SIGN_UP_URL} rel="noopener noreferrer" target="_blank">Start saving →</a>
     </div>
 
     <div class="mx-auto mt-14 max-w-[78rem] max-md:mt-10">

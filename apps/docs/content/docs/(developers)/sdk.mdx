@@ -92,7 +92,7 @@ A `TokenProvider` has `getAccessToken()`, called per request, and an optional `o
 
 ## Sign in with WorkOS Connect
 
-`createOAuthSession({ apiUrl, surface, store, lock })` is the whole sign-in the CLI and extension use. Give it token storage (`store.read` and `store.write`, where `null` clears) and, if processes share it, a `lock`. It returns:
+`createOAuthSession({ apiUrl, surface, store, lock })` handles sign-in for the CLI and extension. Give it token storage (`store.read` and `store.write`, where `null` clears) and, if processes share it, a `lock`. It returns:
 
 - `tokenProvider()` for `createTeakClient`. It refreshes a token with under a minute left, once for concurrent requests, saving the rotated refresh token first, and clears the sign-in only when WorkOS refuses the refresh token. `tokenProvider({ ownerId })` refuses another account's sign-in.
 - `signIn({ redirectUri, authorize })`, where `authorize(url)` opens the URL in a browser and returns the redirect it ends on.
@@ -102,9 +102,9 @@ A failed step throws an `OAuthSessionError` whose `reason` (`provider_changed`, 
 
 Its building blocks are exported too:
 
-- `discoverAuthServer("https://teakvault.com/api")` returns the deployment's sign-in endpoints and your surface's client ID, cached up to 60 seconds. Discover when refreshing, after a 401, and at sign-in and sign-out (`{ forceRefresh: true }` after a failure). For a local sign-in server, pass its loopback origin as `localIssuer`.
+- `discoverAuthServer("https://teakvault.com/api")` returns the deployment's sign-in endpoints and your app's client ID, cached up to 60 seconds. Discover when refreshing, after a 401, and at sign-in and sign-out (`{ forceRefresh: true }` after a failure). For a local sign-in server, pass its loopback origin as `localIssuer`.
 - `randomBase64Url` and `createPkceChallenge` for PKCE, and `createConnectAuthorizeUrl` for the browser step, which requests the deployment's [OAuth resource](/docs/api#authentication).
 - `requestConnectTokens` for code and refresh grants; only `refresh_token_rejected` means the refresh token is invalid, so keep the sign-in on other failures.
-- `fetchConnectOwnerId` binds the tokens to an account, and `disconnectConnectGrant` signs the surface out.
+- `fetchConnectOwnerId` binds the tokens to an account, and `disconnectConnectGrant` signs the app out.
 
 The SDK never stores credentials or opens a browser. Keep tokens in your platform's secure storage.

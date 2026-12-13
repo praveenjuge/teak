@@ -7,7 +7,7 @@ import {
 } from "@teak/shared/organization";
 
 export const SITE_DESCRIPTION =
-  "Teak is a personal knowledge hub for saving, finding, and syncing cards across web, desktop, mobile, and agents.";
+  "Teak syncs your private library across the web, desktop and mobile apps. You can also search your cards with an AI agent.";
 
 // Blume's seo.organization and WebSite nodes use these ids on docs pages, so
 // marketing pages reference the same entities instead of duplicating them.

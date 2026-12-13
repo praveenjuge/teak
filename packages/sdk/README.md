@@ -1,7 +1,7 @@
 # Teak SDK
 
-Typed API client and OAuth discovery for [Teak](https://teakvault.com). One
-bundle with no runtime dependencies.
+The [Teak](https://teakvault.com) SDK includes a typed API client and OAuth discovery.
+The default bundle has no runtime dependencies.
 
 ```bash
 npm i teak-sdk

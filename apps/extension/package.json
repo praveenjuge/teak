@@ -1,7 +1,7 @@
 {
   "name": "@teak/extension",
   "version": "1.1.1",
-  "description": "Teak - Your Personal Knowledge Hub. Save, organize, and rediscover web content, text selections, and ideas effortlessly.",
+  "description": "Save pages, images and selected text to Teak. Search your library from the address bar.",
   "homepage": "https://teakvault.com",
   "author": "Praveen Juge (hello@praveenjuge.com)",
   "type": "module",

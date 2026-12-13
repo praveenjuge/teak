@@ -1,6 +1,6 @@
 # Teak for Claude
 
-Teak is a personal knowledge hub for links, images, videos, audio, documents, notes, quotes and color palettes. This plugin connects Claude to your Teak library through Teak's remote MCP server, so you can save things while you talk with Claude and find them again later.
+Use Claude to save a link from a conversation or search your private Teak library. The plugin connects to Teak's remote MCP server. Your library can hold links, images, videos, audio, documents, notes, quotes and color palettes.
 
 ## Features
 

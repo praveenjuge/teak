@@ -3,10 +3,10 @@ import { SIGN_UP_URL } from "../lib/app-entry";
 
 const features = [
   {
-    eyebrow: "Eight card types, one library",
-    title: "Save anything worth remembering.",
+    eyebrow: "Eight card types",
+    title: "Keep notes beside your references.",
     description:
-      "Thoughts, links, screenshots, videos, recordings, documents, palettes and quotes, each in its own shape.",
+      "Each card holds a note, link, image, video, recording, document, color palette or quote.",
     imageAlt:
       "Teak library with photos, palettes, quotes, notes, links and a voice memo, beside the sidebar",
     imageHeight: 1001,
@@ -15,17 +15,17 @@ const features = [
     visual: "save",
   },
   {
-    eyebrow: "Capture everywhere",
-    title: "Keep the idea without leaving your flow.",
+    eyebrow: "Apps and extensions",
+    title: "Save a page as you browse.",
     description:
-      "Save from the web, the iOS share sheet, the Mac app, Chrome, Firefox and Safari extensions, or Raycast, into one synced library.",
+      "Use the Chrome, Firefox or Safari extension. The web app, Mac app, iOS share sheet and Raycast save to the same library.",
     visual: "capture",
   },
   {
-    eyebrow: "Search the way you remember",
-    title: "Start with the detail still in your head.",
+    eyebrow: "Search",
+    title: "Find a screenshot by a word in it.",
     description:
-      "Search by meaning and by the text inside images and files. Find more like any card, search images by mood, or narrow by type, tag, date, color or style.",
+      "Search by meaning, mood or text in images and files. Find similar cards or filter by type, tag, date, color or style.",
     imageAlt:
       "Teak search for architecture, showing buildings, stairs and interiors found by their AI tags",
     imageHeight: 1004,
@@ -34,10 +34,10 @@ const features = [
     visual: "search",
   },
   {
-    eyebrow: "Automatic organization",
-    title: "Save it now. Let Teak do the filing.",
+    eyebrow: "Automatic tags",
+    title: "Get tags and summaries as you save.",
     description:
-      "New cards get AI tags, summaries, link previews, palettes and transcripts in the background.",
+      "Teak adds AI tags, page summaries and link previews in the background. It also extracts colors from images and transcribes recordings.",
     imageAlt:
       "Teak image card with its notes, tags, AI summary and extracted colors",
     imageHeight: 1025,
@@ -46,10 +46,10 @@ const features = [
     visual: "organize",
   },
   {
-    eyebrow: "Portable by design",
-    title: "Bring your library in. Take it with you.",
+    eyebrow: "Import and export",
+    title: "Keep your bookmarks and original files.",
     description:
-      "Import browser bookmarks, a Raindrop CSV or a Teak archive, skipping links you have. Export everything, with original files, as a ZIP.",
+      "Import browser bookmarks, a Raindrop CSV or a Teak archive. Teak skips duplicate links. Export your library and original files as a ZIP.",
     imageAlt:
       "Teak's Import & export settings with the import source picker and Start export",
     imageHeight: 812,
@@ -58,8 +58,8 @@ const features = [
     visual: "portable",
   },
   {
-    eyebrow: "Built for your tools and agents",
-    title: "Your library, beyond the app.",
+    eyebrow: "Developer tools",
+    title: "Search Teak from a script or chat.",
     description:
       "Use Teak through the REST API, MCP, CLI, Raycast AI tools, the ChatGPT connector or the agent skill.",
     imageAlt:
@@ -75,10 +75,10 @@ const features = [
 <section class="px-6 pt-10 pb-20 max-md:px-4 max-md:pt-6 max-md:pb-16" aria-labelledby="features-title">
   <div class="mx-auto max-w-[72rem]">
     <div class="mx-auto mb-10 max-w-xl text-center max-md:mb-8">
-      <p class="mb-3 text-[0.6875rem] leading-[1.4] font-semibold tracking-[0.08em] text-muted-foreground uppercase">Everything in one place</p>
-      <h2 class="mb-3 text-[clamp(1.75rem,3.4vw,2.375rem)] leading-[1.08] font-bold tracking-[-0.035em] text-balance" id="features-title">Save it once. Find it in seconds.</h2>
+      <p class="mb-3 text-[0.6875rem] leading-[1.4] font-semibold tracking-[0.08em] text-muted-foreground uppercase">Teak features</p>
+      <h2 class="mb-3 text-[clamp(1.75rem,3.4vw,2.375rem)] leading-[1.08] font-bold tracking-[-0.035em] text-balance" id="features-title">How Teak organizes your saves</h2>
       <p class="text-[0.9375rem] leading-[1.6] text-balance text-muted-foreground">
-        A calm library, with search that remembers the details.
+        Each save becomes a card you can search, tag or add to a folder.
       </p>
     </div>
 
@@ -105,7 +105,7 @@ const features = [
     </ul>
 
     <div class="mt-10 flex justify-center max-md:mt-8">
-      <a class="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-primary px-7 text-sm font-medium whitespace-nowrap text-primary-foreground no-underline transition-colors hover:bg-primary/90" data-app-entry href={SIGN_UP_URL} rel="noopener noreferrer" target="_blank">Start Saving →</a>
+      <a class="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-primary px-7 text-sm font-medium whitespace-nowrap text-primary-foreground no-underline transition-colors hover:bg-primary/90" data-app-entry href={SIGN_UP_URL} rel="noopener noreferrer" target="_blank">Start saving →</a>
     </div>
   </div>
 </section>

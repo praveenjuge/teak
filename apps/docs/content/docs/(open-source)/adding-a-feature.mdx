@@ -21,9 +21,9 @@ A public API feature ships on MCP, the SDK and the CLI in the same pull request,
 4. The tool in `packages/api/src/mcp/catalog.ts`: its Effect Schema arguments, the operation it calls and its summary.
 5. The method in `packages/sdk/src/index.ts`, which calls the operation by `operationId`.
 6. The command in `apps/cli/src/index.ts` and `library.ts`.
-7. An entry in `scripts/repo/public-parity.ts`, only for the Raycast AI tool that uses the operation or the reason a surface leaves it out. The other columns come from `packages/sdk/src/operations.ts` and `apps/cli/src/operations.ts`.
+7. An entry in `scripts/repo/public-parity.ts`, only for the Raycast AI tool that uses the operation or why a client omits it. The other columns come from `packages/sdk/src/operations.ts` and `apps/cli/src/operations.ts`.
 
-Shared enum values, limits and error codes live in `contract.ts` too (a new error code goes in `PUBLIC_API_ERROR_CODES`). `scripts/repo/public-parity.test.ts` checks every surface, so a missed step fails the root `bun run test`. Update the [docs](#docs) with it.
+Shared enum values, limits and error codes live in `contract.ts` too (a new error code goes in `PUBLIC_API_ERROR_CODES`). `scripts/repo/public-parity.test.ts` checks the operations in each client. If you miss one, `bun run test` fails at the repo root. Update the [docs](#docs) with it.
 
 ## Data
 
@@ -55,7 +55,7 @@ Every feature is free on every plan. The free plan's 200-card cap is the only li
 
 ## UI
 
-Use the shadcn new-york primitives in `apps/web/src/components/ui` and [Vadivam](https://vadivam.praveenjuge.com) icons from `vadivam-react` (switch `lucide-react` imports the shadcn CLI adds; the names match). One primary action per surface; secondary actions go in menus. Use skeletons for loading lists, sentence-case copy, and undo toasts for destructive or bulk actions. Check every state (empty, loading, one item, many, very long names, error) in light and dark at 390, 768 and 1440 px.
+Use the shadcn new-york primitives in `apps/web/src/components/ui` and [Vadivam](https://vadivam.praveenjuge.com) icons from `vadivam-react` (switch `lucide-react` imports the shadcn CLI adds; the names match). Give each screen one primary action. Put secondary actions in menus. Use skeletons for loading lists, sentence-case copy, and undo toasts for destructive or bulk actions. Check every state (empty, loading, one item, many, very long names, error) in light and dark at 390, 768 and 1440 px.
 
 Text people read in the web app and browser extension comes from the message catalogs, in every language in the same pull request ([Translating](/docs/translating)).
 

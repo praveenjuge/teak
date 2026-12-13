@@ -61,9 +61,9 @@ These clients sign in through WorkOS Connect:
 
 1. Turn on Client ID Metadata Document (CIMD) support, and dynamic client registration for MCP clients without CIMD.
 2. Add the resource indicators `<origin>/api` and `<origin>/mcp`, the only token audiences Teak accepts, where `<origin>` is `WORKOS_RESOURCE_ORIGIN`: an HTTPS origin with no path (default `https://teakvault.com`), normally your `PUBLIC_ORIGIN`.
-3. Create one public OAuth application per first-party surface, and set its client ID on the Core Worker ([Backend values](#backend-values)):
+3. Create one public OAuth application for each Teak client, and set its client ID on the Core Worker ([Backend values](#backend-values)):
 
-   | Surface | Core Worker variable | Redirect URIs |
+   | Client | Core Worker variable | Redirect URIs |
    | --- | --- | --- |
    | CLI | `WORKOS_CONNECT_CLI_CLIENT_ID` | `http://127.0.0.1:14210/oauth/callback`, `http://127.0.0.1:24210/oauth/callback` |
    | Raycast | `WORKOS_CONNECT_RAYCAST_CLIENT_ID` | `https://raycast.com/redirect?packageName=Extension` |

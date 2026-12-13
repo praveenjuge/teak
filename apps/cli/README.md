@@ -1,6 +1,6 @@
 # Teak CLI
 
-Command-line client for [Teak](https://teakvault.com), the personal knowledge hub for saving and rediscovering ideas, links, files, notes, and references.
+Save links, files and notes to [Teak](https://teakvault.com) and search your library from the terminal.
 
 ## Install
 
@@ -12,7 +12,7 @@ npm install -g teak-cli
 teak --version
 ```
 
-## Sign In
+## Sign in
 
 ```bash
 teak login
@@ -26,7 +26,7 @@ export TEAK_API_KEY
 teak cards list
 ```
 
-## Common Commands
+## Common commands
 
 ```bash
 teak add "Design note from today's review" --tags design,research

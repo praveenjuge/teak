@@ -14,7 +14,8 @@ export function webManifest() {
   return {
     name: "Teak",
     short_name: "Teak",
-    description: "A personal knowledge hub for creative minds",
+    description:
+      "Save links, notes and files in a private library and search them across devices.",
     id: "/",
     start_url: "/",
     scope: "/",

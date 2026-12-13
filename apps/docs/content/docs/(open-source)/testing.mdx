@@ -21,7 +21,7 @@ A test earns its place only if it fails when the behavior it names breaks. If br
 | Backend reads, writes, the outbox, sweeps and the workflow gateway | `bun test` on a `bun:sqlite` vault and D1, with the helpers in `apps/core-worker/src/backend/test/` | beside the code in `apps/core-worker/src/backend/**` | `bun run --cwd apps/core-worker test` |
 | Core Worker Workflow behavior only the real engine decides (retries, `NonRetryableError`, what reaches `run()` after a failed step) | `bun test` with Wrangler's `createTestHarness` and a local server standing in for the workflow gateway | `apps/core-worker/src/**`, like `src/workflows/cardProcessing/engine.test.ts` | `bun test <path>` in `apps/core-worker` |
 | Web React UI (components, hooks, screens, lib) | `bun test` + `renderToStaticMarkup` | a `__tests__` folder beside the code, e.g. `apps/web/src/components/cards/__tests__/` | `bun run --cwd apps/web test` |
-| A real browser flow or a cross-surface journey (web, API, CLI, MCP) | [e2e](https://e2e.com/docs) against the local stack and the WorkOS emulator | `packages/tests/src/web/` for web surfaces, `packages/tests/src/journey/` for journeys | `bun run --cwd packages/tests e2e` ([End-to-end suite](#end-to-end-suite)) |
+| A browser test or a workflow that spans the web app, API, CLI or MCP | [e2e](https://e2e.com/docs) against the local stack and the WorkOS emulator | `packages/tests/src/web/` for browser tests, `packages/tests/src/journey/` for journeys | `bun run --cwd packages/tests e2e` ([End-to-end suite](#end-to-end-suite)) |
 
 Use the lowest layer that can observe the behavior.
 
@@ -80,7 +80,7 @@ Turbo replays a cached pass until the workspace's files change. A test that read
 
 - **Backend:** `apps/core-worker/src/backend/test/` has `vaultScenario.ts` (an account's vault and D1 rows), `authKit.ts` and `connectTokens.ts` (signed session and Connect tokens), `fakeCore.ts` (the Core Worker), `readCalls.ts` and `writeCalls.ts` (app API and `/v1` calls). Save cards through the write path (`src/backend/writes`); write a row directly only when it can't build it, say why, and spread `deriveCardFields` from `src/backend/cards/derived.ts` into it.
 - **Effect code:** `@teak/effect-test` (`packages/effect-test`) runs Effects under `bun test`: `it.effect` (scoped, with `TestClock` and `TestConsole`), `it.live`, and `layer(...)` blocks that share a Layer.
-- **End-to-end:** new API specs are Effects on the harness in `packages/tests/src/effect/` (see [Effect specs](#effect-specs)). `packages/tests/src/helpers/` has `app.ts` (sign-up, sign-in, API keys, deletion), `backend.ts` (the `/v1` client and session-only calls), `emulator.ts` (WorkOS users, codes, tokens), `page-hooks.ts` (page errors, toasts, blocked requests), `test.ts` (`retry`, `firstVisible`), `api.ts` (raw `/v1` requests held to the contract), `cli.ts` and `mcp.ts`; the account, emulator and retry helpers run on the harness; headless WorkOS sessions come from `scripts/lib/workos-test-session.ts`.
+- **End-to-end:** write new API specs as Effects using the helpers in `packages/tests/src/effect/` (see [Effect specs](#effect-specs)). `packages/tests/src/helpers/` has `app.ts` (sign-up, sign-in, API keys, deletion), `backend.ts` (the `/v1` client and session-only calls), `emulator.ts` (WorkOS users, codes, tokens), `page-hooks.ts` (page errors, toasts, blocked requests), `test.ts` (`retry`, `firstVisible`), `api.ts` (raw `/v1` requests held to the contract), `cli.ts` and `mcp.ts`; the account, emulator and retry helpers run on the harness; headless WorkOS sessions come from `scripts/lib/workos-test-session.ts`.
 - **Raycast:** `createRaycastApiMock` in `apps/raycast/src/__tests__/raycastApiMock.ts`.
 
 ## Before you finish
@@ -165,7 +165,7 @@ Accounts are real WorkOS users in the emulator, and their first sign-in gives th
 
 ### Effect specs
 
-`packages/tests/src/effect/` is a Layer-based harness for specs written as Effects. `TeakStack` reads the running stack's URLs, `Emulator` drives the WorkOS emulator, and `V1` calls `/v1`: `call` through the typed client made from the contract (`@teak/api/client`, Effect's `HttpApiClient`, the one the web app, SDK and CLI use), `send` as a raw request for specs that assert a status or header. Every answer either one gets is held to the contract: a body that doesn't decode with the operation's Effect Schema, or a success status the operation doesn't document, fails the spec with `ContractDrift`. The credential is the scope's: `as(key)` runs an Effect as that key or session token.
+`packages/tests/src/effect/` provides Layers for tests written as Effects. `TeakStack` reads the running stack's URLs, `Emulator` drives the WorkOS emulator, and `V1` calls `/v1`: `call` through the typed client made from the contract (`@teak/api/client`, Effect's `HttpApiClient`, the one the web app, SDK and CLI use), `send` as a raw request for specs that assert a status or header. Every answer either one gets is held to the contract: a body that doesn't decode with the operation's Effect Schema, or a success status the operation doesn't document, fails the spec with `ContractDrift`. The credential is the scope's: `as(key)` runs an Effect as that key or session token.
 
 A spec file that shares one account calls `withAccount(label)` and registers its tests with its `test`; the account is made when the first test needs it, and its tests run as its API key. `effectTest` registers a test with no shared account, and `makeAccount` makes one inside a test. Each body runs in its own Scope, so what it acquires is released when it ends, pass or fail: `scopedCard` saves a card that is moved to Trash and deleted for good then. A body that is an Effect starts no browser; one that is a function of `{ browser, screen }` gets the page. Waits are Schedules with a deadline: `eventually(label, effect)` retries until the attempt passes (a thrown `expect` counts as a failed attempt), `until(label, effect, done)` reads until `done` holds, and both fail with the last attempt's error named after what they waited for. `03-api` and `22-tag-counts` are written this way.
 
@@ -177,7 +177,7 @@ A spec file that shares one account calls `withAccount(label)` and registers its
 - `recordToasts` records the toasts the page shows.
 - `blockAndRecordRequests` records and aborts requests to a URL pattern (the `request` event, for "never fetched" checks).
 
-`retry` (the harness's `eventually`) and `firstVisible` in `src/helpers/test.ts` stand in for `expect(...).toPass()` and `locator.or()`. Each test has one page: a second user signs in after `app.clearState()`, or the check runs at the API.
+`retry` (`eventually` in Effect tests) and `firstVisible` in `src/helpers/test.ts` stand in for `expect(...).toPass()` and `locator.or()`. Each test has one page: a second user signs in after `app.clearState()`, or the check runs at the API.
 
 ### What the local stack doesn't cover
 

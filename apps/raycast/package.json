@@ -180,7 +180,7 @@
       "name": "quick-save",
       "title": "Quick Save",
       "subtitle": "Capture text or links to Teak",
-      "description": "Save text or URLs to Teak, with optional tags and a note, without leaving your workflow",
+      "description": "Save text or a URL to Teak with optional tags and a note",
       "mode": "view"
     },
     {
@@ -256,7 +256,7 @@
       "name": "tags",
       "title": "Browse Tags",
       "subtitle": "List your tags with card counts",
-      "description": "Browse every tag in your Teak vault with card counts and drill into any tag",
+      "description": "See the card count for each tag and open a tag to browse its cards",
       "mode": "view"
     },
     {

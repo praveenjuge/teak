@@ -78,7 +78,7 @@ const ALLO = {
 export default defineConfig({
   title: "Teak",
   description:
-    "Teak is a personal knowledge hub for saving, finding, and syncing cards. Use the REST API at https://teakvault.com/api/v1, the MCP server at https://teakvault.com/mcp, and bearer auth with OAuth access tokens or teakapi_ API keys.",
+    "Teak stores links, notes and files as searchable cards in a private library. Use the REST API at https://teakvault.com/api/v1, the MCP server at https://teakvault.com/mcp, and bearer auth with OAuth access tokens or teakapi_ API keys.",
   logo: {
     image: {
       light: "/logos/logo-light.svg",

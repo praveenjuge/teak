@@ -33,7 +33,7 @@ import appCss from "@/styles/globals.css?url";
 const FILES_ORIGIN = filesOrigin();
 const APP_URL = "https://app.teakvault.com";
 const DESCRIPTION =
-  "Teak is a personal knowledge hub designed to help creative minds effortlessly collect, remember, and rediscover their most important ideas and inspirations";
+  "Save links, notes and files in a private Teak library. Search by topic, color or text in an image.";
 
 // The document is rendered before the signed-in layout reads the cookies, so
 // it says "en"; this sets the language the cookie asks for before the first
@@ -57,14 +57,15 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { property: "og:title", content: "Teak" },
       {
         property: "og:description",
-        content: "A personal knowledge hub for creative minds",
+        content: DESCRIPTION,
       },
       { property: "og:image", content: `${APP_URL}/opengraph-image.png` },
       { property: "og:image:width", content: "1500" },
       { property: "og:image:height", content: "788" },
       {
         property: "og:image:alt",
-        content: "Teak - A personal knowledge hub for creative minds",
+        content:
+          'Teak logo below the words "Personal knowledge hub for creative minds."',
       },
       { name: "twitter:card", content: "summary_large_image" },
       {
