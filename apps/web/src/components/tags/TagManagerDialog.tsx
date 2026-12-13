@@ -1,5 +1,5 @@
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
-import { MAX_TAG_NAME_LENGTH, tagKey } from "@teak/shared/tags";
+import { MAX_TAG_NAME_LENGTH, tagKey, typedTagName } from "@teak/shared/tags";
 import { Effect } from "effect";
 import { useId, useMemo, useState } from "react";
 import { Check, Search, Tag } from "vadivam-react";
@@ -132,9 +132,11 @@ function TagManagerForm({
 
   const fromKey = tagKey(tag.name);
   const trimmed = name.trim();
+  // A rename's new name loses its leading `#`s on the server, so compare that.
+  const renamedKey = tagKey(typedTagName(trimmed));
   const existing =
-    mode === "rename" && trimmed && tagKey(trimmed) !== fromKey
-      ? tags.find((item) => item.name === tagKey(trimmed))
+    mode === "rename" && renamedKey && renamedKey !== fromKey
+      ? tags.find((item) => item.name === renamedKey)
       : undefined;
 
   const mergeTargets = useMemo(() => {
@@ -174,7 +176,7 @@ function TagManagerForm({
 
   const mergeSuggestion =
     existing?.name ??
-    (serverError?.code === "TAG_EXISTS" ? tagKey(trimmed) : undefined);
+    (serverError?.code === "TAG_EXISTS" ? renamedKey : undefined);
   const errorText = problem ?? serverError?.message ?? null;
 
   const titles: Record<TagManagerMode, string> = {
