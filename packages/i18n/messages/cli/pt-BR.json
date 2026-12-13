@@ -299,7 +299,7 @@
   },
   "options": {
     "limit": {
-      "invalid": "o limite deve ser um número positivo",
+      "invalid": "o limite deve ser um número inteiro maior ou igual a 1",
       "help": "quantos cards listar"
     },
     "time": {

@@ -2,7 +2,7 @@
 title: "December 2026"
 description: The browser extension's toolbar button speaks your language.
 type: changelog
-date: "2026-12-11"
+date: "2026-12-13"
 changelog:
   category: Product updates
 ---
@@ -34,6 +34,7 @@ changelog:
 
 ## Fixes
 
+- `teak cards list --limit 1.5` and the CLI's other `--limit` flags said the limit "must be a positive number", although 1.5 is positive. The error now gives the real rule: a whole number of 1 or more. It reads the same in all eight CLI languages.
 - **Save Asset to Teak** in the browser extension now says why a file didn't save, in your Teak language. A file over 100 MB says so, and an image Teak can't download from its site tells you to save it to your computer and upload it from the popup. Before, every failure read "The asset could not be downloaded safely." in English, even for a file that was simply too large.
 - Search in the iPhone, iPad, Mac and Android apps suggests a card type from its other names, as the web does: `type:pho` offers Image, and `type:v` offers Audio (voice) as well as Video.
 - The iPhone, iPad, Mac and Android apps show file sizes and lengths the way the web does. A recording over an hour reads "1:02:05" instead of "62:05", and sizes keep one decimal under 10 ("2.0 KB", "4.6 MB") and none above ("15 MB").
