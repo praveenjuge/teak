@@ -57,14 +57,19 @@ const invalidInput = (message: string) => refuse("INVALID_INPUT", message);
 const hasRules = (fields: Pick<FolderDoc, "autoFileQuery" | "autoTags">) =>
   (fields.autoTags?.length ?? 0) > 0 || fields.autoFileQuery !== undefined;
 
-const normalizeAutoTags = (tags: readonly string[]): string[] => {
+/** Saved auto-tags stay as written, `#` and all; new ones lose leading `#`s. */
+const normalizeAutoTags = (
+  tags: readonly string[],
+  saved: readonly string[] = []
+): string[] => {
   for (const tag of tags) {
-    const reason = explainInvalidTagName(typedTagName(tag));
+    const name = saved.includes(tag.trim()) ? tag.trim() : typedTagName(tag);
+    const reason = explainInvalidTagName(name);
     if (reason) {
       throw invalidInput(reason);
     }
   }
-  const normalized = normalizeTagList(tags);
+  const normalized = normalizeTagList(tags, saved);
   if (normalized.length > MAX_FOLDER_AUTO_TAGS) {
     throw invalidInput(FOLDER_ERROR_MESSAGES.TOO_MANY_AUTO_TAGS);
   }
@@ -116,7 +121,7 @@ export const planFolderRuleChange = (
     autoFilePaused: folder.autoFilePaused,
   };
   if (input.autoTags !== undefined) {
-    const tags = normalizeAutoTags(input.autoTags);
+    const tags = normalizeAutoTags(input.autoTags, folder.autoTags);
     next.autoTags = tags.length > 0 ? tags : undefined;
   }
   if (input.autoFileQuery !== undefined) {

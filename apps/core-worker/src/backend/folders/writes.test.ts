@@ -353,6 +353,22 @@ describe("folder rules", () => {
   });
 });
 
+describe("folder auto-tags with a #", () => {
+  test("a new one loses the #; a saved one stays when the rules are saved again", async () => {
+    const created = await createFolder({ name: "Reads", autoTags: ["#Later"] });
+    expect(folderRow(created._id)?.autoTags).toEqual(["Later"]);
+    const [saved] = await putFolders(1, {
+      hasRules: true,
+      autoTags: ["#reading"],
+    });
+    await app("folders:updateFolder", {
+      folderId: saved,
+      autoTags: ["#reading", "#web"],
+    });
+    expect(folderRow(saved)?.autoTags).toEqual(["#reading", "web"]);
+  });
+});
+
 describe("deleting a folder", () => {
   test("hides it at once, and Undo brings it back before the cards are detached", async () => {
     const folder = await createFolder({ name: "Trip" });
