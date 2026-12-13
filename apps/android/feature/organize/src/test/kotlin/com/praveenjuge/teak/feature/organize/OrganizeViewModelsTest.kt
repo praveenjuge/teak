@@ -122,6 +122,22 @@ class OrganizeViewModelsTest {
     }
 
     @Test
+    fun `a rename typed with a # checks and sends the name without it`() = runTest {
+        tags.summaryState.value = TagSummary(listOf(TagCount("#later", 1.0), TagCount("design", 5.0), TagCount("ui", 2.0)))
+        val viewModel = TagsViewModel(tags)
+        advanceUntilIdle()
+        viewModel.open(TagOperationKind.Rename, TagCount("ui", 2.0))
+        assertNull(viewModel.renameError("#later"))
+        assertNull(viewModel.existingTag("#later"))
+        assertEquals("design", viewModel.existingTag("#Design"))
+        assertEquals(UiText.of("errors.tags.EMPTY_NAME"), viewModel.renameError("#"))
+
+        viewModel.submit("#Later")
+        advanceUntilIdle()
+        assertEquals(listOf(Triple<TagOperationKind, String, String?>(TagOperationKind.Rename, "ui", "Later")), tags.started)
+    }
+
+    @Test
     fun `a tag change is followed until it finishes`() = runTest {
         tags.summaryState.value = TagSummary(listOf(TagCount("old", 2.0)))
         val viewModel = TagsViewModel(tags)

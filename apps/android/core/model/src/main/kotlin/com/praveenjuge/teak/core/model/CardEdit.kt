@@ -56,7 +56,7 @@ data class CardEditProblem(val title: UiText, val message: UiText)
 
 object CardEdit {
     /** Trimmed, lowercased and without leading `#`s, as the server keeps a new tag. */
-    fun normalizeTag(value: String): String = value.trim().trimStart { it == '#' || it.isWhitespace() }.lowercase()
+    fun normalizeTag(value: String): String = Tags.typedName(value).lowercase()
 
     fun validationError(card: Card, draft: CardEditDraft?): CardEditProblem? =
         if (card.type == CardType.Quote && draft?.editableContent.isNullOrBlank()) {
