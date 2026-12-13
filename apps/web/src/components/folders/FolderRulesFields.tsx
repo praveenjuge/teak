@@ -9,6 +9,7 @@ import {
   explainInvalidTagName,
   HIDDEN_TAG_KEYS,
   tagKey,
+  typedTagName,
 } from "@teak/shared/tags";
 import { Effect } from "effect";
 import { useId, useState } from "react";
@@ -100,7 +101,8 @@ export function useFolderRulesForm(
     )
   ).data;
 
-  const pendingTag = tagInput.trim();
+  // A new auto-tag loses its leading `#`s, as the server saves it.
+  const pendingTag = typedTagName(tagInput);
   const tagProblem = pendingTag ? explainInvalidTagName(pendingTag) : null;
   const atTagLimit = tags.length >= MAX_FOLDER_AUTO_TAGS;
   const nextTags =

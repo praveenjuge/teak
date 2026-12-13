@@ -193,7 +193,7 @@ public enum CardEdit {
     /// new tag (`typedTagName` in packages/shared/tags.ts).
     public static func normalizeTag(_ value: String) -> String {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        return String(trimmed.drop(while: { $0 == "#" }))
+        return String(trimmed.drop(while: { $0 == "#" || $0.isWhitespace }))
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
     }

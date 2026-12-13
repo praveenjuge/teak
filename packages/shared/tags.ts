@@ -64,7 +64,7 @@ export const CARD_TAG_ERROR_MESSAGES = {
  * "#reading" is the tag `reading` that search's `#reading` finds.
  */
 export const typedTagName = (name: string): string =>
-  name.trim().replace(/^#+\s*/, "");
+  name.trim().replace(/^[#\s]+/, "");
 
 /**
  * Trimmed, deduplicated by key, blanks dropped. A tag in `existing` (one the

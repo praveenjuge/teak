@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { TAG_OPERATION_STALL_MS } from "@teak/shared/tags";
 import { insertCard, type NewCard } from "../cards/cardWrites";
+import { createCardForUser } from "../cards/createCard";
 import { callApp, callV1 } from "../test/readCalls";
 import {
   doc,
@@ -104,6 +105,29 @@ describe("tags saved with a leading #", () => {
       status: 400,
       body: { code: "INVALID_INPUT", error: "Name the tag" },
     });
+  });
+});
+
+describe("imported tags", () => {
+  test("keep the names their file wrote, # and all", async () => {
+    const outcome = await runWrite(
+      world.writeStores,
+      {
+        env: world.env,
+        global: world.writeStores.global,
+        now: Date.now(),
+        teakUserId: TEAK_USER,
+      },
+      (ctx) =>
+        createCardForUser(
+          ctx,
+          { content: "imported", tags: ["#secret", "#Reading"] },
+          { source: "import" }
+        )
+    );
+    const row = card(outcome.cardId);
+    expect(row?.tags).toEqual(["#secret", "#Reading"]);
+    expect(row?.isHidden).toBeUndefined();
   });
 });
 

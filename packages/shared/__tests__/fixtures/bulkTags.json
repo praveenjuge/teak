@@ -7,8 +7,8 @@
       "error": null
     },
     {
-      "text": "#Reading, ## web, reading, c#",
-      "tags": ["reading", "web", "c#"],
+      "text": "#Reading, ## web, # #notes, reading, c#",
+      "tags": ["reading", "web", "notes", "c#"],
       "error": null
     },
     {

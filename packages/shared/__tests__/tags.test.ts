@@ -157,6 +157,7 @@ describe("card tag lists", () => {
   test("drops a new tag's leading # so it is the tag #name searches for", () => {
     expect(typedTagName(" #Reading ")).toBe("Reading");
     expect(typedTagName("## reading")).toBe("reading");
+    expect(typedTagName("# #Reading")).toBe("Reading");
     expect(typedTagName("#")).toBe("");
     expect(typedTagName("c#")).toBe("c#");
     expect(normalizeTagList(["#reading", "reading", "#", "#web"])).toEqual([

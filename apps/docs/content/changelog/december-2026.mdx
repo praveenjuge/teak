@@ -34,7 +34,7 @@ changelog:
 
 ## Fixes
 
-- A tag typed with a `#`, such as `#Reading`, is now the tag `reading`, the one `#reading` finds in search. Before, it became a separate `#reading` tag that search couldn't find and the Tags page listed as "# #reading". This holds on the web, in the iPhone, iPad, Mac and Android apps, and through the API, CLI and MCP. Tags you already saved with a `#` stay as they are; rename one on the Tags page to drop it.
+- A tag typed with a `#`, such as `#Reading`, is now the tag `reading`, the one `#reading` finds in search. Before, it became a separate `#reading` tag that search couldn't find and the Tags page listed as "# #reading". This holds on the web, in the iPhone, iPad, Mac and Android apps, and through the API, CLI and MCP. Tags you already saved with a `#`, and tags in files you import, stay as they are. To drop the `#` from one, rename it on the Tags page, or merge it into the tag without `#` if you already have one.
 - **Save Asset to Teak** in the browser extension now says why a file didn't save, in your Teak language. A file over 100 MB says so, and an image Teak can't download from its site tells you to save it to your computer and upload it from the popup. Before, every failure read "The asset could not be downloaded safely." in English, even for a file that was simply too large.
 - Search in the iPhone, iPad, Mac and Android apps suggests a card type from its other names, as the web does: `type:pho` offers Image, and `type:v` offers Audio (voice) as well as Video.
 - The iPhone, iPad, Mac and Android apps show file sizes and lengths the way the web does. A recording over an hour reads "1:02:05" instead of "62:05", and sizes keep one decimal under 10 ("2.0 KB", "4.6 MB") and none above ("15 MB").

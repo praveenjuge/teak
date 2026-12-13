@@ -276,7 +276,9 @@ export const createCardForUser = (
   } = {}
 ): CreateCardOutcome => {
   const source = options.source ?? "unknown";
-  const tags = args.tags && normalizeCardTags(args.tags);
+  const tags =
+    args.tags &&
+    normalizeCardTags(args.tags, [], { asWritten: source === "import" });
   const { hasPremium } = authorizeCardSave(ctx);
 
   assertClientKeysInUserNamespace(ctx, {
