@@ -1,5 +1,13 @@
 /// <reference types="bun" />
-import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  setSystemTime,
+  test,
+} from "bun:test";
 import { Cause, Effect } from "effect";
 import { captureOwner } from "../../lib/captureOwner";
 
@@ -577,11 +585,19 @@ test("with an API URL, requests go through it and count toward the badge's budge
   }) as typeof fetch);
   const { apiRequestsInLastMinute } = await import("../../lib/requestBudget");
   const auth = await load();
-  const before = apiRequestsInLastMinute();
+  // The budget refills a token every 500 ms; a refill between the two reads would hide this request.
+  setSystemTime(new Date());
+  try {
+    const before = apiRequestsInLastMinute();
 
-  expect(await send(auth)).toBe("sent");
-  expect(requested).toEqual([`https://teak.example.com/api${DUPLICATE_PATH}`]);
-  expect(apiRequestsInLastMinute()).toBe(before + 1);
+    expect(await send(auth)).toBe("sent");
+    expect(requested).toEqual([
+      `https://teak.example.com/api${DUPLICATE_PATH}`,
+    ]);
+    expect(apiRequestsInLastMinute()).toBe(before + 1);
+  } finally {
+    setSystemTime();
+  }
 });
 
 test("a development build finds the sign-in saved for its API URL", async () => {
