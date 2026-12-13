@@ -128,19 +128,17 @@ class TagsViewModel @Inject constructor(
     fun closeEditor() = _state.update { it.copy(editor = null, editorError = null) }
 
     fun renameError(name: String): UiText? {
-        val editor = _state.value.editor ?: return null
-        Tags.invalidNameText(name)?.let { return it }
-        val existing = _state.value.tags.firstOrNull { Tags.key(it.name) == Tags.key(name) && Tags.key(it.name) != Tags.key(editor.tag.name) }
-        return existing?.let { UiText.of("native.tags.exists", it.name) }
+        _state.value.editor ?: return null
+        Tags.invalidNameText(Tags.typedName(name))?.let { return it }
+        return existingTag(name)?.let { UiText.of("native.tags.exists", it) }
     }
 
     fun submit(to: String? = null) {
         val editor = _state.value.editor ?: return
         if (editor.kind == TagOperationKind.Rename) {
-            val name = to.orEmpty().trim()
-            val existing = _state.value.tags.firstOrNull { Tags.key(it.name) == Tags.key(name) && Tags.key(it.name) != Tags.key(editor.tag.name) }
-            if (existing != null) {
-                return _state.update { it.copy(editorError = UiText.of("native.tags.exists", existing.name)) }
+            val name = Tags.typedName(to.orEmpty())
+            existingTag(name)?.let { existing ->
+                return _state.update { it.copy(editorError = UiText.of("native.tags.exists", existing)) }
             }
             Tags.invalidNameText(name)?.let { error -> return _state.update { it.copy(editorError = error) } }
             return start(editor.kind, editor.tag.name, name)
@@ -155,7 +153,8 @@ class TagsViewModel @Inject constructor(
 
     fun existingTag(name: String): String? {
         val editor = _state.value.editor ?: return null
-        return _state.value.tags.firstOrNull { Tags.key(it.name) == Tags.key(name) && Tags.key(it.name) != Tags.key(editor.tag.name) }?.name
+        val key = Tags.key(Tags.typedName(name))
+        return _state.value.tags.firstOrNull { Tags.key(it.name) == key && Tags.key(it.name) != Tags.key(editor.tag.name) }?.name
     }
 
     fun retry() {

@@ -5,6 +5,9 @@ object Tags {
 
     fun key(tag: String): String = tag.trim().lowercase()
 
+    /** A typed name without its leading `#`s, as the server saves a new tag. */
+    fun typedName(name: String): String = name.trim().trimStart { it == '#' || it.isWhitespace() }
+
     fun isHidden(tag: String): Boolean = key(tag) in hiddenKeys
 
     fun isHiddenList(tags: List<String>?): Boolean = tags.orEmpty().any(::isHidden)

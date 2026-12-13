@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { TAG_OPERATION_STALL_MS } from "@teak/shared/tags";
 import { insertCard, type NewCard } from "../cards/cardWrites";
+import { createCardForUser } from "../cards/createCard";
 import { callApp, callV1 } from "../test/readCalls";
 import {
   doc,
@@ -68,6 +69,59 @@ const summary = () => listTagSummary(world.stores).items;
 
 const tagCounts = () =>
   Object.fromEntries(summary().map((item) => [item.name, item.count]));
+
+describe("tags saved with a leading #", () => {
+  test("stay on edits, bulk removes and merges name them, a rename drops the #", async () => {
+    const id = await insert({ tags: ["#x", "old"] });
+    await writeApp(world, "cards:updateCardField", {
+      cardId: id,
+      field: "tags",
+      value: ["#x", "old", "#new"],
+    });
+    expect(card(id)?.tags).toEqual(["#x", "old", "new"]);
+    await writeApp(world, "cards:bulkUpdateCards", {
+      cardIds: [id],
+      action: "removeTags",
+      tags: ["#x"],
+    });
+    expect(card(id)?.tags).toEqual(["old", "new"]);
+    await start("rename", "old", "#Fresh");
+    await nextPass();
+    expect(card(id)?.tags).toEqual(["Fresh", "new"]);
+    const other = await insert({ tags: ["#keep"] });
+    await start("merge", "new", "#keep");
+    await nextPass();
+    expect(card(id)?.tags).toEqual(["Fresh", "#keep"]);
+    expect(card(other)?.tags).toEqual(["#keep"]);
+    expect(await start("rename", "Fresh", "#")).toMatchObject({
+      status: 400,
+      body: { code: "INVALID_INPUT", error: "Name the tag" },
+    });
+  });
+});
+
+describe("imported tags", () => {
+  test("keep the names their file wrote, # and all", async () => {
+    const outcome = await runWrite(
+      world.writeStores,
+      {
+        env: world.env,
+        global: world.writeStores.global,
+        now: Date.now(),
+        teakUserId: TEAK_USER,
+      },
+      (ctx) =>
+        createCardForUser(
+          ctx,
+          { content: "imported", tags: ["#secret", "#Reading"] },
+          { source: "import" }
+        )
+    );
+    const row = card(outcome.cardId);
+    expect(row?.tags).toEqual(["#secret", "#Reading"]);
+    expect(row?.isHidden).toBeUndefined();
+  });
+});
 
 describe("tag operations", () => {
   test("progress is recorded, and the next pass, 2 s later, completes it", async () => {

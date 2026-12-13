@@ -187,8 +187,13 @@ public struct CardEditDraft: Hashable, Sendable {
 }
 
 public enum CardEdit {
+    /// Trimmed, lowercased and without leading `#`s, as the server keeps a
+    /// new tag (`typedTagName` in packages/shared/tags.ts).
     public static func normalizeTag(_ value: String) -> String {
-        value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return String(trimmed.drop(while: { $0 == "#" || $0.isWhitespace }))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
     }
 
     public static func adding(_ input: String, to tags: [String]) -> [String] {
@@ -196,6 +201,19 @@ public enum CardEdit {
         for part in input.split(separator: ",") {
             let tag = normalizeTag(String(part))
             if !tag.isEmpty, !result.contains(tag) { result.append(tag) }
+        }
+        return result
+    }
+
+    /// A card's whole tag list as an edit sends it: trimmed and unique by key,
+    /// each in its own case and with its `#`, so a saved `#Secret` stays
+    /// itself. The server drops leading `#`s from the tags that are new.
+    public static func listedTags(_ tags: [String]) -> [String] {
+        var result: [String] = []
+        var seen = Set<String>()
+        for part in tags.joined(separator: ",").split(separator: ",") {
+            let tag = part.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !tag.isEmpty, seen.insert(tag.lowercased()).inserted { result.append(tag) }
         }
         return result
     }

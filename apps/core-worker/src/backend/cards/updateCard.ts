@@ -113,12 +113,18 @@ export const validateTextCardContent = (content: string): string =>
 
 export const normalizeCardTags = (
   tags: readonly unknown[],
-  previousTags: readonly string[] = []
+  previousTags: readonly string[] = [],
+  /** Imported tags keep the names their file wrote, `#` and all. */
+  { asWritten = false }: { asWritten?: boolean } = {}
 ): string[] | undefined => {
   if (tags.some((tag) => typeof tag !== "string")) {
     throw refuse("INVALID_INPUT", "Tags must be strings");
   }
-  const normalized = normalizeTagList(tags as string[]);
+  const named = tags as string[];
+  const normalized = normalizeTagList(
+    named,
+    asWritten ? named.map((tag) => tag.trim()) : previousTags
+  );
   const problem = explainInvalidCardTags(normalized, previousTags);
   if (problem) {
     throw refuse("INVALID_INPUT", problem);

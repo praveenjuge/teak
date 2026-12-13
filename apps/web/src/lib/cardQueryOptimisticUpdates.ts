@@ -235,7 +235,9 @@ export function cardAfterFieldUpdate(
           }
         : card;
     case "tags": {
-      const tags = Array.isArray(value) ? normalizeTagList(value) : [];
+      const tags = Array.isArray(value)
+        ? normalizeTagList(value, card.tags)
+        : [];
       return {
         ...card,
         tags,

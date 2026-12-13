@@ -171,6 +171,17 @@ describe("editing a card", () => {
     expect(summary()).toContainEqual({ name: "food", count: 2, label: "FOOD" });
   });
 
+  test("a tag typed with # is the tag #name searches for", async () => {
+    const id = await create({
+      content: "notes",
+      tags: ["#Reading", "reading"],
+    });
+    expect(card(id)?.tags).toEqual(["Reading"]);
+    await edit(id, "tags", ["Reading", "## web", "#"]);
+    expect(card(id)?.tags).toEqual(["Reading", "web"]);
+    expect(tagCounts()).toEqual({ reading: 1, web: 1 });
+  });
+
   test("moves a card to Trash and back, with its counts", async () => {
     const id = await create({ content: "tidy", tags: ["home"] });
     await writeApp(world, "cards:setCardPinned", { cardId: id, pinned: true });

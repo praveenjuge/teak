@@ -56,11 +56,28 @@ export const CARD_TAG_ERROR_MESSAGES = {
   TOO_MANY_TAGS: `A card can have at most ${MAX_CARD_TAGS} tags`,
 } as const;
 
-export const normalizeTagList = (tags: readonly string[]): string[] => {
+/**
+ * A new tag as someone types it: trimmed and without leading `#`s, so
+ * "#reading" is the tag `reading` that search's `#reading` finds.
+ */
+export const typedTagName = (name: string): string =>
+  name.trim().replace(/^[#\s]+/, "");
+
+/**
+ * Trimmed, deduplicated by key, blanks dropped. A tag matching one in
+ * `existing` (one the card already has, or one being removed) in any case
+ * stays as written; any other loses its leading `#`s (`typedTagName`).
+ */
+export const normalizeTagList = (
+  tags: readonly string[],
+  existing: readonly string[] = []
+): string[] => {
+  const kept = new Set(existing.map(tagKey));
   const seen = new Set<string>();
   const normalized: string[] = [];
   for (const raw of tags) {
-    const tag = raw.trim();
+    const trimmed = raw.trim();
+    const tag = kept.has(tagKey(trimmed)) ? trimmed : typedTagName(trimmed);
     const key = tag.toLowerCase();
     if (tag && !seen.has(key)) {
       seen.add(key);
