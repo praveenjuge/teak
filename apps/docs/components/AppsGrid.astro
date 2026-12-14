@@ -14,6 +14,7 @@ const API_DOCS_URL = "/docs/api";
 const MCP_DOCS_URL = "/docs/mcp";
 const CLI_DOCS_URL = "/docs/cli";
 const SKILLS_URL = "https://skills.sh/praveenjuge/teak";
+const CLAUDE_PLUGIN_URL = "https://claude.ai/directory/teak";
 const RAYCAST_INSTALL_BUTTON_URL =
   "https://www.raycast.com/praveenjuge/teak-raycast/install_button@2x.png?v=1.1";
 
@@ -173,6 +174,16 @@ const developerCards: DeveloperCard[] = [
     snippet: "https://teakvault.com/mcp",
     href: MCP_DOCS_URL,
     docsLabel: "Docs",
+  },
+  {
+    name: "Claude Plugin",
+    logo: { src: "/platform-icons/claude.svg", alt: "Claude logo" },
+    copy: "Save, search, and revisit cards from Claude with /teak:save, /teak:search, and /teak:recent.",
+    meta: "Claude directory",
+    shell: false,
+    snippet: CLAUDE_PLUGIN_URL,
+    href: CLAUDE_PLUGIN_URL,
+    docsLabel: "View",
   },
   {
     name: "REST API",
