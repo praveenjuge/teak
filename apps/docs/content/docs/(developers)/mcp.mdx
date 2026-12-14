@@ -81,7 +81,7 @@ Teak's remote MCP server at `{{mcp-url}}` gives AI clients the same card operati
     ```
   </Tab>
   <Tab title="ChatGPT" icon="message-circle">
-    To try Teak before directory publication, add a custom connector with `{{mcp-url}}` as the server URL and sign in. Connectors and Deep Research use the [`search` and `fetch` tools](#chatgpt-connector-tools).
+    In **Plugins → Add → Add custom MCP server**, enter `{{mcp-url}}`, choose OAuth and sign in to Teak. Connectors and Deep Research use the [`search` and `fetch` tools](#chatgpt-connector-tools).
   </Tab>
 </Tabs>
 
@@ -121,6 +121,8 @@ MCP Streamable HTTP at `/mcp`, stateless: no sessions, and `GET` and `DELETE` an
 Clients that support [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), such as Claude and ChatGPT, show the results of `teak_v1_search_cards`, `teak_v1_list_cards`, `teak_v1_list_favorite_cards`, `teak_v1_get_card` and `teak_v1_create_card` as cards instead of JSON, with **Open in Teak**. The view follows the client's theme and language and loads images only from Teak's file storage. It's the resource `ui://teak/cards.html` (each tool's `_meta.ui.resourceUri`); other clients read the structured results.
 
 ## Available Tools
+
+Teak works with the connected account’s cards. It can’t send email, share a library or read another account’s private cards.
 
 ### Core card tools
 
