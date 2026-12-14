@@ -120,6 +120,51 @@ test("a read that answers after the server's budget never reaches the page's cac
   expect(late?.data).toBeUndefined();
 });
 
+test("Security's server render lists the devices, so rows below them don't move", async () => {
+  process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
+  const requests: string[] = [];
+  setWorkerTransport({
+    token: async () => "session-token",
+    fetch: (request) => {
+      const { pathname } = new URL(request.url);
+      requests.push(pathname);
+      return Promise.resolve(
+        pathname.endsWith("/sessions")
+          ? Response.json({
+              items: [{ id: "session_1", current: true, signedInAt: 1 }],
+              pageInfo: { hasMore: false, nextCursor: null },
+            })
+          : Response.json({
+              data: { id: "user_1" },
+              items: [],
+              pageInfo: { hasMore: false, nextCursor: null },
+            })
+      );
+    },
+  });
+  const store = makeAppStore();
+
+  await loadPageQueries({
+    context: { store },
+    location: { pathname: "/settings/security", searchStr: "" },
+  });
+
+  expect(
+    store
+      .getQueryData<{ pages: { items: { id: string }[] }[] }>(
+        accountQueries.sessions().queryKey
+      )
+      ?.pages[0]?.items.map(({ id }) => id)
+  ).toEqual(["session_1"]);
+
+  requests.length = 0;
+  await loadPageQueries({
+    context: { store: makeAppStore() },
+    location: { pathname: "/settings/appearance", searchStr: "" },
+  });
+  expect(requests.filter((path) => path.endsWith("/sessions"))).toEqual([]);
+});
+
 test("a cold folder starts its grid while the folder metadata is pending", async () => {
   process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
   const requests: string[] = [];

@@ -4,6 +4,7 @@ import { PAGE_FRESH_MS, v1Pages, v1Query, v1QueryOrNull } from "../appQueries";
 import type { V1Refusal } from "../v1Errors";
 
 export const CONNECTIONS_PAGE_SIZE = 25;
+export const SESSIONS_PAGE_SIZE = 25;
 
 /** The signed-in account, as `GET /v1/me` answers it. */
 export type Me = V1Result<"getMe">["data"];
@@ -43,6 +44,15 @@ export const accountQueries = {
       input === skipToken ? skipToken : {},
       ({ code }) => code === "NOT_FOUND"
     ),
+  }),
+  /** Where the account is signed in, newest first, as WorkOS lists it. */
+  sessions: (input: Record<string, never> | SkipToken = {}) => ({
+    ...v1Pages(
+      "listSessions",
+      input === skipToken ? skipToken : {},
+      SESSIONS_PAGE_SIZE
+    ),
+    staleTimeMs: PAGE_FRESH_MS,
   }),
   connections: (query: { retryKey?: string } = {}) =>
     v1Pages(

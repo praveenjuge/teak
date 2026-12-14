@@ -59,6 +59,9 @@ export function firstLoadQueries(
     if (data.inboundEmail) {
       queries.push(accountQueries.emailSaving());
     }
+    if (data.sessions) {
+      queries.push(accountQueries.sessions());
+    }
     if (data.exportState) {
       queries.push(dataQueries.latestExport());
     }

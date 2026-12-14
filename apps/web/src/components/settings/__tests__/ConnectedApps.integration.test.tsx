@@ -220,7 +220,10 @@ test("cached app retry retains devices and pages separate same-client grants", a
       (args.query as { cursor?: string } | undefined)?.cursor === "afterRevoked"
   );
   await clickAndConfirm("Disconnect Raycast", "Disconnect");
-  expect(transport.calls.at(-1)).toEqual({
+  // The failed disconnect also refreshed the devices, which can answer later.
+  expect(
+    transport.calls.filter((call) => call.path !== "listSessions").at(-1)
+  ).toEqual({
     kind: "mutation",
     path: "disconnectConnection",
     args: { params: { consentId: "app_consent_A" } },
