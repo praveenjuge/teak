@@ -19,6 +19,7 @@
     "generate": "turbo run generate",
     "postinstall": "bun --no-env-file run scripts/repo/prune-stale-packages.ts && bun --no-env-file run scripts/repo/postinstall-generate.ts",
     "lint": "turbo run lint",
+    "plugin:openai": "bun --no-env-file run scripts/repo/openai-plugin.ts",
     "pre-commit": "bun --no-env-file run scripts/repo/check-lockfile.ts && biome check --staged --no-errors-on-unmatched && bun --no-env-file run scripts/repo/pre-commit-checks.ts",
     "prepare": "[ -f .git ] || simple-git-hooks || exit 0",
     "publish:raycast": "cd apps/raycast && bun run publish",

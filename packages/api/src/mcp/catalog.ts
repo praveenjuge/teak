@@ -91,6 +91,7 @@ const WRITES = {
 };
 const IDEMPOTENT_WRITE = { ...WRITES, idempotentHint: true };
 const DESTRUCTIVE = { ...WRITES, destructiveHint: true };
+const IDEMPOTENT_DESTRUCTIVE = { ...DESTRUCTIVE, idempotentHint: true };
 
 export interface TeakTool<Input = never> {
   annotations: typeof READ_ONLY;
@@ -322,7 +323,7 @@ export const TEAK_TOOLS = [
     title: "Refresh details",
     description:
       "Refresh a card's details: clears its summary, tags and transcript and generates them again, along with its link preview. Runs in the background; poll teak_v1_get_card for processingStatus. Limited to once per card per minute.",
-    annotations: WRITES,
+    annotations: DESTRUCTIVE,
     schema: cardIdSchema,
     call: (input) => ({
       operationId: "refreshCard",
@@ -362,7 +363,7 @@ export const TEAK_TOOLS = [
     title: "Rename tag",
     description:
       "Rename a tag on every card (user and AI tags, including Trash and Archive), matching it ignoring case. Runs in the background: poll teak_v1_get_tag_operation. Renaming onto an existing tag fails; merge instead.",
-    annotations: WRITES,
+    annotations: DESTRUCTIVE,
     schema: bodyToolSchema("renameTag"),
     call: (input) => ({
       operationId: "renameTag",
@@ -574,7 +575,7 @@ export const TEAK_TOOLS = [
     title: "Update card",
     description:
       "Update an existing card. tags replaces the card's own tags; removeAiTags drops tags Teak added. On a palette card, addColors and removeColors change its colors (hex codes such as #FF5500); removes apply first.",
-    annotations: IDEMPOTENT_WRITE,
+    annotations: IDEMPOTENT_DESTRUCTIVE,
     schema: updateCardSchema,
     call: ({ cardId, ...body }) => ({
       operationId: "updateCard",
@@ -655,7 +656,7 @@ export const TEAK_TOOLS = [
     title: "Replace a link's image",
     description:
       "Use an uploaded image (fileKey from teak_v1_create_thumbnail_upload) as a link card's image. It stays through Refresh details until teak_v1_reset_card_thumbnail.",
-    annotations: WRITES,
+    annotations: DESTRUCTIVE,
     schema: bodyToolSchema("setCardThumbnail", { cardId: idSchema }),
     call: (input) => ({
       operationId: "setCardThumbnail",
@@ -669,7 +670,7 @@ export const TEAK_TOOLS = [
     title: "Reset a link's image",
     description:
       "Go back to the image Teak found for a link card, deleting the uploaded one that replaced it. Link cards only; a link without a chosen image is left as it is.",
-    annotations: { ...DESTRUCTIVE, idempotentHint: true },
+    annotations: IDEMPOTENT_DESTRUCTIVE,
     schema: cardIdSchema,
     call: (input) => ({
       operationId: "resetCardThumbnail",
@@ -765,7 +766,7 @@ export const TEAK_TOOLS = [
     title: "Update folder",
     description:
       "Rename a folder, change its color (null clears it), change a smart folder's query, or change a manual folder's rules: `autoTags` ([] clears them), `autoFileQuery` (null clears it) and `autoFileEnabled` (false pauses it). New tags or a new or resumed search start a rule run over the existing cards; follow `ruleRunId` with teak_v1_get_folder_rule_run.",
-    annotations: IDEMPOTENT_WRITE,
+    annotations: IDEMPOTENT_DESTRUCTIVE,
     schema: bodyToolSchema("updateFolder", { folderId: idSchema }),
     call: (input) => ({
       operationId: "updateFolder",
@@ -809,7 +810,7 @@ export const TEAK_TOOLS = [
     name: "teak_v1_remove_cards_from_folder",
     title: "Remove cards from folder",
     description: `Remove up to ${MAX_FOLDER_CARD_IDS} cards from a folder. The cards are kept.`,
-    annotations: IDEMPOTENT_WRITE,
+    annotations: IDEMPOTENT_DESTRUCTIVE,
     schema: bodyToolSchema("removeCardsFromFolder", { folderId: idSchema }),
     call: (input) => ({
       operationId: "removeCardsFromFolder",
@@ -836,7 +837,7 @@ export const TEAK_TOOLS = [
     title: "Undo folder rule run",
     description:
       "Undo a folder rule run: take the folder off the cards it filed and the tags off the cards it tagged, where they are still there. The rules stay and won't redo it.",
-    annotations: IDEMPOTENT_WRITE,
+    annotations: IDEMPOTENT_DESTRUCTIVE,
     schema: folderRuleRunSchema,
     call: (input) => ({ operationId: "undoFolderRuleRun", params: input }),
     summary: (payload) => `Undoing rule run ${String(payload.id ?? "")}`,
@@ -880,7 +881,7 @@ export const TEAK_TOOLS = [
     title: "Update highlight note",
     description:
       "Write, change or clear (null) a highlight's note. Get highlight ids from teak_v1_list_highlights.",
-    annotations: IDEMPOTENT_WRITE,
+    annotations: IDEMPOTENT_DESTRUCTIVE,
     schema: Schema.Struct({
       highlightId: idSchema,
       note: Schema.NullOr(highlightNote),

@@ -40,6 +40,18 @@ Teak's remote MCP server at `{{mcp-url}}` gives AI clients the same card operati
     Then run `/mcp`, choose **teak**, and sign in.
   </Tab>
   <Tab title="Codex" icon="terminal">
+    From a [Teak checkout](/docs/development) with dependencies installed, build the plugin and install it locally. Keep the generated marketplace directory in place.
+
+    ```bash
+    bun run plugin:openai
+    codex plugin marketplace add "$PWD/dist/openai"
+    codex plugin add teak@teak-local
+    ```
+
+    Start a new session, sign in to Teak and ask “What did I save this week?”
+
+    Or connect just the MCP server:
+
     ```bash
     codex mcp add teak --url {{mcp-url}}
     ```
@@ -69,7 +81,7 @@ Teak's remote MCP server at `{{mcp-url}}` gives AI clients the same card operati
     ```
   </Tab>
   <Tab title="ChatGPT" icon="message-circle">
-    Add a custom connector with `{{mcp-url}}` as the server URL and sign in. Connectors and Deep Research use the [`search` and `fetch` tools](#chatgpt-connector-tools).
+    To try Teak before directory publication, add a custom connector with `{{mcp-url}}` as the server URL and sign in. Connectors and Deep Research use the [`search` and `fetch` tools](#chatgpt-connector-tools).
   </Tab>
 </Tabs>
 
@@ -112,7 +124,7 @@ Clients that support [MCP Apps](https://modelcontextprotocol.io/extensions/apps/
 
 ### Core card tools
 
-Each tool is a [REST API](/docs/api) operation with the same limits, rules and error codes, and carries MCP annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`). Tools marked **Needs confirm** require `confirm: true`.
+Each tool is a [REST API](/docs/api) operation with the same limits, rules and error codes, and carries MCP annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`). Tools that can overwrite or remove saved data advertise `destructiveHint`. Tools marked **Needs confirm** require `confirm: true`.
 
 List and search tools take the [`GET /v1/cards`](/docs/api#search-and-favorites) parameters as `CardFilters`; `type`, `style`, `hue`, `hex` and `include` take lists, and `include` defaults to content and metadata. [Hidden cards](/docs/api#hidden-cards) stay out unless the search names their tag.
 

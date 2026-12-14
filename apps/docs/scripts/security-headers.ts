@@ -106,6 +106,10 @@ export function withSiteHeaders(file: string, preloads: Rule[] = []): string {
     }))
     .filter((rule) => rule.lines.length > 0);
 
+  rules.push({
+    path: "/.well-known/openai-apps-challenge",
+    lines: ["Content-Type: text/plain; charset=utf-8"],
+  });
   rules.push(...preloads, {
     path: "/*",
     lines: Object.entries(SITE_HEADERS).map(
