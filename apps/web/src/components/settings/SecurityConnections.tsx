@@ -1,3 +1,4 @@
+import { useHydrated } from "@tanstack/react-router";
 import type { V1Result } from "@teak/api/operations";
 import type { TeakTranslator } from "@teak/i18n";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
@@ -356,9 +357,15 @@ function SignOutOtherDevices({
   );
 }
 
+// Keeps an empty detail line its height until the browser can write the time.
+const NO_TIME_YET = "\u00a0";
+
 function DeviceList(props: SecurityConnectionsProps) {
   const t = useTranslations("settings.connections");
   const locale = useIntlLocale();
+  // The server renders the list in its own time zone (UTC in production), so
+  // sign-in times wait for hydration to match the browser's.
+  const hydrated = useHydrated();
   if (!props.sessions && props.sessionsError) {
     return (
       <ReadError
@@ -373,17 +380,21 @@ function DeviceList(props: SecurityConnectionsProps) {
   const rows = orderDeviceSessions(props.sessions).map((session) => {
     const name = deviceName(session, t);
     const signedIn = formatDateTime(locale, session.signedInAt);
+    let detail = NO_TIME_YET;
+    if (hydrated) {
+      detail = session.lastActiveAt
+        ? t("signedInLastActive", {
+            date: signedIn,
+            active: formatDateTime(locale, session.lastActiveAt),
+          })
+        : t("signedIn", { date: signedIn });
+    }
     return {
       id: session.id,
       name,
       current: session.current,
       mobile: MOBILE_SYSTEMS.has(session.agent?.os ?? ""),
-      detail: session.lastActiveAt
-        ? t("signedInLastActive", {
-            date: signedIn,
-            active: formatDateTime(locale, session.lastActiveAt),
-          })
-        : t("signedIn", { date: signedIn }),
+      detail,
       actionLabel: t(session.current ? "signOutCurrentLabel" : "signOutLabel", {
         name,
       }),
