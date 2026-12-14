@@ -97,3 +97,34 @@ describe("typed /v1 failures", () => {
     });
   });
 });
+
+describe("the device list read", () => {
+  test("a stalled answer fails instead of loading forever", async () => {
+    answering(() => new Promise<Response>(() => undefined));
+    const { accountQueries } = await import("@/lib/queries/account");
+    const { makeAppStore } = await import("@/lib/appQueryClient");
+    const { queryFn, queryKey, initialPageParam } = accountQueries.sessions();
+    if (typeof queryFn !== "function") {
+      throw new Error("The sessions read should run");
+    }
+    const outcome = await Effect.runPromise(
+      Effect.gen(function* () {
+        const read = yield* Effect.forkChild(
+          Effect.result(
+            queryFn({
+              client: makeAppStore(),
+              pageParam: initialPageParam,
+              queryKey,
+            } as never)
+          )
+        );
+        yield* TestClock.adjust("29 seconds");
+        const early = read.pollUnsafe();
+        yield* TestClock.adjust("2 seconds");
+        return { early, late: yield* Fiber.join(read) };
+      }).pipe(Effect.provide(TestClock.layer()))
+    );
+    expect(outcome.early).toBeUndefined();
+    expect(outcome.late._tag).toBe("Failure");
+  });
+});

@@ -220,7 +220,10 @@ test("cached app retry retains devices and pages separate same-client grants", a
       (args.query as { cursor?: string } | undefined)?.cursor === "afterRevoked"
   );
   await clickAndConfirm("Disconnect Raycast", "Disconnect");
-  expect(transport.calls.at(-1)).toEqual({
+  // The failed disconnect also refreshed the devices, which can answer later.
+  expect(
+    transport.calls.filter((call) => call.path !== "listSessions").at(-1)
+  ).toEqual({
     kind: "mutation",
     path: "disconnectConnection",
     args: { params: { consentId: "app_consent_A" } },
@@ -299,4 +302,55 @@ test("devices show their sign-in time, and Sign out asks before it acts", async 
   expect(transport.calls.some((call) => call.path === "revokeSession")).toBe(
     false
   );
+});
+
+test("Try again after a failed device refresh reads the list again, not the next page", async () => {
+  await mount();
+  const device = (id: string, name: string) => ({
+    id,
+    name,
+    current: id === "session_A",
+    signedInAt: 1,
+  });
+  transport.onCall((call) =>
+    Promise.resolve(
+      call.path === "listSessions"
+        ? {
+            items: [
+              device("session_A", "Current device"),
+              device("session_B", "Old laptop"),
+            ],
+            pageInfo: { hasMore: true, nextCursor: "afterOld" },
+          }
+        : null
+    )
+  );
+  await act(() => Effect.runPromise(latest.refreshSessions()));
+  await act(transport.settle);
+  expect(region("Devices").textContent).toContain("Old laptop");
+
+  transport.onCall((call) =>
+    call.path === "listSessions"
+      ? Promise.reject(new Error("Fixture outage"))
+      : Promise.resolve(null)
+  );
+  await act(() => Effect.runPromise(latest.refreshSessions()));
+  await act(transport.settle);
+  expect(region("Devices").textContent).toContain("Could not load devices");
+
+  // The laptop was signed out meanwhile.
+  transport.onCall(async (call) =>
+    call.path === "listSessions"
+      ? page([device("session_A", "Current device")])
+      : null
+  );
+  await click("Try again", region("Devices"));
+  await act(transport.settle);
+  const lastRead = transport.calls
+    .filter((call) => call.path === "listSessions")
+    .at(-1)?.args as { query?: { cursor?: string } } | undefined;
+  expect(lastRead).toBeDefined();
+  expect(lastRead?.query?.cursor).toBeUndefined();
+  expect(region("Devices").textContent).not.toContain("Old laptop");
+  expect(region("Devices").textContent).not.toContain("Could not load devices");
 });
