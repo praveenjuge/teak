@@ -243,7 +243,8 @@
         "queue": "teak-api-sweeps",
         "max_batch_size": 10,
         "max_batch_timeout": 30,
-        "max_retries": 3
+        "max_retries": 3,
+        "max_concurrency": 2
       }
     ]
   },
