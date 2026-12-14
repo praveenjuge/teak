@@ -1,6 +1,13 @@
 import type { V1Result } from "@teak/api/operations";
+import { Duration, Effect } from "effect";
 import { type SkipToken, skipToken } from "@/lib/appStore";
-import { PAGE_FRESH_MS, v1Pages, v1Query, v1QueryOrNull } from "../appQueries";
+import {
+  PAGE_FRESH_MS,
+  v1Pages,
+  v1Query,
+  v1QueryOrNull,
+  WRITE_TIMEOUT_MS,
+} from "../appQueries";
 import type { V1Refusal } from "../v1Errors";
 
 export const CONNECTIONS_PAGE_SIZE = 25;
@@ -46,14 +53,29 @@ export const accountQueries = {
     ),
   }),
   /** Where the account is signed in, newest first, as WorkOS lists it. */
-  sessions: (input: Record<string, never> | SkipToken = {}) => ({
-    ...v1Pages(
+  sessions: (input: Record<string, never> | SkipToken = {}) => {
+    const pages = v1Pages(
       "listSessions",
       input === skipToken ? skipToken : {},
       SESSIONS_PAGE_SIZE
-    ),
-    staleTimeMs: PAGE_FRESH_MS,
-  }),
+    );
+    const read = pages.queryFn;
+    // WorkOS answers this read. A stalled answer fails like a write would,
+    // so the list shows its error and Retry instead of loading forever.
+    const queryFn: typeof read =
+      read === skipToken
+        ? read
+        : (context) =>
+            read(context).pipe(
+              Effect.timeout(Duration.millis(WRITE_TIMEOUT_MS))
+            );
+    const timed: typeof pages = {
+      ...pages,
+      queryFn,
+      staleTimeMs: PAGE_FRESH_MS,
+    };
+    return timed;
+  },
   connections: (query: { retryKey?: string } = {}) =>
     v1Pages(
       "listConnections",

@@ -103,10 +103,15 @@ type ConnectionsTranslator = TeakTranslator<"settings.connections">;
 
 const formatDate = (locale: string | undefined, date: number) =>
   new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(date);
-const formatDateTime = (locale: string | undefined, date: number) =>
+const formatDateTime = (
+  locale: string | undefined,
+  date: number,
+  timeZone?: string
+) =>
   new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "short",
+    timeZone,
   }).format(date);
 
 interface ConnectionConfirm {
@@ -121,6 +126,8 @@ interface ConnectionRow {
   confirm: ConnectionConfirm;
   current?: boolean;
   detail: string;
+  /** Keeps the detail's space but hides it, as for a time not yet local. */
+  detailHidden?: boolean;
   id: string;
   lastUsedAt?: number;
   mobile?: boolean;
@@ -224,7 +231,14 @@ function ConnectionList({
                     </span>
                   ) : null}
                 </div>
-                <p className="text-muted-foreground text-xs leading-5">
+                <p
+                  aria-hidden={row.detailHidden || undefined}
+                  className={
+                    row.detailHidden
+                      ? "text-muted-foreground invisible text-xs leading-5"
+                      : "text-muted-foreground text-xs leading-5"
+                  }
+                >
                   {row.detail}
                   {row.lastUsedAt
                     ? ` · ${t("lastUsed", { date: formatDate(locale, row.lastUsedAt) })}`
@@ -357,15 +371,13 @@ function SignOutOtherDevices({
   );
 }
 
-// Keeps an empty detail line its height until the browser can write the time.
-const NO_TIME_YET = "\u00a0";
-
 function DeviceList(props: SecurityConnectionsProps) {
   const t = useTranslations("settings.connections");
   const locale = useIntlLocale();
-  // The server renders the list in its own time zone (UTC in production), so
-  // sign-in times wait for hydration to match the browser's.
+  // The server can't know the browser's time zone. Until hydration both
+  // write the times in UTC, hidden, so the line wraps as the real one will.
   const hydrated = useHydrated();
+  const timeZone = hydrated ? undefined : "UTC";
   if (!props.sessions && props.sessionsError) {
     return (
       <ReadError
@@ -379,22 +391,20 @@ function DeviceList(props: SecurityConnectionsProps) {
   }
   const rows = orderDeviceSessions(props.sessions).map((session) => {
     const name = deviceName(session, t);
-    const signedIn = formatDateTime(locale, session.signedInAt);
-    let detail = NO_TIME_YET;
-    if (hydrated) {
-      detail = session.lastActiveAt
-        ? t("signedInLastActive", {
-            date: signedIn,
-            active: formatDateTime(locale, session.lastActiveAt),
-          })
-        : t("signedIn", { date: signedIn });
-    }
+    const signedIn = formatDateTime(locale, session.signedInAt, timeZone);
+    const detail = session.lastActiveAt
+      ? t("signedInLastActive", {
+          date: signedIn,
+          active: formatDateTime(locale, session.lastActiveAt, timeZone),
+        })
+      : t("signedIn", { date: signedIn });
     return {
       id: session.id,
       name,
       current: session.current,
       mobile: MOBILE_SYSTEMS.has(session.agent?.os ?? ""),
       detail,
+      detailHidden: !hydrated,
       actionLabel: t(session.current ? "signOutCurrentLabel" : "signOutLabel", {
         name,
       }),

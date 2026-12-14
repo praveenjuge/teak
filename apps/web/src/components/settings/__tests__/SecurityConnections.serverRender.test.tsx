@@ -3,10 +3,10 @@ import { Effect } from "effect";
 import { renderToString } from "react-dom/server";
 import { SecurityConnections } from "../SecurityConnections";
 
-// The server formats in its own time zone, so a sign-in time it wrote would
-// differ from the browser's and break hydration. It lists the devices with
-// an empty detail line of the same height, and the browser adds the times.
-test("the server lists devices without their sign-in times", () => {
+// The server can't know the browser's time zone, so a local time it wrote
+// would differ from the browser's and break hydration. It writes the line in
+// UTC, hidden, so the row wraps as it will once the browser shows local time.
+test("the server writes device times in UTC, hidden until hydration", () => {
   const html = renderToString(
     <SecurityConnections
       onLoadMoreSessions={() => undefined}
@@ -26,8 +26,10 @@ test("the server lists devices without their sign-in times", () => {
     />
   );
 
+  const detail = html.match(/<p[^>]*>Signed in[^<]*<\/p>/)?.[0] ?? "";
   expect(html).toContain("This device");
-  expect(html).not.toContain("Signed in");
-  expect(html).not.toContain("2026");
-  expect(html).toContain(" ");
+  expect(detail).toContain("Dec 14, 2026, 1:02");
+  expect(detail).toContain("Last active Dec 14, 2026, 1:05");
+  expect(detail).toContain('aria-hidden="true"');
+  expect(detail).toContain("invisible");
 });
