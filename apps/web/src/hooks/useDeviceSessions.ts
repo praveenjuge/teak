@@ -42,13 +42,9 @@ export function useDeviceSessions(identityKey: string | undefined) {
     sessionsHasMore: Boolean(identityKey) && hasNextPage,
     sessionsLoadingMore: isFetchingNextPage,
     sessionsError: identityKey && error ? t("loadFailed") : null,
-    retrySessions: () => {
-      if (data && hasNextPage) {
-        fetchNextPage();
-        return;
-      }
-      fire(refreshSessions());
-    },
+    // Reads every loaded page again, so a failed refresh can't leave a
+    // signed-out device listed; "Show more devices" still reads the next.
+    retrySessions: () => fire(refreshSessions()),
     loadMoreSessions: () => {
       if (hasNextPage) {
         fetchNextPage();
