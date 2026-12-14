@@ -322,8 +322,8 @@ export const TEAK_TOOLS = [
     name: "teak_v1_refresh_card",
     title: "Refresh details",
     description:
-      "Refresh a card's details: clears its summary, tags and transcript and generates them again, along with its link preview. Runs in the background; poll teak_v1_get_card for processingStatus. Limited to once per card per minute.",
-    annotations: DESTRUCTIVE,
+      "Refresh a card's details. Clears and regenerates the summary, AI tags and transcript. For links, Teak may fetch the saved URL again to refresh the preview. Keeps user tags, notes and highlights. Runs in the background. Poll teak_v1_get_card for processingStatus. Limited to once per card per minute.",
+    annotations: { ...DESTRUCTIVE, openWorldHint: true },
     schema: cardIdSchema,
     call: (input) => ({
       operationId: "refreshCard",
@@ -712,8 +712,8 @@ export const TEAK_TOOLS = [
     name: "teak_v1_save_card_pdf",
     title: "Save PDF",
     description:
-      "Save an arXiv link card's paper as its own document card, so its text is searchable and the PDF is kept in Teak. Saving the same link again returns that document (created: false). Fails with INVALID_INPUT when the card has no PDF (not an arXiv link, or a withdrawn paper) and IN_PROGRESS while another save of it runs. Counts toward the card limit.",
-    annotations: IDEMPOTENT_WRITE,
+      "Download a saved link's paper from arXiv and save the PDF as a searchable document card in Teak. Saving the same link again returns that document (created: false). Fails with INVALID_INPUT when the card has no PDF (not an arXiv link, or a withdrawn paper) and IN_PROGRESS while another save of it runs. Counts toward the card limit.",
+    annotations: { ...IDEMPOTENT_WRITE, openWorldHint: true },
     schema: cardIdSchema,
     call: (input) => ({
       operationId: "saveCardPdf",

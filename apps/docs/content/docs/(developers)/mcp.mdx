@@ -150,8 +150,8 @@ List and search tools take the [`GET /v1/cards`](/docs/api#search-and-favorites)
 - `teak_v1_set_card_pinned`: `{ cardId, isPinned }` → the updated card; `teak_v1_reorder_pinned_cards`: `{ cardIds }`, every pinned card's id first to last → `{ items, total }` ([Pinned cards](/docs/api#pinned-cards)).
 - `teak_v1_set_card_done`: `{ cardId, done }` → the updated card ([Mark a link done](/docs/api#mark-a-link-done)).
 - `teak_v1_set_card_archived`: `{ cardId, isArchived }` → the updated card ([Archive cards](/docs/api#archive-cards)).
-- `teak_v1_refresh_card`: `{ cardId }` → `{ status: "queued", cardId, requestedAt }` ([Refresh a card's details](/docs/api#refresh-a-cards-details)).
-- `teak_v1_save_card_pdf`: `{ cardId }` → `{ cardId, created }` ([Save a paper's PDF](/docs/api#save-a-papers-pdf)).
+- `teak_v1_refresh_card`: `{ cardId }` → `{ status: "queued", cardId, requestedAt }` ([Refresh a card's details](/docs/api#refresh-a-cards-details)). Teak may visit the saved link again to refresh its preview. Your tags, notes and highlights stay intact.
+- `teak_v1_save_card_pdf`: `{ cardId }` → `{ cardId, created }` ([Save a paper's PDF](/docs/api#save-a-papers-pdf)). Teak downloads the PDF from arXiv.
 - `teak_v1_create_thumbnail_upload`: `{ cardId, mimeType, fileSize }` → an upload to `PUT` the image to; then `teak_v1_set_card_thumbnail`: `{ cardId, fileKey }` → the card. `teak_v1_reset_card_thumbnail`: `{ cardId }` → the card ([Replace a link's image](/docs/api#replace-a-links-image)).
 - `teak_v1_bulk_cards` <Badge variant="warning">Delete needs confirm</Badge>: `{ operation, items, confirm?, idempotencyKey? }` with the [bulk operations](/docs/api#bulk-actions) → `{ operation, results, failedIds, summary: { total, succeeded, failed } }`. If any item fails, the result is a tool error (`isError: true`) listing them; the rest still succeed.
 - `teak_v1_delete_card` <Badge variant="danger">Needs confirm</Badge>: `{ cardId, confirm: true }` moves the card to Trash → `{ status: "trashed", cardId }`. `teak_v1_restore_card`: `{ cardId }` → `{ status: "restored", cardId }`.
