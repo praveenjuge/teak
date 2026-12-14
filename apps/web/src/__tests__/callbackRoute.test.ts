@@ -161,6 +161,22 @@ describe("sign-in callback", () => {
     expect(method).toContain("Max-Age=600");
   });
 
+  test("sends a bare /callback to sign-in without logging a failure", async () => {
+    const error = spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const response = await callback("http://localhost:3142/callback");
+      expect(reached).toEqual([]);
+      expect(error).not.toHaveBeenCalled();
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toBe(
+        "http://localhost:3142/sign-in"
+      );
+      expect(response.headers.getSetCookie()).toEqual([]);
+    } finally {
+      error.mockRestore();
+    }
+  });
+
   test.each([
     ["no state (reset email return)", "?code=reset", undefined],
     ["no PKCE cookie", "?code=reset&state=sealed", undefined],

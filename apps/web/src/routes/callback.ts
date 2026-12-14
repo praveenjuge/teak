@@ -14,6 +14,19 @@ export const Route = createFileRoute("/callback")({
       GET: (ctx) =>
         runWeb(
           Effect.gen(function* () {
+            // Crawlers fetch /callback bare. With no code and no state there is
+            // nothing to redeem or clear, so send them to sign-in without
+            // AuthKit logging a failed callback.
+            const query = new URL(ctx.request.url).searchParams;
+            if (!(query.has("code") || query.has("state"))) {
+              return new Response(null, {
+                status: 302,
+                headers: {
+                  "Cache-Control": "no-store",
+                  Location: new URL(signInPath(), ctx.request.url).toString(),
+                },
+              });
+            }
             const { origin } = configureWorkos();
             let signedIn = false;
             let method: string | undefined;
