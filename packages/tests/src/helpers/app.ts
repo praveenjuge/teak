@@ -73,7 +73,8 @@ export const appPathname = (url: string): string => {
 const expectHydratedEffect = Effect.fn("expectHydrated")(function* (
   browser: Browser
 ) {
-  if (env.appUrl === FIXTURE_URLS.appOrigin) {
+  // Hermetic runs serve fixture pages that never hydrate.
+  if (new URL(env.appUrl).origin === FIXTURE_URLS.appOrigin) {
     return;
   }
   const appOrigin = new URL(env.appUrl).origin;

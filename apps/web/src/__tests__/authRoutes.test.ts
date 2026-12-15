@@ -20,7 +20,7 @@ process.env.WORKOS_COOKIE_PASSWORD = "test-session-password-for-fixtures-only";
 process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI =
   "http://localhost:3142/app/callback";
 process.env.NODE_ENV = "development";
-const { sessionHintHeader, signInGuard } = await import("../server/session");
+const { sessionHintHeaders, signInGuard } = await import("../server/session");
 const { analyticsProxy } = await import("../server/analyticsProxy");
 const { createNonce, withSecurityHeaders } = await import(
   "../server/securityHeaders"
@@ -56,31 +56,32 @@ describe("the sign-in origin", () => {
 
 describe("the session hint teakvault.com reads", () => {
   const hint = (origin: string, cookie: string | null, signedIn: boolean) =>
-    sessionHintHeader(
+    sessionHintHeaders(
       cookie?.match(/(?:^|; )teak_session_hint=([^;]*)/)?.[1],
       origin,
       signedIn
     );
 
   test("tells teakvault.com the browser is signed in, over HTTPS only", () => {
-    expect(hint("https://app.teakvault.com", "wos-session=x", true)).toBe(
-      "teak_session_hint=1; Path=/; Max-Age=2592000; Domain=teakvault.com; SameSite=Lax; Secure"
-    );
+    expect(hint("https://app.teakvault.com", "wos-session=x", true)).toEqual([
+      "teak_session_hint=1; Path=/; Max-Age=2592000; Domain=teakvault.com; SameSite=Lax; Secure",
+    ]);
   });
 
   test("clears a signed-in hint the session no longer backs, on its domain", () => {
     expect(
       hint("https://app.teakvault.com", "a=b; teak_session_hint=1", false)
-    ).toBe(
-      "teak_session_hint=; Path=/; Max-Age=0; Domain=teakvault.com; SameSite=Lax; Secure"
-    );
+    ).toEqual([
+      "teak_session_hint=; Path=/; Max-Age=0; SameSite=Lax; Secure",
+      "teak_session_hint=; Path=/; Max-Age=0; Domain=teakvault.com; SameSite=Lax; Secure",
+    ]);
   });
 
   test("leaves a hint that already matches the session alone", () => {
     expect(
       hint("https://app.teakvault.com", "teak_session_hint=1", true)
-    ).toBeNull();
-    expect(hint("https://app.teakvault.com", null, false)).toBeNull();
+    ).toEqual([]);
+    expect(hint("https://app.teakvault.com", null, false)).toEqual([]);
   });
 });
 

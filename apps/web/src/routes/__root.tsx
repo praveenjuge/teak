@@ -11,7 +11,6 @@ import type { ReactNode } from "react";
 import { NotFoundContent } from "@/components/feedback/NotFoundContent";
 import { RootError } from "@/components/feedback/RootError";
 import { CookieLocaleProvider } from "@/components/providers/CookieLocaleProvider";
-import { LegacyHostHandoff } from "@/components/providers/LegacyHostHandoff";
 import { ShareWorkerRegistration } from "@/components/providers/ShareWorkerRegistration";
 import { RouteAnnouncer } from "@/components/RouteAnnouncer";
 import { ScrollRestoreAfterLoad } from "@/components/ScrollRestoreAfterLoad";
@@ -140,12 +139,7 @@ function RootComponent() {
       }),
     []
   );
-  return (
-    <>
-      <LegacyHostHandoff />
-      <Outlet />
-    </>
-  );
+  return <Outlet />;
 }
 
 function NotFound() {

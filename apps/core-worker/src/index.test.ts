@@ -527,9 +527,7 @@ describe("Workers Cache file reads", () => {
   test("a whole-file GET goes to FileReads, tagged and kept for the link's life", async () => {
     const { ctx, dispatched, env_ } = setup();
     const response = await worker.fetch(
-      new Request(await signedUrl(`/${key}`), {
-        headers: { "if-none-match": '"stale"' },
-      }),
+      new Request(await signedUrl(`/${key}`)),
       env_,
       ctx
     );
@@ -571,6 +569,37 @@ describe("Workers Cache file reads", () => {
       ctx
     );
     expect(head.status).toBe(200);
+    expect(dispatched).toHaveLength(0);
+  });
+
+  test("a revalidation stays direct, so a matching ETag answers 304", async () => {
+    const { ctx, dispatched, env_ } = setup();
+    const etag = (
+      await worker.fetch(
+        new Request(await signedUrl(`/${key}`), { method: "HEAD" }),
+        env_,
+        ctx
+      )
+    ).headers.get("ETag");
+    expect(etag).toMatch(/^"/u);
+    const revalidated = await worker.fetch(
+      new Request(await signedUrl(`/${key}`), {
+        headers: { "if-none-match": etag ?? "" },
+      }),
+      env_,
+      ctx
+    );
+    expect(revalidated.status).toBe(304);
+    expect(revalidated.headers.get("ETag")).toBe(etag);
+    const changed = await worker.fetch(
+      new Request(await signedUrl(`/${key}`), {
+        headers: { "if-none-match": '"stale"' },
+      }),
+      env_,
+      ctx
+    );
+    expect(changed.status).toBe(200);
+    expect((await changed.arrayBuffer()).byteLength).toBeGreaterThan(0);
     expect(dispatched).toHaveLength(0);
   });
 

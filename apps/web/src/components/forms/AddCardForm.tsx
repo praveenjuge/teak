@@ -9,7 +9,10 @@ import { Effect } from "effect";
 import { useMemo, useRef, useState } from "react";
 import { Maximize2 } from "vadivam-react";
 import { useGlobalFileDrop } from "@/components/providers/GlobalFileDropProvider";
-import { MarkdownTextEditor } from "@/components/text-editor";
+import {
+  MarkdownTextEditor,
+  preloadMarkdownTextEditor,
+} from "@/components/text-editor";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "@/components/ui/toast";
@@ -17,7 +20,7 @@ import { useUpgradeAction } from "@/hooks/useUpgradeAction";
 import { v1Mutation } from "@/lib/appQueries";
 import { useMutation } from "@/lib/appStore";
 import { NEW_NOTE_COMPOSER_ATTRIBUTE } from "@/lib/keyboardShortcuts";
-import { fire, useScoped } from "@/lib/scoped";
+import { fire, useScoped, whenIdle } from "@/lib/scoped";
 import { cn } from "@/lib/utils";
 import { isRefusedWith } from "@/lib/v1Errors";
 import { useCanCreateCard } from "../../hooks/useCanCreateCard";
@@ -95,6 +98,23 @@ export function AddCardForm({
   const hasShownBlockedToastRef = useRef<boolean>(false);
 
   const { showUpgradeToast } = useUpgradeAction();
+
+  // The editor's code loads on the first click into "Write a note…". Load
+  // it, and the focus editor, while the app is idle instead, so a note can
+  // still be written after the connection drops.
+  useScoped(
+    () =>
+      whenIdle(
+        Effect.all(
+          [
+            Effect.tryPromise(() => preloadMarkdownTextEditor()),
+            Effect.tryPromise(() => FocusEditor.preload()),
+          ],
+          { concurrency: "unbounded" }
+        )
+      ),
+    []
+  );
 
   useScoped(
     () =>

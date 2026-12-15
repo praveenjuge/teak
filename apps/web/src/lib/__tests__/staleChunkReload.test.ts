@@ -4,12 +4,14 @@ import { reloadOnStaleChunk } from "../staleChunkReload";
 function fakeWindow({
   storageBlocked = false,
   stored = new Map<string, string>(),
+  onLine = true,
 } = {}) {
   const events = new EventTarget();
   let reloads = 0;
   const target = {
     addEventListener: events.addEventListener.bind(events),
     location: { reload: () => reloads++ },
+    navigator: { onLine },
     sessionStorage: {
       getItem: (key: string) => {
         if (storageBlocked) {
@@ -35,6 +37,13 @@ function fakeWindow({
 }
 
 describe("a code-split file missing after a deploy", () => {
+  test("doesn't reload offline, where it would only show the browser's error", () => {
+    const page = fakeWindow({ onLine: false });
+    reloadOnStaleChunk(page.target, () => 1000);
+    expect(page.failChunk()).toBe(false);
+    expect(page.reloads()).toBe(0);
+  });
+
   test("reloads the page once and stops Vite throwing", () => {
     const page = fakeWindow();
     reloadOnStaleChunk(page.target, () => 1000);
