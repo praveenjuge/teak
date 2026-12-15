@@ -1,24 +1,23 @@
 import { Result } from "effect";
 import { serializeCookie } from "@/lib/cookie";
-import { APP_ORIGIN, LEGACY_APP_ORIGIN } from "@/lib/legacyHost";
-import { sessionHintCookie } from "@/lib/session-hint";
+import { sessionHintCookies } from "@/lib/session-hint";
 import { SHARE_ACTION_PATH } from "@/lib/share/sharedContent";
 import { configureWorkos } from "./workos";
 
 /**
- * The `Set-Cookie` header that brings the readable session hint (the
- * request's `hint` cookie value) in line with the session, or null when they
+ * The `Set-Cookie` headers that bring the readable session hint (the
+ * request's `hint` cookie value) in line with the session, none when they
  * already agree. teakvault.com reads the hint to show "Open Teak".
  */
-export function sessionHintHeader(
+export function sessionHintHeaders(
   hint: string | undefined,
   origin: string,
   signedIn: boolean
-): string | null {
+): string[] {
   const hinted = hint === "1";
   return hinted === signedIn
-    ? null
-    : serializeCookie(sessionHintCookie(origin, signedIn));
+    ? []
+    : sessionHintCookies(origin, signedIn).map(serializeCookie);
 }
 
 export const signInUnavailable = () =>
@@ -49,10 +48,7 @@ export function signInGuard(request: Request): Response | null {
   if (PUBLIC_PATHS.has(url.pathname)) {
     return null;
   }
-  // The old app.teakvault.com serves signed-in visitors until their offline
-  // saves have synced (lib/legacyHost.ts); its cookies live there.
-  const legacy = origin === APP_ORIGIN && url.origin === LEGACY_APP_ORIGIN;
-  if (url.origin !== origin && !legacy) {
+  if (url.origin !== origin) {
     return new Response("Invalid sign-in origin.", { status: 400 });
   }
   return null;

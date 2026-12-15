@@ -11,7 +11,7 @@ import { Cause, Effect, Predicate, Result } from "effect";
 import { reportServerError } from "@/server/errorReport";
 import { runWeb } from "@/server/runtime";
 import {
-  sessionHintHeader,
+  sessionHintHeaders,
   signInGuard,
   signInUnavailable,
 } from "@/server/session";
@@ -83,16 +83,18 @@ const sessionMiddleware = createMiddleware()
         const result = yield* continueRequest(() => next()).pipe(
           Effect.catch(({ cause }) => Effect.die(cause))
         );
-        const hint = sessionHintHeader(
+        const hints = sessionHintHeaders(
           getCookie(SESSION_HINT_COOKIE),
           configureWorkos().origin,
           Boolean((context as AuthContext)?.auth?.().user)
         );
-        if (!hint) {
+        if (hints.length === 0) {
           return result;
         }
         const response = new Response(result.response.body, result.response);
-        response.headers.append("Set-Cookie", hint);
+        for (const hint of hints) {
+          response.headers.append("Set-Cookie", hint);
+        }
         return { ...result, response };
       })
     )

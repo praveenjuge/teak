@@ -132,7 +132,13 @@ export class FakeBucket {
     }
   >();
 
-  get(key: string, options?: { range?: { offset?: number; length?: number } }) {
+  get(
+    key: string,
+    options?: {
+      onlyIf?: Headers | Record<string, unknown>;
+      range?: { offset?: number; length?: number };
+    }
+  ) {
     if (this.failKeys.has(key)) {
       return null;
     }
@@ -141,6 +147,18 @@ export class FakeBucket {
       return null;
     }
     const bytes = stored.bytes;
+    // Like R2, a held If-None-Match answers the object without its body.
+    const onlyIf = options?.onlyIf;
+    if (
+      onlyIf instanceof Headers &&
+      onlyIf.get("if-none-match") === fakeHttpEtag(bytes)
+    ) {
+      return {
+        size: bytes.length,
+        httpEtag: fakeHttpEtag(bytes),
+        httpMetadata: stored.httpMetadata,
+      };
+    }
     let slice = bytes;
     const range = options?.range;
     if (range?.offset !== undefined || range?.length !== undefined) {

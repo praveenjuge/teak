@@ -1,10 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  appPathFor,
-  hasUnsentOfflineSaves,
-  isAppPath,
-  legacyHostRedirect,
-} from "../legacyHost";
+import { appPathFor, isAppPath, legacyHostRedirect } from "../legacyHost";
 
 const get = (url: string, cookie?: string) =>
   new Request(url, cookie ? { headers: { cookie } } : undefined);
@@ -13,7 +8,7 @@ const locationOf = (response: Response | null) =>
   response?.headers.get("Location") ?? null;
 
 describe("the old app.teakvault.com", () => {
-  test("sends a visitor without a session straight to teakvault.com/app", () => {
+  test("sends every visitor straight to teakvault.com/app, signed in or not", () => {
     for (const [from, to] of [
       ["https://app.teakvault.com/", "https://teakvault.com/app/"],
       [
@@ -29,26 +24,12 @@ describe("the old app.teakvault.com", () => {
         "https://teakvault.com/app/open/abc",
       ],
     ]) {
-      const response = legacyHostRedirect(get(from, "teak_session_hint=1"));
-      expect(response?.status).toBe(308);
-      expect(locationOf(response)).toBe(to);
+      for (const cookie of ["teak_session_hint=1", "wos-session=sealed"]) {
+        const response = legacyHostRedirect(get(from, cookie));
+        expect(response?.status).toBe(308);
+        expect(locationOf(response)).toBe(to);
+      }
     }
-  });
-
-  test("keeps a signed-in visitor on the old host, under /app", () => {
-    const session = "wos-session=sealed; other=1";
-    const moved = legacyHostRedirect(
-      get("https://app.teakvault.com/favorites?q=x", session)
-    );
-    expect(moved?.status).toBe(308);
-    expect(locationOf(moved)).toBe(
-      "https://app.teakvault.com/app/favorites?q=x"
-    );
-    expect(
-      legacyHostRedirect(
-        get("https://app.teakvault.com/app/favorites", session)
-      )
-    ).toBeNull();
   });
 
   test("leaves every other host alone", () => {
@@ -74,28 +55,5 @@ describe("app paths", () => {
     expect(appPathFor("/")).toBe("/app/");
     expect(appPathFor("/tags")).toBe("/app/tags");
     expect(appPathFor("/app/tags")).toBe("/app/tags");
-  });
-});
-
-describe("unsent offline saves", () => {
-  const storage = (entries: Record<string, string>): Storage => {
-    const keys = Object.keys(entries);
-    return {
-      length: keys.length,
-      key: (index: number) => keys[index] ?? null,
-      getItem: (key: string) => entries[key] ?? null,
-    } as Storage;
-  };
-
-  test("counts only a set flag", () => {
-    expect(hasUnsentOfflineSaves(storage({}))).toBe(false);
-    expect(
-      hasUnsentOfflineSaves(storage({ "teak.sync.unsent.user_1": "0" }))
-    ).toBe(false);
-    expect(
-      hasUnsentOfflineSaves(
-        storage({ theme: "dark", "teak.sync.unsent.user_1": "1" })
-      )
-    ).toBe(true);
   });
 });

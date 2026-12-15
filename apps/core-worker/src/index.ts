@@ -511,13 +511,25 @@ const cachedFileReads = (ctx: ExecutionContext): CachedFileReads | null => {
 
 const EXPORT_KEY_ROOTS = FILES_KEY_PREFIXES.map(filesExportKeyRoot);
 
+/** Headers that make a GET partial or conditional. */
+const PARTIAL_OR_CONDITIONAL = [
+  "range",
+  "if-match",
+  "if-none-match",
+  "if-modified-since",
+  "if-unmodified-since",
+];
+
 /**
- * Whole-file GETs of card files. Exports are large and read once; ranges and
- * HEADs stay on the direct path, which answers them from R2 itself.
+ * Whole-file, unconditional GETs of card files. Exports are large and read
+ * once; ranges, conditional GETs and HEADs stay on the direct path, which
+ * answers them from R2 itself (206, 304, 412). `FileReads` drops those
+ * headers, so on a Workers Cache miss, or where Workers Cache is off (local
+ * dev), it would answer a revalidation with the whole file.
  */
 const isCachedObjectRead = (request: Request, key: string): boolean =>
   request.method.toUpperCase() === "GET" &&
-  !request.headers.has("range") &&
+  !PARTIAL_OR_CONDITIONAL.some((name) => request.headers.has(name)) &&
   !EXPORT_KEY_ROOTS.some((root) => key.startsWith(root));
 
 /**
@@ -754,13 +766,7 @@ const serveCachedRead = Effect.fnUntraced(function* (
     return noStore(405);
   }
   const headers = new Headers(incoming.headers);
-  for (const name of [
-    "range",
-    "if-match",
-    "if-none-match",
-    "if-modified-since",
-    "if-unmodified-since",
-  ]) {
+  for (const name of PARTIAL_OR_CONDITIONAL) {
     headers.delete(name);
   }
   const request = new Request(incoming.url, { method: "GET", headers });

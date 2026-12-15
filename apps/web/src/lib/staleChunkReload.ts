@@ -29,7 +29,7 @@ export const reloadingForStaleChunk = (): boolean => pageReloading;
 export function reloadOnStaleChunk(
   target: Pick<
     Window,
-    "addEventListener" | "location" | "sessionStorage"
+    "addEventListener" | "location" | "navigator" | "sessionStorage"
   > = window,
   now: () => number = Date.now
 ) {
@@ -48,6 +48,13 @@ export function reloadOnStaleChunk(
       return;
     }
     if (leftAt !== null && now() - leftAt < LEAVING_MS) {
+      return;
+    }
+    // Offline, a file fails because the network is gone, not the deploy,
+    // and a reload would swap the working app for the browser's "No
+    // internet" page. The import fails instead, and its loader retries when
+    // the connection is back (`onlineRetry`).
+    if (target.navigator.onLine === false) {
       return;
     }
     // The reload is only safe when its time can be kept: without it, a chunk

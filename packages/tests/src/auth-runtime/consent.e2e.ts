@@ -252,7 +252,7 @@ for (const failure of [
               .join("");
             await route.fulfill({
               contentType: "text/html",
-              body: `<div data-slot="settings-content"><section aria-label="Devices"><p>This device</p></section><section aria-label="Connected apps">${rows}</section></div><div role="alertdialog" aria-label="Disconnect app?" hidden><button onclick="this.parentElement.hidden=true">Cancel</button><button onclick="disconnect(this.parentElement)">Disconnect</button></div><script>let pending;function ask(button,id){pending={button,id};document.querySelector('[role=alertdialog]').hidden=false}async function disconnect(confirm){confirm.hidden=true;await fetch('/fixture/disconnect/'+pending.id,{method:'POST'});pending.button.parentElement.remove()}</script>`,
+              body: `<div data-slot="settings-content"><section aria-label="Devices"><p>This device</p></section><section aria-label="Connected apps">${rows}</section></div><div role="alertdialog" aria-label="Disconnect app?" hidden><button onclick="this.parentElement.hidden=true">Cancel</button><button onclick="disconnect(this.parentElement)">Disconnect</button></div><script>let pending;function ask(button,id){pending={button,id};document.querySelector('[role=alertdialog]').hidden=false}async function disconnect(confirm){confirm.hidden=true;await fetch('${env.appUrl}/fixture/disconnect/'+pending.id,{method:'POST'});pending.button.parentElement.remove()}</script>`,
             });
           }
         );
