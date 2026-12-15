@@ -1,6 +1,6 @@
 {
   "name": "teak-cli",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Save links, notes and files to Teak and search your library from the terminal.",
   "keywords": [
     "teak",
