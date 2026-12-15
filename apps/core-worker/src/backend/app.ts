@@ -85,7 +85,7 @@ export const createApp = ({
       health(env.CORE).pipe(
         Effect.map((checked) =>
           Response.json(
-            { service: "teak-api", ...checked },
+            { service: "teak-backend", ...checked },
             { status: checked.ok ? 200 : 503 }
           )
         )

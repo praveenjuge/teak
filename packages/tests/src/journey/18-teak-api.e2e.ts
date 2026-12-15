@@ -26,7 +26,7 @@ suite.test(
       checks: { global: { migrations: number }; vault: { migrations: number } };
     };
     expect(health.body).toMatchObject({
-      service: "teak-api",
+      service: "teak-backend",
       ok: true,
       checks: {
         global: { ok: true, migrations: expect.any(Number) },
@@ -42,7 +42,7 @@ suite.test(
     expect(publicHealth.headers["access-control-allow-origin"]).toBe("*");
     expect(publicHealth.body).toEqual({
       status: "ok",
-      service: "teak-api",
+      service: "teak-backend",
       version: "v1",
     });
 

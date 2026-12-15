@@ -69,12 +69,12 @@ describe("planSelfHostDeploy", () => {
     expect(
       planSelfHostDeploy({
         ...REQUIRED,
-        FILES_BASE: "https://teak-core-worker.someone.workers.dev/",
+        FILES_BASE: "https://teak-backend.someone.workers.dev/",
       })
     ).toMatchObject({
       domains: [],
       vars: {
-        FILES_BASE: "https://teak-core-worker.someone.workers.dev",
+        FILES_BASE: "https://teak-backend.someone.workers.dev",
       },
     });
   });

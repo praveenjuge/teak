@@ -23,7 +23,7 @@ export class CoreWorkerStartFailed extends Data.TaggedError(
  */
 export const WRANGLER_REGISTRY = join(ROOT, ".agents/.state/wrangler-registry");
 
-export const LOCAL_CORE_WORKER = "teak-core-local";
+export const LOCAL_CORE_WORKER = "teak-backend-local";
 
 export const E2E_FILES_SIGNING_SECRET =
   "teak-e2e-files-signing-secret-local-only-0001";

@@ -13,8 +13,8 @@ configuration") and `apps/docs/content/docs/(open-source)/self-hosting.mdx`.
 
 | Owner | Values | Examples |
 | --- | --- | --- |
-| Workers Builds (`teak-app`, which builds the docs site too) | Web app and docs build values | `VITE_PUBLIC_*`, `POSTHOG_CLI_*` |
-| Wrangler / Cloudflare | Worker vars, secrets, bindings (the Core Worker, `teak-app`) | `FILES_SIGNING_SECRET`, `BUCKET` |
+| Workers Builds (`teak-frontend`, which builds the docs site too) | Web app and docs build values | `VITE_PUBLIC_*`, `POSTHOG_CLI_*` |
+| Wrangler / Cloudflare | Worker vars, secrets, bindings (the Core Worker, `teak-frontend`) | `FILES_SIGNING_SECRET`, `BUCKET` |
 | GitHub variables | Non-secret CI values | release SHAs, origins |
 | GitHub environment secrets | CI credentials | store and registry tokens |
 | Target dotenv file | Local-only values | `apps/web/.env.local` |
@@ -54,10 +54,10 @@ URL (`.agents/runbooks/vault-backups.md`).
 
 ### Web app
 
-`teak-app` (`apps/web/cloudflare.config.ts`), built by Workers Builds from
+`teak-frontend` (`apps/web/cloudflare.config.ts`), built by Workers Builds from
 `main` with `VITE_PUBLIC_*`, `TEAK_ANALYTICS_ENABLED=true` and the
 `POSTHOG_CLI_*` pair, and deployed with `cf deploy --prebuilt`. Runtime
-secrets (`bunx cf workers secrets update <NAME> --worker teak-app`;
+secrets (`bunx cf workers secrets update <NAME> --worker teak-frontend`;
 `bindings.secret()` in the config lists them): `WORKOS_CLIENT_ID`,
 `WORKOS_COOKIE_PASSWORD`, `VITE_PUBLIC_WORKOS_REDIRECT_URI`. A deploy replaces
 dashboard variables, so keep runtime values as secrets. The idle Vercel `teak` project waits for the owner's OK to delete.

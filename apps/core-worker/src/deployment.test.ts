@@ -35,7 +35,7 @@ test("the production worker keeps its existing container apps", () => {
   const config = unstable_readConfig({
     config: resolve(import.meta.dir, "../wrangler.jsonc"),
   });
-  expect(config.name).toBe("core-worker");
+  expect(config.name).toBe("teak-backend");
   expect(config.containers?.map((container) => container.name)).toEqual([
     "teak-files-proxy-mediarenderer",
     "teak-files-proxy-linkfetcher",

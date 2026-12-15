@@ -974,11 +974,11 @@ export class CoreOps extends WorkerEntrypoint<Env> {
 }
 
 /**
- * The web app's server renders (apps/web `CORE_WORKER`): a page's `/v1`
+ * The web app's server renders (apps/web `BACKEND`): a page's `/v1`
  * reads go straight to the backend in this Worker, which checks the
  * visitor's session token as it checks any other. The public edge's work
  * (body limits, the documents cache, security headers for browsers) is for
- * the internet; only teak-app reaches this entrypoint. Anything else it is
+ * the internet; only teak-frontend reaches this entrypoint. Anything else it is
  * sent goes through the public path as before.
  */
 export class WebReads extends WorkerEntrypoint<Env> {

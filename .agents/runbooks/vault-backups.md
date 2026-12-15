@@ -123,5 +123,5 @@ locally (an all-zero `bookmark`, a no-op `restore`). To run the nightly
 sweep, send a 01:00 UTC tick:
 
 ```bash
-curl -sS -X POST "http://127.0.0.1:<Core Worker port>/cdn-cgi/local/explorer/api/local/scheduled?worker=teak-core-local" -H "Content-Type: application/json" --data '{"cron":"*/15 * * * *","scheduled_time":1796605205000}'
+curl -sS -X POST "http://127.0.0.1:<Core Worker port>/cdn-cgi/local/explorer/api/local/scheduled?worker=teak-backend-local" -H "Content-Type: application/json" --data '{"cron":"*/15 * * * *","scheduled_time":1796605205000}'
 ```

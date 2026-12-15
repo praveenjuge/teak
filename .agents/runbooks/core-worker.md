@@ -28,7 +28,7 @@ There is no deployed development Worker (`core-worker-dev` was retired on 2026-1
 ## Entrypoints and caching
 
 - `FileReads` (Workers Cache on, `exports` in `wrangler.jsonc`): whole-file GETs and thumbnails on `files.teakvault.com`. The default entrypoint checks the signature, then hands the request on; a hit never runs the Worker. Responses carry `Cloudflare-CDN-Cache-Control` (no longer than the link's `exp`) and a `Cache-Tag` per R2 object (`src/storage/fileCache.ts`); freezing or deleting an object purges its tag. Ranges, HEADs and exports skip it. Check `Cf-Cache-Status` on a file URL to see it working. To turn it off, set `"cache": { "enabled": false }` on `FileReads` and deploy.
-- `WebReads` (no cache): teak-app's `CORE_WORKER` binding. Page renders' `/v1` GETs go straight to the backend; anything else falls back to the public path.
+- `WebReads` (no cache): teak-frontend's `BACKEND` binding. Page renders' `/v1` GETs go straight to the backend; anything else falls back to the public path.
 - Session owner lookups (`src/backend/auth/sessionOwner.ts`) are cached 30 s per isolate and read teak-global's nearest replica first; a refusal is confirmed on the primary. Read replication is a database setting (D1 > teak-global > Settings).
 
 ## Secrets and kill switches

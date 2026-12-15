@@ -93,7 +93,7 @@ Set all four client IDs even if you use one: if any is missing, none of these cl
     New people see a "sign-ups are paused" screen and get no Teak account; existing accounts sign in as usual. Delete the secret to reopen sign-ups.
   </Step>
   <Step title="Build and deploy the web app">
-    The web app is the Cloudflare Worker `teak-app` (`apps/web/cloudflare.config.ts`). Build it with production [web values](#web-appswebenvlocal) (`VITE_PUBLIC_WORKOS_REDIRECT_URI` set to `https://app.yourdomain.com/app/callback`; the app lives under `/app`, and `/` redirects there), exported or in `apps/web/.env.self-host.local`, which wins over `.env.local`.
+    The web app is the Cloudflare Worker `teak-frontend` (`apps/web/cloudflare.config.ts`). Build it with production [web values](#web-appswebenvlocal) (`VITE_PUBLIC_WORKOS_REDIRECT_URI` set to `https://app.yourdomain.com/app/callback`; the app lives under `/app`, and `/` redirects there), exported or in `apps/web/.env.self-host.local`, which wins over `.env.local`.
 
     Its runtime values are secrets, which `cloudflare.config.ts` declares; a deploy fails while one is missing. Put `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD` and `VITE_PUBLIC_WORKOS_REDIRECT_URI` in `apps/web/.env.secrets` (git-ignored) for the first deploy; later deploys keep them. Then, from `apps/web`, build and deploy:
 
@@ -102,9 +102,9 @@ Set all four client IDs even if you use one: if any is missing, none of these cl
     bunx cf deploy --prebuilt --secrets-file .env.secrets
     ```
 
-    The `self-host` mode binds the Worker to your Core Worker, `teak-core-worker`, which serves its page loads' API reads. Later deploys are the same two commands without `--secrets-file`.
+    The `self-host` mode binds the Worker to your Core Worker, `teak-backend`, which serves its page loads' API reads. Later deploys are the same two commands without `--secrets-file`.
 
-    Attach your domain in the Cloudflare dashboard: the `teak-app` Worker's **Settings → Domains & Routes → Add → Custom Domain**, with `app.yourdomain.com` (its zone must be on Cloudflare).
+    Attach your domain in the Cloudflare dashboard: the `teak-frontend` Worker's **Settings → Domains & Routes → Add → Custom Domain**, with `app.yourdomain.com` (its zone must be on Cloudflare).
   </Step>
   <Step title="Turn billing off, or add it">
     Set `BILLING_DISABLED=true` on the Core Worker to give every account Pro, or set the `POLAR_*` values to sell plans. See [Billing](#billing-optional).
@@ -152,9 +152,11 @@ bunx wrangler r2 bucket notification create teak-files --event-type object-creat
 
 #### Vars and secrets
 
-Copy `apps/core-worker/self-host/example.env` to `self-host/.env` and fill it in; each key is explained there, and the deploy refuses unknown keys. Set `FILES_BASE` to the Worker's public origin: a custom domain such as `https://files.yourdomain.com` (attached on deploy; its zone must be on Cloudflare), or `https://teak-core-worker.<subdomain>.workers.dev`. Set `API_PUBLIC_HOST` too ([Public API and MCP](#public-api-and-mcp)): the apps reach the backend only through it.
+Copy `apps/core-worker/self-host/example.env` to `self-host/.env` and fill it in; each key is explained there, and the deploy refuses unknown keys. Set `FILES_BASE` to the Worker's public origin: a custom domain such as `https://files.yourdomain.com` (attached on deploy; its zone must be on Cloudflare), or `https://teak-backend.<subdomain>.workers.dev`. Set `API_PUBLIC_HOST` too ([Public API and MCP](#public-api-and-mcp)): the apps reach the backend only through it.
 
-`self-host/wrangler.jsonc` binds `CORE` to the Worker itself by its name, `teak-core-worker`; keep that name. Card processing runs its file and AI work over that binding, so under another name cards save but never process.
+`self-host/wrangler.jsonc` binds `CORE` to the Worker itself by its name, `teak-backend`; keep that name. Card processing runs its file and AI work over that binding, so under another name cards save but never process.
+
+**Upgrading from `teak-core-worker` and `teak-app`.** The Workers used to be called `teak-core-worker` and `teak-app`. Before you deploy this version, rename yours in the Cloudflare dashboard (the Worker's **Settings → General → Name**) to `teak-backend` and `teak-frontend`. A rename keeps the vaults, queues, Workflows, containers and domains. Deploying without it creates new, empty Workers next to the old ones.
 
 `triggers.crons` must be the one 15-minute trigger (`BACKEND_TICK` in `packages/shared/cronSchedules.ts`, tested): it wakes the cluster's scheduled tasks (`ClusterCron`s), which then keep their own schedules.
 
@@ -198,7 +200,7 @@ VITE_PUBLIC_WORKOS_REDIRECT_URI=http://localhost:3000/app/callback
 VITE_PUBLIC_FILES_BASE=https://files.yourdomain.com # Same as FILES_BASE, for the Content-Security-Policy
 ```
 
-A page's server render reads the API over the `CORE_WORKER` service binding to your Core Worker, `teak-core-worker`, which `apps/web/cloudflare.config.ts` names in the `self-host` mode; the build picks it from `--mode self-host`. Builds inline `VITE_PUBLIC_*`, so changing one means rebuilding; the Worker reads `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD` and `VITE_PUBLIC_WORKOS_REDIRECT_URI` from its secrets ([Production basics](#production-basics)).
+A page's server render reads the API over the `BACKEND` service binding to your Core Worker, `teak-backend`, which `apps/web/cloudflare.config.ts` names in the `self-host` mode; the build picks it from `--mode self-host`. Builds inline `VITE_PUBLIC_*`, so changing one means rebuilding; the Worker reads `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD` and `VITE_PUBLIC_WORKOS_REDIRECT_URI` from its secrets ([Production basics](#production-basics)).
 
 ### Browser Extension (`apps/extension`)
 
