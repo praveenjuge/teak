@@ -1,4 +1,5 @@
 import { useIntlLocale, useTranslations, useUiLocale } from "@teak/i18n/react";
+import { parseSearchQuery, type SearchExpression } from "@teak/shared";
 import { useCallback, useMemo } from "react";
 import type { RemovableSearchChip } from "@/components/search/NoSearchResults";
 import { describeKeywordChip } from "@/components/search/searchSuggestions";
@@ -45,6 +46,28 @@ export const searchHasFilters = (search: {
   search.styleFilters.length > 0 ||
   (search.qualifierChips?.length ?? 0) > 0;
 
+const hasQualifier = (expression: SearchExpression): boolean => {
+  if (expression.op === "qualifier") {
+    return true;
+  }
+  if (expression.op === "not") {
+    return hasQualifier(expression.item);
+  }
+  return expression.op === "and" || expression.op === "or"
+    ? expression.items.some(hasQualifier)
+    : false;
+};
+
+/**
+ * Whether a word chip still narrows like a filter: a group such as
+ * `(tag:a OR tag:b)` stays one word chip but filters by tag.
+ */
+export const keywordChipsFilter = (keywords: readonly string[]): boolean =>
+  keywords.some((keyword) => {
+    const { expression } = parseSearchQuery(keyword);
+    return expression ? hasQualifier(expression) : false;
+  });
+
 /**
  * The text a search that found nothing would save as a note: its words,
  * when the search is only words (no filters, no search syntax).
@@ -81,6 +104,8 @@ export function useNoResultsHelp({
   foundNothing: boolean;
 }): {
   chips: RemovableSearchChip[];
+  /** Something other than words narrows the search: a tag, type, date, color or favorites. */
+  hasFilters: boolean;
   noteText: string | null;
   suggestion: string | null;
   applySuggestion: (search: string) => void;
@@ -164,21 +189,20 @@ export function useNoResultsHelp({
       onRemove: () => searchBarProps.onRemoveFilter(type),
     });
   }
+  const hasFilters =
+    searchHasFilters({
+      filterTags,
+      hexFilters,
+      hueFilters,
+      qualifierChips: searchBarProps.qualifierChips,
+      showFavoritesOnly,
+      styleFilters,
+      tagFilter,
+      timeFilter,
+    }) || keywordChipsFilter(searchBarProps.keywordTags);
   const noteText = foundNothing
-    ? searchNoteText(
-        searchTerms,
-        searchHasFilters({
-          filterTags,
-          hexFilters,
-          hueFilters,
-          qualifierChips: searchBarProps.qualifierChips,
-          showFavoritesOnly,
-          styleFilters,
-          tagFilter,
-          timeFilter,
-        })
-      )
+    ? searchNoteText(searchTerms, hasFilters)
     : null;
 
-  return { applySuggestion, chips, noteText, suggestion };
+  return { applySuggestion, chips, hasFilters, noteText, suggestion };
 }

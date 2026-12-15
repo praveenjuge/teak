@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { searchHasFilters, searchNoteText } from "../useNoResultsHelp";
+import {
+  keywordChipsFilter,
+  searchHasFilters,
+  searchNoteText,
+} from "../useNoResultsHelp";
 
 describe("a search's words as a note", () => {
   test("keeps the words of a plain search", () => {
@@ -54,5 +58,15 @@ describe("what counts as a filter", () => {
     ]) {
       expect(searchHasFilters(search)).toBe(true);
     }
+  });
+});
+
+describe("word chips that still filter", () => {
+  test("a group of qualifiers counts as a filter, words don't", () => {
+    expect(keywordChipsFilter(["zzzqqq", "(soup OR stew)", "-heron"])).toBe(
+      false
+    );
+    expect(keywordChipsFilter(["(tag:a OR tag:b)"])).toBe(true);
+    expect(keywordChipsFilter(["-(type:link OR soup)"])).toBe(true);
   });
 });

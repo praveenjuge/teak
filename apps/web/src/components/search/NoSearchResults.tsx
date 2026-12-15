@@ -10,6 +10,8 @@ export interface RemovableSearchChip {
 
 export interface NoSearchResultsProps {
   chips: readonly RemovableSearchChip[];
+  /** Something other than the words narrows the search, so clearing it clears filters. */
+  hasFilters: boolean;
   onClearAll: () => void;
   onSaveAsNote?: () => void;
   onSearchEverything?: () => void;
@@ -23,6 +25,7 @@ export interface NoSearchResultsProps {
 
 export function NoSearchResults({
   chips,
+  hasFilters,
   onClearAll,
   onSaveAsNote,
   onSearchEverything,
@@ -102,7 +105,7 @@ export function NoSearchResults({
           </Button>
         ) : null}
         <Button onClick={onClearAll} type="button" variant="outline">
-          {chips.length === 0 && query
+          {query && !hasFilters
             ? tCards("clearSearch")
             : tCards("clearFilters")}
         </Button>
