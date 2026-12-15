@@ -56,7 +56,7 @@ URL (`.agents/runbooks/vault-backups.md`).
 
 `teak-frontend` (`apps/web/cloudflare.config.ts`), built by Workers Builds from
 `main` with `VITE_PUBLIC_*`, `TEAK_ANALYTICS_ENABLED=true` and the
-`POSTHOG_CLI_*` pair, and deployed with `cf deploy --prebuilt`. Runtime
+`POSTHOG_CLI_*` pair, and deployed with `cf deploy --prebuilt --force`. Runtime
 secrets (`bunx cf workers secrets update <NAME> --worker teak-frontend`;
 `bindings.secret()` in the config lists them): `WORKOS_CLIENT_ID`,
 `WORKOS_COOKIE_PASSWORD`, `VITE_PUBLIC_WORKOS_REDIRECT_URI`. A deploy replaces
