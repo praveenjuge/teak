@@ -156,7 +156,7 @@ Copy `apps/core-worker/self-host/example.env` to `self-host/.env` and fill it in
 
 `self-host/wrangler.jsonc` binds `CORE` to the Worker itself by its name, `teak-backend`; keep that name. Card processing runs its file and AI work over that binding, so under another name cards save but never process.
 
-**Upgrading from `teak-core-worker` and `teak-app`.** The Workers used to be called `teak-core-worker` and `teak-app`. Before you deploy this version, rename yours in the Cloudflare dashboard (the Worker's **Settings → General → Name**) to `teak-backend` and `teak-frontend`. A rename keeps the vaults, queues, Workflows, containers and domains. Deploying without it creates new, empty Workers next to the old ones.
+**Upgrading from `teak-core-worker` and `teak-app`.** The Workers used to be called `teak-core-worker` and `teak-app`. Before you deploy this version, rename yours in the Cloudflare dashboard (the Worker's **Settings → General → Name**) to `teak-backend` and `teak-frontend`. A rename keeps the vaults, queues, Workflows, containers and domains. Deploying without it creates new, empty Workers next to the old ones. Email Routing rules name their Worker and don't follow a rename, so if you use Save by email, point its rule at `teak-backend` afterwards.
 
 `triggers.crons` must be the one 15-minute trigger (`BACKEND_TICK` in `packages/shared/cronSchedules.ts`, tested): it wakes the cluster's scheduled tasks (`ClusterCron`s), which then keep their own schedules.
 
