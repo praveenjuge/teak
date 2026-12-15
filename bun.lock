@@ -15,7 +15,7 @@
     },
     "apps/cli": {
       "name": "teak-cli",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "bin": {
         "teak": "./dist/index.js",
       },
@@ -31,7 +31,7 @@
     },
     "apps/core-worker": {
       "name": "@teak/core-worker",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "dependencies": {
         "@cf-wasm/photon": "catalog:",
         "@cloudflare/puppeteer": "2.0.1",
@@ -90,7 +90,7 @@
     },
     "apps/extension": {
       "name": "@teak/extension",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "dependencies": {
         "@effect/platform-browser": "catalog:",
         "@teak/api": "workspace:*",
@@ -114,7 +114,7 @@
     },
     "apps/raycast": {
       "name": "teak-raycast",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "dependencies": {
         "@effect/atom-react": "4.2.1",
         "@raycast/api": "^2.15.1",
@@ -133,7 +133,7 @@
     },
     "apps/web": {
       "name": "@teak/web",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "dependencies": {
         "@base-ui/react": "1.9.0",
         "@dnd-kit/core": "6.3.1",
@@ -235,7 +235,7 @@
     },
     "packages/sdk": {
       "name": "teak-sdk",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "devDependencies": {
         "@teak/api": "workspace:*",
         "@teak/effect-test": "workspace:*",

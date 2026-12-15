@@ -1,7 +1,7 @@
 {
   "packageName": "com.praveenjuge.teak",
   "locale": "en-US",
-  "whatsNew": "Pin cards from their menu, and your pinned cards sit in a row above Home. Sort by title, site, recently updated or recently opened. Search finds words in your highlights and their notes. Articles show their reading time in Details. Suggested tags now sit in the Tags row, ready to keep with one tap.",
+  "whatsNew": "Teak on the web now lives at teakvault.com/app, and links from the app open it there. Tags you type with a # in front save as the tag you'd search for. Smaller fixes and speed improvements.",
   "listing": {
     "title": "Teak: Save Inspirations",
     "shortDescription": "Save anything, organize nothing. A private moodboard for links, images & notes.",
