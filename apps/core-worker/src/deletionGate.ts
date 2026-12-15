@@ -3,6 +3,7 @@ import { tryCall } from "./boundary/call";
 import { InvalidOpInput } from "./opFailure";
 import { retrying } from "./retry";
 import { uuidUnsafe } from "./services/crypto";
+import { purgeFileCache } from "./storage/fileCache";
 import { isMissingMultipartUpload } from "./storage/missingMultipartUpload";
 import { retryingReads } from "./storage/r2Retry";
 import { ObjectWriteBlockedError } from "./storage/writeBlocked";
@@ -502,6 +503,10 @@ const gateStatus = (
       const status = yield* Effect.promise(() =>
         response.json<{ frozen: boolean }>()
       );
+      if (path === "freeze") {
+        // Cached copies are served without asking the gate (fileCache.ts).
+        yield* purgeFileCache([key]);
+      }
       return status.frozen === true;
     })
   );
@@ -622,6 +627,15 @@ export function gatedBucket(env: DeletionGateEnv): R2Bucket {
       }
       if (property === "resumeMultipartUpload") {
         return multipart;
+      }
+      if (property === "delete") {
+        return (keys: string | string[]) =>
+          runGate(
+            Effect.gen(function* () {
+              yield* binding(() => raw.delete(keys));
+              yield* purgeFileCache(typeof keys === "string" ? [keys] : keys);
+            })
+          );
       }
       const value = Reflect.get(target, property, target);
       return typeof value === "function" ? value.bind(target) : value;

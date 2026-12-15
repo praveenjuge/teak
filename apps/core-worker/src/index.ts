@@ -1,12 +1,16 @@
-import { WorkerEntrypoint } from "cloudflare:workers";
+import { cache, exports, WorkerEntrypoint } from "cloudflare:workers";
 import {
   FILES_IMAGE_PATH,
   FILES_IMAGE_SOURCE_PATH,
+  parseFilesImagePath,
 } from "@teak/shared/files/images";
 import { PAGE_ARCHIVE_ROLE } from "@teak/shared/files/pageArchive";
 import {
+  FILES_CACHE_MAX_AGE_SECONDS,
   FILES_EDGE_CACHE_CONTROL,
+  FILES_KEY_PREFIXES,
   FILES_PRIVATE_CACHE_CONTROL,
+  filesExportKeyRoot,
   parseCardObjectKey,
 } from "@teak/shared/files/storage";
 import { Effect, Result } from "effect";
@@ -20,7 +24,11 @@ import {
   ObjectWriteBlockedError,
   objectIsFrozen,
 } from "./deletionGate";
-import { handleApiProxyRequest } from "./edge/apiProxy";
+import {
+  handleApiProxyRequest,
+  IN_WORKER_BACKEND_ORIGIN,
+  upstreamPathFor,
+} from "./edge/apiProxy";
 import {
   applyEdgeRateLimit,
   type EdgeRateLimitEnv,
@@ -31,6 +39,7 @@ import { errorMessage } from "./errors";
 import {
   handleImageRequest,
   handleImageSourceRequest,
+  imageRequestRefusal,
 } from "./images/imageTransform";
 import { signedFileCheck } from "./lib";
 import type { FilesOp, FilesOpParams, FilesOpResult } from "./ops";
@@ -51,6 +60,7 @@ import type { Bindings } from "./services";
 import type { TeakConfig } from "./services/config";
 import { readSecret, readText, settings } from "./services/config";
 import { uuidUnsafe } from "./services/crypto";
+import { fileCacheTag, setFileReadsLookup } from "./storage/fileCache";
 import { handleSignedUpload } from "./storage/upload";
 import { reportServerErrorResponse } from "./telemetry";
 import type { BackgroundEnv } from "./workflows/runtime";
@@ -425,6 +435,16 @@ const serve = Effect.fnUntraced(function* (
     if (requestMethod !== "GET" && requestMethod !== "HEAD") {
       return new Response(null, { status: 405 });
     }
+    const imageReads = cachedFileReads(ctx);
+    if (imageReads && requestMethod === "GET") {
+      const refused = yield* imageRequestRefusal(env, url);
+      return refused === null
+        ? yield* fromPromise(() => imageReads.fetch(request))
+        : new Response(null, {
+            status: refused,
+            headers: { "Cache-Control": "no-store" },
+          });
+    }
     return yield* fromPromise(() =>
       handleImageRequest(request, env, fetch, undefined, ctx)
     );
@@ -439,6 +459,26 @@ const serve = Effect.fnUntraced(function* (
     return new Response(null, { status: 404 });
   }
 
+  const refusal = yield* signedObjectRefusal(env, url, key);
+  if (refusal) {
+    return refusal;
+  }
+
+  // A whole-file GET goes through the cached entrypoint (fileCache.ts); a
+  // HEAD, a range or an export is served here, uncached by Workers Cache.
+  const fileReads = cachedFileReads(ctx);
+  if (fileReads && isCachedObjectRead(request, key)) {
+    return yield* fromPromise(() => fileReads.fetch(request));
+  }
+  return yield* serveObject(request, env, ctx, key);
+});
+
+/** The refusal for a file URL whose signature doesn't hold, or null. */
+const signedObjectRefusal = Effect.fnUntraced(function* (
+  env: CoreEnv,
+  url: URL,
+  key: string
+) {
   const verification = yield* signedFileCheck(
     readSecret(env, settings.filesSigningSecret) ?? "",
     {
@@ -450,29 +490,86 @@ const serve = Effect.fnUntraced(function* (
     },
     Math.floor(Date.now() / 1000)
   );
-  if (!verification.ok) {
-    return new Response(null, { status: verification.status });
-  }
+  return verification.ok
+    ? null
+    : new Response(null, {
+        status: verification.status,
+        headers: { "Cache-Control": "no-store" },
+      });
+});
 
-  if (yield* fromPromise(() => objectIsFrozen(env, key))) {
-    return new Response(null, { status: 404 });
-  }
+interface CachedFileReads {
+  fetch: (request: Request) => Promise<Response>;
+}
 
+/** The `FileReads` entrypoint, when this invocation can reach it. */
+const cachedFileReads = (ctx: ExecutionContext): CachedFileReads | null => {
+  const reads = (ctx as { exports?: { FileReads?: CachedFileReads } }).exports
+    ?.FileReads;
+  return reads && typeof reads.fetch === "function" ? reads : null;
+};
+
+const EXPORT_KEY_ROOTS = FILES_KEY_PREFIXES.map(filesExportKeyRoot);
+
+/**
+ * Whole-file GETs of card files. Exports are large and read once; ranges and
+ * HEADs stay on the direct path, which answers them from R2 itself.
+ */
+const isCachedObjectRead = (request: Request, key: string): boolean =>
+  request.method.toUpperCase() === "GET" &&
+  !request.headers.has("range") &&
+  !EXPORT_KEY_ROOTS.some((root) => key.startsWith(root));
+
+/**
+ * Whether the object is frozen for deletion, and R2's answer, asked at the
+ * same time: a frozen object's read is thrown away unread.
+ */
+const frozenAnd = <A>(
+  env: CoreEnv,
+  key: string,
+  read: Effect.Effect<A>
+): Effect.Effect<readonly [boolean, A]> =>
+  Effect.all([fromPromise(() => objectIsFrozen(env, key)), read], {
+    concurrency: 2,
+  });
+
+const cancelBody = (object: R2Object | R2ObjectBody | null) =>
+  object && "body" in object
+    ? fromPromise(() => object.body.cancel())
+    : Effect.void;
+
+/** A signed file, served from R2 with this data center's edge copy in front. */
+const serveObject = Effect.fnUntraced(function* (
+  request: Request,
+  env: CoreEnv,
+  ctx: ExecutionContext,
+  key: string
+) {
+  const requestMethod = request.method.toUpperCase();
   const isHead = requestMethod === "HEAD";
   const ranged = !isHead && request.headers.has("range");
 
   // The edge copy is keyed by path, so it outlives a deleted or replaced
   // object while a signed link is still valid. A head (one class B read,
-  // no body) checks it still holds the stored object. The Cache API answers
-  // the request's Range and If-None-Match itself (206, 304).
+  // no body) checks it still holds the stored object, asked together with
+  // the deletion gate. The Cache API answers the request's Range and
+  // If-None-Match itself (206, 304).
   if (!isHead) {
     const cacheKey = buildCacheKey(request);
     const cached = yield* fromPromise(() =>
       caches.default.match(cacheLookup(cacheKey, request.headers))
     );
     if (cached) {
-      const current = yield* fromPromise(() => env.BUCKET.head(key));
-      if (current && current.httpEtag === cached.headers.get("ETag")) {
+      const [frozen, current] = yield* frozenAnd(
+        env,
+        key,
+        fromPromise(() => env.BUCKET.head(key))
+      );
+      if (
+        !frozen &&
+        current &&
+        current.httpEtag === cached.headers.get("ETag")
+      ) {
         const headers = new Headers(cached.headers);
         headers.set("Cache-Control", FILES_PRIVATE_CACHE_CONTROL);
         allowAnyOriginForSignedUrl(headers);
@@ -484,6 +581,9 @@ const serve = Effect.fnUntraced(function* (
         });
       }
       yield* fromPromise(() => cached.body?.cancel());
+      if (frozen) {
+        return new Response(null, { status: 404 });
+      }
       if (!current) {
         ctx.waitUntil(caches.default.delete(cacheKey));
         return new Response(null, { status: 404 });
@@ -491,14 +591,24 @@ const serve = Effect.fnUntraced(function* (
     }
   }
 
-  const read = yield* Effect.result(
-    Effect.tryPromise(() =>
-      env.BUCKET.get(key, {
-        onlyIf: request.headers,
-        ...(ranged ? { range: request.headers } : {}),
-      })
+  const [frozen, read] = yield* frozenAnd(
+    env,
+    key,
+    Effect.result(
+      Effect.tryPromise(() =>
+        env.BUCKET.get(key, {
+          onlyIf: request.headers,
+          ...(ranged ? { range: request.headers } : {}),
+        })
+      )
     )
   );
+  if (frozen) {
+    if (Result.isSuccess(read)) {
+      yield* cancelBody(read.success);
+    }
+    return new Response(null, { status: 404 });
+  }
   if (Result.isFailure(read)) {
     const error = read.failure.cause;
     if (!(ranged && isUnsatisfiableRange(error))) {
@@ -581,6 +691,159 @@ const serve = Effect.fnUntraced(function* (
   );
   return new Response(clientBody, { headers });
 });
+
+/** Longest a cached copy lives: the signed link's own lifetime, at most. */
+const cachedLifetimeSeconds = (url: URL): number => {
+  const expiresAt = Number(url.searchParams.get("exp"));
+  const left = Number.isFinite(expiresAt)
+    ? expiresAt - Math.floor(Date.now() / 1000)
+    : 0;
+  return Math.max(0, Math.min(left, FILES_CACHE_MAX_AGE_SECONDS));
+};
+
+const noStore = (code: number): Response =>
+  new Response(null, {
+    status: code,
+    headers: { "Cache-Control": "no-store" },
+  });
+
+/**
+ * Marks a `FileReads` answer for Workers Cache: a 200 is kept, tagged with
+ * its object, for no longer than its link is valid; anything else is not.
+ * Browsers still see the `private` Cache-Control the answer carries.
+ */
+const forWorkersCache = Effect.fnUntraced(function* (
+  response: Response,
+  url: URL,
+  key: string,
+  vary?: string
+) {
+  const lifetime = cachedLifetimeSeconds(url);
+  const headers = new Headers(response.headers);
+  if (response.status !== 200 || lifetime <= 0) {
+    headers.set("Cache-Control", "no-store");
+  } else {
+    headers.set(
+      "Cloudflare-CDN-Cache-Control",
+      `public, max-age=${String(lifetime)}`
+    );
+    headers.set("Cache-Tag", yield* fileCacheTag(key));
+    if (vary) {
+      headers.set("Vary", vary);
+    }
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+});
+
+/**
+ * One `FileReads` request: a whole signed file or thumbnail, read fresh from
+ * R2 on a Workers Cache miss. Conditional headers are left to the cache,
+ * which answers them from the full copy it keeps.
+ */
+const serveCachedRead = Effect.fnUntraced(function* (
+  incoming: Request,
+  env: CoreEnv,
+  ctx: ExecutionContext
+) {
+  const url = new URL(incoming.url);
+  if (incoming.method.toUpperCase() !== "GET") {
+    return noStore(405);
+  }
+  const headers = new Headers(incoming.headers);
+  for (const name of [
+    "range",
+    "if-match",
+    "if-none-match",
+    "if-modified-since",
+    "if-unmodified-since",
+  ]) {
+    headers.delete(name);
+  }
+  const request = new Request(incoming.url, { method: "GET", headers });
+
+  if (url.pathname.startsWith(`${FILES_IMAGE_PATH}/`)) {
+    const imageKey = parseFilesImagePath(url.pathname)?.key;
+    if (!imageKey) {
+      return noStore(404);
+    }
+    const image = yield* fromPromise(() =>
+      handleImageRequest(request, env, fetch, undefined, ctx, null)
+    );
+    return yield* forWorkersCache(image, url, imageKey, "Accept");
+  }
+
+  const key = decodeObjectKey(url.pathname);
+  if (!key || key.includes("\0")) {
+    return noStore(404);
+  }
+  const refusal = yield* signedObjectRefusal(env, url, key);
+  if (refusal) {
+    return refusal;
+  }
+  const [frozen, object] = yield* frozenAnd(
+    env,
+    key,
+    fromPromise(() => env.BUCKET.get(key))
+  );
+  if (frozen || !object) {
+    yield* cancelBody(object);
+    return noStore(404);
+  }
+  const responseHeaders = new Headers();
+  applyObjectHeaders(
+    responseHeaders,
+    request,
+    key,
+    object.httpMetadata,
+    object.httpEtag,
+    object.size
+  );
+  const response = new Response(object.body, { headers: responseHeaders });
+  return object.size > EDGE_CACHE_MAX_BYTES
+    ? response
+    : yield* forWorkersCache(response, url, key);
+});
+
+setFileReadsLookup(
+  () => (exports as unknown as { FileReads?: unknown } | null)?.FileReads
+);
+
+/**
+ * Signed file and thumbnail GETs with Workers Cache in front (wrangler.jsonc
+ * `exports`): a hit never runs this. Only this Worker reaches it, through
+ * `ctx.exports` after the default entrypoint checked the link's signature.
+ * `purge` drops cached copies by tag, which only works from here.
+ */
+export class FileReads extends WorkerEntrypoint<Env> {
+  override fetch(request: Request): Promise<Response> {
+    return runEntryPoint(
+      { ctx: this.ctx, env: this.env },
+      serveCachedRead(request, gatedEnv(this.env), this.ctx)
+    );
+  }
+
+  purge(tags: string[]): Promise<void> {
+    const ctx = this.ctx;
+    return runEntryPoint(
+      { ctx: this.ctx, env: this.env },
+      Effect.gen(function* () {
+        const purger = ctx.cache ?? cache;
+        const result = yield* fromPromise(() => purger.purge({ tags }));
+        if (!result.success) {
+          return yield* Effect.die(
+            new Error(
+              `cache_purge_failed: ${result.errors.map((error) => error.message).join("; ")}`
+            )
+          );
+        }
+      })
+    );
+  }
+}
 
 /** What an op is sent over `CORE`: its params and who its AI calls count against. */
 type CoreOpParams<Op extends FilesOp> = FilesOpParams<Op> &
@@ -710,11 +973,61 @@ export class CoreOps extends WorkerEntrypoint<Env> {
   }
 }
 
+/**
+ * The web app's server renders (apps/web `CORE_WORKER`): a page's `/v1`
+ * reads go straight to the backend in this Worker, which checks the
+ * visitor's session token as it checks any other. The public edge's work
+ * (body limits, the documents cache, security headers for browsers) is for
+ * the internet; only teak-app reaches this entrypoint. Anything else it is
+ * sent goes through the public path as before.
+ */
+export class WebReads extends WorkerEntrypoint<Env> {
+  override fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    const method = request.method.toUpperCase();
+    const upstreamPath = upstreamPathFor(url.pathname);
+    if (
+      (method === "GET" || method === "HEAD") &&
+      upstreamPath?.startsWith("/v1/")
+    ) {
+      const { ctx, env } = this;
+      const backend = backendEdge(env, ctx);
+      const target = `${IN_WORKER_BACKEND_ORIGIN}${upstreamPath}${url.search}`;
+      return runEntryPoint(
+        { ctx, env },
+        Effect.gen(function* () {
+          const response = yield* fromPromise(() =>
+            backend.fetch(
+              new Request(target, { headers: request.headers, method })
+            )
+          );
+          if (response.status >= 500) {
+            yield* fromPromise(() =>
+              reportServerErrorResponse(env, ctx, request, response)
+            );
+          }
+          return response;
+        }).pipe(
+          Effect.annotateLogs({
+            "http.method": method,
+            "http.path": url.pathname,
+          })
+        )
+      );
+    }
+    return coreWorker.fetch(
+      request as Parameters<typeof coreWorker.fetch>[0],
+      this.env,
+      this.ctx
+    );
+  }
+}
+
 // Each handler is one Effect boundary (`runEntryPoint`): it runs one Effect
 // with the invocation's binding services and observability, reports a
 // failure or defect once, and rejects with the original error so Workers
 // logs it and retries what it retries (a queue batch).
-export default {
+const coreWorker = {
   fetch: (request, env, ctx) =>
     runEntryPoint(
       { ctx, env },
@@ -778,3 +1091,5 @@ export default {
     );
   },
 } satisfies ExportedHandler<Env>;
+
+export default coreWorker;

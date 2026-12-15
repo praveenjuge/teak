@@ -93,7 +93,11 @@
     "ClusterEntity": { "type": "durable-object", "storage": "sqlite" },
     "ClusterWorkflow": { "type": "durable-object", "storage": "sqlite" },
     "ClusterDurableQueue": { "type": "durable-object", "storage": "sqlite" },
-    "ClusterSingleton": { "type": "durable-object", "storage": "sqlite" }
+    "ClusterSingleton": { "type": "durable-object", "storage": "sqlite" },
+    // Signed file and thumbnail GETs (src/index.ts FileReads), behind
+    // Workers Cache: a hit is served without running the Worker. Every other
+    // entrypoint stays uncached, so API answers never reach the cache.
+    "FileReads": { "type": "worker", "cache": { "enabled": true } }
   },
   "containers": [
     {

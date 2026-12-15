@@ -152,6 +152,12 @@
     "ClusterSingleton": {
       "type": "durable-object",
       "storage": "sqlite"
+    },
+    "FileReads": {
+      "type": "worker",
+      "cache": {
+        "enabled": true
+      }
     }
   },
   "containers": [

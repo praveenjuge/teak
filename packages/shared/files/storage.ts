@@ -2,16 +2,17 @@ export const FILES_UPLOAD_MAX_BYTES = 100 * 1024 * 1024;
 
 export const FILES_SIGNED_URL_MIN_VALIDITY_SECONDS = 7 * 24 * 60 * 60;
 
-const FILE_CACHE_MAX_AGE_SECONDS =
+/** How long a signed file's copy may be cached: a day short of its link's least lifetime. */
+export const FILES_CACHE_MAX_AGE_SECONDS =
   FILES_SIGNED_URL_MIN_VALIDITY_SECONDS - 24 * 60 * 60;
 
-export const FILES_PRIVATE_CACHE_CONTROL = `private, max-age=${FILE_CACHE_MAX_AGE_SECONDS}, immutable`;
+export const FILES_PRIVATE_CACHE_CONTROL = `private, max-age=${FILES_CACHE_MAX_AGE_SECONDS}, immutable`;
 
 /**
  * Cache-Control of the copy kept in the Workers edge cache, which refuses to
  * store `private` responses. Entries are keyed by the user-scoped object path.
  */
-export const FILES_EDGE_CACHE_CONTROL = `public, max-age=${FILE_CACHE_MAX_AGE_SECONDS}, immutable`;
+export const FILES_EDGE_CACHE_CONTROL = `public, max-age=${FILES_CACHE_MAX_AGE_SECONDS}, immutable`;
 
 /**
  * Signing payload of a signed file URL. An empty content type or disposition

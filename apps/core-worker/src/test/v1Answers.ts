@@ -1,7 +1,11 @@
-import { afterEach } from "bun:test";
+import { afterEach, beforeEach } from "bun:test";
 import { checkV1Answer } from "@teak/api/answerCheck";
 import { Result } from "effect";
+import { clearSessionOwners } from "../backend/auth/sessionOwner";
 import { watchV1Answers } from "../backend/reads/v1/answerWatch";
+
+// Each test starts with no session owners cached from the last one.
+beforeEach(clearSessionOwners);
 
 // Preloaded for every test: each `/v1` answer a vault gives is held to the
 // contract (`packages/api`), the schemas the web app, SDK and CLI decode

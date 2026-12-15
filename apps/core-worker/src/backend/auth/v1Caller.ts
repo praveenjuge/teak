@@ -15,10 +15,10 @@ import {
   validateKey,
 } from "../global/apiKeys";
 import type { GlobalDb, SessionCaller } from "../reads/context";
-import { resolveSessionOwner } from "../reads/session";
 import { claimsSessionIssuer } from "../workos/workosApi";
 import { connectCheck } from "./connect";
 import type { KeySet } from "./jwksCache";
+import { sessionOwner } from "./sessionOwner";
 import type { WorkosResource } from "./workosConnectTokens";
 import { checkSessionToken } from "./workosSession";
 
@@ -140,8 +140,8 @@ const authorizeSession = Effect.fnUntraced(function* (
     return refusal(401, "UNAUTHORIZED", "Invalid or expired access token");
   }
   const { emailVerified, workosUserId } = checked.session;
-  const { db } = yield* GlobalDatabase;
-  const owner = yield* resolveSessionOwner(db, workosUserId, emailVerified);
+  const { d1 } = yield* GlobalDatabase;
+  const owner = yield* sessionOwner(d1, workosUserId, emailVerified);
   const session: SessionCaller = {
     ...checked.session,
     claims: checked.claims,

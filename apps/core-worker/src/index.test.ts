@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { exports as cloudflareExports } from "cloudflare:workers";
 import { buildFileSigningPayload } from "@teak/shared/files/storage";
-import worker, { type Env } from "./index";
+import { Effect } from "effect";
+import { freezeObject, gatedEnv } from "./deletionGate";
+import worker, { type Env, FileReads } from "./index";
 import { buildMultipartPartSigningPayload, hmacSha256Hex } from "./protocol";
+import { fileCacheTag } from "./storage/fileCache";
 import { handleOp, opCall } from "./test/opsHarness";
 import {
   FakeBucket,
@@ -492,6 +496,119 @@ describe("core worker handler", () => {
         "sandbox;"
       );
     });
+  });
+});
+
+describe("Workers Cache file reads", () => {
+  const key = "users/u1/cards/f/x.png";
+
+  const setup = () => {
+    const env_ = env();
+    (env_.BUCKET as unknown as FakeBucket).objects.set(key, {
+      bytes: makePng(32, 32),
+      httpMetadata: { contentType: "image/png" },
+    });
+    const reads = new FileReads({ waitUntil: () => undefined } as never, env_);
+    const dispatched: Request[] = [];
+    const ctx = {
+      exports: {
+        FileReads: {
+          fetch: (request: Request) => {
+            dispatched.push(request);
+            return reads.fetch(request);
+          },
+        },
+      },
+      waitUntil: () => undefined,
+    } as never;
+    return { ctx, dispatched, env_ };
+  };
+
+  test("a whole-file GET goes to FileReads, tagged and kept for the link's life", async () => {
+    const { ctx, dispatched, env_ } = setup();
+    const response = await worker.fetch(
+      new Request(await signedUrl(`/${key}`), {
+        headers: { "if-none-match": '"stale"' },
+      }),
+      env_,
+      ctx
+    );
+    expect(response.status).toBe(200);
+    expect(dispatched).toHaveLength(1);
+    expect(response.headers.get("Cache-Control")).toStartWith("private");
+    const lifetime = Number(
+      /max-age=(\d+)/u.exec(
+        response.headers.get("Cloudflare-CDN-Cache-Control") ?? ""
+      )?.[1]
+    );
+    expect(lifetime).toBeGreaterThan(3500);
+    expect(lifetime).toBeLessThanOrEqual(3600);
+    expect(response.headers.get("Cache-Tag")).toBe(
+      await Effect.runPromise(fileCacheTag(key))
+    );
+    expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(0);
+  });
+
+  test("a bad signature is refused before the cache, ranges and HEADs stay direct", async () => {
+    const { ctx, dispatched, env_ } = setup();
+    const url = new URL(await signedUrl(`/${key}`));
+    url.searchParams.set("sig", "0".repeat(64));
+    const refused = await worker.fetch(new Request(url), env_, ctx);
+    expect(refused.status).toBe(403);
+    expect(refused.headers.get("Cache-Control")).toBe("no-store");
+
+    const ranged = await worker.fetch(
+      new Request(await signedUrl(`/${key}`), {
+        headers: { range: "bytes=0-3" },
+      }),
+      env_,
+      ctx
+    );
+    expect(ranged.ok).toBe(true);
+    const head = await worker.fetch(
+      new Request(await signedUrl(`/${key}`), { method: "HEAD" }),
+      env_,
+      ctx
+    );
+    expect(head.status).toBe(200);
+    expect(dispatched).toHaveLength(0);
+  });
+
+  test("a frozen or missing object is a 404 the cache never keeps", async () => {
+    const { ctx, env_ } = setup();
+    await freezeObject(env_, key);
+    const frozen = await worker.fetch(
+      new Request(await signedUrl(`/${key}`)),
+      env_,
+      ctx
+    );
+    expect(frozen.status).toBe(404);
+    expect(frozen.headers.get("Cache-Control")).toBe("no-store");
+    expect(frozen.headers.has("Cache-Tag")).toBe(false);
+  });
+
+  test("freezing and deleting an object purge its cached copies", async () => {
+    const { env_ } = setup();
+    const purged: string[][] = [];
+    const runtimeExports = cloudflareExports as unknown as Record<
+      string,
+      unknown
+    >;
+    runtimeExports.FileReads = {
+      purge: (tags: string[]) => {
+        purged.push(tags);
+        return Promise.resolve();
+      },
+    };
+    try {
+      const tag = await Effect.runPromise(fileCacheTag(key));
+      await freezeObject(env_, key);
+      expect(purged).toEqual([[tag]]);
+      await gatedEnv(env_).BUCKET.delete([key]);
+      expect(purged).toEqual([[tag], [tag]]);
+    } finally {
+      runtimeExports.FileReads = undefined;
+    }
   });
 });
 

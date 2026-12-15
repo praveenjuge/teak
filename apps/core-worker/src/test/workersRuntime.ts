@@ -52,6 +52,11 @@ class DurableObject<Env = unknown> extends WorkflowEntrypoint<Env> {}
 class RpcTarget {}
 
 mock.module("cloudflare:workers", () => ({
+  cache: {
+    purge: () =>
+      Effect.runPromise(Effect.succeed({ errors: [], success: true })),
+  },
+  exports: {},
   DurableObject,
   RpcTarget,
   WorkerEntrypoint,

@@ -374,6 +374,28 @@ export const imageSourceResponse = Effect.fn("imageSourceResponse")(function* (
   return yield* serveR2Object(key, request.method.toUpperCase());
 });
 
+/**
+ * The status that refuses a thumbnail URL whose path or signature doesn't
+ * hold, or null: what `imageResponse` checks first, for a caller that hands
+ * the request on.
+ */
+export const imageRequestRefusal = Effect.fn("imageRequestRefusal")(function* (
+  env: Env,
+  url: URL
+) {
+  const parsed = parseFilesImagePath(url.pathname);
+  if (!parsed) {
+    return 404;
+  }
+  return yield* outerSignatureRefusal(
+    env,
+    url,
+    parsed.key,
+    parsed.rendition,
+    yield* nowSeconds
+  );
+});
+
 export const imageResponse = Effect.fn("imageResponse")(function* (
   request: Request,
   env: Env,
@@ -398,11 +420,15 @@ export const imageResponse = Effect.fn("imageResponse")(function* (
   if (refusal) {
     return status(refusal);
   }
-  if (yield* isFrozen(env, parsed.key)) {
-    return status(404);
-  }
-  const metadata = yield* FilesBucket.use((files) => files.head(parsed.key));
-  if (!metadata) {
+  // The gate and the head are asked together; either can turn it away.
+  const [frozen, metadata] = yield* Effect.all(
+    [
+      isFrozen(env, parsed.key),
+      FilesBucket.use((files) => files.head(parsed.key)),
+    ],
+    { concurrency: 2 }
+  );
+  if (frozen || !metadata) {
     return status(404);
   }
   const contentType =

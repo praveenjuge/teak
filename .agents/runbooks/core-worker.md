@@ -25,6 +25,12 @@ bun run dev:local   # wrangler dev alone (isolated Miniflare, low-fidelity Image
 
 There is no deployed development Worker (`core-worker-dev` was retired on 2026-12-08). To try a branch against real Workers AI or Vectorize, run `bun run dev` after `bunx wrangler login`: the local stack then uses remote bindings to the development index `teak-dev-cards-0` and AI Gateway `teak-files-development`. In a Claude Code cloud session, build the containers with `scripts/dev/cloud-docker.sh local-build`.
 
+## Entrypoints and caching
+
+- `FileReads` (Workers Cache on, `exports` in `wrangler.jsonc`): whole-file GETs and thumbnails on `files.teakvault.com`. The default entrypoint checks the signature, then hands the request on; a hit never runs the Worker. Responses carry `Cloudflare-CDN-Cache-Control` (no longer than the link's `exp`) and a `Cache-Tag` per R2 object (`src/storage/fileCache.ts`); freezing or deleting an object purges its tag. Ranges, HEADs and exports skip it. Check `Cf-Cache-Status` on a file URL to see it working. To turn it off, set `"cache": { "enabled": false }` on `FileReads` and deploy.
+- `WebReads` (no cache): teak-app's `CORE_WORKER` binding. Page renders' `/v1` GETs go straight to the backend; anything else falls back to the public path.
+- Session owner lookups (`src/backend/auth/sessionOwner.ts`) are cached 30 s per isolate and read teak-global's nearest replica first; a refusal is confirmed on the primary. Read replication is a database setting (D1 > teak-global > Settings).
+
 ## Secrets and kill switches
 
 Each config lists its secrets under `secrets.required`: a deploy fails while one is missing, and `wrangler dev` loads only those from `.dev.vars`. Production's are `FILES_SIGNING_SECRET`, the `POLAR_*` values, `POSTHOG_PERSON_DELETION_API_KEY`, `WORKOS_API_KEY` and the four `WORKOS_CONNECT_*_CLIENT_ID`s. `.agents/guides/environment.md` covers every credential.
