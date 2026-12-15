@@ -606,6 +606,7 @@ export function CardsScreen({
           listsTodo={Boolean(listsTodo)}
           noResults={{
             chips: noResultsHelp.chips,
+            hasFilters: noResultsHelp.hasFilters,
             onClearAll: clearAllFilters,
             onSaveAsNote: searchNote.save,
             onSearchEverything:

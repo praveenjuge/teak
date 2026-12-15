@@ -81,6 +81,8 @@ export function useNoResultsHelp({
   foundNothing: boolean;
 }): {
   chips: RemovableSearchChip[];
+  /** Something other than words narrows the search: a tag, type, date, color or favorites. */
+  hasFilters: boolean;
   noteText: string | null;
   suggestion: string | null;
   applySuggestion: (search: string) => void;
@@ -164,21 +166,19 @@ export function useNoResultsHelp({
       onRemove: () => searchBarProps.onRemoveFilter(type),
     });
   }
+  const hasFilters = searchHasFilters({
+    filterTags,
+    hexFilters,
+    hueFilters,
+    qualifierChips: searchBarProps.qualifierChips,
+    showFavoritesOnly,
+    styleFilters,
+    tagFilter,
+    timeFilter,
+  });
   const noteText = foundNothing
-    ? searchNoteText(
-        searchTerms,
-        searchHasFilters({
-          filterTags,
-          hexFilters,
-          hueFilters,
-          qualifierChips: searchBarProps.qualifierChips,
-          showFavoritesOnly,
-          styleFilters,
-          tagFilter,
-          timeFilter,
-        })
-      )
+    ? searchNoteText(searchTerms, hasFilters)
     : null;
 
-  return { applySuggestion, chips, noteText, suggestion };
+  return { applySuggestion, chips, hasFilters, noteText, suggestion };
 }

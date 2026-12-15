@@ -16,7 +16,7 @@ Precondition: a card holding this run's marker ([capture](./capture.md#capture) 
 
 - **Word match.** `/?q=tag%3Arecipes%20soup` (wait 10 s): "Text: Recipe idea: roasted tomato soup…" and "Link: Tomato soup - Wikipedia"; `injectFaults(page, { observe })` (`.agents/skills/verify-teak/scripts/app-api-faults.cjs`) shows neither `matchedByMeaning: true`. Same for `is:fav soup` and `tag:design bauhaus`.
 - **Some of the words.** API cards "<run-id> espresso tamping guide: pull a double shot of espresso with an even tamp" and "<run-id> cappuccino guide: steam the milk and pour a latte art heart over a double shot"; a minute later (an earlier search caches an empty ranking 10 minutes), `/?q=<run-id>%20cappuccino`: espresso `matchedByMeaning: true`, cappuccino not.
-- **No match.** "tag:zzzz-no-match-<run-id>": "Nothing found matching your filters", "Clear filters".
+- **No match.** "tag:zzzz-no-match-<run-id>": "Nothing found matching your filters", "Clear filters". Words only (`zzzz<run-id>`, typed, after Enter, or `/?q=`): "Nothing found for “…”" with "Clear search"; add `type:quote` and it's "Clear filters".
 - **Did you mean.** Tag a card `kestrel-<run-id>`; `#zzzz-no-match-<run-id> kestral-<run-id>` + Enter: "Did you mean …kestrel-<run-id>…?" and a "Remove …" per chip.
 - **Save as a note.** `pr8vrf<run-id> qzxwvplm` + Enter → "Save as a note": "Saved", then "1 card matches". Not offered with `?type=image`. Delete the note after.
 - **Search everything.** "soup" on `/archive` + Enter → "Search everything": `/?q=soup` with chip "Remove soup" and the recipe card; Back returns to `/archive?q=soup`.
