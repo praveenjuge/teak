@@ -60,8 +60,11 @@ export default defineConfig(({ mode }) => ({
       // this binding to the Core Worker, which serves the API's public URL
       // (VITE_PUBLIC_API_URL) without the request leaving Cloudflare.
       // Browsers still call that URL themselves.
+      // Its `WebReads` entrypoint takes a page's `/v1` reads straight to the
+      // backend, without the public edge's per-request work.
       CORE_WORKER: bindings.worker({
         worker: CORE_WORKERS[mode ?? ""] ?? "core-worker",
+        exportName: "WebReads",
       }),
       CF_VERSION_METADATA: bindings.versionMetadata(),
       ...(mode === "development" ? localWorkosApi() : {}),
