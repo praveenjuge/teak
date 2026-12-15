@@ -44,7 +44,7 @@ AI tools use your existing Raycast extension sign-in.
 - **Connection unavailable**: Check your connection and choose **Retry Connection**. Your saved sign-in stays available, including when a sign-in response cannot be read.
 - **Sign-in issues**: Open **Search Cards**, use **Sign Out** (⌘⇧X), then sign in again. If sign-out fails, your credentials stay saved so you can retry.
 - **Rate limit**: Wait a moment and try again.
-- **Network errors**: Check that you can reach `app.teakvault.com` and `teakvault.com/api`.
+- **Network errors**: Check that you can reach `teakvault.com/app` and `teakvault.com/api`.
 
 To disconnect Raycast, open **Settings → Security → Connected apps**.
 With WorkOS, a confirmed disconnect signs out Raycast across all its installations. Reconnecting can take about 15 minutes. If WorkOS rejects your saved sign-in, or Teak has switched away from its provider, Raycast signs out only this Mac and tells you that other installations may remain connected. Manage those in **Settings → Security → Connected apps**.

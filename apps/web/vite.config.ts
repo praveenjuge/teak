@@ -3,11 +3,13 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import { APP_BASE_PATH } from "@teak/shared/webRoutes";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 import packageJson from "./package.json" with { type: "json" };
 import { resolveCommitSha } from "./scripts/build-env.ts";
 import { installFilesPlugin } from "./scripts/installFilesPlugin.ts";
+import { sitePlugin } from "./scripts/sitePlugin.ts";
 import { resolvePostHogToken } from "./src/lib/analyticsGate.ts";
 
 // One copy of React: a second copy breaks hooks.
@@ -90,6 +92,10 @@ export default defineConfig(({ mode }) => {
     build: {
       // Hidden maps are uploaded to PostHog after the build, then deleted.
       sourcemap: uploadSourceMaps ? "hidden" : false,
+      // The app lives at /app on teakvault.com (APP_BASE_PATH), beside the
+      // site's own files, so its built files go under /app too. public/app
+      // holds its icons and other fixed files for the same reason.
+      assetsDir: `${APP_BASE_PATH.slice(1)}/assets`,
     },
     environments: {
       // `cf deploy` uploads the Worker's maps to Cloudflare, so Workers
@@ -98,6 +104,7 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       installFilesPlugin(),
+      sitePlugin(mode),
       // Env types come from cloudflare.config.ts itself
       // (src/types/cloudflare-workers.d.ts), so no generated file.
       cloudflare({
@@ -107,6 +114,7 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       tanstackStart({
         importProtection: { behavior: "error" },
+        router: { basepath: APP_BASE_PATH },
       }),
       react(),
       babel({ presets: [reactCompilerPreset()] }),

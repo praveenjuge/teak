@@ -8,7 +8,7 @@ import {
 import { resolveAnalyticsProxyTarget } from "@/lib/posthog-config";
 
 /**
- * Same-origin PostHog proxy at /ingest. It never sits behind sign-in, and it
+ * Same-origin PostHog proxy at /app/ingest. It never sits behind sign-in, and it
  * drops the browser's cookies: Teak's session must not reach a third party,
  * and the large WorkOS cookie overflows the asset bucket's 8 KB header limit.
  * PostHog's answer is handed back as sent (status, caching headers and the

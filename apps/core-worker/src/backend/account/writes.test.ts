@@ -284,8 +284,8 @@ describe("Billing", () => {
         products: [PRO],
         allow_discount_codes: true,
         customer_id: "cus_new",
-        success_url: "https://app.teakvault.com/settings/plan?checkout=success",
-        return_url: "https://app.teakvault.com/settings/plan",
+        success_url: "https://teakvault.com/app/settings/plan?checkout=success",
+        return_url: "https://teakvault.com/app/settings/plan",
       },
     });
     expect(await selectRows(global(), globalSchema.billingCustomers)).toEqual([
@@ -377,7 +377,7 @@ describe("Billing", () => {
         version: "2026-10",
         body: {
           customer_id: "cus_1",
-          return_url: "https://app.teakvault.com/settings/plan",
+          return_url: "https://teakvault.com/app/settings/plan",
         },
       },
     ]);

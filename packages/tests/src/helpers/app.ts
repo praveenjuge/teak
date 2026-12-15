@@ -42,7 +42,27 @@ export const clientFor = (apiKey: string) =>
     userAgent: "teak-e2e",
   });
 
-export const appPath = (path: string) => new URL(path, env.appUrl).toString();
+/** A page of the web app: `path` is relative to the app's /app. */
+export const appPath = (path: string) =>
+  path.startsWith("/")
+    ? `${env.appUrl}${path}`
+    : new URL(path, `${env.appUrl}/`).toString();
+
+/** An app path as the app's own links write it: `/settings` is `/app/settings`. */
+export const appHref = (path: string) =>
+  `${new URL(env.appUrl).pathname.replace(/\/+$/, "")}${path}`;
+
+/** `url`'s path inside the web app, /app taken off: `/app/settings` is `/settings`. */
+export const appPathname = (url: string): string => {
+  const { pathname } = new URL(url);
+  const base = new URL(env.appUrl).pathname.replace(/\/+$/, "");
+  if (pathname === base) {
+    return "/";
+  }
+  return pathname.startsWith(`${base}/`)
+    ? pathname.slice(base.length)
+    : pathname;
+};
 
 /**
  * Waits until the web app has hydrated, if the browser is on it: its pages

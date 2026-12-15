@@ -1,4 +1,4 @@
-import { gotoApp } from "../helpers/app";
+import { appHref, appPath, gotoApp } from "../helpers/app";
 import { describe } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
@@ -14,7 +14,7 @@ describe("Pages that can't be shown", () => {
     });
     await expect(browser).toHaveTitle("Page not found · Teak");
     await screen.getByRole("link", "Go to your cards").click();
-    await expect(browser).toHaveURL("/");
+    await expect(browser).toHaveURL(appPath("/"));
     await expect(
       screen.getByRole("textbox", "Markdown content", { visible: true })
     ).toBeVisible({ timeout: 30_000 });
@@ -34,7 +34,7 @@ describe("Pages that can't be shown", () => {
     await expect(screen.getByText("Card not found")).toBeVisible({
       timeout: 30_000,
     });
-    await expect(browser).toHaveURL("/");
+    await expect(browser).toHaveURL(appPath("/"));
     await expect(screen.getByRole("dialog")).toHaveCount(0);
     await expect(screen.getByRole("heading", "Everything")).toBeVisible();
   });
@@ -78,6 +78,9 @@ describe("Pages that can't be shown", () => {
         (await browser.evaluate(() => sessionStorage.getItem("e2e:pages"))) ??
           "[]"
       )
-    ).toEqual(["load /settings", "load /settings/data"]);
+    ).toEqual([
+      `load ${appHref("/settings")}`,
+      `load ${appHref("/settings/data")}`,
+    ]);
   });
 });

@@ -25,27 +25,27 @@ const APP_LINKS: readonly {
 }[] = [
   {
     id: "chrome",
-    logo: "/platform-icons/chrome.svg",
+    logo: "/app/platform-icons/chrome.svg",
     href: "https://chromewebstore.google.com/detail/teak/negnmfifahnnagnbnfppmlgfajngdpob",
   },
   {
     id: "firefox",
-    logo: "/platform-icons/firefox.svg",
+    logo: "/app/platform-icons/firefox.svg",
     href: "https://addons.mozilla.org/firefox/addon/teak/",
   },
   {
     id: "apple",
-    logo: "/platform-icons/apple.svg",
+    logo: "/app/platform-icons/apple.svg",
     href: "https://apps.apple.com/us/app/teak-save-inspirations/id6756574989",
   },
   {
     id: "android",
-    logo: "/platform-icons/android.svg",
+    logo: "/app/platform-icons/android.svg",
     href: "https://play.google.com/store/apps/details?id=com.praveenjuge.teak",
   },
   {
     id: "raycast",
-    logo: "/platform-icons/raycast.svg",
+    logo: "/app/platform-icons/raycast.svg",
     href: "https://www.raycast.com/praveenjuge/teak-raycast",
   },
 ];

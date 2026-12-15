@@ -4,7 +4,7 @@ import { missingAssetResponse } from "../server/missingAsset";
 describe("a file under /assets that reaches the Worker", () => {
   test("is a plain 404 that's never cached, not a rendered page", async () => {
     const response = missingAssetResponse(
-      new Request("https://app.teak.test/assets/LibraryScreen-old123.js")
+      new Request("https://teak.test/app/assets/LibraryScreen-old123.js")
     );
     expect(response?.status).toBe(404);
     expect(response?.headers.get("cache-control")).toBe("no-store");
@@ -13,7 +13,13 @@ describe("a file under /assets that reaches the Worker", () => {
   });
 
   test("leaves every other path to the app", () => {
-    for (const path of ["/", "/assets", "/settings/assets/x.js", "/ingest/e"]) {
+    for (const path of [
+      "/",
+      "/app/assets",
+      "/assets/x.js",
+      "/app/settings/assets/x.js",
+      "/app/ingest/e",
+    ]) {
       expect(
         missingAssetResponse(new Request(`https://app.teak.test${path}`))
       ).toBeNull();

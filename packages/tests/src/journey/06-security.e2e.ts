@@ -1,5 +1,6 @@
 import { apiFetch } from "../helpers/api";
 import {
+  appHref,
   clientFor,
   createAccount,
   createApiAccount,
@@ -67,7 +68,7 @@ test("cross-tenant, revoked-key, hostile input, headers, and cookie security", {
             };
           })
         ),
-      ["/sign-in", "/settings"]
+      [appHref("/sign-in"), appHref("/settings")]
     );
     expect(responses).toHaveLength(2);
     for (const response of responses) {

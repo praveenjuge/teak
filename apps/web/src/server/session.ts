@@ -1,6 +1,8 @@
 import { Result } from "effect";
 import { serializeCookie } from "@/lib/cookie";
+import { APP_ORIGIN, LEGACY_APP_ORIGIN } from "@/lib/legacyHost";
 import { sessionHintCookie } from "@/lib/session-hint";
+import { SHARE_ACTION_PATH } from "@/lib/share/sharedContent";
 import { configureWorkos } from "./workos";
 
 /**
@@ -28,7 +30,7 @@ export const signInUnavailable = () =>
 // Routes that answer the same with or without a session, and that the share
 // sheet may post to from outside a page. The manifest and the service worker
 // are static files, so they never reach the Worker.
-const PUBLIC_PATHS = new Set(["/share"]);
+const PUBLIC_PATHS = new Set([SHARE_ACTION_PATH]);
 
 /**
  * Checks sign-in is configured and that the request came to the app's own
@@ -47,7 +49,10 @@ export function signInGuard(request: Request): Response | null {
   if (PUBLIC_PATHS.has(url.pathname)) {
     return null;
   }
-  if (url.origin !== origin) {
+  // The old app.teakvault.com serves signed-in visitors until their offline
+  // saves have synced (lib/legacyHost.ts); its cookies live there.
+  const legacy = origin === APP_ORIGIN && url.origin === LEGACY_APP_ORIGIN;
+  if (url.origin !== origin && !legacy) {
     return new Response("Invalid sign-in origin.", { status: 400 });
   }
   return null;

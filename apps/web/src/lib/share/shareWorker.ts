@@ -1,3 +1,4 @@
+import { APP_BASE_PATH } from "@teak/shared/webRoutes";
 import { FOCUS_COMPOSER_PARAM } from "../libraryViews";
 import {
   SHARE_ACTION_PATH,
@@ -13,8 +14,8 @@ import {
 } from "./sharedContent";
 
 /**
- * The service worker's source, served at `/sw.js`. It has one job: take a
- * POST from the system share sheet to `/share`, keep its files in Cache
+ * The service worker's source, served at `/app/sw.js`. It has one job: take a
+ * POST from the system share sheet to `/app/share`, keep its files in Cache
  * Storage, and send the app to the library with the text in the URL. It
  * caches nothing else and has no offline page.
  */
@@ -66,7 +67,7 @@ const fit = (form) => {
 };
 
 const library = (params) =>
-  Response.redirect(new URL("/?" + params.toString(), self.location.origin).href, 303);
+  Response.redirect(new URL(${JSON.stringify(`${APP_BASE_PATH}/?`)} + params.toString(), self.location.origin).href, 303);
 
 const share = async (request) => {
   const form = await request.formData();

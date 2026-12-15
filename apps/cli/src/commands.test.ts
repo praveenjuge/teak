@@ -19,7 +19,7 @@ const card = (id: string, overrides: Record<string, unknown> = {}) => ({
   aiSummary: null,
   aiTags: [],
   aiTranscript: null,
-  appUrl: `https://app.teakvault.com/?card=${id}`,
+  appUrl: `https://teakvault.com/app/?card=${id}`,
   colors: [],
   content: `Content of ${id}`,
   createdAt: Date.UTC(2026, 0, 2, 3, 4, 5),
@@ -679,7 +679,7 @@ describe("teak batch and fallback behavior", () => {
     rmSync(emptyPath, { force: true, recursive: true });
 
     expect(result.code).toBe(0);
-    expect(result.stdout.trim()).toBe("https://app.teakvault.com/?card=card_a");
+    expect(result.stdout.trim()).toBe("https://teakvault.com/app/?card=card_a");
     expect(result.stderr).toContain("Couldn't open a browser");
     expect(result.stderr).not.toContain("ENOENT");
   });

@@ -41,7 +41,7 @@ final class ScriptedTransport: HTTPTransport, FileUploadTransport, @unchecked Se
 func wireCard(_ id: String, type: String = "text", _ fields: [String: Any] = [:]) -> [String: Any] {
     let required: [String: Any] = [
         "id": id, "type": type, "title": id, "content": "", "createdAt": 1, "updatedAt": 1, "aiTags": [String](),
-        "tags": [String](), "isArchived": false, "isFavorited": false, "appUrl": "https://app.teakvault.com/cards/\(id)",
+        "tags": [String](), "isArchived": false, "isFavorited": false, "appUrl": "https://teakvault.com/app/cards/\(id)",
     ]
     return required.merging(fields) { _, field in field }
 }

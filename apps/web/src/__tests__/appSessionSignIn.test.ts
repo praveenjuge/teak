@@ -30,7 +30,7 @@ test("a signed-out navigation in the app loads /sign-in as a page", async () => 
   // the page: without a page load the person sees "Page not found".
   expect(isRedirect(thrown)).toBe(true);
   expect((thrown as Response & { options: object }).options).toMatchObject({
-    href: "/sign-in?next=%2F%3Fcard%3Dabc",
+    href: "/app/sign-in?next=%2F%3Fcard%3Dabc",
     reloadDocument: true,
   });
 });

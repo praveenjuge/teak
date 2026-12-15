@@ -1,4 +1,4 @@
-import { gotoApp } from "../helpers/app";
+import { appPath, gotoApp } from "../helpers/app";
 import { type Browser, describe } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
@@ -63,7 +63,7 @@ describe("Reads that fail", () => {
       .getByRole("navigation", "Menu")
       .getByRole("link", "Tags")
       .click();
-    await expect(browser).toHaveURL("/tags");
+    await expect(browser).toHaveURL(appPath("/tags"));
     const failure = screen.getByRole("main").getByRole("alert");
     await expect(
       failure.getByText("Something went wrong. Please try again.")

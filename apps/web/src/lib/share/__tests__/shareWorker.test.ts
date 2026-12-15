@@ -72,12 +72,12 @@ describe("the share service worker", () => {
     );
 
     const response = await worker.fetch(
-      new Request("https://teak.test/share", { method: "POST", body: form })
+      new Request("https://teak.test/app/share", { method: "POST", body: form })
     );
 
     expect(response?.status).toBe(303);
     const location = new URL(response?.headers.get("location") ?? "");
-    expect(location.pathname).toBe("/");
+    expect(location.pathname).toBe("/app/");
     expect(location.searchParams.get("compose")).toBe("1");
     expect(location.searchParams.get("text")).toBe("Look at this");
     expect(location.searchParams.get("url")).toBe("https://example.com/a");
@@ -103,7 +103,7 @@ describe("the share service worker", () => {
     form.append("files", new File(["b"], "b.png", { type: "image/png" }));
 
     const response = await worker.fetch(
-      new Request("https://teak.test/share", { method: "POST", body: form })
+      new Request("https://teak.test/app/share", { method: "POST", body: form })
     );
 
     const location = new URL(response?.headers.get("location") ?? "");
@@ -125,7 +125,7 @@ describe("the share service worker", () => {
     }
     form.append("files", new File(["a"], "a.png", { type: "image/png" }));
     const response = await worker.fetch(
-      new Request("https://teak.test/share", { method: "POST", body: form })
+      new Request("https://teak.test/app/share", { method: "POST", body: form })
     );
     const location = new URL(response?.headers.get("location") ?? "");
     location.searchParams.set("share", SHARE_FILES_MISSING);
@@ -138,7 +138,7 @@ describe("the share service worker", () => {
     const worker = startWorker();
     expect(worker.fetch(new Request("https://teak.test/"))).toBeUndefined();
     expect(
-      worker.fetch(new Request("https://teak.test/share"))
+      worker.fetch(new Request("https://teak.test/app/share"))
     ).toBeUndefined();
     expect(
       worker.fetch(
@@ -152,7 +152,7 @@ describe("the share service worker", () => {
     const form = new FormData();
     form.set("text", "https://example.com/b");
     const response = await worker.fetch(
-      new Request("https://teak.test/share", { method: "POST", body: form })
+      new Request("https://teak.test/app/share", { method: "POST", body: form })
     );
     const location = new URL(response?.headers.get("location") ?? "");
     expect(location.searchParams.has("share")).toBe(false);

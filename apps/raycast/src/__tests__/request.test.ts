@@ -69,7 +69,7 @@ const listFolders = (auth: Auth) => api.runTeak(api.listFolders, auth);
 const { signOutTeak } = await import("../lib/oauth");
 
 const sampleCard = {
-  appUrl: "https://app.teakvault.com/?card=card_123",
+  appUrl: "https://teakvault.com/app/?card=card_123",
   id: "card_123",
   type: "link",
   content: "https://teakvault.com",

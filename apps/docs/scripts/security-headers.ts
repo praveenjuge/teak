@@ -1,9 +1,9 @@
 import path from "node:path";
 import { runScript } from "@teak/scripts/lib/runtime";
+import { SITE_HEADERS } from "@teak/shared/siteHeaders";
 import { Console, Effect, FileSystem } from "effect";
-import { SITE_HEADERS } from "../lib/siteHeaders";
 
-export { SITE_HEADERS } from "../lib/siteHeaders";
+export { SITE_HEADERS } from "@teak/shared/siteHeaders";
 
 const ATTRIBUTES = {
   as: /\sas="([^"]*)"/,

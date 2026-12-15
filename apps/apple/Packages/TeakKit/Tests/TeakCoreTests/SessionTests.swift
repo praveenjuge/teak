@@ -370,9 +370,9 @@ final class Counter: @unchecked Sendable {
 
     @Test func upgradeAndManageOpenThePlanPage() {
         let config = TeakConfig(apiURL: URL(string: "https://api.invalid")!,
-                                webURL: URL(string: "https://app.teakvault.com")!,
+                                webURL: URL(string: "https://teakvault.com/app")!,
                                 appGroup: "group.test", keychainAccessGroup: nil, posthogToken: nil, environment: "test")
-        #expect(config.planURL.absoluteString == "https://app.teakvault.com/settings/plan")
+        #expect(config.planURL.absoluteString == "https://teakvault.com/app/settings/plan")
     }
 
     @Test func shortcutsReadTheMinimumVersionTheAppCached() throws {

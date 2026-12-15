@@ -1,3 +1,4 @@
+import { APP_BASE_PATH } from "@teak/shared/webRoutes";
 import { Effect } from "effect";
 import {
   SHARE_FILES_FIELD,
@@ -41,5 +42,5 @@ export function handleShareAction(request: Request): Promise<Response> {
 }
 
 export function handleShareVisit(request: Request): Response {
-  return Response.redirect(new URL("/", request.url), 303);
+  return Response.redirect(new URL(`${APP_BASE_PATH}/`, request.url), 303);
 }

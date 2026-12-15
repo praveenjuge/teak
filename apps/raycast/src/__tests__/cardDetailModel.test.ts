@@ -20,7 +20,7 @@ const {
 } = await import("../lib/cardDetailModel");
 
 const baseCard: RaycastCard = {
-  appUrl: "https://app.teakvault.com/?card=card_123456",
+  appUrl: "https://teakvault.com/app/?card=card_123456",
   id: "card_123456",
   type: "link",
   content: "Line one\nLine two",
@@ -269,7 +269,7 @@ describe("card detail facts", () => {
       type: "text",
     });
     expect(markdown).toContain(
-      `[New](https://app.teakvault.com/?card=${target})`,
+      `[New](https://teakvault.com/app/?card=${target})`,
     );
     expect(markdown).not.toContain("teak:");
     expect(markdown).toContain("## Linked from");

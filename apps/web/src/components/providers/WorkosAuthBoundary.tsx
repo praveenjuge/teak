@@ -12,7 +12,7 @@ import { useSignOut } from "@/hooks/useSignOut";
 import { v1Mutation } from "@/lib/appQueries";
 import { skipToken, useAppStore, useMutation, useQuery } from "@/lib/appStore";
 import { readAuthMethod } from "@/lib/auth-method";
-import { signInPath } from "@/lib/authUrls";
+import { appRelativePath, signInPath } from "@/lib/authUrls";
 import { keepLibrarySnapshot } from "@/lib/librarySnapshot";
 import { accountQueries } from "@/lib/queries/account";
 import { after, resource, useScoped, useScopedLayout } from "@/lib/scoped";
@@ -36,7 +36,7 @@ const signInHere = () =>
   window.location.replace(
     signInPath({
       renew: true,
-      next: window.location.pathname + window.location.search,
+      next: appRelativePath(window.location.pathname) + window.location.search,
     })
   );
 const signIn = () => window.location.replace(signInPath({ renew: true }));

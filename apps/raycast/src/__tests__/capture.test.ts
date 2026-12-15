@@ -34,7 +34,7 @@ const { runTeak } = await import("../lib/api");
 const { saveCardWithFeedback } = await import("../lib/capture");
 
 const card = {
-  appUrl: "https://app.teakvault.com/?card=card_1",
+  appUrl: "https://teakvault.com/app/?card=card_1",
   id: "card_1",
   type: "link",
   content: "https://example.com/post",

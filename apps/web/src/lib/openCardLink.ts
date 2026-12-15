@@ -1,4 +1,5 @@
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
+import { appUrlOn } from "@teak/shared/webRoutes";
 
 export const OPEN_CARD_PATH = "/open";
 
@@ -21,10 +22,10 @@ export const opensThroughLinkCheck = (card: OpenableCard): boolean =>
 
 export const cardLinkTarget = (
   card: OpenableCard,
-  appOrigin: string
+  appBase: string
 ): string | null => {
   if (opensThroughLinkCheck(card)) {
-    return `${appOrigin}${openCardPath(card.id)}`;
+    return `${appBase}${openCardPath(card.id)}`;
   }
   return sanitizeExternalUrl(card.url) ?? null;
 };
@@ -32,21 +33,22 @@ export const cardLinkTarget = (
 type OpenWindow = (url: string, target: string, features: string) => unknown;
 
 interface OpenOptions {
-  appOrigin?: string;
+  /** The app's own URL, origin plus /app. */
+  appBase?: string;
   open?: OpenWindow;
 }
 
-const browserOrigin = () =>
-  typeof window === "undefined" ? "" : window.location.origin;
+const browserAppBase = () =>
+  typeof window === "undefined" ? "" : appUrlOn(window.location.origin);
 
 const browserOpen: OpenWindow = (url, target, features) =>
   window.open(url, target, features);
 
 export const openCardLink = (
   card: OpenableCard,
-  { appOrigin = browserOrigin(), open = browserOpen }: OpenOptions = {}
+  { appBase = browserAppBase(), open = browserOpen }: OpenOptions = {}
 ): boolean => {
-  const target = cardLinkTarget(card, appOrigin);
+  const target = cardLinkTarget(card, appBase);
   if (!target) {
     return false;
   }

@@ -194,7 +194,10 @@ export function stillSignedOut(
 }
 
 export const searchUrl = (appUrl: string, text: string): string => {
-  const url = new URL("/", appUrl);
+  const url = new URL(
+    `${new URL(appUrl).pathname.replace(/\/+$/, "")}/`,
+    appUrl
+  );
   if (text.trim()) {
     url.searchParams.set("q", text.trim());
   }
@@ -209,8 +212,9 @@ export function cardUrlFrom(text: string, appUrl: string): string | null {
   const url = parsed.value;
   const app = new URL(appUrl);
   const card = url.searchParams.get("card");
+  const home = app.pathname.replace(/\/+$/, "");
   return url.origin === app.origin &&
-    url.pathname === "/" &&
+    (url.pathname === home || url.pathname === `${home}/`) &&
     url.username === "" &&
     url.password === "" &&
     card &&

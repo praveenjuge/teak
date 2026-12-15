@@ -6,7 +6,7 @@ import {
 import { Cache, Effect, Exit } from "effect";
 import { callV1 } from "@/lib/appApi";
 import { workosEntryRedirect } from "@/lib/auth-entry";
-import { NEXT_PARAM, REAUTH_PARAM } from "@/lib/authUrls";
+import { appReturnPath, NEXT_PARAM, REAUTH_PARAM } from "@/lib/authUrls";
 import { getSafeNextPath } from "@/lib/safe-next-path";
 import { runWeb } from "./runtime";
 import { configureWorkos } from "./workos";
@@ -57,7 +57,9 @@ const workosAuthStart = Effect.fn("web.startWorkosAuth")(function* (
     });
   }
   const options = {
-    returnPathname: getSafeNextPath(url.searchParams.get(NEXT_PARAM)) ?? "/",
+    returnPathname: appReturnPath(
+      getSafeNextPath(url.searchParams.get(NEXT_PARAM))
+    ),
     redirectUri: config.redirectUri,
     // After a failed callback, ask for credentials again so an existing
     // AuthKit session can't send the browser straight back into the failure.

@@ -61,27 +61,27 @@ describe("the installed web app", () => {
     expect(location.searchParams.get("share")).toBe("missing");
   });
 
-  test("/manifest.webmanifest is served as a web app manifest", async () => {
-    const file = installFile("/manifest.webmanifest");
+  test("/app/manifest.webmanifest is served as a web app manifest", async () => {
+    const file = installFile("/app/manifest.webmanifest");
     expect(JSON.parse(file.source)).toEqual(webManifest());
-    const headers = await staticHeaders("/manifest.webmanifest");
+    const headers = await staticHeaders("/app/manifest.webmanifest");
     expect(headers.get("content-type")).toBe("application/manifest+json");
   });
 
-  test("/sw.js is a worker allowed to control the whole app", async () => {
-    const file = installFile("/sw.js");
+  test("/app/sw.js is a worker allowed to control the whole app", async () => {
+    const file = installFile("/app/sw.js");
     expect(file.contentType).toContain("text/javascript");
     expect(file.source).toContain('addEventListener("fetch"');
-    const headers = await staticHeaders("/sw.js");
-    expect(headers.get("service-worker-allowed")).toBe("/");
+    const headers = await staticHeaders("/app/sw.js");
+    expect(headers.get("service-worker-allowed")).toBe("/app/");
     expect(headers.get("cache-control")).toBe("no-cache");
   });
 });
 
-describe("/share without the service worker", () => {
+describe("/app/share without the service worker", () => {
   const post = (form: FormData) =>
     handleShareAction(
-      new Request("https://teak.test/share", { method: "POST", body: form })
+      new Request("https://teak.test/app/share", { method: "POST", body: form })
     );
 
   test("sends the text on to the composer", async () => {
@@ -91,7 +91,7 @@ describe("/share without the service worker", () => {
     const response = await post(form);
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe(
-      "https://teak.test/?compose=1&title=Example&url=https%3A%2F%2Fexample.com%2Fa"
+      "https://teak.test/app/?compose=1&title=Example&url=https%3A%2F%2Fexample.com%2Fa"
     );
   });
 
@@ -101,13 +101,15 @@ describe("/share without the service worker", () => {
     form.append("files", new File(["png"], "a.png", { type: "image/png" }));
     const response = await post(form);
     expect(response.headers.get("location")).toBe(
-      "https://teak.test/?compose=1&text=hi&share=missing"
+      "https://teak.test/app/?compose=1&text=hi&share=missing"
     );
   });
 
   test("a visit, not a share, goes to the library", () => {
-    const response = handleShareVisit(new Request("https://teak.test/share"));
+    const response = handleShareVisit(
+      new Request("https://teak.test/app/share")
+    );
     expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toBe("https://teak.test/");
+    expect(response.headers.get("location")).toBe("https://teak.test/app/");
   });
 });

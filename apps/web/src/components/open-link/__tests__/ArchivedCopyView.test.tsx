@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({
     settings: { disableIframePageLoading: true },
-    url: "https://app.teakvault.com/open/k1",
+    url: "https://teakvault.com/app/open/k1",
   });
 }
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });

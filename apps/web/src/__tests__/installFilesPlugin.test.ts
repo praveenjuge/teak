@@ -58,23 +58,23 @@ describe("the install files plugin", () => {
   test("writes the manifest and the service worker into the client build only", () => {
     const client = built("client");
     expect(client.map(({ fileName }) => fileName).sort()).toEqual([
-      "manifest.webmanifest",
-      "sw.js",
+      "app/manifest.webmanifest",
+      "app/sw.js",
     ]);
     const manifest = client.find(
-      (file) => file.fileName === "manifest.webmanifest"
+      (file) => file.fileName === "app/manifest.webmanifest"
     );
     expect(JSON.parse(manifest?.source ?? "{}")).toEqual(webManifest());
     expect(built("ssr")).toEqual([]);
   });
 
   test("serves both in development with their headers, query string or not", () => {
-    const worker = devRequest("/sw.js?v=2");
+    const worker = devRequest("/app/sw.js?v=2");
     expect(worker.passed).toBe(false);
     expect(worker.headers.get("content-type")).toContain("text/javascript");
-    expect(worker.headers.get("service-worker-allowed")).toBe("/");
+    expect(worker.headers.get("service-worker-allowed")).toBe("/app/");
     expect(worker.body).toContain('addEventListener("fetch"');
-    const manifest = devRequest("/manifest.webmanifest");
+    const manifest = devRequest("/app/manifest.webmanifest");
     expect(manifest.headers.get("content-type")).toBe(
       "application/manifest+json"
     );
@@ -82,6 +82,6 @@ describe("the install files plugin", () => {
 
   test("leaves every other request to Vite and the Worker", () => {
     expect(devRequest("/").passed).toBe(true);
-    expect(devRequest("/sw.json").passed).toBe(true);
+    expect(devRequest("/app/sw.json").passed).toBe(true);
   });
 });

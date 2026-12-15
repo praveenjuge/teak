@@ -1,4 +1,4 @@
-import { gotoApp } from "../helpers/app";
+import { appPathname, gotoApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
 const FIRST = "Keyboard card one";
@@ -6,7 +6,7 @@ const SECOND = "Keyboard card two";
 const THIRD = "Keyboard card three";
 const TAG = "keyboard-pass";
 
-const pathOf = async (url: Promise<string>) => new URL(await url).pathname;
+const pathOf = async (url: Promise<string>) => appPathname(await url);
 
 test("the library works from the keyboard", async ({
   browser,

@@ -1,4 +1,8 @@
-import { SIGN_IN_PATH, SIGN_UP_PATH } from "@teak/shared/webRoutes";
+import {
+  APP_BASE_PATH,
+  SIGN_IN_PATH,
+  SIGN_UP_PATH,
+} from "@teak/shared/webRoutes";
 
 export const SIGN_IN_ROUTES: ReadonlySet<string> = new Set([
   SIGN_IN_PATH,
@@ -36,8 +40,26 @@ const signInSearch = ({ next, reauth, renew }: SignInOptions) => {
   return search ? `?${search}` : "";
 };
 
+/**
+ * The sign-in page's full path, /app included, for a page load. `next` is
+ * a path inside the app, as the router names it (no /app).
+ */
 export const signInPath = (options: SignInOptions = {}): string =>
-  `${SIGN_IN_PATH}${signInSearch(options)}`;
+  `${APP_BASE_PATH}${SIGN_IN_PATH}${signInSearch(options)}`;
+
+/** Where a sign-in returns: `next`, a path inside the app, under /app. */
+export const appReturnPath = (next: string | null): string =>
+  `${APP_BASE_PATH}${next ?? "/"}`;
+
+/** `pathname` inside the app: `/app/sign-in` is `/sign-in`. */
+export const appRelativePath = (pathname: string): string => {
+  if (pathname === APP_BASE_PATH) {
+    return "/";
+  }
+  return pathname.startsWith(`${APP_BASE_PATH}/`)
+    ? pathname.slice(APP_BASE_PATH.length)
+    : pathname;
+};
 
 export const signInUrl = (origin: string, options: SignInOptions = {}): URL =>
   new URL(signInPath(options), origin);

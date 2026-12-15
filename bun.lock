@@ -86,7 +86,6 @@
         "@teak/scripts": "workspace:*",
         "@types/bun": "catalog:",
         "typescript": "catalog:",
-        "wrangler": "catalog:",
       },
     },
     "apps/extension": {

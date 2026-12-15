@@ -8,7 +8,7 @@
   ],
   "type": "module",
   "scripts": {
-    "build": "vite build && bun run scripts/posthog-sourcemaps.ts",
+    "build": "bun run --cwd ../docs build && vite build && bun run scripts/posthog-sourcemaps.ts",
     "deploy": "cf deploy --prebuilt",
     "dev": "vite dev",
     "generate": "bun run scripts/generate-routes.ts",

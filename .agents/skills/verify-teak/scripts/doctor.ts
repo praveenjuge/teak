@@ -13,6 +13,7 @@
 import { join } from "node:path";
 import { Effect } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
+import { appUrlOn } from "../../../../packages/shared/webRoutes.ts";
 import { coreWorkerOrigin } from "../../../../scripts/dev/local-stack/config.ts";
 import { startsSignIn } from "../../../../scripts/dev/smoke-web-session.ts";
 import { currentStack } from "../../../../scripts/lib/stack-state.ts";
@@ -47,20 +48,20 @@ const probe = (
     )
   );
 
-const checkWeb = (appOrigin: string, authOrigin: string) =>
-  probe("web", `${appOrigin}/`, 30_000, (status, location) => {
+const checkWeb = (appUrl: string, authOrigin: string) =>
+  probe("web", `${appUrl}/`, 30_000, (status, location) => {
     // No session is sent, so a healthy app sends the page load straight to
     // AuthKit's authorize endpoint, with this app's /callback, or to its own
     // sign-in route.
-    if (startsSignIn(status, location, appOrigin, authOrigin)) {
+    if (startsSignIn(status, location, appUrl, authOrigin)) {
       report(
         "ok",
-        `web: ${appOrigin}/ answered ${status}, redirecting anonymous visitors to sign-in`
+        `web: ${appUrl}/ answered ${status}, redirecting anonymous visitors to sign-in`
       );
     } else {
       report(
         "fail",
-        `web: anonymous ${appOrigin}/ answered ${status}${location ? ` to ${location}` : ""}, not a redirect to sign-in`
+        `web: anonymous ${appUrl}/ answered ${status}${location ? ` to ${location}` : ""}, not a redirect to sign-in`
       );
     }
   }).pipe(
@@ -106,7 +107,7 @@ const main = Effect.gen(function* () {
     );
   }
   // The stack signs in through the WorkOS emulator it records.
-  yield* checkWeb(state.urls.appOrigin, state.urls.emulatorOrigin);
+  yield* checkWeb(appUrlOn(state.urls.appOrigin), state.urls.emulatorOrigin);
   yield* checkWorker("backend", `${state.urls.apiOrigin}/v1/healthz`);
   yield* checkWorker(
     "core worker",

@@ -132,11 +132,11 @@ describe("HostBridge against the MCP Apps SDK host", () => {
   test("asks the host to open a link and reports its size", async () => {
     const { bridge, opened, sizes } = await connectToSdkHost();
     await Effect.runPromise(
-      bridge.openLink("https://app.teakvault.com/?card=c1")
+      bridge.openLink("https://teakvault.com/app/?card=c1")
     );
     bridge.sendSizeChanged({ height: 320, width: 600 });
     await flush();
-    expect(opened).toEqual(["https://app.teakvault.com/?card=c1"]);
+    expect(opened).toEqual(["https://teakvault.com/app/?card=c1"]);
     expect(sizes).toEqual([{ height: 320, width: 600 }]);
   });
 });

@@ -407,4 +407,4 @@ class HttpTeakApiTest {
     }
 }
 
-private const val CREATED = """{"appUrl":"https://app.teakvault.com/cards/card_1","cardId":"card_1","status":"created"}"""
+private const val CREATED = """{"appUrl":"https://teakvault.com/app?card=card_1","cardId":"card_1","status":"created"}"""

@@ -23,7 +23,8 @@ const originalEnvironment = Object.fromEntries(
 process.env.WORKOS_CLIENT_ID = "client_web123";
 Reflect.deleteProperty(process.env, "WORKOS_API_KEY");
 process.env.WORKOS_COOKIE_PASSWORD = "test-session-password-for-fixtures-only";
-process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI = "http://localhost:3142/callback";
+process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI =
+  "http://localhost:3142/app/callback";
 process.env.NODE_ENV = "development";
 process.env.VITE_PUBLIC_API_URL = "https://callback-tests.example/api";
 const { getAuthkit } = await import("@workos/authkit-tanstack-react-start");
@@ -136,7 +137,7 @@ async function startedSignIn() {
 const finishSignIn = async () => {
   const { state, cookie } = await startedSignIn();
   return callback(
-    `http://localhost:3142/callback?code=code_test&state=${encodeURIComponent(state)}`,
+    `http://localhost:3142/app/callback?code=code_test&state=${encodeURIComponent(state)}`,
     cookie
   );
 };
@@ -164,12 +165,12 @@ describe("sign-in callback", () => {
   test("sends a bare /callback to sign-in without logging a failure", async () => {
     const error = spyOn(console, "error").mockImplementation(() => undefined);
     try {
-      const response = await callback("http://localhost:3142/callback");
+      const response = await callback("http://localhost:3142/app/callback");
       expect(reached).toEqual([]);
       expect(error).not.toHaveBeenCalled();
       expect(response.status).toBe(302);
       expect(response.headers.get("location")).toBe(
-        "http://localhost:3142/sign-in"
+        "http://localhost:3142/app/sign-in"
       );
       expect(response.headers.getSetCookie()).toEqual([]);
     } finally {
@@ -191,7 +192,7 @@ describe("sign-in callback", () => {
       const error = spyOn(console, "error").mockImplementation(() => undefined);
       try {
         const response = await callback(
-          `http://localhost:3142/callback${query}`,
+          `http://localhost:3142/app/callback${query}`,
           cookie
         );
         // The SDK catches upstream failures, so this checks the calls: no
@@ -199,7 +200,7 @@ describe("sign-in callback", () => {
         expect(reached).toEqual([]);
         expect(response.status).toBe(302);
         expect(response.headers.get("location")).toBe(
-          "http://localhost:3142/sign-in?reauth=1"
+          "http://localhost:3142/app/sign-in?reauth=1"
         );
         expect(setCookie(response, "wos-session")).toBeUndefined();
         expect(setCookie(response, "teak_session_hint")).toBeUndefined();

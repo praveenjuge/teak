@@ -10,7 +10,7 @@ private func file(_ name: String, bytes: Int = 1024) -> URL {
     return url
 }
 
-private func backend(putStatuses: [Int] = [200], create: (Int, [String: Any]) = (201, ["cardId": "card_1", "status": "created", "appUrl": "https://app.teakvault.com/cards/card_1"]))
+private func backend(putStatuses: [Int] = [200], create: (Int, [String: Any]) = (201, ["cardId": "card_1", "status": "created", "appUrl": "https://teakvault.com/app/cards/card_1"]))
     -> ScriptedTransport {
     let puts = Counter()
     nonisolated(unsafe) let create = create

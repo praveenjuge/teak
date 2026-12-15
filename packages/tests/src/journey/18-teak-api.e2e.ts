@@ -106,7 +106,7 @@ suite.test(
     const preflight = yield* v1
       .send("OPTIONS", "/v1/cards", {
         headers: {
-          Origin: env.appUrl,
+          Origin: new URL(env.appUrl).origin,
           "Access-Control-Request-Method": "POST",
         },
         offContract: true,

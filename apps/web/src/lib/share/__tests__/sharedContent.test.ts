@@ -54,7 +54,7 @@ describe("shareLibraryPath", () => {
         { title: " T ", text: "", url: "https://example.com" },
         "123-x"
       )
-    ).toBe("/?compose=1&title=T&url=https%3A%2F%2Fexample.com&share=123-x");
+    ).toBe("/app/?compose=1&title=T&url=https%3A%2F%2Fexample.com&share=123-x");
   });
 
   test("cuts long text so the URL fits, even through sign-in", () => {

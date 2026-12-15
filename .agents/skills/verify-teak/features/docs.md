@@ -7,7 +7,7 @@ teakvault.com's docs, built from `apps/docs/content` with Blume. Every page has 
 **Reach it:**
 
 - Locally: `bun run dev docs` (or `bun run --cwd apps/docs dev`), then `<docsOrigin>/docs` (the `docs` port from `bun run dev --status`).
-- Production: `https://teakvault.com/docs`. Each push to `main`, Workers Builds runs `bun run build` and `bun run deploy` in `apps/docs` to the `teak-site` Worker (`apps/docs/wrangler.jsonc`), which serves the assets and answers `Accept: text/markdown` from `apps/docs/worker.ts`; www redirects to the apex.
+- Production: `https://teakvault.com/docs`. Each push to `main`, Workers Builds builds `apps/web` (`bun run build` there builds this site first, and `apps/web/scripts/sitePlugin.ts` copies `apps/docs/dist` into its static assets) and deploys the `teak-app` Worker, which serves the site, answers `Accept: text/markdown` (`apps/web/src/server/site/`) and serves the app at `/app`; www redirects to the apex.
 - Markdown: e.g. `/docs/testing.md`.
 - Built site: `bun run --cwd apps/docs build:site`, then `bunx blume preview` in `apps/docs`.
 
@@ -22,7 +22,7 @@ Precondition: the docs dev server answers `200` at `/docs`.
 - **Header.** `/docs/testing` and `/`: "Login", "Register", no visible "Open Teak". With cookie `teak_session_hint=1`, after reload only "Open Teak". Never all three.
 - **Blog.** `<docsOrigin>/blog`: heading "Blog", **Subscribe with RSS** → `/blog/rss.xml`, cards (cover, "October 27, 2026", title, description) newest first. A post: cover, "<date> · Praveen Juge" above the title, no sidebar or previous/next, two **Related pages**. `curl -s <docsOrigin>/blog/rss.xml` (build or preview) lists posts. 390px: one column. Footers (not the header) link **Blog**.
 - **Hosting.** After a deploy: `curl -sI https://teakvault.com/docs/api` 200 with `strict-transport-security`, `x-frame-options: DENY`, `access-control-allow-origin: *` once each; `/docs/api/` 307 to `/docs/api`; `https://www.teakvault.com/pricing` 308 to the apex; `/docs/skills` 301 to `/docs/ai-agents`; `/reference/operations/deletecard` 301 to `/reference/operations/delete-card` (`apps/docs/lib/referenceRedirects.ts`). `bun run build` writes `dist/_headers` (`apps/docs/scripts/security-headers.ts`) and `dist/_redirects`. `curl -s https://teakvault.com/robots.txt` matches `apps/docs/public/robots.txt` (`Disallow` for `/api/v1/`, `/mcp`, `/v1`, `/*public/fonts/`; the daily `e2e:docs` probe checks them).
-- **Markdown negotiation.** Build (dev server stopped), then `bun x wrangler dev --local` in `apps/docs`. `curl -si -H 'Accept: text/markdown' <origin>/docs/testing`: 200, `content-type: text/markdown`, `vary: accept`, site headers; `/no-such-page` 404 with Markdown; `/pricing` 406, but 200 HTML for `Accept: text/markdown, text/html;q=0.9`. Without the header: HTML with `vary: accept`. `bun test lib` covers it.
+- **Markdown negotiation.** Build the web app for production (`bun run build` in `apps/web`, which builds this site first), then `bunx vite preview` in `apps/web`. `curl -si -H 'Accept: text/markdown' <origin>/docs/testing`: 200, `content-type: text/markdown`, `vary: accept`, site headers; `/no-such-page` 404 with Markdown; `/pricing` 406, but 200 HTML for `Accept: text/markdown, text/html;q=0.9`. Without the header: HTML with `vary: accept`. `bun test src/server/site` in `apps/web` covers it.
 
 **Gotchas:**
 
@@ -30,5 +30,5 @@ Precondition: the docs dev server answers `200` at `/docs`.
 - The build refuses while the dev server runs: stop it, or `blume build --isolated`.
 - The dev server doesn't serve `llms.txt` or `llms-full.txt`; use a build (`apps/docs/dist`) or preview.
 - Group folders like `(open-source)` add no URL segment; renaming a file changes its URL, so add a redirect in `blume.config.ts`.
-- `bun run dev` answers `Accept: text/markdown` itself, `blume preview` returns HTML, and neither runs `worker.ts`: check 404 and 406 against `wrangler dev`.
+- `bun run dev` answers `Accept: text/markdown` itself, `blume preview` returns HTML, and neither runs the web Worker's negotiation: check 404 and 406 against a production web build (`vite preview` in `apps/web`).
 - `/api` and `/mcp` on the docs dev server proxy to `TEAK_DEV_API_URL` (the Core Worker's `/api`; [api-cli-mcp](./api-cli-mcp.md#api-cli-and-mcp)).

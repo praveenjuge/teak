@@ -1,4 +1,5 @@
 import { isLocalDevelopmentHostname } from "@teak/shared/localHosts";
+import { APP_BASE_PATH } from "@teak/shared/webRoutes";
 import {
   Config,
   ConfigProvider,
@@ -49,7 +50,7 @@ const CLIENT_ID = /^client_[A-Za-z0-9]+$/;
 
 /**
  * Teak's sign-in settings, checked: a registered client id, a cookie
- * password of at least 32 characters, and a `/callback` URL on https (or
+ * password of at least 32 characters, and an `/app/callback` URL on https (or
  * plain http on this machine outside production).
  */
 export const workosWebConfig: Effect.Effect<
@@ -83,7 +84,7 @@ export const workosWebConfig: Effect.Effect<
     url.password ||
     url.search ||
     url.hash ||
-    url.pathname !== "/callback" ||
+    url.pathname !== `${APP_BASE_PATH}/callback` ||
     (url.protocol !== "https:" && !plainHttpAllowed)
   ) {
     return yield* invalidCallback;

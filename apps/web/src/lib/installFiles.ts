@@ -9,12 +9,12 @@ import { webManifest } from "./webManifest";
  */
 export const installFiles = [
   {
-    path: "/manifest.webmanifest",
+    path: "/app/manifest.webmanifest",
     contentType: "application/manifest+json",
     source: JSON.stringify(webManifest()),
   },
   {
-    path: "/sw.js",
+    path: "/app/sw.js",
     contentType: "text/javascript; charset=utf-8",
     source: shareWorkerSource,
   },

@@ -1,20 +1,28 @@
 import { describe, expect, test } from "bun:test";
+import { SITE_HEADERS } from "@teak/shared/siteHeaders";
 import { Effect, Option } from "effect";
 import {
   markdownPathFor,
   negotiateMarkdown,
   SiteAssets,
+  serveSite,
   siteAssetsFrom,
   wantsMarkdown,
   withVaryAccept,
-} from "./markdownNegotiation";
-import { SITE_HEADERS } from "./siteHeaders";
+} from "../markdownNegotiation";
 
 const MARKDOWN_CT = "text/markdown; charset=utf-8";
 
 interface AssetsBinding {
   fetch: (input: Request) => Promise<Response>;
 }
+
+const serveWith = (request: Request, assets: AssetsBinding) =>
+  Effect.runPromise(
+    serveSite(request).pipe(
+      Effect.provideService(SiteAssets, siteAssetsFrom(assets))
+    )
+  );
 
 const negotiate = (request: Request, assets: AssetsBinding) =>
   Effect.runPromise(
@@ -259,40 +267,37 @@ describe("withVaryAccept", () => {
   });
 });
 
-describe("worker fetch", () => {
+describe("serveSite", () => {
   test("marks a plain HTML response with Vary: Accept", async () => {
-    const { default: worker } = await import("../worker");
     const assets = assetsWith({
       "/docs/testing": { body: "<html></html>", contentType: "text/html" },
     });
-    const response = await worker.fetch(request("/docs/testing", "text/html"), {
-      ASSETS: assets,
-    });
+    const response = await serveWith(
+      request("/docs/testing", "text/html"),
+      assets
+    );
     expect(response.status).toBe(200);
     expect(response.headers.get("Vary")).toBe("Accept");
   });
 
   test("passes other assets through unchanged", async () => {
-    const { default: worker } = await import("../worker");
     const assets = assetsWith({
       "/llms.txt": { body: "# teak\n", contentType: "text/plain" },
     });
-    const response = await worker.fetch(request("/llms.txt", "text/markdown"), {
-      ASSETS: assets,
-    });
+    const response = await serveWith(
+      request("/llms.txt", "text/markdown"),
+      assets
+    );
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toBe("text/plain");
     expect(response.headers.get("Vary")).toBeNull();
   });
 
   test("answers a Markdown twin through the HttpEffect, headers and all", async () => {
-    const { default: worker } = await import("../worker");
     const assets = assetsWith({
       "/docs.md": { body: "# Docs\n", contentType: MARKDOWN_CT },
     });
-    const response = await worker.fetch(request("/docs", "text/markdown"), {
-      ASSETS: assets,
-    });
+    const response = await serveWith(request("/docs", "text/markdown"), assets);
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toBe(MARKDOWN_CT);
     expect(response.headers.get("Vary")).toBe("Accept");
@@ -300,45 +305,40 @@ describe("worker fetch", () => {
   });
 
   test("keeps a 304, a HEAD miss and a redirect as the assets answer them", async () => {
-    const { default: worker } = await import("../worker");
-    const notModified = await worker.fetch(
+    const notModified = await serveWith(
       new Request("https://teakvault.com/docs", {
         headers: { Accept: "text/markdown", "If-None-Match": '"abc"' },
       }),
       {
-        ASSETS: {
-          fetch: () =>
-            Promise.resolve(
-              new Response(null, {
-                status: 304,
-                headers: { "Content-Type": MARKDOWN_CT, ETag: '"abc"' },
-              })
-            ),
-        },
+        fetch: () =>
+          Promise.resolve(
+            new Response(null, {
+              status: 304,
+              headers: { "Content-Type": MARKDOWN_CT, ETag: '"abc"' },
+            })
+          ),
       }
     );
     expect(notModified.status).toBe(304);
     expect(notModified.headers.get("ETag")).toBe('"abc"');
     expect(await notModified.text()).toBe("");
 
-    const head = await worker.fetch(
+    const head = await serveWith(
       new Request("https://teakvault.com/nope", {
         method: "HEAD",
         headers: { Accept: "text/markdown" },
       }),
-      { ASSETS: assetsWith({}) }
+      assetsWith({})
     );
     expect(head.status).toBe(404);
     expect(head.headers.get("Cache-Control")).toBe("private, no-store");
     expect(await head.text()).toBe("");
 
-    const redirect = await worker.fetch(request("/old", "text/html"), {
-      ASSETS: {
-        fetch: () =>
-          Promise.resolve(
-            new Response(null, { status: 301, headers: { Location: "/new" } })
-          ),
-      },
+    const redirect = await serveWith(request("/old", "text/html"), {
+      fetch: () =>
+        Promise.resolve(
+          new Response(null, { status: 301, headers: { Location: "/new" } })
+        ),
     });
     expect(redirect.status).toBe(301);
     expect(redirect.headers.get("Location")).toBe("/new");

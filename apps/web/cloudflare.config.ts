@@ -1,8 +1,12 @@
 import { bindings, defineConfig } from "cf/config";
 
-// app.teakvault.com. Workers Builds builds it from main (`bun run build`,
-// which runs Vite with the Cloudflare plugin) and deploys the Build Output
-// in .cloudflare/output with `bun run deploy` (`cf deploy --prebuilt`).
+// teakvault.com: the web app at /app and the site (apps/docs, copied into the
+// static assets by `bun run build`) everywhere else, plus the old
+// app.teakvault.com (src/lib/legacyHost.ts). The Core Worker's routes
+// (/api, /mcp, two /.well-known files) run before this Worker's custom
+// domain. Workers Builds builds it from main (`bun run build`, which builds
+// the site, then runs Vite with the Cloudflare plugin) and deploys the Build
+// Output in .cloudflare/output with `bun run deploy` (`cf deploy --prebuilt`).
 //
 // The mode picks the Core Worker that `CORE_WORKER` binds to:
 // - `production` (`vite build`): the deployed `core-worker`.
@@ -44,6 +48,26 @@ export default defineConfig(({ mode }) => ({
     // like any visitor's, not straight to the zone's origin.
     compatibilityFlags: ["global_fetch_strictly_public"],
     workersDev: false,
+    // The Worker runs first everywhere but on the app's own static files:
+    // site pages answer `Accept: text/markdown` with their Markdown twin
+    // (src/server/site), and the old app.teakvault.com redirects. Site pages
+    // keep their trailing-slash handling and 404 page.
+    assets: {
+      htmlHandling: "drop-trailing-slash",
+      notFoundHandling: "404-page",
+      runWorkerFirst: [
+        "/*",
+        "!/app/assets/*",
+        "!/app/icons/*",
+        "!/app/platform-icons/*",
+        "!/app/sw.js",
+        "!/app/manifest.webmanifest",
+        "!/app/favicon.ico",
+        "!/app/icon.svg",
+        "!/app/apple-icon.png",
+        "!/app/opengraph-image.png",
+      ],
+    },
     // Logs, traces and Issues for every request the Worker handles; static
     // files never run it. Traffic is low enough to keep everything.
     observability: {
@@ -67,6 +91,7 @@ export default defineConfig(({ mode }) => ({
         exportName: "WebReads",
       }),
       CF_VERSION_METADATA: bindings.versionMetadata(),
+      ASSETS: bindings.assets(),
       ...(mode === "development" ? localWorkosApi() : {}),
     },
   },

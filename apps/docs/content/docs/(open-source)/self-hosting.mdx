@@ -36,7 +36,7 @@ A self-hosted Teak is two Cloudflare Workers and a WorkOS environment ([Architec
 Use one WorkOS environment per deployment (staging for testing, a separate one for production). `<origin>` is the web app's origin.
 
 1. In AuthKit, enable email and password sign-in.
-2. Under Redirects, add `<origin>/callback` as a redirect URI, and set the sign-in endpoint (initiate login URL) and the sign-out redirect to `<origin>/sign-in`. Add `<origin>` as an allowed CORS origin.
+2. Under Redirects, add `<origin>/app/callback` as a redirect URI, and set the sign-in endpoint (initiate login URL) and the sign-out redirect to `<origin>/app/sign-in`. Add `<origin>` as an allowed CORS origin.
 3. Add a JWT template so session tokens carry the claims Teak reads (the backend requires `email_verified: true`):
 
    ```json
@@ -93,7 +93,7 @@ Set all four client IDs even if you use one: if any is missing, none of these cl
     New people see a "sign-ups are paused" screen and get no Teak account; existing accounts sign in as usual. Delete the secret to reopen sign-ups.
   </Step>
   <Step title="Build and deploy the web app">
-    The web app is the Cloudflare Worker `teak-app` (`apps/web/cloudflare.config.ts`). Build it with production [web values](#web-appswebenvlocal) (`VITE_PUBLIC_WORKOS_REDIRECT_URI` set to `https://app.yourdomain.com/callback`), exported or in `apps/web/.env.self-host.local`, which wins over `.env.local`.
+    The web app is the Cloudflare Worker `teak-app` (`apps/web/cloudflare.config.ts`). Build it with production [web values](#web-appswebenvlocal) (`VITE_PUBLIC_WORKOS_REDIRECT_URI` set to `https://app.yourdomain.com/app/callback`; the app lives under `/app`, and `/` redirects there), exported or in `apps/web/.env.self-host.local`, which wins over `.env.local`.
 
     Its runtime values are secrets, which `cloudflare.config.ts` declares; a deploy fails while one is missing. Put `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD` and `VITE_PUBLIC_WORKOS_REDIRECT_URI` in `apps/web/.env.secrets` (git-ignored) for the first deploy; later deploys keep them. Then, from `apps/web`, build and deploy:
 
@@ -194,7 +194,7 @@ Save by email needs Cloudflare Email Routing on a subdomain such as `in.yourdoma
 VITE_PUBLIC_API_URL=https://yourdomain.com/api # The app API, on the Core Worker's edge proxy
 WORKOS_CLIENT_ID=client_...                  # Same as the Core Worker
 WORKOS_COOKIE_PASSWORD=...                   # At least 32 random characters: openssl rand -base64 32
-VITE_PUBLIC_WORKOS_REDIRECT_URI=http://localhost:3000/callback
+VITE_PUBLIC_WORKOS_REDIRECT_URI=http://localhost:3000/app/callback
 VITE_PUBLIC_FILES_BASE=https://files.yourdomain.com # Same as FILES_BASE, for the Content-Security-Policy
 ```
 

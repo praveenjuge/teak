@@ -1,5 +1,6 @@
 import {
   appPath,
+  appPathname,
   createApiAccount,
   expectVault,
   gotoApp,
@@ -65,7 +66,7 @@ describe("Web sign-in entry", () => {
     await expect(
       screen.getByRole("heading", "Settings", { level: 1 })
     ).toBeVisible({ timeout: 45_000 });
-    expect(new URL(await browser.url()).pathname).toBe("/settings");
+    expect(appPathname(await browser.url())).toBe("/settings");
     const hint = (await browser.cookies()).find(
       (cookie) => cookie.name === "teak_session_hint"
     );
@@ -77,7 +78,7 @@ describe("Web sign-in entry", () => {
     browser,
     screen,
   }) => {
-    await browser.route(/\/(app|v1)\//, (route) => route.abort());
+    await browser.route(/\/api\/(app|v1)\//, (route) => route.abort());
     await gotoApp(browser, "/sign-in");
     await expect(screen.getByLabel("Email")).toBeVisible();
     expect(new URL(await browser.url()).origin).not.toBe(
@@ -96,17 +97,17 @@ describe("Web sign-in entry", () => {
     await expect(
       screen.getByRole("heading", "Settings", { level: 1 })
     ).toBeVisible({ timeout: 45_000 });
-    expect(new URL(await browser.url()).pathname).toBe("/settings");
+    expect(appPathname(await browser.url())).toBe("/settings");
     await gotoApp(browser, "/sign-up");
     await expectVault(surface);
-    expect(new URL(await browser.url()).pathname).toBe("/");
+    expect(appPathname(await browser.url())).toBe("/");
     // A protocol-relative next would leave Teak; it goes home instead.
     await gotoApp(browser, "/sign-in?next=%2F%2Fevil.example%2Fsteal");
     await expectVault(surface);
     expect(new URL(await browser.url()).origin).toBe(
       new URL(env.appUrl).origin
     );
-    expect(new URL(await browser.url()).pathname).toBe("/");
+    expect(appPathname(await browser.url())).toBe("/");
     expect(pageErrors.errors).toEqual([]);
   });
 

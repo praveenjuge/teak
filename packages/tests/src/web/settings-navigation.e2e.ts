@@ -1,4 +1,4 @@
-import { expectVault, gotoApp } from "../helpers/app";
+import { appHref, appPathname, expectVault, gotoApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 import { observeNavigation } from "./navigation-observer";
 
@@ -117,7 +117,7 @@ test("Settings pages link to each other and back through the breadcrumb", async 
   await browser.keyboard.press("g");
   await browser.keyboard.press("s");
   await expect
-    .poll(async () => new URL(await browser.url()).pathname)
+    .poll(async () => appPathname(await browser.url()))
     .toBe("/settings");
 
   const pages = screen.getByRole("navigation", "Settings pages");
@@ -131,10 +131,10 @@ test("Settings pages link to each other and back through the breadcrumb", async 
   );
 
   await browser
-    .locator('[data-page-header] a[href="/settings"]')
+    .locator(`[data-page-header] a[href="${appHref("/settings")}"]`)
     .first()
     .click();
   await expect
-    .poll(async () => new URL(await browser.url()).pathname)
+    .poll(async () => appPathname(await browser.url()))
     .toBe("/settings");
 });

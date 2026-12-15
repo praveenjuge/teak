@@ -1,14 +1,21 @@
 import { SESSION_HINT_COOKIE } from "@teak/shared/sessionHint";
-import { SIGN_IN_PATH, SIGN_UP_PATH } from "@teak/shared/webRoutes";
+import {
+  APP_BASE_PATH,
+  SIGN_IN_PATH,
+  SIGN_UP_PATH,
+} from "@teak/shared/webRoutes";
 
-export const WEB_APP_URL = "https://app.teakvault.com";
+// The app shares the site's origin (teakvault.com/app), so links stay
+// relative.
+export const WEB_APP_URL = APP_BASE_PATH;
 // Link straight to the routes that start AuthKit: `/login` and `/register`
 // only redirect to these.
 export const SIGN_IN_URL = `${WEB_APP_URL}${SIGN_IN_PATH}`;
 export const SIGN_UP_URL = `${WEB_APP_URL}${SIGN_UP_PATH}`;
 
+// The app is on this site's own origin, so only the sign-in hosts need a
+// connection opened ahead of the click.
 export const SIGN_IN_ORIGINS = [
-  WEB_APP_URL,
   "https://api.workos.com",
   "https://teak.authkit.app",
 ];
@@ -57,7 +64,7 @@ export function appEntryScript(
       pointLinks();
     }
   });
-  const origins = signedIn ? [${JSON.stringify(signedInUrl)}] : ${JSON.stringify(origins)};
+  const origins = signedIn ? [] : ${JSON.stringify(origins)};
   let warmed = false;
   const warm = (event) => {
     if (warmed || !event.target.closest?.("a[data-app-entry]")) {

@@ -12,7 +12,7 @@ import type { AuthKitProviderProps } from "@workos/authkit-tanstack-react-start/
 import { Effect } from "effect";
 import { runWeb } from "@/server/runtime";
 import { configureWorkos } from "@/server/workos";
-import { signInPath } from "./authUrls";
+import { appReturnPath, signInPath } from "./authUrls";
 import { localeFromCookie } from "./locale";
 import { getSafeNextPath } from "./safe-next-path";
 import {
@@ -81,7 +81,7 @@ export const loadAppSession = createServerFn({ method: "GET" })
                 href: yield* Effect.promise(() =>
                   getSignInUrl({
                     data: {
-                      returnPathname: getSafeNextPath(data.path) ?? "/",
+                      returnPathname: appReturnPath(getSafeNextPath(data.path)),
                       redirectUri: configureWorkos().redirectUri,
                     },
                   })

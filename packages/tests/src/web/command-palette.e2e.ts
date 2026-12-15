@@ -1,7 +1,7 @@
-import { gotoApp } from "../helpers/app";
+import { appPathname, gotoApp } from "../helpers/app";
 import { expect, generateTestContent, test } from "./fixtures";
 
-const pathOf = async (url: Promise<string>) => new URL(await url).pathname;
+const pathOf = async (url: Promise<string>) => appPathname(await url);
 
 test("the command palette goes to folders and cards, and leaves the editor its ⌘K", async ({
   browser,
@@ -127,8 +127,9 @@ test("Export in the palette opens Settings at its Export section", async ({
   await expect(screen.getByRole("region", "Export")).toBeVisible();
   await expect
     .poll(async () => {
-      const url = new URL(await browser.url());
-      return `${url.pathname}${url.search}${url.hash}`;
+      const url = await browser.url();
+      const { hash, search } = new URL(url);
+      return `${appPathname(url)}${search}${hash}`;
     })
     .toBe("/settings/data#export");
 });
@@ -143,6 +144,6 @@ test("an old Settings dialog link opens the page that replaced it", async ({
     timeout: 30_000,
   });
   await expect
-    .poll(async () => new URL(await browser.url()).pathname)
+    .poll(async () => appPathname(await browser.url()))
     .toBe("/settings/data");
 });

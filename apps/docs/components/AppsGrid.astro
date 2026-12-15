@@ -1,4 +1,5 @@
 ---
+import { APP_BASE_PATH } from "@teak/shared/webRoutes";
 import Icon from "blume/components/Icon.astro";
 import {
   APP_STORE_URL,
@@ -9,7 +10,7 @@ import {
   RAYCAST_STORE_URL,
 } from "../lib/app-links";
 
-const WEB_APP_URL = "https://app.teakvault.com";
+const WEB_APP_URL = APP_BASE_PATH;
 const API_DOCS_URL = "/docs/api";
 const MCP_DOCS_URL = "/docs/mcp";
 const CLI_DOCS_URL = "/docs/cli";

@@ -1,5 +1,6 @@
 import { resolveTeakDevAppUrl } from "@teak/shared/devUrls";
+import { appUrlOn, TEAK_APP_URL } from "@teak/shared/webRoutes";
 
 export const APP_URL = import.meta.env.DEV
-  ? resolveTeakDevAppUrl(import.meta.env)
-  : "https://app.teakvault.com";
+  ? appUrlOn(resolveTeakDevAppUrl(import.meta.env))
+  : TEAK_APP_URL;

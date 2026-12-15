@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
   legacyApiRedirects,
+  legacyAppRedirects,
   mcpChallenge,
   surfaces,
 } from "@teak/scripts/dev/production-surfaces";
@@ -48,6 +49,15 @@ for (const [index, probe] of surfaces(
 
 for (const { from, to } of legacyApiRedirects()) {
   test(`extra legacy API ${new URL(from).pathname} redirects permanently`, async () => {
+    const response = await fetch(from, { redirect: "manual" });
+    expect(response.status, "308 keeps the method").toBe(308);
+    expect(response.headers.get("location")).toBe(to);
+  });
+}
+
+for (const { from, to } of legacyAppRedirects()) {
+  const { pathname, search } = new URL(from);
+  test(`extra legacy app ${pathname}${search} redirects permanently`, async () => {
     const response = await fetch(from, { redirect: "manual" });
     expect(response.status, "308 keeps the method").toBe(308);
     expect(response.headers.get("location")).toBe(to);

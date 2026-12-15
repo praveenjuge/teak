@@ -8,7 +8,7 @@ import kotlin.test.assertNull
 
 class CardDecodingTest {
     private fun card(id: String, extra: String) =
-        """{ "id": "$id", "appUrl": "https://app.teakvault.com/cards/$id", "createdAt": 1782000000000, "updatedAt": 1782000000000, "title": "", "aiTags": [], "tags": [], "isArchived": false, "isFavorited": false, $extra }"""
+        """{ "id": "$id", "appUrl": "https://teakvault.com/app?card=$id", "createdAt": 1782000000000, "updatedAt": 1782000000000, "title": "", "aiTags": [], "tags": [], "isArchived": false, "isFavorited": false, $extra }"""
 
     @Test
     fun `a card marked done, in a category the app doesn't know, still decodes`() {

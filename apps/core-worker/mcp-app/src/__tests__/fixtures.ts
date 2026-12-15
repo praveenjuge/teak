@@ -1,7 +1,7 @@
 export const linkCard = {
   aiSummary: "A field guide to variable fonts on the web.",
   aiTags: ["typography"],
-  appUrl: "https://app.teakvault.com/?card=k1",
+  appUrl: "https://teakvault.com/app/?card=k1",
   colors: [],
   content: "https://example.com/fonts",
   id: "k1",
@@ -17,7 +17,7 @@ export const linkCard = {
 };
 
 export const noteCard = {
-  appUrl: "https://app.teakvault.com/?card=n1",
+  appUrl: "https://teakvault.com/app/?card=n1",
   colors: [],
   content: "# Launch checklist\nShip the connector, then the plugin.",
   id: "n1",
@@ -28,7 +28,7 @@ export const noteCard = {
 };
 
 export const paletteCard = {
-  appUrl: "https://app.teakvault.com/?card=p1",
+  appUrl: "https://teakvault.com/app/?card=p1",
   colors: [
     { hex: "#1F2937", name: "Ink" },
     { hex: "#F97316" },

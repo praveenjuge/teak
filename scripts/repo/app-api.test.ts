@@ -14,8 +14,15 @@ import {
 
 const REPO = join(import.meta.dir, "../..");
 const APP_SOURCES = ["apps/web/src", "apps/apple", "apps/android"];
-const APP_API_CALL =
-  /["'`]\/app\/[a-z]|\bAppFunction\b|@teak\/shared\/appApi["']/;
+// The web app itself lives at /app (/app/settings, /app/assets/...), so a
+// call is a quoted /app/<module>/<function> path, the function camelCase
+// (/app/cards/getCard), for one of the app API's modules.
+const APP_API_MODULES = [
+  ...new Set(APP_API_ROUTES.map((name) => name.split(/[:/]/)[0])),
+].join("|");
+const APP_API_CALL = new RegExp(
+  `["'\`]\\/app\\/(?:${APP_API_MODULES})\\/[a-z]+[A-Z]|\\bAppFunction\\b|@teak\\/shared\\/appApi["']`
+);
 
 describe("app API", () => {
   test("no app in the repo calls it", async () => {

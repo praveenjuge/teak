@@ -4,24 +4,36 @@ import {
   defaultStreamHandler,
 } from "@tanstack/react-start/server";
 import { Effect, Option } from "effect";
+import { isAppPath, legacyHostRedirect } from "./lib/legacyHost";
 import { analyticsProxy } from "./server/analyticsProxy";
 import { readV1ThroughCoreWorker } from "./server/coreWorker";
 import { reportRequestFailure, requestAnnotations } from "./server/errorReport";
 import { missingAssetResponse } from "./server/missingAsset";
 import { runWeb } from "./server/runtime";
 import { createNonce, withSecurityHeaders } from "./server/securityHeaders";
+import { siteResponse } from "./server/site/serveSite";
 
 const handle = createStartHandler(defaultStreamHandler);
 readV1ThroughCoreWorker();
 
 /**
- * One request to the web Worker, in a `web.request` span: a missing asset,
- * the PostHog proxy, or the app itself, each with Teak's security headers.
+ * One request to the web Worker, in a `web.request` span: the old
+ * app.teakvault.com's redirects, the site on teakvault.com, or under /app a
+ * missing asset, the PostHog proxy, or the app itself, each with Teak's
+ * security headers.
  * A failure is reported once (unless the browser went away) and rethrown
  * as thrown, so Workers logs it as before.
  */
 const serve = Effect.fn("web.request")(
   function* (request: Request) {
+    const legacy = legacyHostRedirect(request);
+    if (legacy) {
+      return withSecurityHeaders(legacy);
+    }
+    // Everything outside /app is the site (apps/docs).
+    if (!isAppPath(new URL(request.url).pathname)) {
+      return yield* siteResponse(request);
+    }
     const missingAsset = missingAssetResponse(request);
     if (missingAsset) {
       return withSecurityHeaders(missingAsset);

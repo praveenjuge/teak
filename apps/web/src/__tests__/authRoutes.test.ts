@@ -17,7 +17,8 @@ const originalEnvironment = Object.fromEntries(
 process.env.WORKOS_CLIENT_ID = "client_web123";
 Reflect.deleteProperty(process.env, "WORKOS_API_KEY");
 process.env.WORKOS_COOKIE_PASSWORD = "test-session-password-for-fixtures-only";
-process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI = "http://localhost:3142/callback";
+process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI =
+  "http://localhost:3142/app/callback";
 process.env.NODE_ENV = "development";
 const { sessionHintHeader, signInGuard } = await import("../server/session");
 const { analyticsProxy } = await import("../server/analyticsProxy");
@@ -40,16 +41,15 @@ describe("the sign-in origin", () => {
     expect(response?.headers.get("location")).toBeNull();
   });
 
-  test.each(["/", "/settings?tab=account", "/callback?code=a&state=b"])(
-    "lets the app's own origin reach %s",
-    (path) => {
-      expect(signInGuard(new Request(`http://localhost:3142${path}`))).toBe(
-        null
-      );
-    }
-  );
+  test.each([
+    "/app/",
+    "/app/settings?tab=account",
+    "/app/callback?code=a&state=b",
+  ])("lets the app's own origin reach %s", (path) => {
+    expect(signInGuard(new Request(`http://localhost:3142${path}`))).toBe(null);
+  });
 
-  test.each(["/share"])("lets %s answer from any origin", (path) => {
+  test.each(["/app/share"])("lets %s answer from any origin", (path) => {
     expect(signInGuard(new Request(`https://teak.test${path}`))).toBe(null);
   });
 });
@@ -88,11 +88,11 @@ describe("signed-in visits to sign-in", () => {
   test("send a signed-in visit with a foreign next home, not off the site", () => {
     const redirect = workosEntryRedirect(
       new URL(
-        "http://localhost:3142/sign-in?next=https%3A%2F%2Fevil.example%2F"
+        "http://localhost:3142/app/sign-in?next=https%3A%2F%2Fevil.example%2F"
       ),
       true
     );
-    expect(redirect?.toString()).toBe("http://localhost:3142/");
+    expect(redirect?.toString()).toBe("http://localhost:3142/app/");
   });
 
   test.each([
@@ -129,13 +129,13 @@ describe("the /ingest analytics proxy", () => {
   };
 
   test.each([
-    ["/ingest/e/?ip=0", "https://us.i.posthog.com/e/?ip=0"],
+    ["/app/ingest/e/?ip=0", "https://us.i.posthog.com/e/?ip=0"],
     [
-      "/ingest/static/recorder.js?v=1",
+      "/app/ingest/static/recorder.js?v=1",
       "https://us-assets.i.posthog.com/static/recorder.js?v=1",
     ],
     [
-      "/ingest/array/phc_x/config",
+      "/app/ingest/array/phc_x/config",
       "https://us-assets.i.posthog.com/array/phc_x/config",
     ],
   ])(
@@ -152,7 +152,7 @@ describe("the /ingest analytics proxy", () => {
   );
 
   test("forwards an event's body", async () => {
-    await proxy("/ingest/e/", { method: "POST", body: '{"event":"x"}' });
+    await proxy("/app/ingest/e/", { method: "POST", body: '{"event":"x"}' });
     expect(forwarded[0]?.method).toBe("POST");
     expect(await forwarded[0]?.text()).toBe('{"event":"x"}');
   });
@@ -160,7 +160,7 @@ describe("the /ingest analytics proxy", () => {
   test("hands PostHog's redirects back instead of following them", async () => {
     answer = () => Response.redirect("https://us.posthog.com/x", 302);
     try {
-      const response = await proxy("/ingest/decide/");
+      const response = await proxy("/app/ingest/decide/");
       expect(response?.status).toBe(302);
       expect(response?.headers.get("location")).toBe(
         "https://us.posthog.com/x"
@@ -173,9 +173,9 @@ describe("the /ingest analytics proxy", () => {
   });
 
   test.each([
-    "/ingest//evil.example/steal",
-    "/ingest//16909060/x",
-    "/ingest/%5Cevil.example/x",
+    "/app/ingest//evil.example/steal",
+    "/app/ingest//16909060/x",
+    "/app/ingest/%5Cevil.example/x",
   ])("keeps %s on PostHog's host", async (path) => {
     await proxy(path);
     expect(forwarded.map((request) => new URL(request.url).origin)).toEqual([
@@ -183,13 +183,16 @@ describe("the /ingest analytics proxy", () => {
     ]);
   });
 
-  test.each(["/", "/settings", "/ingestion", "/ingest"])(
-    "leaves %s to the app",
-    async (path) => {
-      expect(await proxy(path)).toBeNull();
-      expect(forwarded).toEqual([]);
-    }
-  );
+  test.each([
+    "/app/",
+    "/app/settings",
+    "/app/ingestion",
+    "/app/ingest",
+    "/ingest/e/",
+  ])("leaves %s to the app", async (path) => {
+    expect(await proxy(path)).toBeNull();
+    expect(forwarded).toEqual([]);
+  });
 });
 
 describe("response headers", () => {

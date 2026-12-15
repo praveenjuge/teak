@@ -27,7 +27,7 @@ const parseToolCardId = (input: unknown) =>
   run(decodeToolInput(ToolCardId)(input));
 
 const sampleCard = {
-  appUrl: "https://app.teakvault.com/?card=card_123",
+  appUrl: "https://teakvault.com/app/?card=card_123",
   id: "card_123",
   type: "link",
   content: "https://teakvault.com",

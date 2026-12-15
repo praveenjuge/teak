@@ -180,7 +180,7 @@ object V1Answers {
             V1Wire.Card.serializer(),
             V1Wire.Card(
                 aiTags = emptyList(),
-                appUrl = "https://app.teakvault.com/cards/$id",
+                appUrl = "https://teakvault.com/app?card=$id",
                 content = "",
                 createdAt = 1.0,
                 id = id,
@@ -205,7 +205,7 @@ object V1Answers {
     fun created(cardId: String) = json(
         V1Wire.CreateCardResponse.serializer(),
         V1Wire.CreateCardResponse(
-            appUrl = "https://app.teakvault.com/cards/$cardId",
+            appUrl = "https://teakvault.com/app?card=$cardId",
             cardId = cardId,
             status = V1Wire.CreateCardResponse.Status.Created,
         ),

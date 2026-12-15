@@ -14,6 +14,7 @@ import {
   validateAppSearch,
   withSearchUrlState,
 } from "@/lib/appSearch";
+import { appRelativePath } from "@/lib/authUrls";
 import { folderPath } from "@/lib/folders";
 import {
   ADD_TO_FOLDER_PARAM,
@@ -135,7 +136,8 @@ export function useLibraryUrl({ folderId }: { folderId?: string } = {}) {
     cardEntryUrlRef.current = null;
     if (
       entryUrl === null ||
-      entryUrl !== `${window.location.pathname}${window.location.search}`
+      entryUrl !==
+        `${appRelativePath(window.location.pathname)}${window.location.search}`
     ) {
       return false;
     }
@@ -151,7 +153,7 @@ export function useLibraryUrl({ folderId }: { folderId?: string } = {}) {
       }
       navigate({
         href: libraryHref(
-          window.location.pathname,
+          appRelativePath(window.location.pathname),
           searchWithout(window.location.search, ADD_TO_FOLDER_PARAM)
         ),
         replace: true,
@@ -164,7 +166,7 @@ export function useLibraryUrl({ folderId }: { folderId?: string } = {}) {
   const onFocusComposerHandled = useCallback(() => {
     navigate({
       href: libraryHref(
-        window.location.pathname,
+        appRelativePath(window.location.pathname),
         searchWithout(
           withoutShareParams(window.location.search),
           FOCUS_COMPOSER_PARAM

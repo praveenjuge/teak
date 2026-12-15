@@ -3,7 +3,7 @@ import { expandEnvReferences, validateWebEnvContent } from "./validate-env.ts";
 
 const apiInputs = "VITE_PUBLIC_API_URL=http://localhost:4104\n";
 const webAuthInputs =
-  "VITE_PUBLIC_WORKOS_REDIRECT_URI=http://localhost:3142/callback\nWORKOS_COOKIE_PASSWORD=test-session-password-for-fixtures-only\n";
+  "VITE_PUBLIC_WORKOS_REDIRECT_URI=http://localhost:3142/app/callback\nWORKOS_COOKIE_PASSWORD=test-session-password-for-fixtures-only\n";
 const credentials =
   "WORKOS_CLIENT_ID=client_dev123\nWORKOS_API_KEY=sk_test_fixture\n";
 const authInputs = webAuthInputs + credentials;
@@ -64,7 +64,7 @@ describe("AuthKit readiness", () => {
 
   test("rejects a short cookie password and never prints credential values", () => {
     const issues = validateWebEnvContent(
-      `${apiInputs}VITE_PUBLIC_WORKOS_REDIRECT_URI=http://localhost:3142/callback\nWORKOS_CLIENT_ID=client_dev123\nWORKOS_COOKIE_PASSWORD=private-test-value\n`,
+      `${apiInputs}VITE_PUBLIC_WORKOS_REDIRECT_URI=http://localhost:3142/app/callback\nWORKOS_CLIENT_ID=client_dev123\nWORKOS_COOKIE_PASSWORD=private-test-value\n`,
       {}
     );
     expect(issues.map((issue) => issue.problem)).toEqual([

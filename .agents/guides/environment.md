@@ -13,7 +13,7 @@ configuration") and `apps/docs/content/docs/(open-source)/self-hosting.mdx`.
 
 | Owner | Values | Examples |
 | --- | --- | --- |
-| Workers Builds (`teak-app`, `teak-site`) | Web app and docs build values | `VITE_PUBLIC_*`, `POSTHOG_CLI_*` |
+| Workers Builds (`teak-app`, which builds the docs site too) | Web app and docs build values | `VITE_PUBLIC_*`, `POSTHOG_CLI_*` |
 | Wrangler / Cloudflare | Worker vars, secrets, bindings (the Core Worker, `teak-app`) | `FILES_SIGNING_SECRET`, `BUCKET` |
 | GitHub variables | Non-secret CI values | release SHAs, origins |
 | GitHub environment secrets | CI credentials | store and registry tokens |

@@ -338,7 +338,7 @@ test("asks to sign in again when the open vault's owner disappears", async () =>
     () => undefined
   );
   await act(() => button("Sign in").click());
-  expect(replace).toHaveBeenCalledWith("/sign-in?renew=1");
+  expect(replace).toHaveBeenCalledWith("/app/sign-in?renew=1");
   replace.mockRestore();
 });
 
@@ -364,7 +364,7 @@ test("sends a session the backend rejects to sign-in with its current page", asy
   );
   await act(() => button("Sign in").click());
   expect(replace).toHaveBeenCalledWith(
-    "/sign-in?renew=1&next=%2Fcards%3Fview%3Dgrid"
+    "/app/sign-in?renew=1&next=%2Fcards%3Fview%3Dgrid"
   );
   replace.mockRestore();
 });

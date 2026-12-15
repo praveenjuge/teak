@@ -1,4 +1,4 @@
-import { SETTINGS_PATHS } from "./webRoutes";
+import { appPageUrl, SETTINGS_PATHS } from "./webRoutes";
 
 export const POLAR_PLAN_IDS = {
   development: {
@@ -93,7 +93,7 @@ export const CHECKOUT_DONE_PARAM = "checkout";
  * Plan, flagged after a finished checkout so it can welcome them to Pro.
  */
 export const billingReturnUrls = (appBase: string) => {
-  const plan = new URL(SETTINGS_PATHS.plan, appBase);
+  const plan = new URL(appPageUrl(appBase, SETTINGS_PATHS.plan));
   const done = new URL(plan);
   done.searchParams.set(CHECKOUT_DONE_PARAM, "success");
   return { returnUrl: plan.toString(), successUrl: done.toString() };

@@ -1,4 +1,6 @@
 import {
+  appRelativePath,
+  appReturnPath,
   NEXT_PARAM,
   REAUTH_PARAM,
   RENEW_PARAM,
@@ -12,12 +14,12 @@ export function workosEntryRedirect(
 ): URL | null {
   // A signed-in visit to sign-in would only bounce through AuthKit and back.
   if (
-    !(signedIn && SIGN_IN_ROUTES.has(url.pathname)) ||
+    !(signedIn && SIGN_IN_ROUTES.has(appRelativePath(url.pathname))) ||
     url.searchParams.has(REAUTH_PARAM) ||
     url.searchParams.has(RENEW_PARAM)
   ) {
     return null;
   }
   const next = getSafeNextPath(url.searchParams.get(NEXT_PARAM));
-  return new URL(next ?? "/", url.origin);
+  return new URL(appReturnPath(next), url.origin);
 }

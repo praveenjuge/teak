@@ -96,4 +96,4 @@ Events have descriptions in PostHog's data management. Links: `https://us.postho
 
 The new-issue alert is an insight alert on a SQL count of new issues, since no error-tracking integration is connected. Use `alert-get`, not `system.alerts`, for check history.
 
-Project settings: timezone Asia/Kolkata; web vitals, exception autocapture and surveys on; replay records every session until weekly web users pass about 200 (minimum 2 s, text and inputs masked, media blocked, `app.teakvault.com` only).
+Project settings: timezone Asia/Kolkata; web vitals, exception autocapture and surveys on; replay records every session until weekly web users pass about 200 (minimum 2 s, text and inputs masked, media blocked, `https://teakvault.com` only, the web app at /app).

@@ -26,7 +26,8 @@ const cookiePassword = "test-session-password-for-fixtures-only";
 process.env.WORKOS_CLIENT_ID = "client_web123";
 Reflect.deleteProperty(process.env, "WORKOS_API_KEY");
 process.env.WORKOS_COOKIE_PASSWORD = cookiePassword;
-process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI = "http://localhost:3142/callback";
+process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI =
+  "http://localhost:3142/app/callback";
 process.env.NODE_ENV = "development";
 process.env.VITE_PUBLIC_API_URL = "https://sign-up-tests.example/api";
 
@@ -108,16 +109,16 @@ afterEach(() => {
 
 describe("WorkOS Initiate login URI", () => {
   test.each([
-    ["/settings?tab=account", "/settings?tab=account"],
-    ["https://evil.example/", "/"],
-    ["//evil.example/", "/"],
-    ["/sign-in", "/"],
-    ["/sign-up/", "/"],
+    ["/settings?tab=account", "/app/settings?tab=account"],
+    ["https://evil.example/", "/app/"],
+    ["//evil.example/", "/app/"],
+    ["/sign-in", "/app/"],
+    ["/sign-up/", "/app/"],
   ])(
     "starts an AuthKit sign-in with PKCE (next=%s)",
     async (next, returnTo) => {
       const response = await signIn(
-        `http://localhost:3142/sign-in?next=${encodeURIComponent(next)}`
+        `http://localhost:3142/app/sign-in?next=${encodeURIComponent(next)}`
       );
       expect(response.status).toBe(303);
       expect(response.headers.get("cache-control")).toBe("no-store");
@@ -125,7 +126,7 @@ describe("WorkOS Initiate login URI", () => {
       expect(Object.fromEntries(params)).toMatchObject({
         client_id: "client_web123",
         provider: "authkit",
-        redirect_uri: "http://localhost:3142/callback",
+        redirect_uri: "http://localhost:3142/app/callback",
         response_type: "code",
         screen_hint: "sign-in",
         code_challenge_method: "S256",
@@ -175,7 +176,7 @@ describe("WorkOS sign-up route", () => {
   test("starts AuthKit on the sign-up screen", async () => {
     globalThis.fetch = authMode(false);
     const response = await signUp(
-      "http://localhost:3142/sign-up?next=%2Fsettings"
+      "http://localhost:3142/app/sign-up?next=%2Fsettings"
     );
     expect(response.status).toBe(303);
     const params = authorizeParams(response);
@@ -188,7 +189,7 @@ describe("WorkOS sign-up route", () => {
     ["the pause flag can't be read", offline],
   ])("opens the sign-in screen when %s", async (_name, fetchImpl) => {
     globalThis.fetch = fetchImpl;
-    const response = await signUp("http://localhost:3142/sign-up");
+    const response = await signUp("http://localhost:3142/app/sign-up");
     expect(response.status).toBe(303);
     expect(authorizeParams(response).get("screen_hint")).toBe("sign-in");
   });
@@ -196,23 +197,23 @@ describe("WorkOS sign-up route", () => {
   test("reads the pause switch at most once a minute", async () => {
     globalThis.fetch = authMode(false);
     authModeReads = 0;
-    await signUp("http://localhost:3142/sign-up");
+    await signUp("http://localhost:3142/app/sign-up");
     setSystemTime(clock + 30_000);
-    await signUp("http://localhost:3142/sign-up");
+    await signUp("http://localhost:3142/app/sign-up");
     expect(authModeReads).toBe(1);
     setSystemTime(clock + 61_000);
-    await signUp("http://localhost:3142/sign-up");
+    await signUp("http://localhost:3142/app/sign-up");
     expect(authModeReads).toBe(2);
   });
 });
 
 describe("sign-in after a failed callback", () => {
   test("asks for credentials again", async () => {
-    const response = await signIn("http://localhost:3142/sign-in?reauth=1");
+    const response = await signIn("http://localhost:3142/app/sign-in?reauth=1");
     expect(authorizeParams(response).get("max_age")).toBe("0");
   });
   test("ordinary sign-ins reuse the AuthKit session", async () => {
-    const response = await signIn("http://localhost:3142/sign-in");
+    const response = await signIn("http://localhost:3142/app/sign-in");
     expect(authorizeParams(response).has("max_age")).toBe(false);
   });
 });

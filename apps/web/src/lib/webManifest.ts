@@ -1,3 +1,4 @@
+import { APP_BASE_PATH } from "@teak/shared/webRoutes";
 import { APP_BACKGROUND_COLOR } from "./appTheme";
 import {
   SHARE_ACTION_PATH,
@@ -16,33 +17,35 @@ export function webManifest() {
     short_name: "Teak",
     description:
       "Save links, notes and files in a private library and search them across devices.",
-    id: "/",
-    start_url: "/",
-    scope: "/",
+    // The app lives at /app; the id stays "/app/" so an install made there
+    // is the same app after updates.
+    id: `${APP_BASE_PATH}/`,
+    start_url: `${APP_BASE_PATH}/`,
+    scope: `${APP_BASE_PATH}/`,
     display: "standalone",
     background_color: APP_BACKGROUND_COLOR.light,
     theme_color: APP_BACKGROUND_COLOR.light,
     icons: [
       {
-        src: "/icons/icon-192.png",
+        src: "/app/icons/icon-192.png",
         sizes: "192x192",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/icons/icon-512.png",
+        src: "/app/icons/icon-512.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/icons/maskable-192.png",
+        src: "/app/icons/maskable-192.png",
         sizes: "192x192",
         type: "image/png",
         purpose: "maskable",
       },
       {
-        src: "/icons/maskable-512.png",
+        src: "/app/icons/maskable-512.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",

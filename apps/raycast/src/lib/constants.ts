@@ -32,12 +32,13 @@ const resolveDevUrl = (
   return normalizeBaseUrl(label, resolved || fallback, keepPath);
 };
 
-export const TEAK_APP_URL = "https://app.teakvault.com";
-export const TEAK_DEV_APP_URL = resolveDevUrl(
+// The web app lives at /app on its origin (packages/shared/webRoutes.ts).
+export const TEAK_APP_URL = "https://teakvault.com/app";
+export const TEAK_DEV_APP_URL = `${resolveDevUrl(
   process.env.TEAK_DEV_APP_URL,
   DEFAULT_TEAK_DEV_APP_URL,
   "TEAK_DEV_APP_URL",
-);
+)}/app`;
 const DEV_API_URL = resolveDevUrl(
   process.env.TEAK_DEV_API_URL,
   DEFAULT_TEAK_DEV_API_URL,
@@ -54,8 +55,9 @@ export const TEAK_HOME_URL = environment.isDevelopment
   : TEAK_APP_URL;
 
 export const getTeakCardUrl = (cardId: string): string => {
+  // The library is the app's root page: https://teakvault.com/app/?card=ID.
   const url = new URL(
-    environment.isDevelopment ? TEAK_DEV_APP_URL : TEAK_APP_URL,
+    `${environment.isDevelopment ? TEAK_DEV_APP_URL : TEAK_APP_URL}/`,
   );
   url.searchParams.set("card", cardId);
   return url.toString();

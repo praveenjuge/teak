@@ -14,12 +14,13 @@ const originalEnvironment = Object.fromEntries(
 process.env.WORKOS_CLIENT_ID = "client_web123";
 process.env.WORKOS_COOKIE_PASSWORD = "test-session-password-for-fixtures-only";
 Reflect.deleteProperty(process.env, "WORKOS_REDIRECT_URI");
-process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI = "http://localhost:3142/callback";
+process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI =
+  "http://localhost:3142/app/callback";
 const { signInGuard } = await import("../server/session");
 const { validateConfig } = await import("@workos/authkit-session");
 
 test("a public path first in a Worker still configures AuthKit", () => {
-  expect(signInGuard(new Request("https://teak.test/share"))).toBeNull();
+  expect(signInGuard(new Request("https://teak.test/app/share"))).toBeNull();
   // AuthKit's middleware runs next and checks its settings; before the fix
   // this threw, and the Worker answered 503 to /share until a page
   // configured it.

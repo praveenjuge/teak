@@ -48,7 +48,7 @@ public struct TeakConfig: Sendable {
             fatalError("TeakAppAPIURL is missing or not a trusted API URL")
         }
         apiURL = api
-        webURL = value("TeakWebURL").flatMap(URL.init(string:)) ?? URL(string: "https://app.teakvault.com")!
+        webURL = value("TeakWebURL").flatMap(URL.init(string:)) ?? URL(string: "https://teakvault.com/app")!
         workosURL = value("TeakWorkOSURL").flatMap(Self.trustedWorkOSOrigin) ?? Self.hostedWorkOS
         appGroup = value("TeakAppGroup") ?? "group.com.praveenjuge.teak"
         keychainAccessGroup = value("TeakKeychainAccessGroup")

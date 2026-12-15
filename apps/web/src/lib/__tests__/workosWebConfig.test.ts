@@ -5,7 +5,7 @@ const clientId = "client_web123";
 const environment = {
   WORKOS_CLIENT_ID: clientId,
   WORKOS_COOKIE_PASSWORD: "test-session-password-for-fixtures-only",
-  VITE_PUBLIC_WORKOS_REDIRECT_URI: "http://localhost:3142/callback",
+  VITE_PUBLIC_WORKOS_REDIRECT_URI: "http://localhost:3142/app/callback",
   NODE_ENV: "development",
 };
 
@@ -28,9 +28,9 @@ describe("AuthKit web configuration", () => {
       readWorkosWebConfig({
         ...environment,
         NODE_ENV: "production",
-        VITE_PUBLIC_WORKOS_REDIRECT_URI: "https://app.teakvault.com/callback",
+        VITE_PUBLIC_WORKOS_REDIRECT_URI: "https://teakvault.com/app/callback",
       }).origin
-    ).toBe("https://app.teakvault.com");
+    ).toBe("https://teakvault.com");
   });
   test.each([
     "WORKOS_CLIENT_ID",
@@ -42,11 +42,12 @@ describe("AuthKit web configuration", () => {
     ).toThrow("Sign-in is not configured for this environment.");
   });
   test.each([
-    "http://evil.example/callback",
-    "https://app.teakvault.com/other",
-    "https://evil.example/callback?next=/",
-    "https://name:password@app.teakvault.com/callback",
-    "https://app.teakvault.com/callback#token",
+    "http://evil.example/app/callback",
+    "https://teakvault.com/app/other",
+    "https://teakvault.com/callback",
+    "https://evil.example/app/callback?next=/",
+    "https://name:password@teakvault.com/app/callback",
+    "https://teakvault.com/app/callback#token",
   ])("denies unsafe callback %s", (url) => {
     expect(() =>
       readWorkosWebConfig({

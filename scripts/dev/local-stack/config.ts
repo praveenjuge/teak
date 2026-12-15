@@ -1,3 +1,4 @@
+import { appUrlOn } from "@teak/shared/webRoutes";
 import type { StackUrls } from "../../lib/stack-state.ts";
 import type { WorktreePorts } from "../worktree-env.ts";
 
@@ -52,7 +53,7 @@ export const stackUrls = (
 export const emulatorWebEnv = (ports: StackPorts, publicOrigin?: string) => {
   const urls = stackUrls(ports, publicOrigin);
   const common = {
-    VITE_PUBLIC_WORKOS_REDIRECT_URI: `${urls.appOrigin}/callback`,
+    VITE_PUBLIC_WORKOS_REDIRECT_URI: `${appUrlOn(urls.appOrigin)}/callback`,
     WORKOS_CLIENT_ID: EMULATOR_CLIENT_ID,
     WORKOS_COOKIE_PASSWORD: EMULATOR_COOKIE_PASSWORD,
   };

@@ -17,7 +17,7 @@ for a prepublication test. Use a separate profile for review.
 
 ## Prepare the reviewer library
 
-1. Sign up at <https://app.teakvault.com> with an empty dedicated inbox alias and a unique
+1. Sign up at <https://teakvault.com/app> with an empty dedicated inbox alias and a unique
    password. Verify the address. Store the password in a password manager. Test a fresh
    browser sign-in with only the email and password. If it needs an inbox code, SSO or MFA,
    resolve reviewer access before submitting. Keep personal account protections intact.

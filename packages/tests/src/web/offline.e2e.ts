@@ -1,4 +1,4 @@
-import { composerOf, gotoApp } from "../helpers/app";
+import { appPath, composerOf, gotoApp } from "../helpers/app";
 import type { Browser } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
@@ -35,7 +35,7 @@ test("the offline notice shows while the connection is down and goes on reconnec
     .getByRole("navigation", "Menu")
     .getByRole("link", "Favorites")
     .click();
-  await expect(browser).toHaveURL("/favorites");
+  await expect(browser).toHaveURL(appPath("/favorites"));
   await expect(screen.getByText(OFFLINE_NOTICE)).toBeVisible();
 
   await setOnline(browser, true);

@@ -17,7 +17,7 @@ export function installFilesPlugin(): Plugin {
         }
         response.setHeader("Content-Type", file.contentType);
         response.setHeader("Cache-Control", "no-cache");
-        response.setHeader("Service-Worker-Allowed", "/");
+        response.setHeader("Service-Worker-Allowed", "/app/");
         response.end(file.source);
       });
     },

@@ -3,20 +3,20 @@ import { workosEntryRedirect } from "@/lib/auth-entry";
 
 const target = (path: string, signedIn = false) =>
   workosEntryRedirect(
-    new URL(path, "http://localhost:3142"),
+    new URL(`/app${path}`, "http://localhost:3142"),
     signedIn
   )?.toString() ?? null;
 
 describe("WorkOS entry redirect", () => {
   test("drops off-site and auth-page destinations", () => {
     expect(target("/sign-in?next=%2F%2Fevil.example", true)).toBe(
-      "http://localhost:3142/"
+      "http://localhost:3142/app/"
     );
     expect(target("/sign-in?next=%2F.%2F%2Fevil.example", true)).toBe(
-      "http://localhost:3142/"
+      "http://localhost:3142/app/"
     );
     expect(target("/sign-up?next=%2Fsign-in", true)).toBe(
-      "http://localhost:3142/"
+      "http://localhost:3142/app/"
     );
   });
   test("leaves other pages alone", () => {
@@ -32,10 +32,10 @@ describe("WorkOS entry redirect", () => {
   test.each([
     [
       "/sign-in?next=%2Fsettings%3Ftab%3Dapi",
-      "http://localhost:3142/settings?tab=api",
+      "http://localhost:3142/app/settings?tab=api",
     ],
-    ["/sign-up", "http://localhost:3142/"],
-    ["/sign-in?next=https%3A%2F%2Fevil.example", "http://localhost:3142/"],
+    ["/sign-up", "http://localhost:3142/app/"],
+    ["/sign-in?next=https%3A%2F%2Fevil.example", "http://localhost:3142/app/"],
   ])("skips AuthKit for a signed-in visit to %s", (path, destination) => {
     expect(target(path, true)).toBe(destination);
   });

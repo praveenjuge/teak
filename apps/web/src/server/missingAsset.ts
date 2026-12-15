@@ -1,8 +1,8 @@
-// Static assets answer before the Worker runs, so a request under /assets
+// Static assets answer before the Worker runs, so a request under /app/assets
 // that reaches it names a file this deploy doesn't have, such as a chunk an
 // open tab asks for after a deploy. A plain 404 is cheap and never cached,
 // and client.tsx reloads the page when a chunk fails to load.
-const ASSETS_PREFIX = "/assets/";
+const ASSETS_PREFIX = "/app/assets/";
 
 export function missingAssetResponse(request: Request): Response | null {
   if (!new URL(request.url).pathname.startsWith(ASSETS_PREFIX)) {

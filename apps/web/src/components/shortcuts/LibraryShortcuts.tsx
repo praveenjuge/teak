@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { useCallback, useMemo, useRef, useState } from "react";
+import { appRelativePath } from "@/lib/authUrls";
 import { listen, useScoped, whenIdle } from "@/lib/scoped";
 import {
   type KeyboardShortcut,
@@ -180,7 +181,10 @@ export function LibraryShortcuts({
           return;
         case "shuffle":
           onNavigate(
-            paletteShuffleHref(window.location.pathname, window.location.search)
+            paletteShuffleHref(
+              appRelativePath(window.location.pathname),
+              window.location.search
+            )
           );
           return;
         case "keyboardShortcuts":
@@ -219,14 +223,17 @@ export function LibraryShortcuts({
           onNavigate(
             paletteCardHref(
               command.cardId,
-              window.location.pathname,
+              appRelativePath(window.location.pathname),
               window.location.search
             )
           );
           return;
         case "search":
           onNavigate(
-            paletteSearchAllHref(command.query, window.location.pathname)
+            paletteSearchAllHref(
+              command.query,
+              appRelativePath(window.location.pathname)
+            )
           );
           return;
         case "action":

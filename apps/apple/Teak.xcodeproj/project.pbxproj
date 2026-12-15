@@ -952,7 +952,7 @@
 				TEAK_DISPLAY_NAME = Teak;
 				TEAK_ENVIRONMENT = production;
 				TEAK_POSTHOG_TOKEN = "";
-				TEAK_WEB_URL = "https://app.teakvault.com";
+				TEAK_WEB_URL = "https://teakvault.com/app";
 				TEAK_WORKOS_URL = "https://api.workos.com";
 			};
 			name = Release;
@@ -1208,7 +1208,7 @@
 				TEAK_DISPLAY_NAME = "Teak Dev";
 				TEAK_ENVIRONMENT = development;
 				TEAK_POSTHOG_TOKEN = "";
-				TEAK_WEB_URL = "http://localhost:3000";
+				TEAK_WEB_URL = "http://localhost:3000/app";
 				TEAK_WORKOS_URL = "http://localhost:4100";
 			};
 			name = Debug;

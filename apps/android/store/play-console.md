@@ -49,7 +49,7 @@ No.
 ## Account deletion
 
 - **In the app:** Settings, Delete Account. It asks you to type "delete account" to confirm.
-- **On the web:** https://app.teakvault.com, Settings, Delete account.
+- **On the web:** https://teakvault.com/app, Settings, Delete account.
 - **Deletion link for the Data safety form:** https://teakvault.com/docs/delete-account.
 - **What happens:** the account, sign-in details, cards, tags and uploaded files are deleted, along with the PostHog usage events, crash reports and session recordings linked to the account, within the privacy policy's 30 days.
 

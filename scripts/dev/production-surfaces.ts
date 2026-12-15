@@ -3,7 +3,9 @@
 // their security headers, every 6 hours and in the daily docs suite (e2e.yml).
 
 export const PRODUCTION_SITE_URL = "https://teakvault.com";
-export const PRODUCTION_APP_URL = "https://app.teakvault.com";
+export const PRODUCTION_APP_URL = "https://teakvault.com/app";
+/** The web app's old subdomain; its Worker redirects it to /app. */
+export const LEGACY_APP_ORIGIN = "https://app.teakvault.com";
 /** The API's old subdomain; Cloudflare redirects it to the site. */
 export const LEGACY_API_ORIGIN = "https://api.teakvault.com";
 
@@ -188,5 +190,23 @@ export const legacyApiRedirects = (): Redirect[] =>
     ] as const
   ).map(([from, to]) => ({
     from: `${LEGACY_API_ORIGIN}${from}`,
+    to: `${PRODUCTION_SITE_URL}${to}`,
+  }));
+
+/**
+ * The web app lived at app.teakvault.com; a visitor without a session is
+ * permanently redirected (308) to the same page under /app
+ * (apps/web/src/lib/legacyHost.ts).
+ */
+export const legacyAppRedirects = (): Redirect[] =>
+  (
+    [
+      ["/", "/app/"],
+      ["/settings/plan", "/app/settings/plan"],
+      ["/?card=example", "/app/?card=example"],
+      ["/sign-in", "/app/sign-in"],
+    ] as const
+  ).map(([from, to]) => ({
+    from: `${LEGACY_APP_ORIGIN}${from}`,
     to: `${PRODUCTION_SITE_URL}${to}`,
   }));

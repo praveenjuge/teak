@@ -13,7 +13,7 @@ Teak is a private library for links, notes, images, recordings, videos, document
 
 | Platform | What you can do | Get started |
 |----------|---|---|
-| Web | Browse and edit your synced library | [Open app](https://app.teakvault.com) |
+| Web | Browse and edit your synced library | [Open app](https://teakvault.com/app) |
 | Mac | Capture your screen or save pages from Safari | [Mac App Store](https://apps.apple.com/us/app/teak-save-inspirations/id6756574989?platform=mac&mt=12) |
 | iOS | Save from the share sheet on iPhone or iPad | [App Store](https://apps.apple.com/us/app/teak-save-inspirations/id6756574989) |
 | Android | Share files with Teak and upload them in the background | [Google Play](https://play.google.com/store/apps/details?id=com.praveenjuge.teak) |

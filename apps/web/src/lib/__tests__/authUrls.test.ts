@@ -7,13 +7,13 @@ describe("sign-in URLs", () => {
     const next = "/settings?tab=api keys&x=1";
     const url = signInUrl("https://app.example", { next, renew: true });
     expect(url.origin).toBe("https://app.example");
-    expect(url.pathname).toBe("/sign-in");
+    expect(url.pathname).toBe("/app/sign-in");
     expect(url.searchParams.get("next")).toBe(next);
     expect(url.searchParams.has("renew")).toBe(true);
   });
 
   test("a plain sign-in carries no params", () => {
-    expect(signInPath()).toBe("/sign-in");
+    expect(signInPath()).toBe("/app/sign-in");
   });
 
   test.each([
@@ -33,7 +33,7 @@ describe("sign-in URLs", () => {
   test("a signed-in visit without them goes straight to next", () => {
     const url = signInUrl("https://app.example", { next: "/tags" });
     expect(workosEntryRedirect(url, true)?.href).toBe(
-      "https://app.example/tags"
+      "https://app.example/app/tags"
     );
   });
 });

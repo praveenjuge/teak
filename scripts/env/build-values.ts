@@ -64,7 +64,7 @@ export const APP_BUILD_VALUES: Record<string, string> = {
   VITE_PUBLIC_POSTHOG_PROJECT_TOKEN:
     "Public PostHog project token; vite.config.ts inlines it only when TEAK_ANALYTICS_ENABLED is true.",
   VITE_PUBLIC_WORKOS_REDIRECT_URI:
-    "The app origin + /callback, registered in WorkOS; also a teak-app runtime secret.",
+    "The app origin + /app/callback, registered in WorkOS; also a teak-app runtime secret.",
   WXT_POSTHOG_PROJECT_TOKEN:
     "Public PostHog project token for the extension; only Extension Release sets it.",
 };

@@ -113,7 +113,7 @@ export const validateWebEnvContent = (
     issues.push({
       key: "WORKOS_CLIENT_ID",
       problem: "invalid-auth-config",
-      hint: "Configure the same development WorkOS client as the Core Worker, a cookie password of at least 32 characters, and the app origin + /callback. Never use production credentials locally.",
+      hint: "Configure the same development WorkOS client as the Core Worker, a cookie password of at least 32 characters, and the app origin + /app/callback. Never use production credentials locally.",
     });
   }
   return issues;

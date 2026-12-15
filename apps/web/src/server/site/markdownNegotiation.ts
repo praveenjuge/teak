@@ -1,11 +1,12 @@
 /**
- * Markdown content negotiation for the docs site: an `Accept: text/markdown`
+ * Markdown content negotiation for the site on teakvault.com: an `Accept: text/markdown`
  * request for a page gets the page's Markdown twin, which Blume writes next
- * to its HTML. The Worker (`worker.ts`) runs it as an HttpEffect before the
+ * to its HTML. The web app Worker (`src/server/site/serveSite.ts`) runs it before the
  * static assets.
  */
+
+import { SITE_HEADERS } from "@teak/shared/siteHeaders";
 import { Context, Effect, Option } from "effect";
-import { SITE_HEADERS } from "./siteHeaders";
 
 const MARKDOWN = "text/markdown";
 const MARKDOWN_CONTENT_TYPE = "text/markdown; charset=utf-8";

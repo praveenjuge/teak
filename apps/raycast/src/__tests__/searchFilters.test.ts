@@ -194,7 +194,7 @@ describe("qualifier filters", () => {
 
   test("takes a Teak link as the card for like:", () => {
     const parsed = parseSearchFilters(
-      `like:https://app.teakvault.com/?card=${CARD_ID}`,
+      `like:https://teakvault.com/app/?card=${CARD_ID}`,
     );
     expect(parsed.like).toBe(CARD_ID);
   });

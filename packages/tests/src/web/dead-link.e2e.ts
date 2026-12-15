@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { gotoApp } from "../helpers/app";
+import { appHref, appPath, gotoApp } from "../helpers/app";
 import { blockAndRecordRequests } from "../helpers/page-hooks";
 import { seedScenario } from "../helpers/seed";
 import { describe, retry } from "../helpers/test";
@@ -68,7 +68,7 @@ describe("Opening a link card", () => {
       ).toHaveAttribute("href", goneUrl);
       await expect(screen.getByRole("link", "Open in Teak")).toHaveAttribute(
         "href",
-        `/?card=${cardId}`
+        appHref(`/?card=${cardId}`)
       );
 
       await gotoApp(browser, `/?card=${cardId}`);
@@ -122,11 +122,7 @@ describe("Opening a link card", () => {
         () => (window as unknown as { __opened: string[][] }).__opened
       );
       expect(opened).toEqual([
-        [
-          `${new URL(await browser.url()).origin}/open/${alive}`,
-          "_blank",
-          "noopener",
-        ],
+        [appPath(`/open/${alive}`), "_blank", "noopener"],
         [noCopyUrl, "_blank", "noopener,noreferrer"],
       ]);
 
@@ -153,7 +149,7 @@ describe("Opening a link card", () => {
     });
     await expect(screen.getByRole("link", "Back to Teak")).toHaveAttribute(
       "href",
-      "/"
+      appHref("/")
     );
   });
 });

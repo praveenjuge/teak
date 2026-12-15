@@ -60,12 +60,13 @@ describe("teakvault.com app entry", () => {
   });
 
   test("runs once when the navigation runs its script again", () => {
-    const page = runScript("teak_session_hint=1");
+    const page = runScript("");
     new Function("document", appEntryScript())(page.documentStub);
-    page.documentStub.documentElement.dataset = {};
     page.fire("astro:after-swap", null);
     page.fire("pointerover", page.appEntry);
-    expect(page.preconnects).toEqual([new URL(WEB_APP_URL).origin]);
+    expect(page.preconnects).toEqual(
+      SIGN_IN_ORIGINS.map((origin) => new URL(origin).origin)
+    );
   });
 
   test("sends a signed-in visitor to the page a link names", () => {
@@ -102,9 +103,10 @@ describe("teakvault.com app entry", () => {
     );
   });
 
-  test("warms only the app for a signed-in visitor", () => {
+  // The app shares the site's origin, so a signed-in visit needs no warm-up.
+  test("warms nothing for a signed-in visitor", () => {
     const page = runScript("teak_session_hint=1");
     page.fire("focusin", page.appEntry);
-    expect(page.preconnects).toEqual([WEB_APP_URL]);
+    expect(page.preconnects).toEqual([]);
   });
 });

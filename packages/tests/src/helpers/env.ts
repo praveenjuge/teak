@@ -11,6 +11,7 @@ import {
   type StackState,
   type StackUrls,
 } from "@teak/scripts/lib/stack-state";
+import { appUrlOn } from "@teak/shared/webRoutes";
 
 type E2eUrls = StackUrls;
 
@@ -48,8 +49,9 @@ export const resolveStackUrls = (
 // e2e loads this file under Node, so the root comes from import.meta.url.
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 
+/** The web app's URL on the stack: its origin plus /app. */
 export const stackAppUrl = (): string =>
-  readStackState(ROOT)?.urls.appOrigin ?? MAIN_SITE_URL;
+  appUrlOn(readStackState(ROOT)?.urls.appOrigin ?? MAIN_SITE_URL);
 
 export const stackMode = () => readStackState(ROOT)?.mode;
 
@@ -71,8 +73,9 @@ const current = () => {
 };
 
 export const env = {
+  /** The web app's URL, /app included, such as `http://localhost:3000/app`. */
   get appUrl() {
-    return current().appOrigin;
+    return appUrlOn(current().appOrigin);
   },
   get apiUrl() {
     return current().apiOrigin;

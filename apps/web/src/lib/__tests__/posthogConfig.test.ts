@@ -41,7 +41,7 @@ describe("web PostHog configuration", () => {
   test("keeps the SDK lean and replays private", () => {
     const options = buildPostHogOptions();
     expect(options).toMatchObject({
-      api_host: "/ingest",
+      api_host: "/app/ingest",
       autocapture: false,
       capture_dead_clicks: false,
       capture_heatmaps: false,
@@ -72,7 +72,7 @@ describe("web PostHog configuration", () => {
           stacktrace: {
             frames: [
               {
-                filename: "https://app.teakvault.com/assets/index-Bx1.js",
+                filename: "https://teakvault.com/app/assets/index-Bx1.js",
               },
             ],
           },
@@ -101,7 +101,7 @@ describe("web PostHog configuration", () => {
     ["no stack", []],
     [
       "a frame outside React and the app's chunks",
-      [{ filename: "https://app.teakvault.com/sw.js" }],
+      [{ filename: "https://teakvault.com/app/sw.js" }],
     ],
   ])("keeps a removeChild NotFoundError with %s", (_name, frames) => {
     const entries = [
@@ -118,7 +118,7 @@ describe("web PostHog configuration", () => {
   test("keeps a browser-noise message that carries a stack", () => {
     const entries = [
       {
-        ...frame("https://app.teakvault.com/assets/app-C2d.js"),
+        ...frame("https://teakvault.com/app/assets/app-C2d.js"),
         type: "Error",
         value: "Script error.",
       },
@@ -130,7 +130,7 @@ describe("web PostHog configuration", () => {
     const kept = filterPostHogEvent(
       exception([
         {
-          ...frame("https://app.teakvault.com/assets/app-C2d.js"),
+          ...frame("https://teakvault.com/app/assets/app-C2d.js"),
           type: "Error",
           value: "Save failed for owner@example.com",
         },
@@ -193,7 +193,7 @@ describe("web PostHog configuration", () => {
     const pageview: CaptureResult = {
       event: "$pageview",
       properties: {
-        $current_url: `https://app.teakvault.com${shareLibraryPath({
+        $current_url: `https://teakvault.com${shareLibraryPath({
           text: "reset link for jane",
           title: "Private note",
           url: "https://example.com/reset?token=fake-token-123",
@@ -201,7 +201,7 @@ describe("web PostHog configuration", () => {
       },
       $set_once: {
         $initial_current_url:
-          "https://app.teakvault.com/?compose=1&text=private+note",
+          "https://teakvault.com/app/?compose=1&text=private+note",
       },
       uuid: "event-4",
     };
@@ -214,18 +214,18 @@ describe("web PostHog configuration", () => {
       expect(new URL(urls[0] ?? "").searchParams.get(field)).toBe("<MASKED>");
     }
     expect(urls.join(" ")).not.toMatch(/jane|Private|private|fake-token/u);
-    expect(new URL(urls[0] ?? "").pathname).toBe("/");
+    expect(new URL(urls[0] ?? "").pathname).toBe("/app/");
   });
 
   test("masks search text in page and referrer URLs", () => {
     const search: CaptureResult = {
       event: "search_performed",
       properties: {
-        $current_url: "https://app.teakvault.com/?q=tax+returns&sort=newest",
-        $referrer: "https://app.teakvault.com/?q=private+notes",
+        $current_url: "https://teakvault.com/app/?q=tax+returns&sort=newest",
+        $referrer: "https://teakvault.com/app/?q=private+notes",
         zero_result: false,
       },
-      $set_once: { $initial_current_url: "https://app.teakvault.com/?q=x" },
+      $set_once: { $initial_current_url: "https://teakvault.com/app/?q=x" },
       uuid: "event-3",
     };
     const sent = filterPostHogEvent(search);
@@ -245,7 +245,7 @@ describe("web PostHog configuration", () => {
   test("passes non-exception events through untouched", () => {
     const pageview: CaptureResult = {
       event: "$pageview",
-      properties: { $current_url: "https://app.teakvault.com/" },
+      properties: { $current_url: "https://teakvault.com/app/" },
       uuid: "event-2",
     };
     expect(filterPostHogEvent(pageview)).toBe(pageview);

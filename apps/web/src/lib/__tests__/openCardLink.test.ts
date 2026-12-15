@@ -6,7 +6,7 @@ import {
   openCardLink,
 } from "../openCardLink";
 
-const APP = "https://app.teakvault.com";
+const APP = "https://teakvault.com/app";
 const ARCHIVE = { kind: "full" };
 
 const link = (fields: Partial<OpenableCard> = {}): OpenableCard => ({
@@ -65,7 +65,7 @@ describe("opening a card's link", () => {
   test("opens the check in a new tab without the opener", () => {
     const { open, opened } = recorder();
     expect(
-      openCardLink(link({ archive: ARCHIVE }), { appOrigin: APP, open })
+      openCardLink(link({ archive: ARCHIVE }), { appBase: APP, open })
     ).toBe(true);
     expect(opened).toEqual([
       { features: "noopener", target: "_blank", url: `${APP}/open/k17abc` },
@@ -74,7 +74,7 @@ describe("opening a card's link", () => {
 
   test("opens the page itself without the opener or the referrer", () => {
     const { open, opened } = recorder();
-    openCardLink(link(), { appOrigin: APP, open });
+    openCardLink(link(), { appBase: APP, open });
     expect(opened).toEqual([
       {
         features: "noopener,noreferrer",
@@ -87,7 +87,7 @@ describe("opening a card's link", () => {
   test("opens nothing for an unsafe address", () => {
     const { open, opened } = recorder();
     expect(
-      openCardLink(link({ url: "data:text/html,hi" }), { appOrigin: APP, open })
+      openCardLink(link({ url: "data:text/html,hi" }), { appBase: APP, open })
     ).toBe(false);
     expect(opened).toEqual([]);
   });
@@ -119,7 +119,7 @@ describe("clicking a card's link anchor", () => {
     const { open, opened } = recorder();
     const event = click(fields);
     handleCardLinkClick(event, link({ archive: ARCHIVE }), {
-      appOrigin: APP,
+      appBase: APP,
       open,
     });
     expect(event.prevented).toBe(true);
@@ -135,7 +135,7 @@ describe("clicking a card's link anchor", () => {
     const { open, opened } = recorder();
     const event = click(fields);
     handleCardLinkClick(event, link({ archive: ARCHIVE }), {
-      appOrigin: APP,
+      appBase: APP,
       open,
     });
     expect(event.prevented).toBe(false);
@@ -145,7 +145,7 @@ describe("clicking a card's link anchor", () => {
   test("a click on a link without a copy is left to the anchor", () => {
     const { open, opened } = recorder();
     const event = click({});
-    handleCardLinkClick(event, link(), { appOrigin: APP, open });
+    handleCardLinkClick(event, link(), { appBase: APP, open });
     expect(event.prevented).toBe(false);
     expect(opened).toEqual([]);
   });

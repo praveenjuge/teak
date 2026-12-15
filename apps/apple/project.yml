@@ -42,13 +42,13 @@ settings:
     Debug:
       TEAK_APP_API_URL: http://localhost:4102/api
       TEAK_WORKOS_URL: http://localhost:4100
-      TEAK_WEB_URL: http://localhost:3000
+      TEAK_WEB_URL: http://localhost:3000/app
       TEAK_ENVIRONMENT: development
       TEAK_DISPLAY_NAME: Teak Dev
     Release:
       TEAK_APP_API_URL: https://teakvault.com/api
       TEAK_WORKOS_URL: https://api.workos.com
-      TEAK_WEB_URL: https://app.teakvault.com
+      TEAK_WEB_URL: https://teakvault.com/app
       TEAK_ENVIRONMENT: production
       TEAK_DISPLAY_NAME: Teak
 

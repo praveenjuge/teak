@@ -1,35 +1,37 @@
-/*
+# The web app's static files, all under /app. On teakvault.com these rules
+# join the site's own (apps/docs, scripts/security-headers.ts) in one file.
+/app/*
   Permissions-Policy: camera=(), geolocation=(), microphone=(self)
   Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
 
-# Vite fingerprints everything under /assets, so it never changes.
-/assets/*
+# Vite fingerprints everything under /app/assets, so it never changes.
+/app/assets/*
   Cache-Control: public, max-age=31536000, immutable
 
-/sw.js
+/app/sw.js
   Cache-Control: no-cache
-  Service-Worker-Allowed: /
+  Service-Worker-Allowed: /app/
 
-/manifest.webmanifest
+/app/manifest.webmanifest
   Cache-Control: public, max-age=0, must-revalidate
   Content-Type: application/manifest+json
 
-/icons/*
+/app/icons/*
   Cache-Control: public, max-age=86400
 
-/platform-icons/*
+/app/platform-icons/*
   Cache-Control: public, max-age=86400
 
-/favicon.ico
+/app/favicon.ico
   Cache-Control: public, max-age=86400
 
-/icon.svg
+/app/icon.svg
   Cache-Control: public, max-age=86400
 
-/apple-icon.png
+/app/apple-icon.png
   Cache-Control: public, max-age=86400
 
-/opengraph-image.png
+/app/opengraph-image.png
   Cache-Control: public, max-age=86400

@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 import { join } from "node:path";
+import { appUrlOn } from "@teak/shared/webRoutes";
 import { Console, Effect, Layer } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
@@ -53,7 +54,7 @@ export const WORKOS_API_ORIGIN = "https://api.workos.com";
 /**
  * Whether an anonymous page load was sent to sign in: to the app's own
  * /sign-in, or straight to AuthKit's authorize endpoint on `authOrigin` with
- * this app's /callback.
+ * this app's /callback. `baseUrl` is the app's URL, /app included.
  */
 export const startsSignIn = (
   status: number,
@@ -61,7 +62,8 @@ export const startsSignIn = (
   baseUrl: string,
   authOrigin: string = WORKOS_API_ORIGIN
 ): boolean => {
-  if (redirectsTo(status, location, baseUrl, "/sign-in")) {
+  const appPath = new URL(baseUrl).pathname.replace(/\/+$/, "");
+  if (redirectsTo(status, location, baseUrl, `${appPath}/sign-in`)) {
     return true;
   }
   if (!(REDIRECT_STATUSES.has(status) && location)) {
@@ -72,7 +74,7 @@ export const startsSignIn = (
     target.origin === new URL(authOrigin).origin &&
     target.pathname === "/user_management/authorize" &&
     target.searchParams.get("redirect_uri") ===
-      `${new URL(baseUrl).origin}/callback`
+      `${baseUrl.replace(/\/+$/, "")}/callback`
   );
 };
 
@@ -152,7 +154,7 @@ const authenticatedStep = Effect.fnUntraced(function* (
  * library.
  */
 export const runSmoke = Effect.fn("runSmoke")(function* (state: StackState) {
-  const baseUrl = state.urls.appOrigin;
+  const baseUrl = appUrlOn(state.urls.appOrigin);
   const steps: SmokeStep[] = [];
   const report = (): SmokeReport => ({
     version: SMOKE_VERSION,

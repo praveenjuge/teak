@@ -164,7 +164,7 @@ const cli = () =>
   terminal(
     "~ — zsh",
     `«r:~» teak add https://www.are.na/ --tags research
-«m:j97cdypkx462tkah075fvysfxn8gywp8  https://app.teakvault.com/?card=j97cdypkx4…»
+«m:j97cdypkx462tkah075fvysfxn8gywp8  https://teakvault.com/app/?card=j97cdypkx4…»
 
 «r:~» teak search "architecture" --limit 6
 «m:j97admp89f…»  «f:image»                 «g:#architecture #light»     «m:6m»
@@ -224,7 +224,7 @@ const api = () => `
       <pre style="margin:0;padding:34px 34px;font-family:var(--mono);font-size:21px;line-height:1.75;color:var(--fg)">{
   <span style="color:oklch(0.5 0.15 250)">"status"</span>: <span style="color:oklch(0.5 0.13 150)">"created"</span>,
   <span style="color:oklch(0.5 0.15 250)">"cardId"</span>: <span style="color:oklch(0.5 0.13 150)">"j97cdypkx462tkah…"</span>,
-  <span style="color:oklch(0.5 0.15 250)">"appUrl"</span>: <span style="color:oklch(0.5 0.13 150)">"https://app.teakvault.com/?card=j97c…"</span>,
+  <span style="color:oklch(0.5 0.15 250)">"appUrl"</span>: <span style="color:oklch(0.5 0.13 150)">"https://teakvault.com/app/?card=j97c…"</span>,
   <span style="color:oklch(0.5 0.15 250)">"card"</span>: {
     <span style="color:oklch(0.5 0.15 250)">"type"</span>: <span style="color:oklch(0.5 0.13 150)">"link"</span>,
     <span style="color:oklch(0.5 0.15 250)">"tags"</span>: [<span style="color:oklch(0.5 0.13 150)">"research"</span>],
@@ -335,7 +335,7 @@ const PILL_TONE: Record<string, string> = {
 
 const webmcp = (library: string) =>
   win(
-    "app.teakvault.com",
+    "teakvault.com/app",
     `<div style="flex:1;display:flex;min-height:0">
       <div style="flex:1;overflow:hidden;background:url('${library}') left top/auto 100% no-repeat"></div>
       <div style="width:400px;border-left:1px solid var(--border);background:oklch(0.985 0.002 247.839);padding:24px;display:flex;flex-direction:column;gap:16px;font-size:17px">

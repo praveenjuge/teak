@@ -1,10 +1,15 @@
-import { expectVault, gotoApp, onScreenText } from "../helpers/app";
+import {
+  appPathname,
+  expectVault,
+  gotoApp,
+  onScreenText,
+} from "../helpers/app";
 import { expect, test } from "./fixtures";
 
 const FIRST_CARD = "Good design is as little design as possible";
 const SECOND_CARD = "Welcome to Teak, a home for everything";
 
-const pathOf = async (url: Promise<string>) => new URL(await url).pathname;
+const pathOf = async (url: Promise<string>) => appPathname(await url);
 
 test("create a folder, fill it from a selection, rename and delete it", async ({
   browser,

@@ -1,13 +1,14 @@
+import { APP_BASE_PATH } from "@teak/shared/webRoutes";
 import { FOCUS_COMPOSER_PARAM } from "../libraryViews";
 
 /**
  * What the installed web app receives from the system share sheet. The service
- * worker (`/sw.js`) turns the share into a library URL; the `/share` route
+ * worker (`/app/sw.js`) turns the share into a library URL; the `/app/share` route
  * does the same when no worker answered. The library then fills the composer
  * from the text fields and queues any files.
  */
 
-export const SHARE_ACTION_PATH = "/share";
+export const SHARE_ACTION_PATH = `${APP_BASE_PATH}/share`;
 export const SHARE_FILES_FIELD = "files";
 export const SHARE_TEXT_FIELDS = ["title", "text", "url"] as const;
 export type ShareTextField = (typeof SHARE_TEXT_FIELDS)[number];
@@ -85,7 +86,7 @@ export const shareLibraryPath = (
   if (filesId) {
     params.set(SHARE_FILES_PARAM, filesId);
   }
-  return `/?${params.toString()}`;
+  return `${APP_BASE_PATH}/?${params.toString()}`;
 };
 
 /**

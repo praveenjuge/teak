@@ -6,7 +6,7 @@ describe("toTeakCard", () => {
   test("reads a link's title, image, site and tags", () => {
     expect(toTeakCard(linkCard)).toEqual({
       aiSummary: "A field guide to variable fonts on the web.",
-      appUrl: "https://app.teakvault.com/?card=k1",
+      appUrl: "https://teakvault.com/app/?card=k1",
       colors: [],
       content: "https://example.com/fonts",
       fileName: null,
@@ -90,7 +90,7 @@ describe("viewFromToolResult", () => {
       viewFromToolResult({
         result: {
           structuredContent: {
-            appUrl: "https://app.teakvault.com/?card=k1",
+            appUrl: "https://teakvault.com/app/?card=k1",
             card: linkCard,
             cardId: "k1",
             resaved: true,
@@ -164,7 +164,7 @@ describe("a card saved from an upload", () => {
         },
         result: {
           structuredContent: {
-            appUrl: "https://app.teakvault.com/?card=f1",
+            appUrl: "https://teakvault.com/app/?card=f1",
             cardId: "f1",
             status: "created",
           },
@@ -173,7 +173,7 @@ describe("a card saved from an upload", () => {
       })
     ).toMatchObject({
       card: {
-        appUrl: "https://app.teakvault.com/?card=f1",
+        appUrl: "https://teakvault.com/app/?card=f1",
         id: "f1",
         title: "Moodboard.png",
         type: "image",

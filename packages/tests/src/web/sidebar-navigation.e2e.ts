@@ -1,4 +1,4 @@
-import { expectVault, gotoApp, reloadApp } from "../helpers/app";
+import { appPathname, expectVault, gotoApp, reloadApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
 const VIEWS = [
@@ -23,7 +23,9 @@ const VIEWS = [
 ] as const;
 
 const pathOf = async (url: Promise<string>) => {
-  const { pathname, search } = new URL(await url);
+  const href = await url;
+  const { search } = new URL(href);
+  const pathname = appPathname(href);
   return `${pathname}${search}`;
 };
 

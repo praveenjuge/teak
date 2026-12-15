@@ -18,7 +18,7 @@ import {
 } from "../../lib/omnibox";
 import { apiEffectClient } from "../helpers/teakClient";
 
-const APP = "https://app.teakvault.com";
+const APP = "https://teakvault.com/app";
 const t = createTeakTranslator("en", englishMessages, "extension.omnibox");
 
 const fakeClock = () => {
@@ -221,9 +221,10 @@ describe("where Enter goes", () => {
 
   test.each([
     ["another origin", "https://evil.example/?card=card_1"],
-    ["a lookalike host", "https://app.teakvault.com.evil.example/?card=card_1"],
-    ["credentials", "https://user:pass@app.teakvault.com/?card=card_1"],
+    ["a lookalike host", "https://teakvault.com.evil.example/app/?card=card_1"],
+    ["credentials", "https://user:pass@teakvault.com/app/?card=card_1"],
     ["another path", `${APP}/settings?card=card_1`],
+    ["the site outside the app", "https://teakvault.com/?card=card_1"],
     ["a bad card id", `${APP}/?card=../../x`],
     ["javascript:", "javascript:alert(1)"],
     ["plain text", "design ideas"],

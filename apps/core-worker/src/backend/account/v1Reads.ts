@@ -1,4 +1,4 @@
-import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
+import { appPageUrl, SETTINGS_PATHS } from "@teak/shared/webRoutes";
 import { Effect } from "effect";
 import { causeMessage } from "../background/causeMessage";
 import {
@@ -128,8 +128,7 @@ export const ACCOUNT_V1_READS: V1Reads = {
         });
       }
       const settingsUrl = new URL(
-        SETTINGS_PATHS.account,
-        appBaseUrl(ctx, call.url)
+        appPageUrl(appBaseUrl(ctx, call.url), SETTINGS_PATHS.account)
       );
       return v1Json(200, {
         data: { ...profile, settingsUrl: settingsUrl.toString() },

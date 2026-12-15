@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { closeSync, openSync } from "node:fs";
 import { join } from "node:path";
+import { appUrlOn } from "@teak/shared/webRoutes";
 import { Console, Effect, FileSystem, Option } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
@@ -231,7 +232,7 @@ const describeRunning = (running: StackState): string[] => {
     ];
   }
   return [
-    `  ${running.ready ? "Running" : "Starting"} at ${running.urls.appOrigin} (pid ${running.pid}). Stop it with \`bun run dev --stop\`.`,
+    `  ${running.ready ? "Running" : "Starting"} at ${appUrlOn(running.urls.appOrigin)} (pid ${running.pid}). Stop it with \`bun run dev --stop\`.`,
     ...(running.notes ?? []).map((note) => `  ${note}`),
   ];
 };

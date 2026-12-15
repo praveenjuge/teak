@@ -167,11 +167,10 @@ jobs:
         with:
           node: "true"
           install: "true"
-      - name: Build the docs site and bundle its Worker
+      # The web app's Worker serves the built site (apps/web/scripts/sitePlugin.ts).
+      - name: Build the docs site
         working-directory: apps/docs
-        run: |
-          bun run build
-          bun x wrangler deploy --dry-run
+        run: bun run build
 
   extension-firefox:
     runs-on: ubuntu-latest

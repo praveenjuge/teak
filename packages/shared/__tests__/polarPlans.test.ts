@@ -64,9 +64,9 @@ describe("polarPlans", () => {
   });
 
   test("Polar sends people back to Settings › Plan", () => {
-    expect(billingReturnUrls("https://app.teakvault.com")).toEqual({
-      returnUrl: "https://app.teakvault.com/settings/plan",
-      successUrl: "https://app.teakvault.com/settings/plan?checkout=success",
+    expect(billingReturnUrls("https://teakvault.com/app")).toEqual({
+      returnUrl: "https://teakvault.com/app/settings/plan",
+      successUrl: "https://teakvault.com/app/settings/plan?checkout=success",
     });
   });
 });

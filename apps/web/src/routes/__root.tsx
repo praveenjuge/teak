@@ -5,11 +5,13 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { LOCALE_COOKIE, SUPPORTED_LOCALES } from "@teak/i18n";
+import { TEAK_APP_URL } from "@teak/shared/webRoutes";
 import { Effect } from "effect";
 import type { ReactNode } from "react";
 import { NotFoundContent } from "@/components/feedback/NotFoundContent";
 import { RootError } from "@/components/feedback/RootError";
 import { CookieLocaleProvider } from "@/components/providers/CookieLocaleProvider";
+import { LegacyHostHandoff } from "@/components/providers/LegacyHostHandoff";
 import { ShareWorkerRegistration } from "@/components/providers/ShareWorkerRegistration";
 import { RouteAnnouncer } from "@/components/RouteAnnouncer";
 import { ScrollRestoreAfterLoad } from "@/components/ScrollRestoreAfterLoad";
@@ -31,7 +33,7 @@ import alloFont from "@/styles/fonts/AlloVariableFriendly.woff2?url";
 import appCss from "@/styles/globals.css?url";
 
 const FILES_ORIGIN = filesOrigin();
-const APP_URL = "https://app.teakvault.com";
+
 const DESCRIPTION =
   "Save links, notes and files in a private Teak library. Search by topic, color or text in an image.";
 
@@ -59,7 +61,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
         property: "og:description",
         content: DESCRIPTION,
       },
-      { property: "og:image", content: `${APP_URL}/opengraph-image.png` },
+      { property: "og:image", content: `${TEAK_APP_URL}/opengraph-image.png` },
       { property: "og:image:width", content: "1500" },
       { property: "og:image:height", content: "788" },
       {
@@ -88,10 +90,10 @@ export const Route = createRootRouteWithContext<RouterContext>()({
         type: "font/woff2",
         crossOrigin: "anonymous",
       },
-      { rel: "icon", href: "/favicon.ico", sizes: "48x48" },
-      { rel: "icon", href: "/icon.svg", type: "image/svg+xml" },
-      { rel: "apple-touch-icon", href: "/apple-icon.png" },
-      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "icon", href: "/app/favicon.ico", sizes: "48x48" },
+      { rel: "icon", href: "/app/icon.svg", type: "image/svg+xml" },
+      { rel: "apple-touch-icon", href: "/app/apple-icon.png" },
+      { rel: "manifest", href: "/app/manifest.webmanifest" },
       { rel: "dns-prefetch", href: FILES_ORIGIN },
       { rel: "preconnect", href: FILES_ORIGIN },
     ],
@@ -138,7 +140,12 @@ function RootComponent() {
       }),
     []
   );
-  return <Outlet />;
+  return (
+    <>
+      <LegacyHostHandoff />
+      <Outlet />
+    </>
+  );
 }
 
 function NotFound() {

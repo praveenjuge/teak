@@ -4,9 +4,10 @@ import {
   POSTHOG_UI_HOST,
 } from "@teak/shared/posthog";
 import { scrubTelemetryValue } from "@teak/shared/telemetry";
+import { APP_BASE_PATH } from "@teak/shared/webRoutes";
 import type { CaptureResult, PostHogConfig } from "posthog-js";
 
-export const POSTHOG_PROXY_PATH = "/ingest";
+export const POSTHOG_PROXY_PATH = `${APP_BASE_PATH}/ingest`;
 const POSTHOG_ASSET_PATH_PREFIXES = ["/static/", "/array/"];
 
 export const resolveAnalyticsProxyTarget = (url: URL): URL | null => {
@@ -20,7 +21,7 @@ export const resolveAnalyticsProxyTarget = (url: URL): URL | null => {
     ? POSTHOG_ASSETS_HOST
     : POSTHOG_INGEST_HOST;
   // Set the path on the host's URL rather than resolving it against the
-  // host: `/ingest//other.host/x` would otherwise resolve to another origin.
+  // host: `/app/ingest//other.host/x` would otherwise resolve to another origin.
   const target = new URL(host);
   target.pathname = path;
   target.search = url.search;
