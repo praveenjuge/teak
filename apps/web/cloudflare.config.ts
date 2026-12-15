@@ -50,7 +50,7 @@ export default defineConfig(({ mode }) => ({
     // like any visitor's, not straight to the zone's origin.
     compatibilityFlags: ["global_fetch_strictly_public"],
     workersDev: false,
-    // Off in the dashboard too; a mismatch makes `cf deploy` abort.
+    // Off; `cf deploy --force` applies this over the dashboard setting.
     previewUrls: false,
     // The Worker runs first everywhere but on the app's own static files:
     // site pages answer `Accept: text/markdown` with their Markdown twin

@@ -99,7 +99,7 @@ Set all four client IDs even if you use one: if any is missing, none of these cl
 
     ```bash
     bunx vite build --mode self-host
-    bunx cf deploy --prebuilt --secrets-file .env.secrets
+    bunx cf deploy --prebuilt --force --secrets-file .env.secrets
     ```
 
     The `self-host` mode binds the Worker to your Core Worker, `teak-backend`, which serves its page loads' API reads. Later deploys are the same two commands without `--secrets-file`.
