@@ -6,7 +6,9 @@ import { bindings, defineConfig } from "cf/config";
 // (/api, /mcp, two /.well-known files) run before this Worker's custom
 // domain. Workers Builds builds it from main (`bun run build`, which builds
 // the site, then runs Vite with the Cloudflare plugin) and deploys the Build
-// Output in .cloudflare/output with `bun run deploy` (`cf deploy --prebuilt`).
+// Output in .cloudflare/output with `bun run deploy` (`cf deploy --prebuilt
+// --force`: this file is the source of truth, and without --force any
+// dashboard difference, even a renamed binding, aborts the unattended deploy).
 //
 // The mode picks the Core Worker that `BACKEND` binds to:
 // - `production` (`vite build`): the deployed `teak-backend`.
@@ -48,7 +50,7 @@ export default defineConfig(({ mode }) => ({
     // like any visitor's, not straight to the zone's origin.
     compatibilityFlags: ["global_fetch_strictly_public"],
     workersDev: false,
-    // Off in the dashboard too; a mismatch makes `cf deploy` abort.
+    // Off; `cf deploy --force` applies this over the dashboard setting.
     previewUrls: false,
     // The Worker runs first everywhere but on the app's own static files:
     // site pages answer `Accept: text/markdown` with their Markdown twin
