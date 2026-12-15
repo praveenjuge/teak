@@ -48,7 +48,7 @@ export const GITHUB_SECRETS: Record<string, string> = {
 /**
  * Values a build inlines into the web app or the extension
  * (`import.meta.env.<NAME>` or `process.env.<NAME>` in their source). Teak's
- * own web build gets them from the teak-app Workers Builds variables; the
+ * own web build gets them from the teak-frontend Workers Builds variables; the
  * local stack hands them to `bun run dev`.
  */
 export const APP_BUILD_VALUES: Record<string, string> = {
@@ -64,7 +64,7 @@ export const APP_BUILD_VALUES: Record<string, string> = {
   VITE_PUBLIC_POSTHOG_PROJECT_TOKEN:
     "Public PostHog project token; vite.config.ts inlines it only when TEAK_ANALYTICS_ENABLED is true.",
   VITE_PUBLIC_WORKOS_REDIRECT_URI:
-    "The app origin + /app/callback, registered in WorkOS; also a teak-app runtime secret.",
+    "The app origin + /app/callback, registered in WorkOS; also a teak-frontend runtime secret.",
   WXT_POSTHOG_PROJECT_TOKEN:
     "Public PostHog project token for the extension; only Extension Release sets it.",
 };

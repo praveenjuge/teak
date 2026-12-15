@@ -191,7 +191,7 @@ describe("OAuth discovery", () => {
     expect(ours.status).toBe(200);
     expect(await ours.json()).toEqual({
       status: "ok",
-      service: "teak-api",
+      service: "teak-backend",
       version: "v1",
     });
     expect(ours.headers.get("Content-Type")).toBe(

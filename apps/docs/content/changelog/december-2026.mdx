@@ -16,6 +16,7 @@ changelog:
 
 ## For developers
 
+- Self-hosted Workers are now named `teak-backend` (was `teak-core-worker`) and `teak-frontend` (was `teak-app`). Rename yours in the Cloudflare dashboard before your next deploy so the vaults and everything else stay attached. See [Self-hosting](/docs/self-hosting#core-worker).
 - `GET /v1/cards` takes `sort=title`, `site`, `updated` and `opened`, as do MCP, the SDK and `teak search --sort`. A keyword search's card whose highlight matched carries `highlightMatch`. See [Search and favorites](/docs/api#search-and-favorites).
 
 - The API's `/v1/me` now says whether the account can save another card (`canCreateCard`) and when its vault started setting up (`setupStartedAt`).

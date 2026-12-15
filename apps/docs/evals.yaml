@@ -179,6 +179,6 @@ questions:
   - id: self-hosted-cards-not-processed
     question: My self-hosted Teak saves cards but never processes them. What's missing?
     expected:
-      - The Core Worker's CORE service binding must reach the Worker itself, so keep its name teak-core-worker
+      - The Core Worker's CORE service binding must reach the Worker itself, so keep its name teak-backend
       - Card processing's file and AI work runs over that binding
     routes: /docs/self-hosting

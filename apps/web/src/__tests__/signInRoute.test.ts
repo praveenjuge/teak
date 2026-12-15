@@ -59,7 +59,7 @@ mock.module("@workos/authkit-tanstack-react-start", () => ({
 
 mock.module("cloudflare:workers", () => ({
   env: {
-    CORE_WORKER: {
+    BACKEND: {
       fetch: (request: Request) =>
         globalThis.fetch(request.url, {
           method: request.method,

@@ -56,7 +56,7 @@ describe("GET /v1/healthz", () => {
     const response = await get("/v1/healthz", stubEnv());
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      service: "teak-api",
+      service: "teak-backend",
       ok: true,
       checks: {
         global: { ok: true, migrations: GLOBAL_MIGRATIONS },

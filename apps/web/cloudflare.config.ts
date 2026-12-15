@@ -8,16 +8,16 @@ import { bindings, defineConfig } from "cf/config";
 // the site, then runs Vite with the Cloudflare plugin) and deploys the Build
 // Output in .cloudflare/output with `bun run deploy` (`cf deploy --prebuilt`).
 //
-// The mode picks the Core Worker that `CORE_WORKER` binds to:
-// - `production` (`vite build`): the deployed `core-worker`.
+// The mode picks the Core Worker that `BACKEND` binds to:
+// - `production` (`vite build`): the deployed `teak-backend`.
 // - `development` (`vite dev`, and the E2E stack's `vite build --mode
-//   development`): the local stack's Core Worker, `teak-core-local`, found in
+//   development`): the local stack's Core Worker, `teak-backend-local`, found in
 //   this checkout's dev registry (CLOUDFLARE_DEV_REGISTRY_PATH).
-// - `self-host` (`vite build --mode self-host`): `teak-core-worker`
+// - `self-host` (`vite build --mode self-host`): `teak-backend`
 //   (apps/core-worker/self-host).
 const CORE_WORKERS: Record<string, string> = {
-  development: "teak-core-local",
-  "self-host": "teak-core-worker",
+  development: "teak-backend-local",
+  "self-host": "teak-backend",
 };
 
 // The local stack's WorkOS emulator: AuthKit reads these to reach a WorkOS
@@ -40,7 +40,7 @@ const localWorkosApi = () =>
 
 export default defineConfig(({ mode }) => ({
   worker: {
-    name: "teak-app",
+    name: "teak-frontend",
     entrypoint: "src/server.ts",
     // Node.js compatibility is on by default from 2026-08-04.
     compatibilityDate: "2026-11-19",
@@ -86,8 +86,8 @@ export default defineConfig(({ mode }) => ({
       // Browsers still call that URL themselves.
       // Its `WebReads` entrypoint takes a page's `/v1` reads straight to the
       // backend, without the public edge's per-request work.
-      CORE_WORKER: bindings.worker({
-        worker: CORE_WORKERS[mode ?? ""] ?? "core-worker",
+      BACKEND: bindings.worker({
+        worker: CORE_WORKERS[mode ?? ""] ?? "teak-backend",
         exportName: "WebReads",
       }),
       CF_VERSION_METADATA: bindings.versionMetadata(),

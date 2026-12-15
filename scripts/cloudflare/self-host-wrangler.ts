@@ -16,7 +16,11 @@ export const SELF_HOST_WRANGLER_PATH =
   "apps/core-worker/self-host/wrangler.jsonc";
 const PRODUCTION_WRANGLER_PATH = "apps/core-worker/wrangler.jsonc";
 
-const NAME = "teak-core-worker";
+const NAME = "teak-backend";
+// Container apps keep the name they were first deployed under: a self-hosted
+// Worker renamed from teak-core-worker still owns them, and a new name would
+// make Wrangler create a second app for the same Durable Object class.
+const CONTAINER_PREFIX = "teak-core-worker";
 const SHARED_VARS = [
   "MEDIA_RENDERER_INSTANCES",
   "LINK_FETCHER_INSTANCES",
@@ -87,7 +91,7 @@ export const selfHostConfig = (production: Config): Config => {
     namespace.id = undefined;
   }
   for (const container of config.containers ?? []) {
-    container.name = `${NAME}-${container.class_name.toLowerCase()}`;
+    container.name = `${CONTAINER_PREFIX}-${container.class_name.toLowerCase()}`;
     container.image = up(container.image);
     if (container.image_build_context) {
       container.image_build_context = up(container.image_build_context);

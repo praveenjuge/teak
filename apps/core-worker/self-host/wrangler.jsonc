@@ -17,7 +17,7 @@
 //   from self-host/.env.secrets.
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
-  "name": "teak-core-worker",
+  "name": "teak-backend",
   "main": "../src/index.ts",
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -270,7 +270,7 @@
   "services": [
     {
       "binding": "CORE",
-      "service": "teak-core-worker",
+      "service": "teak-backend",
       "entrypoint": "CoreOps"
     }
   ],

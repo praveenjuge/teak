@@ -55,7 +55,7 @@ const dispatchStatusWorkflow = Effect.fn("GitHub.dispatchReleaseStatus")(
         HttpClientRequest.bearerToken(token),
         HttpClientRequest.setHeaders({
           Accept: "application/vnd.github+json",
-          "User-Agent": "teak-core-worker",
+          "User-Agent": "teak-backend",
           "X-GitHub-Api-Version": "2022-11-28",
         }),
         HttpClientRequest.bodyJsonUnsafe({

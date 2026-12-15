@@ -30,7 +30,7 @@ import type { WaitUntil } from "./errorReporting";
 /** PostHog's OTLP endpoint for traces. */
 export const POSTHOG_TRACES_URL = `${POSTHOG_INGEST_HOST}/i/v1/traces`;
 
-export const CORE_WORKER_SERVICE = "teak-core-worker";
+export const CORE_WORKER_SERVICE = "teak-backend";
 
 export const sampledParent = (
   headers: globalThis.Headers

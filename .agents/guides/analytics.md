@@ -29,7 +29,7 @@ Clients send the release as `$app_version` (web adds `commit_sha`); the backend'
 
 ## Traces
 
-Effect spans go to PostHog tracing (beta, OTLP `https://us.i.posthog.com/i/v1/traces`, `Authorization: Bearer <project token>`). Apps load `traceExport` from `@teak/api/tracing` and post to the Core Worker's `POST /api/otlp/v1/traces` (`apps/core-worker/src/backend/tracing/otlpProxy.ts`), which adds the token, so no client holds it. Their `/v1` calls carry a `traceparent`; a sampled one makes the Core Worker export that request's spans in the same trace (`src/services/clientTraces.ts`), and the vault Durable Object's too (`serveRead`/`serveWrite` take the `traceparent`), other requests stay on Workers custom spans only. Spans keep only allow-listed attributes (`isExportableAttribute`): never URLs, queries, search text or card content. Resource `service.name` tells surfaces apart (`teak-core-worker` for the Worker).
+Effect spans go to PostHog tracing (beta, OTLP `https://us.i.posthog.com/i/v1/traces`, `Authorization: Bearer <project token>`). Apps load `traceExport` from `@teak/api/tracing` and post to the Core Worker's `POST /api/otlp/v1/traces` (`apps/core-worker/src/backend/tracing/otlpProxy.ts`), which adds the token, so no client holds it. Their `/v1` calls carry a `traceparent`; a sampled one makes the Core Worker export that request's spans in the same trace (`src/services/clientTraces.ts`), and the vault Durable Object's too (`serveRead`/`serveWrite` take the `traceparent`), other requests stay on Workers custom spans only. Spans keep only allow-listed attributes (`isExportableAttribute`): never URLs, queries, search text or card content. Resource `service.name` tells surfaces apart (`teak-backend` for the Worker).
 
 ## Event catalog
 
@@ -70,12 +70,12 @@ Not obvious from the names:
 
 | Name | Where | Notes |
 | --- | --- | --- |
-| `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN` | `teak-app` production build | Inlined only with `TEAK_ANALYTICS_ENABLED=true` (`apps/web/src/lib/analyticsGate.ts`) |
-| `TEAK_ANALYTICS_ENABLED` | `teak-app` production build; opted-in self-hosted web builds | Unset, a web build sends nothing |
+| `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN` | `teak-frontend` production build | Inlined only with `TEAK_ANALYTICS_ENABLED=true` (`apps/web/src/lib/analyticsGate.ts`) |
+| `TEAK_ANALYTICS_ENABLED` | `teak-frontend` production build; opted-in self-hosted web builds | Unset, a web build sends nothing |
 | `POSTHOG_PROJECT_TOKEN` | GitHub secret, Core Worker var | Also feeds Apple and extension release builds |
 | `WXT_POSTHOG_PROJECT_TOKEN` | Extension Release workflow | From `POSTHOG_PROJECT_TOKEN` |
 | `POSTHOG_ANDROID_TOKEN` | Local Android release env or Gradle property | Release builds only |
-| `POSTHOG_CLI_API_KEY`, `POSTHOG_CLI_PROJECT_ID` | `teak-app` build, GitHub secrets, local Android env | Symbol uploads; skipped when unset |
+| `POSTHOG_CLI_API_KEY`, `POSTHOG_CLI_PROJECT_ID` | `teak-frontend` build, GitHub secrets, local Android env | Symbol uploads; skipped when unset |
 | `POSTHOG_CLI_HOST` | Workflows | `https://us.posthog.com` |
 | `POSTHOG_PROJECT_ID` | Self-hosted only | Unset is `660923` |
 | `POSTHOG_INTERNAL_ACCOUNTS` | Core Worker (optional, unset) | Addresses and `@domain`s for `is_internal` |

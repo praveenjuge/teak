@@ -282,7 +282,7 @@ export const discoveryRoutes = () => [
       withGatewayHeaders(
         apiJson(200, {
           status: "ok",
-          service: "teak-api",
+          service: "teak-backend",
           version: API_VERSION,
         })
       )

@@ -7,7 +7,7 @@ teakvault.com's docs, built from `apps/docs/content` with Blume. Every page has 
 **Reach it:**
 
 - Locally: `bun run dev docs` (or `bun run --cwd apps/docs dev`), then `<docsOrigin>/docs` (the `docs` port from `bun run dev --status`).
-- Production: `https://teakvault.com/docs`. Each push to `main`, Workers Builds builds `apps/web` (`bun run build` there builds this site first, and `apps/web/scripts/sitePlugin.ts` copies `apps/docs/dist` into its static assets) and deploys the `teak-app` Worker, which serves the site, answers `Accept: text/markdown` (`apps/web/src/server/site/`) and serves the app at `/app`; www redirects to the apex.
+- Production: `https://teakvault.com/docs`. Each push to `main`, Workers Builds builds `apps/web` (`bun run build` there builds this site first, and `apps/web/scripts/sitePlugin.ts` copies `apps/docs/dist` into its static assets) and deploys the `teak-frontend` Worker, which serves the site, answers `Accept: text/markdown` (`apps/web/src/server/site/`) and serves the app at `/app`; www redirects to the apex.
 - Markdown: e.g. `/docs/testing.md`.
 - Built site: `bun run --cwd apps/docs build:site`, then `bunx blume preview` in `apps/docs`.
 

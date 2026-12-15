@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "core-worker",
+  "name": "teak-backend",
   "main": "src/index.ts",
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -212,7 +212,7 @@
     "MAX_BODY_BYTES": "1048576"
   },
   "services": [
-    { "binding": "CORE", "service": "core-worker", "entrypoint": "CoreOps" }
+    { "binding": "CORE", "service": "teak-backend", "entrypoint": "CoreOps" }
   ],
   "secrets": {
     "required": [
