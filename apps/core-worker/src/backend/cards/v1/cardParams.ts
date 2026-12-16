@@ -213,7 +213,9 @@ const checkDates = (params: URLSearchParams) => {
     ["createdBefore", createdBefore],
   ] as const) {
     if (value !== undefined && Number.isNaN(value)) {
-      throw invalidInput(`Query parameter \`${name}\` must be a number`);
+      throw invalidInput(
+        `Query parameter \`${name}\` must be a Unix time in milliseconds`
+      );
     }
   }
   if (

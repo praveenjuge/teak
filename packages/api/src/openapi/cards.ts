@@ -30,7 +30,7 @@ import {
   UpdateCardRequest,
 } from "../schemas/cards";
 import type { ApiOperations } from "./build";
-import { pageLimit, refused, TEXT } from "./query";
+import { pageLimit, refused, TEXT, UNIX_MS } from "./query";
 
 const LIMIT_DESCRIPTION = `Page size, default 50. A whole number above ${PUBLIC_API_MAX_LIMIT} returns ${PUBLIC_API_MAX_LIMIT}; anything that isn't a whole number from 1 up is \`400 INVALID_INPUT\`.`;
 
@@ -155,7 +155,7 @@ export const cardOperations = {
       hex: repeatable(ANY_VALUE),
       createdAfter: Schema.optionalKey(
         Schema.Finite.annotate({
-          message: refused("createdAfter", "must be a number"),
+          message: refused("createdAfter", UNIX_MS),
           queryReading: { blank: "absent" },
           description:
             "Only cards saved at or after this time (Unix ms): the card's `savedAt`, which is when it was created unless the same link was saved again since.",
@@ -163,7 +163,7 @@ export const cardOperations = {
       ),
       createdBefore: Schema.optionalKey(
         Schema.Finite.annotate({
-          message: refused("createdBefore", "must be a number"),
+          message: refused("createdBefore", UNIX_MS),
           queryReading: { blank: "absent" },
           description:
             "Only cards saved at or before this time (Unix ms), by `savedAt`.",
@@ -215,7 +215,8 @@ export const cardOperations = {
     summary: "List card changes since a timestamp",
     query: Schema.Struct({
       since: Schema.Finite.annotate({
-        message: refused("since", "must be a number"),
+        message: refused("since", UNIX_MS),
+        missing: refused("since", "is required"),
       }),
       cursor: Schema.optionalKey(Schema.String),
       limit: limit(),
@@ -223,7 +224,7 @@ export const cardOperations = {
     response: CardChangesResponse,
     responseDescription: "Incremental card changes",
     errors: {
-      400: "INVALID_INPUT: `since` isn't a number, or `limit` isn't a whole number from 1 up",
+      400: "INVALID_INPUT: `since` is missing or isn't a Unix time in milliseconds, or `limit` isn't a whole number from 1 up",
     },
   },
   reorderPinnedCards: {

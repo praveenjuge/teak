@@ -5464,7 +5464,7 @@
                 }
               }
             },
-            "description": "INVALID_INPUT: `since` isn't a number, or `limit` isn't a whole number from 1 up"
+            "description": "INVALID_INPUT: `since` is missing or isn't a Unix time in milliseconds, or `limit` isn't a whole number from 1 up"
           }
         }
       }

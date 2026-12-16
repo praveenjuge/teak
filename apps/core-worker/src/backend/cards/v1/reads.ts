@@ -583,10 +583,17 @@ const listCardChanges = Effect.fn("v1.listCardChanges")(function* (
   ctx: ReadContext,
   call: V1Call
 ) {
+  if (!call.query.has("since")) {
+    return yield* Effect.fail(
+      invalidInput("Query parameter `since` is required")
+    );
+  }
   const since = parseTimestampQuery(call.query.get("since"));
   if (!(typeof since === "number" && Number.isFinite(since))) {
     return yield* Effect.fail(
-      invalidInput("Query parameter `since` must be a number")
+      invalidInput(
+        "Query parameter `since` must be a Unix time in milliseconds"
+      )
     );
   }
   const limit = parseLimit(call.query.get("limit"));

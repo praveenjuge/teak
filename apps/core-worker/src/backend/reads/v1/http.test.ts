@@ -93,6 +93,24 @@ describe("/v1 through the HttpApi contract", () => {
     expect(vaultCalls).toBe(5);
   });
 
+  test("says a missing parameter is required, and what a time takes", async () => {
+    expect(await call("GET", "/v1/cards/changes")).toEqual({
+      status: 400,
+      body: {
+        code: "INVALID_INPUT",
+        error: "Query parameter `since` is required",
+      },
+    });
+    expect(await call("GET", "/v1/cards/changes?since=yesterday")).toEqual({
+      status: 400,
+      body: {
+        code: "INVALID_INPUT",
+        error: "Query parameter `since` must be a Unix time in milliseconds",
+      },
+    });
+    expect(vaultCalls).toBe(0);
+  });
+
   test("a body keeps the vault's answer, whatever its content type", async () => {
     expect(
       await call("POST", "/v1/cards", { body: JSON.stringify({ content: 5 }) })
