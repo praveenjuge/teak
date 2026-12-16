@@ -2,7 +2,7 @@
 
 import { mock, spyOn } from "bun:test";
 import { afterEach, beforeEach, describe, expect, it } from "@teak/effect-test";
-import { Effect, Fiber, Stream } from "effect";
+import { Effect, Fiber, Schedule, Stream } from "effect";
 import type { Browser } from "wxt/browser";
 import { makeContextMenuBuilder } from "../../lib/contextMenus";
 import {
@@ -42,6 +42,24 @@ const store = (values: Record<string, unknown>) => {
 };
 
 const settle = Effect.sleep("10 millis");
+
+/**
+ * Waits for work the test can't join (a storage event loads a catalog,
+ * then the menus rebuild) by its outcome, not a guessed delay: a busy CI
+ * runner can take longer than any fixed sleep.
+ */
+const until = (done: () => boolean) =>
+  Effect.sync(done).pipe(
+    Effect.repeat({ until: (ok) => ok, schedule: Schedule.spaced("5 millis") }),
+    Effect.timeoutOrElse({
+      duration: "5 seconds",
+      orElse: () => Effect.die(new Error("timed out waiting")),
+    })
+  );
+
+const PSEUDO_TITLE = /^\[.*Ţéáķ ~+\]$/u;
+const isPseudo = (menu: { title?: string }) =>
+  PSEUDO_TITLE.test(menu.title ?? "");
 
 beforeEach(() => {
   listeners = new Set();
@@ -142,16 +160,14 @@ describe("context menus", () => {
       ]);
 
       store({ [LOCALE_OVERRIDE_KEY]: "en-XA" });
-      yield* settle;
-      yield* locale.ready;
-      yield* settle;
+      yield* until(() => menus.length === 3 && menus.every(isPseudo));
       expect(menus.map((menu) => menu.id)).toEqual([
         "save-page",
         "save-asset",
         "save-text",
       ]);
       for (const menu of menus) {
-        expect(menu.title).toMatch(/^\[.*Ţéáķ ~+\]$/u);
+        expect(menu.title).toMatch(PSEUDO_TITLE);
       }
       expect((yield* locale.current).locale).toBe("en-XA");
     }).pipe(Effect.provide(BackgroundLocale.layer({ allowPseudo: true })))
