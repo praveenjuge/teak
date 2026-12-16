@@ -138,9 +138,10 @@ export const checkV1Query = (
 };
 
 /**
- * A refused parameter's message: its field's own `message` when it has
- * one (one sentence whatever is wrong, as the vault words it), otherwise
- * the first problem's message, which a check words in full.
+ * A refused parameter's message: its field's `missing` when it was left
+ * out and has one, else its own `message` when it has one (one sentence
+ * whatever is wrong, as the vault words it), otherwise the first
+ * problem's message, which a check words in full.
  */
 const explainQueryIssue = (
   id: PublicApiOperationId,
@@ -157,14 +158,21 @@ const explainQueryIssue = (
   if (name === undefined) {
     return leafMessage(first);
   }
+  const inner = first._tag === "Pointer" ? first.issue : first;
   const field = queryFieldsOf(id)[name] as Schema.Top | undefined;
+  const missing =
+    inner._tag === "MissingKey" && field
+      ? SchemaAST.resolveAt<string>("missing")(field.ast)
+      : undefined;
+  if (typeof missing === "string") {
+    return missing;
+  }
   const message = field
     ? SchemaAST.resolveAt<string>("message")(field.ast)
     : undefined;
   if (typeof message === "string") {
     return message;
   }
-  const inner = first._tag === "Pointer" ? first.issue : first;
   return inner._tag === "Filter"
     ? leafMessage(first)
     : `Query parameter \`${name}\` is invalid`;

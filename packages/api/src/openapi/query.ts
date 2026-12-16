@@ -6,6 +6,9 @@ import type { QueryReading } from "../requestCheck";
 export const refused = (name: string, problem: string) =>
   `Query parameter \`${name}\` ${problem}`;
 
+/** The problem with a time parameter that isn't a Unix time. */
+export const UNIX_MS = "must be a Unix time in milliseconds";
+
 /**
  * Text the vault trims, and leaves out when blank (`parseOptionalString`).
  */

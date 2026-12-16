@@ -214,6 +214,15 @@ describe("GET /v1/cards", () => {
         "Query parameter `include` must contain only: content, metadata, processing",
       ],
       ["/v1/cards?cursor=not-ours", "Query parameter `cursor` is invalid"],
+      [
+        "/v1/cards?createdAfter=yesterday",
+        "Query parameter `createdAfter` must be a Unix time in milliseconds",
+      ],
+      ["/v1/cards/changes", "Query parameter `since` is required"],
+      [
+        "/v1/cards/changes?since=2026-01-01",
+        "Query parameter `since` must be a Unix time in milliseconds",
+      ],
     ];
     for (const [path, error] of cases) {
       expect(await v1(path)).toEqual({
