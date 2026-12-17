@@ -9,10 +9,20 @@ const block = (selector: string) => {
   return css.slice(start, css.indexOf("\n}", start));
 };
 
-const token = (scope: string, name: string) => {
-  const match = block(scope).match(
-    new RegExp(`--${name}: oklch\\(([\\d.]+) ([\\d.]+) ([\\d.]+)\\)`)
-  );
+const ALIAS = /^var\(--([\w-]+)\)$/;
+const OKLCH = /^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/;
+
+const token = (scope: string, name: string): [number, number, number] => {
+  const prefix = `  --${name}: `;
+  const line = block(scope)
+    .split("\n")
+    .find((entry) => entry.startsWith(prefix));
+  const value = line?.slice(prefix.length).replace(/;$/, "") ?? "";
+  const alias = value.match(ALIAS);
+  if (alias?.[1]) {
+    return token(scope, alias[1]);
+  }
+  const match = value.match(OKLCH);
   if (!match) {
     throw new Error(`No --${name} in ${scope}`);
   }
@@ -52,5 +62,19 @@ describe("keyboard focus ring", () => {
       expect(contrast(ring, token(scope, "background"))).toBeGreaterThan(3);
       expect(contrast(ring, token(scope, "primary"))).toBeGreaterThan(3);
     }
+  });
+});
+
+describe("Teak red as text", () => {
+  test("is at least 4.5:1 on the page and cards, in light and dark", () => {
+    for (const scope of [":root", ".dark"]) {
+      const text = token(scope, "primary-text");
+      expect(contrast(text, token(scope, "background"))).toBeGreaterThan(4.5);
+      expect(contrast(text, token(scope, "card"))).toBeGreaterThan(4.5);
+    }
+  });
+
+  test("is what text-primary uses", () => {
+    expect(css).toContain("--text-color-primary: var(--primary-text);");
   });
 });
