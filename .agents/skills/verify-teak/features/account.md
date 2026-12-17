@@ -64,6 +64,7 @@ Preconditions: signed in ([sign-in](./account.md#sign-in-and-sign-out)); no key 
 - **Revoked key stops.** `bun .agents/skills/verify-teak/scripts/api-key.ts mint` (listed "verify-teak"), `check` → 200; revoke it in the list: `check` → 401 within 15 s; `revoke` clears the file. Revoke every key the run made.
 - **Back from checkout.** `/settings/plan?checkout=success`: free shows "Finishing your upgrade. This takes a few seconds."; Pro shows "Welcome to Pro!" and drops the param. Real checkout needs Polar (not local).
 - **Focus.** Tab on `/settings`: "Skip to content"; Enter, Tab: "Sign out", URL unchanged. The ring shows at once on "Upgrade to Pro" (light and dark).
+- **Red text.** At 390 px dark, the footer's "@praveenjuge" and Integrations' "API docs" compute `oklch(0.7 0.18 25)` while "Upgrade to Pro" keeps its `oklch(0.58 0.22 27)` fill; light mode keeps `oklch(0.58 0.22 27)` for both. axe `color-contrast` (`node_modules/axe-core/axe.min.js`, a context with `bypassCSP: true`) finds nothing on Settings in either theme.
 - **Phone.** 390 px German: summaries wrap, never "…"; the email breaks only before `@`.
 
 **Gotchas:**

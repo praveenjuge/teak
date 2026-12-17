@@ -21,6 +21,7 @@ const TOKENS = [
   "--popover-foreground",
   "--primary",
   "--primary-foreground",
+  "--primary-text",
   "--secondary",
   "--secondary-foreground",
   "--muted",
