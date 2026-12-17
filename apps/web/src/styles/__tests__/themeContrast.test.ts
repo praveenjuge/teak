@@ -9,16 +9,20 @@ const block = (selector: string) => {
   return css.slice(start, css.indexOf("\n}", start));
 };
 
+const ALIAS = /^var\(--([\w-]+)\)$/;
+const OKLCH = /^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/;
+
 const token = (scope: string, name: string): [number, number, number] => {
-  const alias = block(scope).match(
-    new RegExp(`--${name}: var\\(--([\\w-]+)\\)`)
-  );
+  const prefix = `  --${name}: `;
+  const line = block(scope)
+    .split("\n")
+    .find((entry) => entry.startsWith(prefix));
+  const value = line?.slice(prefix.length).replace(/;$/, "") ?? "";
+  const alias = value.match(ALIAS);
   if (alias?.[1]) {
     return token(scope, alias[1]);
   }
-  const match = block(scope).match(
-    new RegExp(`--${name}: oklch\\(([\\d.]+) ([\\d.]+) ([\\d.]+)\\)`)
-  );
+  const match = value.match(OKLCH);
   if (!match) {
     throw new Error(`No --${name} in ${scope}`);
   }
