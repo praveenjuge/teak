@@ -28,6 +28,7 @@ import { TeakClient, type TeakEffectClient } from "teak-sdk/effect";
 import {
   CliError,
   ConfirmationRequiredError,
+  findCardIdHint,
   InvalidArgumentError,
 } from "./errors";
 import {
@@ -287,14 +288,7 @@ const writeBatch = (
                 }),
               ]
             : []),
-          ...(missing && report.noun === "cards"
-            ? [
-                text("errors.next.findCardId", {
-                  search: 'teak search "<words>"',
-                  trash: "teak trash",
-                }),
-              ]
-            : []),
+          ...(missing && report.noun === "cards" ? [findCardIdHint()] : []),
         ].join("\n")}\n`
       );
     }

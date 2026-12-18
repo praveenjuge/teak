@@ -905,13 +905,15 @@ describe("teak design rules", () => {
     );
     const mixed = await teak("archive", "card_a", "nope", "busy");
     expect(mixed.code).toBe(EXIT.notFound);
-    expect(mixed.stderr.trim().split("\n")).toEqual([
+    const lines = mixed.stderr.trim().split("\n");
+    expect(lines.slice(0, 4)).toEqual([
       "nope: Card not found",
       "busy: Failed to archive card",
       "1 of 3 cards done; 2 failed.",
       "Retry the failed ones: teak archive busy",
-      'Find a card\'s id with: teak search "<words>" (or teak trash for cards in Trash)',
     ]);
+    expect(lines[4]).toStartWith("Find a card's id with: teak search");
+    expect(lines).toHaveLength(5);
     const missing = await teak("rm", "nope");
     expect(missing.stderr).not.toContain("Retry");
     expect(missing.stderr).toContain("Find a card's id with");
