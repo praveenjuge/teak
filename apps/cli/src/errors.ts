@@ -136,6 +136,13 @@ const takesCardIds = (command?: string) =>
 const helpCommand = (command?: string) =>
   `teak${command ? ` ${command}` : ""} --help`;
 
+/** How to find a card's id after one wasn't found. */
+export const findCardIdHint = () =>
+  text("errors.next.findCardId", {
+    search: 'teak search "<words>"',
+    trash: "teak trash",
+  });
+
 export const nextStepFor = (
   error: unknown,
   context: ErrorContext
@@ -181,10 +188,7 @@ export const nextStepFor = (
       return error.code === "NOT_FOUND" &&
         context.ids?.length &&
         takesCardIds(context.command)
-        ? text("errors.next.findCardId", {
-            search: 'teak search "<words>"',
-            trash: "teak trash",
-          })
+        ? findCardIdHint()
         : undefined;
     default:
       return;

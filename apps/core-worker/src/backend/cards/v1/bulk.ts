@@ -223,10 +223,7 @@ const runItem = (
     case "update": {
       const cardId = String(payload.cardId ?? "");
       if (!isCardId(cardId)) {
-        throw refuse(
-          "INVALID_INPUT",
-          "Each update item must include a valid `cardId`"
-        );
+        throw refuse("NOT_FOUND", "Card not found");
       }
       const tags = bulkItemTags(payload);
       const tagError = explainInvalidTags(tags);
@@ -261,10 +258,7 @@ const runItem = (
     default: {
       const cardId = String(payload.cardId ?? "");
       if (!isCardId(cardId)) {
-        throw refuse(
-          "INVALID_INPUT",
-          "Each bulk item must include a valid `cardId`"
-        );
+        throw refuse("NOT_FOUND", "Card not found");
       }
       let action: BulkCardAction = operation;
       if (operation === "favorite") {

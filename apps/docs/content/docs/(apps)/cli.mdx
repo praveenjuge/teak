@@ -97,7 +97,7 @@ Saving a link already in Teak [re-saves that card](/docs/api#saving-a-link-again
 
 `teak rm` trashes cards, `teak restore` brings them back, and `teak trash` lists them. `teak rm --permanent` deletes for good; it asks in a terminal and needs `--yes` in scripts. `teak archive` and `teak unarchive` move cards in and out of Archive, and `teak ls --archived` lists them.
 
-These take up to 100 IDs and print what worked, then on stderr each failure with why and a retry command (`--json` adds `failed` and `summary`). Any failure exits non-zero.
+These take up to 100 IDs and print what worked, then on stderr each failure with why and a command that retries the ones worth retrying; an ID that isn't found gets a hint to find the right one instead (`--json` adds `failed` and `summary`). Any failure exits non-zero.
 
 ### Hidden cards
 

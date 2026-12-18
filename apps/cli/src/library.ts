@@ -28,6 +28,7 @@ import { TeakClient, type TeakEffectClient } from "teak-sdk/effect";
 import {
   CliError,
   ConfirmationRequiredError,
+  findCardIdHint,
   InvalidArgumentError,
 } from "./errors";
 import {
@@ -153,6 +154,8 @@ export const confirmed = <E = never, R = never>(
 interface CardFailure {
   error: unknown;
   id: string;
+  /** The bulk route answered for this id that it isn't a card. */
+  missing?: true;
 }
 
 const eachCard = <E, R>(
@@ -212,6 +215,9 @@ const bulkEach = (
               result?.status === "error" ? result.error : undefined
             ),
             id,
+            ...(result?.status === "error" && result.code === "NOT_FOUND"
+              ? { missing: true as const }
+              : {}),
           });
         }
       }
@@ -227,6 +233,10 @@ const failureJson = ({ error, id }: CardFailure) => ({
   id,
   message: failureMessage(error),
 });
+
+// Only a per-item answer from the bulk route says the id isn't a card; a 404
+// for a whole request can also mean a wrong --api-url, so that stays retryable.
+const isMissingItem = ({ missing }: CardFailure) => missing === true;
 
 export const shellArg = (value: string) =>
   /^[\w.:/@%+=-]+$/.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
@@ -263,6 +273,10 @@ const writeBatch = (
       return;
     }
     if (!options.json) {
+      // An id that isn't found fails the same way every time, so the retry
+      // leaves it out and a card batch says how to find the right id instead.
+      const missing = failed.some(isMissingItem);
+      const retryable = failed.filter((failure) => !isMissingItem(failure));
       yield* stderr(
         `${[
           ...failed.map(({ error, id }) =>
@@ -273,9 +287,14 @@ const writeBatch = (
             total: summary.total,
             failed: summary.failed,
           }),
-          text("batch.retry", {
-            command: `teak${targetFlags(options)} ${report.retry(failed.map(({ id }) => id))}`,
-          }),
+          ...(retryable.length > 0
+            ? [
+                text("batch.retry", {
+                  command: `teak${targetFlags(options)} ${report.retry(retryable.map(({ id }) => id))}`,
+                }),
+              ]
+            : []),
+          ...(missing && report.noun === "cards" ? [findCardIdHint()] : []),
         ].join("\n")}\n`
       );
     }

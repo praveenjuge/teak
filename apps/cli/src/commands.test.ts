@@ -884,21 +884,64 @@ describe("teak design rules", () => {
   test("a partly failed batch counts the failures and prints the retry", async () => {
     routes.set(
       "POST /v1/cards/bulk",
-      bulkAnswers({ gone: ["NOT_FOUND", "Card not found"] })
+      bulkAnswers({ busy: ["INTERNAL_ERROR", "Failed to restore card"] })
     );
-    const result = await teak("restore", "card_a", "gone");
+    const result = await teak("restore", "card_a", "busy");
     expect(result.stdout.trim()).toBe("Restored card_a");
     expect(result.stderr.trim().split("\n")).toEqual([
-      "gone: Card not found",
+      "busy: Failed to restore card",
       "1 of 2 cards done; 1 failed.",
-      "Retry the failed ones: teak restore gone",
+      "Retry the failed ones: teak restore busy",
     ]);
+  });
+
+  test("an id that isn't found isn't retried; the batch says how to find ids", async () => {
+    routes.set(
+      "POST /v1/cards/bulk",
+      bulkAnswers({
+        busy: ["INTERNAL_ERROR", "Failed to archive card"],
+        nope: ["NOT_FOUND", "Card not found"],
+      })
+    );
+    const mixed = await teak("archive", "card_a", "nope", "busy");
+    expect(mixed.code).toBe(EXIT.notFound);
+    const lines = mixed.stderr.trim().split("\n");
+    expect(lines.slice(0, 4)).toEqual([
+      "nope: Card not found",
+      "busy: Failed to archive card",
+      "1 of 3 cards done; 2 failed.",
+      "Retry the failed ones: teak archive busy",
+    ]);
+    expect(lines[4]).toStartWith("Find a card's id with: teak search");
+    expect(lines).toHaveLength(5);
+    const missing = await teak("rm", "nope");
+    expect(missing.stderr).not.toContain("Retry");
+    expect(missing.stderr).toContain("Find a card's id with");
+  });
+
+  test("a bulk route that answers 404 as a whole is retried, not called a missing card", async () => {
+    routes.set("POST /v1/cards/bulk", () =>
+      json({ code: "NOT_FOUND", error: "No such route" }, 404)
+    );
+    const result = await teak("archive", "card_a");
+    expect(result.stderr).toContain(
+      "Retry the failed ones: teak archive card_a"
+    );
+    expect(result.stderr).not.toContain("Find a card's id with");
+  });
+
+  test("a 404 on a one-card-at-a-time batch stays retryable", async () => {
+    const result = await teak("refresh", "card_a");
+    expect(result.stderr).toContain(
+      "Retry the failed ones: teak refresh card_a"
+    );
+    expect(result.stderr).not.toContain("Find a card's id with");
   });
 
   test("a retry keeps an explicit --api-url and asks for the key again", async () => {
     routes.set(
       "POST /v1/cards/bulk",
-      bulkAnswers({ gone: ["NOT_FOUND", "Card not found"] })
+      bulkAnswers({ gone: ["INTERNAL_ERROR", "Failed to restore card"] })
     );
     const url = server.url.toString();
     const result = await teakWithEnv(

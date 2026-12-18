@@ -111,6 +111,35 @@ describe("POST /v1/cards/bulk", () => {
     expect(documents(world, vault.cardSearchDocuments)).toHaveLength(1);
   });
 
+  test("a mistyped id is a card that isn't found, like on the single-card routes", async () => {
+    const cardId = await createNote("kept");
+    for (const operation of ["delete", "restore", "archive", "update"]) {
+      const answer = await writeV1(world, "bulkCards", {
+        body: {
+          operation,
+          items: [
+            { cardId: "nope", content: "x" },
+            { cardId, content: "x" },
+          ],
+        },
+      });
+      expect(answer.status).toBe(200);
+      expect(answer.body.results).toEqual([
+        {
+          code: "NOT_FOUND",
+          error: "Card not found",
+          index: 0,
+          status: "error",
+        },
+        { cardId, index: 1, status: "success" },
+      ]);
+    }
+    const missing = await writeV1(world, "bulkCards", {
+      body: { operation: "archive", items: [{ cardId: "" }] },
+    });
+    expect(missing.body.results[0]).toMatchObject({ code: "INVALID_INPUT" });
+  });
+
   test("refuses `permanent`", async () => {
     const answer = await writeV1(world, "bulkCards", {
       body: { operation: "delete", items: [{ cardId: "x", permanent: true }] },
