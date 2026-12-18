@@ -919,6 +919,17 @@ describe("teak design rules", () => {
     expect(missing.stderr).toContain("Find a card's id with");
   });
 
+  test("a bulk route that answers 404 as a whole is retried, not called a missing card", async () => {
+    routes.set("POST /v1/cards/bulk", () =>
+      json({ code: "NOT_FOUND", error: "No such route" }, 404)
+    );
+    const result = await teak("archive", "card_a");
+    expect(result.stderr).toContain(
+      "Retry the failed ones: teak archive card_a"
+    );
+    expect(result.stderr).not.toContain("Find a card's id with");
+  });
+
   test("a retry keeps an explicit --api-url and asks for the key again", async () => {
     routes.set(
       "POST /v1/cards/bulk",

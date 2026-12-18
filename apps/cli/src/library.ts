@@ -154,6 +154,8 @@ export const confirmed = <E = never, R = never>(
 interface CardFailure {
   error: unknown;
   id: string;
+  /** The whole request failed, so the error says nothing about this id. */
+  request?: true;
 }
 
 const eachCard = <E, R>(
@@ -196,7 +198,13 @@ const bulkEach = (
         )
         .pipe(Effect.result);
       if (answer._tag === "Failure") {
-        failed.push(...chunk.map((id) => ({ error: answer.failure, id })));
+        failed.push(
+          ...chunk.map((id) => ({
+            error: answer.failure,
+            id,
+            request: true as const,
+          }))
+        );
         continue;
       }
       for (const [index, id] of chunk.entries()) {
@@ -229,8 +237,8 @@ const failureJson = ({ error, id }: CardFailure) => ({
   message: failureMessage(error),
 });
 
-const isNotFound = (error: unknown) =>
-  error instanceof TeakApiError && error.code === "NOT_FOUND";
+const isMissingItem = ({ error, request }: CardFailure) =>
+  !request && error instanceof TeakApiError && error.code === "NOT_FOUND";
 
 export const shellArg = (value: string) =>
   /^[\w.:/@%+=-]+$/.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
@@ -269,8 +277,8 @@ const writeBatch = (
     if (!options.json) {
       // An id that isn't found fails the same way every time, so the retry
       // leaves it out and a card batch says how to find the right id instead.
-      const missing = failed.some(({ error }) => isNotFound(error));
-      const retryable = failed.filter(({ error }) => !isNotFound(error));
+      const missing = failed.some(isMissingItem);
+      const retryable = failed.filter((failure) => !isMissingItem(failure));
       yield* stderr(
         `${[
           ...failed.map(({ error, id }) =>

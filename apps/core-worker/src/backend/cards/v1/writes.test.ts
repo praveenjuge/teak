@@ -117,16 +117,22 @@ describe("POST /v1/cards/bulk", () => {
       const answer = await writeV1(world, "bulkCards", {
         body: {
           operation,
-          items: [{ cardId: "nope", content: "x" }, { cardId }],
+          items: [
+            { cardId: "nope", content: "x" },
+            { cardId, content: "x" },
+          ],
         },
       });
       expect(answer.status).toBe(200);
-      expect(answer.body.results[0]).toEqual({
-        code: "NOT_FOUND",
-        error: "Card not found",
-        index: 0,
-        status: "error",
-      });
+      expect(answer.body.results).toEqual([
+        {
+          code: "NOT_FOUND",
+          error: "Card not found",
+          index: 0,
+          status: "error",
+        },
+        { cardId, index: 1, status: "success" },
+      ]);
     }
     const missing = await writeV1(world, "bulkCards", {
       body: { operation: "archive", items: [{ cardId: "" }] },
