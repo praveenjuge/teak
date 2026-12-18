@@ -154,8 +154,8 @@ export const confirmed = <E = never, R = never>(
 interface CardFailure {
   error: unknown;
   id: string;
-  /** The whole request failed, so the error says nothing about this id. */
-  request?: true;
+  /** The bulk route answered for this id that it isn't a card. */
+  missing?: true;
 }
 
 const eachCard = <E, R>(
@@ -198,13 +198,7 @@ const bulkEach = (
         )
         .pipe(Effect.result);
       if (answer._tag === "Failure") {
-        failed.push(
-          ...chunk.map((id) => ({
-            error: answer.failure,
-            id,
-            request: true as const,
-          }))
-        );
+        failed.push(...chunk.map((id) => ({ error: answer.failure, id })));
         continue;
       }
       for (const [index, id] of chunk.entries()) {
@@ -221,6 +215,9 @@ const bulkEach = (
               result?.status === "error" ? result.error : undefined
             ),
             id,
+            ...(result?.status === "error" && result.code === "NOT_FOUND"
+              ? { missing: true as const }
+              : {}),
           });
         }
       }
@@ -237,8 +234,9 @@ const failureJson = ({ error, id }: CardFailure) => ({
   message: failureMessage(error),
 });
 
-const isMissingItem = ({ error, request }: CardFailure) =>
-  !request && error instanceof TeakApiError && error.code === "NOT_FOUND";
+// Only a per-item answer from the bulk route says the id isn't a card; a 404
+// for a whole request can also mean a wrong --api-url, so that stays retryable.
+const isMissingItem = ({ missing }: CardFailure) => missing === true;
 
 export const shellArg = (value: string) =>
   /^[\w.:/@%+=-]+$/.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;

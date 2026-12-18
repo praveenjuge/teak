@@ -930,6 +930,14 @@ describe("teak design rules", () => {
     expect(result.stderr).not.toContain("Find a card's id with");
   });
 
+  test("a 404 on a one-card-at-a-time batch stays retryable", async () => {
+    const result = await teak("refresh", "card_a");
+    expect(result.stderr).toContain(
+      "Retry the failed ones: teak refresh card_a"
+    );
+    expect(result.stderr).not.toContain("Find a card's id with");
+  });
+
   test("a retry keeps an explicit --api-url and asks for the key again", async () => {
     routes.set(
       "POST /v1/cards/bulk",
