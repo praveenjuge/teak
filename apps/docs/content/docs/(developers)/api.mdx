@@ -434,7 +434,7 @@ Poll `GET /v1/tags/operations/:operationId` for `status` (`running`, `completed`
 - `addTags` and `removeTags`: `{ cardId, tags }`, up to 20 tags, any case. `removeTags` also clears Teak's tags.
 - `addToFolder` and `removeFromFolder`: `{ cardId, folderId }`, a manual folder. `moveToFolder`: `{ cardId, folderId, fromFolderId }`. It takes the card out of `fromFolderId`, or out of every other folder when you leave it out. Moving out of a smart folder only adds the card to `folderId`. A smart `folderId` fails with `SMART_FOLDER`.
 
-An item with any other field fails with `INVALID_INPUT`. Each item succeeds or fails on its own, with a `code` and `error`; the response lists each result and `failedIds` to retry.
+An item with any other field fails with `INVALID_INPUT`. A `cardId` that doesn't name one of your cards, mistyped or not, fails with `NOT_FOUND`, as on the single-card routes. Each item succeeds or fails on its own, with a `code` and `error`; the response lists each result and `failedIds`. Retrying a `NOT_FOUND` item won't help.
 
 ## Delete and restore cards
 

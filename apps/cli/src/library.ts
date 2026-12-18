@@ -228,6 +228,9 @@ const failureJson = ({ error, id }: CardFailure) => ({
   message: failureMessage(error),
 });
 
+const isNotFound = (error: unknown) =>
+  error instanceof TeakApiError && error.code === "NOT_FOUND";
+
 export const shellArg = (value: string) =>
   /^[\w.:/@%+=-]+$/.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
 
@@ -263,6 +266,10 @@ const writeBatch = (
       return;
     }
     if (!options.json) {
+      // An id that isn't found fails the same way every time, so the retry
+      // leaves it out and a card batch says how to find the right id instead.
+      const missing = failed.some(({ error }) => isNotFound(error));
+      const retryable = failed.filter(({ error }) => !isNotFound(error));
       yield* stderr(
         `${[
           ...failed.map(({ error, id }) =>
@@ -273,9 +280,21 @@ const writeBatch = (
             total: summary.total,
             failed: summary.failed,
           }),
-          text("batch.retry", {
-            command: `teak${targetFlags(options)} ${report.retry(failed.map(({ id }) => id))}`,
-          }),
+          ...(retryable.length > 0
+            ? [
+                text("batch.retry", {
+                  command: `teak${targetFlags(options)} ${report.retry(retryable.map(({ id }) => id))}`,
+                }),
+              ]
+            : []),
+          ...(missing && report.noun === "cards"
+            ? [
+                text("errors.next.findCardId", {
+                  search: 'teak search "<words>"',
+                  trash: "teak trash",
+                }),
+              ]
+            : []),
         ].join("\n")}\n`
       );
     }

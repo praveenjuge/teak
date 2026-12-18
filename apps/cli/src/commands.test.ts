@@ -884,21 +884,43 @@ describe("teak design rules", () => {
   test("a partly failed batch counts the failures and prints the retry", async () => {
     routes.set(
       "POST /v1/cards/bulk",
-      bulkAnswers({ gone: ["NOT_FOUND", "Card not found"] })
+      bulkAnswers({ busy: ["INTERNAL_ERROR", "Failed to restore card"] })
     );
-    const result = await teak("restore", "card_a", "gone");
+    const result = await teak("restore", "card_a", "busy");
     expect(result.stdout.trim()).toBe("Restored card_a");
     expect(result.stderr.trim().split("\n")).toEqual([
-      "gone: Card not found",
+      "busy: Failed to restore card",
       "1 of 2 cards done; 1 failed.",
-      "Retry the failed ones: teak restore gone",
+      "Retry the failed ones: teak restore busy",
     ]);
+  });
+
+  test("an id that isn't found isn't retried; the batch says how to find ids", async () => {
+    routes.set(
+      "POST /v1/cards/bulk",
+      bulkAnswers({
+        busy: ["INTERNAL_ERROR", "Failed to archive card"],
+        nope: ["NOT_FOUND", "Card not found"],
+      })
+    );
+    const mixed = await teak("archive", "card_a", "nope", "busy");
+    expect(mixed.code).toBe(EXIT.notFound);
+    expect(mixed.stderr.trim().split("\n")).toEqual([
+      "nope: Card not found",
+      "busy: Failed to archive card",
+      "1 of 3 cards done; 2 failed.",
+      "Retry the failed ones: teak archive busy",
+      'Find a card\'s id with: teak search "<words>" (or teak trash for cards in Trash)',
+    ]);
+    const missing = await teak("rm", "nope");
+    expect(missing.stderr).not.toContain("Retry");
+    expect(missing.stderr).toContain("Find a card's id with");
   });
 
   test("a retry keeps an explicit --api-url and asks for the key again", async () => {
     routes.set(
       "POST /v1/cards/bulk",
-      bulkAnswers({ gone: ["NOT_FOUND", "Card not found"] })
+      bulkAnswers({ gone: ["INTERNAL_ERROR", "Failed to restore card"] })
     );
     const url = server.url.toString();
     const result = await teakWithEnv(
