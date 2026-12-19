@@ -1,13 +1,20 @@
-import type { CardType } from "@teak/shared/constants";
+import { resolveLinkCardImage } from "../cards/linkCardImage";
+import type { CardWithUrls } from "../cards/types";
 
-// Tiles that show a picture: link previews, images, video posters and
-// document thumbnails. Notes, quotes, audio and palettes load nothing.
-const PICTURE_TYPES: ReadonlySet<CardType> = new Set([
-  "document",
-  "image",
-  "link",
-  "video",
-]);
+// Whether the card's tile shows a picture, as its card body picks one.
+const showsPicture = (card: CardWithUrls): boolean => {
+  switch (card.type) {
+    case "link":
+      return resolveLinkCardImage(card, false) !== undefined;
+    case "image":
+      return Boolean(card.thumbnailUrl ?? card.compactUrl ?? card.fileUrl);
+    case "video":
+    case "document":
+      return Boolean(card.thumbnailUrl);
+    default:
+      return false;
+  }
+};
 
 /**
  * The cards whose pictures load eagerly at high priority: the first `count`
@@ -16,7 +23,7 @@ const PICTURE_TYPES: ReadonlySet<CardType> = new Set([
  * leave the pictures below them lazy.
  */
 export const priorityCardIds = (
-  cards: readonly { id: string; type: CardType }[],
+  cards: readonly CardWithUrls[],
   count = 10,
   within = 20
 ): ReadonlySet<string> => {
@@ -25,7 +32,7 @@ export const priorityCardIds = (
     if (ids.size === count) {
       break;
     }
-    if (PICTURE_TYPES.has(card.type)) {
+    if (showsPicture(card)) {
       ids.add(card.id);
     }
   }
