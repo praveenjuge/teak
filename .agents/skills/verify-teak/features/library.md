@@ -157,7 +157,7 @@ User docs: [Features → Grid](../../../../apps/docs/content/docs/features.mdx#g
 
 The web grid has one layout: a 16 px gap, columns at least 168 px wide and at most five. Notes, quotes, palettes and audio are uncaptioned 4:3 tiles with a gray border. Images and videos keep their shape (3:4 to 16:9), unframed. Links and documents are framed cards with a footer: an icon, the name, one short detail (a price, a file type) and the card's marks. No card shows a pin; the Pinned row hides the footer.
 
-- `tile-note`, `tile-quote`, `tile-link`, `tile-document`, `tile-media`, `tile-palette`, `tile-audio`, `tile-marks`, `tile-states`, `tile-scroll-stable`
+- `tile-note`, `tile-quote`, `tile-link`, `tile-document`, `tile-media`, `tile-palette`, `tile-audio`, `tile-marks`, `tile-states`, `tile-scroll-stable`, `tile-first-pictures`
 
 **Reach it:**
 
@@ -173,10 +173,11 @@ The web grid has one layout: a 16 px gap, columns at least 168 px wide and at mo
 - **Done and favorite.** `POST /v1/cards/<id>/done` and `PATCH /v1/cards/<id>/favorite` `{"isFavorited":true}`: the footer ends with check and heart. `F` on a note or image puts the heart bottom right (done is the open card's `D`).
 - **Pinned.** `PATCH /v1/cards/<id>/pin` `{"isPinned":true}`: in "Pinned", no footer or pin mark.
 - **States.** Hover, "Select", focus + ArrowRight, and video hover; screenshot with 18 px around the card (Select sits outside).
+- **First pictures.** Signed in, fetch `/app/` with the session's cookies: the starter library opens with ten notes, yet the first picture tiles (the links in the third row) have `loading="eager"` and `fetchpriority="high"` in the HTML, at most ten of them and only among the first 20 cards. At 1355×900 every picture on screen is eager, and its request starts before the app's scripts run (`performance.getEntriesByName(<LCP url>)[0].startTime` about 0.2 s, not 0.9 s).
 
 **Gotchas:**
 
-- Link images load lazily and cards arrive in batches; scroll and wait before a screenshot.
+- Link images past the first pictures load lazily and cards arrive in batches; scroll and wait before a screenshot.
 - Link previews need the stack's Containers (x86-64 Docker or `TEAK_DEV_CONTAINERS=1`); without them links show their address as title.
 
 ## Card actions

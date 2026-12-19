@@ -54,6 +54,7 @@ import {
 } from "../lazyDialogs";
 import { BulkActionBar, type BulkBarFolder } from "../selection/BulkActionBar";
 import { ConfirmDialog } from "../ui/confirm-dialog";
+import { priorityCardIds } from "./gridPriority";
 import { useBulkDeleteForever, useSelectAllCards } from "./gridSelection";
 import { MasonryLayout } from "./MasonryLayout";
 
@@ -66,7 +67,6 @@ interface MasonryItem {
 const BATCH_SIZE = SEARCH_DEFAULT_CARD_LIMIT;
 const COPY_LINKS_TOAST_ID = "copy-links";
 const LOAD_MORE_ROOT_MARGIN = "200px 0px";
-const PRIORITY_CARD_COUNT = 10;
 
 const sameOrder = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((id, index) => id === b[index]);
@@ -679,9 +679,10 @@ export const MasonryGrid = memo(function MasonryGrid({
       items.push({ key: "add-form", data: "add-form" });
     }
 
-    for (const [index, card] of visibleCards.entries()) {
+    const priority = priorityCardIds(visibleCards);
+    for (const card of visibleCards) {
       items.push({
-        data: { card, isPriority: index < PRIORITY_CARD_COUNT },
+        data: { card, isPriority: priority.has(card.id) },
         key: card.id,
       });
     }
