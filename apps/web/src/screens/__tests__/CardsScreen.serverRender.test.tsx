@@ -31,6 +31,7 @@ async function renderArchive(
     isArchived: boolean;
     tags: string[];
     aiTags: string[];
+    thumbnailUrl?: string;
   }[]
 ) {
   const transport = await createAppTransport();
@@ -83,4 +84,30 @@ test("the seeded archive has one addressable tile per card before hydration", as
     },
   ]);
   expect(html.match(/data-card-id="example"/g)).toHaveLength(1);
+});
+
+test("pictures after a run of notes load first in the server HTML", async () => {
+  const card = (index: number, type: string) => ({
+    id: `${type}-${String(index)}`,
+    type,
+    content: `${type} ${String(index)}`,
+    createdAt: 100 - index,
+    updatedAt: 100 - index,
+    isArchived: true,
+    tags: [],
+    aiTags: [],
+    ...(type === "image"
+      ? { thumbnailUrl: `https://files.example/${String(index)}.webp` }
+      : {}),
+  });
+  const html = await renderArchive([
+    ...Array.from({ length: 10 }, (_, index) => card(index, "text")),
+    ...Array.from({ length: 3 }, (_, index) => card(10 + index, "image")),
+  ]);
+  const pictures = html.match(/<img[^>]*files\.example[^>]*>/g) ?? [];
+  expect(pictures).toHaveLength(3);
+  for (const picture of pictures) {
+    expect(picture).toContain('loading="eager"');
+    expect(picture).toMatch(/fetchpriority="high"/i);
+  }
 });
