@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import { EMULATOR_CLIENT_ID } from "../../../scripts/dev/local-stack/config.ts";
 import {
   createSession,
@@ -27,11 +26,15 @@ export const launchFile = (session: E2eSession) => {
 };
 
 const adb = (args: string[], input?: string) => {
-  const result = spawnSync("adb", args, { input, encoding: "utf8" });
-  if (result.status !== 0) {
-    throw new Error(`adb ${args.join(" ")} failed: ${result.stderr.trim()}`);
+  const result = Bun.spawnSync(["adb", ...args], {
+    stdin: input === undefined ? "ignore" : Buffer.from(input),
+  });
+  if (result.exitCode !== 0) {
+    throw new Error(
+      `adb ${args.join(" ")} failed: ${result.stderr.toString().trim()}`
+    );
   }
-  return result.stdout;
+  return result.stdout.toString();
 };
 
 if (import.meta.main) {

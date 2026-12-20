@@ -66,9 +66,22 @@ export const loggerLayer: Layer.Layer<never> = Logger.layer([
  * tracer stays Effect's own.
  */
 export const tracerLayer: Layer.Layer<never> = Layer.unwrap(
-  Effect.tryPromise(
-    () => import("@effect/platform-cloudflare/CloudflareTracer")
-  ).pipe(
+  Effect.tryPromise(() => import("cloudflare:workers")).pipe(
+    // A missing export reads as undefined outside workerd, Bun's test mocks
+    // included, so check for the tracing API itself.
+    Effect.filterOrFail(
+      (workers) =>
+        typeof Reflect.get(
+          new Object(Reflect.get(workers, "tracing")),
+          "startSpan"
+        ) === "function",
+      () => new Error("workerd tracing is unavailable")
+    ),
+    Effect.flatMap(() =>
+      Effect.tryPromise(
+        () => import("@effect/platform-cloudflare/CloudflareTracer")
+      )
+    ),
     // Building it throws where workerd's tracing or AsyncLocalStorage is
     // missing; Effect's own tracer stays then.
     Effect.flatMap((tracer) => Effect.try(() => tracer.make())),

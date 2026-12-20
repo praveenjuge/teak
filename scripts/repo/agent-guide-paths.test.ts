@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -10,11 +9,11 @@ const UNCHECKED =
   /[*<>{}…]|\.\.\.|\.agents\/\.state\/|\/(?:\.output|\.e2e|node_modules|dist)(?:\/|$)|\.env|\.dev\.vars/;
 
 const trackedFiles = (pattern: string): string[] => {
-  const result = execFileSync("git", ["ls-files", "-z", pattern], {
-    cwd: ROOT,
-    encoding: "utf-8",
-  });
-  return result.split("\0").filter(Boolean);
+  const git = Bun.spawnSync(["git", "ls-files", "-z", pattern], { cwd: ROOT });
+  if (git.exitCode !== 0) {
+    throw new Error(`git ls-files ${pattern} failed: ${git.stderr.toString()}`);
+  }
+  return git.stdout.toString().split("\0").filter(Boolean);
 };
 
 const guideFiles = (): string[] =>

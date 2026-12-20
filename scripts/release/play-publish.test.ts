@@ -35,7 +35,7 @@ const config = await Effect.runPromise(
   loadConfig(repoRoot).pipe(Effect.provide(ScriptServices))
 );
 const sha256 = (bytes: Uint8Array) =>
-  crypto.createHash("sha256").update(bytes).digest("hex");
+  Bun.CryptoHasher.hash("sha256", bytes, "hex");
 const imageHashes: ImageHashes = Object.fromEntries(
   config.imageSets.map(({ type, files }) => [
     type,

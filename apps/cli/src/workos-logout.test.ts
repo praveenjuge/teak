@@ -1,5 +1,4 @@
 import { afterAll, expect, test } from "bun:test";
-import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { platform, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -81,7 +80,7 @@ test.each([204, 200, 302, 401, 503])(
     const file = join(
       directory,
       "teak",
-      `credentials-${createHash("sha256").update(server.url.origin).digest("hex")}.json`
+      `credentials-${Bun.CryptoHasher.hash("sha256", server.url.origin, "hex")}.json`
     );
     const original = JSON.stringify({
       accessToken: "signed-access",
@@ -131,7 +130,7 @@ test.each([204, 503])(
     const file = join(
       directory,
       "teak",
-      `credentials-${createHash("sha256").update(server.url.origin).digest("hex")}.json`
+      `credentials-${Bun.CryptoHasher.hash("sha256", server.url.origin, "hex")}.json`
     );
     writeFileSync(
       file,
@@ -178,7 +177,7 @@ test.each([0, 1])(
     const file = join(
       directory,
       "teak",
-      `credentials-${createHash("sha256").update(server.url.origin).digest("hex")}.json`
+      `credentials-${Bun.CryptoHasher.hash("sha256", server.url.origin, "hex")}.json`
     );
     const original = {
       accessToken: "signed-access",
@@ -255,7 +254,7 @@ test.each([
     const file = join(
       directory,
       "teak",
-      `credentials-${createHash("sha256").update(server.url.origin).digest("hex")}.json`
+      `credentials-${Bun.CryptoHasher.hash("sha256", server.url.origin, "hex")}.json`
     );
     const original = JSON.stringify({
       accessToken: "signed-access",

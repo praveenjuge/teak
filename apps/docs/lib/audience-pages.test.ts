@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {
   AUDIENCE_PAGE_LIST,
@@ -15,16 +15,14 @@ const pagesDir = path.join(import.meta.dir, "..", "pages");
 const docsDir = path.join(import.meta.dir, "..", "content", "docs");
 
 const docsFiles = new Map(
-  readdirSync(docsDir, { recursive: true, encoding: "utf8" })
-    .filter((file) => file.endsWith(".mdx"))
-    .map((file) => [
-      `/docs/${file
-        .replace(/\.mdx$/, "")
-        .split(path.sep)
-        .filter((part) => !part.startsWith("("))
-        .join("/")}`,
-      path.join(docsDir, file),
-    ])
+  [...new Bun.Glob("**/*.mdx").scanSync(docsDir)].map((file) => [
+    `/docs/${file
+      .replace(/\.mdx$/, "")
+      .split(path.sep)
+      .filter((part) => !part.startsWith("("))
+      .join("/")}`,
+    path.join(docsDir, file),
+  ])
 );
 
 const headingAnchors = (file: string) =>

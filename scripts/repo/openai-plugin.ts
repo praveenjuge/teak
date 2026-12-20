@@ -1,6 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { strToU8, zipSync } from "fflate";
 import plugin from "../../plugins/teak/.claude-plugin/plugin.json";
 import mcp from "../../plugins/teak/.mcp.json";
 
@@ -133,7 +132,7 @@ const marketplace = {
   ],
 };
 
-const json = (value: unknown) => strToU8(`${JSON.stringify(value, null, 2)}\n`);
+const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 
 function pluginFiles() {
   return {
@@ -152,8 +151,17 @@ function pluginFiles() {
   };
 }
 
+// A fixed timestamp keeps teak.zip byte-for-byte the same between builds.
+const ZIP_TIME = new Date(2000, 0, 1).getTime();
+
 export function openAIPluginZip(files = pluginFiles()) {
-  return zipSync(files, { mtime: new Date(2000, 0, 1) });
+  const entries = Object.entries(files).map(([name, data]) => [
+    name,
+    new File([data], name, { lastModified: ZIP_TIME }),
+  ]);
+  return new Bun.Archive(Object.fromEntries(entries), {
+    format: "zip",
+  }).bytes();
 }
 
 if (import.meta.main) {
@@ -167,5 +175,5 @@ if (import.meta.main) {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, data);
   }
-  writeFileSync(join(out, "teak.zip"), openAIPluginZip(files));
+  await Bun.write(join(out, "teak.zip"), await openAIPluginZip(files));
 }

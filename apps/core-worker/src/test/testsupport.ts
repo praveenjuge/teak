@@ -1,4 +1,4 @@
-import { crc32, deflateSync } from "node:zlib";
+import { deflateSync } from "node:zlib";
 import { Cause, Effect, Semaphore } from "effect";
 import { tryCall } from "../boundary/call";
 import { ObjectDeletionGate } from "../deletionGate";
@@ -10,7 +10,7 @@ const pngChunk = (type: string, data: Uint8Array): Uint8Array => {
   out.set(new TextEncoder().encode(type), 4);
   out.set(data, 8);
   const typed = out.subarray(4, 8 + data.length);
-  view.setUint32(8 + data.length, crc32(typed));
+  view.setUint32(8 + data.length, Bun.hash.crc32(typed));
   return out;
 };
 

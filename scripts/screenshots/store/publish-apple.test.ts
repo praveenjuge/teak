@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { createHash } from "node:crypto";
 import {
   chmodSync,
   mkdirSync,
@@ -56,7 +55,7 @@ function run(
   writeFileSync(path.join(assets, "01-library.png"), bytes);
   const attributes = {
     fileName: "01-library.png",
-    sourceFileChecksum: createHash("md5").update(bytes).digest("hex"),
+    sourceFileChecksum: Bun.CryptoHasher.hash("md5", bytes, "hex"),
     assetDeliveryState: { state: assetFails ? "FAILED" : "COMPLETE" },
   };
   const remote = {

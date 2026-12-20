@@ -3,12 +3,7 @@
  * keychain, provisioning profiles, the archive, the signed App Store
  * package, its checks, dSYMs for PostHog, and the handoff to the submit job.
  */
-import {
-  createHash,
-  createPublicKey,
-  randomUUID,
-  X509Certificate,
-} from "node:crypto";
+import { createPublicKey, randomUUID, X509Certificate } from "node:crypto";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { Console, Effect, FileSystem } from "effect";
@@ -46,7 +41,7 @@ import {
 } from "./shared.ts";
 
 const sha256 = (bytes: Uint8Array) =>
-  createHash("sha256").update(bytes).digest("hex");
+  Bun.CryptoHasher.hash("sha256", bytes, "hex");
 
 /** The SHA-256 of a PEM private key's public half (SPKI, DER). */
 export const privateKeyHash = (pem: string) =>

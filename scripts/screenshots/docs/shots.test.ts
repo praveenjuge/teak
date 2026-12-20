@@ -18,8 +18,7 @@ const blogDir = path.join(root, "apps/docs/content/blog");
 const blogImagesDir = path.join(root, BLOG_IMAGES);
 const blogShots = SHOTS.filter((shot) => shot.out === BLOG_IMAGES);
 
-const pages = readdirSync(docsDir, { recursive: true, encoding: "utf8" })
-  .filter((file) => file.endsWith(".mdx"))
+const pages = [...new Bun.Glob("**/*.mdx").scanSync(docsDir)]
   .map((file) => file.split(path.sep).join("/"))
   // Blume never routes a file or folder whose name starts with `_`.
   .filter((file) => !file.split("/").some((part) => part.startsWith("_")))

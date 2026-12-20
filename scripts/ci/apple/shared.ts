@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { Effect, FileSystem, Schema } from "effect";
 import { ScriptFailure } from "../../lib/runtime.ts";
@@ -166,7 +165,7 @@ export const sha256File = Effect.fn("apple.sha256File")(function* (
         () => new ScriptFailure({ message: `Could not read ${path}.` })
       )
     );
-  return createHash("sha256").update(bytes).digest("hex");
+  return Bun.CryptoHasher.hash("sha256", bytes, "hex");
 });
 
 export const manifestName = (slug: string, version: string) =>
