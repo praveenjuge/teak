@@ -7,6 +7,7 @@ import { Effect, Option } from "effect";
 import { isAppPath, legacyHostRedirect } from "./lib/legacyHost";
 import { analyticsProxy } from "./server/analyticsProxy";
 import { readV1ThroughCoreWorker } from "./server/coreWorker";
+import { keepsLinkHint, sendScriptsAsEarlyHints } from "./server/earlyHints";
 import { reportRequestFailure, requestAnnotations } from "./server/errorReport";
 import { missingAssetResponse } from "./server/missingAsset";
 import { runWeb } from "./server/runtime";
@@ -49,12 +50,10 @@ const serve = Effect.fn("web.request")(
     const handled = handle(request, {
       context: { nonce },
       // Cloudflare turns a page's preload and preconnect `Link` headers
-      // into 103 Early Hints for the next visit, so the stylesheet, font
-      // and files host start loading before the page is rendered.
-      responseLinkHeader: {
-        filter: ({ hint }) =>
-          hint.rel === "preload" || hint.rel === "preconnect",
-      },
+      // into 103 Early Hints for the next visit, so the stylesheet, font,
+      // files host and main scripts start loading before the page is
+      // rendered (server/earlyHints.ts).
+      responseLinkHeader: { filter: keepsLinkHint },
     });
     const response =
       handled instanceof Response
@@ -64,7 +63,9 @@ const serve = Effect.fn("web.request")(
       "http.response.status_code",
       response.status
     );
-    return withSecurityHeaders(response, nonce);
+    const secured = withSecurityHeaders(response, nonce);
+    sendScriptsAsEarlyHints(secured.headers);
+    return secured;
   },
   (effect, request) =>
     effect.pipe(
