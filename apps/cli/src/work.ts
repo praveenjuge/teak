@@ -275,7 +275,7 @@ const bulkRetry = (
       continue;
     }
     const index = typeof item.index === "number" ? item.index : position;
-    const cardId = (items[index] as { cardId?: unknown } | null)?.cardId;
+    const cardId = (items.at(index) as { cardId?: unknown } | null)?.cardId;
     if (typeof cardId === "string" && cardId) {
       missing.add(cardId);
     }

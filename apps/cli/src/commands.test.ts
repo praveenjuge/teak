@@ -728,17 +728,17 @@ describe("teak batch and fallback behavior", () => {
         nope: ["NOT_FOUND", "Card not found"],
       })
     );
-    const input = join(workDirectory, "bulk-archive.json");
-    writeFileSync(
-      input,
+    const result = await teakWithStdin(
       JSON.stringify([
         { cardId: "card_a" },
         { cardId: "nope" },
         { cardId: "busy" },
-      ])
+      ]),
+      false,
+      "cards",
+      "bulk",
+      "archive"
     );
-
-    const result = await teak("cards", "bulk", "archive", "--file", input);
 
     expect(result.code).toBe(EXIT.api);
     expect(result.stdout).toBe("[0] card_a\n");
@@ -770,13 +770,13 @@ describe("teak batch and fallback behavior", () => {
         summary: { failed: 1, succeeded: 0, total: 1 },
       })
     );
-    const input = join(workDirectory, "bulk-folder.json");
-    writeFileSync(
-      input,
-      JSON.stringify([{ cardId: "card_a", folderId: "gone" }])
+    const result = await teakWithStdin(
+      JSON.stringify([{ cardId: "card_a", folderId: "gone" }]),
+      false,
+      "cards",
+      "bulk",
+      "addToFolder"
     );
-
-    const result = await teak("cards", "bulk", "addToFolder", "--file", input);
 
     expect(result.stderr).toContain(
       "Retry just the failed cards (card_a) with their items in a new file."
@@ -789,10 +789,13 @@ describe("teak batch and fallback behavior", () => {
       "POST /v1/cards/bulk",
       bulkAnswers({ nope: ["NOT_FOUND", "Card not found"] })
     );
-    const input = join(workDirectory, "bulk-missing.json");
-    writeFileSync(input, JSON.stringify([{ cardId: "nope" }]));
-
-    const result = await teak("cards", "bulk", "delete", "--file", input);
+    const result = await teakWithStdin(
+      JSON.stringify([{ cardId: "nope" }]),
+      false,
+      "cards",
+      "bulk",
+      "delete"
+    );
 
     expect(result.stderr).not.toContain("Retry");
     expect(result.stderr).toContain("Find a card's id with:");
