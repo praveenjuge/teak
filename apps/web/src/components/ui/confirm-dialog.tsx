@@ -3,7 +3,7 @@ import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { AlertDialog } from "effect/ui/kit/AlertDialog";
 import * as UiSchema from "effect/ui/UiSchema";
-import { useReturnFocus } from "@/hooks/useReturnFocus";
+import { useDialogReturnFocus } from "@/hooks/useReturnFocus";
 import { buttonVariants } from "./buttonVariants";
 import { dialogBackdrop, dialogPopup, dialogViewport } from "./dialogStyles";
 import { EffectView } from "./EffectView";
@@ -118,21 +118,13 @@ export function ConfirmDialog({
   onConfirm,
 }: ConfirmDialogProps) {
   const tc = useTranslations("common");
-  const restore = useReturnFocus(open);
+  const restore = useDialogReturnFocus(open);
   return (
     <EffectView
       component={Confirmation}
       onEmit={(answer) => {
         if (answer._tag === "Closed") {
-          // An enclosing modal may have moved focus to its own popup.
-          const target = restore();
-          if (
-            target instanceof HTMLElement &&
-            (document.activeElement === document.body ||
-              target.closest("[role=dialog]")?.contains(document.activeElement))
-          ) {
-            target.focus({ preventScroll: true });
-          }
+          restore();
           return;
         }
         onOpenChange(false);

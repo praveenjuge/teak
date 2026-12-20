@@ -1,19 +1,13 @@
 import { useTranslations } from "@teak/i18n/react";
-import { Effect } from "effect";
-import { useRef } from "react";
-import { Plus, Sparkles, X } from "vadivam-react";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Schema } from "effect";
+import * as Html from "effect/ui/html/Html";
+import * as UiSchema from "effect/ui/UiSchema";
+import { Plus, Sparkles, X } from "vadivam";
+import { buttonVariants } from "@/components/ui/buttonVariants";
+import { EffectView } from "@/components/ui/EffectView";
+import { Icon } from "@/components/ui/Icon";
 import type { CardTagEditor } from "@/hooks/useCardTagEditor";
-import { isImeComposing } from "@/lib/keyboardShortcuts";
-import { useScoped } from "@/lib/scoped";
+import { fieldClass, tagDialog, tagInputClass } from "./tagDialog";
 
 const TAG_CHIP_CLASS =
   "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-l-full border border-r-0 bg-background px-3 font-medium text-sm has-[>svg]:px-2.5 dark:border-input dark:bg-input/30 [&_svg]:size-4 [&_svg]:shrink-0";
@@ -29,6 +23,131 @@ interface TagManagementModalProps {
   userTags: string[];
 }
 
+const Action = UiSchema.TaggedEnum({
+  Close: {},
+  Typed: { value: Schema.String },
+  Add: {},
+  Remove: { tag: Schema.String, ai: Schema.Boolean },
+});
+const Tags = Schema.Array(
+  Schema.Struct({ name: Schema.String, remove: Schema.String })
+);
+const Props = Schema.Struct({
+  open: Schema.Boolean,
+  title: Schema.String,
+  close: Schema.String,
+  addLabel: Schema.String,
+  placeholder: Schema.String,
+  addTag: Schema.String,
+  yourTags: Schema.String,
+  teakTags: Schema.String,
+  empty: Schema.String,
+  error: Schema.NullOr(Schema.String),
+  input: Schema.String,
+  userTags: Tags,
+  aiTags: Tags,
+});
+type H = Html.H<typeof Action.Type>;
+function chips(h: H, tags: typeof Tags.Type, title: string, ai: boolean) {
+  if (!tags.length) {
+    return;
+  }
+  const buttons = tags.map(({ name, remove }) =>
+    h.div
+      .key(name)
+      .class("inline-flex")
+      .children(
+        h.span.class(TAG_CHIP_CLASS).children(ai && Icon(h, Sparkles), name),
+        h.button
+          .attrs({
+            type: "button",
+            "aria-label": remove,
+            "data-slot": "button",
+          })
+          .class(
+            buttonVariants({ size: "sm", variant: "outline" }),
+            "rounded-l-none"
+          )
+          .on("click", Action.Remove({ tag: name, ai }))
+          .children(Icon(h, X))
+      )
+  );
+  return h.div
+    .key(ai ? "teak" : "user")
+    .children(
+      h.h3.class("text-sm leading-none font-medium").children(title),
+      h.div.class("mt-2 flex flex-wrap gap-2").children(buttons)
+    );
+}
+function tagField(h: H, p: typeof Props.Type) {
+  const hasTag = Boolean(p.input.trim());
+  return h.div.children(
+    h.label
+      .attr("for", "new-tag")
+      .class("text-sm/none font-medium flex items-center gap-2 select-none")
+      .children(p.addLabel),
+    h.div.class("mt-2 flex gap-2").children(
+      h.input
+        .attrs({
+          id: "new-tag",
+          "data-slot": "input",
+          autofocus: "",
+          maxlength: "100",
+          placeholder: p.placeholder,
+        })
+        .class(fieldClass, tagInputClass, "flex-1")
+        .value(p.input)
+        .on("input", ({ value }) => Action.Typed({ value }))
+        .on(
+          "keydown",
+          ({ key, composing }: Html.KeyPayload) =>
+            !composing && key === "Enter" && hasTag ? Action.Add() : undefined,
+          { preventDefault: true }
+        ),
+      h.button
+        .attrs({
+          type: "button",
+          "aria-label": p.addTag,
+          "data-slot": "button",
+        })
+        .class(buttonVariants({ size: "icon" }))
+        .disabled(!hasTag)
+        .on("click", Action.Add())
+        .children(Icon(h, Plus))
+    ),
+    p.error &&
+      h.p
+        .attr("role", "alert")
+        .class("text-destructive mt-2 text-sm")
+        .children(p.error)
+  );
+}
+const Editor = Html.component({
+  name: "TagManagement",
+  model: Schema.Struct({}),
+  props: Props,
+  message: Action,
+  events: Action,
+}).make({
+  init: () => ({}),
+  update: ($, action) => $.emit(action),
+  view: (h) => {
+    const p = h.props;
+    return tagDialog(h, p, Action.Close(), () =>
+      h.div
+        .class("space-y-4")
+        .children(
+          tagField(h, p),
+          chips(h, p.userTags, p.yourTags, false),
+          chips(h, p.aiTags, p.teakTags, true),
+          !(p.userTags.length || p.aiTags.length) &&
+            h.div
+              .class("text-muted-foreground py-4 text-center")
+              .children(h.p.children(p.empty))
+        )
+    );
+  },
+});
 export function TagManagementModal({
   aiTags,
   editor,
@@ -36,134 +155,55 @@ export function TagManagementModal({
   onOpenChange,
   userTags,
 }: TagManagementModalProps) {
-  const {
-    addTag: onAddTag,
-    error,
-    input: tagInput,
-    removeAiTag: onRemoveAiTag,
-    removeTag: onRemoveTag,
-    setInput: setTagInput,
-  } = editor;
   const t = useTranslations("modals.tagManagement");
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useScoped(
-    () =>
-      Effect.sync(() => {
-        if (open && inputRef.current) {
-          inputRef.current.focus();
+  const ui = useTranslations("ui");
+  function onEmit(action: typeof Action.Type) {
+    switch (action._tag) {
+      case "Close":
+        onOpenChange(false);
+        return;
+      case "Typed":
+        editor.setInput(action.value);
+        return;
+      case "Add":
+        editor.addTag();
+        return;
+      case "Remove":
+        if (action.ai) {
+          editor.removeAiTag(action.tag);
+        } else {
+          editor.removeTag(action.tag);
         }
-      }),
-    [open]
-  );
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (isImeComposing(e)) {
-      return;
+        return;
+      default:
+        return;
     }
-    if (e.key === "Enter" && tagInput.trim()) {
-      e.preventDefault();
-      onAddTag();
-    } else if (e.key === "Escape") {
-      onOpenChange(false);
-    }
-  };
-
+  }
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{t("title")}</DialogTitle>
-        </DialogHeader>
-
-        <div className="space-y-4">
-          <div>
-            <Label htmlFor="new-tag">{t("addLabel")}</Label>
-            <div className="mt-2 flex gap-2">
-              <Input
-                className="flex-1"
-                id="new-tag"
-                maxLength={100}
-                onChange={(e) => setTagInput(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder={t("placeholder")}
-                ref={inputRef}
-                value={tagInput}
-              />
-              <Button
-                aria-label={t("addTag")}
-                disabled={!tagInput.trim()}
-                onClick={onAddTag}
-                size="icon"
-              >
-                <Plus />
-              </Button>
-            </div>
-            {error ? (
-              <p className="text-destructive mt-2 text-sm" role="alert">
-                {error}
-              </p>
-            ) : null}
-          </div>
-
-          {userTags.length > 0 && (
-            <div>
-              <h3 className="text-sm leading-none font-medium">
-                {t("yourTags")}
-              </h3>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {userTags.map((tag) => (
-                  <div className="inline-flex" key={tag}>
-                    <span className={TAG_CHIP_CLASS}>{tag}</span>
-                    <Button
-                      aria-label={t("removeUserTag", { tag })}
-                      className="rounded-l-none"
-                      onClick={() => onRemoveTag(tag)}
-                      size="sm"
-                      variant="outline"
-                    >
-                      <X />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {aiTags.length > 0 && (
-            <div>
-              <h3 className="text-sm leading-none font-medium">
-                {t("teakTags")}
-              </h3>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {aiTags.map((tag) => (
-                  <div className="inline-flex" key={`ai-${tag}`}>
-                    <span className={TAG_CHIP_CLASS}>
-                      <Sparkles />
-                      {tag}
-                    </span>
-                    <Button
-                      aria-label={t("removeTeakTag", { tag })}
-                      className="rounded-l-none"
-                      onClick={() => onRemoveAiTag(tag)}
-                      size="sm"
-                      variant="outline"
-                    >
-                      <X />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {userTags.length === 0 && aiTags.length === 0 && (
-            <div className="text-muted-foreground py-4 text-center">
-              <p>{t("empty")}</p>
-            </div>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
+    <EffectView
+      component={Editor}
+      onEmit={onEmit}
+      props={{
+        open,
+        title: t("title"),
+        close: ui("close"),
+        addLabel: t("addLabel"),
+        placeholder: t("placeholder"),
+        addTag: t("addTag"),
+        yourTags: t("yourTags"),
+        teakTags: t("teakTags"),
+        empty: t("empty"),
+        error: editor.error,
+        input: editor.input,
+        userTags: userTags.map((tag) => ({
+          name: tag,
+          remove: t("removeUserTag", { tag }),
+        })),
+        aiTags: aiTags.map((tag) => ({
+          name: tag,
+          remove: t("removeTeakTag", { tag }),
+        })),
+      }}
+    />
   );
 }

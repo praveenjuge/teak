@@ -1,0 +1,36 @@
+import { gotoApp } from "../helpers/app";
+import { expect, test } from "./fixtures";
+
+test("editing a link validates its address and leaves the card open", async ({
+  browser,
+  screen,
+  library,
+}) => {
+  const url = `https://example.com/edit-${Date.now()}`;
+  const cardId = await library.create(url, { cardType: "link", url });
+  await gotoApp(browser, `/?card=${cardId}`);
+  const edit = screen.getByRole("button", /^Edit link/);
+  await edit.click();
+  const editor = screen.getByRole("dialog", "Edit link");
+  const address = editor.getByLabel("Address");
+  await expect(address).toBeFocused();
+  await expect(address).toHaveValue(url);
+  await address.fill("ftp://example.com");
+  await address.press("Enter");
+  await expect(editor.getByRole("alert")).toHaveText(
+    "Use an http or https link."
+  );
+  await browser.keyboard.press("Escape");
+  await expect(editor).toBeHidden();
+  await expect(edit).toBeFocused();
+  await edit.click();
+  await expect(address).toHaveValue(url);
+  const next = `${url}-changed`;
+  await address.fill(next);
+  await editor.getByRole("button", "Save").click();
+  await expect(editor).toBeHidden();
+  await expect(edit).toBeVisible();
+  await expect
+    .poll(async () => (await library.client.cards.get(cardId)).url)
+    .toBe(next);
+});

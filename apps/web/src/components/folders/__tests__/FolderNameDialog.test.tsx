@@ -180,3 +180,59 @@ describe("FolderNameDialog rules", () => {
     expect(button("Save")?.disabled).toBe(true);
   });
 });
+
+const enter = (input: HTMLElement, options: KeyboardEventInit = {}) => {
+  const event = new KeyboardEvent("keydown", {
+    key: "Enter",
+    bubbles: true,
+    cancelable: true,
+    ...options,
+  });
+  input.dispatchEvent(event);
+  return event.defaultPrevented;
+};
+
+test("a tag accepts Enter after IME composition ends without submitting the form", async () => {
+  await render();
+  await act(() => {
+    button("Add a rule")?.click();
+  });
+  const input = labelled("Add these tags");
+  await typeInto(input, "東京");
+  await act(() => {
+    expect(enter(input, { isComposing: true })).toBe(false);
+  });
+  expect(input.value).toBe("東京");
+  await act(() => {
+    expect(enter(input)).toBe(true);
+  });
+  expect(labelled("Add these tags")).toBe(input);
+  expect(input.value).toBe("");
+  expect(writes).toHaveLength(0);
+});
+
+test("a smart folder search submits on Enter but not while composing or holding Shift", async () => {
+  await render(folder(undefined, "smart"));
+  const query = document.querySelector("textarea");
+  if (!query) {
+    throw new Error("Missing search field");
+  }
+  await act(() => {
+    query.value = "tag:東京";
+    query.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(() => {
+    expect(enter(query, { isComposing: true })).toBe(false);
+    expect(enter(query, { shiftKey: true })).toBe(false);
+  });
+  expect(writes).toHaveLength(0);
+  await act(async () => {
+    expect(enter(query)).toBe(true);
+    await transport.settle();
+  });
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({
+    name: "updateFolder",
+    args: { body: { query: "tag:東京" } },
+  });
+});

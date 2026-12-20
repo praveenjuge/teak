@@ -105,3 +105,36 @@ test("a long tag truncates on a phone instead of widening the page", async ({
     )
   ).toBe(true);
 });
+
+test("bulk tags apply only after confirming the selection", async ({
+  browser,
+  screen,
+  library,
+}) => {
+  const marker = `batchtag${Date.now().toString(36)}`;
+  const first = await library.create(`${marker} alpha`);
+  const second = await library.create(`${marker} beta`);
+  await gotoApp(browser, `/?q=${marker}`);
+  await screen.getByText(`${marker} alpha`, { exact: false }).secondaryTap();
+  await screen.getByRole("menuitem", "Select", { exact: false }).click();
+  await screen.getByText(`${marker} beta`, { exact: false }).click();
+  const open = async () => {
+    await screen.getByRole("button", "More actions").click();
+    await screen.getByRole("menuitem", "Add tags…", { exact: false }).click();
+  };
+  await open();
+  const dialog = screen.getByRole("dialog", "Add tags to 2 cards");
+  const input = dialog.getByRole("textbox");
+  await input.fill("discard");
+  await dialog.getByRole("button", "Cancel").click();
+  await expect(dialog).toBeHidden();
+  await open();
+  await expect(input).toHaveValue("");
+  await input.fill("summer, winter");
+  await dialog.getByRole("button", "Add tags").click();
+  for (const id of [first, second]) {
+    await expect
+      .poll(async () => (await library.client.cards.get(id)).tags)
+      .toEqual(["summer", "winter"]);
+  }
+});

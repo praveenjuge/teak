@@ -55,6 +55,7 @@ Preconditions: signed in ([sign-in](./web.md#sign-in-and-sign-out)); no key name
 
 - **Open.** Title "Settings · Teak", page "Account", "Signed in as" with name and email, "Sign out". At 390 px "All settings" replaces "Settings pages".
 - **Account.** Free: "Upgrade to Pro" → `/settings/plan`; Pro: badge "Pro". "Cards used": "N of 200 cards", "M cards left" (Pro: "N cards saved, with no limit."). "Keyboard shortcuts" opens its dialog; Escape returns focus. "Docs", "Changelog", "Help", "Version".
+- **Card and folder dialogs.** Open a test link, edit its address, check invalid URL feedback and dismiss. Check focus returns to Edit link. In New folder check name focus, then cancel. In Tags open and dismiss rename, merge and delete without applying changes.
 - **Nested confirmations.** Open a test card in Trash and choose Delete forever. Cancel should have focus. Escape closes only the confirmation and restores focus to the card’s delete button.
 - **Settings subpages.** Reload Plan and check the current plan. On Integrations check the email switch and API key controls. On Security open the delete dialog and verify its action is disabled. Dismiss with Escape, check focus returns, then reopen and cancel. Never submit. On Import & export choose CSV, check the hint and restore Bookmarks without selecting a file.
 - **Account and language.** Reload Account and check for a single profile and usage meter. Open Appearance, expand Language with the keyboard and dismiss with Escape. Check that focus returns to the trigger and the language stays the same.

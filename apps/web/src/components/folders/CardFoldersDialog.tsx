@@ -3,30 +3,14 @@ import { useTranslations } from "@teak/i18n/react";
 import { MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
 import { Effect } from "effect";
 import { useMemo, useRef, useState } from "react";
-import { Check, Plus, Search } from "vadivam-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { useSetCardFolders } from "@/hooks/useCardMutations";
 import { useCreateFolder } from "@/hooks/useFolderMutations";
+import { useFolders } from "@/hooks/useFolders";
 import { useServerErrors } from "@/hooks/useServerErrors";
+import { useSingleFlight } from "@/hooks/useSingleFlight";
+import { filterFolders, manualFolders, newFolderOption } from "@/lib/folders";
 import { fire } from "@/lib/scoped";
-import { useFolders } from "../../hooks/useFolders";
-import { useSingleFlight } from "../../hooks/useSingleFlight";
-import {
-  FOLDER_NAME_INPUT_MAX_LENGTH,
-  filterFolders,
-  manualFolders,
-  newFolderOption,
-} from "../../lib/folders";
-import { isImeComposing } from "../../lib/keyboardShortcuts";
-import { cn } from "../../lib/utils";
-import { FolderDot } from "./FolderDot";
+import { FolderChooser } from "./FolderChooser";
 
 interface CardFoldersDialogProps {
   cardId: string | null;
@@ -41,21 +25,24 @@ export function CardFoldersDialog({
   open,
   onOpenChange,
 }: CardFoldersDialogProps) {
-  return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className="gap-0 p-0 sm:max-w-sm">
-        <CardFoldersChecklist cardId={cardId} initialFolderIds={folderIds} />
-      </DialogContent>
-    </Dialog>
-  );
+  return open ? (
+    <CardFoldersChecklist
+      cardId={cardId}
+      initialFolderIds={folderIds}
+      key={cardId}
+      onOpenChange={onOpenChange}
+    />
+  ) : null;
 }
 
 function CardFoldersChecklist({
   cardId,
   initialFolderIds,
+  onOpenChange,
 }: {
   cardId: string | null;
   initialFolderIds: readonly string[];
+  onOpenChange: (open: boolean) => void;
 }) {
   const t = useTranslations("folders.cardFolders");
   const tList = useTranslations("folders.list");
@@ -115,7 +102,7 @@ function CardFoldersChecklist({
     fire(save([...current, folderId]));
   };
 
-  const [create] = useSingleFlight(() =>
+  const [create, isCreating] = useSingleFlight(() =>
     Effect.gen(function* () {
       if (!canCreate) {
         return;
@@ -137,110 +124,32 @@ function CardFoldersChecklist({
   );
 
   return (
-    <>
-      <DialogHeader className="px-5 pt-5 pb-3">
-        <DialogTitle>{t("title")}</DialogTitle>
-        <DialogDescription>
-          {checked.length === 0
-            ? t("notInFolder")
-            : t("inFolders", { count: checked.length })}
-        </DialogDescription>
-      </DialogHeader>
-      <div className="relative border-y">
-        <Search
-          aria-hidden="true"
-          className="text-muted-foreground pointer-events-none absolute top-1/2 left-5 size-4 -translate-y-1/2"
-        />
-        <Input
-          aria-label={tList("searchLabel")}
-          autoFocus
-          className="h-11 rounded-none border-0 pl-11 shadow-none focus-visible:ring-0"
-          maxLength={FOLDER_NAME_INPUT_MAX_LENGTH}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setError(null);
-          }}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter" || isImeComposing(event)) {
-              return;
-            }
-            event.preventDefault();
-            if (visible.length === 1) {
-              toggle(visible[0].id);
-            } else if (canCreate) {
-              void create();
-            }
-          }}
-          placeholder={tList("searchPlaceholder")}
-          value={query}
-        />
-      </div>
-      <ul
-        aria-label={tList("listLabel")}
-        className="max-h-72 overflow-y-auto p-1.5"
-      >
-        {folders === undefined && (
-          <li className="text-muted-foreground px-3 py-6 text-center text-sm">
-            {tList("loading")}
-          </li>
-        )}
-        {folders !== undefined && visible.length === 0 && !canCreate && (
-          <li className="text-muted-foreground px-3 py-6 text-center text-sm">
-            {trimmed ? tList("noMatch") : tList("noFolders")}
-          </li>
-        )}
-        {visible.map((folder) => {
-          const isChecked = checked.includes(folder.id);
-          return (
-            <li key={folder.id}>
-              <button
-                aria-pressed={isChecked}
-                className="hover:bg-accent focus-visible:bg-accent flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm outline-none"
-                onClick={() => toggle(folder.id)}
-                type="button"
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "flex size-4 shrink-0 items-center justify-center rounded-[4px] border",
-                    isChecked
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-input"
-                  )}
-                >
-                  {isChecked && <Check className="size-3" />}
-                </span>
-                <FolderDot color={folder.color} />
-                <span className="min-w-0 flex-1 truncate" title={folder.name}>
-                  {folder.name}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-        {canCreate ? (
-          <li>
-            <button
-              className="hover:bg-accent focus-visible:bg-accent flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm outline-none"
-              onClick={() => void create()}
-              type="button"
-            >
-              <Plus
-                aria-hidden="true"
-                className="text-muted-foreground size-4"
-              />
-              <span className="min-w-0 flex-1 truncate">
-                {tList("createNamed", { name: trimmed })}
-              </span>
-            </button>
-          </li>
-        ) : null}
-      </ul>
-      {error || newFolder === "limit" ? (
-        <p className="text-destructive border-t px-5 py-3 text-sm" role="alert">
-          {error ?? errors.byKey("folders.TOO_MANY_FOLDERS")}
-        </p>
-      ) : null}
-    </>
+    <FolderChooser
+      busy={isCreating}
+      canCreate={canCreate}
+      checked={checked}
+      description={
+        checked.length === 0
+          ? t("notInFolder")
+          : t("inFolders", { count: checked.length })
+      }
+      error={
+        error ??
+        (newFolder === "limit"
+          ? errors.byKey("folders.TOO_MANY_FOLDERS")
+          : null)
+      }
+      folders={visible}
+      loading={folders === undefined}
+      onChoose={(folder) => toggle(folder.id)}
+      onClose={() => onOpenChange(false)}
+      onCreate={create}
+      onQuery={(value) => {
+        setQuery(value);
+        setError(null);
+      }}
+      query={query}
+      title={t("title")}
+    />
   );
 }

@@ -37,9 +37,12 @@ import {
 } from "../../lib/linkThumbnail";
 import { cn } from "../../lib/utils";
 import { cardTypeLabel } from "../cards/cardTypeLabel";
-import { EditLinkDialog } from "../cards/EditLinkDialog";
-import { CardFoldersDialog } from "../folders/CardFoldersDialog";
-import { ConfirmDialog } from "../lazyDialogs";
+
+import {
+  CardFoldersDialog,
+  ConfirmDialog,
+  EditLinkDialog,
+} from "../lazyDialogs";
 import { useGlobalFileDrop } from "../providers/GlobalFileDropProvider";
 import type { CardLinkOptions } from "../text-editor/types";
 import {
@@ -155,10 +158,14 @@ export function CardModal({
   const tDialog = useTranslations("cards.deleteForeverDialog");
   const tDetails = useTranslations("cardModal.details");
   const dateLocale = useIntlLocale(US_ENGLISH_LOCALE);
-  const [isPermanentDeleteConfirmOpen, setIsPermanentDeleteConfirmOpen] =
-    useState(false);
-  const [isFoldersOpen, setIsFoldersOpen] = useState(false);
-  const [isEditLinkOpen, setIsEditLinkOpen] = useState(false);
+  const [nested, setNested] = useState<"delete" | "folders" | "link" | null>(
+    null
+  );
+  const dismissNested = (next: boolean) => {
+    if (!next) {
+      setNested(null);
+    }
+  };
   const card = useRetainedWhileClosing(cardProp, open);
   const contentRef = useRef<HTMLDivElement>(null);
   const notesRef = useRef<HTMLTextAreaElement>(null);
@@ -391,7 +398,7 @@ export function CardModal({
     notesRef,
     onMoreLikeThis,
     onReprocess,
-    openFolders: () => setIsFoldersOpen(true),
+    openFolders: () => setNested("folders"),
     openLink,
     readerControls,
     runAction,
@@ -475,267 +482,262 @@ export function CardModal({
   const showsSidebarActions = Boolean(card && !isDeleted && !isMobile);
 
   return (
-    <>
-      <Dialog
-        onOpenChange={(nextOpen, details) => {
-          if (isPermanentDeleteConfirmOpen) {
-            // Base UI consumes Escape before the nested Effect UI listener.
-            if (details.reason === "escape-key") {
-              setIsPermanentDeleteConfirmOpen(false);
-            }
-            details.cancel();
-            return;
+    <Dialog
+      onOpenChange={(nextOpen, details) => {
+        if (nested) {
+          // Base UI consumes Escape before the nested Effect UI listener.
+          if (details.reason === "escape-key") {
+            setNested(null);
           }
-          if (
-            details.reason === "escape-key" &&
-            readerControls.current?.dismiss()
-          ) {
-            details.cancel();
-            return;
-          }
-          if (!nextOpen) {
-            void handleClose();
-          }
-        }}
-        open={open}
+          details.cancel();
+          return;
+        }
+        if (
+          details.reason === "escape-key" &&
+          readerControls.current?.dismiss()
+        ) {
+          details.cancel();
+          return;
+        }
+        if (!nextOpen) {
+          void handleClose();
+        }
+      }}
+      open={open}
+    >
+      <DialogContent
+        {...{ [CARD_DIALOG_ATTRIBUTE]: "" }}
+        className={cn(
+          frameClass,
+          openOrigin &&
+            "md:data-open:zoom-in-[0.7] md:data-open:duration-200 md:data-open:ease-out"
+        )}
+        finalFocus={() => !(card && returnFocus?.(card.id))}
+        initialFocus={contentRef}
+        onKeyDown={nested ? undefined : handleKeyDown}
+        overlayClassName={CARD_MODAL_OVERLAY_CLASS}
+        ref={contentRef}
+        showCloseButton={false}
+        style={openOrigin ? { transformOrigin: openOrigin } : undefined}
       >
-        <DialogContent
-          {...{ [CARD_DIALOG_ATTRIBUTE]: "" }}
-          className={cn(
-            frameClass,
-            openOrigin &&
-              "md:data-open:zoom-in-[0.7] md:data-open:duration-200 md:data-open:ease-out"
-          )}
-          finalFocus={() => !(card && returnFocus?.(card.id))}
-          initialFocus={contentRef}
-          onKeyDown={isPermanentDeleteConfirmOpen ? undefined : handleKeyDown}
-          overlayClassName={CARD_MODAL_OVERLAY_CLASS}
-          ref={contentRef}
-          showCloseButton={false}
-          style={openOrigin ? { transformOrigin: openOrigin } : undefined}
-        >
-          {card && heading ? (
-            <>
-              {imageControl ? (
-                <input
-                  accept={LINK_THUMBNAIL_ACCEPT}
-                  aria-hidden="true"
-                  className="sr-only"
-                  data-testid="link-image-input"
-                  onChange={(event) => {
-                    const file = firstFile(event.target.files);
-                    event.target.value = "";
-                    if (file) {
-                      imageControl.replace(file, "pick");
-                    }
-                  }}
-                  ref={imageInputRef}
-                  tabIndex={-1}
-                  type="file"
-                />
+        {card && heading ? (
+          <>
+            {imageControl ? (
+              <input
+                accept={LINK_THUMBNAIL_ACCEPT}
+                aria-hidden="true"
+                className="sr-only"
+                data-testid="link-image-input"
+                onChange={(event) => {
+                  const file = firstFile(event.target.files);
+                  event.target.value = "";
+                  if (file) {
+                    imageControl.replace(file, "pick");
+                  }
+                }}
+                ref={imageInputRef}
+                tabIndex={-1}
+                type="file"
+              />
+            ) : null}
+
+            <div className={CARD_MODAL_SURFACE_CLASS}>
+              {isMobile ? (
+                <header className="flex h-12 shrink-0 items-center gap-2 border-b pr-2 pl-4">
+                  <span
+                    className={cn(
+                      "min-w-0 flex-1 truncate text-xs",
+                      saveStatus === "error"
+                        ? "text-destructive"
+                        : "text-muted-foreground"
+                    )}
+                    role="status"
+                  >
+                    {saveStatusLabel}
+                  </span>
+                  {closeButton}
+                </header>
+              ) : null}
+              {/* A note shows its date in the sidebar's top line, which
+                    describes the dialog itself, so it is never read twice. */}
+              {showTitle ? (
+                <DialogDescription className="sr-only">
+                  {addedLabel}
+                </DialogDescription>
               ) : null}
 
-              <div className={CARD_MODAL_SURFACE_CLASS}>
-                {isMobile ? (
-                  <header className="flex h-12 shrink-0 items-center gap-2 border-b pr-2 pl-4">
-                    <span
-                      className={cn(
-                        "min-w-0 flex-1 truncate text-xs",
-                        saveStatus === "error"
-                          ? "text-destructive"
-                          : "text-muted-foreground"
-                      )}
-                      role="status"
-                    >
-                      {saveStatusLabel}
-                    </span>
-                    {closeButton}
-                  </header>
-                ) : null}
-                {/* A note shows its date in the sidebar's top line, which
-                    describes the dialog itself, so it is never read twice. */}
-                {showTitle ? (
-                  <DialogDescription className="sr-only">
-                    {addedLabel}
-                  </DialogDescription>
-                ) : null}
+              <div
+                className="flex min-h-0 flex-1 flex-col max-md:overflow-y-auto md:flex-row"
+                ref={stage.scrollerRef}
+              >
+                <div className="relative flex min-w-0 flex-col md:min-h-0 md:flex-1">
+                  <CardStageMain
+                    card={card}
+                    cardLinks={guardedCardLinks}
+                    getCurrentValue={getCurrentValue}
+                    highlightJump={highlightJump}
+                    highlights={highlights}
+                    isReprocessing={isReprocessing}
+                    onReprocess={onReprocess}
+                    paletteColors={paletteColors}
+                    readerControls={readerControls}
+                    saveChanges={() => {
+                      void saveChanges();
+                    }}
+                    stage={stage}
+                    thumbnail={linkThumbnail}
+                    title={heading.title}
+                    updateContent={editContent}
+                  />
+                </div>
 
-                <div
-                  className="flex min-h-0 flex-1 flex-col max-md:overflow-y-auto md:flex-row"
-                  ref={stage.scrollerRef}
+                <aside
+                  aria-label={t("header.detailsLabel")}
+                  className="border-border/60 shrink-0 max-md:border-t md:w-72 md:overflow-y-auto md:border-l lg:w-80 xl:w-[21rem]"
+                  ref={asideRef}
                 >
-                  <div className="relative flex min-w-0 flex-col md:min-h-0 md:flex-1">
-                    <CardStageMain
-                      card={card}
-                      cardLinks={guardedCardLinks}
-                      getCurrentValue={getCurrentValue}
-                      highlightJump={highlightJump}
-                      highlights={highlights}
-                      isReprocessing={isReprocessing}
-                      onReprocess={onReprocess}
-                      paletteColors={paletteColors}
-                      readerControls={readerControls}
-                      saveChanges={() => {
-                        void saveChanges();
-                      }}
-                      stage={stage}
-                      thumbnail={linkThumbnail}
-                      title={heading.title}
-                      updateContent={editContent}
+                  {primary && showsSidebarActions && actionsScrolledPast ? (
+                    <PinnedCardActions
+                      actions={sidebarActions}
+                      primary={primary}
+                      renderMenu={renderMenu}
                     />
-                  </div>
-
-                  <aside
-                    aria-label={t("header.detailsLabel")}
-                    className="border-border/60 shrink-0 max-md:border-t md:w-72 md:overflow-y-auto md:border-l lg:w-80 xl:w-[21rem]"
-                    ref={asideRef}
-                  >
-                    {primary && showsSidebarActions && actionsScrolledPast ? (
-                      <PinnedCardActions
+                  ) : null}
+                  <div className="border-border/60 space-y-4 border-b px-5 pt-5 pb-5">
+                    {sidebarTitle}
+                    {primary && isDeleted ? (
+                      <TrashActions
+                        isMobile={isMobile}
+                        onDeleteForever={() => setNested("delete")}
+                        onRestore={() => act("restore")}
+                        primary={primary}
+                      />
+                    ) : null}
+                    {primary && showsSidebarActions ? (
+                      <SidebarActionCells
                         actions={sidebarActions}
+                        actionsRef={setActionsElement}
                         primary={primary}
                         renderMenu={renderMenu}
                       />
                     ) : null}
-                    <div className="border-border/60 space-y-4 border-b px-5 pt-5 pb-5">
-                      {sidebarTitle}
-                      {primary && isDeleted ? (
-                        <TrashActions
-                          isMobile={isMobile}
-                          onDeleteForever={() =>
-                            setIsPermanentDeleteConfirmOpen(true)
+                  </div>
+                  <CardMetadataPanel
+                    addedInHeader={!showTitle}
+                    backlinks={backlinks}
+                    card={card}
+                    getCurrentValue={getCurrentValue}
+                    highlights={
+                      highlights?.highlights
+                        ? {
+                            items: highlights.highlights,
+                            onJump: stage.available
+                              ? jumpToHighlight
+                              : undefined,
+                            onRemove: (highlight) => {
+                              fire(highlights.remove(highlight));
+                            },
                           }
-                          onRestore={() => act("restore")}
-                          primary={primary}
-                        />
-                      ) : null}
-                      {primary && showsSidebarActions ? (
-                        <SidebarActionCells
-                          actions={sidebarActions}
-                          actionsRef={setActionsElement}
-                          primary={primary}
-                          renderMenu={renderMenu}
-                        />
-                      ) : null}
-                    </div>
-                    <CardMetadataPanel
-                      addedInHeader={!showTitle}
-                      backlinks={backlinks}
-                      card={card}
-                      getCurrentValue={getCurrentValue}
-                      highlights={
-                        highlights?.highlights
-                          ? {
-                              items: highlights.highlights,
-                              onJump: stage.available
-                                ? jumpToHighlight
-                                : undefined,
-                              onRemove: (highlight) => {
-                                fire(highlights.remove(highlight));
-                              },
-                            }
-                          : undefined
-                      }
-                      image={
-                        imageControl
-                          ? {
-                              busy: imageControl.isBusy,
-                              onReplace: () => imageInputRef.current?.click(),
-                              onReset: card.thumbnailOverridden
-                                ? imageControl.reset
-                                : undefined,
-                            }
-                          : undefined
-                      }
-                      notesRef={notesRef}
-                      onCommit={commit}
-                      onEditLink={
-                        card.type === "link" && card.url && !isDeleted
-                          ? () => setIsEditLinkOpen(true)
-                          : undefined
-                      }
-                      onNotesChange={editNotes}
-                      onOpenCard={openLinkedCard}
-                      onOpenFolders={
-                        isDeleted ? undefined : () => setIsFoldersOpen(true)
-                      }
-                      onTagClick={onTagClick}
-                      tags={{ ...tags, inputRef: tagInputRef }}
-                    />
-                  </aside>
-                </div>
-
-                {isMobile && primary ? (
-                  <MobileCardActionBar
-                    favoriteLabel={favoriteLabel}
-                    hasNext={hasNext}
-                    hasPrevious={hasPrevious}
-                    onFavorite={toggleFavorite}
-                    onStep={step}
-                    primary={primary}
-                    renderMenu={renderMenu}
+                        : undefined
+                    }
+                    image={
+                      imageControl
+                        ? {
+                            busy: imageControl.isBusy,
+                            onReplace: () => imageInputRef.current?.click(),
+                            onReset: card.thumbnailOverridden
+                              ? imageControl.reset
+                              : undefined,
+                          }
+                        : undefined
+                    }
+                    notesRef={notesRef}
+                    onCommit={commit}
+                    onEditLink={
+                      card.type === "link" && card.url && !isDeleted
+                        ? () => setNested("link")
+                        : undefined
+                    }
+                    onNotesChange={editNotes}
+                    onOpenCard={openLinkedCard}
+                    onOpenFolders={
+                      isDeleted ? undefined : () => setNested("folders")
+                    }
+                    onTagClick={onTagClick}
+                    tags={{ ...tags, inputRef: tagInputRef }}
                   />
-                ) : null}
+                </aside>
               </div>
-              {/* After the card, so Tab reaches the card's own controls first. */}
-              {isMobile ? null : (
-                <>
-                  {hasPrevious || hasNext ? (
-                    <>
-                      <GutterNavButton
-                        direction="previous"
-                        enabled={hasPrevious}
-                        onStep={step}
-                      />
-                      <GutterNavButton
-                        direction="next"
-                        enabled={hasNext}
-                        onStep={step}
-                      />
-                    </>
-                  ) : null}
-                  {closeButton}
-                </>
-              )}
-            </>
-          ) : (
-            <>
-              <DialogTitle className="sr-only">
-                {t("header.loadingTitle")}
-              </DialogTitle>
-              <DialogDescription className="sr-only">
-                {t("header.loadingDescription")}
-              </DialogDescription>
-              <CardModalSkeleton />
-            </>
-          )}
-          <ConfirmDialog
-            confirmLabel={tDialog("confirm")}
-            description={tDialog("description")}
-            onConfirm={() => act("deleteForever")}
-            onOpenChange={setIsPermanentDeleteConfirmOpen}
-            open={isPermanentDeleteConfirmOpen}
-            title={tDialog("title")}
+
+              {isMobile && primary ? (
+                <MobileCardActionBar
+                  favoriteLabel={favoriteLabel}
+                  hasNext={hasNext}
+                  hasPrevious={hasPrevious}
+                  onFavorite={toggleFavorite}
+                  onStep={step}
+                  primary={primary}
+                  renderMenu={renderMenu}
+                />
+              ) : null}
+            </div>
+            {/* After the card, so Tab reaches the card's own controls first. */}
+            {isMobile ? null : (
+              <>
+                {hasPrevious || hasNext ? (
+                  <>
+                    <GutterNavButton
+                      direction="previous"
+                      enabled={hasPrevious}
+                      onStep={step}
+                    />
+                    <GutterNavButton
+                      direction="next"
+                      enabled={hasNext}
+                      onStep={step}
+                    />
+                  </>
+                ) : null}
+                {closeButton}
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <DialogTitle className="sr-only">
+              {t("header.loadingTitle")}
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              {t("header.loadingDescription")}
+            </DialogDescription>
+            <CardModalSkeleton />
+          </>
+        )}
+        <ConfirmDialog
+          confirmLabel={tDialog("confirm")}
+          description={tDialog("description")}
+          onConfirm={() => act("deleteForever")}
+          onOpenChange={dismissNested}
+          open={nested === "delete"}
+          title={tDialog("title")}
+        />
+        {card ? (
+          <CardFoldersDialog
+            cardId={card.id}
+            folderIds={(card.folderIds ?? []) as string[]}
+            onOpenChange={dismissNested}
+            open={nested === "folders"}
           />
-        </DialogContent>
-      </Dialog>
+        ) : null}
 
-      {card ? (
-        <CardFoldersDialog
-          cardId={card.id}
-          folderIds={(card.folderIds ?? []) as string[]}
-          onOpenChange={setIsFoldersOpen}
-          open={isFoldersOpen}
-        />
-      ) : null}
-
-      {card?.type === "link" && card.url ? (
-        <EditLinkDialog
-          card={{ id: card.id, url: card.url }}
-          onOpenChange={setIsEditLinkOpen}
-          open={isEditLinkOpen}
-        />
-      ) : null}
-    </>
+        {card?.type === "link" && card.url ? (
+          <EditLinkDialog
+            card={{ id: card.id, url: card.url }}
+            onOpenChange={dismissNested}
+            open={nested === "link"}
+          />
+        ) : null}
+      </DialogContent>
+    </Dialog>
   );
 }

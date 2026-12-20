@@ -40,3 +40,22 @@ export function useReturnFocus(open: boolean) {
     return target ?? true;
   }, []);
 }
+
+// Run after Effect UI finishes its exit transition. The parent modal can
+// reclaim focus while the nested popup leaves the browser's top layer.
+export function useDialogReturnFocus(open: boolean) {
+  const restore = useReturnFocus(open);
+  return () => {
+    if (open) {
+      return;
+    }
+    const target = restore();
+    if (
+      target instanceof HTMLElement &&
+      (document.activeElement === document.body ||
+        target.closest("[role=dialog]")?.contains(document.activeElement))
+    ) {
+      target.focus({ preventScroll: true });
+    }
+  };
+}
