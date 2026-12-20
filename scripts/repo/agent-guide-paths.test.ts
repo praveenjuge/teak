@@ -28,9 +28,7 @@ const guideFiles = (): string[] =>
   ].sort();
 
 const reviewedGuides = (): string[] =>
-  ["guides", "runbooks"]
-    .flatMap((folder) => trackedFiles(`:(glob).agents/${folder}/*.md`))
-    .sort();
+  trackedFiles(":(glob).agents/runbooks/*.md").sort();
 
 export const rootedPaths = (markdown: string): string[] =>
   [...markdown.matchAll(/`([^`\s]+)`/g)]
@@ -59,22 +57,21 @@ describe("agent guide paths", () => {
     }
   });
 
-  test("the agent index links each guide, runbook, agent and skill", () => {
-    const index = readFileSync(join(ROOT, ".agents/README.md"), "utf8");
-    const links = new Set(
-      [...index.matchAll(/\]\(([^)]+)\)/g)].map((match) => match[1])
-    );
+  test("the root guide names each runbook and skill", () => {
+    const router = readFileSync(join(ROOT, "AGENTS.md"), "utf8");
     const pages = trackedFiles(":(glob).agents/**/*.md").filter(
-      (path) => !path.includes("/features/") && path !== ".agents/README.md"
+      (path) => !path.includes("/features/")
     );
+    expect(pages.length).toBeGreaterThan(0);
     expect(
-      pages.filter((path) => !links.has(path.slice(".agents/".length)))
+      pages.filter((path) => {
+        const skill = path.match(/^\.agents\/skills\/([^/]+)\/SKILL\.md$/)?.[1];
+        return !(
+          router.includes(`\`${path}\``) ||
+          (skill !== undefined && router.includes(`\`${skill}\``))
+        );
+      })
     ).toEqual([]);
-    for (const link of links) {
-      if (link && !link.includes("://")) {
-        expect(existsSync(join(ROOT, ".agents", link)), link).toBe(true);
-      }
-    }
   });
 
   test("finds the guides that record a review date", () => {

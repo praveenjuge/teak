@@ -5,7 +5,7 @@ description: Change or debug Teak's Cloudflare Core Worker in apps/core-worker, 
 
 # Teak Core Worker
 
-For deployments and Cloudflare settings see `.agents/runbooks/core-worker.md`. For untrusted URLs and Effect step boundaries see `apps/docs/content/docs/(open-source)/workspaces.mdx`.
+For deployments and Cloudflare settings see `.agents/runbooks/operations.md`. For untrusted URLs and Effect step boundaries see `apps/docs/content/docs/(open-source)/workspaces.mdx`.
 
 ## Replay traps
 

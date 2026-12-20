@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { TEAK_V1_TOOLS } from "@teak/api/mcp/catalog";
 
@@ -11,9 +11,6 @@ const pluginTexts = () => {
   const files = [
     join(plugin, "skills/teak/SKILL.md"),
     join(plugin, "README.md"),
-    ...readdirSync(join(plugin, "commands")).map((name) =>
-      join(plugin, "commands", name)
-    ),
   ];
   return files.map((file) => ({ file, text: readFileSync(file, "utf8") }));
 };

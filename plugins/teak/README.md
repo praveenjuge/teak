@@ -8,7 +8,6 @@ Use Claude to save a link from a conversation or search your private Teak librar
 - **Save** links, notes and quotes with tags. A link you already have moves to the top instead of being copied.
 - **Organize** with tags, folders, favorites and archive.
 - **See your cards** as a grid with images, palettes and links back to Teak, in Claude apps that show MCP Apps.
-- **Commands**: `/teak:save`, `/teak:search` and `/teak:recent`.
 - **A skill** that picks the right Teak tool for each request and asks before deleting anything.
 
 ## Installation
@@ -30,9 +29,9 @@ Nothing to configure. The first Teak tool call opens Teak's sign-in page; approv
 
 1. "Save https://www.smashingmagazine.com/2024/05/variable-fonts/ to Teak with the tag typography."
 2. "What did I save about onboarding flows last month?"
-3. "/teak:search tag:inspiration type:image"
+3. "Find my images tagged inspiration."
 4. "Show my favorite color palettes and suggest one for a calm dashboard."
-5. "/teak:recent 20", then "Put the three design articles into a folder called Redesign."
+5. "Show my 20 newest cards", then "Put the three design articles into a folder called Redesign."
 
 ## What the plugin sends and runs
 

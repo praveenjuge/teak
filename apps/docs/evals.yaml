@@ -29,7 +29,7 @@ questions:
     question: Is there a Teak plugin for Claude Code, and what does it add?
     expected:
       - /plugin marketplace add praveenjuge/teak, then /plugin install teak@teak
-      - It connects Teak's MCP server and adds /teak:save, /teak:search and /teak:recent
+      - It connects Teak's MCP server and adds a Teak skill
     routes: /docs/mcp
 
   - id: reconnect-after-sign-in-change
