@@ -34,3 +34,24 @@ test("editing a link validates its address and leaves the card open", async ({
     .poll(async () => (await library.client.cards.get(cardId)).url)
     .toBe(next);
 });
+
+test("typing a link title and pressing Enter saves it and keeps the card open", async ({
+  browser,
+  screen,
+  library,
+}) => {
+  const url = `https://example.com/title-${Date.now()}`;
+  const id = await library.create(url, { cardType: "link", url });
+  await gotoApp(browser, `/?card=${id}`);
+  const dialog = screen.getByRole("dialog");
+  const title = dialog.getByRole("textbox", "Title");
+  await title.fill("");
+  await browser.keyboard.type("Reading list");
+  await expect(title).toHaveValue("Reading list");
+  await title.press("Enter");
+  await expect(title).not.toBeFocused();
+  await expect(dialog).toBeVisible();
+  await expect
+    .poll(async () => (await library.client.cards.get(id)).metadataTitle)
+    .toBe("Reading list");
+});

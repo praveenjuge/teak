@@ -5,7 +5,7 @@ import type * as Html from "effect/ui/html/Html";
 import * as HtmlHydrate from "effect/ui/html/HtmlHydrate";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
 import type * as View from "effect/ui/View";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useElementScope, useScopedLayout } from "@/lib/scoped";
 
 // The route owns fetching. Render a synchronous snapshot of its props on the
@@ -37,6 +37,7 @@ export function EffectView<
   props: Props & Component.PropsInput<Props>;
   onEmit?: (event: Events) => void;
 }) {
+  const key = useId();
   const latest = useRef({ props, onEmit });
   latest.current = { props, onEmit };
   const update = useRef<((next: Props) => void) | undefined>(undefined);
@@ -56,12 +57,10 @@ export function EffectView<
               JSON.parse(state),
               options
             )
-          : BrowserHost.mountEffect(
-              component,
-              latest.current.props,
-              element,
-              options
-            );
+          : BrowserHost.mountEffect(component, latest.current.props, element, {
+              ...options,
+              key,
+            });
         update.current = root.setProps;
         yield* Effect.addFinalizer(() =>
           Effect.sync(() => {
@@ -69,7 +68,7 @@ export function EffectView<
           })
         );
       }),
-    [component]
+    [component, key]
   );
   useScopedLayout(() => Effect.sync(() => update.current?.(props)), [props]);
   const [snapshot] = useState(() => {
@@ -77,7 +76,7 @@ export function EffectView<
       return { content: { __html: "" }, state: undefined };
     }
     const { html, state } = Effect.runSync(
-      HtmlServer.renderToHtml(component, props, { budget: 0 })
+      HtmlServer.renderToHtml(component, props, { budget: 0, key })
     );
     return {
       content: { __html: html },

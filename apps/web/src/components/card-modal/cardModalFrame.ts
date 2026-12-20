@@ -76,8 +76,8 @@ export function useCardModalFrameClass(
 const WIDEST_HALF_WIDTH = "min(41rem, 50vw - 4rem)";
 const TALLEST_HALF_HEIGHT = "min(28rem, 50dvh - 2rem)";
 
-export function gutterNavStyle(side: "left" | "right"): CSSProperties {
-  return { [side]: `calc(50% - ${WIDEST_HALF_WIDTH} - 3.5rem)` };
+export function gutterNavStyle(side: "left" | "right"): string {
+  return `${side}:calc(50% - ${WIDEST_HALF_WIDTH} - 3.5rem)`;
 }
 
 export const GUTTER_CLOSE_STYLE: CSSProperties = {

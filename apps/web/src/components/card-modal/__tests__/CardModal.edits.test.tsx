@@ -192,3 +192,57 @@ test("Enter that confirms IME composition in the title keeps editing", async () 
   });
   expect(document.activeElement).not.toBe(title);
 });
+
+test("the title folds pasted lines and commits on Enter outside composition", async () => {
+  const updateTitle = mock();
+  const saveChanges = mock(async () => true);
+  await render(card({ type: "link", url: "https://example.com" }), undefined, {
+    updateTitle,
+    hasUnsavedChanges: true,
+    saveChanges,
+  });
+  const title = document.querySelector<HTMLTextAreaElement>(
+    "textarea[aria-label='Title']"
+  );
+  if (!title) {
+    throw new Error("Missing title field");
+  }
+  const input = (value: string) =>
+    act(() => {
+      title.value = value;
+      title.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  await act(() => title.focus());
+  await input("One \n two");
+  expect(updateTitle).toHaveBeenLastCalledWith("One two");
+  const press = async (key: string, isComposing = false) => {
+    const event = new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      key,
+      isComposing,
+    });
+    await act(() => {
+      title.dispatchEvent(event);
+    });
+    return event.defaultPrevented;
+  };
+  expect(await press("a")).toBe(false);
+  expect(await press("Enter", true)).toBe(false);
+  expect(await press("Enter")).toBe(true);
+  expect(saveChanges).toHaveBeenCalledTimes(1);
+});
+
+test("leaving a blank title clears the override", async () => {
+  const updateTitle = mock();
+  await render(card({ type: "link", url: "https://example.com" }), undefined, {
+    updateTitle,
+    getCurrentValue: (field) => (field === "metadataTitle" ? "  " : undefined),
+  });
+  const title = document.querySelector<HTMLTextAreaElement>(
+    "textarea[aria-label='Title']"
+  );
+  await act(() => title?.focus());
+  await act(() => title?.blur());
+  expect(updateTitle).toHaveBeenLastCalledWith(undefined);
+});

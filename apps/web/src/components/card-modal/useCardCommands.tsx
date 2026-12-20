@@ -3,7 +3,6 @@ import { doneActionLabel } from "@teak/shared/linkCategories";
 import { Effect } from "effect";
 import type { KeyboardEvent, ReactElement, RefObject } from "react";
 import { useRef } from "react";
-import { Circle, CircleCheck, Copy, FolderPlus, Heart } from "vadivam-react";
 import type { ReaderHighlightControls } from "@/components/card-previews/ArticleHighlights";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
 import { fire, useScoped } from "@/lib/scoped";
@@ -18,7 +17,6 @@ import {
 import { cardCopyKind, cardCopyText } from "../../lib/cardCopy";
 import { isFileCardType } from "../../lib/cardTypes";
 import { copyText } from "../../lib/clipboard";
-import { cn } from "../../lib/utils";
 import { CardActionsMenu } from "./CardActionsMenu";
 import type { SavePdfControl } from "./CardMetadataPanel";
 import type { PrimaryAction, SidebarAction } from "./CardModalActions";
@@ -252,47 +250,37 @@ export function useCardCommands({
   if (card && !isDeleted) {
     sidebarActions.push({
       caption: tMenu("favorite"),
-      icon: (
-        <Heart
-          className={cn(
-            card.isFavorited && "fill-destructive text-destructive"
-          )}
-        />
-      ),
       id: "favorite",
       label: favoriteLabel,
       onClick: toggleFavorite,
       pressed: Boolean(card.isFavorited),
-      shortcut: [cardActionKeyName("favorite") ?? ""],
+      shortcut: cardActionKeyName("favorite") ?? undefined,
     });
     if (canToggleDone) {
       sidebarActions.push({
         // "Done", never "Read": the reader's own toggle is called Read.
         caption: t("done.caption"),
-        icon: isDone ? <CircleCheck /> : <Circle />,
         id: "done",
         label: isDone
           ? t("done.marked", { verb: doneVerb })
           : t("done.markAs", { verb: doneVerb }),
         onClick: toggleDone,
         pressed: isDone,
-        shortcut: [cardActionKeyName("done") ?? ""],
+        shortcut: cardActionKeyName("done") ?? undefined,
         tone: "primary",
       });
     }
     if (canCopy) {
       sidebarActions.push({
         caption: tc("copy"),
-        icon: <Copy />,
         id: "copy",
         label: copyLabel,
         onClick: copyCard,
-        shortcut: [cardActionKeyName("copy") ?? ""],
+        shortcut: cardActionKeyName("copy") ?? undefined,
       });
     }
     sidebarActions.push({
       caption: t("actions.folder"),
-      icon: <FolderPlus />,
       id: "folder",
       label: t("menu.addToFolder"),
       onClick: openFolders,

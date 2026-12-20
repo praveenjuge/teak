@@ -6,18 +6,9 @@ import { Effect, Schema } from "effect";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import { useState } from "react";
-import {
-  File,
-  FileText,
-  Image,
-  Link,
-  LinkBroken,
-  Palette,
-  Quote,
-  Video,
-  Volume2,
-} from "vadivam";
+import { LinkBroken } from "vadivam";
 import { Icon } from "@/components/ui/Icon";
+import { cardTypeIcons } from "@/lib/cardTypeIcons";
 import { englishTranslator } from "@/lib/englishTranslators";
 import { cardHref } from "@/lib/libraryUrl";
 import { runInScope, useScopedLayout } from "@/lib/scoped";
@@ -54,16 +45,6 @@ export function cardLinkPillState(
   };
 }
 
-const icons = {
-  text: FileText,
-  link: Link,
-  image: Image,
-  video: Video,
-  audio: Volume2,
-  document: File,
-  palette: Palette,
-  quote: Quote,
-};
 const Open = Schema.TaggedStruct("Open", { cardId: Schema.String });
 const Props = Schema.Struct({
   cardId: Schema.String,
@@ -98,7 +79,7 @@ const Pill = Html.component({
         missing ? MISSING_PILL_CLASS : OPEN_PILL_CLASS
       )
       .children(
-        Icon(h, missing ? LinkBroken : icons[type], {
+        Icon(h, missing ? LinkBroken : cardTypeIcons[type], {
           class: "size-3 shrink-0",
         }),
         h.span.attr("dir", "auto").class("truncate").children(title)

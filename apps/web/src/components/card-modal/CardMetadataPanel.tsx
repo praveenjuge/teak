@@ -1,10 +1,12 @@
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
-import type { CardType } from "@teak/shared/constants";
+import { isCardType } from "@teak/shared/constants";
 import { isCardHidden } from "@teak/shared/tags";
 import { normalizeHexColor } from "@teak/shared/utils/colorUtils";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { hostForDisplay, normalizeUrlHost } from "@teak/shared/utils/urlHost";
+import { Schema } from "effect";
+import * as Html from "effect/ui/html/Html";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { useId, useMemo, useState } from "react";
 import {
@@ -12,10 +14,8 @@ import {
   Ellipsis,
   EyeOff,
   Pencil,
-  Plus,
   Sparkles,
   Trash,
-  X,
 } from "vadivam-react";
 import {
   DropdownMenu,
@@ -23,16 +23,19 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { EffectView } from "@/components/ui/EffectView";
+import { Icon } from "@/components/ui/Icon";
 import { Spinner } from "@/components/ui/spinner";
 import { isAnchored } from "@/hooks/cardHighlights";
 import type { CardHighlight } from "@/hooks/useCardHighlights";
+import { cardTypeIcons } from "@/lib/cardTypeIcons";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
 import { US_ENGLISH_LOCALE } from "@/lib/englishTranslators";
 import { fire } from "@/lib/scoped";
 import type { CardTagEditor } from "../../hooks/useCardTagEditor";
 import { useFolders } from "../../hooks/useFolders";
 import { useStoredFlag } from "../../hooks/useStoredFlag";
-import { cardTypeIcon, processingStage } from "../../lib/cardTypes";
+import { processingStage } from "../../lib/cardTypes";
 import { copyColorHexToClipboard } from "../../lib/clipboard";
 import { isImeComposing } from "../../lib/keyboardShortcuts";
 import { cn } from "../../lib/utils";
@@ -44,6 +47,7 @@ import {
   keyDetailLabels,
 } from "./cardDetails";
 import { PageArchiveRow, pageArchiveRowState } from "./PageArchiveRow";
+import { TagChips } from "./TagChips";
 
 export interface CardTagsControl
   extends Omit<CardTagEditor, "acceptAiTag" | "error"> {
@@ -153,8 +157,51 @@ const ROW_ICON_BUTTON_CLASS =
 const ROW_TEXT_BUTTON_CLASS =
   "inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-muted-foreground transition-colors last:-mr-1.5 hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5";
 
-const chipRemoveClass =
-  "flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-foreground/10 hover:text-foreground pointer-fine:absolute pointer-fine:-top-1.5 pointer-fine:-right-1.5 pointer-fine:rounded-full pointer-fine:bg-foreground pointer-fine:text-background pointer-fine:opacity-0 pointer-fine:shadow-sm pointer-fine:transition-opacity pointer-fine:hover:bg-foreground pointer-fine:hover:text-background pointer-fine:focus-visible:opacity-100 pointer-fine:group-hover/tag:opacity-100 [&_svg]:size-3 pointer-fine:[&_svg]:size-2.5";
+const OpenSourceCard = Schema.TaggedStruct("OpenSourceCard", {
+  id: Schema.String,
+});
+const BacklinkList = Html.component({
+  name: "BacklinkList",
+  props: Schema.Struct({
+    items: Schema.Array(
+      Schema.Struct({
+        id: Schema.String,
+        title: Schema.NullOr(Schema.String),
+        type: Schema.String,
+      })
+    ),
+    canOpen: Schema.Boolean,
+  }),
+  model: Schema.Struct({}),
+  message: OpenSourceCard,
+  events: OpenSourceCard,
+}).make({
+  init: () => ({}),
+  update: ($, message) => $.emit(message),
+  view: (h) =>
+    h.ul.class("-mx-1 space-y-0.5").children(
+      ...h.props.items.map(({ id, title, type }) =>
+        h.li.key(id).children(
+          h.button
+            .attrs({ type: "button", title: title ?? undefined })
+            .class(
+              "hover:bg-foreground/5 flex w-full min-w-0 items-center gap-2 rounded-md px-1 py-1 text-left text-sm disabled:pointer-events-none"
+            )
+            .disabled(!h.props.canOpen)
+            .on("click", OpenSourceCard.make({ id }))
+            .children(
+              Icon(h, cardTypeIcons[isCardType(type) ? type : "text"], {
+                class: "text-muted-foreground size-3.5 shrink-0",
+              }),
+              h.span
+                .attr("dir", "auto")
+                .class("truncate")
+                .children(title ?? "")
+            )
+        )
+      )
+    ),
+});
 
 export function LinkedFromSection({
   backlinks,
@@ -169,33 +216,14 @@ export function LinkedFromSection({
   }
   return (
     <PanelSection title={t("linkedFrom")}>
-      <ul className="-mx-1 space-y-0.5">
-        {backlinks.items.map((source) => {
-          const Icon = cardTypeIcon(source.type as CardType);
-          return (
-            <li key={source.id}>
-              <button
-                className="hover:bg-foreground/5 flex w-full min-w-0 items-center gap-2 rounded-md px-1 py-1 text-left text-sm disabled:pointer-events-none"
-                disabled={!onOpenCard}
-                onClick={() => {
-                  captureEvent("card_backlink_opened");
-                  onOpenCard?.(source.id);
-                }}
-                title={source.title ?? undefined}
-                type="button"
-              >
-                <Icon
-                  aria-hidden
-                  className="text-muted-foreground size-3.5 shrink-0"
-                />
-                <span className="truncate" dir="auto">
-                  {source.title}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <EffectView
+        component={BacklinkList}
+        onEmit={({ id }) => {
+          captureEvent("card_backlink_opened");
+          onOpenCard?.(id);
+        }}
+        props={{ items: backlinks.items, canOpen: Boolean(onOpenCard) }}
+      />
       {backlinks.hasMore ? (
         <p className="text-muted-foreground px-1 text-xs">{t("andMore")}</p>
       ) : null}
@@ -293,63 +321,6 @@ export function HighlightsSection({
       </ul>
     </PanelSection>
   );
-}
-
-function SuggestedTags({
-  disabled,
-  onAccept,
-  onRemove,
-  onTagClick,
-  tags,
-}: {
-  disabled: boolean;
-  onAccept?: (tag: string) => void;
-  onRemove: (tag: string) => void;
-  onTagClick?: (tag: string) => void;
-  tags: string[];
-}) {
-  const t = useTranslations("cardModal.panel");
-  return tags.map((tag) => (
-    <span
-      className="group/tag text-muted-foreground outline-border relative inline-flex h-6 max-w-full items-center gap-1 rounded-md pr-1 pl-1.5 text-sm outline-1 -outline-offset-1 outline-dashed pointer-fine:pr-2"
-      key={tag}
-    >
-      {onAccept && !disabled ? (
-        <button
-          aria-label={t("keepTag", { tag })}
-          className="hover:text-foreground inline-flex min-w-0 items-center gap-1"
-          onClick={() => onAccept(tag)}
-          title={t("keepTagHint", { tag })}
-          type="button"
-        >
-          <Plus aria-hidden="true" className="size-3 shrink-0" />
-          <span className="truncate" dir="auto">
-            {tag}
-          </span>
-        </button>
-      ) : (
-        <button
-          className="hover:text-foreground truncate hover:underline hover:underline-offset-2"
-          dir="auto"
-          onClick={() => onTagClick?.(tag)}
-          title={t("teakTagHint", { tag })}
-          type="button"
-        >
-          {tag}
-        </button>
-      )}
-      {disabled ? null : (
-        <button
-          aria-label={t("removeTeakTag", { tag })}
-          className={chipRemoveClass}
-          onClick={() => onRemove(tag)}
-          type="button"
-        >
-          <X />
-        </button>
-      )}
-    </span>
-  ));
 }
 
 export function CardMetadataPanel({
@@ -528,37 +499,12 @@ export function CardMetadataPanel({
           title={t("tags")}
         >
           <div className="flex flex-wrap items-center gap-1">
-            {userTags.map((tag) => (
-              <span
-                className="group/tag bg-secondary text-secondary-foreground relative inline-flex h-6 max-w-full items-center gap-0.5 rounded-md pr-1 pl-2 text-sm pointer-fine:pr-2"
-                key={tag}
-              >
-                <button
-                  className="truncate hover:underline hover:underline-offset-2"
-                  onClick={() => onTagClick?.(tag)}
-                  title={t("showTagged", { tag })}
-                  type="button"
-                >
-                  {tag}
-                </button>
-                {!isDeleted && (
-                  <button
-                    aria-label={t("removeTag", { tag })}
-                    className={chipRemoveClass}
-                    onClick={() => tags.removeTag(tag)}
-                    type="button"
-                  >
-                    <X />
-                  </button>
-                )}
-              </span>
-            ))}
-            <SuggestedTags
-              disabled={isDeleted}
-              onAccept={tags.acceptAiTag}
-              onRemove={tags.removeAiTag}
+            <TagChips
+              aiTags={aiTags}
               onTagClick={onTagClick}
-              tags={aiTags}
+              readOnly={isDeleted}
+              tags={tags}
+              userTags={userTags}
             />
             {!isDeleted && (
               <span className="flex min-w-24 flex-1 items-center gap-1">

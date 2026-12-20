@@ -1,5 +1,5 @@
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
-import type { CardType } from "@teak/shared/constants";
+
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import { Effect } from "effect";
 import { useMemo, useRef, useState } from "react";
@@ -27,7 +27,7 @@ import { useIsMobile } from "../../hooks/useIsMobile";
 import type { LinkThumbnailControl } from "../../hooks/useLinkThumbnail";
 import { useRetainedWhileClosing } from "../../hooks/useRetainedWhileClosing";
 import { useStableHandlers } from "../../hooks/useStableHandlers";
-import { cardTypeIcon, hasEditableText } from "../../lib/cardTypes";
+import { hasEditableText } from "../../lib/cardTypes";
 import { CARD_DIALOG_ATTRIBUTE } from "../../lib/keyboardShortcuts";
 import {
   firstFile,
@@ -413,7 +413,7 @@ export function CardModal({
   const hostname =
     card?.type === "link" ? urlHostForDisplay(card.url) : undefined;
   const typeLabel = cardTypeLabel(card?.type, types);
-  const TypeIcon = cardTypeIcon(card?.type as CardType | undefined);
+
   const editedTitle = getCurrentValue("metadataTitle");
   const titleValue =
     card && editedTitle !== card.metadataTitle
@@ -456,6 +456,7 @@ export function CardModal({
     card && heading ? (
       <SidebarTitle
         added={addedLabel}
+        cardType={card.type}
         editable={heading.editable && !isDeleted}
         hostname={hostname}
         label={t("header.titleLabel")}
@@ -473,7 +474,6 @@ export function CardModal({
         showTitle={showTitle}
         title={heading.title}
         titleValue={titleValue}
-        typeIcon={<TypeIcon aria-hidden="true" />}
         typeLabel={typeLabel}
         typeTitle={tDetails("showAllOfType", { type: card.type ?? "card" })}
       />

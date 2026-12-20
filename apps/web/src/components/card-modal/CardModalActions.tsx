@@ -1,36 +1,33 @@
 import { useTranslations } from "@teak/i18n/react";
+import { Schema } from "effect";
+import * as Html from "effect/ui/html/Html";
+import * as HtmlCommand from "effect/ui/html/HtmlCommand";
+import * as UiSchema from "effect/ui/UiSchema";
 import type { ReactElement, ReactNode, Ref } from "react";
-import {
-  ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  Ellipsis,
-  Heart,
-  RotateCcw,
-  Trash,
-} from "vadivam-react";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import { RotateCcw, Trash } from "vadivam";
+import { Ellipsis } from "vadivam-react";
+import { buttonVariants } from "@/components/ui/buttonVariants";
+import { EffectView } from "@/components/ui/EffectView";
+import { Icon } from "@/components/ui/Icon";
 import type { ClientCard } from "@/lib/cardTypes";
 import { cn } from "../../lib/utils";
-import { ShortcutTooltip } from "../shortcuts/ShortcutTooltip";
+import { CardActionButton } from "./CardActionButton";
 import {
+  ACTION_CELL_CLASS,
   ActionCell,
   SIDEBAR_PRIMARY_CLASS,
   SIDEBAR_PRIMARY_COMPACT_CLASS,
 } from "./CardSidebarHeader";
 import { gutterNavStyle } from "./cardModalFrame";
-import { HeaderIconButton } from "./HeaderIconButton";
+import { HEADER_ICON_CLASS, HeaderIconButton } from "./HeaderIconButton";
 
 export interface SidebarAction {
   caption: string;
-  icon: ReactNode;
-  id: string;
+  id: "favorite" | "copy" | "folder" | "done";
   label: string;
   onClick: () => void;
   pressed?: boolean;
-  shortcut?: readonly string[];
+  shortcut?: string;
   tone?: "primary";
 }
 
@@ -58,39 +55,35 @@ export function PrimaryCardButton({
     compact: SIDEBAR_PRIMARY_COMPACT_CLASS,
     quiet: "h-8 w-full rounded-full",
   }[style];
-  const variant = style === "quiet" ? "secondary" : undefined;
   if (card.url && !card.isDeleted) {
     return (
-      <ShortcutTooltip keys={["O"]} label={t("header.openTooltip")}>
-        <Button
-          aria-keyshortcuts="O"
-          className={className}
-          onClick={openLink}
-          size="sm"
-        >
-          {t("header.open")}
-          <ArrowUpRight />
-        </Button>
-      </ShortcutTooltip>
+      <CardActionButton
+        className={buttonVariants({ size: "sm", className })}
+        id="open"
+        label={t("header.openTooltip")}
+        onClick={openLink}
+        shortcut="O"
+        text={t("header.open")}
+      />
     );
   }
   // A file with a URL downloads from the menu, which Trash doesn't have.
   if (canDownload && (!card.url || style === "quiet")) {
     return (
-      <ShortcutTooltip keys={["O"]} label={t("header.downloadTooltip")}>
-        <Button
-          aria-busy={isDownloading}
-          aria-keyshortcuts="O"
-          className={className}
-          disabled={isDownloading}
-          onClick={downloadFile}
-          size="sm"
-          variant={variant}
-        >
-          {isDownloading ? <Spinner /> : <Download />}
-          {isDownloading ? t("header.downloading") : t("header.download")}
-        </Button>
-      </ShortcutTooltip>
+      <CardActionButton
+        busy={isDownloading}
+        className={buttonVariants({
+          size: "sm",
+          variant: style === "quiet" ? "secondary" : undefined,
+          className,
+        })}
+        disabled={isDownloading}
+        id="download"
+        label={t("header.downloadTooltip")}
+        onClick={downloadFile}
+        shortcut="O"
+        text={isDownloading ? t("header.downloading") : t("header.download")}
+      />
     );
   }
   return null;
@@ -110,21 +103,25 @@ export function SidebarActionCells({
   const t = useTranslations("cardModal");
   const tc = useTranslations("common");
   return (
-    <div className="space-y-2" ref={actionsRef}>
+    <div className="flex flex-col gap-2" ref={actionsRef}>
       <PrimaryCardButton {...primary} style="full" />
       <div className="grid auto-cols-fr grid-flow-col gap-0.5">
         {actions.map((action) => (
-          <ActionCell
+          <CardActionButton
             caption={action.caption}
+            className={cn(
+              ACTION_CELL_CLASS,
+              action.pressed && action.tone === "primary"
+                ? "text-primary hover:text-primary"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+            id={action.id}
             key={action.id}
             label={action.label}
             onClick={action.onClick}
             pressed={action.pressed}
             shortcut={action.shortcut}
-            tone={action.tone}
-          >
-            {action.icon}
-          </ActionCell>
+          />
         ))}
         {renderMenu(
           <ActionCell caption={tc("more")} label={t("menu.moreActions")}>
@@ -155,18 +152,18 @@ export function PinnedCardActions({
         <PrimaryCardButton {...primary} style="compact" />
         <span className="flex-1" />
         {actions.map((action) => (
-          <HeaderIconButton
+          <CardActionButton
             className={cn(
+              HEADER_ICON_CLASS,
               action.pressed && action.tone === "primary" && "text-primary"
             )}
+            id={action.id}
             key={action.id}
             label={action.label}
             onClick={action.onClick}
             pressed={action.pressed}
             shortcut={action.shortcut}
-          >
-            {action.icon}
-          </HeaderIconButton>
+          />
         ))}
         {renderMenu(
           <HeaderIconButton label={t("menu.moreActions")}>
@@ -178,6 +175,60 @@ export function PinnedCardActions({
   );
 }
 
+const deleteButton = Html.ref("DeleteForever", "button");
+const TrashMessage = UiSchema.TaggedEnum({
+  Restore: {},
+  RequestDelete: {},
+  Delete: {},
+});
+const TrashControl = Html.component({
+  name: "TrashControl",
+  props: Schema.Struct({
+    status: Schema.optional(Schema.String),
+    label: Schema.String,
+  }),
+  message: TrashMessage,
+  events: TrashMessage,
+  model: Schema.Struct({}),
+}).make({
+  init: () => ({}),
+  update: ($, event) =>
+    event._tag === "RequestDelete"
+      ? $.run(
+          HtmlCommand.focus(deleteButton, () => TrashMessage.Delete(), {
+            preventScroll: true,
+          })
+        )
+      : $.emit(event),
+  view: (h) => {
+    const p = h.props;
+    const button = h.button.attrs({ "data-slot": "button", type: "button" });
+    if (!p.status) {
+      return button
+        .ref(deleteButton)
+        .class(
+          buttonVariants({
+            size: "sm",
+            variant: "ghost",
+            className:
+              "text-destructive hover:bg-destructive/10 hover:text-destructive h-8 w-full rounded-full",
+          })
+        )
+        .on("click", TrashMessage.RequestDelete())
+        .children(Icon(h, Trash), p.label);
+    }
+    return h.div.class("space-y-2").children(
+      h.p
+        .attr("role", "status")
+        .class("text-muted-foreground flex items-center gap-1.5 text-sm")
+        .children(Icon(h, Trash, { class: "size-3.5" }), p.status),
+      button
+        .class(buttonVariants({ size: "sm", className: SIDEBAR_PRIMARY_CLASS }))
+        .on("click", TrashMessage.Restore())
+        .children(Icon(h, RotateCcw), p.label)
+    );
+  },
+});
 export function TrashActions({
   isMobile,
   onDeleteForever,
@@ -191,31 +242,18 @@ export function TrashActions({
 }) {
   const t = useTranslations("cardModal");
   return (
-    <div className="space-y-2">
-      <p
-        className="text-muted-foreground flex items-center gap-1.5 text-sm"
-        role="status"
-      >
-        <Trash aria-hidden="true" className="size-3.5" />
-        {t("trash.inTrash")}
-      </p>
-      <Button className={SIDEBAR_PRIMARY_CLASS} onClick={onRestore} size="sm">
-        <RotateCcw />
-        {t("trash.restore")}
-      </Button>
+    <div className="flex flex-col gap-2">
+      <EffectView
+        component={TrashControl}
+        onEmit={onRestore}
+        props={{ status: t("trash.inTrash"), label: t("trash.restore") }}
+      />
       {isMobile ? null : <PrimaryCardButton {...primary} style="quiet" />}
-      <Button
-        className="text-destructive hover:bg-destructive/10 hover:text-destructive h-8 w-full rounded-full"
-        onClick={(event) => {
-          event.currentTarget.focus({ preventScroll: true });
-          onDeleteForever();
-        }}
-        size="sm"
-        variant="ghost"
-      >
-        <Trash />
-        {t("trash.deleteForever")}
-      </Button>
+      <EffectView
+        component={TrashControl}
+        onEmit={onDeleteForever}
+        props={{ label: t("trash.deleteForever") }}
+      />
     </div>
   );
 }
@@ -232,21 +270,21 @@ export function GutterNavButton({
   const t = useTranslations("cardModal");
   const previous = direction === "previous";
   return (
-    <HeaderIconButton
+    <CardActionButton
       className={cn(
+        HEADER_ICON_CLASS,
         // Disabled at either end, it still catches a quick extra click,
         // which would otherwise land on the backdrop and close the card.
         "bg-background/90 text-foreground ring-border/60 hover:bg-background absolute top-1/2 size-10 -translate-y-1/2 shadow-md ring-1 disabled:pointer-events-auto disabled:cursor-default disabled:opacity-0 [&_svg]:size-5"
       )}
       disabled={!enabled}
+      id={direction}
       label={previous ? t("header.previousCard") : t("header.nextCard")}
       onClick={() => onStep(previous ? -1 : 1)}
-      shortcut={[previous ? "←" : "→"]}
+      shortcut={previous ? "←" : "→"}
+      side={previous ? "right" : "left"}
       style={gutterNavStyle(previous ? "left" : "right")}
-      tooltipSide={previous ? "right" : "left"}
-    >
-      {previous ? <ChevronLeft /> : <ChevronRight />}
-    </HeaderIconButton>
+    />
   );
 }
 
@@ -276,35 +314,31 @@ export function MobileCardActionBar({
     >
       {hasPrevious || hasNext ? (
         <>
-          <HeaderIconButton
+          <CardActionButton
+            className={HEADER_ICON_CLASS}
             disabled={!hasPrevious}
+            id="previous"
             label={t("header.previousCard")}
             onClick={() => onStep(-1)}
-          >
-            <ChevronLeft />
-          </HeaderIconButton>
-          <HeaderIconButton
+          />
+          <CardActionButton
+            className={HEADER_ICON_CLASS}
             disabled={!hasNext}
+            id="next"
             label={t("header.nextCard")}
             onClick={() => onStep(1)}
-          >
-            <ChevronRight />
-          </HeaderIconButton>
+          />
         </>
       ) : null}
       <span className="flex-1" />
       {card.isDeleted ? null : (
-        <HeaderIconButton
+        <CardActionButton
+          className={HEADER_ICON_CLASS}
+          id="favorite"
           label={favoriteLabel}
           onClick={onFavorite}
-          pressed={Boolean(card.isFavorited)}
-        >
-          <Heart
-            className={cn(
-              card.isFavorited && "fill-destructive text-destructive"
-            )}
-          />
-        </HeaderIconButton>
+          pressed={!!card.isFavorited}
+        />
       )}
       {renderMenu(
         <HeaderIconButton label={t("menu.moreActions")}>
