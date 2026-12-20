@@ -22,13 +22,14 @@ const png = (
   height: number,
   colorType: number,
   rows: number[][],
-  extra: Uint8Array[] = []
+  extra: Uint8Array[] = [],
+  bitDepth = 8
 ) => {
   const header = new Uint8Array(13);
   const view = new DataView(header.buffer);
   view.setUint32(0, width);
   view.setUint32(4, height);
-  header[8] = 8;
+  header[8] = bitDepth;
   header[9] = colorType;
   const raw = new Uint8Array(rows.flat());
   return new Uint8Array([
@@ -99,6 +100,50 @@ describe("decodePng", () => {
     );
     expect(Array.from(decodePng(bytes).pixels)).toEqual([
       255, 0, 0, 255, 0, 0, 255, 0,
+    ]);
+  });
+
+  test("unpacks 1-bit palette rows, padded to a byte, as Photon does", () => {
+    // 10 pixels a row: 0b10110000 0b01000000 and 0b01001111 0b11000000.
+    const bytes = png(
+      10,
+      2,
+      3,
+      [
+        [0, 0b1011_0000, 0b0100_0000],
+        [0, 0b0100_1111, 0b1100_0000],
+      ],
+      [chunk("PLTE", new Uint8Array([0, 192, 64, 240, 160, 0]))],
+      1
+    );
+    const photon = PhotonImage.new_from_byteslice(bytes);
+    try {
+      expect(Array.from(decodePng(bytes).pixels)).toEqual(
+        Array.from(photon.get_raw_pixels())
+      );
+    } finally {
+      photon.free();
+    }
+  });
+
+  test("scales 2-bit grey to 0-255", () => {
+    const bytes = png(4, 1, 0, [[0, 0b0001_1011]], [], 2);
+    expect(
+      Array.from(decodePng(bytes).pixels).filter((_, index) => index % 4 === 0)
+    ).toEqual([0, 85, 170, 255]);
+  });
+
+  test("reads the high byte of 16-bit samples", () => {
+    const bytes = png(
+      1,
+      1,
+      2,
+      [[0, 0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc]],
+      [],
+      16
+    );
+    expect(Array.from(decodePng(bytes).pixels)).toEqual([
+      0x12, 0x56, 0x9a, 255,
     ]);
   });
 

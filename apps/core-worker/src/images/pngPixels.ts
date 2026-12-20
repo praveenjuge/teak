@@ -15,6 +15,14 @@ export interface PngPixels {
 
 const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const CHANNELS: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
+/** The bit depths PNG allows for each colour type. */
+const BIT_DEPTHS: Record<number, readonly number[]> = {
+  0: [1, 2, 4, 8, 16],
+  2: [8, 16],
+  3: [1, 2, 4, 8],
+  4: [8, 16],
+  6: [8, 16],
+};
 
 const ascii = (bytes: Uint8Array, start: number) =>
   String.fromCharCode(...bytes.subarray(start, start + 4));
@@ -78,9 +86,9 @@ const unfilter = (
 };
 
 /**
- * Decodes a small, non-interlaced PNG of 8 or 16 bits a channel (every
- * colour type) to RGBA in plain JavaScript, so the palette needs no WASM
- * codec in the Worker. Throws on anything else.
+ * Decodes a small, non-interlaced PNG (every colour type and bit depth) to
+ * RGBA in plain JavaScript, so the palette needs no WASM codec in the
+ * Worker. Throws on anything else.
  */
 export const decodePng = (bytes: Uint8Array): PngPixels => {
   if (!SIGNATURE.every((value, index) => bytes[index] === value)) {
@@ -126,8 +134,8 @@ export const decodePng = (bytes: Uint8Array): PngPixels => {
   if (
     !(channels && width > 0 && height > 0) ||
     width * height > MAX_PNG_PIXELS ||
-    !(bitDepth === 8 || bitDepth === 16) ||
-    (colorType === 3 && (bitDepth !== 8 || !palette))
+    !BIT_DEPTHS[colorType]?.includes(bitDepth) ||
+    (colorType === 3 && !palette)
   ) {
     throw new Error("png_unsupported");
   }
@@ -139,37 +147,50 @@ export const decodePng = (bytes: Uint8Array): PngPixels => {
     compressed.set(chunk, at);
     at += chunk.length;
   }
-  const bytesPerSample = bitDepth / 8;
-  const bytesPerPixel = channels * bytesPerSample;
-  const rowBytes = width * bytesPerPixel;
+  const bitsPerPixel = channels * bitDepth;
+  // Filters work on whole bytes: a pixel under a byte counts as one.
+  const bytesPerPixel = Math.max(1, bitsPerPixel / 8);
+  const rowBytes = Math.ceil((width * bitsPerPixel) / 8);
   const inflated = unzlibSync(compressed);
   if (inflated.length < height * (rowBytes + 1)) {
     throw new Error("png_truncated");
   }
   const raw = unfilter(inflated, height, rowBytes, bytesPerPixel);
   const pixels = new Uint8Array(width * height * 4);
-  // A 16-bit sample keeps its high byte.
-  const sample = (pixel: number, channel: number) =>
-    raw[pixel * bytesPerPixel + channel * bytesPerSample] ?? 0;
-  for (let pixel = 0; pixel < width * height; pixel++) {
-    const out = pixel * 4;
-    if (colorType === 3) {
-      const index = raw[pixel] ?? 0;
-      pixels[out] = palette?.[index * 3] ?? 0;
-      pixels[out + 1] = palette?.[index * 3 + 1] ?? 0;
-      pixels[out + 2] = palette?.[index * 3 + 2] ?? 0;
-      pixels[out + 3] = transparency?.[index] ?? 255;
-    } else if (colorType === 0 || colorType === 4) {
-      const gray = sample(pixel, 0);
-      pixels[out] = gray;
-      pixels[out + 1] = gray;
-      pixels[out + 2] = gray;
-      pixels[out + 3] = colorType === 4 ? sample(pixel, 1) : 255;
-    } else {
-      pixels[out] = sample(pixel, 0);
-      pixels[out + 1] = sample(pixel, 1);
-      pixels[out + 2] = sample(pixel, 2);
-      pixels[out + 3] = colorType === 6 ? sample(pixel, 3) : 255;
+  const levels = 2 ** bitDepth;
+  // The `channel`th sample of the pixel at `column` in `row`, as 0-255 for
+  // grey or colour, or as a palette index. A 16-bit sample keeps its high
+  // byte; one under 8 bits is unpacked from its byte, high bits first.
+  const sample = (row: number, column: number, channel: number) => {
+    const bit = (column * channels + channel) * bitDepth;
+    const byte = raw[row * rowBytes + Math.floor(bit / 8)] ?? 0;
+    if (bitDepth >= 8) {
+      return byte;
+    }
+    const value = Math.floor(byte / 2 ** (8 - bitDepth - (bit % 8))) % levels;
+    return colorType === 3 ? value : Math.round((value * 255) / (levels - 1));
+  };
+  for (let row = 0; row < height; row++) {
+    for (let column = 0; column < width; column++) {
+      const out = (row * width + column) * 4;
+      if (colorType === 3) {
+        const index = sample(row, column, 0);
+        pixels[out] = palette?.[index * 3] ?? 0;
+        pixels[out + 1] = palette?.[index * 3 + 1] ?? 0;
+        pixels[out + 2] = palette?.[index * 3 + 2] ?? 0;
+        pixels[out + 3] = transparency?.[index] ?? 255;
+      } else if (colorType === 0 || colorType === 4) {
+        const gray = sample(row, column, 0);
+        pixels[out] = gray;
+        pixels[out + 1] = gray;
+        pixels[out + 2] = gray;
+        pixels[out + 3] = colorType === 4 ? sample(row, column, 1) : 255;
+      } else {
+        pixels[out] = sample(row, column, 0);
+        pixels[out + 1] = sample(row, column, 1);
+        pixels[out + 2] = sample(row, column, 2);
+        pixels[out + 3] = colorType === 6 ? sample(row, column, 3) : 255;
+      }
     }
   }
   return { height, pixels, width };
