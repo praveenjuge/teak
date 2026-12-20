@@ -47,7 +47,7 @@ export default function LoadedMarkdownTextEditor({
     () =>
       Effect.sync(() => {
         // Once only, and never to a destroyed editor: a hidden <Activity> page
-        // reruns this when it comes back, after useEditor destroyed the old one.
+        // reruns this when it comes back, after the previous editor was destroyed.
         const focused = handOver || Boolean(standInFocus?.current);
         if (focused && editor && !editor.isDestroyed && !handedOver.current) {
           handedOver.current = true;

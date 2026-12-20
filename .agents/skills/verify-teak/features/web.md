@@ -272,6 +272,7 @@ Steps:
 
 - **Round-trip.** Each pack note's `content` and `updatedAt` are unchanged after opening `/?card=<id>`. "An aligned table", "A ragged table" and "A table in a quote" show literal text with no `table` role. The 20 × 200 table scrolls inside its wrapper (`document.documentElement.scrollWidth` equals the viewport).
 - **Paste.** Three lines into a cell join into one; a pasted GFM table becomes a second table; ⌘Z removes it.
+- **Table menu.** In a card, focus a table cell. Alt+F10 focuses Table options. Enter opens the menu. Escape closes only the menu and returns focus to the editor.
 - **Focus.** ⌘E in a cell opens Focus with the table; Esc twice with no change saves nothing.
 - **Native apps.** As in [apple](./apps.md#apple-app-iphone-ipad-mac) or [android](./apps.md#android-app), with `note-tables` and `checklists` seeded. In "Packing list" tap "Pack item 001": it ticks and drops below open items; `GET $SITE/v1/cards/<id>` shows `- [x] Pack item 001` last with other lines unchanged; the web ticks live. Offline, a tapped box flips back with "Couldn't update the checklist. Try again." Untick afterwards.
 - **Clean up.** `DELETE $SITE/v1/cards/<id>` then `?permanent=true`; the pack's by tag (`GET $SITE/v1/cards?tag=scenario-note-tables`), never by keyword.

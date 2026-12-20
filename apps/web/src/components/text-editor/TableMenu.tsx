@@ -1,21 +1,18 @@
 import { useTranslations } from "@teak/i18n/react";
 import type { Editor } from "@tiptap/core";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
+import * as Html from "effect/ui/html/Html";
+import { Menu } from "effect/ui/kit/Menu";
+import * as UiSchema from "effect/ui/UiSchema";
 import { useRef, useState } from "react";
-import { Ellipsis } from "vadivam-react";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Ellipsis } from "vadivam";
+import { buttonVariants } from "@/components/ui/buttonVariants";
+import { EffectView } from "@/components/ui/EffectView";
+import { Icon } from "@/components/ui/Icon";
 import { listen, useScoped, useScopedLayout } from "@/lib/scoped";
 import { trackEditorPosition } from "./editorPosition";
 import {
   cursorIntoTableElement,
-  type TableAction,
   tableActions,
   tableAt,
   withTableAction,
@@ -34,7 +31,7 @@ export function TableMenu({ editor }: { editor: Editor }) {
   const [buttonFocused, setButtonFocused] = useState(false);
   const [open, setOpen] = useState(false);
   const [, setRevision] = useState(0);
-  const button = useRef<HTMLButtonElement>(null);
+  const host = useRef<HTMLDivElement>(null);
   const lastTable = useRef<HTMLElement | null>(null);
   const current = focusedTable ?? hoveredTable;
   if (current) {
@@ -69,7 +66,7 @@ export function TableMenu({ editor }: { editor: Editor }) {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.altKey && event.key === "F10" && tableAt(editor.state)) {
         event.preventDefault();
-        button.current?.focus();
+        host.current?.querySelector("button")?.focus();
       }
     };
     const onEditor = (
@@ -90,13 +87,43 @@ export function TableMenu({ editor }: { editor: Editor }) {
     ]);
   }, [editor]);
 
-  useScopedLayout(
-    () =>
-      button.current && anchor
-        ? trackEditorPosition(button.current, { dom: anchor }, "table")
-        : Effect.void,
-    [anchor]
-  );
+  // The surrounding dialog handles Escape before the menu's document listener.
+  // Close just this popup when the keystroke comes from its trigger or items.
+  useScopedLayout(() => {
+    if (!open) {
+      return Effect.void;
+    }
+    return listen(
+      window,
+      "keydown",
+      (event: KeyboardEvent) => {
+        if (
+          event.key !== "Escape" ||
+          event.isComposing ||
+          event.defaultPrevented ||
+          !(
+            event.target instanceof Node && host.current?.contains(event.target)
+          )
+        ) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen(false);
+        if (!editor.isDestroyed) {
+          editor.view.focus();
+        }
+      },
+      { capture: true }
+    );
+  }, [open, editor]);
+
+  useScopedLayout(() => {
+    const button = host.current?.querySelector("button");
+    return button && anchor
+      ? trackEditorPosition(button, { dom: anchor }, "table")
+      : Effect.void;
+  }, [anchor]);
 
   if (!(anchor?.isConnected && editor.isEditable)) {
     return null;
@@ -109,84 +136,164 @@ export function TableMenu({ editor }: { editor: Editor }) {
   };
   const table = tableAt(editor.state);
   const actions = table ? tableActions(table, t) : [];
-  const run = (action: TableAction) => {
-    cursorIntoTable();
-    withTableAction(editor.chain().focus(), action).run();
-  };
-
   return (
-    <DropdownMenu
-      modal={false}
-      onOpenChange={(next) => {
-        if (next) {
-          cursorIntoTable();
-        }
-        setOpen(next);
-      }}
-      open={open}
-    >
-      <DropdownMenuTrigger
-        render={
-          <Button
-            aria-label={t("table.options")}
-            className="bg-background/90 text-muted-foreground hover:text-foreground absolute z-20 size-7 rounded-md shadow-xs backdrop-blur-sm"
-            onBlur={() => setButtonFocused(false)}
-            onFocus={() => setButtonFocused(true)}
-            onPointerEnter={() => setOverButton(true)}
-            onPointerLeave={() => setOverButton(false)}
-            ref={button}
-            size="icon"
-            variant="outline"
-          >
-            <Ellipsis />
-          </Button>
-        }
-      />
-      <DropdownMenuContent
-        align="end"
-        className="w-52"
-        finalFocus={() => {
-          editor.commands.focus();
-          return false;
+    <div className="contents" ref={host}>
+      <EffectView
+        component={Options}
+        onEmit={(event) => {
+          switch (event._tag) {
+            case "Focus":
+              setButtonFocused(event.active);
+              break;
+            case "Hover":
+              setOverButton(event.active);
+              break;
+            case "Toggle":
+              if (event.open) {
+                cursorIntoTable();
+              } else if (!editor.isDestroyed) {
+                editor.view.focus();
+              }
+              setOpen(event.open);
+              break;
+            case "Run": {
+              const item = actions.find((a) => a.action === event.value);
+              if (item && !item.disabled && !editor.isDestroyed) {
+                cursorIntoTable();
+                withTableAction(editor.chain().focus(), item.action).run();
+              }
+              break;
+            }
+            default:
+              break;
+          }
         }}
-      >
-        {actions.map((item) => (
-          <TableMenuItem item={item} key={item.action} onRun={run} />
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+        props={{
+          open,
+          label: t("table.options"),
+          items: actions.map(({ action, label, disabled }) => ({
+            value: action,
+            label,
+            reason: disabled ?? null,
+          })),
+        }}
+      />
+    </div>
   );
 }
 
-function TableMenuItem({
-  item,
-  onRun,
-}: {
-  item: ReturnType<typeof tableActions>[number];
-  onRun: (action: TableAction) => void;
-}) {
-  const destructive = item.action === "deleteTable";
-  return (
-    <>
-      {destructive ||
-      item.action === "addColumnBefore" ||
-      item.action === "deleteRow" ? (
-        <DropdownMenuSeparator />
-      ) : null}
-      <DropdownMenuItem
-        disabled={Boolean(item.disabled)}
-        onClick={() => onRun(item.action)}
-        variant={destructive ? "destructive" : "default"}
-      >
-        <span className="flex flex-col">
-          <span>{item.label}</span>
-          {item.disabled ? (
-            <span className="text-muted-foreground text-xs">
-              {item.disabled}
-            </span>
-          ) : null}
-        </span>
-      </DropdownMenuItem>
-    </>
-  );
-}
+const Action = UiSchema.TaggedEnum({
+  Toggle: { open: Schema.Boolean },
+  Focus: { active: Schema.Boolean },
+  Hover: { active: Schema.Boolean },
+  Run: { value: Schema.String },
+});
+
+const Options = Html.component({
+  name: "TableOptions",
+  props: Schema.Struct({
+    open: Schema.Boolean,
+    label: Schema.String,
+    items: Schema.Array(
+      Schema.Struct({
+        value: Schema.String,
+        label: Schema.String,
+        reason: Schema.NullOr(Schema.String),
+      })
+    ),
+  }),
+  model: Schema.Struct({}),
+  message: Action,
+  events: Action,
+}).make({
+  init: () => ({}),
+  update: ($, event) => $.emit(event),
+  view: (h) => {
+    const { open, label, items } = h.props;
+    return Menu(h, {
+      props: {
+        open,
+        items: items.map(({ value, label, reason }) => ({
+          value,
+          label,
+          disabled: Boolean(reason),
+        })),
+        modal: false,
+        finalFocus: false,
+        align: "end",
+        sideOffset: 4,
+      },
+      onEmit: {
+        RequestedOpen: () => Action.Toggle({ open: true }),
+        RequestedClose: () => Action.Toggle({ open: false }),
+        Picked: ({ value }) => Action.Run({ value }),
+        Settled: () => undefined,
+        Highlighted: () => undefined,
+        RequestedQuery: () => undefined,
+      },
+      view: (m) => {
+        const trigger = m
+          .trigger({
+            element: h.button
+              .attr("aria-label", label)
+              .attr("data-slot", "button")
+              .class(
+                buttonVariants({ variant: "outline", size: "icon" }),
+                "bg-background/90 text-muted-foreground hover:text-foreground absolute z-20 size-7 rounded-md shadow-xs backdrop-blur-sm"
+              )
+              .on("focus", Action.Focus({ active: true }))
+              .on("blur", Action.Focus({ active: false }))
+              .on("pointerenter", Action.Hover({ active: true }))
+              .on("pointerleave", Action.Hover({ active: false })),
+          })
+          .children(Icon(h, Ellipsis));
+        const rows = items.flatMap(({ value, label, reason }) => {
+          const destructive = value === "deleteTable";
+          const separator =
+            destructive || value === "addColumnBefore" || value === "deleteRow";
+          return [
+            separator && m.separator(h.div.class("bg-border -mx-1 my-1 h-px")),
+            m
+              .item({
+                value,
+                element: h.div.class(
+                  "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden data-disabled:pointer-events-none data-disabled:opacity-50",
+                  destructive
+                    ? "text-destructive data-highlighted:bg-destructive/10 dark:data-highlighted:bg-destructive/20"
+                    : "data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+                ),
+              })
+              .children(
+                h.span
+                  .class("flex flex-col")
+                  .children(
+                    h.span.children(label),
+                    reason &&
+                      h.span
+                        .class("text-muted-foreground text-xs")
+                        .children(reason)
+                  )
+              ),
+          ];
+        });
+        const menu = m
+          .popup(
+            h.div.class(
+              "bg-popover text-popover-foreground max-h-(--available-height) w-52 overflow-y-auto rounded-xl border p-1 shadow-md outline-none"
+            )
+          )
+          .children(rows);
+        return h.div
+          .class("contents")
+          .children(
+            trigger,
+            m
+              .positioner(
+                h.div.class("m-0 overflow-visible border-0 bg-transparent p-0")
+              )
+              .children(menu)
+          );
+      },
+    });
+  },
+});
