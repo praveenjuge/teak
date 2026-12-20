@@ -189,3 +189,40 @@ test("a reveal without a known key id survives other keys' revokes", () => {
     nextRevealedKeys([reveal], { kind: "revoked", keyId: "key_9" })
   ).toEqual([reveal]);
 });
+
+test("Enter submits the trimmed name after composition and the one-time value stays out of HTML", async () => {
+  await render();
+  const input = document.querySelector<HTMLInputElement>("#api-key-name");
+  if (!input) {
+    throw new Error("No API key name input");
+  }
+  await act(() => {
+    input.value = "  Notes  ";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const press = (isComposing: boolean) =>
+    act(() => {
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Enter",
+          isComposing,
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+    });
+  await press(true);
+  expect(revealed()).toEqual([]);
+  await press(false);
+  expect(input.value).toBe("");
+  expect(buttonNamed(/^Revoke Notes,/)).toBeDefined();
+  const field = document.querySelector<HTMLInputElement>("input[readonly]");
+  if (!field) {
+    throw new Error("No revealed key");
+  }
+  expect(field.value).toBe("teakapi_secret_live_p1_secret");
+  expect(document.body.innerHTML).not.toContain(field.value);
+  await act(() => field.focus());
+  expect(field.selectionStart).toBe(0);
+  expect(field.selectionEnd).toBe(field.value.length);
+});

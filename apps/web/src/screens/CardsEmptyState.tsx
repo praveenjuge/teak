@@ -1,6 +1,6 @@
-import type { Messages } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
-import type { ReactNode } from "react";
+import { Schema } from "effect";
+import * as Html from "effect/ui/html/Html";
 import {
   Archive,
   Folder,
@@ -10,41 +10,99 @@ import {
   Pencil,
   Plus,
   Trash,
-  type VadivamIcon,
-} from "vadivam-react";
+} from "vadivam";
 import { CardsGridSkeleton } from "@/components/feedback/CardSkeleton";
 import { AddCardEmptyState } from "@/components/forms";
 import {
   NoSearchResults,
   type NoSearchResultsProps,
 } from "@/components/search/NoSearchResults";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/buttonVariants";
+import { EffectView } from "@/components/ui/EffectView";
+import { Icon } from "@/components/ui/Icon";
 import type { SemanticSearchOutcome } from "../hooks/useSemanticSearch";
 import type { FolderSummary } from "../lib/folders";
 import type { LibraryView } from "../lib/libraryViews";
 
-type CardsScreenMessage = keyof Messages["screens"]["cards"];
+const emptyViewCopy = {
+  favorites: "emptyFavorites",
+  archive: "emptyArchive",
+  trash: "emptyTrash",
+} as const;
 
-const EMPTY_VIEW_COPY: Record<
-  Exclude<LibraryView, "all">,
-  { icon: VadivamIcon; text: CardsScreenMessage }
-> = {
-  favorites: {
-    icon: Heart,
-    text: "emptyFavorites",
-  },
-  archive: {
-    icon: Archive,
-    text: "emptyArchive",
-  },
-  trash: { icon: Trash, text: "emptyTrash" },
+const icons = {
+  favorites: Heart,
+  archive: Archive,
+  trash: Trash,
+  missing: FolderX,
+  smart: FolderSearch,
+  manual: Folder,
 };
-
+const Activated = Schema.TaggedStruct("Activated", {});
+const Notice = Html.component({
+  name: "EmptyLibraryNotice",
+  props: Schema.Struct({
+    kind: Schema.Literals([
+      "favorites",
+      "archive",
+      "trash",
+      "missing",
+      "manual",
+      "smart",
+      "similar",
+    ]),
+    message: Schema.String,
+    hint: Schema.NullOr(Schema.String),
+    action: Schema.NullOr(Schema.String),
+  }),
+  model: Schema.Struct({}),
+  message: Activated,
+  events: Activated,
+}).make({
+  init: () => ({}),
+  update: ($, message) => $.emit(message),
+  view: (h) => {
+    const { kind, message, hint, action } = h.props;
+    const similar = kind === "similar";
+    const missing = kind === "missing";
+    const button = h.button
+      .attrs({ "data-slot": "button", type: "button" })
+      .class(buttonVariants({ variant: similar ? "ghost" : "outline" }))
+      .on("click", Activated.make({}));
+    if (similar) {
+      return h.div
+        .class("space-y-3 py-12 text-center")
+        .children(
+          h.p.class("text-muted-foreground").children(message),
+          action && button.children(action)
+        );
+    }
+    return h.div
+      .class(
+        "flex flex-col items-center gap-3 py-24 text-center",
+        !missing && "text-muted-foreground"
+      )
+      .children(
+        h.span
+          .class(
+            "bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-full"
+          )
+          .children(Icon(h, icons[kind], { class: "size-4" })),
+        h.p.class(missing && "text-muted-foreground text-sm").children(message),
+        hint && h.p.class("text-muted-foreground text-xs").children(hint),
+        action &&
+          button.children(
+            kind === "manual" && Icon(h, Plus),
+            kind === "smart" && Icon(h, Pencil),
+            action
+          )
+      );
+  },
+});
 interface CardsEmptyStateProps {
   folder: FolderSummary | null | undefined;
   hasNoFilters: boolean;
   hasNoSearchFilters: boolean;
-  hiddenCardsHint: ReactNode;
   isFolderView: boolean;
   isLoading: boolean;
   listsTodo: boolean;
@@ -62,6 +120,7 @@ interface CardsEmptyStateProps {
   } | null;
   vaultLoading: boolean;
   view?: LibraryView;
+  viewHasHiddenCards: boolean;
 }
 
 /** What the library shows where its cards would be when it has none. */
@@ -69,7 +128,7 @@ export function CardsEmptyState({
   folder,
   hasNoFilters,
   hasNoSearchFilters,
-  hiddenCardsHint,
+  viewHasHiddenCards,
   isFolderView,
   isLoading,
   listsTodo,
@@ -86,57 +145,52 @@ export function CardsEmptyState({
   const t = useTranslations("screens.cards");
   const tc = useTranslations("common");
 
+  const hint = viewHasHiddenCards ? t("hiddenCardsHint") : null;
   if (isFolderView && folder === null) {
     return (
-      <div className="flex flex-col items-center gap-3 py-24 text-center">
-        <span className="bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-full">
-          <FolderX aria-hidden="true" className="size-4" />
-        </span>
-        <p className="text-muted-foreground text-sm">
-          {t("folderMayBeDeleted")}
-        </p>
-        <Button onClick={onGoToEverything} variant="outline">
-          {t("goToEverything")}
-        </Button>
-      </div>
+      <EffectView
+        component={Notice}
+        onEmit={onGoToEverything}
+        props={{
+          kind: "missing",
+          message: t("folderMayBeDeleted"),
+          hint: null,
+          action: t("goToEverything"),
+        }}
+      />
     );
   }
-
   if (isLoading) {
     return <CardsGridSkeleton />;
   }
-
   if (folder?.kind === "smart" && hasNoSearchFilters) {
     return (
-      <div className="text-muted-foreground flex flex-col items-center gap-3 py-24 text-center">
-        <span className="bg-muted flex size-10 items-center justify-center rounded-full">
-          <FolderSearch aria-hidden="true" className="size-4" />
-        </span>
-        <p>{listsTodo ? t("nothingLeftToDo") : t("noSmartFolderMatches")}</p>
-        <Button onClick={onEditSmartFolder} variant="outline">
-          <Pencil />
-          {t("editSearch")}
-        </Button>
-      </div>
+      <EffectView
+        component={Notice}
+        onEmit={onEditSmartFolder}
+        props={{
+          kind: "smart",
+          message: listsTodo ? t("nothingLeftToDo") : t("noSmartFolderMatches"),
+          hint: null,
+          action: t("editSearch"),
+        }}
+      />
     );
   }
-
   if (folder && hasNoSearchFilters) {
     return (
-      <div className="text-muted-foreground flex flex-col items-center gap-3 py-24 text-center">
-        <span className="bg-muted flex size-10 items-center justify-center rounded-full">
-          <Folder aria-hidden="true" className="size-4" />
-        </span>
-        <p>{t("noCardsInFolder")}</p>
-        {hiddenCardsHint}
-        <Button onClick={() => onAddCardsToFolder(folder.id)} variant="outline">
-          <Plus />
-          {t("addCards")}
-        </Button>
-      </div>
+      <EffectView
+        component={Notice}
+        onEmit={() => onAddCardsToFolder(folder.id)}
+        props={{
+          kind: "manual",
+          message: t("noCardsInFolder"),
+          hint,
+          action: t("addCards"),
+        }}
+      />
     );
   }
-
   let emptyView: Exclude<LibraryView, "all"> | null = null;
   if (view && view !== "all") {
     emptyView = view;
@@ -144,15 +198,16 @@ export function CardsEmptyState({
     emptyView = "archive";
   }
   if (emptyView && hasNoSearchFilters) {
-    const { icon: Icon, text } = EMPTY_VIEW_COPY[emptyView];
     return (
-      <div className="text-muted-foreground flex flex-col items-center gap-3 py-24 text-center">
-        <span className="bg-muted flex size-10 items-center justify-center rounded-full">
-          <Icon aria-hidden="true" className="size-4" />
-        </span>
-        <p>{t(text)}</p>
-        {hiddenCardsHint}
-      </div>
+      <EffectView
+        component={Notice}
+        props={{
+          kind: emptyView,
+          message: t(emptyViewCopy[emptyView]),
+          hint,
+          action: null,
+        }}
+      />
     );
   }
 
@@ -163,8 +218,10 @@ export function CardsEmptyState({
     return (
       <>
         <AddCardEmptyState onOpenCard={onOpenCard} />
-        {hiddenCardsHint ? (
-          <div className="mt-4 text-center">{hiddenCardsHint}</div>
+        {hint ? (
+          <p className="text-muted-foreground mt-4 text-center text-xs">
+            {hint}
+          </p>
         ) : null}
       </>
     );
@@ -183,14 +240,16 @@ export function CardsEmptyState({
       canRetry = true;
     }
     return (
-      <div className="space-y-3 py-12 text-center">
-        <p className="text-muted-foreground">{message}</p>
-        {canRetry && (
-          <Button onClick={similar.retry} variant="ghost">
-            {tc("tryAgain")}
-          </Button>
-        )}
-      </div>
+      <EffectView
+        component={Notice}
+        onEmit={canRetry ? similar.retry : undefined}
+        props={{
+          kind: "similar",
+          message,
+          hint: null,
+          action: canRetry ? tc("tryAgain") : null,
+        }}
+      />
     );
   }
 

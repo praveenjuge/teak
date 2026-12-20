@@ -3,20 +3,11 @@ import { LOCALE_NAMES } from "@teak/i18n";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
-import { APP_BASE_PATH, SETTINGS_PATHS } from "@teak/shared/webRoutes";
+import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
-import {
-  ArrowDownUp,
-  ChevronRight,
-  LoaderCircle,
-  LogOut,
-  Palette,
-  Plug,
-  ShieldCheck,
-  Sparkles,
-} from "vadivam";
+import { ChevronRight, LoaderCircle, LogOut } from "vadivam";
 import { useRunLibraryCommand } from "@/components/providers/LibraryCommandsProvider";
 import { useLocalDateFormat } from "@/hooks/useLocalDateFormat";
 import { useTheme } from "@/hooks/useTheme";
@@ -28,6 +19,7 @@ import type { ExportState } from "./ExportPanel";
 import { usageMeter } from "./PlanOption";
 import { SettingsFooter } from "./SettingsFooter";
 import { SettingsPageIntro, SettingsStack } from "./SettingsSection";
+import { anchor, ids, Navigation, Section, sectionTile } from "./settingsLinks";
 
 const EXPORT_DATE_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
 
@@ -120,21 +112,10 @@ function useSummaries({
   return { appearance, data, integrations, plan, security };
 }
 
-const sections = {
-  plan: [Sparkles, "bg-amber-500"],
-  appearance: [Palette, "bg-indigo-500"],
-  integrations: [Plug, "bg-emerald-500"],
-  security: [ShieldCheck, "bg-blue-500"],
-  data: [ArrowDownUp, "bg-cyan-600"],
-} as const;
-
-const ids = Object.keys(sections) as (keyof typeof sections)[];
-const Section = Schema.Literals(ids);
 const Action = Schema.Union([
   Schema.TaggedStruct("SignOut", {}),
   Schema.TaggedStruct("Shortcuts", {}),
-  Schema.TaggedStruct("Navigate", { id: Section, upgrade: Schema.Boolean }),
-  Schema.TaggedStruct("Preload", { id: Section }),
+  Navigation,
 ]);
 const Props = Schema.Struct({
   loading: Schema.Boolean,
@@ -263,22 +244,6 @@ function profile(h: H, props: Data) {
     );
 }
 
-function anchor(h: H, id: typeof Section.Type, upgrade = false) {
-  const preload = { _tag: "Preload", id } as const;
-  return h.a
-    .attr("href", APP_BASE_PATH + SETTINGS_PATHS[id])
-    .on("focus", preload)
-    .on("pointerenter", preload)
-    .on(
-      "click",
-      ({ button, ctrl, shift, alt, meta }) =>
-        button !== 0 || ctrl || shift || alt || meta
-          ? undefined
-          : { _tag: "Navigate", id, upgrade },
-      { preventDefault: true }
-    );
-}
-
 function linkRow(
   h: H,
   id: typeof Section.Type,
@@ -286,14 +251,6 @@ function linkRow(
   summary?: string | null,
   value?: Content
 ) {
-  const [icon, color] = sections[id];
-  const tile = h.span
-    .attr("aria-hidden", "true")
-    .class(
-      "flex size-7 shrink-0 items-center justify-center rounded-lg text-white",
-      color
-    )
-    .children(Icon(h, icon, { class: "size-4" }));
   return anchor(h, id)
     .class(
       "hover:bg-accent/50 focus-visible:bg-accent/50 flex min-h-12 items-center justify-between gap-4 px-4 py-2.5 transition-colors outline-none"
@@ -302,7 +259,7 @@ function linkRow(
       h.span
         .class("flex min-w-0 flex-1 items-center gap-3")
         .children(
-          summary !== undefined && tile,
+          summary !== undefined && sectionTile(h, id),
           h.span
             .class("min-w-0 flex-1")
             .children(

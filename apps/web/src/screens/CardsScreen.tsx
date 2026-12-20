@@ -2,8 +2,10 @@ import type { Id } from "@teak/api/appApi/model";
 import { useTranslations } from "@teak/i18n/react";
 import { parseSearchQuery } from "@teak/shared";
 import { captureEvent } from "@teak/shared/analytics";
+import { Effect } from "effect";
 import type { ReactNode } from "react";
 import {
+  Suspense,
   useCallback,
   useMemo,
   useRef,
@@ -12,6 +14,7 @@ import {
 } from "react";
 import { PageHeader, PageTitle } from "@/components/app-shell/PageHeader";
 import type { CardWithUrls } from "@/components/cards";
+import { CardsGridSkeleton } from "@/components/feedback/CardSkeleton";
 import { VaultSetupState } from "@/components/feedback/VaultSetupState";
 import { AddCardForm } from "@/components/forms";
 import { AddCardButton } from "@/components/forms/AddCardActions";
@@ -30,6 +33,7 @@ import { useVaultSetup } from "@/hooks/useVaultSetup";
 import { skipToken, useInfiniteQuery, useQuery } from "@/lib/appStore";
 import type { ClientCard } from "@/lib/cardTypes";
 import { clipFolderName } from "@/lib/clipFolderName";
+import { lazyWithPreload } from "@/lib/lazyWithPreload";
 import { cardQueries, keepSamePage, libraryCards } from "@/lib/queries/cards";
 import { folderQueries } from "@/lib/queries/folders";
 import { fire } from "@/lib/scoped";
@@ -77,7 +81,17 @@ import {
 } from "../lib/libraryViews";
 import { gridCardsQueryArgs } from "../lib/pinnedCards";
 import type { SearchUrlState } from "../lib/searchUrlState";
-import { CardsEmptyState } from "./CardsEmptyState";
+
+// Populated libraries don't need the empty-state renderer on first load.
+const CardsEmptyState =
+  import.meta.env.SSR || process.env.NODE_ENV === "test"
+    ? (await import("./CardsEmptyState")).CardsEmptyState
+    : lazyWithPreload(
+        Effect.map(
+          Effect.tryPromise(() => import("./CardsEmptyState")),
+          (module) => module.CardsEmptyState
+        )
+      );
 
 // One empty list, so a screen that syncs state when its cards change doesn't
 // loop while they load.
@@ -264,9 +278,6 @@ export function CardsScreen({
     folderId: folder?.id as Id<"folders"> | undefined,
     view: (view ?? "all") === "all" && showArchivedOnly ? "archive" : view,
   });
-  const hiddenCardsHint = viewHasHiddenCards ? (
-    <p className="text-muted-foreground text-xs">{t("hiddenCardsHint")}</p>
-  ) : null;
   const showVaultSetup =
     vaultSetup === "settingUp" &&
     hasNoFilters &&
@@ -612,53 +623,55 @@ export function CardsScreen({
       {/* No auth gate: the server never knows the client's auth state, and the
           queries already render loading until they have cards. */}
       {!showVaultSetup && gridCards.length === 0 ? (
-        <CardsEmptyState
-          folder={folder}
-          hasNoFilters={hasNoFilters}
-          hasNoSearchFilters={hasNoSearchFilters}
-          hiddenCardsHint={hiddenCardsHint}
-          isFolderView={isFolderView}
-          isLoading={
-            (isFolderView && folder === undefined) ||
-            cardsPending ||
-            isSeekingFirstMatch ||
-            searchController.isSearchPending ||
-            semanticSearch.isPending
-          }
-          listsTodo={Boolean(listsTodo)}
-          noResults={{
-            chips: noResultsHelp.chips,
-            hasFilters: noResultsHelp.hasFilters,
-            onClearAll: clearAllFilters,
-            onSaveAsNote: searchNote.save,
-            onSearchEverything:
-              isFolderView || (view ?? "all") !== "all"
-                ? onSearchEverything
-                : undefined,
-            onUseSuggestion: noResultsHelp.applySuggestion,
-            query: searchTerms,
-            savingNote: searchNote.saving,
-            suggestion: noResultsHelp.suggestion,
-            todo: Boolean(listsTodo),
-          }}
-          onAddCardsToFolder={onAddCardsToFolder}
-          onEditSmartFolder={editSmartFolder}
-          onGoToEverything={() => onNavigateView("all")}
-          onOpenCard={composerHandlers.onOpenCard}
-          showArchivedOnly={showArchivedOnly}
-          similar={
-            similarity
-              ? {
-                  anchorPending: similarAnchor?.status === "pending",
-                  like: similarity.kind === "like",
-                  outcome: semanticSearch.outcome,
-                  retry: semanticSearch.retry,
-                }
-              : null
-          }
-          vaultLoading={vaultSetup === "loading"}
-          view={view}
-        />
+        <Suspense fallback={<CardsGridSkeleton />}>
+          <CardsEmptyState
+            folder={folder}
+            hasNoFilters={hasNoFilters}
+            hasNoSearchFilters={hasNoSearchFilters}
+            isFolderView={isFolderView}
+            isLoading={
+              (isFolderView && folder === undefined) ||
+              cardsPending ||
+              isSeekingFirstMatch ||
+              searchController.isSearchPending ||
+              semanticSearch.isPending
+            }
+            listsTodo={Boolean(listsTodo)}
+            noResults={{
+              chips: noResultsHelp.chips,
+              hasFilters: noResultsHelp.hasFilters,
+              onClearAll: clearAllFilters,
+              onSaveAsNote: searchNote.save,
+              onSearchEverything:
+                isFolderView || (view ?? "all") !== "all"
+                  ? onSearchEverything
+                  : undefined,
+              onUseSuggestion: noResultsHelp.applySuggestion,
+              query: searchTerms,
+              savingNote: searchNote.saving,
+              suggestion: noResultsHelp.suggestion,
+              todo: Boolean(listsTodo),
+            }}
+            onAddCardsToFolder={onAddCardsToFolder}
+            onEditSmartFolder={editSmartFolder}
+            onGoToEverything={() => onNavigateView("all")}
+            onOpenCard={composerHandlers.onOpenCard}
+            showArchivedOnly={showArchivedOnly}
+            similar={
+              similarity
+                ? {
+                    anchorPending: similarAnchor?.status === "pending",
+                    like: similarity.kind === "like",
+                    outcome: semanticSearch.outcome,
+                    retry: semanticSearch.retry,
+                  }
+                : null
+            }
+            vaultLoading={vaultSetup === "loading"}
+            view={view}
+            viewHasHiddenCards={viewHasHiddenCards}
+          />
+        </Suspense>
       ) : null}
 
       {revisit.revisiting ? (

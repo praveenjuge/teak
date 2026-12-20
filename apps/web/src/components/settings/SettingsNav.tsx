@@ -1,73 +1,74 @@
-import { useLocation } from "@tanstack/react-router";
+import { useLocation, useRouter } from "@tanstack/react-router";
 import { useTranslations } from "@teak/i18n/react";
-import { AppLink } from "@/components/AppLink";
+import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
+import { Schema } from "effect";
+import * as Html from "effect/ui/html/Html";
 import { useBillingEnabled } from "@/hooks/useBillingEnabled";
 import {
-  SETTINGS_SECTIONS,
-  type SettingsSectionId,
   settingsSectionForPath,
   visibleSettingsSections,
 } from "@/lib/settingsSections";
-import { cn } from "@/lib/utils";
-import { SettingsTile, type SettingsTileTone } from "./SettingsSection";
+import { EffectView } from "../ui/EffectView";
+import { anchor, Navigation, SectionId, sectionTile } from "./settingsLinks";
 
-const SECTION_TONES: Record<SettingsSectionId, SettingsTileTone> = {
-  account: "gray",
-  plan: "amber",
-  appearance: "indigo",
-  integrations: "emerald",
-  security: "blue",
-  data: "cyan",
-};
-
-export function SettingsSectionTile({
-  id,
-  size = "sm",
-}: {
-  id: SettingsSectionId;
-  size?: "sm" | "md";
-}) {
-  const section = SETTINGS_SECTIONS.find((item) => item.id === id);
-  if (!section) {
-    return null;
-  }
-  return (
-    <SettingsTile icon={section.icon} size={size} tone={SECTION_TONES[id]} />
-  );
-}
-
-const NAV_LINK =
-  "flex min-h-8 items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm leading-5 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring";
+const Nav = Html.component({
+  name: "SettingsNav",
+  props: Schema.Struct({
+    label: Schema.String,
+    active: Schema.NullOr(SectionId),
+    links: Schema.Array(Schema.Struct({ id: SectionId, label: Schema.String })),
+  }),
+  model: Schema.Struct({}),
+  message: Navigation,
+  events: Navigation,
+}).make({
+  init: () => ({}),
+  update: ($, message) => $.emit(message),
+  view: (h) =>
+    h.nav.attr("aria-label", h.props.label).children(
+      h.ul.class("space-y-0.5").children(
+        h.props.links.map(({ id, label }) => {
+          const current = h.props.active === id;
+          const link = anchor(h, id);
+          return h.li.children(
+            (current ? link.attr("aria-current", "page") : link)
+              .class(
+                "flex min-h-8 items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm leading-5 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring",
+                current
+                  ? "bg-accent text-foreground font-medium"
+                  : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+              )
+              .children(
+                sectionTile(h, id, true),
+                h.span.class("min-w-0 break-words").children(label)
+              )
+          );
+        })
+      )
+    ),
+});
 
 export function SettingsNav() {
   const t = useTranslations("settings.nav");
+  const router = useRouter();
   const pathname = useLocation({ select: (location) => location.pathname });
-  const active = settingsSectionForPath(pathname);
   const sections = visibleSettingsSections(useBillingEnabled());
   return (
-    <nav aria-label={t("label")}>
-      <ul className="space-y-0.5">
-        {sections.map(({ href, id }) => {
-          const current = active?.id === id;
-          return (
-            <li key={id}>
-              <AppLink
-                aria-current={current ? "page" : undefined}
-                className={cn(
-                  NAV_LINK,
-                  current
-                    ? "bg-accent text-foreground font-medium"
-                    : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
-                )}
-                href={href}
-              >
-                <SettingsSectionTile id={id} />
-                <span className="min-w-0 break-words">{t(id)}</span>
-              </AppLink>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+    <EffectView
+      component={Nav}
+      onEmit={(message) => {
+        const to = SETTINGS_PATHS[message.id];
+        if (message._tag === "Preload") {
+          router.preloadRoute({ to });
+        } else {
+          router.navigate({ to });
+        }
+      }}
+      props={{
+        label: t("label"),
+        active: settingsSectionForPath(pathname)?.id ?? null,
+        links: sections.map(({ id }) => ({ id, label: t(id) })),
+      }}
+    />
   );
 }

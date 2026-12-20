@@ -123,3 +123,71 @@ test("a request that never brings the tags stops the skeleton too", async () => 
     jest.useRealTimers();
   }
 });
+
+test("each row opens the menu for its own tag and uses the same tag in the link", async () => {
+  summary = {
+    isComplete: true,
+    items: [
+      { name: "design", count: 3 },
+      { name: "web", count: 2 },
+    ],
+  };
+  await render();
+  await act(settle);
+  const trigger = document.querySelector<HTMLButtonElement>(
+    '[aria-label="More for web"]'
+  );
+  if (!trigger) {
+    throw new Error("Missing web trigger");
+  }
+  expect(
+    trigger.closest("li")?.querySelector("a")?.getAttribute("href")
+  ).toContain("?tag=web");
+  await act(() => trigger.click());
+  await act(settle);
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  const merge = Array.from(
+    document.querySelectorAll<HTMLElement>("[role=menuitem]")
+  ).find((node) => node.textContent === "Merge into…");
+  if (!merge) {
+    throw new Error("Missing merge command");
+  }
+  await act(() => merge.click());
+  await act(settle);
+  expect(document.querySelector("[role=dialog] h2")?.textContent).toContain(
+    "web"
+  );
+});
+
+test("sorting by name reorders the tags and marks the selected radio option", async () => {
+  summary = {
+    isComplete: true,
+    items: [
+      { name: "web", count: 3 },
+      { name: "design", count: 2 },
+    ],
+  };
+  await render();
+  const trigger = document.querySelector<HTMLButtonElement>(
+    '[aria-label="Sort: Most used"]'
+  );
+  if (!trigger) {
+    throw new Error("Missing sort trigger");
+  }
+  const first = () => document.querySelector("li a")?.textContent;
+  expect(first()).toContain("web");
+  await act(() => trigger.click());
+  await act(settle);
+  const byName = Array.from(
+    document.querySelectorAll<HTMLElement>("[role=menuitemradio]")
+  ).find((node) => node.textContent === "Name");
+  if (!byName) {
+    throw new Error("Missing name order");
+  }
+  await act(() => byName.click());
+  await act(settle);
+  expect(first()).toContain("design");
+  expect(byName.getAttribute("aria-checked")).toBe("true");
+  expect(trigger.getAttribute("aria-label")).toBe("Sort: Name");
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+});
