@@ -1,32 +1,13 @@
 import { common, createLowlight } from "lowlight";
 
 /**
- * Code highlighting with lowlight (highlight.js grammars), shared by the
- * page and the text preview worker, which highlights long code off the main
- * thread.
+ * Code highlighting with lowlight (highlight.js grammars). The page never
+ * loads this file itself: code is highlighted in the text preview worker
+ * (`lib/textPreviewWorker.ts`), and only where there is no worker (tests)
+ * or the worker fails is this loaded on its own (`offThread.ts`).
  */
 
 const highlighter = createLowlight(common);
-
-const GRAMMARS: Record<string, string> = {
-  css: "css",
-  html: "xml",
-  javascript: "javascript",
-  js: "javascript",
-  jsx: "javascript",
-  json: "json",
-  markdown: "markdown",
-  markup: "xml",
-  mdx: "xml",
-  ts: "typescript",
-  tsx: "typescript",
-  typescript: "typescript",
-};
-
-export const grammarFor = (language?: string): string | undefined =>
-  language && Object.hasOwn(GRAMMARS, language)
-    ? GRAMMARS[language]
-    : undefined;
 
 export type HighlightNode = ReturnType<
   typeof highlighter.highlight

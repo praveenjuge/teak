@@ -67,6 +67,19 @@ const initialGroup = (name: string, test: RegExp, priority: number) => ({
 
 const codeSplitting = {
   groups: [
+    // Effect's crypto, eventlog and JOSE code: Schema.js imports the crypto
+    // modules at the top, so the `effect` group would claim them as
+    // first-load modules and ship whatever the lazy offline journal uses
+    // (~13 KB gz). They go to a lazy chunk instead, with the few lazy-only
+    // modules they import (Cache, FiberMap...): left behind in the journal's
+    // chunk, the two chunks would import each other and fail at load.
+    // Not recursive, or the group would take all of Effect with it.
+    {
+      name: "effect-lazy",
+      includeDependenciesRecursively: false,
+      priority: 35,
+      test: /node_modules[\\/]effect[\\/]dist[\\/]((crypto|eventlog|jose)[\\/]|(Cache|FiberHandle|FiberMap|Random|rpc[\\/]RpcMiddleware)\.js$)/,
+    },
     initialGroup(
       "react",
       /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
@@ -117,7 +130,19 @@ export default defineConfig(({ mode }) => {
       ])
     ),
     resolve: {
-      alias: [{ find: /^@\//, replacement: `${path.resolve("src")}/` }],
+      alias: [
+        { find: /^@\//, replacement: `${path.resolve("src")}/` },
+        // Tiptap's drag handle imports Yjs for collaborative editing, which
+        // Teak doesn't do: stand-ins keep ~30 KB gz out of the editor.
+        {
+          find: /^@tiptap\/y-tiptap$/,
+          replacement: path.resolve("src/lib/editor-stubs/yTiptap.ts"),
+        },
+        {
+          find: /^@tiptap\/extension-collaboration$/,
+          replacement: path.resolve("src/lib/editor-stubs/collaboration.ts"),
+        },
+      ],
       dedupe: [...singletons],
     },
     build: {

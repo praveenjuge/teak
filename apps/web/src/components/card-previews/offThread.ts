@@ -3,15 +3,20 @@ import { Effect, Fiber } from "effect";
 import type { Token } from "marked";
 import { useMemo, useState } from "react";
 import { useScoped } from "@/lib/scoped";
-import { type HighlightNode, highlightCode } from "./highlightCode";
+import type { HighlightNode } from "./highlightCode";
 
 /**
- * Long Markdown and long code are prepared in the text preview worker
+ * Long Markdown is lexed in the text preview worker
  * (`lib/textPreviewWorker.ts`), so a large document never stalls the page:
  * lexing grows faster than the text (about 25 ms at 50 KB, 3 s at 1 MB).
- * Short text is prepared at once, as is everything where there are no
+ * Short Markdown is lexed at once, as is everything where there are no
  * workers (the server render, tests). If the worker fails, the text is
- * prepared here after all.
+ * lexed here after all.
+ *
+ * Code of any length is highlighted in the worker, which already holds the
+ * highlight.js grammars, so the card modal doesn't carry a second copy
+ * (about 50 KB gz). Code shows plain until its colours arrive, and the
+ * server renders it plain too.
  */
 
 export const OFF_THREAD_FROM = 32 * 1024;
@@ -103,33 +108,56 @@ const lexInWorker = (source: string) =>
 export const useMarkdownTokens = (source: string | undefined) =>
   usePrepared(source, source, lexMarkdown, lexInWorker, lexed);
 
-const noHighlight = (): HighlightNode[] | undefined => undefined;
+const hasWorker = () =>
+  typeof window !== "undefined" && typeof Worker !== "undefined";
+
+/** Highlights on this thread, loading the grammars on first use. */
+const highlightHere = (grammar: string, code: string) =>
+  Effect.tryPromise(() => import("./highlightCode")).pipe(
+    Effect.map(({ highlightCode }) => highlightCode(grammar, code))
+  );
+
+const highlightLater = (grammar: string, code: string) =>
+  hasWorker()
+    ? Effect.flatMap(worker, ({ highlightCodeInWorker }) =>
+        Effect.tryPromise(() => highlightCodeInWorker(grammar, code))
+      ).pipe(Effect.catch(() => highlightHere(grammar, code)))
+    : highlightHere(grammar, code);
 
 /**
  * `code`'s highlighted tree, or `undefined` for a language Teak doesn't
- * highlight and while long code is highlighted.
+ * highlight and until the colours arrive.
  */
-export const useHighlightedCode = (code: string, grammar?: string) => {
-  const prepare = useMemo(
-    () =>
-      grammar ? (text: string) => highlightCode(grammar, text) : noHighlight,
-    [grammar]
-  );
-  const offThread = useMemo(
-    () =>
-      grammar
-        ? (text: string) =>
-            Effect.flatMap(worker, ({ highlightCodeInWorker }) =>
-              Effect.tryPromise(() => highlightCodeInWorker(grammar, text))
-            )
-        : () => Effect.succeed(undefined),
-    [grammar]
-  );
-  return usePrepared(
-    grammar ? `${grammar}\u0000${code}` : undefined,
-    code,
-    prepare,
-    offThread,
-    highlighted as ReturnType<typeof remembered<HighlightNode[] | undefined>>
-  );
+export const useHighlightedCode = (
+  code: string,
+  grammar?: string
+): HighlightNode[] | undefined => {
+  const key = grammar === undefined ? undefined : `${grammar}\u0000${code}`;
+  const [answer, setAnswer] = useState<{
+    key: string;
+    value: HighlightNode[];
+  } | null>(null);
+
+  useScoped(() => {
+    if (
+      key === undefined ||
+      grammar === undefined ||
+      highlighted.get(key) !== undefined
+    ) {
+      return Effect.void;
+    }
+    return highlightLater(grammar, code).pipe(
+      Effect.tap((value) => Effect.sync(() => highlighted.set(key, value))),
+      Effect.forkDetach,
+      Effect.flatMap(Fiber.join),
+      Effect.flatMap((value) => Effect.sync(() => setAnswer({ key, value }))),
+      Effect.ignore,
+      Effect.forkScoped
+    );
+  }, [key, code, grammar]);
+
+  if (key === undefined) {
+    return undefined;
+  }
+  return answer?.key === key ? answer.value : highlighted.get(key);
 };

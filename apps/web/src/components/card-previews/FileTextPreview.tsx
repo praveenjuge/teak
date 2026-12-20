@@ -5,12 +5,13 @@ import { type ReactNode, useMemo, useState } from "react";
 import "./sourceCodePreview.css";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useScoped } from "@/lib/scoped";
+import { grammarFor } from "./codeGrammars";
 import {
   cachedFileTextPreview,
   requestFileTextPreview,
   textPreviewKey,
 } from "./fileTextPreviewCache";
-import { grammarFor, type HighlightNode } from "./highlightCode";
+import type { HighlightNode } from "./highlightCode";
 import {
   type MarkdownRenderOptions,
   renderMarkdownTokens,

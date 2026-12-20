@@ -11,6 +11,8 @@ const { SafeMarkdownPreview, SourceCodePreview } = await import(
   "../FileTextPreview"
 );
 const { loadFileTextPreview } = await import("../fileTextPreviewCache");
+const { grammarFor } = await import("../codeGrammars");
+const { highlightCode } = await import("../highlightCode");
 
 describe("file text previews", () => {
   test.each([
@@ -27,14 +29,20 @@ describe("file text previews", () => {
     ["json", '{"value": 1}'],
     ["markdown", "# Heading"],
   ])("highlights the supported %s language", (language, code) => {
+    const grammar = grammarFor(language);
+    expect(grammar).toBeString();
+    const nodes = highlightCode(grammar as string, code);
+    expect(nodes.some((node) => node.type === "element")).toBe(true);
+  });
+
+  test("the server renders code plain; colours come after hydration", () => {
     const markup = renderMarkup(
-      <SourceCodePreview code={code} language={language} />
+      <SourceCodePreview code="const element = <Button />;" language="tsx" />
     );
 
-    expect(markup).toContain("<span");
+    expect(markup).not.toContain("<span");
     expect(markup).not.toContain("<Button");
-    expect(markup).not.toContain("<Component");
-    expect(markup).not.toContain("<strong>");
+    expect(markup).toContain("const element = &lt;Button /&gt;;");
   });
 
   test.each([
