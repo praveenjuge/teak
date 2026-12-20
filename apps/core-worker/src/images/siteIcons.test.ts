@@ -50,9 +50,13 @@ const run = async (
     bucket = fakeBucket(),
     google = () =>
       new Response(PNG, { headers: { "content-type": "image/png" } }),
+    hang = false,
+    local = false,
   }: {
     bucket?: ReturnType<typeof fakeBucket>;
     google?: (url: URL) => Response;
+    hang?: boolean;
+    local?: boolean;
   } = {}
 ) => {
   const asked: URL[] = [];
@@ -61,12 +65,16 @@ const run = async (
     handleSiteIconRequest(new Request(`https://files.test${path}`), {
       bucket,
       cache: null,
+      local,
       fetch: (input) => {
         const url = new URL(
           input instanceof Request ? input.url : String(input)
         );
         asked.push(url);
-        return Promise.resolve(google(url));
+        // A lookup that never ends, and ignores being aborted.
+        return hang
+          ? new Promise<Response>(() => undefined)
+          : Promise.resolve(google(url));
       },
       waitUntil: (promise) => pending.push(promise),
     })
@@ -114,6 +122,27 @@ describe("site icons", () => {
     });
     expect(asked).toHaveLength(1);
     expect(response.status).toBe(200);
+  });
+
+  test("gives up on a Google that doesn't answer, without keeping the answer", async () => {
+    const started = Date.now();
+    const { response } = await run("/__site-icons/v1/example.com", {
+      google: () => {
+        throw new Error("unused");
+      },
+      hang: true,
+    });
+    expect(response.status).toBe(404);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(Date.now() - started).toBeLessThan(6000);
+  }, 10_000);
+
+  test("a local stack never asks Google", async () => {
+    const { response, asked } = await run("/__site-icons/v1/example.com", {
+      local: true,
+    });
+    expect(response.status).toBe(404);
+    expect(asked).toHaveLength(0);
   });
 
   test("refuses SVG and anything that isn't a plain hostname", async () => {

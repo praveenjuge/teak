@@ -18,6 +18,7 @@ import {
 import { Effect, Result } from "effect";
 import { backendEdge, backendInbound, handleSweepBatch } from "./backend";
 import { storeObject } from "./backend/background/core";
+import { isLocalDevWorker } from "./backend/devSeed/packs";
 import type { Env as BackendEnv } from "./backend/env";
 import { fromPromise, runEntryPoint } from "./boundary/entry";
 import { wakeClusterCrons } from "./cluster";
@@ -414,6 +415,8 @@ const serve = Effect.fnUntraced(function* (
     return yield* handleSiteIconRequest(request, {
       bucket: bindings.BUCKET,
       cache: caches.default,
+      // The deployed Worker has the backend's bindings too (`Env`).
+      local: isLocalDevWorker(bindings as Partial<Env>),
       waitUntil: (promise) => ctx.waitUntil(promise),
     });
   }

@@ -10,8 +10,8 @@ import type { CardWithUrls } from "./types";
 export function useTileText(
   card: Pick<CardWithUrls, "content" | "tileText" | "type">
 ): CardTileText {
-  const tools = useMarkdownTools();
   const { content, tileText, type } = card;
+  const tools = useMarkdownTools(!tileText);
   return useMemo(() => {
     if (tileText) {
       return tileText;

@@ -20,7 +20,7 @@ import { useUpgradeAction } from "@/hooks/useUpgradeAction";
 import { v1Mutation } from "@/lib/appQueries";
 import { useMutation } from "@/lib/appStore";
 import { NEW_NOTE_COMPOSER_ATTRIBUTE } from "@/lib/keyboardShortcuts";
-import { markdownTools, useMarkdownTools } from "@/lib/markdownLater";
+import { loadedMarkdownTools, markdownTools } from "@/lib/markdownLater";
 import { fire, useScoped, whenIdle } from "@/lib/scoped";
 import { cn } from "@/lib/utils";
 import { isRefusedWith } from "@/lib/v1Errors";
@@ -87,7 +87,10 @@ export function AddCardForm({
   const inlinePlaceholderText = basePlaceholderText;
   const focusPlaceholderText = basePlaceholderText;
   const hasContent = Boolean(content.trim());
-  const markdown = useMarkdownTools();
+  // Read, not subscribed to: the tools' arrival mustn't re-render the
+  // composer while its editor loads (`useMarkdownTools`). The next
+  // keystroke picks them up.
+  const markdown = loadedMarkdownTools();
   const linkList = useMemo(
     () => markdown?.extractLinkList(content) ?? null,
     [content, markdown]
