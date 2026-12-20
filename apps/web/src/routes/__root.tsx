@@ -28,7 +28,7 @@ import {
   SIDEBAR_WIDTH_COOKIE_NAME,
 } from "@/lib/sidebarState";
 import { THEME_FROM_STORAGE } from "@/lib/theme";
-import alloFont from "@/styles/fonts/AlloVariableFriendly.woff2?url";
+import alloFont from "@/styles/fonts/Allo-latin.woff2?url";
 import appCss from "@/styles/globals.css?url";
 
 const FILES_ORIGIN = filesOrigin();

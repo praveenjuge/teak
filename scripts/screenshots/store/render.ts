@@ -79,10 +79,11 @@ const frameCaptures = Effect.fnUntraced(function* (id: StoreId) {
   return framed;
 });
 
-// Allo, the web app's font, embedded so headlines never fall back.
+// Allo, the web app's font, embedded so headlines never fall back. The full
+// file, since the web app's copies are split by unicode-range.
 const ALLO = path.join(
   root,
-  "apps/web/src/styles/fonts/AlloVariableFriendly.woff2"
+  "apps/docs/public/fonts/AlloVariableFriendly.woff2"
 );
 
 const base = (
