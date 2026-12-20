@@ -171,22 +171,32 @@ export const makeCloudflareTracer = (api: CfTracing): Tracer.Tracer => {
   });
 };
 
-let runtimeTracing: Promise<CfTracing | undefined> | undefined;
+// The settled answer only, never the pending import: a promise made in one
+// request can't settle in another (handle_cross_request_promise_resolution),
+// so a shared pending import left by a request that ended early (a client
+// that went away mid-import) failed every later request in the isolate in
+// ~3 ms. Each request until the first settles waits on its own import.
+let runtimeTracing: { readonly api: CfTracing | undefined } | undefined;
 
 // A dynamic import, so the module loads outside the Workers runtime (Bun
 // scripts and tests), where there is no `cloudflare:workers`.
-const loadRuntimeTracing = (): Promise<CfTracing | undefined> => {
-  runtimeTracing ??= Effect.runPromise(
-    Effect.tryPromise(() => import("cloudflare:workers")).pipe(
-      Effect.map((workers) => {
-        const api = (workers as { tracing?: CfTracing }).tracing;
-        return api && typeof api.startSpan === "function" ? api : undefined;
-      }),
-      Effect.catch(() => Effect.succeed(undefined))
-    )
-  );
-  return runtimeTracing;
-};
+const loadRuntimeTracing: Effect.Effect<CfTracing | undefined> = Effect.suspend(
+  () =>
+    runtimeTracing
+      ? Effect.succeed(runtimeTracing.api)
+      : Effect.tryPromise(() => import("cloudflare:workers")).pipe(
+          Effect.map((workers) => {
+            const api = (workers as { tracing?: CfTracing }).tracing;
+            return api && typeof api.startSpan === "function" ? api : undefined;
+          }),
+          Effect.catch(() => Effect.succeed(undefined)),
+          Effect.tap((api) =>
+            Effect.sync(() => {
+              runtimeTracing = { api };
+            })
+          )
+        )
+);
 
 /**
  * The share of runs whose Effect spans become Workers custom spans. Workers
@@ -219,7 +229,7 @@ export const tracerLayer = (
   random: () => number = Math.random
 ): Layer.Layer<never> =>
   Layer.unwrap(
-    (api ? Effect.succeed(api) : Effect.promise(loadRuntimeTracing)).pipe(
+    (api ? Effect.succeed(api) : loadRuntimeTracing).pipe(
       Effect.map((tracing) =>
         random() < rate ? tracerFor(tracing) : untracedLayer
       )
