@@ -1,15 +1,11 @@
-import { execFile } from "node:child_process";
-import { readdir, unlink } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { promisify } from "node:util";
 import { Effect } from "effect";
 import { loadEnv } from "vite";
 import packageJson from "../package.json" with { type: "json" };
 import { resolvePostHogToken } from "../src/lib/analyticsGate";
 import { resolveCommitSha } from "./build-env";
 
-const run = promisify(execFile);
 const appRoot = path.resolve(import.meta.dirname, "..");
 // The Cloudflare plugin's Build Output: the browser files are its assets.
 const clientDir = path.join(
@@ -19,21 +15,15 @@ const clientDir = path.join(
 
 const removeSourceMaps = (directory: string) =>
   Effect.gen(function* () {
-    const entries = yield* Effect.tryPromise(() =>
-      readdir(directory, {
-        recursive: true,
-        withFileTypes: true,
-      })
-    ).pipe(Effect.orElseSucceed(() => []));
-    const maps = entries.filter(
-      (entry) => entry.isFile() && entry.name.endsWith(".map")
-    );
+    const maps = yield* Effect.tryPromise(() =>
+      Array.fromAsync(
+        new Bun.Glob("**/*.map").scan({ cwd: directory, dot: true })
+      )
+    ).pipe(Effect.orElseSucceed((): string[] => []));
     yield* Effect.forEach(
       maps,
-      (entry) =>
-        Effect.tryPromise(() =>
-          unlink(path.join(entry.parentPath, entry.name))
-        ),
+      (map) =>
+        Effect.tryPromise(() => Bun.file(path.join(directory, map)).delete()),
       { concurrency: 8, discard: true }
     );
     return maps.length;
@@ -77,12 +67,10 @@ const main = Effect.gen(function* () {
       createRequire(import.meta.url).resolve("@posthog/cli/run-posthog-cli.js")
     );
     const posthog = (args: string[]) =>
-      Effect.tryPromise((signal) =>
-        run(process.execPath, [cli, "sourcemap", ...args], {
-          signal,
-          env: process.env,
-          maxBuffer: 16 * 1024 * 1024,
-        })
+      Effect.tryPromise(() =>
+        Bun.$`${process.execPath} ${cli} sourcemap ${args}`
+          .env(process.env)
+          .quiet()
       );
     yield* posthog(["inject", "--directory", clientDir, ...release]);
     yield* posthog(["upload", "--directory", clientDir, ...release]);

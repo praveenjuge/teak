@@ -1,11 +1,13 @@
 import { expect, test } from "bun:test";
 import { TEAK_V1_TOOLS } from "@teak/api/mcp/catalog";
-import { strFromU8, unzipSync } from "fflate";
 import plugin from "../../plugins/teak/.claude-plugin/plugin.json";
 import { openAIPluginZip } from "./openai-plugin";
 
-const files = unzipSync(openAIPluginZip());
-const manifest = JSON.parse(strFromU8(files[".codex-plugin/plugin.json"]));
+const files = await new Bun.Archive(await openAIPluginZip()).files();
+const readJson = async (path: string) =>
+  JSON.parse((await files.get(path)?.text()) ?? "null");
+const manifest = await readJson(".codex-plugin/plugin.json");
+const mcpJson = await readJson(".mcp.json");
 
 test("the directory ZIP resolves its assets and connects with public OAuth settings", () => {
   expect(manifest.version).toBe(plugin.version);
@@ -15,9 +17,9 @@ test("the directory ZIP resolves its assets and connects with public OAuth setti
     manifest.mcpServers,
     `${manifest.skills}teak/SKILL.md`,
   ]) {
-    expect(files[path.slice(2)]?.length).toBeGreaterThan(0);
+    expect(files.get(path.slice(2))?.size).toBeGreaterThan(0);
   }
-  const { teak } = JSON.parse(strFromU8(files[".mcp.json"])).mcpServers;
+  const { teak } = mcpJson.mcpServers;
   expect(teak.url).toBe("https://teakvault.com/mcp");
   const auth = teak.extensions["com.openai"].auth;
   expect(auth.type).toBe("oauth");

@@ -1,14 +1,10 @@
 import { expect, test } from "bun:test";
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { preProcessFile } from "typescript";
 
 const root = join(import.meta.dir, "../..");
-const tracked = execFileSync("git", ["ls-files", "-z"], {
-  cwd: root,
-  encoding: "utf8",
-})
+const tracked = (await Bun.$`git ls-files -z`.cwd(root).quiet().text())
   .split("\0")
   .filter(Boolean);
 

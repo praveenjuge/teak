@@ -128,14 +128,9 @@ const mutableStates = new Set([
 ]);
 
 function compareVersions(left: string, right: string) {
-  const a = parseVersion(left);
-  const b = parseVersion(right);
-  for (let index = 0; index < a.length; index += 1) {
-    if (a[index] !== b[index]) {
-      return a[index] - b[index];
-    }
-  }
-  return 0;
+  parseVersion(left);
+  parseVersion(right);
+  return Bun.semver.order(left, right);
 }
 
 function normalizeVersion(resource: AscResource | undefined): ReviewVersion {

@@ -1,2 +1,7 @@
+# Bun 1.5's test runner fixes import.meta.env.DEV to true. The tests switch
+# development mode through process.env.DEV, so read it from there, as WXT does.
+[define]
+"import.meta.env.DEV" = "process.env.DEV"
+
 [test]
 preload = ["./__tests__/helpers/wxtBrowser.ts"]

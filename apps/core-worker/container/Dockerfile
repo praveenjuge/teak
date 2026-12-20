@@ -1,4 +1,4 @@
-FROM --platform=linux/amd64 oven/bun:1.4.5-alpine AS build
+FROM --platform=linux/amd64 oven/bun:1.5.0-alpine AS build
 WORKDIR /build
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production

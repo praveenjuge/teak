@@ -1,5 +1,4 @@
 import { afterAll, beforeEach, expect, test } from "bun:test";
-import { createHash } from "node:crypto";
 import {
   mkdirSync,
   mkdtempSync,
@@ -124,7 +123,7 @@ afterAll(() => server.stop());
 const file = join(
   directory,
   "teak",
-  `credentials-${createHash("sha256").update(server.url.origin).digest("hex")}.json`
+  `credentials-${Bun.CryptoHasher.hash("sha256", server.url.origin, "hex")}.json`
 );
 const childEnv = () => ({
   ...env,
@@ -543,7 +542,7 @@ test("CLI supports an explicit .localhost issuer with a hosted development API",
   const credentials = join(
     directory,
     "teak",
-    `credentials-${createHash("sha256").update(apiUrl).digest("hex")}.json`
+    `credentials-${Bun.CryptoHasher.hash("sha256", apiUrl, "hex")}.json`
   );
   writeFileSync(
     credentials,
@@ -694,7 +693,7 @@ test("CLI refreshes a rejected token after joining an overlapping ordinary read"
         held = withCredentialLock(
           credentialLockPath(
             join(directory, "teak"),
-            createHash("sha256").update(server.url.origin).digest("hex")
+            Bun.CryptoHasher.hash("sha256", server.url.origin, "hex")
           ),
           async () => {
             locked();

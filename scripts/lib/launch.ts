@@ -13,7 +13,6 @@
  *
  * It imports no installed packages; keep it that way.
  */
-import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
@@ -52,12 +51,14 @@ const main = (argv: string[]): number => {
     }
     // stderr, so a script's own stdout (such as --json) stays clean.
     console.error("Installing packages…");
-    const install = spawnSync("bun", ["ci"], {
+    const install = Bun.spawnSync(["bun", "ci"], {
       cwd: ROOT,
-      stdio: ["ignore", process.stderr, process.stderr],
+      stdin: "ignore",
+      stdout: 2,
+      stderr: 2,
     });
-    if (install.status !== 0) {
-      return install.status ?? 1;
+    if (install.exitCode !== 0) {
+      return install.exitCode ?? 1;
     }
   }
   const command = [
@@ -67,10 +68,10 @@ const main = (argv: string[]): number => {
     ...args.rest,
   ];
   if (!process.execve) {
-    const child = spawnSync(command[0] ?? "bun", command.slice(1), {
-      stdio: "inherit",
+    const child = Bun.spawnSync(command, {
+      stdio: ["inherit", "inherit", "inherit"],
     });
-    return child.status ?? 1;
+    return child.exitCode ?? 1;
   }
   return process.execve(process.execPath, command);
 };

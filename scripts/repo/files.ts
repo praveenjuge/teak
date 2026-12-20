@@ -1,21 +1,18 @@
 /**
  * Reading the repository's own config files as data: YAML (workflows,
  * skill frontmatter), JSONC (bun.lock, tsconfig, turbo.json, Wrangler),
- * TOML (bunfig), each through effect/encoding and, given a Schema, decoded
+ * TOML (bunfig), each through Bun's own parsers and, given a Schema, decoded
  * to a checked shape. A file that doesn't parse or decode fails with
  * `ConfigFileInvalid`, naming the file.
  */
-import { Data, Effect, FileSystem, type Result, Schema } from "effect";
-import { type EncodingError, Json5, Toml, Yaml } from "effect/encoding";
+import { Data, Effect, FileSystem, Result, Schema } from "effect";
 
 export class ConfigFileInvalid extends Data.TaggedError("ConfigFileInvalid")<{
   readonly message: string;
   readonly path: string;
 }> {}
 
-type Parser = (
-  text: string
-) => Result.Result<unknown, EncodingError.EncodingError>;
+type Parser = (text: string) => unknown;
 
 const reader =
   (parse: Parser) =>
@@ -28,7 +25,13 @@ const reader =
         (error) => new ConfigFileInvalid({ message: error.message, path })
       ),
       Effect.flatMap((text) =>
-        Effect.fromResult(parse(text)).pipe(
+        Effect.fromResult(
+          Result.try({
+            try: () => parse(text),
+            catch: (error) =>
+              error instanceof Error ? error : new Error(String(error)),
+          })
+        ).pipe(
           Effect.mapError(
             (error) => new ConfigFileInvalid({ message: error.message, path })
           )
@@ -36,14 +39,10 @@ const reader =
       )
     );
 
-export const readYaml = reader(Yaml.parse);
-/**
- * JSON with comments and trailing commas, as Bun (bun.lock), TypeScript and
- * Wrangler read it. effect/encoding's Jsonc refuses trailing commas, so this
- * reads with its JSON5 superset.
- */
-export const readJsonc = reader(Json5.parse);
-export const readToml = reader(Toml.parse);
+export const readYaml = reader(Bun.YAML.parse);
+/** JSON with comments and trailing commas, as Bun, TypeScript and Wrangler read it. */
+export const readJsonc = reader(Bun.JSONC.parse);
+export const readToml = reader(Bun.TOML.parse);
 
 export const decodedWith =
   <A>(schema: Schema.Decoder<A>) =>
