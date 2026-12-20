@@ -1,21 +1,6 @@
-import {
-  type Announcements,
-  closestCenter,
-  DndContext,
-  type DragEndEvent,
-  MouseSensor,
-  TouchSensor,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import {
-  horizontalListSortingStrategy,
-  SortableContext,
-  useSortable,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import { useTranslations } from "@teak/i18n/react";
-import type { KeyboardEvent } from "react";
+import { Effect } from "effect";
+import type { KeyboardEvent, ReactNode } from "react";
 import { useMemo, useRef, useState } from "react";
 import { Pin } from "vadivam-react";
 import type { ClientCard } from "@/lib/cardTypes";
@@ -26,10 +11,11 @@ import type {
 import { type CardActionId, STRIP_CARD_ACTIONS } from "../../lib/cardActions";
 import { type GridKeyContext, gridKeyAction } from "../../lib/gridKeys";
 import { movedIds } from "../../lib/pinnedCards";
-import { cn } from "../../lib/utils";
+import { useScoped, whenIdle } from "../../lib/scoped";
 import { Card, type CardWithUrls, cardElement } from "../cards";
 import type { CardOpenOrigin } from "../cards/types";
 import { CardFoldersDialog, EditLinkDialog } from "../lazyDialogs";
+import { stripItemClass } from "./stripItem";
 
 type StripCard = ClientCard;
 
@@ -41,12 +27,55 @@ const STRIP_KEY_CONTEXT: GridKeyContext = {
   view: "library",
 };
 
-const SILENT: Announcements = {
-  onDragStart: () => undefined,
-  onDragOver: () => undefined,
-  onDragEnd: () => undefined,
-  onDragCancel: () => undefined,
-};
+type Sortable = typeof import("./SortableStrip");
+
+let sortableModule: Sortable | null = null;
+const loadSortable = Effect.tryPromise(() => import("./SortableStrip")).pipe(
+  Effect.tap((loaded) =>
+    Effect.sync(() => {
+      sortableModule = loaded;
+    })
+  )
+);
+
+/**
+ * Drag to reorder arrives once the browser is idle after the strip shows,
+ * which keeps dnd-kit out of the first load. The strip draws its cards again
+ * when it arrives, and the focused card keeps focus.
+ */
+function useSortableLayer(shown: boolean): Sortable | null {
+  const [sortable, setSortable] = useState(() => sortableModule);
+  useScoped(
+    () =>
+      shown && !sortable
+        ? whenIdle(
+            loadSortable.pipe(
+              Effect.tap((loaded) =>
+                Effect.sync(() => keepFocus(() => setSortable(loaded)))
+              )
+            )
+          )
+        : Effect.void,
+    [shown, sortable]
+  );
+  return sortable;
+}
+
+/** Runs `redraw`, then focuses the strip card that had focus before it. */
+function keepFocus(redraw: () => void) {
+  const focused = document.activeElement as HTMLElement | null;
+  const strip = focused?.closest<HTMLElement>("[data-pinned-strip]");
+  const cardId = focused?.dataset?.cardId;
+  redraw();
+  if (strip && cardId) {
+    requestAnimationFrame(() =>
+      cardElement(
+        document.querySelector<HTMLElement>("[data-pinned-strip]"),
+        cardId
+      )?.focus()
+    );
+  }
+}
 
 export interface PinnedStripProps {
   cards: StripCard[];
@@ -73,12 +102,7 @@ export function PinnedStrip({
   const [editLinkCardId, setEditLinkCardId] = useState<string | null>(null);
   const foldersCard = cards.find((card) => card.id === foldersCardId);
   const editLinkCard = cards.find((card) => card.id === editLinkCardId);
-  const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, {
-      activationConstraint: { delay: 250, tolerance: 8 },
-    })
-  );
+  const sortable = useSortableLayer(cards.length > 0);
 
   const move = (from: number, to: number) => {
     if (from < 0 || to < 0 || to >= ids.length || from === to) {
@@ -89,10 +113,8 @@ export function PinnedStrip({
     return true;
   };
 
-  const handleDragEnd = ({ active, over }: DragEndEvent) => {
-    if (over) {
-      move(ids.indexOf(String(active.id)), ids.indexOf(String(over.id)));
-    }
+  const handleDrop = (activeId: string, overId: string) => {
+    move(ids.indexOf(activeId), ids.indexOf(overId));
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -152,6 +174,33 @@ export function PinnedStrip({
     return null;
   }
 
+  const list = (
+    // biome-ignore lint/a11y/noNoninteractiveElementInteractions: keys and clicks reach the list from the focused card, which is the interactive element
+    <ul
+      aria-describedby="pinned-strip-help"
+      aria-label={t("ariaLabel")}
+      className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pt-1 pb-3"
+      data-pinned-strip=""
+      data-sortable={sortable ? "" : undefined}
+      onKeyDown={handleKeyDown}
+      ref={listRef}
+    >
+      {cards.map((card) => (
+        <StripSlot id={card.id} key={card.id} sortable={sortable}>
+          <Card
+            actions={STRIP_CARD_ACTIONS}
+            card={card as CardWithUrls}
+            nativeDrag={false}
+            onAction={handleMenuAction}
+            onClick={onCardClick}
+            onEditFolders={setFoldersCardId}
+            onEditLink={setEditLinkCardId}
+          />
+        </StripSlot>
+      ))}
+    </ul>
+  );
+
   return (
     <section
       aria-labelledby="pinned-strip-title"
@@ -167,37 +216,13 @@ export function PinnedStrip({
       <h2 className="sr-only" id="pinned-strip-title">
         {t("title")}
       </h2>
-      <DndContext
-        accessibility={{ announcements: SILENT }}
-        collisionDetection={closestCenter}
-        // dnd-kit stops the click that ends a drag, so a drop never opens
-        // the card under the pointer.
-        onDragEnd={handleDragEnd}
-        sensors={sensors}
-      >
-        <SortableContext items={ids} strategy={horizontalListSortingStrategy}>
-          {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: keys and clicks reach the list from the focused card, which is the interactive element */}
-          <ul
-            aria-describedby="pinned-strip-help"
-            aria-label={t("ariaLabel")}
-            className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pt-1 pb-3"
-            data-pinned-strip=""
-            onKeyDown={handleKeyDown}
-            ref={listRef}
-          >
-            {cards.map((card) => (
-              <PinnedStripItem
-                card={card}
-                key={card.id}
-                onAction={handleMenuAction}
-                onCardClick={onCardClick}
-                onEditFolders={setFoldersCardId}
-                onEditLink={setEditLinkCardId}
-              />
-            ))}
-          </ul>
-        </SortableContext>
-      </DndContext>
+      {sortable ? (
+        <sortable.SortableStrip ids={ids} onDrop={handleDrop}>
+          {list}
+        </sortable.SortableStrip>
+      ) : (
+        list
+      )}
       <p className="sr-only" id="pinned-strip-help">
         {t("instructions")}
       </p>
@@ -231,41 +256,21 @@ export function PinnedStrip({
   );
 }
 
-function PinnedStripItem({
-  card,
-  onAction,
-  onCardClick,
-  onEditFolders,
-  onEditLink,
-}: Pick<PinnedStripProps, "onCardClick"> & {
-  card: StripCard;
-  onAction: (action: CardActionId, card: CardWithUrls) => void;
-  onEditFolders: (cardId: string) => void;
-  onEditLink: (cardId: string) => void;
+function StripSlot({
+  children,
+  id,
+  sortable,
+}: {
+  children: ReactNode;
+  id: string;
+  sortable: Sortable | null;
 }) {
-  const { isDragging, listeners, setNodeRef, transform, transition } =
-    useSortable({ id: card.id });
+  if (sortable) {
+    return <sortable.SortableItem id={id}>{children}</sortable.SortableItem>;
+  }
   return (
-    <li
-      className={cn(
-        "relative w-48 shrink-0 cursor-grab touch-pan-x snap-start sm:w-56",
-        "[--card-tile-height:10.5rem] [&_[data-card-footer]]:hidden",
-        isDragging && "z-30 cursor-grabbing opacity-80"
-      )}
-      data-pinned-card-id={card.id}
-      ref={setNodeRef}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      {...listeners}
-    >
-      <Card
-        actions={STRIP_CARD_ACTIONS}
-        card={card as CardWithUrls}
-        nativeDrag={false}
-        onAction={onAction}
-        onClick={onCardClick}
-        onEditFolders={onEditFolders}
-        onEditLink={onEditLink}
-      />
+    <li className={stripItemClass(false)} data-pinned-card-id={id}>
+      {children}
     </li>
   );
 }

@@ -47,6 +47,33 @@ test("cards pin to a row above Everything, reorder, and leave it when archived",
   });
   expect(await pinnedOrder()).toEqual([FIRST, SECOND]);
 
+  // Dragging arrives after the page shows (dnd-kit loads when idle), and the
+  // strip marks itself once it can drag.
+  await expect(
+    browser.locator("[data-pinned-strip][data-sortable]")
+  ).toBeAttached({ timeout: 30_000 });
+  const centre = (title: string) =>
+    browser.evaluate((text: string) => {
+      const item = [
+        ...document.querySelectorAll("[data-pinned-strip] li"),
+      ].find((li) => li.textContent?.includes(text));
+      const rect = item?.getBoundingClientRect();
+      return rect
+        ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+        : null;
+    }, title);
+  const from = await centre(SECOND);
+  const to = await centre(FIRST);
+  expect(from && to).toBeTruthy();
+  await browser.mouse.move(from?.x ?? 0, from?.y ?? 0);
+  await browser.mouse.down();
+  for (const step of [1, 2, 3, 4, 5]) {
+    const x = (from?.x ?? 0) + (((to?.x ?? 0) - (from?.x ?? 0)) * step) / 5;
+    await browser.mouse.move(x, from?.y ?? 0);
+  }
+  await browser.mouse.up();
+  await expect.poll(pinnedOrder).toEqual([SECOND, FIRST]);
+
   const search = screen.getByRole("combobox");
   await search.fill(`is:pinned ${run}`);
   await search.press("Enter");
