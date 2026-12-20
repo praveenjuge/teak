@@ -91,12 +91,6 @@ export function revisitKeyAction(event: {
 
 const UNDO_KEY = keyName(REVISIT_KEYS.undo);
 
-export function focusRevisitDeck(): boolean {
-  const deck = document.querySelector<HTMLElement>("[data-revisit-deck]");
-  deck?.focus({ preventScroll: true });
-  return deck !== null;
-}
-
 const DECK_TILE_RATIO = 4 / 3;
 const deckCardWidth = (card: CardWithUrls): string => {
   if (card.type === "image" || card.type === "video") {

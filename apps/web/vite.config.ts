@@ -51,6 +51,37 @@ const publicOriginServer = (env: Record<string, string | undefined>) => {
   };
 };
 
+/**
+ * The browser's first load as a few chunks instead of ~100 small ones:
+ * fewer requests, and each compresses better. Only modules every page
+ * loads (`$initial`) are grouped; lazy screens and dialogs keep their own
+ * chunks. Libraries that change rarely get their own files, so a deploy
+ * that changes only the app's code leaves them cached.
+ */
+const initialGroup = (name: string, test: RegExp, priority: number) => ({
+  name,
+  priority,
+  tags: ["$initial" as const],
+  test,
+});
+
+const codeSplitting = {
+  groups: [
+    initialGroup(
+      "react",
+      /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+      40
+    ),
+    initialGroup("effect", /node_modules[\\/](effect|@effect)[\\/]/, 30),
+    initialGroup(
+      "ui",
+      /node_modules[\\/](@base-ui|@floating-ui|@dnd-kit|@formatjs|class-variance-authority|clsx|intl-messageformat|marked|tailwind-merge|use-intl|vadivam-react)[\\/]/,
+      20
+    ),
+    initialGroup("app", /./, 10),
+  ],
+};
+
 export default defineConfig(({ mode }) => {
   // The env files `bun run setup` writes, plus the build's own environment.
   const env = { ...loadEnv(mode, import.meta.dirname, ""), ...process.env };
@@ -98,6 +129,7 @@ export default defineConfig(({ mode }) => {
       assetsDir: `${APP_BASE_PATH.slice(1)}/assets`,
     },
     environments: {
+      client: { build: { rolldownOptions: { output: { codeSplitting } } } },
       // `cf deploy` uploads the Worker's maps to Cloudflare, so Workers
       // Issues shows source lines.
       ssr: { build: { sourcemap: true } },

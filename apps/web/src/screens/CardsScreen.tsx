@@ -38,8 +38,8 @@ import {
   TagManagementModal,
 } from "../components/lazyDialogs";
 import { PinnedStrip } from "../components/pinned";
-import { ConnectedRevisitDeck } from "../components/revisit/ConnectedRevisitDeck";
-import { focusRevisitDeck } from "../components/revisit/RevisitDeck";
+import { focusRevisitDeck } from "../components/revisit/focusRevisitDeck";
+import { LazyRevisitDeck } from "../components/revisit/LazyRevisitDeck";
 import { type GridCardAction, useCardActions } from "../hooks/useCardActions";
 import type { CloseCardOptions } from "../hooks/useCardQueryParamState";
 import { useCardStepping } from "../hooks/useCardStepping";
@@ -648,12 +648,13 @@ export function CardsScreen({
       ) : null}
 
       {revisit.revisiting ? (
-        <ConnectedRevisitDeck
+        <LazyRevisitDeck
           onArchive={revisit.onArchive}
           onExit={revisit.exit}
           onOpenCard={onOpenCard}
           onStartOver={revisit.startOver}
           onUnarchive={revisit.onUnarchive}
+          open
           queryArgs={isFolderView && !folder ? null : queryArgs}
         />
       ) : null}

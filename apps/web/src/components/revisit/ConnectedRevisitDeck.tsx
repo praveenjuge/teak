@@ -10,6 +10,8 @@ export interface ConnectedRevisitDeckProps {
   onOpenCard: (cardId: string) => void;
   onStartOver: () => void;
   onUnarchive: (cardId: string) => Effect.Effect<boolean>;
+  /** Always true: the screen renders the deck only while revisiting. */
+  open: boolean;
   queryArgs: CardsSearchQueryArgs | null;
 }
 

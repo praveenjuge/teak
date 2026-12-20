@@ -1,31 +1,9 @@
-import {
-  makeV1Client,
-  V1AnswerDrift,
-  V1Bearer,
-  type V1CallError,
-  type V1CallInput,
-  type V1Client,
-  V1Headers,
-} from "@teak/api/client";
 import type { PublicApiOperationId } from "@teak/api/contract";
-import { v1ReadsBody } from "@teak/api/httpApi";
 import type { V1Input, V1Result } from "@teak/api/operations";
-import { TEAK_CLIENT_HEADER } from "@teak/shared/publicApiHeaders";
-import {
-  Cause,
-  Context,
-  Deferred,
-  Effect,
-  Exit,
-  Layer,
-  ManagedRuntime,
-  Option,
-  Predicate,
-  Result,
-} from "effect";
+import { Cause, Effect, Exit, Layer, ManagedRuntime, Option } from "effect";
 import { FetchHttpClient, type HttpClient } from "effect/http";
-import { appApiBase } from "./public-env";
-import { V1Failed, type V1Failure, V1Refusal } from "./v1Errors";
+import { AppApi } from "./appApiSession";
+import type { V1Failure } from "./v1Errors";
 
 export {
   failedFunctionOf,
@@ -51,251 +29,27 @@ export {
  * (TanStack Query, event handlers), rejecting with the same errors.
  */
 
-/** The session's access token, or null when signed out. */
-export type TokenSource = (options: {
-  forceRefresh: boolean;
-}) => Effect.Effect<string | null>;
-let tokenSource: TokenSource | null = null;
-let firstTokenSource = Deferred.makeUnsafe<TokenSource>();
-const currentTokenSource = Effect.suspend(() =>
-  tokenSource ? Effect.succeed(tokenSource) : Deferred.await(firstTokenSource)
-);
-
-/**
- * Called by the auth provider once AuthKit is up. Requests made before then
- * (a route's prewarm as the page boots) wait for it.
- */
-export const setAppApiTokenSource = (source: TokenSource | null) => {
-  tokenSource = source;
-  if (source) {
-    Deferred.doneUnsafe(firstTokenSource, Effect.succeed(source));
-  } else {
-    firstTokenSource = Deferred.makeUnsafe<TokenSource>();
-  }
-};
-
-/**
- * The signed-in person's access token, or null when signed out: the live
- * library socket (`lib/liveLibrary.ts`) offers it on each connection.
- */
-export const appAccessToken: Effect.Effect<string | null> =
-  currentTokenSource.pipe(
-    Effect.flatMap((source) => source({ forceRefresh: false }))
-  );
-
-let onSessionRejected: () => void = () => undefined;
-
-/**
- * Called when the backend refuses the session even with a fresh token, so
- * the app can ask the person to sign in again instead of failing every read.
- */
-export const setAppApiSessionRejectedHandler = (handler: () => void) => {
-  onSessionRejected = handler;
-};
-
-/**
- * How the Worker reaches `/v1` while it renders a page: as the visitor
- * (`token`, from the request's session) and over its own `fetch` (the Core
- * Worker's service binding). Set once by the Worker entry (`server.ts`); the
- * browser never sets it.
- */
-export interface WorkerTransport {
-  fetch: (request: Request) => Promise<Response>;
-  token: () => Promise<string | null>;
-}
-
-let workerTransport: WorkerTransport | null = null;
-
-export const setWorkerTransport = (transport: WorkerTransport | null) => {
-  workerTransport = transport;
-};
-
-const workerFetch = (transport: WorkerTransport): typeof fetch =>
-  ((input: RequestInfo | URL, init?: RequestInit) =>
-    transport.fetch(new Request(input, init))) as typeof fetch;
-
-const refusedBody = (text: string): Record<string, unknown> => {
-  const parsed = Result.try(() => JSON.parse(text) as unknown);
-  if (Result.isFailure(parsed)) {
-    return {};
-  }
-  const body = parsed.success;
-  return Predicate.isObject(body) && !Array.isArray(body)
-    ? (body as Record<string, unknown>)
-    : {};
-};
-
-const failureOf = (operationId: string, error: V1CallError): V1Failure => {
-  switch (error._tag) {
-    case "V1Refused": {
-      const { code, error: message, ...details } = refusedBody(error.text);
-      if (typeof code !== "string" || code === "") {
-        return new V1Failed({
-          message:
-            typeof message === "string"
-              ? message
-              : `The request failed (${error.status})`,
-          operationId,
-          status: error.status,
-        });
-      }
-      return new V1Refusal({
-        code,
-        details,
-        message: typeof message === "string" ? message : code,
-        operationId,
-        status: error.status,
-      });
-    }
-    case "V1InputRejected":
-      return new V1Refusal({
-        code: "INVALID_INPUT",
-        details: {},
-        message: error.message,
-        operationId,
-        status: 400,
-      });
-    case "V1AnswerUnreadable":
-      return new V1Failed({
-        message: `Teak answered ${error.status} with malformed JSON`,
-        operationId,
-        status: error.status,
-      });
-    default: {
-      const cause =
-        error.reason._tag === "TransportError" &&
-        error.reason.cause instanceof Error
-          ? error.reason.cause
-          : error;
-      return new V1Failed({ cause, message: cause.message, operationId });
-    }
-  }
-};
-
-const definedOnly = (query: object) =>
-  Object.fromEntries(
-    Object.entries(query).filter(
-      ([, value]) => value !== undefined && value !== null
-    )
-  );
-
-const asSent = (body: unknown): unknown => JSON.parse(JSON.stringify(body));
-
-/** An answer the contract doesn't describe still reaches the screen. */
-const reportAnswerDrift = (operationId: string, problem: string) => {
-  console.warn(`[v1] ${operationId} answered outside the contract: ${problem}`);
-};
-
-export class AppApi extends Context.Service<
+export {
   AppApi,
-  {
-    readonly call: <Id extends PublicApiOperationId>(
-      operationId: Id,
-      input: V1Input<Id>
-    ) => Effect.Effect<V1Result<Id>, V1Failure>;
-  }
->()("@teak/web/AppApi") {
-  static readonly layer = Layer.effect(
-    AppApi,
-    Effect.gen(function* () {
-      let client: V1Client | undefined;
-      const clientOf = Effect.suspend(() => {
-        if (client) {
-          return Effect.succeed(client);
-        }
-        const baseUrl = appApiBase();
-        if (!baseUrl) {
-          return Effect.die(
-            new Error("Missing VITE_PUBLIC_API_URL (run: bun run setup)")
-          );
-        }
-        return makeV1Client({ baseUrl }).pipe(
-          Effect.provide(FetchHttpClient.layer),
-          Effect.tap((made) =>
-            Effect.sync(() => {
-              client = made;
-            })
-          )
-        );
-      });
+  appAccessToken,
+  setAppApiSessionRejectedHandler,
+  setAppApiTokenSource,
+  setWorkerTransport,
+  type TokenSource,
+  type WorkerTransport,
+} from "./appApiSession";
 
-      const send = <Id extends PublicApiOperationId>(
-        operationId: Id,
-        input: V1Input<Id>,
-        token: string | null,
-        fetchImpl: typeof fetch
-      ) =>
-        Effect.gen(function* () {
-          const { params, query, body } = input as {
-            body?: unknown;
-            params?: Record<string, string>;
-            query?: object;
-          };
-          const readsBody = v1ReadsBody(operationId);
-          const answer = yield* (yield* clientOf)
-            .call(operationId, {
-              ...(params ? { params } : {}),
-              ...(query ? { query: definedOnly(query) } : {}),
-              ...(readsBody ? { payload: asSent(body ?? {}) } : {}),
-            } as V1CallInput<Id>)
-            .pipe(
-              Effect.provideService(V1Bearer, token ?? undefined),
-              Effect.provideService(V1Headers, {
-                [TEAK_CLIENT_HEADER]: "web",
-              }),
-              Effect.provideService(V1AnswerDrift, reportAnswerDrift),
-              Effect.provideService(FetchHttpClient.Fetch, fetchImpl),
-              Effect.mapError((error) => failureOf(operationId, error))
-            );
-          return (answer ?? null) as V1Result<Id>;
-        });
-
-      const unauthorized = (error: V1Failure) =>
-        error._tag === "V1Refusal" && error.status === 401;
-
-      const call = <Id extends PublicApiOperationId>(
-        operationId: Id,
-        input: V1Input<Id>
-      ): Effect.Effect<V1Result<Id>, V1Failure> =>
-        Effect.gen(function* () {
-          if (workerTransport) {
-            const transport = workerTransport;
-            const token = yield* Effect.promise(() => transport.token());
-            return yield* send(
-              operationId,
-              input,
-              token,
-              workerFetch(transport)
-            );
-          }
-          const source = yield* currentTokenSource;
-          const token = yield* source({ forceRefresh: false });
-          return yield* send(operationId, input, token, globalThis.fetch).pipe(
-            Effect.catchIf(
-              (error) => unauthorized(error) && token !== null,
-              () =>
-                source({ forceRefresh: true }).pipe(
-                  Effect.flatMap((fresh) =>
-                    send(operationId, input, fresh, globalThis.fetch)
-                  ),
-                  Effect.tapError((error) =>
-                    unauthorized(error)
-                      ? Effect.sync(() => onSessionRejected())
-                      : Effect.void
-                  )
-                )
-            )
-          );
-        }).pipe(
-          Effect.withSpan(`v1 ${operationId}`, {
-            attributes: { "teak.v1.operation": operationId },
-          })
-        );
-
-      return AppApi.of({ call });
-    })
-  );
-}
+/**
+ * `AppApi` from the client made from the API's contract, loaded on its own
+ * (`appApiClient.ts`): the contract's schemas and Effect's `HttpApiClient`
+ * stay out of the page's first load. The first call loads it, and the
+ * browser entry warms it once the page is idle (`firstLoad.ts`).
+ */
+const appApiLayer = Layer.unwrap(
+  Effect.promise(() => import("./appApiClient")).pipe(
+    Effect.map((loaded) => loaded.appApiLayer)
+  )
+);
 
 /** One `/v1` operation as the signed-in person, as an Effect. */
 export const v1 = <Id extends PublicApiOperationId>(
@@ -325,7 +79,7 @@ const tracingLayer = Layer.unwrap(
 ).pipe(Layer.provide(FetchHttpClient.layer));
 
 export const appRuntime = ManagedRuntime.make(
-  Layer.mergeAll(AppApi.layer, tracingLayer)
+  Layer.mergeAll(appApiLayer, tracingLayer)
 );
 
 export interface CallOptions {
