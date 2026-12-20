@@ -1,5 +1,6 @@
-import { afterAll, afterEach, expect, test } from "bun:test";
+import { afterAll, afterEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 
 if (!GlobalRegistrator.isRegistered) {
@@ -21,13 +22,14 @@ afterAll(async () => {
   await GlobalRegistrator.unregister();
 });
 
-const render = (open: boolean) =>
+const onDelete = mock(() => Effect.void);
+const render = (open: boolean, loading = false, error: string | null = null) =>
   act(() =>
     root?.render(
       <DeleteAccountDialog
-        error={null}
-        loading={false}
-        onDelete={() => Promise.resolve()}
+        error={error}
+        loading={loading}
+        onDelete={onDelete}
         onOpenChange={() => undefined}
         open={open}
       />
@@ -44,13 +46,8 @@ async function type(value: string) {
   if (!input) {
     throw new Error("No confirmation field");
   }
-  // React tracks the value through the native setter.
-  const setValue = Object.getOwnPropertyDescriptor(
-    HTMLInputElement.prototype,
-    "value"
-  )?.set;
   await act(() => {
-    setValue?.call(input, value);
+    input.value = value;
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
@@ -82,5 +79,30 @@ test("the empty field doesn't look filled in", async () => {
     "delete account"
   );
   await type("Delete Account");
+  expect(deleteButton()?.disabled).toBe(false);
+});
+
+test("direct submit still checks the phrase and ignores a pending deletion", async () => {
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  await render(true);
+  const submit = () =>
+    act(() => {
+      field()?.form?.dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true })
+      );
+    });
+  await type("delete account now");
+  await submit();
+  expect(onDelete).not.toHaveBeenCalled();
+  await type(" DELETE ACCOUNT ");
+  await submit();
+  expect(onDelete).toHaveBeenCalledTimes(1);
+  await render(true, true);
+  await submit();
+  expect(onDelete).toHaveBeenCalledTimes(1);
+  await render(true, false, "Temporary failure");
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+    "Temporary failure"
+  );
   expect(deleteButton()?.disabled).toBe(false);
 });

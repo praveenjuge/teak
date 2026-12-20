@@ -49,11 +49,11 @@ import { type CardOpenOrigin, isOptimisticCard } from "../cards/types";
 import {
   BulkTagsDialog,
   CardFoldersDialog,
+  ConfirmDialog,
   EditLinkDialog,
   FolderPickerDialog,
 } from "../lazyDialogs";
 import { BulkActionBar, type BulkBarFolder } from "../selection/BulkActionBar";
-import { ConfirmDialog } from "../ui/confirm-dialog";
 import { priorityCardIds } from "./gridPriority";
 import { useBulkDeleteForever, useSelectAllCards } from "./gridSelection";
 import { MasonryLayout } from "./MasonryLayout";

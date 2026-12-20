@@ -15,6 +15,13 @@ export const CardFoldersDialog = onDemand(
   )
 );
 
+export const ConfirmDialog = onDemand(
+  Effect.map(
+    Effect.tryPromise(() => import("./ui/confirm-dialog")),
+    (module) => module.ConfirmDialog
+  )
+);
+
 export const EditLinkDialog = onDemand(
   Effect.map(
     Effect.tryPromise(() => import("./cards/EditLinkDialog")),

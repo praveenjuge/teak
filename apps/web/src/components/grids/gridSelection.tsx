@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import { fire, listen, useScoped } from "@/lib/scoped";
 import { isSelectAllKey } from "../../lib/gridKeys";
 import { isOverlayOpen, isTypingTarget } from "../../lib/keyboardShortcuts";
-import { ConfirmDialog } from "../ui/confirm-dialog";
+import { ConfirmDialog } from "../lazyDialogs";
 
 /**
  * In selection mode ⌘A / Ctrl+A picks every card shown instead of the

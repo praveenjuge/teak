@@ -49,6 +49,13 @@ describe("Composer and settings", () => {
     await expect(confirm).toBeEnabled();
     await browser.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
+    const trigger = screen.getByRole("button", /delete your account/i);
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await expect(phrase).toHaveValue("");
+    await expect(confirm).toBeDisabled();
+    await dialog.getByRole("button", "Cancel").click();
+    await expect(dialog).toBeHidden();
     await gotoApp(browser, "/");
     await expect(
       screen.getByRole("textbox", "Markdown content", { exact: false })

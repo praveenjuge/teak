@@ -206,7 +206,10 @@ export function TrashActions({
       {isMobile ? null : <PrimaryCardButton {...primary} style="quiet" />}
       <Button
         className="text-destructive hover:bg-destructive/10 hover:text-destructive h-8 w-full rounded-full"
-        onClick={onDeleteForever}
+        onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
+          onDeleteForever();
+        }}
         size="sm"
         variant="ghost"
       >

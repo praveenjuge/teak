@@ -24,6 +24,18 @@ test("cards selected in Trash are deleted forever after a confirmation", async (
   await expect(firstCard).toBeVisible();
   await expect(secondCard).toBeVisible();
 
+  await firstCard.click();
+  const cardDialog = screen.getByRole("dialog");
+  const remove = cardDialog.getByRole("button", "Delete forever");
+  await remove.click();
+  const nested = screen.getByRole("alertdialog", "Delete this card forever?");
+  await expect(nested.getByRole("button", "Cancel")).toBeFocused();
+  await browser.keyboard.press("Escape");
+  await expect(nested).toBeHidden();
+  await expect(remove).toBeFocused();
+  await browser.keyboard.press("Escape");
+  await expect(cardDialog).toBeHidden();
+
   await firstCard.secondaryTap();
   await screen.getByRole("menuitem", "Select", { exact: false }).click();
   await secondCard.click();

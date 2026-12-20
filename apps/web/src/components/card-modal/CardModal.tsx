@@ -39,9 +39,9 @@ import { cn } from "../../lib/utils";
 import { cardTypeLabel } from "../cards/cardTypeLabel";
 import { EditLinkDialog } from "../cards/EditLinkDialog";
 import { CardFoldersDialog } from "../folders/CardFoldersDialog";
+import { ConfirmDialog } from "../lazyDialogs";
 import { useGlobalFileDrop } from "../providers/GlobalFileDropProvider";
 import type { CardLinkOptions } from "../text-editor/types";
-import { ConfirmDialog } from "../ui/confirm-dialog";
 import {
   type CardBacklinks,
   CardMetadataPanel,
@@ -478,6 +478,14 @@ export function CardModal({
     <>
       <Dialog
         onOpenChange={(nextOpen, details) => {
+          if (isPermanentDeleteConfirmOpen) {
+            // Base UI consumes Escape before the nested Effect UI listener.
+            if (details.reason === "escape-key") {
+              setIsPermanentDeleteConfirmOpen(false);
+            }
+            details.cancel();
+            return;
+          }
           if (
             details.reason === "escape-key" &&
             readerControls.current?.dismiss()
@@ -500,7 +508,7 @@ export function CardModal({
           )}
           finalFocus={() => !(card && returnFocus?.(card.id))}
           initialFocus={contentRef}
-          onKeyDown={handleKeyDown}
+          onKeyDown={isPermanentDeleteConfirmOpen ? undefined : handleKeyDown}
           overlayClassName={CARD_MODAL_OVERLAY_CLASS}
           ref={contentRef}
           showCloseButton={false}
@@ -701,6 +709,14 @@ export function CardModal({
               <CardModalSkeleton />
             </>
           )}
+          <ConfirmDialog
+            confirmLabel={tDialog("confirm")}
+            description={tDialog("description")}
+            onConfirm={() => act("deleteForever")}
+            onOpenChange={setIsPermanentDeleteConfirmOpen}
+            open={isPermanentDeleteConfirmOpen}
+            title={tDialog("title")}
+          />
         </DialogContent>
       </Dialog>
 
@@ -720,15 +736,6 @@ export function CardModal({
           open={isEditLinkOpen}
         />
       ) : null}
-
-      <ConfirmDialog
-        confirmLabel={tDialog("confirm")}
-        description={tDialog("description")}
-        onConfirm={() => act("deleteForever")}
-        onOpenChange={setIsPermanentDeleteConfirmOpen}
-        open={isPermanentDeleteConfirmOpen}
-        title={tDialog("title")}
-      />
     </>
   );
 }

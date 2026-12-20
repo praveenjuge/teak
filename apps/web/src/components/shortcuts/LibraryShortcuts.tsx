@@ -29,6 +29,7 @@ import {
 import {
   CARD_DIALOG_ATTRIBUTE,
   focusLibrarySearch,
+  SHORTCUTS_DIALOG_ATTRIBUTE,
   startNewNote,
 } from "../../lib/keyboardShortcuts";
 import { onDemand } from "../../lib/lazyWithPreload";
@@ -91,8 +92,17 @@ export function LibraryShortcuts({
   const closeDialogThen = useCallback(
     (action: () => void) => () => {
       if (isDialogOpenRef.current) {
-        runAfterDialogCloses(action);
+        // A second shortcut can beat the first load of the sheet. Without a
+        // mounted dialog there will be no exit transition to wait for.
+        const mounted = document.querySelector(
+          `[${SHORTCUTS_DIALOG_ATTRIBUTE}]`
+        );
         setDialogOpen(false);
+        if (mounted) {
+          runAfterDialogCloses(action);
+        } else {
+          action();
+        }
         return;
       }
       action();
