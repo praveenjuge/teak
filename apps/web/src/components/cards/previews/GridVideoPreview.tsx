@@ -133,6 +133,7 @@ function ScrubPreview({
           cardId={cardId}
           className="h-full w-full object-cover"
           decoding="async"
+          fadeIn={!isPriority}
           fetchPriority={isPriority ? "high" : undefined}
           loading={isPriority ? "eager" : "lazy"}
           src={thumbnailUrl}
@@ -250,6 +251,7 @@ function HoverVideoPreview({
             cardId={cardId}
             className="h-full w-full object-cover"
             decoding="async"
+            fadeIn={!isPriority}
             fetchPriority={isPriority ? "high" : undefined}
             loading={isPriority ? "eager" : "lazy"}
             src={thumbnailUrl}
@@ -304,6 +306,7 @@ export function GridVideoPreview({
           cardId={cardId}
           className="h-full w-full object-cover"
           decoding="async"
+          fadeIn={!isPriority}
           fetchPriority={isPriority ? "high" : undefined}
           height={height ?? 480}
           loading={isPriority ? "eager" : "lazy"}
@@ -349,6 +352,7 @@ export function GridVideoPreview({
           cardId={cardId}
           className="h-full w-full object-cover"
           decoding="async"
+          fadeIn={!isPriority}
           fetchPriority={isPriority ? "high" : undefined}
           loading={isPriority ? "eager" : "lazy"}
           src={thumbnailUrl}

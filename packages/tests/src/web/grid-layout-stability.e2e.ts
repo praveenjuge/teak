@@ -16,12 +16,26 @@ const visibleCardCount = (browser: Browser) =>
       ].filter((card) => getComputedStyle(card).visibility === "visible").length
   );
 
+// Cards the grid has loaded. The grid only mounts cards near the screen, so
+// this reads the layout's item count (minus the add form) instead of the DOM.
+const loadedCardCount = (browser: Browser) =>
+  browser.evaluate(() => {
+    const layout = document.querySelector(
+      "[data-slot='card-grid'] [data-slot='masonry-layout']"
+    );
+    const items = Number(layout?.getAttribute("data-item-count") ?? 0);
+    return layout?.querySelector("[data-masonry-key='add-form']")
+      ? items - 1
+      : items;
+  });
+
 test("scrolling the library shows more cards without shifting the layout", async ({
   browser,
   screen,
   webAccount,
 }) => {
-  // The pack's first page, 200 cards, so the grid shows 30 and adds 30 more at each scroll to its end.
+  // The pack's first page, 200 cards: the grid loads at least 30 (the local
+  // library may answer more at once) and more at each scroll to its end.
   await seedScenario(webAccount, "ordering");
   await browser.addInitScript(() => {
     const target = window as unknown as ShiftWindow;
@@ -40,7 +54,8 @@ test("scrolling the library shows more cards without shifting the layout", async
 
   await gotoApp(browser, "/");
   await expect(screen.getByRole("heading", "Everything")).toBeVisible();
-  await expect.poll(() => visibleCardCount(browser)).toBe(30);
+  await expect.poll(() => loadedCardCount(browser)).toBeGreaterThanOrEqual(30);
+  await expect.poll(() => visibleCardCount(browser)).toBeGreaterThan(0);
 
   for (const shown of [60, 90]) {
     await browser.evaluate(() => {
@@ -51,8 +66,9 @@ test("scrolling the library shows more cards without shifting the layout", async
       return cards.length;
     });
     await expect
-      .poll(() => visibleCardCount(browser))
+      .poll(() => loadedCardCount(browser))
       .toBeGreaterThanOrEqual(shown);
+    await expect.poll(() => visibleCardCount(browser)).toBeGreaterThan(0);
   }
 
   const shift = await browser.evaluate(

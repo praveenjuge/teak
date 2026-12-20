@@ -6,16 +6,20 @@ import { Effect } from "effect";
 import { useCallback } from "react";
 import { sendV1Write, v1Mutation, v1Write } from "@/lib/appQueries";
 import { type AppStore, useMutation } from "@/lib/appStore";
+import { answeredCard, cardWrite } from "@/lib/cardRefresh";
 import type { ClientCard } from "@/lib/cardTypes";
 import { offlineCapable } from "@/lib/offlineSync";
 import { cardQueries } from "@/lib/queries/cards";
+import { ReadKey } from "@/lib/readKeys";
 import {
   addCaptureToSearchQueries,
   applyBulkActionToCard,
   applyBulkUpdate,
   applyCardFieldUpdate,
   type BulkUpdate,
+  type CardField,
   type CardFieldUpdate,
+  cardAfterFieldUpdate,
   cardWithFolderIds,
   updateCardInSearchQueries,
   updateCardsInSearchQueries,
@@ -204,23 +208,57 @@ const cardFieldEvent = ({
   }
 };
 
+const TRASH_READS = [
+  ReadKey.trash,
+  ReadKey.cardCount,
+  ReadKey.hidden,
+  ReadKey.topSites,
+  ReadKey.cardLinks,
+  ReadKey.folderCards,
+];
+const TAG_READS = [ReadKey.tags, ReadKey.hidden];
+const FOLDER_READS = [ReadKey.folderCards, ReadKey.hidden];
+const SHOWN_READS = [ReadKey.hidden, ReadKey.topSites, ReadKey.folderCards];
+const TITLE_READS = [ReadKey.cardLinks];
+
+/** The `Reactivity` keys besides the card's own an edit of `field` touches. */
+const FIELD_READS: Partial<Record<CardField, readonly string[]>> = {
+  archive: SHOWN_READS,
+  content: TITLE_READS,
+  delete: TRASH_READS,
+  isFavorited: [ReadKey.hidden],
+  metadataTitle: TITLE_READS,
+  removeAiTag: TAG_READS,
+  restore: TRASH_READS,
+  tags: TAG_READS,
+  unarchive: SHOWN_READS,
+  url: [ReadKey.cardLinks, ReadKey.topSites],
+};
+
+/** What one card edit changes, for the refresh after it lands. */
+const fieldWrite = cardWrite((update: CardFieldUpdate, result?: unknown) => ({
+  answer: answeredCard(result),
+  cardIds: [update.cardId],
+  edit: (card) => cardAfterFieldUpdate(card, update, Date.now()) ?? card,
+  keys: FIELD_READS[update.field],
+}));
+
 /**
  * Sends one card edit to the `/v1` operation its field names, or journals
  * it when Teak can't be reached (`lib/offlineSync.ts`).
  */
-const sendCardField = (update: CardFieldUpdate): Effect.Effect<void, unknown> =>
-  offlineCapable(
-    cardFieldEvent(update),
-    Effect.asVoid(cardFieldWrite(update)),
-    undefined
-  );
+const sendCardField = (
+  update: CardFieldUpdate
+): Effect.Effect<unknown, unknown> =>
+  offlineCapable(cardFieldEvent(update), cardFieldWrite(update), undefined);
 
 const updateCardField = v1Write("updateCard", sendCardField, {
+  invalidates: fieldWrite,
   optimistic: applyCardFieldUpdate,
 });
 
 const setCardFavorite = v1Write("setCardFavorite", sendCardField, {
-  invalidates: "card-state",
+  invalidates: fieldWrite,
   optimistic: applyCardFieldUpdate,
 });
 
@@ -293,7 +331,35 @@ const sendBulk = (
     }))
   );
 
+const BULK_READS: Partial<Record<BulkUpdate["action"], readonly string[]>> = {
+  addTags: TAG_READS,
+  addToFolder: FOLDER_READS,
+  archive: FIELD_READS.archive,
+  delete: TRASH_READS,
+  favorite: FIELD_READS.isFavorited,
+  moveToFolder: FOLDER_READS,
+  removeFromFolder: FOLDER_READS,
+  removeTags: TAG_READS,
+  restore: TRASH_READS,
+  unarchive: FIELD_READS.unarchive,
+  unfavorite: FIELD_READS.isFavorited,
+};
+
 const bulkUpdateCards = v1Write("bulkCards", sendBulk, {
+  invalidates: cardWrite((update: BulkUpdate) => ({
+    cardIds: update.cardIds,
+    edit: (card) =>
+      applyBulkActionToCard(
+        card,
+        update.action,
+        update.tags,
+        Date.now(),
+        update.folderId
+          ? { folderId: update.folderId, fromFolderId: update.fromFolderId }
+          : undefined
+      ),
+    keys: BULK_READS[update.action],
+  })),
   optimistic: applyBulkUpdate,
 });
 
@@ -309,6 +375,11 @@ const permanentDeleteCard = v1Write(
       })
     ),
   {
+    invalidates: cardWrite(({ id }: { id: string }) => ({
+      cardIds: [id],
+      edit: () => null,
+      keys: [ReadKey.trash, ReadKey.hidden],
+    })),
     optimistic: (client, { id }) => {
       updateCardInSearchQueries(client, id, () => null);
     },
@@ -319,6 +390,16 @@ export const usePermanentDeleteCard = () =>
   useMutation(permanentDeleteCard).run;
 
 const setCardFolders = v1Mutation("setCardFolders", {
+  invalidates: cardWrite(
+    ({
+      body: { folderIds },
+      params: { cardId },
+    }: V1Input<"setCardFolders">) => ({
+      cardIds: [cardId],
+      edit: (card) => cardWithFolderIds(card, folderIds, Date.now()),
+      keys: FOLDER_READS,
+    })
+  ),
   optimistic: (client, { body: { folderIds }, params: { cardId } }) => {
     const now = Date.now();
     updateCardInSearchQueries(client, cardId, (card) =>
@@ -337,6 +418,19 @@ export const useSetCardFolders = () => {
 };
 
 const addCardsToFolder = v1Mutation("addCardsToFolder", {
+  invalidates: cardWrite(
+    ({
+      body: { cardIds },
+      params: { folderId },
+    }: V1Input<"addCardsToFolder">) => ({
+      cardIds,
+      edit: (card) =>
+        applyBulkActionToCard(card, "addToFolder", [], Date.now(), {
+          folderId,
+        }),
+      keys: FOLDER_READS,
+    })
+  ),
   optimistic: (client, { body: { cardIds }, params: { folderId } }) => {
     const now = Date.now();
     updateCardsInSearchQueries(client, new Set(cardIds), (card) =>
@@ -359,16 +453,20 @@ const setCardPinned = v1Write(
   ({ cardId, pinned }: { cardId: string; pinned: boolean }) =>
     offlineCapable(
       { event: "CardPinSet", payload: { cardId, isPinned: pinned } },
-      Effect.asVoid(
-        sendV1Write("setCardPinned", {
-          params: { cardId },
-          body: { isPinned: pinned },
-        })
-      ),
+      sendV1Write("setCardPinned", {
+        params: { cardId },
+        body: { isPinned: pinned },
+      }),
       undefined
     ),
   {
-    invalidates: "card-state",
+    invalidates: cardWrite(
+      ({ cardId, pinned }: { cardId: string; pinned: boolean }, result) => ({
+        answer: answeredCard(result),
+        cardIds: [cardId],
+        edit: (card) => ({ ...card, isPinned: pinned }),
+      })
+    ),
     optimistic: (client, { cardId, pinned }) => {
       const current = pinnedCards(client);
       let changed: ClientCard | null = null;
@@ -401,7 +499,7 @@ const reorderPinnedCards = v1Write(
   ({ cardIds }: { cardIds: string[] }) =>
     Effect.asVoid(sendV1Write("reorderPinnedCards", { body: { cardIds } })),
   {
-    invalidates: "card-state",
+    invalidates: [cardQueries.pinned().queryKey],
     optimistic: (client, { cardIds }) => {
       updatePinned(client, (cards) => inPinOrder(cards, cardIds));
     },

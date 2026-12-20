@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { AppStore, type Query, type QueryKey } from "./appStore/store";
+import { readKeysOf } from "./readKeys";
 import { refusalOf } from "./v1Errors";
 import { holdsWorkInProgress, refreshWhenWorkSettles } from "./workInProgress";
 
@@ -13,8 +14,41 @@ export const APP_QUERY_ROOT = "app";
  * - `"none"`: nothing reads again (a signed link, an upload's parts).
  * - `"card-state"`: card lists and details after a favorite or pin changes.
  * - a list of keys: only those queries read again (a search ranking).
+ * - a `CardWriteRefresh` (`lib/cardRefresh.ts`): the cards a write changed
+ *   are patched where they show, and only the reads that can't be patched
+ *   read again.
  */
-export type Invalidates = "all" | "none" | "card-state" | readonly QueryKey[];
+export type Invalidates =
+  | "all"
+  | "none"
+  | "card-state"
+  | readonly QueryKey[]
+  | CardWriteRefresh;
+
+export interface WriteOutcome {
+  readonly failed?: boolean;
+  readonly result?: unknown;
+  readonly variables?: unknown;
+}
+
+/** A card write's own refresh: see `cardWrite` in `lib/cardRefresh.ts`. */
+export interface CardWriteRefresh {
+  readonly kind: "cards";
+  /** Once it settled: patches the cards and says which reads run again. */
+  readonly settled: (
+    store: AppStore,
+    outcome: WriteOutcome
+  ) => (query: Query) => boolean;
+  /** Before its optimistic update: notes the cards as they were. */
+  readonly started: (store: AppStore, variables: unknown) => void;
+}
+
+const isCardWrite = (
+  invalidates: Invalidates
+): invalidates is CardWriteRefresh =>
+  typeof invalidates === "object" &&
+  !Array.isArray(invalidates) &&
+  (invalidates as CardWriteRefresh).kind === "cards";
 
 export interface WriteMeta {
   invalidates?: Invalidates;
@@ -40,6 +74,18 @@ let writesRunning = 0;
 let cardWriteEpoch = 0;
 let cardWritesRunning = 0;
 let writeEndedAt = Number.NEGATIVE_INFINITY;
+const cardWritesIdle = new Set<() => void>();
+
+/**
+ * Calls `listener` each time the last running card write settles, for a
+ * live change that arrived while one ran (`lib/liveLibrary.ts`).
+ */
+export const whenCardWritesIdle = (listener: () => void) => {
+  cardWritesIdle.add(listener);
+  return () => {
+    cardWritesIdle.delete(listener);
+  };
+};
 
 const CARD_STATE_READS = new Set([
   "getCard",
@@ -101,7 +147,11 @@ export const refreshLiveQueries = (
   }, 100);
 };
 
-const refreshAfter = (store: AppStore, meta: unknown) => {
+const refreshAfter = (
+  store: AppStore,
+  meta: unknown,
+  outcome: WriteOutcome
+) => {
   const invalidates = invalidatesOf(meta);
   if (invalidates === "none") {
     return;
@@ -119,6 +169,15 @@ const refreshAfter = (store: AppStore, meta: unknown) => {
     refreshLiveQueries(store, ({ queryKey }) => readsCardState(queryKey));
     return;
   }
+  if (isCardWrite(invalidates)) {
+    cardWriteEpoch += 1;
+    cardWritesRunning -= 1;
+    const stale = outcome.failed
+      ? ({ queryKey }: Query) => readsCardState(queryKey)
+      : invalidates.settled(store, outcome);
+    refreshLiveQueries(store, stale);
+    return;
+  }
   for (const queryKey of invalidates) {
     Effect.runFork(store.invalidateQueries({ queryKey }));
   }
@@ -127,6 +186,7 @@ const refreshAfter = (store: AppStore, meta: unknown) => {
 export const makeAppStore = (policies: { retry?: false } = {}): AppStore => {
   const store = new AppStore({
     gcTimeMs: 5 * 60_000,
+    keysOf: readKeysOf,
     refetchInterval: pollWhileWorking,
     // A server render doesn't wait for retries: the browser reads again.
     retry:
@@ -143,9 +203,18 @@ export const makeAppStore = (policies: { retry?: false } = {}): AppStore => {
       } else if (invalidates === "card-state") {
         cardWriteEpoch += 1;
         cardWritesRunning += 1;
+      } else if (isCardWrite(invalidates)) {
+        cardWriteEpoch += 1;
+        cardWritesRunning += 1;
+        invalidates.started(store, event.variables);
       }
     } else if (event.type === "mutationSettled") {
-      refreshAfter(store, event.meta);
+      refreshAfter(store, event.meta, event);
+      if (writesRunning + cardWritesRunning === 0) {
+        for (const listener of cardWritesIdle) {
+          listener();
+        }
+      }
     }
   });
   return store;

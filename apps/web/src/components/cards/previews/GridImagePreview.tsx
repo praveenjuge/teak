@@ -38,6 +38,7 @@ export function GridImagePreview({
           cardId={cardId}
           className="h-full w-full object-cover"
           decoding="async"
+          fadeIn={!isPriority}
           fetchPriority={isPriority ? "high" : undefined}
           height={height ?? 512}
           loading={isPriority ? "eager" : "lazy"}
@@ -51,7 +52,7 @@ export function GridImagePreview({
           width={width ?? 512}
         />
       ) : (
-        <div aria-hidden className="bg-muted h-full w-full" />
+        <div aria-hidden className="h-full w-full" />
       )}
     </div>
   );

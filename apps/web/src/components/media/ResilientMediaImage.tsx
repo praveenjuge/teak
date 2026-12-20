@@ -13,6 +13,12 @@ interface ResilientMediaImageProps
   extends Omit<ImgHTMLAttributes<HTMLImageElement>, "alt" | "onError" | "src"> {
   alt: string;
   cardId?: string;
+  /**
+   * Fades the picture in over what's behind it (a tile's colour) once it
+   * loads. Only for pictures that load after the page is interactive: one
+   * that loads before would stay hidden until then.
+   */
+  fadeIn?: boolean;
   /** Shown once the image can't load; a blank block by default. */
   fallback?: ReactNode;
   fallbackStyle?: CSSProperties;
@@ -20,9 +26,22 @@ interface ResilientMediaImageProps
   src: string;
 }
 
+const showLoaded = (image: HTMLImageElement) => {
+  image.dataset.loaded = "";
+};
+
+// A picture from the cache can finish before React listens for `load`.
+const showIfLoaded = (image: HTMLImageElement | null) => {
+  if (image?.complete && image.naturalWidth > 0) {
+    showLoaded(image);
+  }
+};
+
 export function ResilientMediaImage({
   alt,
   cardId,
+  className,
+  fadeIn = false,
   fallback,
   fallbackStyle,
   height = 512,
@@ -68,8 +87,15 @@ export function ResilientMediaImage({
     <img
       {...imageProps}
       alt={alt}
+      className={
+        fadeIn
+          ? `${className ?? ""} opacity-0 transition-opacity duration-200 data-loaded:opacity-100 motion-reduce:transition-none`
+          : className
+      }
       height={height}
       onError={(event) => void handleError(event)}
+      onLoad={fadeIn ? (event) => showLoaded(event.currentTarget) : undefined}
+      ref={fadeIn ? showIfLoaded : undefined}
       src={media.src}
       srcSet={media.srcSet}
       width={width}

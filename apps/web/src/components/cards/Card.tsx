@@ -83,7 +83,7 @@ import {
   type CardMenuEntry,
   QuickActionButton,
 } from "./CardMenu";
-import { CARD_MARK, isCardProcessing } from "./cardDisplay";
+import { CARD_MARK, isCardProcessing, tileColorStyle } from "./cardDisplay";
 import { CARD_ID_ATTRIBUTE } from "./cardElement";
 import { useLinkCardImage } from "./linkCardImage";
 import type { CardProps, CardWithUrls } from "./types";
@@ -425,6 +425,7 @@ export const Card = memo(function Card({
             className="group/card relative isolate"
             data-card-shell=""
             data-selected={isSelected || undefined}
+            style={tileColorStyle(card)}
           >
             <UICard
               aria-disabled={isOptimistic || undefined}

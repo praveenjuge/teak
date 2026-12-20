@@ -731,6 +731,18 @@ export const MasonryGrid = memo(function MasonryGrid({
     ]
   );
 
+  // Cards far from the screen unmount; these stay, so focus and Tab
+  // never land on a card that isn't there.
+  const keptMounted = useMemo(
+    () =>
+      new Set(
+        ["add-form", activeCardId, tabStopId].filter(
+          (key): key is string => key !== null
+        )
+      ),
+    [activeCardId, tabStopId]
+  );
+
   const handleGridFocus = useCallback((event: FocusEvent<HTMLDivElement>) => {
     const cardId = cardIdOf(event.target as Element);
     if (cardId) {
@@ -832,8 +844,9 @@ export const MasonryGrid = memo(function MasonryGrid({
       >
         <MasonryLayout
           items={masonryItems}
+          keep={keptMounted}
           renderItem={renderItem}
-          windowed={visibleCards.length >= 2 * BATCH_SIZE}
+          steadyKey="add-form"
         />
       </div>
       {filteredCards.length > 0 &&

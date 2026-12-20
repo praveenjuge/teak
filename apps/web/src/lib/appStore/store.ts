@@ -2,6 +2,7 @@ import { Cause, Effect, Fiber, Option, Schedule, Semaphore } from "effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import * as Reactivity from "effect/reactivity/Reactivity";
 import { replaceEqualDeep } from "./replaceEqualDeep";
 
 /**
@@ -154,13 +155,28 @@ export interface Query {
 
 export interface StorePolicies {
   readonly gcTimeMs: number;
+  /**
+   * The `Reactivity` keys a read shows, such as `"tags"` for the tag list:
+   * `invalidateKeys` with one of them reads it again.
+   */
+  readonly keysOf?: (queryKey: QueryKey) => readonly string[] | undefined;
   readonly refetchInterval: (query: Query) => number | false;
   readonly retry: (failures: number, error: unknown) => boolean;
 }
 
 export type StoreEvent =
-  | { readonly type: "mutationStarted"; readonly meta: unknown }
-  | { readonly type: "mutationSettled"; readonly meta: unknown }
+  | {
+      readonly meta: unknown;
+      readonly type: "mutationStarted";
+      readonly variables?: unknown;
+    }
+  | {
+      readonly failed?: boolean;
+      readonly meta: unknown;
+      readonly result?: unknown;
+      readonly type: "mutationSettled";
+      readonly variables?: unknown;
+    }
   | { readonly query: Query; readonly type: "success" };
 
 const byKey = (a: string, b: string) => {
@@ -228,6 +244,7 @@ class Entry {
   pollTimer: ReturnType<typeof setTimeout> | undefined;
   gcTimer: ReturnType<typeof setTimeout> | undefined;
   updatedAt = 0;
+  unregister: (() => void) | undefined;
 
   readonly store: AppStore;
   readonly queryKey: QueryKey;
@@ -271,6 +288,8 @@ export interface DehydratedEntry {
 
 export class AppStore {
   readonly registry: AtomRegistry.AtomRegistry;
+  /** Key-based invalidation: see `StorePolicies.keysOf`. */
+  readonly reactivity: Reactivity.Reactivity = Effect.runSync(Reactivity.make);
   private readonly entries = new Map<string, Entry>();
   private readonly listeners = new Set<(event: StoreEvent) => void>();
   private readonly scopes = new Map<string, Semaphore.Semaphore>();
@@ -336,6 +355,13 @@ export class AppStore {
     if (!entry) {
       entry = new Entry(this, queryKey);
       this.entries.set(hash, entry);
+      const keys = this.policies.keysOf?.(queryKey);
+      if (keys?.length) {
+        const shown = entry;
+        entry.unregister = this.reactivity.registerUnsafe(keys, () =>
+          this.readAgain(shown)
+        );
+      }
       this.scheduleGc(entry);
     }
     if (options && options.queryFn !== skipToken) {
@@ -425,6 +451,7 @@ export class AppStore {
     entry.gcTimer = setTimeout(() => {
       if (entry.observers === 0 && !entry.reading) {
         this.entries.delete(entry.hash);
+        entry.unregister?.();
       }
     }, this.policies.gcTimeMs);
   }
@@ -655,6 +682,20 @@ export class AppStore {
     });
   }
 
+  /** Marks a read stale, and reads it again now when a screen shows it. */
+  private readAgain(entry: Entry) {
+    entry.updatedAt = 0;
+    if (entry.observers > 0) {
+      entry.reading = undefined;
+      this.start(entry);
+    }
+  }
+
+  /** Reads again every read that shows one of `keys` (`keysOf`). */
+  invalidateKeys(keys: readonly string[]): Effect.Effect<void> {
+    return this.reactivity.invalidate(keys);
+  }
+
   private refetchObserved() {
     for (const entry of this.entries.values()) {
       if (entry.observers > 0) {
@@ -681,6 +722,7 @@ export class AppStore {
 
   clear() {
     for (const entry of this.entries.values()) {
+      entry.unregister?.();
       clearTimeout(entry.pollTimer);
       clearTimeout(entry.gcTimer);
       entry.generation += 1;
@@ -689,12 +731,16 @@ export class AppStore {
     this.entries.clear();
   }
 
-  mutationStarted(meta: unknown) {
-    this.emit({ meta, type: "mutationStarted" });
+  mutationStarted(meta: unknown, variables?: unknown) {
+    this.emit({ meta, type: "mutationStarted", variables });
   }
 
-  mutationSettled(meta: unknown) {
-    this.emit({ meta, type: "mutationSettled" });
+  /** A write ended: with its answer, or `failed` when it didn't land. */
+  mutationSettled(
+    meta: unknown,
+    outcome: { failed?: boolean; result?: unknown; variables?: unknown } = {}
+  ) {
+    this.emit({ ...outcome, meta, type: "mutationSettled" });
   }
 
   inScope<A, E>(

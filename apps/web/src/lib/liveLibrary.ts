@@ -1,10 +1,18 @@
 import { type LibraryChange, libraryChanges } from "@teak/api/live";
 import { Effect, Fiber, Stream } from "effect";
 import { Socket } from "effect/socket";
-import { refreshLiveQueries } from "./appQueryClient";
+import { appCall } from "./appApi";
+import {
+  refreshLiveQueries,
+  whenCardWritesIdle,
+  writeState,
+} from "./appQueryClient";
 import type { AppStore, Query } from "./appStore/store";
-import { patchLiveGrid } from "./liveGrid";
+import { knownCards, mergedCard, patchCards, staleAfter } from "./cardRefresh";
+import type { ClientCard } from "./cardTypes";
 import { localLibraryChanged, readsLocally } from "./localLibrary/reader";
+import { READ_KEYS, ReadKey } from "./readKeys";
+import { refusalOf } from "./v1Errors";
 
 // Live library updates: the account's vault says over a WebSocket which
 // cards and tables a write changed (`@teak/api/live`), and the store reads
@@ -100,29 +108,204 @@ export const showsChange =
     return change.cardIds.some((id) => named.has(id));
   };
 
+/** The most cards one change patches; more read everything again. */
+export const MAX_PATCHED_CARDS = 25;
+
+const KEYED_TABLES: ReadonlySet<string> = new Set(
+  Object.values(READ_KEYS).flat()
+);
+
+/** Tables whose rows decide which cards a list holds. */
+const LIST_TABLES: ReadonlySet<string> = new Set([
+  ReadKey.folders,
+  ReadKey.folderCards,
+]);
+
+/** What a change to a card can touch besides the card, unknown here. */
+const CARD_KEYS = [
+  ReadKey.cardCount,
+  ReadKey.cardLinks,
+  ReadKey.folderCards,
+  ReadKey.hidden,
+  ReadKey.tags,
+  ReadKey.topSites,
+  ReadKey.trash,
+];
+
+const isList = (operation: string) => CARD_LISTS.includes(operation);
+
+const operationOf = ({ queryKey }: Query) =>
+  queryKey[0] === APP_QUERY_ROOT ? String(queryKey[1]) : "";
+
+/**
+ * Whether `card` changes nothing `was` shows but its edit time: the echo of
+ * this tab's own write, already on screen through its optimistic update.
+ */
+const showsAlready = (was: ClientCard, card: ClientCard) => {
+  const merged = mergedCard(was, card) as Record<string, unknown>;
+  const held = was as Record<string, unknown>;
+  return Object.keys(held).every(
+    (name) =>
+      name === "updatedAt" ||
+      JSON.stringify(held[name]) === JSON.stringify(merged[name])
+  );
+};
+
+/**
+ * Reads again what `matches` picks, except the lists the local card
+ * library answers: it reads the change itself, then those lists again.
+ */
+const refreshServerReads = (
+  store: AppStore,
+  matches: (query: Query) => boolean
+) =>
+  refreshLiveQueries(
+    store,
+    (query) => !readsLocally(query.queryKey) && matches(query)
+  );
+
+/** The card as Teak has it now: `null` once it's gone for good. */
+const readCard = (cardId: string) =>
+  appCall("getCard", {
+    params: { cardId },
+    query: { includeTrashed: true },
+  }).pipe(
+    Effect.map((card) => card as unknown as ClientCard),
+    Effect.catchIf(
+      (error) => refusalOf(error)?.status === 404,
+      () => Effect.succeed(null)
+    ),
+    Effect.timeout("3 seconds")
+  );
+
+/**
+ * Brings the cards a change names up to date where they show: each is read
+ * once by itself and patched in, and only the reads `staleAfter` picks (a
+ * list it now enters, a list its move reorders, a text search) read again.
+ * An echo of this tab's own write finds the card as it already shows, and
+ * reads nothing more. A card that can't be read reads everything again.
+ */
+export const patchLiveCards = (store: AppStore, cardIds: readonly string[]) =>
+  Effect.gen(function* () {
+    const fallback = (query: Query) =>
+      showsChange({ cardIds: [...cardIds], resync: false, tables: [] })(query);
+    if (cardIds.length > MAX_PATCHED_CARDS) {
+      refreshServerReads(store, fallback);
+      return;
+    }
+    const before = knownCards(store, cardIds);
+    const started = writeState([APP_QUERY_ROOT, "getCard"]);
+    const read = yield* Effect.forEach(cardIds, readCard, {
+      concurrency: 5,
+    }).pipe(Effect.option);
+    const now = writeState([APP_QUERY_ROOT, "getCard"]);
+    if (read._tag === "None" || now.epoch !== started.epoch) {
+      refreshServerReads(store, fallback);
+      return;
+    }
+    const after = new Map<string, ClientCard | null>();
+    let unchanged = true;
+    for (const [index, cardId] of cardIds.entries()) {
+      const card = read.value[index] ?? null;
+      const was = before.get(cardId);
+      if (card && was && card.updatedAt < was.updatedAt) {
+        after.set(cardId, was);
+        continue;
+      }
+      after.set(cardId, card);
+      unchanged &&= Boolean(card && was && showsAlready(was, card));
+    }
+    patchCards(store, after);
+    if (unchanged) {
+      return;
+    }
+    store.reactivity.invalidateUnsafe(CARD_KEYS);
+    const stale = staleAfter({ after, before, cardIds });
+    const named = (query: Query) =>
+      ONE_CARD_READS.has(operationOf(query)) &&
+      operationOf(query) !== "getCard" &&
+      showsChange({ cardIds: [...cardIds], resync: false, tables: [] })(query);
+    refreshServerReads(store, (query) => stale(query) || named(query));
+  });
+
+/**
+ * What one live change reads again: everything after a resync or a table
+ * Teak doesn't know, the reads keyed by each table it does know (and the
+ * lists for folder changes), and the cards it names through
+ * `patchLiveCards`. A card change that arrives while this tab's own card
+ * write runs waits for it: the write's answer would race it.
+ */
+export const applyLiveChange = (
+  store: AppStore,
+  change: LibraryChange,
+  waiting: Set<string>
+) =>
+  Effect.gen(function* () {
+    localLibraryChanged();
+    const unknownTable = change.tables.some(
+      (table) => table !== "card_opens" && !KEYED_TABLES.has(table)
+    );
+    if (change.resync || unknownTable) {
+      refreshServerReads(store, showsChange(change));
+      return;
+    }
+    if (change.tables.length > 0) {
+      store.reactivity.invalidateUnsafe(change.tables);
+      const lists = change.tables.some((table) => LIST_TABLES.has(table));
+      const opened = change.tables.includes("card_opens");
+      refreshServerReads(
+        store,
+        (query) =>
+          isList(operationOf(query)) &&
+          (lists ||
+            (opened &&
+              (query.queryKey[2] as { query?: { sort?: string } } | undefined)
+                ?.query?.sort === "opened"))
+      );
+    }
+    if (change.cardIds.length === 0) {
+      return;
+    }
+    if (writeState([APP_QUERY_ROOT, "getCard"]).running > 0) {
+      for (const cardId of change.cardIds) {
+        waiting.add(cardId);
+      }
+      return;
+    }
+    yield* patchLiveCards(store, change.cardIds);
+  });
+
 export const followLibrary = (
   store: AppStore,
   { apiBase, onLive, token }: LiveLibraryOptions
 ) =>
-  libraryChanges({ apiBase, token }).pipe(
-    Stream.runForEach((change) =>
-      Effect.gen(function* () {
-        if (change.resync) {
-          onLive(true);
-        }
-        const patched = yield* patchLiveGrid(store, change);
-        const shows = showsChange(change);
-        // Lists the local copy answers read again once it has the change.
-        localLibraryChanged();
-        refreshLiveQueries(
-          store,
-          (query) =>
-            query.queryKey !== patched &&
-            !readsLocally(query.queryKey) &&
-            shows(query)
-        );
-      })
-    ),
+  Effect.gen(function* () {
+    const waiting = new Set<string>();
+    yield* Effect.acquireRelease(
+      Effect.sync(() =>
+        whenCardWritesIdle(() => {
+          if (waiting.size === 0) {
+            return;
+          }
+          const cardIds = [...waiting];
+          waiting.clear();
+          Effect.runFork(patchLiveCards(store, cardIds));
+        })
+      ),
+      (stop) => Effect.sync(stop)
+    );
+    yield* libraryChanges({ apiBase, token }).pipe(
+      Stream.runForEach((change) =>
+        Effect.gen(function* () {
+          if (change.resync) {
+            onLive(true);
+          }
+          yield* applyLiveChange(store, change, waiting);
+        })
+      )
+    );
+  }).pipe(
+    Effect.scoped,
     Effect.ensuring(Effect.sync(() => onLive(false))),
     Effect.provide(Socket.layerWebSocketConstructorGlobal),
     Effect.withSpan("live.followLibrary")

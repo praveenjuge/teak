@@ -79,3 +79,24 @@ test("an image that still fails after the fresh URL gives way to the fallback", 
   expect(container.querySelector("img")).toBeNull();
   expect(onPermanentError).toHaveBeenCalledWith(`${FRESH}&teak_retry=1`);
 });
+
+test("a fading image stays clear until it loads, then shows", async () => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(() =>
+    root?.render(
+      <transport.Provider>
+        <ResilientMediaImage alt="A fern" cardId="card_1" fadeIn src={FRESH} />
+      </transport.Provider>
+    )
+  );
+  const image = container.querySelector("img");
+  expect(image?.className).toContain("opacity-0");
+  expect(image?.className).toContain("data-loaded:opacity-100");
+  expect(image?.dataset.loaded).toBeUndefined();
+  await act(() => {
+    image?.dispatchEvent(new Event("load"));
+  });
+  expect(image?.dataset.loaded).toBe("");
+});

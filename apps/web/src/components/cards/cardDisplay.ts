@@ -1,5 +1,6 @@
 import { inferFileFormat } from "@teak/shared/fileFormats";
 import { hexToRgb } from "@teak/shared/utils/colorUtils";
+import type { CSSProperties } from "react";
 import { processingStage } from "@/lib/cardTypes";
 import { formatClockTime } from "@/lib/clockTime";
 import { startsWithTable } from "@/lib/markdownToPlainText";
@@ -15,7 +16,23 @@ export const CARD_TILE = `${CARD_FRAME} aspect-[4/3] ${ROW_HEIGHT}`;
 
 export const CARD_PREVIEW = `relative aspect-[4/3] w-full overflow-hidden ${ROW_HEIGHT}`;
 
-export const MEDIA_SURFACE = `relative w-full overflow-hidden ${ROW_HEIGHT} rounded-xl bg-muted outline-1 outline-black/5 -outline-offset-1 dark:outline-white/10 ${CARD_RINGS}`;
+export const MEDIA_SURFACE = `relative w-full overflow-hidden ${ROW_HEIGHT} rounded-xl bg-(--tile-color,var(--color-muted)) outline-1 outline-black/5 -outline-offset-1 dark:outline-white/10 ${CARD_RINGS}`;
+
+const PICTURE_TYPES = new Set(["image", "video", "link"]);
+
+/**
+ * The colour a picture tile paints before its picture arrives: the card's
+ * main colour, as `--tile-color` for the tile's surface.
+ */
+export const tileColorStyle = (card: {
+  colors?: readonly { hex: string }[] | null;
+  type?: string;
+}): CSSProperties | undefined => {
+  const hex = card.colors?.[0]?.hex;
+  return hex && card.type && PICTURE_TYPES.has(card.type)
+    ? ({ "--tile-color": hex } as CSSProperties)
+    : undefined;
+};
 
 export const CARD_BADGE =
   "pointer-events-none absolute bottom-2.5 left-2.5 flex h-[22px] max-w-[calc(100%-1.25rem)] items-center gap-1.5 truncate whitespace-nowrap rounded-full bg-gray-950/60 px-2 font-semibold text-[11.5px] text-white tabular-nums tracking-[0.01em] backdrop-blur-md";

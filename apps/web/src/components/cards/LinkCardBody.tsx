@@ -45,7 +45,10 @@ export function LinkCardBody({
     <div className={CARD_FRAME}>
       {image ? (
         <div
-          className={cn(CARD_PREVIEW, "card-grid:aspect-(--link-image-ratio)")}
+          className={cn(
+            CARD_PREVIEW,
+            "card-grid:aspect-(--link-image-ratio) bg-(--tile-color,transparent)"
+          )}
           style={
             {
               "--link-image-ratio": mediaAspectRatio(
@@ -64,6 +67,7 @@ export function LinkCardBody({
               isWide(image) ? "object-center" : "object-top"
             )}
             decoding="async"
+            fadeIn={!isPriority}
             fetchPriority={isPriority ? "high" : undefined}
             loading={isPriority ? "eager" : "lazy"}
             onPermanentError={onImageError}

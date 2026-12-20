@@ -224,7 +224,7 @@ export const mutation = <Result, Variables, OnMutate>(
 ): Effect.Effect<Result, unknown> =>
   Effect.suspend(() => {
     const context: MutationContext = { client: store };
-    store.mutationStarted(options.meta);
+    store.mutationStarted(options.meta, variables);
     const onMutateResult = options.onMutate?.(variables, context);
     return store
       .inScope(
@@ -241,7 +241,10 @@ export const mutation = <Result, Variables, OnMutate>(
                 onMutateResult,
                 context
               );
-              store.mutationSettled(options.meta);
+              store.mutationSettled(options.meta, {
+                result: exit.value,
+                variables,
+              });
               options.onSettled?.(
                 exit.value,
                 null,
@@ -253,7 +256,7 @@ export const mutation = <Result, Variables, OnMutate>(
             }
             const error = Cause.squash(exit.cause);
             options.onError?.(error, variables, onMutateResult, context);
-            store.mutationSettled(options.meta);
+            store.mutationSettled(options.meta, { failed: true, variables });
             options.onSettled?.(
               undefined,
               error,
