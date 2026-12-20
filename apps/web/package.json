@@ -50,7 +50,6 @@
     "@workos-inc/node": "catalog:",
     "@workos/authkit-session": "catalog:",
     "@workos/authkit-tanstack-react-start": "0.12.1",
-    "antd": "^6.7.3",
     "class-variance-authority": "catalog:",
     "clsx": "catalog:",
     "effect": "catalog:",
