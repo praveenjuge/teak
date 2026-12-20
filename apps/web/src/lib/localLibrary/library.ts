@@ -10,6 +10,7 @@ import {
 } from "effect";
 import type { ClientCard } from "../cardTypes";
 import type { LibraryQuery } from "../librarySearch";
+import { holdsWorkInProgress } from "../workInProgress";
 import { type CardRow, LibraryDb, libraryDatabaseLayer } from "./database";
 import {
   gridCardOf,
@@ -224,6 +225,14 @@ export const startLocalLibrary = (options: LocalLibraryOptions) => {
     }
     const offset = localOffset(param.cursor);
     if (offset === undefined) {
+      return;
+    }
+    if (
+      param.cursor === null &&
+      holdsWorkInProgress(pageOf(matched(query), 0, param.numItems).items)
+    ) {
+      // A card on it is still processing: the server's answer polls until
+      // it settles, and the copy catches up when its change arrives.
       return;
     }
     return Effect.gen(function* () {

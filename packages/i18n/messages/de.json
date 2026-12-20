@@ -1421,9 +1421,6 @@
       "lastWeekday": "Letzten {day}"
     },
     "results": {
-      "matches": "{count, plural, one {# Karte passt} other {# Karten passen}}",
-      "matchesMore": "{count}+ Karten passen",
-      "related": "{count, plural, one {# inhaltlich ähnliche} other {# inhaltlich ähnliche}}",
       "hideRelated": "Ähnliche ausblenden",
       "showRelated": "Ähnliche einblenden",
       "noMatchesFor": "Keine Karten passen zu „{query}“",

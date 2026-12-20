@@ -1421,9 +1421,6 @@
       "lastWeekday": "지난 {day}"
     },
     "results": {
-      "matches": "{count, plural, other {카드 #개 일치}}",
-      "matchesMore": "카드 {count}개 이상 일치",
-      "related": "{count, plural, other {의미가 비슷한 항목 #개}}",
       "hideRelated": "관련 항목 숨기기",
       "showRelated": "관련 항목 보기",
       "noMatchesFor": "“{query}”와 일치하는 카드가 없습니다",

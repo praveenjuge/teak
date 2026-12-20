@@ -1421,9 +1421,6 @@
       "lastWeekday": "上{day}"
     },
     "results": {
-      "matches": "{count, plural, other {# 张卡片匹配}}",
-      "matchesMore": "{count}+ 张卡片匹配",
-      "related": "{count, plural, other {# 张含义相关}}",
       "hideRelated": "隐藏相关",
       "showRelated": "显示相关",
       "noMatchesFor": "没有与“{query}”匹配的卡片",

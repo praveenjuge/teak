@@ -173,6 +173,8 @@ test("a card still processing reads again until it settles, then stops", async (
     await answerAsProcessing(route);
   });
   await browser.route(`**/v1/cards/${id}?**`, answerAsProcessing);
+  // The browser's own copy of the library hears the same.
+  await browser.route("**/v1/cards/changes?**", answerAsProcessing);
 
   await gotoApp(browser, "/");
   await expect(cardNamed(screen, before)).toBeVisible({ timeout: 30_000 });

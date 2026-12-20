@@ -1421,9 +1421,6 @@
       "lastWeekday": "Last {day}"
     },
     "results": {
-      "matches": "{count, plural, one {# card matches} other {# cards match}}",
-      "matchesMore": "{count}+ cards match",
-      "related": "{count, plural, one {# related by meaning} other {# related by meaning}}",
       "hideRelated": "Hide related",
       "showRelated": "Show related",
       "noMatchesFor": "Nothing found for “{query}”",

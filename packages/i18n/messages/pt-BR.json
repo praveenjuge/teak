@@ -1421,9 +1421,6 @@
       "lastWeekday": "{day} passado"
     },
     "results": {
-      "matches": "{count, plural, one {# card corresponde} other {# cards correspondem}}",
-      "matchesMore": "{count}+ cards correspondem",
-      "related": "{count, plural, one {# relacionado pelo significado} other {# relacionados pelo significado}}",
       "hideRelated": "Ocultar relacionados",
       "showRelated": "Mostrar relacionados",
       "noMatchesFor": "Nenhum card corresponde a “{query}”",
