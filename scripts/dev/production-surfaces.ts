@@ -86,7 +86,7 @@ export const surfaces = (
       body: /"skills"/,
     },
     {
-      // A Cloudflare redirect to the site's index (.agents/guides/environment.md, "Rules set outside the repository").
+      // A Cloudflare redirect to the site's index (.agents/runbooks/operations.md, "Rules set outside the repository").
       name: "api subdomain agent skills index",
       url: `${LEGACY_API_ORIGIN}/.well-known/agent-skills/index.json`,
       kind: "json",

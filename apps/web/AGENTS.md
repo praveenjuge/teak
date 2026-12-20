@@ -1,1 +1,0 @@
-For routes, loaders, search params or middleware, use the installed TanStack skills. Start at `node_modules/@tanstack/react-start/skills/react-start/SKILL.md` from the repo root. Online examples can target a different version.

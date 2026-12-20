@@ -4,7 +4,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
 
 /**
- * One entry for both targets (README.md):
+ * One entry for both targets ("Screenshots" in .agents/runbooks/releases.md):
  *
  *   bun run screenshots seed [--apply | --refresh] [--docs]   (bun run seed showcase …)
  *   bun run screenshots store capture|render|publish …

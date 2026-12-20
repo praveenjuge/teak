@@ -1,7 +1,7 @@
 /**
  * Mirrors plugins/teak to praveenjuge/teak-plugin (Claude Plugin Sync):
  * `git subtree split` of the folder, pushed with the mirror's deploy key.
- * Never edit the mirror by hand (.agents/runbooks/claude-directory.md).
+ * Never edit the mirror by hand (.agents/runbooks/releases.md, "Claude directory").
  */
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";

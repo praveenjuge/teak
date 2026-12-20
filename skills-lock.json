@@ -1,12 +1,5 @@
 {
   "skills": {
-    "cloudflare-email-service": {
-      "commit": "47dfc2ce969bf62acf8bc231198ade4bb02712e0",
-      "computedHash": "7c3d2a100a0cf9ff344c915ed32a8e335d3157db6943b130db104b6411f496bd",
-      "skillPath": "skills/cloudflare-email-service/SKILL.md",
-      "source": "cloudflare/skills",
-      "sourceType": "github"
-    },
     "durable-objects": {
       "commit": "47dfc2ce969bf62acf8bc231198ade4bb02712e0",
       "computedHash": "659669f02a6e1b37020b799be0f71e3fecc7b5111f3f406d9f844a0a21994113",
@@ -28,25 +21,11 @@
       "source": "shadcn/ui",
       "sourceType": "github"
     },
-    "ultracite": {
-      "commit": "a1d410c847fdab32923f2cf3e16c524f979bffaa",
-      "computedHash": "3d6db81e34b5bb93ace2a8a39f0c58310e0be607f5fccab19ca27612c8f28e28",
-      "skillPath": "skills/ultracite/SKILL.md",
-      "source": "haydenbleasel/ultracite",
-      "sourceType": "github"
-    },
     "workers-best-practices": {
       "commit": "47dfc2ce969bf62acf8bc231198ade4bb02712e0",
       "computedHash": "7f941bbc549454872a4c7c261bf75a1ef7aaa69666bc85cec91e97cf40c11cc6",
       "skillPath": "skills/workers-best-practices/SKILL.md",
       "source": "cloudflare/skills",
-      "sourceType": "github"
-    },
-    "workos": {
-      "commit": "0d52ce6c7b91c0a97fe04c745d6a72635de2c7ab",
-      "computedHash": "154ff795a672c0d467331b68edafa740d78f21e6f16a1b909c1b42a8d856abf3",
-      "skillPath": "plugins/workos/skills/workos/SKILL.md",
-      "source": "workos/skills",
       "sourceType": "github"
     },
     "wrangler": {

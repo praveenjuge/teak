@@ -2,7 +2,7 @@
 // account through the SDK:
 //
 // - `demo`: a varied library for demos and the account Claude's directory
-//   reviewers sign in with (.agents/runbooks/claude-directory.md).
+//   reviewers sign in with (.agents/runbooks/releases.md, "Claude directory").
 // - `showcase`: the library every store and docs screenshot shows
 //   (scripts/screenshots). Its files are in `files/`, with sources and
 //   licenses here.

@@ -9,7 +9,7 @@ const ROOT = join(import.meta.dir, "../..");
 // internal analytics guide.
 // Every other surface reads its token from its own deployment's env.
 const ALLOWED = [
-  ".agents/guides/analytics.md",
+  ".agents/runbooks/analytics.md",
   "apps/core-worker/wrangler.jsonc",
 ];
 

@@ -19,7 +19,7 @@ export { V1TracePropagation } from "./tracePropagation";
 // error types and Teak's own `teak.*` keys. URLs, queries, headers and
 // anything else a library records are dropped before export, since they
 // can hold what people saved or searched for
-// (`.agents/guides/analytics.md`: never URLs, search text or content).
+// (`.agents/runbooks/analytics.md`: never URLs, search text or content).
 
 const KEPT_KEYS = new Set([
   "error.type",

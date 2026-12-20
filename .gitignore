@@ -60,11 +60,8 @@ todo/
 
 .claude/worktrees/
 
-/.agents/skills/cloudflare-email-service/
 /.agents/skills/durable-objects/
 /.agents/skills/e2e/
 /.agents/skills/shadcn/
-/.agents/skills/ultracite/
 /.agents/skills/workers-best-practices/
-/.agents/skills/workos/
 /.agents/skills/wrangler/

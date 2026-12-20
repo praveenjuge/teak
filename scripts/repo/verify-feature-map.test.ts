@@ -40,7 +40,7 @@ const anchors = (markdown: string): Set<string> => {
 
 const featureFiles = (): string[] =>
   readdirSync(FEATURES)
-    .filter((name) => name.endsWith(".md") && name !== "README.md")
+    .filter((name) => name.endsWith(".md"))
     .sort();
 
 const recipeFiles = (): string[] => [
@@ -110,36 +110,14 @@ describe("verify-teak feature map", () => {
     expect(skill).toMatch(/^---\nname: verify-teak\ndescription: .+\n---\n/);
   });
 
-  test("every feature file is listed in the index, and every index link resolves", () => {
-    const index = readFileSync(join(FEATURES, "README.md"), "utf-8");
-    const linked = relativeLinks(index).map((target) =>
-      target.replace(/^\.\//, "")
+  test("the skill links every feature file", () => {
+    const skill = readFileSync(join(SKILL, "SKILL.md"), "utf-8");
+    const linked = relativeLinks(skill).map((target) =>
+      target.replace(/^features\//, "")
     );
     expect(featureFiles().length).toBeGreaterThan(0);
     for (const file of featureFiles()) {
-      expect(linked, `${file} is missing from features/README.md`).toContain(
-        file
-      );
-    }
-    for (const target of linked) {
-      expect(
-        existsSync(join(FEATURES, target)),
-        `features/README.md links to missing ${target}`
-      ).toBe(true);
-    }
-  });
-
-  test("the index names each feature by its title", () => {
-    const index = readFileSync(join(FEATURES, "README.md"), "utf-8");
-    const entries = [
-      ...index.matchAll(/^- \[([^\]]+)\]\(\.\/([^)]+\.md)\) covers \S/gm),
-    ].map((match) => [match[2] ?? "", match[1] ?? ""] as const);
-    expect(entries.map(([file]) => file).sort()).toEqual(featureFiles());
-    for (const [file, title] of entries) {
-      const heading = readFileSync(join(FEATURES, file), "utf-8").match(
-        /^# (.+)$/m
-      )?.[1];
-      expect(title, `${file}'s index entry`).toBe(heading ?? "");
+      expect(linked, `${file} is missing from SKILL.md`).toContain(file);
     }
   });
 
