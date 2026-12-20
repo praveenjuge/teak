@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { AppearanceSettings } from "@/components/settings/AppearanceSettings";
 import { SettingsError } from "@/components/settings/SettingsError";
+import { useSettings } from "@/components/settings/SettingsProvider";
 import { loadPageQueries } from "@/lib/pageQueries";
 import { titleHead } from "@/lib/pageTitle";
-import { AppearancePage } from "@/screens/SettingsScreen";
 
 export const Route = createFileRoute("/_app/settings/appearance")({
   loader: loadPageQueries,
@@ -12,3 +13,8 @@ export const Route = createFileRoute("/_app/settings/appearance")({
   errorComponent: SettingsError,
   component: AppearancePage,
 });
+
+function AppearancePage() {
+  const { language } = useSettings();
+  return <AppearanceSettings language={language} />;
+}

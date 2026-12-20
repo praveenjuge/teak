@@ -2,7 +2,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
 import { Effect } from "effect";
 import {
-  AppearanceSettings,
   DataSettings,
   DeleteAccountDialog,
   IntegrationsSettings,
@@ -73,11 +72,6 @@ export function PlanPage() {
       onCreateCustomerPortal={settings.handleCreateCustomerPortal}
     />
   );
-}
-
-export function AppearancePage() {
-  const { language } = useSettings();
-  return <AppearanceSettings language={language} />;
 }
 
 export function IntegrationsPage() {

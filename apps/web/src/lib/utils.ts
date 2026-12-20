@@ -1,6 +1,5 @@
-import { classNames } from "effect/ui/html/Html";
-
-export const cn = classNames;
+export const cn = (...tokens: (string | false | null | undefined)[]) =>
+  tokens.filter(Boolean).join(" ");
 
 type Choices = Record<string, Record<string, string>>;
 type Selection<T extends Choices> = {
@@ -18,7 +17,7 @@ export function variants<T extends Choices>(
 ) {
   const keys = Object.keys(config.variants) as (keyof T)[];
   return (props: Selection<T> & { className?: string } = {}) =>
-    classNames(
+    cn(
       base,
       ...keys.map((key) => {
         const value =
