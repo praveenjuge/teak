@@ -27,7 +27,12 @@ export interface AppSession {
   accessToken?: string;
   initialAuth: NonNullable<AuthKitProviderProps["initialAuth"]>;
   locale: UiLocale;
-  messages: PartialMessages;
+  /**
+   * The language's messages, left out for English: the app's code already
+   * holds those (`englishMessages`), so the page doesn't carry ~80 KB of
+   * them twice.
+   */
+  messages?: PartialMessages;
   sidebar: { defaultOpen: boolean; defaultWidth: number };
 }
 
@@ -96,14 +101,17 @@ export const loadAppSession = createServerFn({ method: "GET" })
           }
           const { accessToken, ...initialAuth } = auth;
           const locale = localeFromCookie(getCookie(LOCALE_COOKIE));
-          const messages = yield* Effect.promise(() =>
-            loadMessages(locale)
-          ).pipe(timed("messages"));
+          const messages =
+            locale === "en"
+              ? undefined
+              : yield* Effect.promise(() => loadMessages(locale)).pipe(
+                  timed("messages")
+                );
           return {
             accessToken,
             initialAuth,
             locale,
-            messages,
+            ...(messages ? { messages } : {}),
             sidebar: {
               defaultOpen: sidebarOpenFromCookie(
                 getCookie(SIDEBAR_COOKIE_NAME)
