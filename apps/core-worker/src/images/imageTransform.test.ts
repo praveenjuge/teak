@@ -72,6 +72,46 @@ describe("Cloudflare image transformations", () => {
     );
   });
 
+  test("serves a grid URL at a narrower tile width, and only those widths", async () => {
+    const grid = await signedImageRequest("grid");
+    let capturedInit:
+      | (RequestInit & { cf?: { image?: Record<string, unknown> } })
+      | null = null;
+    const fetchImage = (_input: RequestInfo | URL, init?: RequestInit) => {
+      capturedInit = init ?? null;
+      return Promise.resolve(
+        new Response(makePng(16, 12), {
+          headers: { "content-type": "image/avif" },
+        })
+      );
+    };
+    const narrow = await handleImageRequest(
+      new Request(`${grid.url}&w=384`, { headers: grid.headers }),
+      makeEnv(),
+      fetchImage,
+      NOW
+    );
+    expect(narrow.status).toBe(200);
+    expect(capturedInit?.cf?.image?.width).toBe(384);
+
+    const odd = await handleImageRequest(
+      new Request(`${grid.url}&w=300`, { headers: grid.headers }),
+      makeEnv(),
+      fetchImage,
+      NOW
+    );
+    expect(odd.status).toBe(404);
+
+    const detail = await signedImageRequest("detail");
+    const notGrid = await handleImageRequest(
+      new Request(`${detail.url}&w=384`, { headers: detail.headers }),
+      makeEnv(),
+      fetchImage,
+      NOW
+    );
+    expect(notGrid.status).toBe(404);
+  });
+
   test("rejects a valid signature reused for another rendition", async () => {
     const grid = await signedImageRequest("grid");
     const url = new URL(grid.url);

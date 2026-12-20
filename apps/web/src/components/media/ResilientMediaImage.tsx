@@ -1,3 +1,4 @@
+import { gridImageSrcSet } from "@teak/shared/files/images";
 import { Effect } from "effect";
 import type {
   CSSProperties,
@@ -7,6 +8,7 @@ import type {
 } from "react";
 import { useState } from "react";
 import { fire } from "@/lib/scoped";
+import { useGridTileSizes } from "./gridTileWidth";
 import { useMediaUrlRecovery } from "./useMediaUrlRecovery";
 
 interface ResilientMediaImageProps
@@ -22,6 +24,11 @@ interface ResilientMediaImageProps
   /** Shown once the image can't load; a blank block by default. */
   fallback?: ReactNode;
   fallbackStyle?: CSSProperties;
+  /**
+   * A picture in a grid tile: a signed grid image also offers its 256 and
+   * 384 px copies (`srcSet`), sized to the grid's columns.
+   */
+  gridTile?: boolean;
   onPermanentError?: (failedUrl: string) => void;
   src: string;
 }
@@ -44,13 +51,18 @@ export function ResilientMediaImage({
   fadeIn = false,
   fallback,
   fallbackStyle,
+  gridTile = false,
   height = 512,
   onPermanentError,
+  sizes,
   src,
-  srcSet,
+  srcSet: givenSrcSet,
   width = 512,
   ...imageProps
 }: ResilientMediaImageProps) {
+  const tileSizes = useGridTileSizes();
+  const tileSrcSet = gridTile ? gridImageSrcSet(src) : undefined;
+  const srcSet = givenSrcSet ?? tileSrcSet;
   const media = useMediaUrlRecovery({ cardId, src, srcSet });
   const source = `${src} ${srcSet ?? ""}`;
   const [failedSource, setFailedSource] = useState<string | null>(null);
@@ -96,6 +108,7 @@ export function ResilientMediaImage({
       onError={(event) => void handleError(event)}
       onLoad={fadeIn ? (event) => showLoaded(event.currentTarget) : undefined}
       ref={fadeIn ? showIfLoaded : undefined}
+      sizes={media.srcSet && gridTile ? tileSizes : sizes}
       src={media.src}
       srcSet={media.srcSet}
       width={width}

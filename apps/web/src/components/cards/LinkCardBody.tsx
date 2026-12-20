@@ -69,6 +69,7 @@ export function LinkCardBody({
             decoding="async"
             fadeIn={!isPriority}
             fetchPriority={isPriority ? "high" : undefined}
+            gridTile
             loading={isPriority ? "eager" : "lazy"}
             onPermanentError={onImageError}
             src={image.src}

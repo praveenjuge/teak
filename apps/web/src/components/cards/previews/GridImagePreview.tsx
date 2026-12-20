@@ -1,4 +1,5 @@
 import { useTranslations } from "@teak/i18n/react";
+import { gridImageSrcSet } from "@teak/shared/files/images";
 import { ResilientMediaImage } from "../../media";
 import { MEDIA_SURFACE, mediaAspectRatio } from "../cardDisplay";
 
@@ -40,14 +41,15 @@ export function GridImagePreview({
           decoding="async"
           fadeIn={!isPriority}
           fetchPriority={isPriority ? "high" : undefined}
+          gridTile
           height={height ?? 512}
           loading={isPriority ? "eager" : "lazy"}
-          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 256px"
           src={imageUrl}
           srcSet={
-            compactUrl && compactUrl !== imageUrl
+            gridImageSrcSet(imageUrl) ??
+            (compactUrl && compactUrl !== imageUrl
               ? `${compactUrl} 256w, ${imageUrl} 512w`
-              : undefined
+              : undefined)
           }
           width={width ?? 512}
         />

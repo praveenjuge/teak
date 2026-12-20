@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { type ReactNode, useMemo, useRef, useState } from "react";
+import { GridTileWidth } from "@/components/media/gridTileWidth";
 import {
   inNextFrame,
   listen,
@@ -254,7 +255,9 @@ export function MasonryLayout<Item extends { key: string }>({
               width: columnWidth,
             }}
           >
-            {renderItem(item)}
+            <GridTileWidth value={columnWidth}>
+              {renderItem(item)}
+            </GridTileWidth>
           </div>
         );
       })}

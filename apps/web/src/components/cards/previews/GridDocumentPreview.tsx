@@ -60,6 +60,7 @@ export function GridDocumentPreview({
               className="h-full w-full object-cover object-top"
               decoding="async"
               fetchPriority={isPriority ? "high" : undefined}
+              gridTile
               loading={isPriority ? "eager" : "lazy"}
               src={thumbnailUrl}
             />

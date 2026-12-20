@@ -135,6 +135,7 @@ function ScrubPreview({
           decoding="async"
           fadeIn={!isPriority}
           fetchPriority={isPriority ? "high" : undefined}
+          gridTile
           loading={isPriority ? "eager" : "lazy"}
           src={thumbnailUrl}
           style={{ objectFit: "cover" }}
@@ -253,6 +254,7 @@ function HoverVideoPreview({
             decoding="async"
             fadeIn={!isPriority}
             fetchPriority={isPriority ? "high" : undefined}
+            gridTile
             loading={isPriority ? "eager" : "lazy"}
             src={thumbnailUrl}
             style={{ objectFit: "cover" }}
@@ -354,6 +356,7 @@ export function GridVideoPreview({
           decoding="async"
           fadeIn={!isPriority}
           fetchPriority={isPriority ? "high" : undefined}
+          gridTile
           loading={isPriority ? "eager" : "lazy"}
           src={thumbnailUrl}
           style={{ objectFit: "cover" }}

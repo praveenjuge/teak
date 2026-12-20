@@ -1,8 +1,10 @@
 import {
   FILES_IMAGE_SOURCE_PATH,
+  FILES_IMAGE_WIDTH_PARAM,
   type FilesImageRendition,
   parseFilesImagePath,
   parseFilesImageSourcePath,
+  requestedImageWidth,
 } from "@teak/shared/files/images";
 import { Clock, Data, Effect } from "effect";
 import { objectIsFrozen } from "../deletionGate";
@@ -106,16 +108,20 @@ export const fetchPrivateImageSource = (
     )
   );
 
+// `width`: a narrower width the rendition's URL asked for with `?w=`
+// (`requestedImageWidth` in @teak/shared/files/images).
 const renditionBounds = (
-  rendition: FilesImageRendition
+  rendition: FilesImageRendition,
+  width?: number
 ): { height: number; width: number } => {
-  const { edge } = IMAGE_RENDITIONS[rendition];
+  const edge = width ?? IMAGE_RENDITIONS[rendition].edge;
   return { height: edge * MAX_RENDITION_ASPECT, width: edge };
 };
 
 export const buildImageTransformOptions = (
   rendition: FilesImageRendition,
-  accept?: string | null
+  accept?: string | null,
+  width?: number
 ): Record<string, unknown> => {
   const preset = IMAGE_RENDITIONS[rendition];
   const format = preferredFormat(accept ?? null);
@@ -125,7 +131,7 @@ export const buildImageTransformOptions = (
     metadata: "none",
     quality: preset.quality,
     sharpen: 1,
-    ...renditionBounds(rendition),
+    ...renditionBounds(rendition, width),
     ...(format ? { format } : {}),
   };
 };
@@ -180,7 +186,8 @@ export const bindingRendition = Effect.fn("bindingRendition")(function* (
   rendition: FilesImageRendition,
   accept: string | null,
   contentType: string,
-  sourceSize: number
+  sourceSize: number,
+  width?: number
 ): Effect.fn.Return<Response | null, R2ReadFailed, FilesBucket> {
   const output = bindingOutput(accept, contentType);
   if (!output) {
@@ -199,7 +206,7 @@ export const bindingRendition = Effect.fn("bindingRendition")(function* (
             .input(object.body)
             .transform({
               ...BINDING_TRANSFORM,
-              ...renditionBounds(rendition),
+              ...renditionBounds(rendition, width),
             })
             .output({ ...output, quality: preset.quality })
         );
@@ -227,10 +234,11 @@ const BINDING_CACHE_VERSION = [
 export const buildBindingCacheKey = (
   url: URL,
   sourceEtag: string,
-  format: "avif" | "webp"
+  format: "avif" | "webp",
+  width?: number
 ): Request =>
   new Request(
-    `${url.origin}${url.pathname}?binding=${BINDING_CACHE_VERSION}&etag=${encodeURIComponent(sourceEtag)}&fmt=${format}`,
+    `${url.origin}${url.pathname}?binding=${BINDING_CACHE_VERSION}&etag=${encodeURIComponent(sourceEtag)}&fmt=${format}${width === undefined ? "" : `&w=${String(width)}`}`,
     { method: "GET" }
   );
 
@@ -420,6 +428,13 @@ export const imageResponse = Effect.fn("imageResponse")(function* (
   if (refusal) {
     return status(refusal);
   }
+  const width = requestedImageWidth(
+    parsed.rendition,
+    url.searchParams.get(FILES_IMAGE_WIDTH_PARAM)
+  );
+  if (width === null) {
+    return status(404);
+  }
   // The gate and the head are asked together; either can turn it away.
   const [frozen, metadata] = yield* Effect.all(
     [
@@ -469,7 +484,8 @@ export const imageResponse = Effect.fn("imageResponse")(function* (
     const cacheKey = buildBindingCacheKey(
       url,
       metadata.httpEtag,
-      negotiatedFormat
+      negotiatedFormat,
+      width
     );
     if (request.method === "GET" && edgeCache) {
       const cached = yield* cachedResponse(edgeCache, cacheKey);
@@ -483,13 +499,14 @@ export const imageResponse = Effect.fn("imageResponse")(function* (
       parsed.rendition,
       accept,
       contentType,
-      metadata.size
+      metadata.size,
+      width
     );
     if (bound) {
       bound.headers.set("Cache-Control", IMAGE_CACHE_CONTROL);
       bound.headers.set(
         "ETag",
-        `W/"${metadata.httpEtag.replace(/"/g, "")}-${parsed.rendition}"`
+        `W/"${metadata.httpEtag.replace(/"/g, "")}-${parsed.rendition}${width === undefined ? "" : `-${String(width)}`}"`
       );
       keep(cacheKey, bound);
       return new Response(request.method === "GET" ? bound.body : null, {
@@ -499,7 +516,11 @@ export const imageResponse = Effect.fn("imageResponse")(function* (
     }
   }
 
-  const transformOptions = buildImageTransformOptions(parsed.rendition, accept);
+  const transformOptions = buildImageTransformOptions(
+    parsed.rendition,
+    accept,
+    width
+  );
   if (!transformOptions.format && requiresBrowserSafeTranscode) {
     // HEIC/HEIF originals are not browser-safe. Always ask the URL fallback
     // for JPEG when the client did not negotiate AVIF or WebP.
