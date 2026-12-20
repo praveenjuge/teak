@@ -10,6 +10,7 @@ import {
   searchCardsPaginatedArgs,
   searchPaginated,
 } from "../../search/paginated";
+import { bucketedSignatureExpiry } from "../fileUrls";
 import { attachGridFileUrls, type CardDoc } from "../finish";
 import { serializeListCard } from "./cardSerialize";
 import { matchHighlights } from "./highlightMatches";
@@ -90,30 +91,52 @@ export const CARD_LIBRARY_V1_READS: V1Reads = {
       paginationOpts: { cursor: cursor ?? null, numItems: limit ?? 50 },
       ...(cachedRelevance ? { useRelevanceScores: true } : {}),
     });
-    const page = yield* searchPaginated(ctx, args, attachGridFileUrls);
-    const parsed = parseSearchQuery(search.q ?? "");
-    const preview = gridPreview && !search.q && !search.folderQuery;
-    const highlightMatches = matchHighlights(
-      ctx,
-      page.page as unknown as CardDoc[],
-      [parsed.text, ...parsed.phrases]
-    );
-    return v1Json(200, {
-      items: page.page.map((card) => {
-        const cardList = serializeListCard(
-          ctx.env,
-          card,
-          call.url,
-          ALL_INCLUDES
-        );
-        const listed = preview ? gridPreviewOf(cardList) : cardList;
-        const highlightMatch = highlightMatches.get(card._id);
-        return highlightMatch ? { ...listed, highlightMatch } : listed;
-      }),
-      pageInfo: {
-        hasMore: !page.isDone,
-        nextCursor: page.isDone ? null : page.continueCursor,
-      },
+    const answer = Effect.gen(function* () {
+      const page = yield* searchPaginated(ctx, args, attachGridFileUrls);
+      const parsed = parseSearchQuery(search.q ?? "");
+      const preview = gridPreview && !search.q && !search.folderQuery;
+      const highlightMatches = matchHighlights(
+        ctx,
+        page.page as unknown as CardDoc[],
+        [parsed.text, ...parsed.phrases]
+      );
+      return v1Json(200, {
+        items: page.page.map((card) => {
+          const cardList = serializeListCard(
+            ctx.env,
+            card,
+            call.url,
+            ALL_INCLUDES
+          );
+          const listed = preview ? gridPreviewOf(cardList) : cardList;
+          const highlightMatch = highlightMatches.get(card._id);
+          return highlightMatch ? { ...listed, highlightMatch } : listed;
+        }),
+        pageInfo: {
+          hasMore: !page.isDone,
+          nextCursor: page.isDone ? null : page.continueCursor,
+        },
+      });
     });
+    const { readCache } = ctx.vault;
+    if (
+      readCache &&
+      !cursor &&
+      !cachedRelevance &&
+      search.sort !== "shuffle" &&
+      !search.q?.trim() &&
+      !search.folderQuery?.trim()
+    ) {
+      const key = JSON.stringify([
+        ctx.teakUserId ?? null,
+        new URL(call.url).origin,
+        bucketedSignatureExpiry(),
+        call.query.toString(),
+      ]);
+      return yield* Effect.flatten(
+        readCache.firstPage(key, Effect.exit(answer))
+      );
+    }
+    return yield* answer;
   }),
 };

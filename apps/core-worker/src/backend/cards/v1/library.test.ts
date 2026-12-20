@@ -63,6 +63,21 @@ describe("the library grid", () => {
     ).toBe(content);
   });
 
+  test("the grid's first page shows a write made after it was read", async () => {
+    const ids = (page: { body: { items: { id: string }[] } }) =>
+      page.body.items.map((item) => item.id);
+    const first = await create({ content: "First note" });
+    expect(ids(await library("?gridPreview=true"))).toEqual([first]);
+    expect(ids(await library("?gridPreview=true"))).toEqual([first]);
+    const second = await create({ content: "Second note" });
+    expect(ids(await library("?gridPreview=true"))).toEqual([second, first]);
+    await writeV1(world, "deleteCard", {
+      ...signedIn,
+      params: { cardId: second },
+    });
+    expect(ids(await library("?gridPreview=true"))).toEqual([first]);
+  });
+
   test("every page of a grid preview is in the grid's shape", async () => {
     const content = `${"Long note. ".repeat(160)}pagemarker`;
     const older = await create({ content, notes: "private note" });

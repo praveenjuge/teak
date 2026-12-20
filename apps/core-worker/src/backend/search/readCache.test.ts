@@ -30,3 +30,17 @@ test("keeps an ordering until a listed table is written", () => {
   expect(read("site")).toEqual(["card-4"]);
   expect(runs()).toBe(4);
 });
+
+test("keeps a first page apart from an ordering, and drops both on a write", () => {
+  const cache = makeVaultReadCache();
+  let pages = 0;
+  const page = Effect.sync(() => ({ page: ++pages }));
+  const read = () => Effect.runSync(cache.firstPage("grid", page));
+  expect(read()).toEqual({ page: 1 });
+  expect(read()).toEqual({ page: 1 });
+  expect(
+    Effect.runSync(cache.orderedIds("grid", Effect.succeed(["a"])))
+  ).toEqual(["a"]);
+  cache.written("folder_cards");
+  expect(read()).toEqual({ page: 2 });
+});

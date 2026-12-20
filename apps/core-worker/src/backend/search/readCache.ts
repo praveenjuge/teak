@@ -1,13 +1,15 @@
 import { Cache, Context, Duration, Effect } from "effect";
 import { Reactivity } from "effect/reactivity";
 
-// The vault's in-memory cache of ordered card lists. Sorting by title, site,
-// updated or opened reads up to `ORDERED_SORT_CARD_LIMIT` cards and orders
-// them in memory, so without it every page of an infinite scroll repeats
-// that work. The vault keeps each ordering's card IDs here, keyed by the
-// read's filters, and a later page only loads its own cards. Every write
-// the vault reports (`VaultDb.changed`) invalidates the `library` key and
-// drops them all, except writes to tables no list depends on.
+// The vault's in-memory cache of library reads, in one Effect `Cache`:
+// - Orderings. Sorting by title, site, updated or opened reads up to
+//   `ORDERED_SORT_CARD_LIMIT` cards and orders them in memory, so the vault
+//   keeps each ordering's card IDs, keyed by the read's filters, and a later
+//   page only loads its own cards.
+// - The grid's first page, the answer most app opens and refreshes ask for.
+// Every write the vault reports (`VaultDb.changed`) invalidates the
+// `library` key in an Effect `Reactivity`, which drops them all, except
+// writes to tables no list depends on.
 
 /** Tables whose writes never change which cards a list shows, or in what order. */
 const UNLISTED_TABLES: ReadonlySet<string> = new Set([
@@ -18,18 +20,22 @@ const UNLISTED_TABLES: ReadonlySet<string> = new Set([
 
 const LIBRARY_KEY = "library";
 
-/** How long an ordering is kept while nothing writes. */
-const ORDERED_IDS_TTL = Duration.minutes(2);
+/** How long a read is kept while nothing writes. */
+const READ_TTL = Duration.minutes(2);
 
-const ORDERED_IDS_CAPACITY = 16;
+const READ_CAPACITY = 16;
 
-/** Computes one ordering, for the read that asks for it. */
-class OrderedIdsLookup extends Context.Service<
-  OrderedIdsLookup,
-  Effect.Effect<readonly string[]>
->()("teak/backend/search/OrderedIdsLookup") {}
+/** Computes one read, for the request that asks for it. */
+class ReadLookup extends Context.Service<ReadLookup, Effect.Effect<unknown>>()(
+  "teak/backend/search/ReadLookup"
+) {}
 
 export interface VaultReadCache {
+  /** A whole first page of the grid, from the cache or by running `compute`. */
+  readonly firstPage: <A>(
+    key: string,
+    compute: Effect.Effect<A>
+  ) => Effect.Effect<A>;
   /**
    * The card IDs of an ordering, from the cache or by running `compute`.
    * `key` names every argument that changes the result.
@@ -48,28 +54,31 @@ export const makeVaultReadCache = (): VaultReadCache =>
       const reactivity = yield* Reactivity.make;
       const cache = yield* Cache.make<
         string,
-        readonly string[],
+        unknown,
         never,
-        OrderedIdsLookup,
+        ReadLookup,
         "lookup"
       >({
-        capacity: ORDERED_IDS_CAPACITY,
+        capacity: READ_CAPACITY,
         lookup: (_key) =>
           Effect.gen(function* () {
-            const compute = yield* OrderedIdsLookup;
+            const compute = yield* ReadLookup;
             return yield* compute;
           }),
         requireServicesAt: "lookup",
-        timeToLive: ORDERED_IDS_TTL,
+        timeToLive: READ_TTL,
       });
       reactivity.registerUnsafe([LIBRARY_KEY], () =>
         Effect.runSync(Cache.invalidateAll(cache))
       );
+      const cached = <A>(key: string, compute: Effect.Effect<A>) =>
+        Cache.get(cache, key).pipe(
+          Effect.provideService(ReadLookup, compute),
+          Effect.map((value) => value as A)
+        );
       return {
-        orderedIds: (key, compute) =>
-          Cache.get(cache, key).pipe(
-            Effect.provideService(OrderedIdsLookup, compute)
-          ),
+        firstPage: (key, compute) => cached(`page:${key}`, compute),
+        orderedIds: (key, compute) => cached(`order:${key}`, compute),
         written: (table) => {
           if (!UNLISTED_TABLES.has(table)) {
             reactivity.invalidateUnsafe([LIBRARY_KEY]);
