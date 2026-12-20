@@ -88,7 +88,7 @@ Events have descriptions in PostHog's data management. Links: `https://us.postho
 
 | Item | ID |
 | --- | --- |
-| Dashboards: Growth & activation (home), Cards & AI pipeline, Revenue, Reliability (its API panel is empty while `api_request` isn't sent), Web traffic | 2201877, 2201878, 2201879, 2201880, 2201829 |
+| Dashboards: Growth & activation (home), Cards & AI pipeline, Revenue, Reliability (its API panel is empty while `api_request` isn't sent), Web traffic, Speed (web vitals + first grid page, p75, test accounts excluded) | 2201877, 2201878, 2201879, 2201880, 2201829, 2533092 |
 | Alerts (hourly, email): New error issue (insight `QjW9RAVi`), Checkout failed (insight `xkZQ2tkH`) | `01a13143-d6ce-0000-799f-c53dc3d8b386`, `01a13143-dcde-0000-369c-7a2ab5474e66` |
 | Survey: Send feedback (web tab) | `01a13144-47ae-0000-cc6e-2e48a7b78868` |
 | Survey: How is Teak working for you? (after a first `revisit_finished`) | `01a1f43d-5a7c-0000-84bb-043b1177b41b` |
