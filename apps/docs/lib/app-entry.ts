@@ -82,3 +82,30 @@ export function appEntryScript(
   document.addEventListener("focusin", warm);
 })();`;
 }
+
+/**
+ * Speculation Rules for the links into the library: once a pointer rests on
+ * "Open Teak" (or a link `appEntryScript` points at the app) Chrome
+ * prerenders the signed-in library, so the click shows a page that is
+ * already drawn. Only the app's own start page qualifies: signed-out links
+ * go to `/app/sign-in` and `/app/sign-up`, which start a sign-in and must
+ * not run ahead of a click. Links that open a new tab get their own rule
+ * with `target_hint`, which Chrome needs to prerender into one.
+ */
+export function appSpeculationRules(appUrl = `${WEB_APP_URL}/`) {
+  const toApp = { href_matches: appUrl };
+  const newTab = { selector_matches: "[target=_blank]" };
+  return JSON.stringify({
+    prerender: [
+      {
+        eagerness: "moderate",
+        where: { and: [toApp, { not: newTab }] },
+      },
+      {
+        eagerness: "moderate",
+        target_hint: "_blank",
+        where: { and: [toApp, newTab] },
+      },
+    ],
+  });
+}

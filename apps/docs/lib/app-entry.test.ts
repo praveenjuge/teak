@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { appEntryScript, SIGN_IN_ORIGINS, WEB_APP_URL } from "./app-entry";
+import {
+  appEntryScript,
+  appSpeculationRules,
+  SIGN_IN_ORIGINS,
+  SIGN_IN_URL,
+  SIGN_UP_URL,
+  WEB_APP_URL,
+} from "./app-entry";
 
 type Handler = (event: { target: unknown }) => void;
 
@@ -108,5 +115,27 @@ describe("teakvault.com app entry", () => {
     const page = runScript("teak_session_hint=1");
     page.fire("focusin", page.appEntry);
     expect(page.preconnects).toEqual([]);
+  });
+});
+
+describe("app speculation rules", () => {
+  const rules = JSON.parse(appSpeculationRules()) as {
+    prerender: { target_hint?: string; where: { and: unknown[] } }[];
+  };
+  const hrefs = rules.prerender.map(
+    (rule) => (rule.where.and[0] as { href_matches: string }).href_matches
+  );
+
+  test("prerender only the library's start page", () => {
+    expect(new Set(hrefs)).toEqual(new Set([`${WEB_APP_URL}/`]));
+    expect(hrefs).not.toContain(SIGN_IN_URL);
+    expect(hrefs).not.toContain(SIGN_UP_URL);
+  });
+
+  test("links that open a new tab prerender into one", () => {
+    expect(rules.prerender.map((rule) => rule.target_hint)).toEqual([
+      undefined,
+      "_blank",
+    ]);
   });
 });
