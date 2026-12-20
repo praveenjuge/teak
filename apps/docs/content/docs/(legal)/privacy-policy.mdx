@@ -49,7 +49,7 @@ Teak uses AI to tag, summarize and transcribe your cards so you can find them la
 
 When you save a link, Teak's servers visit that page to fetch its title, description, preview image and a screenshot, and keep a private copy of the page (its text, styles and images, without scripts), so you can still read it if the page disappears. The website sees a request from Teak's servers, not from your device. When you save from the Chrome or Firefox extension, the copy is made from the page as your browser shows it, which can include what you see when signed in to that site; the extension leaves out passwords, payment card numbers, one-time codes and hidden form fields. The copy is only shown to you and is deleted with the card. For posts on X, Teak also asks X's public embed service for the post's details.
 
-In the web app, a link's site icon is loaded from Google's favicon service, which receives the website's domain name and your browser's IP address.
+In the web app, a link's site icon comes from Teak's files server. The first time any account needs a site's icon, Teak's servers ask Google's favicon service for it by the website's domain name and keep a copy; Google never sees your device or which account asked.
 
 ## Service Providers
 
