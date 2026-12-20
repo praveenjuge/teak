@@ -203,7 +203,7 @@ const readScrub = (value: unknown): FilesVideoScrub | null => {
 const MAX_PALETTE_COLORS = 8;
 const HEX_COLOR = /^#[0-9A-F]{6}$/;
 
-const readPalette = (value: unknown): string[] | null =>
+export const readPalette = (value: unknown): string[] | null =>
   Array.isArray(value) &&
   value.length > 0 &&
   value.length <= MAX_PALETTE_COLORS &&

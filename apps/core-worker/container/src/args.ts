@@ -25,6 +25,11 @@ export const FORMAT_WHITELIST = [
   "flac",
   "aac",
   "gif",
+  // One still image read from the job's own input file (not image2, which
+  // expands file patterns): the finalize fallback decodes these.
+  "png_pipe",
+  "jpeg_pipe",
+  "webp_pipe",
 ].join(",");
 
 export const MAX_ALLOC_BYTES = 268_435_456;

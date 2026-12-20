@@ -1,7 +1,14 @@
-import { Data, Effect } from "effect";
+import { Effect } from "effect";
+import type { RendererEnv } from "../media/rendererClient";
 import { OpFailure } from "../opFailure";
-import { FilesBucket, type R2ReadFailed } from "../services";
-import { renderSvgToPng } from "./wasm";
+import { FilesBucket, R2ReadFailed } from "../services";
+import {
+  type RenderedSvg,
+  renderSvgToPng,
+  type SvgRenderError,
+} from "./svgRenderer";
+
+export { type RenderedSvg, SvgRenderFailed } from "./svgRenderer";
 
 export const MAX_SVG_SOURCE_BYTES = 10 * 1024 * 1024;
 
@@ -29,32 +36,31 @@ export const unchanged = (
     ? Effect.void
     : Effect.fail(new OpFailure("source_changed"));
 
-/** resvg couldn't read or draw the SVG. */
-export class SvgRenderFailed extends Data.TaggedError("SvgRenderFailed")<{
-  readonly cause: unknown;
-}> {}
-
-export type RenderedSvg = Effect.Success<ReturnType<typeof renderSvgToPng>>;
-
 /** What reading and drawing a stored SVG fails with. */
-export type StoredSvgError = OpFailure | R2ReadFailed | SvgRenderFailed;
+export type StoredSvgError = R2ReadFailed | SvgRenderError;
+
+export interface SvgEnv extends RendererEnv {
+  BUCKET: R2Bucket;
+}
 
 export const discardBody = (object: R2ObjectBody): Effect.Effect<void> =>
   Effect.ignore(Effect.tryPromise(() => object.body.cancel()));
 
 /**
- * Renders a stored SVG with resvg (at most `edge` pixels on its long side)
- * and reads its own dimensions. With `expected`, refuses a file that changed.
+ * Draws a stored SVG in the media renderer (at most `edge` pixels on its long
+ * side) and reads its own dimensions, and with `palette` its colours. With
+ * `expected`, refuses a file that changed.
  */
 export const storedSvg = (
-  bucket: R2Bucket,
+  env: SvgEnv,
   key: string,
   edge: number,
-  expected?: SourceVersion
+  options: { expected?: SourceVersion; palette?: boolean } = {}
 ): Effect.Effect<RenderedSvg, StoredSvgError> =>
   Effect.gen(function* () {
+    const { expected } = options;
     const object = yield* FilesBucket.use((files) => files.get(key)).pipe(
-      Effect.provide(FilesBucket.layer(bucket))
+      Effect.provide(FilesBucket.layer(env.BUCKET))
     );
     if (!object) {
       return yield* new OpFailure("source_not_found");
@@ -68,14 +74,11 @@ export const storedSvg = (
       yield* discardBody(object);
       return yield* new OpFailure("source_too_large");
     }
-    return yield* Effect.tryPromise({
-      try: () => object.text(),
-      catch: (cause) => new SvgRenderFailed({ cause }),
-    }).pipe(
-      Effect.flatMap((svg) =>
-        renderSvgToPng(svg, edge).pipe(
-          Effect.mapError(({ cause }) => new SvgRenderFailed({ cause }))
-        )
-      )
-    );
+    const svg = yield* Effect.tryPromise({
+      try: () => object.arrayBuffer(),
+      catch: (cause) => new R2ReadFailed({ cause, key }),
+    });
+    return yield* renderSvgToPng(env, new Uint8Array(svg), edge, {
+      palette: options.palette,
+    });
   });

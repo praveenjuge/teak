@@ -91,6 +91,12 @@ const localName = (name: string) => name.replace(/^teak-/, "teak-local-");
 
 const FAKE_AI_WORKER = "teak-local-fake-ai";
 
+/** The fake worker's stand-ins for the Containers, by binding. */
+const FAKE_CONTAINER_CLASSES: Record<string, string> = {
+  LINK_FETCHER: "FakeLinkFetcher",
+  MEDIA_RENDERER: "FakeMediaRenderer",
+};
+
 const DEV_VECTOR_INDEX = "teak-dev-cards-0";
 
 const DEV_AI_GATEWAY = "teak-files-development";
@@ -151,16 +157,19 @@ export const coreWorkerConfigs = (
       { binding: "LINK_PAGE_CACHE", id: "teak-local-link-page-cache" },
     ],
     durable_objects: {
-      // Without Docker, the fake worker stands in for the link fetcher.
-      bindings: deployed.durable_objects.bindings.map((binding) =>
-        binding.name === "LINK_FETCHER" && !options.containers
+      // Without Docker, the fake worker stands in for both Containers.
+      bindings: deployed.durable_objects.bindings.map((binding) => {
+        const fake = options.containers
+          ? undefined
+          : FAKE_CONTAINER_CLASSES[binding.name];
+        return fake
           ? {
               name: binding.name,
-              class_name: "FakeLinkFetcher",
+              class_name: fake,
               script_name: FAKE_AI_WORKER,
             }
-          : binding
-      ),
+          : binding;
+      }),
     },
     ...(options.containers
       ? {
@@ -263,9 +272,15 @@ export const coreWorkerConfigs = (
     main: join(WORKER_DIR, "e2e/fakeAi.ts"),
     compatibility_date: compatibilityDate,
     durable_objects: {
-      bindings: [{ name: "LINK_FETCHER", class_name: "FakeLinkFetcher" }],
+      bindings: [
+        { name: "LINK_FETCHER", class_name: "FakeLinkFetcher" },
+        { name: "MEDIA_RENDERER", class_name: "FakeMediaRenderer" },
+      ],
     },
-    migrations: [{ tag: "local-v1", new_sqlite_classes: ["FakeLinkFetcher"] }],
+    migrations: [
+      { tag: "local-v1", new_sqlite_classes: ["FakeLinkFetcher"] },
+      { tag: "local-v2", new_sqlite_classes: ["FakeMediaRenderer"] },
+    ],
   };
   return { fakeAi, worker };
 };

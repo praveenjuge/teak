@@ -1,6 +1,14 @@
-import { PhotonImage } from "@cf-wasm/photon";
 import { Effect } from "effect";
+import { RENDERER_JOBS } from "../../container/src/protocol";
+import type { ContainerError } from "../media/containerPool";
+import {
+  RendererBadRequest,
+  RendererDeclined,
+  type RendererEnv,
+  renderer,
+} from "../media/rendererClient";
 import type { FilesFinalizeImageResult } from "../protocol";
+import { bytesSource } from "./svgRenderer";
 
 type ImageFacts = Pick<
   FilesFinalizeImageResult,
@@ -166,21 +174,28 @@ const inspectWebp = (bytes: Uint8Array): ImageFacts | null => {
 };
 
 /**
- * The most pixels the fallback decodes. A 1 MiB file can declare far more:
- * a 62 KB PNG of 8000×8000 grew the process by 580 MB in Photon, past a
- * Worker's 128 MB. The header is checked first, and only a file within this
- * is decoded.
+ * The most pixels the fallback decodes. A 1 MiB file can declare far more
+ * (a 62 KB PNG of 8000×8000); the header is checked first, and only a file
+ * within this is sent to be decoded.
  */
 export const MAX_CONTAINER_DECODE_PIXELS = 4 * 1024 * 1024;
 
+const positiveInteger = (value: unknown): number | null =>
+  Number.isSafeInteger(value) && (value as number) > 0
+    ? (value as number)
+    : null;
+
 /**
- * Decode a complete, bounded image with Photon's WASM codec when Cloudflare's
- * two decoders reject a compatible edge case. Container parsing identifies
- * the format, but dimensions are trusted only after successful pixel decode.
+ * Decode a complete, bounded image in the media renderer (ffmpeg) when
+ * Cloudflare's two decoders reject a compatible edge case. Container parsing
+ * identifies the format, but dimensions are trusted only after the renderer
+ * decoded a frame. A file it can't decode is `null`; an unreachable renderer
+ * fails, so the run retries.
  */
 export const inspectImageContainer = (
+  env: RendererEnv,
   bytes: Uint8Array
-): Effect.Effect<ImageFacts | null> => {
+): Effect.Effect<ImageFacts | null, ContainerError> => {
   const containerFacts =
     inspectPng(bytes) ??
     inspectGif(bytes) ??
@@ -196,16 +211,24 @@ export const inspectImageContainer = (
   ) {
     return Effect.succeed(null);
   }
-  return Effect.acquireUseRelease(
-    Effect.try(() => PhotonImage.new_from_byteslice(bytes)),
-    (image) =>
-      Effect.try(() => {
-        const width = image.get_width();
-        const height = image.get_height();
-        return width > 0 && height > 0
-          ? { decodedFormat: containerFacts.decodedFormat, height, width }
-          : null;
-      }),
-    (image) => Effect.sync(() => image.free())
-  ).pipe(Effect.orElseSucceed(() => null));
+  return renderer(env, {
+    openSource: bytesSource(bytes, containerFacts.decodedFormat),
+    outputs: {},
+    path: `${RENDERER_JOBS.animationPalette.path}?frames=1`,
+    timeoutMs: RENDERER_JOBS.animationPalette.wallClockMs,
+  }).pipe(
+    Effect.map(({ manifest }) => {
+      const width = positiveInteger(manifest.facts?.width);
+      const height = positiveInteger(manifest.facts?.height);
+      return width && height
+        ? { decodedFormat: containerFacts.decodedFormat, height, width }
+        : null;
+    }),
+    Effect.catchIf(
+      (error) =>
+        error instanceof RendererDeclined ||
+        error instanceof RendererBadRequest,
+      () => Effect.succeed(null)
+    )
+  );
 };

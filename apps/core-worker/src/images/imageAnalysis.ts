@@ -68,12 +68,12 @@ const samplePalette = (bytes: Uint8Array) =>
 const svgAnalysis = (
   env: Env,
   sourceKey: string
-): Effect.Effect<ImageAnalysisResult, StoredSvgError | ImageSampleFailed> =>
+): Effect.Effect<ImageAnalysisResult, StoredSvgError> =>
   Effect.gen(function* () {
-    const rendered = yield* storedSvg(env.BUCKET, sourceKey, 64);
+    const rendered = yield* storedSvg(env, sourceKey, 64, { palette: true });
     return {
       height: rendered.originalHeight,
-      palette: yield* samplePalette(rendered.bytes),
+      palette: rendered.palette ?? [],
       width: rendered.originalWidth,
     };
   });
@@ -110,7 +110,10 @@ const rasterDimensions = (
     return { height: probed.height, width: probed.width };
   });
 
-/** An image's dimensions, palette and EXIF facts; SVGs drawn with resvg. */
+/**
+ * An image's dimensions, palette and EXIF facts; SVGs drawn with resvg in
+ * the media renderer.
+ */
 export const imageAnalysis = (
   env: Env,
   sourceKey: string,

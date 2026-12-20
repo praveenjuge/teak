@@ -2,7 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { Effect } from "effect";
 import { MediaStoreFailed } from "../media/mediaJobs";
 import { OpFailure } from "../opFailure";
-import { FakeBucket, makePng } from "../test/testsupport";
+import {
+  FakeBucket,
+  fakeRendererPool,
+  makePng,
+  type RendererCall,
+  rendererError,
+  rendererResponse,
+} from "../test/testsupport";
 import { finalizeImage, finalizeImageUpload } from "./finalizeImage";
 import { ImageFetchFailed } from "./imageFacts";
 
@@ -21,14 +28,19 @@ const makeEnv = ({
   bytes = makePng(32, 24),
   contentType = "image/png",
   info,
+  renderer = () => rendererError(415, "unsupported"),
 }: {
   bytes?: Uint8Array;
   contentType?: string;
   info: BindingInfo | Error | null;
+  renderer?: (call: RendererCall) => Response;
 }) => {
   const bucket = new FakeBucket();
   bucket.objects.set(SOURCE_KEY, { bytes, httpMetadata: { contentType } });
+  const pool = fakeRendererPool(renderer);
   return {
+    rendererCalls: pool.calls,
+    MEDIA_RENDERER: pool.namespace,
     BUCKET: bucket as unknown as R2Bucket,
     FILES_SIGNING_SECRET: SECRET,
     IMAGES: {
@@ -42,7 +54,9 @@ const makeEnv = ({
         return Promise.resolve({ ...info, fileSize: bytes.length });
       },
     },
-  } as unknown as Parameters<typeof finalizeImageUpload>[0];
+  } as unknown as Parameters<typeof finalizeImageUpload>[0] & {
+    rendererCalls: RendererCall[];
+  };
 };
 
 const failingProbe = (async () =>
@@ -108,13 +122,14 @@ describe("finalize-image-upload", () => {
     expect(put?.httpMetadata?.contentType).toBe("image/jpeg");
   });
 
-  test("never decodes a small file whose header declares more pixels than a Worker holds", async () => {
+  test("never decodes a small file whose header declares too many pixels", async () => {
     // 2100×2100 of one colour compresses to a few kilobytes; decoding it
-    // in Photon needs tens of megabytes, and 8000×8000 needs 580 MB.
+    // needs tens of megabytes, and 8000×8000 needs 580 MB.
     const bytes = makePng(2100, 2100);
     expect(bytes.length).toBeLessThan(1024 * 1024);
     const env = makeEnv({ bytes, info: new Error("decode failed") });
     await expect(runOp(env)).rejects.toThrow("not_an_image");
+    expect(env.rendererCalls).toEqual([]);
     expect(
       (env.BUCKET as unknown as FakeBucket).storedBytes(DEST_KEY)
     ).toBeNull();
@@ -129,9 +144,48 @@ describe("finalize-image-upload", () => {
     });
 
     await expect(runOp(env)).rejects.toThrow("not_an_image");
+    expect(env.rendererCalls.map((call) => call.path)).toEqual([
+      "/animation/palette?frames=1",
+    ]);
     expect(
       (env.BUCKET as unknown as FakeBucket).storedBytes(DEST_KEY)
     ).toBeNull();
+  });
+
+  test("accepts an image Cloudflare rejects once the renderer decodes it", async () => {
+    const env = makeEnv({
+      info: new Error("decode failed"),
+      renderer: () =>
+        rendererResponse({
+          facts: {
+            audioCodec: null,
+            durationSeconds: null,
+            format: "png_pipe",
+            hasAudio: false,
+            hasVideo: true,
+            height: 24,
+            videoCodec: "png",
+            width: 32,
+          },
+          palette: ["#112233"],
+        }),
+    });
+    const result = await runOp(env);
+    expect(result).toMatchObject({
+      decodedFormat: "image/png",
+      height: 24,
+      width: 32,
+    });
+  });
+
+  test("an unreachable renderer fails the fallback for a retry, not as not_an_image", async () => {
+    const env = makeEnv({
+      info: new Error("decode failed"),
+      renderer: () => rendererError(500, "internal"),
+    });
+    await expect(runOp(env)).rejects.toMatchObject({
+      message: expect.stringContaining("renderer_unavailable"),
+    });
   });
 
   test("rejects oversized dimensions", async () => {
@@ -177,7 +231,9 @@ describe("finalize-image-upload", () => {
           });
         },
       },
-    } as unknown as Parameters<typeof finalizeImageUpload>[0];
+    } as unknown as Parameters<typeof finalizeImageUpload>[0] & {
+      rendererCalls: RendererCall[];
+    };
 
     await expect(runOp(env)).rejects.toThrow("source_changed");
     expect(bucket.storedBytes(DEST_KEY)).toBeNull();

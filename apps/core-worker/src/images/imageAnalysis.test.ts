@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Effect } from "effect";
 import type { CoreEnv as Env } from "../index";
+import { localRendererPool } from "../test/localRenderer";
 import { FakeBucket, makePng } from "../test/testsupport";
 import { analyzeImage, imageAnalysis } from "./imageAnalysis";
 import { SvgRenderFailed } from "./svg";
@@ -98,9 +99,11 @@ describe("image analysis", () => {
       ),
       httpMetadata: { contentType: "application/xml" },
     });
+    const renderer = localRendererPool();
     const env = {
       BUCKET: bucket as unknown as R2Bucket,
       FILES_SIGNING_SECRET: "secret",
+      MEDIA_RENDERER: renderer.namespace,
     } as Env;
 
     const result = await analyzeImage(
@@ -113,6 +116,9 @@ describe("image analysis", () => {
 
     expect(result).toMatchObject({ height: 80, width: 120 });
     expect(result.palette).toContain("#FF0000");
+    expect(renderer.calls.map((call) => call.path)).toEqual([
+      "/svg?edge=64&palette=1",
+    ]);
   });
 });
 
@@ -126,6 +132,7 @@ describe("imageAnalysis failures", () => {
     const env = {
       BUCKET: bucket as unknown as R2Bucket,
       FILES_SIGNING_SECRET: "secret",
+      MEDIA_RENDERER: localRendererPool().namespace,
     } as Env;
     const failure = await Effect.runPromise(
       Effect.flip(

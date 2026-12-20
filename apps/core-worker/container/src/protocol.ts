@@ -13,10 +13,18 @@ export const RENDERER_JOBS = {
   pdfPage: { path: "/pdf/page", wallClockMs: 30_000 },
   pdfText: { path: "/pdf/text", wallClockMs: 30_000 },
   probe: { path: "/probe", wallClockMs: 15_000 },
+  svg: { path: "/svg", wallClockMs: 15_000 },
   video: { path: "/video", wallClockMs: 60_000 },
 } as const;
 
 export type RendererJob = keyof typeof RENDERER_JOBS;
+
+/**
+ * Jobs that run in memory in a moment, beside whatever else the instance is
+ * doing: an SVG tile is drawn while a person waits, and a video can take a
+ * minute.
+ */
+export const SHARED_RENDERER_JOBS: ReadonlySet<RendererJob> = new Set(["svg"]);
 
 /**
  * An instance that can't take the request now answers this, and the Worker
