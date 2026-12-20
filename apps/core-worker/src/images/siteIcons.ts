@@ -158,10 +158,12 @@ export const handleSiteIconRequest = Effect.fn("SiteIcons.serve")(function* (
   );
   if (fetched._tag === "Failure") {
     yield* Effect.logWarning("site icon unavailable", fetched.failure.cause);
+    // No icon to show for now: the app shows its globe, and asks again
+    // next time (nothing keeps this answer).
     return stored
       ? fromStore(stored)
       : new Response(null, {
-          status: 502,
+          status: 404,
           headers: { "Cache-Control": "no-store" },
         });
   }

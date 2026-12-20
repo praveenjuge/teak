@@ -20,26 +20,32 @@ const expectSourcePreview = async (browser: Browser) => {
       )
     )
     .toBe(SOURCE);
-  const appearance = await browser.evaluate((selector: string) => {
-    const pre = document.querySelector(selector);
-    if (!pre) {
-      throw new Error("Source preview is missing");
-    }
-    const style = getComputedStyle(pre);
-    const coloredTokens = [...pre.querySelectorAll("code span")].filter(
-      (token) =>
-        Boolean(token.textContent?.trim()) &&
-        getComputedStyle(token).color !== style.color
-    ).length;
-    return {
-      background: style.backgroundColor,
-      coloredTokens,
-      scriptElements: pre.querySelectorAll("script").length,
-      scriptRan: "__teakCodePreviewExecuted" in window,
-    };
-  }, PREVIEW);
+  // The page shows the code plain at once; its colours come from the
+  // text preview worker a moment later.
+  const appearanceOf = () =>
+    browser.evaluate((selector: string) => {
+      const pre = document.querySelector(selector);
+      if (!pre) {
+        throw new Error("Source preview is missing");
+      }
+      const style = getComputedStyle(pre);
+      const coloredTokens = [...pre.querySelectorAll("code span")].filter(
+        (token) =>
+          Boolean(token.textContent?.trim()) &&
+          getComputedStyle(token).color !== style.color
+      ).length;
+      return {
+        background: style.backgroundColor,
+        coloredTokens,
+        scriptElements: pre.querySelectorAll("script").length,
+        scriptRan: "__teakCodePreviewExecuted" in window,
+      };
+    }, PREVIEW);
+  await expect
+    .poll(async () => (await appearanceOf()).coloredTokens)
+    .toBeGreaterThan(0);
+  const appearance = await appearanceOf();
   expect(appearance.background).toBe("rgb(30, 30, 30)");
-  expect(appearance.coloredTokens).toBeGreaterThan(0);
   expect(appearance.scriptElements).toBe(0);
   expect(appearance.scriptRan).toBe(false);
 };

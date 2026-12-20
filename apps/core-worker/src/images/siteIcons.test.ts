@@ -123,7 +123,8 @@ describe("site icons", () => {
           headers: { "content-type": "image/svg+xml" },
         }),
     });
-    expect(svg.response.status).toBe(502);
+    expect(svg.response.status).toBe(404);
+    expect(svg.response.headers.get("cache-control")).toBe("no-store");
     for (const path of [
       "/__site-icons/v1/localhost",
       "/__site-icons/v1/127.0.0.1",
