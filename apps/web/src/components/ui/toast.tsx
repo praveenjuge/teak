@@ -144,5 +144,6 @@ export function Toaster() {
       }).pipe(Effect.forkScoped),
     []
   );
-  return <div className="contents" ref={mount} />;
+  // Keep the live region discoverable when a modal opens before the first toast.
+  return <div aria-live="polite" className="contents" ref={mount} />;
 }

@@ -635,6 +635,8 @@ User docs: [Features → Read](../../../../apps/docs/content/docs/features.mdx#r
 
 **Reach it:**
 
+- Open an uploaded image and check that the picture loads and the placeholder disappears. Edit a test quote, close with Escape and reopen to verify the saved text.
+- While a test card is open, mark it done and use Undo on the notification. Verify the card stays open and offers Mark as done again.
 - Open a saved article's card; `R` or **Preview** switches. Search a phrase inside an article.
 
 **Proved by** `bunx e2e run src/web/reader.e2e.ts` from `packages/tests` (Toggle).

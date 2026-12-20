@@ -1,6 +1,8 @@
 import { useTranslations } from "@teak/i18n/react";
 import { opensOnRead } from "@teak/shared/article";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
+import * as Html from "effect/ui/html/Html";
+import { makeToggleGroup } from "effect/ui/kit/ToggleGroup";
 import type { RefObject } from "react";
 import { useRef, useState } from "react";
 import { ArticleReader, articleReaderState } from "@/components/card-previews";
@@ -8,7 +10,7 @@ import type {
   HighlightJump,
   ReaderHighlightControls,
 } from "@/components/card-previews/ArticleHighlights";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { EffectView } from "@/components/ui/EffectView";
 import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
 import type { PaletteColorsControl } from "@/hooks/usePaletteColors";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
@@ -101,10 +103,8 @@ export function CardPreview({
 
 export const READ_STAGE_CLASS = "px-5 py-8 md:px-10 md:py-12";
 
-const STAGE_VIEW_ITEM_CLASS =
-  "px-3 data-pressed:bg-foreground data-pressed:text-background data-pressed:hover:bg-foreground/90 data-pressed:hover:text-background";
-
-type StageView = "preview" | "read";
+const StageView = Schema.Literals(["preview", "read"]);
+type StageView = typeof StageView.Type;
 
 export const useStageView = (
   card: ClientCard | null | undefined,
@@ -181,6 +181,60 @@ export const useStageView = (
   };
 };
 
+const ViewGroup = makeToggleGroup({ value: StageView });
+const viewItems = StageView.literals.map((value) => ({ value }));
+const Chosen = Schema.TaggedStruct("Chosen", { value: StageView });
+const ViewToggle = Html.component({
+  name: "StageViewToggle",
+  model: Schema.Struct({}),
+  props: Schema.Struct({
+    view: StageView,
+    preview: Schema.String,
+    read: Schema.String,
+    label: Schema.String,
+  }),
+  message: Chosen,
+  events: Chosen,
+}).make({
+  init: () => ({}),
+  update: ($, message) => $.emit(message),
+  view: (h) =>
+    ViewGroup(h, {
+      props: { items: viewItems, value: [h.props.view] },
+      // Clicking the active item requests an empty selection. A card always has one view.
+      onEmit: ({ value: [value] }) =>
+        value ? Chosen.make({ value }) : undefined,
+      view: (group) => {
+        const root = group.root(
+          h.div
+            .attrs({
+              "data-slot": "toggle-group",
+              "data-size": "sm",
+              "data-variant": "outline",
+              "aria-keyshortcuts": "R",
+              "aria-label": h.props.label,
+            })
+            .class("flex w-fit items-center rounded-md shadow-xs")
+        );
+        const item = h.button
+          .attrs({
+            "data-slot": "toggle-group-item",
+            "data-size": "sm",
+            "data-variant": "outline",
+            type: "button",
+          })
+          .class(
+            "border-input hover:bg-accent hover:text-accent-foreground focus-visible:border-ring focus-visible:ring-ring/50 inline-flex h-8 min-w-0 flex-1 shrink-0 items-center justify-center border border-l-0 bg-transparent px-3 text-sm font-medium whitespace-nowrap transition-[color,box-shadow] outline-none first:rounded-l-md first:border-l last:rounded-r-md focus:z-10 focus-visible:z-10 focus-visible:ring-[3px] data-pressed:bg-foreground data-pressed:text-background data-pressed:hover:bg-foreground/90 data-pressed:hover:text-background"
+          );
+        return root.children(
+          viewItems.map(({ value }) =>
+            group.item({ element: item, value }).children(h.props[value])
+          )
+        );
+      },
+    }),
+});
+
 export function StageViewToggle({
   stage,
 }: {
@@ -190,25 +244,18 @@ export function StageViewToggle({
   return (
     <div className="bg-background/80 sticky top-0 z-10 flex justify-center px-5 py-2 backdrop-blur md:px-10">
       <ShortcutTooltip keys={["R"]} label={t("reader.toggleTooltip")}>
-        <ToggleGroup
-          aria-keyshortcuts="R"
-          aria-label={t("reader.viewLabel")}
-          onValueChange={([next]) => {
-            if (next === "preview" || next === "read") {
-              stage.setView(next);
-            }
-          }}
-          size="sm"
-          value={[stage.view]}
-          variant="outline"
-        >
-          <ToggleGroupItem className={STAGE_VIEW_ITEM_CLASS} value="preview">
-            {t("reader.preview")}
-          </ToggleGroupItem>
-          <ToggleGroupItem className={STAGE_VIEW_ITEM_CLASS} value="read">
-            {t("reader.read")}
-          </ToggleGroupItem>
-        </ToggleGroup>
+        <div className="w-fit">
+          <EffectView
+            component={ViewToggle}
+            onEmit={({ value }) => stage.setView(value)}
+            props={{
+              label: t("reader.viewLabel"),
+              view: stage.view,
+              preview: t("reader.preview"),
+              read: t("reader.read"),
+            }}
+          />
+        </div>
       </ShortcutTooltip>
     </div>
   );

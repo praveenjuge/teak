@@ -8,15 +8,15 @@ import {
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import { Effect } from "effect";
-import type { ReactNode, RefObject } from "react";
+import type { RefObject } from "react";
 import { createContext, useContext, useMemo, useRef, useState } from "react";
-import { ResilientMediaImage, SiteFavicon } from "@/components/media";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ResilientMediaImage } from "@/components/media";
+import { getFaviconUrl } from "@/components/media/SiteFavicon";
+import { EffectView } from "@/components/ui/EffectView";
 import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
 import { type ClientCard, processingStage } from "@/lib/cardTypes";
 import { US_ENGLISH_LOCALE } from "@/lib/englishTranslators";
-import { handleCardLinkClick } from "@/lib/openCardLink";
+import { openCardLink, opensThroughLinkCheck } from "@/lib/openCardLink";
 import { useScoped } from "@/lib/scoped";
 import { cn } from "@/lib/utils";
 import {
@@ -24,6 +24,13 @@ import {
   type HighlightJump,
   type ReaderHighlightControls,
 } from "./ArticleHighlights";
+import {
+  ArticleFooter,
+  ArticleHeading,
+  ArticleMessage,
+  ArticleSkeleton,
+  READING_COLUMN,
+} from "./ArticleReaderView";
 import {
   cachedFileTextPreview,
   requestFileTextPreview,
@@ -67,63 +74,6 @@ export const articleReaderState = (
   }
   return stage === "failed" ? { kind: "failed" } : { kind: "none" };
 };
-
-const READING_COLUMN = "mx-auto w-full max-w-[68ch]";
-
-function ArticleSkeleton({ note }: { note?: string }) {
-  const t = useTranslations("cardPreviews.reader");
-  return (
-    <div
-      aria-label={note ?? t("loading")}
-      className={cn(READING_COLUMN, "flex flex-col gap-3")}
-      role="status"
-    >
-      <Skeleton aria-hidden="true" className="h-4 w-48" />
-      <Skeleton aria-hidden="true" className="mt-3 h-8 w-11/12" />
-      <Skeleton aria-hidden="true" className="h-8 w-3/5" />
-      <div className="mt-6 flex flex-col gap-3">
-        {[
-          "w-full",
-          "w-11/12",
-          "w-full",
-          "w-10/12",
-          "w-full",
-          "w-9/12",
-          "w-full",
-          "w-2/3",
-        ].map((width, index) => (
-          <Skeleton
-            aria-hidden="true"
-            className={cn("h-4", width)}
-            // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list of placeholder lines
-            key={index}
-          />
-        ))}
-      </div>
-      {note ? (
-        <p className="text-muted-foreground mt-4 text-sm">{note}</p>
-      ) : null}
-    </div>
-  );
-}
-
-function ArticleMessage({
-  action,
-  message,
-}: {
-  action?: ReactNode;
-  message: string;
-}) {
-  return (
-    <div
-      className={cn(READING_COLUMN, "flex flex-col items-start gap-2 py-8")}
-      role="status"
-    >
-      <p className="text-muted-foreground text-sm">{message}</p>
-      {action}
-    </div>
-  );
-}
 
 const useArticleMarkdown = (
   textKey: string | undefined,
@@ -287,52 +237,36 @@ export function ArticleReader({
     [card.id, imageUrls]
   );
 
-  if (state.kind === "preparing") {
-    return <ArticleSkeleton note={t("preparing")} />;
-  }
   if (state.kind === "none") {
     return null;
   }
-  if (state.kind === "failed") {
+  if (
+    state.kind === "preparing" ||
+    (state.kind === "ready" &&
+      (loaded.status === "loading" ||
+        (loaded.status === "ready" && body === null)))
+  ) {
+    const note = state.kind === "preparing" ? t("preparing") : null;
     return (
-      <ArticleMessage
-        action={
-          onRetry ? (
-            <Button
-              className="h-auto px-0"
-              disabled={retrying}
-              onClick={onRetry}
-              size="sm"
-              variant="link"
-            >
-              {tc("tryAgain")}
-            </Button>
-          ) : null
-        }
-        message={t("failed")}
+      <EffectView
+        component={ArticleSkeleton}
+        key="skeleton"
+        props={{ label: note ?? t("loading"), note }}
       />
     );
   }
-  if (
-    loaded.status === "loading" ||
-    (loaded.status === "ready" && body === null)
-  ) {
-    return <ArticleSkeleton />;
-  }
-  if (loaded.status !== "ready" || !article) {
+  if (state.kind === "failed" || loaded.status !== "ready" || !article) {
+    const failed = state.kind === "failed";
+    const retry = failed ? onRetry : loaded.retry;
     return (
-      <ArticleMessage
-        action={
-          <Button
-            className="h-auto px-0"
-            onClick={loaded.retry}
-            size="sm"
-            variant="link"
-          >
-            {tc("tryAgain")}
-          </Button>
-        }
-        message={t("loadFailed")}
+      <EffectView
+        component={ArticleMessage}
+        onEmit={retry}
+        props={{
+          message: t(failed ? "failed" : "loadFailed"),
+          retry: retry ? tc("tryAgain") : null,
+          disabled: failed && Boolean(retrying),
+        }}
       />
     );
   }
@@ -360,23 +294,15 @@ export function ArticleReader({
       ref={rootRef}
       {...{ [ARTICLE_READER_ATTRIBUTE]: card.id }}
     >
-      <header className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">
-        {facts.map((fact, index) => (
-          <span className="inline-flex min-w-0 items-center gap-1.5" key={fact}>
-            {index > 0 ? <span aria-hidden="true">·</span> : null}
-            {fact === host ? <SiteFavicon hostname={host} /> : null}
-            <span className="truncate">{fact}</span>
-          </span>
-        ))}
-      </header>
-      {title ? (
-        <h1
-          className="mt-4 text-2xl leading-tight font-semibold tracking-tight text-balance md:text-3xl"
-          dir="auto"
-        >
-          {title}
-        </h1>
-      ) : null}
+      <EffectView
+        component={ArticleHeading}
+        props={{
+          title: title ?? null,
+          host: host ?? null,
+          icon: getFaviconUrl(host) ?? null,
+          facts,
+        }}
+      />
       <div
         className="typeset typeset-reader mt-6"
         dir="auto"
@@ -398,26 +324,20 @@ export function ArticleReader({
           version={`${article.key}:${imageUrls.length}:${title ?? ""}`}
         />
       ) : null}
-      <footer className="border-border/70 text-muted-foreground mt-12 flex flex-col gap-1 border-t pt-4 text-sm">
-        {article.truncated ? <p>{t("shortened")}</p> : null}
-        <p>
-          {t.rich("savedFrom", {
+      <EffectView
+        component={ArticleFooter}
+        onEmit={() => openCardLink(card)}
+        props={{
+          shortened: article.truncated ? t("shortened") : null,
+          href: sanitizeExternalUrl(card.url) ?? null,
+          archived: opensThroughLinkCheck(card),
+          savedFrom: t.markup("savedFrom", {
             date,
             host: host ?? "",
-            link: (chunks) => (
-              <a
-                className="text-foreground font-medium underline decoration-1 underline-offset-4"
-                href={sanitizeExternalUrl(card.url)}
-                onClick={(event) => handleCardLinkClick(event, card)}
-                rel="noopener noreferrer"
-                target="_blank"
-              >
-                {chunks}
-              </a>
-            ),
-          })}
-        </p>
-      </footer>
+            link: (chunks) => `{link}${chunks}{link}`,
+          }),
+        }}
+      />
     </article>
   );
 }

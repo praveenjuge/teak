@@ -213,6 +213,32 @@ describe("selecting in the reader", () => {
     return { body, create, host };
   };
 
+  test("pressing Highlight preserves the selected range until the click creates the highlight", async () => {
+    const { body, host, create } = await mount();
+    const range = document.createRange();
+    range.selectNodeContents(body.querySelector("strong") as HTMLElement);
+    await act(async () => {
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+      document.dispatchEvent(new Event("selectionchange"));
+      await window.happyDOM.waitUntilComplete();
+    });
+    const highlight = host.querySelector<HTMLButtonElement>(
+      'button[aria-keyshortcuts="H"]'
+    );
+    const down = new MouseEvent("mousedown", {
+      bubbles: true,
+      cancelable: true,
+    });
+    highlight?.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true);
+    await act(() => highlight?.click());
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ quote: "marigolds" })
+    );
+    expect(window.getSelection()?.isCollapsed).toBe(true);
+  });
+
   test("offsets of a selection across bold text map to its plain-text range", async () => {
     const { body } = await mount();
     const index = indexBodyText(body);
@@ -263,7 +289,8 @@ describe("a highlight's open note across the save", () => {
     Reflect.deleteProperty(document, "caretRangeFromPoint");
   });
 
-  const openPendingNote = async () => {
+  const openPendingNote = async (pointerType = "mouse") => {
+    const remove = mock((_row: unknown) => Effect.void);
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
@@ -280,7 +307,7 @@ describe("a highlight's open note across the save", () => {
                 create: mock(() => Effect.succeed(true)),
                 highlights,
                 isFull: false,
-                remove: mock(() => Effect.void),
+                remove,
                 updateNote,
               }}
             />
@@ -324,12 +351,12 @@ describe("a highlight's open note across the save", () => {
     window.getSelection()?.removeAllRanges();
     await render([row(`optimistic-${start}-${end}`)]);
     await act(async () => {
-      body.dispatchEvent(new Event("pointerup"));
+      body.dispatchEvent(new PointerEvent("pointerup", { pointerType }));
       await new Promise((resolve) => setTimeout(resolve, 30));
     });
     const field = () =>
       document.querySelector("textarea") as HTMLTextAreaElement;
-    return { field, render, row, updateNote };
+    return { field, render, row, updateNote, remove };
   };
 
   const type = (field: HTMLTextAreaElement, text: string) =>
@@ -341,6 +368,47 @@ describe("a highlight's open note across the save", () => {
       set?.call(field, text);
       field.dispatchEvent(new Event("input", { bubbles: true }));
     });
+
+  test("touch opens a sheet with the selected quote and saves when closed", async () => {
+    const { field, updateNote } = await openPendingNote("touch");
+    const sheet = field().closest('[data-slot="sheet-content"]');
+    expect(
+      sheet?.querySelector('[data-slot="sheet-description"]')?.textContent
+    ).toBe("them");
+    await type(field(), "touch note");
+    await act(async () => {
+      sheet
+        ?.querySelector<HTMLButtonElement>('[data-slot="sheet-close"]')
+        ?.click();
+      await window.happyDOM.waitUntilComplete();
+    });
+    expect(field()).toBeNull();
+    expect(updateNote.mock.calls.at(-1)?.[1]).toBe("touch note");
+  });
+
+  test("desktop saves on modified Enter outside composition and removes the current highlight", async () => {
+    const { field, updateNote, remove, render, row } = await openPendingNote();
+    await render([row("h9")]);
+    await type(field(), "desktop note");
+    const press = (isComposing: boolean) =>
+      field().dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Enter",
+          ctrlKey: true,
+          isComposing,
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+    expect(press(true)).toBe(true);
+    expect(updateNote).toHaveBeenCalledTimes(0);
+    expect(press(false)).toBe(false);
+    expect(updateNote.mock.calls.at(-1)?.[1]).toBe("desktop note");
+    const popup = field().closest('[data-slot="popover-content"]');
+    await act(() => popup?.querySelector("button")?.click());
+    expect(remove.mock.calls.at(-1)?.[0]).toMatchObject({ id: "h9" });
+    expect(field()).toBeNull();
+  });
 
   test("keeps a draft typed before the server's row arrives, and saves it to that row", async () => {
     const { field, render, row, updateNote } = await openPendingNote();

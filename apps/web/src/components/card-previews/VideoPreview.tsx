@@ -1,6 +1,9 @@
 import { useTranslations } from "@teak/i18n/react";
-import { useRef } from "react";
+import { Schema, Stream } from "effect";
+import * as Html from "effect/ui/html/Html";
+import * as Mount from "effect/ui/Mount";
 import { ResilientMediaImage, useMediaUrlRecovery } from "@/components/media";
+import { EffectView } from "@/components/ui/EffectView";
 import type { ClientCard } from "@/lib/cardTypes";
 import { isGifCard } from "@/lib/cardTypes";
 import { fire } from "@/lib/scoped";
@@ -8,6 +11,53 @@ import { fire } from "@/lib/scoped";
 interface VideoPreviewProps {
   card: ClientCard;
 }
+
+// A live element is only needed while handling playback events. Never store
+// it in the model or server snapshot.
+const VideoNode = Schema.declare<HTMLVideoElement>(
+  (value): value is HTMLVideoElement => value instanceof HTMLVideoElement
+);
+const Failed = Schema.TaggedStruct("Failed", { video: VideoNode });
+const Metadata = Schema.TaggedStruct("Metadata", { video: VideoNode });
+const Playback = Schema.Union([Failed, Metadata]);
+const playback = Mount.makeStream(
+  "PreviewPlayback",
+  {},
+  (video: HTMLVideoElement) =>
+    Stream.merge(
+      // Error events don't bubble from the source element.
+      Stream.fromEventListener(video, "error", { capture: true }).pipe(
+        Stream.map(() => Failed.make({ video }))
+      ),
+      Stream.fromEventListener(video, "loadedmetadata").pipe(
+        Stream.map(() => Metadata.make({ video }))
+      )
+    )
+);
+const Player = Html.component({
+  name: "VideoPreview",
+  props: Schema.Struct({
+    url: Schema.String,
+    mime: Schema.NullOr(Schema.String),
+    unsupported: Schema.String,
+  }),
+  model: Schema.Null,
+  message: Playback,
+  events: Playback,
+}).make({
+  init: () => null,
+  update: ($, event) => $.emit(event),
+  view: (h) =>
+    h.video
+      .attrs({ autoplay: "", controls: "", preload: "metadata" })
+      .class("h-full w-full rounded-xl bg-black object-contain")
+      .onMount(playback())
+      .children(
+        h.source.attrs({ src: h.props.url, type: h.props.mime ?? undefined }),
+        h.track.attr("kind", "captions"),
+        h.props.unsupported
+      ),
+});
 
 export function VideoPreview({ card }: VideoPreviewProps) {
   const t = useTranslations("cardPreviews.video");
@@ -17,7 +67,6 @@ export function VideoPreview({ card }: VideoPreviewProps) {
     src: card.fileUrl,
   });
   const fileUrl = media.src;
-  const videoRef = useRef<HTMLVideoElement>(null);
 
   if (!fileUrl) {
     return null;
@@ -36,25 +85,23 @@ export function VideoPreview({ card }: VideoPreviewProps) {
     );
   }
 
+  // A new URL needs a new element: a source change doesn't reload.
   return (
-    <video
-      autoPlay
-      className="h-full w-full rounded-xl bg-black object-contain"
-      controls
-      // A new URL needs a new element: a <source> change doesn't reload.
+    <EffectView
+      component={Player}
       key={fileUrl}
-      onError={(event) => fire(media.onError(event.currentTarget))}
-      onLoadedMetadata={(event) => media.resume(event.currentTarget)}
-      preload="metadata"
-      ref={videoRef}
-    >
-      <source
-        onError={() => fire(media.onError(videoRef.current))}
-        src={fileUrl}
-        type={card.mimeType ?? undefined}
-      />
-      <track kind="captions" />
-      {t("unsupported")}
-    </video>
+      onEmit={(event) => {
+        if (event._tag === "Failed") {
+          fire(media.onError(event.video));
+        } else {
+          media.resume(event.video);
+        }
+      }}
+      props={{
+        url: fileUrl,
+        mime: card.mimeType ?? null,
+        unsupported: t("unsupported"),
+      }}
+    />
   );
 }

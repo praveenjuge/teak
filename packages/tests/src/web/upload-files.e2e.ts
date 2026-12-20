@@ -63,4 +63,20 @@ test("a picture uploaded from New → Upload files becomes an image card", {
     .toBe("image");
   expect(card?.mimeType ?? null).toBe("image/png");
   expect(card?.fileSize ?? 0).toBeGreaterThan(0);
+  await tile.click();
+  const image = browser.locator('[role="dialog"] img[data-fit="contain"]');
+  await expect(image).toBeVisible();
+  await expect(
+    browser.locator('[role="dialog"] [data-slot="media-loading"]')
+  ).toHaveCount(0);
+  await expect
+    .poll(() =>
+      browser.evaluate(
+        () =>
+          document.querySelector<HTMLImageElement>(
+            '[role="dialog"] img[data-fit="contain"]'
+          )?.naturalWidth ?? 0
+      )
+    )
+    .toBeGreaterThan(0);
 });

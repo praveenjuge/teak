@@ -1,46 +1,13 @@
 import { useTranslations } from "@teak/i18n/react";
 import { anchorContext } from "@teak/shared/highlights/anchor";
-import {
-  HIGHLIGHT_NOTE_COUNTER_FROM,
-  highlightLength,
-  MAX_HIGHLIGHT_NOTE_CHARS,
-  MAX_HIGHLIGHTS_PER_CARD,
-} from "@teak/shared/highlights/constants";
 import { Effect } from "effect";
-import {
-  type KeyboardEvent,
-  type RefObject,
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { Highlighter, Trash } from "vadivam-react";
-import { ShortcutKeys } from "@/components/shortcuts/ShortcutTooltip";
-import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent } from "@/components/ui/popover";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import { Textarea } from "@/components/ui/textarea";
+import { type RefObject, useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import {
   findOpenHighlight,
   type OpenedHighlight,
 } from "@/hooks/cardHighlights";
-import type {
-  CardHighlight,
-  CardHighlightsControl,
-} from "@/hooks/useCardHighlights";
+import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import {
   after,
@@ -51,7 +18,7 @@ import {
   useScoped,
   useScopedLayout,
 } from "@/lib/scoped";
-import { cn } from "@/lib/utils";
+import { HighlightButton, HighlightNote } from "./ArticleHighlightControls";
 import {
   ACTIVE_HIGHLIGHT_NAME,
   type BodyTextIndex,
@@ -95,131 +62,6 @@ let unsupportedNoticeShown = false;
 const prefersReducedMotion = () =>
   typeof window !== "undefined" &&
   window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
-
-function NoteEditor({
-  highlight,
-  onRemove,
-  onSave,
-}: {
-  highlight: CardHighlight;
-  onRemove: () => void;
-  onSave: (note: string) => void;
-}) {
-  const t = useTranslations("cardPreviews.highlights");
-  const [draft, setDraft] = useState(highlight.note ?? "");
-  const touched = useRef<boolean>(false);
-  const savedNote = highlight.note ?? "";
-  useScoped(
-    () =>
-      Effect.sync(() => {
-        if (!touched.current) {
-          setDraft(savedNote);
-        }
-      }),
-    [savedNote]
-  );
-  const used = highlightLength(draft);
-  const save = () => onSave(draft);
-  const latest = useRef({ draft, onSave });
-  latest.current = { draft, onSave };
-  useScoped(
-    () =>
-      resource(() => () => {
-        latest.current.onSave(latest.current.draft);
-      }),
-    []
-  );
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-      event.preventDefault();
-      save();
-    }
-  };
-  return (
-    <div className="flex flex-col gap-2">
-      <Textarea
-        aria-label={t("noteLabel")}
-        className="max-h-48 min-h-[4.5rem] resize-none overflow-y-auto"
-        maxLength={MAX_HIGHLIGHT_NOTE_CHARS}
-        onBlur={save}
-        onChange={(event) => {
-          touched.current = true;
-          setDraft(event.target.value);
-        }}
-        onKeyDown={onKeyDown}
-        placeholder={t("notePlaceholder")}
-        rows={3}
-        value={draft}
-      />
-      <div className="flex items-center justify-between gap-2">
-        <Button
-          className="text-muted-foreground -ml-2"
-          onClick={onRemove}
-          size="sm"
-          type="button"
-          variant="ghost"
-        >
-          <Trash />
-          {t("remove")}
-        </Button>
-        {used > HIGHLIGHT_NOTE_COUNTER_FROM ? (
-          <span
-            aria-live="polite"
-            className="text-muted-foreground text-xs tabular-nums"
-          >
-            {t("noteCount", { count: used, max: MAX_HIGHLIGHT_NOTE_CHARS })}
-          </span>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-function HighlightButton({
-  disabled,
-  onClick,
-}: {
-  disabled: boolean;
-  onClick: () => void;
-}) {
-  const t = useTranslations("cardPreviews.highlights");
-  const button = (
-    <Button
-      aria-keyshortcuts="H"
-      className="shadow-md"
-      disabled={disabled}
-      onClick={onClick}
-      // The selection would collapse before the click lands.
-      onMouseDown={(event) => event.preventDefault()}
-      size="sm"
-      type="button"
-      variant="secondary"
-    >
-      <Highlighter />
-      {t("highlight")}
-      <ShortcutKeys className="ml-0.5" keys={["H"]} />
-    </Button>
-  );
-  if (!disabled) {
-    return button;
-  }
-  return (
-    <TooltipProvider delay={150}>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <span className="inline-flex" tabIndex={-1}>
-              {button}
-            </span>
-          }
-        />
-        <TooltipContent side="top">
-          {t("limitReached", { max: MAX_HIGHLIGHTS_PER_CARD })}
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-  );
-}
 
 export function ArticleHighlights({
   articleKey,
@@ -441,6 +283,10 @@ export function ArticleHighlights({
         }
         controlsRef.current = {
           dismiss: () => {
+            if (opened) {
+              setOpened(null);
+              return true;
+            }
             if (!selected) {
               return false;
             }
@@ -454,7 +300,7 @@ export function ArticleHighlights({
           controlsRef.current = null;
         };
       }),
-    [commit, controlsRef, selected]
+    [commit, controlsRef, opened, selected]
   );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `jump.seq` asks again for the same highlight
@@ -478,92 +324,32 @@ export function ArticleHighlights({
     return after(FLASH_MS, () => setFlashId(null));
   }, [jump?.id, jump?.seq, indexed, rangeOf]);
 
-  const anchor = useMemo(
-    () => ({
-      getBoundingClientRect: () =>
-        rangeOf(openId)?.getBoundingClientRect() ?? new DOMRect(),
-    }),
-    [openId, rangeOf]
-  );
-  const close = () => setOpened(null);
-  const editor = open ? (
-    <NoteEditor
-      highlight={open}
-      key={`${opened?.start}-${opened?.end}`}
-      onRemove={() => {
-        close();
-        fire(control.remove(open));
-      }}
-      onSave={(note) => {
-        fire(control.updateNote(open, note));
-      }}
-    />
-  ) : null;
-
+  const anchor = useCallback(() => rangeOf(openId), [openId, rangeOf]);
   return (
     <>
-      {selected && !useSheet ? (
-        <div
-          className="absolute z-20"
-          style={{ left: selected.left, top: selected.top }}
-        >
-          <HighlightButton disabled={control.isFull} onClick={commit} />
-        </div>
-      ) : null}
-      {selected && useSheet ? (
-        <div className="bg-background/95 sticky bottom-0 z-20 -mx-5 mt-6 flex h-12 items-center justify-center border-t px-5 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-          <Button
-            disabled={control.isFull}
-            onClick={commit}
-            onMouseDown={(event) => event.preventDefault()}
-            size="sm"
-            type="button"
-            variant="secondary"
-          >
-            <Highlighter />
-            {t("highlight")}
-          </Button>
-        </div>
-      ) : null}
-      {useSheet ? (
-        <Sheet
-          onOpenChange={(next) => {
-            if (!next) {
-              close();
-            }
+      {selected !== null && (
+        <HighlightButton
+          disabled={control.isFull}
+          left={selected.left}
+          onClick={commit}
+          sheet={useSheet}
+          top={selected.top}
+        />
+      )}
+      {open && (
+        <HighlightNote
+          anchor={anchor}
+          highlight={open}
+          key={`${opened?.start}-${opened?.end}`}
+          onClose={() => setOpened(null)}
+          onRemove={() => {
+            setOpened(null);
+            fire(control.remove(open));
           }}
-          open={Boolean(open)}
-        >
-          <SheetContent
-            className="gap-3 px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
-            side="bottom"
-          >
-            <SheetTitle className="pr-8">{t("highlight")}</SheetTitle>
-            <SheetDescription className="line-clamp-3 border-l-2 border-[var(--highlight-active)] pl-3">
-              {open?.quote}
-            </SheetDescription>
-            {editor}
-          </SheetContent>
-        </Sheet>
-      ) : (
-        <Popover
-          onOpenChange={(next) => {
-            if (!next) {
-              close();
-            }
-          }}
-          open={Boolean(open)}
-        >
-          <PopoverContent
-            anchor={anchor}
-            aria-label={t("noteLabel")}
-            className={cn("w-80 p-3")}
-            initialFocus={!open?.note}
-            side="bottom"
-          >
-            {editor}
-          </PopoverContent>
-        </Popover>
+          onSave={(note) => fire(control.updateNote(open, note))}
+          rootRef={rootRef}
+          sheet={useSheet}
+        />
       )}
     </>
   );
