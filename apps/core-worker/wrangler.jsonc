@@ -4,6 +4,10 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat"],
+  // Minified, the upload drops from 12.9 MB to 8.2 MB, so a cold isolate
+  // parses less before it answers. Wrangler keeps function names, so stack
+  // traces and Effect spans still read.
+  "minify": true,
   "rules": [
     { "type": "Text", "globs": ["**/*.sql", "**/*.md"], "fallthrough": true }
   ],
