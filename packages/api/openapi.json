@@ -5025,6 +5025,20 @@
           },
           {
             "in": "query",
+            "name": "id",
+            "required": false,
+            "description": "A card id; repeat for up to 100. Returns exactly those cards outside Trash, archived and hidden ones included, in the order asked, as one page; ids not found are left out. Combine only with `include`: any other parameter returns `400 INVALID_INPUT`.",
+            "explode": true,
+            "style": "form",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "description": "Page size, default 50. A whole number above 100 returns 100; anything that isn't a whole number from 1 up is `400 INVALID_INPUT`.",

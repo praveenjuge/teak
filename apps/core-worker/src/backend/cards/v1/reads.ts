@@ -1,5 +1,5 @@
 import type { Doc } from "@teak/api/appApi/model";
-import { CARD_CONTENT_KINDS } from "@teak/api/contract";
+import { CARD_CONTENT_KINDS, type CardListInclude } from "@teak/api/contract";
 import { PUBLIC_API_MAX_LIMIT } from "@teak/shared/publicApiLimits";
 import { applyQuoteFormattingToList } from "@teak/shared/quoteFormatting";
 import { combineSearchQueries } from "@teak/shared/search/qualifiers";
@@ -27,6 +27,8 @@ import {
   eq,
   gt,
   gte,
+  inArray,
+  isNull,
   or,
   orderBy,
   sql,
@@ -461,11 +463,75 @@ const resolveFolder = (
   return { options: parseCardsQueryOptions(params) };
 };
 
+/** The most cards `GET /v1/cards?id=` answers in one call. */
+export const MAX_CARD_IDS = PUBLIC_API_MAX_LIMIT;
+
+// Query parameters `id` can't be combined with: it names the cards itself.
+const ID_LOOKUP_ONLY = new Set(["id", "include"]);
+
+/**
+ * `GET /v1/cards?id=a&id=b`: exactly those cards outside Trash, in the order
+ * asked, as one page. Apps that keep a copy of the library use it to fetch
+ * fresh signed file links for the cards they are about to show.
+ */
+const cardsById = Effect.fn("v1.listCardsById")(function* (
+  ctx: ReadContext,
+  call: V1Call,
+  include: Set<CardListInclude>
+) {
+  const extra = [...new Set(call.query.keys())].filter(
+    (key) => !ID_LOOKUP_ONLY.has(key)
+  );
+  if (extra.length > 0) {
+    return yield* Effect.fail(
+      invalidInput(
+        `Query parameter \`id\` can't be combined with ${extra.map((key) => `\`${key}\``).join(", ")}`
+      )
+    );
+  }
+  const ids = [
+    ...new Set(
+      call.query
+        .getAll("id")
+        .map((id) => id.trim())
+        .filter(Boolean)
+    ),
+  ];
+  if (ids.length > MAX_CARD_IDS) {
+    return yield* Effect.fail(
+      invalidInput(`Query parameter \`id\` takes at most ${MAX_CARD_IDS} ids`)
+    );
+  }
+  if (ids.length === 0) {
+    return emptyList();
+  }
+  const found = new Map(
+    vaultDocuments<CardDoc>(
+      ctx.vault,
+      cards,
+      sql`${whereClause(and(inArray(cards.id, ids), isNull(cards.isDeleted)))}`
+    ).map((card) => [card._id, card])
+  );
+  const ordered = ids.flatMap((id) => {
+    const card = found.get(id as CardDoc["_id"]);
+    return card ? [card] : [];
+  });
+  const finished = yield* finishedCards(ctx, ordered);
+  const items = include.has("processing")
+    ? withTranscripts(ctx, finished)
+    : finished;
+  return v1Json(200, {
+    items: items.map((card) =>
+      serializeListCard(ctx.env, card, call.url, include)
+    ),
+    pageInfo: { hasMore: false, nextCursor: null },
+  });
+});
+
 const listCards = Effect.fn("v1.listCards")(function* (
   ctx: ReadContext,
   call: V1Call
 ) {
-  const parsed = parseCardsQueryOptions(call.query);
   const include = parseIncludeSet(call.query.get("include"));
   if (include === null) {
     return yield* Effect.fail(
@@ -474,6 +540,10 @@ const listCards = Effect.fn("v1.listCards")(function* (
       )
     );
   }
+  if (call.query.has("id")) {
+    return yield* cardsById(ctx, call, include);
+  }
+  const parsed = parseCardsQueryOptions(call.query);
   const resolved = resolveFolder(ctx, call, parsed);
   if (!resolved) {
     return emptyList();

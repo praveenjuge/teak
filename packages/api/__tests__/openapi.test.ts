@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { OPENAPI_PATH, openApiJson } from "../scripts/generate-openapi";
-import { CARD_LIST_PARAMS, PUBLIC_API_OPERATION_IDS } from "../src/contract";
+import {
+  CARD_ID_LOOKUP_PARAM,
+  CARD_LIST_PARAMS,
+  PUBLIC_API_OPERATION_IDS,
+} from "../src/contract";
 import { buildPublicApiOpenApi } from "../src/openapi/document";
 
 describe("the OpenAPI document", () => {
@@ -23,7 +27,9 @@ describe("the OpenAPI document", () => {
     const parameters = (paths["/v1/cards"]?.get?.parameters ?? []).map(
       (parameter) => parameter.name
     );
-    expect(parameters.sort()).toEqual(Object.keys(CARD_LIST_PARAMS).sort());
+    expect(parameters.sort()).toEqual(
+      [...Object.keys(CARD_LIST_PARAMS), CARD_ID_LOOKUP_PARAM].sort()
+    );
   });
 
   test("states no non-JSON numbers and no leftover $defs", () => {

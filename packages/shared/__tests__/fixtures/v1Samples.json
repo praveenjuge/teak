@@ -226,64 +226,60 @@
   "queries": [
    {
     "sent": {
-     "sort": "oldest",
-     "shuffleSeed": 890029512,
-     "tag": ""
+     "sort": "shuffle",
+     "shuffleSeed": 6,
+     "favorited": false
     },
     "items": [
      [
       "sort",
-      "oldest"
+      "shuffle"
      ],
      [
       "shuffleSeed",
-      "890029512"
+      "6"
      ],
      [
-      "tag",
-      ""
+      "favorited",
+      "false"
      ]
     ]
    },
    {
     "sent": {
-     "similarTo": "\u0000",
-     "cursor": "Z",
-     "createdBefore": 0
+     "shuffleSeed": 6,
+     "favorited": false,
+     "sort": "shuffle"
     },
     "items": [
      [
-      "similarTo",
-      "\u0000"
+      "sort",
+      "shuffle"
      ],
      [
-      "cursor",
-      "Z"
+      "shuffleSeed",
+      "6"
+     ],
+     [
+      "favorited",
+      "false"
+     ]
+    ]
+   },
+   {
+    "sent": {
+     "createdBefore": 0,
+     "limit": 7,
+     "hex": []
+    },
+    "items": [
+     [
+      "limit",
+      "7"
      ],
      [
       "createdBefore",
       "0"
-     ]
-    ]
-   },
-   {
-    "sent": {
-     "tag": "",
-     "sort": "oldest",
-     "shuffleSeed": 890029512
-    },
-    "items": [
-     [
-      "sort",
-      "oldest"
-     ],
-     [
-      "shuffleSeed",
-      "890029512"
-     ],
-     [
-      "tag",
-      ""
      ]
     ]
    }

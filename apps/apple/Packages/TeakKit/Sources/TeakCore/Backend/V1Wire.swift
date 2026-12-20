@@ -4031,6 +4031,8 @@ extension V1Wire {
         /// A card id: only the cards closest to it in meaning, of any type, never the card itself (the same as `like:<id>` in `q`). Other parameters narrow them and `sort` orders them. A malformed id returns `400 INVALID_INPUT`; a card in Trash or not found returns no items with `similarity: "unavailable"`.
         public var similarTo: String?
         public var mode: V1Wire.SearchMode?
+        /// A card id; repeat for up to 100. Returns exactly those cards outside Trash, archived and hidden ones included, in the order asked, as one page; ids not found are left out. Combine only with `include`: any other parameter returns `400 INVALID_INPUT`.
+        public var id: [String]?
         public var limit: Int?
         public var cursor: String?
         /// Order by the date each card was last saved (`savedAt`): `newest` (default) or `oldest`. Saving a link that's already in Teak moves its card to the top of `newest`; an imported card keeps its original date. Or `shuffle`: a stable random order picked by `shuffleSeed`. A search, tag or folder shuffles its matches (a search its best 400, a tag or folder its newest 2,000). Or `relevance` (Best match), with `q`: the search's top 64 results by how well they match its words, then the rest in search order. Without `q` it is `newest`. The response's `relevanceRanked` says whether the top results were scored; the first page decides, and every later page keeps its order. Or `title` (A–Z by the title Teak shows the card under, ignoring case and accents), `site` (websites A–Z, cards without a site last), `updated` (last edited first) or `opened` (last opened in a Teak app first, never-opened cards last); ties go newest first. These four order a listing's or search's first 5,000 matches.
@@ -4059,10 +4061,11 @@ extension V1Wire {
         /// Comma-separated values: content, metadata, processing
         public var include: String?
 
-        public init(q: String? = nil, similarTo: String? = nil, mode: V1Wire.SearchMode? = nil, limit: Int? = nil, cursor: String? = nil, sort: V1Wire.CardSort? = nil, shuffleSeed: Int? = nil, type: [V1Wire.CardType]? = nil, tag: String? = nil, favorited: Bool? = nil, pinned: Bool? = nil, trashed: Bool? = nil, folder: String? = nil, archived: V1Wire.ListCardsQuery.Archived? = nil, style: [String]? = nil, hue: [String]? = nil, hex: [String]? = nil, createdAfter: Double? = nil, createdBefore: Double? = nil, include: String? = nil) {
+        public init(q: String? = nil, similarTo: String? = nil, mode: V1Wire.SearchMode? = nil, id: [String]? = nil, limit: Int? = nil, cursor: String? = nil, sort: V1Wire.CardSort? = nil, shuffleSeed: Int? = nil, type: [V1Wire.CardType]? = nil, tag: String? = nil, favorited: Bool? = nil, pinned: Bool? = nil, trashed: Bool? = nil, folder: String? = nil, archived: V1Wire.ListCardsQuery.Archived? = nil, style: [String]? = nil, hue: [String]? = nil, hex: [String]? = nil, createdAfter: Double? = nil, createdBefore: Double? = nil, include: String? = nil) {
             self.q = q
             self.similarTo = similarTo
             self.mode = mode
+            self.id = id
             self.limit = limit
             self.cursor = cursor
             self.sort = sort
@@ -5593,6 +5596,7 @@ extension V1Wire.ListCardsQuery: V1Wire.Query {
         if let value = self.q { items.append(QueryItem("q", value)) }
         if let value = self.similarTo { items.append(QueryItem("similarTo", value)) }
         if let value = self.mode { items.append(QueryItem("mode", value.rawValue)) }
+        if let value = self.id { items += value.map { QueryItem("id", $0) } }
         if let value = self.limit { items.append(QueryItem("limit", String(value))) }
         if let value = self.cursor { items.append(QueryItem("cursor", value)) }
         if let value = self.sort { items.append(QueryItem("sort", value.rawValue)) }

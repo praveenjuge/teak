@@ -2786,6 +2786,10 @@ object V1Wire {
          */
         val similarTo: String? = null,
         val mode: V1Wire.SearchMode? = null,
+        /**
+         * A card id; repeat for up to 100. Returns exactly those cards outside Trash, archived and hidden ones included, in the order asked, as one page; ids not found are left out. Combine only with `include`: any other parameter returns `400 INVALID_INPUT`.
+         */
+        val id: List<String>? = null,
         val limit: Long? = null,
         val cursor: String? = null,
         /**
@@ -2839,6 +2843,7 @@ object V1Wire {
                 q?.let { add("q" to it) }
                 similarTo?.let { add("similarTo" to it) }
                 mode?.let { add("mode" to it.value) }
+                id?.forEach { add("id" to it) }
                 limit?.let { add("limit" to it.toString()) }
                 cursor?.let { add("cursor" to it) }
                 sort?.let { add("sort" to it.value) }

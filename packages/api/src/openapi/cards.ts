@@ -92,6 +92,11 @@ export const cardOperations = {
               "How `q` finds cards: `hybrid` (default) matches words and meaning, so `cozy reading nook` also finds a photo of an armchair by a window; `keyword` matches words only; `semantic` matches meaning only. Filters, qualifiers and `sort` apply in every mode. The response's `searchMode` says which ran.",
           })
       ),
+      id: Schema.optionalKey(
+        Schema.Array(Schema.String).annotate({
+          description: `A card id; repeat for up to ${PUBLIC_API_MAX_LIMIT}. Returns exactly those cards outside Trash, archived and hidden ones included, in the order asked, as one page; ids not found are left out. Combine only with \`include\`: any other parameter returns \`400 INVALID_INPUT\`.`,
+        })
+      ),
       limit: limit(),
       cursor: Schema.optionalKey(Schema.String),
       sort: Schema.optionalKey(

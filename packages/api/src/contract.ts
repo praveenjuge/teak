@@ -678,6 +678,14 @@ export const CARD_LIST_PARAMS = {
     doc: "How many cards one page holds",
   },
 } as const satisfies Record<string, CardListParamSpec>;
+/**
+ * `GET /v1/cards?id=`: not a filter but a lookup of exactly those cards,
+ * which takes no other parameter but `include`. Apps that keep a copy of the
+ * library use it to fetch fresh signed file links, so it isn't one of the
+ * card list parameters every surface offers.
+ */
+export const CARD_ID_LOOKUP_PARAM = "id";
+
 export type CardListParam = keyof typeof CARD_LIST_PARAMS;
 export const CARD_LIST_PARAM_NAMES = Object.keys(
   CARD_LIST_PARAMS

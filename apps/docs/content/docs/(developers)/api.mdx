@@ -129,6 +129,8 @@ Files can be up to 100 MB, in common media, document, code, archive and design f
 
 `GET /v1/cards/changes?since=<timestamp>` returns cards updated since then in `items`, and trashed or deleted IDs in `deletedIds`. Page with `pageInfo.nextCursor` until `hasMore` is `false`, then use the time you started as the next `since`. Deletions are kept 90 days; after a longer gap, sync from `since=0` and replace your copy.
 
+File and image links in a card are signed and expire after a few hours. To refresh the links of cards you keep a copy of, ask for them by id: `GET /v1/cards?id=<id>&id=<id>` (up to 100, optionally with `include`) returns exactly those cards outside Trash, in the order asked, as one page. Any other parameter with `id` returns `400 INVALID_INPUT`.
+
 ## Endpoint overview
 
 <include>./_generated/public-operations.mdx</include>

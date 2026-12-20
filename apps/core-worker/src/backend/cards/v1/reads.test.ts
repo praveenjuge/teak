@@ -234,6 +234,26 @@ describe("GET /v1/cards", () => {
   });
 });
 
+describe("GET /v1/cards?id=", () => {
+  test("answers exactly those cards outside Trash, in the order asked", async () => {
+    const { body, status } = await v1(
+      `/v1/cards?id=${hidden._id}&id=missing&id=${trashed._id}&id=${archived._id}&id=${soup._id}&id=${hidden._id}&include=metadata`
+    );
+    expect(status).toBe(200);
+    expect(ids(body)).toEqual([hidden._id, archived._id, soup._id]);
+    expect(body.pageInfo).toEqual({ hasMore: false, nextCursor: null });
+    expect(body.items[2]).toHaveProperty("thumbnailUrl");
+  });
+
+  test("refuses other parameters and more than 100 ids", async () => {
+    const mixed = await v1(`/v1/cards?id=${soup._id}&q=tomato`);
+    expect(mixed.status).toBe(400);
+    expect(JSON.stringify(mixed.body)).toContain("`q`");
+    const many = Array.from({ length: 101 }, (_, at) => `id=c${at}`).join("&");
+    expect((await v1(`/v1/cards?${many}`)).status).toBe(400);
+  });
+});
+
 describe("GET /v1/cards/{cardId}?includeTrashed", () => {
   test("finds a card in Trash only when asked", async () => {
     expect((await v1(`/v1/cards/${trashed._id}`)).status).toBe(404);
