@@ -7,6 +7,7 @@ import { firstLoadQueries, readsPages } from "../firstLoadQueries";
 import {
   FIRST_LOAD_BUDGET_MS,
   loadPageQueries,
+  loadStreamedPageQueries,
   pageQueriesLoad,
   prefetchPageQueries,
 } from "../pageQueries";
@@ -277,4 +278,72 @@ test("a known smart folder preloads the grid under its current rule", () => {
       folderQuery: "type:image",
     }).queryKey
   );
+});
+
+test("a streamed library page waits only for the shell, then streams its cards", async () => {
+  const CARDS_MS = FIRST_LOAD_BUDGET_MS + 200;
+  process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
+  setWorkerTransport({
+    token: async () => "session-token",
+    fetch: async (request) => {
+      const { pathname } = new URL(request.url);
+      if (pathname.endsWith("/me")) {
+        return Response.json({
+          data: {
+            id: "user_1",
+            email: "user@example.org",
+            locale: "en",
+            setupStartedAt: null,
+          },
+        });
+      }
+      if (pathname.endsWith("/cards/library")) {
+        await sleep(CARDS_MS);
+        return Response.json({
+          items: [],
+          pageInfo: { hasMore: false, nextCursor: null },
+        });
+      }
+      return Response.json({
+        items: [],
+        pageInfo: { hasMore: false, nextCursor: null },
+      });
+    },
+  });
+  const store = makeAppStore();
+  const started = Date.now();
+  const load = await loadStreamedPageQueries({
+    context: { store },
+    location: { pathname: "/", searchStr: "" },
+  });
+  // The shell's read answered; the cards, slower than the old budget, did
+  // not hold the page up and were not given up on either.
+  expect(Date.now() - started).toBeLessThan(FIRST_LOAD_BUDGET_MS);
+  expect(store.getQueryData(accountQueries.me().queryKey)).toBeDefined();
+  const screen = await load.screen;
+  const keys = (screen ?? []).map(({ queryKey }) => queryKey[1]);
+  expect(keys).toContain("listLibraryCards");
+  expect(keys).not.toContain("getMe");
+});
+
+test("a streamed page in the browser loads as before, with nothing to stream", async () => {
+  const previousWindow = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: unknown }).window = {};
+  setWorkerTransport({
+    token: async () => "session-token",
+    fetch: async () =>
+      Response.json({
+        items: [],
+        pageInfo: { hasMore: false, nextCursor: null },
+      }),
+  });
+  try {
+    const load = await loadStreamedPageQueries({
+      context: { store: makeAppStore() },
+      location: { pathname: "/", searchStr: "" },
+    });
+    expect(load.screen).toBeUndefined();
+  } finally {
+    (globalThis as { window?: unknown }).window = previousWindow;
+  }
 });
