@@ -442,6 +442,36 @@ describe("the new sorts", () => {
     expect((await list("?sort=sideways")).status).toBe(400);
   });
 
+  test("a write shows in the next page of a sorted list it already read", async () => {
+    const beta = await create({ content: "beta" });
+    const gamma = await create({ content: "gamma" });
+    for (const path of ["/cards", "/cards/library"]) {
+      const operation = path === "/cards" ? "listCards" : "listLibraryCards";
+      expect(
+        ids(await read(operation, `${path}?sort=title&type=text`))
+      ).toEqual(expect.arrayContaining([beta, gamma]));
+    }
+    const alpha = await create({ content: "alpha" });
+    await writeV1(world, "deleteCard", {
+      ...signedIn,
+      params: { cardId: gamma },
+    });
+    for (const path of ["/cards", "/cards/library"]) {
+      const operation = path === "/cards" ? "listCards" : "listLibraryCards";
+      const page = await read(
+        operation,
+        `${path}?sort=title&type=text&limit=1`
+      );
+      expect(ids(page)).toEqual([alpha]);
+      const cursor = encodeURIComponent(page.body.pageInfo.nextCursor);
+      expect(
+        ids(
+          await read(operation, `${path}?sort=title&type=text&cursor=${cursor}`)
+        )
+      ).toEqual([beta]);
+    }
+  });
+
   test("records an open only for a card outside Trash", async () => {
     const id = await create({ content: "Trashed soon" });
     await writeV1(world, "deleteCard", { ...signedIn, params: { cardId: id } });

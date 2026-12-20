@@ -19,6 +19,7 @@ import {
   type V1Reads,
   v1Json,
 } from "../../reads/v1/envelope";
+import { loadCards } from "../../search/common";
 import { ORDERED_SORT_CARD_LIMIT, orderCards } from "../../search/ordered";
 import { cards, cardTombstones, folders } from "../../vault/schema";
 import {
@@ -363,44 +364,63 @@ const orderedPage = (
   } else if (position) {
     offset = position.offset;
   }
-  const found = new Map<string, CardDoc>();
-  if (args.options.pinnedOnly && !searches) {
-    for (const card of pinnedPage(ctx, args).items) {
-      found.set(card._id, card);
-    }
-  } else {
-    let cursor: string | undefined;
-    do {
-      const pageArgs: ListArgs = {
-        ...args,
-        options: {
-          ...args.options,
-          cursor,
-          limit: PUBLIC_API_MAX_LIMIT,
-          sort: "newest",
-        },
-      };
-      const read = searches
-        ? searchCardsPage(ctx, pageArgs, {
-            cursor,
-            limit: PUBLIC_API_MAX_LIMIT,
-          })
-        : scannedPage(ctx, pageArgs);
-      for (const card of read.items) {
+  const order = (): CardDoc[] => {
+    const found = new Map<string, CardDoc>();
+    if (args.options.pinnedOnly && !searches) {
+      for (const card of pinnedPage(ctx, args).items) {
         found.set(card._id, card);
       }
-      cursor = read.pageInfo.hasMore
-        ? (read.pageInfo.nextCursor ?? undefined)
-        : undefined;
-    } while (cursor && found.size < ORDERED_SORT_CARD_LIMIT);
-  }
-  const ordered = orderCards(
-    [...found.values()].slice(0, ORDERED_SORT_CARD_LIMIT),
-    sort
-  );
+    } else {
+      let cursor: string | undefined;
+      do {
+        const pageArgs: ListArgs = {
+          ...args,
+          options: {
+            ...args.options,
+            cursor,
+            limit: PUBLIC_API_MAX_LIMIT,
+            sort: "newest",
+          },
+        };
+        const read = searches
+          ? searchCardsPage(ctx, pageArgs, {
+              cursor,
+              limit: PUBLIC_API_MAX_LIMIT,
+            })
+          : scannedPage(ctx, pageArgs);
+        for (const card of read.items) {
+          found.set(card._id, card);
+        }
+        cursor = read.pageInfo.hasMore
+          ? (read.pageInfo.nextCursor ?? undefined)
+          : undefined;
+      } while (cursor && found.size < ORDERED_SORT_CARD_LIMIT);
+    }
+    return orderCards(
+      [...found.values()].slice(0, ORDERED_SORT_CARD_LIMIT),
+      sort
+    );
+  };
   const { limit } = args.options;
-  const items = ordered.slice(offset, offset + limit);
-  const hasMore = offset + limit < ordered.length;
+  const { readCache } = ctx.vault;
+  let total: number;
+  let items: CardDoc[];
+  if (readCache && !searches && !args.options.pinnedOnly) {
+    const { cursor: _cursor, limit: _limit, ...filters } = args.options;
+    const ids = Effect.runSync(
+      readCache.orderedIds(
+        JSON.stringify(["v1", sort, args.folderId ?? null, filters]),
+        Effect.sync(() => order().map((card) => card._id))
+      )
+    );
+    total = ids.length;
+    items = loadCards(ctx, ids.slice(offset, offset + limit));
+  } else {
+    const ordered = order();
+    total = ordered.length;
+    items = ordered.slice(offset, offset + limit);
+  }
+  const hasMore = offset + limit < total;
   return {
     items,
     pageInfo: {

@@ -19,6 +19,7 @@ import { globalHandle } from "../../services/globalDatabase";
 import { observabilityLayer } from "../../services/observability";
 import type { Env } from "../env";
 import type { VaultDb } from "../reads/context";
+import { makeVaultReadCache } from "../search/readCache";
 import type { WriteStores } from "../writes/run";
 import { BackupBucket } from "./backupBucket";
 import { liveFeed } from "./live";
@@ -109,7 +110,15 @@ export class VaultStorage extends Context.Service<
     const { storage } = state;
     const sqlClient = vaultSqlClient(storage);
     const live = liveFeed(state);
-    const vault: VaultDb = { sql: sqlClient, changed: live.note };
+    const readCache = makeVaultReadCache();
+    const vault: VaultDb = {
+      sql: sqlClient,
+      changed: (table, id) => {
+        readCache.written(table);
+        live.note(table, id);
+      },
+      readCache,
+    };
     const stores = (): WriteStores => ({
       global: globalHandle(globalDb),
       transactionSync: (fn) => storage.transactionSync(fn),

@@ -151,36 +151,80 @@ const orderedSearchPage = Effect.fnUntraced(function* (
   attach: AttachCardUrls
 ) {
   const offset = decodeOffset(args.paginationOpts.cursor);
-  const found = new Map<string, CardWithUrls>();
-  let cursor: string | null = null;
-  do {
-    const read: SearchPage = yield* searchPaginated(
-      ctx,
-      {
-        ...args,
-        sort: "newest",
-        paginationOpts: { cursor, numItems: SEARCH_MAX_PAGE_SIZE },
-      },
-      unsigned
+  const ordered = Effect.gen(function* () {
+    const found = new Map<string, CardWithUrls>();
+    let cursor: string | null = null;
+    do {
+      const read: SearchPage = yield* searchPaginated(
+        ctx,
+        {
+          ...args,
+          sort: "newest",
+          paginationOpts: { cursor, numItems: SEARCH_MAX_PAGE_SIZE },
+        },
+        unsigned
+      );
+      for (const card of read.page) {
+        found.set(card._id, card);
+      }
+      cursor = read.isDone ? null : read.continueCursor;
+    } while (cursor && found.size < ORDERED_SORT_CARD_LIMIT);
+    return orderCards(
+      [...found.values()].slice(0, ORDERED_SORT_CARD_LIMIT) as CardDoc[],
+      sort
     );
-    for (const card of read.page) {
-      found.set(card._id, card);
-    }
-    cursor = read.isDone ? null : read.continueCursor;
-  } while (cursor && found.size < ORDERED_SORT_CARD_LIMIT);
-  const ordered = orderCards(
-    [...found.values()].slice(0, ORDERED_SORT_CARD_LIMIT) as CardDoc[],
-    sort
-  );
+  });
   const numItems = clampPageSize(args.paginationOpts.numItems);
-  const isDone = ordered.length <= offset + numItems;
+  const { readCache } = ctx.vault;
+  let total: number;
+  let pageCards: CardWithUrls[];
+  if (readCache && isCacheableOrdering(args)) {
+    const ids = yield* readCache.orderedIds(
+      orderingKey(ctx, args, sort),
+      Effect.map(Effect.orDie(ordered), (cards) =>
+        cards.map((card) => card._id)
+      )
+    );
+    total = ids.length;
+    pageCards = yield* finishedCards(
+      ctx,
+      loadCards(ctx, ids.slice(offset, offset + numItems)),
+      attach
+    );
+  } else {
+    const cards = yield* ordered;
+    total = cards.length;
+    pageCards = yield* attach(ctx.env, cards.slice(offset, offset + numItems));
+  }
+  const isDone = total <= offset + numItems;
   const answer: SearchPage = {
-    page: yield* attach(ctx.env, ordered.slice(offset, offset + numItems)),
+    page: pageCards,
     isDone,
     continueCursor: offsetCursor(isDone, offset + numItems),
   };
   return answer;
 });
+
+/**
+ * An ordering read only from the vault: no words to search, which may rank
+ * by meaning through Vectorize, and no smart folder query.
+ */
+const isCacheableOrdering = (args: SearchCardsPaginatedArgs) =>
+  !(args.searchQuery?.trim() || args.folderQuery?.trim());
+
+const orderingKey = (
+  ctx: ReadContext,
+  args: SearchCardsPaginatedArgs,
+  sort: CardOrderSort
+) => {
+  const {
+    paginationOpts: _page,
+    retryKey: _retry,
+    useRelevanceScores: _relevance,
+    ...filters
+  } = args;
+  return JSON.stringify(["app", ctx.teakUserId ?? null, sort, filters]);
+};
 
 export const searchPaginated: (
   ctx: ReadContext,

@@ -2,6 +2,7 @@ import type { D1Client } from "@effect/sql-d1";
 import type { SqliteClient } from "@effect/sql-sqlite-do";
 import type { JwtClaims } from "../auth/jwksCache";
 import type { CoreOps } from "../background/core";
+import type { VaultReadCache } from "../search/readCache";
 
 // What every read runs with: the caller's vault (its SQLite, through Effect
 // SQL), D1 `teak-global`, the deployment values reads depend on, and
@@ -14,6 +15,8 @@ import type { CoreOps } from "../background/core";
  */
 export interface VaultDb {
   readonly changed?: (table: string, id: string) => void;
+  /** The vault's in-memory read cache, dropped on every listed write. */
+  readonly readCache?: VaultReadCache;
   readonly sql: SqliteClient.SqliteClient;
 }
 

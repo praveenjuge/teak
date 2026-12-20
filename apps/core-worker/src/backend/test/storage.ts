@@ -9,6 +9,7 @@ import { codecFor, documentTable } from "../documents/tables";
 import type { Env } from "../env";
 import type { GlobalDb, VaultDb } from "../reads/context";
 import { type AnyTable, type Column, tableConfig } from "../schema/table";
+import { makeVaultReadCache } from "../search/readCache";
 import { type Fragment, whereClause } from "../vault/sqlExpr";
 import { UserVault } from "../vault/userVault";
 import { vaultSqlClient } from "../vault/vaultStorage";
@@ -138,11 +139,16 @@ export const wakeVault = (db: Database, env: Partial<Env> = {}) =>
     Effect.map(wakeVaultState(db, env), (state) => state.vault)
   );
 
-export const testVault = (db: Database): VaultDb => ({
-  sql: vaultSqlClient(
-    fakeState(db).state.storage as unknown as DurableObjectStorage
-  ),
-});
+export const testVault = (db: Database): VaultDb => {
+  const readCache = makeVaultReadCache();
+  return {
+    changed: (table) => readCache.written(table),
+    readCache,
+    sql: vaultSqlClient(
+      fakeState(db).state.storage as unknown as DurableObjectStorage
+    ),
+  };
+};
 
 export const fakeD1 = (db: Database) => {
   const statement = (sql: string, params: Params = []) => ({

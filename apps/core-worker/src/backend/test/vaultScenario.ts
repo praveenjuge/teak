@@ -98,6 +98,7 @@ export const scenario = (): Promise<Scenario> =>
             });
             if (spec.home === "vault") {
               putVaultRows(vaultDb, table, rows);
+              stores.vault.readCache?.written(table);
               return;
             }
             const result = yield* globalStore.write(d1, codecFor(spec), rows);
