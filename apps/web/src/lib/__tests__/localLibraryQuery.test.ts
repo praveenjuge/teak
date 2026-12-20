@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { ClientCard } from "../cardTypes";
 import {
   gridCardOf,
+  keepSignedLinks,
   localAnswer,
   localOffset,
   matchLocal,
@@ -135,5 +136,33 @@ describe("gridCardOf", () => {
     expect(tile).not.toHaveProperty("notes");
     expect(tile).not.toHaveProperty("fileUrl");
     expect(gridCardOf(soup)).toEqual(soup);
+  });
+
+  test("a card read again keeps image links that only changed signature", () => {
+    const kept = {
+      fileUrl: "https://files.test/a/photo.jpg?sig=old",
+      isFavorited: false,
+      metadata: { imageUrl: "https://files.test/a/og.png?sig=old" },
+      tags: ["x"],
+    };
+    const same = keepSignedLinks(kept, {
+      ...kept,
+      fileUrl: "https://files.test/a/photo.jpg?sig=new",
+      isFavorited: true,
+      metadata: { imageUrl: "https://files.test/a/og.png?sig=new" },
+    });
+    expect(same.keptAny).toBe(true);
+    expect(same.value).toEqual({ ...kept, isFavorited: true });
+
+    const replaced = keepSignedLinks(kept, {
+      ...kept,
+      fileUrl: "https://files.test/b/other.jpg?sig=new",
+      metadata: { imageUrl: null as unknown as string },
+    });
+    expect(replaced.keptAny).toBe(false);
+    expect(replaced.value.fileUrl).toBe(
+      "https://files.test/b/other.jpg?sig=new"
+    );
+    expect(replaced.value.metadata.imageUrl).toBeNull();
   });
 });

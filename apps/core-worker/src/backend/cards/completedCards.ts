@@ -101,7 +101,10 @@ export const insertCompletedCards = (
         : { metadataStatus: "completed" as const, processingStatus }),
       createdAt: timestamp,
       savedAt,
-      updatedAt: Math.max(timestamp, savedAt),
+      // When the row last changed, which the changes feed (`/v1/cards/changes`)
+      // reads from: a back-dated or future value would hide it from a copy
+      // that already synced past it.
+      updatedAt: ctx.now,
     }) as unknown as NewCard;
     const cardId = insertCard(ctx, card, {
       hasPremium: options.hasPremium,

@@ -14,6 +14,7 @@ import { holdsWorkInProgress } from "../workInProgress";
 import { type CardRow, LibraryDb, libraryDatabaseLayer } from "./database";
 import {
   gridCardOf,
+  keepSignedLinks,
   localAnswer,
   localOffset,
   matchLocal,
@@ -117,15 +118,31 @@ export const startLocalLibrary = (options: LocalLibraryOptions) => {
       if (items.length === 0 && gone.length === 0) {
         return false;
       }
-      const fetchedAt = Date.now();
-      const rows: CardRow[] = items.map((card) => ({
-        id: card.id,
-        fetchedAt,
-        card: gridCardOf(card),
-      }));
+      const now = Date.now();
+      const rows: CardRow[] = items.map((card) => {
+        const before = kept.get(card.id);
+        const next = gridCardOf(card);
+        if (before === undefined || now - before.fetchedAt > LINKS_FRESH_MS) {
+          return { id: card.id, fetchedAt: now, card: next };
+        }
+        const merged = keepSignedLinks(before.card as typeof next, next);
+        return {
+          id: card.id,
+          fetchedAt: merged.keptAny ? before.fetchedAt : now,
+          card: merged.value,
+        };
+      });
       for (const row of rows) {
-        kept.set(row.id, { card: row.card as ClientCard, fetchedAt });
-        watermark = Math.max(watermark, (row.card as ClientCard).updatedAt);
+        kept.set(row.id, {
+          card: row.card as ClientCard,
+          fetchedAt: row.fetchedAt,
+        });
+        // Never past this device's clock: a card stamped ahead of it would
+        // otherwise hide changes made before that time.
+        watermark = Math.max(
+          watermark,
+          Math.min((row.card as ClientCard).updatedAt, now)
+        );
       }
       for (const id of gone) {
         kept.delete(id);
