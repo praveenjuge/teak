@@ -1421,9 +1421,6 @@
       "lastWeekday": "El {day} pasado"
     },
     "results": {
-      "matches": "{count, plural, one {# tarjeta coincide} other {# tarjetas coinciden}}",
-      "matchesMore": "Coinciden {count}+ tarjetas",
-      "related": "{count, plural, one {# relacionada por significado} other {# relacionadas por significado}}",
       "hideRelated": "Ocultar relacionadas",
       "showRelated": "Mostrar relacionadas",
       "noMatchesFor": "Ninguna tarjeta coincide con «{query}»",

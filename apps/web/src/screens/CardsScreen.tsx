@@ -12,7 +12,7 @@ import { AddCardButton } from "@/components/forms/AddCardActions";
 import { useSaveSearchAsNote } from "@/components/forms/useSaveNote";
 import { MasonryGrid, type MasonryGridHandle } from "@/components/grids";
 import { CardsSearchHeader } from "@/components/search";
-import { SearchResultsSummary } from "@/components/search/SearchResultsSummary";
+import { RelatedResultsToggle } from "@/components/search/RelatedResultsToggle";
 import { toast } from "@/components/ui/toast";
 import { useCardModalFilterActions } from "@/hooks/useCardModalFilterActions";
 import {
@@ -246,13 +246,8 @@ export function CardsScreen({
     tagFilter,
     timeFilter,
   } = searchController;
-  const {
-    displayCards,
-    exactCount,
-    relatedCount,
-    setShowRelated,
-    showRelated,
-  } = useSearchResults(searchController, cards, { isPlaceholderData });
+  const { displayCards, relatedCount, setShowRelated, showRelated } =
+    useSearchResults(searchController, cards, { isPlaceholderData });
   const viewHasHiddenCards = useViewHasHiddenCards({
     asks:
       displayCards.length === 0 &&
@@ -507,10 +502,10 @@ export function CardsScreen({
     gridView = "archive";
   }
   const isTrashView = view === "trash" && !isFolderView;
-  const showsResultCount =
+  const showsRelatedToggle =
     !showVaultSetup &&
     (isSmartFolder || !hasNoSearchFilters) &&
-    (displayCards.length > 0 || relatedCount > 0) &&
+    relatedCount > 0 &&
     !cardsPending;
 
   const content = (
@@ -557,12 +552,9 @@ export function CardsScreen({
 
       {showVaultSetup ? <VaultSetupState /> : null}
 
-      {showsResultCount ? (
-        <SearchResultsSummary
-          exactCount={exactCount}
-          hasMore={cardsHaveMore}
+      {showsRelatedToggle ? (
+        <RelatedResultsToggle
           onShowRelatedChange={setShowRelated}
-          relatedCount={relatedCount}
           showRelated={showRelated}
         />
       ) : null}

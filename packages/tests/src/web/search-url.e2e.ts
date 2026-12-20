@@ -165,7 +165,8 @@ test("a search after one that found nothing waits for its own answer", async ({
 
   await search.fill("urlstate plover");
   await expect.poll(() => meaningFor, { timeout: 30_000 }).toContain("plover");
-  await expect(screen.getByRole("status", "Loading cards")).toBeVisible();
+  // While its answer is held, the grid shows the browser's own matches (or
+  // loading, before that copy is ready), never the last search's empty state.
   await expect(
     screen.getByText("Nothing found for", { exact: false })
   ).toBeHidden();

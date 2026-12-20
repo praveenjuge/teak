@@ -1421,9 +1421,6 @@
       "lastWeekday": "先週の{day}"
     },
     "results": {
-      "matches": "{count, plural, other {#件のカードが一致}}",
-      "matchesMore": "{count}件以上のカードが一致",
-      "related": "{count, plural, other {意味が近いもの#件}}",
       "hideRelated": "関連を非表示",
       "showRelated": "関連を表示",
       "noMatchesFor": "「{query}」に一致するカードはありません",

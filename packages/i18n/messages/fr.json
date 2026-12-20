@@ -1421,9 +1421,6 @@
       "lastWeekday": "{day} dernier"
     },
     "results": {
-      "matches": "{count, plural, one {# fiche correspond} other {# fiches correspondent}}",
-      "matchesMore": "{count}+ fiches correspondent",
-      "related": "{count, plural, one {# proche par le sens} other {# proches par le sens}}",
       "hideRelated": "Masquer les proches",
       "showRelated": "Afficher les proches",
       "noMatchesFor": "Aucune fiche ne correspond à « {query} »",

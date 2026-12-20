@@ -84,7 +84,6 @@ describe("Link transcripts", () => {
 
     await gotoApp(browser, "/");
     const search = screen.getByRole("combobox");
-    const matches = screen.getByRole("status");
     const searchFor = async (phrase: string) => {
       await screen.getByRole("button", "Clear all").click();
       await search.fill(phrase);
@@ -93,14 +92,12 @@ describe("Link transcripts", () => {
 
     await search.fill("hermit crab");
     await search.press("Enter");
-    await expect(matches).toHaveText("1 card matches", { timeout: 30_000 });
-    await expect(episode).toBeVisible();
+    await expect(episode).toBeVisible({ timeout: 30_000 });
     await expect(lecture).toBeHidden();
     await expect(spotify).toBeHidden();
 
     await searchFor("velvet harbor theorem");
-    await expect(matches).toHaveText("1 card matches", { timeout: 30_000 });
-    await expect(lecture).toBeVisible();
+    await expect(lecture).toBeVisible({ timeout: 30_000 });
     await expect(episode).toBeHidden();
 
     const youtube = await seededCard(
