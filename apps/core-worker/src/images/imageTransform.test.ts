@@ -5,6 +5,7 @@ import {
   buildImageSourceSigningPayload,
   hmacSha256Hex,
 } from "../protocol";
+import { localRendererPool } from "../test/localRenderer";
 import { FakeBucket, makePng, withObjectGates } from "../test/testsupport";
 import { handleImageRequest, handleImageSourceRequest } from "./imageTransform";
 
@@ -225,5 +226,34 @@ describe("Cloudflare image transformations", () => {
     );
 
     expect(response.status).toBe(413);
+  });
+
+  test("draws an SVG tile in the media renderer and serves it as a PNG", async () => {
+    const bucket = new FakeBucket();
+    bucket.objects.set(SVG_KEY, {
+      bytes: new TextEncoder().encode(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600"><rect width="1200" height="600" fill="#00ff00"/></svg>`
+      ),
+      httpMetadata: { contentType: "image/svg+xml" },
+    });
+    const renderer = localRendererPool();
+    const request = await signedImageRequest("grid", "image/webp", SVG_KEY);
+    const response = await handleImageRequest(
+      request,
+      withObjectGates({
+        BUCKET: bucket as unknown as R2Bucket,
+        FILES_SIGNING_SECRET: SECRET,
+        MEDIA_RENDERER: renderer.namespace,
+      }),
+      undefined,
+      NOW
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/png");
+    const png = new Uint8Array(await response.arrayBuffer());
+    const view = new DataView(png.buffer);
+    expect([view.getUint32(16), view.getUint32(20)]).toEqual([512, 256]);
+    expect(renderer.calls.map((call) => call.path)).toEqual(["/svg?edge=512"]);
   });
 });

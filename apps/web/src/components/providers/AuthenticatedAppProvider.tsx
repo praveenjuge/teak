@@ -1,3 +1,4 @@
+import { englishMessages } from "@teak/i18n";
 import type { ReactNode } from "react";
 import { GlobalFileDropProvider } from "@/components/providers/GlobalFileDropProvider";
 import type { AppSessionResult } from "@/lib/appSession";
@@ -28,7 +29,7 @@ export default function AuthenticatedAppProvider({
   return (
     <LocaleProvider
       initialLocale={session.locale}
-      initialMessages={session.messages}
+      initialMessages={session.messages ?? englishMessages}
     >
       <AppDataProvider
         initialAuth={session.initialAuth}

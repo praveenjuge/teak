@@ -1,7 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { Effect } from "effect";
 import type { CoreEnv as Env } from "../index";
-import { FakeBucket, makePng } from "../test/testsupport";
+import { localRendererPool } from "../test/localRenderer";
+import {
+  FakeBucket,
+  fakeRendererPool,
+  JPEG_BYTES,
+  makePng,
+  rendererError,
+  rendererResponse,
+} from "../test/testsupport";
 import { analyzeImage, imageAnalysis } from "./imageAnalysis";
 import { SvgRenderFailed } from "./svg";
 
@@ -90,6 +98,82 @@ describe("image analysis", () => {
     ).rejects.toThrow("image_dimensions_missing");
   });
 
+  test("a sample Image Resizing sent as a JPEG gets its colours from the renderer", async () => {
+    const bucket = new FakeBucket();
+    bucket.objects.set(KEY, {
+      bytes: makePng(80, 60),
+      httpMetadata: { contentType: "image/png" },
+    });
+    const renderer = fakeRendererPool(() =>
+      rendererResponse({ palette: ["#123456"] })
+    );
+    const env = {
+      BUCKET: bucket as unknown as R2Bucket,
+      FILES_SIGNING_SECRET: "secret",
+      MEDIA_RENDERER: renderer.namespace,
+    } as Env;
+    const imageFetch = ((
+      _input: RequestInfo | URL,
+      init?: RequestInit & { cf?: { image?: Record<string, unknown> } }
+    ) =>
+      Promise.resolve(
+        init?.cf?.image?.format === "json"
+          ? Response.json({ original: { height: 60, width: 80 } })
+          : new Response(JPEG_BYTES, {
+              headers: { "content-type": "image/jpeg" },
+            })
+      )) as unknown as typeof fetch;
+
+    const result = await analyzeImage(
+      env,
+      KEY,
+      "https://files.teakvault.com",
+      imageFetch,
+      1_800_000_000
+    );
+
+    expect(result).toMatchObject({
+      height: 60,
+      palette: ["#123456"],
+      width: 80,
+    });
+    expect(renderer.calls.map((call) => call.path)).toEqual([
+      "/animation/palette?frames=1",
+    ]);
+  });
+
+  test("a sample neither the Worker nor the renderer reads has no colours", async () => {
+    const bucket = new FakeBucket();
+    bucket.objects.set(KEY, {
+      bytes: makePng(80, 60),
+      httpMetadata: { contentType: "image/png" },
+    });
+    const env = {
+      BUCKET: bucket as unknown as R2Bucket,
+      FILES_SIGNING_SECRET: "secret",
+      MEDIA_RENDERER: fakeRendererPool(() => rendererError(415, "unsupported"))
+        .namespace,
+    } as Env;
+    const imageFetch = ((
+      _input: RequestInfo | URL,
+      init?: RequestInit & { cf?: { image?: Record<string, unknown> } }
+    ) =>
+      Promise.resolve(
+        init?.cf?.image?.format === "json"
+          ? Response.json({ original: { height: 60, width: 80 } })
+          : new Response(new Uint8Array([1, 2, 3]))
+      )) as unknown as typeof fetch;
+
+    const result = await analyzeImage(
+      env,
+      KEY,
+      "https://files.teakvault.com",
+      imageFetch,
+      1_800_000_000
+    );
+    expect(result).toMatchObject({ height: 60, palette: [], width: 80 });
+  });
+
   test("rasterizes SVG sources for original dimensions and palette", async () => {
     const bucket = new FakeBucket();
     bucket.objects.set(SVG_KEY, {
@@ -98,9 +182,11 @@ describe("image analysis", () => {
       ),
       httpMetadata: { contentType: "application/xml" },
     });
+    const renderer = localRendererPool();
     const env = {
       BUCKET: bucket as unknown as R2Bucket,
       FILES_SIGNING_SECRET: "secret",
+      MEDIA_RENDERER: renderer.namespace,
     } as Env;
 
     const result = await analyzeImage(
@@ -113,6 +199,9 @@ describe("image analysis", () => {
 
     expect(result).toMatchObject({ height: 80, width: 120 });
     expect(result.palette).toContain("#FF0000");
+    expect(renderer.calls.map((call) => call.path)).toEqual([
+      "/svg?edge=64&palette=1",
+    ]);
   });
 });
 
@@ -126,6 +215,7 @@ describe("imageAnalysis failures", () => {
     const env = {
       BUCKET: bucket as unknown as R2Bucket,
       FILES_SIGNING_SECRET: "secret",
+      MEDIA_RENDERER: localRendererPool().namespace,
     } as Env;
     const failure = await Effect.runPromise(
       Effect.flip(

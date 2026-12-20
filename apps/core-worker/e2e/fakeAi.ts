@@ -224,3 +224,4 @@ export class FakeVectorize extends WorkerEntrypoint {
 }
 
 export { FakeLinkFetcher } from "./fakeLinkFetcher";
+export { FakeMediaRenderer } from "./fakeMediaRenderer";

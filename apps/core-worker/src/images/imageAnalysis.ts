@@ -1,5 +1,13 @@
 import { Data, Effect } from "effect";
+import { RENDERER_JOBS } from "../../container/src/protocol";
 import type { CoreEnv as Env } from "../index";
+import type { ContainerError } from "../media/containerPool";
+import { readPalette } from "../media/mediaJobs";
+import {
+  RendererBadRequest,
+  RendererDeclined,
+  renderer,
+} from "../media/rendererClient";
 import { OpFailure, runOpEffect } from "../opFailure";
 import { FilesBucket, type R2ReadFailed } from "../services";
 import { type ExifFacts, readExifFacts } from "./exif";
@@ -18,6 +26,7 @@ import {
   type StoredSvgError,
   storedSvg,
 } from "./svg";
+import { bytesSource } from "./svgRenderer";
 
 export interface ImageAnalysisResult {
   exif?: ExifFacts;
@@ -56,24 +65,47 @@ export class ImageSampleFailed extends Data.TaggedError("ImageSampleFailed")<{
 }> {}
 
 export type ImageAnalysisError =
+  | ContainerError
   | ImageFetchFailed
   | ImageSampleFailed
   | StoredSvgError;
 
-const samplePalette = (bytes: Uint8Array) =>
+/**
+ * The colours of the 64 px sample: read in plain JavaScript when it is a PNG
+ * the Worker decodes, which is most of them. Image Resizing can answer in
+ * another format (a JPEG or WebP), so anything else goes to the media
+ * renderer (ffmpeg). A sample even that can't read has no colours; an
+ * unreachable renderer fails, so the run retries.
+ */
+const samplePalette = (env: Env, bytes: Uint8Array) =>
   paletteFromPng(bytes).pipe(
-    Effect.mapError(({ cause }) => new ImageSampleFailed({ cause }))
+    Effect.catch(() =>
+      renderer(env, {
+        openSource: bytesSource(bytes, "application/octet-stream"),
+        outputs: {},
+        path: `${RENDERER_JOBS.animationPalette.path}?frames=1`,
+        timeoutMs: RENDERER_JOBS.animationPalette.wallClockMs,
+      }).pipe(
+        Effect.map(({ manifest }) => readPalette(manifest.palette) ?? []),
+        Effect.catchIf(
+          (error) =>
+            error instanceof RendererDeclined ||
+            error instanceof RendererBadRequest,
+          () => Effect.succeed([] as string[])
+        )
+      )
+    )
   );
 
 const svgAnalysis = (
   env: Env,
   sourceKey: string
-): Effect.Effect<ImageAnalysisResult, StoredSvgError | ImageSampleFailed> =>
+): Effect.Effect<ImageAnalysisResult, StoredSvgError> =>
   Effect.gen(function* () {
-    const rendered = yield* storedSvg(env.BUCKET, sourceKey, 64);
+    const rendered = yield* storedSvg(env, sourceKey, 64, { palette: true });
     return {
       height: rendered.originalHeight,
-      palette: yield* samplePalette(rendered.bytes),
+      palette: rendered.palette ?? [],
       width: rendered.originalWidth,
     };
   });
@@ -110,7 +142,10 @@ const rasterDimensions = (
     return { height: probed.height, width: probed.width };
   });
 
-/** An image's dimensions, palette and EXIF facts; SVGs drawn with resvg. */
+/**
+ * An image's dimensions, palette and EXIF facts; SVGs drawn with resvg in
+ * the media renderer.
+ */
 export const imageAnalysis = (
   env: Env,
   sourceKey: string,
@@ -162,6 +197,7 @@ export const imageAnalysis = (
       ...dimensions,
       ...(exif ? { exif } : {}),
       palette: yield* samplePalette(
+        env,
         new Uint8Array(
           yield* Effect.tryPromise({
             try: () => sampleResponse.arrayBuffer(),

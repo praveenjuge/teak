@@ -111,3 +111,15 @@ export function pdfTextParams(query: URLSearchParams): PdfTextParams {
     maxChars: intParam(query, "maxChars", 524_288, 1, 4_194_304),
   };
 }
+
+export interface SvgParams {
+  edge: number;
+  palette: boolean;
+}
+
+export function svgParams(query: URLSearchParams): SvgParams {
+  return {
+    edge: intParam(query, "edge", 2048, 1, 2048),
+    palette: intParam(query, "palette", 0, 0, 1) === 1,
+  };
+}

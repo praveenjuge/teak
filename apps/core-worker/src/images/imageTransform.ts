@@ -19,7 +19,7 @@ import {
 import { FilesBucket, type R2ReadFailed, runThrowingCause } from "../services";
 import { imagesBindingOutput } from "./imagesBinding";
 import { isSvgObject, MAX_SVG_SOURCE_BYTES } from "./svg";
-import { renderSvgToPng } from "./wasm";
+import { renderSvgToPng } from "./svgRenderer";
 
 const IMAGE_URL_MAX_TTL_SECONDS = 8 * 24 * 60 * 60;
 const SOURCE_URL_TTL_SECONDS = 5 * 60;
@@ -280,6 +280,7 @@ const serveR2Object = Effect.fn("serveR2Object")(function* (
 });
 
 const serveSvg = Effect.fn("serveSvg")(function* (
+  env: Env,
   key: string,
   rendition: FilesImageRendition,
   method: string
@@ -292,11 +293,12 @@ const serveSvg = Effect.fn("serveSvg")(function* (
     yield* Effect.promise(() => object.body.cancel());
     return status(413);
   }
-  const svg = yield* Effect.promise(() => object.text());
+  const svg = yield* Effect.promise(() => object.arrayBuffer());
   const rendered = yield* renderSvgToPng(
-    svg,
+    env,
+    new Uint8Array(svg),
     IMAGE_RENDITIONS[rendition].edge
-  ).pipe(Effect.catch((error) => Effect.die(error.cause)));
+  ).pipe(Effect.orDie);
   const headers = imageHeaders("image/png");
   headers.set("Content-Length", String(rendered.bytes.byteLength));
   return new Response(method === "HEAD" ? null : rendered.bytes, { headers });
@@ -467,6 +469,7 @@ export const imageResponse = Effect.fn("imageResponse")(function* (
       }
     }
     const response = yield* serveSvg(
+      env,
       parsed.key,
       parsed.rendition,
       request.method
