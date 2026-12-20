@@ -1,4 +1,5 @@
 import type { V1Schema } from "@teak/api/operations";
+import type { CardTileText } from "@teak/shared/cardTileText";
 import type { CardType } from "@teak/shared/constants";
 import { type FileFormat, inferFileFormat } from "@teak/shared/fileFormats";
 import {
@@ -13,7 +14,7 @@ import {
   Volume2,
 } from "vadivam-react";
 import { type LinkTitleTranslator, resolveLinkTitle } from "./linkTitle";
-import { markdownToPlainText } from "./markdownToPlainText";
+import { loadedMarkdownTools, roughPlainText } from "./markdownLater";
 
 /**
  * A card as `/v1` sends it to the app: a list's card (the grid, pins) with
@@ -23,7 +24,11 @@ import { markdownToPlainText } from "./markdownToPlainText";
 export type ClientCard = Omit<
   V1Schema<"CardListItem"> & Partial<V1Schema<"Card">>,
   "type"
-> & { type: CardType };
+> & {
+  /** On grid pages only, for the web app (`@teak/api/webOnly`). */
+  tileText?: CardTileText;
+  type: CardType;
+};
 
 type StagePadding =
   | string
@@ -163,6 +168,7 @@ interface TitledCard extends FileCard {
   linkPreviewTitle?: string | null;
   metadataTitle?: string | null;
   metadataTitleEdited?: boolean;
+  tileText?: CardTileText;
   type?: string;
   url?: string | null;
 }
@@ -194,10 +200,16 @@ export const cardTitle = (
   if (isFileCardType(card.type)) {
     return card.metadataTitle || card.fileName || "";
   }
-  return (
-    card.metadataTitle ||
-    markdownToPlainText(card.content?.trim().split("\n", 1)[0]).trim()
-  );
+  if (card.metadataTitle) {
+    return card.metadataTitle;
+  }
+  if (card.tileText) {
+    return card.tileText.title ?? "";
+  }
+  const tools = loadedMarkdownTools();
+  return tools
+    ? tools.contentTitle(card.content)
+    : roughPlainText(card.content?.trim().split("\n", 1)[0]);
 };
 
 export interface ProcessingStage {

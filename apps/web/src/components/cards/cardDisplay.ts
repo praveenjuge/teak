@@ -3,7 +3,6 @@ import { hexToRgb } from "@teak/shared/utils/colorUtils";
 import type { CSSProperties } from "react";
 import { processingStage } from "@/lib/cardTypes";
 import { formatClockTime } from "@/lib/clockTime";
-import { startsWithTable } from "@/lib/markdownToPlainText";
 
 const CARD_RINGS =
   "group-has-[[data-slot=card]:focus-visible]/card:ring-2 group-has-[[data-slot=card]:focus-visible]/card:ring-ring group-has-[[data-slot=card]:focus-visible]/card:ring-offset-2 group-has-[[data-slot=card]:focus-visible]/card:ring-offset-background group-data-[selected]/card:ring-2 group-data-[selected]/card:ring-primary! group-data-[selected]/card:ring-offset-2 group-data-[selected]/card:ring-offset-background";
@@ -86,22 +85,6 @@ export function readableTextOn(hex: string): "black" | "white" {
   const luminance =
     0.2126 * channel(rgb.r) + 0.7152 * channel(rgb.g) + 0.0722 * channel(rgb.b);
   return luminance > 0.179 ? "black" : "white";
-}
-
-const MAX_NOTE_PREVIEW_SOURCE = 4000;
-
-export function splitNotePreview(content?: string | null): {
-  body: string;
-  heading?: string;
-} {
-  const source = (content ?? "").slice(0, MAX_NOTE_PREVIEW_SOURCE).trim();
-  const breakAt = source.search(/\n\s*\n|\n/);
-  if (breakAt === -1 || startsWithTable(source)) {
-    return { body: source };
-  }
-  const heading = source.slice(0, breakAt).trim();
-  const body = source.slice(breakAt).trim();
-  return body ? { heading, body } : { body: heading };
 }
 
 export function formatDuration(seconds?: number | null): string | undefined {

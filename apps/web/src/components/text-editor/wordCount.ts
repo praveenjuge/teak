@@ -1,5 +1,5 @@
 import type { TeakTranslator } from "@teak/i18n";
-import { markdownToPlainText } from "../../lib/markdownToPlainText";
+import { markdownToPlainText } from "@teak/shared/markdownPlainText";
 
 const segmenter =
   typeof Intl.Segmenter === "function"

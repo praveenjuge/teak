@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import { splitNotePreview } from "@teak/shared/cardTileText";
 import {
   formatDuration,
   getFileFormatBadge,
   isCardProcessing,
   mediaAspectRatio,
   readableTextOn,
-  splitNotePreview,
 } from "../cardDisplay";
 
 describe("getFileFormatBadge", () => {

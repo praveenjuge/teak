@@ -10,10 +10,24 @@ import {
   type Ref,
   useState,
 } from "react";
+import { loadedMarkdownTools, markdownTools } from "@/lib/markdownLater";
+import { fire } from "@/lib/scoped";
 import { extractFilesFromDataTransfer } from "@/lib/upload/fileDrop";
 import { cn } from "@/lib/utils";
-import { escapeTypedHtml } from "./typedHtml";
+import { escapeOutsideCodeSpans } from "./typedHtmlSpans";
 import type { MarkdownTextEditorProps } from "./types";
+
+/**
+ * Typed HTML escaped as the editor would (`typedHtml.ts`), or, before the
+ * Markdown tools have loaded, outside code spans only.
+ */
+const escapeTypedHtml = (source: string): string => {
+  if (!source.includes("<")) {
+    return source;
+  }
+  const tools = loadedMarkdownTools();
+  return tools ? tools.escapeTypedHtml(source) : escapeOutsideCodeSpans(source);
+};
 
 export interface StandInFocus {
   current: boolean;
@@ -122,6 +136,8 @@ export function MarkdownStandIn({
       }}
       onFocus={() => {
         focus.current = true;
+        // Typing starts now: fetch the tools that escape typed HTML.
+        fire(markdownTools);
         onFocus?.();
       }}
       onKeyDown={handleKeyDown}

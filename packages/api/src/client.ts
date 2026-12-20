@@ -1,9 +1,9 @@
-import { Context, Data, Effect, Layer, Schema } from "effect";
+import { Context, Data, Effect, Layer, Result, Schema } from "effect";
 import {
   HttpClient,
   type HttpClientError,
   HttpClientRequest,
-  type HttpClientResponse,
+  HttpClientResponse,
 } from "effect/http";
 import {
   HttpApi,
@@ -22,6 +22,11 @@ import {
 } from "./httpApi";
 import { explainFirstIssue } from "./issues";
 import { V1TracePropagation } from "./tracePropagation";
+import {
+  hasWebOnlyFields,
+  withoutWebOnlyFields,
+  withWebOnlyFields,
+} from "./webOnly";
 
 // A typed `/v1` client made from `TeakApi` with `HttpApiClient`: the web
 // app, the SDK and the CLI send every call through it. The contract builds
@@ -201,10 +206,39 @@ const isUndeclaredStatus = (error: unknown) =>
     "undeclared status code";
 
 /**
+ * `readContractAnswer` for an operation whose answer can hold the web app's
+ * own keys (`./webOnly.ts`): decoded without them, then given them back.
+ */
+const readAnswer = (
+  id: PublicApiOperationId,
+  response: HttpClientResponse.HttpClientResponse
+) =>
+  hasWebOnlyFields(id)
+    ? Effect.gen(function* () {
+        const text = yield* response.text;
+        const parsed = Result.try(() => JSON.parse(text) as unknown);
+        const { body, extras } = Result.isSuccess(parsed)
+          ? withoutWebOnlyFields(id, parsed.success)
+          : { body: undefined, extras: new Map() };
+        const decoded = yield* readContractAnswer(
+          id,
+          HttpClientResponse.fromWeb(
+            response.request,
+            new Response(extras.size > 0 ? JSON.stringify(body) : text, {
+              headers: response.headers,
+              status: response.status,
+            })
+          )
+        );
+        return withWebOnlyFields(decoded, extras);
+      })
+    : readContractAnswer(id, response);
+
+/**
  * The answer decoded by the contract, or as sent where it doesn't fit: a
  * body the schema refuses, or a 2xx status it doesn't name.
  */
-const readAnswer = (
+const readContractAnswer = (
   id: PublicApiOperationId,
   response: HttpClientResponse.HttpClientResponse
 ) =>

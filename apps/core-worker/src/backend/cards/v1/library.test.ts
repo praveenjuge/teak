@@ -63,6 +63,23 @@ describe("the library grid", () => {
     ).toBe(content);
   });
 
+  test("a grid preview carries a word tile's plain text for the web app", async () => {
+    const id = await create({
+      content: "# Groceries\n\n**Oat** milk, _lemons_",
+    });
+    const [tile] = (await library("?gridPreview=true")).body.items;
+    expect(tile).toMatchObject({
+      id,
+      tileText: {
+        body: "Oat milk, lemons",
+        heading: "Groceries",
+        title: "Groceries",
+      },
+    });
+    const [full] = (await library("")).body.items;
+    expect(full).not.toHaveProperty("tileText");
+  });
+
   test("the grid's first page shows a write made after it was read", async () => {
     const ids = (page: { body: { items: { id: string }[] } }) =>
       page.body.items.map((item) => item.id);

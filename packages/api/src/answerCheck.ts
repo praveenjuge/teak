@@ -4,6 +4,7 @@ import { leafMessage, leaves } from "./issues";
 import type { ApiOperation } from "./openapi/build";
 import { API_OPERATIONS } from "./openapi/document";
 import { ApiError } from "./schemas/meta";
+import { withoutWebOnlyFields } from "./webOnly";
 
 // Whether an answer the API gave is what the contract says it gives: the
 // success schema for a 2xx, `ApiError` for anything else. A typed client
@@ -63,7 +64,9 @@ export const checkV1Answer = (
   if (!decode) {
     return [];
   }
-  const exit = decode(body);
+  const exit = decode(
+    status < 300 ? withoutWebOnlyFields(id, body).body : body
+  );
   if (Exit.isSuccess(exit)) {
     return [];
   }

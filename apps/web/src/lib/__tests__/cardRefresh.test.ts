@@ -193,6 +193,31 @@ test("a long note's server copy stays an excerpt in a list", () => {
   expect("contentIsExcerpt" in shortNote).toBe(false);
 });
 
+test("a tile keeps the server's tile text until its words change", () => {
+  const tileText = { body: "Oat milk", heading: "Groceries" };
+  const held = card({
+    id: "a",
+    content: "Groceries\nOat milk",
+    tileText,
+    type: "text",
+  });
+  const favorited = mergedCard(
+    held,
+    card({
+      id: "a",
+      content: "Groceries\nOat milk",
+      isFavorited: true,
+      type: "text",
+    })
+  );
+  expect(favorited.tileText).toEqual(tileText);
+  const edited = mergedCard(
+    held,
+    card({ id: "a", content: "Groceries\nLemons", type: "text" })
+  );
+  expect("tileText" in edited).toBe(false);
+});
+
 test("a new card takes its placeholder's place, and only an out-of-order list reads again", () => {
   const store = makeAppStore({ retry: false });
   const placeholder = "0b6f5a52-6a4d-4c7e-9a43-2f0f3c3f8a11";

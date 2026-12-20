@@ -7,11 +7,8 @@ import { MANUAL_CLOSE_TOAST_OPTIONS } from "@/constants/toast";
 import { useCreateNote } from "@/hooks/useCardMutations";
 import { useServerErrors } from "@/hooks/useServerErrors";
 import { useUpgradeAction } from "@/hooks/useUpgradeAction";
+import { markdownTools } from "@/lib/markdownLater";
 import { fire } from "@/lib/scoped";
-import {
-  noteCaptureSavedMessage,
-  prepareNoteCapture,
-} from "../text-editor/noteCapture";
 
 export interface SaveNoteOptions {
   onOpenCard?: (cardId: string) => void;
@@ -54,10 +51,15 @@ export function useSaveNote({ onOpenCard, onSuccess }: SaveNoteOptions = {}) {
 
   const restoreFromTrash = useCallback(
     (text: string, toastId: string, onRestored?: () => void) =>
-      Effect.suspend(() => {
+      Effect.gen(function* () {
         toast.loading(t("restoring"), { id: toastId });
+        const { noteCaptureSavedMessage, prepareNoteCapture } =
+          yield* markdownTools;
         const capture = prepareNoteCapture(text);
-        return createCard({ ...capture, trashedDuplicate: "restore" }).pipe(
+        return yield* createCard({
+          ...capture,
+          trashedDuplicate: "restore",
+        }).pipe(
           Effect.match({
             onFailure: (error) => {
               console.error("Failed to restore card:", error);
@@ -88,7 +90,7 @@ export function useSaveNote({ onOpenCard, onSuccess }: SaveNoteOptions = {}) {
       text: string,
       { onNotSaved, onRestored, via = "text_form" }: SaveNoteCallbacks = {}
     ): Effect.Effect<boolean> =>
-      Effect.suspend(() => {
+      Effect.gen(function* () {
         const toastId = toast.loading(
           navigator.onLine ? tc("saving") : t("savingOffline")
         );
@@ -97,8 +99,13 @@ export function useSaveNote({ onOpenCard, onSuccess }: SaveNoteOptions = {}) {
           source: "web",
           via,
         });
+        const { noteCaptureSavedMessage, prepareNoteCapture } =
+          yield* markdownTools;
         const capture = prepareNoteCapture(text);
-        return createCard({ ...capture, trashedDuplicate: "report" }).pipe(
+        return yield* createCard({
+          ...capture,
+          trashedDuplicate: "report",
+        }).pipe(
           Effect.match({
             onFailure: (error) => {
               console.error("Failed to create card:", error);

@@ -1,9 +1,8 @@
 import { useTranslations } from "@teak/i18n/react";
 import { hostForDisplay, normalizeUrlHost } from "@teak/shared/utils/urlHost";
 import type { ReactNode } from "react";
-import { markdownToPlainText } from "../../lib/markdownToPlainText";
 import { cn } from "../../lib/utils";
-import { CARD_TILE, readableTextOn, splitNotePreview } from "./cardDisplay";
+import { CARD_TILE, readableTextOn } from "./cardDisplay";
 import {
   AudioCardBody,
   DocumentCardBody,
@@ -12,6 +11,7 @@ import {
 } from "./FileCardBody";
 import { LinkCardBody } from "./LinkCardBody";
 import type { LinkCardImage } from "./linkCardImage";
+import { useTileText } from "./tileText";
 import type { CardWithUrls } from "./types";
 
 /** Links and documents name themselves in a footer; every other card doesn't. */
@@ -70,9 +70,9 @@ export function CardBody({ card, isPriority, link, marks }: CardBodyProps) {
 const WORDS_TILE = `${CARD_TILE} flex flex-col p-4`;
 
 function TextCardBody({ card }: { card: CardWithUrls }) {
-  const { heading, body } = splitNotePreview(card.content);
-  const headingText = markdownToPlainText(heading);
-  const bodyText = markdownToPlainText(body) || card.fileName;
+  const tile = useTileText(card);
+  const headingText = tile.heading;
+  const bodyText = tile.body || card.fileName;
   const t = useTranslations("cards.body");
   if (!(headingText || bodyText)) {
     return (
@@ -131,7 +131,7 @@ function SourceFooter({ sourceUrl }: { sourceUrl?: string }) {
 }
 
 function QuoteCardBody({ card }: { card: CardWithUrls }) {
-  const quote = markdownToPlainText(card.content);
+  const quote = useTileText(card).body;
   return (
     <figure className={cn(WORDS_TILE, "m-0 justify-center")}>
       <span
@@ -184,13 +184,14 @@ function PaletteCardBody({ colors }: { colors: Array<{ hex: string }> }) {
 }
 
 function PlainCardBody({ card }: { card: CardWithUrls }) {
+  const tile = useTileText(card);
   return (
     <div className={WORDS_TILE}>
       <p
         className="line-clamp-5 text-[13px] font-medium break-words"
         dir="auto"
       >
-        {markdownToPlainText(card.content) || card.fileName}
+        {tile.body || card.fileName}
       </p>
     </div>
   );

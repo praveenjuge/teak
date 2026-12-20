@@ -20,6 +20,7 @@ import { useUpgradeAction } from "@/hooks/useUpgradeAction";
 import { v1Mutation } from "@/lib/appQueries";
 import { useMutation } from "@/lib/appStore";
 import { NEW_NOTE_COMPOSER_ATTRIBUTE } from "@/lib/keyboardShortcuts";
+import { markdownTools, useMarkdownTools } from "@/lib/markdownLater";
 import { fire, useScoped, whenIdle } from "@/lib/scoped";
 import { cn } from "@/lib/utils";
 import { isRefusedWith } from "@/lib/v1Errors";
@@ -37,7 +38,6 @@ import {
   ShortcutKeys,
   ShortcutTooltip,
 } from "../shortcuts/ShortcutTooltip";
-import { extractLinkList } from "../text-editor/noteCapture";
 import { useFocusMode } from "../text-editor/useFocusMode";
 import { useComposer } from "./ComposerProvider";
 import { useSaveNote } from "./useSaveNote";
@@ -87,7 +87,11 @@ export function AddCardForm({
   const inlinePlaceholderText = basePlaceholderText;
   const focusPlaceholderText = basePlaceholderText;
   const hasContent = Boolean(content.trim());
-  const linkList = useMemo(() => extractLinkList(content), [content]);
+  const markdown = useMarkdownTools();
+  const linkList = useMemo(
+    () => markdown?.extractLinkList(content) ?? null,
+    [content, markdown]
+  );
   let saveLabel = tc("save");
   if (linkList && linkList.length > LINK_PASTE_LIMIT) {
     saveLabel = t("saveFirstLinks", { count: LINK_PASTE_LIMIT });
@@ -209,25 +213,27 @@ export function AddCardForm({
       if (!submittedContent.trim()) {
         return Effect.succeed(false);
       }
-      const links = extractLinkList(submittedContent);
-      if (links) {
-        return submitLinkList(submittedContent, links);
-      }
-      if (!canCreateCard) {
-        showUpgradeToast();
-        return Effect.succeed(false);
-      }
-      resetDraft();
-      return whileSaving(
-        saveNote(submittedContent, {
-          onNotSaved: () => restoreDraft(submittedContent),
-          onRestored: () => {
-            if (latestContent().trim() === submittedContent.trim()) {
-              resetDraft();
-            }
-          },
-        })
-      );
+      return Effect.flatMap(markdownTools, (tools) => {
+        const links = tools.extractLinkList(submittedContent);
+        if (links) {
+          return submitLinkList(submittedContent, links);
+        }
+        if (!canCreateCard) {
+          showUpgradeToast();
+          return Effect.succeed(false);
+        }
+        resetDraft();
+        return whileSaving(
+          saveNote(submittedContent, {
+            onNotSaved: () => restoreDraft(submittedContent),
+            onRestored: () => {
+              if (latestContent().trim() === submittedContent.trim()) {
+                resetDraft();
+              }
+            },
+          })
+        );
+      });
     });
 
   const handleTextSubmit = (e: React.FormEvent) => {

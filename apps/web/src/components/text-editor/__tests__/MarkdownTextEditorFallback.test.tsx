@@ -13,6 +13,8 @@ mock.module("../LoadedMarkdownTextEditor", () => ({
 const { act, useState } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { MarkdownTextEditor } = await import("../MarkdownTextEditor");
+const { Effect } = await import("effect");
+const { markdownTools } = await import("@/lib/markdownLater");
 
 let root: Root | undefined;
 
@@ -67,7 +69,10 @@ describe("the editor while it loads", () => {
     expect(onChange).toHaveBeenCalledWith("Draft and more");
   });
 
-  test("saves typed HTML as text, as the rich editor does", () => {
+  test("saves typed HTML as text, as the rich editor does", async () => {
+    // The stand-in escapes as the editor does once the Markdown tools,
+    // which it fetches on focus, have arrived.
+    await Effect.runPromise(markdownTools);
     const saved: string[] = [];
     function Composer() {
       const [note, setNote] = useState("");

@@ -32,6 +32,35 @@ describe("checkV1Answer", () => {
     expect(checkV1Answer("startExport", 409, { error: "x" })).not.toEqual([]);
   });
 
+  test("the web app's tile text on a grid page isn't drift", () => {
+    const tile = {
+      aiTags: [],
+      appUrl: "https://teak.test/app/card/c1",
+      createdAt: 1,
+      id: "c1",
+      isArchived: false,
+      isFavorited: false,
+      tags: [],
+      title: "Note",
+      type: "text",
+      updatedAt: 1,
+    };
+    const page = (item: object) => ({
+      items: [item],
+      pageInfo: { hasMore: false, nextCursor: null },
+    });
+    expect(
+      checkV1Answer(
+        "listLibraryCards",
+        200,
+        page({ ...tile, tileText: { body: "Hi" } })
+      )
+    ).toEqual([]);
+    expect(
+      checkV1Answer("listCards", 200, page({ ...tile, tileText: {} }))
+    ).not.toEqual([]);
+  });
+
   test("an empty answer has nothing to check", () => {
     expect(checkV1Answer("deleteHighlight", 204, null)).toEqual([]);
   });

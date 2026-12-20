@@ -156,6 +156,42 @@ describe("makeV1Client", () => {
     expect(drift).toEqual(["createCard: status 201 isn't in the contract"]);
   });
 
+  test("a grid page keeps the web app's tile text, which isn't in the contract", async () => {
+    const drift: string[] = [];
+    const tile = {
+      aiTags: [],
+      appUrl: "https://teak.test/app/card/c1",
+      createdAt: 1,
+      id: "c1",
+      isArchived: false,
+      isFavorited: false,
+      tags: [],
+      title: "Groceries",
+      type: "text",
+      updatedAt: 1,
+    };
+    const page = {
+      items: [
+        { ...tile, tileText: { heading: "Groceries", body: "Oat milk" } },
+        { ...tile, id: "c2" },
+      ],
+      pageInfo: { hasMore: false, nextCursor: null },
+    };
+    const { exit } = await run(
+      () => json(200, page),
+      (client) =>
+        client
+          .call("listLibraryCards", { query: { gridPreview: true } })
+          .pipe(
+            Effect.provideService(V1AnswerDrift, (id, problem) =>
+              drift.push(`${id}: ${problem}`)
+            )
+          )
+    );
+    expect(drift).toEqual([]);
+    expect(Exit.isSuccess(exit) ? exit.value : exit).toEqual(page as never);
+  });
+
   test("a body that isn't JSON is unreadable", async () => {
     const { exit } = await run(
       () => new Response("<html>", { status: 200 }),

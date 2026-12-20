@@ -1,4 +1,5 @@
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
+import { linkNoteText } from "@teak/shared/markdownPlainText";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import { Effect } from "effect";
@@ -19,7 +20,6 @@ import { US_ENGLISH_LOCALE } from "../../lib/englishTranslators";
 import { formatLinkByline } from "../../lib/linkByline";
 import { firstFile } from "../../lib/linkThumbnail";
 import { resolveLinkTitle } from "../../lib/linkTitle";
-import { linkNoteText } from "../../lib/markdownToPlainText";
 import { cn } from "../../lib/utils";
 import { shownScreenshotUrl } from "../cards/linkCardImage";
 import { ResilientMediaImage, SiteFavicon } from "../media";

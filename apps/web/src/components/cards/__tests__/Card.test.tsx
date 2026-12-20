@@ -180,6 +180,22 @@ describe("Cards/Card", () => {
     expect(image("image/svg+xml")).not.toContain("Copy image");
   });
 
+  test("draws a note's tile from the server's tile text when it came with one", () => {
+    const markup = renderMarkup(
+      <Card
+        card={
+          createLinkCard({
+            type: "text",
+            url: undefined,
+            content: "# Groceries\n\n**Oat** milk",
+            tileText: { body: "Oat milk, lemons", heading: "Groceries" },
+          }) as any
+        }
+      />
+    );
+    expect(markup).toContain("Oat milk, lemons");
+  });
+
   test("shows a note's angle brackets and ampersands as typed", () => {
     const markup = renderMarkup(
       <Card

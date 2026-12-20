@@ -1,9 +1,11 @@
 import type { Token, Tokens } from "marked";
 import { replaceCardLinkTokens } from "./cardLinks";
+import { cardOwnTitle } from "./cardOwnTitle";
 import { MAX_CARD_TITLE_LENGTH } from "./constants";
 import { decodeEntities, lexMarkdown, plainText } from "./markdownTokens";
 import { urlHostForDisplay } from "./utils/urlHost";
 
+export { cardOwnTitle } from "./cardOwnTitle";
 export { MAX_CARD_TITLE_LENGTH } from "./constants";
 
 const LONE_HIGH_SURROGATE = /[\uD800-\uDBFF]$/;
@@ -38,16 +40,6 @@ export const parseCardTitle = (value: unknown): ParsedCardTitle => {
   const title = truncateCardTitle(value);
   return title ? { kind: "title", title } : { kind: "clear" };
 };
-
-export const cardOwnTitle = (card: {
-  metadataTitle?: string | null;
-  metadataTitleEdited?: boolean;
-  previewTitle?: string | null;
-}): string | undefined =>
-  (card.metadataTitleEdited ? card.metadataTitle : undefined) ||
-  card.previewTitle ||
-  card.metadataTitle ||
-  undefined;
 
 const CONTENT_PREVIEW_LENGTH = 280;
 const LINE_BREAK = /\r?\n/;

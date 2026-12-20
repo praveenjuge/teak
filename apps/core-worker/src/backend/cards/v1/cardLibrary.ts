@@ -1,5 +1,6 @@
 import { CARD_LIST_INCLUDES, type CardListInclude } from "@teak/api/contract";
 import type { LibrarySearch } from "@teak/api/schemas/cardHelpers";
+import { cardTileText } from "@teak/shared/cardTileText";
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
 import { Effect } from "effect";
 import { contractQuery, decodeInput } from "../../reads/v1/appBacked";
@@ -28,8 +29,12 @@ const gridPreviewOf = (card: ReturnType<typeof serializeListCard>) => {
     filePreview: _filePreview,
     linkFacts: _linkFacts,
     notes: _notes,
-    ...tile
+    ...listed
   } = card;
+  // The web app draws word tiles from this plain text, so its first load
+  // needs no Markdown parser (`WEB_ONLY_ITEM_FIELDS` in @teak/api/webOnly).
+  const tileText = cardTileText(listed);
+  const tile = tileText ? { ...listed, tileText } : listed;
   if (!tile.content || tile.content.length <= GRID_EXCERPT_LENGTH) {
     return tile;
   }

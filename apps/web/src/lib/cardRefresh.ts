@@ -193,14 +193,33 @@ export const mergedCard = (
   previous: ClientCard,
   card: ClientCard
 ): ClientCard => {
-  const { contentIsExcerpt: _excerpt, ...kept } = previous;
+  // Tile text the server worked out for older words is dropped when the
+  // words change; the tile works it out again (`useTileText`).
+  const {
+    contentIsExcerpt: _excerpt,
+    tileText: heldTileText,
+    ...kept
+  } = previous;
   const row: Record<string, unknown> = {
     ...kept,
     ...(previous.contentIsExcerpt && typeof card.content !== "string"
       ? { contentIsExcerpt: true }
       : {}),
   };
+  const sameWords =
+    card.type === previous.type &&
+    (typeof card.content !== "string" ||
+      (previous.contentIsExcerpt
+        ? card.content.startsWith(previous.content ?? "")
+        : card.content === previous.content));
+  const tileText = card.tileText ?? (sameWords ? heldTileText : undefined);
+  if (tileText) {
+    row.tileText = tileText;
+  }
   for (const [name, value] of Object.entries(card)) {
+    if (name === "tileText") {
+      continue;
+    }
     if (!Object.hasOwn(previous, name)) {
       continue;
     }
