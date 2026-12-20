@@ -58,12 +58,22 @@ const subscribe = (listener: () => void) => {
   };
 };
 
+const stayNull = () => null;
+const ignore = () => () => undefined;
+
 /**
  * The tools once they've arrived. The server render and hydration always
- * see null, so the first paint is the same on both.
+ * see null, so the first paint is the same on both. Pass `needed: false`
+ * where nothing would change (a tile with the server's text): the tools'
+ * arrival re-renders every subscriber at once, outside any transition, so
+ * a part of the page still waiting on a lazy chunk would show its fallback.
  */
-export const useMarkdownTools = (): MarkdownTools | null =>
-  useSyncExternalStore(subscribe, loadedMarkdownTools, () => null);
+export const useMarkdownTools = (needed = true): MarkdownTools | null =>
+  useSyncExternalStore(
+    needed ? subscribe : ignore,
+    needed ? loadedMarkdownTools : stayNull,
+    stayNull
+  );
 
 const MAX_ROUGH_LENGTH = 500;
 const ENTITY = /&(lt|gt|amp|quot|#39|nbsp);/g;

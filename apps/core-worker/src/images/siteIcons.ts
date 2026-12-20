@@ -14,6 +14,8 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 import { discardBody, vendorHttpClient } from "../http/safeHttpClient";
 
 const ICON_SIZE = 64;
+// An icon is decoration: past this the app shows its globe instead.
+const FETCH_TIMEOUT = "4 seconds";
 const MAX_ICON_BYTES = 64 * 1024;
 const REFRESH_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
 const BROWSER_CACHE_CONTROL =
@@ -100,6 +102,11 @@ export interface SiteIconDeps {
   readonly bucket: R2Bucket;
   readonly cache: Cache | null;
   readonly fetch?: typeof globalThis.fetch;
+  /**
+   * A local stack (`isLocalDevWorker`): never asks Google, so tests don't
+   * wait on the internet; every site shows the globe.
+   */
+  readonly local?: boolean;
   readonly now?: () => number;
   readonly waitUntil: (promise: Promise<unknown>) => void;
 }
@@ -143,6 +150,12 @@ export const handleSiteIconRequest = Effect.fn("SiteIcons.serve")(function* (
     return response;
   };
 
+  if (deps.local) {
+    return new Response(null, {
+      status: 404,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
   const key = siteIconKey(host);
   const stored = yield* Effect.tryPromise(() => deps.bucket.get(key)).pipe(
     Effect.orElseSucceed(() => null)
@@ -153,11 +166,16 @@ export const handleSiteIconRequest = Effect.fn("SiteIcons.serve")(function* (
   }
 
   const fetched = yield* fetchIcon(host).pipe(
+    Effect.timeout(FETCH_TIMEOUT),
     Effect.provide(vendorHttpClient(deps.fetch)),
     Effect.result
   );
   if (fetched._tag === "Failure") {
-    yield* Effect.logWarning("site icon unavailable", fetched.failure.cause);
+    const { failure } = fetched;
+    yield* Effect.logWarning(
+      "site icon unavailable",
+      failure._tag === "SiteIconUnavailable" ? failure.cause : failure._tag
+    );
     // No icon to show for now: the app shows its globe, and asks again
     // next time (nothing keeps this answer).
     return stored
