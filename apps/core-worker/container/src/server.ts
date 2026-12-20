@@ -7,6 +7,7 @@ import { audioJob } from "./jobs/audio";
 import type { JobContext } from "./jobs/context";
 import { pdfPageJob, pdfTextJob } from "./jobs/pdf";
 import { probeJob } from "./jobs/probe";
+import { svgJob } from "./jobs/svg";
 import { animationPaletteJob, videoJob } from "./jobs/video";
 import { type JobResult, jobResponse } from "./manifest";
 import {
@@ -14,6 +15,7 @@ import {
   audioParams,
   pdfPageParams,
   pdfTextParams,
+  svgParams,
   videoParams,
 } from "./params";
 import {
@@ -22,6 +24,7 @@ import {
   RENDERER_PORT,
   RENDERER_PROTOCOL,
   type RendererJob,
+  SHARED_RENDERER_JOBS,
 } from "./protocol";
 
 const SPOOL_TIMEOUT_MS = 120_000;
@@ -38,6 +41,7 @@ const TIMEOUT_SCALE = timeoutScale(process.env.RENDERER_TIMEOUT_SCALE);
 type Job = (ctx: JobContext) => Effect.Effect<JobResult, JobError>;
 interface Route {
   prepare: (query: URLSearchParams) => Job;
+  shared: boolean;
   wallClockMs: number;
 }
 
@@ -59,6 +63,10 @@ const PREPARE: Record<RendererJob, Route["prepare"]> = {
     return (ctx) => pdfTextJob(ctx, params);
   },
   probe: () => probeJob,
+  svg: (query) => {
+    const params = svgParams(query);
+    return (ctx) => svgJob(ctx, params);
+  },
   video: (query) => {
     const params = videoParams(query);
     return (ctx) => videoJob(ctx, params);
@@ -68,7 +76,11 @@ const PREPARE: Record<RendererJob, Route["prepare"]> = {
 const ROUTES = new Map<string, Route>(
   (Object.keys(RENDERER_JOBS) as RendererJob[]).map((job) => [
     RENDERER_JOBS[job].path,
-    { prepare: PREPARE[job], wallClockMs: RENDERER_JOBS[job].wallClockMs },
+    {
+      prepare: PREPARE[job],
+      shared: SHARED_RENDERER_JOBS.has(job),
+      wallClockMs: RENDERER_JOBS[job].wallClockMs,
+    },
   ])
 );
 
@@ -150,12 +162,19 @@ const handle = Effect.fn("handle")(function* (
       cause instanceof JobError ? Effect.fail(cause) : Effect.die(cause)
     )
   );
+  const declared = Number(request.headers.get("content-length") ?? 0);
+  if (route.shared) {
+    if (declared > RENDERER_MAX_INPUT_BYTES) {
+      return yield* Effect.fail(tooLarge());
+    }
+    server.timeout(request, 0);
+    return yield* runJob(request, route, job);
+  }
   if (busy) {
     return yield* Effect.fail(
       new JobError("busy", "Another job is running on this instance")
     );
   }
-  const declared = Number(request.headers.get("content-length") ?? 0);
   if (declared > RENDERER_MAX_INPUT_BYTES) {
     return yield* Effect.fail(tooLarge());
   }

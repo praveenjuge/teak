@@ -1,0 +1,176 @@
+import { unzlibSync } from "fflate";
+
+/**
+ * The most pixels decoded. The palette reads a 64 × 64 sample, so anything
+ * far past that is refused rather than inflated.
+ */
+export const MAX_PNG_PIXELS = 1024 * 1024;
+
+export interface PngPixels {
+  height: number;
+  /** Straight (not premultiplied) RGBA, four bytes a pixel. */
+  pixels: Uint8Array;
+  width: number;
+}
+
+const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const CHANNELS: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
+
+const ascii = (bytes: Uint8Array, start: number) =>
+  String.fromCharCode(...bytes.subarray(start, start + 4));
+
+const paeth = (left: number, up: number, upLeft: number) => {
+  const estimate = left + up - upLeft;
+  const toLeft = Math.abs(estimate - left);
+  const toUp = Math.abs(estimate - up);
+  const toUpLeft = Math.abs(estimate - upLeft);
+  if (toLeft <= toUp && toLeft <= toUpLeft) {
+    return left;
+  }
+  return toUp <= toUpLeft ? up : upLeft;
+};
+
+/** Undoes PNG's per-row filters in place, row by row. */
+const unfilter = (
+  data: Uint8Array,
+  height: number,
+  rowBytes: number,
+  bytesPerPixel: number
+): Uint8Array => {
+  const out = new Uint8Array(height * rowBytes);
+  for (let row = 0; row < height; row++) {
+    const filter = data[row * (rowBytes + 1)];
+    const source = row * (rowBytes + 1) + 1;
+    const target = row * rowBytes;
+    for (let index = 0; index < rowBytes; index++) {
+      const raw = data[source + index] ?? 0;
+      const left =
+        index >= bytesPerPixel ? (out[target + index - bytesPerPixel] ?? 0) : 0;
+      const up = row > 0 ? (out[target - rowBytes + index] ?? 0) : 0;
+      const upLeft =
+        row > 0 && index >= bytesPerPixel
+          ? (out[target - rowBytes + index - bytesPerPixel] ?? 0)
+          : 0;
+      let value: number;
+      switch (filter) {
+        case 0:
+          value = raw;
+          break;
+        case 1:
+          value = raw + left;
+          break;
+        case 2:
+          value = raw + up;
+          break;
+        case 3:
+          value = raw + Math.floor((left + up) / 2);
+          break;
+        case 4:
+          value = raw + paeth(left, up, upLeft);
+          break;
+        default:
+          throw new Error("png_filter_invalid");
+      }
+      out[target + index] = value % 256;
+    }
+  }
+  return out;
+};
+
+/**
+ * Decodes a small, non-interlaced PNG of 8 or 16 bits a channel (every
+ * colour type) to RGBA in plain JavaScript, so the palette needs no WASM
+ * codec in the Worker. Throws on anything else.
+ */
+export const decodePng = (bytes: Uint8Array): PngPixels => {
+  if (!SIGNATURE.every((value, index) => bytes[index] === value)) {
+    throw new Error("png_signature_invalid");
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let offset = 8;
+  let width = 0;
+  let height = 0;
+  let bitDepth = 0;
+  let colorType = -1;
+  let palette: Uint8Array | null = null;
+  let transparency: Uint8Array | null = null;
+  const chunks: Uint8Array[] = [];
+  while (offset + 12 <= bytes.length) {
+    const length = view.getUint32(offset);
+    const type = ascii(bytes, offset + 4);
+    const start = offset + 8;
+    if (start + length + 4 > bytes.length) {
+      throw new Error("png_truncated");
+    }
+    const data = bytes.subarray(start, start + length);
+    if (type === "IHDR") {
+      width = view.getUint32(start);
+      height = view.getUint32(start + 4);
+      bitDepth = data[8] ?? 0;
+      colorType = data[9] ?? -1;
+      if (data[12] !== 0) {
+        throw new Error("png_interlaced");
+      }
+    } else if (type === "PLTE") {
+      palette = data;
+    } else if (type === "tRNS") {
+      transparency = data;
+    } else if (type === "IDAT") {
+      chunks.push(data);
+    } else if (type === "IEND") {
+      break;
+    }
+    offset = start + length + 4;
+  }
+  const channels = CHANNELS[colorType];
+  if (
+    !(channels && width > 0 && height > 0) ||
+    width * height > MAX_PNG_PIXELS ||
+    !(bitDepth === 8 || bitDepth === 16) ||
+    (colorType === 3 && (bitDepth !== 8 || !palette))
+  ) {
+    throw new Error("png_unsupported");
+  }
+  const compressed = new Uint8Array(
+    chunks.reduce((total, chunk) => total + chunk.length, 0)
+  );
+  let at = 0;
+  for (const chunk of chunks) {
+    compressed.set(chunk, at);
+    at += chunk.length;
+  }
+  const bytesPerSample = bitDepth / 8;
+  const bytesPerPixel = channels * bytesPerSample;
+  const rowBytes = width * bytesPerPixel;
+  const inflated = unzlibSync(compressed);
+  if (inflated.length < height * (rowBytes + 1)) {
+    throw new Error("png_truncated");
+  }
+  const raw = unfilter(inflated, height, rowBytes, bytesPerPixel);
+  const pixels = new Uint8Array(width * height * 4);
+  // A 16-bit sample keeps its high byte.
+  const sample = (pixel: number, channel: number) =>
+    raw[pixel * bytesPerPixel + channel * bytesPerSample] ?? 0;
+  for (let pixel = 0; pixel < width * height; pixel++) {
+    const out = pixel * 4;
+    if (colorType === 3) {
+      const index = raw[pixel] ?? 0;
+      pixels[out] = palette?.[index * 3] ?? 0;
+      pixels[out + 1] = palette?.[index * 3 + 1] ?? 0;
+      pixels[out + 2] = palette?.[index * 3 + 2] ?? 0;
+      pixels[out + 3] = transparency?.[index] ?? 255;
+    } else if (colorType === 0 || colorType === 4) {
+      const gray = sample(pixel, 0);
+      pixels[out] = gray;
+      pixels[out + 1] = gray;
+      pixels[out + 2] = gray;
+      pixels[out + 3] = colorType === 4 ? sample(pixel, 1) : 255;
+    } else {
+      pixels[out] = sample(pixel, 0);
+      pixels[out + 1] = sample(pixel, 1);
+      pixels[out + 2] = sample(pixel, 2);
+      pixels[out + 3] = colorType === 6 ? sample(pixel, 3) : 255;
+    }
+  }
+  return { height, pixels, width };
+};

@@ -1,6 +1,7 @@
 import { imageTypeForExtension } from "@teak/shared/files/mediaTypes";
 import { Effect } from "effect";
 import type { CoreEnv as Env } from "../index";
+import type { ContainerError } from "../media/containerPool";
 import { MediaStoreFailed } from "../media/mediaJobs";
 import { OpFailure, runOpEffect } from "../opFailure";
 import {
@@ -61,16 +62,17 @@ const rasterFacts = (
 };
 
 export type FinalizeImageError =
+  | ContainerError
   | ImageFetchFailed
   | MediaStoreFailed
   | StoredSvgError;
 
 const svgFacts = (
-  bucket: R2Bucket,
+  env: Env,
   sourceKey: string,
   expected: SourceVersion
 ): Effect.Effect<FinalizeImageFacts, StoredSvgError> =>
-  storedSvg(bucket, sourceKey, 64, expected).pipe(
+  storedSvg(env, sourceKey, 64, { expected }).pipe(
     Effect.map((rendered) => ({
       decodedFormat: "image/svg+xml",
       height: rendered.originalHeight,
@@ -110,15 +112,18 @@ const rasterInfoFacts = (
   });
 
 const validatedContainerFacts = (
-  bucket: R2Bucket,
+  env: Env,
   sourceKey: string,
   expected: SourceVersion
-): Effect.Effect<FinalizeImageFacts, OpFailure | R2ReadFailed> =>
+): Effect.Effect<
+  FinalizeImageFacts,
+  OpFailure | R2ReadFailed | ContainerError
+> =>
   Effect.gen(function* () {
     if (expected.size > MAX_CONTAINER_FALLBACK_BYTES) {
       return yield* new OpFailure("not_an_image");
     }
-    const object = yield* readSource(bucket, sourceKey);
+    const object = yield* readSource(env.BUCKET, sourceKey);
     yield* unchanged(object, expected).pipe(
       Effect.tapError(() => discardBody(object))
     );
@@ -126,7 +131,7 @@ const validatedContainerFacts = (
       try: () => object.arrayBuffer(),
       catch: (cause) => new R2ReadFailed({ cause, key: sourceKey }),
     });
-    const facts = yield* inspectImageContainer(new Uint8Array(bytes));
+    const facts = yield* inspectImageContainer(env, new Uint8Array(bytes));
     if (!facts) {
       return yield* new OpFailure("not_an_image");
     }
@@ -175,7 +180,7 @@ export const finalizeImage = (
     }
 
     const facts = isSvgObject(sourceKey, metadata.httpMetadata?.contentType)
-      ? yield* svgFacts(env.BUCKET, sourceKey, metadata)
+      ? yield* svgFacts(env, sourceKey, metadata)
       : ((yield* rasterInfoFacts(
           env,
           sourceKey,
@@ -187,7 +192,7 @@ export const finalizeImage = (
         // Cloudflare can reject a small browser-compatible image as
         // incomplete. Accept that edge case only after validating the
         // complete, bounded container and reading trusted dimensions.
-        (yield* validatedContainerFacts(env.BUCKET, sourceKey, metadata)));
+        (yield* validatedContainerFacts(env, sourceKey, metadata)));
 
     if (
       (facts.width !== null && facts.width > MAX_IMAGE_DIMENSION) ||

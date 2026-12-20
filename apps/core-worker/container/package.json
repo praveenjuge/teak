@@ -4,6 +4,7 @@
   "description": "Dependencies installed only in the media renderer build image.",
   "type": "module",
   "dependencies": {
+    "@resvg/resvg-wasm": "2.6.2",
     "effect": "4.2.1"
   }
 }
