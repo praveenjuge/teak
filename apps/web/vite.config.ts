@@ -9,6 +9,7 @@ import { defineConfig, loadEnv } from "vite";
 import packageJson from "./package.json" with { type: "json" };
 import { resolveCommitSha } from "./scripts/build-env.ts";
 import { installFilesPlugin } from "./scripts/installFilesPlugin.ts";
+import { precompileMessagesPlugin } from "./scripts/precompileMessagesPlugin.ts";
 import { sitePlugin } from "./scripts/sitePlugin.ts";
 import { resolvePostHogToken } from "./src/lib/analyticsGate.ts";
 
@@ -142,6 +143,12 @@ export default defineConfig(({ mode }) => {
           find: /^@tiptap\/extension-collaboration$/,
           replacement: path.resolve("src/lib/editor-stubs/collaboration.ts"),
         },
+        // Messages are compiled as they're bundled (precompileMessagesPlugin),
+        // so use-intl formats them without intl-messageformat.
+        {
+          find: /^use-intl\/format-message$/,
+          replacement: "use-intl/format-message/format-only",
+        },
       ],
       dedupe: [...singletons],
     },
@@ -160,6 +167,7 @@ export default defineConfig(({ mode }) => {
       ssr: { build: { sourcemap: true } },
     },
     plugins: [
+      precompileMessagesPlugin(),
       installFilesPlugin(),
       sitePlugin(mode),
       // Env types come from cloudflare.config.ts itself

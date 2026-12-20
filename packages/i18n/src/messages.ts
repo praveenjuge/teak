@@ -38,8 +38,8 @@ export const messagesFor = (
   }
   if (locale === PSEUDO_LOCALE) {
     return Effect.promise(() => import("./pseudo")).pipe(
-      Effect.map(({ pseudoLocalizeMessages }) =>
-        pseudoLocalizeMessages(englishMessages)
+      Effect.flatMap(({ pseudoMessagesFor }) =>
+        pseudoMessagesFor(englishMessages)
       )
     );
   }

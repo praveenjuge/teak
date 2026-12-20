@@ -16,18 +16,25 @@ import {
 
 export type TeakNamespace = NamespaceKeys<Messages, NestedKeyOf<Messages>>;
 
+// A message is ICU text, or, in the web app's build, icu-minify's compiled
+// form (an array; apps/web/scripts/precompileMessagesPlugin.ts).
+type Message = string | readonly unknown[];
+
 interface Catalog {
-  [key: string]: string | Catalog;
+  [key: string]: Message | Catalog;
 }
+
+const isMessage = (value: unknown): value is Message =>
+  typeof value === "string" || Array.isArray(value);
 
 const fillFrom = (fallback: Catalog, catalog: Catalog): Catalog =>
   Object.fromEntries(
     Object.entries(fallback).map(([key, value]) => {
       const own = catalog[key];
-      if (typeof value === "string") {
-        return [key, typeof own === "string" ? own : value];
+      if (isMessage(value)) {
+        return [key, isMessage(own) ? own : value];
       }
-      return [key, fillFrom(value, own && typeof own === "object" ? own : {})];
+      return [key, fillFrom(value, own && !isMessage(own) ? own : {})];
     })
   );
 

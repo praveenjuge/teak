@@ -194,6 +194,7 @@
         "@vitejs/plugin-react": "6.3.1",
         "babel-plugin-react-compiler": "1.0.0",
         "cf": "1.0.0",
+        "icu-minify": "catalog:",
         "tailwindcss": "catalog:",
         "tw-animate-css": "^1.4.0",
         "vite": "catalog:",
@@ -223,6 +224,7 @@
       "dependencies": {
         "@formatjs/icu-messageformat-parser": "3.5.23",
         "effect": "catalog:",
+        "icu-minify": "catalog:",
         "use-intl": "catalog:",
       },
       "devDependencies": {
@@ -352,6 +354,7 @@
     "fflate": "^0.8.4",
     "fontkitten": "1.0.3",
     "htmlparser2": "^12.0.0",
+    "icu-minify": "4.14.9",
     "marked": "18.4.1",
     "playwright-core": "1.65.1",
     "react": "19.3.1",

@@ -4,6 +4,7 @@ import {
   TYPE,
 } from "@formatjs/icu-messageformat-parser";
 import { printAST } from "@formatjs/icu-messageformat-parser/printer.js";
+import { Effect } from "effect";
 
 const ACCENTED: Record<string, string> = {
   a: "á",
@@ -105,3 +106,56 @@ export const pseudoLocalizeMessages = <T extends Catalog>(messages: T): T =>
         : pseudoLocalizeMessages(value),
     ])
   ) as T;
+
+interface Compiled {
+  [key: string]: unknown;
+}
+
+const hasCompiledMessage = (catalog: Compiled): boolean =>
+  Object.values(catalog).some((value) =>
+    Array.isArray(value)
+      ? true
+      : typeof value === "object" &&
+        value !== null &&
+        hasCompiledMessage(value as Compiled)
+  );
+
+const compileCatalog = (
+  catalog: Catalog,
+  compile: (message: string) => unknown
+): Compiled =>
+  Object.fromEntries(
+    Object.entries(catalog).map(([key, value]) => [
+      key,
+      typeof value === "string"
+        ? compile(value)
+        : compileCatalog(value, compile),
+    ])
+  );
+
+/**
+ * The pseudo-locale's catalog. The web app's build compiles its catalogs
+ * (apps/web/scripts/precompileMessagesPlugin.ts), so there English comes
+ * as compiled arrays: the pseudo-locale reads the ICU text instead
+ * (`en.json?source`, which the build leaves alone) and compiles its own
+ * result the same way.
+ */
+export const pseudoMessagesFor = <T extends object>(
+  english: T
+): Effect.Effect<T> =>
+  hasCompiledMessage(english as Compiled)
+    ? Effect.all([
+        Effect.promise(() => import("../messages/en.json?source")),
+        Effect.promise(() => import("icu-minify/compile")),
+      ]).pipe(
+        Effect.map(
+          ([{ default: source }, { default: compile }]) =>
+            compileCatalog(
+              pseudoLocalizeMessages(source as Catalog),
+              compile
+            ) as T
+        )
+      )
+    : Effect.sync(
+        () => pseudoLocalizeMessages(english as unknown as Catalog) as T
+      );
