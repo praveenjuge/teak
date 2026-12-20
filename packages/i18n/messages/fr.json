@@ -1094,6 +1094,12 @@
     "highlightMatch": {
       "quote": "Surlignage correspondant",
       "note": "Note correspondante"
+    },
+    "pendingUpload": {
+      "failed": "Échec de l’envoi",
+      "retry": "Réessayer",
+      "remove": "Retirer",
+      "uploading": "Envoi : {percent} %"
     }
   },
   "grids": {

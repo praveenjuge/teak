@@ -258,6 +258,11 @@ export function useFileUploadCore(
       options: {
         content?: string;
         additionalMetadata?: AdditionalFileMetadata;
+        /** Each file, as it starts and once it ends (sent or not). */
+        each?: {
+          ended?: (file: File, result: UploadFileResult) => void;
+          started?: (file: File) => void;
+        };
       } = {}
     ): Effect.Effect<UploadMultipleFilesResultItem[]> =>
       Effect.gen(function* () {
@@ -268,12 +273,15 @@ export function useFileUploadCore(
           };
           setError(errorInfo);
           config.onError?.(errorInfo);
-          return files.map((file) => ({
-            file: file.name,
-            success: false as const,
-            error: errorInfo.message,
-            errorCode: errorInfo.code,
-          }));
+          return files.map((file) => {
+            const result = {
+              success: false as const,
+              error: errorInfo.message,
+              errorCode: errorInfo.code,
+            };
+            options.each?.ended?.(file, result);
+            return { file: file.name, ...result };
+          });
         }
 
         const results: UploadMultipleFilesResultItem[] = [];
@@ -287,10 +295,14 @@ export function useFileUploadCore(
             stopped = { success: false, error: t("cancelled") };
           }
           if (stopped) {
+            options.each?.ended?.(file, stopped);
             results.push({ file: file.name, ...stopped });
             continue;
           }
-          const result = yield* uploadFile(file, options);
+          options.each?.started?.(file);
+          const { each: _each, ...uploadOptions } = options;
+          const result = yield* uploadFile(file, uploadOptions);
+          options.each?.ended?.(file, result);
           results.push({ file: file.name, ...result });
           if (
             !result.success &&

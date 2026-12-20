@@ -1094,6 +1094,12 @@
     "highlightMatch": {
       "quote": "Matched highlight",
       "note": "Matched note"
+    },
+    "pendingUpload": {
+      "failed": "Upload failed",
+      "retry": "Retry",
+      "remove": "Remove",
+      "uploading": "Uploading {percent}%"
     }
   },
   "grids": {

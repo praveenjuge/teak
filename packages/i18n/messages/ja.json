@@ -1094,6 +1094,12 @@
     "highlightMatch": {
       "quote": "一致したハイライト",
       "note": "一致したメモ"
+    },
+    "pendingUpload": {
+      "failed": "アップロードに失敗しました",
+      "retry": "再試行",
+      "remove": "削除",
+      "uploading": "アップロード中 {percent}%"
     }
   },
   "grids": {

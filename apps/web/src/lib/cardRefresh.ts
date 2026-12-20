@@ -1,14 +1,22 @@
 import type { CardListSort } from "@teak/shared/search/sort";
+import { Effect } from "effect";
 import type { PageParam, V1Page } from "./appQueries";
-import { type CardWriteRefresh, writeState } from "./appQueryClient";
+import {
+  type CardWriteRefresh,
+  readsCardState,
+  refreshLiveQueries,
+  writeState,
+} from "./appQueryClient";
 import type { AppStore, InfiniteData, Query, QueryKey } from "./appStore/store";
 import {
+  addCardToSearchQueries,
   cachedCard,
   cardMatchesSearchQuery,
   updateCardsInSearchQueries,
 } from "./cardQueryOptimisticUpdates";
 import type { ClientCard } from "./cardTypes";
 import type { LibraryQuery } from "./librarySearch";
+import { readNewCard } from "./newCard";
 
 /**
  * Keeps the screens right after a card changes without reading every list
@@ -344,3 +352,91 @@ export const cardWrite = <Variables, Result>(
     },
   };
 };
+
+export interface CardCreatedChange {
+  /** The new card's id, once the server made one. */
+  readonly cardId?: string;
+  /** Reads keyed by what a new card touches (`readKeys.ts`). */
+  readonly keys?: readonly string[];
+  /** The placeholder shown for it while it saved, to swap out. */
+  readonly replaces?: string;
+}
+
+/** Puts a new card where it shows; what then reads again. */
+export const showNewCard = (
+  store: AppStore,
+  card: ClientCard,
+  replaces?: string
+): ((query: Query) => boolean) => {
+  const shown = mergedCard(card, card);
+  // A live change or a list read may have brought the card in already.
+  const known = knownCard(store, card.id) !== undefined;
+  let swapped = false;
+  if (replaces) {
+    updateCardsInSearchQueries(store, new Set([replaces]), () => {
+      if (known) {
+        return null;
+      }
+      swapped = true;
+      return shown;
+    });
+  }
+  if (!(swapped || known)) {
+    addCardToSearchQueries(store, shown);
+  }
+  // Where it shows, it shows in place (the top of a newest-first list).
+  return staleAfter({
+    after: new Map([[card.id, shown]]),
+    before: new Map([[card.id, shown]]),
+    cardIds: [card.id],
+  });
+};
+
+/**
+ * The refresh for a write that makes a card. Once the write is done (so
+ * later writes don't wait on it), the new card is read by itself and takes
+ * its placeholder's place, or the top of the newest-first lists; only the
+ * lists it enters out of order, or a text search, read again. Without a new
+ * card (it went to Trash, it was saved already) or when the read fails,
+ * every read of cards' state runs again, as before.
+ */
+export const cardCreated = <Variables, Result>(
+  describe: (variables: Variables, result?: Result) => CardCreatedChange
+): CardWriteRefresh => ({
+  kind: "cards",
+  started: () => undefined,
+  settled: (store, { result, variables }) => {
+    const { cardId, keys, replaces } = describe(
+      variables as Variables,
+      result as Result
+    );
+    if (keys?.length) {
+      store.reactivity.invalidateUnsafe(keys);
+    }
+    const dropPlaceholder = () => {
+      if (replaces) {
+        updateCardsInSearchQueries(store, new Set([replaces]), () => null);
+      }
+    };
+    const everyCardRead = ({ queryKey }: Query) => readsCardState(queryKey);
+    if (!cardId) {
+      dropPlaceholder();
+      return everyCardRead;
+    }
+    Effect.runFork(
+      readNewCard(cardId).pipe(
+        Effect.flatMap((card) =>
+          Effect.sync(() => {
+            if (card) {
+              refreshLiveQueries(store, showNewCard(store, card, replaces));
+              return;
+            }
+            dropPlaceholder();
+            refreshLiveQueries(store, everyCardRead);
+          })
+        )
+      )
+    );
+    return () => false;
+  },
+});

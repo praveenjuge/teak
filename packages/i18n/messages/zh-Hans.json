@@ -1094,6 +1094,12 @@
     "highlightMatch": {
       "quote": "匹配的高亮",
       "note": "匹配的笔记"
+    },
+    "pendingUpload": {
+      "failed": "上传失败",
+      "retry": "重试",
+      "remove": "移除",
+      "uploading": "正在上传 {percent}%"
     }
   },
   "grids": {

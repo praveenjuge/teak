@@ -1,8 +1,11 @@
+import type { V1Input, V1Result } from "@teak/api/operations";
 import { useTranslations } from "@teak/i18n/react";
 import { Effect } from "effect";
 import { useMemo } from "react";
-import { v1Mutation } from "@/lib/appQueries";
+import { sendV1Write, v1Mutation, v1Write } from "@/lib/appQueries";
 import { useMutation } from "@/lib/appStore";
+import { cardCreated } from "@/lib/cardRefresh";
+import { NEW_CARD_READS } from "@/lib/newCard";
 import { refusalOf } from "@/lib/v1Errors";
 import {
   type FinalizeUploadedCardArgs,
@@ -22,6 +25,25 @@ const refusal = (error: unknown) => {
     : Effect.fail(error);
 };
 
+type CreateCardInput = V1Input<"createCard">;
+
+/**
+ * Makes the card for an uploaded file; it joins the lists where it shows
+ * without them reading again (`cardCreated`).
+ */
+const createFileCard = v1Write(
+  "createCard",
+  (input: CreateCardInput) => sendV1Write("createCard", input),
+  {
+    invalidates: cardCreated<CreateCardInput, V1Result<"createCard">>(
+      (_input, made) => ({
+        cardId: made?.status === "inTrash" ? undefined : made?.cardId,
+        keys: NEW_CARD_READS,
+      })
+    ),
+  }
+);
+
 export function useFileUpload(config: UnifiedFileUploadConfig = {}) {
   const upload = useTranslations("hooks.upload");
   const errors = useTranslations("errors");
@@ -30,7 +52,7 @@ export function useFileUpload(config: UnifiedFileUploadConfig = {}) {
   const createUpload = useMutation(
     v1Mutation("createUpload", { invalidates: "none", ordered: false })
   ).run;
-  const createCard = useMutation(v1Mutation("createCard")).run;
+  const createCard = useMutation(createFileCard).run;
   // A large file goes up in parts; the bookkeeping around them changes
   // nothing on screen, so it doesn't set queries reading again. The card
   // the upload ends in does (`finalizeUploadedCard`). Starting and joining

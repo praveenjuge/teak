@@ -3,7 +3,13 @@ import { useTranslations } from "@teak/i18n/react";
 import { parseSearchQuery } from "@teak/shared";
 import { captureEvent } from "@teak/shared/analytics";
 import type { ReactNode } from "react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { PageHeader, PageTitle } from "@/components/app-shell/PageHeader";
 import type { CardWithUrls } from "@/components/cards";
 import { VaultSetupState } from "@/components/feedback/VaultSetupState";
@@ -27,6 +33,7 @@ import { clipFolderName } from "@/lib/clipFolderName";
 import { cardQueries, keepSamePage, libraryCards } from "@/lib/queries/cards";
 import { folderQueries } from "@/lib/queries/folders";
 import { fire } from "@/lib/scoped";
+import { noPendingUploads, pendingUploads } from "@/lib/upload/pendingUploads";
 import { LazyConnectedCardModal as ConnectedCardModal } from "../components/card-modal/LazyCardModal";
 import { EmptyTrashButton } from "../components/cards/EmptyTrashButton";
 import { TrashRetentionNote } from "../components/cards/TrashRetentionNote";
@@ -508,6 +515,31 @@ export function CardsScreen({
     relatedCount > 0 &&
     !cardsPending;
 
+  // The library's own view: the composer, and files on their way up.
+  const showsNewCards =
+    hasNoSearchFilters &&
+    !(
+      showTrashOnly ||
+      showArchivedOnly ||
+      view === "favorites" ||
+      isFolderView
+    );
+  const uploads = useSyncExternalStore(
+    pendingUploads.subscribe,
+    pendingUploads.snapshot,
+    noPendingUploads
+  );
+  const gridCards = useMemo(() => {
+    if (!showsNewCards || uploads.length === 0) {
+      return displayCards;
+    }
+    // A made card replaces its placeholder as soon as it shows.
+    const shownIds = new Set(displayCards.map((card) => card.id));
+    const waiting = uploads.filter(
+      (upload) => !(upload.cardId && shownIds.has(upload.cardId))
+    );
+    return [...waiting.map((upload) => upload.card), ...displayCards];
+  }, [displayCards, showsNewCards, uploads]);
   const content = (
     <>
       {folderMissing ? (
@@ -562,21 +594,11 @@ export function CardsScreen({
       {/* Empty, so hidden, while the vault is set up. */}
       <PinnedStrip {...gridHandlers} {...pinned.strip} />
 
-      {!showVaultSetup && displayCards.length > 0 && (
+      {!showVaultSetup && gridCards.length > 0 && (
         <MasonryGrid
-          addCardForm={
-            hasNoSearchFilters &&
-            !(
-              showTrashOnly ||
-              showArchivedOnly ||
-              view === "favorites" ||
-              isFolderView
-            )
-              ? addCardForm
-              : undefined
-          }
+          addCardForm={showsNewCards ? addCardForm : undefined}
           addToFolder={gridAddToFolder}
-          filteredCards={displayCards}
+          filteredCards={gridCards}
           folder={gridFolder}
           hasMore={cardsHaveMore}
           isLoadingMore={cardsLoadingMore}
@@ -589,7 +611,7 @@ export function CardsScreen({
 
       {/* No auth gate: the server never knows the client's auth state, and the
           queries already render loading until they have cards. */}
-      {!showVaultSetup && displayCards.length === 0 ? (
+      {!showVaultSetup && gridCards.length === 0 ? (
         <CardsEmptyState
           folder={folder}
           hasNoFilters={hasNoFilters}

@@ -1094,6 +1094,12 @@
     "highlightMatch": {
       "quote": "Destaque correspondente",
       "note": "Nota correspondente"
+    },
+    "pendingUpload": {
+      "failed": "Falha no envio",
+      "retry": "Tentar de novo",
+      "remove": "Remover",
+      "uploading": "Enviando {percent}%"
     }
   },
   "grids": {

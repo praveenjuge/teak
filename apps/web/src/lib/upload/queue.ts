@@ -12,6 +12,8 @@ export interface UploadQueueHandlers {
     results: UploadMultipleFilesResultItem[],
     skippedCount: number
   ) => void;
+  /** The files taken into the queue, before any uploads. */
+  onQueued?: (files: File[]) => void;
   onSkipped: (skippedCount: number) => void;
   onStart: () => void;
   upload: (files: File[]) => Effect.Effect<UploadMultipleFilesResultItem[]>;
@@ -104,6 +106,7 @@ export function createUploadQueue(
         }
         return;
       }
+      handlers().onQueued?.(accepted);
       Queue.offerAllUnsafe(files, accepted);
       update((now) => ({
         isUploading: true,

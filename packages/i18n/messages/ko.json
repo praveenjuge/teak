@@ -1094,6 +1094,12 @@
     "highlightMatch": {
       "quote": "일치하는 하이라이트",
       "note": "일치하는 메모"
+    },
+    "pendingUpload": {
+      "failed": "업로드 실패",
+      "retry": "다시 시도",
+      "remove": "제거",
+      "uploading": "업로드 중 {percent}%"
     }
   },
   "grids": {

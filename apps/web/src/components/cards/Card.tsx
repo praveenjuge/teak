@@ -13,7 +13,6 @@ import {
   Folder as FolderIcon,
   FolderMinus,
   Heart,
-  LoaderCircle,
   Pencil,
   RefreshCw,
 } from "vadivam-react";
@@ -86,6 +85,11 @@ import {
 import { CARD_MARK, isCardProcessing, tileColorStyle } from "./cardDisplay";
 import { CARD_ID_ATTRIBUTE } from "./cardElement";
 import { useLinkCardImage } from "./linkCardImage";
+import {
+  PendingUploadFailure,
+  PendingUploadMark,
+  usePendingUpload,
+} from "./PendingUploadMark";
 import type { CardProps, CardWithUrls } from "./types";
 import { isOptimisticCard } from "./types";
 
@@ -142,6 +146,7 @@ export const Card = memo(function Card({
   const { copy: copyCard } = useCopyCard();
   const { pendingCardId: reprocessingCardId, reprocess } = useReprocessCard();
   const isOptimistic = isOptimisticCard(card.id);
+  const upload = usePendingUpload(card.id);
   const cardRef = useRef<HTMLDivElement>(null);
   const store = useAppStore();
   const detailTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
@@ -441,7 +446,8 @@ export const Card = memo(function Card({
               aria-pressed={isSelectionMode ? Boolean(isSelected) : undefined}
               className={cn(
                 "relative scroll-my-20 rounded-2xl border-0 bg-transparent p-0 contain-layout contain-style outline-none",
-                isOptimistic ? "cursor-default opacity-70" : "cursor-pointer",
+                isOptimistic ? "cursor-default" : "cursor-pointer",
+                isOptimistic && !upload?.failed && "opacity-70",
                 card.isDeleted && "opacity-60"
               )}
               {...{
@@ -459,10 +465,8 @@ export const Card = memo(function Card({
               role="button"
               tabIndex={isOptimistic || !isTabStop ? -1 : 0}
             >
-              {isOptimistic && (
-                <div className="absolute inset-0 z-10 flex items-center justify-center">
-                  <LoaderCircle className="text-muted-foreground size-4 animate-spin" />
-                </div>
+              {isOptimistic && !upload?.failed && (
+                <PendingUploadMark upload={upload} />
               )}
               <CardContent className="p-0">
                 <CardBody
@@ -485,6 +489,10 @@ export const Card = memo(function Card({
                 </div>
               ) : null}
             </UICard>
+
+            {upload?.failed ? (
+              <PendingUploadFailure cardId={card.id} reason={upload.failed} />
+            ) : null}
 
             {isSelectionMode && !isOptimistic && (
               <div className="pointer-events-none absolute -top-2 -left-2 z-10">

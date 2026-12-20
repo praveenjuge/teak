@@ -1094,6 +1094,12 @@
     "highlightMatch": {
       "quote": "Passende Markierung",
       "note": "Passende Notiz"
+    },
+    "pendingUpload": {
+      "failed": "Hochladen fehlgeschlagen",
+      "retry": "Erneut versuchen",
+      "remove": "Entfernen",
+      "uploading": "Wird hochgeladen: {percent} %"
     }
   },
   "grids": {

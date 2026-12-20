@@ -94,7 +94,8 @@ const CARD_STATE_READS = new Set([
   "listLibraryCards",
 ]);
 
-const readsCardState = (queryKey: QueryKey) =>
+/** A read that shows cards' own state: lists, pins and details. */
+export const readsCardState = (queryKey: QueryKey) =>
   queryKey[0] === APP_QUERY_ROOT && CARD_STATE_READS.has(String(queryKey[1]));
 
 export const writeState = (queryKey: QueryKey) => {

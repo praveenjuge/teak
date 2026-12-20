@@ -4,10 +4,12 @@ import type { CardType } from "@teak/shared/constants";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import { Effect } from "effect";
 import { useCallback } from "react";
+import { isOptimisticCard } from "@/components/cards/types";
 import { sendV1Write, v1Mutation, v1Write } from "@/lib/appQueries";
 import { type AppStore, useMutation } from "@/lib/appStore";
-import { answeredCard, cardWrite } from "@/lib/cardRefresh";
+import { answeredCard, cardCreated, cardWrite } from "@/lib/cardRefresh";
 import type { ClientCard } from "@/lib/cardTypes";
+import { NEW_CARD_READS } from "@/lib/newCard";
 import { offlineCapable } from "@/lib/offlineSync";
 import { cardQueries } from "@/lib/queries/cards";
 import { ReadKey } from "@/lib/readKeys";
@@ -83,6 +85,9 @@ const savedNote = (answer: V1Result<"createCard">): SavedNote => {
   };
 };
 
+/** The placeholder each note shows while it saves. */
+const notePlaceholders = new WeakMap<NoteToSave, string>();
+
 const createNote = v1Write(
   "createCard",
   ({ content, trashedDuplicate, type }: NoteToSave) => {
@@ -102,12 +107,25 @@ const createNote = v1Write(
     );
   },
   {
-    optimistic: (client, { content }) =>
+    // The new card takes its placeholder's place; the lists don't read again.
+    invalidates: cardCreated<NoteToSave, SavedNote>((note, saved) => ({
+      // An offline save's id is its own UUID: nothing to read yet.
+      cardId:
+        saved?.outcome === "created" && !isOptimisticCard(saved.cardId)
+          ? saved.cardId
+          : undefined,
+      keys: NEW_CARD_READS,
+      replaces: notePlaceholders.get(note),
+    })),
+    optimistic: (client, note) => {
+      const id = crypto.randomUUID();
+      notePlaceholders.set(note, id);
       addCaptureToSearchQueries(client, {
-        content,
-        id: crypto.randomUUID(),
+        content: note.content,
+        id,
         now: Date.now(),
-      }),
+      });
+    },
   }
 );
 

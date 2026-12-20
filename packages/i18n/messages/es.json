@@ -1094,6 +1094,12 @@
     "highlightMatch": {
       "quote": "Resaltado que coincide",
       "note": "Nota que coincide"
+    },
+    "pendingUpload": {
+      "failed": "No se pudo subir",
+      "retry": "Reintentar",
+      "remove": "Quitar",
+      "uploading": "Subiendo: {percent} %"
     }
   },
   "grids": {

@@ -34,6 +34,7 @@ import {
   isBlockedDropTarget,
   summarizeBatchResults,
 } from "../../lib/upload/fileDrop";
+import { pendingUploads } from "../../lib/upload/pendingUploads";
 import {
   createUploadQueue,
   type UploadQueueHandlers,
@@ -89,7 +90,14 @@ export function GlobalFileDropProvider({ children }: { children: ReactNode }) {
   const intlLocale = useIntlLocale();
   const [isDragActive, setIsDragActive] = useState(false);
   const { isOnline } = useNetworkStatus();
-  const { uploadMultipleFiles } = useFileUpload();
+  const uploadingFile = useRef<File | null>(null);
+  const { uploadMultipleFiles } = useFileUpload({
+    onProgress: (progress) => {
+      if (uploadingFile.current) {
+        pendingUploads.progress(uploadingFile.current, Math.round(progress));
+      }
+    },
+  });
 
   const dragDepthRef = useRef(0);
   const pasteClaimsRef = useRef<PasteClaim[]>([]);
@@ -207,13 +215,38 @@ export function GlobalFileDropProvider({ children }: { children: ReactNode }) {
               ...LOADING_TOAST_OPTIONS,
               id: TOAST_IDS.uploadQueue,
             }),
+          // Each file shows as a card at once; its real card replaces it,
+          // or it stays marked as failed with Retry and Remove.
+          onQueued: (files) => {
+            for (const file of files) {
+              pendingUploads.add(file);
+            }
+          },
           upload: (files) => {
             reportSubmittedFiles(files);
-            return uploadMultipleFiles(files);
+            return uploadMultipleFiles(files, {
+              each: {
+                ended: (file, result) => {
+                  if (result.success) {
+                    pendingUploads.saved(file, result.cardId);
+                  } else {
+                    pendingUploads.failed(
+                      file,
+                      result.error
+                        ? serverErrors.byEnglishMessage(result.error)
+                        : t("uploadFailed")
+                    );
+                  }
+                },
+                started: (file) => {
+                  uploadingFile.current = file;
+                },
+              },
+            });
           },
         };
       }),
-    [resolveResultToast, t, tUpload, uploadMultipleFiles]
+    [resolveResultToast, serverErrors, t, tUpload, uploadMultipleFiles]
   );
   const [queue] = useState(() =>
     createUploadQueue(MAX_FILES_PER_UPLOAD, () => {
@@ -232,6 +265,15 @@ export function GlobalFileDropProvider({ children }: { children: ReactNode }) {
     (files: File[]) => {
       queue.enqueue(files);
     },
+    [queue]
+  );
+  useScoped(
+    () =>
+      resource(() =>
+        pendingUploads.onRetry((file) => {
+          queue.enqueue([file]);
+        })
+      ),
     [queue]
   );
 

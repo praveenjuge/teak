@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { Effect } from "effect";
 import { makeAppStore } from "../appQueryClient";
 import { type AppStore, queryOptions } from "../appStore/store";
-import { cardWrite, mergedCard } from "../cardRefresh";
+import { cardWrite, mergedCard, showNewCard } from "../cardRefresh";
 import type { ClientCard } from "../cardTypes";
 import { ReadKey } from "../readKeys";
 
@@ -191,4 +191,41 @@ test("a long note's server copy stays an excerpt in a list", () => {
   );
   expect(shortNote.content).toBe("now short");
   expect("contentIsExcerpt" in shortNote).toBe(false);
+});
+
+test("a new card takes its placeholder's place, and only an out-of-order list reads again", () => {
+  const store = makeAppStore({ retry: false });
+  const placeholder = "0b6f5a52-6a4d-4c7e-9a43-2f0f3c3f8a11";
+  const old = card({ id: "card_old", savedAt: 1 });
+  const newest = library();
+  shown(store, newest, pages(card({ id: placeholder, savedAt: 9 }), old));
+  const byTitle = library({ sort: "title" });
+  shown(store, byTitle, pages(old));
+
+  const made = card({ id: "card_new", savedAt: 9, title: "A new note" });
+  const stale = showNewCard(store, made, placeholder);
+
+  const ids = (
+    store.getQueryData(newest) as ReturnType<typeof pages>
+  ).pages[0]?.items.map((item) => item.id);
+  expect(ids).toEqual(["card_new", "card_old"]);
+  const query = (queryKey: unknown[]) =>
+    ({ queryKey, state: { data: store.getQueryData(queryKey) } }) as never;
+  expect(stale(query(newest))).toBe(false);
+  expect(stale(query(byTitle))).toBe(true);
+});
+
+test("a new card the list already holds just drops its placeholder", () => {
+  const store = makeAppStore({ retry: false });
+  const placeholder = "0b6f5a52-6a4d-4c7e-9a43-2f0f3c3f8a12";
+  const made = card({ id: "card_new", savedAt: 9 });
+  const newest = library();
+  shown(store, newest, pages(card({ id: placeholder, savedAt: 9 }), made));
+
+  showNewCard(store, made, placeholder);
+
+  const ids = (
+    store.getQueryData(newest) as ReturnType<typeof pages>
+  ).pages[0]?.items.map((item) => item.id);
+  expect(ids).toEqual(["card_new"]);
 });
