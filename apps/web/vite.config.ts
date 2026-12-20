@@ -131,8 +131,9 @@ export default defineConfig(({ mode }) => {
     environments: {
       client: { build: { rolldownOptions: { output: { codeSplitting } } } },
       // `cf deploy` uploads the Worker's maps to Cloudflare, so Workers
-      // Issues shows source lines.
-      ssr: { build: { sourcemap: true } },
+      // Issues shows source lines. Minified, the Worker uploads and starts
+      // faster; the maps keep its stack traces readable.
+      ssr: { build: { minify: true, sourcemap: true } },
     },
     plugins: [
       installFilesPlugin(),

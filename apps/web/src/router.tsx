@@ -5,6 +5,7 @@ import { getAppStore } from "@/lib/appQueryClient";
 import { AppStoreProvider, type DehydratedEntry } from "@/lib/appStore";
 import { parseSearch, stringifySearch } from "@/lib/routerSearch";
 import { routeTree } from "./routeTree.gen";
+import type { ServerTimings } from "./server/serverTiming";
 
 function PageError({ error }: ErrorComponentProps) {
   return <PageErrorScreen boundary="app" error={error as Error} />;
@@ -52,6 +53,6 @@ declare module "@tanstack/react-router" {
 
 declare module "@tanstack/react-start" {
   interface Register {
-    server: { requestContext: { nonce: string } };
+    server: { requestContext: { nonce: string; timings?: ServerTimings } };
   }
 }

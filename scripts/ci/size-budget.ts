@@ -61,26 +61,29 @@ const gzipBytes = (bytes: Uint8Array): number => gzipSync(bytes).byteLength;
 
 export const kb = (bytes: number): string => `${(bytes / 1024).toFixed(1)} KB`;
 
+/** What a built `_tanstack-start-manifest_v-*.js` module answers. */
+export interface StartManifest {
+  readonly routes: Readonly<
+    Record<string, { readonly preloads?: readonly string[] } | undefined>
+  >;
+}
+
 /**
- * The preloads of `routes` in a built `_tanstack-start-manifest_v-*.js`,
- * each once, in manifest order.
+ * The preloads of `routes` in TanStack Start's built manifest, each once,
+ * in manifest order.
  */
 export const manifestPreloads = (
-  source: string,
+  manifest: StartManifest,
   routes: readonly string[]
 ): string[] => {
   const files = new Set<string>();
   for (const route of routes) {
-    const key = route === "__root__" ? "__root__" : JSON.stringify(route);
-    const start = source.indexOf(`\t${key}: {`);
-    if (start === -1) {
+    const entry = manifest.routes[route];
+    if (!entry) {
       throw new Error(`The manifest has no ${route} route.`);
     }
-    const end = source.indexOf("\n\t}", start);
-    const block = source.slice(start, end === -1 ? undefined : end);
-    const list = /preloads: \[([^\]]*)\]/u.exec(block)?.[1] ?? "";
-    for (const match of list.matchAll(/"([^"]+)"/gu)) {
-      files.add(match[1] as string);
+    for (const file of entry.preloads ?? []) {
+      files.add(file);
     }
   }
   return [...files];
@@ -167,9 +170,19 @@ const measureWeb = Effect.fn("sizeBudget.web")(function* (root: string) {
       message: `No _tanstack-start-manifest in ${bundleAssets}.`,
     });
   }
-  const manifest = yield* fs.readFileString(join(bundleAssets, manifestName));
+  // The manifest is a module (minified with the Worker), so it is read by
+  // importing it rather than by matching its text.
+  const manifestModule = yield* Effect.tryPromise({
+    try: () =>
+      import(join(bundleAssets, manifestName)) as Promise<{
+        tsrStartManifest: () => StartManifest;
+      }>,
+    catch: (error) =>
+      new ScriptFailure({ message: `Can't load ${manifestName}: ${error}` }),
+  });
   const preloads = yield* Effect.try({
-    try: () => manifestPreloads(manifest, FIRST_LOAD_ROUTES),
+    try: () =>
+      manifestPreloads(manifestModule.tsrStartManifest(), FIRST_LOAD_ROUTES),
     catch: (error) => new ScriptFailure({ message: String(error) }),
   });
   const asset = (path: string) => join(output, "assets", path);

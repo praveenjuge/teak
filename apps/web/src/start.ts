@@ -10,6 +10,7 @@ import { authkitMiddleware } from "@workos/authkit-tanstack-react-start";
 import { Cause, Effect, Predicate, Result } from "effect";
 import { reportServerError } from "@/server/errorReport";
 import { runWeb } from "@/server/runtime";
+import { currentTimings, type ServerTimings } from "@/server/serverTiming";
 import {
   sessionHintHeaders,
   signInGuard,
@@ -62,6 +63,7 @@ type AuthContext =
   | {
       auth?: () => { user: unknown };
       authkitProgress?: { pastAuthKit: boolean };
+      timings?: ServerTimings;
     }
   | undefined;
 
@@ -76,6 +78,10 @@ const sessionMiddleware = createMiddleware()
   .server(({ context, next }) =>
     runWeb(
       Effect.gen(function* () {
+        // AuthKit has read (or refreshed) the session by now.
+        const timings = (context as AuthContext)?.timings ?? currentTimings();
+        timings?.since("auth", "start");
+        timings?.mark("authed");
         const progress = (context as AuthContext)?.authkitProgress;
         if (progress) {
           progress.pastAuthKit = true;

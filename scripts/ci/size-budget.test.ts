@@ -11,28 +11,18 @@ import {
   wranglerGzipBytes,
 } from "./size-budget.ts";
 
-const MANIFEST = `// \\0tanstack-start-manifest:v
-var tsrStartManifest = () => ({ routes: {
-\t__root__: {
-\t\tfilePath: "/x/src/routes/__root.tsx",
-\t\tchildren: ["/_app"],
-\t\tpreloads: [
-\t\t\t"/app/assets/index-a.js",
-\t\t\t"/app/assets/shared-b.js"
-\t\t]
-\t},
-\t"/_app": {
-\t\tpreloads: ["/app/assets/shared-b.js", "/app/assets/app-c.js"]
-\t},
-\t"/_app/settings": {
-\t\tpreloads: ["/app/assets/settings-d.js"]
-\t},
-\t"/_app/": {
-\t\tchildren: void 0,
-\t\tpreloads: ["/app/assets/library-e.js"]
-\t}
-} });
-export { tsrStartManifest };`;
+const MANIFEST = {
+  routes: {
+    __root__: {
+      preloads: ["/app/assets/index-a.js", "/app/assets/shared-b.js"],
+    },
+    "/_app": {
+      preloads: ["/app/assets/shared-b.js", "/app/assets/app-c.js"],
+    },
+    "/_app/settings": { preloads: ["/app/assets/settings-d.js"] },
+    "/_app/": { preloads: ["/app/assets/library-e.js"] },
+  },
+};
 
 describe("manifestPreloads", () => {
   test("lists the first-load routes' preloads once, skipping other routes", () => {

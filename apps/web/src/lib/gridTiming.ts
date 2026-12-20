@@ -82,6 +82,33 @@ const navigationEntry = (): PerformanceNavigationTiming | undefined =>
     | PerformanceNavigationTiming
     | undefined;
 
+/** The app page's parts the Worker timed (server/serverTiming.ts). */
+const SERVER_PARTS = [
+  "auth",
+  "session",
+  "data",
+  "loaders",
+  "render",
+  "app",
+  "cfWorker",
+] as const;
+
+/**
+ * The page's `Server-Timing` parts as event properties (`server_auth_ms`,
+ * ..., `server_cfworker_ms` for Cloudflare's wall time), each rounded.
+ */
+export const serverTimingProps = (
+  entries: readonly Pick<PerformanceServerTiming, "duration" | "name">[]
+): Record<string, number> => {
+  const props: Record<string, number> = {};
+  for (const { duration, name } of entries) {
+    if ((SERVER_PARTS as readonly string[]).includes(name)) {
+      props[`server_${name.toLowerCase()}_ms`] = Math.round(duration);
+    }
+  }
+  return props;
+};
+
 /**
  * Resolves after the browser paints the frame the grid was just committed
  * in: the next animation frame runs before that paint, and a task queued from
@@ -128,6 +155,10 @@ export const reportFirstGridPage = (props: {
       hidden: state.hidden,
       navigation: navigationKind(entry?.type),
       server_ms: entry ? Math.round(entry.responseStart) : null,
+      // With Early Hints, responseStart is the 103's arrival; the page's
+      // HTML has fully arrived at responseEnd.
+      html_ms: entry ? Math.round(entry.responseEnd) : null,
+      ...serverTimingProps(entry?.serverTiming ?? []),
       view: props.view,
     });
     const target = state.metrics;
