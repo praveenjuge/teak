@@ -1,0 +1,319 @@
+import type { V1Result } from "@teak/api/operations";
+import {
+  Effect,
+  Exit,
+  Fiber,
+  ManagedRuntime,
+  Queue,
+  Schedule,
+  Semaphore,
+} from "effect";
+import type { ClientCard } from "../cardTypes";
+import type { LibraryQuery } from "../librarySearch";
+import { type CardRow, LibraryDb, libraryDatabaseLayer } from "./database";
+import {
+  gridCardOf,
+  localAnswer,
+  localOffset,
+  matchLocal,
+  pageOf,
+} from "./query";
+import { type LocalPageParam, setLocalLibrary } from "./reader";
+
+// The local card library: every card outside Trash, in the grid's shape,
+// kept in IndexedDB and in memory, so library lists, filters, sorts and the
+// first matches of a search come from the browser in a few milliseconds.
+// It reads the whole library once (`GET /v1/cards/changes?since=0`), then
+// only what changed: after the live socket says something did, after this
+// app's own writes, and every so often while it's in use. Loaded on its own
+// once someone is signed in; it takes what it needs from the app as
+// arguments, so its chunk doesn't split the app's own modules.
+
+/** Raise to start every copy over, after the stored card shape changes. */
+const SHAPE = 1;
+
+/** Card changes past this are gone from the feed (it keeps 90 days). */
+const FEED_DAYS_MS = 80 * 24 * 60 * 60 * 1000;
+
+/** Signed file links last at least 7 days; refresh a card's after 6. */
+const LINKS_FRESH_MS = 6 * 24 * 60 * 60 * 1000;
+
+/** A read after this long without a catch-up starts one behind it. */
+const CATCH_UP_AFTER_MS = 15_000;
+
+/** How long a read after this app's own write waits for its changes. */
+const WRITE_WAIT = "4 seconds";
+
+/** Rows written at the same moment may commit a little out of order. */
+const WATERMARK_SLACK_MS = 5000;
+
+const PAGE = 100;
+
+/** The most local matches shown while a search's server answer loads. */
+const MATCHES_SHOWN = 200;
+
+const INCLUDE_ALL = "content,metadata,processing";
+
+export interface LocalLibraryOptions {
+  /** The app's call to the `/v1` API (`appCall`). */
+  readonly call: <Id extends "listCardChanges" | "listCards">(
+    operationId: Id,
+    input: { query: Record<string, unknown> }
+  ) => Effect.Effect<V1Result<Id>, unknown>;
+  /** Reads every library read the copy answers again. */
+  readonly refresh: () => void;
+  readonly userId: string;
+  /** Counts this app's writes, so a read after one reads the changes first. */
+  readonly writeEpoch: () => number;
+}
+
+interface Kept {
+  card: ClientCard;
+  fetchedAt: number;
+}
+
+export const startLocalLibrary = (options: LocalLibraryOptions) => {
+  const runtime = ManagedRuntime.make(libraryDatabaseLayer(options.userId));
+  const kept = new Map<string, Kept>();
+  let watermark = 0;
+  let completeAt = 0;
+  let sorted: ClientCard[] | undefined;
+  const matchesByQuery = new Map<string, ClientCard[]>();
+  let caughtUpAt = 0;
+  let caughtUpEpoch = options.writeEpoch();
+  const oneAtATime = Semaphore.makeUnsafe(1);
+
+  const changedNow = () => {
+    sorted = undefined;
+    matchesByQuery.clear();
+  };
+
+  const cards = (): ClientCard[] => {
+    sorted ??= [...kept.values()].map(({ card }) => card);
+    return sorted;
+  };
+
+  const matched = (query: LibraryQuery): ClientCard[] => {
+    const key = JSON.stringify(query);
+    let found = matchesByQuery.get(key);
+    if (!found) {
+      found = matchLocal(cards(), query);
+      matchesByQuery.set(key, found);
+    }
+    return found;
+  };
+
+  const saveSync = Effect.gen(function* () {
+    const db = yield* LibraryDb;
+    yield* db
+      .from("sync")
+      .upsert({ key: "sync", watermark, completeAt, shape: SHAPE });
+  });
+
+  /** Keeps `items` and drops `gone`, in memory and in IndexedDB. */
+  const apply = (items: readonly ClientCard[], gone: readonly string[]) =>
+    Effect.gen(function* () {
+      if (items.length === 0 && gone.length === 0) {
+        return false;
+      }
+      const fetchedAt = Date.now();
+      const rows: CardRow[] = items.map((card) => ({
+        id: card.id,
+        fetchedAt,
+        card: gridCardOf(card),
+      }));
+      for (const row of rows) {
+        kept.set(row.id, { card: row.card as ClientCard, fetchedAt });
+        watermark = Math.max(watermark, (row.card as ClientCard).updatedAt);
+      }
+      for (const id of gone) {
+        kept.delete(id);
+      }
+      changedNow();
+      const db = yield* LibraryDb;
+      if (rows.length > 0) {
+        yield* db.from("cards").upsertAll(rows);
+      }
+      for (const id of gone) {
+        yield* db.from("cards").delete().equals(id);
+      }
+      return true;
+    });
+
+  /** Reads every change since `since`, page by page; whether any came. */
+  const pull = (since: number) =>
+    Effect.gen(function* () {
+      let cursor: string | undefined;
+      let changed = false;
+      do {
+        const page = yield* options.call("listCardChanges", {
+          query: { since, limit: PAGE, ...(cursor ? { cursor } : {}) },
+        });
+        changed =
+          (yield* apply(
+            page.items as unknown as ClientCard[],
+            page.deletedIds
+          )) || changed;
+        cursor = page.pageInfo.hasMore
+          ? (page.pageInfo.nextCursor ?? undefined)
+          : undefined;
+      } while (cursor);
+      return changed;
+    });
+
+  const catchUp = oneAtATime.withPermits(1)(
+    Effect.gen(function* () {
+      const epoch = options.writeEpoch();
+      const changed = yield* pull(Math.max(0, watermark - WATERMARK_SLACK_MS));
+      caughtUpAt = Date.now();
+      caughtUpEpoch = epoch;
+      if (changed) {
+        yield* saveSync;
+      }
+      return changed;
+    })
+  );
+
+  const kicks = Effect.runSync(Queue.sliding<void>(1));
+  const kick = () => Effect.runFork(Queue.offer(kicks, undefined));
+
+  /** Catch-ups behind reads and live changes, then the reads again. */
+  const follow = Effect.forever(
+    Effect.gen(function* () {
+      yield* Queue.take(kicks);
+      const changed = yield* catchUp.pipe(
+        Effect.retry({ schedule: Schedule.exponential("2 seconds"), times: 3 }),
+        Effect.orElseSucceed(() => false)
+      );
+      if (changed) {
+        options.refresh();
+      }
+    })
+  );
+
+  /** Fresh signed links for the shown cards whose links are getting old. */
+  const freshen = (shown: readonly ClientCard[]) =>
+    Effect.gen(function* () {
+      const old = Date.now() - LINKS_FRESH_MS;
+      const ids = shown
+        .filter((card) => (kept.get(card.id)?.fetchedAt ?? 0) < old)
+        .map((card) => card.id);
+      if (ids.length === 0) {
+        return shown;
+      }
+      const answer = yield* options.call("listCards", {
+        query: { id: ids, include: INCLUDE_ALL },
+      });
+      const fresh = answer.items as unknown as ClientCard[];
+      const found = new Set(fresh.map((card) => card.id));
+      yield* apply(
+        fresh,
+        ids.filter((id) => !found.has(id))
+      );
+      return shown.flatMap((card) => {
+        const now = kept.get(card.id)?.card;
+        return now ? [now] : [];
+      });
+    }).pipe(Effect.orElseSucceed(() => shown));
+
+  const ready = () => completeAt > 0;
+
+  const page = (query: LibraryQuery, param: LocalPageParam) => {
+    if (!ready() || localAnswer(query) !== "whole") {
+      return;
+    }
+    const offset = localOffset(param.cursor);
+    if (offset === undefined) {
+      return;
+    }
+    return Effect.gen(function* () {
+      if (options.writeEpoch() !== caughtUpEpoch) {
+        // This app just wrote: show the server's answer to it, not ours.
+        yield* catchUp.pipe(Effect.timeout(WRITE_WAIT), Effect.ignore);
+      } else if (Date.now() - caughtUpAt > CATCH_UP_AFTER_MS) {
+        kick();
+      }
+      const answer = pageOf(matched(query), offset, param.numItems);
+      return { ...answer, items: yield* freshen(answer.items) };
+    }).pipe(Effect.withSpan("localLibrary.page"), (read) =>
+      Effect.flatMap(runtime.contextEffect, (context) =>
+        Effect.provide(read, context)
+      )
+    );
+  };
+
+  const matches = (query: LibraryQuery) =>
+    ready() && localAnswer(query) === "first"
+      ? matched(query).slice(0, MATCHES_SHOWN)
+      : undefined;
+
+  const answers = (query: LibraryQuery) =>
+    ready() && localAnswer(query) === "whole";
+
+  let unregister: (() => void) | undefined;
+  const register = () => {
+    unregister ??= setLocalLibrary({ answers, changed: kick, matches, page });
+  };
+
+  /** Opens the copy, or reads the whole library into a new one. */
+  const open = Effect.gen(function* () {
+    const db = yield* LibraryDb;
+    const [sync] = yield* db.from("sync").select();
+    const usable =
+      sync !== undefined &&
+      sync.shape === SHAPE &&
+      sync.completeAt > 0 &&
+      Date.now() - sync.completeAt < FEED_DAYS_MS;
+    if (usable) {
+      for (const row of yield* db.from("cards").select()) {
+        kept.set(row.id, {
+          card: row.card as ClientCard,
+          fetchedAt: row.fetchedAt,
+        });
+      }
+      watermark = sync.watermark;
+      completeAt = sync.completeAt;
+      changedNow();
+      register();
+      kick();
+      return;
+    }
+    yield* db.from("cards").clear;
+    kept.clear();
+    watermark = 0;
+    const startedAt = Date.now();
+    yield* oneAtATime.withPermits(1)(pull(0));
+    completeAt = startedAt;
+    caughtUpAt = startedAt;
+    yield* saveSync;
+    register();
+    // Pages read from the server before now carry its cursors: read again.
+    options.refresh();
+    kick();
+  }).pipe(Effect.withSpan("localLibrary.open"));
+
+  const fiber = runtime.runFork(
+    Effect.gen(function* () {
+      const opened = yield* Effect.exit(
+        open.pipe(
+          Effect.retry({
+            schedule: Schedule.exponential("5 seconds"),
+            times: 4,
+          })
+        )
+      );
+      if (Exit.isFailure(opened)) {
+        // No copy: the app reads from the server, as it always did.
+        return yield* Effect.logWarning("Local library unavailable", opened);
+      }
+      return yield* follow;
+    })
+  );
+
+  return () => {
+    unregister?.();
+    Effect.runFork(
+      Fiber.interrupt(fiber).pipe(Effect.andThen(runtime.disposeEffect))
+    );
+  };
+};

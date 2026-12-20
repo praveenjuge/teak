@@ -4,6 +4,7 @@ import { Socket } from "effect/socket";
 import { refreshLiveQueries } from "./appQueryClient";
 import type { AppStore, Query } from "./appStore/store";
 import { patchLiveGrid } from "./liveGrid";
+import { localLibraryChanged, readsLocally } from "./localLibrary/reader";
 
 // Live library updates: the account's vault says over a WebSocket which
 // cards and tables a write changed (`@teak/api/live`), and the store reads
@@ -111,9 +112,14 @@ export const followLibrary = (
         }
         const patched = yield* patchLiveGrid(store, change);
         const shows = showsChange(change);
+        // Lists the local copy answers read again once it has the change.
+        localLibraryChanged();
         refreshLiveQueries(
           store,
-          (query) => query.queryKey !== patched && shows(query)
+          (query) =>
+            query.queryKey !== patched &&
+            !readsLocally(query.queryKey) &&
+            shows(query)
         );
       })
     ),

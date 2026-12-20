@@ -14,6 +14,7 @@ import {
   type SkipToken,
   skipToken,
 } from "./appStore/store";
+import { localPage } from "./localLibrary/reader";
 import { refusalOf, type V1Refusal } from "./v1Errors";
 
 /**
@@ -63,6 +64,21 @@ export const fetchKey = (
   queryKey: QueryKey,
   pageParam?: unknown
 ): Effect.Effect<unknown, unknown> => {
+  const local =
+    pageParam === undefined
+      ? undefined
+      : localPage(queryKey, pageParam as PageParam);
+  if (local) {
+    return local;
+  }
+  if ((pageParam as PageParam | undefined)?.cursor?.startsWith("local:")) {
+    // The local copy that issued this cursor closed: the list ends here
+    // until it reads again from the top.
+    return Effect.succeed({
+      items: [],
+      pageInfo: { hasMore: false, nextCursor: null },
+    });
+  }
   const [, name, input] = queryKey as [string, PublicApiOperationId, object];
   const v1Input = (
     pageParam === undefined ? input : v1PageInput(input, pageParam as PageParam)

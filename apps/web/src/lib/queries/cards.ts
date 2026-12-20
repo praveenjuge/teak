@@ -19,6 +19,7 @@ import {
   type LibraryQuery,
   libraryInput,
 } from "../librarySearch";
+import { localMatches } from "../localLibrary/reader";
 import type { V1Refusal } from "../v1Errors";
 
 export const LIBRARY_PAGE_SIZE = SEARCH_DEFAULT_CARD_LIMIT;
@@ -65,11 +66,26 @@ export const keepSamePage =
   <Data>(
     previous: Data | undefined,
     previousQuery: { queryKey: QueryKey } | undefined
-  ): Data | undefined =>
-    previousQuery &&
-    samePage(inputOf(previousQuery.queryKey), inputOf(queryKey))
+  ): Data | undefined => {
+    // A search with words: the local copy's matches show at once, and the
+    // server's answer, which also finds file text and meaning, replaces them.
+    const matches = localMatches(queryKey);
+    if (matches) {
+      return {
+        pageParams: [{ cursor: null, numItems: matches.length }],
+        pages: [
+          {
+            items: matches,
+            pageInfo: { hasMore: false, nextCursor: null },
+          },
+        ],
+      } as Data;
+    }
+    return previousQuery &&
+      samePage(inputOf(previousQuery.queryKey), inputOf(queryKey))
       ? previous
       : undefined;
+  };
 
 const selectPinned = ({ items }: V1Result<"listCards">) =>
   items as ClientCard[];
