@@ -11,6 +11,7 @@ import { getAuth, getSignInUrl } from "@workos/authkit-tanstack-react-start";
 import type { AuthKitProviderProps } from "@workos/authkit-tanstack-react-start/client";
 import { Effect } from "effect";
 import { runWeb } from "@/server/runtime";
+import { timed } from "@/server/serverTiming";
 import { configureWorkos } from "@/server/workos";
 import { appReturnPath, signInPath } from "./authUrls";
 import { localeFromCookie } from "./locale";
@@ -95,7 +96,9 @@ export const loadAppSession = createServerFn({ method: "GET" })
           }
           const { accessToken, ...initialAuth } = auth;
           const locale = localeFromCookie(getCookie(LOCALE_COOKIE));
-          const messages = yield* Effect.promise(() => loadMessages(locale));
+          const messages = yield* Effect.promise(() =>
+            loadMessages(locale)
+          ).pipe(timed("messages"));
           return {
             accessToken,
             initialAuth,
@@ -110,6 +113,6 @@ export const loadAppSession = createServerFn({ method: "GET" })
               ),
             },
           };
-        })
+        }).pipe(timed("session"))
       )
   );

@@ -159,18 +159,23 @@ export interface ClientEventCatalog {
   };
   /**
    * The web app's first grid page of a page load painted, `duration_ms`
-   * after navigation start (`server_ms` of it waiting on the HTML). Sent
+   * after navigation start (`server_ms` until the first response byte, the
+   * 103 Early Hints when sent; `html_ms` until the HTML had arrived). Sent
    * only for loads that opened on the grid; `hidden` loads went to the
-   * background first, so leave them out of timing insights.
+   * background first, so leave them out of timing insights. The
+   * `server_<part>_ms` properties are the page's `Server-Timing` parts
+   * (apps/web/src/server/serverTiming.ts; `server_cfworker_ms` is
+   * Cloudflare's wall time for the Worker).
    */
   grid_first_page_shown: {
     card_count: number;
     duration_ms: number;
     hidden: boolean;
+    html_ms: number | null;
     navigation: "navigate" | "reload" | "back_forward" | "other";
     server_ms: number | null;
     view: string;
-  };
+  } & { readonly [part: `server_${string}_ms`]: number };
   import_completed: NoProperties;
   import_failed: { error_class?: string };
   import_started: NoProperties;

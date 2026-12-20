@@ -1,5 +1,5 @@
+import { validateOAuthUrl } from "@teak/shared/oauthUrl";
 import { Effect } from "effect";
-import { validateOAuthUrl } from "teak-sdk";
 import { browser } from "wxt/browser";
 import { readStored } from "./browserCall";
 import { getApiUrl } from "./env";

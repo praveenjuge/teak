@@ -7,6 +7,7 @@ import {
   navigationKind,
   reportFirstGridPage,
   resetPageLoad,
+  serverTimingProps,
   watchPageLoad,
 } from "../gridTiming";
 
@@ -42,6 +43,24 @@ describe("gridView", () => {
     expect(
       gridView({ inFolder: false, searching: false, view: undefined })
     ).toBe("all");
+  });
+});
+
+describe("serverTimingProps", () => {
+  test("keeps the page's timed parts and Cloudflare's wall time", () => {
+    expect(
+      serverTimingProps([
+        { name: "auth", duration: 12.4 },
+        { name: "api", duration: 30 },
+        { name: "render", duration: 41.6 },
+        { name: "cfWorker", duration: 480 },
+        { name: "cfEdge", duration: 20 },
+      ])
+    ).toEqual({
+      server_auth_ms: 12,
+      server_render_ms: 42,
+      server_cfworker_ms: 480,
+    });
   });
 });
 

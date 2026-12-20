@@ -32,8 +32,9 @@
     "README.md"
   ],
   "scripts": {
-    "build": "bun build src/index.ts --outdir dist --target=node --format=esm --banner '#!/usr/bin/env node' && chmod +x dist/index.js",
-    "dev": "bun build src/index.ts --outdir dist --target=node --format=esm --banner '#!/usr/bin/env node' --watch",
+    "build": "bun build src/index.ts --outfile dist/cli.js --target=node --format=esm --minify --keep-names && bun run build:bin",
+    "build:bin": "bun build src/bin.ts --outfile dist/index.js --target=node --format=esm --external ./cli.js && chmod +x dist/index.js",
+    "dev": "bun run build:bin && bun build src/index.ts --outfile dist/cli.js --target=node --format=esm --watch",
     "test": "bun test src --dots",
     "typecheck": "effect-tsgo tsc --noEmit"
   },

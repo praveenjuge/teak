@@ -1,4 +1,5 @@
 import { Effect, Fiber } from "effect";
+import { timed } from "@/server/serverTiming";
 import type { AppStore } from "./appStore";
 import { type FirstLoadQuery, firstLoadQueries } from "./firstLoadQueries";
 import { folderQueries } from "./queries/folders";
@@ -65,7 +66,7 @@ export const pageQueriesLoad = (
     yield* Effect.timeoutOrElse(Fiber.join(reads), {
       duration: FIRST_LOAD_BUDGET_MS,
       orElse: () => Effect.void,
-    });
+    }).pipe(timed("data"));
     // The page renders those reads as loading. An answer that came later
     // would still stream to the browser and fill its cache before React
     // hydrates, so the first render there wouldn't match the server's HTML

@@ -3,8 +3,7 @@ import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
 import { Effect, Layer, Schema, Stream } from "effect";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlFiles } from "effect/ui/html";
-import { Menu } from "effect/ui/kit";
-import { ArrowUpRight, Ellipsis, LogOut, Upload } from "vadivam";
+import { ArrowUpRight, Upload } from "vadivam";
 import { APP_URL } from "../../lib/appUrl";
 import { isValidUrl, TAB_READ_DELAY_MS } from "../../lib/autoSave";
 import {
@@ -22,18 +21,35 @@ import { MESSAGE_TYPES } from "../../types/messages";
 import { causeMessage, isErrorAnswer, User } from "./answers";
 import { Extension } from "./Extension";
 import { PendingSaves, PrivateSessionNotice } from "./PendingSaves";
-import { DetailsPlaceholder, SaveDetails } from "./SaveDetails";
 import {
   Button,
   buttonVariants,
+  DetailsPlaceholder,
   I18n,
   Icon,
+  MenuTrigger,
+  MenuTriggerIcon,
   SavedItemCard,
   StatusLine,
   StatusView,
   translate,
   Wordmark,
 } from "./view";
+
+// Two parts the first paint doesn't need are chunks of their own, so the
+// popup's main chunk is smaller to load and run: the tag and note fields
+// (shown once a save lands) and the account menu (the kit's Menu is about a
+// third of the popup's code). main.ts preloads both right after the mount;
+// until they arrive, the placeholder rows and an inert ⋯ button stand in.
+export const SaveDetails = Component.lazy("SaveDetails", () =>
+  // biome-ignore lint/plugin/no-promise-code: Component.lazy takes a Promise of the component.
+  import("./SaveDetails").then((module) => module.SaveDetails)
+);
+
+export const AccountMenu = Component.lazy("AccountMenu", () =>
+  // biome-ignore lint/plugin/no-promise-code: Component.lazy takes a Promise of the component.
+  import("./AccountMenu").then((module) => module.AccountMenu)
+);
 
 // ---------------------------------------------------------------------------
 // Signed in: the save of the current page, file uploads and the account menu.
@@ -434,11 +450,6 @@ const screenOf = (model: SignedInModel, props: SignedInProps) => {
   return { detailsCardId, item, status };
 };
 
-const MENU_POPUP_ID = "teak-account-menu";
-
-const menuItemClass =
-  "flex h-8 w-full cursor-default items-center gap-2 rounded-lg px-2 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent data-highlighted:bg-accent disabled:opacity-50 aria-disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground";
-
 export const SignedInNoDeps = SignedInDef.make({
   init: ($) => {
     const model: SignedInModel = {
@@ -639,6 +650,7 @@ export const SignedInNoDeps = SignedInDef.make({
     const showPlaceholder = item?.kind === "page" && status?.tone === "loading";
     const details = detailsCardId
       ? SaveDetails(h, {
+          fallback: () => DetailsPlaceholder(h, props.i18n),
           key: detailsCardId,
           onEmit: { KeptOpen: () => SignedInMessage.KeptDetailsOpen() },
           props: {
@@ -660,92 +672,26 @@ export const SignedInNoDeps = SignedInDef.make({
               target: "_blank",
             })
             .children(Wordmark(h, "h-5 w-auto")),
-          Menu(h, {
+          AccountMenu(h, {
+            fallback: () =>
+              h.div
+                .class("relative")
+                .children(
+                  MenuTrigger(h, props.i18n)
+                    .attr("aria-haspopup", "menu")
+                    .children(MenuTriggerIcon(h))
+                ),
             onEmit: {
-              Highlighted: () => undefined,
               Picked: ({ value }) => SignedInMessage.PickedMenuItem({ value }),
-              RequestedClose: () =>
-                SignedInMessage.ToggledMenu({ open: false }),
-              RequestedOpen: () => SignedInMessage.ToggledMenu({ open: true }),
-              RequestedQuery: () => undefined,
-              Settled: () => undefined,
+              Toggled: ({ open }) => SignedInMessage.ToggledMenu({ open }),
             },
             props: {
-              align: "end",
-              id: MENU_POPUP_ID,
-              items: [
-                { label: t("openTeak"), value: "open" },
-                {
-                  disabled: isUploading,
-                  label: t("uploadFile"),
-                  value: "upload",
-                },
-                {
-                  disabled: signingOut,
-                  label: t("signOut"),
-                  value: "sign-out",
-                },
-              ],
-              modal: false,
+              email: props.user.email,
+              i18n: props.i18n,
               open: model.menuOpen,
-              side: "bottom",
-              sideOffset: 6,
+              signingOut,
+              uploading: isUploading,
             },
-            view: (menu) =>
-              h.div.class("relative").children(
-                menu
-                  .trigger({
-                    element: h.button
-                      .attr("aria-label", t("menu"))
-                      .class(
-                        "text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring/50 aria-expanded:bg-accent aria-expanded:text-foreground flex size-8 items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
-                      ),
-                  })
-                  .children(Icon(h, Ellipsis, { class: "size-4" })),
-                menu.positioner(h.div.class("z-20")).children(
-                  menu
-                    .popup(
-                      h.div
-                        .attr("aria-label", t("menu"))
-                        .class(
-                          "bg-popover text-popover-foreground w-60 origin-top-right rounded-xl border p-1 shadow-lg shadow-black/5 outline-none transition-[opacity,scale] duration-150 starting:scale-95 starting:opacity-0"
-                        )
-                    )
-                    .children(
-                      h.p
-                        .attr("title", props.user.email)
-                        .class(
-                          "text-muted-foreground truncate px-2 pt-1.5 pb-2 text-xs"
-                        )
-                        .children(props.user.email),
-                      menu
-                        .linkItem({
-                          element: h.a
-                            .attrs({
-                              href: APP_URL,
-                              rel: "noopener noreferrer",
-                              target: "_blank",
-                            })
-                            .class(menuItemClass),
-                          value: "open",
-                        })
-                        .children(Icon(h, ArrowUpRight), t("openTeak")),
-                      menu
-                        .item({
-                          element: h.div.class(menuItemClass),
-                          value: "upload",
-                        })
-                        .children(Icon(h, Upload), t("uploadFile")),
-                      menu.separator(h.div.class("bg-border -mx-1 my-1 h-px")),
-                      menu
-                        .item({
-                          element: h.div.class(menuItemClass),
-                          value: "sign-out",
-                        })
-                        .children(Icon(h, LogOut), t("signOut"))
-                    )
-                )
-              ),
           })
         ),
       props.pendingCount > 0

@@ -2,8 +2,9 @@ import {
   createServerEntry,
   createStartHandler,
   defaultStreamHandler,
+  defineHandlerCallback,
 } from "@tanstack/react-start/server";
-import { Effect, Option } from "effect";
+import { Clock, Effect, Option, Predicate } from "effect";
 import { isAppPath, legacyHostRedirect } from "./lib/legacyHost";
 import { analyticsProxy } from "./server/analyticsProxy";
 import { readV1ThroughCoreWorker } from "./server/coreWorker";
@@ -12,9 +13,28 @@ import { reportRequestFailure, requestAnnotations } from "./server/errorReport";
 import { missingAssetResponse } from "./server/missingAsset";
 import { runWeb } from "./server/runtime";
 import { createNonce, withSecurityHeaders } from "./server/securityHeaders";
+import { currentTimings, ServerTimings, timed } from "./server/serverTiming";
 import { siteResponse } from "./server/site/serveSite";
 
-const handle = createStartHandler(defaultStreamHandler);
+/**
+ * Start's stream handler, timed: Start calls it once the router's loaders
+ * have run, and it answers once React's shell is ready. The time from
+ * AuthKit's answer (start.ts) to the call is `loaders`; the call itself is
+ * `render`.
+ */
+const timedStreamHandler = defineHandlerCallback((context) => {
+  currentTimings()?.since("loaders", "authed");
+  return Effect.runPromise(
+    Effect.suspend(() => {
+      const rendered = defaultStreamHandler(context);
+      return Predicate.isPromiseLike(rendered)
+        ? Effect.promise(() => rendered)
+        : Effect.succeed(rendered);
+    }).pipe(timed("render"))
+  );
+});
+
+const handle = createStartHandler(timedStreamHandler);
 readV1ThroughCoreWorker();
 
 /**
@@ -47,8 +67,9 @@ const serve = Effect.fn("web.request")(
       return withSecurityHeaders(analytics.value);
     }
     const nonce = createNonce();
+    const timings = new ServerTimings(yield* Clock.currentTimeMillis);
     const handled = handle(request, {
-      context: { nonce },
+      context: { nonce, timings },
       // Cloudflare turns a page's preload and preconnect `Link` headers
       // into 103 Early Hints for the next visit, so the stylesheet, font,
       // files host and main scripts start loading before the page is
@@ -65,6 +86,11 @@ const serve = Effect.fn("web.request")(
     );
     const secured = withSecurityHeaders(response, nonce);
     sendScriptsAsEarlyHints(secured.headers);
+    timings.since("app", "start");
+    const serverTiming = timings.header();
+    if (serverTiming) {
+      secured.headers.append("Server-Timing", serverTiming);
+    }
     return secured;
   },
   (effect, request) =>

@@ -12,6 +12,7 @@ import {
   AudioLines,
   BookmarkCheck,
   Check,
+  Ellipsis,
   File,
   FileText,
   Globe,
@@ -56,6 +57,17 @@ export const translate = <const N extends TeakNamespace>(
   byNamespace.set(key, made);
   return made;
 };
+
+/** The account menu's ⋯ button; SignedIn shows it inert while the menu's code loads. */
+export const MenuTrigger = <M>(h: Html.H<M>, i18n: typeof I18n.Type) =>
+  h.button
+    .attr("aria-label", translate(i18n, "extension.popup")("menu"))
+    .class(
+      "text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring/50 aria-expanded:bg-accent aria-expanded:text-foreground flex size-8 items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
+    );
+
+export const MenuTriggerIcon = <M>(h: Html.H<M>) =>
+  Icon(h, Ellipsis, { class: "size-4" });
 
 export const Icon = <M>(
   h: Html.H<M>,
@@ -376,5 +388,17 @@ export const SavedItemCard = <M>(
               )
           : null
       )
+    );
+};
+
+/** The tag and note rows, greyed out, while the page saves (or SaveDetails' code loads), so the card doesn't jump when they arrive. */
+export const DetailsPlaceholder = <M>(h: Html.H<M>, i18n: typeof I18n.Type) => {
+  const t = translate(i18n, "extension.popup.details");
+  return h.div
+    .attr("aria-hidden", "true")
+    .class("text-muted-foreground/60 text-sm")
+    .children(
+      h.p.class("flex min-h-11 items-center px-3").children(t("addTags")),
+      h.p.class("min-h-16 border-t px-3 py-2.5").children(t("addNote"))
     );
 };
