@@ -151,8 +151,17 @@ function pluginFiles() {
   };
 }
 
+// A fixed timestamp keeps teak.zip byte-for-byte the same between builds.
+const ZIP_TIME = new Date(2000, 0, 1).getTime();
+
 export function openAIPluginZip(files = pluginFiles()) {
-  return new Bun.Archive(files, { format: "zip" }).bytes();
+  const entries = Object.entries(files).map(([name, data]) => [
+    name,
+    new File([data], name, { lastModified: ZIP_TIME }),
+  ]);
+  return new Bun.Archive(Object.fromEntries(entries), {
+    format: "zip",
+  }).bytes();
 }
 
 if (import.meta.main) {
@@ -166,5 +175,5 @@ if (import.meta.main) {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, data);
   }
-  writeFileSync(join(out, "teak.zip"), await openAIPluginZip(files));
+  await Bun.write(join(out, "teak.zip"), await openAIPluginZip(files));
 }
