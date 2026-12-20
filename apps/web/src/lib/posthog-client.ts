@@ -34,6 +34,17 @@ const whenIdle = (callback: () => void) => {
   setTimeout(callback, IDLE_TIMEOUT_MS);
 };
 
+// A page the site prerendered (Speculation Rules on teakvault.com) may never
+// be shown: PostHog starts once the visitor actually opens it, and until
+// then its calls wait in `pending` like any other early call.
+const whenShown = (callback: () => void) => {
+  if ((document as { prerendering?: boolean }).prerendering) {
+    document.addEventListener("prerenderingchange", callback, { once: true });
+    return;
+  }
+  callback();
+};
+
 export const startPostHog = (
   token: string | undefined,
   superProperties: Record<string, string> = {}
@@ -54,32 +65,34 @@ export const startPostHog = (
   window.addEventListener("error", onError);
   window.addEventListener("unhandledrejection", onRejection);
 
-  whenIdle(() => {
-    Effect.runFork(
-      Effect.tryPromise(() => import("posthog-js")).pipe(
-        Effect.flatMap(({ default: posthog }) =>
-          Effect.try(() => {
-            posthog.init(token, buildPostHogOptions());
-            posthog.register(superProperties);
-            window.removeEventListener("error", onError);
-            window.removeEventListener("unhandledrejection", onRejection);
-            client = posthog;
-            for (const call of pending.splice(0)) {
-              withPostHog(call);
-            }
-          })
-        ),
-        Effect.catch(() =>
-          Effect.sync(() => {
-            window.removeEventListener("error", onError);
-            window.removeEventListener("unhandledrejection", onRejection);
-            enabled = false;
-            pending.length = 0;
-          })
+  whenShown(() =>
+    whenIdle(() => {
+      Effect.runFork(
+        Effect.tryPromise(() => import("posthog-js")).pipe(
+          Effect.flatMap(({ default: posthog }) =>
+            Effect.try(() => {
+              posthog.init(token, buildPostHogOptions());
+              posthog.register(superProperties);
+              window.removeEventListener("error", onError);
+              window.removeEventListener("unhandledrejection", onRejection);
+              client = posthog;
+              for (const call of pending.splice(0)) {
+                withPostHog(call);
+              }
+            })
+          ),
+          Effect.catch(() =>
+            Effect.sync(() => {
+              window.removeEventListener("error", onError);
+              window.removeEventListener("unhandledrejection", onRejection);
+              enabled = false;
+              pending.length = 0;
+            })
+          )
         )
-      )
-    );
-  });
+      );
+    })
+  );
 };
 
 const sentIdentity = storedKey("local", "teak_posthog_identity", Text);

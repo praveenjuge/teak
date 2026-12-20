@@ -1,6 +1,7 @@
 ---
 import {
   appEntryScript,
+  appSpeculationRules,
   SIGN_IN_URL,
   SIGN_UP_URL,
   WEB_APP_URL,
@@ -17,10 +18,12 @@ const navLinks = [
 // The header carries its own script and hide rule: docs pages use Blume's
 // layout, which loads neither BaseLayout nor styles/marketing.css. Placed
 // before the header, the script marks signed-in visitors before it paints.
-// scripts/check-header-visibility.ts checks every built page.
+// scripts/check-header-visibility.ts checks every built page. The
+// speculation rules let Chrome prerender the library from "Open Teak".
 ---
 
 <script is:inline set:html={appEntryScript()} />
+<script is:inline type="speculationrules" set:html={appSpeculationRules()} />
 
 <header class="fixed top-0 left-0 z-50 w-full md:top-4 md:left-1/2 md:w-auto md:-translate-x-1/2">
   <nav
