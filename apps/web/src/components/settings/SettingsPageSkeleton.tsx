@@ -1,6 +1,20 @@
 import { useTranslations } from "@teak/i18n/react";
-import { SettingsHeader } from "./SettingsHeader";
+import { Effect } from "effect";
+import { Suspense } from "react";
+import { lazyWithPreload } from "@/lib/lazyWithPreload";
 import { SettingsShell } from "./SettingsShell";
+
+// The generic loading shell also serves the library. Load the interactive
+// Settings header only when that shell actually displays Settings.
+const SettingsHeader =
+  import.meta.env.SSR || process.env.NODE_ENV === "test"
+    ? (await import("./SettingsHeader")).SettingsHeader
+    : lazyWithPreload(
+        Effect.map(
+          Effect.tryPromise(() => import("./SettingsHeader")),
+          (module) => module.SettingsHeader
+        )
+      );
 
 const TILE_KEYS = ["plan", "appearance", "integrations", "security", "data"];
 
@@ -17,7 +31,11 @@ export function SettingsPageSkeleton() {
   return (
     <div className="flow-root">
       <SettingsShell
-        header={<SettingsHeader />}
+        header={
+          <Suspense fallback={<div aria-hidden className="mb-3 h-13" />}>
+            <SettingsHeader />
+          </Suspense>
+        }
         nav={
           <div aria-hidden className="space-y-4 px-2.5 pt-2">
             {["a", "b", "c", "d", "e", "f"].map((key) => (

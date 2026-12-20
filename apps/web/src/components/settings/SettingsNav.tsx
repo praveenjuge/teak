@@ -1,6 +1,6 @@
-import { useLocation, useRouter } from "@tanstack/react-router";
+import { useLocation } from "@tanstack/react-router";
 import { useTranslations } from "@teak/i18n/react";
-import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
+
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { useBillingEnabled } from "@/hooks/useBillingEnabled";
@@ -9,7 +9,13 @@ import {
   visibleSettingsSections,
 } from "@/lib/settingsSections";
 import { EffectView } from "../ui/EffectView";
-import { anchor, Navigation, SectionId, sectionTile } from "./settingsLinks";
+import {
+  anchor,
+  Navigation,
+  SectionId,
+  sectionTile,
+  useSettingsNavigation,
+} from "./settingsLinks";
 
 const Nav = Html.component({
   name: "SettingsNav",
@@ -50,20 +56,13 @@ const Nav = Html.component({
 
 export function SettingsNav() {
   const t = useTranslations("settings.nav");
-  const router = useRouter();
+  const navigate = useSettingsNavigation();
   const pathname = useLocation({ select: (location) => location.pathname });
   const sections = visibleSettingsSections(useBillingEnabled());
   return (
     <EffectView
       component={Nav}
-      onEmit={(message) => {
-        const to = SETTINGS_PATHS[message.id];
-        if (message._tag === "Preload") {
-          router.preloadRoute({ to });
-        } else {
-          router.navigate({ to });
-        }
-      }}
+      onEmit={navigate}
       props={{
         label: t("label"),
         active: settingsSectionForPath(pathname)?.id ?? null,

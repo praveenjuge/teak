@@ -16,15 +16,7 @@ import { normalizeErrorClass } from "@teak/shared/telemetry";
 import { formatBytes } from "@teak/shared/utils/formatBytes";
 import { Effect, Fiber } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
-import { type ChangeEvent, type DragEvent, useRef, useState } from "react";
-import {
-  ChevronRight,
-  Copy,
-  Download,
-  FileText,
-  Upload,
-  X,
-} from "vadivam-react";
+import { useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { v1Mutation } from "@/lib/appQueries";
 import { skipToken, useMutation, useQuery } from "@/lib/appStore";
@@ -34,29 +26,17 @@ import { fire, useScoped } from "@/lib/scoped";
 import { isAbortError } from "@/lib/upload/pipeline";
 import { useHydratedNow } from "../../hooks/useHydratedNow";
 import { useServerErrors } from "../../hooks/useServerErrors";
-import { cn } from "../../lib/utils";
-import { Button } from "../ui/button";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "../ui/collapsible";
 import { EffectView } from "../ui/EffectView";
-import { Spinner } from "../ui/spinner";
+import { type ImportAction, ImportView, Stage } from "./ImportView";
+
 import {
   type FormatTranslator,
   formatRelativeTime,
 } from "./importExportFormat";
 import { sendImportParts } from "./importUpload";
-import { SettingsRow, SettingsSection, SettingsTile } from "./SettingsSection";
-import { makeSettingsSelect } from "./SettingsSelect";
 
 type ImportJob = NonNullable<V1Result<"getLatestImport">["import"]>;
 
-const { component: SourcePicker } = makeSettingsSelect(
-  "SourcePicker",
-  IMPORT_PICKER_MODES
-);
 const createImport = v1Mutation("createImport");
 const resumeImport = v1Mutation("resumeImport");
 const completeImport = v1Mutation("completeImport");
@@ -103,11 +83,6 @@ const phaseLabel = (t: ImportTranslator, phase: string) => {
   const key = PHASE_KEYS[phase];
   return key ? t(`phases.${key}`) : phase;
 };
-
-const CSV_EXAMPLE = [
-  "url,title,tags,folder,note,created",
-  'https://example.com,Example,"design, type",Work/Design,A note,2024-05-01',
-].join("\n");
 
 const acceptFor = (mode: ImportMode) =>
   IMPORT_SOURCES[mode].extensions.join(",");
@@ -218,68 +193,6 @@ function progressPercent(job: ImportProgress, uploadPercent?: number): number {
   }
 }
 
-export function ImportProgressSummary({
-  job,
-  uploadPercent,
-}: {
-  job: ImportProgress | null;
-  uploadPercent?: number;
-}) {
-  const t = useTranslations("settings.import");
-  if (!job) {
-    return null;
-  }
-  const active = isActive(job.status);
-  const showBar = job.status !== "failed" && job.status !== "canceled";
-  const counts = (
-    [
-      { destructive: false, label: "created", value: job.createdCount },
-      { destructive: false, label: "skipped", value: job.skippedCount },
-      { destructive: true, label: "failed", value: job.failedCount },
-    ] as const
-  ).filter((count) => count.value > 0);
-
-  return (
-    <div
-      aria-live="polite"
-      className="min-w-0 space-y-2.5 rounded-xl border p-4"
-    >
-      <div className="flex items-center gap-2">
-        {active ? <Spinner className="size-4" /> : null}
-        <span className="font-medium">{phaseLabel(t, job.phase)}</span>
-        {job.status === "uploading" && uploadPercent !== undefined ? (
-          <span className="text-muted-foreground ml-auto">
-            {uploadPercent}%
-          </span>
-        ) : null}
-      </div>
-      {showBar ? (
-        <div className="bg-muted h-1 overflow-hidden rounded-full">
-          <div
-            className="bg-primary h-full rounded-full transition-[width] duration-500"
-            style={{ width: `${progressPercent(job, uploadPercent)}%` }}
-          />
-        </div>
-      ) : null}
-      {counts.length > 0 ? (
-        <div className="text-muted-foreground flex flex-wrap gap-x-3">
-          {counts.map((count) => (
-            <span
-              className={count.destructive ? "text-destructive" : undefined}
-              key={count.label}
-            >
-              {t(count.label, { count: count.value })}
-            </span>
-          ))}
-        </div>
-      ) : null}
-      {active && job.status !== "uploading" ? (
-        <p className="text-muted-foreground">{t("continuesInBackground")}</p>
-      ) : null}
-    </div>
-  );
-}
-
 interface PendingImport {
   file: File;
   mode: ImportMode;
@@ -328,34 +241,6 @@ export function importPanelState(
   return { kind: "idle" };
 }
 
-export function ImportSourceHint({ mode }: { mode: ImportMode }) {
-  const t = useTranslations("settings.import");
-  const locale = useIntlLocale();
-  return (
-    <>
-      <p className="text-muted-foreground text-xs leading-5">
-        {t(`sources.${mode}.hint`)}{" "}
-        {t("upTo", {
-          size: formatBytes(IMPORT_SOURCES[mode].maxBytes, locale),
-        })}
-      </p>
-      {mode === "csv" ? (
-        <Collapsible>
-          <CollapsibleTrigger className="group text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 inline-flex items-center gap-1 rounded-sm text-xs leading-5 outline-none focus-visible:ring-[3px]">
-            <ChevronRight className="size-3.5 transition-transform duration-200 ease-out group-data-panel-open:rotate-90" />
-            {t("csvExample")}
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            <pre className="bg-muted mt-1.5 overflow-x-auto rounded-lg px-3 py-2 font-mono text-xs leading-5">
-              {CSV_EXAMPLE}
-            </pre>
-          </CollapsibleContent>
-        </Collapsible>
-      ) : null}
-    </>
-  );
-}
-
 export function ImportPanel({ onActiveChange }: ImportPanelProps) {
   const t = useTranslations("settings.import");
   const tData = useTranslations("settings.data");
@@ -377,9 +262,6 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
   const getReportUrl = useMutation(getImportReportUrl).run;
   const latest = useQuery(dataQueries.latestImport()).data;
   const [source, setSource] = useState<ImportMode>("bookmarks");
-  const [dragging, setDragging] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const resumeInput = useRef<HTMLInputElement>(null);
   const uploadRef = useRef<Fiber.Fiber<void> | null>(null);
   const observedImportIdRef = useRef<string | null>(null);
   const [uploadPercent, setUploadPercent] = useState<number>();
@@ -480,25 +362,6 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
     setPending({ file, mode });
   };
 
-  const handleInputChange = (
-    event: ChangeEvent<HTMLInputElement>,
-    mode: ImportMode
-  ) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (file) {
-      stageFile(file, mode);
-    }
-  };
-
-  const handleResumeInput = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (file && job) {
-      stageFile(file, job.mode);
-    }
-  };
-
   const confirmPending = () => {
     if (!pending) {
       return;
@@ -590,230 +453,147 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
     lastText = describeImport(latest, now, t, tFormat, locale);
   }
 
-  const dropFile = (event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    setDragging(false);
-    const file = event.dataTransfer.files?.[0];
-    if (file) {
-      stageFile(file, source);
-    }
-  };
-
-  return (
-    <SettingsSection id="import" layout="list" title={tData("importTitle")}>
-      {state.kind === "confirming" ? (
-        <SettingsRow
-          action={
-            <>
-              <Button
-                onClick={() => setPending(null)}
-                size="sm"
-                variant="outline"
-              >
-                {tc("cancel")}
-              </Button>
-              <Button onClick={confirmPending} size="sm">
-                {state.resume ? t("resumeUpload") : t("startImport")}
-              </Button>
-            </>
-          }
-          description={`${t(`sources.${state.pending.mode}.title`)} · ${formatBytes(state.pending.file.size, locale)}`}
-          icon={<SettingsTile icon={FileText} />}
-          label={
-            <span className="block truncate">{state.pending.file.name}</span>
-          }
-        />
-      ) : null}
-
-      {state.kind === "idle" ? (
-        // biome-ignore lint/a11y/noStaticElementInteractions: dropping a file is a shortcut; "Choose file" does the same with the keyboard.
-        // biome-ignore lint/a11y/noNoninteractiveElementInteractions: as above
-        <div
-          className={cn(
-            "divide-y transition-colors",
-            dragging && "bg-primary/5"
-          )}
-          data-no-drop=""
-          onDragLeave={() => setDragging(false)}
-          onDragOver={(event) => {
-            event.preventDefault();
-            setDragging(true);
-          }}
-          onDrop={dropFile}
-        >
-          <SettingsRow
-            action={
-              <EffectView
-                component={SourcePicker}
-                onEmit={({ value }) => setSource(value)}
-                props={{
-                  selected: source,
-                  items: IMPORT_PICKER_MODES.map((value) => ({
-                    value,
-                    label: t(`sources.${value}.title`),
-                  })),
-                  pending: false,
-                  saving: "",
-                  secondary: {},
-                  languageNames: false,
-                  placeholder: "",
-                  uiLocale: locale ?? "en",
-                  label: t("importFrom"),
-                }}
-              />
-            }
-            label={t("importFrom")}
-          />
-          <SettingsRow
-            action={
-              <>
-                <span className="text-muted-foreground text-xs max-sm:hidden pointer-coarse:hidden">
-                  {t("orDrop")}
-                </span>
-                <Button
-                  onClick={() => fileInput.current?.click()}
-                  size="sm"
-                  variant="outline"
-                >
-                  <Upload />
-                  {t("chooseFile")}
-                </Button>
-              </>
-            }
-            description={<ImportSourceHint mode={source} />}
-            label={t("file")}
-          />
-          {latest === null ? null : (
-            <div className="text-muted-foreground flex min-w-0 items-center gap-2 px-4 py-2.5 text-xs leading-5">
-              {lastLoading ? <Spinner className="size-4" /> : null}
-              <span className="min-w-0 break-words">
-                {lastText}
-                {latest?.fileName ? (
-                  <span className="block break-words">
-                    {t("lastImportFile", {
-                      file: latest.fileName,
-                      source: t(`sources.${latest.mode}.title`),
-                    })}
-                  </span>
-                ) : null}
-              </span>
-            </div>
-          )}
-        </div>
-      ) : null}
-
-      {state.kind === "interrupted" ? (
-        <SettingsRow
-          action={
-            <Button
-              onClick={() => resumeInput.current?.click()}
-              size="sm"
-              variant="outline"
-            >
-              <Upload />
-              {t("resumeUpload")}
-            </Button>
-          }
-          description={t("resumeHint", {
+  function stageProps(percent?: number) {
+    switch (state.kind) {
+      case "confirming": {
+        const { file, mode } = state.pending;
+        return Stage.Confirming({
+          name: file.name,
+          description: `${t(`sources.${mode}.title`)} · ${formatBytes(file.size, locale)}`,
+          cancel: tc("cancel"),
+          confirm: state.resume ? t("resumeUpload") : t("startImport"),
+        });
+      }
+      case "interrupted":
+        return Stage.Interrupted({
+          title: t("uploadInterrupted"),
+          hint: t("resumeHint", {
             source: t(`sources.${state.job.mode}.title`),
-          })}
-          label={t("uploadInterrupted")}
-        />
-      ) : null}
-
-      <input
-        accept={acceptFor(source)}
-        aria-label={t("chooseFileFrom", {
-          source: t(`sources.${source}.title`),
-        })}
-        className="hidden"
-        onChange={(event) => handleInputChange(event, source)}
-        ref={fileInput}
-        type="file"
-      />
-      <input
-        accept={ALL_EXTENSIONS}
-        aria-label={t("chooseResumeFile")}
-        className="hidden"
-        onChange={handleResumeInput}
-        ref={resumeInput}
-        type="file"
-      />
-
-      {state.kind === "running" ? (
-        <div className="min-w-0 px-4 py-3 text-sm">
-          <ImportProgressSummary
-            job={state.job}
-            uploadPercent={uploadPercent}
-          />
-        </div>
-      ) : null}
-
-      {running ||
-      state.kind === "interrupted" ||
-      (state.kind === "confirming" && state.resume) ? (
-        <div className="flex justify-end px-4 py-2.5">
-          <Button onClick={() => void cancel()} size="sm" variant="ghost">
-            {t("cancelImport")}
-          </Button>
-        </div>
-      ) : null}
-
-      {terminalFailure ? (
-        <div className="bg-destructive/2 text-destructive min-w-0 px-4 py-3 text-sm">
-          <div className="font-medium">{t("importStopped")}</div>
-          <p className="mt-1 break-words">{terminalFailure}</p>
-        </div>
-      ) : null}
-
-      {finishedJob && failureSamples && failureSamples.length > 0 ? (
-        <div className="min-w-0 space-y-1.5 px-4 py-3 text-sm">
-          <div className="font-medium">{t("failedItems")}</div>
-          <ul className="max-h-40 space-y-1.5 overflow-y-auto pr-1">
-            {failureSamples.map((sample) => (
-              <li
-                className="flex min-w-0 items-start gap-2"
-                key={`${sample.sourceIndex}-${sample.item}`}
-              >
-                <X className="text-destructive mt-0.5 size-3.5 shrink-0" />
-                <span className="min-w-0">
-                  {/* Older imports wrote reasons like "Row 4 has no url"
-                  under the label "Row 4". */}
-                  {sample.reason.startsWith(`${sample.item} `) ? null : (
-                    <span className="block break-words">{sample.item}</span>
-                  )}
-                  <span className="text-muted-foreground block break-words">
-                    {sample.reason}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      {!running && job?.reportAvailable ? (
-        <div className="flex min-w-0 flex-wrap justify-end gap-2 px-4 py-2.5">
-          <Button
-            className="min-w-0"
-            onClick={() => void copyReport()}
-            size="sm"
-            variant="outline"
-          >
-            <Copy />
-            {t("copyReport")}
-          </Button>
-          <Button
-            className="min-w-0"
-            onClick={() => void downloadReport()}
-            size="sm"
-            variant="outline"
-          >
-            <Download />
-            {t("downloadReport")}
-          </Button>
-        </div>
-      ) : null}
-    </SettingsSection>
+          }),
+        });
+      case "running": {
+        const current = state.job;
+        const uploading = current.status === "uploading";
+        const counts = (
+          [
+            {
+              destructive: false,
+              label: "created",
+              value: current.createdCount,
+            },
+            {
+              destructive: false,
+              label: "skipped",
+              value: current.skippedCount,
+            },
+            { destructive: true, label: "failed", value: current.failedCount },
+          ] as const
+        )
+          .filter(({ value }) => value > 0)
+          .map(({ destructive, label, value }) => ({
+            destructive,
+            text: t(label, { count: value }),
+          }));
+        return Stage.Running({
+          phase: phaseLabel(t, current.phase),
+          percent: progressPercent(current, percent),
+          upload: uploading && percent !== undefined ? `${percent}%` : null,
+          background: uploading ? null : t("continuesInBackground"),
+          counts,
+        });
+      }
+      default:
+        return Stage.Idle({
+          source: {
+            selected: source,
+            items: IMPORT_PICKER_MODES.map((value) => ({
+              value,
+              label: t(`sources.${value}.title`),
+            })),
+            pending: false,
+            saving: "",
+            secondary: {},
+            languageNames: false,
+            placeholder: "",
+            uiLocale: locale ?? "en",
+            label: t("importFrom"),
+          },
+          file: t("file"),
+          orDrop: t("orDrop"),
+          hint: `${t(`sources.${source}.hint`)} ${t("upTo", { size: formatBytes(IMPORT_SOURCES[source].maxBytes, locale) })}`,
+          example: source === "csv" ? t("csvExample") : null,
+          loading: lastLoading,
+          lastText: latest === null ? null : lastText,
+          lastFile: latest?.fileName
+            ? t("lastImportFile", {
+                file: latest.fileName,
+                source: t(`sources.${latest.mode}.title`),
+              })
+            : null,
+        });
+    }
+  }
+  const interrupted = state.kind === "interrupted";
+  const canCancel =
+    running || interrupted || (state.kind === "confirming" && state.resume);
+  function handleAction(action: typeof ImportAction.Type) {
+    switch (action._tag) {
+      case "Source":
+        setSource(action.value);
+        break;
+      case "Selected":
+        if (state.kind === "idle") {
+          stageFile(action.file, source);
+        } else if (state.kind === "interrupted") {
+          stageFile(action.file, state.job.mode);
+        }
+        break;
+      case "Discard":
+        setPending(null);
+        break;
+      case "Confirm":
+        if (state.kind === "confirming") {
+          confirmPending();
+        }
+        break;
+      case "Cancel":
+        if (canCancel) {
+          cancel();
+        }
+        break;
+      case "CopyReport":
+        copyReport();
+        break;
+      case "DownloadReport":
+        downloadReport();
+        break;
+      default:
+        break;
+    }
+  }
+  const ui = useTranslations("ui");
+  return (
+    <EffectView
+      component={ImportView}
+      onEmit={handleAction}
+      props={{
+        title: tData("importTitle"),
+        loading: ui("loading"),
+        stage: stageProps(uploadPercent),
+        accept: interrupted ? ALL_EXTENSIONS : acceptFor(source),
+        fileLabel: interrupted
+          ? t("chooseResumeFile")
+          : t("chooseFileFrom", { source: t(`sources.${source}.title`) }),
+        choose: interrupted ? t("resumeUpload") : t("chooseFile"),
+        cancel: canCancel ? t("cancelImport") : null,
+        failure: terminalFailure,
+        stopped: t("importStopped"),
+        failedItems: t("failedItems"),
+        samples: finishedJob ? (failureSamples ?? []) : [],
+        report: !running && Boolean(job?.reportAvailable),
+        copy: t("copyReport"),
+        download: t("downloadReport"),
+      }}
+    />
   );
 }

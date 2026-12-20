@@ -1,9 +1,9 @@
-import { useHydrated, useRouter } from "@tanstack/react-router";
+import { useHydrated } from "@tanstack/react-router";
 import { LOCALE_NAMES } from "@teak/i18n";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
-import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
+
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
@@ -19,7 +19,14 @@ import type { ExportState } from "./ExportPanel";
 import { usageMeter } from "./PlanOption";
 import { SettingsFooter } from "./SettingsFooter";
 import { SettingsPageIntro, SettingsStack } from "./SettingsSection";
-import { anchor, ids, Navigation, Section, sectionTile } from "./settingsLinks";
+import {
+  anchor,
+  ids,
+  Navigation,
+  Section,
+  sectionTile,
+  useSettingsNavigation,
+} from "./settingsLinks";
 
 const EXPORT_DATE_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
 
@@ -408,7 +415,7 @@ export function SettingsOverview(props: SettingsOverviewProps) {
   const locale = useIntlLocale();
   const summaries = useSummaries(props);
   const runCommand = useRunLibraryCommand();
-  const router = useRouter();
+  const navigate = useSettingsNavigation();
   const count = props.cardCount;
   const billing = props.billingEnabled ?? true;
   const data: Data = {
@@ -454,13 +461,13 @@ export function SettingsOverview(props: SettingsOverviewProps) {
         runCommand("openShortcuts");
         break;
       case "Preload":
-        router.preloadRoute({ to: SETTINGS_PATHS[message.id] });
+        navigate(message);
         break;
       case "Navigate":
         if (message.upgrade) {
           captureEvent("upgrade_clicked", { placement: "settings" });
         }
-        router.navigate({ to: SETTINGS_PATHS[message.id] });
+        navigate(message);
         break;
       default:
         break;

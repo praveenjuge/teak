@@ -21,7 +21,6 @@ import { AddCardButton } from "@/components/forms/AddCardActions";
 import { useSaveSearchAsNote } from "@/components/forms/useSaveNote";
 import { MasonryGrid, type MasonryGridHandle } from "@/components/grids";
 import { CardsSearchHeader } from "@/components/search";
-import { RelatedResultsToggle } from "@/components/search/RelatedResultsToggle";
 import { toast } from "@/components/ui/toast";
 import { useCardModalFilterActions } from "@/hooks/useCardModalFilterActions";
 import {
@@ -90,6 +89,19 @@ const CardsEmptyState =
         Effect.map(
           Effect.tryPromise(() => import("./CardsEmptyState")),
           (module) => module.CardsEmptyState
+        )
+      );
+
+const RelatedResultsToggle =
+  import.meta.env.SSR || process.env.NODE_ENV === "test"
+    ? (await import("@/components/search/RelatedResultsToggle"))
+        .RelatedResultsToggle
+    : lazyWithPreload(
+        Effect.map(
+          Effect.tryPromise(
+            () => import("@/components/search/RelatedResultsToggle")
+          ),
+          (module) => module.RelatedResultsToggle
         )
       );
 
@@ -596,10 +608,12 @@ export function CardsScreen({
       {showVaultSetup ? <VaultSetupState /> : null}
 
       {showsRelatedToggle ? (
-        <RelatedResultsToggle
-          onShowRelatedChange={setShowRelated}
-          showRelated={showRelated}
-        />
+        <Suspense fallback={<div aria-hidden className="mb-3 h-7" />}>
+          <RelatedResultsToggle
+            onShowRelatedChange={setShowRelated}
+            showRelated={showRelated}
+          />
+        </Suspense>
       ) : null}
 
       {/* Empty, so hidden, while the vault is set up. */}

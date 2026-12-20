@@ -7,35 +7,13 @@ import * as Html from "effect/ui/html/Html";
 import * as HtmlHead from "effect/ui/html/HtmlHead";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
 import { buttonVariants } from "@/components/ui/buttonVariants";
-import { WORDMARK_PATHS } from "@/components/wordmarkShapes";
+import { wordmark } from "@/components/wordmarkView";
 import { pageTitle } from "@/lib/pageTitle";
 import {
   DARK_SCHEME_QUERY,
   THEME_FROM_STORAGE,
   THEME_STORAGE_KEY,
 } from "@/lib/theme";
-
-const wordmark = <M>(h: Html.H<M>) =>
-  h.svg
-    .class("text-foreground h-6 w-auto")
-    .attrs({
-      "aria-hidden": "true",
-      viewBox: "0 0 290 92",
-      width: "64",
-      height: "20",
-      fill: "currentColor",
-    })
-    .children(
-      ...WORDMARK_PATHS.map(({ d, evenOdd }) =>
-        evenOdd
-          ? h.path.attrs({
-              d,
-              "clip-rule": "evenodd",
-              "fill-rule": "evenodd",
-            })
-          : h.path.attr("d", d)
-      )
-    );
 
 const NotFound = Html.component({
   name: "NotFound",
@@ -67,7 +45,7 @@ const NotFound = Html.component({
       h.div
         .class("flex max-w-xs flex-col items-center gap-6 text-center")
         .children(
-          wordmark(h),
+          wordmark(h, "text-foreground h-6 w-auto"),
           h.div
             .class("space-y-2")
             .children(

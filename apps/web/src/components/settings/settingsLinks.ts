@@ -1,3 +1,4 @@
+import { useRouter } from "@tanstack/react-router";
 import { APP_BASE_PATH, SETTINGS_PATHS } from "@teak/shared/webRoutes";
 import { Schema } from "effect";
 import type * as Html from "effect/ui/html/Html";
@@ -63,4 +64,16 @@ export function sectionTile<M>(
       color
     )
     .children(Icon(h, icon, { class: small ? "size-3.5" : "size-4" }));
+}
+
+export function useSettingsNavigation() {
+  const router = useRouter();
+  return (message: typeof Navigation.Type) => {
+    const to = SETTINGS_PATHS[message.id];
+    if (message._tag === "Preload") {
+      router.preloadRoute({ to });
+    } else {
+      router.navigate({ to });
+    }
+  };
 }

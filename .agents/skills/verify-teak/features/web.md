@@ -16,6 +16,7 @@ Preconditions: `open_session` starts signed out; credentials are `account.email`
 
 - **Missing page.** With a saved locale and theme, open `/does-not-exist` and `/settings/unknown`. Expect a localized 404 with the saved theme and a working home link even before app scripts run.
 - **Site hint.** `teak_session_hint=1` is set on sign-in and cleared on sign-out. On the built site with it: "Open Teak", no "Login" or "Register".
+- **Missing card.** Follow a link to a missing test card. Check for a single "Card not found" notification, no open dialog and a return to the library. The notification disappears after four seconds with the pointer away.
 - **Search and empty views.** `/?q=<word>` and an empty `/archive` log neither "Switched to client rendering because the server rendering errored" nor "Hydration failed"; with `/assets/**.js` blocked, `/archive` shows "Nothing archived. Archive a card to keep it out of your library.".
 - **Early input.** Six reloads of `/`: after `html[data-hydrated]`, fill "Search everything" at once; 3 s later it's kept.
 - **Slow AuthKit startup.** When the signed-in document supplied a token, the library can start its first reads while AuthKit's browser token request is still pending. A rejected token still goes through a refresh before the app gives up on the session.

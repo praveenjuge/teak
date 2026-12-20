@@ -1,30 +1,10 @@
 import { describe, expect, mock, test } from "bun:test";
-import React from "react";
+
 import { renderToStaticMarkup } from "react-dom/server";
 
 let importQueryResult: unknown = null;
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
-mock.module("../../ui/button", () => ({
-  Button: ({ children, ...props }: any) =>
-    React.createElement("button", { type: "button", ...props }, children),
-  buttonVariants: () => "",
-}));
-// Radix renders a closed Select's options in a portal; list them inline so
-// the picker's choices and their order show in the markup.
-mock.module("../../ui/select", () => ({
-  Select: ({ children }: any) => React.createElement("div", null, children),
-  SelectContent: ({ children }: any) =>
-    React.createElement("ul", { "data-select-options": "" }, children),
-  SelectItem: ({ children, value }: any) =>
-    React.createElement("li", { "data-value": value }, children),
-  SelectTrigger: ({ children }: any) =>
-    React.createElement("button", { type: "button" }, children),
-  SelectValue: () => null,
-}));
-mock.module("../../ui/spinner", () => ({
-  Spinner: () => React.createElement("span", { "data-spinner": "" }),
-}));
 mock.module("@/components/ui/toast", () => ({
   toast: { error: mock(), loading: mock(() => "id"), success: mock() },
 }));
