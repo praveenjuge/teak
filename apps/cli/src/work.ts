@@ -15,7 +15,7 @@ import {
   TeakApiError,
 } from "teak-sdk";
 import { TeakClient } from "teak-sdk/effect";
-import { InvalidArgumentError } from "./errors";
+import { findCardIdHint, InvalidArgumentError } from "./errors";
 import { addCard, readStdin } from "./files";
 import {
   formatCardLines,
@@ -251,6 +251,30 @@ export const createCard = Effect.fn("createCard")(function* (
   yield* printTip(text("cards.create.openTip", { id: result.cardId }), options);
 });
 
+/**
+ * Splits a bulk run's failed card ids into ones worth retrying and ones the
+ * API didn't find: a mistyped id fails the same way every time.
+ */
+const bulkRetry = (
+  result: { failedIds?: readonly string[]; results: readonly unknown[] },
+  items: readonly unknown[]
+) => {
+  const missing = new Set<string>();
+  for (const [position, value] of result.results.entries()) {
+    const item = (value ?? {}) as { code?: unknown; index?: unknown };
+    if (item.code !== "NOT_FOUND") {
+      continue;
+    }
+    const index = typeof item.index === "number" ? item.index : position;
+    const cardId = (items[index] as { cardId?: unknown } | null)?.cardId;
+    if (typeof cardId === "string" && cardId) {
+      missing.add(cardId);
+    }
+  }
+  const retry = (result.failedIds ?? []).filter((id) => !missing.has(id));
+  return { missing, retry };
+};
+
 export const bulkItems = (input: unknown): unknown[] | null => {
   if (Array.isArray(input)) {
     return input;
@@ -461,6 +485,7 @@ export const runBulk = Effect.fn("runBulk")(function* (
     failed: (item as { status?: unknown } | null)?.status !== "success",
     line: formatBulkResult(item, index),
   }));
+  const { missing, retry } = bulkRetry(result, items);
   const done = lines.filter((item) => !item.failed);
   if (done.length > 0) {
     yield* print(done.map((item) => item.line).join("\n"), options);
@@ -478,9 +503,10 @@ export const runBulk = Effect.fn("runBulk")(function* (
             done: result.summary.succeeded,
             total: result.summary.total,
           }),
-      ...((result.failedIds ?? []).length > 0
-        ? [text("cards.bulk.retry", { ids: result.failedIds.join(" ") })]
+      ...(retry.length > 0
+        ? [text("cards.bulk.retry", { ids: retry.join(" ") })]
         : []),
+      ...(missing.size > 0 ? [findCardIdHint()] : []),
     ]
       .filter(Boolean)
       .join("\n")}\n`
