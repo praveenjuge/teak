@@ -17,11 +17,11 @@
   "dependencies": {
     "@formatjs/icu-messageformat-parser": "3.5.23",
     "effect": "catalog:",
-    "icu-minify": "catalog:",
     "use-intl": "catalog:"
   },
   "devDependencies": {
-    "@types/react": "catalog:"
+    "@types/react": "catalog:",
+    "icu-minify": "catalog:"
   },
   "peerDependencies": {
     "react": "^19.3.0"

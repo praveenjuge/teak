@@ -7,11 +7,10 @@ import type { Plugin } from "vite";
  * bundled. use-intl then formats them with its format-only build
  * (vite.config.ts aliases `use-intl/format-message`), so
  * `intl-messageformat` and the ICU parser (~10 KB gz) leave the first
- * load, and each catalog gets smaller. Only plain imports are compiled:
- * `en.json?source` keeps the ICU text (the pseudo-locale reads it).
+ * load. The pseudo-locale works on compiled messages too
+ * (packages/i18n/src/pseudo.ts).
  */
-const CATALOG =
-  /[\\/]packages[\\/]i18n[\\/]messages[\\/][^\\/]+\.json(\?source)?$/;
+const CATALOG = /[\\/]packages[\\/]i18n[\\/]messages[\\/][^\\/]+\.json$/;
 
 interface Catalog {
   [key: string]: unknown;
@@ -35,8 +34,7 @@ export function precompileMessagesPlugin(): Plugin {
       if (!CATALOG.test(id)) {
         return null;
       }
-      const source = JSON.parse(code) as Catalog;
-      const compiled = id.endsWith("?source") ? source : compileCatalog(source);
+      const compiled = compileCatalog(JSON.parse(code) as Catalog);
       // A module, not JSON: by now Vite has already turned the file into one.
       return {
         code: `export default JSON.parse(${JSON.stringify(JSON.stringify(compiled))});`,

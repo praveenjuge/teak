@@ -4,7 +4,6 @@ import {
   TYPE,
 } from "@formatjs/icu-messageformat-parser";
 import { printAST } from "@formatjs/icu-messageformat-parser/printer.js";
-import { Effect } from "effect";
 
 const ACCENTED: Record<string, string> = {
   a: "á",
@@ -107,55 +106,116 @@ export const pseudoLocalizeMessages = <T extends Catalog>(messages: T): T =>
     ])
   ) as T;
 
-interface Compiled {
-  [key: string]: unknown;
-}
+// icu-minify's compiled form (the web app's build compiles its catalogs:
+// apps/web/scripts/precompileMessagesPlugin.ts). A message is a string or a
+// list of parts; a part is a string, 0 for a plural's `#`, or an array:
+// `[name]` an argument, `[name, type, options]` a select (1), plural (2),
+// selectordinal (3) or number/date/time format (4-6), and `[tag, ...parts]`
+// a rich text tag.
+type CompiledMessage = string | 0 | readonly CompiledPart[];
+type CompiledPart = string | 0 | readonly unknown[];
 
-const hasCompiledMessage = (catalog: Compiled): boolean =>
-  Object.values(catalog).some((value) =>
-    Array.isArray(value)
-      ? true
-      : typeof value === "object" &&
-        value !== null &&
-        hasCompiledMessage(value as Compiled)
-  );
+const SELECT = 1;
+const SELECT_ORDINAL = 3;
 
-const compileCatalog = (
-  catalog: Catalog,
-  compile: (message: string) => unknown
-): Compiled =>
-  Object.fromEntries(
-    Object.entries(catalog).map(([key, value]) => [
-      key,
-      typeof value === "string"
-        ? compile(value)
-        : compileCatalog(value, compile),
-    ])
+const isBranching = (type: unknown) =>
+  typeof type === "number" && type >= SELECT && type <= SELECT_ORDINAL;
+
+const isTag = (type: unknown) =>
+  type !== undefined && (typeof type !== "number" || type === 0);
+
+const pseudoPart = (part: CompiledPart): CompiledPart => {
+  if (typeof part === "string") {
+    return accent(part);
+  }
+  if (part === 0) {
+    return part;
+  }
+  const [name, type, ...rest] = part;
+  if (isTag(type)) {
+    return [
+      name,
+      ...[type, ...rest].map((child) => pseudoPart(child as CompiledPart)),
+    ];
+  }
+  if (isBranching(type)) {
+    const options = rest[0] as Record<string, CompiledMessage>;
+    return [
+      name,
+      type,
+      Object.fromEntries(
+        Object.entries(options).map(([key, option]) => [
+          key,
+          pseudoCompiledMessage(option),
+        ])
+      ),
+      ...rest.slice(1),
+    ];
+  }
+  return part;
+};
+
+const pseudoCompiledMessage = (message: CompiledMessage): CompiledMessage =>
+  typeof message === "string" || message === 0
+    ? (pseudoPart(message as CompiledPart) as CompiledMessage)
+    : message.map(pseudoPart);
+
+const partLength = (part: CompiledPart): number => {
+  if (typeof part === "string") {
+    return part.length;
+  }
+  if (part === 0) {
+    return 0;
+  }
+  const [, type, ...rest] = part;
+  if (isTag(type)) {
+    return [type, ...rest].reduce<number>(
+      (length, child) => length + partLength(child as CompiledPart),
+      0
+    );
+  }
+  if (isBranching(type)) {
+    const options = rest[0] as Record<string, CompiledMessage>;
+    const branch = options.other ?? Object.values(options)[0];
+    return branch === undefined ? 0 : compiledLength(branch);
+  }
+  return 0;
+};
+
+const compiledLength = (message: CompiledMessage): number =>
+  typeof message === "string" || message === 0
+    ? partLength(message)
+    : message.reduce<number>((length, part) => length + partLength(part), 0);
+
+/** `pseudoLocalize`, for a message already compiled by icu-minify. */
+export const pseudoLocalizeCompiled = (
+  message: CompiledMessage
+): CompiledMessage => {
+  const padding = "~".repeat(
+    Math.max(1, Math.round(compiledLength(message) * 0.4))
   );
+  const pseudo = pseudoCompiledMessage(message);
+  return typeof pseudo === "string"
+    ? `[${pseudo} ${padding}]`
+    : ["[", ...(pseudo === 0 ? [pseudo] : pseudo), ` ${padding}]`];
+};
 
 /**
- * The pseudo-locale's catalog. The web app's build compiles its catalogs
- * (apps/web/scripts/precompileMessagesPlugin.ts), so there English comes
- * as compiled arrays: the pseudo-locale reads the ICU text instead
- * (`en.json?source`, which the build leaves alone) and compiles its own
- * result the same way.
+ * The pseudo-locale's catalog, from English as ICU text or, in the web
+ * app's build, as compiled messages.
  */
-export const pseudoMessagesFor = <T extends object>(
-  english: T
-): Effect.Effect<T> =>
-  hasCompiledMessage(english as Compiled)
-    ? Effect.all([
-        Effect.promise(() => import("../messages/en.json?source")),
-        Effect.promise(() => import("icu-minify/compile")),
-      ]).pipe(
-        Effect.map(
-          ([{ default: source }, { default: compile }]) =>
-            compileCatalog(
-              pseudoLocalizeMessages(source as Catalog),
-              compile
-            ) as T
-        )
-      )
-    : Effect.sync(
-        () => pseudoLocalizeMessages(english as unknown as Catalog) as T
-      );
+export const pseudoMessagesFor = <T extends object>(english: T): T => {
+  const walk = (catalog: object): object =>
+    Object.fromEntries(
+      Object.entries(catalog).map(([key, value]) => {
+        if (typeof value === "string") {
+          return [key, pseudoLocalize(value)];
+        }
+        if (Array.isArray(value)) {
+          return [key, pseudoLocalizeCompiled(value as CompiledMessage)];
+        }
+        return [key, walk(value as object)];
+      })
+    );
+  return walk(english) as T;
+};

@@ -56,24 +56,26 @@ describe("precompiled messages", () => {
 });
 
 describe("the pseudo-locale in a compiled build", () => {
-  test("pseudo-localizes the ICU text and compiles the result", async () => {
-    const { pseudoMessagesFor } = await import("../pseudo");
-    const { Effect } = await import("effect");
-    const { default: english } = await import("../../messages/en.json");
-    const compileAll = (catalog: object): object =>
-      Object.fromEntries(
-        Object.entries(catalog).map(([key, value]) => [
-          key,
-          typeof value === "string" ? compile(value) : compileAll(value),
-        ])
-      );
-    const pseudo = (await Effect.runPromise(
-      pseudoMessagesFor(compileAll(english))
-    )) as Record<string, Record<string, unknown>>;
-    const sample = Object.values(pseudo).flatMap((group) =>
-      Object.values(group)
+  test("reads the same as the pseudo-locale of the ICU text", async () => {
+    const { pseudoLocalize, pseudoLocalizeCompiled } = await import(
+      "../pseudo"
     );
-    expect(sample.some(Array.isArray)).toBe(true);
-    expect(JSON.stringify(pseudo)).toContain("~");
+    const { default: english } = await import("../../messages/en.json");
+    const options = { cache, formatters, locale: "en" };
+    for (const [key, message] of flattenCatalog(english)) {
+      const values = valuesFor(message);
+      const expected = flat(
+        formatSource(key, pseudoLocalize(message), values, options)
+      );
+      const actual = flat(
+        formatCompiled(
+          key,
+          pseudoLocalizeCompiled(compile(message)) as never,
+          values,
+          options
+        )
+      );
+      expect(`${key}: ${actual}`).toBe(`${key}: ${expected}`);
+    }
   });
 });
