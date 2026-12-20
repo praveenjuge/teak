@@ -120,8 +120,8 @@ const TagRow = memo(function TagRow({
   return (
     <li
       className={cn(
-        "group/row bg-card hover:bg-muted/40 flex items-center rounded-xl border transition-colors",
-        isMenuOpen && "bg-muted/40"
+        "group/row hover:bg-muted/40 flex items-center rounded-xl border transition-colors",
+        isMenuOpen ? "bg-muted/40" : "bg-card"
       )}
     >
       <AppLink

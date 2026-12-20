@@ -1,5 +1,4 @@
 import { Effect } from "effect";
-import "@editorcn/block-editor/style.css";
 import "./editor.css";
 
 import type { Editor } from "@tiptap/core";

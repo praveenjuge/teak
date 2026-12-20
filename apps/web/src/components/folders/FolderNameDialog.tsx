@@ -230,7 +230,7 @@ export function FolderNameDialog({
                 autoComplete="off"
                 autoCorrect="off"
                 autoFocus={focusQuery}
-                className="max-h-32 min-h-0 resize-none font-mono text-[13px]"
+                className="max-h-32 min-h-0 resize-none font-mono text-[13px] md:text-sm"
                 id={queryId}
                 maxLength={MAX_SMART_FOLDER_QUERY_LENGTH * 2}
                 onChange={(event) => {

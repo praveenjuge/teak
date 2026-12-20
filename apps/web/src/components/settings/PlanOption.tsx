@@ -30,8 +30,10 @@ export function PlanOption({
   return (
     <label
       className={cn(
-        "bg-card hover:border-foreground/30 has-[:focus-visible]:ring-ring/50 relative flex cursor-pointer flex-col gap-3 rounded-xl border p-4 text-left transition-[border-color,box-shadow] has-[:disabled]:cursor-default has-[:disabled]:opacity-60 has-[:focus-visible]:ring-[3px]",
-        selected && "border-primary ring-primary hover:border-primary ring-1"
+        "bg-card has-[:focus-visible]:ring-ring/50 relative flex cursor-pointer flex-col gap-3 rounded-xl border p-4 text-left transition-[border-color,box-shadow] has-[:disabled]:cursor-default has-[:disabled]:opacity-60 has-[:focus-visible]:ring-[3px]",
+        selected
+          ? "border-primary ring-primary hover:border-primary ring-1"
+          : "hover:border-foreground/30"
       )}
     >
       <input

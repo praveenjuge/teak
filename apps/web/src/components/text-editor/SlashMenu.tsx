@@ -1,18 +1,12 @@
-import type { SlashCommandSuggestionItem } from "@editorcn/block-editor";
-import {
-  autoUpdate,
-  computePosition,
-  flip,
-  offset,
-  shift,
-} from "@floating-ui/dom";
 import { englishMessages, type TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
 import type { SuggestionProps } from "@tiptap/suggestion";
 import { Effect } from "effect";
 import { useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { resource, useScoped } from "@/lib/scoped";
+import { resource, useScoped, useScopedLayout } from "@/lib/scoped";
+import { trackEditorPosition } from "./editorPosition";
+import type { SlashCommandSuggestionItem } from "./slashCommands";
 
 type SlashCommandId =
   keyof (typeof englishMessages)["textEditor"]["slashMenu"]["commands"];
@@ -51,37 +45,14 @@ export function SlashMenu({
       }),
     [id, menu.editor, menu.items, selected]
   );
-  useScoped(
+  useScopedLayout(
     () =>
-      resource(() => {
-        const element = ref.current;
-        if (!element) {
-          return;
-        }
-        const anchor = {
-          contextElement: menu.editor.view.dom,
-          getBoundingClientRect: () => menu.clientRect?.() ?? new DOMRect(),
-        };
-        return autoUpdate(anchor, element, () => {
-          Effect.runFork(
-            Effect.tryPromise(() =>
-              computePosition(anchor, element, {
-                placement: "bottom-start",
-                strategy: "fixed",
-                middleware: [offset(4), flip(), shift({ padding: 16 })],
-              })
-            ).pipe(
-              Effect.flatMap(({ x, y }) =>
-                Effect.sync(() => {
-                  element.style.left = `${x}px`;
-                  element.style.top = `${y}px`;
-                })
-              ),
-              Effect.ignore
-            )
-          );
-        });
-      }),
+      ref.current
+        ? trackEditorPosition(ref.current, {
+            dom: menu.editor.view.dom,
+            clientRect: menu.clientRect,
+          })
+        : Effect.void,
     [menu]
   );
   useScoped(

@@ -246,8 +246,8 @@ export function FolderRulesFields({
         <Label htmlFor={tagInputId}>{t("tagsLabel")}</Label>
         <div
           className={cn(
-            "border-input focus-within:border-ring focus-within:ring-ring/50 flex min-h-9 flex-wrap items-center gap-1 rounded-md border bg-transparent px-1.5 py-1 shadow-xs focus-within:ring-[3px]",
-            form.tagProblem && "border-destructive"
+            "focus-within:border-ring focus-within:ring-ring/50 flex min-h-9 flex-wrap items-center gap-1 rounded-md border bg-transparent px-1.5 py-1 shadow-xs focus-within:ring-[3px]",
+            form.tagProblem ? "border-destructive" : "border-input"
           )}
         >
           {form.tags.map((tag) => (
@@ -331,7 +331,7 @@ export function FolderRulesFields({
           autoCapitalize="off"
           autoComplete="off"
           autoCorrect="off"
-          className="font-mono text-[13px]"
+          className="font-mono text-[13px] md:text-sm"
           id={queryId}
           maxLength={MAX_SMART_FOLDER_QUERY_LENGTH * 2}
           onChange={(event) => {

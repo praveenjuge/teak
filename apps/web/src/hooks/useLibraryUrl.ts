@@ -163,19 +163,21 @@ export function useLibraryUrl({ folderId }: { folderId?: string } = {}) {
     [navigate]
   );
 
-  const onFocusComposerHandled = useCallback(() => {
-    navigate({
-      href: libraryHref(
-        appRelativePath(window.location.pathname),
-        searchWithout(
-          withoutShareParams(window.location.search),
-          FOCUS_COMPOSER_PARAM
-        )
-      ),
-      replace: true,
-      resetScroll: false,
-    });
-  }, [navigate]);
+  const onFocusComposerHandled = useCallback(
+    () =>
+      navigate({
+        href: libraryHref(
+          appRelativePath(window.location.pathname),
+          searchWithout(
+            withoutShareParams(window.location.search),
+            FOCUS_COMPOSER_PARAM
+          )
+        ),
+        replace: true,
+        resetScroll: false,
+      }),
+    [navigate]
+  );
 
   return {
     addToFolderId,

@@ -12,7 +12,7 @@ function Spinner({ className }: SpinnerProps) {
   return (
     <LoaderCircleIcon
       aria-label={t("loading")}
-      className={cn("size-4 animate-spin", className)}
+      className={cn("fallback:size-4 animate-spin", className)}
       role="status"
     />
   );

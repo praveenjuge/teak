@@ -39,8 +39,10 @@ export function ActionCell({
         aria-label={label}
         aria-pressed={pressed}
         className={cn(
-          "text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring data-popup-open:bg-muted data-popup-open:text-foreground flex h-13 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-35 [&_svg]:size-4 [&_svg]:shrink-0",
-          pressed && tone === "primary" && "text-primary hover:text-primary",
+          "hover:bg-muted focus-visible:ring-ring data-popup-open:bg-muted data-popup-open:text-foreground flex h-13 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-35 [&_svg]:size-4 [&_svg]:shrink-0",
+          pressed && tone === "primary"
+            ? "text-primary hover:text-primary"
+            : "text-muted-foreground hover:text-foreground",
           className
         )}
         ref={ref}

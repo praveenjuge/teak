@@ -1,10 +1,3 @@
-import {
-  BlockEditor,
-  DEFAULT_ICONS,
-  defaultSlashCommandItems,
-  SlashCommand,
-  type SlashCommandSuggestionItem,
-} from "@editorcn/block-editor";
 import { useTranslations } from "@teak/i18n/react";
 import { cardLinkTokenTitle } from "@teak/shared/cardLinks";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
@@ -28,8 +21,8 @@ import Suggestion, {
   type SuggestionProps,
 } from "@tiptap/suggestion";
 import { Effect } from "effect";
-import { type ReactNode, useMemo, useRef, useState } from "react";
-import { Table as TableIcon } from "vadivam-react";
+import { step } from "effect/ui/kit/ListNavigation";
+import { useMemo, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { listen, useScoped, useScopedLayout } from "@/lib/scoped";
 import { extractFilesFromDataTransfer } from "@/lib/upload/fileDrop";
@@ -44,39 +37,12 @@ import {
   prepareMarkdownDocument,
 } from "./markdownDocument";
 import { SlashMenu, slashCommandTitle } from "./SlashMenu";
+import { commands, type SlashCommandSuggestionItem } from "./slashCommands";
 import { TableMenu } from "./TableMenu";
-import { insertNewTable, pasteIntoTable, TableKeys } from "./tableEditing";
+import { pasteIntoTable, TableKeys } from "./tableEditing";
 import { TaskListSort } from "./taskListSort";
 import type { CardLinkSuggestion, MarkdownTextEditorProps } from "./types";
 
-// editorcn 0.6 leaves most default items without an icon and adds it only in
-// its own slash menu, which Teak doesn't render.
-const slashIcons: Partial<Record<string, ReactNode>> = {
-  text: DEFAULT_ICONS.slashTextIcon,
-  bulletList: DEFAULT_ICONS.slashBulletListIcon,
-  orderedList: DEFAULT_ICONS.slashOrderedListIcon,
-  taskList: DEFAULT_ICONS.slashTaskListIcon,
-  blockquote: DEFAULT_ICONS.slashBlockquoteIcon,
-  codeBlock: DEFAULT_ICONS.slashCodeBlockIcon,
-  divider: DEFAULT_ICONS.slashDividerIcon,
-};
-
-const commands: SlashCommandSuggestionItem[] = [
-  ...defaultSlashCommandItems.map((item) => {
-    const icon = slashIcons[item.id];
-    return item.icon || !icon ? item : { ...item, icon };
-  }),
-  {
-    id: "table",
-    title: "Table",
-    description: "A table with a header row",
-    keywords: ["grid", "columns", "rows"],
-    icon: <TableIcon />,
-    command: ({ editor, range }) => {
-      insertNewTable(editor, range);
-    },
-  },
-];
 const slashKey = new PluginKey("teakSlashCommands");
 const cardLinkKey = new PluginKey("teakCardLinks");
 const isSuggesting = (state: EditorState) =>
@@ -155,59 +121,67 @@ export function RichMarkdownEditor({
       placeholder: () =>
         callbacks.current.placeholder ?? translate.current("note.placeholder"),
     }),
-    SlashCommand.configure({
-      suggestion: {
-        pluginKey: slashKey,
-        render: () => ({
-          onStart: (next) => {
-            selectedCommand.current = 0;
-            setMenu(next);
-          },
-          onUpdate: (next) => {
-            selectedCommand.current = 0;
-            setMenu(next);
-          },
-          onExit: () => setMenu(null),
-          onKeyDown: ({ event, view }) => {
-            const current = menuRef.current;
-            if (event.key === "Escape") {
-              exitSuggestion(view, slashKey);
-              return true;
-            }
-            if (!current?.items.length) {
-              return false;
-            }
-            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-              selectedCommand.current =
-                (selectedCommand.current +
-                  (event.key === "ArrowDown" ? 1 : -1) +
-                  current.items.length) %
-                current.items.length;
-              setMenu({ ...current });
-              return true;
-            }
-            if (event.key === "Enter") {
-              current.command(current.items[selectedCommand.current]);
-              return true;
-            }
-            return false;
-          },
-        }),
-        items: ({ query }) =>
-          commands.filter((item) => {
-            const title = slashCommandTitle(translate.current, item);
-            const titles =
-              title === item.title ? title : `${title} ${item.title}`;
-            return `${titles} ${item.keywords.join(" ")}`
-              .toLowerCase()
-              .includes(query.toLowerCase());
+    Extension.create({
+      name: "teakSlashCommands",
+      addProseMirrorPlugins() {
+        return [
+          Suggestion<SlashCommandSuggestionItem>({
+            editor: this.editor,
+            char: "/",
+            command: ({ editor, range, props }) => props.command(editor, range),
+            pluginKey: slashKey,
+            render: () => ({
+              onStart: (next) => {
+                selectedCommand.current = 0;
+                setMenu(next);
+              },
+              onUpdate: (next) => {
+                selectedCommand.current = 0;
+                setMenu(next);
+              },
+              onExit: () => setMenu(null),
+              onKeyDown: ({ event, view }) => {
+                const current = menuRef.current;
+                if (event.key === "Escape") {
+                  exitSuggestion(view, slashKey);
+                  return true;
+                }
+                if (!current?.items.length) {
+                  return false;
+                }
+                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                  selectedCommand.current = step(
+                    selectedCommand.current,
+                    current.items.length - 1,
+                    event.key === "ArrowDown" ? 1 : -1
+                  );
+                  setMenu({ ...current });
+                  return true;
+                }
+                if (event.key === "Enter") {
+                  current.command(current.items[selectedCommand.current]);
+                  return true;
+                }
+                return false;
+              },
+            }),
+            items: ({ query }) =>
+              commands.filter((item) => {
+                const title = slashCommandTitle(translate.current, item);
+                const titles =
+                  title === item.title ? title : `${title} ${item.title}`;
+                return `${titles} ${item.keywords.join(" ")}`
+                  .toLowerCase()
+                  .includes(query.toLowerCase());
+              }),
+            allow: ({ editor: current }) =>
+              !(
+                current.isActive("codeBlock") ||
+                current.isActive("literalMarkdown") ||
+                current.isActive("table")
+              ),
           }),
-        allow: ({ editor: current }) =>
-          !(
-            current.isActive("codeBlock") ||
-            current.isActive("literalMarkdown") ||
-            current.isActive("table")
-          ),
+        ];
       },
     }),
     Extension.create({
@@ -279,10 +253,11 @@ export function RichMarkdownEditor({
                 }
                 if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                   setSelectedLink(
-                    (selectedLinkRef.current +
-                      (event.key === "ArrowDown" ? 1 : -1) +
-                      items.length) %
-                      items.length
+                    step(
+                      selectedLinkRef.current,
+                      items.length - 1,
+                      event.key === "ArrowDown" ? 1 : -1
+                    )
                   );
                   return true;
                 }
@@ -642,7 +617,7 @@ export function RichMarkdownEditor({
   }
   return (
     <CardLinkViewContext.Provider value={cardLinkView}>
-      <BlockEditor editor={editor}>
+      <div className="block-editor relative w-full">
         {!props.disabled && <EditorFormatting editor={editor} />}
         <EditorContent
           className="block-editor-content editorcn-content"
@@ -662,7 +637,7 @@ export function RichMarkdownEditor({
             state={linkState}
           />
         ) : null}
-      </BlockEditor>
+      </div>
     </CardLinkViewContext.Provider>
   );
 }

@@ -102,8 +102,8 @@ function ThumbnailDropZone({
   return (
     <div
       className={cn(
-        "relative rounded-2xl outline-2 outline-offset-4 outline-transparent transition-[outline-color]",
-        isOver && "outline-primary outline-dashed",
+        "relative rounded-2xl outline-2 outline-offset-4 transition-[outline-color]",
+        isOver ? "outline-primary outline-dashed" : "outline-transparent",
         className
       )}
       data-drop-target={isOver ? "active" : undefined}

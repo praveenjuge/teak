@@ -40,7 +40,7 @@ const loadSortable = Effect.tryPromise(() => import("./SortableStrip")).pipe(
 
 /**
  * Drag to reorder arrives once the browser is idle after the strip shows,
- * which keeps dnd-kit out of the first load. The strip draws its cards again
+ * which keeps drag tracking out of the first load. The strip draws its cards again
  * when it arrives, and the focused card keeps focus.
  */
 function useSortableLayer(shown: boolean): Sortable | null {
@@ -113,9 +113,15 @@ export function PinnedStrip({
     return true;
   };
 
-  const handleDrop = (activeId: string, overId: string) => {
-    move(ids.indexOf(activeId), ids.indexOf(overId));
-  };
+  const drop = useRef(move);
+  drop.current = move;
+  const ready = sortable !== null && cards.length > 0;
+  useScoped(() => {
+    const list = listRef.current;
+    return ready && list && sortable
+      ? sortable.trackStrip(list, (from, to) => drop.current(from, to))
+      : Effect.void;
+  }, [ready, sortable]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const cardId = (event.target as HTMLElement).dataset?.cardId;
@@ -216,13 +222,7 @@ export function PinnedStrip({
       <h2 className="sr-only" id="pinned-strip-title">
         {t("title")}
       </h2>
-      {sortable ? (
-        <sortable.SortableStrip ids={ids} onDrop={handleDrop}>
-          {list}
-        </sortable.SortableStrip>
-      ) : (
-        list
-      )}
+      {list}
       <p className="sr-only" id="pinned-strip-help">
         {t("instructions")}
       </p>
@@ -269,7 +269,7 @@ function StripSlot({
     return <sortable.SortableItem id={id}>{children}</sortable.SortableItem>;
   }
   return (
-    <li className={stripItemClass(false)} data-pinned-card-id={id}>
+    <li className={stripItemClass} data-pinned-card-id={id}>
       {children}
     </li>
   );

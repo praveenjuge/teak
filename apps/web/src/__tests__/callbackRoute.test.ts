@@ -123,7 +123,7 @@ async function startedSignIn() {
   const authkit = await getAuthkit();
   const started = await authkit.createSignIn(undefined, {
     redirectUri,
-    returnPathname: "/settings",
+    returnPathname: "/app/settings?tab=account",
   });
   const state = new URL(started.url).searchParams.get("state") ?? "";
   const cookie =
@@ -155,6 +155,51 @@ afterEach(() => {
 });
 
 describe("sign-in callback", () => {
+  test("returns to the deep link with a session the existing middleware can open", async () => {
+    const response = await finishSignIn();
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3142/app/settings?tab=account"
+    );
+    expect(setCookie(response, "teak_session_hint")).toStartWith(
+      "teak_session_hint=1;"
+    );
+    const session = setCookie(response, "wos-session");
+    expect(session).toContain("HttpOnly");
+    expect(session).toContain("SameSite=Lax");
+    expect(
+      response.headers
+        .getSetCookie()
+        .some(
+          (cookie) =>
+            cookie.startsWith("wos-auth-verifier-") &&
+            cookie.includes("Max-Age=0")
+        )
+    ).toBe(true);
+    const authkit = await getAuthkit();
+    const { auth } = await authkit.withAuth(
+      new Request("http://localhost:3142/app/settings", {
+        headers: { cookie: session?.split(";")[0] ?? "" },
+      })
+    );
+    expect(auth.user?.id).toBe("user_test");
+    expect(auth.sessionId).toBe("session_test");
+  });
+
+  test("clears only the pending verifier if the user cancels sign-in", async () => {
+    const { state, cookie } = await startedSignIn();
+    const response = await callback(
+      `http://localhost:3142/app/callback?error=access_denied&state=${encodeURIComponent(state)}`,
+      cookie
+    );
+    expect(reached).toEqual([]);
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3142/app/sign-in?reauth=1"
+    );
+    expect(response.headers.getSetCookie()).toHaveLength(1);
+    expect(setCookie(response, cookie.split("=")[0])).toContain("Max-Age=0");
+  });
+
   test("remembers how the account signed in, for its first ensureUser", async () => {
     authenticationMethod = "GoogleOAuth";
     const method = setCookie(await finishSignIn(), "teak_auth_method");

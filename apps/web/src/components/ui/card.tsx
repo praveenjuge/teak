@@ -6,7 +6,7 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "bg-card text-card-foreground flex flex-col gap-6 rounded-2xl border py-6",
+        "fallback:bg-card text-card-foreground fallback:border fallback:py-6 flex flex-col gap-6 rounded-2xl",
         className
       )}
       data-slot="card"
@@ -64,7 +64,7 @@ function CardAction({ className, ...props }: React.ComponentProps<"div">) {
 function CardContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
-      className={cn("px-6", className)}
+      className={cn("fallback:px-6", className)}
       data-slot="card-content"
       {...props}
     />

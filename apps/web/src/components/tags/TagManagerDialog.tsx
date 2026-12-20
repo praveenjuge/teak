@@ -314,7 +314,7 @@ function TagManagerForm({
                     aria-selected={selected}
                     className={cn(
                       "hover:bg-accent focus-visible:bg-accent flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm outline-none",
-                      index === activeIndex && "bg-accent/60",
+                      !selected && index === activeIndex && "bg-accent/60",
                       selected && "bg-accent text-accent-foreground"
                     )}
                     data-active={index === activeIndex ? "" : undefined}

@@ -14,6 +14,7 @@ A signed-out visitor to any app route signs in with email and password on Teak's
 
 Preconditions: `open_session` starts signed out; credentials are `account.email` and `account.password` in `.agents/.state/stack.json`.
 
+- **Missing page.** With a saved locale and theme, open `/does-not-exist` and `/settings/unknown`. Expect a localized 404 with the saved theme and a working home link even before app scripts run.
 - **Site hint.** `teak_session_hint=1` is set on sign-in and cleared on sign-out. On the built site with it: "Open Teak", no "Login" or "Register".
 - **Search and empty views.** `/?q=<word>` and an empty `/archive` log neither "Switched to client rendering because the server rendering errored" nor "Hydration failed"; with `/assets/**.js` blocked, `/archive` shows "Nothing archived. Archive a card to keep it out of your library.".
 - **Early input.** Six reloads of `/`: after `html[data-hydrated]`, fill "Search everything" at once; 3 s later it's kept.
@@ -425,6 +426,7 @@ Preconditions: notes `verify-<run-id> one`, `two`, `three`; for the cap, 13 more
 Steps:
 
 - **Pin with P.** Focus "two", `p`; open "three", `p`, close: the row reads three, two, one.
+- **Reorder.** Drag one pin across another with the mouse, or use the grip on a touch screen. Swiping the card outside the grip scrolls the strip. Escape during drag cancels. Alt+Arrow moves the focused pin and announces its new position. Reload to check the order.
 - **Where the row shows.** A search, View → "Oldest first" or Favorites hides the row; searched notes show the corner pin.
 - **Search.** `is:pinned verify-<run-id>` lists three; `verify-<run-id> -is:pinned` none; `is:` suggests "Pinned".
 - **Export.** `cards.json` has `isPinned` and `pinPosition`.

@@ -89,7 +89,7 @@ const codeSplitting = {
     initialGroup("effect", /node_modules[\\/](effect|@effect)[\\/]/, 30),
     initialGroup(
       "ui",
-      /node_modules[\\/](@base-ui|@floating-ui|@dnd-kit|@formatjs|class-variance-authority|clsx|intl-messageformat|marked|tailwind-merge|use-intl|vadivam-react)[\\/]/,
+      /node_modules[\\/](@base-ui|@floating-ui|@formatjs|intl-messageformat|marked|use-intl|vadivam-react)[\\/]/,
       20
     ),
     initialGroup("app", /./, 10),

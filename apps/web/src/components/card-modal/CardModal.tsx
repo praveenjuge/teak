@@ -532,8 +532,10 @@ export function CardModal({
                   <header className="flex h-12 shrink-0 items-center gap-2 border-b pr-2 pl-4">
                     <span
                       className={cn(
-                        "text-muted-foreground min-w-0 flex-1 truncate text-xs",
-                        saveStatus === "error" && "text-destructive"
+                        "min-w-0 flex-1 truncate text-xs",
+                        saveStatus === "error"
+                          ? "text-destructive"
+                          : "text-muted-foreground"
                       )}
                       role="status"
                     >

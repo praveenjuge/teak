@@ -13,7 +13,7 @@ export function FolderDot({
     <span
       aria-hidden="true"
       className={cn(
-        "inline-block size-2.5 shrink-0 rounded-full",
+        "fallback:size-2.5 inline-block shrink-0 rounded-full",
         color
           ? FOLDER_DOT_CLASSES[color]
           : "border-muted-foreground/50 border-[1.5px]",

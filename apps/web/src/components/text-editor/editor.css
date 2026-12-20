@@ -1,6 +1,108 @@
+.block-editor-content .ProseMirror {
+  & :is(h1, h2, h3) {
+    margin: 0.5em 0 0.25em;
+    font-weight: 600;
+  }
+  & h1 {
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  & h2 {
+    line-height: 1.25;
+  }
+  & h3 {
+    line-height: 1.3;
+  }
+  & p {
+    margin: 0.25em 0;
+    line-height: 1.6;
+  }
+  & :is(ul, ol) {
+    padding-left: 1.5rem;
+    margin: 0.25em 0;
+  }
+  & ul {
+    list-style: disc;
+  }
+  & ol {
+    list-style: decimal;
+  }
+  & li {
+    margin: 0.125em 0;
+  }
+  & li p {
+    margin: 0;
+  }
+  & ul[data-type="taskList"] {
+    padding-left: 0;
+    list-style: none;
+    & li {
+      display: flex;
+      gap: 0.5rem;
+      align-items: flex-start;
+    }
+    & label {
+      flex-shrink: 0;
+    }
+  }
+  & blockquote {
+    padding-left: 1rem;
+    margin: 0.5em 0;
+    color: var(--muted-foreground);
+    border-left: 3px solid var(--border);
+    transition:
+      border-color 150ms ease-out,
+      background-color 150ms ease-out;
+    &:hover {
+      background: color-mix(in srgb, var(--primary) 3%, transparent);
+      border-left-color: var(--primary);
+    }
+  }
+  & pre {
+    padding: 1rem;
+    margin: 0.5em 0;
+    overflow-x: auto;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: #cdd6f4;
+    background: #1e1e2e;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  & code {
+    font-size: 0.875em;
+  }
+  & :not(pre) > code {
+    padding: 0.125rem 0.375rem;
+    font-weight: 500;
+    background: color-mix(in srgb, var(--muted) 70%, transparent);
+    border-radius: calc(var(--radius) - 4px);
+  }
+  & hr {
+    margin: 1em 0;
+    border-top: 1px solid var(--border);
+  }
+  & a {
+    color: var(--primary);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--primary) 40%, transparent);
+    text-underline-offset: 4px;
+    &:hover {
+      text-decoration-color: var(--primary);
+    }
+  }
+  & table {
+    margin: 0.5em 0;
+  }
+  & .selectedCell {
+    background: color-mix(in srgb, var(--primary) 15%, transparent);
+  }
+}
+
 .teak-markdown-editor .block-editor-content .ProseMirror {
   min-height: var(--teak-editor-min-height, 8rem);
   padding: 0.25rem;
+  overflow: auto hidden;
   font-family: var(--font-sans);
   font-size: var(--teak-editor-font-size, 1rem);
   /* Chromium relays out a long unbroken run of kerned pairs ("éé…", "ww…"),
@@ -10,6 +112,7 @@
   font-kerning: none;
   line-height: 1.65;
   overflow-wrap: anywhere;
+  outline: none;
 }
 
 .teak-markdown-editor .block-editor-content .ProseMirror h1 {
@@ -115,6 +218,10 @@
   .block-editor-content
   .ProseMirror
   p.is-editor-empty:first-child::before {
+  float: left;
+  height: 0;
+  color: var(--muted-foreground);
+  pointer-events: none;
   content: attr(data-placeholder) / "";
 }
 

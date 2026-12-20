@@ -27,14 +27,15 @@ export function LibraryScreen({
       }),
     [composer, composerDraft]
   );
+  // Clearing the one-shot URL can remount the composer. Focus the
+  // destination after that navigation has committed.
   useScoped(
     () =>
-      Effect.sync(() => {
-        if (focusComposer) {
-          composer.requestFocus();
-          onFocusComposerHandled();
-        }
-      }),
+      focusComposer
+        ? Effect.promise(onFocusComposerHandled).pipe(
+            Effect.andThen(Effect.sync(composer.requestFocus))
+          )
+        : Effect.void,
     [composer, focusComposer, onFocusComposerHandled]
   );
   const { selectedCardId, openCard, closeCard, switchCard } =

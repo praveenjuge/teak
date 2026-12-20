@@ -368,10 +368,11 @@ export function RevisitDeck({
         ) : null}
         <div
           className={cn(
-            "fade-in-0 animate-in flex w-full touch-pan-y justify-center duration-180 select-none",
+            "fade-in-0 animate-in flex w-full touch-pan-y justify-center select-none",
             enterClass,
-            !drag &&
-              "transition-transform duration-200 motion-reduce:transition-none"
+            drag
+              ? "duration-180"
+              : "transition-transform duration-200 motion-reduce:transition-none"
           )}
           key={card.id}
           onClickCapture={(event) => {

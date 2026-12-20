@@ -1,3 +1,4 @@
+import "@/styles/typeset.css";
 import { useTranslations } from "@teak/i18n/react";
 import type { FileFormat } from "@teak/shared/fileFormats";
 import { Effect } from "effect";

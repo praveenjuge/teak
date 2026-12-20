@@ -57,7 +57,7 @@ function DialogContent({
       <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Popup
         className={cn(
-          "data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 bg-background data-closed:animate-out data-open:animate-in data-closed:fill-mode-forwards fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-2xl border p-6 shadow-lg duration-200 outline-none sm:max-w-lg",
+          "data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 fallback:bg-background data-closed:animate-out data-open:animate-in data-closed:fill-mode-forwards fallback:top-[50%] fallback:left-[50%] fallback:grid fallback:w-full fallback:max-w-[calc(100%-2rem)] fallback:gap-4 fallback:rounded-2xl fallback:border fallback:p-6 fallback:shadow-lg fallback:sm:max-w-lg fixed z-50 translate-x-[-50%] translate-y-[-50%] duration-200 outline-none",
           showCloseButton && "[&_[data-slot=dialog-title]]:pr-8",
           className
         )}
@@ -84,7 +84,10 @@ function DialogContent({
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
-      className={cn("flex flex-col gap-2 text-center sm:text-left", className)}
+      className={cn(
+        "fallback:gap-2 fallback:text-center flex flex-col sm:text-left",
+        className
+      )}
       data-slot="dialog-header"
       {...props}
     />
@@ -110,7 +113,7 @@ function DialogTitle({
 }: Omit<DialogPrimitive.Title.Props, "className"> & { className?: string }) {
   return (
     <DialogPrimitive.Title
-      className={cn("text-lg leading-none font-semibold", className)}
+      className={cn("fallback:text-lg/none font-semibold", className)}
       data-slot="dialog-title"
       {...props}
     />
@@ -125,7 +128,7 @@ function DialogDescription({
 }) {
   return (
     <DialogPrimitive.Description
-      className={cn("text-muted-foreground text-sm", className)}
+      className={cn("text-muted-foreground fallback:text-sm", className)}
       data-slot="dialog-description"
       {...props}
     />

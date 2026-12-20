@@ -1,4 +1,3 @@
-import { autoUpdate } from "@floating-ui/dom";
 import { useTranslations } from "@teak/i18n/react";
 import type { Editor } from "@tiptap/core";
 import { Effect } from "effect";
@@ -12,7 +11,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { listen, resource, useScoped } from "@/lib/scoped";
+import { listen, useScoped, useScopedLayout } from "@/lib/scoped";
+import { trackEditorPosition } from "./editorPosition";
 import {
   cursorIntoTableElement,
   type TableAction,
@@ -20,11 +20,6 @@ import {
   tableAt,
   withTableAction,
 } from "./tableEditing";
-
-const BUTTON_SIZE = 28;
-/** The gap between the button and the table's top edge, which it sits above
- * so it never covers a cell's text; editor.css leaves room for it there. */
-const GAP = 4;
 
 const tableElement = (editor: Editor, pos: number): HTMLElement | null => {
   const dom = editor.view.nodeDOM(pos);
@@ -95,27 +90,11 @@ export function TableMenu({ editor }: { editor: Editor }) {
     ]);
   }, [editor]);
 
-  useScoped(
+  useScopedLayout(
     () =>
-      resource(() => {
-        const element = button.current;
-        if (!(element && anchor)) {
-          return;
-        }
-        // Placed against its offset parent, not the viewport: the card dialog's
-        // transform would move a fixed button away from the table.
-        return autoUpdate(anchor, element, () => {
-          const rect = anchor.getBoundingClientRect();
-          const parent = element.offsetParent;
-          const base = parent?.getBoundingClientRect() ?? { left: 0, top: 0 };
-          const top =
-            rect.top - base.top + (parent?.scrollTop ?? 0) - BUTTON_SIZE - GAP;
-          const left =
-            rect.right - base.left + (parent?.scrollLeft ?? 0) - BUTTON_SIZE;
-          element.style.top = `${top}px`;
-          element.style.left = `${left}px`;
-        });
-      }),
+      button.current && anchor
+        ? trackEditorPosition(button.current, { dom: anchor }, "table")
+        : Effect.void,
     [anchor]
   );
 

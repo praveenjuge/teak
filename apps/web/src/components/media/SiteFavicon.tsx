@@ -25,7 +25,10 @@ export function SiteFavicon({
     return (
       <Globe
         aria-hidden="true"
-        className={cn("text-muted-foreground size-3.5 shrink-0", className)}
+        className={cn(
+          "text-muted-foreground fallback:size-3.5 shrink-0",
+          className
+        )}
       />
     );
   }
@@ -33,7 +36,10 @@ export function SiteFavicon({
     // biome-ignore lint/a11y/noNoninteractiveElementInteractions: a failed load swaps in the globe; the image isn't interactive
     <img
       alt=""
-      className={cn("size-3.5 shrink-0 rounded-[3px]", className)}
+      className={cn(
+        "fallback:size-3.5 fallback:rounded-[3px] shrink-0",
+        className
+      )}
       decoding="async"
       height={14}
       loading="lazy"

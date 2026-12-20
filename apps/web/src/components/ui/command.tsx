@@ -87,7 +87,9 @@ function CommandDialog({
 function CommandInput({
   className,
   ...props
-}: React.ComponentProps<typeof Autocomplete.Input>) {
+}: Omit<React.ComponentProps<typeof Autocomplete.Input>, "className"> & {
+  className?: string;
+}) {
   return (
     <div
       className="flex h-10 items-center gap-2 border-b px-3"
@@ -109,11 +111,13 @@ function CommandInput({
 function CommandList({
   className,
   ...props
-}: React.ComponentProps<typeof Autocomplete.List>) {
+}: Omit<React.ComponentProps<typeof Autocomplete.List>, "className"> & {
+  className?: string;
+}) {
   return (
     <Autocomplete.List
       className={cn(
-        "max-h-[300px] scroll-py-1 overflow-x-hidden overflow-y-auto",
+        "fallback:max-h-[300px] scroll-py-1 overflow-x-hidden overflow-y-auto",
         className
       )}
       data-slot="command-list"
@@ -125,7 +129,7 @@ function CommandList({
 function CommandEmpty({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
-      className={cn("py-6 text-center text-sm", className)}
+      className={cn("fallback:py-6 fallback:text-sm text-center", className)}
       data-slot="command-empty"
       {...props}
     />
@@ -137,7 +141,8 @@ function CommandGroup({
   className,
   heading,
   ...props
-}: React.ComponentProps<typeof Autocomplete.Group> & {
+}: Omit<React.ComponentProps<typeof Autocomplete.Group>, "className"> & {
+  className?: string;
   heading: React.ReactNode;
 }) {
   return (
@@ -158,7 +163,11 @@ function CommandItem({
   className,
   onSelect,
   ...props
-}: Omit<React.ComponentProps<typeof Autocomplete.Item>, "onClick"> & {
+}: Omit<
+  React.ComponentProps<typeof Autocomplete.Item>,
+  "className" | "onClick"
+> & {
+  className?: string;
   onSelect: () => void;
 }) {
   return (

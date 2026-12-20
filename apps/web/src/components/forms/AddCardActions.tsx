@@ -485,7 +485,10 @@ export function AddCardProvider({
         onOpenChange={handleDialogOpenChange}
         open={isRecordingDialogOpen}
       >
-        <DialogContent className="max-w-sm text-center" showCloseButton={false}>
+        <DialogContent
+          className="max-w-sm text-center sm:max-w-lg"
+          showCloseButton={false}
+        >
           <DialogTitle>{t("recordingTitle")}</DialogTitle>
           <DialogDescription aria-live="polite">
             {recordingStatusDescription}

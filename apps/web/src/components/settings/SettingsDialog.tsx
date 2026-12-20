@@ -38,10 +38,10 @@ export function SettingsIconTile({
     <span
       aria-hidden
       className={cn(
-        "bg-background flex size-9 shrink-0 items-center justify-center rounded-xl border shadow-xs",
+        "fallback:size-9 flex shrink-0 items-center justify-center rounded-xl border shadow-xs",
         tone === "destructive"
           ? "border-destructive/20 bg-destructive/5 text-destructive"
-          : "text-muted-foreground",
+          : "bg-background text-muted-foreground",
         className
       )}
     >
@@ -110,7 +110,12 @@ export function SettingsDialogBody({
   className?: string;
 }) {
   return (
-    <div className={cn("min-h-0 flex-1 overflow-y-auto px-6 pb-6", className)}>
+    <div
+      className={cn(
+        "fallback:pb-6 min-h-0 flex-1 overflow-y-auto px-6",
+        className
+      )}
+    >
       {children}
     </div>
   );

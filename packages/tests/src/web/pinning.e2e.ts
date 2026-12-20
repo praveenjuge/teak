@@ -47,8 +47,7 @@ test("cards pin to a row above Everything, reorder, and leave it when archived",
   });
   expect(await pinnedOrder()).toEqual([FIRST, SECOND]);
 
-  // Dragging arrives after the page shows (dnd-kit loads when idle), and the
-  // strip marks itself once it can drag.
+  // Drag tracking loads when idle.
   await expect(
     browser.locator("[data-pinned-strip][data-sortable]")
   ).toBeAttached({ timeout: 30_000 });
@@ -65,6 +64,14 @@ test("cards pin to a row above Everything, reorder, and leave it when archived",
   const from = await centre(SECOND);
   const to = await centre(FIRST);
   expect(from && to).toBeTruthy();
+  await browser.mouse.move(from?.x ?? 0, from?.y ?? 0);
+  await browser.mouse.down();
+  await browser.mouse.move((to?.x ?? 0) - 12, to?.y ?? 0);
+  await press("Escape");
+  await browser.mouse.up();
+  await expect(strip.getByRole("button", `Text: ${SECOND}`)).toBeVisible();
+  expect(await pinnedOrder()).toEqual([FIRST, SECOND]);
+
   await browser.mouse.move(from?.x ?? 0, from?.y ?? 0);
   await browser.mouse.down();
   for (const step of [1, 2, 3, 4, 5]) {

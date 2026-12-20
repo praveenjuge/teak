@@ -26,7 +26,7 @@ export function HeaderIconButton({
         aria-label={label}
         aria-pressed={pressed}
         className={cn(
-          "text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring data-popup-open:bg-muted data-popup-open:text-foreground flex size-8 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-35 [&_svg]:size-4",
+          "fallback:text-muted-foreground fallback:hover:bg-muted hover:text-foreground focus-visible:ring-ring data-popup-open:bg-muted data-popup-open:text-foreground fallback:size-8 fallback:disabled:pointer-events-none fallback:disabled:opacity-35 fallback:[&_svg]:size-4 flex shrink-0 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-none",
           className
         )}
         ref={ref}

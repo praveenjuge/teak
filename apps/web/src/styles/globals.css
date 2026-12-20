@@ -8,3 +8,7 @@
     min-height: 100%;
   }
 }
+
+/* Wrapper defaults yield to the caller's utilities regardless of source order.
+   Keep this prefix first so hover, focus and data selectors keep their weight. */
+@custom-variant fallback (:where(&));

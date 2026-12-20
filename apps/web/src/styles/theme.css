@@ -1,5 +1,3 @@
-@import "./typeset.css";
-
 .typeset-docs {
   --typeset-font-body: var(--font-sans);
   --typeset-font-heading: var(--font-sans);

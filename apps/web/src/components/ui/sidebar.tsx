@@ -1,11 +1,11 @@
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { useTranslations } from "@teak/i18n/react";
-import { cva, type VariantProps } from "class-variance-authority";
 import { Effect } from "effect";
 import * as React from "react";
 import { PanelLeftIcon } from "vadivam-react";
 import { listen, observeResize, resource, useScoped } from "@/lib/scoped";
+import { cn, type VariantProps, variants } from "@/lib/utils";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import {
   clampSidebarWidth,
@@ -13,7 +13,6 @@ import {
   SIDEBAR_DEFAULT_WIDTH,
   SIDEBAR_WIDTH_COOKIE_NAME,
 } from "../../lib/sidebarState";
-import { cn } from "../../lib/utils";
 import { Button } from "./button";
 import { Input } from "./input";
 import { Separator } from "./separator";
@@ -464,7 +463,7 @@ function SidebarInput({
 function SidebarHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
-      className={cn("flex flex-col gap-2 p-2", className)}
+      className={cn("fallback:flex-col fallback:gap-2 flex p-2", className)}
       data-sidebar="header"
       data-slot="sidebar-header"
       {...props}
@@ -606,7 +605,7 @@ function SidebarGroupAction({
     props: mergeProps<"button">(
       {
         className: cn(
-          "text-sidebar-foreground ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-accent-foreground absolute top-1.5 right-3 flex aspect-square w-5 items-center justify-center rounded-md p-0 outline-hidden transition-colors focus-visible:ring-2 [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:opacity-50 [&>svg]:transition-opacity hover:[&>svg]:opacity-100",
+          "text-sidebar-foreground ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-accent-foreground fallback:top-1.5 absolute right-3 flex aspect-square w-5 items-center justify-center rounded-md p-0 outline-hidden transition-colors focus-visible:ring-2 [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:opacity-50 [&>svg]:transition-opacity hover:[&>svg]:opacity-100",
           "after:absolute after:-inset-2 md:after:hidden",
           "group-data-[collapsible=icon]:hidden",
           className
@@ -636,7 +635,7 @@ function SidebarGroupContent({
 function SidebarMenu({ className, ...props }: React.ComponentProps<"ul">) {
   return (
     <ul
-      className={cn("flex w-full min-w-0 flex-col gap-px", className)}
+      className={cn("fallback:w-full flex min-w-0 flex-col gap-px", className)}
       data-sidebar="menu"
       data-slot="sidebar-menu"
       {...props}
@@ -655,19 +654,19 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<"li">) {
   );
 }
 
-const sidebarMenuButtonVariants = cva(
-  "peer/menu-button text-sidebar-foreground/75 ring-sidebar-ring hover:bg-sidebar-accent/70 hover:text-sidebar-foreground active:bg-sidebar-accent active:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground data-panel-open:hover:bg-sidebar-accent data-popup-open:hover:bg-sidebar-accent data-panel-open:hover:text-sidebar-accent-foreground data-popup-open:hover:text-sidebar-accent-foreground [&>svg]:text-sidebar-foreground data-[active=true]:[&>svg]:text-sidebar-accent-foreground flex w-full items-center gap-2 overflow-hidden rounded-md px-[9px] py-0 text-left text-[13px] outline-hidden transition-[width,height,padding,background-color,color] duration-150 ease-out group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-data-[collapsible=icon]:h-7! group-data-[collapsible=icon]:w-8! group-data-[collapsible=icon]:px-[9px]! focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:font-medium [&>span:last-child]:truncate [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:opacity-55 [&>svg]:transition-[color,opacity] hover:[&>svg]:opacity-80 data-[active=true]:[&>svg]:opacity-100",
+const sidebarMenuButtonVariants = variants(
+  "peer/menu-button fallback:text-sidebar-foreground/75 ring-sidebar-ring fallback:hover:bg-sidebar-accent/70 fallback:hover:text-sidebar-foreground fallback:active:bg-sidebar-accent active:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground data-panel-open:hover:bg-sidebar-accent data-popup-open:hover:bg-sidebar-accent data-panel-open:hover:text-sidebar-accent-foreground data-popup-open:hover:text-sidebar-accent-foreground [&>svg]:text-sidebar-foreground data-[active=true]:[&>svg]:text-sidebar-accent-foreground fallback:flex fallback:w-full items-center gap-2 overflow-hidden rounded-md fallback:px-[9px] py-0 text-left fallback:text-[13px] outline-hidden transition-[width,height,padding,background-color,color] duration-150 ease-out group-has-data-[sidebar=menu-action]/menu-item:pr-8 fallback:group-data-[collapsible=icon]:h-7! group-data-[collapsible=icon]:w-8! fallback:group-data-[collapsible=icon]:px-[9px]! focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:font-medium [&>span:last-child]:truncate fallback:[&>svg]:size-3.5 [&>svg]:shrink-0 fallback:[&>svg]:opacity-55 [&>svg]:transition-[color,opacity] hover:[&>svg]:opacity-80 data-[active=true]:[&>svg]:opacity-100",
   {
     variants: {
       variant: {
         default: "",
         outline:
-          "bg-background hover:bg-sidebar-accent hover:text-sidebar-accent-foreground shadow-[0_0_0_1px_var(--sidebar-border)] hover:shadow-[0_0_0_1px_var(--sidebar-accent)]",
+          "fallback:bg-background fallback:hover:bg-sidebar-accent hover:text-sidebar-accent-foreground shadow-[0_0_0_1px_var(--sidebar-border)] hover:shadow-[0_0_0_1px_var(--sidebar-accent)]",
       },
       size: {
-        default: "h-7",
-        sm: "h-6 text-xs",
-        lg: "h-12 text-sm group-data-[collapsible=icon]:p-0!",
+        default: "fallback:h-7",
+        sm: "fallback:h-6 text-xs",
+        lg: "fallback:h-12 text-sm group-data-[collapsible=icon]:p-0!",
       },
     },
     defaultVariants: {

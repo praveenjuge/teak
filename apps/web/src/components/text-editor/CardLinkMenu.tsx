@@ -1,18 +1,12 @@
-import {
-  autoUpdate,
-  computePosition,
-  flip,
-  offset,
-  type Rect,
-  shift,
-  size,
-} from "@floating-ui/dom";
 import { useTranslations } from "@teak/i18n/react";
 import { Effect } from "effect";
+import type { Rect } from "effect/ui/kit/Positioning";
 import { useId, useRef } from "react";
-import { resource, useScoped } from "@/lib/scoped";
+import { resource, useScoped, useScopedLayout } from "@/lib/scoped";
 import { cardTypeIcon } from "../../lib/cardTypes";
 import { Button } from "../ui/button";
+import type { EditorAnchor } from "./editorPosition";
+import { trackEditorPosition } from "./editorPosition";
 import type { CardLinkSuggestion } from "./types";
 
 export type CardLinkMenuState =
@@ -21,7 +15,7 @@ export type CardLinkMenuState =
   | { items: CardLinkSuggestion[]; status: "ready" };
 
 interface CardLinkMenuProps {
-  anchor?: { clientRect?: (() => DOMRect | null) | null; dom: HTMLElement };
+  anchor?: EditorAnchor;
   onChoose: (item: CardLinkSuggestion) => void;
   query: string;
   selected: number;
@@ -29,8 +23,6 @@ interface CardLinkMenuProps {
 }
 
 const MESSAGE_CLASS = "px-2 py-1.5 text-muted-foreground text-sm";
-const MAX_HEIGHT = 256;
-const MIN_HEIGHT = 80;
 const AVOID_GAP = 4;
 
 /**
@@ -101,56 +93,16 @@ export function CardLinkMenu({
     [anchor, id, items, selected]
   );
 
-  useScoped(
+  useScopedLayout(
     () =>
-      resource(() => {
-        const element = ref.current;
-        if (!(element && anchor)) {
-          return;
-        }
-        const reference = {
-          contextElement: anchor.dom,
-          getBoundingClientRect: () => anchor.clientRect?.() ?? new DOMRect(),
-        };
-        return autoUpdate(reference, element, () => {
-          const boundary = cardLinkMenuBoundary(
-            reference.getBoundingClientRect(),
-            avoidedRects(anchor.dom),
-            { height: window.innerHeight, width: window.innerWidth }
-          );
-          Effect.runFork(
-            Effect.tryPromise(() =>
-              computePosition(reference, element, {
-                placement: "bottom-start",
-                strategy: "fixed",
-                middleware: [
-                  offset(4),
-                  flip({ boundary, padding: 8 }),
-                  shift({ padding: 16 }),
-                  size({
-                    boundary,
-                    padding: 8,
-                    apply: ({ availableHeight }) => {
-                      element.style.maxHeight = `${Math.max(
-                        MIN_HEIGHT,
-                        Math.min(MAX_HEIGHT, availableHeight)
-                      )}px`;
-                    },
-                  }),
-                ],
-              })
-            ).pipe(
-              Effect.flatMap(({ x, y }) =>
-                Effect.sync(() => {
-                  element.style.left = `${x}px`;
-                  element.style.top = `${y}px`;
-                })
-              ),
-              Effect.ignore
-            )
-          );
-        });
-      }),
+      ref.current && anchor
+        ? trackEditorPosition(ref.current, anchor, (rect) =>
+            cardLinkMenuBoundary(rect, avoidedRects(anchor.dom), {
+              height: window.innerHeight,
+              width: window.innerWidth,
+            })
+          )
+        : Effect.void,
     [anchor]
   );
 
@@ -189,7 +141,7 @@ export function CardLinkMenu({
 
   return (
     <div
-      className="bg-popover text-popover-foreground fixed z-50 max-h-64 w-72 max-w-[calc(100vw-2rem)] overflow-auto rounded-md border p-1 shadow-md"
+      className="bg-popover text-popover-foreground fixed z-50 max-h-[clamp(80px,var(--available-height,256px),256px)] w-72 max-w-[calc(100vw-2rem)] overflow-auto rounded-md border p-1 shadow-md"
       data-slot="card-link-menu"
       ref={ref}
     >

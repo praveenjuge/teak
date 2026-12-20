@@ -447,7 +447,10 @@ export const Card = memo(function Card({
               className={cn(
                 "relative scroll-my-20 rounded-2xl border-0 bg-transparent p-0 contain-layout contain-style outline-none",
                 isOptimistic ? "cursor-default" : "cursor-pointer",
-                isOptimistic && !upload?.failed && "opacity-70",
+                !card.isDeleted &&
+                  isOptimistic &&
+                  !upload?.failed &&
+                  "opacity-70",
                 card.isDeleted && "opacity-60"
               )}
               {...{

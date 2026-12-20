@@ -1,3 +1,4 @@
+import "@/styles/typeset.css";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
 import {
