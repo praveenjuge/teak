@@ -161,7 +161,7 @@ teak cards bulk update --file updates.json --dry-run
 
 `teak cards changes` lists cards [changed](/docs/api#sync-changes) since a time (the same forms as `--created-after`), then a `deleted <card-id>` line per card trashed or deleted.
 
-`teak cards bulk` runs one of the [API's bulk operations](/docs/api#bulk-actions) on up to 100 items, read from `--file` (or standard input) as a JSON array or `{"items": [...]}`. `--dry-run` checks each item's fields locally and exits 2 naming each that would fail. Successes print card IDs on stdout, failures on stderr; any failure exits non-zero.
+`teak cards bulk` runs one of the [API's bulk operations](/docs/api#bulk-actions) on up to 100 items, read from `--file` (or standard input) as a JSON array or `{"items": [...]}`. `--dry-run` checks each item's fields locally and exits 2 naming each that would fail. Successes print card IDs on stdout, failures on stderr; any failure exits non-zero. The retry line names only the cards worth trying again: an ID that isn't found is left out, with a pointer to `teak search` instead.
 
 ### Waiting
 

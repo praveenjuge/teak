@@ -719,6 +719,87 @@ describe("teak batch and fallback behavior", () => {
       "[1] INVALID_INPUT: Each create item must include `content` or `url`\n1 of 2 items done; 1 failed.\n"
     );
   });
+
+  test("bulk leaves a card id that isn't found out of the retry and says how to find it", async () => {
+    routes.set(
+      "POST /v1/cards/bulk",
+      bulkAnswers({
+        busy: ["INTERNAL_ERROR", "Failed to archive card"],
+        nope: ["NOT_FOUND", "Card not found"],
+      })
+    );
+    const result = await teakWithStdin(
+      JSON.stringify([
+        { cardId: "card_a" },
+        { cardId: "nope" },
+        { cardId: "busy" },
+      ]),
+      false,
+      "cards",
+      "bulk",
+      "archive"
+    );
+
+    expect(result.code).toBe(EXIT.api);
+    expect(result.stdout).toBe("[0] card_a\n");
+    expect(result.stderr).toBe(
+      [
+        "[1] NOT_FOUND: Card not found",
+        "[2] INTERNAL_ERROR: Failed to archive card",
+        "1 of 3 items done; 2 failed.",
+        "Retry just the failed cards (busy) with their items in a new file.",
+        `Find a card's id with: teak search "<words>" (or teak trash for cards in Trash)`,
+        "",
+      ].join("\n")
+    );
+  });
+
+  test("bulk keeps a card whose folder isn't found in the retry", async () => {
+    routes.set("POST /v1/cards/bulk", () =>
+      json({
+        failedIds: ["card_a"],
+        operation: "addToFolder",
+        results: [
+          {
+            code: "NOT_FOUND",
+            error: "Folder not found",
+            index: 0,
+            status: "error",
+          },
+        ],
+        summary: { failed: 1, succeeded: 0, total: 1 },
+      })
+    );
+    const result = await teakWithStdin(
+      JSON.stringify([{ cardId: "card_a", folderId: "gone" }]),
+      false,
+      "cards",
+      "bulk",
+      "addToFolder"
+    );
+
+    expect(result.stderr).toContain(
+      "Retry just the failed cards (card_a) with their items in a new file."
+    );
+    expect(result.stderr).not.toContain("Find a card's id with:");
+  });
+
+  test("bulk with only missing card ids offers no retry", async () => {
+    routes.set(
+      "POST /v1/cards/bulk",
+      bulkAnswers({ nope: ["NOT_FOUND", "Card not found"] })
+    );
+    const result = await teakWithStdin(
+      JSON.stringify([{ cardId: "nope" }]),
+      false,
+      "cards",
+      "bulk",
+      "delete"
+    );
+
+    expect(result.stderr).not.toContain("Retry");
+    expect(result.stderr).toContain("Find a card's id with:");
+  });
 });
 
 describe("teak design rules", () => {
