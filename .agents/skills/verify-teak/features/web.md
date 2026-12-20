@@ -541,7 +541,8 @@ Preconditions: signed in, a marked text card ([capture](./web.md#capture), [find
 - **Copy image.** With `clipboard-read`/`clipboard-write`, a PNG → "Copy image" or `c`: "Image copied to clipboard", `image/png` on the clipboard.
 - **Focus after deleting from the dialog.** Delete: focus on the next grid card (previous if last).
 - **Add to folder and back.** "Add to folder…" → "Folders"; Escape returns focus to the dialog.
-- **Link title.** On a temporary link, type a new Title and press Enter. Focus leaves the field, the card stays open and reopening it shows the saved title. Covered by `edit-link.e2e.ts`.
+- **Card menu.** Focus More actions, press Enter, Arrow Down and Escape. The menu closes, focus returns to More actions and the card stays open.
+- **Link title.** A link with no title override shows the preview title. On a temporary link, type a new Title and press Enter. Focus leaves the field, the card stays open and reopening it shows the saved title. Covered by `edit-link.e2e.ts`.
 - **Edit link.** Right-click a marked link → "Edit link…": "Address", "Saving a new address refreshes the card’s preview." `not a link`: "Use an http or https link."; `https://example.org/verify-<run-id>`: "Link saved. Its preview will refresh in a moment." Also the pencil beside "URL". With highlights: "Remove this link's highlights before changing its URL". None on notes, quotes, files, Trash.
 - **Keyboard focus.** Tab to a card: "Select", "Favorite", "More actions" shown; `aria-keyshortcuts` "Enter F P T E Delete X" ("Backspace" on a Mac) plus "Control+C" ("Meta+C") on text, link, image; selected: "Enter X"; Trash: "Enter Delete X"; Pinned: "Enter F P T E Delete".
 - **Select all.** ⌘A (Ctrl+A off a Mac) selects every shown card, no text highlight. An `x`-selected card keeps the red ring when focused.

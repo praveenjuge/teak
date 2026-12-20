@@ -5,7 +5,7 @@ import { shareWorkerSource } from "../shareWorker";
 type Listener = (event: Record<string, unknown>) => void;
 const ORIGIN = "https://teak.test";
 
-const startWorker = () => {
+const startWorker = (stale = false) => {
   const listeners = new Map<string, Listener>();
   const caches = new Map<string, Map<string, Response>>();
   const cacheOf = (name: string) => {
@@ -27,9 +27,12 @@ const startWorker = () => {
     };
   };
   const fetched: string[] = [];
-  const network = (input: Request | string) => {
+  const network = (input: Request | string, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input.url;
     fetched.push(new URL(url).pathname);
+    if (stale && init?.cache !== "reload") {
+      return Promise.resolve(new Response("Not found", { status: 404 }));
+    }
     // A same-origin answer, as a service worker's fetch sees it (and its
     // clones, which keep the type).
     const basic = (): Response => {
@@ -94,6 +97,15 @@ describe("the app's files in the service worker", () => {
       `code of ${ORIGIN}/app/assets/index-A1.js`
     );
     expect(worker.fetched).toEqual(["/app/assets/index-A1.js"]);
+  });
+
+  test("a cached 404 is revalidated once and the recovered file is kept", async () => {
+    const worker = startWorker(true);
+    const path = "/app/assets/lazy-A.js";
+    expect((await worker.request(path))?.status).toBe(200);
+    await settle();
+    expect((await worker.request(path))?.status).toBe(200);
+    expect(worker.fetched).toEqual([path, path]);
   });
 
   test("leaves pages, the API and other origins to the network", () => {

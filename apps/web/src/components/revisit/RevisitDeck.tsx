@@ -3,21 +3,12 @@ import { Effect } from "effect";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 import { useMemo, useRef, useState } from "react";
 import {
-  Archive,
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  LoaderCircle,
-  RotateCcw,
-  X,
-} from "vadivam-react";
-import { Button } from "@/components/ui/button";
-import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { EffectView } from "@/components/ui/EffectView";
 import { Kbd } from "@/components/ui/kbd";
 import { keyName } from "@/lib/appCommands";
 import { skipToken, useQuery } from "@/lib/appStore";
@@ -37,6 +28,7 @@ import { mediaAspectRatio } from "../cards/cardDisplay";
 import { cardTypeLabel } from "../cards/cardTypeLabel";
 import { useLinkCardImage } from "../cards/linkCardImage";
 import type { CardWithUrls } from "../cards/types";
+import { DeckActions, DeckHeader, DeckNotice } from "./RevisitControls";
 
 export const REVISIT_SWIPE_THRESHOLD = 96;
 
@@ -118,32 +110,6 @@ function DeckCard({ card }: { card: CardWithUrls }) {
       style={{ width: deckCardWidth(card) }}
     >
       <CardBody card={card} isPriority link={{ image, onImageError, title }} />
-    </div>
-  );
-}
-
-function DeckProgress({
-  position,
-  total,
-}: {
-  position: number;
-  total: number;
-}) {
-  const t = useTranslations("revisit.deck");
-  return (
-    <div className="flex items-center gap-3">
-      <div
-        aria-hidden="true"
-        className="bg-muted h-1 w-24 overflow-hidden rounded-full sm:w-40"
-      >
-        <div
-          className="bg-primary h-full rounded-full transition-[width] duration-200 motion-reduce:transition-none"
-          style={{ width: total > 0 ? `${(position / total) * 100}%` : "0%" }}
-        />
-      </div>
-      <span className="text-muted-foreground text-sm tabular-nums">
-        {t("progress", { position, total })}
-      </span>
     </div>
   );
 }
@@ -280,64 +246,39 @@ export function RevisitDeck({
   }
 
   const renderBody = () => {
-    if (deck.status === "loading") {
+    if (!showActions) {
+      const end = deck.total === 0 ? "empty" : "finished";
+      const kind = deck.status === "ready" ? end : deck.status;
       return (
-        <div
-          aria-label={t("loadingCards")}
-          className="flex w-full max-w-md flex-col items-center gap-6"
-          role="status"
-        >
-          <div className="bg-muted h-[min(26rem,var(--revisit-card-height))] w-full animate-pulse rounded-2xl motion-reduce:animate-none" />
-        </div>
-      );
-    }
-    if (deck.status === "error") {
-      return (
-        <div className="flex flex-col items-center gap-3 text-center">
-          <p className="font-medium">{t("loadFailed")}</p>
-          <Button onClick={deck.retry} variant="outline">
-            <RotateCcw />
-            {tc("retry")}
-          </Button>
-        </div>
-      );
-    }
-    if (deck.total === 0) {
-      return (
-        <div className="flex flex-col items-center gap-3 text-center">
-          <p className="font-medium">{t("empty")}</p>
-          <Button onClick={onExit} variant="outline">
-            {tc("done")}
-          </Button>
-        </div>
-      );
-    }
-    if (deck.done) {
-      return (
-        <div className="flex flex-col items-center gap-4 text-center">
-          <span className="bg-primary/10 text-primary flex size-12 items-center justify-center rounded-full">
-            <Check aria-hidden="true" className="size-5" />
-          </span>
-          <div className="space-y-1">
-            <p className="text-xl font-semibold">{t("allCaughtUp")}</p>
-            <p className="text-muted-foreground text-sm">
-              {t("summary", { archived: deck.archived, kept: deck.kept })}
-            </p>
-          </div>
-          <div className="flex flex-wrap justify-center gap-2">
-            <Button
-              autoFocus
-              onClick={deck.exhausted ? onStartOver : deck.more}
-            >
-              {deck.exhausted
+        <div className="flex w-full flex-col items-center gap-4">
+          <EffectView
+            component={DeckNotice}
+            key={kind}
+            onEmit={(action) => {
+              if (action._tag === "More") {
+                const next = deck.exhausted ? onStartOver : deck.more;
+                next();
+              } else if (action._tag === "Retry") {
+                deck.retry();
+              } else {
+                onExit();
+              }
+            }}
+            props={{
+              kind,
+              title: statusText ?? t("loadingCards"),
+              retry: tc("retry"),
+              done: tc("done"),
+              summary: t("summary", {
+                archived: deck.archived,
+                kept: deck.kept,
+              }),
+              more: deck.exhausted
                 ? t("startOver")
-                : t("revisitMore", { count: REVISIT_DECK_SIZE })}
-            </Button>
-            <Button onClick={onExit} variant="outline">
-              {tc("done")}
-            </Button>
-          </div>
-          {deck.canUndo ? (
+                : t("revisitMore", { count: REVISIT_DECK_SIZE }),
+            }}
+          />
+          {kind === "finished" && deck.canUndo ? (
             <p className="text-muted-foreground text-xs">
               {t.rich("undoHint", { kbd, undoKey: UNDO_KEY })}
             </p>
@@ -462,23 +403,18 @@ export function RevisitDeck({
           {t("description", { undoKey: UNDO_KEY })}
         </DialogDescription>
         <div className="flex h-dvh w-full flex-col overflow-hidden">
-          <header className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
-            <span className="font-medium">{t("title")}</span>
-            {deck.status === "ready" && deck.total > 0 && !deck.done ? (
-              <DeckProgress position={deck.position} total={deck.total} />
-            ) : (
-              <span />
-            )}
-            <Button
-              aria-label={t("close")}
-              className="text-muted-foreground size-9"
-              onClick={onExit}
-              size="icon"
-              variant="ghost"
-            >
-              <X className="size-4" />
-            </Button>
-          </header>
+          <EffectView
+            component={DeckHeader}
+            onEmit={onExit}
+            props={{
+              title: t("title"),
+              close: t("close"),
+              progress: showActions
+                ? t("progress", { position: deck.position, total: deck.total })
+                : null,
+              fraction: showActions ? deck.position / deck.total : 0,
+            }}
+          />
           {/* Only the position is announced, not the whole card and its
               buttons again on every keep or archive. */}
           <div className="sr-only" role="status">
@@ -488,34 +424,15 @@ export function RevisitDeck({
             {renderBody()}
             {showActions ? (
               <div className="flex flex-col items-center gap-3">
-                <div className="flex gap-3">
-                  <Button
-                    disabled={deck.pending}
-                    onClick={() => act("archive")}
-                    size="lg"
-                  >
-                    {deck.pending ? (
-                      <LoaderCircle className="animate-spin" />
-                    ) : (
-                      <Archive />
-                    )}
-                    {t("archive")}
-                    <Kbd className="bg-primary-foreground/20 text-primary-foreground border-transparent max-sm:hidden">
-                      <ArrowLeft />
-                    </Kbd>
-                  </Button>
-                  <Button
-                    disabled={deck.pending}
-                    onClick={() => act("keep")}
-                    size="lg"
-                    variant="outline"
-                  >
-                    {t("keep")}
-                    <Kbd className="max-sm:hidden">
-                      <ArrowRight />
-                    </Kbd>
-                  </Button>
-                </div>
+                <EffectView
+                  component={DeckActions}
+                  onEmit={act}
+                  props={{
+                    pending: deck.pending,
+                    archive: t("archive"),
+                    keep: t("keep"),
+                  }}
+                />
                 <p className="text-muted-foreground text-xs max-sm:hidden">
                   {t.rich("keyHints", { kbd, undoKey: UNDO_KEY })}
                 </p>

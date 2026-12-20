@@ -143,7 +143,12 @@ const asset = async (request) => {
   const cache = await caches.open(ASSETS);
   const kept = await cache.match(request);
   if (kept) return kept;
-  const response = await fetch(request);
+  // During rollout an older edge can return the site's 404 page with the
+  // immutable asset headers. Revalidate once before asking the app to reload.
+  let response = await fetch(request);
+  if (response.status === 404 && request.cache !== "reload") {
+    response = await fetch(request, { cache: "reload" });
+  }
   keepAsset(cache, request, response.clone()).catch(() => undefined);
   return response;
 };

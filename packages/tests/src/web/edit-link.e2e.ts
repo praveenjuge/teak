@@ -55,3 +55,23 @@ test("typing a link title and pressing Enter saves it and keeps the card open", 
     .poll(async () => (await library.client.cards.get(id)).metadataTitle)
     .toBe("Reading list");
 });
+
+test("Escape closes the card actions menu and restores focus to its trigger", async ({
+  browser,
+  screen,
+  library,
+}) => {
+  const id = await library.create("Card menu focus");
+  await gotoApp(browser, `/?card=${id}`);
+  const dialog = screen.getByRole("dialog");
+  const more = dialog.getByRole("button", "More actions");
+  await more.focus();
+  await more.press("Enter");
+  const menu = screen.getByRole("menu");
+  await expect(menu).toBeVisible();
+  await browser.keyboard.press("ArrowDown");
+  await browser.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(more).toBeFocused();
+  await expect(dialog).toBeVisible();
+});

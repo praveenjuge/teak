@@ -246,3 +246,21 @@ test("leaving a blank title clears the override", async () => {
   await act(() => title?.blur());
   expect(updateTitle).toHaveBeenLastCalledWith(undefined);
 });
+
+test("a null metadata title still shows the link preview title", async () => {
+  await render(
+    card({
+      type: "link",
+      url: "https://example.com",
+      metadataTitle: null,
+      linkPreviewStatus: "success",
+      linkPreviewTitle: "Reading list",
+    }),
+    undefined,
+    { getCurrentValue: () => undefined }
+  );
+  expect(
+    document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Title"]')
+      ?.value
+  ).toBe("Reading list");
+});

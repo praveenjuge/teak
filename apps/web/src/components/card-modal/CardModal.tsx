@@ -416,7 +416,7 @@ export function CardModal({
 
   const editedTitle = getCurrentValue("metadataTitle");
   const titleValue =
-    card && editedTitle !== card.metadataTitle
+    card && editedTitle !== (card.metadataTitle ?? undefined)
       ? (editedTitle ?? "")
       : (heading?.title ?? "");
   const showTitle = Boolean(

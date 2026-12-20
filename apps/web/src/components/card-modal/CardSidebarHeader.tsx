@@ -3,15 +3,13 @@ import { Effect, Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as UiSchema from "effect/ui/UiSchema";
-import type { ComponentProps, ReactNode, RefObject } from "react";
+import type { RefObject } from "react";
 import { useState } from "react";
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cardTypeIcons } from "@/lib/cardTypeIcons";
 import { observeIntersection, useScoped } from "@/lib/scoped";
-import { ariaKeyShortcut } from "../../lib/keyboardShortcuts";
 import { cn } from "../../lib/utils";
 import { SiteFavicon } from "../media";
-import { ShortcutTooltip } from "../shortcuts/ShortcutTooltip";
 import { EffectView } from "../ui/EffectView";
 import { Icon } from "../ui/Icon";
 
@@ -23,50 +21,6 @@ export const SIDEBAR_PRIMARY_CLASS =
 
 export const SIDEBAR_PRIMARY_COMPACT_CLASS =
   "h-8 rounded-full bg-foreground px-3.5 text-background hover:bg-foreground/85";
-
-export function ActionCell({
-  caption,
-  children,
-  className,
-  label,
-  pressed,
-  shortcut,
-  tone,
-  ref,
-  ...props
-}: ComponentProps<"button"> & {
-  caption: string;
-  children: ReactNode;
-  label: string;
-  pressed?: boolean;
-  shortcut?: readonly string[];
-  tone?: "primary";
-}) {
-  return (
-    <ShortcutTooltip keys={shortcut} label={label}>
-      <button
-        aria-keyshortcuts={shortcut ? ariaKeyShortcut(shortcut) : undefined}
-        aria-label={label}
-        aria-pressed={pressed}
-        className={cn(
-          ACTION_CELL_CLASS,
-          pressed && tone === "primary"
-            ? "text-primary hover:text-primary"
-            : "text-muted-foreground hover:text-foreground",
-          className
-        )}
-        ref={ref}
-        type="button"
-        {...props}
-      >
-        {children}
-        <span aria-hidden="true" className="max-w-full truncate text-[11px]">
-          {caption}
-        </span>
-      </button>
-    </ShortcutTooltip>
-  );
-}
 
 export function useScrolledPast(
   root: RefObject<HTMLElement | null>,

@@ -1,13 +1,12 @@
 import { useTranslations } from "@teak/i18n/react";
 import { doneActionLabel } from "@teak/shared/linkCategories";
 import { Effect } from "effect";
-import type { KeyboardEvent, ReactElement, RefObject } from "react";
+import type { KeyboardEvent, RefObject } from "react";
 import { useRef } from "react";
 import type { ReaderHighlightControls } from "@/components/card-previews/ArticleHighlights";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
 import { fire, useScoped } from "@/lib/scoped";
 import type { RunnableCardActionId } from "../../hooks/useCardActions";
-import { useRunAfterClose } from "../../hooks/useRunAfterClose";
 import {
   type CardActionId,
   cardActionAvailable,
@@ -19,7 +18,11 @@ import { isFileCardType } from "../../lib/cardTypes";
 import { copyText } from "../../lib/clipboard";
 import { CardActionsMenu } from "./CardActionsMenu";
 import type { SavePdfControl } from "./CardMetadataPanel";
-import type { PrimaryAction, SidebarAction } from "./CardModalActions";
+import type {
+  PrimaryAction,
+  RenderMenu,
+  SidebarAction,
+} from "./CardModalActions";
 import type { useStageView } from "./CardStage";
 import { cardModalKeyAction } from "./cardModalKeys";
 import type { useCardSteps } from "./useCardSteps";
@@ -157,12 +160,10 @@ export function useCardCommands({
     (field === "notes" ? notesRef : tagInputRef).current?.focus();
   };
 
-  const { finalFocus: menuFinalFocus, runAfterClose } = useRunAfterClose();
-  const openFoldersFromMenu = () =>
-    runAfterClose(() => {
-      contentRef.current?.focus();
-      openFolders();
-    });
+  const openFoldersFromMenu = () => {
+    contentRef.current?.focus();
+    openFolders();
+  };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (
@@ -287,13 +288,12 @@ export function useCardCommands({
     });
   }
 
-  const renderMenu = (trigger: ReactElement) =>
+  const renderMenu: RenderMenu = (trigger) =>
     card ? (
       <CardActionsMenu
         canCopy={canCopy}
         canDownload={canDownload}
         card={card}
-        finalFocus={menuFinalFocus}
         isDownloading={isDownloading}
         isMobile={isMobile}
         isReprocessing={isReprocessing}

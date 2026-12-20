@@ -8,25 +8,11 @@ import { hostForDisplay, normalizeUrlHost } from "@teak/shared/utils/urlHost";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
-import { useId, useMemo, useState } from "react";
-import {
-  ChevronDown,
-  Ellipsis,
-  EyeOff,
-  Pencil,
-  Sparkles,
-  Trash,
-} from "vadivam-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { useId, useMemo } from "react";
+import { ChevronDown, EyeOff, Pencil } from "vadivam-react";
 import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
 import { Spinner } from "@/components/ui/spinner";
-import { isAnchored } from "@/hooks/cardHighlights";
 import type { CardHighlight } from "@/hooks/useCardHighlights";
 import { cardTypeIcons } from "@/lib/cardTypeIcons";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
@@ -35,17 +21,18 @@ import { fire } from "@/lib/scoped";
 import type { CardTagEditor } from "../../hooks/useCardTagEditor";
 import { useFolders } from "../../hooks/useFolders";
 import { useStoredFlag } from "../../hooks/useStoredFlag";
-import { processingStage } from "../../lib/cardTypes";
 import { copyColorHexToClipboard } from "../../lib/clipboard";
 import { isImeComposing } from "../../lib/keyboardShortcuts";
 import { cn } from "../../lib/utils";
 import { FolderDot } from "../folders/FolderDot";
 import { ShortcutKeys, ShortcutTooltip } from "../shortcuts/ShortcutTooltip";
+import { Insights } from "./CardInsights";
 import {
   type CardDetailField,
   getCardDetailSections,
   keyDetailLabels,
 } from "./cardDetails";
+import { HighlightList } from "./HighlightList";
 import { PageArchiveRow, pageArchiveRowState } from "./PageArchiveRow";
 import { TagChips } from "./TagChips";
 
@@ -95,26 +82,21 @@ interface CardMetadataPanelProps {
   tags: CardTagsControl;
 }
 
-const SUMMARY_FOLD_LENGTH = 140;
-
 export const DETAILS_EXPANDED_KEY = "teak.cardModal.detailsExpanded";
 
 function PanelSection({
   action,
   children,
-  icon,
   title,
 }: {
   action?: ReactNode;
   children: ReactNode;
-  icon?: ReactNode;
   title: string;
 }) {
   return (
     <section aria-label={title} className="space-y-1.5">
       <div className="flex h-5 items-center justify-between gap-2">
         <h3 className="text-muted-foreground flex items-center gap-1 text-xs font-medium">
-          {icon}
           {title}
         </h3>
         {action}
@@ -231,35 +213,6 @@ export function LinkedFromSection({
   );
 }
 
-const articleOnItsWay = (card: ClientCard) => {
-  const stage = processingStage(card, "article")?.status;
-  return (
-    !card.article &&
-    (stage === "pending" || stage === "in_progress" || !card.article)
-  );
-};
-
-function HighlightText({ highlight }: { highlight: CardHighlight }) {
-  return (
-    <>
-      <span
-        className="line-clamp-3 border-l-2 border-[var(--highlight-active)] pl-3 text-sm leading-relaxed"
-        dir="auto"
-      >
-        {highlight.quote}
-      </span>
-      {highlight.note ? (
-        <span
-          className="text-muted-foreground mt-1 line-clamp-3 pl-3.5 text-[13px] whitespace-pre-line"
-          dir="auto"
-        >
-          {highlight.note}
-        </span>
-      ) : null}
-    </>
-  );
-}
-
 export function HighlightsSection({
   card,
   control,
@@ -268,57 +221,12 @@ export function HighlightsSection({
   control?: CardHighlightsPanelControl;
 }) {
   const t = useTranslations("cardModal.panel");
-  const tc = useTranslations("common");
   if (!(control && control.items.length > 0)) {
     return null;
   }
-  const waiting = articleOnItsWay(card);
   return (
     <PanelSection title={t("highlights", { count: control.items.length })}>
-      <ul className="-mx-1 space-y-1">
-        {control.items.map((highlight) => (
-          <li className="group/highlight relative" key={highlight.id}>
-            {isAnchored(highlight) ? (
-              <button
-                className="hover:bg-foreground/5 focus-visible:ring-ring flex w-full min-w-0 flex-col rounded-md py-1.5 pr-7 pl-1 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none"
-                disabled={!control.onJump}
-                onClick={() => control.onJump?.(highlight.id)}
-                type="button"
-              >
-                <HighlightText highlight={highlight} />
-              </button>
-            ) : (
-              <div className="flex min-w-0 flex-col py-1.5 pr-7 pl-1">
-                <HighlightText highlight={highlight} />
-                <span className="text-muted-foreground mt-1 pl-3.5 text-xs">
-                  {waiting ? t("highlightWaiting") : t("highlightNotFound")}
-                </span>
-              </div>
-            )}
-            {card.isDeleted ? null : (
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <button
-                      aria-label={t("highlightActions")}
-                      className="text-muted-foreground hover:bg-foreground/10 hover:text-foreground focus-visible:ring-ring absolute top-1 right-0 flex size-6 items-center justify-center rounded-md opacity-0 transition-opacity duration-150 group-focus-within/highlight:opacity-100 group-hover/highlight:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none data-popup-open:opacity-100 pointer-coarse:opacity-100 [&_svg]:size-3.5"
-                      type="button"
-                    >
-                      <Ellipsis />
-                    </button>
-                  }
-                />
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => control.onRemove(highlight)}>
-                    <Trash />
-                    {tc("remove")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-          </li>
-        ))}
-      </ul>
+      <HighlightList card={card} control={control} />
     </PanelSection>
   );
 }
@@ -345,7 +253,6 @@ export function CardMetadataPanel({
   const exif = useTranslations("lib.exif");
   const clipboard = useTranslations("lib.clipboard");
   const dateLocale = useIntlLocale(US_ENGLISH_LOCALE);
-  const [isSummaryOpen, setIsSummaryOpen] = useState(false);
   const tagErrorId = useId();
   const [isDetailsOpen, setIsDetailsOpen] = useStoredFlag(DETAILS_EXPANDED_KEY);
   const folders = useFolders();
@@ -368,7 +275,6 @@ export function CardMetadataPanel({
   const userTags = card.tags ?? [];
   const aiTags = (card.aiTags ?? []).filter((tag) => !userTags.includes(tag));
   const summary = getCurrentValue("aiSummary");
-  const isLongSummary = (summary?.length ?? 0) > SUMMARY_FOLD_LENGTH;
   const sections = getCardDetailSections(card, {
     exif,
     locale: dateLocale,
@@ -422,7 +328,7 @@ export function CardMetadataPanel({
   const showNotes = card.type !== "text" || Boolean(card.notes);
 
   return (
-    <div className="space-y-6 px-5 py-5">
+    <div className="flex flex-col gap-6 px-5 py-5">
       {showNotes ? (
         <PanelSection title={t("notes")}>
           <div className="relative">
@@ -543,49 +449,27 @@ export function CardMetadataPanel({
         </PanelSection>
       ) : null}
 
-      {summary && (
-        <PanelSection
-          icon={<Sparkles aria-hidden="true" className="size-3" />}
-          title={t("summary")}
-        >
-          <p
-            className={cn(
-              "text-foreground/80 text-sm leading-relaxed break-words whitespace-pre-wrap",
-              isLongSummary && !isSummaryOpen && "line-clamp-2"
-            )}
-            dir="auto"
-          >
-            {summary}
-          </p>
-          {isLongSummary && (
-            <button
-              className="text-muted-foreground hover:text-foreground text-xs font-medium"
-              onClick={() => setIsSummaryOpen((value) => !value)}
-              type="button"
-            >
-              {isSummaryOpen ? t("showLess") : t("showMore")}
-            </button>
-          )}
-        </PanelSection>
-      )}
-
-      {paletteHexes.length > 0 && card.type !== "palette" && (
-        <PanelSection title={t("colors")}>
-          <div className="flex flex-wrap gap-1.5">
-            {paletteHexes.map((hex) => (
-              <button
-                aria-label={t("copyColor", { hex })}
-                className="group/swatch focus-visible:ring-ring focus-visible:ring-offset-background relative size-6 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.12)] transition-transform outline-none hover:scale-110 focus-visible:ring-2 focus-visible:ring-offset-2"
-                key={hex}
-                onClick={() => fire(copyColorHexToClipboard(hex, clipboard))}
-                style={{ backgroundColor: hex }}
-                title={t("copyColor", { hex })}
-                type="button"
-              />
-            ))}
-          </div>
-        </PanelSection>
-      )}
+      {summary || (paletteHexes.length > 0 && card.type !== "palette") ? (
+        <EffectView
+          component={Insights}
+          key={card.id}
+          onEmit={({ hex }) => fire(copyColorHexToClipboard(hex, clipboard))}
+          props={{
+            summary: summary ?? null,
+            summaryLabel: t("summary"),
+            more: t("showMore"),
+            less: t("showLess"),
+            colorsLabel: t("colors"),
+            colors:
+              card.type === "palette"
+                ? []
+                : paletteHexes.map((hex) => ({
+                    hex,
+                    label: t("copyColor", { hex }),
+                  })),
+          }}
+        />
+      ) : null}
 
       {hasDetails ? (
         <PanelSection title={td("title")}>

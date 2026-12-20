@@ -3,9 +3,8 @@ import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as UiSchema from "effect/ui/UiSchema";
-import type { ReactElement, ReactNode, Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { RotateCcw, Trash } from "vadivam";
-import { Ellipsis } from "vadivam-react";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
@@ -14,12 +13,11 @@ import { cn } from "../../lib/utils";
 import { CardActionButton } from "./CardActionButton";
 import {
   ACTION_CELL_CLASS,
-  ActionCell,
   SIDEBAR_PRIMARY_CLASS,
   SIDEBAR_PRIMARY_COMPACT_CLASS,
 } from "./CardSidebarHeader";
 import { gutterNavStyle } from "./cardModalFrame";
-import { HEADER_ICON_CLASS, HeaderIconButton } from "./HeaderIconButton";
+import { HEADER_ICON_CLASS } from "./HeaderIconButton";
 
 export interface SidebarAction {
   caption: string;
@@ -39,7 +37,7 @@ export interface PrimaryAction {
   openLink: () => void;
 }
 
-export type RenderMenu = (trigger: ReactElement) => ReactNode;
+export type RenderMenu = (trigger: "cell" | "icon") => ReactNode;
 
 export function PrimaryCardButton({
   canDownload,
@@ -100,8 +98,6 @@ export function SidebarActionCells({
   primary: PrimaryAction;
   renderMenu: RenderMenu;
 }) {
-  const t = useTranslations("cardModal");
-  const tc = useTranslations("common");
   return (
     <div className="flex flex-col gap-2" ref={actionsRef}>
       <PrimaryCardButton {...primary} style="full" />
@@ -123,11 +119,7 @@ export function SidebarActionCells({
             shortcut={action.shortcut}
           />
         ))}
-        {renderMenu(
-          <ActionCell caption={tc("more")} label={t("menu.moreActions")}>
-            <Ellipsis />
-          </ActionCell>
-        )}
+        {renderMenu("cell")}
       </div>
     </div>
   );
@@ -142,7 +134,6 @@ export function PinnedCardActions({
   primary: PrimaryAction;
   renderMenu: RenderMenu;
 }) {
-  const t = useTranslations("cardModal");
   return (
     <div className="sticky top-0 z-20 h-0">
       <div
@@ -165,11 +156,7 @@ export function PinnedCardActions({
             shortcut={action.shortcut}
           />
         ))}
-        {renderMenu(
-          <HeaderIconButton label={t("menu.moreActions")}>
-            <Ellipsis />
-          </HeaderIconButton>
-        )}
+        {renderMenu("icon")}
       </div>
     </div>
   );
@@ -340,11 +327,7 @@ export function MobileCardActionBar({
           pressed={!!card.isFavorited}
         />
       )}
-      {renderMenu(
-        <HeaderIconButton label={t("menu.moreActions")}>
-          <Ellipsis />
-        </HeaderIconButton>
-      )}
+      {renderMenu("icon")}
       <PrimaryCardButton {...primary} style="compact" />
     </nav>
   );
