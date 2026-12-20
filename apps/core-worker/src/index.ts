@@ -1,3 +1,5 @@
+// Before every other import: see the module.
+import "./startup/quietDefinitions";
 import { cache, exports, WorkerEntrypoint } from "cloudflare:workers";
 import {
   FILES_IMAGE_PATH,
@@ -60,6 +62,7 @@ import type { Bindings } from "./services";
 import type { TeakConfig } from "./services/config";
 import { readSecret, readText, settings } from "./services/config";
 import { uuidUnsafe } from "./services/crypto";
+import { restoreStackTraces } from "./startup/quietDefinitions";
 import { fileCacheTag, setFileReadsLookup } from "./storage/fileCache";
 import { handleSignedUpload } from "./storage/upload";
 import { reportServerErrorResponse } from "./telemetry";
@@ -1097,5 +1100,8 @@ const coreWorker = {
     );
   },
 } satisfies ExportedHandler<Env>;
+
+// Every module has loaded: stacks again (src/startup/quietDefinitions.ts).
+restoreStackTraces();
 
 export default coreWorker;
