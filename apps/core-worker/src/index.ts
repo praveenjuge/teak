@@ -43,6 +43,7 @@ import {
   handleImageSourceRequest,
   imageRequestRefusal,
 } from "./images/imageTransform";
+import { handleSiteIconRequest, isSiteIconPath } from "./images/siteIcons";
 import { signedFileCheck } from "./lib";
 import type { FilesOp, FilesOpParams, FilesOpResult } from "./ops";
 import { runOp } from "./ops";
@@ -404,6 +405,17 @@ const serve = Effect.fnUntraced(function* (
       return new Response(null, { status: 405 });
     }
     return json({ ok: true });
+  }
+
+  if (isSiteIconPath(url.pathname)) {
+    if (requestMethod !== "GET" && requestMethod !== "HEAD") {
+      return new Response(null, { status: 405 });
+    }
+    return yield* handleSiteIconRequest(request, {
+      bucket: bindings.BUCKET,
+      cache: caches.default,
+      waitUntil: (promise) => ctx.waitUntil(promise),
+    });
   }
 
   if (!bindings.OBJECT_GATES) {

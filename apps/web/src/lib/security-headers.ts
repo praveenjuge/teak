@@ -42,8 +42,6 @@ export const buildContentSecurityPolicy = (
     [
       "img-src 'self' blob: data:",
       TEAK_R2_STORAGE_ORIGIN,
-      "https://www.google.com",
-      "https://*.gstatic.com",
       "https://*.teakvault.com",
       ...filesHosts,
     ].join(" "),

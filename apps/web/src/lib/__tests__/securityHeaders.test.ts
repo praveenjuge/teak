@@ -27,8 +27,9 @@ describe("web security headers", () => {
     expect(contentSecurityPolicy).toContain("base-uri 'self'");
     expect(contentSecurityPolicy).toContain("media-src 'self' blob: data:");
     expect(directiveTokens("img-src")).toContain(teakR2StorageOrigin);
-    expect(directiveTokens("img-src")).toContain("https://www.google.com");
-    expect(directiveTokens("img-src")).toContain("https://*.gstatic.com");
+    // Site icons come from the files host, never from Google.
+    expect(directiveTokens("img-src")).not.toContain("https://www.google.com");
+    expect(directiveTokens("img-src")).not.toContain("https://*.gstatic.com");
     expect(directiveTokens("img-src")).not.toContain("https:");
     expect(directiveTokens("script-src")).toContain("'self'");
     for (const directive of ["script-src", "connect-src"]) {
