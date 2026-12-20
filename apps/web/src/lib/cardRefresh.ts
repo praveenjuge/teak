@@ -353,6 +353,12 @@ export const cardWrite = <Variables, Result>(
   };
 };
 
+/**
+ * New cards this tab is reading to put in place. The live socket's echo of
+ * the write leaves them to that read instead of reading the lists again.
+ */
+export const readingNewCards = new Set<string>();
+
 export interface CardCreatedChange {
   /** The new card's id, once the server made one. */
   readonly cardId?: string;
@@ -423,8 +429,10 @@ export const cardCreated = <Variables, Result>(
       dropPlaceholder();
       return everyCardRead;
     }
+    readingNewCards.add(cardId);
     Effect.runFork(
       readNewCard(cardId).pipe(
+        Effect.ensuring(Effect.sync(() => readingNewCards.delete(cardId))),
         Effect.flatMap((card) =>
           Effect.sync(() => {
             if (card) {

@@ -8,7 +8,13 @@ import {
   writeState,
 } from "./appQueryClient";
 import type { AppStore, Query } from "./appStore/store";
-import { knownCards, mergedCard, patchCards, staleAfter } from "./cardRefresh";
+import {
+  knownCards,
+  mergedCard,
+  patchCards,
+  readingNewCards,
+  staleAfter,
+} from "./cardRefresh";
 import type { ClientCard } from "./cardTypes";
 import { localLibraryChanged, readsLocally } from "./localLibrary/reader";
 import { READ_KEYS, ReadKey } from "./readKeys";
@@ -185,8 +191,16 @@ const readCard = (cardId: string) =>
  * An echo of this tab's own write finds the card as it already shows, and
  * reads nothing more. A card that can't be read reads everything again.
  */
-export const patchLiveCards = (store: AppStore, cardIds: readonly string[]) =>
+export const patchLiveCards = (
+  store: AppStore,
+  changedIds: readonly string[]
+) =>
   Effect.gen(function* () {
+    // A card this tab just made is being read and put in place already.
+    const cardIds = changedIds.filter((id) => !readingNewCards.has(id));
+    if (cardIds.length === 0) {
+      return;
+    }
     const fallback = (query: Query) =>
       showsChange({ cardIds: [...cardIds], resync: false, tables: [] })(query);
     if (cardIds.length > MAX_PATCHED_CARDS) {
