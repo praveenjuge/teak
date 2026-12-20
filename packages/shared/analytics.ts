@@ -157,6 +157,20 @@ export interface ClientEventCatalog {
     error_class?: string;
     size_bucket?: SizeBucket;
   };
+  /**
+   * The web app's first grid page of a page load painted, `duration_ms`
+   * after navigation start (`server_ms` of it waiting on the HTML). Sent
+   * only for loads that opened on the grid; `hidden` loads went to the
+   * background first, so leave them out of timing insights.
+   */
+  grid_first_page_shown: {
+    card_count: number;
+    duration_ms: number;
+    hidden: boolean;
+    navigation: "navigate" | "reload" | "back_forward" | "other";
+    server_ms: number | null;
+    view: string;
+  };
   import_completed: NoProperties;
   import_failed: { error_class?: string };
   import_started: NoProperties;

@@ -1,14 +1,17 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { Effect, Option } from "effect";
 import {
+  forwardMetrics,
   forwardTraces,
   OTLP_MAX_BODY_BYTES,
+  OTLP_METRICS_PATH,
   OTLP_TRACES_PATH,
 } from "../backend/tracing/otlpProxy";
 import { runEntryPoint } from "../boundary/entry";
 import { makeRouter, route } from "../boundary/router";
 import {
   inVaultTrace,
+  POSTHOG_METRICS_URL,
   POSTHOG_TRACES_URL,
   sampledParent,
 } from "./clientTraces";
@@ -73,6 +76,7 @@ const router = makeRouter([
     )
   ),
   route("POST", OTLP_TRACES_PATH, ({ request }) => forwardTraces(request)),
+  route("POST", OTLP_METRICS_PATH, ({ request }) => forwardMetrics(request)),
 ]);
 
 const app = {
@@ -252,11 +256,16 @@ describe("the trace into the vault", () => {
 });
 
 describe("the OTLP proxy", () => {
-  const post = (body: BodyInit, contentType: string, token?: string) => {
+  const post = (
+    body: BodyInit,
+    contentType: string,
+    token?: string,
+    path = OTLP_TRACES_PATH
+  ) => {
     const { ctx, settled } = invocation();
     return app
       .request(
-        OTLP_TRACES_PATH,
+        path,
         { method: "POST", body, headers: { "content-type": contentType } },
         env(token),
         ctx
@@ -295,6 +304,22 @@ describe("the OTLP proxy", () => {
       ).status
     ).toBe(413);
     expect((await post("{}", "application/json")).status).toBe(204);
+    expect(sent.filter((r) => r.url === POSTHOG_TRACES_URL)).toHaveLength(0);
+  });
+
+  test("passes metrics on to PostHog's metrics endpoint", async () => {
+    const sent = captureFetch();
+    const response = await post(
+      '{"resourceMetrics":[]}',
+      "application/json",
+      "phc_test",
+      OTLP_METRICS_PATH
+    );
+    expect(response.status).toBe(200);
+    const posted = sent.filter((r) => r.url === POSTHOG_METRICS_URL);
+    expect(posted).toHaveLength(1);
+    expect(posted[0]?.body).toBe('{"resourceMetrics":[]}');
+    expect(posted[0]?.headers.get("authorization")).toBe("Bearer phc_test");
     expect(sent.filter((r) => r.url === POSTHOG_TRACES_URL)).toHaveLength(0);
   });
 });

@@ -4,6 +4,7 @@ import { configureAnalytics } from "@teak/shared/analytics";
 import { configureClientTelemetry } from "@teak/shared/clientTelemetry";
 import { Effect } from "effect";
 import { traceAppApi } from "./appApi";
+import { watchPageLoad } from "./gridTiming";
 import { startPostHog, withPostHog } from "./posthog-client";
 import { releaseProperties } from "./posthog-config";
 import { appApiBase, devToolsOrigin } from "./public-env";
@@ -31,6 +32,13 @@ configureClientTelemetry({
 const apiBase = appApiBase();
 const exportTraces = Boolean(
   import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN && apiBase
+);
+// The first-grid-page timing (`gridTiming.ts`): an event always, and an
+// OTLP metric where traces go.
+watchPageLoad(
+  exportTraces && apiBase
+    ? { apiBase, version: import.meta.env.VITE_PUBLIC_APP_VERSION }
+    : undefined
 );
 const devTools = devToolsOrigin();
 if (exportTraces || devTools) {

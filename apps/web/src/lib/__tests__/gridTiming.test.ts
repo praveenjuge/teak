@@ -1,0 +1,89 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { configureAnalytics, resetAnalytics } from "@teak/shared/analytics";
+import { Effect } from "effect";
+import {
+  gridView,
+  navigationKind,
+  reportFirstGridPage,
+  resetPageLoad,
+  watchPageLoad,
+} from "../gridTiming";
+
+if (!GlobalRegistrator.isRegistered) {
+  GlobalRegistrator.register({ url: "http://localhost:3000/app" });
+}
+
+const captured = () => {
+  const events: [string, Record<string, unknown>][] = [];
+  configureAnalytics({
+    capture: (event, properties) => events.push([event, properties ?? {}]),
+  });
+  return events;
+};
+
+afterEach(() => {
+  resetAnalytics();
+  resetPageLoad();
+  window.history.replaceState(null, "", "/app");
+});
+
+describe("gridView", () => {
+  test("names a folder, then a search, then the library view", () => {
+    expect(gridView({ inFolder: true, searching: true, view: "all" })).toBe(
+      "folder"
+    );
+    expect(gridView({ inFolder: false, searching: true, view: "all" })).toBe(
+      "search"
+    );
+    expect(
+      gridView({ inFolder: false, searching: false, view: "archive" })
+    ).toBe("archive");
+    expect(
+      gridView({ inFolder: false, searching: false, view: undefined })
+    ).toBe("all");
+  });
+});
+
+describe("navigationKind", () => {
+  test("keeps the three common kinds, and folds the rest", () => {
+    expect(navigationKind("reload")).toBe("reload");
+    expect(navigationKind("prerender")).toBe("other");
+    expect(navigationKind(undefined)).toBe("other");
+  });
+});
+
+describe("reportFirstGridPage", () => {
+  test("sends one event per page load, after the grid paints", async () => {
+    const events = captured();
+    watchPageLoad();
+    await Effect.runPromise(
+      reportFirstGridPage({ cardCount: 12, view: "all" })
+    );
+    await Effect.runPromise(
+      reportFirstGridPage({ cardCount: 30, view: "all" })
+    );
+    expect(events).toHaveLength(1);
+    const [name, properties] = events[0] ?? [];
+    expect(name).toBe("grid_first_page_shown");
+    expect(properties).toMatchObject({ card_count: 12, view: "all" });
+    expect(typeof properties?.duration_ms).toBe("number");
+    expect(typeof properties?.hidden).toBe("boolean");
+  });
+
+  test("sends nothing when the load opened somewhere else first", async () => {
+    const events = captured();
+    window.history.replaceState(null, "", "/app/settings");
+    watchPageLoad();
+    window.history.replaceState(null, "", "/app");
+    await Effect.runPromise(reportFirstGridPage({ cardCount: 3, view: "all" }));
+    await Effect.runPromise(reportFirstGridPage({ cardCount: 3, view: "all" }));
+    expect(events).toEqual([]);
+  });
+
+  test("sends nothing before the load is watched (server render, tests)", async () => {
+    const events = captured();
+    await Effect.runPromise(reportFirstGridPage({ cardCount: 3, view: "all" }));
+    expect(events).toEqual([]);
+  });
+});

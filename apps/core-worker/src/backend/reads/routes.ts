@@ -14,7 +14,9 @@ import type { JwtClaims, KeySet } from "../auth/jwksCache";
 import type { WorkosSession } from "../auth/workosSession";
 import type { Env } from "../env";
 import {
+  forwardMetrics,
   forwardTraces,
+  OTLP_METRICS_PATH,
   OTLP_TRACES_PATH,
   otlpCorsHeaders,
 } from "../tracing/otlpProxy";
@@ -71,6 +73,8 @@ export const readRoutes = (
   // The apps' trace spans, passed on to PostHog (`tracing/otlpProxy.ts`).
   route("OPTIONS", OTLP_TRACES_PATH, preflight(otlpCorsHeaders)),
   route("POST", OTLP_TRACES_PATH, ({ request }) => forwardTraces(request)),
+  route("OPTIONS", OTLP_METRICS_PATH, preflight(otlpCorsHeaders)),
+  route("POST", OTLP_METRICS_PATH, ({ request }) => forwardMetrics(request)),
 
   route("GET", "/openapi.json", ({ request }) =>
     Effect.sync(() => {

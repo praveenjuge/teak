@@ -30,6 +30,9 @@ import type { WaitUntil } from "./errorReporting";
 /** PostHog's OTLP endpoint for traces. */
 export const POSTHOG_TRACES_URL = `${POSTHOG_INGEST_HOST}/i/v1/traces`;
 
+/** PostHog's OTLP endpoint for metrics (open alpha). */
+export const POSTHOG_METRICS_URL = `${POSTHOG_INGEST_HOST}/i/v1/metrics`;
+
 export const CORE_WORKER_SERVICE = "teak-backend";
 
 export const sampledParent = (

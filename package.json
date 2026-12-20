@@ -28,6 +28,7 @@
     "screenshots": "bun --no-env-file run scripts/screenshots/run.ts",
     "seed": "bun --no-env-file run scripts/seed/seed.ts",
     "setup": "bun --no-env-file run scripts/lib/launch.ts setup/setup.ts",
+    "size-budget": "bun --no-env-file run scripts/ci/size-budget.ts",
     "smoke:web": "bun --no-env-file run scripts/dev/smoke-web-session.ts",
     "test": "turbo run test test:repo",
     "typecheck": "turbo run typecheck",

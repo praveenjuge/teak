@@ -146,6 +146,11 @@ jobs:
         env:
           VITE_PUBLIC_API_URL: https://teakvault.com/api
         run: bun x turbo run build --filter='!@teak/docs'
+      # Fails when the web app's first-load JS, CSS or font, or the backend
+      # Worker, grows past scripts/ci/size-budget.json. After a size win,
+      # lock it in with `bun run size-budget --update`.
+      - name: Size budget (web first load and backend Worker)
+        run: bun --no-env-file scripts/ci/size-budget.ts
       - name: Prune the Turbo cache
         if: ${{ !cancelled() }}
         run: find .turbo/cache -type f -mtime +7 -delete 2>/dev/null || true

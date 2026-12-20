@@ -45,6 +45,7 @@ import type { CloseCardOptions } from "../hooks/useCardQueryParamState";
 import { useCardStepping } from "../hooks/useCardStepping";
 import { useCardTagEditor } from "../hooks/useCardTagEditor";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import { useFirstGridPageTiming } from "../hooks/useFirstGridPageTiming";
 import { useFolders } from "../hooks/useFolders";
 import { useLoadUntilMatches } from "../hooks/useLoadUntilMatches";
 import { useNoResultsHelp } from "../hooks/useNoResultsHelp";
@@ -191,6 +192,13 @@ export function CardsScreen({
   });
   const cardsPending = cardsStatus === "pending" || isPlaceholderData;
   const cardsLoaded = cardsStatus === "success" && !isPlaceholderData;
+  useFirstGridPageTiming({
+    cardCount: cards.length,
+    inFolder: isFolderView,
+    loaded: cardsLoaded,
+    searching: Boolean(searchUrlState.q),
+    view,
+  });
   const semanticSearch = useSemanticSearch({
     ...queryArgs,
     enabled: !(isFolderView && !folder),
