@@ -95,23 +95,6 @@ export function SettingsTile({
   );
 }
 
-export function SettingsLogoTile({ src }: { src: string }) {
-  return (
-    <span
-      aria-hidden
-      className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-black/5 bg-white"
-    >
-      <img
-        alt=""
-        className="size-[18px] object-contain"
-        height={18}
-        src={src}
-        width={18}
-      />
-    </span>
-  );
-}
-
 interface SettingsRowProps {
   action?: ReactNode;
   className?: string;

@@ -2,28 +2,22 @@ import { useHydrated } from "@tanstack/react-router";
 import type { V1Result } from "@teak/api/operations";
 import type { TeakTranslator } from "@teak/i18n";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
+import * as Html from "effect/ui/html/Html";
 import { useState } from "react";
-import { AppWindow, Laptop, Smartphone, type VadivamIcon } from "vadivam-react";
+import { AppWindow, Laptop, LoaderCircle, Smartphone } from "vadivam";
 import { v1PageItems } from "@/lib/appQueries";
 import { type InfiniteQueryResult, useInfiniteQuery } from "@/lib/appStore";
 import { accountQueries } from "@/lib/queries/account";
 import { fire } from "@/lib/scoped";
 import type { ConnectionTarget, DeviceSession } from "@/lib/securitySessions";
 import { RetryableQueryBoundary } from "../feedback/RetryableQueryBoundary";
-import { Button } from "../ui/button";
+import { buttonVariants } from "../ui/buttonVariants";
 import { ConfirmDialog } from "../ui/confirm-dialog";
-import { Spinner } from "../ui/spinner";
-import {
-  SettingsEmptyState,
-  SettingsList,
-  SettingsListSkeleton,
-} from "./SettingsDialog";
-import {
-  SettingsSection,
-  SettingsTile,
-  type SettingsTileTone,
-} from "./SettingsSection";
+import { EffectView } from "../ui/EffectView";
+import { Icon } from "../ui/Icon";
+import { SettingsListSkeleton } from "./SettingsDialog";
+import { SettingsSection } from "./SettingsSection";
 
 const BROWSER_NAMES: Record<string, string> = {
   chrome: "Chrome",
@@ -170,25 +164,214 @@ export function appDisconnectConfirm(
   };
 }
 
+const Action = Schema.Union([
+  Schema.TaggedStruct("Review", { id: Schema.String }),
+  Schema.TaggedStruct("Others", {}),
+  Schema.TaggedStruct("More", {}),
+  Schema.TaggedStruct("Retry", {}),
+]);
+const Row = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  action: Schema.String,
+  detail: Schema.String,
+  hidden: Schema.Boolean,
+  current: Schema.Boolean,
+  mobile: Schema.Boolean,
+});
+const ListProps = Schema.Struct({
+  devices: Schema.Boolean,
+  label: Schema.String,
+  rows: Schema.Array(Row),
+  error: Schema.NullOr(Schema.String),
+  readError: Schema.NullOr(Schema.String),
+  retry: Schema.String,
+  current: Schema.String,
+  loading: Schema.String,
+  verb: Schema.String,
+  busy: Schema.NullOr(Schema.String),
+  empty: Schema.String,
+  others: Schema.NullOr(Schema.String),
+  signingOut: Schema.Boolean,
+  feedback: Schema.NullOr(
+    Schema.Struct({ error: Schema.Boolean, message: Schema.String })
+  ),
+  more: Schema.NullOr(Schema.String),
+  loadingMore: Schema.Boolean,
+});
+type H = Html.H<typeof Action.Type>;
+type ListData = typeof ListProps.Type;
+
+const button = (h: H) =>
+  h.button.attrs({ type: "button", "data-slot": "button" });
+function spinner(h: H, label: string) {
+  return h.span
+    .attrs({ role: "status", "aria-label": label })
+    .children(Icon(h, LoaderCircle, { class: "size-4 animate-spin" }));
+}
+function readError(h: H, message: string, retry: string) {
+  return h.div
+    .attr("role", "alert")
+    .class(
+      "bg-destructive/2 flex items-center justify-between gap-3 px-4 py-3 text-sm"
+    )
+    .children(
+      h.p.class("text-destructive").children(message),
+      button(h)
+        .class(buttonVariants({ size: "sm", variant: "outline" }))
+        .on("click", { _tag: "Retry" })
+        .children(retry)
+    );
+}
+function renderRow(h: H, row: typeof Row.Type, p: ListData) {
+  const device = row.mobile ? Smartphone : Laptop;
+  const tile = h.span
+    .attr("aria-hidden", "true")
+    .class(
+      "flex size-7 shrink-0 items-center justify-center rounded-lg text-white",
+      p.devices ? "bg-blue-500" : "bg-indigo-500"
+    )
+    .children(Icon(h, p.devices ? device : AppWindow, { class: "size-4" }));
+  const current =
+    row.current &&
+    h.span
+      .class(
+        "text-muted-foreground inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] leading-4 font-medium"
+      )
+      .children(
+        h.span.class("size-1.5 rounded-full bg-emerald-500"),
+        p.current
+      );
+  const detail = h.p.class(
+    "text-muted-foreground text-xs leading-5",
+    row.hidden && "invisible"
+  );
+  return h.li
+    .key(row.id)
+    .attr("data-testid", `connection-${row.id}`)
+    .class("flex items-center gap-3 px-4 py-3")
+    .children(
+      tile,
+      h.div
+        .class("min-w-0 flex-1")
+        .children(
+          h.div
+            .class("flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1")
+            .children(
+              h.p
+                .class("min-w-0 truncate text-sm font-medium")
+                .children(row.name),
+              current
+            ),
+          (row.hidden ? detail.attr("aria-hidden", "true") : detail).children(
+            row.detail
+          )
+        ),
+      button(h)
+        .class(
+          buttonVariants({ size: "sm", variant: "ghost" }),
+          "text-muted-foreground hover:text-foreground"
+        )
+        .attr("aria-label", row.action)
+        .disabled(p.busy !== null)
+        .on("click", { _tag: "Review", id: row.id })
+        .children(
+          p.busy === row.id ? spinner(h, p.loading) : h.span.children(p.verb)
+        )
+    );
+}
+function others(h: H, p: ListData) {
+  return h.div.class("flex flex-col items-end gap-1 px-2 py-1.5").children(
+    button(h)
+      .class(
+        buttonVariants({ size: "sm", variant: "ghost" }),
+        "text-destructive hover:bg-destructive/10 hover:text-destructive"
+      )
+      .disabled(p.signingOut)
+      .on("click", { _tag: "Others" })
+      .children(p.signingOut && spinner(h, p.loading), p.others),
+    p.feedback &&
+      h.p
+        .class(
+          "text-xs leading-5",
+          p.feedback.error ? "text-destructive" : "text-muted-foreground"
+        )
+        .attr("role", p.feedback.error ? "alert" : "status")
+        .children(p.feedback.message)
+  );
+}
+const List = Html.component({
+  name: "SecurityList",
+  props: ListProps,
+  model: Schema.Struct({}),
+  message: Action,
+  events: Action,
+}).make({
+  init: () => ({}),
+  update: ($, message) => $.emit(message),
+  view: (h) => {
+    const p = h.props;
+    return h.div.class("divide-y").children(
+      p.readError && readError(h, p.readError, p.retry),
+      p.error &&
+        h.p
+          .class("text-destructive px-4 py-2.5 text-sm")
+          .attr("role", "alert")
+          .children(p.error),
+      p.rows.length > 0 &&
+        h.ul
+          .attr("aria-label", p.label)
+          .class("divide-y")
+          .children(p.rows.map((row) => renderRow(h, row, p))),
+      !p.rows.length &&
+        (p.devices || !p.more) &&
+        h.p
+          .class("text-muted-foreground px-4 py-3 text-[13px] leading-5")
+          .children(p.empty),
+      p.others && others(h, p),
+      p.more &&
+        button(h)
+          .class(
+            buttonVariants({ variant: "ghost" }),
+            "text-muted-foreground h-11 w-full rounded-none"
+          )
+          .disabled(p.loadingMore)
+          .on("click", { _tag: "More" })
+          .children(p.loadingMore ? spinner(h, p.loading) : p.more)
+    );
+  },
+});
+const MOBILE_DEVICE = /iphone|ipad|android|ios|mobile/i;
+
 function ConnectionList({
-  icon,
-  label,
+  devices = false,
   rows,
-  tone,
-  verb,
+  readFailure,
+  retry,
+  loadMore,
+  loadingMore,
+  onRevokeOtherSessions,
 }: {
-  icon: (row: ConnectionRow) => VadivamIcon;
-  label: string;
+  devices?: boolean;
   rows: ConnectionRow[];
-  tone: SettingsTileTone;
-  verb: string;
+  readFailure?: boolean;
+  retry?: () => void;
+  loadMore?: () => void;
+  loadingMore: boolean;
+  onRevokeOtherSessions?: SecurityConnectionsProps["onRevokeOtherSessions"];
 }) {
   const t = useTranslations("settings.connections");
+  const ui = useTranslations("ui");
+  const common = useTranslations("common");
   const locale = useIntlLocale();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<ConnectionRow | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [othersOpen, setOthersOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [feedback, setFeedback] = useState<ListData["feedback"]>(null);
+  const hasOthers = onRevokeOtherSessions && rows.some((row) => !row.current);
   const revoke = (row: ConnectionRow) => {
     setBusy(row.id);
     setError(null);
@@ -199,124 +382,11 @@ function ConnectionList({
       )
     );
   };
-  if (rows.length === 0) {
-    return null;
-  }
-  return (
-    <>
-      {error ? (
-        <p className="text-destructive px-4 py-2.5 text-sm" role="alert">
-          {error}
-        </p>
-      ) : null}
-      <SettingsList label={label}>
-        {rows.map((row) => {
-          const RowIcon = icon(row);
-          return (
-            <li
-              className="flex items-center gap-3 px-4 py-3"
-              data-testid={`connection-${row.id}`}
-              key={row.id}
-            >
-              <SettingsTile icon={RowIcon} tone={tone} />
-              <div className="min-w-0 flex-1">
-                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                  <p className="min-w-0 truncate text-sm font-medium">
-                    {row.name}
-                  </p>
-                  {row.current ? (
-                    <span className="text-muted-foreground inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] leading-4 font-medium">
-                      <span className="size-1.5 rounded-full bg-emerald-500" />
-                      {t("thisDevice")}
-                    </span>
-                  ) : null}
-                </div>
-                <p
-                  aria-hidden={row.detailHidden || undefined}
-                  className={
-                    row.detailHidden
-                      ? "text-muted-foreground invisible text-xs leading-5"
-                      : "text-muted-foreground text-xs leading-5"
-                  }
-                >
-                  {row.detail}
-                  {row.lastUsedAt
-                    ? ` · ${t("lastUsed", { date: formatDate(locale, row.lastUsedAt) })}`
-                    : null}
-                </p>
-              </div>
-              <Button
-                aria-label={row.actionLabel}
-                className="text-muted-foreground hover:text-foreground"
-                disabled={busy !== null}
-                onClick={() => {
-                  setPending(row);
-                  setConfirmOpen(true);
-                }}
-                size="sm"
-                variant="ghost"
-              >
-                {busy === row.id ? <Spinner /> : <span>{verb}</span>}
-              </Button>
-            </li>
-          );
-        })}
-      </SettingsList>
-      {pending ? (
-        <ConfirmDialog
-          {...pending.confirm}
-          onConfirm={() => revoke(pending)}
-          onOpenChange={setConfirmOpen}
-          open={confirmOpen}
-        />
-      ) : null}
-    </>
-  );
-}
-
-function ReadError({
-  message,
-  retry,
-}: {
-  message: string;
-  retry?: () => void;
-}) {
-  const tc = useTranslations("common");
-  return (
-    <div
-      className="bg-destructive/2 flex items-center justify-between gap-3 px-4 py-3 text-sm"
-      role="alert"
-    >
-      <p className="text-destructive">{message}</p>
-      <Button onClick={retry} size="sm" variant="outline">
-        {tc("tryAgain")}
-      </Button>
-    </div>
-  );
-}
-
-function deviceIcon(row: ConnectionRow): VadivamIcon {
-  return row.mobile || MOBILE_DEVICE.test(row.name) ? Smartphone : Laptop;
-}
-
-const MOBILE_DEVICE = /iphone|ipad|android|ios|mobile/i;
-
-function SignOutOtherDevices({
-  onRevokeOtherSessions,
-}: {
-  onRevokeOtherSessions: NonNullable<
-    SecurityConnectionsProps["onRevokeOtherSessions"]
-  >;
-}) {
-  const t = useTranslations("settings.connections");
-  const [busy, setBusy] = useState(false);
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [feedback, setFeedback] = useState<{
-    error: boolean;
-    message: string;
-  } | null>(null);
-  const run = () => {
-    setBusy(true);
+  const revokeOthers = () => {
+    if (!(onRevokeOtherSessions && hasOthers)) {
+      return;
+    }
+    setSigningOut(true);
     setFeedback(null);
     fire(
       Effect.suspend(onRevokeOtherSessions).pipe(
@@ -331,46 +401,118 @@ function SignOutOtherDevices({
                 : t("otherDevicesSignedOut", { count: result.revokedCount }),
             }),
         }),
-        Effect.ensuring(Effect.sync(() => setBusy(false)))
+        Effect.ensuring(Effect.sync(() => setSigningOut(false)))
       )
     );
   };
+  function onEmit(event: typeof Action.Type) {
+    switch (event._tag) {
+      case "Review": {
+        const row = rows.find((item) => item.id === event.id);
+        if (row && !busy) {
+          setPending(row);
+          setConfirmOpen(true);
+        }
+        break;
+      }
+      case "Others":
+        setOthersOpen(true);
+        break;
+      case "More":
+        loadMore?.();
+        break;
+      case "Retry":
+        retry?.();
+        break;
+      default:
+        break;
+    }
+  }
   return (
-    <div className="flex flex-col items-end gap-1 px-2 py-1.5">
-      <Button
-        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-        disabled={busy}
-        onClick={() => setConfirmOpen(true)}
-        size="sm"
-        variant="ghost"
-      >
-        {busy ? <Spinner /> : null}
-        {t("signOutOthers")}
-      </Button>
-      {feedback ? (
-        <p
-          className={
-            feedback.error
-              ? "text-destructive text-xs leading-5"
-              : "text-muted-foreground text-xs leading-5"
-          }
-          role={feedback.error ? "alert" : "status"}
-        >
-          {feedback.message}
-        </p>
-      ) : null}
-      <ConfirmDialog
-        confirmLabel={t("signOutOthersConfirm")}
-        description={t("signOutOthersDescription")}
-        onConfirm={run}
-        onOpenChange={setConfirmOpen}
-        open={confirmOpen}
-        title={t("signOutOthersTitle")}
+    <>
+      <EffectView
+        component={List}
+        onEmit={onEmit}
+        props={{
+          devices,
+          busy,
+          error,
+          feedback,
+          signingOut,
+          loadingMore,
+          label: t(devices ? "devicesTitle" : "appsTitle"),
+          verb: t(devices ? "signOut" : "disconnect"),
+          readError: readFailure ? t("devicesLoadFailed") : null,
+          retry: common("tryAgain"),
+          loading: ui("loading"),
+          current: t("thisDevice"),
+          empty: t(devices ? "noDevices" : "noApps"),
+          others: hasOthers ? t("signOutOthers") : null,
+          more: loadMore
+            ? t(devices ? "showMoreDevices" : "showMoreApps")
+            : null,
+          rows: rows.map((row) => ({
+            id: row.id,
+            name: row.name,
+            current: !!row.current,
+            hidden: !!row.detailHidden,
+            mobile: row.mobile || MOBILE_DEVICE.test(row.name),
+            action: row.actionLabel,
+            detail: row.lastUsedAt
+              ? `${row.detail} · ${t("lastUsed", { date: formatDate(locale, row.lastUsedAt) })}`
+              : row.detail,
+          })),
+        }}
       />
-    </div>
+      {pending && rows.some((row) => row.id === pending.id) ? (
+        <ConfirmDialog
+          {...pending.confirm}
+          onConfirm={() => revoke(pending)}
+          onOpenChange={setConfirmOpen}
+          open={confirmOpen}
+        />
+      ) : null}
+      {hasOthers ? (
+        <ConfirmDialog
+          confirmLabel={t("signOutOthersConfirm")}
+          description={t("signOutOthersDescription")}
+          onConfirm={revokeOthers}
+          onOpenChange={setOthersOpen}
+          open={othersOpen}
+          title={t("signOutOthersTitle")}
+        />
+      ) : null}
+    </>
   );
 }
 
+const Failure = Html.component({
+  name: "ConnectionFailure",
+  model: Schema.Struct({}),
+  props: Schema.Struct({ message: Schema.String, retry: Schema.String }),
+  message: Action,
+  events: Action,
+}).make({
+  init: () => ({}),
+  update: ($, message) => $.emit(message),
+  view: (h) => readError(h, h.props.message, h.props.retry),
+});
+function ReadError({
+  message,
+  retry,
+}: {
+  message: string;
+  retry?: () => void;
+}) {
+  const tc = useTranslations("common");
+  return (
+    <EffectView
+      component={Failure}
+      onEmit={retry}
+      props={{ message, retry: tc("tryAgain") }}
+    />
+  );
+}
 function DeviceList(props: SecurityConnectionsProps) {
   const t = useTranslations("settings.connections");
   const locale = useIntlLocale();
@@ -412,41 +554,20 @@ function DeviceList(props: SecurityConnectionsProps) {
       action: () => props.onRevokeSession(session.id, session.current),
     };
   });
-  const hasOthers = rows.some((row) => !row.current);
   return (
-    <div className="divide-y">
-      {props.sessionsError ? (
-        <ReadError
-          message={t("devicesLoadFailed")}
-          retry={props.onRetrySessions}
-        />
-      ) : null}
-      <ConnectionList
-        icon={deviceIcon}
-        label={t("devicesTitle")}
-        rows={rows}
-        tone="blue"
-        verb={t("signOut")}
-      />
-      {rows.length === 0 ? (
-        <SettingsEmptyState>{t("noDevices")}</SettingsEmptyState>
-      ) : null}
-      {hasOthers && props.onRevokeOtherSessions ? (
-        <SignOutOtherDevices
-          onRevokeOtherSessions={props.onRevokeOtherSessions}
-        />
-      ) : null}
-      {props.sessionsHasMore || props.sessionsLoadingMore ? (
-        <Button
-          className="text-muted-foreground h-11 w-full rounded-none"
-          disabled={props.sessionsLoadingMore}
-          onClick={props.onLoadMoreSessions}
-          variant="ghost"
-        >
-          {props.sessionsLoadingMore ? <Spinner /> : t("showMoreDevices")}
-        </Button>
-      ) : null}
-    </div>
+    <ConnectionList
+      devices
+      loadingMore={props.sessionsLoadingMore}
+      loadMore={
+        props.sessionsHasMore || props.sessionsLoadingMore
+          ? props.onLoadMoreSessions
+          : undefined
+      }
+      onRevokeOtherSessions={props.onRevokeOtherSessions}
+      readFailure={Boolean(props.sessionsError)}
+      retry={props.onRetrySessions}
+      rows={rows}
+    />
   );
 }
 
@@ -484,28 +605,11 @@ function WorkosApps({
     action: () => onRevokeConnection({ consentId: connection.consentId }),
   }));
   return (
-    <div className="divide-y">
-      <ConnectionList
-        icon={() => AppWindow}
-        label={t("appsTitle")}
-        rows={rows}
-        tone="indigo"
-        verb={t("disconnect")}
-      />
-      {rows.length === 0 && !hasNextPage ? (
-        <SettingsEmptyState>{t("noApps")}</SettingsEmptyState>
-      ) : null}
-      {hasNextPage ? (
-        <Button
-          className="text-muted-foreground h-11 w-full rounded-none"
-          disabled={isFetchingNextPage}
-          onClick={fetchNextPage}
-          variant="ghost"
-        >
-          {isFetchingNextPage ? <Spinner /> : t("showMoreApps")}
-        </Button>
-      ) : null}
-    </div>
+    <ConnectionList
+      loadingMore={isFetchingNextPage}
+      loadMore={hasNextPage ? fetchNextPage : undefined}
+      rows={rows}
+    />
   );
 }
 

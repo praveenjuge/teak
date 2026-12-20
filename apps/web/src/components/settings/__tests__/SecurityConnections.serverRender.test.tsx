@@ -28,8 +28,18 @@ test("the server writes device times in UTC, hidden until hydration", () => {
 
   const detail = html.match(/<p[^>]*>Signed in[^<]*<\/p>/)?.[0] ?? "";
   expect(html).toContain("This device");
-  expect(detail).toContain("Dec 14, 2026, 1:02");
-  expect(detail).toContain("Last active Dec 14, 2026, 1:05");
+  // ICU versions differ on whether they join the date and time with “at” or a comma.
+  const utc = new Intl.DateTimeFormat("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "UTC",
+  });
+  expect(detail).toContain(
+    `Signed in ${utc.format(Date.UTC(2026, 11, 14, 1, 2))}`
+  );
+  expect(detail).toContain(
+    `Last active ${utc.format(Date.UTC(2026, 11, 14, 1, 5))}`
+  );
   expect(detail).toContain('aria-hidden="true"');
   expect(detail).toContain("invisible");
 });

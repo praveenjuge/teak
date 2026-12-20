@@ -1,17 +1,21 @@
 import type { V1Result } from "@teak/api/operations";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { formatBytes } from "@teak/shared/utils/formatBytes";
-import { Effect } from "effect";
-import { type ReactNode, useRef, useState } from "react";
-import { Archive, CircleCheck } from "vadivam-react";
+import { Effect, Schema } from "effect";
+import * as Html from "effect/ui/html/Html";
+import { useRef, useState } from "react";
+import { Archive, CircleCheck } from "vadivam";
 import { toast } from "@/components/ui/toast";
 import { every, fire, useScoped } from "@/lib/scoped";
 import { useHydratedNow } from "../../hooks/useHydratedNow";
 import { useLocalDateFormat } from "../../hooks/useLocalDateFormat";
-import { Button } from "../ui/button";
-import { Spinner } from "../ui/spinner";
+import { buttonVariants } from "../ui/buttonVariants";
+import { EffectView } from "../ui/EffectView";
+import { Icon } from "../ui/Icon";
+import { dataRow, spinner } from "./dataRow";
+
 import { formatCountdown } from "./importExportFormat";
-import { SettingsRow, SettingsSection, SettingsTile } from "./SettingsSection";
+import { SettingsSection } from "./SettingsSection";
 
 export type ExportState = V1Result<"getLatestExport">;
 
@@ -148,109 +152,188 @@ export function ExportPanel({
     idleCaption = t("quotaUsed");
   }
 
-  let action: ReactNode;
-  let label: ReactNode = t("title");
-  let description: ReactNode = null;
-  let icon: ReactNode = <SettingsTile icon={Archive} />;
-  let footnote: ReactNode = null;
-  if (isLoading) {
-    action = <Spinner className="text-muted-foreground" />;
-  } else if (isActive) {
-    action = (
-      <Button
-        disabled={isBusy}
-        onClick={handleCancel}
-        size="sm"
-        variant="outline"
-      >
-        {isBusy ? <Spinner /> : t("cancelExport")}
-      </Button>
-    );
-    icon = (
-      <span className="flex size-7 shrink-0 items-center justify-center">
-        <Spinner className="size-4" />
-      </span>
-    );
-    label = activeTitle;
-    description = activeSubtitle;
-  } else if (canDownload && job) {
-    action = (
-      <Button disabled={isBusy} onClick={handleDownload} size="sm">
-        {isBusy ? <Spinner /> : t("downloadArchive")}
-      </Button>
-    );
-    icon = <SettingsTile icon={CircleCheck} tone="emerald" />;
-    label = t("ready");
-    description = (
-      <span className="flex flex-wrap gap-x-2 [&>span+span]:before:mr-2 [&>span+span]:before:content-['·']">
-        <span>{t("cardCount", { count: job.cardCount ?? 0 })}</span>
-        {typeof job.sizeBytes === "number" ? (
-          <span>{formatBytes(job.sizeBytes, locale)}</span>
-        ) : null}
-        {job.filesOmitted ? (
-          <span title={t("filesOmittedTitle")}>
-            {t("filesUnavailable", { count: job.filesOmitted })}
-          </span>
-        ) : null}
-        {job.expiresAt && formatDate ? (
-          <span>
-            {t("availableUntil", { date: formatDate(job.expiresAt) })}
-          </span>
-        ) : null}
-      </span>
-    );
-    if (!canStartNew && formatDate) {
-      footnote = t("nextAvailable", { date: formatDate(resetAt) });
-    } else if (canStartNew) {
-      footnote = t("quotaCaption");
+  const ui = useTranslations("ui");
+  const available = formatDate
+    ? t("nextAvailable", { date: formatDate(resetAt) })
+    : null;
+  const ready = canDownload && job && !isActive && !isLoading ? job : null;
+  const status = () => {
+    if (isLoading) {
+      return "loading" as const;
     }
-  } else {
-    action = canStartNew ? (
-      <Button
-        disabled={isBusy}
-        onClick={handleStart}
-        size="sm"
-        variant="outline"
-      >
-        {isBusy ? <Spinner /> : t("startExport")}
-      </Button>
-    ) : (
-      <Button
-        disabled
-        size="sm"
-        title={
-          formatDate
-            ? t("nextAvailable", { date: formatDate(resetAt) })
-            : undefined
-        }
-        variant="secondary"
-      >
-        {t("availableIn", {
-          // The server's clock differs from the browser's, so the countdown
-          // waits for hydration.
-          countdown:
-            remainingMs === null ? "…" : formatCountdown(remainingMs, tFormat),
-        })}
-      </Button>
-    );
-    description = idleCaption;
-  }
-
+    if (isActive) {
+      return "cancel" as const;
+    }
+    if (ready) {
+      return "download" as const;
+    }
+    return canStartNew ? ("start" as const) : ("blocked" as const);
+  };
+  const labels = {
+    loading: ui("loading"),
+    cancel: t("cancelExport"),
+    download: t("downloadArchive"),
+    start: t("startExport"),
+    blocked: t("availableIn", {
+      countdown:
+        remainingMs === null ? "…" : formatCountdown(remainingMs, tFormat),
+    }),
+  };
+  const mode = status();
+  const idleTitle = ready ? t("ready") : t("title");
+  const actions = {
+    start: handleStart,
+    cancel: handleCancel,
+    download: handleDownload,
+  };
   return (
     <SettingsSection id="export" layout="list" title={tData("exportTitle")}>
-      <div aria-live="polite">
-        <SettingsRow
-          action={action}
-          description={description}
-          icon={icon}
-          label={label}
-        />
-        {footnote ? (
-          <p className="text-muted-foreground border-t px-4 py-2.5 text-[13px] leading-5">
-            {footnote}
-          </p>
-        ) : null}
-      </div>
+      <EffectView
+        component={ExportView}
+        onEmit={({ action }) => {
+          if (action === mode) {
+            actions[action]();
+          }
+        }}
+        props={{
+          mode,
+          busy: isBusy,
+          loading: labels.loading,
+          action: labels[mode],
+          title: mode === "cancel" ? activeTitle : idleTitle,
+          description: mode === "cancel" ? activeSubtitle : idleCaption,
+          available,
+          details: ready
+            ? {
+                count: t("cardCount", { count: ready.cardCount ?? 0 }),
+                size:
+                  typeof ready.sizeBytes === "number"
+                    ? formatBytes(ready.sizeBytes, locale)
+                    : null,
+                omitted: ready.filesOmitted
+                  ? t("filesUnavailable", { count: ready.filesOmitted })
+                  : null,
+                hint: t("filesOmittedTitle"),
+                expires:
+                  ready.expiresAt && formatDate
+                    ? t("availableUntil", { date: formatDate(ready.expiresAt) })
+                    : null,
+                note: canStartNew ? t("quotaCaption") : available,
+              }
+            : null,
+        }}
+      />
     </SettingsSection>
   );
 }
+
+const Action = Schema.TaggedStruct("Activated", {
+  action: Schema.Literals(["cancel", "start", "download"]),
+});
+const text = Schema.NullOr(Schema.String);
+const ExportView = Html.component({
+  name: "ExportPanel",
+  model: Schema.Struct({}),
+  message: Action,
+  events: Action,
+  props: Schema.Struct({
+    mode: Schema.Literals([
+      "cancel",
+      "download",
+      "loading",
+      "start",
+      "blocked",
+    ]),
+    busy: Schema.Boolean,
+    loading: Schema.String,
+    action: Schema.String,
+    title: Schema.String,
+    description: Schema.String,
+    available: text,
+    details: Schema.NullOr(
+      Schema.Struct({
+        count: Schema.String,
+        size: text,
+        omitted: text,
+        hint: Schema.String,
+        expires: text,
+        note: text,
+      })
+    ),
+  }),
+}).make({
+  init: () => ({}),
+  update: ($, message) => $.emit(message),
+  view: (h) => {
+    const { mode, busy, loading, details, available } = h.props;
+    const button = h.button
+      .attrs({ type: "button", "data-slot": "button" })
+      .disabled(busy || mode === "blocked")
+      .class(
+        buttonVariants({
+          size: "sm",
+          variant: (
+            {
+              download: "default",
+              blocked: "secondary",
+              loading: "outline",
+              start: "outline",
+              cancel: "outline",
+            } as const
+          )[mode],
+        })
+      );
+    const action = () => {
+      if (mode === "loading") {
+        return spinner(h, loading);
+      }
+      if (mode === "blocked") {
+        return (available ? button.attr("title", available) : button).children(
+          h.props.action
+        );
+      }
+      return button
+        .on("click", Action.make({ action: mode }))
+        .children(busy ? spinner(h, loading) : h.props.action);
+    };
+    const icon = h.span
+      .class(
+        "flex size-7 shrink-0 items-center justify-center rounded-lg",
+        details
+          ? "bg-emerald-500 text-white"
+          : mode !== "cancel" && "bg-muted text-muted-foreground"
+      )
+      .children(
+        mode === "cancel"
+          ? spinner(h, loading)
+          : Icon(h, details ? CircleCheck : Archive, { class: "size-4" })
+      );
+    const description = details
+      ? h.span
+          .class(
+            "flex flex-wrap gap-x-2 [&>span+span]:before:mr-2 [&>span+span]:before:content-['·']"
+          )
+          .children(
+            h.span.children(details.count),
+            details.size && h.span.children(details.size),
+            details.omitted &&
+              h.span.attr("title", details.hint).children(details.omitted),
+            details.expires && h.span.children(details.expires)
+          )
+      : mode !== "loading" && h.props.description;
+    return h.div.attr("aria-live", "polite").children(
+      dataRow(h, {
+        icon,
+        label: h.props.title,
+        description,
+        action: action(),
+      }),
+      details?.note &&
+        h.p
+          .class(
+            "text-muted-foreground border-t px-4 py-2.5 text-[13px] leading-5"
+          )
+          .children(details.note)
+    );
+  },
+});

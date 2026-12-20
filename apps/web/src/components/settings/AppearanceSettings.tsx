@@ -13,6 +13,7 @@ import {
   Language,
   LanguageProps,
   LanguageRow,
+  languageItems,
   languageSecondaryNames,
 } from "./LanguageRow";
 import { Theme, ThemePicker, ThemeProps } from "./ThemeToggle";
@@ -139,7 +140,10 @@ export function AppearanceSettings({
               label: tLanguage("label"),
               saving: tLanguage("saving"),
               pending: language.pending,
-              locale: isSupportedLocale(language.locale)
+              items: languageItems,
+              languageNames: true,
+              placeholder: "English",
+              selected: isSupportedLocale(language.locale)
                 ? language.locale
                 : null,
             }

@@ -1,22 +1,23 @@
 import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
 import { API_KEY_NAME_MAX_LENGTH } from "@teak/shared/apiKeyName";
-import { Data, Effect } from "effect";
+import { Data, Effect, Schema } from "effect";
+import * as Html from "effect/ui/html/Html";
 import { useRef, useState } from "react";
-import { Copy, KeyRound, RotateCw, Trash } from "vadivam-react";
+import { KeyRound as KeyIcon, LoaderCircle, RotateCw, Trash } from "vadivam";
+import { Copy, KeyRound } from "vadivam-react";
 import { writeClipboardText } from "@/lib/clipboard";
 import { fire, useScoped } from "@/lib/scoped";
 import { useLocalDateFormat } from "../../hooks/useLocalDateFormat";
 import { Button } from "../ui/button";
+import { buttonVariants } from "../ui/buttonVariants";
 import { ConfirmDialog } from "../ui/confirm-dialog";
+import { EffectView } from "../ui/EffectView";
+import { Icon } from "../ui/Icon";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Spinner } from "../ui/spinner";
-import {
-  SettingsEmptyState,
-  SettingsList,
-  SettingsListSkeleton,
-} from "./SettingsDialog";
+import { SettingsEmptyState, SettingsListSkeleton } from "./SettingsDialog";
 import { SettingsSection, SettingsTile } from "./SettingsSection";
 
 const API_DOCS_URL = "https://teakvault.com/docs/api";
@@ -116,77 +117,133 @@ const visibleKeyName = (name: string) => {
   return ["", "API Keys", "Default API key"].includes(trimmed) ? null : trimmed;
 };
 
-function ApiKeyRow({
-  item,
-  busy,
-  disabled,
-  onRotate,
-  onRevoke,
-}: {
-  item: ApiKeyListItem;
-  busy: boolean;
-  disabled: boolean;
-  onRotate: () => void;
-  onRevoke: () => void;
-}) {
-  const t = useTranslations("settings.apiKeys");
-  const formatDate = useLocalDateFormat(CREATED_FORMAT);
-  const createdAt = formatDate?.(item.createdAt);
-  const name = visibleKeyName(item.name);
-  const identity = [
-    name,
-    item.maskedKey,
-    createdAt && t("identityCreated", { date: createdAt }),
-  ]
-    .filter(Boolean)
-    .join(", ");
-  const canRotate = item.status === "active" || item.status === "disabled";
-  return (
-    <li className="flex items-center gap-3 px-4 py-2.5">
-      <SettingsTile icon={KeyRound} />
-      <div className="min-w-0 flex-1">
-        {name ? <p className="truncate text-sm font-medium">{name}</p> : null}
-        <p
-          className={
-            name
-              ? "text-muted-foreground truncate font-mono text-xs leading-5"
-              : "truncate font-mono text-[13px] leading-5"
-          }
-        >
-          {item.maskedKey}
-        </p>
-        <p className="text-muted-foreground text-xs leading-5">
-          {createdAt ? t("created", { date: createdAt }) : "\u00a0"}
-        </p>
-      </div>
-      <div className="text-muted-foreground flex shrink-0 items-center">
-        {canRotate ? (
-          <Button
-            aria-label={t("regenerateLabel", { identity })}
-            disabled={disabled}
-            onClick={onRotate}
-            size="icon"
-            title={t("regenerateKey")}
-            variant="ghost"
-          >
-            {busy ? <Spinner /> : <RotateCw />}
-          </Button>
-        ) : null}
-        <Button
-          aria-label={t("revokeLabel", { identity })}
-          data-api-key-revoke=""
-          disabled={disabled}
-          onClick={onRevoke}
-          size="icon"
-          title={t("revokeKey")}
-          variant="ghost"
-        >
-          <Trash />
-        </Button>
-      </div>
-    </li>
-  );
-}
+const KeyAction = Schema.Union([
+  Schema.TaggedStruct("RevokeAll", {}),
+  Schema.TaggedStruct("Revoke", { id: Schema.String }),
+  Schema.TaggedStruct("Rotate", { id: Schema.String }),
+]);
+const KeyRow = Schema.Struct({
+  id: Schema.String,
+  name: Schema.NullOr(Schema.String),
+  maskedKey: Schema.String,
+  created: Schema.String,
+  rotateLabel: Schema.NullOr(Schema.String),
+  revokeLabel: Schema.String,
+});
+const iconButton = buttonVariants({ size: "icon", variant: "ghost" });
+const KeyList = Html.component({
+  name: "ApiKeyList",
+  props: Schema.Struct({
+    rows: Schema.Array(KeyRow),
+    listLabel: Schema.String,
+    rotateTitle: Schema.String,
+    revokeTitle: Schema.String,
+    busy: Schema.NullOr(Schema.String),
+    loading: Schema.String,
+    revokeAll: Schema.NullOr(Schema.String),
+  }),
+  model: Schema.Struct({}),
+  message: KeyAction,
+  events: KeyAction,
+}).make({
+  init: () => ({}),
+  update: ($, message) => $.emit(message),
+  view: (h) => {
+    const {
+      rows,
+      busy,
+      rotateTitle,
+      revokeTitle,
+      listLabel,
+      loading,
+      revokeAll,
+    } = h.props;
+    const spinner = () =>
+      h.span
+        .attrs({ role: "status", "aria-label": loading })
+        .children(Icon(h, LoaderCircle, { class: "size-4 animate-spin" }));
+    const row = ({
+      id,
+      name,
+      maskedKey,
+      created,
+      rotateLabel,
+      revokeLabel,
+    }: typeof KeyRow.Type) => {
+      const summary = h.div
+        .class("min-w-0 flex-1")
+        .children(
+          name && h.p.class("truncate text-sm font-medium").children(name),
+          h.p
+            .class(
+              name
+                ? "text-muted-foreground truncate font-mono text-xs leading-5"
+                : "truncate font-mono text-[13px] leading-5"
+            )
+            .children(maskedKey),
+          h.p.class("text-muted-foreground text-xs leading-5").children(created)
+        );
+      const actions = h.div
+        .class("text-muted-foreground flex shrink-0 items-center")
+        .children(
+          rotateLabel &&
+            h.button
+              .attrs({
+                "aria-label": rotateLabel,
+                title: rotateTitle,
+                type: "button",
+                "data-slot": "button",
+              })
+              .disabled(busy !== null)
+              .class(iconButton)
+              .on("click", { _tag: "Rotate", id })
+              .children(busy === id ? spinner() : Icon(h, RotateCw)),
+          h.button
+            .attrs({
+              "aria-label": revokeLabel,
+              title: revokeTitle,
+              type: "button",
+              "data-slot": "button",
+              "data-api-key-revoke": "",
+            })
+            .disabled(busy !== null)
+            .class(iconButton)
+            .on("click", { _tag: "Revoke", id })
+            .children(Icon(h, Trash))
+        );
+      return h.li
+        .key(id)
+        .class("flex items-center gap-3 px-4 py-2.5")
+        .children(
+          h.span
+            .class(
+              "flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
+            )
+            .children(Icon(h, KeyIcon, { class: "size-4" })),
+          summary,
+          actions
+        );
+    };
+    return h.div.class("divide-y").children(
+      h.ul
+        .attr("aria-label", listLabel)
+        .class("divide-y")
+        .children(rows.map(row)),
+      revokeAll &&
+        h.div.class("flex justify-end px-2 py-1.5").children(
+          h.button
+            .attrs({ type: "button", "data-slot": "button" })
+            .class(
+              buttonVariants({ size: "sm", variant: "ghost" }),
+              "text-destructive hover:bg-destructive/10 hover:text-destructive"
+            )
+            .disabled(busy !== null)
+            .on("click", { _tag: "RevokeAll" })
+            .children(busy === "all" && spinner(), revokeAll)
+        )
+    );
+  },
+});
 
 function RevealedKey({ value, onCopy }: { value: string; onCopy: () => void }) {
   const t = useTranslations("settings.apiKeys");
@@ -220,6 +277,28 @@ export function ApiKeysPanel({
   onRotateKey,
 }: ApiKeysPanelProps) {
   const t = useTranslations("settings.apiKeys");
+  const formatDate = useLocalDateFormat(CREATED_FORMAT);
+  const ui = useTranslations("ui");
+  const rows = keys?.map((item) => {
+    const createdAt = formatDate?.(item.createdAt);
+    const name = visibleKeyName(item.name);
+    const identity = [
+      name,
+      item.maskedKey,
+      createdAt && t("identityCreated", { date: createdAt }),
+    ]
+      .filter(Boolean)
+      .join(", ");
+    const canRotate = item.status === "active" || item.status === "disabled";
+    return {
+      id: item.id,
+      name,
+      maskedKey: item.maskedKey,
+      created: createdAt ? t("created", { date: createdAt }) : " ",
+      rotateLabel: canRotate ? t("regenerateLabel", { identity }) : null,
+      revokeLabel: t("revokeLabel", { identity }),
+    };
+  });
   const tIntegrations = useTranslations("settings.integrations");
   const [revealedKeys, setRevealedKeys] = useState<CreatedApiKey[]>([]);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(
@@ -308,14 +387,14 @@ export function ApiKeysPanel({
   const revokeAll = () =>
     perform(
       "all",
-      onRevokeAllKeys
-        ? Effect.map(Effect.suspend(onRevokeAllKeys), (result) => {
+      onRevokeAllKeys === undefined
+        ? Effect.succeed("")
+        : Effect.map(Effect.suspend(onRevokeAllKeys), (result) => {
             setRevealedKeys((current) =>
               nextRevealedKeys(current, { kind: "revokedAll" })
             );
             return result.hasMore ? t("revokingRemaining") : t("allRevoked");
           })
-        : Effect.succeed("")
     );
   const revoke = (item: ApiKeyListItem) =>
     perform(
@@ -463,39 +542,32 @@ export function ApiKeysPanel({
         {!isLoading && keys?.length === 0 ? (
           <SettingsEmptyState>{t("empty")}</SettingsEmptyState>
         ) : null}
-        {keys?.length ? (
-          <SettingsList label={t("listLabel")}>
-            {keys.map((item) => (
-              <ApiKeyRow
-                busy={busy === item.id}
-                disabled={busy !== null}
-                item={item}
-                key={item.id}
-                onRevoke={() => {
-                  confirm({ kind: "revoke", item });
-                }}
-                onRotate={() => {
-                  confirm({ kind: "rotate", item });
-                }}
-              />
-            ))}
-          </SettingsList>
-        ) : null}
-        {onRevokeAllKeys && keys?.length ? (
-          <div className="flex justify-end px-2 py-1.5">
-            <Button
-              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-              disabled={busy !== null}
-              onClick={() => {
+        {rows?.length ? (
+          <EffectView
+            component={KeyList}
+            onEmit={(action) => {
+              if (action._tag === "RevokeAll") {
                 confirm({ kind: "revokeAll" });
-              }}
-              size="sm"
-              variant="ghost"
-            >
-              {busy === "all" ? <Spinner /> : null}
-              {t("revokeAll")}
-            </Button>
-          </div>
+                return;
+              }
+              const item = keys?.find((key) => key.id === action.id);
+              if (item) {
+                confirm({
+                  kind: action._tag === "Rotate" ? "rotate" : "revoke",
+                  item,
+                });
+              }
+            }}
+            props={{
+              rows,
+              busy,
+              loading: ui("loading"),
+              listLabel: t("listLabel"),
+              rotateTitle: t("regenerateKey"),
+              revokeTitle: t("revokeKey"),
+              revokeAll: onRevokeAllKeys ? t("revokeAll") : null,
+            }}
+          />
         ) : null}
         {pendingConfirm ? (
           <ConfirmDialog

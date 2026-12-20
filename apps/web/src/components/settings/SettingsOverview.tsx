@@ -25,6 +25,7 @@ import { buttonVariants } from "../ui/buttonVariants";
 import { EffectView } from "../ui/EffectView";
 import { Icon } from "../ui/Icon";
 import type { ExportState } from "./ExportPanel";
+import { usageMeter } from "./PlanOption";
 import { SettingsFooter } from "./SettingsFooter";
 import { SettingsPageIntro, SettingsStack } from "./SettingsSection";
 
@@ -346,34 +347,6 @@ function plan(h: H, props: Data) {
   );
 }
 
-function meter(h: H, props: Data) {
-  const used = Math.min(props.count, FREE_TIER_LIMIT);
-  const percent = Math.round((used / FREE_TIER_LIMIT) * 100);
-  return h.div.class(LOADED, "flex items-center gap-3").children(
-    h.div
-      .attrs({
-        role: "progressbar",
-        "aria-label": props.usageLabel,
-        "aria-valuemin": "0",
-        "aria-valuemax": String(FREE_TIER_LIMIT),
-        "aria-valuenow": String(used),
-        "aria-valuetext": props.usage,
-      })
-      .class("bg-muted h-1.5 w-20 overflow-hidden rounded-full sm:w-28")
-      .children(
-        h.div
-          .class(
-            "h-full rounded-full transition-[width] duration-500",
-            percent >= 90 ? "bg-destructive" : "bg-primary"
-          )
-          .style({ width: `${percent}%` })
-      ),
-    h.span
-      .class("text-muted-foreground text-sm whitespace-nowrap tabular-nums")
-      .children(props.usage)
-  );
-}
-
 function usage(h: H, props: Data) {
   let action: Content = h.span
     .attr("aria-hidden", "true")
@@ -385,7 +358,7 @@ function usage(h: H, props: Data) {
       ? h.span
           .class(LOADED, "text-muted-foreground text-sm")
           .children(props.usage)
-      : meter(h, props);
+      : h.div.class(LOADED).children(usageMeter(h, props));
     description =
       !props.premium &&
       h.span

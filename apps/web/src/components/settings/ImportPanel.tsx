@@ -41,14 +41,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "../ui/collapsible";
-import { Label } from "../ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../ui/select";
+import { EffectView } from "../ui/EffectView";
 import { Spinner } from "../ui/spinner";
 import {
   type FormatTranslator,
@@ -56,9 +49,14 @@ import {
 } from "./importExportFormat";
 import { sendImportParts } from "./importUpload";
 import { SettingsRow, SettingsSection, SettingsTile } from "./SettingsSection";
+import { makeSettingsSelect } from "./SettingsSelect";
 
 type ImportJob = NonNullable<V1Result<"getLatestImport">["import"]>;
 
+const { component: SourcePicker } = makeSettingsSelect(
+  "SourcePicker",
+  IMPORT_PICKER_MODES
+);
 const createImport = v1Mutation("createImport");
 const resumeImport = v1Mutation("resumeImport");
 const completeImport = v1Mutation("completeImport");
@@ -645,39 +643,26 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
         >
           <SettingsRow
             action={
-              <Select
-                items={IMPORT_PICKER_MODES.map((mode) => ({
-                  label: t(`sources.${mode}.title`),
-                  value: mode,
-                }))}
-                onValueChange={(value) => {
-                  if (value) {
-                    setSource(value as ImportMode);
-                  }
+              <EffectView
+                component={SourcePicker}
+                onEmit={({ value }) => setSource(value)}
+                props={{
+                  selected: source,
+                  items: IMPORT_PICKER_MODES.map((value) => ({
+                    value,
+                    label: t(`sources.${value}.title`),
+                  })),
+                  pending: false,
+                  saving: "",
+                  secondary: {},
+                  languageNames: false,
+                  placeholder: "",
+                  uiLocale: locale ?? "en",
+                  label: t("importFrom"),
                 }}
-                value={source}
-              >
-                <SelectTrigger
-                  className="min-w-44"
-                  id="import-source"
-                  size="sm"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent align="end">
-                  {IMPORT_PICKER_MODES.map((mode) => (
-                    <SelectItem key={mode} value={mode}>
-                      {t(`sources.${mode}.title`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              />
             }
-            label={
-              <Label className="font-normal" htmlFor="import-source">
-                {t("importFrom")}
-              </Label>
-            }
+            label={t("importFrom")}
           />
           <SettingsRow
             action={

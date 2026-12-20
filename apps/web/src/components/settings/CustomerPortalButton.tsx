@@ -1,51 +1,31 @@
-import { Effect } from "effect";
-import { type ReactNode, useState } from "react";
-import { fire } from "../../lib/scoped";
-import { cn } from "../../lib/utils";
-import { buttonVariants } from "../ui/button";
-import { Spinner } from "../ui/spinner";
+import type * as Html from "effect/ui/html/Html";
+import { ArrowUpRight, LoaderCircle } from "vadivam";
+import { buttonVariants } from "../ui/buttonVariants";
+import { Icon } from "../ui/Icon";
 
-interface CustomerPortalButtonProps {
-  "aria-label"?: string;
-  children: ReactNode;
-  className?: string;
-  onCreatePortal: () => Effect.Effect<void>;
+export function billingSpinner<M>(h: Html.H<M>, loadingLabel: string) {
+  return h.span
+    .attrs({ role: "status", "aria-label": loadingLabel })
+    .children(Icon(h, LoaderCircle, { class: "size-4 animate-spin" }));
 }
 
-export function CustomerPortalButton({
-  "aria-label": ariaLabel,
-  className,
-  children,
-  onCreatePortal,
-}: CustomerPortalButtonProps) {
-  const [isLoading, setIsLoading] = useState(false);
-
-  const handlePortal = () => {
-    setIsLoading(true);
-    fire(
-      onCreatePortal().pipe(
-        Effect.ensuring(Effect.sync(() => setIsLoading(false)))
-      )
+export function customerPortalButton<M>(
+  h: Html.H<M>,
+  label: string,
+  loading: boolean,
+  loadingLabel: string,
+  open: M
+) {
+  return h.button
+    .attrs({ "aria-label": label, type: "button", "data-slot": "button" })
+    .class(
+      buttonVariants({ variant: "link", size: "sm" }),
+      "text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
+    )
+    .disabled(loading)
+    .on("click", open)
+    .children(
+      loading ? billingSpinner(h, loadingLabel) : label,
+      !loading && Icon(h, ArrowUpRight, { class: "size-3.5" })
     );
-  };
-
-  const label = isLoading ? <Spinner /> : children;
-
-  return (
-    <button
-      aria-label={ariaLabel}
-      className={cn(
-        buttonVariants({
-          variant: "link",
-          size: "sm",
-        }),
-        className
-      )}
-      disabled={isLoading}
-      onClick={handlePortal}
-      type="button"
-    >
-      {label}
-    </button>
-  );
 }
