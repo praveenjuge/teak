@@ -4,6 +4,7 @@ import {
   PUBLIC_API_MAX_BULK_ITEMS,
 } from "@teak/api/contract";
 import { bulkItemProblem } from "@teak/shared/bulkItems";
+import { FOLDER_ERROR_MESSAGES } from "@teak/shared/folders";
 import { randomShuffleSeed } from "@teak/shared/search/shuffle";
 import { Effect, FileSystem } from "effect";
 import {
@@ -261,8 +262,16 @@ const bulkRetry = (
 ) => {
   const missing = new Set<string>();
   for (const [position, value] of result.results.entries()) {
-    const item = (value ?? {}) as { code?: unknown; index?: unknown };
-    if (item.code !== "NOT_FOUND") {
+    const item = (value ?? {}) as {
+      code?: unknown;
+      error?: unknown;
+      index?: unknown;
+    };
+    // A folder operation's missing folder is NOT_FOUND too, but its card exists.
+    if (
+      item.code !== "NOT_FOUND" ||
+      item.error === FOLDER_ERROR_MESSAGES.NOT_FOUND
+    ) {
       continue;
     }
     const index = typeof item.index === "number" ? item.index : position;

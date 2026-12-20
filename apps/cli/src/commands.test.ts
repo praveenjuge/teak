@@ -754,6 +754,36 @@ describe("teak batch and fallback behavior", () => {
     );
   });
 
+  test("bulk keeps a card whose folder isn't found in the retry", async () => {
+    routes.set("POST /v1/cards/bulk", () =>
+      json({
+        failedIds: ["card_a"],
+        operation: "addToFolder",
+        results: [
+          {
+            code: "NOT_FOUND",
+            error: "Folder not found",
+            index: 0,
+            status: "error",
+          },
+        ],
+        summary: { failed: 1, succeeded: 0, total: 1 },
+      })
+    );
+    const input = join(workDirectory, "bulk-folder.json");
+    writeFileSync(
+      input,
+      JSON.stringify([{ cardId: "card_a", folderId: "gone" }])
+    );
+
+    const result = await teak("cards", "bulk", "addToFolder", "--file", input);
+
+    expect(result.stderr).toContain(
+      "Retry just the failed cards (card_a) with their items in a new file."
+    );
+    expect(result.stderr).not.toContain("Find a card's id with:");
+  });
+
   test("bulk with only missing card ids offers no retry", async () => {
     routes.set(
       "POST /v1/cards/bulk",
