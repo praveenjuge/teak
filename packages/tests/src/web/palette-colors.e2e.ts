@@ -90,3 +90,27 @@ test("a full palette has no Add color, and a one-color palette nothing to remove
   await expect(dialog.getByRole("button", "Add color")).toBeVisible();
   await expect(dialog.getByRole("button", "Remove #E63946")).toBeHidden();
 });
+
+test("Escape dismisses Add color and the swatch menu removes only its target", async ({
+  browser,
+  screen,
+  library,
+}) => {
+  const id = await savePalette(library, ["#123456", "#ABCDEF", "#998877"]);
+  await gotoApp(browser, `/?card=${id}`);
+  const dialog = screen.getByRole("dialog", "Palette");
+  const add = dialog.getByRole("button", "Add color");
+  await add.click();
+  const hex = screen.getByRole("textbox", "Hex code");
+  await hex.fill("654321");
+  await hex.press("Escape");
+  await expect(hex).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", "Copy #ABCDEF").secondaryTap();
+  await screen.getByRole("menuitem", "Remove color").click();
+  await expect
+    .poll(async () =>
+      (await library.client.cards.get(id)).colors.map((color) => color.hex)
+    )
+    .toEqual(["#123456", "#998877"]);
+});

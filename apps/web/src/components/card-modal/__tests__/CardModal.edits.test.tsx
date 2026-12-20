@@ -36,6 +36,7 @@ mock.module("@/components/ui/toast", () => ({
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const { CardModal } = await import("../CardModal");
 const { emptiedContentNotice } = await import("../cardModalText");
 
@@ -65,34 +66,37 @@ async function render(
   extra: Partial<Parameters<typeof CardModal>[0]> = {}
 ) {
   const container = document.body.appendChild(document.createElement("div"));
+  const { Provider } = await createAppTransport();
   root = createRoot(container);
   await act(() =>
     root?.render(
-      <CardModal
-        card={shown}
-        cardId={shown.id}
-        downloadFile={() => undefined}
-        getCurrentValue={(field) =>
-          shown[field as keyof ClientCard] as string | undefined
-        }
-        hasUnsavedChanges={false}
-        open
-        openLink={() => undefined}
-        runAction={() => Effect.succeed(true)}
-        saveChanges={async () => true}
-        saveState="idle"
-        tags={{
-          addTag: () => undefined,
-          removeAiTag: () => undefined,
-          removeTag: () => undefined,
-          setInput: () => undefined,
-          input: "",
-        }}
-        updateContent={updateContent}
-        updateNotes={() => undefined}
-        updateTitle={() => undefined}
-        {...extra}
-      />
+      <Provider>
+        <CardModal
+          card={shown}
+          cardId={shown.id}
+          downloadFile={() => undefined}
+          getCurrentValue={(field) =>
+            shown[field as keyof ClientCard] as string | undefined
+          }
+          hasUnsavedChanges={false}
+          open
+          openLink={() => undefined}
+          runAction={() => Effect.succeed(true)}
+          saveChanges={async () => true}
+          saveState="idle"
+          tags={{
+            addTag: () => undefined,
+            removeAiTag: () => undefined,
+            removeTag: () => undefined,
+            setInput: () => undefined,
+            input: "",
+          }}
+          updateContent={updateContent}
+          updateNotes={() => undefined}
+          updateTitle={() => undefined}
+          {...extra}
+        />
+      </Provider>
     )
   );
 }

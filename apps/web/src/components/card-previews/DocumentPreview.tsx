@@ -5,9 +5,12 @@ import {
   type FileKind,
   inferFileFormat,
 } from "@teak/shared/fileFormats";
-import { useState } from "react";
-import { Archive, Code, ExternalLink, File, FileText } from "vadivam-react";
-import { Button } from "@/components/ui/button";
+import { Schema } from "effect";
+import * as Html from "effect/ui/html/Html";
+import { Archive, Code, ExternalLink, File, FileText } from "vadivam";
+import { buttonVariants } from "@/components/ui/buttonVariants";
+import { EffectView } from "@/components/ui/EffectView";
+import { Icon } from "@/components/ui/Icon";
 import type { ClientCard } from "@/lib/cardTypes";
 import { FileTextPreview } from "./FileTextPreview";
 import { previewsAsText } from "./fileTextPreviewCache";
@@ -112,6 +115,74 @@ const iconForKind = (kind?: string) => {
   return File;
 };
 
+const Loaded = Schema.TaggedStruct("Loaded", {});
+const Pdf = Html.component({
+  name: "PdfPreview",
+  props: Schema.Struct({ url: Schema.String, title: Schema.String }),
+  model: Schema.Boolean,
+  message: Loaded,
+}).make({
+  init: () => false,
+  update: () => true,
+  view: (h, loaded) =>
+    h.div.class("relative flex h-full w-full flex-col").children(
+      !loaded &&
+        h.div
+          .attrs({ "aria-hidden": "true", "data-slot": "media-loading" })
+          .class("absolute inset-0 rounded-xl", MEDIA_LOADING_CLASS),
+      // PDF viewers require an unsandboxed frame. Only use the card's file URL.
+      h.iframe
+        .class("h-full w-full rounded-xl")
+        .attrs({ src: h.props.url, title: h.props.title })
+        .on("load", Loaded.make({}))
+    ),
+});
+
+const FileHeader = Html.component({
+  name: "FileHeader",
+  props: Schema.Struct({
+    name: Schema.String,
+    kind: Schema.String,
+    description: Schema.String,
+    url: Schema.NullOr(Schema.String),
+    open: Schema.String,
+  }),
+  model: Schema.Null,
+  message: Schema.Never,
+}).make({
+  init: () => null,
+  update: () => null,
+  view: (h) => {
+    const p = h.props;
+    return h.div
+      .class("flex items-center gap-3 rounded-xl border p-4")
+      .children(
+        Icon(h, iconForKind(p.kind), {
+          class: "text-muted-foreground size-5 shrink-0",
+        }),
+        h.div
+          .class("min-w-0 flex-1")
+          .children(
+            h.p.class("truncate font-medium").children(p.name),
+            h.p.class("text-muted-foreground text-xs").children(p.description)
+          ),
+        p.url &&
+          h.a
+            .attrs({
+              href: p.url,
+              rel: "noopener noreferrer",
+              target: "_blank",
+              "data-slot": "button",
+            })
+            .class(buttonVariants({ size: "sm", variant: "outline" }))
+            .children(
+              Icon(h, ExternalLink).attr("data-icon", "inline-start"),
+              p.open
+            )
+      );
+  },
+});
+
 export function DocumentPreview({ card }: DocumentPreviewProps) {
   const t = useTranslations("cardPreviews.document");
   const tFacts = useTranslations("cardPreviews.document.facts");
@@ -120,63 +191,35 @@ export function DocumentPreview({ card }: DocumentPreviewProps) {
   const mimeType = card.mimeType || "";
   const fileUrl = card.fileUrl;
   const format = inferFileFormat({ fileName, mimeType });
-  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
 
   if (format?.preview === "pdf" && fileUrl) {
-    const loading = loadedUrl !== fileUrl;
     return (
-      <div className="relative flex h-full w-full flex-col">
-        {loading ? (
-          <div
-            aria-hidden="true"
-            className={`absolute inset-0 rounded-xl ${MEDIA_LOADING_CLASS}`}
-            data-slot="media-loading"
-          />
-        ) : null}
-        {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: load only hides the placeholder; the frame takes no input from it */}
-        {/* biome-ignore lint/security/useIframeSandbox: browsers don't show PDFs in a sandboxed frame, and the source is the card's own file URL */}
-        <iframe
-          className="h-full w-full rounded-xl"
-          onLoad={() => setLoadedUrl(fileUrl)}
-          src={fileUrl}
-          title={fileName}
-        />
-      </div>
+      <EffectView
+        component={Pdf}
+        key={fileUrl}
+        props={{ url: fileUrl, title: fileName }}
+      />
     );
   }
-
-  const Icon = iconForKind(format?.kind ?? card.fileKind ?? undefined);
-  const facts = previewFactLabels(card, tFacts);
-
+  const description =
+    [
+      documentKindLabel(format, card.fileKind ?? undefined, tKinds),
+      ...previewFactLabels(card, tFacts),
+    ]
+      .filter(Boolean)
+      .join(" · ") || t("file");
   return (
     <div className="flex h-full flex-col gap-4">
-      <div className="flex items-center gap-3 rounded-xl border p-4">
-        <Icon className="text-muted-foreground size-5 shrink-0" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-medium">{fileName}</p>
-          <p className="text-muted-foreground text-xs">
-            {[
-              documentKindLabel(format, card.fileKind ?? undefined, tKinds),
-              ...facts,
-            ]
-              .filter(Boolean)
-              .join(" · ") || t("file")}
-          </p>
-        </div>
-        {fileUrl ? (
-          <Button
-            render={
-              <a href={fileUrl} rel="noopener noreferrer" target="_blank">
-                <ExternalLink data-icon="inline-start" />
-                {t("openFile")}
-              </a>
-            }
-            size="sm"
-            variant="outline"
-          />
-        ) : null}
-      </div>
-
+      <EffectView
+        component={FileHeader}
+        props={{
+          name: fileName,
+          kind: format?.kind ?? card.fileKind ?? "",
+          description,
+          url: fileUrl ?? null,
+          open: t("openFile"),
+        }}
+      />
       {fileUrl && format && previewsAsText(format) ? (
         <FileTextPreview cardId={card.id} fileUrl={fileUrl} format={format} />
       ) : null}

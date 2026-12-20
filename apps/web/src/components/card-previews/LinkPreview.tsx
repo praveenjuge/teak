@@ -3,26 +3,18 @@ import { linkNoteText } from "@teak/shared/markdownPlainText";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import { Effect } from "effect";
-import type { ReactNode } from "react";
-import { useMemo, useRef, useState } from "react";
-import { ArrowUpRight, ImagePlus } from "vadivam-react";
-import { Badge } from "@/components/ui/badge";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { useState } from "react";
+import { useMediaUrlRecovery } from "@/components/media";
+import { getFaviconUrl } from "@/components/media/SiteFavicon";
+import { EffectView } from "@/components/ui/EffectView";
 import type { ClientCard } from "@/lib/cardTypes";
-import { handleCardLinkClick } from "@/lib/openCardLink";
-import { listen, useScoped } from "@/lib/scoped";
+import { openCardLink, opensThroughLinkCheck } from "@/lib/openCardLink";
+import { fire } from "@/lib/scoped";
 import { US_ENGLISH_LOCALE } from "../../lib/englishTranslators";
 import { formatLinkByline } from "../../lib/linkByline";
-import { firstFile } from "../../lib/linkThumbnail";
 import { resolveLinkTitle } from "../../lib/linkTitle";
-import { cn } from "../../lib/utils";
 import { shownScreenshotUrl } from "../cards/linkCardImage";
-import { ResilientMediaImage, SiteFavicon } from "../media";
+import { LinkPreviewView } from "./LinkPreviewView";
 
 function formatFactValue(value: string, locale: string | undefined) {
   const trimmed = value.trim();
@@ -37,84 +29,6 @@ export interface LinkPreviewThumbnail {
   uploadingPreviewUrl?: string;
 }
 
-const hasFiles = (event: DragEvent) =>
-  Array.from(event.dataTransfer?.types ?? []).includes("Files");
-
-function ThumbnailDropZone({
-  children,
-  className,
-  onFile,
-}: {
-  children: ReactNode;
-  className?: string;
-  onFile: (file: File) => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [isOver, setIsOver] = useState(false);
-  const onFileRef = useRef(onFile);
-  onFileRef.current = onFile;
-
-  useScoped(() => {
-    const zone = ref.current;
-    if (!zone) {
-      return Effect.void;
-    }
-    const accept = (event: DragEvent) => {
-      if (!hasFiles(event)) {
-        return false;
-      }
-      event.preventDefault();
-      return true;
-    };
-    const handleDragEnter = (event: DragEvent) => {
-      if (accept(event)) {
-        setIsOver(true);
-      }
-    };
-    const handleDragOver = (event: DragEvent) => {
-      if (accept(event) && event.dataTransfer) {
-        event.dataTransfer.dropEffect = "copy";
-      }
-    };
-    const handleDragLeave = (event: DragEvent) => {
-      if (!zone.contains(event.relatedTarget as Node | null)) {
-        setIsOver(false);
-      }
-    };
-    const handleDrop = (event: DragEvent) => {
-      if (!accept(event)) {
-        return;
-      }
-      setIsOver(false);
-      const file = firstFile(event.dataTransfer?.files);
-      if (file) {
-        onFileRef.current(file);
-      }
-    };
-    return Effect.all([
-      listen(zone, "dragenter", handleDragEnter),
-      listen(zone, "dragover", handleDragOver),
-      listen(zone, "dragleave", handleDragLeave),
-      listen(zone, "drop", handleDrop),
-    ]);
-  }, []);
-
-  return (
-    <div
-      className={cn(
-        "relative rounded-2xl outline-2 outline-offset-4 transition-[outline-color]",
-        isOver ? "outline-primary outline-dashed" : "outline-transparent",
-        className
-      )}
-      data-drop-target={isOver ? "active" : undefined}
-      data-no-drop=""
-      ref={ref}
-    >
-      {children}
-    </div>
-  );
-}
-
 const NOTE_MAX_LENGTH = 4000;
 
 export interface LinkPreviewLinkState {
@@ -127,30 +41,6 @@ interface LinkPreviewProps {
   linkState?: LinkPreviewLinkState | null;
   showScreenshot?: boolean;
   thumbnail?: LinkPreviewThumbnail;
-}
-
-function ArchivedCopyChip({ checkedAt }: { checkedAt: number }) {
-  const t = useTranslations("cardPreviews.link");
-  const locale = useIntlLocale();
-  const date = new Intl.DateTimeFormat(locale, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(checkedAt);
-  return (
-    <TooltipProvider delay={300}>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Badge className="shrink-0" variant="outline">
-              {t("archivedCopy")}
-            </Badge>
-          }
-        />
-        <TooltipContent>{t("archivedCopyTooltip", { date })}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-  );
 }
 
 export function LinkPreview({
@@ -193,10 +83,6 @@ export function LinkPreview({
   const [failedImageUrls, setFailedImageUrls] = useState<string[]>([]);
   const linkMedia = card.linkPreviewMedia ?? [];
 
-  const safeUrl = useMemo(() => sanitizeExternalUrl(card.url), [card.url]);
-  const openThroughCheck = (event: React.MouseEvent<HTMLAnchorElement>) =>
-    handleCardLinkClick(event, card);
-
   const hostname = urlHostForDisplay(card.url);
   const byline = formatLinkByline(
     {
@@ -224,183 +110,86 @@ export function LinkPreview({
       Boolean(image.url) && !failedImageUrls.includes(image.url ?? "")
   );
 
-  const imageClassName =
-    "h-auto max-h-[30vh] w-auto max-w-full self-start rounded-2xl border bg-muted object-cover object-top md:max-h-[50vh]";
-  const uploadingPreviewUrl = thumbnail?.uploadingPreviewUrl;
-  let image: ReactNode = null;
-  if (uploadingPreviewUrl) {
-    image = (
-      <span
-        aria-busy="true"
-        className="relative block self-start overflow-hidden rounded-2xl"
-      >
-        {/* biome-ignore lint/correctness/useImageSize: a local file of unknown size */}
-        <img
-          alt={t("uploadingAlt")}
-          className={imageClassName}
-          src={uploadingPreviewUrl}
-        />
-        <span
-          aria-hidden="true"
-          className="bg-background/50 absolute inset-0 animate-pulse"
-        />
-      </span>
-    );
-  } else if (previewImage) {
-    image = (
-      <ResilientMediaImage
-        alt={card.thumbnailOverridden ? t("imageAlt") : previewImage.alt}
-        cardId={card.id}
-        className={imageClassName}
-        height={630}
-        key={previewImage.url}
-        onPermanentError={() =>
-          setFailedImageUrls((urls) => [...urls, previewImage.url])
-        }
-        src={previewImage.url}
-        width={1200}
-      />
-    );
-  }
-
-  const emptyDropArea =
-    thumbnail && !image ? (
-      <ThumbnailDropZone onFile={thumbnail.onFile}>
-        <div className="text-muted-foreground flex h-32 flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed text-sm">
-          <ImagePlus aria-hidden="true" className="size-5" />
-          {t("addImage")}
-        </div>
-      </ThumbnailDropZone>
-    ) : null;
-
-  const imageSlot =
-    image && thumbnail ? (
-      <ThumbnailDropZone className="self-start" onFile={thumbnail.onFile}>
-        {image}
-      </ThumbnailDropZone>
-    ) : (
-      image
-    );
-
-  const noteText = note ? (
-    <p className="px-1 text-sm leading-relaxed break-words" dir="auto">
-      {note}
-    </p>
-  ) : null;
-
-  const linkContent = (
-    <>
-      <div className="flex flex-col gap-4">
-        {imageSlot}
-
-        <div className="space-y-1.5 px-1">
-          <div className="flex items-start gap-2">
-            <h2 className="min-w-0 flex-1 text-lg leading-snug font-semibold text-balance break-words underline-offset-4 group-hover:underline">
-              {linkTitle}
-            </h2>
-            <ArrowUpRight className="text-muted-foreground mt-1 size-4 shrink-0" />
-          </div>
-
-          {hostname || byline ? (
-            <div className="text-muted-foreground flex min-w-0 items-center gap-2 text-sm">
-              {hostname && (
-                <SiteFavicon className="size-4" hostname={hostname} />
-              )}
-              {hostname && (
-                <span className="max-w-[60%] shrink-0 truncate">
-                  {hostname}
-                </span>
-              )}
-              {linkState?.outcome === "dead" ? (
-                <ArchivedCopyChip checkedAt={linkState.checkedAt} />
-              ) : null}
-              {hostname && byline ? (
-                <span aria-hidden="true" className="shrink-0">
-                  ·
-                </span>
-              ) : null}
-              {byline && (
-                <span className="min-w-0 truncate" title={byline}>
-                  {byline}
-                </span>
-              )}
-            </div>
-          ) : null}
-
-          {linkDescription ? (
-            <p className="text-muted-foreground line-clamp-3 pt-1 text-sm leading-relaxed">
-              {linkDescription}
-            </p>
-          ) : null}
-        </div>
-      </div>
-
-      {card.linkFacts?.length ? (
-        <dl className="grid grid-cols-2 gap-2 pt-4 sm:grid-cols-4">
-          {card.linkFacts.map((fact) => (
-            <div
-              className="bg-card flex flex-col gap-0.5 rounded-xl border px-3 py-2"
-              key={`${fact.label}-${fact.value}`}
-            >
-              <dt className="text-muted-foreground truncate text-xs font-medium tracking-wide uppercase">
-                {fact.label}
-              </dt>
-              <dd className="text-foreground text-sm font-semibold break-words">
-                {formatFactValue(fact.value, locale)}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
-    </>
-  );
-
+  const media = useMediaUrlRecovery({
+    cardId: card.id,
+    src: previewImage?.url,
+  });
+  const upload = thumbnail?.uploadingPreviewUrl;
+  const alt = card.thumbnailOverridden
+    ? t("imageAlt")
+    : (previewImage?.alt ?? "");
+  const archiveHint =
+    linkState?.outcome === "dead"
+      ? t("archivedCopyTooltip", {
+          date: new Intl.DateTimeFormat(locale, {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          }).format(linkState.checkedAt),
+        })
+      : null;
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center gap-6">
-      {emptyDropArea}
-      {safeUrl ? (
-        <a
-          className="group block"
-          href={safeUrl}
-          onClick={openThroughCheck}
-          rel="noopener noreferrer"
-          target="_blank"
-        >
-          {linkContent}
-        </a>
-      ) : (
-        <div className="block">{linkContent}</div>
-      )}
-      {noteText}
-      {linkMedia.length ? (
-        <div className="flex flex-col gap-4">
-          {linkMedia.map((media, index) =>
-            media.type === "video" ? (
-              <video
-                aria-label={t("attachedVideo", { number: index + 1 })}
-                className="w-full rounded-xl border bg-black"
-                controls
-                key={`${media.type}-${media.url}`}
-                playsInline
-                poster={media.posterUrl}
-                preload="metadata"
-              >
-                <source src={media.url} type={media.contentType} />
-                <track kind="captions" />
-              </video>
-            ) : (
-              <img
-                alt={t("attachedMedia", { number: index + 1 })}
-                className="w-full rounded-xl border object-contain"
-                height={media.height}
-                key={`${media.type}-${media.url}`}
-                src={media.url}
-                width={media.width}
-              />
-            )
-          )}
-        </div>
-      ) : null}
-    </div>
+    <EffectView
+      component={LinkPreviewView}
+      onEmit={(event) => {
+        switch (event._tag) {
+          case "Open":
+            openCardLink(card);
+            break;
+          case "File":
+            thumbnail?.onFile(event.file);
+            break;
+          case "Failed": {
+            const original = previewImage?.url;
+            if (original && event.src === media.src) {
+              fire(
+                Effect.tap(media.retry(event.src), (retrying) =>
+                  Effect.sync(() => {
+                    if (!retrying) {
+                      setFailedImageUrls((urls) => [...urls, original]);
+                    }
+                  })
+                )
+              );
+            }
+            break;
+          }
+          default:
+            break;
+        }
+      }}
+      props={{
+        title: linkTitle,
+        description: linkDescription || null,
+        hostname: hostname || null,
+        icon: hostname ? (getFaviconUrl(hostname) ?? null) : null,
+        byline: byline || null,
+        note: note || null,
+        href: sanitizeExternalUrl(card.url) ?? null,
+        archived: opensThroughLinkCheck(card),
+        archiveHint,
+        archiveLabel: t("archivedCopy"),
+        addImage: thumbnail ? t("addImage") : null,
+        uploading: Boolean(upload),
+        src: upload || media.src || null,
+        alt: upload ? t("uploadingAlt") : alt,
+        facts:
+          card.linkFacts?.map(({ label, value }) => ({
+            label,
+            value: formatFactValue(value, locale),
+          })) ?? [],
+        media: linkMedia.map((item, index) => ({
+          video: item.type === "video",
+          url: item.url,
+          label: t(item.type === "video" ? "attachedVideo" : "attachedMedia", {
+            number: index + 1,
+          }),
+          poster: item.type === "video" ? (item.posterUrl ?? null) : null,
+          mime: item.contentType ?? null,
+          width: item.width?.toString() ?? null,
+          height: item.height?.toString() ?? null,
+        })),
+      }}
+    />
   );
 }

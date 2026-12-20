@@ -1,10 +1,12 @@
 import "@/styles/typeset.css";
 import { useTranslations } from "@teak/i18n/react";
 import type { FileFormat } from "@teak/shared/fileFormats";
-import { Effect } from "effect";
-import { type ReactNode, useMemo, useState } from "react";
+import { Effect, Schema } from "effect";
+import { useMemo, useState } from "react";
 import "./sourceCodePreview.css";
-import { Skeleton } from "@/components/ui/skeleton";
+import * as Html from "effect/ui/html/Html";
+import type * as View from "effect/ui/View";
+import { EffectView } from "@/components/ui/EffectView";
 import { useScoped } from "@/lib/scoped";
 import { grammarFor } from "./codeGrammars";
 import {
@@ -19,23 +21,49 @@ import {
 } from "./MarkdownRenderer";
 import { useHighlightedCode, useMarkdownTokens } from "./offThread";
 
-const renderHighlightNode = (node: HighlightNode, key: number): ReactNode => {
+function renderHighlightNode(
+  h: Html.H<never>,
+  node: HighlightNode
+): View.Children<never, Html.Host>[number] {
   if (node.type === "text") {
     return node.value;
   }
   if (node.type !== "element") {
     return null;
   }
-  const className = node.properties.className;
-  return (
-    <span
-      className={Array.isArray(className) ? className.join(" ") : undefined}
-      key={key}
-    >
-      {node.children.map(renderHighlightNode)}
-    </span>
-  );
-};
+  const classes = node.properties.className;
+  // Never turn the worker's tree into HTML or pass through arbitrary attributes.
+  return h.span
+    .class(Array.isArray(classes) ? classes.join(" ") : undefined)
+    .children(node.children.map((child) => renderHighlightNode(h, child)));
+}
+
+const Source = Html.component({
+  name: "SourcePreview",
+  props: Schema.Struct({
+    code: Schema.String,
+    nodes: Schema.NullOr(
+      Schema.declare<readonly HighlightNode[]>(Array.isArray)
+    ),
+  }),
+  model: Schema.Null,
+  message: Schema.Never,
+}).make({
+  init: () => null,
+  update: () => null,
+  view: (h) =>
+    h.pre
+      .attr("data-not-typeset", "")
+      .class(
+        "source-code-preview max-h-[70vh] overflow-auto rounded-xl p-4 font-mono text-xs leading-5"
+      )
+      .children(
+        h.code.children(
+          h.props.nodes?.map((node) => renderHighlightNode(h, node)) ??
+            h.props.code
+        )
+      ),
+});
 
 interface SourceCodePreviewProps {
   code: string;
@@ -44,15 +72,11 @@ interface SourceCodePreviewProps {
 
 export function SourceCodePreview({ code, language }: SourceCodePreviewProps) {
   const highlighted = useHighlightedCode(code, grammarFor(language));
-  const content = highlighted ? highlighted.map(renderHighlightNode) : code;
-
   return (
-    <pre
-      className="source-code-preview max-h-[70vh] overflow-auto rounded-xl p-4 font-mono text-xs leading-5"
-      data-not-typeset
-    >
-      <code>{content}</code>
-    </pre>
+    <EffectView
+      component={Source}
+      props={{ code, nodes: highlighted ?? null }}
+    />
   );
 }
 
@@ -90,22 +114,37 @@ interface FileTextPreviewProps {
   format: FileFormat;
 }
 
+const Loading = Html.component({
+  name: "FileTextLoading",
+  props: Schema.Struct({ label: Schema.String }),
+  model: Schema.Null,
+  message: Schema.Never,
+}).make({
+  init: () => null,
+  update: () => null,
+  view: (h) =>
+    h.div
+      .attrs({ "aria-label": h.props.label, role: "status" })
+      .class("flex max-w-[37em] flex-col gap-3 pb-6")
+      .children(
+        [
+          "h-7 w-2/5",
+          "h-4 w-full",
+          "h-4 w-11/12",
+          "h-6 w-1/3",
+          "h-4 w-10/12",
+          "h-4 w-3/4",
+        ].map((size) =>
+          h.div
+            .attrs({ "aria-hidden": "true", "data-slot": "skeleton" })
+            .class("bg-accent rounded-md animate-pulse", size)
+        )
+      ),
+});
+
 function MarkdownPreviewSkeleton() {
   const t = useTranslations("cardPreviews.fileText");
-  return (
-    <div
-      aria-label={t("loading")}
-      className="flex max-w-[37em] flex-col gap-3 pb-6"
-      role="status"
-    >
-      <Skeleton aria-hidden="true" className="h-7 w-2/5" />
-      <Skeleton aria-hidden="true" className="h-4 w-full" />
-      <Skeleton aria-hidden="true" className="h-4 w-11/12" />
-      <Skeleton aria-hidden="true" className="h-6 w-1/3" />
-      <Skeleton aria-hidden="true" className="h-4 w-10/12" />
-      <Skeleton aria-hidden="true" className="h-4 w-3/4" />
-    </div>
-  );
+  return <EffectView component={Loading} props={{ label: t("loading") }} />;
 }
 
 export function FileTextPreview({
