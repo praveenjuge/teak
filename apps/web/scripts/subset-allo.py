@@ -2,7 +2,8 @@
 # requires-python = ">=3.10"
 # dependencies = ["fonttools[woff]==4.61.1"]
 # ///
-"""Build the web app's Allo files from the full fonts in apps/docs/public/fonts.
+"""Build the web app's and the extension's Allo files from the full fonts in
+apps/docs/public/fonts.
 
 Run from the repo root: `uv run apps/web/scripts/subset-allo.py`.
 
@@ -21,7 +22,8 @@ Allo has no Greek, Cyrillic, CJK, Arabic or Indic letters; text in those
 scripts uses the system font, with or without this split.
 The upright face is variable; it keeps its optical-size axis and its weight
 axis from 400 to 700, the weights the app sets (100 to 900 before).
-It writes the files and apps/web/src/styles/fonts.css (formatted with Biome).
+It writes the files and apps/web/src/styles/fonts.css (formatted with Biome),
+and the same files and CSS to apps/extension/assets for the extension popup.
 """
 
 import subprocess
@@ -34,8 +36,12 @@ from fontTools.varLib import instancer
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / "apps/docs/public/fonts"
-OUT = ROOT / "apps/web/src/styles/fonts"
-CSS = ROOT / "apps/web/src/styles/fonts.css"
+# (font folder, CSS file): the CSS sits beside the folder, so each loads
+# its files from "./fonts/".
+OUTPUTS = [
+    (ROOT / "apps/web/src/styles/fonts", ROOT / "apps/web/src/styles/fonts.css"),
+    (ROOT / "apps/extension/assets/fonts", ROOT / "apps/extension/assets/fonts.css"),
+]
 
 COMBINING = set(range(0x0300, 0x0370))
 LATIN = (
@@ -98,8 +104,9 @@ def write_subset(font_bytes: bytes, codepoints: set[int], path: Path) -> None:
 
 
 def main() -> None:
-    for old in OUT.glob("*.woff2"):
-        old.unlink()
+    for out, _ in OUTPUTS:
+        for old in out.glob("*.woff2"):
+            old.unlink()
     rules = []
     for source, stem, weight, style in FACES:
         font = TTFont(SOURCE / source)
@@ -125,7 +132,8 @@ def main() -> None:
                     + ", ".join(f"U+{cp:04X}" for cp in sorted(missing))
                 )
             name = f"{stem}-{part}.woff2"
-            write_subset(buffer.getvalue(), codepoints, OUT / name)
+            for out, _ in OUTPUTS:
+                write_subset(buffer.getvalue(), codepoints, out / name)
             rules.append(
                 "@font-face {\n"
                 '  font-family: "Allo";\n'
@@ -144,9 +152,10 @@ def main() -> None:
         "   variable (400 to 700); Allo has no variable oblique, so italics use\n"
         "   its drawn obliques at the weights the app sets. */\n"
     )
-    CSS.write_text(header + "\n" + "\n".join(rules))
-    # In the repo's own style, so the commit hook's check passes.
-    subprocess.run(["bunx", "biome", "format", "--write", str(CSS)], check=True)
+    for _, css in OUTPUTS:
+        css.write_text(header + "\n" + "\n".join(rules))
+        # In the repo's own style, so the commit hook's check passes.
+        subprocess.run(["bunx", "biome", "format", "--write", str(css)], check=True)
 
 
 if __name__ == "__main__":

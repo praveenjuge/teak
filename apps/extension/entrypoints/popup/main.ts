@@ -12,6 +12,7 @@ import {
 } from "../../lib/telemetry";
 import { Extension, UPLOAD_HASH } from "./Extension";
 import { Popup } from "./Popup";
+import { AccountMenu, SaveDetails } from "./SignedIn";
 import "../../style.css";
 
 reportUncaughtErrors(window, "popup");
@@ -58,3 +59,12 @@ const main = Effect.gen(function* () {
 }).pipe(Layer.unwrap, Layer.provide(Extension.layer));
 
 Layer.launch(main).pipe(Effect.runFork);
+
+// Their chunks were left out of this one so the popup paints sooner; fetch
+// them now, while the popup asks the background for the account, so the tag
+// and note fields and the menu are ready by the time they're needed.
+Effect.runFork(
+  Effect.all([SaveDetails.preload, AccountMenu.preload].map(Effect.promise), {
+    concurrency: "unbounded",
+  })
+);

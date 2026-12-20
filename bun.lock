@@ -109,6 +109,7 @@
         "@teak/effect-test": "workspace:*",
         "fake-indexeddb": "^6.2.5",
         "tailwindcss": "catalog:",
+        "vite": "catalog:",
         "wxt": "^0.21.5",
       },
     },

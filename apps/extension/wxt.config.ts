@@ -3,6 +3,7 @@ import { defineConfig } from "wxt";
 import { FIREFOX_SENDS_TELEMETRY, missingBuildEnvError } from "./lib/env";
 import { OMNIBOX_KEYWORD } from "./lib/omnibox";
 import { SAVE_PAGE_COMMAND } from "./lib/saveShortcut";
+import { extensionMessages } from "./vite/extensionMessages";
 
 /** Pins the Chrome extension id, so OAuth redirects and the store item match. */
 const CHROME_KEY =
@@ -110,6 +111,6 @@ export default defineConfig({
     ],
   },
   vite: () => ({
-    plugins: [tailwindcss()],
+    plugins: [tailwindcss(), extensionMessages()],
   }),
 });

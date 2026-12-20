@@ -1,51 +1,11 @@
 @import "tailwindcss";
 @import "./theme.css";
+/* Allo, the web app's font, split by unicode-range at weights 400 to 700:
+   apps/web/scripts/subset-allo.py writes assets/fonts.css and its files. */
+@import "./assets/fonts.css";
 
 /* Test strings are not styles; AMO's rebuild from the sources zip has no tests. */
 @source not "./__tests__";
-
-/* Allo by Josh Puckett (SIL OFL 1.1, apps/docs/public/fonts/Allo-OFL.txt), the web
-   app's font. Italics use its drawn obliques, as the web app does. */
-@font-face {
-  font-family: "Allo";
-  src: url("./assets/fonts/AlloVariableFriendly.woff2")
-    format("woff2-variations");
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Allo";
-  src: url("./assets/fonts/Allo-Oblique.woff2") format("woff2");
-  font-weight: 400;
-  font-style: italic;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Allo";
-  src: url("./assets/fonts/Allo-MediumOblique.woff2") format("woff2");
-  font-weight: 500;
-  font-style: italic;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Allo";
-  src: url("./assets/fonts/Allo-SemiBoldOblique.woff2") format("woff2");
-  font-weight: 600;
-  font-style: italic;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Allo";
-  src: url("./assets/fonts/Allo-BoldOblique.woff2") format("woff2");
-  font-weight: 700;
-  font-style: italic;
-  font-display: swap;
-}
 
 @custom-variant dark (&:is(.dark *));
 

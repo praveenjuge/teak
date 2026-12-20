@@ -707,15 +707,3 @@ export const SaveDetails = SaveDetailsNoDeps.pipe(
     )
   )
 );
-
-/** The tag and note rows, greyed out, while the page saves, so the card doesn't jump when they arrive. */
-export const DetailsPlaceholder = <M>(h: Html.H<M>, i18n: typeof I18n.Type) => {
-  const t = translate(i18n, "extension.popup.details");
-  return h.div
-    .attr("aria-hidden", "true")
-    .class("text-muted-foreground/60 text-sm")
-    .children(
-      h.p.class("flex min-h-11 items-center px-3").children(t("addTags")),
-      h.p.class("min-h-16 border-t px-3 py-2.5").children(t("addNote"))
-    );
-};
