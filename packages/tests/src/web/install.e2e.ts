@@ -123,6 +123,34 @@ describe("Installed web app", () => {
     expect(icons).toEqual(["image/png", "image/png", "image/png", "image/png"]);
   });
 
+  // The harness routes requests, which makes Chromium bypass service workers,
+  // so this reads the cache the worker fills; serving from it is covered by
+  // apps/web/src/lib/share/__tests__/appAssetsWorker.test.ts.
+  test("the service worker keeps the app's scripts and styles for the next visit", {
+    timeout: 120_000,
+  }, async ({ browser, webAccount: _signedIn }) => {
+    await gotoApp(browser, "/");
+    await workerInPlace(browser);
+    const kept = () =>
+      browser.evaluate(async () => {
+        const names = await caches.keys();
+        const name = names.find((key) => key.startsWith("teak-app-assets"));
+        if (!name) {
+          return [];
+        }
+        const keys = await (await caches.open(name)).keys();
+        return keys.map((request) => new URL(request.url).pathname);
+      });
+    await expect
+      .poll(async () => (await kept()).some((path) => path.endsWith(".js")), {
+        timeout: 30_000,
+      })
+      .toBe(true);
+    expect((await kept()).every((path) => path.includes("/assets/"))).toBe(
+      true
+    );
+  });
+
   test("a share fills the composer and uploads its files", {
     timeout: 180_000,
   }, async ({ browser, library }) => {
