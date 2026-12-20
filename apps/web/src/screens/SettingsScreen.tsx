@@ -7,7 +7,6 @@ import {
   IntegrationsSettings,
   PlanSettings,
   SecuritySettings,
-  SettingsOverview,
 } from "@/components/settings";
 import { useSettings } from "@/components/settings/SettingsProvider";
 import { useBillingEnabled } from "@/hooks/useBillingEnabled";
@@ -15,33 +14,6 @@ import { useCheckoutReturn } from "@/hooks/useCheckoutReturn";
 import { useQuery } from "@/lib/appStore";
 import { accountQueries } from "@/lib/queries/account";
 import { useScoped } from "@/lib/scoped";
-
-export function SettingsPage() {
-  const { inboundEmail, language, settings } = useSettings();
-  const billingEnabled = useBillingEnabled();
-  return (
-    <SettingsOverview
-      accountLoading={settings.accountLoading}
-      apiKeyCount={settings.keys?.length}
-      billingEnabled={billingEnabled}
-      cardCount={settings.cardCount}
-      deviceCount={settings.sessions?.length}
-      devicesHaveMore={settings.sessionsHasMore}
-      email={settings.email}
-      exportState={settings.exportState}
-      hasPremium={settings.hasPremium}
-      inboundEmailEnabled={
-        inboundEmail.state === undefined
-          ? undefined
-          : (inboundEmail.state?.enabled ?? null)
-      }
-      locale={language?.locale}
-      name={settings.name}
-      onSignOut={settings.handleSignOut}
-      signOutLoading={settings.signOutLoading}
-    />
-  );
-}
 
 export function PlanPage() {
   const { checkout, settings } = useSettings();

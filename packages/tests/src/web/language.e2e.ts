@@ -20,6 +20,14 @@ test("Settings → Language switches in place, saves to the account and survives
   await expect(language).toBeVisible({ timeout: 30_000 });
   await expect(language).toHaveText(/English/);
 
+  await language.press("Enter");
+  await expect(language).toHaveAttribute("aria-expanded", "true");
+  await browser.keyboard.press("ArrowDown");
+  await browser.keyboard.press("Escape");
+  await expect(language).toHaveAttribute("aria-expanded", "false");
+  await expect(language).toBeFocused();
+  await expect(language).toHaveText(/English/);
+
   await language.click();
   await screen.getByRole("option", "Deutsch", { exact: false }).click();
 

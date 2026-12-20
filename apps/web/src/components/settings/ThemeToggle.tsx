@@ -1,17 +1,11 @@
-import { useHydrated } from "@tanstack/react-router";
-import { useTranslations } from "@teak/i18n/react";
-import { Effect, Schema } from "effect";
-import * as BrowserHost from "effect/ui/html/BrowserHost";
+import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
-import { useMemo, useRef } from "react";
 import { Icon } from "@/components/ui/Icon";
-import { THEME_OPTIONS, type ThemeValue } from "@/constants/settings";
-import { useTheme } from "@/hooks/useTheme";
-import { useElementScope, useScopedLayout } from "@/lib/scoped";
+import { THEME_OPTIONS } from "@/constants/settings";
 
-const Theme = Schema.Literals(["system", "light", "dark"]);
+export const Theme = Schema.Literals(["system", "light", "dark"]);
 const Picked = Schema.TaggedStruct("Picked", { value: Theme });
-const Props = Schema.Struct({
+export const ThemeProps = Schema.Struct({
   theme: Theme,
   title: Schema.String,
   options: Schema.Array(
@@ -22,10 +16,10 @@ const Props = Schema.Struct({
 const GROUP = "bg-muted inline-flex min-w-0 rounded-lg p-0.5";
 const BUTTON =
   "focus-visible:ring-ring inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[13px] transition-colors outline-none focus-visible:ring-[3px]";
-const ThemePicker = Html.component({
+export const ThemePicker = Html.component({
   name: "ThemePicker",
   model: Schema.Struct({}),
-  props: Props,
+  props: ThemeProps,
   message: Picked,
   events: Picked,
 }).make({
@@ -54,69 +48,3 @@ const ThemePicker = Html.component({
       })
     ),
 });
-
-interface ThemeToggleProps {
-  onThemeChange?: (theme: ThemeValue) => void;
-}
-
-export function ThemeToggle({ onThemeChange }: ThemeToggleProps) {
-  const t = useTranslations("settings.theme");
-  const tAppearance = useTranslations("settings.appearance");
-  const { theme, setTheme } = useTheme();
-  const hydrated = useHydrated();
-  const props = useMemo(
-    () => ({
-      title: tAppearance("themeTitle"),
-      theme,
-      options: THEME_OPTIONS.map(({ label, value }) => ({
-        label: t(label),
-        name: t(value),
-      })),
-    }),
-    [t, tAppearance, theme]
-  );
-  const latest = useRef({ props, onThemeChange, setTheme });
-  latest.current = { props, onThemeChange, setTheme };
-  const update = useRef<((next: typeof Props.Type) => void) | undefined>(
-    undefined
-  );
-  const mount = useElementScope<HTMLDivElement>(
-    (element) =>
-      Effect.gen(function* () {
-        const root = yield* BrowserHost.mountEffect(
-          ThemePicker,
-          latest.current.props,
-          element,
-          {
-            head: false,
-            onEmit: ({ value }) => {
-              latest.current.setTheme(value);
-              latest.current.onThemeChange?.(value);
-            },
-          }
-        );
-        update.current = root.setProps;
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            update.current = undefined;
-          })
-        );
-      }),
-    []
-  );
-  useScopedLayout(() => Effect.sync(() => update.current?.(props)), [props]);
-
-  if (!hydrated) {
-    return (
-      <div aria-hidden className={GROUP}>
-        {props.options.map(({ name }) => (
-          <span className={BUTTON} key={name}>
-            <span className="size-3.5" />
-            {name}
-          </span>
-        ))}
-      </div>
-    );
-  }
-  return <div className="contents" ref={mount} />;
-}

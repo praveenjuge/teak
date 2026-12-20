@@ -8,14 +8,14 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const { act } = await import("react");
 const { hydrateRoot } = await import("react-dom/client");
 const { renderToString } = await import("react-dom/server");
-const { ThemeToggle } = await import("../ThemeToggle");
+const { AppearanceSettings } = await import("../AppearanceSettings");
 afterAll(() => GlobalRegistrator.unregister());
 
 test("changing appearance keeps focus on the selected option and emits once", async () => {
   const container = document.createElement("div");
   document.body.append(container);
   const changed = mock(() => undefined);
-  const toggle = <ThemeToggle onThemeChange={changed} />;
+  const toggle = <AppearanceSettings onThemeChange={changed} />;
   container.innerHTML = renderToString(toggle);
   expect(container.textContent).toContain("Dark");
   let root: ReturnType<typeof hydrateRoot> | undefined;

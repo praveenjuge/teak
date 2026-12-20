@@ -55,6 +55,7 @@ Preconditions: signed in ([sign-in](./web.md#sign-in-and-sign-out)); no key name
 
 - **Open.** Title "Settings · Teak", page "Account", "Signed in as" with name and email, "Sign out". At 390 px "All settings" replaces "Settings pages".
 - **Account.** Free: "Upgrade to Pro" → `/settings/plan`; Pro: badge "Pro". "Cards used": "N of 200 cards", "M cards left" (Pro: "N cards saved, with no limit."). "Keyboard shortcuts" opens its dialog; Escape returns focus. "Docs", "Changelog", "Help", "Version".
+- **Account and language.** Reload Account and check for a single profile and usage meter. Open Appearance, expand Language with the keyboard and dismiss with Escape. Check that focus returns to the trigger and the language stays the same.
 - **Theme.** Open Appearance, use the keyboard to choose Dark, and check that the selected button keeps focus. Reload, check the dark theme, and restore the previous choice.
 - **Back keeps the library's place.** At 1280×500 on `/`, `window.scrollTo(0, 600)`, open Settings, `back`: `window.scrollY` is 600 once cards load (poll 5 s).
 - **Data per page.** With `injectFaults(page, { observe })` (`.agents/skills/verify-teak/scripts/app-api-faults.cjs`): Plan and Appearance call none of `GET /v1/sessions`, `GET /v1/api-keys`, `GET /v1/exports/latest`; Integrations, Security and Import & export one each; Account all three; revisiting Security doesn't ask again.
