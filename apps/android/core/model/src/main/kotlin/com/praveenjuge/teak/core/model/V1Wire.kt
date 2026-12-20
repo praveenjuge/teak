@@ -2997,7 +2997,7 @@ object V1Wire {
          */
         val cachedRelevance: Boolean? = null,
         /**
-         * Use a smaller first page for displaying the grid. Read a card individually for its complete text and details.
+         * Send each page in the grid's smaller shape: the start of long content, without notes, transcripts, article details, link facts or file previews. Searches ignore it. Read a card individually for its complete text and details.
          */
         val gridPreview: Boolean? = null,
         /**

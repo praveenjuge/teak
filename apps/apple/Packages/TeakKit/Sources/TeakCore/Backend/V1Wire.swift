@@ -4238,7 +4238,7 @@ extension V1Wire {
         public var excludePinned: Bool?
         /// With `sort=relevance`: order the best matches by the scores `requestLibraryRelevance` saved
         public var cachedRelevance: Bool?
-        /// Use a smaller first page for displaying the grid. Read a card individually for its complete text and details.
+        /// Send each page in the grid's smaller shape: the start of long content, without notes, transcripts, article details, link facts or file previews. Searches ignore it. Read a card individually for its complete text and details.
         public var gridPreview: Bool?
         /// pageInfo.nextCursor from the previous page
         public var cursor: String?

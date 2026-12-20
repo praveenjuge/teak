@@ -92,7 +92,7 @@ export const CARD_LIBRARY_V1_READS: V1Reads = {
     });
     const page = yield* searchPaginated(ctx, args, attachGridFileUrls);
     const parsed = parseSearchQuery(search.q ?? "");
-    const preview = gridPreview && !cursor && !search.q && !search.folderQuery;
+    const preview = gridPreview && !search.q && !search.folderQuery;
     const highlightMatches = matchHighlights(
       ctx,
       page.page as unknown as CardDoc[],

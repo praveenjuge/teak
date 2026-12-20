@@ -63,6 +63,21 @@ describe("the library grid", () => {
     ).toBe(content);
   });
 
+  test("every page of a grid preview is in the grid's shape", async () => {
+    const content = `${"Long note. ".repeat(160)}pagemarker`;
+    const older = await create({ content, notes: "private note" });
+    await create({ content: "Newer note" });
+    const first = await library("?gridPreview=true&limit=1");
+    expect(first.body.pageInfo.hasMore).toBe(true);
+    const second = await library(
+      `?gridPreview=true&limit=1&cursor=${encodeURIComponent(first.body.pageInfo.nextCursor)}`
+    );
+    const [tile] = second.body.items;
+    expect(tile).toMatchObject({ id: older, contentIsExcerpt: true });
+    expect(tile.content.length).toBeLessThan(content.length);
+    expect(tile).not.toHaveProperty("notes");
+  });
+
   test("pages the grid's search, each card in the list shape", async () => {
     const first = await create({ content: "Alpha note", tags: ["keep"] });
     const second = await create({ content: "Beta note" });
