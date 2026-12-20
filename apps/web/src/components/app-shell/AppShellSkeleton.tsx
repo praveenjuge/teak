@@ -14,28 +14,28 @@ import { isSettingsPath } from "@/lib/settingsSections";
 import { SettingsPageSkeleton } from "../settings/SettingsPageSkeleton";
 import { LibraryPageSkeleton } from "./LibraryPageSkeleton";
 
-export function AppShellSkeleton({
-  defaultOpen,
-  defaultWidth,
-}: {
-  defaultOpen: boolean;
-  defaultWidth: number;
-}) {
+/**
+ * The page skeleton for the current path: a library view, a folder or Tags
+ * (title, search field and grid), or Settings. The loading shell shows it,
+ * and a streamed library page shows it until its cards arrive.
+ */
+export function PathPageSkeleton() {
   const t = useTranslations("appShell.skeleton");
   const tViews = useTranslations("lib.libraryViews");
   const pathname = useLocation({ select: (location) => location.pathname });
   const view = libraryViewForPath(pathname);
-  const isSettings = isSettingsPath(pathname);
-  const isTags = pathname === TAGS_PATH;
+  if (isSettingsPath(pathname)) {
+    return <SettingsPageSkeleton />;
+  }
   let title = "";
   if (view) {
     title = libraryViewLabel(view, tViews);
-  } else if (isTags) {
+  } else if (pathname === TAGS_PATH) {
     title = t("tags");
   } else if (folderIdForPath(pathname)) {
     title = t("folder");
   }
-  let content = (
+  return (
     <LibraryPageSkeleton
       searchPlaceholder={
         view ? libraryViewSearchPlaceholder(view, tViews) : undefined
@@ -43,9 +43,19 @@ export function AppShellSkeleton({
       title={title}
     />
   );
-  if (isSettings) {
-    content = <SettingsPageSkeleton />;
-  }
+}
+
+export function AppShellSkeleton({
+  defaultOpen,
+  defaultWidth,
+}: {
+  defaultOpen: boolean;
+  defaultWidth: number;
+}) {
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const view = libraryViewForPath(pathname);
+  const isSettings = isSettingsPath(pathname);
+  const isTags = pathname === TAGS_PATH;
   return (
     <SidebarProvider defaultOpen={defaultOpen} defaultWidth={defaultWidth}>
       <AppSidebar
@@ -60,7 +70,7 @@ export function AppShellSkeleton({
           className="mx-auto w-full max-w-7xl px-4 pb-10"
           data-slot="page-loading"
         >
-          {content}
+          <PathPageSkeleton />
         </div>
       </SidebarInset>
     </SidebarProvider>

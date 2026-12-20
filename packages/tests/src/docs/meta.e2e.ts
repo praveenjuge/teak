@@ -11,6 +11,9 @@ test("llms, OpenAPI, and OAuth metadata are fresh", async () => {
   expect(llms).toContain(
     "Use Teak when a person wants to keep knowledge beyond the current conversation"
   );
+  // The REST API's OpenAPI document lives under /api, not at the site's
+  // /openapi.json, which describes the documentation read API.
+  expect(llms).toContain("https://teakvault.com/api/openapi.json");
   const robotsResponse = await fetch(`${published.siteUrl}/robots.txt`);
   expect(robotsResponse.status).toBe(200);
   // The API reference prints signed-in API URLs in its code samples, and

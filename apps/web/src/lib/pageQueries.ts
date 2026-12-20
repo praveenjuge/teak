@@ -1,6 +1,6 @@
 import { Effect, Fiber } from "effect";
 import { timed } from "@/server/serverTiming";
-import type { AppStore } from "./appStore";
+import { type AppStore, type DehydratedEntry, hashKey } from "./appStore";
 import { type FirstLoadQuery, firstLoadQueries } from "./firstLoadQueries";
 import { folderQueries } from "./queries/folders";
 
@@ -84,3 +84,111 @@ export const loadPageQueries = ({
   context: { store: AppStore };
   location: { pathname: string; searchStr: string };
 }): Promise<void> => Effect.runPromise(pageQueriesLoad(store, location));
+
+/**
+ * How long a streamed library page waits on the server for its cards. Past
+ * this the page streams them as loading and the browser reads them itself.
+ */
+export const SCREEN_STREAM_LIMIT_MS = 8000;
+
+/**
+ * What a library page's loader answers. On a page load `screen` is the
+ * library screen's first reads, which the server streams to the browser
+ * once they answer (`StreamedLibraryPage`); a navigation in the browser
+ * answers no `screen`.
+ */
+export interface PageLoad {
+  readonly screen?: Promise<readonly DehydratedEntry[]>;
+}
+
+// The reads the app shell itself renders (the account in the sidebar, and
+// the folder list where the page reads it), which the page's HTML waits for.
+// The rest belong to the library screen, which streams in after them.
+const shellQuery = ({ queryKey }: FirstLoadQuery): boolean =>
+  queryKey[1] === "getMe" || queryKey[1] === "listFolders";
+
+const keysOf = (queries: readonly FirstLoadQuery[]) =>
+  new Set(queries.map(({ queryKey }) => hashKey(queryKey)));
+
+// Waits for `reads` up to `limit`, then stops whichever of `keys` still
+// read: the HTML shows those as loading, and the browser reads them again.
+const settle = (
+  store: AppStore,
+  reads: Fiber.Fiber<void>,
+  keys: ReadonlySet<string>,
+  limit: number
+) =>
+  Effect.timeoutOrElse(Fiber.join(reads), {
+    duration: limit,
+    orElse: () => Effect.void,
+  }).pipe(
+    Effect.andThen(
+      store.cancelQueries({
+        predicate: (query) =>
+          query.state.status === "pending" && keys.has(hashKey(query.queryKey)),
+      })
+    )
+  );
+
+/**
+ * A library page's loader with a streamed screen. On the server the page's
+ * HTML waits only for the shell's reads (within `FIRST_LOAD_BUDGET_MS`); the
+ * library screen's reads (its cards, pins and folder) keep going, and
+ * `screen` hands their answers to the browser when they land, so the
+ * sidebar and a skeleton paint at once and a slow or cold backend no longer
+ * holds up the whole page. In the browser it is `pageQueriesLoad`.
+ */
+export const streamedPageLoad = (
+  store: AppStore,
+  location: { pathname: string; searchStr: string }
+): Effect.Effect<PageLoad> => {
+  if (!isServer()) {
+    return Effect.as(pageQueriesLoad(store, location), {});
+  }
+  return Effect.gen(function* () {
+    const queries = firstLoadQueries(
+      {
+        pathname: location.pathname,
+        searchParams: new URLSearchParams(location.searchStr),
+      },
+      {
+        folders: store.getQueryData(folderQueries.list().queryKey)?.items,
+        server: true,
+      }
+    );
+    const shell = queries.filter(shellQuery);
+    const screen = queries.filter((query) => !shellQuery(query));
+    const screenReads = yield* Effect.forkDetach(
+      all(screen.map(prefetch(store)))
+    );
+    const shellReads = yield* Effect.forkDetach(
+      all(shell.map(prefetch(store)))
+    );
+    yield* settle(store, shellReads, keysOf(shell), FIRST_LOAD_BUDGET_MS).pipe(
+      timed("data")
+    );
+    const screenKeys = keysOf(screen);
+    const answers = settle(
+      store,
+      screenReads,
+      screenKeys,
+      SCREEN_STREAM_LIMIT_MS
+    ).pipe(
+      Effect.map(() =>
+        store
+          .dehydrate()
+          .filter(({ queryKey }) => screenKeys.has(hashKey(queryKey)))
+      )
+    );
+    const context = yield* Effect.context<never>();
+    return { screen: Effect.runPromiseWith(context)(answers) };
+  });
+};
+
+export const loadStreamedPageQueries = ({
+  context: { store },
+  location,
+}: {
+  context: { store: AppStore };
+  location: { pathname: string; searchStr: string };
+}): Promise<PageLoad> => Effect.runPromise(streamedPageLoad(store, location));
