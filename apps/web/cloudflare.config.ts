@@ -1,4 +1,5 @@
 import { bindings, defineConfig } from "cf/config";
+import { SITE_STATIC_PATHS } from "./src/server/site/staticPaths.ts";
 
 // teakvault.com: the web app at /app and the site (apps/docs, copied into the
 // static assets by `bun run build`) everywhere else, plus the old
@@ -52,10 +53,11 @@ export default defineConfig(({ mode }) => ({
     workersDev: false,
     // Off; `cf deploy --force` applies this over the dashboard setting.
     previewUrls: false,
-    // The Worker runs first everywhere but on the app's own static files:
-    // site pages answer `Accept: text/markdown` with their Markdown twin
-    // (src/server/site), and the old app.teakvault.com redirects. Site pages
-    // keep their trailing-slash handling and 404 page.
+    // The Worker runs first everywhere but on the app's own static files and
+    // the site's (SITE_STATIC_PATHS): site pages answer `Accept:
+    // text/markdown` with their Markdown twin (src/server/site), and the old
+    // app.teakvault.com redirects. Site pages keep their trailing-slash
+    // handling and 404 page.
     assets: {
       htmlHandling: "drop-trailing-slash",
       notFoundHandling: "404-page",
@@ -70,6 +72,7 @@ export default defineConfig(({ mode }) => ({
         "!/app/icon.svg",
         "!/app/apple-icon.png",
         "!/app/opengraph-image.png",
+        ...SITE_STATIC_PATHS.map((pattern) => `!${pattern}`),
       ],
     },
     // Logs, traces and Issues for every request the Worker handles; static
