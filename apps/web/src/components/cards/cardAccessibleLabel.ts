@@ -20,11 +20,27 @@ const graphemes =
     ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
     : null;
 // What a reader sees as one character: a family or flag emoji is one, not
-// the several code points it is built from.
-const charactersOf = (text: string): string[] =>
-  graphemes
-    ? Array.from(graphemes.segment(text), ({ segment }) => segment)
-    : Array.from(text);
+// the several code points it is built from. Reads at most `limit` of them,
+// so a long note isn't segmented whole on every render.
+const charactersOf = (text: string, limit: number): string[] => {
+  const characters: string[] = [];
+  if (graphemes) {
+    for (const { segment } of graphemes.segment(text)) {
+      if (characters.length >= limit) {
+        break;
+      }
+      characters.push(segment);
+    }
+    return characters;
+  }
+  for (const character of text) {
+    if (characters.length >= limit) {
+      break;
+    }
+    characters.push(character);
+  }
+  return characters;
+};
 
 /**
  * Shortens a long title for a tile's accessible name at a word boundary,
@@ -35,7 +51,7 @@ export const clipAccessibleTitle = (
   title: string,
   max: number = MAX_ACCESSIBLE_TITLE_LENGTH
 ): string => {
-  const characters = charactersOf(title);
+  const characters = charactersOf(title, max + 1);
   if (characters.length <= max) {
     return title;
   }
@@ -43,7 +59,8 @@ export const clipAccessibleTitle = (
   const space = head.search(/\s\S*$/u);
   // Measured in characters, like the limit, so emoji before the space
   // don't make an early space look late enough.
-  const spaceAt = space < 0 ? -1 : charactersOf(head.slice(0, space)).length;
+  const spaceAt =
+    space < 0 ? -1 : charactersOf(head.slice(0, space), max).length;
   const words =
     spaceAt >= Math.floor(max * MIN_WORD_CUT_SHARE)
       ? head.slice(0, space)

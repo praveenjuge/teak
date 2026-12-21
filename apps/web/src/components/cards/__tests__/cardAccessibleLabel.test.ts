@@ -88,6 +88,14 @@ describe("card accessible label", () => {
     expect(note(long).endsWith("notes…")).toBe(true);
   });
 
+  test("cuts a very long title like a short one", () => {
+    const huge = "word ".repeat(100_000);
+    const clipped = clipAccessibleTitle(huge);
+    expect(Array.from(clipped).length).toBeLessThanOrEqual(
+      MAX_ACCESSIBLE_TITLE_LENGTH
+    );
+  });
+
   test("names a card with no title by its kind", () => {
     expect(note("")).toBe("text card");
   });
