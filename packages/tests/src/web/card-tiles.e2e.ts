@@ -52,6 +52,19 @@ describe("Card tiles", () => {
       await expect(link.getByRole("button", action)).toBeVisible();
     }
 
+    const more = link.getByRole("button", "More actions");
+    await more.click();
+    const menu = browser.locator('[role="menu"]');
+    await expect(menu).toBeVisible();
+    await expect(more).toHaveAttribute("aria-expanded", "true");
+    await more.click();
+    await expect(menu).toBeHidden();
+    await expect(more).toHaveAttribute("aria-expanded", "false");
+    await more.click();
+    await expect(menu).toBeVisible();
+    await browser.keyboard.press("Escape");
+    await expect(more).toBeFocused();
+
     const swatch = browser.locator(
       '[data-card-shell]:has([aria-label="Palette: Sunset palette"]) [title="#FF6B6B"]'
     );

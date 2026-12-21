@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { Effect } from "effect";
-import type { ReactNode } from "react";
 import type { Root } from "react-dom/client";
 
 GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -26,45 +25,10 @@ const uploadFile = mock(
 mock.module("@/hooks/useFileUploadCore", () => ({
   useFileUploadCore: () => ({ uploadFile }),
 }));
-mock.module("@/components/ui/dialog", () => ({
-  Dialog: ({
-    children,
-    onOpenChange,
-    open,
-  }: {
-    children: ReactNode;
-    onOpenChange: (
-      open: boolean,
-      details: { cancel: () => void; reason: string }
-    ) => void;
-    open: boolean;
-  }) =>
-    open ? (
-      <div data-dialog="">
-        <button
-          onClick={() =>
-            onOpenChange(false, {
-              cancel: () => undefined,
-              reason: "close-press",
-            })
-          }
-          type="button"
-        >
-          Dismiss
-        </button>
-        {children}
-      </div>
-    ) : null,
-  DialogContent: ({ children }: { children: ReactNode }) => children,
-  DialogDescription: ({ children }: { children: ReactNode }) => (
-    <p>{children}</p>
-  ),
-  DialogTitle: ({ children }: { children: ReactNode }) => <h2>{children}</h2>,
-}));
-
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { AddCardProvider } = await import("../AddCardActions");
+await import("../RecordingDialog");
 const { LibraryCommandsProvider, useRunLibraryCommand } = await import(
   "@/components/providers/LibraryCommandsProvider"
 );
@@ -137,6 +101,27 @@ afterEach(async () => {
   document.body.innerHTML = "";
 });
 
+const start = () =>
+  act(async () => {
+    expect(pressRecordAudio()).toBe(true);
+    await transport.settle();
+  });
+
+const dialog = () =>
+  document.querySelector('[role="dialog"]:not([data-ending-style])');
+const dismiss = () =>
+  act(() => {
+    const popup = dialog();
+    expect(popup).not.toBeNull();
+    popup?.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+  });
+
 const button = (name: string) =>
   [...document.querySelectorAll("button")].find(
     (element) =>
@@ -145,10 +130,8 @@ const button = (name: string) =>
   ) as HTMLButtonElement;
 
 test("closing the dialog while the microphone prompt is open never starts a recording", async () => {
-  await act(() => {
-    pressRecordAudio();
-  });
-  await act(async () => button("Dismiss").click());
+  await start();
+  await dismiss();
   await act(async () => {
     grantMicrophone?.();
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -156,19 +139,14 @@ test("closing the dialog while the microphone prompt is open never starts a reco
 
   expect(recorderStarts).not.toHaveBeenCalled();
   expect(stopTrack).toHaveBeenCalledTimes(1);
-  expect(pressRecordAudio()).toBe(true);
-  expect(document.querySelector("[data-dialog]")).toBeNull();
+  expect(dialog()).toBeNull();
 });
 
 test("a closed start that fails later leaves the next recording running", async () => {
-  await act(() => {
-    pressRecordAudio();
-  });
+  await start();
   const denyFirst = denyMicrophone;
-  await act(async () => button("Dismiss").click());
-  await act(() => {
-    pressRecordAudio();
-  });
+  await dismiss();
+  await start();
   await act(async () => {
     grantMicrophone?.();
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -177,31 +155,27 @@ test("a closed start that fails later leaves the next recording running", async 
 
   expect(recorderStarts).toHaveBeenCalledTimes(1);
   expect(stopTrack).not.toHaveBeenCalled();
-  expect(document.querySelector("[data-dialog]")).not.toBeNull();
+  expect(dialog()).not.toBeNull();
 });
 
 test("dismissing the dialog while recording discards the recording", async () => {
-  await act(() => {
-    pressRecordAudio();
-  });
+  await start();
   await act(async () => {
     grantMicrophone?.();
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
-  await act(async () => button("Dismiss").click());
+  await dismiss();
 
   expect(uploadFile).not.toHaveBeenCalled();
   expect(stopTrack).toHaveBeenCalledTimes(1);
-  expect(document.querySelector("[data-dialog]")).toBeNull();
+  expect(dialog()).toBeNull();
 });
 
 test("a recording that fails to save stays in the dialog, to save again or download", async () => {
   uploadFile.mockImplementationOnce(() =>
     Effect.succeed({ error: "Upload failed", success: false })
   );
-  await act(() => {
-    pressRecordAudio();
-  });
+  await start();
   await act(async () => {
     grantMicrophone?.();
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -211,7 +185,6 @@ test("a recording that fails to save stays in the dialog, to save again or downl
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
-  const dialog = () => document.querySelector("[data-dialog]");
   expect(dialog()).not.toBeNull();
   expect(dialog()?.querySelector("p")?.textContent).toBe(
     "Couldn't save the recording. Try again, or download it to keep it."
@@ -244,9 +217,7 @@ test("while a recording saves it can be downloaded, and closing the dialog doesn
       finishSave = (result) => resume(Effect.succeed(result));
     })
   );
-  await act(() => {
-    pressRecordAudio();
-  });
+  await start();
   await act(async () => {
     grantMicrophone?.();
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -256,30 +227,82 @@ test("while a recording saves it can be downloaded, and closing the dialog doesn
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
-  const dialog = () => document.querySelector("[data-dialog]");
   expect(dialog()?.querySelector("p")?.textContent).toBe("Saving recording…");
   expect(button("Download").disabled).toBe(false);
   expect(button("Try again").disabled).toBe(true);
 
-  await act(async () => button("Dismiss").click());
+  await dismiss();
   expect(dialog()).toBeNull();
 
-  await act(() => {
-    pressRecordAudio();
-  });
+  await start();
   expect(dialog()?.querySelector("p")?.textContent).toBe("Saving recording…");
   expect(recorderStarts).toHaveBeenCalledTimes(1);
-  await act(async () => button("Dismiss").click());
+  await dismiss();
   await act(() => {
     expect(pressRecordAudio()).toBe(true);
   });
   expect(dialog()).not.toBeNull();
   expect(recorderStarts).toHaveBeenCalledTimes(1);
-  await act(async () => button("Dismiss").click());
+  await dismiss();
 
   await act(async () => finishSave({ error: "Upload failed", success: false }));
   expect(dialog()?.querySelector("p")?.textContent).toBe(
     "Couldn't save the recording. Try again, or download it to keep it."
   );
   expect(button("Try again").disabled).toBe(false);
+});
+
+test("a grant after leaving the library releases the microphone", async () => {
+  await start();
+  await act(() => root?.unmount());
+  root = undefined;
+  await act(async () => {
+    grantMicrophone?.();
+    await transport.settle();
+  });
+  expect(recorderStarts).not.toHaveBeenCalled();
+  expect(stopTrack).toHaveBeenCalledTimes(1);
+});
+
+const outsidePress = () =>
+  act(async () => {
+    const viewport = dialog()?.parentElement;
+    expect(viewport).toBeTruthy();
+    viewport?.dispatchEvent(
+      new PointerEvent("pointerdown", {
+        pointerType: "touch",
+        button: 0,
+        isPrimary: true,
+        bubbles: true,
+        cancelable: true,
+        pointerId: 1,
+      })
+    );
+    viewport?.dispatchEvent(
+      new PointerEvent("pointerup", {
+        pointerType: "touch",
+        button: 0,
+        isPrimary: true,
+        bubbles: true,
+        cancelable: true,
+        pointerId: 1,
+      })
+    );
+    await transport.settle();
+  });
+
+test("outside presses dismiss a pending prompt but protect an active recording", async () => {
+  await start();
+  await outsidePress();
+  expect(dialog()).toBeNull();
+  await start();
+  await act(async () => {
+    grantMicrophone?.();
+    await transport.settle();
+  });
+  await outsidePress();
+  expect(dialog()).not.toBeNull();
+  expect(stopTrack).not.toHaveBeenCalled();
+  await dismiss();
+  expect(stopTrack).toHaveBeenCalledTimes(1);
 });

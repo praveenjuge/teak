@@ -13,23 +13,15 @@ import {
   useRef,
   useState,
 } from "react";
-import { Download, Plus, Square } from "vadivam-react";
+import { Plus } from "vadivam-react";
 import { useGlobalFileDrop } from "@/components/providers/GlobalFileDropProvider";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  type DialogOpenChangeDetails,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { toast } from "@/components/ui/toast";
 import { useCanCreateCard } from "@/hooks/useCanCreateCard";
 import { useFileUpload } from "@/hooks/useFileUpload";
 import { useUpgradeAction } from "@/hooks/useUpgradeAction";
-import { formatClockTime } from "@/lib/clockTime";
-import { lazyWithPreload } from "@/lib/lazyWithPreload";
+import { lazyWithPreload, onDemand } from "@/lib/lazyWithPreload";
 import { fire, resource, useScoped } from "@/lib/scoped";
 import { uploadAcceptAttribute } from "@/lib/upload/fileDrop";
 import { cn } from "@/lib/utils";
@@ -89,6 +81,13 @@ export interface AddCardControls {
   uploadFiles: () => void;
 }
 
+const RecordingDialog = onDemand(
+  Effect.map(
+    Effect.tryPromise(() => import("./RecordingDialog")),
+    (module) => module.RecordingDialog
+  )
+);
+
 const AddCardContext = createContext<AddCardControls | null>(null);
 
 export function AddCardProvider({
@@ -98,7 +97,6 @@ export function AddCardProvider({
 }: AddCardProviderProps) {
   const t = useTranslations("forms.addCardActions");
   const tLimits = useTranslations("forms.limits");
-  const tc = useTranslations("common");
   const [isRecordingDialogOpen, setIsRecordingDialogOpen] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
@@ -134,7 +132,11 @@ export function AddCardProvider({
   }, []);
 
   useScoped(
-    () => resource(() => clearRecordingResources),
+    () =>
+      resource(() => () => {
+        startAttemptRef.current += 1;
+        clearRecordingResources();
+      }),
     [clearRecordingResources]
   );
 
@@ -211,18 +213,24 @@ export function AddCardProvider({
 
     startAttemptRef.current += 1;
     const attempt = startAttemptRef.current;
-    setIsRecordingDialogOpen(true);
-
     if (!navigator.mediaDevices?.getUserMedia) {
       toast.error(t("microphoneUnsupported"));
       setIsRecordingDialogOpen(false);
       return;
     }
 
-    const started = Effect.tryPromise({
-      try: () => navigator.mediaDevices.getUserMedia({ audio: true }),
-      catch: (error) => error,
-    }).pipe(
+    // Don't request the microphone until the user can stop the recording.
+    const started = Effect.tryPromise(RecordingDialog.preload).pipe(
+      Effect.flatMap(() => {
+        if (attempt !== startAttemptRef.current) {
+          return Effect.interrupt;
+        }
+        setIsRecordingDialogOpen(true);
+        return Effect.tryPromise({
+          try: () => navigator.mediaDevices.getUserMedia({ audio: true }),
+          catch: (error) => error,
+        });
+      }),
       Effect.flatMap((stream) =>
         Effect.try({
           try: () => {
@@ -345,22 +353,7 @@ export function AddCardProvider({
     setTimeout(() => URL.revokeObjectURL(url), 0);
   };
 
-  const handleDialogOpenChange = (
-    open: boolean,
-    details: DialogOpenChangeDetails
-  ) => {
-    // A press outside never drops a recording in progress or unsaved.
-    if (
-      details.reason === "outside-press" &&
-      (isRecording || isSubmitting || unsaved)
-    ) {
-      details.cancel();
-      return;
-    }
-    if (open) {
-      setIsRecordingDialogOpen(true);
-      return;
-    }
+  const dismissRecording = () => {
     if (isSubmitting) {
       setIsRecordingDialogOpen(false);
       return;
@@ -397,15 +390,6 @@ export function AddCardProvider({
     document.body.appendChild(input);
     input.click();
   };
-
-  let recordingStatusDescription = t("startingMicrophone");
-  if (unsaved?.error && !isSubmitting) {
-    recordingStatusDescription = unsaved.error;
-  } else if (isSubmitting) {
-    recordingStatusDescription = t("savingRecordingStatus");
-  } else if (isRecording) {
-    recordingStatusDescription = t("recordingHint");
-  }
 
   const uploadRef = useRef(handleFileUpload);
   uploadRef.current = handleFileUpload;
@@ -454,71 +438,23 @@ export function AddCardProvider({
     <AddCardContext.Provider value={controls}>
       <ComposerProvider>{children}</ComposerProvider>
 
-      <Dialog
-        onOpenChange={handleDialogOpenChange}
+      <RecordingDialog
+        elapsed={recordingTime}
+        error={unsaved?.error}
+        onDiscard={discardRecording}
+        onDismiss={dismissRecording}
+        onDownload={downloadUnsaved}
+        onRetry={() => {
+          if (unsaved && !isSubmitting) {
+            autoSaveAudio(unsaved.blob, unsaved.extension);
+          }
+        }}
+        onStop={stopRecording}
         open={isRecordingDialogOpen}
-      >
-        <DialogContent
-          className="max-w-sm text-center sm:max-w-lg"
-          showCloseButton={false}
-        >
-          <DialogTitle>{t("recordingTitle")}</DialogTitle>
-          <DialogDescription aria-live="polite">
-            {recordingStatusDescription}
-          </DialogDescription>
-          <div className="flex flex-col items-center gap-4 py-3">
-            <div className="text-primary font-mono text-2xl tabular-nums">
-              {formatClockTime(recordingTime)}
-            </div>
-            {unsaved ? (
-              <div className="flex flex-wrap justify-center gap-2">
-                <Button
-                  disabled={isSubmitting}
-                  onClick={discardRecording}
-                  type="button"
-                  variant="outline"
-                >
-                  {t("discardRecording")}
-                </Button>
-                <Button
-                  onClick={downloadUnsaved}
-                  type="button"
-                  variant="outline"
-                >
-                  <Download />
-                  {t("downloadRecording")}
-                </Button>
-                <Button
-                  disabled={isSubmitting}
-                  onClick={() => autoSaveAudio(unsaved.blob, unsaved.extension)}
-                  type="button"
-                >
-                  {tc("tryAgain")}
-                </Button>
-              </div>
-            ) : (
-              <div className="flex flex-wrap justify-center gap-2">
-                <Button
-                  disabled={!isRecording || isSubmitting}
-                  onClick={discardRecording}
-                  type="button"
-                  variant="outline"
-                >
-                  {t("discardRecording")}
-                </Button>
-                <Button
-                  disabled={!isRecording || isSubmitting}
-                  onClick={stopRecording}
-                  type="button"
-                >
-                  <Square />
-                  {t("stopAndSave")}
-                </Button>
-              </div>
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
+        recording={isRecording}
+        submitting={isSubmitting}
+        unsaved={Boolean(unsaved)}
+      />
     </AddCardContext.Provider>
   );
 }

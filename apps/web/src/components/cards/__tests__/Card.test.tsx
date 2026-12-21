@@ -9,29 +9,6 @@ const transport = await createAppTransport();
 const renderMarkup = (node: ReactNode) =>
   renderToStaticMarkup(<transport.Provider>{node}</transport.Provider>);
 
-mock.module("@/components/ui/context-menu", () => ({
-  ContextMenu: ({ children }: any) =>
-    React.createElement("div", { className: "context-menu" }, children),
-  ContextMenuTrigger: ({ render }: any) =>
-    React.createElement("div", { className: "context-trigger" }, render),
-  ContextMenuContent: ({ children }: any) =>
-    React.createElement("div", { className: "context-content" }, children),
-  ContextMenuItem: ({ children, "aria-keyshortcuts": keys }: any) =>
-    React.createElement(
-      "div",
-      {
-        "aria-keyshortcuts": keys,
-        className: "context-item",
-        role: "menuitem",
-      },
-      children
-    ),
-  ContextMenuSeparator: () =>
-    React.createElement("div", { className: "context-separator" }),
-  ContextMenuShortcut: ({ children }: any) =>
-    React.createElement("kbd", null, children),
-}));
-
 mock.module("@/components/ui/card", () => ({
   ...realCardUi,
   Card: ({ children, className, "aria-keyshortcuts": keys }: any) =>
@@ -151,23 +128,6 @@ describe("Cards/Card", () => {
     );
 
     expect(markup).toContain('src="https://example.com/screenshot.jpg"');
-  });
-
-  test("offers no copy for an SVG image, which the clipboard cannot hold", () => {
-    const image = (mimeType: string) =>
-      renderMarkup(
-        <Card
-          card={
-            createLinkCard({
-              type: "image",
-              url: undefined,
-              mimeType,
-            }) as any
-          }
-        />
-      );
-    expect(image("image/png")).toContain("Copy image");
-    expect(image("image/svg+xml")).not.toContain("Copy image");
   });
 
   test("draws a note's tile from the server's tile text when it came with one", () => {

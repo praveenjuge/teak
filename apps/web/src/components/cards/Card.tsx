@@ -6,32 +6,10 @@ import {
   ArrowUpRight,
   Check,
   CircleCheck,
-  Copy,
   Ellipsis,
-  ExternalLink,
-  Folder as FolderIcon,
-  FolderMinus,
   Heart,
-  Pencil,
-  RefreshCw,
 } from "vadivam-react";
 import { CardContent, Card as UICard } from "@/components/ui/card";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuShortcut,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { useAppStore } from "@/lib/appStore";
 import { openCardLink } from "@/lib/openCardLink";
 import { cardQueries } from "@/lib/queries/cards";
@@ -56,7 +34,6 @@ import {
 } from "../../lib/cardTypes";
 import { CARD_DRAG_TYPE } from "../../lib/folders";
 import { isCopyCardKey } from "../../lib/gridKeys";
-import { runMenuItemShortcut } from "../../lib/menuShortcuts";
 import { prefetchCardModalMedia } from "../../lib/prefetchCardMedia";
 import { cn } from "../../lib/utils";
 import { preloadCardModal } from "../card-modal/LazyCardModal";
@@ -67,18 +44,10 @@ import {
 } from "../card-previews/fileTextPreviewCache";
 import { ShortcutTooltip } from "../shortcuts/ShortcutTooltip";
 import { preloadMarkdownTextEditor } from "../text-editor/MarkdownTextEditor";
-import {
-  CardActionIcon,
-  cardActionIcon,
-  cardActionIconClass,
-} from "./CardActionIcon";
 import { CardBody, hasCardFooter } from "./CardBody";
-import {
-  CardMenuEntries,
-  type CardMenuEntry,
-  QuickActionButton,
-} from "./CardMenu";
+import { type CardMenuEntry, QuickActionButton, useCardMenu } from "./CardMenu";
 import { getCardAccessibleLabel } from "./cardAccessibleLabel";
+import { cardActionIconClass, cardActionIconName } from "./cardActionIcons";
 import { CARD_MARK, isCardProcessing, tileColorStyle } from "./cardDisplay";
 import { CARD_ID_ATTRIBUTE } from "./cardElement";
 import { useLinkCardImage } from "./linkCardImage";
@@ -115,6 +84,7 @@ export const Card = memo(function Card({
   const isOptimistic = isOptimisticCard(card.id);
   const upload = usePendingUpload(card.id);
   const cardRef = useRef<HTMLDivElement>(null);
+  const menu = useCardMenu(cardRef, isOptimistic);
   const store = useAppStore();
   const detailTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined
@@ -285,7 +255,7 @@ export const Card = memo(function Card({
     return [
       {
         destructive: action === "deleteForever",
-        icon: cardActionIcon(action, card),
+        icon: cardActionIconName(action, card),
         iconClassName: cardActionIconClass(action, card),
         id: action,
         label: label ? t(`menu.${label}`) : "",
@@ -294,276 +264,247 @@ export const Card = memo(function Card({
       },
     ];
   };
-  const menuItems: CardMenuEntry[] = [
-    ...(card.url && !card.isDeleted
-      ? [
-          {
-            icon: ExternalLink,
-            id: "openLink",
-            label: t("menu.openLink"),
-            onSelect: openLink,
-          },
-        ]
-      : []),
-    ...(canCopy
-      ? [
-          {
-            icon: Copy,
-            id: "copy",
-            label: copyMenuLabel,
-            onSelect: handleCopy,
-            shortcut: copyCardShortcut(apple),
-          },
-        ]
-      : []),
-    ...actionEntry("select"),
-    ...actionEntry("restore"),
-    ...(offers("deleteForever")
-      ? [
-          { separator: "before-delete-forever" },
-          ...actionEntry("deleteForever"),
-        ]
-      : []),
-    ...actionEntry("addTags"),
-    ...(onEditFolders && !card.isDeleted
-      ? [
-          {
-            icon: FolderIcon,
-            id: "folders",
-            label: t("menu.folders"),
-            onSelect: () => {
-              if (!isOptimistic) {
-                onEditFolders(card.id);
-              }
-            },
-          },
-        ]
-      : []),
-    ...(onRemoveFromFolder && !card.isDeleted
-      ? [
-          {
-            icon: FolderMinus,
-            id: "removeFromFolder",
-            label: t("menu.removeFromFolder"),
-            onSelect: () => {
-              if (!isOptimistic) {
-                onRemoveFromFolder(card.id);
-              }
-            },
-          },
-        ]
-      : []),
-    ...actionEntry("favorite"),
-    ...actionEntry("pin"),
-    ...(onEditLink && !card.isDeleted && card.type === "link" && card.url
-      ? [
-          {
-            icon: Pencil,
-            id: "editLink",
-            label: t("menu.editLink"),
-            onSelect: () => {
-              if (!isOptimistic) {
-                onEditLink(card.id);
-              }
-            },
-          },
-        ]
-      : []),
-    ...(card.isDeleted
-      ? []
-      : [
-          {
-            disabled: reprocessingCardId === card.id,
-            icon: RefreshCw,
-            id: "refreshDetails",
-            label: t("menu.refreshDetails"),
-            onSelect: handleReprocess,
-          },
-        ]),
-    ...actionEntry("archive"),
-    ...(offers("moveToTrash")
-      ? [{ separator: "before-delete" }, ...actionEntry("moveToTrash")]
-      : []),
-  ];
+  const menuItems: CardMenuEntry[] = menu.open
+    ? [
+        ...(card.url && !card.isDeleted
+          ? [
+              {
+                icon: "ExternalLink" as const,
+                id: "openLink",
+                label: t("menu.openLink"),
+                onSelect: openLink,
+              },
+            ]
+          : []),
+        ...(canCopy
+          ? [
+              {
+                icon: "Copy" as const,
+                id: "copy",
+                label: copyMenuLabel,
+                onSelect: handleCopy,
+                shortcut: copyCardShortcut(apple),
+              },
+            ]
+          : []),
+        ...actionEntry("select"),
+        ...actionEntry("restore"),
+        ...(offers("deleteForever")
+          ? [
+              { separator: "before-delete-forever" },
+              ...actionEntry("deleteForever"),
+            ]
+          : []),
+        ...actionEntry("addTags"),
+        ...(onEditFolders && !card.isDeleted
+          ? [
+              {
+                icon: "Folder" as const,
+                id: "folders",
+                label: t("menu.folders"),
+                onSelect: () => {
+                  if (!isOptimistic) {
+                    onEditFolders(card.id);
+                  }
+                },
+              },
+            ]
+          : []),
+        ...(onRemoveFromFolder && !card.isDeleted
+          ? [
+              {
+                icon: "FolderMinus" as const,
+                id: "removeFromFolder",
+                label: t("menu.removeFromFolder"),
+                onSelect: () => {
+                  if (!isOptimistic) {
+                    onRemoveFromFolder(card.id);
+                  }
+                },
+              },
+            ]
+          : []),
+        ...actionEntry("favorite"),
+        ...actionEntry("pin"),
+        ...(onEditLink && !card.isDeleted && card.type === "link" && card.url
+          ? [
+              {
+                icon: "Pencil" as const,
+                id: "editLink",
+                label: t("menu.editLink"),
+                onSelect: () => {
+                  if (!isOptimistic) {
+                    onEditLink(card.id);
+                  }
+                },
+              },
+            ]
+          : []),
+        ...(card.isDeleted
+          ? []
+          : [
+              {
+                disabled: reprocessingCardId === card.id,
+                icon: "RefreshCw" as const,
+                id: "refreshDetails",
+                label: t("menu.refreshDetails"),
+                onSelect: handleReprocess,
+              },
+            ]),
+        ...actionEntry("archive"),
+        ...(offers("moveToTrash")
+          ? [{ separator: "before-delete" }, ...actionEntry("moveToTrash")]
+          : []),
+      ]
+    : [];
 
   const showHoverSelect =
     !(isOptimistic || isSelectionMode) && offers("select");
 
   return (
-    <ContextMenu disabled={isOptimistic}>
-      <ContextMenuTrigger
-        render={
-          <div
-            className="group/card relative isolate"
-            data-card-shell=""
-            data-selected={isSelected || undefined}
-            style={tileColorStyle(card)}
-          >
-            <UICard
-              aria-disabled={isOptimistic || undefined}
-              aria-keyshortcuts={
-                isOptimistic
-                  ? undefined
-                  : cardAriaKeyShortcuts(card, actions, {
-                      apple,
-                      selecting: Boolean(isSelectionMode),
-                    })
-              }
-              aria-label={getCardAccessibleLabel(card, tLabel, tLinkTitle)}
-              aria-pressed={isSelectionMode ? Boolean(isSelected) : undefined}
-              className={cn(
-                "relative scroll-my-20 rounded-2xl border-0 bg-transparent p-0 contain-layout contain-style outline-none",
-                isOptimistic ? "cursor-default" : "cursor-pointer",
-                !card.isDeleted &&
-                  isOptimistic &&
-                  !upload?.failed &&
-                  "opacity-70",
-                card.isDeleted && "opacity-60"
-              )}
-              {...{
-                [CARD_ID_ATTRIBUTE]: isOptimistic ? undefined : card.id,
+    <>
+      <div
+        {...menu.shell}
+        className="group/card relative isolate"
+        data-card-shell=""
+        data-selected={isSelected || undefined}
+        style={tileColorStyle(card)}
+      >
+        <UICard
+          aria-disabled={isOptimistic || undefined}
+          aria-keyshortcuts={
+            isOptimistic
+              ? undefined
+              : cardAriaKeyShortcuts(card, actions, {
+                  apple,
+                  selecting: Boolean(isSelectionMode),
+                })
+          }
+          aria-label={getCardAccessibleLabel(card, tLabel, tLinkTitle)}
+          aria-pressed={isSelectionMode ? Boolean(isSelected) : undefined}
+          className={cn(
+            "relative scroll-my-20 rounded-2xl border-0 bg-transparent p-0 contain-layout contain-style outline-none",
+            isOptimistic ? "cursor-default" : "cursor-pointer",
+            !card.isDeleted && isOptimistic && !upload?.failed && "opacity-70",
+            card.isDeleted && "opacity-60"
+          )}
+          id={menu.cardId}
+          {...{
+            [CARD_ID_ATTRIBUTE]: isOptimistic ? undefined : card.id,
+          }}
+          draggable={canDrag}
+          onClick={handleClick}
+          onDragStart={canDrag ? handleDragStart : undefined}
+          onFocus={handleOpenIntent}
+          onKeyDown={handleKeyDown}
+          onPointerDown={handleOpenIntent}
+          onPointerEnter={handleHover}
+          onPointerLeave={cancelDetailPrefetch}
+          ref={cardRef}
+          role="button"
+          tabIndex={isOptimistic || !isTabStop ? -1 : 0}
+        >
+          {isOptimistic && !upload?.failed && (
+            <PendingUploadMark upload={upload} />
+          )}
+          <CardContent className="p-0">
+            <CardBody
+              card={card}
+              isPriority={isPriority}
+              link={{
+                image: linkImage,
+                onImageError: handleLinkImageError,
+                title: linkCardTitle,
               }}
-              draggable={canDrag}
-              onClick={handleClick}
-              onDragStart={canDrag ? handleDragStart : undefined}
-              onFocus={handleOpenIntent}
-              onKeyDown={handleKeyDown}
-              onPointerDown={handleOpenIntent}
-              onPointerEnter={handleHover}
-              onPointerLeave={cancelDetailPrefetch}
-              ref={cardRef}
-              role="button"
-              tabIndex={isOptimistic || !isTabStop ? -1 : 0}
+              marks={footer ? marks : undefined}
+            />
+          </CardContent>
+          {isProcessing ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-4 bottom-0 h-0.5 overflow-hidden rounded-full"
             >
-              {isOptimistic && !upload?.failed && (
-                <PendingUploadMark upload={upload} />
-              )}
-              <CardContent className="p-0">
-                <CardBody
-                  card={card}
-                  isPriority={isPriority}
-                  link={{
-                    image: linkImage,
-                    onImageError: handleLinkImageError,
-                    title: linkCardTitle,
-                  }}
-                  marks={footer ? marks : undefined}
-                />
-              </CardContent>
-              {isProcessing ? (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-4 bottom-0 h-0.5 overflow-hidden rounded-full"
-                >
-                  <div className="animate-progress-slide bg-foreground/30 h-full w-1/3 rounded-full motion-reduce:animate-none" />
-                </div>
-              ) : null}
-            </UICard>
+              <div className="animate-progress-slide bg-foreground/30 h-full w-1/3 rounded-full motion-reduce:animate-none" />
+            </div>
+          ) : null}
+        </UICard>
 
-            {upload?.failed ? (
-              <PendingUploadFailure cardId={card.id} reason={upload.failed} />
-            ) : null}
+        {upload?.failed ? (
+          <PendingUploadFailure cardId={card.id} reason={upload.failed} />
+        ) : null}
 
-            {isSelectionMode && !isOptimistic && (
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "ring-background pointer-events-none absolute -top-2 -left-2 z-10 flex size-6 items-center justify-center rounded-full border shadow-sm ring-2",
-                  isSelected
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-foreground/25 bg-background"
-                )}
-              >
-                {isSelected ? <Check className="size-3.5" /> : null}
-              </span>
+        {isSelectionMode && !isOptimistic && (
+          <span
+            aria-hidden="true"
+            className={cn(
+              "ring-background pointer-events-none absolute -top-2 -left-2 z-10 flex size-6 items-center justify-center rounded-full border shadow-sm ring-2",
+              isSelected
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-foreground/25 bg-background"
             )}
+          >
+            {isSelected ? <Check className="size-3.5" /> : null}
+          </span>
+        )}
 
-            {showHoverSelect ? (
-              <ShortcutTooltip
-                keys={[cardActionKeyName("select") ?? ""]}
-                label={t("menu.select")}
-                side="top"
-              >
-                <button
-                  aria-keyshortcuts={cardActionShortcut("select", apple)?.keys}
-                  aria-label={t("menu.select")}
-                  className="border-foreground/25 bg-background text-muted-foreground ring-background hover:text-foreground absolute -top-2 -left-2 z-20 flex size-6 items-center justify-center rounded-full border opacity-0 shadow-sm ring-2 transition-opacity duration-150 group-hover/card:opacity-100 group-has-[[data-slot=card]:focus-visible]/card:opacity-100 focus-visible:opacity-100"
-                  onClick={() => runAction("select")}
-                  tabIndex={-1}
-                  type="button"
-                >
-                  <Check className="size-3.5" strokeWidth={2.5} />
-                </button>
-              </ShortcutTooltip>
-            ) : null}
+        {showHoverSelect ? (
+          <ShortcutTooltip
+            keys={[cardActionKeyName("select") ?? ""]}
+            label={t("menu.select")}
+            side="top"
+          >
+            <button
+              aria-keyshortcuts={cardActionShortcut("select", apple)?.keys}
+              aria-label={t("menu.select")}
+              className="border-foreground/25 bg-background text-muted-foreground ring-background hover:text-foreground absolute -top-2 -left-2 z-20 flex size-6 items-center justify-center rounded-full border opacity-0 shadow-sm ring-2 transition-opacity duration-150 group-hover/card:opacity-100 group-has-[[data-slot=card]:focus-visible]/card:opacity-100 focus-visible:opacity-100"
+              onClick={() => runAction("select")}
+              tabIndex={-1}
+              type="button"
+            >
+              <Check className="size-3.5" strokeWidth={2.5} />
+            </button>
+          </ShortcutTooltip>
+        ) : null}
 
-            {footer ? null : (
-              <div className="pointer-events-none absolute right-2 bottom-2 z-10">
-                {marks}
-              </div>
-            )}
-
-            {showQuickActions && (
-              <div className="pointer-events-none absolute top-2.5 right-2.5 z-20 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover/card:pointer-events-auto group-hover/card:opacity-100 group-has-[[data-slot=card]:focus-visible]/card:opacity-100 has-data-popup-open:pointer-events-auto has-data-popup-open:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100">
-                {/* Without hover, only More shows: it holds every action. */}
-                {card.url && !card.isDeleted && (
-                  <QuickActionButton
-                    className="pointer-coarse:hidden"
-                    label={t("menu.openLink")}
-                    onClick={openLink}
-                  >
-                    <ArrowUpRight />
-                  </QuickActionButton>
-                )}
-                {offers("favorite") && (
-                  <QuickActionButton
-                    className="pointer-coarse:hidden"
-                    label={t(
-                      `menu.${cardActionLabel("favorite", card) ?? "favorite"}`
-                    )}
-                    onClick={() => runAction("favorite")}
-                    pressed={Boolean(card.isFavorited)}
-                    shortcut={[cardActionKeyName("favorite") ?? ""]}
-                  >
-                    <CardActionIcon action="favorite" card={card} />
-                  </QuickActionButton>
-                )}
-                <DropdownMenu modal={false}>
-                  <DropdownMenuTrigger
-                    render={
-                      <QuickActionButton label={t("menu.moreActions")}>
-                        <Ellipsis />
-                      </QuickActionButton>
-                    }
-                  />
-                  <DropdownMenuContent
-                    align="end"
-                    className="w-48"
-                    onKeyDown={runMenuItemShortcut}
-                  >
-                    <CardMenuEntries
-                      entries={menuItems}
-                      Item={DropdownMenuItem}
-                      Separator={DropdownMenuSeparator}
-                      Shortcut={DropdownMenuShortcut}
-                    />
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            )}
+        {footer ? null : (
+          <div className="pointer-events-none absolute right-2 bottom-2 z-10">
+            {marks}
           </div>
-        }
-      />
+        )}
 
-      <ContextMenuContent className="w-48" onKeyDown={runMenuItemShortcut}>
-        <CardMenuEntries
-          entries={menuItems}
-          Item={ContextMenuItem}
-          Separator={ContextMenuSeparator}
-          Shortcut={ContextMenuShortcut}
-        />
-      </ContextMenuContent>
-    </ContextMenu>
+        {showQuickActions && (
+          <div className="pointer-events-none absolute top-2.5 right-2.5 z-20 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover/card:pointer-events-auto group-hover/card:opacity-100 group-has-[[data-slot=card]:focus-visible]/card:opacity-100 has-data-popup-open:pointer-events-auto has-data-popup-open:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100">
+            {/* Without hover, only More shows: it holds every action. */}
+            {card.url && !card.isDeleted && (
+              <QuickActionButton
+                className="pointer-coarse:hidden"
+                label={t("menu.openLink")}
+                onClick={openLink}
+              >
+                <ArrowUpRight />
+              </QuickActionButton>
+            )}
+            {offers("favorite") && (
+              <QuickActionButton
+                className="pointer-coarse:hidden"
+                label={t(
+                  `menu.${cardActionLabel("favorite", card) ?? "favorite"}`
+                )}
+                onClick={() => runAction("favorite")}
+                pressed={Boolean(card.isFavorited)}
+                shortcut={[cardActionKeyName("favorite") ?? ""]}
+              >
+                <Heart className={cardActionIconClass("favorite", card)} />
+              </QuickActionButton>
+            )}
+            <QuickActionButton {...menu.trigger} label={t("menu.moreActions")}>
+              <Ellipsis />
+            </QuickActionButton>
+          </div>
+        )}
+      </div>
+      {menu.popup(menuItems, t("menu.moreActions"))}
+    </>
   );
 });
 

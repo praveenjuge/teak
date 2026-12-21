@@ -27,6 +27,12 @@ test("cards pin to a row above Everything, reorder, and leave it when archived",
   await expect(strip).toBeHidden();
 
   await card(FIRST).focus();
+  await press("Shift+F10");
+  await expect(
+    screen.getByRole("menuitem", "Pin to top", { exact: false })
+  ).toBeVisible();
+  await press("Escape");
+  await expect(card(FIRST)).toBeFocused();
   await press("p");
   await expect(strip.getByRole("button", `Text: ${FIRST}`)).toBeVisible();
   await expect(card(FIRST)).toHaveCount(1);
