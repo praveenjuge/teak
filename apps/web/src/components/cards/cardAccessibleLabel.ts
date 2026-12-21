@@ -28,10 +28,16 @@ export const clipAccessibleTitle = (
   if (characters.length <= max) {
     return title;
   }
-  const head = characters.slice(0, max - 1).join("");
+  const kept = characters.slice(0, max - 1);
+  const head = kept.join("");
   const space = head.search(/\s\S*$/u);
+  // Measured in characters, like the limit, so emoji before the space
+  // don't make an early space look late enough.
+  const spaceAt = space < 0 ? -1 : Array.from(head.slice(0, space)).length;
   const words =
-    space >= Math.floor(max * MIN_WORD_CUT_SHARE) ? head.slice(0, space) : head;
+    spaceAt >= Math.floor(max * MIN_WORD_CUT_SHARE)
+      ? head.slice(0, space)
+      : head;
   return `${words.replace(TRAILING_BREAK, "") || words}…`;
 };
 

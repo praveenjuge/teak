@@ -59,6 +59,12 @@ describe("card accessible label", () => {
     );
   });
 
+  test("counts emoji as one character when choosing where to cut", () => {
+    const title = `${"🌿".repeat(50)} ${"a".repeat(150)}`;
+    const clipped = clipAccessibleTitle(title);
+    expect(Array.from(clipped)).toHaveLength(MAX_ACCESSIBLE_TITLE_LENGTH);
+  });
+
   test("names a card with no title by its kind", () => {
     expect(note("")).toBe("text card");
   });
