@@ -23,7 +23,7 @@ const transport = await createAppTransport();
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { TestRouter } = await import("@/__tests__/helpers/router");
+const { TestRouter, testRouter } = await import("@/__tests__/helpers/router");
 const { OpenLinkScreen, OPEN_LINK_LIMIT_MS, OPEN_LINK_SLOW_MS } = await import(
   "../OpenLinkScreen"
 );
@@ -66,6 +66,7 @@ afterEach(async () => {
 const settle = () => transport.settle();
 
 const open = async (answer: () => Promise<unknown>) => {
+  const router = testRouter("/open/k1");
   checkAnswer = answer;
   transport.seed("getCard", cardAnswer);
   container = document.createElement("div");
@@ -73,7 +74,7 @@ const open = async (answer: () => Promise<unknown>) => {
   root = createRoot(container);
   await act(async () => {
     root?.render(
-      <TestRouter>
+      <TestRouter router={router}>
         <transport.Provider>
           <OpenLinkScreen cardId="k1" />
         </transport.Provider>
@@ -82,6 +83,7 @@ const open = async (answer: () => Promise<unknown>) => {
     await Promise.resolve();
   });
   await act(settle);
+  return router;
 };
 
 describe("opening a link card's page", () => {
@@ -99,6 +101,20 @@ describe("opening a link card's page", () => {
     expect(events).toEqual([
       ["dead_link_checked", { outcome: "alive", reason: "ok" }],
     ]);
+  });
+
+  test("an unavailable card links back to the library and updates the tab title", async () => {
+    cardAnswer = null;
+    const router = await open(() => Promise.resolve({ target: "unavailable" }));
+    expect(document.title).toContain("Card not available");
+    expect(container.querySelector("h1")?.textContent).toBe(
+      "This card isn’t available."
+    );
+    const back = container.querySelector("a");
+    expect(back?.getAttribute("href")).toBe("/app/");
+    await act(() => back?.click());
+    expect(router.history.location.pathname).toBe("/");
+    expect(replaced).toEqual([]);
   });
 
   test("goes on to the original when the check fails", async () => {
@@ -124,6 +140,22 @@ describe("a slow check", () => {
     await act(() =>
       jest.advanceTimersByTime(OPEN_LINK_LIMIT_MS - OPEN_LINK_SLOW_MS)
     );
+    expect(replaced).toEqual([ORIGINAL]);
+  });
+
+  test("opens the original immediately on click and only once at the timeout", async () => {
+    jest.useFakeTimers();
+    await open(() => new Promise(() => undefined));
+    const favicon = container.querySelector("img");
+    expect(favicon).not.toBeNull();
+    await act(() => {
+      favicon?.dispatchEvent(new Event("error"));
+    });
+    expect(container.querySelector("p svg")).not.toBeNull();
+    await act(() => jest.advanceTimersByTime(OPEN_LINK_SLOW_MS));
+    await act(() => container.querySelector("a")?.click());
+    expect(replaced).toEqual([ORIGINAL]);
+    await act(() => jest.advanceTimersByTime(OPEN_LINK_LIMIT_MS));
     expect(replaced).toEqual([ORIGINAL]);
   });
 

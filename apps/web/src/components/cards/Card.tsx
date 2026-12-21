@@ -16,7 +16,6 @@ import {
   RefreshCw,
 } from "vadivam-react";
 import { CardContent, Card as UICard } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -466,14 +465,17 @@ export const Card = memo(function Card({
             ) : null}
 
             {isSelectionMode && !isOptimistic && (
-              <div className="pointer-events-none absolute -top-2 -left-2 z-10">
-                <Checkbox
-                  aria-hidden="true"
-                  checked={isSelected}
-                  className="border-foreground/25 bg-background ring-background size-6 rounded-full shadow-sm ring-2"
-                  tabIndex={-1}
-                />
-              </div>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "ring-background pointer-events-none absolute -top-2 -left-2 z-10 flex size-6 items-center justify-center rounded-full border shadow-sm ring-2",
+                  isSelected
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-foreground/25 bg-background"
+                )}
+              >
+                {isSelected ? <Check className="size-3.5" /> : null}
+              </span>
             )}
 
             {showHoverSelect ? (

@@ -4,14 +4,16 @@ import { captureClientException } from "@teak/shared/clientTelemetry";
 import { Effect } from "effect";
 import {
   createContext,
+  type KeyboardEvent,
   type ReactNode,
+  Suspense,
   useCallback,
   useContext,
   useMemo,
   useRef,
   useState,
 } from "react";
-import { Download, Mic, PenLine, Plus, Square, Upload } from "vadivam-react";
+import { Download, Plus, Square } from "vadivam-react";
 import { useGlobalFileDrop } from "@/components/providers/GlobalFileDropProvider";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,25 +23,16 @@ import {
   type DialogOpenChangeDetails,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuShortcut,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { toast } from "@/components/ui/toast";
 import { useCanCreateCard } from "@/hooks/useCanCreateCard";
 import { useFileUpload } from "@/hooks/useFileUpload";
 import { useUpgradeAction } from "@/hooks/useUpgradeAction";
 import { formatClockTime } from "@/lib/clockTime";
-import { runMenuItemShortcut } from "@/lib/menuShortcuts";
+import { lazyWithPreload } from "@/lib/lazyWithPreload";
 import { fire, resource, useScoped } from "@/lib/scoped";
 import { uploadAcceptAttribute } from "@/lib/upload/fileDrop";
 import { cn } from "@/lib/utils";
-import { useRunAfterClose } from "../../hooks/useRunAfterClose";
-import { appActionKeys } from "../../lib/appCommands";
 import { useLibraryCommand } from "../providers/LibraryCommandsProvider";
 import { ComposerProvider } from "./ComposerProvider";
 
@@ -59,26 +52,6 @@ export function NewMenuPlaceholder() {
         <Plus />
         <span>{t("new")}</span>
       </SidebarMenuButton>
-    </SidebarMenuItem>
-  );
-}
-
-function NewMenuTrigger() {
-  const t = useTranslations("forms.addCardActions");
-  return (
-    <SidebarMenuItem>
-      <DropdownMenuTrigger
-        render={
-          <SidebarMenuButton
-            className={NEW_MENU_TRIGGER_CLASS}
-            tooltip={t("new")}
-            type="button"
-          >
-            <Plus />
-            <span>{t("new")}</span>
-          </SidebarMenuButton>
-        }
-      />
     </SidebarMenuItem>
   );
 }
@@ -108,7 +81,7 @@ const selectAudioRecordingFormat = (): AudioRecordingFormat => {
   return AUDIO_RECORDING_CANDIDATES[0];
 };
 
-interface AddCardControls {
+export interface AddCardControls {
   canStartRecording: boolean;
   isUploading: boolean;
   newNote?: () => void;
@@ -550,132 +523,71 @@ export function AddCardProvider({
   );
 }
 
-const NEW_NOTE_KEY = appActionKeys("newNote")[0];
-const UPLOAD_KEY = appActionKeys("uploadFiles")[0];
-const RECORD_KEY = appActionKeys("recordAudio")[0];
+const NewMenu = lazyWithPreload(
+  Effect.map(
+    Effect.tryPromise(() => import("./NewMenu")),
+    (module) => module.NewMenu
+  )
+);
 
-function NewMenuItems({
+function NewButton({
   controls,
-  runAfterClose,
+  phone = false,
+  className,
 }: {
   controls: AddCardControls;
-  /** What to do once the menu has closed, instead of focusing its trigger. */
-  runAfterClose: (action: () => void) => void;
+  phone?: boolean;
+  className?: string;
 }) {
   const t = useTranslations("forms.addCardActions");
-  const hint = (key: string) => (
-    <DropdownMenuShortcut aria-hidden className="pointer-coarse:hidden">
-      {key}
-    </DropdownMenuShortcut>
+  const [activated, setActivated] = useState(false);
+  const props = {
+    "aria-expanded": false,
+    "aria-haspopup": "menu" as const,
+    "aria-label": t("new"),
+    type: "button" as const,
+    className: phone
+      ? cn("text-muted-foreground size-9 shrink-0 md:hidden", className)
+      : NEW_MENU_TRIGGER_CLASS,
+    onClick: () => setActivated(true),
+    onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        setActivated(true);
+      }
+    },
+  };
+  const trigger = phone ? (
+    <Button {...props} size="icon" variant="ghost">
+      <Plus className="size-4" />
+    </Button>
+  ) : (
+    <SidebarMenuButton {...props} tooltip={t("new")}>
+      <Plus />
+      <span>{t("new")}</span>
+    </SidebarMenuButton>
   );
-  const { newNote } = controls;
-  // The file picker or the recording dialog has focus now: the closing
-  // menu mustn't take it back for its trigger.
-  const keepFocus = () => runAfterClose(() => undefined);
-  return (
-    <>
-      {newNote ? (
-        <DropdownMenuItem
-          aria-keyshortcuts={NEW_NOTE_KEY}
-          onClick={() => {
-            runAfterClose(newNote);
-          }}
-        >
-          <PenLine />
-          {t("noteOrLink")}
-          {hint(NEW_NOTE_KEY)}
-        </DropdownMenuItem>
-      ) : null}
-      <DropdownMenuItem
-        aria-keyshortcuts={UPLOAD_KEY}
-        disabled={controls.isUploading}
-        onClick={() => {
-          keepFocus();
-          controls.uploadFiles();
-        }}
-      >
-        <Upload />
-        {t("uploadFiles")}
-        {hint(UPLOAD_KEY)}
-      </DropdownMenuItem>
-      <DropdownMenuItem
-        aria-keyshortcuts={RECORD_KEY}
-        disabled={!controls.canStartRecording}
-        onClick={() => {
-          keepFocus();
-          controls.recordAudio();
-        }}
-      >
-        <Mic />
-        {t("recordAudio")}
-        {hint(RECORD_KEY)}
-      </DropdownMenuItem>
-    </>
-  );
-}
-
-function NewMenu({
-  align = "start",
-  controls,
-  trigger,
-}: {
-  align?: "start" | "end";
-  controls: AddCardControls;
-  trigger: ReactNode;
-}) {
-  const { finalFocus, runAfterClose } = useRunAfterClose();
-  return (
-    <DropdownMenu>
-      {trigger}
-      <DropdownMenuContent
-        align={align}
-        className="w-52"
-        finalFocus={finalFocus}
-        onKeyDown={runMenuItemShortcut}
-        side="bottom"
-      >
-        <NewMenuItems controls={controls} runAfterClose={runAfterClose} />
-      </DropdownMenuContent>
-    </DropdownMenu>
+  return activated ? (
+    <Suspense fallback={trigger}>
+      <NewMenu className={props.className} controls={controls} phone={phone} />
+    </Suspense>
+  ) : (
+    trigger
   );
 }
 
 export function AddCardActions() {
   const controls = useContext(AddCardContext);
-  if (!controls) {
-    return null;
-  }
-  return <NewMenu controls={controls} trigger={<NewMenuTrigger />} />;
+  return controls ? (
+    <SidebarMenuItem>
+      <NewButton controls={controls} />
+    </SidebarMenuItem>
+  ) : null;
 }
 
 export function AddCardButton({ className }: { className?: string }) {
-  const t = useTranslations("forms.addCardActions");
   const controls = useContext(AddCardContext);
-  if (!controls) {
-    return null;
-  }
-  return (
-    <NewMenu
-      align="end"
-      controls={controls}
-      trigger={
-        <DropdownMenuTrigger
-          render={
-            <Button
-              aria-label={t("new")}
-              className={cn(
-                "text-muted-foreground size-9 shrink-0 md:hidden",
-                className
-              )}
-              size="icon"
-              type="button"
-              variant="ghost"
-            >
-              <Plus className="size-4" />
-            </Button>
-          }
-        />
-      }
-    />
-  );
+  return controls ? (
+    <NewButton className={className} controls={controls} phone />
+  ) : null;
 }

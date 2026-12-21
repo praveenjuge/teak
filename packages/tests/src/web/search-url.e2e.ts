@@ -176,3 +176,18 @@ test("a search after one that found nothing waits for its own answer", async ({
     screen.getByRole("button", `: ${content}`, { exact: false })
   ).toBeVisible({ timeout: 30_000 });
 });
+
+test("removing a hidden search term keeps the other terms in the URL", async ({
+  browser,
+  screen,
+  webAccount: _signedIn,
+}) => {
+  await gotoApp(browser, "/?q=first%20second%20third%20fourth%20fifth");
+  await screen.getByRole("button", "2 more filters").click();
+  await screen.getByRole("menuitem", "Remove fourth").click();
+  await expect
+    .poll(() => paramOf(browser.url(), "q"))
+    .toBe("first second third fifth");
+  await screen.getByRole("button", "1 more filter").click();
+  await expect(screen.getByRole("menuitem", "Remove fifth")).toBeVisible();
+});

@@ -44,16 +44,6 @@ mock.module("@/components/ui/card", () => ({
     React.createElement("div", { className: "card-content" }, children),
 }));
 
-mock.module("@/components/ui/checkbox", () => ({
-  Checkbox: ({ checked, className }: any) =>
-    React.createElement("input", {
-      type: "checkbox",
-      checked,
-      className,
-      readOnly: true,
-    }),
-}));
-
 mock.module("../previews/GridDocumentPreview", () => ({
   GridDocumentPreview: () => React.createElement("div"),
 }));

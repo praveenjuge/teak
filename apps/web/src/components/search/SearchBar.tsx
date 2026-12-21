@@ -11,6 +11,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
+  Suspense,
   useId,
   useMemo,
   useRef,
@@ -20,26 +21,14 @@ import {
   Archive,
   Circle,
   CircleCheck,
-  CircleSlash,
-  Clock,
-  Droplets,
-  Parentheses,
-  Quote,
+  Icon,
   Search,
-  Sparkles,
   Split,
   Star,
-  Tag,
-  TextSearch,
+  type Tag,
   X,
 } from "vadivam-react";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { useAdoptTypedValue } from "@/hooks/useAdoptTypedValue";
@@ -48,6 +37,7 @@ import {
   isImeComposing,
   LIBRARY_SEARCH_ATTRIBUTE,
 } from "@/lib/keyboardShortcuts";
+import { lazyWithPreload } from "@/lib/lazyWithPreload";
 import { useScoped } from "@/lib/scoped";
 import { timeFilterLabel } from "@/lib/timeFilterLabel";
 import { cn } from "@/lib/utils";
@@ -57,6 +47,7 @@ import {
   MAX_URL_SEARCH_LENGTH,
 } from "../../lib/searchUrlState";
 import { PageHeader } from "../app-shell/PageHeader";
+import { type FilterChip, filterIcons, moreFiltersClass } from "./filterChips";
 import { QUALIFIER_ICONS } from "./qualifierIcons";
 import {
   buildSearchSuggestions,
@@ -160,15 +151,43 @@ const VISUAL_STYLE_MESSAGE_KEYS = {
 export const searchFieldClassName =
   "group/search flex h-9 w-full min-w-0 items-center gap-1.5 rounded-lg bg-muted/60 pr-1.5 pl-2.5 ring-1 ring-transparent transition-[background-color,box-shadow] duration-150 hover:bg-muted focus-within:bg-background focus-within:shadow-sm focus-within:ring-border dark:bg-muted/40";
 
-interface FilterChip {
-  ariaLabel: string;
-  dashed?: boolean;
-  excluded?: boolean;
-  icon: ReactNode;
-  key: string;
-  label: string;
-  onRemove: () => void;
-  prefix?: string;
+const LoadedFilterMenu = lazyWithPreload(
+  Effect.map(
+    Effect.tryPromise(() => import("./FilterMenu")),
+    (m) => m.FilterMenu
+  )
+);
+
+function MoreFilters({ chips }: { chips: FilterChip[] }) {
+  const [activated, setActivated] = useState(false);
+  const t = useTranslations("search.bar");
+  const label = t("moreFilters", { count: chips.length });
+  const trigger = (
+    <button
+      aria-expanded="false"
+      aria-haspopup="menu"
+      aria-label={label}
+      className={moreFiltersClass}
+      onClick={() => setActivated(true)}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          setActivated(true);
+        }
+      }}
+      onMouseDown={preventBlur}
+      type="button"
+    >
+      +{chips.length}
+    </button>
+  );
+  return activated ? (
+    <Suspense fallback={trigger}>
+      <LoadedFilterMenu chips={chips} label={label} />
+    </Suspense>
+  ) : (
+    trigger
+  );
 }
 
 function FilterChipButton({ chip }: { chip: FilterChip }) {
@@ -195,7 +214,19 @@ function FilterChipButton({ chip }: { chip: FilterChip }) {
       title={title}
       type="button"
     >
-      {chip.icon}
+      {chip.icon === "hex" ? (
+        <span
+          className="size-3 shrink-0 rounded-full border"
+          style={{ backgroundColor: chip.label }}
+        />
+      ) : (
+        <Icon
+          iconNode={filterIcons[chip.icon].map(([, attrs]) => [
+            "path",
+            { d: String(attrs.d ?? "") },
+          ])}
+        />
+      )}
       {chip.prefix ? (
         <span className="text-muted-foreground shrink-0">{chip.prefix}</span>
       ) : null}
@@ -413,7 +444,7 @@ export function SearchBar({
   if (tagFilter) {
     chips.push({
       ariaLabel: t("bar.removeTagFilter", { tag: tagFilter }),
-      icon: <Tag />,
+      icon: "tag",
       key: "tag-filter",
       label: tagFilter,
       onRemove: () => onRemoveTagFilter?.(),
@@ -429,13 +460,20 @@ export function SearchBar({
       qualifier.key === "folder" &&
       folderNames !== undefined &&
       !folderNames.has(qualifier.value.trim().toLowerCase());
-    let Icon: typeof Tag = QUALIFIER_ICONS[qualifier.key];
+    let icon: FilterChip["icon"];
     if (qualifier.key === "type") {
-      Icon = cardTypeIcon(qualifier.value);
-    } else if (qualifier.key === "is") {
-      Icon = IS_ICONS[qualifier.value] ?? Star;
-    } else if (unknownFolder) {
-      Icon = CircleSlash;
+      icon = qualifier.value;
+    } else if (qualifier.key === "text") {
+      icon = "ocr";
+    } else if (
+      qualifier.key === "is" &&
+      (qualifier.value === "archived" ||
+        qualifier.value === "todo" ||
+        qualifier.value === "done")
+    ) {
+      icon = qualifier.value;
+    } else {
+      icon = unknownFolder ? "missing" : qualifier.key;
     }
     let ariaLabel = t("bar.removeQualifier", { kind: qualifier.key, label });
     if (unknownFolder) {
@@ -453,7 +491,7 @@ export function SearchBar({
       ariaLabel,
       dashed: unknownFolder,
       excluded,
-      icon: <Icon />,
+      icon,
       key: `qualifier-${chip}`,
       label: unknownFolder ? t("bar.unknownFolder", { folder: label }) : label,
       prefix: unknownFolder ? undefined : title,
@@ -468,18 +506,18 @@ export function SearchBar({
         ariaLabel: t("bar.removeUnknownType", { chip: keyword }),
         dashed: true,
         excluded,
-        icon: <CircleSlash />,
+        icon: "missing",
         key: `keyword-${keyword}`,
         label: t("bar.unknownType", { type: unknownType }),
         onRemove: () => onRemoveKeyword(keyword),
       });
       continue;
     }
-    let icon = <TextSearch />;
+    let icon: FilterChip["icon"] = "words";
     if (group) {
-      icon = <Parentheses />;
+      icon = "group";
     } else if (label.startsWith('"')) {
-      icon = <Quote />;
+      icon = "quote";
     }
     chips.push({
       ariaLabel: excluded
@@ -499,18 +537,17 @@ export function SearchBar({
     });
     chips.push({
       ariaLabel: t("bar.remove", { label: timeLabel }),
-      icon: <Clock />,
+      icon: "time",
       key: "time-filter",
       label: timeLabel,
       onRemove: onRemoveTimeFilter,
     });
   }
   for (const filter of filterTags) {
-    const Icon = cardTypeIcon(filter);
     const typeLabel = types(filter);
     chips.push({
       ariaLabel: t("bar.removeType", { type: typeLabel }),
-      icon: <Icon />,
+      icon: filter,
       key: `filter-${filter}`,
       label: typeLabel,
       onRemove: () => onRemoveFilter(filter),
@@ -520,7 +557,7 @@ export function SearchBar({
     const styleLabel = t(`visualStyles.${VISUAL_STYLE_MESSAGE_KEYS[style]}`);
     chips.push({
       ariaLabel: t("bar.remove", { label: styleLabel }),
-      icon: <Sparkles />,
+      icon: "like",
       key: `style-${style}`,
       label: styleLabel,
       onRemove: () => onRemoveStyleFilter(style),
@@ -530,7 +567,7 @@ export function SearchBar({
     const hueLabel = t(`colorHues.${hue}`);
     chips.push({
       ariaLabel: t("bar.remove", { label: hueLabel }),
-      icon: <Droplets />,
+      icon: "hue",
       key: `hue-${hue}`,
       label: hueLabel,
       onRemove: () => onRemoveHueFilter(hue),
@@ -539,12 +576,7 @@ export function SearchBar({
   for (const hex of hexFilters) {
     chips.push({
       ariaLabel: t("bar.remove", { label: hex }),
-      icon: (
-        <span
-          className="size-3 shrink-0 rounded-full border"
-          style={{ backgroundColor: hex }}
-        />
-      ),
+      icon: "hex",
       key: `hex-${hex}`,
       label: hex,
       onRemove: () => onRemoveHexFilter(hex),
@@ -666,56 +698,7 @@ export function SearchBar({
               ))}
             </div>
           )}
-          {overflowChips.length > 0 && (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <button
-                    aria-label={t("bar.moreFilters", {
-                      count: overflowChips.length,
-                    })}
-                    className="bg-background text-muted-foreground ring-border/70 hover:text-foreground inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-xs font-medium shadow-xs ring-1"
-                    onMouseDown={preventBlur}
-                    type="button"
-                  >
-                    +{overflowChips.length}
-                  </button>
-                }
-              />
-              <DropdownMenuContent align="start" className="w-56">
-                {overflowChips.map((chip) => (
-                  <DropdownMenuItem
-                    aria-label={chip.ariaLabel}
-                    key={chip.key}
-                    onClick={chip.onRemove}
-                  >
-                    {chip.icon}
-                    <span className="min-w-0 flex-1 truncate" dir="auto">
-                      {chip.prefix ? (
-                        <span className="text-muted-foreground">
-                          {chip.prefix}{" "}
-                        </span>
-                      ) : null}
-                      {chip.excluded ? (
-                        <span
-                          aria-hidden="true"
-                          className="text-muted-foreground"
-                        >
-                          −
-                        </span>
-                      ) : null}
-                      <span
-                        className={cn(chip.excluded && "text-muted-foreground")}
-                      >
-                        {chip.label}
-                      </span>
-                    </span>
-                    <X className="opacity-50" />
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+          {overflowChips.length > 0 && <MoreFilters chips={overflowChips} />}
           <Input
             aria-activedescendant={
               open && active >= 0 ? optionId(active) : undefined
