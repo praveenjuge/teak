@@ -1,12 +1,14 @@
 import { useTranslations } from "@teak/i18n/react";
 import { Effect } from "effect";
-import { type ReactNode, useMemo, useState } from "react";
-import { FolderSearch, Search } from "vadivam-react";
+import { useMemo, useState } from "react";
+import { EffectView } from "@/components/ui/EffectView";
+import { useIsApplePlatform } from "@/hooks/useIsApplePlatform";
 import {
   type InfiniteQueryResult,
   skipToken,
   useInfiniteQuery,
 } from "@/lib/appStore";
+import { platformKey } from "@/lib/keyboardShortcuts";
 import { useScoped } from "@/lib/scoped";
 import { useBillingEnabled } from "../../hooks/useBillingEnabled";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
@@ -23,7 +25,6 @@ import {
   isLibraryViewTarget,
 } from "../../lib/appCommands";
 import { REMOTE_SEARCH_DEBOUNCE_MS } from "../../lib/cardsSearchState";
-import { cardTypeIcon } from "../../lib/cardTypes";
 import {
   PALETTE_CARD_LIMIT,
   PALETTE_MIN_CARD_QUERY_LENGTH,
@@ -34,6 +35,7 @@ import {
   paletteCardTitle,
 } from "../../lib/commandPalette";
 import {
+  FOLDER_DOT_CLASSES,
   FOLDER_ICON_CLASSES,
   type FolderSummary,
   folderPath,
@@ -42,23 +44,10 @@ import { libraryViewLabel } from "../../lib/libraryViews";
 import { cardQueries } from "../../lib/queries/cards";
 import {
   SETTINGS_SECTION_KEYWORDS,
-  SETTINGS_SECTIONS,
   type SettingsSection,
   visibleSettingsSections,
 } from "../../lib/settingsSections";
-import { FolderDot } from "../folders/FolderDot";
-import { ShortcutHint } from "../shortcuts/KeyboardShortcutsDialog";
-import {
-  Command,
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "../ui/command";
-import { Skeleton } from "../ui/skeleton";
-
+import { type Option, PaletteView } from "./PaletteView";
 export type CommandPaletteCommand =
   | { kind: "navigate"; href: string }
   | { kind: "card"; cardId: string }
@@ -70,8 +59,6 @@ export type PaletteCardsState =
   | { status: "loading" }
   | { status: "error" }
   | { status: "ready"; cards: PaletteCard[] };
-
-export const SHORTCUT_HINT_CLASS = "ml-auto pointer-coarse:hidden";
 
 const CARD_SCORE = 0.5;
 const SEARCH_ALL_SCORE = 0.01;
@@ -145,12 +132,9 @@ export function filterPaletteItem(
   return scorePaletteMatch(label, search, rest);
 }
 
-interface PaletteRow {
-  children: ReactNode;
+interface PaletteRow extends Option {
+  command: CommandPaletteCommand;
   keywords: string[];
-  onSelect: () => void;
-  title?: string;
-  value: string;
 }
 
 interface PaletteGroup {
@@ -202,23 +186,23 @@ export function rankPaletteGroups(
   return ranked;
 }
 
-interface CommandPaletteResultsProps {
+interface ResultsProps {
   cards: PaletteCardsState;
   folders: readonly FolderSummary[] | undefined;
-  onSelect: (command: CommandPaletteCommand) => void;
-  pathname?: string | null;
+  pathname: string | null;
   query: string;
-  settingsSections?: readonly SettingsSection[];
+  settingsSections: readonly SettingsSection[];
 }
 
-export function CommandPaletteResults({
+function useResults({
   cards,
   folders,
-  onSelect,
   pathname,
   query,
-  settingsSections = SETTINGS_SECTIONS,
-}: CommandPaletteResultsProps) {
+  settingsSections,
+}: ResultsProps) {
+  const apple = useIsApplePlatform();
+  const tLinkTitle = useTranslations("lib.linkTitle");
   const t = useTranslations("commandPalette");
   const tViews = useTranslations("lib.libraryViews");
   const tSettingsNav = useTranslations("settings.nav");
@@ -233,22 +217,14 @@ export function CommandPaletteResults({
       heading: t("groups.navigate"),
       value: "navigate",
       rows: GO_TO_TARGETS.map((target) => {
-        const { href, icon: Icon, keywords } = GO_TO[target];
+        const { href, keywords } = GO_TO[target];
         const label = placeLabel(target);
         return {
-          children: (
-            <>
-              <Icon />
-              <span className="truncate">{label}</span>
-              <span aria-hidden="true" className={SHORTCUT_HINT_CLASS}>
-                <ShortcutHint
-                  row={{ keys: goToKeys(target), label, sequence: true }}
-                />
-              </span>
-            </>
-          ),
+          label,
+          icon: target,
+          keys: goToKeys(target).map((key) => platformKey(key, apple)),
           keywords: [label, ...keywords],
-          onSelect: () => onSelect({ kind: "navigate", href }),
+          command: { kind: "navigate", href },
           value: `view:${target}`,
         };
       }),
@@ -266,24 +242,16 @@ export function CommandPaletteResults({
         if (!entry) {
           return [];
         }
-        const { icon: Icon } = entry;
+
         const label = t(`actions.${entry.label}`);
         const keys = appActionKeys(id);
         return [
           {
-            children: (
-              <>
-                <Icon />
-                <span className="truncate">{label}</span>
-                {keys.length > 0 ? (
-                  <span aria-hidden="true" className={SHORTCUT_HINT_CLASS}>
-                    <ShortcutHint row={{ keys, label }} />
-                  </span>
-                ) : null}
-              </>
-            ),
+            label,
+            icon: entry.label,
+            keys: keys.map((key) => platformKey(key, apple)),
             keywords: [label, ...entry.keywords],
-            onSelect: () => onSelect({ kind: "action", id }),
+            command: { kind: "action", id },
             value: `action:${id}`,
           },
         ];
@@ -294,23 +262,19 @@ export function CommandPaletteResults({
       value: "settings",
       rows: settingsSections
         .filter(({ id }) => id !== "account")
-        .map(({ href, icon: Icon, id }) => {
+        .map(({ href, id }) => {
           const section = tSettingsNav(id);
           const label = t("settingsSection", { section });
           return {
-            children: (
-              <>
-                <Icon />
-                <span className="truncate">{label}</span>
-              </>
-            ),
+            label,
+            icon: id,
             keywords: [
               label,
               section,
               "settings",
               ...SETTINGS_SECTION_KEYWORDS[id],
             ],
-            onSelect: () => onSelect({ kind: "navigate", href }),
+            command: { kind: "navigate", href },
             value: `settings:${id}`,
           };
         }),
@@ -319,143 +283,54 @@ export function CommandPaletteResults({
       heading: t("groups.folders"),
       value: "folders",
       rows: (folders ?? []).map((folder) => ({
-        children: (
-          <>
-            {folder.kind === "smart" ? (
-              <FolderSearch
-                aria-label={t("smartFolder")}
-                className={
-                  folder.color ? FOLDER_ICON_CLASSES[folder.color] : undefined
-                }
-              />
-            ) : (
-              <span className="flex size-4 shrink-0 items-center justify-center">
-                <FolderDot className="size-[7px]" color={folder.color} />
-              </span>
-            )}
-            <span className="min-w-0 truncate" dir="auto">
-              {folder.name}
-            </span>
-          </>
-        ),
+        label: folder.name,
+        icon: folder.kind === "smart" ? "smart" : "folder",
+        color: folder.color
+          ? (folder.kind === "smart"
+              ? FOLDER_ICON_CLASSES
+              : FOLDER_DOT_CLASSES)[folder.color]
+          : undefined,
         keywords: [
           folder.name,
           folder.kind === "smart" ? "smart folder" : "folder",
         ],
-        onSelect: () =>
-          onSelect({ kind: "navigate", href: folderPath(folder.id) }),
+        command: { kind: "navigate", href: folderPath(folder.id) },
         title: folder.name,
         value: `folder:${folder.id}`,
       })),
     }
   );
 
-  const ranked = rankPaletteGroups(groups, query);
-  return (
-    <>
-      {/* The server's card rows aren't counted. Once a query is long enough
-          to search cards, "Search all" is always offered instead. */}
-      {ranked.length === 0 && (
-        <CommandEmpty className="text-muted-foreground py-4 text-center text-[13px]">
-          {t("noResults")}
-        </CommandEmpty>
-      )}
-      {ranked.map(({ group, rows }) => (
-        <CommandGroup heading={group.heading} key={group.value}>
-          {group.rows === "cards" ? (
-            <PaletteCardRows
-              cards={cards}
-              onSelect={onSelect}
-              query={trimmed}
-            />
-          ) : (
-            rows.map((row) => (
-              <CommandItem
-                key={row.value}
-                onSelect={row.onSelect}
-                title={row.title}
-                value={row.value}
-              >
-                {row.children}
-              </CommandItem>
-            ))
-          )}
-        </CommandGroup>
-      ))}
-    </>
-  );
-}
-
-function PaletteCardRows({
-  cards,
-  onSelect,
-  query,
-}: {
-  cards: PaletteCardsState;
-  onSelect: (command: CommandPaletteCommand) => void;
-  query: string;
-}) {
-  const t = useTranslations("commandPalette");
-  const tLinkTitle = useTranslations("lib.linkTitle");
-  if (cards.status === "loading" || cards.status === "idle") {
-    return (
-      <div
-        aria-label={t("cards.searching")}
-        className="space-y-1 px-2 py-1"
-        role="status"
-      >
-        {[0, 1, 2].map((row) => (
-          <div className="flex h-7 items-center gap-2" key={row}>
-            <Skeleton className="size-4 rounded-sm" />
-            <Skeleton className="h-3.5 w-2/3" />
-          </div>
-        ))}
-      </div>
-    );
-  }
-  if (cards.status === "error") {
-    return (
-      <p className="text-muted-foreground px-2 py-1 text-[13px]" role="status">
-        {t("cards.searchFailed")}
-      </p>
-    );
-  }
-  return (
-    <>
-      {cards.cards.map((card) => {
-        const Icon = cardTypeIcon(card.type);
-        const title = paletteCardTitle(card, t, tLinkTitle);
-        const host = paletteCardHost(card);
-        return (
-          <CommandItem
-            key={card.id}
-            onSelect={() => onSelect({ kind: "card", cardId: card.id })}
-            title={title}
-            value={`card:${card.id}`}
-          >
-            <Icon />
-            <span className="min-w-0 flex-1 truncate" dir="auto">
-              {title}
-            </span>
-            {host && (
-              <span className="text-muted-foreground max-w-[40%] shrink-0 truncate text-xs">
-                {host}
-              </span>
-            )}
-          </CommandItem>
-        );
-      })}
-      <CommandItem
-        onSelect={() => onSelect({ kind: "search", query })}
-        value="search-all"
-      >
-        <Search />
-        <span className="min-w-0 truncate" dir="auto">
-          {t("cards.searchAll", { query })}
-        </span>
-      </CommandItem>
-    </>
-  );
+  const commands = new Map<string, CommandPaletteCommand>();
+  const results = rankPaletteGroups(groups, query).map(({ group, rows }) => {
+    const options: Option[] = [];
+    for (const { command, keywords: _, ...option } of rows) {
+      commands.set(option.value, command);
+      options.push(option);
+    }
+    if (group.rows === "cards" && cards.status === "ready") {
+      for (const card of cards.cards) {
+        const label = paletteCardTitle(card, t, tLinkTitle);
+        const value = `card:${card.id}`;
+        commands.set(value, { kind: "card", cardId: card.id });
+        options.push({
+          value,
+          label,
+          title: label,
+          icon: card.type,
+          host: paletteCardHost(card),
+        });
+      }
+      commands.set("search-all", { kind: "search", query: trimmed });
+      options.push({
+        value: "search-all",
+        label: t("cards.searchAll", { query: trimmed }),
+        icon: "search",
+      });
+    }
+    return { id: group.value, heading: group.heading, options };
+  });
+  return { commands, results };
 }
 
 function usePaletteCards(query: string, pathname: string | null) {
@@ -523,34 +398,59 @@ export function CommandPalette({
     [open]
   );
 
+  const { results, commands } = useResults({
+    query,
+    pathname,
+    cards,
+    folders,
+    settingsSections,
+  });
+  const shortcuts = useTranslations("modals.shortcuts");
   return (
-    <CommandDialog
-      className="top-[20vh] w-[calc(100%-1rem)] max-w-[520px] translate-y-0 rounded-xl duration-150 sm:max-w-[520px]"
-      description={t("description")}
-      finalFocus={finalFocus}
-      onOpenChange={onOpenChange}
-      open={open}
-      title={t("title")}
-    >
-      <Command onValueChange={setQuery} value={query}>
-        <CommandInput
-          aria-label={t("inputLabel")}
-          placeholder={t("placeholder")}
-        />
-        <CommandList
-          aria-label={t("resultsLabel")}
-          className="max-h-[min(50vh,360px)] pb-1"
-        >
-          <CommandPaletteResults
-            cards={cards}
-            folders={folders}
-            onSelect={onSelect}
-            pathname={pathname}
-            query={query}
-            settingsSections={settingsSections}
-          />
-        </CommandList>
-      </Command>
-    </CommandDialog>
+    <EffectView
+      component={PaletteView}
+      onEmit={(event) => {
+        switch (event._tag) {
+          case "Close":
+            onOpenChange(false);
+            break;
+          case "Closed": {
+            const target = finalFocus?.();
+            if (target instanceof HTMLElement) {
+              target.focus({ preventScroll: true });
+            }
+            break;
+          }
+          case "Query":
+            setQuery(event.value);
+            break;
+          case "Pick": {
+            const command = commands.get(event.value);
+            if (command) {
+              onSelect(command);
+            }
+            break;
+          }
+          default:
+            break;
+        }
+      }}
+      props={{
+        open,
+        query,
+        title: t("title"),
+        description: t("description"),
+        inputLabel: t("inputLabel"),
+        placeholder: t("placeholder"),
+        resultsLabel: t("resultsLabel"),
+        groups: results,
+        thenLabel: shortcuts("then"),
+        smart: t("smartFolder"),
+        noResults: t("noResults"),
+        loading: t("cards.searching"),
+        error: t("cards.searchFailed"),
+        status: cards.status,
+      }}
+    />
   );
 }

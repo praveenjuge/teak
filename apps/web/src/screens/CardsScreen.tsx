@@ -41,8 +41,6 @@ import { LazyConnectedCardModal as ConnectedCardModal } from "../components/card
 import { EmptyTrashButton } from "../components/cards/EmptyTrashButton";
 import { TrashRetentionNote } from "../components/cards/TrashRetentionNote";
 import type { CardOpenOrigin } from "../components/cards/types";
-import { FolderPageTitle } from "../components/folders/FolderPageTitle";
-import { SmartFolderQuery } from "../components/folders/SmartFolderQuery";
 import {
   FolderNameDialog,
   TagManagementModal,
@@ -89,6 +87,30 @@ const CardsEmptyState =
         Effect.map(
           Effect.tryPromise(() => import("./CardsEmptyState")),
           (module) => module.CardsEmptyState
+        )
+      );
+
+const FolderPageTitle =
+  import.meta.env.SSR || process.env.NODE_ENV === "test"
+    ? (await import("@/components/folders/FolderPageTitle")).FolderPageTitle
+    : lazyWithPreload(
+        Effect.map(
+          Effect.tryPromise(
+            () => import("@/components/folders/FolderPageTitle")
+          ),
+          (module) => module.FolderPageTitle
+        )
+      );
+
+const SmartFolderQuery =
+  import.meta.env.SSR || process.env.NODE_ENV === "test"
+    ? (await import("@/components/folders/SmartFolderQuery")).SmartFolderQuery
+    : lazyWithPreload(
+        Effect.map(
+          Effect.tryPromise(
+            () => import("@/components/folders/SmartFolderQuery")
+          ),
+          (module) => module.SmartFolderQuery
         )
       );
 
@@ -508,11 +530,13 @@ export function CardsScreen({
   );
   if (isFolderView) {
     title = (
-      <FolderPageTitle
-        folder={folder}
-        onEditFolder={editFolder}
-        onEditSearch={editSmartFolder}
-      />
+      <Suspense fallback={<PageTitle>{folder?.name}</PageTitle>}>
+        <FolderPageTitle
+          folder={folder}
+          onEditFolder={editFolder}
+          onEditSearch={editSmartFolder}
+        />
+      </Suspense>
     );
   }
   let searchPlaceholder = libraryViewSearchPlaceholder(view ?? "all", tv);
@@ -574,12 +598,14 @@ export function CardsScreen({
           leading={headerLeading}
           lockedChips={
             folder && isSmartFolder ? (
-              <SmartFolderQuery
-                className="max-w-[45%] shrink-0"
-                folderNames={folderNames}
-                inline
-                query={folder.query ?? ""}
-              />
+              <Suspense fallback={null}>
+                <SmartFolderQuery
+                  className="max-w-[45%] shrink-0"
+                  folderNames={folderNames}
+                  inline
+                  query={folder.query ?? ""}
+                />
+              </Suspense>
             ) : undefined
           }
           onSaveSearch={
@@ -596,11 +622,13 @@ export function CardsScreen({
       )}
 
       {folder && isSmartFolder ? (
-        <SmartFolderQuery
-          className="mb-3 sm:hidden"
-          folderNames={folderNames}
-          query={folder.query ?? ""}
-        />
+        <Suspense fallback={<div aria-hidden className="mb-3 h-6 sm:hidden" />}>
+          <SmartFolderQuery
+            className="mb-3 sm:hidden"
+            folderNames={folderNames}
+            query={folder.query ?? ""}
+          />
+        </Suspense>
       ) : null}
 
       {isTrashView && !showVaultSetup ? <TrashRetentionNote /> : null}

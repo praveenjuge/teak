@@ -5,6 +5,7 @@ import { Effect } from "effect";
 import type { FocusEvent, KeyboardEvent, ReactNode, Ref } from "react";
 import {
   memo,
+  Suspense,
   useCallback,
   useImperativeHandle,
   useMemo,
@@ -45,6 +46,7 @@ import { copyText } from "../../lib/clipboard";
 import type { FolderSummary } from "../../lib/folders";
 import { gridKeyAction } from "../../lib/gridKeys";
 import { nextCardIndex } from "../../lib/gridNavigation";
+import { lazyWithPreload } from "../../lib/lazyWithPreload";
 import { type CardOpenOrigin, isOptimisticCard } from "../cards/types";
 import {
   BulkTagsDialog,
@@ -53,10 +55,17 @@ import {
   EditLinkDialog,
   FolderPickerDialog,
 } from "../lazyDialogs";
-import { BulkActionBar, type BulkBarFolder } from "../selection/BulkActionBar";
+import type { BulkBarFolder } from "../selection/BulkActionBar";
 import { priorityCardIds } from "./gridPriority";
 import { useBulkDeleteForever, useSelectAllCards } from "./gridSelection";
 import { MasonryLayout } from "./MasonryLayout";
+
+const BulkActionBar = lazyWithPreload(
+  Effect.map(
+    Effect.tryPromise(() => import("../selection/BulkActionBar")),
+    (module) => module.BulkActionBar
+  )
+);
 
 type MasonryCell = "add-form" | { card: ClientCard; isPriority: boolean };
 interface MasonryItem {
@@ -120,7 +129,7 @@ export const MasonryGrid = memo(function MasonryGrid({
   const tDialog = useTranslations("cards.deleteForeverDialog");
   const inTrash = view === "trash";
 
-  const [isSelectionMode, setIsSelectionMode] = useState(false);
+  const [isSelectionMode, setIsSelectionMode] = useState<boolean>(false);
   const [selectedCardIds, setSelectedCardIds] = useState<Set<string>>(
     new Set()
   );
@@ -819,16 +828,18 @@ export const MasonryGrid = memo(function MasonryGrid({
 
   const bulkActionBar: ReactNode =
     onBulkAction && isSelectionMode ? (
-      <BulkActionBar
-        addToFolder={addToFolder}
-        allFavorited={allSelectedFavorited}
-        folder={folder}
-        isBusy={isBulkBusy}
-        onAction={handleBulkAction}
-        onCancel={cancelSelection}
-        selectedCount={selectedCardIds.size}
-        view={view}
-      />
+      <Suspense fallback={null}>
+        <BulkActionBar
+          addToFolder={addToFolder}
+          allFavorited={allSelectedFavorited}
+          folder={folder}
+          isBusy={isBulkBusy}
+          onAction={handleBulkAction}
+          onCancel={cancelSelection}
+          selectedCount={selectedCardIds.size}
+          view={view}
+        />
+      </Suspense>
     ) : null;
 
   return (

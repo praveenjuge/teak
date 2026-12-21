@@ -1,35 +1,16 @@
 import { SETTINGS_PATHS, type SettingsSectionId } from "@teak/shared/webRoutes";
-import {
-  ArrowDownUp,
-  Palette,
-  Plug,
-  ShieldCheck,
-  Sparkles,
-  UserRound,
-  type VadivamIcon,
-} from "vadivam-react";
 import { trimTrailingSlashes } from "./routePath";
 
 export type { SettingsSectionId } from "@teak/shared/webRoutes";
 
 export interface SettingsSection {
   href: string;
-  icon: VadivamIcon;
   id: SettingsSectionId;
 }
 
-const SECTION_ICONS: Record<SettingsSectionId, VadivamIcon> = {
-  account: UserRound,
-  plan: Sparkles,
-  appearance: Palette,
-  integrations: Plug,
-  security: ShieldCheck,
-  data: ArrowDownUp,
-};
-
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = (
   Object.keys(SETTINGS_PATHS) as SettingsSectionId[]
-).map((id) => ({ id, href: SETTINGS_PATHS[id], icon: SECTION_ICONS[id] }));
+).map((id) => ({ id, href: SETTINGS_PATHS[id] }));
 
 export const isSettingsPath = (pathname: string | null | undefined) =>
   pathname === SETTINGS_PATHS.account ||

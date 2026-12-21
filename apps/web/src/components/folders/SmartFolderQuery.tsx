@@ -5,17 +5,27 @@ import {
   type SearchQualifier,
   searchExpressionParts,
 } from "@teak/shared";
-import type { ReactNode } from "react";
+import { Record, Schema } from "effect";
+import * as Html from "effect/ui/html/Html";
 import {
+  Aperture,
   Archive,
+  Banknote,
   CircleSlash,
+  Folder,
+  Globe,
   Parentheses,
-  Quote,
+  ScanText,
   Search,
-} from "vadivam-react";
-import { cardTypeIcon } from "../../lib/cardTypes";
+  Sparkles,
+  Star,
+  Tag,
+} from "vadivam";
+import { EffectView } from "@/components/ui/EffectView";
+import { Icon } from "@/components/ui/Icon";
+import { cardTypeIcons } from "@/lib/cardTypeIcons";
 import { cn } from "../../lib/utils";
-import { QUALIFIER_ICONS } from "../search/qualifierIcons";
+
 import {
   describeKeywordChip,
   describeQualifierChip,
@@ -28,43 +38,94 @@ interface SmartFolderQueryProps {
   query: string;
 }
 
-function QueryChip({
-  children,
-  dashed = false,
-}: {
-  children: ReactNode;
-  dashed?: boolean;
-}) {
-  return (
-    <li
-      className={cn(
-        "inline-flex h-6 max-w-[min(18rem,100%)] shrink-0 items-center gap-1 rounded-md px-2 text-xs",
-        "in-data-[inline]:max-w-40 in-data-[inline]:min-w-10 in-data-[inline]:shrink in-data-[inline]:px-1.5",
-        dashed
-          ? "text-muted-foreground border border-dashed"
-          : "bg-secondary in-data-[inline]:bg-foreground/[0.06] in-data-[inline]:text-muted-foreground text-secondary-foreground"
-      )}
-    >
-      {children}
-    </li>
-  );
+const icons = {
+  ...cardTypeIcons,
+  tag: Tag,
+  site: Globe,
+  folder: Folder,
+  is: Star,
+  like: Sparkles,
+  mood: Aperture,
+  price: Banknote,
+  ocr: ScanText,
+  archived: Archive,
+  missing: CircleSlash,
+  group: Parentheses,
+  words: Search,
+};
+function qualifierIcon(q: SearchQualifier): keyof typeof icons {
+  if (q.key === "type") {
+    return q.value;
+  }
+  if (q.key === "text") {
+    return "ocr";
+  }
+  if (q.key === "is" && q.value === "archived") {
+    return "archived";
+  }
+  return q.key;
 }
-
-function ExcludedLabel({ label }: { label: string }) {
-  const t = useTranslations("folders.smartQuery");
-  return (
-    <>
-      <span aria-hidden="true" className="shrink-0">
-        {"−"}
-      </span>
-      <span className="sr-only">{t("excluded")}</span>
-      <span className="text-muted-foreground truncate" dir="auto">
-        {label}
-      </span>
-    </>
-  );
-}
-
+const Chip = Schema.Struct({
+  icon: Schema.Literals(Record.keys(icons)),
+  label: Schema.String,
+  title: Schema.optional(Schema.String),
+  excluded: Schema.optional(Schema.Boolean),
+});
+const Query = Html.component({
+  name: "SmartFolderQuery",
+  model: Schema.Null,
+  message: Schema.Never,
+  props: Schema.Struct({
+    chips: Schema.Array(Chip),
+    excluded: Schema.String,
+    inline: Schema.Boolean,
+    label: Schema.String,
+    query: Schema.String,
+    className: Schema.String,
+  }),
+}).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) => {
+    const p = h.props;
+    return h.ul
+      .attrs({
+        "aria-label": p.label,
+        "data-inline": p.inline ? "true" : undefined,
+        title: p.query,
+      })
+      .class(p.className)
+      .children(
+        p.chips.map((chip) =>
+          h.li
+            .class(
+              "inline-flex h-6 max-w-[min(18rem,100%)] shrink-0 items-center gap-1 rounded-md px-2 text-xs",
+              "in-data-[inline]:max-w-40 in-data-[inline]:min-w-10 in-data-[inline]:shrink in-data-[inline]:px-1.5",
+              chip.icon === "missing"
+                ? "text-muted-foreground border border-dashed"
+                : "bg-secondary in-data-[inline]:bg-foreground/[0.06] in-data-[inline]:text-muted-foreground text-secondary-foreground"
+            )
+            .children(
+              Icon(h, icons[chip.icon], { class: "size-3 shrink-0" }),
+              chip.title &&
+                h.span
+                  .class("text-muted-foreground shrink-0")
+                  .children(chip.title),
+              chip.excluded &&
+                h.span
+                  .attr("aria-hidden", "true")
+                  .class("shrink-0")
+                  .children("−"),
+              chip.excluded && h.span.class("sr-only").children(p.excluded),
+              h.span
+                .class("truncate", chip.excluded && "text-muted-foreground")
+                .attr("dir", "auto")
+                .children(chip.label)
+            )
+        )
+      );
+  },
+});
 export function SmartFolderQuery({
   className,
   folderNames,
@@ -75,7 +136,10 @@ export function SmartFolderQuery({
   const tSearch = useTranslations("search");
   const types = useTranslations("cards.types");
   const parsed = parseSearchQuery(query);
-  const qualifierChip = (qualifier: SearchQualifier, excluded = false) => {
+  const qualifierChip = (
+    qualifier: SearchQualifier,
+    excluded = false
+  ): typeof Chip.Type => {
     const chip = formatSearchQualifier(qualifier);
     const described = describeQualifierChip(chip, undefined, tSearch, types);
     const { label, title } = described ?? { label: qualifier.value, title: "" };
@@ -83,58 +147,20 @@ export function SmartFolderQuery({
       qualifier.key === "folder" &&
       folderNames !== undefined &&
       !folderNames.has(qualifier.value.trim().toLowerCase());
-    let Icon = QUALIFIER_ICONS[qualifier.key] as typeof Search;
-    if (qualifier.key === "type") {
-      Icon = cardTypeIcon(qualifier.value);
-    } else if (qualifier.key === "is" && qualifier.value === "archived") {
-      Icon = Archive;
-    } else if (unknownFolder) {
-      Icon = CircleSlash;
+    if (unknownFolder) {
+      return {
+        icon: "missing",
+        label: t("noFolderNamed", { name: qualifier.value }),
+      };
     }
-    return (
-      <QueryChip dashed={unknownFolder} key={`${excluded ? "-" : ""}q:${chip}`}>
-        <Icon aria-hidden="true" className="size-3 shrink-0" />
-        {unknownFolder ? (
-          <span className="truncate" dir="auto">
-            {t("noFolderNamed", { name: qualifier.value })}
-          </span>
-        ) : (
-          <>
-            <span className="text-muted-foreground shrink-0">{title}</span>
-            {excluded ? <ExcludedLabel label={label} /> : null}
-            {excluded ? null : (
-              <span className="truncate" dir="auto">
-                {label}
-              </span>
-            )}
-          </>
-        )}
-      </QueryChip>
-    );
+    return { icon: qualifierIcon(qualifier), label, title, excluded };
   };
-  const chips: ReactNode[] = parsed.qualifiers.map((qualifier) =>
-    qualifierChip(qualifier)
-  );
+  const chips = parsed.qualifiers.map((q) => qualifierChip(q));
   for (const phrase of parsed.phrases) {
-    chips.push(
-      <QueryChip key={`p:${phrase}`}>
-        <Quote aria-hidden="true" className="size-3 shrink-0" />
-        <span className="truncate" dir="auto">
-          {phrase}
-        </span>
-      </QueryChip>
-    );
+    chips.push({ icon: "quote", label: phrase });
   }
   if (parsed.terms.length > 0) {
-    const words = parsed.terms.join(" ");
-    chips.push(
-      <QueryChip key={`t:${words}`}>
-        <Search aria-hidden="true" className="size-3 shrink-0" />
-        <span className="truncate" dir="auto">
-          {words}
-        </span>
-      </QueryChip>
-    );
+    chips.push({ icon: "words", label: parsed.terms.join(" ") });
   }
   for (const part of searchExpressionParts(parsed)) {
     const { expression } = parseSearchQuery(part);
@@ -143,33 +169,24 @@ export function SmartFolderQuery({
       continue;
     }
     const { excluded, group, label } = describeKeywordChip(part);
-    const Icon = group ? Parentheses : Search;
-    chips.push(
-      <QueryChip key={`e:${part}`}>
-        <Icon aria-hidden="true" className="size-3 shrink-0" />
-        {excluded ? (
-          <ExcludedLabel label={label} />
-        ) : (
-          <span className="truncate" dir="auto">
-            {label}
-          </span>
-        )}
-      </QueryChip>
-    );
+    chips.push({ icon: group ? "group" : "words", label, excluded });
   }
   return (
-    <ul
-      aria-label={t("label", { query })}
-      className={cn(
-        inline
-          ? "flex min-w-0 flex-nowrap gap-1 overflow-hidden"
-          : "flex max-h-[3.375rem] flex-wrap gap-1.5 overflow-hidden",
-        className
-      )}
-      data-inline={inline || undefined}
-      title={query}
-    >
-      {chips}
-    </ul>
+    <EffectView
+      component={Query}
+      props={{
+        chips,
+        excluded: t("excluded"),
+        inline,
+        label: t("label", { query }),
+        query,
+        className: cn(
+          inline
+            ? "flex min-w-0 flex-nowrap gap-1 overflow-hidden"
+            : "flex max-h-[3.375rem] flex-wrap gap-1.5 overflow-hidden",
+          className
+        ),
+      }}
+    />
   );
 }

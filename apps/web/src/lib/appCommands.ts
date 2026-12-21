@@ -2,19 +2,11 @@ import type { englishMessages } from "@teak/i18n";
 import { SETTINGS_PATHS, TAGS_PATH } from "@teak/shared/webRoutes";
 import {
   Archive,
-  Download,
-  FileText,
   Hash,
   Heart,
-  Import,
-  Keyboard,
   LayoutGrid,
-  LogOut,
   Settings,
-  Shuffle,
-  SunMoon,
   Trash,
-  Upload,
   type VadivamIcon,
 } from "vadivam-react";
 import { LIBRARY_VIEW_PATHS, type LibraryView } from "./libraryViews";
@@ -111,7 +103,6 @@ export type AppActionId =
   | "commandPalette";
 
 interface PaletteEntry {
-  icon: VadivamIcon;
   keywords: readonly string[];
   label: PaletteLabel;
   view?: LibraryView;
@@ -127,7 +118,6 @@ export const APP_ACTIONS: Record<AppActionId, AppAction> = {
   newNote: {
     key: "n",
     palette: {
-      icon: FileText,
       keywords: ["write", "text", "add"],
       label: "newNote",
     },
@@ -135,7 +125,6 @@ export const APP_ACTIONS: Record<AppActionId, AppAction> = {
   uploadFiles: {
     key: "u",
     palette: {
-      icon: Upload,
       keywords: ["file", "image", "add"],
       label: "upload",
     },
@@ -143,39 +132,34 @@ export const APP_ACTIONS: Record<AppActionId, AppAction> = {
   recordAudio: { key: "r" },
   import: {
     palette: {
-      icon: Import,
       keywords: ["bookmarks", "pocket", "data"],
       label: "import",
     },
   },
   export: {
     palette: {
-      icon: Download,
       keywords: ["download", "backup", "data"],
       label: "export",
     },
   },
   toggleTheme: {
     palette: {
-      icon: SunMoon,
       keywords: ["dark", "light", "appearance"],
       label: "toggleTheme",
     },
   },
   shuffle: {
-    palette: { icon: Shuffle, keywords: ["random", "sort"], label: "shuffle" },
+    palette: { keywords: ["random", "sort"], label: "shuffle" },
   },
   keyboardShortcuts: {
     key: "?",
     palette: {
-      icon: Keyboard,
       keywords: ["keys", "help", "hotkeys"],
       label: "shortcuts",
     },
   },
   emptyTrash: {
     palette: {
-      icon: Trash,
       keywords: ["delete", "forever", "clear"],
       label: "emptyTrash",
       view: "trash",
@@ -183,7 +167,6 @@ export const APP_ACTIONS: Record<AppActionId, AppAction> = {
   },
   signOut: {
     palette: {
-      icon: LogOut,
       keywords: ["log out", "logout"],
       label: "signOut",
     },
