@@ -71,6 +71,19 @@ describe("Opening a link card", () => {
         appHref(`/?card=${cardId}`)
       );
 
+      await browser.setViewport({ width: 390, height: 844 });
+      const more = screen.getByRole("button", "More actions");
+      await more.click();
+      await expect(
+        screen.getByRole("menuitem", "Try the original ↗")
+      ).toHaveAttribute("href", goneUrl);
+      await expect(
+        screen.getByRole("menuitem", "Open in Teak")
+      ).toHaveAttribute("href", appHref(`/?card=${cardId}`));
+      await browser.keyboard.press("Escape");
+      await expect(more).toBeFocused();
+      await browser.setViewport({ width: 1440, height: 900 });
+
       await gotoApp(browser, `/?card=${cardId}`);
       await expect(
         screen

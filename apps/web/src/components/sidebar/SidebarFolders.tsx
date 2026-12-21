@@ -1,31 +1,16 @@
 import type { Id } from "@teak/api/appApi/model";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
-import { FOLDER_COLORS, type FolderColor } from "@teak/shared/folders";
+import type { FolderColor } from "@teak/shared/folders";
 import { Effect } from "effect";
-import { useRef, useState } from "react";
+import { type ComponentProps, Suspense, useRef, useState } from "react";
 import {
   Ellipsis,
   Folder,
   FolderPlus,
   FolderSearch,
-  Palette,
-  Pencil,
   Plus,
-  Trash,
 } from "vadivam-react";
 import { AppLink } from "@/components/AppLink";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   SidebarGroup,
   SidebarGroupAction,
@@ -55,14 +40,56 @@ import {
   CARD_DRAG_TYPE,
   FOLDER_ICON_CLASSES,
   type FolderSummary,
-  folderColorLabel,
   folderPath,
   isCardDrag,
 } from "../../lib/folders";
+import { lazyWithPreload } from "../../lib/lazyWithPreload";
 import { cn } from "../../lib/utils";
-import { FolderDot } from "../folders/FolderDot";
 import { FolderNameDialog } from "../lazyDialogs";
 import { SidebarNewFolder } from "./SidebarNewFolder";
+
+const LazyFolderMenu = lazyWithPreload(
+  Effect.map(
+    Effect.tryPromise(() => import("./FolderMenu")),
+    (module) => module.FolderMenu
+  )
+);
+
+type MenuProps = ComponentProps<typeof LazyFolderMenu>;
+function FolderMenuTrigger({ label, onOpenChange, open }: MenuProps) {
+  return (
+    <SidebarMenuAction
+      aria-expanded={open}
+      aria-haspopup="menu"
+      aria-label={label}
+      onClick={() => onOpenChange(true)}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          onOpenChange(true);
+        }
+      }}
+      showOnHover
+    >
+      <Ellipsis />
+    </SidebarMenuAction>
+  );
+}
+
+function FolderMenu(props: MenuProps) {
+  const [activated, setActivated] = useState(false);
+  if (!(activated || props.open)) {
+    return <FolderMenuTrigger {...props} />;
+  }
+  if (!activated) {
+    setActivated(true);
+  }
+  return (
+    <Suspense fallback={<FolderMenuTrigger {...props} />}>
+      <LazyFolderMenu {...props} />
+    </Suspense>
+  );
+}
 
 const SKELETON_WIDTHS = ["62%", "48%", "70%"];
 
@@ -94,7 +121,6 @@ export function SidebarFolders({
   onNavigate,
 }: SidebarFoldersProps) {
   const t = useTranslations("sidebar.folders");
-  const tFolders = useTranslations("lib.folders");
   const tBulk = useTranslations("lib.bulkCardActions");
   const tc = useTranslations("common");
   const intlLocale = useIntlLocale();
@@ -345,79 +371,23 @@ export function SidebarFolders({
                   {folder.cardCount ?? 0}
                 </SidebarMenuBadge>
               )}
-              <DropdownMenu
+              <FolderMenu
+                folder={folder}
+                label={t("moreFor", { name: folder.name })}
+                mobile={isMobile}
+                onColor={(color) => setColor(folder, color)}
+                onDelete={() => remove(folder)}
+                onEdit={(focusQuery) => setDialog({ folder, focusQuery })}
                 onOpenChange={(open) =>
-                  setMenuFolderId(open ? folder.id : null)
+                  setMenuFolderId((current) => {
+                    if (open) {
+                      return folder.id;
+                    }
+                    return current === folder.id ? null : current;
+                  })
                 }
                 open={menuFolderId === folder.id}
-              >
-                <DropdownMenuTrigger
-                  render={
-                    <SidebarMenuAction
-                      aria-label={t("moreFor", { name: folder.name })}
-                      showOnHover
-                    >
-                      <Ellipsis />
-                    </SidebarMenuAction>
-                  }
-                />
-                <DropdownMenuContent
-                  align={isMobile ? "end" : "start"}
-                  className="w-48"
-                  side={isMobile ? "bottom" : "right"}
-                >
-                  <DropdownMenuItem onClick={() => setDialog({ folder })}>
-                    <Pencil />
-                    {isSmart ? t("renameItem") : t("editItem")}
-                  </DropdownMenuItem>
-                  {isSmart && (
-                    <DropdownMenuItem
-                      onClick={() => setDialog({ folder, focusQuery: true })}
-                    >
-                      <FolderSearch />
-                      {t("editSearch")}
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuSub>
-                    <DropdownMenuSubTrigger>
-                      <Palette />
-                      {t("color")}
-                    </DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent className="w-40">
-                      <DropdownMenuRadioGroup
-                        onValueChange={(value) =>
-                          setColor(
-                            folder,
-                            value === "none" ? null : (value as FolderColor)
-                          )
-                        }
-                        value={folder.color ?? "none"}
-                      >
-                        <DropdownMenuRadioItem value="none">
-                          <FolderDot />
-                          {tFolders("colors.none")}
-                        </DropdownMenuRadioItem>
-                        {FOLDER_COLORS.map((color) => (
-                          <DropdownMenuRadioItem key={color} value={color}>
-                            <FolderDot color={color} />
-                            {folderColorLabel(color, tFolders)}
-                          </DropdownMenuRadioItem>
-                        ))}
-                      </DropdownMenuRadioGroup>
-                    </DropdownMenuSubContent>
-                  </DropdownMenuSub>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => {
-                      remove(folder);
-                    }}
-                    variant="destructive"
-                  >
-                    <Trash />
-                    {tc("delete")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              />
             </SidebarMenuItem>
           );
         })}

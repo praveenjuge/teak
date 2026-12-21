@@ -620,6 +620,7 @@ User docs: [Features → Saved copies of pages](../../../../apps/docs/content/do
 
 Preconditions: seed `page-archive-mix` ("Before driving" in [the skill](../SKILL.md#before-driving)) for **States**; the full and text-only cards store no copy, so only their Details row is real. The link-fetch Container (x86-64 Docker or `TEAK_DEV_CONTAINERS=1`) builds every copy, the extension's included: without it, a save keeps retrying and ends "Couldn't save a copy".
 
+- **Mobile archive.** At 390 × 844, open More actions and check that Try the original and Open in Teak keep their desktop destinations. Escape returns focus to the trigger.
 - **Live save.** `https://example.com`: Details goes "Saving a copy…" → "Archived copy"; `GET /v1/cards/<id>` and `bun apps/cli/src/index.ts cards get <id> --json` show `archive.kind: "full"`.
 - **Snapshot.** gzip a page, `POST /v1/page-snapshots/upload` with `{ "bytes": <gzip size> }`, `PUT` it to `uploadUrl` (`Content-Type: application/gzip`), `POST /v1/cards` with `url` and `pageSnapshotKey`: `archive` appears. 20 MiB + 1 answers `413 PAGE_SNAPSHOT_TOO_LARGE`; another account's key saves without it.
 - **Extension.** Signed in ([Browser extension](./apps.md#browser-extension)), fill a search box and a password field, ⌥⇧S. The stored copy (signed file URL; Local Explorer locally) has the search word, not the password.

@@ -1,17 +1,15 @@
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
-import { Effect } from "effect";
+import { APP_BASE_PATH } from "@teak/shared/webRoutes";
+import { Effect, Schema } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
+import * as Html from "effect/ui/html/Html";
+import { Menu } from "effect/ui/kit/Menu";
 import { useState } from "react";
-import { Archive, Ellipsis } from "vadivam-react";
-import { AppLink } from "@/components/AppLink";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Archive, Ellipsis } from "vadivam";
+import { badgeVariants } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/buttonVariants";
+import { EffectView } from "@/components/ui/EffectView";
+import { Icon } from "@/components/ui/Icon";
 import { cardHref } from "@/lib/libraryUrl";
 import { useScoped } from "@/lib/scoped";
 
@@ -31,6 +29,119 @@ export interface ArchivedCopy {
   url: string;
 }
 
+const Toggle = Schema.TaggedStruct("Toggle", { open: Schema.Boolean });
+const Bar = Html.component({
+  name: "ArchiveBar",
+  props: Schema.Struct({
+    title: Schema.String,
+    detail: Schema.String,
+    short: Schema.String,
+    original: Schema.String,
+    card: Schema.String,
+    more: Schema.String,
+    url: Schema.String,
+    href: Schema.String,
+  }),
+  model: Schema.Boolean,
+  message: Toggle,
+}).make({
+  init: () => false,
+  update: (_, message) => message.open,
+  view: (h, open) => {
+    const p = h.props;
+    const links = [
+      { value: "original", label: p.original, href: p.url },
+      { value: "card", label: p.card, href: p.href },
+    ];
+    const link = (href: string) =>
+      h.a.attrs({ href, rel: "noopener noreferrer" });
+    const menu = Menu(h, {
+      props: { open, items: links, align: "end", sideOffset: 4 },
+      onEmit: {
+        RequestedOpen: () => Toggle.make({ open: true }),
+        RequestedClose: () => Toggle.make({ open: false }),
+        Picked: () => undefined,
+        Settled: () => undefined,
+        Highlighted: () => undefined,
+        RequestedQuery: () => undefined,
+      },
+      view: (m) =>
+        h.div.class("shrink-0 sm:hidden").children(
+          m
+            .trigger({
+              element: h.button
+                .attrs({ type: "button", "aria-label": p.more })
+                .class(
+                  buttonVariants({
+                    size: "icon",
+                    variant: "ghost",
+                    className: "size-8",
+                  })
+                ),
+            })
+            .children(Icon(h, Ellipsis, { class: "size-4" })),
+          m
+            .positioner(
+              h.div.class("m-0 overflow-visible border-0 bg-transparent p-0")
+            )
+            .children(
+              m
+                .popup(
+                  h.div.class(
+                    "bg-popover text-popover-foreground rounded-xl border p-1 shadow-md outline-none"
+                  )
+                )
+                .children(
+                  links.map(({ value, label, href }) =>
+                    m
+                      .linkItem({
+                        value,
+                        element: link(href).class(
+                          "data-highlighted:bg-accent flex items-center rounded-md px-2 py-1.5 text-sm outline-none"
+                        ),
+                      })
+                      .children(label)
+                  )
+                )
+            )
+        ),
+    });
+    return h.header
+      .class(
+        "bg-background sticky top-0 z-10 flex h-11 shrink-0 items-center gap-2 border-b px-3"
+      )
+      .children(
+        Icon(h, Archive, { class: "text-muted-foreground size-4 shrink-0" }),
+        h.h1.class("shrink-0").children(
+          h.span
+            .attr("data-slot", "badge")
+            .class(badgeVariants({ variant: "secondary" }))
+            .children(p.title)
+        ),
+        h.p
+          .attr("title", p.detail)
+          .class("text-muted-foreground min-w-0 flex-1 truncate text-sm")
+          .children(
+            h.span.class("hidden sm:inline").children(p.detail),
+            h.span.class("sm:hidden").children(p.short)
+          ),
+        h.div.class("hidden shrink-0 items-center gap-1 sm:flex").children(
+          links.map(({ value, label, href }) =>
+            link(href)
+              .class(
+                buttonVariants({
+                  size: "sm",
+                  variant: value === "card" ? "outline" : "ghost",
+                })
+              )
+              .children(label)
+          )
+        ),
+        menu
+      );
+  },
+});
+
 export function ArchivedCopyBar({
   capturedAt,
   cardId,
@@ -46,97 +157,84 @@ export function ArchivedCopyBar({
   }).format(capturedAt);
   const detail = t("noLongerAvailable", { date, host });
   return (
-    <header className="bg-background sticky top-0 z-10 flex h-11 shrink-0 items-center gap-2 border-b px-3">
-      <Archive
-        aria-hidden="true"
-        className="text-muted-foreground size-4 shrink-0"
-      />
-      <h1 className="shrink-0">
-        <Badge variant="secondary">{t("archivedCopy")}</Badge>
-      </h1>
-      <p
-        className="text-muted-foreground min-w-0 flex-1 truncate text-sm"
-        title={detail}
-      >
-        <span className="hidden sm:inline">{detail}</span>
-        <span className="sm:hidden">{t("noLongerAvailableShort")}</span>
-      </p>
-      <div className="hidden shrink-0 items-center gap-1 sm:flex">
-        <Button
-          render={
-            <a href={url} rel="noopener noreferrer">
-              {t("tryOriginal")}
-            </a>
-          }
-          size="sm"
-          variant="ghost"
-        />
-        <Button
-          render={<AppLink href={cardHref(cardId)}>{t("openInTeak")}</AppLink>}
-          size="sm"
-          variant="outline"
-        />
-      </div>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              aria-label={t("moreActions")}
-              className="size-8 shrink-0 sm:hidden"
-              size="icon"
-              variant="ghost"
-            >
-              <Ellipsis aria-hidden="true" className="size-4" />
-            </Button>
-          }
-        />
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem
-            render={
-              <a href={url} rel="noopener noreferrer">
-                {t("tryOriginal")}
-              </a>
-            }
-          />
-          <DropdownMenuItem
-            render={
-              <AppLink href={cardHref(cardId)}>{t("openInTeak")}</AppLink>
-            }
-          />
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </header>
+    <EffectView
+      component={Bar}
+      props={{
+        title: t("archivedCopy"),
+        detail,
+        short: t("noLongerAvailableShort"),
+        original: t("tryOriginal"),
+        card: t("openInTeak"),
+        more: t("moreActions"),
+        url,
+        href: APP_BASE_PATH + cardHref(cardId),
+      }}
+    />
   );
 }
 
+const Frame = Html.component({
+  name: "ArchiveFrame",
+  props: Schema.Struct({ title: Schema.String, src: Schema.String }),
+  model: Schema.Null,
+  message: Schema.Never,
+}).make({
+  init: () => null,
+  update: () => null,
+  view: (h) =>
+    h.div.class("min-h-0 flex-1 bg-white").children(
+      h.iframe.class("block size-full border-0 bg-white").attrs({
+        referrerpolicy: "no-referrer",
+        sandbox: ARCHIVE_FRAME_SANDBOX,
+        title: h.props.title,
+        src: h.props.src,
+      })
+    ),
+});
 export function ArchiveFrame({ host, src }: { host: string; src: string }) {
   const t = useTranslations("screens.openLink");
   return (
-    <div className="min-h-0 flex-1 bg-white">
-      <iframe
-        className="block size-full border-0 bg-white"
-        referrerPolicy="no-referrer"
-        sandbox={ARCHIVE_FRAME_SANDBOX}
-        src={src}
-        title={t("frameTitle", { host })}
-      />
-    </div>
+    <EffectView
+      component={Frame}
+      props={{ src, title: t("frameTitle", { host }) }}
+    />
   );
 }
 
+const Missing = Html.component({
+  name: "ArchiveMissing",
+  props: Schema.Struct({
+    url: Schema.String,
+    text: Schema.String,
+    label: Schema.String,
+  }),
+  model: Schema.Null,
+  message: Schema.Never,
+}).make({
+  init: () => null,
+  update: () => null,
+  view: (h) =>
+    h.div
+      .class(
+        "flex flex-1 flex-col items-center justify-center gap-3 p-4 text-center"
+      )
+      .children(
+        h.p.class("text-sm").children(h.props.text),
+        h.a
+          .attrs({ href: h.props.url, rel: "noopener noreferrer" })
+          .class(
+            "text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
+          )
+          .children(h.props.label)
+      ),
+});
 export function ArchiveMissing({ url }: { url: string }) {
   const t = useTranslations("screens.openLink");
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 p-4 text-center">
-      <p className="text-sm">{t("archiveMissing")}</p>
-      <a
-        className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
-        href={url}
-        rel="noopener noreferrer"
-      >
-        {t("tryOriginal")}
-      </a>
-    </div>
+    <EffectView
+      component={Missing}
+      props={{ url, text: t("archiveMissing"), label: t("tryOriginal") }}
+    />
   );
 }
 
