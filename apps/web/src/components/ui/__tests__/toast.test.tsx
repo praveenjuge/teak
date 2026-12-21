@@ -8,6 +8,15 @@ const { createRoot } = await import("react-dom/client");
 const { toast, Toaster } = await import("../toast");
 afterAll(() => GlobalRegistrator.unregister());
 
+// A closed toast leaves the stack once its exit has run: a frame later, on an
+// Effect fiber happy-dom doesn't wait for. Settle until the check holds.
+const settleUntil = async (check: () => boolean) => {
+  for (let round = 0; round < 50 && !check(); round++) {
+    await window.happyDOM.waitUntilComplete();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+};
+
 test("pending uploads, replacement, cancelable undo and cleanup", async () => {
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
@@ -97,12 +106,14 @@ test("the stack limits visible groups and resumes after a timeout", async () => 
       expired = true;
     },
   });
-  await window.happyDOM.waitUntilComplete();
+  await settleUntil(
+    () => expired && host.querySelectorAll("[role=group]").length === 3
+  );
   expect(expired).toBe(true);
   expect(host.querySelector("[role=group][inert]")).toBeNull();
   expect(host.querySelectorAll("[role=group]")).toHaveLength(3);
   toast.dismiss();
-  await window.happyDOM.waitUntilComplete();
+  await settleUntil(() => host.querySelectorAll("[role=group]").length === 0);
   expect(host.querySelectorAll("[role=group]")).toHaveLength(0);
   await act(() => root.unmount());
   host.remove();
