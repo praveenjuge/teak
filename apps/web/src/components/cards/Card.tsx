@@ -1,4 +1,3 @@
-import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
 import { doneActionLabel } from "@teak/shared/linkCategories";
 import type { DragEvent, KeyboardEvent } from "react";
@@ -54,12 +53,10 @@ import {
 } from "../../lib/cardActions";
 import {
   cardFileFormat,
-  cardTitle,
   linkCardTitle as linkTitleOf,
 } from "../../lib/cardTypes";
 import { CARD_DRAG_TYPE } from "../../lib/folders";
 import { isCopyCardKey } from "../../lib/gridKeys";
-import type { LinkTitleTranslator } from "../../lib/linkTitle";
 import { runMenuItemShortcut } from "../../lib/menuShortcuts";
 import { prefetchCardModalMedia } from "../../lib/prefetchCardMedia";
 import { cn } from "../../lib/utils";
@@ -82,6 +79,7 @@ import {
   type CardMenuEntry,
   QuickActionButton,
 } from "./CardMenu";
+import { getCardAccessibleLabel } from "./cardAccessibleLabel";
 import { CARD_MARK, isCardProcessing, tileColorStyle } from "./cardDisplay";
 import { CARD_ID_ATTRIBUTE } from "./cardElement";
 import { useLinkCardImage } from "./linkCardImage";
@@ -90,40 +88,10 @@ import {
   PendingUploadMark,
   usePendingUpload,
 } from "./PendingUploadMark";
-import type { CardProps, CardWithUrls } from "./types";
+import type { CardProps } from "./types";
 import { isOptimisticCard } from "./types";
 
-const MAX_ACCESSIBLE_LABEL_LENGTH = 120;
 const HOVER_DETAIL_DELAY_MS = 120;
-
-type AccessibleLabelTranslator = TeakTranslator<"cards.accessibleLabel">;
-
-export function getCardAccessibleLabel(
-  card: Pick<
-    CardWithUrls,
-    | "content"
-    | "fileName"
-    | "linkPreviewStatus"
-    | "linkPreviewTitle"
-    | "metadataTitle"
-    | "metadataTitleEdited"
-    | "type"
-    | "url"
-  >,
-  t: AccessibleLabelTranslator,
-  linkTitle: LinkTitleTranslator
-): string {
-  const type = card.type || "card";
-  const title = cardTitle(card, linkTitle);
-  if (!title) {
-    return t("untitled", { type });
-  }
-  const clipped =
-    title.length > MAX_ACCESSIBLE_LABEL_LENGTH
-      ? `${title.slice(0, MAX_ACCESSIBLE_LABEL_LENGTH - 1)}…`
-      : title;
-  return t("titled", { title: clipped, type });
-}
 
 export const Card = memo(function Card({
   actions = GRID_CARD_ACTIONS,
