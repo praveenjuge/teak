@@ -65,6 +65,29 @@ describe("card accessible label", () => {
     expect(Array.from(clipped)).toHaveLength(MAX_ACCESSIBLE_TITLE_LENGTH);
   });
 
+  test("keeps a title of exactly the limit and cuts one a character longer", () => {
+    const exact = "a".repeat(MAX_ACCESSIBLE_TITLE_LENGTH);
+    expect(clipAccessibleTitle(exact)).toBe(exact);
+    const over = `${exact}b`;
+    expect(clipAccessibleTitle(over)).toBe(
+      `${"a".repeat(MAX_ACCESSIBLE_TITLE_LENGTH - 1)}…`
+    );
+  });
+
+  test("never splits an emoji built from several code points", () => {
+    const family = "👨‍👩‍👧";
+    const clipped = clipAccessibleTitle(family.repeat(200));
+    expect(clipped).toBe(`${family.repeat(MAX_ACCESSIBLE_TITLE_LENGTH - 1)}…`);
+  });
+
+  test("a long note's label carries the cut title", () => {
+    const sentence = "Save links, images, videos, voice memos, and notes. ";
+    const long = sentence.repeat(6).trim();
+    expect(note(long)).toBe(`text: ${clipAccessibleTitle(long)}`);
+    expect(note(long)).not.toBe(`text: ${long}`);
+    expect(note(long).endsWith("notes…")).toBe(true);
+  });
+
   test("names a card with no title by its kind", () => {
     expect(note("")).toBe("text card");
   });
