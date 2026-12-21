@@ -91,9 +91,8 @@ describe("card accessible label", () => {
   test("cuts a very long title like a short one", () => {
     const huge = "word ".repeat(100_000);
     const clipped = clipAccessibleTitle(huge);
-    expect(Array.from(clipped).length).toBeLessThanOrEqual(
-      MAX_ACCESSIBLE_TITLE_LENGTH
-    );
+    expect(clipped).toBe(clipAccessibleTitle("word ".repeat(40)));
+    expect(clipped).toBe(`${"word ".repeat(30)}word…`);
   });
 
   test("names a card with no title by its kind", () => {
