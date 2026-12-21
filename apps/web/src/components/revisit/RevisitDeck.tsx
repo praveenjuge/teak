@@ -22,8 +22,8 @@ import {
 } from "../../hooks/useRevisitDeck";
 import { linkCardTitle } from "../../lib/cardTypes";
 import { cn } from "../../lib/utils";
-import { getCardAccessibleLabel } from "../cards/Card";
 import { CardBody } from "../cards/CardBody";
+import { getCardAccessibleLabel } from "../cards/cardAccessibleLabel";
 import { mediaAspectRatio } from "../cards/cardDisplay";
 import { cardTypeLabel } from "../cards/cardTypeLabel";
 import { useLinkCardImage } from "../cards/linkCardImage";
