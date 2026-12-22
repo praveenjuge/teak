@@ -53,5 +53,5 @@ or {
   toast_with_words(),
   fixed_locale()
 } as $match where {
-  register_diagnostic(span=$match, message="Text people read comes from the @teak/i18n catalog: use t() from useTranslations (see teakvault.com/docs/translating). For dates and numbers, pass useIntlLocale() to Intl instead of a fixed locale.", severity="error")
+  register_diagnostic(span=$match, message="Text people read comes from the @teak/i18n catalog: use t() (see teakvault.com/docs/translating). For dates and numbers, pass the app's own locale to Intl instead of a fixed locale.", severity="error")
 }

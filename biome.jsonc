@@ -30,15 +30,6 @@
       "includes": ["**/apps/web/src/**"]
     },
     {
-      "path": "./scripts/lint/no-react-effect.grit",
-      "includes": [
-        "**/apps/web/src/**",
-        "!**/apps/web/src/lib/scoped/**",
-        "!**/__tests__/**",
-        "!**/*.test.*"
-      ]
-    },
-    {
       "path": "./scripts/lint/no-e2e-agent.grit",
       "includes": [
         "**/packages/tests/src/**",
@@ -149,7 +140,6 @@
     {
       "includes": [
         "apps/web/src/**/*.ts",
-        "apps/web/src/**/*.tsx",
         "apps/extension/entrypoints/**/*.ts",
         "apps/core-worker/mcp-app/src/**/*.tsx",
         "!**/__tests__/**",
@@ -492,28 +482,6 @@
         "useTopLevelRegex": "off"
       },
       "correctness": {
-        "useExhaustiveDependencies": {
-          "level": "error",
-          "options": {
-            "hooks": [
-              {
-                "name": "useScoped",
-                "closureIndex": 0,
-                "dependenciesIndex": 1
-              },
-              {
-                "name": "useScopedLayout",
-                "closureIndex": 0,
-                "dependenciesIndex": 1
-              },
-              {
-                "name": "useElementScope",
-                "closureIndex": 0,
-                "dependenciesIndex": 1
-              }
-            ]
-          }
-        },
         // False-positives on workspace aliases and virtual modules (wxt,
         // astro, raycast).
         "noUnresolvedImports": "off",

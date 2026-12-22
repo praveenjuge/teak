@@ -20,7 +20,7 @@ A test earns its place only if it fails when the behavior it names breaks. If br
 | Pure function (parsers, formatters, URL rules) | `bun test` | the workspace's test directory ([table below](#where-files-go)) | `bun test <path>` |
 | Backend reads, writes, the outbox, sweeps and the workflow gateway | `bun test` on a `bun:sqlite` vault and D1, with the helpers in `apps/core-worker/src/backend/test/` | beside the code in `apps/core-worker/src/backend/**` | `bun run --cwd apps/core-worker test` |
 | Core Worker Workflow behavior only the real engine decides (retries, `NonRetryableError`, what reaches `run()` after a failed step) | `bun test` with Wrangler's `createTestHarness` and a local server standing in for the workflow gateway | `apps/core-worker/src/**`, like `src/workflows/cardProcessing/engine.test.ts` | `bun test <path>` in `apps/core-worker` |
-| Web React UI (components, hooks, screens, lib) | `bun test` + `renderToStaticMarkup` | beside the component or hook | `bun run --cwd apps/web test` |
+| Web UI (components, screens, lib) | `bun test` + happy-dom, with `draw` and `openPage` from `src/__tests__/helpers/page.ts` | beside the component | `bun run --cwd apps/web test` |
 | A browser test or a workflow that spans the web app, API, CLI or MCP | [e2e](https://e2e.com/docs) against the local stack and the WorkOS emulator | `packages/tests/src/web/` for browser tests, `packages/tests/src/journey/` for journeys | `bun run --cwd packages/tests e2e` ([End-to-end suite](#end-to-end-suite)) |
 
 Use the lowest layer that can observe the behavior.
@@ -30,7 +30,7 @@ Use the lowest layer that can observe the behavior.
 | Workspace | Test files |
 | --- | --- |
 | `packages/shared` | `__tests__/**/*.test.ts`, mirroring the source folders (`search/x.ts` → `__tests__/search/x.test.ts`) |
-| `apps/web` | `src/**/*.test.{ts,tsx}` (Bun with happy-dom, `--parallel`), beside the code. Use `src/__tests__` for route and wiring tests. Server route logic lives in plain functions (`src/lib/share/shareActionRoute.ts`, `src/server/`) that tests call. |
+| `apps/web` | `src/**/*.test.ts` (Bun with happy-dom, `--parallel`), beside the code. Use `src/__tests__` for route and wiring tests. Server route logic lives in plain functions (`src/lib/share/shareActionRoute.ts`, `src/server/`) that tests call. |
 | `packages/tests` | `src/**/*.e2e.ts` (e2e; each `e2e*.config.ts` names the directories it runs), `src/**/*.test.ts` (Bun) |
 | `apps/core-worker` | `src/**/*.test.ts` beside the code (the backend's in `src/backend`), `container/src`, `fetcher/src` and `mcp-app/src/__tests__` |
 | `apps/cli`, `packages/sdk` | `src/**` |

@@ -176,7 +176,7 @@ When a read or save fails or the connection drops, Teak says what happened where
 - Inject faults before the first navigation; the browser rereads what the server render read on mount, so faults still show.
 - Playwright's WebKit allows clipboard writes after an await; `hooks/__tests__/useCardClipboard.test.ts` covers image copy.
 - If the route misses, the sign-out check really signs out; sign in again.
-- Don't delete the stack's dev account; `lib/__tests__/accountDeletion.test.ts` and `hooks/__tests__/useSettingsController.delete.test.tsx` cover deletion.
+- Don't delete the stack's dev account; `lib/__tests__/accountDeletion.test.ts` and `components/settings/__tests__/DeleteAccount.test.ts` cover deletion.
 
 ## Capture
 
@@ -497,7 +497,7 @@ The web grid has one layout: a 16 px gap, columns at least 168 px wide and at mo
 
 - **Link covers.** `POST /v1/cards` `{"content":"https://example.com/","tags":["verify-<run-id>"]}` (key from `scripts/api-key.ts`); `#verify-<run-id>`: a globe and "example.com", footer "Example Domain" (or the address before details).
 - **Processing.** Right after the `POST`: the processing bar, up to a minute.
-- **Price.** A read price shows "$…" before the marks; the local stack rarely gets one, so `Card.test.tsx` covers the cases.
+- **Price.** A read price shows "$…" before the marks; the local stack rarely gets one, so `Card.test.ts` covers the cases.
 - **Done and favorite.** `POST /v1/cards/<id>/done` and `PATCH /v1/cards/<id>/favorite` `{"isFavorited":true}`: the footer ends with check and heart. `F` on a note or image puts the heart bottom right (done is the open card's `D`).
 - **Pinned.** `PATCH /v1/cards/<id>/pin` `{"isPinned":true}`: in "Pinned", no footer or pin mark.
 - **States.** Hover, "Select", focus + ArrowRight, and video hover; screenshot with 18 px around the card (Select sits outside).

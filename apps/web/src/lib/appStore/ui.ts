@@ -22,7 +22,7 @@ import {
  * The app's data store for Effect UI components. A component lists a shared read in `reads` and shows its
  * `AsyncResult`; the store reads it while a component shows it, and polls
  * and refreshes it. Writes are Effects for a Command's
- * body. `EffectView` provides the registry and `StoreService` both need.
+ * body. The page provides the registry and `StoreService` both need.
  */
 
 export class StoreService extends Context.Service<StoreService, AppStore>()(

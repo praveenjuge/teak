@@ -123,7 +123,7 @@ describe("library URL", () => {
   test("a typed search that settles while a quick command leaves the page doesn't cancel the move", () => {
     render("");
     address.navigateView("trash");
-    // The search box's own write for "trash", flushed by React right after
+    // The search box's own write for "trash", flushed right after
     // the Enter that started the move, then the emptied box.
     address.writeUrl(() => ({
       q: "trash",

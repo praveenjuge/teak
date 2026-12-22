@@ -314,7 +314,7 @@ const generateApiKeyEffect = Effect.fn("generateApiKey")(function* (
 ) {
   const settings = yield* openSecurityEffect(surface, "API keys");
   yield* clickReplacedNode(settings.getByRole("button", "Create key"));
-  // React updates the input's live value property, not necessarily its HTML
+  // Effect UI updates the input's live value property, not necessarily its HTML
   // value attribute, so do not use an attribute-prefix CSS selector here.
   const input = surface.browser
     .locator('[data-slot="settings-content"] input[readonly]')

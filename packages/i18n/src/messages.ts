@@ -46,6 +46,6 @@ export const messagesFor = (
   );
 };
 
-/** `messagesFor`, for React code that awaits it. */
+/** `messagesFor`, for code that awaits it. */
 export const loadMessages = (locale: UiLocale): Promise<PartialMessages> =>
   Effect.runPromise(messagesFor(locale));

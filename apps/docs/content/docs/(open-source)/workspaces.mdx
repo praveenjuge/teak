@@ -40,7 +40,7 @@ Import with `@/` across feature folders.
 
 - For Effect UI, read the installed source and its examples in `node_modules/effect/src/ui`. A component's `head` sees its model and props, not its `reads`; a child list typed `View.Children<M>` loses which services it needs.
 - Changes to the address that keep the page (`router.patchSearch`) reach `window.location` up to 200 ms late. Read the address with `locationNow` or `locationAtom` (`src/lib/routerAtom.ts`), never from `window`.
-- Unit tests mount Effect UI components in React through `src/__tests__/helpers/EffectView.tsx`; React is a dev dependency for them and never ships.
+- Unit tests show a component with `draw` and `openPage` from `src/__tests__/helpers/page.ts`, which mounts it as the app does. Wrap whatever changes the page in its `act`.
 - The Markdown editor supplies its own menus. Keep `editorcn-content` and `data-preset="block"` for editorcn typography without importing its Tailwind theme.
 - Tiptap can normalize unsupported Markdown on load. Keep the original string until an edit, and check the compatibility corpus in `apps/web/src/components/text-editor/__tests__` before upgrading. In table cells a card link's pipe would be escaped, which other clients can't parse. After a serializer change, run `packages/tests/src/web/note-tables.e2e.ts` and the Markdown editor journeys.
 

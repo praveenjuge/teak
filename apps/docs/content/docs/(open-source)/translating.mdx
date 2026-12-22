@@ -65,8 +65,8 @@ Only what people read is translated: help, messages, errors and table headings. 
 - **Markup inside a sentence** uses tags and `t.rich`: `"Read the <link>docs</link>"` with `t.rich("key", { link: (chunks) => <a href="…">{chunks}</a> })`.
 - **Attributes and toasts** count too: `aria-label`, `title`, `placeholder`, `alt`, and `toast(...)` text.
 - **Data arrays** (menu items, options) keep a stable `id` and a message key, not an English `label`; call `t` where it renders.
-- **Helpers outside React** (in `lib/`) that return text take a `TeakTranslator<"namespace">` argument.
-- **Server errors:** show `useServerErrors().message(error, fallback)`, which falls back to the server's English.
+- **Helpers outside a component** (in `lib/`) that return text take a `TeakTranslator<"namespace">` argument.
+- **Server errors:** show `serverErrorMessage` from `apps/web/src/lib/serverErrors.ts`, which falls back to the server's English.
 
 ## What stays English
 
@@ -79,7 +79,7 @@ Only what people read is translated: help, messages, errors and table headings. 
 
 ## Dates and numbers
 
-Format with `Intl`, passing `useIntlLocale()` as the locale (or `intlLocale(locale, …)` outside React). Never write a fixed `"en-US"`; lint flags it.
+Format with `Intl`, passing the `intl` locale that `I18n` gives a component (or `intlLocale(locale)` elsewhere). Never write a fixed `"en-US"`; lint flags it.
 
 ## Lint
 

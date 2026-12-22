@@ -66,7 +66,7 @@ describe("web PostHog configuration", () => {
       [{ type: "TypeError", value: "window.videoSniffer is undefined" }],
     ],
     [
-      "an extension removing React's nodes",
+      "an extension removing the page's nodes",
       [
         {
           stacktrace: {
@@ -100,7 +100,7 @@ describe("web PostHog configuration", () => {
   test.each([
     ["no stack", []],
     [
-      "a frame outside React and the app's chunks",
+      "a frame outside the app's chunks",
       [{ filename: "https://teakvault.com/app/sw.js" }],
     ],
   ])("keeps a removeChild NotFoundError with %s", (_name, frames) => {
