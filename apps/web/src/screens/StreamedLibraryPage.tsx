@@ -8,7 +8,11 @@ import type { PageLoad } from "@/lib/pageQueries";
 // renders the screen while it hydrates.
 const stored = new WeakSet<readonly DehydratedEntry[]>();
 
-type Tracked<T> = Promise<T> & { status?: string; value?: T };
+type Tracked<T> = Promise<T> & {
+  reason?: unknown;
+  status?: string;
+  value?: T;
+};
 
 /**
  * Lets `use` read an answer that is already here without suspending, by
@@ -21,13 +25,15 @@ const track = <T,>(promise: Promise<T>): Promise<T> => {
   if (tracked.status === undefined) {
     tracked.status = "pending";
     Effect.runFork(
-      Effect.map(
-        Effect.tryPromise(() => promise),
-        (value) => {
-          tracked.value = value;
-          tracked.status = "fulfilled";
+      Effect.match(
+        Effect.tryPromise({ try: () => promise, catch: (reason) => reason }),
+        {
+          onFailure: (reason) =>
+            Object.assign(tracked, { reason, status: "rejected" }),
+          onSuccess: (value) =>
+            Object.assign(tracked, { status: "fulfilled", value }),
         }
-      ).pipe(Effect.ignore)
+      )
     );
   }
   return promise;
