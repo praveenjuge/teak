@@ -1,6 +1,6 @@
 import { useCallback, useRef } from "react";
 
-/** Where focus goes once an overlay closes, as Base UI's `finalFocus`. */
+/** Where focus goes once an overlay closes: an element, `true` for the overlay's default, `false` to leave it alone. */
 export type FinalFocus = HTMLElement | boolean;
 
 /**

@@ -35,6 +35,17 @@ const DIRECTIONS: Record<string, GridDirection> = {
   k: "previous",
 };
 
+/** Which way a key moves through the grid, if it does. */
+export const gridDirection = (
+  event: Pick<
+    globalThis.KeyboardEvent,
+    "altKey" | "ctrlKey" | "key" | "metaKey" | "shiftKey"
+  >
+): GridDirection | undefined =>
+  event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+    ? undefined
+    : DIRECTIONS[event.key.length === 1 ? event.key.toLowerCase() : event.key];
+
 export function gridKeyAction(
   key: string,
   context: GridKeyContext,

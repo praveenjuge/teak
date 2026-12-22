@@ -12,7 +12,7 @@ import { ConfirmDialog } from "../lazyDialogs";
  */
 export function useSelectAllCards(
   isSelectionMode: boolean,
-  cardIds: readonly string[],
+  cardIds: () => readonly string[],
   select: (cardIds: Set<string>) => void
 ) {
   useScoped(() => {
@@ -30,7 +30,7 @@ export function useSelectAllCards(
       }
       event.preventDefault();
       window.getSelection()?.removeAllRanges();
-      select(new Set(cardIds));
+      select(new Set(cardIds()));
     };
     return listen(document, "keydown", onKeyDown);
   }, [cardIds, isSelectionMode, select]);
