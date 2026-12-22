@@ -140,6 +140,17 @@ type H = Html.H<Message>;
 type P = typeof Props.Type;
 type State = typeof Model.Type;
 
+/**
+ * The gaps alone would fill a narrow player, so it draws every other bar, or
+ * every fourth. The player's own width decides, which playing doesn't change.
+ */
+function thinnedOut(index: number) {
+  if (index % 2 === 1) {
+    return "@max-[540px]/player:hidden";
+  }
+  return index % 4 === 2 && "@max-[370px]/player:hidden";
+}
+
 function waveform(h: H, p: P, { duration, media, time }: State) {
   const played =
     duration > 0
@@ -147,10 +158,12 @@ function waveform(h: H, p: P, { duration, media, time }: State) {
       : 0;
   const bars = p.heights.map((height, index) =>
     h.span
+      .attr("data-wave-bar", "")
       .attr("aria-hidden", "true")
       .class(
         "rounded-full transition-colors motion-reduce:transition-none",
         p.real && "min-w-0 flex-1",
+        p.real && thinnedOut(index),
         index < played ? "bg-primary" : "bg-muted-foreground"
       )
       .attr(
@@ -215,7 +228,7 @@ function controls(h: H, p: P, state: State) {
     );
   return h.div
     .class(
-      "bg-card flex h-16 items-center gap-3 rounded-full border py-2 pr-5 pl-2.5"
+      "bg-card @container/player flex h-16 items-center gap-3 rounded-full border py-2 pr-5 pl-2.5"
     )
     .children(
       button,
@@ -313,7 +326,9 @@ export const AudioPreview = Html.component({
             )
         );
     return h.div
-      .class("flex min-h-full flex-col items-center justify-center gap-4 p-2")
+      .class(
+        "flex min-h-full w-full flex-col items-center justify-center gap-4 p-2"
+      )
       .children(
         h.div
           .class("w-full max-w-xl space-y-3")

@@ -1,3 +1,4 @@
+import { gotoApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
 test("uploaded audio plays, pauses and seeks in the card", async ({
@@ -48,8 +49,45 @@ test("uploaded audio plays, pauses and seeks in the card", async ({
       { timeout: 30_000 }
     )
     .toBe("audio");
-  await browser.locator(`[data-card-id="${library.ids[0]}"]`).click();
+  // The stack makes no waveform, so the card gets one here.
+  await browser.route(/\/v1\/cards[/?]/u, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as Record<string, unknown>;
+    const peaks = (count: number) =>
+      Array.from({ length: count }, (_, index) => (index * 37) % 100);
+    const audioWaveform = { detail: peaks(200), grid: peaks(28) };
+    const listed = body.items as { id: string }[] | undefined;
+    await route.fulfill({
+      json: listed
+        ? {
+            ...body,
+            items: listed.map((item) =>
+              item.id === library.ids[0] ? { ...item, audioWaveform } : item
+            ),
+          }
+        : { ...body, audioWaveform },
+      status: response.status,
+    });
+  });
+  await gotoApp(browser, `/?card=${library.ids[0]}`);
   const dialog = screen.getByRole("dialog");
+  const barWidths = () =>
+    browser.evaluate(() =>
+      [...document.querySelectorAll("[role=dialog] [data-wave-bar]")]
+        .map((bar) => bar.getBoundingClientRect().width)
+        .filter((width) => width > 0)
+    );
+  // The bars stay wide enough to see however narrow the player is.
+  for (const width of [390, 820, 1280]) {
+    await browser.setViewport({ height: 800, width });
+    await expect
+      .poll(async () => {
+        const widths = await barWidths();
+        // A card with no waveform yet has 45 bars.
+        return widths.length >= 50 ? Math.min(...widths) : 0;
+      })
+      .toBeGreaterThanOrEqual(1);
+  }
   await dialog.getByRole("button", "Play").click();
   const time = () =>
     browser.evaluate(() => document.querySelector("audio")?.currentTime ?? 0);
