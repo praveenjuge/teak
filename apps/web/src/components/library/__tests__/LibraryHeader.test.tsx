@@ -74,6 +74,16 @@ test("Enter takes the highlighted value of a filter instead of searching", async
   await press("Enter");
   expect(header.search().qualifierChips).toEqual(["tag:design"]);
   expect(input().value).toBe("");
+  expect(header.url().q).toBe("tag:design");
+});
+
+test("a picked value keeps the words before it, and only those", async () => {
+  await open();
+  await focus();
+  await type("kestrel tag:des");
+  await press("Enter");
+  expect(input().value).toBe("kestrel");
+  expect(header.url().q.split(" ").sort()).toEqual(["kestrel", "tag:design"]);
 });
 
 test("picking a bare filter goes on to suggest its values", async () => {
