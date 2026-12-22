@@ -11,7 +11,7 @@ const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
-const { Card } = await import("../Card");
+const { Card } = await import("./CardView");
 
 const wait = (millis: number) =>
   new Promise((resolve) => setTimeout(resolve, millis));

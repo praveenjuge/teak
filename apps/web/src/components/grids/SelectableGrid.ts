@@ -10,6 +10,11 @@ import type { CardGridSource } from "@/lib/cardRunner";
 import type { ClientCard } from "@/lib/cardTypes";
 import { I18n } from "@/lib/i18n";
 import { TileCard } from "../cards/CardTile";
+import {
+  LazyCardFolders,
+  LazyConfirmation,
+  LazyEditLink,
+} from "../cards/cardDialogs";
 import { type CardWithUrls, isOptimisticCard } from "../cards/types";
 import { CardGrid, CardGridEvent, GRID_BATCH } from "./CardGrid";
 import {
@@ -48,31 +53,6 @@ const FolderPicker = Component.lazy("FolderPicker", () =>
     )
   )
 );
-const CardFolders = Component.lazy("CardFolders", () =>
-  Effect.runPromise(
-    Effect.map(
-      Effect.promise(() => import("../folders/CardFolders")),
-      (module) => module.CardFolders
-    )
-  )
-);
-const EditLink = Component.lazy("EditLink", () =>
-  Effect.runPromise(
-    Effect.map(
-      Effect.promise(() => import("../cards/EditLink")),
-      (module) => module.EditLink
-    )
-  )
-);
-const Confirmation = Component.lazy("Confirmation", () =>
-  Effect.runPromise(
-    Effect.map(
-      Effect.promise(() => import("@/components/ui/Confirmation")),
-      (module) => module.Confirmation
-    )
-  )
-);
-
 const MAX_SUGGESTED_TAGS = 40;
 
 const Folder = Schema.Struct({ id: Schema.String, name: Schema.String });
@@ -450,7 +430,7 @@ export const SelectableGrid = Html.component({
           case "CardFolders":
             return (
               asking &&
-              CardFolders(h, {
+              LazyCardFolders(h, {
                 key: `folders:${asked.cardId}`,
                 props: {
                   cardId: asked.cardId,
@@ -464,7 +444,7 @@ export const SelectableGrid = Html.component({
             const url = cards.find(({ id }) => id === asked.cardId)?.url;
             return (
               url &&
-              EditLink(h, {
+              LazyEditLink(h, {
                 key: `link:${asked.cardId}`,
                 props: { cardId: asked.cardId, open: asking, url },
                 onEmit: {
@@ -477,7 +457,7 @@ export const SelectableGrid = Html.component({
           case "DeleteForever": {
             const words = t("cards.deleteForeverDialog");
             const count = asked.cardIds.length;
-            return Confirmation(h, {
+            return LazyConfirmation(h, {
               key: "delete",
               props: {
                 cancelLabel: t("common")("cancel"),
