@@ -13,9 +13,10 @@ import {
   tagKey,
   typedTagName,
 } from "@teak/shared/tags";
-import { Result } from "effect";
+import { Effect, Result } from "effect";
 import { patchCard } from "../cards/cardWrites";
 import { readLiveFolders } from "../folders/queries";
+import type { ReadError } from "../reads/appApi";
 import { cardSearchTags, cards, folders, tagOperations } from "../vault/schema";
 import { vaultRow, vaultRows } from "../vault/vaultSql";
 import { refuse, type WriteContext } from "../writes/context";
@@ -39,16 +40,18 @@ export interface StartTagOperationArgs {
   to?: string;
 }
 
-const hasTagRow = (ctx: WriteContext, tag: string) => {
+const hasTagRow = Effect.fnUntraced(function* (ctx: WriteContext, tag: string) {
   const { sql } = ctx.vault;
   return (
-    vaultRow(
+    (yield* vaultRow(
       sql`SELECT id FROM card_search_tags WHERE tag = ${tag} LIMIT 1`
-    ) !== undefined
+    )) !== undefined
   );
-};
+});
 
-const runningOperation = (ctx: WriteContext): OperationDoc | null =>
+const runningOperation = (
+  ctx: WriteContext
+): Effect.Effect<OperationDoc | null> =>
   ctx.docs.first<OperationDoc>(
     tagOperations,
     ctx.docs.sql`WHERE status = 'running' ORDER BY creation_time LIMIT 1`
@@ -59,12 +62,12 @@ const runningOperation = (ctx: WriteContext): OperationDoc | null =>
  * folder rename does. A deleted tag leaves the auto-tags; a search naming it
  * is kept, since dropping the qualifier would widen what it matches.
  */
-const rewriteFolderTagRules = (
+const rewriteFolderTagRules = Effect.fnUntraced(function* (
   ctx: WriteContext,
   rewrite: TagRewrite,
   now: number
-) => {
-  for (const folder of readLiveFolders(ctx)) {
+) {
+  for (const folder of yield* readLiveFolders(ctx)) {
     const patch: Partial<FolderDoc> = {};
     const autoTags = rewriteTagList(folder.autoTags, rewrite);
     if (autoTags) {
@@ -96,18 +99,18 @@ const rewriteFolderTagRules = (
       }
     }
     if (Object.keys(patch).length > 0) {
-      ctx.docs.patch(folders, folder._id, { ...patch, updatedAt: now });
+      yield* ctx.docs.patch(folders, folder._id, { ...patch, updatedAt: now });
     }
   }
-};
+});
 
-export const startTagOperation = (
+export const startTagOperation = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: StartTagOperationArgs
-): TagOperationSummary => {
+): Effect.fn.Return<TagOperationSummary, ReadError> {
   const fromError = explainInvalidTagSource(args.from);
   if (fromError) {
-    throw refuse("INVALID_INPUT", fromError);
+    return yield* Effect.fail(refuse("INVALID_INPUT", fromError));
   }
   const from = tagKey(args.from);
   let to: string | undefined;
@@ -116,32 +119,35 @@ export const startTagOperation = (
     // new name loses its leading `#`s.
     const named = (args.to ?? "").trim();
     to =
-      args.kind === "merge" && named && hasTagRow(ctx, tagKey(named))
+      args.kind === "merge" && named && (yield* hasTagRow(ctx, tagKey(named)))
         ? named
         : typedTagName(named);
     const toError = explainInvalidTagName(to);
     if (toError) {
-      throw refuse("INVALID_INPUT", toError);
+      return yield* Effect.fail(refuse("INVALID_INPUT", toError));
     }
     if (args.kind === "merge" && tagKey(to) === from) {
-      throw refuse("INVALID_INPUT", TAG_ERROR_MESSAGES.SAME_TAG);
+      return yield* Effect.fail(
+        refuse("INVALID_INPUT", TAG_ERROR_MESSAGES.SAME_TAG)
+      );
     }
   }
 
   if (ctx.account.deleting) {
-    throw refuse("CONFLICT", "This account is being deleted");
+    return yield* Effect.fail(
+      refuse("CONFLICT", "This account is being deleted")
+    );
   }
 
   const now = ctx.now;
-  const running = runningOperation(ctx);
+  const running = yield* runningOperation(ctx);
   if (running) {
     if (running.updatedAt + TAG_OPERATION_STALL_MS > now) {
-      throw refuse(
-        "TAG_OPERATION_RUNNING",
-        TAG_ERROR_MESSAGES.OPERATION_RUNNING
+      return yield* Effect.fail(
+        refuse("TAG_OPERATION_RUNNING", TAG_ERROR_MESSAGES.OPERATION_RUNNING)
       );
     }
-    ctx.docs.patch(tagOperations, running._id, {
+    yield* ctx.docs.patch(tagOperations, running._id, {
       status: "failed",
       error: "Stopped before it finished",
       updatedAt: now,
@@ -149,24 +155,26 @@ export const startTagOperation = (
     });
   }
 
-  if (!hasTagRow(ctx, from)) {
-    throw refuse("NOT_FOUND", TAG_ERROR_MESSAGES.NOT_FOUND);
+  if (!(yield* hasTagRow(ctx, from))) {
+    return yield* Effect.fail(
+      refuse("NOT_FOUND", TAG_ERROR_MESSAGES.NOT_FOUND)
+    );
   }
   if (
     args.kind === "rename" &&
     to !== undefined &&
     tagKey(to) !== from &&
-    hasTagRow(ctx, tagKey(to))
+    (yield* hasTagRow(ctx, tagKey(to)))
   ) {
-    throw refuse("TAG_EXISTS", tagExistsMessage(to));
+    return yield* Effect.fail(refuse("TAG_EXISTS", tagExistsMessage(to)));
   }
 
-  const total = vaultRows(
+  const total = (yield* vaultRows(
     ctx.vault
       .sql`SELECT id FROM card_search_tags WHERE tag = ${from} LIMIT ${TAG_OPERATION_COUNT_LIMIT}`
-  ).length;
+  )).length;
 
-  const operationId = ctx.docs.insert(tagOperations, {
+  const operationId = yield* ctx.docs.insert(tagOperations, {
     kind: args.kind,
     from,
     ...(to === undefined ? {} : { to }),
@@ -177,20 +185,20 @@ export const startTagOperation = (
     createdAt: now,
     updatedAt: now,
   });
-  ctx.schedule(() => runTagOperationBatch(ctx, operationId));
-  rewriteFolderTagRules(
+  yield* ctx.schedule(runTagOperationBatch(ctx, operationId));
+  yield* rewriteFolderTagRules(
     ctx,
     to === undefined
       ? { kind: "delete", from }
       : { kind: args.kind as "rename" | "merge", from, to },
     now
   );
-  const operation = getTagOperation(ctx, operationId);
+  const operation = yield* getTagOperation(ctx, operationId);
   if (!operation) {
-    throw new Error("Failed to start the tag operation");
+    return yield* Effect.die(new Error("Failed to start the tag operation"));
   }
   return operation;
-};
+});
 
 type Position = [number, number, number];
 
@@ -214,13 +222,17 @@ const parseCursor = (cursor: string | undefined): Position | null => {
   }).pipe(Result.getOrNull);
 };
 
-const tagRowsPage = (
+const tagRowsPage = Effect.fnUntraced(function* (
   ctx: WriteContext,
   operation: OperationDoc
-): { continueCursor?: string; isDone: boolean; page: TagDoc[] } => {
+): Effect.fn.Return<{
+  continueCursor?: string;
+  isDone: boolean;
+  page: TagDoc[];
+}> {
   const after = parseCursor(operation.cursor);
   const { sql } = ctx.docs;
-  const rows = ctx.docs.all<TagDoc>(
+  const rows = yield* ctx.docs.all<TagDoc>(
     cardSearchTags,
     sql`WHERE tag = ${operation.from} ${
       after
@@ -235,20 +247,23 @@ const tagRowsPage = (
     isDone: rows.length <= TAG_OPERATION_BATCH_SIZE,
     continueCursor: last ? JSON.stringify(positionOf(last)) : undefined,
   };
-};
+});
 
-export const runTagOperationBatch = (
+export const runTagOperationBatch = Effect.fnUntraced(function* (
   ctx: WriteContext,
   operationId: string
-): { done: boolean } => {
-  const operation = ctx.docs.get<OperationDoc>(tagOperations, operationId);
+): Effect.fn.Return<{ done: boolean }> {
+  const operation = yield* ctx.docs.get<OperationDoc>(
+    tagOperations,
+    operationId
+  );
   if (operation?.status !== "running") {
     return { done: true };
   }
   if (ctx.account.deleting) {
     return { done: true };
   }
-  const page = tagRowsPage(ctx, operation);
+  const page = yield* tagRowsPage(ctx, operation);
 
   const rewrite: TagRewrite =
     operation.kind === "delete" || operation.to === undefined
@@ -272,7 +287,7 @@ export const runTagOperationBatch = (
   const now = ctx.now;
   let changed = 0;
   for (const row of page.page) {
-    const card = ctx.docs.get<CardDoc>(cards, row.cardId);
+    const card = yield* ctx.docs.get<CardDoc>(cards, row.cardId);
     if (!card) {
       continue;
     }
@@ -284,7 +299,7 @@ export const runTagOperationBatch = (
     if (!(tags || aiTags)) {
       continue;
     }
-    patchCard(ctx, card._id, {
+    yield* patchCard(ctx, card._id, {
       ...(tags ? { tags: tags.length > 0 ? tags : undefined } : {}),
       ...(aiTags ? { aiTags: aiTags.length > 0 ? aiTags : undefined } : {}),
       updatedAt: now,
@@ -311,16 +326,21 @@ export const runTagOperationBatch = (
   if (page.isDone) {
     const pass = operation.pass ?? 1;
     if (passChanged === 0 || pass >= TAG_OPERATION_MAX_PASSES) {
-      patch({ status: "completed", cursor: undefined, completedAt: now });
+      yield* patch({
+        status: "completed",
+        cursor: undefined,
+        completedAt: now,
+      });
       return { done: true };
     }
-    patch({ cursor: undefined, pass: pass + 1, passChanged: 0 });
-    nextPassLater();
+    yield* patch({ cursor: undefined, pass: pass + 1, passChanged: 0 });
+    yield* nextPassLater();
     return { done: false };
   }
-  patch({ cursor: page.continueCursor, passChanged });
-  ctx.schedule(() => runTagOperationBatch(ctx, operationId));
+  yield* patch({ cursor: page.continueCursor, passChanged });
+  yield* ctx.schedule(runTagOperationBatch(ctx, operationId));
   return { done: false };
-};
+});
 
-export const requestTagSummary = (_ctx: WriteContext): null => null;
+export const requestTagSummary = (_ctx: WriteContext): Effect.Effect<null> =>
+  Effect.succeed(null);

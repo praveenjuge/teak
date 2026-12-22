@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { it } from "@teak/effect-test";
 import { Effect, Layer } from "effect";
 import { EventJournal } from "effect/eventlog";
 import { Socket } from "effect/socket";
@@ -49,31 +50,35 @@ describe("offline sync events", () => {
     );
   });
 
-  test("a device journals events, and doesn't sync without a credential", async () => {
-    const identity = await Effect.runPromise(newSyncIdentity);
-    const program = Effect.gen(function* () {
-      for (const event of events) {
-        yield* journalWrite(event);
-      }
-      const journal = yield* EventJournal.EventJournal;
-      const entries = yield* journal.entries;
-      const synced = yield* syncOnce({
-        apiBase: "http://localhost:1/api",
-        token: Effect.succeed(null),
-      });
-      return { entries, synced };
-    }).pipe(
-      Effect.provide(
-        Layer.merge(
-          deviceJournal({ identity, journal: EventJournal.layerMemory }),
-          Socket.layerWebSocketConstructorGlobal
-        )
-      )
-    );
-    const { entries, synced } = await Effect.runPromise(program);
-    expect(entries.map((entry) => entry.event)).toEqual(
-      events.map((event) => event.event)
-    );
-    expect(synced).toBe(false);
-  });
+  it.live(
+    "a device journals events, and doesn't sync without a credential",
+    () =>
+      Effect.gen(function* () {
+        const identity = yield* newSyncIdentity;
+        const program = Effect.gen(function* () {
+          for (const event of events) {
+            yield* journalWrite(event);
+          }
+          const journal = yield* EventJournal.EventJournal;
+          const entries = yield* journal.entries;
+          const synced = yield* syncOnce({
+            apiBase: "http://localhost:1/api",
+            token: Effect.succeed(null),
+          });
+          return { entries, synced };
+        }).pipe(
+          Effect.provide(
+            Layer.merge(
+              deviceJournal({ identity, journal: EventJournal.layerMemory }),
+              Socket.layerWebSocketConstructorGlobal
+            )
+          )
+        );
+        const { entries, synced } = yield* program;
+        expect(entries.map((entry) => entry.event)).toEqual(
+          events.map((event) => event.event)
+        );
+        expect(synced).toBe(false);
+      })
+  );
 });

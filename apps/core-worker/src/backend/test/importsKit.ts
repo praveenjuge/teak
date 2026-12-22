@@ -21,8 +21,7 @@ import {
 } from "../reads/appApi";
 import type { ReadEnv } from "../reads/context";
 import * as vault from "../vault/schema";
-import type { WriteContext } from "../writes/context";
-import { runWrite, vaultWrite } from "../writes/run";
+import { type VaultWork, vaultWrite } from "../writes/run";
 import { callVault, type Settled, settle } from "./fakeCore";
 import {
   doc,
@@ -56,8 +55,8 @@ export const setUpImportWorld = (): ImportWorld => {
   beforeEach(() =>
     Effect.runPromise(
       Effect.gen(function* () {
-        kit.world = yield* Effect.promise(() => scenario());
-        yield* Effect.promise(() => kit.world.put("users", [userDoc()]));
+        kit.world = yield* scenario();
+        yield* kit.world.put("users", [userDoc()]);
         kit.coreCalls = [];
         kit.bindings = fakeCoreBindings();
         kit.coreAnswers = {
@@ -131,55 +130,49 @@ const asResponse = (response: ReturnType<typeof appAnswer>) => ({
 });
 
 export const action = (name: AppApiFunctionName, args: unknown, now = NOW) =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const write = IMPORT_ACCOUNT_WRITES[name];
-      if (!write) {
-        throw new Error(`no action ${name}`);
-      }
-      const parsed = parseAppArgs(write.args, JSON.stringify(args));
-      if ("answer" in parsed) {
-        return asResponse(parsed.answer);
-      }
-      const read = {
-        env: env(),
-        global: kit.world.writeStores.global,
-        now,
-        requestUrl: "https://api.teakvault.com/app",
-        session: testSession(TEAK_USER),
-        teakUserId: TEAK_USER,
-      };
-      const ctx: AccountContext = {
-        ...read,
-        read: { ...read, vault: kit.world.writeStores.vault },
-        vault: (work) => runWrite(kit.world.writeStores, prepare(now), work),
-        writing: (work) =>
-          vaultWrite(kit.world.writeStores, prepare(now), work),
-      };
-      return asResponse(yield* answered(() => write.run(ctx, parsed.args)));
-    })
-  );
+  Effect.gen(function* () {
+    const write = IMPORT_ACCOUNT_WRITES[name];
+    if (!write) {
+      throw new Error(`no action ${name}`);
+    }
+    const parsed = parseAppArgs(write.args, JSON.stringify(args));
+    if ("answer" in parsed) {
+      return asResponse(parsed.answer);
+    }
+    const read = {
+      env: env(),
+      global: kit.world.writeStores.global,
+      now,
+      requestUrl: "https://api.teakvault.com/app",
+      session: testSession(TEAK_USER),
+      teakUserId: TEAK_USER,
+    };
+    const ctx: AccountContext = {
+      ...read,
+      read: { ...read, vault: kit.world.writeStores.vault },
+      writing: (work) => vaultWrite(kit.world.writeStores, prepare(now), work),
+    };
+    return asResponse(yield* answered(() => write.run(ctx, parsed.args)));
+  });
 
 export const recordPart = (args: unknown, now = NOW) =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const write = IMPORT_APP_WRITES["dataImport:recordImportPart"];
-      if (!write) {
-        throw new Error("no recordImportPart");
-      }
-      const parsed = parseAppArgs(write.args, JSON.stringify(args));
-      if ("answer" in parsed) {
-        return asResponse(parsed.answer);
-      }
-      return asResponse(
-        yield* answered(() =>
-          runWrite(kit.world.writeStores, prepare(now), (ctx) =>
-            write.run(ctx, parsed.args)
-          )
+  Effect.gen(function* () {
+    const write = IMPORT_APP_WRITES["dataImport:recordImportPart"];
+    if (!write) {
+      throw new Error("no recordImportPart");
+    }
+    const parsed = parseAppArgs(write.args, JSON.stringify(args));
+    if ("answer" in parsed) {
+      return asResponse(parsed.answer);
+    }
+    return asResponse(
+      yield* answered(() =>
+        vaultWrite(kit.world.writeStores, prepare(now), (ctx) =>
+          write.run(ctx, parsed.args)
         )
-      );
-    })
-  );
+      )
+    );
+  });
 
 export const background = (now = NOW) =>
   backgroundContext(kit.world.writeStores, env(), TEAK_USER, () => now);
@@ -194,8 +187,8 @@ export const value = <T = any>(answer: Settled): T => {
   return answer.value as T;
 };
 
-export const write = <T>(work: (ctx: WriteContext) => T, now = NOW) =>
-  runWrite(kit.world.writeStores, prepare(now), work);
+export const write = <A, E>(work: VaultWork<A, E>, now = NOW) =>
+  vaultWrite(kit.world.writeStores, prepare(now), work);
 
 export const jobs = () => documents(kit.world, vault.importJobs);
 export const sessions = () => documents(kit.world, vault.fileUploadSessions);
@@ -220,49 +213,42 @@ export const startUpload = () =>
   action("importUpload:createImportUpload", ARCHIVE);
 
 export const recordBothParts = (jobId: string) =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      expect(
-        yield* Effect.promise(() =>
-          recordPart({
-            jobId,
-            partNumber: 1,
-            etag: '"first"',
-            size: IMPORT_PART_BYTES,
-          })
-        )
-      ).toEqual({ status: 200, body: null });
-      expect(
-        (yield* Effect.promise(() =>
-          recordPart({ jobId, partNumber: 2, etag: "second", size: 10 })
-        )).status
-      ).toBe(200);
-    })
-  );
+  Effect.gen(function* () {
+    expect(
+      yield* recordPart({
+        jobId,
+        partNumber: 1,
+        etag: '"first"',
+        size: IMPORT_PART_BYTES,
+      })
+    ).toEqual({ status: 200, body: null });
+    expect(
+      (yield* recordPart({ jobId, partNumber: 2, etag: "second", size: 10 }))
+        .status
+    ).toBe(200);
+  });
 
 export const stagedJob = (fields: Record<string, unknown> = {}) =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const job = doc("importJobs", {
-        mode: "bookmarks",
-        status: "importing",
-        phase: "Importing",
-        fileName: "bookmarks.html",
-        fileSize: 100,
-        fileLastModified: 1,
-        sourceKey: `${userPrefix()}/pending/import-source/x-bookmarks.html`,
-        cancelRequested: false,
-        parsedCount: 0,
-        processedCount: 0,
-        createdCount: 0,
-        skippedCount: 0,
-        failedCount: 0,
-        createdAt: 1,
-        updatedAt: 1,
-        stagedItems: { pages: 0, parts: 0, cursor: 0, part: 1, offset: 0 },
-        ...fields,
-      });
-      yield* Effect.promise(() => kit.world.put("importJobs", [job]));
-      return job._id;
-    })
-  );
+  Effect.gen(function* () {
+    const job = doc("importJobs", {
+      mode: "bookmarks",
+      status: "importing",
+      phase: "Importing",
+      fileName: "bookmarks.html",
+      fileSize: 100,
+      fileLastModified: 1,
+      sourceKey: `${userPrefix()}/pending/import-source/x-bookmarks.html`,
+      cancelRequested: false,
+      parsedCount: 0,
+      processedCount: 0,
+      createdCount: 0,
+      skippedCount: 0,
+      failedCount: 0,
+      createdAt: 1,
+      updatedAt: 1,
+      stagedItems: { pages: 0, parts: 0, cursor: 0, part: 1, offset: 0 },
+      ...fields,
+    });
+    yield* kit.world.put("importJobs", [job]);
+    return job._id;
+  });

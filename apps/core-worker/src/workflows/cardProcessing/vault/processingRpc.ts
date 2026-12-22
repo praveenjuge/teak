@@ -6,6 +6,7 @@ import {
   type ProcessingStatus,
   stageInProgress,
 } from "@teak/shared/processingStatus";
+import { Effect } from "effect";
 import { type CardPatch, patchCard } from "../../../backend/cards/cardWrites";
 import { cards } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";
@@ -23,19 +24,19 @@ export interface LoadedCard {
   keyPrefix: string;
 }
 
-export const getCardForProcessing = (
+export const getCardForProcessing = Effect.fnUntraced(function* (
   ctx: WriteContext,
   { cardId }: { cardId: string }
-): LoadedCard | null => {
-  const card = cardOf(ctx, cardId);
+): Effect.fn.Return<LoadedCard | null> {
+  const card = yield* cardOf(ctx, cardId);
   return card ? { card, keyPrefix: keyPrefixOf(ctx) } : null;
-};
+});
 
-export const markStagesInProgress = (
+export const markStagesInProgress = Effect.fnUntraced(function* (
   ctx: WriteContext,
   { cardId, stages }: { cardId: string; stages: readonly CardRunStage[] }
-): boolean => {
-  const card = cardOf(ctx, cardId);
+): Effect.fn.Return<boolean> {
+  const card = yield* cardOf(ctx, cardId);
   if (!card) {
     return false;
   }
@@ -44,10 +45,10 @@ export const markStagesInProgress = (
   for (const stage of stages) {
     updates[stage] = stageInProgress(ctx.now, current?.[stage]);
   }
-  return patchCard(ctx, cardId, {
+  return yield* patchCard(ctx, cardId, {
     processingStatus: mergeProcessingStages(current, updates),
   });
-};
+});
 
 export interface UpdateCardProcessingArgs {
   cardId: string;
@@ -58,12 +59,12 @@ export interface UpdateCardProcessingArgs {
   type?: CardDoc["type"];
 }
 
-export const updateCardProcessing = (
+export const updateCardProcessing = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: UpdateCardProcessingArgs
-): boolean => {
+): Effect.fn.Return<boolean> {
   const { cardId, type, metadataStatus, metadata, onlyIfInProgress } = args;
-  const card = cardOf(ctx, cardId);
+  const card = yield* cardOf(ctx, cardId);
   if (!card) {
     return false;
   }
@@ -79,7 +80,7 @@ export const updateCardProcessing = (
   if (onlyIfInProgress && Object.keys(processingStatus).length === 0) {
     return false;
   }
-  patchCard(ctx, cardId, {
+  yield* patchCard(ctx, cardId, {
     ...(type ? { type } : {}),
     processingStatus: mergeProcessingStages(
       card.processingStatus,
@@ -92,4 +93,4 @@ export const updateCardProcessing = (
     updatedAt: ctx.now,
   });
   return true;
-};
+});

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { Effect } from "effect";
 import { runOp } from "../test/opsHarness";
 import { FakeBucket } from "../test/testsupport";
 
@@ -10,25 +11,32 @@ const PREFIX = "users/1l7d0vx/cards/stored";
 
 const assetsFromDisk = (): Fetcher =>
   ({
-    fetch: async (input: RequestInfo | URL) => {
-      const { pathname } = new URL(String(input));
-      try {
-        return new Response(await readFile(join(ASSETS_DIR, pathname)));
-      } catch {
-        return new Response("Not Found", { status: 404 });
-      }
-    },
+    fetch: (input: RequestInfo | URL) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          const { pathname } = new URL(String(input));
+          try {
+            return new Response(
+              yield* Effect.promise(() => readFile(join(ASSETS_DIR, pathname)))
+            );
+          } catch {
+            return new Response("Not Found", { status: 404 });
+          }
+        })
+      ),
   }) as unknown as Fetcher;
 
-const sendOp = async (
+const sendOp = Effect.fnUntraced(function* (
   bucket: FakeBucket,
   params: unknown,
   assets: Fetcher | undefined = assetsFromDisk()
-) => {
-  const { body, outcome } = await runOp(
-    { ASSETS: assets, BUCKET: bucket as never, FILES_SIGNING_SECRET: SECRET },
-    "store-onboarding-files",
-    params as Record<string, unknown>
+) {
+  const { body, outcome } = yield* Effect.promise(() =>
+    runOp(
+      { ASSETS: assets, BUCKET: bucket as never, FILES_SIGNING_SECRET: SECRET },
+      "store-onboarding-files",
+      params as Record<string, unknown>
+    )
   );
   return {
     body: body as {
@@ -37,7 +45,7 @@ const sendOp = async (
     },
     outcome,
   };
-};
+});
 
 const AUDIO = {
   onboarding: "audio",
@@ -55,16 +63,20 @@ describe("the store-onboarding-files op", () => {
     ["a source outside the folder", { source: "../README.md" }],
     ["a nested source", { source: "onboarding/coral-lily.webp" }],
     ["a key outside the user roots", { key: "secrets/coral-lily.webp" }],
-  ])("refuses %s and writes nothing", async (_name, change) => {
-    const bucket = new FakeBucket();
-    const file = { ...AUDIO.files[0]!, ...change };
+  ])("refuses %s and writes nothing", (_name, change) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const bucket = new FakeBucket();
+        const file = { ...AUDIO.files[0]!, ...change };
 
-    const { body, outcome } = await sendOp(bucket, {
-      cards: [{ onboarding: "audio", files: [file] }],
-    });
+        const { body, outcome } = yield* sendOp(bucket, {
+          cards: [{ onboarding: "audio", files: [file] }],
+        });
 
-    expect(outcome).toBe("INVALID_INPUT");
-    expect(body.error?.code).toBe("INVALID_INPUT");
-    expect(bucket.puts).toEqual([]);
-  });
+        expect(outcome).toBe("INVALID_INPUT");
+        expect(body.error?.code).toBe("INVALID_INPUT");
+        expect(bucket.puts).toEqual([]);
+      })
+    )
+  );
 });

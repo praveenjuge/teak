@@ -15,8 +15,10 @@ import {
 import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
 import { isCardHidden } from "@teak/shared/tags";
 import { normalizeHexFilters } from "@teak/shared/utils/colorUtils";
+import { Effect } from "effect";
 import type { CardDoc } from "../cards/finish";
 import type { CardListScope } from "../cards/list";
+import type { InvalidCursorError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { type CreatedAtRange, cardSavedAt, isSavedAtInRange } from "./common";
 import { cardListRange, takeRange } from "./lists";
@@ -33,15 +35,17 @@ const capped = <T>(values: T[]): T[] | undefined => {
   return kept.length > 0 ? kept : undefined;
 };
 
-export const normalizeVisualFilterArgs = (args: {
+interface VisualFilterArgs {
   hexFilters?: string[];
   hueFilters?: string[];
   styleFilters?: string[];
-}): VisualFilterState => {
+}
+
+/** The filters Teak knows, and whether a colour isn't one. */
+export const readVisualFilters = (
+  args: VisualFilterArgs
+): VisualFilterState & { hasInvalidHex: boolean } => {
   const { normalized: hexes, invalid } = normalizeHexFilters(args.hexFilters);
-  if (invalid.length > 0) {
-    throw new Error("Invalid hexFilters");
-  }
   const styleFilters = capped(normalizeVisualStyleFilters(args.styleFilters));
   const hueFilters = capped(normalizeHueFilters(args.hueFilters));
   const hexFilters = capped(hexes);
@@ -49,8 +53,18 @@ export const normalizeVisualFilterArgs = (args: {
     styleFilters,
     hueFilters,
     hexFilters,
+    hasInvalidHex: invalid.length > 0,
     hasVisualFilters: Boolean(styleFilters || hueFilters || hexFilters),
   };
+};
+
+export const normalizeVisualFilterArgs = (
+  args: VisualFilterArgs
+): Effect.Effect<VisualFilterState> => {
+  const { hasInvalidHex, ...filters } = readVisualFilters(args);
+  return hasInvalidHex
+    ? Effect.die(new Error("Invalid hexFilters"))
+    : Effect.succeed(filters);
 };
 
 export const applyCardLevelFilters = (
@@ -97,7 +111,7 @@ export const visualFilterTypes = (
 
 const VISUAL_SCAN_LIMIT = 1000;
 
-export const findVisualMatches = (
+export const findVisualMatches = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   options: {
     createdAtRange?: CreatedAtRange;
@@ -108,14 +122,15 @@ export const findVisualMatches = (
     types?: CardType[];
     visualFilters: VisualFilterState;
   }
-): CardDoc[] => {
+): Effect.fn.Return<CardDoc[], InvalidCursorError> {
   if (!options.visualFilters.hasVisualFilters) {
     return [];
   }
   const sort = options.sort ?? "newest";
-  const perType = visualTypesWithin(options.types, options.visualFilters).map(
-    (type) => {
-      const rows = takeRange(
+  const perType = yield* Effect.forEach(
+    visualTypesWithin(options.types, options.visualFilters),
+    Effect.fnUntraced(function* (type) {
+      const rows = yield* takeRange(
         ctx,
         cardListRange(
           {
@@ -141,10 +156,10 @@ export const findVisualMatches = (
             matchesVisualFilters(card, options.visualFilters)
         )
         .slice(0, options.limit);
-    }
+    })
   );
   return perType
     .flat()
     .sort((a, b) => compareCardsBySavedAt(a, b, sort))
     .slice(0, options.limit);
-};
+});

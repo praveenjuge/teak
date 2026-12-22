@@ -35,27 +35,25 @@ export const writeApp = (
     session?: SessionCaller | null;
   } = {}
 ) =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const response = yield* writeAnswer(
-        world.writeStores,
-        { ...world.env, ...env },
-        {
-          kind: "app",
-          name,
-          body: JSON.stringify(args),
-          requestUrl: "https://api.teakvault.com/app",
-          session,
-          teakUserId,
-        }
-      );
-      return {
-        status: response.status,
-        headers: new Headers(response.headers as [string, string][]),
-        body: JSON.parse(response.body) as any,
-      };
-    })
-  );
+  Effect.gen(function* () {
+    const response = yield* writeAnswer(
+      world.writeStores,
+      { ...world.env, ...env },
+      {
+        kind: "app",
+        name,
+        body: JSON.stringify(args),
+        requestUrl: "https://api.teakvault.com/app",
+        session,
+        teakUserId,
+      }
+    );
+    return {
+      status: response.status,
+      headers: new Headers(response.headers as [string, string][]),
+      body: JSON.parse(response.body) as any,
+    };
+  });
 
 export const writeV1 = (
   world: Scenario,
@@ -76,43 +74,43 @@ export const writeV1 = (
     url?: string;
   } = {}
 ) =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const response = yield* writeAnswer(
-        world.writeStores,
-        { ...world.env, ...env },
-        {
-          kind: "v1",
-          body: body === undefined ? "" : JSON.stringify(body),
-          cardSource: session ? "web" : "api",
-          idempotencyKey,
-          operationId,
-          params,
-          session,
-          teakUserId: TEAK_USER,
-          url,
-        }
-      );
-      return {
-        status: response.status,
-        headers: new Headers(response.headers as [string, string][]),
-        body: response.body ? (JSON.parse(response.body) as any) : null,
-      };
-    })
-  );
+  Effect.gen(function* () {
+    const response = yield* writeAnswer(
+      world.writeStores,
+      { ...world.env, ...env },
+      {
+        kind: "v1",
+        body: body === undefined ? "" : JSON.stringify(body),
+        cardSource: session ? "web" : "api",
+        idempotencyKey,
+        operationId,
+        params,
+        session,
+        teakUserId: TEAK_USER,
+        url,
+      }
+    );
+    return {
+      status: response.status,
+      headers: new Headers(response.headers as [string, string][]),
+      body: response.body ? (JSON.parse(response.body) as any) : null,
+    };
+  });
 
 export const documents = <D = Record<string, any>>(
   world: Scenario,
   table: AnyTable
 ): D[] => {
   const docs = new VaultDocs(world.writeStores.vault);
-  return docs.all<D>(table);
+  return Effect.runSync(docs.all<D>(table));
 };
 
 export const searchHits = (world: Scenario, match: string): string[] => {
   const { sql } = world.writeStores.vault;
-  return vaultRows<{ card_id: string }>(
-    sql`SELECT d.card_id FROM card_search_fts f JOIN card_search_documents d ON d.seq = f.rowid WHERE card_search_fts MATCH ${match}`
+  return Effect.runSync(
+    vaultRows<{ card_id: string }>(
+      sql`SELECT d.card_id FROM card_search_fts f JOIN card_search_documents d ON d.seq = f.rowid WHERE card_search_fts MATCH ${match}`
+    )
   ).map((row) => row.card_id);
 };
 
@@ -127,35 +125,31 @@ export const queuedTasks = (world: Scenario) =>
     }));
 
 export const runTasks = (world: Scenario, now: number = Date.now()) =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const spec = dispatchSpecFor("vaultTask");
-      if (spec?.delivery !== "task") {
-        throw new Error("vaultTask is not registered");
+  Effect.gen(function* () {
+    const spec = dispatchSpecFor("vaultTask");
+    if (spec?.delivery !== "task") {
+      throw new Error("vaultTask is not registered");
+    }
+    const bg = backgroundContext(
+      world.writeStores,
+      world.env,
+      TEAK_USER,
+      () => now
+    );
+    while (true) {
+      const due = documents(world, workflowDispatches)
+        .filter(
+          (row) =>
+            row.kind === "vaultTask" &&
+            row.state === "pending" &&
+            row.notBefore <= now
+        )
+        .sort((a, b) => a.notBefore - b.notBefore);
+      if (due.length === 0) {
+        return;
       }
-      const bg = backgroundContext(
-        world.writeStores,
-        world.env,
-        TEAK_USER,
-        () => now
-      );
-      while (true) {
-        const due = documents(world, workflowDispatches)
-          .filter(
-            (row) =>
-              row.kind === "vaultTask" &&
-              row.state === "pending" &&
-              row.notBefore <= now
-          )
-          .sort((a, b) => a.notBefore - b.notBefore);
-        if (due.length === 0) {
-          return;
-        }
-        for (const row of due) {
-          yield* Effect.promise(() =>
-            bg.write((ctx) => runTask(ctx, row, spec))
-          );
-        }
+      for (const row of due) {
+        yield* bg.writing((ctx) => runTask(ctx, row, spec));
       }
-    })
-  );
+    }
+  });

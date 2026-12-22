@@ -12,9 +12,7 @@ export const TAG_APP_WRITES: AppWrites = {
     (ctx, args) => startTagOperation(ctx, args)
   ),
   // Signed out, answers null instead of refusing.
-  "tags:requestTagSummary": appWrite(
-    Schema.Struct({}),
-    (ctx) => requestTagSummary(ctx),
-    { signedOut: null }
-  ),
+  "tags:requestTagSummary": appWrite(Schema.Struct({}), requestTagSummary, {
+    signedOut: null,
+  }),
 };

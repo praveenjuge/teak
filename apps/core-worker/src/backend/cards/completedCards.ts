@@ -5,8 +5,10 @@ import {
   stageCompleted,
 } from "@teak/shared/processingStatus";
 import { buildColorFacets } from "@teak/shared/utils/colorUtils";
+import { Effect } from "effect";
 import { storeCardTranscript } from "../../workflows/cardProcessing/vault/textContents";
 import type { DefaultCardDef } from "../background/onboardingCards";
+import type { ReadError } from "../reads/appApi";
 import type { WriteContext } from "../writes/context";
 import { queueCardProcessing } from "../writes/outbox";
 import { insertCard, type NewCard } from "./cardWrites";
@@ -36,12 +38,12 @@ const withoutUndefined = <T extends object>(value: T): T =>
     Object.entries(value).filter(([, field]) => field !== undefined)
   ) as T;
 
-export const insertCompletedCards = (
+export const insertCompletedCards = Effect.fnUntraced(function* (
   ctx: WriteContext,
   defs: readonly CompletedCardDef[],
   options: { hasPremium?: boolean } = {}
-): { documents: string[]; ids: string[] } => {
-  assertCardCapacity(ctx, options.hasPremium ?? ctx.account.hasPremium);
+): Effect.fn.Return<{ documents: string[]; ids: string[] }, ReadError> {
+  yield* assertCardCapacity(ctx, options.hasPremium ?? ctx.account.hasPremium);
   const processingStatus = completedProcessingStatus(ctx.now);
   const ids: string[] = [];
   const documents: string[] = [];
@@ -106,7 +108,7 @@ export const insertCompletedCards = (
       // that already synced past it.
       updatedAt: ctx.now,
     }) as unknown as NewCard;
-    const cardId = insertCard(ctx, card, {
+    const cardId = yield* insertCard(ctx, card, {
       hasPremium: options.hasPremium,
       finish: aiTranscript
         ? (inserted) => storeCardTranscript(ctx, inserted, aiTranscript)
@@ -120,9 +122,9 @@ export const insertCompletedCards = (
       documents.push(cardId);
     }
     if (def.runProcessing) {
-      queueCardProcessing(ctx, cardId);
+      yield* queueCardProcessing(ctx, cardId);
     }
     ids.push(cardId);
   }
   return { documents, ids };
-};
+});

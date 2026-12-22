@@ -5,6 +5,7 @@ import {
   Effect,
   Exit,
   Layer,
+  References,
   Result,
   Schema,
   Scope,
@@ -234,5 +235,8 @@ export const vaultLayer = (
     BackupBucket.layer(env.VAULT_BACKUPS),
     BackupUploads.layer,
     VaultStorage.layer(state, env.GLOBAL_DB),
+    // Statements that wait for nothing run without handing over to another
+    // request, so a read sees the vault at one moment.
+    Layer.succeed(References.PreventSchedulerYield, true),
     VaultEnv.layer(env)
   );

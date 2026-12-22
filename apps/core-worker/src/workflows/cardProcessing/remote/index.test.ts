@@ -1,4 +1,5 @@
-import { describe, expect, spyOn, test } from "bun:test";
+import { spyOn, test } from "bun:test";
+import { describe, expect, it } from "@teak/effect-test";
 import { buildRawSelectorMap } from "@teak/shared/linkCategory/enrichment";
 import {
   type CategorizationContextCard,
@@ -68,7 +69,7 @@ describe("remoteSourceFor", () => {
     expect(sourceFor(url)).toBe(source as never);
   });
 
-  test("a book asks Open Library only with a valid ISBN", () => {
+  it("a book asks Open Library only with a valid ISBN", () => {
     expect(sourceFor(BOOK, { metadata: isbnPreview("9780140328721") })).toBe(
       "open_library"
     );
@@ -78,7 +79,7 @@ describe("remoteSourceFor", () => {
     expect(sourceFor(BOOK)).toBeNull();
   });
 
-  test("an Amazon book asks Open Library by the ISBN in its link", () => {
+  it("an Amazon book asks Open Library by the ISBN in its link", () => {
     expect(
       sourceFor("https://www.amazon.com/Fantastic-Mr-Fox/dp/0140328726/")
     ).toBe("open_library");
@@ -91,13 +92,13 @@ describe("remoteSourceFor", () => {
 });
 
 describe("fetchRemoteDetails", () => {
-  test("an arXiv slot that can't be taken asks nothing", async () => {
-    const { deps, requests } = socialFetch(() => undefined);
-    const warn = spyOn(console, "warn").mockImplementation(() => undefined);
-    try {
-      expect(
-        await Effect.runPromise(
-          remoteDetails(
+  it.live("an arXiv slot that can't be taken asks nothing", () =>
+    Effect.gen(function* () {
+      const { deps, requests } = socialFetch(() => undefined);
+      const warn = spyOn(console, "warn").mockImplementation(() => undefined);
+      yield* Effect.gen(function* () {
+        expect(
+          yield* remoteDetails(
             {
               category: "paper",
               entities: [],
@@ -110,13 +111,17 @@ describe("fetchRemoteDetails", () => {
               takeArxivSlot: Effect.die(new Error("workflow_rpc_unavailable")),
             }
           )
+        ).toBeNull();
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            warn.mockRestore();
+          })
         )
-      ).toBeNull();
-    } finally {
-      warn.mockRestore();
-    }
-    expect(requests).toEqual([]);
-  });
+      );
+      expect(requests).toEqual([]);
+    })
+  );
 });
 
 describe("enrichLinkCategory with site details", () => {
@@ -126,7 +131,7 @@ describe("enrichLinkCategory with site details", () => {
     providerHint: "wikipedia",
   } as const;
 
-  test("the page's own facts and image win over the site's", () => {
+  it("the page's own facts and image win over the site's", () => {
     const card = linkCard(ARTICLE, {
       metadata: {
         linkPreview: {
@@ -157,7 +162,7 @@ describe("enrichLinkCategory with site details", () => {
     expect(result.imageUrl).toBe("https://upload.wikimedia.org/og.png");
   });
 
-  test("a later pass that couldn't ask the site keeps what it said", () => {
+  it("a later pass that couldn't ask the site keeps what it said", () => {
     const first = enrichLinkCategory(linkCard(ARTICLE), article, {
       remote: wikipedia,
     });
@@ -174,7 +179,7 @@ describe("enrichLinkCategory with site details", () => {
     expect(second.raw?.remote).toEqual(first.raw?.remote);
   });
 
-  test("details stored for another URL are dropped", () => {
+  it("details stored for another URL are dropped", () => {
     const first = enrichLinkCategory(linkCard(ARTICLE), article, {
       remote: wikipedia,
     });
@@ -188,7 +193,7 @@ describe("enrichLinkCategory with site details", () => {
     expect(second.raw?.remote).toBeUndefined();
   });
 
-  test("an arXiv paper offers its PDF, and loses it once withdrawn", () => {
+  it("an arXiv paper offers its PDF, and loses it once withdrawn", () => {
     const url = "https://arxiv.org/abs/1706.03762";
     const research = {
       category: "research",

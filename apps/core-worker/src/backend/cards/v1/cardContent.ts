@@ -44,27 +44,30 @@ interface TextSource {
   truncated: boolean;
 }
 
-const textRow = (
+const textRow = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   cardId: string,
   kind: "article" | "document"
-) =>
-  vaultDocuments<Doc<"cardTextContents">>(
-    ctx.vault,
-    cardTextContents,
-    ctx.vault
-      .sql`WHERE card_id = ${cardId} ORDER BY creation_time, id LIMIT ${MAX_TEXT_ROWS_PER_CARD}`
-  ).find((row) => row.kind === kind) ?? null;
+) {
+  return (
+    (yield* vaultDocuments<Doc<"cardTextContents">>(
+      ctx.vault,
+      cardTextContents,
+      ctx.vault
+        .sql`WHERE card_id = ${cardId} ORDER BY creation_time, id LIMIT ${MAX_TEXT_ROWS_PER_CARD}`
+    )).find((row) => row.kind === kind) ?? null
+  );
+});
 
-const cardTextSource = (
+const cardTextSource = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   card: CardDoc,
   kind: CardTextKind | undefined
-): TextSource | null => {
+): Effect.fn.Return<TextSource | null> {
   const wants = (candidate: CardTextKind) =>
     kind === undefined || kind === candidate;
   if (wants("article") && card.article?.status === "ready") {
-    const row = textRow(ctx, card._id, "article");
+    const row = yield* textRow(ctx, card._id, "article");
     if (row) {
       return {
         cardId: card._id,
@@ -78,7 +81,7 @@ const cardTextSource = (
     }
   }
   if (wants("document") && card.hasExtractedText) {
-    const row = textRow(ctx, card._id, "document");
+    const row = yield* textRow(ctx, card._id, "document");
     if (row) {
       return {
         cardId: card._id,
@@ -91,7 +94,7 @@ const cardTextSource = (
     }
   }
   const transcript = wants("transcript")
-    ? readCardTranscript(ctx, card)
+    ? yield* readCardTranscript(ctx, card)
     : undefined;
   if (transcript?.trim()) {
     return {
@@ -116,7 +119,7 @@ const cardTextSource = (
     };
   }
   return null;
-};
+});
 
 const digestOfStoredTextKey = (key: string): string | null =>
   /\/document-text\/([a-f0-9]{64})\.txt$/.exec(key)?.[1] ??
@@ -214,7 +217,7 @@ export const cardContent = Effect.fn("cardContent")(function* (
   card: CardDoc,
   kind: CardTextKind | undefined
 ) {
-  const source = cardTextSource(ctx, card, kind);
+  const source = yield* cardTextSource(ctx, card, kind);
   if (!source) {
     return yield* Effect.fail(
       new V1Error(

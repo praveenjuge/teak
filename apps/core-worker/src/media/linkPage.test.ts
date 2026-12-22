@@ -1,5 +1,4 @@
-import { describe, expect } from "bun:test";
-import { it } from "@teak/effect-test";
+import { describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import type { FetcherPageResponse } from "../../fetcher/src/protocol";
 import type { FilesScrapeResult } from "../protocol";
@@ -40,15 +39,18 @@ const fetcherPool = (answer: (call: FetcherCall) => Response) => {
   const calls: FetcherCall[] = [];
   const namespace = {
     get: (instance: string) => ({
-      fetch: async (request: Request) => {
-        const call = {
-          body: await request.json(),
-          instance,
-          path: new URL(request.url).pathname,
-        };
-        calls.push(call);
-        return answer(call);
-      },
+      fetch: (request: Request) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const call = {
+              body: yield* Effect.promise(() => request.json()),
+              instance,
+              path: new URL(request.url).pathname,
+            };
+            calls.push(call);
+            return answer(call);
+          })
+        ),
     }),
     idFromName: (name: string) => name,
   };

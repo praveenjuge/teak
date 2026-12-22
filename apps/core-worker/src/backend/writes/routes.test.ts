@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { createApp } from "../app";
 import type { Env } from "../env";
@@ -19,15 +19,19 @@ import * as vault from "../vault/schema";
 import { eq } from "../vault/sqlExpr";
 import { serveWrite, type WriteCall } from "./serve";
 
-const authKit = await fakeAuthKit();
+const authKit = await Effect.runPromise(fakeAuthKit());
 let world: Scenario;
 const vaults: string[] = [];
 
-beforeEach(async () => {
-  world = await scenario();
-  await world.put("users", [userDoc()]);
-  vaults.length = 0;
-});
+beforeEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      world = yield* scenario();
+      yield* world.put("users", [userDoc()]);
+      vaults.length = 0;
+    })
+  )
+);
 
 const env = (extra: Partial<Env> = {}) =>
   ({
@@ -51,191 +55,244 @@ const env = (extra: Partial<Env> = {}) =>
 
 const app = createApp({ keySet: () => authKit.keySet });
 
-const appWrite = async (
+const appWrite = Effect.fnUntraced(function* (
   path: string,
   body: unknown,
   extra: Partial<Env> = {}
-) =>
-  await app.fetch(
-    new Request(`https://teak-api.test${path}`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${await authKit.sign()}` },
-      body: JSON.stringify(body),
-    }),
-    env(extra)
+) {
+  return yield* Effect.flatMap(
+    Effect.promise(() => authKit.sign()),
+    (token) =>
+      Effect.promise(() =>
+        app.fetch(
+          new Request(`https://teak-api.test${path}`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+            body: JSON.stringify(body),
+          }),
+          env(extra)
+        )
+      )
   );
+});
 
 describe("POST /app/<mutation>", () => {
-  test("runs a card write in the session's vault", async () => {
-    const response = await appWrite("/app/cards/createCard", {
-      content: "Saved through the route",
-    });
-    expect(response.status).toBe(200);
-    expect(vaults).toEqual([TEAK_USER]);
-    expect(documents(world, vault.cards).map((card) => card.content)).toEqual([
-      "Saved through the route",
-    ]);
-  });
+  it.live("runs a card write in the session's vault", () =>
+    Effect.gen(function* () {
+      const response = yield* appWrite("/app/cards/createCard", {
+        content: "Saved through the route",
+      });
+      expect(response.status).toBe(200);
+      expect(vaults).toEqual([TEAK_USER]);
+      expect(documents(world, vault.cards).map((card) => card.content)).toEqual(
+        ["Saved through the route"]
+      );
+    })
+  );
 });
 
 describe("/v1 writes", () => {
-  test("takes an API key D1 holds", async () => {
-    const { key } = await Effect.runPromise(
-      insertKey(testGlobal(world.d1), {
+  it.live("takes an API key D1 holds", () =>
+    Effect.gen(function* () {
+      const { key } = yield* insertKey(testGlobal(world.d1), {
         name: "Default API key",
         now: Date.now(),
         ownerId: TEAK_USER,
         scopes: ["full_access"],
-      })
-    );
-    const created = await app.request(
-      "/v1/cards",
-      {
-        method: "POST",
-        headers: { Authorization: `Bearer ${key}` },
-        body: JSON.stringify({ content: "From a key" }),
-      },
-      env()
-    );
-    expect(created.status).toBe(200);
-    const db = testGlobal(world.d1);
-    const [row] = await selectRows(db, globalSchema.apiKeys);
-    expect(row?.lastUsedAt).toBeNumber();
-    await updateRows(
-      db,
-      globalSchema.apiKeys,
-      { status: "revoked" },
-      eq(globalSchema.apiKeys.id, row?.id ?? "")
-    );
-    const refused = await app.request(
-      "/v1/cards",
-      { headers: { Authorization: `Bearer ${key}` } },
-      env()
-    );
-    expect(refused.status).toBe(401);
-    expect(await refused.json()).toEqual({
-      code: "INVALID_API_KEY",
-      error: "Invalid or revoked API key",
-    });
-  });
+      });
+      const created = yield* Effect.promise(() =>
+        app.request(
+          "/v1/cards",
+          {
+            method: "POST",
+            headers: { Authorization: `Bearer ${key}` },
+            body: JSON.stringify({ content: "From a key" }),
+          },
+          env()
+        )
+      );
+      expect(created.status).toBe(200);
+      const db = testGlobal(world.d1);
+      const [row] = yield* selectRows(db, globalSchema.apiKeys);
+      expect(row?.lastUsedAt).toBeNumber();
+      yield* updateRows(
+        db,
+        globalSchema.apiKeys,
+        { status: "revoked" },
+        eq(globalSchema.apiKeys.id, row?.id ?? "")
+      );
+      const refused = yield* Effect.promise(() =>
+        app.request(
+          "/v1/cards",
+          { headers: { Authorization: `Bearer ${key}` } },
+          env()
+        )
+      );
+      expect(refused.status).toBe(401);
+      expect(yield* Effect.promise(() => refused.json())).toEqual({
+        code: "INVALID_API_KEY",
+        error: "Invalid or revoked API key",
+      });
+    })
+  );
 
-  test("refuses a missing or malformed credential", async () => {
-    const missing = await app.request("/v1/cards", {}, env());
-    expect(missing.status).toBe(401);
-    expect(((await missing.json()) as { code: string }).code).toBe(
-      "UNAUTHORIZED"
-    );
-    const malformed = await app.request(
-      "/v1/cards",
-      { headers: { Authorization: "Bearer not-a-key" } },
-      env()
-    );
-    expect(((await malformed.json()) as { code: string }).code).toBe(
-      "INVALID_API_KEY"
-    );
-  });
+  it.live("refuses a missing or malformed credential", () =>
+    Effect.gen(function* () {
+      const missing = yield* Effect.promise(() =>
+        app.request("/v1/cards", {}, env())
+      );
+      expect(missing.status).toBe(401);
+      expect(
+        ((yield* Effect.promise(() => missing.json())) as { code: string }).code
+      ).toBe("UNAUTHORIZED");
+      const malformed = yield* Effect.promise(() =>
+        app.request(
+          "/v1/cards",
+          { headers: { Authorization: "Bearer not-a-key" } },
+          env()
+        )
+      );
+      expect(
+        ((yield* Effect.promise(() => malformed.json())) as { code: string })
+          .code
+      ).toBe("INVALID_API_KEY");
+    })
+  );
 
-  test("refuses a key D1 doesn't hold", async () => {
-    const refused = await app.request(
-      "/v1/cards",
-      {
-        headers: {
-          Authorization: `Bearer teakapi_secret_live_deadbeef_${"1".repeat(64)}`,
-        },
-      },
-      env()
-    );
-    expect(refused.status).toBe(401);
-    expect(await refused.json()).toEqual({
-      code: "INVALID_API_KEY",
-      error: "Invalid or revoked API key",
-    });
-  });
+  it.live("refuses a key D1 doesn't hold", () =>
+    Effect.gen(function* () {
+      const refused = yield* Effect.promise(() =>
+        app.request(
+          "/v1/cards",
+          {
+            headers: {
+              Authorization: `Bearer teakapi_secret_live_deadbeef_${"1".repeat(64)}`,
+            },
+          },
+          env()
+        )
+      );
+      expect(refused.status).toBe(401);
+      expect(yield* Effect.promise(() => refused.json())).toEqual({
+        code: "INVALID_API_KEY",
+        error: "Invalid or revoked API key",
+      });
+    })
+  );
 });
 
 describe("/v1 with a Teak app's session", () => {
-  const keyFor = async () =>
-    (
-      await Effect.runPromise(
-        insertKey(testGlobal(world.d1), {
-          name: "Default API key",
-          now: Date.now(),
-          ownerId: TEAK_USER,
-          scopes: ["full_access"],
-        })
-      )
-    ).key;
+  const keyFor = Effect.fnUntraced(function* () {
+    return (yield* insertKey(testGlobal(world.d1), {
+      name: "Default API key",
+      now: Date.now(),
+      ownerId: TEAK_USER,
+      scopes: ["full_access"],
+    })).key;
+  });
 
-  test("saves a card in the session's vault", async () => {
-    const created = await app.request(
-      "/v1/cards",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${await authKit.sign()}`,
-          "Teak-Client": "android",
+  it.live("saves a card in the session's vault", () =>
+    Effect.gen(function* () {
+      const created = yield* Effect.flatMap(
+        Effect.promise(() => authKit.sign()),
+        (token) =>
+          Effect.promise(() =>
+            app.request(
+              "/v1/cards",
+              {
+                method: "POST",
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                  "Teak-Client": "android",
+                },
+                body: JSON.stringify({ content: "From the Android app" }),
+              },
+              env()
+            )
+          )
+      );
+      expect(created.status).toBe(200);
+      expect(vaults).toEqual([TEAK_USER]);
+      expect(documents(world, vault.cards)).toMatchObject([
+        { content: "From the Android app" },
+      ]);
+    })
+  );
+
+  it.live("account operations take a session and refuse an API key", () =>
+    Effect.gen(function* () {
+      const bySession = yield* Effect.flatMap(
+        Effect.promise(() => authKit.sign()),
+        (token) =>
+          Effect.promise(() =>
+            app.request(
+              "/v1/api-keys",
+              {
+                method: "POST",
+                headers: { Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ name: "Script" }),
+              },
+              env()
+            )
+          )
+      );
+      expect(bySession.status).toBe(201);
+      const byKey = yield* Effect.flatMap(keyFor(), (key) =>
+        Effect.promise(() =>
+          app.request(
+            "/v1/api-keys",
+            { headers: { Authorization: `Bearer ${key}` } },
+            env()
+          )
+        )
+      );
+      expect(byKey.status).toBe(403);
+      expect(
+        ((yield* Effect.promise(() => byKey.json())) as { code: string }).code
+      ).toBe("SESSION_REQUIRED");
+    })
+  );
+
+  it.live("the sign-in settings need no sign-in", () =>
+    Effect.gen(function* () {
+      const config = yield* Effect.promise(() =>
+        app.request("/v1/auth/config", {}, env())
+      );
+      expect(config.status).toBe(200);
+      expect(yield* Effect.promise(() => config.json())).toMatchObject({
+        primary: "workos",
+        minimumAppVersions: {
+          android: expect.any(String),
+          apple: expect.any(String),
         },
-        body: JSON.stringify({ content: "From the Android app" }),
-      },
-      env()
-    );
-    expect(created.status).toBe(200);
-    expect(vaults).toEqual([TEAK_USER]);
-    expect(documents(world, vault.cards)).toMatchObject([
-      { content: "From the Android app" },
-    ]);
-  });
+      });
+    })
+  );
 
-  test("account operations take a session and refuse an API key", async () => {
-    const bySession = await app.request(
-      "/v1/api-keys",
-      {
-        method: "POST",
-        headers: { Authorization: `Bearer ${await authKit.sign()}` },
-        body: JSON.stringify({ name: "Script" }),
-      },
-      env()
-    );
-    expect(bySession.status).toBe(201);
-    const byKey = await app.request(
-      "/v1/api-keys",
-      { headers: { Authorization: `Bearer ${await keyFor()}` } },
-      env()
-    );
-    expect(byKey.status).toBe(403);
-    expect(((await byKey.json()) as { code: string }).code).toBe(
-      "SESSION_REQUIRED"
-    );
-  });
-
-  test("the sign-in settings need no sign-in", async () => {
-    const config = await app.request("/v1/auth/config", {}, env());
-    expect(config.status).toBe(200);
-    expect(await config.json()).toMatchObject({
-      primary: "workos",
-      minimumAppVersions: {
-        android: expect.any(String),
-        apple: expect.any(String),
-      },
-    });
-  });
-
-  test("bootstrap answers for a session that already has an account", async () => {
-    const answer = await app.request(
-      "/v1/me/bootstrap",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${await authKit.sign({ email: "reader@example.com" })}`,
-        },
-        body: JSON.stringify({ platform: "android" }),
-      },
-      env()
-    );
-    expect(answer.status).toBe(200);
-    expect(await answer.json()).toEqual({
-      status: "ok",
-      teakUserId: TEAK_USER,
-    });
-  });
+  it.live("bootstrap answers for a session that already has an account", () =>
+    Effect.gen(function* () {
+      const answer = yield* Effect.flatMap(
+        Effect.promise(() => authKit.sign({ email: "reader@example.com" })),
+        (token) =>
+          Effect.promise(() =>
+            app.request(
+              "/v1/me/bootstrap",
+              {
+                method: "POST",
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify({ platform: "android" }),
+              },
+              env()
+            )
+          )
+      );
+      expect(answer.status).toBe(200);
+      expect(yield* Effect.promise(() => answer.json())).toEqual({
+        status: "ok",
+        teakUserId: TEAK_USER,
+      });
+    })
+  );
 });

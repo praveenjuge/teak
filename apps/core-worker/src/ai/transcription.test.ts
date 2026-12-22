@@ -1,5 +1,4 @@
-import { describe, expect } from "bun:test";
-import { it } from "@teak/effect-test";
+import { describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { TranscriptionModel } from "effect/ai";
 import { FILES_TRANSCRIPT_MAX_BYTES } from "../protocol";
@@ -20,19 +19,22 @@ const whisper = (answer: (sent: Sent) => unknown) => {
   const sent: Sent[] = [];
   const opened: string[] = [];
   const layer = WorkersAiTranscriptionModel.layer("whisper-test", {
-    run: async (model, input) => {
-      const audio = input.audio as {
-        body: ReadableStream;
-        contentType: string;
-      };
-      const call = {
-        contentType: audio.contentType,
-        model,
-        text: await new Response(audio.body).text(),
-      };
-      sent.push(call);
-      return answer(call);
-    },
+    run: (model, input) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          const audio = input.audio as {
+            body: ReadableStream;
+            contentType: string;
+          };
+          const call = {
+            contentType: audio.contentType,
+            model,
+            text: yield* Effect.promise(() => new Response(audio.body).text()),
+          };
+          sent.push(call);
+          return answer(call);
+        })
+      ),
     openRecording: (key) => {
       opened.push(key);
       return Effect.succeed({

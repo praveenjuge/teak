@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import { test } from "bun:test";
+import { describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { encodeDocument } from "../documents/codec";
 import { codecFor, documentTable } from "../documents/tables";
@@ -38,18 +39,22 @@ const resolveWith = (rows: Record<string, unknown>[], emailVerified = true) => {
       )
       .run(...(Object.values(encoded.row) as (string | number | null)[]));
   }
-  return Effect.runPromise(
-    resolveSessionOwner(testGlobal(fakeD1(sqlite)), WORKOS_USER, emailVerified)
+  return resolveSessionOwner(
+    testGlobal(fakeD1(sqlite)),
+    WORKOS_USER,
+    emailVerified
   );
 };
 
 describe("resolveSessionOwner", () => {
-  test("resolves the one owner of a verified session", async () => {
-    expect(await resolveWith([{}])).toEqual({
-      status: "ok",
-      teakUserId: TEAK_USER,
-    });
-  });
+  it.live("resolves the one owner of a verified session", () =>
+    Effect.gen(function* () {
+      expect(yield* resolveWith([{}])).toEqual({
+        status: "ok",
+        teakUserId: TEAK_USER,
+      });
+    })
+  );
 
   test.each([
     ["missing_mapping", [], true],
@@ -59,12 +64,16 @@ describe("resolveSessionOwner", () => {
     ["deleting_user", [{ deletionStartedAt: 1 }], true],
     ["verify_email", [{ emailVerified: false }], true],
     ["verify_email", [{}], false],
-  ] as const)("denies %s", async (reason, rows, emailVerified) => {
-    expect(
-      await resolveWith(
-        rows as unknown as Record<string, unknown>[],
-        emailVerified
-      )
-    ).toEqual({ status: "denied", reason });
-  });
+  ] as const)("denies %s", (reason, rows, emailVerified) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        expect(
+          yield* resolveWith(
+            rows as unknown as Record<string, unknown>[],
+            emailVerified
+          )
+        ).toEqual({ status: "denied", reason });
+      })
+    )
+  );
 });

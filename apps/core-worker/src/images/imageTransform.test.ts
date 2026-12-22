@@ -1,5 +1,4 @@
-import { describe, expect } from "bun:test";
-import { it } from "@teak/effect-test";
+import { describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import type { CoreEnv as Env } from "../index";
 import {
@@ -142,7 +141,7 @@ describe("Cloudflare image transformations", () => {
         handleImageRequest(
           new Request(url),
           makeEnv(),
-          async () => new Response(),
+          () => Promise.resolve(new Response()),
           NOW
         )
       );
@@ -194,7 +193,7 @@ describe("Cloudflare image transformations", () => {
         handleImageRequest(
           request,
           makeEnv(),
-          async () => new Response(null, { status: 502 }),
+          () => Promise.resolve(new Response(null, { status: 502 })),
           NOW
         )
       );
@@ -205,7 +204,7 @@ describe("Cloudflare image transformations", () => {
         handleImageRequest(
           request,
           makeEnv("image/heic"),
-          async () => new Response(null, { status: 415 }),
+          () => Promise.resolve(new Response(null, { status: 415 })),
           NOW
         )
       );

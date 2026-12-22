@@ -1,5 +1,5 @@
 import { describe, expect, it, TestClock, test } from "@teak/effect-test";
-import { Effect, Fiber, Layer } from "effect";
+import { Effect, Fiber, Layer, Result } from "effect";
 
 import {
   Asc,
@@ -23,12 +23,14 @@ const response = (
 describe("latest Apple review planning", () => {
   test("cancels and promotes the one older in-flight version", () => {
     expect(
-      planLatestReviewVersion(
-        response([
-          { id: "live", state: "READY_FOR_SALE", version: "1.0.58" },
-          { id: "old", state: "WAITING_FOR_REVIEW", version: "1.0.60" },
-        ]),
-        "1.0.61"
+      Result.getOrThrow(
+        planLatestReviewVersion(
+          response([
+            { id: "live", state: "READY_FOR_SALE", version: "1.0.58" },
+            { id: "old", state: "WAITING_FOR_REVIEW", version: "1.0.60" },
+          ]),
+          "1.0.61"
+        )
       )
     ).toEqual({
       cancelSuperseded: true,
@@ -44,12 +46,14 @@ describe("latest Apple review planning", () => {
   });
 
   test("cancels an older review without replacing an existing target", () => {
-    const plan = planLatestReviewVersion(
-      response([
-        { id: "old", state: "IN_REVIEW", version: "1.0.60" },
-        { id: "target", state: "PREPARE_FOR_SUBMISSION", version: "1.0.61" },
-      ]),
-      "1.0.61"
+    const plan = Result.getOrThrow(
+      planLatestReviewVersion(
+        response([
+          { id: "old", state: "IN_REVIEW", version: "1.0.60" },
+          { id: "target", state: "PREPARE_FOR_SUBMISSION", version: "1.0.61" },
+        ]),
+        "1.0.61"
+      )
     );
     expect(plan.cancelSuperseded).toBe(true);
     expect(plan.promoteSuperseded).toBe(false);
@@ -57,12 +61,14 @@ describe("latest Apple review planning", () => {
   });
 
   test("reuses the newest editable version when no review is active", () => {
-    const plan = planLatestReviewVersion(
-      response([
-        { id: "older", state: "DEVELOPER_REJECTED", version: "1.0.59" },
-        { id: "newer", state: "READY_FOR_REVIEW", version: "1.0.60" },
-      ]),
-      "1.0.61"
+    const plan = Result.getOrThrow(
+      planLatestReviewVersion(
+        response([
+          { id: "older", state: "DEVELOPER_REJECTED", version: "1.0.59" },
+          { id: "newer", state: "READY_FOR_REVIEW", version: "1.0.60" },
+        ]),
+        "1.0.61"
+      )
     );
     expect(plan.cancelSuperseded).toBe(false);
     expect(plan.promoteSuperseded).toBe(true);
@@ -70,11 +76,13 @@ describe("latest Apple review planning", () => {
   });
 
   test("removes and promotes a pre-existing rejected version", () => {
-    const plan = planLatestReviewVersion(
-      response([
-        { id: "rejected", state: "DEVELOPER_REJECTED", version: "1.0.60" },
-      ]),
-      "1.0.61"
+    const plan = Result.getOrThrow(
+      planLatestReviewVersion(
+        response([
+          { id: "rejected", state: "DEVELOPER_REJECTED", version: "1.0.60" },
+        ]),
+        "1.0.61"
+      )
     );
     expect(plan.promoteSuperseded).toBe(true);
     expect(plan.removeSuperseded).toBe(true);
@@ -114,11 +122,13 @@ describe("latest Apple review planning", () => {
   );
 
   test("leaves the requested version alone when it is already in review", () => {
-    const plan = planLatestReviewVersion(
-      response([
-        { id: "target", state: "WAITING_FOR_REVIEW", version: "1.0.61" },
-      ]),
-      "1.0.61"
+    const plan = Result.getOrThrow(
+      planLatestReviewVersion(
+        response([
+          { id: "target", state: "WAITING_FOR_REVIEW", version: "1.0.61" },
+        ]),
+        "1.0.61"
+      )
     );
     expect(plan.cancelSuperseded).toBe(false);
     expect(plan.promoteSuperseded).toBe(false);
@@ -161,18 +171,24 @@ describe("latest Apple review planning", () => {
 
   test("fails closed for ambiguous or non-latest requests", () => {
     expect(() =>
-      planLatestReviewVersion(
-        response([
-          { id: "one", state: "WAITING_FOR_REVIEW", version: "1.0.59" },
-          { id: "two", state: "IN_REVIEW", version: "1.0.60" },
-        ]),
-        "1.0.61"
+      Result.getOrThrow(
+        planLatestReviewVersion(
+          response([
+            { id: "one", state: "WAITING_FOR_REVIEW", version: "1.0.59" },
+            { id: "two", state: "IN_REVIEW", version: "1.0.60" },
+          ]),
+          "1.0.61"
+        )
       )
     ).toThrow("Multiple older App Store versions");
     expect(() =>
-      planLatestReviewVersion(
-        response([{ id: "newer", state: "READY_FOR_SALE", version: "1.0.62" }]),
-        "1.0.61"
+      Result.getOrThrow(
+        planLatestReviewVersion(
+          response([
+            { id: "newer", state: "READY_FOR_SALE", version: "1.0.62" },
+          ]),
+          "1.0.61"
+        )
       )
     ).toThrow("newer than requested");
   });

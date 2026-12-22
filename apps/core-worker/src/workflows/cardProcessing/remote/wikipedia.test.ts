@@ -1,5 +1,5 @@
-import { describe, expect, test } from "bun:test";
-import { it, runTest } from "@teak/effect-test";
+import { test } from "bun:test";
+import { describe, expect, it, runTest } from "@teak/effect-test";
 import { Effect } from "effect";
 import { richSiteJson } from "../../../test/richSites";
 import { jsonResponse, socialFetch } from "../../../test/socialFetch";
@@ -45,7 +45,7 @@ describe("parseWikipediaUrl", () => {
     expect(parseWikipediaUrl(url)).toBeNull();
   });
 
-  test("keeps a title with slashes or dots in one path segment", () => {
+  it("keeps a title with slashes or dots in one path segment", () => {
     expect(
       wikipediaSummaryUrl({ lang: "en", title: "../../v1/page/../x" })
     ).toBe(
@@ -142,8 +142,10 @@ describe("fetchWikipediaDetails", () => {
             : jsonResponse({ description: "secret" }),
         { addresses: ["93.184.216.34"] }
       );
-      const resolveDns = async (hostname: string) =>
-        hostname === "internal.example" ? ["10.0.0.5"] : ["93.184.216.34"];
+      const resolveDns = (hostname: string) =>
+        Promise.resolve(
+          hostname === "internal.example" ? ["10.0.0.5"] : ["93.184.216.34"]
+        );
 
       expect(
         yield* wikipediaDetails(ARTICLE, { ...deps, resolveDns })

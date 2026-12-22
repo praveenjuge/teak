@@ -83,11 +83,15 @@ const changeCards = (action: "add" | "remove"): V1Write =>
 /** POST /v1/folders/{folderId}/rule-runs/{runId}/undo. */
 const undoFolderRuleRunV1: V1Write = Effect.fn("v1.undoFolderRuleRun")(
   function* (call) {
-    const run = yield* vaultWrite(call.stores, call.prepare, (ctx) => {
-      const folderId = folderIdOf(call);
-      requireFolderForUser(ctx, folderId);
-      return undoFolderRuleRun(ctx, folderId, call.params.runId);
-    });
+    const run = yield* vaultWrite(
+      call.stores,
+      call.prepare,
+      Effect.fnUntraced(function* (ctx) {
+        const folderId = folderIdOf(call);
+        yield* requireFolderForUser(ctx, folderId);
+        return yield* undoFolderRuleRun(ctx, folderId, call.params.runId);
+      })
+    );
     return { status: 200, body: serializeFolderRuleRun(run) };
   }
 );
@@ -105,7 +109,7 @@ const restoreFolderV1: V1Write = Effect.fn("v1.restoreFolder")(
 /** PUT /v1/cards/{cardId}/folders (a Teak app's session only). */
 const setCardFoldersV1: V1Write = Effect.fn("v1.setCardFolders")(
   function* (call) {
-    const { folderIds } = decodeInput(SetCardFoldersRequest, call.body);
+    const { folderIds } = yield* decodeInput(SetCardFoldersRequest, call.body);
     const next = yield* vaultWrite(call.stores, call.prepare, (ctx) =>
       setCardFolders(ctx, call.params.cardId, folderIds)
     );

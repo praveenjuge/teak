@@ -1,26 +1,32 @@
-import { Effect } from "effect";
+import { Cause, Effect, type Exit, References, Result } from "effect";
 import type { Fragment, Statement } from "effect/sql/Statement";
 import type { Row, StoredDocument } from "../documents/codec";
 import type { VaultDb } from "../reads/context";
 import { documentsOfRows, tableNameOf } from "../reads/documents";
 import type { AnyTable } from "../schema/table";
 
-// Vault queries on Effect SQL. A Durable Object's SQLite answers
-// synchronously, so a statement runs in place (`Effect.runSync`), inside the
-// caller's `transactionSync` where there is one: reads and writes keep their
-// synchronous shape. A failed statement throws its `SqlError`.
+// Vault queries on Effect SQL. A Durable Object's SQLite answers in place, so
+// none of these waits, and a write runs them all inside one transaction
+// (`writes/transaction.ts`). A failed statement is a bug, not an answer: it's
+// a defect, its `SqlError`.
 
-export const vaultRun = <A, E>(statement: Effect.Effect<A, E>): A =>
-  Effect.runSync(statement);
+/** A statement run on the vault, without a span of its own. */
+export const vaultRun = <A, E>(
+  statement: Effect.Effect<A, E>
+): Effect.Effect<A> =>
+  statement.pipe(
+    Effect.provideService(References.TracerEnabled, false),
+    Effect.orDie
+  );
 
 export const vaultRows = <A extends object = Row>(
   statement: Statement<A>
-): readonly A[] => Effect.runSync(statement);
+): Effect.Effect<readonly A[]> => vaultRun(statement);
 
 export const vaultQuery = <A extends object = Row>(
   vault: Pick<VaultDb, "sql">,
   query: Fragment
-): readonly A[] => {
+): Effect.Effect<readonly A[]> => {
   const { sql } = vault;
   return vaultRows(sql<A>`${query}`);
 };
@@ -28,25 +34,24 @@ export const vaultQuery = <A extends object = Row>(
 export const vaultExec = (
   vault: Pick<VaultDb, "sql">,
   statement: Fragment
-): void => {
-  vaultQuery(vault, statement);
-};
+): Effect.Effect<void> => Effect.asVoid(vaultQuery(vault, statement));
 
 export const vaultRow = <A extends object = Row>(
   statement: Statement<A>
-): A | undefined => vaultRows(statement)[0];
+): Effect.Effect<A | undefined> =>
+  Effect.map(vaultRows(statement), (rows) => rows[0]);
 
 export const vaultDocuments = <D = StoredDocument>(
   vault: Pick<VaultDb, "sql">,
   table: AnyTable,
   rest?: Fragment
-): D[] => {
+): Effect.Effect<D[]> => {
   const { sql } = vault;
-  return documentsOfRows<D>(
-    table,
+  return Effect.map(
     vaultRows<Row>(
       sql<Row>`SELECT * FROM ${sql(tableNameOf(table))} ${rest ?? sql``}`
-    )
+    ),
+    (rows) => documentsOfRows<D>(table, rows)
   );
 };
 
@@ -54,13 +59,31 @@ export const vaultDocument = <D = StoredDocument>(
   vault: Pick<VaultDb, "sql">,
   table: AnyTable,
   rest?: Fragment
-): D | null => vaultDocuments<D>(vault, table, rest)[0] ?? null;
+): Effect.Effect<D | null> =>
+  Effect.map(
+    vaultDocuments<D>(vault, table, rest),
+    (found) => found[0] ?? null
+  );
 
 export const vaultDocumentById = <D = StoredDocument>(
   vault: Pick<VaultDb, "sql">,
   table: AnyTable,
   id: string
-): D | null => {
+): Effect.Effect<D | null> => {
   const { sql } = vault;
   return vaultDocument<D>(vault, table, sql`WHERE id = ${id} LIMIT 1`);
 };
+
+/**
+ * What `work` answered, or what stopped it: a refusal, or the bug behind a
+ * defect. For work that goes on when a part of it can't, a bulk write's card
+ * or a task.
+ */
+export const outcomeOf = <A, E, R>(
+  work: Effect.Effect<A, E, R>
+): Effect.Effect<Result.Result<A, unknown>, never, R> =>
+  Effect.map(Effect.exit(work), (exit: Exit.Exit<A, E>) =>
+    exit._tag === "Success"
+      ? Result.succeed(exit.value)
+      : Result.fail(Cause.squash(exit.cause))
+  );

@@ -1,18 +1,24 @@
 import { DEFAULT_LOCALE, isSupportedLocale } from "@teak/i18n/locales";
+import { Effect } from "effect";
 import type { VaultDb } from "../reads/context";
 import { deleteMeta, readMeta, writeMeta } from "./meta";
 
 const LOCALE_KEY = "locale";
 
-export const readLocale = (vault: VaultDb): string => {
-  const stored = readMeta(vault, LOCALE_KEY);
+export const readLocale = Effect.fnUntraced(function* (
+  vault: VaultDb
+): Effect.fn.Return<string> {
+  const stored = yield* readMeta(vault, LOCALE_KEY);
   return isSupportedLocale(stored) ? stored : DEFAULT_LOCALE;
-};
+});
 
-export const writeLocale = (vault: VaultDb, locale: string) => {
-  writeMeta(vault, LOCALE_KEY, locale);
-};
+export const writeLocale = Effect.fnUntraced(function* (
+  vault: VaultDb,
+  locale: string
+) {
+  yield* writeMeta(vault, LOCALE_KEY, locale);
+});
 
-export const clearLocale = (vault: VaultDb) => {
-  deleteMeta(vault, LOCALE_KEY);
-};
+export const clearLocale = Effect.fnUntraced(function* (vault: VaultDb) {
+  yield* deleteMeta(vault, LOCALE_KEY);
+});

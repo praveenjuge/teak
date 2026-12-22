@@ -96,7 +96,7 @@ const uploadAndCreateCard = accountWrite(
       return signedOut;
     }
     return Effect.gen(function* () {
-      const validated = validateUploadRequest({
+      const validated = yield* validateUploadRequest({
         fileName: args.fileName,
         fileSize: args.fileSize,
         mimeType: args.fileType,
@@ -106,9 +106,11 @@ const uploadAndCreateCard = accountWrite(
         !isMarkdownFileName(validated.fileName) &&
         args.cardType !== validated.format.cardType
       ) {
-        throw refuse(
-          "TYPE_MISMATCH",
-          `Uploaded file does not match expected ${args.cardType} type`
+        return yield* Effect.fail(
+          refuse(
+            "TYPE_MISMATCH",
+            `Uploaded file does not match expected ${args.cardType} type`
+          )
         );
       }
       yield* bg.writing(ensureCardQuotaAvailable);
@@ -208,25 +210,29 @@ const createPageSnapshotUpload: V1Write = Effect.fn(
     );
   }
   const bg = v1Background(call);
-  const key = yield* bg.writing((ctx) => {
-    const allowed = spendLimit(ctx, "pageSnapshotUploads", {
-      key: ctx.teakUserId,
-    });
-    if (!allowed.ok) {
-      throw appError({
-        code: "RATE_LIMITED",
-        limit: RATE_LIMIT_CONFIG.pageSnapshotUploads.capacity,
-        message: "Too many page snapshots. Try again in a minute.",
-        retryAt: ctx.now + allowed.retryAfter,
-      } as Value);
-    }
-    return buildCardObjectKey({
-      envPrefix: parseFilesKeyPrefix(ctx.env.R2_KEY_PREFIX),
-      userId: ctx.teakUserId,
-      cardId: FILES_PENDING_CARD_SEGMENT,
-      role: PAGE_SNAPSHOT_ROLE,
-    });
-  });
+  const key = yield* bg.writing(
+    Effect.fnUntraced(function* (ctx) {
+      const allowed = yield* spendLimit(ctx, "pageSnapshotUploads", {
+        key: ctx.teakUserId,
+      });
+      if (!allowed.ok) {
+        return yield* Effect.fail(
+          appError({
+            code: "RATE_LIMITED",
+            limit: RATE_LIMIT_CONFIG.pageSnapshotUploads.capacity,
+            message: "Too many page snapshots. Try again in a minute.",
+            retryAt: ctx.now + allowed.retryAfter,
+          } as Value)
+        );
+      }
+      return buildCardObjectKey({
+        envPrefix: parseFilesKeyPrefix(ctx.env.R2_KEY_PREFIX),
+        userId: ctx.teakUserId,
+        cardId: FILES_PENDING_CARD_SEGMENT,
+        role: PAGE_SNAPSHOT_ROLE,
+      });
+    })
+  );
   yield* pendingUploadRegistered(bg, key).pipe(
     Effect.mapError((error) =>
       error instanceof Error && error.message === "account_storage_write_denied"

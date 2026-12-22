@@ -9,11 +9,12 @@ import { formatSearchQualifier } from "@teak/shared/search/qualifiers";
 import { parseShuffleSeed } from "@teak/shared/search/shuffle";
 import { parsePaletteHex } from "@teak/shared/utils/colorUtils";
 import { parseTimeSearchQuery } from "@teak/shared/utils/timeSearch";
+import { Effect, Result } from "effect";
 import type { CardListInput, CardSort, CardType, SearchMode } from "teak-sdk";
 import { parsed, repeated, text, toggle } from "./commandKit";
 import { InvalidArgumentError } from "./errors";
 import { cliLocale, text as message } from "./i18n";
-import { warn } from "./runtime";
+import { printWarning } from "./runtime";
 
 const CARD_TYPES = CARD_LIST_PARAMS.type.values;
 const CARD_SORTS = CARD_LIST_PARAMS.sort.values;
@@ -24,12 +25,17 @@ const WHOLE_NUMBER_REGEX = /^\d+$/;
 const wholeNumber = (value: string) =>
   WHOLE_NUMBER_REGEX.test(value.trim()) ? Number(value) : Number.NaN;
 
-export const parseLimit = (value: string) => {
-  const parsed = wholeNumber(value);
-  if (!Number.isSafeInteger(parsed) || parsed < 1) {
-    throw new InvalidArgumentError(message("options.limit.invalid"));
-  }
-  return parsed;
+/** A flag's value as the command reads it, or why it can't. */
+export type Parsed<A> = Result.Result<A, InvalidArgumentError>;
+
+const refuse = (reason: string) =>
+  Result.fail(new InvalidArgumentError(reason));
+
+export const parseLimit = (value: string): Parsed<number> => {
+  const limit = wholeNumber(value);
+  return Number.isSafeInteger(limit) && limit >= 1
+    ? Result.succeed(limit)
+    : refuse(message("options.limit.invalid"));
 };
 
 const RELATIVE_TIME_REGEX = /^(\d+)\s*(s|m|h|d|w)$/i;
@@ -48,41 +54,37 @@ const UNIT_MS: Record<string, number> = {
  * relative age such as 30m, 2h, 3d or 1w (that long ago), or a millisecond
  * timestamp.
  */
-export const parseTime = (value: string, now = Date.now()) => {
-  const text = value.trim();
-  const whole = wholeNumber(text);
+export const parseTime = (value: string, now = Date.now()): Parsed<number> => {
+  const written = value.trim();
+  const whole = wholeNumber(written);
   if (Number.isSafeInteger(whole)) {
-    return whole;
+    return Result.succeed(whole);
   }
-  const relative = RELATIVE_TIME_REGEX.exec(text);
+  const relative = RELATIVE_TIME_REGEX.exec(written);
   if (relative) {
-    return (
+    return Result.succeed(
       now -
-      Number(relative[1]) * (UNIT_MS[(relative[2] ?? "").toLowerCase()] ?? 0)
+        Number(relative[1]) * (UNIT_MS[(relative[2] ?? "").toLowerCase()] ?? 0)
     );
   }
-  const parsed = ISO_DATE_REGEX.test(text) ? Date.parse(text) : Number.NaN;
-  if (Number.isFinite(parsed) && parsed >= 0) {
-    return parsed;
-  }
-  throw new InvalidArgumentError(message("options.time.invalid"));
+  const date = ISO_DATE_REGEX.test(written) ? Date.parse(written) : Number.NaN;
+  return Number.isFinite(date) && date >= 0
+    ? Result.succeed(date)
+    : refuse(message("options.time.invalid"));
 };
 
-export const parseSince = (value: string) => parseTime(value);
-
-export const parseTimestamp = (value: string) => parseTime(value);
+const parseTimestamp = (value: string) => parseTime(value);
 
 const DURATION_REGEX = /^(\d+)\s*(s|m|h)?$/i;
 
-export const parseDuration = (value: string) => {
+export const parseDuration = (value: string): Parsed<number> => {
   const match = DURATION_REGEX.exec(value.trim());
   const ms = match
     ? Number(match[1]) * (UNIT_MS[(match[2] ?? "s").toLowerCase()] ?? 0)
     : 0;
-  if (!(Number.isSafeInteger(ms) && ms > 0)) {
-    throw new InvalidArgumentError(message("options.timeout.invalid"));
-  }
-  return ms;
+  return Number.isSafeInteger(ms) && ms > 0
+    ? Result.succeed(ms)
+    : refuse(message("options.timeout.invalid"));
 };
 
 export const DEFAULT_WAIT_TIMEOUT_MS = 10 * 60_000;
@@ -97,48 +99,43 @@ export const formatDuration = (ms: number) => {
   return `${Math.ceil(ms / 1000)}s`;
 };
 
-export const parseType = (value: string): CardType => {
-  if (!(CARD_TYPES as readonly string[]).includes(value)) {
-    throw new InvalidArgumentError(
-      message("options.oneOf", { name: "type", values: CARD_TYPES.join(", ") })
-    );
-  }
-  return value as CardType;
-};
+export const parseType = (value: string): Parsed<CardType> =>
+  (CARD_TYPES as readonly string[]).includes(value)
+    ? Result.succeed(value as CardType)
+    : refuse(
+        message("options.oneOf", {
+          name: "type",
+          values: CARD_TYPES.join(", "),
+        })
+      );
 
 export const oneOf =
-  (name: string, values: readonly string[]) =>
-  (value: string): string => {
+  <const Value extends string>(name: string, values: readonly Value[]) =>
+  (value: string): Parsed<Value> => {
     const normalized = value.trim().toLowerCase();
-    if (!values.includes(normalized)) {
-      throw new InvalidArgumentError(
-        message("options.oneOf", { name, values: values.join(", ") })
-      );
-    }
-    return normalized;
+    const known = values.find((candidate) => candidate === normalized);
+    return known === undefined
+      ? refuse(message("options.oneOf", { name, values: values.join(", ") }))
+      : Result.succeed(known);
   };
 
-const parseHex = (value: string) => {
-  if (!/^#?(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value.trim())) {
-    throw new InvalidArgumentError(message("options.hex.invalid"));
-  }
-  return value.trim();
-};
+const parseHex = (value: string): Parsed<string> =>
+  /^#?(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value.trim())
+    ? Result.succeed(value.trim())
+    : refuse(message("options.hex.invalid"));
 
-export const parsePaletteColor = (value: string) => {
+export const parsePaletteColor = (value: string): Parsed<string> => {
   const hex = parsePaletteHex(value);
-  if (!hex) {
-    throw new InvalidArgumentError(message("options.paletteColor.invalid"));
-  }
-  return hex;
+  return hex
+    ? Result.succeed(hex)
+    : refuse(message("options.paletteColor.invalid"));
 };
 
 export const parseDateRange = (value: string, now?: Date) => {
-  const parsed = parseTimeSearchQuery(value, { now });
-  if (!parsed) {
-    throw new InvalidArgumentError(message("options.date.invalid"));
-  }
-  return parsed.range;
+  const found = parseTimeSearchQuery(value, { now });
+  return found
+    ? Result.succeed(found.range)
+    : refuse(message("options.date.invalid"));
 };
 
 const listed = (values: readonly string[]) =>
@@ -149,32 +146,28 @@ const listed = (values: readonly string[]) =>
 const isCardSort = (value: unknown): value is CardSort =>
   (CARD_SORTS as readonly unknown[]).includes(value);
 
-export const parseSort = (value: string): CardSort => {
-  if (!isCardSort(value)) {
-    throw new InvalidArgumentError(
-      message("options.mustBe", { name: "sort", values: listed(CARD_SORTS) })
-    );
-  }
-  return value;
-};
+export const parseSort = (value: string): Parsed<CardSort> =>
+  isCardSort(value)
+    ? Result.succeed(value)
+    : refuse(
+        message("options.mustBe", { name: "sort", values: listed(CARD_SORTS) })
+      );
 
-export const parseMode = (value: string): SearchMode => {
-  if (!(SEARCH_MODES as readonly string[]).includes(value)) {
-    throw new InvalidArgumentError(
-      message("options.mustBe", { name: "mode", values: listed(SEARCH_MODES) })
-    );
-  }
-  return value as SearchMode;
-};
+export const parseMode = (value: string): Parsed<SearchMode> =>
+  (SEARCH_MODES as readonly string[]).includes(value)
+    ? Result.succeed(value as SearchMode)
+    : refuse(
+        message("options.mustBe", {
+          name: "mode",
+          values: listed(SEARCH_MODES),
+        })
+      );
 
-export const parseSeed = (value: string): number => {
+export const parseSeed = (value: string): Parsed<number> => {
   const seed = parseShuffleSeed(value.trim());
-  if (seed === undefined) {
-    throw new InvalidArgumentError(
-      message("options.seed.invalid", { max: MAX_SHUFFLE_SEED })
-    );
-  }
-  return seed;
+  return seed === undefined
+    ? refuse(message("options.seed.invalid", { max: MAX_SHUFFLE_SEED }))
+    : Result.succeed(seed);
 };
 
 /** `--all` stops here and says how to continue, so a listing can't run forever. */
@@ -186,16 +179,21 @@ export const hiddenCursorFlag = () =>
     metavar: "CURSOR",
   });
 
+/** Where a listing continues from: `--next`, or its old name `--cursor`. */
 export const cursorOption = (input: object) => {
-  const options = input as Record<string, unknown>;
-  if (typeof options.next === "string") {
-    return options.next;
+  const { cursor, next } = input as Record<string, unknown>;
+  if (typeof next === "string") {
+    return next;
   }
-  if (typeof options.cursor !== "string") {
-    return;
-  }
-  warn(message("options.cursor.renamed"), { json: options.json === true });
-  return options.cursor;
+  return typeof cursor === "string" ? cursor : undefined;
+};
+
+/** Says that `--cursor` is now `--next`, when a listing used it. */
+export const warnRenamedCursor = (input: object) => {
+  const { cursor, json, next } = input as Record<string, unknown>;
+  return typeof next !== "string" && typeof cursor === "string"
+    ? printWarning(message("options.cursor.renamed"), { json: json === true })
+    : Effect.void;
 };
 
 const strings = (value: unknown): string[] | undefined =>
@@ -271,9 +269,14 @@ const listFlags = () => ({
   type: repeated("type", message("options.type.help"), parseType, {
     metavar: "type",
   }),
-  tag: repeated("tag", message("options.tag.help"), (value) => value.trim(), {
-    metavar: "tag",
-  }),
+  tag: repeated(
+    "tag",
+    message("options.tag.help"),
+    (value) => Result.succeed(value.trim()),
+    {
+      metavar: "tag",
+    }
+  ),
   favorited: toggle("favorited", message("options.favorited.help")),
   pinned: toggle("pinned", message("options.pinned.help")),
   trashed: toggle("trashed", message("options.trashed.help")),

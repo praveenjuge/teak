@@ -1,6 +1,5 @@
 import { Cause, Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { tryCall } from "../../boundary/call";
 import { accountDeletion, vaultIsDeleting } from "../account/deletion";
 import { alarmJobs, nextAlarmJobAt } from "../background/alarm";
 import { backgroundContext } from "../background/context";
@@ -48,9 +47,6 @@ export const SEARCH_INDEXES = ["card_search_fts", "card_text_fts"] as const;
 
 const RECOVERY_PENDING_KEY = "recovery_pending";
 
-export const legacy = <A>(run: () => A | PromiseLike<A>): Effect.Effect<A> =>
-  tryCall({ try: run, catch: (cause) => cause }).pipe(Effect.orDie);
-
 export const wake = Effect.fn("UserVault.wake")(function* () {
   const { sqlClient } = yield* VaultStorage;
   yield* migrateVault.pipe(
@@ -59,9 +55,7 @@ export const wake = Effect.fn("UserVault.wake")(function* () {
     Effect.orDie
   );
   const now = yield* Clock.currentTimeMillis;
-  yield* Effect.sync(() =>
-    addMeta({ sql: sqlClient }, "created_at", String(now))
-  );
+  yield* addMeta({ sql: sqlClient }, "created_at", String(now));
 });
 
 export const owner = Effect.gen(function* () {
@@ -84,7 +78,7 @@ export const rememberOwner = Effect.fn("UserVault.rememberOwner")(function* (
 
 export const deleting = Effect.gen(function* () {
   const storage = yield* VaultStorage;
-  return yield* Effect.sync(() => vaultIsDeleting(storage.stores()));
+  return yield* vaultIsDeleting(storage.stores());
 });
 
 export const appliedMigrations = Effect.gen(function* () {
@@ -119,9 +113,11 @@ export const armAlarm = Effect.fn("UserVault.armAlarm")(function* (
   const stores = storage.stores();
   const now = yield* Clock.currentTimeMillis;
   const deletingAt =
-    deletionAt !== null && vaultIsDeleting(stores) ? (deletionAt ?? now) : null;
+    deletionAt !== null && (yield* vaultIsDeleting(stores))
+      ? (deletionAt ?? now)
+      : null;
   const jobsAt = (yield* owner)
-    ? nextAlarmJobAt({
+    ? yield* nextAlarmJobAt({
         docs: new VaultDocs(stores.vault),
         env,
         now,
@@ -372,9 +368,7 @@ export const restoreToBookmark = Effect.fn("UserVault.restoreToBookmark")(
     const storage = yield* VaultStorage;
     const undo = yield* storage.restoreOnRestart(bookmark);
     const now = String(yield* Clock.currentTimeMillis);
-    yield* Effect.sync(() =>
-      writeMeta({ sql: storage.sqlClient }, RECOVERY_PENDING_KEY, now)
-    );
+    yield* writeMeta({ sql: storage.sqlClient }, RECOVERY_PENDING_KEY, now);
     return { undo };
   }
 );
@@ -388,8 +382,9 @@ export const reconcileAfterRecovery = Effect.fn(
   "UserVault.reconcileAfterRecovery"
 )(function* (before: ReturnType<typeof vectorLedger>) {
   const storage = yield* VaultStorage;
-  const stillPending = yield* Effect.sync(() =>
-    deleteMeta({ sql: storage.sqlClient }, RECOVERY_PENDING_KEY)
+  const stillPending = yield* deleteMeta(
+    { sql: storage.sqlClient },
+    RECOVERY_PENDING_KEY
   );
   if (stillPending) {
     return { applied: false } as const;

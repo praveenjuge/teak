@@ -17,7 +17,7 @@ import {
   verifyReleaseProof,
 } from "../../release/apple-release-proof.ts";
 import { gh } from "../../release/gh.ts";
-import { attempt, pollUntil } from "../../release/release-cli.ts";
+import { checked, pollUntil } from "../../release/release-cli.ts";
 import { env, exec, optionalEnv, output, summary } from "../actions.ts";
 import { uploadAssets } from "../release-assets.ts";
 import {
@@ -493,7 +493,7 @@ export const prove = Effect.fn("apple.prove")(function* () {
       "appStoreVersionForReview",
     ]),
   });
-  const proof = yield* attempt(() =>
+  const proof = yield* checked(
     verifyReleaseProof({
       versionList: versionList.reply as AscDocument,
       versionView: views.versionView as AscDocument,
@@ -507,7 +507,7 @@ export const prove = Effect.fn("apple.prove")(function* () {
   const artifactSha = prior === undefined ? yield* env("PACKAGE_SHA") : "";
   const ascVersion = yield* env("ASC_VERSION");
   const workflow = `${yield* env("GITHUB_SERVER_URL")}/${yield* env("GITHUB_REPOSITORY")}/actions/runs/${yield* env("GITHUB_RUN_ID")}`;
-  const manifest = yield* attempt(() =>
+  const manifest = yield* checked(
     createReleaseManifest({
       proof,
       prior: prior as Partial<ReleaseManifest> | undefined,

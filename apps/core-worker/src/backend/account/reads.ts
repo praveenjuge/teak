@@ -42,24 +42,24 @@ const minimumVersion = (raw: string | undefined, fallback: string) => {
   return value && parseAppVersion(value) ? value : fallback;
 };
 
-const connectClients = (ctx: Pick<ReadContext, "env">) => {
-  const { env } = ctx;
+const connectClients = Effect.fnUntraced(function* ({
+  env,
+}: Pick<ReadContext, "env">) {
   const configured: Record<string, string | undefined> = {
     cli: env.WORKOS_CONNECT_CLI_CLIENT_ID,
     raycast: env.WORKOS_CONNECT_RAYCAST_CLIENT_ID,
     chrome: env.WORKOS_CONNECT_CHROME_CLIENT_ID,
     firefox: env.WORKOS_CONNECT_FIREFOX_CLIENT_ID,
   };
-  return OAUTH_SURFACES.map((surface) => {
+  return yield* Effect.forEach(OAUTH_SURFACES, (surface) => {
     const clientId = configured[surface];
-    if (!(clientId && WORKOS_CLIENT_ID.test(clientId))) {
-      throw new Error(
-        `Missing or invalid WorkOS Connect client for ${surface}.`
-      );
-    }
-    return [surface, clientId] as const;
+    return clientId && WORKOS_CLIENT_ID.test(clientId)
+      ? Effect.succeed([surface, clientId] as const)
+      : Effect.die(
+          new Error(`Missing or invalid WorkOS Connect client for ${surface}.`)
+        );
   });
-};
+});
 
 const CONNECTION_NAMES: Record<string, string> = {
   cli: "Teak CLI",
@@ -82,12 +82,12 @@ const listConnections = Effect.fn("account.listConnections")(function* (
     return yield* Effect.fail(new Error("Invalid page size"));
   }
   const labels = new Map(
-    connectClients(ctx).map(([surface, clientId]) => [
+    (yield* connectClients(ctx)).map(([surface, clientId]) => [
       clientId,
       CONNECTION_NAMES[surface],
     ])
   );
-  const start = decodePageCursor<ConsentPosition>(cursor);
+  const start = yield* decodePageCursor<ConsentPosition>(cursor);
   if (start === "end") {
     return lastPage([]);
   }
@@ -188,7 +188,9 @@ export const ACCOUNT_READS: AppReads = {
       ? listApiKeys(ctx.global, teakUserId)
       : Effect.succeed([]);
   }),
-  "auth:getAuthMode": appRead(Schema.Struct({}), (ctx) => authConfig(ctx)),
+  "auth:getAuthMode": appRead(Schema.Struct({}), (ctx) =>
+    Effect.succeed(authConfig(ctx))
+  ),
 
   "auth:getAuthUser": appRead(Schema.Struct({}), (ctx) => profileOf(ctx)),
 
@@ -219,14 +221,14 @@ export const ACCOUNT_READS: AppReads = {
       }
       return {
         hasPremium: false,
-        canCreateCard: readFreeCardAllowance(ctx).canCreateCard,
+        canCreateCard: (yield* readFreeCardAllowance(ctx)).canCreateCard,
       };
     })
   ),
 
-  "billing:getBillingStatus": appRead(Schema.Struct({}), (ctx) => ({
-    enabled: !billingDisabled(ctx),
-  })),
+  "billing:getBillingStatus": appRead(Schema.Struct({}), (ctx) =>
+    Effect.succeed({ enabled: !billingDisabled(ctx) })
+  ),
 
   "billing:getSubscriptionStatus": appRead(Schema.Struct({}), (ctx) =>
     ctx.teakUserId && !billingDisabled(ctx)
@@ -237,8 +239,11 @@ export const ACCOUNT_READS: AppReads = {
       : Effect.succeed(null)
   ),
 
-  "settings/preferences:getPreferences": appRead(Schema.Struct({}), (ctx) =>
-    ctx.teakUserId ? { locale: readAccountLocale(ctx) } : null
+  "settings/preferences:getPreferences": appRead(
+    Schema.Struct({}),
+    Effect.fnUntraced(function* (ctx) {
+      return ctx.teakUserId ? { locale: yield* readAccountLocale(ctx) } : null;
+    })
   ),
 
   "inbound/settings:getMine": appRead(Schema.Struct({}), (ctx) =>
@@ -253,11 +258,14 @@ export const ACCOUNT_READS: AppReads = {
     (ctx, args) => listConnections(ctx, args.paginationOpts)
   ),
 
-  "card/vaultSetup:getVaultSetup": appRead(Schema.Struct({}), (ctx) => {
-    if (!ctx.teakUserId) {
-      return null;
-    }
-    const startedAt = vaultSetupStartedAt(ctx.vault);
-    return startedAt === null ? null : { startedAt, status: "running" };
-  }),
+  "card/vaultSetup:getVaultSetup": appRead(
+    Schema.Struct({}),
+    Effect.fnUntraced(function* (ctx) {
+      if (!ctx.teakUserId) {
+        return null;
+      }
+      const startedAt = yield* vaultSetupStartedAt(ctx.vault);
+      return startedAt === null ? null : { startedAt, status: "running" };
+    })
+  ),
 };

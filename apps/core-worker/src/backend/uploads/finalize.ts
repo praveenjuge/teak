@@ -1,8 +1,6 @@
 import type { CardCreationSource } from "@teak/shared/analytics";
 import type { CardType } from "@teak/shared/constants";
 import {
-  FileFormatValidationError,
-  fileUploadErrorCode,
   inferFileFormat,
   isGenericMimeType,
   MAX_FILE_SIZE,
@@ -22,7 +20,7 @@ import {
   buildInitialProcessingStatus,
   stageCompleted,
 } from "@teak/shared/processingStatus";
-import { Effect, Result } from "effect";
+import { Effect } from "effect";
 import {
   checkEmailAttachmentClaim,
   completeEmailAttachment,
@@ -36,13 +34,20 @@ import { coreOp, isCoreConfigured } from "../background/core";
 import { insertCard, type NewCard } from "../cards/cardWrites";
 import { authorizeCardSave } from "../cards/createCard";
 import { assertCardCapacity } from "../cards/usage";
+import type { ReadError } from "../reads/appApi";
 import { vaultRun } from "../vault/vaultSql";
-import { errorCode, refuse, type WriteContext } from "../writes/context";
+import {
+  checked,
+  errorCode,
+  refuse,
+  type WriteContext,
+} from "../writes/context";
 import {
   queueCardOutcome,
   queueCardProcessing,
   queueObjectDeletion,
 } from "../writes/outbox";
+import { fileRefusal } from "./mint";
 
 export interface FinalizeArgs {
   additionalMetadata?: unknown;
@@ -59,9 +64,6 @@ export interface FinalizeArgs {
   source?: CardCreationSource;
   tags?: string[];
 }
-
-const fileError = (error: FileFormatValidationError) =>
-  refuse(fileUploadErrorCode(error), error.message);
 
 const normalizeMimeType = (value?: string): string | undefined => {
   const normalized = value?.split(";", 1)[0]?.trim().toLowerCase();
@@ -81,21 +83,20 @@ const userPrefix = (env: BackgroundContext["env"], userId: string) =>
   `${filesCardKeyPrefix(parseFilesKeyPrefix(env.R2_KEY_PREFIX), userId)}/`;
 
 /** `validateFinalizeUpload`: the name, key, ETag, size and type a client claims. */
-export const validateFinalizeUpload = (
+export const validateFinalizeUpload = Effect.fnUntraced(function* (
   ownKeyPrefix: string,
   args: FinalizeArgs
-) => {
-  const fileNameResult = Result.try(() => validateFileName(args.fileName));
-  if (Result.isFailure(fileNameResult)) {
-    const error = fileNameResult.failure;
-
-    throw error instanceof FileFormatValidationError ? fileError(error) : error;
-  }
-  const fileName: string = fileNameResult.success;
+) {
+  const fileName = yield* checked(
+    () => validateFileName(args.fileName),
+    fileRefusal
+  );
   if (!args.fileKey.startsWith(ownKeyPrefix)) {
-    throw refuse(
-      "INVALID_STORAGE_KEY",
-      "Uploaded file key does not belong to the current user"
+    return yield* Effect.fail(
+      refuse(
+        "INVALID_STORAGE_KEY",
+        "Uploaded file key does not belong to the current user"
+      )
     );
   }
   const fileEtag = args.fileEtag?.startsWith("W/")
@@ -105,7 +106,9 @@ export const validateFinalizeUpload = (
     fileEtag !== undefined &&
     !/^"?[A-Za-z0-9+/=_-]{1,128}"?$/u.test(fileEtag)
   ) {
-    throw refuse("INVALID_INPUT", "Uploaded file ETag is invalid");
+    return yield* Effect.fail(
+      refuse("INVALID_INPUT", "Uploaded file ETag is invalid")
+    );
   }
   const markdown = isMarkdownFileName(fileName);
   const maxBytes = markdown ? MARKDOWN_CONTENT_MAX_BYTES : MAX_FILE_SIZE;
@@ -115,22 +118,20 @@ export const validateFinalizeUpload = (
     args.fileSize < 0 ||
     args.fileSize > maxBytes
   ) {
-    throw refuse(
-      markdown ? "CONTENT_TOO_LARGE" : "FILE_TOO_LARGE",
-      `Uploaded file must not exceed ${maxBytes} bytes`
+    return yield* Effect.fail(
+      refuse(
+        markdown ? "CONTENT_TOO_LARGE" : "FILE_TOO_LARGE",
+        `Uploaded file must not exceed ${maxBytes} bytes`
+      )
     );
   }
   const requestedMimeType = normalizeMimeType(args.fileType);
-  const attempt = Result.try(() =>
-    validateFileFormat({ fileName, mimeType: requestedMimeType })
+  yield* checked(
+    () => validateFileFormat({ fileName, mimeType: requestedMimeType }),
+    fileRefusal
   );
-  if (Result.isFailure(attempt)) {
-    const error = attempt.failure;
-
-    throw error instanceof FileFormatValidationError ? fileError(error) : error;
-  }
   return { fileEtag, fileName, markdown, requestedMimeType };
-};
+});
 
 const UPLOAD_FILE_FACT_FIELDS = [
   "recordingTimestamp",
@@ -139,9 +140,12 @@ const UPLOAD_FILE_FACT_FIELDS = [
   "height",
 ] as const;
 
-const readUploadFileFacts = (
+const readUploadFileFacts = Effect.fnUntraced(function* (
   metadata: unknown
-): Partial<Record<(typeof UPLOAD_FILE_FACT_FIELDS)[number], number>> => {
+): Effect.fn.Return<
+  Partial<Record<(typeof UPLOAD_FILE_FACT_FIELDS)[number], number>>,
+  ReadError
+> {
   const facts: Partial<
     Record<(typeof UPLOAD_FILE_FACT_FIELDS)[number], number>
   > = {};
@@ -154,15 +158,14 @@ const readUploadFileFacts = (
       continue;
     }
     if (typeof value !== "number") {
-      throw refuse(
-        "INVALID_INPUT",
-        `additionalMetadata.${field} must be a number`
+      return yield* Effect.fail(
+        refuse("INVALID_INPUT", `additionalMetadata.${field} must be a number`)
       );
     }
     facts[field] = value;
   }
   return facts;
-};
+});
 
 export interface UploadedCardArgs {
   additionalMetadata?: unknown;
@@ -180,16 +183,18 @@ export interface UploadedCardArgs {
   tags?: string[];
 }
 
-export const createUploadedCard = (
+export const createUploadedCard = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: UploadedCardArgs
-): string => {
-  const { hasPremium } = authorizeCardSave(ctx);
-  assertCardCapacity(ctx, hasPremium);
+): Effect.fn.Return<string, ReadError> {
+  const { hasPremium } = yield* authorizeCardSave(ctx);
+  yield* assertCardCapacity(ctx, hasPremium);
   if (!args.fileKey.startsWith(userPrefix(ctx.env, ctx.teakUserId))) {
-    throw refuse(
-      "INVALID_STORAGE_KEY",
-      "Uploaded file key does not belong to the current user"
+    return yield* Effect.fail(
+      refuse(
+        "INVALID_STORAGE_KEY",
+        "Uploaded file key does not belong to the current user"
+      )
     );
   }
   const fileType = args.fileType?.trim().toLowerCase();
@@ -199,18 +204,22 @@ export const createUploadedCard = (
     args.fileSize !== undefined &&
     args.fileSize !== args.storedFileSize
   ) {
-    throw refuse(
-      "INVALID_INPUT",
-      "Uploaded file size does not match the stored object"
+    return yield* Effect.fail(
+      refuse(
+        "INVALID_INPUT",
+        "Uploaded file size does not match the stored object"
+      )
     );
   }
   if ((args.storedFileSize ?? args.fileSize ?? 0) > MAX_FILE_SIZE) {
-    throw refuse(
-      "FILE_TOO_LARGE",
-      `Uploaded file must not exceed ${MAX_FILE_SIZE} bytes`
+    return yield* Effect.fail(
+      refuse(
+        "FILE_TOO_LARGE",
+        `Uploaded file must not exceed ${MAX_FILE_SIZE} bytes`
+      )
     );
   }
-  const { declaredFormat, storedFormat } = Result.try(() => {
+  const { declaredFormat, storedFormat } = yield* checked(() => {
     const declaredFormat = validateFileFormat({
       fileName: args.fileName,
       mimeType: fileType,
@@ -220,24 +229,22 @@ export const createUploadedCard = (
       mimeType: storedFileType,
     });
     return { declaredFormat, storedFormat };
-  }).pipe(
-    Result.getOrElse((error) => {
-      throw error instanceof FileFormatValidationError
-        ? fileError(error)
-        : error;
-    })
-  );
+  }, fileRefusal);
   if (declaredFormat.id !== storedFormat.id) {
-    throw refuse(
-      "INVALID_INPUT",
-      "Uploaded file type does not match the stored object"
+    return yield* Effect.fail(
+      refuse(
+        "INVALID_INPUT",
+        "Uploaded file type does not match the stored object"
+      )
     );
   }
   const cardType = storedFormat.cardType;
   if (args.cardType && args.cardType !== cardType) {
-    throw refuse(
-      "TYPE_MISMATCH",
-      `Uploaded file does not match expected ${args.cardType} type`
+    return yield* Effect.fail(
+      refuse(
+        "TYPE_MISMATCH",
+        `Uploaded file does not match expected ${args.cardType} type`
+      )
     );
   }
   let resolvedMimeType = storedFormat.mimeType;
@@ -256,7 +263,7 @@ export const createUploadedCard = (
       language: storedFormat.language,
       mimeType: resolvedMimeType,
       ...(storedFormat.id === "gif" && { preview: { animated: true } }),
-      ...readUploadFileFacts(args.additionalMetadata),
+      ...(yield* readUploadFileFacts(args.additionalMetadata)),
     }).filter(([, value]) => value !== undefined)
   );
   const card = {
@@ -280,9 +287,9 @@ export const createUploadedCard = (
     createdAt: ctx.now,
     updatedAt: ctx.now,
   } as unknown as NewCard;
-  const cardId = insertCard(ctx, card, { hasPremium });
-  queueCardProcessing(ctx, cardId, { reset: true });
-  queueCardOutcome(ctx, {
+  const cardId = yield* insertCard(ctx, card, { hasPremium });
+  yield* queueCardProcessing(ctx, cardId, { reset: true });
+  yield* queueCardOutcome(ctx, {
     cardId,
     cardType,
     outcome: "success",
@@ -290,57 +297,47 @@ export const createUploadedCard = (
     userId: ctx.teakUserId,
   });
   return cardId;
-};
+});
 
-export const finalizeUploadedCard = (
+export const finalizeUploadedCard = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: UploadedCardArgs & { emailAttachment?: EmailAttachmentClaim }
-): { cardId: string; status: "created" } => {
+): Effect.fn.Return<{ cardId: string; status: "created" }, ReadError> {
   const { emailAttachment, ...card } = args;
   const claimed = emailAttachment
-    ? checkEmailAttachmentClaim(ctx, emailAttachment)
+    ? yield* checkEmailAttachmentClaim(ctx, emailAttachment)
     : null;
   if (claimed) {
     return { cardId: claimed, status: "created" };
   }
-  const fileNameResult = Result.try(() => validateFileName(card.fileName));
-  if (Result.isFailure(fileNameResult)) {
-    const error = fileNameResult.failure;
-
-    throw error instanceof FileFormatValidationError ? fileError(error) : error;
-  }
-  const fileName: string = fileNameResult.success;
-  const cardId = createUploadedCard(ctx, {
+  const fileName = yield* checked(
+    () => validateFileName(card.fileName),
+    fileRefusal
+  );
+  const cardId = yield* createUploadedCard(ctx, {
     ...card,
     fileName,
     ...(emailAttachment ? { metadataSource: "email" } : {}),
   });
   if (emailAttachment) {
-    completeEmailAttachment(ctx, emailAttachment, cardId);
+    yield* completeEmailAttachment(ctx, emailAttachment, cardId);
   }
   return { cardId, status: "created" };
-};
+});
 
-const consumeUploadSession = (ctx: WriteContext, sourceKey: string) => {
-  vaultRun(
+const consumeUploadSession = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  sourceKey: string
+) {
+  yield* vaultRun(
     ctx.vault
       .sql`DELETE FROM file_upload_sessions WHERE source_key = ${sourceKey}`
   );
-  queueObjectDeletion(ctx, sourceKey);
-};
+  yield* queueObjectDeletion(ctx, sourceKey);
+});
 
 const deleteObject = (bg: BackgroundContext, key: string) =>
   coreOp(bg.env, (core) => core.deleteObject({ key })).pipe(Effect.ignore);
-
-const checked = <A>(check: () => A) =>
-  Effect.try({ try: check, catch: (error): unknown => error });
-
-const formatChecked = <A>(check: () => A) =>
-  checked(check).pipe(
-    Effect.mapError((error) =>
-      error instanceof FileFormatValidationError ? fileError(error) : error
-    )
-  );
 
 export const finalizeUpload = Effect.fn("uploads.finalize")(function* (
   bg: BackgroundContext,
@@ -350,8 +347,9 @@ export const finalizeUpload = Effect.fn("uploads.finalize")(function* (
     return yield* Effect.fail(new Error("files_worker_not_configured"));
   }
   const userId = bg.teakUserId;
-  const validated = yield* checked(() =>
-    validateFinalizeUpload(userPrefix(bg.env, userId), args)
+  const validated = yield* validateFinalizeUpload(
+    userPrefix(bg.env, userId),
+    args
   );
   const isImageUpload =
     inferFileFormat({ fileName: validated.fileName })?.cardType === "image";
@@ -395,7 +393,7 @@ export const finalizeUpload = Effect.fn("uploads.finalize")(function* (
   const verifiedMimeType = normalizeMimeType(
     trustedImageFacts?.decodedFormat ?? storedMimeType
   );
-  yield* formatChecked(() => {
+  yield* checked(() => {
     const requested = validateFileFormat({
       fileName: validated.fileName,
       mimeType: validated.requestedMimeType,
@@ -404,13 +402,18 @@ export const finalizeUpload = Effect.fn("uploads.finalize")(function* (
       fileName: validated.fileName,
       mimeType: verifiedMimeType,
     });
-    if (requested.id !== stored.id) {
-      throw refuse(
-        "INVALID_INPUT",
-        "Uploaded file type does not match the stored object"
-      );
-    }
-  }).pipe(Effect.tapError(() => deleteObject(bg, destinationKey)));
+    return requested.id === stored.id;
+  }, fileRefusal).pipe(
+    Effect.filterOrFail(
+      (matches) => matches,
+      () =>
+        refuse(
+          "INVALID_INPUT",
+          "Uploaded file type does not match the stored object"
+        )
+    ),
+    Effect.tapCause(() => deleteObject(bg, destinationKey))
+  );
   const additionalMetadata =
     typeof args.additionalMetadata === "object" &&
     args.additionalMetadata !== null &&

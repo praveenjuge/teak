@@ -9,9 +9,11 @@ import {
   MAX_BULK_TAGS,
   normalizeTagList,
 } from "@teak/shared/tags";
-import { Result } from "effect";
+import { Effect, Result } from "effect";
 import { log } from "../../services/logging";
+import type { ReadError } from "../reads/appApi";
 import { cards } from "../vault/schema";
+import { outcomeOf } from "../vault/vaultSql";
 import { errorCode, refuse, type WriteContext } from "../writes/context";
 import {
   applyFolderMembership,
@@ -41,31 +43,30 @@ const FOLDER_ACTIONS: Partial<Record<BulkCardAction, FolderMembershipAction>> =
     moveToFolder: "move",
   };
 
-export const normalizeBulkTags = (
+export const normalizeBulkTags = Effect.fnUntraced(function* (
   tags: readonly string[] | undefined,
   action: "addTags" | "removeTags" = "addTags"
-) => {
+) {
   // Removing names tags as cards have them, `#` and all.
   const normalized = normalizeTagList(
     tags ?? [],
     action === "removeTags" ? (tags ?? []).map((tag) => tag.trim()) : []
   );
   if (normalized.length === 0) {
-    throw refuse("INVALID_INPUT", "Name at least one tag");
+    return yield* Effect.fail(refuse("INVALID_INPUT", "Name at least one tag"));
   }
   if (normalized.length > MAX_BULK_TAGS) {
-    throw refuse(
-      "INVALID_INPUT",
-      `Name at most ${MAX_BULK_TAGS} tags at a time`
+    return yield* Effect.fail(
+      refuse("INVALID_INPUT", `Name at most ${MAX_BULK_TAGS} tags at a time`)
     );
   }
   const tagError =
     action === "addTags" ? explainInvalidCardTags(normalized) : null;
   if (tagError) {
-    throw refuse("INVALID_INPUT", tagError);
+    return yield* Effect.fail(refuse("INVALID_INPUT", tagError));
   }
   return normalized;
-};
+});
 
 const tagEdits = (
   card: CardDoc,
@@ -94,7 +95,7 @@ const tagEdits = (
   return edits;
 };
 
-export const applyCardAction = (
+export const applyCardAction = Effect.fnUntraced(function* (
   ctx: WriteContext,
   {
     cardId,
@@ -111,10 +112,10 @@ export const applyCardAction = (
     source?: CardChangeSource;
     tags?: readonly string[];
   }
-): void => {
-  const card = ctx.docs.get<CardDoc>(cards, cardId);
+): Effect.fn.Return<void, ReadError> {
+  const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
   if (!card) {
-    throw refuse("NOT_FOUND", "Card not found");
+    return yield* Effect.fail(refuse("NOT_FOUND", "Card not found"));
   }
 
   switch (action) {
@@ -122,7 +123,7 @@ export const applyCardAction = (
     case "unfavorite": {
       const isFavorited = action === "favorite";
       if ((card.isFavorited === true) !== isFavorited) {
-        updateCardField(ctx, {
+        yield* updateCardField(ctx, {
           cardId,
           field: "isFavorited",
           value: isFavorited,
@@ -132,19 +133,19 @@ export const applyCardAction = (
     }
     case "archive":
     case "unarchive":
-      updateCardField(ctx, { cardId, field: action }, { source });
+      yield* updateCardField(ctx, { cardId, field: action }, { source });
       return;
     case "delete":
     case "restore":
       if ((card.isDeleted === true) !== (action === "delete")) {
-        updateCardField(ctx, { cardId, field: action }, { source });
+        yield* updateCardField(ctx, { cardId, field: action }, { source });
       }
       return;
     case "addTags":
     case "removeTags": {
       const edits = tagEdits(card, action, tags);
       if (edits.length > 0) {
-        updateCardFields(ctx, cardId, edits);
+        yield* updateCardFields(ctx, cardId, edits);
       }
       return;
     }
@@ -152,9 +153,9 @@ export const applyCardAction = (
     case "removeFromFolder":
     case "moveToFolder": {
       if (!folder) {
-        throw refuse("INVALID_INPUT", "Choose a folder");
+        return yield* Effect.fail(refuse("INVALID_INPUT", "Choose a folder"));
       }
-      applyFolderMembership(ctx, {
+      yield* applyFolderMembership(ctx, {
         action: FOLDER_ACTIONS[action] as FolderMembershipAction,
         cardId,
         folderId: folder._id,
@@ -163,9 +164,11 @@ export const applyCardAction = (
       return;
     }
     default:
-      throw new Error(`Unsupported bulk action: ${action satisfies never}`);
+      return yield* Effect.die(
+        new Error(`Unsupported bulk action: ${action satisfies never}`)
+      );
   }
-};
+});
 
 /**
  * A card's error code. Anything that isn't a refusal is a bug, logged before
@@ -183,7 +186,7 @@ const bulkFailureCode = (error: unknown, action: BulkCardAction): string => {
   return "INTERNAL";
 };
 
-export const applyBulkCardAction = (
+export const applyBulkCardAction = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: {
     action: BulkCardAction;
@@ -192,34 +195,38 @@ export const applyBulkCardAction = (
     fromFolderId?: string;
     tags?: readonly string[];
   }
-) => {
+) {
   const cardIds = Array.from(new Set(args.cardIds));
   if (cardIds.length === 0) {
-    throw refuse("INVALID_INPUT", "Choose at least one card");
+    return yield* Effect.fail(
+      refuse("INVALID_INPUT", "Choose at least one card")
+    );
   }
   if (cardIds.length > MAX_BULK_CARD_IDS) {
-    throw refuse(
-      "INVALID_INPUT",
-      `Change at most ${MAX_BULK_CARD_IDS} cards at a time`
+    return yield* Effect.fail(
+      refuse(
+        "INVALID_INPUT",
+        `Change at most ${MAX_BULK_CARD_IDS} cards at a time`
+      )
     );
   }
   const tags = isTagAction(args.action)
-    ? normalizeBulkTags(args.tags, args.action)
+    ? yield* normalizeBulkTags(args.tags, args.action)
     : undefined;
   const isFolderAction = FOLDER_ACTIONS[args.action] !== undefined;
   if (isFolderAction && !args.folderId) {
-    throw refuse("INVALID_INPUT", "Choose a folder");
+    return yield* Effect.fail(refuse("INVALID_INPUT", "Choose a folder"));
   }
   const folder =
     isFolderAction && args.folderId
-      ? requireFolderForUser(ctx, args.folderId)
+      ? yield* requireFolderForUser(ctx, args.folderId)
       : undefined;
   if (folder?.kind === "smart") {
-    throw smartFolderMembership();
+    return yield* Effect.fail(smartFolderMembership());
   }
   const fromFolder =
     args.action === "moveToFolder" && args.fromFolderId
-      ? requireFolderForUser(ctx, args.fromFolderId)
+      ? yield* requireFolderForUser(ctx, args.fromFolderId)
       : undefined;
   const action =
     args.action === "moveToFolder" && onlyAddsToTarget(fromFolder)
@@ -229,18 +236,20 @@ export const applyBulkCardAction = (
   const updatedIds: string[] = [];
   const failures: { cardId: string; code: string }[] = [];
   for (const cardId of cardIds) {
-    const attempted = Result.try(() => {
-      ctx.savepoint(() =>
-        applyCardAction(ctx, {
-          cardId,
-          action,
-          tags,
-          folder,
-          fromFolder: action === "moveToFolder" ? fromFolder : undefined,
-        })
-      );
-      updatedIds.push(cardId);
-    });
+    const attempted = yield* outcomeOf(
+      Effect.gen(function* () {
+        yield* ctx.savepoint(
+          applyCardAction(ctx, {
+            cardId,
+            action,
+            tags,
+            folder,
+            fromFolder: action === "moveToFolder" ? fromFolder : undefined,
+          })
+        );
+        updatedIds.push(cardId);
+      })
+    );
     if (Result.isFailure(attempted)) {
       const error = attempted.failure;
       failures.push({ cardId, code: bulkFailureCode(error, action) });
@@ -251,4 +260,4 @@ export const applyBulkCardAction = (
     failedIds: failures.map(({ cardId }) => cardId),
     ...(failures.length > 0 ? { failures } : {}),
   };
-};
+});

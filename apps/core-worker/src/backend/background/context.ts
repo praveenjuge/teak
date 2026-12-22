@@ -1,14 +1,14 @@
 import { Effect } from "effect";
 import type { GlobalDatabaseFailed } from "../../services/globalDatabase";
+import type { ReadError } from "../reads/appApi";
 import type { ReadEnv } from "../reads/context";
-import type { WriteContext } from "../writes/context";
-import { runWrite, vaultWrite, type WriteStores } from "../writes/run";
+import { type VaultWork, vaultWrite, type WriteStores } from "../writes/run";
 import type { CoreEnv } from "./core";
 
 // What background work runs with in a vault: a Workflow's call, the
 // alarm's jobs (the outbox flush, embeddings, reconcile) and a sweep a cron
 // fans out. Unlike a write, it may await: it reaches the Core Worker, D1 and
-// other services, and changes the vault only through `write`, each call one
+// other services, and changes the vault only through `writing`, each call one
 // transaction.
 
 export interface BackgroundEnv extends ReadEnv, CoreEnv {
@@ -24,10 +24,10 @@ export interface BackgroundContext {
   now: () => number;
   stores: WriteStores;
   teakUserId: string;
-  write: <T>(work: (ctx: WriteContext) => T) => Promise<T>;
-  writing: <T>(
-    work: (ctx: WriteContext) => T
-  ) => Effect.Effect<T, GlobalDatabaseFailed>;
+  /** One write in the vault, in one transaction. */
+  writing: <A, E>(
+    work: VaultWork<A, E>
+  ) => Effect.Effect<A, E | GlobalDatabaseFailed | ReadError>;
 }
 
 export const backgroundContext = (
@@ -40,12 +40,6 @@ export const backgroundContext = (
   now,
   stores,
   teakUserId,
-  write: (work) =>
-    runWrite(
-      stores,
-      { env, global: stores.global, now: now(), teakUserId },
-      work
-    ),
   writing: (work) =>
     Effect.suspend(() =>
       vaultWrite(

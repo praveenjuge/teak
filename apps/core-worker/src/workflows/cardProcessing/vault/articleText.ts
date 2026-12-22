@@ -17,8 +17,10 @@ import {
   stageFailed,
   stageInProgress,
 } from "@teak/shared/processingStatus";
+import { Effect } from "effect";
 import { deleteArticleTextRow } from "../../../backend/cards/cardRows";
 import { patchCard } from "../../../backend/cards/cardWrites";
+import type { ReadError } from "../../../backend/reads/appApi";
 import { cards } from "../../../backend/vault/schema";
 import { refuse, type WriteContext } from "../../../backend/writes/context";
 import {
@@ -48,17 +50,17 @@ const articleKeys = (article: ReadyArticle | undefined): string[] =>
   article ? [article.textKey, ...article.imageKeys] : [];
 
 /** `queueReplacedKeys`: the old objects the new article doesn't use. */
-const queueReplacedKeys = (
+const queueReplacedKeys = Effect.fnUntraced(function* (
   ctx: WriteContext,
   previous: string[],
   kept: string[]
-) => {
+) {
   const keep = new Set(kept);
-  queueObjectDeletion(
+  yield* queueObjectDeletion(
     ctx,
     previous.filter((key) => !keep.has(key))
   );
-};
+});
 
 const clearedArticleText = (card: CardDoc) =>
   card.documentTextKey === undefined ||
@@ -70,12 +72,12 @@ const clearedArticleText = (card: CardDoc) =>
       }
     : {};
 
-const assertOwnArticleKeys = (
+const assertOwnArticleKeys = Effect.fnUntraced(function* (
   ctx: WriteContext,
   card: CardDoc,
   textKey: string,
   imageKeys: string[]
-) => {
+) {
   const prefix = ownerKeyPrefix(ctx, ctx.teakUserId);
   if (
     !isArticleObjectKey(textKey, prefix, card._id, ARTICLE_TEXT_ROLE) ||
@@ -84,12 +86,11 @@ const assertOwnArticleKeys = (
       (key) => !isArticleObjectKey(key, prefix, card._id, ARTICLE_IMAGE_ROLE)
     )
   ) {
-    throw refuse(
-      "INVALID_STORAGE_KEY",
-      "The article is outside the card's storage"
+    return yield* Effect.fail(
+      refuse("INVALID_STORAGE_KEY", "The article is outside the card's storage")
     );
   }
-};
+});
 
 const completeArticleStage = (ctx: WriteContext, card: CardDoc) =>
   patchCard(ctx, card._id, {
@@ -113,34 +114,37 @@ interface SaveArticleTextArgs {
   truncated: boolean;
 }
 
-export const saveArticleText = (
+export const saveArticleText = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: SaveArticleTextArgs
-): boolean => {
-  const card = ctx.docs.get<CardDoc>(cards, args.cardId);
+): Effect.fn.Return<boolean, ReadError> {
+  const card = yield* ctx.docs.get<CardDoc>(cards, args.cardId);
   if (!card || ctx.account.deleting) {
     if (!card) {
-      queueObjectDeletion(ctx, [args.textKey, ...args.article.imageKeys]);
+      yield* queueObjectDeletion(ctx, [
+        args.textKey,
+        ...args.article.imageKeys,
+      ]);
     }
     return false;
   }
-  assertOwnArticleKeys(ctx, card, args.textKey, args.article.imageKeys);
+  yield* assertOwnArticleKeys(ctx, card, args.textKey, args.article.imageKeys);
   const current = readyArticle(card);
   if (
     current &&
     articleSkipReason(card) === "frozen" &&
     articleObjectDigest(current.textKey) !== articleObjectDigest(args.textKey)
   ) {
-    queueReplacedKeys(
+    yield* queueReplacedKeys(
       ctx,
       [args.textKey, ...args.article.imageKeys],
       articleKeys(current)
     );
-    completeArticleStage(ctx, card);
+    yield* completeArticleStage(ctx, card);
     return false;
   }
   const now = ctx.now;
-  writeTextRow(ctx, textRowOf(ctx, card._id, "article"), {
+  yield* writeTextRow(ctx, yield* textRowOf(ctx, card._id, "article"), {
     cardId: card._id,
     kind: "article",
     text: searchPrefix(args.searchText),
@@ -149,7 +153,7 @@ export const saveArticleText = (
     truncated: args.truncated,
   });
   const imageKeys = [...args.article.imageKeys];
-  queueReplacedKeys(
+  yield* queueReplacedKeys(
     ctx,
     [
       ...articleKeys(current),
@@ -158,7 +162,7 @@ export const saveArticleText = (
     [args.textKey, ...imageKeys]
   );
   const wordCount = Math.max(0, Math.round(args.article.wordCount));
-  patchCard(ctx, card._id, {
+  yield* patchCard(ctx, card._id, {
     article: {
       status: "ready",
       textKey: args.textKey,
@@ -180,34 +184,34 @@ export const saveArticleText = (
     updatedAt: now,
   });
   if (card.hasHighlights) {
-    queueHighlightAnchoring(ctx, card._id);
+    yield* queueHighlightAnchoring(ctx, card._id);
   }
-  queueBackendEvent(ctx, "article_extracted", ctx.teakUserId, {
+  yield* queueBackendEvent(ctx, "article_extracted", ctx.teakUserId, {
     outcome: "article",
     words_bucket: articleWordsBucket(wordCount),
   });
   return true;
-};
+});
 
-export const recordNoArticle = (
+export const recordNoArticle = Effect.fnUntraced(function* (
   ctx: WriteContext,
   { cardId, wordCount }: { cardId: string; wordCount?: number }
-): boolean => {
-  const card = ctx.docs.get<CardDoc>(cards, cardId);
+): Effect.fn.Return<boolean> {
+  const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
   if (!card || ctx.account.deleting) {
     return false;
   }
   const previous = readyArticle(card);
   if (previous && articleSkipReason(card) === "frozen") {
-    completeArticleStage(ctx, card);
+    yield* completeArticleStage(ctx, card);
     return false;
   }
   if (previous) {
-    deleteArticleTextRow(ctx, card._id);
-    queueReplacedKeys(ctx, articleKeys(previous), []);
+    yield* deleteArticleTextRow(ctx, card._id);
+    yield* queueReplacedKeys(ctx, articleKeys(previous), []);
   }
   const now = ctx.now;
-  patchCard(ctx, card._id, {
+  yield* patchCard(ctx, card._id, {
     ...(previous ? clearedArticleText(card) : {}),
     article: { status: "none", extractedAt: now },
     processingStatus: mergeProcessingStages(card.processingStatus, {
@@ -215,18 +219,18 @@ export const recordNoArticle = (
     }),
     updatedAt: now,
   });
-  queueBackendEvent(ctx, "article_extracted", ctx.teakUserId, {
+  yield* queueBackendEvent(ctx, "article_extracted", ctx.teakUserId, {
     outcome: "none",
     words_bucket: articleWordsBucket(wordCount ?? 0),
   });
   return true;
-};
+});
 
 /**
  * `markArticleStage`: in progress, failed, or done with nothing to read (a
  * link without a saved copy). A failure never fails the card.
  */
-export const markArticleStage = (
+export const markArticleStage = Effect.fnUntraced(function* (
   ctx: WriteContext,
   {
     cardId,
@@ -237,8 +241,8 @@ export const markArticleStage = (
     reason?: (typeof ARTICLE_FAILURE_REASONS)[number];
     status: "completed" | "failed" | "in_progress";
   }
-): boolean => {
-  const card = ctx.docs.get<CardDoc>(cards, cardId);
+): Effect.fn.Return<boolean> {
+  const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
   if (!card) {
     return false;
   }
@@ -249,25 +253,25 @@ export const markArticleStage = (
   } else if (status === "failed") {
     stage = stageFailed(ctx.now, reason ?? "extract_error", current);
   }
-  patchCard(ctx, cardId, {
+  yield* patchCard(ctx, cardId, {
     processingStatus: mergeProcessingStages(card.processingStatus, {
       article: stage,
     }),
   });
   if (status === "failed") {
-    queueBackendEvent(ctx, "article_extracted", ctx.teakUserId, {
+    yield* queueBackendEvent(ctx, "article_extracted", ctx.teakUserId, {
       outcome: "failed",
       words_bucket: articleWordsBucket(0),
     });
   }
   return true;
-};
+});
 
-export const saveArticleSummary = (
+export const saveArticleSummary = Effect.fnUntraced(function* (
   ctx: WriteContext,
   { aiSummary, cardId }: { aiSummary: string; cardId: string }
-): boolean => {
-  const card = ctx.docs.get<CardDoc>(cards, cardId);
+): Effect.fn.Return<boolean> {
+  const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
   const summary = aiSummary.trim();
   if (!(card && summary && readyArticle(card)) || ctx.account.deleting) {
     return false;
@@ -275,5 +279,8 @@ export const saveArticleSummary = (
   if (card.aiSummary === summary) {
     return true;
   }
-  return patchCard(ctx, cardId, { aiSummary: summary, updatedAt: ctx.now });
-};
+  return yield* patchCard(ctx, cardId, {
+    aiSummary: summary,
+    updatedAt: ctx.now,
+  });
+});

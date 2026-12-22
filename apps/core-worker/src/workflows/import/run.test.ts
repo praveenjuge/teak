@@ -1,6 +1,7 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@teak/effect-test";
 import { CARD_ERROR_MESSAGES } from "@teak/shared/constants";
 import { importStagedPartKey } from "@teak/shared/import/indexItems";
+import { Effect } from "effect";
 import { strToU8, zipSync } from "fflate";
 import { runStep } from "../../test/cardProcessingKit";
 import { createFakeQueue } from "../../test/fakeQueue";
@@ -217,14 +218,19 @@ const loseResponseOnce =
     let lost = false;
     return {
       ...binding,
-      call: async (vault, called, args, guard) => {
-        const answer = await binding.call(vault, called, args, guard);
-        if (!lost && called === name) {
-          lost = true;
-          throw new Error("the backend answer lost");
-        }
-        return answer;
-      },
+      call: (vault, called, args, guard) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const answer = yield* Effect.promise(() =>
+              binding.call(vault, called, args, guard)
+            );
+            if (!lost && called === name) {
+              lost = true;
+              throw new Error("the backend answer lost");
+            }
+            return answer;
+          })
+        ),
     };
   };
 
@@ -259,112 +265,136 @@ const note = (index: number) => ({
 });
 
 describe("runImport", () => {
-  test("an index page whose answer was lost counts its items once and writes the same part", async () => {
-    const backend = stagedBackend();
-    const test = setup(
-      backend,
-      archive([
-        { content: "First", type: "text" },
-        { content: "Broken", type: "not-a-type" },
-        { content: "Second", type: "text" },
-      ]),
-      loseResponseOnce("recordImportPage")
-    );
+  it.live(
+    "an index page whose answer was lost counts its items once and writes the same part",
+    () =>
+      Effect.gen(function* () {
+        const backend = stagedBackend();
+        const test = setup(
+          backend,
+          archive([
+            { content: "First", type: "text" },
+            { content: "Broken", type: "not-a-type" },
+            { content: "Second", type: "text" },
+          ]),
+          loseResponseOnce("recordImportPage")
+        );
 
-    expect(
-      await runStep(runImport(test.run, { backend: test.backend }))
-    ).toEqual({
-      status: "completed",
-    });
+        expect(
+          yield* Effect.promise(() =>
+            runStep(runImport(test.run, { backend: test.backend }))
+          )
+        ).toEqual({
+          status: "completed",
+        });
 
-    expect(
-      test.steps.records.find((record) => record.name === "index page 1")
-    ).toMatchObject({ attempts: 2, outcome: "ok" });
-    expect(backend.state).toMatchObject({
-      createdCount: 2,
-      failedCount: 1,
-      parsedCount: 3,
-      stagedItems: { pages: 1, parts: 1 },
-    });
-    expect(backend.items).toHaveLength(1);
-    expect(new Set(writtenParts(test).map((part) => part.key))).toEqual(
-      new Set([partKey(1)])
-    );
-    expect(backend.created).toEqual(["First", "Second"]);
-  });
+        expect(
+          test.steps.records.find((record) => record.name === "index page 1")
+        ).toMatchObject({ attempts: 2, outcome: "ok" });
+        expect(backend.state).toMatchObject({
+          createdCount: 2,
+          failedCount: 1,
+          parsedCount: 3,
+          stagedItems: { pages: 1, parts: 1 },
+        });
+        expect(backend.items).toHaveLength(1);
+        expect(new Set(writtenParts(test).map((part) => part.key))).toEqual(
+          new Set([partKey(1)])
+        );
+        expect(backend.created).toEqual(["First", "Second"]);
+      })
+  );
 
-  test("a card batch whose answer was lost is not created twice", async () => {
-    const backend = stagedBackend({
-      stagedItems: { cursor: null, offset: 0, pages: 1, part: 1, parts: 1 },
-      status: "importing",
-    });
-    const test = setup(
-      backend,
-      undefined,
-      loseResponseOnce("createImportBatch")
-    );
-    stageParts(test, [Array.from({ length: 7 }, (_, index) => note(index))]);
+  it.live("a card batch whose answer was lost is not created twice", () =>
+    Effect.gen(function* () {
+      const backend = stagedBackend({
+        stagedItems: { cursor: null, offset: 0, pages: 1, part: 1, parts: 1 },
+        status: "importing",
+      });
+      const test = setup(
+        backend,
+        undefined,
+        loseResponseOnce("createImportBatch")
+      );
+      stageParts(test, [Array.from({ length: 7 }, (_, index) => note(index))]);
 
-    expect(
-      await runStep(runImport(test.run, { backend: test.backend }))
-    ).toEqual({
-      status: "completed",
-    });
+      expect(
+        yield* Effect.promise(() =>
+          runStep(runImport(test.run, { backend: test.backend }))
+        )
+      ).toEqual({
+        status: "completed",
+      });
 
-    expect(backend.created).toEqual(
-      Array.from({ length: 7 }, (_, index) => `Note ${String(index)}`)
-    );
-  });
-  test("a cancel between card batches finishes canceled and deletes the staged parts", async () => {
-    const backend = stagedBackend({
-      stagedItems: { cursor: null, offset: 0, pages: 1, part: 1, parts: 2 },
-      status: "importing",
-    });
-    backend.setCreateStaged((batch) => {
-      backend.state.cancelRequested = true;
-      return { consumed: batch.length, result: { limitReached: false } };
-    });
-    const test = setup(backend);
-    stageParts(test, [
-      Array.from({ length: 8 }, (_, index) => note(index)),
-      [note(8)],
-    ]);
+      expect(backend.created).toEqual(
+        Array.from({ length: 7 }, (_, index) => `Note ${String(index)}`)
+      );
+    })
+  );
+  it.live(
+    "a cancel between card batches finishes canceled and deletes the staged parts",
+    () =>
+      Effect.gen(function* () {
+        const backend = stagedBackend({
+          stagedItems: { cursor: null, offset: 0, pages: 1, part: 1, parts: 2 },
+          status: "importing",
+        });
+        backend.setCreateStaged((batch) => {
+          backend.state.cancelRequested = true;
+          return { consumed: batch.length, result: { limitReached: false } };
+        });
+        const test = setup(backend);
+        stageParts(test, [
+          Array.from({ length: 8 }, (_, index) => note(index)),
+          [note(8)],
+        ]);
 
-    expect(
-      await runStep(runImport(test.run, { backend: test.backend }))
-    ).toEqual({
-      status: "canceled",
-    });
+        expect(
+          yield* Effect.promise(() =>
+            runStep(runImport(test.run, { backend: test.backend }))
+          )
+        ).toEqual({
+          status: "canceled",
+        });
 
-    expect(backend.created).toHaveLength(5);
-    expect(backend.state).toMatchObject({
-      stagedItems: { offset: 5, part: 1 },
-      status: "canceled",
-    });
-    expect(test.deletedKeys()).toEqual([SOURCE_KEY, partKey(1), partKey(2)]);
-  });
+        expect(backend.created).toHaveLength(5);
+        expect(backend.state).toMatchObject({
+          stagedItems: { offset: 5, part: 1 },
+          status: "canceled",
+        });
+        expect(test.deletedKeys()).toEqual([
+          SOURCE_KEY,
+          partKey(1),
+          partKey(2),
+        ]);
+      })
+  );
 
-  test("stops at the card limit and fails the job with its message", async () => {
-    const backend = stagedBackend({
-      stagedItems: { cursor: null, offset: 0, pages: 1, part: 1, parts: 1 },
-      status: "importing",
-    });
-    backend.setCreateStaged(() => ({
-      consumed: 0,
-      result: { limitReached: true },
-    }));
-    const test = setup(backend);
-    stageParts(test, [[note(0), note(1)]]);
+  it.live("stops at the card limit and fails the job with its message", () =>
+    Effect.gen(function* () {
+      const backend = stagedBackend({
+        stagedItems: { cursor: null, offset: 0, pages: 1, part: 1, parts: 1 },
+        status: "importing",
+      });
+      backend.setCreateStaged(() => ({
+        consumed: 0,
+        result: { limitReached: true },
+      }));
+      const test = setup(backend);
+      stageParts(test, [[note(0), note(1)]]);
 
-    expect(
-      await runStep(runImport(test.run, { backend: test.backend }))
-    ).toEqual({
-      status: "failed",
-    });
+      expect(
+        yield* Effect.promise(() =>
+          runStep(runImport(test.run, { backend: test.backend }))
+        )
+      ).toEqual({
+        status: "failed",
+      });
 
-    expect(backend.state).toMatchObject({
-      failureClass: CARD_ERROR_MESSAGES.CARD_LIMIT_REACHED,
-      status: "failed",
-    });
-  });
+      expect(backend.state).toMatchObject({
+        failureClass: CARD_ERROR_MESSAGES.CARD_LIMIT_REACHED,
+        status: "failed",
+      });
+    })
+  );
 });

@@ -2,15 +2,16 @@ import {
   findHighlightMatch,
   type HighlightSearchMatch,
 } from "@teak/shared/highlights/searchMatch";
+import { Effect } from "effect";
 import type { ReadContext } from "../../reads/context";
 import { vaultRows } from "../../vault/vaultSql";
 import type { CardDoc } from "../finish";
 
-export const matchHighlights = (
+export const matchHighlights = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   items: CardDoc[],
   words: string[]
-): Map<string, HighlightSearchMatch> => {
+): Effect.fn.Return<Map<string, HighlightSearchMatch>> {
   const query = words.join(" ").trim();
   const ids = items
     .filter((card) => card.hasHighlights)
@@ -19,7 +20,7 @@ export const matchHighlights = (
   if (!query || ids.length === 0) {
     return matches;
   }
-  const rows = vaultRows<{
+  const rows = yield* vaultRows<{
     cardId: string;
     id: string;
     note: string | null;
@@ -42,4 +43,4 @@ export const matchHighlights = (
     }
   }
   return matches;
-};
+});

@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@teak/effect-test";
+import { Effect } from "effect";
 import { FilesOpError } from "../protocol";
 import { createApp } from "./app";
 import type { Env } from "./env";
@@ -7,7 +8,7 @@ import { CLIENT_ID, fakeAuthKit, SESSION_ID, USER_ID } from "./test/authKit";
 import { unreadableKeySet } from "./test/jwtKit";
 import { VAULT_MIGRATIONS } from "./vault/userVault";
 
-const authKit = await fakeAuthKit();
+const authKit = await Effect.runPromise(fakeAuthKit());
 
 interface Stubs {
   core?: () => Promise<unknown>;
@@ -18,9 +19,9 @@ interface Stubs {
 const vaultNames: string[] = [];
 
 const stubEnv = ({
-  core = async () => ({ ai: true }),
-  d1Migrations = async () => GLOBAL_MIGRATIONS,
-  vaultMigrations = async () => VAULT_MIGRATIONS,
+  core = () => Promise.resolve({ ai: true }),
+  d1Migrations = () => Promise.resolve(GLOBAL_MIGRATIONS),
+  vaultMigrations = () => Promise.resolve(VAULT_MIGRATIONS),
 }: Stubs = {}): Env => {
   const env = {
     WORKOS_CLIENT_ID: CLIENT_ID,
@@ -28,10 +29,17 @@ const stubEnv = ({
       prepare: () => {
         const statement = {
           bind: () => statement,
-          all: async () => ({
-            results: [{ applied: await d1Migrations() }],
-            success: true,
-          }),
+          all: () =>
+            Effect.runPromise(
+              Effect.gen(function* () {
+                return {
+                  results: [
+                    { applied: yield* Effect.promise(() => d1Migrations()) },
+                  ],
+                  success: true,
+                };
+              })
+            ),
         };
         return statement;
       },
@@ -49,179 +57,215 @@ const stubEnv = ({
 
 const app = createApp({ keySet: () => authKit.keySet });
 const get = (path: string, env: Env, headers: HeadersInit = {}) =>
-  app.request(path, { headers }, env);
+  Effect.promise(() => app.request(path, { headers }, env));
 
 describe("GET /v1/healthz", () => {
-  test("answers 200 when every check passes", async () => {
-    const response = await get("/v1/healthz", stubEnv());
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
-      service: "teak-backend",
-      ok: true,
-      checks: {
-        global: { ok: true, migrations: GLOBAL_MIGRATIONS },
-        vault: { ok: true, migrations: VAULT_MIGRATIONS },
-        core: { ok: true },
-      },
-    });
-  });
-
-  test("answers HEAD as GET, without the body", async () => {
-    const response = await app.request(
-      "/v1/healthz",
-      { method: "HEAD" },
-      stubEnv()
-    );
-    expect(response.status).toBe(200);
-    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
-    expect(await response.text()).toBe("");
-  });
-
-  test("wakes a probe vault no user can own", async () => {
-    vaultNames.length = 0;
-    await get("/v1/healthz", stubEnv());
-    expect(vaultNames).toEqual(["__healthz__"]);
-  });
-
-  test("passes a database a newer Worker migrated further", async () => {
-    const response = await get(
-      "/v1/healthz",
-      stubEnv({
-        d1Migrations: async () => GLOBAL_MIGRATIONS + 1,
-        vaultMigrations: async () => VAULT_MIGRATIONS + 1,
-      })
-    );
-    expect(response.status).toBe(200);
-  });
-
-  test("answers 200 with the Core Worker unbound", async () => {
-    const env = { ...stubEnv(), CORE: undefined };
-    const response = await get("/v1/healthz", env);
-    expect(response.status).toBe(200);
-    expect((await response.json()).checks.core).toEqual({
-      ok: null,
-      reason: "not bound",
-    });
-  });
-
-  test("answers 503 naming the failed check", async () => {
-    const cases: [Stubs, string, unknown][] = [
-      [
-        { d1Migrations: async () => 0 },
-        "global",
-        { ok: false, error: `applied 0 of ${GLOBAL_MIGRATIONS} migrations` },
-      ],
-      [
-        {
-          d1Migrations: () => Promise.reject(new Error("no such table")),
+  it.live("answers 200 when every check passes", () =>
+    Effect.gen(function* () {
+      const response = yield* get("/v1/healthz", stubEnv());
+      expect(response.status).toBe(200);
+      expect(yield* Effect.promise(() => response.json())).toEqual({
+        service: "teak-backend",
+        ok: true,
+        checks: {
+          global: { ok: true, migrations: GLOBAL_MIGRATIONS },
+          vault: { ok: true, migrations: VAULT_MIGRATIONS },
+          core: { ok: true },
         },
-        "global",
-        { ok: false, error: "unreachable" },
-      ],
-      [
-        { vaultMigrations: async () => 0 },
-        "vault",
-        { ok: false, error: `applied 0 of ${VAULT_MIGRATIONS} migrations` },
-      ],
-      [
-        {
-          core: () =>
-            Promise.reject(
-              new FilesOpError({ code: "INTERNAL", retryable: true })
-            ),
-        },
-        "core",
-        { ok: false, error: "unreachable" },
-      ],
-      [
-        { core: () => Promise.reject(new Error("connection refused")) },
-        "core",
-        { ok: false, error: "unreachable" },
-      ],
-    ];
-    for (const [stubs, check, expected] of cases) {
-      const response = await get("/v1/healthz", stubEnv(stubs));
-      expect(response.status).toBe(503);
-      const body = await response.json();
-      expect(body.ok).toBe(false);
-      expect(body.checks[check]).toEqual(expected);
-    }
-  });
+      });
+    })
+  );
+
+  it.live("answers HEAD as GET, without the body", () =>
+    Effect.gen(function* () {
+      const response = yield* Effect.promise(() =>
+        app.request("/v1/healthz", { method: "HEAD" }, stubEnv())
+      );
+      expect(response.status).toBe(200);
+      expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+      expect(yield* Effect.promise(() => response.text())).toBe("");
+    })
+  );
+
+  it.live("wakes a probe vault no user can own", () =>
+    Effect.gen(function* () {
+      vaultNames.length = 0;
+      yield* get("/v1/healthz", stubEnv());
+      expect(vaultNames).toEqual(["__healthz__"]);
+    })
+  );
+
+  it.live("passes a database a newer Worker migrated further", () =>
+    Effect.gen(function* () {
+      const response = yield* get(
+        "/v1/healthz",
+        stubEnv({
+          d1Migrations: () => Promise.resolve(GLOBAL_MIGRATIONS + 1),
+          vaultMigrations: () => Promise.resolve(VAULT_MIGRATIONS + 1),
+        })
+      );
+      expect(response.status).toBe(200);
+    })
+  );
+
+  it.live("answers 200 with the Core Worker unbound", () =>
+    Effect.gen(function* () {
+      const env = { ...stubEnv(), CORE: undefined };
+      const response = yield* get("/v1/healthz", env);
+      expect(response.status).toBe(200);
+      expect(
+        (yield* Effect.promise(() => response.json())).checks.core
+      ).toEqual({
+        ok: null,
+        reason: "not bound",
+      });
+    })
+  );
+
+  it.live("answers 503 naming the failed check", () =>
+    Effect.gen(function* () {
+      const cases: [Stubs, string, unknown][] = [
+        [
+          { d1Migrations: () => Promise.resolve(0) },
+          "global",
+          { ok: false, error: `applied 0 of ${GLOBAL_MIGRATIONS} migrations` },
+        ],
+        [
+          {
+            d1Migrations: () => Promise.reject(new Error("no such table")),
+          },
+          "global",
+          { ok: false, error: "unreachable" },
+        ],
+        [
+          { vaultMigrations: () => Promise.resolve(0) },
+          "vault",
+          { ok: false, error: `applied 0 of ${VAULT_MIGRATIONS} migrations` },
+        ],
+        [
+          {
+            core: () =>
+              Promise.reject(
+                new FilesOpError({ code: "INTERNAL", retryable: true })
+              ),
+          },
+          "core",
+          { ok: false, error: "unreachable" },
+        ],
+        [
+          { core: () => Promise.reject(new Error("connection refused")) },
+          "core",
+          { ok: false, error: "unreachable" },
+        ],
+      ];
+      for (const [stubs, check, expected] of cases) {
+        const response = yield* get("/v1/healthz", stubEnv(stubs));
+        expect(response.status).toBe(503);
+        const body = yield* Effect.promise(() => response.json());
+        expect(body.ok).toBe(false);
+        expect(body.checks[check]).toEqual(expected);
+      }
+    })
+  );
 });
 
 describe("GET /app/session", () => {
-  test("answers the caller of a valid AuthKit session token", async () => {
-    const response = await get("/app/session", stubEnv(), {
-      Authorization: `Bearer ${await authKit.sign()}`,
-    });
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
-      workosUserId: USER_ID,
-      sessionId: SESSION_ID,
-      emailVerified: true,
-    });
-  });
-
-  test("answers 401 without a valid token", async () => {
-    const expired = await authKit.sign({}, { expiresIn: -1 });
-    for (const headers of [
-      {},
-      { Authorization: "Bearer aaa.bbb.ccc" },
-      { Authorization: `Bearer ${expired}` },
-      { Authorization: `Basic ${btoa("user:pass")}` },
-    ]) {
-      const response = await get("/app/session", stubEnv(), headers);
-      expect(response.status).toBe(401);
-      expect(await response.json()).toEqual({
-        code: "UNAUTHENTICATED",
-        error: "Sign in to use this route",
+  it.live("answers the caller of a valid AuthKit session token", () =>
+    Effect.gen(function* () {
+      const response = yield* get("/app/session", stubEnv(), {
+        Authorization: `Bearer ${yield* Effect.promise(() => authKit.sign())}`,
       });
-    }
-  });
+      expect(response.status).toBe(200);
+      expect(yield* Effect.promise(() => response.json())).toEqual({
+        workosUserId: USER_ID,
+        sessionId: SESSION_ID,
+        emailVerified: true,
+      });
+    })
+  );
 
-  test("answers 503 when WorkOS's keys can't be read", async () => {
-    const unreachable = createApp({
-      keySet: () => unreadableKeySet(new Error("fetch failed")),
-    });
-    const response = await unreachable.request(
-      "/app/session",
-      { headers: { Authorization: `Bearer ${await authKit.sign()}` } },
-      stubEnv()
-    );
-    expect(response.status).toBe(503);
-    expect((await response.json()).code).toBe("UNAVAILABLE");
-  });
+  it.live("answers 401 without a valid token", () =>
+    Effect.gen(function* () {
+      const expired = yield* Effect.promise(() =>
+        authKit.sign({}, { expiresIn: -1 })
+      );
+      for (const headers of [
+        {},
+        { Authorization: "Bearer aaa.bbb.ccc" },
+        { Authorization: `Bearer ${expired}` },
+        { Authorization: `Basic ${btoa("user:pass")}` },
+      ]) {
+        const response = yield* get("/app/session", stubEnv(), headers);
+        expect(response.status).toBe(401);
+        expect(yield* Effect.promise(() => response.json())).toEqual({
+          code: "UNAUTHENTICATED",
+          error: "Sign in to use this route",
+        });
+      }
+    })
+  );
+
+  it.live("answers 503 when WorkOS's keys can't be read", () =>
+    Effect.gen(function* () {
+      const unreachable = createApp({
+        keySet: () => unreadableKeySet(new Error("fetch failed")),
+      });
+      const response = yield* Effect.flatMap(
+        Effect.promise(() => authKit.sign()),
+        (token) =>
+          Effect.promise(() =>
+            unreachable.request(
+              "/app/session",
+              { headers: { Authorization: `Bearer ${token}` } },
+              stubEnv()
+            )
+          )
+      );
+      expect(response.status).toBe(503);
+      expect((yield* Effect.promise(() => response.json())).code).toBe(
+        "UNAVAILABLE"
+      );
+    })
+  );
 });
 
 describe("routes", () => {
-  test("lets no cache keep an answer", async () => {
-    const token = await authKit.sign();
-    for (const [path, headers] of [
-      ["/v1/healthz", {}],
-      ["/app/session", { Authorization: `Bearer ${token}` }],
-      ["/app/session", {}],
-    ] as const) {
-      const response = await get(path, stubEnv(), headers);
-      expect(response.headers.get("Cache-Control")).toBe("private, no-store");
-    }
-  });
+  it.live("lets no cache keep an answer", () =>
+    Effect.gen(function* () {
+      const token = yield* Effect.promise(() => authKit.sign());
+      for (const [path, headers] of [
+        ["/v1/healthz", {}],
+        ["/app/session", { Authorization: `Bearer ${token}` }],
+        ["/app/session", {}],
+      ] as const) {
+        const response = yield* get(path, stubEnv(), headers);
+        expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+      }
+    })
+  );
 
-  test("answers 404 for an unknown route", async () => {
-    for (const path of ["/v1/nope", "/nope"]) {
-      const response = await get(path, stubEnv());
-      expect(response.status).toBe(404);
-      expect(await response.json()).toEqual({
-        code: "NOT_FOUND",
-        error: "No such route",
+  it.live("answers 404 for an unknown route", () =>
+    Effect.gen(function* () {
+      for (const path of ["/v1/nope", "/nope"]) {
+        const response = yield* get(path, stubEnv());
+        expect(response.status).toBe(404);
+        expect(yield* Effect.promise(() => response.json())).toEqual({
+          code: "NOT_FOUND",
+          error: "No such route",
+        });
+      }
+    })
+  );
+
+  it.live("refuses a /v1 read with a credential that isn't an API key", () =>
+    Effect.gen(function* () {
+      const response = yield* get("/v1/cards", stubEnv(), {
+        Authorization: "Bearer teak_sk_test",
       });
-    }
-  });
-
-  test("refuses a /v1 read with a credential that isn't an API key", async () => {
-    const response = await get("/v1/cards", stubEnv(), {
-      Authorization: "Bearer teak_sk_test",
-    });
-    expect(response.status).toBe(401);
-    expect((await response.json()).code).toBe("INVALID_API_KEY");
-  });
+      expect(response.status).toBe(401);
+      expect((yield* Effect.promise(() => response.json())).code).toBe(
+        "INVALID_API_KEY"
+      );
+    })
+  );
 });

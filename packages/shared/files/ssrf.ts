@@ -1,3 +1,4 @@
+import { Data, Result } from "effect";
 /**
  * Canonical server-side outbound URL policy (SSRF guard).
  *
@@ -27,24 +28,26 @@ export type PinnedFetch = (
   init: RequestInit
 ) => Promise<Response>;
 
-export class SsrfError extends Error {
+export class SsrfError extends Data.TaggedError("SsrfError")<{
+  readonly message: string;
   readonly reason: string;
+}> {
+  override readonly name: string = "SsrfError";
 
   constructor(reason: string, message?: string) {
-    super(message ?? reason);
-    this.name = "SsrfError";
-    this.reason = reason;
+    super({ message: message ?? reason, reason });
   }
 }
 
 /** A redirect chain that cannot be followed: the page failing, not the policy refusing it. */
 export class RedirectError extends SsrfError {
+  override readonly name = "RedirectError";
+
   constructor(
     reason: "invalid_redirect" | "too_many_redirects",
     message: string
   ) {
     super(reason, message);
-    this.name = "RedirectError";
   }
 }
 
@@ -241,41 +244,56 @@ export const isBlockedIp = (ip: string): boolean => {
   return true;
 };
 
-export const assertUrlStructureSafe = (rawUrl: string): URL => {
+export const checkUrlStructure = (
+  rawUrl: string
+): Result.Result<URL, SsrfError> => {
   const parsed = URL.parse(rawUrl);
   if (!parsed) {
-    throw new SsrfError("invalid_url", `Could not parse URL: ${rawUrl}`);
+    return Result.fail(
+      new SsrfError("invalid_url", `Could not parse URL: ${rawUrl}`)
+    );
   }
 
   if (!ALLOWED_PROTOCOLS.has(parsed.protocol)) {
-    throw new SsrfError(
-      "blocked_protocol",
-      `Blocked protocol: ${parsed.protocol}`
+    return Result.fail(
+      new SsrfError("blocked_protocol", `Blocked protocol: ${parsed.protocol}`)
     );
   }
 
   if (parsed.username || parsed.password) {
-    throw new SsrfError(
-      "credentials_in_url",
-      "URLs with embedded credentials are not allowed"
+    return Result.fail(
+      new SsrfError(
+        "credentials_in_url",
+        "URLs with embedded credentials are not allowed"
+      )
     );
   }
 
   if (!ALLOWED_PORTS.has(parsed.port)) {
-    throw new SsrfError("blocked_port", `Blocked port: ${parsed.port}`);
+    return Result.fail(
+      new SsrfError("blocked_port", `Blocked port: ${parsed.port}`)
+    );
   }
 
   const hostname = parsed.hostname.replace(/^\[|\]$/g, "");
   if (!hostname) {
-    throw new SsrfError("empty_host", "URL is missing a hostname");
-  }
-
-  if (detectIpVersion(hostname) !== 0 && isBlockedIp(hostname)) {
-    throw new SsrfError(
-      "blocked_address",
-      `Blocked non-public address: ${hostname}`
+    return Result.fail(
+      new SsrfError("empty_host", "URL is missing a hostname")
     );
   }
 
-  return parsed;
+  if (detectIpVersion(hostname) !== 0 && isBlockedIp(hostname)) {
+    return Result.fail(
+      new SsrfError(
+        "blocked_address",
+        `Blocked non-public address: ${hostname}`
+      )
+    );
+  }
+
+  return Result.succeed(parsed);
 };
+
+/** `checkUrlStructure` for code that isn't an Effect: throws the refusal. */
+export const assertUrlStructureSafe = (rawUrl: string): URL =>
+  Result.getOrThrow(checkUrlStructure(rawUrl));

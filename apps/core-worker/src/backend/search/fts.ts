@@ -1,4 +1,5 @@
 import type { Doc } from "@teak/api/appApi/model";
+import { Effect } from "effect";
 import type { ReadContext } from "../reads/context";
 import { documentsOfRows } from "../reads/documents";
 import type { AnyTable } from "../schema/table";
@@ -43,7 +44,7 @@ export const ftsQuery = (column: string, text: string): string | null => {
   return `{${column}} : (${parts.join(" OR ")})`;
 };
 
-const matching = <T>(
+const matching = Effect.fnUntraced(function* <T>(
   ctx: Pick<ReadContext, "vault">,
   options: {
     content: AnyTable;
@@ -54,14 +55,14 @@ const matching = <T>(
     where: Fragment | undefined;
     limit: number;
   }
-): T[] => {
+): Effect.fn.Return<T[]> {
   const fts = raw(options.fts);
-  const rows = vaultQuery(
+  const rows = yield* vaultQuery(
     ctx.vault,
     sql`SELECT ${options.content}.* FROM ${fts} JOIN ${options.content} ON ${options.seq} = ${fts}.rowid WHERE ${fts} MATCH ${options.match} AND ${options.where ?? sql`1`} ORDER BY bm25(${fts}), ${options.creationTime} DESC LIMIT ${options.limit}`
   );
   return documentsOfRows<T>(options.content, rows);
-};
+});
 
 export interface SearchDocumentFilters {
   archived: true | undefined | "any";
@@ -101,13 +102,13 @@ const documentFilters = (filters: SearchDocumentFilters) =>
       : [flagEquals(cardSearchDocuments.isHidden, undefined)])
   );
 
-export const searchDocuments = (
+export const searchDocuments = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   field: "searchableText" | "ocrText",
   text: string,
   filters: SearchDocumentFilters,
   limit: number
-): CardSearchDocument[] => {
+): Effect.fn.Return<CardSearchDocument[]> {
   const match = ftsQuery(
     field === "ocrText" ? "ocr_text" : "searchable_text",
     text
@@ -115,7 +116,7 @@ export const searchDocuments = (
   if (!match || limit <= 0) {
     return [];
   }
-  return matching<CardSearchDocument>(ctx, {
+  return yield* matching<CardSearchDocument>(ctx, {
     content: cardSearchDocuments,
     fts: "card_search_fts",
     match,
@@ -124,19 +125,19 @@ export const searchDocuments = (
     where: documentFilters(filters),
     limit: Math.min(limit, SEARCH_INDEX_RESULT_LIMIT),
   });
-};
+});
 
-export const searchTextContents = (
+export const searchTextContents = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   text: string,
   filters: { kind?: string; userId: string },
   limit: number
-): CardTextContent[] => {
+): Effect.fn.Return<CardTextContent[]> {
   const match = ftsQuery("text", text);
   if (!match || limit <= 0) {
     return [];
   }
-  return matching<CardTextContent>(ctx, {
+  return yield* matching<CardTextContent>(ctx, {
     content: cardTextContents,
     fts: "card_text_fts",
     match,
@@ -149,4 +150,4 @@ export const searchTextContents = (
     ),
     limit: Math.min(limit, SEARCH_INDEX_RESULT_LIMIT),
   });
-};
+});

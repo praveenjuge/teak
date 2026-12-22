@@ -46,8 +46,12 @@ const rows = (
     ctx.docs.sql`WHERE ${where} ORDER BY due_at, creation_time LIMIT ${limit}`
   );
 
-const rowFor = (ctx: Pick<WriteContext, "docs">, cardId: string) =>
-  rows(ctx, ctx.docs.sql`card_id = ${cardId}`, 1)[0] ?? null;
+const rowFor = Effect.fnUntraced(function* (
+  ctx: Pick<WriteContext, "docs">,
+  cardId: string
+) {
+  return (yield* rows(ctx, ctx.docs.sql`card_id = ${cardId}`, 1))[0] ?? null;
+});
 
 const namespaceFor = (env: BackgroundEnv, userId: string) =>
   vectorNamespaceForUser(`${parseFilesKeyPrefix(env.R2_KEY_PREFIX)}${userId}`);
@@ -80,8 +84,8 @@ interface Claimed {
   userId: string;
 }
 
-const textOf = (ctx: WriteContext, card: CardDoc) => {
-  const texts = ctx.docs.all<Doc<"cardTextContents">>(
+const textOf = Effect.fnUntraced(function* (ctx: WriteContext, card: CardDoc) {
+  const texts = yield* ctx.docs.all<Doc<"cardTextContents">>(
     cardTextContents,
     ctx.docs
       .sql`WHERE card_id = ${card._id} ORDER BY creation_time, id LIMIT 33`
@@ -101,23 +105,33 @@ const textOf = (ctx: WriteContext, card: CardDoc) => {
     extracted?.text,
     extracted?.kind === "article" ? "article" : undefined
   );
-};
+});
 
-const claimDue = (ctx: WriteContext): Claimed[] => {
+const claimDue = Effect.fnUntraced(function* (
+  ctx: WriteContext
+): Effect.fn.Return<Claimed[]> {
   if (ctx.account.deleting) {
-    for (const row of dueRows(ctx, ctx.now + 1000, EMBED_CLAIM_MAX_CARDS)) {
-      ctx.docs.patch(cardEmbeddings, row._id, {
+    for (const row of yield* dueRows(
+      ctx,
+      ctx.now + 1000,
+      EMBED_CLAIM_MAX_CARDS
+    )) {
+      yield* ctx.docs.patch(cardEmbeddings, row._id, {
         leaseUntil: ctx.now + EMBED_CLAIM_LEASE_MS,
       });
     }
     return [];
   }
   const claimed: Claimed[] = [];
-  for (const row of dueRows(ctx, ctx.now + 1000, EMBED_CLAIM_MAX_CARDS)) {
-    ctx.docs.patch(cardEmbeddings, row._id, {
+  for (const row of yield* dueRows(
+    ctx,
+    ctx.now + 1000,
+    EMBED_CLAIM_MAX_CARDS
+  )) {
+    yield* ctx.docs.patch(cardEmbeddings, row._id, {
       leaseUntil: ctx.now + EMBED_CLAIM_LEASE_MS,
     });
-    const card = ctx.docs.get<CardDoc>(cards, row.cardId);
+    const card = yield* ctx.docs.get<CardDoc>(cards, row.cardId);
     if (!card) {
       claimed.push({
         cardId: row.cardId,
@@ -136,26 +150,26 @@ const claimDue = (ctx: WriteContext): Claimed[] => {
       hash: row.hash,
       namespace: row.namespace,
       shard: row.shard,
-      text: textOf(ctx, card),
+      text: yield* textOf(ctx, card),
       type: card.type,
       userId: ctx.teakUserId,
     });
   }
   return claimed;
-};
+});
 
-const handOffStale = (
+const handOffStale = Effect.fnUntraced(function* (
   ctx: WriteContext,
   row: EmbeddingRow,
   wroteVector: boolean
-) => {
-  ctx.docs.patch(cardEmbeddings, row._id, {
+) {
+  yield* ctx.docs.patch(cardEmbeddings, row._id, {
     leaseUntil: undefined,
     ...(wroteVector ? { dueAt: row.dueAt ?? ctx.now, hash: undefined } : {}),
   });
-};
+});
 
-const recordEmbedded = (
+const recordEmbedded = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: {
     cardId: string;
@@ -164,16 +178,16 @@ const recordEmbedded = (
     namespace?: string;
     shard?: number;
   }
-) => {
-  const row = rowFor(ctx, args.cardId);
-  const card = ctx.docs.get<CardDoc>(cards, args.cardId);
+) {
+  const row = yield* rowFor(ctx, args.cardId);
+  const card = yield* ctx.docs.get<CardDoc>(cards, args.cardId);
   if (!(row && card) || row.pendingVectorDeleteAt !== undefined) {
     if (row && !card && row.pendingVectorDeleteAt === undefined) {
       const shard = args.shard ?? row.shard;
       if (shard === undefined) {
-        ctx.docs.delete(cardEmbeddings, row._id);
+        yield* ctx.docs.delete(cardEmbeddings, row._id);
       } else {
-        ctx.docs.patch(cardEmbeddings, row._id, {
+        yield* ctx.docs.patch(cardEmbeddings, row._id, {
           dueAt: undefined,
           leaseUntil: undefined,
           namespace: args.namespace ?? row.namespace,
@@ -184,10 +198,10 @@ const recordEmbedded = (
     } else if (args.hash !== undefined && args.shard !== undefined) {
       if (row) {
         if (row.shard === undefined) {
-          ctx.docs.patch(cardEmbeddings, row._id, { shard: args.shard });
+          yield* ctx.docs.patch(cardEmbeddings, row._id, { shard: args.shard });
         }
       } else {
-        ctx.docs.insert(cardEmbeddings, {
+        yield* ctx.docs.insert(cardEmbeddings, {
           cardId: args.cardId,
           pendingVectorDeleteAt: ctx.now,
           shard: args.shard,
@@ -197,10 +211,10 @@ const recordEmbedded = (
     return;
   }
   if (row.dueAt !== args.expectedDueAt) {
-    handOffStale(ctx, row, args.hash !== undefined);
+    yield* handOffStale(ctx, row, args.hash !== undefined);
     return;
   }
-  ctx.docs.patch(cardEmbeddings, row._id, {
+  yield* ctx.docs.patch(cardEmbeddings, row._id, {
     attempts: undefined,
     dueAt: undefined,
     embeddedAt: args.hash === undefined ? undefined : ctx.now,
@@ -210,21 +224,25 @@ const recordEmbedded = (
     namespace: args.namespace ?? row.namespace,
     shard: args.shard ?? row.shard,
   });
-};
+});
 
-const recordFailures = (ctx: WriteContext, items: Claimed[], error: string) => {
+const recordFailures = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  items: Claimed[],
+  error: string
+) {
   for (const item of items) {
-    const row = rowFor(ctx, item.cardId);
+    const row = yield* rowFor(ctx, item.cardId);
     if (!row) {
       continue;
     }
     if (row.dueAt !== item.dueAt) {
-      handOffStale(ctx, row, false);
+      yield* handOffStale(ctx, row, false);
       continue;
     }
     const attempts = (row.attempts ?? 0) + 1;
     const lastError = error.slice(0, 200);
-    ctx.docs.patch(cardEmbeddings, row._id, {
+    yield* ctx.docs.patch(cardEmbeddings, row._id, {
       attempts,
       dueAt:
         attempts >= MAX_EMBED_ATTEMPTS
@@ -234,7 +252,7 @@ const recordFailures = (ctx: WriteContext, items: Claimed[], error: string) => {
       leaseUntil: undefined,
     });
   }
-};
+});
 
 const deleteVectorIds = Effect.fnUntraced(function* (
   env: BackgroundEnv,
@@ -268,12 +286,14 @@ export const dueCardsEmbedding = Effect.fn("dueCardsEmbedding")(function* (
         if (item.embeddedAt !== undefined && item.shard !== undefined) {
           yield* deleteVectorIds(bg.env, item.shard, [item.cardId]);
         }
-        yield* bg.writing((ctx) => {
-          recordEmbedded(ctx, {
-            cardId: item.cardId,
-            expectedDueAt: item.dueAt,
-          });
-        });
+        yield* bg.writing(
+          Effect.fnUntraced(function* (ctx) {
+            yield* recordEmbedded(ctx, {
+              cardId: item.cardId,
+              expectedDueAt: item.dueAt,
+            });
+          })
+        );
         return;
       }
       const text = item.text;
@@ -282,20 +302,24 @@ export const dueCardsEmbedding = Effect.fn("dueCardsEmbedding")(function* (
         toEmbed.push({ hash, item });
         return;
       }
-      yield* bg.writing((ctx) => {
-        recordEmbedded(ctx, {
-          cardId: item.cardId,
-          expectedDueAt: item.dueAt,
-          hash,
-          namespace: item.namespace,
-          shard: item.shard,
-        });
-      });
+      yield* bg.writing(
+        Effect.fnUntraced(function* (ctx) {
+          yield* recordEmbedded(ctx, {
+            cardId: item.cardId,
+            expectedDueAt: item.dueAt,
+            hash,
+            namespace: item.namespace,
+            shard: item.shard,
+          });
+        })
+      );
     }).pipe(
       Effect.catchCause((cause) =>
-        bg.writing((ctx) => {
-          recordFailures(ctx, [item], causeMessage(cause));
-        })
+        bg.writing(
+          Effect.fnUntraced(function* (ctx) {
+            yield* recordFailures(ctx, [item], causeMessage(cause));
+          })
+        )
       )
     );
   }
@@ -323,17 +347,19 @@ export const dueCardsEmbedding = Effect.fn("dueCardsEmbedding")(function* (
       if (outcome.kind !== "ok") {
         return yield* Effect.fail(new Error(`embed_upsert_${outcome.code}`));
       }
-      yield* bg.writing((ctx) => {
-        for (const { hash, item } of batch) {
-          recordEmbedded(ctx, {
-            cardId: item.cardId,
-            expectedDueAt: item.dueAt,
-            hash,
-            namespace,
-            shard: CURRENT_VECTOR_SHARD,
-          });
-        }
-      });
+      yield* bg.writing(
+        Effect.fnUntraced(function* (ctx) {
+          for (const { hash, item } of batch) {
+            yield* recordEmbedded(ctx, {
+              cardId: item.cardId,
+              expectedDueAt: item.dueAt,
+              hash,
+              namespace,
+              shard: CURRENT_VECTOR_SHARD,
+            });
+          }
+        })
+      );
     }).pipe(
       Effect.catchCause((cause) => {
         const message = causeMessage(cause);
@@ -344,13 +370,15 @@ export const dueCardsEmbedding = Effect.fn("dueCardsEmbedding")(function* (
         return logged.pipe(
           Effect.annotateLogs({ cards: batch.length, message }),
           Effect.andThen(
-            bg.writing((ctx) => {
-              recordFailures(
-                ctx,
-                batch.map(({ item }) => item),
-                message
-              );
-            })
+            bg.writing(
+              Effect.fnUntraced(function* (ctx) {
+                yield* recordFailures(
+                  ctx,
+                  batch.map(({ item }) => item),
+                  message
+                );
+              })
+            )
           )
         );
       })
@@ -375,58 +403,66 @@ export const tombstonedVectorsDeletion = Effect.fn("tombstonedVectorsDeletion")(
         group.map((row) => row.cardId)
       ).pipe(
         Effect.andThen(
-          bg.writing((ctx) => {
-            for (const row of group) {
-              ctx.docs.delete(cardEmbeddings, row._id);
-            }
-          })
+          bg.writing(
+            Effect.fnUntraced(function* (ctx) {
+              for (const row of group) {
+                yield* ctx.docs.delete(cardEmbeddings, row._id);
+              }
+            })
+          )
         ),
         Effect.catchCause((cause) =>
           Effect.logWarning("[embedding] vector delete failed").pipe(
             Effect.annotateLogs({ message: causeMessage(cause) }),
             Effect.andThen(
-              bg.writing((ctx) => {
-                for (const row of group) {
-                  const attempts = (row.attempts ?? 0) + 1;
-                  ctx.docs.patch(cardEmbeddings, row._id, {
-                    attempts,
-                    leaseUntil:
-                      ctx.now +
-                      (attempts >= MAX_VECTOR_DELETE_ATTEMPTS
-                        ? PARKED_DELETE_MS
-                        : EMBED_DEBOUNCE_MS * 2 ** attempts),
-                  });
-                }
-              })
+              bg.writing(
+                Effect.fnUntraced(function* (ctx) {
+                  for (const row of group) {
+                    const attempts = (row.attempts ?? 0) + 1;
+                    yield* ctx.docs.patch(cardEmbeddings, row._id, {
+                      attempts,
+                      leaseUntil:
+                        ctx.now +
+                        (attempts >= MAX_VECTOR_DELETE_ATTEMPTS
+                          ? PARKED_DELETE_MS
+                          : EMBED_DEBOUNCE_MS * 2 ** attempts),
+                    });
+                  }
+                })
+              )
             )
           )
         )
       );
     }
-    yield* bg.writing((ctx) => {
-      for (const row of tombstones) {
-        if (row.shard === undefined) {
-          ctx.docs.delete(cardEmbeddings, row._id);
+    yield* bg.writing(
+      Effect.fnUntraced(function* (ctx) {
+        for (const row of tombstones) {
+          if (row.shard === undefined) {
+            yield* ctx.docs.delete(cardEmbeddings, row._id);
+          }
         }
-      }
-    });
+      })
+    );
   }
 );
 
-const nextEmbeddingAt = (ctx: AlarmReadContext): number | null => {
+const nextEmbeddingAt = Effect.fnUntraced(function* (
+  ctx: AlarmReadContext
+): Effect.fn.Return<number | null> {
   if (!isCoreConfigured(ctx.env)) {
     return null;
   }
-  const [due] = rows(
+  const [due] = yield* rows(
     ctx,
     ctx.docs.sql`due_at IS NOT NULL AND pending_vector_delete_at IS NULL`,
     1
   );
-  const tombstone = rows(
+  const tombstone = (yield* rows(
     ctx,
     ctx.docs.sql`pending_vector_delete_at IS NOT NULL`,
     1
-  )[0];
+  ))[0];
   const times = [
     due ? Math.max(due.dueAt ?? 0, due.leaseUntil ?? 0) : null,
     tombstone
@@ -434,7 +470,7 @@ const nextEmbeddingAt = (ctx: AlarmReadContext): number | null => {
       : null,
   ].filter((at): at is number => at !== null);
   return times.length > 0 ? Math.min(...times) : null;
-};
+});
 
 export const EMBEDDING_ALARM_JOB: AlarmJob = {
   name: "embeddings",

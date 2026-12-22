@@ -2,8 +2,9 @@
  * Prints native models as Kotlin: `@Serializable` data classes and enums
  * that keep a value they don't know, nested under one namespace object.
  */
-import { Match, String as Str } from "effect";
+import { Match, Result, String as Str } from "effect";
 import type { NativeDeclaration, NativeField, NativeType } from "./ir";
+import { type NativeModelRefused, refused } from "./refused";
 
 const KEYWORDS = new Set([
   "as",
@@ -201,45 +202,56 @@ const kotlinQueryValue = (
   type: NativeType,
   value: string,
   isEnum: (path: readonly string[]) => boolean
-): string =>
+): Result.Result<string, NativeModelRefused> =>
   Match.value(type).pipe(
-    Match.tag("String", () => value),
-    Match.tag("Int", () => `${value}.toString()`),
-    Match.tag("Double", () => `V1Wire.queryNumber(${value})`),
-    Match.tag("Bool", () => `${value}.toString()`),
-    Match.tag("Named", ({ path }) => {
-      if (!isEnum(path)) {
-        throw new Error(`A query can't hold the struct ${path.join(".")}`);
-      }
-      return `${value}.value`;
-    }),
-    Match.orElse(({ _tag }) => {
-      throw new Error(`A query can't hold a ${_tag}`);
-    })
+    Match.tag("String", () => Result.succeed(value)),
+    Match.tag("Int", () => Result.succeed(`${value}.toString()`)),
+    Match.tag("Double", () => Result.succeed(`V1Wire.queryNumber(${value})`)),
+    Match.tag("Bool", () => Result.succeed(`${value}.toString()`)),
+    Match.tag("Named", ({ path }) =>
+      isEnum(path)
+        ? Result.succeed(`${value}.value`)
+        : refused(`A query can't hold the struct ${path.join(".")}`)
+    ),
+    Match.orElse(({ _tag }) => refused(`A query can't hold a ${_tag}`))
   );
 
 export const kotlinQueryItems = (
   declaration: Struct,
   isEnum: (path: readonly string[]) => boolean
-): string[] => {
+): Result.Result<string[], NativeModelRefused> => {
   const lines = declaration.fields.map((field) => {
     const property = kotlinIdentifier(field.key);
     const key = kotlinString(field.key);
     const optional = field.optionalKey || field.nullable;
     if (field.type._tag === "List") {
-      return `        ${property}${optional ? "?" : ""}.forEach { add(${key} to ${kotlinQueryValue(field.type.item, "it", isEnum)}) }`;
+      return kotlinQueryValue(field.type.item, "it", isEnum).pipe(
+        Result.map(
+          (value) =>
+            `        ${property}${optional ? "?" : ""}.forEach { add(${key} to ${value}) }`
+        )
+      );
     }
-    const add = optional
-      ? `${property}?.let { add(${key} to ${kotlinQueryValue(field.type, "it", isEnum)}) }`
-      : `add(${key} to ${kotlinQueryValue(field.type, property, isEnum)})`;
-    return `        ${add}`;
+    return kotlinQueryValue(
+      field.type,
+      optional ? "it" : property,
+      isEnum
+    ).pipe(
+      Result.map((value) =>
+        optional
+          ? `        ${property}?.let { add(${key} to ${value}) }`
+          : `        add(${key} to ${value})`
+      )
+    );
   });
-  return [
-    "override val items: List<Pair<String, String>>",
-    "    get() = buildList {",
-    ...lines,
-    "    }",
-  ];
+  return Result.all(lines).pipe(
+    Result.map((items) => [
+      "override val items: List<Pair<String, String>>",
+      "    get() = buildList {",
+      ...items,
+      "    }",
+    ])
+  );
 };
 
 export interface KotlinRequest {

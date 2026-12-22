@@ -1,5 +1,6 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, it } from "@teak/effect-test";
 import { POLAR_PLAN_IDS } from "@teak/shared/polarPlans";
+import { Effect } from "effect";
 import { USER_ID } from "../test/authKit";
 import { callApp, callV1, session } from "../test/readCalls";
 import {
@@ -49,15 +50,17 @@ const subscription = (fields: Record<string, unknown> = {}) => ({
   ...fields,
 });
 
-const subscribed = async (fields: Record<string, unknown> = {}) => {
-  const local = await scenario();
-  await local.put("users", [userDoc()]);
-  await local.put("polar:customers", [
+const subscribed = Effect.fnUntraced(function* (
+  fields: Record<string, unknown> = {}
+) {
+  const local = yield* scenario();
+  yield* local.put("users", [userDoc()]);
+  yield* local.put("polar:customers", [
     { id: "cus_1", userId: TEAK_USER, metadata: {} },
   ]);
-  await local.put("polar:subscriptions", [subscription(fields)]);
+  yield* local.put("polar:subscriptions", [subscription(fields)]);
   return local;
-};
+});
 
 const addProduct = (local: Scenario, id: string) =>
   local.put("polar:products", [
@@ -75,108 +78,139 @@ const addProduct = (local: Scenario, id: string) =>
     },
   ]);
 
-beforeAll(async () => {
-  world = await scenario();
-  await world.put("users", [userDoc({ name: "Stored Name" })]);
-  await world.put("cards", cardsOf(3));
-  writeLocale(world.stores.vault, "de");
-});
+beforeAll(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      world = yield* scenario();
+      yield* world.put("users", [userDoc({ name: "Stored Name" })]);
+      yield* world.put("cards", cardsOf(3));
+      yield* writeLocale(world.stores.vault, "de");
+    })
+  )
+);
 
 describe("auth", () => {
-  test("an older token without the address reads the owner row", async () => {
-    const caller = session({ email: undefined, name: undefined });
-    const { body } = await callApp(world, "auth:getAuthUser", {}, { caller });
-    expect(body).toMatchObject({
-      email: "reader@example.com",
-      name: "Stored Name",
-    });
-  });
+  it.live("an older token without the address reads the owner row", () =>
+    Effect.gen(function* () {
+      const caller = session({ email: undefined, name: undefined });
+      const { body } = yield* callApp(
+        world,
+        "auth:getAuthUser",
+        {},
+        { caller }
+      );
+      expect(body).toMatchObject({
+        email: "reader@example.com",
+        name: "Stored Name",
+      });
+    })
+  );
 
-  test("signed out, the user reads as null", async () => {
-    for (const name of [
-      "auth:getAuthUser",
-      "auth:getCurrentUser",
-      "auth:getCardCreationStatus",
-      "settings/preferences:getPreferences",
-      "inbound/settings:getMine",
-    ] as const) {
-      expect(
-        (await callApp(world, name, {}, { caller: null })).body
-      ).toBeNull();
-    }
-  });
+  it.live("signed out, the user reads as null", () =>
+    Effect.gen(function* () {
+      for (const name of [
+        "auth:getAuthUser",
+        "auth:getCurrentUser",
+        "auth:getCardCreationStatus",
+        "settings/preferences:getPreferences",
+        "inbound/settings:getMine",
+      ] as const) {
+        expect(
+          (yield* callApp(world, name, {}, { caller: null })).body
+        ).toBeNull();
+      }
+    })
+  );
 
-  test("a free account at the limit can't create cards", async () => {
-    const full = await scenario();
-    await full.put("users", [userDoc()]);
-    await putActiveCards(full, 200);
-    expect((await callApp(full, "auth:getCardCreationStatus")).body).toEqual({
-      hasPremium: false,
-      canCreateCard: false,
-    });
-  });
+  it.live("a free account at the limit can't create cards", () =>
+    Effect.gen(function* () {
+      const full = yield* scenario();
+      yield* full.put("users", [userDoc()]);
+      yield* putActiveCards(full, 200);
+      expect((yield* callApp(full, "auth:getCardCreationStatus")).body).toEqual(
+        {
+          hasPremium: false,
+          canCreateCard: false,
+        }
+      );
+    })
+  );
 });
 
 describe("plan", () => {
-  test("an active subscription to an approved plan is Pro", async () => {
-    const local = await subscribed();
-    await addProduct(local, PRO);
-    expect((await callApp(local, "auth:getCardCreationStatus")).body).toEqual({
-      hasPremium: true,
-      canCreateCard: true,
-    });
-  });
+  it.live("an active subscription to an approved plan is Pro", () =>
+    Effect.gen(function* () {
+      const local = yield* subscribed();
+      yield* addProduct(local, PRO);
+      expect(
+        (yield* callApp(local, "auth:getCardCreationStatus")).body
+      ).toEqual({
+        hasPremium: true,
+        canCreateCard: true,
+      });
+    })
+  );
 
-  test("a subscription whose product the backend doesn't hold reads as free", async () => {
-    const local = await subscribed();
-    expect(
-      (await callApp(local, "auth:getCardCreationStatus")).body.hasPremium
-    ).toBe(false);
-  });
+  it.live(
+    "a subscription whose product the backend doesn't hold reads as free",
+    () =>
+      Effect.gen(function* () {
+        const local = yield* subscribed();
+        expect(
+          (yield* callApp(local, "auth:getCardCreationStatus")).body.hasPremium
+        ).toBe(false);
+      })
+  );
 
-  test("an expired trial isn't Pro", async () => {
-    const local = await subscribed({
-      status: "trialing",
-      trialEnd: "2020-01-01T00:00:00.000Z",
-    });
-    await addProduct(local, PRO);
-    expect(
-      (await callApp(local, "auth:getCardCreationStatus")).body.hasPremium
-    ).toBe(false);
-  });
+  it.live("an expired trial isn't Pro", () =>
+    Effect.gen(function* () {
+      const local = yield* subscribed({
+        status: "trialing",
+        trialEnd: "2020-01-01T00:00:00.000Z",
+      });
+      yield* addProduct(local, PRO);
+      expect(
+        (yield* callApp(local, "auth:getCardCreationStatus")).body.hasPremium
+      ).toBe(false);
+    })
+  );
 
-  test("a cancelled Pro plan says when it ends", async () => {
-    const renewing = await subscribed({
-      currentPeriodEnd: "2027-01-05T00:00:00.000Z",
-    });
-    await addProduct(renewing, PRO);
-    expect(
-      (await callApp(renewing, "billing:getSubscriptionStatus")).body
-    ).toEqual({ endsAt: null });
+  it.live("a cancelled Pro plan says when it ends", () =>
+    Effect.gen(function* () {
+      const renewing = yield* subscribed({
+        currentPeriodEnd: "2027-01-05T00:00:00.000Z",
+      });
+      yield* addProduct(renewing, PRO);
+      expect(
+        (yield* callApp(renewing, "billing:getSubscriptionStatus")).body
+      ).toEqual({ endsAt: null });
 
-    const cancelled = await subscribed({
-      cancelAtPeriodEnd: true,
-      currentPeriodEnd: "2027-01-05T00:00:00.000Z",
-    });
-    await addProduct(cancelled, PRO);
-    expect(
-      (await callApp(cancelled, "billing:getSubscriptionStatus")).body
-    ).toEqual({ endsAt: "2027-01-05T00:00:00.000Z" });
+      const cancelled = yield* subscribed({
+        cancelAtPeriodEnd: true,
+        currentPeriodEnd: "2027-01-05T00:00:00.000Z",
+      });
+      yield* addProduct(cancelled, PRO);
+      expect(
+        (yield* callApp(cancelled, "billing:getSubscriptionStatus")).body
+      ).toEqual({ endsAt: "2027-01-05T00:00:00.000Z" });
 
-    expect(
-      (await callApp(world, "billing:getSubscriptionStatus")).body
-    ).toBeNull();
-  });
+      expect(
+        (yield* callApp(world, "billing:getSubscriptionStatus")).body
+      ).toBeNull();
+    })
+  );
 
-  test("everyone has Pro while billing is off", async () => {
-    const env = { BILLING_DISABLED: "true" } as object;
-    expect(
-      (await callApp(world, "billing:getBillingStatus", {}, { env })).body
-    ).toEqual({ enabled: false });
-    expect(
-      (await callApp(world, "auth:getCurrentUser", {}, { env })).body
-    ).toMatchObject({ hasPremium: true, canCreateCard: true });
-  });
+  it.live("everyone has Pro while billing is off", () =>
+    Effect.gen(function* () {
+      const env = { BILLING_DISABLED: "true" } as object;
+      expect(
+        (yield* callApp(world, "billing:getBillingStatus", {}, { env })).body
+      ).toEqual({ enabled: false });
+      expect(
+        (yield* callApp(world, "auth:getCurrentUser", {}, { env })).body
+      ).toMatchObject({ hasPremium: true, canCreateCard: true });
+    })
+  );
 });
 
 describe("workosConsents:listConnections", () => {
@@ -188,72 +222,76 @@ describe("workosConsents:listConnections", () => {
       ...fields,
     });
 
-  test("pages the caller's apps, newest first, leaving revoked ones out", async () => {
-    const local = await scenario();
-    await local.put("workosConsents", [
-      consent({
-        consentId: "app_consent_cli",
-        clientId: local.env.WORKOS_CONNECT_CLI_CLIENT_ID,
-        firstSeenAt: 3,
-      }),
-      consent({
-        consentId: "app_consent_gone",
-        clientId: "client_01OTHER",
-        firstSeenAt: 2,
-        revokedAt: 4,
-      }),
-      consent({
-        consentId: "app_consent_other",
-        clientId: "client_01OTHER",
-        firstSeenAt: 1,
-      }),
-    ]);
-    const first = await callApp(local, "workosConsents:listConnections", {
-      paginationOpts: { numItems: 2, cursor: null },
-    });
-    expect(first.body.isDone).toBe(false);
-    expect(first.body.page).toEqual([
-      {
-        consentId: "app_consent_cli",
-        clientId: local.env.WORKOS_CONNECT_CLI_CLIENT_ID,
-        name: "Teak CLI",
-        connectedAt: 3,
-        lastUsedAt: 50,
-      },
-    ]);
-    const second = await callApp(local, "workosConsents:listConnections", {
-      paginationOpts: { numItems: 2, cursor: first.body.continueCursor },
-    });
-    expect(second.body.isDone).toBe(true);
-    expect(second.body.page).toMatchObject([{ name: "External app" }]);
-  });
+  it.live(
+    "pages the caller's apps, newest first, leaving revoked ones out",
+    () =>
+      Effect.gen(function* () {
+        const local = yield* scenario();
+        yield* local.put("workosConsents", [
+          consent({
+            consentId: "app_consent_cli",
+            clientId: local.env.WORKOS_CONNECT_CLI_CLIENT_ID,
+            firstSeenAt: 3,
+          }),
+          consent({
+            consentId: "app_consent_gone",
+            clientId: "client_01OTHER",
+            firstSeenAt: 2,
+            revokedAt: 4,
+          }),
+          consent({
+            consentId: "app_consent_other",
+            clientId: "client_01OTHER",
+            firstSeenAt: 1,
+          }),
+        ]);
+        const first = yield* callApp(local, "workosConsents:listConnections", {
+          paginationOpts: { numItems: 2, cursor: null },
+        });
+        expect(first.body.isDone).toBe(false);
+        expect(first.body.page).toEqual([
+          {
+            consentId: "app_consent_cli",
+            clientId: local.env.WORKOS_CONNECT_CLI_CLIENT_ID,
+            name: "Teak CLI",
+            connectedAt: 3,
+            lastUsedAt: 50,
+          },
+        ]);
+        const second = yield* callApp(local, "workosConsents:listConnections", {
+          paginationOpts: { numItems: 2, cursor: first.body.continueCursor },
+        });
+        expect(second.body.isDone).toBe(true);
+        expect(second.body.page).toMatchObject([{ name: "External app" }]);
+      })
+  );
 
-  test("refuses a signed-out caller and a page size out of range", async () => {
-    const args = { paginationOpts: { numItems: 5, cursor: null } };
-    expect(
-      (
-        await callApp(world, "workosConsents:listConnections", args, {
+  it.live("refuses a signed-out caller and a page size out of range", () =>
+    Effect.gen(function* () {
+      const args = { paginationOpts: { numItems: 5, cursor: null } };
+      expect(
+        (yield* callApp(world, "workosConsents:listConnections", args, {
           caller: null,
-        })
-      ).status
-    ).toBe(500);
-    expect(
-      (
-        await callApp(world, "workosConsents:listConnections", {
+        })).status
+      ).toBe(500);
+      expect(
+        (yield* callApp(world, "workosConsents:listConnections", {
           paginationOpts: { numItems: 0, cursor: null },
-        })
-      ).status
-    ).toBe(500);
-  });
+        })).status
+      ).toBe(500);
+    })
+  );
 });
 
 describe("/v1/me", () => {
-  test("an account without a WorkOS sign-in has no profile", async () => {
-    const local = await scenario();
-    await local.put("users", [userDoc({ workosUserId: undefined })]);
-    expect(await callV1(local, "getMe")).toEqual({
-      status: 401,
-      body: { code: "UNAUTHORIZED", error: "User profile unavailable" },
-    });
-  });
+  it.live("an account without a WorkOS sign-in has no profile", () =>
+    Effect.gen(function* () {
+      const local = yield* scenario();
+      yield* local.put("users", [userDoc({ workosUserId: undefined })]);
+      expect(yield* callV1(local, "getMe")).toEqual({
+        status: 401,
+        body: { code: "UNAUTHORIZED", error: "User profile unavailable" },
+      });
+    })
+  );
 });

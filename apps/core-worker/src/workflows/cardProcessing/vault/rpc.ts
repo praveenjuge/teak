@@ -2,7 +2,6 @@ import { RpcTarget } from "cloudflare:workers";
 import type { CardRunStage } from "@teak/shared/files/cardProcessing";
 import { stageCompleted } from "@teak/shared/processingStatus";
 import { Effect } from "effect";
-import { runRejectingAsThrown } from "../../../backend/background/causeMessage";
 import {
   guarded,
   inVault,
@@ -84,20 +83,23 @@ export class CardProcessingVault extends RpcTarget {
     held: readonly HeldWrite[];
     stages: readonly CardRunStage[];
   }) {
-    return guarded(this.#call, (ctx) => {
-      for (const write of held) {
-        if (write.kind === "link_metadata") {
-          updateCardMetadata(ctx, write.args);
-        } else {
-          updateCategorization(ctx, write.args);
+    return guarded(
+      this.#call,
+      Effect.fnUntraced(function* (ctx) {
+        for (const write of held) {
+          if (write.kind === "link_metadata") {
+            yield* updateCardMetadata(ctx, write.args);
+          } else {
+            yield* updateCategorization(ctx, write.args);
+          }
         }
-      }
-      const loaded = getCardForProcessing(ctx, { cardId });
-      if (stages.length > 0) {
-        markStagesInProgress(ctx, { cardId, stages });
-      }
-      return loaded;
-    });
+        const loaded = yield* getCardForProcessing(ctx, { cardId });
+        if (stages.length > 0) {
+          yield* markStagesInProgress(ctx, { cardId, stages });
+        }
+        return loaded;
+      })
+    );
   }
 
   markStagesInProgress(args: ArgsOf<typeof markStagesInProgress>) {
@@ -117,16 +119,22 @@ export class CardProcessingVault extends RpcTarget {
   }) {
     return inVault(
       this.#call,
-      (ctx, registered: boolean) => registered && !ctx.account.closed,
+      (ctx, registered: boolean) =>
+        Effect.succeed(registered && !ctx.account.closed),
       { prepare: (bg) => registerKeys(bg, keys, userId) }
     );
   }
 
   getCardForLinkFetch(args: { cardId: string }) {
-    return inVault(this.#call, (ctx) => ({
-      card: getCardForLinkFetch(ctx, args),
-      loaded: getCardForProcessing(ctx, args),
-    }));
+    return inVault(
+      this.#call,
+      Effect.fnUntraced(function* (ctx) {
+        return {
+          card: yield* getCardForLinkFetch(ctx, args),
+          loaded: yield* getCardForProcessing(ctx, args),
+        };
+      })
+    );
   }
 
   updateCardMetadata(args: UpdateCardMetadataArgs) {
@@ -134,23 +142,29 @@ export class CardProcessingVault extends RpcTarget {
   }
 
   startScreenshot({ cardId }: { cardId: string }) {
-    return guarded(this.#call, (ctx) => {
-      markStagesInProgress(ctx, { cardId, stages: ["screenshot"] });
-      return {
-        card: getCardForScreenshot(ctx, { cardId }),
-        loaded: getCardForProcessing(ctx, { cardId }),
-      };
-    });
+    return guarded(
+      this.#call,
+      Effect.fnUntraced(function* (ctx) {
+        yield* markStagesInProgress(ctx, { cardId, stages: ["screenshot"] });
+        return {
+          card: yield* getCardForScreenshot(ctx, { cardId }),
+          loaded: yield* getCardForProcessing(ctx, { cardId }),
+        };
+      })
+    );
   }
 
   saveScreenshot(args: ArgsOf<typeof updateCardScreenshot>) {
-    return guarded(this.#call, (ctx) => {
-      updateCardScreenshot(ctx, args);
-      return updateCardProcessing(ctx, {
-        cardId: args.cardId,
-        processingStatus: { screenshot: stageCompleted(ctx.now) },
-      });
-    });
+    return guarded(
+      this.#call,
+      Effect.fnUntraced(function* (ctx) {
+        yield* updateCardScreenshot(ctx, args);
+        return yield* updateCardProcessing(ctx, {
+          cardId: args.cardId,
+          processingStatus: { screenshot: stageCompleted(ctx.now) },
+        });
+      })
+    );
   }
 
   updateCardPreviewImage(args: ArgsOf<typeof updateCardPreviewImage>) {
@@ -172,10 +186,10 @@ export class CardProcessingVault extends RpcTarget {
   }) {
     return guarded(
       this.#call,
-      (ctx, registered: boolean) => {
-        markPageArchiveStage(ctx, { cardId, status: "in_progress" });
+      Effect.fnUntraced(function* (ctx, registered: boolean) {
+        yield* markPageArchiveStage(ctx, { cardId, status: "in_progress" });
         return registered && !ctx.account.closed;
-      },
+      }),
       { prepare: (bg) => registerKeys(bg, [key], userId) }
     );
   }
@@ -257,18 +271,15 @@ export class CardProcessingVault extends RpcTarget {
 }
 
 /** Registers each key in D1 before the transaction; false once one is refused. */
-const registerKeys = (
+const registerKeys = Effect.fnUntraced(function* (
   bg: Parameters<typeof registerOwnedObject>[0],
   keys: readonly string[],
   userId: string
-): Promise<boolean> =>
-  runRejectingAsThrown(
-    Effect.gen(function* () {
-      for (const key of new Set(keys)) {
-        if (!(yield* registerOwnedObject(bg, { key, userId }))) {
-          return false;
-        }
-      }
-      return true;
-    })
-  );
+) {
+  for (const key of new Set(keys)) {
+    if (!(yield* registerOwnedObject(bg, { key, userId }))) {
+      return false;
+    }
+  }
+  return true;
+});

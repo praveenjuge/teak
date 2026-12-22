@@ -30,22 +30,22 @@ const factValue = (result: LinkCategoryMetadata, label: string) =>
   result.facts?.find((fact) => fact.label === label)?.value;
 
 describe("classifyLinkCategory", () => {
-  test("classifies correctly", async () => {
+  test("classifies correctly", () => {
     const card = linkCard({
       url: "https://github.com/microsoft/vscode",
       metadata: {
         linkPreview: { status: "success", title: "VS Code" },
       },
     });
-    const result = await classifyLinkCategory(card);
+    const result = classifyLinkCategory(card);
     expect(result).toMatchObject({
       category: "repo",
       providerHint: "github",
     });
   });
 
-  test("files a status an unlisted Mastodon instance confirmed as a social post", async () => {
-    const result = await classifyLinkCategory(
+  test("files a status an unlisted Mastodon instance confirmed as a social post", () => {
+    const result = classifyLinkCategory(
       linkCard({
         url: "https://social.example.org/@alice/112233445566",
         metadata: {
@@ -63,8 +63,8 @@ describe("classifyLinkCategory", () => {
     });
   });
 
-  test("leaves an unconfirmed Mastodon-like path on a blog as other", async () => {
-    const result = await classifyLinkCategory(
+  test("leaves an unconfirmed Mastodon-like path on a blog as other", () => {
+    const result = classifyLinkCategory(
       linkCard({
         url: "https://social.example.org/@alice/112233445566",
         metadata: {
@@ -75,9 +75,9 @@ describe("classifyLinkCategory", () => {
     expect(result?.category).toBe("other");
   });
 
-  test("ignores a hint that is not a category, or on a failed preview", async () => {
+  test("ignores a hint that is not a category, or on a failed preview", () => {
     const url = "https://www.yelp.com/biz/tartine-bakery";
-    const bogus = await classifyLinkCategory(
+    const bogus = classifyLinkCategory(
       linkCard({
         url,
         metadata: {
@@ -85,7 +85,7 @@ describe("classifyLinkCategory", () => {
         },
       })
     );
-    const failed = await classifyLinkCategory(
+    const failed = classifyLinkCategory(
       linkCard({
         url,
         metadata: {
@@ -119,65 +119,62 @@ describe("classifyLinkCategory", () => {
       },
     });
 
-  test("an /episodes/ page with its own audio is a podcast, not TV", async () => {
+  test("an /episodes/ page with its own audio is a podcast, not TV", () => {
     const url = "https://show.example.com/episodes/the-long-walk";
-    expect((await classifyLinkCategory(linkCard({ url })))?.category).toBe(
-      "tv"
-    );
-    expect(await classifyLinkCategory(withAudio(url))).toMatchObject({
+    expect(classifyLinkCategory(linkCard({ url }))?.category).toBe("tv");
+    expect(classifyLinkCategory(withAudio(url))).toMatchObject({
       category: "podcast",
       reason: "page_audio",
     });
   });
 
-  test("page audio never moves a site known by domain, or a song", async () => {
+  test("page audio never moves a site known by domain, or a song", () => {
     expect(
-      (await classifyLinkCategory(withAudio("https://vimeo.com/76979871")))
-        ?.category
+      classifyLinkCategory(withAudio("https://vimeo.com/76979871"))?.category
     ).toBe("tv");
     expect(
-      (await classifyLinkCategory(withAudio("https://band.example/track/song")))
+      classifyLinkCategory(withAudio("https://band.example/track/song"))
         ?.category
     ).toBe("music");
   });
 
-  test("returns null for missing targetUrl", async () => {
-    expect(await classifyLinkCategory(linkCard({}))).toBeNull();
+  test("returns null for missing targetUrl", () => {
+    expect(classifyLinkCategory(linkCard({}))).toBeNull();
   });
 
-  test("uses linkPreview finalUrl if available", async () => {
+  test("uses linkPreview finalUrl if available", () => {
     const card = linkCard({
       metadata: {
         linkPreview: { status: "success", finalUrl: "https://amazon.com/p" },
       },
     });
-    const result = await classifyLinkCategory(card);
+    const result = classifyLinkCategory(card);
     expect(result).toMatchObject({ providerHint: "amazon" });
   });
 });
 
 describe("enrichLinkCategory", () => {
-  test("enriches with provider data (Amazon)", async () => {
+  test("enriches with provider data (Amazon)", () => {
     const card = linkCard({ url: "https://amazon.com/p" });
     const classification = {
       category: "product",
       providerHint: "amazon",
       confidence: 0.9,
     } as const;
-    const result = await enrichLinkCategory(card, classification, {
+    const result = enrichLinkCategory(card, classification, {
       structuredData: null,
     });
 
     expect(result.detectedProvider).toBe("amazon");
   });
 
-  test("covers stringArray and valueToText branches", async () => {
+  test("covers stringArray and valueToText branches", () => {
     const entity = {
       "@type": "Recipe",
       name: "R",
       recipeIngredient: "single ingredient",
     };
-    const result = await enrichLinkCategory(
+    const result = enrichLinkCategory(
       linkCard({ url: "https://x.com" }),
       { category: "recipe", confidence: 0.9 },
       {
@@ -191,7 +188,7 @@ describe("enrichLinkCategory", () => {
       name: "R",
       recipeIngredient: { name: "obj ingredient" },
     };
-    const result2 = await enrichLinkCategory(
+    const result2 = enrichLinkCategory(
       linkCard({ url: "https://x.com" }),
       { category: "recipe", confidence: 0.9 },
       {
@@ -201,9 +198,9 @@ describe("enrichLinkCategory", () => {
     expect(factValue(result2, "Ingredients")).toBe("obj ingredient");
   });
 
-  test("covers normalizeImage branches", async () => {
+  test("covers normalizeImage branches", () => {
     const entity = { "@type": "Book", image: [{ url: "https://img1.com" }] };
-    const result = await enrichLinkCategory(
+    const result = enrichLinkCategory(
       linkCard({ url: "https://x.com" }),
       { category: "book", confidence: 0.9 },
       {
@@ -213,7 +210,7 @@ describe("enrichLinkCategory", () => {
     expect(result.imageUrl).toBe("https://img1.com");
   });
 
-  test("covers buildRawSelectorMap branches", async () => {
+  test("covers buildRawSelectorMap branches", () => {
     const card = linkCard({
       url: "https://github.com/a/b",
       metadata: {
@@ -229,7 +226,7 @@ describe("enrichLinkCategory", () => {
         },
       },
     });
-    const result = await enrichLinkCategory(
+    const result = enrichLinkCategory(
       card,
       {
         category: "software",
@@ -241,7 +238,7 @@ describe("enrichLinkCategory", () => {
     expect(factValue(result, "Stars")).toBe("1,200");
   });
 
-  test("covers complex providerEnrichment image branch using Dribbble", async () => {
+  test("covers complex providerEnrichment image branch using Dribbble", () => {
     const card = linkCard({
       url: "https://dribbble.com/shots/1",
       metadata: {
@@ -303,7 +300,7 @@ describe("enrichLinkCategory", () => {
         },
       },
     });
-    const result = await enrichLinkCategory(
+    const result = enrichLinkCategory(
       card,
       {
         category: "design_portfolio",
@@ -317,7 +314,7 @@ describe("enrichLinkCategory", () => {
     expect(factValue(result, "Tags")).toBe("a, b, c");
   });
 
-  test("covers Goodreads enrichment", async () => {
+  test("covers Goodreads enrichment", () => {
     const card = linkCard({
       url: "https://goodreads.com/b",
       metadata: {
@@ -340,7 +337,7 @@ describe("enrichLinkCategory", () => {
         },
       },
     });
-    const result = await enrichLinkCategory(
+    const result = enrichLinkCategory(
       card,
       {
         category: "book",
@@ -352,7 +349,7 @@ describe("enrichLinkCategory", () => {
     expect(factValue(result, "Ratings")).toBe("1,000");
   });
 
-  test("covers IMDb enrichment", async () => {
+  test("covers IMDb enrichment", () => {
     const card = linkCard({
       url: "https://imdb.com/m",
       metadata: {
@@ -381,7 +378,7 @@ describe("enrichLinkCategory", () => {
         },
       },
     });
-    const result = await enrichLinkCategory(
+    const result = enrichLinkCategory(
       card,
       {
         category: "movie",
@@ -395,7 +392,7 @@ describe("enrichLinkCategory", () => {
     expect(factValue(result, "Released")).toBe("Jan 1, 2020");
   });
 
-  test("covers Amazon enrichment", async () => {
+  test("covers Amazon enrichment", () => {
     const card = linkCard({
       url: "https://amazon.com/p",
       metadata: {
@@ -414,7 +411,7 @@ describe("enrichLinkCategory", () => {
         },
       },
     });
-    const result = await enrichLinkCategory(
+    const result = enrichLinkCategory(
       card,
       {
         category: "product",
@@ -491,13 +488,13 @@ describe("enrichLinkCategory", () => {
         },
         { amount: 0, currency: "USD" },
       ],
-    ])("reads JSON-LD %s", async (_name, offers, expected) => {
-      const result = await enrich(amazonCard(), [product(offers)]);
+    ])("reads JSON-LD %s", (_name, offers, expected) => {
+      const result = enrich(amazonCard(), [product(offers)]);
       expect(result.price).toEqual(expected);
     });
 
-    test("prefers JSON-LD over the provider's selectors", async () => {
-      const result = await enrich(amazonCard("$99.00"), [
+    test("prefers JSON-LD over the provider's selectors", () => {
+      const result = enrich(amazonCard("$99.00"), [
         product({ "@type": "Offer", price: "89.00", priceCurrency: "CAD" }),
       ]);
       expect(result.price).toEqual({ amount: 89, currency: "CAD" });
@@ -506,19 +503,19 @@ describe("enrichLinkCategory", () => {
       ).toBe(2);
     });
 
-    test("falls back to the provider's price without JSON-LD", async () => {
-      const result = await enrich(amazonCard("$99.00"), null);
+    test("falls back to the provider's price without JSON-LD", () => {
+      const result = enrich(amazonCard("$99.00"), null);
       expect(result.price).toEqual({ amount: 99, currency: "USD" });
     });
 
-    test("falls back to the provider when the JSON-LD price is unusable", async () => {
-      const result = await enrich(amazonCard("$99.00"), [
+    test("falls back to the provider when the JSON-LD price is unusable", () => {
+      const result = enrich(amazonCard("$99.00"), [
         product({ "@type": "Offer", price: "-5" }),
       ]);
       expect(result.price).toEqual({ amount: 99, currency: "USD" });
     });
 
-    test("reads JSON-LD stored on an earlier pass", async () => {
+    test("reads JSON-LD stored on an earlier pass", () => {
       const card = linkCard({
         url: "https://shop.example/lamp",
         metadata: {
@@ -531,7 +528,7 @@ describe("enrichLinkCategory", () => {
           }),
         },
       });
-      const result = await enrichLinkCategory(
+      const result = enrichLinkCategory(
         card,
         { category: "product", confidence: 0.9 },
         { structuredData: null }
@@ -539,7 +536,7 @@ describe("enrichLinkCategory", () => {
       expect(result.price).toEqual({ amount: 12, currency: "EUR" });
     });
 
-    test("drops a stored price when the page is read again without one", async () => {
+    test("drops a stored price when the page is read again without one", () => {
       const card = linkCard({
         url: "https://shop.example/lamp",
         metadata: {
@@ -552,12 +549,12 @@ describe("enrichLinkCategory", () => {
           }),
         },
       });
-      const result = await enrich(card, []);
+      const result = enrich(card, []);
       expect(result.price).toBeUndefined();
       expect(result.raw?.structured).toBeUndefined();
     });
 
-    test("prices a ProductGroup by its cheapest variant, and again from what it stored", async () => {
+    test("prices a ProductGroup by its cheapest variant, and again from what it stored", () => {
       const group = {
         "@type": "ProductGroup",
         name: "T-shirt",
@@ -572,10 +569,9 @@ describe("enrichLinkCategory", () => {
           },
         })),
       };
-      const result = await enrich(
-        linkCard({ url: "https://shop.example/t-shirt" }),
-        [group]
-      );
+      const result = enrich(linkCard({ url: "https://shop.example/t-shirt" }), [
+        group,
+      ]);
       expect(result.price).toEqual({ amount: 39.99, currency: "EUR" });
       expect(result.facts).toContainEqual({
         label: "Price",
@@ -586,7 +582,7 @@ describe("enrichLinkCategory", () => {
         offers: group.hasVariant[0]?.offers,
       });
 
-      const refreshed = await enrichLinkCategory(
+      const refreshed = enrichLinkCategory(
         linkCard({
           url: "https://shop.example/t-shirt",
           metadata: {
@@ -599,8 +595,8 @@ describe("enrichLinkCategory", () => {
       expect(refreshed.price).toEqual({ amount: 39.99, currency: "EUR" });
     });
 
-    test("has no price when no source states one", async () => {
-      const result = await enrich(amazonCard(), [product(undefined)]);
+    test("has no price when no source states one", () => {
+      const result = enrich(amazonCard(), [product(undefined)]);
       expect(result.price).toBeUndefined();
     });
   });
@@ -637,8 +633,8 @@ describe("enrichLinkCategory", () => {
     ],
   ] as const)(
     "keeps %s stored on an earlier pass when the page isn't read",
-    async (_name, category, structured, label) => {
-      const fresh = await enrichLinkCategory(
+    (_name, category, structured, label) => {
+      const fresh = enrichLinkCategory(
         linkCard({ url: "https://site.example/lamp" }),
         { category, confidence: 0.9 },
         { structuredData: { entities: [structured] } }
@@ -646,7 +642,7 @@ describe("enrichLinkCategory", () => {
       const expected = factValue(fresh, label);
       expect(expected).toBeTruthy();
 
-      const result = await enrichLinkCategory(
+      const result = enrichLinkCategory(
         linkCard({
           url: "https://site.example/lamp",
           metadata: { linkCategory: storedCategory(fresh.raw) },
@@ -662,8 +658,8 @@ describe("enrichLinkCategory", () => {
   test.each([
     [2019, "2019"],
     [1_700_000_000_000, undefined],
-  ])("a numeric datePublished of %p shows as %p", async (published, shown) => {
-    const result = await enrichLinkCategory(
+  ])("a numeric datePublished of %p shows as %p", (published, shown) => {
+    const result = enrichLinkCategory(
       linkCard({ url: "https://site.example/book" }),
       { category: "book", confidence: 0.9 },
       {
@@ -677,7 +673,7 @@ describe("enrichLinkCategory", () => {
     expect(factValue(result, "Published")).toBe(shown);
   });
 
-  test("covers full GitHub enrichment", async () => {
+  test("covers full GitHub enrichment", () => {
     const card = linkCard({
       url: "https://github.com/a/b",
       metadata: {
@@ -705,7 +701,7 @@ describe("enrichLinkCategory", () => {
         },
       },
     });
-    const result = await enrichLinkCategory(
+    const result = enrichLinkCategory(
       card,
       {
         category: "software",
@@ -720,10 +716,10 @@ describe("enrichLinkCategory", () => {
     expect(factValue(result, "Updated")).toBe("Jan 1, 2023");
   });
 
-  test("covers null returns from providers when no data", async () => {
+  test("covers null returns from providers when no data", () => {
     const providers = ["github", "amazon", "imdb", "goodreads", "dribbble"];
     for (const p of providers) {
-      const result = await enrichLinkCategory(
+      const result = enrichLinkCategory(
         linkCard({ url: `https://${p}.com/test` }),
         { category: "article", confidence: 0.9 },
         { structuredData: null }
@@ -732,15 +728,15 @@ describe("enrichLinkCategory", () => {
     }
   });
 
-  test("covers various edge cases in helpers", async () => {
-    const res2 = await enrichLinkCategory(
+  test("covers various edge cases in helpers", () => {
+    const res2 = enrichLinkCategory(
       linkCard({ url: "https://[invalid]" }),
       { category: "article", confidence: 0.5 },
       { structuredData: null }
     );
     expect(res2).toBeDefined();
 
-    const res3 = await enrichLinkCategory(
+    const res3 = enrichLinkCategory(
       linkCard({ url: "https://x.com" }),
       { category: "recipe", confidence: 0.9 },
       {
@@ -751,7 +747,7 @@ describe("enrichLinkCategory", () => {
     );
     expect(res3.facts).toBeUndefined();
 
-    const res4 = await enrichLinkCategory(
+    const res4 = enrichLinkCategory(
       linkCard({ url: "https://x.com" }),
       { category: "recipe", confidence: 0.9 },
       {
@@ -761,13 +757,13 @@ describe("enrichLinkCategory", () => {
     expect(factValue(res4, "Servings")).toBe("5");
   });
 
-  test("covers design_portfolio category in enrichWithStructuredData", async () => {
+  test("covers design_portfolio category in enrichWithStructuredData", () => {
     const entity = {
       "@type": "CreativeWork",
       name: "D",
       author: { name: "C" },
     };
-    const result = await enrichLinkCategory(
+    const result = enrichLinkCategory(
       linkCard({ url: "https://x.com" }),
       { category: "design_portfolio", confidence: 0.9 },
       {
@@ -777,7 +773,7 @@ describe("enrichLinkCategory", () => {
     expect(factValue(result, "Creator")).toBe("C");
   });
 
-  test("handles various categories in enrichWithStructuredData", async () => {
+  test("handles various categories in enrichWithStructuredData", () => {
     const cases: {
       category: LinkCategory;
       entity: Record<string, unknown>;
@@ -900,7 +896,7 @@ describe("enrichLinkCategory", () => {
     ];
 
     for (const c of cases) {
-      const result = await enrichLinkCategory(
+      const result = enrichLinkCategory(
         linkCard({ url: "https://x.com" }),
         { category: c.category, confidence: 0.9 },
         {
@@ -913,7 +909,7 @@ describe("enrichLinkCategory", () => {
     }
   });
 
-  test("handles array and object types in stringArray and valueToText", async () => {
+  test("handles array and object types in stringArray and valueToText", () => {
     const entity = {
       "@type": "Recipe",
       name: "R",
@@ -921,7 +917,7 @@ describe("enrichLinkCategory", () => {
       prepTime: "PT10M",
       recipeIngredient: ["a", { name: "b" }, 123],
     };
-    const result = await enrichLinkCategory(
+    const result = enrichLinkCategory(
       linkCard({ url: "https://x.com" }),
       { category: "recipe", confidence: 0.9 },
       {
@@ -932,12 +928,12 @@ describe("enrichLinkCategory", () => {
     expect(factValue(result, "Ingredients")).toContain("a, b");
   });
 
-  test("handles various image formats in normalizeImage", async () => {
+  test("handles various image formats in normalizeImage", () => {
     const entity = {
       "@type": "Book",
       image: ["https://img1.com", { url: "https://img2.com" }],
     };
-    const result = await enrichLinkCategory(
+    const result = enrichLinkCategory(
       linkCard({ url: "https://x.com" }),
       { category: "book", confidence: 0.9 },
       {
@@ -947,7 +943,7 @@ describe("enrichLinkCategory", () => {
     expect(result.imageUrl).toBe("https://img1.com");
 
     const imageObj = { "@type": "Book", image: { url: "https://img3.com" } };
-    const result2 = await enrichLinkCategory(
+    const result2 = enrichLinkCategory(
       linkCard({ url: "https://x.com" }),
       { category: "book", confidence: 0.9 },
       {
@@ -1023,8 +1019,8 @@ describe("enrichLinkCategory", () => {
         Released: "Sep 17, 2020",
       },
     ],
-  ])("reads %s facts from JSON-LD", async (category, entity, expected) => {
-    const result = await enrichLinkCategory(
+  ])("reads %s facts from JSON-LD", (category, entity, expected) => {
+    const result = enrichLinkCategory(
       linkCard({ url: "https://example.com/page" }),
       { category: category as LinkCategory, confidence: 0.98 },
       { structuredData: { entities: [{ "@type": "WebSite" }, entity] } }
@@ -1036,8 +1032,8 @@ describe("enrichLinkCategory", () => {
     ).toEqual(expected);
   });
 
-  test("uses the place's image when the preview has none", async () => {
-    const result = await enrichLinkCategory(
+  test("uses the place's image when the preview has none", () => {
+    const result = enrichLinkCategory(
       linkCard({ url: "https://example.com/page" }),
       { category: "place", confidence: 0.98 },
       {
@@ -1055,8 +1051,8 @@ describe("enrichLinkCategory", () => {
     expect(result.imageUrl).toBe("https://example.com/venue.jpg");
   });
 
-  test("adds no JSON-LD facts for a game page without VideoGame data", async () => {
-    const result = await enrichLinkCategory(
+  test("adds no JSON-LD facts for a game page without VideoGame data", () => {
+    const result = enrichLinkCategory(
       linkCard({ url: "https://example.com/page" }),
       { category: "game", confidence: 0.98 },
       {
@@ -1068,8 +1064,8 @@ describe("enrichLinkCategory", () => {
     expect(result.facts).toBeUndefined();
   });
 
-  test("keeps GitHub's facts for a repository", async () => {
-    const result = await enrichLinkCategory(
+  test("keeps GitHub's facts for a repository", () => {
+    const result = enrichLinkCategory(
       linkCard({
         url: "https://github.com/vercel/next.js",
         metadata: {
@@ -1090,8 +1086,8 @@ describe("enrichLinkCategory", () => {
     expect(result.facts?.find((f) => f.label === "Stars")?.value).toBe("1,234");
   });
 
-  test("returns null from enrichWithStructuredData if no data found", async () => {
-    const result = await enrichLinkCategory(
+  test("returns null from enrichWithStructuredData if no data found", () => {
+    const result = enrichLinkCategory(
       linkCard({ url: "https://x.com" }),
       { category: "book", confidence: 0.9 },
       {

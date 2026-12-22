@@ -1,11 +1,13 @@
-import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
+import { setSystemTime } from "bun:test";
 import { createHmac } from "node:crypto";
+import { afterEach, describe, expect, it } from "@teak/effect-test";
 import {
   buildFileSigningPayload,
   FILES_SIGNED_URL_MIN_VALIDITY_SECONDS,
 } from "@teak/shared/files/storage";
 import { Effect } from "effect";
 import { buildImageSigningPayload } from "../../protocol";
+import { failureText } from "../../test/effects";
 import type { ReadEnv } from "../reads/context";
 import {
   bucketedSignatureExpiry,
@@ -42,68 +44,72 @@ afterEach(() => {
 });
 
 describe("signed file links", () => {
-  test("sign a file with the type and disposition it opens with", async () => {
-    setSystemTime(new Date(NOW));
-    const url = new URL(
-      (await Effect.runPromise(objectUrl(env, KEY, "photo.png"))) ?? ""
-    );
-    expect(url.origin + url.pathname).toBe(`${BASE}/${KEY}`);
-    expect(url.searchParams.get("exp")).toBe(EXP);
-    expect(url.searchParams.get("ct")).toBe("image/png");
-    expect(url.searchParams.get("cd")).toBe("inline");
-    expect(url.searchParams.get("sig")).toBe(
-      hmac(
-        buildFileSigningPayload({
-          key: KEY,
-          exp: EXP,
-          contentType: "image/png",
-          contentDisposition: "inline",
-        })
-      )
-    );
-  });
+  it.live("sign a file with the type and disposition it opens with", () =>
+    Effect.gen(function* () {
+      setSystemTime(new Date(NOW));
+      const url = new URL((yield* objectUrl(env, KEY, "photo.png")) ?? "");
+      expect(url.origin + url.pathname).toBe(`${BASE}/${KEY}`);
+      expect(url.searchParams.get("exp")).toBe(EXP);
+      expect(url.searchParams.get("ct")).toBe("image/png");
+      expect(url.searchParams.get("cd")).toBe("inline");
+      expect(url.searchParams.get("sig")).toBe(
+        hmac(
+          buildFileSigningPayload({
+            key: KEY,
+            exp: EXP,
+            contentType: "image/png",
+            contentDisposition: "inline",
+          })
+        )
+      );
+    })
+  );
 
-  test("sign a bare object without a type or disposition", async () => {
-    setSystemTime(new Date(NOW));
-    const url = new URL((await Effect.runPromise(objectUrl(env, KEY))) ?? "");
-    expect(url.searchParams.get("ct")).toBeNull();
-    expect(url.searchParams.get("cd")).toBeNull();
-    expect(url.searchParams.get("sig")).toBe(
-      hmac(buildFileSigningPayload({ key: KEY, exp: EXP }))
-    );
-  });
+  it.live("sign a bare object without a type or disposition", () =>
+    Effect.gen(function* () {
+      setSystemTime(new Date(NOW));
+      const url = new URL((yield* objectUrl(env, KEY)) ?? "");
+      expect(url.searchParams.get("ct")).toBeNull();
+      expect(url.searchParams.get("cd")).toBeNull();
+      expect(url.searchParams.get("sig")).toBe(
+        hmac(buildFileSigningPayload({ key: KEY, exp: EXP }))
+      );
+    })
+  );
 
-  test("sign a download that saves under the file's name", async () => {
-    setSystemTime(new Date(NOW));
-    const url = new URL(
-      (await Effect.runPromise(downloadUrl(env, KEY, "my photo's.png"))) ?? ""
-    );
-    expect(url.searchParams.get("cd")).toBe(
-      "attachment; filename*=UTF-8''my%20photo%27s.png"
-    );
-    expect(url.searchParams.get("ct")).toBe("image/png");
-  });
+  it.live("sign a download that saves under the file's name", () =>
+    Effect.gen(function* () {
+      setSystemTime(new Date(NOW));
+      const url = new URL(
+        (yield* downloadUrl(env, KEY, "my photo's.png")) ?? ""
+      );
+      expect(url.searchParams.get("cd")).toBe(
+        "attachment; filename*=UTF-8''my%20photo%27s.png"
+      );
+      expect(url.searchParams.get("ct")).toBe("image/png");
+    })
+  );
 
-  test("sign an image rendition", async () => {
-    setSystemTime(new Date(NOW));
-    const url = new URL(
-      (await Effect.runPromise(imageUrl(env, KEY, "grid"))) ?? ""
-    );
-    expect(url.pathname.endsWith(`/grid/${encodeURIComponent(KEY)}`)).toBe(
-      true
-    );
-    expect(url.searchParams.get("sig")).toBe(
-      hmac(
-        buildImageSigningPayload({
-          expiresAt: EXP,
-          key: KEY,
-          rendition: "grid",
-        })
-      )
-    );
-  });
+  it.live("sign an image rendition", () =>
+    Effect.gen(function* () {
+      setSystemTime(new Date(NOW));
+      const url = new URL((yield* imageUrl(env, KEY, "grid")) ?? "");
+      expect(url.pathname.endsWith(`/grid/${encodeURIComponent(KEY)}`)).toBe(
+        true
+      );
+      expect(url.searchParams.get("sig")).toBe(
+        hmac(
+          buildImageSigningPayload({
+            expiresAt: EXP,
+            key: KEY,
+            rendition: "grid",
+          })
+        )
+      );
+    })
+  );
 
-  test("keep one expiry for a whole 6-hour window", () => {
+  it("keep one expiry for a whole 6-hour window", () => {
     const start = NOW / 1000 - 1;
     const expiry = bucketedSignatureExpiry(start);
     expect(bucketedSignatureExpiry(start + WINDOW - 1)).toBe(expiry);
@@ -111,21 +117,23 @@ describe("signed file links", () => {
     expect(String(bucketedSignatureExpiry(NOW / 1000))).toBe(EXP);
   });
 
-  test("give no link for a key outside the namespace", async () => {
-    const outside = "users/u1/cards/c1/photo.png";
-    expect(await Effect.runPromise(objectUrl(env, outside))).toBeNull();
-    expect(await Effect.runPromise(objectUrl(env, undefined))).toBeNull();
-    expect(await Effect.runPromise(imageUrl(env, outside, "grid"))).toBeNull();
-    expect(
-      await Effect.runPromise(downloadUrl(env, outside, "x.png"))
-    ).toBeNull();
-  });
+  it.live("give no link for a key outside the namespace", () =>
+    Effect.gen(function* () {
+      const outside = "users/u1/cards/c1/photo.png";
+      expect(yield* objectUrl(env, outside)).toBeNull();
+      expect(yield* objectUrl(env, undefined)).toBeNull();
+      expect(yield* imageUrl(env, outside, "grid")).toBeNull();
+      expect(yield* downloadUrl(env, outside, "x.png")).toBeNull();
+    })
+  );
 
-  test("refuse to sign without the files Worker's settings", async () => {
-    await expect(
-      Effect.runPromise(
-        objectUrl({ ...env, FILES_SIGNING_SECRET: undefined }, KEY)
-      )
-    ).rejects.toThrow("files_worker_not_configured");
-  });
+  it.live("refuse to sign without the files Worker's settings", () =>
+    Effect.gen(function* () {
+      expect(
+        yield* failureText(
+          objectUrl({ ...env, FILES_SIGNING_SECRET: undefined }, KEY)
+        )
+      ).toContain("files_worker_not_configured");
+    })
+  );
 });

@@ -26,7 +26,10 @@ import {
   settings,
 } from "../../../services/config";
 import { sha256Hex } from "../../../services/crypto";
+import type { GlobalDatabaseFailed } from "../../../services/globalDatabase";
+import { causeMessage } from "../../background/causeMessage";
 import { type CoreOps, coreOp } from "../../background/core";
+import type { ReadError } from "../../reads/appApi";
 import type { ReadContext, ReadEnv } from "../../reads/context";
 import {
   cachedRelevanceScores,
@@ -53,17 +56,17 @@ export type SemanticOutcome =
   | "pending"
   | "anchor_unavailable";
 
-export const isSimilarAnchorAvailable = (
+export const isSimilarAnchorAvailable = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   cardId: string
-): boolean => {
-  const card = vaultDocument<CardDoc>(
+): Effect.fn.Return<boolean> {
+  const card = yield* vaultDocument<CardDoc>(
     ctx.vault,
     cards,
     ctx.vault.sql`WHERE id = ${cardId} LIMIT 1`
   );
   return card !== null && card.isDeleted !== true;
-};
+});
 
 const isCoreConfigured = (env: ReadEnv) =>
   Boolean(
@@ -72,17 +75,19 @@ const isCoreConfigured = (env: ReadEnv) =>
       readSecret(env, settings.filesSigningSecret)
   );
 
+type SearchCacheFailed = GlobalDatabaseFailed | ReadError;
+
 export interface SearchCacheWriter {
-  spend: () => Promise<boolean>;
+  spend: () => Effect.Effect<boolean, SearchCacheFailed>;
   storeRanking: (
     key: string,
     matches: { id: string; score: number }[],
     pending: boolean
-  ) => Promise<SemanticRanking>;
+  ) => Effect.Effect<SemanticRanking, SearchCacheFailed>;
   storeScores: (
     key: string,
     scores: { cardId: string; cardUpdatedAt: number; score: number }[]
-  ) => Promise<boolean>;
+  ) => Effect.Effect<boolean, SearchCacheFailed>;
 }
 
 export class CoreSearchFailed extends Data.TaggedError("CoreSearchFailed")<{
@@ -172,7 +177,7 @@ export const semanticRanking = Effect.fn("semanticRanking")(function* (
   }
   if (
     request.kind === "like" &&
-    !isSimilarAnchorAvailable(ctx, request.cardId)
+    !(yield* isSimilarAnchorAvailable(ctx, request.cardId))
   ) {
     return answer({ outcome: "anchor_unavailable", ranking: null });
   }
@@ -185,13 +190,13 @@ export const semanticRanking = Effect.fn("semanticRanking")(function* (
   const key = yield* sha256Hex(
     `${CARD_EMBEDDING_VERSION}\n${request.cacheText}`
   );
-  const cached = cachedRanking(ctx, key);
+  const cached = yield* cachedRanking(ctx, key);
   if (cached && cached.expiresAt > ctx.now) {
     return cached.status === "pending"
       ? answer({ outcome: "pending", ranking: null })
       : answer({ outcome: "ok", ranking: cached.ranking });
   }
-  if (cache && !(yield* Effect.promise(() => cache.spend()))) {
+  if (cache && !(yield* cache.spend())) {
     yield* Effect.logWarning("[search/semantic] rate_limited", { userId });
     return answer({ outcome: "rate_limited", ranking: null });
   }
@@ -210,13 +215,10 @@ export const semanticRanking = Effect.fn("semanticRanking")(function* (
             answer({ outcome: "ok", ranking: [], spentToken: true })
           );
         }
-        return Effect.tryPromise({
-          try: () => cache.storeRanking(key, matches, !found),
-          catch: (error) =>
-            new CoreSearchFailed({
-              message: error instanceof Error ? error.message : "unknown",
-            }),
-        }).pipe(
+        return cache.storeRanking(key, matches, !found).pipe(
+          Effect.catchCause((cause) =>
+            Effect.fail(new CoreSearchFailed({ message: causeMessage(cause) }))
+          ),
           Effect.map((ranking) =>
             found
               ? answer({ outcome: "ok", ranking, spentToken: true })
@@ -289,7 +291,7 @@ export const relevanceScores = Effect.fn("relevanceScores")(function* (
   if (missing.length === 0) {
     return answer({ outcome: "ok", scores: cached });
   }
-  if (cache && !spentToken && !(yield* Effect.promise(() => cache.spend()))) {
+  if (cache && !spentToken && !(yield* cache.spend())) {
     yield* Effect.logWarning("[search/relevance] rate_limited", { userId });
     return answer({ outcome: "rate_limited", scores: cached });
   }
@@ -334,7 +336,7 @@ export const relevanceScores = Effect.fn("relevanceScores")(function* (
   }));
   if (cache) {
     const searchKey = yield* Effect.promise(() => relevanceSearchKey(text));
-    if (!(yield* Effect.promise(() => cache.storeScores(searchKey, fresh)))) {
+    if (!(yield* cache.storeScores(searchKey, fresh))) {
       return answer({ outcome: "unavailable", scores: cached });
     }
   }

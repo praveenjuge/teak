@@ -59,68 +59,69 @@ export interface Scenario {
   /** D1 `teak-global`, as a binding. */
   d1: D1Database;
   env: ReadEnv;
-  put: (table: string, documents: StoredDocument[]) => Promise<void>;
+  put: (
+    table: string,
+    documents: StoredDocument[]
+  ) => Effect.Effect<void, unknown>;
   stores: ReadStores;
   writeStores: WriteStores;
 }
 
-export const scenario = (): Promise<Scenario> =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const env: ReadEnv = {
-        WORKOS_CLIENT_ID: CLIENT_ID,
-        FILES_BASE: "https://files.example.test",
-        FILES_SIGNING_SECRET: "test-signing-secret-0123456789abcdef",
-        WORKOS_CONNECT_CLI_CLIENT_ID: "client_01TEAKAPICLICONNECT",
-        WORKOS_CONNECT_RAYCAST_CLIENT_ID: "client_01TEAKAPIRAYCASTCONNECT",
-        WORKOS_CONNECT_CHROME_CLIENT_ID: "client_01TEAKAPICHROMECONNECT",
-        WORKOS_CONNECT_FIREFOX_CLIENT_ID: "client_01TEAKAPIFIREFOXCONNECT",
-      };
-      const vaultDb = new Database(":memory:");
-      yield* wakeVaultState(vaultDb);
-      const d1 = fakeD1(migratedGlobalDb());
-      const stores: ReadStores = {
-        vault: testVault(vaultDb),
-        global: testGlobal(d1),
-      };
-      const put = (table: string, documents: StoredDocument[]) =>
-        Effect.runPromise(
-          Effect.gen(function* () {
-            const spec = documentTable(table);
-            if (!spec) {
-              throw new Error(`not a mapped table: ${table}`);
-            }
-            const rows = documents.map((document) => {
-              const encoded = encodeDocument(codecFor(spec), document);
-              if ("error" in encoded) {
-                throw new Error(`${table}: ${encoded.error}`);
-              }
-              return encoded.row;
-            });
-            if (spec.home === "vault") {
-              putVaultRows(vaultDb, table, rows);
-              stores.vault.readCache?.written(table);
-              return;
-            }
-            const result = yield* globalStore.write(
-              globalSqlClient(d1),
-              codecFor(spec),
-              rows
-            );
-            if (result.failed.length) {
-              throw new Error(JSON.stringify(result.failed));
-            }
-          })
-        );
-      const writeStores: WriteStores = {
-        ...stores,
-        // bun:sqlite nests a transaction as a savepoint, as the vault's
-        // `transactionSync` does.
-        transactionSync: (fn) => vaultDb.transaction(fn)(),
-      };
-      return { d1, env, put, stores, writeStores };
-    })
-  );
+export const scenario = (): Effect.Effect<Scenario, unknown> =>
+  Effect.gen(function* () {
+    const env: ReadEnv = {
+      WORKOS_CLIENT_ID: CLIENT_ID,
+      FILES_BASE: "https://files.example.test",
+      FILES_SIGNING_SECRET: "test-signing-secret-0123456789abcdef",
+      WORKOS_CONNECT_CLI_CLIENT_ID: "client_01TEAKAPICLICONNECT",
+      WORKOS_CONNECT_RAYCAST_CLIENT_ID: "client_01TEAKAPIRAYCASTCONNECT",
+      WORKOS_CONNECT_CHROME_CLIENT_ID: "client_01TEAKAPICHROMECONNECT",
+      WORKOS_CONNECT_FIREFOX_CLIENT_ID: "client_01TEAKAPIFIREFOXCONNECT",
+    };
+    const vaultDb = new Database(":memory:");
+    yield* wakeVaultState(vaultDb);
+    const d1 = fakeD1(migratedGlobalDb());
+    const stores: ReadStores = {
+      vault: testVault(vaultDb),
+      global: testGlobal(d1),
+    };
+    const put = Effect.fnUntraced(function* (
+      table: string,
+      documents: StoredDocument[]
+    ) {
+      const spec = documentTable(table);
+      if (!spec) {
+        throw new Error(`not a mapped table: ${table}`);
+      }
+      const rows = documents.map((document) => {
+        const encoded = encodeDocument(codecFor(spec), document);
+        if ("error" in encoded) {
+          throw new Error(`${table}: ${encoded.error}`);
+        }
+        return encoded.row;
+      });
+      if (spec.home === "vault") {
+        putVaultRows(vaultDb, table, rows);
+        stores.vault.readCache?.written(table);
+        return;
+      }
+      const result = yield* globalStore.write(
+        globalSqlClient(d1),
+        codecFor(spec),
+        rows
+      );
+      if (result.failed.length) {
+        throw new Error(JSON.stringify(result.failed));
+      }
+    });
+    const writeStores: WriteStores = {
+      ...stores,
+      // bun:sqlite nests a transaction as a savepoint, as the vault's
+      // `transactionSync` does.
+      transactionSync: (fn) => vaultDb.transaction(fn)(),
+    };
+    return { d1, env, put, stores, writeStores };
+  });
 
 export const putActiveCards = (world: Pick<Scenario, "put">, count: number) =>
   world.put(

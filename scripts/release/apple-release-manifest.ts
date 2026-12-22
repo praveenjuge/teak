@@ -1,7 +1,14 @@
-import { Effect, FileSystem } from "effect";
+import { Effect, FileSystem, Result } from "effect";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
 import type { ReleaseProof } from "./apple-release-proof.ts";
-import { attempt, parseArguments, readJson, required } from "./release-cli.ts";
+import {
+  type Checked,
+  checked,
+  invalid,
+  parseArguments,
+  readJson,
+  required,
+} from "./release-cli.ts";
 
 interface ReleaseContext {
   appId?: string;
@@ -32,31 +39,34 @@ export interface ReleaseManifest
   workflow: string;
 }
 
-function verifyPrior(
+const verifyPrior = (
   prior: Partial<ReleaseManifest>,
   proof: ReleaseProof,
   context: { appId: string; tag: string }
-) {
-  const pairs = [
-    [prior.version, proof.version, "version"],
-    [prior.platform, proof.platform, "platform"],
-    [prior.tag, context.tag, "tag"],
-    [prior.appId, context.appId, "app ID"],
-    [prior.build?.id, proof.buildId, "build ID"],
-    [prior.build?.number, proof.buildNumber, "build number"],
-    [prior.submission?.id, proof.submissionId, "submission ID"],
-  ];
-  for (const [actual, expected, label] of pairs) {
-    if (
-      required(actual, `prior ${label}`) !==
-      required(expected, `current ${label}`)
-    ) {
-      throw new Error(`Prior manifest ${label} does not match current proof.`);
+) =>
+  Result.gen(function* () {
+    const pairs = [
+      [prior.version, proof.version, "version"],
+      [prior.platform, proof.platform, "platform"],
+      [prior.tag, context.tag, "tag"],
+      [prior.appId, context.appId, "app ID"],
+      [prior.build?.id, proof.buildId, "build ID"],
+      [prior.build?.number, proof.buildNumber, "build number"],
+      [prior.submission?.id, proof.submissionId, "submission ID"],
+    ];
+    for (const [actual, expected, label] of pairs) {
+      if (
+        (yield* required(actual, `prior ${label}`)) !==
+        (yield* required(expected, `current ${label}`))
+      ) {
+        return yield* invalid(
+          `Prior manifest ${label} does not match current proof.`
+        );
+      }
     }
-  }
-}
+  });
 
-export function createReleaseManifest({
+export const createReleaseManifest = ({
   proof,
   prior,
   context,
@@ -64,47 +74,50 @@ export function createReleaseManifest({
   context: ReleaseContext;
   prior?: Partial<ReleaseManifest>;
   proof: ReleaseProof;
-}): ReleaseManifest {
-  const now = required(context.generatedAt, "verification time");
-  const tag = required(context.tag, "tag");
-  const appId = required(context.appId, "app ID");
-  if (prior) {
-    verifyPrior(prior, proof, { tag, appId });
-  }
+}): Checked<ReleaseManifest> =>
+  Result.gen(function* () {
+    const now = yield* required(context.generatedAt, "verification time");
+    const tag = yield* required(context.tag, "tag");
+    const appId = yield* required(context.appId, "app ID");
+    if (prior) {
+      yield* verifyPrior(prior, proof, { tag, appId });
+    }
 
-  const artifact = prior?.artifact ?? {
-    name: required(context.artifactName, "artifact name"),
-    sha256: required(context.artifactSha, "artifact SHA-256"),
-  };
-  const sourceWorkflow =
-    prior?.sourceWorkflow ??
-    prior?.workflow ??
-    required(context.workflow, "workflow URL");
+    const artifact = prior?.artifact ?? {
+      name: yield* required(context.artifactName, "artifact name"),
+      sha256: yield* required(context.artifactSha, "artifact SHA-256"),
+    };
+    const sourceWorkflow =
+      prior?.sourceWorkflow ??
+      prior?.workflow ??
+      (yield* required(context.workflow, "workflow URL"));
 
-  const {
-    buildId,
-    buildNumber,
-    submissionId,
-    submissionState,
-    ...proofFields
-  } = proof;
-  const manifest: ReleaseManifest = {
-    ...proofFields,
-    tag,
-    sourceSha: prior?.sourceSha ?? required(context.sourceSha, "source SHA"),
-    sourceWorkflow,
-    appId,
-    artifact,
-    ascVersion:
-      prior?.ascVersion ?? required(context.ascVersion, "asc version"),
-    workflow: required(context.workflow, "workflow URL"),
-    generatedAt: prior?.generatedAt ?? now,
-    verifiedAt: now,
-    build: { id: buildId, number: buildNumber },
-    submission: { id: submissionId, state: submissionState },
-  };
-  return manifest;
-}
+    const {
+      buildId,
+      buildNumber,
+      submissionId,
+      submissionState,
+      ...proofFields
+    } = proof;
+    const manifest: ReleaseManifest = {
+      ...proofFields,
+      tag,
+      sourceSha:
+        prior?.sourceSha ?? (yield* required(context.sourceSha, "source SHA")),
+      sourceWorkflow,
+      appId,
+      artifact,
+      ascVersion:
+        prior?.ascVersion ??
+        (yield* required(context.ascVersion, "asc version")),
+      workflow: yield* required(context.workflow, "workflow URL"),
+      generatedAt: prior?.generatedAt ?? now,
+      verifiedAt: now,
+      build: { id: buildId, number: buildNumber },
+      submission: { id: submissionId, state: submissionState },
+    };
+    return manifest;
+  });
 
 const main = Effect.fn("appleReleaseManifest")(function* (argv: string[]) {
   const fs = yield* FileSystem.FileSystem;
@@ -112,12 +125,12 @@ const main = Effect.fn("appleReleaseManifest")(function* (argv: string[]) {
   if (command !== "create") {
     return yield* new ScriptFailure({ message: "Expected create command." });
   }
-  const values = yield* attempt(() => parseArguments(args));
+  const values = yield* checked(parseArguments(args));
   const proof = yield* readJson<ReleaseProof>(values.proof, "release proof");
   const prior = values.prior
     ? yield* readJson<Partial<ReleaseManifest>>(values.prior, "prior manifest")
     : undefined;
-  const manifest = yield* attempt(() =>
+  const manifest = yield* checked(
     createReleaseManifest({
       proof,
       prior,
@@ -133,7 +146,7 @@ const main = Effect.fn("appleReleaseManifest")(function* (argv: string[]) {
       },
     })
   );
-  const output = yield* attempt(() => required(values.output, "output path"));
+  const output = yield* checked(required(values.output, "output path"));
   yield* fs.writeFileString(output, `${JSON.stringify(manifest, null, 2)}\n`, {
     mode: 0o600,
   });

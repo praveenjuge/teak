@@ -25,10 +25,11 @@ import { decodeInput } from "../../reads/v1/appBacked";
 import { type V1Answer, V1Error } from "../../reads/v1/envelope";
 import { createUploadedCardForV1 } from "../../uploads/cards";
 import { cards } from "../../vault/schema";
-import { refuse, type WriteContext } from "../../writes/context";
+import { refuse } from "../../writes/context";
 import { queueBackendEvent } from "../../writes/outbox";
 import {
   type PrepareContext,
+  type VaultWork,
   vaultWrite,
   type WriteStores,
 } from "../../writes/run";
@@ -73,9 +74,7 @@ export interface V1WriteCall {
   url: string;
 }
 
-export type V1Write = (
-  call: V1WriteCall
-) => Promise<V1Answer> | Effect.Effect<V1Answer, unknown>;
+export type V1Write = (call: V1WriteCall) => Effect.Effect<V1Answer, unknown>;
 
 const notFound = () => new V1Error(404, "NOT_FOUND", "Card not found");
 const invalid = (message: string, code = "INVALID_INPUT") =>
@@ -83,34 +82,39 @@ const invalid = (message: string, code = "INVALID_INPUT") =>
 
 const recordsChangeEvents = (call: V1WriteCall) => call.cardSource !== "web";
 
-const write = <T>(call: V1WriteCall, work: (ctx: WriteContext) => T) =>
+const write = <A, E>(call: V1WriteCall, work: VaultWork<A, E>) =>
   vaultWrite(call.stores, call.prepare, work);
 
 /**
  * `loadCard`: the caller's card for `{cardId}`, or the API's 404. Most
  * operations see only cards outside Trash.
  */
-export const loadCard = (
+export const loadCard = Effect.fnUntraced(function* (
   call: V1WriteCall,
-  options: { includeDeleted?: boolean; precheck?: () => void } = {}
-): CardDoc => {
+  options: {
+    includeDeleted?: boolean;
+    precheck?: () => Effect.Effect<void, V1Error>;
+  } = {}
+): Effect.fn.Return<CardDoc, V1Error> {
   const { cardId } = call.params;
   if (!(cardId && isDocumentId(cardId))) {
-    throw notFound();
+    return yield* Effect.fail(notFound());
   }
-  options.precheck?.();
-  const card = readOwnCard(call.read, cardId);
+  if (options.precheck) {
+    yield* options.precheck();
+  }
+  const card = yield* readOwnCard(call.read, cardId);
   if (!card || (card.isDeleted && !options.includeDeleted)) {
-    throw notFound();
+    return yield* Effect.fail(notFound());
   }
   return card;
-};
+});
 
 const serializedCard = Effect.fn("v1.serializedCard")(function* (
   call: V1WriteCall,
   cardId: string
 ) {
-  const card = readOwnCard(call.read, cardId);
+  const card = yield* readOwnCard(call.read, cardId);
   if (!card) {
     return null;
   }
@@ -118,7 +122,7 @@ const serializedCard = Effect.fn("v1.serializedCard")(function* (
     call.read.env,
     yield* finishedCardDetail(call.read, card),
     call.url,
-    loadCardLinks(call.read, card)
+    yield* loadCardLinks(call.read, card)
   );
 });
 
@@ -213,61 +217,67 @@ const createCard: V1Write = Effect.fn("v1.createCard")(function* (call) {
   const accepted = yield* acceptPageSnapshots(call, [payload.pageSnapshotKey]);
   return yield* idempotently(call.prepare.global, idempotency, (committed) =>
     Effect.gen(function* () {
-      const outcome = yield* write(call, (ctx) => {
-        const submittedContent = payload.content;
-        const normalizedUrl = payload.url?.trim();
-        const normalizedNotes =
-          typeof payload.notes === "string"
-            ? payload.notes.trim() || undefined
-            : undefined;
-        const normalizedTags = normalizeTags(payload.tags);
-        const normalizedSource = payload.source?.trim() || undefined;
-        const content = submittedContent ?? (normalizedUrl || undefined);
-        if (
-          content === undefined ||
-          (payload.cardType !== "text" &&
-            !normalizedUrl &&
-            !submittedContent?.trim())
-        ) {
-          throw refuse(
-            "INVALID_INPUT",
-            "Provide `content` or `url` to create a card"
-          );
-        }
-        const createError =
-          explainInvalidTags(normalizedTags) ??
-          explainInvalidCardSource(payload) ??
-          explainCardTypeMismatch({
-            cardType: payload.cardType,
-            content: submittedContent,
-            notes: normalizedNotes,
-            tags: normalizedTags,
-          });
-        if (createError) {
-          throw refuse("INVALID_INPUT", createError);
-        }
-        return createCardForUser(
-          ctx,
-          {
-            content,
-            metadata: normalizedSource
-              ? { source: normalizedSource }
-              : undefined,
-            notes: normalizedNotes,
-            ...(payload.pageSnapshotKey && accepted.has(payload.pageSnapshotKey)
-              ? { pageSnapshotKey: payload.pageSnapshotKey }
-              : {}),
-            ...normalizeCardSource(payload),
-            tags: normalizedTags,
-            type: payload.cardType ?? (normalizedUrl ? "link" : undefined),
-            url: normalizedUrl,
-          },
-          {
-            source: call.cardSource,
-            trashedDuplicate: payload.trashedDuplicate,
+      const outcome = yield* write(
+        call,
+        Effect.fnUntraced(function* (ctx) {
+          const submittedContent = payload.content;
+          const normalizedUrl = payload.url?.trim();
+          const normalizedNotes =
+            typeof payload.notes === "string"
+              ? payload.notes.trim() || undefined
+              : undefined;
+          const normalizedTags = normalizeTags(payload.tags);
+          const normalizedSource = payload.source?.trim() || undefined;
+          const content = submittedContent ?? (normalizedUrl || undefined);
+          if (
+            content === undefined ||
+            (payload.cardType !== "text" &&
+              !normalizedUrl &&
+              !submittedContent?.trim())
+          ) {
+            return yield* Effect.fail(
+              refuse(
+                "INVALID_INPUT",
+                "Provide `content` or `url` to create a card"
+              )
+            );
           }
-        );
-      });
+          const createError =
+            explainInvalidTags(normalizedTags) ??
+            explainInvalidCardSource(payload) ??
+            explainCardTypeMismatch({
+              cardType: payload.cardType,
+              content: submittedContent,
+              notes: normalizedNotes,
+              tags: normalizedTags,
+            });
+          if (createError) {
+            return yield* Effect.fail(refuse("INVALID_INPUT", createError));
+          }
+          return yield* createCardForUser(
+            ctx,
+            {
+              content,
+              metadata: normalizedSource
+                ? { source: normalizedSource }
+                : undefined,
+              notes: normalizedNotes,
+              ...(payload.pageSnapshotKey &&
+              accepted.has(payload.pageSnapshotKey)
+                ? { pageSnapshotKey: payload.pageSnapshotKey }
+                : {}),
+              ...normalizeCardSource(payload),
+              tags: normalizedTags,
+              type: payload.cardType ?? (normalizedUrl ? "link" : undefined),
+              url: normalizedUrl,
+            },
+            {
+              source: call.cardSource,
+              trashedDuplicate: payload.trashedDuplicate,
+            }
+          );
+        })
+      );
       committed();
       const appUrl = cardAppUrl(
         appBaseUrl(call.read.env, call.url),
@@ -291,7 +301,7 @@ const createCard: V1Write = Effect.fn("v1.createCard")(function* (call) {
 
 /** POST /v1/cards/bulk. */
 const bulkCards: V1Write = Effect.fn("v1.bulkCards")(function* (call) {
-  const { items, operation } = decodeInput(BulkCardsRequest, call.body);
+  const { items, operation } = yield* decodeInput(BulkCardsRequest, call.body);
   const source = call.body as Record<string, unknown>;
   const hasPermanentFlag =
     "permanent" in source ||
@@ -352,20 +362,23 @@ const reorderPins: V1Write = Effect.fn("v1.reorderPins")(function* (call) {
     return yield* Effect.fail(invalid(parsed.error));
   }
   const { cardIds } = parsed.body;
-  const pins = yield* write(call, (ctx) => {
-    reorderPinnedCards(ctx, cardIds);
-    const named = new Set<string>(cardIds);
-    const kept = readPinnedCards(ctx).filter(
-      (card) => !isCardHidden(card) || named.has(card._id)
-    );
-    if (recordsChangeEvents(call)) {
-      queueBackendEvent(ctx, "card_pins_reordered", ctx.teakUserId, {
-        count: kept.length,
-        source: "api",
-      });
-    }
-    return kept;
-  });
+  const pins = yield* write(
+    call,
+    Effect.fnUntraced(function* (ctx) {
+      yield* reorderPinnedCards(ctx, cardIds);
+      const named = new Set<string>(cardIds);
+      const kept = (yield* readPinnedCards(ctx)).filter(
+        (card) => !isCardHidden(card) || named.has(card._id)
+      );
+      if (recordsChangeEvents(call)) {
+        yield* queueBackendEvent(ctx, "card_pins_reordered", ctx.teakUserId, {
+          count: kept.length,
+          source: "api",
+        });
+      }
+      return kept;
+    })
+  );
   const items: ReturnType<typeof serializeListCard>[] = [];
   for (const card of pins) {
     items.push(
@@ -382,7 +395,7 @@ const reorderPins: V1Write = Effect.fn("v1.reorderPins")(function* (call) {
 
 /** PATCH /v1/cards/{cardId} (`patchCardForUser`). */
 const updateCard: V1Write = Effect.fn("v1.updateCard")(function* (call) {
-  const card = loadCard(call);
+  const card = yield* loadCard(call);
   const parsed = parsePatchPayload(call.body);
   if ("error" in parsed) {
     return yield* Effect.fail(
@@ -399,45 +412,51 @@ const updateCard: V1Write = Effect.fn("v1.updateCard")(function* (call) {
       invalid("Text content cannot be empty for this card type")
     );
   }
-  yield* write(call, (ctx) => {
-    const edits: CardFieldEdit[] = (patch.removeAiTags ?? []).map(
-      (tagToRemove) => ({ field: "removeAiTag" as const, tagToRemove })
-    );
-    for (const value of patch.removeColors ?? []) {
-      edits.push({ field: "removeColor", value });
-    }
-    for (const value of patch.addColors ?? []) {
-      edits.push({ field: "addColor", value });
-    }
-    if (patch.content !== undefined) {
-      edits.push({ field: "content", value: patch.content });
-    }
-    if (patch.url !== undefined) {
-      edits.push({ field: "url", value: patch.url });
-    }
-    if (patch.metadataTitle !== undefined) {
-      edits.push({ field: "metadataTitle", value: patch.metadataTitle });
-    }
-    if (patch.notes !== undefined) {
-      edits.push({ field: "notes", value: patch.notes });
-    }
-    if (patch.tags !== undefined) {
-      edits.push({ field: "tags", value: patch.tags });
-    }
-    if (edits.length > 0) {
-      updateCardFields(ctx, card._id, edits);
-    }
-    if (patch.isArchived !== undefined) {
-      updateCardField(
-        ctx,
-        { cardId: card._id, field: patch.isArchived ? "archive" : "unarchive" },
-        { source: changeSourceFor(call.cardSource) }
+  yield* write(
+    call,
+    Effect.fnUntraced(function* (ctx) {
+      const edits: CardFieldEdit[] = (patch.removeAiTags ?? []).map(
+        (tagToRemove) => ({ field: "removeAiTag" as const, tagToRemove })
       );
-    }
-    if (patch.folderIds !== undefined) {
-      setCardFolders(ctx, card._id, patch.folderIds);
-    }
-  });
+      for (const value of patch.removeColors ?? []) {
+        edits.push({ field: "removeColor", value });
+      }
+      for (const value of patch.addColors ?? []) {
+        edits.push({ field: "addColor", value });
+      }
+      if (patch.content !== undefined) {
+        edits.push({ field: "content", value: patch.content });
+      }
+      if (patch.url !== undefined) {
+        edits.push({ field: "url", value: patch.url });
+      }
+      if (patch.metadataTitle !== undefined) {
+        edits.push({ field: "metadataTitle", value: patch.metadataTitle });
+      }
+      if (patch.notes !== undefined) {
+        edits.push({ field: "notes", value: patch.notes });
+      }
+      if (patch.tags !== undefined) {
+        edits.push({ field: "tags", value: patch.tags });
+      }
+      if (edits.length > 0) {
+        yield* updateCardFields(ctx, card._id, edits);
+      }
+      if (patch.isArchived !== undefined) {
+        yield* updateCardField(
+          ctx,
+          {
+            cardId: card._id,
+            field: patch.isArchived ? "archive" : "unarchive",
+          },
+          { source: changeSourceFor(call.cardSource) }
+        );
+      }
+      if (patch.folderIds !== undefined) {
+        yield* setCardFolders(ctx, card._id, patch.folderIds);
+      }
+    })
+  );
   return yield* cardAnswer(call, card._id);
 });
 
@@ -445,16 +464,18 @@ const updateCard: V1Write = Effect.fn("v1.updateCard")(function* (call) {
 const deleteCard: V1Write = Effect.fn("v1.deleteCard")(function* (call) {
   const permanentParam = call.query.get("permanent");
   const permanent = permanentParam === "true";
-  const card = loadCard(call, {
+  const card = yield* loadCard(call, {
     includeDeleted: permanent,
-    precheck: () => {
+    precheck: Effect.fnUntraced(function* () {
       if (
         permanentParam !== null &&
         !["true", "false"].includes(permanentParam)
       ) {
-        throw invalid("Query parameter `permanent` must be `true` or `false`");
+        return yield* Effect.fail(
+          invalid("Query parameter `permanent` must be `true` or `false`")
+        );
       }
-    },
+    }),
   });
   if (permanent && !card.isDeleted) {
     return yield* Effect.fail(
@@ -465,99 +486,118 @@ const deleteCard: V1Write = Effect.fn("v1.deleteCard")(function* (call) {
       )
     );
   }
-  yield* write(call, (ctx) => {
-    if (permanent) {
-      permanentDeleteCard(ctx, card._id, { requireTrashed: true });
-    } else {
-      updateCardField(
-        ctx,
-        { cardId: card._id, field: "delete" },
-        { source: changeSourceFor(call.cardSource) }
-      );
-    }
-  });
+  yield* write(
+    call,
+    Effect.fnUntraced(function* (ctx) {
+      if (permanent) {
+        yield* permanentDeleteCard(ctx, card._id, { requireTrashed: true });
+      } else {
+        yield* updateCardField(
+          ctx,
+          { cardId: card._id, field: "delete" },
+          { source: changeSourceFor(call.cardSource) }
+        );
+      }
+    })
+  );
   return { status: 204, body: null };
 });
 
 /** POST /v1/cards/{cardId}/restore (`restoreCardForUser`). */
 const restoreCard: V1Write = Effect.fn("v1.restoreCard")(function* (call) {
-  const card = loadCard(call, { includeDeleted: true });
-  yield* write(call, (ctx) => {
-    if (card.isDeleted) {
-      updateCardField(ctx, { cardId: card._id, field: "restore" });
-    }
-  });
+  const card = yield* loadCard(call, { includeDeleted: true });
+  yield* write(
+    call,
+    Effect.fnUntraced(function* (ctx) {
+      if (card.isDeleted) {
+        yield* updateCardField(ctx, { cardId: card._id, field: "restore" });
+      }
+    })
+  );
   return { status: 204, body: null };
 });
 
 /** POST and DELETE /v1/cards/{cardId}/done (`setCardDoneForUser`). */
 const setDone = (done: boolean): V1Write =>
   Effect.fn("v1.setDone")(function* (call) {
-    const card = loadCard(call, { includeDeleted: true });
-    yield* write(call, (ctx) => {
-      updateCardField(ctx, {
-        cardId: card._id,
-        field: done ? "done" : "undone",
-      });
-      if (
-        recordsChangeEvents(call) &&
-        (card.completedAt !== undefined) !== done
-      ) {
-        const after = ctx.docs.get<Doc<"cards">>(cards, card._id);
-        queueBackendEvent(ctx, "card_done_toggled", ctx.teakUserId, {
-          category:
-            (
-              after?.metadata as
-                | { linkCategory?: { category?: string } }
-                | undefined
-            )?.linkCategory?.category ?? "none",
-          done,
-          source: "api",
+    const card = yield* loadCard(call, { includeDeleted: true });
+    yield* write(
+      call,
+      Effect.fnUntraced(function* (ctx) {
+        yield* updateCardField(ctx, {
+          cardId: card._id,
+          field: done ? "done" : "undone",
         });
-      }
-    });
+        if (
+          recordsChangeEvents(call) &&
+          (card.completedAt !== undefined) !== done
+        ) {
+          const after = yield* ctx.docs.get<Doc<"cards">>(cards, card._id);
+          yield* queueBackendEvent(ctx, "card_done_toggled", ctx.teakUserId, {
+            category:
+              (
+                after?.metadata as
+                  | { linkCategory?: { category?: string } }
+                  | undefined
+              )?.linkCategory?.category ?? "none",
+            done,
+            source: "api",
+          });
+        }
+      })
+    );
     return yield* cardAnswer(call, card._id);
   });
 
 /** PATCH /v1/cards/{cardId}/favorite. */
 const setFavorite: V1Write = Effect.fn("v1.setFavorite")(function* (call) {
-  const card = loadCard(call);
+  const card = yield* loadCard(call);
   const parsed = parsePublicApiBody("setCardFavorite", call.body);
   if ("error" in parsed) {
     return yield* Effect.fail(invalid(parsed.error));
   }
-  yield* write(call, (ctx) => {
-    updateCardField(ctx, {
-      cardId: card._id,
-      field: "isFavorited",
-      value: parsed.body.isFavorited,
-    });
-  });
+  yield* write(
+    call,
+    Effect.fnUntraced(function* (ctx) {
+      yield* updateCardField(ctx, {
+        cardId: card._id,
+        field: "isFavorited",
+        value: parsed.body.isFavorited,
+      });
+    })
+  );
   return yield* cardAnswer(call, card._id);
 });
 
 /** PATCH /v1/cards/{cardId}/pin. */
 const setPinned: V1Write = Effect.fn("v1.setPinned")(function* (call) {
-  const card = loadCard(call);
+  const card = yield* loadCard(call);
   const parsed = parsePublicApiBody("setCardPinned", call.body);
   if ("error" in parsed) {
     return yield* Effect.fail(invalid(parsed.error));
   }
-  yield* write(call, (ctx) => {
-    const { changed } = setCardPinned(ctx, card._id, parsed.body.isPinned);
-    if (changed && recordsChangeEvents(call)) {
-      queueBackendEvent(ctx, "card_pin_toggled", ctx.teakUserId, {
-        pinned: parsed.body.isPinned,
-        source: "api",
-      });
-    }
-  });
+  yield* write(
+    call,
+    Effect.fnUntraced(function* (ctx) {
+      const { changed } = yield* setCardPinned(
+        ctx,
+        card._id,
+        parsed.body.isPinned
+      );
+      if (changed && recordsChangeEvents(call)) {
+        yield* queueBackendEvent(ctx, "card_pin_toggled", ctx.teakUserId, {
+          pinned: parsed.body.isPinned,
+          source: "api",
+        });
+      }
+    })
+  );
   return yield* cardAnswer(call, card._id);
 });
 
 /** POST /v1/cards/{cardId}/refresh: Refresh details (`reprocessCardForUser`). */
 const refreshCard: V1Write = Effect.fn("v1.refreshCard")(function* (call) {
-  const card = loadCard(call, { includeDeleted: true });
+  const card = yield* loadCard(call, { includeDeleted: true });
   const result = yield* write(call, (ctx) =>
     reprocessCardForUser(ctx, card._id)
   );
@@ -571,10 +611,13 @@ const refreshCard: V1Write = Effect.fn("v1.refreshCard")(function* (call) {
  */
 const recordCardOpened: V1Write = Effect.fn("v1.recordCardOpened")(
   function* (call) {
-    const card = loadCard(call);
-    yield* write(call, (ctx) => {
-      ctx.docs.patch(cards, card._id, { openedAt: ctx.now });
-    });
+    const card = yield* loadCard(call);
+    yield* write(
+      call,
+      Effect.fnUntraced(function* (ctx) {
+        yield* ctx.docs.patch(cards, card._id, { openedAt: ctx.now });
+      })
+    );
     return { status: 204, body: null };
   }
 );

@@ -8,7 +8,7 @@
 // uploads self-host/.env.secrets with the deploy.
 
 import { join } from "node:path";
-import { Console, Effect, FileSystem } from "effect";
+import { Console, Effect, FileSystem, Result } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
 
@@ -46,7 +46,12 @@ export const SELF_HOST_KEYS: readonly string[] = [
 const HOSTNAME =
   /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
-export const parseEnvFile = (text: string): Record<string, string> => {
+const failWith = (message: string) => new ScriptFailure({ message });
+const refuse = (message: string) => Result.fail(failWith(message));
+
+export const parseEnvFile = (
+  text: string
+): Result.Result<Record<string, string>, ScriptFailure> => {
   const values: Record<string, string> = {};
   for (const [index, raw] of text.split(/\r?\n/).entries()) {
     const line = raw.trim();
@@ -57,19 +62,22 @@ export const parseEnvFile = (text: string): Record<string, string> => {
       line
     );
     if (!match) {
-      throw new Error(`Line ${index + 1} is not KEY=value`);
+      return refuse(`Line ${index + 1} is not KEY=value`);
     }
     const [, key = "", rawValue = ""] = match;
     const quoted = /^(["'])(.*)\1$/.exec(rawValue);
     values[key] = quoted ? (quoted[2] ?? "") : rawValue.replace(/\s+#.*$/, "");
   }
-  return values;
+  return Result.succeed(values);
 };
 
-const httpsOrigin = (key: string, value: string): string => {
+const httpsOrigin = (
+  key: string,
+  value: string
+): Result.Result<string, ScriptFailure> => {
   const url = URL.parse(value);
   if (!url) {
-    throw new Error(`${key} must be an https:// origin, got "${value}"`);
+    return refuse(`${key} must be an https:// origin, got "${value}"`);
   }
   if (
     url.protocol !== "https:" ||
@@ -79,21 +87,21 @@ const httpsOrigin = (key: string, value: string): string => {
     url.search ||
     url.hash
   ) {
-    throw new Error(
+    return refuse(
       `${key} must be an https:// origin with no path, got "${value}"`
     );
   }
-  return url.origin;
+  return Result.succeed(url.origin);
 };
 
-const hostname = (key: string, value: string): string => {
+const hostname = (
+  key: string,
+  value: string
+): Result.Result<string, ScriptFailure> => {
   const host = value.toLowerCase();
-  if (!HOSTNAME.test(host)) {
-    throw new Error(
-      `${key} must be a hostname such as example.com, got "${value}"`
-    );
-  }
-  return host;
+  return HOSTNAME.test(host)
+    ? Result.succeed(host)
+    : refuse(`${key} must be a hostname such as example.com, got "${value}"`);
 };
 
 export interface SelfHostDeployPlan {
@@ -104,66 +112,73 @@ export interface SelfHostDeployPlan {
 
 export const planSelfHostDeploy = (
   input: Record<string, string>
-): SelfHostDeployPlan => {
-  const values = Object.fromEntries(
-    Object.entries(input)
-      .map(([key, value]) => [key, value.trim()] as const)
-      .filter(([, value]) => value.length > 0)
-  );
-  const unknown = Object.keys(values).filter(
-    (key) => !SELF_HOST_KEYS.includes(key)
-  );
-  if (unknown.length > 0) {
-    throw new Error(
-      `Unknown keys in self-host/.env: ${unknown.join(", ")}. Allowed: ${SELF_HOST_KEYS.join(", ")}`
+): Result.Result<SelfHostDeployPlan, ScriptFailure> =>
+  Result.gen(function* () {
+    const values = Object.fromEntries(
+      Object.entries(input)
+        .map(([key, value]) => [key, value.trim()] as const)
+        .filter(([, value]) => value.length > 0)
     );
-  }
-  const missing = REQUIRED_KEYS.filter((key) => !values[key]);
-  if (missing.length > 0) {
-    throw new Error(`self-host/.env is missing ${missing.join(", ")}`);
-  }
-
-  const filesOrigin = httpsOrigin("FILES_BASE", values.FILES_BASE ?? "");
-  const vars: Record<string, string> = {
-    FILES_BASE: filesOrigin,
-  };
-
-  const filesHost = new URL(filesOrigin).hostname;
-  const domains = filesHost.endsWith(".workers.dev") ? [] : [filesHost];
-
-  const routes: string[] = [];
-  if (values.API_PUBLIC_HOST) {
-    const apiHost = hostname("API_PUBLIC_HOST", values.API_PUBLIC_HOST);
-    if (!values.WORKOS_AUTHKIT_DOMAIN) {
-      throw new Error(
-        "API_PUBLIC_HOST needs WORKOS_AUTHKIT_DOMAIN, the https origin of your WorkOS AuthKit domain"
+    const unknown = Object.keys(values).filter(
+      (key) => !SELF_HOST_KEYS.includes(key)
+    );
+    if (unknown.length > 0) {
+      return yield* refuse(
+        `Unknown keys in self-host/.env: ${unknown.join(", ")}. Allowed: ${SELF_HOST_KEYS.join(", ")}`
       );
     }
-    vars.API_PUBLIC_HOST = apiHost;
-    vars.WORKOS_AUTHKIT_DOMAIN = httpsOrigin(
-      "WORKOS_AUTHKIT_DOMAIN",
-      values.WORKOS_AUTHKIT_DOMAIN
-    );
-    routes.push(...API_ROUTE_PATHS.map((path) => `${apiHost}${path}`));
-  } else if (values.WORKOS_AUTHKIT_DOMAIN) {
-    throw new Error(
-      "WORKOS_AUTHKIT_DOMAIN takes effect only with API_PUBLIC_HOST"
-    );
-  }
-
-  if (values.INBOUND_EMAIL_DOMAIN) {
-    vars.INBOUND_EMAIL_DOMAIN = hostname(
-      "INBOUND_EMAIL_DOMAIN",
-      values.INBOUND_EMAIL_DOMAIN
-    );
-  }
-  for (const key of ["POSTHOG_PROJECT_TOKEN", "AI_GATEWAY_ID"] as const) {
-    if (values[key]) {
-      vars[key] = values[key];
+    const missing = REQUIRED_KEYS.filter((key) => !values[key]);
+    if (missing.length > 0) {
+      return yield* refuse(`self-host/.env is missing ${missing.join(", ")}`);
     }
-  }
-  return { domains, routes, vars };
-};
+
+    const filesOrigin = yield* httpsOrigin(
+      "FILES_BASE",
+      values.FILES_BASE ?? ""
+    );
+    const vars: Record<string, string> = {
+      FILES_BASE: filesOrigin,
+    };
+
+    const filesHost = new URL(filesOrigin).hostname;
+    const domains = filesHost.endsWith(".workers.dev") ? [] : [filesHost];
+
+    const routes: string[] = [];
+    if (values.API_PUBLIC_HOST) {
+      const apiHost = yield* hostname(
+        "API_PUBLIC_HOST",
+        values.API_PUBLIC_HOST
+      );
+      if (!values.WORKOS_AUTHKIT_DOMAIN) {
+        return yield* refuse(
+          "API_PUBLIC_HOST needs WORKOS_AUTHKIT_DOMAIN, the https origin of your WorkOS AuthKit domain"
+        );
+      }
+      vars.API_PUBLIC_HOST = apiHost;
+      vars.WORKOS_AUTHKIT_DOMAIN = yield* httpsOrigin(
+        "WORKOS_AUTHKIT_DOMAIN",
+        values.WORKOS_AUTHKIT_DOMAIN
+      );
+      routes.push(...API_ROUTE_PATHS.map((path) => `${apiHost}${path}`));
+    } else if (values.WORKOS_AUTHKIT_DOMAIN) {
+      return yield* refuse(
+        "WORKOS_AUTHKIT_DOMAIN takes effect only with API_PUBLIC_HOST"
+      );
+    }
+
+    if (values.INBOUND_EMAIL_DOMAIN) {
+      vars.INBOUND_EMAIL_DOMAIN = yield* hostname(
+        "INBOUND_EMAIL_DOMAIN",
+        values.INBOUND_EMAIL_DOMAIN
+      );
+    }
+    for (const key of ["POSTHOG_PROJECT_TOKEN", "AI_GATEWAY_ID"] as const) {
+      if (values[key]) {
+        vars[key] = values[key];
+      }
+    }
+    return { domains, routes, vars };
+  });
 
 export const selfHostDeployArgs = (
   plan: SelfHostDeployPlan,
@@ -182,8 +197,6 @@ export const selfHostDeployArgs = (
   ...(options.passthrough ?? []),
 ];
 
-const failWith = (message: string) => new ScriptFailure({ message });
-
 const main = Effect.fn("selfHostDeploy")(function* (argv: string[]) {
   const fs = yield* FileSystem.FileSystem;
   if (!(yield* fs.exists(VARS_FILE))) {
@@ -192,11 +205,9 @@ const main = Effect.fn("selfHostDeploy")(function* (argv: string[]) {
     );
   }
   const vars = yield* fs.readFileString(VARS_FILE);
-  const plan = yield* Effect.try({
-    try: () => planSelfHostDeploy(parseEnvFile(vars)),
-    catch: (error) =>
-      failWith(error instanceof Error ? error.message : String(error)),
-  });
+  const plan = yield* Effect.fromResult(
+    Result.flatMap(parseEnvFile(vars), planSelfHostDeploy)
+  );
   const passthrough = argv.filter((arg) => arg !== "--");
   // Every upload overwrites the Worker's values, so the file goes up only
   // when asked: a secret rotated later with `wrangler secret put` stays put.

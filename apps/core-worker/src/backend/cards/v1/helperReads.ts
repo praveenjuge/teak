@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { appBackedRead, contractQuery } from "../../reads/v1/appBacked";
 import { type V1Reads, v1Json } from "../../reads/v1/envelope";
 
@@ -25,13 +26,16 @@ export const CARD_HELPER_V1_READS: V1Reads = {
   }),
 
   getHiddenCards: appBackedRead("cards:viewHasHiddenCards", {
-    input: (call) => {
-      const { view, folder } = contractQuery("getHiddenCards", call.query);
+    input: Effect.fnUntraced(function* (call) {
+      const { view, folder } = yield* contractQuery(
+        "getHiddenCards",
+        call.query
+      );
       return {
         ...(view === undefined ? {} : { view }),
         ...(folder === undefined ? {} : { folderId: folder }),
       };
-    },
+    }),
     output: (hidden) => v1Json(200, { hidden }),
   }),
 

@@ -76,7 +76,7 @@ export {
   type OAuthSignOutResult,
   refreshAndSave,
 } from "./oauthSession";
-export { buildCardsSearchParams } from "./parse";
+export { buildCardsSearchParams } from "./requestParts";
 export {
   DEFAULT_WAIT_TIMEOUT_MS,
   type WaitOptions,

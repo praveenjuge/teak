@@ -3,7 +3,7 @@ import {
   parse,
   TYPE,
 } from "@formatjs/icu-messageformat-parser";
-import { Effect } from "effect";
+import { Data, Effect, Result } from "effect";
 import { flattenCatalog } from "./catalog";
 import { type Locale, SUPPORTED_LOCALES } from "./locales";
 
@@ -37,9 +37,16 @@ export interface Arguments {
   names: string[];
 }
 
+/** Text the platforms' own catalogs can't hold, or a placeholder it lacks. */
+export class NativeTextRefused extends Data.TaggedError("NativeTextRefused")<{
+  readonly message: string;
+}> {}
+
 const unsupported = (what: string) =>
-  new Error(
-    `${what} isn't supported in native text: use plain {placeholders} and at most one plural`
+  Result.fail(
+    new NativeTextRefused({
+      message: `${what} isn't supported in native text: use plain {placeholders} and at most one plural`,
+    })
   );
 
 interface Walk {
@@ -48,100 +55,154 @@ interface Walk {
   plural?: { arg: string; forms: Record<string, MessageFormatElement[]> };
 }
 
-const splitAtPlural = (elements: MessageFormatElement[]): Walk => {
-  const walk: Walk = { before: [], after: [] };
-  for (const element of elements) {
-    if (element.type === TYPE.plural) {
-      if (walk.plural) {
-        throw unsupported("A second plural");
-      }
-      if (element.pluralType === "ordinal" || element.offset) {
-        throw unsupported("An ordinal or offset plural");
-      }
-      const forms: Record<string, MessageFormatElement[]> = {};
-      for (const [category, option] of Object.entries(element.options)) {
-        if (!PLURAL_CATEGORIES.includes(category)) {
-          throw unsupported(`The plural option "${category}"`);
-        }
-        forms[category] = option.value;
-      }
-      walk.plural = { arg: element.value, forms };
-    } else if (walk.plural) {
-      walk.after.push(element);
-    } else {
-      walk.before.push(element);
-    }
-  }
-  return walk;
+const pluralForms = (
+  options: Record<string, { value: MessageFormatElement[] }>
+): Result.Result<Record<string, MessageFormatElement[]>, NativeTextRefused> => {
+  const other = Object.keys(options).find(
+    (category) => !PLURAL_CATEGORIES.includes(category)
+  );
+  return other === undefined
+    ? Result.succeed(
+        Object.fromEntries(
+          Object.entries(options).map(([category, { value }]) => [
+            category,
+            value,
+          ])
+        )
+      )
+    : unsupported(`The plural option "${other}"`);
 };
+
+const splitAtPlural = (
+  elements: MessageFormatElement[]
+): Result.Result<Walk, NativeTextRefused> =>
+  Result.gen(function* () {
+    const walk: Walk = { before: [], after: [] };
+    for (const element of elements) {
+      if (element.type === TYPE.plural) {
+        if (walk.plural) {
+          return yield* unsupported("A second plural");
+        }
+        if (element.pluralType === "ordinal" || element.offset) {
+          return yield* unsupported("An ordinal or offset plural");
+        }
+        walk.plural = {
+          arg: element.value,
+          forms: yield* pluralForms(element.options),
+        };
+      } else if (walk.plural) {
+        walk.after.push(element);
+      } else {
+        walk.before.push(element);
+      }
+    }
+    return walk;
+  });
+
+const segmentOf =
+  (count: string | undefined) =>
+  (
+    element: MessageFormatElement
+  ): Result.Result<Segment, NativeTextRefused> => {
+    switch (element.type) {
+      case TYPE.literal:
+        return Result.succeed({ text: element.value });
+      case TYPE.pound:
+        return count
+          ? Result.succeed({ count: true })
+          : unsupported("# outside a plural");
+      case TYPE.argument:
+        return Result.succeed(
+          element.value === count ? { count: true } : { arg: element.value }
+        );
+      case TYPE.plural:
+        return unsupported("A plural inside a plural");
+      case TYPE.select:
+        return unsupported("A select");
+      case TYPE.tag:
+        return unsupported("A tag (rich text)");
+      default:
+        return unsupported("A number, date or time format");
+    }
+  };
 
 const segmentsOf = (
   elements: MessageFormatElement[],
   count: string | undefined
-): Segment[] =>
-  elements.map((element): Segment => {
-    switch (element.type) {
-      case TYPE.literal:
-        return { text: element.value };
-      case TYPE.pound:
-        if (!count) {
-          throw unsupported("# outside a plural");
-        }
-        return { count: true };
-      case TYPE.argument:
-        return element.value === count
-          ? { count: true }
-          : { arg: element.value };
-      case TYPE.plural:
-        throw unsupported("A plural inside a plural");
-      case TYPE.select:
-        throw unsupported("A select");
-      case TYPE.tag:
-        throw unsupported("A tag (rich text)");
-      default:
-        throw unsupported("A number, date or time format");
-    }
+): Result.Result<Segment[], NativeTextRefused> =>
+  Result.all(elements.map(segmentOf(count)));
+
+const parsedText = (
+  message: string
+): Result.Result<MessageFormatElement[], NativeTextRefused> =>
+  Result.try({
+    try: () => parse(message, { ignoreTag: false }),
+    catch: (error) =>
+      new NativeTextRefused({
+        message: error instanceof Error ? error.message : String(error),
+      }),
   });
 
-export const parseNativeMessage = (message: string): NativeMessage => {
-  const walk = splitAtPlural(parse(message, { ignoreTag: false }));
-  if (!walk.plural) {
-    return { kind: "plain", segments: segmentsOf(walk.before, undefined) };
-  }
-  const { arg, forms } = walk.plural;
-  if (!("other" in forms)) {
-    throw unsupported("A plural without `other`");
-  }
-  const before = segmentsOf(walk.before, arg);
-  const after = segmentsOf(walk.after, arg);
-  return {
-    kind: "plural",
-    forms: Object.fromEntries(
-      Object.entries(forms).map(([category, elements]) => [
-        category,
-        [...before, ...segmentsOf(elements, arg), ...after],
-      ])
-    ),
-  };
-};
-
-export const argumentsOf = (english: string): Arguments => {
-  const walk = splitAtPlural(parse(english, { ignoreTag: false }));
-  const message = parseNativeMessage(english);
-  const forms =
-    message.kind === "plain"
-      ? [message.segments]
-      : Object.values(message.forms);
-  const names: string[] = [];
-  for (const segments of forms) {
-    for (const segment of segments) {
-      if ("arg" in segment && !names.includes(segment.arg)) {
-        names.push(segment.arg);
-      }
+const messageOf = (
+  walk: Walk
+): Result.Result<NativeMessage, NativeTextRefused> =>
+  Result.gen(function* () {
+    if (!walk.plural) {
+      return {
+        kind: "plain",
+        segments: yield* segmentsOf(walk.before, undefined),
+      };
     }
-  }
-  return walk.plural ? { count: walk.plural.arg, names } : { names };
-};
+    const { arg, forms } = walk.plural;
+    if (!("other" in forms)) {
+      return yield* unsupported("A plural without `other`");
+    }
+    const before = yield* segmentsOf(walk.before, arg);
+    const after = yield* segmentsOf(walk.after, arg);
+    const written: Record<string, Segment[]> = {};
+    for (const [category, elements] of Object.entries(forms)) {
+      written[category] = [
+        ...before,
+        ...(yield* segmentsOf(elements, arg)),
+        ...after,
+      ];
+    }
+    return { kind: "plural", forms: written };
+  });
+
+/** A catalog message as the platforms can hold it, or why they can't. */
+export const checkNativeMessage = (
+  message: string
+): Result.Result<NativeMessage, NativeTextRefused> =>
+  parsedText(message).pipe(
+    Result.flatMap(splitAtPlural),
+    Result.flatMap(messageOf)
+  );
+
+/** `checkNativeMessage` for code that isn't an Effect: throws the refusal. */
+export const parseNativeMessage = (message: string): NativeMessage =>
+  Result.getOrThrow(checkNativeMessage(message));
+
+/** The placeholders an English message takes, in the order they appear. */
+export const checkArguments = (
+  english: string
+): Result.Result<Arguments, NativeTextRefused> =>
+  Result.gen(function* () {
+    const walk = yield* parsedText(english).pipe(Result.flatMap(splitAtPlural));
+    const message = yield* messageOf(walk);
+    const forms =
+      message.kind === "plain"
+        ? [message.segments]
+        : Object.values(message.forms);
+    const names = [
+      ...new Set(
+        forms
+          .flat()
+          .flatMap((segment) => ("arg" in segment ? [segment.arg] : []))
+      ),
+    ];
+    return walk.plural ? { count: walk.plural.arg, names } : { names };
+  });
 
 export interface NativeCatalogs {
   arguments: Map<string, Arguments>;
@@ -154,7 +215,7 @@ const readJson = (path: string) =>
 export const nativeCatalogs = (
   messagesDir: string,
   platform: "apple" | "android"
-): Effect.Effect<NativeCatalogs> =>
+): Effect.Effect<NativeCatalogs, NativeTextRefused> =>
   Effect.gen(function* () {
     const include = (key: string) =>
       key.startsWith("native.") ||
@@ -170,9 +231,10 @@ export const nativeCatalogs = (
         [...web, ...native].filter(([key]) => include(key))
       );
     }
-    const args = new Map(
-      [...messages.en].map(([key, message]) => [key, argumentsOf(message)])
-    );
+    const args = new Map<string, Arguments>();
+    for (const [key, message] of messages.en) {
+      args.set(key, yield* Effect.fromResult(checkArguments(message)));
+    }
     return { messages, arguments: args };
   });
 
@@ -182,20 +244,32 @@ export const loadNativeCatalogs = (
 ): Promise<NativeCatalogs> =>
   Effect.runPromise(nativeCatalogs(messagesDir, platform));
 
-export const position = (args: Arguments, segment: Segment): number => {
-  const offset = args.count ? 1 : 0;
+/** Where a placeholder's value comes in the platform's argument list, from 1. */
+export const checkPosition = (
+  args: Arguments,
+  segment: Segment
+): Result.Result<number, NativeTextRefused> => {
   if ("count" in segment) {
-    return 1;
+    return Result.succeed(1);
   }
-  if ("arg" in segment) {
-    const index = args.names.indexOf(segment.arg);
-    if (index === -1) {
-      throw new Error(`Unknown placeholder {${segment.arg}}`);
-    }
-    return offset + index + 1;
+  if (!("arg" in segment)) {
+    return Result.fail(
+      new NativeTextRefused({ message: "Text has no position" })
+    );
   }
-  throw new Error("Text has no position");
+  const index = args.names.indexOf(segment.arg);
+  return index === -1
+    ? Result.fail(
+        new NativeTextRefused({
+          message: `Unknown placeholder {${segment.arg}}`,
+        })
+      )
+    : Result.succeed((args.count ? 1 : 0) + index + 1);
 };
+
+/** `checkPosition` for code that isn't an Effect: throws the refusal. */
+export const position = (args: Arguments, segment: Segment): number =>
+  Result.getOrThrow(checkPosition(args, segment));
 
 export interface TranslationCall {
   count: boolean;

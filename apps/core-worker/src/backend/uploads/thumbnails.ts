@@ -97,39 +97,55 @@ const isPendingThumbnailKeyFor = (
 const isCardThumbnailKey = (cardId: string, key: string) =>
   key.includes(`/cards/${cardId}/${THUMBNAIL_ROLE}/`);
 
-const replaceableCard = (ctx: WriteContext, cardId: string): CardDoc => {
-  const card = ctx.docs.get<CardDoc>(cards, cardId);
+const replaceableCard = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  cardId: string
+): Effect.fn.Return<CardDoc, ReadError> {
+  const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
   if (!card) {
-    throw refuse("NOT_FOUND", "Card not found");
+    return yield* Effect.fail(refuse("NOT_FOUND", "Card not found"));
   }
   if (card.isDeleted) {
-    throw refuse(
-      "CONFLICT",
-      "Restore this card from Trash before changing its image"
+    return yield* Effect.fail(
+      refuse(
+        "CONFLICT",
+        "Restore this card from Trash before changing its image"
+      )
     );
   }
   if (card.type !== "link") {
-    throw refuse("TYPE_MISMATCH", "Only link cards have an image to replace");
+    return yield* Effect.fail(
+      refuse("TYPE_MISMATCH", "Only link cards have an image to replace")
+    );
   }
   return card;
-};
+});
 
-const checkUploadRequest = (mimeType: string, fileSize: number): string => {
+const checkUploadRequest = Effect.fnUntraced(function* (
+  mimeType: string,
+  fileSize: number
+): Effect.fn.Return<string, ReadError> {
   const mime = toThumbnailMimeType(mimeType);
   if (!mime) {
-    throw refuse("UNSUPPORTED_TYPE", THUMBNAIL_ERROR_MESSAGES.unsupported);
+    return yield* Effect.fail(
+      refuse("UNSUPPORTED_TYPE", THUMBNAIL_ERROR_MESSAGES.unsupported)
+    );
   }
   if (!Number.isSafeInteger(fileSize) || fileSize <= 0) {
-    throw refuse(
-      "INVALID_INPUT",
-      "fileSize must be a positive whole number of bytes"
+    return yield* Effect.fail(
+      refuse(
+        "INVALID_INPUT",
+        "fileSize must be a positive whole number of bytes"
+      )
     );
   }
   if (fileSize > THUMBNAIL_MAX_BYTES) {
-    throw refuse("FILE_TOO_LARGE", THUMBNAIL_ERROR_MESSAGES.tooLarge);
+    return yield* Effect.fail(
+      refuse("FILE_TOO_LARGE", THUMBNAIL_ERROR_MESSAGES.tooLarge)
+    );
   }
   return mime;
-};
+});
 
 const rateLimited = (ctx: WriteContext, retryAfter?: number) =>
   appError({
@@ -141,32 +157,36 @@ const rateLimited = (ctx: WriteContext, retryAfter?: number) =>
       : {}),
   } as Value);
 
-const consumeThumbnailChange = (ctx: WriteContext) => {
-  const result = spendLimit(ctx, "thumbnailReplace", { key: ctx.teakUserId });
+const consumeThumbnailChange = Effect.fnUntraced(function* (ctx: WriteContext) {
+  const result = yield* spendLimit(ctx, "thumbnailReplace", {
+    key: ctx.teakUserId,
+  });
   if (!result.ok) {
-    throw rateLimited(ctx, result.retryAfter);
+    return yield* Effect.fail(rateLimited(ctx, result.retryAfter));
   }
-};
+});
 
 const createThumbnailUploadUrl = Effect.fn("thumbnails.createUploadUrl")(
   function* (
     bg: BackgroundContext,
     args: { cardId: string; fileSize: number; mimeType: string }
   ) {
-    const { contentType, key } = yield* bg.writing((ctx) => {
-      replaceableCard(ctx, args.cardId);
-      const checked = checkUploadRequest(args.mimeType, args.fileSize);
-      const allowed = checkLimit(ctx, "thumbnailReplace", {
-        key: ctx.teakUserId,
-      });
-      if (!allowed.ok) {
-        throw rateLimited(ctx, allowed.retryAfter);
-      }
-      return {
-        contentType: checked,
-        key: pendingThumbnailKey(ctx, args.cardId),
-      };
-    });
+    const { contentType, key } = yield* bg.writing(
+      Effect.fnUntraced(function* (ctx) {
+        yield* replaceableCard(ctx, args.cardId);
+        const checked = yield* checkUploadRequest(args.mimeType, args.fileSize);
+        const allowed = yield* checkLimit(ctx, "thumbnailReplace", {
+          key: ctx.teakUserId,
+        });
+        if (!allowed.ok) {
+          return yield* Effect.fail(rateLimited(ctx, allowed.retryAfter));
+        }
+        return {
+          contentType: checked,
+          key: pendingThumbnailKey(ctx, args.cardId),
+        };
+      })
+    );
     yield* pendingUploadRegistered(bg, key);
     const signed = yield* uploadUrl(bg.env, {
       contentType,
@@ -188,15 +208,15 @@ type ThumbnailChange =
   | { changeId: string; status: "written"; undoUntil: number }
   | { status: "accountDeleting" };
 
-const changeThumbnail = (
+const changeThumbnail = Effect.fnUntraced(function* (
   ctx: WriteContext,
   card: CardDoc,
   next: ThumbnailOverride | undefined
-): ThumbnailChange => {
+): Effect.fn.Return<ThumbnailChange> {
   const changeId = uuidUnsafe();
   const deleteAfter = ctx.now + THUMBNAIL_UNDO_WINDOW_MS;
   const previous = card.thumbnailOverride ?? null;
-  const patched = patchCard(ctx, card._id, {
+  const patched = yield* patchCard(ctx, card._id, {
     thumbnailOverride: next,
     previousThumbnailOverride: { override: previous, changeId, deleteAfter },
     thumbnailChangeId: changeId,
@@ -206,13 +226,13 @@ const changeThumbnail = (
     return { status: "accountDeleting" };
   }
   if (previous) {
-    ctx.later(THUMBNAIL_UNDO_WINDOW_MS, DELETE_REPLACED_THUMBNAIL_TASK, {
+    yield* ctx.later(THUMBNAIL_UNDO_WINDOW_MS, DELETE_REPLACED_THUMBNAIL_TASK, {
       cardId: card._id,
       storageKey: previous.storageKey,
     });
   }
   return { status: "written", changeId, undoUntil: deleteAfter };
-};
+});
 
 const refuseDecodedImage = (
   facts: FilesFinalizeImageResult
@@ -242,10 +262,12 @@ const setThumbnail = Effect.fn("thumbnails.set")(function* (
   if (!isCoreConfigured(bg.env)) {
     return yield* Effect.fail(new Error("files_worker_not_configured"));
   }
-  yield* bg.writing((ctx) => {
-    replaceableCard(ctx, cardId);
-    consumeThumbnailChange(ctx);
-  });
+  yield* bg.writing(
+    Effect.fnUntraced(function* (ctx) {
+      yield* replaceableCard(ctx, cardId);
+      yield* consumeThumbnailChange(ctx);
+    })
+  );
   const destinationKey = buildCardObjectKey({
     envPrefix: parseFilesKeyPrefix(bg.env.R2_KEY_PREFIX),
     userId: bg.teakUserId,
@@ -275,19 +297,21 @@ const setThumbnail = Effect.fn("thumbnails.set")(function* (
     return yield* Effect.fail(refuse(refusal[0], refusal[1]));
   }
   return yield* Effect.gen(function* () {
-    const result = yield* bg.writing((ctx) => {
-      const card = replaceableCard(ctx, cardId);
-      const change = changeThumbnail(ctx, card, {
-        storageKey: destinationKey,
-        width: facts.width as number,
-        height: facts.height as number,
-        updatedAt: ctx.now,
-      });
-      if (change.status === "written") {
-        queueObjectDeletion(ctx, fileKey);
-      }
-      return change;
-    });
+    const result = yield* bg.writing(
+      Effect.fnUntraced(function* (ctx) {
+        const card = yield* replaceableCard(ctx, cardId);
+        const change = yield* changeThumbnail(ctx, card, {
+          storageKey: destinationKey,
+          width: facts.width as number,
+          height: facts.height as number,
+          updatedAt: ctx.now,
+        });
+        if (change.status === "written") {
+          yield* queueObjectDeletion(ctx, fileKey);
+        }
+        return change;
+      })
+    );
     if (result.status !== "written") {
       return yield* Effect.fail(new Error("thumbnail_override_not_applied"));
     }
@@ -295,25 +319,28 @@ const setThumbnail = Effect.fn("thumbnails.set")(function* (
   }).pipe(Effect.onError(() => deleteFinalizedObject(bg, destinationKey)));
 });
 
-const resetThumbnail = (ctx: WriteContext, cardId: string) => {
-  const card = replaceableCard(ctx, cardId);
+const resetThumbnail = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  cardId: string
+) {
+  const card = yield* replaceableCard(ctx, cardId);
   if (!card.thumbnailOverride) {
     return { changeId: null, undoUntil: null };
   }
-  consumeThumbnailChange(ctx);
-  const result = changeThumbnail(ctx, card, undefined);
+  yield* consumeThumbnailChange(ctx);
+  const result = yield* changeThumbnail(ctx, card, undefined);
   return result.status === "written"
     ? { changeId: result.changeId, undoUntil: result.undoUntil }
     : { changeId: null, undoUntil: null };
-};
+});
 
-const undoThumbnailChange = (
+const undoThumbnailChange = Effect.fnUntraced(function* (
   ctx: WriteContext,
   { cardId, changeId }: { cardId: string; changeId: string }
-) => {
-  const card = ctx.docs.get<CardDoc>(cards, cardId);
+) {
+  const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
   if (!card) {
-    throw refuse("NOT_FOUND", "Card not found");
+    return yield* Effect.fail(refuse("NOT_FOUND", "Card not found"));
   }
   const previous = card.previousThumbnailOverride;
   const expired = { status: "expired" as const, code: "UNDO_EXPIRED" as const };
@@ -326,7 +353,7 @@ const undoThumbnailChange = (
     return expired;
   }
   const newer = card.thumbnailOverride;
-  const patched = patchCard(ctx, cardId, {
+  const patched = yield* patchCard(ctx, cardId, {
     thumbnailOverride: previous.override ?? undefined,
     previousThumbnailOverride: undefined,
     thumbnailChangeId: undefined,
@@ -336,22 +363,22 @@ const undoThumbnailChange = (
     return expired;
   }
   if (newer) {
-    ctx.later(0, DELETE_REPLACED_THUMBNAIL_TASK, {
+    yield* ctx.later(0, DELETE_REPLACED_THUMBNAIL_TASK, {
       cardId,
       storageKey: newer.storageKey,
     });
   }
   return { status: "restored" as const };
-};
+});
 
-const deleteReplacedThumbnail = (
+const deleteReplacedThumbnail = Effect.fnUntraced(function* (
   ctx: WriteContext,
   { cardId, storageKey }: { cardId: string; storageKey: string }
-) => {
+) {
   if (!isCardThumbnailKey(cardId, storageKey)) {
     return;
   }
-  const card = ctx.docs.get<CardDoc>(cards, cardId);
+  const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
   const kept = card?.previousThumbnailOverride;
   if (
     card?.thumbnailOverride?.storageKey === storageKey ||
@@ -359,11 +386,11 @@ const deleteReplacedThumbnail = (
   ) {
     return;
   }
-  queueObjectDeletion(ctx, storageKey);
+  yield* queueObjectDeletion(ctx, storageKey);
   if (card && kept?.override?.storageKey === storageKey) {
-    patchCard(ctx, cardId, { previousThumbnailOverride: undefined });
+    yield* patchCard(ctx, cardId, { previousThumbnailOverride: undefined });
   }
-};
+});
 
 export const THUMBNAIL_TASKS: VaultTasks = {
   [DELETE_REPLACED_THUMBNAIL_TASK]: deleteReplacedThumbnail,
@@ -389,11 +416,15 @@ export const THUMBNAIL_APP_WRITES: AppWrites = {
 export const THUMBNAIL_ACCOUNT_WRITES: AccountWrites = {
   "card/thumbnailOverride:createThumbnailUploadUrl": accountWrite(
     uploadArgs,
-    (ctx, args) => createThumbnailUploadUrl(ownerBackground(ctx), args)
+    Effect.fnUntraced(function* (ctx, args) {
+      return yield* createThumbnailUploadUrl(yield* ownerBackground(ctx), args);
+    })
   ),
   "card/thumbnailOverride:setLinkThumbnail": accountWrite(
     Schema.Struct({ cardId: DocumentId, fileKey: Schema.String }),
-    (ctx, args) => setThumbnail(ownerBackground(ctx), args)
+    Effect.fnUntraced(function* (ctx, args) {
+      return yield* setThumbnail(yield* ownerBackground(ctx), args);
+    })
   ),
 };
 
@@ -420,7 +451,7 @@ const invalid = (message: string) => new V1Error(400, "INVALID_INPUT", message);
 /** POST /v1/cards/{cardId}/thumbnail/upload. */
 const createThumbnailUpload: V1Write = Effect.fn("v1.createThumbnailUpload")(
   function* (call) {
-    const card = loadCard(call, { includeDeleted: true });
+    const card = yield* loadCard(call, { includeDeleted: true });
     const parsed = parsePublicApiBody("createThumbnailUpload", call.body);
     if ("error" in parsed) {
       return yield* Effect.fail(invalid(parsed.error));
@@ -468,7 +499,7 @@ const changedCardAnswer = (
  */
 const setCardThumbnail: V1Write = Effect.fn("v1.setCardThumbnail")(
   function* (call) {
-    const card = loadCard(call, { includeDeleted: true });
+    const card = yield* loadCard(call, { includeDeleted: true });
     const parsed = parsePublicApiBody("setCardThumbnail", call.body);
     if ("error" in parsed) {
       return yield* Effect.fail(invalid(parsed.error));
@@ -491,16 +522,23 @@ const setCardThumbnail: V1Write = Effect.fn("v1.setCardThumbnail")(
 /** DELETE /v1/cards/{cardId}/thumbnail. */
 const resetCardThumbnail: V1Write = Effect.fn("v1.resetCardThumbnail")(
   function* (call) {
-    const card = loadCard(call, { includeDeleted: true });
+    const card = yield* loadCard(call, { includeDeleted: true });
     const bg = v1Background(call);
     const change = yield* thumbnailAnswer(
-      bg.writing((ctx) => {
-        const result = resetThumbnail(ctx, card._id);
-        if (result.changeId && !isTeakApp(call.cardSource)) {
-          queueBackendEvent(ctx, "card_thumbnail_reset", ctx.teakUserId, {});
-        }
-        return result;
-      })
+      bg.writing(
+        Effect.fnUntraced(function* (ctx) {
+          const result = yield* resetThumbnail(ctx, card._id);
+          if (result.changeId && !isTeakApp(call.cardSource)) {
+            yield* queueBackendEvent(
+              ctx,
+              "card_thumbnail_reset",
+              ctx.teakUserId,
+              {}
+            );
+          }
+          return result;
+        })
+      )
     );
     return yield* changedCardAnswer(call, card._id, change);
   }

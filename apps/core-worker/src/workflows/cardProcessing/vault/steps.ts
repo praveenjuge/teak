@@ -15,7 +15,9 @@ import {
   stagePending,
 } from "@teak/shared/processingStatus";
 import { normalizeQuoteContent } from "@teak/shared/quoteFormatting";
+import { Effect } from "effect";
 import { type CardPatch, patchCard } from "../../../backend/cards/cardWrites";
+import type { ReadError } from "../../../backend/reads/appApi";
 import { cards } from "../../../backend/vault/schema";
 import { refuse, type WriteContext } from "../../../backend/writes/context";
 import {
@@ -49,7 +51,7 @@ const durationBucket = (ms: number): string => {
   return ">2m";
 };
 
-export const recordPageArchive = (
+export const recordPageArchive = Effect.fnUntraced(function* (
   ctx: WriteContext,
   {
     archive,
@@ -62,25 +64,27 @@ export const recordPageArchive = (
     durationMs?: number;
     snapshotKey?: string;
   }
-): boolean => {
-  const card = cardOf(ctx, cardId);
+): Effect.fn.Return<boolean, ReadError> {
+  const card = yield* cardOf(ctx, cardId);
   if (!card) {
     return false;
   }
   if (
     !archive.storageKey.startsWith(`${ownerKeyPrefix(ctx, ctx.teakUserId)}/`)
   ) {
-    throw refuse(
-      "INVALID_STORAGE_KEY",
-      "The archive is outside the card owner's storage"
+    return yield* Effect.fail(
+      refuse(
+        "INVALID_STORAGE_KEY",
+        "The archive is outside the card owner's storage"
+      )
     );
   }
   if (
     pageArchiveSkipReason(card) === "frozen" &&
     card.pageArchive?.storageKey !== archive.storageKey
   ) {
-    queueObjectDeletion(ctx, archive.storageKey);
-    patchCard(ctx, cardId, {
+    yield* queueObjectDeletion(ctx, archive.storageKey);
+    yield* patchCard(ctx, cardId, {
       processingStatus: mergeProcessingStages(card.processingStatus, {
         archive: stageCompleted(ctx.now),
       }),
@@ -89,14 +93,14 @@ export const recordPageArchive = (
   }
   const previous = card.pageArchive?.storageKey;
   if (previous && previous !== archive.storageKey) {
-    queueObjectDeletion(ctx, previous);
+    yield* queueObjectDeletion(ctx, previous);
   }
   const pending = card.pendingPageSnapshotKey;
   const usedPending = pending !== undefined && pending === snapshotKey;
   if (usedPending) {
-    queueObjectDeletion(ctx, pending);
+    yield* queueObjectDeletion(ctx, pending);
   }
-  patchCard(ctx, cardId, {
+  yield* patchCard(ctx, cardId, {
     pageArchive: archive,
     processingStatus: mergeProcessingStages(card.processingStatus, {
       archive: stageCompleted(ctx.now),
@@ -106,24 +110,24 @@ export const recordPageArchive = (
       : {}),
     updatedAt: ctx.now,
   });
-  queueBackendEvent(ctx, "page_archived", ctx.teakUserId, {
+  yield* queueBackendEvent(ctx, "page_archived", ctx.teakUserId, {
     bytes_bucket: resolveSizeBucket(archive.bytes),
     duration_ms_bucket: durationBucket(durationMs ?? 0),
     kind: archive.kind,
     source: archive.source,
   });
   if (pending !== undefined && !usedPending && !card.isDeleted) {
-    queueCardProcessing(ctx, cardId, { archiveOnly: true });
+    yield* queueCardProcessing(ctx, cardId, { archiveOnly: true });
   }
   return true;
-};
+});
 
 /**
  * `markPageArchiveStage`: in progress or failed; a failure never fails the
  * card. An `http_error`'s status says whether the page is gone or the site
  * refused Teak.
  */
-export const markPageArchiveStage = (
+export const markPageArchiveStage = Effect.fnUntraced(function* (
   ctx: WriteContext,
   {
     cardId,
@@ -138,14 +142,14 @@ export const markPageArchiveStage = (
     source?: "extension" | "server";
     status: "failed" | "in_progress";
   }
-): boolean => {
-  const card = cardOf(ctx, cardId);
+): Effect.fn.Return<boolean> {
+  const card = yield* cardOf(ctx, cardId);
   if (!card) {
     return false;
   }
   const current = card.processingStatus?.archive;
   const failure = pageArchiveFailureFor(reason, httpStatus);
-  patchCard(ctx, cardId, {
+  yield* patchCard(ctx, cardId, {
     processingStatus: mergeProcessingStages(card.processingStatus, {
       archive:
         status === "in_progress"
@@ -154,16 +158,16 @@ export const markPageArchiveStage = (
     }),
   });
   if (status === "failed") {
-    queueBackendEvent(ctx, "page_archive_failed", ctx.teakUserId, {
+    yield* queueBackendEvent(ctx, "page_archive_failed", ctx.teakUserId, {
       reason: failure,
       source: source ?? "server",
       ...(httpStatus === undefined ? {} : { status: httpStatus }),
     });
   }
   return true;
-};
+});
 
-export const updateCategorization = (
+export const updateCategorization = Effect.fnUntraced(function* (
   ctx: WriteContext,
   {
     cardId,
@@ -179,8 +183,8 @@ export const updateCategorization = (
       imageWidth: number;
     };
   }
-) => {
-  const card = cardOf(ctx, cardId);
+) {
+  const card = yield* cardOf(ctx, cardId);
   if (!card) {
     return null;
   }
@@ -194,8 +198,8 @@ export const updateCategorization = (
       ? { linkPreview: { ...preview, ...previewImage } }
       : {}),
   };
-  assertArchivedRawReference(ctx, card, "linkCategory", metadata);
-  const committed = patchCard(ctx, cardId, {
+  yield* assertArchivedRawReference(ctx, card, "linkCategory", metadata);
+  const committed = yield* patchCard(ctx, cardId, {
     metadata: updatedMetadata as CardPatch["metadata"],
     processingStatus: mergeProcessingStages(card.processingStatus, {
       categorize: stageCompleted(ctx.now, metadata.confidence),
@@ -208,16 +212,16 @@ export const updateCategorization = (
     archivedRawKey &&
     archivedRawKey !== card.metadata?.linkCategory?.rawStorageKey
   ) {
-    queueObjectDeletion(ctx, archivedRawKey);
+    yield* queueObjectDeletion(ctx, archivedRawKey);
   }
   return null;
-};
+});
 
-export const trackPodcastAudio = (
+export const trackPodcastAudio = Effect.fnUntraced(function* (
   ctx: WriteContext,
   { cardId, key, stored }: { cardId: string; key: string; stored: boolean }
-): boolean => {
-  const card = cardOf(ctx, cardId);
+): Effect.fn.Return<boolean> {
+  const card = yield* cardOf(ctx, cardId);
   if (!(card && key.startsWith(`${ownerKeyPrefix(ctx, ctx.teakUserId)}/`))) {
     return false;
   }
@@ -227,27 +231,27 @@ export const trackPodcastAudio = (
   const keys = (card.workflowArtifactKeys ?? []).filter(
     (existing) => existing !== key
   );
-  ctx.docs.patch(cards, cardId, {
+  yield* ctx.docs.patch(cards, cardId, {
     workflowArtifactKeys: stored ? [...keys, key] : keys,
   });
   return true;
-};
+});
 
-export const recordClassification = (
+export const recordClassification = Effect.fnUntraced(function* (
   ctx: WriteContext,
   {
     cardId,
     confidence,
     type,
   }: { cardId: string; confidence: number; type?: string }
-) => {
-  const card = cardOf(ctx, cardId);
+) {
+  const card = yield* cardOf(ctx, cardId);
   if (!card) {
     return null;
   }
   if (type === undefined) {
     if (card.processingStatus?.classify?.status !== "completed") {
-      patchCard(ctx, cardId, {
+      yield* patchCard(ctx, cardId, {
         processingStatus: mergeProcessingStages(card.processingStatus, {
           classify: stageCompleted(ctx.now, confidence),
         }),
@@ -281,17 +285,19 @@ export const recordClassification = (
       patchData.content = normalization.text;
     }
   }
-  patchCard(ctx, cardId, patchData as CardPatch);
+  yield* patchCard(ctx, cardId, patchData as CardPatch);
   return null;
-};
+});
 
 /** arXiv allows one API request every 3 seconds. */
-export const takeArxivSlot = (ctx: WriteContext) => {
-  const status = spendLimit(ctx, "arxivApi", { reserve: true });
+export const takeArxivSlot = Effect.fnUntraced(function* (ctx: WriteContext) {
+  const status = yield* spendLimit(ctx, "arxivApi", { reserve: true });
   return status.ok ? { retryAfter: status.retryAfter ?? 0 } : null;
-};
+});
 
-export const takePodcastTranscriptSlot = (
+export const takePodcastTranscriptSlot = Effect.fnUntraced(function* (
   ctx: WriteContext,
   { userId }: { userId: string }
-): boolean => spendLimit(ctx, "podcastTranscription", { key: userId }).ok;
+): Effect.fn.Return<boolean> {
+  return (yield* spendLimit(ctx, "podcastTranscription", { key: userId })).ok;
+});

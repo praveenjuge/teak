@@ -1,35 +1,39 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, layer, test } from "@teak/effect-test";
-import { Effect, FileSystem } from "effect";
+import { Effect, FileSystem, Result } from "effect";
 import { ScriptServices } from "../lib/runtime.ts";
 import {
   appleVersionSources,
   assertLockstep,
-  assertNextRelease,
+  nextRelease,
   npmLockFiles,
-  parseVersion,
   releasedPackageFiles,
   releaseManifestFiles,
+  releaseVersion,
 } from "./release-version.ts";
 
 describe("release versions", () => {
   test("accepts only stable three-component versions", () => {
-    expect(parseVersion("1.2.3")).toEqual([1, 2, 3]);
-    expect(() => parseVersion("1.2")).toThrow();
-    expect(() => parseVersion("1.2.3-beta.1")).toThrow();
+    expect(Result.getOrThrow(releaseVersion("1.2.3"))).toMatchObject({
+      major: 1,
+      minor: 2,
+      patch: 3,
+    });
+    expect(Result.isFailure(releaseVersion("1.2"))).toBe(true);
+    expect(Result.isFailure(releaseVersion("1.2.3-beta.1"))).toBe(true);
   });
 
   test("permits only the next patch, minor or major", () => {
-    expect(() => assertNextRelease("1.0.59", "1.0.60")).not.toThrow();
-    expect(() => assertNextRelease("1.0.99", "1.1.0")).not.toThrow();
-    expect(() => assertNextRelease("1.0.99", "2.0.0")).not.toThrow();
-    expect(() => assertNextRelease("1.0.59", "1.0.61")).toThrow();
-    expect(() => assertNextRelease("1.0.59", "1.0.59")).toThrow();
-    expect(() => assertNextRelease("1.0.59", "1.1.1")).toThrow();
-    expect(() => assertNextRelease("1.0.59", "1.2.0")).toThrow();
-    expect(() => assertNextRelease("1.2.3", "2.0.1")).toThrow();
-    expect(() => assertNextRelease("1.1.0", "1.0.100")).toThrow();
+    expect(Result.isSuccess(nextRelease("1.0.59", "1.0.60"))).toBe(true);
+    expect(Result.isSuccess(nextRelease("1.0.99", "1.1.0"))).toBe(true);
+    expect(Result.isSuccess(nextRelease("1.0.99", "2.0.0"))).toBe(true);
+    expect(Result.isFailure(nextRelease("1.0.59", "1.0.61"))).toBe(true);
+    expect(Result.isFailure(nextRelease("1.0.59", "1.0.59"))).toBe(true);
+    expect(Result.isFailure(nextRelease("1.0.59", "1.1.1"))).toBe(true);
+    expect(Result.isFailure(nextRelease("1.0.59", "1.2.0"))).toBe(true);
+    expect(Result.isFailure(nextRelease("1.2.3", "2.0.1"))).toBe(true);
+    expect(Result.isFailure(nextRelease("1.1.0", "1.0.100"))).toBe(true);
   });
 });
 

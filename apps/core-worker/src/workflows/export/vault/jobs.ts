@@ -4,7 +4,6 @@ import {
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
 import { Effect } from "effect";
-import { runRejectingAsThrown } from "../../../backend/background/causeMessage";
 import type { BackgroundContext } from "../../../backend/background/context";
 import { coreOp } from "../../../backend/background/core";
 import { registerDispatchKind } from "../../../backend/background/dispatch";
@@ -57,22 +56,20 @@ export const isActiveExport = (status: string) =>
 export const readExportJob = (
   ctx: Pick<WriteContext, "docs">,
   jobId: string
-): ExportJobDoc | null => ctx.docs.get<ExportJobDoc>(exportJobs, jobId);
+): Effect.Effect<ExportJobDoc | null> =>
+  ctx.docs.get<ExportJobDoc>(exportJobs, jobId);
 
-export const buildArtifactKey = (
+export const buildArtifactKey = Effect.fnUntraced(function* (
   env: Pick<ReadEnv, "R2_KEY_PREFIX">,
   userId: string,
   jobId: string,
   nowMs: number
-): Promise<string> =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const hashUserId = (yield* sha256Hex(userId)).slice(0, 16);
-      const stamp = new Date(nowMs).toISOString().slice(0, 10);
-      const root = filesExportKeyRoot(parseFilesKeyPrefix(env.R2_KEY_PREFIX));
-      return `${root}${hashUserId}/${jobId}-${stamp}.zip`;
-    })
-  );
+) {
+  const hashUserId = (yield* sha256Hex(userId)).slice(0, 16);
+  const stamp = new Date(nowMs).toISOString().slice(0, 10);
+  const root = filesExportKeyRoot(parseFilesKeyPrefix(env.R2_KEY_PREFIX));
+  return `${root}${hashUserId}/${jobId}-${stamp}.zip`;
+});
 
 export const exportArtifactObjectKeys = (artifactKey: string): string[] => [
   artifactKey,
@@ -81,28 +78,30 @@ export const exportArtifactObjectKeys = (artifactKey: string): string[] => [
   `${artifactKey}.manifest.json`,
 ];
 
-const queueExportWorkflow = (
+const queueExportWorkflow = Effect.fnUntraced(function* (
   ctx: WriteContext,
   jobId: string,
   userId: string
-): string => {
+): Effect.fn.Return<string> {
   const instanceId = exportInstanceId(jobId);
-  insertDispatch(ctx, {
+  yield* insertDispatch(ctx, {
     instanceId,
     key: `export:${jobId}`,
     kind: "export",
     params: { jobId, userId },
   });
   return instanceId;
-};
+});
 
 export type StartExportResult =
   | { started: true; job: ExportSummary }
   | { started: false; reason: "already_active"; job: ExportSummary }
   | { started: false; reason: "quota_exceeded"; quotaResetMs: number };
 
-export const startExportJob = (ctx: WriteContext): StartExportResult => {
-  const jobs = newestJobs(ctx);
+export const startExportJob = Effect.fnUntraced(function* (
+  ctx: WriteContext
+): Effect.fn.Return<StartExportResult> {
+  const jobs = yield* newestJobs(ctx);
   const active = jobs.find((job) => isActiveExport(job.status));
   if (active) {
     return {
@@ -111,7 +110,7 @@ export const startExportJob = (ctx: WriteContext): StartExportResult => {
       job: summarizeJob(active, ctx.now),
     };
   }
-  const spentAt = lastSuccessfulAt(ctx, jobs);
+  const spentAt = yield* lastSuccessfulAt(ctx, jobs);
   if (spentAt !== undefined && ctx.now - spentAt < EXPORT_QUOTA_WINDOW_MS) {
     return {
       started: false,
@@ -119,30 +118,33 @@ export const startExportJob = (ctx: WriteContext): StartExportResult => {
       quotaResetMs: Math.max(0, spentAt + EXPORT_QUOTA_WINDOW_MS - ctx.now),
     };
   }
-  const jobId = ctx.docs.insert(exportJobs, {
+  const jobId = yield* ctx.docs.insert(exportJobs, {
     status: EXPORT_STATUS.PENDING,
     cancelRequested: false,
     createdAt: ctx.now,
     updatedAt: ctx.now,
   });
-  const workflowId = queueExportWorkflow(ctx, jobId, ctx.teakUserId);
-  ctx.docs.patch(exportJobs, jobId, { workflowId });
-  const job = readExportJob(ctx, jobId);
+  const workflowId = yield* queueExportWorkflow(ctx, jobId, ctx.teakUserId);
+  yield* ctx.docs.patch(exportJobs, jobId, { workflowId });
+  const job = yield* readExportJob(ctx, jobId);
   if (!job) {
-    throw new Error("Export job not found");
+    return yield* Effect.die(new Error("Export job not found"));
   }
   return { started: true, job: summarizeJob(job, ctx.now) };
-};
+});
 
-export const cancelExportJob = (ctx: WriteContext, jobId: string) => {
-  const job = readExportJob(ctx, jobId);
+export const cancelExportJob = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  jobId: string
+) {
+  const job = yield* readExportJob(ctx, jobId);
   if (!job) {
-    throw new Error("Export job not found");
+    return yield* Effect.die(new Error("Export job not found"));
   }
   if (!isActiveExport(job.status)) {
     return { canceled: false };
   }
-  ctx.docs.patch(exportJobs, jobId, {
+  yield* ctx.docs.patch(exportJobs, jobId, {
     cancelRequested: true,
     status: EXPORT_STATUS.CANCELED,
     failureClass: "canceled",
@@ -150,17 +152,17 @@ export const cancelExportJob = (ctx: WriteContext, jobId: string) => {
     updatedAt: ctx.now,
   });
   return { canceled: true };
-};
+});
 
-export const failExportJob = (
+export const failExportJob = Effect.fnUntraced(function* (
   ctx: WriteContext,
   jobId: string,
   failureClass: ExportFailureClass
-) => {
-  if (!readExportJob(ctx, jobId)) {
+) {
+  if (!(yield* readExportJob(ctx, jobId))) {
     return;
   }
-  ctx.docs.patch(exportJobs, jobId, {
+  yield* ctx.docs.patch(exportJobs, jobId, {
     status:
       failureClass === "canceled"
         ? EXPORT_STATUS.CANCELED
@@ -169,9 +171,9 @@ export const failExportJob = (
     completedAt: ctx.now,
     updatedAt: ctx.now,
   });
-};
+});
 
-export const completeExportJob = (
+export const completeExportJob = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: {
     artifactBytes: number;
@@ -181,16 +183,16 @@ export const completeExportJob = (
     filesOmitted: number;
     jobId: string;
   }
-) => {
-  const job = readExportJob(ctx, args.jobId);
+) {
+  const job = yield* readExportJob(ctx, args.jobId);
   if (!job) {
     return null;
   }
   if (job.status === EXPORT_STATUS.CANCELED || job.cancelRequested === true) {
-    queueObjectDeletion(ctx, exportArtifactObjectKeys(args.artifactKey));
+    yield* queueObjectDeletion(ctx, exportArtifactObjectKeys(args.artifactKey));
     return null;
   }
-  ctx.docs.patch(exportJobs, args.jobId, {
+  yield* ctx.docs.patch(exportJobs, args.jobId, {
     status: EXPORT_STATUS.READY,
     artifactKey: args.artifactKey,
     artifactBytes: args.artifactBytes,
@@ -203,84 +205,87 @@ export const completeExportJob = (
     updatedAt: ctx.now,
   });
   return null;
-};
+});
 
 registerDispatchKind("export", {
   delivery: "workflow",
-  onFailure: (ctx, row) => {
+  onFailure: Effect.fnUntraced(function* (ctx, row) {
     const { jobId } = row.params as { jobId: string };
-    const job = readExportJob(ctx, jobId);
+    const job = yield* readExportJob(ctx, jobId);
     if (job && isActiveExport(job.status)) {
-      failExportJob(ctx, jobId, "unknown");
+      yield* failExportJob(ctx, jobId, "unknown");
     }
-  },
+  }),
   staleAfterMs: 2 * 60 * 60 * 1000,
   workflow: "export",
 });
 
-const findExpiredReadyJobs = (ctx: WriteContext, limit: number) =>
-  ctx.docs
-    .all<ExportJobDoc>(
-      exportJobs,
-      ctx.docs
-        .sql`WHERE status = ${EXPORT_STATUS.READY} AND expires_at <= ${ctx.now} ORDER BY expires_at, creation_time LIMIT ${limit}`
-    )
-    .map((job) => ({ _id: job._id, artifactKey: job.artifactKey }));
+const findExpiredReadyJobs = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  limit: number
+) {
+  return (yield* ctx.docs.all<ExportJobDoc>(
+    exportJobs,
+    ctx.docs
+      .sql`WHERE status = ${EXPORT_STATUS.READY} AND expires_at <= ${ctx.now} ORDER BY expires_at, creation_time LIMIT ${limit}`
+  )).map((job) => ({ _id: job._id, artifactKey: job.artifactKey }));
+});
 
-const expireJob = (ctx: WriteContext, jobId: string) => {
-  ctx.docs.patch(exportJobs, jobId, {
+const expireJob = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  jobId: string
+) {
+  yield* ctx.docs.patch(exportJobs, jobId, {
     status: EXPORT_STATUS.EXPIRED,
     artifactKey: undefined,
     updatedAt: ctx.now,
   });
-};
+});
 
-export const cleanupExpiredExports = (bg: BackgroundContext): Promise<number> =>
-  runRejectingAsThrown(
-    Effect.gen(function* () {
-      const skipped = new Set<string>();
-      let expired = 0;
-      for (let page = 0; page < EXPORT_CLEANUP_PAGES; page += 1) {
-        const limit = EXPORT_CLEANUP_BATCH + skipped.size;
-        const jobs = yield* bg.writing((ctx) =>
-          findExpiredReadyJobs(ctx, limit)
-        );
-        for (const job of jobs.filter((row) => !skipped.has(row._id))) {
-          if (job.artifactKey) {
-            const keys = exportArtifactObjectKeys(job.artifactKey);
-            const deleted = yield* coreOp(bg.env, (core) =>
-              core.deleteObjects({ keys })
-            ).pipe(
-              Effect.catch(({ cause: error }) =>
-                Effect.sync(() => {
-                  console.error("[exports] artifact delete failed", {
-                    error:
-                      error instanceof Error ? error.message : String(error),
-                    jobId: job._id,
-                  });
-                  return null;
-                })
+export const cleanupExpiredExports = Effect.fn("exports.cleanupExpired")(
+  function* (bg: BackgroundContext) {
+    const skipped = new Set<string>();
+    let expired = 0;
+    for (let page = 0; page < EXPORT_CLEANUP_PAGES; page += 1) {
+      const limit = EXPORT_CLEANUP_BATCH + skipped.size;
+      const jobs = yield* bg.writing((ctx) => findExpiredReadyJobs(ctx, limit));
+      for (const job of jobs.filter((row) => !skipped.has(row._id))) {
+        if (job.artifactKey) {
+          const keys = exportArtifactObjectKeys(job.artifactKey);
+          const deleted = yield* coreOp(bg.env, (core) =>
+            core.deleteObjects({ keys })
+          ).pipe(
+            Effect.catch(({ cause: error }) =>
+              Effect.as(
+                Effect.logError("[exports] artifact delete failed", {
+                  error: error instanceof Error ? error.message : String(error),
+                  jobId: job._id,
+                }),
+                null
               )
-            );
-            if (deleted?.kind !== "ok") {
-              skipped.add(job._id);
-              continue;
-            }
+            )
+          );
+          if (deleted?.kind !== "ok") {
+            skipped.add(job._id);
+            continue;
           }
-          yield* bg.writing((ctx) => {
-            expireJob(ctx, job._id);
-          });
-          expired += 1;
         }
-        if (jobs.length < limit) {
-          break;
-        }
-      }
-      if (skipped.size > 0) {
-        throw new Error(
-          `export_artifact_delete_failed:${String(skipped.size)}`
+        yield* bg.writing(
+          Effect.fnUntraced(function* (ctx) {
+            yield* expireJob(ctx, job._id);
+          })
         );
+        expired += 1;
       }
-      return expired;
-    })
-  );
+      if (jobs.length < limit) {
+        break;
+      }
+    }
+    if (skipped.size > 0) {
+      return yield* Effect.die(
+        new Error(`export_artifact_delete_failed:${String(skipped.size)}`)
+      );
+    }
+    return expired;
+  }
+);

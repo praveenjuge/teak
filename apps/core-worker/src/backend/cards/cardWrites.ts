@@ -1,5 +1,7 @@
 import type { Doc } from "@teak/api/appApi/model";
+import { Effect } from "effect";
 import { randomBytes, runCryptoSync } from "../../services/crypto";
+import type { ReadError } from "../reads/appApi";
 import { cards } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
 import type { Fields } from "../writes/store";
@@ -36,31 +38,31 @@ export type NewCard = Omit<
 const newShuffleKey = (): number =>
   new DataView(runCryptoSync(randomBytes(4)).buffer).getUint32(0) / 2 ** 32;
 
-export const insertCard = (
+export const insertCard = Effect.fnUntraced(function* (
   ctx: WriteContext,
   card: NewCard,
   options: {
-    finish?: (card: CardDoc) => CardPatch | undefined;
+    finish?: (card: CardDoc) => Effect.Effect<CardPatch | undefined, ReadError>;
     hasPremium?: boolean;
   } = {}
-): string => {
+): Effect.fn.Return<string, ReadError> {
   const full = {
     ...card,
     savedAt: card.savedAt ?? card.createdAt,
     shuffleKey: card.shuffleKey ?? newShuffleKey(),
   };
-  const cardId = ctx.docs.insert(cards, {
+  const cardId = yield* ctx.docs.insert(cards, {
     ...full,
     ...deriveCardFields(full),
   } as Fields);
   if (!card.isDeleted) {
-    assertCardCapacity(ctx, options.hasPremium, cardId);
+    yield* assertCardCapacity(ctx, options.hasPremium, cardId);
   }
   if (options.finish) {
-    const inserted = ctx.docs.get<CardDoc>(cards, cardId) as CardDoc;
-    const extra = options.finish(inserted);
+    const inserted = (yield* ctx.docs.get<CardDoc>(cards, cardId)) as CardDoc;
+    const extra = yield* options.finish(inserted);
     if (extra && Object.keys(extra).length > 0) {
-      ctx.docs.patch(cards, cardId, {
+      yield* ctx.docs.patch(cards, cardId, {
         ...extra,
         ...changedDerivedFields(
           inserted,
@@ -69,27 +71,27 @@ export const insertCard = (
       } as Fields);
     }
   }
-  onCardChanged(ctx, cardId);
+  yield* onCardChanged(ctx, cardId);
   return cardId;
-};
+});
 
-export const patchCard = (
+export const patchCard = Effect.fnUntraced(function* (
   ctx: WriteContext,
   cardId: string,
   value: CardPatch
-): boolean => {
-  const card = ctx.docs.get<CardDoc>(cards, cardId);
+): Effect.fn.Return<boolean> {
+  const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
   if (card && ctx.account.deleting) {
     return false;
   }
-  ctx.docs.patch(cards, cardId, {
+  yield* ctx.docs.patch(cards, cardId, {
     ...value,
     ...(card
       ? changedDerivedFields(card, deriveCardFields({ ...card, ...value }))
       : {}),
   } as Fields);
   if (Object.keys(value).some((field) => CARD_CHANGE_FIELDS.has(field))) {
-    onCardChanged(ctx, cardId, card ?? undefined);
+    yield* onCardChanged(ctx, cardId, card ?? undefined);
   }
   return true;
-};
+});

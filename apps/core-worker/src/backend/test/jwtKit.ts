@@ -11,7 +11,7 @@ const signing = Signature.layerWebCrypto.pipe(
 );
 
 const run = <A, E>(effect: Effect.Effect<A, E, Signature.Signature>) =>
-  Effect.runPromise(Effect.provide(effect, signing));
+  Effect.provide(effect, signing);
 
 export type TestClaims = Record<string, unknown>;
 
@@ -21,7 +21,7 @@ export interface TestKeyPair {
   readonly privateKey: Jwk.PrivateKey;
 }
 
-export const rsaKeyPair = (kid: string): Promise<TestKeyPair> =>
+export const rsaKeyPair = (kid: string): Effect.Effect<TestKeyPair, unknown> =>
   run(
     Effect.gen(function* () {
       const pair = yield* Jwk.generateKeyPair({ algorithm: "RS256", kid });
@@ -51,21 +51,19 @@ export const secondsFromNow = (offset: number) =>
 
 /** Signs `claims` with a shared HMAC secret (HS256), as WorkOS never does. */
 export const signHs256Jwt = (secret: string, claims: TestClaims) =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const key = yield* Jwk.importSecret(
-        Redacted.make({
-          kty: "oct" as const,
-          k: Base64Url.encode(new TextEncoder().encode(secret)),
-        }),
-        "HS256"
-      );
-      const token = yield* Jwt.sign(Claims, claims, key);
-      return Redacted.value(token);
-    }).pipe(
-      Effect.provide(
-        Mac.layerWebCrypto.pipe(Layer.provide(SecureRandom.layerWebCrypto))
-      )
+  Effect.gen(function* () {
+    const key = yield* Jwk.importSecret(
+      Redacted.make({
+        kty: "oct" as const,
+        k: Base64Url.encode(new TextEncoder().encode(secret)),
+      }),
+      "HS256"
+    );
+    const token = yield* Jwt.sign(Claims, claims, key);
+    return Redacted.value(token);
+  }).pipe(
+    Effect.provide(
+      Mac.layerWebCrypto.pipe(Layer.provide(SecureRandom.layerWebCrypto))
     )
   );
 

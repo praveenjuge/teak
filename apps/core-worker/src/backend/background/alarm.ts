@@ -16,7 +16,7 @@ export type AlarmReadContext = Pick<WriteContext, "docs" | "now" | "vault"> & {
 
 export interface AlarmJob {
   name: string;
-  nextAt: (ctx: AlarmReadContext) => number | null;
+  nextAt: (ctx: AlarmReadContext) => Effect.Effect<number | null>;
   run: (bg: BackgroundContext) => Effect.Effect<void, unknown>;
 }
 
@@ -51,9 +51,11 @@ export const alarmJobs = Effect.fn("alarmJobs")(function* (
   }
 });
 
-export const nextAlarmJobAt = (ctx: AlarmReadContext): number | null => {
-  const times = ALARM_JOBS.map((job) => job.nextAt(ctx)).filter(
-    (at): at is number => at !== null
-  );
+export const nextAlarmJobAt = Effect.fnUntraced(function* (
+  ctx: AlarmReadContext
+): Effect.fn.Return<number | null> {
+  const times = (yield* Effect.forEach(ALARM_JOBS, (job) =>
+    job.nextAt(ctx)
+  )).filter((at): at is number => at !== null);
   return times.length > 0 ? Math.min(...times) : null;
-};
+});

@@ -28,12 +28,7 @@ import {
 import { Jwk, Jwt } from "effect/jose";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
 import { sanitizeAscOutput } from "./apple-release-issue.ts";
-import {
-  errorMessage,
-  parseArguments,
-  pollUntil,
-  required,
-} from "./release-cli.ts";
+import { checked, parseArguments, pollUntil, required } from "./release-cli.ts";
 import { releaseVersion } from "./release-version.ts";
 
 export class PlayPublishFailed extends Data.TaggedError("PlayPublishFailed")<{
@@ -936,15 +931,13 @@ const run = Effect.fn("playPublish")(function* (
           : Effect.void
       )
     );
-  const version = yield* Effect.try({
-    try: () => required(values.version, "--version"),
-    catch: (error) => refused(errorMessage(error)),
-  });
+  const flagValue = (flag: string) =>
+    Effect.fromResult(required(values[flag], `--${flag}`)).pipe(
+      Effect.mapError(({ message }) => refused(message))
+    );
+  const version = yield* flagValue("version");
   const read = (flag: string) =>
-    Effect.try({
-      try: () => required(values[flag], `--${flag}`),
-      catch: (error) => refused(errorMessage(error)),
-    }).pipe(Effect.flatMap((file) => fs.readFile(file)));
+    Effect.flatMap(flagValue(flag), (file) => fs.readFile(file));
   yield* log(`### Google Play ${version}${dryRun ? " (dry run)" : ""}\n`);
   yield* Effect.gen(function* () {
     const result = yield* publish({
@@ -975,10 +968,7 @@ const main = Effect.fn("main")(function* (argv: string[]) {
       message: "Expected the publish command.",
     });
   }
-  const values = yield* Effect.try({
-    try: () => parseArguments(args),
-    catch: (error) => new ScriptFailure({ message: errorMessage(error) }),
-  });
+  const values = yield* checked(parseArguments(args));
   yield* run(values).pipe(
     Effect.catch((error) => {
       const message = sanitizeAscOutput(error.message);

@@ -1,4 +1,6 @@
-import { describe, expect, test } from "bun:test";
+import { test } from "bun:test";
+import { describe, expect, it } from "@teak/effect-test";
+import { Effect } from "effect";
 import {
   createCardVault,
   createFakeOps,
@@ -23,7 +25,9 @@ const NO_DECISION = {
 
 const RECORD = "recordClassification";
 
-const classify = async (fields: Record<string, unknown> | null) => {
+const classify = Effect.fnUntraced(function* (
+  fields: Record<string, unknown> | null
+) {
   const card = fields
     ? ({ _id: "c1", userId: USER_ID, ...fields } as unknown as FakeCard)
     : null;
@@ -40,46 +44,54 @@ const classify = async (fields: Record<string, unknown> | null) => {
     origin: { vault: TEST_VAULT },
     rev: 0,
   };
-  const result = await runStep(classifyCard(job));
+  const result = yield* Effect.promise(() => runStep(classifyCard(job)));
   const recorded = backend.callsTo(RECORD).map((call) => call.args);
   const writes = backend.calls
     .filter((call) => call.kind === "mutation")
     .map((call) => call.args);
   return { recorded, result, writes };
-};
+});
 
-const typeOf = async (fields: Record<string, unknown>) => {
-  const { result } = await classify(fields);
+const typeOf = Effect.fnUntraced(function* (fields: Record<string, unknown>) {
+  const { result } = yield* classify(fields);
   if (result.mode !== "completed") {
     throw new Error(`expected a completed classification, got ${result.mode}`);
   }
   return result.type;
-};
+});
 
 describe("classification step", () => {
-  test("skips a card deleted before classification", async () => {
-    const { recorded, result } = await classify(null);
-    expect(result).toEqual({ mode: "skipped" });
-    expect(recorded).toEqual([]);
-  });
+  it.live("skips a card deleted before classification", () =>
+    Effect.gen(function* () {
+      const { recorded, result } = yield* classify(null);
+      expect(result).toEqual({ mode: "skipped" });
+      expect(recorded).toEqual([]);
+    })
+  );
 
-  test("a saved quote stays a quote, recording only its confidence", async () => {
-    const { recorded, result } = await classify({
-      content: "to be or not to be",
-      processingStatus: { classify: { status: "pending" } },
-      type: "quote",
-    });
-    expect(result).toMatchObject({ confidence: 0.95, type: "quote" });
-    expect(recorded).toEqual([{ cardId: "c1", confidence: 0.95 }]);
-  });
+  it.live("a saved quote stays a quote, recording only its confidence", () =>
+    Effect.gen(function* () {
+      const { recorded, result } = yield* classify({
+        content: "to be or not to be",
+        processingStatus: { classify: { status: "pending" } },
+        type: "quote",
+      });
+      expect(result).toMatchObject({ confidence: 0.95, type: "quote" });
+      expect(recorded).toEqual([{ cardId: "c1", confidence: 0.95 }]);
+    })
+  );
 
-  test("a quote with a URL is re-classified as a link", async () => {
-    const { recorded } = await classify({
-      type: "quote",
-      url: "https://example.com",
-    });
-    expect(recorded).toEqual([{ cardId: "c1", confidence: 0.9, type: "link" }]);
-  });
+  it.live("a quote with a URL is re-classified as a link", () =>
+    Effect.gen(function* () {
+      const { recorded } = yield* classify({
+        type: "quote",
+        url: "https://example.com",
+      });
+      expect(recorded).toEqual([
+        { cardId: "c1", confidence: 0.9, type: "link" },
+      ]);
+    })
+  );
 
   test.each([
     ["a quote with a file", { fileKey: "f1", type: "quote" }, "document"],
@@ -140,33 +152,44 @@ describe("classification step", () => {
       { content: "# Heading\n\n- [ ] task\n\n| A | B |\n| - | - |\n| 1 | 2 |" },
       "text",
     ],
-  ])("%s is classified as %s", async (_name, fields, expected) => {
-    expect(await typeOf(fields)).toBe(expected);
-  });
+  ])("%s is classified as %s", (_name, fields, expected) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        expect(yield* typeOf(fields)).toBe(expected);
+      })
+    )
+  );
 
   test.each([
     "https://www.example.com/report.pdf",
     "https://example.com/report.pdf?utm_source=newsletter",
-  ])(
-    "a link saved as %p, a form of its PDF URL, stays a link",
-    async (content) => {
-      // The backend saved it as a bare link (isBareLinkContent), so classification
-      // must not turn it into a document.
-      expect(
-        await typeOf({
-          content,
-          type: "link",
-          url: "https://example.com/report.pdf",
-        })
-      ).toBe("link");
-    }
+  ])("a link saved as %p, a form of its PDF URL, stays a link", (content) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        // The backend saved it as a bare link (isBareLinkContent), so classification
+        // must not turn it into a document.
+        expect(
+          yield* typeOf({
+            content,
+            type: "link",
+            url: "https://example.com/report.pdf",
+          })
+        ).toBe("link");
+      })
+    )
   );
 
   describe("palettes", () => {
-    test("a list of hex colors is a palette with the rules' confidence", async () => {
-      const { result } = await classify({ content: "#ff0000 #00ff00 #0000ff" });
-      expect(result).toMatchObject({ confidence: 0.88, type: "palette" });
-    });
+    it.live(
+      "a list of hex colors is a palette with the rules' confidence",
+      () =>
+        Effect.gen(function* () {
+          const { result } = yield* classify({
+            content: "#ff0000 #00ff00 #0000ff",
+          });
+          expect(result).toMatchObject({ confidence: 0.88, type: "palette" });
+        })
+    );
 
     test.each([
       "#2050D0",
@@ -175,9 +198,13 @@ describe("classification step", () => {
       "--bg-primary: #FF5733",
       "Use #0F4C81 for headings and #FF5500 for buttons",
       "#ff00aa, #00ffaa, rgb(0, 10, 20)",
-    ])("%p is a palette", async (content) => {
-      expect(await typeOf({ content })).toBe("palette");
-    });
+    ])("%p is a palette", (content) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          expect(yield* typeOf({ content })).toBe("palette");
+        })
+      )
+    );
 
     test.each([
       "My brand colors palette",
@@ -185,44 +212,52 @@ describe("classification step", () => {
       "Follow up on issue #123 before Friday",
       "#123, #456",
       "Use rgb(255, 87, 51) for buttons",
-    ])("prose %p stays text", async (content) => {
-      expect(await typeOf({ content, type: "text" })).toBe("text");
-    });
+    ])("prose %p stays text", (content) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          expect(yield* typeOf({ content, type: "text" })).toBe("text");
+        })
+      )
+    );
 
-    test("multi-word colour names are stored as the colours they name", async () => {
-      const { writes } = await classify({
-        content: "light blue, dark green, mint cream",
-        type: "text",
-      });
-      const colors = writes.find((args) => args.colors)?.colors as Array<{
-        hex: string;
-      }>;
-      expect(colors.map((color) => color.hex)).toEqual([
-        "#ADD8E6",
-        "#006400",
-        "#F5FFFA",
-      ]);
-    });
+    it.live("multi-word colour names are stored as the colours they name", () =>
+      Effect.gen(function* () {
+        const { writes } = yield* classify({
+          content: "light blue, dark green, mint cream",
+          type: "text",
+        });
+        const colors = writes.find((args) => args.colors)?.colors as Array<{
+          hex: string;
+        }>;
+        expect(colors.map((color) => color.hex)).toEqual([
+          "#ADD8E6",
+          "#006400",
+          "#F5FFFA",
+        ]);
+      })
+    );
 
-    test("a long comma-separated note is classified without stalling", async () => {
-      const startedAt = performance.now();
-      expect(
-        await typeOf({ content: "a,".repeat(100_000), type: "text" })
-      ).toBe("text");
-      expect(performance.now() - startedAt).toBeLessThan(1000);
-    });
+    it.live("a long comma-separated note is classified without stalling", () =>
+      Effect.gen(function* () {
+        const startedAt = performance.now();
+        expect(
+          yield* typeOf({ content: "a,".repeat(100_000), type: "text" })
+        ).toBe("text");
+        expect(performance.now() - startedAt).toBeLessThan(1000);
+      })
+    );
   });
 });
 
 describe("card type review by Clef", () => {
-  const review = async (
+  const review = Effect.fnUntraced(function* (
     fields: { content: string; type?: string; url?: string },
     options: {
       choice?: string | Error;
       gate?: string;
       probability?: number;
     } = {}
-  ) => {
+  ) {
     const card = makeCard({ ...fields, type: fields.type ?? "text" });
     const backend = createCardVault(card);
     const aiCalls: Record<string, unknown>[] = [];
@@ -262,24 +297,26 @@ describe("card type review by Clef", () => {
       env,
       testDeps(env, backend.binding, (spec) => filesOp(env, spec))
     );
-    const result = await runStep(classifyCard(job));
+    const result = yield* Effect.promise(() => runStep(classifyCard(job)));
     if (result.mode !== "completed") {
       throw new Error("expected a completed classification");
     }
     const recorded = backend.callsTo(RECORD).map((call) => call.args);
     return { aiCalls, recorded, result };
-  };
-
-  test("an unquoted quotation becomes a quote", async () => {
-    const { recorded, result } = await review(
-      { content: "Make it work, then make it fast. — my old teacher" },
-      { choice: "quote", probability: 0.92 }
-    );
-    expect(result).toMatchObject({ confidence: 0.92, type: "quote" });
-    expect(recorded).toEqual([
-      expect.objectContaining({ confidence: 0.92, type: "quote" }),
-    ]);
   });
+
+  it.live("an unquoted quotation becomes a quote", () =>
+    Effect.gen(function* () {
+      const { recorded, result } = yield* review(
+        { content: "Make it work, then make it fast. — my old teacher" },
+        { choice: "quote", probability: 0.92 }
+      );
+      expect(result).toMatchObject({ confidence: 0.92, type: "quote" });
+      expect(recorded).toEqual([
+        expect.objectContaining({ confidence: 0.92, type: "quote" }),
+      ]);
+    })
+  );
 
   test.each([
     ["the quote-mark heuristic", '"Are you coming to dinner tonight?"', "text"],
@@ -288,17 +325,26 @@ describe("card type review by Clef", () => {
       ".button { color: #ffffff; background: #000000; }",
       "text",
     ],
-  ])("vetoes %s", async (_name, content, choice) => {
-    const { result } = await review({ content }, { choice, probability: 0.9 });
-    expect(result.type).toBe("text");
-  });
+  ])("vetoes %s", (_name, content, choice) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const { result } = yield* review(
+          { content },
+          { choice, probability: 0.9 }
+        );
+        expect(result.type).toBe("text");
+      })
+    )
+  );
 
-  test("AI paused keeps the rules and calls no model", async () => {
-    const { aiCalls, result } = await review(
-      { content: "Make it work. — someone" },
-      { choice: "quote", gate: "paused", probability: 0.99 }
-    );
-    expect(result.type).toBe("text");
-    expect(aiCalls).toEqual([]);
-  });
+  it.live("AI paused keeps the rules and calls no model", () =>
+    Effect.gen(function* () {
+      const { aiCalls, result } = yield* review(
+        { content: "Make it work. — someone" },
+        { choice: "quote", gate: "paused", probability: 0.99 }
+      );
+      expect(result.type).toBe("text");
+      expect(aiCalls).toEqual([]);
+    })
+  );
 });

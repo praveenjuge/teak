@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@teak/effect-test";
 import { Effect, Schema } from "effect";
+import { failed } from "../../test/effects";
 import type { Env } from "../env";
 import { fakeState } from "../test/storage";
 import { VaultStorage, vaultLayer } from "./vaultStorage";
@@ -31,42 +32,60 @@ const storageOver = (db: Database) => {
 };
 
 describe("VaultStorage", () => {
-  test("runs SQL and fails with the statement's own error as cause", async () => {
-    const { run } = storageOver(new Database(":memory:"));
-    const rows = await run(
-      VaultStorage.use((storage) =>
-        Effect.andThen(storage.exec("CREATE TABLE t (n INTEGER)"), () =>
-          Effect.andThen(storage.exec("INSERT INTO t VALUES (?)", 7), () =>
-            storage.rows<{ n: number }>("SELECT n FROM t")
+  it.live("runs SQL and fails with the statement's own error as cause", () =>
+    Effect.gen(function* () {
+      const { run } = storageOver(new Database(":memory:"));
+      const rows = yield* Effect.promise(() =>
+        run(
+          VaultStorage.use((storage) =>
+            Effect.andThen(storage.exec("CREATE TABLE t (n INTEGER)"), () =>
+              Effect.andThen(storage.exec("INSERT INTO t VALUES (?)", 7), () =>
+                storage.rows<{ n: number }>("SELECT n FROM t")
+              )
+            )
           )
         )
-      )
-    );
-    expect(rows).toEqual([{ n: 7 }]);
-    const failed = await run(
-      VaultStorage.use((storage) =>
-        Effect.flip(storage.exec("SELECT * FROM missing"))
-      )
-    );
-    expect(failed._tag).toBe("VaultStorageFailed");
-    expect(String((failed.cause as Error).message)).toContain("missing");
-  });
+      );
+      expect(rows).toEqual([{ n: 7 }]);
+      const failure = yield* Effect.promise(() =>
+        run(
+          VaultStorage.use((storage) =>
+            Effect.flip(storage.exec("SELECT * FROM missing"))
+          )
+        )
+      );
+      expect(failure._tag).toBe("VaultStorageFailed");
+      expect(String((failure.cause as Error).message)).toContain("missing");
+    })
+  );
 
-  test("exclusively keeps a typed failure and still rejects the input gate", async () => {
-    const { blocked, run } = storageOver(new Database(":memory:"));
-    const failed = await run(
-      VaultStorage.use((storage) =>
-        Effect.flip(storage.exclusively(new Refused({ reason: "late" })))
-      )
-    );
-    expect(failed).toBeInstanceOf(Refused);
-    expect(failed.reason).toBe("late");
-    expect(blocked).toHaveLength(1);
-    await expect(blocked[0]).rejects.toBeInstanceOf(Refused);
-    expect(
-      await run(
-        VaultStorage.use((storage) => storage.exclusively(Effect.succeed(1)))
-      )
-    ).toBe(1);
-  });
+  it.live(
+    "exclusively keeps a typed failure and still rejects the input gate",
+    () =>
+      Effect.gen(function* () {
+        const { blocked, run } = storageOver(new Database(":memory:"));
+        const failure = yield* Effect.promise(() =>
+          run(
+            VaultStorage.use((storage) =>
+              Effect.flip(storage.exclusively(new Refused({ reason: "late" })))
+            )
+          )
+        );
+        expect(failure).toBeInstanceOf(Refused);
+        expect(failure.reason).toBe("late");
+        expect(blocked).toHaveLength(1);
+        expect(yield* failed(Effect.promise(() => blocked[0]))).toBeInstanceOf(
+          Refused
+        );
+        expect(
+          yield* Effect.promise(() =>
+            run(
+              VaultStorage.use((storage) =>
+                storage.exclusively(Effect.succeed(1))
+              )
+            )
+          )
+        ).toBe(1);
+      })
+  );
 });

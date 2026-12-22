@@ -5,66 +5,70 @@ import {
   PIN_ERROR_MESSAGES,
 } from "@teak/shared/pins";
 import { isCardHidden } from "@teak/shared/tags";
+import { Effect } from "effect";
+import type { ReadError } from "../reads/appApi";
 import { cards } from "../vault/schema";
 import { appError, refuse, type WriteContext } from "../writes/context";
 
 type CardDoc = Doc<"cards">;
 
-export const readPinnedCards = (ctx: WriteContext): CardDoc[] =>
+export const readPinnedCards = (ctx: WriteContext): Effect.Effect<CardDoc[]> =>
   ctx.docs.all<CardDoc>(
     cards,
     ctx.docs
       .sql`WHERE pin_position >= ${Number.NEGATIVE_INFINITY} ORDER BY pin_position, creation_time LIMIT ${MAX_PINNED_CARDS + 1}`
   );
 
-export const setCardPinned = (
+export const setCardPinned = Effect.fnUntraced(function* (
   ctx: WriteContext,
   cardId: string,
   pinned: boolean
-): { changed: boolean } => {
-  const card = ctx.docs.get<CardDoc>(cards, cardId);
+): Effect.fn.Return<{ changed: boolean }, ReadError> {
+  const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
   if (!card) {
-    throw refuse("NOT_FOUND", "Card not found");
+    return yield* Effect.fail(refuse("NOT_FOUND", "Card not found"));
   }
   if ((card.pinPosition !== undefined) === pinned) {
     return { changed: false };
   }
   if (!pinned) {
-    ctx.docs.patch(cards, cardId, {
+    yield* ctx.docs.patch(cards, cardId, {
       pinPosition: undefined,
       updatedAt: ctx.now,
     });
     return { changed: true };
   }
   if (card.isDeleted || card.isArchived) {
-    throw refuse("CONFLICT", PIN_ERROR_MESSAGES.ARCHIVED);
+    return yield* Effect.fail(refuse("CONFLICT", PIN_ERROR_MESSAGES.ARCHIVED));
   }
-  const pins = readPinnedCards(ctx);
+  const pins = yield* readPinnedCards(ctx);
   if (pins.length >= MAX_PINNED_CARDS) {
-    throw appError({
-      code: PIN_ERROR_CODES.PIN_LIMIT_REACHED,
-      message: PIN_ERROR_MESSAGES.PIN_LIMIT_REACHED,
-      limit: MAX_PINNED_CARDS,
-    });
+    return yield* Effect.fail(
+      appError({
+        code: PIN_ERROR_CODES.PIN_LIMIT_REACHED,
+        message: PIN_ERROR_MESSAGES.PIN_LIMIT_REACHED,
+        limit: MAX_PINNED_CARDS,
+      })
+    );
   }
   const first = pins[0]?.pinPosition;
-  ctx.docs.patch(cards, cardId, {
+  yield* ctx.docs.patch(cards, cardId, {
     pinPosition: first === undefined ? 0 : first - 1,
     updatedAt: ctx.now,
   });
   return { changed: true };
-};
+});
 
 /**
  * `reorderPinnedCardsForUser`: `cardIds` names every visible pin exactly
  * once, so a stale list can't drop or revive one. Hidden pins may be left
  * out and keep their order after the named ones.
  */
-export const reorderPinnedCards = (
+export const reorderPinnedCards = Effect.fnUntraced(function* (
   ctx: WriteContext,
   cardIds: readonly string[]
-): CardDoc[] => {
-  const pins = readPinnedCards(ctx);
+): Effect.fn.Return<CardDoc[], ReadError> {
+  const pins = yield* readPinnedCards(ctx);
   const byId = new Map<string, CardDoc>(pins.map((card) => [card._id, card]));
   const unique = new Set(cardIds);
   if (
@@ -72,7 +76,9 @@ export const reorderPinnedCards = (
     cardIds.some((id) => !byId.has(id)) ||
     pins.some((card) => !(isCardHidden(card) || unique.has(card._id as string)))
   ) {
-    throw refuse("INVALID_INPUT", PIN_ERROR_MESSAGES.ORDER_MISMATCH);
+    return yield* Effect.fail(
+      refuse("INVALID_INPUT", PIN_ERROR_MESSAGES.ORDER_MISMATCH)
+    );
   }
   const order = [
     ...cardIds,
@@ -82,7 +88,7 @@ export const reorderPinnedCards = (
   for (const [index, id] of order.entries()) {
     const card = byId.get(id) as CardDoc;
     if (card.pinPosition !== index) {
-      ctx.docs.patch(cards, card._id, {
+      yield* ctx.docs.patch(cards, card._id, {
         pinPosition: index,
         updatedAt: ctx.now,
       });
@@ -90,4 +96,4 @@ export const reorderPinnedCards = (
     ordered.push({ ...card, pinPosition: index });
   }
   return ordered;
-};
+});

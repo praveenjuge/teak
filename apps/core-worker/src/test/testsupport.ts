@@ -112,8 +112,8 @@ export const fakeHttpEtag = (bytes: Uint8Array): string => {
   return `"${hash.toString(16)}-${bytes.length.toString(16)}"`;
 };
 
-export const readFixture = (path: string): Promise<Uint8Array> =>
-  Bun.file(path).bytes();
+export const readFixture = (path: string): Effect.Effect<Uint8Array, unknown> =>
+  Effect.promise(() => Bun.file(path).bytes());
 
 export class FakeBucket {
   deleteBatches: string[][] = [];

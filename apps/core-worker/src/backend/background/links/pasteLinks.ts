@@ -10,11 +10,11 @@ import {
   UnsafeUrlError,
 } from "@teak/shared/utils/safeUrl";
 import { urlKey } from "@teak/shared/utils/urlKey";
-import { Result, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 import { createCardForUser } from "../../cards/createCard";
 import { ReadError } from "../../reads/appApi";
 import { linkPasteJobs } from "../../vault/schema";
-import { vaultRows, vaultRun } from "../../vault/vaultSql";
+import { outcomeOf, vaultRows, vaultRun } from "../../vault/vaultSql";
 import { type AppWrites, appWrite } from "../../writes/appWrite";
 import { errorCode, refuse, type WriteContext } from "../../writes/context";
 import { queueBackendEvent } from "../../writes/outbox";
@@ -90,18 +90,18 @@ type JobProgress = Pick<
   "attempts" | "created" | "failed" | "nextIndex" | "resaved" | "status"
 >;
 
-const finish = (
+const finish = Effect.fnUntraced(function* (
   ctx: WriteContext,
   job: LinkPasteDoc,
   progress: JobProgress
-) => {
-  ctx.docs.patch(linkPasteJobs, job._id, {
+) {
+  yield* ctx.docs.patch(linkPasteJobs, job._id, {
     ...progress,
     updatedAt: ctx.now,
     finishedAt: ctx.now,
   });
   if (progress.status === "done" || progress.status === "stopped_at_limit") {
-    queueBackendEvent(ctx, "link_paste_saved", ctx.teakUserId, {
+    yield* queueBackendEvent(ctx, "link_paste_saved", ctx.teakUserId, {
       count: job.total,
       created: progress.created,
       resaved: progress.resaved,
@@ -109,14 +109,17 @@ const finish = (
     });
   }
   if (progress.status === "stopped_at_limit") {
-    queueBackendEvent(ctx, "card_limit_reached", ctx.teakUserId, {
+    yield* queueBackendEvent(ctx, "card_limit_reached", ctx.teakUserId, {
       source: "paste",
     });
   }
-};
+});
 
-export const runLinkPasteBatch = (ctx: WriteContext, jobId: string): void => {
-  const job = ctx.docs.get<LinkPasteDoc>(linkPasteJobs, jobId);
+export const runLinkPasteBatch = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  jobId: string
+): Effect.fn.Return<void> {
+  const job = yield* ctx.docs.get<LinkPasteDoc>(linkPasteJobs, jobId);
   if (job?.status !== "running") {
     return;
   }
@@ -136,14 +139,16 @@ export const runLinkPasteBatch = (ctx: WriteContext, jobId: string): void => {
   let saved = 0;
   while (saved < LINK_PASTE_BATCH && progress.nextIndex < job.urls.length) {
     const url = job.urls[progress.nextIndex] as string;
-    const attempted = Result.try(() => {
-      const { outcome } = ctx.savepoint(() =>
-        createCardForUser(ctx, { content: url, url }, { source: "web" })
-      );
-      progress[outcome === "resaved" ? "resaved" : "created"] += 1;
-      saved += 1;
-      next();
-    });
+    const attempted = yield* outcomeOf(
+      Effect.gen(function* () {
+        const { outcome } = yield* ctx.savepoint(
+          createCardForUser(ctx, { content: url, url }, { source: "web" })
+        );
+        progress[outcome === "resaved" ? "resaved" : "created"] += 1;
+        saved += 1;
+        next();
+      })
+    );
     if (Result.isFailure(attempted)) {
       const error = attempted.failure;
       const code = errorCode(error) ?? undefined;
@@ -169,7 +174,7 @@ export const runLinkPasteBatch = (ctx: WriteContext, jobId: string): void => {
         continue;
       }
       if (progress.attempts >= LINK_PASTE_RETRY_DELAYS_MS.length) {
-        console.error("[pasteLinks] gave up on a link", error);
+        yield* Effect.logError("[pasteLinks] gave up on a link", error);
         progress.failed += 1;
         next();
         continue;
@@ -185,38 +190,49 @@ export const runLinkPasteBatch = (ctx: WriteContext, jobId: string): void => {
     progress.status = "done";
   }
   if (progress.status !== "running") {
-    finish(ctx, job, progress);
+    yield* finish(ctx, job, progress);
     return;
   }
-  ctx.docs.patch(linkPasteJobs, job._id, { ...progress, updatedAt: ctx.now });
-  ctx.later(resumeAt === undefined ? 0 : resumeAt - ctx.now, LINK_PASTE_TASK, {
-    jobId,
+  yield* ctx.docs.patch(linkPasteJobs, job._id, {
+    ...progress,
+    updatedAt: ctx.now,
   });
-};
+  yield* ctx.later(
+    resumeAt === undefined ? 0 : resumeAt - ctx.now,
+    LINK_PASTE_TASK,
+    {
+      jobId,
+    }
+  );
+});
 
-export const startLinkPaste = (
+export const startLinkPaste = Effect.fnUntraced(function* (
   ctx: WriteContext,
   urls: string[]
-): { jobId: string } => {
+): Effect.fn.Return<{ jobId: string }, ReadError> {
   if (urls.length > LINK_PASTE_MAX_INPUT) {
-    throw refuse(
-      "INVALID_INPUT",
-      `Paste at most ${LINK_PASTE_MAX_INPUT} lines at a time`
+    return yield* Effect.fail(
+      refuse(
+        "INVALID_INPUT",
+        `Paste at most ${LINK_PASTE_MAX_INPUT} lines at a time`
+      )
     );
   }
-  const [running] = vaultRows<{ id: string }>(
+  const [running] = yield* vaultRows<{ id: string }>(
     ctx.vault.sql<{
       id: string;
     }>`SELECT id FROM link_paste_jobs WHERE status = ${"running"} LIMIT 1`
   );
   if (running) {
-    throw refuse(
-      LINK_PASTE_ACTIVE_CODE,
-      "Your last pasted links are still being saved"
+    return yield* Effect.fail(
+      refuse(
+        LINK_PASTE_ACTIVE_CODE,
+        "Your last pasted links are still being saved"
+      )
     );
   }
   const normalized = normalizePastedUrls(urls);
-  const jobId = ctx.docs.insert(linkPasteJobs, {
+  const jobId = yield* ctx.docs.insert(linkPasteJobs, {
     urls: normalized.urls,
     total: normalized.urls.length,
     omittedOverLimit: normalized.omittedOverLimit,
@@ -231,23 +247,23 @@ export const startLinkPaste = (
     createdAt: ctx.now,
     updatedAt: ctx.now,
   });
-  runLinkPasteBatch(ctx, jobId);
+  yield* runLinkPasteBatch(ctx, jobId);
   return { jobId };
-};
+});
 
-export const sweepFinishedLinkPastes = (
+export const sweepFinishedLinkPastes = Effect.fnUntraced(function* (
   ctx: WriteContext
-): { deleted: number; more: boolean } => {
+): Effect.fn.Return<{ deleted: number; more: boolean }> {
   const { sql } = ctx.vault;
   const cutoff = ctx.now - LINK_PASTE_RETENTION_MS;
   let deleted = 0;
   let more = false;
   for (const status of FINISHED_STATUSES) {
-    const page = vaultRows<{ id: string }>(
+    const page = yield* vaultRows<{ id: string }>(
       sql`SELECT id FROM link_paste_jobs WHERE status = ${status} AND (finished_at IS NULL OR finished_at < ${cutoff}) ORDER BY finished_at, creation_time LIMIT ${SWEEP_PAGE}`
     );
     if (page.length > 0) {
-      vaultRun(
+      yield* vaultRun(
         sql`DELETE FROM link_paste_jobs WHERE id IN ${sql.in(page.map((row) => row.id))}`
       );
     }
@@ -255,7 +271,7 @@ export const sweepFinishedLinkPastes = (
     more ||= page.length === SWEEP_PAGE;
   }
   return { deleted, more };
-};
+});
 
 export const LINK_PASTE_APP_WRITES: AppWrites = {
   "card/pasteLinks:startLinkPaste": appWrite(
@@ -265,7 +281,10 @@ export const LINK_PASTE_APP_WRITES: AppWrites = {
 };
 
 export const LINK_TASKS: VaultTasks = {
-  [LINK_PASTE_TASK]: (ctx, { jobId }: { jobId: string }) => {
-    runLinkPasteBatch(ctx, jobId);
-  },
+  [LINK_PASTE_TASK]: Effect.fnUntraced(function* (
+    ctx,
+    { jobId }: { jobId: string }
+  ) {
+    yield* runLinkPasteBatch(ctx, jobId);
+  }),
 };

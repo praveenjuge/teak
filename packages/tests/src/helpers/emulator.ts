@@ -1,40 +1,32 @@
 import { Effect } from "effect";
-import {
-  type EmailedEvent,
-  Emulator,
-  type EmulatorUser,
-} from "../effect/emulator";
-import { runSpec } from "../effect/suite";
+import { type EmailedEvent, Emulator } from "../effect/emulator";
 
-// Promise forms of the Effect harness's `Emulator` (src/effect/emulator.ts)
-// for specs that drive a browser step by step.
+// The Effect harness's `Emulator` (src/effect/emulator.ts) as one call each,
+// for specs that use it once or twice.
 
 export type { EmulatorUser } from "../effect/emulator";
 
-const emulator = <A>(
-  use: (service: Emulator["Service"]) => Effect.Effect<A>
-): Promise<A> =>
-  runSpec(
-    Effect.gen(function* () {
-      return yield* use(yield* Emulator);
-    })
-  );
+const emulator = <A, E, R>(
+  use: (service: Emulator["Service"]) => Effect.Effect<A, E, R>
+) => Effect.flatMap(Emulator, use);
 
 export const createEmulatorUser = (options: {
   email: string;
   emailVerified: boolean;
   password: string;
-}): Promise<EmulatorUser> => emulator((e) => e.createUser(options));
+}) => emulator((e) => e.createUser(options));
 
-export const findEmulatorUser = (email: string): Promise<EmulatorUser | null> =>
+export const findEmulatorUser = (email: string) =>
   emulator((e) => e.findUser(email));
 
 // Codes WorkOS would email are recorded as events.
 export const waitForEmailedEvent = <T extends { email: string }>(
   event: EmailedEvent,
   email: string
-): Promise<T> =>
-  emulator((e) => e.emailed(event, email)) as Promise<unknown> as Promise<T>;
+) =>
+  emulator((e) => e.emailed(event, email)).pipe(
+    Effect.map((found) => found as unknown as T)
+  );
 
 export const resetPasswordThroughEmail = (email: string, password: string) =>
   emulator((e) => e.resetPassword(email, password));

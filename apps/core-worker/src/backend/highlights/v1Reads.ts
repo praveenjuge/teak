@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { ReadError } from "../reads/appApi";
 import { type V1Reads, v1Json } from "../reads/v1/envelope";
 import { listCardHighlights } from "./queries";
@@ -36,11 +37,13 @@ export const serializeHighlight = (highlight: {
 });
 
 export const HIGHLIGHT_V1_READS: V1Reads = {
-  listHighlights: (ctx, call) => {
-    const rows = listCardHighlights(ctx, call.params.cardId ?? "");
+  listHighlights: Effect.fnUntraced(function* (ctx, call) {
+    const rows = yield* listCardHighlights(ctx, call.params.cardId ?? "");
     if (!rows) {
-      throw new ReadError({ code: "NOT_FOUND", message: "Card not found" });
+      return yield* Effect.fail(
+        new ReadError({ code: "NOT_FOUND", message: "Card not found" })
+      );
     }
     return v1Json(200, { items: rows.map(serializeHighlight) });
-  },
+  }),
 };

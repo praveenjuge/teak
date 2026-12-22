@@ -1,5 +1,4 @@
 import { Effect, Schema } from "effect";
-import { runRejectingAsThrown } from "../../../backend/background/causeMessage";
 import type { BackgroundContext } from "../../../backend/background/context";
 import { assertKeyInNamespace } from "../../../backend/background/core";
 import { inVault, type VaultCall } from "../../../backend/background/vaultCall";
@@ -87,8 +86,9 @@ export const registerObjectInVault = (
 ): Promise<boolean> =>
   inVault(
     call,
-    (ctx, registered: boolean) => registered && !ctx.account.closed,
+    (ctx, registered: boolean) =>
+      Effect.succeed(registered && !ctx.account.closed),
     {
-      prepare: (bg) => runRejectingAsThrown(registerOwnedObject(bg, args)),
+      prepare: (bg) => registerOwnedObject(bg, args),
     }
   );

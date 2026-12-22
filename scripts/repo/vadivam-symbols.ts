@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import { Data, Result } from "effect";
 import { create } from "fontkitten";
 
 const SIZE = 94;
@@ -18,6 +19,20 @@ const fontDirectory = join(
   "dist/font"
 );
 
+export class SymbolUnavailable extends Data.TaggedError("SymbolUnavailable")<{
+  readonly message: string;
+}> {}
+const unavailable = (message: string) =>
+  Result.fail(new SymbolUnavailable({ message }));
+
+const PATH_COMMANDS: Record<string, (points: string[]) => string> = {
+  moveTo: (points) => `M${points[0]}`,
+  lineTo: (points) => `L${points[0]}`,
+  quadraticCurveTo: (points) => `Q${points.join(" ")}`,
+  bezierCurveTo: (points) => `C${points.join(" ")}`,
+  closePath: () => "Z",
+};
+
 const round = (value: number) => Number(value.toFixed(3));
 
 function loadStyle(file: string) {
@@ -31,42 +46,32 @@ function loadStyle(file: string) {
   );
   const font = create(readFileSync(join(fontDirectory, `${file}.woff2`)));
   if (font.isCollection) {
-    throw new Error(`${file}.woff2 is a font collection`);
+    return unavailable(`${file}.woff2 is a font collection`);
   }
-  return (name: string) => {
-    const codepoint = codepoints.get(name);
-    if (codepoint === undefined) {
-      throw new Error(`Vadivam has no ${file} icon named ${name}`);
+  const scale = SIZE / font.unitsPerEm;
+  const point = (x: number, y: number) =>
+    `${round(LEFT + x * scale)} ${round(MIDDLE + (font.unitsPerEm / 2 - y) * scale)}`;
+  const drawn = ({ command, args }: { command: string; args: number[] }) => {
+    const points: string[] = [];
+    for (let i = 0; i < args.length; i += 2) {
+      points.push(point(args[i], args[i + 1]));
     }
-    const scale = SIZE / font.unitsPerEm;
-    const point = (x: number, y: number) =>
-      `${round(LEFT + x * scale)} ${round(MIDDLE + (font.unitsPerEm / 2 - y) * scale)}`;
-    return font
-      .glyphForCodePoint(codepoint)
-      .path.commands.map(
-        ({ command, args }: { command: string; args: number[] }) => {
-          const points: string[] = [];
-          for (let i = 0; i < args.length; i += 2) {
-            points.push(point(args[i], args[i + 1]));
-          }
-          switch (command) {
-            case "moveTo":
-              return `M${points[0]}`;
-            case "lineTo":
-              return `L${points[0]}`;
-            case "quadraticCurveTo":
-              return `Q${points.join(" ")}`;
-            case "bezierCurveTo":
-              return `C${points.join(" ")}`;
-            case "closePath":
-              return "Z";
-            default:
-              throw new Error(`Unknown path command ${command}`);
-          }
-        }
-      )
-      .join("");
+    const draw = PATH_COMMANDS[command];
+    return draw
+      ? Result.succeed(draw(points))
+      : unavailable(`Unknown path command ${command}`);
   };
+  return Result.succeed((name: string) => {
+    const codepoint = codepoints.get(name);
+    return codepoint === undefined
+      ? unavailable(`Vadivam has no ${file} icon named ${name}`)
+      : Result.map(
+          Result.all(
+            font.glyphForCodePoint(codepoint).path.commands.map(drawn)
+          ),
+          (commands) => commands.join("")
+        );
+  });
 }
 
 const template = (path: string) => `<?xml version="1.0" encoding="UTF-8"?>
@@ -93,31 +98,39 @@ const template = (path: string) => `<?xml version="1.0" encoding="UTF-8"?>
 </svg>
 `;
 
-export function renderSymbolCatalog(
+export const checkSymbolCatalog = (
   outline: string[],
   solid: string[]
-): Map<string, string> {
-  const files = new Map<string, string>();
-  const info = { author: "xcode", version: 1 };
-  files.set("Contents.json", `${JSON.stringify({ info }, null, 2)}\n`);
-  const styles = [
-    { file: "vadivam", names: outline, suffix: "" },
-    { file: "vadivam-solid", names: solid, suffix: "-solid" },
-  ];
-  for (const { file, names, suffix } of styles) {
-    const glyph = loadStyle(file);
-    for (const name of [...new Set(names)].sort()) {
-      const symbol = `${name}${suffix}`;
-      const contents = {
-        info,
-        symbols: [{ filename: `${symbol}.svg`, idiom: "universal" }],
-      };
-      files.set(
-        `${symbol}.symbolset/Contents.json`,
-        `${JSON.stringify(contents, null, 2)}\n`
-      );
-      files.set(`${symbol}.symbolset/${symbol}.svg`, template(glyph(name)));
+): Result.Result<Map<string, string>, SymbolUnavailable> =>
+  Result.gen(function* () {
+    const files = new Map<string, string>();
+    const info = { author: "xcode", version: 1 };
+    files.set("Contents.json", `${JSON.stringify({ info }, null, 2)}\n`);
+    const styles = [
+      { file: "vadivam", names: outline, suffix: "" },
+      { file: "vadivam-solid", names: solid, suffix: "-solid" },
+    ];
+    for (const { file, names, suffix } of styles) {
+      const glyph = yield* loadStyle(file);
+      for (const name of [...new Set(names)].sort()) {
+        const symbol = `${name}${suffix}`;
+        const contents = {
+          info,
+          symbols: [{ filename: `${symbol}.svg`, idiom: "universal" }],
+        };
+        files.set(
+          `${symbol}.symbolset/Contents.json`,
+          `${JSON.stringify(contents, null, 2)}\n`
+        );
+        files.set(
+          `${symbol}.symbolset/${symbol}.svg`,
+          template(yield* glyph(name))
+        );
+      }
     }
-  }
-  return files;
-}
+    return files;
+  });
+
+/** `checkSymbolCatalog` for the Apple app's script: throws its failure. */
+export const renderSymbolCatalog = (outline: string[], solid: string[]) =>
+  Result.getOrThrow(checkSymbolCatalog(outline, solid));

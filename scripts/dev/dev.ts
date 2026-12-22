@@ -2,7 +2,7 @@
 import { closeSync, openSync } from "node:fs";
 import { join } from "node:path";
 import { appUrlOn } from "@teak/shared/webRoutes";
-import { Console, Effect, FileSystem, Option } from "effect";
+import { Console, Effect, FileSystem, Option, Result } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
 import {
@@ -70,9 +70,13 @@ export interface DevArgs {
   wait: boolean;
 }
 
-export const parseDevArgs = (argv: string[]): DevArgs => {
+const refuse = (message: string) => Result.fail(new ScriptFailure({ message }));
+
+export const parseDevArgs = (
+  argv: string[]
+): Result.Result<DevArgs, ScriptFailure> => {
   if (argv.includes("--help") || argv.includes("-h")) {
-    return {
+    return Result.succeed({
       action: "help",
       all: false,
       detach: false,
@@ -80,7 +84,7 @@ export const parseDevArgs = (argv: string[]): DevArgs => {
       json: false,
       target: "web",
       wait: false,
-    };
+    });
   }
   const flags = new Set([
     "--all",
@@ -102,13 +106,13 @@ export const parseDevArgs = (argv: string[]): DevArgs => {
     !argv.every((arg) => flags.has(arg) || isTarget(arg)) ||
     targets.length > 1
   ) {
-    throw new Error(`Unknown dev target. ${describeTargets()}`);
+    return refuse(`Unknown dev target. ${describeTargets()}`);
   }
   const all = argv.includes("--all");
   const target = resolveTarget(targets[0] ?? "web");
   const detach = argv.includes("--detach");
   if (detach && (all || target !== "web")) {
-    throw new Error("--detach applies only to the web stack");
+    return refuse("--detach applies only to the web stack");
   }
   let action: DevArgs["action"] = "run";
   if (argv.includes("--stop")) {
@@ -121,9 +125,9 @@ export const parseDevArgs = (argv: string[]): DevArgs => {
   const json = argv.includes("--json");
   const wait = argv.includes("--wait");
   if ((json || wait) && action !== "status") {
-    throw new Error("--json and --wait apply only to --status");
+    return refuse("--json and --wait apply only to --status");
   }
-  return {
+  return Result.succeed({
     action,
     all,
     detach,
@@ -131,7 +135,7 @@ export const parseDevArgs = (argv: string[]): DevArgs => {
     json,
     target,
     wait,
-  };
+  });
 };
 
 export const usesWebStack = (args: DevArgs): boolean =>
@@ -460,13 +464,7 @@ const runSurfaces = Effect.fn("runSurfaces")(function* (args: DevArgs) {
 }, Effect.scoped);
 
 export const main = Effect.fn("main")(function* (argv: string[]) {
-  const args = yield* Effect.try({
-    try: () => parseDevArgs(argv),
-    catch: (error) =>
-      new ScriptFailure({
-        message: error instanceof Error ? error.message : String(error),
-      }),
-  });
+  const args = yield* Effect.fromResult(parseDevArgs(argv));
   switch (args.action) {
     case "help":
       yield* Console.log(`${DEV_USAGE}\n\n${describeTargets()}`);

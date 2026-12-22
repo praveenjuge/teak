@@ -14,6 +14,8 @@ import type { NewAccount } from "../auth/bootstrap";
 import { thrownBy } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
 import { completeRun } from "../background/dispatch";
+import type { VaultWork } from "../writes/run";
+import { isGlobalDatabaseFailed } from "../writes/run";
 import "../background/kinds";
 import { SYNC_CALLER_HEADER, SYNC_PATH } from "@teak/api/sync";
 import { syncCallerOf, VaultSync } from "../../sync/vaultSync";
@@ -24,7 +26,6 @@ import { type DevSeedInput, devSeed, isLocalDevWorker } from "../devSeed/packs";
 import type { Env } from "../env";
 import type { ReadResponse } from "../reads/appApi";
 import { type ReadCall, readAnswer } from "../reads/serve";
-import type { WriteContext } from "../writes/context";
 import { queueBackendEvent } from "../writes/outbox";
 import { spendLimit } from "../writes/rateLimits";
 import { vaultWrite, type WriteStores } from "../writes/run";
@@ -234,10 +235,13 @@ export class UserVault extends DurableObject<Env> {
     args: Parameters<typeof completeRun>[1]
   ): Promise<null> {
     return this.run(
-      vaultCallWrite(this.vaultCall(teakUserId), (ctx) => {
-        completeRun(ctx, args);
-        return null;
-      })
+      vaultCallWrite(
+        this.vaultCall(teakUserId),
+        Effect.fnUntraced(function* (ctx) {
+          yield* completeRun(ctx, args);
+          return null;
+        })
+      )
     );
   }
 
@@ -246,10 +250,13 @@ export class UserVault extends DurableObject<Env> {
       Effect.gen({ self: this }, function* () {
         yield* vault.rememberOwner(teakUserId);
         const bg = yield* vault.background(teakUserId);
+        const services = yield* Effect.context<VaultEnv | VaultStorage>();
         return {
           bg,
           ...(guard ? { guard } : {}),
-          settled: () => this.run(vault.armAlarm()),
+          settled: vault
+            .armAlarm()
+            .pipe(Effect.provide(services), asThrown, Effect.orDie),
         };
       })
     );
@@ -283,12 +290,15 @@ export class UserVault extends DurableObject<Env> {
     return this.run(
       Effect.gen({ self: this }, function* () {
         yield* vault.rememberOwner(teakUserId);
-        return yield* this.write(teakUserId, (ctx) => {
-          const result = spendLimit(ctx, "publicApiRequests", { key });
-          return result.ok
-            ? { ok: true }
-            : { ok: false, retryAt: ctx.now + result.retryAfter };
-        });
+        return yield* this.write(
+          teakUserId,
+          Effect.fnUntraced(function* (ctx) {
+            const result = yield* spendLimit(ctx, "publicApiRequests", { key });
+            return result.ok
+              ? { ok: true }
+              : { ok: false, retryAt: ctx.now + result.retryAfter };
+          })
+        );
       })
     );
   }
@@ -360,7 +370,7 @@ export class UserVault extends DurableObject<Env> {
     return this.runSync(vault.checkSearchIndexes);
   }
 
-  private write<A>(teakUserId: string, run: (ctx: WriteContext) => A) {
+  private write<A, E>(teakUserId: string, work: VaultWork<A, E>) {
     return Effect.gen(function* () {
       const storage = yield* VaultStorage;
       const env = yield* VaultEnv;
@@ -369,10 +379,10 @@ export class UserVault extends DurableObject<Env> {
       return yield* vaultWrite(
         stores,
         { env, global: stores.global, now, teakUserId },
-        run
+        work
       ).pipe(
         // Callers see D1's own error, as they always have.
-        Effect.catchTag("GlobalDatabaseFailed", (failed) =>
+        Effect.catchIf(isGlobalDatabaseFailed, (failed) =>
           Effect.die(failed.cause)
         )
       );
@@ -381,16 +391,9 @@ export class UserVault extends DurableObject<Env> {
 
   private inBackground<A>(
     teakUserId: string,
-    run: (bg: BackgroundContext) => A | PromiseLike<A> | Effect.Effect<A>
+    run: (bg: BackgroundContext) => Effect.Effect<A>
   ) {
-    return Effect.flatMap(vault.background(teakUserId), (bg) =>
-      Effect.suspend(() => {
-        const ran = run(bg);
-        return Effect.isEffect(ran)
-          ? (ran as Effect.Effect<A>)
-          : vault.legacy(() => ran as A | PromiseLike<A>);
-      })
-    );
+    return Effect.flatMap(vault.background(teakUserId), run);
   }
 
   private withStores<A, E>(

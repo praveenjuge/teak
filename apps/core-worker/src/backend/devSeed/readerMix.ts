@@ -28,6 +28,7 @@ import {
   type CompletedCardDef,
   insertCompletedCards,
 } from "../cards/completedCards";
+import type { ReadError } from "../reads/appApi";
 import { cards } from "../vault/schema";
 import {
   ALREADY_SEEDED,
@@ -290,71 +291,73 @@ const insertReaderMix = (
     articles: ArticleToStore[];
     cards: number;
   } | null,
-  GlobalDatabaseFailed
+  GlobalDatabaseFailed | ReadError
 > =>
-  bg.writing((ctx) => {
-    const first = READER_MIX[0]?.card.url as string;
-    if (seededCardByUrl(ctx, first)) {
-      return null;
-    }
-    const { ids } = insertCompletedCards(
-      ctx,
-      READER_MIX.map(({ card }) => card),
-      { hasPremium: true }
-    );
-    const archives: ArchiveToStore[] = [];
-    const articles: ArticleToStore[] = [];
-    for (const [index, entry] of READER_MIX.entries()) {
-      const cardId = ids[index] as string;
-      const card = ctx.docs.get<CardDoc>(cards, cardId);
-      if (!card) {
-        continue;
+  bg.writing(
+    Effect.fnUntraced(function* (ctx) {
+      const first = READER_MIX[0]?.card.url as string;
+      if (yield* seededCardByUrl(ctx, first)) {
+        return null;
       }
-      const url = entry.card.url as string;
-      const { setup } = entry;
-      const kind = "ready" in setup && setup.textOnly ? "text_only" : "full";
-      const key = seedObjectKey(ctx, {
-        cardId,
-        role: PAGE_ARCHIVE_ROLE,
-        objectId: "r0",
-        fileName: "archive.html",
-      });
-      archives.push({ key, kind, url });
-      let article: CardDoc["processingStatus"] = {};
-      if ("none" in setup) {
-        article = { article: stageCompleted(CAPTURED_AT) };
-      } else if ("stage" in setup) {
-        article = {
-          article:
-            setup.stage === "pending"
-              ? stagePending()
-              : stageFailed(CAPTURED_AT, "extract_error"),
-        };
-      } else {
-        article = { article: stagePending() };
-        articles.push({ cardId, index });
+      const { ids } = yield* insertCompletedCards(
+        ctx,
+        READER_MIX.map(({ card }) => card),
+        { hasPremium: true }
+      );
+      const archives: ArchiveToStore[] = [];
+      const articles: ArticleToStore[] = [];
+      for (const [index, entry] of READER_MIX.entries()) {
+        const cardId = ids[index] as string;
+        const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
+        if (!card) {
+          continue;
+        }
+        const url = entry.card.url as string;
+        const { setup } = entry;
+        const kind = "ready" in setup && setup.textOnly ? "text_only" : "full";
+        const key = seedObjectKey(ctx, {
+          cardId,
+          role: PAGE_ARCHIVE_ROLE,
+          objectId: "r0",
+          fileName: "archive.html",
+        });
+        archives.push({ key, kind, url });
+        let article: CardDoc["processingStatus"] = {};
+        if ("none" in setup) {
+          article = { article: stageCompleted(CAPTURED_AT) };
+        } else if ("stage" in setup) {
+          article = {
+            article:
+              setup.stage === "pending"
+                ? stagePending()
+                : stageFailed(CAPTURED_AT, "extract_error"),
+          };
+        } else {
+          article = { article: stagePending() };
+          articles.push({ cardId, index });
+        }
+        yield* patchCard(ctx, cardId, {
+          pageArchive: {
+            bytes: 40_000,
+            capturedAt: CAPTURED_AT,
+            kind,
+            source: "server",
+            sourceUrl: url,
+            storageKey: key,
+          },
+          processingStatus: {
+            ...(card.processingStatus ?? {}),
+            archive: stageCompleted(CAPTURED_AT),
+            ...article,
+          },
+          ...("none" in setup
+            ? { article: { status: "none" as const, extractedAt: CAPTURED_AT } }
+            : {}),
+        });
       }
-      patchCard(ctx, cardId, {
-        pageArchive: {
-          bytes: 40_000,
-          capturedAt: CAPTURED_AT,
-          kind,
-          source: "server",
-          sourceUrl: url,
-          storageKey: key,
-        },
-        processingStatus: {
-          ...(card.processingStatus ?? {}),
-          archive: stageCompleted(CAPTURED_AT),
-          ...article,
-        },
-        ...("none" in setup
-          ? { article: { status: "none" as const, extractedAt: CAPTURED_AT } }
-          : {}),
-      });
-    }
-    return { archives, articles, cards: ids.length };
-  });
+      return { archives, articles, cards: ids.length };
+    })
+  );
 
 const encoder = new TextEncoder();
 

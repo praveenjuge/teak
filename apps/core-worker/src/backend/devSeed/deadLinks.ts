@@ -91,16 +91,18 @@ export const DEAD_LINK_CASES: readonly DeadLinkCase[] = [
   },
 ];
 
-export const deadLinksOrigin = (origin?: string): string => {
+const deadLinksOrigin = Effect.fnUntraced(function* (origin?: string) {
   if (origin === undefined) {
     return DEAD_LINKS_PUBLIC_ORIGIN;
   }
   const parsed = new URL(origin);
   if (!(parsed.protocol === "http:" || parsed.protocol === "https:")) {
-    throw new Error("The dead-links origin must be an http(s) URL.");
+    return yield* Effect.die(
+      new Error("The dead-links origin must be an http(s) URL.")
+    );
   }
   return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/u, "");
-};
+});
 
 const deadLinkUrl = (origin: string, path: string) =>
   /^https?:\/\//u.test(path) ? path : `${origin}${path}`;
@@ -206,15 +208,20 @@ export const deadLinksPack: SeedPack = {
   description:
     "Link cards with archived copies whose pages are gone or not: 404, 410, a domain that no longer exists (opens the copy), 403, 500, a page that answers after 6 seconds and a live one (open the original), plus a 404 with no copy (opens directly), one in Trash and a text-only copy. They point at httpbin.org unless `origin` names a server that answers `/status/<code>` and `/delay/<s>`. The copies are small pages written through the Core Worker. Search `#scenario-dead-links`.",
   seed: Effect.fn("devSeed.deadLinks")(function* (bg, { origin }) {
-    const { archives, defs } = deadLinksScenario(bg, deadLinksOrigin(origin));
+    const { archives, defs } = deadLinksScenario(
+      bg,
+      yield* deadLinksOrigin(origin)
+    );
     const marker = defs[0]?.url;
-    const seeded = yield* bg.writing((ctx) => {
-      if (marker && seededCardByUrl(ctx, marker)) {
-        return false;
-      }
-      insertCompletedCards(ctx, defs, { hasPremium: true });
-      return true;
-    });
+    const seeded = yield* bg.writing(
+      Effect.fnUntraced(function* (ctx) {
+        if (marker && (yield* seededCardByUrl(ctx, marker))) {
+          return false;
+        }
+        yield* insertCompletedCards(ctx, defs, { hasPremium: true });
+        return true;
+      })
+    );
     if (!seeded) {
       return ALREADY_SEEDED;
     }

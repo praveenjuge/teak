@@ -2,24 +2,23 @@
 // android-release.yml.
 //   bun --no-env-file scripts/release/android-release-issue.ts failure --version <x.y.z> --workflow-url <url> [--error-file <path>]
 //   bun --no-env-file scripts/release/android-release-issue.ts resolved --version <x.y.z> --workflow-url <url>
-import { Console, Effect, FileSystem } from "effect";
+import { Console, Effect, FileSystem, Result } from "effect";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
 import { sanitizeAscOutput } from "./apple-release-issue.ts";
 import { Gh, gh, ghJson, ReleaseIssues } from "./gh.ts";
 import {
-  attempt,
+  checked,
   githubWorkflowUrl,
   parseArguments,
   required,
 } from "./release-cli.ts";
-import { parseVersion } from "./release-version.ts";
+import { releaseVersion } from "./release-version.ts";
 
 export function issueTitle(version: string) {
-  parseVersion(version);
   return `Android release v${version}`;
 }
 
-export function failureBody({
+export const failureBody = ({
   version,
   url,
   error,
@@ -27,10 +26,12 @@ export function failureBody({
   error: string;
   url: string | undefined;
   version: string;
-}) {
-  return `The Google Play release for v${version} failed.
+}) =>
+  Result.map(
+    githubWorkflowUrl(url),
+    (workflow) => `The Google Play release for v${version} failed.
 
-- Workflow: ${githubWorkflowUrl(url)}
+- Workflow: ${workflow}
 
 What Play or the workflow said (redacted):
 
@@ -42,8 +43,8 @@ Rerun once it's fixed:
 
 \`\`\`bash
 gh workflow run android-release.yml --ref main -f version=${version} -f dry_run=false
-\`\`\``;
-}
+\`\`\``
+  );
 
 const findIssue = Effect.fnUntraced(function* (version: string) {
   const title = issueTitle(version);
@@ -69,8 +70,8 @@ const report = Effect.fn("androidReleaseIssue")(function* (
   values: Record<string, string | undefined>
 ) {
   const fs = yield* FileSystem.FileSystem;
-  const version = yield* attempt(() => required(values.version, "version"));
-  yield* attempt(() => parseVersion(version));
+  const version = yield* checked(required(values.version, "version"));
+  yield* checked(releaseVersion(version));
   const issue = yield* findIssue(version);
   if (command === "failure") {
     const errorFile = values["error-file"];
@@ -78,7 +79,7 @@ const report = Effect.fn("androidReleaseIssue")(function* (
       errorFile && (yield* fs.exists(errorFile))
         ? yield* fs.readFileString(errorFile)
         : "";
-    const body = yield* attempt(() =>
+    const body = yield* checked(
       failureBody({ version, url: values["workflow-url"], error })
     );
     if (!issue) {
@@ -103,9 +104,7 @@ const report = Effect.fn("androidReleaseIssue")(function* (
   }
   if (command === "resolved") {
     if (issue?.state === "OPEN") {
-      const url = yield* attempt(() =>
-        githubWorkflowUrl(values["workflow-url"])
-      );
+      const url = yield* checked(githubWorkflowUrl(values["workflow-url"]));
       yield* gh([
         "issue",
         "close",
@@ -123,7 +122,7 @@ const report = Effect.fn("androidReleaseIssue")(function* (
 
 const main = Effect.fn("main")(function* (argv: string[]) {
   const [command, ...args] = argv;
-  const values = yield* attempt(() => parseArguments(args));
+  const values = yield* checked(parseArguments(args));
   yield* report(command, values).pipe(
     Effect.provide(Gh.layer),
     Effect.mapError((error) =>

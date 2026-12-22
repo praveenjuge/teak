@@ -9,20 +9,18 @@ export const USER_ID = "user_01TEAKAPITEST";
 export const SESSION_ID = "session_01TEAKAPITEST";
 
 export const fakeAuthKit = () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const { jwk, privateKey } = yield* Effect.promise(() =>
-        rsaKeyPair("test")
-      );
-      const keySet: KeySet = yield* localKeySet({ keys: [jwk] });
-      const sign = (
-        claims: TestClaims = {},
-        {
-          expiresIn = 300 as number | null,
-          issuer = ISSUER,
-          key = privateKey as Jwk.PrivateKey,
-        } = {}
-      ) =>
+  Effect.gen(function* () {
+    const { jwk, privateKey } = yield* rsaKeyPair("test");
+    const keySet: KeySet = yield* localKeySet({ keys: [jwk] });
+    const sign = (
+      claims: TestClaims = {},
+      {
+        expiresIn = 300 as number | null,
+        issuer = ISSUER,
+        key = privateKey as Jwk.PrivateKey,
+      } = {}
+    ) =>
+      Effect.runPromise(
         signJwt(key, {
           sub: USER_ID,
           sid: SESSION_ID,
@@ -31,7 +29,7 @@ export const fakeAuthKit = () =>
           iat: secondsFromNow(0),
           ...(expiresIn === null ? {} : { exp: secondsFromNow(expiresIn) }),
           ...claims,
-        });
-      return { keySet, sign };
-    })
-  );
+        })
+      );
+    return { keySet, sign };
+  });

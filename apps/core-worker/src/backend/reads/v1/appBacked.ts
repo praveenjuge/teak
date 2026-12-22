@@ -45,18 +45,26 @@ export const publicShape = (value: unknown): Json => {
 export const decodeInput = <A>(
   schema: Schema.Decoder<A>,
   input: unknown
-): A => {
-  const decoded = decodeRequest(schema, input);
-  if ("error" in decoded) {
-    throw new V1Error(400, "INVALID_INPUT", decoded.error);
-  }
-  return decoded.value;
-};
+): Effect.Effect<A, V1Error> =>
+  Effect.suspend(() => {
+    const decoded = decodeRequest(schema, input);
+    return "error" in decoded
+      ? Effect.fail(new V1Error(400, "INVALID_INPUT", decoded.error))
+      : Effect.succeed(decoded.value);
+  });
+
+type Fields = Record<string, unknown>;
 
 export interface AppBacked<C> {
-  input?: (call: C) => Record<string, unknown>;
+  /** The app function's arguments, or the request's refusal. */
+  input?: (call: C) => Fields | Effect.Effect<Fields, V1Error>;
   output?: (result: Json, call: C) => V1Answer;
 }
+
+export const givenInput = (
+  given: Fields | Effect.Effect<Fields, V1Error>
+): Effect.Effect<Fields, V1Error> =>
+  Effect.isEffect(given) ? given : Effect.succeed(given);
 
 const ok = (result: Json): V1Answer => v1Json(200, result);
 
@@ -71,7 +79,10 @@ export const appBackedRead =
       if (!read) {
         return yield* Effect.die(new Error(`the backend has no read ${fn}`));
       }
-      const args = decodeInput(read.args, input(call));
+      const args = yield* decodeInput(
+        read.args,
+        yield* givenInput(input(call))
+      );
       const result = yield* appOutcome(() => read.run(ctx, args));
       return output(publicShape(result), call);
     }).pipe(Effect.withSpan("appBackedRead", { attributes: { fn } }));
@@ -83,27 +94,29 @@ export const appBackedRead =
 export const contractQuery = (
   id: PublicApiOperationId,
   query: URLSearchParams
-): Record<string, unknown> => {
-  const decoded = decodeV1Query(id, query);
-  if ("refusal" in decoded) {
-    throw new V1Error(400, decoded.refusal.code, decoded.refusal.error);
-  }
-  return decoded.value;
-};
+): Effect.Effect<Record<string, unknown>, V1Error> =>
+  Effect.suspend(() => {
+    const decoded = decodeV1Query(id, query);
+    return "refusal" in decoded
+      ? Effect.fail(
+          new V1Error(400, decoded.refusal.code, decoded.refusal.error)
+        )
+      : Effect.succeed(decoded.value);
+  });
 
-export const pageArgs = (
+export const pageArgs = Effect.fnUntraced(function* (
   id: PublicApiOperationId,
   query: URLSearchParams,
   defaultLimit = 50
-) => {
-  const { cursor, limit } = contractQuery(id, query) as {
+) {
+  const { cursor, limit } = (yield* contractQuery(id, query)) as {
     cursor?: string;
     limit?: number;
   };
   return {
     paginationOpts: { cursor: cursor ?? null, numItems: limit ?? defaultLimit },
   };
-};
+});
 
 export const pageAnswer = (result: unknown): V1Answer => {
   const { page, isDone, continueCursor } = result as {

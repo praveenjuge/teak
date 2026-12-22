@@ -22,7 +22,7 @@ const firstEntry = <T>(
   ctx: Pick<ReadContext, "vault">,
   table: typeof semanticSearchResults | typeof searchRelevanceResults,
   key: string
-): T | null =>
+): Effect.Effect<T | null> =>
   vaultDocument<T>(
     ctx.vault,
     table as AnyTable,
@@ -34,14 +34,16 @@ export const cachedSemanticRanking = (
   cacheText: string
 ): Effect.Effect<SemanticRanking | null> =>
   sha256Hex(`${CARD_EMBEDDING_VERSION}\n${cacheText}`).pipe(
-    Effect.map((key) => {
-      const entry = firstEntry<Doc<"semanticSearchResults">>(
-        ctx,
-        semanticSearchResults,
-        key
-      );
-      return entry && (entry.status ?? "ok") === "ok" ? entry.ranking : null;
-    })
+    Effect.flatMap(
+      Effect.fnUntraced(function* (key) {
+        const entry = yield* firstEntry<Doc<"semanticSearchResults">>(
+          ctx,
+          semanticSearchResults,
+          key
+        );
+        return entry && (entry.status ?? "ok") === "ok" ? entry.ranking : null;
+      })
+    )
   );
 
 export const cachedRelevanceScores = (
@@ -49,12 +51,15 @@ export const cachedRelevanceScores = (
   text: string
 ): Effect.Effect<RelevanceScore[] | null> =>
   Effect.promise(() => relevanceSearchKey(text)).pipe(
-    Effect.map(
-      (key) =>
-        firstEntry<Doc<"searchRelevanceResults">>(
-          ctx,
-          searchRelevanceResults,
-          key
-        )?.scores ?? null
+    Effect.flatMap(
+      Effect.fnUntraced(function* (key) {
+        return (
+          (yield* firstEntry<Doc<"searchRelevanceResults">>(
+            ctx,
+            searchRelevanceResults,
+            key
+          ))?.scores ?? null
+        );
+      })
     )
   );

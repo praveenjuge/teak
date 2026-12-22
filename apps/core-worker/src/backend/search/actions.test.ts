@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, it } from "@teak/effect-test";
+import { Effect } from "effect";
 import { filesSuccessEnvelope } from "../../protocol";
 import { coreOps } from "../test/coreOps";
 import { type Scenario, scenario, userDoc } from "../test/vaultScenario";
@@ -7,10 +8,14 @@ import * as vault from "../vault/schema";
 
 let world: Scenario;
 
-beforeEach(async () => {
-  world = await scenario();
-  await world.put("users", [userDoc()]);
-});
+beforeEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      world = yield* scenario();
+      yield* world.put("users", [userDoc()]);
+    })
+  )
+);
 
 const core = (matches: { id: string; score: number }[]) => {
   const ops: string[] = [];
@@ -26,40 +31,42 @@ const core = (matches: { id: string; score: number }[]) => {
 };
 
 describe("requestSemanticResults", () => {
-  test("stores the ranking its card query reads, then answers from it", async () => {
-    const cardId = (
-      await writeApp(world, "cards:createCard", {
+  it.live("stores the ranking its card query reads, then answers from it", () =>
+    Effect.gen(function* () {
+      const cardId = (yield* writeApp(world, "cards:createCard", {
         content: "Hello",
         type: "text",
-      })
-    ).body as string;
-    const vectors = core([{ id: cardId, score: 0.8 }]);
-    const ask = () =>
-      writeApp(
+      })).body as string;
+      const vectors = core([{ id: cardId, score: 0.8 }]);
+      const ask = () =>
+        writeApp(
+          world,
+          "search/semanticActions:requestSemanticResults",
+          { searchQuery: "greetings" },
+          { env: { CORE: vectors.fetcher } }
+        );
+      expect((yield* ask()).body).toEqual({ outcome: "ok" });
+      expect(documents(world, vault.semanticSearchResults)).toMatchObject([
+        { ranking: [{ cardId, score: 0.8 }] },
+      ]);
+      expect(
+        documents(world, vault.rateLimits).find(
+          (row) => row.name === "semanticSearch"
+        )
+      ).toMatchObject({ key: "teak_reader", value: 59 });
+      expect((yield* ask()).body).toEqual({ outcome: "ok" });
+      expect(vectors.ops).toEqual(["vector-query"]);
+    })
+  );
+
+  it.live("skips a search with nothing to mean", () =>
+    Effect.gen(function* () {
+      const answer = yield* writeApp(
         world,
         "search/semanticActions:requestSemanticResults",
-        { searchQuery: "greetings" },
-        { env: { CORE: vectors.fetcher } }
+        { searchQuery: "" }
       );
-    expect((await ask()).body).toEqual({ outcome: "ok" });
-    expect(documents(world, vault.semanticSearchResults)).toMatchObject([
-      { ranking: [{ cardId, score: 0.8 }] },
-    ]);
-    expect(
-      documents(world, vault.rateLimits).find(
-        (row) => row.name === "semanticSearch"
-      )
-    ).toMatchObject({ key: "teak_reader", value: 59 });
-    expect((await ask()).body).toEqual({ outcome: "ok" });
-    expect(vectors.ops).toEqual(["vector-query"]);
-  });
-
-  test("skips a search with nothing to mean", async () => {
-    const answer = await writeApp(
-      world,
-      "search/semanticActions:requestSemanticResults",
-      { searchQuery: "" }
-    );
-    expect(answer.body).toEqual({ outcome: "skipped" });
-  });
+      expect(answer.body).toEqual({ outcome: "skipped" });
+    })
+  );
 });

@@ -1,5 +1,7 @@
-import { beforeEach, describe, expect, setSystemTime, test } from "bun:test";
+import { setSystemTime } from "bun:test";
+import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
+import { Effect } from "effect";
 import { listTagSummary } from "../tags/queries";
 import {
   putActiveCards,
@@ -18,16 +20,20 @@ import { VaultDocs } from "../writes/store";
 
 let world: Scenario;
 
-beforeEach(async () => {
-  world = await scenario();
-  await world.put("users", [userDoc()]);
-});
+beforeEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      world = yield* scenario();
+      yield* world.put("users", [userDoc()]);
+    })
+  )
+);
 
-const create = async (args: Record<string, unknown>) => {
-  const answer = await writeApp(world, "cards:createCard", args);
+const create = Effect.fnUntraced(function* (args: Record<string, unknown>) {
+  const answer = yield* writeApp(world, "cards:createCard", args);
   expect(answer.status).toBe(200);
   return answer.body as string;
-};
+});
 
 const edit = (cardId: string, field: string, value?: unknown, extra = {}) =>
   writeApp(world, "cards:updateCardField", { cardId, field, value, ...extra });
@@ -35,7 +41,7 @@ const edit = (cardId: string, field: string, value?: unknown, extra = {}) =>
 const card = (id: string) =>
   documents(world, vault.cards).find((row) => row._id === id);
 
-const summary = () => listTagSummary(world.stores).items;
+const summary = () => Effect.runSync(listTagSummary(world.stores)).items;
 
 const tagCounts = () =>
   Object.fromEntries(summary().map((item) => [item.name, item.count]));
@@ -49,226 +55,278 @@ const usage = () =>
   documents(world, vault.cards).filter((row) => row.isDeleted !== true).length;
 
 describe("creating a card", () => {
-  test("stores it with its search row, tags, counts, summary and outbox rows", async () => {
-    const id = await create({
-      content: "Citrus tart recipe",
-      tags: ["Baking", "food"],
-    });
-    expect(card(id)).toMatchObject({
-      content: "Citrus tart recipe",
-      type: "text",
-      tags: ["Baking", "food"],
-      aiPending: true,
-      processingRev: 1,
-    });
-    expect(searchHits(world, "citrus")).toEqual([id]);
-    expect(
-      documents(world, vault.cardSearchTags).map((row) => [row.tag, row.label])
-    ).toEqual([
-      ["baking", "Baking"],
-      ["food", "food"],
-    ]);
-    expect(tagCounts()).toEqual({ baking: 1, food: 1 });
-    expect(summary()).toEqual([
-      { name: "baking", count: 1, label: "Baking" },
-      { name: "food", count: 1 },
-    ]);
-    expect(runs(id)).toMatchObject([
-      { state: "pending", rev: 1, params: { cardId: id, rev: 1 } },
-    ]);
-    expect(
-      documents(world, vault.workflowDispatches).find(
-        (row) => row.kind === "analyticsEvent"
-      )?.params
-    ).toMatchObject({
-      event: "card_created",
-      properties: { card_type: "text" },
-    });
-    expect(documents(world, vault.cardEmbeddings)).toMatchObject([
-      { cardId: id, dueAt: expect.any(Number) },
-    ]);
-    expect(usage()).toBe(1);
-  });
+  it.live(
+    "stores it with its search row, tags, counts, summary and outbox rows",
+    () =>
+      Effect.gen(function* () {
+        const id = yield* create({
+          content: "Citrus tart recipe",
+          tags: ["Baking", "food"],
+        });
+        expect(card(id)).toMatchObject({
+          content: "Citrus tart recipe",
+          type: "text",
+          tags: ["Baking", "food"],
+          aiPending: true,
+          processingRev: 1,
+        });
+        expect(searchHits(world, "citrus")).toEqual([id]);
+        expect(
+          documents(world, vault.cardSearchTags).map((row) => [
+            row.tag,
+            row.label,
+          ])
+        ).toEqual([
+          ["baking", "Baking"],
+          ["food", "food"],
+        ]);
+        expect(tagCounts()).toEqual({ baking: 1, food: 1 });
+        expect(summary()).toEqual([
+          { name: "baking", count: 1, label: "Baking" },
+          { name: "food", count: 1 },
+        ]);
+        expect(runs(id)).toMatchObject([
+          { state: "pending", rev: 1, params: { cardId: id, rev: 1 } },
+        ]);
+        expect(
+          documents(world, vault.workflowDispatches).find(
+            (row) => row.kind === "analyticsEvent"
+          )?.params
+        ).toMatchObject({
+          event: "card_created",
+          properties: { card_type: "text" },
+        });
+        expect(documents(world, vault.cardEmbeddings)).toMatchObject([
+          { cardId: id, dueAt: expect.any(Number) },
+        ]);
+        expect(usage()).toBe(1);
+      })
+  );
 
-  test("reports or restores the link's card in Trash, as the caller asks", async () => {
-    const id = await create({ content: "https://example.com/gone" });
-    await edit(id, "delete");
-    expect(usage()).toBe(0);
-    const reported = await writeApp(world, "cards:createCardWithOutcome", {
-      content: "https://example.com/gone",
-      trashedDuplicate: "report",
-    });
-    expect(reported.body).toEqual({ cardId: id, outcome: "inTrash" });
-    const restored = await writeApp(world, "cards:createCardWithOutcome", {
-      content: "https://example.com/gone",
-      trashedDuplicate: "restore",
-    });
-    expect(restored.body).toEqual({
-      cardId: id,
-      outcome: "resaved",
-      wasTrashed: true,
-    });
-    expect(card(id)?.isDeleted).toBeUndefined();
-    expect(usage()).toBe(1);
-  });
+  it.live(
+    "reports or restores the link's card in Trash, as the caller asks",
+    () =>
+      Effect.gen(function* () {
+        const id = yield* create({ content: "https://example.com/gone" });
+        yield* edit(id, "delete");
+        expect(usage()).toBe(0);
+        const reported = yield* writeApp(world, "cards:createCardWithOutcome", {
+          content: "https://example.com/gone",
+          trashedDuplicate: "report",
+        });
+        expect(reported.body).toEqual({ cardId: id, outcome: "inTrash" });
+        const restored = yield* writeApp(world, "cards:createCardWithOutcome", {
+          content: "https://example.com/gone",
+          trashedDuplicate: "restore",
+        });
+        expect(restored.body).toEqual({
+          cardId: id,
+          outcome: "resaved",
+          wasTrashed: true,
+        });
+        expect(card(id)?.isDeleted).toBeUndefined();
+        expect(usage()).toBe(1);
+      })
+  );
 
-  test("refuses a free account at its card limit and leaves nothing behind", async () => {
-    await putActiveCards(world, FREE_TIER_LIMIT);
-    const refused = await writeApp(world, "cards:createCard", {
-      content: "one more",
-    });
-    expect(refused.status).toBe(400);
-    expect(refused.body.code).toBe("CARD_LIMIT_REACHED");
-    expect(documents(world, vault.cards)).toHaveLength(FREE_TIER_LIMIT);
-    expect(documents(world, vault.workflowDispatches)).toEqual([]);
-  });
+  it.live(
+    "refuses a free account at its card limit and leaves nothing behind",
+    () =>
+      Effect.gen(function* () {
+        yield* putActiveCards(world, FREE_TIER_LIMIT);
+        const refused = yield* writeApp(world, "cards:createCard", {
+          content: "one more",
+        });
+        expect(refused.status).toBe(400);
+        expect(refused.body.code).toBe("CARD_LIMIT_REACHED");
+        expect(documents(world, vault.cards)).toHaveLength(FREE_TIER_LIMIT);
+        expect(documents(world, vault.workflowDispatches)).toEqual([]);
+      })
+  );
 
-  test("spends the creation limit: the 31st save in a minute is refused", async () => {
-    setSystemTime(new Date(Date.now()));
-    try {
-      for (let index = 0; index < 30; index += 1) {
-        await create({ content: `note ${index}` });
-      }
-      const refused = await writeApp(world, "cards:createCard", {
-        content: "too many",
-      });
-      expect(refused.status).toBe(429);
-      expect(refused.body.code).toBe("RATE_LIMITED");
-      expect(Number(refused.headers.get("Retry-After"))).toBeGreaterThan(0);
-    } finally {
-      setSystemTime();
-    }
-  });
+  it.live(
+    "spends the creation limit: the 31st save in a minute is refused",
+    () =>
+      Effect.gen(function* () {
+        setSystemTime(new Date(Date.now()));
+        yield* Effect.gen(function* () {
+          for (let index = 0; index < 30; index += 1) {
+            yield* create({ content: `note ${index}` });
+          }
+          const refused = yield* writeApp(world, "cards:createCard", {
+            content: "too many",
+          });
+          expect(refused.status).toBe(429);
+          expect(refused.body.code).toBe("RATE_LIMITED");
+          expect(Number(refused.headers.get("Retry-After"))).toBeGreaterThan(0);
+        }).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              setSystemTime();
+            })
+          )
+        );
+      })
+  );
 });
 
 describe("editing a card", () => {
-  test("new content re-indexes it and queues a refresh a minute per card", async () => {
-    const id = await create({ content: "first draft" });
-    await edit(id, "content", "lemon curd");
-    expect(searchHits(world, "lemon")).toEqual([id]);
-    expect(searchHits(world, "draft")).toEqual([]);
-    expect(runs(id).map((run) => run.rev)).toEqual([1, 2]);
-    expect(runs(id)[1]).toMatchObject({ reset: true });
-    await edit(id, "content", "lime curd");
-    const [, now, reserved] = runs(id);
-    expect(reserved?.notBefore).toBeGreaterThan((now?.notBefore ?? 0) + 59_000);
-    await edit(id, "content", "orange curd");
-    expect(runs(id)).toHaveLength(3);
-    expect(card(id)?.content).toBe("orange curd");
-  });
+  it.live(
+    "new content re-indexes it and queues a refresh a minute per card",
+    () =>
+      Effect.gen(function* () {
+        const id = yield* create({ content: "first draft" });
+        yield* edit(id, "content", "lemon curd");
+        expect(searchHits(world, "lemon")).toEqual([id]);
+        expect(searchHits(world, "draft")).toEqual([]);
+        expect(runs(id).map((run) => run.rev)).toEqual([1, 2]);
+        expect(runs(id)[1]).toMatchObject({ reset: true });
+        yield* edit(id, "content", "lime curd");
+        const [, now, reserved] = runs(id);
+        expect(reserved?.notBefore).toBeGreaterThan(
+          (now?.notBefore ?? 0) + 59_000
+        );
+        yield* edit(id, "content", "orange curd");
+        expect(runs(id)).toHaveLength(3);
+        expect(card(id)?.content).toBe("orange curd");
+      })
+  );
 
-  test("a tag edit moves rows and counts; a casing-only edit relabels", async () => {
-    const one = await create({ content: "one", tags: ["Travel"] });
-    await create({ content: "two", tags: ["travel", "food"] });
-    expect(tagCounts()).toEqual({ travel: 2, food: 1 });
-    await edit(one, "tags", ["Food"]);
-    expect(tagCounts()).toEqual({ travel: 1, food: 2 });
-    await edit(one, "tags", ["FOOD"]);
-    const row = documents(world, vault.cardSearchTags).find(
-      (tag) => tag.cardId === one
-    );
-    expect(row).toMatchObject({ tag: "food", label: "FOOD" });
-    expect(summary()).toContainEqual({ name: "food", count: 2, label: "FOOD" });
-  });
+  it.live("a tag edit moves rows and counts; a casing-only edit relabels", () =>
+    Effect.gen(function* () {
+      const one = yield* create({ content: "one", tags: ["Travel"] });
+      yield* create({ content: "two", tags: ["travel", "food"] });
+      expect(tagCounts()).toEqual({ travel: 2, food: 1 });
+      yield* edit(one, "tags", ["Food"]);
+      expect(tagCounts()).toEqual({ travel: 1, food: 2 });
+      yield* edit(one, "tags", ["FOOD"]);
+      const row = documents(world, vault.cardSearchTags).find(
+        (tag) => tag.cardId === one
+      );
+      expect(row).toMatchObject({ tag: "food", label: "FOOD" });
+      expect(summary()).toContainEqual({
+        name: "food",
+        count: 2,
+        label: "FOOD",
+      });
+    })
+  );
 
-  test("a tag typed with # is the tag #name searches for", async () => {
-    const id = await create({
-      content: "notes",
-      tags: ["#Reading", "reading"],
-    });
-    expect(card(id)?.tags).toEqual(["Reading"]);
-    await edit(id, "tags", ["Reading", "## web", "#"]);
-    expect(card(id)?.tags).toEqual(["Reading", "web"]);
-    expect(tagCounts()).toEqual({ reading: 1, web: 1 });
-  });
+  it.live("a tag typed with # is the tag #name searches for", () =>
+    Effect.gen(function* () {
+      const id = yield* create({
+        content: "notes",
+        tags: ["#Reading", "reading"],
+      });
+      expect(card(id)?.tags).toEqual(["Reading"]);
+      yield* edit(id, "tags", ["Reading", "## web", "#"]);
+      expect(card(id)?.tags).toEqual(["Reading", "web"]);
+      expect(tagCounts()).toEqual({ reading: 1, web: 1 });
+    })
+  );
 
-  test("moves a card to Trash and back, with its counts", async () => {
-    const id = await create({ content: "tidy", tags: ["home"] });
-    await writeApp(world, "cards:setCardPinned", { cardId: id, pinned: true });
-    await edit(id, "delete");
-    expect(card(id)).toMatchObject({
-      isDeleted: true,
-      deletedAt: expect.any(Number),
-    });
-    expect(card(id)?.pinPosition).toBeUndefined();
-    expect(tagCounts()).toEqual({});
-    expect(usage()).toBe(0);
-    await edit(id, "restore");
-    expect(card(id)?.isDeleted).toBeUndefined();
-    expect(tagCounts()).toEqual({ home: 1 });
-    expect(usage()).toBe(1);
-  });
+  it.live("moves a card to Trash and back, with its counts", () =>
+    Effect.gen(function* () {
+      const id = yield* create({ content: "tidy", tags: ["home"] });
+      yield* writeApp(world, "cards:setCardPinned", {
+        cardId: id,
+        pinned: true,
+      });
+      yield* edit(id, "delete");
+      expect(card(id)).toMatchObject({
+        isDeleted: true,
+        deletedAt: expect.any(Number),
+      });
+      expect(card(id)?.pinPosition).toBeUndefined();
+      expect(tagCounts()).toEqual({});
+      expect(usage()).toBe(0);
+      yield* edit(id, "restore");
+      expect(card(id)?.isDeleted).toBeUndefined();
+      expect(tagCounts()).toEqual({ home: 1 });
+      expect(usage()).toBe(1);
+    })
+  );
 });
 
 describe("deleting for good", () => {
-  test("takes the card's rows with it and leaves a tombstone", async () => {
-    const id = await create({ content: "gone soon", tags: ["x"] });
-    const [ledger] = documents(world, vault.cardEmbeddings);
-    new VaultDocs(world.writeStores.vault).patch(
-      vault.cardEmbeddings,
-      ledger?._id,
-      { shard: 1, hash: "h", dueAt: undefined }
-    );
-    const answer = await writeApp(world, "cards:permanentDeleteCard", { id });
-    expect(answer.body).toBeNull();
-    expect(documents(world, vault.cards)).toEqual([]);
-    expect(documents(world, vault.cardSearchDocuments)).toEqual([]);
-    expect(searchHits(world, "soon")).toEqual([]);
-    expect(documents(world, vault.cardSearchTags)).toEqual([]);
-    expect(tagCounts()).toEqual({});
-    expect(documents(world, vault.cardTombstones)).toMatchObject([
-      { cardId: id },
-    ]);
-    const embeddings = documents(world, vault.cardEmbeddings);
-    expect(embeddings.filter((row) => row.pendingVectorDeleteAt)).toHaveLength(
-      1
-    );
-    expect(usage()).toBe(0);
-  });
+  it.live("takes the card's rows with it and leaves a tombstone", () =>
+    Effect.gen(function* () {
+      const id = yield* create({ content: "gone soon", tags: ["x"] });
+      const [ledger] = documents(world, vault.cardEmbeddings);
+      yield* new VaultDocs(world.writeStores.vault).patch(
+        vault.cardEmbeddings,
+        ledger?._id,
+        { shard: 1, hash: "h", dueAt: undefined }
+      );
+      const answer = yield* writeApp(world, "cards:permanentDeleteCard", {
+        id,
+      });
+      expect(answer.body).toBeNull();
+      expect(documents(world, vault.cards)).toEqual([]);
+      expect(documents(world, vault.cardSearchDocuments)).toEqual([]);
+      expect(searchHits(world, "soon")).toEqual([]);
+      expect(documents(world, vault.cardSearchTags)).toEqual([]);
+      expect(tagCounts()).toEqual({});
+      expect(documents(world, vault.cardTombstones)).toMatchObject([
+        { cardId: id },
+      ]);
+      const embeddings = documents(world, vault.cardEmbeddings);
+      expect(
+        embeddings.filter((row) => row.pendingVectorDeleteAt)
+      ).toHaveLength(1);
+      expect(usage()).toBe(0);
+    })
+  );
 
-  test("empties Trash, three times a minute", async () => {
-    const ids = [
-      await create({ content: "a" }),
-      await create({ content: "b" }),
-      await create({ content: "c" }),
-    ];
-    for (const id of ids.slice(0, 2)) {
-      await edit(id, "delete");
-    }
-    const emptied = await writeApp(world, "cards:emptyTrash");
-    expect(emptied.body).toEqual({ count: 2, more: false });
-    expect(documents(world, vault.cards).map((row) => row._id)).toEqual([
-      ids[2],
-    ]);
-    await writeApp(world, "cards:emptyTrash");
-    await writeApp(world, "cards:emptyTrash");
-    const limited = await writeApp(world, "cards:emptyTrash");
-    expect(limited.status).toBe(429);
-    expect(limited.body.code).toBe("RATE_LIMITED");
-  });
+  it.live("empties Trash, three times a minute", () =>
+    Effect.gen(function* () {
+      const ids = [
+        yield* create({ content: "a" }),
+        yield* create({ content: "b" }),
+        yield* create({ content: "c" }),
+      ];
+      for (const id of ids.slice(0, 2)) {
+        yield* edit(id, "delete");
+      }
+      const emptied = yield* writeApp(world, "cards:emptyTrash");
+      expect(emptied.body).toEqual({ count: 2, more: false });
+      expect(documents(world, vault.cards).map((row) => row._id)).toEqual([
+        ids[2],
+      ]);
+      yield* writeApp(world, "cards:emptyTrash");
+      yield* writeApp(world, "cards:emptyTrash");
+      const limited = yield* writeApp(world, "cards:emptyTrash");
+      expect(limited.status).toBe(429);
+      expect(limited.body.code).toBe("RATE_LIMITED");
+    })
+  );
 });
 
 describe("bulk actions", () => {
-  test("changes each card in a savepoint, and reports the ones that fail", async () => {
-    const one = await create({ content: "one" });
-    const two = await create({ content: "two", tags: ["keep"] });
-    const missing = "m".repeat(32);
-    const answer = await writeApp(world, "cards:bulkUpdateCards", {
-      cardIds: [one, two, missing],
-      action: "addTags",
-      tags: ["Shared"],
-    });
-    expect(answer.body).toEqual({
-      updatedIds: [one, two],
-      failedIds: [missing],
-      failures: [{ cardId: missing, code: "NOT_FOUND" }],
-    });
-    expect(tagCounts()).toEqual({ keep: 1, shared: 2 });
-    await writeApp(world, "cards:bulkUpdateCards", {
-      cardIds: [one, two],
-      action: "delete",
-    });
-    expect(tagCounts()).toEqual({});
-    expect(usage()).toBe(0);
-  });
+  it.live(
+    "changes each card in a savepoint, and reports the ones that fail",
+    () =>
+      Effect.gen(function* () {
+        const one = yield* create({ content: "one" });
+        const two = yield* create({ content: "two", tags: ["keep"] });
+        const missing = "m".repeat(32);
+        const answer = yield* writeApp(world, "cards:bulkUpdateCards", {
+          cardIds: [one, two, missing],
+          action: "addTags",
+          tags: ["Shared"],
+        });
+        expect(answer.body).toEqual({
+          updatedIds: [one, two],
+          failedIds: [missing],
+          failures: [{ cardId: missing, code: "NOT_FOUND" }],
+        });
+        expect(tagCounts()).toEqual({ keep: 1, shared: 2 });
+        yield* writeApp(world, "cards:bulkUpdateCards", {
+          cardIds: [one, two],
+          action: "delete",
+        });
+        expect(tagCounts()).toEqual({});
+        expect(usage()).toBe(0);
+      })
+  );
 });

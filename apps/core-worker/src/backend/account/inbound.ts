@@ -85,13 +85,19 @@ const setEnabled = Effect.fn("inbound.setEnabled")(function* (
     );
     return null;
   }
-  const spent = yield* ctx.writing((w) => {
-    const limit = spendLimit(w, "inboundEmailSettings", { key: teakUserId });
-    if (limit.ok) {
-      queueBackendEvent(w, "email_save_toggled", teakUserId, { enabled });
-    }
-    return limit.ok;
-  });
+  const spent = yield* ctx.writing(
+    Effect.fnUntraced(function* (w) {
+      const limit = yield* spendLimit(w, "inboundEmailSettings", {
+        key: teakUserId,
+      });
+      if (limit.ok) {
+        yield* queueBackendEvent(w, "email_save_toggled", teakUserId, {
+          enabled,
+        });
+      }
+      return limit.ok;
+    })
+  );
   if (!spent) {
     return yield* limited();
   }

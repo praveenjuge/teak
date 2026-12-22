@@ -45,8 +45,8 @@ const profileFor = Effect.fn("v1.profileFor")(function* (
     cardLimit: allowance.cardLimit,
     canCreateCard: allowance.canCreateCard,
     plan: allowance.hasPremium ? ("pro" as const) : ("free" as const),
-    locale: readAccountLocale(ctx),
-    setupStartedAt: vaultSetupStartedAt(ctx.vault),
+    locale: yield* readAccountLocale(ctx),
+    setupStartedAt: yield* vaultSetupStartedAt(ctx.vault),
   };
 });
 
@@ -142,7 +142,7 @@ export const ACCOUNT_V1_READS: V1Reads = {
 
   getLatestExport: (ctx) =>
     Effect.gen(function* () {
-      const latest = readLatestExport(ctx);
+      const latest = yield* readLatestExport(ctx);
       const job = latest.job;
       const downloadUrl = job?.downloadAvailable
         ? yield* exportDownloadLink(ctx, job.id)

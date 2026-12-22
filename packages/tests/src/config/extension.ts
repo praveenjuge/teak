@@ -68,7 +68,9 @@ const connectContext = Effect.fn("connectContext")(function* (
     chromium.connectOverCDP(endpoint)
   )).contexts();
   if (!context) {
-    throw new Error("The extension browser has no default context");
+    return yield* Effect.die(
+      new Error("The extension browser has no default context")
+    );
   }
   // A popup closes itself once a save lands; in a tab that would close the
   // page under test, so the extension's pages note the close instead.
@@ -84,37 +86,32 @@ const connectContext = Effect.fn("connectContext")(function* (
   return context;
 });
 
-const extensionContext = () => {
-  const current = slot.teakExtensionBrowser;
-  if (!current) {
-    throw new Error("No extension browser is running in this worker");
-  }
-
-  return current.cdp;
-};
+const extensionContext = Effect.suspend(
+  () =>
+    slot.teakExtensionBrowser?.cdp ??
+    Effect.die(new Error("No extension browser is running in this worker"))
+);
 
 export const openExtensionPage = (page: string) =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const [tab] = (yield* extensionContext()).pages();
-      if (!tab) {
-        throw new Error("The extension browser has no tab to open the page in");
-      }
-      yield* Effect.promise(() => tab.goto(extensionPage(page)));
-    })
-  );
+  Effect.gen(function* () {
+    const [tab] = (yield* extensionContext).pages();
+    if (!tab) {
+      return yield* Effect.die(
+        new Error("The extension browser has no tab to open the page in")
+      );
+    }
+    yield* Effect.promise(() => tab.goto(extensionPage(page)));
+  });
 
 export const serveHtml = (pattern: RegExp, html: string) =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const context = yield* extensionContext();
-      yield* Effect.promise(() =>
-        context.route(pattern, (route) =>
-          route.fulfill({ body: html, contentType: "text/html" })
-        )
-      );
-    })
-  );
+  Effect.gen(function* () {
+    const context = yield* extensionContext;
+    yield* Effect.promise(() =>
+      context.route(pattern, (route) =>
+        route.fulfill({ body: html, contentType: "text/html" })
+      )
+    );
+  });
 
 /**
  * Starts a fresh Chromium with the extension loaded for every attempt, and

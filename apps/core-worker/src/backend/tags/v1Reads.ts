@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { type V1Reads, v1Json } from "../reads/v1/envelope";
 import {
   getLatestTagOperation,
@@ -27,22 +28,30 @@ export const serializeTagOperation = (operation: TagOperationSummary) => ({
 });
 
 export const TAG_V1_READS: V1Reads = {
-  listTags: (ctx) => v1Json(200, listTags(ctx)),
+  listTags: Effect.fnUntraced(function* (ctx) {
+    return v1Json(200, yield* listTags(ctx));
+  }),
 
-  getTagSummary: (ctx) =>
-    v1Json(200, { summary: ctx.teakUserId ? listTagSummary(ctx) : null }),
+  getTagSummary: Effect.fnUntraced(function* (ctx) {
+    return v1Json(200, {
+      summary: ctx.teakUserId ? yield* listTagSummary(ctx) : null,
+    });
+  }),
 
-  getLatestTagOperation: (ctx) => {
-    const operation = ctx.teakUserId ? getLatestTagOperation(ctx) : null;
+  getLatestTagOperation: Effect.fnUntraced(function* (ctx) {
+    const operation = ctx.teakUserId ? yield* getLatestTagOperation(ctx) : null;
     return v1Json(200, {
       operation: operation ? serializeTagOperation(operation) : null,
     });
-  },
+  }),
 
-  getTagOperation: (ctx, call) => {
-    const operation = getTagOperation(ctx, call.params.operationId ?? "");
+  getTagOperation: Effect.fnUntraced(function* (ctx, call) {
+    const operation = yield* getTagOperation(
+      ctx,
+      call.params.operationId ?? ""
+    );
     return operation
       ? v1Json(200, serializeTagOperation(operation))
       : v1Json(404, { code: "NOT_FOUND", error: "Tag operation not found" });
-  },
+  }),
 };

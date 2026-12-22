@@ -1,6 +1,8 @@
-import { expect, test } from "bun:test";
+import { test } from "bun:test";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { expect, it } from "@teak/effect-test";
+import { Effect } from "effect";
 import { unstable_readConfig } from "wrangler";
 import rootPackageJson from "../../../package.json";
 import packageJson from "../package.json";
@@ -13,25 +15,32 @@ const CONFIGS = [
   ["self-host", "../self-host/wrangler.jsonc"],
 ] as const;
 
-const baseImages = async (dockerfile: string): Promise<string[]> =>
-  Array.from(
-    (await Bun.file(resolve(import.meta.dir, dockerfile)).text()).matchAll(
-      /^FROM\s+(?:--\S+\s+)*(\S+)/gm
-    ),
+const baseImages = Effect.fnUntraced(function* (
+  dockerfile: string
+): Effect.fn.Return<string[], unknown> {
+  return Array.from(
+    (yield* Effect.promise(() =>
+      Bun.file(resolve(import.meta.dir, dockerfile)).text()
+    )).matchAll(/^FROM\s+(?:--\S+\s+)*(\S+)/gm),
     (match) => match[1] ?? ""
   );
-
-test("the container images build with the repo's pinned Bun on one Alpine", async () => {
-  const bun = rootPackageJson.packageManager.replace(/^bun@/, "");
-  const renderer = await baseImages("../container/Dockerfile");
-  const fetcher = await baseImages("../fetcher/Dockerfile");
-  expect(renderer[0]).toBe(`oven/bun:${bun}-alpine`);
-  expect(fetcher[0]).toBe(`oven/bun:${bun}-alpine`);
-  expect(fetcher[1]).toStartWith("alpine:");
-  expect(fetcher).toEqual(renderer);
 });
 
-test("the production worker keeps its existing container apps", () => {
+it.live(
+  "the container images build with the repo's pinned Bun on one Alpine",
+  () =>
+    Effect.gen(function* () {
+      const bun = rootPackageJson.packageManager.replace(/^bun@/, "");
+      const renderer = yield* baseImages("../container/Dockerfile");
+      const fetcher = yield* baseImages("../fetcher/Dockerfile");
+      expect(renderer[0]).toBe(`oven/bun:${bun}-alpine`);
+      expect(fetcher[0]).toBe(`oven/bun:${bun}-alpine`);
+      expect(fetcher[1]).toStartWith("alpine:");
+      expect(fetcher).toEqual(renderer);
+    })
+);
+
+it("the production worker keeps its existing container apps", () => {
   const config = unstable_readConfig({
     config: resolve(import.meta.dir, "../wrangler.jsonc"),
   });
@@ -42,7 +51,7 @@ test("the production worker keeps its existing container apps", () => {
   ]);
 });
 
-test("only the production worker reports errors to PostHog and uses teak-files-prod", () => {
+it("only the production worker reports errors to PostHog and uses teak-files-prod", () => {
   const config = unstable_readConfig({
     config: resolve(import.meta.dir, "../wrangler.jsonc"),
   });
@@ -61,7 +70,7 @@ test("only the production worker reports errors to PostHog and uses teak-files-p
 
 // Each Workers Builds deploy resets these to what the config says, so a
 // dropped key turns Issues off or puts signed links back in the logs.
-test("the production worker keeps Issues on and signed links out of its logs", () => {
+it("the production worker keeps Issues on and signed links out of its logs", () => {
   const config = unstable_readConfig({
     config: resolve(import.meta.dir, "../wrangler.jsonc"),
   });
@@ -79,7 +88,7 @@ test.each(CONFIGS)("the %s worker traces every invocation", (_name, path) => {
   });
 });
 
-test("dev:local sends nothing to PostHog", () => {
+it("dev:local sends nothing to PostHog", () => {
   const { values } = parseArgs({
     args: packageJson.scripts["dev:local"].split(" ").slice(2),
     options: {
@@ -93,34 +102,36 @@ test("dev:local sends nothing to PostHog", () => {
 const readWorkerConfig = (path: string) =>
   unstable_readConfig({ config: resolve(import.meta.dir, path) });
 
-test("the self-host config names nothing of Teak's own deployment", async () => {
-  const source = await Bun.file(
-    resolve(import.meta.dir, "../self-host/wrangler.jsonc")
-  ).text();
-  expect(source).not.toMatch(/teakvault|authkit\.app|phc_/);
-  const config = readWorkerConfig("../self-host/wrangler.jsonc");
-  expect(config.account_id).toBeUndefined();
-  expect(config.routes).toEqual([]);
-  expect(config.workers_dev).toBe(true);
-  expect(config.kv_namespaces.map((namespace) => namespace.id)).toEqual([
-    undefined,
-    undefined,
-  ]);
-  expect(Object.keys(config.vars).sort()).toEqual([
-    "AI_GATEWAY_ID",
-    "LINK_FETCHER_INSTANCES",
-    "MAX_BODY_BYTES",
-    "MEDIA_RENDERER_INSTANCES",
-  ]);
-  expect(
-    config.containers?.map((container) => container.max_instances)
-  ).toEqual([
-    Number(config.vars.MEDIA_RENDERER_INSTANCES),
-    Number(config.vars.LINK_FETCHER_INSTANCES),
-  ]);
-});
+it.live("the self-host config names nothing of Teak's own deployment", () =>
+  Effect.gen(function* () {
+    const source = yield* Effect.promise(() =>
+      Bun.file(resolve(import.meta.dir, "../self-host/wrangler.jsonc")).text()
+    );
+    expect(source).not.toMatch(/teakvault|authkit\.app|phc_/);
+    const config = readWorkerConfig("../self-host/wrangler.jsonc");
+    expect(config.account_id).toBeUndefined();
+    expect(config.routes).toEqual([]);
+    expect(config.workers_dev).toBe(true);
+    expect(config.kv_namespaces.map((namespace) => namespace.id)).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect(Object.keys(config.vars).sort()).toEqual([
+      "AI_GATEWAY_ID",
+      "LINK_FETCHER_INSTANCES",
+      "MAX_BODY_BYTES",
+      "MEDIA_RENDERER_INSTANCES",
+    ]);
+    expect(
+      config.containers?.map((container) => container.max_instances)
+    ).toEqual([
+      Number(config.vars.MEDIA_RENDERER_INSTANCES),
+      Number(config.vars.LINK_FETCHER_INSTANCES),
+    ]);
+  })
+);
 
-test("the self-host config sends Workers AI calls through the default gateway", () => {
+it("the self-host config sends Workers AI calls through the default gateway", () => {
   const config = readWorkerConfig("../self-host/wrangler.jsonc");
   expect(
     aiRunOptions({ AI_GATEWAY_ID: String(config.vars.AI_GATEWAY_ID) })
@@ -142,7 +153,7 @@ test.each(CONFIGS)(
   }
 );
 
-test("the production worker names its own public origin", () => {
+it("the production worker names its own public origin", () => {
   expect(readWorkerConfig("../wrangler.jsonc").vars.FILES_BASE).toBe(
     "https://files.teakvault.com"
   );

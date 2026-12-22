@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // `bun run setup` (through scripts/lib/launch.ts, which installs packages
 // first when node_modules has none).
-import { Console, Data, Effect, Option } from "effect";
+import { Console, Data, Effect, Option, Result } from "effect";
 import {
   type Capabilities,
   checkRuntimeVersion,
@@ -57,15 +57,11 @@ export class SetupUsage extends Data.TaggedError("SetupUsage")<{
 export const parseSetupArgs = (
   argv: string[]
 ): Effect.Effect<SetupOptions, SetupUsage> =>
-  Effect.try({
-    try: () => parseArgv(argv),
-    catch: (error) =>
-      new SetupUsage({
-        message: error instanceof Error ? error.message : String(error),
-      }),
-  });
+  Effect.fromResult(parseArgv(argv));
 
-const parseArgv = (argv: string[]): SetupOptions => {
+const refuse = (message: string) => Result.fail(new SetupUsage({ message }));
+
+const parseArgv = (argv: string[]): Result.Result<SetupOptions, SetupUsage> => {
   let target = "web";
   let check = false;
   let json = false;
@@ -80,17 +76,17 @@ const parseArgv = (argv: string[]): SetupOptions => {
     } else if (arg === "--target") {
       const value = args[++i];
       if (!value) {
-        throw new Error("Missing value for --target");
+        return refuse("Missing value for --target");
       }
       target = value;
     } else if (arg === "--help" || arg === "-h") {
-      throw new Error("help");
+      return refuse("help");
     } else {
-      throw new Error(`Unknown argument "${arg}" (${SETUP_USAGE})`);
+      return refuse(`Unknown argument "${arg}" (${SETUP_USAGE})`);
     }
     i++;
   }
-  return { target, check, json };
+  return Result.succeed({ target, check, json });
 };
 
 const reportWith = (

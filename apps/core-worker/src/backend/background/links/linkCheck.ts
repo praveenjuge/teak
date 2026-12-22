@@ -107,31 +107,33 @@ const isFresh = (row: LinkCheckDoc | null, now: number) => {
   return now - row.checkedAt < ttl;
 };
 
-const readRow = (
+const readRow = Effect.fnUntraced(function* (
   docs: Pick<VaultDocs, "all" | "sql">,
   cardId: string
-): LinkCheckDoc | null => {
-  const rows = docs.all<LinkCheckDoc>(
+): Effect.fn.Return<LinkCheckDoc | null> {
+  const rows = yield* docs.all<LinkCheckDoc>(
     linkChecks,
     docs.sql`WHERE card_id = ${cardId} LIMIT 2`
   );
   if (rows.length > 1) {
-    throw new Error("unique() query returned more than one result");
+    return yield* Effect.die(
+      new Error("unique() query returned more than one result")
+    );
   }
   return rows[0] ?? null;
-};
+});
 
 const storedOutcome = (row: LinkCheckDoc): CachedAnswer => ({
   outcome: row.outcome as StoredOutcome,
   ...(row.reason === undefined ? {} : { reason: row.reason }),
 });
 
-export const readLinkCheckState = (
+export const readLinkCheckState = Effect.fnUntraced(function* (
   docs: VaultDocs,
   { cardId }: { cardId: string },
   now: number
-): CheckState => {
-  const card = docs.get<CardDoc>(cards, cardId);
+): Effect.fn.Return<CheckState> {
+  const card = yield* docs.get<CardDoc>(cards, cardId);
   const url = sanitizeExternalUrl(card?.url);
   if (!(card && url) || card.isDeleted || card.type !== "link") {
     return { kind: "unavailable" };
@@ -139,7 +141,7 @@ export const readLinkCheckState = (
   if (!card.pageArchive) {
     return { kind: "original", url };
   }
-  const row = readRow(docs, card._id);
+  const row = yield* readRow(docs, card._id);
   const sourceHost =
     urlHostForDisplay(card.pageArchive.sourceUrl) ?? urlHostForDisplay(url);
   return {
@@ -154,36 +156,36 @@ export const readLinkCheckState = (
     cached: row?.outcome && isFresh(row, now) ? storedOutcome(row) : null,
     url,
   };
-};
+});
 
-export const claimLinkCheck = (
+export const claimLinkCheck = Effect.fnUntraced(function* (
   ctx: WriteContext,
   { cardId, userId }: { cardId: string; userId: string }
-): Claim => {
-  const card = ctx.docs.get<CardDoc>(cards, cardId);
+): Effect.fn.Return<Claim> {
+  const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
   if (!card || card.isDeleted) {
     return { kind: "unavailable" };
   }
-  const row = readRow(ctx.docs, cardId);
+  const row = yield* readRow(ctx.docs, cardId);
   if (row?.outcome && isFresh(row, ctx.now)) {
     return { kind: "cached", ...storedOutcome(row) };
   }
   if (row?.checkingUntil !== undefined && row.checkingUntil > ctx.now) {
     return { kind: "busy" };
   }
-  if (!spendLimit(ctx, "linkChecks", { key: userId }).ok) {
+  if (!(yield* spendLimit(ctx, "linkChecks", { key: userId })).ok) {
     return { kind: "rate_limited" };
   }
   const checkingUntil = ctx.now + LINK_CHECK_CLAIM_MS;
   if (row) {
-    ctx.docs.patch(linkChecks, row._id, { checkingUntil });
+    yield* ctx.docs.patch(linkChecks, row._id, { checkingUntil });
   } else {
-    ctx.docs.insert(linkChecks, { cardId, checkingUntil });
+    yield* ctx.docs.insert(linkChecks, { cardId, checkingUntil });
   }
   return { kind: "claimed" };
-};
+});
 
-export const finishLinkCheck = (
+export const finishLinkCheck = Effect.fnUntraced(function* (
   ctx: WriteContext,
   {
     cardId,
@@ -200,12 +202,12 @@ export const finishLinkCheck = (
     userId?: string;
   },
   now: number
-): null => {
-  const card = ctx.docs.get<CardDoc>(cards, cardId);
-  const row = readRow(ctx.docs, cardId);
+): Effect.fn.Return<null> {
+  const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
+  const row = yield* readRow(ctx.docs, cardId);
   if (!card) {
     if (row) {
-      ctx.docs.delete(linkChecks, row._id);
+      yield* ctx.docs.delete(linkChecks, row._id);
     }
     return null;
   }
@@ -214,9 +216,9 @@ export const finishLinkCheck = (
   }
   if (outcome === "unsure") {
     if (row?.outcome) {
-      ctx.docs.patch(linkChecks, row._id, { checkingUntil: undefined });
+      yield* ctx.docs.patch(linkChecks, row._id, { checkingUntil: undefined });
     } else if (row) {
-      ctx.docs.delete(linkChecks, row._id);
+      yield* ctx.docs.delete(linkChecks, row._id);
     }
     return null;
   }
@@ -229,7 +231,7 @@ export const finishLinkCheck = (
     now - row.checkedAt < LINK_CHECK_ALIVE_REWRITE_MS
   ) {
     if (row.checkingUntil !== undefined) {
-      ctx.docs.patch(linkChecks, row._id, { checkingUntil: undefined });
+      yield* ctx.docs.patch(linkChecks, row._id, { checkingUntil: undefined });
     }
     return null;
   }
@@ -241,15 +243,19 @@ export const finishLinkCheck = (
     reason,
   };
   if (row) {
-    ctx.docs.patch(linkChecks, row._id, fields);
+    yield* ctx.docs.patch(linkChecks, row._id, fields);
   } else {
-    ctx.docs.insert(linkChecks, { cardId, ...fields });
+    yield* ctx.docs.insert(linkChecks, { cardId, ...fields });
   }
   return null;
-};
+});
 
-const readLinkCheck = (docs: VaultDocs, cardId: string, now: number) => {
-  const row = readRow(docs, cardId);
+const readLinkCheck = Effect.fnUntraced(function* (
+  docs: VaultDocs,
+  cardId: string,
+  now: number
+) {
+  const row = yield* readRow(docs, cardId);
   return row
     ? {
         checkingUntil: row.checkingUntil,
@@ -258,7 +264,7 @@ const readLinkCheck = (docs: VaultDocs, cardId: string, now: number) => {
         reason: row.reason,
       }
     : null;
-};
+});
 
 const waitForCheckInFlight = Effect.fnUntraced(function* (
   docs: VaultDocs,
@@ -271,7 +277,7 @@ const waitForCheckInFlight = Effect.fnUntraced(function* (
     yield* sleep
       ? Effect.promise(() => sleep(LINK_CHECK_POLL_INTERVAL_MS))
       : Effect.sleep(LINK_CHECK_POLL_INTERVAL_MS);
-    const row = readLinkCheck(docs, cardId, deps.now());
+    const row = yield* readLinkCheck(docs, cardId, deps.now());
     if (row?.outcome && row.fresh) {
       const answer: CachedAnswer = {
         outcome: row.outcome,
@@ -320,7 +326,7 @@ export const checkCardLinkFor = Effect.fn("links.checkCardLink")(function* (
   deps: LinkCheckDeps = defaultDeps
 ) {
   const docs = new VaultDocs(ctx.read.vault);
-  const state = readLinkCheckState(docs, { cardId }, deps.now());
+  const state = yield* readLinkCheckState(docs, { cardId }, deps.now());
   if (state.kind === "unavailable") {
     return { target: "unavailable" } as LinkOpenTarget;
   }

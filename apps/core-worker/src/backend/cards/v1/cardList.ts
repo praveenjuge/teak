@@ -9,8 +9,11 @@ import {
 } from "@teak/shared/search/relevance";
 import { shuffleBySeed, shuffleRank } from "@teak/shared/search/shuffle";
 import { savedAtOf } from "@teak/shared/search/sort";
+import { Effect } from "effect";
+import type { InvalidCursorError } from "../../reads/appApi";
 import type { ReadContext } from "../../reads/context";
 import { decodePageCursor } from "../../reads/pagination";
+import type { V1Error } from "../../reads/v1/envelope";
 import type { Column } from "../../schema/table";
 import { flagEquals, loadCard } from "../../search/common";
 import {
@@ -81,15 +84,15 @@ const savedBounds = (
   ...(bounds.lte === undefined ? [] : [lte(column, bounds.lte)]),
 ];
 
-const pageCapped = <T>(
+const pageCapped = Effect.fnUntraced(function* <T>(
   ctx: Pick<ReadContext, "vault">,
   range: KeyedRange<T>,
   keep: (row: T) => boolean,
   { cap, cursor }: { cap: number; cursor: string | null }
-) => {
-  const read = pageKeyed(ctx, range, { cursor, numItems: cap });
+) {
+  const read = yield* pageKeyed(ctx, range, { cursor, numItems: cap });
   return { ...read, rows: read.rows.filter(keep) };
-};
+});
 
 /**
  * `createBaseQuery`: the index range a listing reads (`where`), and what
@@ -187,19 +190,19 @@ const listCursor = (
         page: page.continueCursor,
       });
 
-const scanFolderCards = (
+const scanFolderCards = Effect.fnUntraced(function* (
   ctx: Ctx,
   options: SearchOptions & { folderId: string },
   anchor: ListAnchor | undefined,
   pageCursor: string | null,
   scanLimit: number
-): ScanPage => {
+): Effect.fn.Return<ScanPage, InvalidCursorError> {
   const order = normalizeSort(options.sort) === "newest" ? "desc" : "asc";
   const scope = cardListScope(options.archived, options.showTrashOnly);
   const archived = scopeArchivedMatch(scope);
   const types = options.type ? [options.type] : options.types;
   const f = folderCards;
-  const page = pageCapped<Doc<"folderCards">>(
+  const page = yield* pageCapped<Doc<"folderCards">>(
     ctx,
     {
       table: f,
@@ -229,8 +232,10 @@ const scanFolderCards = (
     ) {
       continue;
     }
-    const card = loadCard(ctx, row.cardId);
-    if (!(card && matchesStructuredFiltersWithText(ctx, card, options))) {
+    const card = yield* loadCard(ctx, row.cardId);
+    if (
+      !(card && (yield* matchesStructuredFiltersWithText(ctx, card, options)))
+    ) {
       continue;
     }
     matches.push(card);
@@ -247,22 +252,22 @@ const scanFolderCards = (
     nextCursor: listCursor(anchor, page),
     scannedRows: page.rows.length,
   };
-};
+});
 
-export const scanCards = (
+export const scanCards = Effect.fnUntraced(function* (
   ctx: Ctx,
   options: SearchOptions,
   cursor: ApiCursor,
   scanLimit: number
-): ScanPage => {
+): Effect.fn.Return<ScanPage, InvalidCursorError | V1Error> {
   // A search's cursor doesn't continue a listing.
   if (cursor.mode === "match" || cursor.mode === "relevance") {
-    throw invalidCursor();
+    return yield* Effect.fail(invalidCursor());
   }
   const anchor = cursor.mode === "list" ? cursor.anchor : undefined;
   const pageCursor = cursor.mode === "list" ? (cursor.page ?? null) : null;
   if (options.folderId) {
-    return scanFolderCards(
+    return yield* scanFolderCards(
       ctx,
       { ...options, folderId: options.folderId },
       anchor,
@@ -272,7 +277,7 @@ export const scanCards = (
   }
   const order = normalizeSort(options.sort) === "newest" ? "desc" : "asc";
   const { keep, where } = cardIndexRange(options, anchor);
-  const page = pageCapped<CardDoc>(
+  const page = yield* pageCapped<CardDoc>(
     ctx,
     {
       table: cards,
@@ -294,7 +299,7 @@ export const scanCards = (
         anchor,
         order === "desc"
       ) ||
-      !matchesStructuredFiltersWithText(ctx, card, options)
+      !(yield* matchesStructuredFiltersWithText(ctx, card, options))
     ) {
       continue;
     }
@@ -309,15 +314,24 @@ export const scanCards = (
     nextCursor: listCursor(anchor, page),
     scannedRows: page.rows.length,
   };
-};
+});
 
-export const pinnedCards = (ctx: Ctx, options: SearchOptions): CardDoc[] =>
+export const pinnedCards = (
+  ctx: Ctx,
+  options: SearchOptions
+): Effect.Effect<CardDoc[]> =>
   vaultDocuments<CardDoc>(
     ctx.vault,
     cards,
     ctx.vault
       .sql`WHERE pin_position >= ${Number.NEGATIVE_INFINITY} ORDER BY pin_position, creation_time, id LIMIT ${MAX_PINNED_CARDS + 1}`
-  ).filter((card) => matchesStructuredFiltersWithText(ctx, card, options));
+  ).pipe(
+    Effect.flatMap(
+      Effect.filter((card) =>
+        matchesStructuredFiltersWithText(ctx, card, options)
+      )
+    )
+  );
 
 export interface CardsPage {
   items: CardDoc[];
@@ -329,7 +343,7 @@ const page = (items: CardDoc[], nextCursor: string | null): CardsPage => ({
   pageInfo: { nextCursor, hasMore: nextCursor !== null },
 });
 
-const relevancePage = (
+const relevancePage = Effect.fnUntraced(function* (
   ctx: Ctx,
   options: SearchOptions,
   args: {
@@ -338,16 +352,16 @@ const relevancePage = (
     limit: number;
     scores: RelevanceScore[] | undefined;
   }
-): CardsPage => {
+): Effect.fn.Return<CardsPage, V1Error> {
   const ranked = args.scores !== undefined;
   const { cursor } = args;
   if (
     !(cursor.mode === "start" || cursor.mode === "relevance") ||
     (cursor.mode === "relevance" && cursor.ranked !== ranked)
   ) {
-    throw invalidCursor();
+    return yield* Effect.fail(invalidCursor());
   }
-  const result = searchCardsByQuery(ctx, {
+  const result = yield* searchCardsByQuery(ctx, {
     ...options,
     keepSearchOrder: true,
   });
@@ -358,7 +372,7 @@ const relevancePage = (
   const offset = cursor.mode === "relevance" ? cursor.offset : 0;
   const hasMore = ordered.length > offset + args.limit;
   if (!(hasMore || args.hasCursor) && result.hitScanBudget) {
-    throw searchTooBroad();
+    return yield* Effect.fail(searchTooBroad());
   }
   return page(
     ordered.slice(offset, offset + args.limit),
@@ -366,9 +380,9 @@ const relevancePage = (
       ? encodeCursor({ mode: "relevance", offset: offset + args.limit, ranked })
       : null
   );
-};
+});
 
-export const searchPage = (
+export const searchPage = Effect.fnUntraced(function* (
   ctx: Ctx,
   options: SearchOptions,
   args: {
@@ -376,7 +390,7 @@ export const searchPage = (
     hasCursor: boolean;
     relevance?: { scores?: RelevanceScore[] };
   }
-): CardsPage => {
+): Effect.fn.Return<CardsPage, V1Error> {
   const limit = clampPublicApiLimit(options.limit);
   const sort = normalizeSort(options.sort);
   const { cursor } = args;
@@ -384,10 +398,10 @@ export const searchPage = (
     cursor.mode === "list" ||
     (cursor.mode === "relevance" && !args.relevance)
   ) {
-    throw invalidCursor();
+    return yield* Effect.fail(invalidCursor());
   }
   if (args.relevance && options.searchQuery) {
-    return relevancePage(ctx, options, {
+    return yield* relevancePage(ctx, options, {
       cursor,
       hasCursor: args.hasCursor,
       limit,
@@ -398,17 +412,17 @@ export const searchPage = (
   let items: CardDoc[];
   let hasMore: boolean;
   if (options.searchQuery || options.ocrTexts || options.similarity) {
-    const result = searchCardsByQuery(ctx, options);
+    const result = yield* searchCardsByQuery(ctx, options);
     const remaining = anchor
       ? result.cards.filter((card) => isAfterMatchAnchor(card, anchor, sort))
       : result.cards;
     items = remaining.slice(0, limit);
     hasMore = remaining.length > limit;
     if (!(hasMore || args.hasCursor) && result.hitScanBudget) {
-      throw searchTooBroad();
+      return yield* Effect.fail(searchTooBroad());
     }
   } else {
-    const result = searchCardsByTag(ctx, options, limit, anchor);
+    const result = yield* searchCardsByTag(ctx, options, limit, anchor);
     items = result.cards;
     hasMore = result.hasMore;
   }
@@ -419,25 +433,27 @@ export const searchPage = (
       ? encodeCursor({ mode: "match", anchor: matchAnchorOf(last) })
       : null
   );
-};
+});
 
 const SHUFFLE_SET_ROWS = 2000;
 
-const walkSegment = (cursor: string): number | null => {
-  const position = decodePageCursor<{ walk?: { segment?: unknown } }>(cursor);
+const walkSegment = Effect.fnUntraced(function* (cursor: string) {
+  const position = yield* decodePageCursor<{ walk?: { segment?: unknown } }>(
+    cursor
+  );
   const segment =
     position && position !== "end" ? position.walk?.segment : undefined;
   return typeof segment === "number" ? segment : null;
-};
+});
 
-export const shufflePage = (
+export const shufflePage = Effect.fnUntraced(function* (
   ctx: Ctx,
   options: SearchOptions,
   seed: number,
   rawCursor: string | undefined
-): CardsPage => {
+): Effect.fn.Return<CardsPage, InvalidCursorError | V1Error> {
   const limit = clampPublicApiLimit(options.limit);
-  const cursor = decodeShuffleCursor(seed, rawCursor);
+  const cursor = yield* decodeShuffleCursor(seed, rawCursor);
   const respond = (
     items: CardDoc[],
     next: Exclude<ShuffleApiCursor, { mode: "start" }> | null
@@ -446,9 +462,12 @@ export const shufflePage = (
     cursor.mode === "after"
       ? ids.filter((id) => isAfterShuffleAnchor(seed, id, cursor))
       : ids;
-  const setPage = (ids: readonly string[], loaded?: Map<string, CardDoc>) => {
+  const setPage = Effect.fnUntraced(function* (
+    ids: readonly string[],
+    loaded?: Map<string, CardDoc>
+  ) {
     if (cursor.mode === "walk") {
-      throw invalidCursor();
+      return yield* Effect.fail(invalidCursor());
     }
     const remaining = afterAnchor(
       shuffleBySeed([...new Set(ids)], seed, (id) => id)
@@ -462,10 +481,11 @@ export const shufflePage = (
     ) {
       const id = remaining[examined] as string;
       examined += 1;
-      const card = loaded ? loaded.get(id) : loadCard(ctx, id);
+      const card = loaded ? loaded.get(id) : yield* loadCard(ctx, id);
       if (
         card &&
-        (loaded || matchesStructuredFiltersWithText(ctx, card, options))
+        (loaded ||
+          (yield* matchesStructuredFiltersWithText(ctx, card, options)))
       ) {
         items.push(card);
       }
@@ -477,13 +497,13 @@ export const shufflePage = (
         ? { mode: "after", rank: shuffleRank(seed, lastId), id: lastId }
         : null
     );
-  };
+  });
   const savedAt = { gte: options.createdAfter, lte: options.createdBefore };
   const scope = cardListScope(options.archived, options.showTrashOnly);
   const types = options.type ? [options.type] : options.types;
   if (options.searchQuery || options.ocrTexts || options.similarity) {
-    const found = searchCardsByQuery(ctx, options).cards;
-    return setPage(
+    const found = (yield* searchCardsByQuery(ctx, options)).cards;
+    return yield* setPage(
       found.map((card) => card._id),
       new Map(found.map((card) => [card._id, card]))
     );
@@ -500,8 +520,8 @@ export const shufflePage = (
       },
       "desc"
     );
-    return setPage(
-      takeRange(ctx, range, SHUFFLE_SET_ROWS).map((row) => row.cardId)
+    return yield* setPage(
+      (yield* takeRange(ctx, range, SHUFFLE_SET_ROWS)).map((row) => row.cardId)
     );
   }
   if (options.folderId) {
@@ -509,12 +529,12 @@ export const shufflePage = (
       { folderId: options.folderId, scope, types, savedAt },
       "desc"
     );
-    return setPage(
-      takeRange(ctx, range, SHUFFLE_SET_ROWS).map((row) => row.cardId)
+    return yield* setPage(
+      (yield* takeRange(ctx, range, SHUFFLE_SET_ROWS)).map((row) => row.cardId)
     );
   }
   if (cursor.mode === "after") {
-    throw invalidCursor();
+    return yield* Effect.fail(invalidCursor());
   }
   const segments = scopeArchivedMatch(scope) === "any" ? 4 : 2;
   const position =
@@ -523,11 +543,11 @@ export const shufflePage = (
     position.segment >= segments ||
     (cursor.mode === "walk" &&
       (position.page === null ||
-        walkSegment(position.page) !== position.segment))
+        (yield* walkSegment(position.page)) !== position.segment))
   ) {
-    throw invalidCursor();
+    return yield* Effect.fail(invalidCursor());
   }
-  const result = pageShuffleWalk(
+  const result = yield* pageShuffleWalk(
     ctx,
     {
       seed,
@@ -542,14 +562,14 @@ export const shufflePage = (
   );
   const next = result.continueCursor;
   return respond(
-    result.cards.filter((card) =>
+    yield* Effect.filter(result.cards, (card) =>
       matchesStructuredFiltersWithText(ctx, card, options)
     ),
     next
       ? {
           mode: "walk",
-          position: { segment: walkSegment(next) ?? 0, page: next },
+          position: { segment: (yield* walkSegment(next)) ?? 0, page: next },
         }
       : null
   );
-};
+});

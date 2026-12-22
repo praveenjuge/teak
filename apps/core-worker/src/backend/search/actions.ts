@@ -50,43 +50,43 @@ const GRID_SEMANTIC_TIMEOUT_MS = 5000;
 
 type CacheTable = typeof searchRelevanceResults | typeof semanticSearchResults;
 
-const findEntry = <T>(
+const findEntry = <T extends { _id: string }>(
   ctx: WriteContext,
   table: CacheTable,
   key: string
-): T | null =>
+): Effect.Effect<T | null> =>
   ctx.docs.first<T>(
     table,
     sql`${whereClause(eq(table.key, key))} ${orderBy(asc(table.creationTime), asc(table.id))} LIMIT 1`
   );
 
-const writeEntry = (
+const writeEntry = Effect.fnUntraced(function* (
   ctx: WriteContext,
   table: CacheTable,
   existing: { _id: string } | null,
   row: Record<string, unknown>
-) => {
+) {
   if (existing) {
-    ctx.docs.replace(table as AnyTable, existing._id, row);
+    yield* ctx.docs.replace(table as AnyTable, existing._id, row);
   } else {
-    ctx.docs.insert(table as AnyTable, row);
+    yield* ctx.docs.insert(table as AnyTable, row);
   }
-};
+});
 
-const storeRanking = (
+const storeRanking = Effect.fnUntraced(function* (
   ctx: WriteContext,
   key: string,
   matches: { id: string; score: number }[],
   pending: boolean
-) => {
+) {
   const ranking = matches
     .slice(0, SEMANTIC_TOP_K)
     .filter((match) => Number.isFinite(match.score))
     .map((match) => ({ cardId: match.id, score: match.score }));
-  writeEntry(
+  yield* writeEntry(
     ctx,
     semanticSearchResults,
-    findEntry(ctx, semanticSearchResults, key),
+    yield* findEntry(ctx, semanticSearchResults, key),
     {
       key,
       ...(pending ? { status: "pending" } : {}),
@@ -97,19 +97,19 @@ const storeRanking = (
     }
   );
   return ranking;
-};
+});
 
-const storeScores = (
+const storeScores = Effect.fnUntraced(function* (
   ctx: WriteContext,
   key: string,
   scores: { cardId: string; cardUpdatedAt: number; score: number }[]
-) => {
+) {
   if (ctx.account.deleting) {
     return false;
   }
   const fresh = new Map<string, (typeof scores)[number]>();
   for (const entry of scores) {
-    const card = ctx.docs.get<CardDoc>(cards, entry.cardId);
+    const card = yield* ctx.docs.get<CardDoc>(cards, entry.cardId);
     if (
       card &&
       Number.isFinite(entry.score) &&
@@ -119,12 +119,12 @@ const storeScores = (
       fresh.set(entry.cardId, entry);
     }
   }
-  const existing = findEntry<Doc<"searchRelevanceResults">>(
+  const existing = yield* findEntry<Doc<"searchRelevanceResults">>(
     ctx,
     searchRelevanceResults,
     key
   );
-  writeEntry(ctx, searchRelevanceResults, existing, {
+  yield* writeEntry(ctx, searchRelevanceResults, existing, {
     key,
     scores: [
       ...fresh.values(),
@@ -134,24 +134,29 @@ const storeScores = (
     expiresAt: ctx.now + RELEVANCE_CACHE_TTL_MS,
   });
   return true;
-};
+});
 
 const cacheWriter = (ctx: AccountContext): SearchCacheWriter => ({
   spend: () =>
-    ctx.vault((w) => spendLimit(w, "semanticSearch", { key: w.teakUserId }).ok),
+    ctx.writing(
+      Effect.fnUntraced(function* (w) {
+        return (yield* spendLimit(w, "semanticSearch", { key: w.teakUserId }))
+          .ok;
+      })
+    ),
   storeRanking: (key, matches, pending) =>
-    ctx.vault((w) => storeRanking(w, key, matches, pending)),
-  storeScores: (key, scores) => ctx.vault((w) => storeScores(w, key, scores)),
+    ctx.writing((w) => storeRanking(w, key, matches, pending)),
+  storeScores: (key, scores) => ctx.writing((w) => storeScores(w, key, scores)),
 });
 
-const semanticSearchFor = (
+const semanticSearchFor = Effect.fnUntraced(function* (
   ctx: AccountContext,
   args: { folderId?: string; folderQuery?: string; searchQuery: string }
-) => {
+) {
   if (!ctx.teakUserId) {
     return null;
   }
-  const view = expandFolderSearch(
+  const view = yield* expandFolderSearch(
     ctx.read,
     args.folderId,
     args.searchQuery,
@@ -160,7 +165,7 @@ const semanticSearchFor = (
   return view
     ? { request: semanticRequestFor(parseSearchQuery(view.searchQuery)) }
     : null;
-};
+});
 
 const { paginationOpts: _paginationOpts, ...gridSearchFields } =
   searchCardsPaginatedArgs.fields;
@@ -173,7 +178,7 @@ export const SEARCH_ACTIONS: AccountWrites = {
       folderQuery: Schema.optional(Schema.String),
     }),
     Effect.fn("search.requestSemanticResults")(function* (ctx, args) {
-      const search = semanticSearchFor(ctx, args);
+      const search = yield* semanticSearchFor(ctx, args);
       if (!search) {
         return { outcome: "skipped" };
       }
@@ -187,7 +192,7 @@ export const SEARCH_ACTIONS: AccountWrites = {
   "search/relevanceActions:requestRelevanceScores": accountWrite(
     Schema.Struct(gridSearchFields),
     Effect.fn("search.requestRelevanceScores")(function* (ctx, args) {
-      const search = semanticSearchFor(ctx, {
+      const search = yield* semanticSearchFor(ctx, {
         searchQuery: args.searchQuery ?? "",
         ...(args.folderId ? { folderId: args.folderId } : {}),
         ...(args.folderQuery === undefined

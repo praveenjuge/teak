@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@teak/effect-test";
+import { Effect } from "effect";
 import type { FilesOp } from "../../ops";
 import {
   createCardVault,
@@ -45,12 +46,14 @@ const setup = (
 
 describe("renderables", () => {
   describe("the stage", () => {
-    test("is sent alone, so a parallel metadata write survives", async () => {
-      const { backend, run } = setup({ type: "text" });
-      await run("text");
-      const sent = backend.callsTo("updateCardProcessing").at(-1)
-        ?.args.processingStatus;
-      expect(Object.keys(sent as object)).toEqual(["renderables"]);
-    });
+    it.live("is sent alone, so a parallel metadata write survives", () =>
+      Effect.gen(function* () {
+        const { backend, run } = setup({ type: "text" });
+        yield* Effect.promise(() => run("text"));
+        const sent = backend.callsTo("updateCardProcessing").at(-1)
+          ?.args.processingStatus;
+        expect(Object.keys(sent as object)).toEqual(["renderables"]);
+      })
+    );
   });
 });

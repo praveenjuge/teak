@@ -3,6 +3,7 @@ import {
   FOLDER_ERROR_MESSAGES,
   MAX_FOLDERS_PER_USER,
 } from "@teak/shared/folders";
+import { Effect } from "effect";
 import { ReadError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { folderRuleRuns, folders } from "../vault/schema";
@@ -34,7 +35,7 @@ const vaultDoc = <D>(
   ctx: VaultReader,
   table: typeof folders | typeof folderRuleRuns,
   id: string
-): D | null => vaultDocumentById<D>(ctx.vault, table, id);
+): Effect.Effect<D | null> => vaultDocumentById<D>(ctx.vault, table, id);
 
 const folderRulesOf = (folder: FolderDoc): FolderRules => ({
   autoTags: folder.autoTags ?? [],
@@ -47,71 +48,83 @@ const folderRulesOf = (folder: FolderDoc): FolderRules => ({
         },
 });
 
-const readFolderCardCount = (ctx: VaultReader, folderId: string): number => {
+const readFolderCardCount = Effect.fnUntraced(function* (
+  ctx: VaultReader,
+  folderId: string
+): Effect.fn.Return<number> {
   const { sql } = ctx.vault;
   return (
-    vaultRow<{ n: number }>(
+    (yield* vaultRow<{ n: number }>(
       sql`SELECT count(*) AS n FROM folder_cards WHERE folder_id = ${folderId} AND is_deleted IS NULL AND is_archived IS NULL`
-    )?.n ?? 0
+    ))?.n ?? 0
   );
-};
-
-export const folderSummary = (
-  ctx: VaultReader,
-  folder: FolderDoc
-): FolderSummary => ({
-  _id: folder._id,
-  name: folder.name,
-  ...(folder.color ? { color: folder.color } : {}),
-  kind: folder.kind,
-  ...(folder.kind === "smart"
-    ? { query: folder.query ?? "" }
-    : { rules: folderRulesOf(folder) }),
-  ...(folder.ruleRunId ? { ruleRunId: folder.ruleRunId } : {}),
-  activeCardCount: readFolderCardCount(ctx, folder._id),
-  createdAt: folder.createdAt,
-  updatedAt: folder.updatedAt,
 });
 
-export const readLiveFolders = (ctx: VaultReader): FolderDoc[] => {
+export const folderSummary = Effect.fnUntraced(function* (
+  ctx: VaultReader,
+  folder: FolderDoc
+): Effect.fn.Return<FolderSummary> {
+  return {
+    _id: folder._id,
+    name: folder.name,
+    ...(folder.color ? { color: folder.color } : {}),
+    kind: folder.kind,
+    ...(folder.kind === "smart"
+      ? { query: folder.query ?? "" }
+      : { rules: folderRulesOf(folder) }),
+    ...(folder.ruleRunId ? { ruleRunId: folder.ruleRunId } : {}),
+    activeCardCount: yield* readFolderCardCount(ctx, folder._id),
+    createdAt: folder.createdAt,
+    updatedAt: folder.updatedAt,
+  };
+});
+
+export const readLiveFolders = Effect.fnUntraced(function* (
+  ctx: VaultReader
+): Effect.fn.Return<FolderDoc[]> {
   const { sql } = ctx.vault;
-  return vaultDocuments<FolderDoc>(
+  return yield* vaultDocuments<FolderDoc>(
     ctx.vault,
     folders,
     sql`WHERE deleting_at IS NULL ORDER BY created_at, creation_time, id LIMIT ${MAX_FOLDERS_PER_USER + 1}`
   );
-};
+});
 
-export const listFolders = (ctx: VaultReader): FolderSummary[] =>
-  readLiveFolders(ctx)
-    .sort(
-      (a, b) =>
-        a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) ||
-        a.createdAt - b.createdAt
+export const listFolders = (ctx: VaultReader): Effect.Effect<FolderSummary[]> =>
+  Effect.flatMap(readLiveFolders(ctx), (found) =>
+    Effect.forEach(
+      found.sort(
+        (a, b) =>
+          a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) ||
+          a.createdAt - b.createdAt
+      ),
+      (folder) => folderSummary(ctx, folder)
     )
-    .map((folder) => folderSummary(ctx, folder));
+  );
 
-export const getOwnFolder = (
+export const getOwnFolder = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   folderId: string
-): FolderDoc | null => {
-  const folder = vaultDoc<FolderDoc>(ctx, folders, folderId);
+): Effect.fn.Return<FolderDoc | null> {
+  const folder = yield* vaultDoc<FolderDoc>(ctx, folders, folderId);
   return folder && folder.deletingAt === undefined ? folder : null;
-};
+});
 
-export const requireOwnFolder = (
+export const requireOwnFolder = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   folderId: string
-): FolderDoc => {
-  const folder = getOwnFolder(ctx, folderId);
+): Effect.fn.Return<FolderDoc, ReadError> {
+  const folder = yield* getOwnFolder(ctx, folderId);
   if (!folder) {
-    throw new ReadError({
-      code: "NOT_FOUND",
-      message: FOLDER_ERROR_MESSAGES.NOT_FOUND,
-    });
+    return yield* Effect.fail(
+      new ReadError({
+        code: "NOT_FOUND",
+        message: FOLDER_ERROR_MESSAGES.NOT_FOUND,
+      })
+    );
   }
   return folder;
-};
+});
 
 export interface FolderRuleRunSummary {
   _id: string;
@@ -143,26 +156,28 @@ const ruleRunSummary = (
     now < run.expiresAt,
 });
 
-export const findRuleRun = (
+export const findRuleRun = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "now" | "teakUserId" | "vault">,
   folderId: string,
   runId: string
-): FolderRuleRunSummary | null => {
-  const run = vaultDoc<RuleRunDoc>(ctx, folderRuleRuns, runId);
+): Effect.fn.Return<FolderRuleRunSummary | null> {
+  const run = yield* vaultDoc<RuleRunDoc>(ctx, folderRuleRuns, runId);
   return run && run.folderId === folderId ? ruleRunSummary(run, ctx.now) : null;
-};
+});
 
-export const requireRuleRun = (
+export const requireRuleRun = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "now" | "teakUserId" | "vault">,
   folderId: string,
   runId: string
-): FolderRuleRunSummary => {
-  const run = findRuleRun(ctx, folderId, runId);
+): Effect.fn.Return<FolderRuleRunSummary, ReadError> {
+  const run = yield* findRuleRun(ctx, folderId, runId);
   if (!run) {
-    throw new ReadError({
-      code: "NOT_FOUND",
-      message: FOLDER_ERROR_MESSAGES.RULE_RUN_NOT_FOUND,
-    });
+    return yield* Effect.fail(
+      new ReadError({
+        code: "NOT_FOUND",
+        message: FOLDER_ERROR_MESSAGES.RULE_RUN_NOT_FOUND,
+      })
+    );
   }
   return run;
-};
+});

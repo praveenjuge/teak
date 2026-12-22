@@ -1,4 +1,5 @@
 import type { SignupMethod, SignupPlatform } from "@teak/shared/analytics";
+import { Effect } from "effect";
 import { readSetting, settings } from "../../services/config";
 import type { NewAccount } from "../auth/bootstrap";
 import { startVaultSetup } from "../vault/setup";
@@ -16,11 +17,14 @@ const isInternalAccount = (ctx: WriteContext, email: string) => {
   );
 };
 
-export const setUpNewAccount = (ctx: WriteContext, account: NewAccount) => {
-  startVaultSetup(ctx.vault, ctx.now);
+export const setUpNewAccount = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  account: NewAccount
+) {
+  yield* startVaultSetup(ctx.vault, ctx.now);
   const platform = (account.platform ?? "unknown") as SignupPlatform;
   const method = account.method as SignupMethod | undefined;
-  queueBackendEvent(
+  yield* queueBackendEvent(
     ctx,
     "user_signed_up",
     account.teakUserId,
@@ -34,9 +38,9 @@ export const setUpNewAccount = (ctx: WriteContext, account: NewAccount) => {
       ...(method ? { signup_method: method } : {}),
     }
   );
-  insertDispatch(ctx, {
+  yield* insertDispatch(ctx, {
     kind: "addOnboardingCards",
     key: `addOnboardingCards:${account.teakUserId}`,
     params: { userId: account.teakUserId, createdAt: ctx.now },
   });
-};
+});

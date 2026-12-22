@@ -1,4 +1,5 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, it } from "@teak/effect-test";
+import { Effect } from "effect";
 import type { SessionCaller } from "../reads/context";
 import { serveRead } from "../reads/serve";
 import { fakeAuthKit } from "../test/authKit";
@@ -10,7 +11,7 @@ import {
   userDoc,
 } from "../test/vaultScenario";
 
-const authKit = await fakeAuthKit();
+const authKit = await Effect.runPromise(fakeAuthKit());
 let world: Scenario;
 let session: SessionCaller;
 
@@ -45,61 +46,75 @@ const seeded = {
   }),
 };
 
-beforeAll(async () => {
-  world = await scenario();
-  await world.put("users", [userDoc()]);
-  await world.put("cards", Object.values(seeded));
-  const claims = JSON.parse(atob((await authKit.sign()).split(".")[1] ?? ""));
-  session = {
-    claims,
-    emailVerified: true,
-    owner: { status: "ok", teakUserId: TEAK_USER },
-    sessionId: claims.sid,
-    workosUserId: claims.sub,
-  };
-});
+beforeAll(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      world = yield* scenario();
+      yield* world.put("users", [userDoc()]);
+      yield* world.put("cards", Object.values(seeded));
+      const claims = JSON.parse(
+        atob((yield* Effect.promise(() => authKit.sign())).split(".")[1] ?? "")
+      );
+      session = {
+        claims,
+        emailVerified: true,
+        owner: { status: "ok", teakUserId: TEAK_USER },
+        sessionId: claims.sid,
+        workosUserId: claims.sub,
+      };
+    })
+  )
+);
 
-const read = async (
+const read = Effect.fnUntraced(function* (
   name: string,
   args: unknown = {},
   caller: SessionCaller | null = session
-) => {
-  const response = await serveRead(world.stores, world.env, {
-    kind: "app",
-    name: name as never,
-    body: JSON.stringify(args),
-    requestUrl: "https://teak-api.test/app",
-    session: caller,
-  });
+) {
+  const response = yield* Effect.promise(() =>
+    serveRead(world.stores, world.env, {
+      kind: "app",
+      name: name as never,
+      body: JSON.stringify(args),
+      requestUrl: "https://teak-api.test/app",
+      session: caller,
+    })
+  );
   return { status: response.status, body: JSON.parse(response.body) };
-};
+});
 
 const contents = (body: { content: string }[]) => body.map((c) => c.content);
 
 describe("cards:getCards", () => {
-  test("newest saved first, without trashed, archived or hidden cards", async () => {
-    const { body } = await read("cards:getCards");
-    expect(contents(body)).toEqual([
-      "card 800",
-      "Stay curious.",
-      "card 200",
-      "card 100",
-    ]);
-  });
+  it.live("newest saved first, without trashed, archived or hidden cards", () =>
+    Effect.gen(function* () {
+      const { body } = yield* read("cards:getCards");
+      expect(contents(body)).toEqual([
+        "card 800",
+        "Stay curious.",
+        "card 200",
+        "card 100",
+      ]);
+    })
+  );
 });
 
 describe("cards:getCard and getCardByUrlId", () => {
-  test("a card's detail, hidden or not, and null for another's or a bad ID", async () => {
-    expect(
-      (await read("cards:getCard", { id: seeded.taggedHidden._id })).body
-        .content
-    ).toBe("card 500");
-    expect(
-      (await read("cards:getCardByUrlId", { id: ` ${seeded.plain._id} ` })).body
-        ._id
-    ).toBe(seeded.plain._id);
-    expect(
-      (await read("cards:getCardByUrlId", { id: "nope" })).body
-    ).toBeNull();
-  });
+  it.live(
+    "a card's detail, hidden or not, and null for another's or a bad ID",
+    () =>
+      Effect.gen(function* () {
+        expect(
+          (yield* read("cards:getCard", { id: seeded.taggedHidden._id })).body
+            .content
+        ).toBe("card 500");
+        expect(
+          (yield* read("cards:getCardByUrlId", { id: ` ${seeded.plain._id} ` }))
+            .body._id
+        ).toBe(seeded.plain._id);
+        expect(
+          (yield* read("cards:getCardByUrlId", { id: "nope" })).body
+        ).toBeNull();
+      })
+  );
 });

@@ -4,6 +4,7 @@ import {
   mayHaveCardLinks,
   parseCardLinkIds,
 } from "@teak/shared/cardLinks";
+import { Effect } from "effect";
 import { isDocumentId } from "../reads/appApi";
 import { cardLinks, cards } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
@@ -46,9 +47,12 @@ export const cardLinksMayChange = (
   return mayHaveCardLinks(previous.content) || mayHaveCardLinks(card.content);
 };
 
-const syncCardLinks = (ctx: WriteContext, cardId: string) => {
-  const card = ctx.docs.get<CardDoc>(cards, cardId);
-  const existing = outgoing(ctx, cardId, MAX_CARD_LINKS * 2);
+const syncCardLinks = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  cardId: string
+) {
+  const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
+  const existing = yield* outgoing(ctx, cardId, MAX_CARD_LINKS * 2);
   if (card && ctx.account.deleting) {
     return;
   }
@@ -58,7 +62,7 @@ const syncCardLinks = (ctx: WriteContext, cardId: string) => {
       if (!isCardId(rawId) || rawId === cardId || wanted.has(rawId)) {
         continue;
       }
-      const target = ctx.docs.get<CardDoc>(cards, rawId);
+      const target = yield* ctx.docs.get<CardDoc>(cards, rawId);
       if (target) {
         wanted.add(rawId);
       }
@@ -69,7 +73,7 @@ const syncCardLinks = (ctx: WriteContext, cardId: string) => {
     if (wanted.has(row.toCardId) && !kept.has(row.toCardId)) {
       kept.add(row.toCardId);
     } else {
-      ctx.docs.delete(cardLinks, row._id);
+      yield* ctx.docs.delete(cardLinks, row._id);
     }
   }
   if (!card) {
@@ -77,38 +81,44 @@ const syncCardLinks = (ctx: WriteContext, cardId: string) => {
   }
   for (const toCardId of wanted) {
     if (!kept.has(toCardId)) {
-      ctx.docs.insert(cardLinks, {
+      yield* ctx.docs.insert(cardLinks, {
         createdAt: ctx.now,
         fromCardId: cardId,
         toCardId,
       });
     }
   }
-};
+});
 
-export const scheduleCardLinkSync = (ctx: WriteContext, cardId: string) => {
-  ctx.schedule(() => syncCardLinks(ctx, cardId));
-};
-
-const deleteCardLinksForCard = (ctx: WriteContext, cardId: string) => {
-  const out = outgoing(ctx, cardId, DELETE_PAGE_SIZE);
-  const into = incoming(ctx, cardId, DELETE_PAGE_SIZE - out.length);
-  for (const row of [...out, ...into]) {
-    ctx.docs.delete(cardLinks, row._id);
-  }
-  if (out.length + into.length >= DELETE_PAGE_SIZE) {
-    ctx.schedule(() => deleteCardLinksForCard(ctx, cardId));
-  }
-};
-
-export const scheduleDeletedCardLinkCleanup = (
+export const scheduleCardLinkSync = Effect.fnUntraced(function* (
   ctx: WriteContext,
   cardId: string
-) => {
-  if (
-    outgoing(ctx, cardId, 1).length > 0 ||
-    incoming(ctx, cardId, 1).length > 0
-  ) {
-    ctx.schedule(() => deleteCardLinksForCard(ctx, cardId));
+) {
+  yield* ctx.schedule(syncCardLinks(ctx, cardId));
+});
+
+const deleteCardLinksForCard = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  cardId: string
+): Effect.fn.Return<void> {
+  const out = yield* outgoing(ctx, cardId, DELETE_PAGE_SIZE);
+  const into = yield* incoming(ctx, cardId, DELETE_PAGE_SIZE - out.length);
+  for (const row of [...out, ...into]) {
+    yield* ctx.docs.delete(cardLinks, row._id);
   }
-};
+  if (out.length + into.length >= DELETE_PAGE_SIZE) {
+    yield* ctx.schedule(deleteCardLinksForCard(ctx, cardId));
+  }
+});
+
+export const scheduleDeletedCardLinkCleanup = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  cardId: string
+) {
+  if (
+    (yield* outgoing(ctx, cardId, 1)).length > 0 ||
+    (yield* incoming(ctx, cardId, 1)).length > 0
+  ) {
+    yield* ctx.schedule(deleteCardLinksForCard(ctx, cardId));
+  }
+});

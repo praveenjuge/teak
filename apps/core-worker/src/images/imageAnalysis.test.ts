@@ -1,5 +1,4 @@
-import { describe, expect } from "bun:test";
-import { it } from "@teak/effect-test";
+import { describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import type { CoreEnv as Env } from "../index";
 import { failed, failureText } from "../test/effects";
@@ -287,17 +286,20 @@ it.live("a failed dimensions probe releases an unread image sample", () =>
       })
     );
     const fetched = Promise.withResolvers<void>();
-    const imageFetch = (async (
+    const imageFetch = ((
       _input: RequestInfo | URL,
       init?: RequestInit & { cf?: { image?: { format?: string } } }
-    ) => {
-      if (init?.cf?.image?.format === "json") {
-        await fetched.promise;
-        return Response.json({});
-      }
-      fetched.resolve();
-      return sample;
-    }) as unknown as typeof fetch;
+    ) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          if (init?.cf?.image?.format === "json") {
+            yield* Effect.promise(() => fetched.promise);
+            return Response.json({});
+          }
+          fetched.resolve();
+          return sample;
+        })
+      )) as unknown as typeof fetch;
     expect(
       yield* failureText(
         imageAnalysis(env, KEY, "https://files.teakvault.com", imageFetch)

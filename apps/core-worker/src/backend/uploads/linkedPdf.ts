@@ -74,48 +74,62 @@ type LinkedPdfClaim =
       pdfUrl: string;
     };
 
-const existingDocument = (
+const existingDocument = Effect.fnUntraced(function* (
   ctx: WriteContext,
   row: LinkedPdfDoc
-): string | null => {
+): Effect.fn.Return<string | null> {
   if (row.status !== "done" || !row.cardId) {
     return null;
   }
-  const card = ctx.docs.get<CardDoc>(cards, row.cardId);
+  const card = yield* ctx.docs.get<CardDoc>(cards, row.cardId);
   return card && !card.isDeleted ? card._id : null;
-};
+});
 
-const rowForCard = (ctx: WriteContext, cardId: string) => {
-  const rows = ctx.docs.all<LinkedPdfDoc>(
+const rowForCard = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  cardId: string
+) {
+  const rows = yield* ctx.docs.all<LinkedPdfDoc>(
     linkedPdfs,
     ctx.docs.sql`WHERE source_card_id = ${cardId} LIMIT 2`
   );
   if (rows.length > 1) {
-    throw new Error("unique() query returned more than one result");
+    return yield* Effect.die(
+      new Error("unique() query returned more than one result")
+    );
   }
   return rows[0] ?? null;
-};
+});
 
-const claimLinkedPdf = (ctx: WriteContext, cardId: string): LinkedPdfClaim => {
+const claimLinkedPdf = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  cardId: string
+): Effect.fn.Return<LinkedPdfClaim, ReadError> {
   const card = isDocumentId(cardId)
-    ? ctx.docs.get<CardDoc>(cards, cardId)
+    ? yield* ctx.docs.get<CardDoc>(cards, cardId)
     : null;
   if (!card) {
-    throw refuse("NOT_FOUND", SAVE_PDF_ERROR_MESSAGES.NOT_FOUND);
+    return yield* Effect.fail(
+      refuse("NOT_FOUND", SAVE_PDF_ERROR_MESSAGES.NOT_FOUND)
+    );
   }
   if (card.isDeleted) {
-    throw refuse("CONFLICT", SAVE_PDF_ERROR_MESSAGES.TRASHED);
+    return yield* Effect.fail(
+      refuse("CONFLICT", SAVE_PDF_ERROR_MESSAGES.TRASHED)
+    );
   }
   const pdfUrl = (
     card.metadata as { linkCategory?: { pdfUrl?: string } } | undefined
   )?.linkCategory?.pdfUrl;
   const arxivId = pdfUrl ? parseArxivId(pdfUrl) : null;
   if (card.type !== "link" || !(pdfUrl && arxivId && isArxivPdfUrl(pdfUrl))) {
-    throw refuse("INVALID_INPUT", SAVE_PDF_ERROR_MESSAGES.NO_PDF);
+    return yield* Effect.fail(
+      refuse("INVALID_INPUT", SAVE_PDF_ERROR_MESSAGES.NO_PDF)
+    );
   }
-  const row = rowForCard(ctx, card._id);
+  const row = yield* rowForCard(ctx, card._id);
   if (row && row.pdfUrl === pdfUrl) {
-    const existingId = existingDocument(ctx, row);
+    const existingId = yield* existingDocument(ctx, row);
     if (existingId) {
       return { cardId: existingId, kind: "existing" };
     }
@@ -123,18 +137,22 @@ const claimLinkedPdf = (ctx: WriteContext, cardId: string): LinkedPdfClaim => {
       row.status === "pending" &&
       ctx.now - row.updatedAt < LINKED_PDF_CLAIM_TTL_MS
     ) {
-      throw refuse("IN_PROGRESS", SAVE_PDF_ERROR_MESSAGES.IN_PROGRESS);
+      return yield* Effect.fail(
+        refuse("IN_PROGRESS", SAVE_PDF_ERROR_MESSAGES.IN_PROGRESS)
+      );
     }
   }
-  ensureCardQuotaAvailable(ctx);
-  const allowed = spendLimit(ctx, "savePdf", { key: ctx.teakUserId });
+  yield* ensureCardQuotaAvailable(ctx);
+  const allowed = yield* spendLimit(ctx, "savePdf", { key: ctx.teakUserId });
   if (!allowed.ok) {
-    throw appError({
-      code: "RATE_LIMITED",
-      message: SAVE_PDF_ERROR_MESSAGES.RATE_LIMITED,
-      limit: RATE_LIMIT_CONFIG.savePdf.capacity,
-      retryAt: ctx.now + allowed.retryAfter,
-    } as Value);
+    return yield* Effect.fail(
+      appError({
+        code: "RATE_LIMITED",
+        message: SAVE_PDF_ERROR_MESSAGES.RATE_LIMITED,
+        limit: RATE_LIMIT_CONFIG.savePdf.capacity,
+        retryAt: ctx.now + allowed.retryAfter,
+      } as Value)
+    );
   }
   const claimToken = uuidUnsafe();
   const fileKey =
@@ -148,11 +166,11 @@ const claimLinkedPdf = (ctx: WriteContext, cardId: string): LinkedPdfClaim => {
           fileName: linkedPdfFileName(pdfUrl),
         });
   if (row && row.status !== "done" && row.fileKey !== fileKey) {
-    queueObjectDeletion(ctx, row.fileKey);
+    yield* queueObjectDeletion(ctx, row.fileKey);
   }
   let linkedPdfId: string;
   if (row) {
-    ctx.docs.patch(linkedPdfs, row._id, {
+    yield* ctx.docs.patch(linkedPdfs, row._id, {
       cardId: undefined,
       claimToken,
       fileKey,
@@ -162,7 +180,7 @@ const claimLinkedPdf = (ctx: WriteContext, cardId: string): LinkedPdfClaim => {
     });
     linkedPdfId = row._id;
   } else {
-    linkedPdfId = ctx.docs.insert(linkedPdfs, {
+    linkedPdfId = yield* ctx.docs.insert(linkedPdfs, {
       claimToken,
       createdAt: ctx.now,
       fileKey,
@@ -173,9 +191,9 @@ const claimLinkedPdf = (ctx: WriteContext, cardId: string): LinkedPdfClaim => {
     });
   }
   return { claimToken, fileKey, kind: "claimed", linkedPdfId, pdfUrl };
-};
+});
 
-const completeLinkedPdf = (
+const completeLinkedPdf = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: {
     claimToken: string;
@@ -184,19 +202,23 @@ const completeLinkedPdf = (
     source: "api" | "web";
     storedMimeType: string;
   }
-) => {
-  const row = ctx.docs.get<LinkedPdfDoc>(linkedPdfs, args.linkedPdfId);
+) {
+  const row = yield* ctx.docs.get<LinkedPdfDoc>(linkedPdfs, args.linkedPdfId);
   if (!row) {
-    throw refuse("NOT_FOUND", SAVE_PDF_ERROR_MESSAGES.NOT_FOUND);
+    return yield* Effect.fail(
+      refuse("NOT_FOUND", SAVE_PDF_ERROR_MESSAGES.NOT_FOUND)
+    );
   }
-  const existingId = existingDocument(ctx, row);
+  const existingId = yield* existingDocument(ctx, row);
   if (existingId) {
     return { cardId: existingId, created: false };
   }
   if (row.claimToken !== args.claimToken || row.status !== "pending") {
-    throw refuse("IN_PROGRESS", SAVE_PDF_ERROR_MESSAGES.IN_PROGRESS);
+    return yield* Effect.fail(
+      refuse("IN_PROGRESS", SAVE_PDF_ERROR_MESSAGES.IN_PROGRESS)
+    );
   }
-  const cardId = createUploadedCard(ctx, {
+  const cardId = yield* createUploadedCard(ctx, {
     cardType: "document",
     fileKey: row.fileKey,
     fileName: linkedPdfFileName(row.pdfUrl),
@@ -206,30 +228,30 @@ const completeLinkedPdf = (
     storedFileSize: args.fileSize,
     storedFileType: args.storedMimeType,
   });
-  ctx.docs.patch(linkedPdfs, row._id, {
+  yield* ctx.docs.patch(linkedPdfs, row._id, {
     cardId,
     status: "done",
     updatedAt: ctx.now,
   });
   return { cardId, created: true };
-};
+});
 
-const failLinkedPdf = (
+const failLinkedPdf = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: { claimToken: string; fileKey: string; linkedPdfId: string }
-) => {
-  const row = ctx.docs.get<LinkedPdfDoc>(linkedPdfs, args.linkedPdfId);
+) {
+  const row = yield* ctx.docs.get<LinkedPdfDoc>(linkedPdfs, args.linkedPdfId);
   if (!row || row.fileKey !== args.fileKey) {
-    queueObjectDeletion(ctx, args.fileKey);
+    yield* queueObjectDeletion(ctx, args.fileKey);
     return;
   }
   if (row.status === "pending" && row.claimToken === args.claimToken) {
-    ctx.docs.patch(linkedPdfs, row._id, {
+    yield* ctx.docs.patch(linkedPdfs, row._id, {
       status: "failed",
       updatedAt: ctx.now,
     });
   }
-};
+});
 
 const downloadFailure = (
   result: Extract<FilesLinkedPdfResult, { stored: false }>
@@ -292,7 +314,9 @@ export const saveLinkedPdf = Effect.fn("uploads.saveLinkedPdf")(function* (
 export const LINKED_PDF_WRITES: AccountWrites = {
   "card/saveLinkedPdf:saveLinkedPdf": accountWrite(
     Schema.Struct({ cardId: DocumentId }),
-    (ctx, { cardId }) => saveLinkedPdf(ownerBackground(ctx), cardId, "web")
+    Effect.fnUntraced(function* (ctx, { cardId }) {
+      return yield* saveLinkedPdf(yield* ownerBackground(ctx), cardId, "web");
+    })
   ),
 };
 
@@ -309,7 +333,7 @@ const SAVE_PDF_ERROR_STATUS: Partial<Record<string, number>> = {
  * save makes a `web` card and sends its own analytics event.
  */
 const saveCardPdf: V1Write = Effect.fn("v1.saveCardPdf")(function* (call) {
-  const card = loadCard(call, { includeDeleted: true });
+  const card = yield* loadCard(call, { includeDeleted: true });
   const bg = v1Background(call);
   const fromApp = isTeakApp(call.cardSource);
   const result = yield* saveLinkedPdf(

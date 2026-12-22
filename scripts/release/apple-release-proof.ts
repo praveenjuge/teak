@@ -1,7 +1,13 @@
-import { Console, Effect, FileSystem } from "effect";
+import { Console, Effect, FileSystem, Result } from "effect";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
-import { attempt, parseArguments, readJson, required } from "./release-cli.ts";
-import { parseVersion } from "./release-version.ts";
+import {
+  checked,
+  invalid,
+  parseArguments,
+  readJson,
+  required,
+} from "./release-cli.ts";
+import { releaseVersion } from "./release-version.ts";
 
 const reviewStates = new Set([
   "WAITING_FOR_REVIEW",
@@ -106,15 +112,19 @@ function submissionRecord(payload: AscDocument | undefined) {
   };
 }
 
-function same(actual: unknown, expected: unknown, label: string) {
-  if (required(actual, label) !== required(expected, `expected ${label}`)) {
-    throw new Error(
-      `${label} mismatch: received ${actual}, expected ${expected}.`
-    );
-  }
-}
+const same = (actual: unknown, expected: unknown, label: string) =>
+  Result.gen(function* () {
+    if (
+      (yield* required(actual, label)) !==
+      (yield* required(expected, `expected ${label}`))
+    ) {
+      return yield* invalid(
+        `${label} mismatch: received ${actual}, expected ${expected}.`
+      );
+    }
+  });
 
-export function verifyReleaseProof({
+export const verifyReleaseProof = ({
   versionList,
   versionView,
   build,
@@ -126,101 +136,118 @@ export function verifyReleaseProof({
   submission: AscDocument;
   versionList: AscDocument;
   versionView: AscDocument;
-}) {
-  const version = required(expected.version, "expected version");
-  parseVersion(version);
-  const platform = required(
-    expected.platform,
-    "expected platform"
-  ).toUpperCase();
-  if (!new Set(["IOS", "MAC_OS"]).has(platform)) {
-    throw new Error(`Unsupported platform: ${platform}.`);
-  }
+}) =>
+  Result.gen(function* () {
+    const version = yield* required(expected.version, "expected version");
+    yield* releaseVersion(version);
+    const platform = (yield* required(
+      expected.platform,
+      "expected platform"
+    )).toUpperCase();
+    if (!new Set(["IOS", "MAC_OS"]).has(platform)) {
+      return yield* invalid(`Unsupported platform: ${platform}.`);
+    }
 
-  const listed = versionRecord(versionList);
-  const viewed = versionRecord(versionView);
-  const exactBuild = buildRecord(build);
-  const exactSubmission = submissionRecord(submission);
-  const versionId = required(
-    expected.versionId ?? listed.id ?? viewed.id,
-    "version ID"
-  );
-  const buildId = required(expected.buildId, "expected build ID");
-  const buildNumber = required(expected.buildNumber, "expected build number");
-
-  same(listed.id, versionId, "listed version ID");
-  same(viewed.id, versionId, "viewed version ID");
-  same(listed.version, version, "listed version");
-  if (viewed.version) {
-    same(viewed.version, version, "viewed version");
-  }
-  same(String(listed.platform).toUpperCase(), platform, "listed platform");
-  if (viewed.platform) {
-    same(String(viewed.platform).toUpperCase(), platform, "viewed platform");
-  }
-
-  const state = required(
-    listed.state ?? viewed.state,
-    "release state"
-  ).toUpperCase();
-  if (!reviewStates.has(state)) {
-    throw new Error(
-      `Release state ${state} is not waiting for review or later.`
+    const listed = versionRecord(versionList);
+    const viewed = versionRecord(versionView);
+    const exactBuild = buildRecord(build);
+    const exactSubmission = submissionRecord(submission);
+    const versionId = yield* required(
+      expected.versionId ?? listed.id ?? viewed.id,
+      "version ID"
     );
-  }
-  for (const candidate of [listed.state, viewed.state].filter(Boolean)) {
-    same(String(candidate).toUpperCase(), state, "release state");
-  }
+    const buildId = yield* required(expected.buildId, "expected build ID");
+    const buildNumber = yield* required(
+      expected.buildNumber,
+      "expected build number"
+    );
 
-  same(listed.releaseType, "AFTER_APPROVAL", "release type");
-  if (viewed.releaseType) {
-    same(viewed.releaseType, "AFTER_APPROVAL", "viewed release type");
-  }
-  same(viewed.buildId, buildId, "attached build ID");
-  if (viewed.buildNumber) {
-    same(viewed.buildNumber, buildNumber, "attached build number");
-  }
-  same(exactBuild.id, buildId, "exact build ID");
-  same(exactBuild.buildNumber, buildNumber, "exact build number");
-  same(exactBuild.version, version, "exact build marketing version");
-  same(
-    String(exactBuild.platform).toUpperCase(),
-    platform,
-    "exact build platform"
-  );
-  same(exactBuild.processingState, "VALID", "build processing state");
+    yield* same(listed.id, versionId, "listed version ID");
+    yield* same(viewed.id, versionId, "viewed version ID");
+    yield* same(listed.version, version, "listed version");
+    if (viewed.version) {
+      yield* same(viewed.version, version, "viewed version");
+    }
+    yield* same(
+      String(listed.platform).toUpperCase(),
+      platform,
+      "listed platform"
+    );
+    if (viewed.platform) {
+      yield* same(
+        String(viewed.platform).toUpperCase(),
+        platform,
+        "viewed platform"
+      );
+    }
 
-  const submissionId = required(expected.submissionId, "submission ID");
-  same(exactSubmission.id, submissionId, "exact submission ID");
-  same(exactSubmission.versionId, versionId, "submission version ID");
-  same(
-    String(exactSubmission.platform).toUpperCase(),
-    platform,
-    "submission platform"
-  );
-  const submissionState = required(
-    exactSubmission.state,
-    "submission state"
-  ).toUpperCase();
-  if (["WAITING_FOR_REVIEW", "IN_REVIEW"].includes(state)) {
-    same(submissionState, state, "in-flight submission state");
-  }
+    const state = (yield* required(
+      listed.state ?? viewed.state,
+      "release state"
+    )).toUpperCase();
+    if (!reviewStates.has(state)) {
+      return yield* invalid(
+        `Release state ${state} is not waiting for review or later.`
+      );
+    }
+    for (const candidate of [listed.state, viewed.state].filter(Boolean)) {
+      yield* same(String(candidate).toUpperCase(), state, "release state");
+    }
 
-  return {
-    version,
-    platform,
-    versionId,
-    state,
-    releaseType: "AFTER_APPROVAL",
-    buildId,
-    buildNumber,
-    processingState: "VALID",
-    submissionId,
-    submissionState,
-  };
-}
+    yield* same(listed.releaseType, "AFTER_APPROVAL", "release type");
+    if (viewed.releaseType) {
+      yield* same(viewed.releaseType, "AFTER_APPROVAL", "viewed release type");
+    }
+    yield* same(viewed.buildId, buildId, "attached build ID");
+    if (viewed.buildNumber) {
+      yield* same(viewed.buildNumber, buildNumber, "attached build number");
+    }
+    yield* same(exactBuild.id, buildId, "exact build ID");
+    yield* same(exactBuild.buildNumber, buildNumber, "exact build number");
+    yield* same(exactBuild.version, version, "exact build marketing version");
+    yield* same(
+      String(exactBuild.platform).toUpperCase(),
+      platform,
+      "exact build platform"
+    );
+    yield* same(exactBuild.processingState, "VALID", "build processing state");
 
-export type ReleaseProof = ReturnType<typeof verifyReleaseProof>;
+    const submissionId = yield* required(
+      expected.submissionId,
+      "submission ID"
+    );
+    yield* same(exactSubmission.id, submissionId, "exact submission ID");
+    yield* same(exactSubmission.versionId, versionId, "submission version ID");
+    yield* same(
+      String(exactSubmission.platform).toUpperCase(),
+      platform,
+      "submission platform"
+    );
+    const submissionState = (yield* required(
+      exactSubmission.state,
+      "submission state"
+    )).toUpperCase();
+    if (["WAITING_FOR_REVIEW", "IN_REVIEW"].includes(state)) {
+      yield* same(submissionState, state, "in-flight submission state");
+    }
+
+    return {
+      version,
+      platform,
+      versionId,
+      state,
+      releaseType: "AFTER_APPROVAL",
+      buildId,
+      buildNumber,
+      processingState: "VALID",
+      submissionId,
+      submissionState,
+    };
+  });
+
+type Success<Answer> =
+  Answer extends Result.Result<infer A, unknown> ? A : never;
+export type ReleaseProof = Success<ReturnType<typeof verifyReleaseProof>>;
 
 const main = Effect.fn("appleReleaseProof")(function* (argv: string[]) {
   const fs = yield* FileSystem.FileSystem;
@@ -234,7 +261,7 @@ const main = Effect.fn("appleReleaseProof")(function* (argv: string[]) {
       message: "Expected the verify or phase command.",
     });
   }
-  const values = yield* attempt(() => parseArguments(args));
+  const values = yield* checked(parseArguments(args));
   const inputs = yield* Effect.all({
     versionList: readJson<AscDocument>(values["version-list"], "version list"),
     versionView: readJson<AscDocument>(values["version-view"], "version view"),
@@ -242,7 +269,7 @@ const main = Effect.fn("appleReleaseProof")(function* (argv: string[]) {
     submission: readJson<AscDocument>(values.submission, "exact submission"),
     expected: readJson<ExpectedRelease>(values.expected, "expected release"),
   });
-  const proof = yield* attempt(() => verifyReleaseProof(inputs));
+  const proof = yield* checked(verifyReleaseProof(inputs));
   const output = `${JSON.stringify(proof, null, 2)}\n`;
   if (values.output) {
     yield* fs.writeFileString(values.output, output, { mode: 0o600 });

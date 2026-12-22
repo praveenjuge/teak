@@ -9,13 +9,14 @@ import type {
   ReadEnv,
   SessionCaller,
 } from "../reads/context";
-import { refuse, type WriteContext } from "../writes/context";
+import { refuse } from "../writes/context";
+import type { VaultWork } from "../writes/run";
 
 // App functions whose truth is in D1 or another service, not the vault: API
 // keys, Save by email's switch, billing links, signed-in devices, connected
 // apps and account deletion. Each runs inside the owner's vault Durable Object,
-// as card writes do, but as an async handler: it reads and writes D1 and calls
-// WorkOS or Polar itself, and reaches the vault only through `vault()`, a write
+// as card writes do, but outside its transaction: it reads and writes D1 and calls
+// WorkOS or Polar itself, and reaches the vault only through `writing()`, a write
 // of its own for what is kept per user (rate-limit buckets, the outbox). A D1
 // statement and a vault write commit separately, so each handler orders them so
 // a failure leaves nothing half done that a retry can't finish.
@@ -44,14 +45,13 @@ export interface AccountContext {
   /** The verified session; null for a signed-out call. */
   session: SessionCaller | null;
   teakUserId: string | null;
-  vault: <T>(work: (ctx: WriteContext) => T) => Promise<T>;
   /**
-   * `vault` as an Effect: refused signed out, failing with D1's error when
-   * the write's own D1 reads fail; what `work` throws is a defect.
+   * A write in the owner's vault: refused signed out, failing with D1's
+   * error when the write's own D1 reads fail, or with what `work` refuses.
    */
-  writing: <T>(
-    work: (ctx: WriteContext) => T
-  ) => Effect.Effect<T, ReadError | GlobalDatabaseFailed>;
+  writing: <A, E>(
+    work: VaultWork<A, E>
+  ) => Effect.Effect<A, E | ReadError | GlobalDatabaseFailed>;
 }
 
 export type AccountOutcome = Effect.Effect<unknown, unknown>;

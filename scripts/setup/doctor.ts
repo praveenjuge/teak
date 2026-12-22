@@ -14,7 +14,15 @@
  * never fail the report.
  */
 
-import { Console, Data, Effect, FileSystem, Option, Path } from "effect";
+import {
+  Console,
+  Data,
+  Effect,
+  FileSystem,
+  Option,
+  Path,
+  Result,
+} from "effect";
 import {
   checkBunVersion,
   checkNodeVersion,
@@ -73,15 +81,13 @@ export class DoctorUsage extends Data.TaggedError("DoctorUsage")<{
 export const parseDoctorArgs = (
   argv: string[]
 ): Effect.Effect<DoctorOptions, DoctorUsage> =>
-  Effect.try({
-    try: () => parseArgv(argv),
-    catch: (error) =>
-      new DoctorUsage({
-        message: error instanceof Error ? error.message : String(error),
-      }),
-  });
+  Effect.fromResult(parseArgv(argv));
 
-const parseArgv = (argv: string[]): DoctorOptions => {
+const refuse = (message: string) => Result.fail(new DoctorUsage({ message }));
+
+const parseArgv = (
+  argv: string[]
+): Result.Result<DoctorOptions, DoctorUsage> => {
   let json = false;
   let target: DoctorTarget = "web";
   const args = argv.slice(2);
@@ -93,21 +99,21 @@ const parseArgv = (argv: string[]): DoctorOptions => {
     } else if (arg === "--target") {
       const value = args[++i];
       if (!(DOCTOR_TARGETS as readonly string[]).includes(value ?? "")) {
-        throw new Error(
+        return refuse(
           `Unknown --target "${value ?? ""}" (expected ${DOCTOR_TARGETS.join(", ")})`
         );
       }
       target = value as DoctorTarget;
     } else if (arg === "--help" || arg === "-h") {
-      throw new Error("help");
+      return refuse("help");
     } else {
-      throw new Error(
+      return refuse(
         `Unknown argument "${arg}" (usage: bun run doctor [--json] [--target <target>])`
       );
     }
     i++;
   }
-  return { json, target };
+  return Result.succeed({ json, target });
 };
 
 export const DOCTOR_USAGE =

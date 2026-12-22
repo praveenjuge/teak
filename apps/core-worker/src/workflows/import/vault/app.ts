@@ -63,24 +63,26 @@ interface UploadResult {
   uploadedParts: number[];
 }
 
-const validateSource = (
+const validateSource = Effect.fnUntraced(function* (
   mode: ImportMode,
   fileName: string,
   fileSize: number
-) => {
+) {
   if (
     !fileName.trim() ||
     fileName.length > 255 ||
     !Number.isSafeInteger(fileSize) ||
     fileSize <= 0
   ) {
-    throw refuse("INVALID_FILE", "Import file is invalid");
+    return yield* Effect.fail(refuse("INVALID_FILE", "Import file is invalid"));
   }
   const source = IMPORT_SOURCES[mode];
   if (!importFileMatches(mode, fileName)) {
-    throw refuse(
-      "INVALID_FILE",
-      `Choose a ${source.extensions.join(" or ")} file from ${source.title}`
+    return yield* Effect.fail(
+      refuse(
+        "INVALID_FILE",
+        `Choose a ${source.extensions.join(" or ")} file from ${source.title}`
+      )
     );
   }
   const maxBytes = importMaxBytes(mode, fileName);
@@ -89,12 +91,11 @@ const validateSource = (
       maxBytes >= 1024 ** 3
         ? `${maxBytes / 1024 ** 3} GiB`
         : `${maxBytes / 1024 ** 2} MiB`;
-    throw refuse(
-      "FILE_TOO_LARGE",
-      `${source.title} files are limited to ${limit}`
+    return yield* Effect.fail(
+      refuse("FILE_TOO_LARGE", `${source.title} files are limited to ${limit}`)
     );
   }
-};
+});
 
 const totalParts = (fileSize: number) =>
   Math.ceil(fileSize / IMPORT_PART_BYTES);
@@ -145,7 +146,7 @@ const createImportUpload = Effect.fn("import.createUpload")(function* (
   }
 ) {
   const { teakUserId: userId } = yield* owner(ctx);
-  validateSource(args.mode, args.fileName, args.fileSize);
+  yield* validateSource(args.mode, args.fileName, args.fileSize);
   const sourceKey = buildCardObjectKey({
     envPrefix: parseFilesKeyPrefix(ctx.env.R2_KEY_PREFIX),
     userId,
@@ -190,11 +191,13 @@ const resumeImportUpload = Effect.fn("import.resumeUpload")(function* (
   args: { fileLastModified: number; fileName: string; fileSize: number }
 ) {
   yield* owner(ctx);
-  const upload = yield* ctx.writing((write) => {
-    const job = findUploadForUser(write);
-    const session = job && importSession(write, job._id);
-    return job && session ? { job, session } : null;
-  });
+  const upload = yield* ctx.writing(
+    Effect.fnUntraced(function* (write) {
+      const job = yield* findUploadForUser(write);
+      const session = job && (yield* importSession(write, job._id));
+      return job && session ? { job, session } : null;
+    })
+  );
   if (!upload) {
     return yield* Effect.fail(
       refuse("NO_UPLOAD", "No resumable import was found")
@@ -231,27 +234,31 @@ const resumeImportUpload = Effect.fn("import.resumeUpload")(function* (
 });
 
 /** The recorded parts, checked against the file before R2 joins them. */
-const completeParts = (session: SessionDoc) => {
+const completeParts = Effect.fnUntraced(function* (session: SessionDoc) {
   const { parts } = session;
   const expected = totalParts(session.fileSize);
   if (
     parts.length !== expected ||
     parts.some((part, index) => part.partNumber !== index + 1)
   ) {
-    throw refuse("INCOMPLETE_UPLOAD", "Not all upload parts are present");
+    return yield* Effect.fail(
+      refuse("INCOMPLETE_UPLOAD", "Not all upload parts are present")
+    );
   }
   const recordedSize = parts.reduce((sum, part) => sum + part.size, 0);
   if (
     recordedSize !== session.fileSize ||
     parts.slice(0, -1).some((part) => part.size !== IMPORT_PART_BYTES)
   ) {
-    throw refuse(
-      "INVALID_UPLOAD",
-      "Uploaded part sizes do not match the selected file"
+    return yield* Effect.fail(
+      refuse(
+        "INVALID_UPLOAD",
+        "Uploaded part sizes do not match the selected file"
+      )
     );
   }
   return parts;
-};
+});
 
 /**
  * `completeImportUpload`: R2 joins the parts, and the job is queued for
@@ -267,7 +274,7 @@ const completeImportUpload = Effect.fn("import.completeUpload")(function* (
     return yield* Effect.fail(new Error("Import upload not found"));
   }
   const { job, session } = upload;
-  const parts = completeParts(session);
+  const parts = yield* completeParts(session);
   const { uploadId } = session;
   const claim = yield* ctx.writing((write) =>
     claimCompletion(write, { jobId, uploadId })
@@ -282,11 +289,13 @@ const completeImportUpload = Effect.fn("import.completeUpload")(function* (
       })
     );
     if (completion.kind !== "ok" || completion.data.size !== job.fileSize) {
-      yield* ctx.writing((write) => {
-        if (holdsCompletionClaim(write, jobId, claim)) {
-          queueObjectDeletion(write, [job.sourceKey]);
-        }
-      });
+      yield* ctx.writing(
+        Effect.fnUntraced(function* (write) {
+          if (yield* holdsCompletionClaim(write, jobId, claim)) {
+            yield* queueObjectDeletion(write, [job.sourceKey]);
+          }
+        })
+      );
       return yield* Effect.fail(
         refuse("INVALID_UPLOAD", "Completed upload size is invalid")
       );
@@ -334,12 +343,12 @@ const signReportUrl = Effect.fnUntraced(function* (
 ) {
   const secret = ctx.env.FILES_SIGNING_SECRET;
   if (!secret) {
-    throw new Error("files_worker_not_configured");
+    return yield* Effect.die(new Error("files_worker_not_configured"));
   }
   assertKeyInNamespace(ctx.env, key);
   const base = ctx.env.FILES_BASE;
   if (!base) {
-    throw new Error("files_worker_not_configured");
+    return yield* Effect.die(new Error("files_worker_not_configured"));
   }
   const response = {
     contentDisposition: 'attachment; filename="teak-import-report.txt"',

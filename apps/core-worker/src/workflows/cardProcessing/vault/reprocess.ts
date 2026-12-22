@@ -1,6 +1,6 @@
 import type { Doc } from "@teak/api/appApi/model";
 import type { FilesImageRendition } from "@teak/shared/files/images";
-import { Effect, Result, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import {
   type AccountWrites,
   accountWrite,
@@ -29,51 +29,53 @@ const RERUN_AI_LIMIT_MESSAGES: Record<ReprocessLimitName, string> = {
     "You've refreshed a lot of cards. Wait a minute and try again.",
 };
 
-const spendCardReprocessLimits = (ctx: WriteContext, cardId: string) => {
+const spendCardReprocessLimits = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  cardId: string
+) {
   const perCard = { key: cardId };
   const account = { key: ctx.teakUserId };
   const messages = RERUN_AI_LIMIT_MESSAGES;
-  assertReprocessAllowed(
+  yield* assertReprocessAllowed(
     ctx,
     "cardReprocessPerCard",
-    checkLimit(ctx, "cardReprocessPerCard", perCard),
+    yield* checkLimit(ctx, "cardReprocessPerCard", perCard),
     messages
   );
-  assertReprocessAllowed(
+  yield* assertReprocessAllowed(
     ctx,
     "cardReprocess",
-    checkLimit(ctx, "cardReprocess", account),
+    yield* checkLimit(ctx, "cardReprocess", account),
     messages
   );
-  assertReprocessAllowed(
+  yield* assertReprocessAllowed(
     ctx,
     "cardReprocessPerCard",
-    spendLimit(ctx, "cardReprocessPerCard", perCard),
+    yield* spendLimit(ctx, "cardReprocessPerCard", perCard),
     messages
   );
-  assertReprocessAllowed(
+  yield* assertReprocessAllowed(
     ctx,
     "cardReprocess",
-    spendLimit(ctx, "cardReprocess", account),
+    yield* spendLimit(ctx, "cardReprocess", account),
     messages
   );
-};
+});
 
-export const reprocessCardForUser = (
+export const reprocessCardForUser = Effect.fnUntraced(function* (
   ctx: WriteContext,
   cardId: string
-): { cardId: string; requestedAt: number } => {
-  const card = loadOwnedCard(ctx, cardId);
+): Effect.fn.Return<{ cardId: string; requestedAt: number }, ReadError> {
+  const card = yield* loadOwnedCard(ctx, cardId);
   if (card.isDeleted) {
-    throw refuse(
-      "CONFLICT",
-      "Restore this card from Trash before refreshing it"
+    return yield* Effect.fail(
+      refuse("CONFLICT", "Restore this card from Trash before refreshing it")
     );
   }
-  spendCardReprocessLimits(ctx, cardId);
-  queueCardProcessing(ctx, cardId, { refresh: true, reset: true });
+  yield* spendCardReprocessLimits(ctx, cardId);
+  yield* queueCardProcessing(ctx, cardId, { refresh: true, reset: true });
   return { cardId, requestedAt: ctx.now };
-};
+});
 
 const REPROCESS_REFUSAL_CODES = new Set([
   "CONFLICT",
@@ -115,16 +117,11 @@ export const PROCESSING_APP_WRITES: AppWrites = {
   "cards:reprocessCard": appWrite(
     Schema.Struct({ cardId: DocumentId }),
     (ctx, { cardId }) =>
-      Result.try(() => ({
-        status: "queued" as const,
-        ...reprocessCardForUser(ctx, cardId),
-      })).pipe(
-        Result.getOrElse((error) => {
+      reprocessCardForUser(ctx, cardId).pipe(
+        Effect.map((queued) => ({ status: "queued" as const, ...queued })),
+        Effect.catch((error) => {
           const refusal = reprocessRefusal(error);
-          if (!refusal) {
-            throw error;
-          }
-          return refusal;
+          return refusal ? Effect.succeed(refusal) : Effect.fail(error);
         })
       )
   ),
@@ -162,7 +159,7 @@ export const PROCESSING_ACCOUNT_WRITES: AccountWrites = {
     (ctx, args) =>
       Effect.gen(function* () {
         yield* owner(ctx);
-        const card = readOwnCard(ctx.read, args.cardId);
+        const card = yield* readOwnCard(ctx.read, args.cardId);
         if (!card) {
           return yield* Effect.fail(failure("Unauthorized media refresh"));
         }

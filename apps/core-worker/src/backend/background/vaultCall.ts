@@ -1,10 +1,11 @@
 import type { Value } from "@teak/api/appApi/wireValue";
 import { Effect } from "effect";
-import { tryCall } from "../../boundary/call";
 import type { WorkflowRpcGuard } from "../../protocol";
+import { GlobalDatabaseFailed } from "../../services/globalDatabase";
 import { ReadError } from "../reads/appApi";
 import { vaultRows } from "../vault/vaultSql";
 import type { WriteContext } from "../writes/context";
+import { thrownBy } from "./causeMessage";
 import type { BackgroundContext } from "./context";
 
 // What a Workflow's call into its account's vault runs with. Each pipeline
@@ -16,7 +17,7 @@ import type { BackgroundContext } from "./context";
 export interface VaultCall {
   bg: BackgroundContext;
   guard?: WorkflowRpcGuard;
-  settled: () => Promise<void>;
+  settled: Effect.Effect<void>;
 }
 
 export class VaultCallError extends Error {
@@ -54,29 +55,36 @@ const refusal = (error: unknown): VaultCallError => {
   );
 };
 
-export const checkGuard = (ctx: WriteContext, guard: WorkflowRpcGuard) => {
-  const [row] = vaultRows<{ processingRev: number | null }>(
+export const checkGuard = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  guard: WorkflowRpcGuard
+) {
+  const [row] = yield* vaultRows<{ processingRev: number | null }>(
     ctx.vault.sql<{
       processingRev: number | null;
     }>`SELECT processing_rev AS "processingRev" FROM cards WHERE id = ${guard.cardId} LIMIT 1`
   );
   if (!row) {
-    throw new VaultCallError("card_missing", { code: "card_missing" });
+    return yield* Effect.fail(
+      new VaultCallError("card_missing", { code: "card_missing" })
+    );
   }
   if ((row.processingRev ?? 0) !== guard.rev) {
-    throw new VaultCallError("stale_processing_revision", {
-      code: "stale_processing_revision",
-    });
+    return yield* Effect.fail(
+      new VaultCallError("stale_processing_revision", {
+        code: "stale_processing_revision",
+      })
+    );
   }
-};
+});
 
 export interface InVaultOptions<P> {
   guarded?: boolean;
   /**
-   * Work that must await (D1) before the transaction opens; `work` gets
+   * Work that waits (D1) before the transaction opens; `work` gets
    * what it answers.
    */
-  prepare?: (bg: BackgroundContext) => Promise<P>;
+  prepare?: (bg: BackgroundContext) => Effect.Effect<P, unknown>;
 }
 
 /**
@@ -84,9 +92,9 @@ export interface InVaultOptions<P> {
  * a refusal fails with a `VaultCallError`. The vault arms its alarm after
  * every call, done or refused.
  */
-export const vaultCallWrite = <T, P = undefined>(
+export const vaultCallWrite = <T, E, P = undefined>(
   call: VaultCall,
-  work: (ctx: WriteContext, prepared: P) => T,
+  work: (ctx: WriteContext, prepared: P) => Effect.Effect<T, E>,
   { guarded = false, prepare }: InVaultOptions<P> = {}
 ): Effect.Effect<T, VaultCallError> =>
   Effect.gen(function* () {
@@ -96,35 +104,39 @@ export const vaultCallWrite = <T, P = undefined>(
         new VaultCallError("This call needs the run's guard", {})
       );
     }
-    const prepared = (yield* tryCall({
-      try: () => prepare?.(call.bg),
-      catch: refusal,
-    })) as P;
+    const prepared = (yield* (
+      (prepare?.(call.bg) ?? Effect.void) as Effect.Effect<unknown, unknown>
+    ).pipe(
+      Effect.catchCause((cause) => Effect.fail(refusal(thrownBy(cause))))
+    )) as P;
     return yield* call.bg
-      .writing((ctx) => {
-        if (guard) {
-          checkGuard(ctx, guard);
-        }
-        return work(ctx, prepared);
-      })
+      .writing(
+        Effect.fnUntraced(function* (ctx) {
+          if (guard) {
+            yield* checkGuard(ctx, guard);
+          }
+          return yield* work(ctx, prepared);
+        })
+      )
       .pipe(
-        Effect.catchTag("GlobalDatabaseFailed", (failed) =>
-          Effect.fail(refusal(failed.cause))
+        Effect.mapError((failed) =>
+          refusal(
+            failed instanceof GlobalDatabaseFailed ? failed.cause : failed
+          )
         ),
-        // A refusal thrown inside the transaction, or any other throw.
         Effect.catchDefect((defect) => Effect.fail(refusal(defect)))
       );
-  }).pipe(Effect.ensuring(Effect.promise(() => call.settled())));
+  }).pipe(Effect.ensuring(call.settled));
 
 /** `vaultCallWrite` as a Promise; a refusal throws a `VaultCallError`. */
-export const inVault = <T, P = undefined>(
+export const inVault = <T, E, P = undefined>(
   call: VaultCall,
-  work: (ctx: WriteContext, prepared: P) => T,
+  work: (ctx: WriteContext, prepared: P) => Effect.Effect<T, E>,
   options: InVaultOptions<P> = {}
 ): Promise<T> => Effect.runPromise(vaultCallWrite(call, work, options));
 
-export const guarded = <T, P = undefined>(
+export const guarded = <T, E, P = undefined>(
   call: VaultCall,
-  work: (ctx: WriteContext, prepared: P) => T,
+  work: (ctx: WriteContext, prepared: P) => Effect.Effect<T, E>,
   options: Omit<InVaultOptions<P>, "guarded"> = {}
 ): Promise<T> => inVault(call, work, { ...options, guarded: true });

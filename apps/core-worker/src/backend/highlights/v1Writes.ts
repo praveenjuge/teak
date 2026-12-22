@@ -38,12 +38,17 @@ const createdAnswer = (result: CreateHighlightResult) => ({
   body: { ...serializeHighlight(result.highlight), merged: result.merged },
 });
 
-const highlightArticle = (call: V1WriteCall, cardId: string) => {
-  const card = readOwnCard(call.read, cardId);
+const highlightArticle = Effect.fnUntraced(function* (
+  call: V1WriteCall,
+  cardId: string
+) {
+  const card = yield* readOwnCard(call.read, cardId);
   if (!card) {
-    throw refuse("NOT_FOUND", HIGHLIGHT_ERROR_MESSAGES.CARD_NOT_FOUND);
+    return yield* Effect.fail(
+      refuse("NOT_FOUND", HIGHLIGHT_ERROR_MESSAGES.CARD_NOT_FOUND)
+    );
   }
-  const article = highlightableArticle(card);
+  const article = yield* highlightableArticle(card);
   return {
     cardId: card._id,
     imageCount: article.imageKeys.length,
@@ -54,7 +59,7 @@ const highlightArticle = (call: V1WriteCall, cardId: string) => {
       card.metadata?.linkPreview?.title ??
       undefined,
   };
-};
+});
 
 /**
  * POST /v1/cards/{cardId}/highlights: finds the quote in the card's saved
@@ -65,10 +70,8 @@ const highlightArticle = (call: V1WriteCall, cardId: string) => {
  */
 const createCardHighlight: V1Write = Effect.fn("v1.createHighlight")(
   function* (call) {
-    const { articleKey, end, note, prefix, quote, start, suffix } = decodeInput(
-      HighlightCreateRequest,
-      call.body
-    );
+    const { articleKey, end, note, prefix, quote, start, suffix } =
+      yield* decodeInput(HighlightCreateRequest, call.body);
     const span =
       articleKey === undefined || start === undefined || end === undefined
         ? null
@@ -91,7 +94,7 @@ const createCardHighlight: V1Write = Effect.fn("v1.createHighlight")(
         )
       );
     }
-    const source = highlightArticle(call, call.params.cardId ?? "");
+    const source = yield* highlightArticle(call, call.params.cardId ?? "");
     const text = yield* storedText(call.read.env, source.textKey).pipe(
       Effect.flatMap((stored) =>
         Effect.try(() =>
@@ -151,7 +154,7 @@ const createCardHighlight: V1Write = Effect.fn("v1.createHighlight")(
 /** PATCH /v1/highlights/{highlightId}: a note, or null to clear it. */
 const updateHighlight: V1Write = Effect.fn("v1.updateHighlight")(
   function* (call) {
-    const { note } = decodeInput(HighlightUpdateRequest, call.body);
+    const { note } = yield* decodeInput(HighlightUpdateRequest, call.body);
     const highlight = yield* vaultWrite(call.stores, call.prepare, (ctx) =>
       updateHighlightNote(
         ctx,

@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { appReadAnswer } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
@@ -64,23 +64,29 @@ const searchDocument = (card: (typeof appleCards)[number], text: string) =>
     cardCreationTime: card._creationTime,
   });
 
-beforeAll(async () => {
-  world = await scenario();
-  await world.put("cards", [...appleCards, fileCard, ...trashedNotes]);
-  await world.put("cardSearchDocuments", [
-    ...appleCards.map((card) => searchDocument(card, card.content as string)),
-    searchDocument(fileCard, "Guide.pdf"),
-  ]);
-  await world.put("cardTextContents", [
-    doc("cardTextContents", {
-      cardId: fileCard._id,
-      kind: "document",
-      text: "An apple orchard guide",
-      charCount: 22,
-      truncated: false,
-    }),
-  ]);
-});
+beforeAll(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      world = yield* scenario();
+      yield* world.put("cards", [...appleCards, fileCard, ...trashedNotes]);
+      yield* world.put("cardSearchDocuments", [
+        ...appleCards.map((card) =>
+          searchDocument(card, card.content as string)
+        ),
+        searchDocument(fileCard, "Guide.pdf"),
+      ]);
+      yield* world.put("cardTextContents", [
+        doc("cardTextContents", {
+          cardId: fileCard._id,
+          kind: "document",
+          text: "An apple orchard guide",
+          charCount: 22,
+          truncated: false,
+        }),
+      ]);
+    })
+  )
+);
 
 const context = (): ReadContext => ({
   ...world.stores,
@@ -91,16 +97,17 @@ const context = (): ReadContext => ({
   teakUserId: TEAK_USER,
 });
 
-const call = async <T>(name: keyof typeof SEARCH_READS, args: unknown) => {
+const call = Effect.fnUntraced(function* <T>(
+  name: keyof typeof SEARCH_READS,
+  args: unknown
+) {
   const read = SEARCH_READS[name];
   if (!read) {
     throw new Error(`no read ${name}`);
   }
-  const answer = await Effect.runPromise(
-    appReadAnswer(read, context(), JSON.stringify(args))
-  );
+  const answer = yield* appReadAnswer(read, context(), JSON.stringify(args));
   return { status: answer.status, body: JSON.parse(answer.body) as T };
-};
+});
 
 interface Page {
   continueCursor: string | null;
@@ -119,44 +126,54 @@ const TOO_BROAD = {
 };
 
 describe("a search past the index's 1,024 results", () => {
-  test("searchCards fails too broad when its filters leave too few", async () => {
-    const answer = await call("cards:searchCards", {
-      searchQuery: "apple",
-      createdAtRange: recentRange,
-    });
-    expect(answer).toEqual({ status: 400, body: TOO_BROAD });
-  });
+  it.live("searchCards fails too broad when its filters leave too few", () =>
+    Effect.gen(function* () {
+      const answer = yield* call("cards:searchCards", {
+        searchQuery: "apple",
+        createdAtRange: recentRange,
+      });
+      expect(answer).toEqual({ status: 400, body: TOO_BROAD });
+    })
+  );
 
-  test("the paginated search retries without filters, and adds no file text", async () => {
-    const answer = await call<Page>("cards:searchCardsPaginated", {
-      searchQuery: "apple",
-      createdAtRange: recentRange,
-      paginationOpts: { numItems: 50, cursor: null },
-    });
-    expect(answer.status).toBe(200);
-    // The file card is in range and holds "apple", but the retry filled
-    // every slot from the index, so its text is never read.
-    expect(answer.body.page.map((card) => card._id).sort()).toEqual(
-      recent.map((card) => card._id).sort()
-    );
-  });
+  it.live(
+    "the paginated search retries without filters, and adds no file text",
+    () =>
+      Effect.gen(function* () {
+        const answer = yield* call<Page>("cards:searchCardsPaginated", {
+          searchQuery: "apple",
+          createdAtRange: recentRange,
+          paginationOpts: { numItems: 50, cursor: null },
+        });
+        expect(answer.status).toBe(200);
+        // The file card is in range and holds "apple", but the retry filled
+        // every slot from the index, so its text is never read.
+        expect(answer.body.page.map((card) => card._id).sort()).toEqual(
+          recent.map((card) => card._id).sort()
+        );
+      })
+  );
 
-  test("a search that fits finds file text", async () => {
-    const answer = await call<Page>("cards:searchCardsPaginated", {
-      searchQuery: "orchard",
-      paginationOpts: { numItems: 50, cursor: null },
-    });
-    expect(answer.body.page.map((card) => card._id)).toEqual([fileCard._id]);
-  });
+  it.live("a search that fits finds file text", () =>
+    Effect.gen(function* () {
+      const answer = yield* call<Page>("cards:searchCardsPaginated", {
+        searchQuery: "orchard",
+        paginationOpts: { numItems: 50, cursor: null },
+      });
+      expect(answer.body.page.map((card) => card._id)).toEqual([fileCard._id]);
+    })
+  );
 });
 
 describe("trashCount", () => {
-  test("stops once it has read 8 MiB of trashed cards", async () => {
-    const { body } = await call<{ count: number; more: boolean }>(
-      "cards:trashCount",
-      {}
-    );
-    // About 600 KB each: the 14th card passes 8 MiB.
-    expect(body).toEqual({ count: 14, more: true });
-  });
+  it.live("stops once it has read 8 MiB of trashed cards", () =>
+    Effect.gen(function* () {
+      const { body } = yield* call<{ count: number; more: boolean }>(
+        "cards:trashCount",
+        {}
+      );
+      // About 600 KB each: the 14th card passes 8 MiB.
+      expect(body).toEqual({ count: 14, more: true });
+    })
+  );
 });

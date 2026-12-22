@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { Effect, Stream } from "effect";
+import { it } from "@teak/effect-test";
+import { Effect, Result, Stream } from "effect";
 import {
   bulkItems,
   getUploadFileInfo,
@@ -42,36 +43,46 @@ describe("teak cli formatting", () => {
     }
   });
 
-  test("rejects unknown and oversized files before network calls", async () => {
-    const unknownPath = join(fixtureDirectory, "unknown.riv");
-    writeFileSync(unknownPath, "riv");
-    await expect(runNode(getUploadFileInfo(unknownPath))).rejects.toThrow(
-      "unsupported file type"
-    );
+  it.live("rejects unknown and oversized files before network calls", () =>
+    Effect.gen(function* () {
+      const unknownPath = join(fixtureDirectory, "unknown.riv");
+      writeFileSync(unknownPath, "riv");
+      yield* Effect.promise(() =>
+        expect(runNode(getUploadFileInfo(unknownPath))).rejects.toThrow(
+          "unsupported file type"
+        )
+      );
 
-    const oversizedPath = join(fixtureDirectory, "oversized.zip");
-    writeFileSync(oversizedPath, "");
-    truncateSync(oversizedPath, 100 * 1024 * 1024 + 1);
-    await expect(runNode(getUploadFileInfo(oversizedPath))).rejects.toThrow(
-      "at most"
-    );
+      const oversizedPath = join(fixtureDirectory, "oversized.zip");
+      writeFileSync(oversizedPath, "");
+      truncateSync(oversizedPath, 100 * 1024 * 1024 + 1);
+      yield* Effect.promise(() =>
+        expect(runNode(getUploadFileInfo(oversizedPath))).rejects.toThrow(
+          "at most"
+        )
+      );
 
-    const oversizedMarkdownPath = join(fixtureDirectory, "oversized.md");
-    writeFileSync(oversizedMarkdownPath, "");
-    truncateSync(oversizedMarkdownPath, 512 * 1024 + 1);
-    await expect(
-      runNode(getUploadFileInfo(oversizedMarkdownPath))
-    ).rejects.toThrow("512 KiB when encoded as UTF-8");
-  });
+      const oversizedMarkdownPath = join(fixtureDirectory, "oversized.md");
+      writeFileSync(oversizedMarkdownPath, "");
+      truncateSync(oversizedMarkdownPath, 512 * 1024 + 1);
+      yield* Effect.promise(() =>
+        expect(
+          runNode(getUploadFileInfo(oversizedMarkdownPath))
+        ).rejects.toThrow("512 KiB when encoded as UTF-8")
+      );
+    })
+  );
 
-  test("explicit file input wins before stdin is read", async () => {
-    await expect(
-      runNode(resolveAddInput(undefined, "/tmp/image.png"))
-    ).resolves.toEqual({
-      candidate: "/tmp/image.png",
-      raw: "",
-    });
-  });
+  it.live("explicit file input wins before stdin is read", () =>
+    Effect.promise(() =>
+      expect(
+        runNode(resolveAddInput(undefined, "/tmp/image.png"))
+      ).resolves.toEqual({
+        candidate: "/tmp/image.png",
+        raw: "",
+      })
+    )
+  );
 
   test("opens a link with query parameters on Windows without cmd", () => {
     const url =
@@ -82,40 +93,50 @@ describe("teak cli formatting", () => {
     expect(browserCommand("darwin", url)).toEqual(["open", [url]]);
   });
 
-  test("keeps positional Markdown whitespace intact", async () => {
-    const raw = "\uFEFF  # Heading\r\n\r\nBody  \n";
-    await expect(runNode(resolveAddInput(raw, undefined))).resolves.toEqual({
-      candidate: raw,
-      raw,
-    });
-  });
+  it.live("keeps positional Markdown whitespace intact", () =>
+    Effect.gen(function* () {
+      const raw = "\uFEFF  # Heading\r\n\r\nBody  \n";
+      yield* Effect.promise(() =>
+        expect(runNode(resolveAddInput(raw, undefined))).resolves.toEqual({
+          candidate: raw,
+          raw,
+        })
+      );
+    })
+  );
 
-  test("--all reports keyword mode when any page fell back", async () => {
-    const pages = [
-      {
-        items: [{ id: "a" }],
-        pageInfo: { hasMore: true, nextCursor: "c1" },
-        searchMode: "hybrid" as const,
-      },
-      {
-        items: [{ id: "b" }],
-        pageInfo: { hasMore: false, nextCursor: null },
-        searchMode: "keyword" as const,
-      },
-    ];
-    const page = await Effect.runPromise(
-      collectPages(Stream.fromIterable(pages as never[]), true)
-    );
-    expect(page).toMatchObject({
-      items: [{ id: "a" }, { id: "b" }],
-      searchMode: "keyword",
-    });
-  });
+  it.live("--all reports keyword mode when any page fell back", () =>
+    Effect.gen(function* () {
+      const pages = [
+        {
+          items: [{ id: "a" }],
+          pageInfo: { hasMore: true, nextCursor: "c1" },
+          searchMode: "hybrid" as const,
+        },
+        {
+          items: [{ id: "b" }],
+          pageInfo: { hasMore: false, nextCursor: null },
+          searchMode: "keyword" as const,
+        },
+      ];
+      const page = yield* collectPages(
+        Stream.fromIterable(pages as never[]),
+        true
+      );
+      expect(page).toMatchObject({
+        items: [{ id: "a" }, { id: "b" }],
+        searchMode: "keyword",
+      });
+    })
+  );
 
   test("shuffle passes its seed, and seeds must be whole numbers", () => {
-    expect(parseSeed("42")).toBe(42);
-    expect(() => parseSeed("4.2")).toThrow("seed must be a whole number");
-    expect(() => parseSeed("-1")).toThrow("seed must be a whole number");
+    expect(parseSeed("42")).toEqual(Result.succeed(42));
+    for (const value of ["4.2", "-1"]) {
+      expect(
+        Result.getOrThrow(Result.flip(parseSeed(value))).message
+      ).toStartWith("seed must be a whole number");
+    }
     expect(queryOptions({ sort: "shuffle", seed: 42 })).toMatchObject({
       sort: "shuffle",
       shuffleSeed: 42,

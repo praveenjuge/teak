@@ -76,7 +76,7 @@ Turbo replays a cached pass until the workspace's files change. A test that read
 
 - **Backend:** `apps/core-worker/src/backend/test/` has `vaultScenario.ts` (an account's vault and D1 rows), `authKit.ts` and `connectTokens.ts` (signed session and Connect tokens), `fakeCore.ts` (the Core Worker), `readCalls.ts` and `writeCalls.ts` (app API and `/v1` calls). Save cards through the write path (`src/backend/writes`); write a row directly only when it can't build it, say why, and spread `deriveCardFields` from `src/backend/cards/derived.ts` into it.
 - **Effect code:** `@teak/effect-test` (`packages/effect-test`) runs Effects under `bun test`: `it.effect` (scoped, with `TestClock` and `TestConsole`), `it.live`, and `layer(...)` blocks that share a Layer.
-- **End-to-end:** write new API specs as Effects using the helpers in `packages/tests/src/effect/` (see [Effect specs](#effect-specs)). `packages/tests/src/helpers/` has `app.ts` (sign-up, sign-in, API keys, deletion), `backend.ts` (the `/v1` client and session-only calls), `emulator.ts` (WorkOS users, codes, tokens), `page-hooks.ts` (page errors, toasts, blocked requests), `test.ts` (`retry`, `firstVisible`), `api.ts` (raw `/v1` requests held to the contract), `cli.ts` and `mcp.ts`; the account, emulator and retry helpers run on the harness; headless WorkOS sessions come from `scripts/lib/workos-test-session.ts`.
+- **End-to-end:** write specs as Effects using the helpers in `packages/tests/src/effect/` (see [Effect specs](#effect-specs)). `packages/tests/src/helpers/` has `app.ts` (sign-up, sign-in, API keys, deletion), `backend.ts` (the `/v1` client and session-only calls), `emulator.ts` (WorkOS users, codes, tokens), `page-hooks.ts` (page errors, toasts, blocked requests), `test.ts` (`retry`, `firstVisible`), `api.ts` (raw `/v1` requests held to the contract), `cli.ts` and `mcp.ts`; every helper that waits on something returns an Effect, so `yield*` it; headless WorkOS sessions come from `scripts/lib/workos-test-session.ts`.
 - **Raycast:** `createRaycastApiMock` in `apps/raycast/src/__tests__/raycastApiMock.ts`.
 
 ## Before you finish
@@ -165,6 +165,8 @@ Accounts are real WorkOS users in the emulator, and their first sign-in gives th
 
 A spec file that shares one account calls `withAccount(label)` and registers its tests with its `test`; the account is made when the first test needs it, and its tests run as its API key. `effectTest` registers a test with no shared account, and `makeAccount` makes one inside a test. Each body runs in its own Scope, so what it acquires is released when it ends, pass or fail: `scopedCard` saves a card that is moved to Trash and deleted for good then. A body that is an Effect starts no browser; one that is a function of `{ browser, screen }` gets the page. Waits are Schedules with a deadline: `eventually(label, effect)` retries until the attempt passes (a thrown `expect` counts as a failed attempt), `until(label, effect, done)` reads until `done` holds, and both fail with the last attempt's error named after what they waited for. `03-api` and `22-tag-counts` are written this way.
 
+A spec on another set of fixtures (`library`, `webAccount`) registers with that set's `test` and returns `runSpec(Effect.gen(...))`. A callback e2e or the page wants as a Promise (`browser.route`, `expect.poll`) runs its Effect with `runSpec` too, or with `runPage` in a suite with no stack (docs, hermetic): it builds no harness. Wrap an e2e call in `Effect.promise`. Code passed to `browser.evaluate` or an init script runs in the page, so it stays plain JavaScript. In an Effect, clean up with `Effect.addFinalizer`, `Effect.acquireRelease` or `Effect.ensuring`: `try`/`finally` doesn't run when a `yield*` fails.
+
 ### What e2e doesn't do, and the stand-ins
 
 `src/helpers/page-hooks.ts` covers the Playwright features e2e lacks, with init scripts in the page:
@@ -173,7 +175,7 @@ A spec file that shares one account calls `withAccount(label)` and registers its
 - `recordToasts` records the toasts the page shows.
 - `blockAndRecordRequests` records and aborts requests to a URL pattern (the `request` event, for "never fetched" checks).
 
-`retry` (`eventually` in Effect tests) and `firstVisible` in `src/helpers/test.ts` stand in for `expect(...).toPass()` and `locator.or()`. Each test has one page: a second user signs in after `app.clearState()`, or the check runs at the API.
+`retry` (it retries an Effect; `eventually` names what it waited for) and `firstVisible` in `src/helpers/test.ts` stand in for `expect(...).toPass()` and `locator.or()`. Each test has one page: a second user signs in after `app.clearState()`, or the check runs at the API.
 
 ### What the local stack doesn't cover
 

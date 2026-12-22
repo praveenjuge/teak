@@ -24,6 +24,7 @@ import {
   insertCompletedCards,
 } from "../cards/completedCards";
 import { insertFolder } from "../folders/folders";
+import type { ReadError } from "../reads/appApi";
 import { cards, folders } from "../vault/schema";
 import { claimVaultSetup } from "../vault/setup";
 import type { WriteContext } from "../writes/context";
@@ -140,12 +141,12 @@ const storeOnboardingFiles = Effect.fn("onboarding.storeFiles")(function* (
   );
 });
 
-const ensureFolder = (
+const ensureFolder = Effect.fnUntraced(function* (
   ctx: WriteContext,
   folder: { color: FolderColor; name: string; query?: string },
   createdAt: number
-): string | null => {
-  const [existing] = ctx.docs.all<Doc<"folders">>(
+): Effect.fn.Return<string | null> {
+  const [existing] = yield* ctx.docs.all<Doc<"folders">>(
     folders,
     ctx.docs.sql`WHERE name_key = ${folderNameKey(folder.name)} LIMIT 1`
   );
@@ -154,7 +155,7 @@ const ensureFolder = (
       ? existing._id
       : null;
   }
-  const folderId = insertFolder(
+  const folderId = yield* insertFolder(
     ctx,
     folder.name,
     folder.color,
@@ -163,34 +164,44 @@ const ensureFolder = (
       : parseSearchQuery(folder.query).canonical
   );
   if (createdAt !== ctx.now) {
-    ctx.docs.patch(folders, folderId, { createdAt, updatedAt: createdAt });
+    yield* ctx.docs.patch(folders, folderId, {
+      createdAt,
+      updatedAt: createdAt,
+    });
   }
   return folderId;
-};
+});
 
-const hasOnboardingCards = (ctx: WriteContext) =>
-  ctx.docs
-    .all<CardDoc>(cards, ctx.docs.sql`ORDER BY created_at LIMIT 50`)
-    .some((card) => card.onboarding !== undefined);
+const hasOnboardingCards = Effect.fnUntraced(function* (ctx: WriteContext) {
+  return (yield* ctx.docs.all<CardDoc>(
+    cards,
+    ctx.docs.sql`ORDER BY created_at LIMIT 50`
+  )).some((card) => card.onboarding !== undefined);
+});
 
-export const insertOnboardingCards = (
+export const insertOnboardingCards = Effect.fnUntraced(function* (
   ctx: WriteContext,
   { createdAt, stored }: { createdAt: number; stored: OnboardingStored[] }
-): { count: number; documents: string[] } => {
+): Effect.fn.Return<{ count: number; documents: string[] }, ReadError> {
   if (ctx.account.deleting) {
-    throw new Error("account_deleting");
+    return yield* Effect.die(new Error("account_deleting"));
   }
-  if (!claimVaultSetup(ctx.vault) || hasOnboardingCards(ctx)) {
+  if (
+    !(yield* claimVaultSetup(ctx.vault)) ||
+    (yield* hasOnboardingCards(ctx))
+  ) {
     return { count: 0, documents: [] };
   }
   const prefix = `${filesCardKeyPrefix(parseFilesKeyPrefix(ctx.env.R2_KEY_PREFIX), ctx.teakUserId)}/`;
   for (const entry of stored) {
     if (Object.values(entry.keys).some((key) => !key?.startsWith(prefix))) {
-      throw new Error("Onboarding file key does not belong to the user");
+      return yield* Effect.die(
+        new Error("Onboarding file key does not belong to the user")
+      );
     }
   }
-  const folderId = ensureFolder(ctx, ONBOARDING_FOLDER, ctx.now);
-  ensureFolder(ctx, ONBOARDING_SMART_FOLDER, ctx.now + 1);
+  const folderId = yield* ensureFolder(ctx, ONBOARDING_FOLDER, ctx.now);
+  yield* ensureFolder(ctx, ONBOARDING_SMART_FOLDER, ctx.now + 1);
   const byCard = new Map(stored.map((entry) => [entry.onboarding, entry]));
   const defs: CompletedCardDef[] = [];
   for (const [index, def] of ONBOARDING_CARDS.entries()) {
@@ -206,9 +217,9 @@ export const insertOnboardingCards = (
   }
   return {
     count: defs.length,
-    documents: insertCompletedCards(ctx, defs).documents,
+    documents: (yield* insertCompletedCards(ctx, defs)).documents,
   };
-};
+});
 
 const extractDocumentText = Effect.fn("onboarding.extractDocumentText")(
   function* (bg: BackgroundContext, cardId: string) {

@@ -1,4 +1,6 @@
-import { describe, expect, test } from "bun:test";
+import { test } from "bun:test";
+import { describe, expect, it } from "@teak/effect-test";
+import { Effect } from "effect";
 import PostalMime, { type Attachment } from "postal-mime";
 import { fixture } from "../test/emailSupport";
 import {
@@ -16,40 +18,46 @@ const part = (fields: Partial<Attachment>): Attachment => ({
 });
 
 describe("selectAttachments", () => {
-  test("keeps files and the inline photo; drops the logo, signature, winmail.dat and invite", async () => {
-    const email = await PostalMime.parse(fixture("attachments.eml"));
-    const selected = selectAttachments(email);
-    expect(
-      selected.map(({ fileName, index, mimeType, size }) => ({
-        fileName,
-        index,
-        mimeType,
-        size,
-      }))
-    ).toEqual([
-      {
-        fileName: "IMG_0420.jpeg",
-        index: 0,
-        mimeType: "image/jpeg",
-        size: 40 * 1024,
-      },
-      {
-        fileName: "itinerary.pdf",
-        index: 1,
-        mimeType: "application/pdf",
-        size: 3016,
-      },
-      {
-        fileName: "attachment-3.pdf",
-        index: 2,
-        mimeType: "application/pdf",
-        size: 3016,
-      },
-    ]);
-    expect(selected[0]?.content.byteLength).toBe(40 * 1024);
-  });
+  it.live(
+    "keeps files and the inline photo; drops the logo, signature, winmail.dat and invite",
+    () =>
+      Effect.gen(function* () {
+        const email = yield* Effect.promise(() =>
+          PostalMime.parse(fixture("attachments.eml"))
+        );
+        const selected = selectAttachments(email);
+        expect(
+          selected.map(({ fileName, index, mimeType, size }) => ({
+            fileName,
+            index,
+            mimeType,
+            size,
+          }))
+        ).toEqual([
+          {
+            fileName: "IMG_0420.jpeg",
+            index: 0,
+            mimeType: "image/jpeg",
+            size: 40 * 1024,
+          },
+          {
+            fileName: "itinerary.pdf",
+            index: 1,
+            mimeType: "application/pdf",
+            size: 3016,
+          },
+          {
+            fileName: "attachment-3.pdf",
+            index: 2,
+            mimeType: "application/pdf",
+            size: 3016,
+          },
+        ]);
+        expect(selected[0]?.content.byteLength).toBe(40 * 1024);
+      })
+  );
 
-  test("an inline image the HTML doesn't show is a file, however small", () => {
+  it("an inline image the HTML doesn't show is a file, however small", () => {
     const selected = selectAttachments({
       attachments: [
         part({
@@ -64,7 +72,7 @@ describe("selectAttachments", () => {
     expect(selected.map((file) => file.fileName)).toEqual(["tiny.png"]);
   });
 
-  test("a referenced inline image at the decoration limit is kept", () => {
+  it("a referenced inline image at the decoration limit is kept", () => {
     const selected = selectAttachments({
       attachments: [
         part({
@@ -89,7 +97,7 @@ describe("selectAttachments", () => {
     ).toEqual([]);
   });
 
-  test("a part with no name keeps a known type and gets a name; an unknown one is skipped", () => {
+  it("a part with no name keeps a known type and gets a name; an unknown one is skipped", () => {
     const selected = selectAttachments({
       attachments: [
         part({ filename: null, mimeType: "image/heic" }),
@@ -102,7 +110,7 @@ describe("selectAttachments", () => {
       "attachment-2.mp3",
     ]);
   });
-  test("an empty part is skipped", () => {
+  it("an empty part is skipped", () => {
     expect(
       selectAttachments({
         attachments: [
@@ -112,7 +120,7 @@ describe("selectAttachments", () => {
     ).toEqual([]);
   });
 
-  test(`at most ${MAX_ATTACHMENTS} are kept, indexed in order`, () => {
+  it(`at most ${MAX_ATTACHMENTS} are kept, indexed in order`, () => {
     const selected = selectAttachments({
       attachments: Array.from({ length: 55 }, (_, n) =>
         part({ filename: `note-${n}.txt`, mimeType: "text/plain" })

@@ -1,7 +1,7 @@
 import type { Doc } from "@teak/api/appApi/model";
 import type { CardType } from "@teak/shared/constants";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
-import { Result } from "effect";
+import { Effect, Result } from "effect";
 import {
   createCardForUser,
   findCardByUrl,
@@ -14,7 +14,7 @@ import {
   importJobItems,
   importJobs,
 } from "../../../backend/vault/schema";
-import { vaultRows } from "../../../backend/vault/vaultSql";
+import { outcomeOf, vaultRows } from "../../../backend/vault/vaultSql";
 import type { WriteContext } from "../../../backend/writes/context";
 import {
   queueBackendEvent,
@@ -68,16 +68,19 @@ export interface ImportItem {
   width?: number;
 }
 
-const loadStagedJob = (ctx: WriteContext, jobId: string) => {
-  const job = ctx.docs.get<ImportJobDoc>(importJobs, jobId);
+const loadStagedJob = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  jobId: string
+) {
+  const job = yield* ctx.docs.get<ImportJobDoc>(importJobs, jobId);
   if (!job) {
-    throw new Error("Import job not found");
+    return yield* Effect.die(new Error("Import job not found"));
   }
   if (!job.stagedItems) {
-    throw new Error("import_not_staged");
+    return yield* Effect.die(new Error("import_not_staged"));
   }
   return { job, staged: job.stagedItems };
-};
+});
 
 const insertFailedItem = (
   ctx: WriteContext,
@@ -96,7 +99,7 @@ const insertFailedItem = (
   });
 
 /** `recordFailures`: a source page's failed items; a replay adds none. */
-export const recordFailures = (
+export const recordFailures = Effect.fnUntraced(function* (
   ctx: WriteContext,
   {
     items,
@@ -105,23 +108,23 @@ export const recordFailures = (
     items: (ImportItem & { failureCode: string; failureReason: string })[];
     jobId: string;
   }
-): null => {
-  const { job } = loadStagedJob(ctx, jobId);
-  assertAccountNotDeleting(ctx);
+): Effect.fn.Return<null, ReadError> {
+  const { job } = yield* loadStagedJob(ctx, jobId);
+  yield* assertAccountNotDeleting(ctx);
   for (const item of items) {
-    const [exists] = vaultRows<{ id: string }>(
+    const [exists] = yield* vaultRows<{ id: string }>(
       ctx.vault.sql<{
         id: string;
       }>`SELECT id FROM import_job_items WHERE job_id = ${jobId} AND source_index = ${item.sourceIndex} LIMIT 1`
     );
     if (!exists) {
-      insertFailedItem(ctx, job, item);
+      yield* insertFailedItem(ctx, job, item);
     }
   }
   return null;
-};
+});
 
-export const recordPage = (
+export const recordPage = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: {
     cursor: number;
@@ -133,16 +136,16 @@ export const recordPage = (
     parts: number;
     skipped: number;
   }
-): null => {
-  const { job, staged } = loadStagedJob(ctx, args.jobId);
-  assertAccountNotDeleting(ctx);
+): Effect.fn.Return<null, ReadError> {
+  const { job, staged } = yield* loadStagedJob(ctx, args.jobId);
+  yield* assertAccountNotDeleting(ctx);
   if (staged.pages >= args.page) {
     return null;
   }
   if (staged.pages !== args.page - 1 || staged.cursor !== args.cursor) {
-    throw new Error("staged_page_out_of_order");
+    return yield* Effect.die(new Error("staged_page_out_of_order"));
   }
-  ctx.docs.patch(importJobs, args.jobId, {
+  yield* ctx.docs.patch(importJobs, args.jobId, {
     parsedCount: job.parsedCount + args.parsed,
     processedCount: job.processedCount + args.skipped + args.failed,
     skippedCount: job.skippedCount + args.skipped,
@@ -156,7 +159,7 @@ export const recordPage = (
     updatedAt: ctx.now,
   });
   return null;
-};
+});
 
 type ImportCardOutcome =
   | { cardId: string; kind: "created" }
@@ -175,15 +178,15 @@ const errorData = (error: unknown) => {
   return { message: error instanceof Error ? error.message : "Import failed" };
 };
 
-const restoreImportedPin = (
+const restoreImportedPin = Effect.fnUntraced(function* (
   ctx: WriteContext,
   cardId: string,
   pinPosition: number
-) => {
-  if (readPinnedCards(ctx).length < MAX_PINNED_CARDS) {
-    ctx.docs.patch(cards, cardId, { pinPosition });
+) {
+  if ((yield* readPinnedCards(ctx)).length < MAX_PINNED_CARDS) {
+    yield* ctx.docs.patch(cards, cardId, { pinPosition });
   }
-};
+});
 
 /**
  * `createImportedCard`: a card for one staged item, unless its link is
@@ -191,18 +194,18 @@ const restoreImportedPin = (
  * and the folders it would have made are
  * forgotten by the batch's cache too.
  */
-const createImportedCard = (
+const createImportedCard = Effect.fnUntraced(function* (
   ctx: WriteContext,
   job: ImportJobDoc,
   item: ImportItem & { extractedFileKey?: string },
   folderCache: ImportFolderCache
-): ImportCardOutcome => {
-  if (item.url && findCardByUrl(ctx, item.url, false)) {
+): Effect.fn.Return<ImportCardOutcome> {
+  if (item.url && (yield* findCardByUrl(ctx, item.url, false))) {
     return { kind: "duplicate" };
   }
   const cached = snapshotImportFolderCache(folderCache);
-  const created = Result.try(() =>
-    ctx.savepoint(() =>
+  const created = yield* outcomeOf(
+    ctx.savepoint(
       createCardForUser(
         ctx,
         {
@@ -252,24 +255,24 @@ const createImportedCard = (
   }
   const { cardId } = created.success;
   if (item.highlights?.length) {
-    insertImportedHighlights(
+    yield* insertImportedHighlights(
       ctx,
       { _id: cardId as Doc<"cards">["_id"] },
       item.highlights
     );
   }
   if (item.importedPinPosition !== undefined && item.isArchived !== true) {
-    restoreImportedPin(ctx, cardId, item.importedPinPosition);
+    yield* restoreImportedPin(ctx, cardId, item.importedPinPosition);
   }
   return { kind: "created", cardId };
-};
+});
 
 export interface CreateBatchResult {
   limitReached: boolean;
   retryAt?: number;
 }
 
-export const createBatch = (
+export const createBatch = Effect.fnUntraced(function* (
   ctx: WriteContext,
   {
     from,
@@ -284,8 +287,8 @@ export const createBatch = (
     offset: number;
     part: number;
   }
-): CreateBatchResult => {
-  const { job, staged } = loadStagedJob(ctx, jobId);
+): Effect.fn.Return<CreateBatchResult> {
+  const { job, staged } = yield* loadStagedJob(ctx, jobId);
   if (
     job.cancelRequested ||
     staged.part !== from.part ||
@@ -297,8 +300,8 @@ export const createBatch = (
   let skipped = 0;
   let failed = 0;
   const unclaimed: string[] = [];
-  const settle = (phase?: string) => {
-    ctx.docs.patch(importJobs, jobId, {
+  const settle = Effect.fnUntraced(function* (phase?: string) {
+    yield* ctx.docs.patch(importJobs, jobId, {
       processedCount: job.processedCount + created + skipped + failed,
       createdCount: job.createdCount + created,
       skippedCount: job.skippedCount + skipped,
@@ -311,12 +314,12 @@ export const createBatch = (
       ...(phase ? { phase } : {}),
       updatedAt: ctx.now,
     });
-    queueObjectDeletion(ctx, unclaimed);
-  };
+    yield* queueObjectDeletion(ctx, unclaimed);
+  });
   const folderCache = newImportFolderCache();
   for (const { extractedFileKey, ...item } of items) {
     if (item.failureCode) {
-      insertFailedItem(ctx, job, {
+      yield* insertFailedItem(ctx, job, {
         ...item,
         failureCode: item.failureCode,
         failureReason: item.failureReason ?? "Import failed",
@@ -325,7 +328,7 @@ export const createBatch = (
       unclaimed.push(...(extractedFileKey ? [extractedFileKey] : []));
       continue;
     }
-    const outcome = createImportedCard(
+    const outcome = yield* createImportedCard(
       ctx,
       job,
       { ...item, extractedFileKey },
@@ -341,13 +344,13 @@ export const createBatch = (
       continue;
     }
     if (outcome.code === "RATE_LIMITED") {
-      settle("Waiting for card rate limit");
+      yield* settle("Waiting for card rate limit");
       return {
         retryAt: outcome.retryAt ?? ctx.now + 60_000,
         limitReached: false,
       };
     }
-    insertFailedItem(ctx, job, {
+    yield* insertFailedItem(ctx, job, {
       ...item,
       failureCode: outcome.code ?? "CREATE_FAILED",
       failureReason: outcome.message ?? "Import failed",
@@ -355,13 +358,13 @@ export const createBatch = (
     failed += 1;
     unclaimed.push(...(extractedFileKey ? [extractedFileKey] : []));
     if (outcome.code === "CARD_LIMIT_REACHED") {
-      settle();
-      queueBackendEvent(ctx, "card_limit_reached", ctx.teakUserId, {
+      yield* settle();
+      yield* queueBackendEvent(ctx, "card_limit_reached", ctx.teakUserId, {
         source: "import",
       });
       return { limitReached: true };
     }
   }
-  settle();
+  yield* settle();
   return { limitReached: false };
-};
+});

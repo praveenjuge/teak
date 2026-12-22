@@ -87,7 +87,7 @@ export const readUntil = (
   stream: ReadableStream<Uint8Array>,
   pattern: RegExp,
   timeoutMs: number
-) => Effect.runPromise(readMatch(stream, pattern, timeoutMs));
+) => readMatch(stream, pattern, timeoutMs);
 
 const launch = Effect.fn("launchChrome")(function* () {
   const executable = localChromePath();

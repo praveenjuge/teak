@@ -1,6 +1,13 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { test } from "bun:test";
 import { exports as cloudflareExports } from "cloudflare:workers";
-import { it, runTest } from "@teak/effect-test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  runTest,
+} from "@teak/effect-test";
 import { buildFileSigningPayload } from "@teak/shared/files/storage";
 import { Effect } from "effect";
 import { freezeObject, gatedEnv } from "./deletionGate";
@@ -272,27 +279,27 @@ describe("core worker handler", () => {
           )
         );
         const put = (target: URL, bodySize: number) =>
-          worker.fetch(
-            new Request(target, {
-              method: "PUT",
-              body: new Blob([bytes.subarray(0, bodySize)]),
-              headers: { "content-length": String(bodySize) },
-            }),
-            env_,
-            { waitUntil: () => undefined } as never
+          Effect.promise(() =>
+            worker.fetch(
+              new Request(target, {
+                method: "PUT",
+                body: new Blob([bytes.subarray(0, bodySize)]),
+                headers: { "content-length": String(bodySize) },
+              }),
+              env_,
+              { waitUntil: () => undefined } as never
+            )
           );
         const tampered = new URL(url);
         tampered.searchParams.set("sz", String(size - 1));
-        expect((yield* Effect.promise(() => put(tampered, 1))).status).toBe(
-          403
-        );
-        expect((yield* Effect.promise(() => put(url, 1))).status).toBe(413);
-        expect((yield* Effect.promise(() => put(url, size))).status).toBe(204);
+        expect((yield* put(tampered, 1)).status).toBe(403);
+        expect((yield* put(url, 1)).status).toBe(413);
+        expect((yield* put(url, size)).status).toBe(204);
         const frozen = yield* Effect.promise(() =>
           handleOp(opCall("freeze-object", { key }), env_)
         );
         expect(frozen.outcome).toBe("ok");
-        expect((yield* Effect.promise(() => put(url, size))).status).toBe(409);
+        expect((yield* put(url, size)).status).toBe(409);
       })
   );
 
@@ -456,12 +463,15 @@ describe("core worker handler", () => {
                 : new Response(hit.bytes.slice(0), { headers: hit.headers })
             );
           },
-          put: async (key: Request, response: Response) => {
-            stored.set(key.url, {
-              bytes: await response.arrayBuffer(),
-              headers: new Headers(response.headers),
-            });
-          },
+          put: (key: Request, response: Response) =>
+            Effect.runPromise(
+              Effect.gen(function* () {
+                stored.set(key.url, {
+                  bytes: yield* Effect.promise(() => response.arrayBuffer()),
+                  headers: new Headers(response.headers),
+                });
+              })
+            ),
         } as unknown as Cache,
       };
     });
@@ -706,29 +716,35 @@ describe("Workers Cache file reads", () => {
     })
   );
 
-  test("freezing and deleting an object purge its cached copies", async () => {
-    const { env_ } = setup();
-    const purged: string[][] = [];
-    const runtimeExports = cloudflareExports as unknown as Record<
-      string,
-      unknown
-    >;
-    runtimeExports.FileReads = {
-      purge: (tags: string[]) => {
-        purged.push(tags);
-        return Promise.resolve();
-      },
-    };
-    try {
-      const tag = await Effect.runPromise(fileCacheTag(key));
-      await freezeObject(env_, key);
-      expect(purged).toEqual([[tag]]);
-      await gatedEnv(env_).BUCKET.delete([key]);
-      expect(purged).toEqual([[tag], [tag]]);
-    } finally {
-      runtimeExports.FileReads = undefined;
-    }
-  });
+  it.live("freezing and deleting an object purge its cached copies", () =>
+    Effect.gen(function* () {
+      const { env_ } = setup();
+      const purged: string[][] = [];
+      const runtimeExports = cloudflareExports as unknown as Record<
+        string,
+        unknown
+      >;
+      runtimeExports.FileReads = {
+        purge: (tags: string[]) => {
+          purged.push(tags);
+          return Promise.resolve();
+        },
+      };
+      yield* Effect.gen(function* () {
+        const tag = yield* fileCacheTag(key);
+        yield* Effect.promise(() => freezeObject(env_, key));
+        expect(purged).toEqual([[tag]]);
+        yield* Effect.promise(() => gatedEnv(env_).BUCKET.delete([key]));
+        expect(purged).toEqual([[tag], [tag]]);
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            runtimeExports.FileReads = undefined;
+          })
+        )
+      );
+    })
+  );
 });
 
 describe("API paths on the marketing host", () => {
@@ -747,34 +763,54 @@ describe("API paths on the marketing host", () => {
     }) as typeof fetch;
   };
 
-  test("go to the backend in the same Worker", async () => {
-    stubFetch();
-    try {
-      const response = await worker.fetch(
-        new Request("https://teakvault.com/api/v1/me"),
-        apiEnv(),
-        {} as ExecutionContext
+  it.live("go to the backend in the same Worker", () =>
+    Effect.gen(function* () {
+      stubFetch();
+      yield* Effect.gen(function* () {
+        const response = yield* Effect.promise(() =>
+          worker.fetch(
+            new Request("https://teakvault.com/api/v1/me"),
+            apiEnv(),
+            {} as ExecutionContext
+          )
+        );
+        expect(response.status).toBe(401);
+        expect(yield* Effect.promise(() => response.json())).toMatchObject({
+          code: "UNAUTHORIZED",
+        });
+        expect(fetchedUrls).toEqual([]);
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            globalThis.fetch = originalFetch;
+          })
+        )
       );
-      expect(response.status).toBe(401);
-      expect(await response.json()).toMatchObject({ code: "UNAUTHORIZED" });
-      expect(fetchedUrls).toEqual([]);
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
-  });
+    })
+  );
 
-  test("paths the backend does not serve fall through to the site's origin", async () => {
-    stubFetch();
-    try {
-      const response = await worker.fetch(
-        new Request("https://teakvault.com/apis"),
-        apiEnv(),
-        {} as ExecutionContext
-      );
-      expect(await response.text()).toBe("origin");
-      expect(fetchedUrls).toEqual(["https://teakvault.com/apis"]);
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
-  });
+  it.live(
+    "paths the backend does not serve fall through to the site's origin",
+    () =>
+      Effect.gen(function* () {
+        stubFetch();
+        yield* Effect.gen(function* () {
+          const response = yield* Effect.promise(() =>
+            worker.fetch(
+              new Request("https://teakvault.com/apis"),
+              apiEnv(),
+              {} as ExecutionContext
+            )
+          );
+          expect(yield* Effect.promise(() => response.text())).toBe("origin");
+          expect(fetchedUrls).toEqual(["https://teakvault.com/apis"]);
+        }).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              globalThis.fetch = originalFetch;
+            })
+          )
+        );
+      })
+  );
 });

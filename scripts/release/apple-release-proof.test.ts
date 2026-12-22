@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
+import { Result } from "effect";
 import { verifyReleaseProof } from "./apple-release-proof.ts";
 
 const fixtureRoot = path.join(import.meta.dir, "../fixtures/apple-release");
@@ -17,7 +18,7 @@ const waiting = () => ({
 
 describe("Apple release proof", () => {
   test("accepts an exact valid build waiting for review with automatic release", () => {
-    expect(verifyReleaseProof(waiting())).toEqual({
+    expect(Result.getOrThrow(verifyReleaseProof(waiting()))).toEqual({
       version: "1.0.61",
       platform: "IOS",
       versionId: "ios-version-61",
@@ -34,7 +35,7 @@ describe("Apple release proof", () => {
   test("rejects the wrong attached build", () => {
     const input = waiting();
     input.expected.buildId = "unrelated-build";
-    expect(() => verifyReleaseProof(input)).toThrow(
+    expect(() => Result.getOrThrow(verifyReleaseProof(input))).toThrow(
       "attached build ID mismatch"
     );
   });
@@ -42,13 +43,15 @@ describe("Apple release proof", () => {
   test("rejects manual release configuration", () => {
     const input = waiting();
     input.versionList.data[0].attributes.releaseType = "MANUAL";
-    expect(() => verifyReleaseProof(input)).toThrow("release type mismatch");
+    expect(() => Result.getOrThrow(verifyReleaseProof(input))).toThrow(
+      "release type mismatch"
+    );
   });
 
   test("rejects a non-valid build", () => {
     const input = waiting();
     input.build.data.attributes.processingState = "PROCESSING";
-    expect(() => verifyReleaseProof(input)).toThrow(
+    expect(() => Result.getOrThrow(verifyReleaseProof(input))).toThrow(
       "build processing state mismatch"
     );
   });
@@ -56,7 +59,7 @@ describe("Apple release proof", () => {
   test("rejects a waiting version without an in-flight submission", () => {
     const input = waiting();
     input.submission.data.attributes.state = "READY_FOR_REVIEW";
-    expect(() => verifyReleaseProof(input)).toThrow(
+    expect(() => Result.getOrThrow(verifyReleaseProof(input))).toThrow(
       "in-flight submission state mismatch"
     );
   });
@@ -74,6 +77,8 @@ describe("Apple release proof", () => {
       buildNumber: "66",
     };
     input.status.review.latestSubmissionId = "ios-submission-62";
-    expect(verifyReleaseProof(input).buildId).toBe("ios-build-65");
+    expect(Result.getOrThrow(verifyReleaseProof(input)).buildId).toBe(
+      "ios-build-65"
+    );
   });
 });

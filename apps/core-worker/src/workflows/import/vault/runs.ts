@@ -1,5 +1,4 @@
 import { Cause, Effect, Exit } from "effect";
-import { runRejectingAsThrown } from "../../../backend/background/causeMessage";
 import type { BackgroundContext } from "../../../backend/background/context";
 import { assertKeyInNamespace, coreOp } from "../../../backend/background/core";
 import {
@@ -26,20 +25,23 @@ import {
   readImportJob,
 } from "./jobs";
 
-const failImportRun = (ctx: WriteContext, row: DispatchRow) => {
+const failImportRun = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  row: DispatchRow
+) {
   const { jobId } = row.params as { jobId: string };
-  const job = readImportJob(ctx, jobId);
+  const job = yield* readImportJob(ctx, jobId);
   if (!(job && isActiveImport(job.status))) {
     return;
   }
   if (!ctx.account.deleting) {
-    finishImportJob(ctx, {
+    yield* finishImportJob(ctx, {
       failureClass: "import_workflow_failed",
       jobId,
       status: "failed",
     });
   }
-  queueObjectDeletion(
+  yield* queueObjectDeletion(
     ctx,
     importStagedPartKeys(
       importUserKeyPrefix(ctx.env, ctx.teakUserId),
@@ -47,7 +49,7 @@ const failImportRun = (ctx: WriteContext, row: DispatchRow) => {
       job.stagedItems
     )
   );
-};
+});
 
 registerDispatchKind("import", {
   delivery: "workflow",
@@ -85,21 +87,25 @@ const cleanup = Effect.fn("cleanupImportJob")(function* (
   bg: BackgroundContext,
   jobId: string
 ) {
-  const found = yield* bg.writing((ctx) => {
-    const job = readImportJob(ctx, jobId);
-    return job ? { job, session: importSession(ctx, jobId) } : null;
-  });
+  const found = yield* bg.writing(
+    Effect.fnUntraced(function* (ctx) {
+      const job = yield* readImportJob(ctx, jobId);
+      return job ? { job, session: yield* importSession(ctx, jobId) } : null;
+    })
+  );
   if (!found) {
     return;
   }
   const { job, session } = found;
   yield* abortImportUpload(bg, job.sourceKey, session?.uploadId);
-  yield* bg.writing((ctx) => {
-    queueImportJobObjects(ctx, job);
-    if (session) {
-      ctx.docs.delete(fileUploadSessions, session._id);
-    }
-  });
+  yield* bg.writing(
+    Effect.fnUntraced(function* (ctx) {
+      yield* queueImportJobObjects(ctx, job);
+      if (session) {
+        yield* ctx.docs.delete(fileUploadSessions, session._id);
+      }
+    })
+  );
   while (
     (yield* bg.writing((ctx) => deleteItemsPage(ctx, jobId, CLEANUP_PAGE))) > 0
   ) {
@@ -115,42 +121,39 @@ registerDispatchKind(CLEANUP_IMPORT_KIND, {
 
 const EXPIRED_PAGE = 50;
 
-export const expireAbandonedImportUploads = (
-  bg: BackgroundContext
-): Promise<number> =>
-  runRejectingAsThrown(
-    Effect.gen(function* () {
-      const jobs = yield* bg.writing((ctx) =>
-        findExpiredUploads(ctx, EXPIRED_PAGE)
-      );
-      let expired = 0;
-      let failed = 0;
-      for (const job of jobs) {
-        const outcome = yield* Effect.exit(
-          abortImportUpload(bg, job.sourceKey, job.uploadId).pipe(
-            Effect.andThen(() =>
-              bg.writing((ctx) => expireAbandonedUpload(ctx, job._id))
-            )
-          )
-        );
-        if (Exit.isSuccess(outcome)) {
-          if (outcome.value) {
-            expired += 1;
-          }
-        } else {
-          const error = Cause.squash(outcome.cause);
-          failed += 1;
-          console.error("[imports] upload not expired", {
-            error: error instanceof Error ? error.message : String(error),
-            jobId: job._id,
-          });
-        }
-      }
-      if (failed > 0) {
-        throw new Error(
-          `Import cleanup incomplete for ${failed} jobs; retry required`
-        );
-      }
-      return expired;
-    })
+export const expireAbandonedImportUploads = Effect.fn(
+  "imports.expireAbandonedUploads"
+)(function* (bg: BackgroundContext) {
+  const jobs = yield* bg.writing((ctx) =>
+    findExpiredUploads(ctx, EXPIRED_PAGE)
   );
+  let expired = 0;
+  let failed = 0;
+  for (const job of jobs) {
+    const outcome = yield* Effect.exit(
+      abortImportUpload(bg, job.sourceKey, job.uploadId).pipe(
+        Effect.andThen(() =>
+          bg.writing((ctx) => expireAbandonedUpload(ctx, job._id))
+        )
+      )
+    );
+    if (Exit.isSuccess(outcome)) {
+      if (outcome.value) {
+        expired += 1;
+      }
+    } else {
+      const error = Cause.squash(outcome.cause);
+      failed += 1;
+      yield* Effect.logError("[imports] upload not expired", {
+        error: error instanceof Error ? error.message : String(error),
+        jobId: job._id,
+      });
+    }
+  }
+  if (failed > 0) {
+    return yield* Effect.die(
+      new Error(`Import cleanup incomplete for ${failed} jobs; retry required`)
+    );
+  }
+  return expired;
+});

@@ -1,3 +1,5 @@
+import { Effect } from "effect";
+import { runSpec } from "../effect/suite";
 import { gotoApp, reloadApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
@@ -5,161 +7,253 @@ const TAG = "revisit-pass";
 const VISIBLE = 22;
 const PAGE_WITHOUT_CARD_QUERIES = "/settings";
 
-const paramOf = async (url: Promise<string>, name: string) =>
-  new URL(await url).searchParams.get(name);
+const paramOf = (url: Promise<string>, name: string) =>
+  runSpec(
+    Effect.promise(() => url).pipe(
+      Effect.map((value) => new URL(value).searchParams.get(name))
+    )
+  );
 
-test("Revisit deals 20 cards to keep or archive, and 20 more without repeats", async ({
+test("Revisit deals 20 cards to keep or archive, and 20 more without repeats", ({
   browser,
   screen,
   library,
-}) => {
-  await gotoApp(browser, PAGE_WITHOUT_CARD_QUERIES);
-  const contents = Array.from(
-    { length: VISIBLE },
-    (_, index) => `Revisit card ${String(index).padStart(2, "0")}`
-  );
-  const ids = await library.createMany([
-    ...contents.map((content) => ({
-      cardType: "text" as const,
-      content,
-      tags: [TAG],
-    })),
-    {
-      cardType: "text" as const,
-      content: "Revisit hidden card",
-      tags: [TAG, "secret"],
-    },
-  ]);
-  const idsByText = new Map(
-    contents.map((content, index) => [content, ids[index] ?? ""])
-  );
-  await library.waitForProcessing(idsByText.values());
-  const isArchived = async (text: string) => {
-    const id = idsByText.get(text);
-    return id ? (await library.client.cards.get(id)).isArchived : undefined;
-  };
-  const deck = screen.getByRole("dialog", "Revisit");
-  const progress = (text: string) => deck.getByText(text, { exact: true });
-  const current = () =>
-    browser.evaluate(
-      () =>
-        document
-          .querySelector(
-            '[data-revisit-deck] button[aria-label^="Open details"]'
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      yield* gotoApp(browser, PAGE_WITHOUT_CARD_QUERIES);
+      const contents = Array.from(
+        { length: VISIBLE },
+        (_, index) => `Revisit card ${String(index).padStart(2, "0")}`
+      );
+      const ids = yield* library.createMany([
+        ...contents.map((content) => ({
+          cardType: "text" as const,
+          content,
+          tags: [TAG],
+        })),
+        {
+          cardType: "text" as const,
+          content: "Revisit hidden card",
+          tags: [TAG, "secret"],
+        },
+      ]);
+      const idsByText = new Map(
+        contents.map((content, index) => [content, ids[index] ?? ""])
+      );
+      yield* library.waitForProcessing(idsByText.values());
+      const isArchived = (text: string) =>
+        runSpec(
+          Effect.gen(function* () {
+            const id = idsByText.get(text);
+            return id
+              ? (yield* Effect.promise(() => library.client.cards.get(id)))
+                  .isArchived
+              : undefined;
+          })
+        );
+      const deck = screen.getByRole("dialog", "Revisit");
+      const progress = (text: string) => deck.getByText(text, { exact: true });
+      const current = () =>
+        Effect.promise(() =>
+          browser.evaluate(
+            () =>
+              document
+                .querySelector(
+                  '[data-revisit-deck] button[aria-label^="Open details"]'
+                )
+                ?.textContent?.trim() ?? ""
           )
-          ?.textContent?.trim() ?? ""
-    );
-  const press = (key: string) => browser.keyboard.press(key);
+        );
+      const press = (key: string) =>
+        Effect.promise(() => browser.keyboard.press(key));
 
-  await gotoApp(browser, `/?tag=${TAG}`);
-  await expect(
-    screen.getByRole("button", "Text: Revisit card 21", { exact: false })
-  ).toBeVisible({ timeout: 30_000 });
+      yield* gotoApp(browser, `/?tag=${TAG}`);
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByRole("button", "Text: Revisit card 21", { exact: false })
+        ).toBeVisible({ timeout: 30_000 })
+      );
 
-  await screen.getByRole("button", "View", { exact: false }).click();
-  await screen.getByRole("menuitemradio", "Revisit").click();
-  await expect.poll(() => paramOf(browser.url(), "sort")).toBe("revisit");
-  const seed = await paramOf(browser.url(), "seed");
-  expect(seed).toMatch(/^\d+$/);
-  await expect(progress("1 of 20")).toBeVisible({ timeout: 30_000 });
-  const first = await current();
-  expect(first).toMatch(/^Revisit card \d\d$/);
+      yield* Effect.promise(() =>
+        screen.getByRole("button", "View", { exact: false }).click()
+      );
+      yield* Effect.promise(() =>
+        screen.getByRole("menuitemradio", "Revisit").click()
+      );
+      yield* Effect.promise(() =>
+        expect.poll(() => paramOf(browser.url(), "sort")).toBe("revisit")
+      );
+      const seed = yield* Effect.promise(() => paramOf(browser.url(), "seed"));
+      expect(seed).toMatch(/^\d+$/);
+      yield* Effect.promise(() =>
+        expect(progress("1 of 20")).toBeVisible({ timeout: 30_000 })
+      );
+      const first = yield* current();
+      expect(first).toMatch(/^Revisit card \d\d$/);
 
-  await reloadApp(browser);
-  await expect(progress("1 of 20")).toBeVisible({ timeout: 30_000 });
-  expect(await current()).toBe(first);
+      yield* reloadApp(browser);
+      yield* Effect.promise(() =>
+        expect(progress("1 of 20")).toBeVisible({ timeout: 30_000 })
+      );
+      expect(yield* current()).toBe(first);
 
-  await press("ArrowLeft");
-  await expect(screen.getByText("Archived 1 card")).toBeVisible();
-  await expect(progress("2 of 20")).toBeVisible();
-  await expect.poll(() => isArchived(first)).toBe(true);
-  await press("z");
-  await expect(progress("1 of 20")).toBeVisible();
-  expect(await current()).toBe(first);
-  await expect.poll(() => isArchived(first)).toBe(false);
+      yield* press("ArrowLeft");
+      yield* Effect.promise(() =>
+        expect(screen.getByText("Archived 1 card")).toBeVisible()
+      );
+      yield* Effect.promise(() => expect(progress("2 of 20")).toBeVisible());
+      yield* Effect.promise(() =>
+        expect.poll(() => isArchived(first)).toBe(true)
+      );
+      yield* press("z");
+      yield* Effect.promise(() => expect(progress("1 of 20")).toBeVisible());
+      expect(yield* current()).toBe(first);
+      yield* Effect.promise(() =>
+        expect.poll(() => isArchived(first)).toBe(false)
+      );
 
-  await press("ArrowLeft");
-  await expect(progress("2 of 20")).toBeVisible();
-  const second = await current();
-  await expect.poll(() => isArchived(first)).toBe(true);
-  await reloadApp(browser);
-  await expect(progress("1 of 20")).toBeVisible({ timeout: 30_000 });
-  expect(await current()).toBe(second);
+      yield* press("ArrowLeft");
+      yield* Effect.promise(() => expect(progress("2 of 20")).toBeVisible());
+      const second = yield* current();
+      yield* Effect.promise(() =>
+        expect.poll(() => isArchived(first)).toBe(true)
+      );
+      yield* reloadApp(browser);
+      yield* Effect.promise(() =>
+        expect(progress("1 of 20")).toBeVisible({ timeout: 30_000 })
+      );
+      expect(yield* current()).toBe(second);
 
-  const seen: string[] = [];
-  for (let position = 1; position <= 20; position++) {
-    await expect(progress(`${position} of 20`)).toBeVisible();
-    seen.push(await current());
-    await press("ArrowRight");
-  }
-  await expect(deck.getByRole("button", "Revisit 20 more")).toBeVisible();
-  await deck.getByRole("button", "Revisit 20 more").click();
-  await expect(progress("1 of 1")).toBeVisible({ timeout: 30_000 });
-  seen.push(await current());
-  await press("ArrowRight");
-  await expect(deck.getByRole("button", "Start over")).toBeVisible();
-  expect(new Set(seen).size).toBe(VISIBLE - 1);
-  expect(seen).not.toContain(first);
-  expect(seen.some((text) => text.includes("hidden"))).toBe(false);
+      const seen: string[] = [];
+      for (let position = 1; position <= 20; position++) {
+        yield* Effect.promise(() =>
+          expect(progress(`${position} of 20`)).toBeVisible()
+        );
+        seen.push(yield* current());
+        yield* press("ArrowRight");
+      }
+      yield* Effect.promise(() =>
+        expect(deck.getByRole("button", "Revisit 20 more")).toBeVisible()
+      );
+      yield* Effect.promise(() =>
+        deck.getByRole("button", "Revisit 20 more").click()
+      );
+      yield* Effect.promise(() =>
+        expect(progress("1 of 1")).toBeVisible({ timeout: 30_000 })
+      );
+      seen.push(yield* current());
+      yield* press("ArrowRight");
+      yield* Effect.promise(() =>
+        expect(deck.getByRole("button", "Start over")).toBeVisible()
+      );
+      expect(new Set(seen).size).toBe(VISIBLE - 1);
+      expect(seen).not.toContain(first);
+      expect(seen.some((text) => text.includes("hidden"))).toBe(false);
 
-  await press("Escape");
-  await expect(deck).toBeHidden();
-  await expect.poll(() => paramOf(browser.url(), "sort")).toBeNull();
-  await expect(
-    screen.getByRole("button", `Text: ${second}`, { exact: false })
-  ).toBeVisible();
-});
+      yield* press("Escape");
+      yield* Effect.promise(() => expect(deck).toBeHidden());
+      yield* Effect.promise(() =>
+        expect.poll(() => paramOf(browser.url(), "sort")).toBeNull()
+      );
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByRole("button", `Text: ${second}`, { exact: false })
+        ).toBeVisible()
+      );
+    })
+  ));
 
-test("Esc goes Back to the order Revisit was picked from", async ({
+test("Esc goes Back to the order Revisit was picked from", ({
   browser,
   screen,
   library,
-}) => {
-  await library.create("Revisit back card", { tags: [`${TAG}-back`] });
-  await gotoApp(browser, `/?tag=${TAG}-back&sort=oldest`);
-  await expect(
-    screen.getByRole("button", "Text: Revisit back card", { exact: false })
-  ).toBeVisible({ timeout: 30_000 });
-  await screen.getByRole("button", "View", { exact: false }).click();
-  await screen.getByRole("menuitemradio", "Revisit").click();
-  const deck = screen.getByRole("dialog", "Revisit");
-  await expect(deck.getByText("1 of 1", { exact: true })).toBeVisible({
-    timeout: 30_000,
-  });
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      yield* library.create("Revisit back card", { tags: [`${TAG}-back`] });
+      yield* gotoApp(browser, `/?tag=${TAG}-back&sort=oldest`);
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByRole("button", "Text: Revisit back card", {
+            exact: false,
+          })
+        ).toBeVisible({ timeout: 30_000 })
+      );
+      yield* Effect.promise(() =>
+        screen.getByRole("button", "View", { exact: false }).click()
+      );
+      yield* Effect.promise(() =>
+        screen.getByRole("menuitemradio", "Revisit").click()
+      );
+      const deck = screen.getByRole("dialog", "Revisit");
+      yield* Effect.promise(() =>
+        expect(deck.getByText("1 of 1", { exact: true })).toBeVisible({
+          timeout: 30_000,
+        })
+      );
 
-  await browser.keyboard.press("Escape");
-  await expect(deck).toBeHidden();
-  await expect.poll(() => paramOf(browser.url(), "sort")).toBe("oldest");
-  await browser.forward();
-  await expect(deck.getByText("1 of 1", { exact: true })).toBeVisible({
-    timeout: 30_000,
-  });
-});
+      yield* Effect.promise(() => browser.keyboard.press("Escape"));
+      yield* Effect.promise(() => expect(deck).toBeHidden());
+      yield* Effect.promise(() =>
+        expect.poll(() => paramOf(browser.url(), "sort")).toBe("oldest")
+      );
+      yield* Effect.promise(() => browser.forward());
+      yield* Effect.promise(() =>
+        expect(deck.getByText("1 of 1", { exact: true })).toBeVisible({
+          timeout: 30_000,
+        })
+      );
+    })
+  ));
 
-test("Esc after a card's details still returns to the order Revisit was picked from", async ({
+test("Esc after a card's details still returns to the order Revisit was picked from", ({
   browser,
   screen,
   library,
-}) => {
-  await library.create("Revisit details card", { tags: [`${TAG}-details`] });
-  await gotoApp(browser, `/?tag=${TAG}-details&sort=oldest`);
-  await expect(
-    screen.getByRole("button", "Text: Revisit details card", { exact: false })
-  ).toBeVisible({ timeout: 30_000 });
-  await screen.getByRole("button", "View", { exact: false }).click();
-  await screen.getByRole("menuitemradio", "Revisit").click();
-  const deck = screen.getByRole("dialog", "Revisit");
-  await expect(deck.getByText("1 of 1", { exact: true })).toBeVisible({
-    timeout: 30_000,
-  });
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      yield* library.create("Revisit details card", {
+        tags: [`${TAG}-details`],
+      });
+      yield* gotoApp(browser, `/?tag=${TAG}-details&sort=oldest`);
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByRole("button", "Text: Revisit details card", {
+            exact: false,
+          })
+        ).toBeVisible({ timeout: 30_000 })
+      );
+      yield* Effect.promise(() =>
+        screen.getByRole("button", "View", { exact: false }).click()
+      );
+      yield* Effect.promise(() =>
+        screen.getByRole("menuitemradio", "Revisit").click()
+      );
+      const deck = screen.getByRole("dialog", "Revisit");
+      yield* Effect.promise(() =>
+        expect(deck.getByText("1 of 1", { exact: true })).toBeVisible({
+          timeout: 30_000,
+        })
+      );
 
-  await browser.keyboard.press(" ");
-  await expect.poll(() => paramOf(browser.url(), "card")).not.toBeNull();
-  await browser.keyboard.press("Escape");
-  await expect.poll(() => paramOf(browser.url(), "card")).toBeNull();
-  await expect(deck.getByText("1 of 1", { exact: true })).toBeVisible();
+      yield* Effect.promise(() => browser.keyboard.press(" "));
+      yield* Effect.promise(() =>
+        expect.poll(() => paramOf(browser.url(), "card")).not.toBeNull()
+      );
+      yield* Effect.promise(() => browser.keyboard.press("Escape"));
+      yield* Effect.promise(() =>
+        expect.poll(() => paramOf(browser.url(), "card")).toBeNull()
+      );
+      yield* Effect.promise(() =>
+        expect(deck.getByText("1 of 1", { exact: true })).toBeVisible()
+      );
 
-  await browser.keyboard.press("Escape");
-  await expect(deck).toBeHidden();
-  await expect.poll(() => paramOf(browser.url(), "sort")).toBe("oldest");
-});
+      yield* Effect.promise(() => browser.keyboard.press("Escape"));
+      yield* Effect.promise(() => expect(deck).toBeHidden());
+      yield* Effect.promise(() =>
+        expect.poll(() => paramOf(browser.url(), "sort")).toBe("oldest")
+      );
+    })
+  ));

@@ -6,8 +6,15 @@ import { FOLDER_COLORS } from "@teak/shared/folders";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import { THUMBNAIL_MAX_BYTES } from "@teak/shared/thumbnails";
 import { formatBytes } from "@teak/shared/utils/formatBytes";
-import { Effect, Option } from "effect";
-import { Argument, Command, Completions, Flag, GlobalFlag } from "effect/cli";
+import { Effect, Option, Result } from "effect";
+import {
+  Argument,
+  CliError,
+  Command,
+  Completions,
+  Flag,
+  GlobalFlag,
+} from "effect/cli";
 import {
   action,
   CommandFailed,
@@ -22,14 +29,13 @@ import {
   variadic,
   type WorkServices,
 } from "./commandKit";
-import type { InvalidArgumentError } from "./errors";
 import {
   describeCli,
   describeCommand,
   examplesFor,
   findCommand,
+  printCommandSearch,
   SHELLS,
-  writeCommandSearch,
 } from "./help";
 import { text as message } from "./i18n";
 import {
@@ -75,7 +81,7 @@ import {
   parseDuration,
   parseLimit,
   parsePaletteColor,
-  parseSince,
+  parseTime,
   parseType,
 } from "./options";
 import {
@@ -83,11 +89,12 @@ import {
   login,
   logout,
   print,
+  printJson,
   printStatus,
   printTip,
+  printWarning,
+  stdout,
   VERSION,
-  warn,
-  write,
 } from "./runtime";
 import {
   createCard,
@@ -109,7 +116,7 @@ import {
 // function, so `teak cards <name>` and its top-level shortcut (`teak ls`,
 // `teak rm`…) can't drift apart.
 
-export const SHORTCUTS: Record<string, string> = {
+const CARD_SHORTCUTS = {
   ls: "list",
   search: "search",
   similar: "similar",
@@ -130,7 +137,9 @@ export const SHORTCUTS: Record<string, string> = {
   unpin: "unpin",
   done: "done",
   todo: "todo",
-};
+} as const;
+
+export const SHORTCUTS: Record<string, string> = CARD_SHORTCUTS;
 
 const canonicalPath = (path: string) =>
   SHORTCUTS[path] ? `cards ${SHORTCUTS[path]}` : path;
@@ -146,9 +155,6 @@ const act = <T extends object>(
   path: string,
   work: Parameters<typeof action<T>>[1]
 ) => action<T>(path, work, changesData(path));
-
-const warnDeprecated = (message: string, options: GlobalOptions) =>
-  warn(message, options);
 
 const describe =
   (description: string, path: string) =>
@@ -335,23 +341,21 @@ const toggleBuilder =
         ),
       },
       act(path, ({ id, undo, ...options }) => {
-        let on = input.on;
-        if (oldFlag && undo) {
-          warnDeprecated(
-            message("program.flagIsNowCommand", {
-              flag: `--${oldFlag.name}`,
-              command: `teak ${oldFlag.replacement} ${id}`,
-            }),
-            options
-          );
-          on = !on;
+        if (!(oldFlag && undo)) {
+          return input.run(id, input.on, options);
         }
-        return input.run(id, on, options);
+        return printWarning(
+          message("program.flagIsNowCommand", {
+            flag: `--${oldFlag.name}`,
+            command: `teak ${oldFlag.replacement} ${id}`,
+          }),
+          options
+        ).pipe(Effect.andThen(input.run(id, !input.on, options)));
       })
     ).pipe(describe(input.description, path));
   };
 
-const CARD_COMMANDS: Record<string, Build> = {
+const CARD_COMMANDS = {
   list: listBuilder(message("program.listCards")),
   search: searchBuilder,
   similar: similarBuilder,
@@ -408,7 +412,9 @@ const CARD_COMMANDS: Record<string, Build> = {
     on: false,
     run: markCardDone,
   }),
-};
+} satisfies Record<string, Build>;
+
+type CardCommand = keyof typeof CARD_COMMANDS;
 
 const CARD_ALIASES: Record<string, string> = {
   create: "add",
@@ -418,11 +424,8 @@ const CARD_ALIASES: Record<string, string> = {
   unfavorite: "unfav",
 };
 
-const cardCommand = (name: string) => {
+const cardCommand = (name: CardCommand) => {
   const builder = CARD_COMMANDS[name];
-  if (!builder) {
-    throw new Error(`No card command named ${name}`);
-  }
   const command = builder(`cards ${name}`, name);
   const alias = CARD_ALIASES[name];
   return alias ? command.pipe(Command.withAlias(alias)) : command;
@@ -531,10 +534,12 @@ const cardsBulk = Command.make(
     dryRun: toggle("dry-run", message("program.checkEachItemHasThe")),
   },
   act("cards bulk", ({ operation, input, ...options }) => {
-    if (input !== undefined) {
-      warnDeprecated(message("program.inputIsNowFile"), options);
-    }
-    return runBulk(operation, { ...options, file: options.file ?? input });
+    const run = runBulk(operation, { ...options, file: options.file ?? input });
+    return input === undefined
+      ? run
+      : printWarning(message("program.inputIsNowFile"), options).pipe(
+          Effect.andThen(run)
+        );
   })
 ).pipe(
   describe(
@@ -549,8 +554,18 @@ const cardsChanges = Command.make(
     since: Flag.String("since").pipe(
       Flag.withDescription(message("program.tZDDaysAgo")),
       Flag.withMetavar("TIME"),
-      Flag.mapTryCatch(parseSince, (error) =>
-        error instanceof Error ? error.message : String(error)
+      Flag.mapEffect((value) =>
+        Effect.fromResult(parseTime(value)).pipe(
+          Effect.mapError(
+            (refused) =>
+              new CliError.InvalidValue({
+                option: "since",
+                value,
+                expected: refused.message,
+                kind: "flag",
+              })
+          )
+        )
       )
     ),
     next: text("next", message("program.continueFromWhereTheLast"), {
@@ -640,10 +655,11 @@ const tags = Command.make(
         id: cardId(),
         names: variadic("tags", message("program.theTagsToRemove")),
       },
-      act("tags rm", ({ id, names, ...options }) => {
-        warnDeprecated(message("program.teakTagsRmIsNow"), options);
-        return editTags(id, names, "remove", options);
-      })
+      act("tags rm", ({ id, names, ...options }) =>
+        printWarning(message("program.teakTagsRmIsNow"), options).pipe(
+          Effect.andThen(editTags(id, names, "remove", options))
+        )
+      )
     ).pipe(
       Command.withDescription(message("program.oldNameOfTagsRemove")),
       Command.unlisted
@@ -741,7 +757,7 @@ const folders = Command.make(
         autoTag: repeated(
           "auto-tag",
           message("program.aTagEveryCardPut"),
-          undefined,
+          Result.succeed,
           { metavar: "tag" }
         ),
         autoFile: text("auto-file", message("program.fileCardsThatMatchThis"), {
@@ -763,7 +779,7 @@ const folders = Command.make(
         autoTag: repeated(
           "auto-tag",
           message("program.replaceTheFolderSTags"),
-          undefined,
+          Result.succeed,
           { metavar: "tag" }
         ),
         noAutoTags: toggle(
@@ -1018,20 +1034,17 @@ const completion = Command.make(
   "completion",
   { name: required("shell", SHELLS.join(", ")) },
   act("completion", ({ name }) =>
-    Effect.try({
-      try: () => {
-        const shell = oneOf("shell", SHELLS)(name) as (typeof SHELLS)[number];
-        process.stdout.write(
+    Effect.fromResult(oneOf("shell", SHELLS)(name)).pipe(
+      Effect.flatMap((shell) =>
+        stdout(
           `${Completions.generate(
             "teak",
             shell,
             Completions.fromCommand(tree(), { builtIns: BUILT_INS })
           ).replaceAll("teak --completions ", "teak completion ")}\n`
-        );
-      },
-      // oneOf refuses an unknown shell with an InvalidArgumentError.
-      catch: (error) => error as InvalidArgumentError,
-    })
+        )
+      )
+    )
   )
 ).pipe(describe(message("program.printAShellCompletionScript"), "completion"));
 
@@ -1043,20 +1056,13 @@ const OldVersion = GlobalFlag.Action({
     Flag.withHidden,
     Flag.withDefault(false)
   ),
-  run: () =>
-    Effect.sync(() => {
-      process.stdout.write(`${VERSION}\n`);
-    }),
+  run: () => stdout(`${VERSION}\n`),
 });
 
 export const BUILT_INS = [GlobalFlag.Help, GlobalFlag.Version, OldVersion];
 
-const shortcuts = Object.entries(SHORTCUTS).map(([shortcut, name]) => {
-  const builder = CARD_COMMANDS[name];
-  if (!builder) {
-    throw new Error(`No card command named ${name}`);
-  }
-  const command = builder(shortcut, shortcut);
+const shortcuts = Object.entries(CARD_SHORTCUTS).map(([shortcut, name]) => {
+  const command = CARD_COMMANDS[name](shortcut, shortcut);
   return command.pipe(
     Command.withDescription(
       message("program.shortcut", {
@@ -1084,18 +1090,17 @@ const helpCommand = Command.make(
     Effect.gen(function* () {
       const json = yield* Json;
       if (Option.isSome(search)) {
-        yield* Effect.try({
-          try: () =>
-            writeCommandSearch(
-              tree(),
-              [search.value, ...names].join(" ").trim(),
-              json,
-              SHORTCUTS
-            ),
-          catch: (cause) =>
-            new CommandFailed({ cause, command: "help", options: { json } }),
-        });
-        return;
+        return yield* printCommandSearch(
+          tree(),
+          [search.value, ...names].join(" ").trim(),
+          json,
+          SHORTCUTS
+        ).pipe(
+          Effect.mapError(
+            (cause) =>
+              new CommandFailed({ cause, command: "help", options: { json } })
+          )
+        );
       }
       yield* showHelp(tree(), names, json);
     })
@@ -1109,13 +1114,11 @@ export const showHelp = (
   Effect.gen(function* () {
     const { path } = findCommand(root, names);
     if (json) {
-      write(
+      return yield* printJson(
         path === ""
           ? describeCli(root, SHORTCUTS)
-          : describeCommand(root, path, SHORTCUTS),
-        { json: true }
+          : describeCommand(root, path, SHORTCUTS)
       );
-      return;
     }
     yield* Command.runWith(root, { version: VERSION })([
       ...(path ? path.split(" ") : []),

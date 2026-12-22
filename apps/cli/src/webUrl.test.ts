@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, mock, test } from "bun:test";
-import { fetchWebUrl, parseWebUrl } from "./webUrl";
+import { afterEach, describe, expect, test } from "bun:test";
+import { parseWebUrl } from "./webUrl";
 
 const realFetch = globalThis.fetch;
 
@@ -25,16 +25,5 @@ describe("parseWebUrl", () => {
     "not a url",
   ])("refuses %s", (value) => {
     expect(parseWebUrl(value)).toBeNull();
-  });
-});
-
-describe("fetchWebUrl", () => {
-  test("rejects a non-web link without sending a request", async () => {
-    const fetchMock = mock(() => Promise.resolve(new Response("x")));
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
-    await expect(
-      fetchWebUrl("file:///etc/hosts", undefined, () => new Error("not web"))
-    ).rejects.toThrow("not web");
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

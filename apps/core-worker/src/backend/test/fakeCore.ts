@@ -8,6 +8,7 @@ import {
 import { CardProcessingVault } from "../../workflows/cardProcessing/vault/rpc";
 import { ExportVault } from "../../workflows/export/vault/rpc";
 import { ImportVault } from "../../workflows/import/vault/rpc";
+import { thrownBy } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
 import { backgroundContext } from "../background/context";
 import { completeRun } from "../background/dispatch";
@@ -100,8 +101,11 @@ export const portCall = <T = any>(
   core: FakeCore,
   name: string,
   args: Record<string, unknown>
-): Promise<T> =>
-  callVault(backgroundFor(world, core), { args, name }) as Promise<T>;
+): Effect.Effect<T, unknown> =>
+  callVault(backgroundFor(world, core), { args, name }) as Effect.Effect<
+    T,
+    unknown
+  >;
 
 export interface VaultRequest {
   args: unknown;
@@ -112,17 +116,21 @@ export interface VaultRequest {
 export const callVault = (
   bg: BackgroundContext,
   { args, guard, name }: VaultRequest
-): Promise<unknown> => {
+): Effect.Effect<unknown, unknown> => {
   const call: VaultCall = {
     bg,
     ...(guard ? { guard } : {}),
-    settled: () => Effect.runPromise(Effect.void),
+    settled: Effect.void,
   };
   if (name === "completeDispatch") {
-    return inVault(call, (ctx) => {
-      completeRun(ctx, args as Parameters<typeof completeRun>[1]);
-      return null;
-    });
+    return Effect.promise(() =>
+      inVault(call, (ctx) =>
+        Effect.as(
+          completeRun(ctx, args as Parameters<typeof completeRun>[1]),
+          null
+        )
+      )
+    );
   }
   for (const target of [
     new CardProcessingVault(call),
@@ -131,32 +139,35 @@ export const callVault = (
   ]) {
     const method = (target as unknown as Record<string, unknown>)[name];
     if (typeof method === "function" && name !== "constructor") {
-      return Reflect.apply(method, target, [args]) as Promise<unknown>;
+      return Effect.promise(() =>
+        Reflect.apply(method, target, [args])
+      ) as Effect.Effect<unknown, unknown>;
     }
   }
-  return Effect.runPromise(Effect.die(new Error(`No vault method ${name}`)));
+  return Effect.die(new Error(`No vault method ${name}`));
 };
 
 export type Settled =
   | { ok: true; value: any }
   | { error: { code?: string; message: string }; ok: false };
 
-export const settle = (run: () => Promise<unknown>): Promise<Settled> =>
-  Effect.runPromise(
-    Effect.tryPromise(run).pipe(
-      Effect.match({
-        onSuccess: (value): Settled => ({ ok: true, value }),
-        onFailure: ({ cause }): Settled => {
-          const { code, message } = cause as { code?: string; message: string };
-          return {
-            error: { ...(code === undefined ? {} : { code }), message },
-            ok: false,
-          };
-        },
-      })
-    )
+export const settle = (
+  run: () => Effect.Effect<unknown, unknown>
+): Effect.Effect<Settled> =>
+  Effect.suspend(run).pipe(
+    Effect.catchCause((cause) => Effect.fail(thrownBy(cause))),
+    Effect.match({
+      onSuccess: (value): Settled => ({ ok: true, value }),
+      onFailure: (cause): Settled => {
+        const { code, message } = cause as { code?: string; message: string };
+        return {
+          error: { ...(code === undefined ? {} : { code }), message },
+          ok: false,
+        };
+      },
+    })
   );
 export const serveVault = (
   bg: BackgroundContext,
   request: VaultRequest
-): Promise<Settled> => settle(() => callVault(bg, request));
+): Effect.Effect<Settled, unknown> => settle(() => callVault(bg, request));

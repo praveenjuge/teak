@@ -1,13 +1,14 @@
-import { Console, Effect, FileSystem } from "effect";
+import { Console, Effect, FileSystem, Result } from "effect";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
 import { Gh, gh, ghJson, type ReleaseIssue, ReleaseIssues } from "./gh.ts";
 import {
-  attempt,
+  checked,
   githubWorkflowUrl,
+  invalid,
   parseArguments,
   required,
 } from "./release-cli.ts";
-import { parseVersion } from "./release-version.ts";
+import { releaseVersion } from "./release-version.ts";
 
 export type { ReleaseIssue } from "./gh.ts";
 
@@ -19,7 +20,6 @@ const dashboardStart = "<!-- apple-release-dashboard:start -->";
 const dashboardEnd = "<!-- apple-release-dashboard:end -->";
 
 export function issueTitle(version: string) {
-  parseVersion(version);
   return `Apple release v${version}`;
 }
 
@@ -146,28 +146,29 @@ const readOptional = Effect.fnUntraced(function* (
 const releaseWorkflows = new Set(["apple-release.yml"]);
 const applePlatforms = new Set(["ios", "macos", "both"]);
 
-export function failureBody(
+export const failureBody = (
   values: Flags,
   {
     status = "Unavailable.",
     doctor = "Unavailable.",
   }: { doctor?: string; status?: string } = {}
-) {
-  const platform = values.platform ?? "";
-  if (!new Set(["IOS", "MAC_OS"]).has(platform)) {
-    throw new Error(`Unsupported platform: ${platform}`);
-  }
-  const workflowUrl = githubWorkflowUrl(values["workflow-url"]);
-  const workflowFile = values["workflow-file"] ?? "apple-release.yml";
-  if (!releaseWorkflows.has(workflowFile)) {
-    throw new Error(`Unsupported release workflow: ${workflowFile}`);
-  }
-  const platforms = values.platforms;
-  if (platforms !== undefined && !applePlatforms.has(platforms)) {
-    throw new Error(`Unsupported platforms input: ${platforms}`);
-  }
-  const platformsInput = platforms ? ` -f platforms=${platforms}` : "";
-  return `<!-- apple-release:v${values.version} -->
+) =>
+  Result.gen(function* () {
+    const platform = values.platform ?? "";
+    if (!new Set(["IOS", "MAC_OS"]).has(platform)) {
+      return yield* invalid(`Unsupported platform: ${platform}`);
+    }
+    const workflowUrl = yield* githubWorkflowUrl(values["workflow-url"]);
+    const workflowFile = values["workflow-file"] ?? "apple-release.yml";
+    if (!releaseWorkflows.has(workflowFile)) {
+      return yield* invalid(`Unsupported release workflow: ${workflowFile}`);
+    }
+    const platforms = values.platforms;
+    if (platforms !== undefined && !applePlatforms.has(platforms)) {
+      return yield* invalid(`Unsupported platforms input: ${platforms}`);
+    }
+    const platformsInput = platforms ? ` -f platforms=${platforms}` : "";
+    return `<!-- apple-release:v${values.version} -->
 The ${platform} App Store release for v${values.version} reached a terminal workflow failure.
 
 - App Store Connect app: ${values["app-id"]}
@@ -191,16 +192,16 @@ Rerun after remediation:
 \`\`\`bash
 gh workflow run ${workflowFile} --ref main -f version=${values.version}${platformsInput} -f dry_run=false
 \`\`\``;
-}
+  });
 
 const reportFailure = Effect.fnUntraced(function* (values: Flags) {
-  const version = yield* attempt(() => required(values.version, "version"));
-  yield* attempt(() => parseVersion(version));
+  const version = yield* checked(required(values.version, "version"));
+  yield* checked(releaseVersion(version));
   const outputs = yield* Effect.all({
     status: readOptional(values["status-file"]),
     doctor: readOptional(values["doctor-file"]),
   });
-  const body = yield* attempt(() => failureBody(values, outputs));
+  const body = yield* checked(failureBody(values, outputs));
   const issue = exactIssue(yield* listIssues(version), version);
   if (!issue) {
     yield* Console.log(
@@ -223,11 +224,9 @@ const reportFailure = Effect.fnUntraced(function* (values: Flags) {
 });
 
 export const reportStatus = Effect.fnUntraced(function* (values: Flags) {
-  const version = yield* attempt(() => required(values.version, "version"));
-  yield* attempt(() => parseVersion(version));
-  const workflowUrl = yield* attempt(() =>
-    githubWorkflowUrl(values["workflow-url"])
-  );
+  const version = yield* checked(required(values.version, "version"));
+  yield* checked(releaseVersion(version));
+  const workflowUrl = yield* checked(githubWorkflowUrl(values["workflow-url"]));
   const issue = exactIssue(yield* listIssues(version), version);
   if (!issue) {
     yield* Console.log(`No Apple release issue exists for v${version}.`);
@@ -303,7 +302,7 @@ const listOpenVersions = Effect.fnUntraced(function* () {
 
 const main = Effect.fn("appleReleaseIssue")(function* (argv: string[]) {
   const [command, ...args] = argv;
-  const values = yield* attempt(() => parseArguments(args));
+  const values = yield* checked(parseArguments(args));
   const program = Effect.gen(function* () {
     if (command === "failure") {
       return yield* reportFailure(values);

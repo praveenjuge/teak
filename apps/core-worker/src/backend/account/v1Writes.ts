@@ -74,7 +74,7 @@ export const ACCOUNT_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> =
       output: (url) => v1Json(200, { url }),
     }),
     setEmailSaving: Effect.fn("v1.setEmailSaving")(function* (call) {
-      const { enabled } = decodeInput(SetEmailSavingRequest, call.body);
+      const { enabled } = yield* decodeInput(SetEmailSavingRequest, call.body);
       yield* appBackedWrite(
         enabled ? "inbound/settings:enable" : "inbound/settings:disable"
       )(call);

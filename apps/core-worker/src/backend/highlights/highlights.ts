@@ -16,8 +16,10 @@ import {
   QUOTE_TOO_LONG_MESSAGE,
 } from "@teak/shared/highlights/constants";
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
+import { Effect } from "effect";
 import { patchCard } from "../cards/cardWrites";
 import { onCardChanged } from "../cards/onCardChanged";
+import type { ReadError } from "../reads/appApi";
 import { cards, highlights } from "../vault/schema";
 import { refuse, type WriteContext } from "../writes/context";
 import {
@@ -46,18 +48,18 @@ export const HIGHLIGHT_ERROR_MESSAGES = {
   RATE_LIMITED: "Too many changes. Try again in a moment.",
 } as const;
 
-const fail = (
+const fail = Effect.fnUntraced(function* (
   code: string,
   message: string,
   extra: Record<string, unknown> = {}
-): never => {
-  throw refuse(code, message, extra);
-};
+): Effect.fn.Return<never, ReadError> {
+  return yield* Effect.fail(refuse(code, message, extra));
+});
 
 const loadCardHighlights = (
   ctx: WriteContext,
   cardId: string
-): HighlightDoc[] =>
+): Effect.Effect<HighlightDoc[]> =>
   ctx.docs.all<HighlightDoc>(
     highlights,
     ctx.docs
@@ -69,55 +71,62 @@ const isAnchored = (
 ): row is HighlightDoc & { end: number; start: number } =>
   row.unanchored !== true && row.start !== undefined && row.end !== undefined;
 
-const assertAccountNotDeleting = (ctx: WriteContext) => {
+const assertAccountNotDeleting = Effect.fnUntraced(function* (
+  ctx: WriteContext
+) {
   if (ctx.account.deleting) {
-    fail(
+    return yield* fail(
       "ACCOUNT_DELETION_IN_PROGRESS",
       "Account deletion is already in progress"
     );
   }
-};
+});
 
-const limitWrites = (ctx: WriteContext) => {
-  const allowed = spendLimit(ctx, "highlightWrites", { key: ctx.teakUserId });
+const limitWrites = Effect.fnUntraced(function* (ctx: WriteContext) {
+  const allowed = yield* spendLimit(ctx, "highlightWrites", {
+    key: ctx.teakUserId,
+  });
   if (!allowed.ok) {
-    fail("RATE_LIMITED", HIGHLIGHT_ERROR_MESSAGES.RATE_LIMITED, {
+    return yield* fail("RATE_LIMITED", HIGHLIGHT_ERROR_MESSAGES.RATE_LIMITED, {
       limit: RATE_LIMIT_CONFIG.highlightWrites.capacity,
       retryAt: ctx.now + allowed.retryAfter,
     });
   }
-};
+});
 
-const assertNote = (note: string | undefined) => {
+const assertNote = Effect.fnUntraced(function* (note: string | undefined) {
   if (note !== undefined && highlightLength(note) > MAX_HIGHLIGHT_NOTE_CHARS) {
-    fail("INVALID_INPUT", HIGHLIGHT_ERROR_MESSAGES.NOTE_TOO_LONG);
+    return yield* fail("INVALID_INPUT", HIGHLIGHT_ERROR_MESSAGES.NOTE_TOO_LONG);
   }
-};
+});
 
-const assertQuote = (quote: string) => {
+const assertQuote = Effect.fnUntraced(function* (quote: string) {
   if (!quote.trim()) {
-    fail("INVALID_INPUT", HIGHLIGHT_ERROR_MESSAGES.EMPTY_QUOTE);
+    return yield* fail("INVALID_INPUT", HIGHLIGHT_ERROR_MESSAGES.EMPTY_QUOTE);
   }
   if (highlightLength(quote) > MAX_HIGHLIGHT_QUOTE_CHARS) {
-    fail("INVALID_INPUT", HIGHLIGHT_ERROR_MESSAGES.QUOTE_TOO_LONG);
+    return yield* fail(
+      "INVALID_INPUT",
+      HIGHLIGHT_ERROR_MESSAGES.QUOTE_TOO_LONG
+    );
   }
-};
+});
 
-const recordCount = (
+const recordCount = Effect.fnUntraced(function* (
   ctx: WriteContext,
   card: CardDoc,
   count: number,
   now: number
-) => {
+) {
   const dropSnapshot =
     count > 0 &&
     card.pendingPageSnapshotKey !== undefined &&
     card.pageArchive !== undefined &&
-    !isCardRunInFlight(ctx, card);
+    !(yield* isCardRunInFlight(ctx, card));
   if (dropSnapshot) {
-    queueObjectDeletion(ctx, card.pendingPageSnapshotKey);
+    yield* queueObjectDeletion(ctx, card.pendingPageSnapshotKey);
   }
-  patchCard(ctx, card._id, {
+  yield* patchCard(ctx, card._id, {
     hasHighlights: count > 0 ? true : undefined,
     highlightCount: count > 0 ? count : undefined,
     ...(dropSnapshot
@@ -125,37 +134,42 @@ const recordCount = (
       : {}),
     updatedAt: now,
   });
-};
+});
 
-export const ownedCard = (ctx: WriteContext, cardId: string): CardDoc => {
-  const card = ctx.docs.get<CardDoc>(cards, cardId);
+export const ownedCard = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  cardId: string
+): Effect.fn.Return<CardDoc, ReadError> {
+  const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
   if (!card) {
-    return fail("NOT_FOUND", HIGHLIGHT_ERROR_MESSAGES.CARD_NOT_FOUND);
+    return yield* fail("NOT_FOUND", HIGHLIGHT_ERROR_MESSAGES.CARD_NOT_FOUND);
   }
   return card;
-};
+});
 
-const ownedHighlight = (
+const ownedHighlight = Effect.fnUntraced(function* (
   ctx: WriteContext,
   highlightId: string
-): HighlightDoc => {
-  const row = ctx.docs.get<HighlightDoc>(highlights, highlightId);
+): Effect.fn.Return<HighlightDoc, ReadError> {
+  const row = yield* ctx.docs.get<HighlightDoc>(highlights, highlightId);
   if (!row) {
-    return fail("NOT_FOUND", HIGHLIGHT_ERROR_MESSAGES.NOT_FOUND);
+    return yield* fail("NOT_FOUND", HIGHLIGHT_ERROR_MESSAGES.NOT_FOUND);
   }
   return row;
-};
+});
 
-export const highlightableArticle = (card: CardDoc): ArticleDoc => {
+export const highlightableArticle = Effect.fnUntraced(function* (
+  card: CardDoc
+): Effect.fn.Return<ArticleDoc, ReadError> {
   if (
     card.type !== "link" ||
     card.isDeleted === true ||
     card.article?.status !== "ready"
   ) {
-    return fail("NO_ARTICLE", HIGHLIGHT_ERROR_MESSAGES.NO_ARTICLE);
+    return yield* fail("NO_ARTICLE", HIGHLIGHT_ERROR_MESSAGES.NO_ARTICLE);
   }
   return card.article;
-};
+});
 
 const spanOf = (row: HighlightDoc & { end: number; start: number }) => ({
   start: row.start,
@@ -172,7 +186,7 @@ interface Placement {
   span: HighlightSpan;
 }
 
-const placeSpan = (
+const placeSpan = Effect.fnUntraced(function* (
   ctx: WriteContext,
   {
     articleKey,
@@ -189,7 +203,7 @@ const placeSpan = (
     placement: Placement;
     source: HighlightSource;
   }
-): { delta: number; id: string; merged: boolean } => {
+): Effect.fn.Return<{ delta: number; id: string; merged: boolean }, ReadError> {
   const now = ctx.now;
   const anchored = others.filter(isAnchored);
   const group: typeof anchored = [];
@@ -206,10 +220,13 @@ const placeSpan = (
     }
   }
   if (capQuote && highlightLength(union.quote) > MAX_HIGHLIGHT_QUOTE_CHARS) {
-    fail("INVALID_INPUT", HIGHLIGHT_ERROR_MESSAGES.QUOTE_TOO_LONG);
+    return yield* fail(
+      "INVALID_INPUT",
+      HIGHLIGHT_ERROR_MESSAGES.QUOTE_TOO_LONG
+    );
   }
   if (group.length === 0 && placement.id) {
-    ctx.docs.patch(highlights, placement.id, {
+    yield* ctx.docs.patch(highlights, placement.id, {
       quote: union.quote,
       prefix: union.prefix,
       suffix: union.suffix,
@@ -222,7 +239,7 @@ const placeSpan = (
     return { delta: 0, id: placement.id, merged: false };
   }
   if (group.length === 0) {
-    const id = ctx.docs.insert(highlights, {
+    const id = yield* ctx.docs.insert(highlights, {
       cardId: card._id,
       quote: union.quote,
       ...(union.prefix === undefined ? {} : { prefix: union.prefix }),
@@ -248,7 +265,7 @@ const placeSpan = (
   const keeperId = members.find((member) => member.id !== undefined)
     ?.id as string;
   const note = members.find((member) => cleanHighlightNote(member.note))?.note;
-  ctx.docs.patch(highlights, keeperId, {
+  yield* ctx.docs.patch(highlights, keeperId, {
     quote: union.quote,
     prefix: union.prefix,
     suffix: union.suffix,
@@ -262,12 +279,12 @@ const placeSpan = (
   let removed = 0;
   for (const member of members) {
     if (member.id && member.id !== keeperId) {
-      ctx.docs.delete(highlights, member.id);
+      yield* ctx.docs.delete(highlights, member.id);
       removed += 1;
     }
   }
   return { delta: -removed, id: keeperId, merged: true };
-};
+});
 
 export interface CreateHighlightArgs {
   articleKey: string;
@@ -286,24 +303,28 @@ export interface CreateHighlightResult {
   merged: boolean;
 }
 
-const highlightRow = (ctx: WriteContext, id: string) =>
-  ctx.docs.get<HighlightDoc>(highlights, id) as HighlightDoc;
+const highlightRow = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  id: string
+) {
+  return (yield* ctx.docs.get<HighlightDoc>(highlights, id)) as HighlightDoc;
+});
 
-export const createHighlight = (
+export const createHighlight = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: CreateHighlightArgs,
   source: "reader" | "api"
-): CreateHighlightResult => {
+): Effect.fn.Return<CreateHighlightResult, ReadError> {
   const userId = ctx.teakUserId;
-  const card = ownedCard(ctx, args.cardId);
-  const article = highlightableArticle(card);
+  const card = yield* ownedCard(ctx, args.cardId);
+  const article = yield* highlightableArticle(card);
   if (args.articleKey !== article.textKey) {
-    fail("CONFLICT", HIGHLIGHT_ERROR_MESSAGES.ARTICLE_CHANGED);
+    return yield* fail("CONFLICT", HIGHLIGHT_ERROR_MESSAGES.ARTICLE_CHANGED);
   }
-  assertAccountNotDeleting(ctx);
-  assertQuote(args.quote);
+  yield* assertAccountNotDeleting(ctx);
+  yield* assertQuote(args.quote);
   const note = cleanHighlightNote(args.note);
-  assertNote(note);
+  yield* assertNote(note);
   if (
     !(
       Number.isSafeInteger(args.start) &&
@@ -313,10 +334,13 @@ export const createHighlight = (
       args.end - args.start === args.quote.length
     )
   ) {
-    fail("INVALID_INPUT", HIGHLIGHT_ERROR_MESSAGES.INVALID_OFFSETS);
+    return yield* fail(
+      "INVALID_INPUT",
+      HIGHLIGHT_ERROR_MESSAGES.INVALID_OFFSETS
+    );
   }
-  limitWrites(ctx);
-  const rows = loadCardHighlights(ctx, card._id);
+  yield* limitWrites(ctx);
+  const rows = yield* loadCardHighlights(ctx, card._id);
   const same = rows.find(
     (row) => isAnchored(row) && row.start === args.start && row.end === args.end
   );
@@ -325,16 +349,16 @@ export const createHighlight = (
       return { created: false, highlight: same, merged: false };
     }
     const now = ctx.now;
-    ctx.docs.patch(highlights, same._id, { note, updatedAt: now });
-    patchCard(ctx, card._id, { updatedAt: now });
-    onCardChanged(ctx, card._id);
-    queueBackendEvent(ctx, "highlight_note_saved", userId, {
+    yield* ctx.docs.patch(highlights, same._id, { note, updatedAt: now });
+    yield* patchCard(ctx, card._id, { updatedAt: now });
+    yield* onCardChanged(ctx, card._id);
+    yield* queueBackendEvent(ctx, "highlight_note_saved", userId, {
       cleared: false,
       source,
     });
     return {
       created: false,
-      highlight: highlightRow(ctx, same._id),
+      highlight: yield* highlightRow(ctx, same._id),
       merged: false,
     };
   }
@@ -353,83 +377,97 @@ export const createHighlight = (
     (row) => isAnchored(row) && spansOverlap(row, span)
   );
   if (!overlaps && rows.length >= MAX_HIGHLIGHTS_PER_CARD) {
-    fail("HIGHLIGHT_LIMIT", HIGHLIGHT_ERROR_MESSAGES.HIGHLIGHT_LIMIT, {
-      limit: MAX_HIGHLIGHTS_PER_CARD,
-    });
+    return yield* fail(
+      "HIGHLIGHT_LIMIT",
+      HIGHLIGHT_ERROR_MESSAGES.HIGHLIGHT_LIMIT,
+      {
+        limit: MAX_HIGHLIGHTS_PER_CARD,
+      }
+    );
   }
   const now = ctx.now;
-  const placed = placeSpan(ctx, {
+  const placed = yield* placeSpan(ctx, {
     articleKey: article.textKey,
     card,
     others: rows,
     placement: { createdAt: now, note, span },
     source,
   });
-  recordCount(ctx, card, rows.length + placed.delta, now);
-  queueBackendEvent(ctx, "highlight_created", userId, {
+  yield* recordCount(ctx, card, rows.length + placed.delta, now);
+  yield* queueBackendEvent(ctx, "highlight_created", userId, {
     merged: placed.merged,
     source,
   });
   return {
     created: !placed.merged,
-    highlight: highlightRow(ctx, placed.id),
+    highlight: yield* highlightRow(ctx, placed.id),
     merged: placed.merged,
   };
-};
+});
 
-export const updateHighlightNote = (
+export const updateHighlightNote = Effect.fnUntraced(function* (
   ctx: WriteContext,
   highlightId: string,
   rawNote: string | null,
   source: "reader" | "api"
-): HighlightDoc => {
-  const row = ownedHighlight(ctx, highlightId);
-  assertAccountNotDeleting(ctx);
+): Effect.fn.Return<HighlightDoc, ReadError> {
+  const row = yield* ownedHighlight(ctx, highlightId);
+  yield* assertAccountNotDeleting(ctx);
   const note = cleanHighlightNote(rawNote);
-  assertNote(note);
+  yield* assertNote(note);
   if (note === row.note) {
     return row;
   }
-  limitWrites(ctx);
+  yield* limitWrites(ctx);
   const now = ctx.now;
-  ctx.docs.patch(highlights, row._id, { note, updatedAt: now });
-  if (ctx.docs.get<CardDoc>(cards, row.cardId)) {
-    patchCard(ctx, row.cardId, { updatedAt: now });
-    onCardChanged(ctx, row.cardId);
+  yield* ctx.docs.patch(highlights, row._id, { note, updatedAt: now });
+  if (yield* ctx.docs.get<CardDoc>(cards, row.cardId)) {
+    yield* patchCard(ctx, row.cardId, { updatedAt: now });
+    yield* onCardChanged(ctx, row.cardId);
   }
-  queueBackendEvent(ctx, "highlight_note_saved", ctx.teakUserId, {
+  yield* queueBackendEvent(ctx, "highlight_note_saved", ctx.teakUserId, {
     cleared: note === undefined,
     source,
   });
-  return highlightRow(ctx, row._id);
-};
+  return yield* highlightRow(ctx, row._id);
+});
 
-export const removeHighlight = (
+export const removeHighlight = Effect.fnUntraced(function* (
   ctx: WriteContext,
   highlightId: string,
   source: "reader" | "api"
-): HighlightDoc => {
-  const row = ownedHighlight(ctx, highlightId);
-  assertAccountNotDeleting(ctx);
-  limitWrites(ctx);
-  ctx.docs.delete(highlights, row._id);
-  const card = ctx.docs.get<CardDoc>(cards, row.cardId);
+): Effect.fn.Return<HighlightDoc, ReadError> {
+  const row = yield* ownedHighlight(ctx, highlightId);
+  yield* assertAccountNotDeleting(ctx);
+  yield* limitWrites(ctx);
+  yield* ctx.docs.delete(highlights, row._id);
+  const card = yield* ctx.docs.get<CardDoc>(cards, row.cardId);
   if (card) {
-    recordCount(ctx, card, loadCardHighlights(ctx, card._id).length, ctx.now);
+    yield* recordCount(
+      ctx,
+      card,
+      (yield* loadCardHighlights(ctx, card._id)).length,
+      ctx.now
+    );
   }
-  queueBackendEvent(ctx, "highlight_removed", ctx.teakUserId, { source });
+  yield* queueBackendEvent(ctx, "highlight_removed", ctx.teakUserId, {
+    source,
+  });
   return row;
-};
+});
 
 export type HighlightAnchor = HighlightSpan & { highlightId: string };
 
-export const pendingAnchors = (ctx: WriteContext, cardId: string) => {
-  const card = ctx.docs.get<CardDoc>(cards, cardId);
+export const pendingAnchors = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  cardId: string
+) {
+  const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
   const article = card?.article?.status === "ready" ? card.article : null;
   if (!(card?.hasHighlights && article) || card.isDeleted) {
     return null;
   }
-  const pending = loadCardHighlights(ctx, cardId)
+  const pending = (yield* loadCardHighlights(ctx, cardId))
     .filter((row) => row.unanchored === true)
     .map((row) => ({ highlightId: row._id, quote: row.quote }));
   return pending.length > 0
@@ -444,28 +482,28 @@ export const pendingAnchors = (ctx: WriteContext, cardId: string) => {
         pending,
       }
     : null;
-};
+});
 
-export const applyAnchors = (
+export const applyAnchors = Effect.fnUntraced(function* (
   ctx: WriteContext,
   {
     anchors,
     cardId,
     textKey,
   }: { anchors: HighlightAnchor[]; cardId: string; textKey: string }
-): number => {
-  const card = ctx.docs.get<CardDoc>(cards, cardId);
+): Effect.fn.Return<number, ReadError> {
+  const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
   if (card?.article?.status !== "ready" || card.article.textKey !== textKey) {
     return 0;
   }
-  let rows = loadCardHighlights(ctx, cardId);
+  let rows = yield* loadCardHighlights(ctx, cardId);
   let placedCount = 0;
   for (const { highlightId, ...span } of anchors) {
     const row = rows.find((candidate) => candidate._id === highlightId);
     if (row?.unanchored !== true) {
       continue;
     }
-    const placed = placeSpan(ctx, {
+    const placed = yield* placeSpan(ctx, {
       articleKey: textKey,
       capQuote: false,
       card,
@@ -480,27 +518,27 @@ export const applyAnchors = (
     });
     placedCount += 1;
     if (placed.merged) {
-      rows = loadCardHighlights(ctx, cardId);
+      rows = yield* loadCardHighlights(ctx, cardId);
     } else {
-      const fresh = ctx.docs.get<HighlightDoc>(highlights, placed.id);
+      const fresh = yield* ctx.docs.get<HighlightDoc>(highlights, placed.id);
       rows = rows.map((candidate) =>
         candidate._id === placed.id && fresh ? fresh : candidate
       );
     }
   }
   if (placedCount > 0) {
-    recordCount(ctx, card, rows.length, ctx.now);
+    yield* recordCount(ctx, card, rows.length, ctx.now);
   }
   return placedCount;
-};
+});
 
-export const insertImportedHighlights = (
+export const insertImportedHighlights = Effect.fnUntraced(function* (
   ctx: WriteContext,
   card: Pick<CardDoc, "_id">,
   imported: Array<{ note?: string; quote: string }>,
   now = ctx.now
-): number => {
-  const existing = loadCardHighlights(ctx, card._id);
+): Effect.fn.Return<number> {
+  const existing = yield* loadCardHighlights(ctx, card._id);
   const room = MAX_HIGHLIGHTS_PER_CARD - existing.length;
   let written = 0;
   for (const highlight of imported) {
@@ -516,7 +554,7 @@ export const insertImportedHighlights = (
     ) {
       continue;
     }
-    ctx.docs.insert(highlights, {
+    yield* ctx.docs.insert(highlights, {
       cardId: card._id,
       quote,
       ...(note ? { note } : {}),
@@ -528,15 +566,15 @@ export const insertImportedHighlights = (
     written += 1;
   }
   if (written > 0) {
-    const fresh = ctx.docs.get<CardDoc>(cards, card._id);
+    const fresh = yield* ctx.docs.get<CardDoc>(cards, card._id);
     if (fresh) {
-      recordCount(ctx, fresh, existing.length + written, now);
+      yield* recordCount(ctx, fresh, existing.length + written, now);
     }
-    queueBackendEvent(ctx, "highlight_created", ctx.teakUserId, {
+    yield* queueBackendEvent(ctx, "highlight_created", ctx.teakUserId, {
       count: written,
       merged: false,
       source: "import",
     });
   }
   return written;
-};
+});

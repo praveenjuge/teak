@@ -2,7 +2,7 @@ import type * as NodeServices from "@effect/platform-node/NodeServices";
 import { Data, Effect, Option, Result } from "effect";
 import { Argument, Flag, GlobalFlag } from "effect/cli";
 import type { TeakClient } from "teak-sdk/effect";
-import { InputProblemsError, InvalidArgumentError } from "./errors";
+import { InputProblemsError, type InvalidArgumentError } from "./errors";
 import { readApiKey } from "./files";
 import { text as message } from "./i18n";
 import { canPrompt } from "./mode";
@@ -21,25 +21,18 @@ export class Problem {
   }
 }
 
-const problemFor = (name: string, value: string, error: unknown) =>
-  new Problem(
-    `Invalid value for flag --${name}: "${value}". ${
-      error instanceof Error ? error.message : String(error)
-    }`
-  );
+const problemFor = (name: string, value: string, reason: string) =>
+  new Problem(`Invalid value for flag --${name}: "${value}". ${reason}`);
 
+type Parse<A> = (value: string) => Result.Result<A, InvalidArgumentError>;
+
+/** A refused value stays in the input, so every problem is told together. */
 const checking =
-  <A>(name: string, parse: (value: string) => A) =>
-  (value: string): A | Problem => {
-    const result = Result.try(() => parse(value));
-    if (Result.isSuccess(result)) {
-      return result.success;
-    }
-    if (result.failure instanceof InvalidArgumentError) {
-      return problemFor(name, value, result.failure);
-    }
-    throw result.failure;
-  };
+  <A>(name: string, parse: Parse<A>) =>
+  (value: string): A | Problem =>
+    Result.getOrElse(parse(value), (refused) =>
+      problemFor(name, value, refused.message)
+    );
 
 interface FlagHelp {
   alias?: string;
@@ -79,7 +72,7 @@ export const toggle = (
 export const parsed = <A>(
   name: string,
   description: string,
-  parse: (value: string) => A,
+  parse: Parse<A>,
   help: FlagHelp = {}
 ) =>
   described(
@@ -88,10 +81,10 @@ export const parsed = <A>(
     help
   ).pipe(Flag.optional);
 
-export const repeated = <A = string>(
+export const repeated = <A>(
   name: string,
   description: string,
-  parse: (value: string) => A = (value) => value as A,
+  parse: Parse<A>,
   help: FlagHelp = {}
 ) =>
   described(
@@ -190,11 +183,7 @@ const globalOptions = Effect.gen(function* () {
   const fields = fieldsText === undefined ? undefined : fieldNames(fieldsText);
   if (fieldsText !== undefined && fields?.length === 0) {
     problems.push(
-      problemFor(
-        "fields",
-        fieldsText,
-        new Error(message("global.fieldsInvalid"))
-      ).message
+      problemFor("fields", fieldsText, message("global.fieldsInvalid")).message
     );
   }
   if (fields && !json) {

@@ -1,5 +1,4 @@
 import { Effect, Result } from "effect";
-import { runRejectingAsThrown } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
 import { isWorkosProductionApi, parseWorkosApiBase } from "../workos/workosApi";
 import type { SeedOptions, SeedPack, SeedResult } from "./cards";
@@ -60,9 +59,3 @@ export const devSeed = (
       )
     : Effect.die(new Error(unknownPackMessage()));
 };
-
-/** `devSeed` as a Promise that rejects with what was thrown. */
-export const runDevSeed = (
-  bg: BackgroundContext,
-  input: DevSeedInput
-): Promise<SeedResult> => runRejectingAsThrown(devSeed(bg, input));
