@@ -29,6 +29,10 @@ import { timed } from "./serverTiming";
 const redirect = (location: string) =>
   new Response(null, { status: 307, headers: { Location: location } });
 
+/** Whether the request takes a page; one that names other types only doesn't. */
+const takesHtml = (request: Request) =>
+  /(^|,)\s*(text\/html|\*\/\*)/.test(request.headers.get("accept") || "*/*");
+
 /** Where an old `/settings?dialog=import` link goes now. */
 const oldDialogLink = (route: PageRoute, url: URL) => {
   const dialog = url.searchParams.get("dialog");
@@ -68,6 +72,9 @@ export const renderPage = Effect.fn("web.page")(function* (
   { nonce, session: signedIn, timings }: RequestContext,
   clientFiles: ClientFiles
 ) {
+  if (!takesHtml(request)) {
+    return new Response(null, { status: 406 });
+  }
   const url = new URL(request.url);
   const route = Option.getOrThrow(PageRoute.parse(url.pathname + url.search));
   const moved = oldDialogLink(route, url);

@@ -87,6 +87,9 @@ test("suggestions turn qualifiers into chips that survive a reload", async ({
   await expect(screen.getByRole("listbox")).not.toBeVisible();
   await expect(search).toHaveValue("tag:qual");
   await search.fill("");
+  await expect
+    .poll(async () => new URL(await browser.url()).searchParams.get("q"))
+    .toBe("site:qualifiers.example tag:qualified");
 
   await reloadApp(browser);
   await expect(

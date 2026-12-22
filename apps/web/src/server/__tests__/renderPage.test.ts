@@ -64,14 +64,16 @@ const backend = (cards: Promise<unknown> = Promise.resolve()) => {
   });
 };
 
-const visit = (path: string, { auth = SIGNED_IN, cookie = "" } = {}) => {
-  const request = new Request(`${ORIGIN}${path}`, { headers: { cookie } });
+const visit = (path: string, { accept = "*/*", cookie = "" } = {}) => {
+  const request = new Request(`${ORIGIN}${path}`, {
+    headers: { accept, cookie },
+  });
   return Effect.runPromise(
     renderPage(
       request,
       {
         nonce: "nonce",
-        session: new RequestSession(request, auth),
+        session: new RequestSession(request, SIGNED_IN),
         timings: new ServerTimings(0),
       },
       FILES
@@ -93,6 +95,13 @@ test("an old link to a settings dialog goes to its page", async () => {
     "/app/settings/data#import"
   );
   expect(await to("/app/settings?dialog=nothing")).toBe("/app/settings");
+});
+
+test("a request that takes no page is refused", async () => {
+  const status = async (accept: string) =>
+    (await visit("/app/settings?dialog=import", { accept })).status;
+  expect(await status("application/json")).toBe(406);
+  expect(await status("application/json, text/html;q=0.8")).toBe(307);
 });
 
 test("a page carries its own title, language, files and session", async () => {

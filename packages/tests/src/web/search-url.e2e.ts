@@ -1,4 +1,4 @@
-import { gotoApp, reloadApp } from "../helpers/app";
+import { appPath, gotoApp, reloadApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
 const OLDER = "Urlstate kestrel older";
@@ -234,17 +234,19 @@ test("words typed before the search box's code arrives still search", async ({
     release = resolve;
   });
   let holding = false;
-  await browser.route(/\/assets\/LibraryHeader-[^/]+\.js$/, async (route) => {
+  await browser.route(/\/assets\/LibraryScreen-[^/]+\.js$/, async (route) => {
     holding = true;
     await held;
     await route.continue();
   });
-  await gotoApp(browser, "/");
+  // Not `gotoApp`: it waits for the code this test holds back.
+  const loaded = browser.goto(appPath("/"));
   await expect.poll(() => holding).toBe(true);
   const search = screen.getByRole("combobox");
   await search.fill("avocet");
   expect(await paramOf(browser.url(), "q")).toBeNull();
   release();
+  await loaded;
   await expect.poll(() => paramOf(browser.url(), "q")).toBe("avocet");
   await expect(search).toHaveValue("avocet");
   await expect(
