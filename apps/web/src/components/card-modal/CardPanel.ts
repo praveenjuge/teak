@@ -49,7 +49,7 @@ const Backlinks = Schema.Struct({
 
 export type CardBacklinks = typeof Backlinks.Type;
 
-const Props = Schema.Struct({
+export const panelProps = {
   /** The header says when the card was added, so the details don't. */
   addedInHeader: Schema.Boolean,
   backlinks: Schema.NullOr(Backlinks),
@@ -63,10 +63,11 @@ const Props = Schema.Struct({
   ),
   notes: Schema.String,
   summary: Schema.NullOr(Schema.String),
-});
+};
+const Props = Schema.Struct(panelProps);
 type Props = typeof Props.Type;
 
-const events = {
+export const panelEvents = {
   ChangedNotes: { value: Schema.String },
   ClickedEditLink: {},
   ClickedFolders: {},
@@ -78,10 +79,9 @@ const events = {
   PickedTag: { tag: Schema.String },
   Removed: { id: Schema.String },
 };
-const Events = UiSchema.TaggedEnum(events);
-export type CardPanelEvent = typeof Events.Type;
+const Events = UiSchema.TaggedEnum(panelEvents);
 const Message = UiSchema.TaggedEnum({
-  ...events,
+  ...panelEvents,
   ClickedColor: { hex: Schema.String },
   ToggledDetails: {},
 });

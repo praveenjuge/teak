@@ -1,4 +1,4 @@
-import { type CSSProperties, useState } from "react";
+import { useState } from "react";
 import { cardDialogStage } from "../../lib/cardTypes";
 import { cn } from "../../lib/utils";
 
@@ -79,10 +79,7 @@ export function gutterNavStyle(side: "left" | "right"): string {
   return `${side}:calc(50% - ${WIDEST_HALF_WIDTH} - 3.5rem)`;
 }
 
-export const GUTTER_CLOSE_STYLE: CSSProperties = {
-  right: `calc(50% - ${WIDEST_HALF_WIDTH} - 3.375rem)`,
-  top: `calc(50% - ${TALLEST_HALF_HEIGHT})`,
-};
+export const GUTTER_CLOSE_STYLE = `right:calc(50% - ${WIDEST_HALF_WIDTH} - 3.375rem);top:calc(50% - ${TALLEST_HALF_HEIGHT})`;
 
 export const CARD_MODAL_SURFACE_CLASS =
   "relative flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-2xl border bg-background shadow-2xl max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0";

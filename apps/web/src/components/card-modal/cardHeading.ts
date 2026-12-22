@@ -1,6 +1,13 @@
 import type { TeakTranslator } from "@teak/i18n";
+import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import { US_ENGLISH_LOCALE } from "@/lib/englishTranslators";
-import { cardTitle, isFileCardType } from "../../lib/cardTypes";
+import type { Translations } from "@/lib/i18n";
+import {
+  type ClientCard,
+  cardTitle,
+  hasEditableText,
+  isFileCardType,
+} from "../../lib/cardTypes";
 import type { LinkTitleTranslator } from "../../lib/linkTitle";
 import {
   type CardTypesTranslator,
@@ -87,4 +94,38 @@ export function formatAddedDate(
         : { year: "numeric" }),
     }),
   });
+}
+
+/** Everything the dialog's header says about a card. */
+export function describeCard(
+  card: ClientCard,
+  /** The title as edited, or null while it is the card's own. */
+  editedTitle: string | null,
+  { intl, t }: Translations
+) {
+  const types = t("cards.types");
+  const heading = getCardHeading(card, {
+    link: t("lib.linkTitle"),
+    t: t("cardModal.heading"),
+    types,
+  });
+  const type = cardTypeLabel(card.type, types);
+  return {
+    added: formatAddedDate(card.createdAt, Date.now(), {
+      locale: intl ?? US_ENGLISH_LOCALE,
+      t: t("cardModal.heading"),
+    }),
+    editable: heading.editable && !card.isDeleted,
+    hostname: card.type === "link" ? urlHostForDisplay(card.url) : undefined,
+    // A note shows its date in the sidebar's top line instead of a title.
+    showTitle:
+      (heading.editable || heading.title !== type) &&
+      !hasEditableText(card.type),
+    title: heading.title,
+    titleValue:
+      editedTitle === (card.metadataTitle ?? null)
+        ? heading.title
+        : (editedTitle ?? ""),
+    type,
+  };
 }

@@ -14,8 +14,8 @@ import {
   Heart,
   LoaderCircle,
   Pencil,
+  X,
 } from "vadivam";
-import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
 import { ariaKeyShortcut } from "@/lib/keyboardShortcuts";
 
@@ -29,6 +29,7 @@ const icons = {
   copy: Copy,
   folder: FolderPlus,
   editLink: Pencil,
+  close: X,
 };
 const Message = UiSchema.TaggedEnum({
   Activate: {},
@@ -45,6 +46,7 @@ const Props = Schema.Struct({
     "copy",
     "folder",
     "editLink",
+    "close",
   ]),
   label: Schema.String,
   caption: Schema.optional(Schema.String),
@@ -156,13 +158,6 @@ export const ActionButton = Html.component({
     });
   },
 });
-export function CardActionButton({
-  onClick,
-  ...props
-}: typeof Props.Type & { onClick: () => void }) {
-  return <EffectView component={ActionButton} onEmit={onClick} props={props} />;
-}
-
 function ariaState(value?: boolean) {
   if (value === undefined) {
     return;

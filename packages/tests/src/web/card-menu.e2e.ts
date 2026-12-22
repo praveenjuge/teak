@@ -83,3 +83,39 @@ test("an open card's More menu sits under its button the first time it opens", a
   });
   expect(gap).toEqual({ below: 4, right: 0 });
 });
+
+test("a card's buttons stay in reach as its details scroll, and its keys work after they go", async ({
+  browser,
+  screen,
+  library,
+}) => {
+  const id = await library.create(generateTestContent("Pinned buttons"), {
+    notes: "A long line of notes.\n".repeat(60),
+  });
+  await gotoApp(browser, `/?card=${id}`);
+  const dialog = screen.getByRole("dialog");
+  const pinned = browser.locator('[data-testid="pinned-card-actions"]');
+  const scrollDetails = (top: number) =>
+    browser.evaluate((to) => {
+      document
+        .querySelector('[role="dialog"] aside')
+        ?.scrollTo({ behavior: "instant", top: to });
+      return to;
+    }, top);
+  await expect(dialog.getByRole("button", "Favorite")).toBeVisible();
+  await expect(pinned).toBeHidden();
+
+  await scrollDetails(10_000);
+  const favorite = pinned.getByRole("button", "Favorite");
+  await expect(favorite).toBeVisible();
+  await favorite.click();
+  await expect(pinned.getByRole("button", "Unfavorite")).toBeFocused();
+
+  await scrollDetails(0);
+  await expect(pinned).toBeHidden();
+  await browser.keyboard.press("f");
+  await expect(dialog.getByRole("button", "Favorite")).toHaveAttribute(
+    "aria-pressed",
+    "false"
+  );
+});

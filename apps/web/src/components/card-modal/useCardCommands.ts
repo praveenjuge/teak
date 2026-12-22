@@ -1,34 +1,37 @@
 import { useTranslations } from "@teak/i18n/react";
-import { doneActionLabel } from "@teak/shared/linkCategories";
 import { Effect } from "effect";
 import type { RefObject } from "react";
 import { useRef } from "react";
 import type { ReaderHighlightControls } from "@/components/card-previews/ArticleReader";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
 import { fire, useScoped } from "@/lib/scoped";
-import {
-  type CardActionId,
-  cardActionAvailable,
-  cardActionKeyName,
-  cardActionLabel,
-} from "../../lib/cardActions";
+import { type CardActionId, cardActionAvailable } from "../../lib/cardActions";
 import { cardCopyKind, cardCopyText } from "../../lib/cardCopy";
 import type { RunnableCardActionId } from "../../lib/cardRunner";
 import { isFileCardType } from "../../lib/cardTypes";
 import { copyText } from "../../lib/clipboard";
-import { CardActionsMenu, type SavePdfControl } from "./CardActionsMenu";
-import type {
-  PrimaryAction,
-  RenderMenu,
-  SidebarAction,
-} from "./CardModalActions";
 import type { useStageView } from "./CardStage";
+import type { CardControl, Controls } from "./cardControls";
 import { cardModalKeyAction, focusPanelField } from "./cardModalKeys";
 import type { useCardSteps } from "./useCardSteps";
 
+export interface SavePdfControl {
+  isSaving: boolean;
+  save: () => void;
+}
+
+function pdfState(savePdf: SavePdfControl | undefined): Controls["pdf"] {
+  if (!savePdf) {
+    return null;
+  }
+  return savePdf.isSaving ? "saving" : "ready";
+}
+
 interface CardCommandsOptions {
+  askToDelete: () => void;
   card: ClientCard | null | undefined;
   cardId?: string | null;
+  close: () => void;
   closeAfterAction: (options?: { keepsCard?: boolean }) => Promise<void>;
   contentRef: RefObject<HTMLElement | null>;
   copyImage?: () => void;
@@ -49,8 +52,10 @@ interface CardCommandsOptions {
 }
 
 export function useCardCommands({
+  askToDelete,
   card,
   cardId,
+  close,
   closeAfterAction,
   contentRef,
   copyImage,
@@ -70,8 +75,6 @@ export function useCardCommands({
   step,
 }: CardCommandsOptions) {
   const t = useTranslations("cardModal");
-  const tc = useTranslations("common");
-  const tMenu = useTranslations("cards.menu");
 
   const isDeleted = Boolean(card?.isDeleted);
   const can = (action: CardActionId) =>
@@ -119,12 +122,6 @@ export function useCardCommands({
       : "";
   const canCopy =
     copyKind === "image" ? Boolean(copyImage) : copyableText !== "";
-  const canToggleDone = can("done");
-  const isDone = Boolean(card?.completedAt);
-  const doneVerb = doneActionLabel(card?.linkCategory);
-
-  const toggleFavorite = () => act("favorite");
-  const toggleDone = () => act("done");
   const primaryAction = () => {
     if (card?.url && !isDeleted) {
       openLink();
@@ -149,11 +146,6 @@ export function useCardCommands({
         failed: copyFailed,
       })
     );
-  };
-
-  const openFoldersFromMenu = () => {
-    contentRef.current?.focus();
-    openFolders();
   };
 
   const handleKeyDown = (event: KeyboardEvent) => {
@@ -227,85 +219,58 @@ export function useCardCommands({
     }
   };
 
-  const actionLabel = (action: CardActionId) => {
-    const label = card ? cardActionLabel(action, card) : undefined;
-    return label ? tMenu(label) : "";
+  const controls: Controls = {
+    canCopy,
+    canDownload,
+    canFindSimilar: Boolean(onMoreLikeThis),
+    downloading: Boolean(isDownloading),
+    mobile: isMobile,
+    pdf: pdfState(savePdf),
+    refreshing: Boolean(isReprocessing),
   };
-  const favoriteLabel = actionLabel("favorite");
-  const copyLabel = actionLabel("copy");
 
-  const primary: PrimaryAction | null = card
-    ? { canDownload, card, downloadFile, isDownloading, openLink }
-    : null;
-
-  const sidebarActions: SidebarAction[] = [];
-  if (card && !isDeleted) {
-    sidebarActions.push({
-      caption: tMenu("favorite"),
-      id: "favorite",
-      label: favoriteLabel,
-      onClick: toggleFavorite,
-      pressed: Boolean(card.isFavorited),
-      shortcut: cardActionKeyName("favorite") ?? undefined,
-    });
-    if (canToggleDone) {
-      sidebarActions.push({
-        // "Done", never "Read": the reader's own toggle is called Read.
-        caption: t("done.caption"),
-        id: "done",
-        label: isDone
-          ? t("done.marked", { verb: doneVerb })
-          : t("done.markAs", { verb: doneVerb }),
-        onClick: toggleDone,
-        pressed: isDone,
-        shortcut: cardActionKeyName("done") ?? undefined,
-        tone: "primary",
-      });
+  const press = (control: CardControl) => {
+    switch (control) {
+      case "close":
+        close();
+        break;
+      case "copy":
+        copyCard();
+        break;
+      case "deleteForever":
+        askToDelete();
+        break;
+      case "download":
+        downloadFile();
+        break;
+      case "folder":
+        openFolders();
+        break;
+      case "next":
+        step(1);
+        break;
+      case "open":
+        openLink();
+        break;
+      case "pdf":
+        savePdf?.save();
+        break;
+      case "previous":
+        step(-1);
+        break;
+      case "refresh":
+        onReprocess?.();
+        break;
+      case "similar":
+        if (card) {
+          onMoreLikeThis?.(card.id);
+        }
+        break;
+      default:
+        act(control);
+        break;
     }
-    if (canCopy) {
-      sidebarActions.push({
-        caption: tc("copy"),
-        id: "copy",
-        label: copyLabel,
-        onClick: copyCard,
-        shortcut: cardActionKeyName("copy") ?? undefined,
-      });
-    }
-    sidebarActions.push({
-      caption: t("actions.folder"),
-      id: "folder",
-      label: t("menu.addToFolder"),
-      onClick: openFolders,
-    });
-  }
-
-  const renderMenu: RenderMenu = (trigger) =>
-    card ? (
-      <CardActionsMenu
-        canCopy={canCopy}
-        canDownload={canDownload}
-        card={card}
-        isDownloading={isDownloading}
-        isMobile={isMobile}
-        isReprocessing={isReprocessing}
-        onAction={act}
-        onCopy={copyCard}
-        onDownload={downloadFile}
-        onMoreLikeThis={onMoreLikeThis}
-        onOpenFolders={openFoldersFromMenu}
-        onReprocess={onReprocess}
-        savePdf={savePdf}
-        trigger={trigger}
-      />
-    ) : null;
-
-  return {
-    act,
-    favoriteLabel,
-    handleKeyDown,
-    primary,
-    renderMenu,
-    sidebarActions,
-    toggleFavorite,
   };
+
+  return { act, controls, handleKeyDown, press };
 }

@@ -3,7 +3,6 @@ import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { Root } from "react-dom/client";
 import type { CardHighlight } from "@/hooks/cardHighlights";
 import type { ClientCard } from "@/lib/cardTypes";
-import type { CardPanelEvent } from "../CardPanel";
 
 if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -42,7 +41,7 @@ const cardOf = (extra: Partial<ClientCard> = {}) =>
 const show = async (
   card: ClientCard,
   extra: Partial<typeof CardPanel.Props.Type> = {},
-  onEmit?: (event: CardPanelEvent) => void
+  onEmit?: (event: typeof CardPanel.Events.Type) => void
 ) => {
   if (!root) {
     root = createRoot(document.body.appendChild(document.createElement("div")));

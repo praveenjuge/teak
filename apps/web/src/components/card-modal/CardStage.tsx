@@ -15,7 +15,7 @@ import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
 import { useScoped, useScopedLayout } from "@/lib/scoped";
 import type { LinkThumbnailControl } from "../../hooks/useLinkThumbnail";
-import { cardStageClass } from "../../lib/cardTypes";
+import { cardStageClass, cardTitle } from "../../lib/cardTypes";
 import { cn } from "../../lib/utils";
 import { AudioPreview } from "../card-previews/AudioPreview";
 import { DocumentPreview } from "../card-previews/DocumentPreview";
@@ -270,7 +270,6 @@ export function CardStageMain({
   saveChanges,
   stage,
   thumbnail,
-  title,
   updateContent,
 }: {
   card: ClientCard;
@@ -284,10 +283,10 @@ export function CardStageMain({
   saveChanges: () => void;
   stage: ReturnType<typeof useStageView>;
   thumbnail?: LinkThumbnailControl;
-  title: string;
   updateContent: (value: string) => void;
 }) {
   const t = useTranslations("cardModal");
+  const tLinkTitle = useTranslations("lib.linkTitle");
   const isDeleted = Boolean(card.isDeleted);
   return (
     <main
@@ -317,7 +316,7 @@ export function CardStageMain({
             key={card.id}
             onRetry={isDeleted ? undefined : onReprocess}
             retrying={isReprocessing}
-            title={title}
+            title={cardTitle(card, tLinkTitle)}
           />
         </div>
       ) : (

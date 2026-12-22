@@ -1,10 +1,11 @@
-import { useTranslations } from "@teak/i18n/react";
 import { Effect } from "effect";
+import { useId } from "react";
+import { EffectView } from "@/components/ui/EffectView";
+import { useDialogReturnFocus } from "@/hooks/useReturnFocus";
 import { onDemand } from "../../lib/lazyWithPreload";
-import { CardDialog } from "./CardDialog";
-import { CardModalSkeleton } from "./CardModalSkeleton";
 import type { ConnectedCardModalProps } from "./ConnectedCardModal";
 import { cardModalFrameClass } from "./cardModalFrame";
+import { OpeningCardDialog } from "./OpeningCardDialog";
 
 export const LazyConnectedCardModal = onDemand(
   Effect.map(
@@ -31,16 +32,19 @@ function CardModalLoading({
   onCancel?: () => void;
   open: boolean;
 }) {
-  const t = useTranslations("cardModal.header");
+  const id = useId();
+  const returnFocus = useDialogReturnFocus(open);
   return (
-    <CardDialog
-      busy
-      className={cardModalFrameClass(card)}
-      onRequestClose={() => onCancel?.()}
-      open={open}
-      title={t("openingCard")}
-    >
-      <CardModalSkeleton />
-    </CardDialog>
+    <EffectView
+      component={OpeningCardDialog}
+      onEmit={(event) => {
+        if (event._tag === "Closed") {
+          returnFocus();
+        } else {
+          onCancel?.();
+        }
+      }}
+      props={{ class: cardModalFrameClass(card), id, open }}
+    />
   );
 }

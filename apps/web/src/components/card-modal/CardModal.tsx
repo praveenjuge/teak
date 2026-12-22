@@ -1,37 +1,26 @@
-import { useIntlLocale, useTranslations } from "@teak/i18n/react";
-
+import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
-import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import { Effect } from "effect";
-import { useMemo, useRef, useState } from "react";
-import { X } from "vadivam";
+import { useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type {
   HighlightJump,
   ReaderHighlightControls,
 } from "@/components/card-previews/ArticleReader";
 import { EffectView } from "@/components/ui/EffectView";
-import { IconSvg } from "@/components/ui/IconSvg";
 import { toast } from "@/components/ui/toast";
 import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
-import { US_ENGLISH_LOCALE } from "@/lib/englishTranslators";
 import { after, fire, listen, resource, useScoped } from "@/lib/scoped";
 import type { CardSaveState } from "../../hooks/useCardModal";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import type { LinkThumbnailControl } from "../../hooks/useLinkThumbnail";
 import { useRetainedWhileClosing } from "../../hooks/useRetainedWhileClosing";
+import { useDialogReturnFocus } from "../../hooks/useReturnFocus";
 import { useStableHandlers } from "../../hooks/useStableHandlers";
 import type { RunnableCardActionId } from "../../lib/cardRunner";
-import { hasEditableText } from "../../lib/cardTypes";
-import {
-  firstFile,
-  imageFromClipboard,
-  isTextEntryTarget,
-  LINK_THUMBNAIL_ACCEPT,
-} from "../../lib/linkThumbnail";
+import { imageFromClipboard, isTextEntryTarget } from "../../lib/linkThumbnail";
 import { cn } from "../../lib/utils";
-import { cardTypeLabel } from "../cards/cardTypeLabel";
-
 import {
   CardFoldersDialog,
   ConfirmDialog,
@@ -39,34 +28,13 @@ import {
 } from "../lazyDialogs";
 import { useGlobalFileDrop } from "../providers/GlobalFileDropProvider";
 import type { CardLinkOptions } from "../text-editor/types";
-import type { SavePdfControl } from "./CardActionsMenu";
-import { CardDialog } from "./CardDialog";
-import {
-  GutterNavButton,
-  MobileCardActionBar,
-  PinnedCardActions,
-  SidebarActionCells,
-  TrashActions,
-} from "./CardModalActions";
-import { CardModalSkeleton } from "./CardModalSkeleton";
-import {
-  type CardBacklinks,
-  CardPanel,
-  type CardPanelEvent,
-} from "./CardPanel";
-import { SidebarTitle, useScrolledPast } from "./CardSidebarHeader";
+import { CardDialog, type CardDialogEvent } from "./CardDialog";
+import type { CardBacklinks } from "./CardPanel";
 import { CardStageMain, useStageView } from "./CardStage";
-import { formatAddedDate, getCardHeading } from "./cardHeading";
-import {
-  CARD_MODAL_SURFACE_CLASS,
-  GUTTER_CLOSE_STYLE,
-  openOriginStyle,
-  useCardModalFrameClass,
-} from "./cardModalFrame";
+import { openOriginStyle, useCardModalFrameClass } from "./cardModalFrame";
 import { escapeClosesOverTooltip } from "./cardModalKeys";
-import { emptiedContentNotice, saveStateLabel } from "./cardModalText";
-import { HeaderIconButton } from "./HeaderIconButton";
-import { useCardCommands } from "./useCardCommands";
+import { emptiedContentNotice } from "./cardModalText";
+import { type SavePdfControl, useCardCommands } from "./useCardCommands";
 import { useCardSteps } from "./useCardSteps";
 import { EMPTY_CONTENT_TOAST_ID, useLeaveGuard } from "./useLeaveGuard";
 import { useSaveStatus } from "./useSaveStatus";
@@ -142,13 +110,7 @@ export function CardModal({
   returnFocus,
 }: CardModalProps) {
   const t = useTranslations("cardModal");
-  const tc = useTranslations("common");
-  const tHeading = useTranslations("cardModal.heading");
-  const types = useTranslations("cards.types");
-  const tLinkTitle = useTranslations("lib.linkTitle");
   const tDialog = useTranslations("cards.deleteForeverDialog");
-  const tDetails = useTranslations("cardModal.details");
-  const dateLocale = useIntlLocale(US_ENGLISH_LOCALE);
   const [nested, setNested] = useState<"delete" | "folders" | "link" | null>(
     null
   );
@@ -159,13 +121,11 @@ export function CardModal({
   };
   const card = useRetainedWhileClosing(cardProp, open);
   const contentRef = useRef<HTMLElement>(null);
-  const imageInputRef = useRef<HTMLInputElement>(null);
   const isMobile = useIsMobile();
-  const asideRef = useRef<HTMLElement>(null);
-  const [actionsElement, setActionsElement] = useState<HTMLDivElement | null>(
-    null
-  );
-  const actionsScrolledPast = useScrolledPast(asideRef, actionsElement);
+  const id = useId();
+  const stageId = `${id}-stage`;
+  const [stageElement, setStageElement] = useState<HTMLElement | null>(null);
+  const placeFocusBack = useDialogReturnFocus(open);
 
   const saveStatus = useSaveStatus(saveState);
   const stage = useStageView(card, open);
@@ -215,16 +175,6 @@ export function CardModal({
           })
         : Effect.void,
     [open, hasUnsavedChanges, saveChanges]
-  );
-
-  useScoped(
-    () =>
-      Effect.sync(() => {
-        if (!actionsScrolledPast && document.activeElement === document.body) {
-          contentRef.current?.focus({ preventScroll: true });
-        }
-      }),
-    [actionsScrolledPast]
   );
 
   const imageControl =
@@ -360,18 +310,11 @@ export function CardModal({
     [cardLinks, linkHandlers]
   );
 
-  const isDeleted = Boolean(card?.isDeleted);
-  const {
-    act,
-    favoriteLabel,
-    handleKeyDown,
-    primary,
-    renderMenu,
-    sidebarActions,
-    toggleFavorite,
-  } = useCardCommands({
+  const { act, controls, handleKeyDown, press } = useCardCommands({
+    askToDelete: () => setNested("delete"),
     card,
     cardId,
+    close: () => void handleClose(),
     closeAfterAction,
     contentRef,
     copyImage,
@@ -390,94 +333,71 @@ export function CardModal({
     stage,
     step,
   });
-  const heading = card
-    ? getCardHeading(card, { link: tLinkTitle, t: tHeading, types })
-    : null;
-  const hostname =
-    card?.type === "link" ? urlHostForDisplay(card.url) : undefined;
-  const typeLabel = cardTypeLabel(card?.type, types);
+  const { keyDown } = useStableHandlers({
+    keyDown: (event: KeyboardEvent) => {
+      if (!nested) {
+        handleKeyDown(event);
+      }
+    },
+  });
+  useScoped(() => {
+    const dialog = stageElement && document.getElementById(id);
+    return dialog ? listen(dialog, "keydown", keyDown) : Effect.void;
+  }, [stageElement, id, keyDown]);
 
-  const editedTitle = getCurrentValue("metadataTitle");
-  const titleValue =
-    card && editedTitle !== (card.metadataTitle ?? undefined)
-      ? (editedTitle ?? "")
-      : (heading?.title ?? "");
-  const showTitle = Boolean(
-    heading &&
-      (heading.editable || heading.title !== typeLabel) &&
-      !hasEditableText(card?.type)
-  );
-  const addedLabel = card
-    ? formatAddedDate(card.createdAt, Date.now(), {
-        locale: dateLocale,
-        t: tHeading,
-      })
-    : "";
-  const saveStatusLabel = saveStatus
-    ? saveStateLabel(saveStatus, t, tc)
-    : undefined;
-
-  const closeButton = (
-    <HeaderIconButton
-      className={cn(
-        !isMobile &&
-          "bg-background/90 text-foreground ring-border/60 hover:bg-background absolute size-9 shadow-md ring-1"
-      )}
-      label={tc("close")}
-      onClick={() => void handleClose()}
-      shortcut={["Esc"]}
-      style={isMobile ? undefined : GUTTER_CLOSE_STYLE}
-    >
-      <IconSvg icon={X} />
-    </HeaderIconButton>
-  );
-
-  const sidebarTitle =
-    card && heading ? (
-      <SidebarTitle
-        added={addedLabel}
-        cardType={card.type}
-        editable={heading.editable && !isDeleted}
-        hostname={hostname}
-        label={t("header.titleLabel")}
-        onCommit={commit}
-        onTitleChange={editTitle}
-        onTypeClick={
-          onCardTypeClick ? () => onCardTypeClick(card.type) : undefined
-        }
-        placeholder={t("header.titlePlaceholder")}
-        saveStatus={
-          !isMobile && saveStatusLabel
-            ? { error: saveStatus === "error", label: saveStatusLabel }
-            : null
-        }
-        showTitle={showTitle}
-        title={heading.title}
-        titleValue={titleValue}
-        typeLabel={typeLabel}
-        typeTitle={tDetails("showAllOfType", { type: card.type ?? "card" })}
-      />
-    ) : null;
-
-  const onPanelEvent = (event: CardPanelEvent) => {
+  const onDialogEvent = (event: CardDialogEvent) => {
     switch (event._tag) {
+      case "Ready":
+        contentRef.current = document.getElementById(id);
+        stage.scrollerRef.current =
+          contentRef.current?.querySelector("[data-card-scroller]") ?? null;
+        setStageElement(document.getElementById(stageId));
+        break;
+      case "RequestedClose":
+        if (
+          event.reason !== "escape-key" ||
+          !readerControls.current?.dismiss()
+        ) {
+          void handleClose();
+        }
+        break;
+      case "Closed":
+        contentRef.current = null;
+        stage.scrollerRef.current = null;
+        setStageElement(null);
+        if (!(card && returnFocus?.(card.id))) {
+          placeFocusBack();
+        }
+        break;
+      case "Pressed":
+        press(event.control);
+        break;
+      case "ChangedTitle":
+        editTitle(event.value ?? undefined);
+        break;
       case "ChangedNotes":
         editNotes(event.value);
         break;
+      case "LeftTitle":
       case "LeftNotes":
         commit();
         break;
+      case "PickedType":
+        if (card) {
+          onCardTypeClick?.(card.type);
+        }
+        break;
       case "PickedTag":
         onTagClick?.(event.tag);
+        break;
+      case "PickedImage":
+        imageControl?.replace(event.file, "pick");
         break;
       case "ClickedFolders":
         setNested("folders");
         break;
       case "ClickedEditLink":
         setNested("link");
-        break;
-      case "ClickedReplaceImage":
-        imageInputRef.current?.click();
         break;
       case "ClickedResetImage":
         imageControl?.reset();
@@ -487,7 +407,7 @@ export function CardModal({
         break;
       case "Removed": {
         const removed = highlights?.highlights?.find(
-          ({ id }) => id === event.id
+          (highlight) => highlight.id === event.id
         );
         if (highlights && removed) {
           fire(highlights.remove(removed));
@@ -503,189 +423,70 @@ export function CardModal({
     }
   };
 
-  let shows: "title" | "description" | null = null;
-  if (heading) {
-    // A note shows its date in the sidebar's top line instead of a title.
-    shows = showTitle ? "title" : "description";
-  }
-
-  const showsSidebarActions = Boolean(card && !isDeleted && !isMobile);
-
   return (
-    <CardDialog
-      className={cn(
-        frameClass,
-        openOrigin &&
-          "md:data-open:zoom-in-[0.7] md:data-open:duration-200 md:data-open:ease-out"
-      )}
-      description={heading ? addedLabel : t("header.loadingDescription")}
-      onClosed={() => (card ? returnFocus?.(card.id) : undefined)}
-      onKeyDown={nested ? undefined : handleKeyDown}
-      onRequestClose={(reason) => {
-        if (reason !== "escape-key" || !readerControls.current?.dismiss()) {
-          void handleClose();
-        }
-      }}
-      open={open}
-      origin={openOrigin}
-      popupRef={contentRef}
-      shows={shows}
-      title={heading ? heading.title : t("header.loadingTitle")}
-    >
-      {card && heading ? (
-        <>
-          {imageControl ? (
-            <input
-              accept={LINK_THUMBNAIL_ACCEPT}
-              aria-hidden="true"
-              className="sr-only"
-              data-testid="link-image-input"
-              onChange={(event) => {
-                const file = firstFile(event.target.files);
-                event.target.value = "";
-                if (file) {
-                  imageControl.replace(file, "pick");
-                }
+    <>
+      <EffectView
+        component={CardDialog}
+        onEmit={onDialogEvent}
+        props={{
+          class: cn(
+            frameClass,
+            openOrigin &&
+              "md:data-open:zoom-in-[0.7] md:data-open:duration-200 md:data-open:ease-out"
+          ),
+          id,
+          open,
+          origin: openOrigin,
+          shown: card
+            ? {
+                canPickType: Boolean(onCardTypeClick),
+                card,
+                controls,
+                panel: {
+                  backlinks: (onOpenCard && backlinks) || null,
+                  canEditLink: Boolean(
+                    card.type === "link" && card.url && !card.isDeleted
+                  ),
+                  canJump: stage.available,
+                  highlights: highlights?.highlights ?? NO_HIGHLIGHTS,
+                  image: imageControl
+                    ? {
+                        busy: imageControl.isBusy,
+                        canReset: Boolean(card.thumbnailOverridden),
+                      }
+                    : null,
+                  notes: getCurrentValue("notes") ?? "",
+                  summary: getCurrentValue("aiSummary") ?? null,
+                },
+                saveStatus,
+                steps: { next: hasNext, previous: hasPrevious },
+                title: getCurrentValue("metadataTitle") ?? null,
+              }
+            : null,
+          stageId,
+        }}
+      />
+      {card && stageElement
+        ? createPortal(
+            <CardStageMain
+              card={card}
+              cardLinks={guardedCardLinks}
+              getCurrentValue={getCurrentValue}
+              highlightJump={highlightJump}
+              highlights={highlights}
+              isReprocessing={isReprocessing}
+              onReprocess={onReprocess}
+              readerControls={readerControls}
+              saveChanges={() => {
+                void saveChanges();
               }}
-              ref={imageInputRef}
-              tabIndex={-1}
-              type="file"
-            />
-          ) : null}
-
-          <div className={CARD_MODAL_SURFACE_CLASS}>
-            {isMobile ? (
-              <header className="flex h-12 shrink-0 items-center gap-2 border-b pr-2 pl-4">
-                <span
-                  className={cn(
-                    "min-w-0 flex-1 truncate text-xs",
-                    saveStatus === "error"
-                      ? "text-destructive"
-                      : "text-muted-foreground"
-                  )}
-                  role="status"
-                >
-                  {saveStatusLabel}
-                </span>
-                {closeButton}
-              </header>
-            ) : null}
-            <div
-              className="flex min-h-0 flex-1 flex-col max-md:overflow-y-auto md:flex-row"
-              ref={stage.scrollerRef}
-            >
-              <div className="relative flex min-w-0 flex-col md:min-h-0 md:flex-1">
-                <CardStageMain
-                  card={card}
-                  cardLinks={guardedCardLinks}
-                  getCurrentValue={getCurrentValue}
-                  highlightJump={highlightJump}
-                  highlights={highlights}
-                  isReprocessing={isReprocessing}
-                  onReprocess={onReprocess}
-                  readerControls={readerControls}
-                  saveChanges={() => {
-                    void saveChanges();
-                  }}
-                  stage={stage}
-                  thumbnail={linkThumbnail}
-                  title={heading.title}
-                  updateContent={editContent}
-                />
-              </div>
-
-              <aside
-                aria-label={t("header.detailsLabel")}
-                className="border-border/60 shrink-0 max-md:border-t md:w-72 md:overflow-y-auto md:border-l lg:w-80 xl:w-[21rem]"
-                ref={asideRef}
-              >
-                {primary && showsSidebarActions && actionsScrolledPast ? (
-                  <PinnedCardActions
-                    actions={sidebarActions}
-                    primary={primary}
-                    renderMenu={renderMenu}
-                  />
-                ) : null}
-                <div className="border-border/60 space-y-4 border-b px-5 pt-5 pb-5">
-                  {sidebarTitle}
-                  {primary && isDeleted ? (
-                    <TrashActions
-                      isMobile={isMobile}
-                      onDeleteForever={() => setNested("delete")}
-                      onRestore={() => act("restore")}
-                      primary={primary}
-                    />
-                  ) : null}
-                  {primary && showsSidebarActions ? (
-                    <SidebarActionCells
-                      actions={sidebarActions}
-                      actionsRef={setActionsElement}
-                      primary={primary}
-                      renderMenu={renderMenu}
-                    />
-                  ) : null}
-                </div>
-                <EffectView
-                  component={CardPanel}
-                  onEmit={onPanelEvent}
-                  props={{
-                    addedInHeader: !showTitle,
-                    backlinks: (onOpenCard && backlinks) || null,
-                    canEditLink: Boolean(
-                      card.type === "link" && card.url && !isDeleted
-                    ),
-                    canJump: stage.available,
-                    card,
-                    highlights: highlights?.highlights ?? NO_HIGHLIGHTS,
-                    image: imageControl
-                      ? {
-                          busy: imageControl.isBusy,
-                          canReset: Boolean(card.thumbnailOverridden),
-                        }
-                      : null,
-                    notes: getCurrentValue("notes") ?? "",
-                    summary: getCurrentValue("aiSummary") ?? null,
-                  }}
-                />
-              </aside>
-            </div>
-
-            {isMobile && primary ? (
-              <MobileCardActionBar
-                favoriteLabel={favoriteLabel}
-                hasNext={hasNext}
-                hasPrevious={hasPrevious}
-                onFavorite={toggleFavorite}
-                onStep={step}
-                primary={primary}
-                renderMenu={renderMenu}
-              />
-            ) : null}
-          </div>
-          {/* After the card, so Tab reaches the card's own controls first. */}
-          {isMobile ? null : (
-            <>
-              {hasPrevious || hasNext ? (
-                <>
-                  <GutterNavButton
-                    direction="previous"
-                    enabled={hasPrevious}
-                    onStep={step}
-                  />
-                  <GutterNavButton
-                    direction="next"
-                    enabled={hasNext}
-                    onStep={step}
-                  />
-                </>
-              ) : null}
-              {closeButton}
-            </>
-          )}
-        </>
-      ) : (
-        <CardModalSkeleton />
-      )}
+              stage={stage}
+              thumbnail={linkThumbnail}
+              updateContent={editContent}
+            />,
+            stageElement
+          )
+        : null}
       <ConfirmDialog
         confirmLabel={tDialog("confirm")}
         description={tDialog("description")}
@@ -710,6 +511,6 @@ export function CardModal({
           open={nested === "link"}
         />
       ) : null}
-    </CardDialog>
+    </>
   );
 }

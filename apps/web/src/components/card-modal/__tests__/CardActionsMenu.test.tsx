@@ -8,6 +8,7 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
+const { EffectView } = await import("@/components/ui/EffectView");
 const { CardActionsMenu } = await import("../CardActionsMenu");
 let root: ReturnType<typeof createRoot>;
 afterEach(async () => {
@@ -16,8 +17,7 @@ afterEach(async () => {
 });
 async function show(mobile = false) {
   root = createRoot(document.body.appendChild(document.createElement("div")));
-  const onAction = mock((_action: string) => undefined);
-  const folders = mock(() => undefined);
+  const press = mock((_control: string) => undefined);
   const card = {
     id: "card_menu",
     content: "Example",
@@ -27,26 +27,32 @@ async function show(mobile = false) {
   } as unknown as ClientCard;
   await act(() =>
     root.render(
-      <CardActionsMenu
-        canCopy
-        canDownload={false}
-        card={card}
-        isMobile={mobile}
-        onAction={onAction}
-        onCopy={() => undefined}
-        onDownload={() => undefined}
-        onOpenFolders={folders}
-        trigger={mobile ? "icon" : "cell"}
+      <EffectView
+        component={CardActionsMenu}
+        onEmit={({ control }) => press(control)}
+        props={{
+          card,
+          controls: {
+            canCopy: true,
+            canDownload: false,
+            canFindSimilar: false,
+            downloading: false,
+            mobile,
+            pdf: null,
+            refreshing: false,
+          },
+          trigger: mobile ? "icon" : "cell",
+        }}
       />
     )
   );
   const trigger = document.querySelector("button")!;
   await act(() => trigger.click());
   expect(trigger.getAttribute("aria-expanded")).toBe("true");
-  return { trigger, onAction, folders };
+  return { trigger, press };
 }
 test("a card menu shortcut picks once and closes", async () => {
-  const { trigger, onAction } = await show();
+  const { trigger, press } = await show();
   const pin = document.querySelector<HTMLElement>(
     '[role=menuitem][aria-keyshortcuts="P"]'
   )!;
@@ -60,27 +66,28 @@ test("a card menu shortcut picks once and closes", async () => {
       })
     );
   });
-  expect(onAction).toHaveBeenCalledWith("pin");
-  expect(onAction).toHaveBeenCalledTimes(1);
+  expect(press).toHaveBeenCalledWith("pin");
+  expect(press).toHaveBeenCalledTimes(1);
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
 });
 test("mobile folder picker opens after menu dismissal", async () => {
-  const { trigger, folders } = await show(true);
+  const { trigger, press } = await show(true);
   const folder = Array.from(
     document.querySelectorAll<HTMLElement>("[role=menuitem]")
   ).find((item) => item.textContent?.toLowerCase().includes("folder"))!;
   await act(() => folder.click());
-  for (let turn = 0; turn < 100 && !folders.mock.calls.length; turn++) {
+  for (let turn = 0; turn < 100 && !press.mock.calls.length; turn++) {
     await act(async () => {
       await Bun.sleep(5);
     });
   }
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
-  expect(folders).toHaveBeenCalledTimes(1);
+  expect(press).toHaveBeenCalledTimes(1);
+  expect(press).toHaveBeenCalledWith("folder");
 });
 
 test("Escape closes only the menu without picking a command", async () => {
-  const { trigger, onAction } = await show();
+  const { trigger, press } = await show();
   const event = new KeyboardEvent("keydown", {
     key: "Escape",
     bubbles: true,
@@ -90,6 +97,6 @@ test("Escape closes only the menu without picking a command", async () => {
     trigger.dispatchEvent(event);
   });
   expect(event.defaultPrevented).toBe(true);
-  expect(onAction).not.toHaveBeenCalled();
+  expect(press).not.toHaveBeenCalled();
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
 });
