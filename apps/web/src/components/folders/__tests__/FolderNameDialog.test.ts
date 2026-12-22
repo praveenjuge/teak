@@ -266,6 +266,41 @@ test("saved rules tell how their run went, also once closed, and undo it", async
   });
 });
 
+test("a save answered after the dialog reopened for another folder leaves it alone", async () => {
+  let answer: (value: unknown) => void = () => undefined;
+  transport.onCall(
+    () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+  );
+  const told: string[] = [];
+  const show = (target: ReturnType<typeof folder>, open: boolean) =>
+    act(() =>
+      root?.show(
+        draw(FolderDialog, { ...blank, folder: target, open }, ({ _tag }) =>
+          told.push(_tag)
+        )
+      )
+    );
+  root = openPage(
+    document.body.appendChild(document.createElement("div")),
+    transport.client
+  );
+  const first = folder();
+  await show(first, true);
+  await typeInto(labelled("Name"), "Type");
+  await save();
+  await show(first, false);
+  await show({ ...first, id: "folder_2", name: "Maps" }, true);
+  await act(async () => {
+    answer({ id: "folder_1", name: "Type", ruleRunId: null });
+    await transport.settle();
+  });
+  expect(told).toEqual([]);
+  expect(labelled("Name").value).toBe("Maps");
+});
+
 test("a new smart folder suggests a name, and reopening starts over", async () => {
   const saved = mock();
   const dialog = (open: boolean, query: string) =>

@@ -28,6 +28,10 @@ const read = <A>(id: string): A | undefined => {
   return text ? (JSON.parse(text) as A) : undefined;
 };
 
+/** The streamed screen, once all of it is here and the page shows it. */
+const readScreen = () =>
+  element("screen-html") ? undefined : read<ScreenData>("screen");
+
 /** Takes the screen's answers when they come, for the app to draw. */
 const awaitScreen = (store: AppStore) => {
   const take = (screen: ScreenData | undefined) => {
@@ -42,7 +46,7 @@ const awaitScreen = (store: AppStore) => {
   }
   const arrived = () => {
     if (store.registry.get(screenPendingAtom)) {
-      take(read<ScreenData>("screen"));
+      take(readScreen());
     }
   };
   return Effect.andThen(
@@ -84,7 +88,7 @@ export const start = Effect.gen(function* () {
 
   // From here to the first render nothing waits, so the screen can't arrive
   // in between.
-  const screen = page.pending ? read<ScreenData>("screen") : undefined;
+  const screen = page.pending ? readScreen() : undefined;
   window.__teakRunning = true;
   if (screen) {
     store.hydrate(screen.entries);

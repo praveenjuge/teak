@@ -77,11 +77,11 @@ afterEach(async () => {
 });
 afterAll(() => GlobalRegistrator.unregister());
 
-const show = async (seed = 0) => {
+const show = async (seed = 0, shown = Deck) => {
   await act(async () => {
     root.show(
       draw(
-        Deck,
+        shown,
         {
           query: JSON.stringify({
             shuffleSeed: seed,
@@ -298,3 +298,25 @@ test("cards that couldn't load can be tried again", async () => {
   await step(() => buttonNamed("Retry").click());
   expect(onTop()).toBe("Card c0");
 });
+
+test.each([
+  [true, 1],
+  [false, 0],
+])(
+  "archives through the app's own action (it works: %s)",
+  async (works, top) => {
+    transport.onCall(() =>
+      works
+        ? Promise.resolve({
+            failedIds: [],
+            results: [{ cardId: "c0", status: "success" }],
+          })
+        : Promise.reject(new Error("Backend unavailable"))
+    );
+    await deal(ids("c", 3));
+    await show(0, RevisitDeck.pipe(Component.provide(ChangeArchived.layer)));
+    await press("a");
+    expect(transport.calls.map(({ path }) => path)).toEqual(["bulkCards"]);
+    expect(onTop()).toBe(`Card c${top}`);
+  }
+);

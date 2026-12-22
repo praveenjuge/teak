@@ -50,7 +50,9 @@ export const trackStrip = (
               break;
             case "Dropped":
               clear();
-              move(event.from.index, event.to.index);
+              if (event.from.index !== event.to.index) {
+                move(event.from.index, event.to.index);
+              }
               break;
             default:
               break;

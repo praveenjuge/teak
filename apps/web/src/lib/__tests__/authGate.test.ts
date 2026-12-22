@@ -385,15 +385,26 @@ test("offers a retry when no token arrives before the vault opens", async () => 
   expect(text()).not.toContain("Vault open");
 });
 
-test("opens the vault once a token arrives after a failed retry", async () => {
+test("opens the vault once Try again gets a new token", async () => {
   transport = await createAppTransport();
   transport.seed("getMe", me(profile));
   await mount("checking");
+  // As `lib/accessToken.ts` does: the first try gets none, the second one.
+  let tries = 0;
+  setAppApiTokenSource(({ forceRefresh }) =>
+    Effect.sync(() => {
+      tries += forceRefresh ? 1 : 0;
+      setSession(
+        tries < 2 ? { failed: true } : { failed: false, phase: "ready" }
+      );
+      return tries < 2 ? null : "token";
+    })
+  );
   await act(() => setSession({ failed: true }));
   await act(() => button("Try again").click());
   expect(text()).toContain("We couldn't check your session.");
 
-  await act(() => setSession({ failed: false, phase: "ready" }));
-
+  await act(() => button("Try again").click());
+  expect(tries).toBe(2);
   expect(text()).toContain("Vault open");
 });

@@ -59,12 +59,13 @@ const Claims = Schema.StringFromBase64Url.pipe(
       Schema.Struct({
         exp: Schema.Finite,
         iat: Schema.optional(Schema.Finite),
+        sub: Schema.optional(Schema.String),
       })
     )
   )
 );
 
-/** When a token was made and ends (seconds), if it says so. */
+/** Whose a token is, and when it was made and ends (seconds), if it says. */
 const claimsOf = (token: string) =>
   Schema.decodeUnknownOption(Claims)(token.split(".")[1]).pipe(
     Option.getOrUndefined
@@ -137,9 +138,16 @@ export const keepSession = Effect.fnUntraced(function* ({
   const renewOnce = Effect.gen(function* () {
     const askedAt = yield* now;
     const fresh = yield* askForToken;
-    const issued = fresh === null ? undefined : claimsOf(fresh)?.iat;
-    if (issued !== undefined) {
-      clockOffset = askedAt - issued;
+    const { iat, sub } = (fresh === null ? null : claimsOf(fresh)) ?? {};
+    if (iat !== undefined) {
+      clockOffset = askedAt - iat;
+    }
+    if (sub !== undefined && sub !== userId) {
+      // Another tab signed someone else in. This page is still the first
+      // person's, so it never uses the token: the gate loads the page again.
+      token = null;
+      change({ sessionId: null, userId: sub });
+      return null;
     }
     token = fresh;
     return fresh;

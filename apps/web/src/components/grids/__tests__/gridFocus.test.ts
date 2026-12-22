@@ -33,5 +33,16 @@ test("the nearest card takes the focus when the open one went", () => {
   focus.shows(["a", "c"]);
   focus.shows(["a", "c"]);
   expect(focus.returnTo("b")).toBe(true);
-  expect(["a", "c"]).toContain(focused() ?? "");
+  expect(focused()).toBe("c");
+});
+
+test("a card that went is still placed once the list changed again", () => {
+  const focus = makeGridFocus();
+  focus.shows(["a", "b", "c"]);
+  focus.opened();
+  focus.shows(["a", "c"]);
+  show("new", "a", "c");
+  focus.shows(["new", "a", "c"]);
+  expect(focus.returnTo("b")).toBe(true);
+  expect(focused()).toBe("c");
 });

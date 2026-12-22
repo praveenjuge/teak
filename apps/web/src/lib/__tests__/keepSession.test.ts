@@ -59,10 +59,11 @@ const unauthorized = () =>
     { status: 401 }
   );
 
+let store: ReturnType<typeof makeAppStore>;
 async function mountSession() {
   container = document.createElement("div");
   document.body.append(container);
-  const store = makeAppStore({ retry: false });
+  store = makeAppStore({ retry: false });
   store.registry.set(sessionAtom, {
     ...NO_SESSION,
     ...session,
@@ -118,6 +119,27 @@ test("a session the backend refuses even with a fresh token reads as ended", asy
   await read();
   expect(tokens).toEqual(["Bearer token_page", "Bearer token_new"]);
   expect(shown.textContent).toBe("ended");
+});
+
+const tokenOf = (sub: string) =>
+  `e30.${Buffer.from(JSON.stringify({ exp: 4_000_000_000, sub })).toString("base64url")}.sig`;
+
+test("a renewed token of someone else's is never used", async () => {
+  refreshed = tokenOf("user_B");
+  network(unauthorized);
+  await mountSession();
+  await read();
+  expect(tokens).not.toContain(`Bearer ${refreshed}`);
+  // The gate loads the page again for the person it's now signed in as.
+  expect(store.registry.get(sessionAtom).userId).toBe("user_B");
+});
+
+test("a renewed token of the same person's is used", async () => {
+  refreshed = tokenOf("user_A");
+  network(unauthorized);
+  await mountSession();
+  await read();
+  expect(tokens).toEqual(["Bearer token_page", `Bearer ${refreshed}`]);
 });
 
 test("a session that can no longer be renewed reads as ended", async () => {

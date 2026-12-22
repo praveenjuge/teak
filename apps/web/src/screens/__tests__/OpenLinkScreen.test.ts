@@ -114,6 +114,21 @@ describe("opening a link card's page", () => {
     expect(replaced).toEqual([]);
   });
 
+  test("an address that isn't safe to open is never opened", async () => {
+    const unsafe = { target: "original", url: "javascript:alert(1)" };
+    await open(() => Promise.resolve(unsafe));
+    expect(replaced).toEqual([ORIGINAL]);
+  });
+
+  test("a card without a safe address says it isn't available", async () => {
+    cardAnswer = { ...CARD, url: "javascript:alert(1)" };
+    await open(() => Promise.reject(new Error("network")));
+    expect(container.querySelector("h1")?.textContent).toBe(
+      "This card isn’t available."
+    );
+    expect(replaced).toEqual([]);
+  });
+
   test("goes on to the original when the check fails", async () => {
     await open(() => Promise.reject(new Error("network")));
     expect(replaced).toEqual([ORIGINAL]);

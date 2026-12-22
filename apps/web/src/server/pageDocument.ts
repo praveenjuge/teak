@@ -50,7 +50,7 @@ const SHOW_SCREEN = `(()=>{const t=document.getElementById("screen-html");if(!wi
 
 const FILES_ORIGIN = filesOrigin();
 
-const headTags = (scripts: readonly string[], entry: string, nonce: string) =>
+const headTags = (scripts: readonly string[], nonce: string) =>
   [
     meta({ charset: "utf-8" }),
     meta({
@@ -99,8 +99,6 @@ const headTags = (scripts: readonly string[], entry: string, nonce: string) =>
     ...scripts.map((href) => link({ rel: "modulepreload", href })),
     // Before the first paint, so a dark page never flashes white.
     `<script nonce="${nonce}">${THEME_FROM_STORAGE}</script>`,
-    // `async`, so it doesn't wait for the rest of a page that still streams.
-    `<script async type="module" src="${attribute(entry)}"></script>`,
   ].join("");
 
 /** The files a page needs from the start, for its `Link` header. */
@@ -133,9 +131,12 @@ export const pageDocument = (
     readonly scripts: readonly string[];
   }
 ): readonly [start: string, end: string] => {
-  const template = `<!doctype html><html><head>${headTags(scripts, entry, nonce)}</head><body class='caret-primary accent-primary selection:bg-primary selection:text-primary-foreground touch-manipulation font-sans font-features-["ss01"] text-sm antialiased [text-rendering:optimizeLegibility]'><div class="contents" id="app"><!--app-html--></div><div aria-live="polite" class="contents" id="toasts"></div>${json("page", data)}${TAIL}`;
+  const template = `<!doctype html><html><head>${headTags([...new Set([entry, ...scripts])], nonce)}</head><body class='caret-primary accent-primary selection:bg-primary selection:text-primary-foreground touch-manipulation font-sans font-features-["ss01"] text-sm antialiased [text-rendering:optimizeLegibility]'><div class="contents" id="app"><!--app-html--></div><div aria-live="polite" class="contents" id="toasts"></div>${json("page", data)}${TAIL}`;
   const page = HtmlServer.document(template, rendered, { nonce });
-  return [page.slice(0, -TAIL.length), TAIL];
+  // Last, so the app and its state are there when it runs, and `async`, so it
+  // doesn't wait for the rest of a page that still streams.
+  const run = `<script async type="module" src="${attribute(entry)}"></script>`;
+  return [page.slice(0, -TAIL.length) + run, TAIL];
 };
 
 /** The screen's HTML and answers, for the stream. */

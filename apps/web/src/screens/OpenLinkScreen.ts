@@ -35,7 +35,7 @@ type LinkOpenTarget = V1Result<"checkCardLink">;
 
 interface SavedLink {
   readonly host: string | undefined;
-  /** Null once the server says there is no such card. */
+  /** There is no such card, or it has no address that's safe to open. */
   readonly missing: boolean;
   readonly original: string | null;
 }
@@ -46,10 +46,11 @@ const Link = UiAtom.family(
     const cardAtom = queryAtom(cardQueries.byUrlId({ id: cardId }));
     return Atom.make((get): SavedLink => {
       const card = dataOf(get(cardAtom));
+      const original = sanitizeExternalUrl(card?.url) ?? null;
       return {
         host: urlHostForDisplay(card?.url),
-        missing: card === null,
-        original: sanitizeExternalUrl(card?.url) ?? null,
+        missing: card !== undefined && original === null,
+        original,
       };
     });
   }),
@@ -204,22 +205,23 @@ export const OpenLinkScreen = Html.component({
         default: {
           const { target } = message;
           const report = Report.make({ target });
-          if (target.target === "unavailable") {
+          const url =
+            target.target === "unavailable"
+              ? null
+              : (sanitizeExternalUrl(target.url) ?? original);
+          if (target.target === "unavailable" || url === null) {
             return $.evolve({ phase: "unavailable" });
           }
           if (target.target === "original") {
-            return leaveFor(target.url).run(report);
+            return leaveFor(url).run(report);
           }
           return $.evolve({
             copy: {
               archiveUrl: target.archiveUrl,
               capturedAt: target.capturedAt,
               cardId: $.props.cardId,
-              host:
-                target.sourceHost ??
-                urlHostForDisplay(target.url) ??
-                target.url,
-              url: target.url,
+              host: target.sourceHost ?? urlHostForDisplay(url) ?? url,
+              url,
             },
             phase: "archive",
           }).run(report);

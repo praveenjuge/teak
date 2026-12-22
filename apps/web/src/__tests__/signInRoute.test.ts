@@ -9,8 +9,8 @@ import {
   test,
 } from "bun:test";
 import { sessionEncryption } from "@workos/authkit-session";
-import { Effect } from "effect";
-import { readRequestFrom } from "../server/requestContext";
+import { Effect, Option } from "effect";
+import { withRequest } from "../server/requestStorage";
 import { ServerTimings } from "../server/serverTiming";
 
 const originalFetch = globalThis.fetch;
@@ -42,8 +42,6 @@ const sessionOf = (user: { id: string } | null, cookie = "") =>
     new Request("http://localhost:3142/app/", { headers: { cookie } }),
     { user } as Session["auth"]
   );
-// The app's API reads the visitor's token from the request being answered.
-readRequestFrom(() => ({ nonce: "", session, timings: new ServerTimings(0) }));
 
 mock.module("cloudflare:workers", () => ({
   env: {
@@ -60,12 +58,17 @@ const { setWorkerTransport } = await import("../lib/appApi");
 const { readV1ThroughCoreWorker } = await import("../server/coreWorker");
 readV1ThroughCoreWorker();
 
-const { workosAuthStart } = await import("../server/authStart");
+const { workerResponse } = await import("../server/workerRoutes");
 
-const start = (screen: "sign-in" | "sign-up") => (url: string) =>
-  Effect.runPromise(workosAuthStart(new Request(url), screen, session));
-const signIn = start("sign-in");
-const signUp = start("sign-up");
+/** Asks the Worker's routes, as `server.ts` does. */
+const visit = (url: string) => {
+  const context = { nonce: "", session, timings: new ServerTimings(0) };
+  return Effect.runPromise(
+    withRequest(context, workerResponse(new Request(url), context)).pipe(
+      Effect.map(Option.getOrThrow)
+    )
+  );
+};
 
 const offline = ((input: RequestInfo | URL) => {
   throw new Error(`Sign-in must not reach ${String(input)}`);
@@ -101,7 +104,7 @@ describe("WorkOS Initiate login URI", () => {
   ])(
     "starts an AuthKit sign-in with PKCE (next=%s)",
     async (next, returnTo) => {
-      const response = await signIn(
+      const response = await visit(
         `http://localhost:3142/app/sign-in?next=${encodeURIComponent(next)}`
       );
       expect(response.status).toBe(303);
@@ -123,7 +126,7 @@ describe("WorkOS Initiate login URI", () => {
   );
 
   test("binds the sign-in to this browser with a short-lived cookie", async () => {
-    const response = await signIn("http://localhost:3142/app/sign-in");
+    const response = await visit("http://localhost:3142/app/sign-in");
     const state = authorizeParams(response).get("state") ?? "";
     expect(session.cookies).toHaveLength(1);
     expect(session.cookies[0]).toStartWith("wos-auth-verifier-");
@@ -137,7 +140,7 @@ describe("WorkOS Initiate login URI", () => {
       (_, index) => `wos-auth-verifier-${index.toString(16).padStart(8, "0")}`
     );
     session = sessionOf(null, names.map((name) => `${name}=old`).join("; "));
-    await signIn("http://localhost:3142/app/sign-in");
+    await visit("http://localhost:3142/app/sign-in");
     const [started, ...cleared] = session.cookies;
     expect(started).not.toContain("Max-Age=0");
     expect(cleared.map((cookie) => cookie.split("=")[0])).toEqual(names);
@@ -151,7 +154,7 @@ describe("WorkOS Initiate login URI", () => {
     "lets a signed-in visit to %s start AuthKit",
     async (path) => {
       session = sessionOf({ id: "user_test" });
-      const response = await signIn(`http://localhost:3142${path}`);
+      const response = await visit(`http://localhost:3142/app${path}`);
       expect(authorizeParams(response).get("screen_hint")).toBe("sign-in");
     }
   );
@@ -181,7 +184,7 @@ const authMode = (signupsDisabled: boolean) =>
 describe("WorkOS sign-up route", () => {
   test("starts AuthKit on the sign-up screen", async () => {
     globalThis.fetch = authMode(false);
-    const response = await signUp(
+    const response = await visit(
       "http://localhost:3142/app/sign-up?next=%2Fsettings"
     );
     expect(response.status).toBe(303);
@@ -195,7 +198,7 @@ describe("WorkOS sign-up route", () => {
     ["the pause flag can't be read", offline],
   ])("opens the sign-in screen when %s", async (_name, fetchImpl) => {
     globalThis.fetch = fetchImpl;
-    const response = await signUp("http://localhost:3142/app/sign-up");
+    const response = await visit("http://localhost:3142/app/sign-up");
     expect(response.status).toBe(303);
     expect(authorizeParams(response).get("screen_hint")).toBe("sign-in");
   });
@@ -203,30 +206,29 @@ describe("WorkOS sign-up route", () => {
   test("reads the pause switch at most once a minute", async () => {
     globalThis.fetch = authMode(false);
     authModeReads = 0;
-    await signUp("http://localhost:3142/app/sign-up");
+    await visit("http://localhost:3142/app/sign-up");
     setSystemTime(clock + 30_000);
-    await signUp("http://localhost:3142/app/sign-up");
+    await visit("http://localhost:3142/app/sign-up");
     expect(authModeReads).toBe(1);
     setSystemTime(clock + 61_000);
-    await signUp("http://localhost:3142/app/sign-up");
+    await visit("http://localhost:3142/app/sign-up");
     expect(authModeReads).toBe(2);
   });
 });
 
 describe("sign-in after a failed callback", () => {
   test("asks for credentials again", async () => {
-    const response = await signIn("http://localhost:3142/app/sign-in?reauth=1");
+    const response = await visit("http://localhost:3142/app/sign-in?reauth=1");
     expect(authorizeParams(response).get("max_age")).toBe("0");
   });
   test("ordinary sign-ins reuse the AuthKit session", async () => {
-    const response = await signIn("http://localhost:3142/app/sign-in");
+    const response = await visit("http://localhost:3142/app/sign-in");
     expect(authorizeParams(response).has("max_age")).toBe(false);
   });
 });
 
 afterAll(() => {
   setWorkerTransport(null);
-  readRequestFrom(() => undefined);
   for (const key of keys) {
     const value = originalEnvironment[key];
     if (value === undefined) {

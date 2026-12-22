@@ -84,20 +84,22 @@ const Color = Schema.NullOr(Schema.Literals(FOLDER_COLORS));
 const Message = UiSchema.TaggedEnum({
   ChangedRule: { action: RuleAction },
   ClickedClose: {},
-  Failed: { message: Schema.String },
-  FailedUndo: { message: Schema.String },
+  Failed: { message: Schema.String, opening: Schema.Finite },
+  FailedUndo: { message: Schema.String, opening: Schema.Finite },
   Opened: {},
   PickedColor: { color: Color },
   PreviewDue: { query: Schema.String },
   Saved: {
     id: Schema.String,
     name: Schema.String,
-    ruleRunId: Schema.NullOr(Schema.String),
+    opening: Schema.Finite,
+    /** The run of its rules that this save started. */
+    startedRun: Schema.NullOr(Schema.String),
   },
   Submitted: {},
   TypedName: { value: Schema.String },
   TypedQuery: { value: Schema.String },
-  Undone: { runId: Schema.String },
+  Undone: { followed: FollowedRun, opening: Schema.Finite },
 });
 const Event = UiSchema.TaggedEnum({
   Close: {},
@@ -109,7 +111,11 @@ class SaveFolder extends Command.Service<SaveFolder>()("folders/Save", {
     color: Color,
     /** Null makes a new folder. */
     folderId: Schema.NullOr(Schema.String),
+    /** The last run of its rules before this save. */
+    lastRunId: Schema.NullOr(Schema.String),
     name: Schema.String,
+    /** Which opening of the dialog asked. */
+    opening: Schema.Finite,
     /** A smart folder's search. */
     query: Schema.NullOr(Schema.String),
     rules: Schema.NullOr(RulesPatch),
@@ -121,7 +127,7 @@ class SaveFolder extends Command.Service<SaveFolder>()("folders/Save", {
       const words = yield* currentTranslations;
       const create = yield* writer(createFolder);
       const update = yield* writer(updateFolder);
-      return ({ color, folderId, name, query, rules }) => {
+      return ({ color, folderId, lastRunId, name, opening, query, rules }) => {
         const saving = folderId
           ? update({
               body: {
@@ -148,9 +154,16 @@ class SaveFolder extends Command.Service<SaveFolder>()("folders/Save", {
                   words().t("folders.nameDialog")(
                     folderId ? "saveFailed" : "createFailed"
                   ),
+                opening,
               }),
             onSuccess: ({ id, name: saved, ruleRunId }) =>
-              Message.Saved({ id, name: saved, ruleRunId }),
+              Message.Saved({
+                id,
+                name: saved,
+                opening,
+                startedRun:
+                  folderId && ruleRunId !== lastRunId ? ruleRunId : null,
+              }),
           })
         );
       };
@@ -159,23 +172,26 @@ class SaveFolder extends Command.Service<SaveFolder>()("folders/Save", {
 }
 
 class UndoRun extends Command.Service<UndoRun>()("folders/UndoRun", {
-  args: { folderId: Schema.String, runId: Schema.String },
+  args: { followed: FollowedRun, opening: Schema.Finite },
   success: Message,
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const words = yield* currentTranslations;
       const undo = yield* writer(undoFolderRuleRun);
-      return (params) =>
-        undo({ params }).pipe(
+      return ({ followed, opening }) =>
+        undo({
+          params: { folderId: followed.folderId, runId: followed.runId },
+        }).pipe(
           Effect.match({
             onFailure: (error) =>
               Message.FailedUndo({
                 message:
                   appErrorData(error).message ??
                   words().t("folders.rules")("undoFailed"),
+                opening,
               }),
-            onSuccess: () => Message.Undone({ runId: params.runId }),
+            onSuccess: () => Message.Undone({ followed, opening }),
           })
         );
     })
@@ -217,6 +233,11 @@ const Model = Schema.Struct({
   followed: Schema.NullOr(FollowedRun),
   /** Null until it's typed, for a new smart folder's suggested name. */
   name: Schema.NullOr(Schema.String),
+  /**
+   * How often it opened. An answer to an earlier opening isn't about what
+   * the dialog shows now.
+   */
+  opening: Schema.Finite,
   query: Schema.String,
   rules: RulesDraft,
   saving: Schema.Boolean,
@@ -228,11 +249,12 @@ type State = typeof Model.Type;
 
 const opened = (
   { focusQuery, folder, query, queryNote }: typeof Props.Type,
-  followed: State["followed"]
+  { followed, opening }: Pick<State, "followed" | "opening">
 ): State => ({
   color: folder?.color ?? null,
   followed,
   name: folder?.name ?? (query === null ? "" : null),
+  opening: opening + 1,
   query: folder?.query ?? query ?? "",
   rules: draftOf(folder?.rules),
   saving: false,
@@ -280,7 +302,9 @@ const read = (
       ? {
           color,
           folderId: folder?.id ?? null,
+          lastRunId: folder?.ruleRunId ?? null,
           name: trimmed,
+          opening: model.opening,
           query,
           rules: rules?.patch ?? null,
         }
@@ -633,7 +657,7 @@ export const FolderDialog = Html.component({
   },
 })
   .make({
-    init: ($) => opened($.props, null),
+    init: ($) => opened($.props, { followed: null, opening: 0 }),
     onPropsChange: (next, prev) =>
       next.open &&
       (!prev.open ||
@@ -662,31 +686,42 @@ export const FolderDialog = Html.component({
         return run && shown.folder && !rules.undoing
           ? $.evolve({
               rules: { ...rules, undoError: null, undoing: true },
-            }).run(UndoRun.make({ folderId: shown.folder.id, runId: run.id }))
+            }).run(
+              UndoRun.make({
+                followed: {
+                  folderId: shown.folder.id,
+                  name: shown.folder.name,
+                  runId: run.id,
+                },
+                opening: $.model.opening,
+              })
+            )
           : $.model;
       },
       ClickedClose: ($) => $.emit(Event.Close()),
-      Failed: ($, { message }) =>
-        $.evolve({ saving: false, serverError: message }),
-      FailedUndo: ($, { message }) =>
-        $.evolve({
-          rules: { ...$.model.rules, undoError: message, undoing: false },
-        }),
-      Opened: ($) => $.set(opened($.props, $.model.followed)),
+      Failed: ($, { message, opening }) =>
+        opening === $.model.opening
+          ? $.evolve({ saving: false, serverError: message })
+          : $.model,
+      FailedUndo: ($, { message, opening }) =>
+        opening === $.model.opening
+          ? $.evolve({
+              rules: { ...$.model.rules, undoError: message, undoing: false },
+            })
+          : $.model,
+      Opened: ($) => $.set(opened($.props, $.model)),
       PickedColor: ($, { color }) => $.evolve({ color }),
       PreviewDue: ($, { query }) =>
         $.evolve({ rules: { ...$.model.rules, preview: query } }),
-      Saved: ($, { id, name, ruleRunId }) => {
-        const { folder } = $.model.shown;
-        const started = folder && ruleRunId && ruleRunId !== folder.ruleRunId;
-        return $.evolve({
-          saving: false,
-          ...(started && {
-            followed: { folderId: id, name, runId: ruleRunId },
-          }),
-        })
-          .emit(Event.Close())
-          .emit(Event.Saved({ id, name }));
+      Saved: ($, { id, name, opening, startedRun }) => {
+        const followed = startedRun
+          ? { folderId: id, name, runId: startedRun }
+          : $.model.followed;
+        return opening === $.model.opening
+          ? $.evolve({ followed, saving: false })
+              .emit(Event.Close())
+              .emit(Event.Saved({ id, name }))
+          : $.evolve({ followed });
       },
       Submitted: ($) => {
         const { folders, i18n, preview } = $.reads;
@@ -708,19 +743,13 @@ export const FolderDialog = Html.component({
           query: value.replace(/\s*\n\s*/g, " "),
           serverError: null,
         }),
-      Undone: ($, { runId }) => {
-        const { rules, shown } = $.model;
-        return $.evolve({
-          rules: { ...rules, undoing: false },
-          ...(shown.folder && {
-            followed: {
-              folderId: shown.folder.id,
-              name: shown.folder.name,
-              runId,
-            },
-          }),
-        }).emit(Event.Close());
-      },
+      Undone: ($, { followed, opening }) =>
+        opening === $.model.opening
+          ? $.evolve({
+              followed,
+              rules: { ...$.model.rules, undoing: false },
+            }).emit(Event.Close())
+          : $.evolve({ followed }),
     },
     view: (h, model) => {
       const { folders, i18n, lastRun, preview } = h.reads;

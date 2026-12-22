@@ -228,6 +228,11 @@ export const makeLibraryPage = (
       last = { data, queryKey: options.queryKey };
     }
     const failure = (pages && failureOf(pages.result)) || null;
+    // The cards are here, but the page after them couldn't be read.
+    const stuck =
+      data && pages && AsyncResult.isFailure(pages.result)
+        ? { error: errorOf(pages.result) }
+        : null;
     const shown =
       data ??
       (failure
@@ -244,12 +249,16 @@ export const makeLibraryPage = (
       ),
       loadingMore: pages?.fetchingNextPage ?? false,
       queryKey: options.queryKey,
+      stuck: pages?.result.waiting ? null : stuck,
     };
   });
   const failureAtom = Atom.make((get) => {
     const { folderId } = get(inputAtom);
+    const { failure, hasMore, stuck } = get(listAtom);
     return (
-      get(listAtom).failure ??
+      failure ??
+      // Cards may be left to find, so it doesn't say there are none.
+      (hasMore && get(displayAtom).length === 0 ? stuck : null) ??
       (folderId ? failureOf(get(folderOf(folderId))) : null)
     );
   });
@@ -632,11 +641,12 @@ export const makeLibraryPage = (
 
   let countAtLoadMore: number | null = null;
   const moreAtom = Atom.make((get) => {
-    const { hasMore, loadingMore, queryKey } = get(listAtom);
+    const { hasMore, loadingMore, queryKey, stuck } = get(listAtom);
     return {
       canLoad: hasMore && !loadingMore,
       count: get(displayAtom).length,
       queryKey,
+      stuck: stuck !== null,
     };
   });
   /** Reads the next page, now or as soon as the one on its way is here. */
@@ -651,11 +661,11 @@ export const makeLibraryPage = (
    * Keeps reading pages while none of the loaded cards shows, and again when
    * a page someone asked for added nothing shown: what's hidden (related
    * cards with "Hide related", a smart folder's filter) must not stall the
-   * grid.
+   * grid. After a page that couldn't be read it waits to be asked again.
    */
-  const seek = follow(moreAtom, ({ canLoad, count }) =>
+  const seek = follow(moreAtom, ({ canLoad, count, stuck }) =>
     Effect.sync(() => {
-      if (!canLoad) {
+      if (!canLoad || stuck) {
         return;
       }
       if (count === 0 || countAtLoadMore === count) {

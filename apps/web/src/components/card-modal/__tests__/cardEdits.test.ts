@@ -87,6 +87,19 @@ test("text typed during a save outlives the card read after it", () => {
   ]);
 });
 
+test("a save that fails for the open card keeps the text to send again", () => {
+  const written = withEdit(NO_EDITS, "notes", "New");
+  const ended = saveEnded(saveStarted(written), {
+    current: true,
+    failed: true,
+    sent: [],
+  });
+  expect(saveStateOf(cardOf(), ended)).toBe("error");
+  expect(unsavedUpdates(cardOf(), ended)).toEqual([
+    { field: "notes", value: "New" },
+  ]);
+});
+
 test("a save that fails for a card left behind leaves the open one alone", () => {
   const sending = saveStarted(saveStarted(NO_EDITS));
   const ended = saveEnded(sending, { current: false, failed: true, sent: [] });

@@ -113,7 +113,11 @@ test("a page carries its own title, language, files and session", async () => {
   const html = await response.text();
   expect(html).toMatch(/<html lang="de"/);
   expect(html.match(/<title/g)).toHaveLength(1);
-  expect(html).toContain('src="/app/assets/index-1.js"');
+  // The app runs as soon as it's loaded, so what it reads comes before it.
+  const run = html.indexOf('src="/app/assets/index-1.js"');
+  expect(run).toBeGreaterThan(html.indexOf('id="page"'));
+  expect(run).toBeGreaterThan(html.indexOf('id="state"'));
+  expect(html.indexOf('id="state"')).toBeGreaterThan(html.indexOf('id="app"'));
   expect(html).toContain('href="/app/assets/LibraryScreen-1.js"');
   const page = data(html, "page");
   expect(page).toMatchObject({
@@ -141,6 +145,7 @@ test("a library with slow cards sends its frame first, then the cards", async ()
   const frame = await text();
   expect(frame).toContain('id="main-content"');
   expect(data(frame, "page").pending).toBe(true);
+  expect(frame).toContain('src="/app/assets/index-1.js"');
   expect(frame).not.toContain("card_1");
   expect(frame).not.toContain("</body>");
   cards.resolve();

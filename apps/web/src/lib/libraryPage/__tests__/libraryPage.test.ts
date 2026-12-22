@@ -249,6 +249,33 @@ test("cards that can't be read offer another try, reported once", async () => {
   expect(view().body.empty?._tag).not.toBe("Failed");
 });
 
+test("a next page that can't be read isn't asked for over and over", async () => {
+  await open();
+  await answer([card("a", "one")], { next: "2" });
+  page.loadMore();
+  await settle();
+  await transport.reply("listLibraryCards", new Error("Server Error"));
+  await settle();
+  expect(ids()).toEqual(["a"]);
+  expect(cardReads()).toHaveLength(2);
+
+  // Scrolling on asks again.
+  page.loadMore();
+  await settle();
+  expect(cardReads()).toHaveLength(3);
+  await answer([card("b", "two")], { cursor: "2" });
+  expect(ids()).toEqual(["a", "b"]);
+});
+
+test("pages that end in one that can't be read offer another try", async () => {
+  await open();
+  await answer([], { next: "2" });
+  await transport.reply("listLibraryCards", new Error("Server Error"));
+  await settle();
+  expect(cardReads()).toHaveLength(2);
+  expect(view().body.empty?._tag).toBe("Failed");
+});
+
 test("steps through the cards, from where the last step is going", async () => {
   await open({ selectedCardId: "a" });
   await answer([card("a", "1"), card("b", "2"), card("c", "3")]);

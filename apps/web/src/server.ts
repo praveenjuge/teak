@@ -58,18 +58,17 @@ const serve = Effect.fn("web.request")(
         timings.since("auth", "start");
         timings.mark("authed");
         const context = { nonce, session, timings };
-        const answered = yield* workerResponse(request, context);
+        // What reads the app's API finds its request by this context.
+        const answered = yield* withRequest(
+          context,
+          workerResponse(request, context)
+        );
         if (Option.isSome(answered)) {
           return answered.value;
         }
-        // The page's reads and timings find their request by its context.
-        const services = yield* Effect.context<never>();
-        return yield* Effect.promise(() =>
-          withRequest(context, () =>
-            Effect.runPromiseWith(services)(
-              renderPage(request, context, clientFiles)
-            )
-          )
+        return yield* withRequest(
+          context,
+          renderPage(request, context, clientFiles)
         ).pipe(
           Effect.catchCause((cause) =>
             Effect.andThen(

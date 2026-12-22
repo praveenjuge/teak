@@ -134,7 +134,7 @@ export const EmptyTrashButton = Html.component({
             },
             onEmit: {
               Cancel: () => Message.Cancelled(),
-              Closed: () => undefined,
+              Closed: () => Message.Cancelled(),
               Confirm: () => Message.Confirmed(),
             },
           })

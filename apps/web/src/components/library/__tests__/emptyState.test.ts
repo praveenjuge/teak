@@ -56,3 +56,9 @@ test("a search in a folder or view that found nothing says that instead", () => 
     of({ ...searching, similar: { like: true, outcome: "unavailable" } })
   ).toEqual({ _tag: "Similar", like: true, outcome: "unavailable" });
 });
+
+test("cards that couldn't be read say so before anything else", () => {
+  expect(of({ failed: true, folder: null, inFolder: true })).toEqual({
+    _tag: "Failed",
+  });
+});

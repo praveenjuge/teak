@@ -11,16 +11,18 @@ const sameOrder = (a: readonly string[], b: readonly string[]) =>
 export const makeGridFocus = () => {
   let opened = false;
   let shown: readonly string[] = [];
-  let before: readonly string[] = [];
+  /** The lists the grid showed while a card opened from it was open. */
+  let before: readonly (readonly string[])[] = [];
   return {
     /** A card was opened from the grid, so the grid takes the focus back. */
     opened: () => {
       opened = true;
+      before = [];
     },
     /** The cards the grid shows now, in order. */
     shows: (cardIds: readonly string[]) => {
       if (!sameOrder(shown, cardIds)) {
-        before = shown;
+        before = opened ? [shown, ...before] : [];
         shown = cardIds;
       }
     },
@@ -33,7 +35,11 @@ export const makeGridFocus = () => {
       const grid = document.querySelector<HTMLElement>(GRID_SELECTOR);
       const element =
         cardElement(grid, cardId) ??
-        nearestRemainingCardIds(before, shown, cardId)
+        nearestRemainingCardIds(
+          before.find((ids) => ids.includes(cardId)) ?? [],
+          shown,
+          cardId
+        )
           .map((id) => cardElement(grid, id))
           .find((found) => found !== null);
       if (!element) {
