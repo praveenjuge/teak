@@ -1,10 +1,5 @@
-import type { V1Input } from "@teak/api/operations";
-import { useCallback } from "react";
 import { v1Mutation } from "@/lib/appQueries";
-import { useMutation } from "@/lib/appStore";
 import { folderQueries } from "@/lib/queries/folders";
-
-type FolderPatch = V1Input<"updateFolder">["body"];
 
 export const updateFolder = v1Mutation("updateFolder", {
   optimistic: (client, { body: { color, name }, params: { folderId } }) => {
@@ -45,29 +40,4 @@ export const deleteFolder = v1Mutation("deleteFolder", {
 
 export const createFolder = v1Mutation("createFolder");
 export const restoreFolder = v1Mutation("restoreFolder");
-const undoFolderRuleRun = v1Mutation("undoFolderRuleRun");
-
-export const useCreateFolder = () => {
-  const { run } = useMutation(createFolder);
-  return useCallback(
-    (body: V1Input<"createFolder">["body"]) => run({ body }),
-    [run]
-  );
-};
-
-export const useUpdateFolder = () => {
-  const { run } = useMutation(updateFolder);
-  return useCallback(
-    ({ folderId, ...body }: FolderPatch & { folderId: string }) =>
-      run({ params: { folderId }, body }),
-    [run]
-  );
-};
-
-export const useUndoFolderRuleRun = () => {
-  const { run } = useMutation(undoFolderRuleRun);
-  return useCallback(
-    (params: { folderId: string; runId: string }) => run({ params }),
-    [run]
-  );
-};
+export const undoFolderRuleRun = v1Mutation("undoFolderRuleRun");

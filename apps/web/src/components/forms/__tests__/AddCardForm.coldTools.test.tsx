@@ -1,13 +1,16 @@
 import { afterAll, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { Deferred, Effect } from "effect";
+import type { Root } from "react-dom/client";
 
 GlobalRegistrator.register({ url: "http://localhost:3000" });
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const { TestRouter } = await import("@/__tests__/helpers/router");
-const React = await import("react");
-const { act } = React;
+const { act } = await import("react");
+const { keepPlainEditor, mountComposer, pressSave } = await import(
+  "./composerHarness"
+);
+keepPlainEditor();
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 transport.seed("getMe", {
@@ -28,49 +31,15 @@ mock.module("@/lib/markdownLater", () => ({
   loadedMarkdownTools: () => null,
   markdownTools: Deferred.await(arrived).pipe(Effect.as(tools)),
 }));
-const realTextEditor = await import("@/components/text-editor");
-mock.module("@/components/text-editor", () => ({
-  ...realTextEditor,
-  MarkdownTextEditor: ({ onSaveShortcut }: { onSaveShortcut?: () => void }) => (
-    <button onClick={onSaveShortcut} type="button">
-      save shortcut
-    </button>
-  ),
-}));
-
-const { createRoot } = await import("react-dom/client");
-const { AddCardForm } = await import("../AddCardForm");
-const { ComposerProvider } = await import("../ComposerProvider");
 const { storeComposerDraft } = await import("@/lib/composerDraft");
 
-const container = document.createElement("div");
-document.body.append(container);
-const root = createRoot(container);
-afterAll(() => act(() => root.unmount()));
+let root: Root | undefined;
+afterAll(() => act(() => root?.unmount()));
 
 test("saving twice before the Markdown tools arrive saves one note", async () => {
   storeComposerDraft("user_a", "only once");
-  await act(() =>
-    root.render(
-      <TestRouter>
-        <transport.Provider>
-          <ComposerProvider>
-            <AddCardForm />
-          </ComposerProvider>
-        </transport.Provider>
-      </TestRouter>
-    )
-  );
-  await act(transport.settle);
-
-  const save = [...document.querySelectorAll("button")].find(
-    (button) => button.textContent === "save shortcut"
-  );
-  await act(async () => {
-    save?.click();
-    save?.click();
-    await transport.settle();
-  });
+  root = await mountComposer(transport);
+  await pressSave(transport, 2);
   expect(saves).toEqual([]);
 
   await act(async () => {

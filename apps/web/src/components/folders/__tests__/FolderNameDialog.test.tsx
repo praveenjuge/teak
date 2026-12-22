@@ -12,12 +12,16 @@ const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 
 const toasts: string[] = [];
+let lastAction: { onClick: (event: Event) => void } | undefined;
 mock.module("@/components/ui/toast", () => ({
   toast: Object.assign((message: string) => toasts.push(message), {
     dismiss: () => undefined,
     error: (message: string) => toasts.push(message),
     loading: (message: string) => toasts.push(message),
-    success: (message: string) => toasts.push(message),
+    success: (message: string, options?: { action?: typeof lastAction }) => {
+      toasts.push(message);
+      lastAction = options?.action;
+    },
   }),
 }));
 
@@ -235,4 +239,80 @@ test("a smart folder search submits on Enter but not while composing or holding 
     name: "updateFolder",
     args: { body: { query: "tag:東京" } },
   });
+});
+
+test("saved rules tell how their run went, also once closed, and undo it", async () => {
+  await render(folder({ autoTags: ["type"], autoFile: null }));
+  const input = labelled("Add these tags");
+  await typeInto(input, "serif");
+  transport.seed("getFolderRuleRun", {
+    canUndo: true,
+    changedCount: 3,
+    id: "run_2",
+    status: "done",
+  });
+  await save();
+  expect(writes[0]).toMatchObject({
+    args: { body: { autoFileQuery: null, autoTags: ["type", "serif"] } },
+    name: "updateFolder",
+  });
+  await act(() =>
+    root?.render(
+      <transport.Provider>
+        <FolderNameDialog
+          folder={null}
+          onOpenChange={() => undefined}
+          open={false}
+        />
+      </transport.Provider>
+    )
+  );
+  await act(transport.settle);
+  expect(toasts).toHaveLength(1);
+  expect(toasts[0]).toContain("3");
+  await act(async () => {
+    lastAction?.onClick(new Event("click"));
+    await transport.settle();
+  });
+  expect(writes[1]).toEqual({
+    args: { params: { folderId: "folder_1", runId: "run_2" } },
+    name: "undoFolderRuleRun",
+  });
+});
+
+test("a new smart folder suggests a name, and reopening starts over", async () => {
+  const saved = mock();
+  const dialog = (open: boolean, query: string) => (
+    <transport.Provider>
+      <FolderNameDialog
+        onOpenChange={() => undefined}
+        onSaved={saved}
+        open={open}
+        query={query}
+      />
+    </transport.Provider>
+  );
+  const container = document.body.appendChild(document.createElement("div"));
+  root = createRoot(container);
+  const show = async (open: boolean, query: string) => {
+    await act(() => root?.render(dialog(open, query)));
+    await act(transport.settle);
+  };
+  await show(true, "tag:fonts");
+  expect(labelled("Name").value).toBe("Fonts");
+  await typeInto(labelled("Name"), "Type");
+  await act(async () => {
+    document.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
+    await transport.settle();
+  });
+  expect(writes).toEqual([
+    {
+      args: { body: { kind: "smart", name: "Type", query: "tag:fonts" } },
+      name: "createFolder",
+    },
+  ]);
+  expect(saved).toHaveBeenCalledWith({ id: "folder_1", name: "Fonts" });
+  await show(false, "tag:fonts");
+  await show(true, "tag:maps");
+  expect(labelled("Name").value).toBe("Maps");
 });

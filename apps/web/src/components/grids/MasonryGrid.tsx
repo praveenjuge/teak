@@ -1,8 +1,7 @@
 import { useTranslations } from "@teak/i18n/react";
-import { SEARCH_DEFAULT_CARD_LIMIT } from "@teak/shared";
 import type { BulkCardAction } from "@teak/shared/bulkCardActions";
 import { Effect } from "effect";
-import type { FocusEvent, KeyboardEvent, ReactNode, Ref } from "react";
+import type { KeyboardEvent, ReactNode, Ref } from "react";
 import {
   memo,
   Suspense,
@@ -13,18 +12,12 @@ import {
   useState,
 } from "react";
 import type { CardWithUrls } from "@/components/cards";
-import { Card, cardElement, cardElements, cardIdOf } from "@/components/cards";
-import { Spinner } from "@/components/ui/spinner";
+import { cardElement, cardIdOf } from "@/components/cards";
+import { EffectView } from "@/components/ui/EffectView";
 import { toast } from "@/components/ui/toast";
 import type { ClientCard } from "@/lib/cardTypes";
-import {
-  fire,
-  listen,
-  observeIntersection,
-  resource,
-  useScoped,
-  useScopedLayout,
-} from "@/lib/scoped";
+import { fire, observeResize, useScoped, useScopedLayout } from "@/lib/scoped";
+import { cn } from "@/lib/utils";
 import type {
   CardGridSource,
   GridCardAction,
@@ -43,10 +36,9 @@ import type {
 } from "../../lib/cardActions";
 import { nearestRemainingCardIds } from "../../lib/cardNeighbors";
 import { copyText } from "../../lib/clipboard";
-import type { FolderSummary } from "../../lib/folders";
 import { gridKeyAction } from "../../lib/gridKeys";
-import { nextCardIndex } from "../../lib/gridNavigation";
 import { lazyWithPreload } from "../../lib/lazyWithPreload";
+import { CARD_ID_ATTRIBUTE } from "../cards/cardElement";
 import { type CardOpenOrigin, isOptimisticCard } from "../cards/types";
 import {
   BulkTagsDialog,
@@ -56,9 +48,10 @@ import {
   FolderPickerDialog,
 } from "../lazyDialogs";
 import type { BulkBarFolder } from "../selection/BulkActionBar";
-import { priorityCardIds } from "./gridPriority";
+import { CardGrid, type CardGridEvent, GRID_BATCH } from "./CardGrid";
+import { GRID_COLUMNS_TEMPLATE, GRID_GUTTER } from "./gridColumns";
 import { useBulkDeleteForever, useSelectAllCards } from "./gridSelection";
-import { MasonryLayout } from "./MasonryLayout";
+import { focusCard } from "./gridTracker";
 
 const BulkActionBar = lazyWithPreload(
   Effect.map(
@@ -67,16 +60,9 @@ const BulkActionBar = lazyWithPreload(
   )
 );
 
-type MasonryCell = "add-form" | { card: ClientCard; isPriority: boolean };
-interface MasonryItem {
-  data: MasonryCell;
-  key: string;
-}
-
-const BATCH_SIZE = SEARCH_DEFAULT_CARD_LIMIT;
+/** The empty composer: the server draws the grid around it. */
+const COMPOSER_MIN_HEIGHT = 144;
 const COPY_LINKS_TOAST_ID = "copy-links";
-const LOAD_MORE_ROOT_MARGIN = "200px 0px";
-
 const sameOrder = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((id, index) => id === b[index]);
 
@@ -157,131 +143,26 @@ export const MasonryGrid = memo(function MasonryGrid({
       }),
     [addToFolderId]
   );
-  const [visibleCount, setVisibleCount] = useState(() =>
-    Math.min(BATCH_SIZE, filteredCards.length)
-  );
-  const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  const visibleRef = useRef(Math.min(GRID_BATCH, filteredCards.length));
   const gridRef = useRef<HTMLDivElement | null>(null);
-  const [activeCardId, setActiveCardId] = useState<string | null>(null);
-  const gridFocusedRef = useRef(false);
-  const lastActiveIndexRef = useRef(0);
   const openedFromGridRef = useRef<boolean>(false);
-  const loadMoreRequestedRef = useRef(false);
-  const resetKeyRef = useRef(resetKey);
-  const prevCardsLengthRef = useRef(filteredCards.length);
 
-  const onLoadMoreRef = useRef(onLoadMore);
-  const hasMoreRef = useRef(hasMore);
-
-  useScoped(
+  const cardIds = useMemo(
     () =>
-      Effect.sync(() => {
-        onLoadMoreRef.current = onLoadMore;
-      }),
-    [onLoadMore]
-  );
-  useScoped(
-    () =>
-      Effect.sync(() => {
-        hasMoreRef.current = hasMore;
-      }),
-    [hasMore]
-  );
-
-  useScoped(
-    () =>
-      resource(() => {
-        const didReset = resetKeyRef.current !== resetKey;
-        if (didReset) {
-          resetKeyRef.current = resetKey;
-          loadMoreRequestedRef.current = false;
-        }
-
-        if (prevCardsLengthRef.current !== filteredCards.length) {
-          prevCardsLengthRef.current = filteredCards.length;
-          loadMoreRequestedRef.current = false;
-        }
-
-        setVisibleCount((prev) => {
-          if (filteredCards.length === 0) {
-            return 0;
-          }
-
-          const initialCount = Math.min(BATCH_SIZE, filteredCards.length);
-
-          if (didReset || prev === 0) {
-            return initialCount;
-          }
-
-          return Math.min(prev, filteredCards.length);
-        });
-      }),
-    [resetKey, filteredCards.length]
-  );
-
-  const wasLoadingMoreRef = useRef(isLoadingMore);
-  useScoped(
-    () =>
-      Effect.sync(() => {
-        if (wasLoadingMoreRef.current && !isLoadingMore) {
-          loadMoreRequestedRef.current = false;
-        }
-        wasLoadingMoreRef.current = isLoadingMore;
-      }),
-    [isLoadingMore]
-  );
-
-  useScoped(() => {
-    const canGrow = visibleCount < filteredCards.length || hasMore !== false;
-    const sentinel = loadMoreRef.current;
-    if (!(sentinel && canGrow)) {
-      return Effect.void;
-    }
-
-    return observeIntersection(
-      sentinel,
-      (entry) => {
-        if (!entry.isIntersecting) {
-          return;
-        }
-
-        const canShowMoreLocal = visibleCount < filteredCards.length;
-        if (canShowMoreLocal) {
-          setVisibleCount((prev) =>
-            Math.min(prev + BATCH_SIZE, filteredCards.length)
-          );
-          return;
-        }
-
-        const canLoadMoreRemote = Boolean(
-          onLoadMoreRef.current && hasMoreRef.current !== false
-        );
-        if (
-          canLoadMoreRemote &&
-          !isLoadingMore &&
-          !loadMoreRequestedRef.current
-        ) {
-          loadMoreRequestedRef.current = true;
-          onLoadMoreRef.current?.();
-        }
-      },
-      { root: null, rootMargin: LOAD_MORE_ROOT_MARGIN, threshold: 0 }
-    );
-  }, [visibleCount, filteredCards.length, hasMore, isLoadingMore]);
-
-  const visibleCards = useMemo(
-    () => filteredCards.slice(0, visibleCount),
-    [filteredCards, visibleCount]
-  );
-  const navigableIds = useMemo(
-    () =>
-      visibleCards
+      filteredCards
         .map((card) => card.id as string)
         .filter((cardId) => !isOptimisticCard(cardId)),
-    [visibleCards]
+    [filteredCards]
   );
-
-  useSelectAllCards(isSelectionMode, navigableIds, setSelectedCardIds);
+  const shownIds = useCallback(
+    () =>
+      filteredCards
+        .slice(0, visibleRef.current)
+        .map((card) => card.id as string)
+        .filter((cardId) => !isOptimisticCard(cardId)),
+    [filteredCards]
+  );
+  useSelectAllCards(isSelectionMode, shownIds, setSelectedCardIds);
 
   const cardOrderRef = useRef<{ current: string[]; previous: string[] }>({
     current: [],
@@ -291,28 +172,15 @@ export const MasonryGrid = memo(function MasonryGrid({
   useScopedLayout(
     () =>
       Effect.sync(() => {
-        if (!sameOrder(cardOrderRef.current.current, navigableIds)) {
+        if (!sameOrder(cardOrderRef.current.current, cardIds)) {
           cardOrderRef.current = {
-            current: navigableIds,
+            current: cardIds,
             previous: cardOrderRef.current.current,
           };
         }
       }),
-    [navigableIds]
+    [cardIds]
   );
-  const tabStopId =
-    activeCardId !== null && navigableIds.includes(activeCardId)
-      ? activeCardId
-      : (navigableIds[0] ?? null);
-
-  const focusCard = useCallback((element: HTMLElement) => {
-    const cardId = cardIdOf(element);
-    if (cardId) {
-      setActiveCardId(cardId);
-    }
-    element.focus({ preventScroll: true });
-    element.scrollIntoView({ block: "nearest" });
-  }, []);
 
   useKeyboardShortcuts(
     useMemo(() => {
@@ -320,8 +188,9 @@ export const MasonryGrid = memo(function MasonryGrid({
         document.activeElement === null ||
         document.activeElement === document.body;
       const enterGrid = () => {
-        const element =
-          tabStopId === null ? null : cardElement(gridRef.current, tabStopId);
+        const element = gridRef.current?.querySelector<HTMLElement>(
+          `[${CARD_ID_ATTRIBUTE}][tabindex="0"]`
+        );
         if (element) {
           focusCard(element);
         }
@@ -330,72 +199,7 @@ export const MasonryGrid = memo(function MasonryGrid({
         { keys: "j", run: enterGrid, when: nothingFocused },
         { keys: "k", run: enterGrid, when: nothingFocused },
       ];
-    }, [focusCard, tabStopId])
-  );
-
-  const showMoreCards = useCallback(() => {
-    if (visibleCount < filteredCards.length) {
-      setVisibleCount((prev) =>
-        Math.min(prev + BATCH_SIZE, filteredCards.length)
-      );
-      return;
-    }
-    if (
-      onLoadMoreRef.current &&
-      hasMoreRef.current !== false &&
-      !loadMoreRequestedRef.current
-    ) {
-      loadMoreRequestedRef.current = true;
-      onLoadMoreRef.current();
-    }
-  }, [filteredCards.length, visibleCount]);
-
-  useScoped(() => {
-    const onFocusIn = (event: globalThis.FocusEvent) => {
-      gridFocusedRef.current = Boolean(
-        gridRef.current?.contains(event.target as Node)
-      );
-    };
-    const onPointerDown = (event: PointerEvent) => {
-      if (!gridRef.current?.contains(event.target as Node)) {
-        gridFocusedRef.current = false;
-      }
-    };
-    return Effect.all([
-      listen(document, "focusin", onFocusIn),
-      listen(document, "pointerdown", onPointerDown),
-    ]);
-  }, []);
-
-  useScoped(
-    () =>
-      Effect.sync(() => {
-        if (activeCardId === null) {
-          return;
-        }
-        const index = navigableIds.indexOf(activeCardId);
-        if (index >= 0) {
-          lastActiveIndexRef.current = index;
-          return;
-        }
-        const fallbackId =
-          navigableIds[
-            Math.min(lastActiveIndexRef.current, navigableIds.length - 1)
-          ];
-        setActiveCardId(fallbackId ?? null);
-        const focused = document.activeElement;
-        const focusLeft =
-          focused === null ||
-          focused === document.body ||
-          cardIdOf(focused) === activeCardId;
-        if (fallbackId && gridFocusedRef.current && focusLeft) {
-          const element = cardElement(gridRef.current, fallbackId);
-          if (element) {
-            focusCard(element);
-          }
-        }
-      }),
-    [activeCardId, focusCard, navigableIds]
+    }, [])
   );
 
   useImperativeHandle(
@@ -419,7 +223,7 @@ export const MasonryGrid = memo(function MasonryGrid({
         return true;
       },
     }),
-    [focusCard]
+    []
   );
 
   const enterSelectionMode = useCallback((...cardIds: string[]) => {
@@ -488,12 +292,6 @@ export const MasonryGrid = memo(function MasonryGrid({
     },
     [enterSelectionMode, isSelectionMode, onCardAction, toggleCardSelection]
   );
-  const handleMenuAction = useCallback(
-    (action: CardActionId, card: CardWithUrls) =>
-      runCardAction(action, card as unknown as ClientCard, "grid"),
-    [runCardAction]
-  );
-
   const foldersCardFolderIds = useMemo(
     () =>
       (filteredCards.find((card) => card.id === foldersCardId)?.folderIds ??
@@ -575,7 +373,7 @@ export const MasonryGrid = memo(function MasonryGrid({
   );
 
   const pickFolder = useCallback(
-    (picked: FolderSummary) => {
+    (picked: { id: string; name: string }) => {
       if (folderPickerMode === "move") {
         runBulk("moveToFolder", {
           folder: {
@@ -681,83 +479,53 @@ export const MasonryGrid = memo(function MasonryGrid({
     };
   }, [folder, onBulkAction]);
 
-  const masonryItems = useMemo(() => {
-    const items: MasonryItem[] = [];
-
-    if (addCardForm && !inTrash) {
-      items.push({ key: "add-form", data: "add-form" });
+  const handleGridEvent = (event: typeof CardGridEvent.Type) => {
+    if (event._tag === "Grew") {
+      visibleRef.current = event.visible;
+      return;
     }
-
-    const priority = priorityCardIds(visibleCards);
-    for (const card of visibleCards) {
-      items.push({
-        data: { card, isPriority: priority.has(card.id) },
-        key: card.id,
-      });
+    if (event._tag === "NeededMore") {
+      onLoadMore?.();
+      return;
     }
+    const { card } = event;
+    switch (event.event._tag) {
+      case "Pressed":
+        handleCardClick(card, event.event.from ?? undefined);
+        break;
+      case "Acted":
+        runCardAction(
+          event.event.action,
+          card as unknown as ClientCard,
+          "grid"
+        );
+        break;
+      case "EditedFolders":
+        setFoldersCardId(card.id);
+        break;
+      case "EditedLink":
+        setEditLinkCardId(card.id);
+        break;
+      default:
+        removeCardFromFolder?.(card.id);
+    }
+  };
 
-    return items;
-  }, [visibleCards, inTrash, addCardForm]);
-
-  const renderItem = useCallback(
-    ({ data }: Pick<MasonryItem, "data">) => {
-      if (data === "add-form") {
-        return addCardForm;
-      }
-
-      const { card, isPriority } = data;
-      return (
-        <Card
-          card={card}
-          isPriority={isPriority}
-          isSelected={selectedCardIds.has(card.id)}
-          isSelectionMode={isSelectionMode}
-          isTabStop={card.id === tabStopId}
-          onAction={handleMenuAction}
-          onClick={handleCardClick}
-          onEditFolders={setFoldersCardId}
-          onEditLink={setEditLinkCardId}
-          onRemoveFromFolder={
-            removeCardFromFolder &&
-            !card.isDeleted &&
-            folder &&
-            ((card.folderIds ?? []) as string[]).includes(folder.id)
-              ? removeCardFromFolder
-              : undefined
-          }
-        />
-      );
-    },
-    [
-      addCardForm,
-      handleCardClick,
-      handleMenuAction,
-      removeCardFromFolder,
-      folder,
-      isSelectionMode,
-      selectedCardIds,
-      tabStopId,
-    ]
-  );
-
-  // Cards far from the screen unmount; these stay, so focus and Tab
-  // never land on a card that isn't there.
-  const keptMounted = useMemo(
-    () =>
-      new Set(
-        ["add-form", activeCardId, tabStopId].filter(
-          (key): key is string => key !== null
+  // The composer stays its own element over the cell the grid keeps for it,
+  // so nothing the grid does takes its focus or its text.
+  const composerRef = useRef<HTMLDivElement | null>(null);
+  const [composerHeight, setComposerHeight] = useState(COMPOSER_MIN_HEIGHT);
+  const showsComposer = Boolean(addCardForm) && !inTrash;
+  useScopedLayout(() => {
+    const composer = composerRef.current;
+    return composer && showsComposer
+      ? observeResize(composer, () =>
+          setComposerHeight(composer.getBoundingClientRect().height)
         )
-      ),
-    [activeCardId, tabStopId]
-  );
-
-  const handleGridFocus = useCallback((event: FocusEvent<HTMLDivElement>) => {
-    const cardId = cardIdOf(event.target as Element);
-    if (cardId) {
-      setActiveCardId(cardId);
-    }
-  }, []);
+      : Effect.void;
+  }, [showsComposer]);
+  const folderId = (removeCardFromFolder && folder?.id) ?? null;
+  const selected = useMemo(() => [...selectedCardIds], [selectedCardIds]);
 
   const handleGridKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
@@ -772,7 +540,7 @@ export const MasonryGrid = memo(function MasonryGrid({
     ) {
       return;
     }
-    const card = visibleCards.find((candidate) => candidate.id === cardId);
+    const card = filteredCards.find((candidate) => candidate.id === cardId);
     const action = gridKeyAction(
       event.key.length === 1 ? event.key.toLowerCase() : event.key,
       {
@@ -785,31 +553,7 @@ export const MasonryGrid = memo(function MasonryGrid({
       },
       card ?? {}
     );
-    if (action?.type === "move") {
-      event.preventDefault();
-      const byId = cardElements(gridRef.current);
-      const ordered = navigableIds.flatMap((id) => {
-        const element = byId.get(id);
-        return element ? [element] : [];
-      });
-      const index = ordered.indexOf(target);
-      if (index < 0) {
-        return;
-      }
-      const next = nextCardIndex(
-        ordered.map((element) => element.getBoundingClientRect()),
-        index,
-        action.direction
-      );
-      const nextElement = ordered[next];
-      if (next !== index && nextElement) {
-        focusCard(nextElement);
-      } else if (action.direction === "down" || action.direction === "next") {
-        showMoreCards();
-      }
-      return;
-    }
-    if (!(action && card) || event.repeat) {
+    if (!(action && card) || action.type === "move" || event.repeat) {
       return;
     }
     if (action.type === "blocked") {
@@ -847,29 +591,39 @@ export const MasonryGrid = memo(function MasonryGrid({
       {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: keys reach this wrapper from the focused card, which is the interactive element */}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: as above */}
       <div
-        className={isSelectionMode ? "select-none" : undefined}
+        className={cn("relative", isSelectionMode && "select-none")}
         data-slot="card-grid"
-        onFocus={handleGridFocus}
         onKeyDown={handleGridKeyDown}
         ref={gridRef}
       >
-        <MasonryLayout
-          items={masonryItems}
-          keep={keptMounted}
-          renderItem={renderItem}
-          steadyKey="add-form"
+        {showsComposer ? (
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 z-1 grid items-start"
+            style={{
+              gap: GRID_GUTTER,
+              gridTemplateColumns: GRID_COLUMNS_TEMPLATE,
+            }}
+          >
+            <div className="pointer-events-auto" ref={composerRef}>
+              {addCardForm}
+            </div>
+          </div>
+        ) : null}
+        <EffectView
+          component={CardGrid}
+          onEmit={handleGridEvent}
+          props={{
+            cards: filteredCards as CardWithUrls[],
+            composerHeight: showsComposer ? composerHeight : null,
+            folderId,
+            hasMore: Boolean(onLoadMore) && hasMore,
+            loadingMore: isLoadingMore,
+            resetKey,
+            selected,
+            selecting: isSelectionMode,
+          }}
         />
       </div>
-      {filteredCards.length > 0 &&
-        (visibleCount < filteredCards.length ||
-          (onLoadMore && hasMore !== false)) && (
-          <div aria-hidden="true" className="h-10 w-full" ref={loadMoreRef} />
-        )}
-      {isLoadingMore ? (
-        <div className="flex justify-center py-6">
-          <Spinner className="text-muted-foreground size-5" />
-        </div>
-      ) : null}
       {bulkActionBar}
       <BulkTagsDialog
         mode={tagsDialogMode ?? "add"}

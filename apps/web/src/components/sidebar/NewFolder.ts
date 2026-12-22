@@ -17,11 +17,13 @@ import { translateServerMessage } from "@/lib/serverErrors";
 const Message = UiSchema.TaggedEnum({
   Typed: { value: Schema.String },
   Submitted: {},
+  Focused: {},
   Blurred: {},
   Cancelled: {},
   Answered: { error: Schema.NullOr(Schema.String) },
 });
-const Done = UiSchema.TaggedEnum({ Done: {} });
+/** `focused` is whether the keyboard was still in the row as it went. */
+const Done = UiSchema.TaggedEnum({ Done: { focused: Schema.Boolean } });
 
 const focus = Mount.make("FocusNewFolder", {}, (input: HTMLInputElement) =>
   Effect.sync(() => {
@@ -36,6 +38,7 @@ const ERROR_ID = "new-folder-error";
 export const NewFolder = Html.component({
   name: "NewFolder",
   model: Schema.Struct({
+    focused: Schema.Boolean,
     name: Schema.String,
     saving: Schema.Boolean,
     serverError: Schema.NullOr(Schema.String),
@@ -45,35 +48,37 @@ export const NewFolder = Html.component({
   reads: { folders: Folders, i18n: I18n },
 })
   .make({
-    init: () => ({ name: "", saving: false, serverError: null }),
+    init: () => ({ focused: true, name: "", saving: false, serverError: null }),
     update: ($, message) => {
-      const { name, saving, serverError } = $.model;
+      const { focused, name, saving, serverError } = $.model;
       const trimmed = name.trim();
       const problem = folderNameProblem(
         dataOf($.reads.folders) as readonly FolderSummary[] | undefined,
         trimmed
       );
-      const submit = () =>
+      const submit = (stays: boolean) =>
         problem || saving
-          ? $.model
-          : $.evolve({ saving: true }).run(
+          ? $.evolve({ focused: stays })
+          : $.evolve({ focused: stays, saving: true }).run(
               CreateFolder.make({ name: trimmed })
             );
       switch (message._tag) {
         case "Typed":
           return $.evolve({ name: message.value, serverError: null });
         case "Submitted":
-          return trimmed ? submit() : $.emit(Done.Done());
+          return trimmed ? submit(focused) : $.emit(Done.Done({ focused }));
+        case "Focused":
+          return $.evolve({ focused: true });
         case "Blurred":
           if (!trimmed) {
-            return $.emit(Done.Done());
+            return $.emit(Done.Done({ focused: false }));
           }
-          return serverError ? $.model : submit();
+          return serverError ? $.evolve({ focused: false }) : submit(false);
         case "Cancelled":
-          return $.emit(Done.Done());
+          return $.emit(Done.Done({ focused: true }));
         default:
           return message.error === null
-            ? $.emit(Done.Done())
+            ? $.emit(Done.Done({ focused }))
             : $.evolve({ saving: false, serverError: message.error });
       }
     },
@@ -117,6 +122,7 @@ export const NewFolder = Html.component({
               )
               .value(name)
               .on("input", ({ value }) => Message.Typed({ value }))
+              .on("focus", () => Message.Focused())
               .on("blur", () => Message.Blurred())
               .on(
                 "keydown",

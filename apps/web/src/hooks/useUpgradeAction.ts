@@ -1,81 +1,21 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslations } from "@teak/i18n/react";
-import { captureEvent, type UpgradePlacement } from "@teak/shared/analytics";
-import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
-import { useCallback } from "react";
-import { type ToastOptions, toast } from "@/components/ui/toast";
-import { MANUAL_CLOSE_TOAST_OPTIONS, TOAST_IDS } from "@/constants/toast";
-import { isCardLimitError, isRateLimitError } from "@/lib/cardErrors";
+import { useMemo } from "react";
+import { upgradePrompts } from "@/lib/upgradePrompts";
 
-export type CreateFailureKind = "cardLimit" | "rateLimited";
-
-export interface CreateFailureToast extends ToastOptions {
-  note?: string;
-}
-
-type UpgradeToastPlacement = Extract<
-  UpgradePlacement,
-  "save_toast" | "composer_toast"
->;
-
-const withNote = (message: string, note?: string) =>
-  note ? `${message} ${note}` : message;
+export type {
+  CreateFailureKind,
+  CreateFailureToast,
+} from "@/lib/upgradePrompts";
 
 export function useUpgradeAction() {
   const navigate = useNavigate();
   const tLimits = useTranslations("forms.limits");
-
-  const handleUpgrade = useCallback(
-    (placement: UpgradePlacement) => {
-      captureEvent("upgrade_clicked", { placement });
-      navigate({ href: SETTINGS_PATHS.plan });
-    },
-    [navigate]
+  return useMemo(
+    () =>
+      upgradePrompts(tLimits, (path) => {
+        navigate({ href: path });
+      }),
+    [navigate, tLimits]
   );
-
-  const showUpgradeToast = useCallback(
-    (
-      toastId: string = TOAST_IDS.cardLimit,
-      {
-        note,
-        placement = "save_toast",
-        ...options
-      }: CreateFailureToast & { placement?: UpgradeToastPlacement } = {}
-    ) => {
-      if (placement === "save_toast") {
-        captureEvent("card_limit_reached", { source: "web" });
-      }
-      captureEvent("upgrade_prompt_shown", { placement });
-      toast.error(withNote(tLimits("cardLimitReached"), note), {
-        ...MANUAL_CLOSE_TOAST_OPTIONS,
-        ...options,
-        action: {
-          label: tLimits("upgrade"),
-          onClick: () => handleUpgrade(placement),
-        },
-        id: toastId,
-      });
-    },
-    [handleUpgrade, tLimits]
-  );
-
-  const showCreateFailure = useCallback(
-    (
-      failure: unknown,
-      { id, note, ...options }: CreateFailureToast = {}
-    ): CreateFailureKind | null => {
-      if (isCardLimitError(failure)) {
-        showUpgradeToast(id, { note, ...options });
-        return "cardLimit";
-      }
-      if (isRateLimitError(failure)) {
-        toast.error(withNote(tLimits("rateLimited"), note), { ...options, id });
-        return "rateLimited";
-      }
-      return null;
-    },
-    [showUpgradeToast, tLimits]
-  );
-
-  return { handleUpgrade, showCreateFailure, showUpgradeToast };
 }

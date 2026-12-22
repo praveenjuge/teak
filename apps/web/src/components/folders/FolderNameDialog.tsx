@@ -1,18 +1,17 @@
 import type { TeakTranslator } from "@teak/i18n";
-import { useTranslations } from "@teak/i18n/react";
 import { parseSearchQuery } from "@teak/shared";
 import {
   explainInvalidSmartFolderQuery,
   FOLDER_COLORS,
   FOLDER_ERROR_MESSAGES,
-  type FolderColor,
   MAX_SMART_FOLDER_QUERY_LENGTH,
 } from "@teak/shared/folders";
-import { Effect, Schema } from "effect";
+import { Effect, Layer, Schema } from "effect";
+import * as Command from "effect/ui/Command";
+import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import { Dialog } from "effect/ui/kit/Dialog";
 import * as UiSchema from "effect/ui/UiSchema";
-import { useId, useState } from "react";
 import { Check, X } from "vadivam";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import {
@@ -22,12 +21,23 @@ import {
 } from "@/components/ui/dialogStyles";
 import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
-import { useCreateFolder, useUpdateFolder } from "@/hooks/useFolderMutations";
-import { useFolderRuleRunToast } from "@/hooks/useFolderRuleRunToast";
-import { useServerErrors } from "@/hooks/useServerErrors";
-import { useScoped } from "@/lib/scoped";
-import { useFolders } from "../../hooks/useFolders";
-import { useSingleFlight } from "../../hooks/useSingleFlight";
+import {
+  createFolder,
+  undoFolderRuleRun,
+  updateFolder,
+} from "@/hooks/useFolderMutations";
+import { skipToken } from "@/lib/appStore";
+import { dataOf } from "@/lib/appStore/store";
+import { shareQueries, writer } from "@/lib/appStore/ui";
+import { Folders } from "@/lib/folderCommands";
+import {
+  FollowedRun,
+  RuleRuns,
+  ruleRunNews,
+  runKey,
+} from "@/lib/folderRuleRun";
+import { currentTranslations, I18n, type Translations } from "@/lib/i18n";
+import { folderQueries } from "@/lib/queries/folders";
 import {
   FOLDER_DOT_CLASSES,
   FOLDER_NAME_INPUT_MAX_LENGTH,
@@ -36,246 +46,255 @@ import {
   folderNameProblem,
   suggestSmartFolderName,
 } from "../../lib/folders";
-
-import { appErrorData } from "../../lib/serverErrors";
-
+import { appErrorData, translateServerMessage } from "../../lib/serverErrors";
 import {
   FolderRulesFields,
   fieldInput,
   fieldLabel,
   RuleAction,
-  RulesProps,
-  useFolderRulesFields,
-  useFolderRulesForm,
 } from "./FolderRulesFields";
+import {
+  addTypedTag,
+  draftOf,
+  FolderRules,
+  type RulePreview,
+  type RuleRun,
+  RulesDraft,
+  RulesPatch,
+  readRules,
+  rulesFields,
+} from "./folderRules";
 
-interface FolderNameDialogProps {
-  focusQuery?: boolean;
-  folder?: FolderSummary | null;
-  onOpenChange: (open: boolean) => void;
-  onSaved?: (folder: FolderSummary) => void;
-  open: boolean;
-  query?: string;
-  queryNote?: string;
-}
+// One dialog is on the page at a time.
+const NAME_ID = "folder-name";
+const QUERY_ID = "folder-query";
+const PREVIEW_DELAY = "300 millis";
 
-export function FolderNameDialog({
-  folder,
-  focusQuery = false,
-  open,
-  onOpenChange,
-  onSaved,
-  query: initialQuery,
-  queryNote,
-}: FolderNameDialogProps) {
-  const t = useTranslations("folders.nameDialog");
-  const tFolders = useTranslations("lib.folders");
-  const tc = useTranslations("common");
-  const errors = useServerErrors();
-  const inputId = useId();
-  const queryId = useId();
-  const folders = useFolders();
-  const createFolder = useCreateFolder();
-  const updateFolder = useUpdateFolder();
-  const [name, setName] = useState("");
-  const [query, setQuery] = useState("");
-  const [color, setColor] = useState<FolderColor | undefined>(undefined);
-  const [serverError, setServerError] = useState<string | null>(null);
-  const isRename = Boolean(folder);
-  const isSmart = folder ? folder.kind === "smart" : initialQuery !== undefined;
-  const rules = useFolderRulesForm(folder, open);
-  const followRuleRun = useFolderRuleRunToast();
-
-  useScoped(
-    () =>
-      Effect.sync(() => {
-        if (open) {
-          setName(
-            folder?.name ??
-              (initialQuery === undefined
-                ? ""
-                : suggestSmartFolderName(initialQuery, tFolders))
-          );
-          setQuery(folder?.query ?? initialQuery ?? "");
-          setColor(folder?.color ?? undefined);
-          setServerError(null);
-        }
-      }),
-    [folder, initialQuery, open, tFolders]
-  );
-
-  const trimmed = name.trim();
-  const canonicalQuery = isSmart ? parseSearchQuery(query).canonical : "";
-  const problem = folderNameProblem(folders, trimmed, folder?.id);
-  const queryIncomplete = isSmart && !canonicalQuery;
-  const queryProblem =
-    isSmart && canonicalQuery
-      ? explainInvalidSmartFolderQuery(canonicalQuery)
-      : null;
-  const serverErrorIsAboutName =
-    serverError !== null &&
-    (NAME_ERRORS as readonly string[]).includes(serverError);
-  const error =
-    problem ??
-    (!(isSmart || rules.active) || serverErrorIsAboutName ? serverError : null);
-  const queryError =
-    queryProblem ?? (isSmart && !serverErrorIsAboutName ? serverError : null);
-  const unchanged =
-    isRename &&
-    trimmed === folder?.name &&
-    color === folder?.color &&
-    (!isSmart || canonicalQuery === folder?.query) &&
-    rules.unchanged;
-  const canSubmit =
-    Boolean(trimmed) &&
-    !problem &&
-    !queryProblem &&
-    !queryIncomplete &&
-    !rules.problem &&
-    !unchanged;
-
-  const [submit, isSaving] = useSingleFlight(() => {
-    if (!canSubmit) {
-      return Effect.void;
-    }
-    setServerError(null);
-    const saving = folder
-      ? updateFolder({
-          folderId: folder.id,
-          name: trimmed,
-          color: color ?? null,
-          ...(isSmart ? { query: canonicalQuery } : {}),
-          ...rules.patch(),
-        })
-      : createFolder({
-          name: trimmed,
-          ...(color ? { color } : {}),
-          ...(isSmart ? { kind: "smart" as const, query: canonicalQuery } : {}),
-        });
-    return saving.pipe(
-      Effect.matchEffect({
-        onFailure: (caught) =>
-          Effect.sync(() =>
-            setServerError(
-              appErrorData(caught).message ??
-                (isRename ? t("saveFailed") : t("createFailed"))
-            )
-          ),
-        onSuccess: (saved) =>
-          Effect.sync(() => {
-            onOpenChange(false);
-            onSaved?.(saved);
-            if (
-              folder &&
-              saved.ruleRunId &&
-              saved.ruleRunId !== folder.ruleRunId
-            ) {
-              followRuleRun({
-                folderId: folder.id,
-                name: saved.name,
-                runId: saved.ruleRunId,
-              });
-            }
-          }),
-      })
-    );
-  });
-
-  const ui = useTranslations("ui");
-  const fields = useFolderRulesFields({
-    form: rules,
-    onChange: () => setServerError(null),
-    onUndone: (runId) => {
-      onOpenChange(false);
-      if (folder) {
-        followRuleRun({ folderId: folder.id, name: folder.name, runId });
-      }
-    },
-  });
-
-  const manualDescription = isRename
-    ? t("descriptionEdit")
-    : t("descriptionNew");
-  function onEmit(action: typeof Action.Type) {
-    switch (action._tag) {
-      case "Close":
-        onOpenChange(false);
-        break;
-      case "Submit":
-        if (open && !isSaving) {
-          submit();
-        }
-        break;
-      case "Name":
-        setName(action.value);
-        setServerError(null);
-        break;
-      case "Query":
-        setQuery(action.value.replace(/\s*\n\s*/g, " "));
-        setServerError(null);
-        break;
-      case "Color":
-        setColor(action.color ?? undefined);
-        break;
-      case "Rule":
-        fields.onEmit(action.action);
-        break;
-      default:
-        break;
-    }
-  }
-
-  return (
-    <EffectView
-      component={FolderDialog}
-      onEmit={onEmit}
-      props={{
-        open,
-        title: dialogTitle(t, isRename, isSmart),
-        description: isSmart ? t("descriptionSmart") : manualDescription,
-        inputId,
-        queryId,
-        focusQuery,
-        isSmart,
-        name,
-        query,
-        nameLabel: t("nameLabel"),
-        namePlaceholder: t("namePlaceholder"),
-        nameError: error ? errors.byEnglishMessage(error) : null,
-        queryLabel: t("searchLabel"),
-        queryInvalid: Boolean(queryError),
-        queryHelp: queryError
-          ? errors.byEnglishMessage(queryError)
-          : (queryNote ?? null),
-        colorLegend: t("colorLegend"),
-        color: color ?? null,
-        colors: [
-          { value: null, label: tFolders("colors.none") },
-          ...FOLDER_COLORS.map((value) => ({
-            value,
-            label: folderColorLabel(value, tFolders),
-          })),
-        ],
-        rules: rules.active ? fields.props : null,
-        rulesError:
-          serverError && rules.active && !serverErrorIsAboutName
-            ? errors.byEnglishMessage(serverError)
-            : null,
-        cancel: tc("cancel"),
-        close: ui("close"),
-        submit: submitLabel(t, tc, isRename, isSmart),
-        disabled: !canSubmit || isSaving,
-      }}
-    />
-  );
-}
-
-const NAME_ERRORS = [
+const NAME_ERRORS: readonly string[] = [
   FOLDER_ERROR_MESSAGES.DUPLICATE_NAME,
   FOLDER_ERROR_MESSAGES.EMPTY_NAME,
   FOLDER_ERROR_MESSAGES.NAME_TOO_LONG,
   FOLDER_ERROR_MESSAGES.TOO_MANY_FOLDERS,
-] as const;
+];
+
+const RulePreviews = shareQueries("FolderRulePreviews", (query: string) =>
+  folderQueries.rulePreview(query ? { query } : skipToken)
+);
+
+const Color = Schema.NullOr(Schema.Literals(FOLDER_COLORS));
+const Message = UiSchema.TaggedEnum({
+  ChangedRule: { action: RuleAction },
+  ClickedClose: {},
+  Failed: { message: Schema.String },
+  FailedUndo: { message: Schema.String },
+  Opened: {},
+  PickedColor: { color: Color },
+  PreviewDue: { query: Schema.String },
+  Saved: {
+    id: Schema.String,
+    name: Schema.String,
+    ruleRunId: Schema.NullOr(Schema.String),
+  },
+  Submitted: {},
+  TypedName: { value: Schema.String },
+  TypedQuery: { value: Schema.String },
+  Undone: { runId: Schema.String },
+});
+const Event = UiSchema.TaggedEnum({
+  Close: {},
+  Saved: { id: Schema.String, name: Schema.String },
+});
+
+class SaveFolder extends Command.Service<SaveFolder>()("folders/Save", {
+  args: {
+    color: Color,
+    /** Null makes a new folder. */
+    folderId: Schema.NullOr(Schema.String),
+    name: Schema.String,
+    /** A smart folder's search. */
+    query: Schema.NullOr(Schema.String),
+    rules: Schema.NullOr(RulesPatch),
+  },
+  success: Message,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const words = yield* currentTranslations;
+      const create = yield* writer(createFolder);
+      const update = yield* writer(updateFolder);
+      return ({ color, folderId, name, query, rules }) => {
+        const saving = folderId
+          ? update({
+              body: {
+                color,
+                name,
+                ...(query === null ? {} : { query }),
+                ...(rules && { ...rules, autoTags: [...rules.autoTags] }),
+              },
+              params: { folderId },
+            })
+          : create({
+              body: {
+                name,
+                ...(color ? { color } : {}),
+                ...(query === null ? {} : { kind: "smart" as const, query }),
+              },
+            });
+        return saving.pipe(
+          Effect.match({
+            onFailure: (error) =>
+              Message.Failed({
+                message:
+                  appErrorData(error).message ??
+                  words().t("folders.nameDialog")(
+                    folderId ? "saveFailed" : "createFailed"
+                  ),
+              }),
+            onSuccess: ({ id, name: saved, ruleRunId }) =>
+              Message.Saved({ id, name: saved, ruleRunId }),
+          })
+        );
+      };
+    })
+  );
+}
+
+class UndoRun extends Command.Service<UndoRun>()("folders/UndoRun", {
+  args: { folderId: Schema.String, runId: Schema.String },
+  success: Message,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const words = yield* currentTranslations;
+      const undo = yield* writer(undoFolderRuleRun);
+      return (params) =>
+        undo({ params }).pipe(
+          Effect.match({
+            onFailure: (error) =>
+              Message.FailedUndo({
+                message:
+                  appErrorData(error).message ??
+                  words().t("folders.rules")("undoFailed"),
+              }),
+            onSuccess: () => Message.Undone({ runId: params.runId }),
+          })
+        );
+    })
+  );
+}
+
+// Counts a rule's matches once typing pauses.
+class SettlePreview extends Command.Service<SettlePreview>()(
+  "folders/SettlePreview",
+  { args: { query: Schema.String }, mode: "switch", success: Message }
+) {
+  static readonly layer = this.toLayer(({ query }) =>
+    Effect.as(Effect.sleep(PREVIEW_DELAY), Message.PreviewDue({ query }))
+  );
+}
+
+const Folder = Schema.Struct({
+  color: Color,
+  id: Schema.String,
+  kind: Schema.Literals(["manual", "smart"]),
+  name: Schema.String,
+  query: Schema.NullOr(Schema.String),
+  ruleRunId: Schema.NullOr(Schema.String),
+  rules: Schema.NullOr(FolderRules),
+});
+const shownProps = {
+  /** Starts in the search instead of the name. */
+  focusQuery: Schema.Boolean,
+  /** The folder to edit; null for a new one. */
+  folder: Schema.NullOr(Folder),
+  /** The search a new smart folder saves; null for a manual folder. */
+  query: Schema.NullOr(Schema.String),
+  queryNote: Schema.NullOr(Schema.String),
+};
+const Props = Schema.Struct({ ...shownProps, open: Schema.Boolean });
+const Model = Schema.Struct({
+  color: Color,
+  /** The run of the rules whose news this tells, also once closed. */
+  followed: Schema.NullOr(FollowedRun),
+  /** Null until it's typed, for a new smart folder's suggested name. */
+  name: Schema.NullOr(Schema.String),
+  query: Schema.String,
+  rules: RulesDraft,
+  saving: Schema.Boolean,
+  serverError: Schema.NullOr(Schema.String),
+  /** What it opened with, kept while it closes. */
+  shown: Schema.Struct(shownProps),
+});
+type State = typeof Model.Type;
+
+const opened = (
+  { focusQuery, folder, query, queryNote }: typeof Props.Type,
+  followed: State["followed"]
+): State => ({
+  color: folder?.color ?? null,
+  followed,
+  name: folder?.name ?? (query === null ? "" : null),
+  query: folder?.query ?? query ?? "",
+  rules: draftOf(folder?.rules),
+  saving: false,
+  serverError: null,
+  shown: { focusQuery, folder, query, queryNote },
+});
+
+const isSmartFolder = ({ folder, query }: State["shown"]) =>
+  folder ? folder.kind === "smart" : query !== null;
+
+/** What the form would save, and why it can't yet. */
+const read = (
+  model: State,
+  folders: readonly FolderSummary[] | undefined,
+  preview: RulePreview | undefined,
+  i18n: Translations
+) => {
+  const { color, serverError, shown } = model;
+  const { folder } = shown;
+  const smart = isSmartFolder(shown);
+  const name =
+    model.name ??
+    suggestSmartFolderName(shown.query ?? "", i18n.t("lib.folders"));
+  const trimmed = name.trim();
+  const query = smart ? parseSearchQuery(model.query).canonical : null;
+  const rules =
+    folder?.kind === "manual"
+      ? readRules(model.rules, folder.rules, preview)
+      : null;
+  const nameProblem = folderNameProblem(folders, trimmed, folder?.id);
+  const queryProblem = query ? explainInvalidSmartFolderQuery(query) : null;
+  const aboutName = serverError !== null && NAME_ERRORS.includes(serverError);
+  const unchanged =
+    folder !== null &&
+    trimmed === folder.name &&
+    color === folder.color &&
+    (!smart || query === folder.query) &&
+    !rules?.patch;
+  const ready =
+    Boolean(trimmed) &&
+    !(nameProblem || queryProblem || query === "" || rules?.problem) &&
+    !(unchanged || model.saving);
+  return {
+    change: ready
+      ? {
+          color,
+          folderId: folder?.id ?? null,
+          name: trimmed,
+          query,
+          rules: rules?.patch ?? null,
+        }
+      : null,
+    name,
+    nameError:
+      nameProblem ?? (!(smart || rules) || aboutName ? serverError : null),
+    queryError: queryProblem ?? (smart && !aboutName ? serverError : null),
+    rules,
+    rulesError: rules && !aboutName ? serverError : null,
+    smart,
+  };
+};
 
 type NameDialogTranslator = TeakTranslator<"folders.nameDialog">;
 
@@ -302,44 +321,58 @@ const submitLabel = (
   return isSmart ? t("submitSmart") : t("submitCreate");
 };
 
-const Color = Schema.NullOr(Schema.Literals(FOLDER_COLORS));
-const Action = UiSchema.TaggedEnum({
-  Close: {},
-  Submit: {},
-  Name: { value: Schema.String },
-  Query: { value: Schema.String },
-  Color: { color: Color },
-  Rule: { action: RuleAction },
-});
-const optionalText = Schema.NullOr(Schema.String);
-const Props = Schema.Struct({
-  open: Schema.Boolean,
-  title: Schema.String,
-  description: Schema.String,
-  inputId: Schema.String,
-  queryId: Schema.String,
-  focusQuery: Schema.Boolean,
-  isSmart: Schema.Boolean,
-  name: Schema.String,
-  query: Schema.String,
-  nameLabel: Schema.String,
-  namePlaceholder: Schema.String,
-  nameError: optionalText,
-  queryLabel: Schema.String,
-  queryInvalid: Schema.Boolean,
-  queryHelp: optionalText,
-  colorLegend: Schema.String,
-  color: Color,
-  colors: Schema.Array(Schema.Struct({ value: Color, label: Schema.String })),
-  rules: Schema.NullOr(RulesProps),
-  rulesError: optionalText,
-  cancel: Schema.String,
-  close: Schema.String,
-  submit: Schema.String,
-  disabled: Schema.Boolean,
-});
-type H = Html.H<typeof Action.Type>;
-type P = typeof Props.Type;
+const dataFrom = (
+  model: State,
+  answers: {
+    folders: readonly FolderSummary[] | undefined;
+    lastRun: RuleRun | null | undefined;
+    open: boolean;
+    preview: RulePreview | undefined;
+  },
+  i18n: Translations
+) => {
+  const t = i18n.t("folders.nameDialog");
+  const tFolders = i18n.t("lib.folders");
+  const tc = i18n.t("common");
+  const { focusQuery, folder, queryNote } = model.shown;
+  const form = read(model, answers.folders, answers.preview, i18n);
+  const said = (message: string | null) =>
+    message === null ? null : translateServerMessage(i18n.t("errors"), message);
+  const manual = folder ? t("descriptionEdit") : t("descriptionNew");
+  return {
+    cancel: tc("cancel"),
+    close: i18n.t("ui")("close"),
+    color: model.color,
+    colorLegend: t("colorLegend"),
+    colors: [
+      { label: tFolders("colors.none"), value: null },
+      ...FOLDER_COLORS.map((value) => ({
+        label: folderColorLabel(value, tFolders),
+        value,
+      })),
+    ],
+    description: form.smart ? t("descriptionSmart") : manual,
+    disabled: form.change === null,
+    focusQuery,
+    isSmart: form.smart,
+    name: form.name,
+    nameError: said(form.nameError),
+    nameLabel: t("nameLabel"),
+    namePlaceholder: t("namePlaceholder"),
+    open: answers.open,
+    query: model.query,
+    queryHelp: said(form.queryError) ?? queryNote,
+    queryInvalid: Boolean(form.queryError),
+    queryLabel: t("searchLabel"),
+    rules:
+      form.rules && rulesFields(model.rules, form.rules, answers.lastRun, i18n),
+    rulesError: said(form.rulesError),
+    submit: submitLabel(t, tc, folder !== null, form.smart),
+    title: dialogTitle(t, folder !== null, form.smart),
+  };
+};
+type H = Html.H<typeof Message.Type>;
+type P = ReturnType<typeof dataFrom>;
 
 function swatches(h: H, p: P) {
   return h.fieldset.class("space-y-2").children(
@@ -361,7 +394,7 @@ function swatches(h: H, p: P) {
               : "border-muted-foreground/50 border-[1.5px] border-dashed",
             checked && "ring-foreground/70 ring-2"
           )
-          .on("click", Action.Color({ color: value }))
+          .on("click", Message.PickedColor({ color: value }))
           .children(
             checked &&
               Icon(h, Check, {
@@ -376,23 +409,23 @@ function swatches(h: H, p: P) {
 function nameInput(h: H, p: P) {
   return h.input
     .attrs({
-      id: p.inputId,
+      id: NAME_ID,
       "data-slot": "input",
       autocomplete: "off",
       maxlength: String(FOLDER_NAME_INPUT_MAX_LENGTH),
       placeholder: p.namePlaceholder,
-      "aria-describedby": p.nameError ? `${p.inputId}-error` : undefined,
+      "aria-describedby": p.nameError ? `${NAME_ID}-error` : undefined,
       "aria-invalid": p.nameError ? "true" : undefined,
     })
     .class(fieldInput, "text-base")
     .value(p.name)
-    .on("input", ({ value }) => Action.Name({ value }));
+    .on("input", ({ value }) => Message.TypedName({ value }));
 }
 
 function queryInput(h: H, p: P) {
   return h.textarea
     .attrs({
-      id: p.queryId,
+      id: QUERY_ID,
       "data-slot": "textarea",
       autocapitalize: "off",
       autocomplete: "off",
@@ -401,162 +434,357 @@ function queryInput(h: H, p: P) {
       rows: "2",
       maxlength: String(MAX_SMART_FOLDER_QUERY_LENGTH * 2),
       placeholder: "tag:design type:link",
-      "aria-describedby": p.queryHelp ? `${p.queryId}-help` : undefined,
+      "aria-describedby": p.queryHelp ? `${QUERY_ID}-help` : undefined,
       "aria-invalid": p.queryInvalid ? "true" : undefined,
     })
     .class(
       "border-input placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/30 dark:aria-invalid:ring-destructive/40 flex field-sizing-content max-h-32 min-h-0 w-full resize-none rounded-xl border bg-transparent px-3 py-2 font-mono text-[13px] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] md:text-sm"
     )
     .value(p.query)
-    .on("input", ({ value }) => Action.Query({ value }))
+    .on("input", ({ value }) => Message.TypedQuery({ value }))
     .on(
       "keydown",
       ({ key, shift, composing }) =>
-        key === "Enter" && !shift && !composing ? Action.Submit() : undefined,
+        key === "Enter" && !shift && !composing
+          ? Message.Submitted()
+          : undefined,
       { preventDefault: true }
     );
 }
 
+function dialog(h: H, p: P) {
+  return Dialog(h, {
+    props: { open: p.open, modal: true },
+    onEmit: {
+      RequestedOpen: () => undefined,
+      RequestedClose: () => Message.ClickedClose(),
+      Settled: () => undefined,
+    },
+    view: (d) => {
+      const name = nameInput(h, p);
+      const query = queryInput(h, p);
+      const focusSearch = p.isSmart && p.focusQuery;
+      const header = h.div
+        .class("flex flex-col gap-2 text-center sm:text-left")
+        .children(
+          d.title(h.h2.class("text-lg/none font-semibold")).children(p.title),
+          d
+            .description(
+              h.p.class(
+                "text-muted-foreground text-sm",
+                !p.isSmart && "sr-only"
+              )
+            )
+            .children(p.description)
+        );
+      const footer = h.div
+        .class("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end")
+        .children(
+          d
+            .close(
+              h.button
+                .attr("type", "button")
+                .class(buttonVariants({ variant: "outline" }))
+            )
+            .children(p.cancel),
+          h.button
+            .attr("type", "submit")
+            .class(buttonVariants())
+            .disabled(p.disabled)
+            .children(p.submit)
+        );
+      const form = h.form
+        .class("space-y-5")
+        .on("submit", Message.Submitted(), { preventDefault: true })
+        .children(
+          h.div.class("space-y-2").children(
+            h.label
+              .attr("for", NAME_ID)
+              .class(fieldLabel)
+              .children(p.nameLabel),
+            focusSearch ? name : d.initialFocus(name),
+            p.nameError &&
+              h.p
+                .attrs({ id: `${NAME_ID}-error`, role: "alert" })
+                .class("text-destructive text-sm")
+                .children(p.nameError)
+          ),
+          p.isSmart &&
+            h.div.class("space-y-2").children(
+              h.label
+                .attr("for", QUERY_ID)
+                .class(fieldLabel)
+                .children(p.queryLabel),
+              focusSearch ? d.initialFocus(query) : query,
+              p.queryHelp &&
+                h.p
+                  .attrs({
+                    id: `${QUERY_ID}-help`,
+                    role: p.queryInvalid ? "alert" : undefined,
+                  })
+                  .class(
+                    "text-sm",
+                    p.queryInvalid
+                      ? "text-destructive"
+                      : "text-muted-foreground"
+                  )
+                  .children(p.queryHelp)
+            ),
+          swatches(h, p),
+          p.rules &&
+            FolderRulesFields(h, {
+              props: p.rules,
+              onEmit: (action) => Message.ChangedRule({ action }),
+            }),
+          p.rulesError &&
+            h.p
+              .attr("role", "alert")
+              .class("text-destructive text-sm")
+              .children(p.rulesError),
+          footer
+        );
+      const close = d
+        .close(
+          h.button
+            .attrs({ "aria-label": p.close, "data-slot": "dialog-close" })
+            .class(
+              "text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring/50 absolute top-4 right-4 inline-flex size-8 items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
+            )
+        )
+        .children(Icon(h, X, { class: "size-4" }));
+      return h.div
+        .class("contents")
+        .children(
+          d
+            .portal(h.div)
+            ?.children(
+              d.backdrop(
+                h.div
+                  .attr("data-slot", "dialog-overlay")
+                  .class(dialogBackdrop, "bg-black/50 dark:bg-black/80")
+              ),
+              d
+                .viewport(h.div.class(dialogViewport))
+                .children(
+                  d
+                    .popup(
+                      h.div
+                        .attr("data-slot", "dialog-content")
+                        .class(
+                          dialogPopup,
+                          "grid max-h-[calc(100dvh-2rem)] gap-4 overflow-y-auto p-6",
+                          p.rules ? "sm:max-w-md" : "sm:max-w-sm"
+                        )
+                    )
+                    .children(header, form, close)
+                )
+            )
+        );
+    },
+  });
+}
+
+const changeRules = (
+  rules: State["rules"],
+  action: typeof RuleAction.Type
+): State["rules"] => {
+  switch (action._tag) {
+    case "AddTag":
+      return addTypedTag(rules);
+    case "Enabled":
+      return { ...rules, enabled: action.checked };
+    case "Expand":
+      return { ...rules, expanded: true, focusTags: true };
+    case "FileQuery":
+      return { ...rules, query: action.value };
+    case "RemoveTag":
+      return {
+        ...rules,
+        tags: rules.tags.filter((tag) => tag !== action.tag),
+      };
+    case "TagInput":
+      return { ...rules, tagInput: action.value };
+    default:
+      return rules;
+  }
+};
+
+/** Makes a folder, or edits one's name, color, search and rules. */
 const FolderDialog = Html.component({
   name: "FolderNameDialog",
   props: Props,
-  model: Schema.Struct({}),
-  message: Action,
-  events: Action,
-}).make({
-  init: () => ({}),
-  update: ($, action) =>
-    action._tag === "Submit" && $.props.disabled ? $.model : $.emit(action),
-  view: (h) => {
-    const p = h.props;
-    return Dialog(h, {
-      props: { open: p.open, modal: true },
-      onEmit: {
-        RequestedOpen: () => undefined,
-        RequestedClose: () => Action.Close(),
-        Settled: () => undefined,
-      },
-      view: (d) => {
-        const name = nameInput(h, p);
-        const query = queryInput(h, p);
-        const focusSearch = p.isSmart && p.focusQuery;
-        const header = h.div
-          .class("flex flex-col gap-2 text-center sm:text-left")
-          .children(
-            d.title(h.h2.class("text-lg/none font-semibold")).children(p.title),
-            d
-              .description(
-                h.p.class(
-                  "text-muted-foreground text-sm",
-                  !p.isSmart && "sr-only"
-                )
-              )
-              .children(p.description)
-          );
-        const footer = h.div
-          .class("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end")
-          .children(
-            d
-              .close(
-                h.button
-                  .attr("type", "button")
-                  .class(buttonVariants({ variant: "outline" }))
-              )
-              .children(p.cancel),
-            h.button
-              .attr("type", "submit")
-              .class(buttonVariants())
-              .disabled(p.disabled)
-              .children(p.submit)
-          );
-        const form = h.form
-          .class("space-y-5")
-          .on("submit", Action.Submit(), { preventDefault: true })
-          .children(
-            h.div.class("space-y-2").children(
-              h.label
-                .attr("for", p.inputId)
-                .class(fieldLabel)
-                .children(p.nameLabel),
-              focusSearch ? name : d.initialFocus(name),
-              p.nameError &&
-                h.p
-                  .attrs({ id: `${p.inputId}-error`, role: "alert" })
-                  .class("text-destructive text-sm")
-                  .children(p.nameError)
-            ),
-            p.isSmart &&
-              h.div.class("space-y-2").children(
-                h.label
-                  .attr("for", p.queryId)
-                  .class(fieldLabel)
-                  .children(p.queryLabel),
-                focusSearch ? d.initialFocus(query) : query,
-                p.queryHelp &&
-                  h.p
-                    .attrs({
-                      id: `${p.queryId}-help`,
-                      role: p.queryInvalid ? "alert" : undefined,
-                    })
-                    .class(
-                      "text-sm",
-                      p.queryInvalid
-                        ? "text-destructive"
-                        : "text-muted-foreground"
-                    )
-                    .children(p.queryHelp)
-              ),
-            swatches(h, p),
-            p.rules &&
-              FolderRulesFields(h, {
-                props: p.rules,
-                onEmit: (action) => Action.Rule({ action }),
-              }),
-            p.rulesError &&
-              h.p
-                .attr("role", "alert")
-                .class("text-destructive text-sm")
-                .children(p.rulesError),
-            footer
-          );
-        const close = d
-          .close(
-            h.button
-              .attrs({ "aria-label": p.close, "data-slot": "dialog-close" })
-              .class(
-                "text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring/50 absolute top-4 right-4 inline-flex size-8 items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
-              )
-          )
-          .children(Icon(h, X, { class: "size-4" }));
-        return h.div
-          .class("contents")
-          .children(
-            d
-              .portal(h.div)
-              ?.children(
-                d.backdrop(
-                  h.div
-                    .attr("data-slot", "dialog-overlay")
-                    .class(dialogBackdrop, "bg-black/50 dark:bg-black/80")
-                ),
-                d
-                  .viewport(h.div.class(dialogViewport))
-                  .children(
-                    d
-                      .popup(
-                        h.div
-                          .attr("data-slot", "dialog-content")
-                          .class(
-                            dialogPopup,
-                            "grid max-h-[calc(100dvh-2rem)] gap-4 overflow-y-auto p-6",
-                            p.rules ? "sm:max-w-md" : "sm:max-w-sm"
-                          )
-                      )
-                      .children(header, form, close)
-                  )
-              )
-          );
-      },
-    });
+  model: Model,
+  message: Message,
+  events: Event,
+  reads: {
+    folders: Folders,
+    i18n: I18n,
+    lastRun: {
+      provider: RuleRuns,
+      select: ({ shown: { folder } }, { open }) =>
+        open && folder?.kind === "manual"
+          ? runKey(folder.id, folder.ruleRunId)
+          : "",
+    },
+    preview: {
+      provider: RulePreviews,
+      select: ({ rules, shown }, { open }) =>
+        open && shown.folder?.kind === "manual" ? rules.preview : "",
+    },
   },
-});
+})
+  .make({
+    init: ($) => opened($.props, null),
+    onPropsChange: (next, prev) =>
+      next.open &&
+      (!prev.open ||
+        next.folder?.id !== prev.folder?.id ||
+        next.query !== prev.query)
+        ? Message.Opened()
+        : undefined,
+    update: {
+      ChangedRule: ($, { action }) => {
+        const { rules, shown } = $.model;
+        const changed = changeRules(rules, action);
+        if (action._tag === "Expand") {
+          return $.evolve({ rules: changed });
+        }
+        if (action._tag !== "Undo") {
+          const next = $.evolve({ rules: changed, serverError: null });
+          return action._tag === "FileQuery"
+            ? next.run(
+                SettlePreview.make({
+                  query: parseSearchQuery(action.value).canonical,
+                })
+              )
+            : next;
+        }
+        const run = dataOf($.reads.lastRun);
+        return run && shown.folder && !rules.undoing
+          ? $.evolve({
+              rules: { ...rules, undoError: null, undoing: true },
+            }).run(UndoRun.make({ folderId: shown.folder.id, runId: run.id }))
+          : $.model;
+      },
+      ClickedClose: ($) => $.emit(Event.Close()),
+      Failed: ($, { message }) =>
+        $.evolve({ saving: false, serverError: message }),
+      FailedUndo: ($, { message }) =>
+        $.evolve({
+          rules: { ...$.model.rules, undoError: message, undoing: false },
+        }),
+      Opened: ($) => $.set(opened($.props, $.model.followed)),
+      PickedColor: ($, { color }) => $.evolve({ color }),
+      PreviewDue: ($, { query }) =>
+        $.evolve({ rules: { ...$.model.rules, preview: query } }),
+      Saved: ($, { id, name, ruleRunId }) => {
+        const { folder } = $.model.shown;
+        const started = folder && ruleRunId && ruleRunId !== folder.ruleRunId;
+        return $.evolve({
+          saving: false,
+          ...(started && {
+            followed: { folderId: id, name, runId: ruleRunId },
+          }),
+        })
+          .emit(Event.Close())
+          .emit(Event.Saved({ id, name }));
+      },
+      Submitted: ($) => {
+        const { folders, i18n, preview } = $.reads;
+        const { change } = read(
+          $.model,
+          dataOf(folders),
+          dataOf(preview),
+          i18n
+        );
+        return change && $.props.open
+          ? $.evolve({ saving: true, serverError: null }).run(
+              SaveFolder.make(change)
+            )
+          : $.model;
+      },
+      TypedName: ($, { value }) => $.evolve({ name: value, serverError: null }),
+      TypedQuery: ($, { value }) =>
+        $.evolve({
+          query: value.replace(/\s*\n\s*/g, " "),
+          serverError: null,
+        }),
+      Undone: ($, { runId }) => {
+        const { rules, shown } = $.model;
+        return $.evolve({
+          rules: { ...rules, undoing: false },
+          ...(shown.folder && {
+            followed: {
+              folderId: shown.folder.id,
+              name: shown.folder.name,
+              runId,
+            },
+          }),
+        }).emit(Event.Close());
+      },
+    },
+    view: (h, model) => {
+      const { folders, i18n, lastRun, preview } = h.reads;
+      return dialog(
+        h,
+        dataFrom(
+          model,
+          {
+            folders: dataOf(folders),
+            lastRun: dataOf(lastRun),
+            open: h.props.open,
+            preview: dataOf(preview),
+          },
+          i18n
+        )
+      );
+    },
+    subscriptions: ({ model }) => [
+      model.followed !== null && ruleRunNews(model.followed),
+    ],
+  })
+  .pipe(
+    Component.provide(
+      Layer.mergeAll(SaveFolder.layer, SettlePreview.layer, UndoRun.layer)
+    )
+  );
+
+interface FolderNameDialogProps {
+  focusQuery?: boolean;
+  folder?: FolderSummary | null;
+  onOpenChange: (open: boolean) => void;
+  onSaved?: (folder: { id: string; name: string }) => void;
+  open: boolean;
+  query?: string;
+  queryNote?: string;
+}
+
+export function FolderNameDialog({
+  focusQuery = false,
+  folder = null,
+  onOpenChange,
+  onSaved,
+  open,
+  query,
+  queryNote,
+}: FolderNameDialogProps) {
+  return (
+    <EffectView
+      component={FolderDialog}
+      onEmit={(event) => {
+        if (event._tag === "Close") {
+          onOpenChange(false);
+        } else {
+          onSaved?.({ id: event.id, name: event.name });
+        }
+      }}
+      props={{
+        focusQuery,
+        folder,
+        open,
+        query: query ?? null,
+        queryNote: queryNote ?? null,
+      }}
+    />
+  );
+}

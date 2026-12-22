@@ -28,6 +28,7 @@ const Stage = UiSchema.TaggedEnum({
     orDrop: Schema.String,
     loading: Schema.Boolean,
     lastText: optionalText,
+    lastHidden: Schema.Boolean,
     lastFile: optionalText,
   },
   Interrupted: { title: Schema.String, hint: Schema.String },
@@ -180,7 +181,9 @@ function idle(h: H, p: P, stage: Idle, model: State) {
             h.span
               .class("min-w-0 break-words")
               .children(
-                stage.lastText,
+                h.span
+                  .class(stage.lastHidden && "invisible")
+                  .children(stage.lastText),
                 stage.lastFile &&
                   h.span.class("block break-words").children(stage.lastFile)
               )

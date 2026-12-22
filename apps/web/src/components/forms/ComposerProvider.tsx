@@ -1,254 +1,36 @@
-import { useTranslations } from "@teak/i18n/react";
-import { captureEvent } from "@teak/shared/analytics";
 import { Effect } from "effect";
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { toast } from "@/components/ui/toast";
-import { MANUAL_CLOSE_TOAST_OPTIONS } from "@/constants/toast";
-import { useCanCreateCard } from "@/hooks/useCanCreateCard";
-import { useUpgradeAction } from "@/hooks/useUpgradeAction";
-import { useQuery } from "@/lib/appStore";
-import { readComposerDraft, storeComposerDraft } from "@/lib/composerDraft";
-import { focusNewNoteComposer } from "@/lib/keyboardShortcuts";
-import { accountQueries } from "@/lib/queries/account";
-import { cardQueries } from "@/lib/queries/cards";
-import { useScoped } from "@/lib/scoped";
-import { linkPasteToast } from "./linkPasteToast";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { type ReactNode, useMemo } from "react";
+import { useAppStore } from "@/lib/appStore";
+import { StoreService } from "@/lib/appStore/ui";
+import { fire, useScoped } from "@/lib/scoped";
+import { addSharedText, requestFocus, runComposer } from "./composerState";
 
-export interface PasteJob {
-  extraOmitted: number;
-  jobId: string;
-  toastId: string;
-}
-
-export interface ComposerState extends ComposerRequests {
-  addPasteJob: (job: PasteJob) => void;
-  content: string;
-  /** False once the browser refused to keep the draft. */
-  draftStored: boolean;
-  focusHandled: () => void;
-  focusPending: boolean;
-  latestContent: () => string;
-  pasteInProgress: boolean;
-  pasteReachedLimit: boolean;
-  setContent: (content: string) => void;
-}
-
-/** What a page asks of the composer; these never change, unlike the draft. */
-export interface ComposerRequests {
-  addSharedText: (text: string) => void;
-  requestFocus: () => void;
-}
-
-const ComposerContext = createContext<ComposerState | null>(null);
-const ComposerRequestsContext = createContext<ComposerRequests | null>(null);
-
-const required = <T,>(value: T | null): T => {
-  if (value === null) {
-    throw new Error("The composer needs a ComposerProvider");
-  }
-  return value;
-};
-
-export const useComposer = (): ComposerState =>
-  required(useContext(ComposerContext));
-
-export const useComposerRequests = (): ComposerRequests =>
-  required(useContext(ComposerRequestsContext));
-
-const appendText = (draft: string, text: string) => {
-  if (!draft.trim()) {
-    return text;
-  }
-  return text.trim() ? `${draft}\n\n${text}` : draft;
-};
-
-function LinkPasteProgressToast({
-  job,
-  onFinished,
-  onUpgrade,
-}: {
-  job: PasteJob;
-  onFinished: (jobId: string, reachedLimit: boolean) => void;
-  onUpgrade: (placement: "paste_toast") => void;
-}) {
-  const t = useTranslations("forms.pasteLinks");
-  const tLimits = useTranslations("forms.limits");
-  const progress = useQuery(
-    cardQueries.linkPaste({
-      pasteId: job.jobId,
-    })
-  ).data;
-  const finishedRef = useRef<boolean>(false);
-
-  useScoped(
-    () =>
-      Effect.sync(() => {
-        if (progress === undefined || finishedRef.current) {
-          return;
-        }
-        if (progress === null) {
-          finishedRef.current = true;
-          toast.dismiss(job.toastId);
-          onFinished(job.jobId, false);
-          return;
-        }
-        const { kind, message } = linkPasteToast(progress, job.extraOmitted, t);
-        if (kind === "loading") {
-          toast.loading(message, { id: job.toastId });
-          return;
-        }
-        if (kind === "success") {
-          toast.success(message, { id: job.toastId });
-        } else if (kind === "limit") {
-          captureEvent("upgrade_prompt_shown", { placement: "paste_toast" });
-          toast.error(message, {
-            ...MANUAL_CLOSE_TOAST_OPTIONS,
-            action: {
-              label: tLimits("upgrade"),
-              onClick: () => onUpgrade("paste_toast"),
-            },
-            id: job.toastId,
-          });
-        } else {
-          toast.error(message, { id: job.toastId });
-        }
-        finishedRef.current = true;
-        onFinished(job.jobId, kind === "limit");
-      }),
-    [job, onFinished, onUpgrade, progress, t, tLimits]
-  );
-
-  return null;
-}
-
+/** Keeps the composer's state while the signed-in app is open. */
 export function ComposerProvider({ children }: { children: ReactNode }) {
-  const authUser = useQuery(accountQueries.me()).data;
-  const accountId = authUser?.id ?? null;
-  const accountIdRef = useRef(accountId);
-  accountIdRef.current = accountId;
-  const [content, setContentState] = useState("");
-  const latestContentRef = useRef(content);
-  const [draftStored, setDraftStored] = useState(true);
-
-  const setContent = useCallback((next: string) => {
-    latestContentRef.current = next;
-    setContentState(next);
-    const owner = accountIdRef.current;
-    if (owner) {
-      setDraftStored(storeComposerDraft(owner, next));
-    }
-  }, []);
-
-  const restoredForRef = useRef<string | null>(null);
+  const store = useAppStore();
   useScoped(
     () =>
-      Effect.sync(() => {
-        if (!accountId || restoredForRef.current === accountId) {
-          return;
-        }
-        restoredForRef.current = accountId;
-        const current = latestContentRef.current;
-        const stored = readComposerDraft(accountId);
-        if (stored.trim() && !current.includes(stored)) {
-          setContent(appendText(stored, current));
-          return;
-        }
-        setDraftStored(storeComposerDraft(accountId, current));
-      }),
-    [accountId, setContent]
+      runComposer.pipe(
+        Effect.provideService(AtomRegistry.AtomRegistry, store.registry),
+        Effect.provideService(StoreService, store)
+      ),
+    [store]
   );
+  return children;
+}
 
-  const addSharedText = useCallback(
-    (text: string) => {
-      const current = latestContentRef.current;
-      if (text.trim() && !current.includes(text)) {
-        setContent(appendText(current, text));
-      }
-    },
-    [setContent]
-  );
-
-  const [focusPending, setFocusPending] = useState(false);
-  const requestFocus = useCallback(() => {
-    if (!focusNewNoteComposer()) {
-      setFocusPending(true);
-    }
-  }, []);
-  const focusHandled = useCallback(() => setFocusPending(false), []);
-
-  const [pasteJobs, setPasteJobs] = useState<readonly PasteJob[]>([]);
-  const addPasteJob = useCallback((job: PasteJob) => {
-    setPasteJobs((jobs) => [
-      ...jobs.filter((current) => current.jobId !== job.jobId),
-      job,
-    ]);
-  }, []);
-  const [pasteReachedLimit, setPasteReachedLimit] = useState(false);
-  const canCreateCard = useCanCreateCard();
-  if (canCreateCard && pasteReachedLimit) {
-    setPasteReachedLimit(false);
-  }
-  const finishPasteJob = useCallback((jobId: string, reachedLimit: boolean) => {
-    if (reachedLimit) {
-      setPasteReachedLimit(true);
-    }
-    setPasteJobs((jobs) => jobs.filter((job) => job.jobId !== jobId));
-  }, []);
-  const { handleUpgrade } = useUpgradeAction();
-  const requests = useMemo<ComposerRequests>(
-    () => ({ addSharedText, requestFocus }),
-    [addSharedText, requestFocus]
-  );
-
-  const state = useMemo<ComposerState>(
-    () => ({
-      addPasteJob,
-      addSharedText,
-      content,
-      draftStored,
-      focusHandled,
-      focusPending,
-      latestContent: () => latestContentRef.current,
-      pasteInProgress: pasteJobs.length > 0,
-      pasteReachedLimit,
-      requestFocus,
-      setContent,
-    }),
-    [
-      addPasteJob,
-      addSharedText,
-      content,
-      draftStored,
-      focusHandled,
-      focusPending,
-      pasteJobs.length,
-      pasteReachedLimit,
-      requestFocus,
-      setContent,
-    ]
-  );
-
-  return (
-    <ComposerRequestsContext.Provider value={requests}>
-      <ComposerContext.Provider value={state}>
-        {pasteJobs.map((job) => (
-          <LinkPasteProgressToast
-            job={job}
-            key={job.jobId}
-            onFinished={finishPasteJob}
-            onUpgrade={handleUpgrade}
-          />
-        ))}
-        {children}
-      </ComposerContext.Provider>
-    </ComposerRequestsContext.Provider>
-  );
+/** What a page asks of the composer. */
+export function useComposerRequests() {
+  const { registry } = useAppStore();
+  return useMemo(() => {
+    const run = (
+      request: Effect.Effect<void, never, AtomRegistry.AtomRegistry>
+    ) =>
+      fire(Effect.provideService(request, AtomRegistry.AtomRegistry, registry));
+    return {
+      addSharedText: (text: string) => run(addSharedText(text)),
+      requestFocus: () => run(requestFocus),
+    };
+  }, [registry]);
 }

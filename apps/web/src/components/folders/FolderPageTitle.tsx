@@ -1,10 +1,11 @@
-import { useIntlLocale, useTranslations } from "@teak/i18n/react";
+import { FOLDER_COLORS } from "@teak/shared/folders";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { FolderSearch, Pencil } from "vadivam";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
+import { I18n } from "@/lib/i18n";
 import {
   FOLDER_DOT_CLASSES,
   FOLDER_ICON_CLASSES,
@@ -15,21 +16,46 @@ const Edit = Schema.TaggedStruct("Edit", {});
 const Title = Html.component({
   name: "FolderTitle",
   props: Schema.Struct({
-    name: Schema.String,
-    edit: Schema.NullOr(Schema.String),
-    color: Schema.String,
-    count: Schema.NullOr(Schema.String),
-    suffix: Schema.String,
-    smart: Schema.Boolean,
+    /** Null when it's gone, undefined until it's known. */
+    folder: Schema.optional(
+      Schema.NullOr(
+        Schema.Struct({
+          cardCount: Schema.NullOr(Schema.Number),
+          color: Schema.NullOr(Schema.Literals(FOLDER_COLORS)),
+          kind: Schema.Literals(["manual", "smart"]),
+          name: Schema.String,
+        })
+      )
+    ),
   }),
   model: Schema.Null,
   message: Edit,
   events: Edit,
+  reads: { i18n: I18n },
 }).make({
   init: () => null,
   update: ($, event) => $.emit(event),
   view: (h) => {
-    const p = h.props;
+    const { folder } = h.props;
+    const { i18n } = h.reads;
+    const t = i18n.t("screens.cards");
+    const smart = folder?.kind === "smart";
+    const count = folder?.cardCount ?? 0;
+    const palette = smart ? FOLDER_ICON_CLASSES : FOLDER_DOT_CLASSES;
+    const defaultTone = smart
+      ? "text-muted-foreground"
+      : "border-muted-foreground/50 border-[1.5px]";
+    const p = {
+      color: folder?.color ? palette[folder.color] : defaultTone,
+      count: folder && !smart ? count.toLocaleString(i18n.intl) : null,
+      edit: folder ? t(smart ? "editSearch" : "editFolder") : null,
+      name:
+        folder?.name ?? t(folder === null ? "folderNotFound" : "folderTitle"),
+      smart,
+      suffix: smart
+        ? t("smartFolderSuffix")
+        : t("folderCardCountSuffix", { count }),
+    };
     const suffix = h.span.class("sr-only").children(p.suffix);
     return h.div
       .class("flex min-w-0 items-center gap-2 pr-2 max-sm:flex-1")
@@ -81,31 +107,11 @@ export function FolderPageTitle({
   onEditFolder: () => void;
   onEditSearch: () => void;
 }) {
-  const t = useTranslations("screens.cards");
-  const intlLocale = useIntlLocale();
-  const smart = folder?.kind === "smart";
-  const count = folder?.cardCount ?? 0;
-  const color = folder?.color;
-  const palette = smart ? FOLDER_ICON_CLASSES : FOLDER_DOT_CLASSES;
-  const defaultTone = smart
-    ? "text-muted-foreground"
-    : "border-muted-foreground/50 border-[1.5px]";
-  const tone = color ? palette[color] : defaultTone;
   return (
     <EffectView
       component={Title}
-      onEmit={smart ? onEditSearch : onEditFolder}
-      props={{
-        name:
-          folder?.name ?? t(folder === null ? "folderNotFound" : "folderTitle"),
-        smart,
-        color: tone,
-        edit: folder ? t(smart ? "editSearch" : "editFolder") : null,
-        count: folder && !smart ? count.toLocaleString(intlLocale) : null,
-        suffix: smart
-          ? t("smartFolderSuffix")
-          : t("folderCardCountSuffix", { count }),
-      }}
+      onEmit={folder?.kind === "smart" ? onEditSearch : onEditFolder}
+      props={{ folder }}
     />
   );
 }

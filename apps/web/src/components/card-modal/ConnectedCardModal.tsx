@@ -16,7 +16,6 @@ import { useCardLinkEditor } from "../../hooks/useCardLinkEditor";
 import { useCardModal } from "../../hooks/useCardModal";
 import { useCardTagEditor } from "../../hooks/useCardTagEditor";
 import { useLinkThumbnail } from "../../hooks/useLinkThumbnail";
-import { usePaletteColors } from "../../hooks/usePaletteColors";
 import { useReprocessCard } from "../../hooks/useReprocessCard";
 import { useSaveLinkedPdf } from "../../hooks/useSaveLinkedPdf";
 import { CardModal } from "./CardModal";
@@ -101,7 +100,6 @@ export function ConnectedCardModal({
       ((hydratedCard.highlightCount ?? 0) > 0 || Boolean(hydratedCard.article))
   );
   const linkThumbnail = useLinkThumbnail(card?.id);
-  const paletteColors = usePaletteColors(card?.id);
   const { isSaving: isSavingPdf, save: savePdf } = useSaveLinkedPdf(onOpenCard);
 
   const { copyImage: copyCardImage } = useCopyCard();
@@ -190,7 +188,6 @@ export function ConnectedCardModal({
       open={open}
       openLink={openLink}
       openOrigin={openOrigin}
-      paletteColors={card?.type === "palette" ? paletteColors : undefined}
       returnFocus={returnFocus}
       runAction={runAction}
       saveChanges={saveChanges}

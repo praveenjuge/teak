@@ -96,6 +96,10 @@ test("cards pin to a row above Everything, reorder, and leave it when archived",
   await expect(card(THIRD)).toBeHidden();
 
   await gotoApp(browser, "/");
+  // A key pressed before the page is live goes nowhere.
+  await expect(
+    browser.locator("[data-pinned-strip][data-sortable]")
+  ).toBeAttached({ timeout: 30_000 });
   await strip.getByRole("button", `Text: ${FIRST}`).focus();
   await press("e");
   await expect.poll(pinnedOrder).toEqual([SECOND]);

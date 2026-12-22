@@ -177,13 +177,16 @@ export class DropCardInFolder extends Command.Service<DropCardInFolder>()(
   );
 }
 
-/** Creates a folder; answers with why not, or null once it's made. */
+/** Creates a folder; answers with it, or with why not. */
 export class CreateFolder extends Command.Service<CreateFolder>()(
   "folders/Create",
   {
     args: { name: Schema.String },
     success: Schema.TaggedStruct("Answered", {
       error: Schema.NullOr(Schema.String),
+      folder: Schema.NullOr(
+        Schema.Struct({ id: Schema.String, name: Schema.String })
+      ),
     }),
   }
 ) {
@@ -203,9 +206,14 @@ export class CreateFolder extends Command.Service<CreateFolder>()(
                   error,
                   t("sidebar.newFolder")("createFailed")
                 ),
+                folder: null,
               };
             },
-            onSuccess: () => ({ _tag: "Answered" as const, error: null }),
+            onSuccess: ({ id, name: made }) => ({
+              _tag: "Answered" as const,
+              error: null,
+              folder: { id, name: made },
+            }),
           })
         );
     })

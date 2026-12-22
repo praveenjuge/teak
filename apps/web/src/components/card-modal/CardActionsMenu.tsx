@@ -185,7 +185,7 @@ export function CardActionsMenu({
   const findShortcut = useEffectEvent((event: KeyboardEvent) =>
     items.find((item) => item.keys && matchesMenuShortcut(item.keys, event))
   );
-  // Base UI's surrounding dialog and Menu's typeahead both see keys before bubbling.
+  // The surrounding dialog and Menu's typeahead both see keys before bubbling.
   useScopedLayout(() => {
     if (!open) {
       return Effect.void;
@@ -385,6 +385,9 @@ const Actions = Html.component({
                   element: tip.trigger(
                     h.button
                       .attrs({
+                        // The tooltip redraws this button on its own. Without
+                        // a fixed id the menu numbers it again and loses it.
+                        id: h.id("more"),
                         type: "button",
                         "aria-label": label,
                         "data-slot": "dropdown-menu-trigger",

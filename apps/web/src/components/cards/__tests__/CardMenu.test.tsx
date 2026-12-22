@@ -153,11 +153,12 @@ test("touch scrolling cancels the hold and a stationary long press opens actions
   await act(() => wait(550));
   expect(host.querySelector("[role=menu]")).toBeNull();
   touch("touchstart", 5);
-  await act(() => wait(550));
-  await act(async () => {
-    await import("../CardMenu");
-    await wait(40);
-  });
+  for (let tries = 0; tries < 40; tries++) {
+    await act(() => wait(50));
+    if (host.querySelector("[role=menu]")) {
+      break;
+    }
+  }
   expect(host.querySelector("[role=menu]")).not.toBeNull();
   await act(() => tile().click());
   expect(onClick).not.toHaveBeenCalled();
