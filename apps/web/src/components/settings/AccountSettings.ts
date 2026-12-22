@@ -28,6 +28,7 @@ import { accountQueries } from "@/lib/queries/account";
 import { signOut } from "@/lib/sign-out-client";
 import type { ThemePreference } from "@/lib/theme";
 import { PickedTheme } from "@/lib/themeCommand";
+import { failedRead, LoadFailed } from "../feedback/LoadFailed";
 import { badgeVariants } from "../ui/badge";
 import { buttonVariants } from "../ui/buttonVariants";
 import { Icon } from "../ui/Icon";
@@ -37,7 +38,6 @@ import { ApiKeys } from "./ApiKeysSection";
 import { Account, Billing } from "./account";
 import { EmailSaving } from "./EmailSection";
 import { LatestExport } from "./ExportSection";
-import { failedRead, LoadFailed } from "./LoadFailed";
 import { usageMeter } from "./PlanOption";
 import { settingsFooter } from "./settingsFooter";
 import { ids, type Section, sectionTile } from "./settingsLinks";
@@ -508,7 +508,9 @@ export const AccountSettings = Html.component({
         reads.latestExport
       );
       if (failed) {
-        return LoadFailed(h, { props: { error: Cause.squash(failed.cause) } });
+        return LoadFailed(h, {
+          props: { boundary: "settings", error: Cause.squash(failed.cause) },
+        });
       }
       const data = dataFrom(
         {

@@ -1,68 +1,31 @@
+import { useAtomValue } from "@effect/atom-react";
+import { RegistryContext } from "@effect/atom-react/RegistryContext";
 import type { Id } from "@teak/api/appApi/model";
-import {
-  type CardListSort,
-  resolveQuickSearchCommand,
-  type TimeFilter,
-} from "@teak/shared";
+import type { CardListSort, TimeFilter } from "@teak/shared";
 import type {
   CardType,
   ColorHueBucket,
   VisualStyle,
 } from "@teak/shared/constants";
 import { Effect } from "effect";
-import { useCallback, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
-import { listen, useScoped, useScopedLayout } from "@/lib/scoped";
+import { useContext, useMemo, useRef, useState } from "react";
+import {
+  makeSearch,
+  readSearch,
+  type SearchPage,
+  type SearchUrlUpdate,
+  type SearchUrlWriteOptions,
+} from "@/lib/cardsSearch";
+import { useScoped, useScopedLayout } from "@/lib/scoped";
 import type { SearchBarProps } from "../components/search";
-import {
-  addChips,
-  applyBackspaceToCardsSearchState,
-  applyEnterToCardsSearchState,
-  buildCardsSearchQueryArgs,
-  buildCardsSearchResetKey,
-  buildCardsSearchTerms,
-  type CardsOrder,
-  type CardsSearchQueryArgs,
-  type CardsSearchState,
-  cardsSearchStateFromQuery,
-  createInitialCardsSearchState,
-  effectiveCardsOrder,
-  getHasActiveSearch,
-  getHasNoFilters,
-  isSameSearch,
-  nextShuffleSeed,
-  orderQueryArgs,
-  qualifierChipsFromText,
-  REMOTE_SEARCH_DEBOUNCE_MS,
-  semanticSearchText,
-  visualFiltersFromUrl,
-  withTypeQualifiersAsFilters,
+import type {
+  CardsSearchQueryArgs,
+  CardsSearchState,
 } from "../lib/cardsSearchState";
-import {
-  type LibraryView,
-  libraryViewFlags,
-  quickCommandTarget,
-} from "../lib/libraryViews";
-import {
-  comparableSearch,
-  EMPTY_SEARCH_URL_STATE,
-  isSeededSort,
-  type LibrarySort,
-  queryOrder,
-  type SearchUrlState,
-  sameMembers,
-} from "../lib/searchUrlState";
-import { useDebouncedValue } from "./useDebouncedValue";
+import type { LibraryView } from "../lib/libraryViews";
+import type { LibrarySort, SearchUrlState } from "../lib/searchUrlState";
 
-export type SearchUrlUpdate = (current: SearchUrlState) => SearchUrlState;
-
-export interface SearchUrlWriteOptions {
-  /**
-   * Replace the URL's entry even for a new sort, type, tag or filter, which
-   * otherwise is a step Back returns from.
-   */
-  replace?: boolean;
-}
+export type { SearchUrlUpdate, SearchUrlWriteOptions } from "@/lib/cardsSearch";
 
 export interface UseCardsSearchControllerOptions {
   folderId?: Id<"folders">;
@@ -115,517 +78,107 @@ export interface UseCardsSearchControllerResult {
   timeFilter: TimeFilter | null;
 }
 
-/**
- * The search box's own state: its chips and typed words. Everything else
- * (types, tag, colors, dates, sort) is read from the URL. `q` is the URL
- * search these chips stand for; a URL that moves to another one, by Back,
- * Forward or a link, shows that one instead.
- */
-interface SearchDraft {
-  keywordTags: string[];
-  q: string;
-  qualifierChips: string[];
-  searchQuery: string;
-}
-
-const comparableQ = (q: string): string =>
-  comparableSearch({ ...EMPTY_SEARCH_URL_STATE, q }).q;
-
-// A URL's search reads into the chips pressing Enter on it would make.
-const draftFromUrl = (q: string): SearchDraft => ({
-  ...cardsSearchStateFromQuery(q),
-  q,
-});
-
-const withSearchWords = (state: SearchUrlState, q: string): SearchUrlState => ({
-  ...state,
-  ...comparableSearch({ ...state, q }),
-});
-
-const searchStateOf = (
-  url: SearchUrlState,
-  draft: SearchDraft,
-  options: { view?: LibraryView; weekStart: 0 | 1 }
-): CardsSearchState => ({
-  ...createInitialCardsSearchState(),
-  ...(options.view === undefined ? {} : libraryViewFlags(options.view)),
-  keywordTags: draft.keywordTags,
-  qualifierChips: draft.qualifierChips,
-  searchQuery: draft.searchQuery,
-  ...visualFiltersFromUrl(url, { weekStart: options.weekStart }),
-  filterTags: comparableSearch(url).types,
-  tagFilter: url.tag ?? "",
-});
-
-const pillsQuery = (draft: SearchDraft, typed: string): string =>
-  buildCardsSearchTerms({
-    ...createInitialCardsSearchState(),
-    keywordTags: draft.keywordTags,
-    qualifierChips: draft.qualifierChips,
-    searchQuery: typed,
-  });
-
-export function useCardsSearchController(
-  options: UseCardsSearchControllerOptions
-): UseCardsSearchControllerResult {
-  const {
-    weekStart = 0,
-    onNavigateView,
-    onUrlStateChange,
-    readUrlState,
-    urlState,
-    view,
+/** `lib/cardsSearch.ts` for the screens React still draws. */
+export function useCardsSearchController({
+  folderId,
+  folderQuery,
+  onNavigateView,
+  onUrlStateChange,
+  readUrlState,
+  urlState,
+  view,
+  weekStart = 0,
+}: UseCardsSearchControllerOptions): UseCardsSearchControllerResult {
+  const registry = useContext(RegistryContext);
+  const page: SearchPage = {
     folderId,
     folderQuery,
-  } = options;
-  const urlSearch = useMemo(() => comparableSearch(urlState), [urlState]);
-  const [draft, setDraft] = useState(() => draftFromUrl(urlSearch.q));
-  const draftRef = useRef(draft);
+    navigateView: onNavigateView,
+    readUrl: readUrlState,
+    view,
+    weekStart,
+    writeUrl: onUrlStateChange,
+  };
+  const pageRef = useRef(page);
+  useScopedLayout(() =>
+    Effect.sync(() => {
+      pageRef.current = page;
+    })
+  );
+  const [search] = useState(() =>
+    makeSearch(registry, () => pageRef.current, urlState)
+  );
+  const draft = useAtomValue(search.draftAtom);
   useScopedLayout(
-    () =>
-      Effect.sync(() => {
-        draftRef.current = draft;
-      }),
-    [draft]
+    () => Effect.sync(() => search.follow(urlState)),
+    [search, urlState]
   );
-
-  const isSearchQueryEmpty = draft.searchQuery.trim() === "";
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useDebouncedValue(
-    draft.searchQuery,
-    isSearchQueryEmpty ? 0 : REMOTE_SEARCH_DEBOUNCE_MS
-  );
-
-  if (urlSearch.q !== draft.q && comparableQ(readUrlState().q) !== draft.q) {
-    setDraft(draftFromUrl(urlSearch.q));
-    setDebouncedSearchQuery("");
-  }
-
-  const update = useCallback(
-    (change: (prev: CardsSearchState) => CardsSearchState) => {
-      const url = readUrlState();
-      const base = searchStateOf(url, draftRef.current, { view, weekStart });
-      const next = withTypeQualifiersAsFilters(change(base));
-      if (next === base) {
-        return;
-      }
-      const words = comparableSearch({
-        ...EMPTY_SEARCH_URL_STATE,
-        q: buildCardsSearchTerms(next),
-        types: next.filterTags,
-      });
-      const nextDraft: SearchDraft = {
-        keywordTags: next.keywordTags,
-        q: words.q,
-        qualifierChips: next.qualifierChips,
-        searchQuery: next.searchQuery,
-      };
-      draftRef.current = nextDraft;
-      setDraft(nextDraft);
-      setDebouncedSearchQuery(next.searchQuery);
-      onUrlStateChange((current) => {
-        const {
-          hexes: _hexes,
-          hues: _hues,
-          styles: _styles,
-          date: _date,
-          ...rest
-        } = current;
-        return {
-          ...rest,
-          q: words.q,
-          tag: next.tagFilter,
-          types: words.types,
-          ...(next.styleFilters.length > 0
-            ? { styles: next.styleFilters }
-            : {}),
-          ...(next.hueFilters.length > 0 ? { hues: next.hueFilters } : {}),
-          ...(next.hexFilters.length > 0 ? { hexes: next.hexFilters } : {}),
-          ...(next.timeFilter ? { date: next.timeFilter.label } : {}),
-        };
-      });
-    },
-    [onUrlStateChange, readUrlState, setDebouncedSearchQuery, view, weekStart]
-  );
-
-  const typedText = isSearchQueryEmpty ? "" : debouncedSearchQuery;
-  useScopedLayout(
-    () =>
-      Effect.sync(() => {
-        const current = readUrlState();
-        const words = withSearchWords(
-          current,
-          pillsQuery(draftRef.current, typedText)
-        );
-        if (
-          isSameSearch(words.q, draftRef.current.q) &&
-          sameMembers(words.types, current.types)
-        ) {
-          return;
-        }
-        const nextDraft = { ...draftRef.current, q: words.q };
-        draftRef.current = nextDraft;
-        setDraft(nextDraft);
-        onUrlStateChange((latest) =>
-          withSearchWords(latest, pillsQuery(nextDraft, typedText))
-        );
-      }),
-    [onUrlStateChange, readUrlState, typedText]
-  );
-
   useScoped(
-    () =>
-      isSearchQueryEmpty || debouncedSearchQuery === draft.searchQuery
-        ? Effect.void
-        : listen(
-            document,
-            "click",
-            () => flushSync(() => setDebouncedSearchQuery(draft.searchQuery)),
-            { capture: true }
-          ),
-    [
-      debouncedSearchQuery,
-      draft.searchQuery,
-      isSearchQueryEmpty,
-      setDebouncedSearchQuery,
-    ]
+    () => Effect.sync(() => search.tidy(urlState, folderQuery)),
+    [folderQuery, search, urlState]
   );
-
-  const searchState = useMemo(
-    () => searchStateOf(urlState, draft, { view, weekStart }),
-    [draft, urlState, view, weekStart]
-  );
-
-  // Words count whether they are still typed or already chips, so Enter
-  // never takes a search out of Best match.
-  const canSortByRelevance =
-    semanticSearchText(urlSearch.q, folderQuery) !== "";
-  const sortPicked = urlState.sortPicked === true;
   useScoped(
+    () => Effect.addFinalizer(() => Effect.sync(search.stop)),
+    [search]
+  );
+
+  const shown = useMemo(
     () =>
-      Effect.sync(() => {
-        if (sortPicked && !canSortByRelevance) {
-          onUrlStateChange(({ sortPicked: _picked, ...current }) => current, {
-            replace: true,
-          });
-        }
-      }),
-    [canSortByRelevance, onUrlStateChange, sortPicked]
+      readSearch(
+        urlState,
+        draft,
+        { folderId, folderQuery, view, weekStart },
+        search.fallbackSeed
+      ),
+    [draft, folderId, folderQuery, search, urlState, view, weekStart]
   );
-
-  const [fallbackSeed] = useState(() => nextShuffleSeed());
-  const seededWithoutSeed =
-    isSeededSort(urlState.sort) && urlState.seed === undefined;
-  useScoped(
-    () =>
-      Effect.sync(() => {
-        if (seededWithoutSeed) {
-          onUrlStateChange(
-            (current) =>
-              isSeededSort(current.sort) && current.seed === undefined
-                ? { ...current, seed: fallbackSeed }
-                : current,
-            { replace: true }
-          );
-        }
-      }),
-    [fallbackSeed, onUrlStateChange, seededWithoutSeed]
-  );
-  const order = useMemo<CardsOrder>(
-    () =>
-      isSeededSort(urlState.sort)
-        ? { seed: urlState.seed ?? fallbackSeed, sort: urlState.sort }
-        : { sort: urlState.sort },
-    [fallbackSeed, urlState.seed, urlState.sort]
-  );
-  const effectiveOrder = useMemo(
-    () => effectiveCardsOrder(order, canSortByRelevance, sortPicked),
-    [canSortByRelevance, order, sortPicked]
-  );
-  const librarySort = effectiveOrder.sort;
-  const { shuffleSeed, sort } = queryOrder(effectiveOrder);
-
-  const setSort = useCallback(
-    (next: LibrarySort, writeOptions?: SearchUrlWriteOptions) => {
-      onUrlStateChange((current) => {
-        const { seed, sortPicked: _picked, ...rest } = current;
-        let nextSeed: number | undefined;
-        if (isSeededSort(next)) {
-          nextSeed = current.sort === next ? seed : nextShuffleSeed();
-        }
-        return {
-          ...rest,
-          sort: next,
-          ...(nextSeed === undefined ? {} : { seed: nextSeed }),
-          ...(next === "newest" && canSortByRelevance
-            ? { sortPicked: true }
-            : {}),
-        };
-      }, writeOptions);
-    },
-    [canSortByRelevance, onUrlStateChange]
-  );
-  const reshuffle = useCallback(
-    (writeOptions?: SearchUrlWriteOptions) => {
-      onUrlStateChange(
-        (current) => ({
-          ...current,
-          seed: nextShuffleSeed(
-            isSeededSort(current.sort) ? current.seed : undefined
-          ),
-          sort: current.sort === "revisit" ? "revisit" : "shuffle",
-        }),
-        writeOptions
-      );
-    },
-    [onUrlStateChange]
-  );
-
-  const showSearch = useCallback(
-    (search: Partial<SearchUrlState>) => {
-      onUrlStateChange((current) => ({ ...current, ...search }));
-    },
-    [onUrlStateChange]
-  );
-
-  const queryArgs = useMemo(
-    () => ({
-      ...buildCardsSearchQueryArgs({
-        ...searchState,
-        keywordTags: [],
-        qualifierChips: [],
-        searchQuery: urlSearch.q,
-      }),
-      ...orderQueryArgs(effectiveOrder),
-      ...(folderId ? { folderId } : {}),
-      ...(folderId && folderQuery !== undefined ? { folderQuery } : {}),
-    }),
-    [effectiveOrder, folderId, folderQuery, searchState, urlSearch.q]
-  );
-
-  const searchTerms = useMemo(
-    () => buildCardsSearchTerms(searchState),
-    [searchState]
-  );
-  const hasActiveSearch = useMemo(
-    () => getHasActiveSearch(searchState),
-    [searchState]
-  );
-  const isSearchPending = !isSameSearch(comparableQ(searchTerms), urlSearch.q);
-
-  const resetKey = useMemo(
-    () =>
-      `${buildCardsSearchResetKey(searchState)}::${sort}${
-        shuffleSeed === undefined ? "" : `:${shuffleSeed}`
-      }`,
-    [searchState, shuffleSeed, sort]
-  );
-
-  const hasNoFilters = useMemo(
-    () => getHasNoFilters(searchState),
-    [searchState]
-  );
-  const hasNoSearchFilters = useMemo(
-    () =>
-      getHasNoFilters({
-        ...searchState,
-        showArchivedOnly: false,
-        showFavoritesOnly: false,
-        showTrashOnly: false,
-      }),
-    [searchState]
-  );
-
-  const onSearchChange = useCallback((value: string) => {
-    setDraft((prev) => {
-      const next = { ...prev, searchQuery: value };
-      draftRef.current = next;
-      return next;
-    });
-  }, []);
-
-  const onEnter = useCallback(() => {
-    const command = resolveQuickSearchCommand(draftRef.current.searchQuery);
-    if (command && view !== undefined && onNavigateView) {
-      onSearchChange("");
-      onNavigateView(quickCommandTarget(command, view));
-      return;
-    }
-    update((prev) =>
-      applyEnterToCardsSearchState(prev, { weekStart, now: new Date() })
-    );
-  }, [onNavigateView, onSearchChange, update, view, weekStart]);
-
-  const onBackspace = useCallback(() => {
-    update(applyBackspaceToCardsSearchState);
-  }, [update]);
-
-  const addFilter = useCallback(
-    (filter: CardType) => {
-      update((prev) =>
-        prev.filterTags.includes(filter)
-          ? prev
-          : { ...prev, filterTags: [...prev.filterTags, filter] }
-      );
-    },
-    [update]
-  );
-
-  const addQualifier = useCallback(
-    (qualifier: string) => {
-      const chips = qualifierChipsFromText(qualifier);
-      if (chips.length === 0) {
-        return;
-      }
-      update((prev) => {
-        const qualifierChips = addChips(prev.qualifierChips, chips);
-        return qualifierChips === prev.qualifierChips
-          ? prev
-          : { ...prev, qualifierChips };
-      });
-    },
-    [update]
-  );
-
-  const addKeywordTag = useCallback(
-    (keyword: string) => {
-      const normalizedKeyword = keyword.trim().toLowerCase();
-      if (!normalizedKeyword) {
-        return;
-      }
-      update((prev) =>
-        prev.keywordTags.includes(normalizedKeyword)
-          ? prev
-          : { ...prev, keywordTags: [...prev.keywordTags, normalizedKeyword] }
-      );
-    },
-    [update]
-  );
-
-  const clearAllFilters = useCallback(() => {
-    update(() => createInitialCardsSearchState());
-  }, [update]);
-
-  const setTimeFilter = useCallback(
-    (timeFilter: TimeFilter | null) => {
-      update((prev) => ({ ...prev, timeFilter }));
-    },
-    [update]
-  );
-
+  const { canSortByRelevance, librarySort, searchState } = shown;
   const searchBarProps = useMemo<SearchBarProps>(
     () => ({
-      searchQuery: searchState.searchQuery,
-      onSearchChange,
-      onBackspace,
-      onEnter,
-      keywordTags: searchState.keywordTags,
-      timeFilter: searchState.timeFilter,
+      canSortByRelevance,
       filterTags: searchState.filterTags,
-      styleFilters: searchState.styleFilters,
-      hueFilters: searchState.hueFilters,
       hexFilters: searchState.hexFilters,
-      onRemoveFilter: (filter) =>
-        update((prev) => ({
-          ...prev,
-          filterTags: prev.filterTags.filter((tag) => tag !== filter),
-        })),
-      onToggleFilter: (filter) =>
-        update((prev) => ({
-          ...prev,
-          filterTags: prev.filterTags.includes(filter)
-            ? prev.filterTags.filter((tag) => tag !== filter)
-            : [...prev.filterTags, filter],
-        })),
-      onRemoveStyleFilter: (style) =>
-        update((prev) => ({
-          ...prev,
-          styleFilters: prev.styleFilters.filter(
-            (activeStyle) => activeStyle !== style
-          ),
-        })),
-      onRemoveHueFilter: (hue) =>
-        update((prev) => ({
-          ...prev,
-          hueFilters: prev.hueFilters.filter((activeHue) => activeHue !== hue),
-        })),
-      onRemoveHexFilter: (hex) =>
-        update((prev) => ({
-          ...prev,
-          hexFilters: prev.hexFilters.filter((activeHex) => activeHex !== hex),
-        })),
-      onRemoveKeyword: (keyword) =>
-        update((prev) => ({
-          ...prev,
-          keywordTags: prev.keywordTags.filter((tag) => tag !== keyword),
-        })),
+      hueFilters: searchState.hueFilters,
+      keywordTags: searchState.keywordTags,
+      onAddQualifier: search.addQualifier,
+      onBackspace: search.backspace,
+      onClearAll: search.clear,
+      onEnter: search.enter,
+      onRemoveFilter: search.removeFilter,
+      onRemoveHexFilter: search.removeHex,
+      onRemoveHueFilter: search.removeHue,
+      onRemoveKeyword: search.removeKeyword,
+      onRemoveQualifier: search.removeQualifier,
+      onRemoveStyleFilter: search.removeStyle,
+      onRemoveTagFilter: search.removeTag,
+      onRemoveTimeFilter: () => search.setTimeFilter(null),
+      onReshuffle: search.reshuffle,
+      onSearchChange: search.type,
+      onSortChange: search.setSort,
+      onToggleFilter: search.toggleFilter,
       qualifierChips: searchState.qualifierChips,
-      onAddQualifier: addQualifier,
-      onRemoveQualifier: (qualifier) =>
-        update((prev) => ({
-          ...prev,
-          qualifierChips: prev.qualifierChips.filter(
-            (chip) => chip !== qualifier
-          ),
-        })),
-      onRemoveTimeFilter: () =>
-        update((prev) => ({ ...prev, timeFilter: null })),
-      tagFilter: searchState.tagFilter,
-      onRemoveTagFilter: () => update((prev) => ({ ...prev, tagFilter: "" })),
-      onClearAll: clearAllFilters,
+      searchQuery: searchState.searchQuery,
       sort: librarySort,
-      canSortByRelevance,
-      onSortChange: setSort,
-      onReshuffle: reshuffle,
+      styleFilters: searchState.styleFilters,
+      tagFilter: searchState.tagFilter,
+      timeFilter: searchState.timeFilter,
     }),
-    [
-      addQualifier,
-      canSortByRelevance,
-      clearAllFilters,
-      librarySort,
-      onBackspace,
-      onEnter,
-      onSearchChange,
-      reshuffle,
-      searchState,
-      setSort,
-      update,
-    ]
+    [canSortByRelevance, librarySort, search, searchState]
   );
 
   return {
-    searchQuery: searchState.searchQuery,
-    keywordTags: searchState.keywordTags,
-    librarySort,
-    qualifierChips: searchState.qualifierChips,
-    filterTags: searchState.filterTags,
+    ...searchState,
+    ...shown,
+    addFilter: search.addFilter,
+    addKeywordTag: search.addKeywordTag,
+    addQualifier: search.addQualifier,
+    clearAllFilters: search.clear,
     folderId,
     folderQuery,
-    styleFilters: searchState.styleFilters,
-    hueFilters: searchState.hueFilters,
-    hexFilters: searchState.hexFilters,
-    tagFilter: searchState.tagFilter,
-    showArchivedOnly: searchState.showArchivedOnly,
-    showFavoritesOnly: searchState.showFavoritesOnly,
-    showTrashOnly: searchState.showTrashOnly,
-    timeFilter: searchState.timeFilter,
-    searchState,
-    searchTerms,
-    queryArgs,
-    hasActiveSearch,
-    isSearchPending,
-    resetKey,
-    hasNoFilters,
-    hasNoSearchFilters,
-    setTimeFilter,
-    addFilter,
-    addKeywordTag,
-    addQualifier,
-    clearAllFilters,
+    reshuffle: search.reshuffle,
     searchBarProps,
-    reshuffle,
-    setSort,
-    showSearch,
-    shuffleSeed,
-    sort,
+    setSort: search.setSort,
+    setTimeFilter: search.setTimeFilter,
+    showSearch: search.show,
   };
 }

@@ -2,10 +2,10 @@ import { Cause, Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { ArrowUpRight } from "vadivam";
 import { I18n, type Translations } from "@/lib/i18n";
+import { failedRead, LoadFailed } from "../feedback/LoadFailed";
 import { Icon } from "../ui/Icon";
 import { ApiKeys, ApiKeysSection } from "./ApiKeysSection";
 import { EmailSaving, EmailSection } from "./EmailSection";
-import { failedRead, LoadFailed } from "./LoadFailed";
 import { settingsList, settingsPage } from "./settingsView";
 
 const ALL_APPS_URL = "https://teakvault.com/apps";
@@ -112,7 +112,9 @@ export const IntegrationsSettings = Html.component({
   view: (h) => {
     const failed = failedRead(h.reads.email, h.reads.keys);
     if (failed) {
-      return LoadFailed(h, { props: { error: Cause.squash(failed.cause) } });
+      return LoadFailed(h, {
+        props: { boundary: "settings", error: Cause.squash(failed.cause) },
+      });
     }
     return settingsPage(
       h,

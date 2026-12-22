@@ -1,9 +1,9 @@
 import { Cause, Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { I18n } from "@/lib/i18n";
+import { failedRead, LoadFailed } from "../feedback/LoadFailed";
 import { ExportSection, LatestExport } from "./ExportSection";
 import { ImportSection, LatestImport } from "./ImportSection";
-import { failedRead, LoadFailed } from "./LoadFailed";
 import { settingsPage } from "./settingsView";
 
 export const DataSettings = Html.component({
@@ -18,7 +18,9 @@ export const DataSettings = Html.component({
     const { i18n, lastExport, lastImport } = h.reads;
     const failed = failedRead(lastExport, lastImport);
     return failed
-      ? LoadFailed(h, { props: { error: Cause.squash(failed.cause) } })
+      ? LoadFailed(h, {
+          props: { boundary: "settings", error: Cause.squash(failed.cause) },
+        })
       : settingsPage(
           h,
           i18n.t("settings.pages")("data.title"),

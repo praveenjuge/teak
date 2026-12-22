@@ -20,6 +20,7 @@ import { dataOf } from "@/lib/appStore/store";
 import { detached, writer } from "@/lib/appStore/ui";
 import { reserveCheckoutTab } from "@/lib/checkout-tab";
 import { currentTranslations, I18n, type Translations } from "@/lib/i18n";
+import { failedRead, LoadFailed } from "../feedback/LoadFailed";
 import { badgeVariants } from "../ui/badge";
 import { buttonVariants } from "../ui/buttonVariants";
 import { Icon } from "../ui/Icon";
@@ -33,7 +34,6 @@ import {
   WelcomeToPro,
 } from "./checkoutReturn";
 import { customerPortalButton } from "./customerPortalButton";
-import { failedRead, LoadFailed } from "./LoadFailed";
 import { planOption, usageMeter } from "./PlanOption";
 import { dataRow, settingsPage } from "./settingsView";
 
@@ -491,7 +491,9 @@ export const PlanSettings = Html.component({
       const { account, billing, i18n, returned } = h.reads;
       const failed = failedRead(account);
       if (failed) {
-        return LoadFailed(h, { props: { error: Cause.squash(failed.cause) } });
+        return LoadFailed(h, {
+          props: { boundary: "settings", error: Cause.squash(failed.cause) },
+        });
       }
       const sold = dataOf(billing);
       if (sold?.enabled === false) {
