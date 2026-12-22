@@ -2,6 +2,9 @@ import { afterEach, describe, expect } from "bun:test";
 import type { SyncEvent } from "@teak/api/sync";
 import { it } from "@teak/effect-test";
 import { Effect } from "effect";
+import { makeAppStore } from "../appQueryClient";
+import { writeTo } from "../appStore/ui";
+import { createNote } from "../cardMutations";
 import { offlineCapable, setOfflineJournal } from "../offlineSync";
 import { V1Failed, V1Refusal } from "../v1Errors";
 
@@ -101,5 +104,39 @@ describe("offline-capable writes", () => {
       );
       expect(answer._tag === "Failure" && answer.failure).toBe(unreachable);
     })
+  );
+
+  it.live("an offline note whose text is in Trash asks to be restored", () =>
+    Effect.gen(function* () {
+      const written = journaling();
+      const store = yield* makeAppStore();
+      const onLine = Object.getOwnPropertyDescriptor(navigator, "onLine");
+      Object.defineProperty(navigator, "onLine", {
+        configurable: true,
+        value: false,
+      });
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          if (onLine) {
+            Object.defineProperty(navigator, "onLine", onLine);
+          } else {
+            Reflect.deleteProperty(navigator, "onLine");
+          }
+        })
+      );
+      yield* writeTo(
+        store,
+        createNote
+      )({
+        content: "hello",
+        trashedDuplicate: "report",
+      });
+      expect(written).toMatchObject([
+        {
+          event: "CardSaved",
+          payload: { card: { content: "hello", trashedDuplicate: "restore" } },
+        },
+      ]);
+    }).pipe(Effect.scoped)
   );
 });

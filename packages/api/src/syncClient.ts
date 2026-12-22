@@ -1,11 +1,4 @@
-import {
-  Context,
-  type Duration,
-  Effect,
-  Layer,
-  Option,
-  Schedule,
-} from "effect";
+import { Context, type Duration, Effect, Layer, Schedule } from "effect";
 import {
   EventJournal,
   EventLog,
@@ -90,17 +83,29 @@ const remoteLayer = (apiBase: string, token: string) =>
 export interface SyncOptions {
   /** The API base, such as `https://api.teakvault.com/api`. */
   readonly apiBase: string;
-  /** How long to wait for the vault to acknowledge everything. */
+  /** How long to connect and have the vault acknowledge everything. */
   readonly timeout?: Duration.Input;
   /** The caller's credential; `null` when no one is signed in. */
   readonly token: Effect.Effect<string | null>;
 }
 
-/** Whether the journal holds entries the vault `remote` hasn't acknowledged. */
+/**
+ * Whether the journal holds entries the vault `remote` hasn't acknowledged.
+ * `withRemoteUncommited` marks the entries sent when its callback succeeds,
+ * so this one fails: it only looks.
+ */
 const hasUnsent = (remote: EventLogRemote.EventLogRemote["Service"]) =>
   Effect.flatMap(EventJournal.EventJournal, (journal) =>
-    journal.withRemoteUncommited(remote.id, () => Effect.void)
-  ).pipe(Effect.map(Option.isSome));
+    journal.withRemoteUncommited(remote.id, () =>
+      Effect.fail("unsent" as const)
+    )
+  ).pipe(
+    Effect.as(false),
+    Effect.catchIf(
+      (error) => error === "unsent",
+      () => Effect.succeed(true)
+    )
+  );
 
 /**
  * Opens one sync connection, sends every entry the vault hasn't
@@ -124,12 +129,11 @@ export const syncOnce = (options: SyncOptions) =>
           Effect.repeat({
             schedule: Schedule.spaced("250 millis"),
             until: (unsent) => !unsent,
-          }),
-          Effect.timeout(options.timeout ?? "30 seconds")
+          })
         );
         return true;
       })
-    );
+    ).pipe(Effect.timeout(options.timeout ?? "30 seconds"));
   }).pipe(
     Effect.catchCause((cause) =>
       Effect.as(Effect.logDebug("Sync didn't finish", cause), false)

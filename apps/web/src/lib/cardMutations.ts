@@ -99,8 +99,13 @@ export const createNote = v1Write(
       ...(trashedDuplicate ? { trashedDuplicate } : {}),
     };
     const saveId = crypto.randomUUID();
+    // No one is there to answer "it's in Trash" when an offline save syncs, so
+    // it restores that card; reporting it would save nothing.
+    const card = trashedDuplicate
+      ? { ...body, trashedDuplicate: "restore" }
+      : body;
     return offlineCapable(
-      { event: "CardSaved", payload: { card: body, saveId } },
+      { event: "CardSaved", payload: { card, saveId } },
       sendV1Write("createCard", { body } as V1Input<"createCard">).pipe(
         Effect.map(savedNote)
       ),

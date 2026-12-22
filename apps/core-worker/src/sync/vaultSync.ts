@@ -54,8 +54,22 @@ export type ApplyWrite<R> = (
 
 const MAX_SOCKET_MS = 10 * 60 * 1000;
 
-export const retriesLater = (status: number): boolean =>
-  status >= 500 || status === 429;
+const decodeRefusal = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ code: Schema.String }))
+);
+
+/**
+ * Whether a write's answer isn't its outcome yet: it failed, was rate
+ * limited, or an earlier attempt still holds its idempotency key.
+ */
+export const retriesLater = ({
+  body,
+  status,
+}: Pick<ReadResponse, "body" | "status">): boolean =>
+  status >= 500 ||
+  status === 429 ||
+  (status === 409 &&
+    Option.exists(decodeRefusal(body), ({ code }) => code === "IN_PROGRESS"));
 
 const socketServer = (sockets: Queue.Dequeue<Socket.Socket>) =>
   SocketServer.SocketServer.of({
@@ -107,18 +121,22 @@ const handlersFor = <R>(caller: () => SyncCaller, apply: ApplyWrite<R>) => {
     Effect.gen(function* () {
       const { cardSource, teakUserId } = caller();
       const write = syncWriteOf(event);
-      const answer = yield* apply({
-        kind: "v1",
-        body: write.body,
-        cardSource,
-        idempotencyKey: `sync:${entryId}`,
-        operationId: write.operationId,
-        params: write.params,
-        session: null,
-        teakUserId,
-        url: `https://sync.invalid${write.path}`,
-      });
-      if (retriesLater(answer.status)) {
+      // A dropped socket interrupts the batch between writes, not inside one:
+      // a write cut off could leave its idempotency key held.
+      const answer = yield* Effect.uninterruptible(
+        apply({
+          kind: "v1",
+          body: write.body,
+          cardSource,
+          idempotencyKey: `sync:${entryId}`,
+          operationId: write.operationId,
+          params: write.params,
+          session: null,
+          teakUserId,
+          url: `https://sync.invalid${write.path}`,
+        })
+      );
+      if (retriesLater(answer)) {
         return yield* Effect.die(
           new Error(`Sync write ${write.operationId} answered ${answer.status}`)
         );
