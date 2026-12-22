@@ -5,12 +5,10 @@ import type { CardLinkTarget } from "../types";
 if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
 }
-Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-const { act } = await import("react");
-const { createRoot } = await import("react-dom/client");
 const { Editor } = await import("@tiptap/core");
 const { documentExtensions } = await import("../markdownDocument");
-const { useCardLinkPill } = await import("../CardLinkPill");
+const { englishTranslator } = await import("@/lib/englishTranslators");
+const { cardLinkPills } = await import("../CardLinkPill");
 afterAll(() => GlobalRegistrator.unregister());
 
 test("link pills refresh, select and open without changing saved title, then disconnect when removed", async () => {
@@ -21,23 +19,16 @@ test("link pills refresh, select and open without changing saved title, then dis
     missing: false,
   };
   const open = mock((_id: string) => undefined);
-  let node: ReturnType<typeof useCardLinkPill> | undefined;
-  function Host({ link }: { link?: CardLinkTarget }) {
-    node = useCardLinkPill({
-      onOpenCard: open,
-      targets: link ? new Map([[link.id, link]]) : undefined,
-    });
-    return null;
-  }
-  const root = createRoot(document.createElement("div"));
-  await act(() => root.render(<Host />));
-  if (!node) {
-    throw new Error("No card link node");
-  }
+  const links = (link?: CardLinkTarget) => ({
+    onOpenCard: open,
+    t: englishTranslator("textEditor"),
+    targets: link ? new Map([[link.id, link]]) : undefined,
+  });
+  const pills = cardLinkPills(links());
   const element = document.body.appendChild(document.createElement("div"));
   const editor = new Editor({
     element,
-    extensions: documentExtensions({ cardLinkNode: node }),
+    extensions: documentExtensions({ cardLinkNode: pills.node }),
     content: {
       type: "doc",
       content: [
@@ -59,10 +50,12 @@ test("link pills refresh, select and open without changing saved title, then dis
   }
   expect(pill.textContent).toBe("Original");
   const doc = editor.state.doc;
-  await act(() => root.render(<Host link={{ ...target, missing: true }} />));
+  pills.show(links({ ...target, missing: true }));
+  await window.happyDOM.waitUntilComplete();
   expect(pill.hasAttribute("data-missing")).toBe(true);
   expect(pill.querySelector("a")).toBeNull();
-  await act(() => root.render(<Host link={target} />));
+  pills.show(links(target));
+  await window.happyDOM.waitUntilComplete();
   expect(pill.textContent).toBe("Updated");
   expect(editor.state.doc).toBe(doc);
   const link = pill.querySelector("a");
@@ -80,6 +73,5 @@ test("link pills refresh, select and open without changing saved title, then dis
   link.click();
   expect(open).toHaveBeenCalledTimes(1);
   editor.destroy();
-  await act(() => root.unmount());
   element.remove();
 });
